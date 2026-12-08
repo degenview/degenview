@@ -9,9 +9,8 @@ use degenview_market_core::{TimeUnit, Timeframe};
 use serde_json::Value;
 use thiserror::Error;
 
-/// Rows looked at, and rows kept to show.
+/// Rows looked at.
 const LOOKED_AT: usize = 500;
-const SHOWN: usize = 20;
 
 #[derive(Clone, Debug, Eq, Error, PartialEq)]
 pub enum DetectError {
@@ -26,7 +25,7 @@ pub enum DetectError {
 pub struct Detection {
     pub format: Format,
     pub columns: Vec<String>,
-    /// The first rows, as text under `columns`.
+    /// The rows looked at, the first few hundred, as text under `columns`.
     pub rows: Vec<Vec<String>>,
     /// `None` when no column holds times or none holds numbers: the person has to say.
     pub mapping: Option<Mapping>,
@@ -63,12 +62,11 @@ pub fn detect(sample: &[u8], complete: bool) -> Result<Detection, DetectError> {
     if columns.is_empty() || rows.is_empty() {
         return Err(DetectError::Empty);
     }
-    let shown = rows.iter().take(SHOWN).cloned().collect();
     let proposal = propose(&columns, &rows);
     Ok(Detection {
         format,
         columns,
-        rows: shown,
+        rows,
         resolution: proposal.resolution,
         ambiguous_dates: proposal.ambiguous_dates,
         mapping: proposal.mapping,

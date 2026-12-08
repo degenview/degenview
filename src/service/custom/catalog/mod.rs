@@ -34,7 +34,6 @@ pub struct Changed {
 
 impl Changed {
     /// Makes the app's charts and its reading of sources follow the change.
-    #[cfg_attr(test, expect(dead_code, reason = "tests share one set of series"))]
     pub fn activate(self) -> Result<(), CatalogError> {
         // First, so that nothing is still writing a series about to be cleared.
         super::supervisor().apply(&self.sources, &self.series);

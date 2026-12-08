@@ -72,6 +72,9 @@ const CSV_EXTENSIONS: [&str; 3] = ["csv", "txt", "text"];
 const IMAGE_EXTENSIONS: [&str; 3] = ["png", "jpg", "jpeg"];
 #[cfg(any(target_os = "linux", test))]
 const JSON_EXTENSIONS: [&str; 1] = ["json"];
+/// What a data source reads. Both kinds of panel take extensions: several of these have no uniform
+/// type identifier of their own.
+const DATA_EXTENSIONS: [&str; 6] = ["csv", "tsv", "txt", "json", "ndjson", "jsonl"];
 
 #[cfg(target_os = "linux")]
 mod portal {
@@ -132,6 +135,18 @@ pub fn choose_csv(prompt: &str) -> Result<Option<PathBuf>, String> {
             prompt,
             &["public.comma-separated-values-text", "public.plain-text"],
         ))
+    }
+}
+
+/// Asks for a file of data to read.
+pub fn choose_data(prompt: &str) -> Result<Option<PathBuf>, String> {
+    #[cfg(target_os = "linux")]
+    {
+        Ok(portal::open(prompt, "Data", &DATA_EXTENSIONS))
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        run(&open_script(prompt, &DATA_EXTENSIONS))
     }
 }
 

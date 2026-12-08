@@ -1,0 +1,552 @@
+//! A data source being set up: what the person has chosen so far, what is still wrong with it,
+//! what their first rows read as and, once nothing is wrong, the definitions to keep.
+
+use degenview_data::decode::{Columns, Format, Record};
+use degenview_data::detect::Detection;
+use degenview_data::mapping::{Converter, Mapping, MappingError, RowError, ValueColumns};
+use degenview_data::source::{Connector, SourceDefinition};
+use degenview_data::time::TimeFormat;
+use degenview_data_core::{
+    Availability, DataKind, DefinitionError, FieldName, NameError, Observation, SymbolCode,
+    SymbolDefinition,
+};
+use degenview_market_core::Timeframe;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+/// The most series one file may be split into here.
+pub const MAX_SERIES: usize = 100;
+
+/// A part of a record a kind of data needs a column for.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Role {
+    Open,
+    High,
+    Low,
+    Close,
+    Volume,
+    Price,
+    Size,
+    Bid,
+    Ask,
+    BidSize,
+    AskSize,
+}
+
+impl Role {
+    /// The roles of a kind of data, and whether each must have a column. Quotes need one of their
+    /// two sides, which [`Draft::problems`] says.
+    pub fn of(kind: DataKind) -> &'static [(Role, bool)] {
+        match kind {
+            DataKind::Candles => &[
+                (Role::Open, true),
+                (Role::High, true),
+                (Role::Low, true),
+                (Role::Close, true),
+                (Role::Volume, false),
+            ],
+            DataKind::Trades => &[(Role::Price, true), (Role::Size, false)],
+            DataKind::Ticks => &[(Role::Price, true)],
+            DataKind::Quotes => &[
+                (Role::Bid, false),
+                (Role::Ask, false),
+                (Role::BidSize, false),
+                (Role::AskSize, false),
+            ],
+            DataKind::Values => &[],
+        }
+    }
+}
+
+/// One series the file will feed.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SeriesDraft {
+    /// What the file calls it, when the file holds several.
+    pub in_file: Option<String>,
+    /// As typed: `CUSTOM:CODE`.
+    pub code: String,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Problem {
+    /// No column is chosen for the time.
+    NoTime,
+    NoColumn(Role),
+    NoQuoteSide,
+    NoValueColumns,
+    NoResolution,
+    Mapping(MappingError),
+    Definition(DefinitionError),
+    /// The scale is not a number other than zero.
+    Scale,
+    /// The decimal places are not a small whole number.
+    Decimals,
+    /// The publication delay is not a number of days.
+    Lag,
+    Code {
+        index: usize,
+        error: NameError,
+    },
+    CodeTaken {
+        index: usize,
+    },
+    /// The column named for series holds none, or more than [`MAX_SERIES`].
+    SeriesCount,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Draft {
+    pub path: String,
+    pub format: Format,
+    pub columns: Vec<String>,
+    /// The first few hundred rows, as text.
+    pub rows: Vec<Vec<String>>,
+    pub ambiguous_dates: bool,
+
+    pub kind: DataKind,
+    pub time: Option<String>,
+    pub time_format: TimeFormat,
+    pub time_zone: String,
+    pub time_is_close: bool,
+    roles: [Option<String>; 11],
+    /// The columns a series of values takes, in order.
+    pub fields: Vec<(FieldName, String)>,
+    pub symbol_column: Option<String>,
+    pub published: Option<String>,
+    pub key: Option<String>,
+    pub decimal_comma: bool,
+    /// As typed; empty means 1.
+    pub scale: String,
+
+    pub series: Vec<SeriesDraft>,
+    pub resolution: Option<Timeframe>,
+    pub currency: String,
+    pub unit: String,
+    /// As typed; empty leaves it to the size of the value.
+    pub decimals: String,
+    /// The zone the series' days are cut in.
+    pub days_zone: String,
+    /// For figures published late without saying when: days after the period, as typed.
+    pub lag_days: String,
+    /// Follow the file as it changes.
+    pub watch: bool,
+    /// Codes other sources have.
+    taken: BTreeSet<SymbolCode>,
+}
+
+impl Draft {
+    /// What was found in the file at `path`, ready to be changed. `taken` are the codes in use.
+    pub fn new(path: &str, found: Detection, taken: BTreeSet<SymbolCode>) -> Self {
+        let mut draft = Self {
+            path: path.to_owned(),
+            format: found.format,
+            columns: found.columns,
+            rows: found.rows,
+            ambiguous_dates: found.ambiguous_dates,
+            kind: DataKind::Values,
+            time: None,
+            time_format: TimeFormat::default(),
+            time_zone: "UTC".to_owned(),
+            time_is_close: false,
+            roles: Default::default(),
+            fields: Vec::new(),
+            symbol_column: None,
+            published: None,
+            key: None,
+            decimal_comma: false,
+            scale: String::new(),
+            series: Vec::new(),
+            resolution: found.resolution,
+            currency: String::new(),
+            unit: String::new(),
+            decimals: String::new(),
+            days_zone: "UTC".to_owned(),
+            lag_days: String::new(),
+            watch: false,
+            taken,
+        };
+        if let Some(mapping) = found.mapping {
+            draft.take(mapping);
+        }
+        draft.name_series();
+        draft
+    }
+
+    fn take(&mut self, mapping: Mapping) {
+        self.kind = mapping.values.kind();
+        self.time = Some(mapping.time);
+        self.time_format = mapping.time_format;
+        self.decimal_comma = mapping.decimal_comma;
+        self.symbol_column = mapping.symbol;
+        self.published = mapping.published;
+        self.key = mapping.key;
+        let mut set = |role: Role, column: Option<String>| self.roles[role as usize] = column;
+        match mapping.values {
+            ValueColumns::Candles {
+                open,
+                high,
+                low,
+                close,
+                volume,
+            } => {
+                set(Role::Open, Some(open));
+                set(Role::High, Some(high));
+                set(Role::Low, Some(low));
+                set(Role::Close, Some(close));
+                set(Role::Volume, volume);
+            }
+            ValueColumns::Trades { price, size } => {
+                set(Role::Price, Some(price));
+                set(Role::Size, size);
+            }
+            ValueColumns::Ticks { price } => set(Role::Price, Some(price)),
+            ValueColumns::Quotes {
+                bid,
+                ask,
+                bid_size,
+                ask_size,
+            } => {
+                set(Role::Bid, bid);
+                set(Role::Ask, ask);
+                set(Role::BidSize, bid_size);
+                set(Role::AskSize, ask_size);
+            }
+            ValueColumns::Values { fields } => self.fields = fields,
+        }
+    }
+
+    pub fn column(&self, role: Role) -> Option<&str> {
+        self.roles[role as usize].as_deref()
+    }
+
+    pub fn set_column(&mut self, role: Role, column: Option<String>) {
+        self.roles[role as usize] = column;
+    }
+
+    /// Takes the column of the series of values, or lets it go.
+    pub fn toggle_field(&mut self, column: &str) {
+        if let Some(at) = self.fields.iter().position(|(_, held)| held == column) {
+            self.fields.remove(at);
+            return;
+        }
+        let base = code_from(column, "VALUE");
+        let mut name = base.clone();
+        let mut next = 2;
+        while self.fields.iter().any(|(field, _)| field.as_str() == name) {
+            name = format!("{base:.28}_{next}");
+            next += 1;
+        }
+        if let Ok(field) = FieldName::parse(&name) {
+            self.fields.push((field, column.to_owned()));
+        }
+    }
+
+    /// Proposes the series: one, named after the file, or one for each name in the series column.
+    /// Called again when that column changes.
+    pub fn name_series(&mut self) {
+        let stem = Path::new(&self.path)
+            .file_stem()
+            .map(|stem| stem.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let at = self
+            .symbol_column
+            .as_ref()
+            .and_then(|column| self.columns.iter().position(|held| held == column));
+        let mut used = self.taken.clone();
+        let mut unused = |wanted: &str| {
+            let base = code_from(wanted, "DATA");
+            let mut code = base.clone();
+            let mut next = 2;
+            loop {
+                match SymbolCode::parse(&code) {
+                    Ok(parsed) if used.insert(parsed.clone()) => return parsed.to_string(),
+                    _ => code = format!("{base:.28}_{next}"),
+                }
+                next += 1;
+            }
+        };
+        self.series = match at {
+            None => vec![SeriesDraft {
+                in_file: None,
+                code: unused(&stem),
+                name: stem.clone(),
+            }],
+            Some(at) => {
+                let names: BTreeSet<&str> = self
+                    .rows
+                    .iter()
+                    .map(|row| row[at].trim())
+                    .filter(|name| !name.is_empty())
+                    .collect();
+                names
+                    .into_iter()
+                    .take(MAX_SERIES + 1)
+                    .map(|name| SeriesDraft {
+                        in_file: Some(name.to_owned()),
+                        code: unused(name),
+                        name: name.to_owned(),
+                    })
+                    .collect()
+            }
+        };
+    }
+
+    fn scale_value(&self) -> Option<f64> {
+        let text = self.scale.trim();
+        if text.is_empty() {
+            return Some(1.0);
+        }
+        let scale: f64 = text.parse().ok()?;
+        (scale.is_finite() && scale != 0.0).then_some(scale)
+    }
+
+    fn decimals_value(&self) -> Result<Option<u8>, Problem> {
+        match self.decimals.trim() {
+            "" => Ok(None),
+            text => text.parse().map(Some).map_err(|_| Problem::Decimals),
+        }
+    }
+
+    /// The publication delay in milliseconds, `None` where none is given.
+    fn lag_ms(&self) -> Result<Option<i64>, Problem> {
+        let text = self.lag_days.trim();
+        if text.is_empty() || self.kind != DataKind::Values || self.published.is_some() {
+            return Ok(None);
+        }
+        match text.parse::<u32>() {
+            Ok(days) if days <= 3_660 => Ok(Some(i64::from(days) * 86_400_000)),
+            _ => Err(Problem::Lag),
+        }
+    }
+
+    /// The mapping as chosen, or what is missing from it.
+    fn mapping(&self) -> Result<Mapping, Vec<Problem>> {
+        let mut problems = Vec::new();
+        if self.time.is_none() {
+            problems.push(Problem::NoTime);
+        }
+        for &(role, required) in Role::of(self.kind) {
+            if required && self.column(role).is_none() {
+                problems.push(Problem::NoColumn(role));
+            }
+        }
+        let chosen = |role| self.column(role).map(str::to_owned);
+        if self.kind == DataKind::Quotes && chosen(Role::Bid).or(chosen(Role::Ask)).is_none() {
+            problems.push(Problem::NoQuoteSide);
+        }
+        if self.kind == DataKind::Values && self.fields.is_empty() {
+            problems.push(Problem::NoValueColumns);
+        }
+        if self.scale_value().is_none() {
+            problems.push(Problem::Scale);
+        }
+        if !problems.is_empty() {
+            return Err(problems);
+        }
+        let required = |role| chosen(role).unwrap_or_default();
+        let values = match self.kind {
+            DataKind::Candles => ValueColumns::Candles {
+                open: required(Role::Open),
+                high: required(Role::High),
+                low: required(Role::Low),
+                close: required(Role::Close),
+                volume: chosen(Role::Volume),
+            },
+            DataKind::Trades => ValueColumns::Trades {
+                price: required(Role::Price),
+                size: chosen(Role::Size),
+            },
+            DataKind::Ticks => ValueColumns::Ticks {
+                price: required(Role::Price),
+            },
+            DataKind::Quotes => ValueColumns::Quotes {
+                bid: chosen(Role::Bid),
+                ask: chosen(Role::Ask),
+                bid_size: chosen(Role::BidSize),
+                ask_size: chosen(Role::AskSize),
+            },
+            DataKind::Values => ValueColumns::Values {
+                fields: self.fields.clone(),
+            },
+        };
+        let mut mapping = Mapping::new(self.time.clone().unwrap_or_default(), values);
+        mapping.time_format = self.time_format.clone();
+        mapping.time_zone = self.time_zone.trim().to_owned();
+        mapping.time_is_close = self.time_is_close && self.kind == DataKind::Candles;
+        mapping.published = self
+            .published
+            .clone()
+            .filter(|_| self.kind == DataKind::Values);
+        mapping.symbol = self.symbol_column.clone();
+        mapping.key = self.key.clone().filter(|_| self.kind == DataKind::Trades);
+        mapping.decimal_comma = self.decimal_comma;
+        mapping.scale = self.scale_value().unwrap_or(1.0);
+        Ok(mapping)
+    }
+
+    /// The series `index` as it would be kept, with a placeholder code while the typed one is no
+    /// code: what a preview needs.
+    fn definition(&self, index: usize, source: &str) -> Option<SymbolDefinition> {
+        let series = self.series.get(index)?;
+        let code = SymbolCode::parse(&series.code)
+            .or_else(|_| SymbolCode::parse("DRAFT"))
+            .ok()?;
+        let mut definition = SymbolDefinition::new(code, source, self.kind);
+        let name = series.name.trim();
+        if !name.is_empty() {
+            definition.name = name.to_owned();
+        }
+        let text = |value: &str| Some(value.trim().to_owned()).filter(|value| !value.is_empty());
+        definition.currency = text(&self.currency).map(|currency| currency.to_ascii_uppercase());
+        definition.unit = text(&self.unit);
+        definition.decimals = self.decimals_value().ok().flatten();
+        definition.time_zone = self.days_zone.trim().to_owned();
+        definition.resolution = self.resolution.filter(|_| self.kind == DataKind::Candles);
+        if self.kind == DataKind::Values {
+            definition.fields = self.fields.iter().map(|(field, _)| field.clone()).collect();
+            if self.published.is_some() {
+                definition.availability = Availability::Published;
+            } else if let Ok(Some(ms)) = self.lag_ms() {
+                definition.availability = Availability::Lag { ms };
+            }
+        }
+        definition.has_volume = match self.kind {
+            DataKind::Candles => self.column(Role::Volume).is_some(),
+            DataKind::Trades => self.column(Role::Size).is_some(),
+            _ => false,
+        };
+        Some(definition)
+    }
+
+    /// Everything that stands in the way of adding the source.
+    pub fn problems(&self) -> Vec<Problem> {
+        let mut problems = match self.mapping() {
+            Ok(mapping) => self
+                .definition(0, "")
+                .and_then(|definition| Converter::new(&definition, &mapping).err())
+                .map(Problem::Mapping)
+                .into_iter()
+                .collect(),
+            Err(problems) => problems,
+        };
+        if self.kind == DataKind::Candles && self.resolution.is_none() {
+            problems.push(Problem::NoResolution);
+        }
+        if self.decimals_value().is_err() {
+            problems.push(Problem::Decimals);
+        }
+        if self.lag_ms().is_err() {
+            problems.push(Problem::Lag);
+        }
+        if self.series.is_empty() || self.series.len() > MAX_SERIES {
+            problems.push(Problem::SeriesCount);
+        }
+        let mut codes = BTreeSet::new();
+        for (index, series) in self.series.iter().enumerate() {
+            match SymbolCode::parse(&series.code) {
+                Err(error) => problems.push(Problem::Code { index, error }),
+                Ok(code) if self.taken.contains(&code) || !codes.insert(code.clone()) => {
+                    problems.push(Problem::CodeTaken { index });
+                }
+                Ok(_) => {}
+            }
+        }
+        // What the series themselves refuse, said once; the missing candle length is above.
+        for problem in self
+            .definition(0, "")
+            .map(|definition| definition.problems())
+            .unwrap_or_default()
+        {
+            if !matches!(
+                problem,
+                DefinitionError::NoResolution | DefinitionError::NoFields
+            ) {
+                problems.push(Problem::Definition(problem));
+            }
+        }
+        problems
+    }
+
+    /// What the first `most` rows read as with the columns as chosen: each an observation or why
+    /// not. `None` while the choices are not enough to read any.
+    pub fn preview(&self, most: usize) -> Option<Vec<Result<Observation, RowError>>> {
+        let mut mapping = self.mapping().ok()?;
+        mapping.symbol = None;
+        // A candle length not yet chosen should not hide whether the columns read.
+        mapping.time_is_close &= self.resolution.is_some();
+        let converter = Converter::new(&self.definition(0, "")?, &mapping).ok()?;
+        let columns = Columns::new(self.columns.clone());
+        Some(
+            self.rows
+                .iter()
+                .take(most)
+                .map(|cells| {
+                    let record = Record::Row {
+                        columns: &columns,
+                        cells,
+                    };
+                    converter.observation(&record, 0)
+                })
+                .collect(),
+        )
+    }
+
+    /// The source `id` and its series, once [`Self::problems`] is empty.
+    pub fn build(&self, id: &str) -> Option<(SourceDefinition, Vec<SymbolDefinition>)> {
+        if !self.problems().is_empty() {
+            return None;
+        }
+        let mapping = self.mapping().ok()?;
+        let series: Vec<SymbolDefinition> = (0..self.series.len())
+            .map(|index| self.definition(index, id))
+            .collect::<Option<_>>()?;
+        let aliases: BTreeMap<String, SymbolCode> = self
+            .series
+            .iter()
+            .zip(&series)
+            .filter_map(|(draft, kept)| Some((draft.in_file.clone()?, kept.code.clone())))
+            .collect();
+        let name = Path::new(&self.path)
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_else(|| self.path.clone());
+        let source = SourceDefinition {
+            id: id.to_owned(),
+            name,
+            enabled: true,
+            connector: Connector::File {
+                path: self.path.clone(),
+                format: self.format.clone(),
+                watch: self.watch,
+            },
+            mapping,
+            aliases,
+        };
+        Some((source, series))
+    }
+}
+
+/// `text` as a code: letters, digits and underscores.
+fn code_from(text: &str, otherwise: &str) -> String {
+    let mut code = String::new();
+    for character in text.chars() {
+        if code.len() == 32 {
+            break;
+        }
+        if character.is_ascii_alphanumeric() {
+            code.push(character.to_ascii_uppercase());
+        } else if !code.is_empty() && !code.ends_with('_') {
+            code.push('_');
+        }
+    }
+    let code = code.trim_end_matches('_');
+    if code.is_empty() {
+        otherwise.to_owned()
+    } else {
+        code.to_owned()
+    }
+}
+
+#[cfg(test)]
+mod tests;

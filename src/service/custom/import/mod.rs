@@ -135,10 +135,6 @@ fn open(path: &Path) -> Result<File, ImportError> {
 }
 
 /// The start of a file, for proposing how to read it, and whether that is all of it.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "called by the Data Sources window")
-)]
 pub fn sample(path: &Path, most: u64) -> Result<(Vec<u8>, bool), ImportError> {
     let mut bytes = Vec::new();
     let read = open(path)?.take(most + 1).read_to_end(&mut bytes)?;

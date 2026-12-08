@@ -113,3 +113,17 @@ enabled source, `import` reads one file. A code belongs to one source.
 A watched file is looked at every two seconds and read whole once it has stopped changing, or after
 ten seconds up to its last whole line. It is not read again sooner than five times what the last
 reading took. Once a source is stopped or removed nothing more of it is written.
+
+## Settings ▸ Data Sources
+
+`ui::settings::data_sources` draws, `host::custom` acts, `model::custom::Draft` holds a source
+being set up and says what is still wrong with it.
+
+Adding a file takes three steps: the file (with its first rows), what the columns mean (with what
+the sample rows read as, so a wrong column or format shows at once) and the symbols. Everything is
+proposed from the file; for a plain candle or price file a person only presses Continue and Add.
+A file with a column naming its series becomes one symbol per name found in the first rows.
+
+Each source shows its state, symbols, file, how much it holds and which days, and rows refused.
+It can be switched off, read now, cleared or removed. Removing takes its symbols and their data;
+the file is never touched.

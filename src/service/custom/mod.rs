@@ -4,11 +4,6 @@
 //! what there is, [`supervisor`] reads the sources' data in, [`import`] one file at a time.
 //! docs/custom-data.md.
 
-// `expect`, so that the first caller has to take these off again.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "called by the Data Sources window")
-)]
 pub mod catalog;
 pub mod import;
 mod supervisor;

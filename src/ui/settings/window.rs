@@ -1,5 +1,5 @@
 //! The app's Settings window: a sidebar of badge-and-title rows beside the selected page —
-//! Appearance, Graphics, Alpaca, Oanda, CoinMarketCap, Notifications (how alerts are delivered, and the
+//! Appearance, Graphics, Alpaca, Oanda, CoinMarketCap, Data Sources, Notifications (how alerts are delivered, and the
 //! background agent's health), Webhooks, Storage (the cache) and About.
 //!
 //! A pure view: it reads settings values and returns `SettingsAction`s for the host.
@@ -30,7 +30,7 @@ pub const SIDEBAR_WIDTH: f32 = 224.0;
 /// The Settings window: the sidebar and a 616-point page.
 pub const WINDOW_SIZE: Vec2 = Vec2::new(840.0, 600.0);
 /// The smallest the window can be made: tall enough for every sidebar row.
-pub const MIN_SIZE: Vec2 = Vec2::new(520.0, 540.0);
+pub const MIN_SIZE: Vec2 = Vec2::new(520.0, 564.0);
 
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub enum SettingsSection {
@@ -44,6 +44,7 @@ pub enum SettingsSection {
     Brokers,
     CoinMarketCap,
     SecEdgar,
+    DataSources,
     Ai,
     Notifications,
     Webhooks,
@@ -56,7 +57,7 @@ pub enum SettingsSection {
 }
 
 impl SettingsSection {
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 19] = [
         Self::Appearance,
         Self::PineStudio,
         Self::Graphics,
@@ -66,6 +67,7 @@ impl SettingsSection {
         Self::Brokers,
         Self::CoinMarketCap,
         Self::SecEdgar,
+        Self::DataSources,
         Self::Ai,
         Self::Notifications,
         Self::Webhooks,
@@ -95,6 +97,7 @@ impl SettingsSection {
             Self::Brokers => tr!("Brokers"),
             Self::CoinMarketCap => "CoinMarketCap",
             Self::SecEdgar => "SEC EDGAR",
+            Self::DataSources => tr!("Data Sources"),
             Self::Ai => tr!("AI Assistant"),
             Self::Notifications => tr!("Notifications"),
             Self::Webhooks => tr!("Webhooks"),
@@ -119,6 +122,7 @@ impl SettingsSection {
             Self::Brokers => Color32::from_rgb(255, 112, 67),
             Self::CoinMarketCap => Color32::from_rgb(10, 132, 255),
             Self::SecEdgar => Color32::from_rgb(125, 150, 185),
+            Self::DataSources => Color32::from_rgb(0, 199, 190),
             Self::Ai => Color32::from_rgb(255, 214, 10),
             Self::Notifications => Color32::from_rgb(48, 209, 88),
             Self::Webhooks => Color32::from_rgb(48, 176, 199),
@@ -143,6 +147,7 @@ impl SettingsSection {
             Self::Brokers => "brokers",
             Self::CoinMarketCap => "coinmarketcap",
             Self::SecEdgar => "secedgar",
+            Self::DataSources => "data-sources",
             Self::Ai => "ai",
             Self::Notifications => "notifications",
             Self::Webhooks => "webhooks",
@@ -163,6 +168,8 @@ pub enum SettingsAction {
     Storage(StorageAction),
     /// A request from the Tiingo page about the history kept on this computer.
     Tiingo(TiingoAction),
+    /// The Data Sources page asked for something.
+    DataSources(crate::ui::settings::data_sources::Action),
     /// A theme tile on the Appearance page was picked.
     SetTheme(crate::ui::theme::AppTheme),
     /// A tab title style on the Appearance page was picked (or restored to the default).
@@ -204,6 +211,7 @@ pub struct SettingsInput<'a> {
     pub webhooks: WebhookSettingsInput<'a>,
     pub mcp: McpSettingsInput<'a>,
     pub snapshots: crate::ui::settings::snapshots::SnapshotsInput<'a>,
+    pub data_sources: &'a crate::ui::settings::data_sources::Input,
     pub network: crate::ui::settings::network::NetworkInput<'a>,
     pub graphics: crate::ui::settings::graphics::GraphicsInput<'a>,
     pub updates: &'a crate::host::update::UpdateHost,
@@ -225,6 +233,7 @@ pub struct SettingsState {
     pub graphics: crate::ui::settings::graphics::GraphicsState,
     pub storage: StorageState,
     pub tiingo: TiingoState,
+    pub data_sources: crate::ui::settings::data_sources::State,
     pub mcp: McpSettingsState,
     pub snapshots: crate::ui::settings::snapshots::SnapshotsState,
     pub pine_studio: crate::ui::settings::pine_studio::PineStudioState,
@@ -384,6 +393,7 @@ impl SettingsSection {
             Self::Brokers => Icon::ArrowLeftRight,
             Self::CoinMarketCap => Icon::CoinMarketCapMark,
             Self::SecEdgar => Icon::SecEdgarMark,
+            Self::DataSources => Icon::DocText,
             Self::Ai => Icon::Sparkles,
             Self::Notifications => Icon::BellBadge,
             Self::Webhooks => Icon::ArrowUpRightSquare,
@@ -617,6 +627,23 @@ pub fn show(
                     }
                 },
             );
+        }
+        SettingsSection::DataSources => {
+            let mut data_actions = Vec::new();
+            page_shell(
+                &mut page,
+                section,
+                tr!("Chart your own data. Each series is a symbol like CUSTOM:NAME."),
+                |ui| {
+                    crate::ui::settings::data_sources::body(
+                        ui,
+                        &mut state.data_sources,
+                        input.data_sources,
+                        &mut data_actions,
+                    )
+                },
+            );
+            actions.extend(data_actions.into_iter().map(SettingsAction::DataSources));
         }
         SettingsSection::Network => {
             let mut network_actions = Vec::new();

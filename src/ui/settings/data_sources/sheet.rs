@@ -1,0 +1,675 @@
+//! The sheet that adds a source in three steps: the file, what its columns mean, and the series it
+//! becomes. What a person does not touch is as it was found in the file.
+
+use super::{Action, State, words};
+use crate::i18n::{tr, tr_n};
+use crate::model::custom::{Draft, Problem, Role};
+use crate::ui::icons::Icon;
+use crate::ui::kit::{self, REGULAR, SEMIBOLD, sheet, size};
+use crate::ui::settings::window::{card, row, status_message};
+use crate::ui::theme;
+use degenview_data::time::TimeFormat;
+use degenview_data_core::{DataKind, Observation, Values};
+use degenview_market_core::Timeframe;
+use eframe::egui::{self, Id, Vec2};
+
+const WIDTH: f32 = 600.0;
+const HEIGHT: f32 = 500.0;
+/// Rows of the file and of what they read as that are shown.
+const SHOWN: usize = 5;
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum Step {
+    #[default]
+    File,
+    Columns,
+    Series,
+}
+
+#[derive(Default)]
+pub struct Sheet {
+    pub step: Step,
+    /// The path as typed or chosen.
+    pub path: String,
+    pub draft: Option<Draft>,
+    /// The file is being looked at, or the file panel is open.
+    pub looking: bool,
+    /// Why the file could not be used, or the source not added.
+    pub problem: Option<String>,
+    advanced: bool,
+}
+
+enum Outcome {
+    Stay,
+    Close,
+}
+
+pub(super) fn show(ctx: &egui::Context, state: &mut State, actions: &mut Vec<Action>) {
+    let Some(open) = state.sheet.as_mut() else {
+        return;
+    };
+    let screen = ctx.content_rect().size();
+    let width = WIDTH.min(screen.x - 40.0);
+    let height = HEIGHT.min(screen.y - 150.0).max(240.0);
+    let (outcome, escaped) =
+        sheet::show_escapable(ctx, Id::unique("data-source-sheet"), width, |ui| {
+            ui.add_space(18.0);
+            sheet::inset(ui, |ui| header(ui, open.step));
+            ui.add_space(14.0);
+            egui::ScrollArea::vertical()
+                .id_salt(("data-source-step", open.step as u8))
+                .max_height(height)
+                .min_scrolled_height(height)
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    sheet::inset(ui, |ui| {
+                        ui.spacing_mut().item_spacing = Vec2::new(8.0, 8.0);
+                        match open.step {
+                            Step::File => file_step(ui, open, actions),
+                            Step::Columns => columns_step(ui, open),
+                            Step::Series => series_step(ui, open),
+                        }
+                        ui.add_space(8.0);
+                    });
+                });
+            footer(ui, open, actions)
+        });
+    if matches!(outcome, Outcome::Close) || escaped {
+        state.sheet = None;
+    }
+}
+
+fn header(ui: &mut egui::Ui, step: Step) {
+    ui.label(kit::text(
+        tr!("Add a data source"),
+        size::TITLE2 + 1.0,
+        SEMIBOLD,
+        theme::text_primary(),
+    ));
+    ui.add_space(6.0);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 14.0;
+        for (this, label) in [
+            (Step::File, tr!("1  File")),
+            (Step::Columns, tr!("2  Columns")),
+            (Step::Series, tr!("3  Symbols")),
+        ] {
+            let (weight, color) = if this == step {
+                (SEMIBOLD, theme::text_primary())
+            } else {
+                (REGULAR, theme::text_tertiary())
+            };
+            ui.label(kit::text(label, size::SUBHEADLINE, weight, color));
+        }
+    });
+}
+
+fn footer(ui: &mut egui::Ui, open: &mut Sheet, actions: &mut Vec<Action>) -> Outcome {
+    let mut outcome = Outcome::Stay;
+    let step = open.step;
+    let ready = open.draft.is_some();
+    let addable = open
+        .draft
+        .as_ref()
+        .is_some_and(|draft| draft.problems().is_empty());
+    let mut next = None;
+    sheet::footer_split(
+        ui,
+        |ui| {
+            if kit::sheet_button(ui, tr!("Cancel"), false, true).clicked() {
+                outcome = Outcome::Close;
+            }
+        },
+        |ui| {
+            // Right to left: the way on first.
+            match step {
+                Step::File => {
+                    if kit::sheet_button(ui, tr!("Continue"), true, ready).clicked() {
+                        next = Some(Step::Columns);
+                    }
+                }
+                Step::Columns => {
+                    if kit::sheet_button(ui, tr!("Continue"), true, ready).clicked() {
+                        next = Some(Step::Series);
+                    }
+                    if kit::sheet_button(ui, tr!("Back"), false, true).clicked() {
+                        next = Some(Step::File);
+                    }
+                }
+                Step::Series => {
+                    if kit::sheet_button(ui, tr!("Add"), true, addable).clicked()
+                        && let Some(draft) = &open.draft
+                    {
+                        actions.push(Action::Add(Box::new(draft.clone())));
+                    }
+                    if kit::sheet_button(ui, tr!("Back"), false, true).clicked() {
+                        next = Some(Step::Columns);
+                    }
+                }
+            }
+        },
+    );
+    if let Some(next) = next {
+        open.step = next;
+        open.problem = None;
+    }
+    outcome
+}
+
+/// A labelled field that keeps its own spacing to itself: the rows after it keep theirs.
+fn text_field(
+    ui: &mut egui::Ui,
+    id_salt: impl std::hash::Hash + std::fmt::Debug,
+    title: &str,
+    hint: Option<&str>,
+    prompt: &str,
+    value: &mut String,
+) -> egui::Response {
+    ui.scope(|ui| kit::field(ui, id_salt, title, hint, prompt, value, false))
+        .inner
+}
+
+fn note(ui: &mut egui::Ui, text: &str) {
+    ui.add(
+        egui::Label::new(kit::text(
+            text,
+            size::SUBHEADLINE,
+            REGULAR,
+            theme::text_secondary(),
+        ))
+        .wrap(),
+    );
+}
+
+fn file_step(ui: &mut egui::Ui, open: &mut Sheet, actions: &mut Vec<Action>) {
+    note(
+        ui,
+        tr!("CSV, JSON and JSON Lines files. The file stays where it is and is only read."),
+    );
+    ui.horizontal(|ui| {
+        if kit::push_button(ui, Some(Icon::Folder), tr!("Choose file…"), !open.looking).clicked()
+        {
+            actions.push(Action::ChooseFile);
+        }
+        if open.looking {
+            ui.add(kit::loading::LoadingIndicator::new().size(14.0));
+        }
+    });
+    let response = text_field(
+        ui,
+        "data-source-path",
+        tr!("Or type its path"),
+        None,
+        "/Users/…/prices.csv",
+        &mut open.path,
+    );
+    let entered = response.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
+    ui.add_space(8.0);
+    if kit::push_button(
+        ui,
+        None,
+        tr!("Read the file"),
+        !open.looking && !open.path.trim().is_empty(),
+    )
+    .clicked()
+        || entered
+    {
+        actions.push(Action::ReadPath(open.path.trim().to_owned()));
+    }
+    ui.add_space(8.0);
+    if let Some(problem) = &open.problem {
+        status_message(ui, problem, true);
+    }
+    let Some(draft) = &open.draft else {
+        return;
+    };
+    note(
+        ui,
+        &format!(
+            "{} · {}",
+            words::format(&draft.format),
+            tr_n!(
+                draft.columns.len() as u64,
+                "{count} column",
+                "{count} columns"
+            )
+        ),
+    );
+    card(ui, |ui| {
+        egui::ScrollArea::horizontal()
+            .id_salt("data-source-file")
+            .show(ui, |ui| {
+                egui::Grid::new("data-source-file-rows")
+                    .spacing(Vec2::new(18.0, 5.0))
+                    .show(ui, |ui| {
+                        for column in &draft.columns {
+                            cell(ui, column, true);
+                        }
+                        ui.end_row();
+                        for values in draft.rows.iter().take(SHOWN) {
+                            for value in values {
+                                cell(ui, value, false);
+                            }
+                            ui.end_row();
+                        }
+                    });
+            });
+    });
+}
+
+fn cell(ui: &mut egui::Ui, text: &str, heading: bool) {
+    let (weight, color) = if heading {
+        (SEMIBOLD, theme::text_secondary())
+    } else {
+        (REGULAR, theme::text_primary())
+    };
+    // A long value would push every other column out of sight.
+    let cut: String = text.chars().take(28).collect();
+    let cut = if cut.len() < text.len() {
+        format!("{cut}…")
+    } else {
+        cut
+    };
+    ui.label(kit::text(cut, size::SUBHEADLINE, weight, color));
+}
+
+/// A pull-down of `options` showing `current`; the one picked this frame.
+fn pick<T: Clone + PartialEq>(
+    ui: &mut egui::Ui,
+    options: &[(T, String)],
+    current: &T,
+) -> Option<T> {
+    let labels: Vec<String> = options.iter().map(|(_, label)| label.clone()).collect();
+    let selected = options
+        .iter()
+        .position(|(value, _)| value == current)
+        .unwrap_or(usize::MAX);
+    kit::menu_picker(ui, 200.0, &labels, selected, true).map(|index| options[index].0.clone())
+}
+
+fn column_options(columns: &[String], optional: bool) -> Vec<(Option<String>, String)> {
+    let none = optional.then(|| (None, tr!("None").to_owned()));
+    none.into_iter()
+        .chain(
+            columns
+                .iter()
+                .map(|column| (Some(column.clone()), column.clone())),
+        )
+        .collect()
+}
+
+fn columns_step(ui: &mut egui::Ui, open: &mut Sheet) {
+    let Some(draft) = open.draft.as_mut() else {
+        return;
+    };
+    card(ui, |ui| {
+        row(ui, tr!("The data is"), |ui| {
+            let kinds = [
+                DataKind::Candles,
+                DataKind::Trades,
+                DataKind::Ticks,
+                DataKind::Quotes,
+                DataKind::Values,
+            ]
+            .map(|kind| (kind, words::kind(kind).to_owned()));
+            if let Some(kind) = pick(ui, &kinds, &draft.kind) {
+                draft.kind = kind;
+            }
+        });
+        kit::divider(ui);
+        time_rows(ui, draft);
+    });
+    card(ui, |ui| value_rows(ui, draft));
+    if advanced_toggle(ui, &mut open.advanced) {
+        card(ui, |ui| advanced_rows(ui, draft));
+    }
+    preview(ui, draft);
+}
+
+/// The button that shows and hides what most files do not need; whether to show it.
+fn advanced_toggle(ui: &mut egui::Ui, open: &mut bool) -> bool {
+    let label = if *open {
+        tr!("Hide advanced options")
+    } else {
+        tr!("Advanced options")
+    };
+    if kit::push_button(ui, None, label, true).clicked() {
+        *open = !*open;
+    }
+    *open
+}
+
+fn metadata_fields(ui: &mut egui::Ui, draft: &mut Draft) {
+    text_field(
+        ui,
+        "data-source-currency",
+        tr!("Currency"),
+        Some(tr!("For values that are money, such as USD.")),
+        "",
+        &mut draft.currency,
+    );
+    text_field(
+        ui,
+        "data-source-unit",
+        tr!("Unit"),
+        Some(tr!("For values that are not money, such as % or BTC.")),
+        "",
+        &mut draft.unit,
+    );
+    text_field(
+        ui,
+        "data-source-decimals",
+        tr!("Decimal places"),
+        Some(tr!("Leave empty to decide by the size of each value.")),
+        "",
+        &mut draft.decimals,
+    );
+    text_field(
+        ui,
+        "data-source-days",
+        tr!("Days start at midnight in"),
+        None,
+        "UTC",
+        &mut draft.days_zone,
+    );
+}
+
+fn time_rows(ui: &mut egui::Ui, draft: &mut Draft) {
+    row(ui, tr!("Time column"), |ui| {
+        let options = column_options(&draft.columns, false);
+        if let Some(column) = pick(ui, &options, &draft.time) {
+            draft.time = column;
+        }
+    });
+    row(ui, tr!("Written as"), |ui| {
+        let pattern = match &draft.time_format {
+            TimeFormat::Pattern { pattern } => pattern.clone(),
+            _ => "%d/%m/%Y %H:%M".to_owned(),
+        };
+        let formats = [
+            TimeFormat::Iso8601,
+            TimeFormat::UnixSeconds,
+            TimeFormat::UnixMillis,
+            TimeFormat::UnixMicros,
+            TimeFormat::UnixNanos,
+            TimeFormat::Pattern { pattern },
+        ]
+        .map(|format| {
+            let label = words::time_format(&format).to_owned();
+            (format, label)
+        });
+        if let Some(format) = pick(ui, &formats, &draft.time_format) {
+            draft.time_format = format;
+        }
+    });
+    if let TimeFormat::Pattern { pattern } = &mut draft.time_format {
+        text_field(
+            ui,
+            "data-source-pattern",
+            tr!("Pattern"),
+            Some(tr!(
+                "%Y year, %m month, %d day, %H hour, %M minute, %S second"
+            )),
+            "%d/%m/%Y %H:%M",
+            pattern,
+        );
+    }
+    if draft.ambiguous_dates {
+        note(
+            ui,
+            tr!("These dates also read day first. Month first was assumed: check the preview."),
+        );
+    }
+    text_field(
+        ui,
+        "data-source-zone",
+        tr!("Time zone of the file"),
+        Some(tr!("Used for times that name no zone of their own.")),
+        "UTC",
+        &mut draft.time_zone,
+    );
+    if draft.kind == DataKind::Candles {
+        row(ui, tr!("Length of one candle"), |ui| {
+            let mut lengths: Vec<Timeframe> = [
+                Timeframe::SECOND_1,
+                Timeframe::MINUTE_1,
+                Timeframe::MINUTE_5,
+                Timeframe::MINUTE_15,
+                Timeframe::MINUTE_30,
+                Timeframe::HOUR_1,
+                Timeframe::HOUR_4,
+                Timeframe::DAY_1,
+                Timeframe::WEEK_1,
+                Timeframe::MONTH_1,
+                Timeframe::MONTH_3,
+                Timeframe::YEAR_1,
+            ]
+            .to_vec();
+            if let Some(found) = draft.resolution
+                && !lengths.contains(&found)
+            {
+                lengths.insert(0, found);
+            }
+            let options: Vec<(Option<Timeframe>, String)> = lengths
+                .into_iter()
+                .map(|length| (Some(length), length.label()))
+                .collect();
+            if let Some(length) = pick(ui, &options, &draft.resolution) {
+                draft.resolution = length;
+            }
+        });
+        row(ui, tr!("Times are when candles closed"), |ui| {
+            kit::switch(
+                ui,
+                &mut draft.time_is_close,
+                tr!("Times are when candles closed"),
+            );
+        });
+    }
+}
+
+fn value_rows(ui: &mut egui::Ui, draft: &mut Draft) {
+    if draft.kind == DataKind::Values {
+        note(
+            ui,
+            tr!("Columns to import. The first is what a chart shows."),
+        );
+        let columns: Vec<String> = draft
+            .columns
+            .iter()
+            .filter(|column| Some(*column) != draft.time.as_ref())
+            .cloned()
+            .collect();
+        for column in columns {
+            let mut chosen = draft.fields.iter().any(|(_, held)| *held == column);
+            row(ui, &column, |ui| {
+                if kit::switch(ui, &mut chosen, &column).clicked() {
+                    draft.toggle_field(&column);
+                }
+            });
+        }
+        return;
+    }
+    for &(role, required) in Role::of(draft.kind) {
+        row(ui, words::role(role), |ui| {
+            let options = column_options(&draft.columns, !required);
+            let current = draft.column(role).map(str::to_owned);
+            if let Some(column) = pick(ui, &options, &current) {
+                draft.set_column(role, column);
+            }
+        });
+    }
+}
+
+fn advanced_rows(ui: &mut egui::Ui, draft: &mut Draft) {
+    row(ui, tr!("Column naming the series"), |ui| {
+        let options = column_options(&draft.columns, true);
+        if let Some(column) = pick(ui, &options, &draft.symbol_column) {
+            draft.symbol_column = column;
+            draft.name_series();
+        }
+    });
+    if draft.kind == DataKind::Trades {
+        row(ui, tr!("Trade id column"), |ui| {
+            let options = column_options(&draft.columns, true);
+            if let Some(column) = pick(ui, &options, &draft.key) {
+                draft.key = column;
+            }
+        });
+    }
+    if draft.kind == DataKind::Values {
+        row(ui, tr!("Publication time column"), |ui| {
+            let options = column_options(&draft.columns, true);
+            if let Some(column) = pick(ui, &options, &draft.published) {
+                draft.published = column;
+            }
+        });
+        if draft.published.is_none() {
+            text_field(
+                ui,
+                "data-source-lag",
+                tr!("Published days after the date"),
+                Some(tr!(
+                    "For figures released late. Charts and backtests see them only from then."
+                )),
+                "0",
+                &mut draft.lag_days,
+            );
+        }
+    }
+    row(ui, tr!("Decimal comma"), |ui| {
+        kit::switch(ui, &mut draft.decimal_comma, tr!("Decimal comma"));
+    });
+    text_field(
+        ui,
+        "data-source-scale",
+        tr!("Multiply prices by"),
+        Some(tr!("0.01 for prices written in cents.")),
+        "1",
+        &mut draft.scale,
+    );
+}
+
+/// What the first rows read as, which shows a wrong column or format at once.
+fn preview(ui: &mut egui::Ui, draft: &Draft) {
+    let Some(read) = draft.preview(draft.rows.len()) else {
+        return;
+    };
+    let good = read.iter().filter(|row| row.is_ok()).count();
+    ui.label(kit::text(
+        tr!(
+            "{good} of {total} sample rows read",
+            good = good,
+            total = read.len()
+        ),
+        size::SUBHEADLINE,
+        SEMIBOLD,
+        theme::text_primary(),
+    ));
+    card(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 5.0;
+        for observation in read.iter().filter_map(|row| row.as_ref().ok()).take(SHOWN) {
+            note(ui, &observation_line(draft, observation));
+        }
+        if let Some((number, error)) = read
+            .iter()
+            .enumerate()
+            .find_map(|(index, row)| Some((index + 1, row.as_ref().err()?)))
+        {
+            status_message(
+                ui,
+                &tr!(
+                    "Row {number}: {error}",
+                    number = number,
+                    error = words::row(error)
+                ),
+                true,
+            );
+        }
+    });
+}
+
+/// `2024-03-05 00:00:00 UTC   O 1  H 2  L 0.5  C 1.5`
+fn observation_line(draft: &Draft, observation: &Observation) -> String {
+    let time = crate::model::portfolio::csv::format_iso8601(observation.event_ms);
+    let time = format!("{} {} UTC", &time[..10], &time[11..19]);
+    let figure = |value: Option<f64>| value.map_or_else(|| "—".to_owned(), |v| v.to_string());
+    let values = match &observation.values {
+        Values::Bar {
+            open,
+            high,
+            low,
+            close,
+            volume,
+        } => format!("{open} / {high} / {low} / {close}  ({})", figure(*volume)),
+        Values::Trade { price, size } => format!("{price}  ({})", figure(*size)),
+        Values::Tick { price } => price.to_string(),
+        Values::Quote { bid, ask, .. } => format!("{} / {}", figure(*bid), figure(*ask)),
+        Values::Fields(fields) => draft
+            .fields
+            .iter()
+            .map(|(field, _)| {
+                let value = fields.iter().find(|(held, _)| held == field);
+                format!("{field} {}", figure(value.map(|(_, value)| *value)))
+            })
+            .collect::<Vec<_>>()
+            .join("  "),
+    };
+    format!("{time}    {values}")
+}
+
+fn series_step(ui: &mut egui::Ui, open: &mut Sheet) {
+    let Some(draft) = open.draft.as_mut() else {
+        return;
+    };
+    let problems = draft.problems();
+    for (index, series) in draft.series.iter_mut().enumerate() {
+        card(ui, |ui| {
+            if let Some(in_file) = &series.in_file {
+                note(ui, &tr!("{name} in the file", name = in_file));
+            }
+            text_field(
+                ui,
+                ("data-source-code", index),
+                tr!("Symbol"),
+                Some(&tr!(
+                    "Appears as CUSTOM:{code}. It cannot be changed later.",
+                    code = series.code.to_ascii_uppercase()
+                )),
+                "MY_SERIES",
+                &mut series.code,
+            );
+            text_field(
+                ui,
+                ("data-source-name", index),
+                tr!("Name"),
+                None,
+                &series.code,
+                &mut series.name,
+            );
+            let wrong = problems.iter().find(|problem| {
+                matches!(problem, Problem::Code { index: at, .. } | Problem::CodeTaken { index: at } if *at == index)
+            });
+            if let Some(problem) = wrong {
+                status_message(ui, &words::problem(problem), true);
+            }
+        });
+    }
+    card(ui, |ui| {
+        row(ui, tr!("Follow changes to the file"), |ui| {
+            kit::switch(ui, &mut draft.watch, tr!("Follow changes to the file"));
+        });
+    });
+    if advanced_toggle(ui, &mut open.advanced) {
+        card(ui, |ui| metadata_fields(ui, draft));
+    }
+    // Symbol problems are said at their fields.
+    for problem in &problems {
+        if !matches!(problem, Problem::Code { .. } | Problem::CodeTaken { .. }) {
+            status_message(ui, &words::problem(problem), true);
+        }
+    }
+    if let Some(problem) = &open.problem {
+        status_message(ui, problem, true);
+    }
+}

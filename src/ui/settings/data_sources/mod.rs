@@ -1,0 +1,303 @@
+//! Settings ▸ Data Sources: the user's sources, what each is doing, and the sheet that adds one.
+//! A pure view: it draws [`Input`] and returns [`Action`]s for `host::custom`.
+
+mod sheet;
+mod words;
+
+#[cfg(test)]
+mod gallery_tests;
+
+pub use sheet::Sheet;
+
+use crate::i18n::{tr, tr_n};
+use crate::model::custom::Draft;
+use crate::ui::icons::Icon;
+use crate::ui::kit::{self, REGULAR, SEMIBOLD, size, time_text};
+use crate::ui::settings::card::StatusMessage;
+use crate::ui::settings::window::{card, status_message};
+use crate::ui::theme;
+use degenview_data::source::{Connector, SourceDefinition};
+use degenview_data_core::{ConnectionState, SourceStatus, SymbolDefinition};
+use eframe::egui::{self, Id};
+
+/// One source as the page shows it.
+#[derive(Clone, Debug)]
+pub struct SourceRow {
+    pub source: SourceDefinition,
+    pub series: Vec<SymbolDefinition>,
+    pub status: SourceStatus,
+    /// Rows the last reading refused.
+    pub rejected: u64,
+    pub observations: u64,
+    /// The earliest and latest times the series describe.
+    pub covers: Option<(i64, i64)>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Input {
+    pub rows: Vec<SourceRow>,
+    pub now_ms: i64,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Action {
+    /// Open the file panel and look at what is chosen.
+    ChooseFile,
+    /// Look at the file at a typed path.
+    ReadPath(String),
+    Add(Box<Draft>),
+    SetEnabled {
+        id: String,
+        enabled: bool,
+    },
+    ReadNow(String),
+    ClearData(String),
+    Remove(String),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Destroy {
+    Data,
+    Source,
+}
+
+#[derive(Default)]
+pub struct State {
+    /// The add sheet, while it is open.
+    pub sheet: Option<Sheet>,
+    /// What went wrong with the last thing asked.
+    pub message: Option<StatusMessage>,
+    confirming: Option<(String, Destroy)>,
+}
+
+pub fn body(ui: &mut egui::Ui, state: &mut State, input: &Input, actions: &mut Vec<Action>) {
+    if input.rows.is_empty() {
+        empty(ui, state);
+    } else {
+        for row in &input.rows {
+            source_card(ui, state, row, input.now_ms, actions);
+            ui.add_space(10.0);
+        }
+        ui.add_space(2.0);
+        if kit::push_button(ui, Some(Icon::Plus), tr!("Add a file…"), true).clicked() {
+            state.sheet = Some(Sheet::default());
+        }
+    }
+    if let Some(message) = &state.message {
+        ui.add_space(10.0);
+        status_message(ui, &message.text(), message.is_error);
+    }
+    confirm(ui.ctx(), state, input, actions);
+    sheet::show(ui.ctx(), state, actions);
+}
+
+fn empty(ui: &mut egui::Ui, state: &mut State) {
+    card(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 8.0;
+        ui.add_space(8.0);
+        ui.vertical_centered(|ui| {
+            ui.label(kit::text(
+                tr!("No data sources yet"),
+                size::HEADLINE,
+                SEMIBOLD,
+                theme::text_primary(),
+            ));
+            ui.add(
+                egui::Label::new(kit::text(
+                    tr!("Add a CSV, JSON or JSON Lines file and chart it like any market."),
+                    size::BODY,
+                    REGULAR,
+                    theme::text_secondary(),
+                ))
+                .wrap(),
+            );
+            ui.add_space(4.0);
+            if kit::push_button(ui, Some(Icon::Plus), tr!("Add a file…"), true).clicked() {
+                state.sheet = Some(Sheet::default());
+            }
+        });
+        ui.add_space(8.0);
+    });
+}
+
+fn symbols(series: &[SymbolDefinition]) -> String {
+    const SHOWN: usize = 3;
+    let mut text = series
+        .iter()
+        .take(SHOWN)
+        .map(|series| format!("CUSTOM:{}", series.code))
+        .collect::<Vec<_>>()
+        .join(", ");
+    if series.len() > SHOWN {
+        let more = series.len() - SHOWN;
+        text.push_str(&format!(", +{more}"));
+    }
+    text
+}
+
+fn coverage(row: &SourceRow, now_ms: i64) -> String {
+    let mut parts = vec![tr_n!(
+        row.observations,
+        "{count} observation",
+        "{count} observations"
+    )];
+    if let Some((first, last)) = row.covers {
+        let (first, last) = (time_text::date_text(first), time_text::date_text(last));
+        parts.push(if first == last {
+            first
+        } else {
+            format!("{first} – {last}")
+        });
+    }
+    if let Some(read) = row.status.last_success_ms {
+        parts.push(tr!(
+            "read {when}",
+            when = time_text::relative_time(now_ms, read)
+        ));
+    }
+    parts.join(" · ")
+}
+
+fn quiet(ui: &mut egui::Ui, text: &str) {
+    ui.add(
+        egui::Label::new(kit::text(
+            text,
+            size::SUBHEADLINE,
+            REGULAR,
+            theme::text_secondary(),
+        ))
+        .truncate(),
+    );
+}
+
+fn source_card(
+    ui: &mut egui::Ui,
+    state: &mut State,
+    row: &SourceRow,
+    now_ms: i64,
+    actions: &mut Vec<Action>,
+) {
+    let id = &row.source.id;
+    card(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 6.0;
+        ui.horizontal(|ui| {
+            let (label, tone) = words::state(&row.status);
+            let badge = kit::status_badge_size(ui, label);
+            let name_width = ui.available_width() - badge.x - 12.0;
+            ui.allocate_ui(egui::vec2(name_width, badge.y), |ui| {
+                ui.set_min_width(name_width);
+                ui.add(
+                    egui::Label::new(kit::text(
+                        &row.source.name,
+                        size::HEADLINE,
+                        SEMIBOLD,
+                        theme::text_primary(),
+                    ))
+                    .truncate(),
+                );
+            });
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                kit::status_badge(ui, label, tone);
+            });
+        });
+        quiet(ui, &symbols(&row.series));
+        let Connector::File { path, .. } = &row.source.connector;
+        quiet(ui, path);
+        quiet(ui, &coverage(row, now_ms));
+        let broken = matches!(
+            row.status.state,
+            ConnectionState::Error | ConnectionState::ConfigurationInvalid
+        );
+        if broken && let Some(detail) = &row.status.detail {
+            status_message(ui, detail, true);
+        } else if row.rejected > 0 {
+            status_message(
+                ui,
+                &tr_n!(
+                    row.rejected,
+                    "{count} row could not be read",
+                    "{count} rows could not be read"
+                ),
+                true,
+            );
+        }
+        ui.add_space(4.0);
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = 8.0;
+            let mut enabled = row.source.enabled;
+            if kit::switch(ui, &mut enabled, tr!("Enabled")).clicked() {
+                actions.push(Action::SetEnabled {
+                    id: id.clone(),
+                    enabled,
+                });
+            }
+            ui.label(kit::text(
+                tr!("Enabled"),
+                size::SUBHEADLINE + 1.0,
+                REGULAR,
+                theme::text_primary(),
+            ));
+            ui.add_space(8.0);
+            if kit::push_button(ui, None, tr!("Read now"), row.source.enabled).clicked() {
+                actions.push(Action::ReadNow(id.clone()));
+            }
+            if kit::push_button(ui, None, tr!("Clear data…"), row.observations > 0).clicked() {
+                state.confirming = Some((id.clone(), Destroy::Data));
+            }
+            if kit::push_button(ui, None, tr!("Remove…"), true).clicked() {
+                state.confirming = Some((id.clone(), Destroy::Source));
+            }
+        });
+    });
+}
+
+fn confirm(ctx: &egui::Context, state: &mut State, input: &Input, actions: &mut Vec<Action>) {
+    let Some((id, what)) = state.confirming.clone() else {
+        return;
+    };
+    let Some(row) = input.rows.iter().find(|row| row.source.id == id) else {
+        state.confirming = None;
+        return;
+    };
+    let name = &row.source.name;
+    let Connector::File { watch, .. } = &row.source.connector;
+    let (title, message, destructive) = match what {
+        Destroy::Data => (
+            tr!("Clear the data of {name}?", name = name),
+            if *watch && row.source.enabled {
+                tr!(
+                    "Everything imported is removed and the file is read again. The file itself is not touched."
+                )
+            } else {
+                tr!(
+                    "Everything imported is removed. Charts of these symbols are empty until the file is read again. The file itself is not touched."
+                )
+            },
+            tr!("Clear data"),
+        ),
+        Destroy::Source => (
+            tr!("Remove {name}?", name = name),
+            tr!(
+                "Its symbols and everything imported are removed. Charts, scripts and alerts that use them stop getting data. The file itself is not touched."
+            ),
+            tr!("Remove"),
+        ),
+    };
+    let spec = kit::Confirm {
+        icon: Icon::Trash,
+        title: &title,
+        message,
+        destructive,
+    };
+    match kit::confirm(ctx, Id::unique("data-sources-confirm"), &spec) {
+        Some(kit::ConfirmOutcome::Confirmed) => {
+            actions.push(match what {
+                Destroy::Data => Action::ClearData(id),
+                Destroy::Source => Action::Remove(id),
+            });
+            state.confirming = None;
+        }
+        Some(kit::ConfirmOutcome::Cancelled) => state.confirming = None,
+        None => {}
+    }
+}

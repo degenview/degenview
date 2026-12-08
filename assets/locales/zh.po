@@ -123,6 +123,14 @@ msgstr "财报日期和申报文件"
 msgid "Earnings dates for US stocks, marked on the chart"
 msgstr "美股财报日期会标注在图表上"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Everything imported is removed and the file is read again. The file itself is not touched."
+msgstr "已导入的内容将全部删除，并重新读取文件。文件本身不受影响。"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Everything imported is removed. Charts of these symbols are empty until the file is read again. The file itself is not touched."
+msgstr "已导入的内容将全部删除。重新读取文件前，这些代码的图表为空。文件本身不受影响。"
+
 #: src/ui/setup/finish_page.rs
 msgid "Everything is ready."
 msgstr "一切就绪。"
@@ -351,6 +359,10 @@ msgstr "占账户 %"
 msgid "% of value"
 msgstr "占价值 %"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "%Y year, %m month, %d day, %H hour, %M minute, %S second"
+msgstr "%Y 年，%m 月，%d 日，%H 时，%M 分，%S 秒"
+
 #: src/pine_studio/editor/signature_view.rs
 msgid "(+{count} overload)"
 msgid_plural "(+{count} overloads)"
@@ -403,6 +415,14 @@ msgstr "//@version=6 及其他 //@ 指令。"
 msgid "0  Bitcoin Season"
 msgstr "0  比特币季"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "0.01 for prices written in cents."
+msgstr "以分为单位的价格填 0.01。"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "1  File"
+msgstr "1  文件"
+
 #: src/model/chart/replay.rs
 msgid "1 bar"
 msgstr "1 根K线"
@@ -427,6 +447,10 @@ msgstr "1 年"
 msgid "180 days"
 msgstr "180 天"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "2  Columns"
+msgstr "2  列"
+
 #: src/ui/portfolio/overview/hero.rs src/ui/portfolio/statistics/hero.rs
 msgid "24h"
 msgstr "24h"
@@ -438,6 +462,10 @@ msgstr "24h %"
 #: src/ui/chart/symbol_picker/detail.rs
 msgid "24h volume"
 msgstr "24 小时成交量"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "3  Symbols"
+msgstr "3  代码"
 
 #: src/model/portfolio/statistics.rs src/service/snapshot/providers/imgbb.rs
 msgid "30 days"
@@ -663,6 +691,10 @@ msgstr "密钥保存在你的钥匙串中，并会添加到你指定位置的 UR
 #: src/workspace/chart/snapshot/studio/mod.rs
 msgid "A snapshot is already being made."
 msgstr "正在生成快照。"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "A symbol is up to 32 letters, digits and underscores."
+msgstr "代码最多 32 个字母、数字和下划线。"
 
 #: src/ui/drawing/properties/style.rs
 msgid "A tag with the price on the price axis."
@@ -900,6 +932,10 @@ msgstr "添加交易记录"
 msgid "Add Webhook"
 msgstr "添加 Webhook"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a CSV, JSON or JSON Lines file and chart it like any market."
+msgstr "添加 CSV、JSON 或 JSON Lines 文件，像任何市场一样查看图表。"
+
 #: src/ui/pine/logs_view/mod.rs
 msgid "Add a Pine script that calls the log functions and its messages appear here."
 msgstr "添加调用日志函数的 Pine 脚本，它的消息会显示在这里。"
@@ -915,6 +951,14 @@ msgstr "添加图表"
 #: src/ui/portfolio/transaction_editor.rs
 msgid "Add a copy of this transaction, then adjust it."
 msgstr "添加此交易记录的副本，再进行调整。"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Add a data source"
+msgstr "添加数据源"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a file…"
+msgstr "添加文件…"
 
 #: src/ui/webhook/editor.rs
 msgid "Add a header"
@@ -1206,6 +1250,10 @@ msgstr "收涨时加上该K线的成交量，收跌时减去，并以总和的�
 #: src/ui/portfolio/transactions.rs
 msgid "Adjustment"
 msgstr "调整"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Advanced options"
+msgstr "高级选项"
 
 #: src/pine_studio/editor/gutter/changes.rs
 msgid "After line {line}: {count} line deleted since last save"
@@ -1623,6 +1671,10 @@ msgstr "另一台 Mac 已将其删除。本机上的所有内容仍然保留。"
 msgid "Another portfolio already has this name"
 msgstr "已有其他投资组合使用此名称"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Another series already has this symbol."
+msgstr "已有其他序列使用此代码。"
+
 #: src/pine_studio/ai/panel.rs
 msgid "Answer or discard the proposed change first."
 msgstr "先处理或放弃建议的更改。"
@@ -1651,6 +1703,10 @@ msgstr "顶点"
 #: src/ui/settings/window.rs
 msgid "Appearance"
 msgstr "外观"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Appears as CUSTOM:{code}. It cannot be changed later."
+msgstr "显示为 CUSTOM:{code}。以后无法更改。"
 
 #: src/pine_studio/ai/host.rs
 msgid "Applied all changes. Undo brings the old script back."
@@ -1898,6 +1954,10 @@ msgstr "高影响请求前先询问"
 #: src/ui/settings/brokers.rs
 msgid "Ask before sending a limit or stop-limit order"
 msgstr "发送限价或止损限价订单前先询问"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Ask size"
+msgstr "卖量"
 
 #: src/ui/trade/order_sheet/form.rs
 msgid "Ask {price}"
@@ -2245,6 +2305,14 @@ msgstr "最佳 · {ticker}"
 #: src/ui/market_flow/book/ladder.rs
 msgid "Bid"
 msgstr "买价"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Bid and ask"
+msgstr "买价和卖价"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Bid size"
+msgstr "买量"
 
 #: src/ui/trade/order_sheet/form.rs
 msgid "Bid {price}"
@@ -2614,6 +2682,22 @@ msgstr "CMC 加密货币恐惧与贪婪指数，{value}（满分 100），{class
 #: src/ui/chart/object_tree/mod.rs
 msgid "COMPARED SYMBOLS"
 msgstr "对比标的"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "CSV, JSON and JSON Lines files. The file stays where it is and is only read."
+msgstr "支持 CSV、JSON 和 JSON Lines 文件。文件保留原处，仅读取。"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "CSV, comma-separated"
+msgstr "CSV（逗号分隔）"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "CSV, semicolon-separated"
+msgstr "CSV（分号分隔）"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "CSV, separated by {delimiter}"
+msgstr "CSV（以 {delimiter} 分隔）"
 
 #: src/pine_studio/editor/diff_view.rs
 msgid "CURRENT"
@@ -3054,6 +3138,10 @@ msgstr "图表类型"
 msgid "Chart type: {chart_type}"
 msgstr "图表类型：{chart_type}"
 
+#: src/ui/settings/window.rs
+msgid "Chart your own data. Each series is a symbol like CUSTOM:NAME."
+msgstr "用图表查看自己的数据。每个序列是一个类似 CUSTOM:NAME 的代码。"
+
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Chart {count} choice"
 msgid_plural "Chart {count} choices"
@@ -3082,6 +3170,10 @@ msgstr "再次检查"
 #: src/ui/settings/brokers.rs
 msgid "Check the key, then try again"
 msgstr "检查密钥后重试"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Check the setup"
+msgstr "检查设置"
 
 #: src/ui/alert/center.rs src/ui/alert/script_list.rs
 #: src/ui/portfolio/asset_picker.rs src/ui/portfolio/holdings.rs
@@ -3157,6 +3249,14 @@ msgstr "选择 CoinMarketCap 交易记录导出文件"
 msgid "Choose a broker in the trading panel first."
 msgstr "先在交易面板中选择券商。"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose a column for the bid or the ask."
+msgstr "请为买价或卖价选择一列。"
+
+#: src/host/custom/mod.rs
+msgid "Choose a data file"
+msgstr "选择数据文件"
+
 #: src/pine_studio/ai/host.rs
 msgid "Choose a model to start"
 msgstr "先选择一个模型"
@@ -3184,6 +3284,10 @@ msgstr "选择起点"
 #: src/host/portfolio/import_flow.rs
 msgid "Choose a transactions CSV to import"
 msgstr "选择要导入的交易记录 CSV 文件"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose at least one column of numbers."
+msgstr "请至少选择一个数值列。"
 
 #: src/ui/drawing/content/sheet.rs
 msgid "Choose file…"
@@ -3216,6 +3320,18 @@ msgstr "如果可以选择签名算法，选择 ECDSA。"
 #: src/ui/portfolio/tab/mod.rs
 msgid "Choose the asset this transaction is for."
 msgstr "选择此交易记录所属的资产。"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose the column for {role}."
+msgstr "请选择“{role}”对应的列。"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose the column with the time."
+msgstr "请选择时间列。"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose the length of one candle."
+msgstr "请选择单根 K 线的周期。"
 
 #: src/pine_studio/bar.rs
 msgid "Choose the market to test on"
@@ -3291,6 +3407,14 @@ msgstr "清除缓存"
 msgid "Clear conditions"
 msgstr "清除条件"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Clear data"
+msgstr "清除数据"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Clear data…"
+msgstr "清除数据…"
+
 #: src/pine_studio/debug/panel/widgets.rs src/ui/chart/object_tree/mod.rs
 #: src/ui/watchlist/sidebar/header.rs
 msgid "Clear filter"
@@ -3320,6 +3444,10 @@ msgstr "清除缓存？"
 #: src/pine_studio/debug/panel/lists.rs src/pine_studio/debug/panel/mod.rs
 msgid "Clear the console"
 msgstr "清空控制台"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Clear the data of {name}?"
+msgstr "清除 {name} 的数据？"
 
 #: src/ui/mcp/activity.rs
 msgid "Clear the whole log?"
@@ -3617,9 +3745,17 @@ msgstr "按取值相对前一根K线的取值（而非开盘价和收盘价）�
 msgid "Colour {hex}"
 msgstr "颜色 {hex}"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Column naming the series"
+msgstr "标明序列名称的列"
+
 #: src/model/chart/kind.rs
 msgid "Columns"
 msgstr "柱状图"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Columns to import. The first is what a chart shows."
+msgstr "要导入的列。第一列显示在图表上。"
 
 #: src/model/drawings/style.rs
 msgid "Comet"
@@ -3786,6 +3922,10 @@ msgstr "已连接，但密钥无法保存，退出后会被遗忘。之前保存
 #: src/ui/settings/brokers.rs
 msgid "Connected. Nothing is saved: connect again after restarting DegenView."
 msgstr "已连接。未保存任何内容：重新启动 DegenView 后需再次连接。"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Connecting"
+msgstr "连接中"
 
 #: src/ui/settings/network/mod.rs
 msgid "Connecting directly"
@@ -4046,6 +4186,10 @@ msgstr "成本基础、盈利和手续费自动为你算好。"
 #: src/host/sync/mod.rs
 msgid "Could not act on that choice: {error}"
 msgstr "无法执行该选择：{error}"
+
+#: src/host/custom/mod.rs
+msgid "Could not change the data sources: {error}"
+msgstr "无法更改数据源：{error}"
 
 #: src/host/settings/mod.rs
 msgid "Could not clear them: {error}"
@@ -4595,6 +4739,10 @@ msgstr "曲线"
 msgid "Custom"
 msgstr "自定义"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Custom pattern"
+msgstr "自定义格式"
+
 #: src/model/mcp/activity.rs
 msgid "Custom range…"
 msgstr "自定义范围…"
@@ -4714,9 +4862,17 @@ msgstr "发生天数"
 msgid "Debugger"
 msgstr "调试器"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Decimal comma"
+msgstr "逗号作小数点"
+
 #: src/ui/chart/settings/appearance.rs
 msgid "Decimal places"
 msgstr "小数位数"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Decimal places must be a whole number."
+msgstr "小数位数必须是整数。"
 
 #: src/ui/drawing/properties/levels.rs
 msgid "Decimal places of a ratio."
@@ -6576,6 +6732,10 @@ msgstr "翻转"
 msgid "Focus a market chart: an order is for the chart's market."
 msgstr "先选中一个市场图表：订单针对该图表的市场。"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Follow changes to the file"
+msgstr "跟踪文件更改"
+
 #: src/ui/settings/network/mod.rs
 msgid "Follows the HTTP_PROXY and HTTPS_PROXY variables, then the proxy in System Settings ▸ Network."
 msgstr "依次采用 HTTP_PROXY 和 HTTPS_PROXY 变量，其次是系统设置 ▸ 网络中的代理。"
@@ -6620,6 +6780,18 @@ msgstr "字体：{label}"
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Fonts are part of how the editor looks, so a theme can bring its own. Anything it does not set uses your own editor setting."
 msgstr "字体也是编辑器外观的一部分，所以主题可以自带字体。主题未设置的部分使用你自己的编辑器设置。"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "For figures released late. Charts and backtests see them only from then."
+msgstr "适用于滞后公布的数据。图表和回测从公布时起才能看到。"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "For values that are money, such as USD."
+msgstr "适用于货币数值，例如 USD。"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "For values that are not money, such as % or BTC."
+msgstr "适用于非货币数值，例如 % 或 BTC。"
 
 #: src/model/drawings/tool.rs
 msgid "Forecasting and measurement"
@@ -7002,6 +7174,10 @@ msgstr "隐藏预览图表"
 #: src/ui/workspace/toolbar.rs
 msgid "Hide Watchlists"
 msgstr "隐藏自选列表"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Hide advanced options"
+msgstr "隐藏高级选项"
 
 #: src/ui/chart/settings/compare.rs
 msgid "Hide all"
@@ -7482,6 +7658,10 @@ msgid "Import {count} Transaction"
 msgid_plural "Import {count} Transactions"
 msgstr[0] "导入 {count} 条交易记录"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Imported"
+msgstr "已导入"
+
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Imported “{name}”."
 msgstr "已导入“{name}”。"
@@ -7750,6 +7930,10 @@ msgstr "独立刻度"
 #: src/model/alert/pine.rs
 msgid "Its script is on the chart more than once. Remove the extra copies to re-arm it."
 msgstr "图表上有多个其脚本的副本。移除多余的副本即可重新激活。"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Its symbols and everything imported are removed. Charts, scripts and alerts that use them stop getting data. The file itself is not touched."
+msgstr "其代码及已导入内容将被删除。使用它们的图表、脚本和提醒将不再获得数据。文件本身不受影响。"
 
 #: src/ui/watchlist/sidebar/modals.rs
 msgid "Its symbols stay in your other watchlists. Charts, drawings and alerts are not affected."
@@ -8065,6 +8249,10 @@ msgstr "布局：{name}"
 msgid "Layouts"
 msgstr "布局"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Leave empty to decide by the size of each value."
+msgstr "留空则按每个数值的大小决定。"
+
 #: src/ui/replay/bar.rs
 msgid "Leave replay and return to the live market"
 msgstr "退出回放，回到实时市场"
@@ -8096,6 +8284,10 @@ msgstr "代码左侧"
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Left shoulder"
 msgstr "左肩"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Length of one candle"
+msgstr "单根 K 线周期"
 
 #: src/ui/settings/window.rs
 msgid "Let AI assistants and automation on this Mac inspect DegenView, with permissions you control."
@@ -9210,6 +9402,10 @@ msgstr "均线带"
 msgid "Moving the picture is not available for several charts"
 msgstr "多个图表时无法移动图片"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Multiply prices by"
+msgstr "价格乘以"
+
 #: src/model/paper/ticket.rs
 msgid "Must be a multiple of {step}."
 msgstr "必须是 {step} 的整数倍。"
@@ -9676,6 +9872,10 @@ msgstr "Alpaca 免费的 {feed} 数据源中没有 {symbol} 的数据。"
 msgid "No data series yet"
 msgstr "还没有数据序列"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "No data sources yet"
+msgstr "暂无数据源"
+
 #: src/ui/chart/session_stats_view/result.rs
 msgid "No day in these bars can answer this question."
 msgstr "这些K线中没有可回答此问题的日子。"
@@ -9964,6 +10164,11 @@ msgstr[0] "{count} 项新增"
 msgid "{count} new version"
 msgid_plural "{count} new versions"
 msgstr[0] "{count} 个新版本"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "{count} observation"
+msgid_plural "{count} observations"
+msgstr[0] "{count} 条数据"
 
 #: src/workspace/drawing/mod.rs
 msgid "{count} of them is synced and goes from other charts too."
@@ -10721,6 +10926,10 @@ msgstr "可选"
 msgid "Or drop a picture on the chart"
 msgstr "或将图片拖放到图表上"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Or type its path"
+msgstr "或输入文件路径"
+
 #: src/model/tab/link/mod.rs src/model/watchlist/mod.rs
 msgid "Orange"
 msgstr "橙色"
@@ -11047,6 +11256,10 @@ msgstr[0] "已粘贴 {count} 个绘图。"
 #: src/model/drawings/tool.rs
 msgid "Path"
 msgstr "路径"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Pattern"
+msgstr "格式"
 
 #: src/ui/alert/center.rs src/ui/alert/script_list.rs src/ui/replay/bar.rs
 msgid "Pause"
@@ -11823,6 +12036,14 @@ msgstr "代理已关闭"
 msgid "Public API mode"
 msgstr "公共 API 模式"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Publication time column"
+msgstr "公布时间列"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Published days after the date"
+msgstr "日期后几天公布"
+
 #: src/ui/market_flow/book/ladder.rs
 msgid "Pull/Stack: size added (+) or taken away (−) at the price over the last 10 seconds, not counting what traded"
 msgstr "增减：近 10 秒该价位新增（+）或撤走（−）的挂单量，不含已成交部分"
@@ -11909,6 +12130,10 @@ msgstr "范围与比例"
 msgid "Rate limit reached"
 msgstr "已达到速率限制"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Rate limited"
+msgstr "请求受限"
+
 #: src/service/provider_message.rs
 msgid "Rate limited by the provider"
 msgstr "数据源限制了请求频率"
@@ -11949,9 +12174,17 @@ msgstr "读写"
 msgid "Read lines {start}–{end}"
 msgstr "已读取第 {start}–{end} 行"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Read now"
+msgstr "立即读取"
+
 #: src/ui/settings/mcp/mod.rs src/ui/settings/mcp/permissions_sheet.rs
 msgid "Read only"
 msgstr "只读"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Read the file"
+msgstr "读取文件"
 
 #: src/pine_studio/ai/tools.rs
 msgid "Read the script"
@@ -12061,6 +12294,10 @@ msgstr "最近使用的颜色 {hex}"
 #: src/ui/chart/picker_kit/suggestions.rs
 msgid "Recession"
 msgstr "衰退"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Reconnecting"
+msgstr "重新连接中"
 
 #: src/trading/broker/backend.rs
 msgid "Reconnecting ({reason}). New orders are paused."
@@ -12279,6 +12516,10 @@ msgstr "从收藏中移除"
 msgid "Remove from watchlist"
 msgstr "从自选列表移除"
 
+#: src/ui/settings/window.rs
+msgid "Data Sources"
+msgstr "数据源"
+
 #: src/ui/chart/card/header.rs
 msgid "Data is delayed"
 msgstr "数据有延迟"
@@ -12357,6 +12598,10 @@ msgstr[0] "移除 {count} 个指标"
 msgid "Remove {name} from this chart"
 msgstr "从此图表中移除 {name}"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Remove {name}?"
+msgstr "删除 {name}？"
+
 #: src/ui/settings/card.rs
 msgid "Removed"
 msgstr "已移除"
@@ -12368,6 +12613,10 @@ msgstr "已从 iCloud 移除"
 #: src/ui/settings/sync.rs
 msgid "Removes everything DegenView stored in your iCloud and turns sync off. Your data on this Mac is kept."
 msgstr "移除 DegenView 存放在你 iCloud 中的所有内容并关闭同步。本机上的数据会保留。"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Remove…"
+msgstr "删除…"
 
 #: src/ui/settings/brokers.rs
 msgid "Removing the key…"
@@ -12964,6 +13213,10 @@ msgstr "让 DegenView 的连接经过代理，例如 VPN 或网络设置的代�
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Row size"
 msgstr "行大小"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Row {number}: {error}"
+msgstr "第 {number} 行：{error}"
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Rows"
@@ -14112,6 +14365,10 @@ msgstr "登录 iCloud 后才能删除。"
 msgid "Sign in to iCloud to sync"
 msgstr "登录 iCloud 以同步"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Sign-in failed"
+msgstr "登录失败"
+
 #: src/ui/mcp/activity.rs
 msgid "Sign-in refused"
 msgstr "登录被拒绝"
@@ -14230,6 +14487,10 @@ msgstr "部分颜色难以辨认"
 #: src/ui/market_flow/flow.rs
 msgid "Some venues were not connected for all of it."
 msgstr "部分交易平台在此期间并非全程连接。"
+
+#: src/host/custom/mod.rs
+msgid "Something is still missing."
+msgstr "仍缺少信息。"
 
 #: src/ui/settings/sync.rs
 msgid "Something went wrong syncing"
@@ -14883,6 +15144,10 @@ msgstr "标签页标题"
 msgid "Tab title: {title}"
 msgstr "标签页标题：{title}"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Tab-separated text"
+msgstr "制表符分隔文本"
+
 #: src/model/drawings/tool.rs
 msgid "Table"
 msgstr "表格"
@@ -15077,6 +15342,10 @@ msgstr "这是本机自己的地址。关闭开关即可仅在本机监听"
 msgid ""
 "That is this computer's own address. Turn the switch off to listen here only"
 msgstr "这是本机自己的地址。关闭开关即可仅在本机监听"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "That is too many decimal places."
+msgstr "小数位数过多。"
 
 #: src/model/chart/context/mod.rs
 msgid "That item is gone, so nothing was changed."
@@ -15401,6 +15670,10 @@ msgstr "圆弧圆心所在的角"
 msgid "The current total as one big number"
 msgstr "以一个大数字显示当前总额"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "The data is"
+msgstr "数据类型"
+
 #: src/model/portfolio/csv.rs
 msgid "The date header had no usable UTC offset; UTC was used."
 msgstr "日期表头没有可用的 UTC 偏移，已按 UTC 处理。"
@@ -15416,6 +15689,10 @@ msgstr "当日最高价高于前一日最高价。"
 #: src/model/session_stats/mod.rs
 msgid "The day's low goes below the previous day's low."
 msgstr "当日最低价低于前一日最低价。"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The delay must be a whole number of days."
+msgstr "延迟必须是整数天。"
 
 #: src/model/pine/bundled/mod.rs
 msgid "The difference between a fast and a slow EMA, a signal line of that difference, and a histogram of the gap. The histogram is darker while momentum is growing. A MACD line crossing its signal is the classic trigger."
@@ -15662,6 +15939,10 @@ msgstr "任何凭据所能执行的最大范围。每个凭据只能在此基础
 #: src/ui/chart/settings/style.rs
 msgid "The move against the line that turns it."
 msgstr "逆着当前线方向、使其转向所需的价格变动。"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The multiplier must be a number other than zero."
+msgstr "乘数必须是非零数字。"
 
 #: src/ui/workspace/layout_prompts.rs
 msgid "The name is also the tab title."
@@ -15912,6 +16193,10 @@ msgstr "密钥不能放在主机名里，可以放在路径中或 ? 之后。"
 #: src/host/broker/mod.rs
 msgid "The secret store stopped answering."
 msgstr "密钥存储没有响应。"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The series column must name between 1 and 100 series."
+msgstr "序列列须包含 1 到 100 个序列。"
 
 #: src/service/annotation/link_fetch.rs
 msgid "The service refused the request ({status})."
@@ -16470,6 +16755,10 @@ msgstr "时间"
 msgid "Time (UTC)"
 msgstr "时间（UTC）"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Time column"
+msgstr "时间列"
+
 #: src/model/drawings/tool.rs
 msgid "Time cycles"
 msgstr "时间循环"
@@ -16509,6 +16798,10 @@ msgstr "周期"
 #: src/ui/workspace/toolbar.rs
 msgid "Timeframe: {timeframe}. Choose another"
 msgstr "周期：{timeframe}。选择其他周期"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Times are when candles closed"
+msgstr "时间为 K 线收盘时刻"
 
 #: src/pine_studio/profiler/marks.rs
 msgid "Times shorter than this are estimates"
@@ -16635,6 +16928,10 @@ msgstr "追踪你持有的一切"
 #: src/ui/portfolio/statistics/mod.rs
 msgid "Tracking Since"
 msgstr "追踪起始"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Trade id column"
+msgstr "成交编号列"
 
 #: src/ui/market_flow/book/ladder.rs
 msgid "Traded"
@@ -16944,9 +17241,33 @@ msgstr "撤销"
 msgid "Undo ({shortcut})"
 msgstr "撤销（{shortcut}）"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Unit"
+msgstr "单位"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Unix microseconds"
+msgstr "Unix 微秒"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Unix milliseconds"
+msgstr "Unix 毫秒"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Unix nanoseconds"
+msgstr "Unix 纳秒"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Unix seconds"
+msgstr "Unix 秒"
+
 #: src/model/broker/ticket.rs src/ui/settings/window.rs
 msgid "Unknown"
 msgstr "未知"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Unknown time zone. Use a name such as America/New_York."
+msgstr "未知时区。请使用类似 America/New_York 的名称。"
 
 #: src/ui/chart/object_tree/mod.rs src/ui/drawing/layer/menu.rs
 msgid "Unlock"
@@ -17228,6 +17549,10 @@ msgstr "使用 {name}"
 #: src/ui/chart/settings/appearance.rs
 msgid "Used for rising and falling prices."
 msgstr "用于上涨和下跌的价格。"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Used for times that name no zone of their own."
+msgstr "用于未标明时区的时间。"
 
 #: src/ui/webhook/editor.rs
 msgid "Used in the URL"
@@ -17609,6 +17934,10 @@ msgstr "监视这个表达式"
 msgid "Watches"
 msgstr "监视"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Watching"
+msgstr "监视中"
+
 #: src/ui/alert/center.rs
 msgid "Watching the market."
 msgstr "正在监控市场。"
@@ -17960,6 +18289,10 @@ msgstr[0] "正在编写脚本… 目前 {count} 行"
 #: src/pine_studio/ai/tools.rs
 msgid "Writing up the plan"
 msgstr "正在撰写计划"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Written as"
+msgstr "格式"
 
 #: src/pine_studio/ai/panel.rs
 msgid "Wrote a script · {count} line"
@@ -18447,6 +18780,10 @@ msgstr "视图内无数据"
 msgid "no days"
 msgstr "无"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "no time"
+msgstr "缺少时间"
+
 #: src/ui/mcp/activity.rs
 msgid "nobody answered in time"
 msgstr "无人及时回应"
@@ -18527,6 +18864,10 @@ msgstr "前日收涨"
 msgid "quantity {value}"
 msgstr "数量 {value}"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "read {when}"
+msgstr "读取于{when}"
+
 #: src/service/net/http.rs
 msgid "response exceeds {limit} bytes"
 msgstr "响应超过 {limit} 字节"
@@ -18554,6 +18895,18 @@ msgstr "ta.sma、plot、input.int 及 Pine 提供的其他函数。"
 #: src/pine_studio/ai/mod.rs
 msgid "the script changed while the assistant worked."
 msgstr "助手工作期间脚本已被更改。"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "the time is not in the chosen format"
+msgstr "时间与所选格式不符"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "the time is out of range"
+msgstr "时间超出范围"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "the values contradict each other ({error})"
+msgstr "数值相互矛盾（{error}）"
 
 #: src/ui/chart/card/crosshair.rs
 msgid "thick"
@@ -18739,6 +19092,14 @@ msgstr "{color}（点击取消链接）"
 msgid "{color}, selected. Choose again to unlink"
 msgstr "{color}，已选中。再次选择可取消链接"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "{column} is empty"
+msgstr "{column} 为空"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "{column} is not a number"
+msgstr "{column} 不是数字"
+
 #: src/ui/chart/table_view.rs
 msgid "{column} {value}"
 msgstr "{column} {value}"
@@ -18832,6 +19193,11 @@ msgstr[0] "{count} 个选项 · {symbol} {chance}"
 msgid "{count} closed trade"
 msgid_plural "{count} closed trades"
 msgstr[0] "{count} 笔已平仓交易"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "{count} column"
+msgid_plural "{count} columns"
+msgstr[0] "{count} 列"
 
 #: src/pine_studio/ai/panel.rs
 msgid "{count} compile error"
@@ -19124,6 +19490,11 @@ msgstr[0] "{count} 个问题需要处理"
 msgid "{count} request from {peer} refused within a minute"
 msgid_plural "{count} requests from {peer} refused within a minute"
 msgstr[0] "1 分钟内拒绝了来自 {peer} 的 {count} 个请求"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "{count} row could not be read"
+msgid_plural "{count} rows could not be read"
+msgstr[0] "{count} 行无法读取"
 
 #: src/ui/mcp/activity.rs
 msgid "{count} row dropped while the app was busy"
@@ -19437,6 +19808,10 @@ msgstr "{from} – {to}"
 #: src/ui/portfolio/transactions.rs
 msgid "{from}–{to} of {total}"
 msgstr "{from}–{to} / {total}"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "{good} of {total} sample rows read"
+msgstr "已读取 {total} 个样本行中的 {good} 行"
 
 #: src/ui/workspace/empty_state/tiles.rs
 msgid "{hidden} more"
@@ -21079,6 +21454,10 @@ msgstr "打开布局"
 msgid "Other exchange"
 msgstr "其他交易所"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Other numbers"
+msgstr "其他数值"
+
 msgid "Other provider"
 msgstr "其他数据源"
 
@@ -21093,6 +21472,10 @@ msgstr "选择用于代替此 TradingView 代码的市场。"
 
 msgid "Pine scripts"
 msgstr "Pine 脚本"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Reading"
+msgstr "读取中"
 
 msgid "Reading TradingView’s data…"
 msgstr "正在读取 TradingView 数据…"
@@ -21139,6 +21522,10 @@ msgstr "{name} 指标"
 msgid "The {symbol} chart: its symbol has no market"
 msgstr "{symbol} 图表：该代码没有对应市场"
 
+#: src/host/custom/mod.rs
+msgid "This does not look like a CSV, JSON or JSON Lines file: {error}"
+msgstr "这似乎不是 CSV、JSON 或 JSON Lines 文件：{error}"
+
 msgid "This folder doesn’t hold TradingView’s data."
 msgstr "此文件夹中没有 TradingView 的数据。"
 
@@ -21154,6 +21541,14 @@ msgstr "将要添加的内容。不会替换您的任何数据。"
 msgid "symbol matched"
 msgid_plural "symbols matched"
 msgstr[0] "个代码已匹配"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "the clock change makes this time unclear"
+msgstr "夏令时切换使该时间不明确"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "the line could not be read"
+msgstr "无法读取该行"
 
 msgid "the read stopped unexpectedly"
 msgstr "读取意外中断"
@@ -21194,6 +21589,10 @@ msgstr[0] "{count} 个没有对应市场的代码"
 msgid "{count} {tool} drawing can’t be brought over"
 msgid_plural "{count} {tool} drawings can’t be brought over"
 msgstr[0] "{count} 个 {tool} 绘图无法导入"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "{name} in the file"
+msgstr "文件中的 {name}"
 
 msgid "{name} is added with its default settings"
 msgstr "{name} 以默认设置添加"
@@ -21351,6 +21750,10 @@ msgstr "时区"
 
 msgid "Chart time zone"
 msgstr "图表时区"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Time zone of the file"
+msgstr "文件的时区"
 
 msgid "Time zone shown on chart scales and tooltips."
 msgstr "图表刻度和提示信息中显示的时区。"
@@ -21949,6 +22352,10 @@ msgstr "币种不一致"
 msgid "Current ratio"
 msgstr "流动比率"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Days start at midnight in"
+msgstr "每日从以下时区的零点开始"
+
 #: src/ui/fundamentals/labels.rs
 msgid "Debt to assets"
 msgstr "资产负债比"
@@ -22045,6 +22452,10 @@ msgstr "无股息"
 #: src/ui/fundamentals/labels.rs
 msgid "Not meaningful"
 msgstr "无意义"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Not read yet"
+msgstr "尚未读取"
 
 #: src/ui/fundamentals/labels.rs
 msgid "Not reported"
@@ -22439,6 +22850,10 @@ msgstr "复制图表"
 #: src/model/chart/context/mod.rs
 msgid "Remove chart"
 msgstr "移除图表"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "These dates also read day first. Month first was assumed: check the preview."
+msgstr "这些日期也可按日在前读取。当前按月在前处理，请检查预览。"
 
 #: src/workspace/grid/preset.rs
 msgid "These leave this tab: {charts}. You can add them again from the symbol search."

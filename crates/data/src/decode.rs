@@ -79,7 +79,8 @@ pub struct Columns {
 }
 
 impl Columns {
-    fn new(names: Vec<String>) -> Self {
+    /// Names for rows a host holds itself; see [`Record::Row`].
+    pub fn new(names: Vec<String>) -> Self {
         let names: Vec<String> = names.iter().map(|name| name.trim().to_owned()).collect();
         let mut at = HashMap::new();
         for (index, name) in names.iter().enumerate() {

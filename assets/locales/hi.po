@@ -62,6 +62,10 @@ msgstr "खाते का %"
 msgid "% of value"
 msgstr "वैल्यू का %"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "%Y year, %m month, %d day, %H hour, %M minute, %S second"
+msgstr "%Y वर्ष, %m महीना, %d दिन, %H घंटा, %M मिनट, %S सेकंड"
+
 #: src/pine_studio/editor/signature_view.rs
 msgid "(+{count} overload)"
 msgid_plural "(+{count} overloads)"
@@ -177,6 +181,14 @@ msgstr "//@version=6 और अन्य //@ डायरेक्टिव।"
 msgid "0  Bitcoin Season"
 msgstr "0  बिटकॉइन सीज़न"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "0.01 for prices written in cents."
+msgstr "सेंट में लिखी कीमतों के लिए 0.01."
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "1  File"
+msgstr "1  फ़ाइल"
+
 #: src/model/chart/replay.rs
 msgid "1 bar"
 msgstr "1 बार"
@@ -201,6 +213,10 @@ msgstr "1 साल"
 msgid "180 days"
 msgstr "180 दिन"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "2  Columns"
+msgstr "2  कॉलम"
+
 #: src/ui/portfolio/overview/hero.rs src/ui/portfolio/statistics/hero.rs
 msgid "24h"
 msgstr "24h"
@@ -212,6 +228,10 @@ msgstr "24h %"
 #: src/ui/chart/symbol_picker/detail/mod.rs
 msgid "24h volume"
 msgstr "24h वॉल्यूम"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "3  Symbols"
+msgstr "3  सिंबल"
 
 #: src/model/portfolio/statistics.rs src/service/snapshot/providers/imgbb.rs
 msgid "30 days"
@@ -461,6 +481,10 @@ msgstr "एक स्नैपशॉट पहले से बन रहा ह
 #: src/ui/tradingview/choose/symbols.rs
 msgid "A symbol from an exchange DegenView doesn’t have is matched to the same pair elsewhere. Change or skip any of them."
 msgstr "जो एक्सचेंज DegenView में नहीं है, उसके सिंबल का मिलान किसी दूसरी जगह के उसी पेयर से किया जाता है। आप इनमें से किसी को भी बदल या छोड़ सकते हैं।"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "A symbol is up to 32 letters, digits and underscores."
+msgstr "सिंबल में अधिकतम 32 अक्षर, अंक और अंडरस्कोर होते हैं।"
 
 #: src/ui/drawing/properties/style.rs
 msgid "A tag with the price on the price axis."
@@ -714,6 +738,10 @@ msgstr "लेन-देन जोड़ें"
 msgid "Add Webhook"
 msgstr "Webhook जोड़ें"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a CSV, JSON or JSON Lines file and chart it like any market."
+msgstr "CSV, JSON या JSON Lines फ़ाइल जोड़ें और उसे किसी भी बाज़ार की तरह चार्ट करें।"
+
 #: src/ui/pine/logs_view/mod.rs
 msgid "Add a Pine script that calls the log functions and its messages appear here."
 msgstr "log फ़ंक्शन कॉल करने वाली Pine स्क्रिप्ट जोड़ें, उसके संदेश यहाँ दिखेंगे।"
@@ -729,6 +757,14 @@ msgstr "चार्ट जोड़ें"
 #: src/ui/portfolio/transaction_editor.rs
 msgid "Add a copy of this transaction, then adjust it."
 msgstr "इस लेन-देन की एक कॉपी जोड़ें, फिर उसमें बदलाव करें।"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Add a data source"
+msgstr "डेटा स्रोत जोड़ें"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a file…"
+msgstr "फ़ाइल जोड़ें…"
 
 #: src/ui/webhook/editor.rs
 msgid "Add a header"
@@ -1047,6 +1083,10 @@ msgstr "ऊपर क्लोज़ होने पर कैंडल का 
 #: src/ui/portfolio/transactions.rs
 msgid "Adjustment"
 msgstr "समायोजन"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Advanced options"
+msgstr "उन्नत विकल्प"
 
 #: src/pine_studio/editor/gutter/changes.rs
 msgid "After line {line}: {count} line deleted since last save"
@@ -1513,6 +1553,10 @@ msgstr "इसे किसी दूसरे Mac ने डिलीट कि
 msgid "Another portfolio already has this name"
 msgstr "यह नाम किसी और पोर्टफ़ोलियो का है"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Another series already has this symbol."
+msgstr "यह सिंबल पहले से किसी दूसरी शृंखला का है।"
+
 #: src/pine_studio/ai/panel.rs
 msgid "Answer or discard the proposed change first."
 msgstr "पहले प्रस्तावित बदलाव पर निर्णय लें या उसे खारिज करें।"
@@ -1541,6 +1585,10 @@ msgstr "शीर्ष"
 #: src/ui/settings/window.rs
 msgid "Appearance"
 msgstr "दिखावट"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Appears as CUSTOM:{code}. It cannot be changed later."
+msgstr "CUSTOM:{code} के रूप में दिखता है। इसे बाद में बदला नहीं जा सकता।"
 
 #: src/pine_studio/ai/host.rs
 msgid "Applied all changes. Undo brings the old script back."
@@ -1797,6 +1845,10 @@ msgstr "बड़े असर वाले अनुरोधों से प�
 #: src/ui/settings/brokers.rs
 msgid "Ask before sending a limit or stop-limit order"
 msgstr "लिमिट या स्टॉप-लिमिट ऑर्डर भेजने से पहले पूछें"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Ask size"
+msgstr "आस्क आकार"
 
 #: src/ui/trade/order_sheet/form.rs
 msgid "Ask {price}"
@@ -2179,6 +2231,14 @@ msgstr "सबसे अच्छा · {ticker}"
 msgid "Bid"
 msgstr "बिड"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Bid and ask"
+msgstr "बिड और आस्क"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Bid size"
+msgstr "बिड आकार"
+
 #: src/ui/trade/order_sheet/form.rs
 msgid "Bid {price}"
 msgstr "बिड {price}"
@@ -2554,6 +2614,22 @@ msgstr "CMC क्रिप्टो फ़ियर एंड ग्रीड �
 #: src/ui/chart/object_tree/mod.rs
 msgid "COMPARED SYMBOLS"
 msgstr "तुलना वाले सिंबल"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "CSV, JSON and JSON Lines files. The file stays where it is and is only read."
+msgstr "CSV, JSON और JSON Lines फ़ाइलें। फ़ाइल अपनी जगह रहती है और केवल पढ़ी जाती है।"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "CSV, comma-separated"
+msgstr "CSV, कॉमा से अलग"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "CSV, semicolon-separated"
+msgstr "CSV, सेमीकोलन से अलग"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "CSV, separated by {delimiter}"
+msgstr "CSV, {delimiter} से अलग"
 
 #: src/pine_studio/editor/diff_view.rs
 msgid "CURRENT"
@@ -3048,6 +3124,10 @@ msgstr "चार्ट प्रकार: {chart_type}"
 msgid "Chart values"
 msgstr "चार्ट के मान"
 
+#: src/ui/settings/window.rs
+msgid "Chart your own data. Each series is a symbol like CUSTOM:NAME."
+msgstr "अपना डेटा चार्ट करें। हर शृंखला CUSTOM:NAME जैसा एक सिंबल है।"
+
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Chart {count} choice"
 msgid_plural "Chart {count} choices"
@@ -3085,6 +3165,10 @@ msgstr "फिर जाँचें"
 #: src/ui/settings/brokers.rs
 msgid "Check the key, then try again"
 msgstr "कुंजी जाँचें, फिर दोबारा कोशिश करें"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Check the setup"
+msgstr "सेटअप जाँचें"
 
 #: src/ui/alert/center.rs src/ui/alert/script_list.rs
 #: src/ui/portfolio/asset_picker.rs src/ui/portfolio/holdings.rs
@@ -3172,6 +3256,14 @@ msgstr "CoinMarketCap लेन-देन की एक्सपोर्ट फ
 msgid "Choose a broker in the trading panel first."
 msgstr "पहले ट्रेडिंग पैनल में कोई ब्रोकर चुनें।"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose a column for the bid or the ask."
+msgstr "बिड या आस्क के लिए कॉलम चुनें।"
+
+#: src/host/custom/mod.rs
+msgid "Choose a data file"
+msgstr "डेटा फ़ाइल चुनें"
+
 #: src/pine_studio/ai/host.rs
 msgid "Choose a model to start"
 msgstr "शुरू करने के लिए मॉडल चुनें"
@@ -3199,6 +3291,10 @@ msgstr "शुरुआत चुनें"
 #: src/host/portfolio/import_flow.rs
 msgid "Choose a transactions CSV to import"
 msgstr "इंपोर्ट करने के लिए लेन-देन की CSV चुनें"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose at least one column of numbers."
+msgstr "संख्याओं का कम से कम एक कॉलम चुनें।"
 
 #: src/ui/drawing/content/sheet.rs
 msgid "Choose file…"
@@ -3231,6 +3327,18 @@ msgstr "अगर सिग्नेचर एल्गोरिदम चुन
 #: src/ui/portfolio/tab/mod.rs
 msgid "Choose the asset this transaction is for."
 msgstr "वह एसेट चुनें जिसके लिए यह लेन-देन है।"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose the column for {role}."
+msgstr "{role} के लिए कॉलम चुनें।"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose the column with the time."
+msgstr "समय वाला कॉलम चुनें।"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose the length of one candle."
+msgstr "एक कैंडल की अवधि चुनें।"
 
 #: src/pine_studio/bar.rs
 msgid "Choose the market to test on"
@@ -3310,6 +3418,14 @@ msgstr "कैश साफ़ करें"
 msgid "Clear conditions"
 msgstr "शर्तें साफ़ करें"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Clear data"
+msgstr "डेटा साफ़ करें"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Clear data…"
+msgstr "डेटा साफ़ करें…"
+
 #: src/pine_studio/debug/panel/widgets.rs src/ui/chart/object_tree/mod.rs
 #: src/ui/watchlist/sidebar/header.rs
 msgid "Clear filter"
@@ -3339,6 +3455,10 @@ msgstr "कैश साफ़ करें?"
 #: src/pine_studio/debug/panel/lists.rs src/pine_studio/debug/panel/mod.rs
 msgid "Clear the console"
 msgstr "कंसोल साफ़ करें"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Clear the data of {name}?"
+msgstr "{name} का डेटा साफ़ करें?"
 
 #: src/ui/mcp/activity.rs
 msgid "Clear the whole log?"
@@ -3652,9 +3772,17 @@ msgstr "ओपन और क्लोज़ के बजाय पिछले 
 msgid "Colour {hex}"
 msgstr "रंग {hex}"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Column naming the series"
+msgstr "शृंखला का नाम बताने वाला कॉलम"
+
 #: src/model/chart/kind.rs
 msgid "Columns"
 msgstr "कॉलम"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Columns to import. The first is what a chart shows."
+msgstr "आयात करने के कॉलम। पहला चार्ट पर दिखता है।"
 
 #: src/model/drawings/style.rs
 msgid "Comet"
@@ -3847,6 +3975,10 @@ msgstr "कनेक्ट हो गया, लेकिन कुंजी स
 #: src/ui/settings/brokers.rs
 msgid "Connected. Nothing is saved: connect again after restarting DegenView."
 msgstr "कनेक्ट हो गया। कुछ भी सहेजा नहीं जाता: DegenView रीस्टार्ट करने के बाद फिर कनेक्ट करें।"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Connecting"
+msgstr "कनेक्ट हो रहा है"
 
 #: src/ui/settings/network/mod.rs
 msgid "Connecting directly"
@@ -4126,6 +4258,10 @@ msgstr "बेचे गए माल की लागत"
 #: src/host/sync/mod.rs
 msgid "Could not act on that choice: {error}"
 msgstr "उस विकल्प पर कार्रवाई नहीं की जा सकी: {error}"
+
+#: src/host/custom/mod.rs
+msgid "Could not change the data sources: {error}"
+msgstr "डेटा स्रोत बदले नहीं जा सके: {error}"
 
 #: src/host/settings/forms.rs
 msgid "Could not clear them: {error}"
@@ -4698,6 +4834,10 @@ msgstr "वक्र"
 msgid "Custom"
 msgstr "कस्टम"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Custom pattern"
+msgstr "कस्टम पैटर्न"
+
 #: src/model/mcp/activity.rs
 msgid "Custom range…"
 msgstr "कस्टम रेंज…"
@@ -4765,6 +4905,10 @@ msgstr "डैशबोर्ड"
 msgid "Dashed"
 msgstr "डैश वाली"
 
+#: src/ui/settings/window.rs
+msgid "Data Sources"
+msgstr "डेटा स्रोत"
+
 #: src/ui/chart/card/header.rs
 msgid "Data is delayed"
 msgstr "डेटा देरी से मिल रहा है"
@@ -4818,6 +4962,10 @@ msgstr "गिने गए दिन"
 msgid "Days it happened"
 msgstr "जिन दिनों ऐसा हुआ"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Days start at midnight in"
+msgstr "दिन इस क्षेत्र की आधी रात से शुरू"
+
 #: src/ui/fundamentals/labels.rs
 msgid "Debt to assets"
 msgstr "कर्ज़/संपत्ति अनुपात"
@@ -4830,9 +4978,17 @@ msgstr "कर्ज़/इक्विटी अनुपात"
 msgid "Debugger"
 msgstr "डिबगर"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Decimal comma"
+msgstr "दशमलव कॉमा"
+
 #: src/ui/chart/settings/appearance.rs
 msgid "Decimal places"
 msgstr "दशमलव स्थान"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Decimal places must be a whole number."
+msgstr "दशमलव स्थान पूर्ण संख्या होने चाहिए।"
 
 #: src/ui/drawing/properties/levels.rs
 msgid "Decimal places of a ratio."
@@ -6275,6 +6431,14 @@ msgstr "लाइन में // के बाद का सब कुछ।"
 msgid "Everything held except {currency}, at the latest prices"
 msgstr "{currency} को छोड़कर सारी होल्डिंग, ताज़ा कीमतों पर"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Everything imported is removed and the file is read again. The file itself is not touched."
+msgstr "आयात की हुई हर चीज़ हटाई जाती है और फ़ाइल फिर पढ़ी जाती है। फ़ाइल को नहीं छुआ जाता।"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Everything imported is removed. Charts of these symbols are empty until the file is read again. The file itself is not touched."
+msgstr "आयात की हुई हर चीज़ हटाई जाती है। फ़ाइल फिर पढ़े जाने तक इन सिंबलों के चार्ट खाली रहेंगे। फ़ाइल को नहीं छुआ जाता।"
+
 #: src/ui/setup/finish_page.rs
 msgid "Everything is ready."
 msgstr "सब कुछ तैयार है।"
@@ -6924,6 +7088,10 @@ msgstr "फ़्लिप"
 msgid "Focus a market chart: an order is for the chart's market."
 msgstr "किसी मार्केट चार्ट पर फ़ोकस करें: ऑर्डर उसी चार्ट के मार्केट के लिए होता है।"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Follow changes to the file"
+msgstr "फ़ाइल के बदलाव अपनाएँ"
+
 #: src/ui/settings/network/mod.rs
 msgid "Follows the HTTP_PROXY and HTTPS_PROXY variables, then the proxy in System Settings ▸ Network."
 msgstr "पहले HTTP_PROXY और HTTPS_PROXY वेरिएबल, फिर सिस्टम सेटिंग ▸ नेटवर्क की प्रॉक्सी मानी जाती है।"
@@ -6968,6 +7136,18 @@ msgstr "फ़ॉन्ट: {label}"
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Fonts are part of how the editor looks, so a theme can bring its own. Anything it does not set uses your own editor setting."
 msgstr "फ़ॉन्ट एडिटर के रूप का हिस्सा हैं, इसलिए थीम अपने फ़ॉन्ट ला सकती है। जो वह तय नहीं करती, उसके लिए आपकी एडिटर सेटिंग लागू होती है।"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "For figures released late. Charts and backtests see them only from then."
+msgstr "देर से जारी होने वाले आँकड़ों के लिए। चार्ट और बैकटेस्ट उन्हें तभी से देखते हैं।"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "For values that are money, such as USD."
+msgstr "धनराशि वाले मानों के लिए, जैसे USD."
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "For values that are not money, such as % or BTC."
+msgstr "गैर-धनराशि मानों के लिए, जैसे % या BTC."
 
 #: src/model/drawings/tool.rs
 msgid "Forecasting and measurement"
@@ -7457,6 +7637,10 @@ msgstr "प्रीव्यू चार्ट छिपाएँ"
 #: src/ui/workspace/toolbar.rs
 msgid "Hide Watchlists"
 msgstr "वॉचलिस्ट छिपाएँ"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Hide advanced options"
+msgstr "उन्नत विकल्प छिपाएँ"
 
 #: src/ui/chart/settings/compare.rs
 msgid "Hide all"
@@ -7987,6 +8171,10 @@ msgid_plural "Import {count} Transactions"
 msgstr[0] "{count} लेन-देन इंपोर्ट करें"
 msgstr[1] "{count} लेन-देन इंपोर्ट करें"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Imported"
+msgstr "आयात हो गया"
+
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Imported “{name}”."
 msgstr "“{name}” इंपोर्ट हो गई।"
@@ -8296,6 +8484,10 @@ msgstr "अपना अलग स्केल"
 #: src/model/alert/pine.rs
 msgid "Its script is on the chart more than once. Remove the extra copies to re-arm it."
 msgstr "इसकी स्क्रिप्ट चार्ट पर एक से ज़्यादा बार लगी है। इसे दोबारा सक्रिय करने के लिए अतिरिक्त कॉपी हटाएँ।"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Its symbols and everything imported are removed. Charts, scripts and alerts that use them stop getting data. The file itself is not touched."
+msgstr "इसके सिंबल और आयात की हुई हर चीज़ हटाई जाती है। इन्हें इस्तेमाल करने वाले चार्ट, स्क्रिप्ट और अलर्ट को डेटा मिलना बंद हो जाएगा। फ़ाइल को नहीं छुआ जाता।"
 
 #: src/ui/watchlist/sidebar/modals.rs
 msgid "Its symbols stay in your other watchlists. Charts, drawings and alerts are not affected."
@@ -8662,6 +8854,10 @@ msgstr "लेआउट और ड्रॉइंग"
 msgid "Layouts, drawings, watchlists and scripts the TradingView app has loaded."
 msgstr "TradingView ऐप में लोड हुए लेआउट, ड्रॉइंग, वॉचलिस्ट और स्क्रिप्ट।"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Leave empty to decide by the size of each value."
+msgstr "हर मान के आकार से तय करने के लिए खाली छोड़ें।"
+
 #: src/ui/replay/bar.rs
 msgid "Leave replay and return to the live market"
 msgstr "रीप्ले छोड़ें और लाइव मार्केट पर लौटें"
@@ -8697,6 +8893,10 @@ msgstr "इंपोर्ट से बाहर रखा गया"
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Left shoulder"
 msgstr "बायाँ शोल्डर"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Length of one candle"
+msgstr "एक कैंडल की अवधि"
 
 #: src/platform.rs
 msgid "Let AI assistants and automation on this Mac inspect DegenView, with permissions you control."
@@ -9865,6 +10065,10 @@ msgstr "मूविंग एवरेज रिबन"
 msgid "Moving the picture is not available for several charts"
 msgstr "कई चार्ट होने पर तस्वीर खिसकाई नहीं जा सकती"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Multiply prices by"
+msgstr "कीमतों को इससे गुणा करें"
+
 #: src/model/paper/ticket.rs
 msgid "Must be a multiple of {step}."
 msgstr "{step} का गुणज होना चाहिए।"
@@ -10372,6 +10576,10 @@ msgstr "Alpaca के मुफ़्त {feed} फ़ीड पर {symbol} क
 msgid "No data series yet"
 msgstr "अभी कोई डेटा सीरीज़ नहीं है"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "No data sources yet"
+msgstr "अभी कोई डेटा स्रोत नहीं"
+
 #: src/ui/chart/session_stats_view/result.rs
 msgid "No day in these bars can answer this question."
 msgstr "इन बार का कोई भी दिन इस सवाल का जवाब नहीं दे सकता।"
@@ -10830,6 +11038,10 @@ msgstr "अपरिवर्तनीय रिलीज़ के रूप �
 #: src/service/update/check.rs
 msgid "Not published by the release workflow, so it needs a manual download."
 msgstr "रिलीज़ वर्कफ़्लो से प्रकाशित नहीं, इसलिए इसे खुद डाउनलोड करना होगा।"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Not read yet"
+msgstr "अभी पढ़ा नहीं गया"
 
 #: src/ui/fundamentals/labels.rs
 msgid "Not reported"
@@ -11520,6 +11732,10 @@ msgstr "वैकल्पिक"
 msgid "Or drop a picture on the chart"
 msgstr "या चार्ट पर कोई तस्वीर छोड़ें"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Or type its path"
+msgstr "या उसका पथ लिखें"
+
 #: src/model/tab/link/mod.rs src/model/watchlist/mod.rs
 msgid "Orange"
 msgstr "नारंगी"
@@ -11619,6 +11835,10 @@ msgstr "दूसरे कंप्यूटर TLS पर, रिमोट ऐ
 #: src/ui/tradingview/choose/symbols.rs
 msgid "Other exchange"
 msgstr "दूसरा एक्सचेंज"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Other numbers"
+msgstr "अन्य संख्याएँ"
 
 #: src/ui/tradingview/choose/symbols.rs
 msgid "Other provider"
@@ -11867,6 +12087,10 @@ msgstr[1] "{count} ड्रॉइंग पेस्ट की गईं।"
 #: src/model/drawings/tool.rs
 msgid "Path"
 msgstr "पाथ"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Pattern"
+msgstr "पैटर्न"
 
 #: src/ui/alert/center.rs src/ui/alert/script_list.rs src/ui/replay/bar.rs
 msgid "Pause"
@@ -12743,6 +12967,14 @@ msgstr "प्रॉक्सी बंद है"
 msgid "Public API mode"
 msgstr "सार्वजनिक API मोड"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Publication time column"
+msgstr "प्रकाशन समय कॉलम"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Published days after the date"
+msgstr "तारीख के कितने दिन बाद प्रकाशित"
+
 #: src/ui/market_flow/book/ladder.rs
 msgid "Pull/Stack: size added (+) or taken away (−) at the price over the last 10 seconds, not counting what traded"
 msgstr "पुल/स्टैक: पिछले 10 सेकंड में इस कीमत पर जोड़ा गया (+) या हटाया गया (−) साइज़, ट्रेड हुई मात्रा को छोड़कर"
@@ -12841,6 +13073,10 @@ msgstr "रेंज और अनुपात"
 msgid "Rate limit reached"
 msgstr "रेट लिमिट पूरी हो गई"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Rate limited"
+msgstr "दर सीमित"
+
 #: src/service/provider_message.rs
 msgid "Rate limited by the provider"
 msgstr "प्रदाता ने अनुरोधों पर सीमा लगा दी है"
@@ -12881,9 +13117,17 @@ msgstr "पढ़ना और लिखना"
 msgid "Read lines {start}–{end}"
 msgstr "लाइनें {start}–{end} पढ़ीं"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Read now"
+msgstr "अभी पढ़ें"
+
 #: src/ui/settings/mcp/mod.rs src/ui/settings/mcp/permissions_sheet.rs
 msgid "Read only"
 msgstr "सिर्फ़ पढ़ना"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Read the file"
+msgstr "फ़ाइल पढ़ें"
 
 #: src/pine_studio/ai/tools.rs
 msgid "Read the script"
@@ -12898,6 +13142,10 @@ msgstr[1] "स्क्रिप्ट पढ़ी · {count} लाइने�
 #: src/ui/settings/brokers.rs
 msgid "Read {name}'s instructions"
 msgstr "{name} के निर्देश पढ़ें"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Reading"
+msgstr "पढ़ा जा रहा है"
 
 #: src/ui/tradingview/result.rs src/ui/tradingview/welcome/mod.rs
 msgid "Reading TradingView’s data…"
@@ -13006,6 +13254,10 @@ msgstr "हालिया रंग {hex}"
 #: src/ui/chart/picker_kit/suggestions.rs
 msgid "Recession"
 msgstr "मंदी"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Reconnecting"
+msgstr "फिर कनेक्ट हो रहा है"
 
 #: src/trading/broker/backend.rs
 msgid "Reconnecting ({reason}). New orders are paused."
@@ -13326,6 +13578,10 @@ msgstr[1] "{count} इंडिकेटर हटाएँ"
 msgid "Remove {name} from this chart"
 msgstr "{name} को इस चार्ट से हटाएँ"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Remove {name}?"
+msgstr "{name} हटाएँ?"
+
 #: src/ui/settings/card.rs
 msgid "Removed"
 msgstr "हटाया गया"
@@ -13337,6 +13593,10 @@ msgstr "iCloud से हटेगा"
 #: src/ui/settings/sync.rs
 msgid "Removes everything DegenView stored in your iCloud and turns sync off. Your data on this Mac is kept."
 msgstr "DegenView ने आपके iCloud में जो भी रखा है, उसे हटाता है और सिंक बंद करता है। इस Mac पर आपका डेटा बना रहता है।"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Remove…"
+msgstr "हटाएँ…"
 
 #: src/ui/settings/brokers.rs
 msgid "Removing the key…"
@@ -13999,6 +14259,10 @@ msgstr "DegenView के कनेक्शन किसी प्रॉक्�
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Row size"
 msgstr "पंक्ति साइज़"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Row {number}: {error}"
+msgstr "पंक्ति {number}: {error}"
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Rows"
@@ -15236,6 +15500,10 @@ msgstr "सिंक के लिए iCloud में साइन इन क�
 msgid "Sign up for the free Basic plan."
 msgstr "मुफ़्त Basic प्लान के लिए साइन अप करें।"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Sign-in failed"
+msgstr "साइन-इन विफल"
+
 #: src/ui/mcp/activity.rs
 msgid "Sign-in refused"
 msgstr "साइन-इन अस्वीकार किया गया"
@@ -15376,6 +15644,10 @@ msgstr "कुछ प्लेटफ़ॉर्म इस पूरी अव�
 #: src/ui/setup/words.rs
 msgid "Something New to Set Up"
 msgstr "सेट अप करने को कुछ नया"
+
+#: src/host/custom/mod.rs
+msgid "Something is still missing."
+msgstr "अभी कुछ बाकी है।"
 
 #: src/ui/settings/sync.rs
 msgid "Something went wrong syncing"
@@ -16060,6 +16332,10 @@ msgstr "टैब शीर्षक"
 msgid "Tab title: {title}"
 msgstr "टैब का शीर्षक: {title}"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Tab-separated text"
+msgstr "टैब से अलग टेक्स्ट"
+
 #: src/model/drawings/tool.rs
 msgid "Table"
 msgstr "टेबल"
@@ -16259,6 +16535,10 @@ msgstr "यह इस Mac का अपना पता है। सिर्�
 #: src/platform.rs
 msgid "That is this computer's own address. Turn the switch off to listen here only"
 msgstr "यह इस कंप्यूटर का अपना पता है। सिर्फ़ यहीं सुनने के लिए स्विच बंद करें"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "That is too many decimal places."
+msgstr "दशमलव स्थान बहुत अधिक हैं।"
 
 #: src/model/chart/context/mod.rs
 msgid "That item is gone, so nothing was changed."
@@ -16629,6 +16909,10 @@ msgstr "वह कोना जिस पर आर्क का केंद्
 msgid "The current total as one big number"
 msgstr "मौजूदा कुल राशि, एक बड़े अंक में"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "The data is"
+msgstr "डेटा है"
+
 #: src/model/portfolio/csv.rs
 msgid "The date header had no usable UTC offset; UTC was used."
 msgstr "तारीख के हेडर में इस्तेमाल लायक UTC ऑफ़सेट नहीं था; UTC इस्तेमाल किया गया।"
@@ -16644,6 +16928,10 @@ msgstr "दिन का हाई पिछले दिन के हाई �
 #: src/model/session_stats/mod.rs
 msgid "The day's low goes below the previous day's low."
 msgstr "दिन का लो पिछले दिन के लो से नीचे जाता है।"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The delay must be a whole number of days."
+msgstr "देरी पूरे दिनों में होनी चाहिए।"
 
 #: src/model/pine/bundled/mod.rs
 msgid "The difference between a fast and a slow EMA, a signal line of that difference, and a histogram of the gap. The histogram is darker while momentum is growing. A MACD line crossing its signal is the classic trigger."
@@ -16892,6 +17180,10 @@ msgstr "कोई भी क्रेडेंशियल ज़्यादा
 #: src/ui/chart/settings/style.rs
 msgid "The move against the line that turns it."
 msgstr "लाइन के विपरीत वह चाल जो उसे पलट देती है।"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The multiplier must be a number other than zero."
+msgstr "गुणक शून्य से अलग संख्या होनी चाहिए।"
 
 #: src/ui/workspace/layout_prompts.rs
 msgid "The name is also the tab title."
@@ -17161,6 +17453,10 @@ msgstr "सीक्रेट होस्ट में नहीं रखा �
 msgid "The secret store stopped answering."
 msgstr "सीक्रेट स्टोर ने जवाब देना बंद कर दिया।"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "The series column must name between 1 and 100 series."
+msgstr "शृंखला कॉलम में 1 से 100 शृंखलाएँ होनी चाहिए।"
+
 #: src/service/annotation/link_fetch.rs
 msgid "The service refused the request ({status})."
 msgstr "सेवा ने अनुरोध अस्वीकार कर दिया ({status})।"
@@ -17377,6 +17673,10 @@ msgstr "खर्च करने के लिए कुछ नहीं है
 msgid "These Transactions Can't Be Valued"
 msgstr "इन लेन-देन की वैल्यू नहीं निकाली जा सकती"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "These dates also read day first. Month first was assumed: check the preview."
+msgstr "ये तारीखें दिन पहले भी पढ़ी जा सकती हैं। महीना पहले माना गया है: पूर्वावलोकन जाँचें।"
+
 #: src/workspace/grid/preset.rs
 msgid "These leave this tab: {charts}. You can add them again from the symbol search."
 msgstr "ये इस टैब से हट जाएँगे: {charts}। आप इन्हें सिंबल खोज से दोबारा जोड़ सकते हैं।"
@@ -17521,6 +17821,10 @@ msgstr "DegenView की इस कॉपी पर Developer ID से सा�
 #: src/mcp/confirm.rs
 msgid "This credential can be used from another machine, so it asks first."
 msgstr "यह क्रेडेंशियल किसी दूसरी मशीन से इस्तेमाल हो सकता है, इसलिए पहले पूछा जाता है।"
+
+#: src/host/custom/mod.rs
+msgid "This does not look like a CSV, JSON or JSON Lines file: {error}"
+msgstr "यह CSV, JSON या JSON Lines फ़ाइल नहीं लगती: {error}"
 
 #: src/service/tradingview/mod.rs
 msgid "This folder doesn’t hold TradingView’s data."
@@ -17766,6 +18070,10 @@ msgstr "समय"
 msgid "Time (UTC)"
 msgstr "समय (UTC)"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Time column"
+msgstr "समय कॉलम"
+
 #: src/model/drawings/tool.rs
 msgid "Time cycles"
 msgstr "टाइम साइकल"
@@ -17798,6 +18106,10 @@ msgstr "समय रेंज"
 msgid "Time zone"
 msgstr "समय क्षेत्र"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Time zone of the file"
+msgstr "फ़ाइल का समय क्षेत्र"
+
 #: src/ui/settings/appearance.rs
 msgid "Time zone shown on chart scales and tooltips."
 msgstr "चार्ट के स्केल और टूलटिप पर दिखने वाला समय क्षेत्र।"
@@ -17817,6 +18129,10 @@ msgstr "टाइमफ़्रेम"
 #: src/ui/kit/timeframe_picker/buttons.rs
 msgid "Timeframe: {timeframe}. Choose another"
 msgstr "टाइमफ़्रेम: {timeframe}। दूसरा चुनें"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Times are when candles closed"
+msgstr "समय कैंडल बंद होने का है"
 
 #: src/pine_studio/profiler/marks.rs
 msgid "Times shorter than this are estimates"
@@ -17959,6 +18275,10 @@ msgstr "अपनी सारी होल्डिंग ट्रैक क�
 #: src/ui/portfolio/statistics/mod.rs
 msgid "Tracking Since"
 msgstr "कब से ट्रैकिंग"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Trade id column"
+msgstr "ट्रेड आईडी कॉलम"
 
 #: src/ui/market_flow/book/ladder.rs
 msgid "Traded"
@@ -18286,9 +18606,33 @@ msgstr "पहले जैसा करें"
 msgid "Undo ({shortcut})"
 msgstr "पहले जैसा करें ({shortcut})"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Unit"
+msgstr "इकाई"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Unix microseconds"
+msgstr "Unix माइक्रोसेकंड"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Unix milliseconds"
+msgstr "Unix मिलीसेकंड"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Unix nanoseconds"
+msgstr "Unix नैनोसेकंड"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Unix seconds"
+msgstr "Unix सेकंड"
+
 #: src/model/broker/ticket.rs src/ui/settings/window.rs
 msgid "Unknown"
 msgstr "अज्ञात"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Unknown time zone. Use a name such as America/New_York."
+msgstr "अज्ञात समय क्षेत्र। America/New_York जैसा नाम लिखें।"
 
 #: src/ui/chart/object_tree/mod.rs src/ui/drawing/layer/menu.rs
 msgid "Unlock"
@@ -18578,6 +18922,10 @@ msgstr "{name} इस्तेमाल करें"
 #: src/ui/chart/settings/appearance.rs
 msgid "Used for rising and falling prices."
 msgstr "बढ़ती और गिरती कीमतों के लिए इस्तेमाल होते हैं।"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Used for times that name no zone of their own."
+msgstr "उन समयों के लिए जिनमें अपना क्षेत्र नहीं लिखा।"
 
 #: src/ui/webhook/editor.rs
 msgid "Used in the URL"
@@ -18970,6 +19318,10 @@ msgstr "इस एक्सप्रेशन को वॉच करें"
 msgid "Watches"
 msgstr "वॉच"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Watching"
+msgstr "निगरानी में"
+
 #: src/ui/alert/center.rs
 msgid "Watching the market."
 msgstr "मार्केट पर निगरानी जारी है।"
@@ -19356,6 +19708,10 @@ msgstr[1] "स्क्रिप्ट लिखी जा रही है… �
 #: src/pine_studio/ai/tools.rs
 msgid "Writing up the plan"
 msgstr "प्लान लिखा जा रहा है"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Written as"
+msgstr "लिखा गया"
 
 #: src/pine_studio/ai/panel.rs
 msgid "Wrote a script · {count} line"
@@ -19877,6 +20233,10 @@ msgstr "दृश्य में कोई डेटा नहीं"
 msgid "no days"
 msgstr "कोई दिन नहीं"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "no time"
+msgstr "समय नहीं"
+
 #: src/ui/mcp/activity.rs
 msgid "nobody answered in time"
 msgstr "समय पर किसी ने जवाब नहीं दिया"
@@ -19957,6 +20317,10 @@ msgstr "पिछला दिन ऊपर"
 msgid "quantity {value}"
 msgstr "मात्रा {value}"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "read {when}"
+msgstr "{when} पढ़ा गया"
+
 #: src/service/net/http.rs src/service/provider_message.rs
 msgid "response exceeds {limit} bytes"
 msgstr "जवाब {limit} बाइट से बड़ा है"
@@ -19991,6 +20355,14 @@ msgstr[1] "सिंबल का मिलान हुआ"
 msgid "ta.sma, plot, input.int and the other functions Pine provides."
 msgstr "ta.sma, plot, input.int और Pine के दिए अन्य फ़ंक्शन।"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "the clock change makes this time unclear"
+msgstr "घड़ी बदलने से यह समय अस्पष्ट है"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "the line could not be read"
+msgstr "पंक्ति पढ़ी नहीं जा सकी"
+
 #: src/host/tradingview/mod.rs
 msgid "the read stopped unexpectedly"
 msgstr "पढ़ना अचानक रुक गया"
@@ -19998,6 +20370,18 @@ msgstr "पढ़ना अचानक रुक गया"
 #: src/pine_studio/ai/mod.rs
 msgid "the script changed while the assistant worked."
 msgstr "सहायक के काम करते समय स्क्रिप्ट बदल गई।"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "the time is not in the chosen format"
+msgstr "समय चुने गए प्रारूप में नहीं है"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "the time is out of range"
+msgstr "समय सीमा से बाहर है"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "the values contradict each other ({error})"
+msgstr "मान आपस में मेल नहीं खाते ({error})"
 
 #: src/ui/chart/card/crosshair.rs
 msgid "thick"
@@ -20187,6 +20571,14 @@ msgstr "{color} (अनलिंक करने के लिए क्लि�
 msgid "{color}, selected. Choose again to unlink"
 msgstr "{color}, चुना गया। अनलिंक करने के लिए दोबारा चुनें"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "{column} is empty"
+msgstr "{column} खाली है"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "{column} is not a number"
+msgstr "{column} संख्या नहीं है"
+
 #: src/ui/chart/table_view.rs
 msgid "{column} {value}"
 msgstr "{column} {value}"
@@ -20320,6 +20712,12 @@ msgid "{count} closed trade"
 msgid_plural "{count} closed trades"
 msgstr[0] "{count} बंद ट्रेड"
 msgstr[1] "{count} बंद ट्रेड"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "{count} column"
+msgid_plural "{count} columns"
+msgstr[0] "{count} कॉलम"
+msgstr[1] "{count} कॉलम"
 
 #: src/pine_studio/ai/panel.rs
 msgid "{count} compile error"
@@ -20671,6 +21069,12 @@ msgid_plural "{count} new versions"
 msgstr[0] "{count} नया वर्शन"
 msgstr[1] "{count} नए वर्शन"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "{count} observation"
+msgid_plural "{count} observations"
+msgstr[0] "{count} अवलोकन"
+msgstr[1] "{count} अवलोकन"
+
 #: src/workspace/drawing/mod.rs
 msgid "{count} of them is synced and goes from other charts too."
 msgid_plural "{count} of them are synced and go from other charts too."
@@ -20781,6 +21185,12 @@ msgid "{count} request from {peer} refused within a minute"
 msgid_plural "{count} requests from {peer} refused within a minute"
 msgstr[0] "एक मिनट के भीतर {peer} से {count} अनुरोध अस्वीकार किया गया"
 msgstr[1] "एक मिनट के भीतर {peer} से {count} अनुरोध अस्वीकार किए गए"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "{count} row could not be read"
+msgid_plural "{count} rows could not be read"
+msgstr[0] "{count} पंक्ति पढ़ी नहीं जा सकी"
+msgstr[1] "{count} पंक्तियाँ पढ़ी नहीं जा सकीं"
 
 #: src/ui/mcp/activity.rs
 msgid "{count} row dropped while the app was busy"
@@ -21152,6 +21562,10 @@ msgstr "{from} – {to}"
 msgid "{from}–{to} of {total}"
 msgstr "{total} में से {from}–{to}"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "{good} of {total} sample rows read"
+msgstr "{total} में से {good} नमूना पंक्तियाँ पढ़ी गईं"
+
 #: src/ui/workspace/empty_state/tiles.rs
 msgid "{hidden} more"
 msgstr "{hidden} और"
@@ -21399,6 +21813,10 @@ msgstr "{name} में {key} नाम का कोई सीक्रेट 
 #: src/host/snapshot/mod.rs
 msgid "{name} has no setting called {key}."
 msgstr "{name} में {key} नाम की कोई सेटिंग नहीं है।"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "{name} in the file"
+msgstr "फ़ाइल में {name}"
 
 #: src/ui/tradingview/words.rs
 msgid "{name} is added with its default settings"

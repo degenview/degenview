@@ -30,10 +30,6 @@ impl Store {
     }
 
     /// Keeps `sources` and `series` as all there are, both or neither.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "called by the Data Sources window")
-    )]
     pub fn save_data_catalog(
         &self,
         sources: &[SourceDefinition],

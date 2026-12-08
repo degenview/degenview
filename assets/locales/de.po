@@ -123,6 +123,14 @@ msgstr "Veröffentlichungstermine und Meldungen"
 msgid "Earnings dates for US stocks, marked on the chart"
 msgstr "Veröffentlichungstermine für US-Aktien, im Chart markiert"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Everything imported is removed and the file is read again. The file itself is not touched."
+msgstr "Alles Importierte wird entfernt und die Datei neu gelesen. Die Datei selbst bleibt unverändert."
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Everything imported is removed. Charts of these symbols are empty until the file is read again. The file itself is not touched."
+msgstr "Alles Importierte wird entfernt. Charts dieser Symbole bleiben leer, bis die Datei erneut gelesen wird. Die Datei selbst bleibt unverändert."
+
 #: src/ui/setup/finish_page.rs
 msgid "Everything is ready."
 msgstr "Alles ist bereit."
@@ -351,6 +359,10 @@ msgstr "% des Kontos"
 msgid "% of value"
 msgstr "% vom Wert"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "%Y year, %m month, %d day, %H hour, %M minute, %S second"
+msgstr "%Y Jahr, %m Monat, %d Tag, %H Stunde, %M Minute, %S Sekunde"
+
 #: src/pine_studio/editor/signature_view.rs
 msgid "(+{count} overload)"
 msgid_plural "(+{count} overloads)"
@@ -406,6 +418,14 @@ msgstr "//@version=6 und die anderen //@-Direktiven."
 msgid "0  Bitcoin Season"
 msgstr "0  Bitcoin-Season"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "0.01 for prices written in cents."
+msgstr "0,01 für Preise in Cent."
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "1  File"
+msgstr "1  Datei"
+
 #: src/model/chart/replay.rs
 msgid "1 bar"
 msgstr "1 Balken"
@@ -430,6 +450,10 @@ msgstr "1 Jahr"
 msgid "180 days"
 msgstr "180 Tage"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "2  Columns"
+msgstr "2  Spalten"
+
 #: src/ui/portfolio/overview/hero.rs src/ui/portfolio/statistics/hero.rs
 msgid "24h"
 msgstr "24h"
@@ -441,6 +465,10 @@ msgstr "24h %"
 #: src/ui/chart/symbol_picker/detail.rs
 msgid "24h volume"
 msgstr "24h-Volumen"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "3  Symbols"
+msgstr "3  Symbole"
 
 #: src/model/portfolio/statistics.rs src/service/snapshot/providers/imgbb.rs
 msgid "30 days"
@@ -666,6 +694,10 @@ msgstr "Ein Secret wird in deinem Schlüsselbund aufbewahrt und dort in die URL 
 #: src/workspace/chart/snapshot/studio/mod.rs
 msgid "A snapshot is already being made."
 msgstr "Es wird bereits ein Snapshot erstellt."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "A symbol is up to 32 letters, digits and underscores."
+msgstr "Ein Symbol hat bis zu 32 Buchstaben, Ziffern und Unterstriche."
 
 #: src/ui/drawing/properties/style.rs
 msgid "A tag with the price on the price axis."
@@ -903,6 +935,10 @@ msgstr "Transaktion hinzufügen"
 msgid "Add Webhook"
 msgstr "Webhook hinzufügen"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a CSV, JSON or JSON Lines file and chart it like any market."
+msgstr "Füge eine CSV-, JSON- oder JSON-Lines-Datei hinzu und zeige sie wie jeden Markt im Chart."
+
 #: src/ui/pine/logs_view/mod.rs
 msgid "Add a Pine script that calls the log functions and its messages appear here."
 msgstr "Füge ein Pine-Skript hinzu, das die Log-Funktionen aufruft, dann erscheinen seine Meldungen hier."
@@ -918,6 +954,14 @@ msgstr "Chart hinzufügen"
 #: src/ui/portfolio/transaction_editor.rs
 msgid "Add a copy of this transaction, then adjust it."
 msgstr "Füge eine Kopie dieser Transaktion hinzu und passe sie dann an."
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Add a data source"
+msgstr "Datenquelle hinzufügen"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a file…"
+msgstr "Datei hinzufügen…"
 
 #: src/ui/webhook/editor.rs
 msgid "Add a header"
@@ -1211,6 +1255,10 @@ msgstr "Addiert das Volumen des Balkens bei höherem Schluss und zieht es bei ti
 #: src/ui/portfolio/transactions.rs
 msgid "Adjustment"
 msgstr "Korrektur"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Advanced options"
+msgstr "Erweiterte Optionen"
 
 #: src/pine_studio/editor/gutter/changes.rs
 msgid "After line {line}: {count} line deleted since last save"
@@ -1632,6 +1680,10 @@ msgstr "Ein anderer Mac hat sie gelöscht. Auf diesem Mac ist noch alles vorhand
 msgid "Another portfolio already has this name"
 msgstr "Ein anderes Portfolio hat bereits diesen Namen"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Another series already has this symbol."
+msgstr "Dieses Symbol gehört schon zu einer anderen Datenreihe."
+
 #: src/pine_studio/ai/panel.rs
 msgid "Answer or discard the proposed change first."
 msgstr "Übernimm oder verwirf zuerst die vorgeschlagene Änderung."
@@ -1660,6 +1712,10 @@ msgstr "Spitze"
 #: src/ui/settings/window.rs
 msgid "Appearance"
 msgstr "Erscheinungsbild"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Appears as CUSTOM:{code}. It cannot be changed later."
+msgstr "Erscheint als CUSTOM:{code}. Lässt sich später nicht ändern."
 
 #: src/pine_studio/ai/host.rs
 msgid "Applied all changes. Undo brings the old script back."
@@ -1912,6 +1968,10 @@ msgstr "Vor folgenreichen Anfragen fragen"
 #: src/ui/settings/brokers.rs
 msgid "Ask before sending a limit or stop-limit order"
 msgstr "Vor dem Senden einer Limit- oder Stop-Limit-Order fragen"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Ask size"
+msgstr "Briefvolumen"
 
 #: src/ui/trade/order_sheet/form.rs
 msgid "Ask {price}"
@@ -2263,6 +2323,14 @@ msgstr "Top · {ticker}"
 #: src/ui/market_flow/book/ladder.rs
 msgid "Bid"
 msgstr "Bid"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Bid and ask"
+msgstr "Geld und Brief"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Bid size"
+msgstr "Geldvolumen"
 
 #: src/ui/trade/order_sheet/form.rs
 msgid "Bid {price}"
@@ -2632,6 +2700,22 @@ msgstr "CMC Crypto Fear and Greed Index, {value} von 100, {classification}."
 #: src/ui/chart/object_tree/mod.rs
 msgid "COMPARED SYMBOLS"
 msgstr "VERGLICHENE SYMBOLE"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "CSV, JSON and JSON Lines files. The file stays where it is and is only read."
+msgstr "CSV-, JSON- und JSON-Lines-Dateien. Die Datei bleibt, wo sie ist, und wird nur gelesen."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "CSV, comma-separated"
+msgstr "CSV, durch Kommas getrennt"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "CSV, semicolon-separated"
+msgstr "CSV, durch Semikolons getrennt"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "CSV, separated by {delimiter}"
+msgstr "CSV, getrennt durch {delimiter}"
 
 #: src/pine_studio/editor/diff_view.rs
 msgid "CURRENT"
@@ -3078,6 +3162,10 @@ msgstr "Chart-Typ"
 msgid "Chart type: {chart_type}"
 msgstr "Chart-Typ: {chart_type}"
 
+#: src/ui/settings/window.rs
+msgid "Chart your own data. Each series is a symbol like CUSTOM:NAME."
+msgstr "Zeige eigene Daten im Chart. Jede Datenreihe ist ein Symbol wie CUSTOM:NAME."
+
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Chart {count} choice"
 msgid_plural "Chart {count} choices"
@@ -3107,6 +3195,10 @@ msgstr "Erneut prüfen"
 #: src/ui/settings/brokers.rs
 msgid "Check the key, then try again"
 msgstr "Prüfe den Schlüssel und versuch es erneut"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Check the setup"
+msgstr "Einrichtung prüfen"
 
 #: src/ui/alert/center.rs src/ui/alert/script_list.rs
 #: src/ui/portfolio/asset_picker.rs src/ui/portfolio/holdings.rs
@@ -3182,6 +3274,14 @@ msgstr "CoinMarketCap-Transaktionsexport wählen"
 msgid "Choose a broker in the trading panel first."
 msgstr "Wähle zuerst im Trading-Panel einen Broker."
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose a column for the bid or the ask."
+msgstr "Wähle eine Spalte für Geld oder Brief."
+
+#: src/host/custom/mod.rs
+msgid "Choose a data file"
+msgstr "Datendatei wählen"
+
 #: src/pine_studio/ai/host.rs
 msgid "Choose a model to start"
 msgstr "Wähle ein Modell, um loszulegen"
@@ -3209,6 +3309,10 @@ msgstr "Start wählen"
 #: src/host/portfolio/import_flow.rs
 msgid "Choose a transactions CSV to import"
 msgstr "Transaktions-CSV zum Importieren wählen"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose at least one column of numbers."
+msgstr "Wähle mindestens eine Zahlenspalte."
 
 #: src/ui/drawing/content/sheet.rs
 msgid "Choose file…"
@@ -3241,6 +3345,18 @@ msgstr "Wähle den Signaturalgorithmus ECDSA, falls er zur Auswahl steht."
 #: src/ui/portfolio/tab/mod.rs
 msgid "Choose the asset this transaction is for."
 msgstr "Wähle das Asset, zu dem diese Transaktion gehört."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose the column for {role}."
+msgstr "Wähle die Spalte für {role}."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose the column with the time."
+msgstr "Wähle die Spalte mit der Zeit."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose the length of one candle."
+msgstr "Wähle die Länge einer Kerze."
 
 #: src/pine_studio/bar.rs
 msgid "Choose the market to test on"
@@ -3316,6 +3432,14 @@ msgstr "Cache leeren"
 msgid "Clear conditions"
 msgstr "Bedingungen zurücksetzen"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Clear data"
+msgstr "Daten löschen"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Clear data…"
+msgstr "Daten löschen…"
+
 #: src/pine_studio/debug/panel/widgets.rs src/ui/chart/object_tree/mod.rs
 #: src/ui/watchlist/sidebar/header.rs
 msgid "Clear filter"
@@ -3345,6 +3469,10 @@ msgstr "Cache leeren?"
 #: src/pine_studio/debug/panel/lists.rs src/pine_studio/debug/panel/mod.rs
 msgid "Clear the console"
 msgstr "Konsole leeren"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Clear the data of {name}?"
+msgstr "Daten von {name} löschen?"
 
 #: src/ui/mcp/activity.rs
 msgid "Clear the whole log?"
@@ -3645,9 +3773,17 @@ msgstr "Nach dem Wert im Vergleich zum vorherigen Balken statt nach Eröffnung u
 msgid "Colour {hex}"
 msgstr "Farbe {hex}"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Column naming the series"
+msgstr "Spalte mit dem Namen der Reihe"
+
 #: src/model/chart/kind.rs
 msgid "Columns"
 msgstr "Säulen"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Columns to import. The first is what a chart shows."
+msgstr "Zu importierende Spalten. Die erste wird im Chart gezeigt."
 
 #: src/model/drawings/style.rs
 msgid "Comet"
@@ -3815,6 +3951,10 @@ msgstr "Verbunden, aber der Schlüssel konnte nicht gespeichert werden und wird 
 #: src/ui/settings/brokers.rs
 msgid "Connected. Nothing is saved: connect again after restarting DegenView."
 msgstr "Verbunden. Nichts wird gespeichert: Verbinde dich nach einem Neustart von DegenView erneut."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Connecting"
+msgstr "Verbinden"
 
 #: src/ui/settings/network/mod.rs
 msgid "Connecting directly"
@@ -4077,6 +4217,10 @@ msgstr "Einstandswert, Gewinn und Gebühren werden für dich berechnet."
 #: src/host/sync/mod.rs
 msgid "Could not act on that choice: {error}"
 msgstr "Die Auswahl konnte nicht ausgeführt werden: {error}"
+
+#: src/host/custom/mod.rs
+msgid "Could not change the data sources: {error}"
+msgstr "Datenquellen konnten nicht geändert werden: {error}"
 
 #: src/host/settings/mod.rs
 msgid "Could not clear them: {error}"
@@ -4626,6 +4770,10 @@ msgstr "Kurve"
 msgid "Custom"
 msgstr "Eigene"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Custom pattern"
+msgstr "Eigenes Muster"
+
 #: src/model/mcp/activity.rs
 msgid "Custom range…"
 msgstr "Eigener Zeitraum …"
@@ -4746,9 +4894,17 @@ msgstr "Tage mit Treffer"
 msgid "Debugger"
 msgstr "Debugger"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Decimal comma"
+msgstr "Dezimalkomma"
+
 #: src/ui/chart/settings/appearance.rs
 msgid "Decimal places"
 msgstr "Nachkommastellen"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Decimal places must be a whole number."
+msgstr "Nachkommastellen müssen eine ganze Zahl sein."
 
 #: src/ui/drawing/properties/levels.rs
 msgid "Decimal places of a ratio."
@@ -6610,6 +6766,10 @@ msgstr "Umgekehrt"
 msgid "Focus a market chart: an order is for the chart's market."
 msgstr "Fokussiere einen Markt-Chart: Eine Order gilt für den Markt des Charts."
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Follow changes to the file"
+msgstr "Änderungen der Datei übernehmen"
+
 #: src/ui/settings/network/mod.rs
 msgid "Follows the HTTP_PROXY and HTTPS_PROXY variables, then the proxy in System Settings ▸ Network."
 msgstr "Folgt den Variablen HTTP_PROXY und HTTPS_PROXY, dann dem Proxy unter Systemeinstellungen ▸ Netzwerk."
@@ -6654,6 +6814,18 @@ msgstr "Schrift: {label}"
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Fonts are part of how the editor looks, so a theme can bring its own. Anything it does not set uses your own editor setting."
 msgstr "Schriften gehören zum Aussehen des Editors, deshalb kann ein Theme eigene mitbringen. Für alles, was es nicht festlegt, gilt deine eigene Editor-Einstellung."
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "For figures released late. Charts and backtests see them only from then."
+msgstr "Für spät veröffentlichte Zahlen. Charts und Backtests sehen sie erst ab dann."
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "For values that are money, such as USD."
+msgstr "Für Geldbeträge, etwa USD."
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "For values that are not money, such as % or BTC."
+msgstr "Für andere Werte, etwa % oder BTC."
 
 #: src/model/drawings/tool.rs
 msgid "Forecasting and measurement"
@@ -7036,6 +7208,10 @@ msgstr "Vorschau-Chart ausblenden"
 #: src/ui/workspace/toolbar.rs
 msgid "Hide Watchlists"
 msgstr "Watchlists ausblenden"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Hide advanced options"
+msgstr "Erweiterte Optionen ausblenden"
 
 #: src/ui/chart/settings/compare.rs
 msgid "Hide all"
@@ -7517,6 +7693,10 @@ msgid_plural "Import {count} Transactions"
 msgstr[0] "{count} Transaktion importieren"
 msgstr[1] "{count} Transaktionen importieren"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Imported"
+msgstr "Importiert"
+
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Imported “{name}”."
 msgstr "„{name}“ importiert."
@@ -7786,6 +7966,10 @@ msgstr "Eigene Skala"
 #: src/model/alert/pine.rs
 msgid "Its script is on the chart more than once. Remove the extra copies to re-arm it."
 msgstr "Sein Skript ist mehrfach auf dem Chart. Entferne die überzähligen Kopien, um ihn zu reaktivieren."
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Its symbols and everything imported are removed. Charts, scripts and alerts that use them stop getting data. The file itself is not touched."
+msgstr "Die Symbole und alles Importierte werden entfernt. Charts, Skripte und Alarme, die sie verwenden, erhalten keine Daten mehr. Die Datei selbst bleibt unverändert."
 
 #: src/ui/watchlist/sidebar/modals.rs
 msgid "Its symbols stay in your other watchlists. Charts, drawings and alerts are not affected."
@@ -8101,6 +8285,10 @@ msgstr "Layout: {name}"
 msgid "Layouts"
 msgstr "Layouts"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Leave empty to decide by the size of each value."
+msgstr "Leer lassen, um nach der Größe jedes Werts zu entscheiden."
+
 #: src/ui/replay/bar.rs
 msgid "Leave replay and return to the live market"
 msgstr "Replay verlassen und zum Live-Markt zurückkehren"
@@ -8132,6 +8320,10 @@ msgstr "Links vom Code"
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Left shoulder"
 msgstr "Linke Schulter"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Length of one candle"
+msgstr "Länge einer Kerze"
 
 #: src/ui/settings/window.rs
 msgid "Let AI assistants and automation on this Mac inspect DegenView, with permissions you control."
@@ -9246,6 +9438,10 @@ msgstr "Moving-Average-Ribbon"
 msgid "Moving the picture is not available for several charts"
 msgstr "Bei mehreren Charts lässt sich das Bild nicht verschieben"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Multiply prices by"
+msgstr "Preise multiplizieren mit"
+
 #: src/model/paper/ticket.rs
 msgid "Must be a multiple of {step}."
 msgstr "Muss ein Vielfaches von {step} sein."
@@ -9712,6 +9908,10 @@ msgstr "Für {symbol} sind im kostenlosen {feed}-Feed von Alpaca keine Daten ver
 msgid "No data series yet"
 msgstr "Noch keine Datenreihen"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "No data sources yet"
+msgstr "Noch keine Datenquellen"
+
 #: src/ui/chart/session_stats_view/result.rs
 msgid "No day in these bars can answer this question."
 msgstr "Kein Tag in diesen Balken kann diese Frage beantworten."
@@ -10003,6 +10203,12 @@ msgid "{count} new version"
 msgid_plural "{count} new versions"
 msgstr[0] "{count} neue Version"
 msgstr[1] "{count} neue Versionen"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "{count} observation"
+msgid_plural "{count} observations"
+msgstr[0] "{count} Datenpunkt"
+msgstr[1] "{count} Datenpunkte"
 
 #: src/workspace/drawing/mod.rs
 msgid "{count} of them is synced and goes from other charts too."
@@ -10762,6 +10968,10 @@ msgstr "Optional"
 msgid "Or drop a picture on the chart"
 msgstr "Oder zieh ein Bild auf den Chart"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Or type its path"
+msgstr "Oder Pfad eingeben"
+
 #: src/model/tab/link/mod.rs src/model/watchlist/mod.rs
 msgid "Orange"
 msgstr "Orange"
@@ -11089,6 +11299,10 @@ msgstr[1] "{count} Zeichnungen eingefügt."
 #: src/model/drawings/tool.rs
 msgid "Path"
 msgstr "Pfad"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Pattern"
+msgstr "Muster"
 
 #: src/ui/alert/center.rs src/ui/alert/script_list.rs src/ui/replay/bar.rs
 msgid "Pause"
@@ -11868,6 +12082,14 @@ msgstr "Proxy aus"
 msgid "Public API mode"
 msgstr "Öffentlicher API-Modus"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Publication time column"
+msgstr "Spalte mit Veröffentlichungszeit"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Published days after the date"
+msgstr "Veröffentlicht Tage nach dem Datum"
+
 #: src/ui/market_flow/book/ladder.rs
 msgid "Pull/Stack: size added (+) or taken away (−) at the price over the last 10 seconds, not counting what traded"
 msgstr "Pull/Stack: in den letzten 10 Sekunden beim Preis hinzugefügte (+) oder entfernte (−) Menge, ohne das Gehandelte"
@@ -11954,6 +12176,10 @@ msgstr "Spannen und Verhältnis"
 msgid "Rate limit reached"
 msgstr "Anfragelimit erreicht"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Rate limited"
+msgstr "Ratenbegrenzt"
+
 #: src/service/provider_message.rs
 msgid "Rate limited by the provider"
 msgstr "Anfragelimit des Anbieters erreicht"
@@ -11994,9 +12220,17 @@ msgstr "Lesen & Schreiben"
 msgid "Read lines {start}–{end}"
 msgstr "Zeilen {start}–{end} gelesen"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Read now"
+msgstr "Jetzt lesen"
+
 #: src/ui/settings/mcp/mod.rs src/ui/settings/mcp/permissions_sheet.rs
 msgid "Read only"
 msgstr "Nur Lesen"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Read the file"
+msgstr "Datei lesen"
 
 #: src/pine_studio/ai/tools.rs
 msgid "Read the script"
@@ -12107,6 +12341,10 @@ msgstr "Zuletzt verwendete Farbe {hex}"
 #: src/ui/chart/picker_kit/suggestions.rs
 msgid "Recession"
 msgstr "Rezession"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Reconnecting"
+msgstr "Verbindet neu"
 
 #: src/trading/broker/backend.rs
 msgid "Reconnecting ({reason}). New orders are paused."
@@ -12325,6 +12563,10 @@ msgstr "Aus Favoriten entfernen"
 msgid "Remove from watchlist"
 msgstr "Aus Watchlist entfernen"
 
+#: src/ui/settings/window.rs
+msgid "Data Sources"
+msgstr "Datenquellen"
+
 #: src/ui/chart/card/header.rs
 msgid "Data is delayed"
 msgstr "Daten sind verzögert"
@@ -12405,6 +12647,10 @@ msgstr[1] "{count} Indikatoren entfernen"
 msgid "Remove {name} from this chart"
 msgstr "{name} aus diesem Chart entfernen"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Remove {name}?"
+msgstr "{name} entfernen?"
+
 #: src/ui/settings/card.rs
 msgid "Removed"
 msgstr "Entfernt"
@@ -12416,6 +12662,10 @@ msgstr "Aus iCloud entfernt"
 #: src/ui/settings/sync.rs
 msgid "Removes everything DegenView stored in your iCloud and turns sync off. Your data on this Mac is kept."
 msgstr "Entfernt alles, was DegenView in deiner iCloud gespeichert hat, und schaltet die Synchronisation aus. Deine Daten auf diesem Mac bleiben erhalten."
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Remove…"
+msgstr "Entfernen…"
 
 #: src/ui/settings/brokers.rs
 msgid "Removing the key…"
@@ -13015,6 +13265,10 @@ msgstr "Leite die Verbindungen von DegenView über einen Proxy, etwa den, den de
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Row size"
 msgstr "Zeilengröße"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Row {number}: {error}"
+msgstr "Zeile {number}: {error}"
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Rows"
@@ -14165,6 +14419,10 @@ msgstr "Zum Löschen bei iCloud anmelden."
 msgid "Sign in to iCloud to sync"
 msgstr "Zum Synchronisieren bei iCloud anmelden"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Sign-in failed"
+msgstr "Anmeldung fehlgeschlagen"
+
 #: src/ui/mcp/activity.rs
 msgid "Sign-in refused"
 msgstr "Anmeldung abgelehnt"
@@ -14284,6 +14542,10 @@ msgstr "Einige Farben sind schwer lesbar"
 #: src/ui/market_flow/flow.rs
 msgid "Some venues were not connected for all of it."
 msgstr "Einige Börsen waren nicht die ganze Zeit verbunden."
+
+#: src/host/custom/mod.rs
+msgid "Something is still missing."
+msgstr "Es fehlt noch etwas."
 
 #: src/ui/settings/sync.rs
 msgid "Something went wrong syncing"
@@ -14939,6 +15201,10 @@ msgstr "Tab-Titel"
 msgid "Tab title: {title}"
 msgstr "Tab-Titel: {title}"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Tab-separated text"
+msgstr "Tabulatorgetrennter Text"
+
 #: src/model/drawings/tool.rs
 msgid "Table"
 msgstr "Tabelle"
@@ -15133,6 +15399,10 @@ msgstr "Das ist die eigene Adresse dieses Macs. Schalte den Schalter aus, um nur
 msgid ""
 "That is this computer's own address. Turn the switch off to listen here only"
 msgstr "Das ist die eigene Adresse dieses Computers. Schalte den Schalter aus, um nur hier zu lauschen"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "That is too many decimal places."
+msgstr "Das sind zu viele Nachkommastellen."
 
 #: src/model/chart/context/mod.rs
 msgid "That item is gone, so nothing was changed."
@@ -15457,6 +15727,10 @@ msgstr "Die Ecke, um die der Bogen zentriert ist"
 msgid "The current total as one big number"
 msgstr "Die aktuelle Summe als eine große Zahl"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "The data is"
+msgstr "Die Daten sind"
+
 #: src/model/portfolio/csv.rs
 msgid "The date header had no usable UTC offset; UTC was used."
 msgstr "Die Überschrift der Datumsspalte enthielt keinen verwendbaren UTC-Versatz; es wurde UTC verwendet."
@@ -15472,6 +15746,10 @@ msgstr "Das Tageshoch steigt über das Hoch des Vortags."
 #: src/model/session_stats/mod.rs
 msgid "The day's low goes below the previous day's low."
 msgstr "Das Tagestief fällt unter das Tief des Vortags."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The delay must be a whole number of days."
+msgstr "Die Verzögerung muss eine ganze Zahl von Tagen sein."
 
 #: src/model/pine/bundled/mod.rs
 msgid "The difference between a fast and a slow EMA, a signal line of that difference, and a histogram of the gap. The histogram is darker while momentum is growing. A MACD line crossing its signal is the classic trigger."
@@ -15718,6 +15996,10 @@ msgstr "Das Höchste, was Zugangsdaten überhaupt dürfen. Jeder Zugang kann die
 #: src/ui/chart/settings/style.rs
 msgid "The move against the line that turns it."
 msgstr "Die Gegenbewegung, bei der die Linie dreht."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The multiplier must be a number other than zero."
+msgstr "Der Faktor muss eine Zahl ungleich null sein."
 
 #: src/ui/workspace/layout_prompts.rs
 msgid "The name is also the tab title."
@@ -15968,6 +16250,10 @@ msgstr "Das Secret darf nicht im Host stehen. Verwende es im Pfad oder nach eine
 #: src/host/broker/mod.rs
 msgid "The secret store stopped answering."
 msgstr "Der Secret-Speicher antwortet nicht mehr."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The series column must name between 1 and 100 series."
+msgstr "Die Reihenspalte muss zwischen 1 und 100 Reihen benennen."
 
 #: src/service/annotation/link_fetch.rs
 msgid "The service refused the request ({status})."
@@ -16525,6 +16811,10 @@ msgstr "Zeit"
 msgid "Time (UTC)"
 msgstr "Zeit (UTC)"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Time column"
+msgstr "Zeitspalte"
+
 #: src/model/drawings/tool.rs
 msgid "Time cycles"
 msgstr "Zeitzyklen"
@@ -16564,6 +16854,10 @@ msgstr "Zeiteinheit"
 #: src/ui/workspace/toolbar.rs
 msgid "Timeframe: {timeframe}. Choose another"
 msgstr "Zeiteinheit: {timeframe}. Eine andere wählen"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Times are when candles closed"
+msgstr "Zeiten sind Kerzenschlüsse"
 
 #: src/pine_studio/profiler/marks.rs
 msgid "Times shorter than this are estimates"
@@ -16690,6 +16984,10 @@ msgstr "Behalte alle Bestände im Blick"
 #: src/ui/portfolio/statistics/mod.rs
 msgid "Tracking Since"
 msgstr "Erfasst seit"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Trade id column"
+msgstr "Spalte mit Trade-ID"
 
 #: src/ui/market_flow/book/ladder.rs
 msgid "Traded"
@@ -16995,9 +17293,33 @@ msgstr "Rückgängig"
 msgid "Undo ({shortcut})"
 msgstr "Rückgängig ({shortcut})"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Unit"
+msgstr "Einheit"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Unix microseconds"
+msgstr "Unix-Mikrosekunden"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Unix milliseconds"
+msgstr "Unix-Millisekunden"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Unix nanoseconds"
+msgstr "Unix-Nanosekunden"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Unix seconds"
+msgstr "Unix-Sekunden"
+
 #: src/model/broker/ticket.rs src/ui/settings/window.rs
 msgid "Unknown"
 msgstr "Unbekannt"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Unknown time zone. Use a name such as America/New_York."
+msgstr "Unbekannte Zeitzone. Verwende einen Namen wie America/New_York."
 
 #: src/ui/chart/object_tree/mod.rs src/ui/drawing/layer/menu.rs
 msgid "Unlock"
@@ -17279,6 +17601,10 @@ msgstr "{name} verwenden"
 #: src/ui/chart/settings/appearance.rs
 msgid "Used for rising and falling prices."
 msgstr "Für steigende und fallende Preise."
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Used for times that name no zone of their own."
+msgstr "Gilt für Zeiten ohne eigene Zonenangabe."
 
 #: src/ui/webhook/editor.rs
 msgid "Used in the URL"
@@ -17663,6 +17989,10 @@ msgstr "Diesen Ausdruck überwachen"
 msgid "Watches"
 msgstr "Überwachung"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Watching"
+msgstr "Beobachtet"
+
 #: src/ui/alert/center.rs
 msgid "Watching the market."
 msgstr "Der Markt wird beobachtet."
@@ -18015,6 +18345,10 @@ msgstr[1] "Skript wird geschrieben … bisher {count} Zeilen"
 #: src/pine_studio/ai/tools.rs
 msgid "Writing up the plan"
 msgstr "Plan wird ausgearbeitet"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Written as"
+msgstr "Format"
 
 #: src/pine_studio/ai/panel.rs
 msgid "Wrote a script · {count} line"
@@ -18509,6 +18843,10 @@ msgstr "keine Daten im Ausschnitt"
 msgid "no days"
 msgstr "keine Tage"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "no time"
+msgstr "keine Zeit"
+
 #: src/ui/mcp/activity.rs
 msgid "nobody answered in time"
 msgstr "niemand hat rechtzeitig geantwortet"
@@ -18589,6 +18927,10 @@ msgstr "Vortag im Plus"
 msgid "quantity {value}"
 msgstr "Menge {value}"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "read {when}"
+msgstr "gelesen {when}"
+
 #: src/service/net/http.rs
 msgid "response exceeds {limit} bytes"
 msgstr "Antwort ist größer als {limit} Bytes"
@@ -18616,6 +18958,18 @@ msgstr "ta.sma, plot, input.int und die anderen Funktionen, die Pine bereitstell
 #: src/pine_studio/ai/mod.rs
 msgid "the script changed while the assistant worked."
 msgstr "Das Skript wurde geändert, während der Assistent gearbeitet hat."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "the time is not in the chosen format"
+msgstr "die Zeit hat nicht das gewählte Format"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "the time is out of range"
+msgstr "die Zeit liegt außerhalb des Bereichs"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "the values contradict each other ({error})"
+msgstr "die Werte widersprechen sich ({error})"
 
 #: src/ui/chart/card/crosshair.rs
 msgid "thick"
@@ -18805,6 +19159,14 @@ msgstr "{color} (zum Trennen klicken)"
 msgid "{color}, selected. Choose again to unlink"
 msgstr "{color}, ausgewählt. Zum Trennen erneut wählen"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "{column} is empty"
+msgstr "{column} ist leer"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "{column} is not a number"
+msgstr "{column} ist keine Zahl"
+
 #: src/ui/chart/table_view.rs
 msgid "{column} {value}"
 msgstr "{column} {value}"
@@ -18914,6 +19276,12 @@ msgid "{count} closed trade"
 msgid_plural "{count} closed trades"
 msgstr[0] "{count} geschlossener Trade"
 msgstr[1] "{count} geschlossene Trades"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "{count} column"
+msgid_plural "{count} columns"
+msgstr[0] "{count} Spalte"
+msgstr[1] "{count} Spalten"
 
 #: src/pine_studio/ai/panel.rs
 msgid "{count} compile error"
@@ -19262,6 +19630,12 @@ msgid_plural "{count} requests from {peer} refused within a minute"
 msgstr[0] "{count} Anfrage von {peer} innerhalb einer Minute abgelehnt"
 msgstr[1] "{count} Anfragen von {peer} innerhalb einer Minute abgelehnt"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "{count} row could not be read"
+msgid_plural "{count} rows could not be read"
+msgstr[0] "{count} Zeile konnte nicht gelesen werden"
+msgstr[1] "{count} Zeilen konnten nicht gelesen werden"
+
 #: src/ui/mcp/activity.rs
 msgid "{count} row dropped while the app was busy"
 msgid_plural "{count} rows dropped while the app was busy"
@@ -19601,6 +19975,10 @@ msgstr "{from} – {to}"
 #: src/ui/portfolio/transactions.rs
 msgid "{from}–{to} of {total}"
 msgstr "{from}–{to} von {total}"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "{good} of {total} sample rows read"
+msgstr "{good} von {total} Beispielzeilen gelesen"
 
 #: src/ui/workspace/empty_state/tiles.rs
 msgid "{hidden} more"
@@ -21289,6 +21667,10 @@ msgstr "Layout öffnen"
 msgid "Other exchange"
 msgstr "Andere Börse"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Other numbers"
+msgstr "Andere Zahlen"
+
 #: src/ui/tradingview/choose/symbols.rs
 msgid "Other provider"
 msgstr "Anderer Anbieter"
@@ -21308,6 +21690,10 @@ msgstr "Wähle den Markt, der dieses TradingView-Symbol ersetzt."
 #: src/ui/tradingview/choose.rs src/ui/tradingview/preview.rs
 msgid "Pine scripts"
 msgstr "Pine-Skripte"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Reading"
+msgstr "Liest"
 
 #: src/ui/tradingview/result.rs
 msgid "Reading TradingView’s data…"
@@ -21367,6 +21753,10 @@ msgstr "Der Indikator {name}"
 msgid "The {symbol} chart: its symbol has no market"
 msgstr "Der Chart {symbol}: Seinem Symbol ist kein Markt zugeordnet"
 
+#: src/host/custom/mod.rs
+msgid "This does not look like a CSV, JSON or JSON Lines file: {error}"
+msgstr "Das sieht nicht nach einer CSV-, JSON- oder JSON-Lines-Datei aus: {error}"
+
 #: src/service/tradingview/mod.rs
 msgid "This folder doesn’t hold TradingView’s data."
 msgstr "Dieser Ordner enthält keine Daten von TradingView."
@@ -21392,6 +21782,14 @@ msgid "symbol matched"
 msgid_plural "symbols matched"
 msgstr[0] "Symbol zugeordnet"
 msgstr[1] "Symbole zugeordnet"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "the clock change makes this time unclear"
+msgstr "die Zeitumstellung macht diese Zeit uneindeutig"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "the line could not be read"
+msgstr "die Zeile konnte nicht gelesen werden"
 
 #: src/host/tradingview/mod.rs
 msgid "the read stopped unexpectedly"
@@ -21468,6 +21866,10 @@ msgid "{count} {tool} drawing can’t be brought over"
 msgid_plural "{count} {tool} drawings can’t be brought over"
 msgstr[0] "{count} Zeichnung ({tool}) kann nicht übernommen werden"
 msgstr[1] "{count} Zeichnungen ({tool}) können nicht übernommen werden"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "{name} in the file"
+msgstr "{name} in der Datei"
 
 #: src/ui/tradingview/words.rs
 msgid "{name} is added with its default settings"
@@ -21619,6 +22021,10 @@ msgstr "Zeitzone"
 
 msgid "Chart time zone"
 msgstr "Chart-Zeitzone"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Time zone of the file"
+msgstr "Zeitzone der Datei"
 
 msgid "Time zone shown on chart scales and tooltips."
 msgstr "Zeitzone, die auf Chart-Skalen und Tooltips angezeigt wird."
@@ -22218,6 +22624,10 @@ msgstr "Andere Währung"
 msgid "Current ratio"
 msgstr "Liquidität 3. Grades"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Days start at midnight in"
+msgstr "Tage beginnen um Mitternacht in"
+
 #: src/ui/fundamentals/labels.rs
 msgid "Debt to assets"
 msgstr "Schulden zu Vermögen"
@@ -22314,6 +22724,10 @@ msgstr "Keine Dividenden"
 #: src/ui/fundamentals/labels.rs
 msgid "Not meaningful"
 msgstr "Nicht aussagekräftig"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Not read yet"
+msgstr "Noch nicht gelesen"
 
 #: src/ui/fundamentals/labels.rs
 msgid "Not reported"
@@ -22711,6 +23125,10 @@ msgstr "Chart duplizieren"
 #: src/model/chart/context/mod.rs
 msgid "Remove chart"
 msgstr "Chart entfernen"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "These dates also read day first. Month first was assumed: check the preview."
+msgstr "Diese Daten lassen sich auch mit dem Tag zuerst lesen. Angenommen wurde Monat zuerst: Vorschau prüfen."
 
 #: src/workspace/grid/preset.rs
 msgid "These leave this tab: {charts}. You can add them again from the symbol search."

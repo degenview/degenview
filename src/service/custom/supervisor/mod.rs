@@ -35,7 +35,6 @@ struct Worker {
     series: Vec<SymbolDefinition>,
     gate: Arc<Gate>,
     /// Asks for a reading. Dropping it ends the thread.
-    #[cfg_attr(not(test), expect(dead_code, reason = "see `read_now`"))]
     read: Sender<()>,
 }
 
@@ -95,21 +94,19 @@ impl Supervisor {
         }
     }
 
+    /// Ends the source's thread, which writes nothing after this returns; [`Self::apply`] starts
+    /// it again.
+    pub fn stop(&self, id: &str) {
+        lock(&self.workers).remove(id);
+    }
+
     /// Reads the source now. `false` when it is not enabled.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "called by the Data Sources window")
-    )]
     pub fn read_now(&self, id: &str) -> bool {
         lock(&self.workers)
             .get(id)
             .is_some_and(|worker| worker.read.send(()).is_ok())
     }
 
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "called by the Data Sources window")
-    )]
     pub fn standing(&self, id: &str) -> Standing {
         lock(&self.standings).get(id).cloned().unwrap_or_default()
     }
