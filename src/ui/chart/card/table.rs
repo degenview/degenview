@@ -117,7 +117,7 @@ impl ChartCard {
             volume: self.has_volume(source),
             seconds: self.shows_seconds(),
             timeframe: self.timeframe,
-            grid: source.market_grid(symbol),
+            grid: self.grid(symbol, source),
             bars: bars.to_vec(),
             extras,
         }));
