@@ -3,7 +3,7 @@
 
 mod detail;
 mod sheet;
-mod words;
+pub mod words;
 
 #[cfg(test)]
 mod gallery_tests;
@@ -19,6 +19,7 @@ use crate::ui::settings::card::StatusMessage;
 use crate::ui::settings::window::{card, status_message};
 use crate::ui::theme;
 use degenview_data::mapping::RowError;
+use degenview_data::rest::RestError;
 use degenview_data::source::{Connector, SourceDefinition};
 use degenview_data_core::{
     ConnectionState, Inspection, Observation, SourceStatus, SymbolDefinition,
@@ -31,6 +32,8 @@ pub struct SourceRow {
     pub source: SourceDefinition,
     pub series: Vec<SymbolDefinition>,
     pub status: SourceStatus,
+    /// Why a web API's last pull failed, to be said in the user's language.
+    pub refusal: Option<RestError>,
     /// Rows the last reading refused.
     pub rejected: u64,
     pub observations: u64,
@@ -56,7 +59,10 @@ pub struct DetailInput {
     pub refused: Vec<(u64, RowError)>,
     /// Series names the last reading skipped.
     pub unknown: Vec<String>,
-    pub file_start: Vec<String>,
+    /// The source is a web API's.
+    pub web: bool,
+    /// The first lines of the file or of the last answer.
+    pub start: Vec<String>,
     pub now_ms: i64,
 }
 
@@ -81,6 +87,8 @@ pub enum Action {
     ChooseFile,
     /// Look at the file at a typed path.
     ReadPath(String),
+    /// Send the request of the sheet's web form once.
+    TestRequest,
     /// Choose a saved setup to read the next file with.
     ChooseSetup,
     Edit(String),
@@ -126,9 +134,7 @@ pub fn body(ui: &mut egui::Ui, state: &mut State, input: &Input, actions: &mut V
             ui.add_space(10.0);
         }
         ui.add_space(2.0);
-        if kit::push_button(ui, Some(Icon::Plus), tr!("Add a file…"), true).clicked() {
-            state.sheet = Some(Sheet::default());
-        }
+        ui.horizontal(|ui| add_buttons(ui, state));
     }
     if let Some(message) = &state.message {
         ui.add_space(10.0);
@@ -136,6 +142,16 @@ pub fn body(ui: &mut egui::Ui, state: &mut State, input: &Input, actions: &mut V
     }
     confirm(ui.ctx(), state, input, actions);
     sheet::show(ui.ctx(), state, actions);
+}
+
+fn add_buttons(ui: &mut egui::Ui, state: &mut State) {
+    ui.spacing_mut().item_spacing.x = 8.0;
+    if kit::push_button(ui, Some(Icon::Plus), tr!("Add a file…"), true).clicked() {
+        state.sheet = Some(Sheet::default());
+    }
+    if kit::push_button(ui, Some(Icon::Plus), tr!("Add a web API…"), true).clicked() {
+        state.sheet = Some(Sheet::web());
+    }
 }
 
 fn empty(ui: &mut egui::Ui, state: &mut State) {
@@ -151,7 +167,7 @@ fn empty(ui: &mut egui::Ui, state: &mut State) {
             ));
             ui.add(
                 egui::Label::new(kit::text(
-                    tr!("Add a CSV, JSON or JSON Lines file and chart it like any market."),
+                    tr!("Add a CSV or JSON file, or a web API, and chart it like any market."),
                     size::BODY,
                     REGULAR,
                     theme::text_secondary(),
@@ -159,9 +175,15 @@ fn empty(ui: &mut egui::Ui, state: &mut State) {
                 .wrap(),
             );
             ui.add_space(4.0);
-            if kit::push_button(ui, Some(Icon::Plus), tr!("Add a file…"), true).clicked() {
-                state.sheet = Some(Sheet::default());
-            }
+            // A row inside a centred column starts at its left edge: centre it by its width.
+            let id = ui.scope_id().with("add-buttons");
+            let width: f32 = ui.data(|data| data.get_temp(id)).unwrap_or(0.0);
+            ui.horizontal(|ui| {
+                ui.add_space(((ui.available_width() - width) / 2.0).max(0.0));
+                let row = ui.scope(|ui| ui.horizontal(|ui| add_buttons(ui, state)));
+                let drawn = row.inner.response.rect.width();
+                ui.data_mut(|data| data.insert_temp(id, drawn));
+            });
         });
         ui.add_space(8.0);
     });
@@ -225,10 +247,11 @@ fn source_card(
     actions: &mut Vec<Action>,
 ) {
     let id = &row.source.id;
+    let web = matches!(row.source.connector, Connector::Rest { .. });
     card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 6.0;
         ui.horizontal(|ui| {
-            let (label, tone) = words::state(&row.status);
+            let (label, tone) = words::state(&row.status, web);
             let badge = kit::status_badge_size(ui, label);
             let name_width = ui.available_width() - badge.x - 12.0;
             ui.allocate_ui(egui::vec2(name_width, badge.y), |ui| {
@@ -248,15 +271,23 @@ fn source_card(
             });
         });
         quiet(ui, &symbols(&row.series));
-        let Connector::File { path, .. } = &row.source.connector;
-        quiet(ui, path);
+        quiet(ui, row.source.connector.place());
         quiet(ui, &coverage(row, now_ms));
         let broken = matches!(
             row.status.state,
-            ConnectionState::Error | ConnectionState::ConfigurationInvalid
+            ConnectionState::Error
+                | ConnectionState::ConfigurationInvalid
+                | ConnectionState::AuthenticationFailed
+                | ConnectionState::RateLimited
+                | ConnectionState::Reconnecting
         );
-        if broken && let Some(detail) = &row.status.detail {
-            status_message(ui, detail, true);
+        let said = row
+            .refusal
+            .as_ref()
+            .map(words::rest)
+            .or_else(|| row.status.detail.clone());
+        if broken && let Some(said) = said {
+            status_message(ui, &said, true);
         } else if row.rejected > 0 {
             status_message(
                 ui,
@@ -350,26 +381,35 @@ fn confirm(ctx: &egui::Context, state: &mut State, input: &Input, actions: &mut 
         return;
     };
     let name = &row.source.name;
-    let Connector::File { watch, .. } = &row.source.connector;
     let (title, message, destructive) = match what {
         Destroy::Data => (
             tr!("Clear the data of {name}?", name = name),
-            if *watch && row.source.enabled {
-                tr!(
+            match &row.source.connector {
+                Connector::Rest { .. } if row.source.enabled => tr!(
+                    "Everything received is removed and asked for again. What the server no longer gives is lost."
+                ),
+                Connector::Rest { .. } => {
+                    tr!("Everything received is removed. What the server no longer gives is lost.")
+                }
+                Connector::File { watch, .. } if *watch && row.source.enabled => tr!(
                     "Everything imported is removed and the file is read again. The file itself is not touched."
-                )
-            } else {
-                tr!(
+                ),
+                Connector::File { .. } => tr!(
                     "Everything imported is removed. Charts of these symbols are empty until the file is read again. The file itself is not touched."
-                )
+                ),
             },
             tr!("Clear data"),
         ),
         Destroy::Source => (
             tr!("Remove {name}?", name = name),
-            tr!(
-                "Its symbols and everything imported are removed. Charts, scripts and alerts that use them stop getting data. The file itself is not touched."
-            ),
+            match &row.source.connector {
+                Connector::Rest { .. } => tr!(
+                    "Its symbols, everything received and the stored key are removed. Charts, scripts and alerts that use them stop getting data."
+                ),
+                Connector::File { .. } => tr!(
+                    "Its symbols and everything imported are removed. Charts, scripts and alerts that use them stop getting data. The file itself is not touched."
+                ),
+            },
             tr!("Remove"),
         ),
     };

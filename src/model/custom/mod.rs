@@ -1,7 +1,11 @@
 //! A data source being set up: what the person has chosen so far, what is still wrong with it,
 //! what their first rows read as and, once nothing is wrong, the definitions to keep.
 
-use degenview_data::decode::{Columns, Format, Record};
+mod web;
+
+pub use web::{AuthKind, PageKind, Secret, WebForm, WebProblem};
+
+use degenview_data::decode::{Columns, Record};
 use degenview_data::detect::Detection;
 use degenview_data::mapping::{Converter, Mapping, MappingError, RowError, ValueColumns};
 use degenview_data::source::{Connector, Setup, SourceDefinition};
@@ -14,7 +18,7 @@ use degenview_market_core::Timeframe;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-/// The most series one file may be split into here.
+/// The most series one source may be split into here.
 pub const MAX_SERIES: usize = 100;
 
 /// A part of a record a kind of data needs a column for.
@@ -114,8 +118,8 @@ pub enum Problem {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Draft {
-    pub path: String,
-    pub format: Format,
+    /// Where the data is and how it is written.
+    pub connector: Connector,
     pub columns: Vec<String>,
     /// The first few hundred rows, as text.
     pub rows: Vec<Vec<String>>,
@@ -155,8 +159,6 @@ pub struct Draft {
     pub every_minutes: String,
     /// As typed: days of data kept; empty keeps everything.
     pub keep_days: String,
-    /// Follow the file as it changes.
-    pub watch: bool,
     /// The source being changed: its id and whether it is on.
     pub editing: Option<(String, bool)>,
     /// Codes other sources have.
@@ -164,11 +166,11 @@ pub struct Draft {
 }
 
 impl Draft {
-    /// What was found in the file at `path`, ready to be changed. `taken` are the codes in use.
-    pub fn new(path: &str, found: Detection, taken: BTreeSet<SymbolCode>) -> Self {
+    /// What was found at `connector`, ready to be changed. `taken` are the codes in use.
+    pub fn new(mut connector: Connector, found: Detection, taken: BTreeSet<SymbolCode>) -> Self {
+        connector.set_format(found.format);
         let mut draft = Self {
-            path: path.to_owned(),
-            format: found.format,
+            connector,
             columns: found.columns,
             rows: found.rows,
             ambiguous_dates: found.ambiguous_dates,
@@ -197,7 +199,6 @@ impl Draft {
             min_tick: String::new(),
             every_minutes: String::new(),
             keep_days: String::new(),
-            watch: false,
             editing: None,
             taken,
         };
@@ -208,17 +209,17 @@ impl Draft {
         draft
     }
 
-    /// The file at `path` read the way `setup` says. For [`Reuse::Edit`], `source` is the one
-    /// being changed, and `taken` leaves out its own codes.
+    /// What is at `connector` read the way `setup` says. For [`Reuse::Edit`], `editing` is the
+    /// source being changed, and `taken` leaves out its own codes.
     pub fn from_setup(
-        path: &str,
+        connector: Connector,
         found: Detection,
         setup: Setup,
         reuse: Reuse,
         editing: Option<&SourceDefinition>,
         taken: BTreeSet<SymbolCode>,
     ) -> Self {
-        let mut draft = Self::new(path, found, taken);
+        let mut draft = Self::new(connector, found, taken);
         // The setup says how to read; what the file looks like only supplies columns and rows.
         draft.roles = Default::default();
         draft.fields.clear();
@@ -229,8 +230,10 @@ impl Draft {
             draft.scale = mapping.scale.to_string();
         }
         draft.take(mapping);
-        draft.format = setup.format;
-        draft.watch = setup.watch;
+        draft.connector.set_format(setup.format);
+        if let Connector::File { watch, .. } = &mut draft.connector {
+            *watch = setup.watch;
+        }
         draft.editing = editing
             .filter(|_| reuse == Reuse::Edit)
             .map(|source| (source.id.clone(), source.enabled));
@@ -400,13 +403,16 @@ impl Draft {
         }
     }
 
-    /// Proposes the series: one, named after the file, or one for each name in the series column.
-    /// Called again when that column changes. A series the source already has stays.
+    /// Proposes the series: one, named after the file or address, or one for each name in the
+    /// series column. Called again when that column changes. A series the source already has stays.
     pub fn name_series(&mut self) {
-        let stem = Path::new(&self.path)
-            .file_stem()
-            .map(|stem| stem.to_string_lossy().into_owned())
-            .unwrap_or_default();
+        let stem = match &self.connector {
+            Connector::File { path, .. } => Path::new(path)
+                .file_stem()
+                .map(|stem| stem.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            Connector::Rest { request, .. } => request.stem(),
+        };
         let mut used = self.taken.clone();
         self.series.retain(|series| series.fixed);
         used.extend(
@@ -687,14 +693,7 @@ impl Draft {
         let Some((next, series)) = self.build(&source.id) else {
             return false;
         };
-        let Connector::File { path, format, .. } = &next.connector;
-        let Connector::File {
-            path: old_path,
-            format: old_format,
-            ..
-        } = &source.connector;
-        path != old_path
-            || format != old_format
+        next.connector.reads_differently(&source.connector)
             || next.mapping != source.mapping
             || series.iter().any(|series| {
                 setup.series.iter().any(|old| {
@@ -722,19 +721,18 @@ impl Draft {
             .zip(&series)
             .filter_map(|(draft, kept)| Some((draft.in_file.clone()?, kept.code.clone())))
             .collect();
-        let name = Path::new(&self.path)
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_else(|| self.path.clone());
+        let name = match &self.connector {
+            Connector::File { path, .. } => Path::new(path)
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_else(|| path.clone()),
+            Connector::Rest { request, .. } => request.host(),
+        };
         let source = SourceDefinition {
             id: id.to_owned(),
             name,
             enabled: self.editing.as_ref().is_none_or(|(_, enabled)| *enabled),
-            connector: Connector::File {
-                path: self.path.clone(),
-                format: self.format.clone(),
-                watch: self.watch,
-            },
+            connector: self.connector.clone(),
             mapping,
             aliases,
         };

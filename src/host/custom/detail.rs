@@ -57,7 +57,10 @@ impl Loader {
             last_import: supervisor().standing(&view.id).last_import,
         };
         if self.loading.is_none() && self.loaded.as_ref().is_none_or(|(held, _)| *held != key) {
-            let Connector::File { path, .. } = &row.source.connector;
+            let file = match &row.source.connector {
+                Connector::File { path, .. } => Some(PathBuf::from(path)),
+                Connector::Rest { .. } => None,
+            };
             let request = Request {
                 key,
                 name: row.source.name.clone(),
@@ -67,7 +70,7 @@ impl Loader {
                     .map(|series| series.code.to_string())
                     .collect(),
                 definition: definition.clone(),
-                path: PathBuf::from(path),
+                file,
             };
             self.loading = on_thread(ctx, "data-inspect", move || request.load(&observations)).ok();
         }
@@ -84,7 +87,8 @@ struct Request {
     name: String,
     codes: Vec<String>,
     definition: SymbolDefinition,
-    path: PathBuf,
+    /// The source's file; a web API's source has none.
+    file: Option<PathBuf>,
 }
 
 impl Request {
@@ -127,7 +131,16 @@ impl Request {
             unknown: report
                 .map(|report| report.unknown_symbols.iter().cloned().collect())
                 .unwrap_or_default(),
-            file_start: file_start(&self.path),
+            web: self.file.is_none(),
+            start: match &self.file {
+                Some(path) => file_start(path),
+                None => self
+                    .key
+                    .last_import
+                    .as_ref()
+                    .map(|imported| imported.sample.clone())
+                    .unwrap_or_default(),
+            },
             now_ms: 0,
         };
         (self.key, input)

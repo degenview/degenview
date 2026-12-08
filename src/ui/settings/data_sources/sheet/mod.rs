@@ -1,14 +1,16 @@
-//! The sheet that adds a source in three steps: the file, what its columns mean, and the series it
-//! becomes. What a person does not touch is as it was found in the file.
+//! The sheet that adds a source in three steps: the file or web request, what its columns mean,
+//! and the series it becomes. What a person does not touch is as it was found in the data.
+
+mod request;
 
 use super::{Action, State, detail, words};
 use crate::i18n::{tr, tr_n};
-use crate::model::custom::{Draft, Problem, Reuse, Role};
+use crate::model::custom::{Draft, Problem, Reuse, Role, WebForm};
 use crate::ui::icons::Icon;
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, sheet, size};
 use crate::ui::settings::window::{card, row, status_message};
 use crate::ui::theme;
-use degenview_data::source::{Setup, SourceDefinition};
+use degenview_data::source::{Connector, Setup, SourceDefinition};
 use degenview_data::time::TimeFormat;
 use degenview_data_core::{Classification, DataKind, SessionCalendar};
 use degenview_market_core::Timeframe;
@@ -42,21 +44,55 @@ pub struct Sheet {
     pub step: Step,
     /// The path as typed or chosen.
     pub path: String,
+    /// The request of a web API, where the sheet adds one.
+    pub web: Option<WebForm>,
     pub draft: Option<Draft>,
     /// The file is being looked at, or the file panel is open.
     pub looking: bool,
     /// Why the file could not be used, or the source not added.
     pub problem: Option<String>,
-    advanced: bool,
+    pub advanced: bool,
 }
 
 impl Sheet {
+    /// A sheet that adds a web API.
+    pub fn web() -> Self {
+        Self {
+            web: Some(WebForm::default()),
+            ..Self::default()
+        }
+    }
+
     /// A sheet that reads the file at `path` the way `from` says.
     pub fn reusing(from: From, path: String) -> Self {
         Self {
             from: Some(from),
             path,
             ..Self::default()
+        }
+    }
+
+    /// A sheet that asks `form` and reads the answer the way `from` says.
+    pub fn reusing_web(from: From, form: WebForm) -> Self {
+        Self {
+            from: Some(from),
+            web: Some(form),
+            ..Self::default()
+        }
+    }
+
+    /// Whether the draft is of what the first step now says: a request changed since it was
+    /// tested has to be tested again.
+    fn tested(&self) -> bool {
+        let Some(draft) = &self.draft else {
+            return false;
+        };
+        match (&self.web, &draft.connector) {
+            (None, _) => true,
+            (Some(form), Connector::Rest { request, .. }) => {
+                form.settings().is_ok_and(|settings| settings == *request)
+            }
+            (Some(_), Connector::File { .. }) => false,
         }
     }
 }
@@ -77,7 +113,8 @@ pub(super) fn show(ctx: &egui::Context, state: &mut State, actions: &mut Vec<Act
         sheet::show_escapable(ctx, Id::unique("data-source-sheet"), width, |ui| {
             ui.add_space(18.0);
             let editing = open.draft.as_ref().is_some_and(|d| d.editing.is_some());
-            sheet::inset(ui, |ui| header(ui, open.step, editing));
+            let web = open.web.is_some();
+            sheet::inset(ui, |ui| header(ui, open.step, editing, web));
             ui.add_space(14.0);
             egui::ScrollArea::vertical()
                 .id_salt(("data-source-step", open.step as u8))
@@ -88,6 +125,7 @@ pub(super) fn show(ctx: &egui::Context, state: &mut State, actions: &mut Vec<Act
                     sheet::inset(ui, |ui| {
                         ui.spacing_mut().item_spacing = Vec2::new(8.0, 8.0);
                         match open.step {
+                            Step::File if open.web.is_some() => request::step(ui, open, actions),
                             Step::File => file_step(ui, open, actions),
                             Step::Columns => columns_step(ui, open),
                             Step::Series => series_step(ui, open),
@@ -102,7 +140,7 @@ pub(super) fn show(ctx: &egui::Context, state: &mut State, actions: &mut Vec<Act
     }
 }
 
-fn header(ui: &mut egui::Ui, step: Step, editing: bool) {
+fn header(ui: &mut egui::Ui, step: Step, editing: bool, web: bool) {
     let title = if editing {
         tr!("Edit the data source")
     } else {
@@ -118,7 +156,14 @@ fn header(ui: &mut egui::Ui, step: Step, editing: bool) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 14.0;
         for (this, label) in [
-            (Step::File, tr!("1  File")),
+            (
+                Step::File,
+                if web {
+                    tr!("1  Request")
+                } else {
+                    tr!("1  File")
+                },
+            ),
             (Step::Columns, tr!("2  Columns")),
             (Step::Series, tr!("3  Symbols")),
         ] {
@@ -135,7 +180,7 @@ fn header(ui: &mut egui::Ui, step: Step, editing: bool) {
 fn footer(ui: &mut egui::Ui, open: &mut Sheet, actions: &mut Vec<Action>) -> Outcome {
     let mut outcome = Outcome::Stay;
     let step = open.step;
-    let ready = open.draft.is_some();
+    let ready = open.tested();
     let addable = open
         .draft
         .as_ref()
@@ -272,14 +317,18 @@ fn file_step(ui: &mut egui::Ui, open: &mut Sheet, actions: &mut Vec<Action>) {
     if let Some(problem) = &open.problem {
         status_message(ui, problem, true);
     }
-    let Some(draft) = &open.draft else {
-        return;
-    };
+    if let Some(draft) = &open.draft {
+        found(ui, draft);
+    }
+}
+
+/// What was found: how the data is written, and its first rows.
+fn found(ui: &mut egui::Ui, draft: &Draft) {
     note(
         ui,
         &format!(
             "{} · {}",
-            words::format(&draft.format),
+            words::format(draft.connector.format()),
             tr_n!(
                 draft.columns.len() as u64,
                 "{count} column",
@@ -540,7 +589,7 @@ fn time_rows(ui: &mut egui::Ui, draft: &mut Draft) {
     text_field(
         ui,
         "data-source-zone",
-        tr!("Time zone of the file"),
+        tr!("Time zone of the data"),
         Some(tr!("Used for times that name no zone of their own.")),
         "UTC",
         &mut draft.time_zone,
@@ -719,7 +768,7 @@ fn series_step(ui: &mut egui::Ui, open: &mut Sheet) {
     for (index, series) in draft.series.iter_mut().enumerate() {
         card(ui, |ui| {
             if let Some(in_file) = &series.in_file {
-                note(ui, &tr!("{name} in the file", name = in_file));
+                note(ui, &tr!("{name} in the data", name = in_file));
             }
             if series.fixed {
                 row(ui, tr!("Symbol"), |ui| {
@@ -754,11 +803,13 @@ fn series_step(ui: &mut egui::Ui, open: &mut Sheet) {
             }
         });
     }
-    card(ui, |ui| {
-        row(ui, tr!("Follow changes to the file"), |ui| {
-            kit::switch(ui, &mut draft.watch, tr!("Follow changes to the file"));
+    if let Connector::File { watch, .. } = &mut draft.connector {
+        card(ui, |ui| {
+            row(ui, tr!("Follow changes to the file"), |ui| {
+                kit::switch(ui, watch, tr!("Follow changes to the file"));
+            });
         });
-    });
+    }
     if advanced_toggle(ui, &mut open.advanced) {
         card(ui, |ui| metadata_fields(ui, draft));
     }
@@ -766,10 +817,15 @@ fn series_step(ui: &mut egui::Ui, open: &mut Sheet) {
         && let Some(source) = &from.editing
         && draft.rereads(source, &from.setup)
     {
-        note(
-            ui,
-            tr!("Saving reads the file again from scratch: what was imported before is replaced."),
-        );
+        let text = match draft.connector {
+            Connector::File { .. } => tr!(
+                "Saving reads the file again from scratch: what was imported before is replaced."
+            ),
+            Connector::Rest { .. } => {
+                tr!("Saving asks for everything again: what was received before is replaced.")
+            }
+        };
+        note(ui, text);
     }
     // Symbol problems are said at their fields.
     for problem in &problems {

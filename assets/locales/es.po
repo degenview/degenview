@@ -430,6 +430,10 @@ msgstr "0,01 para precios escritos en céntimos."
 msgid "1  File"
 msgstr "1  Archivo"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "1  Request"
+msgstr "1  Solicitud"
+
 #: src/model/chart/replay.rs
 msgid "1 bar"
 msgstr "1 barra"
@@ -518,6 +522,10 @@ msgstr "A"
 msgid "A 20-period average with bands two standard deviations above and below. The bands widen when price is volatile and narrow when it is quiet."
 msgstr "Una media de 20 periodos con bandas a dos desviaciones estándar por encima y por debajo. Las bandas se ensanchan cuando el precio es volátil y se estrechan cuando está tranquilo."
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "A JSON Pointer into the answer."
+msgstr "Un JSON Pointer dentro de la respuesta."
+
 #: src/ui/drawing/content/sheet.rs
 msgid "A PNG or JPEG, scaled to fit and kept with your drawings"
 msgstr "Un PNG o JPEG, escalado para ajustarse y guardado con tus dibujos"
@@ -549,6 +557,10 @@ msgstr "El rango de una vela, en porcentaje del primer precio. Con cero se toma 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "A copy kept in the drawing: later changes to the chart do not move it."
 msgstr "Una copia guardada en el dibujo: los cambios posteriores en el gráfico no la mueven."
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "A date, used for {placeholder} and time windows. Later reads start at the newest data."
+msgstr "Una fecha, usada para {placeholder} y las ventanas de tiempo. Las lecturas posteriores empiezan en el dato más reciente."
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "A day is a UTC date: this market trades round the clock."
@@ -738,6 +750,10 @@ msgstr "Un stop móvil que se acelera hacia el precio."
 #: src/model/pine/bundled/mod.rs
 msgid "A volume-weighted RSI, 0 to 100."
 msgstr "Un RSI ponderado por volumen, de 0 a 100."
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "A web address that answers with JSON, JSON Lines or CSV. It is asked again and again."
+msgstr "Una dirección web que responde con JSON, JSON Lines o CSV. Se consulta una y otra vez."
 
 #: src/model/drawings/tool.rs
 msgid "ABCD pattern"
@@ -940,8 +956,8 @@ msgid "Add Webhook"
 msgstr "Añadir webhook"
 
 #: src/ui/settings/data_sources/mod.rs
-msgid "Add a CSV, JSON or JSON Lines file and chart it like any market."
-msgstr "Añade un archivo CSV, JSON o JSON Lines y grafícalo como cualquier mercado."
+msgid "Add a CSV or JSON file, or a web API, and chart it like any market."
+msgstr "Añade un archivo CSV o JSON, o una API web, y grafícalo como cualquier mercado."
 
 #: src/ui/pine/logs_view/mod.rs
 msgid "Add a Pine script that calls the log functions and its messages appear here."
@@ -991,6 +1007,10 @@ msgstr "Añade una transacción o importa un CSV para empezar."
 #: src/ui/portfolio/empty.rs
 msgid "Add a transaction to see what it is worth."
 msgstr "Añade una transacción para ver cuánto vale."
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a web API…"
+msgstr "Añadir una API web…"
 
 #: src/ui/webhook/picker.rs
 msgid "Add a webhook to choose where to post."
@@ -1438,6 +1458,10 @@ msgstr "Permitir"
 msgid "Allow Once"
 msgstr "Permitir una vez"
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Allow plain http"
+msgstr "Permitir http sin cifrar"
+
 #: src/model/mcp/operation.rs
 msgid "Allow “{client}” to add a chart?"
 msgstr "¿Permitir que “{client}” añada un gráfico?"
@@ -1715,6 +1739,10 @@ msgstr "Cualquier tamaño"
 #: src/model/mcp/activity.rs
 msgid "Any time"
 msgstr "Cualquier momento"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Anyone between this computer and the server can read what is sent, keys included."
+msgstr "Cualquiera entre este equipo y el servidor puede leer lo que se envía, incluidas las claves."
 
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Apex"
@@ -2303,6 +2331,10 @@ msgstr "Basado en: {current}"
 #: src/model/chart/kind.rs
 msgid "Baseline"
 msgstr "Línea base"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Bearer token"
+msgstr "Token Bearer"
 
 #: src/model/chart/table.rs src/ui/chart/card/paint.rs
 msgid "Bearish"
@@ -3207,6 +3239,14 @@ msgstr "Comprobar"
 #: src/ui/settings/about.rs
 msgid "Check Again"
 msgstr "Comprobar de nuevo"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Check at most every 5 seconds: type a whole number."
+msgstr "Consulta como máximo cada 5 segundos: escribe un número entero."
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Check every (seconds)"
+msgstr "Consultar cada (segundos)"
 
 #: src/ui/settings/brokers.rs
 msgid "Check the key, then try again"
@@ -4307,6 +4347,10 @@ msgstr "No se ha podido apartar la app actual: {error}"
 msgid "Could not open the file dialog: {error}"
 msgstr "No se ha podido abrir el diálogo de archivos: {error}"
 
+#: src/host/custom/mod.rs
+msgid "Could not reach the server: {error}"
+msgstr "No se pudo contactar con el servidor: {error}"
+
 #: src/model/chart/snapshot/mod.rs
 msgid "Could not reach {label}. Check your connection."
 msgstr "No se ha podido contactar con {label}. Comprueba tu conexión."
@@ -4773,6 +4817,10 @@ msgstr "Indicador actual de sentimiento"
 #: src/model/drawings/tool.rs
 msgid "Cursor"
 msgstr "Cursor"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Cursor in the answer"
+msgstr "Cursor en la respuesta"
 
 #: src/ui/workspace/tool_sidebar.rs
 msgid "Cursors"
@@ -7169,6 +7217,14 @@ msgstr "Cabeza"
 msgid "Head and shoulders"
 msgstr "Hombro-cabeza-hombro"
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Header"
+msgstr "Cabecera"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Header name"
+msgstr "Nombre de la cabecera"
+
 #: src/model/webhook/policy.rs
 msgid "Header names are limited to {max} characters."
 msgstr "Los nombres de encabezado están limitados a {max} caracteres."
@@ -8023,6 +8079,10 @@ msgstr "Se eliminan sus símbolos y todo lo importado. Los gráficos, scripts y 
 msgid "Its symbols stay in your other watchlists. Charts, drawings and alerts are not affected."
 msgstr "Sus símbolos permanecen en tus otras listas de seguimiento. Los gráficos, dibujos y alertas no se ven afectados."
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Its symbols, everything received and the stored key are removed. Charts, scripts and alerts that use them stop getting data."
+msgstr "Se eliminan sus símbolos, todo lo recibido y la clave guardada. Los gráficos, scripts y alertas que los usan dejan de recibir datos."
+
 #: src/host/mcp/confirmation.rs
 msgid "Its trigger history is kept."
 msgstr "Se conserva su historial de activaciones."
@@ -8143,6 +8203,14 @@ msgstr "Se guarda en el Administrador de credenciales de Windows y se inserta do
 msgid "Kept in secure storage and inserted wherever you place it, in the URL or a header."
 msgstr "Se guarda en el almacenamiento seguro y se inserta donde lo coloques, en la URL o en una cabecera."
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Kept in the system's password storage and sent only to {server}."
+msgstr "Se guarda en el almacén de contraseñas del sistema y solo se envía a {server}."
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Kept in the system's password storage."
+msgstr "Se guarda en el almacén de contraseñas del sistema."
+
 #: src/platform.rs
 msgid "Kept in your Keychain and inserted wherever you place it, in the URL or a header."
 msgstr "Se guarda en tu Llavero y se inserta donde lo coloques, en la URL o en una cabecera."
@@ -8158,6 +8226,18 @@ msgstr "Conservado en este Mac"
 #: src/ui/settings/ai.rs
 msgid "Key from environment"
 msgstr "Clave del entorno"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Key in a header"
+msgstr "Clave en una cabecera"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Key in the address"
+msgstr "Clave en la dirección"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Key or token"
+msgstr "Clave o token"
 
 #: src/ui/settings/ai.rs
 msgid "Key removed."
@@ -8345,6 +8425,14 @@ msgstr "Diseños"
 msgid "Leave empty to decide by the size of each value."
 msgstr "Déjalo vacío para decidir según el tamaño de cada valor."
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Leave empty to keep the stored one."
+msgstr "Déjalo vacío para conservar la guardada."
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Leave empty where the address or body already names it."
+msgstr "Déjalo vacío si la dirección o el cuerpo ya lo nombran."
+
 #: src/ui/replay/bar.rs
 msgid "Leave replay and return to the live market"
 msgstr "Salir de la repetición y volver al mercado en vivo"
@@ -8380,6 +8468,10 @@ msgstr "Hombro izquierdo"
 #: src/ui/settings/data_sources/sheet.rs
 msgid "Length of one candle"
 msgstr "Duración de una vela"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Length of one window (minutes)"
+msgstr "Duración de una ventana (minutos)"
 
 #: src/ui/settings/window.rs
 msgid "Let AI assistants and automation on this Mac inspect DegenView, with permissions you control."
@@ -8680,6 +8772,10 @@ msgstr "Vincular pestañas"
 #: src/ui/workspace/link_charts.rs
 msgid "Link charts"
 msgstr "Vincular gráficos"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Link header"
+msgstr "Cabecera Link"
 
 #: src/ui/window/tab_bar/mod.rs
 msgid "Linked tab: {color} ({synced})"
@@ -9197,6 +9293,10 @@ msgstr "Maximizar panel"
 msgid "Maximum permissions"
 msgstr "Permisos máximos"
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "May use {placeholders}, filled in when asking."
+msgstr "Puede usar {placeholders}, que se rellenan al consultar."
+
 #: src/model/drawings/tool.rs
 msgid "Measure"
 msgstr "Medir"
@@ -9264,6 +9364,10 @@ msgstr "Mensaje definido por el script"
 #: src/ui/pine/logs_view/mod.rs
 msgid "Messages the script writes in realtime are not kept while logging is off."
 msgstr "Los mensajes que el script escribe en tiempo real no se conservan mientras el registro está desactivado."
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Method"
+msgstr "Método"
 
 #: src/model/drawings/style.rs
 msgid "Middle"
@@ -9408,6 +9512,10 @@ msgstr "Más herramientas de previsión, volumen y medición"
 #: src/ui/workspace/tool_sidebar.rs
 msgid "More lines, channels and pitchforks"
 msgstr "Más líneas, canales y horquillas"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "More pages"
+msgstr "Más páginas"
 
 #: src/ui/workspace/tool_sidebar.rs
 msgid "More text and notes"
@@ -9789,6 +9897,10 @@ msgstr "Más recientes primero: haz clic para ver las más antiguas primero"
 #: src/pine_studio/editor/diff_view.rs
 msgid "Next Change"
 msgstr "Cambio siguiente"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Next address in the answer"
+msgstr "Siguiente dirección en la respuesta"
 
 #: src/pine_studio/ai/review_view.rs
 msgid "Next change (↓ or J)"
@@ -10809,6 +10921,10 @@ msgstr "Una vez por barra"
 msgid "Once per bar close"
 msgstr "Una vez por cierre de barra"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "One answer holds all"
+msgstr "Una respuesta lo contiene todo"
+
 #: src/ui/chart/settings/canvas.rs
 msgid "One color, or a gradient from top to bottom, behind the plot, its scales and every pane."
 msgstr "Un color, o un degradado de arriba abajo, detrás del gráfico, sus escalas y todos los paneles."
@@ -11248,6 +11364,10 @@ msgstr "Protección simulada reducida al tamaño restante: {size}"
 msgid "PAPER {role} protection activated"
 msgstr "Protección simulada {role} activada"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Page numbers"
+msgstr "Números de página"
+
 #: src/ui/mcp/activity.rs
 msgid "Page {page} of {pages}"
 msgstr "Página {page} de {pages}"
@@ -11304,6 +11424,10 @@ msgstr "Parabolic SAR"
 #: src/model/drawings/tool.rs
 msgid "Parallel channel"
 msgstr "Canal paralelo"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Parameter name"
+msgstr "Nombre del parámetro"
 
 #: src/model/editor_theme/roles.rs
 msgid "Parameters of the script's own functions, and name= labels in calls to them."
@@ -12220,6 +12344,10 @@ msgstr "Precisión de la cantidad"
 msgid "Quarterly candles"
 msgstr "Velas trimestrales"
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Query parameter"
+msgstr "Parámetro de consulta"
+
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Question"
 msgstr "Pregunta"
@@ -12938,6 +13066,10 @@ msgstr "ID de solicitud {id}"
 msgid "Request bar {bar}"
 msgstr "Barra de petición {bar}"
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Request body"
+msgstr "Cuerpo de la solicitud"
+
 #: src/ui/mcp/activity.rs
 msgid "Request id: {id}"
 msgstr "ID de solicitud: {id}"
@@ -13358,6 +13490,10 @@ msgstr "Rectángulo rotado"
 msgid "Route DegenView's connections through a proxy, such as the one your VPN or network sets."
 msgstr "Dirige las conexiones de DegenView a través de un proxy, como el que establece tu VPN o tu red."
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Row offset"
+msgstr "Desplazamiento de filas"
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Row size"
 msgstr "Tamaño de fila"
@@ -13632,6 +13768,10 @@ msgstr "Guarda el tipo, los colores y el lienzo de este gráfico para que cualqu
 msgid "Saving adds a second one that fires at the same time."
 msgstr "Al guardar se añade una segunda que se dispara a la vez."
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Saving asks for everything again: what was received before is replaced."
+msgstr "Al guardar se pide todo de nuevo: lo recibido antes se sustituye."
+
 #: src/workspace/chart/snapshot/mod.rs
 msgid "Saving or copying an image never uploads anything."
 msgstr "Guardar o copiar una imagen nunca sube nada."
@@ -13651,6 +13791,10 @@ msgstr "Guardando la clave…"
 #: src/pine_studio/ai/panel.rs
 msgid "Say what you want from {script}. The assistant looks at it and measures it, then gives you a plan to approve. Nothing is edited in Plan mode."
 msgstr "Di qué quieres de {script}. El asistente lo examina y lo mide, y luego te da un plan para aprobar. En el modo Planificar no se edita nada."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Say where it is as a JSON Pointer, such as /meta/next."
+msgstr "Indica dónde está con un JSON Pointer, como /meta/next."
 
 #: src/ui/chart/card/overlay_card.rs src/ui/chart/settings/appearance.rs
 #: src/ui/chart/settings/overlay.rs
@@ -14519,6 +14663,10 @@ msgstr "Inicia sesión en iCloud para eliminar."
 msgid "Sign in to iCloud to sync"
 msgstr "Inicia sesión en iCloud para sincronizar"
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Sign-in"
+msgstr "Inicio de sesión"
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Sign-in failed"
 msgstr "Error de acceso"
@@ -14830,6 +14978,10 @@ msgstr "Inicio del movimiento"
 #: src/ui/settings/data_sources/detail.rs
 msgid "Start of the file"
 msgstr "Inicio del archivo"
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Start of the last answer"
+msgstr "Inicio de la última respuesta"
 
 #: src/pine_studio/ai/panel.rs
 msgid "Start over"
@@ -15341,6 +15493,10 @@ msgstr "Take profit"
 msgid "Take profit / stop loss"
 msgstr "Take profit / stop loss"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Take the user and password out of the address and set them below."
+msgstr "Quita el usuario y la contraseña de la dirección y ponlos abajo."
+
 #: src/ui/settings/provider_card.rs
 msgid "Taken from {variable}. Type one to use it instead."
 msgstr "Tomada de {variable}. Escribe una para usarla en su lugar."
@@ -15419,6 +15575,10 @@ msgstr "Entorno de pruebas, sin dinero real"
 #: src/ui/webhook/settings.rs
 msgid "Test message"
 msgstr "Mensaje de prueba"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Test request"
+msgstr "Probar solicitud"
 
 #: src/ui/webhook/settings.rs
 msgid "Testing…"
@@ -15641,6 +15801,14 @@ msgstr "La cuenta a la que van las órdenes"
 #: src/ui/alert/pine_editor.rs
 msgid "The alert's message is posted as is. Frequency and re-arming work exactly as they do for notifications."
 msgstr "El mensaje de la alerta se envía tal cual. La frecuencia y el rearme funcionan igual que en las notificaciones."
+
+#: src/host/custom/mod.rs
+msgid "The answer holds no CSV, JSON or JSON Lines rows: {error}"
+msgstr "La respuesta no contiene filas CSV, JSON ni JSON Lines: {error}"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The answer is not JSON, which this kind of paging needs."
+msgstr "La respuesta no es JSON, y este tipo de paginación lo necesita."
 
 #: src/service/update/install/portable_binary.rs
 msgid "The app has no file name."
@@ -15955,9 +16123,17 @@ msgstr "El relleno detrás de un corchete y su pareja, o detrás de uno sin pare
 msgid "The first bar shown reads 100; the rest are 100 plus their change."
 msgstr "La primera barra visible vale 100; el resto son 100 más su variación."
 
+#: src/ui/settings/data_sources/words.rs
+msgid "The first page must be a whole number."
+msgstr "La primera página debe ser un número entero."
+
 #: src/model/editor_theme/roles.rs
 msgid "The guide of the block the caret is in."
 msgstr "La guía del bloque donde está el cursor de texto."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The header {name} cannot be sent."
+msgstr "La cabecera {name} no se puede enviar."
 
 #: src/model/pine/bundled/mod.rs
 msgid "The highest high and lowest low of the last N bars."
@@ -16379,6 +16555,30 @@ msgstr "La columna de series debe nombrar entre 1 y 100 series."
 msgid "The series is marked stale when updates stop. Leave empty for none."
 msgstr "La serie se marca como desactualizada cuando dejan de llegar datos. Déjalo vacío para ninguno."
 
+#: src/ui/settings/data_sources/words.rs
+msgid "The server answered HTTP {status}."
+msgstr "El servidor respondió HTTP {status}."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The server asks to slow down."
+msgstr "El servidor pide ir más despacio."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The server keeps pointing to the same page."
+msgstr "El servidor sigue apuntando a la misma página."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The server points to another server ({host}). Nothing was sent there."
+msgstr "El servidor remite a otro servidor ({host}). No se envió nada allí."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The server redirects too many times."
+msgstr "El servidor redirige demasiadas veces."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The server refused the sign-in (HTTP {status})."
+msgstr "El servidor rechazó el inicio de sesión (HTTP {status})."
+
 #: src/service/annotation/link_fetch.rs
 msgid "The service refused the request ({status})."
 msgstr "El servicio ha rechazado la solicitud ({status})."
@@ -16543,6 +16743,10 @@ msgstr "No hay dibujos copiados para pegar."
 msgid "There are no other charts in this workspace."
 msgstr "No hay otros gráficos en este espacio de trabajo."
 
+#: src/ui/settings/data_sources/words.rs
+msgid "There are too many pages. Start from a later date or use larger pages."
+msgstr "Hay demasiadas páginas. Empieza en una fecha posterior o usa páginas más grandes."
+
 #: src/workspace/chart/snapshot/select.rs
 msgid "There is no chart to take a picture of yet."
 msgstr "Aún no hay ningún gráfico del que hacer una captura."
@@ -16631,6 +16835,10 @@ msgstr "Este Mac no pudo guardar los datos de sincronización"
 #: src/ui/settings/sync.rs
 msgid "This Mac's data ({data}) will be uploaded so your other Macs can have it."
 msgstr "Los datos de este Mac ({data}) se subirán para que tus otros Mac puedan tenerlos."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "This address is not encrypted. Use https, or allow plain http."
+msgstr "Esta dirección no está cifrada. Usa https o permite http sin cifrar."
 
 #: src/ui/alert/center.rs
 msgid "This alert came from another Mac and is switched off on this one, so it notifies from one Mac only. Choose Watch on This Mac to turn it on here too."
@@ -17390,6 +17598,19 @@ msgstr "Escribe un ticker, una empresa o un par: BTC, AAPL, ETHUSDT."
 msgid "Type any timeframe: 22m, 3h, 2D"
 msgstr "Escribe un marco temporal: 22m, 3h, 2D"
 
+#: src/host/custom/mod.rs
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the key or password."
+msgstr "Escribe la clave o la contraseña."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the name of the header or parameter, or the user name."
+msgstr "Escribe el nombre de la cabecera o del parámetro, o el usuario."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the start as a date, such as 2024-01-31."
+msgstr "Escribe el inicio como fecha, por ejemplo 2024-01-31."
+
 #: src/ui/settings/sync.rs
 msgid "Type “{word}” to confirm"
 msgstr "Escribe “{word}” para confirmar"
@@ -17410,6 +17631,10 @@ msgstr "Dólar estadounidense"
 #: src/ui/chart/symbol_picker/results.rs
 msgid "Search indices"
 msgstr "Buscar índices"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type a web address that starts with https://."
+msgstr "Escribe una dirección web que empiece por https://."
 
 #: src/ui/chart/symbol_picker/results.rs
 msgid "Type an index name or ticker: US500, DE30, JP225."
@@ -17787,6 +18012,10 @@ msgid "Used in {count} header"
 msgid_plural "Used in {count} headers"
 msgstr[0] "Usado en {count} cabecera"
 msgstr[1] "Usado en {count} cabeceras"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "User and password"
+msgstr "Usuario y contraseña"
 
 #: src/ui/settings/about.rs
 msgid "User guide for every feature"
@@ -18374,6 +18603,10 @@ msgstr "Cuando pides un cambio al asistente, el script abierto y tu mensaje se e
 #: src/ui/settings/snapshots.rs
 msgid "Where Copy link, Open in new tab and Tweet image upload a snapshot. Turn one on to share; only one is used at a time."
 msgstr "Servicio al que Copiar enlace, Abrir en una pestaña nueva y Tuitear imagen suben la captura. Activa uno para compartir; solo se usa uno a la vez."
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Where the answer says what is next"
+msgstr "Dónde indica la respuesta lo siguiente"
 
 #: src/ui/chart/settings/style.rs
 msgid "Where the baseline sits, as a percentage of the chart's height from the bottom."
@@ -20405,6 +20638,14 @@ msgstr "{name} no tiene ningún ajuste llamado {key}."
 msgid "{name} is not connected"
 msgstr "{name} no está conectado"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "{name} looks like a secret. Set it under Sign-in instead of as a header."
+msgstr "{name} parece un secreto. Ponlo en Inicio de sesión en vez de como cabecera."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "{name} looks like a secret. Take it out of the address and set it under Sign-in."
+msgstr "{name} parece un secreto. Quítalo de la dirección y ponlo en Inicio de sesión."
+
 #: src/ui/trade/order_sheet/mod.rs
 msgid "{name} needs attention"
 msgstr "{name} requiere atención"
@@ -21868,6 +22109,10 @@ msgstr "Los gráficos cuyo intervalo no se puede conservar se abren en:"
 msgid "{source} has no {interval} candles"
 msgstr "{source} no tiene velas de {interval}"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "The window must be a whole number of minutes."
+msgstr "La ventana debe ser un número entero de minutos."
+
 msgid "The {interval} interval isn’t a timeframe here"
 msgstr "El intervalo {interval} no es una temporalidad aquí"
 
@@ -21956,8 +22201,8 @@ msgstr[0] "{count} dibujo {tool} no se puede importar"
 msgstr[1] "{count} dibujos {tool} no se pueden importar"
 
 #: src/ui/settings/data_sources/sheet.rs
-msgid "{name} in the file"
-msgstr "{name} en el archivo"
+msgid "{name} in the data"
+msgstr "{name} en los datos"
 
 msgid "{name} is added with its default settings"
 msgstr "{name} se añade con sus ajustes predeterminados"
@@ -22125,6 +22370,14 @@ msgid_plural "{venue} has no prices for {assets} before {date}, so this history 
 msgstr[0] "{venue} no tiene precios de {assets} anteriores al {date}, así que este historial no lo incluye antes de esa fecha."
 msgstr[1] "{venue} no tiene precios de {assets} anteriores al {date}, así que este historial no los incluye antes de esa fecha."
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Time windows"
+msgstr "Ventanas de tiempo"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Time windows need a start date."
+msgstr "Las ventanas de tiempo necesitan una fecha de inicio."
+
 msgid "Time zone"
 msgstr "Zona horaria"
 
@@ -22132,8 +22385,8 @@ msgid "Chart time zone"
 msgstr "Zona horaria del gráfico"
 
 #: src/ui/settings/data_sources/sheet.rs
-msgid "Time zone of the file"
-msgstr "Zona horaria del archivo"
+msgid "Time zone of the data"
+msgstr "Zona horaria de los datos"
 
 msgid "Time zone shown on chart scales and tooltips."
 msgstr "Zona horaria que se muestra en las escalas y leyendas del gráfico."
@@ -22259,6 +22512,14 @@ msgstr "Dividendo"
 #: src/ui/fundamentals/event_popover.rs
 msgid "Effective date"
 msgstr "Fecha efectiva"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Everything received is removed and asked for again. What the server no longer gives is lost."
+msgstr "Se elimina todo lo recibido y se vuelve a pedir. Lo que el servidor ya no entregue se pierde."
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Everything received is removed. What the server no longer gives is lost."
+msgstr "Se elimina todo lo recibido. Lo que el servidor ya no entregue se pierde."
 
 #: src/ui/fundamentals/event_popover.rs
 msgid "Ex-dividend date"
@@ -22528,6 +22789,14 @@ msgstr "Datos financieros no disponibles"
 #: src/model/chart/context/mod.rs
 msgid "Financials…"
 msgstr "Datos financieros…"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "First page number"
+msgstr "Número de la primera página"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "First read starts at"
+msgstr "La primera lectura empieza en"
 
 #: src/ui/fundamentals/financials.rs
 msgid "First reported as {value}"

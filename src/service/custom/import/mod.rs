@@ -1,7 +1,8 @@
-//! One reading of a source's file into its series.
+//! One reading of a source's file into its series, and the writing every kind of reading shares.
 
 use degenview_data::decode::Format;
 use degenview_data::ingest::{Ingest, IngestError, Report};
+use degenview_data::rest::RestError;
 use degenview_data::source::{Connector, SourceDefinition};
 use degenview_data_core::{
     Observation, ObservationStore, StoreError, SymbolCode, SymbolDefinition,
@@ -25,6 +26,13 @@ pub enum ImportError {
     #[error("not a file")]
     NotAFile,
     #[error(transparent)]
+    Rest(#[from] RestError),
+    /// The server could not be asked, in words that hold no secret.
+    #[error("{0}")]
+    Network(String),
+    #[error("the answer is larger than {} MB", .0 >> 20)]
+    TooLarge(u64),
+    #[error(transparent)]
     Ingest(#[from] IngestError),
     #[error(transparent)]
     Store(#[from] StoreError),
@@ -37,8 +45,10 @@ pub enum ImportError {
 pub struct Imported {
     pub report: Report,
     pub inserted: u64,
-    /// Observations whose values the file now gives differently.
+    /// Observations whose values the data now gives differently.
     pub replaced: u64,
+    /// For a web API: the first lines of its last answer, without the secret.
+    pub sample: Vec<String>,
 }
 
 /// Stops a reading. Once [`Gate::close`] has returned nothing more is written, which is what lets
@@ -74,40 +84,16 @@ pub fn file(
     tail: Tail,
     gate: &Gate,
 ) -> Result<Imported, ImportError> {
-    let Connector::File { path, format, .. } = &source.connector;
+    let Connector::File { path, format, .. } = &source.connector else {
+        return Err(ImportError::NotAFile);
+    };
     let mut file = open(Path::new(path))?;
     let mut ingest = Ingest::new(format, &source.mapping, &source.aliases, series)?;
     let by_lines = matches!(format, Format::Csv { .. } | Format::Ndjson);
     let hold_tail = tail == Tail::Unfinished && by_lines;
 
-    // What a series no longer keeps is not written, only to be removed again.
-    let cutoffs = cutoffs(series, crate::clock::now_ms());
-    let mut imported = Imported::default();
-    let mut sink = |code: &SymbolCode, batch: &[Observation]| {
-        let closed = lock(&gate.0);
-        if *closed {
-            return Err(ImportError::Stopped);
-        }
-        let kept;
-        let batch = match cutoffs.get(code) {
-            Some(cutoff) => {
-                kept = batch
-                    .iter()
-                    .filter(|observation| observation.event_ms >= *cutoff)
-                    .cloned()
-                    .collect::<Vec<_>>();
-                &kept[..]
-            }
-            None => batch,
-        };
-        if batch.is_empty() {
-            return Ok(());
-        }
-        let outcome = observations.write(code, batch)?;
-        imported.inserted += outcome.inserted as u64;
-        imported.replaced += outcome.replaced as u64;
-        Ok(())
-    };
+    let mut writer = Writer::new(series, observations, gate);
+    let mut sink = |code: &SymbolCode, batch: &[Observation]| writer.write(code, batch);
     let mut chunk = vec![0; CHUNK];
     // What follows the last line break read, held until the break that ends it arrives.
     let mut rest = Vec::new();
@@ -141,8 +127,89 @@ pub fn file(
     }
     ingest.finish(crate::clock::now_ms(), &mut sink)??;
     trim(series, observations, gate)?;
-    imported.report = ingest.report().clone();
-    Ok(imported)
+    Ok(writer.imported(ingest.report()))
+}
+
+/// Where one reading's observations go: nowhere once the gate is closed, and not those a series no
+/// longer keeps.
+pub(super) struct Writer<'a> {
+    observations: &'a dyn ObservationStore,
+    gate: &'a Gate,
+    /// Written, only to be removed again, would be work for nothing.
+    cutoffs: HashMap<SymbolCode, i64>,
+    inserted: u64,
+    replaced: u64,
+}
+
+impl<'a> Writer<'a> {
+    pub(super) fn new(
+        series: &[SymbolDefinition],
+        observations: &'a dyn ObservationStore,
+        gate: &'a Gate,
+    ) -> Self {
+        Self {
+            observations,
+            gate,
+            cutoffs: cutoffs(series, crate::clock::now_ms()),
+            inserted: 0,
+            replaced: 0,
+        }
+    }
+
+    pub(super) fn write(
+        &mut self,
+        code: &SymbolCode,
+        batch: &[Observation],
+    ) -> Result<(), ImportError> {
+        let closed = lock(&self.gate.0);
+        if *closed {
+            return Err(ImportError::Stopped);
+        }
+        let kept;
+        let batch = match self.cutoffs.get(code) {
+            Some(cutoff) => {
+                kept = batch
+                    .iter()
+                    .filter(|observation| observation.event_ms >= *cutoff)
+                    .cloned()
+                    .collect::<Vec<_>>();
+                &kept[..]
+            }
+            None => batch,
+        };
+        if batch.is_empty() {
+            return Ok(());
+        }
+        let outcome = self.observations.write(code, batch)?;
+        self.inserted += outcome.inserted as u64;
+        self.replaced += outcome.replaced as u64;
+        Ok(())
+    }
+
+    /// Remembers how far `series` have been brought.
+    pub(super) fn mark(
+        &self,
+        series: &[SymbolDefinition],
+        event_ms: i64,
+    ) -> Result<(), ImportError> {
+        let closed = lock(&self.gate.0);
+        if *closed {
+            return Err(ImportError::Stopped);
+        }
+        for series in series {
+            self.observations.set_checkpoint(&series.code, event_ms)?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn imported(&self, report: &Report) -> Imported {
+        Imported {
+            report: report.clone(),
+            inserted: self.inserted,
+            replaced: self.replaced,
+            sample: Vec::new(),
+        }
+    }
 }
 
 /// The oldest time each series with a limit still keeps.

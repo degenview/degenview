@@ -14,6 +14,7 @@ struct Series {
     observations: BTreeMap<Identity, Observation>,
     /// The earliest time each revision touched, ascending by revision.
     changes: Vec<Change>,
+    checkpoint: Option<i64>,
 }
 
 impl Series {
@@ -114,12 +115,22 @@ impl ObservationStore for MemoryStore {
 
     fn clear(&self, code: &SymbolCode) -> Result<(), StoreError> {
         let mut all = self.series();
-        if let Some(series) = all.get_mut(code)
-            && !series.observations.is_empty()
-        {
-            series.observations.clear();
-            series.changed(i64::MIN);
+        if let Some(series) = all.get_mut(code) {
+            series.checkpoint = None;
+            if !series.observations.is_empty() {
+                series.observations.clear();
+                series.changed(i64::MIN);
+            }
         }
+        Ok(())
+    }
+
+    fn checkpoint(&self, code: &SymbolCode) -> Result<Option<i64>, StoreError> {
+        Ok(self.series().get(code).and_then(|series| series.checkpoint))
+    }
+
+    fn set_checkpoint(&self, code: &SymbolCode, event_ms: i64) -> Result<(), StoreError> {
+        self.series().entry(code.clone()).or_default().checkpoint = Some(event_ms);
         Ok(())
     }
 

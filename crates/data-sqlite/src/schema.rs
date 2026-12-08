@@ -39,6 +39,10 @@ const TABLES: &str = "
         from_ms INTEGER NOT NULL,
         PRIMARY KEY (series, revision)
     ) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS checkpoint (
+        series INTEGER PRIMARY KEY REFERENCES series (id),
+        event_ms INTEGER NOT NULL
+    );
 ";
 
 pub(crate) fn bring_up_to_date(connection: &Connection) -> Result<(), StoreError> {

@@ -120,6 +120,15 @@ impl ObservationStore for Announcing {
         Ok(())
     }
 
+    fn checkpoint(&self, code: &SymbolCode) -> Result<Option<i64>, StoreError> {
+        self.0.checkpoint(code)
+    }
+
+    // Says nothing of the data, so it is not announced.
+    fn set_checkpoint(&self, code: &SymbolCode, event_ms: i64) -> Result<(), StoreError> {
+        self.0.set_checkpoint(code, event_ms)
+    }
+
     fn coverage(&self, code: &SymbolCode) -> Result<Option<Coverage>, StoreError> {
         self.0.coverage(code)
     }

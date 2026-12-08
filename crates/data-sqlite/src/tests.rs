@@ -218,3 +218,20 @@ fn candles_are_read_from_the_file() {
     assert_eq!(opens, [10_800.0, 14_400.0, 18_000.0]);
     assert_eq!(bars[0].close, 14_399.0);
 }
+
+#[test]
+fn a_checkpoint_survives_reopening_and_goes_with_the_series() {
+    let file = Scratch::new();
+    let code = code("MARKED");
+    {
+        let store = file.open();
+        assert_eq!(store.checkpoint(&code).unwrap(), None);
+        store.set_checkpoint(&code, 5).unwrap();
+        store.set_checkpoint(&code, 9).unwrap();
+        assert_eq!(store.coverage(&code).unwrap(), None);
+    }
+    let store = file.open();
+    assert_eq!(store.checkpoint(&code).unwrap(), Some(9));
+    store.clear(&code).unwrap();
+    assert_eq!(store.checkpoint(&code).unwrap(), None);
+}

@@ -46,7 +46,9 @@ fn a_stopped_reading_writes_nothing_and_only_files_are_read() {
             .is_empty()
     );
 
-    let Connector::File { path, .. } = &mut source.connector;
+    let Connector::File { path, .. } = &mut source.connector else {
+        unreachable!("a file source");
+    };
     *path = std::env::temp_dir().to_string_lossy().into_owned();
     let folder = super::file(&source, series_list, &store, Tail::Row, &Gate::default());
     assert!(matches!(folder, Err(ImportError::NotAFile)));

@@ -10,6 +10,7 @@ pub mod catalog;
 pub mod changes;
 pub mod import;
 mod supervisor;
+pub mod web;
 
 use degenview_data_core::{ObservationStore, StoreError, SymbolDefinition};
 use degenview_market::ports::series::SeriesLibrary;

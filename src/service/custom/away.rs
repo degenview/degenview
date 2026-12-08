@@ -1,10 +1,10 @@
 //! Reading for an app that is closed. The app reads its sources while it runs; the alert service,
-//! which runs on, reads the watched files behind active alerts while it does not. The app says it
+//! which runs on, reads the watched files and web APIs behind active alerts while it does not. The app says it
 //! is there with a shared lock on a file beside the data, which the system drops with the process
 //! however it ends.
 
 use super::supervisor::Supervisor;
-use degenview_data::source::{Connector, SourceDefinition};
+use degenview_data::source::SourceDefinition;
 use degenview_data_core::{SeriesRef, SymbolDefinition};
 use std::fs::{File, OpenOptions, TryLockError};
 use std::io;
@@ -60,9 +60,7 @@ fn feeding(
         .into_iter()
         .filter(|source| source.enabled)
         // A file nobody watches is read when someone asks.
-        .filter(|source| match &source.connector {
-            Connector::File { watch, .. } => *watch,
-        })
+        .filter(|source| source.connector.follows())
         .filter(|source| {
             series
                 .iter()
@@ -101,6 +99,7 @@ mod tests {
     use crate::service::custom::tests::{Scratch, flow_source, wait_for};
     use degenview_data::decode::Format;
     use degenview_data::mapping::{Mapping, ValueColumns};
+    use degenview_data::source::Connector;
     use degenview_data_core::{ConnectionState, DataKind, SymbolCode};
 
     #[test]

@@ -3,6 +3,7 @@
 
 use crate::decode::Format;
 use crate::mapping::Mapping;
+use crate::rest::RestSettings;
 use degenview_data_core::{SymbolCode, SymbolDefinition};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -20,6 +21,68 @@ pub enum Connector {
         #[serde(default)]
         watch: bool,
     },
+    /// A web API, asked again and again.
+    Rest {
+        request: RestSettings,
+        format: Format,
+    },
+}
+
+impl Connector {
+    pub fn format(&self) -> &Format {
+        match self {
+            Self::File { format, .. } | Self::Rest { format, .. } => format,
+        }
+    }
+
+    pub fn set_format(&mut self, next: Format) {
+        match self {
+            Self::File { format, .. } | Self::Rest { format, .. } => *format = next,
+        }
+    }
+
+    /// Whether new data arrives without anyone asking for it.
+    pub fn follows(&self) -> bool {
+        match self {
+            Self::File { watch, .. } => *watch,
+            Self::Rest { .. } => true,
+        }
+    }
+
+    /// Where the data is, for people: a path, or an address without its query.
+    pub fn place(&self) -> &str {
+        match self {
+            Self::File { path, .. } => path,
+            Self::Rest { request, .. } => request.url.split('?').next().unwrap_or_default(),
+        }
+    }
+
+    /// Whether what was read through `self` does not belong with what `other` reads.
+    pub fn reads_differently(&self, other: &Self) -> bool {
+        match (self, other) {
+            (
+                Self::File { path, format, .. },
+                Self::File {
+                    path: other_path,
+                    format: other_format,
+                    ..
+                },
+            ) => path != other_path || format != other_format,
+            (
+                Self::Rest { request, format },
+                Self::Rest {
+                    request: other_request,
+                    format: other_format,
+                },
+            ) => {
+                request.url != other_request.url
+                    || request.method != other_request.method
+                    || request.body != other_request.body
+                    || format != other_format
+            }
+            _ => true,
+        }
+    }
 }
 
 fn enabled() -> bool {
@@ -60,6 +123,9 @@ pub struct Setup {
     pub version: u32,
     pub format: Format,
     pub watch: bool,
+    /// For a web API: what is asked. An address is not of one computer; its secret is not here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request: Option<RestSettings>,
     pub mapping: Mapping,
     #[serde(default)]
     pub aliases: BTreeMap<String, SymbolCode>,
@@ -68,11 +134,14 @@ pub struct Setup {
 
 impl Setup {
     pub fn of(source: &SourceDefinition, series: &[SymbolDefinition]) -> Self {
-        let Connector::File { format, watch, .. } = &source.connector;
         Self {
             version: SETUP_VERSION,
-            format: format.clone(),
-            watch: *watch,
+            format: source.connector.format().clone(),
+            watch: source.connector.follows(),
+            request: match &source.connector {
+                Connector::File { .. } => None,
+                Connector::Rest { request, .. } => Some(request.clone()),
+            },
             mapping: source.mapping.clone(),
             aliases: source.aliases.clone(),
             series: series

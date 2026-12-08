@@ -1,23 +1,105 @@
 //! What the Data Sources page says about states, kinds, formats and what is wrong.
 
 use crate::i18n::tr;
-use crate::model::custom::{Problem, Role};
+use crate::model::custom::{AuthKind, PageKind, Problem, Role, WebProblem};
 use crate::ui::kit::Tone;
 use degenview_data::decode::Format;
 use degenview_data::mapping::{MappingError, RowError};
+use degenview_data::rest::RestError;
 use degenview_data::time::{TimeError, TimeFormat};
 use degenview_data_core::{
     Classification, ConnectionState, DataKind, DefinitionError, ObservationError, SessionCalendar,
     SourceStatus,
 };
 
-pub fn state(status: &SourceStatus) -> (&'static str, Tone) {
+pub fn auth(kind: AuthKind) -> &'static str {
+    match kind {
+        AuthKind::None => tr!("None"),
+        AuthKind::Bearer => tr!("Bearer token"),
+        AuthKind::Header => tr!("Key in a header"),
+        AuthKind::Query => tr!("Key in the address"),
+        AuthKind::Basic => tr!("User and password"),
+    }
+}
+
+pub fn pages(kind: PageKind) -> &'static str {
+    match kind {
+        PageKind::None => tr!("One answer holds all"),
+        PageKind::Page => tr!("Page numbers"),
+        PageKind::Offset => tr!("Row offset"),
+        PageKind::Cursor => tr!("Cursor in the answer"),
+        PageKind::NextUrl => tr!("Next address in the answer"),
+        PageKind::LinkHeader => tr!("Link header"),
+        PageKind::Window => tr!("Time windows"),
+    }
+}
+
+pub fn web(problem: &WebProblem) -> String {
+    match problem {
+        WebProblem::Request(error) => rest(error),
+        WebProblem::Every => tr!("Check at most every 5 seconds: type a whole number.").to_owned(),
+        WebProblem::From => tr!("Type the start as a date, such as 2024-01-31.").to_owned(),
+        WebProblem::FirstPage => tr!("The first page must be a whole number.").to_owned(),
+        WebProblem::Window => tr!("The window must be a whole number of minutes.").to_owned(),
+        WebProblem::Pointer => {
+            tr!("Say where it is as a JSON Pointer, such as /meta/next.").to_owned()
+        }
+        WebProblem::AuthName => {
+            tr!("Type the name of the header or parameter, or the user name.").to_owned()
+        }
+    }
+}
+
+/// What is wrong with a request or with the server's answer to it.
+pub fn rest(error: &RestError) -> String {
+    match error {
+        RestError::Address => tr!("Type a web address that starts with https://.").to_owned(),
+        RestError::PlainHttp => {
+            tr!("This address is not encrypted. Use https, or allow plain http.").to_owned()
+        }
+        RestError::CredentialsInAddress => {
+            tr!("Take the user and password out of the address and set them below.").to_owned()
+        }
+        RestError::SecretInAddress(name) => tr!(
+            "{name} looks like a secret. Take it out of the address and set it under Sign-in.",
+            name = name
+        ),
+        RestError::SecretHeader(name) => tr!(
+            "{name} looks like a secret. Set it under Sign-in instead of as a header.",
+            name = name
+        ),
+        RestError::Header(name) => tr!("The header {name} cannot be sent.", name = name),
+        RestError::NoSecret => tr!("Type the key or password.").to_owned(),
+        RestError::NoStart => tr!("Time windows need a start date.").to_owned(),
+        RestError::OtherOrigin(host) => tr!(
+            "The server points to another server ({host}). Nothing was sent there.",
+            host = host
+        ),
+        RestError::Redirects => tr!("The server redirects too many times.").to_owned(),
+        RestError::Unauthorized(status) => tr!(
+            "The server refused the sign-in (HTTP {status}).",
+            status = status
+        ),
+        RestError::RateLimited { .. } => tr!("The server asks to slow down.").to_owned(),
+        RestError::Status(status) => tr!("The server answered HTTP {status}.", status = status),
+        RestError::Loops => tr!("The server keeps pointing to the same page.").to_owned(),
+        RestError::TooManyPages => {
+            tr!("There are too many pages. Start from a later date or use larger pages.").to_owned()
+        }
+        RestError::NotJson => {
+            tr!("The answer is not JSON, which this kind of paging needs.").to_owned()
+        }
+    }
+}
+
+pub fn state(status: &SourceStatus, web: bool) -> (&'static str, Tone) {
     match status.state {
         ConnectionState::Disconnected if status.last_success_ms.is_some() => {
             (tr!("Imported"), Tone::Neutral)
         }
         ConnectionState::Disconnected => (tr!("Not read yet"), Tone::Neutral),
         ConnectionState::Connecting => (tr!("Connecting"), Tone::Neutral),
+        ConnectionState::Connected if web => (tr!("Connected"), Tone::Good),
         ConnectionState::Connected => (tr!("Watching"), Tone::Good),
         ConnectionState::Synchronizing => (tr!("Reading"), Tone::Neutral),
         ConnectionState::Backfilling => (tr!("Loading history"), Tone::Neutral),

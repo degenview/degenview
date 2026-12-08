@@ -1,8 +1,12 @@
-//! A thread for each enabled source, which reads its file when asked to and, for a watched one,
-//! whenever the file changes. Changes are seen by looking: a file is read again once it has
-//! stopped changing, or after a while if it never does.
+//! A thread for each enabled source. A file's reads it when asked to and, for a watched one,
+//! whenever the file changes: changes are seen by looking, and a file is read again once it has
+//! stopped changing, or after a while if it never does. A web API's asks it when the thread starts
+//! and then every so often, waiting longer after failures.
 
 use super::import::{self, Gate, ImportError, Imported, Tail};
+use super::web;
+use crate::service::keychain::data_secrets::DataSecrets;
+use degenview_data::rest::{MIN_EVERY_SECS, RestError, RestSettings};
 use degenview_data::source::{Connector, SourceDefinition};
 use degenview_data_core::{ConnectionState, SourceStatus, SymbolDefinition};
 use degenview_market::ports::series::SeriesLibrary;
@@ -21,6 +25,8 @@ const TRIM_EVERY: Duration = Duration::from_secs(60 * 60);
 const SETTLE_AT_MOST: Duration = Duration::from_secs(10);
 /// A file is not read again sooner than this many times what the last reading took.
 const REST_FACTOR: u32 = 5;
+/// The longest a server that keeps failing is left alone.
+const BACK_OFF_AT_MOST: Duration = Duration::from_secs(15 * 60);
 
 /// What is known about a source.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -28,6 +34,8 @@ pub struct Standing {
     pub status: SourceStatus,
     /// The last reading that finished.
     pub last_import: Option<Imported>,
+    /// Why a web API's last pull failed, where the server or the request is the reason.
+    pub refusal: Option<RestError>,
 }
 
 type Standings = Arc<Mutex<HashMap<String, Standing>>>;
@@ -173,8 +181,13 @@ struct Reader {
 
 impl Reader {
     fn run(self, asked: &Receiver<()>) {
-        let Connector::File { path, watch, .. } = &self.source.connector;
-        let (path, watch) = (Path::new(path), *watch);
+        match &self.source.connector {
+            Connector::File { path, watch, .. } => self.follow_file(Path::new(path), *watch, asked),
+            Connector::Rest { request, .. } => self.follow_web(request, asked),
+        }
+    }
+
+    fn follow_file(&self, path: &Path, watch: bool, asked: &Receiver<()>) {
         let mut done: Option<Stamp> = None;
         let mut seen: Option<Stamp> = None;
         let mut changing_since: Option<Instant> = None;
@@ -225,7 +238,129 @@ impl Reader {
         }
     }
 
-    /// Removes what is older than the series keep. A failure shows when the file is next read.
+    fn follow_web(&self, request: &RestSettings, asked: &Receiver<()>) {
+        let every = Duration::from_secs(request.every_secs.max(MIN_EVERY_SECS));
+        let mut failures = 0;
+        // When to ask next: `None` until someone does.
+        let mut due = Some(Instant::now());
+        let mut trimmed: Option<Instant> = None;
+        loop {
+            if trimmed.is_none_or(|at| at.elapsed() >= TRIM_EVERY) {
+                self.trim();
+                trimmed = Some(Instant::now());
+            }
+            let until_due = due.map_or(TRIM_EVERY, |due| {
+                due.saturating_duration_since(Instant::now())
+            });
+            match asked.recv_timeout(until_due.min(TRIM_EVERY)) {
+                Ok(()) => {}
+                Err(RecvTimeoutError::Disconnected) => return,
+                Err(RecvTimeoutError::Timeout) => {
+                    if due.is_none_or(|due| Instant::now() < due) {
+                        continue;
+                    }
+                }
+            }
+            // One pull answers everything that was asked meanwhile.
+            while asked.try_recv().is_ok() {}
+            due = self
+                .pull(request, every, &mut failures)
+                .map(|wait| Instant::now() + wait);
+        }
+    }
+
+    /// Asks the web API once and records how it went; how long to wait before the next time.
+    fn pull(
+        &self,
+        request: &RestSettings,
+        every: Duration,
+        failures: &mut u32,
+    ) -> Option<Duration> {
+        self.record(|status, last_import| {
+            if matches!(
+                status.state,
+                ConnectionState::Disconnected | ConnectionState::Disabled
+            ) {
+                status.state = if last_import.is_none() {
+                    ConnectionState::Connecting
+                } else {
+                    ConnectionState::Synchronizing
+                };
+            }
+        });
+        let secret = request
+            .auth
+            .needs_secret()
+            .then(|| DataSecrets::shared().read(&self.source.id, &request.origin()?))
+            .flatten();
+        let outcome = super::library()
+            .observations()
+            .map_err(ImportError::from)
+            .and_then(|observations| {
+                web::pull(
+                    &self.source,
+                    &self.series,
+                    observations.as_ref(),
+                    secret.as_deref(),
+                    &self.gate,
+                )
+            });
+        match outcome {
+            Ok(imported) => {
+                *failures = 0;
+                self.set_refusal(None);
+                self.succeeded(imported, ConnectionState::Connected);
+                Some(every)
+            }
+            Err(ImportError::Stopped) => Some(every),
+            Err(error) => {
+                *failures = failures.saturating_add(1);
+                let backed_off = every
+                    .saturating_mul(1 << (*failures - 1).min(16))
+                    .min(BACK_OFF_AT_MOST.max(every));
+                let (state, wait) = failure(&error, every, backed_off);
+                self.set_refusal(match &error {
+                    ImportError::Rest(refusal) => Some(refusal.clone()),
+                    _ => None,
+                });
+                self.record(|status, _| {
+                    status.state = state;
+                    status.detail = Some(error.to_string());
+                    status.retry_at_ms = wait
+                        .map(|wait| crate::clock::now_ms().saturating_add(wait.as_millis() as i64));
+                });
+                wait
+            }
+        }
+    }
+
+    fn succeeded(&self, imported: Imported, when_read: ConnectionState) {
+        self.record(|status, last_import| {
+            let now = crate::clock::now_ms();
+            let report = &imported.report;
+            // Rows that are all refused mean the data is not read as it should be.
+            let refused = report.accepted == 0 && report.rejected > 0;
+            status.state = if refused {
+                ConnectionState::ConfigurationInvalid
+            } else {
+                when_read
+            };
+            status.detail = refused
+                .then(|| report.errors.first())
+                .flatten()
+                .map(|(row, error)| format!("row {row}: {error}"));
+            status.retry_at_ms = None;
+            if !refused {
+                status.last_success_ms = Some(now);
+            }
+            if imported.inserted + imported.replaced > 0 {
+                status.last_data_ms = Some(now);
+            }
+            *last_import = Some(imported);
+        });
+    }
+
+    /// Removes what is older than the series keep. A failure shows when the data is next read.
     fn trim(&self) {
         if self
             .series
@@ -261,28 +396,12 @@ impl Reader {
             });
         match outcome {
             Ok(imported) => {
-                self.record(|status, last_import| {
-                    let now = crate::clock::now_ms();
-                    let report = &imported.report;
-                    // Rows that are all refused mean the file is not read as it should be.
-                    let refused = report.accepted == 0 && report.rejected > 0;
-                    status.state = match (refused, watch) {
-                        (true, _) => ConnectionState::ConfigurationInvalid,
-                        (false, true) => ConnectionState::Connected,
-                        (false, false) => ConnectionState::Disconnected,
-                    };
-                    status.detail = refused
-                        .then(|| report.errors.first())
-                        .flatten()
-                        .map(|(row, error)| format!("row {row}: {error}"));
-                    if !refused {
-                        status.last_success_ms = Some(now);
-                    }
-                    if imported.inserted + imported.replaced > 0 {
-                        status.last_data_ms = Some(now);
-                    }
-                    *last_import = Some(imported);
-                });
+                let when_read = if watch {
+                    ConnectionState::Connected
+                } else {
+                    ConnectionState::Disconnected
+                };
+                self.succeeded(imported, when_read);
                 true
             }
             Err(ImportError::Stopped) => true,
@@ -301,6 +420,14 @@ impl Reader {
         }
     }
 
+    fn set_refusal(&self, refusal: Option<RestError>) {
+        if !self.gate.is_closed()
+            && let Some(standing) = lock(&self.standings).get_mut(&self.source.id)
+        {
+            standing.refusal = refusal;
+        }
+    }
+
     fn record(&self, change: impl FnOnce(&mut SourceStatus, &mut Option<Imported>)) {
         let mut standings = lock(&self.standings);
         // A source that was removed or replaced is no longer this thread's to speak for.
@@ -313,6 +440,46 @@ impl Reader {
         if standing.status.state != before {
             standing.status.since_ms = crate::clock::now_ms();
         }
+    }
+}
+
+/// What a failed pull means for the source, and when to try again: never by itself where only a
+/// person can set it right.
+fn failure(
+    error: &ImportError,
+    every: Duration,
+    backed_off: Duration,
+) -> (ConnectionState, Option<Duration>) {
+    use ConnectionState as State;
+    match error {
+        ImportError::Rest(RestError::Unauthorized(_) | RestError::NoSecret) => {
+            (State::AuthenticationFailed, None)
+        }
+        ImportError::Rest(RestError::RateLimited { retry_after_secs }) => {
+            let asked = retry_after_secs.map(|seconds| Duration::from_secs(seconds.min(3_600)));
+            (
+                State::RateLimited,
+                Some(asked.unwrap_or(backed_off).max(every)),
+            )
+        }
+        ImportError::Network(_) | ImportError::Rest(RestError::Status(408 | 500..=599)) => {
+            (State::Reconnecting, Some(backed_off))
+        }
+        ImportError::Ingest(_)
+        | ImportError::Rest(
+            RestError::Address
+            | RestError::PlainHttp
+            | RestError::CredentialsInAddress
+            | RestError::SecretInAddress(_)
+            | RestError::SecretHeader(_)
+            | RestError::Header(_)
+            | RestError::NoStart
+            | RestError::OtherOrigin(_)
+            | RestError::Redirects
+            | RestError::Loops
+            | RestError::NotJson,
+        ) => (State::ConfigurationInvalid, Some(backed_off)),
+        _ => (State::Error, Some(backed_off)),
     }
 }
 

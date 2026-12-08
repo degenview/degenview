@@ -1,13 +1,22 @@
 use super::*;
+use degenview_data::decode::Format;
 use degenview_data::detect::detect;
 use degenview_data::source::Setup;
+
+fn file(path: &str) -> Connector {
+    Connector::File {
+        path: path.to_owned(),
+        format: Format::Ndjson,
+        watch: false,
+    }
+}
 
 fn draft(path: &str, text: &str, taken: &[&str]) -> Draft {
     let taken = taken
         .iter()
         .map(|code| SymbolCode::parse(code).unwrap())
         .collect();
-    Draft::new(path, detect(text.as_bytes(), true).unwrap(), taken)
+    Draft::new(file(path), detect(text.as_bytes(), true).unwrap(), taken)
 }
 
 const CANDLES: &str = "Date,Open,High,Low,Close,Volume\n\
@@ -121,7 +130,7 @@ fn a_source_is_changed_without_losing_what_the_sheet_does_not_show() {
     let found = || detect(CANDLES.as_bytes(), true).unwrap();
 
     let mut edit = Draft::from_setup(
-        "fund.csv",
+        file("fund.csv"),
         found(),
         setup.clone(),
         Reuse::Edit,
@@ -139,7 +148,7 @@ fn a_source_is_changed_without_losing_what_the_sheet_does_not_show() {
     assert_eq!(kept[0].retention_days, Some(30));
 
     let taken = [SymbolCode::parse("FUND").unwrap()].into();
-    let copy = Draft::from_setup("other.csv", found(), setup, Reuse::Copy, None, taken);
+    let copy = Draft::from_setup(file("other.csv"), found(), setup, Reuse::Copy, None, taken);
     assert_eq!(copy.series[0].code, "FUND_2");
     assert!(!copy.series[0].fixed);
     assert_eq!(copy.editing, None);
@@ -151,7 +160,7 @@ fn changing_a_source_offers_the_series_the_file_now_has_too() {
     let (source, series) = draft("p.csv", one, &[]).build("id").unwrap();
     let both = "time,symbol,price\n2024-03-05,AA,1\n2024-03-05,BB,2\n";
     let edit = Draft::from_setup(
-        "p.csv",
+        file("p.csv"),
         detect(both.as_bytes(), true).unwrap(),
         Setup::of(&source, &series),
         Reuse::Edit,
@@ -164,4 +173,33 @@ fn changing_a_source_offers_the_series_the_file_now_has_too() {
         .map(|s| (s.code.as_str(), s.fixed))
         .collect();
     assert_eq!(codes, [("AA", true), ("BB", false)]);
+}
+
+#[test]
+fn a_web_source_is_named_after_its_address_and_reread_when_that_changes() {
+    let request = |url: &str| Connector::Rest {
+        request: degenview_data::rest::RestSettings {
+            url: url.to_owned(),
+            every_secs: 60,
+            ..Default::default()
+        },
+        format: Format::Ndjson,
+    };
+    let found = detect(CANDLES.as_bytes(), true).unwrap();
+    let draft = Draft::new(
+        request("https://api.test/v1/funding"),
+        found,
+        Default::default(),
+    );
+    assert_eq!(draft.series[0].code, "FUNDING");
+    let (source, series) = draft.build("id").unwrap();
+    assert_eq!(source.name, "api.test");
+    let setup = Setup::of(&source, &series);
+    assert!(!draft.rereads(&source, &setup));
+    let mut moved = draft.clone();
+    moved.connector = request("https://api.test/v2/funding");
+    moved
+        .connector
+        .set_format(source.connector.format().clone());
+    assert!(moved.rereads(&source, &setup));
 }

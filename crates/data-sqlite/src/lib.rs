@@ -290,6 +290,7 @@ impl SqliteStore {
         let Some(series) = series_of(&transaction, code)? else {
             return Ok(());
         };
+        transaction.execute("DELETE FROM checkpoint WHERE series = ?1", [series.id])?;
         let removed =
             transaction.execute("DELETE FROM observation WHERE series = ?1", [series.id])?;
         if removed > 0 {
@@ -297,6 +298,31 @@ impl SqliteStore {
             recount(&transaction, series.id)?;
             revise(&transaction, &series, i64::MIN)?;
         }
+        transaction.commit()
+    }
+
+    fn read_checkpoint(&self, code: &SymbolCode) -> rusqlite::Result<Option<i64>> {
+        locked(&self.reader)
+            .prepare_cached(
+                "SELECT checkpoint.event_ms FROM checkpoint
+                 JOIN series ON series.id = checkpoint.series WHERE series.code = ?1",
+            )?
+            .query_row([code.as_str()], |row| row.get(0))
+            .optional()
+    }
+
+    fn write_checkpoint(&self, code: &SymbolCode, event_ms: i64) -> rusqlite::Result<()> {
+        let mut writer = locked(&self.writer);
+        let transaction = writer.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        transaction.execute(
+            "INSERT OR IGNORE INTO series (code) VALUES (?1)",
+            [code.as_str()],
+        )?;
+        transaction.execute(
+            "INSERT OR REPLACE INTO checkpoint (series, event_ms)
+             SELECT id, ?2 FROM series WHERE code = ?1",
+            params![code.as_str(), event_ms],
+        )?;
         transaction.commit()
     }
 
@@ -354,6 +380,14 @@ impl ObservationStore for SqliteStore {
 
     fn clear(&self, code: &SymbolCode) -> Result<(), StoreError> {
         self.clear_series(code).map_err(failed)
+    }
+
+    fn checkpoint(&self, code: &SymbolCode) -> Result<Option<i64>, StoreError> {
+        self.read_checkpoint(code).map_err(failed)
+    }
+
+    fn set_checkpoint(&self, code: &SymbolCode, event_ms: i64) -> Result<(), StoreError> {
+        self.write_checkpoint(code, event_ms).map_err(failed)
     }
 
     fn coverage(&self, code: &SymbolCode) -> Result<Option<Coverage>, StoreError> {

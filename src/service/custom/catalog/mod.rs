@@ -1,8 +1,10 @@
 //! Adding, changing and removing a data source together with the series it feeds. A change is kept
 //! first and then taken into use ([`Changed::activate`]).
 
+use crate::service::keychain::data_secrets::DataSecrets;
+use crate::service::webhook::delivery::SecretStoreError;
 use crate::store::Store;
-use degenview_data::source::SourceDefinition;
+use degenview_data::source::{Connector, SourceDefinition};
 use degenview_data_core::{DefinitionError, StoreError, SymbolCode, SymbolDefinition};
 use degenview_market::ports::series::SeriesLibrary;
 use std::collections::BTreeSet;
@@ -20,6 +22,9 @@ pub enum CatalogError {
     Settings(#[from] rusqlite::Error),
     #[error(transparent)]
     Observations(#[from] StoreError),
+    /// The source stays, so that its secret is not left behind with nothing naming it.
+    #[error("could not remove the stored secret: {0}")]
+    Secret(#[from] SecretStoreError),
 }
 
 /// A change that is kept but not yet in use.
@@ -88,9 +93,16 @@ pub fn save(
     keep(store, sources, all_series, dropped)
 }
 
-/// Removes the source, its series and everything they hold.
+/// Removes the source, its secret, its series and everything they hold.
 pub fn remove(store: &Store, id: &str) -> Result<Changed, CatalogError> {
     let mut sources = store.data_sources();
+    let secret = sources.iter().any(|source| {
+        source.id == id
+            && matches!(&source.connector, Connector::Rest { request, .. } if request.auth.needs_secret())
+    });
+    if secret {
+        DataSecrets::shared().remove(id)?;
+    }
     sources.retain(|source| source.id != id);
     let (dropped, kept): (Vec<_>, Vec<_>) = store
         .data_series()

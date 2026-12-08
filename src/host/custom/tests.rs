@@ -4,8 +4,8 @@ use crate::service::custom::tests::Scratch;
 #[test]
 fn a_file_is_looked_at_whole_or_in_part() {
     let file = Scratch::new("time,price\n2024-03-05,1\n");
-    let (path, found) = look_at(file.path()).unwrap().unwrap();
-    assert_eq!(path, file.path());
+    let (connector, found) = look_at(file.path()).unwrap().unwrap();
+    assert_eq!(connector.place(), file.path().to_string_lossy());
     assert_eq!(found.columns, ["time", "price"]);
 
     // A document longer than the sample is read whole.
@@ -24,10 +24,9 @@ fn a_file_is_looked_at_whole_or_in_part() {
 #[test]
 fn a_setup_keeps_a_sources_codes_to_change_it_and_new_ones_to_copy_it() {
     let file = Scratch::new("time,price\n2024-03-05,1\n2024-03-06,2\n");
-    let path = file.path().to_string_lossy().into_owned();
     let store = Store::open_in_memory().unwrap();
-    let (_, found) = look_at(file.path()).unwrap().unwrap();
-    let first = draft(&store, &path, found.clone(), None);
+    let (connector, found) = look_at(file.path()).unwrap().unwrap();
+    let first = draft(&store, connector.clone(), found.clone(), None);
     let (source, series) = first.build("one").unwrap();
     let code = series[0].code.clone();
     let _ = catalog::save(&store, source, series).unwrap();
@@ -38,7 +37,7 @@ fn a_setup_keeps_a_sources_codes_to_change_it_and_new_ones_to_copy_it() {
         reuse: Reuse::Edit,
         editing: Some(source.clone()),
     };
-    let changed = draft(&store, &path, found.clone(), Some(&from));
+    let changed = draft(&store, connector.clone(), found.clone(), Some(&from));
     let (next, kept) = changed.build("one").unwrap();
     assert_eq!(kept[0].code, code);
     assert_eq!(next.mapping, source.mapping);
@@ -46,7 +45,7 @@ fn a_setup_keeps_a_sources_codes_to_change_it_and_new_ones_to_copy_it() {
 
     from.reuse = Reuse::Copy;
     from.editing = None;
-    let (_, copied) = draft(&store, &path, found, Some(&from))
+    let (_, copied) = draft(&store, connector, found, Some(&from))
         .build("two")
         .unwrap();
     assert_ne!(copied[0].code, code);
@@ -62,4 +61,43 @@ fn a_file_that_is_no_setup_is_refused() {
             .unwrap_err()
             .contains("not a saved setup")
     );
+}
+
+#[test]
+fn a_key_stays_with_the_server_it_was_typed_for() {
+    let mut form = WebForm {
+        url: "https://api.test/x".to_owned(),
+        auth: crate::model::custom::AuthKind::Bearer,
+        ..WebForm::default()
+    };
+    let settings = form.settings().unwrap();
+    let source = SourceDefinition {
+        id: "web-host-test".to_owned(),
+        name: "api.test".to_owned(),
+        enabled: true,
+        connector: Connector::Rest {
+            request: settings.clone(),
+            format: degenview_data::decode::Format::Ndjson,
+        },
+        mapping: degenview_data::mapping::Mapping::new(
+            "t",
+            degenview_data::mapping::ValueColumns::Ticks { price: "p".into() },
+        ),
+        aliases: Default::default(),
+    };
+    let nothing = Secret::default();
+    assert!(keep_secret(&source, &nothing).is_err());
+    keep_secret(&source, &Secret("k3y-k3y".to_owned())).unwrap();
+    // Changing the source without typing the key again keeps it.
+    keep_secret(&source, &nothing).unwrap();
+    let editing = Some(source.id.as_str());
+    assert_eq!(
+        secret_for(&settings, &nothing, editing).as_deref(),
+        Some("k3y-k3y")
+    );
+
+    form.url = "https://elsewhere.test/x".to_owned();
+    let moved = form.settings().unwrap();
+    assert_eq!(secret_for(&moved, &nothing, editing), None);
+    assert!(ask(moved, &nothing, editing).is_err());
 }

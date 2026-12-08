@@ -15,6 +15,8 @@ jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+# Where a request goes, parsed as browsers do, so that the same-server check cannot be talked round.
+url = "2.5"
 
 [lib]
 doctest = false

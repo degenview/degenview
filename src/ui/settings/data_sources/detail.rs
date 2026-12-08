@@ -42,7 +42,7 @@ pub(super) fn body(ui: &mut egui::Ui, state: &mut State, detail: &DetailInput) {
         }
     }
     overview(ui, detail);
-    for part in [pauses, observations, refused, file_start] {
+    for part in [pauses, observations, refused, start] {
         part(ui, detail);
     }
 }
@@ -245,17 +245,22 @@ fn refused(ui: &mut egui::Ui, detail: &DetailInput) {
     });
 }
 
-fn file_start(ui: &mut egui::Ui, detail: &DetailInput) {
-    if detail.file_start.is_empty() {
+fn start(ui: &mut egui::Ui, detail: &DetailInput) {
+    if detail.start.is_empty() {
         return;
     }
-    titled(ui, tr!("Start of the file"), None, |ui| {
+    let title = if detail.web {
+        tr!("Start of the last answer")
+    } else {
+        tr!("Start of the file")
+    };
+    titled(ui, title, None, |ui| {
         card(ui, |ui| {
             egui::ScrollArea::horizontal()
                 .id_salt("data-source-raw")
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 2.0;
-                    for text in &detail.file_start {
+                    for text in &detail.start {
                         ui.add(
                             egui::Label::new(
                                 egui::RichText::new(text)

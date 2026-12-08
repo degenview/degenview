@@ -50,12 +50,18 @@ struct Route {
 }
 
 pub struct Ingest {
+    format: Format,
     decoder: Decoder,
     routes: Vec<Route>,
     aliases: BTreeMap<String, SymbolCode>,
     by_symbol: bool,
     report: Report,
+    /// The earliest and latest times accepted in the document being read.
+    document: Span,
 }
+
+/// The earliest and latest times of some rows; `None` where there were none.
+pub type Span = Option<(i64, i64)>;
 
 impl Ingest {
     /// `series` are the series the data feeds; with more than one, `mapping` names the column that
@@ -91,11 +97,13 @@ impl Ingest {
             })
             .collect::<Result<_, MappingError>>()?;
         Ok(Self {
+            format: format.clone(),
             decoder: Decoder::new(format)?,
             routes,
             aliases: aliases.clone(),
             by_symbol: mapping.symbol.is_some(),
             report: Report::default(),
+            document: None,
         })
     }
 
@@ -111,16 +119,33 @@ impl Ingest {
         sink: &mut impl FnMut(&SymbolCode, &[Observation]) -> Result<(), E>,
     ) -> Result<Result<(), E>, IngestError> {
         let Self {
+            format: _,
             decoder,
             routes,
             aliases,
             by_symbol,
             report,
+            document,
         } = self;
         decoder.push(bytes, |record| {
-            take(routes, aliases, *by_symbol, report, &record, now_ms);
+            let taken = take(routes, aliases, *by_symbol, report, &record, now_ms);
+            widen(document, taken);
         })?;
         Ok(self.hand_over(BATCH, sink))
+    }
+
+    /// Ends one document of data that comes in several, such as the pages of an answer, and
+    /// starts the next; says what times the one that ended held. Rows are numbered and told apart
+    /// across them all.
+    pub fn end_document<E>(
+        &mut self,
+        now_ms: i64,
+        sink: &mut impl FnMut(&SymbolCode, &[Observation]) -> Result<(), E>,
+    ) -> Result<Result<Span, E>, IngestError> {
+        let handed = self.finish(now_ms, sink)?;
+        self.decoder = Decoder::new(&self.format)?;
+        let held = self.document.take();
+        Ok(handed.map(|()| held))
     }
 
     /// Reads what only the end of the data completes, and hands over what is left.
@@ -130,14 +155,17 @@ impl Ingest {
         sink: &mut impl FnMut(&SymbolCode, &[Observation]) -> Result<(), E>,
     ) -> Result<Result<(), E>, IngestError> {
         let Self {
+            format: _,
             decoder,
             routes,
             aliases,
             by_symbol,
             report,
+            document,
         } = self;
         decoder.finish(|record| {
-            take(routes, aliases, *by_symbol, report, &record, now_ms);
+            let taken = take(routes, aliases, *by_symbol, report, &record, now_ms);
+            widen(document, taken);
         })?;
         Ok(self.hand_over(1, sink))
     }
@@ -159,6 +187,14 @@ impl Ingest {
     }
 }
 
+fn widen(span: &mut Span, time: Option<i64>) {
+    if let Some(time) = time {
+        let (first, last) = span.unwrap_or((time, time));
+        *span = Some((first.min(time), last.max(time)));
+    }
+}
+
+/// Takes one row in; the time it was accepted at.
 fn take(
     routes: &mut [Route],
     aliases: &BTreeMap<String, SymbolCode>,
@@ -166,7 +202,7 @@ fn take(
     report: &mut Report,
     record: &Record<'_>,
     now_ms: i64,
-) {
+) -> Option<i64> {
     report.rows += 1;
     let route = if by_symbol && !matches!(record, Record::Broken) {
         let name = routes[0].converter.symbol_of(record).unwrap_or_default();
@@ -182,15 +218,13 @@ fn take(
             if report.unknown_symbols.len() < NAMES_KEPT {
                 report.unknown_symbols.insert(name);
             }
-            return;
+            return None;
         }
         found
     } else {
         routes.first_mut()
     };
-    let Some(route) = route else {
-        return;
-    };
+    let route = route?;
     match route.converter.observation(record, now_ms) {
         Ok(mut observation) => {
             if let Some(times) = &mut route.times {
@@ -205,12 +239,14 @@ fn take(
             report.first_event_ms = Some(report.first_event_ms.map_or(event, |ms| ms.min(event)));
             report.last_event_ms = Some(report.last_event_ms.map_or(event, |ms| ms.max(event)));
             route.batch.push(observation);
+            Some(event)
         }
         Err(error) => {
             report.rejected += 1;
             if report.errors.len() < ERRORS_KEPT {
                 report.errors.push((report.rows, error));
             }
+            None
         }
     }
 }
@@ -294,6 +330,26 @@ mod tests {
         // Reading the same file again adds nothing.
         assert_eq!(run(&mut new(), &store, text), 0);
         assert_eq!(store.revision(&code("AYE")).unwrap(), 1);
+    }
+
+    #[test]
+    fn rows_of_one_time_split_over_two_pages_are_both_kept() {
+        let mut mapping = Mapping::new("t", ValueColumns::Ticks { price: "p".into() });
+        mapping.time_format = TimeFormat::UnixSeconds;
+        let store = MemoryStore::new();
+        let mut ingest =
+            Ingest::new(&table(), &mapping, &BTreeMap::new(), &ticks(&["AYE"])).unwrap();
+        let mut sink = |code: &SymbolCode, batch: &[Observation]| {
+            store.write(code, batch).unwrap();
+            Ok::<_, Infallible>(())
+        };
+        for page in ["t,p\n1,1\n", "t,p\n1,2"] {
+            ingest.push(page.as_bytes(), 1, &mut sink).unwrap().unwrap();
+            let held = ingest.end_document(1, &mut sink).unwrap().unwrap();
+            assert_eq!(held, Some((1_000, 1_000)));
+        }
+        assert_eq!(ingest.report().rows, 2);
+        assert_eq!(store.read(&code("AYE"), Range::default()).unwrap().len(), 2);
     }
 
     #[test]

@@ -8,7 +8,7 @@ markets. Built as a stack of changes; this page grows with it.
 | Crate | Holds | Runs on |
 | --- | --- | --- |
 | `degenview-data-core` (`crates/data-core`) | Series names and definitions, observations, what was known when, candles from observations, the storage trait and an in-memory store, connection states | anywhere, a browser included |
-| `degenview-data` (`crates/data`) | File formats, column mapping, timestamps, format detection, source definitions. Bytes in, observations out | anywhere, a browser included |
+| `degenview-data` (`crates/data`) | File formats, column mapping, timestamps, format detection, web requests as a state machine, source definitions. Bytes in, observations out | anywhere, a browser included |
 | `degenview-data-sqlite` (`crates/data-sqlite`) | The storage trait in a SQLite file (`custom-data.sqlite`) | native and mobile |
 
 `data-core` and `data` do no I/O, start no threads, read no clock and say nothing to a person: the
@@ -120,6 +120,47 @@ A watched file is looked at every two seconds and read whole once it has stopped
 ten seconds up to its last whole line. It is not read again sooner than five times what the last
 reading took. Once a source is stopped or removed nothing more of it is written.
 
+## Web APIs
+
+`degenview_data::rest` decides what to ask and what an answer means; `service::custom::web` sends it.
+A `Pull` gives one request at a time and takes the status, headers and body back, so the rules below
+are tested without a network and hold for any host.
+
+- **Request.** GET, POST or PUT; headers and a body that hold no secret. `{since}`, `{since_ms}`,
+  `{since_iso}`, the same for `until`, `{page}`, `{offset}` and `{cursor}` are filled into the
+  address and body. `since` is how far the last pulls got, else the source's start date.
+- **Answers.** CSV, JSON or JSON Lines, read with the same mapping as a file. Up to 32 MiB each.
+- **Paging.** Page numbers, offsets (both end at an empty page), a cursor or next address at a JSON
+  Pointer, the `Link` header, or time windows from the start date to now. At most 1,000 answers a
+  pull, and a page or cursor that repeats ends it. What arrived before a failure is kept.
+- **Often.** When the app starts and every "Check every" seconds after (5 at least). Failures double
+  the wait up to 15 minutes; `429` waits as `Retry-After` says; a refused sign-in is not tried again
+  until the source is saved or "Read now" is pressed.
+- **Checkpoint.** `Pull::complete_up_to` says up to where nothing is missing, and each series keeps
+  it (`ObservationStore::checkpoint`). Time windows advance it one by one; pages that run oldest
+  first from the second on; anything else only when the pull ends well. So a failure halfway
+  through newest-first pages is asked for again instead of leaving a gap. It does not move while
+  rows are refused.
+- **What is not seen.** A later pull asks from there on, so a server that corrects older rows
+  is only believed after "Clear data". A feed of "the latest N trades" without trade ids can number
+  trades of one millisecond differently from one pull to the next: map the id column.
+
+**Secrets** (a bearer token, a header or query key, or a Basic password) live in the system's
+password storage (`service::keychain::data_secrets`), one item per source, in the group the app
+shares with its alert service. They are never in the database, a setup file or a source definition.
+
+- An item remembers the server it was typed for and is given out for no other, so a source pointed
+  elsewhere asks for its key again.
+- Redirects and next-page links are followed only on the same scheme, host and port.
+- HTTPS is required beyond this computer unless "Allow plain http" is switched on.
+- An address with a user name, a password or a parameter that looks like a key, and headers such
+  as `Authorization`, are refused: they would be stored in the clear.
+- A server that repeats the secret in its answer has it replaced before anything reads, stores or
+  shows the answer (secrets of six characters or more).
+
+Certificates are checked as everywhere in the app. The proxy setting applies. A request that comes
+from a setup file is never sent on loading it, and does not bring "Allow plain http" with it.
+
 ## Live updates
 
 Every write goes through `service::custom::changes`, which counts per series any change and, apart,
@@ -173,7 +214,7 @@ a script, on a chart and in an alert.
 - **Scripts.** A script alert starts over without notifying when its chart's candles, or a series
   it requests, were rewritten. Script alerts run only while the app is open.
 - **App closed.** The alert service reads the descriptions the app saved and, while no app is open,
-  the watched files that feed active alerts (`service::custom::away`). The app holds a shared lock
+  the watched files and web APIs that feed active alerts (`service::custom::away`). The app holds a shared lock
   on `app_open.lock` while it runs. macOS may ask before the service reads a folder such as
   Downloads.
 
@@ -186,6 +227,9 @@ Adding a file takes three steps: the file (with its first rows), what the column
 the sample rows read as, so a wrong column or format shows at once) and the symbols. Everything is
 proposed from the file; for a plain candle or price file a person only presses Continue and Add.
 A file with a column naming its series becomes one symbol per name found in the first rows.
+
+Adding a web API takes the same steps with a request in place of the file: the address, the sign-in
+and "Test request", which sends it once. Continue is offered only for the request as tested.
 
 Each source shows its state, symbols, file, how much it holds and which days, and rows refused.
 It can be switched off, read now, edited, duplicated, cleared or removed. Removing takes its

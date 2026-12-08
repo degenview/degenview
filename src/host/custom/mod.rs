@@ -1,19 +1,22 @@
-//! Carries out what Settings ▸ Data Sources asks: looking at a file on a thread of its own,
-//! adding, changing and removing sources, and reading what each is doing.
+//! Carries out what Settings ▸ Data Sources asks: looking at a file or asking a web API on a
+//! thread of its own, adding, changing and removing sources, and reading what each is doing.
 
 mod detail;
 
 use crate::i18n::tr;
-use crate::model::custom::{Draft, Reuse};
-use crate::service::custom::{catalog, import, library, supervisor};
+use crate::model::custom::{Draft, Reuse, Secret, WebForm};
+use crate::service::custom::import::ImportError;
+use crate::service::custom::{catalog, import, library, supervisor, web};
+use crate::service::keychain::data_secrets::DataSecrets;
 use crate::service::system::file_dialog;
 use crate::store::Store;
 use crate::ui::settings::card::StatusMessage;
 use crate::ui::settings::data_sources::{
-    Action, DetailView, From, Input, Sheet, SourceRow, State, Step,
+    Action, DetailView, From, Input, Sheet, SourceRow, State, Step, words,
 };
 use degenview_data::decode::MAX_DOCUMENT_BYTES;
 use degenview_data::detect::{Detection, detect};
+use degenview_data::rest::RestSettings;
 use degenview_data::source::{Connector, Setup, SetupError, SourceDefinition};
 use degenview_data_core::{SymbolCode, SymbolDefinition};
 use degenview_market::ports::series::SeriesLibrary;
@@ -30,8 +33,9 @@ const SETUP_BYTES: usize = 1 << 20;
 /// How old the page's rows may be.
 const ROWS_FOR: Duration = Duration::from_millis(500);
 
-/// A looked-at file: its path and what it seems to be. `None` when no file was chosen.
-type Look = Result<Option<(PathBuf, Detection)>, String>;
+/// What was looked at, a file or a web API, and what it seems to be. `None` when no file was
+/// chosen.
+type Look = Result<Option<(Connector, Detection)>, String>;
 
 /// What a file panel for a setup came to.
 enum Panel {
@@ -79,8 +83,10 @@ impl DataSourcesHost {
         };
         sheet.looking = false;
         match look.unwrap_or(Ok(None)) {
-            Ok(Some((path, found))) => {
-                sheet.path = path.to_string_lossy().into_owned();
+            Ok(Some((connector, found))) => {
+                if let Connector::File { path, .. } = &connector {
+                    sheet.path.clone_from(path);
+                }
                 // A change starts at what is most often changed, once the file has been read.
                 let editing = sheet
                     .from
@@ -89,7 +95,7 @@ impl DataSourcesHost {
                 if editing && sheet.draft.is_none() {
                     sheet.step = Step::Columns;
                 }
-                sheet.draft = Some(draft(store, &sheet.path, found, sheet.from.as_ref()));
+                sheet.draft = Some(draft(store, connector, found, sheet.from.as_ref()));
                 sheet.problem = None;
             }
             Ok(None) => {}
@@ -113,6 +119,8 @@ impl DataSourcesHost {
                 sheet.looking = false;
                 match opened {
                     Ok(Some(setup)) => {
+                        sheet.web = setup.request.as_ref().map(WebForm::from_file);
+                        sheet.advanced = sheet.web.as_ref().is_some_and(WebForm::sends_more);
                         sheet.from = Some(From {
                             setup: *setup,
                             reuse: Reuse::Copy,
@@ -120,9 +128,10 @@ impl DataSourcesHost {
                         });
                         sheet.draft = None;
                         sheet.problem = None;
-                        // A file already named is read again, now with the setup.
+                        // A file already named is read again, now with the setup. A request
+                        // from a file is sent only when the person has seen it and says so.
                         let path = sheet.path.trim().to_owned();
-                        if !path.is_empty() {
+                        if sheet.web.is_none() && !path.is_empty() {
                             self.look(ctx, state, Some(PathBuf::from(path)));
                         }
                     }
@@ -147,6 +156,10 @@ impl DataSourcesHost {
                 self.look(ctx, state, Some(PathBuf::from(path)));
                 Ok(())
             }
+            Action::TestRequest => {
+                self.test(ctx, state);
+                Ok(())
+            }
             Action::ChooseSetup => {
                 self.choose_setup(ctx, state);
                 Ok(())
@@ -164,8 +177,13 @@ impl DataSourcesHost {
                 Ok(())
             }
             Action::Add(draft) => {
-                let from = state.sheet.as_ref().and_then(|sheet| sheet.from.as_ref());
-                if let Err(problem) = save(store, &draft, from)
+                let sheet = state.sheet.as_ref();
+                let from = sheet.and_then(|sheet| sheet.from.as_ref());
+                let secret = sheet
+                    .and_then(|sheet| sheet.web.as_ref())
+                    .map(|form| form.secret.clone())
+                    .unwrap_or_default();
+                if let Err(problem) = save(store, &draft, from, &secret)
                     && let Some(sheet) = state.sheet.as_mut()
                 {
                     sheet.problem = Some(problem);
@@ -205,16 +223,58 @@ impl DataSourcesHost {
         let Some((source, series)) = held(store, id) else {
             return;
         };
-        let Connector::File { path, .. } = &source.connector;
-        let path = path.clone();
+        let connector = source.connector.clone();
         let from = From {
             setup: Setup::of(&source, &series),
             reuse,
             editing: (reuse == Reuse::Edit).then_some(source),
         };
-        state.sheet = Some(Sheet::reusing(from, path.clone()));
+        let sheet = match &connector {
+            Connector::File { path, .. } => Sheet::reusing(from, path.clone()),
+            Connector::Rest { request, .. } => Sheet::reusing_web(from, WebForm::of(request)),
+        };
+        state.sheet = Some(sheet);
         self.looking = None;
-        self.look(ctx, state, Some(PathBuf::from(path)));
+        match connector {
+            Connector::File { path, .. } => self.look(ctx, state, Some(PathBuf::from(path))),
+            Connector::Rest { .. } => self.test(ctx, state),
+        }
+    }
+
+    /// Sends the request the sheet describes once, to see what comes back.
+    fn test(&mut self, ctx: &egui::Context, state: &mut State) {
+        let Some(sheet) = state.sheet.as_mut() else {
+            return;
+        };
+        if self.looking.is_some() {
+            return;
+        }
+        let Some(form) = &sheet.web else {
+            return;
+        };
+        let settings = match form.settings() {
+            Ok(settings) => settings,
+            Err(problem) => {
+                sheet.problem = Some(words::web(&problem));
+                return;
+            }
+        };
+        let typed = form.secret.clone();
+        let editing = sheet
+            .from
+            .as_ref()
+            .and_then(|from| Some(from.editing.as_ref()?.id.clone()));
+        let looking = on_thread(ctx, "data-look", move || {
+            ask(settings, &typed, editing.as_deref())
+        });
+        match looking {
+            Ok(looking) => {
+                self.looking = Some(looking);
+                sheet.looking = true;
+                sheet.problem = None;
+            }
+            Err(error) => sheet.problem = Some(error),
+        }
     }
 
     fn choose_setup(&mut self, ctx: &egui::Context, state: &mut State) {
@@ -337,11 +397,11 @@ fn read_setup(path: &Path) -> Result<Setup, String> {
     })
 }
 
-/// The sheet's proposal for a file: what the file suggests, or what a setup says.
-fn draft(store: &Store, path: &str, found: Detection, from: Option<&From>) -> Draft {
+/// The sheet's proposal for what was looked at: what it suggests, or what a setup says.
+fn draft(store: &Store, connector: Connector, found: Detection, from: Option<&From>) -> Draft {
     let mut taken = taken(store);
     let Some(from) = from else {
-        return Draft::new(path, found, taken);
+        return Draft::new(connector, found, taken);
     };
     // A source being changed keeps its own codes.
     if let Some(source) = &from.editing {
@@ -352,7 +412,7 @@ fn draft(store: &Store, path: &str, found: Detection, from: Option<&From>) -> Dr
         }
     }
     Draft::from_setup(
-        path,
+        connector,
         found,
         from.setup.clone(),
         from.reuse,
@@ -400,7 +460,71 @@ fn look_at(path: &Path) -> Look {
             error = error
         )
     })?;
-    Ok(Some((path.to_path_buf(), found)))
+    let connector = Connector::File {
+        path: path.to_string_lossy().into_owned(),
+        format: found.format.clone(),
+        watch: false,
+    };
+    Ok(Some((connector, found)))
+}
+
+/// The secret to send with `settings`: what was typed, or else what the source being changed has
+/// stored for that server.
+fn secret_for(settings: &RestSettings, typed: &Secret, editing: Option<&str>) -> Option<String> {
+    if !settings.auth.needs_secret() {
+        return None;
+    }
+    if !typed.0.is_empty() {
+        return Some(typed.0.clone());
+    }
+    DataSecrets::shared().read(editing?, &settings.origin()?)
+}
+
+fn ask(settings: RestSettings, typed: &Secret, editing: Option<&str>) -> Look {
+    let secret = secret_for(&settings, typed, editing);
+    if settings.auth.needs_secret() && secret.is_none() {
+        return Err(tr!("Type the key or password.").to_owned());
+    }
+    let body = web::sample(&settings, secret.as_deref()).map_err(|error| match error {
+        ImportError::Rest(error) => words::rest(&error),
+        ImportError::Network(error) => {
+            tr!("Could not reach the server: {error}", error = error)
+        }
+        other => other.to_string(),
+    })?;
+    let found = detect(&body, true).map_err(|error| {
+        tr!(
+            "The answer holds no CSV, JSON or JSON Lines rows: {error}",
+            error = error
+        )
+    })?;
+    let connector = Connector::Rest {
+        request: settings,
+        format: found.format.clone(),
+    };
+    Ok(Some((connector, found)))
+}
+
+/// Stores, keeps or removes the secret of the source about to be saved.
+fn keep_secret(source: &SourceDefinition, typed: &Secret) -> Result<(), String> {
+    let Connector::Rest { request, .. } = &source.connector else {
+        return Ok(());
+    };
+    let secrets = DataSecrets::shared();
+    let said = |error: crate::service::webhook::delivery::SecretStoreError| error.to_string();
+    if !request.auth.needs_secret() {
+        // One that was typed for the source before has no use left.
+        let _ = secrets.remove(&source.id);
+        return Ok(());
+    }
+    let origin = request.origin().unwrap_or_default();
+    if !typed.0.is_empty() {
+        return secrets.save(&source.id, &origin, &typed.0).map_err(said);
+    }
+    if secrets.read(&source.id, &origin).is_none() {
+        return Err(tr!("Type the key or password.").to_owned());
+    }
+    Ok(())
 }
 
 fn taken(store: &Store) -> BTreeSet<SymbolCode> {
@@ -412,14 +536,18 @@ fn taken(store: &Store) -> BTreeSet<SymbolCode> {
 }
 
 /// Adds the source the sheet describes, or writes the changes to the one it was opened on.
-fn save(store: &Store, draft: &Draft, from: Option<&From>) -> Result<(), String> {
+fn save(store: &Store, draft: &Draft, from: Option<&From>, secret: &Secret) -> Result<(), String> {
     let editing = from.and_then(|from| Some((from.editing.as_ref()?, &from.setup)));
     let id = match editing {
         Some((source, _)) => source.id.clone(),
-        None => format!(
-            "file-{:x}",
-            getrandom::u64().map_err(|error| error.to_string())?
-        ),
+        None => {
+            let kind = match draft.connector {
+                Connector::File { .. } => "file",
+                Connector::Rest { .. } => "web",
+            };
+            let random = getrandom::u64().map_err(|error| error.to_string())?;
+            format!("{kind}-{random:x}")
+        }
     };
     let Some((source, series)) = draft.build(&id) else {
         return Err(tr!("Something is still missing.").to_owned());
@@ -433,7 +561,14 @@ fn save(store: &Store, draft: &Draft, from: Option<&From>) -> Result<(), String>
             .collect(),
         _ => Vec::new(),
     };
-    let changed = catalog::save(store, source, series).map_err(|error| error.to_string())?;
+    // The secret first: the source is read as soon as it is in use.
+    keep_secret(&source, secret)?;
+    let changed = catalog::save(store, source, series).map_err(|error| {
+        if editing.is_none() {
+            let _ = DataSecrets::shared().remove(&id);
+        }
+        error.to_string()
+    })?;
     if !stale.is_empty() {
         let observations = library()
             .observations()
@@ -504,6 +639,7 @@ fn rows(store: &Store) -> Vec<SourceRow> {
                 source,
                 series,
                 status: standing.status,
+                refusal: standing.refusal,
                 rejected: standing
                     .last_import
                     .map_or(0, |imported| imported.report.rejected),

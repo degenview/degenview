@@ -984,6 +984,8 @@ const MARKET_CRATE_DEPENDENCIES: &[(&str, &[&str])] = &[
             "serde",
             "serde_json",
             "thiserror",
+            // Parses addresses as browsers do; no sockets in it.
+            "url",
         ],
     ),
     (

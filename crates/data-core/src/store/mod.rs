@@ -69,8 +69,14 @@ pub trait ObservationStore: Send + Sync {
     /// how many.
     fn delete(&self, code: &SymbolCode, from_ms: i64, until_ms: i64) -> Result<usize, StoreError>;
 
-    /// Removes everything held of the series.
+    /// Removes everything held of the series, its checkpoint included.
     fn clear(&self, code: &SymbolCode) -> Result<(), StoreError>;
+
+    /// How far whoever fetches the series has brought it without a gap, in the time observations
+    /// describe: where the next fetch starts. Newer observations may be held than this.
+    fn checkpoint(&self, code: &SymbolCode) -> Result<Option<i64>, StoreError>;
+
+    fn set_checkpoint(&self, code: &SymbolCode, event_ms: i64) -> Result<(), StoreError>;
 
     fn coverage(&self, code: &SymbolCode) -> Result<Option<Coverage>, StoreError>;
 

@@ -1,6 +1,6 @@
 use super::sheet::Step;
 use super::*;
-use crate::model::custom::Draft;
+use crate::model::custom::{AuthKind, Draft, PageKind};
 use crate::ui::render_tests::{Screen, gallery_dir};
 use crate::ui::settings::window::{SettingsSection, WINDOW_SIZE, page_shell};
 use crate::ui::theme::AppTheme;
@@ -36,6 +36,7 @@ fn row(name: &str, state: ConnectionState, detail: Option<&str>, rejected: u64) 
             detail: detail.map(str::to_owned),
             ..SourceStatus::default()
         },
+        refusal: None,
         rejected,
         observations: 12_480,
         covers: Some((1_600_000_000_000, 1_709_700_000_000)),
@@ -57,11 +58,53 @@ fn rows() -> Vec<SourceRow> {
 
 fn sheet(step: Step) -> Sheet {
     let found = detect(CSV.as_bytes(), true).unwrap();
-    let mut sheet = Sheet::default();
-    sheet.step = step;
-    sheet.path = "/Users/someone/fund.csv".to_owned();
-    sheet.draft = Some(Draft::new(&sheet.path, found, Default::default()));
+    let mut sheet = Sheet {
+        step,
+        path: "/Users/someone/fund.csv".to_owned(),
+        ..Sheet::default()
+    };
+    let connector = Connector::File {
+        path: sheet.path.clone(),
+        format: Format::Ndjson,
+        watch: false,
+    };
+    sheet.draft = Some(Draft::new(connector, found, Default::default()));
     sheet
+}
+
+/// The first step for a web API, filled in; `advanced` with its less used options open.
+fn web_sheet(advanced: bool) -> Sheet {
+    let mut sheet = Sheet::web();
+    let form = sheet.web.as_mut().expect("a web sheet");
+    form.url = "https://api.example.com/v1/funding?since={since}".to_owned();
+    form.auth = AuthKind::Header;
+    form.auth_name = "X-API-Key".to_owned();
+    form.secret.0 = "not-a-real-key".to_owned();
+    if advanced {
+        sheet.advanced = true;
+        form.method = degenview_data::rest::Method::Post;
+        form.headers = vec![("Accept".to_owned(), "text/csv".to_owned())];
+        form.pages = PageKind::Cursor;
+        form.pointer = "/meta/next".to_owned();
+    }
+    sheet.problem = Some("The server refused the sign-in (HTTP 401).".to_owned());
+    sheet
+}
+
+fn web_row() -> SourceRow {
+    let mut row = row("api.example.com", ConnectionState::RateLimited, None, 0);
+    row.source.connector = Connector::Rest {
+        request: degenview_data::rest::RestSettings {
+            url: "https://api.example.com/v1/funding?since={since}".to_owned(),
+            every_secs: 60,
+            ..Default::default()
+        },
+        format: Format::Ndjson,
+    };
+    row.refusal = Some(degenview_data::rest::RestError::RateLimited {
+        retry_after_secs: Some(60),
+    });
+    row
 }
 
 /// Draws the page until it settles and returns what it asked for and the last frame.
@@ -134,7 +177,8 @@ fn detail_input() -> Input {
                 },
             )],
             unknown: vec!["OTHER_FUND".to_owned()],
-            file_start: CSV.lines().map(str::to_owned).collect(),
+            web: false,
+            start: CSV.lines().map(str::to_owned).collect(),
             now_ms: at + 8 * day,
         }),
         now_ms: at + 8 * day,
@@ -166,6 +210,13 @@ fn views() -> Vec<(&'static str, State, Input)> {
             input(Vec::new()),
         ),
         ("detail", looking_into(), detail_input()),
+        ("web-list", state(None), input(vec![web_row()])),
+        ("request", state(Some(web_sheet(false))), input(Vec::new())),
+        (
+            "request-advanced",
+            state(Some(web_sheet(true))),
+            input(Vec::new()),
+        ),
     ]
 }
 
