@@ -12,7 +12,7 @@
 use super::klines::SIP_DELAY_MS;
 use super::wire::{MARKET_STATUSES, bars_statuses};
 use super::{Alpaca, BARS_URL};
-use crate::error::{ErrorKind, ProviderError};
+use crate::error::ProviderError;
 use crate::ports::http::{Request, Retry};
 use crate::venue::quotes::{Fetched, QuoteRequest, QuoteSource};
 use crate::venue::ticker::{json, number};
@@ -69,12 +69,8 @@ impl QuoteSource for Alpaca {
                     "{BARS_URL}/bars?symbols={symbols}&timeframe=1Hour&start={}&limit=10000&feed=boats",
                     iso8601(open)
                 );
-                match get(url, bars_statuses(AlpacaFeed::Sip)) {
-                    Ok(night) => Ok((tape, Some(night))),
-                    // A plan without Blue Ocean's feed has the exchanges' night alone.
-                    Err(error) if error.kind == ErrorKind::NotInPlan => Ok((tape, None)),
-                    Err(error) => Err(error),
-                }
+                // Whatever is wrong with Blue Ocean's answer, or the plan, the tape's stands.
+                Ok((tape, get(url, bars_statuses(AlpacaFeed::Sip)).ok()))
             });
             for (symbol, extended) in extended {
                 if let Some(quote) = quotes.get_mut(&symbol) {
@@ -134,7 +130,14 @@ impl Alpaca {
                 match &answer {
                     Ok(quotes) => {
                         held.answered_ms = now_ms;
-                        held.quote = quotes.get(symbol).copied();
+                        // An answer never takes a price back to an older trade: a round that
+                        // missed Blue Ocean reads the tape, still at the post market.
+                        held.quote = match (held.quote, quotes.get(symbol).copied()) {
+                            (Some(kept), Some(read)) if kept.timestamp_ms > read.timestamp_ms => {
+                                Some(kept)
+                            }
+                            (_, read) => read,
+                        };
                     }
                     Err(_) if now_ms - held.answered_ms >= EXTENDED_KEPT_MS => held.quote = None,
                     Err(_) => {}
@@ -179,9 +182,8 @@ fn parse_extended(
     now_ms: i64,
 ) -> Result<HashMap<String, ExtendedQuote>, ProviderError> {
     let value = json(DataSource::Alpaca, tape)?;
-    let night = night
-        .map(|night| json(DataSource::Alpaca, night))
-        .transpose()?;
+    // Unreadable, it is left out like a refusal.
+    let night = night.and_then(|night| serde_json::from_str::<Value>(night).ok());
     let open = session::night_open_ms(session::trade_date(now_ms));
     let mut extended = HashMap::new();
     for request in requests {
@@ -740,9 +742,34 @@ mod extended_tests {
         let quote = priced(None);
         assert_eq!(quote.session, ExtendedSession::Overnight);
         assert_eq!((quote.price, quote.regular_close), (351.5, 354.0));
-        // A plan refused that feed keeps what the tape says.
-        let quote = priced(Some(Error::Status(403)));
-        assert_eq!((quote.session, quote.price), (ExtendedSession::Post, 352.9));
+        // A plan refused that feed, or a feed that fails, keeps what the tape says.
+        for status in [403, 422, 500] {
+            let quote = priced(Some(Error::Status(status)));
+            assert_eq!(
+                (quote.session, quote.price),
+                (ExtendedSession::Post, 352.9),
+                "{status}"
+            );
+        }
+        // Once priced, a round without Blue Ocean does not fall back to the post market.
+        let rig = Rig::new();
+        rig.clock
+            .advance(std::time::Duration::from_secs(13 * 3_600 + 1_800));
+        rig.credentials.save_alpaca("key-id", "secret");
+        for _ in 0..2 {
+            rig.http.on("feed=iex", IEX);
+            rig.http.on("feed=delayed_sip", TAPE);
+        }
+        rig.http.on("feed=boats", NIGHT);
+        let alpaca = Alpaca::new(&rig.context());
+        for _ in 0..2 {
+            let fetched = alpaca.fetch_quotes(Market::Spot, &aapl()).expect("quotes");
+            assert_eq!(
+                fetched.outcome.quotes["AAPL"].extended.unwrap().price,
+                351.5
+            );
+            rig.clock.advance(std::time::Duration::from_secs(31));
+        }
     }
 
     #[test]
