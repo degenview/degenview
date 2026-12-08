@@ -278,14 +278,14 @@ const TICK: f64 = 0.2;
 
 /// One frame of a chart in a workspace: what `workspace/grid/mod.rs` does with the chart's answer. A
 /// pointer on the card freezes the crosshair where it was; a pointer the plot sees moves it; and
-/// with neither the crosshair is gone. Returns whether the card's market was named and what the
-/// chart reported.
-fn grid_frame(chart: &mut Harness) -> (bool, ChartPointer) {
+/// with neither the crosshair is gone. Returns the texts the frame drew and what the chart reported.
+fn grid_frame(chart: &mut Harness) -> (Vec<String>, ChartPointer) {
     let (shapes, pointer) = chart.frame();
-    let named = super::canvas_tests::gather(&shapes)
+    let texts = super::canvas_tests::gather(&shapes)
         .texts
-        .iter()
-        .any(|(_, text, _)| text == "ETHUSDT");
+        .into_iter()
+        .map(|(_, text, _)| text)
+        .collect();
     let mut next = None;
     if pointer.on_overlay_card {
         next = chart.crosshair.map(|crosshair| CrosshairInfo {
@@ -303,7 +303,7 @@ fn grid_frame(chart: &mut Harness) -> (bool, ChartPointer) {
         });
     }
     chart.crosshair = next;
-    (named, pointer)
+    (texts, pointer)
 }
 
 /// A chart with the pointer resting on its plot, so the card is up, and the card's rectangle.
@@ -325,7 +325,8 @@ fn assert_steady_at(chart: &mut Harness, at: Pos2, what: &str) {
     let frames: Vec<(bool, bool)> = (0..12)
         .map(|_| {
             chart.clock += TICK;
-            let (named, pointer) = grid_frame(chart);
+            let (texts, pointer) = grid_frame(chart);
+            let named = texts.iter().any(|text| text == "ETHUSDT");
             (named, pointer.on_overlay_card)
         })
         .collect();
@@ -821,4 +822,42 @@ fn a_replay_hides_a_compared_candle_that_was_not_over() {
     assert_eq!(chart.card.overlay_last_price(id), Some(4_199.0));
     chart.card.set_replay_end(Some(201 * HOUR));
     assert_eq!(chart.card.overlay_last_price(id), Some(4_200.0));
+}
+
+#[test]
+fn a_rows_menu_stays_open_while_the_pointer_is_on_it() {
+    // The menu opens under the pointer and covers the row: the plot sees no crosshair and the card
+    // no pointer, and the menu is the card's to keep drawing.
+    let (mut chart, rest) = chart_with_card_at_rest();
+    chart.pointer = Some(Pos2::new(rest.left() + 30.0, rest.center().y));
+    for _ in 0..4 {
+        grid_frame(&mut chart);
+    }
+    chart.held_button = egui::PointerButton::Secondary;
+    for pressed in [true, false] {
+        chart.button = Some(pressed);
+        grid_frame(&mut chart);
+    }
+    for frame in 0..8 {
+        chart.clock += TICK;
+        let (texts, _) = grid_frame(&mut chart);
+        assert!(
+            texts.iter().any(|text| text == "Move to its own pane"),
+            "frame {frame}: {texts:?}"
+        );
+    }
+    // A click away from it closes the menu.
+    chart.held_button = egui::PointerButton::Primary;
+    chart.pointer = Some(Pos2::new(600.0, 400.0));
+    grid_frame(&mut chart);
+    chart.tap = true;
+    let mut texts = Vec::new();
+    for _ in 0..4 {
+        chart.clock += TICK;
+        texts = grid_frame(&mut chart).0;
+    }
+    assert!(
+        !texts.iter().any(|text| text == "Move to its own pane"),
+        "the menu is still up: {texts:?}"
+    );
 }

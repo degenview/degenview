@@ -422,6 +422,9 @@ impl Chart {
         self.data_version = crate::service::custom::changes::version(&symbol).any;
         self.chart
             .set_market_volume(source.provides_volume(&symbol, timeframe));
+        if let Some(values) = source.series_of_values(&symbol) {
+            self.chart.set_market_values(values);
+        }
         let choices = self.pm_series.clone();
         let repaint = ctx.clone();
 

@@ -78,6 +78,10 @@ A series is the market `CUSTOM:CODE` (`CUSTOM:CODE.FIELD` for one field) of `Dat
   does that when the app or its alert service starts and after each change.
 - **Never traded.** `DataSource::is_tradable` is false: paper and live orders are refused and a
   portfolio cannot hold one.
+- **Chart type.** A series of values (`DataSource::series_of_values`) opens as a line: one number
+  for a moment has no candle body. A chart keeps the type chosen for values apart from the one
+  chosen for prices (`ChartStyle::follow_market`), and a look saved on one kind does not set the
+  type on the other.
 - **Artwork.** None is looked up: a name a person chose is not sent to an icon service.
 - **Picker.** Listed under All and Watchlists, and alone through the venue filter, once there is a
   series.

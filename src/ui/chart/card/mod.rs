@@ -807,6 +807,16 @@ impl ChartCard {
         }
     }
 
+    /// Says whether the market is a series of values rather than of prices, which have chart types
+    /// of their own (see [`ChartStyle::follow_market`]).
+    pub fn set_market_values(&mut self, values: bool) {
+        let mut style = self.appearance.style;
+        style.follow_market(values);
+        self.appearance.style.for_values = style.for_values;
+        self.appearance.style.other_type = style.other_type;
+        self.set_chart_type(style.chart_type);
+    }
+
     /// Says whether the market has volume at the timeframe now asked for.
     pub fn set_market_volume(&mut self, has_volume: bool) {
         self.market_volume = has_volume;

@@ -182,7 +182,16 @@ impl DataSource {
     /// Whether a value of `symbol` stands until the next one, so that a line of it is carried
     /// across the bars that have none.
     pub fn holds_last_value(self, symbol: &str) -> bool {
-        self == Self::Custom && custom::find(symbol).is_some_and(|market| market.holds_value)
+        self.series_of_values(symbol) == Some(true)
+    }
+
+    /// Whether `symbol` is a series of values (observations, ticks, quotes) rather than of price
+    /// candles, or `None` for a custom series this computer does not know.
+    pub fn series_of_values(self, symbol: &str) -> Option<bool> {
+        if self != Self::Custom {
+            return Some(false);
+        }
+        custom::find(symbol).map(|market| market.holds_value)
     }
 
     /// Whether this source's markets are currency pairs and the metals and index CFDs quoted beside
