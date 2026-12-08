@@ -368,6 +368,7 @@ impl ChartWorkspace {
                 self.apply_overlay_command(chart_id, *command);
                 true
             }
+            Action::OverlayToPane(id) => self.move_overlay_to_pane(chart_id, *id),
         }
     }
 

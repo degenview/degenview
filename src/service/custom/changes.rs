@@ -9,6 +9,7 @@ use degenview_data_core::{
     Change, Coverage, Observation, ObservationStore, Range, SeriesRef, StoreError, SymbolCode,
     WriteOutcome,
 };
+use degenview_market::ports::series::SeriesLibrary;
 use degenview_market_core::lock::lock;
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex, OnceLock};
@@ -23,6 +24,8 @@ pub struct Version {
 }
 
 static VERSIONS: LazyLock<Mutex<HashMap<SymbolCode, Version>>> = LazyLock::new(Mutex::default);
+/// When the newest value of a series became known, as last read.
+static KNOWN: LazyLock<Mutex<HashMap<SymbolCode, Option<i64>>>> = LazyLock::new(Mutex::default);
 static WAKER: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();
 
 /// The version of the series `symbol` names, with or without a field.
@@ -31,6 +34,25 @@ pub fn version(symbol: &str) -> Version {
         return Version::default();
     };
     lock(&VERSIONS).get(&name.code).copied().unwrap_or_default()
+}
+
+/// When the newest value of the series `symbol` names became known, of those known by `now_ms`.
+/// Read once and kept until the series changes.
+pub fn known_ms(symbol: &str, now_ms: i64) -> Option<i64> {
+    let code = SeriesRef::parse(symbol).ok()?.code;
+    if let Some(held) = lock(&KNOWN).get(&code) {
+        return *held;
+    }
+    let newest = Range {
+        from_ms: None,
+        until_ms: Some(now_ms.saturating_add(1)),
+        newest: Some(1),
+    };
+    let store = super::library().observations().ok()?;
+    let found = store.read(&code, newest).ok()?;
+    let known = found.last().map(|observation| observation.available_ms);
+    lock(&KNOWN).insert(code, known);
+    known
 }
 
 /// What to call when a series changes, so that an idle window draws again.
@@ -45,6 +67,7 @@ pub(super) fn note(code: &SymbolCode, restated: bool) {
         version.any += 1;
         version.restated += u64::from(restated);
     }
+    lock(&KNOWN).remove(code);
     if let Some(wake) = WAKER.get() {
         wake();
     }

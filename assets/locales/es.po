@@ -1684,6 +1684,10 @@ msgstr "Ángulos"
 msgid "Another Mac deleted it. Everything on this Mac is still here."
 msgstr "Otro Mac lo eliminó. Todo lo de este Mac sigue aquí."
 
+#: src/model/pine/bundled/mod.rs
+msgid "Another market or your own series, below the chart with its own scale."
+msgstr "Otro mercado o tu propia serie, bajo el gráfico con su propia escala."
+
 #: src/ui/portfolio/sheets.rs
 msgid "Another portfolio already has this name"
 msgstr "Otra cartera ya tiene este nombre"
@@ -5601,6 +5605,10 @@ msgstr "Se dibuja mientras el precio rompe máximos."
 msgid "Drawn while price is breaking lows."
 msgstr "Se dibuja mientras el precio rompe mínimos."
 
+#: src/model/pine/bundled/mod.rs
+msgid "Draws one symbol in a pane of its own: a market from any source or one of your own data series. A value appears on the bar it was known on and stands until the next one."
+msgstr "Dibuja un símbolo en un panel propio: un mercado de cualquier fuente o una de tus series de datos. Un valor aparece en la vela en la que se conoció y se mantiene hasta el siguiente."
+
 #: src/ui/chart/settings/style.rs
 msgid "Draws one value of each bar. Scripts and indicators still read the real OHLC."
 msgstr "Dibuja un valor de cada barra. Los scripts y los indicadores siguen leyendo el OHLC real."
@@ -9470,6 +9478,10 @@ msgstr "Mover a secreto"
 msgid "Move to Section"
 msgstr "Mover a sección"
 
+#: src/ui/chart/card/overlay_card.rs
+msgid "Move to its own pane"
+msgstr "Mover a su propio panel"
+
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "Move up"
 msgstr "Subir"
@@ -10096,6 +10108,10 @@ msgstr "Ningún mensaje cumple los filtros de nivel, fecha y búsqueda."
 #: src/pine_studio/ai/panel.rs
 msgid "No model matches."
 msgstr "Ningún modelo coincide."
+
+#: src/ui/chart/card/header.rs
+msgid "No new data for longer than expected"
+msgstr "Sin datos nuevos durante más tiempo del esperado"
 
 #: src/ui/portfolio/asset_detail.rs
 msgid "No open position — the transactions below net to zero."
@@ -15188,6 +15204,10 @@ msgstr "Espadas"
 #: src/ui/watchlist/sidebar/detail.rs src/ui/window/tab_link_menu/mod.rs
 msgid "Symbol"
 msgstr "Símbolo"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Symbol in a Pane"
+msgstr "Símbolo en un panel"
 
 #: src/model/tab/title.rs
 msgid "Symbol only"

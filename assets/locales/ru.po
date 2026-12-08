@@ -1810,6 +1810,10 @@ msgstr "Углы"
 msgid "Another Mac deleted it. Everything on this Mac is still here."
 msgstr "Удалено с другого Mac. Всё на этом Mac сохранилось."
 
+#: src/model/pine/bundled/mod.rs
+msgid "Another market or your own series, below the chart with its own scale."
+msgstr "Другой рынок или ваш ряд под графиком со своей шкалой."
+
 #: src/ui/portfolio/sheets.rs
 msgid "Another portfolio already has this name"
 msgstr "Другой портфель уже носит это имя"
@@ -5978,6 +5982,10 @@ msgstr "Построено при пробитии ценой максимумо
 msgid "Drawn while price is breaking lows."
 msgstr "Построено при пробитии ценой минимумов."
 
+#: src/model/pine/bundled/mod.rs
+msgid "Draws one symbol in a pane of its own: a market from any source or one of your own data series. A value appears on the bar it was known on and stands until the next one."
+msgstr "Рисует один символ на отдельной панели: рынок из любого источника или ваш ряд данных. Значение появляется на баре, когда оно стало известно, и держится до следующего."
+
 #: src/ui/chart/settings/style.rs
 msgid ""
 "Draws one value of each bar. Scripts and indicators still read the real OHLC."
@@ -10140,6 +10148,10 @@ msgstr "Перенести в секреты"
 msgid "Move to Section"
 msgstr "Переместить в секцию"
 
+#: src/ui/chart/card/overlay_card.rs
+msgid "Move to its own pane"
+msgstr "Переместить на отдельную панель"
+
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "Move up"
 msgstr "Переместить выше"
@@ -10794,6 +10806,10 @@ msgstr "Ни одно сообщение не проходит фильтры п
 #: src/pine_studio/ai/panel.rs
 msgid "No model matches."
 msgstr "Подходящая модель не найдена."
+
+#: src/ui/chart/card/header.rs
+msgid "No new data for longer than expected"
+msgstr "Нет новых данных дольше ожидаемого"
 
 #: src/ui/portfolio/asset_detail.rs
 msgid "No open position — the transactions below net to zero."
@@ -16170,6 +16186,10 @@ msgstr "Мечи"
 #: src/ui/watchlist/sidebar/detail.rs src/ui/window/tab_link_menu/mod.rs
 msgid "Symbol"
 msgstr "Символ"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Symbol in a Pane"
+msgstr "Символ на панели"
 
 #: src/model/tab/title.rs
 msgid "Symbol only"

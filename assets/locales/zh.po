@@ -1675,6 +1675,10 @@ msgstr "角度"
 msgid "Another Mac deleted it. Everything on this Mac is still here."
 msgstr "另一台 Mac 已将其删除。本机上的所有内容仍然保留。"
 
+#: src/model/pine/bundled/mod.rs
+msgid "Another market or your own series, below the chart with its own scale."
+msgstr "另一个市场或你自己的序列，位于图表下方并使用独立刻度。"
+
 #: src/ui/portfolio/sheets.rs
 msgid "Another portfolio already has this name"
 msgstr "已有其他投资组合使用此名称"
@@ -5568,6 +5572,10 @@ msgstr "价格创出新高时绘制。"
 msgid "Drawn while price is breaking lows."
 msgstr "价格创出新低时绘制。"
 
+#: src/model/pine/bundled/mod.rs
+msgid "Draws one symbol in a pane of its own: a market from any source or one of your own data series. A value appears on the bar it was known on and stands until the next one."
+msgstr "在独立窗格中绘制一个代码：任意来源的市场或你自己的数据序列。数值出现在其公布时的 K 线上，并保持到下一个数值。"
+
 #: src/ui/chart/settings/style.rs
 msgid "Draws one value of each bar. Scripts and indicators still read the real OHLC."
 msgstr "每根K线只绘制一个值。脚本和指标仍读取真实的 OHLC。"
@@ -9434,6 +9442,10 @@ msgstr "移到密钥"
 msgid "Move to Section"
 msgstr "移到分组"
 
+#: src/ui/chart/card/overlay_card.rs
+msgid "Move to its own pane"
+msgstr "移到独立窗格"
+
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "Move up"
 msgstr "上移"
@@ -10060,6 +10072,10 @@ msgstr "没有消息通过级别、日期和搜索筛选。"
 #: src/pine_studio/ai/panel.rs
 msgid "No model matches."
 msgstr "没有匹配的模型。"
+
+#: src/ui/chart/card/header.rs
+msgid "No new data for longer than expected"
+msgstr "超过预期时间没有新数据"
 
 #: src/ui/portfolio/asset_detail.rs
 msgid "No open position — the transactions below net to zero."
@@ -15131,6 +15147,10 @@ msgstr "双剑"
 #: src/ui/watchlist/sidebar/detail.rs src/ui/window/tab_link_menu/mod.rs
 msgid "Symbol"
 msgstr "标的"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Symbol in a Pane"
+msgstr "窗格中的代码"
 
 #: src/model/tab/title.rs
 msgid "Symbol only"

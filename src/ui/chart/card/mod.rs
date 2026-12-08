@@ -401,6 +401,8 @@ pub struct ChartCard {
     /// Whether the market has volume at the timeframe asked for
     /// ([`DataSource::provides_volume`]), told by the fetch that asks.
     market_volume: bool,
+    /// The user's series on the chart has had nothing new for longer than it says it may.
+    stale: bool,
     /// The bars weighed for the time axis and the labels picked at the zooms seen lately.
     time_axis: std::sync::Mutex<TimeAxisCache>,
     /// The width table of the bars measured last (Volume Candles), shared by every pass that
@@ -564,6 +566,7 @@ impl Default for ChartCard {
             constructed: None,
             timeframe: None,
             market_volume: true,
+            stale: false,
             time_axis: Default::default(),
             width_cache: Default::default(),
             indicator_cache: Default::default(),
@@ -739,6 +742,15 @@ impl ChartCard {
         source
             .data_delay(symbol)
             .filter(|_| self.series_cutoff.is_none())
+    }
+
+    pub fn set_stale(&mut self, stale: bool) {
+        self.stale = stale;
+    }
+
+    /// Whether the chart says its data is old; not while a replay cuts the series.
+    pub fn shown_stale(&self) -> bool {
+        self.stale && self.series_cutoff.is_none()
     }
 
     /// What of the extended price this chart shows: nothing while a replay cuts the series.

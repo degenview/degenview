@@ -24,6 +24,9 @@ pub struct CustomMarket {
     pub has_volume: bool,
     /// How old its newest value may be and still read as current; `None`: it does not age.
     pub stale_after_secs: Option<u64>,
+    /// Whether a value stands until the next one (figures, ticks, trades), rather than being of
+    /// its own bar only.
+    pub holds_value: bool,
 }
 
 impl Default for CustomMarket {
@@ -35,6 +38,7 @@ impl Default for CustomMarket {
             syminfo_kind: "custom",
             has_volume: false,
             stale_after_secs: None,
+            holds_value: false,
         }
     }
 }

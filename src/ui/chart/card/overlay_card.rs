@@ -468,6 +468,7 @@ fn menu_labels(visible: bool, others: &[(OverlayId, String)]) -> Vec<String> {
     let mut labels: Vec<String> = [
         if visible { tr!("Hide") } else { tr!("Show") },
         tr!("Settings…"),
+        tr!("Move to its own pane"),
         tr!("Chart's scale"),
         tr!("Its own scale"),
         tr!("Bring to front"),
@@ -512,6 +513,16 @@ fn row_menu(
     }
     if kit::menu_item(ui, Icon::Sliders, tr!("Settings…"), true, false) {
         action = Some(Action::ConfigureOverlay(id, row));
+        ui.close();
+    }
+    if kit::menu_item(
+        ui,
+        Icon::RectBottom,
+        tr!("Move to its own pane"),
+        true,
+        false,
+    ) {
+        action = Some(Action::OverlayToPane(id));
         ui.close();
     }
     let mut send = |ui: &mut Ui, command: OverlayCommand| {

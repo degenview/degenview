@@ -312,7 +312,7 @@ impl ChartCard {
         let reference = chart::price_scale::reference_from(shown[0].close);
         if let Some((from, to)) = self
             .overlay_frame(candles, start, end, chart_type, reference)
-            .extent()
+            .extent(mode.is_logarithmic())
         {
             low = low.min(from);
             high = high.max(to);

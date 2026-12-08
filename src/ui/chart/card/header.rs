@@ -169,13 +169,23 @@ impl ChartCard {
                             .iter()
                             .map(|context| gap + dot_width + measure(ui, context, 12.0))
                             .collect();
-                        let delay = self.shown_delay(symbol, source).map(|delay| {
-                            let words = crate::model::labels::data_delay(delay);
+                        // A late price, or one of the user's series gone quiet, which has no
+                        // letter of its own and is always said in words.
+                        let delayed = self.shown_delay(symbol, source);
+                        let late = delayed.is_some() || self.shown_stale();
+                        let delay = late.then(|| {
+                            let words = delayed.map_or_else(
+                                || tr!("Stale").to_owned(),
+                                crate::model::labels::data_delay,
+                            );
+                            let word_width = gap + measure(ui, &words, 12.0);
                             let widths = DelayWidths {
-                                words: gap + measure(ui, &words, 12.0),
-                                badge: gap + crate::ui::kit::delay_badge_size(ui).x,
+                                words: word_width,
+                                badge: delayed.map_or(word_width, |_| {
+                                    gap + crate::ui::kit::delay_badge_size(ui).x
+                                }),
                             };
-                            (delay, words, widths)
+                            (delayed, words, widths)
                         });
                         let fit = fit_title(
                             title_max_width - name_width,
@@ -242,16 +252,19 @@ impl ChartCard {
                         header_buttons::star(ui, is_favorite, tip, watchlists, action);
                         ui.add_space(-STAR_TUCK);
                         match (fit.delay, delay) {
-                            (Some(DelayMark::Words), Some((_, words, _))) => {
+                            (Some(DelayMark::Badge), Some((Some(delayed), _, _))) => {
+                                crate::ui::kit::delay_badge(ui, delayed);
+                            }
+                            (Some(_), Some((delayed, words, _))) => {
                                 ui.label(
                                     egui::RichText::new(words)
                                         .size(12.0)
                                         .color(crate::ui::kit::Tone::Warning.text()),
                                 )
-                                .on_hover_text(tr!("Data is delayed"));
-                            }
-                            (Some(DelayMark::Badge), Some((delay, _, _))) => {
-                                crate::ui::kit::delay_badge(ui, delay);
+                                .on_hover_text(match delayed {
+                                    Some(_) => tr!("Data is delayed"),
+                                    None => tr!("No new data for longer than expected"),
+                                });
                             }
                             _ => {}
                         }

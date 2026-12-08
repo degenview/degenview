@@ -1684,6 +1684,10 @@ msgstr "Winkel"
 msgid "Another Mac deleted it. Everything on this Mac is still here."
 msgstr "Ein anderer Mac hat sie gelöscht. Auf diesem Mac ist noch alles vorhanden."
 
+#: src/model/pine/bundled/mod.rs
+msgid "Another market or your own series, below the chart with its own scale."
+msgstr "Ein anderer Markt oder deine eigene Reihe, unter dem Chart mit eigener Skala."
+
 #: src/ui/portfolio/sheets.rs
 msgid "Another portfolio already has this name"
 msgstr "Ein anderes Portfolio hat bereits diesen Namen"
@@ -5601,6 +5605,10 @@ msgstr "Wird gezeichnet, während der Preis Hochs durchbricht."
 msgid "Drawn while price is breaking lows."
 msgstr "Wird gezeichnet, während der Preis Tiefs durchbricht."
 
+#: src/model/pine/bundled/mod.rs
+msgid "Draws one symbol in a pane of its own: a market from any source or one of your own data series. A value appears on the bar it was known on and stands until the next one."
+msgstr "Zeichnet ein Symbol in einem eigenen Bereich: einen Markt aus beliebiger Quelle oder eine deiner eigenen Datenreihen. Ein Wert erscheint auf der Kerze, bei der er bekannt war, und gilt bis zum nächsten."
+
 #: src/ui/chart/settings/style.rs
 msgid "Draws one value of each bar. Scripts and indicators still read the real OHLC."
 msgstr "Zeichnet einen Wert je Balken. Skripte und Indikatoren lesen weiterhin die echten OHLC-Werte."
@@ -9470,6 +9478,10 @@ msgstr "Ins Secret verschieben"
 msgid "Move to Section"
 msgstr "In Abschnitt verschieben"
 
+#: src/ui/chart/card/overlay_card.rs
+msgid "Move to its own pane"
+msgstr "In eigenen Bereich verschieben"
+
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "Move up"
 msgstr "Nach oben"
@@ -10096,6 +10108,10 @@ msgstr "Keine Meldung passt zu den Filtern für Level, Datum und Suche."
 #: src/pine_studio/ai/panel.rs
 msgid "No model matches."
 msgstr "Kein Modell passt."
+
+#: src/ui/chart/card/header.rs
+msgid "No new data for longer than expected"
+msgstr "Länger als erwartet keine neuen Daten"
 
 #: src/ui/portfolio/asset_detail.rs
 msgid "No open position — the transactions below net to zero."
@@ -15188,6 +15204,10 @@ msgstr "Schwerter"
 #: src/ui/watchlist/sidebar/detail.rs src/ui/window/tab_link_menu/mod.rs
 msgid "Symbol"
 msgstr "Symbol"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Symbol in a Pane"
+msgstr "Symbol im eigenen Bereich"
 
 #: src/model/tab/title.rs
 msgid "Symbol only"

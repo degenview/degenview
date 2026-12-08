@@ -127,6 +127,10 @@ one.
   whole series after a rewrite. A script that read a rewritten series is run again from the start.
 - A script on the chart of the series needs nothing of its own: changed bars rerun it.
 
+**Stale.** A series that says how often it updates is marked "Stale" in its chart's header once its
+newest value is older than that allows, by the same rule the watchlist uses
+(`evaluate_freshness`). Not during a replay.
+
 Not covered: a requested series that had nothing at all when a script first ran fills in on live
 bars only, until the script is run again.
 

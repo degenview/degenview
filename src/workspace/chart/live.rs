@@ -19,6 +19,7 @@ impl ChartWorkspace {
         let shared = self.shared_timeframe;
         for chart in &mut self.charts {
             let timeframe = chart.timeframe_in(shared);
+            chart.mark_stale(crate::clock::now_ms());
             chart.receive_fetch(timeframe);
             chart.receive_older(timeframe);
             let cut = self.replay.cut_for(chart, shared);

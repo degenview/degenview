@@ -48,6 +48,13 @@ daily bar and a crypto 00:00 UTC day on the same date, and keeps a weekday-only 
 neighbour's weekend. A bar with no candle has no value: the line breaks, nothing is carried forward,
 the crosshair reads "—". Only the bars in view are aligned, so the cost follows the screen.
 
+The exception is a custom series of figures, ticks, trades or quotes
+(`DataSource::holds_last_value`): there a value stands until the next one, so the line is carried
+across bars without one (`align_standing`). Custom candle series break like any market.
+
+Zero and negative values are values. A chart-scale line still needs a positive first value to be
+rebased, and a logarithmic axis leaves what is at or below zero off the chart.
+
 **Scales.** Per overlay:
 
 * *Chart's scale* (default, TradingView's "Same % scale"): the overlay is rebased so its first value in
@@ -65,6 +72,12 @@ the crosshair reads "—". Only the bars in view are aligned, so the cost follow
 
 An overlay with no usable value in view, or a chart with no reference price, is not drawn (card:
 "No data in view").
+
+**Own pane.** "Move to its own pane" in a card row's menu replaces the overlay with the bundled
+"Symbol in a Pane" indicator (`builtin:symbol-pane`), with the market filled into its symbol input, as
+one undo step. The pane is an ordinary script pane: its own axis, resizing, collapsing, replay. It
+reads through `request.security` at the chart's timeframe, so a series with coarser candles than the
+chart needs its timeframe chosen in the indicator's settings. The overlay's colour does not follow.
 
 **Drawing.** Under the main series, over the grid and the Pine visuals behind the chart, clipped to the
 plot, one line per run of bars (lines break at gaps); a single isolated bar is a dot. Order is the list's

@@ -20,6 +20,7 @@ use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::overlay::OverlayList;
 use crate::model::portfolio::card::PortfolioCard;
 use crate::model::watchlist::WatchlistInstrument;
+use crate::model::watchlist::quote::{Freshness, evaluate_freshness};
 use crate::service::{self};
 use crate::ui::ReplayGap;
 use crate::ui::{ChartCard, SeriesLine};
@@ -540,6 +541,20 @@ impl Chart {
                 .is_some_and(ProviderError::is_unsupported_interval)
     }
 
+    /// Tells the card whether the user's series on it has gone quiet. A provider's market says
+    /// that through its fetches.
+    pub(super) fn mark_stale(&mut self, now_ms: i64) {
+        if !self.source.restates_history() {
+            self.chart.set_stale(false);
+            return;
+        }
+        let stale =
+            crate::service::custom::changes::known_ms(&self.symbol, now_ms).is_some_and(|known| {
+                evaluate_freshness((&self.symbol, self.source), known, now_ms) == Freshness::Stale
+            });
+        self.chart.set_stale(stale);
+    }
+
     /// Whether the user's series on the chart changed since it was last read.
     fn has_news(&self) -> bool {
         self.source.restates_history()
@@ -1006,6 +1021,27 @@ mod tests {
         chart.inbox = Some(receiver);
         chart.receive_fetch(Timeframe::HOUR_1);
         assert!(chart.candles.is_empty());
+    }
+
+    #[test]
+    fn a_series_gone_quiet_is_marked_and_no_longer_once_it_speaks() {
+        use degenview_data_core::{DataKind, Observation, SymbolCode, SymbolDefinition, Values};
+        use degenview_market::ports::series::SeriesLibrary;
+        let code = SymbolCode::parse("CHART_QUIET").unwrap();
+        let mut definition = SymbolDefinition::new(code.clone(), "test", DataKind::Ticks);
+        definition.stale_after_secs = Some(60);
+        crate::service::custom::add_for_test(definition);
+        let mut chart = Chart::blank(1, "CHART_QUIET", DataSource::Custom);
+        let tick = |at| Observation::at(at, Values::Tick { price: 1.0 });
+        let store = crate::service::custom::library().observations().unwrap();
+        store.write(&code, &[tick(1_000)]).unwrap();
+        chart.mark_stale(61_000);
+        assert!(!chart.chart.shown_stale());
+        chart.mark_stale(61_001);
+        assert!(chart.chart.shown_stale());
+        store.write(&code, &[tick(62_000)]).unwrap();
+        chart.mark_stale(62_000);
+        assert!(!chart.chart.shown_stale());
     }
 
     #[test]

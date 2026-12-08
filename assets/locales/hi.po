@@ -1553,6 +1553,10 @@ msgstr "वार्षिक रिपोर्ट"
 msgid "Another Mac deleted it. Everything on this Mac is still here."
 msgstr "इसे किसी दूसरे Mac ने डिलीट किया। इस Mac पर सब कुछ अब भी मौजूद है।"
 
+#: src/model/pine/bundled/mod.rs
+msgid "Another market or your own series, below the chart with its own scale."
+msgstr "कोई दूसरा बाज़ार या आपकी अपनी सीरीज़, चार्ट के नीचे अपने पैमाने के साथ।"
+
 #: src/ui/portfolio/sheets.rs
 msgid "Another portfolio already has this name"
 msgstr "यह नाम किसी और पोर्टफ़ोलियो का है"
@@ -5763,6 +5767,10 @@ msgstr "कीमत के हाई तोड़ने के दौरान 
 #: src/ui/chart/settings/style.rs
 msgid "Drawn while price is breaking lows."
 msgstr "कीमत के लो तोड़ने के दौरान बनाई जाती है।"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Draws one symbol in a pane of its own: a market from any source or one of your own data series. A value appears on the bar it was known on and stands until the next one."
+msgstr "एक सिंबल को अपने अलग पैन में दिखाता है: किसी भी स्रोत का बाज़ार या आपकी अपनी डेटा सीरीज़। मान उस बार पर दिखता है जब वह ज्ञात हुआ और अगले मान तक बना रहता है।"
 
 #: src/ui/chart/settings/style.rs
 msgid "Draws one value of each bar. Scripts and indicators still read the real OHLC."
@@ -10113,6 +10121,10 @@ msgstr "सीक्रेट में ले जाएँ"
 msgid "Move to Section"
 msgstr "सेक्शन में ले जाएँ"
 
+#: src/ui/chart/card/overlay_card.rs
+msgid "Move to its own pane"
+msgstr "अलग पैन में ले जाएँ"
+
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "Move up"
 msgstr "ऊपर ले जाएँ"
@@ -10796,6 +10808,10 @@ msgstr "कोई भी संदेश स्तर, तारीख और �
 #: src/pine_studio/ai/panel.rs
 msgid "No model matches."
 msgstr "कोई मॉडल मेल नहीं खाता।"
+
+#: src/ui/chart/card/header.rs
+msgid "No new data for longer than expected"
+msgstr "अपेक्षा से अधिक समय से नया डेटा नहीं"
 
 #: src/ui/portfolio/asset_detail.rs
 msgid "No open position — the transactions below net to zero."
@@ -16339,6 +16355,10 @@ msgstr "तलवारें"
 #: src/ui/watchlist/rows.rs src/ui/window/tab_link_menu/mod.rs
 msgid "Symbol"
 msgstr "सिंबल"
+
+#: src/model/pine/bundled/mod.rs
+msgid "Symbol in a Pane"
+msgstr "पैन में सिंबल"
 
 #: src/model/tab/title.rs
 msgid "Symbol only"

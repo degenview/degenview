@@ -266,6 +266,7 @@ impl SymbolDefinition {
             has_volume: self.has_volume
                 && matches!(self.kind, DataKind::Candles | DataKind::Trades),
             stale_after_secs: self.stale_after_secs(),
+            holds_value: self.kind != DataKind::Candles,
         }
     }
 

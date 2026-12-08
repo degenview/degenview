@@ -179,6 +179,12 @@ impl DataSource {
         self == Self::Custom
     }
 
+    /// Whether a value of `symbol` stands until the next one, so that a line of it is carried
+    /// across the bars that have none.
+    pub fn holds_last_value(self, symbol: &str) -> bool {
+        self == Self::Custom && custom::find(symbol).is_some_and(|market| market.holds_value)
+    }
+
     /// Whether this source's markets are currency pairs and the metals and index CFDs quoted beside
     /// them, which trade from Sunday evening to Friday evening.
     pub fn is_forex(self) -> bool {
