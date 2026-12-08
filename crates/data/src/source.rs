@@ -102,21 +102,23 @@ impl Connector {
         }
     }
 
+    /// Whether reading it takes a secret, which the host keeps apart from the definition.
+    pub fn needs_secret(&self) -> bool {
+        match self {
+            Self::File { .. } => false,
+            Self::Rest { request, .. } => request.auth.needs_secret(),
+            Self::Stream { stream, .. } => stream.auth.needs_secret(),
+        }
+    }
+
     /// The server a source's secret is for, where it takes one.
     pub fn secret_origin(&self) -> Option<String> {
-        match self {
-            Self::File { .. } => None,
-            Self::Rest { request, .. } => request
-                .auth
-                .needs_secret()
-                .then(|| request.origin())
-                .flatten(),
-            Self::Stream { stream, .. } => stream
-                .auth
-                .needs_secret()
-                .then(|| stream.origin())
-                .flatten(),
-        }
+        let origin = match self {
+            Self::File { .. } => return None,
+            Self::Rest { request, .. } => request.origin(),
+            Self::Stream { stream, .. } => stream.origin(),
+        };
+        origin.filter(|_| self.needs_secret())
     }
 }
 

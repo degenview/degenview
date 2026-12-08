@@ -1,7 +1,9 @@
 use super::*;
 use degenview_data::decode::Format;
 use degenview_data::mapping::{Mapping, ValueColumns};
+use degenview_data::rest::{Auth, RestSettings};
 use degenview_data::source::Connector;
+use degenview_data::stream::StreamSettings;
 use degenview_data_core::DataKind;
 
 fn source(id: &str) -> SourceDefinition {
@@ -52,4 +54,47 @@ fn a_code_belongs_to_one_source_and_goes_with_it() {
     assert_eq!(codes(&store.data_series()), ["AA"]);
     assert_eq!(changed.dropped, [SymbolCode::parse("BB").unwrap()]);
     assert_eq!(store.data_sources(), [source("two")]);
+}
+
+#[test]
+fn a_removed_source_takes_its_secret_with_it_whatever_kind_it_is() {
+    let request = RestSettings {
+        url: "https://api.test/x".to_owned(),
+        auth: Auth::Bearer,
+        ..RestSettings::default()
+    };
+    let stream = StreamSettings {
+        url: "wss://api.test/x".to_owned(),
+        auth: Auth::Bearer,
+        ..StreamSettings::default()
+    };
+    let format = Format::Ndjson;
+    for (id, connector) in [
+        (
+            "catalog-web",
+            Connector::Rest {
+                request,
+                format: format.clone(),
+            },
+        ),
+        (
+            "catalog-stream",
+            Connector::Stream {
+                stream,
+                format: format.clone(),
+            },
+        ),
+    ] {
+        let store = Store::open_in_memory().unwrap();
+        let origin = connector.secret_origin().unwrap();
+        let held = SourceDefinition {
+            connector,
+            ..source(id)
+        };
+        let _ = save(&store, held, vec![series("AA")]).unwrap();
+        let secrets = DataSecrets::shared();
+        secrets.save(id, &origin, "k3y-k3y").unwrap();
+        let _ = remove(&store, id).unwrap();
+        assert_eq!(secrets.read(id, &origin), None, "{id}");
+    }
 }

@@ -4,7 +4,7 @@
 use crate::service::keychain::data_secrets::DataSecrets;
 use crate::service::webhook::delivery::SecretStoreError;
 use crate::store::Store;
-use degenview_data::source::{Connector, SourceDefinition};
+use degenview_data::source::SourceDefinition;
 use degenview_data_core::{DefinitionError, StoreError, SymbolCode, SymbolDefinition};
 use degenview_market::ports::series::SeriesLibrary;
 use std::collections::BTreeSet;
@@ -96,10 +96,9 @@ pub fn save(
 /// Removes the source, its secret, its series and everything they hold.
 pub fn remove(store: &Store, id: &str) -> Result<Changed, CatalogError> {
     let mut sources = store.data_sources();
-    let secret = sources.iter().any(|source| {
-        source.id == id
-            && matches!(&source.connector, Connector::Rest { request, .. } if request.auth.needs_secret())
-    });
+    let secret = sources
+        .iter()
+        .any(|source| source.id == id && source.connector.needs_secret());
     if secret {
         DataSecrets::shared().remove(id)?;
     }
