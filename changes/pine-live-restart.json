@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 6,
+    "text": {
+      "en": "A Pine indicator or strategy on a live chart no longer starts over at each new bar when the data source finishes the previous bar a moment late (seen on stocks from Yahoo): what it kept and drew on live bars stays.",
+      "de": "Ein Pine-Indikator oder eine Strategie auf einem Live-Chart beginnt nicht mehr bei jedem neuen Balken von vorn, wenn die Datenquelle den vorherigen Balken etwas später abschließt (bei Aktien von Yahoo beobachtet): Was auf Live-Balken gespeichert und gezeichnet wurde, bleibt erhalten.",
+      "es": "Un indicador o una estrategia de Pine en un gráfico en vivo ya no vuelve a empezar en cada barra nueva cuando la fuente de datos completa la barra anterior un momento después (visto en acciones de Yahoo): lo que guardó y dibujó en las barras en vivo se conserva.",
+      "ru": "Индикатор или стратегия Pine на живом графике больше не запускаются заново на каждом новом баре, когда источник данных дописывает предыдущий бар с небольшой задержкой (замечено на акциях из Yahoo): то, что было сохранено и нарисовано на живых барах, остаётся.",
+      "zh": "当数据源稍晚才补齐上一根 K 线时（在 Yahoo 的股票上出现过），实时图表上的 Pine 指标或策略不再在每根新 K 线处从头运行：在实时 K 线上保存和绘制的内容会保留。"
+    }
+  }
+]

@@ -287,6 +287,7 @@ impl ChartCard {
         &mut self,
         ctx: &egui::Context,
         series: Series,
+        settle_delay_ms: Option<i64>,
         bars: &[Kline],
     ) -> Vec<frame::Placed> {
         let chart = ChartFrame {
@@ -299,6 +300,7 @@ impl ChartCard {
                 ChartTheme::DARK
             },
             visible_range: self.visible_open_range(bars),
+            settle_delay_ms,
         };
         let outputs = self.pine.update(ctx, &chart, &self.instances);
         let mut outputs = self.with_empty_panes(outputs);
