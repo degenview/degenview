@@ -22,7 +22,7 @@
 ## Adding a tool
 
 In its domain (`chart`, `alert`, `pine`, `paper`, `portfolio`, `market` for watchlists, `replay`,
-`snapshot`):
+`snapshot`, `data`):
 
 1. Name and permission: a `const` with the domain's other names (`mcp/tools.rs` or
    `mcp/<domain>/tools.rs`), its arm in `tools::required_permission` (a new `Permission` if no
@@ -37,7 +37,8 @@ In its domain (`chart`, `alert`, `pine`, `paper`, `portfolio`, `market` for watc
 5. Results: a field that takes a closed set of words (a status, a kind) is an enum
    (`wire_words!` in `mcp::types`, snake_case), never a `String` set from a literal.
 
-Both matches are exhaustive, so a missing step does not compile. `app/mcp.rs` and
+Both matches are exhaustive, so a missing step does not compile. So is `McpCommand::shown_chart`:
+say whether the answer can carry a chart's values (see below). `app/mcp.rs` and
 `mcp/bridge.rs` change only for a new domain: an `McpCommand` variant (and its `from_domain!`
 entry and `McpCommand::domain` arm), its arms in the app's `run_mcp_command` and
 `confirmation_summary`, and its router in `DegenViewMcp::new`.
@@ -146,6 +147,9 @@ entry and `McpCommand::domain` arm), its arms in the app's `run_mcp_command` and
   `PaperHost::{submit,modify,cancel,close_position}`, `tradable_account` checked first (another
   Mac's account is never changed over MCP), each new write behind its own off-by-default permission.
   A paper `request_id` is bound to its order (another order under it: `CONFLICT`).
+- The user's own data (`CUSTOM:`) needs `data_sources.read` from **every** tool that would show
+  its values, whatever else the client may do: [Custom data](../custom-data.md#mcp). A tool that
+  reaches values by another route than `source`, a chart or a watchlist quote adds its own check.
 - Write tools never return data behind a read grant the caller lacks: paper writes drop the account
   without `paper.read` (re-checked after the write). Anything waited on is re-checked afterwards for
   every permission covering the final payload.

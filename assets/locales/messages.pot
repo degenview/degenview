@@ -1130,6 +1130,10 @@ msgstr ""
 msgid "Add transactions, or import a CSV or CoinMarketCap export."
 msgstr ""
 
+#: src/model/mcp/operation.rs
+msgid "Add values to your own data"
+msgstr ""
+
 #: src/ui/drawing/layer/menu.rs
 msgid "Add vertex here"
 msgstr ""
@@ -1458,6 +1462,10 @@ msgid "Allow “{client}” to add an indicator to a chart?"
 msgstr ""
 
 #: src/model/mcp/operation.rs
+msgid "Allow “{client}” to add values to your own data?"
+msgstr ""
+
+#: src/model/mcp/operation.rs
 msgid "Allow “{client}” to apply a script to a chart?"
 msgstr ""
 
@@ -1533,6 +1541,14 @@ msgstr ""
 
 #: src/model/mcp/operation.rs
 msgid "Allow “{client}” to place a paper order?"
+msgstr ""
+
+#: src/model/mcp/operation.rs
+msgid "Allow “{client}” to read a data source again?"
+msgstr ""
+
+#: src/model/mcp/operation.rs
+msgid "Allow “{client}” to register a symbol of your own data?"
 msgstr ""
 
 #: src/model/mcp/operation.rs
@@ -14536,6 +14552,10 @@ msgstr ""
 msgid "Read & write"
 msgstr ""
 
+#: src/model/mcp/operation.rs
+msgid "Read a data source again"
+msgstr ""
+
 #: src/pine_studio/ai/tools.rs
 msgid "Read lines {start}–{end}"
 msgstr ""
@@ -14749,6 +14769,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/detail.rs
 msgid "Refused requests"
+msgstr ""
+
+#: src/model/mcp/operation.rs
+msgid "Register a symbol of your own data"
 msgstr ""
 
 #: src/ui/settings/window.rs

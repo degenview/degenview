@@ -20,7 +20,7 @@ use crate::ui::pine::settings_popover::{self, PineSettingsPopover};
 use crate::ui::{self};
 use crate::workspace::WorkspaceAction;
 use crate::workspace::pine::setup::AddOutcome;
-use degenview_market_core::{InstrumentId, Timeframe};
+use degenview_market_core::{DataSource, InstrumentId, Timeframe};
 use eframe::egui;
 
 /// The focused chart's identity, read by the Pine integration (alert subscription + tick loop).
@@ -130,6 +130,22 @@ impl ChartWorkspace {
                 })
                 .collect(),
         )
+    }
+
+    /// Whether anything a chart shows is the user's own data: its market, a market compared on
+    /// it, or a series one of its scripts asked for. False for a chart that does not exist.
+    pub fn shows_own_data(&self, chart_id: u64) -> bool {
+        self.charts
+            .iter()
+            .find(|chart| chart.id == chart_id)
+            .is_some_and(|chart| {
+                chart.source == DataSource::Custom
+                    || chart
+                        .overlays
+                        .iter()
+                        .any(|overlay| overlay.instrument.source == DataSource::Custom)
+                    || chart.chart.pine_reads_own_data()
+            })
     }
 
     /// Applies a built-in indicator to a chart, as the chart's indicator menu does: it is drawn
@@ -1222,5 +1238,21 @@ mod tests {
         assert_eq!(order(&workspace), [first, second]);
         workspace.undo(&ctx);
         assert!(workspace.charts[0].chart.pine_instances()[0].visible);
+    }
+
+    #[test]
+    fn a_chart_shows_own_data_through_its_market_or_a_compared_one() {
+        let mut workspace = empty_workspace(1);
+        let ctx = eframe::egui::Context::default();
+        let bitcoin = InstrumentId::new(DataSource::Binance, "BTCUSDT");
+        let sales = InstrumentId::new(DataSource::Custom, "SALES");
+        let chart = workspace.add_chart_for(&bitcoin, &ctx).chart_id;
+        let own = workspace.add_chart_for(&sales, &ctx).chart_id;
+
+        assert!(!workspace.shows_own_data(chart));
+        assert!(workspace.shows_own_data(own));
+        assert!(!workspace.shows_own_data(99));
+        workspace.add_overlay(chart, sales, None).expect("compared");
+        assert!(workspace.shows_own_data(chart));
     }
 }

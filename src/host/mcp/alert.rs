@@ -2,6 +2,7 @@ use super::chart::source_slug;
 use crate::clock::now_ms;
 use crate::host::alert::AlertHost;
 use crate::host::mcp::confirmation;
+use crate::mcp::alert::tools::LEVEL_RULE;
 use crate::mcp::alert::{AlertCommand, AlertCommandOutcome, AlertUpdate, NewAlert};
 use crate::mcp::bridge::{McpError, McpReply};
 use crate::mcp::confirm::Summary;
@@ -376,9 +377,9 @@ pub fn plan_create_alert(
     draft.frequency = request.frequency;
     draft.note = request.note.clone();
     feed(&mut draft, book, rates);
-    let alert = draft.result(now_ms).ok_or_else(|| {
-        McpError::InvalidArgument("target_price must be a positive number".into())
-    })?;
+    let alert = draft
+        .result(now_ms)
+        .ok_or_else(|| McpError::InvalidArgument(LEVEL_RULE.into()))?;
     if let Some(existing) = host.find_identical(&alert) {
         return Ok(CreatePlan::Existing(Box::new(info_for(host, existing))));
     }
@@ -472,9 +473,9 @@ pub fn plan_update_alert(
         draft.note = note.clone();
     }
     feed(&mut draft, book, rates);
-    let mut alert = draft.result(now_ms).ok_or_else(|| {
-        McpError::InvalidArgument("target_price must be a positive number".into())
-    })?;
+    let mut alert = draft
+        .result(now_ms)
+        .ok_or_else(|| McpError::InvalidArgument(LEVEL_RULE.into()))?;
     let settings_changed = alert.condition != existing.condition
         || alert.unit != existing.unit
         || alert.frequency != existing.frequency;

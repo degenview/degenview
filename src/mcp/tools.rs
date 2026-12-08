@@ -10,6 +10,10 @@
 use crate::mcp::audit::{AuditGuard, outcome_of};
 use crate::mcp::bridge::{BridgeClient, McpError};
 use crate::mcp::chart::control::{REMOVE_CHART, SET_CHART_TYPE, SET_TIMEFRAME};
+use crate::mcp::data::tools::{
+    ADD_DATA_OBSERVATIONS, GET_DATA_DIAGNOSTICS, GET_DATA_OBSERVATIONS, LIST_DATA_SOURCES,
+    LIST_DATA_SYMBOLS, READ_DATA_SOURCE, REGISTER_DATA_SYMBOL,
+};
 use crate::mcp::indicator::tools::{GET_INDICATOR_VALUES, REMOVE_INDICATOR};
 use crate::mcp::market::tools::{
     CREATE_WATCHLIST, DELETE_WATCHLIST, GET_MARKET_CANDLES, GET_QUOTES, GET_WATCHLIST,
@@ -122,6 +126,12 @@ pub fn required_permission(tool: &str) -> Option<Permission> {
         LIST_WATCHLISTS | GET_WATCHLIST => Some(Permission::WatchlistsRead),
         CREATE_WATCHLIST | UPDATE_WATCHLIST => Some(Permission::WatchlistsWrite),
         DELETE_WATCHLIST => Some(Permission::WatchlistsDelete),
+        LIST_DATA_SOURCES | LIST_DATA_SYMBOLS | GET_DATA_OBSERVATIONS | GET_DATA_DIAGNOSTICS => {
+            Some(Permission::DataSourcesRead)
+        }
+        REGISTER_DATA_SYMBOL => Some(Permission::DataSourcesSymbolsWrite),
+        ADD_DATA_OBSERVATIONS => Some(Permission::DataSourcesIngest),
+        READ_DATA_SOURCE => Some(Permission::DataSourcesSync),
         _ => None,
     }
 }
@@ -148,6 +158,8 @@ pub enum McpSource {
     Yahoo,
     Oanda,
     Biquote,
+    /// The user's own data. Needs the data_sources.read permission as well.
+    Custom,
 }
 
 impl McpSource {
@@ -170,6 +182,7 @@ impl McpSource {
             Self::Yahoo => DataSource::Yahoo,
             Self::Oanda => DataSource::Oanda,
             Self::Biquote => DataSource::Biquote,
+            Self::Custom => DataSource::Custom,
         }
     }
 }
@@ -308,7 +321,8 @@ impl DegenViewMcp {
                 + Self::paper_router()
                 + Self::portfolio_router()
                 + Self::replay_router()
-                + Self::snapshot_router(),
+                + Self::snapshot_router()
+                + Self::data_router(),
         }
     }
 
@@ -376,6 +390,18 @@ impl DegenViewMcp {
             )))
             .into());
         }
+        // The user's own data needs its own permission, whichever tool names it. Calls that reach
+        // it without naming it are checked where they run (`host::mcp::own_data`).
+        if names_own_data(request.arguments.as_ref())
+            && !client
+                .is_some_and(|client| self.shared.allows(&client.id, Permission::DataSourcesRead))
+        {
+            return Ok(failure(&McpError::PermissionDenied(format!(
+                "The custom source needs the {} permission as well",
+                Permission::DataSourcesRead.id()
+            )))
+            .into());
+        }
         // The call stops when the client hangs up (rmcp cancels `context.ct`, but leaves the
         // handler running) or sends `notifications/cancelled` for it. Stateless mode serves that
         // notification as a separate POST, so `honour_cancellations` reads it and cancels the
@@ -398,6 +424,26 @@ impl DegenViewMcp {
             () = cancelled.cancelled() => Err(Stop::Cancelled),
         }
     }
+}
+
+/// Whether a call's arguments name the `custom` source anywhere: as a `source`, or among the
+/// `sources` of a search.
+fn names_own_data(arguments: Option<&JsonObject>) -> bool {
+    fn is_custom(value: &Value) -> bool {
+        value
+            .as_str()
+            .is_some_and(|word| word.eq_ignore_ascii_case("custom"))
+    }
+    fn walk(object: &JsonObject) -> bool {
+        object.iter().any(|(key, value)| match value {
+            Value::Object(inner) => walk(inner),
+            Value::Array(items) => items.iter().any(|item| {
+                (key == "sources" && is_custom(item)) || item.as_object().is_some_and(walk)
+            }),
+            _ => key == "source" && is_custom(value),
+        })
+    }
+    arguments.is_some_and(walk)
 }
 
 /// [`api_keys::alpaca_configured`](crate::service::keychain::api_keys::alpaca_configured), asked
@@ -451,7 +497,7 @@ fn with_standard_formats(mut tool: Tool) -> Tool {
 #[tool_handler(
     router = self.tool_router,
     name = "DegenView",
-    instructions = "Inspect and change DegenView, a market dashboard, within what this credential is allowed. Charts: list workspaces first, then list or add charts and built-in indicators by workspace_id; read candles and indicator values (RSI, EMA, Bollinger, trend flips), add or remove built-in indicators, change a workspace's timeframe and a chart's type, control a workspace's replay, take a picture of a chart, remove charts, and add, edit or delete drawings. Pine scripts: list, read, compile and edit scripts (an edit is a draft until saved, and every edit needs the revision you last read), and apply a saved script to a chart. Price alerts: list, create, edit, pause and delete. Markets: search the providers for symbols, read quotes, and read candles of any market. Watchlists: list and read them (optionally with quotes), create, edit and delete. Paper trading (simulated money): read accounts, positions, orders, fills and closed trades; place, change and cancel orders and close positions with their own permissions. Some changes wait for the user's approval in DegenView: deleting alerts, charts, drawings, watchlists or script instances, saving over a script, and paper orders, changes and closes. Such a call answers CONFIRMATION_REQUIRED (with a confirmation_id and what it would do) and changes nothing; ask the user to approve it, then repeat the exact same call. CONFIRMATION_DENIED means the user said no: do not repeat it unless they ask. Only the tools this credential may use are listed."
+    instructions = "Inspect and change DegenView, a market dashboard, within what this credential is allowed. Charts: list workspaces first, then list or add charts and built-in indicators by workspace_id; read candles and indicator values (RSI, EMA, Bollinger, trend flips), add or remove built-in indicators, change a workspace's timeframe and a chart's type, control a workspace's replay, take a picture of a chart, remove charts, and add, edit or delete drawings. Pine scripts: list, read, compile and edit scripts (an edit is a draft until saved, and every edit needs the revision you last read), and apply a saved script to a chart. Price alerts: list, create, edit, pause and delete. Markets: search the providers for symbols, read quotes, and read candles of any market. Watchlists: list and read them (optionally with quotes), create, edit and delete. Paper trading (simulated money): read accounts, positions, orders, fills and closed trades; place, change and cancel orders and close positions with their own permissions. The user's own data (`CUSTOM:` symbols, source `custom`) is listed and read with data_sources.read, which every tool that would show its values needs as well; programs' push sources also take symbols and values, each with its own permission. Some changes wait for the user's approval in DegenView: deleting alerts, charts, drawings, watchlists or script instances, saving over a script, and paper orders, changes and closes. Such a call answers CONFIRMATION_REQUIRED (with a confirmation_id and what it would do) and changes nothing; ask the user to approve it, then repeat the exact same call. CONFIRMATION_DENIED means the user said no: do not repeat it unless they ask. Only the tools this credential may use are listed."
 )]
 impl ServerHandler for DegenViewMcp {
     async fn call_tool(

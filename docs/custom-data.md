@@ -89,7 +89,7 @@ A series is the market `CUSTOM:CODE` (`CUSTOM:CODE.FIELD` for one field) of `Dat
   day", which a daily figure has one point of.
 - **Where it is kept.** Descriptions in the settings database (`data_series` and `data_source`,
   local only), observations in `custom-data.sqlite`. None of it is synced.
-- **Not yet offered to MCP clients.** No tool searches or quotes `custom` by source.
+- **MCP clients** reach it only with `data_sources.read`: see [MCP](#mcp).
 
 ## Files
 
@@ -308,6 +308,34 @@ a script, on a chart and in an alert.
   the watched files, web APIs and databases that feed active alerts (`service::custom::away`). The app holds a shared lock
   on `app_open.lock` while it runs. macOS may ask before the service reads a folder such as
   Downloads.
+
+## MCP
+
+Four permissions, all off: `data_sources.read`, `.symbols.write`, `.ingest`, `.sync`. Code in
+`mcp/data/` (reads, on a worker) and `host/mcp/data.rs` (changes, on the app thread).
+
+**Reading is one permission over every tool**, not only the data tools. Names, codes and levels the
+user typed stay visible; a value of own data does not:
+
+| Path to a value | Where it is refused |
+| --- | --- |
+| A call naming `source: custom` (search, quotes, candles, add chart, alert, watchlist) | `mcp::tools::names_own_data`, before the call starts |
+| A search naming no source | `custom` is left out of what is searched |
+| A chart's candles, readings, session statistics, drawings, scripts, picture | `host::mcp::own_data::check`, from `McpCommand::shown_chart` |
+| `include_quotes` on a watchlist | the quote of an own market is left out |
+| A percent alert's reference and target | `host::mcp::own_data::redact` |
+
+A chart "shows own data" when its market is `custom`, a compared market is, or a script on it asked
+for one (`SeriesHold::read_own_data`, set when asked and kept by the runs that follow). A new MCP
+command answers `shown_chart` itself; the matches have no wildcard.
+
+**Data tools:** `list_data_sources`, `list_data_symbols`, `get_data_observations`,
+`get_data_diagnostics` (read); `register_data_symbol`, `add_data_observations` (500 a call);
+`read_data_source`. Changes run the push API's own rules, so a client gets no more than a program
+holding the source's token: push sources only, registering only where the source allows it. No
+tool creates or edits a connection or removes anything. A source is described by a file's name or a
+server (scheme, host, port), never a path, an address's rest, a user or a secret. Changes by a
+client with remote access wait for the user's approval, like every MCP change.
 
 ## Settings ▸ Data Sources
 

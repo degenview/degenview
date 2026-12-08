@@ -7,6 +7,7 @@
 use crate::clock::now_ms;
 use crate::i18n::tr;
 use crate::mcp::audit::AuditQueue;
+use crate::mcp::data::{AppData, DataWorld};
 use crate::mcp::transport::cancel::CallRegistry;
 use crate::mcp::transport::limits::{RateLimiter, RateLimits};
 use crate::model::mcp::{McpClient, Peer, Permission, PermissionSet};
@@ -157,6 +158,7 @@ pub struct McpShared {
     candle_jobs: Arc<tokio::sync::Semaphore>,
     candle_fetch: RwLock<CandleFetch>,
     market_search: RwLock<MarketSearch>,
+    data: RwLock<Arc<dyn DataWorld>>,
     quotes: RwLock<Option<QuoteAccess>>,
     next_quote_owner: AtomicU64,
 }
@@ -184,6 +186,7 @@ impl McpShared {
             market_search: RwLock::new(Arc::new(|source, query| {
                 crate::service::search(source, query)
             })),
+            data: RwLock::new(Arc::new(AppData)),
             quotes: RwLock::new(None),
             next_quote_owner: AtomicU64::new(QUOTE_OWNER_BASE),
         })
@@ -412,6 +415,17 @@ impl McpShared {
     #[cfg(test)]
     pub fn set_market_search(&self, search: MarketSearch) {
         *write(&self.market_search) = search;
+    }
+
+    /// The user's own data as the data tools see it.
+    pub fn data(&self) -> Arc<dyn DataWorld> {
+        read(&self.data).clone()
+    }
+
+    /// Points the data tools somewhere else (tests keep their series in memory).
+    #[cfg(test)]
+    pub fn set_data(&self, data: Arc<dyn DataWorld>) {
+        *write(&self.data) = data;
     }
 
     /// Hands the server the app's quote feed. Until then (and in tests that never do) quotes

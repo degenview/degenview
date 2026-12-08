@@ -14,6 +14,8 @@ pub use journal::Tally;
 use crate::service::custom::supervisor;
 use crate::store::{SharedStore, Store};
 use backend::{Access, AppBackend};
+use degenview_data::push::ApiError;
+use degenview_data_core::{ConnectionState, SourceStatus, SymbolDefinition};
 use degenview_market_core::lock::lock;
 use journal::Journal;
 use server::Server;
@@ -111,6 +113,43 @@ pub fn state() -> ListenState {
             error: error.clone(),
         },
         (None, None) => ListenState::Off,
+    }
+}
+
+/// Where a push source stands: nothing is read, so its state is the listener's and its data is
+/// what arrived. Returns the listener's state, whose failure the caller words.
+pub fn push_status(
+    enabled: bool,
+    status: &mut SourceStatus,
+    received_ms: Option<i64>,
+) -> ListenState {
+    status.last_success_ms = received_ms;
+    status.last_data_ms = received_ms;
+    let listening = state();
+    if enabled {
+        (status.state, status.detail) = match &listening {
+            ListenState::Listening { .. } => (ConnectionState::Connected, None),
+            ListenState::Off => (ConnectionState::Connecting, None),
+            ListenState::Failed { error, .. } => (ConnectionState::Error, Some(error.clone())),
+        };
+    }
+    listening
+}
+
+/// Keeps `definition` as a series of the source `id`, new or changed, and takes it into use. For
+/// a sender other than the server, which has checked it as the server checks its own.
+pub fn keep_series(store: &Store, id: &str, definition: SymbolDefinition) -> Result<(), ApiError> {
+    backend::keep(store, id, backend::registered(definition))?
+        .activate()
+        .map_err(backend::refused)
+}
+
+/// Notes what became of a source's request from a sender other than the server.
+pub fn record(source: &str, outcome: Result<u64, &ApiError>) {
+    let journal = lock(&LISTENER).journal.clone();
+    match outcome {
+        Ok(observations) => journal.accepted(source, observations),
+        Err(error) => journal.refused(source, error),
     }
 }
 

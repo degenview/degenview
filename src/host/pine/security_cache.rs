@@ -183,6 +183,9 @@ struct Holding {
     asked: HashMap<SecurityKey, Arc<Entry>>,
     /// What was read before it, by this run or the one it replaces, until [`SeriesHold::settle`].
     inherited: Vec<Arc<Entry>>,
+    /// The run, or one it replaces, asked for a series of the user's own data. It stays set: what
+    /// such a run drew or counted may carry those values.
+    read_own: bool,
 }
 
 impl SeriesHold {
@@ -198,7 +201,9 @@ impl SeriesHold {
     /// The run starts over: what it asked for is kept, but no longer counts as read.
     pub fn retire(&self) {
         let mut holding = lock(&self.0);
-        let Holding { asked, inherited } = &mut *holding;
+        let Holding {
+            asked, inherited, ..
+        } = &mut *holding;
         for (_, entry) in asked.drain() {
             if !inherited.iter().any(|held| Arc::ptr_eq(held, &entry)) {
                 inherited.push(entry);
@@ -215,6 +220,16 @@ impl SeriesHold {
                 version_of(key).is_some_and(|now| now.restated != held.restated)
             })
         })
+    }
+
+    /// The run asks for a series of the user's own data.
+    pub(super) fn note_own_data(&self) {
+        lock(&self.0).read_own = true;
+    }
+
+    /// Whether what the run computed may carry the user's own data.
+    pub fn read_own_data(&self) -> bool {
+        lock(&self.0).read_own
     }
 
     /// The run has asked for what it reads: lets go of the rest.

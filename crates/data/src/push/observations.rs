@@ -6,7 +6,7 @@ use crate::time::{TimeFormat, TimeReader};
 use degenview_data_core::{
     Availability, DataKind, FieldName, Observation, SymbolDefinition, Values,
 };
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 /// A number of milliseconds smaller than this is 1973 or earlier: a time in seconds, most likely.
 const SMALLEST_MILLIS: i64 = 100_000_000_000;
@@ -30,6 +30,45 @@ pub(super) fn time(value: &Value, series: &SymbolDefinition) -> Result<i64, Stri
             .map_err(|error| error.to_string()),
         _ => Err("a time is a number of milliseconds or an ISO 8601 text".to_owned()),
     }
+}
+
+/// An observation in the words [`parse`] takes, with the times in milliseconds: `received` is
+/// added, and `published` where it differs from `time`.
+pub fn describe_observation(observation: &Observation) -> Value {
+    let mut record = match &observation.values {
+        Values::Bar {
+            open,
+            high,
+            low,
+            close,
+            volume,
+        } => json!({
+            "open": open, "high": high, "low": low, "close": close, "volume": volume,
+        }),
+        Values::Trade { price, size } => json!({ "price": price, "size": size }),
+        Values::Tick { price } => json!({ "price": price }),
+        Values::Quote {
+            bid,
+            ask,
+            bid_size,
+            ask_size,
+        } => json!({ "bid": bid, "ask": ask, "bid_size": bid_size, "ask_size": ask_size }),
+        Values::Fields(fields) => json!({
+            "values": fields
+                .iter()
+                .map(|(name, value)| (name.to_string(), Value::from(*value)))
+                .collect::<Map<_, _>>(),
+        }),
+    };
+    record["time"] = observation.event_ms.into();
+    record["received"] = observation.ingested_ms.into();
+    if observation.available_ms != observation.event_ms {
+        record["published"] = observation.available_ms.into();
+    }
+    if !observation.key.is_empty() {
+        record["key"] = observation.key.as_str().into();
+    }
+    record
 }
 
 /// The observations of a body: the list under `observations`, or the body itself as one.

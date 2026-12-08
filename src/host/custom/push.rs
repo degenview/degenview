@@ -9,7 +9,7 @@ use crate::store::Store;
 use crate::ui::settings::data_sources::{PushRow, PushSheet};
 use degenview_data::mapping::Mapping;
 use degenview_data::source::{Connector, SourceDefinition};
-use degenview_data_core::{ConnectionState, SourceStatus};
+use degenview_data_core::SourceStatus;
 use std::collections::BTreeMap;
 
 pub(super) fn blank(store: &Store) -> PushSheet {
@@ -132,22 +132,15 @@ pub(super) fn row(
     if !matches!(source.connector, Connector::Push { .. }) {
         return None;
     }
-    status.last_success_ms = received_ms;
-    status.last_data_ms = received_ms;
-    let listening = ingest::state();
-    if source.enabled {
-        (status.state, status.detail) = match &listening {
-            ListenState::Listening { .. } => (ConnectionState::Connected, None),
-            ListenState::Off => (ConnectionState::Connecting, None),
-            ListenState::Failed { port, error } => (
-                ConnectionState::Error,
-                Some(tr!(
-                    "Port {port} could not be opened: {error}",
-                    port = port,
-                    error = error
-                )),
-            ),
-        };
+    let listening = ingest::push_status(source.enabled, status, received_ms);
+    if let ListenState::Failed { port, error } = &listening
+        && source.enabled
+    {
+        status.detail = Some(tr!(
+            "Port {port} could not be opened: {error}",
+            port = port,
+            error = error
+        ));
     }
     Some(PushRow {
         port: match listening {

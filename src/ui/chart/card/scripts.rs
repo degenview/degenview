@@ -151,6 +151,11 @@ impl ChartCard {
         }
     }
 
+    /// Whether a script on this card reads the user's own data.
+    pub fn pine_reads_own_data(&self) -> bool {
+        self.pine.read_own_data()
+    }
+
     /// What the user can restyle in an instance's output, as the script itself draws it. `None`
     /// until the script has run.
     pub fn pine_style_rows(&self, id: u64) -> Option<Vec<StyleRow>> {

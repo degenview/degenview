@@ -10,10 +10,12 @@ use crate::host::mcp::{McpHost, McpTabs};
 use crate::i18n::tr;
 use crate::mcp::bridge::{McpCommand, McpError, McpReply, Request};
 use crate::mcp::state::McpShared;
+use crate::model::mcp::Permission;
 use crate::pine_studio::PineStudio;
 use crate::service::alert::macos_notifications;
 use crate::store::SharedStore;
 use crate::workspace::ChartWorkspace;
+use degenview_market_core::lock::lock;
 use eframe::egui;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -177,6 +179,11 @@ impl DegenViewApp {
         remote_origin: bool,
         command: McpCommand,
     ) -> Result<McpReply, McpError> {
+        // Before the question: a call that may not run is not put to the user.
+        let own_data = shared.allows(client_id, Permission::DataSourcesRead);
+        if !own_data {
+            mcp::own_data::check(&command, &self.tabs, &self.mcp.snapshots)?;
+        }
         if crate::mcp::confirm::needs_approval(shared, client_id, remote_origin, &command) {
             let name = shared
                 .clients()
@@ -189,7 +196,12 @@ impl DegenViewApp {
                     self.confirmation_summary(shared, &command)
                 })?;
         }
-        self.run_mcp_command(ctx, shared, command)
+        let reply = self.run_mcp_command(ctx, shared, command)?;
+        Ok(if own_data {
+            reply
+        } else {
+            mcp::own_data::redact(reply)
+        })
     }
 
     /// What `command` would do, in words, from what the app knows about its target: its domain
@@ -211,6 +223,7 @@ impl DegenViewApp {
             McpCommand::Watchlist(command) => mcp::watchlist::describe(command, &self.watchlist),
             McpCommand::Replay(command) => mcp::replay::describe(command),
             McpCommand::Snapshot(command) => mcp::snapshot::describe(command),
+            McpCommand::Data(command) => mcp::data::describe(command, shared.data().as_ref()),
         }
     }
 
@@ -257,6 +270,14 @@ impl DegenViewApp {
             McpCommand::Paper(command) => {
                 mcp::paper::run(command, &self.paper, &self.mcp.orders, ctx)
             }
+            McpCommand::Data(command) => mcp::data::run(
+                command,
+                shared.data().as_ref(),
+                |source, definition| {
+                    crate::ingest::keep_series(&lock(&self.store), source, definition)
+                },
+                crate::clock::now_ms(),
+            ),
             McpCommand::Portfolio(command) => mcp::portfolio::run(command, &self.portfolio),
             McpCommand::Watchlist(command) => mcp::watchlist::run(command, &self.watchlist, ctx),
             McpCommand::Replay(command) => mcp::replay::run(command, &self.tabs),

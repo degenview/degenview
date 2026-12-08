@@ -21,7 +21,7 @@ use degenview_market_core::market::custom;
 use std::sync::{Arc, LazyLock, Mutex, RwLock};
 #[cfg(test)]
 pub(crate) use supervisor::Supervisor;
-pub use supervisor::{Gaps, Refusal, supervisor};
+pub use supervisor::{Gaps, Refusal, Standing, supervisor};
 
 pub struct Library {
     definitions: Mutex<Arc<[SymbolDefinition]>>,

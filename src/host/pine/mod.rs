@@ -56,6 +56,10 @@ impl KlineSecurityDataProvider {
     /// The series `key` asks for, as far as the chart reaches: held from the last ask and extended,
     /// or fetched. A ticker construction is applied to the whole of it.
     fn serve(&self, key: &SecurityKey, chart: Option<ChartSpan>) -> Option<Vec<Kline>> {
+        let (plain, _) = ticker::split(&key.symbol);
+        if resolve_symbol(plain).is_some_and(|(source, _)| source == DataSource::Custom) {
+            self.hold.note_own_data();
+        }
         let settle_ms = settle_ms_of(&key.symbol);
         let reach = |held: &[Kline]| Self::reach(key, chart, held, fetch_older);
         let candles = SECURITY_CACHE
@@ -852,6 +856,25 @@ mod tests {
             );
             assert_eq!(answer, None);
         }
+    }
+
+    #[test]
+    fn a_run_that_asks_for_own_data_is_marked_and_so_is_the_one_after_it() {
+        let hold = SeriesHold::default();
+        let provider = KlineSecurityDataProvider::holding(hold.clone());
+        let ask = |symbol: &str| {
+            provider.candles(&SecurityKey {
+                symbol: symbol.to_owned(),
+                ..series_key(86_400.0, SeriesDepth::Newest(1))
+            })
+        };
+        assert!(!hold.read_own_data());
+        // Asked for is enough: the series need not exist yet.
+        let _ = ask("CUSTOM:NOT_THERE");
+        assert!(hold.read_own_data());
+        assert!(hold.succeeding().read_own_data());
+        hold.retire();
+        assert!(hold.read_own_data());
     }
 
     fn series_key(seconds: f64, depth: SeriesDepth) -> SecurityKey {

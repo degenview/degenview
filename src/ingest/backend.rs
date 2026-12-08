@@ -79,7 +79,7 @@ pub(super) fn keep(
     catalog::save(store, source, series).map_err(refused)
 }
 
-fn refused(error: catalog::CatalogError) -> ApiError {
+pub(super) fn refused(error: catalog::CatalogError) -> ApiError {
     let (status, code) = match error {
         catalog::CatalogError::CodeTaken(_) => (409, "symbol_taken"),
         catalog::CatalogError::Definition(_) => (400, "invalid_symbol"),

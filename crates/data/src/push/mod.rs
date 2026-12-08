@@ -7,6 +7,7 @@
 mod observations;
 mod symbols;
 
+pub use observations::describe_observation;
 pub use symbols::describe;
 
 use degenview_data_core::{

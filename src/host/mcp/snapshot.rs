@@ -25,7 +25,7 @@ pub fn run(
             scale,
         } => {
             let started = tabs.with_workspace(workspace_id, |workspace| {
-                jobs.begin(workspace, chart_id, scale, ctx)
+                jobs.begin(workspace, (workspace_id, chart_id), scale, ctx)
             })?;
             Ok(McpReply::SnapshotStarted(started))
         }
@@ -44,6 +44,8 @@ pub struct SnapshotJob {
     width: u32,
     height: u32,
     started: Instant,
+    /// The chart it pictures, as (workspace, chart).
+    chart: (u64, u64),
 }
 
 /// The pictures being made for agents. Bounded, and a job nobody asks for is forgotten.
@@ -67,10 +69,11 @@ impl SnapshotJobs {
     pub fn begin(
         &mut self,
         workspace: &ChartWorkspace,
-        chart_id: u64,
+        chart: (u64, u64),
         scale: crate::model::chart::snapshot::SnapshotScale,
         ctx: &eframe::egui::Context,
     ) -> Result<SnapshotStarted, McpError> {
+        let (_, chart_id) = chart;
         self.expire();
         if self.jobs.len() >= Self::MAX_ACTIVE {
             return Err(McpError::ResourceLimit(
@@ -93,6 +96,7 @@ impl SnapshotJobs {
                 width: dimensions.width,
                 height: dimensions.height,
                 started: Instant::now(),
+                chart,
             },
         );
         Ok(SnapshotStarted {
@@ -100,6 +104,11 @@ impl SnapshotJobs {
             width: dimensions.width,
             height: dimensions.height,
         })
+    }
+
+    /// The chart a job pictures, as (workspace, chart).
+    pub fn chart_of(&self, job_id: u64) -> Option<(u64, u64)> {
+        self.jobs.get(&job_id).map(|job| job.chart)
     }
 
     pub fn poll(&mut self, job_id: u64) -> Result<SnapshotProgress, McpError> {
@@ -159,6 +168,7 @@ mod tests {
                 width: 4,
                 height: 2,
                 started,
+                chart: (1, 1),
             },
             sender,
         )
