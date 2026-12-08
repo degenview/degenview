@@ -455,6 +455,8 @@ impl Reader {
         let mut rest = Duration::ZERO;
         if watch {
             seen = stamp(path);
+        } else {
+            self.recall_import();
         }
         let mut trimmed: Option<Instant> = None;
         loop {
@@ -630,6 +632,23 @@ impl Reader {
         if let Ok(observations) = super::library().observations() {
             let _ = import::trim(&self.series, observations.as_ref(), &self.gate);
         }
+    }
+
+    /// A file read once is not read again by itself, so that it was imported is known from what
+    /// is held of it.
+    fn recall_import(&self) {
+        let Ok(observations) = super::library().observations() else {
+            return;
+        };
+        let arrived = self
+            .series
+            .iter()
+            .filter_map(|series| observations.coverage(&series.code).ok().flatten())
+            .map(|coverage| coverage.last_ingested_ms)
+            .max();
+        self.record(|status, _| {
+            status.last_success_ms = status.last_success_ms.or(arrived);
+        });
     }
 
     /// Reads the file once and records how it went. `false` when it is worth trying again as it is.

@@ -98,3 +98,26 @@ fn old_data_leaves_a_source_that_is_never_read_again() {
     supervisor.apply(std::slice::from_ref(&source), std::slice::from_ref(&series));
     wait_for(|| stored(&series) == 1);
 }
+
+/// A start of the app reads no file that is not watched: it was still imported.
+#[test]
+fn a_file_imported_before_is_not_called_unread() {
+    let file = Scratch::new("t,p\n");
+    let (source, series) = flow_source("IMPORTED_BEFORE", file.path(), false);
+    let tick = Observation::at(1_000, Values::Tick { price: 1.0 });
+    let observations = crate::service::custom::library().observations().unwrap();
+    observations.write(&series.code, &[tick]).unwrap();
+    let supervisor = Supervisor::default();
+    supervisor.apply(std::slice::from_ref(&source), std::slice::from_ref(&series));
+    wait_for(|| {
+        supervisor
+            .standing(&source.id)
+            .status
+            .last_success_ms
+            .is_some()
+    });
+    assert_eq!(
+        supervisor.standing(&source.id).status.state,
+        ConnectionState::Disconnected
+    );
+}
