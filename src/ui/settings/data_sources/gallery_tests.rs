@@ -7,7 +7,7 @@ use crate::ui::theme::AppTheme;
 use degenview_data::decode::Format;
 use degenview_data::detect::detect;
 use degenview_data::mapping::{Mapping, ValueColumns};
-use degenview_data_core::{DataKind, SymbolCode};
+use degenview_data_core::{DataKind, SymbolCode, Values};
 
 const CSV: &str = "Date,Open,High,Low,Close,Volume\n\
     2024-03-04,61200.5,62950,60800,62400,1200\n\
@@ -84,9 +84,67 @@ fn draw(screen: &mut Screen, state: &mut State, input: &Input) -> (Vec<Action>, 
     (actions, last.expect("a frame"))
 }
 
+fn looking_into() -> State {
+    State {
+        detail: Some(DetailView {
+            id: "fund-nav.csv".to_owned(),
+            series: 0,
+        }),
+        ..State::default()
+    }
+}
+
+fn detail_input() -> Input {
+    let day = 86_400_000;
+    let at = 1_709_510_400_000;
+    let observations: Vec<Observation> = [0, 1, 2, 5, 6]
+        .iter()
+        .map(|n| {
+            Observation::at(
+                at + n * day,
+                Values::Bar {
+                    open: 61_200.5,
+                    high: 62_950.0,
+                    low: 60_800.0,
+                    close: 62_400.0,
+                    volume: Some(1_200.0),
+                },
+            )
+        })
+        .collect();
+    let code = SymbolCode::parse("MY_FUND").unwrap();
+    let mut definition = SymbolDefinition::new(code, "fund-nav.csv", DataKind::Candles);
+    definition.resolution = Some(degenview_market_core::Timeframe::DAY_1);
+    let inspection = degenview_data_core::inspect(&observations, &definition);
+    Input {
+        rows: rows(),
+        detail: Some(DetailInput {
+            name: "fund-nav.csv".to_owned(),
+            codes: vec!["MY_FUND".to_owned(), "MY_BENCHMARK".to_owned()],
+            count: 5,
+            covers: Some((at, at + 6 * day)),
+            last_arrived_ms: Some(at + 7 * day),
+            examined: 5,
+            inspection,
+            latest: observations.into_iter().rev().collect(),
+            refused: vec![(
+                7,
+                RowError::Missing {
+                    column: "Close".into(),
+                },
+            )],
+            unknown: vec!["OTHER_FUND".to_owned()],
+            file_start: CSV.lines().map(str::to_owned).collect(),
+            now_ms: at + 8 * day,
+        }),
+        now_ms: at + 8 * day,
+    }
+}
+
 fn views() -> Vec<(&'static str, State, Input)> {
     let input = |rows| Input {
         rows,
+        detail: None,
         now_ms: 1_200_000,
     };
     let state = |sheet| State {
@@ -107,6 +165,7 @@ fn views() -> Vec<(&'static str, State, Input)> {
             state(Some(sheet(Step::Series))),
             input(Vec::new()),
         ),
+        ("detail", looking_into(), detail_input()),
     ]
 }
 
@@ -132,7 +191,13 @@ fn gallery_of_the_data_sources_page() {
     let page = egui::vec2(WINDOW_SIZE.x - 224.0, WINDOW_SIZE.y);
     for (theme_name, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
         for (name, mut state, input) in views() {
-            let mut screen = Screen::new(page);
+            // The view of one source is long: all of it in one picture.
+            let size = if name == "detail" {
+                egui::vec2(page.x, 1100.0)
+            } else {
+                page
+            };
+            let mut screen = Screen::new(size);
             egui_extras::install_image_loaders(&screen.ctx);
             crate::ui::theme::apply(&screen.ctx, app_theme);
             let (_, output) = draw(&mut screen, &mut state, &input);

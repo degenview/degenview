@@ -1,0 +1,147 @@
+//! What the view of one source shows. Reading and examining thousands of observations happens on
+//! a thread of its own, and again only when the series or the last reading changed.
+
+use super::{finished, on_thread};
+use crate::service::custom::import::{self, Imported};
+use crate::service::custom::{library, supervisor};
+use crate::ui::settings::data_sources::{DetailInput, DetailView, LISTED, SourceRow};
+use degenview_data::source::Connector;
+use degenview_data_core::{ObservationStore, Range, SymbolDefinition, inspect};
+use degenview_market::ports::series::SeriesLibrary;
+use eframe::egui;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::mpsc::Receiver;
+
+/// How many of a series' newest observations are examined.
+const EXAMINED: usize = 20_000;
+/// How much of the file is shown as it is.
+const FILE_BYTES: u64 = 4 << 10;
+const FILE_LINES: usize = 8;
+const LINE_CHARS: usize = 200;
+
+/// What was loaded for, so that a change loads again.
+#[derive(Clone, Debug, PartialEq)]
+struct Key {
+    view: DetailView,
+    revision: u64,
+    last_import: Option<Imported>,
+}
+
+#[derive(Default)]
+pub(super) struct Loader {
+    loaded: Option<(Key, DetailInput)>,
+    loading: Option<Receiver<(Key, DetailInput)>>,
+}
+
+impl Loader {
+    /// What to show for `view`: the last thing loaded for it, while newer data is read.
+    pub(super) fn shown(
+        &mut self,
+        ctx: &egui::Context,
+        view: Option<&DetailView>,
+        rows: &[SourceRow],
+        now_ms: i64,
+    ) -> Option<DetailInput> {
+        if let Some(Some(loaded)) = finished(ctx, &mut self.loading) {
+            self.loaded = Some(loaded);
+        }
+        let view = view?;
+        let row = rows.iter().find(|row| row.source.id == view.id)?;
+        let index = view.series.min(row.series.len().checked_sub(1)?);
+        let definition = &row.series[index];
+        let observations = library().observations().ok()?;
+        let key = Key {
+            view: view.clone(),
+            revision: observations.revision(&definition.code).unwrap_or(0),
+            last_import: supervisor().standing(&view.id).last_import,
+        };
+        if self.loading.is_none() && self.loaded.as_ref().is_none_or(|(held, _)| *held != key) {
+            let Connector::File { path, .. } = &row.source.connector;
+            let request = Request {
+                key,
+                name: row.source.name.clone(),
+                codes: row
+                    .series
+                    .iter()
+                    .map(|series| series.code.to_string())
+                    .collect(),
+                definition: definition.clone(),
+                path: PathBuf::from(path),
+            };
+            self.loading = on_thread(ctx, "data-inspect", move || request.load(&observations)).ok();
+        }
+        let (held, input) = self.loaded.as_ref()?;
+        (held.view == *view).then(|| DetailInput {
+            now_ms,
+            ..input.clone()
+        })
+    }
+}
+
+struct Request {
+    key: Key,
+    name: String,
+    codes: Vec<String>,
+    definition: SymbolDefinition,
+    path: PathBuf,
+}
+
+impl Request {
+    fn load(self, observations: &Arc<dyn ObservationStore>) -> (Key, DetailInput) {
+        let code = &self.definition.code;
+        let coverage = observations.coverage(code).ok().flatten();
+        let mut examined = observations
+            .read(
+                code,
+                Range {
+                    from_ms: None,
+                    until_ms: None,
+                    newest: Some(EXAMINED),
+                },
+            )
+            .unwrap_or_default();
+        let inspection = inspect(&examined, &self.definition);
+        let count = examined.len();
+        examined.reverse();
+        examined.truncate(LISTED);
+        let report = self
+            .key
+            .last_import
+            .as_ref()
+            .map(|imported| &imported.report);
+        let input = DetailInput {
+            name: self.name,
+            codes: self.codes,
+            count: coverage.as_ref().map_or(0, |coverage| coverage.count),
+            covers: coverage
+                .as_ref()
+                .map(|coverage| (coverage.first_event_ms, coverage.last_event_ms)),
+            last_arrived_ms: coverage.as_ref().map(|coverage| coverage.last_ingested_ms),
+            examined: count,
+            inspection,
+            latest: examined,
+            refused: report
+                .map(|report| report.errors.clone())
+                .unwrap_or_default(),
+            unknown: report
+                .map(|report| report.unknown_symbols.iter().cloned().collect())
+                .unwrap_or_default(),
+            file_start: file_start(&self.path),
+            now_ms: 0,
+        };
+        (self.key, input)
+    }
+}
+
+/// The first lines of the file, cut to what fits a row. Nothing when it cannot be read.
+fn file_start(path: &std::path::Path) -> Vec<String> {
+    let Ok((bytes, _)) = import::sample(path, FILE_BYTES) else {
+        return Vec::new();
+    };
+    String::from_utf8_lossy(&bytes)
+        .lines()
+        .take(FILE_LINES)
+        .map(|line| line.chars().take(LINE_CHARS).collect())
+        .collect()
+}

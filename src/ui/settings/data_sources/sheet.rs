@@ -1,15 +1,16 @@
 //! The sheet that adds a source in three steps: the file, what its columns mean, and the series it
 //! becomes. What a person does not touch is as it was found in the file.
 
-use super::{Action, State, words};
+use super::{Action, State, detail, words};
 use crate::i18n::{tr, tr_n};
-use crate::model::custom::{Draft, Problem, Role};
+use crate::model::custom::{Draft, Problem, Reuse, Role};
 use crate::ui::icons::Icon;
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, sheet, size};
 use crate::ui::settings::window::{card, row, status_message};
 use crate::ui::theme;
+use degenview_data::source::{Setup, SourceDefinition};
 use degenview_data::time::TimeFormat;
-use degenview_data_core::{DataKind, Observation, Values};
+use degenview_data_core::{Classification, DataKind, SessionCalendar};
 use degenview_market_core::Timeframe;
 use eframe::egui::{self, Id, Vec2};
 
@@ -26,8 +27,18 @@ pub enum Step {
     Series,
 }
 
+/// A setup the sheet starts from, in place of what the file suggests.
+#[derive(Clone, Debug)]
+pub struct From {
+    pub setup: Setup,
+    pub reuse: Reuse,
+    /// The source being changed.
+    pub editing: Option<SourceDefinition>,
+}
+
 #[derive(Default)]
 pub struct Sheet {
+    pub from: Option<From>,
     pub step: Step,
     /// The path as typed or chosen.
     pub path: String,
@@ -37,6 +48,17 @@ pub struct Sheet {
     /// Why the file could not be used, or the source not added.
     pub problem: Option<String>,
     advanced: bool,
+}
+
+impl Sheet {
+    /// A sheet that reads the file at `path` the way `from` says.
+    pub fn reusing(from: From, path: String) -> Self {
+        Self {
+            from: Some(from),
+            path,
+            ..Self::default()
+        }
+    }
 }
 
 enum Outcome {
@@ -54,7 +76,8 @@ pub(super) fn show(ctx: &egui::Context, state: &mut State, actions: &mut Vec<Act
     let (outcome, escaped) =
         sheet::show_escapable(ctx, Id::unique("data-source-sheet"), width, |ui| {
             ui.add_space(18.0);
-            sheet::inset(ui, |ui| header(ui, open.step));
+            let editing = open.draft.as_ref().is_some_and(|d| d.editing.is_some());
+            sheet::inset(ui, |ui| header(ui, open.step, editing));
             ui.add_space(14.0);
             egui::ScrollArea::vertical()
                 .id_salt(("data-source-step", open.step as u8))
@@ -79,9 +102,14 @@ pub(super) fn show(ctx: &egui::Context, state: &mut State, actions: &mut Vec<Act
     }
 }
 
-fn header(ui: &mut egui::Ui, step: Step) {
+fn header(ui: &mut egui::Ui, step: Step, editing: bool) {
+    let title = if editing {
+        tr!("Edit the data source")
+    } else {
+        tr!("Add a data source")
+    };
     ui.label(kit::text(
-        tr!("Add a data source"),
+        title,
         size::TITLE2 + 1.0,
         SEMIBOLD,
         theme::text_primary(),
@@ -137,7 +165,12 @@ fn footer(ui: &mut egui::Ui, open: &mut Sheet, actions: &mut Vec<Action>) -> Out
                     }
                 }
                 Step::Series => {
-                    if kit::sheet_button(ui, tr!("Add"), true, addable).clicked()
+                    let label = if open.draft.as_ref().is_some_and(|d| d.editing.is_some()) {
+                        tr!("Save")
+                    } else {
+                        tr!("Add")
+                    };
+                    if kit::sheet_button(ui, label, true, addable).clicked()
                         && let Some(draft) = &open.draft
                     {
                         actions.push(Action::Add(Box::new(draft.clone())));
@@ -191,10 +224,29 @@ fn file_step(ui: &mut egui::Ui, open: &mut Sheet, actions: &mut Vec<Action>) {
         {
             actions.push(Action::ChooseFile);
         }
+        let editing = open
+            .from
+            .as_ref()
+            .is_some_and(|from| from.editing.is_some());
+        if !editing
+            && kit::push_button(ui, None, tr!("Use a saved setup…"), !open.looking).clicked()
+        {
+            actions.push(Action::ChooseSetup);
+        }
         if open.looking {
             ui.add(kit::loading::LoadingIndicator::new().size(14.0));
         }
     });
+    if open
+        .from
+        .as_ref()
+        .is_some_and(|from| from.editing.is_none())
+    {
+        note(
+            ui,
+            tr!("The columns and symbols come from the saved setup."),
+        );
+    }
     let response = text_field(
         ui,
         "data-source-path",
@@ -340,6 +392,71 @@ fn advanced_toggle(ui: &mut egui::Ui, open: &mut bool) -> bool {
 }
 
 fn metadata_fields(ui: &mut egui::Ui, draft: &mut Draft) {
+    text_field(
+        ui,
+        "data-source-description",
+        tr!("Description"),
+        None,
+        "",
+        &mut draft.description,
+    );
+    row(ui, tr!("Category"), |ui| {
+        let classes = [
+            Classification::Price,
+            Classification::Index,
+            Classification::Rate,
+            Classification::Volume,
+            Classification::Sentiment,
+            Classification::Economic,
+            Classification::OnChain,
+            Classification::Portfolio,
+            Classification::Other,
+        ]
+        .map(|class| (class, words::class(class).to_owned()));
+        if let Some(class) = pick(ui, &classes, &draft.class) {
+            draft.class = class;
+        }
+    });
+    row(ui, tr!("Trading hours"), |ui| {
+        let calendars = [
+            SessionCalendar::Continuous,
+            SessionCalendar::UsEquities,
+            SessionCalendar::Forex,
+            SessionCalendar::Futures,
+        ]
+        .map(|calendar| (calendar, words::calendar(calendar).to_owned()));
+        if let Some(calendar) = pick(ui, &calendars, &draft.calendar) {
+            draft.calendar = calendar;
+        }
+    });
+    text_field(
+        ui,
+        "data-source-tick",
+        tr!("Smallest price step"),
+        None,
+        "0.01",
+        &mut draft.min_tick,
+    );
+    text_field(
+        ui,
+        "data-source-every",
+        tr!("New data expected every (minutes)"),
+        Some(tr!(
+            "The series is marked stale when updates stop. Leave empty for none."
+        )),
+        "",
+        &mut draft.every_minutes,
+    );
+    text_field(
+        ui,
+        "data-source-keep",
+        tr!("Keep data for (days)"),
+        Some(tr!(
+            "Older data is removed. Leave empty to keep everything."
+        )),
+        "",
+        &mut draft.keep_days,
+    );
     text_field(
         ui,
         "data-source-currency",
@@ -568,9 +685,14 @@ fn preview(ui: &mut egui::Ui, draft: &Draft) {
     ));
     card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 5.0;
-        for observation in read.iter().filter_map(|row| row.as_ref().ok()).take(SHOWN) {
-            note(ui, &observation_line(draft, observation));
-        }
+        egui::Grid::new("data-source-preview")
+            .spacing(Vec2::new(18.0, 4.0))
+            .show(ui, |ui| {
+                for observation in read.iter().filter_map(|row| row.as_ref().ok()).take(SHOWN) {
+                    detail::line(ui, observation);
+                    ui.end_row();
+                }
+            });
         if let Some((number, error)) = read
             .iter()
             .enumerate()
@@ -589,35 +711,6 @@ fn preview(ui: &mut egui::Ui, draft: &Draft) {
     });
 }
 
-/// `2024-03-05 00:00:00 UTC   O 1  H 2  L 0.5  C 1.5`
-fn observation_line(draft: &Draft, observation: &Observation) -> String {
-    let time = crate::model::portfolio::csv::format_iso8601(observation.event_ms);
-    let time = format!("{} {} UTC", &time[..10], &time[11..19]);
-    let figure = |value: Option<f64>| value.map_or_else(|| "—".to_owned(), |v| v.to_string());
-    let values = match &observation.values {
-        Values::Bar {
-            open,
-            high,
-            low,
-            close,
-            volume,
-        } => format!("{open} / {high} / {low} / {close}  ({})", figure(*volume)),
-        Values::Trade { price, size } => format!("{price}  ({})", figure(*size)),
-        Values::Tick { price } => price.to_string(),
-        Values::Quote { bid, ask, .. } => format!("{} / {}", figure(*bid), figure(*ask)),
-        Values::Fields(fields) => draft
-            .fields
-            .iter()
-            .map(|(field, _)| {
-                let value = fields.iter().find(|(held, _)| held == field);
-                format!("{field} {}", figure(value.map(|(_, value)| *value)))
-            })
-            .collect::<Vec<_>>()
-            .join("  "),
-    };
-    format!("{time}    {values}")
-}
-
 fn series_step(ui: &mut egui::Ui, open: &mut Sheet) {
     let Some(draft) = open.draft.as_mut() else {
         return;
@@ -628,17 +721,23 @@ fn series_step(ui: &mut egui::Ui, open: &mut Sheet) {
             if let Some(in_file) = &series.in_file {
                 note(ui, &tr!("{name} in the file", name = in_file));
             }
-            text_field(
-                ui,
-                ("data-source-code", index),
-                tr!("Symbol"),
-                Some(&tr!(
-                    "Appears as CUSTOM:{code}. It cannot be changed later.",
-                    code = series.code.to_ascii_uppercase()
-                )),
-                "MY_SERIES",
-                &mut series.code,
-            );
+            if series.fixed {
+                row(ui, tr!("Symbol"), |ui| {
+                    note(ui, &format!("CUSTOM:{}", series.code));
+                });
+            } else {
+                text_field(
+                    ui,
+                    ("data-source-code", index),
+                    tr!("Symbol"),
+                    Some(&tr!(
+                        "Appears as CUSTOM:{code}. It cannot be changed later.",
+                        code = series.code.to_ascii_uppercase()
+                    )),
+                    "MY_SERIES",
+                    &mut series.code,
+                );
+            }
             text_field(
                 ui,
                 ("data-source-name", index),
@@ -662,6 +761,15 @@ fn series_step(ui: &mut egui::Ui, open: &mut Sheet) {
     });
     if advanced_toggle(ui, &mut open.advanced) {
         card(ui, |ui| metadata_fields(ui, draft));
+    }
+    if let Some(from) = &open.from
+        && let Some(source) = &from.editing
+        && draft.rereads(source, &from.setup)
+    {
+        note(
+            ui,
+            tr!("Saving reads the file again from scratch: what was imported before is replaced."),
+        );
     }
     // Symbol problems are said at their fields.
     for problem in &problems {

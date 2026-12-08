@@ -7,6 +7,7 @@ use degenview_data_core::{
     Observation, ObservationStore, StoreError, SymbolCode, SymbolDefinition,
 };
 use degenview_market_core::lock::lock;
+use std::collections::HashMap;
 use std::fs::File;
 use std::io::Read;
 use std::path::Path;
@@ -79,11 +80,28 @@ pub fn file(
     let by_lines = matches!(format, Format::Csv { .. } | Format::Ndjson);
     let hold_tail = tail == Tail::Unfinished && by_lines;
 
+    // What a series no longer keeps is not written, only to be removed again.
+    let cutoffs = cutoffs(series, crate::clock::now_ms());
     let mut imported = Imported::default();
     let mut sink = |code: &SymbolCode, batch: &[Observation]| {
         let closed = lock(&gate.0);
         if *closed {
             return Err(ImportError::Stopped);
+        }
+        let kept;
+        let batch = match cutoffs.get(code) {
+            Some(cutoff) => {
+                kept = batch
+                    .iter()
+                    .filter(|observation| observation.event_ms >= *cutoff)
+                    .cloned()
+                    .collect::<Vec<_>>();
+                &kept[..]
+            }
+            None => batch,
+        };
+        if batch.is_empty() {
+            return Ok(());
         }
         let outcome = observations.write(code, batch)?;
         imported.inserted += outcome.inserted as u64;
@@ -122,8 +140,36 @@ pub fn file(
         }
     }
     ingest.finish(crate::clock::now_ms(), &mut sink)??;
+    trim(series, observations, gate)?;
     imported.report = ingest.report().clone();
     Ok(imported)
+}
+
+/// The oldest time each series with a limit still keeps.
+fn cutoffs(series: &[SymbolDefinition], now_ms: i64) -> HashMap<SymbolCode, i64> {
+    series
+        .iter()
+        .filter_map(|definition| {
+            let kept_ms = i64::from(definition.retention_days?) * 86_400_000;
+            Some((definition.code.clone(), now_ms.saturating_sub(kept_ms)))
+        })
+        .collect()
+}
+
+/// Removes what has grown older than a series keeps.
+pub fn trim(
+    series: &[SymbolDefinition],
+    observations: &dyn ObservationStore,
+    gate: &Gate,
+) -> Result<(), ImportError> {
+    for (code, cutoff) in cutoffs(series, crate::clock::now_ms()) {
+        let closed = lock(&gate.0);
+        if *closed {
+            return Err(ImportError::Stopped);
+        }
+        observations.delete(&code, i64::MIN, cutoff)?;
+    }
+    Ok(())
 }
 
 /// Only a plain file: a pipe or a device would never end.

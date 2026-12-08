@@ -10,6 +10,7 @@
 mod code;
 mod definition;
 pub mod history;
+mod inspect;
 mod observation;
 mod resample;
 mod status;
@@ -21,6 +22,7 @@ pub use definition::{
     Availability, Classification, DataKind, DefinitionError, QuoteSide, SessionCalendar,
     SymbolDefinition,
 };
+pub use inspect::{Inspection, Pause, inspect};
 pub use observation::{Observation, ObservationError, Values};
 pub use resample::{CandleQuery, ReadError, candles, latest_value, resample, serves};
 pub use status::{ConnectionState, SourceStatus};

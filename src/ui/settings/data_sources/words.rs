@@ -7,7 +7,8 @@ use degenview_data::decode::Format;
 use degenview_data::mapping::{MappingError, RowError};
 use degenview_data::time::{TimeError, TimeFormat};
 use degenview_data_core::{
-    ConnectionState, DataKind, DefinitionError, ObservationError, SourceStatus,
+    Classification, ConnectionState, DataKind, DefinitionError, ObservationError, SessionCalendar,
+    SourceStatus,
 };
 
 pub fn state(status: &SourceStatus) -> (&'static str, Tone) {
@@ -37,6 +38,29 @@ pub fn kind(kind: DataKind) -> &'static str {
         DataKind::Ticks => tr!("Prices"),
         DataKind::Quotes => tr!("Bid and ask"),
         DataKind::Values => tr!("Other numbers"),
+    }
+}
+
+pub fn class(class: Classification) -> &'static str {
+    match class {
+        Classification::Price => tr!("Price"),
+        Classification::Index => tr!("Index"),
+        Classification::Rate => tr!("Rate"),
+        Classification::Volume => tr!("Volume"),
+        Classification::Sentiment => tr!("Sentiment"),
+        Classification::Economic => tr!("Economic"),
+        Classification::OnChain => tr!("On-chain"),
+        Classification::Portfolio => tr!("Portfolio"),
+        Classification::Other => tr!("Other"),
+    }
+}
+
+pub fn calendar(calendar: SessionCalendar) -> &'static str {
+    match calendar {
+        SessionCalendar::Continuous => tr!("Around the clock"),
+        SessionCalendar::UsEquities => tr!("US stock sessions"),
+        SessionCalendar::Forex => tr!("Currency market week"),
+        SessionCalendar::Futures => tr!("Futures day"),
     }
 }
 
@@ -94,6 +118,8 @@ pub fn problem(problem: &Problem) -> String {
         Problem::Scale => tr!("The multiplier must be a number other than zero.").to_owned(),
         Problem::Decimals => tr!("Decimal places must be a whole number.").to_owned(),
         Problem::Lag => tr!("The delay must be a whole number of days.").to_owned(),
+        Problem::Every => tr!("The interval must be a whole number of minutes.").to_owned(),
+        Problem::Keep => tr!("The days to keep must be a whole number.").to_owned(),
         Problem::Code { .. } => {
             tr!("A symbol is up to 32 letters, digits and underscores.").to_owned()
         }
@@ -120,6 +146,9 @@ fn definition(error: &DefinitionError) -> String {
     match error {
         DefinitionError::Zone(_) => {
             tr!("Unknown time zone. Use a name such as America/New_York.").to_owned()
+        }
+        DefinitionError::BadTick => {
+            tr!("The smallest price step must be a positive number.").to_owned()
         }
         DefinitionError::TooManyDecimals => tr!("That is too many decimal places.").to_owned(),
         other => other.to_string(),

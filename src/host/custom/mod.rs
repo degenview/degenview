@@ -1,16 +1,21 @@
 //! Carries out what Settings ▸ Data Sources asks: looking at a file on a thread of its own,
-//! adding and removing sources, and reading what each is doing.
+//! adding, changing and removing sources, and reading what each is doing.
+
+mod detail;
 
 use crate::i18n::tr;
-use crate::model::custom::Draft;
+use crate::model::custom::{Draft, Reuse};
 use crate::service::custom::{catalog, import, library, supervisor};
 use crate::service::system::file_dialog;
 use crate::store::Store;
 use crate::ui::settings::card::StatusMessage;
-use crate::ui::settings::data_sources::{Action, Input, SourceRow, State};
+use crate::ui::settings::data_sources::{
+    Action, DetailView, From, Input, Sheet, SourceRow, State, Step,
+};
 use degenview_data::decode::MAX_DOCUMENT_BYTES;
 use degenview_data::detect::{Detection, detect};
-use degenview_data_core::SymbolCode;
+use degenview_data::source::{Connector, Setup, SetupError, SourceDefinition};
+use degenview_data_core::{SymbolCode, SymbolDefinition};
 use degenview_market::ports::series::SeriesLibrary;
 use eframe::egui;
 use std::collections::BTreeSet;
@@ -20,60 +25,112 @@ use std::time::{Duration, Instant};
 
 /// How much of a file is looked at, unless it is a JSON document, which has to be read whole.
 const SAMPLE_BYTES: u64 = 1 << 20;
+/// A setup is a few kilobytes of JSON.
+const SETUP_BYTES: usize = 1 << 20;
 /// How old the page's rows may be.
 const ROWS_FOR: Duration = Duration::from_millis(500);
 
 /// A looked-at file: its path and what it seems to be. `None` when no file was chosen.
 type Look = Result<Option<(PathBuf, Detection)>, String>;
 
+/// What a file panel for a setup came to.
+enum Panel {
+    /// The chosen setup; `None` when none was chosen.
+    Opened(Result<Option<Box<Setup>>, String>),
+    Saved(Result<(), String>),
+}
+
 #[derive(Default)]
 pub struct DataSourcesHost {
     looking: Option<Receiver<Look>>,
+    panel: Option<Receiver<Panel>>,
+    detail: detail::Loader,
     input: Input,
     read_at: Option<Instant>,
 }
 
 impl DataSourcesHost {
     /// What the page shows now.
-    pub fn input(&mut self, store: &Store, now_ms: i64) -> &Input {
+    pub fn input(
+        &mut self,
+        ctx: &egui::Context,
+        store: &Store,
+        view: Option<&DetailView>,
+        now_ms: i64,
+    ) -> &Input {
         if self.read_at.is_none_or(|at| at.elapsed() >= ROWS_FOR) {
             self.input.rows = rows(store);
             self.read_at = Some(Instant::now());
         }
+        self.input.detail = self.detail.shown(ctx, view, &self.input.rows, now_ms);
         self.input.now_ms = now_ms;
         &self.input
     }
 
     /// Takes in what finished since the last frame.
     pub fn collect(&mut self, ctx: &egui::Context, store: &Store, state: &mut State) {
-        let Some(looking) = &self.looking else {
+        self.collect_panel(ctx, state);
+        let Some(look) = finished(ctx, &mut self.looking) else {
             return;
         };
-        let look = match looking.try_recv() {
-            Ok(look) => look,
-            Err(TryRecvError::Empty) => {
-                ctx.request_repaint_after(Duration::from_millis(100));
-                return;
-            }
-            Err(TryRecvError::Disconnected) => Ok(None),
-        };
-        self.looking = None;
         // The sheet may have been closed meanwhile.
         let Some(sheet) = state.sheet.as_mut() else {
             return;
         };
         sheet.looking = false;
-        match look {
+        match look.unwrap_or(Ok(None)) {
             Ok(Some((path, found))) => {
                 sheet.path = path.to_string_lossy().into_owned();
-                sheet.draft = Some(Draft::new(&sheet.path, found, taken(store)));
+                // A change starts at what is most often changed, once the file has been read.
+                let editing = sheet
+                    .from
+                    .as_ref()
+                    .is_some_and(|from| from.editing.is_some());
+                if editing && sheet.draft.is_none() {
+                    sheet.step = Step::Columns;
+                }
+                sheet.draft = Some(draft(store, &sheet.path, found, sheet.from.as_ref()));
                 sheet.problem = None;
             }
             Ok(None) => {}
             Err(problem) => {
                 sheet.draft = None;
+                sheet.step = Step::File;
                 sheet.problem = Some(problem);
             }
+        }
+    }
+
+    fn collect_panel(&mut self, ctx: &egui::Context, state: &mut State) {
+        match finished(ctx, &mut self.panel).flatten() {
+            Some(Panel::Saved(Err(problem))) => {
+                state.message = Some(StatusMessage::error(problem));
+            }
+            Some(Panel::Opened(opened)) => {
+                let Some(sheet) = state.sheet.as_mut() else {
+                    return;
+                };
+                sheet.looking = false;
+                match opened {
+                    Ok(Some(setup)) => {
+                        sheet.from = Some(From {
+                            setup: *setup,
+                            reuse: Reuse::Copy,
+                            editing: None,
+                        });
+                        sheet.draft = None;
+                        sheet.problem = None;
+                        // A file already named is read again, now with the setup.
+                        let path = sheet.path.trim().to_owned();
+                        if !path.is_empty() {
+                            self.look(ctx, state, Some(PathBuf::from(path)));
+                        }
+                    }
+                    Ok(None) => {}
+                    Err(problem) => sheet.problem = Some(problem),
+                }
+            }
+            Some(Panel::Saved(Ok(()))) | None => {}
         }
     }
 
@@ -90,8 +147,25 @@ impl DataSourcesHost {
                 self.look(ctx, state, Some(PathBuf::from(path)));
                 Ok(())
             }
+            Action::ChooseSetup => {
+                self.choose_setup(ctx, state);
+                Ok(())
+            }
+            Action::Edit(id) => {
+                self.reopen(ctx, store, state, &id, Reuse::Edit);
+                Ok(())
+            }
+            Action::Duplicate(id) => {
+                self.reopen(ctx, store, state, &id, Reuse::Copy);
+                Ok(())
+            }
+            Action::ExportSetup(id) => {
+                self.export(ctx, store, &id);
+                Ok(())
+            }
             Action::Add(draft) => {
-                if let Err(problem) = add(store, &draft)
+                let from = state.sheet.as_ref().and_then(|sheet| sheet.from.as_ref());
+                if let Err(problem) = save(store, &draft, from)
                     && let Some(sheet) = state.sheet.as_mut()
                 {
                     sheet.problem = Some(problem);
@@ -119,6 +193,81 @@ impl DataSourcesHost {
         ctx.request_repaint();
     }
 
+    /// Opens the sheet on a source's own setup: to change it, or to start another from it.
+    fn reopen(
+        &mut self,
+        ctx: &egui::Context,
+        store: &Store,
+        state: &mut State,
+        id: &str,
+        reuse: Reuse,
+    ) {
+        let Some((source, series)) = held(store, id) else {
+            return;
+        };
+        let Connector::File { path, .. } = &source.connector;
+        let path = path.clone();
+        let from = From {
+            setup: Setup::of(&source, &series),
+            reuse,
+            editing: (reuse == Reuse::Edit).then_some(source),
+        };
+        state.sheet = Some(Sheet::reusing(from, path.clone()));
+        self.looking = None;
+        self.look(ctx, state, Some(PathBuf::from(path)));
+    }
+
+    fn choose_setup(&mut self, ctx: &egui::Context, state: &mut State) {
+        let Some(sheet) = state.sheet.as_mut() else {
+            return;
+        };
+        if self.panel.is_some() || self.looking.is_some() {
+            return;
+        }
+        let prompt = tr!("Choose a saved setup");
+        let panel = on_thread(ctx, "data-setup", move || {
+            Panel::Opened(
+                file_dialog::choose_json(prompt)
+                    .and_then(|chosen| chosen.as_deref().map(read_setup).transpose())
+                    .map(|setup| setup.map(Box::new)),
+            )
+        });
+        match panel {
+            Ok(panel) => {
+                self.panel = Some(panel);
+                sheet.looking = true;
+            }
+            Err(error) => sheet.problem = Some(error),
+        }
+    }
+
+    /// Saves how a source is read to a file the user names, without where its data is.
+    fn export(&mut self, ctx: &egui::Context, store: &Store, id: &str) {
+        let Some((source, series)) = held(store, id) else {
+            return;
+        };
+        if self.panel.is_some() {
+            return;
+        }
+        let name = series.first().map_or_else(
+            || "data".to_owned(),
+            |series| series.code.as_str().to_lowercase(),
+        );
+        let text = Setup::of(&source, &series).to_json();
+        let prompt = tr!("Export the setup");
+        self.panel = on_thread(ctx, "data-setup", move || {
+            Panel::Saved(
+                file_dialog::choose_save_path(prompt, &format!("{name}-setup.json")).and_then(
+                    |chosen| match chosen {
+                        Some(path) => file_dialog::write_text(&path, &text),
+                        None => Ok(()),
+                    },
+                ),
+            )
+        })
+        .ok();
+    }
+
     /// Looks at the file at `path`, or the one chosen in the file panel.
     fn look(&mut self, ctx: &egui::Context, state: &mut State, path: Option<PathBuf>) {
         let Some(sheet) = state.sheet.as_mut() else {
@@ -127,29 +276,102 @@ impl DataSourcesHost {
         if self.looking.is_some() {
             return;
         }
-        let (send, receive) = mpsc::channel();
-        let repaint = ctx.clone();
         let prompt = tr!("Choose a data file");
-        let spawned = std::thread::Builder::new()
-            .name("data-look".to_owned())
-            .spawn(move || {
-                let _ = send.send(match path {
-                    Some(path) => look_at(&path),
-                    None => file_dialog::choose_data(prompt).and_then(|chosen| match chosen {
-                        Some(path) => look_at(&path),
-                        None => Ok(None),
-                    }),
-                });
-                repaint.request_repaint();
-            });
-        match spawned {
-            Ok(_) => {
-                self.looking = Some(receive);
+        let looking = on_thread(ctx, "data-look", move || match path {
+            Some(path) => look_at(&path),
+            None => file_dialog::choose_data(prompt).and_then(|chosen| match chosen {
+                Some(path) => look_at(&path),
+                None => Ok(None),
+            }),
+        });
+        match looking {
+            Ok(looking) => {
+                self.looking = Some(looking);
                 sheet.looking = true;
             }
-            Err(error) => sheet.problem = Some(error.to_string()),
+            Err(error) => sheet.problem = Some(error),
         }
     }
+}
+
+/// Runs `work` off the UI thread, and wakes the window when it is done.
+fn on_thread<T: Send + 'static>(
+    ctx: &egui::Context,
+    name: &str,
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Result<Receiver<T>, String> {
+    let (send, receive) = mpsc::channel();
+    let repaint = ctx.clone();
+    std::thread::Builder::new()
+        .name(name.to_owned())
+        .spawn(move || {
+            let _ = send.send(work());
+            repaint.request_repaint();
+        })
+        .map_err(|error| error.to_string())?;
+    Ok(receive)
+}
+
+/// What a thread has finished with: `None` while it works or when there is none, `Some(None)` when
+/// it ended without a word.
+fn finished<T>(ctx: &egui::Context, waiting: &mut Option<Receiver<T>>) -> Option<Option<T>> {
+    let outcome = match waiting.as_ref()?.try_recv() {
+        Ok(outcome) => Some(outcome),
+        Err(TryRecvError::Empty) => {
+            ctx.request_repaint_after(Duration::from_millis(100));
+            return None;
+        }
+        Err(TryRecvError::Disconnected) => None,
+    };
+    *waiting = None;
+    Some(outcome)
+}
+
+fn read_setup(path: &Path) -> Result<Setup, String> {
+    let text = file_dialog::read_text_up_to(path, SETUP_BYTES)?;
+    Setup::parse(&text).map_err(|error| match error {
+        SetupError::Newer(_) => {
+            tr!("This setup was saved by a newer version of DegenView.").to_owned()
+        }
+        SetupError::Unreadable(error) => tr!("This is not a saved setup: {error}", error = error),
+    })
+}
+
+/// The sheet's proposal for a file: what the file suggests, or what a setup says.
+fn draft(store: &Store, path: &str, found: Detection, from: Option<&From>) -> Draft {
+    let mut taken = taken(store);
+    let Some(from) = from else {
+        return Draft::new(path, found, taken);
+    };
+    // A source being changed keeps its own codes.
+    if let Some(source) = &from.editing {
+        for series in store.data_series() {
+            if series.source == source.id {
+                taken.remove(&series.code);
+            }
+        }
+    }
+    Draft::from_setup(
+        path,
+        found,
+        from.setup.clone(),
+        from.reuse,
+        from.editing.as_ref(),
+        taken,
+    )
+}
+
+fn held(store: &Store, id: &str) -> Option<(SourceDefinition, Vec<SymbolDefinition>)> {
+    let source = store
+        .data_sources()
+        .into_iter()
+        .find(|source| source.id == id)?;
+    let series = store
+        .data_series()
+        .into_iter()
+        .filter(|series| series.source == id)
+        .collect();
+    Some((source, series))
 }
 
 fn look_at(path: &Path) -> Look {
@@ -189,35 +411,49 @@ fn taken(store: &Store) -> BTreeSet<SymbolCode> {
         .collect()
 }
 
-fn add(store: &Store, draft: &Draft) -> Result<(), String> {
-    let id = format!(
-        "file-{:x}",
-        getrandom::u64().map_err(|error| error.to_string())?
-    );
+/// Adds the source the sheet describes, or writes the changes to the one it was opened on.
+fn save(store: &Store, draft: &Draft, from: Option<&From>) -> Result<(), String> {
+    let editing = from.and_then(|from| Some((from.editing.as_ref()?, &from.setup)));
+    let id = match editing {
+        Some((source, _)) => source.id.clone(),
+        None => format!(
+            "file-{:x}",
+            getrandom::u64().map_err(|error| error.to_string())?
+        ),
+    };
     let Some((source, series)) = draft.build(&id) else {
         return Err(tr!("Something is still missing.").to_owned());
     };
-    catalog::save(store, source, series)
-        .and_then(catalog::Changed::activate)
-        .map_err(|error| error.to_string())?;
+    // What was read another way would sit beside what is read now: it goes first.
+    let stale: Vec<SymbolCode> = match editing {
+        Some((old, setup)) if draft.rereads(old, setup) => setup
+            .series
+            .iter()
+            .map(|series| series.code.clone())
+            .collect(),
+        _ => Vec::new(),
+    };
+    let changed = catalog::save(store, source, series).map_err(|error| error.to_string())?;
+    if !stale.is_empty() {
+        let observations = library()
+            .observations()
+            .map_err(|error| error.to_string())?;
+        supervisor().stop(&id);
+        stale
+            .iter()
+            .try_for_each(|code| observations.clear(code))
+            .map_err(|error| error.to_string())?;
+    }
+    changed.activate().map_err(|error| error.to_string())?;
     supervisor().read_now(&id);
     Ok(())
 }
 
 fn set_enabled(store: &Store, id: &str, enabled: bool) -> Result<(), String> {
-    let Some(mut source) = store
-        .data_sources()
-        .into_iter()
-        .find(|source| source.id == id)
-    else {
+    let Some((mut source, series)) = held(store, id) else {
         return Ok(());
     };
     source.enabled = enabled;
-    let series = store
-        .data_series()
-        .into_iter()
-        .filter(|series| series.source == id)
-        .collect();
     catalog::save(store, source, series)
         .and_then(catalog::Changed::activate)
         .map_err(|error| error.to_string())

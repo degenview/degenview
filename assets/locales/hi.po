@@ -1227,6 +1227,10 @@ msgstr "सभी इंडिकेटर"
 msgid "All outcomes"
 msgstr "सभी परिणाम"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "All sources"
+msgstr "सभी स्रोत"
+
 #: src/ui/drawing/properties/visibility.rs
 msgid "All timeframes"
 msgstr "सभी टाइमफ़्रेम"
@@ -1780,6 +1784,10 @@ msgstr "अरून"
 #: src/model/pine/bundled/mod.rs
 msgid "Aroon Up and Aroon Down, each 0 to 100, say how many bars ago the highest high and the lowest low were. A strong Aroon Up with a weak Aroon Down is an uptrend."
 msgstr "Aroon Up और Aroon Down, दोनों 0 से 100 तक, बताते हैं कि सबसे ऊँचा हाई और सबसे नीचा लो कितनी कैंडल पहले बना था। मज़बूत Aroon Up के साथ कमज़ोर Aroon Down का मतलब अपट्रेंड है।"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Around the clock"
+msgstr "चौबीसों घंटे"
 
 #: src/model/cursor/mod.rs src/model/drawings/style.rs
 #: src/model/drawings/tool.rs
@@ -3284,6 +3292,10 @@ msgstr "चार्ट का कोई हिस्सा चुनें; व
 msgid "Choose a picture"
 msgstr "कोई तस्वीर चुनें"
 
+#: src/host/custom/mod.rs
+msgid "Choose a saved setup"
+msgstr "सहेजा गया सेटअप चुनें"
+
 #: src/ui/replay/bar.rs
 msgid "Choose a start"
 msgstr "शुरुआत चुनें"
@@ -4762,6 +4774,10 @@ msgstr "मुद्रा"
 msgid "Currency differs"
 msgstr "मुद्रा अलग है"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Currency market week"
+msgstr "मुद्रा बाज़ार का सप्ताह"
+
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Currency pairs"
 msgstr "करेंसी पेयर"
@@ -5819,6 +5835,10 @@ msgstr "टेम्पलेट की नक़ल बनाएँ"
 msgid "Duplicate, including its transactions"
 msgstr "लेन-देन समेत नक़ल बनाएँ"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Duplicate…"
+msgstr "डुप्लिकेट करें…"
+
 #: src/ui/fundamentals/event_popover.rs
 msgid "During market hours"
 msgstr "मार्केट के समय के दौरान"
@@ -5932,6 +5952,10 @@ msgstr "अमेरिकी स्टॉक की अर्निंग त�
 msgid "Earnings yield"
 msgstr "अर्निंग्स यील्ड"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Economic"
+msgstr "आर्थिक"
+
 #: src/pine_studio/ai/prompt.rs src/pine_studio/menu_bar/mod.rs
 #: src/ui/alert/center.rs src/ui/portfolio/asset_detail.rs
 #: src/ui/portfolio/transactions.rs
@@ -6010,6 +6034,10 @@ msgstr "बदलाव भेज दिया गया। ब्रोकर �
 #: src/ui/drawing/layer/menu.rs
 msgid "Edit text"
 msgstr "टेक्स्ट संपादित करें"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Edit the data source"
+msgstr "डेटा स्रोत संपादित करें"
 
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Edit this theme"
@@ -6546,9 +6574,17 @@ msgstr "ट्रेडिंग डेटा एक्सपोर्ट कर
 msgid "Export Transactions…"
 msgstr "लेन-देन एक्सपोर्ट करें…"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Export setup…"
+msgstr "सेटअप एक्सपोर्ट करें…"
+
 #: src/ui/paper/header.rs
 msgid "Export the account's trading data"
 msgstr "खाते का ट्रेडिंग डेटा एक्सपोर्ट करें"
+
+#: src/host/custom/mod.rs
+msgid "Export the setup"
+msgstr "सेटअप एक्सपोर्ट करें"
 
 #: src/service/editor_theme/files.rs
 msgid "Export theme"
@@ -7012,6 +7048,10 @@ msgstr "एक बार ट्रिगर होता है, फिर आ�
 msgid "Fires only while this chart shows this symbol and timeframe and its live feed is running. Taking the indicator off the chart stops the alert until you add its script again and re-arm it."
 msgstr "यह तभी ट्रिगर होता है जब इस चार्ट पर यही सिंबल और टाइमफ़्रेम हो और उसका लाइव फ़ीड चल रहा हो। इंडिकेटर को चार्ट से हटाने पर अलर्ट तब तक रुका रहता है जब तक आप उसकी स्क्रिप्ट दोबारा जोड़कर अलर्ट फिर चालू न करें।"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "First"
+msgstr "पहला"
+
 #: src/ui/replay/bar.rs
 msgid "First Bar"
 msgstr "पहला बार"
@@ -7297,6 +7337,10 @@ msgstr "स्क्रिप्ट में परिभाषित फ़ं
 msgid "Futures"
 msgstr "फ़्यूचर्स"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Futures day"
+msgstr "फ़्यूचर्स कारोबारी दिन"
+
 #: src/ui/settings/graphics.rs
 msgid "GPU"
 msgstr "GPU"
@@ -7340,6 +7384,10 @@ msgstr "गैप न्यूनतम प्रतिशत"
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Gap size"
 msgstr "गैप साइज़"
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Gaps ({count})"
+msgstr "अंतराल ({count})"
 
 #: src/model/drawings/style.rs
 msgid "Gear"
@@ -8521,6 +8569,10 @@ msgstr "रहने दें"
 msgid "Keep Local Only"
 msgstr "सिर्फ़ इसी Mac पर रखें"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Keep data for (days)"
+msgstr "डेटा रखें (दिन)"
+
 #: src/ui/workspace/tool_sidebar.rs
 msgid "Keep drawing"
 msgstr "ड्रॉइंग जारी रखें"
@@ -8779,6 +8831,10 @@ msgstr "पिछला मिनट: शुद्ध {net} (खरीद {bough
 msgid "Last minute: not observed, the sockets were not connected"
 msgstr "पिछला मिनट: दर्ज नहीं हुआ, सॉकेट कनेक्ट नहीं थे"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "Last new data"
+msgstr "आख़िरी नया डेटा"
+
 #: src/ui/fundamentals/summary/model.rs
 msgid "Last payment date"
 msgstr "पिछली भुगतान तारीख"
@@ -8786,6 +8842,10 @@ msgstr "पिछली भुगतान तारीख"
 #: src/model/watchlist/mod.rs src/ui/fundamentals/financials/overview.rs
 msgid "Last price"
 msgstr "अंतिम कीमत"
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Last reading"
+msgstr "पिछली रीडिंग"
 
 #: src/ui/settings/sync.rs
 msgid "Last synced"
@@ -8810,6 +8870,10 @@ msgstr "बाद में"
 #: src/ui/market_flow/mod.rs src/ui/pine/logs_view/mod.rs
 msgid "Latest"
 msgstr "नवीनतम"
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Latest observations"
+msgstr "नवीनतम अवलोकन"
 
 #: src/ui/fundamentals/financials/overview.rs
 msgid "Latest results"
@@ -9870,6 +9934,10 @@ msgstr "मिनट"
 msgid "Mirrored"
 msgstr "मिरर"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "Missing and revised data are counted in the newest {count} observations."
+msgstr "गायब और संशोधित डेटा नवीनतम {count} अवलोकनों में गिना जाता है।"
+
 #: src/model/portfolio/csv.rs
 msgid "Missing columns: {columns}."
 msgstr "ये कॉलम मौजूद नहीं हैं: {columns}।"
@@ -10320,6 +10388,10 @@ msgstr "नए चार्ट इस टेम्पलेट से शुर�
 #: src/ui/workspace/grid/drop.rs
 msgid "New column"
 msgstr "नया कॉलम"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "New data expected every (minutes)"
+msgstr "नया डेटा हर (मिनट) में अपेक्षित"
 
 #: src/ui/drawing/properties/templates.rs
 msgid "New drawings start with the built-in style again"
@@ -11113,6 +11185,10 @@ msgstr "इस Mac से उसमें कुछ भी नहीं भे�
 msgid "Nothing has been changed. Approving switches to Edit and makes these changes as a proposal you review."
 msgstr "अभी कुछ नहीं बदला गया है। मंज़ूरी देने पर संपादन मोड चालू होगा और ये बदलाव आपकी जाँच के लिए प्रस्ताव के रूप में बनेंगे।"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "Nothing has been read yet."
+msgstr "अभी तक कुछ नहीं पढ़ा गया।"
+
 #: src/ui/portfolio/empty.rs
 msgid "Nothing held yet."
 msgstr "अभी कोई होल्डिंग नहीं है।"
@@ -11328,6 +11404,10 @@ msgstr "Oanda के मार्केट के लिए खाता ID औ�
 msgid "Object tree"
 msgstr "ऑब्जेक्ट ट्री"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "Observations"
+msgstr "अवलोकन"
+
 #: src/ui/chart/settings/style.rs
 msgid "Of the newest close."
 msgstr "सबसे नए क्लोज़ का।"
@@ -11378,6 +11458,10 @@ msgstr "पुराना"
 msgid "Older and newer half"
 msgstr "पुराना और नया आधा हिस्सा"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Older data is removed. Leave empty to keep everything."
+msgstr "पुराना डेटा हटा दिया जाता है। सब रखने के लिए खाली छोड़ें।"
+
 #: src/ui/chart/session_stats_view/text.rs
 msgid "Older half {older} · newer half {newer} · the halves agree"
 msgstr "पुराना हिस्सा {older} · नया हिस्सा {newer} · दोनों हिस्से मेल खाते हैं"
@@ -11425,6 +11509,10 @@ msgstr "इस चार्ट पर"
 #: src/model/pine/bundled/mod.rs
 msgid "On-Balance Volume: a running total of signed volume."
 msgstr "On-Balance Volume: धन-ऋण चिह्न वाले वॉल्यूम का चलता कुल योग।"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "On-chain"
+msgstr "ऑन-चेन"
 
 #: src/ui/alert/editor.rs
 msgid "Once"
@@ -13069,6 +13157,10 @@ msgstr "रेंज बार"
 msgid "Ranges and ratio"
 msgstr "रेंज और अनुपात"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Rate"
+msgstr "दर"
+
 #: src/ui/mcp/activity.rs
 msgid "Rate limit reached"
 msgstr "रेट लिमिट पूरी हो गई"
@@ -14169,6 +14261,10 @@ msgstr "देख लें कि आपके पोर्टफ़ोलि�
 msgid "Revise"
 msgstr "संशोधन करें"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "Revised later"
+msgstr "बाद में संशोधित"
+
 #: src/ui/settings/mcp/permissions_sheet.rs
 msgid "Revoke"
 msgstr "रिवोक करें"
@@ -14545,6 +14641,10 @@ msgstr "इमेज सहेजने या कॉपी करने पर 
 #: src/ui/settings/snapshots.rs
 msgid "Saving or copying an image never uploads anything. Sharing uploads the image to the host that is on, and DegenView asks once before the first upload to each. A host's Test button sends a one-pixel image to check the settings."
 msgstr "इमेज सहेजने या कॉपी करने से कभी कुछ अपलोड नहीं होता। शेयर करने पर इमेज चालू होस्ट पर अपलोड होती है, और हर होस्ट पर पहले अपलोड से पहले DegenView एक बार पूछता है। होस्ट का टेस्ट बटन सेटिंग जाँचने के लिए एक पिक्सेल की इमेज भेजता है।"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Saving reads the file again from scratch: what was imported before is replaced."
+msgstr "सहेजने पर फ़ाइल शुरू से दोबारा पढ़ी जाती है: पहले इम्पोर्ट किया गया डेटा बदल दिया जाता है।"
 
 #: src/ui/settings/brokers.rs
 msgid "Saving the key…"
@@ -15041,6 +15141,10 @@ msgstr "{provider} को भेजा जाता है  ·  प्लान 
 #: src/pine_studio/ai/panel.rs
 msgid "Sent to {provider}  ·  {context}"
 msgstr "{provider} को भेजा जाता है  ·  {context}"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Sentiment"
+msgstr "सेंटिमेंट"
 
 #: src/ui/setup/words.rs
 msgid "Sentiment charts such as Fear and Greed and Altcoin Season come from CoinMarketCap. They work without a key; a free one raises the request limits."
@@ -15571,6 +15675,10 @@ msgstr "प्रॉक्सी के बिना"
 msgid "Skipped"
 msgstr "छोड़ा गया"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "Skipped series the source does not have: {names}. Edit the source to add them."
+msgstr "वे सीरीज़ छोड़ी गईं जो स्रोत में नहीं हैं: {names}। उन्हें जोड़ने के लिए स्रोत संपादित करें।"
+
 #: src/ui/portfolio/cmc_import.rs
 msgid "Skipped unless you match it"
 msgstr "मिलान न करने पर छोड़ दिया जाएगा"
@@ -15600,6 +15708,10 @@ msgstr "छोटी कीमतें"
 #: src/ui/chart/session_stats_view/result.rs
 msgid "Small sample"
 msgstr "छोटा सैंपल"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Smallest price step"
+msgstr "सबसे छोटा मूल्य चरण"
 
 #: src/ui/settings/graphics.rs
 msgid "Smoother"
@@ -15829,6 +15941,10 @@ msgstr "डेटा की शुरुआत"
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Start of move"
 msgstr "मूव की शुरुआत"
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Start of the file"
+msgstr "फ़ाइल की शुरुआत"
 
 #: src/pine_studio/ai/panel.rs
 msgid "Start over"
@@ -16869,6 +16985,10 @@ msgstr "चयन के अंदर के टेक्स्ट का रं
 msgid "The colors of the code, the gutter and the editor around them."
 msgstr "कोड, गटर और उनके आसपास के एडिटर के रंग।"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "The columns and symbols come from the saved setup."
+msgstr "कॉलम और सिंबल सहेजे गए सेटअप से आते हैं।"
+
 #: src/ui/fundamentals/message.rs
 msgid "The company the SEC lists no longer claims this ticker, so no filings are shown."
 msgstr "SEC की सूची वाली कंपनी अब इस टिकर पर दावा नहीं करती, इसलिए कोई फ़ाइलिंग नहीं दिखाई गई है।"
@@ -16928,6 +17048,10 @@ msgstr "दिन का हाई पिछले दिन के हाई �
 #: src/model/session_stats/mod.rs
 msgid "The day's low goes below the previous day's low."
 msgstr "दिन का लो पिछले दिन के लो से नीचे जाता है।"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The days to keep must be a whole number."
+msgstr "रखने के दिन पूर्ण संख्या होने चाहिए।"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "The delay must be a whole number of days."
@@ -17056,6 +17180,10 @@ msgstr "इंपोर्ट अचानक रुक गया। हो स�
 #: src/model/alert/pine.rs
 msgid "The indicator's script hasn't loaded yet. Try again in a moment."
 msgstr "इंडिकेटर की स्क्रिप्ट अभी लोड नहीं हुई है। थोड़ी देर में फिर कोशिश करें।"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The interval must be a whole number of minutes."
+msgstr "अंतराल पूरे मिनटों में होना चाहिए।"
 
 #: src/ui/paper/tables.rs
 msgid "The journal is empty"
@@ -17457,6 +17585,10 @@ msgstr "सीक्रेट स्टोर ने जवाब देना �
 msgid "The series column must name between 1 and 100 series."
 msgstr "शृंखला कॉलम में 1 से 100 शृंखलाएँ होनी चाहिए।"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "The series is marked stale when updates stop. Leave empty for none."
+msgstr "अपडेट रुकने पर सीरीज़ को पुराना चिह्नित किया जाता है। न चाहें तो खाली छोड़ें।"
+
 #: src/service/annotation/link_fetch.rs
 msgid "The service refused the request ({status})."
 msgstr "सेवा ने अनुरोध अस्वीकार कर दिया ({status})।"
@@ -17508,6 +17640,10 @@ msgstr "ट्रेड होने वाली सबसे छोटी म�
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "The smallest gap is above the largest, so no gap qualifies."
 msgstr "सबसे छोटा गैप सबसे बड़े से ज़्यादा है, इसलिए कोई गैप शर्त पूरी नहीं करता।"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The smallest price step must be a positive number."
+msgstr "सबसे छोटा मूल्य चरण धनात्मक संख्या होना चाहिए।"
 
 #: src/ui/settings/pine_studio/mod.rs
 msgid "The space each line of code gets."
@@ -17858,6 +17994,10 @@ msgstr "ब्रोकर इस मार्केट में ट्रे�
 msgid "This is not a recognized CoinMarketCap transaction export."
 msgstr "यह पहचाना जा सकने वाला CoinMarketCap लेन-देन एक्सपोर्ट नहीं है।"
 
+#: src/host/custom/mod.rs
+msgid "This is not a saved setup: {error}"
+msgstr "यह सहेजा गया सेटअप नहीं है: {error}"
+
 #: src/ui/settings/pine_studio/mod.rs
 msgid "This is the editor itself. Click in it, select text or press ⌘F to see more of the theme."
 msgstr "यह असली एडिटर है। थीम को और देखने के लिए इसमें क्लिक करें, टेक्स्ट चुनें या ⌘F दबाएँ।"
@@ -17988,6 +18128,10 @@ msgstr "इससे {name} को असली ऑर्डर भेजा ज
 #: src/pine_studio/ai/mod.rs
 msgid "This server does not accept tools, so the assistant answered without them."
 msgstr "यह सर्वर टूल स्वीकार नहीं करता, इसलिए सहायक ने उनके बिना जवाब दिया।"
+
+#: src/host/custom/mod.rs
+msgid "This setup was saved by a newer version of DegenView."
+msgstr "यह सेटअप DegenView के नए संस्करण से सहेजा गया था।"
 
 #: src/host/snapshot/mod.rs
 msgid "This snapshot host is not in this version of DegenView. Choose another in Settings ▸ Snapshots."
@@ -18133,6 +18277,14 @@ msgstr "टाइमफ़्रेम: {timeframe}। दूसरा चुन
 #: src/ui/settings/data_sources/sheet.rs
 msgid "Times are when candles closed"
 msgstr "समय कैंडल बंद होने का है"
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Times in UTC, longest first."
+msgstr "समय UTC में, सबसे लंबे पहले।"
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Times in UTC, newest first."
+msgstr "समय UTC में, नवीनतम पहले।"
 
 #: src/pine_studio/profiler/marks.rs
 msgid "Times shorter than this are estimates"
@@ -18315,6 +18467,10 @@ msgstr "ट्रेडिंग शुल्क"
 #: src/ui/trade/order_sheet/form.rs
 msgid "Trading fee ({percent}%)"
 msgstr "ट्रेडिंग शुल्क ({percent}%)"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Trading hours"
+msgstr "कारोबार के घंटे"
 
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Trading settings"
@@ -18573,6 +18729,10 @@ msgstr "US के नियमित घंटे"
 #: src/ui/setup/words.rs
 msgid "US stock data comes from Alpaca, which asks every app for an API key. A free account is enough. Without one, stock charts use Yahoo Finance."
 msgstr "अमेरिकी स्टॉक डेटा Alpaca से आता है, जो हर ऐप से API कुंजी माँगता है। मुफ़्त खाता काफ़ी है। कुंजी न हो तो स्टॉक चार्ट Yahoo Finance से चलते हैं।"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "US stock sessions"
+msgstr "अमेरिकी शेयर सत्र"
 
 #: src/ui/portfolio/asset_picker.rs
 msgid "US stock symbol or company name (e.g. AAPL)"
@@ -18842,6 +19002,10 @@ msgstr "इस खाते का डेटा इस्तेमाल कर�
 #: src/model/portfolio/editor.rs
 msgid "Use YYYY-MM-DD HH:MM."
 msgstr "YYYY-MM-DD HH:MM फ़ॉर्मैट इस्तेमाल करें।"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Use a saved setup…"
+msgstr "सहेजा गया सेटअप इस्तेमाल करें…"
 
 #: src/model/webhook/policy.rs
 msgid "Use an http:// or https:// address."
@@ -20181,6 +20345,10 @@ msgstr "अनपैक होने पर अपडेट की सीमा 
 msgid "just now"
 msgstr "अभी-अभी"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "known {when}"
+msgstr "{when} को ज्ञात"
+
 #: src/pine_studio/debug/panel/mod.rs
 msgid "last stop"
 msgstr "पिछला पड़ाव"
@@ -20670,6 +20838,12 @@ msgid "{count} call refused within a minute"
 msgid_plural "{count} calls refused within a minute"
 msgstr[0] "एक मिनट के भीतर {count} कॉल अस्वीकार किया गया"
 msgstr[1] "एक मिनट के भीतर {count} कॉल अस्वीकार किए गए"
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "{count} candle missing"
+msgid_plural "{count} candles missing"
+msgstr[0] "{count} कैंडल गायब"
+msgstr[1] "{count} कैंडल गायब"
 
 #: src/pine_studio/ai/panel.rs src/ui/settings/sync.rs
 msgid "{count} change"

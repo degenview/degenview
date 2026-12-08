@@ -1,5 +1,6 @@
 use super::*;
 use degenview_data::detect::detect;
+use degenview_data::source::Setup;
 
 fn draft(path: &str, text: &str, taken: &[&str]) -> Draft {
     let taken = taken
@@ -107,4 +108,60 @@ fn rows_that_do_not_read_show_why_in_the_preview() {
     draft.set_column(Role::Close, Some("Date".into()));
     let preview = draft.preview(1).unwrap();
     assert!(matches!(preview[0], Err(RowError::NotANumber { .. })));
+}
+
+#[test]
+fn a_source_is_changed_without_losing_what_the_sheet_does_not_show() {
+    let first = draft("fund.csv", CANDLES, &[]);
+    let (source, mut series) = first.build("id").unwrap();
+    series[0].quote_side = degenview_data_core::QuoteSide::Bid;
+    series[0].description = "Fund".into();
+    series[0].retention_days = Some(30);
+    let setup = Setup::of(&source, &series);
+    let found = || detect(CANDLES.as_bytes(), true).unwrap();
+
+    let mut edit = Draft::from_setup(
+        "fund.csv",
+        found(),
+        setup.clone(),
+        Reuse::Edit,
+        Some(&source),
+        Default::default(),
+    );
+    assert_eq!(edit.problems(), []);
+    assert!(edit.series[0].fixed);
+    assert_eq!(edit.keep_days, "30");
+    edit.series[0].name = "Renamed".into();
+    let (changed, kept) = edit.build("id").unwrap();
+    assert_eq!(changed.mapping, source.mapping);
+    assert_eq!(kept[0].name, "Renamed");
+    assert_eq!(kept[0].quote_side, degenview_data_core::QuoteSide::Bid);
+    assert_eq!(kept[0].retention_days, Some(30));
+
+    let taken = [SymbolCode::parse("FUND").unwrap()].into();
+    let copy = Draft::from_setup("other.csv", found(), setup, Reuse::Copy, None, taken);
+    assert_eq!(copy.series[0].code, "FUND_2");
+    assert!(!copy.series[0].fixed);
+    assert_eq!(copy.editing, None);
+}
+
+#[test]
+fn changing_a_source_offers_the_series_the_file_now_has_too() {
+    let one = "time,symbol,price\n2024-03-05,AA,1\n";
+    let (source, series) = draft("p.csv", one, &[]).build("id").unwrap();
+    let both = "time,symbol,price\n2024-03-05,AA,1\n2024-03-05,BB,2\n";
+    let edit = Draft::from_setup(
+        "p.csv",
+        detect(both.as_bytes(), true).unwrap(),
+        Setup::of(&source, &series),
+        Reuse::Edit,
+        Some(&source),
+        Default::default(),
+    );
+    let codes: Vec<(&str, bool)> = edit
+        .series
+        .iter()
+        .map(|s| (s.code.as_str(), s.fixed))
+        .collect();
+    assert_eq!(codes, [("AA", true), ("BB", false)]);
 }

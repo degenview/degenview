@@ -15,6 +15,8 @@ use std::time::{Duration, Instant, SystemTime};
 
 /// How often a watched file is looked at.
 const LOOK_EVERY: Duration = Duration::from_secs(2);
+/// How often what a series no longer keeps is removed.
+const TRIM_EVERY: Duration = Duration::from_secs(60 * 60);
 /// A file that is still changing after this long is read as far as its last whole line.
 const SETTLE_AT_MOST: Duration = Duration::from_secs(10);
 /// A file is not read again sooner than this many times what the last reading took.
@@ -180,18 +182,25 @@ impl Reader {
         if watch {
             seen = stamp(path);
         }
+        let mut trimmed: Option<Instant> = None;
         loop {
-            let ask = if watch {
-                asked.recv_timeout(LOOK_EVERY.max(rest))
+            // Data grows old whether or not it is read again.
+            if trimmed.is_none_or(|at| at.elapsed() >= TRIM_EVERY) {
+                self.trim();
+                trimmed = Some(Instant::now());
+            }
+            let ask = asked.recv_timeout(if watch {
+                LOOK_EVERY.max(rest)
             } else {
-                asked.recv().map_err(|_| RecvTimeoutError::Disconnected)
-            };
+                TRIM_EVERY
+            });
             let tail = match ask {
                 Ok(()) => {
                     seen = stamp(path);
                     Tail::Row
                 }
                 Err(RecvTimeoutError::Disconnected) => return,
+                Err(RecvTimeoutError::Timeout) if !watch => continue,
                 Err(RecvTimeoutError::Timeout) => {
                     let now = stamp(path);
                     if now.is_some() && now == done {
@@ -213,6 +222,20 @@ impl Reader {
             changing_since = None;
             // A file that could not be read is tried again; one read in part, once it settles.
             done = seen.filter(|_| finished && tail == Tail::Row);
+        }
+    }
+
+    /// Removes what is older than the series keep. A failure shows when the file is next read.
+    fn trim(&self) {
+        if self
+            .series
+            .iter()
+            .all(|series| series.retention_days.is_none())
+        {
+            return;
+        }
+        if let Ok(observations) = super::library().observations() {
+            let _ = import::trim(&self.series, observations.as_ref(), &self.gate);
         }
     }
 

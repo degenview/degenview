@@ -125,5 +125,22 @@ proposed from the file; for a plain candle or price file a person only presses C
 A file with a column naming its series becomes one symbol per name found in the first rows.
 
 Each source shows its state, symbols, file, how much it holds and which days, and rows refused.
-It can be switched off, read now, cleared or removed. Removing takes its symbols and their data;
-the file is never touched.
+It can be switched off, read now, edited, duplicated, cleared or removed. Removing takes its
+symbols and their data; the file is never touched.
+
+**Editing** reopens the sheet on the source. Symbol codes stay as they are. When the change alters
+how rows are read (path, format, columns, kind, candle length, availability or fields) the series are
+cleared and the file is read from scratch (`Draft::rereads`); the sheet says so before saving.
+**Duplicating** starts a new source from the same setup under new codes.
+
+**Setups.** "Export setup…" writes `degenview_data::source::Setup`: format, columns and symbols as
+versioned JSON, without the file's path or the source's id. "Use a saved setup…" reads another file
+with it. A setup from a newer version is refused.
+
+**Details** shows one series: counts and coverage, gaps and revised values
+(`degenview_data_core::inspect`, over the newest 20,000 observations), the newest observations with
+when each became known, what the last reading refused or skipped, and the first lines of the file.
+It is loaded on a thread of its own, again when the series or the last reading changes.
+
+**Retention.** "Keep data for (days)" drops older rows as they are read and removes what has aged,
+after each reading and hourly.

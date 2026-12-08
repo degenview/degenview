@@ -4,11 +4,11 @@
 use degenview_data::decode::{Columns, Format, Record};
 use degenview_data::detect::Detection;
 use degenview_data::mapping::{Converter, Mapping, MappingError, RowError, ValueColumns};
-use degenview_data::source::{Connector, SourceDefinition};
+use degenview_data::source::{Connector, Setup, SourceDefinition};
 use degenview_data::time::TimeFormat;
 use degenview_data_core::{
-    Availability, DataKind, DefinitionError, FieldName, NameError, Observation, SymbolCode,
-    SymbolDefinition,
+    Availability, Classification, DataKind, DefinitionError, FieldName, NameError, Observation,
+    SessionCalendar, SymbolCode, SymbolDefinition,
 };
 use degenview_market_core::Timeframe;
 use std::collections::{BTreeMap, BTreeSet};
@@ -58,9 +58,22 @@ impl Role {
     }
 }
 
+/// What is being done with a setup that already exists.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Reuse {
+    /// Changing a source: its codes stay.
+    Edit,
+    /// A new source set up like one, with codes of its own.
+    Copy,
+}
+
 /// One series the file will feed.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SeriesDraft {
+    /// The definition it comes from, whose other parts are kept.
+    base: Option<Box<SymbolDefinition>>,
+    /// The code is in use by this source already and cannot be changed.
+    pub fixed: bool,
     /// What the file calls it, when the file holds several.
     pub in_file: Option<String>,
     /// As typed: `CUSTOM:CODE`.
@@ -84,6 +97,10 @@ pub enum Problem {
     Decimals,
     /// The publication delay is not a number of days.
     Lag,
+    /// The expected interval is not a whole number of minutes.
+    Every,
+    /// The days to keep are not a whole number.
+    Keep,
     Code {
         index: usize,
         error: NameError,
@@ -129,8 +146,19 @@ pub struct Draft {
     pub days_zone: String,
     /// For figures published late without saying when: days after the period, as typed.
     pub lag_days: String,
+    pub description: String,
+    pub class: Classification,
+    pub calendar: SessionCalendar,
+    /// As typed: the smallest price step.
+    pub min_tick: String,
+    /// As typed: how often new data is expected, in minutes.
+    pub every_minutes: String,
+    /// As typed: days of data kept; empty keeps everything.
+    pub keep_days: String,
     /// Follow the file as it changes.
     pub watch: bool,
+    /// The source being changed: its id and whether it is on.
+    pub editing: Option<(String, bool)>,
     /// Codes other sources have.
     taken: BTreeSet<SymbolCode>,
 }
@@ -163,7 +191,14 @@ impl Draft {
             decimals: String::new(),
             days_zone: "UTC".to_owned(),
             lag_days: String::new(),
+            description: String::new(),
+            class: Classification::default(),
+            calendar: SessionCalendar::default(),
+            min_tick: String::new(),
+            every_minutes: String::new(),
+            keep_days: String::new(),
             watch: false,
+            editing: None,
             taken,
         };
         if let Some(mapping) = found.mapping {
@@ -171,6 +206,129 @@ impl Draft {
         }
         draft.name_series();
         draft
+    }
+
+    /// The file at `path` read the way `setup` says. For [`Reuse::Edit`], `source` is the one
+    /// being changed, and `taken` leaves out its own codes.
+    pub fn from_setup(
+        path: &str,
+        found: Detection,
+        setup: Setup,
+        reuse: Reuse,
+        editing: Option<&SourceDefinition>,
+        taken: BTreeSet<SymbolCode>,
+    ) -> Self {
+        let mut draft = Self::new(path, found, taken);
+        // The setup says how to read; what the file looks like only supplies columns and rows.
+        draft.roles = Default::default();
+        draft.fields.clear();
+        let mapping = setup.mapping;
+        draft.time_zone = mapping.time_zone.clone();
+        draft.time_is_close = mapping.time_is_close;
+        if mapping.scale != 1.0 {
+            draft.scale = mapping.scale.to_string();
+        }
+        draft.take(mapping);
+        draft.format = setup.format;
+        draft.watch = setup.watch;
+        draft.editing = editing
+            .filter(|_| reuse == Reuse::Edit)
+            .map(|source| (source.id.clone(), source.enabled));
+        let first = setup.series.first().cloned();
+        if let Some(first) = &first {
+            draft.resolution = first.resolution;
+            draft.currency = first.currency.clone().unwrap_or_default();
+            draft.unit = first.unit.clone().unwrap_or_default();
+            draft.decimals = first.decimals.map(|d| d.to_string()).unwrap_or_default();
+            draft.days_zone = first.time_zone.clone();
+            draft.description = first.description.clone();
+            draft.class = first.class;
+            draft.calendar = first.calendar;
+            draft.min_tick = first.min_tick.map(|t| t.to_string()).unwrap_or_default();
+            draft.every_minutes = first
+                .update_every_secs
+                .map(|secs| (secs / 60).to_string())
+                .unwrap_or_default();
+            draft.keep_days = first
+                .retention_days
+                .map(|days| days.to_string())
+                .unwrap_or_default();
+            if let Availability::Lag { ms } = first.availability {
+                draft.lag_days = (ms / 86_400_000).to_string();
+            }
+        }
+        let mut used = draft.taken.clone();
+        draft.series = setup
+            .series
+            .into_iter()
+            .map(|definition| {
+                let in_file = setup
+                    .aliases
+                    .iter()
+                    .find(|(_, code)| **code == definition.code)
+                    .map(|(name, _)| name.clone());
+                let fixed = reuse == Reuse::Edit;
+                let code = if fixed {
+                    definition.code.to_string()
+                } else {
+                    unused(&mut used, definition.code.as_str())
+                };
+                SeriesDraft {
+                    fixed,
+                    in_file: in_file.or_else(|| {
+                        draft
+                            .symbol_column
+                            .is_some()
+                            .then(|| definition.code.to_string())
+                    }),
+                    code,
+                    name: definition.name.clone(),
+                    base: Some(Box::new(definition)),
+                }
+            })
+            .collect();
+        draft.add_series_found(&mut used);
+        draft
+    }
+
+    /// Adds a series for each name of the series column that none covers yet.
+    fn add_series_found(&mut self, used: &mut BTreeSet<SymbolCode>) {
+        for name in self.names_in_file() {
+            let covered = self.series.iter().any(|series| {
+                series.in_file.as_deref() == Some(name.as_str())
+                    || SymbolCode::parse(&name).is_ok_and(|code| code.as_str() == series.code)
+            });
+            if !covered && self.series.len() <= MAX_SERIES {
+                self.series.push(SeriesDraft {
+                    base: None,
+                    fixed: false,
+                    in_file: Some(name.clone()),
+                    code: unused(used, &name),
+                    name,
+                });
+            }
+        }
+    }
+
+    fn names_in_file(&self) -> Vec<String> {
+        let Some(at) = self
+            .symbol_column
+            .as_ref()
+            .and_then(|column| self.columns.iter().position(|held| held == column))
+        else {
+            return Vec::new();
+        };
+        let names: BTreeSet<&str> = self
+            .rows
+            .iter()
+            .map(|row| row[at].trim())
+            .filter(|name| !name.is_empty())
+            .collect();
+        names
+            .into_iter()
+            .take(MAX_SERIES + 1)
+            .map(str::to_owned)
+            .collect()
     }
 
     fn take(&mut self, mapping: Mapping) {
@@ -243,53 +401,30 @@ impl Draft {
     }
 
     /// Proposes the series: one, named after the file, or one for each name in the series column.
-    /// Called again when that column changes.
+    /// Called again when that column changes. A series the source already has stays.
     pub fn name_series(&mut self) {
         let stem = Path::new(&self.path)
             .file_stem()
             .map(|stem| stem.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let at = self
-            .symbol_column
-            .as_ref()
-            .and_then(|column| self.columns.iter().position(|held| held == column));
         let mut used = self.taken.clone();
-        let mut unused = |wanted: &str| {
-            let base = code_from(wanted, "DATA");
-            let mut code = base.clone();
-            let mut next = 2;
-            loop {
-                match SymbolCode::parse(&code) {
-                    Ok(parsed) if used.insert(parsed.clone()) => return parsed.to_string(),
-                    _ => code = format!("{base:.28}_{next}"),
-                }
-                next += 1;
-            }
-        };
-        self.series = match at {
-            None => vec![SeriesDraft {
+        self.series.retain(|series| series.fixed);
+        used.extend(
+            self.series
+                .iter()
+                .filter_map(|series| SymbolCode::parse(&series.code).ok()),
+        );
+        if self.symbol_column.is_some() {
+            self.add_series_found(&mut used);
+        } else if self.series.is_empty() {
+            self.series.push(SeriesDraft {
+                base: None,
+                fixed: false,
                 in_file: None,
-                code: unused(&stem),
-                name: stem.clone(),
-            }],
-            Some(at) => {
-                let names: BTreeSet<&str> = self
-                    .rows
-                    .iter()
-                    .map(|row| row[at].trim())
-                    .filter(|name| !name.is_empty())
-                    .collect();
-                names
-                    .into_iter()
-                    .take(MAX_SERIES + 1)
-                    .map(|name| SeriesDraft {
-                        in_file: Some(name.to_owned()),
-                        code: unused(name),
-                        name: name.to_owned(),
-                    })
-                    .collect()
-            }
-        };
+                code: unused(&mut used, &stem),
+                name: stem,
+            });
+        }
     }
 
     fn scale_value(&self) -> Option<f64> {
@@ -317,6 +452,29 @@ impl Draft {
         match text.parse::<u32>() {
             Ok(days) if days <= 3_660 => Ok(Some(i64::from(days) * 86_400_000)),
             _ => Err(Problem::Lag),
+        }
+    }
+
+    /// A positive whole number as typed, `None` where nothing is.
+    fn whole(&self, text: &str) -> Result<Option<u32>, ()> {
+        match text.trim() {
+            "" => Ok(None),
+            text => match text.parse::<u32>() {
+                Ok(number) if number > 0 => Ok(Some(number)),
+                _ => Err(()),
+            },
+        }
+    }
+
+    fn min_tick_value(&self) -> Result<Option<f64>, Problem> {
+        match self.min_tick.trim() {
+            "" => Ok(None),
+            text => text
+                .parse::<f64>()
+                .ok()
+                .filter(|tick| tick.is_finite() && *tick > 0.0)
+                .map(Some)
+                .ok_or(Problem::Definition(DefinitionError::BadTick)),
         }
     }
 
@@ -392,11 +550,33 @@ impl Draft {
         let code = SymbolCode::parse(&series.code)
             .or_else(|_| SymbolCode::parse("DRAFT"))
             .ok()?;
-        let mut definition = SymbolDefinition::new(code, source, self.kind);
+        let mut definition = match &series.base {
+            Some(base) => SymbolDefinition {
+                code,
+                source: source.to_owned(),
+                kind: self.kind,
+                fields: Vec::new(),
+                availability: Availability::default(),
+                ..(**base).clone()
+            },
+            None => SymbolDefinition::new(code, source, self.kind),
+        };
         let name = series.name.trim();
-        if !name.is_empty() {
-            definition.name = name.to_owned();
-        }
+        definition.name = if name.is_empty() {
+            definition.code.to_string()
+        } else {
+            name.to_owned()
+        };
+        definition.description = self.description.trim().to_owned();
+        definition.class = self.class;
+        definition.calendar = self.calendar;
+        definition.min_tick = self.min_tick_value().ok().flatten();
+        definition.update_every_secs = self
+            .whole(&self.every_minutes)
+            .ok()
+            .flatten()
+            .map(|minutes| u64::from(minutes) * 60);
+        definition.retention_days = self.whole(&self.keep_days).ok().flatten();
         let text = |value: &str| Some(value.trim().to_owned()).filter(|value| !value.is_empty());
         definition.currency = text(&self.currency).map(|currency| currency.to_ascii_uppercase());
         definition.unit = text(&self.unit);
@@ -438,6 +618,15 @@ impl Draft {
         }
         if self.lag_ms().is_err() {
             problems.push(Problem::Lag);
+        }
+        if let Err(problem) = self.min_tick_value() {
+            problems.push(problem);
+        }
+        if self.whole(&self.every_minutes).is_err() {
+            problems.push(Problem::Every);
+        }
+        if self.whole(&self.keep_days).is_err() {
+            problems.push(Problem::Keep);
         }
         if self.series.is_empty() || self.series.len() > MAX_SERIES {
             problems.push(Problem::SeriesCount);
@@ -492,6 +681,32 @@ impl Draft {
         )
     }
 
+    /// Whether what `source` has read so far no longer fits: the file, how it is read or what the
+    /// series hold changed, so it has to be read from scratch.
+    pub fn rereads(&self, source: &SourceDefinition, setup: &Setup) -> bool {
+        let Some((next, series)) = self.build(&source.id) else {
+            return false;
+        };
+        let Connector::File { path, format, .. } = &next.connector;
+        let Connector::File {
+            path: old_path,
+            format: old_format,
+            ..
+        } = &source.connector;
+        path != old_path
+            || format != old_format
+            || next.mapping != source.mapping
+            || series.iter().any(|series| {
+                setup.series.iter().any(|old| {
+                    old.code == series.code
+                        && (old.kind != series.kind
+                            || old.resolution != series.resolution
+                            || old.availability != series.availability
+                            || old.fields != series.fields)
+                })
+            })
+    }
+
     /// The source `id` and its series, once [`Self::problems`] is empty.
     pub fn build(&self, id: &str) -> Option<(SourceDefinition, Vec<SymbolDefinition>)> {
         if !self.problems().is_empty() {
@@ -514,7 +729,7 @@ impl Draft {
         let source = SourceDefinition {
             id: id.to_owned(),
             name,
-            enabled: true,
+            enabled: self.editing.as_ref().is_none_or(|(_, enabled)| *enabled),
             connector: Connector::File {
                 path: self.path.clone(),
                 format: self.format.clone(),
@@ -524,6 +739,20 @@ impl Draft {
             aliases,
         };
         Some((source, series))
+    }
+}
+
+/// A code like `wanted` that is not in `used`, which it joins.
+fn unused(used: &mut BTreeSet<SymbolCode>, wanted: &str) -> String {
+    let base = code_from(wanted, "DATA");
+    let mut code = base.clone();
+    let mut next = 2;
+    loop {
+        match SymbolCode::parse(&code) {
+            Ok(parsed) if used.insert(parsed.clone()) => return parsed.to_string(),
+            _ => code = format!("{base:.28}_{next}"),
+        }
+        next += 1;
     }
 }
 

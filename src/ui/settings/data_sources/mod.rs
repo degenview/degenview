@@ -1,13 +1,15 @@
 //! Settings ▸ Data Sources: the user's sources, what each is doing, and the sheet that adds one.
 //! A pure view: it draws [`Input`] and returns [`Action`]s for `host::custom`.
 
+mod detail;
 mod sheet;
 mod words;
 
 #[cfg(test)]
 mod gallery_tests;
 
-pub use sheet::Sheet;
+pub use detail::LISTED;
+pub use sheet::{From, Sheet, Step};
 
 use crate::i18n::{tr, tr_n};
 use crate::model::custom::Draft;
@@ -16,8 +18,11 @@ use crate::ui::kit::{self, REGULAR, SEMIBOLD, size, time_text};
 use crate::ui::settings::card::StatusMessage;
 use crate::ui::settings::window::{card, status_message};
 use crate::ui::theme;
+use degenview_data::mapping::RowError;
 use degenview_data::source::{Connector, SourceDefinition};
-use degenview_data_core::{ConnectionState, SourceStatus, SymbolDefinition};
+use degenview_data_core::{
+    ConnectionState, Inspection, Observation, SourceStatus, SymbolDefinition,
+};
 use eframe::egui::{self, Id};
 
 /// One source as the page shows it.
@@ -33,9 +38,40 @@ pub struct SourceRow {
     pub covers: Option<(i64, i64)>,
 }
 
+/// What the view of one source shows.
+#[derive(Clone, Debug, Default)]
+pub struct DetailInput {
+    pub name: String,
+    /// The codes of its series; [`DetailView::series`] says which one this is about.
+    pub codes: Vec<String>,
+    pub count: u64,
+    pub covers: Option<(i64, i64)>,
+    pub last_arrived_ms: Option<i64>,
+    /// How many of the newest observations were examined.
+    pub examined: usize,
+    pub inspection: Inspection,
+    /// The newest observations, newest first.
+    pub latest: Vec<Observation>,
+    /// Rows the last reading refused, by number.
+    pub refused: Vec<(u64, RowError)>,
+    /// Series names the last reading skipped.
+    pub unknown: Vec<String>,
+    pub file_start: Vec<String>,
+    pub now_ms: i64,
+}
+
+/// Which source is being looked into, and which of its series.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DetailView {
+    pub id: String,
+    pub series: usize,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Input {
     pub rows: Vec<SourceRow>,
+    /// Filled while [`State::detail`] names a source.
+    pub detail: Option<DetailInput>,
     pub now_ms: i64,
 }
 
@@ -45,6 +81,11 @@ pub enum Action {
     ChooseFile,
     /// Look at the file at a typed path.
     ReadPath(String),
+    /// Choose a saved setup to read the next file with.
+    ChooseSetup,
+    Edit(String),
+    Duplicate(String),
+    ExportSetup(String),
     Add(Box<Draft>),
     SetEnabled {
         id: String,
@@ -65,13 +106,19 @@ enum Destroy {
 pub struct State {
     /// The add sheet, while it is open.
     pub sheet: Option<Sheet>,
+    /// The source being looked into, in place of the list.
+    pub detail: Option<DetailView>,
     /// What went wrong with the last thing asked.
     pub message: Option<StatusMessage>,
     confirming: Option<(String, Destroy)>,
 }
 
 pub fn body(ui: &mut egui::Ui, state: &mut State, input: &Input, actions: &mut Vec<Action>) {
-    if input.rows.is_empty() {
+    if let Some(shown) = &input.detail
+        && state.detail.is_some()
+    {
+        detail::body(ui, state, shown);
+    } else if input.rows.is_empty() {
         empty(ui, state);
     } else {
         for row in &input.rows {
@@ -241,13 +288,56 @@ fn source_card(
             if kit::push_button(ui, None, tr!("Read now"), row.source.enabled).clicked() {
                 actions.push(Action::ReadNow(id.clone()));
             }
-            if kit::push_button(ui, None, tr!("Clear data…"), row.observations > 0).clicked() {
-                state.confirming = Some((id.clone(), Destroy::Data));
+            if kit::push_button(ui, None, tr!("Details"), true).clicked() {
+                state.detail = Some(DetailView {
+                    id: id.clone(),
+                    series: 0,
+                });
             }
-            if kit::push_button(ui, None, tr!("Remove…"), true).clicked() {
-                state.confirming = Some((id.clone(), Destroy::Source));
-            }
+            let more = kit::push_button(ui, Some(Icon::Ellipsis), tr!("More"), true);
+            more_menu(ui, &more, state, row, actions);
         });
+    });
+}
+
+fn more_menu(
+    ui: &egui::Ui,
+    button: &egui::Response,
+    state: &mut State,
+    row: &SourceRow,
+    actions: &mut Vec<Action>,
+) {
+    let id = &row.source.id;
+    let labels = [
+        tr!("Edit…"),
+        tr!("Duplicate…"),
+        tr!("Export setup…"),
+        tr!("Clear data…"),
+        tr!("Remove…"),
+    ];
+    kit::fitted_menu(ui, button, egui::RectAlign::BOTTOM_START, &labels, |ui| {
+        let [edit, duplicate, export, clear, remove] = labels;
+        if kit::menu_item(ui, Icon::Pencil, edit, true, false) {
+            actions.push(Action::Edit(id.clone()));
+            ui.close();
+        }
+        if kit::menu_item(ui, Icon::CopyDoc, duplicate, true, false) {
+            actions.push(Action::Duplicate(id.clone()));
+            ui.close();
+        }
+        if kit::menu_item(ui, Icon::ArrowUpRightSquare, export, true, false) {
+            actions.push(Action::ExportSetup(id.clone()));
+            ui.close();
+        }
+        kit::menu_separator(ui);
+        if kit::menu_item(ui, Icon::CursorEraser, clear, row.observations > 0, true) {
+            state.confirming = Some((id.clone(), Destroy::Data));
+            ui.close();
+        }
+        if kit::menu_item(ui, Icon::Trash, remove, true, true) {
+            state.confirming = Some((id.clone(), Destroy::Source));
+            ui.close();
+        }
     });
 }
 

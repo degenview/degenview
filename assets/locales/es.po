@@ -239,6 +239,10 @@ msgstr "También las carteras y las cuentas de trading simulado"
 msgid "Review what is set up and finish the rest. Every step is optional."
 msgstr "Revisa lo que ya está configurado y termina el resto. Todos los pasos son opcionales."
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Sentiment"
+msgstr "Sentimiento"
+
 #: src/ui/setup/words.rs
 msgid "Sentiment charts such as Fear and Greed and Altcoin Season come from CoinMarketCap. They work without a key; a free one raises the request limits."
 msgstr "Los gráficos de sentimiento, como Miedo y codicia o Temporada de altcoins, vienen de CoinMarketCap. Funcionan sin clave; una gratuita eleva los límites de solicitudes."
@@ -1395,6 +1399,10 @@ msgstr "Todos"
 msgid "All outcomes"
 msgstr "Todos los resultados"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "All sources"
+msgstr "Todas las fuentes"
+
 #: src/ui/drawing/properties/visibility.rs
 msgid "All timeframes"
 msgstr "Todos los marcos temporales"
@@ -1903,6 +1911,10 @@ msgstr "Aroon"
 #: src/model/pine/bundled/mod.rs
 msgid "Aroon Up and Aroon Down, each 0 to 100, say how many bars ago the highest high and the lowest low were. A strong Aroon Up with a weak Aroon Down is an uptrend."
 msgstr "Aroon Up y Aroon Down, cada uno de 0 a 100, indican hace cuántas barras estuvieron el máximo más alto y el mínimo más bajo. Un Aroon Up fuerte con un Aroon Down débil es una tendencia alcista."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Around the clock"
+msgstr "Las 24 horas"
 
 #: src/model/cursor/mod.rs src/model/drawings/style.rs
 #: src/model/drawings/tool.rs
@@ -3301,6 +3313,10 @@ msgstr "Elige una parte de los gráficos; la ventana vuelve con ella"
 #: src/workspace/drawing/content.rs
 msgid "Choose a picture"
 msgstr "Elegir imagen"
+
+#: src/host/custom/mod.rs
+msgid "Choose a saved setup"
+msgstr "Elige una configuración guardada"
 
 #: src/ui/replay/bar.rs
 msgid "Choose a start"
@@ -5713,6 +5729,10 @@ msgstr "Cada operación aparece aquí cuando la estrategia la cierra."
 msgid "Earlier activity was deleted"
 msgstr "Se eliminó actividad anterior"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Economic"
+msgstr "Económico"
+
 #: src/pine_studio/ai/prompt.rs src/pine_studio/menu_bar/mod.rs
 #: src/ui/alert/center.rs src/ui/portfolio/asset_detail.rs
 #: src/ui/portfolio/transactions.rs
@@ -5791,6 +5811,10 @@ msgstr "Edición enviada. La orden se actualiza cuando el bróker la confirma."
 #: src/ui/drawing/layer/menu.rs
 msgid "Edit text"
 msgstr "Editar texto"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Edit the data source"
+msgstr "Editar la fuente de datos"
 
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Edit this theme"
@@ -6277,9 +6301,17 @@ msgstr "Exportar datos de trading…"
 msgid "Export Transactions…"
 msgstr "Exportar transacciones…"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Export setup…"
+msgstr "Exportar configuración…"
+
 #: src/ui/paper/header.rs
 msgid "Export the account's trading data"
 msgstr "Exportar los datos de trading de la cuenta"
+
+#: src/host/custom/mod.rs
+msgid "Export the setup"
+msgstr "Exportar la configuración"
 
 #: src/service/editor_theme/files.rs
 msgid "Export theme"
@@ -6694,6 +6726,10 @@ msgstr "Se dispara una vez y espera hasta que la reactives."
 msgid "Fires only while this chart shows this symbol and timeframe and its live feed is running. Taking the indicator off the chart stops the alert until you add its script again and re-arm it."
 msgstr "Solo se dispara mientras este gráfico muestra este símbolo y marco temporal y su feed en vivo está activo. Si quitas el indicador del gráfico, la alerta se detiene hasta que vuelvas a añadir su script y la rearmes."
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "First"
+msgstr "Primera"
+
 #: src/ui/replay/bar.rs
 msgid "First Bar"
 msgstr "Primera barra"
@@ -6942,6 +6978,10 @@ msgstr "Porcentaje mínimo del gap"
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Gap size"
 msgstr "Tamaño gap"
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Gaps ({count})"
+msgstr "Huecos ({count})"
 
 #: src/model/drawings/style.rs
 msgid "Gear"
@@ -8003,6 +8043,10 @@ msgstr "Mantener"
 msgid "Keep Local Only"
 msgstr "Conservar solo en local"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Keep data for (days)"
+msgstr "Conservar los datos (días)"
+
 #: src/ui/workspace/tool_sidebar.rs
 msgid "Keep drawing"
 msgstr "Mantener dibujo"
@@ -8228,6 +8272,10 @@ msgstr "Último minuto: sin observar, los sockets no estaban conectados"
 #: src/model/watchlist/mod.rs
 msgid "Last price"
 msgstr "Último precio"
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Last reading"
+msgstr "Última lectura"
 
 #: src/ui/settings/sync.rs
 msgid "Last synced"
@@ -9265,6 +9313,10 @@ msgstr "Minutos"
 msgid "Mirrored"
 msgstr "Reflejado"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "Missing and revised data are counted in the newest {count} observations."
+msgstr "Los datos ausentes y revisados se cuentan en las {count} observaciones más recientes."
+
 #: src/model/portfolio/csv.rs
 msgid "Missing columns: {columns}."
 msgstr "Faltan columnas: {columns}."
@@ -9669,6 +9721,10 @@ msgstr "Los gráficos nuevos empiezan con esta plantilla. Haz clic para dejar de
 #: src/ui/workspace/grid_drop.rs
 msgid "New column"
 msgstr "Nueva columna"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "New data expected every (minutes)"
+msgstr "Se esperan datos nuevos cada (minutos)"
 
 #: src/ui/drawing/properties/templates.rs
 msgid "New drawings start with the built-in style again"
@@ -10420,6 +10476,10 @@ msgstr "No se le ha enviado nada de este Mac. Elige aquí qué hacer con tus dat
 msgid "Nothing has been changed. Approving switches to Edit and makes these changes as a proposal you review."
 msgstr "No se ha cambiado nada. Al aprobar, se pasa al modo Editar y se hacen estos cambios como una propuesta que revisas."
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "Nothing has been read yet."
+msgstr "Aún no se ha leído nada."
+
 #: src/ui/portfolio/empty.rs
 msgid "Nothing held yet."
 msgstr "Aún no tienes nada."
@@ -10623,6 +10683,10 @@ msgstr "Oanda ha rechazado tu token de acceso. Revísalo en Ajustes"
 msgid "Object tree"
 msgstr "Árbol de objetos"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "Observations"
+msgstr "Observaciones"
+
 #: src/ui/chart/settings/style.rs
 msgid "Of the newest close."
 msgstr "Del cierre más reciente."
@@ -10669,6 +10733,10 @@ msgstr "Antigua"
 msgid "Older and newer half"
 msgstr "Mitades"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Older data is removed. Leave empty to keep everything."
+msgstr "Los datos más antiguos se eliminan. Déjalo vacío para conservar todo."
+
 #: src/ui/chart/session_stats_view/text.rs
 msgid "Older half {older} · newer half {newer} · the halves agree"
 msgstr "Mitad antigua {older} · mitad reciente {newer} · las mitades coinciden"
@@ -10708,6 +10776,10 @@ msgstr "En este gráfico"
 #: src/model/pine/bundled/mod.rs
 msgid "On-Balance Volume: a running total of signed volume."
 msgstr "On-Balance Volume: un total acumulado del volumen con signo."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "On-chain"
+msgstr "On-chain"
 
 #: src/ui/alert/editor.rs
 msgid "Once"
@@ -12172,6 +12244,10 @@ msgstr "Barra de rango"
 msgid "Ranges and ratio"
 msgstr "Rangos y ratio"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Rate"
+msgstr "Tipo"
+
 #: src/ui/mcp/activity.rs
 msgid "Rate limit reached"
 msgstr "Límite de frecuencia alcanzado"
@@ -13175,6 +13251,10 @@ msgstr "Revisa lo que se añadirá a tu cartera."
 msgid "Revise"
 msgstr "Modificar"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "Revised later"
+msgstr "Revisadas después"
+
 #: src/ui/settings/mcp/permissions_sheet.rs
 msgid "Revoke"
 msgstr "Revocar"
@@ -13543,6 +13623,10 @@ msgstr "Guardar o copiar una imagen nunca sube nada."
 #: src/ui/settings/snapshots.rs
 msgid "Saving or copying an image never uploads anything. Sharing uploads the image to the host that is on, and DegenView asks once before the first upload to each. A host's Test button sends a one-pixel image to check the settings."
 msgstr "Guardar o copiar una imagen nunca sube nada. Compartir sube la imagen al host que esté activado, y DegenView pregunta una vez antes de la primera subida a cada uno. El botón Prueba de un host envía una imagen de un píxel para comprobar los ajustes."
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Saving reads the file again from scratch: what was imported before is replaced."
+msgstr "Al guardar, el archivo se vuelve a leer desde cero: lo importado antes se sustituye."
 
 #: src/ui/settings/brokers.rs
 msgid "Saving the key…"
@@ -14485,6 +14569,10 @@ msgstr "Omitir el proxy"
 msgid "Skipped"
 msgstr "Omitido"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "Skipped series the source does not have: {names}. Edit the source to add them."
+msgstr "Series omitidas que la fuente no tiene: {names}. Edita la fuente para añadirlas."
+
 #: src/ui/portfolio/cmc_import.rs
 msgid "Skipped unless you match it"
 msgstr "Se omite salvo que lo emparejes"
@@ -14722,6 +14810,10 @@ msgstr "Inicio de los datos"
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Start of move"
 msgstr "Inicio del movimiento"
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Start of the file"
+msgstr "Inicio del archivo"
 
 #: src/pine_studio/ai/panel.rs
 msgid "Start over"
@@ -15748,6 +15840,10 @@ msgid "The day's low goes below the previous day's low."
 msgstr "El mínimo del día cae por debajo del mínimo del día anterior."
 
 #: src/ui/settings/data_sources/words.rs
+msgid "The days to keep must be a whole number."
+msgstr "Los días a conservar deben ser un número entero."
+
+#: src/ui/settings/data_sources/words.rs
 msgid "The delay must be a whole number of days."
 msgstr "El retraso debe ser un número entero de días."
 
@@ -15866,6 +15962,10 @@ msgstr "La importación se ha detenido de forma inesperada. Puede que ya se haya
 #: src/model/alert/pine.rs
 msgid "The indicator's script hasn't loaded yet. Try again in a moment."
 msgstr "El script del indicador aún no se ha cargado. Inténtalo de nuevo en un momento."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The interval must be a whole number of minutes."
+msgstr "El intervalo debe ser un número entero de minutos."
 
 #: src/ui/paper/tables.rs
 msgid "The journal is empty"
@@ -16255,6 +16355,10 @@ msgstr "El almacén de secretos ha dejado de responder."
 msgid "The series column must name between 1 and 100 series."
 msgstr "La columna de series debe nombrar entre 1 y 100 series."
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "The series is marked stale when updates stop. Leave empty for none."
+msgstr "La serie se marca como desactualizada cuando dejan de llegar datos. Déjalo vacío para ninguno."
+
 #: src/service/annotation/link_fetch.rs
 msgid "The service refused the request ({status})."
 msgstr "El servicio ha rechazado la solicitud ({status})."
@@ -16302,6 +16406,10 @@ msgstr "La cantidad mínima negociable: una cantidad se expresa en lotes."
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "The smallest gap is above the largest, so no gap qualifies."
 msgstr "El gap mínimo es mayor que el máximo, así que ningún gap cumple."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The smallest price step must be a positive number."
+msgstr "El paso mínimo de precio debe ser un número positivo."
 
 #: src/ui/settings/pine_studio/mod.rs
 msgid "The space each line of code gets."
@@ -16616,6 +16724,10 @@ msgstr "Este no es un mercado en el que el bróker pueda operar."
 msgid "This is not a recognized CoinMarketCap transaction export."
 msgstr "No es una exportación de transacciones de CoinMarketCap reconocida."
 
+#: src/host/custom/mod.rs
+msgid "This is not a saved setup: {error}"
+msgstr "Esto no es una configuración guardada: {error}"
+
 #: src/ui/settings/pine_studio/mod.rs
 msgid "This is the editor itself. Click in it, select text or press ⌘F to see more of the theme."
 msgstr "Este es el propio editor. Haz clic en él, selecciona texto o pulsa ⌘F para ver más del tema."
@@ -16739,6 +16851,10 @@ msgstr "Esto envía una orden real a {name}. Revisa cada línea."
 msgid "This server does not accept tools, so the assistant answered without them."
 msgstr "Este servidor no admite herramientas, así que el asistente ha respondido sin ellas."
 
+#: src/host/custom/mod.rs
+msgid "This setup was saved by a newer version of DegenView."
+msgstr "Esta configuración la guardó una versión más reciente de DegenView."
+
 #: src/host/snapshot/mod.rs
 msgid "This snapshot host is not in this version of DegenView. Choose another in Settings ▸ Snapshots."
 msgstr "Este servidor de capturas no está en esta versión de DegenView. Elige otro en Ajustes ▸ Capturas."
@@ -16858,6 +16974,14 @@ msgstr "Marco temporal: {timeframe}. Elegir otro"
 #: src/ui/settings/data_sources/sheet.rs
 msgid "Times are when candles closed"
 msgstr "Las horas son de cierre de vela"
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Times in UTC, longest first."
+msgstr "Horas en UTC, los más largos primero."
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Times in UTC, newest first."
+msgstr "Horas en UTC, las más recientes primero."
 
 #: src/pine_studio/profiler/marks.rs
 msgid "Times shorter than this are estimates"
@@ -17020,6 +17144,10 @@ msgstr "Comisión de trading"
 #: src/ui/trade/order_sheet/form.rs
 msgid "Trading fee ({percent}%)"
 msgstr "Comisión de trading ({percent}%)"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Trading hours"
+msgstr "Horario de negociación"
 
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Trading settings"
@@ -17268,6 +17396,10 @@ msgstr "Índices de EE. UU."
 #: src/model/session_stats/mod.rs
 msgid "US regular hours"
 msgstr "Horario regular de EE. UU."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "US stock sessions"
+msgstr "Sesiones bursátiles de EE. UU."
 
 #: src/ui/portfolio/asset_picker.rs
 msgid "US stock symbol or company name (e.g. AAPL)"
@@ -17525,6 +17657,10 @@ msgstr "Usar los datos de esta cuenta"
 #: src/model/portfolio/editor.rs
 msgid "Use YYYY-MM-DD HH:MM."
 msgstr "Usa AAAA-MM-DD HH:MM."
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Use a saved setup…"
+msgstr "Usar una configuración guardada…"
 
 #: src/model/webhook/policy.rs
 msgid "Use an http:// or https:// address."
@@ -18795,6 +18931,10 @@ msgstr "se descomprime en más datos de los que debería ocupar una actualizaci�
 msgid "just now"
 msgstr "ahora mismo"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "known {when}"
+msgstr "conocido {when}"
+
 #: src/pine_studio/debug/panel/mod.rs
 msgid "last stop"
 msgstr "última parada"
@@ -19250,6 +19390,12 @@ msgid "{count} call refused within a minute"
 msgid_plural "{count} calls refused within a minute"
 msgstr[0] "{count} llamada rechazada en un minuto"
 msgstr[1] "{count} llamadas rechazadas en un minuto"
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "{count} candle missing"
+msgid_plural "{count} candles missing"
+msgstr[0] "Falta {count} vela"
+msgstr[1] "Faltan {count} velas"
 
 #: src/pine_studio/ai/panel.rs src/ui/settings/sync.rs
 msgid "{count} change"
@@ -22171,6 +22317,10 @@ msgstr "Informe anual"
 msgid "Before market open"
 msgstr "Antes de la apertura del mercado"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Duplicate…"
+msgstr "Duplicar…"
+
 #: src/ui/fundamentals/event_popover.rs
 msgid "During market hours"
 msgstr "Durante la sesión"
@@ -22228,6 +22378,10 @@ msgstr "La SEC no incluye ninguna empresa con este ticker."
 #: src/ui/fundamentals/message.rs
 msgid "The SEC lists this ticker under another company's name, so no filings are shown."
 msgstr "La SEC asigna este ticker a una empresa con otro nombre, por lo que no se muestran documentos."
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "The columns and symbols come from the saved setup."
+msgstr "Las columnas y los símbolos vienen de la configuración guardada."
 
 #: src/ui/fundamentals/message.rs
 msgid "The company the SEC lists no longer claims this ticker, so no filings are shown."
@@ -22630,6 +22784,10 @@ msgstr "Crecimiento del último año completo"
 msgid "Last 12 months, per share"
 msgstr "Últimos 12 meses, por acción"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "Latest observations"
+msgstr "Observaciones más recientes"
+
 #: src/ui/fundamentals/financials/overview.rs
 msgid "Latest results"
 msgstr "Últimos resultados"
@@ -22769,6 +22927,10 @@ msgstr "Último informe de resultados"
 #: src/ui/fundamentals/summary/model.rs
 msgid "Last ex-dividend date"
 msgstr "Última fecha ex-dividendo"
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Last new data"
+msgstr "Últimos datos nuevos"
 
 #: src/ui/fundamentals/summary/model.rs
 msgid "Last payment date"
@@ -22939,6 +23101,10 @@ msgstr[1] "{count} dibujos no se muestran en el intervalo de su gráfico, como e
 msgid "Snappy"
 msgstr "Ágil"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Smallest price step"
+msgstr "Paso mínimo de precio"
+
 #: src/graphics/prefs.rs
 msgid "Smoother"
 msgstr "Más fluido"
@@ -22999,6 +23165,10 @@ msgstr "Reinicia DegenView para usar la nueva API gráfica."
 msgid "This computer"
 msgstr "Este ordenador"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Futures day"
+msgstr "Jornada de futuros"
+
 #: src/ui/settings/graphics.rs
 msgid "GPU"
 msgstr "GPU"
@@ -23022,6 +23192,10 @@ msgstr "Automático"
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Futures"
 msgstr "Futuros"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Currency market week"
+msgstr "Semana del mercado de divisas"
 
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Currency pairs"

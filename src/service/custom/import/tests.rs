@@ -1,6 +1,6 @@
 use super::*;
 use crate::service::custom::tests::{Scratch, flow_source};
-use degenview_data_core::{MemoryStore, Range};
+use degenview_data_core::{MemoryStore, ObservationStore, Range, SymbolDefinition};
 
 #[test]
 fn a_file_is_read_in_and_read_again_without_repeating() {
@@ -57,4 +57,30 @@ fn a_sample_says_whether_it_is_all_of_the_file() {
     let file = Scratch::new("12345");
     assert_eq!(sample(file.path(), 5).unwrap(), (b"12345".to_vec(), true));
     assert_eq!(sample(file.path(), 4).unwrap(), (b"1234".to_vec(), false));
+}
+
+#[test]
+fn what_a_series_no_longer_keeps_is_neither_written_nor_left() {
+    let day = 86_400_000;
+    let today = crate::clock::now_ms() / day * day;
+    let line = |days_ago: i64| {
+        let time = crate::model::portfolio::csv::format_iso8601(today - days_ago * day);
+        format!("{time},{days_ago}\n")
+    };
+    let file = Scratch::new(&format!("t,p\n{}{}{}", line(40), line(20), line(1)));
+    let (source, mut series) = flow_source("IMPORT_KEEP", file.path(), false);
+    let store = MemoryStore::new();
+    let read = |series: &SymbolDefinition| {
+        let all = std::slice::from_ref(series);
+        super::file(&source, all, &store, Tail::Row, &Gate::default()).unwrap()
+    };
+    series.retention_days = Some(30);
+    assert_eq!(read(&series).inserted, 2);
+    // A shorter limit removes what was kept under the longer one.
+    series.retention_days = Some(7);
+    assert_eq!(read(&series).inserted, 0);
+    assert_eq!(store.read(&series.code, Range::default()).unwrap().len(), 1);
+    let revision = store.revision(&series.code).unwrap();
+    read(&series);
+    assert_eq!(store.revision(&series.code).unwrap(), revision);
 }

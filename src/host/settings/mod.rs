@@ -271,7 +271,8 @@ impl SettingsHost {
         // Reading what the sources hold is work only their page needs.
         let data_sources = if self.state.section == SettingsSection::DataSources {
             ctx.request_repaint_after(Duration::from_millis(500));
-            self.data_sources.input(store, now_ms)
+            self.data_sources
+                .input(ctx, store, self.state.data_sources.detail.as_ref(), now_ms)
         } else {
             &Default::default()
         };

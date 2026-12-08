@@ -1,6 +1,6 @@
 use super::*;
 use crate::service::custom::tests::{Scratch, flow_source, wait_for};
-use degenview_data_core::Range;
+use degenview_data_core::{Observation, Range, Values};
 
 fn stored(series: &SymbolDefinition) -> usize {
     crate::service::custom::library()
@@ -65,4 +65,20 @@ fn what_cannot_be_read_says_why() {
     std::fs::remove_file(file.path()).unwrap();
     supervisor.read_now(&source.id);
     wait_for(|| supervisor.standing(&source.id).status.state == ConnectionState::Error);
+}
+
+#[test]
+fn old_data_leaves_a_source_that_is_never_read_again() {
+    let file = Scratch::new("t,p\n");
+    let (source, mut series) = flow_source("WATCH_TRIMMED", file.path(), false);
+    series.retention_days = Some(1);
+    let observations = crate::service::custom::library().observations().unwrap();
+    let now = crate::clock::now_ms();
+    let tick = |at| Observation::at(at, Values::Tick { price: 1.0 });
+    observations
+        .write(&series.code, &[tick(now - 3 * 86_400_000), tick(now)])
+        .unwrap();
+    let supervisor = Supervisor::default();
+    supervisor.apply(std::slice::from_ref(&source), std::slice::from_ref(&series));
+    wait_for(|| stored(&series) == 1);
 }
