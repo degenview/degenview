@@ -15,7 +15,15 @@ const CSV: &str = "Date,Open,High,Low,Close,Volume\n\
     2024-03-06,63800,67600,62800,66100,1700\n";
 
 fn row(name: &str, state: ConnectionState, detail: Option<&str>, rejected: u64) -> SourceRow {
-    let code = SymbolCode::parse("MY_FUND").unwrap();
+    // One symbol each, named after the source: no two series can share a name.
+    let stem: String = name
+        .split('.')
+        .next()
+        .unwrap_or(name)
+        .chars()
+        .take(32)
+        .collect();
+    let code = SymbolCode::parse(&stem.replace(['-', ' '], "_")).unwrap();
     SourceRow {
         source: SourceDefinition {
             id: name.to_owned(),
