@@ -3,12 +3,12 @@
     "kind": "fixed",
     "rank": 3,
     "text": {
-      "en": "Importing from TradingView now finds more pairs on OKX, Kraken, Gate.io and Coinbase, such as those priced in Turkish lira or, on Kraken, in bitcoin.",
-      "de": "Beim Import aus TradingView werden jetzt mehr Handelspaare von OKX, Kraken, Gate.io und Coinbase gefunden, etwa solche in türkischer Lira oder auf Kraken in Bitcoin.",
-      "es": "Al importar desde TradingView ahora se encuentran más pares de OKX, Kraken, Gate.io y Coinbase, como los cotizados en liras turcas o, en Kraken, en bitcoin.",
-      "ru": "При импорте из TradingView теперь находится больше пар на OKX, Kraken, Gate.io и Coinbase, например в турецких лирах или, на Kraken, в биткоинах.",
-      "zh": "从 TradingView 导入时，现在能找到 OKX、Kraken、Gate.io 和 Coinbase 上的更多交易对，例如以土耳其里拉计价的交易对，以及 Kraken 上以比特币计价的交易对。",
-      "hi": "TradingView से import करने पर अब OKX, Kraken, Gate.io और Coinbase के ज़्यादा pairs मिलते हैं, जैसे तुर्की लीरा में कीमत वाले या, Kraken पर, बिटकॉइन में कीमत वाले।"
+      "en": "Importing from TradingView now finds more pairs on OKX, Kraken, Gate.io and Coinbase, such as those priced in Turkish lira.",
+      "de": "Beim Import aus TradingView werden jetzt mehr Handelspaare von OKX, Kraken, Gate.io und Coinbase gefunden, etwa solche in türkischer Lira.",
+      "es": "Al importar desde TradingView ahora se encuentran más pares de OKX, Kraken, Gate.io y Coinbase, como los cotizados en liras turcas.",
+      "ru": "При импорте из TradingView теперь находится больше пар на OKX, Kraken, Gate.io и Coinbase, например в турецких лирах.",
+      "zh": "从 TradingView 导入时，现在能找到 OKX、Kraken、Gate.io 和 Coinbase 上的更多交易对，例如以土耳其里拉计价的交易对。",
+      "hi": "TradingView से import करने पर अब OKX, Kraken, Gate.io और Coinbase के ज़्यादा pairs मिलते हैं, जैसे तुर्की लीरा में कीमत वाले।"
     }
   },
   {
