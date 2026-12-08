@@ -11418,6 +11418,10 @@ msgstr "Punto 3"
 msgid "Point of control"
 msgstr "Punto de control"
 
+#: src/ui/drawing/properties/forecast_pages.rs
+msgid "Point of control style"
+msgstr "Estilo del punto de control"
+
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Point on the 1x1 angle"
 msgstr "Punto en el ángulo 1x1"
@@ -17388,6 +17392,10 @@ msgstr "Máximo y mínimo del área de valor"
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Value area lines"
 msgstr "Líneas del área de valor"
+
+#: src/ui/drawing/properties/forecast_pages.rs
+msgid "Value area lines style"
+msgstr "Estilo de las líneas del área de valor"
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Value area volume"

@@ -12222,6 +12222,10 @@ msgstr "Точка 3"
 msgid "Point of control"
 msgstr "Точка контроля (POC)"
 
+#: src/ui/drawing/properties/forecast_pages.rs
+msgid "Point of control style"
+msgstr "Стиль точки контроля"
+
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Point on the 1x1 angle"
 msgstr "Точка на угле 1x1"
@@ -18685,6 +18689,10 @@ msgstr "Максимум и минимум зоны стоимости"
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Value area lines"
 msgstr "Линии зоны стоимости"
+
+#: src/ui/drawing/properties/forecast_pages.rs
+msgid "Value area lines style"
+msgstr "Стиль линий зоны стоимости"
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Value area volume"

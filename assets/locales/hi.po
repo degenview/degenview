@@ -12237,6 +12237,10 @@ msgstr "पॉइंट 3"
 msgid "Point of control"
 msgstr "पॉइंट ऑफ़ कंट्रोल"
 
+#: src/ui/drawing/properties/forecast_pages.rs
+msgid "Point of control style"
+msgstr "पॉइंट ऑफ़ कंट्रोल स्टाइल"
+
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Point on the 1x1 angle"
 msgstr "1x1 कोण पर पॉइंट"
@@ -18696,6 +18700,10 @@ msgstr "वैल्यू एरिया हाई और लो"
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Value area lines"
 msgstr "वैल्यू एरिया लाइनें"
+
+#: src/ui/drawing/properties/forecast_pages.rs
+msgid "Value area lines style"
+msgstr "वैल्यू एरिया लाइनें स्टाइल"
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Value area volume"
