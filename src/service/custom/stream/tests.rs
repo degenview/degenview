@@ -1,5 +1,5 @@
 use super::*;
-use crate::service::custom::{Supervisor, library, tests::wait_for};
+use crate::service::custom::{HistoryFailure, Supervisor, library, tests::wait_for};
 use degenview_data::decode::Format;
 use degenview_data::mapping::{Mapping, ValueColumns};
 use degenview_data::rest::{Auth, RestSettings};
@@ -160,6 +160,60 @@ fn a_secret_is_sent_to_the_server_and_kept_out_of_what_it_echoes() {
         ["Bearer s3cret-key", "subscribe"]
     );
     assert_eq!(times(&series), [100_000]);
+}
+
+/// A server that answers every request with `body`.
+fn answering(body: &'static str) -> String {
+    let history = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("http://{}", history.local_addr().unwrap());
+    std::thread::spawn(move || {
+        while let Ok((mut stream, _)) = history.accept() {
+            let _ = stream.read(&mut [0_u8; 4096]);
+            let _ = write!(
+                stream,
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+        }
+    });
+    address
+}
+
+#[test]
+fn a_history_with_a_refused_row_leaves_the_gap_open() {
+    let address = answering(r#"[{"t":50,"p":"none"},{"t":60,"p":1}]"#);
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("ws://{}", listener.local_addr().unwrap());
+    let (again, more) = std::sync::mpsc::channel::<()>();
+    std::thread::spawn(move || {
+        let (stream, _) = listener.accept().unwrap();
+        let mut socket = tungstenite::accept(stream).unwrap();
+        let _ = socket.read();
+        socket.send(Message::text(r#"{"t":100,"p":1}"#)).unwrap();
+        more.recv().unwrap();
+        socket.send(Message::text(r#"{"t":200,"p":1}"#)).unwrap();
+        while socket.read().is_ok() {}
+    });
+    let (mut source, series) = source("SOCK_REFUSED", &url);
+    stream_of(&mut source).backfill = Some(Backfill {
+        request: RestSettings {
+            url: format!("{address}/h?since={{since}}"),
+            ..RestSettings::default()
+        },
+        format: Format::Json {
+            rows: String::new(),
+        },
+    });
+    let supervisor = Supervisor::default();
+    supervisor.apply(std::slice::from_ref(&source), std::slice::from_ref(&series));
+    wait_for(|| supervisor.standing(&source.id).history_failure == Some(HistoryFailure::Unread(1)));
+    again.send(()).unwrap();
+    wait_for(|| times(&series).contains(&200_000));
+    // Marked, if at all, right after the rows are written.
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    let observations = library().observations().unwrap();
+    assert_eq!(observations.checkpoint(&series.code).unwrap(), None);
+    supervisor.apply(&[], &[]);
 }
 
 #[test]

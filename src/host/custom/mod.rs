@@ -3,10 +3,10 @@
 
 mod detail;
 
-use crate::i18n::tr;
+use crate::i18n::{tr, tr_n};
 use crate::model::custom::{Asked, Draft, Reuse, Secret, WebForm};
 use crate::service::custom::import::ImportError;
-use crate::service::custom::{catalog, import, library, stream, supervisor, web};
+use crate::service::custom::{HistoryFailure, catalog, import, library, stream, supervisor, web};
 use crate::service::keychain::data_secrets::DataSecrets;
 use crate::service::system::file_dialog;
 use crate::store::Store;
@@ -699,9 +699,15 @@ fn rows(store: &Store) -> Vec<SourceRow> {
                 series,
                 status: standing.status,
                 refusal: standing.refusal,
-                history_failure: standing
-                    .history_failure
-                    .map(|failure| failure.refusal.as_ref().map_or(failure.detail, words::rest)),
+                history_failure: standing.history_failure.map(|failure| match failure {
+                    HistoryFailure::Request(refusal) => words::rest(&refusal),
+                    HistoryFailure::Unread(rows) => tr_n!(
+                        rows,
+                        "{count} row could not be read",
+                        "{count} rows could not be read"
+                    ),
+                    HistoryFailure::Other(detail) => detail,
+                }),
                 rejected: standing
                     .last_import
                     .map_or(0, |imported| imported.report.rejected),
