@@ -535,8 +535,9 @@ mod tests {
         assert_eq!(seen, [vec![1, 2, 3]]);
         server.join().unwrap();
 
-        // `run` hands over text only: the binary message ends nothing and reaches no callback.
-        let (port, server) = serve_binary(&[9]);
+        // `run` hands over text only: a binary message that is not UTF-8 ends nothing and reaches
+        // no callback.
+        let (port, server) = serve_binary(&[0xff]);
         let session = Session {
             url: format!("ws://127.0.0.1:{port}"),
             host: "127.0.0.1".to_owned(),

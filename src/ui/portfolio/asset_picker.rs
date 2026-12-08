@@ -746,11 +746,15 @@ mod tests {
             binance[0].full_symbol, "BTCUSDT",
             "the exact base ranks first"
         );
-        for (_, result) in &state.results()[1..11] {
+        let coingecko = CRYPTO_SOURCES
+            .iter()
+            .position(|source| *source == DataSource::CoinGecko)
+            .unwrap();
+        for (_, result) in &state.results()[1..coingecko] {
             assert!(result.as_ref().is_ok_and(Vec::is_empty));
         }
         assert_eq!(
-            state.results()[11].1.as_ref().err(),
+            state.results()[coingecko].1.as_ref().err(),
             Some(&ProviderError::new(
                 DataSource::CoinGecko,
                 ErrorKind::RateLimited
