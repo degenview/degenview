@@ -69,6 +69,48 @@ fn tether_cap(row: &Value) -> Option<TetherCap> {
     })
 }
 
+/// The coins of CoinMarketCap's listing by market cap as `(id, market cap in dollars)`, in the
+/// order it lists them. A coin with no cap in dollars is left out; the listing's own rank is not
+/// read, only what each coin is worth.
+pub(super) fn listing(body: &str) -> Result<Vec<(u64, f64)>, ProviderError> {
+    let value: Value = serde_json::from_str(body)
+        .map_err(|error| ProviderError::malformed(DataSource::CryptoCap, error))?;
+    check_status(&value)?;
+    let coins = value
+        .pointer("/data/cryptoCurrencyList")
+        .and_then(Value::as_array)
+        .ok_or_else(|| {
+            ProviderError::malformed(DataSource::CryptoCap, "expected a list of coins")
+        })?;
+    Ok(coins.iter().filter_map(coin).collect())
+}
+
+fn coin(row: &Value) -> Option<(u64, f64)> {
+    let dollars = row
+        .get("quotes")?
+        .as_array()?
+        .iter()
+        .find(|quote| quote.get("name").and_then(Value::as_str) == Some("USD"))?;
+    Some((
+        row.get("id")?.as_u64()?,
+        finite(dollars.get("marketCap")?).filter(|cap| *cap > 0.0)?,
+    ))
+}
+
+/// The whole market's cap as the newest global reading says it.
+pub(super) fn global_cap(body: &str) -> Result<f64, ProviderError> {
+    let value: Value = serde_json::from_str(body)
+        .map_err(|error| ProviderError::malformed(DataSource::CryptoCap, error))?;
+    check_status(&value)?;
+    value
+        .pointer("/data/quotes/0/totalMarketCap")
+        .and_then(finite)
+        .filter(|cap| *cap > 0.0)
+        .ok_or_else(|| {
+            ProviderError::malformed(DataSource::CryptoCap, "expected a total market cap")
+        })
+}
+
 fn finite(value: &Value) -> Option<f64> {
     value.as_f64().filter(|number| number.is_finite())
 }

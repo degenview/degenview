@@ -9,7 +9,7 @@ use crate::venue::search::{Cut, NAME_SEPARATOR, Order};
 use degenview_market_core::calendar::iso8601;
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::bucket::bucket_start_ms;
-use degenview_market_core::market::crypto_cap::{CRYPTO_CAPS, TetherCap, Unit};
+use degenview_market_core::market::crypto_cap::{CRYPTO_CAPS, Composition, TetherCap, Unit};
 use std::time::Duration;
 
 const NOW: i64 = Rig::NOON;
@@ -20,8 +20,30 @@ fn symbol(text: &str) -> VenueSymbol {
     VenueSymbol::new(DataSource::CryptoCap, text)
 }
 
-fn venue(rig: &Rig) -> CryptoCap {
+/// The venue of a rig that has asked for nothing, and will ask for the listing of coins when a
+/// request needs it.
+fn bare_venue(rig: &Rig) -> CryptoCap {
     CryptoCap::new(&rig.context())
+}
+
+/// A composition that counts the whole market (a share of one) and is older than any reading, so
+/// that a test of the history sees the history: made again at every use, so it never goes stale
+/// on a rig whose clock moves. The tests of the listing itself use [`bare_venue`].
+fn venue(rig: &Rig) -> CryptoCap {
+    let cache: &dyn CacheStore = &*rig.cache;
+    cache.put(
+        composition::NAMESPACE,
+        "latest",
+        &Composition {
+            time_ms: 0,
+            counted_cap: 1e12,
+            bitcoin_cap: 6e11,
+            ether_cap: 1e11,
+            tether_cap: None,
+            global_cap: 1e12,
+        },
+    );
+    bare_venue(rig)
 }
 
 // ---- what a response says -------------------------------------------------------------------
@@ -928,6 +950,368 @@ fn the_units_of_the_list_are_what_the_figures_are() {
             Unit::Percent
         ]
     );
+}
+
+// ---- what TradingView counts ----------------------------------------------------------------
+
+/// A listing as the website answers it, trimmed to the fields that are read: each coin's id and
+/// its cap in dollars (`None` is a coin with no cap), in this order, with a rank that means nothing.
+fn listing_body(coins: &[(u64, Option<f64>)]) -> String {
+    let rows: Vec<String> = coins
+        .iter()
+        .enumerate()
+        .map(|(rank, (id, cap))| {
+            let cap = cap.map_or("null".to_owned(), |cap| cap.to_string());
+            format!(
+                r#"{{"id":{id},"symbol":"C{id}","cmcRank":{},"quotes":[{{"name":"USD","price":1.0,"marketCap":{cap}}}]}}"#,
+                500 - rank
+            )
+        })
+        .collect();
+    format!(
+        r#"{{"data":{{"cryptoCurrencyList":[{}],"totalCount":7752}},"status":{{"error_code":"0"}}}}"#,
+        rows.join(",")
+    )
+}
+
+/// What the counted coins are worth `counted` together: Bitcoin half of it, Ether and Tether a
+/// tenth each and 122 others the other 0.3, then thirty smaller coins and two with no cap, in an
+/// order that is nobody's ranking.
+fn coins_worth(counted: f64) -> Vec<(u64, Option<f64>)> {
+    let mut coins = vec![
+        (1, Some(counted * 0.5)),
+        (1027, Some(counted * 0.1)),
+        (825, Some(counted * 0.1)),
+    ];
+    coins.extend((0..122).map(|index| (100 + index, Some(counted * 0.3 / 122.0))));
+    coins.extend((0..30).map(|index| (500 + index, Some(1e6 + index as f64))));
+    coins.extend([(900, None), (901, Some(0.0))]);
+    coins.reverse();
+    coins
+}
+
+fn global_body(cap: f64) -> String {
+    format!(
+        r#"{{"data":{{"btcDominance":55.3,"quotes":[{{"cryptoId":2781,"last_updated":"2026-12-08T14:36:59.999Z","totalMarketCap":{cap},"altcoinMarketCap":1.0}}]}},"status":{{"error_code":"0"}}}}"#
+    )
+}
+
+/// Records the listing worth `counted` and the whole market's cap `global`, once each.
+fn serve_listing(rig: &Rig, counted: f64, global: f64) {
+    rig.http.on(
+        "cryptocurrency/listing?",
+        &listing_body(&coins_worth(counted)),
+    );
+    rig.http
+        .on("global-metrics/quotes/latest", &global_body(global));
+}
+
+fn listing_urls(rig: &Rig) -> Vec<String> {
+    rig.http
+        .urls()
+        .into_iter()
+        .filter(|url| url.contains("cryptocurrency/listing") || url.contains("quotes/latest"))
+        .collect()
+}
+
+fn fetch_bare(
+    rig: &Rig,
+    text: &str,
+    timeframe: &str,
+    count: usize,
+) -> Result<Vec<Kline>, ProviderError> {
+    bare_venue(rig).fetch_newest(&symbol(text), Timeframe::parse(timeframe).unwrap(), count)
+}
+
+#[test]
+fn a_listing_is_read_as_the_coins_and_what_each_is_worth() {
+    let body = listing_body(&[(1, Some(9e11)), (2, None), (3, Some(0.0)), (4, Some(5e10))]);
+    assert_eq!(parse::listing(&body).unwrap(), [(1, 9e11), (4, 5e10)]);
+    // A coin priced only in another currency has no cap in dollars.
+    let euros = r#"{"data":{"cryptoCurrencyList":[
+        {"id":1,"quotes":[{"name":"EUR","marketCap":5}]},
+        {"id":2,"quotes":[{"name":"USD","marketCap":7}]}]}}"#;
+    assert_eq!(parse::listing(euros).unwrap(), [(2, 7.0)]);
+    for body in [
+        "",
+        r#"{"data":{}}"#,
+        r#"{"data":{"cryptoCurrencyList":{}}}"#,
+    ] {
+        let error = parse::listing(body).unwrap_err();
+        assert!(matches!(error.kind, ErrorKind::Malformed(_)), "{body}");
+    }
+    let busy = parse::listing(&error_body("500", "The system is busy")).unwrap_err();
+    assert_eq!(busy.kind, ErrorKind::Transport(http::Error::Status(500)));
+    assert_eq!(parse::global_cap(&global_body(1.7e12)).unwrap(), 1.7e12);
+    for body in [
+        r#"{"data":{"quotes":[]}}"#,
+        r#"{"data":{"quotes":[{"totalMarketCap":null}]}}"#,
+        r#"{"data":{"quotes":[{"totalMarketCap":0}]}}"#,
+    ] {
+        assert!(parse::global_cap(body).is_err(), "{body}");
+    }
+}
+
+#[test]
+fn the_composition_is_the_125_coins_of_the_greatest_cap_asked_unkeyed_on_the_lane() {
+    let rig = Rig::new();
+    serve_listing(&rig, 1.7e12, 1.75e12);
+    let composition = bare_venue(&rig).composition().expect("a composition");
+    // Not the 125 the listing ranks first: the thirty small coins are not counted, nor the two with
+    // no cap, whatever order they come in.
+    assert!(
+        (composition.counted_cap - 1.7e12).abs() < 1.0,
+        "{composition:?}"
+    );
+    assert_eq!(composition.bitcoin_cap, 1.7e12 * 0.5);
+    assert_eq!(composition.global_cap, 1.75e12);
+    assert_eq!(composition.time_ms, NOW);
+    let sent = rig.http.sent();
+    assert_eq!(sent.len(), 2);
+    assert!(sent[0].url.contains(
+        "data-api/v3/cryptocurrency/listing?start=1&limit=200&sortBy=market_cap&sortType=desc&convert=USD"
+    ));
+    assert!(
+        sent[1]
+            .url
+            .ends_with("data-api/v3/global-metrics/quotes/latest")
+    );
+    for request in &sent {
+        assert_eq!(request.pace, Some(Pace::CryptoCap));
+        assert_eq!(request.retry, Retry::Never);
+        assert_eq!(
+            request.headers,
+            [("Accept".to_owned(), "application/json".to_owned())]
+        );
+    }
+}
+
+/// The market 2026-12-08 at `now`: the history says `total_at` and the listing counts nine tenths.
+fn counted_rig() -> (Rig, i64, f64, f64) {
+    let (rig, now) = rig_at(2);
+    let newest = now - now.rem_euclid(300_000);
+    let global = total_at(newest);
+    let counted = global * 0.9;
+    serve(&rig, Interval::Minutes5, now - 30 * 300_000, now);
+    serve_listing(&rig, counted, global);
+    (rig, now, global, counted)
+}
+
+#[test]
+fn every_index_of_the_history_is_the_whole_markets_counted_by_the_share_of_the_listing() {
+    let (rig, now, global, counted) = counted_rig();
+    let scale = counted / global;
+    serve_tether(&rig, now - 30 * 300_000, now);
+    // The reading at `newest`, as the history has it (60 % Bitcoin, 10 % Ether), is the candle
+    // that closes at it; the listing's own figure is the one still open after.
+    let newest = now - now.rem_euclid(300_000);
+    let tether = tether_in_hour(newest / HOUR_MS - 1);
+    for (text, history, listing) in [
+        ("TOTAL", global * scale, counted),
+        ("TOTAL2", global * (scale - 0.6), counted * 0.5),
+        ("TOTAL3", global * (scale - 0.7), counted * 0.4),
+        ("BTC.D", 60.0 / scale, 50.0),
+        ("ETH.D", 10.0 / scale, 10.0),
+        ("USDT.D", tether / (global * scale) * 100.0, 10.0),
+    ] {
+        let candles = fetch_bare(&rig, text, "5m", 24).expect(text);
+        let open = candles.last().unwrap();
+        assert_eq!(open.open_time, newest, "{text}");
+        let closed = &candles[candles.len() - 2];
+        assert!(
+            (closed.close - history).abs() <= history.abs() * 1e-12,
+            "{text}: history {} against {history}",
+            closed.close
+        );
+        // The open candle closes on the listing's figure, as the definition gives it.
+        assert!(
+            (open.close - listing).abs() <= listing.abs() * 1e-12,
+            "{text}: listing {} against {listing}",
+            open.close
+        );
+        assert_eq!(open.open, closed.close, "{text}");
+    }
+    // One listing for all of them.
+    assert_eq!(listing_urls(&rig).len(), 2);
+}
+
+#[test]
+fn the_history_and_the_listing_join_without_a_step_when_the_listing_says_the_same_moment() {
+    // The whole market's cap is the newest reading's: the history, counted, ends where the
+    // listing's sum is.
+    let (rig, ..) = counted_rig();
+    let candles = fetch_bare(&rig, "TOTAL", "5m", 24).unwrap();
+    let (closed, open) = (&candles[candles.len() - 2], candles.last().unwrap());
+    assert!((closed.close - open.close).abs() < 1.0);
+}
+
+#[test]
+fn the_open_candle_of_every_spacing_closes_on_the_listing_and_so_does_the_quote() {
+    let (rig, now, _, counted) = counted_rig();
+    serve_all(&rig, now - 4 * 366 * DAY_MS, now);
+    for timeframe in ["5m", "1h", "1D", "1W"] {
+        let candles = fetch_bare(&rig, "TOTAL", timeframe, 3).expect(timeframe);
+        let close = candles.last().unwrap().close;
+        assert!((close - counted).abs() < 1.0, "{timeframe}: {close}");
+    }
+    // The watchlist's price is the same figure, a day's move from the history counted.
+    let quotes = bare_venue(&rig)
+        .quotes()
+        .unwrap()
+        .fetch_quotes(
+            Market::Spot,
+            &[QuoteRequest::plain(DataSource::CryptoCap, "TOTAL")],
+        )
+        .unwrap()
+        .outcome;
+    let total = quotes.quotes["TOTAL"];
+    assert!((total.price - counted).abs() < 1.0);
+    assert_eq!(total.timestamp_ms, Some(now));
+    let before = total_at(now - now.rem_euclid(300_000) - DAY_MS) * counted
+        / total_at(now - now.rem_euclid(300_000));
+    assert!((total.previous_day_price.unwrap() - before).abs() < 1.0);
+    // Still one listing for the charts and the quotes.
+    assert_eq!(listing_urls(&rig).len(), 2);
+}
+
+#[test]
+fn the_listing_is_asked_at_most_once_in_five_minutes_whatever_is_charted() {
+    let rig = Rig::new();
+    let from = NOW - 40 * 300_000;
+    serve(&rig, Interval::Minutes5, from, NOW);
+    serve_all(&rig, from - 400 * DAY_MS, NOW);
+    serve_listing(&rig, 6e12, 6.5e12);
+    let asked = |rig: &Rig| listing_urls(rig).len();
+    fetch_bare(&rig, "TOTAL", "5m", 30).unwrap();
+    assert_eq!(
+        asked(&rig),
+        2,
+        "a cold chart: the listing and the global reading"
+    );
+    // Another index, another timeframe, a quote, a minute and four minutes on: nothing more.
+    fetch_bare(&rig, "ETH.D", "1h", 30).unwrap();
+    rig.clock.advance(Duration::from_secs(60));
+    fetch_bare(&rig, "TOTAL2", "1D", 30).unwrap();
+    rig.clock.advance(Duration::from_secs(180));
+    bare_venue(&rig)
+        .quotes()
+        .unwrap()
+        .fetch_quotes(
+            Market::Spot,
+            &[QuoteRequest::plain(DataSource::CryptoCap, "BTC.D")],
+        )
+        .unwrap();
+    assert_eq!(asked(&rig), 2, "inside five minutes");
+    // Past five minutes it is read once more, by whichever asks first.
+    serve_listing(&rig, 6.1e12, 6.5e12);
+    rig.clock.advance(Duration::from_secs(70));
+    fetch_bare(&rig, "TOTAL", "1h", 30).unwrap();
+    assert_eq!(asked(&rig), 4);
+    fetch_bare(&rig, "TOTAL3", "5m", 30).unwrap();
+    assert_eq!(asked(&rig), 4);
+}
+
+#[test]
+fn a_cold_chart_asks_the_listing_and_the_global_reading_besides_its_windows() {
+    // Counted 2026-12-08, of 500 candles: the two requests of the listing on top of the windows.
+    for (text, timeframe, cold) in [("TOTAL", "5m", 3), ("TOTAL", "1h", 5), ("TOTAL", "1D", 7)] {
+        let rig = Rig::new();
+        let from = NOW - 502 * Timeframe::parse(timeframe).unwrap().nominal_ms();
+        serve_all(&rig, from, NOW);
+        serve_listing(&rig, 6e12, 6.5e12);
+        fetch_bare(&rig, text, timeframe, 500).expect("candles");
+        assert_eq!(rig.http.urls().len(), cold, "{text} {timeframe}");
+        // A refresh a minute and a half on asks no more of the listing.
+        let before = listing_urls(&rig).len();
+        rig.clock.advance(Duration::from_secs(90));
+        serve_all(&rig, from, NOW + 90_000);
+        fetch_bare(&rig, text, timeframe, 500).expect("candles");
+        assert_eq!(listing_urls(&rig).len(), before, "{text} {timeframe}");
+    }
+}
+
+#[test]
+fn a_failed_listing_keeps_the_share_last_read_and_is_not_asked_again_for_five_minutes() {
+    let (rig, now, global, counted) = counted_rig();
+    fetch_bare(&rig, "TOTAL", "5m", 24).unwrap();
+    // Eight minutes on, past the five: the website says it is busy.
+    rig.clock.advance(Duration::from_secs(480));
+    let later = now + 480_000;
+    serve(&rig, Interval::Minutes5, later - 30 * 300_000, later);
+    rig.http
+        .fail("cryptocurrency/listing?", http::Error::Status(500));
+    let candles = fetch_bare(&rig, "TOTAL", "5m", 24).expect("the kept share stands");
+    // The history is counted by the old share (the readings' own, newer ones too), and the old
+    // listing's figure is older than they are, so it does not close the chart.
+    let newest = later - later.rem_euclid(300_000);
+    let share = counted / global;
+    let last = candles.last().unwrap();
+    assert!(
+        (last.close - total_at(newest) * share).abs() < 1.0,
+        "{} {}",
+        last.close,
+        total_at(newest) * share
+    );
+    let asked = listing_urls(&rig).len();
+    assert_eq!(asked, 3, "the two of the first read, one failed");
+    // A minute later, and a refresh of every chart: the website is left alone.
+    rig.clock.advance(Duration::from_secs(60));
+    fetch_bare(&rig, "TOTAL", "5m", 24).expect("still the kept share");
+    fetch_bare(&rig, "ETH.D", "1h", 24).expect("still the kept share");
+    assert_eq!(listing_urls(&rig).len(), asked);
+    // Five minutes after the failed attempt it is tried again, and read.
+    serve_listing(&rig, 6e12, 6.5e12);
+    rig.clock.advance(Duration::from_secs(300));
+    fetch_bare(&rig, "TOTAL", "5m", 24).unwrap();
+    assert_eq!(listing_urls(&rig).len(), asked + 2);
+}
+
+#[test]
+fn a_failed_global_reading_is_a_failed_listing_and_leaves_the_kept_share() {
+    let (rig, now, ..) = counted_rig();
+    fetch_bare(&rig, "TOTAL", "5m", 24).unwrap();
+    rig.clock.advance(Duration::from_secs(400));
+    serve(&rig, Interval::Minutes5, now - 30 * 300_000, now + 400_000);
+    rig.http.on(
+        "cryptocurrency/listing?",
+        &listing_body(&coins_worth(1.0e12)),
+    );
+    rig.http
+        .fail("global-metrics/quotes/latest", http::Error::Status(500));
+    // The new listing without its global reading is not used: a share of two moments is no share.
+    let candles = fetch_bare(&rig, "TOTAL", "5m", 24).expect("the kept share stands");
+    assert!(candles.last().unwrap().close > 1e12);
+}
+
+#[test]
+fn with_no_share_ever_read_a_failed_listing_fails_the_chart_and_nothing_is_invented() {
+    let rig = Rig::new();
+    serve(&rig, Interval::Minutes5, NOW - 30 * 300_000, NOW);
+    rig.http
+        .fail("cryptocurrency/listing?", http::Error::Status(500));
+    let error = fetch_bare(&rig, "TOTAL", "5m", 24).unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Transport(http::Error::Status(500)));
+    // Nor a listing that is not the definition (fewer than the 125 coins counted).
+    let rig = Rig::new();
+    serve(&rig, Interval::Minutes5, NOW - 30 * 300_000, NOW);
+    rig.http.on(
+        "cryptocurrency/listing?",
+        &listing_body(&coins_worth(1e12)[..100]),
+    );
+    rig.http
+        .on("global-metrics/quotes/latest", &global_body(1.1e12));
+    let error = fetch_bare(&rig, "TOTAL", "5m", 24).unwrap_err();
+    assert!(matches!(error.kind, ErrorKind::Malformed(_)), "{error:?}");
+    // Quotes are the same.
+    let rig = Rig::new();
+    serve(&rig, Interval::Minutes5, NOW - DAY_MS - 7_200_000, NOW);
+    rig.http
+        .fail("cryptocurrency/listing?", http::Error::Status(500));
+    let quoted = bare_venue(&rig).quotes().unwrap().fetch_quotes(
+        Market::Spot,
+        &[QuoteRequest::plain(DataSource::CryptoCap, "TOTAL")],
+    );
+    assert!(quoted.is_err());
 }
 
 // ---- Tether's dominance ----------------------------------------------------------------------

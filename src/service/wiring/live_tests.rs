@@ -1953,4 +1953,34 @@ fn live_crypto_cap_serves_every_index_at_five_minutes_one_hour_and_one_day() {
     assert_eq!(quotes.len(), 3);
     assert!(quotes["TOTAL"].previous_day_price.is_some());
     assert!(quotes["USDT.D"].previous_day_price.is_some());
+    // TradingView's definition: TOTAL is the market cap of the top 125 coins of the listing
+    // (its support article 43000550480), asked for here apart from the venue and summed by hand.
+    let raw = crate::service::net::http::get_raw(
+        "https://api.coinmarketcap.com/data-api/v3/cryptocurrency/listing?start=1&limit=200&sortBy=market_cap&sortType=desc&convert=USD&cryptoType=all&tagType=all&audited=false",
+        &[("Accept", "application/json")],
+        1 << 21,
+    )
+    .expect("the listing");
+    let listing: serde_json::Value = serde_json::from_str(&raw.body).expect("json");
+    let mut caps: Vec<f64> = listing["data"]["cryptoCurrencyList"]
+        .as_array()
+        .expect("coins")
+        .iter()
+        .filter_map(|coin| {
+            coin["quotes"]
+                .as_array()?
+                .iter()
+                .find(|quote| quote["name"] == "USD")?["marketCap"]
+                .as_f64()
+        })
+        .filter(|cap| *cap > 0.0)
+        .collect();
+    caps.sort_by(|a, b| b.total_cmp(a));
+    let top_125: f64 = caps.iter().take(125).sum();
+    let total = quotes["TOTAL"].price;
+    println!("TOTAL {total:.0} against the listing's top 125 {top_125:.0}");
+    assert!(
+        (total / top_125 - 1.0).abs() < 0.01,
+        "TOTAL {total} is not within 1 % of the top 125's {top_125}"
+    );
 }

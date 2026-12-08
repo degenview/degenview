@@ -1,5 +1,6 @@
 //! `TOTAL`, `TOTAL2`, `TOTAL3`, `BTC.D`, `ETH.D` and `USDT.D`: TradingView's `CRYPTOCAP` indices, read from
-//! the global-metrics history behind CoinMarketCap's website (`api.coinmarketcap.com/data-api`).
+//! the global-metrics history behind CoinMarketCap's website (`api.coinmarketcap.com/data-api`) and
+//! made TradingView's: it counts the top 125 coins, not the whole market (`composition`).
 //!
 //! That API is unofficial and undocumented, so it can change or go away, and it takes no key: these
 //! charts never read the Pro API key the gauges of [`crate::cmc`] use. Its readings are price
@@ -22,11 +23,14 @@
 //! so a chart and a watchlist price say the same of one reading; its history is asked for only
 //! when that index is.
 //!
-//! Its concerns are beside this file: `interval` (the spacings and the windows of a request),
+//! Its concerns are beside this file: `composition` (what TradingView counts: the listing of coins,
+//! the share they are of the whole market, the newest figures), `interval` (the spacings and the
+//! windows of a request),
 //! `plan` (which spacing makes which candle), `rest` and `parse` (one window's request and answer),
 //! `windows` (what is kept of each), `quotes`
 //! (watchlist prices) and `search` (the fixed list of indices).
 
+mod composition;
 mod interval;
 mod parse;
 mod plan;
@@ -119,6 +123,7 @@ impl NewestCandles for CryptoCap {
             self.push_newest(&mut readings, now);
         }
         let readings = self.with_tether_of(index, from, now, readings)?;
+        let readings = self.counted(&self.composition()?, &readings)?;
         candles(index, timeframe, count, first_window, &readings)
     }
 }

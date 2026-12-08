@@ -32,6 +32,7 @@ impl QuoteSource for CryptoCap {
             now,
             |interval, window| rest::fetch_window(&*self.http, interval, window),
         )?;
+        let composition = self.composition()?;
         let mut outcome = Outcome {
             complete: true,
             ..Outcome::default()
@@ -48,14 +49,16 @@ impl QuoteSource for CryptoCap {
                 let held = tethered
                     .get_or_insert_with(|| self.with_tether_of(index, from, now, readings.clone()));
                 match held {
-                    Ok(held) => quote(held, index),
+                    Ok(held) => self
+                        .counted(&composition, held)
+                        .map(|counted| quote(&counted, index))?,
                     Err(error) => {
                         outcome.failed.push((vec![id], error.clone()));
                         continue;
                     }
                 }
             } else {
-                quote(&readings, index)
+                quote(&self.counted(&composition, &readings)?, index)
             };
             if let Some(found) = found {
                 outcome.quotes.insert(id, found);

@@ -262,7 +262,7 @@ mod tests {
     #[test]
     fn a_crypto_market_cap_matches_its_own_listing_as_a_substitute_not_as_the_same() {
         for (text, name) in [("CRYPTOCAP:BTC.D", "BTC.D"), ("CRYPTOCAP:TOTAL", "TOTAL")] {
-            // TradingView's are made of its top 125 coins, CoinMarketCap's of the whole market.
+            // Both count the top 125 coins, but from different data and with a different past.
             let Match::Substitute(market) = resolve_text(text) else {
                 panic!("{text} not matched as a substitute");
             };

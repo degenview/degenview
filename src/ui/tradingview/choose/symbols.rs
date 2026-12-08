@@ -97,9 +97,10 @@ pub(super) fn show(
         ui.add(
             egui::Label::new(kit::text(
                 tr!(
-                    "Crypto market caps are CoinMarketCap\u{2019}s whole market, close to \
-                     TradingView\u{2019}s top 125 coins but not the same: levels, and drawings \
-                     placed on them, can land a little differently."
+                    "Crypto market caps count the same 125 coins as TradingView, from \
+                     CoinMarketCap\u{2019}s data. Recent values agree closely and older ones can \
+                     differ by a few percent, so levels, and drawings placed on them, can land a \
+                     little differently."
                 ),
                 kit::size::SUBHEADLINE,
                 kit::REGULAR,

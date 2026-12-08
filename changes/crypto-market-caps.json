@@ -3,12 +3,12 @@
     "kind": "new",
     "rank": 6,
     "text": {
-      "en": "Chart the whole crypto market: TOTAL, TOTAL2, TOTAL3 and the Bitcoin, Ether and Tether dominances (BTC.D, ETH.D, USDT.D) are in search and the Crypto and Indices tabs, built from CoinMarketCap's website data, which it does not document, and Pine scripts can ask for them by name.",
-      "de": "Der gesamte Kryptomarkt im Chart: TOTAL, TOTAL2, TOTAL3 und die Dominanz von Bitcoin, Ether und Tether (BTC.D, ETH.D, USDT.D) stehen in der Suche und in den Tabs „Krypto“ und „Indizes“, erstellt aus den Website-Daten von CoinMarketCap, die es nicht dokumentiert, und Pine-Skripte können sie beim Namen abfragen.",
-      "es": "Grafica todo el mercado cripto: TOTAL, TOTAL2, TOTAL3 y las dominancias de Bitcoin, Ether y Tether (BTC.D, ETH.D, USDT.D) están en la búsqueda y en las pestañas Cripto e Índices, creadas con los datos del sitio web de CoinMarketCap, que no los documenta, y los scripts de Pine pueden pedirlos por su nombre.",
-      "ru": "Весь крипторынок на графике: TOTAL, TOTAL2, TOTAL3 и доминирование Bitcoin, Ether и Tether (BTC.D, ETH.D, USDT.D) есть в поиске и на вкладках «Криптовалюта» и «Индексы», они строятся по данным сайта CoinMarketCap, которые он не документирует, а скрипты Pine могут запрашивать их по имени.",
-      "zh": "可以绘制整个加密市场的图表：TOTAL、TOTAL2、TOTAL3 以及比特币、以太币和泰达币的占比（BTC.D、ETH.D、USDT.D）出现在搜索以及“加密货币”和“指数”标签页中，数据来自 CoinMarketCap 网站（该网站未公开说明这些数据），Pine 脚本也可以按名称请求它们。",
-      "hi": "पूरे क्रिप्टो मार्केट का चार्ट बनाएँ: TOTAL, TOTAL2, TOTAL3 और बिटकॉइन, ईथर व टेदर का डोमिनेंस (BTC.D, ETH.D, USDT.D) सर्च और क्रिप्टो व इंडेक्स टैब में हैं। ये CoinMarketCap की वेबसाइट के डेटा से बनते हैं, जिसे वह दस्तावेज़ में नहीं देता, और Pine स्क्रिप्ट इन्हें नाम से माँग सकती हैं।"
+      "en": "Chart the crypto market the way TradingView counts it: TOTAL, TOTAL2, TOTAL3 and the Bitcoin, Ether and Tether dominances (BTC.D, ETH.D, USDT.D) are in search and the Crypto and Indices tabs, built from CoinMarketCap's website data, which it does not document, and Pine scripts can ask for them by name.",
+      "de": "Der Kryptomarkt im Chart, so gezählt wie bei TradingView: TOTAL, TOTAL2, TOTAL3 und die Dominanz von Bitcoin, Ether und Tether (BTC.D, ETH.D, USDT.D) stehen in der Suche und in den Tabs „Krypto“ und „Indizes“, erstellt aus den Website-Daten von CoinMarketCap, die es nicht dokumentiert, und Pine-Skripte können sie beim Namen abfragen.",
+      "es": "Grafica el mercado cripto como lo cuenta TradingView: TOTAL, TOTAL2, TOTAL3 y las dominancias de Bitcoin, Ether y Tether (BTC.D, ETH.D, USDT.D) están en la búsqueda y en las pestañas Cripto e Índices, creadas con los datos del sitio web de CoinMarketCap, que no los documenta, y los scripts de Pine pueden pedirlos por su nombre.",
+      "ru": "Крипторынок на графике, как его считает TradingView: TOTAL, TOTAL2, TOTAL3 и доминирование Bitcoin, Ether и Tether (BTC.D, ETH.D, USDT.D) есть в поиске и на вкладках «Криптовалюта» и «Индексы», они строятся по данным сайта CoinMarketCap, которые он не документирует, а скрипты Pine могут запрашивать их по имени.",
+      "zh": "可以按 TradingView 的统计方式绘制加密市场的图表：TOTAL、TOTAL2、TOTAL3 以及比特币、以太币和泰达币的占比（BTC.D、ETH.D、USDT.D）出现在搜索以及“加密货币”和“指数”标签页中，数据来自 CoinMarketCap 网站（该网站未公开说明这些数据），Pine 脚本也可以按名称请求它们。",
+      "hi": "क्रिप्टो मार्केट का चार्ट वैसे बनाएँ जैसे TradingView गिनता है: TOTAL, TOTAL2, TOTAL3 और बिटकॉइन, ईथर व टेदर का डोमिनेंस (BTC.D, ETH.D, USDT.D) सर्च और क्रिप्टो व इंडेक्स टैब में हैं। ये CoinMarketCap की वेबसाइट के डेटा से बनते हैं, जिसे वह दस्तावेज़ में नहीं देता, और Pine स्क्रिप्ट इन्हें नाम से माँग सकती हैं।"
     }
   },
   {

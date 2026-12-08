@@ -152,9 +152,11 @@ pub fn native_name(symbol: &TvSymbol) -> Option<(DataSource, String)> {
 
 /// Whether the market `source` names for a TradingView symbol of its own exchange is the same as
 /// TradingView's. Not the crypto market caps: TradingView's `CRYPTOCAP:TOTAL`, `TOTAL2`, `TOTAL3`
-/// and the dominances are made of its top 125 coins, ours of CoinMarketCap's whole market, so the
-/// levels differ a little and a drawing placed on one lands a little off on the other. They are the
-/// nearest market there is, offered as a substitute, not as the same.
+/// and the dominances are made of its top 125 coins, which ours count too (from CoinMarketCap's
+/// unofficial website data: today's figures agree within a tenth of a percent), but TradingView
+/// recalculates its past when its list changes and ours scales the past by today's share, so an
+/// older level can differ by a few percent and a drawing placed on one lands a little off on the
+/// other. They are the nearest market there is, offered as a substitute, not as the same.
 pub fn is_the_same_market(source: DataSource) -> bool {
     source != DataSource::CryptoCap
 }

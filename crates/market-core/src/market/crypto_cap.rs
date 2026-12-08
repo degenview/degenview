@@ -70,6 +70,111 @@ pub struct Reading {
     pub tether_cap: Option<f64>,
 }
 
+/// How many coins TradingView's `TOTAL` counts: the top 125 of its Crypto Coins Screener (its
+/// support article 43000550480). Wrapped, staked and bridged tokens are not among them, and the
+/// whole market is more than they are: CoinMarketCap's own figure is some 1.2 % above.
+pub const COUNTED_COINS: usize = 125;
+
+/// CoinMarketCap's ids of the coins the indices are made of.
+pub const BITCOIN_ID: u64 = 1;
+pub const ETHER_ID: u64 = 1027;
+pub const TETHER_ID: u64 = 825;
+
+/// What TradingView counts at one moment, read from CoinMarketCap's listing of coins by market
+/// cap: the top [`COUNTED_COINS`] and the three coins an index is split by. The history is the
+/// whole market's ([`Reading`]); this is how much of it TradingView counts ([`Self::scale`]), and
+/// the newest figures of the indices as the definition gives them ([`Self::reading`]).
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
+pub struct Composition {
+    /// When the listing was read.
+    pub time_ms: i64,
+    /// The market cap of the counted coins together, in dollars.
+    pub counted_cap: f64,
+    pub bitcoin_cap: f64,
+    pub ether_cap: f64,
+    /// `None` where the listing has no Tether.
+    pub tether_cap: Option<f64>,
+    /// The whole market's cap asked for at the same moment, in dollars.
+    pub global_cap: f64,
+}
+
+impl Composition {
+    /// The composition of a listing of `(id, market cap)` read at `time_ms`, with the whole
+    /// market's cap `global_cap` at the same moment: the [`COUNTED_COINS`] coins of the greatest
+    /// cap, whatever order the listing came in and whatever rank it gives them; a coin with no
+    /// cap (none, zero, not a number) is not counted. `None` where a figure it needs is missing:
+    /// fewer coins with a cap than are counted, no Bitcoin or no Ether among them, or a whole
+    /// market of nothing; a sum of fewer coins would silently be another definition.
+    pub fn from_listing(time_ms: i64, global_cap: f64, coins: &[(u64, f64)]) -> Option<Self> {
+        let mut capped: Vec<(u64, f64)> = coins
+            .iter()
+            .copied()
+            .filter(|(_, cap)| cap.is_finite() && *cap > 0.0)
+            .collect();
+        if capped.len() < COUNTED_COINS || !(global_cap.is_finite() && global_cap > 0.0) {
+            return None;
+        }
+        let cap_of = |id: u64| {
+            capped
+                .iter()
+                .find(|(coin, _)| *coin == id)
+                .map(|(_, cap)| *cap)
+        };
+        let (bitcoin_cap, ether_cap, tether_cap) =
+            (cap_of(BITCOIN_ID)?, cap_of(ETHER_ID)?, cap_of(TETHER_ID));
+        capped.sort_by(|a, b| b.1.total_cmp(&a.1));
+        Some(Self {
+            time_ms,
+            counted_cap: capped[..COUNTED_COINS].iter().map(|(_, cap)| cap).sum(),
+            bitcoin_cap,
+            ether_cap,
+            tether_cap,
+            global_cap,
+        })
+    }
+
+    /// The part of the whole market's history TradingView counts: the counted coins' cap over
+    /// the whole market's at the same moment (0.9876 on 2026-12-08). `None` where it is not a
+    /// share.
+    pub fn scale(&self) -> Option<f64> {
+        let scale = self.counted_cap / self.global_cap;
+        (scale.is_finite() && scale > 0.0).then_some(scale)
+    }
+
+    /// The newest reading, as the definition gives it: the counted coins' cap, the dominances as
+    /// each coin's share of it. It is in the units [`Reading::counted`] makes of the history, so
+    /// the two join without a step.
+    pub fn reading(&self) -> Reading {
+        Reading {
+            time_ms: self.time_ms,
+            total_cap: self.counted_cap,
+            altcoin_cap: self.counted_cap - self.bitcoin_cap,
+            btc_dominance: self.bitcoin_cap / self.counted_cap * 100.0,
+            eth_dominance: self.ether_cap / self.counted_cap * 100.0,
+            tether_cap: self.tether_cap,
+        }
+    }
+}
+
+impl Reading {
+    /// This reading of the whole market as TradingView counts it, `scale` ([`Composition::scale`])
+    /// of it: `TOTAL = global × scale`, `TOTAL2 = global × (scale − BTC.D)` and `TOTAL3 = global ×
+    /// (scale − BTC.D − ETH.D)` with the dominances as the whole market had them, and each
+    /// dominance over the counted cap, so it is the share divided by `scale`. Tether's cap is its
+    /// own, so its dominance divides it by the scaled total. The one place the history becomes
+    /// TradingView's figures.
+    pub fn counted(&self, scale: f64) -> Self {
+        let total_cap = self.total_cap * scale;
+        Self {
+            total_cap,
+            altcoin_cap: self.total_cap * (scale - self.btc_dominance / 100.0),
+            btc_dominance: self.btc_dominance / scale,
+            eth_dominance: self.eth_dominance / scale,
+            ..*self
+        }
+    }
+}
+
 /// Tether's market cap at one instant, from the history of the coin itself.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
 pub struct TetherCap {
@@ -301,6 +406,134 @@ mod tests {
         assert!((value("ETH.D", &READING) - 9.9848).abs() < 1e-12);
         // 2,002.89 bn without Bitcoin's 58.4893 % and Ether's 9.9848 %.
         assert!((value("TOTAL3", &READING) / 1e9 - 631.43).abs() < 0.01);
+    }
+
+    /// A listing of `count` coins: Bitcoin, Ether, Tether, and others each a dollar less than the
+    /// one before, from a billion.
+    fn listing(count: u64) -> Vec<(u64, f64)> {
+        let mut coins = vec![(BITCOIN_ID, 950e9), (ETHER_ID, 170e9), (TETHER_ID, 160e9)];
+        coins.extend((0..count).map(|index| (10_000 + index, 1e9 - index as f64)));
+        coins
+    }
+
+    #[test]
+    fn the_composition_counts_the_125_coins_of_the_greatest_cap_in_any_order() {
+        let mut coins = listing(200);
+        // The listing's own rank is no matter, nor its order, nor a coin with no cap.
+        coins.reverse();
+        coins.push((77, 0.0));
+        coins.push((78, f64::NAN));
+        let composition = Composition::from_listing(1_000, 1.75e12, &coins).unwrap();
+        // 122 coins of a billion less their index, with the three big ones.
+        let others: f64 = (0..122).map(|index| 1e9 - f64::from(index)).sum();
+        assert!((composition.counted_cap - (950e9 + 170e9 + 160e9 + others)).abs() < 1.0);
+        assert_eq!(composition.bitcoin_cap, 950e9);
+        assert_eq!(composition.ether_cap, 170e9);
+        assert_eq!(composition.tether_cap, Some(160e9));
+        assert_eq!(composition.time_ms, 1_000);
+        // The 126th coin is not counted.
+        let mut one_more = listing(200);
+        one_more.push((5, 5e9));
+        let bigger = Composition::from_listing(1_000, 1.75e12, &one_more).unwrap();
+        assert!(bigger.counted_cap > composition.counted_cap);
+    }
+
+    #[test]
+    fn a_listing_that_cannot_make_the_definition_is_no_composition() {
+        // Fewer than 125 coins with a cap: a sum of fewer would be another definition.
+        assert_eq!(Composition::from_listing(0, 1e12, &listing(121)), None);
+        assert!(Composition::from_listing(0, 1e12, &listing(122)).is_some());
+        let without = |id: u64| {
+            listing(200)
+                .into_iter()
+                .filter(|(coin, _)| *coin != id)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            Composition::from_listing(0, 1e12, &without(BITCOIN_ID)),
+            None
+        );
+        assert_eq!(Composition::from_listing(0, 1e12, &without(ETHER_ID)), None);
+        // Tether is only the dominance's.
+        let no_tether = Composition::from_listing(0, 1e12, &without(TETHER_ID)).unwrap();
+        assert_eq!(no_tether.tether_cap, None);
+        for global in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            assert_eq!(Composition::from_listing(0, global, &listing(200)), None);
+        }
+    }
+
+    /// 2026-12-08: the top 125 summed to 1.702379T, the whole market to 1.723819T.
+    const MOMENT: Composition = Composition {
+        time_ms: 1_000,
+        counted_cap: 1_702_378_845_374.0,
+        bitcoin_cap: 948_522_028_026.55,
+        ether_cap: 175_700_000_000.0,
+        tether_cap: Some(171_800_000_000.0),
+        global_cap: 1_723_818_635_912.42,
+    };
+
+    #[test]
+    fn the_history_is_scaled_to_the_coins_counted_and_joins_the_newest_without_a_step() {
+        let scale = MOMENT.scale().unwrap();
+        assert!((scale - 0.987_56).abs() < 1e-4);
+        // The history's reading at that moment, as the whole market had it.
+        let whole = Reading {
+            time_ms: 900,
+            total_cap: MOMENT.global_cap,
+            altcoin_cap: MOMENT.global_cap * (1.0 - 0.553_134_47),
+            btc_dominance: 55.313_447,
+            eth_dominance: 10.253_71,
+            tether_cap: MOMENT.tether_cap,
+        };
+        let counted = whole.counted(scale);
+        let newest = MOMENT.reading();
+        let near = |symbol: &str, tolerance: f64| {
+            let cap = find(symbol).unwrap();
+            let (a, b) = (cap.value(&counted).unwrap(), cap.value(&newest).unwrap());
+            // The dominances of the history and of the listing are of different moments, so a
+            // tolerance; the totals are the same by construction.
+            assert!(
+                (a - b).abs() <= tolerance * b.abs(),
+                "{symbol}: {a} against {b}"
+            );
+        };
+        near("TOTAL", 1e-12);
+        near("TOTAL2", 0.01);
+        near("TOTAL3", 0.02);
+        near("BTC.D", 0.01);
+        near("ETH.D", 0.01);
+        near("USDT.D", 0.01);
+        // The definition, exactly: global × scale, × (scale − BTC.D), × (scale − BTC.D − ETH.D).
+        let value = |symbol| find(symbol).unwrap().value(&counted).unwrap();
+        let global = MOMENT.global_cap;
+        assert!((value("TOTAL") - global * scale).abs() < 1e-3);
+        assert!((value("TOTAL2") - global * (scale - 0.553_134_47)).abs() < 1.0);
+        assert!((value("TOTAL3") - global * (scale - 0.553_134_47 - 0.102_537_1)).abs() < 1.0);
+        assert!((value("BTC.D") - 55.313_447 / scale).abs() < 1e-9);
+        assert!((value("ETH.D") - 10.253_71 / scale).abs() < 1e-9);
+        assert!((value("USDT.D") - 171.8e9 / (global * scale) * 100.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_newest_reading_is_the_listings_sum_less_the_coins_the_index_leaves_out() {
+        let newest = MOMENT.reading();
+        let value = |symbol| find(symbol).unwrap().value(&newest).unwrap();
+        assert_eq!(value("TOTAL"), MOMENT.counted_cap);
+        assert!((value("TOTAL2") - (MOMENT.counted_cap - MOMENT.bitcoin_cap)).abs() < 1e-3);
+        assert!(
+            (value("TOTAL3") - (MOMENT.counted_cap - MOMENT.bitcoin_cap - MOMENT.ether_cap)).abs()
+                < 1e-3
+        );
+        assert!((value("BTC.D") - MOMENT.bitcoin_cap / MOMENT.counted_cap * 100.0).abs() < 1e-9);
+        assert!((value("ETH.D") - MOMENT.ether_cap / MOMENT.counted_cap * 100.0).abs() < 1e-9);
+        assert!((value("USDT.D") - 171.8e9 / MOMENT.counted_cap * 100.0).abs() < 1e-9);
+        assert_eq!(newest.time_ms, 1_000);
+        // Without Tether in the listing, its dominance has no newest figure.
+        let none = Composition {
+            tether_cap: None,
+            ..MOMENT
+        };
+        assert_eq!(find("USDT.D").unwrap().value(&none.reading()), None);
     }
 
     fn cap_at(time_ms: i64, market_cap: f64) -> TetherCap {

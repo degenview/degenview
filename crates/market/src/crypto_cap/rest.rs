@@ -66,3 +66,39 @@ pub(super) fn fetch_tether_window(
     )?;
     parse::tether_caps(&body)
 }
+
+/// CoinMarketCap's listing of coins by market cap, which the website's own table is made of:
+/// the 200 of the greatest (TradingView counts 125, and some listed coins have no cap, so
+/// there is room); some 290 KB.
+const LISTING_URL: &str = "https://api.coinmarketcap.com/data-api/v3/cryptocurrency/listing?start=1&limit=200&sortBy=market_cap&sortType=desc&convert=USD&cryptoType=all&tagType=all&audited=false";
+
+/// The whole market's cap as of the newest global reading. It is the figure the history ends on
+/// (its `last_updated` is the newest reading's time), asked for in the same moment as the listing
+/// so the two are as near in time as the website has them, and without depending on a window of
+/// the history being fetched or kept.
+const GLOBAL_LATEST_URL: &str =
+    "https://api.coinmarketcap.com/data-api/v3/global-metrics/quotes/latest";
+
+/// The coins of the listing with their caps, on the terms of [`fetch_window`].
+pub(super) fn fetch_listing(http: &dyn Http) -> Result<Vec<(u64, f64)>, ProviderError> {
+    let body = http.fetch(
+        DataSource::CryptoCap,
+        &Request::get(LISTING_URL)
+            .headers(&[("Accept", "application/json")])
+            .retry(Retry::Never)
+            .paced(PACE),
+    )?;
+    parse::listing(&body)
+}
+
+/// The whole market's cap now, on the terms of [`fetch_window`].
+pub(super) fn fetch_global_cap(http: &dyn Http) -> Result<f64, ProviderError> {
+    let body = http.fetch(
+        DataSource::CryptoCap,
+        &Request::get(GLOBAL_LATEST_URL)
+            .headers(&[("Accept", "application/json")])
+            .retry(Retry::Never)
+            .paced(PACE),
+    )?;
+    parse::global_cap(&body)
+}

@@ -174,8 +174,45 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   (`labels::chart_feed`, which writes "CoinMarketCap website data (unofficial)" in the language in use
   where the core crate has no words). `TOTAL` is the total cap, `TOTAL2`
   its `altcoinMarketCap`, `TOTAL3` the total times one minus both dominances, `BTC.D` and `ETH.D` the
-  dominances. Measured 2026-11-21 to 2026-12-07: the daily reading is stamped at some hour of the
-  day (10:10 UTC on 11-18 to 20, 00:55 on 11-30).
+  dominances of the whole market, **before the definition below makes them TradingView's**. Measured
+  2026-11-21 to 2026-12-07: the daily reading is stamped at some hour of the day (10:10 UTC on 11-18 to
+  20, 00:55 on 11-30).
+- **TradingView's definition** (`crypto_cap/composition.rs`, `market::crypto_cap::Composition`).
+  `TOTAL` is the market cap (price times circulating supply) of the top 125 coins of TradingView's
+  Crypto Coins Screener, ranked by its `crypto_total_rank`
+  ([its note](https://www.tradingview.com/support/solutions/43000550480-where-do-i-find-crypto-market-capitalization-and-dominance/)):
+  wrapped, staked and bridged tokens (stETH, WBTC, WETH) and a few others (USDS, WBT) are unranked there and
+  not counted; `TOTAL2` is `TOTAL` less Bitcoin, `TOTAL3` less Bitcoin and Ether, each `X.D` the cap of X
+  over `TOTAL`. The website data has the whole market only, which is some 1.2 % more (1.7238T against
+  1.7024T on 2026-12-08), so the venue reads the listing
+  `/data-api/v3/cryptocurrency/listing?start=1&limit=200&sortBy=market_cap&sortType=desc&convert=USD&cryptoType=all&tagType=all&audited=false`
+  (some 290 KB; `data.cryptoCurrencyList[]` with `id`, `cmcRank` and `quotes[]` whose `name == "USD"` has
+  `marketCap`) and counts **the 125 coins of the greatest `marketCap`** (not `cmcRank`, null or zero caps
+  skipped; fewer than 125, or no Bitcoin or Ether, is no composition and an error), with the caps of
+  Bitcoin, Ether and Tether (CoinMarketCap ids 1, 1027, 825). Measured 2026-12-08 against TradingView:
+  top 125 1.70667T against its 1.70579T (+0.05 %), `BTC.D` 55.761 against 55.756. CoinGecko's top 125 was
+  3.7 % off (it ranks tokenized funds), and CoinMarketCap's `listings/historical` snapshots are gappy
+  (−14 % in 2021): neither is used.
+  - **The scale** is `k = top 125 / whole market` at one moment: the listing and the whole market's cap
+    from `global-metrics/quotes/latest` (the figure the history ends on, same `last_updated`; asked back to
+    back with the listing so they are as near in time as the website has them, and with no dependence on a
+    window being fetched or kept). 0.98756 on 2026-12-08. Every reading of the history becomes
+    TradingView's in **one place**, `Reading::counted(k)`, called from `CryptoCap::counted` for charts and
+    quotes alike: `TOTAL = global × k`, `TOTAL2 = global × (k − BTC.D)`, `TOTAL3 = global × (k − BTC.D −
+    ETH.D)`, `BTC.D, ETH.D = dominance / k`, `USDT.D = Tether's cap / (global × k)`.
+  - **The newest value** is the listing's own (`Composition::reading`: sum, less Bitcoin, less Bitcoin and
+    Ether, shares of the sum, Tether's cap from the listing), appended when it is newer than the history's
+    last reading, so the open candle closes on it and a watchlist price is it; because `k` comes from the
+    same listing the history joins it without a step.
+  - **Kept and asked rarely**: the composition is kept through the `CacheStore` port
+    (`crypto_cap_composition`) and **asked at most once in five minutes** across every chart, timeframe and
+    quote; a failed request (or a listing that is not the definition) keeps the one last read, however old,
+    and is not tried again for five minutes (`attempted`), so a failing listing is not downloaded by every
+    refresh. With none ever read the request fails like any other fetch failure; `k` is never guessed. Both
+    requests go on the same one-a-second lane, unkeyed, `Retry::Never`.
+  - **Before about 2025 the past can differ from TradingView by 1 to 3 %.** TradingView recalculates its
+    past when its list changes; ours is the whole market's history times today's `k`. Against TradingView's
+    weekly closes the last 15 months are within ±0.5 %, 2021 to 2024 1 to 3 % off (accepted 2026-12-08).
 - **What a candle is made of: one rule** (`crypto_cap/plan.rs`). Every candle, open or closed, is built
   from the finest readings that cover it, and never from two spacings. A spacing makes candles of a
   length only if the longest of them (a month is 31 days, a quarter 92, a year 366) **fits in one
@@ -191,9 +228,9 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   week of hourly ones, through a restart of the app; the walk-the-clock test
   (`no_candle_changes_its_spacing_while_open_and_a_closed_one_keeps_it_for_a_window_less_its_length`)
   checks 1D to 12M. The one exception is the open candle's close: a candle made of hourly or daily
-  readings also takes the newest five-minute reading (`CryptoCap::push_newest`, the figure quotes and
-  alerts read), so a quarter does not close on a daily reading up to a day old while the watchlist
-  shows the price of five minutes ago. That reading moves the close, and the high or low only when
+  readings also takes the newest five-minute reading (`CryptoCap::push_newest`), and then the
+  listing's own figure where it is newer (the one quotes and alerts read), so a quarter does not close on
+  a daily reading up to a day old while the watchlist shows the price of five minutes ago. That reading moves the close, and the high or low only when
   it passes them; a failed request leaves the close on the candle's own spacing. Until then a closed day is the five-minute readings' (its high and low include the
   03:00 reading the daily snapshot never saw); after, the hourly ones', and a day older than the hourly
   stretch is CoinMarketCap's daily snapshot reading or readings in that UTC day: few samples for an
@@ -228,23 +265,25 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
   window cut it. No older-history paging (`Candles::Newest`).
 - **Cost of a chart** (counted 2026-12-08, 500 candles): a cold start asks 1 window of five-minute
   readings for a 5m chart, 3 for 1h, 5 for 1D and 1W, and 8 for `USDT.D` at 1D (Tether's hourly and
-  daily windows added), which at one request a second is the seconds the first picture takes. After that
-  only the window still filling is asked again (once a minute at five minutes, every five at hours, every
-  half hour at days): about one request a refresh. A chart's windows are kept per window, so a second
+  daily windows added), **plus the listing and the whole market's cap (2)** unless they were read in the
+  last five minutes: 3, 5, 7 and 10, which at one request a second is the seconds the first picture
+  takes. After that only the window still filling is asked again (once a minute at five minutes, every
+  five at hours, every half hour at days): about one request a refresh, and the two of the composition
+  once in five minutes for all charts together. A chart's windows are kept per window, so a second
   chart of another index or length shares most of them.
 - **One request a second** (`Pace::CryptoCap`, `rate_limit::crypto_cap`) on a lane of its own
   (`work_queue`), so charts of these markets refresh slowly like CoinGecko's. Prices for a watchlist
   come from the same kept readings (`QuoteSource`: the newest reading and the one a day before it,
   `ChangeBasis::Rolling24h`), one round pricing every index.
-- **Close to TradingView's, not the same.** TradingView computes `TOTAL`, `TOTAL2`, `TOTAL3`, `OTHERS`
-  and the dominances from its top 125 coins
-  ([its note](https://www.tradingview.com/support/solutions/43000550480-where-do-i-find-crypto-market-capitalization-and-dominance/));
-  ours are CoinMarketCap's whole market. A TradingView import therefore matches them as a
-  substitute, not exactly ([TradingView import](../tradingview-import.md)).
+- **Close to TradingView's, not the same.** Ours count TradingView's 125 coins (above), from
+  CoinMarketCap's unofficial data: the newest figures agree within about a tenth of a percent, the past
+  before 2025 within a few percent. A TradingView import therefore matches them as a substitute, not
+  exactly ([TradingView import](../tradingview-import.md)).
 - **Not fixed:** inside `request.security`, `syminfo.*` still describes the chart's symbol, as for every
   market ([Pine](pine.md#symbols-a-script-names)).
 - Live check: `cargo test -p degenview --lib service::wiring::live_tests::live_crypto_cap -- --ignored --nocapture`
-  (2026-12-07: `TOTAL` 1.729e12, `TOTAL2` 7.70e11, `TOTAL3` 5.92e11, `BTC.D` 55.45, `ETH.D` 10.30).
+  (2026-12-08: `TOTAL` 1.6905e12, equal to the listing's top 125 which the test sums by hand and must be
+  within 1 % of, `TOTAL2` 7.49e11, `TOTAL3` 5.76e11, `BTC.D` 55.67, `USDT.D` 10.16).
 
 ## Prices carry the market's currency
 

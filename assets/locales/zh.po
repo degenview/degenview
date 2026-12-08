@@ -22771,5 +22771,5 @@ msgid "Not the same figure"
 msgstr "并非同一数值"
 
 #: src/ui/tradingview/choose/symbols.rs
-msgid "Crypto market caps are CoinMarketCap’s whole market, close to TradingView’s top 125 coins but not the same: levels, and drawings placed on them, can land a little differently."
-msgstr "加密市值取自 CoinMarketCap 的整个市场，与 TradingView 按前 125 大币种计算的数值接近但并不相同：价位以及画在其上的绘图可能会略有偏差。"
+msgid "Crypto market caps count the same 125 coins as TradingView, from CoinMarketCap’s data. Recent values agree closely and older ones can differ by a few percent, so levels, and drawings placed on them, can land a little differently."
+msgstr "加密市值统计的是与 TradingView 相同的 125 种币，数据来自 CoinMarketCap。近期数值非常接近，较早的数值可能相差几个百分点，因此价位以及画在其上的绘图可能会略有偏差。"

@@ -23044,5 +23044,5 @@ msgid "Not the same figure"
 msgstr "Nicht dieselbe Größe"
 
 #: src/ui/tradingview/choose/symbols.rs
-msgid "Crypto market caps are CoinMarketCap’s whole market, close to TradingView’s top 125 coins but not the same: levels, and drawings placed on them, can land a little differently."
-msgstr "Die Krypto-Marktkapitalisierungen sind die des gesamten CoinMarketCap-Marktes, nah an denen der Top 125 Coins von TradingView, aber nicht dieselben: Kurse und darauf gezeichnete Zeichnungen können etwas anders liegen."
+msgid "Crypto market caps count the same 125 coins as TradingView, from CoinMarketCap’s data. Recent values agree closely and older ones can differ by a few percent, so levels, and drawings placed on them, can land a little differently."
+msgstr "Die Krypto-Marktkapitalisierungen zählen dieselben 125 Coins wie TradingView, aus den Daten von CoinMarketCap. Aktuelle Werte stimmen eng überein, ältere können um einige Prozent abweichen, daher können Kurse und darauf gezeichnete Zeichnungen etwas anders liegen."
