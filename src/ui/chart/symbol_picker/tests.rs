@@ -701,11 +701,63 @@ fn the_notice_button_keeps_one_gap_to_the_card_on_every_side() {
     let card = Rect::from_min_size(pos2(20.0, 400.0), vec2(520.0, NOTICE_HEIGHT));
     // Its width follows its label, so a longer translation grows it leftwards, never past the edge.
     for width in [76.0, 137.0, 210.0] {
-        let button = notice_button_rect(card, width);
+        let button = notice_button_rect(card, width, false);
         assert_eq!(button.width(), width);
         assert_eq!(card.right() - button.right(), button.top() - card.top());
         assert_eq!(button.top() - card.top(), card.bottom() - button.bottom());
     }
+}
+
+#[test]
+fn the_close_button_sits_right_of_the_settings_button_inside_the_card() {
+    let card = Rect::from_min_size(pos2(20.0, 400.0), vec2(520.0, NOTICE_HEIGHT));
+    let close = notice_close_rect(card);
+    let button = notice_button_rect(card, 137.0, true);
+    assert!(card.contains_rect(close));
+    assert!(button.right() < close.left());
+    assert_eq!(close.center().y, card.center().y);
+}
+
+#[test]
+fn a_closed_alpaca_offer_stays_closed_but_still_explains_an_alpaca_search() {
+    let mut rig = Rig::new(1100.0, "eth");
+    let ctx = rig.screen.ctx.clone();
+    let offer = |rig: &mut Rig| {
+        let lookup = rig.picker.lookup();
+        let listing = rig.picker.listing(&ctx);
+        rig.picker.notice(&listing, &lookup)
+    };
+    assert!(offer(&mut rig).expect("the offer").dismissible);
+    rig.picker.dismiss_offer(&ctx);
+    assert!(offer(&mut rig).is_none());
+    // Reopening reads the choice back.
+    rig.picker.open("eth");
+    rig.settle();
+    assert!(offer(&mut rig).is_none());
+    // Asked for by name, Alpaca finds nothing without a key: the card says why.
+    rig.picker.open("alpaca:eth");
+    rig.settle();
+    let notice = offer(&mut rig).expect("why nothing was found");
+    assert_eq!(notice.settings, Some(SettingsPage::Alpaca));
+    assert!(!notice.dismissible);
+}
+
+#[test]
+fn clicking_the_close_button_puts_the_alpaca_offer_away() {
+    let mut rig = Rig::new(1100.0, "eth");
+    let title = "Get deeper stock history with Alpaca";
+    assert!(texts(&mut rig).iter().any(|text| text == title));
+    let close = rig
+        .screen
+        .ctx
+        .read_response(egui::Id::unique("symbol_picker_notice_close"))
+        .expect("a close button")
+        .rect
+        .center();
+    rig.frame(vec![egui::Event::PointerMoved(close)]);
+    assert!(rig.frame(click_at(close)).is_none());
+    assert!(!texts(&mut rig).iter().any(|text| text == title));
+    assert!(rig.picker.is_open());
 }
 
 fn lists() -> Vec<WatchlistGroup> {

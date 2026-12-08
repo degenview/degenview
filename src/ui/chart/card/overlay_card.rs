@@ -80,6 +80,8 @@ pub(super) struct CardResult {
     pub action: Option<CardAction>,
     /// The pointer is on the card, so the plot under it sees none.
     pub on_card: bool,
+    /// Where the card ends, while it is up.
+    pub bottom: Option<f32>,
 }
 
 /// What a row's buttons report.
@@ -315,6 +317,7 @@ impl ChartCard {
         CardResult {
             action,
             on_card: pointer_on_card,
+            bottom: Some(card.bottom()),
         }
     }
 

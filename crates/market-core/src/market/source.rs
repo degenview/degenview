@@ -531,6 +531,7 @@ mod tests {
     }
 
     use super::*;
+    use crate::market::session::SessionMode;
 
     #[test]
     fn prices_are_in_the_pairs_quote_or_dollars() {
@@ -716,9 +717,12 @@ mod tests {
 
     #[test]
     fn a_late_markets_time_runs_behind_the_clock() {
-        assert_eq!(DataSource::Yahoo.market_time_ms("^VIX", 1_000_000), 100_000);
         assert_eq!(
-            DataSource::Yahoo.market_time_ms("^GSPC", 1_000_000),
+            DataSource::Yahoo.market_time_ms("^VIX", SessionMode::Regular, 1_000_000),
+            100_000
+        );
+        assert_eq!(
+            DataSource::Yahoo.market_time_ms("^GSPC", SessionMode::Regular, 1_000_000),
             1_000_000
         );
     }
@@ -730,6 +734,26 @@ mod tests {
             .filter(|source| !source.is_tradable())
             .collect();
         assert_eq!(untradable, [DataSource::CoinMarketCap, DataSource::Custom]);
+    }
+
+    #[test]
+    fn alpacas_candles_beyond_the_regular_session_are_a_quarter_hour_late() {
+        let now = 1_000_000;
+        for session in [
+            SessionMode::Extended,
+            SessionMode::Hours24,
+            SessionMode::Hours23,
+        ] {
+            assert_eq!(
+                DataSource::Alpaca.market_time_ms("AAPL", session, now),
+                now - 15 * 60 * 1_000,
+                "{session:?}"
+            );
+        }
+        for source in [DataSource::Alpaca, DataSource::Yahoo] {
+            let regular = source.market_time_ms("AAPL", SessionMode::Regular, now);
+            assert_eq!(regular, now, "{source:?}");
+        }
     }
 
     #[test]

@@ -491,11 +491,11 @@ mod tests {
         }
         fn klines(
             &self,
-            _: DataSource,
-            symbol: &str,
+            market: &degenview_market_core::VenueSymbol,
             _: Timeframe,
             _: u32,
         ) -> Result<LiveCandles, ProviderError> {
+            let symbol = market.as_str();
             if symbol == "BADUSDT" {
                 return Err(ProviderError::refused(
                     degenview_market_core::DataSource::Binance,
@@ -509,8 +509,7 @@ mod tests {
         }
         fn page(
             &self,
-            _: DataSource,
-            _: &str,
+            _: &degenview_market_core::VenueSymbol,
             _: Timeframe,
             _: i64,
         ) -> Result<Vec<Kline>, ProviderError> {
