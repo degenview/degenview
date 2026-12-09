@@ -848,6 +848,14 @@ pub struct McpClient {
     pub allowed_cidrs: Vec<Cidr>,
 }
 
+/// The places a permission is not allowed (see [`McpClient::missing_in`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Missing {
+    pub client: bool,
+    pub maximum: bool,
+    pub remote_ceiling: bool,
+}
+
 impl McpClient {
     /// The client's access right now: its grants capped by the global permissions, and for a
     /// client with remote access by the remote ceiling too. The ceiling follows the credential,
@@ -862,6 +870,23 @@ impl McpClient {
             capped.intersect(remote_ceiling)
         } else {
             capped
+        }
+    }
+
+    /// Where `permission` is missing when `effective` does not contain it: the client's own grant,
+    /// the global "Maximum permissions", the remote ceiling (only a client with remote access is
+    /// held to it). More than one place can lack it; each is a separate step for the user, and
+    /// turning on only the client's grant under a cap that forbids it changes nothing.
+    pub fn missing_in(
+        &self,
+        permission: Permission,
+        global: &PermissionSet,
+        remote_ceiling: &PermissionSet,
+    ) -> Missing {
+        Missing {
+            client: !self.permissions.contains(permission),
+            maximum: !global.contains(permission),
+            remote_ceiling: self.remote_allowed && !remote_ceiling.contains(permission),
         }
     }
 
@@ -1134,6 +1159,60 @@ mod tests {
             last_used_ms: None,
             remote_allowed: remote,
             allowed_cidrs: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_missing_permission_is_traced_to_every_place_that_lacks_it() {
+        let create = Permission::ChartsCreate;
+        let read_only = PermissionSet::of([Permission::ChartsRead]);
+        let everything = PermissionSet::everything();
+        let both = [Permission::ChartsRead, create];
+        let missing = |client: &McpClient, global: &PermissionSet, ceiling: &PermissionSet| {
+            client.missing_in(create, global, ceiling)
+        };
+        let only = |client, maximum, remote_ceiling| Missing {
+            client,
+            maximum,
+            remote_ceiling,
+        };
+
+        // The client's own grant is what is missing.
+        let local = remote_client(false, &[Permission::ChartsRead]);
+        assert_eq!(
+            missing(&local, &everything, &everything),
+            only(true, false, false)
+        );
+        // It has the grant but the cap forbids it: turning on the client again changes nothing.
+        let local = remote_client(false, &both);
+        assert_eq!(
+            missing(&local, &read_only, &everything),
+            only(false, true, false)
+        );
+        // Both lack it: two steps.
+        let local = remote_client(false, &[Permission::ChartsRead]);
+        assert_eq!(
+            missing(&local, &read_only, &everything),
+            only(true, true, false)
+        );
+        // The remote ceiling counts only for a client with remote access.
+        let remote = remote_client(true, &both);
+        assert_eq!(
+            missing(&remote, &everything, &read_only),
+            only(false, false, true)
+        );
+        let local = remote_client(false, &both);
+        assert_eq!(missing(&local, &everything, &read_only), Missing::default());
+        // `effective` agrees: it holds the permission exactly when nothing is missing.
+        for (client, global, ceiling) in [
+            (remote_client(true, &both), &everything, &read_only),
+            (remote_client(false, &both), &read_only, &everything),
+            (remote_client(false, &both), &everything, &everything),
+        ] {
+            assert_eq!(
+                client.effective(global, ceiling).contains(create),
+                missing(&client, global, ceiling) == Missing::default()
+            );
         }
     }
 

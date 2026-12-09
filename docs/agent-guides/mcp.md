@@ -13,6 +13,11 @@
   `every_routed_tool_has_a_permission_and_an_unmapped_name_is_not_run` fails the build), and
   `the_tool_list_and_its_permissions_are_pinned` holds the whole list.
 
+- `tools/list` returns every tool with a permission mapping, whatever the credential holds: a stateless
+  server cannot tell a client that kept the list that a grant changed it. Never filter it by
+  permission again. The call is what is authorized (`run_tool`), and `with_permission` marks each
+  tool with the permission it needs (description, `_meta.degenview`). A new tool needs no extra step.
+  See [implementation](../mcp-implementation.md#as-built-every-tool-is-listed).
 - Parse tool timeframes through `chart::control::parse_timeframe` / `Timeframe::parse`.
   Keep the legacy `1H` spelling readable. Return `INVALID_ARGUMENT` with the parse message
   and `TIMEFRAME_GRAMMAR` (also in descriptions), and write result labels with
