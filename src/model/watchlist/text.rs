@@ -338,6 +338,19 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
             }
             Ok(item(source, &symbol, &symbol, &symbol))
         }
+        DataSource::CTrader => {
+            let symbol = source.display_symbol(&rest);
+            if !(2..=20).contains(&symbol.len())
+                || !symbol
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_')
+            {
+                return Err(
+                    tr!("cTrader instruments are written like EURUSD, XAUUSD or US500").to_owned(),
+                );
+            }
+            Ok(item(source, &symbol, &symbol, &symbol))
+        }
         DataSource::Biquote => {
             let symbol = source.display_symbol(&rest);
             if !symbol

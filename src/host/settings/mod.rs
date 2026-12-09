@@ -176,6 +176,12 @@ impl SettingsHost {
         self.open = true;
     }
 
+    /// Opens Settings on the cTrader page (the symbol picker's "Set up cTrader" notice).
+    pub fn open_ctrader(&mut self) {
+        self.state.section = crate::ui::settings::window::SettingsSection::CTrader;
+        self.open = true;
+    }
+
     /// Opens Settings on the Tiingo page (the symbol picker's "Set up Tiingo" notice).
     pub fn open_tiingo(&mut self) {
         self.state.section = crate::ui::settings::window::SettingsSection::Tiingo;

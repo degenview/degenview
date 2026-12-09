@@ -74,6 +74,7 @@ static KRAKEN: OnceLock<RateLimiter> = OnceLock::new();
 static TIINGO: OnceLock<RateLimiter> = OnceLock::new();
 static CRYPTO_CAP: OnceLock<RateLimiter> = OnceLock::new();
 static ALPACA: OnceLock<RateLimiter> = OnceLock::new();
+static CTRADER: OnceLock<RateLimiter> = OnceLock::new();
 
 pub fn coingecko() -> &'static RateLimiter {
     COINGECKO.get_or_init(|| RateLimiter::new(Duration::from_secs(4)))
@@ -111,6 +112,11 @@ pub fn crypto_cap() -> &'static RateLimiter {
 /// first page of a candle request) and to what is not counted here (quotes, another process).
 pub fn alpaca() -> &'static RateLimiter {
     ALPACA.get_or_init(|| RateLimiter::budget(150, Duration::from_secs(60)))
+}
+
+/// cTrader Open API allows up to 5 historical requests per second.
+pub fn ctrader() -> &'static RateLimiter {
+    CTRADER.get_or_init(|| RateLimiter::budget(5, Duration::from_secs(1)))
 }
 
 #[cfg(test)]

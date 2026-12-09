@@ -6,6 +6,7 @@ use degenview_market_core::market::quote::SourceQuote;
 use degenview_market_core::{DataSource, Kline, Listing, Timeframe, VenueSymbol};
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 /// Turns one message of a venue's candle stream into the `(symbol, kline)` updates it carries:
 /// none for a message that is not a candle, several where a venue puts many in one.
@@ -64,6 +65,24 @@ pub(crate) fn see_price(
     Some((symbol, bar))
 }
 
+/// Runner for a venue whose live candle stream uses a stateful multiplexed connection rather than
+/// standalone `ws::Session`s.
+pub type CandleRunner = Box<dyn FnOnce(&AtomicBool, Box<dyn FnMut(String, Kline) + Send>) + Send>;
+
+/// Runner driving a custom watchlist quote stream until stopped or the consumer closes.
+pub type QuoteStreamRun =
+    Box<dyn FnOnce(&AtomicBool, Box<dyn FnMut(StreamTick) -> bool + Send>) + Send>;
+
+/// Handle pushing an updated subscription list into a running custom watchlist quote stream.
+pub type QuoteStreamRetarget = Box<dyn Fn(&[VenueSymbol]) -> bool + Send + Sync>;
+
+/// Runner and dynamic retargeting handle for a venue whose watchlist stream uses a stateful
+/// multiplexed connection.
+pub struct CustomQuoteStream {
+    pub run: QuoteStreamRun,
+    pub retarget: QuoteStreamRetarget,
+}
+
 /// A venue whose chart takes its forming candle from a socket instead of waiting for the next
 /// refresh.
 pub trait CandleStream: Send + Sync {
@@ -84,6 +103,17 @@ pub trait CandleStream: Send + Sync {
         symbols: &[VenueSymbol],
         base: Timeframe,
     ) -> Option<CandleSockets>;
+
+    /// Optional custom feed runner for venues using a shared authenticated port rather than
+    /// independent `Session`s. When `Some`, callers run this instead of [`Self::open`].
+    fn custom_feed(
+        &self,
+        _listing: Listing,
+        _symbols: &[VenueSymbol],
+        _base: Timeframe,
+    ) -> Option<CandleRunner> {
+        None
+    }
 }
 
 /// One update from a ticker socket: the market as the venue names it, and its price.
@@ -120,6 +150,12 @@ pub trait QuoteStream: Send + Sync {
     /// For a venue whose tick is more than its message says (Tiingo keeps each quote and adds the
     /// price a day ago from its archive).
     fn finisher(&self) -> Option<TickFinisher> {
+        None
+    }
+
+    /// Optional custom runner for venues using a shared authenticated port rather than independent
+    /// `Session`s. When `Some`, callers run this instead of [`Self::open`].
+    fn custom(&self, _products: &[VenueSymbol]) -> Option<CustomQuoteStream> {
         None
     }
 }

@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "Chart forex, metals, crypto, and index CFDs from IC Markets and any cTrader broker through cTrader Open API.",
+      "de": "Charts für Forex, Metalle, Krypto- und Index-CFDs von IC Markets und jedem cTrader-Broker über die cTrader Open API.",
+      "es": "Gráficos de forex, metales, criptomonedas e índices CFD de IC Markets y cualquier bróker de cTrader mediante cTrader Open API.",
+      "hi": "cTrader Open API के माध्यम से IC Markets और किसी भी cTrader ब्रोकर से फ़ॉरेक्स, धातु, क्रिप्टो और इंडेक्स CFD चार्ट देखें।",
+      "ru": "Графики форекса, металлов, криптовалют и индексных CFD от IC Markets и любого брокера cTrader через cTrader Open API.",
+      "zh": "通过 cTrader Open API 查看来自 IC Markets 及任何 cTrader 经纪商的外汇、贵金属、加密货币与指数差价合约图表。"
+    }
+  }
+]

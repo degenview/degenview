@@ -47,6 +47,7 @@ fn supports_ticker_icon_lookup(source: DataSource) -> bool {
         | DataSource::Biquote
         | DataSource::CryptoCap
         | DataSource::Oanda
+        | DataSource::CTrader
         | DataSource::Tiingo => true,
         // A prediction market brings its own artwork.
         DataSource::Polymarket

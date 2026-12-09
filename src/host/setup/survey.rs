@@ -15,9 +15,10 @@ use degenview_market_core::DataSource;
 use degenview_market_core::lock::lock;
 
 /// The steps that are one key of a data source, and the source.
-const KEY_STEPS: [(StepKey, DataSource); 4] = [
+const KEY_STEPS: [(StepKey, DataSource); 5] = [
     (StepKey::Alpaca, DataSource::Alpaca),
     (StepKey::Oanda, DataSource::Oanda),
+    (StepKey::CTrader, DataSource::CTrader),
     (StepKey::Tiingo, DataSource::Tiingo),
     (StepKey::CoinMarketCap, DataSource::CoinMarketCap),
 ];

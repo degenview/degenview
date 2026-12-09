@@ -65,9 +65,31 @@ impl LiveFeed {
         base: Timeframe,
         notify: Notify,
     ) -> Option<Self> {
-        let CandleSockets { sessions, parse } = stream.open(listing, &symbols, base)?;
         let inbox = Arc::new(LiveInbox::default());
         let shutdown = Arc::new(AtomicBool::new(false));
+        let signature = (symbols.clone(), base);
+        let partial = stream.partial();
+        if let Some(runner) = stream.custom_feed(listing, &symbols, base) {
+            let thread_shutdown = Arc::clone(&shutdown);
+            let thread_inbox = Arc::clone(&inbox);
+            std::thread::spawn(move || {
+                runner(
+                    &thread_shutdown,
+                    Box::new(move |symbol, kline| {
+                        thread_inbox.push(symbol, kline);
+                        notify.notify();
+                    }),
+                );
+            });
+            return Some(Self {
+                inbox,
+                partial,
+                signature,
+                shutdown,
+            });
+        }
+
+        let CandleSockets { sessions, parse } = stream.open(listing, &symbols, base)?;
         for session in sessions {
             let thread_shutdown = Arc::clone(&shutdown);
             let thread_inbox = Arc::clone(&inbox);
@@ -88,8 +110,8 @@ impl LiveFeed {
         }
         Some(Self {
             inbox,
-            partial: stream.partial(),
-            signature: (symbols, base),
+            partial,
+            signature,
             shutdown,
         })
     }

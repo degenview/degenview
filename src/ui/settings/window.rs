@@ -30,7 +30,7 @@ pub const SIDEBAR_WIDTH: f32 = 224.0;
 /// The Settings window: the sidebar and a 616-point page.
 pub const WINDOW_SIZE: Vec2 = Vec2::new(840.0, 600.0);
 /// The smallest the window can be made: tall enough for every sidebar row.
-pub const MIN_SIZE: Vec2 = Vec2::new(520.0, 540.0);
+pub const MIN_SIZE: Vec2 = Vec2::new(520.0, 572.0);
 
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub enum SettingsSection {
@@ -40,6 +40,7 @@ pub enum SettingsSection {
     Graphics,
     Alpaca,
     Oanda,
+    CTrader,
     Tiingo,
     Brokers,
     CoinMarketCap,
@@ -56,12 +57,13 @@ pub enum SettingsSection {
 }
 
 impl SettingsSection {
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 19] = [
         Self::Appearance,
         Self::PineStudio,
         Self::Graphics,
         Self::Alpaca,
         Self::Oanda,
+        Self::CTrader,
         Self::Tiingo,
         Self::Brokers,
         Self::CoinMarketCap,
@@ -91,6 +93,7 @@ impl SettingsSection {
             Self::PineStudio => tr!("Pine Studio"),
             Self::Alpaca => "Alpaca",
             Self::Oanda => "Oanda",
+            Self::CTrader => "cTrader",
             Self::Tiingo => "Tiingo",
             Self::Brokers => tr!("Brokers"),
             Self::CoinMarketCap => "CoinMarketCap",
@@ -115,6 +118,7 @@ impl SettingsSection {
             Self::PineStudio => Color32::from_rgb(172, 142, 104),
             Self::Alpaca => Color32::from_rgb(255, 159, 10),
             Self::Oanda => Color32::from_rgb(0, 166, 81),
+            Self::CTrader => Color32::from_rgb(255, 16, 31),
             Self::Tiingo => Color32::from_rgb(88, 86, 214),
             Self::Brokers => Color32::from_rgb(255, 112, 67),
             Self::CoinMarketCap => Color32::from_rgb(10, 132, 255),
@@ -139,6 +143,7 @@ impl SettingsSection {
             Self::PineStudio => "pinestudio",
             Self::Alpaca => "alpaca",
             Self::Oanda => "oanda",
+            Self::CTrader => "ctrader",
             Self::Tiingo => "tiingo",
             Self::Brokers => "brokers",
             Self::CoinMarketCap => "coinmarketcap",
@@ -382,6 +387,7 @@ impl SettingsSection {
             Self::PineStudio => Icon::AngleBrackets,
             Self::Alpaca => Icon::AlpacaMark,
             Self::Oanda => Icon::OandaMark,
+            Self::CTrader => Icon::CTraderMark,
             Self::Tiingo => Icon::TiingoMark,
             Self::Brokers => Icon::ArrowLeftRight,
             Self::CoinMarketCap => Icon::CoinMarketCapMark,
@@ -542,6 +548,16 @@ pub fn show(
                 section,
                 tr!("Connect Oanda to chart forex, metals and index CFDs in DegenView."),
                 |ui| api_keys::oanda_body(ui, &mut forms.api_keys),
+            );
+        }
+        SettingsSection::CTrader => {
+            page_shell(
+                &mut page,
+                section,
+                tr!(
+                    "Connect cTrader to chart forex, metals and index CFDs from IC Markets and any cTID broker."
+                ),
+                |ui| api_keys::ctrader_body(ui, &mut forms.api_keys),
             );
         }
         SettingsSection::Tiingo => {

@@ -4,6 +4,7 @@ use super::archive::CandleArchive;
 use super::cache::CacheStore;
 use super::clock::Clock;
 use super::credentials::Credentials;
+use super::ctrader::CTraderPort;
 use super::diagnostics::Diagnostics;
 use super::http::Http;
 use super::ledger::RequestLedger;
@@ -15,6 +16,7 @@ pub struct MarketContext {
     pub http: Arc<dyn Http>,
     pub clock: Arc<dyn Clock>,
     pub credentials: Arc<dyn Credentials>,
+    pub ctrader: Arc<dyn CTraderPort>,
     pub cache: Arc<dyn CacheStore>,
     /// Candles a rationed provider downloaded, kept for good.
     pub archive: Arc<dyn CandleArchive>,

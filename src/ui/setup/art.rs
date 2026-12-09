@@ -25,10 +25,10 @@ const STAGGER: f64 = 0.09;
 const SATELLITES: [(Vec2, Icon, f32); 6] = [
     (vec2(-122.0, -26.0), Icon::AlpacaMark, 0.0),
     (vec2(-168.0, 22.0), Icon::OandaMark, 1.3),
-    (vec2(-96.0, 38.0), Icon::CoinMarketCapMark, 2.4),
+    (vec2(-96.0, 38.0), Icon::CTraderMark, 2.4),
     (vec2(122.0, -26.0), Icon::SecEdgarMark, 3.1),
     (vec2(168.0, 22.0), Icon::TiingoMark, 4.2),
-    (vec2(96.0, 38.0), Icon::Cycle, 5.3),
+    (vec2(96.0, 38.0), Icon::CoinMarketCapMark, 5.3),
 ];
 
 /// Draws the picture across `rect`. `time` moves the drift; `age` is how long the sheet has been

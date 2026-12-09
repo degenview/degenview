@@ -506,6 +506,7 @@ mod tests {
             (DataSource::Yahoo, Some(0)),
             (DataSource::Oanda, None),
             (DataSource::Tiingo, Some(1)),
+            (DataSource::CTrader, None),
             (DataSource::Biquote, None),
             (DataSource::CryptoCap, None),
             (DataSource::Polymarket, None),

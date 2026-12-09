@@ -60,24 +60,31 @@ const METALS: [(&str, &str); 9] = [
     ("XZN", "Zn"),
 ];
 
-/// Oil and gas, by the names biquote (`USOIL`, `XNG`) and Oanda (`WTICO`) give them.
-const ENERGIES: [&str; 6] = ["BCO", "NATGAS", "UKOIL", "USOIL", "WTICO", "XNG"];
+/// Oil and gas, by the names biquote (`USOIL`, `XNG`), Oanda (`WTICO`) and cTrader (`XTI`, `XBR`).
+const ENERGIES: [&str; 10] = [
+    "BCO", "NATGAS", "UKO", "UKOIL", "USO", "USOIL", "WTICO", "XBR", "XNG", "XTI",
+];
 
 /// The indices the sources quote: the name each gives it, its short text and its country.
-const INDICES: [(&str, &str, &str); 39] = [
-    // biquote, and the index CFDs of Oanda and Tiingo.
+const INDICES: [(&str, &str, &str); 44] = [
+    // biquote, and the index CFDs of Oanda, Tiingo and cTrader.
     ("AU200", "200", "au"),
     ("AUS200", "200", "au"),
+    ("CA60", "60", "ca"),
     ("CH20", "20", "ch"),
     ("CHINAH", "H", "cn"),
     ("CN50", "50", "cn"),
     ("DE30", "30", "de"),
+    ("DE40", "40", "de"),
     ("DXY", "DX", "us"),
+    ("ES35", "35", "es"),
     ("ESPIX", "35", "es"),
     ("EU50", "50", "eu"),
+    ("F40", "40", "fr"),
     ("FR40", "40", "fr"),
     ("HK33", "33", "hk"),
     ("HK50", "50", "hk"),
+    ("IT40", "40", "it"),
     ("JP225", "225", "jp"),
     ("JPN225", "225", "jp"),
     ("NAS100", "100", "us"),

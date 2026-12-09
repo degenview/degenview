@@ -28,6 +28,7 @@ fn source(source: DataSource) -> ImageSource<'static> {
         DataSource::Yahoo => egui::include_image!("../../../assets/source_logos/yahoo.svg"),
         DataSource::Oanda => egui::include_image!("../../../assets/source_logos/oanda.svg"),
         DataSource::Tiingo => egui::include_image!("../../../assets/source_logos/tiingo.svg"),
+        DataSource::CTrader => egui::include_image!("../../../assets/source_logos/ctrader.svg"),
         DataSource::Biquote => egui::include_image!("../../../assets/source_logos/biquote.svg"),
         // Crypto market caps are CoinMarketCap's website data.
         DataSource::CryptoCap => {

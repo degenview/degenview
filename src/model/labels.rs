@@ -6,6 +6,7 @@
 use crate::i18n::{tr, tr_c, tr_n};
 use degenview_market_core::exchange::{ExchangeMarket, Market};
 use degenview_market_core::liquidation::MinSize;
+use degenview_market_core::market::ctrader::CTraderEnvironment;
 use degenview_market_core::market::oanda::OandaEnvironment;
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, Listing, TimeUnit, Timeframe};
@@ -80,6 +81,13 @@ pub fn oanda_environment(environment: OandaEnvironment) -> &'static str {
     match environment {
         OandaEnvironment::Live => tr_c!("Oanda environment", "Live"),
         OandaEnvironment::Practice => tr_c!("Oanda environment", "Practice"),
+    }
+}
+
+pub fn ctrader_environment(environment: CTraderEnvironment) -> &'static str {
+    match environment {
+        CTraderEnvironment::Live => tr_c!("cTrader environment", "Live"),
+        CTraderEnvironment::Demo => tr_c!("cTrader environment", "Demo"),
     }
 }
 
@@ -190,6 +198,15 @@ mod tests {
         assert_eq!(oanda_environment(OandaEnvironment::Practice), "Practice");
         with_locale(Locale::PSEUDO, || {
             assert_ne!(oanda_environment(OandaEnvironment::Live), "Live");
+        });
+    }
+
+    #[test]
+    fn the_ctrader_environments_are_named() {
+        assert_eq!(ctrader_environment(CTraderEnvironment::Live), "Live");
+        assert_eq!(ctrader_environment(CTraderEnvironment::Demo), "Demo");
+        with_locale(Locale::PSEUDO, || {
+            assert_ne!(ctrader_environment(CTraderEnvironment::Demo), "Demo");
         });
     }
 

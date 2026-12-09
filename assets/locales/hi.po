@@ -23141,3 +23141,113 @@ msgstr "मार्केट खोजें, कोट और कंपनी 
 #: src/model/mcp/mod.rs
 msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
 msgstr "डेटा प्रदाताओं में सिंबल खोजें, किसी मार्केट का आख़िरी भाव, 24 घंटे का बदलाव और वॉल्यूम पढ़ें, और किसी अमेरिकी स्टॉक की कंपनी का डेटा पढ़ें: वित्तीय विवरण, अर्निंग, डिविडेंड और SEC फ़ाइलिंग।"
+
+#: src/service/provider_message.rs
+msgid "Add your cTrader credentials in Settings to see cTrader quotes"
+msgstr "cTrader के भाव देखने के लिए सेटिंग में अपने cTrader क्रेडेंशियल जोड़ें"
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Add your cTrader credentials to search forex, metals, crypto and index CFDs."
+msgstr "फ़ॉरेक्स, धातुएँ, क्रिप्टो और इंडेक्स CFD खोजने के लिए अपने cTrader क्रेडेंशियल जोड़ें।"
+
+#: src/ui/settings/api_keys.rs
+msgid "Client ID"
+msgstr "क्लाइंट ID"
+
+#: src/ui/settings/api_keys.rs
+msgid "Client Secret"
+msgstr "क्लाइंट सीक्रेट"
+
+#: src/ui/settings/window.rs
+msgid "Connect cTrader to chart forex, metals and index CFDs from IC Markets and any cTID broker."
+msgstr "IC Markets और किसी भी cTID ब्रोकर से फ़ॉरेक्स, धातुओं और इंडेक्स CFD के चार्ट देखने के लिए cTrader कनेक्ट करें।"
+
+#: src/ui/settings/api_keys.rs
+msgid "Copy the Access Token and optional Refresh Token so expired tokens renew automatically."
+msgstr "ऐक्सेस टोकन और वैकल्पिक रिफ़्रेश टोकन कॉपी करें ताकि समय-सीमा समाप्त होने पर टोकन अपने-आप नवीनीकृत हो जाएँ।"
+
+#: src/ui/settings/api_keys.rs
+msgid "Create an application in the cTrader Open API Portal."
+msgstr "cTrader Open API पोर्टल में एक एप्लिकेशन बनाएँ।"
+
+#: src/ui/settings/api_keys.rs
+msgid "Credentials removed. cTrader charts need them to load."
+msgstr "क्रेडेंशियल हटा दिए गए। cTrader चार्ट लोड करने के लिए इनकी ज़रूरत है।"
+
+#: src/ui/setup/words.rs
+msgid "Forex pairs, metals, crypto and index CFDs from IC Markets and any cTrader broker"
+msgstr "IC Markets और किसी भी cTrader ब्रोकर से फ़ॉरेक्स पेयर, धातुएँ, क्रिप्टो और इंडेक्स CFD"
+
+#: src/ui/setup/words.rs
+msgid "Free demo account"
+msgstr "निःशुल्क डेमो खाता"
+
+#: src/ui/setup/words.rs
+msgid "IC Markets and cTID brokers"
+msgstr "IC Markets और cTID ब्रोकर"
+
+#: src/ui/settings/api_keys.rs
+msgid "Live or Demo selects the cTrader host and default trading account."
+msgstr "लाइव या डेमो cTrader होस्ट और डिफ़ॉल्ट ट्रेडिंग खाता चुनता है।"
+
+#: src/ui/settings/api_keys.rs
+msgid "Open Playground for your approved app and authorize your cTID."
+msgstr "अपने स्वीकृत ऐप के लिए Playground खोलें और अपना cTID अधिकृत करें।"
+
+#: src/ui/settings/api_keys.rs
+msgid "Open the cTrader Open API Portal"
+msgstr "cTrader Open API पोर्टल खोलें"
+
+#: src/ui/settings/api_keys.rs
+msgid "Optional — leave blank to use the first Live or Demo account"
+msgstr "वैकल्पिक — पहला लाइव या डेमो खाता उपयोग करने के लिए खाली छोड़ें"
+
+#: src/ui/settings/api_keys.rs
+msgid "Optional — renews expired access tokens automatically"
+msgstr "वैकल्पिक — समाप्त हुए ऐक्सेस टोकन को स्वचालित रूप से नवीनीकृत करता है"
+
+#: src/ui/settings/api_keys.rs
+msgid "Paste your Client ID, Client Secret, and tokens here."
+msgstr "यहाँ अपना क्लाइंट ID, क्लाइंट सीक्रेट और टोकन पेस्ट करें।"
+
+#: src/ui/settings/api_keys.rs
+msgid "Refresh Token"
+msgstr "रिफ़्रेश टोकन"
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Set up cTrader to search forex"
+msgstr "फ़ॉरेक्स खोजने के लिए cTrader सेट अप करें"
+
+#: src/service/provider_message.rs
+msgid "Set up your cTrader account in Settings before using cTrader charts."
+msgstr "cTrader चार्ट इस्तेमाल करने से पहले सेटिंग में अपना cTrader खाता सेट अप करें।"
+
+#: src/ui/settings/api_keys.rs
+msgid "Works with any cTrader broker (such as IC Markets or Pepperstone). Spotware must approve the app before Playground can issue a token."
+msgstr "यह किसी भी cTrader ब्रोकर (जैसे IC Markets या Pepperstone) के साथ काम करता है। Playground द्वारा टोकन जारी करने से पहले Spotware को ऐप स्वीकृत करना होगा।"
+
+#: src/ui/setup/words.rs
+msgid "Works with free demo and live cTrader accounts"
+msgstr "निःशुल्क डेमो और लाइव cTrader खातों के साथ काम करता है"
+
+#: src/model/watchlist/text.rs
+msgid "cTrader instruments are written like EURUSD, XAUUSD or US500"
+msgstr "cTrader के इंस्ट्रूमेंट EURUSD, XAUUSD या US500 के रूप में लिखे जाते हैं"
+
+#: src/service/provider_message.rs
+msgid "cTrader refused your credentials or access token. Check them in Settings"
+msgstr "cTrader ने आपके क्रेडेंशियल या ऐक्सेस टोकन अस्वीकार कर दिए। उन्हें सेटिंग में जाँचें"
+
+#: src/ui/setup/words.rs
+msgid "cTrader works with IC Markets and any cTID-linked broker using your Open API client credentials and token. A free demo account works."
+msgstr "cTrader आपके Open API क्लाइंट क्रेडेंशियल और टोकन के साथ IC Markets और किसी भी cTID-लिंक्ड ब्रोकर के साथ काम करता है। निःशुल्क डेमो खाता भी चलता है।"
+
+#: src/model/labels.rs
+msgctxt "cTrader environment"
+msgid "Demo"
+msgstr "डेमो"
+
+#: src/model/labels.rs
+msgctxt "cTrader environment"
+msgid "Live"
+msgstr "लाइव"

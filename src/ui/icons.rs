@@ -172,6 +172,8 @@ pub enum Icon {
     AlpacaMark,
     /// OANDA's mark: a check of three leaning bars.
     OandaMark,
+    /// cTrader's mark: Spotware's ring enclosing an inner swirling crescent.
+    CTraderMark,
     /// CoinMarketCap's mark: a ring open at the lower right, and inside it a wave of two peaks
     /// whose last stroke curls up and out to the ring.
     CoinMarketCapMark,
@@ -2453,6 +2455,102 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             line(&[p(2.0, 6.4), p(6.2, 13.4), p(10.8, 3.4)]);
             line(&[p(11.8, 8.2), p(14.4, 2.6)]);
         }
+        // Spotware's cTrader mark: an outer ring and an inner crescent swirl anchored along the
+        // lower arc.
+        Icon::CTraderMark => {
+            const ANCHOR_STEPS: usize = 10;
+            const SWIRL_STEPS: usize = 18;
+            const TOTAL: usize = ANCHOR_STEPS + SWIRL_STEPS;
+            let ring_scale = 6.65 / 120.0;
+            let svg = |sx: f32, sy: f32| {
+                p(
+                    8.0 + (sx - 200.0) * ring_scale,
+                    8.0 + (sy - 200.0) * ring_scale,
+                )
+            };
+            let cubic = |p0: (f32, f32), p1: (f32, f32), p2: (f32, f32), p3: (f32, f32), t: f32| {
+                let u = 1.0 - t;
+                let (w0, w1, w2, w3) = (u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t);
+                svg(
+                    w0 * p0.0 + w1 * p1.0 + w2 * p2.0 + w3 * p3.0,
+                    w0 * p0.1 + w1 * p1.1 + w2 * p2.1 + w3 * p3.1,
+                )
+            };
+            painter.circle_stroke(p(8.0, 8.0), 6.10 * scale, Stroke::new(1.15 * scale, color));
+            let mut side_a = Vec::with_capacity(TOTAL + 1);
+            let mut side_b = Vec::with_capacity(TOTAL + 1);
+            for k in 0..=ANCHOR_STEPS {
+                let t = k as f32 / ANCHOR_STEPS as f32;
+                let anchor = if k == 0 {
+                    svg(300.712, 200.0)
+                } else if k == ANCHOR_STEPS {
+                    svg(106.594, 233.953)
+                } else {
+                    let a =
+                        (15.0 + 143.0 * (k - 1) as f32 / (ANCHOR_STEPS - 2) as f32).to_radians();
+                    svg(200.0 + 110.0 * a.cos(), 200.0 + 110.0 * a.sin())
+                };
+                side_a.push(anchor);
+                side_b.push(cubic(
+                    (300.712, 200.0),
+                    (300.712, 251.547),
+                    (261.006, 270.641),
+                    (239.741, 273.376),
+                    t,
+                ));
+            }
+            for j in 1..=SWIRL_STEPS {
+                let u = j as f32 / SWIRL_STEPS as f32;
+                let outer = if u <= 0.72 {
+                    cubic(
+                        (106.594, 233.953),
+                        (102.606, 187.312),
+                        (145.806, 135.941),
+                        (214.876, 135.941),
+                        u / 0.72,
+                    )
+                } else {
+                    cubic(
+                        (214.876, 135.941),
+                        (232.841, 135.941),
+                        (251.229, 139.718),
+                        (268.329, 148.029),
+                        (u - 0.72) / 0.28,
+                    )
+                };
+                let inner = if u <= 0.44 {
+                    cubic(
+                        (239.741, 273.376),
+                        (206.106, 277.7),
+                        (177.782, 259.541),
+                        (177.782, 224.0),
+                        u / 0.44,
+                    )
+                } else {
+                    cubic(
+                        (177.782, 224.0),
+                        (177.782, 190.312),
+                        (215.035, 161.141),
+                        (262.224, 175.506),
+                        (u - 0.44) / 0.56,
+                    )
+                };
+                side_a.push(outer);
+                side_b.push(inner);
+            }
+            let mut outline = side_a;
+            outline.extend(side_b.into_iter().skip(1).rev());
+            let idx_b = |k: usize| if k == 0 { 0 } else { 2 * TOTAL + 1 - k } as u32;
+            let mut triangles = Vec::with_capacity(TOTAL * 2);
+            triangles.push([0, 1, idx_b(1)]);
+            for k in 2..=TOTAL {
+                let (a0, a1) = ((k - 1) as u32, k as u32);
+                let (b0, b1) = (idx_b(k - 1), idx_b(k));
+                triangles.push([a0, a1, b1]);
+                triangles.push([a0, b1, b0]);
+            }
+            fill_outline(painter, &outline, None, triangles.into_iter(), color);
+        }
         // The ring is open at the lower right, and the wave's last stroke drops to a valley and
         // rises up and out through the opening.
         Icon::CoinMarketCapMark => {
@@ -2606,7 +2704,12 @@ mod tests {
     #[test]
     fn filled_icons_have_a_soft_edge() {
         let ctx = egui::Context::default();
-        for icon in [Icon::StarFill, Icon::PlayFill, Icon::MoonFill] {
+        for icon in [
+            Icon::StarFill,
+            Icon::PlayFill,
+            Icon::MoonFill,
+            Icon::CTraderMark,
+        ] {
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
                 let rect = Rect::from_min_size(pos2(10.0, 10.0), Vec2::splat(14.0));
                 paint(ui.painter(), rect, icon, Color32::WHITE);
@@ -2653,6 +2756,7 @@ mod tests {
             ChartUptrend,
             AlpacaMark,
             OandaMark,
+            CTraderMark,
             CoinMarketCapMark,
             SecEdgarMark,
             TiingoMark,
@@ -2947,6 +3051,7 @@ mod tests {
             Icon::GraphicsCard,
             Icon::AlpacaMark,
             Icon::OandaMark,
+            Icon::CTraderMark,
             Icon::TiingoMark,
             Icon::CoinMarketCapMark,
             Icon::SecEdgarMark,

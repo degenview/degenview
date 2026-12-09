@@ -7,8 +7,8 @@
 use crate::i18n::tr;
 use crate::model::labels;
 use crate::service::keychain::api_keys::{
-    AlpacaCredentials, AlpacaCredentialsStore, ApiKeyStore, CredentialPair, CredentialsStore,
-    OandaCredentialsStore,
+    AlpacaCredentials, AlpacaCredentialsStore, ApiKeyStore, CTraderCredentialsStore,
+    CredentialPair, CredentialsStore, OandaCredentialsStore,
 };
 use crate::service::provider_message;
 use crate::service::work_queue;
@@ -21,11 +21,13 @@ use crate::ui::settings::window::{card, section, status_message};
 use crate::ui::{kit, theme};
 use degenview_market::error::ProviderError;
 use degenview_market_core::DataSource;
+use degenview_market_core::market::ctrader::{CTraderCredentials, CTraderEnvironment};
 use degenview_market_core::market::oanda::{OandaCredentials, OandaEnvironment};
 use eframe::egui;
 
 pub type AlpacaForm = CredentialForm<AlpacaCredentials>;
 pub type OandaForm = CredentialForm<OandaCredentials>;
+pub type CTraderForm = CredentialForm<CTraderCredentials>;
 
 #[derive(Default)]
 pub struct CredentialForm<C> {
@@ -64,6 +66,7 @@ pub struct KeyForm {
 pub struct ApiKeysState {
     pub alpaca: AlpacaForm,
     pub oanda: OandaForm,
+    pub ctrader: CTraderForm,
     pub cmc: KeyForm,
     pub tiingo: KeyForm,
 }
@@ -73,6 +76,7 @@ impl Default for ApiKeysState {
         Self {
             alpaca: AlpacaForm::default(),
             oanda: OandaForm::default(),
+            ctrader: CTraderForm::default(),
             cmc: KeyForm::new(KeyOwner::CoinMarketCap),
             tiingo: KeyForm::new(KeyOwner::Tiingo),
         }
@@ -117,6 +121,22 @@ impl CredentialFormCopy for OandaCredentials {
 
     fn removed_message() -> &'static str {
         tr!("Credentials removed. Oanda charts need them to load.")
+    }
+
+    fn remove_error(error: String) -> String {
+        tr!("Could not remove the credentials: {error}", error = error)
+    }
+}
+
+impl CredentialFormCopy for CTraderCredentials {
+    const SOURCE: DataSource = DataSource::CTrader;
+
+    fn saved_label() -> &'static str {
+        tr!("Credentials saved")
+    }
+
+    fn removed_message() -> &'static str {
+        tr!("Credentials removed. cTrader charts need them to load.")
     }
 
     fn remove_error(error: String) -> String {
@@ -337,6 +357,7 @@ fn connection_status(outcome: Option<Result<(), ProviderError>>) -> StatusMessag
 pub(in crate::ui) enum KeyPage {
     Alpaca,
     Oanda,
+    CTrader,
     CoinMarketCap,
     Tiingo,
 }
@@ -352,6 +373,10 @@ pub(in crate::ui) fn badge(keys: &mut ApiKeysState, page: KeyPage) -> (&'static 
         KeyPage::Oanda => {
             keys.oanda.load(OandaCredentialsStore::shared());
             keys.oanda.badge()
+        }
+        KeyPage::CTrader => {
+            keys.ctrader.load(CTraderCredentialsStore::shared());
+            keys.ctrader.badge()
         }
         KeyPage::CoinMarketCap => {
             keys.cmc.load(ApiKeyStore::cmc());
@@ -372,6 +397,9 @@ pub(in crate::ui) fn credentials(ui: &mut egui::Ui, keys: &mut ApiKeysState, pag
             alpaca_credentials(ui, &mut keys.alpaca, AlpacaCredentialsStore::shared())
         }
         KeyPage::Oanda => oanda_credentials(ui, &mut keys.oanda, OandaCredentialsStore::shared()),
+        KeyPage::CTrader => {
+            ctrader_credentials(ui, &mut keys.ctrader, CTraderCredentialsStore::shared())
+        }
         KeyPage::CoinMarketCap => key_credentials(
             ui,
             &mut keys.cmc,
@@ -428,6 +456,24 @@ pub(in crate::ui) fn how_to(ui: &mut egui::Ui, page: KeyPage) {
                 }),
             );
         }),
+        KeyPage::CTrader => section(ui, tr!("Getting your credentials"), None, |ui| {
+            kit::steps(
+                ui,
+                &[
+                    Step::new(tr!("Create an application in the cTrader Open API Portal.")).detail(
+                        tr!("Works with any cTrader broker (such as IC Markets or Pepperstone). Spotware must approve the app before Playground can issue a token."),
+                    ),
+                    Step::new(tr!("Open Playground for your approved app and authorize your cTID.")).detail(
+                        tr!("Copy the Access Token and optional Refresh Token so expired tokens renew automatically."),
+                    ),
+                    Step::new(tr!("Paste your Client ID, Client Secret, and tokens here.")),
+                ],
+                Some(Opens {
+                    label: tr!("Open the cTrader Open API Portal"),
+                    url: "https://openapi.ctrader.com/",
+                }),
+            );
+        }),
         KeyPage::Tiingo => section(ui, tr!("Getting your key"), None, |ui| {
             kit::steps(
                 ui,
@@ -481,6 +527,10 @@ pub fn alpaca_body(ui: &mut egui::Ui, keys: &mut ApiKeysState) {
 
 pub fn oanda_body(ui: &mut egui::Ui, keys: &mut ApiKeysState) {
     page_body(ui, keys, KeyPage::Oanda);
+}
+
+pub fn ctrader_body(ui: &mut egui::Ui, keys: &mut ApiKeysState) {
+    page_body(ui, keys, KeyPage::CTrader);
 }
 
 pub fn coinmarketcap_body(ui: &mut egui::Ui, keys: &mut ApiKeysState) {
@@ -630,6 +680,115 @@ fn oanda_credentials(ui: &mut egui::Ui, form: &mut OandaForm, store: &OandaCrede
         }
     });
     // Both fields are needed, so nothing is saved until both are there.
+    form.save_if_due(ui.ctx(), store);
+}
+
+/// The credentials card of the cTrader page.
+fn ctrader_credentials(ui: &mut egui::Ui, form: &mut CTraderForm, store: &CTraderCredentialsStore) {
+    form.load(store);
+    form.poll_test();
+    if form.is_testing() {
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(150));
+    }
+    section(ui, tr!("API credentials"), None, |ui| {
+        card(ui, |ui| {
+            ui.vertical(|ui| {
+                kit::field_title(ui, tr!("Environment"));
+                let chosen = form.credentials.environment;
+                kit::segmented(
+                    ui,
+                    egui::Id::unique("ctrader-environment"),
+                    &CTraderEnvironment::ALL
+                        .map(|environment| (environment, labels::ctrader_environment(environment))),
+                    &mut form.credentials.environment,
+                );
+                if form.credentials.environment != chosen {
+                    form.autosave.touch();
+                }
+                kit::field_hint(
+                    ui,
+                    tr!("Live or Demo selects the cTrader host and default trading account."),
+                );
+                ui.add_space(12.0);
+                let client_id = field(
+                    ui,
+                    "ctrader-client-id",
+                    tr!("Client ID"),
+                    None,
+                    "",
+                    &mut form.credentials.client_id,
+                    false,
+                );
+                form.autosave.watch(&client_id, false);
+                ui.add_space(12.0);
+                let client_secret = field(
+                    ui,
+                    "ctrader-client-secret",
+                    tr!("Client Secret"),
+                    Some(crate::platform::credential_stored_hint()),
+                    "",
+                    &mut form.credentials.client_secret,
+                    true,
+                );
+                form.autosave.watch(&client_secret, true);
+                ui.add_space(12.0);
+                let access_token = field(
+                    ui,
+                    "ctrader-access-token",
+                    tr!("Access Token"),
+                    None,
+                    "",
+                    &mut form.credentials.access_token,
+                    true,
+                );
+                form.autosave.watch(&access_token, true);
+                ui.add_space(12.0);
+                let refresh_token = field(
+                    ui,
+                    "ctrader-refresh-token",
+                    tr!("Refresh Token"),
+                    Some(tr!("Optional — renews expired access tokens automatically")),
+                    "",
+                    &mut form.credentials.refresh_token,
+                    true,
+                );
+                form.autosave.watch(&refresh_token, true);
+                ui.add_space(12.0);
+                let account_id = field(
+                    ui,
+                    "ctrader-account-id",
+                    tr!("Account ID"),
+                    Some(tr!(
+                        "Optional — leave blank to use the first Live or Demo account"
+                    )),
+                    "",
+                    &mut form.credentials.account_id,
+                    false,
+                );
+                form.autosave.watch(&account_id, false);
+            });
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 10.0;
+                if form.is_testing() {
+                    ui.add(LoadingIndicator::new().size(14.0));
+                } else if kit::sheet_button(ui, tr!("Test Connection"), false, form.can_save())
+                    .clicked()
+                {
+                    form.start_test(Some(ui.ctx()), |login| {
+                        crate::service::ctrader_test_connection(&login).map(|_| ())
+                    });
+                }
+                if form.is_saved && destructive_button(ui, tr!("Remove Credentials")).clicked() {
+                    form.remove(store);
+                }
+            });
+        });
+        for status in form.statuses() {
+            ui.add_space(8.0);
+            status_message(ui, &status.text(), status.is_error);
+        }
+    });
     form.save_if_due(ui.ctx(), store);
 }
 
@@ -949,6 +1108,7 @@ mod tests {
             for page in [
                 KeyPage::Alpaca,
                 KeyPage::Oanda,
+                KeyPage::CTrader,
                 KeyPage::Tiingo,
                 KeyPage::CoinMarketCap,
             ] {
@@ -983,6 +1143,7 @@ mod tests {
             for (key, section, page) in [
                 ("alpaca", SettingsSection::Alpaca, KeyPage::Alpaca),
                 ("oanda", SettingsSection::Oanda, KeyPage::Oanda),
+                ("ctrader", SettingsSection::CTrader, KeyPage::CTrader),
                 ("tiingo", SettingsSection::Tiingo, KeyPage::Tiingo),
                 (
                     "coinmarketcap",
@@ -994,6 +1155,8 @@ mod tests {
                 apply(&screen.ctx, app_theme);
                 let alpaca = alpaca_store();
                 let oanda = oanda_store();
+                let ctrader =
+                    CTraderCredentialsStore::with_backend(Box::new(MemoryBackend::default()));
                 let cmc = cmc_store();
                 let tiingo =
                     ApiKeyStore::with_backend(TIINGO_KEY, Box::new(MemoryBackend::default()));
@@ -1009,6 +1172,9 @@ mod tests {
                                     alpaca_credentials(ui, &mut keys.alpaca, &alpaca)
                                 }
                                 KeyPage::Oanda => oanda_credentials(ui, &mut keys.oanda, &oanda),
+                                KeyPage::CTrader => {
+                                    ctrader_credentials(ui, &mut keys.ctrader, &ctrader)
+                                }
                                 KeyPage::CoinMarketCap => key_credentials(
                                     ui,
                                     &mut keys.cmc,

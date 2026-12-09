@@ -6,11 +6,16 @@ use super::cache::{CacheStore, Cached};
 use super::clock::Clock;
 use super::context::MarketContext;
 use super::credentials::Credentials;
+use super::ctrader::{
+    CTraderPort, CTraderRetarget, CTraderSpotEvent, CTraderStreamRun, CTraderSubscription,
+};
 use super::diagnostics::Diagnostics;
 use super::http::{Answer, Error, Http, Pace, Request, Retry};
 use super::ledger::RequestLedger;
 use crate::catalog::registry::Registry;
+use crate::error::ProviderError;
 use degenview_market_core::lock::lock;
+use degenview_market_core::market::ctrader::CTraderCredentials;
 use degenview_market_core::market::oanda::OandaCredentials;
 use degenview_market_core::{DataSource, Kline};
 use serde_json::Value;
@@ -163,10 +168,12 @@ impl Clock for FixedClock {
 pub struct FakeCredentials {
     alpaca: Mutex<Option<(String, String)>>,
     oanda: Mutex<Option<OandaCredentials>>,
+    ctrader: Mutex<Option<CTraderCredentials>>,
     cmc: Mutex<Option<String>>,
     tiingo: Mutex<Option<String>>,
     alpaca_lookups: AtomicUsize,
     oanda_lookups: AtomicUsize,
+    ctrader_lookups: AtomicUsize,
     cmc_lookups: AtomicUsize,
 }
 
@@ -177,6 +184,10 @@ impl FakeCredentials {
 
     pub fn save_oanda(&self, login: OandaCredentials) {
         *lock(&self.oanda) = Some(login);
+    }
+
+    pub fn save_ctrader(&self, login: CTraderCredentials) {
+        *lock(&self.ctrader) = Some(login);
     }
 
     pub fn save_tiingo(&self, token: &str) {
@@ -195,6 +206,10 @@ impl FakeCredentials {
         self.oanda_lookups.load(Ordering::SeqCst)
     }
 
+    pub fn ctrader_lookups(&self) -> usize {
+        self.ctrader_lookups.load(Ordering::SeqCst)
+    }
+
     pub fn cmc_lookups(&self) -> usize {
         self.cmc_lookups.load(Ordering::SeqCst)
     }
@@ -211,6 +226,11 @@ impl Credentials for FakeCredentials {
         lock(&self.oanda).clone()
     }
 
+    fn ctrader(&self) -> Option<CTraderCredentials> {
+        self.ctrader_lookups.fetch_add(1, Ordering::SeqCst);
+        lock(&self.ctrader).clone()
+    }
+
     fn cmc(&self) -> Option<String> {
         self.cmc_lookups.fetch_add(1, Ordering::SeqCst);
         lock(&self.cmc).clone()
@@ -218,6 +238,109 @@ impl Credentials for FakeCredentials {
 
     fn tiingo(&self) -> Option<String> {
         lock(&self.tiingo).clone()
+    }
+}
+
+/// Recorded cTrader Open API RPC call.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CTraderSent {
+    pub login: CTraderCredentials,
+    pub payload_type: u32,
+    pub payload: Value,
+}
+
+type ReplyQueue = VecDeque<Result<(u32, Value), ProviderError>>;
+
+/// Fake cTrader Open API port answering queued replies per `payload_type` for offline tests.
+#[derive(Default)]
+pub struct FakeCTrader {
+    replies: Mutex<HashMap<u32, ReplyQueue>>,
+    sent: Mutex<Vec<CTraderSent>>,
+    test_reply: Mutex<Option<Result<u64, ProviderError>>>,
+    events: Mutex<Vec<CTraderSpotEvent>>,
+    streams: Mutex<Vec<Vec<CTraderSubscription>>>,
+}
+
+impl FakeCTrader {
+    /// Queues a response `(res_payload_type, res_payload)` for the next request of `req_type`.
+    pub fn on(&self, req_type: u32, res_type: u32, payload: Value) -> &Self {
+        lock(&self.replies)
+            .entry(req_type)
+            .or_default()
+            .push_back(Ok((res_type, payload)));
+        self
+    }
+
+    /// Queues an error for the next request of `req_type`.
+    pub fn fail(&self, req_type: u32, error: ProviderError) -> &Self {
+        lock(&self.replies)
+            .entry(req_type)
+            .or_default()
+            .push_back(Err(error));
+        self
+    }
+
+    pub fn set_test_connection(&self, reply: Result<u64, ProviderError>) -> &Self {
+        *lock(&self.test_reply) = Some(reply);
+        self
+    }
+
+    pub fn push_event(&self, event: CTraderSpotEvent) {
+        lock(&self.events).push(event);
+    }
+
+    pub fn sent(&self) -> Vec<CTraderSent> {
+        lock(&self.sent).clone()
+    }
+
+    pub fn streams(&self) -> Vec<Vec<CTraderSubscription>> {
+        lock(&self.streams).clone()
+    }
+}
+
+impl CTraderPort for FakeCTrader {
+    fn request(
+        &self,
+        login: &CTraderCredentials,
+        payload_type: u32,
+        payload: Value,
+    ) -> Result<(u32, Value), ProviderError> {
+        lock(&self.sent).push(CTraderSent {
+            login: login.clone(),
+            payload_type,
+            payload,
+        });
+        lock(&self.replies)
+            .get_mut(&payload_type)
+            .and_then(VecDeque::pop_front)
+            .unwrap_or_else(|| {
+                Err(ProviderError::malformed(
+                    DataSource::CTrader,
+                    format!("no fake cTrader reply queued for payloadType {payload_type}"),
+                ))
+            })
+    }
+
+    fn test_connection(&self, _login: &CTraderCredentials) -> Result<u64, ProviderError> {
+        lock(&self.test_reply).take().unwrap_or(Ok(12345678))
+    }
+
+    fn open_stream(
+        &self,
+        _login: &CTraderCredentials,
+        specs: Vec<CTraderSubscription>,
+    ) -> (CTraderStreamRun, CTraderRetarget) {
+        lock(&self.streams).push(specs.clone());
+        let events = std::mem::take(&mut *lock(&self.events));
+        let run: CTraderStreamRun = Box::new(move |shutdown, mut on_event| {
+            for event in events {
+                if shutdown.load(Ordering::Acquire) || !on_event(event) {
+                    break;
+                }
+            }
+        });
+        let retarget: CTraderRetarget = Arc::new(|_| true);
+        (run, retarget)
     }
 }
 
@@ -269,6 +392,7 @@ pub struct Rig {
     pub http: Arc<FakeHttp>,
     pub clock: Arc<FixedClock>,
     pub credentials: Arc<FakeCredentials>,
+    pub ctrader: Arc<FakeCTrader>,
     pub cache: Arc<MemoryCache>,
     pub archive: Arc<MemoryArchive>,
     pub ledger: Arc<MemoryLedger>,
@@ -284,6 +408,7 @@ impl Default for Rig {
             cache: Arc::new(MemoryCache::new(Arc::clone(&clock))),
             clock,
             credentials: Arc::default(),
+            ctrader: Arc::default(),
             archive: Arc::default(),
             ledger: Arc::default(),
             diagnostics: Arc::default(),
@@ -305,6 +430,7 @@ impl Rig {
             http: self.http.clone(),
             clock: self.clock.clone(),
             credentials: self.credentials.clone(),
+            ctrader: self.ctrader.clone(),
             cache: self.cache.clone(),
             archive: self.archive.clone(),
             ledger: self.ledger.clone(),

@@ -14,8 +14,8 @@ use crate::mcp::market::{
 };
 use crate::mcp::state::ClientIdentity;
 use crate::mcp::tools::{
-    Caller, DegenViewMcp, McpSource, alpaca_configured, failure, invalid, oanda_configured,
-    parse_id, unexpected,
+    Caller, DegenViewMcp, McpSource, alpaca_configured, ctrader_configured, failure, invalid,
+    oanda_configured, parse_id, unexpected,
 };
 use crate::model::mcp::Permission;
 use crate::model::watchlist::WatchlistInstrument;
@@ -452,6 +452,7 @@ fn search_all(
     query: &str,
     alpaca_ready: bool,
     oanda_ready: bool,
+    ctrader_ready: bool,
 ) -> Vec<(
     McpSource,
     Result<Vec<degenview_market::venue::search::SearchResult>, String>,
@@ -475,6 +476,15 @@ fn search_all(
                             source,
                             Err("Oanda needs API credentials: add them in DegenView Settings > Oanda"
                                 .to_owned()),
+                        );
+                    }
+                    if data == DataSource::CTrader && !ctrader_ready {
+                        return (
+                            source,
+                            Err(
+                                "cTrader needs API credentials: add them in DegenView Settings > cTrader"
+                                    .to_owned(),
+                            ),
                         );
                     }
                     // MCP reports each source's failure as text, next to its own.
@@ -542,12 +552,20 @@ impl DegenViewMcp {
         };
         let alpaca_ready = !sources.contains(&McpSource::Alpaca) || alpaca_configured().await;
         let oanda_ready = !sources.contains(&McpSource::Oanda) || oanda_configured().await;
+        let ctrader_ready = !sources.contains(&McpSource::Ctrader) || ctrader_configured().await;
         let search = self.shared.market_search();
         let worker = {
             let (query, sources) = (query.clone(), sources.clone());
             tokio::task::spawn_blocking(move || {
                 let _permit = permit;
-                search_all(&search, &sources, &query, alpaca_ready, oanda_ready)
+                search_all(
+                    &search,
+                    &sources,
+                    &query,
+                    alpaca_ready,
+                    oanda_ready,
+                    ctrader_ready,
+                )
             })
         };
         let outcomes = match tokio::time::timeout(SEARCH_DEADLINE, worker).await {
@@ -656,6 +674,11 @@ impl DegenViewMcp {
         if source == DataSource::Oanda && !oanda_configured().await {
             return Err(failure(&McpError::Unsupported(
                 "Oanda needs API credentials: add them in DegenView Settings > Oanda".into(),
+            )));
+        }
+        if source == DataSource::CTrader && !ctrader_configured().await {
+            return Err(failure(&McpError::Unsupported(
+                "cTrader needs API credentials: add them in DegenView Settings > cTrader".into(),
             )));
         }
         let Some(permit) = self.shared.try_candle_job() else {

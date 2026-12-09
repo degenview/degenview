@@ -2,7 +2,7 @@
 //! it. The ticker carries the last trade plus the 24h open and volume, which is all a row needs.
 
 use crate::service::net::ws;
-use degenview_market::venue::streams::{QuoteStream, StreamTick};
+use degenview_market::venue::streams::{QuoteStream, QuoteStreamRetarget, StreamTick};
 use degenview_market_core::VenueSymbol;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -13,6 +13,7 @@ pub struct QuoteSocket {
     shutdown: Arc<AtomicBool>,
     products: Vec<VenueSymbol>,
     changes: Arc<ws::Changes>,
+    custom_retarget: Option<QuoteStreamRetarget>,
 }
 
 impl QuoteSocket {
@@ -22,11 +23,34 @@ impl QuoteSocket {
         products: Vec<VenueSymbol>,
         sender: Sender<StreamTick>,
     ) -> Self {
-        let (session, parse) = stream.open(&products);
         let finish = stream.finisher();
         let shutdown = Arc::new(AtomicBool::new(false));
         let thread_shutdown = Arc::clone(&shutdown);
         let changes = Arc::new(ws::Changes::default());
+
+        if let Some(custom) = stream.custom(&products) {
+            let retarget = custom.retarget;
+            let run = custom.run;
+            std::thread::spawn(move || {
+                run(
+                    &thread_shutdown,
+                    Box::new(move |mut tick| {
+                        if let Some(finish) = &finish {
+                            finish(&mut tick);
+                        }
+                        sender.send(tick).is_ok()
+                    }),
+                );
+            });
+            return Self {
+                shutdown,
+                products,
+                changes,
+                custom_retarget: Some(retarget),
+            };
+        }
+
+        let (session, parse) = stream.open(&products);
         let thread_changes = Arc::clone(&changes);
         let in_place = stream.change(&products, &products).is_some();
         std::thread::spawn(move || {
@@ -48,11 +72,19 @@ impl QuoteSocket {
             shutdown,
             products,
             changes,
+            custom_retarget: None,
         }
     }
 
     /// Moves the open socket to `products`; `false` for a venue that has to open another.
     pub fn retarget(&mut self, stream: &dyn QuoteStream, products: &[VenueSymbol]) -> bool {
+        if let Some(retarget) = &self.custom_retarget {
+            if !retarget(products) {
+                return false;
+            }
+            self.products = products.to_vec();
+            return true;
+        }
         let Some(messages) = stream.change(&self.products, products) else {
             return false;
         };

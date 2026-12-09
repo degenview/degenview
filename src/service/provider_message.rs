@@ -43,6 +43,10 @@ pub fn message(error: &ProviderError) -> String {
             DataSource::Oanda => {
                 tr!("Oanda refused your access token. Check it in Settings").to_owned()
             }
+            DataSource::CTrader => {
+                tr!("cTrader refused your credentials or access token. Check them in Settings")
+                    .to_owned()
+            }
             _ => tr!(
                 "{provider} refused your API key. Check it in Settings",
                 provider = provider
@@ -61,6 +65,10 @@ pub fn message(error: &ProviderError) -> String {
             }
             DataSource::Oanda => {
                 tr!("Set up your Oanda account in Settings before using Oanda charts.").to_owned()
+            }
+            DataSource::CTrader => {
+                tr!("Set up your cTrader account in Settings before using cTrader charts.")
+                    .to_owned()
             }
             DataSource::Tiingo => {
                 tr!("Set up your Tiingo API key in Settings before using Tiingo charts.").to_owned()
@@ -130,6 +138,9 @@ pub fn quote_message(error: &ProviderError) -> String {
         }
         (ErrorKind::MissingKey, DataSource::Oanda) => {
             tr!("Add your Oanda credentials in Settings to see Oanda quotes").to_owned()
+        }
+        (ErrorKind::MissingKey, DataSource::CTrader) => {
+            tr!("Add your cTrader credentials in Settings to see cTrader quotes").to_owned()
         }
         (ErrorKind::MissingKey, DataSource::Tiingo) => {
             tr!("Add your Tiingo API key in Settings to see Tiingo quotes").to_owned()
