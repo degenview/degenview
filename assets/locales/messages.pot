@@ -3877,6 +3877,7 @@ msgstr ""
 msgid "Color"
 msgstr ""
 
+#: src/ui/chart/settings/indicators.rs
 #: src/ui/chart/settings/style.rs
 msgid "Color based on previous close"
 msgstr ""
@@ -3893,6 +3894,12 @@ msgstr ""
 #: src/ui/drawing/properties/forecast_pages.rs
 #: src/ui/drawing/properties/levels.rs
 msgid "Colors"
+msgstr ""
+
+#: src/ui/chart/settings/indicators.rs
+msgid ""
+"Colors a bar's volume by its close against the previous close, not against its"
+" own open."
 msgstr ""
 
 #: src/model/editor_theme/roles.rs
@@ -6967,6 +6974,10 @@ msgstr ""
 msgid "Falling columns."
 msgstr ""
 
+#: src/ui/chart/settings/indicators.rs
+msgid "Falling volume"
+msgstr ""
+
 #: src/model/alert/draft/mod.rs
 msgid "Falls"
 msgstr ""
@@ -7486,10 +7497,12 @@ msgstr ""
 msgid "Follows the app"
 msgstr ""
 
+#: src/ui/chart/settings/indicators.rs
 #: src/ui/chart/settings/style.rs
 msgid "Follows the bearish colour until set."
 msgstr ""
 
+#: src/ui/chart/settings/indicators.rs
 #: src/ui/chart/settings/style.rs
 msgid "Follows the bullish colour until set."
 msgstr ""
@@ -8865,6 +8878,12 @@ msgstr ""
 
 #: src/ui/fundamentals/labels.rs
 msgid "Inventory"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+#: src/ui/chart/scale_menu.rs
+#: src/ui/chart/settings/appearance.rs
+msgid "Invert scale"
 msgstr ""
 
 #: src/pine_studio/drawer/intro.rs
@@ -13602,6 +13621,10 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/chart/settings/appearance.rs
+msgid "Prices grow downward instead of upward."
+msgstr ""
+
 #: src/ui/portfolio/empty.rs
 msgid "Prices stream in for every asset you hold."
 msgstr ""
@@ -15057,6 +15080,10 @@ msgstr ""
 
 #: src/ui/chart/settings/style.rs
 msgid "Rising columns."
+msgstr ""
+
+#: src/ui/chart/settings/indicators.rs
+msgid "Rising volume"
 msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs

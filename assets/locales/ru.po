@@ -24756,6 +24756,21 @@ msgstr "Сколько истории обрабатывает скрипт"
 msgid "loading older bars…"
 msgstr "загрузка более ранних баров…"
 
+msgid "Rising volume"
+msgstr "Растущий объём"
+
+msgid "Falling volume"
+msgstr "Падающий объём"
+
+msgid "Invert scale"
+msgstr "Перевернуть шкалу"
+
+msgid "Prices grow downward instead of upward."
+msgstr "Цены растут вниз, а не вверх."
+
+msgid "Colors a bar's volume by its close against the previous close, not against its own open."
+msgstr "Красит объём бара по его закрытию относительно предыдущего закрытия, а не относительно его собственного открытия."
+
 #: src/ui/settings/appearance.rs
 msgid "Daily change"
 msgstr "Дневное изменение"

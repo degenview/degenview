@@ -51,6 +51,7 @@ fn persisted_session_round_trips() {
                 source: DataSource::Binance,
                 log_scale: false,
                 scale_mode: None,
+                scale_inverted: false,
                 y_zoom: 1.0,
                 indicators: crate::model::IndicatorConfig::default(),
                 appearance: crate::model::ChartAppearance::default(),

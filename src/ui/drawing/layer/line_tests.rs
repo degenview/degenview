@@ -583,6 +583,20 @@ fn the_screen_cache_notices_a_live_bar_changing() {
     assert!(before != after, "a regression must be fitted again");
 }
 
+#[test]
+fn the_screen_cache_notices_the_scale_turned_over() {
+    let data = rising();
+    let upright = scale(false);
+    let inverted = PriceScale {
+        inverted: true,
+        ..scale(false)
+    };
+    assert!(
+        projection(&data, &upright).key() != projection(&data, &inverted).key(),
+        "an inverted scale moves every shape, so the shapes must be projected again"
+    );
+}
+
 // MARK: Editing
 
 fn edit_with(

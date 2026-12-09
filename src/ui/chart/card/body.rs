@@ -38,7 +38,7 @@ pub(super) struct OverlayResults {
     pub paper: (Vec<PaperOverlayAction>, Option<MarkerMenu>),
     pub live: Vec<crate::ui::broker::chart_trading::BrokerOverlayAction>,
     pub navigation: Option<buttons::NavAction>,
-    pub scale_mode: Option<PriceScaleMode>,
+    pub scale_pick: Option<ScalePick>,
     pub session: Option<SessionMode>,
     pub events: events::PointerOutcome,
 }
@@ -360,6 +360,7 @@ impl ChartCard {
                 .as_ref()
                 .map_or_else(|| plot.height(), |view| view.scale.height),
             logarithmic: view.as_ref().is_some_and(|view| view.scale.logarithmic),
+            inverted: view.as_ref().is_some_and(|view| view.scale.inverted),
             // Dragging over bars for the logs pane is not a pan.
             drawing_claims: moving
                 || on_marker
@@ -389,7 +390,7 @@ impl ChartCard {
             paper,
             live,
             navigation,
-            scale_mode,
+            scale_pick,
             session,
             events,
         } = results;
@@ -415,8 +416,8 @@ impl ChartCard {
         if let Some(action) = navigation {
             self.apply_navigation(action, bars);
         }
-        if scale_mode.is_some() {
-            self.scale_request = scale_mode;
+        if scale_pick.is_some() {
+            self.scale_request = scale_pick;
         }
         if session.is_some() {
             self.session_request = session;
@@ -608,6 +609,7 @@ impl ChartCard {
             line,
             chart_type,
             scale_mode,
+            scale_inverted: self.scale_inverted,
             candles,
             bars,
             constructed: constructed.as_deref(),
@@ -687,7 +689,7 @@ impl ChartCard {
             paper: (Vec::new(), None),
             live: Vec::new(),
             navigation: None,
-            scale_mode: None,
+            scale_pick: None,
             session: None,
             overlay_action: None,
             on_overlay_card: false,
@@ -719,7 +721,7 @@ impl ChartCard {
             paper,
             live,
             navigation,
-            scale_mode,
+            scale_pick,
             session,
             overlay_action,
             on_overlay_card,
@@ -749,7 +751,7 @@ impl ChartCard {
                 paper,
                 live,
                 navigation,
-                scale_mode,
+                scale_pick,
                 session,
                 events,
             },

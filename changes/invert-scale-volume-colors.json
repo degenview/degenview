@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "A chart's price scale can be inverted so prices grow downward (Alt+I, the price-axis menu or Settings ▸ Appearance), and the volume bars can have their own rising and falling colours.",
+      "de": "Die Preisskala eines Charts lässt sich umkehren, sodass die Preise nach unten wachsen (Alt+I, das Preisachsen-Menü oder Einstellungen ▸ Erscheinungsbild), und die Volumenbalken können eigene Farben für steigend und fallend erhalten.",
+      "es": "La escala de precios de un gráfico se puede invertir para que los precios crezcan hacia abajo (Alt+I, el menú del eje de precios o Ajustes ▸ Apariencia), y las barras de volumen pueden tener sus propios colores alcista y bajista.",
+      "ru": "Шкалу цен графика можно перевернуть, чтобы цены росли вниз (Alt+I, меню шкалы цен или Настройки ▸ Вид), а столбцам объёма можно задать собственные цвета роста и падения.",
+      "zh": "图表的价格刻度可以反转，使价格向下增长（Alt+I、价格轴菜单或设置 ▸ 外观），成交量柱也可以设置各自的上涨和下跌颜色。",
+      "hi": "चार्ट के कीमत स्केल को उलटा किया जा सकता है ताकि कीमतें नीचे की ओर बढ़ें (Alt+I, कीमत अक्ष का मेनू या सेटिंग्स ▸ दिखावट), और वॉल्यूम बार के अपने बढ़त और गिरावट के रंग रखे जा सकते हैं।"
+    }
+  }
+]
