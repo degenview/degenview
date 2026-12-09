@@ -301,8 +301,8 @@ pub(in crate::ui) fn color_control(
 }
 
 /// A row under a card's text for a colour that follows `default` until one is picked: a hairline
-/// across, the name where the card's own words start, the box at the right edge under the card's
-/// switch and "Reset" beside it once a colour is picked. For [`card::card_below`].
+/// across, the name where the card's own words start, "Reset" at the right edge under the card's
+/// switch (greyed while the colour is the default) and the box left of it. For [`card::card_below`].
 pub(in crate::ui) fn color_sub_row(
     ui: &mut Ui,
     title: &str,
@@ -316,10 +316,12 @@ pub(in crate::ui) fn color_sub_row(
         ui.add_space(BADGE_AND_GAP);
         ui.label(kit::text(title, 11.5, kit::REGULAR, theme::text_primary()));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            color_well_of(ui, title, slot, default);
-            if slot.is_some() && kit::push_button(ui, None, tr!("Reset"), true).clicked() {
+            // Always there, greyed while the colour follows the card's: the box stays where it
+            // is when one is picked.
+            if kit::push_button(ui, None, tr!("Reset"), slot.is_some()).clicked() {
                 *slot = None;
             }
+            color_well_of(ui, title, slot, default);
         });
     });
 }
