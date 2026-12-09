@@ -65,8 +65,9 @@ pub struct GetPineScriptParams {
     /// A `script_id` from `degenview_list_pine_scripts`.
     #[schemars(length(min = 1, max = 64))]
     pub script_id: String,
-    /// `saved` or `draft`. Asking for a draft that does not exist is an error, never the saved text.
-    pub version: McpScriptVersion,
+    /// `saved` (default) or `draft`. Asking for a draft that does not exist is an error, never the
+    /// saved text.
+    pub version: Option<McpScriptVersion>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -250,7 +251,7 @@ impl DegenViewMcp {
         Parameters(params): Parameters<GetPineScriptParams>,
     ) -> Result<Json<PineScriptSource>, CallToolResult> {
         let id = clean_script_id(&params.script_id)?;
-        let version = params.version.version();
+        let version = params.version.map_or(Version::Saved, McpScriptVersion::version);
         self.pine_job(&client, Permission::PineScriptsRead, move |store| {
             pine::get_script(store, &id, version)
         })

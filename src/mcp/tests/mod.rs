@@ -2465,6 +2465,15 @@ fn pine_scripts_can_be_listed_read_compiled_and_their_inputs_read() {
     );
     assert_eq!(source["structuredContent"]["source"], GOOD_SCRIPT);
     assert_eq!(source["structuredContent"]["version"], "saved");
+    // `version` is optional and defaults to the saved text, as for compile and inputs: a client that
+    // names only the script_id it was given must not be refused.
+    let defaulted = call(
+        &url,
+        "tok",
+        "degenview_get_pine_script",
+        json!({"script_id": id}),
+    );
+    assert_eq!(defaulted["structuredContent"], source["structuredContent"]);
     assert_eq!(
         source["structuredContent"]["source_hash"]
             .as_str()
@@ -2594,7 +2603,6 @@ fn bad_pine_arguments_are_refused_and_paths_cannot_be_reached() {
     let url = harness.url();
     let id = seed_script(&harness, "Good", GOOD_SCRIPT);
     let cases = [
-        ("degenview_get_pine_script", json!({"script_id": id})),
         (
             "degenview_get_pine_script",
             json!({"script_id": id, "version": "latest"}),
