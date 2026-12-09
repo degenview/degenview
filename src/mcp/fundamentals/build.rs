@@ -180,6 +180,18 @@ fn section<T>(judged: Judged, data: impl FnOnce() -> Option<T>) -> SectionOut<T>
     }
 }
 
+/// A figure without the noise of floating-point arithmetic (a quarter derived as a year less nine
+/// months comes out as `2.1000000000000005`): rounded to nine decimals. Whole-unit money, far
+/// beyond where nine decimals mean anything, is left as it is.
+pub(super) fn tidy(value: f64) -> f64 {
+    const SCALE: f64 = 1e9;
+    if value.is_finite() && value.abs() < 1e6 {
+        (value * SCALE).round() / SCALE
+    } else {
+        value
+    }
+}
+
 fn day(day: Day) -> String {
     day.to_string()
 }
@@ -188,7 +200,7 @@ fn latest_figure(metric: MetricId, observation: &Observation) -> LatestFigure {
     LatestFigure {
         metric: metric_name(metric),
         unit: unit(metric.unit()),
-        value: observation.value(),
+        value: tidy(observation.value()),
         period_end: day(observation.end),
         fiscal_year: observation.fiscal_year,
         fiscal_part: observation.fiscal_part,
@@ -244,12 +256,12 @@ fn statement(
             values: row
                 .cells
                 .iter()
-                .map(|cell| cell.as_ref().map(|cell| cell.observation.value()))
+                .map(|cell| cell.as_ref().map(|cell| tidy(cell.observation.value())))
                 .collect(),
             growth: row
                 .cells
                 .iter()
-                .map(|cell| cell.as_ref().and_then(|cell| cell.growth))
+                .map(|cell| cell.as_ref().and_then(|cell| cell.growth.map(tidy)))
                 .collect(),
             derived_columns: row
                 .cells
@@ -284,6 +296,7 @@ fn earnings(
                 period
                     .and_then(|end| series.get(&end))
                     .and_then(|observation| as_released(&release, observation))
+                    .map(tidy)
             };
             let filing = release.report.as_ref().or(release.announcement.as_ref());
             ReleaseOut {
@@ -310,7 +323,7 @@ fn dividend(dividend: &Dividend) -> DividendOut {
             character,
         } => (
             DividendKind::Cash,
-            Some(*amount),
+            Some(tidy(*amount)),
             currency.clone(),
             *special,
             Some(match character {
@@ -357,14 +370,14 @@ fn dividends(actions: &CorporateActions, today: Day, request: &Request) -> Divid
     let summary = actions.dividend_summary(today);
     DividendsData {
         summary: DividendSummaryOut {
-            paid_last_year: summary.last_year,
+            paid_last_year: tidy(summary.last_year),
             frequency: summary.frequency.map(|frequency| match frequency {
                 Frequency::Monthly => DividendFrequency::Monthly,
                 Frequency::Quarterly => DividendFrequency::Quarterly,
                 Frequency::SemiAnnual => DividendFrequency::SemiAnnual,
                 Frequency::Annual => DividendFrequency::Annual,
             }),
-            growth: summary.growth,
+            growth: summary.growth.map(tidy),
             next: summary.next.as_ref().map(dividend),
         },
         dividends: actions

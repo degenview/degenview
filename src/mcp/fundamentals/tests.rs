@@ -455,3 +455,15 @@ fn earnings_whose_figures_failed_keep_the_dates_and_say_why() {
     assert!(earnings.note.unwrap().contains("SEC EDGAR"));
     assert_eq!(result.pending, 0);
 }
+
+#[test]
+fn floating_point_noise_is_rounded_off_the_figures() {
+    use super::build::tidy;
+    assert_eq!(tidy(2.100_000_000_000_000_5), 2.1);
+    assert_eq!(tidy(4.639_999_999_999_999), 4.64);
+    assert_eq!(tidy(0.206_521_739_130_434_84), 0.206_521_739);
+    // Whole-unit money and what is not a number are left alone.
+    assert_eq!(tidy(478_834_000_000.0), 478_834_000_000.0);
+    assert!(tidy(f64::NAN).is_nan());
+    assert_eq!(tidy(-0.000_000_000_4), 0.0);
+}
