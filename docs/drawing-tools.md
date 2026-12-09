@@ -256,12 +256,19 @@ of the plot also pans while it sets the second point; here the draft's drag does
 
 A middle click removes the drawing under the pointer, with any tool held and with the Eraser; on a
 drawing that is part of the selection it removes the whole selection, by the same rule as Delete
-(one undo step, locked ones are asked about). A locked drawing is not a target, and neither is the
+(saved drawings come back with one undo step; a Ruler is a measurement and undo does not bring it
+back; locked ones are asked about). A locked drawing is not a target, and neither is the
 inside of a filled shape: only its lines, handles and the surfaces that are the drawing itself (text
 boxes, tables, measurers). Under Demonstration nothing is removed. Read from TradingView's code and
 probed on its web chart (2026-12-09): the single, selected, locked and filled cases. **Different
-here:** there a selection holding a locked drawing is left whole, without a question; and its middle
-click also removes indicators, which this one does not.
+here:** there a selection holding a locked drawing is left whole, without a question.
+
+A middle click no drawing is under takes off the indicator under it, built-in or script, on the
+price chart or in its own pane (one undo step). `ui/chart/card/indicator_hit.rs` runs each
+indicator's own painter once more into a painter that shows nothing and tests the shapes: lines,
+marks, labels and plot columns are targets; backgrounds, fills, box and band interiors and tables
+are not. **Different here:** TradingView's middle click also removes a compared market, which this
+one leaves.
 
 Selection hit-tests the real geometry: strokes, arrow glyphs, curves, and the interior of filled
 shapes. A selected drawing's handles win over everything beneath them. Shift-click builds a

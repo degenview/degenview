@@ -346,18 +346,34 @@ impl PineLayer<'_> {
     /// `including_candles` is false: it recolours the real candles, so it has to be drawn after them.
     pub fn draw_visuals(&self, painter: &Painter, including_candles: bool) {
         self.draw_fills(painter);
-        self.draw_boxes(painter);
+        self.draw_boxes(painter, true);
         if including_candles {
             self.draw_candles(painter);
         }
         self.draw_plots(painter);
         self.draw_linefills(painter);
-        self.draw_polylines(painter);
+        self.draw_polylines(painter, true);
         self.draw_lines(painter);
         self.draw_horizontal_lines(painter);
         self.draw_markers(painter);
         self.draw_arrows(painter);
         self.draw_labels(painter);
+    }
+
+    /// What of the script a pointer can take hold of: its plots, lines and marks. Backgrounds,
+    /// fills and tables are left out.
+    pub fn draw_targets(&self, painter: &Painter) {
+        let painter = painter.with_clip_rect(self.plot);
+        self.draw_boxes(&painter, false);
+        self.draw_candles(&painter);
+        self.draw_plots(&painter);
+        self.draw_polylines(&painter, false);
+        self.draw_lines(&painter);
+        self.draw_horizontal_lines(&painter);
+        self.draw_markers(&painter);
+        self.draw_arrows(&painter);
+        self.draw_labels(&painter);
+        self.draw_strategy_trades(&painter);
     }
 
     // MARK: Background
@@ -864,14 +880,14 @@ impl PineLayer<'_> {
 
     // MARK: Drawings
 
-    pub fn draw_boxes(&self, painter: &Painter) {
+    pub fn draw_boxes(&self, painter: &Painter, filled: bool) {
         for item in self.pine.boxes.iter().filter(|b| b.is_complete()) {
             let anchored = Rect::from_two_pos(
                 self.point_bar(item.left, item.top),
                 self.point_bar(item.right, item.bottom),
             );
             let rect = extended_box(anchored, item.extend, self.plot, item.border_width as f32);
-            if let Some(fill) = item.background_color {
+            if filled && let Some(fill) = item.background_color {
                 painter.rect_filled(rect, 0.0, rgba(fill));
             }
             if let Some(border) = item.border_color
@@ -944,7 +960,7 @@ impl PineLayer<'_> {
 
     /// Segments (or a spline) through each polyline's points: filled when closed with a fill
     /// colour, stroked in its line colour.
-    pub fn draw_polylines(&self, painter: &Painter) {
+    pub fn draw_polylines(&self, painter: &Painter, filled: bool) {
         for polyline in self.pine.polylines.iter().filter(|p| p.points.len() > 1) {
             let locations: Vec<Pos2> = polyline
                 .points
@@ -952,7 +968,8 @@ impl PineLayer<'_> {
                 .map(|point| self.point_bar(point.index, point.price))
                 .collect();
             let mut path = polyline_points(&locations, polyline.curved, polyline.closed);
-            if polyline.closed
+            if filled
+                && polyline.closed
                 && let Some(fill) = polyline.fill_color
             {
                 let mut mesh = Mesh::default();
@@ -2083,7 +2100,7 @@ mod tests {
             "the line and its heads"
         );
         assert!(
-            shapes_drawn(|painter| layer.draw_boxes(painter)) >= 3,
+            shapes_drawn(|painter| layer.draw_boxes(painter, true)) >= 3,
             "fill, dashed border, text"
         );
         assert!(
@@ -2231,7 +2248,7 @@ mod tests {
                 force_overlay: false,
             });
             let layer = layer(&output, &candles, &x, &y);
-            let shapes = shapes_of(|painter| layer.draw_boxes(painter));
+            let shapes = shapes_of(|painter| layer.draw_boxes(painter, true));
             let fill = shapes
                 .iter()
                 .find_map(|shape| match shape {
@@ -2293,7 +2310,7 @@ mod tests {
         let layer = layer(&output, &candles, &x, &y);
         let ctx = egui::Context::default();
         let mut run = ctx.run_ui(egui::RawInput::default(), |ui| {
-            layer.draw_boxes(ui.painter())
+            layer.draw_boxes(ui.painter(), true)
         });
         run.textures_delta.clear();
         let text = run

@@ -123,3 +123,44 @@ fn a_middle_drag_removes_nothing() {
     rig.frame(vec![up]);
     assert_eq!(rig.ids(), [id]);
 }
+
+#[test]
+fn it_lands_where_the_button_came_up_though_the_pointer_has_moved_on_in_the_same_frame() {
+    let mut rig = Rig::new();
+    let id = rig.rect_with(0.0);
+    let on = rig.body(id);
+    let empty = pos2(900.0, 380.0);
+    rig.selected.clear();
+    rig.settle();
+
+    let click = |rig: &mut Rig, at: Pos2, then: Pos2| {
+        rig.move_to(at);
+        let down = rig.button(at, true, PointerButton::Middle);
+        rig.frame(vec![down]);
+        let up = rig.button(at, false, PointerButton::Middle);
+        rig.frame(vec![up, Event::PointerMoved(then)]);
+    };
+    click(&mut rig, empty, on);
+    assert_eq!(rig.ids(), [id], "empty chart was clicked");
+    click(&mut rig, on, on + vec2(0.0, 2.0));
+    assert!(rig.drawings.is_empty(), "the drawing was clicked");
+}
+
+#[test]
+fn a_left_and_a_right_click_land_where_the_button_came_up_too() {
+    let mut rig = Rig::new();
+    let id = rig.rect_with(0.0);
+    let on = rig.body(id);
+    let empty = pos2(900.0, 380.0);
+    for button in [PointerButton::Primary, PointerButton::Secondary] {
+        rig.selected.clear();
+        rig.settle();
+        rig.move_to(empty);
+        let down = rig.button(empty, true, button);
+        rig.frame(vec![down]);
+        let up = rig.button(empty, false, button);
+        rig.frame(vec![up, Event::PointerMoved(on)]);
+        assert!(rig.selected.is_empty(), "{button:?} on empty chart");
+        assert!(rig.layer.menu.is_none(), "{button:?} on empty chart");
+    }
+}

@@ -9,6 +9,7 @@ mod autosave;
 pub mod bar;
 mod button;
 mod card;
+pub mod click;
 pub mod color_picker;
 pub mod column_chart;
 mod confirm;

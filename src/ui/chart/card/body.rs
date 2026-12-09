@@ -12,6 +12,7 @@ use crate::model::chart::sync::TimeAxis;
 use crate::pine::time::bucket::seconds_of;
 use crate::service::provider_message;
 use crate::ui::chart::time_tag;
+use crate::ui::kit::click;
 use crate::ui::paper::chart_trading::{MarkerMenu, PaperOverlayAction};
 use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::cmc::LatestReading;
@@ -309,6 +310,12 @@ impl ChartCard {
                 );
             }
         }
+        let caps = self.cursor.caps();
+        self.indicator_click = (response.middle_clicked()
+            && (caps.edits_drawings || caps.erases)
+            && !(replay.selecting || held || picking || moving || drawing.middle_claimed))
+            .then(|| click::position(ui, response, egui::PointerButton::Middle))
+            .flatten();
         drawing.escape_consumed |=
             self.handle_zoom(ui, response, view.as_ref(), &regions, bars.len(), zooming);
         // A range being picked (replay start, Pine Logs) has the drag to itself: no stroke over the
@@ -692,6 +699,7 @@ impl ChartCard {
             scale_pick: None,
             session: None,
             overlay_action: None,
+            indicator_removal: None,
             on_overlay_card: false,
             events: Default::default(),
             markers_enabled,
@@ -724,12 +732,13 @@ impl ChartCard {
             scale_pick,
             session,
             overlay_action,
+            indicator_removal,
             on_overlay_card,
             events,
             legend,
             ..
         } = overlays;
-        pointer.overlay_action = overlay_action;
+        pointer.overlay_action = overlay_action.or(indicator_removal);
         pointer.on_overlay_card = on_overlay_card;
         self.apply_legend(ui.ctx(), legend, &mut pointer);
         self.layer = layer;
