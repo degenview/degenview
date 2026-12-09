@@ -369,6 +369,20 @@ asked for this; it was not observed on TradingView.
 The cursor menu on the strip's first tile has an Eraser that removes drawings by clicking or
 sweeping over them; see [Chart cursors](chart-cursors.md).
 
+## Shift on lines, channels and pitchforks
+
+Shift holds the second anchor of a trend line, ray, info line, extended line, trend angle, arrow,
+arrow marker, the three channels and the four pitchforks on a multiple of 45 degrees around the
+first (`snaps_angle`), while it is placed and while that end is dragged (`edit::shift_held`). Only
+the baseline is held: a channel's width handle and a pitchfork's third point are free
+(`baseline` hands `held` the first anchor only while the second is placed), and a regression
+trend is not held, as its angle comes from the bars between its ends. The held end goes through
+`keep_channel_width` like any other edit, so a channel keeps its width.
+
+Shift and a drag of a drawing's body hold it to the axis the pointer first travels along
+(`Edit::axis`, chosen after `MIN_DRAG` px and kept until Shift is let go). Not measured on
+TradingView.
+
 ## Measuring with Shift
 
 With the cursor in hand (Cross, Dot or Arrow), **Shift and a drag** on empty plot, or **Shift+click,

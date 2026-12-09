@@ -51,7 +51,7 @@ use crate::model::{
 };
 use crate::ui::chart::card::PriceScale;
 use degenview_market_core::{Kline, Timeframe};
-use edit::{BoxHandle, Part};
+use edit::{Axis, BoxHandle, Constraint, Part};
 use eframe::egui::{self, Color32, CursorIcon, Painter, PointerButton, Pos2, Rect, Response};
 use shape::Screen;
 use std::collections::{HashMap, HashSet};
@@ -577,6 +577,8 @@ struct Edit {
     currents: Vec<Drawing>,
     part: Part,
     press: Pos2,
+    /// The axis a Shift-drag of the whole drawing is held to, once the pointer has chosen one.
+    axis: Option<Axis>,
 }
 
 enum Gesture {
@@ -660,6 +662,38 @@ fn hit_legacy(drawing: &Drawing, pointer: Pos2, proj: &Projection) -> Option<Par
 
 // MARK: Gestures
 
+/// The tools whose second anchor Shift holds on a multiple of 45 degrees around the first: the
+/// lines and the baseline of a channel or pitchfork. A regression trend is fitted to the bars
+/// between its ends, so its angle is not the user's to set.
+pub(super) fn snaps_angle(tool: Tool) -> bool {
+    matches!(
+        tool,
+        Tool::TrendLine
+            | Tool::Ray
+            | Tool::InfoLine
+            | Tool::ExtendedLine
+            | Tool::TrendAngle
+            | Tool::Arrow
+            | Tool::ArrowMarker
+            | Tool::ParallelChannel
+            | Tool::FlatChannel
+            | Tool::DisjointChannel
+            | Tool::Pitchfork
+            | Tool::SchiffPitchfork
+            | Tool::ModifiedSchiffPitchfork
+            | Tool::InsidePitchfork
+    )
+}
+
+/// The point [`held`] measures from: the first anchor, while the second is being placed. Later
+/// anchors (a channel's width, a pitchfork's third point) are free.
+fn baseline(placed: &[Anchor], proj: &Projection) -> Option<Pos2> {
+    match placed {
+        [first] => Some(proj.point(*first)),
+        _ => None,
+    }
+}
+
 /// Where a second anchor is held to keep a shape: a box under Shift square, a line under Shift on
 /// a multiple of 45 degrees. `None` where the pointer is free.
 fn held(tool: Tool, first: Option<Pos2>, pointer: Pos2, shift: bool) -> Option<Pos2> {
@@ -680,21 +714,7 @@ fn held(tool: Tool, first: Option<Pos2>, pointer: Pos2, shift: bool) -> Option<P
         Tool::Rectangle | Tool::Ellipse | Tool::FibCircles => {
             Some(geo::constrained_corner(first, pointer, true))
         }
-        Tool::TrendLine
-        | Tool::Ray
-        | Tool::InfoLine
-        | Tool::ExtendedLine
-        | Tool::TrendAngle
-        | Tool::Arrow
-        | Tool::ArrowMarker
-        | Tool::ParallelChannel
-        | Tool::FlatChannel
-        | Tool::DisjointChannel
-        | Tool::Pitchfork
-        | Tool::SchiffPitchfork
-        | Tool::ModifiedSchiffPitchfork
-        | Tool::InsidePitchfork
-        | Tool::RegressionTrend => Some(geo::snap_angle(first, pointer)),
+        tool if snaps_angle(tool) => Some(geo::snap_angle(first, pointer)),
         _ => None,
     }
 }
@@ -991,7 +1011,7 @@ impl DrawingLayer {
             && !draft.dragging
             && let Some(point) = pointer.filter(|point| plot.contains(*point))
         {
-            let first = draft.placed.first().map(|anchor| proj.point(*anchor));
+            let first = baseline(&draft.placed, proj);
             let point = constrained(draft.tool, first, point, modifiers.shift, proj);
             draft.rubber = Self::anchor_for(draft.tool, point, modifiers, frame, proj);
         }
@@ -1159,6 +1179,7 @@ impl DrawingLayer {
                     originals,
                     part: hit.part,
                     press,
+                    axis: None,
                 }));
             }
             return;
@@ -1196,7 +1217,6 @@ impl DrawingLayer {
         }
     }
 
-    #[allow(clippy::collapsible_if)]
     fn continue_drag(
         &mut self,
         pointer: Pos2,
@@ -1210,18 +1230,24 @@ impl DrawingLayer {
                     Part::Body => proj.anchor(pointer),
                     _ => Self::anchor_for(Tool::Cursor, pointer, modifiers, frame, proj),
                 };
+                // Shift on a drawing dragged whole holds it to the axis the pointer first
+                // travels along, until Shift is let go.
+                edit.axis = match (modifiers.shift && edit.part == Part::Body, edit.axis) {
+                    (false, _) => None,
+                    (true, held @ Some(_)) => held,
+                    (true, None) => (pointer.distance(edit.press) >= MIN_DRAG)
+                        .then(|| Axis::dominant(pointer - edit.press)),
+                };
+                let constraint = Constraint {
+                    shift: modifiers.shift,
+                    axis: edit.axis,
+                };
                 edit.currents = edit
                     .originals
                     .iter()
                     .map(|original| {
                         let edited = edit::edited(
-                            original,
-                            edit.part,
-                            edit.press,
-                            pointer,
-                            target,
-                            proj,
-                            modifiers.shift,
+                            original, edit.part, edit.press, pointer, target, proj, constraint,
                         );
                         // Shift holds a Gann square's ratio of price to time while a corner moves.
                         if modifiers.shift {
@@ -1231,36 +1257,6 @@ impl DrawingLayer {
                         }
                     })
                     .collect();
-                // Shift constrains anchor editing to 45° angles (like initial placement).
-                if modifiers.shift {
-                    if let Some(original) = edit.originals.first() {
-                        let first_anchor = match edit.part {
-                            Part::Anchor(i) if i < original.anchors().len() => {
-                                // Find another anchor to measure angle from.
-                                let other_idx = original
-                                    .anchors()
-                                    .iter()
-                                    .enumerate()
-                                    .find(|(j, _)| *j != i)
-                                    .map(|(j, _)| j);
-                                other_idx.map(|j| proj.point(original.anchors()[j]))
-                            }
-                            _ => None,
-                        };
-                        if let (Some(from), Some(tool)) = (first_anchor, original.tool()) {
-                            if let Some(shaped) = held(tool, Some(from), proj.point(target), true) {
-                                let constrained_anchor = proj.bar_anchor(shaped, MagnetMode::Off).0;
-                                for current in &mut edit.currents {
-                                    if let Part::Anchor(idx) = edit.part {
-                                        if let Some(anchor) = current.anchors_mut().get_mut(idx) {
-                                            **anchor = constrained_anchor;
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
             }
             Some(Gesture::Draft(draft)) if draft.dragging => {
                 let tool = draft.tool;
@@ -1276,7 +1272,7 @@ impl DrawingLayer {
                         draft.placed.push(anchor);
                     }
                 } else {
-                    let first = draft.placed.first().map(|anchor| proj.point(*anchor));
+                    let first = baseline(&draft.placed, proj);
                     let point = constrained(tool, first, pointer, modifiers.shift, proj);
                     draft.rubber = Self::anchor_for(tool, point, modifiers, frame, proj);
                 }
@@ -1316,7 +1312,7 @@ impl DrawingLayer {
                     self.commit_draft(draft, false, frame, proj);
                     return;
                 }
-                let first = draft.placed.first().map(|anchor| proj.point(*anchor));
+                let first = baseline(&draft.placed, proj);
                 let release = at.map(|point| {
                     let point = constrained(tool, first, point, modifiers.shift, proj);
                     Self::anchor_for(tool, point, modifiers, frame, proj)
@@ -1383,7 +1379,7 @@ impl DrawingLayer {
                     return;
                 }
             }
-            let first = draft.placed.first().map(|anchor| proj.point(*anchor));
+            let first = baseline(&draft.placed, proj);
             let point = constrained(tool, first, point, modifiers.shift, proj);
             draft
                 .placed

@@ -164,7 +164,7 @@ pub(super) fn edited(
     now: Pos2,
     target: Anchor,
     proj: &Projection,
-    shift: bool,
+    constraint: Constraint,
 ) -> Drawing {
     let delta = now - press;
     // A drawing moves by whole bars, stepping when the crosshair does.
@@ -174,14 +174,8 @@ pub(super) fn edited(
     );
     let mut result = original.clone();
     match part {
-        Part::Body if pinned(&result) => {
-            let delta = constrain_delta(delta, shift);
-            translate(&mut result, delta, proj);
-        }
-        Part::Body => {
-            let delta = constrain_delta(stepped, shift);
-            translate(&mut result, delta, proj);
-        }
+        Part::Body if pinned(&result) => translate(&mut result, constraint.lock(delta), proj),
+        Part::Body => translate(&mut result, constraint.lock(stepped), proj),
         // A pinned table has no anchor to set: its corner moves with the pointer instead.
         Part::Anchor(_) if pinned(&result) => translate(&mut result, delta, proj),
         Part::Anchor(index) => {
@@ -204,6 +198,7 @@ pub(super) fn edited(
                         super::constrained(Tool::GannSquareFixed, from, toward, false, proj);
                     proj.bar_anchor(corner, MagnetMode::Off).0
                 }
+                _ if constraint.shift => shift_held(original, index, now, proj).unwrap_or(target),
                 _ => target,
             };
             if let Some(anchor) = result.anchors_mut().into_iter().nth(index) {
@@ -538,16 +533,63 @@ pub(super) fn duplicate(drawing: &Drawing, id: u64, proj: &Projection) -> Drawin
     copy
 }
 
-/// Constrains `delta` to the dominant axis when `shift` is held: keeps only the larger
-/// of |dx| and |dy|, zeroing the other. This locks movement to horizontal or vertical.
-fn constrain_delta(delta: Vec2, shift: bool) -> Vec2 {
-    if shift {
-        if delta.x.abs() > delta.y.abs() {
-            vec2(delta.x, 0.0)
-        } else {
-            vec2(0.0, delta.y)
-        }
-    } else {
-        delta
+/// What Shift holds while a drawing is edited.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Constraint {
+    /// Shift is down.
+    pub shift: bool,
+    /// The axis a drawing dragged whole is held to.
+    pub axis: Option<Axis>,
+}
+
+impl Constraint {
+    #[cfg(test)]
+    pub(super) const NONE: Self = Self {
+        shift: false,
+        axis: None,
+    };
+
+    /// `delta`, with the held axis's other component dropped.
+    fn lock(self, delta: Vec2) -> Vec2 {
+        self.axis.map_or(delta, |axis| axis.lock(delta))
     }
+}
+
+/// An axis of the screen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Axis {
+    Horizontal,
+    Vertical,
+}
+
+impl Axis {
+    /// The axis `delta` travels further along, vertical when it is a tie.
+    pub(super) fn dominant(delta: Vec2) -> Self {
+        if delta.x.abs() > delta.y.abs() {
+            Self::Horizontal
+        } else {
+            Self::Vertical
+        }
+    }
+
+    fn lock(self, delta: Vec2) -> Vec2 {
+        match self {
+            Self::Horizontal => vec2(delta.x, 0.0),
+            Self::Vertical => vec2(0.0, delta.y),
+        }
+    }
+}
+
+/// Under Shift, where an end of a line-like drawing's baseline goes when it is dragged to `now`:
+/// held on a multiple of 45 degrees around its other end, as when it was placed. `None` for the
+/// anchors past the baseline (a channel's width, a pitchfork's third point), and for the tools
+/// Shift does not hold at an angle.
+fn shift_held(original: &Drawing, index: usize, now: Pos2, proj: &Projection) -> Option<Anchor> {
+    let tool = original.tool().filter(|tool| super::snaps_angle(*tool))?;
+    if index > 1 {
+        return None;
+    }
+    let from = proj.point(*original.anchors().get(1 - index)?);
+    let point = super::constrained(tool, Some(from), now, true, proj);
+    Some(proj.bar_anchor(point, MagnetMode::Off).0)
 }

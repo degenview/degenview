@@ -168,7 +168,7 @@ fn completing_a_drag_paints_the_committed_position_in_the_release_frame() {
             pos2(360.0, 240.0),
             anchor(0, 0.0),
             &proj,
-            false,
+            edit::Constraint::NONE,
         );
         let stored = vec![original.clone()];
         let mut frame = DrawingFrame::new(&stored, Tool::Cursor, None, 8);
@@ -178,6 +178,7 @@ fn completing_a_drag_paints_the_committed_position_in_the_release_frame() {
                 currents: vec![moved.clone()],
                 part: Part::Body,
                 press: pos2(300.0, 220.0),
+                axis: None,
             })),
             ..Default::default()
         };
@@ -222,7 +223,7 @@ fn dragging_a_body_uses_the_pointer_position_on_release() {
         to,
         anchor(0, 0.0),
         &rig.proj(),
-        false,
+        edit::Constraint::NONE,
     );
     assert_eq!(rig.drawings[0], expected);
     assert_eq!(rig.undo_steps, 1);
@@ -240,7 +241,7 @@ fn dragging_the_body_moves_every_anchor_and_keeps_the_id() {
         pos2(400.0, 200.0),
         anchor(0, 0.0),
         &proj,
-        false,
+        edit::Constraint::NONE,
     );
     assert_eq!(moved.tool(), Some(Tool::TrendLine), "still a trend line");
     assert_eq!(moved.id(), 7);
@@ -248,6 +249,128 @@ fn dragging_the_body_moves_every_anchor_and_keeps_the_id() {
     assert_eq!(a.time_ms, 120_000);
     assert_eq!(b.time_ms, 240_000);
     assert!((a.price - 90.0).abs() < 1e-3 && (b.price - 110.0).abs() < 1e-3);
+}
+
+#[test]
+fn shift_holds_a_dragged_trend_line_end_level_with_the_other() {
+    let data = candles();
+    let scale = scale(false);
+    let proj = projection(&data, &scale);
+    let original = trend_line(1, false);
+    // The line runs from bar 1 at 90 to bar 3 at 110. Its end is dragged far right, 20 px off
+    // level with the start (y 300): Shift holds it level, on the bar under the pointer.
+    let now = pos2(650.0, 280.0);
+    let shift = edit::Constraint {
+        shift: true,
+        axis: None,
+    };
+    let held = edit::edited(
+        &original,
+        Part::Anchor(1),
+        pos2(350.0, 100.0),
+        now,
+        proj.anchor(now),
+        &proj,
+        shift,
+    );
+    assert_eq!(held.anchors()[0], original.anchors()[0]);
+    assert!((held.anchors()[1].price - 90.0).abs() < 1e-3, "{held:?}");
+    assert_eq!(held.anchors()[1].time_ms, 360_000);
+    let free = edit::edited(
+        &original,
+        Part::Anchor(1),
+        pos2(350.0, 100.0),
+        now,
+        proj.anchor(now),
+        &proj,
+        edit::Constraint::NONE,
+    );
+    assert!(free.anchors()[1].price > 90.0, "without Shift it is free");
+}
+
+#[test]
+fn shift_holds_a_dragged_body_to_one_axis() {
+    let data = candles();
+    let scale = scale(false);
+    let proj = projection(&data, &scale);
+    let original = trend_line(1, false);
+    let (press, now) = (pos2(300.0, 200.0), pos2(400.0, 260.0));
+    let drag = |axis| {
+        edit::edited(
+            &original,
+            Part::Body,
+            press,
+            now,
+            proj.anchor(now),
+            &proj,
+            edit::Constraint { shift: true, axis },
+        )
+    };
+    let across = drag(Some(Axis::Horizontal));
+    assert_eq!(across.anchors()[0].time_ms, 120_000);
+    assert_eq!(across.anchors()[0].price, original.anchors()[0].price);
+    let up = drag(Some(Axis::Vertical));
+    assert_eq!(up.anchors()[0].time_ms, original.anchors()[0].time_ms);
+    assert!((up.anchors()[0].price - 84.0).abs() < 1e-3, "{up:?}");
+}
+
+#[test]
+fn the_axis_a_shift_drag_picks_stays_until_shift_is_let_go() {
+    let data = candles();
+    let scale = scale(false);
+    let proj = projection(&data, &scale);
+    let original = trend_line(1, false);
+    let stored = vec![original.clone()];
+    let frame = DrawingFrame::new(&stored, Tool::Cursor, None, 8);
+    let press = pos2(300.0, 200.0);
+    let mut layer = DrawingLayer {
+        gesture: Some(Gesture::Edit(Edit {
+            originals: vec![original.clone()],
+            currents: vec![original.clone()],
+            part: Part::Body,
+            press,
+            axis: None,
+        })),
+        ..Default::default()
+    };
+    let state = |layer: &DrawingLayer| match &layer.gesture {
+        Some(Gesture::Edit(edit)) => (edit.axis, edit.currents[0].clone()),
+        _ => panic!("the drag ended"),
+    };
+    // Within the drag threshold nothing is chosen yet.
+    layer.continue_drag(press + vec2(2.0, 1.0), Modifiers::SHIFT, &frame, &proj);
+    assert_eq!(state(&layer).0, None);
+    // Mostly across: horizontal.
+    layer.continue_drag(press + vec2(30.0, 10.0), Modifiers::SHIFT, &frame, &proj);
+    assert_eq!(state(&layer).0, Some(Axis::Horizontal));
+    // The pointer then goes further down than across: still horizontal, so the drawing does not
+    // jump to the vertical.
+    layer.continue_drag(press + vec2(120.0, 160.0), Modifiers::SHIFT, &frame, &proj);
+    let (axis, held) = state(&layer);
+    assert_eq!(axis, Some(Axis::Horizontal));
+    assert_eq!(held.anchors()[0].price, original.anchors()[0].price);
+    // Shift let go: the drawing follows the pointer freely, and a later Shift chooses again.
+    layer.continue_drag(press + vec2(120.0, 160.0), Modifiers::NONE, &frame, &proj);
+    let (axis, free) = state(&layer);
+    assert_eq!(axis, None);
+    assert_ne!(free.anchors()[0].price, original.anchors()[0].price);
+    layer.continue_drag(press + vec2(10.0, 90.0), Modifiers::SHIFT, &frame, &proj);
+    assert_eq!(state(&layer).0, Some(Axis::Vertical));
+}
+
+#[test]
+fn only_the_second_anchor_is_held_at_an_angle() {
+    let data = candles();
+    let scale = scale(false);
+    let proj = projection(&data, &scale);
+    let (a, b) = (anchor(0, 100.0), anchor(60_000, 100.0));
+    assert!(baseline(&[a], &proj).is_some());
+    // A channel's width or a pitchfork's third point is placed where the pointer is.
+    assert_eq!(baseline(&[a, b], &proj), None);
+    assert_eq!(baseline(&[], &proj), None);
+    assert!(snaps_angle(Tool::Pitchfork));
+    // A regression trend's angle is whatever the bars between its ends make it.
+    assert!(!snaps_angle(Tool::RegressionTrend));
 }
 
 #[test]
@@ -264,7 +387,7 @@ fn dragging_a_handle_moves_only_that_anchor() {
         pos2(550.0, 200.0),
         target,
         &proj,
-        false,
+        edit::Constraint::NONE,
     );
     let (before, after) = (original.anchors(), moved.anchors());
     assert_eq!(after[0], before[0]);
