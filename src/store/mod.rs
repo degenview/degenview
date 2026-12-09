@@ -15,6 +15,7 @@ pub mod alert;
 pub mod asset_store;
 pub mod candle_archive;
 pub mod chart;
+pub mod daily_change;
 mod deferred;
 pub mod drawing_favorites;
 pub mod drawing_template;

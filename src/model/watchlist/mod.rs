@@ -2,6 +2,7 @@
 //! Pure data and invariants — no persistence, no UI. `WatchlistStore` (Stage 6a)
 //! wraps these and decides how they are saved.
 
+pub mod daily_change;
 pub mod layout;
 pub mod quote;
 pub mod text;

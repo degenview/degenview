@@ -24762,3 +24762,15 @@ msgstr "Цены растут вниз, а не вверх."
 
 msgid "Colors a bar's volume by its close against the previous close, not against its own open."
 msgstr "Красит объём бара по его закрытию относительно предыдущего закрытия, а не относительно его собственного открытия."
+
+#: src/ui/settings/appearance.rs
+msgid "Daily change"
+msgstr "Дневное изменение"
+
+#: src/model/watchlist/daily_change.rs
+msgid "Since the previous close"
+msgstr "С предыдущего закрытия"
+
+#: src/ui/settings/appearance.rs
+msgid "What a crypto or forex market's change is measured from. TradingView measures it since the previous daily close: 00:00 UTC for crypto, 17:00 New York for forex."
+msgstr "От чего отсчитывается изменение криптовалютного или валютного рынка. TradingView считает его с предыдущего дневного закрытия: для криптовалют с 00:00 UTC, для форекса с 17:00 по Нью-Йорку."
