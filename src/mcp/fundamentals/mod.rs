@@ -150,7 +150,8 @@ pub struct LatestFigure {
     pub value: f64,
     pub period_end: String,
     pub fiscal_year: i32,
-    /// The quarter (1 to 4) of a period shorter than a year.
+    /// Set when the figure covers the twelve months ending with that quarter (1 to 4) rather than
+    /// a fiscal year; it is never one quarter's figure.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fiscal_part: Option<u8>,
     /// The day of the filing that stated it, and its form.
