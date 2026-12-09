@@ -224,7 +224,7 @@ fn lists_scripts_with_type_draft_and_compile_state_and_no_paths() {
         })
         .unwrap();
 
-    let listed = list_scripts(&mut store).unwrap();
+    let listed = list_scripts(&mut store, None).unwrap();
     assert_eq!(listed.total, 2);
     let by_name = |name: &str| listed.scripts.iter().find(|s| s.name == name).unwrap();
     assert_eq!(by_name("Strat").script_type, ScriptKind::Strategy);
@@ -236,6 +236,27 @@ fn lists_scripts_with_type_draft_and_compile_state_and_no_paths() {
         !json.contains(root.to_str().unwrap()),
         "paths must not leak: {json}"
     );
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_name_filter_finds_scripts_by_name_and_lists_the_exact_one_first() {
+    let (mut store, root) = temp_store("list-name");
+    let src = "//@version=6\nindicator(\"P\")\nplot(close)\n";
+    // Newest first is the store's order, so the exact name is made first to be listed last unsorted.
+    let variant = create(&mut store, "[fix] Ribbons V2", ScriptType::Indicator, src);
+    let exact = create(&mut store, "Ribbons", ScriptType::Indicator, src);
+    create(&mut store, "Other", ScriptType::Indicator, src);
+
+    // Case and surrounding space do not matter; `total` counts the matches only.
+    let listed = list_scripts(&mut store, Some("  rIbBoNs ")).unwrap();
+    assert_eq!(listed.total, 2);
+    assert_eq!(listed.scripts[0].script_id, exact.id);
+    assert_eq!(listed.scripts[1].script_id, variant.id);
+    // No match is an empty list, not an error; no filter lists all three.
+    let none = list_scripts(&mut store, Some("nothing like this")).unwrap();
+    assert_eq!((none.total, none.scripts.len()), (0, 0));
+    assert_eq!(list_scripts(&mut store, None).unwrap().total, 3);
     let _ = std::fs::remove_dir_all(root);
 }
 

@@ -2401,3 +2401,11 @@ disk behind the running app is overwritten instead of being sealed in.
 and Flatpak keyring, Windows Credential Manager outside CI, and the Settings banner in a real window. Tests use an in-memory keychain and
 check the logic and layout headlessly.
 
+### Finding a script by name
+
+Every Pine tool takes a `script_id`, never a name: names are not unique (a synced conflict copy keeps
+its name), so resolving one server-side would mean guessing. `degenview_list_pine_scripts` takes an
+optional `name`, a case-insensitive substring filter that lists exact matches first, so an agent
+given a script by name finds its `script_id` in one call and sees duplicates at once. A name that
+matches nothing is an empty list. A `script_id` that matches no script answers `NOT_FOUND` saying
+where ids come from.

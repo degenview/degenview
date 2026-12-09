@@ -2519,6 +2519,29 @@ fn pine_scripts_can_be_listed_read_compiled_and_their_inputs_read() {
     let url = harness.url();
     let id = seed_script(&harness, "Good", GOOD_SCRIPT);
 
+    // The name filter goes through the wire schema: a match, a miss, and an empty name refused.
+    let hit = call(
+        &url,
+        "tok",
+        "degenview_list_pine_scripts",
+        json!({"name": "goo"}),
+    );
+    assert_eq!(hit["structuredContent"]["total"], json!(1), "{hit}");
+    let miss = call(
+        &url,
+        "tok",
+        "degenview_list_pine_scripts",
+        json!({"name": "zzz"}),
+    );
+    assert_eq!(miss["structuredContent"]["total"], json!(0), "{miss}");
+    let empty = call(
+        &url,
+        "tok",
+        "degenview_list_pine_scripts",
+        json!({"name": "  "}),
+    );
+    assert_eq!(error_code(&empty), "INVALID_ARGUMENT", "{empty}");
+
     let listed = call(&url, "tok", "degenview_list_pine_scripts", json!({}));
     assert_eq!(listed["isError"], json!(false), "{listed}");
     let scripts = listed["structuredContent"]["scripts"].as_array().unwrap();
