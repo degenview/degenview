@@ -114,6 +114,7 @@ their own. What the map cannot do by itself, the code handles in these places:
 * **Pine.** `location.abovebar` / `belowbar` markers and labels stay on the same side of the *price*
   (so they swap sides on the screen); shape glyphs and label text are not mirrored
   (`PineLayer::inverted`, `off_candle`, `text_under`).
+* **Drawings.** Every drawing stores prices and goes through the same map, so they follow with no branch of their own. What a tool *sizes from the screen* has to know which way is up in price: a new long or short position puts its target a tenth of the plot away toward the profit (`sized_position`), which is down the screen on an inverted scale. A glyph (arrow marks, pins) is not turned over.
 * **Axis.** Tick labels read in the scale's own order, the corner menu and the price-axis menu carry an
   "Invert scale" row, and Settings ▸ Appearance has a switch.
 

@@ -493,6 +493,18 @@ fn a_new_position_is_sized_from_the_view() {
     assert!((short[1].price - 96.0).abs() < 1e-6 && (short[2].price - 102.0).abs() < 1e-6);
     // And it makes a drawing.
     assert!(Drawing::build(Tool::LongPosition, 1, &sized, DrawingStyle::default()).is_some());
+    // A long's target is still at the higher price when prices grow downward: on the screen it is
+    // below the entry, and the prices are the ones an upright scale gives.
+    let inverted = PriceScale {
+        inverted: true,
+        ..PriceScale::linear(80.0, 120.0, 0.0, 400.0)
+    };
+    let proj = projection(&data, &inverted);
+    let long = forecast_shapes::sized_position(Tool::LongPosition, at(2, 100.0), &proj).unwrap();
+    assert!((long[1].price - 104.0).abs() < 1e-6 && (long[2].price - 98.0).abs() < 1e-6);
+    assert!(proj.scale.y(long[1].price) > proj.scale.y(long[0].price));
+    let short = forecast_shapes::sized_position(Tool::ShortPosition, at(2, 100.0), &proj).unwrap();
+    assert!((short[1].price - 96.0).abs() < 1e-6 && (short[2].price - 102.0).abs() < 1e-6);
     assert!(forecast_shapes::sized_position(Tool::Rectangle, at(2, 100.0), &proj).is_none());
 }
 
