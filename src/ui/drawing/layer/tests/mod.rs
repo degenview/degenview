@@ -331,10 +331,17 @@ fn shift_drags_a_line_end_level_and_its_body_along_one_axis() {
     rig.settle();
     let before = rig.last().anchors().to_vec();
     let from = rig.body(rig.last().id());
-    shift_drag(
-        &mut rig,
-        &[from, from + vec2(40.0, 10.0), from + vec2(80.0, 110.0)],
+    rig.modifiers = Modifiers::SHIFT;
+    rig.move_to(from);
+    rig.press(from);
+    rig.move_to(from + vec2(40.0, 10.0));
+    rig.move_to(from + vec2(80.0, 110.0));
+    assert!(
+        rig.layer.is_measuring(),
+        "as on TradingView, the drag measures instead"
     );
+    rig.release(from + vec2(80.0, 110.0));
+    rig.modifiers = Modifiers::NONE;
     assert_eq!(rig.last().anchors(), before);
     // The same drag without Shift moves it across too.
     let mut rig = placed();
