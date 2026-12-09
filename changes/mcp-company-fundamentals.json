@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "AI apps connected through the MCP server can now read a US stock's company data: latest figures, income statement, balance sheet, cash flow, ratios, earnings releases, dividends, splits and SEC filings. It needs the same Markets permission as quotes.",
+      "de": "KI-Apps, die über den MCP-Server verbunden sind, können jetzt die Unternehmensdaten einer US-Aktie lesen: aktuelle Kennzahlen, Gewinn- und Verlustrechnung, Bilanz, Cashflow, Kennzahlenverhältnisse, Ergebnismeldungen, Dividenden, Aktiensplits und SEC-Meldungen. Dafür genügt dieselbe Markt-Berechtigung wie für Kurse.",
+      "es": "Las apps de IA conectadas mediante el servidor MCP ahora pueden leer los datos de una empresa de acciones de EE. UU.: cifras recientes, cuenta de resultados, balance, flujo de caja, ratios, resultados trimestrales, dividendos, splits y presentaciones ante la SEC. Basta el mismo permiso de Mercados que para las cotizaciones.",
+      "ru": "ИИ-приложения, подключённые через MCP-сервер, теперь могут читать данные о компании по акции США: последние показатели, отчёт о прибылях и убытках, баланс, движение денежных средств, коэффициенты, публикации результатов, дивиденды, сплиты и документы SEC. Достаточно того же разрешения «Рынки», что и для котировок.",
+      "zh": "通过 MCP 服务器连接的 AI 应用现在可以读取美股公司的数据：最新财务数据、利润表、资产负债表、现金流量表、财务比率、业绩发布、股息、拆股和 SEC 文件。只需与报价相同的“市场”权限。",
+      "hi": "MCP सर्वर से जुड़े AI ऐप अब किसी अमेरिकी शेयर की कंपनी का डेटा पढ़ सकते हैं: ताज़ा आँकड़े, आय विवरण, बैलेंस शीट, कैश फ़्लो, अनुपात, नतीजों की घोषणाएँ, लाभांश, स्प्लिट और SEC फ़ाइलिंग। इसके लिए कोट्स वाली ही बाज़ार अनुमति काफ़ी है।"
+    }
+  }
+]

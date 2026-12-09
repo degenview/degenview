@@ -10,6 +10,7 @@
 use crate::mcp::audit::{AuditGuard, outcome_of};
 use crate::mcp::bridge::{BridgeClient, McpError};
 use crate::mcp::chart::control::{REMOVE_CHART, SET_CHART_TYPE, SET_TIMEFRAME};
+use crate::mcp::fundamentals::tools::GET_FUNDAMENTALS;
 use crate::mcp::indicator::tools::{GET_INDICATOR_VALUES, REMOVE_INDICATOR};
 use crate::mcp::market::tools::{
     CREATE_WATCHLIST, DELETE_WATCHLIST, GET_MARKET_CANDLES, GET_QUOTES, GET_WATCHLIST,
@@ -118,7 +119,9 @@ pub fn required_permission(tool: &str) -> Option<Permission> {
         LIST_PORTFOLIOS | GET_PORTFOLIO_HOLDINGS | LIST_PORTFOLIO_TRANSACTIONS => {
             Some(Permission::PortfolioRead)
         }
-        SEARCH_SYMBOLS | GET_QUOTES | GET_MARKET_CANDLES => Some(Permission::MarketsRead),
+        SEARCH_SYMBOLS | GET_QUOTES | GET_MARKET_CANDLES | GET_FUNDAMENTALS => {
+            Some(Permission::MarketsRead)
+        }
         LIST_WATCHLISTS | GET_WATCHLIST => Some(Permission::WatchlistsRead),
         CREATE_WATCHLIST | UPDATE_WATCHLIST => Some(Permission::WatchlistsWrite),
         DELETE_WATCHLIST => Some(Permission::WatchlistsDelete),
@@ -308,6 +311,7 @@ impl DegenViewMcp {
                 + Self::market_router()
                 + Self::indicator_router()
                 + Self::session_stats_router()
+                + Self::fundamentals_router()
                 + Self::chart_control_router()
                 + Self::paper_router()
                 + Self::portfolio_router()
@@ -505,7 +509,7 @@ fn with_permission(mut tool: Tool, permission: Permission, granted: bool) -> Too
 #[tool_handler(
     router = self.tool_router,
     name = "DegenView",
-    instructions = "Inspect and change DegenView, a market dashboard, within what this credential is allowed. Charts: list workspaces first, then list or add charts and built-in indicators by workspace_id; read candles and indicator values (RSI, EMA, Bollinger, trend flips), add or remove built-in indicators, change a workspace's timeframe and a chart's type, control a workspace's replay, take a picture of a chart, remove charts, and add, edit or delete drawings. Pine scripts: list, read, compile and edit scripts (an edit is a draft until saved, and every edit needs the revision you last read), and apply a saved script to a chart. Price alerts: list, create, edit, pause and delete. Markets: search the providers for symbols, read quotes, and read candles of any market. Watchlists: list and read them (optionally with quotes), create, edit and delete. Paper trading (simulated money): read accounts, positions, orders, fills and closed trades; place, change and cancel orders and close positions with their own permissions. Some changes wait for the user's approval in DegenView: deleting alerts, charts, drawings, watchlists or script instances, saving over a script, and paper orders, changes and closes. Such a call answers CONFIRMATION_REQUIRED (with a confirmation_id and what it would do) and changes nothing; ask the user to approve it, then repeat the exact same call. CONFIRMATION_DENIED means the user said no: do not repeat it unless they ask. Every tool is listed; a call the credential may not make answers PERMISSION_DENIED and names the permission to turn on in DegenView's Settings, which applies to the next call."
+    instructions = "Inspect and change DegenView, a market dashboard, within what this credential is allowed. Charts: list workspaces first, then list or add charts and built-in indicators by workspace_id; read candles and indicator values (RSI, EMA, Bollinger, trend flips), add or remove built-in indicators, change a workspace's timeframe and a chart's type, control a workspace's replay, take a picture of a chart, remove charts, and add, edit or delete drawings. Pine scripts: list, read, compile and edit scripts (an edit is a draft until saved, and every edit needs the revision you last read), and apply a saved script to a chart. Price alerts: list, create, edit, pause and delete. Markets: search the providers for symbols, read quotes, read candles of any market, and read a US stock's company data (statements, ratios, earnings, dividends, filings). Watchlists: list and read them (optionally with quotes), create, edit and delete. Paper trading (simulated money): read accounts, positions, orders, fills and closed trades; place, change and cancel orders and close positions with their own permissions. Some changes wait for the user's approval in DegenView: deleting alerts, charts, drawings, watchlists or script instances, saving over a script, and paper orders, changes and closes. Such a call answers CONFIRMATION_REQUIRED (with a confirmation_id and what it would do) and changes nothing; ask the user to approve it, then repeat the exact same call. CONFIRMATION_DENIED means the user said no: do not repeat it unless they ask. Every tool is listed; a call the credential may not make answers PERMISSION_DENIED and names the permission to turn on in DegenView's Settings, which applies to the next call."
 )]
 impl ServerHandler for DegenViewMcp {
     async fn call_tool(

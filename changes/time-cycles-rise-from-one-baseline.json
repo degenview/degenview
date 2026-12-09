@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 2,
+    "text": {
+      "en": "Time cycles now always rise from one baseline, as in TradingView, instead of flipping under the line when the second point is lower.",
+      "de": "Zeitzyklen steigen jetzt wie in TradingView immer von einer Grundlinie auf und klappen nicht mehr unter die Linie, wenn der zweite Punkt tiefer liegt.",
+      "es": "Los ciclos de tiempo ahora siempre salen de una sola línea base, como en TradingView, y ya no se voltean bajo la línea cuando el segundo punto está más bajo.",
+      "ru": "Временные циклы теперь всегда поднимаются от одной базовой линии, как в TradingView, и больше не переворачиваются под линию, когда вторая точка ниже.",
+      "zh": "时间周期现在与 TradingView 一样，始终从同一条基线向上升起，第二个点更低时不再翻到线下方。",
+      "hi": "टाइम साइकिल अब TradingView की तरह हमेशा एक ही आधार रेखा से ऊपर उठते हैं, और दूसरा बिंदु नीचे होने पर रेखा के नीचे नहीं पलटते।"
+    }
+  }
+]

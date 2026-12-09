@@ -23091,6 +23091,21 @@ msgstr "Wie viel Historie das Skript durchläuft"
 msgid "loading older bars…"
 msgstr "ältere Balken werden geladen…"
 
+msgid "Rising volume"
+msgstr "Steigendes Volumen"
+
+msgid "Falling volume"
+msgstr "Fallendes Volumen"
+
+msgid "Invert scale"
+msgstr "Skala umkehren"
+
+msgid "Prices grow downward instead of upward."
+msgstr "Die Preise wachsen nach unten statt nach oben."
+
+msgid "Colors a bar's volume by its close against the previous close, not against its own open."
+msgstr "Färbt das Volumen eines Balkens nach seinem Schlusskurs im Vergleich zum Vorschluss, nicht zu seiner eigenen Eröffnung."
+
 #: src/ui/settings/appearance.rs
 msgid "Daily change"
 msgstr "Tagesänderung"
@@ -23102,3 +23117,11 @@ msgstr "Seit dem vorherigen Schlusskurs"
 #: src/ui/settings/appearance.rs
 msgid "What a crypto or forex market's change is measured from. TradingView measures it since the previous daily close: 00:00 UTC for crypto, 17:00 New York for forex."
 msgstr "Wovon aus die Änderung eines Krypto- oder Devisenmarkts gemessen wird. TradingView misst sie seit dem vorherigen Tagesschlusskurs: 00:00 UTC bei Krypto, 17:00 New York bei Devisen."
+
+#: src/model/mcp/mod.rs
+msgid "Search markets, read quotes and company data"
+msgstr "Märkte suchen, Kurse und Unternehmensdaten lesen"
+
+#: src/model/mcp/mod.rs
+msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
+msgstr "Die Datenanbieter nach Symbolen durchsuchen, letzten Kurs, 24-Stunden-Änderung und Volumen eines Markts lesen und die Unternehmensdaten einer US-Aktie lesen: Abschlüsse, Quartalszahlen, Dividenden und SEC-Meldungen."

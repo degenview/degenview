@@ -5,6 +5,7 @@
 //! effect on the very next request. Nothing here knows about HTTP or egui.
 
 use crate::clock::now_ms;
+use crate::host::fundamentals::FundamentalsHost;
 use crate::i18n::tr;
 use crate::mcp::audit::AuditQueue;
 use crate::mcp::transport::cancel::CallRegistry;
@@ -51,6 +52,8 @@ const SEARCH_JOBS: usize = 4;
 const CANDLE_JOBS: usize = 3;
 /// Quote requests running at once. Each holds a demand on the quote coordinator while it waits.
 const QUOTE_JOBS: usize = 4;
+/// Fundamentals requests waiting at once; the service itself has two workers.
+const FUNDAMENTALS_JOBS: usize = 4;
 /// Where the demand ids of MCP quote requests start: clear of every window, alert and card owner.
 const QUOTE_OWNER_BASE: u64 = 1 << 59;
 
@@ -154,10 +157,12 @@ pub struct McpShared {
     script_locator: RwLock<ScriptLocator>,
     search_jobs: Arc<tokio::sync::Semaphore>,
     quote_jobs: Arc<tokio::sync::Semaphore>,
+    fundamentals_jobs: Arc<tokio::sync::Semaphore>,
     candle_jobs: Arc<tokio::sync::Semaphore>,
     candle_fetch: RwLock<CandleFetch>,
     market_search: RwLock<MarketSearch>,
     quotes: RwLock<Option<QuoteAccess>>,
+    fundamentals: RwLock<Option<FundamentalsHost>>,
     next_quote_owner: AtomicU64,
 }
 
@@ -179,12 +184,14 @@ impl McpShared {
             script_locator: RwLock::new(Box::new(ScriptStore::default_location)),
             search_jobs: Arc::new(tokio::sync::Semaphore::new(SEARCH_JOBS)),
             quote_jobs: Arc::new(tokio::sync::Semaphore::new(QUOTE_JOBS)),
+            fundamentals_jobs: Arc::new(tokio::sync::Semaphore::new(FUNDAMENTALS_JOBS)),
             candle_jobs: Arc::new(tokio::sync::Semaphore::new(CANDLE_JOBS)),
             candle_fetch: RwLock::new(Arc::new(crate::service::fetch_klines)),
             market_search: RwLock::new(Arc::new(|source, query| {
                 crate::service::search(source, query)
             })),
             quotes: RwLock::new(None),
+            fundamentals: RwLock::new(None),
             next_quote_owner: AtomicU64::new(QUOTE_OWNER_BASE),
         })
     }
@@ -401,6 +408,11 @@ impl McpShared {
         self.quote_jobs.clone().try_acquire_owned().ok()
     }
 
+    /// A permit for one fundamentals request, or `None` when too many are already waiting.
+    pub fn try_fundamentals_job(&self) -> Option<tokio::sync::OwnedSemaphorePermit> {
+        self.fundamentals_jobs.clone().try_acquire_owned().ok()
+    }
+
     /// A permit for one candle fetch, or `None` when too many are already running.
     pub fn try_candle_job(&self) -> Option<tokio::sync::OwnedSemaphorePermit> {
         self.candle_jobs.clone().try_acquire_owned().ok()
@@ -434,6 +446,16 @@ impl McpShared {
 
     pub fn quotes(&self) -> Option<QuoteAccess> {
         read(&self.quotes).clone()
+    }
+
+    /// Hands the server the app's company data. Until then (and when the app has no cache folder,
+    /// or in tests that never do) fundamentals are unavailable.
+    pub fn attach_fundamentals(&self, host: FundamentalsHost) {
+        *write(&self.fundamentals) = Some(host);
+    }
+
+    pub fn fundamentals(&self) -> Option<FundamentalsHost> {
+        read(&self.fundamentals).clone()
     }
 
     /// Asks for `instruments` to be quoted until the returned lease is dropped. A lease has its

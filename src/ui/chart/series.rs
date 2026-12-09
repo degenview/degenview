@@ -167,6 +167,16 @@ impl SeriesFrame<'_> {
         self.scale.y(price)
     }
 
+    /// The edge of the plot the lowest prices are at, which columns stand on: the bottom of an
+    /// upright scale, the top of an inverted one, as on TradingView.
+    fn floor(&self) -> f32 {
+        if self.scale.inverted {
+            self.plot.top()
+        } else {
+            self.plot.bottom()
+        }
+    }
+
     fn candle_look_of(&self, settings: &CandleSettings, index: usize) -> CandleLook {
         let (bar, previous) = (&self.bars[index], self.previous_close_of(index));
         let recolor = self.recolor_of(index);
@@ -817,7 +827,7 @@ fn baseline(frame: &SeriesFrame) {
 fn columns(frame: &SeriesFrame) {
     let settings = frame.style.columns;
     let ppp = frame.painter.ctx().pixels_per_point();
-    let foot = frame.plot.bottom();
+    let foot = frame.floor();
     for (index, bar) in frame.bars.iter().enumerate() {
         let value = settings.source.value(bar);
         if !value.is_finite() {
@@ -825,9 +835,15 @@ fn columns(frame: &SeriesFrame) {
         }
         let tint = frame.column_ink(&settings, index);
         let (left, right) = snap_column((frame.x_for)(index), frame.slot_width, ppp);
-        let top = frame.y(value).min(foot - 1.0);
+        // At least a row tall, on whichever side of the floor the value lies.
+        let end = frame.y(value);
+        let (top, bottom) = if frame.scale.inverted {
+            (foot, end.max(foot + 1.0))
+        } else {
+            (end.min(foot - 1.0), foot)
+        };
         frame.painter.rect_filled(
-            Rect::from_min_max(Pos2::new(left, top), Pos2::new(right, foot)),
+            Rect::from_min_max(Pos2::new(left, top), Pos2::new(right, bottom)),
             0.0,
             tint,
         );

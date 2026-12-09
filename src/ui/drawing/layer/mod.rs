@@ -376,7 +376,9 @@ struct ProjectionKey {
     lead: f32,
     /// The units before the first bar shown and of every bar, which uneven slots move.
     widths: Option<(u64, u64)>,
-    price: (f64, f64, f32, f32, bool),
+    /// The scale's range, its screen span, and whether it is logarithmic or inverted: turning
+    /// the scale over moves every shape and leaves the rest of the tuple as it was.
+    price: (f64, f64, f32, f32, bool, bool),
     drawn: SeriesKey,
     /// Apart from `drawn`: on a price-based chart a tick can change the market's candle and no bar.
     market: SeriesKey,
@@ -525,6 +527,7 @@ impl Projection<'_> {
                 self.scale.top,
                 self.scale.height,
                 self.scale.logarithmic,
+                self.scale.inverted,
             ),
             drawn: SeriesKey::of(self.times.bars()),
             market: SeriesKey::of(self.market),

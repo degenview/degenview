@@ -53,6 +53,7 @@ pub struct ChartParts {
     /// Draw the paper-trading orders and positions, if the chart shows them.
     pub include_trading: bool,
     pub scale_mode: PriceScaleMode,
+    pub scale_inverted: bool,
     /// The market's logo, if the icon cache has it already; the header's monogram stands in
     /// otherwise.
     pub logo: Option<Logo>,
@@ -66,6 +67,7 @@ impl ChartParts {
             source: self.source,
             candles: &self.candles,
             scale_mode: self.scale_mode,
+            scale_inverted: self.scale_inverted,
             indicators: &self.indicators,
             drawings: &self.drawings,
             open_notes: &self.open_notes,

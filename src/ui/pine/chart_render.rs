@@ -117,6 +117,10 @@ pub struct PineLayer<'a> {
     /// The y of a price of the chart: what hangs off a candle (the high and low a label or marker
     /// sits against) and what a strategy traded at. It differs from `y_for` only on `scale.none`.
     pub price_y: &'a dyn Fn(f64) -> f32,
+    /// Whether prices grow downward. What hangs off a bar keeps its side of the price, so it
+    /// swaps its side of the screen: `location.abovebar` stands past the high, which is now
+    /// lower down. Shapes and labels are not turned over; they point as they always do.
+    pub inverted: bool,
 }
 
 /// `barcolor()` for visible candle `index` of `count` (the last of them `tail` bars before the
@@ -279,13 +283,22 @@ impl PineLayer<'_> {
         (self.price_y)(price)
     }
 
-    /// `gap` points under `candle`'s low, or over its high: where what hangs off a bar sits.
+    /// `gap` points past `candle`'s low, or past its high: where what hangs off a bar sits. Past
+    /// is under on an upright scale and over on an inverted one.
     fn off_candle(&self, candle: &Kline, below: bool, gap: f32) -> f32 {
-        if below {
-            self.y_of_price(candle.low) + gap
+        let (price, outward) = if below {
+            (candle.low, gap)
         } else {
-            self.y_of_price(candle.high) - gap
-        }
+            (candle.high, -gap)
+        };
+        self.y_of_price(price) + if self.inverted { -outward } else { outward }
+    }
+
+    /// Whether `location`'s text goes under its shape on the screen: under it on an upright
+    /// scale where the marker stands below its bar, and the other way up on an inverted one,
+    /// where past the bar is the other way. A pane's edges are of the screen either way.
+    fn text_under(&self, location: MarkerLocation) -> bool {
+        location.text_below() != (self.inverted && location.hangs_off_bar())
     }
 
     fn point_bar(&self, bar: i64, price: f64) -> Pos2 {
@@ -1130,7 +1143,7 @@ impl PineLayer<'_> {
                     continue;
                 }
                 let text = self.visible(&marker.texts, i).and_then(Option::as_deref);
-                let below = marker.location.text_below();
+                let below = self.text_under(marker.location);
                 // How far the marker stands from its bar (a shape's centre, a glyph's capital)
                 // and how far the centre of the text's first line does.
                 let slot = self.slot_width;
@@ -1857,6 +1870,7 @@ mod tests {
             width_for: &|_| 20.0,
             y_for: y,
             price_y: y,
+            inverted: false,
         }
     }
 
@@ -1874,6 +1888,32 @@ mod tests {
             bar_count: 5,
             ..VisualOutput::default()
         }
+    }
+
+    #[test]
+    fn what_hangs_off_a_bar_keeps_its_side_of_the_price_when_the_scale_is_inverted() {
+        let output = empty();
+        let candles = candles(1);
+        let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
+        let mut layer = layer(&output, &candles, &x, &y);
+        let (high, low) = (y(candles[0].high), y(candles[0].low));
+        // Upright, `belowbar` is under the low on the screen and `abovebar` over the high.
+        assert_eq!(
+            layer.off_candle(&candles[0], true, 6.0),
+            y(candles[0].low) + 6.0
+        );
+        assert_eq!(layer.off_candle(&candles[0], false, 6.0), high - 6.0);
+        assert!(layer.text_under(MarkerLocation::BelowBar));
+        assert!(!layer.text_under(MarkerLocation::AboveBar));
+        // The scale growing downward moves each to the other side of the screen, still past the
+        // same price; the edges of the pane stay where they are.
+        layer.inverted = true;
+        assert_eq!(layer.off_candle(&candles[0], true, 6.0), low - 6.0);
+        assert_eq!(layer.off_candle(&candles[0], false, 6.0), high + 6.0);
+        assert!(!layer.text_under(MarkerLocation::BelowBar));
+        assert!(layer.text_under(MarkerLocation::AboveBar));
+        assert!(layer.text_under(MarkerLocation::Top));
+        assert!(!layer.text_under(MarkerLocation::Bottom));
     }
 
     #[test]

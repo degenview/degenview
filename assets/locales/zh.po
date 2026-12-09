@@ -22818,6 +22818,21 @@ msgstr "脚本运行所覆盖的历史长度"
 msgid "loading older bars…"
 msgstr "正在加载更早的K线…"
 
+msgid "Rising volume"
+msgstr "上涨成交量"
+
+msgid "Falling volume"
+msgstr "下跌成交量"
+
+msgid "Invert scale"
+msgstr "反转刻度"
+
+msgid "Prices grow downward instead of upward."
+msgstr "价格向下增长而不是向上。"
+
+msgid "Colors a bar's volume by its close against the previous close, not against its own open."
+msgstr "按收盘价相对前收盘价而不是自身开盘价来为K线成交量着色。"
+
 #: src/ui/settings/appearance.rs
 msgid "Daily change"
 msgstr "每日涨跌"
@@ -22829,3 +22844,11 @@ msgstr "较前收盘价"
 #: src/ui/settings/appearance.rs
 msgid "What a crypto or forex market's change is measured from. TradingView measures it since the previous daily close: 00:00 UTC for crypto, 17:00 New York for forex."
 msgstr "加密货币或外汇市场的涨跌以何为起点计算。TradingView 按前一日收盘价计算：加密货币为 00:00 UTC，外汇为纽约时间 17:00。"
+
+#: src/model/mcp/mod.rs
+msgid "Search markets, read quotes and company data"
+msgstr "搜索市场、读取报价和公司数据"
+
+#: src/model/mcp/mod.rs
+msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
+msgstr "在数据提供方中搜索代码，读取市场的最新价格、24 小时涨跌幅和成交量，并读取美股公司的数据：财务报表、财报、股息和 SEC 申报文件。"

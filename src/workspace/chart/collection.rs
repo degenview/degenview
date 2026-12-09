@@ -237,6 +237,18 @@ impl ChartWorkspace {
         }
     }
 
+    /// Sets whether a chart's price scale grows downward. Like the mode a view, and one that
+    /// combines with every mode, so setting it never touches [`Chart::scale_mode`].
+    pub(crate) fn set_scale_inverted(&mut self, chart_id: u64, inverted: bool) {
+        if let Some(chart) = self
+            .charts
+            .iter_mut()
+            .find(|chart| chart.id == chart_id && chart.is_market())
+        {
+            chart.scale_inverted = inverted;
+        }
+    }
+
     pub(in crate::workspace) fn resolved_focused_id(&self) -> Option<u64> {
         if let Some(id) = self.focused
             && self.charts.iter().any(|chart| chart.id == id)

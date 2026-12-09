@@ -47,6 +47,8 @@ pub(super) struct FrameData<'a> {
     pub line: bool,
     pub chart_type: ChartType,
     pub scale_mode: PriceScaleMode,
+    /// Whether prices grow downward on the price scale.
+    pub scale_inverted: bool,
     /// The market's candles (replay-cut).
     pub candles: &'a [Kline],
     /// What the chart draws: the constructed bars of a price-based type, else the candles.
@@ -292,11 +294,11 @@ impl ChartCard {
             };
             let measure = |text: &str| measure_as(text, false);
             let mut widest = 0.0f32;
-            if let Some(view) = self.view(
+            if let Some(view) = self.view_with(
                 framing,
                 bars,
                 (provisional, top_inset),
-                scale_mode,
+                (scale_mode, data.scale_inverted),
                 chart_type,
             ) {
                 let scale = &view.scale;
@@ -458,6 +460,7 @@ impl ChartCard {
                         width_for: &width_for_index,
                         y_for,
                         price_y: &price_y,
+                        inverted: scale.inverted,
                     },
                     order.behind(pine.behind_chart),
                 )
@@ -579,7 +582,13 @@ impl ChartCard {
             .series(bars, &drawn_indicators);
         let series = all_series.window(view.start, view.start + shown.len());
         if !line && drawn_indicators.show_volume {
-            self.draw_volume(&clipped, plot, &x_for, &width_for, shown, colors);
+            self.draw_volume(
+                &clipped,
+                plot,
+                &x_for,
+                &width_for,
+                VolumeBars::new(shown, previous_close, colors, &drawn_indicators),
+            );
         }
         if drawn_indicators.show_ema {
             self.draw_ema(&clipped, &x_for, scale, &series.ema);
