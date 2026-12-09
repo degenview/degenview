@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "A middle click removes the drawing or indicator under the pointer, as on TradingView.",
+      "de": "Ein Klick mit der mittleren Maustaste entfernt die Zeichnung oder den Indikator unter dem Zeiger, wie bei TradingView.",
+      "es": "Un clic con el botón central elimina el dibujo o el indicador que está bajo el puntero, como en TradingView.",
+      "hi": "बीच वाले माउस बटन से क्लिक करने पर पॉइंटर के नीचे की ड्रॉइंग या इंडिकेटर हट जाता है, जैसे TradingView पर।",
+      "ru": "Щелчок средней кнопкой мыши удаляет фигуру или индикатор под указателем, как в TradingView.",
+      "zh": "点击鼠标中键即可删除指针下的绘图或指标，与 TradingView 相同。"
+    }
+  }
+]
