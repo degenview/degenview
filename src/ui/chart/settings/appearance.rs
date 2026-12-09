@@ -199,6 +199,17 @@ pub(super) fn small_prices_hint(style: SmallPrices) -> String {
 /// A card showing the sample prices as the chart will write them now: one tile each, the price
 /// in the font of the chart's price axis under what it stands for.
 fn price_preview(ui: &mut Ui, format: PriceFormat) {
+    let tiles = PRICE_SAMPLES.map(|(caption, sample)| (caption(), format.format(sample)));
+    preview_card(
+        ui,
+        tr!("The same prices, written the way this chart will show them."),
+        &tiles,
+    );
+}
+
+/// An "Example" card: a header with `hint`, then one tile for each `(caption, sample)`, the sample
+/// under what it stands for.
+fn preview_card(ui: &mut Ui, hint: &str, tiles: &[(&str, String)]) {
     const TILE_HEIGHT: f32 = 58.0;
     const TILE_GAP: f32 = 10.0;
     let width = ui.available_width();
@@ -217,21 +228,15 @@ fn price_preview(ui: &mut Ui, format: PriceFormat) {
                     kit::SEMIBOLD,
                     theme::text_primary(),
                 ));
-                ui.label(kit::text(
-                    tr!("The same prices, written the way this chart will show them."),
-                    10.5,
-                    kit::REGULAR,
-                    theme::text_secondary(),
-                ));
+                ui.label(kit::text(hint, 10.5, kit::REGULAR, theme::text_secondary()));
             });
         });
         ui.add_space(12.0);
-        let count = PRICE_SAMPLES.len() as f32;
+        let count = tiles.len() as f32;
         let tile_width = (ui.available_width() - TILE_GAP * (count - 1.0)) / count;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = TILE_GAP;
-            for (caption, sample) in PRICE_SAMPLES {
-                let caption = caption();
+            for (caption, sample) in tiles {
                 let (tile, _) =
                     ui.allocate_exact_size(vec2(tile_width, TILE_HEIGHT), Sense::hover());
                 kit::paint_well(ui, tile, 10.0);
@@ -248,7 +253,7 @@ fn price_preview(ui: &mut Ui, format: PriceFormat) {
                 ui.painter().text(
                     tile.left_bottom() + vec2(14.0, -11.0),
                     Align2::LEFT_BOTTOM,
-                    format.format(sample),
+                    sample,
                     FontId::proportional(15.0),
                     theme::text_primary(),
                 );
@@ -340,64 +345,15 @@ pub(super) fn time_format_hint(format: TimeFormat) -> &'static str {
 
 /// A card showing the sample date and time as the chart will write them now: one tile each.
 fn date_preview(ui: &mut Ui, date_format: DateFormat, time_format: TimeFormat) {
-    const TILE_HEIGHT: f32 = 58.0;
-    const TILE_GAP: f32 = 10.0;
-    let date = date_format.example();
-    let time = time_format.example();
-    let tiles = [(tr!("Date"), date.as_str()), (tr!("Time"), time.as_str())];
-    let width = ui.available_width();
-    kit::card_frame(false).show(ui, |ui| {
-        ui.set_width(width - 28.0 - 2.0);
-        // The header is a card's own: a tile, a title and a hint.
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 14.0;
-            let (badge, _) = ui.allocate_exact_size(Vec2::splat(30.0), Sense::hover());
-            kit::paint_card_badge(ui, badge, Icon::Eye);
-            ui.vertical(|ui| {
-                ui.spacing_mut().item_spacing.y = 3.0;
-                ui.label(kit::text(
-                    tr!("Example"),
-                    12.0,
-                    kit::SEMIBOLD,
-                    theme::text_primary(),
-                ));
-                ui.label(kit::text(
-                    tr!("The same date and time, written the way this chart will show them."),
-                    10.5,
-                    kit::REGULAR,
-                    theme::text_secondary(),
-                ));
-            });
-        });
-        ui.add_space(12.0);
-        let count = tiles.len() as f32;
-        let tile_width = (ui.available_width() - TILE_GAP * (count - 1.0)) / count;
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = TILE_GAP;
-            for (caption, sample) in tiles {
-                let (tile, _) =
-                    ui.allocate_exact_size(vec2(tile_width, TILE_HEIGHT), Sense::hover());
-                kit::paint_well(ui, tile, 10.0);
-                let caption = kit::galley(
-                    ui,
-                    &caption.to_uppercase(),
-                    kit::size::CAPTION - 1.0,
-                    kit::SEMIBOLD,
-                    theme::text_tertiary(),
-                    tile_width - 28.0,
-                );
-                ui.painter()
-                    .galley(tile.left_top() + vec2(14.0, 11.0), caption, Color32::WHITE);
-                ui.painter().text(
-                    tile.left_bottom() + vec2(14.0, -11.0),
-                    Align2::LEFT_BOTTOM,
-                    sample,
-                    FontId::proportional(15.0),
-                    theme::text_primary(),
-                );
-            }
-        });
-    });
+    let tiles = [
+        (tr!("Date"), date_format.example()),
+        (tr!("Time"), time_format.example()),
+    ];
+    preview_card(
+        ui,
+        tr!("The same date and time, written the way this chart will show them."),
+        &tiles,
+    );
 }
 
 /// The colours of a market drawn as a line (prediction markets, CoinMarketCap): where it rises
