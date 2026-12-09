@@ -21135,11 +21135,6 @@ msgid "Vol"
 msgstr "Vol"
 
 #: src/ui/chart/card/crosshair.rs
-msgctxt "readout label"
-msgid "to"
-msgstr "a"
-
-#: src/ui/chart/card/crosshair.rs
 msgctxt "readout label: close"
 msgid "C"
 msgstr "C"

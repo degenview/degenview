@@ -22765,11 +22765,6 @@ msgid "Vol"
 msgstr "Объём"
 
 #: src/ui/chart/card/crosshair.rs
-msgctxt "readout label"
-msgid "to"
-msgstr "до"
-
-#: src/ui/chart/card/crosshair.rs
 msgctxt "readout label: close"
 msgid "C"
 msgstr "З"

@@ -269,4 +269,41 @@ mod tests {
             );
         });
     }
+
+    #[test]
+    fn a_tag_at_the_end_of_the_axis_keeps_its_words_inside_its_box() {
+        use eframe::egui::{Context, RawInput, Shape};
+        let rect = Rect::from_min_max(Pos2::ZERO, Pos2::new(400.0, 300.0));
+        let plot = Rect::from_min_max(Pos2::ZERO, Pos2::new(360.0, 280.0));
+        let ctx = Context::default();
+        let words = "Tue 14 Nov '23   22:13:42";
+        for x in [plot.left(), plot.right()] {
+            let mut output = ctx.run_ui(RawInput::default(), |ui| {
+                let style = CanvasStyle::resolve(&Default::default());
+                paint(
+                    ui.painter(),
+                    plot,
+                    rect,
+                    x,
+                    words.to_owned(),
+                    Color32::BLUE,
+                    &style,
+                );
+            });
+            output.textures_delta.clear();
+            let (mut boxed, mut written) = (None, None);
+            for clipped in &output.shapes {
+                match &clipped.shape {
+                    Shape::Rect(shape) if shape.fill == Color32::BLUE => boxed = Some(shape.rect),
+                    Shape::Text(text) if text.galley.text() == words => {
+                        written = Some(Rect::from_min_size(text.pos, text.galley.size()));
+                    }
+                    _ => {}
+                }
+            }
+            let (boxed, written) = (boxed.expect("a box"), written.expect("the words"));
+            assert!(boxed.contains_rect(written), "{boxed:?} {written:?}");
+            assert!(boxed.left() >= plot.left() && boxed.right() <= plot.right());
+        }
+    }
 }

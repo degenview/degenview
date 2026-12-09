@@ -22793,11 +22793,6 @@ msgid "Vol"
 msgstr "वॉल्यूम"
 
 #: src/ui/chart/card/crosshair.rs
-msgctxt "readout label"
-msgid "to"
-msgstr "अंत"
-
-#: src/ui/chart/card/crosshair.rs
 msgctxt "readout label: close"
 msgid "C"
 msgstr "C"

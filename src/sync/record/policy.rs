@@ -394,6 +394,10 @@ mod tests {
             // Which parts of a chart a Tab Linking colour keeps in step; the tabs' colours are in
             // the `tab` table, which is local too.
             "tab.link_toggles",
+            // The zone the charts read in and how they write dates and times are chosen per
+            // computer, like the language.
+            "chart.timezone",
+            "chart.dateTime",
             // The language is chosen per Mac, like the system's own: a Mac set to another
             // language is not moved by this one.
             "language",
