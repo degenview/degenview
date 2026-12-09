@@ -11380,6 +11380,10 @@ msgstr "点 3"
 msgid "Point of control"
 msgstr "控制点"
 
+#: src/ui/drawing/properties/forecast_pages.rs
+msgid "Point of control line style"
+msgstr "控制点线条样式"
+
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Point on the 1x1 angle"
 msgstr "1x1 角度线上的点"
@@ -17331,6 +17335,10 @@ msgstr "价值区间"
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Value area high and low"
 msgstr "价值区域高低点"
+
+#: src/ui/drawing/properties/forecast_pages.rs
+msgid "Value area line style"
+msgstr "价值区域线条样式"
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Value area lines"

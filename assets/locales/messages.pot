@@ -13200,6 +13200,10 @@ msgstr ""
 msgid "Point of control"
 msgstr ""
 
+#: src/ui/drawing/properties/forecast_pages.rs
+msgid "Point of control line style"
+msgstr ""
+
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Point on the 1x1 angle"
 msgstr ""
@@ -20160,6 +20164,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Value area high and low"
+msgstr ""
+
+#: src/ui/drawing/properties/forecast_pages.rs
+msgid "Value area line style"
 msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs

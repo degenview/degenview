@@ -1036,6 +1036,22 @@ fn the_point_of_control_and_the_value_area_are_drawn_across_the_range() {
 }
 
 #[test]
+fn a_profiles_lines_take_the_chosen_styles() {
+    let mut style = profile_style(4);
+    style.profile.poc_dash = LineDash::Dotted;
+    style.profile.value_area_dash = LineDash::Solid;
+    let screen = built_on(
+        Tool::FixedRangeVolumeProfile,
+        &[at(0, 100.0), at(2, 100.0)],
+        style,
+        &clustered(),
+        false,
+    );
+    let dashes: Vec<LineDash> = screen.styled.iter().map(|line| line.dash).collect();
+    assert_eq!(dashes, [LineDash::Dotted, LineDash::Solid, LineDash::Solid]);
+}
+
+#[test]
 fn rows_outside_the_value_area_are_dimmer() {
     // Nearly all the volume in the lowest row: the value area is that row alone, and the faint
     // volume at the top is outside it.

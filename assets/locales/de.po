@@ -11422,6 +11422,10 @@ msgstr "Punkt 3"
 msgid "Point of control"
 msgstr "Point of Control"
 
+#: src/ui/drawing/properties/forecast_pages.rs
+msgid "Point of control line style"
+msgstr "Linienstil des Point of Control"
+
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Point on the 1x1 angle"
 msgstr "Punkt auf dem 1x1-Winkel"
@@ -17384,6 +17388,10 @@ msgstr "Wertspanne"
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Value area high and low"
 msgstr "Hoch und Tief der Value Area"
+
+#: src/ui/drawing/properties/forecast_pages.rs
+msgid "Value area line style"
+msgstr "Linienstil der Value Area"
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Value area lines"
