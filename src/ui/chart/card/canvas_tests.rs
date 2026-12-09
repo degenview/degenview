@@ -10,7 +10,7 @@ use crate::model::chart::canvas::{
 use crate::model::chart::kind::LineDash;
 use crate::model::chart::sync::BarPeriod;
 use crate::model::chart::viewport::MIN_VISIBLE as MIN_VISIBLE_CANDLES;
-use crate::model::{ChartCanvas, IndicatorConfig, SmallPrices};
+use crate::model::{ChartCanvas, DateFormat, IndicatorConfig, SmallPrices, TimeFormat};
 use crate::service::work_queue::wait_until;
 use crate::ui::chart::buttons::NavAction;
 use crate::ui::replay::overlay::ReplayChartFrame;
@@ -953,6 +953,8 @@ fn names_the_time_ahead(mut harness: Harness) -> bool {
         slot * HOUR,
         harness.card.timeframe,
         DataSource::Binance.market_grid("X"),
+        DateFormat::default(),
+        TimeFormat::default(),
     );
     drawn.texts.iter().any(|(_, text, _)| *text == wanted)
 }

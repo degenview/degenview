@@ -12475,6 +12475,90 @@ msgstr "Доставка ценовых алертов"
 msgid "Price axis"
 msgstr "Шкала цен"
 
+#: src/ui/chart/settings/appearance.rs
+msgid "Date axis"
+msgstr "Шкала дат"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Date format"
+msgstr "Формат даты"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "How dates and times are written on the crosshair and the time tags, and the clock on the time axis."
+msgstr "Отображение дат и времени на перекрестии и метках времени, и часов на оси времени."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "The day of the week, then the day, a short month and a two-digit year."
+msgstr "День недели, затем день, краткий месяц и двузначный год."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Year, month and day."
+msgstr "Год, месяц и день."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Day, month and year."
+msgstr "День, месяц и год."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Month, day and year."
+msgstr "Месяц, день и год."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "A short month, then the day and the year."
+msgstr "Краткий месяц, затем день и год."
+
+#: src/model/chart/date_format.rs
+msgid "With the weekday"
+msgstr "С днём недели"
+
+#: src/model/chart/date_format.rs
+msgid "Year first"
+msgstr "Сначала год"
+
+#: src/model/chart/date_format.rs
+msgid "Day first"
+msgstr "Сначала день"
+
+#: src/model/chart/date_format.rs
+msgid "Month first"
+msgstr "Сначала месяц"
+
+#: src/model/chart/date_format.rs
+msgid "Month name"
+msgstr "Название месяца"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "The same date and time, written the way this chart will show them."
+msgstr "Пример даты и времени в том виде, как они отобразятся на графике."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Time format"
+msgstr "Формат времени"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Hours from 00 to 23."
+msgstr "Часы от 00 до 23."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Hours from 1 to 12, with AM or PM."
+msgstr "Часы от 1 до 12, с AM или PM."
+
+#: src/model/chart/time_format.rs
+msgid "24-hour"
+msgstr "24 часа"
+
+#: src/model/chart/time_format.rs
+msgid "12-hour"
+msgstr "12 часов"
+
+#: src/model/chart/time_format.rs
+msgid "{clock} AM"
+msgstr "{clock} AM"
+
+#: src/model/chart/time_format.rs
+msgid "{clock} PM"
+msgstr "{clock} PM"
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Price change"
 msgstr "Изменение цены"

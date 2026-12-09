@@ -11620,6 +11620,90 @@ msgstr "价格提醒送达方式"
 msgid "Price axis"
 msgstr "价格轴"
 
+#: src/ui/chart/settings/appearance.rs
+msgid "Date axis"
+msgstr "日期轴"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Date format"
+msgstr "日期格式"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "How dates and times are written on the crosshair and the time tags, and the clock on the time axis."
+msgstr "日期和时间在十字光标和时间标签中的显示方式，以及时间轴上的时钟。"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "The day of the week, then the day, a short month and a two-digit year."
+msgstr "星期、日期、月份简称和两位数年份。"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Year, month and day."
+msgstr "年、月、日。"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Day, month and year."
+msgstr "日、月、年。"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Month, day and year."
+msgstr "月、日、年。"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "A short month, then the day and the year."
+msgstr "月份简称，然后是日期和年份。"
+
+#: src/model/chart/date_format.rs
+msgid "With the weekday"
+msgstr "带星期"
+
+#: src/model/chart/date_format.rs
+msgid "Year first"
+msgstr "年在前"
+
+#: src/model/chart/date_format.rs
+msgid "Day first"
+msgstr "日在前"
+
+#: src/model/chart/date_format.rs
+msgid "Month first"
+msgstr "月在前"
+
+#: src/model/chart/date_format.rs
+msgid "Month name"
+msgstr "月份名称"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "The same date and time, written the way this chart will show them."
+msgstr "同样的日期和时间，按这个图表呈现的方式书写。"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Time format"
+msgstr "时间格式"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Hours from 00 to 23."
+msgstr "小时从 00 到 23。"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Hours from 1 to 12, with AM or PM."
+msgstr "小时从 1 到 12，带上午或下午。"
+
+#: src/model/chart/time_format.rs
+msgid "24-hour"
+msgstr "24 小时"
+
+#: src/model/chart/time_format.rs
+msgid "12-hour"
+msgstr "12 小时"
+
+#: src/model/chart/time_format.rs
+msgid "{clock} AM"
+msgstr "上午{clock}"
+
+#: src/model/chart/time_format.rs
+msgid "{clock} PM"
+msgstr "下午{clock}"
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Price change"
 msgstr "价格变化"

@@ -12519,6 +12519,90 @@ msgstr "कीमत अलर्ट डिलीवरी"
 msgid "Price axis"
 msgstr "कीमत अक्ष"
 
+#: src/ui/chart/settings/appearance.rs
+msgid "Date axis"
+msgstr "तिथि अक्ष"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Date format"
+msgstr "तिथि प्रारूप"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "How dates and times are written on the crosshair and the time tags, and the clock on the time axis."
+msgstr "क्रॉसहेयर और समय टैग पर तिथि और समय कैसे लिखे जाते हैं, और समय अक्ष पर घड़ी।"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "The day of the week, then the day, a short month and a two-digit year."
+msgstr "सप्ताह का दिन, फिर दिन, छोटा महीना और दो अंकों का वर्ष।"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Year, month and day."
+msgstr "वर्ष, महीना और दिन।"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Day, month and year."
+msgstr "दिन, महीना और वर्ष।"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Month, day and year."
+msgstr "महीना, दिन और वर्ष।"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "A short month, then the day and the year."
+msgstr "छोटा महीना, फिर दिन और वर्ष।"
+
+#: src/model/chart/date_format.rs
+msgid "With the weekday"
+msgstr "सप्ताह के दिन के साथ"
+
+#: src/model/chart/date_format.rs
+msgid "Year first"
+msgstr "वर्ष पहले"
+
+#: src/model/chart/date_format.rs
+msgid "Day first"
+msgstr "दिन पहले"
+
+#: src/model/chart/date_format.rs
+msgid "Month first"
+msgstr "महीना पहले"
+
+#: src/model/chart/date_format.rs
+msgid "Month name"
+msgstr "महीने का नाम"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "The same date and time, written the way this chart will show them."
+msgstr "वही तिथि और समय, उस तरह लिखे हुए जैसे यह चार्ट उन्हें दिखाएगा।"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Time format"
+msgstr "समय प्रारूप"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Hours from 00 to 23."
+msgstr "घंटे 00 से 23 तक।"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Hours from 1 to 12, with AM or PM."
+msgstr "घंटे 1 से 12 तक, AM या PM के साथ।"
+
+#: src/model/chart/time_format.rs
+msgid "24-hour"
+msgstr "24 घंटे"
+
+#: src/model/chart/time_format.rs
+msgid "12-hour"
+msgstr "12 घंटे"
+
+#: src/model/chart/time_format.rs
+msgid "{clock} AM"
+msgstr "पूर्वाह्न {clock}"
+
+#: src/model/chart/time_format.rs
+msgid "{clock} PM"
+msgstr "अपराह्न {clock}"
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Price change"
 msgstr "कीमत में बदलाव"

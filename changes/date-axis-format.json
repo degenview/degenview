@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "Charts can write dates and times in the format you pick, on the crosshair, the time tags and the time axis.",
+      "de": "Charts können Datum und Uhrzeit im gewählten Format am Fadenkreuz, in den Zeitmarken und auf der Zeitachse schreiben.",
+      "es": "Los gráficos pueden escribir las fechas y las horas en el formato que elijas, en la cruz, las etiquetas de tiempo y el eje de tiempo.",
+      "hi": "चार्ट क्रॉसहेयर, समय टैग और समय अक्ष पर चुने गए प्रारूप में तिथि और समय लिख सकते हैं।",
+      "ru": "Графики могут показывать даты и время в выбранном формате на перекрестии, метках времени и оси времени.",
+      "zh": "图表可以按你选择的格式，在十字光标、时间标签和时间轴上显示日期和时间。"
+    }
+  }
+]

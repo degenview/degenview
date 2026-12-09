@@ -11663,6 +11663,90 @@ msgstr "Entrega de alertas de precio"
 msgid "Price axis"
 msgstr "Eje de precios"
 
+#: src/ui/chart/settings/appearance.rs
+msgid "Date axis"
+msgstr "Eje de fechas"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Date format"
+msgstr "Formato de fecha"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "How dates and times are written on the crosshair and the time tags, and the clock on the time axis."
+msgstr "Cómo se escriben las fechas y las horas en la cruz y las etiquetas de tiempo, y el reloj en el eje de tiempo."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "The day of the week, then the day, a short month and a two-digit year."
+msgstr "El día de la semana, luego el día, un mes corto y un año de dos cifras."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Year, month and day."
+msgstr "Año, mes y día."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Day, month and year."
+msgstr "Día, mes y año."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Month, day and year."
+msgstr "Mes, día y año."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "A short month, then the day and the year."
+msgstr "Un mes corto, luego el día y el año."
+
+#: src/model/chart/date_format.rs
+msgid "With the weekday"
+msgstr "Con el día de la semana"
+
+#: src/model/chart/date_format.rs
+msgid "Year first"
+msgstr "Año primero"
+
+#: src/model/chart/date_format.rs
+msgid "Day first"
+msgstr "Día primero"
+
+#: src/model/chart/date_format.rs
+msgid "Month first"
+msgstr "Mes primero"
+
+#: src/model/chart/date_format.rs
+msgid "Month name"
+msgstr "Nombre del mes"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "The same date and time, written the way this chart will show them."
+msgstr "La misma fecha y hora, escritas como las mostrará este gráfico."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Time format"
+msgstr "Formato de hora"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Hours from 00 to 23."
+msgstr "Horas de 00 a 23."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Hours from 1 to 12, with AM or PM."
+msgstr "Horas de 1 a 12, con a. m. o p. m."
+
+#: src/model/chart/time_format.rs
+msgid "24-hour"
+msgstr "24 horas"
+
+#: src/model/chart/time_format.rs
+msgid "12-hour"
+msgstr "12 horas"
+
+#: src/model/chart/time_format.rs
+msgid "{clock} AM"
+msgstr "{clock} a. m."
+
+#: src/model/chart/time_format.rs
+msgid "{clock} PM"
+msgstr "{clock} p. m."
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Price change"
 msgstr "Variación de precio"

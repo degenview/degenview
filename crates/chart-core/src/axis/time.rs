@@ -7,8 +7,9 @@
 //! * Every bar is **weighed** by the biggest calendar unit that changed since the bar before it: a
 //!   year (70), a month (60), a week (50, Monday on), a day (40), an hour (30 to 32) or a minute (20
 //!   to 22). Time is read in the chart's time zone, passed in as seconds already moved into it.
-//! * A bar's label is by its weight: `HH:MM` (`HH:MM:SS` under a minute), a day of the month, a month
-//!   name, a year. **Never a weekday**, and a daily, weekly or monthly chart has no `HH:MM` at all.
+//! * A bar's label is by its weight: a clock (`HH:MM`, or `HH:MM:SS` under a minute), a day of the
+//!   month, a month name, a year. The clock text is passed in, as the month names are. **Never a
+//!   weekday**, and a daily, weekly or monthly chart has no clock at all.
 //! * The labels shown are picked from the heaviest level down. A lighter level adds only the marks
 //!   that touch no mark already kept, so zoomed out the day numbers give way to months, then years,
 //!   and nothing ever overlaps. A level in which too many marks collide is dropped altogether.
@@ -156,14 +157,16 @@ impl TimeAxis {
     }
 
     /// Picks the bars that carry a label when a bar is `spacing` points wide and the font
-    /// `font_size` points high. `measure` is the width of a text in the regular font, asked once for
-    /// each distinct label; `months` are the twelve month names.
+    /// `font_size` points high. `months` are the twelve month names. `measure` is the width of a
+    /// text in the regular font, asked once for each distinct label. `clock` writes an hour mark:
+    /// hour, minute, and the second when the bar is under a minute.
     pub fn select(
         &self,
         spacing: f32,
         font_size: f32,
         months: &[impl AsRef<str>],
         measure: &mut dyn FnMut(&str) -> f32,
+        clock: &mut dyn FnMut(u32, u32, Option<u32>) -> String,
     ) -> Selection {
         let spacing = f64::from(spacing);
         let padding = f64::from(font_size) * 5.0 / 14.0;
@@ -173,6 +176,7 @@ impl TimeAxis {
             marks: &self.marks,
             widths: HashMap::new(),
             measure,
+            clock,
             months,
             narrowest,
             padding,
@@ -258,12 +262,14 @@ impl TimeAxis {
     }
 
     /// The labels of the bars from `first` to `last` of `selection`, which are bold and what they say.
+    /// `clock` is the same writer [`select`](Self::select) measured.
     pub fn labels(
         &self,
         selection: &Selection,
         first: usize,
         last: usize,
         months: &[impl AsRef<str>],
+        clock: &mut dyn FnMut(u32, u32, Option<u32>) -> String,
     ) -> Vec<AxisLabel> {
         let shown: Vec<u32> = selection
             .bars
@@ -286,7 +292,7 @@ impl TimeAxis {
                 let mark = self.marks[bar as usize];
                 AxisLabel {
                     index: bar as usize,
-                    text: label_text(mark.key, months),
+                    text: label_text(mark.key, months, clock),
                     bold: mark.weight >= heaviest,
                 }
             })
@@ -309,6 +315,7 @@ struct Fit<'a, S: AsRef<str>> {
     marks: &'a [Mark],
     widths: HashMap<LabelKey, f64>,
     measure: &'a mut dyn FnMut(&str) -> f32,
+    clock: &'a mut dyn FnMut(u32, u32, Option<u32>) -> String,
     months: &'a [S],
     narrowest: f64,
     padding: f64,
@@ -319,11 +326,11 @@ impl<S: AsRef<str>> Fit<'_, S> {
     /// Half the room a mark takes: half its label, but not under the narrowest, and the padding.
     fn half(&mut self, bar: u32) -> f64 {
         let key = self.marks[bar as usize].key;
-        let (measure, months) = (&mut self.measure, self.months);
+        let (measure, clock, months) = (&mut self.measure, &mut self.clock, self.months);
         let width = *self
             .widths
             .entry(key)
-            .or_insert_with(|| f64::from(measure(&label_text(key, months))));
+            .or_insert_with(|| f64::from(measure(&label_text(key, months, clock))));
         width.max(self.narrowest) / 2.0 + self.padding
     }
 
@@ -477,16 +484,24 @@ fn label_key(rank: u8, cadence: Cadence, local: &Local) -> LabelKey {
     }
 }
 
-fn label_text(key: LabelKey, months: &[impl AsRef<str>]) -> String {
+/// Hour, minute and an optional second, written `HH:MM` or `HH:MM:SS`. A chart that has not
+/// chosen a clock passes this.
+pub fn hour24(hour: u32, minute: u32, second: Option<u32>) -> String {
+    match second {
+        Some(second) => format!("{hour:02}:{minute:02}:{second:02}"),
+        None => format!("{hour:02}:{minute:02}"),
+    }
+}
+
+fn label_text(
+    key: LabelKey,
+    months: &[impl AsRef<str>],
+    clock: &mut dyn FnMut(u32, u32, Option<u32>) -> String,
+) -> String {
     let value = key & 0xff_ffff;
     match key >> 24 {
-        0 => format!(
-            "{:02}:{:02}:{:02}",
-            value / 3_600,
-            value % 3_600 / 60,
-            value % 60
-        ),
-        1 => format!("{:02}:{:02}", value / 60, value % 60),
+        0 => clock(value / 3_600, value % 3_600 / 60, Some(value % 60)),
+        1 => clock(value / 60, value % 60, None),
         2 => value.to_string(),
         3 => months
             .get(value as usize - 1)

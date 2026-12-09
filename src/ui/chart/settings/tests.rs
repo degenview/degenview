@@ -1,11 +1,14 @@
-use super::appearance::{PRICE_SAMPLES, decimals_hint, price_axis, scale_hint, small_prices_hint};
+use super::appearance::{
+    PRICE_SAMPLES, date_axis, date_format_hint, decimals_hint, price_axis, scale_hint,
+    small_prices_hint, time_format_hint,
+};
 use super::scripts::{RowEvent, action_for};
 use super::*;
 use crate::model::chart::price_format::MAX_DECIMALS;
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::pine::command::{NewScript, ScriptCommand};
 use crate::model::pine::script::{LocalScript, ScriptType};
-use crate::model::{IndicatorConfig, PriceFormat, SmallPrices};
+use crate::model::{DateFormat, IndicatorConfig, PriceFormat, SmallPrices, TimeFormat};
 use crate::store::SharedStore;
 use crate::store::Store;
 use crate::ui::chart::card::ChartCard;
@@ -353,6 +356,58 @@ fn appearance_text(source: DataSource) -> String {
         output.textures_delta.clear();
     }
     text
+}
+
+#[test]
+fn the_date_axis_hints_say_what_each_choice_does() {
+    let date_hints: Vec<&str> = DateFormat::ALL.into_iter().map(date_format_hint).collect();
+    for (index, hint) in date_hints.iter().enumerate() {
+        assert!(!hint.is_empty());
+        assert!(date_hints.iter().skip(index + 1).all(|other| other != hint));
+    }
+    let time_hints: Vec<&str> = TimeFormat::ALL.into_iter().map(time_format_hint).collect();
+    for (index, hint) in time_hints.iter().enumerate() {
+        assert!(!hint.is_empty());
+        assert!(time_hints.iter().skip(index + 1).all(|other| other != hint));
+    }
+}
+
+#[test]
+fn the_date_axis_section_names_the_format_and_shows_the_example() {
+    let ctx = egui::Context::default();
+    let mut card = ChartCard::default();
+    let mut text = String::new();
+    for _ in 0..2 {
+        text.clear();
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            date_axis(ui, &mut card);
+        });
+        for clipped in &output.shapes {
+            shape_text(&clipped.shape, &mut text);
+        }
+        output.textures_delta.clear();
+    }
+    assert!(text.contains("Date axis"), "{text}");
+    assert!(text.contains("Date format"), "{text}");
+    assert!(text.contains("Time format"), "{text}");
+    assert!(
+        text.contains(time_format_hint(TimeFormat::Hour24)),
+        "{text}"
+    );
+    assert!(text.contains(TimeFormat::Hour24.label()), "{text}");
+    assert!(text.contains("22:13"), "{text}");
+    assert!(
+        text.contains(date_format_hint(DateFormat::Weekday)),
+        "{text}"
+    );
+    assert!(text.contains(DateFormat::Weekday.label()), "{text}");
+    assert!(text.contains("Fri 04 Dec '26"), "{text}");
+    assert_eq!(
+        card.appearance().date_format,
+        DateFormat::Weekday,
+        "drawing the section picks nothing"
+    );
+    assert_eq!(card.appearance().time_format, TimeFormat::Hour24);
 }
 
 #[test]

@@ -1,11 +1,11 @@
 //! The Appearance page: the price axis (scale, decimals, small prices) with its example prices,
-//! and the line colours with their preview.
+//! the date axis with its example date and time, and the line colours with their preview.
 
 use super::{ChartSettingsAction, ChartSettingsContext, templates};
 use crate::i18n::{tr, tr_n};
 use crate::model::chart::price_format::MAX_DECIMALS;
 use crate::model::chart::price_scale::PriceScaleMode;
-use crate::model::{ChartAppearance, PriceFormat, SmallPrices};
+use crate::model::{ChartAppearance, DateFormat, PriceFormat, SmallPrices, TimeFormat};
 use crate::store::SharedStore;
 use crate::ui::chart::card::ChartCard;
 use crate::ui::chart::settings::templates::TemplateState;
@@ -38,7 +38,10 @@ pub(super) fn appearance_page(
     }
 
     ui.add_space(16.0);
-    price_axis(ui, c.card, c.scale_mode, c.scale_inverted)
+    let scale = price_axis(ui, c.card, c.scale_mode, c.scale_inverted);
+    ui.add_space(16.0);
+    date_axis(ui, c.card);
+    scale
 }
 
 /// What the price scale reads, for the line under the Scale picker.
@@ -246,6 +249,149 @@ fn price_preview(ui: &mut Ui, format: PriceFormat) {
                     tile.left_bottom() + vec2(14.0, -11.0),
                     Align2::LEFT_BOTTOM,
                     format.format(sample),
+                    FontId::proportional(15.0),
+                    theme::text_primary(),
+                );
+            }
+        });
+    });
+}
+
+/// How the chart writes a date and a time on the crosshair and the time tags, and the clock on
+/// the time axis, with a preview. The date marks along the axis stay short. The card stores the
+/// choice.
+pub(super) fn date_axis(ui: &mut Ui, card: &mut ChartCard) {
+    let appearance = card.appearance();
+    let (date_format, time_format) = (appearance.date_format, appearance.time_format);
+    card::section_title(
+        ui,
+        tr!("Date axis"),
+        Some(tr!(
+            "How dates and times are written on the crosshair and the time tags, and the clock on the time axis."
+        )),
+    );
+    // The section title tightens the spacing for its own subtitle; the cards keep the page's.
+    ui.spacing_mut().item_spacing.y = 8.0;
+    card::card_reserving(
+        ui,
+        Icon::Calendar,
+        tr!("Date format"),
+        Some(date_format_hint(date_format)),
+        200.0,
+        |ui| {
+            let labels: Vec<String> = DateFormat::ALL
+                .iter()
+                .map(|choice| format!("{}  {}", choice.example(), choice.label()))
+                .collect();
+            let selected = DateFormat::ALL
+                .iter()
+                .position(|candidate| *candidate == date_format)
+                .unwrap_or_default();
+            if let Some(index) = kit::menu_picker_fitted(ui, 200.0, &labels, selected, true) {
+                card.appearance_mut().date_format = DateFormat::ALL[index];
+            }
+        },
+    );
+    card::card_reserving(
+        ui,
+        Icon::Clock,
+        tr!("Time format"),
+        Some(time_format_hint(time_format)),
+        200.0,
+        |ui| {
+            let labels: Vec<String> = TimeFormat::ALL
+                .iter()
+                .map(|choice| format!("{}  {}", choice.example(), choice.label()))
+                .collect();
+            let selected = TimeFormat::ALL
+                .iter()
+                .position(|candidate| *candidate == time_format)
+                .unwrap_or_default();
+            if let Some(index) = kit::menu_picker_fitted(ui, 200.0, &labels, selected, true) {
+                card.appearance_mut().time_format = TimeFormat::ALL[index];
+            }
+        },
+    );
+    date_preview(
+        ui,
+        card.appearance().date_format,
+        card.appearance().time_format,
+    );
+}
+
+pub(super) fn date_format_hint(format: DateFormat) -> &'static str {
+    match format {
+        DateFormat::Weekday => {
+            tr!("The day of the week, then the day, a short month and a two-digit year.")
+        }
+        DateFormat::YearMonthDay => tr!("Year, month and day."),
+        DateFormat::DayMonthYear => tr!("Day, month and year."),
+        DateFormat::MonthDayYear => tr!("Month, day and year."),
+        DateFormat::MonthDayYearWords => tr!("A short month, then the day and the year."),
+    }
+}
+
+pub(super) fn time_format_hint(format: TimeFormat) -> &'static str {
+    match format {
+        TimeFormat::Hour24 => tr!("Hours from 00 to 23."),
+        TimeFormat::Hour12 => tr!("Hours from 1 to 12, with AM or PM."),
+    }
+}
+
+/// A card showing the sample date and time as the chart will write them now: one tile each.
+fn date_preview(ui: &mut Ui, date_format: DateFormat, time_format: TimeFormat) {
+    const TILE_HEIGHT: f32 = 58.0;
+    const TILE_GAP: f32 = 10.0;
+    let date = date_format.example();
+    let time = time_format.example();
+    let tiles = [(tr!("Date"), date.as_str()), (tr!("Time"), time.as_str())];
+    let width = ui.available_width();
+    kit::card_frame(false).show(ui, |ui| {
+        ui.set_width(width - 28.0 - 2.0);
+        // The header is a card's own: a tile, a title and a hint.
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 14.0;
+            let (badge, _) = ui.allocate_exact_size(Vec2::splat(30.0), Sense::hover());
+            kit::paint_card_badge(ui, badge, Icon::Eye);
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing.y = 3.0;
+                ui.label(kit::text(
+                    tr!("Example"),
+                    12.0,
+                    kit::SEMIBOLD,
+                    theme::text_primary(),
+                ));
+                ui.label(kit::text(
+                    tr!("The same date and time, written the way this chart will show them."),
+                    10.5,
+                    kit::REGULAR,
+                    theme::text_secondary(),
+                ));
+            });
+        });
+        ui.add_space(12.0);
+        let count = tiles.len() as f32;
+        let tile_width = (ui.available_width() - TILE_GAP * (count - 1.0)) / count;
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = TILE_GAP;
+            for (caption, sample) in tiles {
+                let (tile, _) =
+                    ui.allocate_exact_size(vec2(tile_width, TILE_HEIGHT), Sense::hover());
+                kit::paint_well(ui, tile, 10.0);
+                let caption = kit::galley(
+                    ui,
+                    &caption.to_uppercase(),
+                    kit::size::CAPTION - 1.0,
+                    kit::SEMIBOLD,
+                    theme::text_tertiary(),
+                    tile_width - 28.0,
+                );
+                ui.painter()
+                    .galley(tile.left_top() + vec2(14.0, 11.0), caption, Color32::WHITE);
+                ui.painter().text(
+                    tile.left_bottom() + vec2(14.0, -11.0),
+                    Align2::LEFT_BOTTOM,
+                    sample,
                     FontId::proportional(15.0),
                     theme::text_primary(),
                 );

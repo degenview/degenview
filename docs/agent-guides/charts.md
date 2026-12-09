@@ -40,10 +40,13 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
   the same face drawn twice `price_text::faux_bold_offset` (one device pixel) apart (Inter ships regular only); `ui::chart::price_text`
   paints the subscript count.
 - The time-axis tag (crosshair, locked time line, point pick, drawings' time lines) is
-  `ui::chart::time_tag` and reads as TradingView's: `Fri 04 Dec '26   21:56`, with seconds below a
-  minute, the date alone from a day up. The date is `i18n::datetime::axis_date`. Other screens keep
-  `format::timestamp`.
-- `axis_decimals` (0–12) and `axis_small_prices` stay chart-local across template application.
+  `ui::chart::time_tag` and, by default, reads as TradingView's: `Fri 04 Dec '26   21:56`, with
+  seconds below a minute, the date alone from a day up. The date is the chart's `DateFormat`
+  (`i18n::datetime::axis_date` for the default). The clock is the chart's `TimeFormat`: 24-hour by
+  default (`21:56`), or 12-hour (`9:56 PM`). Other screens keep `format::timestamp` and a 24-hour
+  clock. The date marks along the axis stay short. The clock marks use `TimeFormat`.
+- `axis_decimals` (0–12), `axis_small_prices`, `date_format` and `time_format` stay chart-local
+  across template application.
 
 ## The header over the plot
 
