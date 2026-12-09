@@ -216,7 +216,7 @@ fn parse_instance_id(raw: &str) -> Result<u64, CallToolResult> {
 impl DegenViewMcp {
     #[tool(
         name = "degenview_list_pine_scripts",
-        description = "List the Pine scripts in DegenView's Pine Studio: id, name, type (indicator, strategy, library), whether an unsaved draft exists, and the last compile status. No file paths are returned.",
+        description = "List the Pine scripts in DegenView's Pine Studio: script_id (the id every other Pine tool takes; a name is not an id and two scripts can share one), name, type (indicator, strategy, library), whether an unsaved draft exists, and the last compile status. No file paths are returned.",
         annotations(
             read_only_hint = true,
             destructive_hint = false,

@@ -155,6 +155,11 @@ fn only_a_compiling_indicator_or_strategy_can_be_applied() {
         script_to_apply(&mut store, "missing", &none),
         Err(McpError::NotFound(_))
     ));
+    // A name passed as an id is refused with what an id is and where to get one.
+    let Err(McpError::NotFound(message)) = find_script(&mut store, "STRYK") else {
+        panic!("a name is not an id");
+    };
+    assert!(message.contains("degenview_list_pine_scripts"), "{message}");
     let _ = std::fs::remove_dir_all(root);
 }
 
