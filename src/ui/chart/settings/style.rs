@@ -13,6 +13,7 @@ use crate::ui::chart::series::{HLC_FILL_ALPHA, color as paint_color, line_defaul
 use crate::ui::icons::Icon;
 use crate::ui::kit;
 use crate::ui::settings::card;
+use crate::ui::theme;
 use degenview_market_core::DataSource;
 use eframe::egui::{self, Id, Ui, color_picker::Alpha, vec2};
 
@@ -296,6 +297,30 @@ pub(in crate::ui) fn color_control(
     if slot.is_some() && kit::push_button(ui, None, tr!("Reset"), true).clicked() {
         *slot = None;
     }
+    color_well_of(ui, title, slot, default);
+}
+
+/// A colour that follows `default` until picked, named beside its box, read left to right: for
+/// a line of them under a card's text. "Reset" follows the box once a colour is picked.
+pub(in crate::ui) fn labeled_color(
+    ui: &mut Ui,
+    title: &str,
+    slot: &mut Option<Rgba>,
+    default: Rgba,
+) {
+    ui.label(kit::text(
+        title,
+        11.0,
+        kit::REGULAR,
+        theme::text_secondary(),
+    ));
+    color_well_of(ui, title, slot, default);
+    if slot.is_some() && kit::push_button(ui, None, tr!("Reset"), true).clicked() {
+        *slot = None;
+    }
+}
+
+fn color_well_of(ui: &mut Ui, title: &str, slot: &mut Option<Rgba>, default: Rgba) {
     let shown = paint_color(slot.unwrap_or(default));
     if let Some(picked) = kit::color_well(ui, vec2(44.0, 24.0), title, shown, Alpha::OnlyBlend) {
         *slot = Some(picked.to_srgba_unmultiplied());

@@ -9,7 +9,7 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 /// Width kept for a card's control when its text wraps.
-const CONTROL_RESERVE: f32 = 130.0;
+pub const CONTROL_RESERVE: f32 = 130.0;
 /// The least room the words of a card may be left beside its control: below it the control moves
 /// under them.
 const MIN_TEXT_ROOM: f32 = 120.0;
@@ -57,6 +57,21 @@ pub fn card_reserving<R>(
     hint: Option<&str>,
     reserve: f32,
     control: impl FnOnce(&mut Ui) -> R,
+) -> R {
+    card_below(ui, icon, title, hint, reserve, control, None::<fn(&mut Ui)>)
+}
+
+/// [`card_reserving`] with a line of its own under the text and the control, in the same card:
+/// settings that only matter while the control is on. `below` is `None` when there is nothing to
+/// show, and the card is then the one [`card_reserving`] draws.
+pub fn card_below<R>(
+    ui: &mut Ui,
+    icon: Icon,
+    title: &str,
+    hint: Option<&str>,
+    reserve: f32,
+    control: impl FnOnce(&mut Ui) -> R,
+    below: Option<impl FnOnce(&mut Ui)>,
 ) -> R {
     let width = ui.available_width();
     let mut result = None;
@@ -124,6 +139,14 @@ pub fn card_reserving<R>(
                 result = control.take().map(|control| control(ui));
             },
         );
+    }
+    if let Some(below) = below {
+        inner.add_space(10.0);
+        // Under the text, not under the badge.
+        inner.horizontal(|ui| {
+            ui.add_space(30.0 + 14.0);
+            below(ui);
+        });
     }
     let hovered = ui.rect_contains_pointer(prepared.content_ui.min_rect().expand(12.0));
     prepared.frame = crate::ui::kit::card_frame(hovered);

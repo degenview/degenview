@@ -12,6 +12,7 @@ use crate::ui::accessibility;
 use crate::ui::kit;
 use crate::ui::theme;
 use eframe::egui::color_picker::Alpha;
+use eframe::egui::emath::GuiRounding;
 use eframe::egui::{
     self, Color32, CursorIcon, Id, Key, Mesh, Painter, Pos2, Rect, Sense, Shape, Stroke,
     StrokeKind, Ui, Vec2, pos2, vec2,
@@ -379,6 +380,9 @@ pub fn paint_swatch_on(
     radius: f32,
     background: Color32,
 ) {
+    // On whole pixels: the fill, the checkerboard and the hairline otherwise round their edges
+    // differently, and a swatch at a half-point position shows a strip outside its outline.
+    let rect = rect.round_to_pixels(painter.ctx().pixels_per_point());
     if color.a() < 255 {
         checkerboard(painter, rect);
         painter.rect_filled(rect, 0.0, color);
