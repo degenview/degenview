@@ -71,8 +71,28 @@ fn hits(shape: &Shape, at: Pos2, meshes: Meshes) -> bool {
                     let corners =
                         [0, 1, 2].map(|corner| mesh.vertices[triangle[corner] as usize].pos);
                     geo::polygon_contains(&corners, at)
+                        || geo::distance_to_polyline(at, &corners, true) <= SOLID_REACH
                 })
         }
         _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use eframe::egui::{epaint::Mesh, pos2};
+
+    #[test]
+    fn a_thin_column_is_caught_just_beside_it() {
+        let mut mesh = Mesh::default();
+        mesh.add_colored_rect(
+            Rect::from_min_max(pos2(10.0, 10.0), pos2(11.0, 90.0)),
+            Color32::GREEN,
+        );
+        let column = Shape::mesh(mesh);
+        assert!(hits(&column, pos2(12.5, 50.0), Meshes::Targets));
+        assert!(!hits(&column, pos2(16.0, 50.0), Meshes::Targets));
+        assert!(!hits(&column, pos2(10.5, 50.0), Meshes::Ignored));
     }
 }
