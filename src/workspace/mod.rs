@@ -1196,6 +1196,7 @@ mod tests {
                         axis_decimals: Some(3),
                         axis_small_prices: crate::model::SmallPrices::Decimals,
                         date_format: crate::model::DateFormat::default(),
+                        date_weekday: true,
                         time_format: crate::model::TimeFormat::default(),
                         style: crate::model::ChartStyle {
                             chart_type: crate::model::ChartType::Renko,

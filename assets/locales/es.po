@@ -11664,6 +11664,18 @@ msgid "Price axis"
 msgstr "Eje de precios"
 
 #: src/ui/chart/settings/appearance.rs
+msgid "Day of week on labels"
+msgstr "Día de la semana en las etiquetas"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Writes the day of the week before the date."
+msgstr "Escribe el día de la semana antes de la fecha."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "The order and the separators of a date."
+msgstr "El orden y los separadores de una fecha."
+
+#: src/ui/chart/settings/appearance.rs
 msgid "Date axis"
 msgstr "Eje de fechas"
 
@@ -11674,46 +11686,6 @@ msgstr "Formato de fecha"
 #: src/ui/chart/settings/appearance.rs
 msgid "How dates and times are written on the crosshair and the time tags, and the clock on the time axis."
 msgstr "Cómo se escriben las fechas y las horas en la cruz y las etiquetas de tiempo, y el reloj en el eje de tiempo."
-
-#: src/ui/chart/settings/appearance.rs
-msgid "The day of the week, then the day, a short month and a two-digit year."
-msgstr "El día de la semana, luego el día, un mes corto y un año de dos cifras."
-
-#: src/ui/chart/settings/appearance.rs
-msgid "Year, month and day."
-msgstr "Año, mes y día."
-
-#: src/ui/chart/settings/appearance.rs
-msgid "Day, month and year."
-msgstr "Día, mes y año."
-
-#: src/ui/chart/settings/appearance.rs
-msgid "Month, day and year."
-msgstr "Mes, día y año."
-
-#: src/ui/chart/settings/appearance.rs
-msgid "A short month, then the day and the year."
-msgstr "Un mes corto, luego el día y el año."
-
-#: src/model/chart/date_format.rs
-msgid "With the weekday"
-msgstr "Con el día de la semana"
-
-#: src/model/chart/date_format.rs
-msgid "Year first"
-msgstr "Año primero"
-
-#: src/model/chart/date_format.rs
-msgid "Day first"
-msgstr "Día primero"
-
-#: src/model/chart/date_format.rs
-msgid "Month first"
-msgstr "Mes primero"
-
-#: src/model/chart/date_format.rs
-msgid "Month name"
-msgstr "Nombre del mes"
 
 #: src/ui/chart/settings/appearance.rs
 msgid "The same date and time, written the way this chart will show them."

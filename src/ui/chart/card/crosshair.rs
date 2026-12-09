@@ -204,7 +204,6 @@ impl ChartCard {
         style: &CanvasStyle,
         grid: Grid,
     ) {
-        let appearance = self.appearance();
         time_tag::paint(
             painter,
             plot,
@@ -214,8 +213,7 @@ impl ChartCard {
                 time_ms,
                 self.timeframe,
                 grid,
-                appearance.date_format,
-                appearance.time_format,
+                self.appearance().moment_format(),
             ),
             Color32::from_gray(79),
             style,

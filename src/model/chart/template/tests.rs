@@ -178,6 +178,7 @@ fn a_template_holds_no_market_data_and_nothing_but_the_look() {
                 "axis_decimals",
                 "axis_small_prices",
                 "date_format",
+                "date_weekday",
                 "time_format",
                 "style",
                 "canvas"
@@ -350,7 +351,8 @@ fn appearance_and_canvas_takes_the_template_whole_but_the_axis_decimals() {
     let mut target = ChartAppearance::default();
     target.axis_decimals = Some(2);
     target.axis_small_prices = SmallPrices::ZeroCount;
-    target.date_format = DateFormat::YearMonthDay;
+    target.date_format = DateFormat::YearMonthDayDash;
+    target.date_weekday = false;
     target.time_format = TimeFormat::Hour12;
     let merged = ApplyScope::AppearanceAndCanvas.merge(&target, &styled());
     assert_eq!(merged.style, styled().style);
@@ -362,7 +364,8 @@ fn appearance_and_canvas_takes_the_template_whole_but_the_axis_decimals() {
         "precision follows the market"
     );
     assert_eq!(merged.axis_small_prices, SmallPrices::ZeroCount);
-    assert_eq!(merged.date_format, DateFormat::YearMonthDay);
+    assert_eq!(merged.date_format, DateFormat::YearMonthDayDash);
+    assert!(!merged.date_weekday);
     assert_eq!(merged.time_format, TimeFormat::Hour12);
 }
 
@@ -380,7 +383,8 @@ fn a_template_decides_the_countdown_whichever_way_it_is_set() {
 #[test]
 fn colors_and_canvas_keeps_the_target_type_and_what_its_bars_are_built_from() {
     let mut target = ChartAppearance::default();
-    target.date_format = DateFormat::DayMonthYear;
+    target.date_format = DateFormat::DayMonthYearDash;
+    target.date_weekday = false;
     target.time_format = TimeFormat::Hour12;
     target.style.chart_type = ChartType::Kagi;
     target.style.kagi.size.method = SizeMethod::Percent;
@@ -395,7 +399,8 @@ fn colors_and_canvas_keeps_the_target_type_and_what_its_bars_are_built_from() {
     assert_eq!(merged.canvas, template.canvas);
     assert_eq!(merged.bullish, template.bullish);
     assert_eq!(merged.axis_small_prices, SmallPrices::ZeroCount);
-    assert_eq!(merged.date_format, DateFormat::DayMonthYear);
+    assert_eq!(merged.date_format, DateFormat::DayMonthYearDash);
+    assert!(!merged.date_weekday);
     assert_eq!(merged.time_format, TimeFormat::Hour12);
     // The look the template carried still arrives.
     assert_eq!(merged.style.candles.up_body, Some([7, 7, 7, 255]));

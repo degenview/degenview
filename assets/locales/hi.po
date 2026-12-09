@@ -12520,6 +12520,18 @@ msgid "Price axis"
 msgstr "कीमत अक्ष"
 
 #: src/ui/chart/settings/appearance.rs
+msgid "Day of week on labels"
+msgstr "लेबल पर सप्ताह का दिन"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Writes the day of the week before the date."
+msgstr "तिथि से पहले सप्ताह का दिन लिखता है।"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "The order and the separators of a date."
+msgstr "तिथि का क्रम और विभाजक।"
+
+#: src/ui/chart/settings/appearance.rs
 msgid "Date axis"
 msgstr "तिथि अक्ष"
 
@@ -12530,46 +12542,6 @@ msgstr "तिथि प्रारूप"
 #: src/ui/chart/settings/appearance.rs
 msgid "How dates and times are written on the crosshair and the time tags, and the clock on the time axis."
 msgstr "क्रॉसहेयर और समय टैग पर तिथि और समय कैसे लिखे जाते हैं, और समय अक्ष पर घड़ी।"
-
-#: src/ui/chart/settings/appearance.rs
-msgid "The day of the week, then the day, a short month and a two-digit year."
-msgstr "सप्ताह का दिन, फिर दिन, छोटा महीना और दो अंकों का वर्ष।"
-
-#: src/ui/chart/settings/appearance.rs
-msgid "Year, month and day."
-msgstr "वर्ष, महीना और दिन।"
-
-#: src/ui/chart/settings/appearance.rs
-msgid "Day, month and year."
-msgstr "दिन, महीना और वर्ष।"
-
-#: src/ui/chart/settings/appearance.rs
-msgid "Month, day and year."
-msgstr "महीना, दिन और वर्ष।"
-
-#: src/ui/chart/settings/appearance.rs
-msgid "A short month, then the day and the year."
-msgstr "छोटा महीना, फिर दिन और वर्ष।"
-
-#: src/model/chart/date_format.rs
-msgid "With the weekday"
-msgstr "सप्ताह के दिन के साथ"
-
-#: src/model/chart/date_format.rs
-msgid "Year first"
-msgstr "वर्ष पहले"
-
-#: src/model/chart/date_format.rs
-msgid "Day first"
-msgstr "दिन पहले"
-
-#: src/model/chart/date_format.rs
-msgid "Month first"
-msgstr "महीना पहले"
-
-#: src/model/chart/date_format.rs
-msgid "Month name"
-msgstr "महीने का नाम"
 
 #: src/ui/chart/settings/appearance.rs
 msgid "The same date and time, written the way this chart will show them."

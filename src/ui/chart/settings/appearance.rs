@@ -5,7 +5,9 @@ use super::{ChartSettingsAction, ChartSettingsContext, templates};
 use crate::i18n::{tr, tr_n};
 use crate::model::chart::price_format::MAX_DECIMALS;
 use crate::model::chart::price_scale::PriceScaleMode;
-use crate::model::{ChartAppearance, DateFormat, PriceFormat, SmallPrices, TimeFormat};
+use crate::model::{
+    ChartAppearance, DateFormat, MomentFormat, PriceFormat, SmallPrices, TimeFormat,
+};
 use crate::store::SharedStore;
 use crate::ui::chart::card::ChartCard;
 use crate::ui::chart::settings::templates::TemplateState;
@@ -267,7 +269,11 @@ fn preview_card(ui: &mut Ui, hint: &str, tiles: &[(&str, String)]) {
 /// choice.
 pub(super) fn date_axis(ui: &mut Ui, card: &mut ChartCard) {
     let appearance = card.appearance();
-    let (date_format, time_format) = (appearance.date_format, appearance.time_format);
+    let (date_format, weekday, time_format) = (
+        appearance.date_format,
+        appearance.date_weekday,
+        appearance.time_format,
+    );
     card::section_title(
         ui,
         tr!("Date axis"),
@@ -277,16 +283,25 @@ pub(super) fn date_axis(ui: &mut Ui, card: &mut ChartCard) {
     );
     // The section title tightens the spacing for its own subtitle; the cards keep the page's.
     ui.spacing_mut().item_spacing.y = 8.0;
+    card::card(
+        ui,
+        Icon::Calendar,
+        tr!("Day of week on labels"),
+        Some(tr!("Writes the day of the week before the date.")),
+        |ui| {
+            card::switch(ui, &mut card.appearance_mut().date_weekday);
+        },
+    );
     card::card_reserving(
         ui,
         Icon::Calendar,
         tr!("Date format"),
-        Some(date_format_hint(date_format)),
+        Some(tr!("The order and the separators of a date.")),
         200.0,
         |ui| {
             let labels: Vec<String> = DateFormat::ALL
                 .iter()
-                .map(|choice| format!("{}  {}", choice.example(), choice.label()))
+                .map(|choice| choice.example(weekday))
                 .collect();
             let selected = DateFormat::ALL
                 .iter()
@@ -317,23 +332,7 @@ pub(super) fn date_axis(ui: &mut Ui, card: &mut ChartCard) {
             }
         },
     );
-    date_preview(
-        ui,
-        card.appearance().date_format,
-        card.appearance().time_format,
-    );
-}
-
-pub(super) fn date_format_hint(format: DateFormat) -> &'static str {
-    match format {
-        DateFormat::Weekday => {
-            tr!("The day of the week, then the day, a short month and a two-digit year.")
-        }
-        DateFormat::YearMonthDay => tr!("Year, month and day."),
-        DateFormat::DayMonthYear => tr!("Day, month and year."),
-        DateFormat::MonthDayYear => tr!("Month, day and year."),
-        DateFormat::MonthDayYearWords => tr!("A short month, then the day and the year."),
-    }
+    date_preview(ui, card.appearance().moment_format());
 }
 
 pub(super) fn time_format_hint(format: TimeFormat) -> &'static str {
@@ -344,10 +343,10 @@ pub(super) fn time_format_hint(format: TimeFormat) -> &'static str {
 }
 
 /// A card showing the sample date and time as the chart will write them now: one tile each.
-fn date_preview(ui: &mut Ui, date_format: DateFormat, time_format: TimeFormat) {
+fn date_preview(ui: &mut Ui, format: MomentFormat) {
     let tiles = [
-        (tr!("Date"), date_format.example()),
-        (tr!("Time"), time_format.example()),
+        (tr!("Date"), format.date.example(format.weekday)),
+        (tr!("Time"), format.time.example()),
     ];
     preview_card(
         ui,

@@ -102,7 +102,6 @@ impl ChartCard {
         }
         let text = if from.is_some() {
             let (from, to) = (time_of(first), time_of(last));
-            let appearance = self.appearance();
             tr!(
                 "Logs · {range}",
                 range = time_tag::span(
@@ -110,8 +109,7 @@ impl ChartCard {
                     to,
                     self.timeframe,
                     grid,
-                    appearance.date_format,
-                    appearance.time_format,
+                    self.appearance().moment_format(),
                 )
             )
         } else {

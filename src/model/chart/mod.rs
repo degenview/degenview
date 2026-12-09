@@ -11,6 +11,7 @@ pub mod kind;
 pub(in crate::model) mod layout;
 pub mod legend;
 pub mod look;
+pub mod moment_format;
 pub mod object_tree;
 pub(in crate::model) mod persisted;
 pub mod price_format;

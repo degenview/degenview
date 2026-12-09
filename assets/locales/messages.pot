@@ -503,10 +503,6 @@ msgid ""
 "place it."
 msgstr ""
 
-#: src/ui/chart/settings/appearance.rs
-msgid "A short month, then the day and the year."
-msgstr ""
-
 #: src/ui/workspace/snapshot_menu.rs
 #: src/workspace/chart/snapshot/select.rs
 #: src/workspace/chart/snapshot/studio/mod.rs
@@ -5202,12 +5198,8 @@ msgstr ""
 msgid "Day closes up"
 msgstr ""
 
-#: src/model/chart/date_format.rs
-msgid "Day first"
-msgstr ""
-
 #: src/ui/chart/settings/appearance.rs
-msgid "Day, month and year."
+msgid "Day of week on labels"
 msgstr ""
 
 #: src/ui/kit/timeframe_picker/grid.rs
@@ -10539,18 +10531,6 @@ msgstr ""
 
 #: src/model/pine/bundled/mod.rs
 msgid "Money Flow Index"
-msgstr ""
-
-#: src/model/chart/date_format.rs
-msgid "Month first"
-msgstr ""
-
-#: src/model/chart/date_format.rs
-msgid "Month name"
-msgstr ""
-
-#: src/ui/chart/settings/appearance.rs
-msgid "Month, day and year."
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
@@ -18030,10 +18010,6 @@ msgstr ""
 msgid "The day closes above its open. A flat day is not up."
 msgstr ""
 
-#: src/ui/chart/settings/appearance.rs
-msgid "The day of the week, then the day, a short month and a two-digit year."
-msgstr ""
-
 #: src/model/session_stats/mod.rs
 msgid "The day's high goes above the previous day's high."
 msgstr ""
@@ -18326,6 +18302,10 @@ msgstr ""
 
 #: src/model/editor_theme/roles.rs
 msgid "The number of the line the caret is on."
+msgstr ""
+
+#: src/ui/chart/settings/appearance.rs
+msgid "The order and the separators of a date."
 msgstr ""
 
 #: src/ui/market_flow/book/mod.rs
@@ -20949,10 +20929,6 @@ msgstr ""
 msgid "Win rate"
 msgstr ""
 
-#: src/model/chart/date_format.rs
-msgid "With the weekday"
-msgstr ""
-
 #: src/ui/tradingview/choose/symbols.rs
 msgid ""
 "Without an Alpaca key, US stocks are matched on Yahoo Finance, which needs "
@@ -21021,6 +20997,10 @@ msgstr ""
 msgid "Write, edit and organise scripts"
 msgstr ""
 
+#: src/ui/chart/settings/appearance.rs
+msgid "Writes the day of the week before the date."
+msgstr ""
+
 #: src/pine_studio/ai/panel.rs
 msgid "Writing the script… {count} line so far"
 msgid_plural "Writing the script… {count} lines so far"
@@ -21055,14 +21035,6 @@ msgstr ""
 
 #: src/ui/chart/session_menu.rs
 msgid "Yahoo reports no volume outside regular hours."
-msgstr ""
-
-#: src/model/chart/date_format.rs
-msgid "Year first"
-msgstr ""
-
-#: src/ui/chart/settings/appearance.rs
-msgid "Year, month and day."
 msgstr ""
 
 #: src/ui/chart/cmc_gauge.rs

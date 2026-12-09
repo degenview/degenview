@@ -68,6 +68,7 @@ impl ApplyScope {
                 axis_decimals: target.axis_decimals,
                 axis_small_prices: target.axis_small_prices,
                 date_format: target.date_format,
+                date_weekday: target.date_weekday,
                 time_format: target.time_format,
                 ..*template
             },
@@ -90,6 +91,7 @@ impl ApplyScope {
                     axis_decimals: target.axis_decimals,
                     axis_small_prices: target.axis_small_prices,
                     date_format: target.date_format,
+                    date_weekday: target.date_weekday,
                     time_format: target.time_format,
                     ..*template
                 }

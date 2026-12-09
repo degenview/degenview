@@ -11664,6 +11664,18 @@ msgid "Price axis"
 msgstr "Preisachse"
 
 #: src/ui/chart/settings/appearance.rs
+msgid "Day of week on labels"
+msgstr "Wochentag in Beschriftungen"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Writes the day of the week before the date."
+msgstr "Schreibt den Wochentag vor das Datum."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "The order and the separators of a date."
+msgstr "Die Reihenfolge und die Trennzeichen eines Datums."
+
+#: src/ui/chart/settings/appearance.rs
 msgid "Date axis"
 msgstr "Datumsachse"
 
@@ -11674,46 +11686,6 @@ msgstr "Datumsformat"
 #: src/ui/chart/settings/appearance.rs
 msgid "How dates and times are written on the crosshair and the time tags, and the clock on the time axis."
 msgstr "Wie Datum und Uhrzeit am Fadenkreuz und in den Zeitmarken geschrieben werden, und die Uhr auf der Zeitachse."
-
-#: src/ui/chart/settings/appearance.rs
-msgid "The day of the week, then the day, a short month and a two-digit year."
-msgstr "Der Wochentag, dann der Tag, ein kurzer Monat und ein zweistelliges Jahr."
-
-#: src/ui/chart/settings/appearance.rs
-msgid "Year, month and day."
-msgstr "Jahr, Monat und Tag."
-
-#: src/ui/chart/settings/appearance.rs
-msgid "Day, month and year."
-msgstr "Tag, Monat und Jahr."
-
-#: src/ui/chart/settings/appearance.rs
-msgid "Month, day and year."
-msgstr "Monat, Tag und Jahr."
-
-#: src/ui/chart/settings/appearance.rs
-msgid "A short month, then the day and the year."
-msgstr "Ein kurzer Monat, dann der Tag und das Jahr."
-
-#: src/model/chart/date_format.rs
-msgid "With the weekday"
-msgstr "Mit dem Wochentag"
-
-#: src/model/chart/date_format.rs
-msgid "Year first"
-msgstr "Jahr zuerst"
-
-#: src/model/chart/date_format.rs
-msgid "Day first"
-msgstr "Tag zuerst"
-
-#: src/model/chart/date_format.rs
-msgid "Month first"
-msgstr "Monat zuerst"
-
-#: src/model/chart/date_format.rs
-msgid "Month name"
-msgstr "Monatsname"
 
 #: src/ui/chart/settings/appearance.rs
 msgid "The same date and time, written the way this chart will show them."

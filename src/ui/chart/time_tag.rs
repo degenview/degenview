@@ -1,9 +1,9 @@
 //! The tag on the time axis that names one moment: under the crosshair, a locked time line, a
 //! point being picked and a drawing's time line. By default it reads as TradingView's does. The
-//! chart's date format changes the date, and its time format changes the clock.
+//! chart's [`MomentFormat`] changes the date, the weekday before it and the clock.
 
 use crate::i18n::tr;
-use crate::model::{DateFormat, TimeFormat};
+use crate::model::MomentFormat;
 use crate::ui::chart::canvas::CanvasStyle;
 use crate::ui::kit::fit::keep_within;
 use degenview_market_core::Timeframe;
@@ -18,13 +18,12 @@ const PADDING: f32 = 8.0;
 
 /// What the tag says for `epoch_ms` on a chart of `timeframe`: a bar of a day or longer is the
 /// date it trades on, on the market's `grid`; a shorter one is the date and time of day in the
-/// chart's zone, with seconds below a minute. `date_format` and `time_format` are the chart's.
+/// chart's zone, with seconds below a minute. `format` is the chart's.
 pub(in crate::ui) fn text(
     epoch_ms: i64,
     timeframe: Option<Timeframe>,
     grid: Grid,
-    date_format: DateFormat,
-    time_format: TimeFormat,
+    format: MomentFormat,
 ) -> String {
     let calendar = timeframe.is_some_and(|timeframe| !timeframe.is_intraday());
     let local_ms = if calendar {
@@ -35,7 +34,7 @@ pub(in crate::ui) fn text(
     };
     let seconds = local_ms.div_euclid(1_000);
     let (year, month, day) = civil_from_days(seconds.div_euclid(86_400));
-    let date = date_format.format(year, month, day);
+    let date = format.date_text(year, month, day);
     if calendar {
         return date;
     }
@@ -43,7 +42,7 @@ pub(in crate::ui) fn text(
     let second = timeframe
         .is_some_and(Timeframe::is_subminute)
         .then_some(of_day % 60);
-    let clock = time_format.format(of_day / 3_600, of_day % 3_600 / 60, second);
+    let clock = format.clock_text(of_day / 3_600, of_day % 3_600 / 60, second);
     format!("{date}{GAP}{clock}")
 }
 
@@ -54,14 +53,13 @@ pub(in crate::ui) fn span(
     to_ms: i64,
     timeframe: Option<Timeframe>,
     grid: Grid,
-    date_format: DateFormat,
-    time_format: TimeFormat,
+    format: MomentFormat,
 ) -> String {
-    let from = text(from_ms, timeframe, grid, date_format, time_format);
+    let from = text(from_ms, timeframe, grid, format);
     if from_ms == to_ms {
         return from;
     }
-    let to = text(to_ms, timeframe, grid, date_format, time_format);
+    let to = text(to_ms, timeframe, grid, format);
     let to = match (from.split_once(GAP), to.split_once(GAP)) {
         (Some((day, _)), Some((other, clock))) if day == other => clock,
         _ => &to,
@@ -94,29 +92,17 @@ pub(in crate::ui) fn paint(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::{DateFormat, TimeFormat};
 
     /// 2023-11-14 22:13:42 UTC, a Tuesday.
     const MOMENT: i64 = 1_700_000_022_000;
 
     fn text_default(epoch_ms: i64, timeframe: Option<Timeframe>, grid: Grid) -> String {
-        text(
-            epoch_ms,
-            timeframe,
-            grid,
-            DateFormat::default(),
-            TimeFormat::default(),
-        )
+        text(epoch_ms, timeframe, grid, MomentFormat::default())
     }
 
     fn span_default(from_ms: i64, to_ms: i64, timeframe: Option<Timeframe>, grid: Grid) -> String {
-        span(
-            from_ms,
-            to_ms,
-            timeframe,
-            grid,
-            DateFormat::default(),
-            TimeFormat::default(),
-        )
+        span(from_ms, to_ms, timeframe, grid, MomentFormat::default())
     }
 
     #[test]
@@ -174,49 +160,65 @@ mod tests {
 
     #[test]
     fn a_chosen_time_format_replaces_the_24_hour_clock() {
+        let twelve = MomentFormat {
+            time: TimeFormat::Hour12,
+            ..MomentFormat::default()
+        };
         assert_eq!(
-            text(
-                MOMENT,
-                Some(Timeframe::MINUTE_1),
-                Grid::Utc,
-                DateFormat::default(),
-                TimeFormat::Hour12
-            ),
+            text(MOMENT, Some(Timeframe::MINUTE_1), Grid::Utc, twelve),
             "Tue 14 Nov '23   10:13 PM"
         );
+        let day_first = MomentFormat {
+            date: DateFormat::DayMonthYearDash,
+            weekday: false,
+            time: TimeFormat::Hour12,
+        };
         assert_eq!(
-            text(
-                MOMENT,
-                Some(Timeframe::SECOND_30),
-                Grid::Utc,
-                DateFormat::DayMonthYear,
-                TimeFormat::Hour12
-            ),
+            text(MOMENT, Some(Timeframe::SECOND_30), Grid::Utc, day_first),
             "14-11-2023   10:13:42 PM"
         );
     }
 
     #[test]
     fn a_chosen_date_format_replaces_the_weekday_date() {
+        let year_first = MomentFormat {
+            date: DateFormat::YearMonthDayDash,
+            weekday: false,
+            ..MomentFormat::default()
+        };
         assert_eq!(
-            text(
-                MOMENT,
-                Some(Timeframe::DAY_1),
-                Grid::Utc,
-                DateFormat::YearMonthDay,
-                TimeFormat::default()
-            ),
+            text(MOMENT, Some(Timeframe::DAY_1), Grid::Utc, year_first),
             "2023-11-14"
         );
         assert_eq!(
-            text(
-                MOMENT,
-                Some(Timeframe::MINUTE_1),
-                Grid::Utc,
-                DateFormat::DayMonthYear,
-                TimeFormat::default()
-            ),
-            "14-11-2023   22:13"
+            text(MOMENT, Some(Timeframe::MINUTE_1), Grid::Utc, year_first),
+            "2023-11-14   22:13"
+        );
+    }
+
+    #[test]
+    fn the_weekday_is_its_own_choice() {
+        let slashes = MomentFormat {
+            date: DateFormat::MonthDayYearSlash,
+            ..MomentFormat::default()
+        };
+        assert_eq!(
+            text(MOMENT, Some(Timeframe::DAY_1), Grid::Utc, slashes),
+            "Tue 11/14/2023"
+        );
+        let plain = MomentFormat {
+            weekday: false,
+            ..slashes
+        };
+        assert_eq!(
+            text(MOMENT, Some(Timeframe::DAY_1), Grid::Utc, plain),
+            "11/14/2023"
+        );
+        // A shared day is still named once, whatever the format.
+        let hour = Some(Timeframe::HOUR_1);
+        assert_eq!(
+            span(MOMENT - 3_600_000, MOMENT, hour, Grid::Utc, slashes),
+            "Tue 11/14/2023   21:13 – 22:13"
         );
     }
 }

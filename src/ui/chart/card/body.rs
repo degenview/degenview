@@ -803,7 +803,6 @@ impl ChartCard {
         let slots = view.slots(plot);
         let index = overlay::candle_at(position.x, &slots, view.start, view.end)?;
         let open_time = time_of(index);
-        let appearance = self.appearance();
         let tag = overlay::paint_selection(
             painter,
             self.below_header(plot),
@@ -812,8 +811,7 @@ impl ChartCard {
                 open_time,
                 self.timeframe,
                 grid,
-                appearance.date_format,
-                appearance.time_format,
+                self.appearance().moment_format(),
             ),
             self.pick_kind,
         );

@@ -41,12 +41,15 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
   paints the subscript count.
 - The time-axis tag (crosshair, locked time line, point pick, drawings' time lines) is
   `ui::chart::time_tag` and, by default, reads as TradingView's: `Fri 04 Dec '26   21:56`, with
-  seconds below a minute, the date alone from a day up. The date is the chart's `DateFormat`
-  (`i18n::datetime::axis_date` for the default). The clock is the chart's `TimeFormat`: 24-hour by
-  default (`21:56`), or 12-hour (`9:56 PM`). Other screens keep `format::timestamp` and a 24-hour
-  clock. The date marks along the axis stay short. The clock marks use `TimeFormat`.
-- `axis_decimals` (0–12), `axis_small_prices`, `date_format` and `time_format` stay chart-local
-  across template application.
+  seconds below a minute, the date alone from a day up. The date is the chart's `DateFormat` (the
+  18 presets of TradingView's Settings ▸ Scales and lines ▸ Date format, in its order; the default
+  is `04 Dec '26`, and Chinese writes `2026-12-04`), with the short weekday before it unless the
+  chart's `date_weekday` is off (TradingView's "Day of week on labels"). The clock is the chart's
+  `TimeFormat`: 24-hour by default (`21:56`), or 12-hour (`9:56 PM`). `ChartAppearance::moment_format`
+  hands the three to `time_tag` as one `MomentFormat`. Other screens keep `format::timestamp` and a
+  24-hour clock. The date marks along the axis stay short. The clock marks use `TimeFormat`.
+- `axis_decimals` (0–12), `axis_small_prices`, `date_format`, `date_weekday` and `time_format`
+  stay chart-local across template application.
 
 ## The header over the plot
 

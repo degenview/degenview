@@ -1,6 +1,6 @@
 use super::appearance::{
-    PRICE_SAMPLES, date_axis, date_format_hint, decimals_hint, price_axis, scale_hint,
-    small_prices_hint, time_format_hint,
+    PRICE_SAMPLES, date_axis, decimals_hint, price_axis, scale_hint, small_prices_hint,
+    time_format_hint,
 };
 use super::scripts::{RowEvent, action_for};
 use super::*;
@@ -359,12 +359,7 @@ fn appearance_text(source: DataSource) -> String {
 }
 
 #[test]
-fn the_date_axis_hints_say_what_each_choice_does() {
-    let date_hints: Vec<&str> = DateFormat::ALL.into_iter().map(date_format_hint).collect();
-    for (index, hint) in date_hints.iter().enumerate() {
-        assert!(!hint.is_empty());
-        assert!(date_hints.iter().skip(index + 1).all(|other| other != hint));
-    }
+fn the_time_format_hints_say_what_each_choice_does() {
     let time_hints: Vec<&str> = TimeFormat::ALL.into_iter().map(time_format_hint).collect();
     for (index, hint) in time_hints.iter().enumerate() {
         assert!(!hint.is_empty());
@@ -396,18 +391,42 @@ fn the_date_axis_section_names_the_format_and_shows_the_example() {
     );
     assert!(text.contains(TimeFormat::Hour24.label()), "{text}");
     assert!(text.contains("22:13"), "{text}");
-    assert!(
-        text.contains(date_format_hint(DateFormat::Weekday)),
-        "{text}"
-    );
-    assert!(text.contains(DateFormat::Weekday.label()), "{text}");
+    assert!(text.contains("Day of week on labels"), "{text}");
     assert!(text.contains("Fri 04 Dec '26"), "{text}");
     assert_eq!(
         card.appearance().date_format,
-        DateFormat::Weekday,
+        DateFormat::default(),
         "drawing the section picks nothing"
     );
+    assert!(card.appearance().date_weekday);
     assert_eq!(card.appearance().time_format, TimeFormat::Hour24);
+}
+
+#[test]
+fn the_date_axis_example_follows_the_chosen_date_and_weekday() {
+    let ctx = egui::Context::default();
+    let mut card = ChartCard::default();
+    card.appearance_mut().date_format = DateFormat::YearMonthDaySlash;
+    let written = |card: &mut ChartCard| {
+        let mut text = String::new();
+        for _ in 0..2 {
+            text.clear();
+            let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+                date_axis(ui, card);
+            });
+            for clipped in &output.shapes {
+                shape_text(&clipped.shape, &mut text);
+            }
+            output.textures_delta.clear();
+        }
+        text
+    };
+    let with_weekday = written(&mut card);
+    assert!(with_weekday.contains("Fri 2026/12/04"), "{with_weekday}");
+    card.appearance_mut().date_weekday = false;
+    let without = written(&mut card);
+    assert!(without.contains("2026/12/04"), "{without}");
+    assert!(!without.contains("Fri 2026/12/04"), "{without}");
 }
 
 #[test]
