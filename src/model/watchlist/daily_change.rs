@@ -104,8 +104,7 @@ pub fn reference_candles(grid: Grid, now_ms: i64) -> (Timeframe, usize) {
     }
 }
 
-/// How far before the rollover the hour candle it is read from may end, in hours of trading: the
-/// reference must be the close of the day before, not an older price from a market with a gap.
+/// Hours asked for beyond those since the rollover, so the hour that ends on it is among them.
 const FOREX_LEAD_HOURS: i64 = 2;
 
 /// The price a day's change is measured from, read from the candles [`reference_candles`] names
@@ -138,14 +137,20 @@ fn close_of_previous_day(candles: &[Kline], now_ms: i64) -> Option<f64> {
 /// The close of the hour candle that ends at today's trading day's open, 17:00 New York: the one
 /// the day before closed on. After the weekend it is Friday's last hour, since nothing trades
 /// between.
+///
+/// It is only that close once the candles reach past the rollover: a source that is behind (an
+/// archive an hour old) or an hour built from its first half alone would otherwise give the price
+/// of 16:00 or 16:30, which is then kept for the whole day. Until then there is no reference and
+/// the look-up is asked again.
 fn close_before_rollover(candles: &[Kline], now_ms: i64) -> Option<f64> {
     let open = forex::day_open_ms(day_of(Grid::Forex, now_ms));
+    candles.last().filter(|candle| candle.open_time >= open)?;
     let before = candles
         .iter()
         .rev()
         .find(|candle| candle.open_time + HOUR_MS <= open)?;
     let missing = forex::open_between(before.open_time + HOUR_MS, open);
-    (missing <= FOREX_LEAD_HOURS * HOUR_MS).then_some(before.close)
+    (missing == 0).then_some(before.close)
 }
 
 #[cfg(test)]
@@ -248,6 +253,23 @@ mod tests {
     }
 
     #[test]
+    fn a_source_that_has_not_reached_the_rollover_gives_no_reference_yet() {
+        // 17:20 New York, the archive is an hour behind: its newest hour opened at 15:00.
+        let now = WEDNESDAY_ROLLOVER + 20 * 60_000;
+        let behind: Vec<Kline> = (-6..-1)
+            .map(|offset| hour(WEDNESDAY_ROLLOVER + offset * HOUR_MS, 1.0))
+            .collect();
+        assert_eq!(day_reference(Grid::Forex, &behind, now), None);
+        // The hour that ends on the rollover is there but nothing after it: not proof that the
+        // hour is whole (a fold of its first half alone looks the same), so it waits.
+        let mut nothing_after = behind;
+        nothing_after.push(hour(WEDNESDAY_ROLLOVER - HOUR_MS, 0.9));
+        assert_eq!(day_reference(Grid::Forex, &nothing_after, now), None);
+        nothing_after.push(hour(WEDNESDAY_ROLLOVER, 0.95));
+        assert_eq!(day_reference(Grid::Forex, &nothing_after, now), Some(0.9));
+    }
+
+    #[test]
     fn a_stale_price_before_the_rollover_is_no_reference() {
         let candles = [hour(WEDNESDAY_ROLLOVER - 10 * HOUR_MS, 1.0)];
         let now = WEDNESDAY_ROLLOVER + HOUR_MS;
@@ -260,8 +282,9 @@ mod tests {
         let friday_close = 19_636 * DAY_MS + 21 * HOUR_MS;
         let friday_last = hour(friday_close - HOUR_MS, 2.5);
         let monday = 19_639 * DAY_MS + 12 * HOUR_MS;
+        let sunday_open = hour(19_638 * DAY_MS + 21 * HOUR_MS, 2.6);
         assert_eq!(
-            day_reference(Grid::Forex, std::slice::from_ref(&friday_last), monday),
+            day_reference(Grid::Forex, &[friday_last.clone(), sunday_open], monday),
             Some(2.5)
         );
         let thursday_close = friday_close - DAY_MS;

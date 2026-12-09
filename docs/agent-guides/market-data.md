@@ -740,14 +740,22 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   and the book gets them re-based (`Engine::measured`, `WatchlistQuote::since_previous_close`, basis
   `PreviousClose`), so a switch needs no new request for prices. The reference is looked up through
   `QuoteProvider::day_reference` (`service::glance_klines`, so Tiingo's kept candles are read, never
-  downloaded), a few markets a round (`Config::reference_lookups_per_round`):
+  downloaded). The coordinator claims a few markets a round (`Engine::claim_references`,
+  `Config::reference_lookups_per_round`; a claim lapses after two minutes) and reads each on its source's
+  own lane (`work_queue::submit_for`, `engine::look_up_reference`), never in the polling round: a slow
+  candle endpoint holds back no price, tick or repaint.
   - **Crypto exchanges and `CRYPTOCAP`** (`Grid::Utc`): the previous UTC day's close from the two
     newest daily candles, or the day's own open when none precedes it.
   - **Oanda and Tiingo** (`Grid::Forex`): the close of the 1h candle that ends at the rollover, 17:00
     New York (`daily_change::close_before_rollover`). Not their daily candles: Oanda's are cut at UTC
-    midnight. Monday, and the weekend, are measured against Friday's last hour and Thursday's.
-  It is kept for one day of the market's grid (`day_of`); at the turn a market shows the source's
-  figure until today's reference arrives, never yesterday's. A market that has not traded today, or
+    midnight. Monday, and the weekend, are measured against Friday's last hour and Thursday's. It is
+    only taken once the candles reach past the rollover (a candle that opens at or after it): an
+    archive an hour behind, or an hour folded from its first half alone, would give 16:00's or
+    16:30's price, which would stand for the whole day, so there is no reference yet and the look-up
+    is asked again after `Config::reference_retry_ms`.
+  It is kept for one day of the market's grid (`day_of`); at the turn (`Engine::turn_days`, each
+  planning round) every quote of the source is shown again against the source's figure until today's
+  reference arrives, never yesterday's, with or without a new price. A market that has not traded today, or
   whose look-up failed, is asked again after `Config::reference_retry_ms`. Not reached: stocks (already
   from the previous close), Biquote, CoinGecko, DexScreener and the prediction markets (TradingView has
   no day for them). Checked against TradingView on 2026-12-09: `BINANCE:BTCUSDT` +1.88% is the price

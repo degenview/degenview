@@ -77,7 +77,7 @@ impl WatchlistQuoteCoordinator {
         {
             let (engine, book, shutdown) =
                 (Arc::clone(&engine), book.clone(), Arc::clone(&shutdown));
-            std::thread::spawn(move || run(&engine, &book, provider.as_ref(), &repaint, &shutdown));
+            std::thread::spawn(move || run(&engine, &book, &provider, &repaint, &shutdown));
         }
         Self {
             inner: Arc::new(CoordinatorInner { engine, shutdown }),
@@ -119,9 +119,9 @@ impl Drop for CoordinatorInner {
 }
 
 fn run(
-    engine: &Mutex<Engine>,
+    engine: &Arc<Mutex<Engine>>,
     book: &WatchlistQuoteBook,
-    provider: &dyn QuoteProvider,
+    provider: &Arc<dyn QuoteProvider>,
     repaint: &Arc<dyn Fn() + Send + Sync>,
     shutdown: &AtomicBool,
 ) {
@@ -179,7 +179,16 @@ fn run(
 
         if active && now - last_round >= interval {
             last_round = now;
-            engine::poll(engine, provider, &now_ms);
+            engine::poll(engine, provider.as_ref(), &now_ms);
+            // The previous closes of markets that lack one are read on each source's own lane, so a
+            // slow candle endpoint never holds back the prices, the ticks or the repaints.
+            let asked_at = now_ms();
+            for instrument in lock(engine).claim_references(asked_at) {
+                let (engine, provider) = (Arc::clone(engine), Arc::clone(provider));
+                crate::service::work_queue::submit_for(instrument.source, move || {
+                    engine::look_up_reference(&engine, provider.as_ref(), &instrument, asked_at);
+                });
+            }
         }
 
         let revision = book.revision();

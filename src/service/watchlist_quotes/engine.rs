@@ -72,6 +72,9 @@ impl Default for Config {
     }
 }
 
+/// How long a look-up of a market's previous close may run before it is asked for again.
+const REFERENCE_CLAIM_MS: i64 = 120_000;
+
 /// How long a sidebar's demand lasts without being renewed. A sidebar draws every
 /// frame it is on screen; one on a background tab or in a hidden or covered window
 /// draws none, so its demand lapses instead of polling for nobody.
@@ -163,6 +166,12 @@ pub struct Engine {
     daily_change: DailyChange,
     /// Per market: the previous daily close, for `DailyChange::PreviousClose`.
     day_references: HashMap<String, DayReference>,
+    /// Markets whose look-up is running in the background, and when it was handed out: a look-up
+    /// the lane never ran, or that never came back, is asked again after `REFERENCE_CLAIM_MS`.
+    reference_pending: HashMap<String, i64>,
+    /// The day of its own grid each source was last published on, so that the quotes of a source
+    /// whose day has turned are shown again without waiting for a new price.
+    day_seen: HashMap<DataSource, i64>,
 }
 
 impl Engine {
@@ -186,6 +195,8 @@ impl Engine {
             last_prune_ms: i64::MIN / 2,
             daily_change: DailyChange::default(),
             day_references: HashMap::new(),
+            reference_pending: HashMap::new(),
+            day_seen: HashMap::new(),
             supplies: DataSource::ALL
                 .into_iter()
                 .flat_map(|source| {
@@ -547,6 +558,23 @@ impl Engine {
             .collect()
     }
 
+    /// [`Self::missing_references`] that no look-up is running for, handed out: the caller runs
+    /// each in the background and reports it with [`Self::set_reference`].
+    pub fn claim_references(&mut self, now: i64) -> Vec<InstrumentId> {
+        self.reference_pending
+            .retain(|_, since| now - *since < REFERENCE_CLAIM_MS);
+        let pending = &self.reference_pending;
+        let due: Vec<InstrumentId> = self
+            .missing_references(now)
+            .into_iter()
+            .filter(|instrument| !pending.contains_key(&instrument.key()))
+            .collect();
+        for instrument in &due {
+            self.reference_pending.insert(instrument.key(), now);
+        }
+        due
+    }
+
     /// Records what a look-up found (`None`: the market has not traded today, or the look-up
     /// failed) and shows the market's price measured from it.
     pub fn set_reference(&mut self, instrument: &InstrumentId, price: Option<f64>, now: i64) {
@@ -554,6 +582,7 @@ impl Engine {
             return;
         };
         let key = instrument.key();
+        self.reference_pending.remove(&key);
         self.day_references.insert(
             key.clone(),
             DayReference {
@@ -593,6 +622,42 @@ impl Engine {
             }
         }
         quotes
+    }
+
+    /// Shows a source's quotes again, measured against today's reference, once its day has turned:
+    /// a market that is quiet at the turn has no price to republish them with.
+    fn turn_days(&mut self, now: i64) {
+        let mut turned: HashSet<DataSource> = HashSet::new();
+        for key in self.known.keys() {
+            let Some(source) = self.source_of(key) else {
+                continue;
+            };
+            let Some(grid) = DailyChange::day_grid(source) else {
+                continue;
+            };
+            let day = day_of(grid, now);
+            if self.day_seen.get(&source) != Some(&day) {
+                turned.insert(source);
+            }
+        }
+        for source in &turned {
+            if let Some(grid) = DailyChange::day_grid(*source) {
+                self.day_seen.insert(*source, day_of(grid, now));
+            }
+        }
+        if turned.is_empty() {
+            return;
+        }
+        let quotes: HashMap<String, WatchlistQuote> = self
+            .known
+            .iter()
+            .filter(|(key, _)| {
+                self.source_of(key)
+                    .is_some_and(|source| turned.contains(&source))
+            })
+            .map(|(key, quote)| (key.clone(), quote.clone()))
+            .collect();
+        self.book.apply(self.measured(quotes, now));
     }
 
     /// Whether to poll `instrument` now.
@@ -641,6 +706,7 @@ impl Engine {
         let wanted = self.wanted();
         self.prune(&wanted, now);
         self.age_quotes(now);
+        self.turn_days(now);
         let mut by_listing: BTreeMap<(u8, bool), Planned> = BTreeMap::new();
         for (key, instrument) in &wanted {
             if !self.is_polled(key, instrument, now) {
@@ -1098,7 +1164,6 @@ pub fn poll(engine: &Mutex<Engine>, provider: &dyn QuoteProvider, now: &dyn Fn()
     }
 
     fetch_round(engine, provider, now);
-    look_up_references(engine, provider, now);
 }
 
 /// The prices of every source that is due, fetched in parallel and applied.
@@ -1144,28 +1209,17 @@ fn fetch_round(engine: &Mutex<Engine>, provider: &dyn QuoteProvider, now: &dyn F
     }
 }
 
-/// The previous UTC day's close of the markets that lack it, a few a round and in parallel; a
+/// One look-up of a market's previous daily close, as the coordinator runs it on the source's own
+/// lane: the candles are read with no lock held, so a slow endpoint holds nothing else back. A
 /// look-up that fails is recorded as none and asked again after `Config::reference_retry_ms`.
-fn look_up_references(engine: &Mutex<Engine>, provider: &dyn QuoteProvider, now: &dyn Fn() -> i64) {
-    let due = lock(engine).missing_references(now());
-    if due.is_empty() {
-        return;
-    }
-    let asked_at = now();
-    let found: Vec<Option<f64>> = std::thread::scope(|scope| {
-        let handles: Vec<_> = due
-            .iter()
-            .map(|instrument| scope.spawn(move || provider.day_reference(instrument, asked_at)))
-            .collect();
-        handles
-            .into_iter()
-            .map(|handle| handle.join().ok().and_then(Result::ok).flatten())
-            .collect()
-    });
-    let mut guard = lock(engine);
-    for (instrument, price) in due.iter().zip(found) {
-        guard.set_reference(instrument, price, asked_at);
-    }
+pub fn look_up_reference(
+    engine: &Mutex<Engine>,
+    provider: &dyn QuoteProvider,
+    instrument: &InstrumentId,
+    asked_at: i64,
+) {
+    let price = provider.day_reference(instrument, asked_at).ok().flatten();
+    lock(engine).set_reference(instrument, price, asked_at);
 }
 
 #[cfg(test)]
@@ -2513,6 +2567,64 @@ mod tests {
     /// 2023-11-14 22:13 UTC; `T0`'s day turns 1 h 47 min later.
     const MIDNIGHT: i64 = (T0 / DAY + 1) * DAY;
 
+    /// A round of prices, then the look-ups of the previous closes it left to the background, run
+    /// here one after the other as the lanes would.
+    fn refresh(engine: &Arc<Mutex<Engine>>, provider: &FakeProvider, now: i64) {
+        round(engine, provider, now);
+        let due = lock(engine).claim_references(now);
+        for instrument in &due {
+            look_up_reference(engine, provider, instrument, now);
+        }
+    }
+
+    #[test]
+    fn a_round_of_prices_asks_for_no_candles() {
+        let (engine, _book, provider) = previous_close();
+        many_binance(&engine, &provider, 3);
+        round(&engine, &provider, T0);
+        assert!(provider.reference_calls.lock().unwrap().is_empty());
+        assert_eq!(lock(&engine).claim_references(T0).len(), 3);
+    }
+
+    #[test]
+    fn a_look_up_in_flight_is_not_handed_out_twice_and_a_lost_one_is_asked_again() {
+        let (engine, _book, provider) = previous_close();
+        many_binance(&engine, &provider, 2);
+        assert_eq!(lock(&engine).claim_references(T0).len(), 2);
+        assert!(lock(&engine).claim_references(T0 + 1_000).is_empty());
+        // Neither came back: after the claim has run out they are asked for again.
+        assert_eq!(
+            lock(&engine)
+                .claim_references(T0 + REFERENCE_CLAIM_MS)
+                .len(),
+            2
+        );
+    }
+
+    #[test]
+    fn a_quiet_market_is_shown_again_when_its_day_turns() {
+        let (engine, book, provider) = previous_close();
+        provider.price("BTCUSDT", 100.0);
+        provider
+            .references
+            .lock()
+            .unwrap()
+            .insert("BTCUSDT".into(), 80.0);
+        let btc = id(DataSource::Binance, "BTCUSDT");
+        lock(&engine).update(1, vec![btc.clone()], true, T0);
+        refresh(&engine, &provider, T0);
+        assert_eq!(
+            book.get(&btc).unwrap().change_basis,
+            Some(ChangeBasis::PreviousClose)
+        );
+
+        // No price arrives and no look-up has run, yet yesterday's measure is not left standing.
+        lock(&engine).plan(MIDNIGHT + 1_000);
+        let quote = book.get(&btc).unwrap();
+        assert_eq!(quote.change_basis, Some(ChangeBasis::Rolling24h));
+        assert!((quote.change_percent.unwrap() - 100.0).abs() < 1e-9);
+    }
+
     fn previous_close() -> (Arc<Mutex<Engine>>, WatchlistQuoteBook, Arc<FakeProvider>) {
         let (engine, book, provider) = setup();
         lock(&engine).set_daily_change(DailyChange::PreviousClose, T0);
@@ -2530,7 +2642,7 @@ mod tests {
             .insert("BTCUSDT".into(), 80.0);
         let btc = id(DataSource::Binance, "BTCUSDT");
         lock(&engine).update(1, vec![btc.clone()], true, T0);
-        round(&engine, &provider, T0);
+        refresh(&engine, &provider, T0);
         assert!(provider.reference_calls.lock().unwrap().is_empty());
         let quote = book.get(&btc).unwrap();
         assert_eq!(quote.change_basis, Some(ChangeBasis::Rolling24h));
@@ -2550,7 +2662,7 @@ mod tests {
         lock(&engine).update(1, vec![btc.clone()], true, T0);
 
         // The first round shows the exchange's figure and looks the reference up behind it.
-        round(&engine, &provider, T0);
+        refresh(&engine, &provider, T0);
         let quote = book.get(&btc).unwrap();
         assert_eq!(quote.change_basis, Some(ChangeBasis::PreviousClose));
         assert_eq!(quote.change, Some(20.0));
@@ -2558,7 +2670,7 @@ mod tests {
 
         // Later prices keep the reference; it is asked for once.
         provider.price("BTCUSDT", 88.0);
-        round(&engine, &provider, T0 + 10_000);
+        refresh(&engine, &provider, T0 + 10_000);
         let quote = book.get(&btc).unwrap();
         assert!((quote.change_percent.unwrap() - 10.0).abs() < 1e-9);
         assert_eq!(provider.reference_calls.lock().unwrap().len(), 1);
@@ -2581,7 +2693,7 @@ mod tests {
             .insert("BTC-USD".into(), 100.0);
         let btc = id(DataSource::Coinbase, "BTC-USD");
         lock(&engine).update(1, vec![btc.clone()], true, T0);
-        round(&engine, &provider, T0);
+        refresh(&engine, &provider, T0);
         lock(&engine).receive_ticks(vec![tick("BTC-USD", 120.0, Some(60.0))], T0 + 7_000);
         let quote = book.get(&btc).unwrap();
         assert_eq!(quote.last, Some(120.0));
@@ -2598,7 +2710,7 @@ mod tests {
             id(DataSource::CoinGecko, "bitcoin"),
         ];
         lock(&engine).update(1, wanted.clone(), true, T0);
-        round(&engine, &provider, T0);
+        refresh(&engine, &provider, T0);
         assert!(provider.reference_calls.lock().unwrap().is_empty());
         for instrument in &wanted {
             assert_eq!(
@@ -2620,7 +2732,7 @@ mod tests {
             .insert("EUR_USD".into(), 1.0);
         let pair = id(DataSource::Oanda, "EUR_USD");
         lock(&engine).update(1, vec![pair.clone()], true, T0);
-        round(&engine, &provider, T0);
+        refresh(&engine, &provider, T0);
         let quote = book.get(&pair).unwrap();
         assert_eq!(quote.change_basis, Some(ChangeBasis::PreviousClose));
         assert!((quote.change_percent.unwrap() - 10.0).abs() < 1e-9);
@@ -2629,9 +2741,9 @@ mod tests {
         // `T0` is 22:13 UTC, already past the day's own turn.
         let rollover = (T0 / DAY + 1) * DAY + 22 * 3_600_000;
         provider.references.lock().unwrap().clear();
-        round(&engine, &provider, rollover - 10_000);
+        refresh(&engine, &provider, rollover - 10_000);
         assert_eq!(provider.reference_calls.lock().unwrap().len(), 1);
-        round(&engine, &provider, rollover + 10_000);
+        refresh(&engine, &provider, rollover + 10_000);
         assert_eq!(provider.reference_calls.lock().unwrap().len(), 2);
     }
 
@@ -2646,17 +2758,17 @@ mod tests {
             .insert("BTCUSDT".into(), 80.0);
         let btc = id(DataSource::Binance, "BTCUSDT");
         lock(&engine).update(1, vec![btc.clone()], true, T0);
-        round(&engine, &provider, T0);
+        refresh(&engine, &provider, T0);
 
         // Past midnight, before the new reference arrives, yesterday's must not be used.
         provider.references.lock().unwrap().clear();
-        round(&engine, &provider, MIDNIGHT + 10_000);
+        refresh(&engine, &provider, MIDNIGHT + 10_000);
         let quote = book.get(&btc).unwrap();
         assert_eq!(quote.change_basis, Some(ChangeBasis::Rolling24h));
         assert_eq!(provider.reference_calls.lock().unwrap().len(), 2);
 
         // A market that gave none is asked again only after the retry pause.
-        round(&engine, &provider, MIDNIGHT + 20_000);
+        refresh(&engine, &provider, MIDNIGHT + 20_000);
         assert_eq!(provider.reference_calls.lock().unwrap().len(), 2);
         provider
             .references
@@ -2664,7 +2776,7 @@ mod tests {
             .unwrap()
             .insert("BTCUSDT".into(), 90.0);
         let retry = Config::default().reference_retry_ms;
-        round(&engine, &provider, MIDNIGHT + 10_000 + retry);
+        refresh(&engine, &provider, MIDNIGHT + 10_000 + retry);
         let quote = book.get(&btc).unwrap();
         assert_eq!(quote.change_basis, Some(ChangeBasis::PreviousClose));
         assert!((quote.change_percent.unwrap() - (100.0 / 90.0 - 1.0) * 100.0).abs() < 1e-9);
@@ -2674,12 +2786,12 @@ mod tests {
     fn only_a_few_references_are_looked_up_a_round() {
         let (engine, _book, provider) = previous_close();
         many_binance(&engine, &provider, 12);
-        round(&engine, &provider, T0);
+        refresh(&engine, &provider, T0);
         assert_eq!(
             provider.reference_calls.lock().unwrap().len(),
             Config::default().reference_lookups_per_round
         );
-        round(&engine, &provider, T0 + 5_000);
+        refresh(&engine, &provider, T0 + 5_000);
         assert_eq!(
             provider.reference_calls.lock().unwrap().len(),
             2 * Config::default().reference_lookups_per_round
