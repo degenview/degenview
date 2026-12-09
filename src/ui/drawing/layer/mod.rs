@@ -51,7 +51,7 @@ use crate::model::{
 };
 use crate::ui::chart::card::PriceScale;
 use degenview_market_core::{Kline, Timeframe};
-use edit::{Axis, BoxHandle, Constraint, Part};
+use edit::{BoxHandle, Part};
 use eframe::egui::{self, Color32, CursorIcon, Painter, PointerButton, Pos2, Rect, Response};
 use shape::Screen;
 use std::collections::{HashMap, HashSet};
@@ -577,8 +577,6 @@ struct Edit {
     currents: Vec<Drawing>,
     part: Part,
     press: Pos2,
-    /// The axis a Shift-drag of the whole drawing is held to, once the pointer has chosen one.
-    axis: Option<Axis>,
 }
 
 enum Gesture {
@@ -663,8 +661,8 @@ fn hit_legacy(drawing: &Drawing, pointer: Pos2, proj: &Projection) -> Option<Par
 // MARK: Gestures
 
 /// The tools whose second anchor Shift holds on a multiple of 45 degrees around the first: the
-/// lines and the baseline of a channel or pitchfork. A regression trend is fitted to the bars
-/// between its ends, so its angle is not the user's to set.
+/// lines and the baseline of a channel. TradingView holds neither a pitchfork nor a regression
+/// trend (fitted to the bars between its ends), so neither is held here.
 pub(super) fn snaps_angle(tool: Tool) -> bool {
     matches!(
         tool,
@@ -678,10 +676,6 @@ pub(super) fn snaps_angle(tool: Tool) -> bool {
             | Tool::ParallelChannel
             | Tool::FlatChannel
             | Tool::DisjointChannel
-            | Tool::Pitchfork
-            | Tool::SchiffPitchfork
-            | Tool::ModifiedSchiffPitchfork
-            | Tool::InsidePitchfork
     )
 }
 
@@ -1179,7 +1173,6 @@ impl DrawingLayer {
                     originals,
                     part: hit.part,
                     press,
-                    axis: None,
                 }));
             }
             return;
@@ -1230,24 +1223,18 @@ impl DrawingLayer {
                     Part::Body => proj.anchor(pointer),
                     _ => Self::anchor_for(Tool::Cursor, pointer, modifiers, frame, proj),
                 };
-                // Shift on a drawing dragged whole holds it to the axis the pointer first
-                // travels along, until Shift is let go.
-                edit.axis = match (modifiers.shift && edit.part == Part::Body, edit.axis) {
-                    (false, _) => None,
-                    (true, held @ Some(_)) => held,
-                    (true, None) => (pointer.distance(edit.press) >= MIN_DRAG)
-                        .then(|| Axis::dominant(pointer - edit.press)),
-                };
-                let constraint = Constraint {
-                    shift: modifiers.shift,
-                    axis: edit.axis,
-                };
                 edit.currents = edit
                     .originals
                     .iter()
                     .map(|original| {
                         let edited = edit::edited(
-                            original, edit.part, edit.press, pointer, target, proj, constraint,
+                            original,
+                            edit.part,
+                            edit.press,
+                            pointer,
+                            target,
+                            proj,
+                            modifiers.shift,
                         );
                         // Shift holds a Gann square's ratio of price to time while a corner moves.
                         if modifiers.shift {

@@ -369,19 +369,24 @@ asked for this; it was not observed on TradingView.
 The cursor menu on the strip's first tile has an Eraser that removes drawings by clicking or
 sweeping over them; see [Chart cursors](chart-cursors.md).
 
-## Shift on lines, channels and pitchforks
+## Shift on lines and channels
 
 Shift holds the second anchor of a trend line, ray, info line, extended line, trend angle, arrow,
-arrow marker, the three channels and the four pitchforks on a multiple of 45 degrees around the
-first (`snaps_angle`), while it is placed and while that end is dragged (`edit::shift_held`). Only
-the baseline is held: a channel's width handle and a pitchfork's third point are free
-(`baseline` hands `held` the first anchor only while the second is placed), and a regression
-trend is not held, as its angle comes from the bars between its ends. The held end goes through
-`keep_channel_width` like any other edit, so a channel keeps its width.
+arrow marker and the three channels on a multiple of 45 degrees around the first (`snaps_angle`),
+while it is placed and while that end is dragged (`edit::shift_held`). Only the baseline is held:
+a channel's width point is free (`baseline` hands `held` the first anchor only while the second is
+placed). The held end goes through `keep_channel_width` like any other edit.
 
-Shift and a drag of a drawing's body hold it to the axis the pointer first travels along
-(`Edit::axis`, chosen after `MIN_DRAG` px and kept until Shift is let go). Not measured on
-TradingView.
+Shift and a drag of a drawing's body hold it to the axis the pointer has travelled further
+along, taken afresh every frame (`edit::held_to_axis`).
+
+Measured on TradingView (web, signed in, 2026-12-09, by pointer events with Shift): the trend
+line, info line, ray, extended line, trend angle and the parallel, flat and disjoint channels
+place their second point level under Shift and take it level when an end is dragged; a channel's
+third point is the same with and without Shift; the pitchfork, Schiff and inside pitchfork place
+their points the same with and without Shift; a body drag under Shift moves along the axis of the
+pointer's travel from the press, and one that swings past the diagonal changes axis. **Not
+measured:** Shift on a pitchfork's handles, a regression trend's ends, and arrow and arrow marker.
 
 ## Measuring with Shift
 

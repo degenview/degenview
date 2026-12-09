@@ -606,15 +606,7 @@ fn edit_with(
     now: Pos2,
     proj: &Projection,
 ) -> Drawing {
-    edit::edited(
-        original,
-        part,
-        press,
-        now,
-        proj.anchor(now),
-        proj,
-        edit::Constraint::NONE,
-    )
+    edit::edited(original, part, press, now, proj.anchor(now), proj, false)
 }
 
 fn channel_width(drawing: &Drawing, proj: &Projection) -> f32 {
@@ -630,10 +622,7 @@ fn edit_with_shift(
     now: Pos2,
     proj: &Projection,
 ) -> Drawing {
-    let shift = edit::Constraint {
-        shift: true,
-        axis: None,
-    };
+    let shift = true;
     edit::edited(drawing, part, press, now, proj.anchor(now), proj, shift)
 }
 
@@ -663,22 +652,25 @@ fn shift_holds_a_channels_baseline_at_an_angle_but_not_its_width() {
 }
 
 #[test]
-fn shift_does_not_set_the_angle_of_a_regression_trend() {
+fn shift_does_not_set_the_angle_of_a_pitchfork_or_a_regression_trend() {
     let data = bars(&[100.0; 10]);
     let scale = scale(false);
     let proj = projection(&data, &scale);
-    let trend = Drawing::build(
-        Tool::RegressionTrend,
-        1,
-        &[at(1, 100.0), at(5, 110.0)],
-        Tool::RegressionTrend.default_style(),
-    )
-    .unwrap();
-    let (press, now) = (pos2(550.0, 100.0), pos2(650.0, 215.0));
-    assert_eq!(
-        edit_with_shift(&trend, edit::Part::Anchor(1), press, now, &proj),
-        edit_with(&trend, edit::Part::Anchor(1), press, now, &proj)
-    );
+    for (tool, anchors) in [
+        (Tool::RegressionTrend, vec![at(1, 100.0), at(5, 110.0)]),
+        (
+            Tool::Pitchfork,
+            vec![at(1, 100.0), at(5, 110.0), at(4, 95.0)],
+        ),
+    ] {
+        let drawing = Drawing::build(tool, 1, &anchors, tool.default_style()).unwrap();
+        let (press, now) = (pos2(550.0, 100.0), pos2(650.0, 215.0));
+        assert_eq!(
+            edit_with_shift(&drawing, edit::Part::Anchor(1), press, now, &proj),
+            edit_with(&drawing, edit::Part::Anchor(1), press, now, &proj),
+            "{tool:?}"
+        );
+    }
 }
 
 #[test]

@@ -475,7 +475,7 @@ fn a_fixed_gann_square_is_placed_and_edited_as_a_square_on_the_screen() {
         now,
         projection.anchor(now),
         &projection,
-        edit::Constraint::NONE,
+        false,
     );
     let anchors = edited.anchors();
     let (a, b) = (projection.point(anchors[0]), projection.point(anchors[1]));
@@ -493,7 +493,7 @@ fn a_fixed_gann_square_is_placed_and_edited_as_a_square_on_the_screen() {
         now + vec2(40.0, 25.0),
         projection.anchor(now),
         &projection,
-        edit::Constraint::NONE,
+        false,
     );
     let (ma, mb) = (
         projection.point(moved.anchors()[0]),
@@ -525,7 +525,7 @@ fn shift_holds_a_gann_squares_ratio_while_a_corner_moves() {
         now,
         target,
         &projection,
-        edit::Constraint::NONE,
+        false,
     );
     let kept = edit::keep_ratio(&drawing, plain.clone(), Part::Anchor(1), &projection);
     // Five bars across at 2 a bar is 10 of price up from 100.
@@ -555,15 +555,7 @@ fn shift_holds_a_gann_squares_ratio_while_a_corner_moves() {
         Tool::GannSquare.default_style(),
     )
     .unwrap();
-    let flat_edit = edit::edited(
-        &flat,
-        Part::Anchor(1),
-        now,
-        now,
-        target,
-        &projection,
-        edit::Constraint::NONE,
-    );
+    let flat_edit = edit::edited(&flat, Part::Anchor(1), now, now, target, &projection, false);
     assert_eq!(
         edit::keep_ratio(&flat, flat_edit.clone(), Part::Anchor(1), &projection),
         flat_edit
