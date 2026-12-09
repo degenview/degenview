@@ -4,8 +4,9 @@
 use super::*;
 use crate::model::CursorMode;
 
-/// A point inside the rectangle `rect_with(0.0)` makes, away from its edges.
-const INSIDE: Pos2 = pos2(250.0, 230.0);
+/// A point inside the rectangle `rect_with(0.0)` makes, away from its edges: its corners stand on
+/// the bars at 250 and 350.
+const INSIDE: Pos2 = pos2(300.0, 215.0);
 
 fn lock(rig: &mut Rig, index: usize) {
     rig.drawings[index].set_locked(true);
