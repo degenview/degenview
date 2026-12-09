@@ -3110,10 +3110,6 @@ msgid "Change percent"
 msgstr ""
 
 #: src/model/watchlist/quote.rs
-msgid "Change since 00:00 UTC"
-msgstr ""
-
-#: src/model/watchlist/quote.rs
 msgid "Change since the previous close"
 msgstr ""
 
@@ -16439,7 +16435,7 @@ msgid "Simulation"
 msgstr ""
 
 #: src/model/watchlist/daily_change.rs
-msgid "Since 00:00 UTC"
+msgid "Since the previous close"
 msgstr ""
 
 #: src/ui/setup/words.rs
@@ -20635,8 +20631,9 @@ msgstr ""
 
 #: src/ui/settings/appearance.rs
 msgid ""
-"What a crypto market's change is measured from. TradingView measures it since "
-"00:00 UTC."
+"What a crypto or forex market's change is measured from. TradingView measures "
+"it since the previous daily close: 00:00 UTC for crypto, 17:00 New York for "
+"forex."
 msgstr ""
 
 #: src/platform.rs

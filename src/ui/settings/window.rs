@@ -171,7 +171,7 @@ pub enum SettingsAction {
     SetLanguage(crate::i18n::Preference),
     /// A chart time zone on the Appearance page was picked.
     SetChartTimezone(crate::model::timezone::ChartTimezone),
-    /// What a crypto market's change is measured from, picked on the Appearance page.
+    /// What a market's change is measured from, picked on the Appearance page.
     SetDailyChange(crate::model::watchlist::daily_change::DailyChange),
     /// The language prompt's Restart Now: quit and open the app again.
     Restart,

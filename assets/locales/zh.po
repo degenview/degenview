@@ -22797,13 +22797,9 @@ msgid "Daily change"
 msgstr "每日涨跌"
 
 #: src/model/watchlist/daily_change.rs
-msgid "Since 00:00 UTC"
-msgstr "自 00:00 UTC 起"
-
-#: src/model/watchlist/quote.rs
-msgid "Change since 00:00 UTC"
-msgstr "自 00:00 UTC 起的涨跌"
+msgid "Since the previous close"
+msgstr "较前收盘价"
 
 #: src/ui/settings/appearance.rs
-msgid "What a crypto market's change is measured from. TradingView measures it since 00:00 UTC."
-msgstr "加密货币市场的涨跌以何为起点计算。TradingView 按自 00:00 UTC 起计算。"
+msgid "What a crypto or forex market's change is measured from. TradingView measures it since the previous daily close: 00:00 UTC for crypto, 17:00 New York for forex."
+msgstr "加密货币或外汇市场的涨跌以何为起点计算。TradingView 按前一日收盘价计算：加密货币为 00:00 UTC，外汇为纽约时间 17:00。"

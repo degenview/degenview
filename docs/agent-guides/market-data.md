@@ -733,21 +733,31 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   - A day on these grids is the session's, not the UTC date (`Grid::dated_ms`): a 24 hour day
     begins with its night. Pine's periods, `ta.vwap` and event markers count it so, and a release
     is marked on the pre, post or night bar it happened in.
-- **Daily change of a crypto market** is the exchange's rolling 24 hours (`ChangeBasis::Rolling24h`)
-  unless Settings ▸ Appearance ▸ Watchlist says `DailyChange::UtcMidnight`, TradingView's measure: the
-  change since the previous UTC day's close. The engine keeps the exchange's own figures in `known`
-  and the book gets them re-based (`Engine::measured`, `WatchlistQuote::since_utc_midnight`, basis
-  `UtcDay`), so a switch needs no new request for prices. The reference is the previous day's close
-  from the market's two newest daily candles (`daily_change::utc_day_reference`, read through
-  `QuoteProvider::utc_day_reference` a few markets a round, `Config::reference_lookups_per_round`),
-  and the day's own open when no candle precedes it. It is kept for one UTC day (`utc_day`); at 00:00
-  UTC a market shows the exchange's figure until today's reference arrives, never yesterday's. A market
-  that has not traded since 00:00 UTC, or whose look-up failed, is asked again after
-  `Config::reference_retry_ms`. It reaches only the exchanges on the UTC day (`DailyChange::applies_to`):
-  not Oanda, the aggregators, DEX pools, stocks or prediction markets. Checked against TradingView
-  on 2026-12-09 (`BINANCE:BTCUSDT`: its +1.88% is the price against the previous close, 47,328.08, the
-  1d candle's own close; the exchange's rolling 24 hours said +1.43%). The setting is the `watchlist.dailyChange` key, local to a Mac, and the
-  quote loop reads it through `daily_change::active()` like the chart time zone.
+- **Daily change of a crypto or forex market** is the exchange's or broker's rolling 24 hours
+  (`ChangeBasis::Rolling24h`) unless Settings ▸ Appearance ▸ Watchlist says
+  `DailyChange::PreviousClose`, TradingView's measure: the change since the previous daily close, on
+  the market's own day (`DailyChange::day_grid`). The engine keeps the source's own figures in `known`
+  and the book gets them re-based (`Engine::measured`, `WatchlistQuote::since_previous_close`, basis
+  `PreviousClose`), so a switch needs no new request for prices. The reference is looked up through
+  `QuoteProvider::day_reference` (`service::glance_klines`, so Tiingo's kept candles are read, never
+  downloaded), a few markets a round (`Config::reference_lookups_per_round`):
+  - **Crypto exchanges and `CRYPTOCAP`** (`Grid::Utc`): the previous UTC day's close from the two
+    newest daily candles, or the day's own open when none precedes it.
+  - **Oanda and Tiingo** (`Grid::Forex`): the close of the 1h candle that ends at the rollover, 17:00
+    New York (`daily_change::close_before_rollover`). Not their daily candles: Oanda's are cut at UTC
+    midnight. Monday, and the weekend, are measured against Friday's last hour and Thursday's.
+  It is kept for one day of the market's grid (`day_of`); at the turn a market shows the source's
+  figure until today's reference arrives, never yesterday's. A market that has not traded today, or
+  whose look-up failed, is asked again after `Config::reference_retry_ms`. Not reached: stocks (already
+  from the previous close), Biquote, CoinGecko, DexScreener and the prediction markets (TradingView has
+  no day for them). Checked against TradingView on 2026-12-09: `BINANCE:BTCUSDT` +1.88% is the price
+  against the previous close, 47,328.08, the 1d candle's close (the exchange's rolling 24 hours said
+  +1.43%); `OANDA:EURUSD` +0.00234 on 1.08875 implies a previous close of 1.08641, the close of the
+  hour ending 17:00 New York (22:00 UTC) in Biquote's hourly candles, 1.086415 (Biquote's own daily
+  candle, 1.086525, is cut at UTC midnight); `CRYPTOCAP:BTC.D` +1.41% against 55.84, the app's UTC
+  daily close 55.82. Oanda and Tiingo not run live (no credentials here). The setting is the
+  `watchlist.dailyChange` key, local to a Mac, and the quote loop reads it through
+  `daily_change::active()` like the chart time zone.
 - **A US stock differs from TradingView in these ways** (as of 2026-11-25; `Grid::UsEquities`, probe A8 in
   `report-dont-commit/verify/README.md`, TradingView `NASDAQ:AAPL` on its default regular trading hours,
   `RTH` in its status bar):

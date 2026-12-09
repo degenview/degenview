@@ -1,4 +1,4 @@
-//! What a crypto market's daily change is measured against (Settings ▸ Appearance ▸ Watchlist),
+//! What a market's daily change is measured against (Settings ▸ Appearance ▸ Watchlist),
 //! kept as one `setting`.
 
 use super::Store;
@@ -32,9 +32,9 @@ mod tests {
     fn a_choice_is_read_back() {
         let store = Store::open_in_memory().expect("store");
         store
-            .set_daily_change(DailyChange::UtcMidnight)
+            .set_daily_change(DailyChange::PreviousClose)
             .expect("save");
-        assert_eq!(store.daily_change(), DailyChange::UtcMidnight);
+        assert_eq!(store.daily_change(), DailyChange::PreviousClose);
         store
             .set_daily_change(DailyChange::Rolling24h)
             .expect("save");

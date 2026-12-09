@@ -23096,13 +23096,9 @@ msgid "Daily change"
 msgstr "दैनिक बदलाव"
 
 #: src/model/watchlist/daily_change.rs
-msgid "Since 00:00 UTC"
-msgstr "00:00 UTC से"
-
-#: src/model/watchlist/quote.rs
-msgid "Change since 00:00 UTC"
-msgstr "00:00 UTC से बदलाव"
+msgid "Since the previous close"
+msgstr "पिछले क्लोज़ से"
 
 #: src/ui/settings/appearance.rs
-msgid "What a crypto market's change is measured from. TradingView measures it since 00:00 UTC."
-msgstr "क्रिप्टो मार्केट का बदलाव किस आधार से मापा जाए। TradingView इसे 00:00 UTC से मापता है।"
+msgid "What a crypto or forex market's change is measured from. TradingView measures it since the previous daily close: 00:00 UTC for crypto, 17:00 New York for forex."
+msgstr "क्रिप्टो या फ़ॉरेक्स मार्केट का बदलाव किस आधार से मापा जाए। TradingView इसे पिछले दैनिक क्लोज़ से मापता है: क्रिप्टो में 00:00 UTC से, फ़ॉरेक्स में न्यूयॉर्क के 17:00 से।"
