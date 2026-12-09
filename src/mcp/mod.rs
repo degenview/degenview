@@ -13,6 +13,7 @@ pub mod audit;
 pub mod bridge;
 pub mod chart;
 pub mod confirm;
+pub mod fundamentals;
 pub mod indicator;
 pub mod market;
 pub mod paper;

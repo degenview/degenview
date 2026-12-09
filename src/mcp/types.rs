@@ -96,6 +96,21 @@ wire_words! {
     EditStatus { Updated, Saved, Unchanged }
     /// What a change did to a chart's drawings.
     DrawingsStatus { Added, Updated, Unchanged, Removed }
+    /// Whether a section of a company's fundamentals has its figures.
+    SectionStatus { Ready, Loading, Unavailable }
+    /// Why a section of a company's fundamentals could not be given.
+    UnavailableReason {
+        AlpacaKeysMissing, SecContactMissing, NoSecCompany, NotAuthorized, RateLimited, Network,
+        ProviderError, Unknown
+    }
+    /// What a company figure is counted in.
+    FigureUnit { Money, MoneyPerShare, Shares, Percent, Times }
+    /// How often a company pays its regular dividend.
+    DividendFrequency { Monthly, Quarterly, SemiAnnual, Annual }
+    /// Whether a dividend is paid in cash or in shares.
+    DividendKind { Cash, Stock }
+    /// What a cash dividend is.
+    DividendCharacter { Dividend, ReturnOfCapital, Interest }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]

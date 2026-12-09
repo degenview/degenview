@@ -83,7 +83,7 @@ Write TradingView-style Pine Script v6 and run it locally. Nothing is uploaded.
 
 Let an AI assistant or automation tool work with DegenView through the [Model Context Protocol](https://modelcontextprotocol.io).
 
-- **Read** charts, candles, indicator values, quotes, watchlists and portfolios.
+- **Read** charts, candles, indicator values, quotes, company fundamentals, watchlists and portfolios.
 - **Change** charts, timeframes, indicators, drawings and watchlists.
 - **Vibe-code from your own AI tool**: write Pine scripts, check them and put them on a chart.
 - **Manage** price alerts and paper trades.

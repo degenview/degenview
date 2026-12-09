@@ -1600,7 +1600,7 @@ fn every_routed_tool_has_a_permission_and_an_unmapped_name_is_not_run() {
 #[test]
 fn the_tool_list_and_its_permissions_are_pinned() {
     use crate::mcp::tools::{DegenViewMcp, required_permission};
-    const TOOLS: [(&str, &str); 58] = [
+    const TOOLS: [(&str, &str); 59] = [
         ("degenview_add_chart", "charts.create"),
         ("degenview_add_drawings", "drawings.write"),
         ("degenview_add_indicator", "charts.indicators.write"),
@@ -1619,6 +1619,7 @@ fn the_tool_list_and_its_permissions_are_pinned() {
         ("degenview_delete_watchlist", "watchlists.delete"),
         ("degenview_get_candles", "charts.candles.read"),
         ("degenview_get_chart_snapshot", "charts.snapshot.read"),
+        ("degenview_get_fundamentals", "markets.read"),
         ("degenview_get_indicator_values", "charts.candles.read"),
         ("degenview_get_market_candles", "markets.read"),
         ("degenview_get_paper_account", "paper.read"),
@@ -4020,6 +4021,7 @@ mod audit;
 mod chart_control;
 mod confirmation;
 mod drawing_tools;
+mod fundamentals;
 mod hardening;
 mod indicator;
 mod market;

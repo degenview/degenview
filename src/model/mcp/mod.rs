@@ -180,7 +180,7 @@ impl Permission {
             Self::PineStylesRead => "Read script style options",
             Self::PineReportsRead => "Read strategy reports",
             Self::PineAlertsRead => "Read script alerts",
-            Self::MarketsRead => "Search markets and read quotes",
+            Self::MarketsRead => "Search markets, read quotes and company data",
             Self::WatchlistsRead => "Read watchlists",
             Self::WatchlistsWrite => "Create and edit watchlists",
             Self::WatchlistsDelete => "Delete watchlists",
@@ -238,7 +238,7 @@ impl Permission {
             Self::PineReportsRead => "Read strategy backtest reports.",
             Self::PineAlertsRead => "List script alert subscriptions.",
             Self::MarketsRead => {
-                "Search the data providers for symbols, and read the last price, 24-hour change and volume of a market."
+                "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
             }
             Self::WatchlistsRead => "List watchlists and the markets in them.",
             Self::WatchlistsWrite => "Create watchlists, rename them, and add or remove markets.",
