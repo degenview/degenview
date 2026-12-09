@@ -656,6 +656,7 @@ impl SymbolPicker {
             Scope::Options => return self.option_rows(listing),
             Scope::All
             | Scope::Stocks
+            | Scope::Etfs
             | Scope::Indices
             | Scope::Crypto
             | Scope::Forex

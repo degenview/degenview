@@ -22302,6 +22302,14 @@ msgstr "Dividende je Aktie"
 msgid "EBITDA margin"
 msgstr "EBITDA-Marge"
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "ETF"
+msgstr "ETF"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "ETFs"
+msgstr "ETFs"
+
 #: src/ui/fundamentals/labels.rs
 msgid "EV to EBITDA"
 msgstr "EV/EBITDA"

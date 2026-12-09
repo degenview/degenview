@@ -810,6 +810,7 @@ mod tests {
         };
         let words = |symbol: &str| {
             let hit = SearchResult {
+                etf: false,
                 symbol: format!("{symbol} — An index"),
                 full_symbol: symbol.to_owned(),
                 source: DataSource::Yahoo,

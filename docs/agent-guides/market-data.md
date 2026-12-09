@@ -143,6 +143,18 @@ watchlists.
   catalog built from another context (a test's) is untouched. A download that panics counts as a failed attempt (the held list is served, the
   provider left alone for the back-off). A search that does not fit (Binance's two lists, Alpaca's
   company names) matches on its own and says what it looked for and keeps in the same `Found`.
+- **ETFs** are a flag on the hit (`SearchResult::etf`, set by `.fund(..)`), not a kind of market: the
+  symbol picker's ETFs tab lists the hits that carry it and Stocks those that do not (`Scope::shows`),
+  and a stock venue's cut counts each separately (`rank::first_of_each_kind`), so a query's funds never
+  crowd its shares out of the first 30. Yahoo says it itself (`quoteType` `ETF`). **Alpaca's `/v2/assets`
+  does not** (SPY, QQQ and AAPL carry the same fields; "Invesco QQQ Trust, Series 1" and "SPDR Gold
+  Trust" have no "ETF" in their names; measured 2026-12-09), so `alpaca/funds.rs` reads Nasdaq Trader's
+  symbol directories (`nasdaqlisted.txt`, `otherlisted.txt`: keyless, one pipe-separated row a symbol with
+  an `ETF` column of `Y`/`N`, found by its header name because the two files put it in different columns)
+  into a second catalog (`catalog_us_funds_v1`, once a day like the asset list) and marks a hit that is
+  among them: 5,864 of Alpaca's 14,472 assets. With the directories unreachable and no copy held, search
+  still answers and lists the funds as shares until the next search finds them. Biquote's shares carry no
+  flag, so it has no ETFs. A recent pick keeps the flag (`RecentMarket::etf`).
 - `VENUE:SYMBOL` text (`BINANCE:BTCUSDT`, `NASDAQ:AAPL`) is read only by `degenview_market_core::market::venue`
   (watchlist slugs plus `US_EXCHANGES`); the watchlist import, the picker and Pine scripts all use
   it. An exchange names a listing, not a provider: each caller passes who serves US stocks

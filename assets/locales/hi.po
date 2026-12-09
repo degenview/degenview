@@ -5683,6 +5683,14 @@ msgstr "EMA"
 msgid "EMA period"
 msgstr "EMA अवधि"
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "ETF"
+msgstr "ETF"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "ETFs"
+msgstr "ETF"
+
 #: src/ui/fundamentals/labels.rs
 msgid "EV to EBITDA"
 msgstr "EV/EBITDA"

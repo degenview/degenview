@@ -58,6 +58,10 @@ fn stub_search(source: DataSource, query: &str) -> Result<Vec<SearchResult>, Pro
         )]),
         (DexScreener, "total") => Ok(vec![pair(DexScreener, "TOTAL/USDC", "TOTAL", "USDC")]),
         (Alpaca, "aapl") => Ok(vec![SearchResult::new(Alpaca, "AAPL — Apple Inc.", "AAPL")]),
+        (Alpaca, "spy") => Ok(vec![
+            SearchResult::new(Alpaca, "SPY — SPDR S&P 500 ETF Trust", "SPY").fund(true),
+            SearchResult::new(Alpaca, "SPYG — Spyglass Corp.", "SPYG"),
+        ]),
         (Binance, "eth") => Ok(vec![
             pair(Binance, "ETHUSDT", "ETH", "USDT"),
             pair(Binance, "ETHBTC", "ETH", "BTC"),
@@ -87,6 +91,7 @@ fn stub_search(source: DataSource, query: &str) -> Result<Vec<SearchResult>, Pro
 /// One choice of a prediction event, as a provider lists it.
 fn chance(source: DataSource, event: &str, label: &str, chance: Option<f64>) -> SearchResult {
     SearchResult {
+        etf: false,
         price: chance,
         event: Some(EventInfo {
             title: event.into(),
@@ -614,6 +619,10 @@ fn tab_walks_the_market_tabs_and_each_narrows_the_list() {
     assert_eq!(rig.names(), ["BTC — Grayscale Bitcoin Mini Trust"]);
     rig.key(Key::Tab, Modifiers::NONE);
     rig.settle();
+    assert_eq!(rig.picker.scope, Scope::Etfs);
+    assert!(rig.names().is_empty());
+    rig.key(Key::Tab, Modifiers::NONE);
+    rig.settle();
     assert_eq!(rig.picker.scope, Scope::Indices);
     assert!(rig.names().is_empty());
     rig.key(Key::Tab, Modifiers::NONE);
@@ -1031,6 +1040,7 @@ fn the_watchlists_tab_is_the_last_tab_and_tab_wraps_to_all() {
     let mut rig = Rig::new(1100.0, "btc");
     for expected in [
         Scope::Stocks,
+        Scope::Etfs,
         Scope::Indices,
         Scope::Crypto,
         Scope::Forex,
@@ -1044,6 +1054,55 @@ fn the_watchlists_tab_is_the_last_tab_and_tab_wraps_to_all() {
         rig.key(Key::Tab, Modifiers::NONE);
         assert_eq!(rig.picker.scope, expected);
     }
+}
+
+#[test]
+fn a_fund_is_listed_on_the_etfs_tab_and_on_all_but_not_among_the_stocks() {
+    let mut rig = Rig::new(1100.0, "spy");
+    rig.settle();
+    assert_eq!(
+        rig.names(),
+        ["SPY — SPDR S&P 500 ETF Trust", "SPYG — Spyglass Corp."]
+    );
+    rig.picker.set_scope(Scope::Stocks);
+    rig.settle();
+    assert_eq!(rig.names(), ["SPYG — Spyglass Corp."]);
+    rig.picker.set_scope(Scope::Etfs);
+    rig.settle();
+    assert_eq!(rig.names(), ["SPY — SPDR S&P 500 ETF Trust"]);
+    // The options of a fund are looked for beside the shares'.
+    rig.picker.set_scope(Scope::Options);
+    rig.settle();
+    assert_eq!(rig.names().len(), 2);
+}
+
+#[test]
+fn a_fund_says_so_in_its_kind_column_and_the_empty_tabs_offer_the_well_known_ones() {
+    let fund =
+        SearchResult::new(DataSource::Alpaca, "SPY — SPDR S&P 500 ETF Trust", "SPY").fund(true);
+    let share = SearchResult::new(DataSource::Alpaca, "AAPL — Apple Inc.", "AAPL");
+    assert_eq!(super::search::hit_kind(&fund), "ETF");
+    assert_eq!(super::search::trading_kind(&fund), "ETF");
+    assert_eq!(super::search::hit_kind(&share), "Stock");
+    let popular = super::search::popular();
+    let in_tab = |scope: Scope| -> Vec<String> {
+        popular
+            .iter()
+            .filter(|hit| scope.shows(hit))
+            .map(|hit| hit.full_symbol.clone())
+            .collect()
+    };
+    let funds = in_tab(Scope::Etfs);
+    assert!(
+        funds.iter().any(|ticker| ticker == "SPY") && funds.len() >= 8,
+        "{funds:?}"
+    );
+    let stocks = in_tab(Scope::Stocks);
+    assert!(stocks.iter().any(|ticker| ticker == "AAPL"));
+    assert!(
+        stocks.iter().all(|ticker| !funds.contains(ticker)),
+        "{stocks:?}"
+    );
 }
 
 #[test]
@@ -1888,9 +1947,10 @@ fn comparing_offers_only_the_tabs_whose_markets_can_be_drawn_over_a_chart() {
         seen.push(rig.picker.scope);
     }
     assert_eq!(
-        seen[..8],
+        seen[..9],
         [
             Scope::Stocks,
+            Scope::Etfs,
             Scope::Indices,
             Scope::Crypto,
             Scope::Forex,

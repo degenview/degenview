@@ -638,6 +638,7 @@ mod tests {
 
     fn hit(source: DataSource, symbol: &str, full: &str) -> SearchResult {
         SearchResult {
+            etf: false,
             symbol: symbol.into(),
             full_symbol: full.into(),
             source,

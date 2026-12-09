@@ -164,7 +164,7 @@ fn hit(quote: &Value) -> Option<SearchResult> {
         Some(name) => format!("{symbol}{NAME_SEPARATOR}{name}"),
         None => symbol.clone(),
     };
-    Some(SearchResult::new(DataSource::Yahoo, label, symbol))
+    Some(SearchResult::new(DataSource::Yahoo, label, symbol).fund(text("quoteType") == Some("ETF")))
 }
 
 #[cfg(test)]
@@ -188,6 +188,11 @@ mod tests {
             ]
         );
         assert!(hits.iter().all(|hit| hit.source == DataSource::Yahoo));
+        // Yahoo's own `quoteType` says which of them is a fund.
+        assert_eq!(
+            hits.iter().map(|hit| hit.etf).collect::<Vec<_>>(),
+            [false, true]
+        );
     }
 
     #[test]
