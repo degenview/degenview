@@ -1,7 +1,7 @@
 //! The Indicators page: the built-in indicators and their settings.
 
 use super::ChartSettingsContext;
-use super::style::{labeled_color, switch_row};
+use super::style::{color_sub_row, switch_row};
 use crate::i18n::tr;
 use crate::model::{
     BOLLINGER_MULTIPLIER, BOLLINGER_PERIOD, EMA_PERIODS, SUPERTREND_MULTIPLIER, SUPERTREND_PERIOD,
@@ -42,15 +42,13 @@ pub(super) fn indicators_page(ui: &mut Ui, c: &mut ChartSettingsContext) {
         // The colours follow the candles' until one is picked. They have a line of their own
         // under the text, and only while the bars are on.
         let colours = (has_volume && config.show_volume).then_some(|ui: &mut Ui| {
-            ui.spacing_mut().item_spacing.x = 8.0;
-            labeled_color(
+            color_sub_row(
                 ui,
                 tr!("Rising volume"),
                 &mut config.volume_up,
                 [br, bg, bb, VOLUME_FOLLOW_ALPHA],
             );
-            ui.add_space(12.0);
-            labeled_color(
+            color_sub_row(
                 ui,
                 tr!("Falling volume"),
                 &mut config.volume_down,

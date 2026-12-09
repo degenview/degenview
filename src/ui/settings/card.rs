@@ -61,9 +61,10 @@ pub fn card_reserving<R>(
     card_below(ui, icon, title, hint, reserve, control, None::<fn(&mut Ui)>)
 }
 
-/// [`card_reserving`] with a line of its own under the text and the control, in the same card:
-/// settings that only matter while the control is on. `below` is `None` when there is nothing to
-/// show, and the card is then the one [`card_reserving`] draws.
+/// [`card_reserving`] with rows of its own under the text and the control, in the same card:
+/// settings that only matter while the control is on. `below` draws them across the card's full
+/// width, each under a [`crate::ui::kit::divider`]; it is `None` when there is nothing to show,
+/// and the card is then the one [`card_reserving`] draws.
 pub fn card_below<R>(
     ui: &mut Ui,
     icon: Icon,
@@ -141,12 +142,9 @@ pub fn card_below<R>(
         );
     }
     if let Some(below) = below {
-        inner.add_space(10.0);
-        // Under the text, not under the badge.
-        inner.horizontal(|ui| {
-            ui.add_space(30.0 + 14.0);
-            below(ui);
-        });
+        inner.add_space(12.0);
+        inner.spacing_mut().item_spacing.y = 0.0;
+        below(inner);
     }
     let hovered = ui.rect_contains_pointer(prepared.content_ui.min_rect().expand(12.0));
     prepared.frame = crate::ui::kit::card_frame(hovered);

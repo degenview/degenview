@@ -15,7 +15,7 @@ use crate::ui::kit;
 use crate::ui::settings::card;
 use crate::ui::theme;
 use degenview_market_core::DataSource;
-use eframe::egui::{self, Id, Ui, color_picker::Alpha, vec2};
+use eframe::egui::{self, Align, Id, Layout, Ui, color_picker::Alpha, vec2};
 
 type Pair = (Rgba, Rgba);
 
@@ -300,25 +300,34 @@ pub(in crate::ui) fn color_control(
     color_well_of(ui, title, slot, default);
 }
 
-/// A colour that follows `default` until picked, named beside its box, read left to right: for
-/// a line of them under a card's text. "Reset" follows the box once a colour is picked.
-pub(in crate::ui) fn labeled_color(
+/// A row under a card's text for a colour that follows `default` until one is picked: a hairline
+/// across, the name where the card's own words start, the box at the right edge under the card's
+/// switch and "Reset" beside it once a colour is picked. For [`card::card_below`].
+pub(in crate::ui) fn color_sub_row(
     ui: &mut Ui,
     title: &str,
     slot: &mut Option<Rgba>,
     default: Rgba,
 ) {
-    ui.label(kit::text(
-        title,
-        11.0,
-        kit::REGULAR,
-        theme::text_secondary(),
-    ));
-    color_well_of(ui, title, slot, default);
-    if slot.is_some() && kit::push_button(ui, None, tr!("Reset"), true).clicked() {
-        *slot = None;
-    }
+    kit::divider(ui);
+    let row = vec2(ui.available_width(), SUB_ROW_HEIGHT);
+    ui.allocate_ui_with_layout(row, Layout::left_to_right(Align::Center), |ui| {
+        // Under the card's title and hint, not under its badge.
+        ui.add_space(BADGE_AND_GAP);
+        ui.label(kit::text(title, 11.5, kit::REGULAR, theme::text_primary()));
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            color_well_of(ui, title, slot, default);
+            if slot.is_some() && kit::push_button(ui, None, tr!("Reset"), true).clicked() {
+                *slot = None;
+            }
+        });
+    });
 }
+
+/// The height of a [`color_sub_row`].
+const SUB_ROW_HEIGHT: f32 = 40.0;
+/// A settings card's badge and the gap after it: where its words start.
+const BADGE_AND_GAP: f32 = 30.0 + 14.0;
 
 fn color_well_of(ui: &mut Ui, title: &str, slot: &mut Option<Rgba>, default: Rgba) {
     let shown = paint_color(slot.unwrap_or(default));
