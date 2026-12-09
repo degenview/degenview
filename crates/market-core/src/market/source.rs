@@ -387,6 +387,13 @@ impl DataSource {
             && self.option(symbol).is_none()
     }
 
+    /// Whether `symbol` is a share or fund listed in the US, on the New York session: what US
+    /// company data (fundamentals, corporate events, options) exists for. A European ETF Yahoo
+    /// charts is a [`Self::is_stock`] and none of these.
+    pub fn is_us_stock(self, symbol: &str) -> bool {
+        self.is_stock(symbol) && self.market_grid(symbol).is_us_session()
+    }
+
     /// Whether an order for `symbol` is of whole units: the markets of a stock source, and the
     /// shares biquote lists among its other markets.
     pub fn trades_whole_units(self, symbol: &str) -> bool {
@@ -488,10 +495,10 @@ impl DataSource {
         if let Some(contract) = self.contract(symbol) {
             return contract.currency.to_owned();
         }
-        if self == Self::Yahoo {
-            if let Some(currency) = crate::market::yahoo_listing::currency(symbol) {
-                return currency.to_owned();
-            }
+        if self == Self::Yahoo
+            && let Some(currency) = crate::market::yahoo_listing::currency(symbol)
+        {
+            return currency.to_owned();
         }
         self.quote_asset(symbol).unwrap_or_else(|| "USD".to_owned())
     }
@@ -725,6 +732,10 @@ mod tests {
         // Stocks keep theirs, and the list is Yahoo's.
         assert_eq!(yahoo.market_grid("AAPL"), Grid::UsEquities);
         assert_eq!(yahoo.market_grid("DCAM.PA"), Grid::WeekdayUtc);
+        // A fund on a European exchange is a stock, but not a US one: no fundamentals or options.
+        assert!(yahoo.is_stock("DCAM.PA") && !yahoo.is_us_stock("DCAM.PA"));
+        assert!(yahoo.is_us_stock("AAPL") && DataSource::Alpaca.is_us_stock("AAPL"));
+        assert!(!yahoo.is_us_stock("^GSPC"));
         assert!(!yahoo.has_extended_hours("DCAM.PA"));
         assert_eq!(yahoo.price_currency("DCAM.PA"), "EUR");
         assert_eq!(yahoo.written_currency("DCAM.PA").as_deref(), Some("EUR"));

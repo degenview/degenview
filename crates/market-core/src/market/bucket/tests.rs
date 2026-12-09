@@ -1808,3 +1808,30 @@ fn weekday_utc_grid_skips_weekends_without_applying_us_market_hours() {
         monday + DAY_MS
     );
 }
+
+#[test]
+fn weekday_utc_intraday_candles_skip_the_weekend_and_fold_on_utc() {
+    let friday = days_from_civil(2026, 12, 4) * DAY_MS;
+    let saturday = friday + DAY_MS;
+    let monday = friday + 3 * DAY_MS;
+    let grid = Grid::WeekdayUtc;
+    assert!(!grid.is_traded(Timeframe::HOUR_1, saturday + 5 * HOUR_MS));
+    // After Friday's last hour comes Monday's first.
+    assert_eq!(
+        grid.following_end_ms(Timeframe::HOUR_1, friday + 23 * HOUR_MS),
+        monday + HOUR_MS
+    );
+    // A week is one UTC week, Monday to Sunday, and an hour candle starts on the UTC hour.
+    assert_eq!(
+        grid.bucket_start_ms(Timeframe::WEEK_1, friday),
+        monday - 7 * DAY_MS
+    );
+    assert_eq!(
+        grid.bucket_start_ms(Timeframe::HOUR_4, monday + 6 * HOUR_MS),
+        monday + 4 * HOUR_MS
+    );
+    // Candles that open at the weekend are left out of a series.
+    let candles = series(friday + 22 * HOUR_MS, HOUR_MS, 6);
+    let kept = grid.retain_traded(candles, Timeframe::HOUR_1);
+    assert_eq!(kept.len(), 2);
+}

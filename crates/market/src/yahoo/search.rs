@@ -10,7 +10,8 @@
 use super::Yahoo;
 use super::auth::Auth;
 use super::wire::{
-    LIST_STATUSES, SEARCH_URL, exchange_name, is_international_etf, is_symbol, is_us_stock, json,
+    LIST_STATUSES, QUOTE_URL, SEARCH_URL, exchange_name, is_charted, is_international_etf,
+    is_symbol, is_us_stock, json,
 };
 use crate::error::ProviderError;
 use crate::venue::search::{Cut, Found, NAME_SEPARATOR, SearchResult, StockListing, SymbolSearch};
@@ -20,6 +21,7 @@ use degenview_market_core::market::contract::{self, Contract};
 use degenview_market_core::market::index::{self, StockIndex};
 use degenview_market_core::market::option::{self, OptionContract};
 use serde_json::Value;
+use std::collections::HashSet;
 
 /// How many hits one search asks Yahoo for; the app ranks and cuts them.
 const HITS: usize = 30;
@@ -59,7 +61,33 @@ impl Yahoo {
             crate::url::encode_component(query)
         );
         let body = self.send(&url, Auth::Crumb, LIST_STATUSES)?;
-        parse_hits(&body)
+        let mut hits = parse_hits(&body)?;
+        self.keep_confirmed_listings(&mut hits);
+        Ok(hits)
+    }
+
+    /// Search names no currency, so a European ETF is a hit only on its suffix. Its quote does:
+    /// the ones that Yahoo prices in another currency than the suffix's (a dollar fund on a
+    /// supported exchange) cannot be charted, and are dropped here rather than offered and refused.
+    /// With no answer none of them is kept: they cannot be told apart.
+    fn keep_confirmed_listings(&self, hits: &mut Vec<SearchResult>) {
+        let foreign: Vec<String> = hits
+            .iter()
+            .filter(|hit| is_foreign_listing(&hit.full_symbol))
+            .map(|hit| crate::url::encode_component(&hit.full_symbol))
+            .collect();
+        if foreign.is_empty() {
+            return;
+        }
+        let url = format!("{QUOTE_URL}?symbols={}", foreign.join(","));
+        let confirmed = self
+            .send(&url, Auth::Crumb, LIST_STATUSES)
+            .ok()
+            .and_then(|body| confirmed_symbols(&body).ok())
+            .unwrap_or_default();
+        hits.retain(|hit| {
+            !is_foreign_listing(&hit.full_symbol) || confirmed.contains(&hit.full_symbol)
+        });
     }
 
     /// What Yahoo lists `ticker` as, for a chart's header: the company and, for US listings, the
@@ -88,6 +116,38 @@ impl Yahoo {
         let body = self.send(&url, Auth::Crumb, LIST_STATUSES)?;
         parse_listing(&body, ticker)
     }
+}
+
+/// Whether `symbol` is a listing outside the US that the venue charts: a suffix, not a US share
+/// class (`BRK.B`).
+fn is_foreign_listing(symbol: &str) -> bool {
+    degenview_market_core::market::yahoo_listing::currency(symbol).is_some()
+}
+
+/// The symbols of a quote answer that are charted as Yahoo describes them, with the currency it
+/// quotes them in.
+fn confirmed_symbols(body: &str) -> Result<HashSet<String>, ProviderError> {
+    let value = json(body)?;
+    let results = value
+        .pointer("/quoteResponse/result")
+        .and_then(Value::as_array)
+        .ok_or_else(|| ProviderError::malformed(DataSource::Yahoo, "no quote result"))?;
+    Ok(results
+        .iter()
+        .filter_map(|entry| {
+            let text = |name: &str| entry.get(name).and_then(Value::as_str);
+            let symbol = text("symbol")?;
+            // A quote with no currency confirms nothing.
+            text("currency")?;
+            is_charted(
+                symbol,
+                text("exchange"),
+                text("quoteType"),
+                text("currency"),
+            )
+            .then(|| symbol.to_uppercase())
+        })
+        .collect())
 }
 
 /// A listed index as a hit, named as stocks are: `^GSPC — S&P 500`.
@@ -212,6 +272,20 @@ mod tests {
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].full_symbol, "DCAM.PA");
         assert!(hits[0].etf);
+    }
+
+    #[test]
+    fn a_quote_in_another_currency_than_the_suffixs_confirms_no_listing() {
+        let body = r#"{"quoteResponse":{"result":[
+            {"symbol":"DCAM.PA","exchange":"PAR","quoteType":"ETF","currency":"EUR"},
+            {"symbol":"CSPX.AS","exchange":"AMS","quoteType":"ETF","currency":"USD"},
+            {"symbol":"NOCUR.PA","exchange":"PAR","quoteType":"ETF"}]}}"#;
+        let confirmed = confirmed_symbols(body).expect("quotes");
+        assert!(confirmed.contains("DCAM.PA"));
+        assert!(!confirmed.contains("CSPX.AS"));
+        assert!(!confirmed.contains("NOCUR.PA"));
+        assert!(is_foreign_listing("DCAM.PA"));
+        assert!(!is_foreign_listing("BRK.B"));
     }
 
     #[test]

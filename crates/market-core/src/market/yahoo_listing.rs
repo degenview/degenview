@@ -61,6 +61,31 @@ mod tests {
     }
 
     #[test]
+    fn a_daily_stamp_around_the_clock_changes_keeps_its_trading_date() {
+        let day = crate::calendar::days_from_civil;
+        // Monday 30 March 2026, the day after summer time began: local midnight is 22:00 UTC the
+        // evening before, and the exchange's open 07:00 UTC.
+        for stamp in [
+            day(2026, 3, 30) * DAY_MS - 2 * HOUR_MS,
+            day(2026, 3, 30) * DAY_MS + 7 * HOUR_MS,
+        ] {
+            assert_eq!(
+                super::day_open_ms("DCAM.PA", stamp),
+                Some(day(2026, 3, 30) * DAY_MS)
+            );
+        }
+        // Friday 23 October, still summer time, and Monday 26 October, the day after it ended.
+        assert_eq!(
+            super::day_open_ms("DCAM.PA", day(2026, 10, 23) * DAY_MS - 2 * HOUR_MS),
+            Some(day(2026, 10, 23) * DAY_MS)
+        );
+        assert_eq!(
+            super::day_open_ms("DCAM.PA", day(2026, 10, 26) * DAY_MS - HOUR_MS),
+            Some(day(2026, 10, 26) * DAY_MS)
+        );
+    }
+
+    #[test]
     fn maps_a_daily_stamp_to_the_central_european_trading_date_across_dst() {
         let day = crate::calendar::days_from_civil;
         assert_eq!(

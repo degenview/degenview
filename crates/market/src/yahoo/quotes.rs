@@ -92,10 +92,11 @@ fn parse(
                 volume_24h: volume,
                 volume_kind: volume.map(|_| volume_kind(symbol)),
                 timestamp_ms: seconds(entry.get("regularMarketTime")),
-                // Only a stock has a pre and post market.
-                extended: (DataSource::Yahoo.is_stock(symbol) && !session::is_trading(now_ms))
-                    .then(|| extended_quote(symbol, entry, price))
-                    .flatten(),
+                // Only a stock on the New York session has a pre and post market.
+                extended: (DataSource::Yahoo.has_extended_hours(symbol)
+                    && !session::is_trading(now_ms))
+                .then(|| extended_quote(symbol, entry, price))
+                .flatten(),
                 market_closed: false,
                 trade_time_unknown: false,
             },
@@ -218,6 +219,17 @@ mod tests {
         let (quotes, rejected) = parse(body, SHUT).expect("quotes");
         assert!(rejected.is_empty());
         assert_eq!(quotes["DCAM.PA"].price, 12.34);
+        assert_eq!(quotes["DCAM.PA"].extended, None);
+    }
+
+    #[test]
+    fn a_foreign_etfs_post_market_fields_are_not_read_on_the_us_clock() {
+        // 1794603600 is 16:00 New York on 2026-11-13; 1794607200 an hour later, a US post market.
+        let body = r#"{"quoteResponse":{"result":[{"symbol":"DCAM.PA","exchange":"PAR",
+        "quoteType":"ETF","currency":"EUR","regularMarketPrice":12.34,
+        "regularMarketPreviousClose":12.2,"regularMarketTime":1794603600,
+        "postMarketPrice":12.5,"postMarketTime":1794607200}]}}"#;
+        let (quotes, _) = parse(body, SHUT).expect("quotes");
         assert_eq!(quotes["DCAM.PA"].extended, None);
     }
 
