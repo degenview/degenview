@@ -660,6 +660,34 @@ fn hit_legacy(drawing: &Drawing, pointer: Pos2, proj: &Projection) -> Option<Par
 
 // MARK: Gestures
 
+/// The tools whose second anchor Shift holds on a multiple of 45 degrees around the first: the
+/// lines and the baseline of a channel. TradingView holds neither a pitchfork nor a regression
+/// trend (fitted to the bars between its ends), so neither is held here.
+pub(super) fn snaps_angle(tool: Tool) -> bool {
+    matches!(
+        tool,
+        Tool::TrendLine
+            | Tool::Ray
+            | Tool::InfoLine
+            | Tool::ExtendedLine
+            | Tool::TrendAngle
+            | Tool::Arrow
+            | Tool::ArrowMarker
+            | Tool::ParallelChannel
+            | Tool::FlatChannel
+            | Tool::DisjointChannel
+    )
+}
+
+/// The point [`held`] measures from: the first anchor, while the second is being placed. Later
+/// anchors (a channel's width, a pitchfork's third point) are free.
+fn baseline(placed: &[Anchor], proj: &Projection) -> Option<Pos2> {
+    match placed {
+        [first] => Some(proj.point(*first)),
+        _ => None,
+    }
+}
+
 /// Where a second anchor is held to keep a shape: a box under Shift square, a line under Shift on
 /// a multiple of 45 degrees. `None` where the pointer is free.
 fn held(tool: Tool, first: Option<Pos2>, pointer: Pos2, shift: bool) -> Option<Pos2> {
@@ -680,13 +708,7 @@ fn held(tool: Tool, first: Option<Pos2>, pointer: Pos2, shift: bool) -> Option<P
         Tool::Rectangle | Tool::Ellipse | Tool::FibCircles => {
             Some(geo::constrained_corner(first, pointer, true))
         }
-        Tool::TrendLine
-        | Tool::Ray
-        | Tool::InfoLine
-        | Tool::ExtendedLine
-        | Tool::TrendAngle
-        | Tool::Arrow
-        | Tool::ArrowMarker => Some(geo::snap_angle(first, pointer)),
+        tool if snaps_angle(tool) => Some(geo::snap_angle(first, pointer)),
         _ => None,
     }
 }
@@ -983,7 +1005,7 @@ impl DrawingLayer {
             && !draft.dragging
             && let Some(point) = pointer.filter(|point| plot.contains(*point))
         {
-            let first = draft.placed.first().map(|anchor| proj.point(*anchor));
+            let first = baseline(&draft.placed, proj);
             let point = constrained(draft.tool, first, point, modifiers.shift, proj);
             draft.rubber = Self::anchor_for(draft.tool, point, modifiers, frame, proj);
         }
@@ -1115,12 +1137,15 @@ impl DrawingLayer {
             return;
         }
         if frame.tool == Tool::Cursor {
-            if modifiers.shift {
-                return;
-            }
             let Some(hit) = self.hit_test(frame, press, proj, true) else {
                 return;
             };
+            // Shift builds a selection and starts a measurement, so a drawing outside the
+            // selection is no target. One inside it drags with Shift down, held to a line's
+            // angle or the body's axis, as on TradingView.
+            if modifiers.shift && !frame.is_selected(hit.id) {
+                return;
+            }
             // Pressing a drawing outside the selection selects it alone; inside, the selection
             // moves together.
             let selection = if frame.is_selected(hit.id) {
@@ -1205,8 +1230,15 @@ impl DrawingLayer {
                     .originals
                     .iter()
                     .map(|original| {
-                        let edited =
-                            edit::edited(original, edit.part, edit.press, pointer, target, proj);
+                        let edited = edit::edited(
+                            original,
+                            edit.part,
+                            edit.press,
+                            pointer,
+                            target,
+                            proj,
+                            modifiers.shift,
+                        );
                         // Shift holds a Gann square's ratio of price to time while a corner moves.
                         if modifiers.shift {
                             edit::keep_ratio(original, edited, edit.part, proj)
@@ -1230,7 +1262,7 @@ impl DrawingLayer {
                         draft.placed.push(anchor);
                     }
                 } else {
-                    let first = draft.placed.first().map(|anchor| proj.point(*anchor));
+                    let first = baseline(&draft.placed, proj);
                     let point = constrained(tool, first, pointer, modifiers.shift, proj);
                     draft.rubber = Self::anchor_for(tool, point, modifiers, frame, proj);
                 }
@@ -1270,7 +1302,7 @@ impl DrawingLayer {
                     self.commit_draft(draft, false, frame, proj);
                     return;
                 }
-                let first = draft.placed.first().map(|anchor| proj.point(*anchor));
+                let first = baseline(&draft.placed, proj);
                 let release = at.map(|point| {
                     let point = constrained(tool, first, point, modifiers.shift, proj);
                     Self::anchor_for(tool, point, modifiers, frame, proj)
@@ -1337,7 +1369,7 @@ impl DrawingLayer {
                     return;
                 }
             }
-            let first = draft.placed.first().map(|anchor| proj.point(*anchor));
+            let first = baseline(&draft.placed, proj);
             let point = constrained(tool, first, point, modifiers.shift, proj);
             draft
                 .placed
