@@ -62,7 +62,9 @@ pub fn settle(found: Found) -> Vec<SearchResult> {
 }
 
 /// The first `n` hits of each kind of market among `hits`: one kind for most venues, while biquote,
-/// Yahoo and the forex sources list indices (and biquote shares and coins) next to the rest.
+/// Yahoo and the forex sources list indices (and biquote shares and coins) next to the rest, and
+/// Alpaca and Yahoo list funds among their shares (the picker's Stocks and ETFs tabs are each
+/// cut from their own).
 fn first_of_each_kind(hits: Vec<SearchResult>, n: usize) -> Vec<SearchResult> {
     let mut seen = Vec::new();
     hits.into_iter()
@@ -71,6 +73,7 @@ fn first_of_each_kind(hits: Vec<SearchResult>, n: usize) -> Vec<SearchResult> {
             let kind = (
                 hit.source.biquote_class(symbol),
                 hit.source.is_index(symbol),
+                hit.etf,
             );
             seen.push(kind);
             seen.iter().filter(|other| **other == kind).count() <= n
@@ -937,6 +940,25 @@ mod tests {
             symbols(&settle(kept)),
             ["EURUSD", "GBPUSD", "DXY", "BTCUSD"]
         );
+    }
+
+    #[test]
+    fn the_funds_of_a_stock_venue_are_cut_apart_from_its_shares() {
+        let share = |symbol: &str| SearchResult::new(DataSource::Alpaca, symbol, symbol);
+        let fund = |symbol: &str| share(symbol).fund(true);
+        let hits = vec![
+            fund("GLD"),
+            fund("GDX"),
+            fund("GDXJ"),
+            share("NEM"),
+            share("GOLD"),
+        ];
+        let kept = Found {
+            cut: Cut::First(2),
+            ..Found::answered(hits)
+        };
+        // The Stocks tab keeps two shares though the funds came first, and the ETFs tab its two.
+        assert_eq!(symbols(&settle(kept)), ["GLD", "GDX", "NEM", "GOLD"]);
     }
 
     #[test]

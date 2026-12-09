@@ -22033,6 +22033,14 @@ msgstr "每股股息"
 msgid "EBITDA margin"
 msgstr "EBITDA 利润率"
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "ETF"
+msgstr "ETF"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "ETFs"
+msgstr "ETF"
+
 #: src/ui/fundamentals/labels.rs
 msgid "EV to EBITDA"
 msgstr "企业价值/EBITDA"

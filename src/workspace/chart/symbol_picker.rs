@@ -293,6 +293,7 @@ mod tests {
 
     fn choice(event: &str, label: &str, chance: f64) -> SearchResult {
         SearchResult {
+            etf: false,
             price: Some(chance),
             event: Some(degenview_market::venue::search::EventInfo {
                 title: event.into(),
