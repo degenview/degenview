@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "A middle click on a drawing removes it, as on TradingView.",
+      "de": "Ein Klick mit der mittleren Maustaste entfernt eine Zeichnung, wie bei TradingView.",
+      "es": "Un clic con el botón central sobre un dibujo lo elimina, como en TradingView.",
+      "hi": "किसी ड्रॉइंग पर बीच वाले माउस बटन से क्लिक करने पर वह हट जाती है, जैसे TradingView पर।",
+      "ru": "Щелчок средней кнопкой мыши по фигуре удаляет её, как в TradingView.",
+      "zh": "用鼠标中键点击绘图即可将其删除，与 TradingView 相同。"
+    }
+  }
+]

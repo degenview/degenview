@@ -254,6 +254,15 @@ the plot: it places no point. Measured on TradingView (web, signed in, 2026-12-0
 line half placed, both axes scale and the line stays half placed. **Different here:** there a drag
 of the plot also pans while it sets the second point; here the draft's drag does not pan.
 
+A middle click removes the drawing under the pointer, with any tool held and with the Eraser; on a
+drawing that is part of the selection it removes the whole selection, by the same rule as Delete
+(one undo step, locked ones are asked about). A locked drawing is not a target, and neither is the
+inside of a filled shape: only its lines, handles and the surfaces that are the drawing itself (text
+boxes, tables, measurers). Under Demonstration nothing is removed. Read from TradingView's code and
+probed on its web chart (2026-12-09): the single, selected, locked and filled cases. **Different
+here:** there a selection holding a locked drawing is left whole, without a question; and its middle
+click also removes indicators, which this one does not.
+
 Selection hit-tests the real geometry: strokes, arrow glyphs, curves, and the interior of filled
 shapes. A selected drawing's handles win over everything beneath them. Shift-click builds a
 selection, which moves, locks, hides, duplicates and deletes together as one step.

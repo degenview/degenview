@@ -13,6 +13,7 @@ mod erase_tests;
 mod image_tests;
 mod inert_tests;
 mod measure_tests;
+mod middle_click_tests;
 mod note_tests;
 mod table_tests;
 
@@ -574,6 +575,9 @@ impl Rig {
         output.textures_delta.clear();
         self.icon = output.platform_output.cursor_icon;
         self.next_id = frame.next_id;
+        if let Some(ids) = frame.remove_requested.take() {
+            self.remove_requested = Some(ids);
+        }
         if let Some(select) = frame.select.take() {
             self.selected = select;
         }
@@ -680,6 +684,14 @@ impl Rig {
         let down = self.button(at, true, PointerButton::Secondary);
         self.frame(vec![down]);
         let up = self.button(at, false, PointerButton::Secondary);
+        self.frame(vec![up]);
+    }
+
+    fn middle_click(&mut self, at: Pos2) {
+        self.move_to(at);
+        let down = self.button(at, true, PointerButton::Middle);
+        self.frame(vec![down]);
+        let up = self.button(at, false, PointerButton::Middle);
         self.frame(vec![up]);
     }
 
