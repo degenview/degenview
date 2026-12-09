@@ -4,6 +4,25 @@ What changed for people who use DegenView, release by release, newest first. `to
 each section from the fragments in `changes/` when it cuts the release, and the app shows the
 sections between your version and the one on offer before it updates.
 
+## 0.6.0-rc.49 (2026-12-09)
+
+### New
+
+- The change of a crypto or forex market can be measured since the previous daily close, as TradingView does, instead of over the last 24 hours (Settings ▸ Appearance ▸ Watchlist).
+- A chart's price scale can be inverted so prices grow downward (Alt+I, the price-axis menu or Settings ▸ Appearance), and the volume bars can have their own rising and falling colours.
+- AI apps connected through the MCP server can now read a US stock's company data: latest figures, income statement, balance sheet, cash flow, ratios, earnings releases, dividends, splits and SEC filings. It needs the same Markets permission as quotes.
+- Hold Shift to keep a line or channel level, upright or at 45° while you draw it or drag its end, and to move a drawing along one axis only.
+- You can pick how charts write dates and times: TradingView's date formats, the weekday, and a 12-hour clock.
+- The symbol picker has an ETFs tab, and funds no longer crowd the Stocks tab.
+- A middle click removes the drawing or indicator under the pointer, as on TradingView.
+- The ETFs tab includes funds listed on supported European exchanges.
+- Volume profiles let you draw the point of control and the value area lines solid, dashed or dotted.
+
+### Fixed
+
+- AI apps connected through the MCP server now see every tool right away after you change their permissions, without reconnecting, and a refused call says which permission to turn on.
+- Time cycles now always rise from one baseline, as in TradingView, instead of flipping under the line when the second point is lower.
+
 ## 0.6.0-rc.48 (2026-12-09)
 
 ### New
