@@ -209,12 +209,7 @@ impl ChartCard {
             plot,
             rect,
             x,
-            time_tag::text(
-                time_ms,
-                self.timeframe,
-                grid,
-                self.appearance().moment_format(),
-            ),
+            time_tag::text(time_ms, self.timeframe, grid, moment_format::active()),
             Color32::from_gray(79),
             style,
         );
@@ -449,12 +444,9 @@ fn readout_items(
         info.source_candles.get(made.last_source),
     ) {
         let (first, last) = (time_text(first.open_time), time_text(last.open_time));
-        made_from.push((tr!("From candle").to_owned(), first[5..].to_owned()));
+        made_from.push((tr!("From candle").to_owned(), first));
         if made.last_source != made.first_source {
-            made_from.push((
-                tr_c!("readout label", "to").to_owned(),
-                last[5..].to_owned(),
-            ));
+            made_from.push((tr_c!("readout label", "to").to_owned(), last));
         }
     }
     if !made.confirmed {

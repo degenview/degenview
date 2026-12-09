@@ -12532,20 +12532,20 @@ msgid "The order and the separators of a date."
 msgstr "तिथि का क्रम और विभाजक।"
 
 #: src/ui/chart/settings/appearance.rs
-msgid "Date axis"
-msgstr "तिथि अक्ष"
+msgid "Time axis"
+msgstr "समय अक्ष"
 
 #: src/ui/chart/settings/appearance.rs
 msgid "Date format"
 msgstr "तिथि प्रारूप"
 
 #: src/ui/chart/settings/appearance.rs
-msgid "How dates and times are written on the crosshair and the time tags, and the clock on the time axis."
-msgstr "क्रॉसहेयर और समय टैग पर तिथि और समय कैसे लिखे जाते हैं, और समय अक्ष पर घड़ी।"
+msgid "How every chart writes dates and times, on the crosshair, the time tags and the time axis."
+msgstr "सभी चार्ट क्रॉसहेयर, समय टैग और समय अक्ष पर तिथि और समय कैसे लिखते हैं।"
 
 #: src/ui/chart/settings/appearance.rs
-msgid "The same date and time, written the way this chart will show them."
-msgstr "वही तिथि और समय, उस तरह लिखे हुए जैसे यह चार्ट उन्हें दिखाएगा।"
+msgid "The same date and time, written the way the charts will show them."
+msgstr "वही तिथि और समय, जैसे चार्ट उन्हें दिखाएँगे।"
 
 #: src/ui/chart/settings/appearance.rs
 msgid "Time format"

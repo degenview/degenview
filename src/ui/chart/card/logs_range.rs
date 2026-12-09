@@ -11,6 +11,7 @@
 use super::{ChartCard, Projection, View};
 use crate::i18n::tr;
 use crate::model::chart::canvas::COLLAPSED_PANE_HEIGHT;
+use crate::model::chart::moment_format;
 use crate::model::chart::viewport::zoom::Slots;
 use crate::ui::chart::canvas::CanvasStyle;
 use crate::ui::chart::time_tag;
@@ -104,13 +105,7 @@ impl ChartCard {
             let (from, to) = (time_of(first), time_of(last));
             tr!(
                 "Logs · {range}",
-                range = time_tag::span(
-                    from,
-                    to,
-                    self.timeframe,
-                    grid,
-                    self.appearance().moment_format(),
-                )
+                range = time_tag::span(from, to, self.timeframe, grid, moment_format::active(),)
             )
         } else {
             tr!("Logs · drag over the bars").to_owned()

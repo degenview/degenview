@@ -6,12 +6,10 @@
 //! drawing; linked charts follow through the same time-range sync as any other pan.
 
 use super::{ChartCard, Projection};
-use crate::format;
 use crate::model::chart::canvas::COLLAPSED_PANE_HEIGHT;
 use crate::ui::chart::canvas::{self, CanvasStyle};
 use crate::ui::theme;
 use degenview_market_core::Kline;
-use degenview_market_core::Timeframe;
 use degenview_market_core::market::bucket::Grid;
 use eframe::egui::{Align2, Color32, Painter, Pos2, Rect, Stroke, Vec2};
 use std::time::{Duration, Instant};
@@ -29,26 +27,6 @@ pub enum Scrolled {
     BeforeHistory,
     /// There are no bars.
     NoBars,
-}
-
-/// The label a marked bar carries: the date for a daily or longer bar, the date and time below,
-/// with seconds on a candle shorter than a minute.
-pub fn marker_label(open_time_ms: i64, timeframe: Option<Timeframe>, grid: Grid) -> String {
-    match timeframe {
-        Some(timeframe) if !timeframe.is_intraday() => {
-            // Keep the session date for calendar-period labels (daily and longer).
-            let full = format::timestamp(grid.dated_ms(open_time_ms));
-            full.split(' ').next().unwrap_or(&full).to_owned()
-        }
-        Some(timeframe) if timeframe.is_subminute() => {
-            let offset_secs = crate::model::timezone::effective_offset_secs(open_time_ms);
-            format::timestamp_seconds_with_offset(open_time_ms, offset_secs)
-        }
-        _ => {
-            let offset_secs = crate::model::timezone::effective_offset_secs(open_time_ms);
-            format::timestamp_with_offset(open_time_ms, offset_secs)
-        }
-    }
 }
 
 impl ChartCard {
@@ -138,7 +116,7 @@ impl ChartCard {
                 canvas::vertical(painter, x, (pane.top(), pane.bottom()), line);
             }
         }
-        let label = marker_label(time_ms, self.timeframe, grid);
+        let label = self.time_text(time_ms, grid);
         let width = (label.chars().count() as f32 * 6.4 + 20.0) * style.time_size / 9.0;
         let tag = Rect::from_center_size(
             Pos2::new(x, rect.bottom() - style.time_axis_height() / 2.0),
@@ -162,6 +140,7 @@ impl ChartCard {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use degenview_market_core::Timeframe;
 
     fn candles(count: i64) -> Vec<Kline> {
         (0..count)
@@ -329,56 +308,22 @@ mod tests {
     }
 
     #[test]
-    fn a_chart_of_seconds_writes_its_times_with_seconds() {
+    fn a_bar_time_is_written_as_the_tags_write_it() {
+        use crate::model::chart::moment_format;
+        use crate::model::{DateFormat, MomentFormat, TimeFormat};
         let time = 1_700_000_022_000;
         let mut card = ChartCard::default();
-        assert_eq!(card.time_text(time, Grid::Utc), "2023-11-14 22:13");
         card.set_timeframe(Timeframe::MINUTE_1);
-        assert_eq!(card.time_text(time, Grid::Utc), "2023-11-14 22:13");
+        assert_eq!(card.time_text(time, Grid::Utc), "Tue 14 Nov '23   22:13");
         card.set_timeframe(Timeframe::SECOND_30);
-        assert_eq!(card.time_text(time, Grid::Utc), "2023-11-14 22:13:42");
-    }
-
-    #[test]
-    fn the_label_has_the_detail_of_the_timeframe() {
-        let time = 1_700_000_000_000;
-        assert_eq!(
-            marker_label(time, Some(Timeframe::HOUR_1), Grid::Utc),
-            "2023-11-14 22:13"
-        );
-        assert_eq!(
-            marker_label(time, Some(Timeframe::DAY_1), Grid::Utc),
-            "2023-11-14"
-        );
-        assert_eq!(
-            marker_label(time, Some(Timeframe::MONTH_1), Grid::Utc),
-            "2023-11-14"
-        );
-        assert_eq!(marker_label(time, None, Grid::Utc), "2023-11-14 22:13");
-        assert_eq!(
-            marker_label(time + 22_000, Some(Timeframe::SECOND_15), Grid::Utc),
-            "2023-11-14 22:13:42"
-        );
-    }
-
-    #[test]
-    fn marker_label_preserves_session_date_on_calendar_bars() {
-        // 2026-07-01 00:00:00 UTC
-        let july_first_ms = 1_782_864_000_000;
-        crate::model::timezone::with_timezone(
-            crate::model::timezone::ChartTimezone::NewYork,
-            || {
-                // Daily bar preserves the session date (2026-07-01), not rolling back to 2026-06-30.
-                assert_eq!(
-                    marker_label(july_first_ms, Some(Timeframe::DAY_1), Grid::Utc),
-                    "2026-07-01"
-                );
-                // Intraday bar applies the timezone offset (UTC-4 in summer = 2026-06-30 20:00).
-                assert_eq!(
-                    marker_label(july_first_ms, Some(Timeframe::HOUR_1), Grid::Utc),
-                    "2026-06-30 20:00"
-                );
-            },
-        );
+        assert_eq!(card.time_text(time, Grid::Utc), "Tue 14 Nov '23   22:13:42");
+        let chosen = MomentFormat {
+            date: Some(DateFormat::YearMonthDayDash),
+            weekday: false,
+            time: TimeFormat::Hour12,
+        };
+        moment_format::with_format(chosen, || {
+            assert_eq!(card.time_text(time, Grid::Utc), "2023-11-14   10:13:42 PM");
+        });
     }
 }

@@ -166,7 +166,7 @@ impl TimeAxis {
         font_size: f32,
         months: &[impl AsRef<str>],
         measure: &mut dyn FnMut(&str) -> f32,
-        clock: &mut dyn FnMut(u32, u32, Option<u32>) -> String,
+        clock: &ClockText,
     ) -> Selection {
         let spacing = f64::from(spacing);
         let padding = f64::from(font_size) * 5.0 / 14.0;
@@ -269,7 +269,7 @@ impl TimeAxis {
         first: usize,
         last: usize,
         months: &[impl AsRef<str>],
-        clock: &mut dyn FnMut(u32, u32, Option<u32>) -> String,
+        clock: &ClockText,
     ) -> Vec<AxisLabel> {
         let shown: Vec<u32> = selection
             .bars
@@ -315,7 +315,7 @@ struct Fit<'a, S: AsRef<str>> {
     marks: &'a [Mark],
     widths: HashMap<LabelKey, f64>,
     measure: &'a mut dyn FnMut(&str) -> f32,
-    clock: &'a mut dyn FnMut(u32, u32, Option<u32>) -> String,
+    clock: &'a ClockText,
     months: &'a [S],
     narrowest: f64,
     padding: f64,
@@ -326,7 +326,7 @@ impl<S: AsRef<str>> Fit<'_, S> {
     /// Half the room a mark takes: half its label, but not under the narrowest, and the padding.
     fn half(&mut self, bar: u32) -> f64 {
         let key = self.marks[bar as usize].key;
-        let (measure, clock, months) = (&mut self.measure, &mut self.clock, self.months);
+        let (measure, clock, months) = (&mut self.measure, self.clock, self.months);
         let width = *self
             .widths
             .entry(key)
@@ -484,8 +484,11 @@ fn label_key(rank: u8, cadence: Cadence, local: &Local) -> LabelKey {
     }
 }
 
-/// Hour, minute and an optional second, written `HH:MM` or `HH:MM:SS`. A chart that has not
-/// chosen a clock passes this.
+/// Writes the time of day of an hour mark from its hour (0 to 23), minute and, when the bar is
+/// under a minute, second.
+pub type ClockText = dyn Fn(u32, u32, Option<u32>) -> String;
+
+/// The 24-hour [`ClockText`]: `HH:MM` or `HH:MM:SS`.
 pub fn hour24(hour: u32, minute: u32, second: Option<u32>) -> String {
     match second {
         Some(second) => format!("{hour:02}:{minute:02}:{second:02}"),
@@ -493,11 +496,7 @@ pub fn hour24(hour: u32, minute: u32, second: Option<u32>) -> String {
     }
 }
 
-fn label_text(
-    key: LabelKey,
-    months: &[impl AsRef<str>],
-    clock: &mut dyn FnMut(u32, u32, Option<u32>) -> String,
-) -> String {
+fn label_text(key: LabelKey, months: &[impl AsRef<str>], clock: &ClockText) -> String {
     let value = key & 0xff_ffff;
     match key >> 24 {
         0 => clock(value / 3_600, value % 3_600 / 60, Some(value % 60)),

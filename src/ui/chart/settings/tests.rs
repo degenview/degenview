@@ -1,5 +1,5 @@
 use super::appearance::{
-    PRICE_SAMPLES, date_axis, decimals_hint, price_axis, scale_hint, small_prices_hint,
+    PRICE_SAMPLES, decimals_hint, price_axis, scale_hint, small_prices_hint, time_axis,
     time_format_hint,
 };
 use super::scripts::{RowEvent, action_for};
@@ -8,7 +8,9 @@ use crate::model::chart::price_format::MAX_DECIMALS;
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::pine::command::{NewScript, ScriptCommand};
 use crate::model::pine::script::{LocalScript, ScriptType};
-use crate::model::{DateFormat, IndicatorConfig, PriceFormat, SmallPrices, TimeFormat};
+use crate::model::{
+    DateFormat, IndicatorConfig, MomentFormat, PriceFormat, SmallPrices, TimeFormat,
+};
 use crate::store::SharedStore;
 use crate::store::Store;
 use crate::ui::chart::card::ChartCard;
@@ -367,64 +369,54 @@ fn the_time_format_hints_say_what_each_choice_does() {
     }
 }
 
-#[test]
-fn the_date_axis_section_names_the_format_and_shows_the_example() {
+/// Everything the Time axis section writes for `format`, and what it asked to change.
+fn time_axis_text(format: MomentFormat) -> (String, Option<MomentFormat>) {
     let ctx = egui::Context::default();
-    let mut card = ChartCard::default();
     let mut text = String::new();
+    let mut picked = None;
     for _ in 0..2 {
         text.clear();
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            date_axis(ui, &mut card);
+            picked = time_axis(ui, format);
         });
         for clipped in &output.shapes {
             shape_text(&clipped.shape, &mut text);
         }
         output.textures_delta.clear();
     }
-    assert!(text.contains("Date axis"), "{text}");
-    assert!(text.contains("Date format"), "{text}");
-    assert!(text.contains("Time format"), "{text}");
-    assert!(
-        text.contains(time_format_hint(TimeFormat::Hour24)),
-        "{text}"
-    );
-    assert!(text.contains(TimeFormat::Hour24.label()), "{text}");
-    assert!(text.contains("22:13"), "{text}");
-    assert!(text.contains("Day of week on labels"), "{text}");
-    assert!(text.contains("Fri 04 Dec '26"), "{text}");
-    assert_eq!(
-        card.appearance().date_format,
-        DateFormat::default(),
-        "drawing the section picks nothing"
-    );
-    assert!(card.appearance().date_weekday);
-    assert_eq!(card.appearance().time_format, TimeFormat::Hour24);
+    (text, picked)
 }
 
 #[test]
-fn the_date_axis_example_follows_the_chosen_date_and_weekday() {
-    let ctx = egui::Context::default();
-    let mut card = ChartCard::default();
-    card.appearance_mut().date_format = DateFormat::YearMonthDaySlash;
-    let written = |card: &mut ChartCard| {
-        let mut text = String::new();
-        for _ in 0..2 {
-            text.clear();
-            let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-                date_axis(ui, card);
-            });
-            for clipped in &output.shapes {
-                shape_text(&clipped.shape, &mut text);
-            }
-            output.textures_delta.clear();
-        }
-        text
+fn the_time_axis_section_names_its_choices_and_shows_the_example() {
+    let (text, picked) = time_axis_text(MomentFormat::DEFAULT);
+    for words in [
+        "Time axis",
+        "Day of week on labels",
+        "Date format",
+        "Time format",
+        time_format_hint(TimeFormat::Hour24),
+        TimeFormat::Hour24.label(),
+        "22:13",
+        "Fri 04 Dec '26",
+    ] {
+        assert!(text.contains(words), "{words}: {text}");
+    }
+    assert_eq!(picked, None, "drawing the section picks nothing");
+}
+
+#[test]
+fn the_time_axis_example_follows_the_date_and_the_weekday() {
+    let slashes = MomentFormat {
+        date: Some(DateFormat::YearMonthDaySlash),
+        ..MomentFormat::DEFAULT
     };
-    let with_weekday = written(&mut card);
+    let (with_weekday, _) = time_axis_text(slashes);
     assert!(with_weekday.contains("Fri 2026/12/04"), "{with_weekday}");
-    card.appearance_mut().date_weekday = false;
-    let without = written(&mut card);
+    let (without, _) = time_axis_text(MomentFormat {
+        weekday: false,
+        ..slashes
+    });
     assert!(without.contains("2026/12/04"), "{without}");
     assert!(!without.contains("Fri 2026/12/04"), "{without}");
 }

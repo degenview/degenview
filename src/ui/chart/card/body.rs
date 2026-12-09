@@ -807,12 +807,7 @@ impl ChartCard {
             painter,
             self.below_header(plot),
             slots.centre(index as f64),
-            time_tag::text(
-                open_time,
-                self.timeframe,
-                grid,
-                self.appearance().moment_format(),
-            ),
+            time_tag::text(open_time, self.timeframe, grid, moment_format::active()),
             self.pick_kind,
         );
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);

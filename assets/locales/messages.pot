@@ -5182,10 +5182,6 @@ msgid "Date and time, {label}"
 msgstr ""
 
 #: src/ui/chart/settings/appearance.rs
-msgid "Date axis"
-msgstr ""
-
-#: src/ui/chart/settings/appearance.rs
 msgid "Date format"
 msgstr ""
 
@@ -7518,12 +7514,10 @@ msgstr ""
 msgid "Follows the app"
 msgstr ""
 
-#: src/ui/chart/settings/indicators.rs
 #: src/ui/chart/settings/style.rs
 msgid "Follows the bearish colour until set."
 msgstr ""
 
-#: src/ui/chart/settings/indicators.rs
 #: src/ui/chart/settings/style.rs
 msgid "Follows the bullish colour until set."
 msgstr ""
@@ -8361,8 +8355,8 @@ msgstr ""
 
 #: src/ui/chart/settings/appearance.rs
 msgid ""
-"How dates and times are written on the crosshair and the time tags, and the "
-"clock on the time axis."
+"How every chart writes dates and times, on the crosshair, the time tags and "
+"the time axis."
 msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -18484,7 +18478,7 @@ msgid "The row with the most volume."
 msgstr ""
 
 #: src/ui/chart/settings/appearance.rs
-msgid "The same date and time, written the way this chart will show them."
+msgid "The same date and time, written the way the charts will show them."
 msgstr ""
 
 #: src/ui/chart/settings/appearance.rs
@@ -19285,6 +19279,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Time (UTC)"
+msgstr ""
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Time axis"
 msgstr ""
 
 #: src/model/drawings/tool.rs

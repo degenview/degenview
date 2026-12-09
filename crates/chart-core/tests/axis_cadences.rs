@@ -14,16 +14,8 @@ fn measure(text: &str) -> f32 {
 }
 
 fn labels(axis: &TimeAxis, spacing: f32) -> Vec<AxisLabel> {
-    let mut clock = hour24;
-    let selection = axis.select(
-        spacing,
-        FONT,
-        &MONTHS,
-        &mut |text| measure(text),
-        &mut clock,
-    );
-    let mut clock = hour24;
-    axis.labels(&selection, 0, axis.len() - 1, &MONTHS, &mut clock)
+    let selection = axis.select(spacing, FONT, &MONTHS, &mut |text| measure(text), &hour24);
+    axis.labels(&selection, 0, axis.len() - 1, &MONTHS, &hour24)
 }
 
 fn start() -> i64 {
@@ -193,15 +185,13 @@ fn a_series_of_one_bar_or_none_does_not_panic() {
     for count in [0usize, 1, 2] {
         let bars = regular(60, count as i64);
         let axis = TimeAxis::new(&bars, Cadence::Minutes);
-        let mut clock = hour24;
-        let selection = axis.select(6.0, FONT, &MONTHS, &mut |text| measure(text), &mut clock);
-        let mut clock = hour24;
+        let selection = axis.select(6.0, FONT, &MONTHS, &mut |text| measure(text), &hour24);
         let _ = axis.labels(
             &selection,
             0,
             bars.len().saturating_sub(1),
             &MONTHS,
-            &mut clock,
+            &hour24,
         );
     }
 }

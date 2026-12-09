@@ -11676,20 +11676,20 @@ msgid "The order and the separators of a date."
 msgstr "Die Reihenfolge und die Trennzeichen eines Datums."
 
 #: src/ui/chart/settings/appearance.rs
-msgid "Date axis"
-msgstr "Datumsachse"
+msgid "Time axis"
+msgstr "Zeitachse"
 
 #: src/ui/chart/settings/appearance.rs
 msgid "Date format"
 msgstr "Datumsformat"
 
 #: src/ui/chart/settings/appearance.rs
-msgid "How dates and times are written on the crosshair and the time tags, and the clock on the time axis."
-msgstr "Wie Datum und Uhrzeit am Fadenkreuz und in den Zeitmarken geschrieben werden, und die Uhr auf der Zeitachse."
+msgid "How every chart writes dates and times, on the crosshair, the time tags and the time axis."
+msgstr "Wie alle Charts Datum und Uhrzeit schreiben: am Fadenkreuz, in den Zeitmarken und auf der Zeitachse."
 
 #: src/ui/chart/settings/appearance.rs
-msgid "The same date and time, written the way this chart will show them."
-msgstr "Dasselbe Datum und dieselbe Uhrzeit, so wie dieser Chart sie anzeigt."
+msgid "The same date and time, written the way the charts will show them."
+msgstr "Dasselbe Datum und dieselbe Uhrzeit, so wie die Charts sie anzeigen."
 
 #: src/ui/chart/settings/appearance.rs
 msgid "Time format"

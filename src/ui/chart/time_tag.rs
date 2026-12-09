@@ -1,6 +1,6 @@
 //! The tag on the time axis that names one moment: under the crosshair, a locked time line, a
 //! point being picked and a drawing's time line. By default it reads as TradingView's does. The
-//! chart's [`MomentFormat`] changes the date, the weekday before it and the clock.
+//! app's [`MomentFormat`] changes the date, the weekday before it and the clock.
 
 use crate::i18n::tr;
 use crate::model::MomentFormat;
@@ -18,32 +18,20 @@ const PADDING: f32 = 8.0;
 
 /// What the tag says for `epoch_ms` on a chart of `timeframe`: a bar of a day or longer is the
 /// date it trades on, on the market's `grid`; a shorter one is the date and time of day in the
-/// chart's zone, with seconds below a minute. `format` is the chart's.
+/// chart's zone, with seconds below a minute. `format` writes both.
 pub(in crate::ui) fn text(
     epoch_ms: i64,
     timeframe: Option<Timeframe>,
     grid: Grid,
     format: MomentFormat,
 ) -> String {
-    let calendar = timeframe.is_some_and(|timeframe| !timeframe.is_intraday());
-    let local_ms = if calendar {
-        grid.dated_ms(epoch_ms)
-    } else {
-        let offset_secs = crate::model::timezone::effective_offset_secs(epoch_ms);
-        epoch_ms.saturating_add(offset_secs.saturating_mul(1_000))
-    };
-    let seconds = local_ms.div_euclid(1_000);
-    let (year, month, day) = civil_from_days(seconds.div_euclid(86_400));
+    let (day, of_day) = moment(epoch_ms, timeframe, grid);
+    let (year, month, day) = civil_from_days(day);
     let date = format.date_text(year, month, day);
-    if calendar {
-        return date;
+    match of_day {
+        Some(of_day) => format!("{date}{GAP}{}", clock(of_day, timeframe, format)),
+        None => date,
     }
-    let of_day = seconds.rem_euclid(86_400);
-    let second = timeframe
-        .is_some_and(Timeframe::is_subminute)
-        .then_some(of_day % 60);
-    let clock = format.clock_text(of_day / 3_600, of_day % 3_600 / 60, second);
-    format!("{date}{GAP}{clock}")
 }
 
 /// The bars from `from_ms` to `to_ms` on such a chart: one of them as [`text`], two as a range
@@ -59,12 +47,36 @@ pub(in crate::ui) fn span(
     if from_ms == to_ms {
         return from;
     }
-    let to = text(to_ms, timeframe, grid, format);
-    let to = match (from.split_once(GAP), to.split_once(GAP)) {
-        (Some((day, _)), Some((other, clock))) if day == other => clock,
-        _ => &to,
+    // The days themselves, not what is written of them: a quarter or a month writes two alike.
+    let (first_day, _) = moment(from_ms, timeframe, grid);
+    let to = match moment(to_ms, timeframe, grid) {
+        (day, Some(of_day)) if day == first_day => clock(of_day, timeframe, format),
+        _ => text(to_ms, timeframe, grid, format),
     };
     tr!("{from} – {to}", from = from, to = to)
+}
+
+/// The day `epoch_ms` falls on, counted from 1970, and for a bar under a day the seconds since
+/// that day began.
+fn moment(epoch_ms: i64, timeframe: Option<Timeframe>, grid: Grid) -> (i64, Option<u32>) {
+    let calendar = timeframe.is_some_and(|timeframe| !timeframe.is_intraday());
+    let local_ms = if calendar {
+        grid.dated_ms(epoch_ms)
+    } else {
+        let offset_secs = crate::model::timezone::effective_offset_secs(epoch_ms);
+        epoch_ms.saturating_add(offset_secs.saturating_mul(1_000))
+    };
+    let seconds = local_ms.div_euclid(1_000);
+    let of_day = (!calendar).then(|| seconds.rem_euclid(86_400) as u32);
+    (seconds.div_euclid(86_400), of_day)
+}
+
+/// `of_day` seconds as the tag's clock, with the seconds below a minute.
+fn clock(of_day: u32, timeframe: Option<Timeframe>, format: MomentFormat) -> String {
+    let second = timeframe
+        .is_some_and(Timeframe::is_subminute)
+        .then_some(of_day % 60);
+    format.time_text(of_day / 3_600, of_day % 3_600 / 60, second)
 }
 
 /// Paints `text` as the tag at `x`, centred in the axis below `plot`. Near either end it moves in
@@ -169,7 +181,7 @@ mod tests {
             "Tue 14 Nov '23   10:13 PM"
         );
         let day_first = MomentFormat {
-            date: DateFormat::DayMonthYearDash,
+            date: Some(DateFormat::DayMonthYearDash),
             weekday: false,
             time: TimeFormat::Hour12,
         };
@@ -182,7 +194,7 @@ mod tests {
     #[test]
     fn a_chosen_date_format_replaces_the_weekday_date() {
         let year_first = MomentFormat {
-            date: DateFormat::YearMonthDayDash,
+            date: Some(DateFormat::YearMonthDayDash),
             weekday: false,
             ..MomentFormat::default()
         };
@@ -199,7 +211,7 @@ mod tests {
     #[test]
     fn the_weekday_is_its_own_choice() {
         let slashes = MomentFormat {
-            date: DateFormat::MonthDayYearSlash,
+            date: Some(DateFormat::MonthDayYearSlash),
             ..MomentFormat::default()
         };
         assert_eq!(
@@ -220,5 +232,41 @@ mod tests {
             span(MOMENT - 3_600_000, MOMENT, hour, Grid::Utc, slashes),
             "Tue 11/14/2023   21:13 – 22:13"
         );
+    }
+
+    #[test]
+    fn a_span_over_two_days_keeps_both_when_their_dates_read_alike() {
+        let quarter = MomentFormat {
+            date: Some(DateFormat::QuarterYear),
+            weekday: false,
+            time: TimeFormat::Hour24,
+        };
+        assert_eq!(
+            span(
+                MOMENT,
+                MOMENT + 86_400_000 - 3_600_000,
+                Some(Timeframe::HOUR_1),
+                Grid::Utc,
+                quarter
+            ),
+            "Q4 2023   22:13 – Q4 2023   21:13"
+        );
+    }
+
+    #[test]
+    fn a_calendar_bar_keeps_its_session_date_in_any_zone() {
+        use crate::model::timezone::{ChartTimezone, with_timezone};
+        // 2026-07-01 00:00 UTC, which is the evening of 30 June in New York.
+        let july_first = 1_782_864_000_000;
+        with_timezone(ChartTimezone::NewYork, || {
+            assert_eq!(
+                text_default(july_first, Some(Timeframe::DAY_1), Grid::Utc),
+                "Wed 01 Jul '26"
+            );
+            assert_eq!(
+                text_default(july_first, Some(Timeframe::HOUR_1), Grid::Utc),
+                "Tue 30 Jun '26   20:00"
+            );
+        });
     }
 }

@@ -17,16 +17,8 @@ fn measure(text: &str) -> f32 {
 }
 
 fn labels(axis: &TimeAxis, spacing: f32) -> Vec<AxisLabel> {
-    let mut clock = hour24;
-    let selection = axis.select(
-        spacing,
-        12.0,
-        &MONTHS,
-        &mut |text| measure(text),
-        &mut clock,
-    );
-    let mut clock = hour24;
-    axis.labels(&selection, 0, axis.len() - 1, &MONTHS, &mut clock)
+    let selection = axis.select(spacing, 12.0, &MONTHS, &mut |text| measure(text), &hour24);
+    axis.labels(&selection, 0, axis.len() - 1, &MONTHS, &hour24)
 }
 
 fn texts(labels: &[AxisLabel]) -> String {
@@ -136,13 +128,9 @@ fn a_clock_replaces_the_24_hour_label() {
         .map(|hour| at(2026, 12, 31, 12, 0) + hour * 3_600)
         .collect();
     let axis = TimeAxis::new(&times, Cadence::Hours);
-    let mut clock = |hour: u32, minute: u32, second: Option<u32>| {
-        assert!(second.is_none());
-        format!("{hour}h{minute:02}")
-    };
-    let selection = axis.select(80.0, 12.0, &MONTHS, &mut |text| measure(text), &mut clock);
-    let mut clock = |hour: u32, minute: u32, _: Option<u32>| format!("{hour}h{minute:02}");
-    let shown = axis.labels(&selection, 0, axis.len() - 1, &MONTHS, &mut clock);
+    let clock = |hour: u32, minute: u32, _: Option<u32>| format!("{hour}h{minute:02}");
+    let selection = axis.select(80.0, 12.0, &MONTHS, &mut |text| measure(text), &clock);
+    let shown = axis.labels(&selection, 0, axis.len() - 1, &MONTHS, &clock);
     assert!(shown.iter().any(|label| label.text == "15h00"), "{shown:?}");
 }
 
@@ -213,10 +201,8 @@ fn the_heaviest_label_on_screen_is_the_bold_one() {
         .map(|half| at(2026, 12, 2, 12, 30) + half * 1_800)
         .collect();
     let axis = TimeAxis::new(&times, Cadence::Minutes);
-    let mut clock = hour24;
-    let selection = axis.select(40.0, 12.0, &MONTHS, &mut |text| measure(text), &mut clock);
-    let mut clock = hour24;
-    let shown = axis.labels(&selection, 1, 47, &MONTHS, &mut clock);
+    let selection = axis.select(40.0, 12.0, &MONTHS, &mut |text| measure(text), &hour24);
+    let shown = axis.labels(&selection, 1, 47, &MONTHS, &hour24);
     // The new day (3 December at 00:00) is the heaviest mark and the only bold one.
     let bold: Vec<&str> = shown
         .iter()
@@ -231,11 +217,6 @@ fn the_heaviest_label_on_screen_is_the_bold_one() {
 fn an_empty_chart_has_no_labels() {
     let axis = TimeAxis::new(&[], Cadence::Hours);
     assert!(axis.is_empty());
-    let mut clock = hour24;
-    let selection = axis.select(6.0, 12.0, &MONTHS, &mut |text| measure(text), &mut clock);
-    let mut clock = hour24;
-    assert!(
-        axis.labels(&selection, 0, 0, &MONTHS, &mut clock)
-            .is_empty()
-    );
+    let selection = axis.select(6.0, 12.0, &MONTHS, &mut |text| measure(text), &hour24);
+    assert!(axis.labels(&selection, 0, 0, &MONTHS, &hour24).is_empty());
 }

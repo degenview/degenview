@@ -62,7 +62,6 @@ fn check(fixture: &Fixture) {
     let axis = TimeAxis::new(&bars, fixture.cadence);
     let widths: HashMap<&str, f32> = fixture.widths.iter().copied().collect();
     for (spacing, expected) in fixture.zooms {
-        let mut clock = hour24;
         let selection = axis.select(
             *spacing,
             12.0,
@@ -72,11 +71,10 @@ fn check(fixture: &Fixture) {
                     .get(text)
                     .unwrap_or_else(|| panic!("no width for {text}"))
             },
-            &mut clock,
+            &hour24,
         );
-        let mut clock = hour24;
         let drawn: Vec<String> = axis
-            .labels(&selection, 0, bars.len() - 1, &MONTHS, &mut clock)
+            .labels(&selection, 0, bars.len() - 1, &MONTHS, &hour24)
             .into_iter()
             .filter(|label| label.index > 0 && label.index + fixture.edge < bars.len())
             .map(|label| format!("{}:{}", label.index, label.text))

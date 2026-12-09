@@ -1,8 +1,9 @@
 //! The Appearance page: the price axis (scale, decimals, small prices) with its example prices,
-//! the date axis with its example date and time, and the line colours with their preview.
+//! the time axis with its example date and time, and the line colours with their preview.
 
 use super::{ChartSettingsAction, ChartSettingsContext, templates};
 use crate::i18n::{tr, tr_n};
+use crate::model::chart::moment_format;
 use crate::model::chart::price_format::MAX_DECIMALS;
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::{
@@ -42,8 +43,8 @@ pub(super) fn appearance_page(
     ui.add_space(16.0);
     let scale = price_axis(ui, c.card, c.scale_mode, c.scale_inverted);
     ui.add_space(16.0);
-    date_axis(ui, c.card);
-    scale
+    let moment = time_axis(ui, moment_format::active());
+    scale.or(moment.map(ChartSettingsAction::SetMomentFormat))
 }
 
 /// What the price scale reads, for the line under the Scale picker.
@@ -264,21 +265,15 @@ fn preview_card(ui: &mut Ui, hint: &str, tiles: &[(&str, String)]) {
     });
 }
 
-/// How the chart writes a date and a time on the crosshair and the time tags, and the clock on
-/// the time axis, with a preview. The date marks along the axis stay short. The card stores the
-/// choice.
-pub(super) fn date_axis(ui: &mut Ui, card: &mut ChartCard) {
-    let appearance = card.appearance();
-    let (date_format, weekday, time_format) = (
-        appearance.date_format,
-        appearance.date_weekday,
-        appearance.time_format,
-    );
+/// How every chart writes a date and a time, with a preview. The setting is the app's, not this
+/// chart's (as in TradingView), so a change is handed back for the workspace to apply and save.
+pub(super) fn time_axis(ui: &mut Ui, current: MomentFormat) -> Option<MomentFormat> {
+    let mut chosen = current;
     card::section_title(
         ui,
-        tr!("Date axis"),
+        tr!("Time axis"),
         Some(tr!(
-            "How dates and times are written on the crosshair and the time tags, and the clock on the time axis."
+            "How every chart writes dates and times, on the crosshair, the time tags and the time axis."
         )),
     );
     // The section title tightens the spacing for its own subtitle; the cards keep the page's.
@@ -289,7 +284,7 @@ pub(super) fn date_axis(ui: &mut Ui, card: &mut ChartCard) {
         tr!("Day of week on labels"),
         Some(tr!("Writes the day of the week before the date.")),
         |ui| {
-            card::switch(ui, &mut card.appearance_mut().date_weekday);
+            card::switch(ui, &mut chosen.weekday);
         },
     );
     card::card_reserving(
@@ -301,14 +296,20 @@ pub(super) fn date_axis(ui: &mut Ui, card: &mut ChartCard) {
         |ui| {
             let labels: Vec<String> = DateFormat::ALL
                 .iter()
-                .map(|choice| choice.example(weekday))
+                .map(|&date| {
+                    MomentFormat {
+                        date: Some(date),
+                        ..current
+                    }
+                    .date_example()
+                })
                 .collect();
             let selected = DateFormat::ALL
                 .iter()
-                .position(|candidate| *candidate == date_format)
+                .position(|candidate| *candidate == current.date_format())
                 .unwrap_or_default();
             if let Some(index) = kit::menu_picker_fitted(ui, 200.0, &labels, selected, true) {
-                card.appearance_mut().date_format = DateFormat::ALL[index];
+                chosen.date = Some(DateFormat::ALL[index]);
             }
         },
     );
@@ -316,7 +317,7 @@ pub(super) fn date_axis(ui: &mut Ui, card: &mut ChartCard) {
         ui,
         Icon::Clock,
         tr!("Time format"),
-        Some(time_format_hint(time_format)),
+        Some(time_format_hint(current.time)),
         200.0,
         |ui| {
             let labels: Vec<String> = TimeFormat::ALL
@@ -325,14 +326,15 @@ pub(super) fn date_axis(ui: &mut Ui, card: &mut ChartCard) {
                 .collect();
             let selected = TimeFormat::ALL
                 .iter()
-                .position(|candidate| *candidate == time_format)
+                .position(|candidate| *candidate == current.time)
                 .unwrap_or_default();
             if let Some(index) = kit::menu_picker_fitted(ui, 200.0, &labels, selected, true) {
-                card.appearance_mut().time_format = TimeFormat::ALL[index];
+                chosen.time = TimeFormat::ALL[index];
             }
         },
     );
-    date_preview(ui, card.appearance().moment_format());
+    time_preview(ui, chosen);
+    (chosen != current).then_some(chosen)
 }
 
 pub(super) fn time_format_hint(format: TimeFormat) -> &'static str {
@@ -342,15 +344,15 @@ pub(super) fn time_format_hint(format: TimeFormat) -> &'static str {
     }
 }
 
-/// A card showing the sample date and time as the chart will write them now: one tile each.
-fn date_preview(ui: &mut Ui, format: MomentFormat) {
+/// A card showing the sample date and time as the charts will write them now: one tile each.
+fn time_preview(ui: &mut Ui, format: MomentFormat) {
     let tiles = [
-        (tr!("Date"), format.date.example(format.weekday)),
-        (tr!("Time"), format.time.example()),
+        (tr!("Date"), format.date_example()),
+        (tr!("Time"), format.time_example()),
     ];
     preview_card(
         ui,
-        tr!("The same date and time, written the way this chart will show them."),
+        tr!("The same date and time, written the way the charts will show them."),
         &tiles,
     );
 }

@@ -11633,20 +11633,20 @@ msgid "The order and the separators of a date."
 msgstr "日期的顺序和分隔符。"
 
 #: src/ui/chart/settings/appearance.rs
-msgid "Date axis"
-msgstr "日期轴"
+msgid "Time axis"
+msgstr "时间轴"
 
 #: src/ui/chart/settings/appearance.rs
 msgid "Date format"
 msgstr "日期格式"
 
 #: src/ui/chart/settings/appearance.rs
-msgid "How dates and times are written on the crosshair and the time tags, and the clock on the time axis."
-msgstr "日期和时间在十字光标和时间标签中的显示方式，以及时间轴上的时钟。"
+msgid "How every chart writes dates and times, on the crosshair, the time tags and the time axis."
+msgstr "所有图表在十字光标、时间标签和时间轴上显示日期和时间的方式。"
 
 #: src/ui/chart/settings/appearance.rs
-msgid "The same date and time, written the way this chart will show them."
-msgstr "同样的日期和时间，按这个图表呈现的方式书写。"
+msgid "The same date and time, written the way the charts will show them."
+msgstr "同样的日期和时间，按图表呈现的方式书写。"
 
 #: src/ui/chart/settings/appearance.rs
 msgid "Time format"

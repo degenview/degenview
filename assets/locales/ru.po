@@ -12488,20 +12488,20 @@ msgid "The order and the separators of a date."
 msgstr "Порядок и разделители в дате."
 
 #: src/ui/chart/settings/appearance.rs
-msgid "Date axis"
-msgstr "Шкала дат"
+msgid "Time axis"
+msgstr "Ось времени"
 
 #: src/ui/chart/settings/appearance.rs
 msgid "Date format"
 msgstr "Формат даты"
 
 #: src/ui/chart/settings/appearance.rs
-msgid "How dates and times are written on the crosshair and the time tags, and the clock on the time axis."
-msgstr "Отображение дат и времени на перекрестии и метках времени, и часов на оси времени."
+msgid "How every chart writes dates and times, on the crosshair, the time tags and the time axis."
+msgstr "Как все графики пишут даты и время: на перекрестии, метках времени и оси времени."
 
 #: src/ui/chart/settings/appearance.rs
-msgid "The same date and time, written the way this chart will show them."
-msgstr "Пример даты и времени в том виде, как они отобразятся на графике."
+msgid "The same date and time, written the way the charts will show them."
+msgstr "Те же дата и время, записанные так, как их покажут графики."
 
 #: src/ui/chart/settings/appearance.rs
 msgid "Time format"

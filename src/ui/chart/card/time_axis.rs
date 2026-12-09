@@ -84,7 +84,7 @@ struct Stamp {
     language: Locale,
 }
 
-/// A zoom and a font size, which the choice of labels depends on besides the bars.
+/// What the choice of labels depends on besides the bars: the zoom, the font size and the clock.
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct Zoom {
     slot_width: u32,
@@ -146,7 +146,7 @@ impl ChartCard {
         let cadence = cadence_of(self.timeframe, bars);
         let mut cache = lock(&self.time_axis);
         cache.weigh(bars, ahead, calendar, cadence, grid);
-        let format = self.appearance().time_format;
+        let format = moment_format::active().time;
         let zoom = Zoom {
             slot_width: slot_width.to_bits(),
             font_size: style.time_size.to_bits(),
@@ -167,10 +167,8 @@ impl ChartCard {
         } else {
             end
         };
-        let mut clock = |hour: u32, minute: u32, second: Option<u32>| {
-            format.format(i64::from(hour), i64::from(minute), second.map(i64::from))
-        };
-        axis.labels(&selection, start, until - 1, &cache.months, &mut clock)
+        let clock = move |hour, minute, second| format.format(hour, minute, second);
+        axis.labels(&selection, start, until - 1, &cache.months, &clock)
             .into_iter()
             .map(|label| TimeLabel {
                 index: label.index - start,
@@ -250,16 +248,8 @@ impl TimeAxisCache {
             return Selection::default();
         };
         let format = zoom.clock;
-        let mut clock = |hour: u32, minute: u32, second: Option<u32>| {
-            format.format(i64::from(hour), i64::from(minute), second.map(i64::from))
-        };
-        let chosen = axis.select(
-            slot_width,
-            font_size,
-            &self.months,
-            &mut measure,
-            &mut clock,
-        );
+        let clock = move |hour, minute, second| format.format(hour, minute, second);
+        let chosen = axis.select(slot_width, font_size, &self.months, &mut measure, &clock);
         if self.selections.len() == KEPT_SELECTIONS {
             self.selections.remove(0);
         }

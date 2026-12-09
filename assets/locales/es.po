@@ -11676,20 +11676,20 @@ msgid "The order and the separators of a date."
 msgstr "El orden y los separadores de una fecha."
 
 #: src/ui/chart/settings/appearance.rs
-msgid "Date axis"
-msgstr "Eje de fechas"
+msgid "Time axis"
+msgstr "Eje de tiempo"
 
 #: src/ui/chart/settings/appearance.rs
 msgid "Date format"
 msgstr "Formato de fecha"
 
 #: src/ui/chart/settings/appearance.rs
-msgid "How dates and times are written on the crosshair and the time tags, and the clock on the time axis."
-msgstr "Cómo se escriben las fechas y las horas en la cruz y las etiquetas de tiempo, y el reloj en el eje de tiempo."
+msgid "How every chart writes dates and times, on the crosshair, the time tags and the time axis."
+msgstr "Cómo escriben las fechas y las horas todos los gráficos: en la cruz, las etiquetas de tiempo y el eje de tiempo."
 
 #: src/ui/chart/settings/appearance.rs
-msgid "The same date and time, written the way this chart will show them."
-msgstr "La misma fecha y hora, escritas como las mostrará este gráfico."
+msgid "The same date and time, written the way the charts will show them."
+msgstr "La misma fecha y hora, escritas como las mostrarán los gráficos."
 
 #: src/ui/chart/settings/appearance.rs
 msgid "Time format"
