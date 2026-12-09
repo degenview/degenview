@@ -5,12 +5,15 @@ use crate::format::{COUNT_UNITS, in_currency};
 use crate::i18n::{tr, tr_c};
 use crate::model::PriceFormat;
 use degenview_market_core::DataSource;
+use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::crypto_cap;
 use degenview_market_core::market::quote::{ExtendedQuote, SourceQuote, VolumeKind};
 use degenview_market_core::market::session::{self, SessionMode, forex};
 
 /// Text for a value the provider did not supply.
 pub const MISSING: &str = "–";
+
+const DAY_MS: i64 = 86_400_000;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ChangeBasis {
@@ -192,6 +195,23 @@ impl WatchlistQuote {
         }
     }
 
+    /// The same quote with its change measured from `previous`, the previous daily close,
+    /// instead of the rolling 24 hours the exchange or broker gives.
+    pub fn since_previous_close(&self, previous: f64) -> Self {
+        if !(previous.is_finite() && previous > 0.0) {
+            return self.clone();
+        }
+        let Some(last) = self.last.filter(|last| last.is_finite()) else {
+            return self.clone();
+        };
+        Self {
+            change: Some(last - previous),
+            change_percent: Some((last / previous - 1.0) * 100.0),
+            change_basis: Some(ChangeBasis::PreviousClose),
+            ..self.clone()
+        }
+    }
+
     pub fn unsupported(note: Option<String>) -> Self {
         Self {
             freshness: Freshness::Unsupported,
@@ -261,8 +281,13 @@ fn price_move(source: DataSource, price: f64, previous: Option<f64>) -> (Option<
 
 /// The day a market's previous close is counted by.
 fn trading_day((symbol, source): (&str, DataSource), t_ms: i64) -> i64 {
-    if source.market_grid(symbol).is_forex_day() {
+    let grid = source.market_grid(symbol);
+    if grid.is_forex_day() {
         forex::trading_day(t_ms)
+    } else if grid == Grid::Utc {
+        // A crypto exchange's day, and CRYPTOCAP's, turns at UTC midnight: the previous close
+        // Settings ▸ Appearance ▸ Watchlist asks for is that day's.
+        t_ms.div_euclid(DAY_MS)
     } else {
         session::local_day(t_ms)
     }
@@ -656,6 +681,31 @@ mod tests {
         };
         let charted = rolling.at_chart_price(("BTCUSDT", DataSource::Binance), 95.0, 7);
         assert_eq!((charted.last, charted.change), (Some(95.0), None));
+    }
+
+    #[test]
+    fn a_crypto_previous_close_is_counted_by_the_utc_day() {
+        // 2026-12-09 23:00 UTC is 18:00 in New York; 01:00 UTC the next day is 20:00 on the same
+        // New York date, but the exchange's day has turned and with it the previous close.
+        let before_midnight: i64 = 1_796_857_200_000;
+        assert_eq!(
+            before_midnight.div_euclid(DAY_MS) * DAY_MS + 23 * 3_600_000,
+            before_midnight
+        );
+        let quote = WatchlistQuote {
+            last: Some(100.0),
+            change: Some(10.0),
+            change_percent: Some(11.1),
+            change_basis: Some(ChangeBasis::PreviousClose),
+            timestamp_ms: Some(before_midnight),
+            freshness: Freshness::Live,
+            ..WatchlistQuote::default()
+        };
+        let market = ("BTCUSDT", DataSource::Binance);
+        let same_day = quote.at_chart_price(market, 95.0, before_midnight + 60_000);
+        assert_eq!(same_day.change, Some(5.0));
+        let next_day = quote.at_chart_price(market, 95.0, before_midnight + 2 * 3_600_000);
+        assert_eq!((next_day.last, next_day.change), (Some(95.0), None));
     }
 
     #[test]

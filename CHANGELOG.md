@@ -4,6 +4,31 @@ What changed for people who use DegenView, release by release, newest first. `to
 each section from the fragments in `changes/` when it cuts the release, and the app shows the
 sections between your version and the one on offer before it updates.
 
+## 0.6.0-rc.48 (2026-12-09)
+
+### New
+
+- Stock charts can show pre-market, after-hours and overnight candles: switch with the RTH / ETH button in the chart's bottom right corner. Overnight needs Alpaca.
+- Options: the symbol picker has an Options tab with the calls and puts of US stocks and ETFs from Yahoo Finance or Alpaca. Pick a contract to chart it.
+- Pine Studio can now backtest over 5,000, 20,000 or 99,000 bars instead of only 500, the report shows which dates it covered, and scripts may run for 40 seconds instead of 10.
+- Chart the crypto market the way TradingView counts it: TOTAL, TOTAL2, TOTAL3 and the Bitcoin, Ether and Tether dominances (BTC.D, ETH.D, USDT.D) are in search and the Crypto and Indices tabs, built from CoinMarketCap's website data, which it does not document, and Pine scripts can ask for them by name.
+- KuCoin spot markets: search, charts with history, live prices and watchlists, with no API key.
+- A drawing tool now puts itself down after one drawing and the cursor comes back. Keep drawing, on the left toolbar, is now off for everyone; turn it on to draw several in a row.
+- US stocks (Alpaca) show their night price, marked Overnight, since the exchanges began trading around the clock on weekdays.
+- Pine scripts can ask for any market the symbol search lists by its exchange, such as NASDAQ:AAPL.
+- You can close the Alpaca suggestion in symbol search, and it stays closed.
+
+### Fixed
+
+- With the symbol picker or the same dialog open in two windows, the list in one window no longer stops scrolling before its end, and what you type there no longer comes out backwards.
+- Importing from TradingView now finds more pairs on OKX, Kraken, Gate.io and Coinbase, such as those priced in Turkish lira.
+- Searching Kraken for pairs such as AIXBT or SNX/BTC now finds them.
+
+### Fixed in release candidates
+
+- On Windows PCs whose graphics card no longer supports DirectX 12, such as Intel HD 4600, DegenView uses the card through OpenGL instead of drawing on the processor, which made the cursor and charts lag.
+- A stock named by its US exchange, such as NASDAQ:AAPL, is now found in symbol search and watchlist import without Alpaca keys, through Yahoo Finance.
+
 ## 0.6.0-rc.47 (2026-12-08)
 
 ### New

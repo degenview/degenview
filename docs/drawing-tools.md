@@ -356,8 +356,10 @@ when it is on (**doc**). It acts on placement and on handle drags, never on free
 moving a whole drawing, and it reads the constructed bars the chart draws (Renko bricks…) cut at
 the replay cursor, so it cannot reach a bar replay has not shown.
 
-Keep drawing (on by default, which is how the tools always behaved here) stays on the tool after
+Keep drawing (off by default, as TradingView's "Stay in drawing mode" is) stays on the tool after
 a drawing; off returns to the crosshair. Magnet, keep drawing and the grouped tile's tool persist.
+It is stored as `keep_tool` in `drawing.prefs`: the `keep_drawing` of older builds defaulted to on
+and was saved with any other option, so it is not read, and everyone started from off once.
 
 The ruler is read after it is placed, so with Keep drawing off it stays armed and on screen until
 the next click or drag, which puts the tool down and takes the measurement with it (`ends_measurement`

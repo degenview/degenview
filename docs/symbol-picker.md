@@ -45,7 +45,7 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
   several markets can be added in a row, ⇧Return still adds a chart and closes, and the check mark means
   "already on the chart or compared" (`Env::overlaid`); picking one of those does nothing. The footer reads
   "Compare with ETHUSDT". A chart that takes no overlay (`Env::can_overlay` false) is never offered it.
-  Only crypto and stock markets can be drawn over a chart: Compare offers only the All, Stocks, Crypto
+  Only crypto and stock markets can be drawn over a chart: Compare offers only the All, Stocks, ETFs, Crypto
   and Watchlists tabs (`Scope::tabs`), and ⌥Return on a prediction market or an index adds it as in
   Chart mode.
 - **Watchlist mode** (`open_for_watchlist(name)`): a pick follows the market in that list
@@ -62,13 +62,17 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
   - **The footer names the market** Return adds, resolved from the highlighted row: "Add Binance ·
     BTCUSDT to Favorites" (the venue as `lookup::short_name` says it, so "Alpaca (IEX)" is "Alpaca",
     then the row's name; an event's title for a prediction market).
-- **Tabs** All, Stocks, Indices, Crypto, Forex, Futures, Options, Predictions, Dashboards, Watchlists (Tab cycles the tabs of the mode)
+- **Tabs** All, Stocks, ETFs, Indices, Crypto, Forex, Futures, Options, Predictions, Dashboards, Watchlists (Tab cycles the tabs of the mode)
   and a filter pull-down at their right: the exchange ("All venues"), the prediction provider, or on
   Dashboards the portfolio ("All Portfolios"), or in an option chain the expiry date. With venues of several categories the venue list is headed
   "Crypto exchanges", "DEX & aggregators" and "Stocks & forex" (`search::venue_group`). All is every
   spot and index market together; prediction markets and CoinMarketCap's gauges never appear in All
-  or Watchlists. There is no ETF tab; Yahoo's few futures have their own, and its currency pairs are
-  under Forex.
+  or Watchlists. Yahoo's few futures have their own tab, and its currency pairs are under Forex.
+  - **ETFs** lists the funds of Alpaca and Yahoo (`SearchResult::etf`; [Market data](agent-guides/market-data.md)
+    says where the flag comes from) and Stocks the rest: `Scope::shows` splits them, All and Options keep
+    both, the venue pull-down offers Alpaca and Yahoo (biquote has no ETFs), and the Venue column says
+    "ETF". With the box empty the tab lists the recent funds, else the well-known ones
+    (`well_known::STOCKS` marked `etf` and `ETFS`).
   - **Indices** lists stock market indices (`DataSource::is_index`): Yahoo's (`^GSPC`, found as
     `SPX` too; see [Market data](agent-guides/market-data.md)) and Oanda's and Tiingo's CFDs on
     them. They say "Index" and are in All too; Yahoo's are not under Stocks, and the CFDs stay
@@ -153,7 +157,8 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     contract symbol (`AAPL261218C00200000`) typed on All also finds it.
 - **Typed `VENUE:SYMBOL`** (`lookup.rs`, in every mode): `BINANCE:BTCUSDT`, `nasdaq: aapl`. The prefix
   is read by `degenview_market_core::market::venue`, the same parser the watchlist import uses (a provider's
-  watchlist slug, or a US exchange, which is Alpaca's), in any case and with spaces. The symbol is the
+  watchlist slug, or a US exchange, which is Alpaca's with keys saved and else Yahoo Finance's,
+  `api_keys::stock_source`), in any case and with spaces. The symbol is the
   query and the prefix's provider the venue filter, over whatever the pull-down says (the pull-down
   then shows that venue). `BINANCE:` alone lists the venue's recent or popular markets. The Watchlists
   and Predictions tabs read only a prefix they know (a prediction title can hold a colon), Dashboards

@@ -5683,6 +5683,14 @@ msgstr "EMA"
 msgid "EMA period"
 msgstr "EMA अवधि"
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "ETF"
+msgstr "ETF"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "ETFs"
+msgstr "ETF"
+
 #: src/ui/fundamentals/labels.rs
 msgid "EV to EBITDA"
 msgstr "EV/EBITDA"
@@ -23072,3 +23080,33 @@ msgstr "वही आँकड़ा नहीं"
 #: src/ui/tradingview/choose/symbols.rs
 msgid "Crypto market caps count the same 125 coins as TradingView, from CoinMarketCap’s data. Recent values agree closely and older ones can differ by a few percent, so levels, and drawings placed on them, can land a little differently."
 msgstr "क्रिप्टो मार्केट कैप TradingView के समान 125 कॉइन गिनते हैं, डेटा CoinMarketCap से आता है। हाल के मान काफ़ी करीब हैं और पुराने मान कुछ प्रतिशत अलग हो सकते हैं, इसलिए स्तर और उन पर बनी ड्रॉइंग थोड़ी अलग जगह पर आ सकती हैं।"
+
+msgid "500 bars"
+msgstr "500 बार"
+
+msgid "5,000 bars"
+msgstr "5,000 बार"
+
+msgid "20,000 bars"
+msgstr "20,000 बार"
+
+msgid "99,000 bars"
+msgstr "99,000 बार"
+
+msgid "How much history the script runs over"
+msgstr "स्क्रिप्ट कितने इतिहास पर चलती है"
+
+msgid "loading older bars…"
+msgstr "पुराने बार लोड हो रहे हैं…"
+
+#: src/ui/settings/appearance.rs
+msgid "Daily change"
+msgstr "दैनिक बदलाव"
+
+#: src/model/watchlist/daily_change.rs
+msgid "Since the previous close"
+msgstr "पिछले क्लोज़ से"
+
+#: src/ui/settings/appearance.rs
+msgid "What a crypto or forex market's change is measured from. TradingView measures it since the previous daily close: 00:00 UTC for crypto, 17:00 New York for forex."
+msgstr "क्रिप्टो या फ़ॉरेक्स मार्केट का बदलाव किस आधार से मापा जाए। TradingView इसे पिछले दैनिक क्लोज़ से मापता है: क्रिप्टो में 00:00 UTC से, फ़ॉरेक्स में न्यूयॉर्क के 17:00 से।"

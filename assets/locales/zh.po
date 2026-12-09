@@ -22033,6 +22033,14 @@ msgstr "每股股息"
 msgid "EBITDA margin"
 msgstr "EBITDA 利润率"
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "ETF"
+msgstr "ETF"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "ETFs"
+msgstr "ETF"
+
 #: src/ui/fundamentals/labels.rs
 msgid "EV to EBITDA"
 msgstr "企业价值/EBITDA"
@@ -22773,3 +22781,33 @@ msgstr "并非同一数值"
 #: src/ui/tradingview/choose/symbols.rs
 msgid "Crypto market caps count the same 125 coins as TradingView, from CoinMarketCap’s data. Recent values agree closely and older ones can differ by a few percent, so levels, and drawings placed on them, can land a little differently."
 msgstr "加密市值统计的是与 TradingView 相同的 125 种币，数据来自 CoinMarketCap。近期数值非常接近，较早的数值可能相差几个百分点，因此价位以及画在其上的绘图可能会略有偏差。"
+
+msgid "500 bars"
+msgstr "500 根K线"
+
+msgid "5,000 bars"
+msgstr "5,000 根K线"
+
+msgid "20,000 bars"
+msgstr "20,000 根K线"
+
+msgid "99,000 bars"
+msgstr "99,000 根K线"
+
+msgid "How much history the script runs over"
+msgstr "脚本运行所覆盖的历史长度"
+
+msgid "loading older bars…"
+msgstr "正在加载更早的K线…"
+
+#: src/ui/settings/appearance.rs
+msgid "Daily change"
+msgstr "每日涨跌"
+
+#: src/model/watchlist/daily_change.rs
+msgid "Since the previous close"
+msgstr "较前收盘价"
+
+#: src/ui/settings/appearance.rs
+msgid "What a crypto or forex market's change is measured from. TradingView measures it since the previous daily close: 00:00 UTC for crypto, 17:00 New York for forex."
+msgstr "加密货币或外汇市场的涨跌以何为起点计算。TradingView 按前一日收盘价计算：加密货币为 00:00 UTC，外汇为纽约时间 17:00。"

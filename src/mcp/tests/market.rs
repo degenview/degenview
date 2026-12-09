@@ -109,6 +109,7 @@ pub(super) fn feed() -> QuoteAccess {
 
 fn hit(source: DataSource, display: &str, full: &str) -> SearchResult {
     SearchResult {
+        etf: false,
         symbol: display.into(),
         full_symbol: full.into(),
         source,

@@ -2,6 +2,7 @@
 //! Pure data and invariants — no persistence, no UI. `WatchlistStore` (Stage 6a)
 //! wraps these and decides how they are saved.
 
+pub mod daily_change;
 pub mod layout;
 pub mod quote;
 pub mod text;
@@ -1577,7 +1578,7 @@ mod tests {
             "TOTAL",
         );
         let from_chart = WatchlistInstrument::from_market(DataSource::CryptoCap, "TOTAL", "TOTAL");
-        let parsed = parse("CRYPTOCAP:total");
+        let parsed = parse("CRYPTOCAP:total", DataSource::Alpaca);
         let super::text::Row::Instrument(imported) = &parsed.rows[0] else {
             panic!("a row");
         };

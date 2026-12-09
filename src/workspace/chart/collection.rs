@@ -789,6 +789,7 @@ mod tests {
         let ctx = egui::Context::default();
         let mut workspace = empty_workspace(8);
         let result = SearchResult {
+            etf: false,
             symbol: "MCADE/USDC".into(),
             full_symbol: "7pWfX2LongPairAddress".into(),
             source: DataSource::DexScreener,
@@ -814,6 +815,7 @@ mod tests {
         let ctx = egui::Context::default();
         let mut workspace = empty_workspace(8);
         let hit = |symbol: &str, id: &str| SearchResult {
+            etf: false,
             symbol: symbol.into(),
             full_symbol: id.into(),
             source: DataSource::Hyperliquid,

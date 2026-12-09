@@ -143,9 +143,24 @@ watchlists.
   catalog built from another context (a test's) is untouched. A download that panics counts as a failed attempt (the held list is served, the
   provider left alone for the back-off). A search that does not fit (Binance's two lists, Alpaca's
   company names) matches on its own and says what it looked for and keeps in the same `Found`.
+- **ETFs** are a flag on the hit (`SearchResult::etf`, set by `.fund(..)`), not a kind of market: the
+  symbol picker's ETFs tab lists the hits that carry it and Stocks those that do not (`Scope::shows`),
+  and a stock venue's cut counts each separately (`rank::first_of_each_kind`), so a query's funds never
+  crowd its shares out of the first 30. Yahoo says it itself (`quoteType` `ETF`). **Alpaca's `/v2/assets`
+  does not** (SPY, QQQ and AAPL carry the same fields; "Invesco QQQ Trust, Series 1" and "SPDR Gold
+  Trust" have no "ETF" in their names; measured 2026-12-09), so `alpaca/funds.rs` reads Nasdaq Trader's
+  symbol directories (`nasdaqlisted.txt`, `otherlisted.txt`: keyless, one pipe-separated row a symbol with
+  an `ETF` column of `Y`/`N`, found by its header name because the two files put it in different columns)
+  into a second catalog (`catalog_us_funds_v1`, once a day like the asset list) and marks a hit that is
+  among them: 5,864 of Alpaca's 14,472 assets. With the directories unreachable and no copy held, search
+  still answers and lists the funds as shares until the next search finds them. Biquote's shares carry no
+  flag, so it has no ETFs. A recent pick keeps the flag (`RecentMarket::etf`).
 - `VENUE:SYMBOL` text (`BINANCE:BTCUSDT`, `NASDAQ:AAPL`) is read only by `degenview_market_core::market::venue`
-  (watchlist slugs plus `US_EXCHANGES`, which are Alpaca); the watchlist import, the picker and Pine
-  scripts all use it. A new provider's slug is `DataSource::watchlist_slug`; do not add a second
+  (watchlist slugs plus `US_EXCHANGES`); the watchlist import, the picker and Pine scripts all use
+  it. An exchange names a listing, not a provider: each caller passes who serves US stocks
+  (`api_keys::stock_source`, or `stock_source_looked_up` where it may wait: Alpaca with keys saved,
+  else Yahoo Finance, whose share classes take a hyphen, `venue::us_ticker`). The TradingView import
+  passes Alpaca and falls back to Yahoo itself, so it can say a key was missing. A new provider's slug is `DataSource::watchlist_slug`; do not add a second
   prefix table. Where a symbol is written as text and the venue may be left out (a script's
   `request.security("TOTAL", …)`, a script alert's key), `venue::resolve` is the one reading:
   `PREFIX:REST` is `REST` on the provider the prefix names (`None` for a prefix nothing serves, never
@@ -730,6 +745,39 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   - A day on these grids is the session's, not the UTC date (`Grid::dated_ms`): a 24 hour day
     begins with its night. Pine's periods, `ta.vwap` and event markers count it so, and a release
     is marked on the pre, post or night bar it happened in.
+- **Daily change of a crypto or forex market** is the exchange's or broker's rolling 24 hours
+  (`ChangeBasis::Rolling24h`) unless Settings ▸ Appearance ▸ Watchlist says
+  `DailyChange::PreviousClose`, TradingView's measure: the change since the previous daily close, on
+  the market's own day (`DailyChange::day_grid`). The engine keeps the source's own figures in `known`
+  and the book gets them re-based (`Engine::measured`, `WatchlistQuote::since_previous_close`, basis
+  `PreviousClose`), so a switch needs no new request for prices. The reference is looked up through
+  `QuoteProvider::day_reference` (`service::glance_klines`, so Tiingo's kept candles are read, never
+  downloaded). The coordinator claims a few markets a round (`Engine::claim_references`,
+  `Config::reference_lookups_per_round`; a claim lapses after two minutes) and reads each on its source's
+  own lane (`work_queue::submit_for`, `engine::look_up_reference`), never in the polling round: a slow
+  candle endpoint holds back no price, tick or repaint.
+  - **Crypto exchanges and `CRYPTOCAP`** (`Grid::Utc`): the previous UTC day's close from the two
+    newest daily candles, or the day's own open when none precedes it.
+  - **Oanda and Tiingo** (`Grid::Forex`): the close of the 1h candle that ends at the rollover, 17:00
+    New York (`daily_change::close_before_rollover`). Not their daily candles: Oanda's are cut at UTC
+    midnight. Monday, and the weekend, are measured against Friday's last hour and Thursday's. It is
+    only taken once the candles reach past the rollover (a candle that opens at or after it): an
+    archive an hour behind, or an hour folded from its first half alone, would give 16:00's or
+    16:30's price, which would stand for the whole day, so there is no reference yet and the look-up
+    is asked again after `Config::reference_retry_ms`.
+  It is kept for one day of the market's grid (`day_of`); at the turn (`Engine::turn_days`, each
+  planning round) every quote of the source is shown again against the source's figure until today's
+  reference arrives, never yesterday's, with or without a new price. A market that has not traded today, or
+  whose look-up failed, is asked again after `Config::reference_retry_ms`. Not reached: stocks (already
+  from the previous close), Biquote, CoinGecko, DexScreener and the prediction markets (TradingView has
+  no day for them). Checked against TradingView on 2026-12-09: `BINANCE:BTCUSDT` +1.88% is the price
+  against the previous close, 47,328.08, the 1d candle's close (the exchange's rolling 24 hours said
+  +1.43%); `OANDA:EURUSD` +0.00234 on 1.08875 implies a previous close of 1.08641, the close of the
+  hour ending 17:00 New York (22:00 UTC) in Biquote's hourly candles, 1.086415 (Biquote's own daily
+  candle, 1.086525, is cut at UTC midnight); `CRYPTOCAP:BTC.D` +1.41% against 55.84, the app's UTC
+  daily close 55.82. Oanda and Tiingo not run live (no credentials here). The setting is the
+  `watchlist.dailyChange` key, local to a Mac, and the quote loop reads it through
+  `daily_change::active()` like the chart time zone.
 - **A US stock differs from TradingView in these ways** (as of 2026-11-25; `Grid::UsEquities`, probe A8 in
   `report-dont-commit/verify/README.md`, TradingView `NASDAQ:AAPL` on its default regular trading hours,
   `RTH` in its status bar):

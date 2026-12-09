@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "The symbol picker has an ETFs tab, and funds no longer crowd the Stocks tab.",
+      "de": "Die Symbolsuche hat einen Tab „ETFs“, und Fonds füllen den Tab „Aktien“ nicht mehr auf.",
+      "es": "El selector de símbolos tiene una pestaña ETF, y los fondos ya no llenan la pestaña Acciones.",
+      "ru": "В выборе символа появилась вкладка «ETF», и фонды больше не засоряют вкладку «Акции».",
+      "zh": "代码选择器新增 ETF 标签页，基金不再混在“股票”标签页里。",
+      "hi": "सिंबल पिकर में अब ETF टैब है, और फंड अब स्टॉक टैब में नहीं भरते।"
+    }
+  }
+]
