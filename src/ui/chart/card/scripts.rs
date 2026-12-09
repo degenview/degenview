@@ -654,6 +654,7 @@ pub(super) fn draw_script_pane(
         plot.contains(at)
             && indicator_hit::covers(painter, at, Meshes::Targets, |painter| {
                 layer.draw_targets(painter);
+                layer.draw_trades_in_front(painter);
             })
     });
     DrawnPane {

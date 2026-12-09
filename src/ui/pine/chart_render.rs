@@ -360,8 +360,9 @@ impl PineLayer<'_> {
         self.draw_labels(painter);
     }
 
-    /// What of the script a pointer can take hold of: its plots, lines and marks. Backgrounds,
-    /// fills and tables are left out.
+    /// What of the script's visuals a pointer can take hold of: its plots, lines and marks.
+    /// Backgrounds, fills and tables are left out; the strategy's trades are
+    /// [`Self::draw_trades_in_front`], which has its own place in the paint order.
     pub fn draw_targets(&self, painter: &Painter) {
         let painter = painter.with_clip_rect(self.plot);
         self.draw_boxes(&painter, false);
@@ -373,7 +374,6 @@ impl PineLayer<'_> {
         self.draw_markers(&painter);
         self.draw_arrows(&painter);
         self.draw_labels(&painter);
-        self.draw_strategy_trades(&painter);
     }
 
     // MARK: Background

@@ -633,6 +633,20 @@ impl ChartCard {
                     found = Some(key);
                 }
             };
+            let instance_of = |layer: &PineLayer| {
+                data.outputs
+                    .iter()
+                    .find(|(output, _, _)| std::ptr::eq(&**output, layer.pine))
+                    .map(|(_, _, id)| *id)
+                    .filter(|id| *id != PREVIEW_INSTANCE)
+            };
+            for (pine_layer, behind) in &pine_layers {
+                if *behind && let Some(id) = instance_of(pine_layer) {
+                    look(IndicatorKey::Script(id), Meshes::Targets, &|painter| {
+                        pine_layer.draw_targets(painter);
+                    });
+                }
+            }
             let built_in = IndicatorKey::BuiltIn;
             if !line && drawn_indicators.show_volume {
                 look(built_in(BuiltIn::Volume), Meshes::Ignored, &|painter| {
@@ -668,16 +682,13 @@ impl ChartCard {
                     );
                 });
             }
-            for (pine_layer, _) in &pine_layers {
-                let instance = data
-                    .outputs
-                    .iter()
-                    .find(|(output, _, _)| std::ptr::eq(&**output, pine_layer.pine))
-                    .map(|(_, _, id)| *id)
-                    .filter(|id| *id != PREVIEW_INSTANCE);
-                if let Some(id) = instance {
+            for (pine_layer, behind) in &pine_layers {
+                if let Some(id) = instance_of(pine_layer) {
                     look(IndicatorKey::Script(id), Meshes::Targets, &|painter| {
-                        pine_layer.draw_targets(painter);
+                        if !*behind {
+                            pine_layer.draw_targets(painter);
+                        }
+                        pine_layer.draw_trades_in_front(painter);
                     });
                 }
             }

@@ -267,7 +267,8 @@ A middle click no drawing is under takes off the indicator under it, built-in or
 price chart or in its own pane (one undo step). `ui/chart/card/indicator_hit.rs` runs each
 indicator's own painter once more into a painter that shows nothing and tests the shapes: lines,
 marks, labels and plot columns are targets; backgrounds, fills, box and band interiors and tables
-are not. **Different here:** TradingView's middle click also removes a compared market, which this
+are not. Where two meet the one painted on top goes, so a built-in wins over a script put behind the
+chart (`behind_chart = true`, or the user's visual order). **Different here:** TradingView's middle click also removes a compared market, which this
 one leaves.
 
 Selection hit-tests the real geometry: strokes, arrow glyphs, curves, and the interior of filled

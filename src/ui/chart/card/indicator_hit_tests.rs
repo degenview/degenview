@@ -177,3 +177,29 @@ fn bollinger_is_taken_off_at_its_bands_but_not_inside_them() {
         Some(Action::Remove(BuiltIn::Bollinger))
     );
 }
+
+/// Where two indicators meet, the one painted on top goes: a script is over the built-ins unless
+/// it, or the user, puts it behind the chart.
+#[test]
+fn the_indicator_painted_on_top_goes() {
+    for (declaration, script_on_top) in [(", behind_chart = true", false), ("", true)] {
+        let mut harness = harness();
+        harness.indicators.show_ema = true;
+        let source = format!(
+            "//@version=6\nindicator(\"Same\", overlay = true{declaration})\nplot(ta.ema(close, 20))\n"
+        );
+        let id = harness.card.add_pine_instance(None, "Same", &source);
+        wait_for_run(&mut harness, id);
+        let on = on_segment(&mut harness, theme::EMA);
+        let expected = if script_on_top {
+            Action::RemoveScript(id)
+        } else {
+            Action::Remove(BuiltIn::Ema)
+        };
+        assert_eq!(
+            middle_click(&mut harness, on),
+            Some(expected),
+            "{declaration}"
+        );
+    }
+}
