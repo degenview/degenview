@@ -320,6 +320,12 @@ msgid "A copy kept in the drawing: later changes to the chart do not move it."
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid ""
+"A day is a UTC date: this exchange trades from 09:00 to 17:30 in Central "
+"European time."
+msgstr ""
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid "A day is a UTC date: this market trades round the clock."
 msgstr ""
 
@@ -6793,6 +6799,10 @@ msgstr ""
 #: src/model/watchlist/mod.rs
 #: src/ui/portfolio/transactions.rs
 msgid "Exchange"
+msgstr ""
+
+#: src/model/session_stats/mod.rs
+msgid "Exchange days"
 msgstr ""
 
 #: src/service/portfolio/quotes.rs

@@ -79,6 +79,21 @@ pub fn last_session_closes(candles: &[Kline]) -> Vec<f32> {
         .collect()
 }
 
+/// The closes of the newest candle's UTC date: the last session of a market whose session lies
+/// inside one UTC day (a European fund's, 08:00 to 16:30 UTC), rather than 24 hours that would
+/// reach into the session before.
+pub fn last_utc_day_closes(candles: &[Kline]) -> Vec<f32> {
+    let Some(newest) = candles.last() else {
+        return Vec::new();
+    };
+    let day = newest.open_time.div_euclid(DAY_MS);
+    candles
+        .iter()
+        .filter(|candle| candle.open_time.div_euclid(DAY_MS) == day)
+        .map(|candle| candle.close as f32)
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -117,7 +132,14 @@ mod tests {
         assert_eq!(last_day_closes(&candles).first(), Some(&36.0));
         // Hour 59 is 11:00 UTC on 3 January 1970, which began in New York at 05:00 UTC.
         assert_eq!(last_session_closes(&candles).first(), Some(&53.0));
-        assert!(last_day_closes(&[]).is_empty() && last_session_closes(&[]).is_empty());
+        // A European fund's session is its UTC date: hours 48 to 59.
+        assert_eq!(last_utc_day_closes(&candles).len(), 12);
+        assert_eq!(last_utc_day_closes(&candles).first(), Some(&48.0));
+        assert!(
+            last_day_closes(&[]).is_empty()
+                && last_session_closes(&[]).is_empty()
+                && last_utc_day_closes(&[]).is_empty()
+        );
     }
 
     #[test]

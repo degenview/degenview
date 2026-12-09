@@ -298,6 +298,12 @@ msgid "A copy kept in the drawing: later changes to the chart do not move it."
 msgstr "ड्रॉइंग में रखी गई एक कॉपी: चार्ट में बाद के बदलावों से यह नहीं बदलती।"
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid ""
+"A day is a UTC date: this exchange trades from 09:00 to 17:30 in Central "
+"European time."
+msgstr "एक दिन एक UTC तारीख है: यह एक्सचेंज मध्य यूरोपीय समय में 09:00 से 17:30 तक कारोबार करता है।"
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid "A day is a UTC date: this market trades round the clock."
 msgstr "एक दिन यानी एक UTC तारीख: इस मार्केट में चौबीसों घंटे ट्रेडिंग होती है।"
 
@@ -18298,6 +18304,10 @@ msgstr "US स्टॉक सिंबल या कंपनी का ना�
 #: src/ui/setup/words.rs
 msgid "US stocks and ETFs"
 msgstr "अमेरिकी स्टॉक और ETF"
+
+#: src/model/session_stats/mod.rs
+msgid "Exchange days"
+msgstr "एक्सचेंज के दिन"
 
 #: src/model/session_stats/mod.rs
 msgid "UTC days"

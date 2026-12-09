@@ -69,8 +69,8 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
   spot and index market together; prediction markets and CoinMarketCap's gauges never appear in All
   or Watchlists. Yahoo's few futures have their own tab, and its currency pairs are under Forex.
   - **ETFs** lists the funds of Alpaca and Yahoo (`SearchResult::etf`; [Market data](agent-guides/market-data.md)
-    says where the flag comes from) and Stocks the rest: `Scope::shows` splits them, All and Options keep
-    both, the venue pull-down offers Alpaca and Yahoo (biquote has no ETFs), and the Venue column says
+    says where the flag comes from) and Stocks the rest: `Scope::shows` splits them, All keeps
+    both (Options lists only US listings, `is_us_stock`), the venue pull-down offers Alpaca and Yahoo (biquote has no ETFs), and the Venue column says
     "ETF". With the box empty the tab lists the recent funds, else the well-known ones
     (`well_known::STOCKS` marked `etf` and `ETFS`).
   - **Indices** lists stock market indices (`DataSource::is_index`): Yahoo's (`^GSPC`, found as
