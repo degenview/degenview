@@ -56,6 +56,10 @@ pub fn run_gui_with(
     model::timezone::set_active_timezone(
         degenview_market_core::lock::lock(&store).chart_timezone(),
     );
+    // Before the first watchlist price is shown: what a crypto market's change is measured from.
+    model::watchlist::daily_change::set_active(
+        degenview_market_core::lock::lock(&store).daily_change(),
+    );
     // A database copied from another Mac becomes this Mac's own before anything reads its ids.
     host::sync::adopt_this_mac(&store);
     // A finished update leaves the previous app in a hidden folder until the new one has started.

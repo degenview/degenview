@@ -3,6 +3,7 @@
 use crate::i18n::{Locale, Preference, tr};
 use crate::model::tab::title::TabTitleStyle;
 use crate::model::timezone::ChartTimezone;
+use crate::model::watchlist::daily_change::DailyChange;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::theme::{self, AppTheme};
@@ -183,6 +184,37 @@ pub fn timezone(ui: &mut egui::Ui, current: ChartTimezone) -> Option<ChartTimezo
                     kit::menu_picker(ui, TIMEZONE_PICKER_WIDTH, &labels, selected, true)
                 {
                     picked = Some(ChartTimezone::ALL[index]);
+                }
+            },
+        );
+    });
+    picked.filter(|choice| *choice != current)
+}
+
+/// The watchlist card: what a crypto market's change is measured from. Returns the choice made
+/// this frame.
+pub fn daily_change(ui: &mut egui::Ui, current: DailyChange) -> Option<DailyChange> {
+    ui.add_space(22.0);
+    let labels: Vec<String> = DailyChange::ALL
+        .iter()
+        .map(|choice| choice.label().to_owned())
+        .collect();
+    let selected = DailyChange::ALL
+        .iter()
+        .position(|choice| *choice == current)
+        .unwrap_or(0);
+    let mut picked = None;
+    super::window::section(ui, tr!("Watchlist"), None, |ui| {
+        super::card::card(
+            ui,
+            Icon::Percent,
+            tr!("Daily change"),
+            Some(tr!(
+                "What a crypto market's change is measured from. TradingView measures it since 00:00 UTC."
+            )),
+            |ui| {
+                if let Some(index) = kit::menu_picker_fitted(ui, 120.0, &labels, selected, true) {
+                    picked = Some(DailyChange::ALL[index]);
                 }
             },
         );

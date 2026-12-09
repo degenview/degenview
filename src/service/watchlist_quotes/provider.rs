@@ -1,13 +1,15 @@
 //! Where the quote engine gets prices from: the venues, one batched call per source. Tests
 //! substitute a recorder for the live provider, or run the real venues on fake ports.
 
+use crate::model::watchlist::daily_change::utc_day_reference;
 use crate::service::{wiring, work_queue};
 use degenview_market::error::ProviderError;
 use degenview_market::venue::Venue;
+use degenview_market::venue::candles::CandleRequest;
 use degenview_market::venue::quotes::{Background, Outcome, QuoteRequest};
 use degenview_market::venues::Venues;
 use degenview_market_core::exchange::Market;
-use degenview_market_core::{DataSource, Listing};
+use degenview_market_core::{DataSource, InstrumentId, Listing, Timeframe};
 
 /// How a source's prices reach the engine.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -54,6 +56,18 @@ pub trait QuoteProvider: Send + Sync {
 
     /// The network of a pair of `source` saved without one, from its address.
     fn resolve_chain(&self, source: DataSource, address: &str) -> Option<String>;
+
+    /// The previous UTC day's close of `instrument` as of `now_ms`, the price its change since
+    /// 00:00 UTC is measured from (`None` when it has not traded since).
+    ///
+    /// A provider with no candles to read gives none, as a test's stand-in does.
+    fn utc_day_reference(
+        &self,
+        _instrument: &InstrumentId,
+        _now_ms: i64,
+    ) -> Result<Option<f64>, ProviderError> {
+        Ok(None)
+    }
 }
 
 /// The prices the venues give.
@@ -120,6 +134,24 @@ impl QuoteProvider for LiveProvider<'_> {
             .venue(source)
             .pool_chains()?
             .resolve_chain(address)
+    }
+
+    fn utc_day_reference(
+        &self,
+        instrument: &InstrumentId,
+        now_ms: i64,
+    ) -> Result<Option<f64>, ProviderError> {
+        // Two daily candles: today's and the day before's. Crypto exchanges cut days at 00:00 UTC.
+        let candles =
+            self.venues
+                .venue(instrument.source)
+                .candles()
+                .fetch(&CandleRequest::latest(
+                    &instrument.venue_symbol(),
+                    Timeframe::DAY_1,
+                    2,
+                ))?;
+        Ok(utc_day_reference(&candles, now_ms))
     }
 }
 

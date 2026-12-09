@@ -733,6 +733,21 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   - A day on these grids is the session's, not the UTC date (`Grid::dated_ms`): a 24 hour day
     begins with its night. Pine's periods, `ta.vwap` and event markers count it so, and a release
     is marked on the pre, post or night bar it happened in.
+- **Daily change of a crypto market** is the exchange's rolling 24 hours (`ChangeBasis::Rolling24h`)
+  unless Settings ▸ Appearance ▸ Watchlist says `DailyChange::UtcMidnight`, TradingView's measure: the
+  change since the previous UTC day's close. The engine keeps the exchange's own figures in `known`
+  and the book gets them re-based (`Engine::measured`, `WatchlistQuote::since_utc_midnight`, basis
+  `UtcDay`), so a switch needs no new request for prices. The reference is the previous day's close
+  from the market's two newest daily candles (`daily_change::utc_day_reference`, read through
+  `QuoteProvider::utc_day_reference` a few markets a round, `Config::reference_lookups_per_round`),
+  and the day's own open when no candle precedes it. It is kept for one UTC day (`utc_day`); at 00:00
+  UTC a market shows the exchange's figure until today's reference arrives, never yesterday's. A market
+  that has not traded since 00:00 UTC, or whose look-up failed, is asked again after
+  `Config::reference_retry_ms`. It reaches only the exchanges on the UTC day (`DailyChange::applies_to`):
+  not Oanda, the aggregators, DEX pools, stocks or prediction markets. Checked against TradingView
+  on 2026-12-09 (`BINANCE:BTCUSDT`: its +1.88% is the price against the previous close, 47,328.08, the
+  1d candle's own close; the exchange's rolling 24 hours said +1.43%). The setting is the `watchlist.dailyChange` key, local to a Mac, and the
+  quote loop reads it through `daily_change::active()` like the chart time zone.
 - **A US stock differs from TradingView in these ways** (as of 2026-11-25; `Grid::UsEquities`, probe A8 in
   `report-dont-commit/verify/README.md`, TradingView `NASDAQ:AAPL` on its default regular trading hours,
   `RTH` in its status bar):

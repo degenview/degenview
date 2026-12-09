@@ -23090,3 +23090,19 @@ msgstr "स्क्रिप्ट कितने इतिहास पर �
 
 msgid "loading older bars…"
 msgstr "पुराने बार लोड हो रहे हैं…"
+
+#: src/ui/settings/appearance.rs
+msgid "Daily change"
+msgstr "दैनिक बदलाव"
+
+#: src/model/watchlist/daily_change.rs
+msgid "Since 00:00 UTC"
+msgstr "00:00 UTC से"
+
+#: src/model/watchlist/quote.rs
+msgid "Change since 00:00 UTC"
+msgstr "00:00 UTC से बदलाव"
+
+#: src/ui/settings/appearance.rs
+msgid "What a crypto market's change is measured from. TradingView measures it since 00:00 UTC."
+msgstr "क्रिप्टो मार्केट का बदलाव किस आधार से मापा जाए। TradingView इसे 00:00 UTC से मापता है।"

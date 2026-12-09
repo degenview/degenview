@@ -16,6 +16,8 @@ pub const MISSING: &str = "–";
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ChangeBasis {
     Rolling24h,
+    /// Since the previous UTC day's close (`DailyChange::UtcMidnight`).
+    UtcDay,
     PreviousClose,
     Window,
 }
@@ -48,6 +50,7 @@ impl ChangeBasis {
     pub fn label(self) -> &'static str {
         match self {
             Self::Rolling24h => tr!("Change over the last 24 hours"),
+            Self::UtcDay => tr!("Change since 00:00 UTC"),
             Self::PreviousClose => tr!("Change since the previous close"),
             Self::Window => tr!("Change over the market's comparison window"),
         }
@@ -148,6 +151,23 @@ impl WatchlistQuote {
             last: Some(last),
             change: previous.map(|previous| last - previous),
             change_percent: previous.map(|previous| (last / previous - 1.0) * 100.0),
+        }
+    }
+
+    /// The same quote with its change measured from `previous`, the close of the previous UTC
+    /// day, instead of the exchange's rolling 24 hours.
+    pub fn since_utc_midnight(&self, previous: f64) -> Self {
+        if !(previous.is_finite() && previous > 0.0) {
+            return self.clone();
+        }
+        let Some(last) = self.last.filter(|last| last.is_finite()) else {
+            return self.clone();
+        };
+        Self {
+            change: Some(last - previous),
+            change_percent: Some((last / previous - 1.0) * 100.0),
+            change_basis: Some(ChangeBasis::UtcDay),
+            ..self.clone()
         }
     }
 

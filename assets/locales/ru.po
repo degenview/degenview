@@ -24739,3 +24739,19 @@ msgstr "Сколько истории обрабатывает скрипт"
 
 msgid "loading older bars…"
 msgstr "загрузка более ранних баров…"
+
+#: src/ui/settings/appearance.rs
+msgid "Daily change"
+msgstr "Дневное изменение"
+
+#: src/model/watchlist/daily_change.rs
+msgid "Since 00:00 UTC"
+msgstr "С 00:00 UTC"
+
+#: src/model/watchlist/quote.rs
+msgid "Change since 00:00 UTC"
+msgstr "Изменение с 00:00 UTC"
+
+#: src/ui/settings/appearance.rs
+msgid "What a crypto market's change is measured from. TradingView measures it since 00:00 UTC."
+msgstr "От чего отсчитывается изменение криптовалютного рынка. TradingView считает его с 00:00 UTC."

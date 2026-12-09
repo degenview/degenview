@@ -139,6 +139,7 @@ fn run(
         let (streams, interval, active, renew) = {
             let mut guard = lock(engine);
             guard.expire_leases(now);
+            guard.set_daily_change(crate::model::watchlist::daily_change::active(), now);
             (
                 streamed
                     .iter()

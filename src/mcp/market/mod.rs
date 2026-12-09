@@ -186,7 +186,7 @@ pub struct QuoteInfo {
     /// The price change over `change_basis`, and as a percentage.
     pub change: Option<f64>,
     pub change_percent: Option<f64>,
-    /// `rolling_24h`, `previous_close` or `window`.
+    /// `rolling_24h`, `utc_day`, `previous_close` or `window`.
     pub change_basis: Option<String>,
     pub volume: Option<f64>,
     /// What `volume` counts: `quote_currency`, `shares`, `contracts` or `base`.
@@ -207,6 +207,7 @@ pub struct QuoteInfo {
 fn change_basis(basis: ChangeBasis) -> &'static str {
     match basis {
         ChangeBasis::Rolling24h => "rolling_24h",
+        ChangeBasis::UtcDay => "utc_day",
         ChangeBasis::PreviousClose => "previous_close",
         ChangeBasis::Window => "window",
     }

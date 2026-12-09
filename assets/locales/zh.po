@@ -22791,3 +22791,19 @@ msgstr "脚本运行所覆盖的历史长度"
 
 msgid "loading older bars…"
 msgstr "正在加载更早的K线…"
+
+#: src/ui/settings/appearance.rs
+msgid "Daily change"
+msgstr "每日涨跌"
+
+#: src/model/watchlist/daily_change.rs
+msgid "Since 00:00 UTC"
+msgstr "自 00:00 UTC 起"
+
+#: src/model/watchlist/quote.rs
+msgid "Change since 00:00 UTC"
+msgstr "自 00:00 UTC 起的涨跌"
+
+#: src/ui/settings/appearance.rs
+msgid "What a crypto market's change is measured from. TradingView measures it since 00:00 UTC."
+msgstr "加密货币市场的涨跌以何为起点计算。TradingView 按自 00:00 UTC 起计算。"

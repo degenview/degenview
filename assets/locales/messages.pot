@@ -3110,6 +3110,10 @@ msgid "Change percent"
 msgstr ""
 
 #: src/model/watchlist/quote.rs
+msgid "Change since 00:00 UTC"
+msgstr ""
+
+#: src/model/watchlist/quote.rs
 msgid "Change since the previous close"
 msgstr ""
 
@@ -5112,6 +5116,10 @@ msgstr ""
 #: src/model/drawings/style.rs
 #: src/model/labels.rs
 msgid "Daily candles"
+msgstr ""
+
+#: src/ui/settings/appearance.rs
+msgid "Daily change"
 msgstr ""
 
 #: src/ui/theme/mod.rs
@@ -9202,6 +9210,7 @@ msgid "Last 12 months, per share"
 msgstr ""
 
 #: src/model/mcp/activity.rs
+#: src/model/watchlist/daily_change.rs
 msgid "Last 24 hours"
 msgstr ""
 
@@ -16429,6 +16438,10 @@ msgstr ""
 msgid "Simulation"
 msgstr ""
 
+#: src/model/watchlist/daily_change.rs
+msgid "Since 00:00 UTC"
+msgstr ""
+
 #: src/ui/setup/words.rs
 msgid "Since you last went through setup, DegenView added these."
 msgstr ""
@@ -20457,6 +20470,7 @@ msgstr ""
 msgid "Watching the market."
 msgstr ""
 
+#: src/ui/settings/appearance.rs
 #: src/workspace/watchlist.rs
 msgid "Watchlist"
 msgstr ""
@@ -20617,6 +20631,12 @@ msgstr ""
 msgid ""
 "What a chart tab shows. The layout name and the price follow the tab's focused"
 " chart."
+msgstr ""
+
+#: src/ui/settings/appearance.rs
+msgid ""
+"What a crypto market's change is measured from. TradingView measures it since "
+"00:00 UTC."
 msgstr ""
 
 #: src/platform.rs

@@ -23001,3 +23001,19 @@ msgstr "Cuánto historial recorre el script"
 
 msgid "loading older bars…"
 msgstr "cargando barras anteriores…"
+
+#: src/ui/settings/appearance.rs
+msgid "Daily change"
+msgstr "Variación diaria"
+
+#: src/model/watchlist/daily_change.rs
+msgid "Since 00:00 UTC"
+msgstr "Desde las 00:00 UTC"
+
+#: src/model/watchlist/quote.rs
+msgid "Change since 00:00 UTC"
+msgstr "Variación desde las 00:00 UTC"
+
+#: src/ui/settings/appearance.rs
+msgid "What a crypto market's change is measured from. TradingView measures it since 00:00 UTC."
+msgstr "Desde qué momento se mide la variación de un mercado cripto. TradingView la mide desde las 00:00 UTC."

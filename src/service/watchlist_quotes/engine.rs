@@ -12,6 +12,7 @@ use super::book::WatchlistQuoteBook;
 use super::provider::{QuoteProvider, Supply};
 use crate::i18n::tr;
 use crate::model::alert::AlertProviderHealth;
+use crate::model::watchlist::daily_change::{DailyChange, utc_day};
 use crate::model::watchlist::quote::{
     Freshness, WatchlistQuote, confirmed_ms, evaluate_freshness, refresh_interval_secs,
 };
@@ -46,6 +47,11 @@ pub struct Config {
     /// tick gave, for this long: a quiet market keeps its change instead of losing it every refresh.
     pub stream_reference_ms: i64,
     pub chain_lookups_per_round: usize,
+    /// Markets whose UTC-day reference is looked up in one round.
+    pub reference_lookups_per_round: usize,
+    /// A market that gave no UTC-day reference (it has not traded since 00:00 UTC) is asked
+    /// again after this long.
+    pub reference_retry_ms: i64,
 }
 
 impl Default for Config {
@@ -60,6 +66,8 @@ impl Default for Config {
             stream_refresh_ms: 30_000,
             stream_reference_ms: 600_000,
             chain_lookups_per_round: 5,
+            reference_lookups_per_round: 5,
+            reference_retry_ms: 300_000,
         }
     }
 }
@@ -71,6 +79,15 @@ pub const SIDEBAR_LEASE_MS: i64 = 3_000;
 
 /// The least time between two passes that forget idle markets.
 const PRUNE_EVERY_MS: i64 = 5_000;
+
+/// The price a market's change since 00:00 UTC is measured from, for one UTC day.
+#[derive(Clone, Copy, Debug)]
+struct DayReference {
+    day: i64,
+    /// `None` when the market gave none that day, as of `looked_up_ms`.
+    price: Option<f64>,
+    looked_up_ms: i64,
+}
 
 struct Consumer {
     instruments: BTreeMap<String, InstrumentId>,
@@ -141,6 +158,11 @@ pub struct Engine {
     last_prune_ms: i64,
     /// How the provider the engine runs on gets each source's prices.
     supplies: HashMap<Listing, Supply>,
+    /// What a crypto market's change is measured against (Settings ▸ Appearance). `known` holds
+    /// the exchange's own figures whatever this is; the book gets them measured as it says.
+    daily_change: DailyChange,
+    /// Per market: the previous UTC day's close, for `DailyChange::UtcMidnight`.
+    day_references: HashMap<String, DayReference>,
 }
 
 impl Engine {
@@ -162,6 +184,8 @@ impl Engine {
             polls: HashMap::new(),
             idle_since: HashMap::new(),
             last_prune_ms: i64::MIN / 2,
+            daily_change: DailyChange::default(),
+            day_references: HashMap::new(),
             supplies: DataSource::ALL
                 .into_iter()
                 .flat_map(|source| {
@@ -386,6 +410,7 @@ impl Engine {
             .chain(self.polled_states.keys())
             .chain(self.polls.keys())
             .chain(self.unresolved_chains.iter())
+            .chain(self.day_references.keys())
             .cloned()
             .collect();
         for key in &remembered {
@@ -414,6 +439,7 @@ impl Engine {
             self.polled_states.remove(key);
             self.polls.remove(key);
             self.unresolved_chains.remove(key);
+            self.day_references.remove(key);
         }
         self.book.remove(&expired);
     }
@@ -428,6 +454,7 @@ impl Engine {
             + self.polled_states.len()
             + self.polls.len()
             + self.unresolved_chains.len()
+            + self.day_references.len()
             + self.idle_since.len()
     }
 
@@ -480,6 +507,87 @@ impl Engine {
                 );
             }
         }
+    }
+
+    // MARK: Change since 00:00 UTC
+
+    /// Takes the choice of what a crypto market's change is measured against, and shows every
+    /// price again as it says.
+    pub fn set_daily_change(&mut self, choice: DailyChange, now: i64) {
+        if self.daily_change == choice {
+            return;
+        }
+        self.daily_change = choice;
+        let all = self.known.clone();
+        self.book.apply(self.measured(all, now));
+    }
+
+    /// Markets whose previous UTC day's close is not known for today, to look up this round.
+    pub fn missing_references(&self, now: i64) -> Vec<InstrumentId> {
+        if self.daily_change != DailyChange::UtcMidnight {
+            return Vec::new();
+        }
+        let today = utc_day(now);
+        self.wanted()
+            .into_iter()
+            .filter(|(key, instrument)| {
+                DailyChange::applies_to(instrument.source)
+                    && match self.day_references.get(key) {
+                        None => true,
+                        Some(reference) if reference.day != today => true,
+                        Some(reference) => {
+                            reference.price.is_none()
+                                && now - reference.looked_up_ms >= self.config.reference_retry_ms
+                        }
+                    }
+            })
+            .map(|(_, instrument)| instrument)
+            .take(self.config.reference_lookups_per_round)
+            .collect()
+    }
+
+    /// Records what a look-up found (`None`: the market has not traded since 00:00 UTC, or the
+    /// look-up failed) and shows the market's price measured from it.
+    pub fn set_reference(&mut self, instrument: &InstrumentId, price: Option<f64>, now: i64) {
+        let key = instrument.key();
+        self.day_references.insert(
+            key.clone(),
+            DayReference {
+                day: utc_day(now),
+                price,
+                looked_up_ms: now,
+            },
+        );
+        if let Some(quote) = self.known.get(&key) {
+            let updates = HashMap::from([(key, quote.clone())]);
+            self.book.apply(self.measured(updates, now));
+        }
+    }
+
+    /// `quotes` as the book shows them: with `DailyChange::UtcMidnight`, a crypto market's change
+    /// is measured from its previous UTC day's close, once that is known for today. Until then it
+    /// keeps the exchange's own rolling figure rather than going blank.
+    fn measured(
+        &self,
+        mut quotes: HashMap<String, WatchlistQuote>,
+        now: i64,
+    ) -> HashMap<String, WatchlistQuote> {
+        if self.daily_change != DailyChange::UtcMidnight {
+            return quotes;
+        }
+        for (key, quote) in &mut quotes {
+            let previous = self
+                .day_references
+                .get(key)
+                .filter(|reference| reference.day == utc_day(now))
+                .and_then(|reference| reference.price);
+            if let Some(previous) = previous
+                && self.source_of(key).is_some_and(DailyChange::applies_to)
+            {
+                *quote = quote.since_utc_midnight(previous);
+            }
+        }
+        quotes
     }
 
     /// Whether to poll `instrument` now.
@@ -669,7 +777,7 @@ impl Engine {
         for (key, quote) in &updates {
             self.known.insert(key.clone(), quote.clone());
         }
-        self.book.apply(updates);
+        self.book.apply(self.measured(updates, now));
     }
 
     /// A time by which `polled`'s price had traded, for an answer that does not give one: that of
@@ -778,7 +886,7 @@ impl Engine {
         for (key, quote) in &updates {
             self.known.insert(key.clone(), quote.clone());
         }
-        self.book.apply(updates);
+        self.book.apply(self.measured(updates, now));
     }
 
     /// The source behind an instrument key (`SLUG:SYMBOL`).
@@ -844,7 +952,7 @@ impl Engine {
             state.last_error = None;
             state.next_allowed_ms = i64::MIN;
         }
-        self.book.apply(latest);
+        self.book.apply(self.measured(latest, now));
     }
 }
 
@@ -984,6 +1092,12 @@ pub fn poll(engine: &Mutex<Engine>, provider: &dyn QuoteProvider, now: &dyn Fn()
         lock(engine).set_chain(&instrument, chain);
     }
 
+    fetch_round(engine, provider, now);
+    look_up_references(engine, provider, now);
+}
+
+/// The prices of every source that is due, fetched in parallel and applied.
+fn fetch_round(engine: &Mutex<Engine>, provider: &dyn QuoteProvider, now: &dyn Fn() -> i64) {
     let plan = lock(engine).plan(now());
     if plan.is_empty() {
         return;
@@ -1025,11 +1139,35 @@ pub fn poll(engine: &Mutex<Engine>, provider: &dyn QuoteProvider, now: &dyn Fn()
     }
 }
 
+/// The previous UTC day's close of the markets that lack it, a few a round and in parallel; a
+/// look-up that fails is recorded as none and asked again after `Config::reference_retry_ms`.
+fn look_up_references(engine: &Mutex<Engine>, provider: &dyn QuoteProvider, now: &dyn Fn() -> i64) {
+    let due = lock(engine).missing_references(now());
+    if due.is_empty() {
+        return;
+    }
+    let asked_at = now();
+    let found: Vec<Option<f64>> = std::thread::scope(|scope| {
+        let handles: Vec<_> = due
+            .iter()
+            .map(|instrument| scope.spawn(move || provider.utc_day_reference(instrument, asked_at)))
+            .collect();
+        handles
+            .into_iter()
+            .map(|handle| handle.join().ok().and_then(Result::ok).flatten())
+            .collect()
+    });
+    let mut guard = lock(engine);
+    for (instrument, price) in due.iter().zip(found) {
+        guard.set_reference(instrument, price, asked_at);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::provider::LiveProvider;
     use super::*;
-    use crate::model::watchlist::quote::Freshness;
+    use crate::model::watchlist::quote::{ChangeBasis, Freshness};
     use degenview_market::ports::fakes::Rig;
     use degenview_market::ports::http;
     use degenview_market::venues::Venues;
@@ -1056,6 +1194,10 @@ mod tests {
         batch: Mutex<Option<usize>>,
         /// The time a price is of, for a provider whose answers say (a kept reading's).
         stamps: Mutex<HashMap<String, i64>>,
+        /// The previous UTC day's close of each market that has one.
+        references: Mutex<HashMap<String, f64>>,
+        /// The markets asked for a reference, in order.
+        reference_calls: Mutex<Vec<String>>,
     }
 
     impl FakeProvider {
@@ -1073,6 +1215,8 @@ mod tests {
                 without_reference: Mutex::default(),
                 batch: Mutex::default(),
                 stamps: Mutex::default(),
+                references: Mutex::default(),
+                reference_calls: Mutex::default(),
             }
         }
 
@@ -1176,6 +1320,23 @@ mod tests {
 
         fn resolve_chain(&self, _: DataSource, address: &str) -> Option<String> {
             self.chains.lock().unwrap().get(address).cloned()
+        }
+
+        fn utc_day_reference(
+            &self,
+            instrument: &InstrumentId,
+            _: i64,
+        ) -> Result<Option<f64>, ProviderError> {
+            self.reference_calls
+                .lock()
+                .unwrap()
+                .push(instrument.symbol.clone());
+            Ok(self
+                .references
+                .lock()
+                .unwrap()
+                .get(&instrument.symbol)
+                .copied())
         }
     }
 
@@ -2341,6 +2502,156 @@ mod tests {
         lock(&engine).update(1, vec![btc.clone()], true, T0);
         lock(&engine).receive_ticks(vec![tick("btc-usd", 42.0, None)], T0);
         assert_eq!(last(&book, &btc), Some(42.0));
+    }
+
+    const DAY: i64 = 86_400_000;
+    /// 2023-11-14 22:13 UTC; `T0`'s day turns 1 h 47 min later.
+    const MIDNIGHT: i64 = (T0 / DAY + 1) * DAY;
+
+    fn utc_midnight() -> (Arc<Mutex<Engine>>, WatchlistQuoteBook, Arc<FakeProvider>) {
+        let (engine, book, provider) = setup();
+        lock(&engine).set_daily_change(DailyChange::UtcMidnight, T0);
+        (engine, book, provider)
+    }
+
+    #[test]
+    fn the_rolling_24_hours_look_nothing_up() {
+        let (engine, book, provider) = setup();
+        provider.price("BTCUSDT", 100.0);
+        provider
+            .references
+            .lock()
+            .unwrap()
+            .insert("BTCUSDT".into(), 80.0);
+        let btc = id(DataSource::Binance, "BTCUSDT");
+        lock(&engine).update(1, vec![btc.clone()], true, T0);
+        round(&engine, &provider, T0);
+        assert!(provider.reference_calls.lock().unwrap().is_empty());
+        let quote = book.get(&btc).unwrap();
+        assert_eq!(quote.change_basis, Some(ChangeBasis::Rolling24h));
+        assert!((quote.change_percent.unwrap() - 100.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn since_midnight_a_crypto_market_is_measured_from_the_previous_days_close() {
+        let (engine, book, provider) = utc_midnight();
+        provider.price("BTCUSDT", 100.0);
+        provider
+            .references
+            .lock()
+            .unwrap()
+            .insert("BTCUSDT".into(), 80.0);
+        let btc = id(DataSource::Binance, "BTCUSDT");
+        lock(&engine).update(1, vec![btc.clone()], true, T0);
+
+        // The first round shows the exchange's figure and looks the reference up behind it.
+        round(&engine, &provider, T0);
+        let quote = book.get(&btc).unwrap();
+        assert_eq!(quote.change_basis, Some(ChangeBasis::UtcDay));
+        assert_eq!(quote.change, Some(20.0));
+        assert!((quote.change_percent.unwrap() - 25.0).abs() < 1e-9);
+
+        // Later prices keep the reference; it is asked for once.
+        provider.price("BTCUSDT", 88.0);
+        round(&engine, &provider, T0 + 10_000);
+        let quote = book.get(&btc).unwrap();
+        assert!((quote.change_percent.unwrap() - 10.0).abs() < 1e-9);
+        assert_eq!(provider.reference_calls.lock().unwrap().len(), 1);
+
+        // Back to the rolling 24 hours: the exchange's own figure again, without a new request.
+        lock(&engine).set_daily_change(DailyChange::Rolling24h, T0 + 11_000);
+        let quote = book.get(&btc).unwrap();
+        assert_eq!(quote.change_basis, Some(ChangeBasis::Rolling24h));
+        assert!((quote.change_percent.unwrap() - 100.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_tick_is_measured_from_the_reference_too() {
+        let (engine, book, provider) = utc_midnight();
+        provider.price("BTC-USD", 110.0);
+        provider
+            .references
+            .lock()
+            .unwrap()
+            .insert("BTC-USD".into(), 100.0);
+        let btc = id(DataSource::Coinbase, "BTC-USD");
+        lock(&engine).update(1, vec![btc.clone()], true, T0);
+        round(&engine, &provider, T0);
+        lock(&engine).receive_ticks(vec![tick("BTC-USD", 120.0, Some(60.0))], T0 + 7_000);
+        let quote = book.get(&btc).unwrap();
+        assert_eq!(quote.last, Some(120.0));
+        assert!((quote.change_percent.unwrap() - 20.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn markets_that_have_no_utc_day_are_left_alone() {
+        let (engine, book, provider) = utc_midnight();
+        provider.price("EUR_USD", 1.0);
+        provider.price("bitcoin", 7.0);
+        let wanted = vec![
+            id(DataSource::Oanda, "EUR_USD"),
+            id(DataSource::CoinGecko, "bitcoin"),
+        ];
+        lock(&engine).update(1, wanted.clone(), true, T0);
+        round(&engine, &provider, T0);
+        assert!(provider.reference_calls.lock().unwrap().is_empty());
+        for instrument in &wanted {
+            assert_ne!(
+                book.get(instrument).unwrap().change_basis,
+                Some(ChangeBasis::UtcDay)
+            );
+        }
+    }
+
+    #[test]
+    fn a_new_utc_day_drops_yesterdays_reference_until_todays_is_found() {
+        let (engine, book, provider) = utc_midnight();
+        provider.price("BTCUSDT", 100.0);
+        provider
+            .references
+            .lock()
+            .unwrap()
+            .insert("BTCUSDT".into(), 80.0);
+        let btc = id(DataSource::Binance, "BTCUSDT");
+        lock(&engine).update(1, vec![btc.clone()], true, T0);
+        round(&engine, &provider, T0);
+
+        // Past midnight, before the new reference arrives, yesterday's must not be used.
+        provider.references.lock().unwrap().clear();
+        round(&engine, &provider, MIDNIGHT + 10_000);
+        let quote = book.get(&btc).unwrap();
+        assert_eq!(quote.change_basis, Some(ChangeBasis::Rolling24h));
+        assert_eq!(provider.reference_calls.lock().unwrap().len(), 2);
+
+        // A market that gave none is asked again only after the retry pause.
+        round(&engine, &provider, MIDNIGHT + 20_000);
+        assert_eq!(provider.reference_calls.lock().unwrap().len(), 2);
+        provider
+            .references
+            .lock()
+            .unwrap()
+            .insert("BTCUSDT".into(), 90.0);
+        let retry = Config::default().reference_retry_ms;
+        round(&engine, &provider, MIDNIGHT + 10_000 + retry);
+        let quote = book.get(&btc).unwrap();
+        assert_eq!(quote.change_basis, Some(ChangeBasis::UtcDay));
+        assert!((quote.change_percent.unwrap() - (100.0 / 90.0 - 1.0) * 100.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn only_a_few_references_are_looked_up_a_round() {
+        let (engine, _book, provider) = utc_midnight();
+        many_binance(&engine, &provider, 12);
+        round(&engine, &provider, T0);
+        assert_eq!(
+            provider.reference_calls.lock().unwrap().len(),
+            Config::default().reference_lookups_per_round
+        );
+        round(&engine, &provider, T0 + 5_000);
+        assert_eq!(
+            provider.reference_calls.lock().unwrap().len(),
+            2 * Config::default().reference_lookups_per_round
+        );
     }
 
     #[test]
