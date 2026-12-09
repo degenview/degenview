@@ -416,3 +416,42 @@ fn the_result_names_only_the_sections_asked_for() {
         .collect();
     assert!(keys.contains(&"filings") && !keys.contains(&"income") && !keys.contains(&"overview"));
 }
+
+#[test]
+fn earnings_whose_figures_are_still_loading_are_loading_with_the_dates_kept() {
+    let mut snapshot = snapshot();
+    snapshot.facts = Slot {
+        data: None,
+        loading: true,
+        error: None,
+    };
+    let result = answer(&snapshot, &request(&[Section::Earnings]));
+    let earnings = result.earnings.unwrap();
+    // A client following `pending` must not stop while the figures are on their way.
+    assert_eq!(earnings.status, SectionStatus::Loading);
+    assert_eq!(result.pending, 1);
+    assert!(earnings.note.unwrap().contains("still loading"));
+    let releases = earnings.data.unwrap().releases;
+    assert!(!releases.is_empty());
+    assert!(
+        releases
+            .iter()
+            .all(|release| release.revenue.is_none() && release.eps_diluted.is_none())
+    );
+}
+
+#[test]
+fn earnings_whose_figures_failed_keep_the_dates_and_say_why() {
+    let mut snapshot = snapshot();
+    snapshot.facts = Slot {
+        data: None,
+        loading: false,
+        error: Some(Error::MissingContact),
+    };
+    let result = answer(&snapshot, &request(&[Section::Earnings]));
+    let earnings = result.earnings.unwrap();
+    assert_eq!(earnings.status, SectionStatus::Ready);
+    assert_eq!(earnings.reason, Some(UnavailableReason::SecContactMissing));
+    assert!(earnings.note.unwrap().contains("SEC EDGAR"));
+    assert_eq!(result.pending, 0);
+}

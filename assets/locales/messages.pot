@@ -15580,6 +15580,10 @@ msgstr ""
 msgid "Search markets (e.g. Bitcoin, Fed, election)"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Search markets, read quotes and company data"
+msgstr ""
+
 #: src/model/editor_theme/roles.rs
 msgid "Search matches"
 msgstr ""
@@ -15602,6 +15606,13 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Search symbol…"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid ""
+"Search the data providers for symbols, read the last price, 24-hour change and"
+" volume of a market, and read a US stock's company data: financial statements,"
+" earnings, dividends and SEC filings."
 msgstr ""
 
 #: src/ui/chart/symbol_picker/mod.rs

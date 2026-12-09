@@ -4,6 +4,7 @@
 pub mod activity;
 pub mod operation;
 
+use crate::i18n::tr;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeSet;
 use std::net::{IpAddr, Ipv4Addr};
@@ -189,6 +190,26 @@ impl Permission {
             Self::PaperOrdersCancel => "Cancel paper orders",
             Self::PaperPositionsClose => "Close paper positions",
             Self::PortfolioRead => "Read portfolios",
+        }
+    }
+
+    /// [`Self::title`] in the language in use, for the Settings sheet. The English title is what a
+    /// client reads in a tool's description and in an error; the permissions not yet moved over to
+    /// `tr!` show it here too.
+    pub fn local_title(self) -> &'static str {
+        match self {
+            Self::MarketsRead => tr!("Search markets, read quotes and company data"),
+            _ => self.title(),
+        }
+    }
+
+    /// [`Self::detail`] in the language in use, as [`Self::local_title`].
+    pub fn local_detail(self) -> &'static str {
+        match self {
+            Self::MarketsRead => tr!(
+                "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
+            ),
+            _ => self.detail(),
         }
     }
 

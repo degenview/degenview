@@ -128,9 +128,11 @@ struct Judged {
     note: Option<String>,
 }
 
-/// Where a section stands, given the dataset it is made of and the ones that dataset waits on.
+/// Where a section stands, given the dataset it is made of and the ones it cannot be read
+/// without (`support`: the filings name the company, whose industry decides a statement's rows).
 fn judge(primary: Need<'_>, support: &[Need<'_>]) -> Judged {
-    if primary.has_data {
+    let missing_input = support.iter().any(|need| !need.has_data && need.loading);
+    if primary.has_data && !missing_input {
         // A failed refresh keeps the older data: say so beside it.
         let reason = primary.error.map(reason_of);
         return Judged {
@@ -144,7 +146,7 @@ fn judge(primary: Need<'_>, support: &[Need<'_>]) -> Judged {
             reason,
         };
     }
-    if primary.loading || support.iter().any(|need| need.loading) {
+    if primary.loading || missing_input {
         return Judged {
             status: SectionStatus::Loading,
             reason: None,
@@ -481,12 +483,27 @@ pub fn build(
                 result.ratios = Some(out);
             }
             Section::Earnings => {
-                // The releases are the filings' own; the figures beside them are a bonus.
+                // The releases are the filings' own and can be given without the figures; the
+                // figures beside them come from the facts, which may still be on their way.
                 let mut out = section(judge(need(&snapshot.filings), &[]), || {
                     company.and_then(|company| earnings(company, facts, request))
                 });
-                if out.status == SectionStatus::Ready && facts.is_none() && out.note.is_none() {
-                    out.note = Some("Earnings per share and revenue could not be loaded.".into());
+                if out.status == SectionStatus::Ready && facts.is_none() {
+                    if snapshot.facts.loading {
+                        // Nulls here would read as figures the reports did not state.
+                        out.status = SectionStatus::Loading;
+                        out.note = Some(
+                            "The release dates are here; earnings per share and revenue are still loading: ask again."
+                                .into(),
+                        );
+                    } else if let Some(error) = &snapshot.facts.error {
+                        let reason = reason_of(error);
+                        out.reason = out.reason.or(Some(reason));
+                        out.note = Some(format!(
+                            "The release dates are here; earnings per share and revenue could not be loaded. {}",
+                            advice(reason)
+                        ));
+                    }
                 }
                 count(out.status);
                 result.earnings = Some(out);

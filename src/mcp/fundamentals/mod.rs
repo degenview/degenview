@@ -112,6 +112,8 @@ pub struct SectionOut<T> {
     /// What to do about it, or what to know about the figures.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+    /// Present when `ready`; also for `earnings` still `loading`, where it holds the release dates
+    /// and the figures beside them are null only until they arrive.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub data: Option<T>,
 }

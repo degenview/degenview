@@ -274,8 +274,12 @@ Delete and saved-source writes require their own grants.
   folder there is none and the tool answers `APP_UNAVAILABLE`), the tool takes a permit (at most four
   at once), asks for the datasets its sections need with `FundamentalsHost::ask` (never `view`, which
   registers a window to repaint), then polls `peek` every 200 ms until none is loading or
-  `wait_seconds` (default 15, max 30) is up, and re-checks the grant before answering. A market that
-  is not a security (`host::fundamentals::security`) is `UNSUPPORTED`. `mcp::fundamentals::build`
+  `wait_seconds` (default 15, max 20: the HTTP layer answers 408 at 30 s, and the answer needs time)
+  is up, and re-checks the grant before answering. The permit is kept until the datasets asked for
+  have settled (a 90 s limit), also when the call leaves with `wait_seconds` 0 or is dropped
+  (`Outstanding`), so the work queued on the service's two shared workers is bounded by the
+  permits. A market that is not a security (`host::fundamentals::security`: an alpaca or yahoo
+  stock or fund, named as the exchanges name it, so Yahoo's `BRK-B` is `BRK.B`) is `UNSUPPORTED`. `mcp::fundamentals::build`
   turns the snapshot into plain figures with the calls the window makes (`CompanyFacts::table`,
   `latest`, `dividend_summary`, `results`); a section is `ready`, `loading` (ask again) or
   `unavailable` with a reason (`alpaca_keys_missing`, `sec_contact_missing`, ...) and advice written

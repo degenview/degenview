@@ -58,6 +58,16 @@ pub fn us_ticker(source: DataSource, ticker: &str) -> String {
     }
 }
 
+/// The inverse of [`us_ticker`]: a stock source's ticker as the exchanges and SEC EDGAR write it,
+/// a share class after a dot (`BRK.B`).
+pub fn exchange_ticker(source: DataSource, ticker: &str) -> String {
+    if source == DataSource::Yahoo {
+        ticker.replace('-', ".")
+    } else {
+        ticker.to_owned()
+    }
+}
+
 /// Splits `text` at its first colon into a venue and a symbol. `None` when there is no colon.
 pub fn parse(text: &str, us_stocks: DataSource) -> Option<VenueQuery> {
     let (prefix, symbol) = text.split_once(':')?;
@@ -99,6 +109,14 @@ mod tests {
 
     fn resolve(text: &str) -> Option<(DataSource, String)> {
         super::resolve(text, DataSource::Alpaca)
+    }
+
+    #[test]
+    fn a_share_class_is_spelled_per_source_and_back() {
+        assert_eq!(us_ticker(DataSource::Yahoo, "BRK.B"), "BRK-B");
+        assert_eq!(exchange_ticker(DataSource::Yahoo, "BRK-B"), "BRK.B");
+        assert_eq!(exchange_ticker(DataSource::Alpaca, "BRK.B"), "BRK.B");
+        assert_eq!(exchange_ticker(DataSource::Yahoo, "AAPL"), "AAPL");
     }
 
     fn source(text: &str) -> Option<DataSource> {

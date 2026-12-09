@@ -24759,3 +24759,11 @@ msgstr "С предыдущего закрытия"
 #: src/ui/settings/appearance.rs
 msgid "What a crypto or forex market's change is measured from. TradingView measures it since the previous daily close: 00:00 UTC for crypto, 17:00 New York for forex."
 msgstr "От чего отсчитывается изменение криптовалютного или валютного рынка. TradingView считает его с предыдущего дневного закрытия: для криптовалют с 00:00 UTC, для форекса с 17:00 по Нью-Йорку."
+
+#: src/model/mcp/mod.rs
+msgid "Search markets, read quotes and company data"
+msgstr "Поиск рынков, чтение котировок и данных компаний"
+
+#: src/model/mcp/mod.rs
+msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
+msgstr "Искать символы у поставщиков данных, читать последнюю цену, изменение за 24 часа и объём рынка, а также данные компании американской акции: отчётность, финансовые результаты, дивиденды и документы SEC."

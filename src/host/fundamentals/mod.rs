@@ -5,6 +5,7 @@
 use degenview_fundamentals::{Fundamentals, Part, Priority, Snapshot, Symbol};
 use degenview_market_core::InstrumentId;
 use degenview_market_core::lock::lock;
+use degenview_market_core::market::venue::exchange_ticker;
 use eframe::egui;
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
@@ -91,11 +92,13 @@ impl FundamentalsHost {
 }
 
 /// The security behind a market, if it is one: only the stock sources' markets are securities.
+/// Named as the exchanges and SEC EDGAR name it, so Yahoo's `BRK-B` and Alpaca's `BRK.B` are one
+/// security with one cache entry.
 pub fn security(instrument: &InstrumentId) -> Option<Symbol> {
     instrument
         .source
         .is_stock(&instrument.symbol)
-        .then(|| Symbol::new(&instrument.symbol))
+        .then(|| Symbol::new(&exchange_ticker(instrument.source, &instrument.symbol)))
         .flatten()
 }
 
@@ -110,6 +113,14 @@ mod tests {
         assert_eq!(security(&stock).expect("security").as_str(), "BRK.B");
         let crypto = InstrumentId::new(DataSource::Binance, "BTCUSDT");
         assert_eq!(security(&crypto), None);
+    }
+
+    #[test]
+    fn a_share_class_is_one_security_whichever_source_spells_it() {
+        let yahoo = InstrumentId::new(DataSource::Yahoo, "BRK-B");
+        let alpaca = InstrumentId::new(DataSource::Alpaca, "BRK.B");
+        assert_eq!(security(&yahoo), security(&alpaca));
+        assert_eq!(security(&yahoo).expect("security").as_str(), "BRK.B");
     }
 
     /// A caller without a window (an MCP tool) asks and reads without leaving a viewport to

@@ -141,7 +141,7 @@ fn bad_arguments_are_refused_before_anything_is_asked() {
         with(json!({"period": "half_year"})),
         with(json!({"max_periods": 0})),
         with(json!({"max_periods": 21})),
-        with(json!({"wait_seconds": 31})),
+        with(json!({"wait_seconds": 21})),
         with(json!({"extra": 1})),
     ] {
         assert!(rejected(&url, TOOL, arguments.clone()), "{arguments}");
@@ -187,7 +187,7 @@ fn a_company_is_read_from_the_filings_and_the_corporate_actions() {
             "source": "alpaca",
             "symbol": "aapl",
             "sections": ["overview", "income", "earnings", "dividends", "filings"],
-            "wait_seconds": 30,
+            "wait_seconds": 20,
         }),
     );
     let found = structured(&result);
@@ -323,4 +323,70 @@ fn a_read_is_refused_if_its_grant_is_revoked_during_the_wait() {
     );
     let result = reader.join().unwrap();
     assert_eq!(error_code(&result), "PERMISSION_DENIED");
+}
+
+/// The HTTP layer answers 408 to a request still open after `REQUEST_DEADLINE`: the longest wait
+/// a caller may ask for ends well before, so the tool still has time to answer `loading`.
+#[test]
+fn the_longest_wait_ends_before_the_transport_deadline() {
+    use crate::mcp::fundamentals::tools::MAX_WAIT_SECS;
+    use crate::mcp::transport::REQUEST_DEADLINE;
+    assert!(
+        Duration::from_secs(u64::from(MAX_WAIT_SECS)) + Duration::from_secs(5) <= REQUEST_DEADLINE
+    );
+}
+
+/// A call that asks and leaves keeps its permit while the providers work, so asking with
+/// `wait_seconds` 0 cannot queue more than the permits allow on the shared workers.
+#[test]
+fn a_call_that_leaves_keeps_its_permit_while_its_data_is_loading() {
+    let harness = Harness::start(&[("c", "tok", READ)]);
+    harness
+        .shared
+        .attach_fundamentals(company(true, true, true).host);
+    let url = harness.url();
+    let ask = || {
+        call(
+            &url,
+            "tok",
+            TOOL,
+            json!({"source": "alpaca", "symbol": "AAPL", "sections": ["income"], "wait_seconds": 0}),
+        )
+    };
+    let mut refused = None;
+    for attempt in 0..16 {
+        let result = ask();
+        if result["isError"] == json!(true) {
+            refused = Some((attempt, error_code(&result)));
+            break;
+        }
+    }
+    let (attempt, code) = refused.expect("the permits run out");
+    assert_eq!(code, "RESOURCE_LIMIT");
+    assert!(attempt <= 4, "refused only at call {attempt}");
+}
+
+/// Yahoo writes a share class after a hyphen; the company data is the exchanges' and SEC's, so
+/// the providers are asked for `BRK.B`, never `BRK-B`.
+#[test]
+fn a_yahoo_share_class_is_asked_of_the_providers_as_the_exchanges_spell_it() {
+    let harness = Harness::start(&[("c", "tok", READ)]);
+    let service = company(true, true, false);
+    harness.shared.attach_fundamentals(service.host.clone());
+    let url = harness.url();
+    let result = call(
+        &url,
+        "tok",
+        TOOL,
+        json!({"source": "yahoo", "symbol": "BRK-B", "sections": ["dividends"], "wait_seconds": 5}),
+    );
+    assert_eq!(result["isError"], json!(false), "{result}");
+    let sent = service.transport.sent();
+    assert!(!sent.is_empty());
+    assert!(
+        sent.iter().all(|request| !request.url.contains("BRK-B")),
+        "{:?}",
+        sent.iter().map(|request| &request.url).collect::<Vec<_>>()
+    );
+    assert!(sent.iter().any(|request| request.url.contains("BRK.B")));
 }
