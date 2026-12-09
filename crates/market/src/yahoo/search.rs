@@ -69,7 +69,8 @@ impl Yahoo {
     /// Search names no currency, so a European ETF is a hit only on its suffix. Its quote does:
     /// the ones that Yahoo prices in another currency than the suffix's (a dollar fund on a
     /// supported exchange) cannot be charted, and are dropped here rather than offered and refused.
-    /// With no answer none of them is kept: they cannot be told apart.
+    /// With no answer (a rate limit, a network failure) they are kept as they came: the chart
+    /// checks the currency again, and a hiccup must not hide every European fund.
     fn keep_confirmed_listings(&self, hits: &mut Vec<SearchResult>) {
         let foreign: Vec<String> = hits
             .iter()
@@ -83,11 +84,8 @@ impl Yahoo {
         let confirmed = self
             .send(&url, Auth::Crumb, LIST_STATUSES)
             .ok()
-            .and_then(|body| confirmed_symbols(&body).ok())
-            .unwrap_or_default();
-        hits.retain(|hit| {
-            !is_foreign_listing(&hit.full_symbol) || confirmed.contains(&hit.full_symbol)
-        });
+            .and_then(|body| confirmed_symbols(&body).ok());
+        retain_confirmed(hits, confirmed.as_ref());
     }
 
     /// What Yahoo lists `ticker` as, for a chart's header: the company and, for US listings, the
@@ -122,6 +120,17 @@ impl Yahoo {
 /// class (`BRK.B`).
 fn is_foreign_listing(symbol: &str) -> bool {
     degenview_market_core::market::yahoo_listing::currency(symbol).is_some()
+}
+
+/// `hits` without the European listings that `confirmed` (what Yahoo answered, `None` for no
+/// answer) does not hold.
+fn retain_confirmed(hits: &mut Vec<SearchResult>, confirmed: Option<&HashSet<String>>) {
+    let Some(confirmed) = confirmed else {
+        return;
+    };
+    hits.retain(|hit| {
+        !is_foreign_listing(&hit.full_symbol) || confirmed.contains(&hit.full_symbol)
+    });
 }
 
 /// The symbols of a quote answer that are charted as Yahoo describes them, with the currency it
@@ -284,6 +293,13 @@ mod tests {
         assert!(confirmed.contains("DCAM.PA"));
         assert!(!confirmed.contains("CSPX.AS"));
         assert!(!confirmed.contains("NOCUR.PA"));
+        let hit = |symbol: &str| SearchResult::new(DataSource::Yahoo, symbol.to_owned(), symbol);
+        let mut hits = vec![hit("AAPL"), hit("DCAM.PA"), hit("CSPX.AS")];
+        retain_confirmed(&mut hits, None);
+        assert_eq!(hits.len(), 3, "no answer hides nothing");
+        retain_confirmed(&mut hits, Some(&confirmed));
+        let kept: Vec<_> = hits.iter().map(|hit| hit.full_symbol.as_str()).collect();
+        assert_eq!(kept, ["AAPL", "DCAM.PA"]);
         assert!(is_foreign_listing("DCAM.PA"));
         assert!(!is_foreign_listing("BRK.B"));
     }

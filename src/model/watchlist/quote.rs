@@ -4,12 +4,13 @@
 use crate::format::{COUNT_UNITS, in_currency};
 use crate::i18n::{tr, tr_c};
 use crate::model::PriceFormat;
+use degenview_market_core::DataSource;
 use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::crypto_cap;
 use degenview_market_core::market::quote::{ExtendedQuote, SourceQuote, VolumeKind};
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::market::session::forex;
-use degenview_market_core::{DataSource, Timeframe};
+use degenview_market_core::market::yahoo_listing;
 
 /// Text for a value the provider did not supply.
 pub const MISSING: &str = "–";
@@ -361,9 +362,9 @@ pub fn evaluate_freshness(
         Some(_) => !source.trades_at(symbol, market_ms),
         None => kept && !forex::is_open(now_ms),
     };
-    // A weekday-only market with no modeled hours (a European ETF) is shut over the weekend.
-    let weekend = grid == Grid::WeekdayUtc && !grid.is_traded(Timeframe::DAY_1, market_ms);
-    if (grid.is_us_session() && !grid.is_open(market_ms)) || shut || weekend {
+    // A European ETF trades on its own exchange's hours.
+    let exchange_shut = grid == Grid::WeekdayUtc && !yahoo_listing::is_open(symbol, market_ms);
+    if (grid.is_us_session() && !grid.is_open(market_ms)) || shut || exchange_shut {
         return Freshness::MarketClosed;
     }
     Freshness::Live
@@ -934,19 +935,23 @@ mod tests {
     }
 
     #[test]
-    fn a_european_etf_is_shut_at_the_weekend_and_not_on_the_us_clock() {
-        // Wednesday 2 December 2026, 21:05 UTC: New York is shut, a weekday for Paris.
+    fn a_european_etf_follows_its_exchange_hours_not_the_us_clock() {
+        // Wednesday 2 December 2026: 12:00 UTC is 07:00 in New York (shut) and 13:00 in Paris
+        // (open); 21:05 UTC is after both closes. Saturday 28 November 2026 trades nowhere.
+        let noon = 1_796_212_800_000;
         let after_close = 1_796_245_500_000;
-        assert_eq!(
-            evaluate_freshness(("DCAM.PA", DataSource::Yahoo), after_close, after_close),
-            Freshness::Live
-        );
-        // Saturday 28 November 2026, 12:00 UTC.
         let saturday = 1_795_867_200_000;
-        assert_eq!(
-            evaluate_freshness(("DCAM.PA", DataSource::Yahoo), saturday, saturday),
-            Freshness::MarketClosed
-        );
+        for (at, freshness) in [
+            (noon, Freshness::Live),
+            (after_close, Freshness::MarketClosed),
+            (saturday, Freshness::MarketClosed),
+        ] {
+            assert_eq!(
+                evaluate_freshness(("DCAM.PA", DataSource::Yahoo), at, at),
+                freshness,
+                "{at}"
+            );
+        }
     }
 
     /// A future is shut in the hours its exchange keeps between sessions, a currency pair is not,
