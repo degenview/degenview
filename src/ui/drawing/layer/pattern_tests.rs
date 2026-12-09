@@ -112,6 +112,30 @@ fn a_pivots_name_goes_above_a_high_and_below_a_low() {
 }
 
 #[test]
+fn a_pivots_name_stays_outside_its_pivot_when_prices_grow_downward() {
+    let inverted = PriceScale {
+        inverted: true,
+        ..PriceScale::linear(80.0, 120.0, 0.0, 400.0)
+    };
+    let data = bars(&[100.0; 12]);
+    let screen_of = |tool: Tool, anchors: &[Anchor]| {
+        let drawing = Drawing::build(tool, 1, anchors, tool.default_style()).expect("built");
+        shape::build(&drawing, &projection(&data, &inverted)).expect("projected")
+    };
+    // X low, A high, B low, C high, D low: the names that went under a low now go over it.
+    let xabcd = screen_of(Tool::XabcdPattern, &gartley());
+    let pushes: Vec<f32> = xabcd.labels[4..].iter().map(|label| label.push.y).collect();
+    assert_eq!(pushes, [-1.0, 1.0, -1.0, 1.0, -1.0]);
+    // An Elliott wave's numbers are pivot names too.
+    let wave = screen_of(Tool::ElliottImpulse, &wave_prices(6));
+    let upright = built(Tool::ElliottImpulse, &wave_prices(6));
+    assert_eq!(wave.labels.len(), upright.labels.len());
+    for (turned, normal) in wave.labels.iter().zip(&upright.labels) {
+        assert_eq!(turned.push.y, -normal.push.y, "{}", normal.text);
+    }
+}
+
+#[test]
 fn the_ratios_are_the_same_on_a_logarithmic_scale() {
     let linear = built(Tool::XabcdPattern, &gartley());
     let logarithmic = built_on(
