@@ -186,6 +186,7 @@ pub struct Facts {
     pub stats_open: bool,
     /// The chart's price-scale mode, which the price-axis menu marks.
     pub scale_mode: PriceScaleMode,
+    pub scale_inverted: bool,
     /// The hours the chart shows.
     pub session: SessionMode,
     /// The hours its market offers at its timeframe, empty where there is no choice.
@@ -230,6 +231,7 @@ impl Default for Facts {
             tree_open: false,
             stats_open: false,
             scale_mode: PriceScaleMode::Regular,
+            scale_inverted: false,
             session: SessionMode::Regular,
             sessions: &[],
             own_sessions: &[],
@@ -253,6 +255,7 @@ impl Default for Facts {
 pub enum Hint {
     Paste,
     ResetView,
+    InvertScale,
 }
 
 /// What choosing an entry asks the workspace to do.
@@ -280,6 +283,8 @@ pub enum Command {
     OpenSettings,
     ResetPriceScale,
     SetScaleMode(PriceScaleMode),
+    /// Turn the price scale over (prices grow downward), or back.
+    ToggleInvertedScale,
     SetSession(SessionMode),
     ToggleBarCountdown,
     /// Show the stock's financials window.
@@ -1037,6 +1042,11 @@ fn price_axis(facts: &Facts) -> Vec<Entry> {
                     .checked(facts.scale_mode == mode)
             })
             .collect(),
+        vec![
+            Item::new(Command::ToggleInvertedScale, tr!("Invert scale"))
+                .hint(Hint::InvertScale)
+                .checked(facts.scale_inverted),
+        ],
         vec![
             Item::new(Command::ToggleBarCountdown, tr!("Countdown to bar close"))
                 .checked(facts.bar_countdown)

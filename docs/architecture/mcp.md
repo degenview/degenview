@@ -124,7 +124,7 @@ Delete and saved-source writes require their own grants.
 | Price alerts | `list_price_alerts`, `create_price_alert`, `update_price_alert`, `pause_price_alert`, `resume_price_alert`, `delete_price_alert` |
 | Pine scripts | `list_pine_scripts`, `get_pine_script`, `update_pine_script`, `save_pine_script`, `compile_pine_script`, `get_pine_inputs` |
 | Candles and drawings | `get_candles`, `get_indicator_values`, `get_session_stats`, `list_drawings`, `add_drawings`, `update_drawing`, `delete_drawings` |
-| Markets | `search_symbols`, `get_quotes`, `get_market_candles` |
+| Markets | `search_symbols`, `get_quotes`, `get_market_candles`, `get_fundamentals` |
 | Watchlists | `list_watchlists`, `get_watchlist`, `create_watchlist`, `update_watchlist`, `delete_watchlist` |
 | Paper trading | `list_paper_accounts`, `get_paper_account`, `list_paper_fills`, `list_paper_trades`, `place_paper_order`, `modify_paper_order`, `cancel_paper_orders`, `close_paper_positions` |
 | Portfolio (read-only) | `list_portfolios`, `get_portfolio_holdings`, `list_portfolio_transactions` |
@@ -268,6 +268,23 @@ Delete and saved-source writes require their own grants.
   does for a chart. At most three run at once and the call waits 30 s. It returns the newest
   `limit` bars (max 1000) with a summary, through the same `candles_result` as `get_candles`.
   There is no `before`: older history needs a chart (`get_candles`). It needs `markets.read`.
+- `get_fundamentals` (`mcp::fundamentals`) reads a US stock's company data, the figures the
+  Financials window shows, and needs `markets.read`. It needs no app thread: the app hands the
+  server its `FundamentalsHost` once at startup (`McpShared::attach_fundamentals`; without a cache
+  folder there is none and the tool answers `APP_UNAVAILABLE`), the tool takes a permit (at most four
+  at once), asks for the datasets its sections need with `FundamentalsHost::ask` (never `view`, which
+  registers a window to repaint), then polls `peek` every 200 ms until none is loading or
+  `wait_seconds` (default 15, max 20: the HTTP layer answers 408 at 30 s, and the answer needs time)
+  is up, and re-checks the grant before answering. The permit is kept until the datasets asked for
+  have settled (a 90 s limit), also when the call leaves with `wait_seconds` 0 or is dropped
+  (`Outstanding`), so the work queued on the service's two shared workers is bounded by the
+  permits. A market that is not a security (`host::fundamentals::security`: an alpaca or yahoo
+  stock or fund, named as the exchanges name it, so Yahoo's `BRK-B` is `BRK.B`) is `UNSUPPORTED`. `mcp::fundamentals::build`
+  turns the snapshot into plain figures with the calls the window makes (`CompanyFacts::table`,
+  `latest`, `dividend_summary`, `results`); a section is `ready`, `loading` (ask again) or
+  `unavailable` with a reason (`alpaca_keys_missing`, `sec_contact_missing`, `no_sec_company`, `sec_company_mismatch`, ...) and advice written
+  in `build`, never the provider's own error text. A figure not reported is null. Earnings figures
+  are the report's own first statement (`model::fundamentals::as_released`, shared with the window).
 - Watchlist reads and writes run on the app thread against the shared `WatchlistStore`, the same
   path the sidebar uses (so iCloud Sync queues the write in the same transaction).
   `update_watchlist` is `WatchlistStore::edit_list(id, ListChanges)`: rename, new sections, renamed

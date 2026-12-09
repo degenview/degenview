@@ -412,6 +412,7 @@ fn axes_get_their_own_menus_not_the_background_one() {
             "Percent",
             "Indexed to 100",
             "Logarithmic",
+            "Invert scale",
             "Countdown to bar close"
         ]
     );

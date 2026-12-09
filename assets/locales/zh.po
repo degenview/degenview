@@ -516,6 +516,12 @@ msgid "A copy kept in the drawing: later changes to the chart do not move it."
 msgstr "绘图内保存的一份副本：之后图表的变化不会影响它。"
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid ""
+"A day is a UTC date: this exchange trades from 09:00 to 17:30 in Central "
+"European time."
+msgstr "一天即一个 UTC 日期：该交易所在中欧时间 09:00 至 17:30 交易。"
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid "A day is a UTC date: this market trades round the clock."
 msgstr "一天按 UTC 日期计算：该市场全天候交易。"
 
@@ -11380,6 +11386,10 @@ msgstr "点 3"
 msgid "Point of control"
 msgstr "控制点"
 
+#: src/ui/drawing/properties/forecast_pages.rs
+msgid "Point of control line style"
+msgstr "控制点线条样式"
+
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Point on the 1x1 angle"
 msgstr "1x1 角度线上的点"
@@ -16941,6 +16951,10 @@ msgid "US stock symbol or company name (e.g. AAPL)"
 msgstr "美股代码或公司名称（例如 AAPL）"
 
 #: src/model/session_stats/mod.rs
+msgid "Exchange days"
+msgstr "交易所交易日"
+
+#: src/model/session_stats/mod.rs
 msgid "UTC days"
 msgstr "UTC 日"
 
@@ -17331,6 +17345,10 @@ msgstr "价值区间"
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Value area high and low"
 msgstr "价值区域高低点"
+
+#: src/ui/drawing/properties/forecast_pages.rs
+msgid "Value area line style"
+msgstr "价值区域线条样式"
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Value area lines"
@@ -22800,6 +22818,21 @@ msgstr "脚本运行所覆盖的历史长度"
 msgid "loading older bars…"
 msgstr "正在加载更早的K线…"
 
+msgid "Rising volume"
+msgstr "上涨成交量"
+
+msgid "Falling volume"
+msgstr "下跌成交量"
+
+msgid "Invert scale"
+msgstr "反转刻度"
+
+msgid "Prices grow downward instead of upward."
+msgstr "价格向下增长而不是向上。"
+
+msgid "Colors a bar's volume by its close against the previous close, not against its own open."
+msgstr "按收盘价相对前收盘价而不是自身开盘价来为K线成交量着色。"
+
 #: src/ui/settings/appearance.rs
 msgid "Daily change"
 msgstr "每日涨跌"
@@ -22811,3 +22844,11 @@ msgstr "较前收盘价"
 #: src/ui/settings/appearance.rs
 msgid "What a crypto or forex market's change is measured from. TradingView measures it since the previous daily close: 00:00 UTC for crypto, 17:00 New York for forex."
 msgstr "加密货币或外汇市场的涨跌以何为起点计算。TradingView 按前一日收盘价计算：加密货币为 00:00 UTC，外汇为纽约时间 17:00。"
+
+#: src/model/mcp/mod.rs
+msgid "Search markets, read quotes and company data"
+msgstr "搜索市场、读取报价和公司数据"
+
+#: src/model/mcp/mod.rs
+msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
+msgstr "在数据提供方中搜索代码，读取市场的最新价格、24 小时涨跌幅和成交量，并读取美股公司的数据：财务报表、财报、股息和 SEC 申报文件。"

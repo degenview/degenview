@@ -448,7 +448,7 @@ pub(super) fn detail_panel(
             ui,
             Pos2::new(x, baseline - 17.0),
             30.0,
-            "USD",
+            &source.price_currency(&item.instrument.symbol),
             theme::text_secondary(),
         ) + 8.0;
     } else {

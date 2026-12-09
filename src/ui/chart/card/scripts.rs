@@ -634,6 +634,7 @@ pub(super) fn draw_script_pane(
         y_for: &y_for,
         // What hangs off a bar stands at that bar's price, read on the pane's own scale.
         price_y: &y_for,
+        inverted: false,
     };
     let clipped = painter.with_clip_rect(plot.expand2(Vec2::new(0.0, 0.0)));
     layer.draw_background(&clipped);

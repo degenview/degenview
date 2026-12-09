@@ -85,7 +85,7 @@ impl Tab {
                 Self::Appearance,
                 Self::Canvas,
             ]
-        } else if source.is_stock(symbol) {
+        } else if source.is_us_stock(symbol) {
             &Self::ALL
         } else {
             &[
@@ -150,6 +150,8 @@ pub struct ChartSettingsContext<'a> {
     pub card: &'a mut ChartCard,
     /// The chart's price-scale mode, which is not part of its appearance.
     pub scale_mode: PriceScaleMode,
+    /// Whether the price scale grows downward, also kept out of the appearance.
+    pub scale_inverted: bool,
     /// Where chart templates are kept.
     pub store: &'a SharedStore,
     /// Why some of the stock's corporate events could not be loaded.
@@ -172,6 +174,8 @@ pub enum ChartSettingsAction {
     ApplyToAll(crate::model::chart::template::ApplyScope),
     /// Read the price axis in this mode.
     SetScaleMode(PriceScaleMode),
+    /// Turn the price scale over, or back.
+    SetScaleInverted(bool),
     /// Change a compared market.
     Overlay(crate::model::overlay::OverlayCommand),
     /// Pick another market to compare, in the symbol picker.

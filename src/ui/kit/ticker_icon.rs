@@ -181,7 +181,6 @@ pub fn source_badge(ui: &Ui, icon: Rect, source: DataSource) {
     let side = (icon.width() * 0.55).round();
     let center = icon.right_bottom() - Vec2::splat(side * 0.5) + Vec2::splat(side * 0.3);
     let rect = Rect::from_center_size(center, Vec2::splat(side));
-    ui.painter()
-        .rect_filled(rect.expand(1.0), side * 0.3, window());
+    ui.painter().add(source_logo::ring(source, rect, window()));
     source_logo::paint(ui, source, rect);
 }

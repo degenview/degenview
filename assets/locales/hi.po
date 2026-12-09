@@ -298,6 +298,12 @@ msgid "A copy kept in the drawing: later changes to the chart do not move it."
 msgstr "ड्रॉइंग में रखी गई एक कॉपी: चार्ट में बाद के बदलावों से यह नहीं बदलती।"
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid ""
+"A day is a UTC date: this exchange trades from 09:00 to 17:30 in Central "
+"European time."
+msgstr "एक दिन एक UTC तारीख है: यह एक्सचेंज मध्य यूरोपीय समय में 09:00 से 17:30 तक कारोबार करता है।"
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid "A day is a UTC date: this market trades round the clock."
 msgstr "एक दिन यानी एक UTC तारीख: इस मार्केट में चौबीसों घंटे ट्रेडिंग होती है।"
 
@@ -12249,6 +12255,10 @@ msgstr "पॉइंट 3"
 msgid "Point of control"
 msgstr "पॉइंट ऑफ़ कंट्रोल"
 
+#: src/ui/drawing/properties/forecast_pages.rs
+msgid "Point of control line style"
+msgstr "पॉइंट ऑफ़ कंट्रोल लाइन का स्टाइल"
+
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Point on the 1x1 angle"
 msgstr "1x1 कोण पर पॉइंट"
@@ -18296,6 +18306,10 @@ msgid "US stocks and ETFs"
 msgstr "अमेरिकी स्टॉक और ETF"
 
 #: src/model/session_stats/mod.rs
+msgid "Exchange days"
+msgstr "एक्सचेंज के दिन"
+
+#: src/model/session_stats/mod.rs
 msgid "UTC days"
 msgstr "UTC दिन"
 
@@ -18704,6 +18718,10 @@ msgstr "वैल्यू रेंज"
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Value area high and low"
 msgstr "वैल्यू एरिया हाई और लो"
+
+#: src/ui/drawing/properties/forecast_pages.rs
+msgid "Value area line style"
+msgstr "वैल्यू एरिया लाइनों का स्टाइल"
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Value area lines"
@@ -23099,6 +23117,21 @@ msgstr "स्क्रिप्ट कितने इतिहास पर �
 msgid "loading older bars…"
 msgstr "पुराने बार लोड हो रहे हैं…"
 
+msgid "Rising volume"
+msgstr "बढ़ता वॉल्यूम"
+
+msgid "Falling volume"
+msgstr "घटता वॉल्यूम"
+
+msgid "Invert scale"
+msgstr "स्केल उलटें"
+
+msgid "Prices grow downward instead of upward."
+msgstr "कीमतें ऊपर की बजाय नीचे की ओर बढ़ती हैं।"
+
+msgid "Colors a bar's volume by its close against the previous close, not against its own open."
+msgstr "बार के वॉल्यूम को उसके अपने ओपन की बजाय पिछले क्लोज़ से उसके क्लोज़ की तुलना के आधार पर रंगता है।"
+
 #: src/ui/settings/appearance.rs
 msgid "Daily change"
 msgstr "दैनिक बदलाव"
@@ -23110,3 +23143,11 @@ msgstr "पिछले क्लोज़ से"
 #: src/ui/settings/appearance.rs
 msgid "What a crypto or forex market's change is measured from. TradingView measures it since the previous daily close: 00:00 UTC for crypto, 17:00 New York for forex."
 msgstr "क्रिप्टो या फ़ॉरेक्स मार्केट का बदलाव किस आधार से मापा जाए। TradingView इसे पिछले दैनिक क्लोज़ से मापता है: क्रिप्टो में 00:00 UTC से, फ़ॉरेक्स में न्यूयॉर्क के 17:00 से।"
+
+#: src/model/mcp/mod.rs
+msgid "Search markets, read quotes and company data"
+msgstr "मार्केट खोजें, कोट और कंपनी का डेटा पढ़ें"
+
+#: src/model/mcp/mod.rs
+msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
+msgstr "डेटा प्रदाताओं में सिंबल खोजें, किसी मार्केट का आख़िरी भाव, 24 घंटे का बदलाव और वॉल्यूम पढ़ें, और किसी अमेरिकी स्टॉक की कंपनी का डेटा पढ़ें: वित्तीय विवरण, अर्निंग, डिविडेंड और SEC फ़ाइलिंग।"

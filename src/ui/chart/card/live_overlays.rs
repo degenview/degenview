@@ -29,7 +29,7 @@ pub(super) struct LiveOverlays<'a> {
     pub paper: (Vec<PaperOverlayAction>, Option<MarkerMenu>),
     pub live: Vec<crate::ui::broker::chart_trading::BrokerOverlayAction>,
     pub navigation: Option<buttons::NavAction>,
-    pub scale_mode: Option<PriceScaleMode>,
+    pub scale_pick: Option<ScalePick>,
     pub session: Option<SessionMode>,
     pub overlay_action: Option<indicator_action::Action>,
     pub on_overlay_card: bool,
@@ -256,12 +256,13 @@ impl Overlays for LiveOverlays<'_> {
             }
             let state = scale_menu::ScaleButton {
                 mode: scale.mode,
+                inverted: scale.inverted,
                 logarithmic_drawn: scale.logarithmic,
             };
-            if let Some(mode) =
+            if let Some(pick) =
                 scale_menu::show(self.ui, scale_menu::id(self.chart_id), cell, &state)
             {
-                self.scale_mode = Some(mode);
+                self.scale_pick = Some(pick);
             }
         }
     }

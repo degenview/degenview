@@ -320,6 +320,12 @@ msgid "A copy kept in the drawing: later changes to the chart do not move it."
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid ""
+"A day is a UTC date: this exchange trades from 09:00 to 17:30 in Central "
+"European time."
+msgstr ""
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid "A day is a UTC date: this market trades round the clock."
 msgstr ""
 
@@ -3877,6 +3883,7 @@ msgstr ""
 msgid "Color"
 msgstr ""
 
+#: src/ui/chart/settings/indicators.rs
 #: src/ui/chart/settings/style.rs
 msgid "Color based on previous close"
 msgstr ""
@@ -3893,6 +3900,12 @@ msgstr ""
 #: src/ui/drawing/properties/forecast_pages.rs
 #: src/ui/drawing/properties/levels.rs
 msgid "Colors"
+msgstr ""
+
+#: src/ui/chart/settings/indicators.rs
+msgid ""
+"Colors a bar's volume by its close against the previous close, not against its"
+" own open."
 msgstr ""
 
 #: src/model/editor_theme/roles.rs
@@ -6788,6 +6801,10 @@ msgstr ""
 msgid "Exchange"
 msgstr ""
 
+#: src/model/session_stats/mod.rs
+msgid "Exchange days"
+msgstr ""
+
 #: src/service/portfolio/quotes.rs
 msgid "Exchange rate from {from} to {to} is unavailable."
 msgstr ""
@@ -6965,6 +6982,10 @@ msgstr ""
 
 #: src/ui/chart/settings/style.rs
 msgid "Falling columns."
+msgstr ""
+
+#: src/ui/chart/settings/indicators.rs
+msgid "Falling volume"
 msgstr ""
 
 #: src/model/alert/draft/mod.rs
@@ -7486,10 +7507,12 @@ msgstr ""
 msgid "Follows the app"
 msgstr ""
 
+#: src/ui/chart/settings/indicators.rs
 #: src/ui/chart/settings/style.rs
 msgid "Follows the bearish colour until set."
 msgstr ""
 
+#: src/ui/chart/settings/indicators.rs
 #: src/ui/chart/settings/style.rs
 msgid "Follows the bullish colour until set."
 msgstr ""
@@ -8865,6 +8888,12 @@ msgstr ""
 
 #: src/ui/fundamentals/labels.rs
 msgid "Inventory"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+#: src/ui/chart/scale_menu.rs
+#: src/ui/chart/settings/appearance.rs
+msgid "Invert scale"
 msgstr ""
 
 #: src/pine_studio/drawer/intro.rs
@@ -13200,6 +13229,10 @@ msgstr ""
 msgid "Point of control"
 msgstr ""
 
+#: src/ui/drawing/properties/forecast_pages.rs
+msgid "Point of control line style"
+msgstr ""
+
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Point on the 1x1 angle"
 msgstr ""
@@ -13597,6 +13630,10 @@ msgid_plural ""
 "leaves them out before then. DegenView tries again later."
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Prices grow downward instead of upward."
+msgstr ""
 
 #: src/ui/portfolio/empty.rs
 msgid "Prices stream in for every asset you hold."
@@ -15055,6 +15092,10 @@ msgstr ""
 msgid "Rising columns."
 msgstr ""
 
+#: src/ui/chart/settings/indicators.rs
+msgid "Rising volume"
+msgstr ""
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Risk"
 msgstr ""
@@ -15580,6 +15621,10 @@ msgstr ""
 msgid "Search markets (e.g. Bitcoin, Fed, election)"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Search markets, read quotes and company data"
+msgstr ""
+
 #: src/model/editor_theme/roles.rs
 msgid "Search matches"
 msgstr ""
@@ -15602,6 +15647,13 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Search symbol…"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid ""
+"Search the data providers for symbols, read the last price, 24-hour change and"
+" volume of a market, and read a US stock's company data: financial statements,"
+" earnings, dividends and SEC filings."
 msgstr ""
 
 #: src/ui/chart/symbol_picker/mod.rs
@@ -20160,6 +20212,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Value area high and low"
+msgstr ""
+
+#: src/ui/drawing/properties/forecast_pages.rs
+msgid "Value area line style"
 msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs

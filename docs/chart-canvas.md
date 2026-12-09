@@ -287,6 +287,13 @@ The built-in indicators (volume, EMA, Bollinger, trend flips) are drawn inside t
 panes, so they have no pane buttons. RSI is not one of them: it is the bundled Pine indicator `rsi`,
 in a pane like MACD (see [Indicator catalog](indicator-picker.md)).
 
+The volume bars follow the candles' bullish and bearish colours until Settings ▸ Indicators gives
+them their own (`IndicatorConfig::volume_up` / `volume_down`, `None` = follow, painted at
+`VOLUME_FOLLOW_ALPHA` when following). "Color based on previous close" (`volume_by_previous_close`)
+colours a bar by its close against the previous bar's close, not against its own open, as the
+candles' switch of the same name does. TradingView's volume has the same two colours and the
+same switch; it is not compared bar by bar.
+
 ## The colour picker
 
 Every swatch (`kit::color_well`) opens `ui/kit/color_picker/mod.rs`, one picker drawn with the painter in

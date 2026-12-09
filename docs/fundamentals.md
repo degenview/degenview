@@ -22,6 +22,7 @@ For US stocks:
 | `host/fundamentals/` | `FundamentalsHost`, shared by every window: `view` asks for a security and returns what is known now |
 | `model/chart/events/` | Which bar an event belongs to, and how close markers share a place. Pure |
 | `workspace/events.rs` | Hands each stock chart's card its actions and company every frame, asking only for what the chart marks |
+| `mcp/fundamentals/` | `degenview_get_fundamentals`: the same figures for an MCP client, asked through `FundamentalsHost::ask` and read with `peek` (no window to repaint), a `markets.read` tool ([MCP](agent-guides/mcp.md)) |
 | `ui/settings/sec_edgar.rs` | The SEC contact page |
 | `ui/chart/card/events.rs` | The markers: placed and painted with the frame; hover, click and the dashed date line on the live chart only |
 | `ui/fundamentals/event_popover.rs` | What a marker says |
@@ -103,7 +104,8 @@ seasonals, technicals, analyst ratings, bonds and options.
 ## Rules
 
 - **Asking is the only trigger.** A view calls `FundamentalsHost::view` each frame it shows
-  something. Nothing is scheduled, so a hidden tab downloads nothing.
+  something. Nothing is scheduled, so a hidden tab downloads nothing. An MCP client asking
+  for company data is the one other trigger (`FundamentalsHost::ask`, on that call only).
 - **Only Alpaca markets are securities** (`host::fundamentals::security`). Never match another
   source's symbol to a company.
 - **Markers never touch prices or the scale.** Alpaca's candles are already

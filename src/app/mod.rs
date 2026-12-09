@@ -452,6 +452,9 @@ impl DegenViewApp {
             .unwrap_or_default();
         let fundamentals =
             crate::host::fundamentals::FundamentalsHost::start(&creation.egui_ctx, &sec_contact);
+        if let Some(fundamentals) = &fundamentals {
+            mcp.attach_fundamentals(fundamentals);
+        }
         Self {
             tabs,
             store,

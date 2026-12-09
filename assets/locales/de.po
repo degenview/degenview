@@ -519,6 +519,12 @@ msgid "A copy kept in the drawing: later changes to the chart do not move it."
 msgstr "Eine in der Zeichnung gespeicherte Kopie: Spätere Änderungen am Chart verschieben sie nicht."
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid ""
+"A day is a UTC date: this exchange trades from 09:00 to 17:30 in Central "
+"European time."
+msgstr "Ein Tag ist ein UTC-Datum: Diese Börse handelt von 09:00 bis 17:30 Uhr mitteleuropäischer Zeit."
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid "A day is a UTC date: this market trades round the clock."
 msgstr "Ein Tag ist ein UTC-Datum: Dieser Markt handelt rund um die Uhr."
 
@@ -11422,6 +11428,10 @@ msgstr "Punkt 3"
 msgid "Point of control"
 msgstr "Point of Control"
 
+#: src/ui/drawing/properties/forecast_pages.rs
+msgid "Point of control line style"
+msgstr "Linienstil des Point of Control"
+
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Point on the 1x1 angle"
 msgstr "Punkt auf dem 1x1-Winkel"
@@ -16992,6 +17002,10 @@ msgid "US stock symbol or company name (e.g. AAPL)"
 msgstr "US-Aktiensymbol oder Firmenname (z. B. AAPL)"
 
 #: src/model/session_stats/mod.rs
+msgid "Exchange days"
+msgstr "Börsentage"
+
+#: src/model/session_stats/mod.rs
 msgid "UTC days"
 msgstr "UTC-Tage"
 
@@ -17384,6 +17398,10 @@ msgstr "Wertspanne"
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Value area high and low"
 msgstr "Hoch und Tief der Value Area"
+
+#: src/ui/drawing/properties/forecast_pages.rs
+msgid "Value area line style"
+msgstr "Linienstil der Value Area"
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Value area lines"
@@ -23073,6 +23091,21 @@ msgstr "Wie viel Historie das Skript durchläuft"
 msgid "loading older bars…"
 msgstr "ältere Balken werden geladen…"
 
+msgid "Rising volume"
+msgstr "Steigendes Volumen"
+
+msgid "Falling volume"
+msgstr "Fallendes Volumen"
+
+msgid "Invert scale"
+msgstr "Skala umkehren"
+
+msgid "Prices grow downward instead of upward."
+msgstr "Die Preise wachsen nach unten statt nach oben."
+
+msgid "Colors a bar's volume by its close against the previous close, not against its own open."
+msgstr "Färbt das Volumen eines Balkens nach seinem Schlusskurs im Vergleich zum Vorschluss, nicht zu seiner eigenen Eröffnung."
+
 #: src/ui/settings/appearance.rs
 msgid "Daily change"
 msgstr "Tagesänderung"
@@ -23084,3 +23117,11 @@ msgstr "Seit dem vorherigen Schlusskurs"
 #: src/ui/settings/appearance.rs
 msgid "What a crypto or forex market's change is measured from. TradingView measures it since the previous daily close: 00:00 UTC for crypto, 17:00 New York for forex."
 msgstr "Wovon aus die Änderung eines Krypto- oder Devisenmarkts gemessen wird. TradingView misst sie seit dem vorherigen Tagesschlusskurs: 00:00 UTC bei Krypto, 17:00 New York bei Devisen."
+
+#: src/model/mcp/mod.rs
+msgid "Search markets, read quotes and company data"
+msgstr "Märkte suchen, Kurse und Unternehmensdaten lesen"
+
+#: src/model/mcp/mod.rs
+msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
+msgstr "Die Datenanbieter nach Symbolen durchsuchen, letzten Kurs, 24-Stunden-Änderung und Volumen eines Markts lesen und die Unternehmensdaten einer US-Aktie lesen: Abschlüsse, Quartalszahlen, Dividenden und SEC-Meldungen."

@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "new",
+    "rank": 3,
+    "text": {
+      "en": "Volume profiles let you draw the point of control and the value area lines solid, dashed or dotted.",
+      "de": "In Volumenprofilen lassen sich der Point of Control und die Value-Area-Linien durchgezogen, gestrichelt oder gepunktet zeichnen.",
+      "es": "En los perfiles de volumen, el punto de control y las líneas del área de valor pueden dibujarse con línea sólida, discontinua o punteada.",
+      "hi": "वॉल्यूम प्रोफ़ाइल में पॉइंट ऑफ़ कंट्रोल और वैल्यू एरिया लाइनें ठोस, डैश वाली या बिंदीदार बनाई जा सकती हैं।",
+      "ru": "В профилях объёма точку контроля (POC) и линии зоны стоимости можно рисовать сплошной, штриховой или точечной линией.",
+      "zh": "成交量分布中的控制点线和价值区域线可以设为实线、虚线或点线。"
+    }
+  }
+]

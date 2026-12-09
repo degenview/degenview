@@ -558,6 +558,12 @@ msgid "A copy kept in the drawing: later changes to the chart do not move it."
 msgstr "Копия сохранена в рисунке: дальнейшие изменения графика не сдвинут её."
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid ""
+"A day is a UTC date: this exchange trades from 09:00 to 17:30 in Central "
+"European time."
+msgstr "День — это дата UTC: эта биржа торгует с 09:00 до 17:30 по центральноевропейскому времени."
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid "A day is a UTC date: this market trades round the clock."
 msgstr "День определяется по дате UTC: этот рынок торгуется круглосуточно."
 
@@ -12226,6 +12232,10 @@ msgstr "Точка 3"
 msgid "Point of control"
 msgstr "Точка контроля (POC)"
 
+#: src/ui/drawing/properties/forecast_pages.rs
+msgid "Point of control line style"
+msgstr "Стиль линии точки контроля (POC)"
+
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Point on the 1x1 angle"
 msgstr "Точка на угле 1x1"
@@ -18277,6 +18287,10 @@ msgid "US stock symbol or company name (e.g. AAPL)"
 msgstr "Тикер акции США или название компании (напр., AAPL)"
 
 #: src/model/session_stats/mod.rs
+msgid "Exchange days"
+msgstr "Биржевые дни"
+
+#: src/model/session_stats/mod.rs
 msgid "UTC days"
 msgstr "Дни UTC"
 
@@ -18685,6 +18699,10 @@ msgstr "Диапазон стоимости"
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Value area high and low"
 msgstr "Максимум и минимум зоны стоимости"
+
+#: src/ui/drawing/properties/forecast_pages.rs
+msgid "Value area line style"
+msgstr "Стиль линий зоны стоимости"
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Value area lines"
@@ -24748,6 +24766,21 @@ msgstr "Сколько истории обрабатывает скрипт"
 msgid "loading older bars…"
 msgstr "загрузка более ранних баров…"
 
+msgid "Rising volume"
+msgstr "Растущий объём"
+
+msgid "Falling volume"
+msgstr "Падающий объём"
+
+msgid "Invert scale"
+msgstr "Перевернуть шкалу"
+
+msgid "Prices grow downward instead of upward."
+msgstr "Цены растут вниз, а не вверх."
+
+msgid "Colors a bar's volume by its close against the previous close, not against its own open."
+msgstr "Красит объём бара по его закрытию относительно предыдущего закрытия, а не относительно его собственного открытия."
+
 #: src/ui/settings/appearance.rs
 msgid "Daily change"
 msgstr "Дневное изменение"
@@ -24759,3 +24792,11 @@ msgstr "С предыдущего закрытия"
 #: src/ui/settings/appearance.rs
 msgid "What a crypto or forex market's change is measured from. TradingView measures it since the previous daily close: 00:00 UTC for crypto, 17:00 New York for forex."
 msgstr "От чего отсчитывается изменение криптовалютного или валютного рынка. TradingView считает его с предыдущего дневного закрытия: для криптовалют с 00:00 UTC, для форекса с 17:00 по Нью-Йорку."
+
+#: src/model/mcp/mod.rs
+msgid "Search markets, read quotes and company data"
+msgstr "Поиск рынков, чтение котировок и данных компаний"
+
+#: src/model/mcp/mod.rs
+msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
+msgstr "Искать символы у поставщиков данных, читать последнюю цену, изменение за 24 часа и объём рынка, а также данные компании американской акции: отчётность, финансовые результаты, дивиденды и документы SEC."

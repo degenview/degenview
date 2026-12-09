@@ -17,7 +17,15 @@ pub fn asset_from_search_result(result: &SearchResult) -> PortfolioAsset {
     let quote = result
         .quote
         .clone()
-        .or_else(|| label.rsplit_once('/').map(|(_, quote)| quote.to_owned()));
+        .or_else(|| label.rsplit_once('/').map(|(_, quote)| quote.to_owned()))
+        // A share carries no quote: it is priced in its listing's currency (a Paris fund in euros),
+        // not in dollars.
+        .or_else(|| {
+            result
+                .source
+                .is_stock(&result.full_symbol)
+                .then(|| result.source.price_currency(&result.full_symbol))
+        });
     PortfolioAsset {
         key: format!("{}:{}", result.source.display_name(), result.full_symbol),
         symbol: label.clone(),
@@ -161,6 +169,16 @@ mod tests {
                 .collect()
         });
         (asset, calls.into_inner())
+    }
+
+    #[test]
+    fn a_european_fund_is_held_in_its_listings_currency() {
+        let paris = asset_from_search_result(&hit(DataSource::Yahoo, "DCAM.PA", "DCAM.PA"));
+        let zurich = asset_from_search_result(&hit(DataSource::Yahoo, "CHDVD.SW", "CHDVD.SW"));
+        let us = asset_from_search_result(&hit(DataSource::Yahoo, "AAPL", "AAPL"));
+        assert_eq!(paris.quote_currency, PortfolioCurrency::Eur);
+        assert_eq!(zurich.quote_currency, PortfolioCurrency::Chf);
+        assert_eq!(us.quote_currency, PortfolioCurrency::Usd);
     }
 
     #[test]

@@ -162,6 +162,9 @@ Keeps a hostile change out of a signed release; each rule's reason is in `releas
   path without a reason.
 - **Permissions per job.** Default `contents: read`; only `release` gets `contents: write` (plus
   `id-token`, `attestations` for provenance). Checkouts use `persist-credentials: false`.
+  `notify-flatpak` has no repository permissions at all: it holds a GitHub App key (environment
+  `flatpak-notify`) whose token can only run workflows in `degenview/flatpak`
+  ([Flatpak](../flatpak.md#hosted-repo)).
 - **One commit.** `verify` resolves the signed tag to a commit in `main`'s history; later jobs check
   out that hash, not the tag name; `release` checks the tag still names it.
 - **Signing material last.** macOS compiles the dependency graph (`Build macOS release binaries`) and
@@ -199,7 +202,8 @@ Keeps a hostile change out of a signed release; each rule's reason is in `releas
   too, so bumping a pin right after a publish fails to resolve; that update, or an urgent security
   fix, runs with `CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow`.
 - **Repository settings** (not settable by workflows): a `release` environment with the signing
-  secrets, deploying only from `v*` tags; a ruleset blocking creating/moving `v*` tags except by the
+  secrets, deploying only from `v*` tags; a `flatpak-notify` environment, also `v*` tags only, with the
+  Flatpak GitHub App's id and private key (App installed on `degenview/flatpak` only, `Actions: write`); a ruleset blocking creating/moving `v*` tags except by the
   maintainer; required status checks on `main`; "Require actions to be pinned to a full-length commit
   SHA". Public side: `SECURITY.md`.
 
