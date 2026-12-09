@@ -763,7 +763,8 @@ impl ChartCard {
         // The tags of the lines at a price or a time sit on the axes, which the drawings'
         // clipped painter cannot reach.
         if main_visible {
-            let time_text = |time_ms| time_tag::text(time_ms, self.timeframe, grid);
+            let format = moment_format::active();
+            let time_text = |time_ms| time_tag::text(time_ms, self.timeframe, grid, format);
             layer.paint_tags(&main_painter, rect, plot, &projection, style, &time_text);
         }
         // The bar under the crosshair, or else the last one: what the values line and the legend

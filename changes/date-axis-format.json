@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "You can pick how charts write dates and times: TradingView's date formats, the weekday, and a 12-hour clock.",
+      "de": "Du kannst wählen, wie Charts Datum und Uhrzeit schreiben: die Datumsformate von TradingView, den Wochentag und eine 12-Stunden-Uhr.",
+      "es": "Puedes elegir cómo escriben los gráficos las fechas y las horas: los formatos de fecha de TradingView, el día de la semana y un reloj de 12 horas.",
+      "hi": "आप चुन सकते हैं कि चार्ट तिथि और समय कैसे लिखें: TradingView के तिथि प्रारूप, सप्ताह का दिन और 12 घंटे की घड़ी।",
+      "ru": "Можно выбрать, как графики пишут даты и время: форматы дат TradingView, день недели и 12-часовой формат.",
+      "zh": "你可以选择图表显示日期和时间的方式：TradingView 的日期格式、星期和 12 小时制。"
+    }
+  }
+]

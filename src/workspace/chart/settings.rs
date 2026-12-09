@@ -82,6 +82,11 @@ impl ChartWorkspace {
             Some(ChartSettingsAction::SetScaleInverted(on)) => {
                 self.set_scale_inverted(chart_id, on);
             }
+            Some(ChartSettingsAction::SetMomentFormat(format)) => {
+                // Applied in memory even when the save fails, like the time zone.
+                crate::model::chart::moment_format::set_active(format);
+                let _ = degenview_market_core::lock::lock(&self.store).set_moment_format(format);
+            }
             Some(ChartSettingsAction::Overlay(command)) => {
                 self.apply_overlay_command(chart_id, command);
             }

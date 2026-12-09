@@ -39,10 +39,22 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
   `degenview_chart_core`, [Chart canvas](../chart-canvas.md#grid-lines)); bold labels are the
   the same face drawn twice `price_text::faux_bold_offset` (one device pixel) apart (Inter ships regular only); `ui::chart::price_text`
   paints the subscript count.
-- The time-axis tag (crosshair, locked time line, point pick, drawings' time lines) is
-  `ui::chart::time_tag` and reads as TradingView's: `Fri 04 Dec '26   21:56`, with seconds below a
-  minute, the date alone from a day up. The date is `i18n::datetime::axis_date`. Other screens keep
-  `format::timestamp`.
+- A bar's time on a chart is written by one function, `ui::chart::time_tag`: the time-axis tag
+  (crosshair, locked time line, point pick, drawings' time lines), the values tooltip, the bar
+  readouts, the Logs range and the scroll-to-bar marker. By default it reads as TradingView's:
+  `Fri 04 Dec '26   21:56`, with seconds below a minute, the date alone from a day up.
+- How it writes them is one `MomentFormat` for the whole app, not per chart, as in TradingView
+  (which keeps `date_format`, `date_format_with_weekday` and `time_hours_format` with the account).
+  Chart Settings ▸ Appearance ▸ Time axis edits it; `model::chart::moment_format::active` reads it;
+  the store keeps it in `chart.dateTime` (local to this computer, like the time zone).
+  - `DateFormat`: the 18 presets of TradingView's date menu, in its order. Every language writes a
+    preset the same way and translates only the names. A user who picked none gets the language's
+    default (`04 Dec '26`; Chinese `2026-12-04`).
+  - The short weekday before the date is its own switch.
+  - `TimeFormat`: 24-hour (`21:56`) or 12-hour (`9:56 PM`). The clock marks along the axis use it
+    too; the date marks stay short.
+- Other screens (the table view, tabs outside the chart) keep `format::timestamp` and a 24-hour
+  clock.
 - `axis_decimals` (0–12) and `axis_small_prices` stay chart-local across template application.
 
 ## The header over the plot

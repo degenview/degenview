@@ -11669,6 +11669,62 @@ msgstr "Entrega de alertas de precio"
 msgid "Price axis"
 msgstr "Eje de precios"
 
+#: src/ui/chart/settings/appearance.rs
+msgid "Day of week on labels"
+msgstr "Día de la semana en las etiquetas"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Writes the day of the week before the date."
+msgstr "Escribe el día de la semana antes de la fecha."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "The order and the separators of a date."
+msgstr "El orden y los separadores de una fecha."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Time axis"
+msgstr "Eje de tiempo"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Date format"
+msgstr "Formato de fecha"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "How every chart writes dates and times, on the crosshair, the time tags and the time axis."
+msgstr "Cómo escriben las fechas y las horas todos los gráficos: en la cruz, las etiquetas de tiempo y el eje de tiempo."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "The same date and time, written the way the charts will show them."
+msgstr "La misma fecha y hora, escritas como las mostrarán los gráficos."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Time format"
+msgstr "Formato de hora"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Hours from 00 to 23."
+msgstr "Horas de 00 a 23."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Hours from 1 to 12, with AM or PM."
+msgstr "Horas de 1 a 12, con a. m. o p. m."
+
+#: src/model/chart/time_format.rs
+msgid "24-hour"
+msgstr "24 horas"
+
+#: src/model/chart/time_format.rs
+msgid "12-hour"
+msgstr "12 horas"
+
+#: src/model/chart/time_format.rs
+msgid "{clock} AM"
+msgstr "{clock} a. m."
+
+#: src/model/chart/time_format.rs
+msgid "{clock} PM"
+msgstr "{clock} p. m."
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Price change"
 msgstr "Variación de precio"
@@ -21077,11 +21133,6 @@ msgstr "A"
 msgctxt "readout label"
 msgid "Vol"
 msgstr "Vol"
-
-#: src/ui/chart/card/crosshair.rs
-msgctxt "readout label"
-msgid "to"
-msgstr "a"
 
 #: src/ui/chart/card/crosshair.rs
 msgctxt "readout label: close"

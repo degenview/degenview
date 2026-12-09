@@ -83,7 +83,8 @@ opacity. Every row writes straight into the chart, which repaints at once.
     hour boundary it crossed (30, 31 for a multiple of 3, 32 for a multiple of 6) or minute boundary
     (20, 21 for a multiple of 5, 22 for :30). A label says `HH:MM` (with seconds under a minute), a
     day of the month, a month name (`ui::chart::card::time_axis` takes it from `i18n::datetime`) or
-    a year; **never a weekday**, and a daily, weekly or monthly chart has no `HH:MM`. Labels are
+    a year; **never a weekday**, and a daily, weekly or monthly chart has no `HH:MM`. The app's date
+    format does not change these marks; its time format changes the clock marks. Labels are
     picked from the heaviest level down: a lighter mark is kept only if it touches no mark already
     kept (padding 5/14 of the font, at least 50/14 wide), and a level that loses more than its share
     of marks is dropped with everything lighter (so zoomed out you read months, then years, never an
