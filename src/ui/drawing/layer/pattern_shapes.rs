@@ -230,10 +230,16 @@ fn cycle_shape(
     proj: &Projection,
     anchors: &[Pos2],
 ) -> Option<Screen> {
-    let (pa, pb) = (anchors[0], anchors[1]);
+    let pa = anchors[0];
+    // A time cycle stands on one baseline, at its first anchor's price, whatever price its
+    // second anchor was left at (a drawing from before that was fixed may have one).
+    let pb = match kind {
+        CycleKind::TimeCycles => pos2(anchors[1].x, pa.y),
+        _ => anchors[1],
+    };
     let plot = proj.plot;
     let mut screen = Screen::empty();
-    screen.handles = vertex_handles(anchors);
+    screen.handles = vertex_handles(&[pa, pb]);
 
     // The cycle is counted in bars: the distance between the anchors in the bar index, which the
     // screen's x is linear in, so a period in bars is a constant width in pixels.
@@ -269,9 +275,8 @@ fn cycle_shape(
         }
         CycleKind::TimeCycles => {
             if let Some(period) = period.filter(|_| span >= MIN_ARC_WIDTH) {
-                // Over the baseline at the first anchor's price, or under it when the second
-                // anchor is below the first.
-                let up = pb.y <= pa.y;
+                // Always over the baseline, at the first anchor's price, as TradingView draws
+                // them upright or inverted.
                 let reach = period.abs();
                 if let Some(found) =
                     pattern::cycle::positions(first, period, lo - reach, hi + reach)
@@ -283,7 +288,7 @@ fn cycle_shape(
                             (left + right) / 2.0,
                             pa.y,
                             (right - left).abs() / 2.0,
-                            up,
+                            true,
                             plot.left() - 1.0,
                             plot.right() + 1.0,
                         );
