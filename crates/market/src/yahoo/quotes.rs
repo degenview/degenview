@@ -48,9 +48,8 @@ impl QuoteSource for Yahoo {
 
 /// `{"quoteResponse":{"result":[{"symbol","regularMarketPrice","regularMarketPreviousClose",…}]}}`,
 /// keyed by the symbol as Yahoo writes it, in capitals.
-/// A symbol that is neither a listed index, future or currency pair nor a US stock or ETF priced in
-/// dollars (`VOD.L` is a London share priced in pence) is left out of the prices and named among the
-/// ones refused.
+/// A symbol that is neither a listed index, future or currency pair nor a supported US stock or
+/// ETF is left out of the prices and named among the ones refused.
 fn parse(
     body: &str,
     now_ms: i64,
@@ -209,6 +208,17 @@ mod tests {
         assert_eq!(rut.price, 2778.7);
         assert_eq!(rut.volume_24h, None);
         assert_eq!(rut.extended, None);
+    }
+
+    #[test]
+    fn a_foreign_etf_quote_is_kept_without_us_extended_hours() {
+        let body = r#"{"quoteResponse":{"result":[{"symbol":"DCAM.PA","exchange":"PAR",
+        "quoteType":"ETF","currency":"EUR","regularMarketPrice":12.34,
+        "regularMarketPreviousClose":12.2,"regularMarketVolume":3000,"regularMarketTime":1794603600}]}}"#;
+        let (quotes, rejected) = parse(body, SHUT).expect("quotes");
+        assert!(rejected.is_empty());
+        assert_eq!(quotes["DCAM.PA"].price, 12.34);
+        assert_eq!(quotes["DCAM.PA"].extended, None);
     }
 
     #[test]

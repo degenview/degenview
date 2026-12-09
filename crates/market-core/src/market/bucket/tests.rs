@@ -1793,3 +1793,18 @@ fn an_extended_hour_is_the_providers_own() {
         Some(Timeframe::MINUTE_30)
     );
 }
+
+#[test]
+fn weekday_utc_grid_skips_weekends_without_applying_us_market_hours() {
+    let friday = days_from_civil(2026, 12, 4) * DAY_MS;
+    let saturday = days_from_civil(2026, 12, 5) * DAY_MS;
+    let monday = days_from_civil(2026, 12, 7) * DAY_MS;
+    assert!(Grid::WeekdayUtc.is_traded(Timeframe::DAY_1, friday));
+    assert!(!Grid::WeekdayUtc.is_traded(Timeframe::DAY_1, saturday));
+    assert!(Grid::WeekdayUtc.is_traded(Timeframe::DAY_1, monday));
+    assert!(Grid::WeekdayUtc.is_traded(Timeframe::HOUR_1, monday + 2 * HOUR_MS));
+    assert_eq!(
+        Grid::WeekdayUtc.following_end_ms(Timeframe::DAY_1, friday),
+        monday + DAY_MS
+    );
+}
