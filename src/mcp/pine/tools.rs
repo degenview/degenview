@@ -251,7 +251,9 @@ impl DegenViewMcp {
         Parameters(params): Parameters<GetPineScriptParams>,
     ) -> Result<Json<PineScriptSource>, CallToolResult> {
         let id = clean_script_id(&params.script_id)?;
-        let version = params.version.map_or(Version::Saved, McpScriptVersion::version);
+        let version = params
+            .version
+            .map_or(Version::Saved, McpScriptVersion::version);
         self.pine_job(&client, Permission::PineScriptsRead, move |store| {
             pine::get_script(store, &id, version)
         })

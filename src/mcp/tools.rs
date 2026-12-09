@@ -367,7 +367,7 @@ impl DegenViewMcp {
         client: Option<&ClientIdentity>,
     ) -> Result<CallToolResponse, Stop> {
         // Fail closed: a tool with no permission mapping is never run, however its name got
-        // routed. (It is also hidden from `tools/list`.) A new tool must be added to
+        // routed. (It is not listed either.) A new tool must be added to
         // `required_permission`; `every_routed_tool_has_exactly_one_permission` enforces it.
         let Some(permission) = required_permission(&request.name) else {
             return Err(Stop::UnknownTool(request.name.to_string()));
@@ -375,7 +375,10 @@ impl DegenViewMcp {
         let allowed = client.is_some_and(|client| self.shared.allows(&client.id, permission));
         if !allowed {
             return Ok(failure(&McpError::PermissionDenied(format!(
-                "This credential lacks the {} permission",
+                "This credential lacks the “{}” permission ({}). In DegenView open Settings, \
+                 MCP Server, then this client, and turn it on; it applies to the next call, \
+                 without reconnecting.",
+                permission.title(),
                 permission.id()
             )))
             .into());
@@ -452,10 +455,28 @@ fn with_standard_formats(mut tool: Tool) -> Tool {
     tool
 }
 
+/// Says which permission a tool needs: in its description (always true, so safe for a client that
+/// keeps the list) and in `_meta.degenview` with whether this credential held it when the list was
+/// read (which may be out of date, so a client must not skip a call because of it).
+fn with_permission(mut tool: Tool, permission: Permission, granted: bool) -> Tool {
+    let needs = format!("Needs the “{}” permission.", permission.title());
+    tool.description = Some(match tool.description.take() {
+        Some(text) => format!("{text} {needs}").into(),
+        None => needs.into(),
+    });
+    let mut meta = tool.meta.take().unwrap_or_default();
+    meta.0.insert(
+        "degenview".to_owned(),
+        json!({"permission": permission.id(), "granted": granted}),
+    );
+    tool.meta = Some(meta);
+    tool
+}
+
 #[tool_handler(
     router = self.tool_router,
     name = "DegenView",
-    instructions = "Inspect and change DegenView, a market dashboard, within what this credential is allowed. Charts: list workspaces first, then list or add charts and built-in indicators by workspace_id; read candles and indicator values (RSI, EMA, Bollinger, trend flips), add or remove built-in indicators, change a workspace's timeframe and a chart's type, control a workspace's replay, take a picture of a chart, remove charts, and add, edit or delete drawings. Pine scripts: list, read, compile and edit scripts (an edit is a draft until saved, and every edit needs the revision you last read), and apply a saved script to a chart. Price alerts: list, create, edit, pause and delete. Markets: search the providers for symbols, read quotes, and read candles of any market. Watchlists: list and read them (optionally with quotes), create, edit and delete. Paper trading (simulated money): read accounts, positions, orders, fills and closed trades; place, change and cancel orders and close positions with their own permissions. Some changes wait for the user's approval in DegenView: deleting alerts, charts, drawings, watchlists or script instances, saving over a script, and paper orders, changes and closes. Such a call answers CONFIRMATION_REQUIRED (with a confirmation_id and what it would do) and changes nothing; ask the user to approve it, then repeat the exact same call. CONFIRMATION_DENIED means the user said no: do not repeat it unless they ask. Only the tools this credential may use are listed."
+    instructions = "Inspect and change DegenView, a market dashboard, within what this credential is allowed. Charts: list workspaces first, then list or add charts and built-in indicators by workspace_id; read candles and indicator values (RSI, EMA, Bollinger, trend flips), add or remove built-in indicators, change a workspace's timeframe and a chart's type, control a workspace's replay, take a picture of a chart, remove charts, and add, edit or delete drawings. Pine scripts: list, read, compile and edit scripts (an edit is a draft until saved, and every edit needs the revision you last read), and apply a saved script to a chart. Price alerts: list, create, edit, pause and delete. Markets: search the providers for symbols, read quotes, and read candles of any market. Watchlists: list and read them (optionally with quotes), create, edit and delete. Paper trading (simulated money): read accounts, positions, orders, fills and closed trades; place, change and cancel orders and close positions with their own permissions. Some changes wait for the user's approval in DegenView: deleting alerts, charts, drawings, watchlists or script instances, saving over a script, and paper orders, changes and closes. Such a call answers CONFIRMATION_REQUIRED (with a confirmation_id and what it would do) and changes nothing; ask the user to approve it, then repeat the exact same call. CONFIRMATION_DENIED means the user said no: do not repeat it unless they ask. Every tool is listed; a call the credential may not make answers PERMISSION_DENIED and names the permission to turn on in DegenView's Settings, which applies to the next call."
 )]
 impl ServerHandler for DegenViewMcp {
     async fn call_tool(
@@ -499,19 +520,30 @@ impl ServerHandler for DegenViewMcp {
         _request: Option<PaginatedRequestParams>,
         context: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, ErrorData> {
-        let client = identity(&context);
-        let tools = self
-            .tool_router
-            .list_all()
-            .into_iter()
-            .filter(|tool| {
-                client.is_some_and(|client| {
-                    required_permission(&tool.name)
-                        .is_some_and(|permission| self.shared.allows(&client.id, permission))
-                })
+        // Every tool is listed, whatever this credential may do. A client reads the list once (some
+        // keep one session for days) while the user changes permissions in Settings at any time,
+        // and a stateless server cannot tell it to look again: a list filtered by permission would
+        // leave a client that connected before a grant without the tool it was just given. The
+        // call is what is authorized, fresh each time (`run_tool`), so a tool the credential may
+        // not use is listed and refused with the permission to turn on. Only a caller that is not
+        // a known credential gets nothing.
+        let tools = identity(&context)
+            .map(|client| {
+                self.tool_router
+                    .list_all()
+                    .into_iter()
+                    .filter_map(|tool| {
+                        let permission = required_permission(&tool.name)?;
+                        let granted = self.shared.allows(&client.id, permission);
+                        Some(with_permission(
+                            with_standard_formats(tool),
+                            permission,
+                            granted,
+                        ))
+                    })
+                    .collect()
             })
-            .map(with_standard_formats)
-            .collect();
+            .unwrap_or_default();
         Ok(ListToolsResult {
             result_type: Some(ResultType::COMPLETE),
             tools,

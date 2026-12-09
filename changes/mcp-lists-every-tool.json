@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "AI apps connected through the MCP server now see every tool right away after you change their permissions, without reconnecting, and a refused call says which permission to turn on.",
+      "de": "KI-Apps, die über den MCP-Server verbunden sind, sehen nach einer Änderung ihrer Berechtigungen sofort alle Werkzeuge, ohne neu zu verbinden, und ein abgelehnter Aufruf nennt die Berechtigung, die einzuschalten ist.",
+      "es": "Las apps de IA conectadas mediante el servidor MCP ven todas las herramientas al instante cuando cambias sus permisos, sin volver a conectarse, y una llamada rechazada indica qué permiso activar.",
+      "ru": "ИИ-приложения, подключённые через MCP-сервер, сразу видят все инструменты после изменения их разрешений, без повторного подключения, а отклонённый вызов сообщает, какое разрешение нужно включить.",
+      "zh": "通过 MCP 服务器连接的 AI 应用在你更改其权限后会立即看到所有工具，无需重新连接；被拒绝的调用会说明需要开启哪项权限。",
+      "hi": "MCP सर्वर से जुड़े AI ऐप अब अनुमतियाँ बदलते ही सभी टूल तुरंत देख पाते हैं, दोबारा जुड़ने की ज़रूरत नहीं, और अस्वीकृत कॉल बताती है कि कौन-सी अनुमति चालू करनी है।"
+    }
+  }
+]

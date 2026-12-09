@@ -1328,13 +1328,19 @@ fn call(url: &str, token: &str, name: &str, arguments: Value) -> Value {
     reply.json()["result"].clone()
 }
 
-fn tool_names(url: &str, token: &str) -> Vec<String> {
+/// Every tool `tools/list` returns for this token, as the client receives them.
+fn listed_tools(url: &str, token: &str) -> Vec<Value> {
     let reply = rpc(url, Some(token), "tools/list", json!({}));
     assert_eq!(reply.status, 200, "{}", reply.body);
-    let mut names: Vec<String> = reply.json()["result"]["tools"]
-        .as_array()
-        .unwrap()
+    reply.json()["result"]["tools"].as_array().unwrap().clone()
+}
+
+/// The names of the listed tools this credential may call now (`_meta.degenview.granted`), sorted.
+/// The list itself holds every tool; see `every_tool_is_listed_and_a_grant_applies_to_the_next_call`.
+fn tool_names(url: &str, token: &str) -> Vec<String> {
+    let mut names: Vec<String> = listed_tools(url, token)
         .iter()
+        .filter(|tool| tool["_meta"]["degenview"]["granted"] == json!(true))
         .map(|tool| tool["name"].as_str().unwrap().to_owned())
         .collect();
     names.sort();
@@ -1701,7 +1707,7 @@ fn permissions_are_enforced_on_every_call_not_just_discovery() {
     );
     assert!(tool_names(&url, "none-tok").is_empty());
 
-    // Guessing the name of a hidden tool is denied, and nothing runs.
+    // A tool the credential may not use is listed but denied, and nothing runs.
     let add = json!({"workspace_id": "1", "source": "binance", "symbol": "BTCUSDT"});
     let denied = call(&url, "read-tok", "degenview_add_chart", add.clone());
     assert_eq!(error_code(&denied), "PERMISSION_DENIED");
@@ -1747,6 +1753,60 @@ fn permissions_are_enforced_on_every_call_not_just_discovery() {
             "degenview_list_workspaces"
         ]
     );
+}
+
+#[test]
+fn every_tool_is_listed_and_a_grant_applies_to_the_next_call() {
+    // A client may read the list once and keep it for days, while the user changes its permissions
+    // in Settings: the list must not depend on them, and the call must see the change at once.
+    let harness = Harness::start(&[("c1", "tok", READ)]);
+    let url = harness.url();
+    let add = json!({"workspace_id": "1", "source": "binance", "symbol": "BTCUSDT"});
+
+    let listed = listed_tools(&url, "tok");
+    let find = |name: &str| listed.iter().find(|tool| tool["name"] == name).cloned();
+    let add_chart =
+        find("degenview_add_chart").expect("a tool the credential may not use is listed");
+    assert!(listed.len() > tool_names(&url, "tok").len());
+    assert_eq!(add_chart["_meta"]["degenview"]["granted"], json!(false));
+    assert_eq!(
+        add_chart["_meta"]["degenview"]["permission"],
+        json!(Permission::ChartsCreate.id())
+    );
+    let description = add_chart["description"].as_str().unwrap();
+    assert!(
+        description.ends_with(&format!(
+            "Needs the “{}” permission.",
+            Permission::ChartsCreate.title()
+        )),
+        "{description}"
+    );
+    // The read tools carry the same sentence; a granted one says so in `_meta` only.
+    assert_eq!(
+        find("degenview_list_charts").unwrap()["_meta"]["degenview"]["granted"],
+        json!(true)
+    );
+
+    // Refused, and the message says what to turn on.
+    let denied = call(&url, "tok", "degenview_add_chart", add.clone());
+    assert_eq!(error_code(&denied), "PERMISSION_DENIED");
+    let message = denied["structuredContent"]["message"].as_str().unwrap();
+    assert!(
+        message.contains(Permission::ChartsCreate.title()),
+        "{message}"
+    );
+    assert!(message.contains(Permission::ChartsCreate.id()), "{message}");
+    assert!(message.contains("Settings"), "{message}");
+    assert!(harness.added.lock().unwrap().is_empty());
+
+    // The user grants it: the same call, from the same list, now runs.
+    harness
+        .shared
+        .replace(vec![client("c1", "tok", BOTH)], harness.shared.global());
+    let done = call(&url, "tok", "degenview_add_chart", add);
+    assert_ne!(done["isError"], json!(true), "{done}");
+    assert_eq!(harness.added.lock().unwrap().len(), 1);
+    assert!(tool_names(&url, "tok").contains(&"degenview_add_chart".to_owned()));
 }
 
 #[test]
