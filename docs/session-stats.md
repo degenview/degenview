@@ -67,6 +67,9 @@ condition about the gap or the previous day leaves out a day that has no previou
   when it overlaps 09:30–16:00 (13:00 on a half day) on a weekday
   (`pine::time::trading_session::MarketSessions`, with `pine::time::timezone` for daylight saving).
   A daily bar is its UTC date, which is the date of its 04:00/05:00 UTC stamp.
+- **A European ETF** (Yahoo Finance, `MarketHours::ExchangeDays`): the UTC date, which holds its
+  exchange's whole session (09:00–17:30 Central European time). Its hourly bars are cut on UTC, not
+  on the session, so a day's first bar can hold only the open.
 - **Everything else**: the UTC date.
 - A previous day more than five calendar days earlier is a hole in the data, so nothing is compared
   with it.

@@ -527,6 +527,8 @@ fn a_yahoo_future_or_currency_pair_keeps_trading_days_where_its_stocks_keep_the_
         ("^GSPC", MarketHours::UsStock),
         ("GC=F", MarketHours::TradingDay),
         ("EURUSD=X", MarketHours::TradingDay),
+        ("DCAM.PA", MarketHours::ExchangeDays),
+        ("CHDVD.SW", MarketHours::ExchangeDays),
     ] {
         assert_eq!(
             MarketHours::for_market(DataSource::Yahoo, symbol),

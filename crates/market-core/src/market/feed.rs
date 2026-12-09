@@ -9,7 +9,9 @@
 //! ([`SessionMode`]) takes all of its bars from SIP, which has the exchanges' night too. The
 //! off-exchange night (Blue Ocean) is a feed of its own, which the 24 hour session adds.
 
+use crate::market::bucket::Grid;
 use crate::market::session::{self, SessionMode};
+use crate::market::yahoo_listing;
 use crate::{DataSource, Timeframe};
 use std::time::Duration;
 
@@ -93,6 +95,11 @@ impl DataSource {
     /// them spends the account's requests on the same answer.
     pub fn bars_are_settled(self, symbol: &str, shown: SessionMode, now_ms: i64) -> bool {
         let grid = self.session_grid(symbol, shown);
+        if grid == Grid::WeekdayUtc {
+            // A European fund: the exchange's hours, not New York's.
+            return !(yahoo_listing::is_open(symbol, now_ms)
+                || yahoo_listing::is_open(symbol, now_ms - SETTLING_MS));
+        }
         if !grid.is_us_session() {
             return false;
         }
@@ -208,6 +215,29 @@ mod tests {
         assert!(settled("2026-11-28T17:00:00Z"));
         // The clocks differ in summer: 09:30 New York is 13:30 UTC.
         assert!(!settled("2026-07-06T13:30:00Z"));
+    }
+
+    #[test]
+    fn a_european_funds_bars_are_settled_outside_its_exchange_hours() {
+        let settled = |text: &str| {
+            DataSource::Yahoo.bars_are_settled(
+                "DCAM.PA",
+                SessionMode::Regular,
+                parse_iso8601(text).unwrap(),
+            )
+        };
+        // Monday 30 November 2026: 09:00 to 17:30 Central European time is 08:00 to 16:30 UTC.
+        assert!(settled("2026-11-30T07:59:59Z"));
+        assert!(!settled("2026-11-30T08:00:00Z"));
+        assert!(
+            !settled("2026-11-30T16:49:59Z"),
+            "late data is still coming"
+        );
+        assert!(settled("2026-11-30T16:50:00Z"));
+        // A Saturday, at what would be midsession.
+        assert!(settled("2026-11-28T12:00:00Z"));
+        // Summer time: the session is an hour earlier in UTC.
+        assert!(!settled("2026-07-06T07:00:00Z"));
     }
 
     #[test]

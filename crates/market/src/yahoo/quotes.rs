@@ -48,9 +48,8 @@ impl QuoteSource for Yahoo {
 
 /// `{"quoteResponse":{"result":[{"symbol","regularMarketPrice","regularMarketPreviousClose",…}]}}`,
 /// keyed by the symbol as Yahoo writes it, in capitals.
-/// A symbol that is neither a listed index, future or currency pair nor a US stock or ETF priced in
-/// dollars (`VOD.L` is a London share priced in pence) is left out of the prices and named among the
-/// ones refused.
+/// A symbol that is neither a listed index, future or currency pair nor a supported US stock or
+/// ETF is left out of the prices and named among the ones refused.
 fn parse(
     body: &str,
     now_ms: i64,
@@ -93,10 +92,11 @@ fn parse(
                 volume_24h: volume,
                 volume_kind: volume.map(|_| volume_kind(symbol)),
                 timestamp_ms: seconds(entry.get("regularMarketTime")),
-                // Only a stock has a pre and post market.
-                extended: (DataSource::Yahoo.is_stock(symbol) && !session::is_trading(now_ms))
-                    .then(|| extended_quote(symbol, entry, price))
-                    .flatten(),
+                // Only a stock on the New York session has a pre and post market.
+                extended: (DataSource::Yahoo.has_extended_hours(symbol)
+                    && !session::is_trading(now_ms))
+                .then(|| extended_quote(symbol, entry, price))
+                .flatten(),
                 market_closed: false,
                 trade_time_unknown: false,
             },
@@ -209,6 +209,28 @@ mod tests {
         assert_eq!(rut.price, 2778.7);
         assert_eq!(rut.volume_24h, None);
         assert_eq!(rut.extended, None);
+    }
+
+    #[test]
+    fn a_foreign_etf_quote_is_kept_without_us_extended_hours() {
+        let body = r#"{"quoteResponse":{"result":[{"symbol":"DCAM.PA","exchange":"PAR",
+        "quoteType":"ETF","currency":"EUR","regularMarketPrice":12.34,
+        "regularMarketPreviousClose":12.2,"regularMarketVolume":3000,"regularMarketTime":1794603600}]}}"#;
+        let (quotes, rejected) = parse(body, SHUT).expect("quotes");
+        assert!(rejected.is_empty());
+        assert_eq!(quotes["DCAM.PA"].price, 12.34);
+        assert_eq!(quotes["DCAM.PA"].extended, None);
+    }
+
+    #[test]
+    fn a_foreign_etfs_post_market_fields_are_not_read_on_the_us_clock() {
+        // 1794603600 is 16:00 New York on 2026-11-13; 1794607200 an hour later, a US post market.
+        let body = r#"{"quoteResponse":{"result":[{"symbol":"DCAM.PA","exchange":"PAR",
+        "quoteType":"ETF","currency":"EUR","regularMarketPrice":12.34,
+        "regularMarketPreviousClose":12.2,"regularMarketTime":1794603600,
+        "postMarketPrice":12.5,"postMarketTime":1794607200}]}}"#;
+        let (quotes, _) = parse(body, SHUT).expect("quotes");
+        assert_eq!(quotes["DCAM.PA"].extended, None);
     }
 
     #[test]

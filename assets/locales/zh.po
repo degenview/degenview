@@ -516,6 +516,12 @@ msgid "A copy kept in the drawing: later changes to the chart do not move it."
 msgstr "绘图内保存的一份副本：之后图表的变化不会影响它。"
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid ""
+"A day is a UTC date: this exchange trades from 09:00 to 17:30 in Central "
+"European time."
+msgstr "一天即一个 UTC 日期：该交易所在中欧时间 09:00 至 17:30 交易。"
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid "A day is a UTC date: this market trades round the clock."
 msgstr "一天按 UTC 日期计算：该市场全天候交易。"
 
@@ -16999,6 +17005,10 @@ msgstr "美股常规交易时段"
 #: src/ui/portfolio/asset_picker.rs
 msgid "US stock symbol or company name (e.g. AAPL)"
 msgstr "美股代码或公司名称（例如 AAPL）"
+
+#: src/model/session_stats/mod.rs
+msgid "Exchange days"
+msgstr "交易所交易日"
 
 #: src/model/session_stats/mod.rs
 msgid "UTC days"

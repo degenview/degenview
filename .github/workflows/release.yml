@@ -589,3 +589,38 @@ jobs:
           done
           echo "::error::${RELEASE_TAG} did not verify as an immutable, attested release."
           exit 1
+
+  # Tells the hosted Flatpak repo (docs/flatpak.md, "Hosted repo") that a release exists, so it
+  # publishes within minutes instead of at its next scheduled run (GitHub skips scheduled runs). It
+  # only asks `degenview/flatpak` to run its own `Publish` workflow: that workflow chooses the
+  # releases and verifies every bundle itself, so nothing here is trusted by it. The token is a
+  # GitHub App installation token that can only run workflows in that one repository, and it is
+  # held by its own environment, not by `release`, so the signing secrets never meet it.
+  # Best effort: the release is published and immutable by now, and the repo's schedule catches up
+  # if this fails (an expired key, an outage), so a failure here must not mark the release failed.
+  notify-flatpak:
+    name: Tell the Flatpak repo
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    continue-on-error: true
+    # Restricted to `v*` tags, like `release`; holds the App's id (variable `FLATPAK_NOTIFY_APP_ID`)
+    # and private key (secret `FLATPAK_NOTIFY_APP_KEY`).
+    environment: flatpak-notify
+    permissions: {}
+    steps:
+      # First-party action, used here only to turn the App key into a short-lived token. It runs in
+      # this job alone, which holds nothing but that key.
+      - id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.FLATPAK_NOTIFY_APP_ID }}
+          private-key: ${{ secrets.FLATPAK_NOTIFY_APP_KEY }}
+          owner: degenview
+          repositories: flatpak
+          permission-actions: write
+
+      - name: Run the Flatpak repo's Publish workflow
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: gh workflow run publish.yml --repo degenview/flatpak --ref main

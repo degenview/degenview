@@ -85,7 +85,7 @@ impl Tab {
                 Self::Appearance,
                 Self::Canvas,
             ]
-        } else if source.is_stock(symbol) {
+        } else if source.is_us_stock(symbol) {
             &Self::ALL
         } else {
             &[

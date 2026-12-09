@@ -558,6 +558,12 @@ msgid "A copy kept in the drawing: later changes to the chart do not move it."
 msgstr "Копия сохранена в рисунке: дальнейшие изменения графика не сдвинут её."
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid ""
+"A day is a UTC date: this exchange trades from 09:00 to 17:30 in Central "
+"European time."
+msgstr "День — это дата UTC: эта биржа торгует с 09:00 до 17:30 по центральноевропейскому времени."
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid "A day is a UTC date: this market trades round the clock."
 msgstr "День определяется по дате UTC: этот рынок торгуется круглосуточно."
 
@@ -18335,6 +18341,10 @@ msgstr "Основные часы торгов США"
 #: src/ui/portfolio/asset_picker.rs
 msgid "US stock symbol or company name (e.g. AAPL)"
 msgstr "Тикер акции США или название компании (напр., AAPL)"
+
+#: src/model/session_stats/mod.rs
+msgid "Exchange days"
+msgstr "Биржевые дни"
 
 #: src/model/session_stats/mod.rs
 msgid "UTC days"
