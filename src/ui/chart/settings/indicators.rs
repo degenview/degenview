@@ -1,7 +1,7 @@
 //! The Indicators page: the built-in indicators and their settings.
 
 use super::ChartSettingsContext;
-use super::style::{color_row, switch_row};
+use super::style::{color_control, switch_row};
 use crate::i18n::tr;
 use crate::model::{
     BOLLINGER_MULTIPLIER, BOLLINGER_PERIOD, EMA_PERIODS, SUPERTREND_MULTIPLIER, SUPERTREND_PERIOD,
@@ -11,6 +11,10 @@ use crate::ui::icons::Icon;
 use crate::ui::kit;
 use crate::ui::settings::card;
 use eframe::egui::Ui;
+
+/// What the Volume Bars card keeps for its controls: the switch and two colour wells, each with
+/// a Reset beside it once a colour is picked.
+const VOLUME_CONTROLS: f32 = 270.0;
 
 pub(super) fn indicators_page(ui: &mut Ui, c: &mut ChartSettingsContext) {
     card::section_title(
@@ -37,30 +41,38 @@ pub(super) fn indicators_page(ui: &mut Ui, c: &mut ChartSettingsContext) {
                 market = source.display_name()
             )
         };
-        card::card(ui, Icon::BarChart, tr!("Volume Bars"), Some(&hint), |ui| {
-            // Left visible rather than hidden: a greyed-out switch with a reason reads better
-            // than a setting that silently does nothing.
-            card::switch_enabled(ui, &mut config.show_volume, has_volume);
-        });
+        let [br, bg, bb] = appearance.bullish;
+        let [er, eg, eb] = appearance.bearish;
+        // The switch is the rightmost control and the two colours sit beside it, rising first.
+        // They follow the candles' colours until one is picked, so they only show for a market
+        // that has volume to colour.
+        card::card_reserving(
+            ui,
+            Icon::BarChart,
+            tr!("Volume Bars"),
+            Some(&hint),
+            VOLUME_CONTROLS,
+            |ui| {
+                // Left visible rather than hidden: a greyed-out switch with a reason reads better
+                // than a setting that silently does nothing.
+                card::switch_enabled(ui, &mut config.show_volume, has_volume);
+                if has_volume {
+                    color_control(
+                        ui,
+                        tr!("Falling volume"),
+                        &mut config.volume_down,
+                        [er, eg, eb, VOLUME_FOLLOW_ALPHA],
+                    );
+                    color_control(
+                        ui,
+                        tr!("Rising volume"),
+                        &mut config.volume_up,
+                        [br, bg, bb, VOLUME_FOLLOW_ALPHA],
+                    );
+                }
+            },
+        );
         if has_volume {
-            let [br, bg, bb] = appearance.bullish;
-            let [er, eg, eb] = appearance.bearish;
-            color_row(
-                ui,
-                Icon::ArrowUpRight,
-                tr!("Rising volume"),
-                Some(tr!("Follows the bullish colour until set.")),
-                &mut config.volume_up,
-                [br, bg, bb, VOLUME_FOLLOW_ALPHA],
-            );
-            color_row(
-                ui,
-                Icon::ArrowDownRight,
-                tr!("Falling volume"),
-                Some(tr!("Follows the bearish colour until set.")),
-                &mut config.volume_down,
-                [er, eg, eb, VOLUME_FOLLOW_ALPHA],
-            );
             switch_row(
                 ui,
                 Icon::BarChart,
