@@ -745,6 +745,39 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   - A day on these grids is the session's, not the UTC date (`Grid::dated_ms`): a 24 hour day
     begins with its night. Pine's periods, `ta.vwap` and event markers count it so, and a release
     is marked on the pre, post or night bar it happened in.
+- **Daily change of a crypto or forex market** is the exchange's or broker's rolling 24 hours
+  (`ChangeBasis::Rolling24h`) unless Settings ▸ Appearance ▸ Watchlist says
+  `DailyChange::PreviousClose`, TradingView's measure: the change since the previous daily close, on
+  the market's own day (`DailyChange::day_grid`). The engine keeps the source's own figures in `known`
+  and the book gets them re-based (`Engine::measured`, `WatchlistQuote::since_previous_close`, basis
+  `PreviousClose`), so a switch needs no new request for prices. The reference is looked up through
+  `QuoteProvider::day_reference` (`service::glance_klines`, so Tiingo's kept candles are read, never
+  downloaded). The coordinator claims a few markets a round (`Engine::claim_references`,
+  `Config::reference_lookups_per_round`; a claim lapses after two minutes) and reads each on its source's
+  own lane (`work_queue::submit_for`, `engine::look_up_reference`), never in the polling round: a slow
+  candle endpoint holds back no price, tick or repaint.
+  - **Crypto exchanges and `CRYPTOCAP`** (`Grid::Utc`): the previous UTC day's close from the two
+    newest daily candles, or the day's own open when none precedes it.
+  - **Oanda and Tiingo** (`Grid::Forex`): the close of the 1h candle that ends at the rollover, 17:00
+    New York (`daily_change::close_before_rollover`). Not their daily candles: Oanda's are cut at UTC
+    midnight. Monday, and the weekend, are measured against Friday's last hour and Thursday's. It is
+    only taken once the candles reach past the rollover (a candle that opens at or after it): an
+    archive an hour behind, or an hour folded from its first half alone, would give 16:00's or
+    16:30's price, which would stand for the whole day, so there is no reference yet and the look-up
+    is asked again after `Config::reference_retry_ms`.
+  It is kept for one day of the market's grid (`day_of`); at the turn (`Engine::turn_days`, each
+  planning round) every quote of the source is shown again against the source's figure until today's
+  reference arrives, never yesterday's, with or without a new price. A market that has not traded today, or
+  whose look-up failed, is asked again after `Config::reference_retry_ms`. Not reached: stocks (already
+  from the previous close), Biquote, CoinGecko, DexScreener and the prediction markets (TradingView has
+  no day for them). Checked against TradingView on 2026-12-09: `BINANCE:BTCUSDT` +1.88% is the price
+  against the previous close, 47,328.08, the 1d candle's close (the exchange's rolling 24 hours said
+  +1.43%); `OANDA:EURUSD` +0.00234 on 1.08875 implies a previous close of 1.08641, the close of the
+  hour ending 17:00 New York (22:00 UTC) in Biquote's hourly candles, 1.086415 (Biquote's own daily
+  candle, 1.086525, is cut at UTC midnight); `CRYPTOCAP:BTC.D` +1.41% against 55.84, the app's UTC
+  daily close 55.82. Oanda and Tiingo not run live (no credentials here). The setting is the
+  `watchlist.dailyChange` key, local to a Mac, and the quote loop reads it through
+  `daily_change::active()` like the chart time zone.
 - **A US stock differs from TradingView in these ways** (as of 2026-11-25; `Grid::UsEquities`, probe A8 in
   `report-dont-commit/verify/README.md`, TradingView `NASDAQ:AAPL` on its default regular trading hours,
   `RTH` in its status bar):

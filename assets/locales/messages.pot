@@ -5114,6 +5114,10 @@ msgstr ""
 msgid "Daily candles"
 msgstr ""
 
+#: src/ui/settings/appearance.rs
+msgid "Daily change"
+msgstr ""
+
 #: src/ui/theme/mod.rs
 msgid "Dark"
 msgstr ""
@@ -9210,6 +9214,7 @@ msgid "Last 12 months, per share"
 msgstr ""
 
 #: src/model/mcp/activity.rs
+#: src/model/watchlist/daily_change.rs
 msgid "Last 24 hours"
 msgstr ""
 
@@ -16437,6 +16442,10 @@ msgstr ""
 msgid "Simulation"
 msgstr ""
 
+#: src/model/watchlist/daily_change.rs
+msgid "Since the previous close"
+msgstr ""
+
 #: src/ui/setup/words.rs
 msgid "Since you last went through setup, DegenView added these."
 msgstr ""
@@ -20465,6 +20474,7 @@ msgstr ""
 msgid "Watching the market."
 msgstr ""
 
+#: src/ui/settings/appearance.rs
 #: src/workspace/watchlist.rs
 msgid "Watchlist"
 msgstr ""
@@ -20625,6 +20635,13 @@ msgstr ""
 msgid ""
 "What a chart tab shows. The layout name and the price follow the tab's focused"
 " chart."
+msgstr ""
+
+#: src/ui/settings/appearance.rs
+msgid ""
+"What a crypto or forex market's change is measured from. TradingView measures "
+"it since the previous daily close: 00:00 UTC for crypto, 17:00 New York for "
+"forex."
 msgstr ""
 
 #: src/platform.rs

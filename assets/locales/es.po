@@ -23009,3 +23009,15 @@ msgstr "Cuánto historial recorre el script"
 
 msgid "loading older bars…"
 msgstr "cargando barras anteriores…"
+
+#: src/ui/settings/appearance.rs
+msgid "Daily change"
+msgstr "Variación diaria"
+
+#: src/model/watchlist/daily_change.rs
+msgid "Since the previous close"
+msgstr "Desde el cierre anterior"
+
+#: src/ui/settings/appearance.rs
+msgid "What a crypto or forex market's change is measured from. TradingView measures it since the previous daily close: 00:00 UTC for crypto, 17:00 New York for forex."
+msgstr "Desde qué momento se mide la variación de un mercado cripto o de divisas. TradingView la mide desde el cierre diario anterior: las 00:00 UTC en cripto y las 17:00 de Nueva York en divisas."

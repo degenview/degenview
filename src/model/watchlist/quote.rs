@@ -151,6 +151,23 @@ impl WatchlistQuote {
         }
     }
 
+    /// The same quote with its change measured from `previous`, the previous daily close,
+    /// instead of the rolling 24 hours the exchange or broker gives.
+    pub fn since_previous_close(&self, previous: f64) -> Self {
+        if !(previous.is_finite() && previous > 0.0) {
+            return self.clone();
+        }
+        let Some(last) = self.last.filter(|last| last.is_finite()) else {
+            return self.clone();
+        };
+        Self {
+            change: Some(last - previous),
+            change_percent: Some((last / previous - 1.0) * 100.0),
+            change_basis: Some(ChangeBasis::PreviousClose),
+            ..self.clone()
+        }
+    }
+
     pub fn unsupported(note: Option<String>) -> Self {
         Self {
             freshness: Freshness::Unsupported,

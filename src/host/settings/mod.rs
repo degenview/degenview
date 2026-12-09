@@ -332,6 +332,11 @@ impl SettingsHost {
                     crate::model::timezone::set_active_timezone(tz);
                     let _ = store.set_chart_timezone(tz);
                 }
+                SettingsAction::SetDailyChange(choice) => {
+                    // Applied in memory even when the save fails, like the time zone.
+                    crate::model::watchlist::daily_change::set_active(choice);
+                    let _ = store.set_daily_change(choice);
+                }
                 SettingsAction::Restart => out.push(SettingsHostAction::Restart),
                 SettingsAction::UpdateNotifications(settings) => {
                     out.push(SettingsHostAction::UpdateNotifications(settings));
