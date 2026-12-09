@@ -12557,7 +12557,7 @@ msgstr "घंटे 00 से 23 तक।"
 
 #: src/ui/chart/settings/appearance.rs
 msgid "Hours from 1 to 12, with AM or PM."
-msgstr "घंटे 1 से 12 तक, AM या PM के साथ।"
+msgstr "घंटे 1 से 12 तक, पूर्वाह्न या अपराह्न के साथ।"
 
 #: src/model/chart/time_format.rs
 msgid "24-hour"
