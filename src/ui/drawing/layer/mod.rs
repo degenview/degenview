@@ -1137,12 +1137,15 @@ impl DrawingLayer {
             return;
         }
         if frame.tool == Tool::Cursor {
-            if modifiers.shift {
-                return;
-            }
             let Some(hit) = self.hit_test(frame, press, proj, true) else {
                 return;
             };
+            // Shift builds a selection and starts a measurement, so a drawing outside the
+            // selection is no target. One inside it drags with Shift down, held to a line's
+            // angle or the body's axis, as on TradingView.
+            if modifiers.shift && !frame.is_selected(hit.id) {
+                return;
+            }
             // Pressing a drawing outside the selection selects it alone; inside, the selection
             // moves together.
             let selection = if frame.is_selected(hit.id) {

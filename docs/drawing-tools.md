@@ -378,15 +378,19 @@ a channel's width point is free (`baseline` hands `held` the first anchor only w
 placed). The held end goes through `keep_channel_width` like any other edit.
 
 Shift and a drag of a drawing's body hold it to the axis the pointer has travelled further
-along, taken afresh every frame (`edit::held_to_axis`).
+along, taken afresh every frame (`edit::held_to_axis`). Shift may be down from the press: a
+selected drawing's end or body drags then (`begin_drag`), while a drawing outside the selection
+stays the selection's and the measurement's, so a Shift-drag on it moves nothing.
 
 Measured on TradingView (web, signed in, 2026-12-09, by pointer events with Shift): the trend
 line, info line, ray, extended line, trend angle and the parallel, flat and disjoint channels
 place their second point level under Shift and take it level when an end is dragged; a channel's
 third point is the same with and without Shift; the pitchfork, Schiff and inside pitchfork place
 their points the same with and without Shift; a body drag under Shift moves along the axis of the
-pointer's travel from the press, and one that swings past the diagonal changes axis. **Not
-measured:** Shift on a pitchfork's handles, a regression trend's ends, and arrow and arrow marker.
+pointer's travel from the press, and one that swings past the diagonal changes axis; with
+Shift down at the press a selected drawing drags (an end level, the body along an axis), an
+unselected one neither drags nor is selected, and a Shift-click leaves a selected one selected.
+**Not measured:** Shift on a pitchfork's handles, a regression trend's ends, and arrow and arrow marker.
 
 ## Measuring with Shift
 

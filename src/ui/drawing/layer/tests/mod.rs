@@ -291,17 +291,11 @@ fn shift_drags_a_line_end_level_and_its_body_along_one_axis() {
         rig.settle();
         rig
     };
-    // A press or a drag begun with Shift down belongs to the selection and the measurement, so
-    // Shift goes down once the drag has begun.
+    // Shift is down from the press, as on TradingView, which holds a selected drawing's end or
+    // body this way.
     let shift_drag = |rig: &mut Rig, path: &[Pos2]| {
-        rig.move_to(path[0]);
-        rig.press(path[0]);
-        rig.move_to(path[1]);
         rig.modifiers = Modifiers::SHIFT;
-        for point in &path[2..] {
-            rig.move_to(*point);
-        }
-        rig.release(*path.last().unwrap());
+        rig.drag_path(path);
         rig.modifiers = Modifiers::NONE;
     };
     let mut rig = placed();
@@ -330,6 +324,18 @@ fn shift_drags_a_line_end_level_and_its_body_along_one_axis() {
     assert_eq!(after[0].time_ms, before[0].time_ms);
     assert_eq!(after[1].time_ms, before[1].time_ms);
     assert_ne!(after[0].price, before[0].price);
+    // A drawing outside the selection is not dragged by a Shift press: that is the selection's
+    // and the measurement's.
+    let mut rig = placed();
+    rig.selected.clear();
+    rig.settle();
+    let before = rig.last().anchors().to_vec();
+    let from = rig.body(rig.last().id());
+    shift_drag(
+        &mut rig,
+        &[from, from + vec2(40.0, 10.0), from + vec2(80.0, 110.0)],
+    );
+    assert_eq!(rig.last().anchors(), before);
     // The same drag without Shift moves it across too.
     let mut rig = placed();
     let from = rig.body(rig.last().id());
