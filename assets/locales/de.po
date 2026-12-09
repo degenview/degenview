@@ -23072,3 +23072,18 @@ msgstr "Wie viel Historie das Skript durchläuft"
 
 msgid "loading older bars…"
 msgstr "ältere Balken werden geladen…"
+
+msgid "Rising volume"
+msgstr "Steigendes Volumen"
+
+msgid "Falling volume"
+msgstr "Fallendes Volumen"
+
+msgid "Invert scale"
+msgstr "Skala umkehren"
+
+msgid "Prices grow downward instead of upward."
+msgstr "Die Preise wachsen nach unten statt nach oben."
+
+msgid "Colors a bar's volume by its close against the previous close, not against its own open."
+msgstr "Färbt das Volumen eines Balkens nach seinem Schlusskurs im Vergleich zum Vorschluss, nicht zu seiner eigenen Eröffnung."

@@ -22799,3 +22799,18 @@ msgstr "脚本运行所覆盖的历史长度"
 
 msgid "loading older bars…"
 msgstr "正在加载更早的K线…"
+
+msgid "Rising volume"
+msgstr "上涨成交量"
+
+msgid "Falling volume"
+msgstr "下跌成交量"
+
+msgid "Invert scale"
+msgstr "反转刻度"
+
+msgid "Prices grow downward instead of upward."
+msgstr "价格向下增长而不是向上。"
+
+msgid "Colors a bar's volume by its close against the previous close, not against its own open."
+msgstr "按收盘价相对前收盘价而不是自身开盘价来为K线成交量着色。"

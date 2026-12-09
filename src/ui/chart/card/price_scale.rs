@@ -17,6 +17,9 @@ pub(in crate::ui) struct PriceScale {
     /// Whether this frame is drawn on a logarithmic map: the mode asks for it and the view has
     /// no price a logarithm cannot take ([`chart::price_scale::can_draw_logarithmic`]).
     pub(in crate::ui) logarithmic: bool,
+    /// Whether prices grow downward: `maximum` is at the bottom of the scale and `minimum` at
+    /// its top (TradingView's "Invert scale"). Only [`Self::y`] and [`Self::price`] know it.
+    pub(in crate::ui) inverted: bool,
     pub(in crate::ui) mode: PriceScaleMode,
     /// What Percent and Indexed measure from: the close of the first bar shown.
     pub(in crate::ui) reference: Option<f64>,
@@ -50,6 +53,7 @@ impl PriceScale {
             top,
             height,
             logarithmic: false,
+            inverted: false,
             mode: PriceScaleMode::Regular,
             reference: None,
         }
@@ -153,13 +157,20 @@ impl PriceScale {
         let maximum = self.project(self.maximum);
         let fraction =
             ((self.project(price) - minimum) / (maximum - minimum).max(f64::EPSILON)) as f32;
-        self.top + self.height * (1.0 - fraction)
+        self.top
+            + self.height
+                * if self.inverted {
+                    fraction
+                } else {
+                    1.0 - fraction
+                }
     }
 
     pub(in crate::ui) fn price(&self, y: f32) -> f64 {
         let minimum = self.project(self.minimum);
         let maximum = self.project(self.maximum);
-        let fraction = 1.0 - f64::from((y - self.top) / self.height);
+        let down = f64::from((y - self.top) / self.height);
+        let fraction = if self.inverted { down } else { 1.0 - down };
         let projected = minimum + fraction * (maximum - minimum);
         if self.logarithmic {
             projected.exp()

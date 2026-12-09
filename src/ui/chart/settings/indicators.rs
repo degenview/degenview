@@ -1,9 +1,11 @@
 //! The Indicators page: the built-in indicators and their settings.
 
 use super::ChartSettingsContext;
+use super::style::{color_row, switch_row};
 use crate::i18n::tr;
 use crate::model::{
     BOLLINGER_MULTIPLIER, BOLLINGER_PERIOD, EMA_PERIODS, SUPERTREND_MULTIPLIER, SUPERTREND_PERIOD,
+    VOLUME_FOLLOW_ALPHA,
 };
 use crate::ui::icons::Icon;
 use crate::ui::kit;
@@ -21,6 +23,7 @@ pub(super) fn indicators_page(ui: &mut Ui, c: &mut ChartSettingsContext) {
     ui.spacing_mut().item_spacing.y = 8.0;
     let source = c.source;
     let has_volume = c.card.has_volume(source);
+    let appearance = c.card.appearance();
     let config = &mut *c.indicators;
     // Line sources report one price per timestamp and no turnover at all.
     if !source.is_line_chart() {
@@ -39,6 +42,35 @@ pub(super) fn indicators_page(ui: &mut Ui, c: &mut ChartSettingsContext) {
             // than a setting that silently does nothing.
             card::switch_enabled(ui, &mut config.show_volume, has_volume);
         });
+        if has_volume {
+            let [br, bg, bb] = appearance.bullish;
+            let [er, eg, eb] = appearance.bearish;
+            color_row(
+                ui,
+                Icon::ArrowUpRight,
+                tr!("Rising volume"),
+                Some(tr!("Follows the bullish colour until set.")),
+                &mut config.volume_up,
+                [br, bg, bb, VOLUME_FOLLOW_ALPHA],
+            );
+            color_row(
+                ui,
+                Icon::ArrowDownRight,
+                tr!("Falling volume"),
+                Some(tr!("Follows the bearish colour until set.")),
+                &mut config.volume_down,
+                [er, eg, eb, VOLUME_FOLLOW_ALPHA],
+            );
+            switch_row(
+                ui,
+                Icon::BarChart,
+                tr!("Color based on previous close"),
+                tr!(
+                    "Colors a bar's volume by its close against the previous close, not against its own open."
+                ),
+                &mut config.volume_by_previous_close,
+            );
+        }
     }
     card::card(
         ui,

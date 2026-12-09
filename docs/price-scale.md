@@ -96,6 +96,40 @@ valid for the new map, otherwise the chart autoscales (the precedent set by log 
 drag and the price-axis drag edit `VerticalViewport` as before, in log space only while the frame is
 logarithmic (`Navigation::logarithmic`).
 
+## Inverted scale
+
+Any mode can also be **inverted** (TradingView's "Invert scale", Alt+I): prices grow downward. It is
+not a fifth mode: it is a flag beside the mode (`Chart::scale_inverted`, `ChartCard::set_scale_inverted`),
+so it combines with Regular, Percent, Indexed and Logarithmic, and setting it never touches the mode.
+It is one switch in `PriceScale` (`inverted`): `y()` and `price()` are each other's inverse as ever, so
+the grid, drawings, alerts, orders, the crosshair and every click on the plot follow without a branch of
+their own. What the map cannot do by itself, the code handles in these places:
+
+* **Margins.** `ChartMargins` are screen distances: the "top" margin stays at the top of the plot, so
+  the view swaps which end of the price range each one pads (`view::view_with`).
+* **Navigation.** A drag's vertical delta is negated (`navigation/mod.rs`), so the chart follows the
+  pointer.
+* **Columns** hang from the top edge (the lowest price's edge); areas still fill to the bottom and a
+  baseline's level is a share of the plot's height, both as TradingView does.
+* **Pine.** `location.abovebar` / `belowbar` markers and labels stay on the same side of the *price*
+  (so they swap sides on the screen); shape glyphs and label text are not mirrored
+  (`PineLayer::inverted`, `off_candle`, `text_under`).
+* **Axis.** Tick labels read in the scale's own order, the corner menu and the price-axis menu carry an
+  "Invert scale" row, and Settings ▸ Appearance has a switch.
+
+`every_chart_type_draws_as_its_own_mirror_image_on_an_inverted_scale` draws each chart type both ways
+and compares what is on the screen (columns, area and baseline excepted, for the reasons above);
+`gallery_of_the_inverted_scale` writes PNGs of every type.
+
+Verified against a live TradingView chart: the Alt+I shortcut and the menu entry, markers
+following the price side, areas still filling to the bottom, columns hanging from the top and a
+baseline's colours and level staying screen-based. **Not compared:** the exact margin behaviour with
+a manual range and the look of every drawing tool (they use the same map).
+
+Saved as `scale_inverted` in the chart's row, written only when set; part of the layout fingerprint
+(`ChartConfig`). An older build drops the key when it re-saves a layout, so the chart opens upright
+there (the same caveat as `scale_mode`).
+
 ## The corner button
 
 A small button sits where the price axis meets the time axis (`ui::chart::scale_menu`): the cell right of

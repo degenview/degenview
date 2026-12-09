@@ -23098,3 +23098,18 @@ msgstr "स्क्रिप्ट कितने इतिहास पर �
 
 msgid "loading older bars…"
 msgstr "पुराने बार लोड हो रहे हैं…"
+
+msgid "Rising volume"
+msgstr "बढ़ता वॉल्यूम"
+
+msgid "Falling volume"
+msgstr "घटता वॉल्यूम"
+
+msgid "Invert scale"
+msgstr "स्केल उलटें"
+
+msgid "Prices grow downward instead of upward."
+msgstr "कीमतें ऊपर की बजाय नीचे की ओर बढ़ती हैं।"
+
+msgid "Colors a bar's volume by its close against the previous close, not against its own open."
+msgstr "बार के वॉल्यूम को उसके अपने ओपन की बजाय पिछले क्लोज़ से उसके क्लोज़ की तुलना के आधार पर रंगता है।"
