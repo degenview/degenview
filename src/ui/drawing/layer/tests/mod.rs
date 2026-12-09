@@ -228,6 +228,115 @@ fn dragging_a_body_uses_the_pointer_position_on_release() {
     assert_eq!(rig.undo_steps, 1);
 }
 
+/// Shift through the real pointer events, as measured on TradingView (2026-12-09): the second
+/// point of a line or a channel goes level and a channel's third is free, while a pitchfork is
+/// placed as it is without Shift.
+#[test]
+fn shift_places_lines_and_channels_level_and_leaves_pitchforks_alone() {
+    let clicks = [pos2(250.0, 200.0), pos2(550.0, 215.0), pos2(400.0, 300.0)];
+    let place = |tool: Tool, shift: [bool; 3]| {
+        let mut rig = Rig::with_tool(tool);
+        for (point, shift) in clicks.iter().zip(shift) {
+            rig.modifiers = if shift {
+                Modifiers::SHIFT
+            } else {
+                Modifiers::NONE
+            };
+            rig.click(*point);
+        }
+        rig.last().anchors().to_vec()
+    };
+    for tool in [
+        Tool::TrendLine,
+        Tool::ParallelChannel,
+        Tool::FlatChannel,
+        Tool::DisjointChannel,
+    ] {
+        let held = place(tool, [false, true, false]);
+        assert_eq!(held[1].price, held[0].price, "{tool:?} level under Shift");
+        let free = place(tool, [false, false, false]);
+        assert_ne!(
+            free[1].price, free[0].price,
+            "{tool:?} is not level without"
+        );
+    }
+    // The width point is the same with or without Shift once the baseline is.
+    let with = place(Tool::ParallelChannel, [false, true, true]);
+    let without = place(Tool::ParallelChannel, [false, true, false]);
+    assert_eq!(with[2], without[2], "a channel's third point is free");
+    for tool in [
+        Tool::Pitchfork,
+        Tool::SchiffPitchfork,
+        Tool::ModifiedSchiffPitchfork,
+        Tool::InsidePitchfork,
+    ] {
+        assert_eq!(
+            place(tool, [false, true, true]),
+            place(tool, [false, false, false]),
+            "{tool:?} is placed as it is under Shift"
+        );
+    }
+}
+
+/// Dragging an end of a placed line under Shift takes it level, and the body moves along the axis
+/// of the pointer's travel, taken again with every move.
+#[test]
+fn shift_drags_a_line_end_level_and_its_body_along_one_axis() {
+    let placed = || {
+        let mut rig = Rig::with_tool(Tool::TrendLine);
+        rig.click(pos2(250.0, 200.0));
+        rig.click(pos2(550.0, 260.0));
+        rig.tool = Tool::Cursor;
+        rig.selected = vec![rig.last().id()];
+        rig.settle();
+        rig
+    };
+    // A press or a drag begun with Shift down belongs to the selection and the measurement, so
+    // Shift goes down once the drag has begun.
+    let shift_drag = |rig: &mut Rig, path: &[Pos2]| {
+        rig.move_to(path[0]);
+        rig.press(path[0]);
+        rig.move_to(path[1]);
+        rig.modifiers = Modifiers::SHIFT;
+        for point in &path[2..] {
+            rig.move_to(*point);
+        }
+        rig.release(*path.last().unwrap());
+        rig.modifiers = Modifiers::NONE;
+    };
+    let mut rig = placed();
+    let before = rig.last().anchors().to_vec();
+    let end = rig.px(before[1]);
+    shift_drag(&mut rig, &[end, pos2(600.0, 265.0), pos2(650.0, 270.0)]);
+    let after = rig.last().anchors().to_vec();
+    assert_eq!(after[0], before[0]);
+    assert_eq!(after[1].price, before[0].price, "the end went level");
+    assert_eq!(rig.undo_steps, 2, "the placing, then one drag");
+
+    // A body drag that goes across, then swings down past the diagonal: down only.
+    let mut rig = placed();
+    let before = rig.last().anchors().to_vec();
+    let from = rig.body(rig.last().id());
+    shift_drag(
+        &mut rig,
+        &[
+            from,
+            from + vec2(40.0, 10.0),
+            from + vec2(70.0, 30.0),
+            from + vec2(80.0, 110.0),
+        ],
+    );
+    let after = rig.last().anchors().to_vec();
+    assert_eq!(after[0].time_ms, before[0].time_ms);
+    assert_eq!(after[1].time_ms, before[1].time_ms);
+    assert_ne!(after[0].price, before[0].price);
+    // The same drag without Shift moves it across too.
+    let mut rig = placed();
+    let from = rig.body(rig.last().id());
+    rig.drag_path(&[from, from + vec2(70.0, 30.0), from + vec2(80.0, 110.0)]);
+    assert_ne!(rig.last().anchors()[0].time_ms, before[0].time_ms);
+}
+
 #[test]
 fn dragging_the_body_moves_every_anchor_and_keeps_the_id() {
     let data = candles();
