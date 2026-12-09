@@ -27,7 +27,7 @@ use crate::mcp::session_stats::tools::GET_SESSION_STATS;
 use crate::mcp::snapshot::GET_CHART_SNAPSHOT;
 use crate::mcp::state::{ClientIdentity, McpShared};
 use crate::model::BuiltIn;
-use crate::model::mcp::{McpAuditOutcome, Permission};
+use crate::model::mcp::{McpAuditOutcome, Missing, Permission};
 use crate::model::pine::bundled;
 use degenview_market_core::DataSource;
 use rmcp::handler::server::common::{AsRequestContext, FromContextPart};
@@ -374,12 +374,11 @@ impl DegenViewMcp {
         };
         let allowed = client.is_some_and(|client| self.shared.allows(&client.id, permission));
         if !allowed {
-            return Ok(failure(&McpError::PermissionDenied(format!(
-                "This credential lacks the “{}” permission ({}). In DegenView open Settings, \
-                 MCP Server, then this client, and turn it on; it applies to the next call, \
-                 without reconnecting.",
-                permission.title(),
-                permission.id()
+            let missing = client
+                .map(|client| self.shared.missing_in(&client.id, permission))
+                .unwrap_or_default();
+            return Ok(failure(&McpError::PermissionDenied(denial_message(
+                permission, missing,
             )))
             .into());
         }
@@ -453,6 +452,36 @@ fn with_standard_formats(mut tool: Tool) -> Tool {
     tool.input_schema = clean(&tool.input_schema);
     tool.output_schema = tool.output_schema.as_ref().map(clean);
     tool
+}
+
+/// What a refused call tells the client (and so the user): the permission and every place in
+/// DegenView's Settings it is missing. Turning on only the client's grant when the cap forbids it
+/// would leave the next call refused again, so each place is named.
+fn denial_message(permission: Permission, missing: Missing) -> String {
+    let mut steps = Vec::new();
+    if missing.client {
+        steps.push("turn it on for this client");
+    }
+    if missing.maximum {
+        steps.push("allow it under Maximum permissions");
+    }
+    if missing.remote_ceiling {
+        steps.push("allow it under Remote ceiling");
+    }
+    let what = format!(
+        "This credential lacks the “{}” permission ({}).",
+        permission.title(),
+        permission.id()
+    );
+    if steps.is_empty() {
+        what
+    } else {
+        format!(
+            "{what} In DegenView open Settings ▸ MCP Server and {}. It applies to the next call, \
+             without reconnecting.",
+            steps.join(", ")
+        )
+    }
 }
 
 /// Says which permission a tool needs: in its description (always true, so safe for a client that

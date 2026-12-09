@@ -1797,12 +1797,27 @@ fn every_tool_is_listed_and_a_grant_applies_to_the_next_call() {
     );
     assert!(message.contains(Permission::ChartsCreate.id()), "{message}");
     assert!(message.contains("Settings"), "{message}");
+    assert!(message.contains("for this client"), "{message}");
+    assert!(!message.contains("Maximum permissions"), "{message}");
     assert!(harness.added.lock().unwrap().is_empty());
 
+    // The client holds it but the global cap does not: the message points at the cap, since turning
+    // on the client again would change nothing.
+    harness.shared.replace(
+        vec![client("c1", "tok", BOTH)],
+        PermissionSet::of([Permission::ChartsRead]),
+    );
+    let capped = call(&url, "tok", "degenview_add_chart", add.clone());
+    assert_eq!(error_code(&capped), "PERMISSION_DENIED");
+    let message = capped["structuredContent"]["message"].as_str().unwrap();
+    assert!(message.contains("Maximum permissions"), "{message}");
+    assert!(!message.contains("for this client"), "{message}");
+
     // The user grants it: the same call, from the same list, now runs.
-    harness
-        .shared
-        .replace(vec![client("c1", "tok", BOTH)], harness.shared.global());
+    harness.shared.replace(
+        vec![client("c1", "tok", BOTH)],
+        PermissionSet::of(Permission::ALL),
+    );
     let done = call(&url, "tok", "degenview_add_chart", add);
     assert_ne!(done["isError"], json!(true), "{done}");
     assert_eq!(harness.added.lock().unwrap().len(), 1);

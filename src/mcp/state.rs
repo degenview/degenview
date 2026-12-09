@@ -9,7 +9,7 @@ use crate::i18n::tr;
 use crate::mcp::audit::AuditQueue;
 use crate::mcp::transport::cancel::CallRegistry;
 use crate::mcp::transport::limits::{RateLimiter, RateLimits};
-use crate::model::mcp::{McpClient, Peer, Permission, PermissionSet};
+use crate::model::mcp::{McpClient, Missing, Peer, Permission, PermissionSet};
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::scripts::ScriptStore;
 use degenview_market::error::ProviderError;
@@ -333,6 +333,18 @@ impl McpShared {
             .iter()
             .find(|client| client.id == client_id)
             .map(|client| client.effective(&config.global, &config.remote_ceiling))
+            .unwrap_or_default()
+    }
+
+    /// Where `permission` is not allowed for `client_id` right now (all false for a revoked client:
+    /// there is nothing to turn on).
+    pub fn missing_in(&self, client_id: &str, permission: Permission) -> Missing {
+        let config = self.read();
+        config
+            .clients
+            .iter()
+            .find(|client| client.id == client_id)
+            .map(|client| client.missing_in(permission, &config.global, &config.remote_ceiling))
             .unwrap_or_default()
     }
 

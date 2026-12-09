@@ -1757,8 +1757,11 @@ unknown one), and the call is what is authorized, fresh each time (`DegenViewMcp
   a list a client keeps) and carries `_meta.degenview = {permission, granted}`. `granted` is true when
   the credential held it when the list was read; it may be out of date, so a client must not skip a
   call because of it.
-- A refused call answers `PERMISSION_DENIED` naming the permission's title and id and where to turn it
-  on (Settings ▸ MCP Server ▸ the client); it applies to the next call, without reconnecting.
+- A refused call answers `PERMISSION_DENIED` naming the permission's title and id and every place in
+  Settings ▸ MCP Server that lacks it (`McpClient::missing_in`, the same intersection as `effective`):
+  the client's own grant, "Maximum permissions", and for a remote-allowed client the remote ceiling. A
+  client that holds the grant under a cap that forbids it is told to change the cap, since turning on
+  the client again would change nothing. It applies to the next call, without reconnecting.
 - `ttlMs: 0` and a private cache scope stay on the list.
 - Tests: `every_tool_is_listed_and_a_grant_applies_to_the_next_call`. The `tool_names` helper in
   `mcp/tests` returns the tools whose `granted` is true, so the per-permission tests still read as
