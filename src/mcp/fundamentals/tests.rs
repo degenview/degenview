@@ -2,8 +2,8 @@ use super::build::{build, metric_name, settled};
 use super::*;
 use crate::mcp::types::{FigureUnit, SectionStatus, UnavailableReason};
 use degenview_fundamentals::{
-    Cik, CompanyFilings, CorporateActions, Dataset, Day, Dividend, Error, Filing, MetricId, Part,
-    Payment, Provider, Slot, Snapshot, Split, testing,
+    Cik, CompanyFilings, CorporateActions, Dataset, Day, Dividend, Error, Filing, MetricId,
+    NoCompany, Part, Payment, Provider, Slot, Snapshot, Split, testing,
 };
 use std::sync::Arc;
 
@@ -324,6 +324,18 @@ fn a_section_that_cannot_be_had_says_why_in_words_the_client_can_act_on() {
         (
             Error::Unauthorized(Provider::Alpaca),
             UnavailableReason::NotAuthorized,
+        ),
+        (
+            Error::NoCompany(NoCompany::NotListed),
+            UnavailableReason::NoSecCompany,
+        ),
+        (
+            Error::NoCompany(NoCompany::NameMismatch),
+            UnavailableReason::SecCompanyMismatch,
+        ),
+        (
+            Error::NoCompany(NoCompany::TickerNotClaimed),
+            UnavailableReason::SecCompanyMismatch,
         ),
         (
             Error::Network {

@@ -100,7 +100,7 @@ wire_words! {
     SectionStatus { Ready, Loading, Unavailable }
     /// Why a section of a company's fundamentals could not be given.
     UnavailableReason {
-        AlpacaKeysMissing, SecContactMissing, NoSecCompany, NotAuthorized, RateLimited, Network,
+        AlpacaKeysMissing, SecContactMissing, NoSecCompany, SecCompanyMismatch, NotAuthorized, RateLimited, Network,
         ProviderError, Unknown
     }
     /// What a company figure is counted in.

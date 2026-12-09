@@ -282,7 +282,7 @@ Delete and saved-source writes require their own grants.
   stock or fund, named as the exchanges name it, so Yahoo's `BRK-B` is `BRK.B`) is `UNSUPPORTED`. `mcp::fundamentals::build`
   turns the snapshot into plain figures with the calls the window makes (`CompanyFacts::table`,
   `latest`, `dividend_summary`, `results`); a section is `ready`, `loading` (ask again) or
-  `unavailable` with a reason (`alpaca_keys_missing`, `sec_contact_missing`, ...) and advice written
+  `unavailable` with a reason (`alpaca_keys_missing`, `sec_contact_missing`, `no_sec_company`, `sec_company_mismatch`, ...) and advice written
   in `build`, never the provider's own error text. A figure not reported is null. Earnings figures
   are the report's own first statement (`model::fundamentals::as_released`, shared with the window).
 - Watchlist reads and writes run on the app thread against the shared `WatchlistStore`, the same

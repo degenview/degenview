@@ -15,8 +15,8 @@ use crate::model::chart::events::new_york;
 use crate::model::fundamentals::as_released;
 use degenview_fundamentals::{
     CashCharacter, CompanyFacts, CompanyFilings, CorporateActions, Day, Dividend, Error, Frequency,
-    Industry, MetricId, MetricUnit, Observation, Part, Payment, Provider, Slot, Snapshot, Split,
-    Statement,
+    Industry, MetricId, MetricUnit, NoCompany, Observation, Part, Payment, Provider, Slot,
+    Snapshot, Split, Statement,
 };
 
 /// The figures the overview gives, in the order the Financials window shows them.
@@ -87,7 +87,10 @@ fn reason_of(error: &Error) -> UnavailableReason {
         Error::MissingCredentials(Provider::Alpaca) => UnavailableReason::AlpacaKeysMissing,
         Error::MissingCredentials(Provider::Sec) => UnavailableReason::Unknown,
         Error::MissingContact => UnavailableReason::SecContactMissing,
-        Error::NoCompany(_) => UnavailableReason::NoSecCompany,
+        Error::NoCompany(NoCompany::NotListed) => UnavailableReason::NoSecCompany,
+        Error::NoCompany(NoCompany::NameMismatch | NoCompany::TickerNotClaimed) => {
+            UnavailableReason::SecCompanyMismatch
+        }
         Error::Unauthorized(_) | Error::Forbidden(_) => UnavailableReason::NotAuthorized,
         Error::RateLimited { .. } => UnavailableReason::RateLimited,
         Error::Network { .. } => UnavailableReason::Network,
@@ -109,6 +112,9 @@ fn advice(reason: UnavailableReason) -> &'static str {
         }
         UnavailableReason::NoSecCompany => {
             "The SEC lists no company for this ticker (a fund share class, or a foreign or delisted security)."
+        }
+        UnavailableReason::SecCompanyMismatch => {
+            "The SEC files this ticker under a company that does not match the stock's name (a renamed company, or a ticker passed on), so nothing is shown rather than another company's data."
         }
         UnavailableReason::NotAuthorized => {
             "The provider did not accept the saved keys, or the plan does not include this data."
