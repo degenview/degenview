@@ -711,10 +711,11 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   with TradingView), and a price is dropped once the next session opens
   (`ExtendedQuote::holds_at`).
 - **Extended price in watchlist rows** (issue #1269). A two-line row with the Last column is taller
-  while its stock has an extended price, and writes the session tag, the price in the market's own
-  format and its move from the regular close under the last price. Compact rows keep to the dot. This
-  is the issue's description of TradingView's phone app, **not seen here**; TradingView's web list
-  view shows only the dot.
+  while its stock has an extended price, and writes it as one more line of the columns: the session
+  tag and price (the market's own format) under Last, the amount under Change, the percent under
+  Change percent. Without either change column the percent follows the price. Compact rows keep to
+  the dot. This follows the issue's description of TradingView's phone app, **not seen here**;
+  TradingView's web list view shows only the dot.
 - **Extended hours column** (TradingView's `Ext`, web watchlist, observed 2026-12-10 in the pre
   market). Off by default, after Volume: the extended price's percent from the regular close, signed
   and coloured, with no price. A market without an extended price has an empty cell, not a dash, and

@@ -358,12 +358,8 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
     let change_under_price =
         row.display.shows_description && !row.display.columns.contains(&WatchlistColumn::Change);
     let (edges, values_left) = column_edges(row.display, rect.right() - TRAILING_INSET);
-    let last_right = edges
-        .iter()
-        .find(|(column, _)| *column == WatchlistColumn::Last)
-        .map(|(_, right)| *right);
     let mut warning = None;
-    for (column, right) in edges {
+    for &(column, right) in &edges {
         let column_width = style::column_width(column);
         let (text, color) = match column {
             WatchlistColumn::Last => {
@@ -510,27 +506,14 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
         );
     }
 
-    if let Some(extended) = below
-        && let Some(right) = last_right
-    {
-        paint_extended_line(
-            ui,
-            &painter,
-            &ExtendedLine {
-                quoted: watchlist::quote::extended_text(&extended, source, format),
-                session: extended.session,
-                // A figure with a column of its own is not said twice.
-                percent: !row
-                    .display
-                    .columns
-                    .contains(&WatchlistColumn::ExtendedHours),
-                alpha,
-            },
-            Rect::from_min_max(
-                Pos2::new(name_left, body.center().y + EXTENDED_LINE_OFFSET),
-                Pos2::new(right, rect.bottom()),
-            ),
-        );
+    if let Some(extended) = below {
+        let line = ExtendedLine {
+            quoted: watchlist::quote::extended_text(&extended, source, format),
+            session: extended.session,
+            top: body.center().y + EXTENDED_LINE_OFFSET,
+            alpha,
+        };
+        paint_extended_line(ui, &painter, &line, &edges);
     }
 
     let hover = match warning {
@@ -593,50 +576,56 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
 struct ExtendedLine {
     quoted: ExtendedText,
     session: ExtendedSession,
-    percent: bool,
+    top: f32,
     alpha: f32,
 }
 
-/// "Pre 348.50 -3.77 -1.07%", ending at `room`'s right edge. The amount gives way when the
-/// line would not fit.
-fn paint_extended_line(ui: &egui::Ui, painter: &egui::Painter, line: &ExtendedLine, room: Rect) {
+/// The extended-hours price as one more line of the columns: the tag and price under Last, the
+/// move under the change columns. Without those, the percent follows the price.
+fn paint_extended_line(
+    ui: &egui::Ui,
+    painter: &egui::Painter,
+    line: &ExtendedLine,
+    edges: &[(WatchlistColumn, f32)],
+) {
     let quoted = &line.quoted;
+    let shows = |wanted| edges.iter().any(|(column, _)| *column == wanted);
     let moved = direction_color(quoted.direction, ui.visuals().weak_text_color());
-    let part = |text: &str, color: Color32| {
-        let color = color.gamma_multiply(line.alpha);
-        let galley = kit::digits(
-            ui,
-            text,
-            size::SUBHEADLINE,
-            kit::REGULAR,
-            color,
-            room.width(),
-        );
-        (galley, color)
-    };
-    let mut parts = vec![
-        part(
-            crate::model::labels::extended_tag(line.session),
-            theme::extended_session(line.session),
-        ),
-        part(&quoted.price, ui.visuals().text_color()),
-        part(&quoted.change, moved),
-    ];
-    if line.percent {
-        parts.push(part(&quoted.percent, moved));
-    }
-    let width = |parts: &[(std::sync::Arc<egui::Galley>, Color32)]| {
-        let gaps = parts.len().saturating_sub(1) as f32 * EXTENDED_PART_GAP;
-        parts.iter().map(|(galley, _)| galley.size().x).sum::<f32>() + gaps
-    };
-    if width(&parts) > room.width() {
-        parts.remove(2);
-    }
-    let mut x = room.right() - width(&parts);
-    for (galley, color) in parts {
-        let advance = galley.size().x + EXTENDED_PART_GAP;
-        painter.galley(Pos2::new(x, room.top()), galley, color);
-        x += advance;
+    // A figure with a column of its own is not said twice.
+    let percent =
+        (!shows(WatchlistColumn::ExtendedHours)).then_some((quoted.percent.as_str(), moved));
+    let no_change_column =
+        !shows(WatchlistColumn::Change) && !shows(WatchlistColumn::ChangePercent);
+    for &(column, right) in edges {
+        let parts = match column {
+            WatchlistColumn::Last => [
+                Some((
+                    crate::model::labels::extended_tag(line.session),
+                    theme::extended_session(line.session),
+                )),
+                Some((quoted.price.as_str(), ui.visuals().text_color())),
+                percent.filter(|_| no_change_column),
+            ],
+            WatchlistColumn::Change => [Some((quoted.change.as_str(), moved)), None, None],
+            WatchlistColumn::ChangePercent => [percent, None, None],
+            _ => continue,
+        };
+        // Right to left, so each column's figures end where its others do.
+        let mut x = right;
+        for (text, color) in parts.into_iter().rev().flatten() {
+            let color = color.gamma_multiply(line.alpha);
+            let galley = kit::digits(
+                ui,
+                text,
+                size::SUBHEADLINE,
+                kit::REGULAR,
+                color,
+                f32::INFINITY,
+            );
+            x -= galley.size().x;
+            painter.galley(Pos2::new(x, line.top), galley, color);
+            x -= EXTENDED_PART_GAP;
+        }
     }
 }
 
@@ -944,7 +933,10 @@ mod tests {
     }
 
     /// One row as drawn: its height and every piece of text on it.
-    fn drawn(display: &WatchlistDisplaySettings, quote: &WatchlistQuote) -> (f32, Vec<String>) {
+    fn drawn(
+        display: &WatchlistDisplaySettings,
+        quote: &WatchlistQuote,
+    ) -> (f32, Vec<(String, f32)>) {
         let stock = item(DataSource::Alpaca, "AAPL", "Apple Inc.", "AAPL");
         let flags = Flags::default();
         let lookup = |_: &InstrumentId| Some(quote.clone());
@@ -971,7 +963,10 @@ mod tests {
             .shapes
             .iter()
             .filter_map(|clipped| match &clipped.shape {
-                egui::Shape::Text(text) => Some(text.galley.text().to_owned()),
+                egui::Shape::Text(text) => Some((
+                    text.galley.text().to_owned(),
+                    text.pos.x + text.galley.size().x,
+                )),
                 _ => None,
             })
             .collect();
@@ -993,14 +988,35 @@ mod tests {
         }
     }
 
+    fn ends(texts: &[(String, f32)], wanted: &str) -> Vec<f32> {
+        texts
+            .iter()
+            .filter(|(text, _)| text == wanted)
+            .map(|(_, end)| *end)
+            .collect()
+    }
+
     #[test]
-    fn an_extended_price_gets_a_line_under_the_last_one() {
-        let display = WatchlistDisplaySettings::default();
+    fn an_extended_price_goes_under_last_and_its_move_under_the_change_columns() {
+        let mut display = WatchlistDisplaySettings::default();
         let (height, texts) = drawn(&display, &pre_market());
         assert_eq!(height, ROW_HEIGHT_WITH_SUBTITLE + EXTENDED_LINE_HEIGHT);
-        for text in ["352.27", "Pre", "348.50", "-3.77", "-1.07%"] {
-            assert!(texts.iter().any(|drawn| drawn == text), "{text}: {texts:?}");
-        }
+        assert_eq!(ends(&texts, "Pre").len(), 1, "{texts:?}");
+        // The price ends where the close above it does, the percent at the column's edge.
+        assert!((ends(&texts, "348.50")[0] - ends(&texts, "352.27")[0]).abs() < 0.5);
+        assert!(ends(&texts, "-1.07%")[0] > ends(&texts, "352.27")[0] + 40.0);
+        // The amount has no place until its column is shown.
+        assert!(ends(&texts, "-3.77").is_empty(), "{texts:?}");
+        display.set_column(WatchlistColumn::Change, true);
+        assert_eq!(ends(&drawn(&display, &pre_market()).1, "-3.77").len(), 1);
+    }
+
+    #[test]
+    fn the_percent_follows_the_price_when_there_is_no_change_column() {
+        let mut display = WatchlistDisplaySettings::default();
+        display.set_column(WatchlistColumn::ChangePercent, false);
+        let (_, texts) = drawn(&display, &pre_market());
+        assert!((ends(&texts, "-1.07%")[0] - ends(&texts, "352.27")[0]).abs() < 0.5);
     }
 
     #[test]
@@ -1008,8 +1024,8 @@ mod tests {
         let mut display = WatchlistDisplaySettings::default();
         display.set_column(WatchlistColumn::ExtendedHours, true);
         let (_, texts) = drawn(&display, &pre_market());
-        assert!(texts.iter().any(|text| text == "348.50"), "{texts:?}");
-        assert_eq!(texts.iter().filter(|text| *text == "-1.07%").count(), 1);
+        assert_eq!(ends(&texts, "348.50").len(), 1, "{texts:?}");
+        assert_eq!(ends(&texts, "-1.07%").len(), 1, "{texts:?}");
     }
 
     #[test]
@@ -1021,7 +1037,7 @@ mod tests {
         };
         let (height, texts) = drawn(&default, &regular);
         assert_eq!(height, ROW_HEIGHT_WITH_SUBTITLE);
-        assert!(!texts.iter().any(|text| text == "Pre"), "{texts:?}");
+        assert!(ends(&texts, "Pre").is_empty(), "{texts:?}");
 
         let mut compact = default.clone();
         compact.shows_description = false;
