@@ -17,6 +17,24 @@ on:
         description: "Start of the APK's file name; the CPU label and .apk follow"
         type: string
         default: "DegenView-android"
+    outputs:
+      signer:
+        description: "SHA-256 of the key the APK was signed with"
+        value: ${{ jobs.apk.outputs.signer }}
+      release-key:
+        description: "'yes' when the repository's own key signed it, 'no' for a throwaway one"
+        value: ${{ jobs.apk.outputs.release_key }}
+    # Passed through by a caller that has them (`android-release.yml`, via `secrets: inherit`).
+    # Absent ones are empty, and the build falls back to a throwaway key.
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        required: false
+      ANDROID_KEY_ALIAS:
+        required: false
+      ANDROID_KEY_PASSWORD:
+        required: false
   pull_request:
     paths:
       - "src/app/mobile.rs"
@@ -89,6 +107,11 @@ jobs:
     name: Build the APK
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    # What signed it, for a caller that publishes it (`android-release.yml`): the key's SHA-256, and
+    # whether that key is the repository's or a throwaway one made for this run.
+    outputs:
+      signer: ${{ steps.signer.outputs.sha256 }}
+      release_key: ${{ steps.key.outputs.release }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -137,28 +160,91 @@ jobs:
           cargo ndk -t arm64-v8a \
             -o android/app/src/main/jniLibs \
             build --locked --release -p degenview --lib
-      # A build with no key of its own signs with this one: enough to install and try, which is
-      # what this artifact is for. A release build needs the maintainer's key instead.
-      - name: Make the debug key
+      # The key the APK is signed with. An upgrade installs over the old one only if the signature
+      # matches, so this has to be the same key every time — a fresh one per run would mean
+      # uninstalling before every update.
+      #
+      # `ANDROID_KEYSTORE_BASE64` is a repository secret holding a keystore, base64-encoded so a
+      # binary survives as text. Without it the build still runs, signed with a throwaway key: good
+      # enough to try, and it says so in the step summary, but it cannot upgrade an install.
+      - name: Unpack the signing key
+        id: key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          keytool -genkeypair -v -keystore "$RUNNER_TEMP/debug.keystore" \
-            -storepass android -keypass android -alias androiddebugkey \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
+          ks="$RUNNER_TEMP/degenview.keystore"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$ks"
+            echo "store=$ks" >> "$GITHUB_OUTPUT"
+            echo "store_password=$KEYSTORE_PASSWORD" >> "$GITHUB_OUTPUT"
+            echo "alias=$KEY_ALIAS" >> "$GITHUB_OUTPUT"
+            echo "key_password=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}" >> "$GITHUB_OUTPUT"
+            echo "release=yes" >> "$GITHUB_OUTPUT"
+            echo "Signing with the repository's key." >> "$GITHUB_STEP_SUMMARY"
+          else
+            keytool -genkeypair -v -keystore "$ks" \
+              -storepass android -keypass android -alias androiddebugkey \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+            echo "store=$ks" >> "$GITHUB_OUTPUT"
+            echo "store_password=android" >> "$GITHUB_OUTPUT"
+            echo "alias=androiddebugkey" >> "$GITHUB_OUTPUT"
+            echo "key_password=android" >> "$GITHUB_OUTPUT"
+            echo "release=no" >> "$GITHUB_OUTPUT"
+            {
+              echo "::warning::No ANDROID_KEYSTORE_BASE64 secret: this APK is signed with a throwaway"
+              echo "key. It installs, but it cannot upgrade a build signed with another key."
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
       # The shell's own build. `--no-daemon`: a daemon left behind on a runner only costs memory.
       - name: Assemble and sign the APK
         working-directory: android
+        env:
+          SIGNING_STORE: ${{ steps.key.outputs.store }}
+          SIGNING_STORE_PASSWORD: ${{ steps.key.outputs.store_password }}
+          SIGNING_ALIAS: ${{ steps.key.outputs.alias }}
+          SIGNING_KEY_PASSWORD: ${{ steps.key.outputs.key_password }}
         run: |
           gradle --no-daemon assembleRelease \
-            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/debug.keystore" \
-            -Pandroid.injected.signing.store.password=android \
-            -Pandroid.injected.signing.key.alias=androiddebugkey \
-            -Pandroid.injected.signing.key.password=android
+            -Pandroid.injected.signing.store.file="$SIGNING_STORE" \
+            -Pandroid.injected.signing.store.password="$SIGNING_STORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$SIGNING_ALIAS" \
+            -Pandroid.injected.signing.key.password="$SIGNING_KEY_PASSWORD"
+      # Which key signed it, so a download can be matched against the one before it.
+      - name: Report the signer
+        id: signer
+        env:
+          STORE: ${{ steps.key.outputs.store }}
+          STORE_PASSWORD: ${{ steps.key.outputs.store_password }}
+          ALIAS: ${{ steps.key.outputs.alias }}
+        run: |
+          fingerprint=$(keytool -list -v -keystore "$STORE" \
+            -storepass "$STORE_PASSWORD" -alias "$ALIAS" 2>/dev/null \
+            | awk -F': ' '/SHA256:/{print $2; exit}' | tr -d ' ')
+          echo "sha256=$fingerprint" >> "$GITHUB_OUTPUT"
+          echo "Signer SHA-256: \`$fingerprint\`" >> "$GITHUB_STEP_SUMMARY"
       - name: Name the APK
+        env:
+          SIGNER: ${{ steps.signer.outputs.sha256 }}
+          RELEASE_KEY: ${{ steps.key.outputs.release }}
         run: |
           mkdir -p dist
+          prefix="${{ inputs.bundle-prefix || 'DegenView-android' }}"
           cp android/app/build/outputs/apk/release/app-release.apk \
-            "dist/${{ inputs.bundle-prefix || 'DegenView-android' }}-arm64-v8a.apk"
+            "dist/${prefix}-arm64-v8a.apk"
+          # Beside the APK: the key that signed it, and whether that key is the repository's
+          # (`release=yes`) or a throwaway one this run made. A person updating can compare the
+          # fingerprint with the build they have.
+          {
+            echo "apk=${prefix}-arm64-v8a.apk"
+            echo "sha256=$(sha256sum "dist/${prefix}-arm64-v8a.apk" | cut -d' ' -f1)"
+            echo "signer=${SIGNER}"
+            echo "release_key=${RELEASE_KEY}"
+          } > dist/signing.txt
+          cat dist/signing.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: DegenView-android
