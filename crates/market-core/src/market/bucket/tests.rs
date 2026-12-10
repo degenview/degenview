@@ -1835,3 +1835,27 @@ fn weekday_utc_intraday_candles_skip_the_weekend_and_fold_on_utc() {
     let kept = grid.retain_traded(candles, Timeframe::HOUR_1);
     assert_eq!(kept.len(), 2);
 }
+
+/// Toronto trades New York's hours on its own calendar: the Friday after US Thanksgiving is a full
+/// day there, and 24 December 2027 a half day, though New York is shut.
+#[test]
+fn a_toronto_session_keeps_its_own_half_days() {
+    let at = |month, day, hour: i64, minute: i64| {
+        crate::market::session::local_instant(
+            crate::calendar::days_from_civil(2026, month, day),
+            (hour * 60 + minute) * 60_000,
+        )
+    };
+    let half_hour = Timeframe::MINUTE_30;
+    // 27 November 2026, 13:30 and 15:30: after New York's early close, inside Toronto's day.
+    for open in [at(11, 27, 13, 30), at(11, 27, 15, 30)] {
+        assert!(Grid::Toronto.is_traded(half_hour, open));
+        assert!(!Grid::UsEquities.is_traded(half_hour, open));
+    }
+    assert!(!Grid::Toronto.is_traded(half_hour, at(12, 24, 13, 0)));
+    // Hours are cut from the 09:30 open.
+    assert_eq!(
+        Grid::Toronto.bucket_start_ms(Timeframe::HOUR_1, at(11, 27, 15, 45)),
+        at(11, 27, 15, 30)
+    );
+}

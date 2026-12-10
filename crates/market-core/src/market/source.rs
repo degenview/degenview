@@ -1,3 +1,4 @@
+use crate::market::bucket::Grid;
 use crate::market::contract::{self, Contract, ContractKind};
 use crate::market::crypto_cap::{self, CryptoCap, Unit};
 use crate::market::grammar;
@@ -388,10 +389,10 @@ impl DataSource {
     }
 
     /// Whether `symbol` is a share or fund listed in the US, on the New York session: what US
-    /// company data (fundamentals, corporate events, options) exists for. A European ETF Yahoo
-    /// charts is a [`Self::is_stock`] and none of these.
+    /// company data (fundamentals, corporate events, options) exists for. A Toronto listing or a
+    /// European ETF Yahoo charts is a [`Self::is_stock`] and none of these.
     pub fn is_us_stock(self, symbol: &str) -> bool {
-        self.is_stock(symbol) && self.market_grid(symbol).is_us_session()
+        self.is_stock(symbol) && self.market_grid(symbol) == Grid::UsEquities
     }
 
     /// Whether an order for `symbol` is of whole units: the markets of a stock source, and the
@@ -736,6 +737,14 @@ mod tests {
         assert!(yahoo.is_stock("DCAM.PA") && !yahoo.is_us_stock("DCAM.PA"));
         assert!(yahoo.is_us_stock("AAPL") && DataSource::Alpaca.is_us_stock("AAPL"));
         assert!(!yahoo.is_us_stock("^GSPC"));
+        // A Toronto share is a stock in Canadian dollars on its own session, with no US company
+        // data and no pre or post market.
+        assert!(yahoo.is_stock("RY.TO") && !yahoo.is_us_stock("RY.TO"));
+        assert_eq!(yahoo.market_grid("RY.TO"), Grid::Toronto);
+        assert_eq!(yahoo.price_currency("RY.TO"), "CAD");
+        assert!(yahoo.sessions("RY.TO").is_empty());
+        // The suffix is Yahoo's way of writing it, nothing to another provider.
+        assert_eq!(DataSource::Alpaca.market_grid("RY.TO"), Grid::UsEquities);
         assert!(!yahoo.has_extended_hours("DCAM.PA"));
         assert_eq!(yahoo.price_currency("DCAM.PA"), "EUR");
         assert_eq!(yahoo.written_currency("DCAM.PA").as_deref(), Some("EUR"));

@@ -229,7 +229,9 @@ impl TrendLoader {
             }),
             Span::LastDay => fetch(DAY_CANDLE, DAY_CANDLES).map(|bars| {
                 let closes = match MarketHours::for_market(instrument.source, &symbol) {
-                    MarketHours::UsStock => trend::last_session_line(&bars),
+                    MarketHours::UsStock | MarketHours::TorontoStock => {
+                        trend::last_session_line(&bars)
+                    }
                     MarketHours::ExchangeDays => trend::last_utc_day_line(&bars),
                     _ => trend::last_day_line(&bars),
                 };

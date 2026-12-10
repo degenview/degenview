@@ -548,7 +548,8 @@ fn price_line(
 /// when its quote says so. `None` while it has not said.
 fn status(result: &SearchResult, quote: Option<&WatchlistQuote>) -> Option<(&'static str, bool)> {
     let hours = MarketHours::for_market(result.source, &result.full_symbol);
-    if matches!(hours, MarketHours::UsStock | MarketHours::ExchangeDays)
+    if hours.is_stock_session()
+        || hours == MarketHours::ExchangeDays
         // biquote publishes no hours and shuts some of its tokens too: only its quote says.
         || result.source == DataSource::Biquote
         // An option trades in sessions the quote's age tells too.
