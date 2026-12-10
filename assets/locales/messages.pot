@@ -20,6 +20,11 @@ msgstr ""
 msgid "\"typography\" is not an object, so none of it was read."
 msgstr ""
 
+#: src/ui/settings/network/mod.rs
+msgid ""
+"\"{host}\" is not a host name or address. Leave out http:// and the path."
+msgstr ""
+
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"{key}\" is not a colour (#RRGGBB or #RRGGBBAA)."
 msgstr ""
@@ -1126,6 +1131,12 @@ msgstr ""
 
 #: src/ui/settings/mcp/server.rs
 msgid "Address"
+msgstr ""
+
+#: src/ui/settings/network/mod.rs
+msgid ""
+"Address ranges such as {range} are not supported; list the hosts or a prefix "
+"like 10.1.*"
 msgstr ""
 
 #: src/ui/settings/sec_edgar.rs
@@ -3375,6 +3386,10 @@ msgstr ""
 msgid "Checking the saved key"
 msgstr ""
 
+#: src/ui/settings/network/dns.rs
+msgid "Checking the server…"
+msgstr ""
+
 #: src/host/update/mod.rs
 msgid "Checking whether this copy can update itself…"
 msgstr ""
@@ -4105,6 +4120,12 @@ msgstr ""
 
 #: src/pine_studio/menu_bar/themes.rs
 msgid "Configure Themes…"
+msgstr ""
+
+#: src/ui/settings/network/tests.rs
+#: src/ui/settings/window.rs
+msgid ""
+"Configure the proxy and DNS resolver DegenView uses for network connections."
 msgstr ""
 
 #: src/ui/pine/setup/dialog.rs
@@ -5086,6 +5107,7 @@ msgid "Curve"
 msgstr ""
 
 #: src/ui/chart/settings/overlay.rs
+#: src/ui/settings/network/dns.rs
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Custom"
 msgstr ""
@@ -5137,6 +5159,14 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
 msgid "DEX & aggregators"
+msgstr ""
+
+#: src/ui/settings/network/dns.rs
+msgid "DNS over HTTPS"
+msgstr ""
+
+#: src/ui/settings/network/dns.rs
+msgid "DNS server URL"
 msgstr ""
 
 #: src/ui/chart/object_tree/mod.rs
@@ -6541,6 +6571,10 @@ msgstr ""
 msgid "Enter Full Screen"
 msgstr ""
 
+#: src/ui/settings/network/dns.rs
+msgid "Enter a DNS server URL."
+msgstr ""
+
 #: src/pine_studio/debug/mod.rs
 msgid "Enter a bar index, or a time like 2026-10-24 12:00 (UTC)."
 msgstr ""
@@ -6632,6 +6666,14 @@ msgstr ""
 
 #: src/ui/settings/ai.rs
 msgid "Enter the model name your server expects."
+msgstr ""
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter the proxy's host name or address."
+msgstr ""
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter the proxy's port."
 msgstr ""
 
 #: src/model/webhook/policy.rs
@@ -9835,6 +9877,10 @@ msgstr ""
 msgid "Live trading"
 msgstr ""
 
+#: src/ui/settings/network/dns.rs
+msgid "Live trading requests still use your system's DNS."
+msgstr ""
+
 #: src/ui/broker/chart_trading.rs
 msgid "Live {side} at {broker}"
 msgstr ""
@@ -10082,6 +10128,17 @@ msgstr ""
 
 #: src/ui/tradingview/preview/mod.rs
 msgid "Looking up markets and prices…"
+msgstr ""
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"Looks up host names through an encrypted DNS server instead of your system's."
+msgstr ""
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"Looks up host names through an encrypted DNS server. While a proxy is in use, "
+"the proxy looks them up instead."
 msgstr ""
 
 #: src/ui/settings/storage.rs
@@ -10805,6 +10862,10 @@ msgstr ""
 #: src/model/chart/template/mod.rs
 #: src/model/editor_theme/theme/mod.rs
 msgid "Names cannot contain control characters."
+msgstr ""
+
+#: src/ui/settings/network/dns.rs
+msgid "Names your system looks up"
 msgstr ""
 
 #: src/model/editor_theme/roles.rs
@@ -15158,13 +15219,6 @@ msgstr ""
 msgid "Rotated rectangle"
 msgstr ""
 
-#: src/ui/settings/network/tests.rs
-#: src/ui/settings/window.rs
-msgid ""
-"Route DegenView's connections through a proxy, such as the one your VPN or "
-"network sets."
-msgstr ""
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Row size"
 msgstr ""
@@ -16038,6 +16092,12 @@ msgid ""
 "Separated by commas. A name also covers its subdomains; use 192.168.1.* for a "
 "block of addresses, or <local> for every name without a dot. Local addresses "
 "(localhost, 10.*, 192.168.*, 172.16-31.*, .local) never use the proxy."
+msgstr ""
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"Separated by commas. Local names such as nas.lan, names in your hosts file and"
+" hosts that skip the proxy are already looked up by your system."
 msgstr ""
 
 #: src/ui/settings/network/mod.rs
@@ -17496,6 +17556,10 @@ msgstr ""
 msgid "Test Connection"
 msgstr ""
 
+#: src/ui/settings/network/dns.rs
+msgid "Test again"
+msgstr ""
+
 #: src/ui/settings/brokers.rs
 msgid "Test environment, no real money"
 msgstr ""
@@ -17703,6 +17767,11 @@ msgstr ""
 
 #: src/model/portfolio/csv.rs
 msgid "The CoinMarketCap CSV is empty."
+msgstr ""
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"The DNS server URL must use HTTPS and have no credentials or query string."
 msgstr ""
 
 #: src/platform.rs
@@ -18612,6 +18681,10 @@ msgstr ""
 msgid "The secret store stopped answering."
 msgstr ""
 
+#: src/ui/settings/network/dns.rs
+msgid "The server answered in {milliseconds} ms."
+msgstr ""
+
 #: src/service/annotation/link_fetch.rs
 msgid "The service refused the request ({status})."
 msgstr ""
@@ -19137,6 +19210,10 @@ msgid ""
 "This profile is of earlier text. Run it again to see where the time goes now."
 msgstr ""
 
+#: src/ui/settings/network/mod.rs
+msgid "This proxy server cannot be used, so connections go directly."
+msgstr ""
+
 #: src/model/session_stats/mod.rs
 msgid "This question needs hourly bars; switch the timeframe to 1H."
 msgstr ""
@@ -19206,9 +19283,33 @@ msgstr ""
 msgid "This sends a real order to {name}. Check every line."
 msgstr ""
 
+#: src/ui/settings/network/dns.rs
+msgid "This server answered with HTTP status {status}. Check its URL."
+msgstr ""
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"This server cannot be reached. Until it can, DegenView cannot look up names."
+msgstr ""
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"This server did not answer in time. Until it does, DegenView cannot look up "
+"names."
+msgstr ""
+
 #: src/pine_studio/ai/mod.rs
 msgid ""
 "This server does not accept tools, so the assistant answered without them."
+msgstr ""
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"This server needs HTTP/2, which DegenView does not speak. Choose another one."
+msgstr ""
+
+#: src/ui/settings/network/dns.rs
+msgid "This server's answer cannot be used. Check its URL."
 msgstr ""
 
 #: src/host/snapshot/mod.rs
@@ -20086,6 +20187,10 @@ msgstr ""
 msgid "Use BUY or SELL in a chart's header to open one."
 msgstr ""
 
+#: src/ui/settings/network/dns.rs
+msgid "Use DNS over HTTPS"
+msgstr ""
+
 #: src/host/tradingview/mod.rs
 msgid "Use Market"
 msgstr ""
@@ -20956,6 +21061,12 @@ msgstr ""
 #: src/pine_studio/drawer/figures.rs
 #: src/ui/pine/report.rs
 msgid "Win rate"
+msgstr ""
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"With an address in place of a name, such as https://192.0.2.1/dns-query, your "
+"system is not asked for the server either."
 msgstr ""
 
 #: src/ui/tradingview/choose/symbols.rs
