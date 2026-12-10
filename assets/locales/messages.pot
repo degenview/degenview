@@ -384,6 +384,20 @@ msgid ""
 "A few free keys unlock more markets and features. Every step is optional."
 msgstr ""
 
+#: src/model/labels.rs
+msgid "A formula can hold at most {count} market."
+msgid_plural "A formula can hold at most {count} markets."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/model/labels.rs
+msgid "A formula can't hold another formula."
+msgstr ""
+
+#: src/model/labels.rs
+msgid "A formula needs at least one market."
+msgstr ""
+
 #: src/ui/tradingview/words.rs
 msgid "A formula, not a single market"
 msgstr ""
@@ -396,7 +410,7 @@ msgid ""
 "stop levels."
 msgstr ""
 
-#: src/ui/alert/editor.rs
+#: src/model/alert/draft/mod.rs
 msgid "A fresh current price is required for percentage alerts."
 msgstr ""
 
@@ -3341,6 +3355,10 @@ msgstr ""
 
 #: src/ui/settings/about.rs
 msgid "Check Again"
+msgstr ""
+
+#: src/model/labels.rs
+msgid "Check the formula at “{text}”."
 msgstr ""
 
 #: src/ui/settings/brokers.rs
@@ -7660,6 +7678,14 @@ msgstr ""
 msgid "Form"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Formula"
+msgstr ""
+
+#: src/trading/paper/backend.rs
+msgid "Formulas have no tradable price, so paper trading skips them."
+msgstr ""
+
 #: src/ui/fundamentals/event_popover.rs
 msgid "Forward split"
 msgstr ""
@@ -11668,6 +11694,10 @@ msgstr ""
 #: src/ui/settings/sync.rs
 #: src/ui/setup/mod.rs
 msgid "Not Now"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Not a formula yet"
 msgstr ""
 
 #: src/model/watchlist/text.rs
@@ -16809,6 +16839,10 @@ msgstr ""
 msgid "Spot"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Spread"
+msgstr ""
+
 #: src/ui/market_flow/book/ladder.rs
 msgid "Spread {spread}"
 msgstr ""
@@ -18201,6 +18235,10 @@ msgstr ""
 msgid "The first bar shown reads 100; the rest are 100 plus their change."
 msgstr ""
 
+#: src/model/labels.rs
+msgid "The formula is not finished."
+msgstr ""
+
 #: src/model/editor_theme/roles.rs
 msgid "The guide of the block the caret is in."
 msgstr ""
@@ -19090,6 +19128,10 @@ msgstr ""
 
 #: src/service/tradingview/mod.rs
 msgid "This folder doesn’t hold TradingView’s data."
+msgstr ""
+
+#: src/model/labels.rs
+msgid "This formula is too long."
 msgstr ""
 
 #: src/model/webhook/policy.rs
@@ -23460,6 +23502,10 @@ msgstr ""
 msgid "{prefix} isn't supported · matches from other venues"
 msgstr ""
 
+#: src/model/labels.rs
+msgid "{prefix} isn't supported."
+msgstr ""
+
 #: src/ui/chart/symbol_picker/results.rs
 msgid "{prefix} isn't supported. Searched: {searched}."
 msgstr ""
@@ -23947,6 +23993,10 @@ msgstr ""
 
 #: src/ui/market_flow/flow.rs
 msgid "{venue} does not list this market."
+msgstr ""
+
+#: src/model/labels.rs
+msgid "{venue} has no candles to calculate with."
 msgstr ""
 
 #: src/ui/portfolio/history_notice.rs
@@ -24919,4 +24969,12 @@ msgstr ""
 #: src/ui/window/chrome.rs
 msgctxt "window button"
 msgid "Minimize"
+msgstr ""
+
+#: src/model/labels.rs
+msgid "An alert level must be above zero."
+msgstr ""
+
+#: src/model/alert/draft/mod.rs
+msgid "A percentage alert needs a price above zero."
 msgstr ""

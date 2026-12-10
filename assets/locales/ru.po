@@ -615,7 +615,7 @@ msgstr ""
 "после закрытия этих баров, а метка ставится обратно на бар. Фракталы часто "
 "используют как уровни поддержки, сопротивления и стоп-уровни."
 
-#: src/ui/alert/editor.rs
+#: src/model/alert/draft/mod.rs
 msgid "A fresh current price is required for percentage alerts."
 msgstr "Для процентных оповещений требуется актуальная текущая цена."
 
@@ -24982,3 +24982,62 @@ msgstr "Поиск рынков, чтение котировок и данных
 #: src/model/mcp/mod.rs
 msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
 msgstr "Искать символы у поставщиков данных, читать последнюю цену, изменение за 24 часа и объём рынка, а также данные компании американской акции: отчётность, финансовые результаты, дивиденды и документы SEC."
+
+#: src/model/labels.rs
+msgid "A formula can hold at most {count} market."
+msgid_plural "A formula can hold at most {count} markets."
+msgstr[0] "В формуле может быть не более {count} рынка."
+msgstr[1] "В формуле может быть не более {count} рынков."
+msgstr[2] "В формуле может быть не более {count} рынков."
+
+#: src/model/labels.rs
+msgid "A formula can't hold another formula."
+msgstr "Формула не может содержать другую формулу."
+
+#: src/model/labels.rs
+msgid "A formula needs at least one market."
+msgstr "В формуле должен быть хотя бы один рынок."
+
+#: src/model/labels.rs
+msgid "This formula is too long."
+msgstr "Эта формула слишком длинная."
+
+#: src/model/labels.rs
+msgid "Check the formula at “{text}”."
+msgstr "Проверьте формулу в месте «{text}»."
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Formula"
+msgstr "Формула"
+
+#: src/trading/paper/backend.rs
+msgid "Formulas have no tradable price, so paper trading skips them."
+msgstr "У формул нет торгуемой цены, поэтому демо-торговля их пропускает."
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Not a formula yet"
+msgstr "Это ещё не формула"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Spread"
+msgstr "Спред"
+
+#: src/model/labels.rs
+msgid "The formula is not finished."
+msgstr "Формула не закончена."
+
+#: src/model/labels.rs
+msgid "{prefix} isn't supported."
+msgstr "{prefix} не поддерживается."
+
+#: src/model/labels.rs
+msgid "{venue} has no candles to calculate with."
+msgstr "У {venue} нет свечей для расчёта."
+
+#: src/model/labels.rs
+msgid "An alert level must be above zero."
+msgstr "Уровень оповещения должен быть больше нуля."
+
+#: src/model/alert/draft/mod.rs
+msgid "A percentage alert needs a price above zero."
+msgstr "Процентному оповещению нужна цена больше нуля."

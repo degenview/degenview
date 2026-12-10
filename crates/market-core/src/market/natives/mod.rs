@@ -9,11 +9,13 @@ use super::bucket::{FoldPlan, Grid};
 use super::crypto_cap;
 use super::samples;
 use super::source::DataSource;
+use crate::market::formula;
 use crate::market::index::IndexHours;
 use crate::market::option;
 use crate::market::session::SessionMode;
 use crate::market::yahoo_listing::Region;
-use crate::{TimeUnit, Timeframe};
+use crate::{InstrumentId, TimeUnit, Timeframe};
+use std::borrow::Cow;
 use std::time::Duration;
 
 const fn seconds(count: u16) -> Timeframe {
@@ -388,7 +390,8 @@ impl DataSource {
             | Self::CryptoCap
             | Self::Polymarket
             | Self::Kalshi
-            | Self::CoinMarketCap => &[],
+            | Self::CoinMarketCap
+            | Self::Formula => &[],
         }
     }
 
@@ -399,10 +402,72 @@ impl DataSource {
         (self == Self::Yahoo && self.option(symbol).is_some()).then_some(YAHOO_OPTION.as_slice())
     }
 
+    /// The most candles of one length the source has at all; `None` where older ones can be paged
+    /// to.
+    pub fn candles_kept(self) -> Option<usize> {
+        (self == Self::Kraken).then_some(KRAKEN_BARS)
+    }
+
+    /// Whether a value of zero or less is a real value here, and not a bad price: a formula can
+    /// subtract one market from a bigger one.
+    pub fn takes_values_below_zero(self) -> bool {
+        self == Self::Formula
+    }
+
+    /// The market whose hours the market `symbol` names keeps: itself, and for a formula, which
+    /// has candles only where every leg has one, the leg that trades the least.
+    pub fn hours_market(self, symbol: &str) -> (Self, Cow<'_, str>) {
+        self.legs(symbol)
+            .into_iter()
+            .max_by_key(|leg| leg.source.closing_rank(&leg.symbol))
+            .map_or((self, symbol.into()), |leg| (leg.source, leg.symbol.into()))
+    }
+
+    /// The providers a request for the market `symbol` names goes to: its own, and for a formula
+    /// one for each of its markets.
+    pub fn request_sources(self, symbol: &str) -> Vec<Self> {
+        let legs = self.legs(symbol);
+        if legs.is_empty() {
+            vec![self]
+        } else {
+            legs.into_iter().map(|leg| leg.source).collect()
+        }
+    }
+
+    /// The markets a formula is made of; none for any other market.
+    pub(crate) fn legs(self, symbol: &str) -> Vec<InstrumentId> {
+        if self != Self::Formula {
+            return Vec::new();
+        }
+        // The id names every leg's provider, so who serves the US exchanges does not come into it.
+        formula::parse(symbol, Self::Yahoo)
+            .map(|formula| formula.legs().to_vec())
+            .unwrap_or_default()
+    }
+
+    /// How much of the week the market `symbol` names is shut, in order: never, at weekends, at
+    /// weekends and between sessions, outside an exchange's day.
+    fn closing_rank(self, symbol: &str) -> u8 {
+        let grid = self.market_grid(symbol);
+        if grid.is_us_session() || grid == Grid::WeekdayUtc {
+            3
+        } else if self.contract(symbol).is_some() {
+            2
+        } else if self.is_forex() || self.is_shutting_biquote_market(symbol) {
+            1
+        } else {
+            0
+        }
+    }
+
     /// Where the market `symbol` names cuts its buckets. Hours belong to a market, not to its
     /// provider, so this is what everything outside this crate asks. Yahoo's currency pairs keep
     /// the forex grid, its futures the grid of their session, and `^VIX` hours of its own.
     pub fn market_grid(self, symbol: &str) -> Grid {
+        let (held, name) = self.hours_market(symbol);
+        if held != self {
+            return held.market_grid(&name);
+        }
         if self == Self::Yahoo
             && let Some(listing) = crate::market::yahoo_listing::find(symbol)
         {
@@ -426,6 +491,14 @@ impl DataSource {
     /// last close can price an order, which Alpaca's daily bars cannot on a free plan. The app
     /// marks no delay for those, not knowing the plan.
     pub fn data_delay(self, symbol: &str) -> Option<Duration> {
+        // A formula is as late as its latest leg.
+        if self == Self::Formula {
+            return self
+                .legs(symbol)
+                .iter()
+                .filter_map(|leg| leg.source.data_delay(&leg.symbol))
+                .max();
+        }
         if let Some(contract) = self.contract(symbol) {
             return contract.delay;
         }
@@ -484,7 +557,8 @@ impl DataSource {
             | Self::CryptoCap
             | Self::Polymarket
             | Self::Kalshi
-            | Self::CoinMarketCap => None,
+            | Self::CoinMarketCap
+            | Self::Formula => None,
         }
     }
 
@@ -502,7 +576,9 @@ impl DataSource {
     /// Whether `symbol` has a pre and post market beside its regular session. An index is only
     /// calculated in the session, and an option trades in it.
     pub fn has_extended_hours(self, symbol: &str) -> bool {
-        self.market_grid(symbol) == Grid::UsEquities
+        // A formula keeps a leg's hours, and has no price of its own outside them.
+        self != Self::Formula
+            && self.market_grid(symbol) == Grid::UsEquities
             && self.index(symbol).is_none()
             && self.option(symbol).is_none()
     }
@@ -587,6 +663,10 @@ impl DataSource {
     /// None where they follow no clock known here: a line's points are as far apart as the
     /// provider spaces them, and a currency market shuts at weekends, which no grid says.
     pub fn bar_clock(self, symbol: &str) -> Option<Grid> {
+        let (held, name) = self.hours_market(symbol);
+        if held != self {
+            return held.bar_clock(&name);
+        }
         let shuts = self == Self::Oanda || self.is_shutting_biquote_market(symbol);
         (!self.is_line_chart() && !shuts).then(|| self.market_grid(symbol))
     }
@@ -604,6 +684,14 @@ impl DataSource {
     /// forex trading day and whose hours are known ([`Self::trades_at`]), so the count stops where
     /// the market shuts.
     pub fn counts_down_bars_of(self, symbol: &str) -> bool {
+        let legs = self.legs(symbol);
+        // A formula counts down where every leg's bars close on the UTC clock, and no leg needs
+        // its provider to say it is trading, which is not asked for a formula.
+        if !legs.is_empty() {
+            return legs.iter().all(|leg| {
+                leg.source.counts_down_bars() && !leg.source.counts_down_only_while_said_open()
+            });
+        }
         self.counts_down_bars() || self.contract(symbol).is_some()
     }
 
@@ -663,6 +751,8 @@ impl DataSource {
             // Their lines are drawn from points a minute or more apart.
             Self::Polymarket | Self::Kalshi => !timeframe.is_subminute(),
             Self::CoinMarketCap => true,
+            // Its legs' say: each is asked for the length, and one that has none answers so.
+            Self::Formula => true,
         }
     }
 

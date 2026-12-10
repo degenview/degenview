@@ -561,7 +561,7 @@ msgstr "蜡烛图后面淡淡的市场名称。已关闭。"
 msgid "A fractal is a bar whose high (or low) is the highest (lowest) of the bars either side of it. Each is confirmed after those bars close, and the mark is placed back on the bar. Fractals are often used as support, resistance and stop levels."
 msgstr "分形是指其最高价（或最低价）高于（或低于）两侧相邻K线的一根K线。每个分形在两侧K线收盘后才会被确认，标记会回溯画在对应的K线上。分形常被用作支撑、阻力和止损位。"
 
-#: src/ui/alert/editor.rs
+#: src/model/alert/draft/mod.rs
 msgid "A fresh current price is required for percentage alerts."
 msgstr "百分比提醒需要最新的当前价格。"
 
@@ -23038,3 +23038,60 @@ msgstr "搜索市场、读取报价和公司数据"
 #: src/model/mcp/mod.rs
 msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
 msgstr "在数据提供方中搜索代码，读取市场的最新价格、24 小时涨跌幅和成交量，并读取美股公司的数据：财务报表、财报、股息和 SEC 申报文件。"
+
+#: src/model/labels.rs
+msgid "A formula can hold at most {count} market."
+msgid_plural "A formula can hold at most {count} markets."
+msgstr[0] "公式最多可包含 {count} 个市场。"
+
+#: src/model/labels.rs
+msgid "A formula can't hold another formula."
+msgstr "公式中不能再包含公式。"
+
+#: src/model/labels.rs
+msgid "A formula needs at least one market."
+msgstr "公式至少需要一个市场。"
+
+#: src/model/labels.rs
+msgid "This formula is too long."
+msgstr "此公式过长。"
+
+#: src/model/labels.rs
+msgid "Check the formula at “{text}”."
+msgstr "请检查公式中“{text}”处。"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Formula"
+msgstr "公式"
+
+#: src/trading/paper/backend.rs
+msgid "Formulas have no tradable price, so paper trading skips them."
+msgstr "公式没有可交易的价格，模拟交易会跳过它们。"
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Not a formula yet"
+msgstr "公式尚不完整"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Spread"
+msgstr "价差"
+
+#: src/model/labels.rs
+msgid "The formula is not finished."
+msgstr "公式尚未写完。"
+
+#: src/model/labels.rs
+msgid "{prefix} isn't supported."
+msgstr "不支持 {prefix}。"
+
+#: src/model/labels.rs
+msgid "{venue} has no candles to calculate with."
+msgstr "{venue} 没有可用于计算的 K 线。"
+
+#: src/model/labels.rs
+msgid "An alert level must be above zero."
+msgstr "提醒价位必须大于零。"
+
+#: src/model/alert/draft/mod.rs
+msgid "A percentage alert needs a price above zero."
+msgstr "百分比提醒需要大于零的价格。"

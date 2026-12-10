@@ -102,7 +102,7 @@ fn visible_price_move(
         return None;
     }
     let amount = last.close - first.close;
-    let percent = amount / first.close * 100.0;
+    let percent = amount / first.close.abs() * 100.0;
     (amount.is_finite() && percent.is_finite()).then_some((amount, percent))
 }
 

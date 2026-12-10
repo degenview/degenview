@@ -10,7 +10,7 @@
 //! here lists; the parse keeps the prefix so callers can say so.
 
 use crate::DataSource;
-use crate::market::{crypto_cap, yahoo_listing};
+use crate::market::{crypto_cap, formula, grammar, well_known, yahoo_listing};
 
 /// The US stock exchanges, whose listings Alpaca and Yahoo Finance both serve.
 pub const US_EXCHANGES: [&str; 7] = [
@@ -76,6 +76,26 @@ fn toronto_ticker(suffix: &str, ticker: &str) -> String {
     format!("{}.{suffix}", bare.replace('.', "-"))
 }
 
+/// A ticker written after `prefix`, as the provider that prefix names lists it: a stock
+/// exchange's tickers are spelled for the source, any other venue's are kept as written.
+pub fn listed_ticker(prefix: &str, source: DataSource, ticker: &str) -> String {
+    if is_us_exchange(prefix) {
+        us_ticker(source, ticker)
+    } else if let Some(suffix) = yahoo_listing::suffix_of(prefix) {
+        toronto_ticker(suffix, ticker)
+    } else {
+        ticker.to_owned()
+    }
+}
+
+/// A ticker of a symbol written as TradingView writes it (a script's, a formula's), which joins
+/// a pair's parts on every exchange, as `source` writes that pair
+/// ([`grammar::SymbolGrammar::joined_pair`]). A name a person or a list file gives a venue is not
+/// read this way: the picker searches for it and the importer asks for the venue's spelling.
+pub fn pair_from_tradingview(source: DataSource, ticker: String) -> String {
+    grammar::of(source).joined_pair(&ticker).unwrap_or(ticker)
+}
+
 /// The inverse of [`us_ticker`]: a stock source's ticker as the exchanges and SEC EDGAR write it,
 /// a share class after a dot (`BRK.B`).
 pub fn exchange_ticker(source: DataSource, ticker: &str) -> String {
@@ -93,29 +113,51 @@ pub fn parse(text: &str, us_stocks: DataSource) -> Option<VenueQuery> {
     Some(VenueQuery {
         source: source_for_prefix(prefix, us_stocks),
         prefix: prefix.trim().to_uppercase(),
-        symbol: if is_us_exchange(prefix) {
-            us_ticker(us_stocks, symbol)
-        } else if let Some(suffix) = yahoo_listing::suffix_of(prefix) {
-            toronto_ticker(suffix, symbol)
-        } else {
-            symbol.to_owned()
-        },
+        symbol: listed_ticker(prefix, us_stocks, symbol),
     })
 }
 
 /// The market a symbol names, wherever symbols are written as text (a Pine script's
-/// `request.security`, a script alert's key): `PREFIX:REST` is `REST` on the provider the prefix
-/// names ([`source_for_prefix`]), a bare ticker that is one of the crypto market-cap indices
-/// (`TOTAL`, `BTC.D`) is that index, and any other bare text is a Binance symbol as written, the
-/// chart's default source. `None` for a prefix no provider serves: it is never guessed.
+/// `request.security`, a script alert's key): a formula (`BINANCE:BTCUSDT/BINANCE:ETHUSDT`,
+/// [`formula::detect`]) is that formula's market, `PREFIX:REST` is `REST` on the provider the prefix
+/// names ([`source_for_prefix`]), a pair written joined spelled as that provider writes it
+/// ([`pair_from_tradingview`]), and bare text is what [`bare`] says. `None` for a prefix no
+/// provider serves: it is never guessed.
 pub fn resolve(text: &str, us_stocks: DataSource) -> Option<(DataSource, String)> {
-    if let Some(query) = parse(text, us_stocks) {
-        return Some((query.source?, query.symbol));
+    let query = parse(text, us_stocks);
+    // A formula's own key, as a script alert stored it.
+    if let Some(query) = &query
+        && query.source == Some(DataSource::Formula)
+    {
+        return Some((DataSource::Formula, query.symbol.clone()));
     }
-    Some(match crypto_cap::find(text) {
-        Some(cap) => (DataSource::CryptoCap, cap.symbol.to_owned()),
-        None => (DataSource::Binance, text.to_owned()),
-    })
+    if let Some(Ok(formula)) = formula::detect(text, us_stocks) {
+        return Some((DataSource::Formula, formula.canonical()));
+    }
+    if let Some(query) = query {
+        let source = query.source?;
+        return Some((source, pair_from_tradingview(source, query.symbol)));
+    }
+    Some(bare(text, us_stocks))
+}
+
+/// The market a symbol written without a venue names, alone or in a formula: one of the crypto
+/// market-cap indices (`TOTAL`, `BTC.D`), a `^` index on Yahoo, a well-known US share or fund
+/// (`AAPL`, `SPY`, as TradingView reads them), else a Binance symbol as written, the chart's
+/// default source. A share's ticker comes back in capitals, as the stock sources list it.
+pub fn bare(symbol: &str, us_stocks: DataSource) -> (DataSource, String) {
+    if let Some(cap) = crypto_cap::find(symbol) {
+        (DataSource::CryptoCap, cap.symbol.to_owned())
+    } else if symbol.starts_with('^') {
+        (DataSource::Yahoo, symbol.to_owned())
+    } else if well_known::company(symbol).is_some() {
+        (
+            us_stocks,
+            us_ticker(us_stocks, &symbol.to_ascii_uppercase()),
+        )
+    } else {
+        (DataSource::Binance, symbol.to_owned())
+    }
 }
 
 #[cfg(test)]
@@ -181,6 +223,7 @@ mod tests {
             ("KALSHI", DataSource::Kalshi),
             ("CMC", DataSource::CoinMarketCap),
             ("CRYPTOCAP", DataSource::CryptoCap),
+            ("FORMULA", DataSource::Formula),
         ] {
             assert_eq!(source(&format!("{slug}:X")), Some(expected), "{slug}");
         }
@@ -220,6 +263,16 @@ mod tests {
     }
 
     #[test]
+    fn a_formula_is_one_market_and_a_pair_written_apart_is_not_one() {
+        let ratio = "BINANCE:BTCUSDT/BINANCE:ETHUSDT";
+        for text in [ratio, "BTCUSDT/ETHUSDT", &format!("FORMULA:{ratio}")] {
+            resolved(text, DataSource::Formula, ratio);
+        }
+        resolved("BINANCE:BTC/USDT", DataSource::Binance, "BTC/USDT");
+        resolved("BTC/USDT", DataSource::Binance, "BTC/USDT");
+    }
+
+    #[test]
     fn a_prefix_is_read_in_any_case_and_with_spaces() {
         let query = parse("  Binance : btcusdt ").unwrap();
         assert_eq!(query.source, Some(DataSource::Binance));
@@ -238,8 +291,45 @@ mod tests {
         }
     }
 
+    /// TradingView joins a pair's parts on every exchange, and scripts are written there.
+    #[test]
+    fn a_scripts_joined_pair_is_the_venues_own() {
+        resolved("COINBASE:BTCUSD", DataSource::Coinbase, "BTC-USD");
+        resolved("KRAKEN:XBTUSD", DataSource::Kraken, "BTC/USD");
+        resolved("OKX:BTCUSDT", DataSource::Okx, "BTC-USDT");
+        resolved("KUCOIN:BTCUSDT", DataSource::KuCoin, "BTC-USDT");
+        resolved("GATEIO:BTCUSDT", DataSource::Gate, "BTC_USDT");
+        resolved("BITVAVO:BTCEUR", DataSource::Bitvavo, "BTC-EUR");
+        resolved("OANDA:EURUSD", DataSource::Oanda, "EUR_USD");
+        // A stored key is already written apart, and a venue that joins them keeps its own.
+        resolved("COINBASE:BTC-USD", DataSource::Coinbase, "BTC-USD");
+        resolved("BINANCE:BTCUSDT.P", DataSource::Binance, "BTCUSDT.P");
+        // A token on its own, though it ends like a pair.
+        resolved("COINBASE:WBTC", DataSource::Coinbase, "WBTC");
+        // A typed name is not a script's: the importer and the picker keep what was written.
+        assert_eq!(parse("COINBASE:BTCUSD").unwrap().symbol, "BTCUSD");
+    }
+
     fn resolved(text: &str, source: DataSource, symbol: &str) {
         assert_eq!(resolve(text), Some((source, symbol.to_owned())), "{text}");
+    }
+
+    /// As TradingView does: `request.security("AAPL")` is Apple, and `DIA` the Dow fund, not the
+    /// coin of that name, which is asked for by its pair or venue.
+    #[test]
+    fn a_well_known_share_or_fund_written_bare_is_the_stock() {
+        resolved("AAPL", DataSource::Alpaca, "AAPL");
+        resolved("spy", DataSource::Alpaca, "SPY");
+        resolved("DIA", DataSource::Alpaca, "DIA");
+        resolved("DIAUSDT", DataSource::Binance, "DIAUSDT");
+        resolved("BINANCE:DIA", DataSource::Binance, "DIA");
+        resolved("^GSPC", DataSource::Yahoo, "^GSPC");
+        resolved("ETH", DataSource::Binance, "ETH");
+        resolved("ZZZZ", DataSource::Binance, "ZZZZ");
+        assert_eq!(
+            super::resolve("MSFT", DataSource::Yahoo),
+            Some((DataSource::Yahoo, "MSFT".to_owned()))
+        );
     }
 
     #[test]

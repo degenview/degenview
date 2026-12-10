@@ -547,16 +547,18 @@ fn price_line(
 /// Whether the market trades now: crypto around the clock, a share, a future or a biquote market
 /// when its quote says so. `None` while it has not said.
 fn status(result: &SearchResult, quote: Option<&WatchlistQuote>) -> Option<(&'static str, bool)> {
-    let hours = MarketHours::for_market(result.source, &result.full_symbol);
+    let (source, symbol) = result.source.hours_market(&result.full_symbol);
+    let symbol = &*symbol;
+    let hours = MarketHours::for_market(source, symbol);
     if hours.is_stock_session()
         || hours == MarketHours::ExchangeDays
         // biquote publishes no hours and shuts some of its tokens too: only its quote says.
-        || result.source == DataSource::Biquote
+        || source == DataSource::Biquote
         // An option trades in sessions the quote's age tells too.
-        || result.source.option(&result.full_symbol).is_some()
+        || source.option(symbol).is_some()
         // A future or currency pair is shut at the weekend, and a future in the hours its exchange
         // keeps between sessions, which the quote's age says: whether it is trading is not a label.
-        || result.source.contract(&result.full_symbol).is_some()
+        || source.contract(symbol).is_some()
     {
         return match quote.map(|quote| quote.freshness) {
             Some(Freshness::Live) => Some((tr!("Market open"), true)),
@@ -565,7 +567,7 @@ fn status(result: &SearchResult, quote: Option<&WatchlistQuote>) -> Option<(&'st
         };
     }
     // Forex and the CFDs on it rest over the weekend.
-    Some(if result.source.is_forex() {
+    Some(if source.is_forex() {
         (tr!("Open 24/5"), true)
     } else {
         (tr!("Open 24/7"), true)

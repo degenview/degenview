@@ -91,7 +91,7 @@ pub fn venue_text_width(ui: &Ui) -> f32 {
     PROVIDERS
         .into_iter()
         .chain(PREDICTION_PROVIDERS)
-        .chain([DataSource::CoinMarketCap])
+        .chain([DataSource::CoinMarketCap, DataSource::Formula])
         .flat_map(|source| {
             [
                 (source.display_name(), VENUE_SIZE, MEDIUM),

@@ -85,7 +85,7 @@ pub struct MarketRef {
     /// `BTCUSDT.P` is its USDⓈ-M perpetual, which has no 1s candles),
     /// `BTC-USD` (coinbase), `BTC-USDT` (okx), `BTC/USD` (kraken), `BTCUSDT` (bybit; `BTCUSDT.P` is its linear perpetual, `BTCUSD.P` its inverse one), `BTCUSDT` (bitget; `BTCUSDT.P` is its USDT perpetual), `BTC_USDT` (gateio), `BTCUSDT` (mexc), `BTC-EUR` (bitvavo), `BTCUSD` (bitstamp), `bitcoin` (coingecko), `chain/address` (dexscreener), `AAPL`
     /// (alpaca), `TOTAL` or `BTC.D` (cryptocap).
-    #[schemars(length(min = 1, max = 128))]
+    #[schemars(length(min = 1, max = degenview_market_core::market::formula::MAX_BYTES))]
     pub symbol: String,
 }
 
@@ -120,7 +120,7 @@ pub struct MarketCandlesParams {
     /// The market data provider.
     pub source: McpSource,
     /// The provider's own symbol, as `degenview_search_symbols` returns it.
-    #[schemars(length(min = 1, max = 128))]
+    #[schemars(length(min = 1, max = degenview_market_core::market::formula::MAX_BYTES))]
     pub symbol: String,
     /// The bar length: a count and a unit (s seconds, m minutes, h hours, D days, W weeks, M months, or 1Y),
     /// for example 15m, 4h, 1D, 2W, 3M.
@@ -180,7 +180,7 @@ pub struct AddMarket {
     /// The market data provider.
     pub source: McpSource,
     /// The provider's own symbol, as `degenview_search_symbols` returns it.
-    #[schemars(length(min = 1, max = 128))]
+    #[schemars(length(min = 1, max = degenview_market_core::market::formula::MAX_BYTES))]
     pub symbol: String,
     /// The section to put it in: its id (a section entry's `entry_id`) or its title (case ignored), including
     /// one made by `add_sections` in the same call. Omit for the end of the list.
@@ -193,7 +193,7 @@ pub struct AddMarket {
 #[serde(deny_unknown_fields)]
 pub struct MoveMarket {
     pub source: McpSource,
-    #[schemars(length(min = 1, max = 128))]
+    #[schemars(length(min = 1, max = degenview_market_core::market::formula::MAX_BYTES))]
     pub symbol: String,
     /// The section to move it to (its id or title). Omit to move it to the top of the
     /// list, ahead of every section.
@@ -669,7 +669,8 @@ impl DegenViewMcp {
             let symbol = instrument.symbol.clone();
             // The chart's own lane for that provider, so a slow or rate-limited one queues here
             // exactly as it does for a chart.
-            crate::service::work_queue::submit_for(source, move || {
+            let asked = symbol.clone();
+            crate::service::work_queue::submit_for_market(source, &asked, move || {
                 let _permit = permit;
                 let _ = sender.send(fetch(source, &symbol, timeframe, limit as u32));
             });

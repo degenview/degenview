@@ -564,7 +564,7 @@ msgstr "Un nombre de mercado tenue detrás de las velas. Desactivado."
 msgid "A fractal is a bar whose high (or low) is the highest (lowest) of the bars either side of it. Each is confirmed after those bars close, and the mark is placed back on the bar. Fractals are often used as support, resistance and stop levels."
 msgstr "Un fractal es una barra cuyo máximo (o mínimo) es el más alto (más bajo) de las barras a ambos lados. Cada uno se confirma cuando esas barras cierran, y la marca se coloca sobre la barra original. Los fractales se usan a menudo como niveles de soporte, resistencia y stop."
 
-#: src/ui/alert/editor.rs
+#: src/model/alert/draft/mod.rs
 msgid "A fresh current price is required for percentage alerts."
 msgstr "Las alertas porcentuales necesitan un precio actual reciente."
 
@@ -23248,3 +23248,61 @@ msgstr "Buscar mercados, leer cotizaciones y datos de empresas"
 #: src/model/mcp/mod.rs
 msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
 msgstr "Buscar símbolos en los proveedores de datos, leer el último precio, la variación en 24 horas y el volumen de un mercado, y leer los datos de una empresa de EE. UU.: estados financieros, resultados, dividendos y documentos presentados a la SEC."
+
+#: src/model/labels.rs
+msgid "A formula can hold at most {count} market."
+msgid_plural "A formula can hold at most {count} markets."
+msgstr[0] "Una fórmula admite como máximo {count} mercado."
+msgstr[1] "Una fórmula admite como máximo {count} mercados."
+
+#: src/model/labels.rs
+msgid "A formula can't hold another formula."
+msgstr "Una fórmula no puede contener otra fórmula."
+
+#: src/model/labels.rs
+msgid "A formula needs at least one market."
+msgstr "Una fórmula necesita al menos un mercado."
+
+#: src/model/labels.rs
+msgid "This formula is too long."
+msgstr "Esta fórmula es demasiado larga."
+
+#: src/model/labels.rs
+msgid "Check the formula at “{text}”."
+msgstr "Revisa la fórmula en «{text}»."
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Formula"
+msgstr "Fórmula"
+
+#: src/trading/paper/backend.rs
+msgid "Formulas have no tradable price, so paper trading skips them."
+msgstr "Las fórmulas no tienen un precio operable, así que el trading simulado las omite."
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Not a formula yet"
+msgstr "Aún no es una fórmula"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Spread"
+msgstr "Diferencial"
+
+#: src/model/labels.rs
+msgid "The formula is not finished."
+msgstr "La fórmula no está terminada."
+
+#: src/model/labels.rs
+msgid "{prefix} isn't supported."
+msgstr "{prefix} no es compatible."
+
+#: src/model/labels.rs
+msgid "{venue} has no candles to calculate with."
+msgstr "{venue} no tiene velas con las que calcular."
+
+#: src/model/labels.rs
+msgid "An alert level must be above zero."
+msgstr "El nivel de una alerta debe ser mayor que cero."
+
+#: src/model/alert/draft/mod.rs
+msgid "A percentage alert needs a price above zero."
+msgstr "Una alerta porcentual necesita un precio mayor que cero."

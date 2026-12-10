@@ -244,8 +244,11 @@ fn resolve(source: DataSource, ticker: &str, base: &str) -> (Option<String>, boo
             Err(()) => (None, true),
         };
     }
-    // The other prediction markets have no coin behind them, and a CoinMarketCap card is an index.
-    if source.is_prediction_market() || source == DataSource::CoinMarketCap {
+    // The other prediction markets have no coin behind them, a CoinMarketCap card is an index, and
+    // a formula is no one asset.
+    if source.is_prediction_market()
+        || matches!(source, DataSource::CoinMarketCap | DataSource::Formula)
+    {
         return (None, false);
     }
     // A market cap has no artwork; a dominance is a share of one coin, whose artwork it wears.

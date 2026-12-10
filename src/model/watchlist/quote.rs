@@ -42,7 +42,10 @@ impl ChangeBasis {
             | DataSource::Oanda
             | DataSource::Tiingo
             | DataSource::CryptoCap => Self::Rolling24h,
-            DataSource::Alpaca | DataSource::Yahoo | DataSource::Biquote => Self::PreviousClose,
+            // Its price is the newest day's close against the one before it.
+            DataSource::Alpaca | DataSource::Yahoo | DataSource::Biquote | DataSource::Formula => {
+                Self::PreviousClose
+            }
             DataSource::Polymarket | DataSource::Kalshi | DataSource::CoinMarketCap => Self::Window,
         }
     }
@@ -204,9 +207,14 @@ impl WatchlistQuote {
                 change = Some(delta);
                 // Percentage points of probability.
                 percent = Some(delta * 100.0);
-            } else if previous > 0.0 {
-                change = Some(quote.price - previous);
-                percent = Some((quote.price / previous - 1.0) * 100.0);
+            } else {
+                // A move is a share of its reference only where the reference is above zero.
+                if previous > 0.0 || source.takes_values_below_zero() {
+                    change = Some(quote.price - previous);
+                }
+                if previous > 0.0 {
+                    percent = Some((quote.price / previous - 1.0) * 100.0);
+                }
             }
         }
         Self {
@@ -258,7 +266,9 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
         | DataSource::Bitvavo
         | DataSource::Bitstamp
         | DataSource::DexScreener
-        | DataSource::Hyperliquid => 10,
+        | DataSource::Hyperliquid
+        // A request for every leg.
+        | DataSource::Formula => 10,
         DataSource::CoinGecko | DataSource::Polymarket | DataSource::Kalshi => 30,
         // Its readings come every five minutes and are kept for one.
         DataSource::CryptoCap => 60,
@@ -304,7 +314,7 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         | DataSource::Oanda
         | DataSource::Tiingo
         | DataSource::Biquote => 45,
-        DataSource::DexScreener | DataSource::Hyperliquid => 60,
+        DataSource::DexScreener | DataSource::Hyperliquid | DataSource::Formula => 60,
         // Coinbase is refreshed from REST every 30 seconds when the socket has been quiet.
         DataSource::Coinbase => 90,
         DataSource::CoinGecko | DataSource::Polymarket | DataSource::Kalshi => 120,
@@ -354,6 +364,8 @@ pub fn evaluate_freshness(
     }
     // Whether the market was trading at the time its prices are from: a late market still shows
     // the last close for the delay after the open, and moves for as long after the close.
+    let (source, symbol) = source.hours_market(symbol);
+    let symbol = &*symbol;
     let grid = source.market_grid(symbol);
     let market_ms = source.market_time_ms(symbol, SessionMode::Regular, now_ms);
     // A currency market rests over the weekend, and a future also in the hours its exchange keeps
@@ -780,6 +792,20 @@ mod tests {
             percent_text(Some(&down), Some(DataSource::Kalshi)),
             "-10.0 pp"
         );
+    }
+
+    /// A spread below zero moved by so much; no share of a negative number says by how much.
+    #[test]
+    fn a_formula_below_zero_has_a_move_and_no_percentage() {
+        let row = |source| {
+            let quote = source_quote(-7.0, Some(-10.0));
+            WatchlistQuote::from_source(("X", source), &quote, 0)
+        };
+        let formula = row(DataSource::Formula);
+        assert_eq!(formula.change, Some(3.0));
+        assert_eq!(formula.change_percent, None);
+        // Elsewhere a reference below zero is a bad price.
+        assert_eq!(row(DataSource::Binance).change, None);
     }
 
     #[test]

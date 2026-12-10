@@ -252,6 +252,7 @@ mod tests {
         assert!(!ChartWorkspace::supports_paper_trading(
             DataSource::CryptoCap
         ));
+        assert!(!ChartWorkspace::supports_paper_trading(DataSource::Formula));
         assert!(ChartWorkspace::supports_paper_trading(DataSource::Binance));
         assert!(ChartWorkspace::supports_paper_trading(DataSource::Alpaca));
         assert!(ChartWorkspace::supports_paper_trading(
