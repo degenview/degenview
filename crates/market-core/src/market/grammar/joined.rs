@@ -136,24 +136,31 @@ pub(super) fn quoted_in_usdt(pair: &str) -> String {
     }
 }
 
-/// Tokens a venue that writes pairs apart may list, whose names end like one of its quotes.
-const TOKENS_READING_AS_PAIRS: [&str; 11] = [
-    "BUSD", "CBBTC", "CBETH", "CRVUSD", "EZETH", "FDUSD", "JITOSOL", "LSETH", "RLUSD", "WEETH",
-    "WSTETH",
+/// Tokens whose names end like a quote and never name a pair, on any venue that writes asset and
+/// quote apart. What reads as a pair on one venue and is a token on another is that venue's list.
+const TOKENS_READING_AS_PAIRS: [&str; 13] = [
+    "BABYDOGE", "CBBTC", "CBETH", "EZETH", "FDUSD", "JITOSOL", "LSETH", "PUMPBTC", "PYUSD",
+    "RLUSD", "STETH", "WEETH", "WSTETH",
 ];
 
 /// [`super::SymbolGrammar::joined_pair`] for a venue that writes asset and quote apart. Nothing
-/// looks the ticker up, so a token whose name ends like a quote (`WBTC`, `PYUSD`) stays a token.
-pub(super) fn written_apart(grammar: &dyn super::SymbolGrammar, ticker: &str) -> Option<String> {
-    let upper = ticker.to_ascii_uppercase();
-    if !upper.chars().all(|c| c.is_ascii_alphanumeric())
-        || ASSETS_READING_AS_PAIRS.contains(&upper.as_str())
+/// looks the ticker up, so a token whose name ends like a quote (`WBTC`, `PYUSD`, and the venue's
+/// own `tokens`) stays a token; anything else that ends in a quote is the pair, as TradingView's
+/// tickers are (`SUSD` is Sonic in dollars).
+pub(super) fn written_apart(
+    grammar: &dyn super::SymbolGrammar,
+    ticker: &str,
+    tokens: &[&str],
+) -> Option<String> {
+    let upper = ticker.to_uppercase();
+    if !upper.chars().all(char::is_alphanumeric)
         || TOKENS_READING_AS_PAIRS.contains(&upper.as_str())
+        || tokens.contains(&upper.as_str())
     {
         return None;
     }
     let (base, quote) = grammar.split_pair(&upper)?;
-    if base.len() == 1 && !ONE_LETTER_BASE_QUOTES.contains(&quote) {
+    if base.chars().count() == 1 && !ONE_LETTER_BASE_QUOTES.contains(&quote) {
         return None;
     }
     grammar.pair_symbol(base, quote)

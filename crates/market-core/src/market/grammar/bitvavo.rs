@@ -14,7 +14,7 @@ impl SymbolGrammar for Grammar {
     }
 
     fn joined_pair(&self, ticker: &str) -> Option<String> {
-        joined::written_apart(self, ticker)
+        joined::written_apart(self, ticker, &[])
     }
 
     fn pair_symbol(&self, base: &str, quote: &str) -> Option<String> {

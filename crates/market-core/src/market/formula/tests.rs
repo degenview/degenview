@@ -733,6 +733,17 @@ fn a_pair_written_joined_is_spelled_as_its_venue_writes_it() {
         ("COINBASE:CBETH", "CBETH-USD"),
         ("COINBASE:PYUSD", "PYUSD-USD"),
         ("KUCOIN:STETH", "STETH-USDT"),
+        // TradingView's tickers are pairs: Sonic, Gravity, Curve and Threshold in dollars.
+        ("COINBASE:SUSD", "S-USD"),
+        ("COINBASE:GUSD", "G-USD"),
+        ("COINBASE:CRVUSD", "CRV-USD"),
+        ("COINBASE:TUSD", "T-USD"),
+        // The same letters are a token where the venue lists it and not that pair.
+        ("KUCOIN:TUSD", "TUSD-USDT"),
+        ("KRAKEN:AIXBT", "AIXBT/USD"),
+        ("KRAKEN:AIXBTUSD", "AIXBT/USD"),
+        ("OKX:OKSOL", "OKSOL-USDT"),
+        ("GATEIO:龙虾USDT", "龙虾_USDT"),
     ] {
         assert_eq!(legs_of(&format!("{text}*2")), [symbol], "{text}");
     }
