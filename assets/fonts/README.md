@@ -1,6 +1,6 @@
 # Bundled fonts
 
-Five fonts are compiled into DegenView (`include_bytes!` in `src/ui/theme/`), all under the
+Six fonts are compiled into DegenView (`include_bytes!` in `src/ui/theme/`), all under the
 **SIL Open Font License 1.1** and none with a Reserved Font Name. The licence texts are
 `OFL-JetBrainsMono.txt`, `OFL-NotoSansSymbols2.txt`, `OFL-Inter.txt`, `OFL-NotoSansSC.txt` and `OFL-NotoSansDevanagari.txt`. They are copied into the macOS app
 (`Contents/Resources/Licenses/`), the Flatpak (`/app/share/licenses/es.nico.degenview/`) and the Linux
@@ -15,6 +15,7 @@ their own licence.
 | `NotoSansSymbols2-subset.ttf` | Noto Sans Symbols 2 2.008, subset | the last glyph fallback of every font family | `OFL-NotoSansSymbols2.txt` |
 | `NotoSansSC-language-names.otf` | Noto Sans SC Regular 2.004, subset | the Han characters of the languages' own names in the language picker | `OFL-NotoSansSC.txt` |
 | `NotoSansDevanagari-Regular.ttf` | Noto Sans Devanagari 2.007 Regular (unhinted) | Devanagari text (the Hindi interface, and names typed in it), a fallback of every family | `OFL-NotoSansDevanagari.txt` |
+| `NotoSansSC-ui.otf` | Noto Sans SC Regular 2.004, subset | the Han characters of a Chinese interface **on Android**, where there is no system font to read | `OFL-NotoSansSC.txt` |
 
 ## JetBrains Mono
 
@@ -122,6 +123,47 @@ shasum -a 256 NotoSansSC-Regular.otf   # faa6c9df652116dde789d351359f3d7e5d2285a
 hb-subset NotoSansSC-Regular.otf --unicodes=U+7B80,U+4F53,U+4E2D,U+6587 \
   --layout-features= --no-hinting '--name-IDs=*' --output-file=NotoSansSC-language-names.otf
 ```
+
+## Noto Sans SC for the UI
+
+`NotoSansSC-ui.otf` is the same **Noto Sans SC** Regular, subset to the Han characters an interface
+actually draws: **GB2312** (7,445 characters, so anything a script, a symbol name or a person types
+is covered) plus every character the Chinese catalog writes, 7,543 in all, 1,569,580 bytes of the
+original's 8,331,336.
+
+A desktop never uses it: `ui::theme::cjk::system_font` reads the machine's own Chinese font, which
+every Windows, macOS and Linux install has, and pointing at that keeps the app looking native.
+Android has neither a path to read nor `fc-match` to ask, so the font ships in the APK and is the
+`han` entry of the chain there (`ui::theme::add_han_fallback`).
+
+```
+sha256  082b6854238b7fe5569e3ea203def1d5cf305229b80c7e041ea2de656d1a4d5c  NotoSansSC-ui.otf
+```
+
+To regenerate it (`fontTools`, here 4.69.1; another version may write other bytes), from the same
+`NotoSansSC-Regular.otf` the section above fetches:
+
+```sh
+# Every Han character GB2312 has, then every character the Chinese catalog writes.
+python3 - <<'PY' > chars.txt
+chars = set()
+for hi in range(0xA1, 0xF8):
+    for lo in range(0xA1, 0xFF):
+        try: chars.add(bytes([hi, lo]).decode("gb2312"))
+        except UnicodeDecodeError: pass
+import re
+for line in open("assets/locales/zh.po", encoding="utf-8"):
+    m = re.match(r'^msgstr "(.*)"$', line.rstrip())
+    if m: chars.update(m.group(1))
+print("".join(sorted(c for c in chars if c.isprintable() or c == " ")), end="")
+PY
+python3 -m fontTools.subset NotoSansSC-Regular.otf --text-file=chars.txt \
+  --output-file=NotoSansSC-ui.otf --layout-features= --no-hinting --desubroutinize \
+  --drop-tables+=DSIG '--name-IDs=*'
+```
+
+Characters the subset leaves out (`₅`, `↵`, `▸`, `⌥`, `✕`, `↩` in the catalog) are not Han and are
+drawn by `NotoSansSymbols2-subset.ttf`, which follows it in the chain.
 
 ## Noto Sans Devanagari
 

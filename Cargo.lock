@@ -197,6 +197,7 @@ dependencies = [
  "ndk-context",
  "ndk-sys",
  "num_enum",
+ "simd_cesu8",
  "thiserror 2.0.21",
 ]
 
@@ -1131,6 +1132,7 @@ checksum = "be1e0bca6c3637f992fc1cc7cbc52a78c1ef6db076dbf1059c4323d6a2048376"
 name = "degenview"
 version = "0.6.0-rc.50"
 dependencies = [
+ "android-activity",
  "axum",
  "block2 0.6.2",
  "brotli-decompressor",
@@ -1159,6 +1161,7 @@ dependencies = [
  "icu_time",
  "image",
  "jiff",
+ "jni",
  "libc",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",

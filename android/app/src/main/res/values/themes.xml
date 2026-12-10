@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- `GameActivity` extends `AppCompatActivity`, so the theme has to be an AppCompat one: with a
+         plain framework theme the activity throws "You need to use a Theme.AppCompat theme" before
+         the surface is ever created. No action bar: the app paints every pixel it is given. -->
+    <style name="Theme.DegenView" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowActionBar">false</item>
+        <!-- The status bar stays: it shows the time and the battery, and it has to remain
+             pullable. The app's layout leaves its height clear through the safe-area insets
+             (`src/safe_area.rs`), so nothing covers it. -->
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <!-- Not `windowFullscreen`: that hides the status bar outright, and then it can be
+             neither seen nor pulled down. -->
+        <item name="android:windowFullscreen">false</item>
+        <item name="android:windowContentOverlay">@null</item>
+    </style>
+</resources>

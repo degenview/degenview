@@ -71,20 +71,9 @@ dev-mock-broker = ["degenview-brokers/testing"]
 [dependencies]
 # The patched eframe 0.37 in our own crate (a hidden viewport is never presented, windows show after
 # their first painted frame; issue #622 and #733): AGENTS.md "Supply chain".
-# The library is still called `eframe`, so `use eframe::...` is unchanged.
-# Its default features are listed, all but `system_fonts` (on-demand system font fallback, new in 0.37):
-# the app picks its own fonts (`ui::theme`).
-eframe = { package = "degenview-eframe", version = "=0.37.4", default-features = false, features = [
-    "accesskit",
-    "clipboard",
-    "default_fonts",
-    "links",
-    "persistence",
-    "wayland",
-    "web_screen_reader",
-    "wgpu",
-    "x11",
-] }
+# The library is still called `eframe`, so `use eframe::...` is unchanged. It is named per target at
+# the end of this file: its feature list is what a platform can draw with, and Android shares none
+# of the desktop's windowing features.
 # Only for two features eframe does not forward; used through `eframe::egui`. The emoji fonts egui
 # moved behind a feature in 0.37 (signposts and market names need them), and `experimental`, which
 # only makes the widget theme API public (`ui::theme::text_fields`).
@@ -93,7 +82,8 @@ egui = { version = "0.37.0", default-features = false, features = [
     "monochrome_emoji_fonts",
 ] }
 # Only for winit's default features (Wayland loaded at run time, client-side decorations), which
-# eframe's own defaults turn on and the list above cannot name. Not used from code.
+# eframe's own defaults turn on and the list above cannot name. Not used from code. Its X11 and
+# Wayland dependencies are gated on those platforms inside the crate, so Android builds them not.
 winit = "0.30.13"
 # Reads the name and post tables of installed fonts to list the monospaced families (the same
 # version egui already builds).
@@ -170,6 +160,41 @@ degenview-chart-core.workspace = true
 # follows the proxy setting.
 degenview-fundamentals = { version = "=0.1.1", default-features = false }
 
+# The desktop's eframe: its default features, all but `system_fonts` (on-demand system font
+# fallback, new in 0.37): the app picks its own fonts (`ui::theme`).
+[target.'cfg(not(target_os = "android"))'.dependencies]
+eframe = { package = "degenview-eframe", version = "=0.37.4", default-features = false, features = [
+    "accesskit",
+    "clipboard",
+    "default_fonts",
+    "links",
+    "persistence",
+    "wayland",
+    "web_screen_reader",
+    "wgpu",
+    "x11",
+] }
+
+# Android: the phone layout draws in the platform's one surface, so eframe is asked for the
+# game-activity backend (the only one `accesskit` builds beside; see eframe's own `compile_error!`)
+# and for none of the desktop's windowing features.
+# `android-activity` itself is named for `android_main`'s argument and for the app's own files
+# folder (`paths::android_dir`); it is already in the tree through eframe and winit.
+[target.'cfg(target_os = "android")'.dependencies]
+android-activity = { version = "0.6.1", default-features = false }
+# The status bar's room comes from Android's `WindowInsets`, which only Java sees: the shell reads
+# it (`MainActivity.java`) and the library asks for it through JNI (`src/safe_area.rs`). The same
+# version `android-activity 0.6.1` depends on, and with the same features it asks for, so the tree
+# keeps one copy and the lock file needs no entry of its own for it.
+jni = "0.22.4"
+eframe = { package = "degenview-eframe", version = "=0.37.4", default-features = false, features = [
+    "android-game-activity",
+    "clipboard",
+    "default_fonts",
+    "persistence",
+    "wgpu",
+] }
+
 # Secret storage on Linux (docs/flatpak.md): the Secret Service, or the Secret portal in a Flatpak.
 [target.'cfg(target_os = "linux")'.dependencies]
 oo7 = "0.7"
@@ -241,6 +266,11 @@ objc2-user-notifications = { version = "0.3.2", features = [
 [lib]
 # The only doc blocks are `text`/`json` illustrations, so the rustdoc pass of `cargo test` ran nothing.
 doctest = false
+# `cdylib` is what Android loads: `GameActivity` opens `libdegenview.so` and calls `android_main` in
+# it, so the library itself is the app there. Cargo has no per-target `crate-type`, so the desktop
+# builds one too — one extra link of code it already compiled, which is the price of keeping a
+# single crate. `rlib` stays for the binary and the tests.
+crate-type = ["rlib", "cdylib"]
 
 [profile.dev]
 # Line tables keep file:line in backtraces; full DWARF for every dependency was a third of a fresh target/.

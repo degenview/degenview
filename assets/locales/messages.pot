@@ -5696,6 +5696,10 @@ msgstr ""
 msgid "Descriptions are at most {max} characters."
 msgstr ""
 
+#: src/model/ui_mode.rs
+msgid "Desktop"
+msgstr ""
+
 #: src/ui/drawing/properties/style.rs
 #: src/ui/paper/tables.rs
 msgid "Details"
@@ -7579,6 +7583,10 @@ msgstr ""
 
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Focus a market chart: an order is for the chart's market."
+msgstr ""
+
+#: src/model/ui_mode.rs
+msgid "Follow the device"
 msgstr ""
 
 #: src/ui/settings/network/mod.rs
@@ -11291,6 +11299,10 @@ msgstr ""
 msgid "No chart for this market"
 msgstr ""
 
+#: src/app/mobile.rs
+msgid "No chart open"
+msgstr ""
+
 #: src/ui/settings/mcp/clients.rs
 msgid "No clients yet. Generate a credential above to connect one."
 msgstr ""
@@ -11630,6 +11642,10 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No watchlist markets yet"
+msgstr ""
+
+#: src/app/mobile.rs
+msgid "No watchlist open"
 msgstr ""
 
 #: src/ui/webhook/picker.rs
@@ -12304,6 +12320,12 @@ msgid ""
 "provider for are skipped."
 msgstr ""
 
+#: src/ui/settings/appearance.rs
+msgid ""
+"One window per tab on a desktop, or one page and three tabs on a phone. A "
+"change takes effect the next time DegenView starts."
+msgstr ""
+
 #: src/model/labels.rs
 msgid "One-hour candles"
 msgstr ""
@@ -12460,6 +12482,10 @@ msgstr ""
 
 #: src/ui/chart/indicator_host.rs
 msgid "Open a chart to add indicators to it."
+msgstr ""
+
+#: src/app/mobile.rs
+msgid "Open a chart to see its watchlist"
 msgstr ""
 
 #: src/ui/settings/mcp/clients.rs
@@ -13157,6 +13183,10 @@ msgstr ""
 #: src/ui/chart/symbol_picker/columns.rs
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Perpetual"
+msgstr ""
+
+#: src/model/ui_mode.rs
+msgid "Phone"
 msgstr ""
 
 #: src/ui/replay/bar.rs
@@ -14958,7 +14988,7 @@ msgid "Restart to Update"
 msgstr ""
 
 #: src/ui/settings/window.rs
-msgid "Restart to change the language?"
+msgid "Restart to apply the change?"
 msgstr ""
 
 #: src/app/window.rs
@@ -21103,6 +21133,10 @@ msgstr ""
 #: src/pine_studio/drawer/figures.rs
 #: src/ui/pine/report.rs
 msgid "Win rate"
+msgstr ""
+
+#: src/ui/settings/appearance.rs
+msgid "Window layout"
 msgstr ""
 
 #: src/ui/settings/network/dns.rs

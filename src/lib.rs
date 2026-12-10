@@ -17,6 +17,7 @@ mod paths;
 mod pine;
 mod pine_studio;
 mod platform;
+mod safe_area;
 mod service;
 mod store;
 mod sync;
@@ -35,11 +36,47 @@ pub fn run_gui() -> Result<(), Box<dyn std::error::Error>> {
     run_gui_with(None)
 }
 
+/// The activity Android launched the process for: eframe cannot build its event loop without it.
+/// Every other platform has nothing to hand over.
+#[cfg(target_os = "android")]
+pub type AndroidAppHandle = android_activity::AndroidApp;
+#[cfg(not(target_os = "android"))]
+pub type AndroidAppHandle = std::convert::Infallible;
+
+/// The `android_main` entry point: the platform starts the app here, handing it the activity the
+/// process was launched for. `android-activity` looks the symbol up by name, so it is unmangled;
+/// edition 2024 requires the attribute to say it is unsafe.
+#[cfg(target_os = "android")]
+#[unsafe(no_mangle)]
+fn android_main(app: android_activity::AndroidApp) {
+    install_panic_hook(|message| eprintln!("DegenView stopped unexpectedly: {message}"));
+    // Before the database opens: `paths::data_dir` asks the activity for the app's files folder.
+    paths::set_android_app(app.clone());
+    if let Err(error) = run_gui_inner(None, Some(app)) {
+        note_startup(&format!("failed: {error}"));
+        eprintln!("DegenView failed to start: {error}");
+    }
+}
+
 /// Runs the app. `sync` connects iCloud Sync to CloudKit; builds without it pass `None` and the
 /// feature stays out of Settings.
 pub fn run_gui_with(
     sync: Option<std::sync::Arc<dyn TransportFactory>>,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    run_gui_inner(sync, None)
+}
+
+/// The body both entry points share. `android_app` is the activity Android launched the process
+/// for; every other platform passes `None` and its type cannot be constructed.
+fn run_gui_inner(
+    sync: Option<std::sync::Arc<dyn TransportFactory>>,
+    android_app: Option<AndroidAppHandle>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    // Read only inside the `cfg(target_os = "android")` block that builds the viewport below;
+    // naming it here keeps the desktop build free of an unused-variable warning, which a release
+    // build turns into an error.
+    #[cfg(not(target_os = "android"))]
+    let _ = &android_app;
     crash_report::begin_startup_log();
     // Started by an update on Windows or Linux: let the process it replaces exit before the database
     // opens, and do not open it at all if that process never does (two instances on one store).
@@ -47,6 +84,14 @@ pub fn run_gui_with(
     crash_report::note("opening the database");
     let store = store::open_default()?;
     crash_report::note("database open");
+    // Before the first window is built: which layout to draw. The two need opposite root viewports
+    // (the desktop's is a hidden coordinator, the phone's is the whole screen), so this is read
+    // here, once, and a change reaches it at the next start.
+    let ui_mode = degenview_market_core::lock::lock(&store)
+        .setting::<model::ui_mode::UiMode>(model::ui_mode::KEY)
+        .unwrap_or_default()
+        .resolved();
+    crash_report::note(&format!("layout: {ui_mode:?}"));
     // Before the first request: every agent and live feed follows the saved network settings.
     service::net::init(&degenview_market_core::lock::lock(&store));
     // Before the first window draws: every label is looked up in this language.
@@ -85,19 +130,35 @@ pub fn run_gui_with(
         crash_report::note(graphics.note());
         let options = eframe::NativeOptions {
             wgpu_options: graphics.configure(eframe::NativeOptions::default().wgpu_options),
-            viewport: egui::ViewportBuilder::default()
-                .with_title("DegenView")
-                .with_app_id(ui::window::chrome::APP_ID)
+            // Android starts the app from `android_main`, and eframe refuses to build its event loop
+            // without the handle to the activity.
+            #[cfg(target_os = "android")]
+            android_app: android_app.clone(),
+            viewport: {
                 // The surface is shared by every window, and eframe reads whether it may be
                 // transparent from this first one (`ui::window::corners`).
-                .with_transparent(ui::window::chrome::rounded_corners())
-                .with_icon(icon.clone())
-                .with_inner_size([1.0, 1.0])
-                .with_position([-10_000.0, -10_000.0])
-                // The root is only the coordinator and never shows: `degenview-eframe` leaves a
-                // window the app built hidden hidden (Wayland cannot hide one, so there it never
-                // presents it either).
-                .with_visible(false),
+                let base = egui::ViewportBuilder::default()
+                    .with_title("DegenView")
+                    .with_app_id(ui::window::chrome::APP_ID)
+                    .with_transparent(ui::window::chrome::rounded_corners())
+                    .with_icon(icon.clone());
+                match ui_mode {
+                    // The phone layout draws the page and its two tabs in the root: it is the only
+                    // window there is, so it is the whole screen and it shows. It is *not* asked
+                    // for as fullscreen: a fullscreen window hides the status bar and the gesture
+                    // bar, and then neither can be pulled down — the very space the layout keeps
+                    // clear through `safe_area` would be gone. A normal visible window fills the
+                    // screen on Android anyway, under both bars.
+                    model::ui_mode::UiMode::Phone => base.with_visible(true),
+                    // The root is only the coordinator and never shows: `degenview-eframe` leaves a
+                    // window the app built hidden hidden (Wayland cannot hide one, so there it never
+                    // presents it either).
+                    _ => base
+                        .with_inner_size([1.0, 1.0])
+                        .with_position([-10_000.0, -10_000.0])
+                        .with_visible(false),
+                }
+            },
             ..Default::default()
         };
 
