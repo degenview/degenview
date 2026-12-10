@@ -55,14 +55,14 @@ fn is_pair_spelling(text: &str) -> bool {
 }
 
 /// An asset's own name (`SOL`, `XAG`, `JITOSOL`): a word that is no number, index or share, and
-/// not already a pair priced in money (`BTCUSDT`, `EURUSD`).
+/// not already a pair, priced in money (`BTCUSDT`, `EURUSD`) or in a coin (`SOLBTC`).
 fn is_asset(word: &str) -> bool {
     let upper = word.to_uppercase();
     let priced = || {
         (2..upper.len()).any(|at| {
             upper
                 .get(at..)
-                .is_some_and(|quote| quote.len() >= 3 && is_money(quote))
+                .is_some_and(|quote| quote.len() >= 3 && is_quote(quote))
         })
     };
     number(word).is_none()

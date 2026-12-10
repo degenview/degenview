@@ -42,8 +42,9 @@ TradingView's rule for a daily bar, measured on `BINANCE:BTCUSDT/BINANCE:ETHUSDT
 
 A candle longer than a day is the formula's daily candles rolled up, as TradingView's is (measured
 2026-12-10), not the formula of the legs' weekly candles, whose highs and lows come out narrower.
-Each leg is asked for as many days as the wanted candles can hold. On a venue that keeps only so
-many (Kraken, 720), the oldest week or month can be a part one.
+Each leg is asked for as many days as the wanted candles can hold; a leg that sent only part of the
+first week or month is asked for the rest. A venue that keeps only so many days (Kraken, 720) is
+not asked, and its history ends at the last whole one.
 
 Bars of a day or longer pair by the UTC date of their open, four hours on: currency and futures
 bars are stamped the evening before. Shorter ones pair by their middle.

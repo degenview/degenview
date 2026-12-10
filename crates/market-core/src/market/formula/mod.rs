@@ -17,7 +17,7 @@ mod parse;
 #[cfg(test)]
 mod tests;
 
-pub use bars::{combine, leg_timeframe, roll_up};
+pub use bars::{combine, lead_ms, leg_timeframe, opens_its_bucket, roll_up};
 pub use parse::{detect, parse};
 
 use crate::{DataSource, InstrumentId};

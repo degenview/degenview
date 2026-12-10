@@ -381,6 +381,10 @@ fn a_providers_hyphenated_symbol_is_one_leg() {
     assert_eq!(legs("YAHOO:AAPL-BTCUSDT"), ["AAPL", "BTCUSDT"]);
     assert_eq!(legs("HYPERLIQUID:PURR/USDC*2"), ["PURR/USDC"]);
     assert_eq!(legs("OKX:BTC-USDT-SWAP^2"), ["BTC-USDT-SWAP"]);
+    // Pairs priced in a coin are markets, so what is between them is arithmetic.
+    assert_eq!(legs("ETHBTC/SOLBTC"), ["ETHBTC", "SOLBTC"]);
+    assert_eq!(legs("LINKBTC-ETHBTC"), ["LINKBTC", "ETHBTC"]);
+    assert_eq!(legs("BINANCE:LINKETH/UNIETH"), ["LINKETH", "UNIETH"]);
     assert_eq!(legs("OKX:BTC-USDT-OKX:ETH-USDT"), ["BTC-USDT", "ETH-USDT"]);
     assert_eq!(legs("HYPERLIQUID:ETH/HYPERLIQUID:BTC"), ["ETH", "BTC"]);
     assert_eq!(legs("YAHOO:AAPL-YAHOO:MSFT"), ["AAPL", "MSFT"]);
@@ -554,6 +558,8 @@ fn a_week_rolled_up_from_days_is_tradingviews() {
         (3.112157951, 3.419611123, 3.063961103, 3.256122293)
     );
     assert_eq!((week.open_time, week.volume), (monday, 7.0));
+    assert!(opens_its_bucket(&candles[0], Timeframe::WEEK_1));
+    assert!(!opens_its_bucket(&candles[1], Timeframe::WEEK_1));
     assert_eq!(leg_timeframe(Timeframe::WEEK_1), Timeframe::DAY_1);
     assert_eq!(leg_timeframe(Timeframe::DAY_1), Timeframe::DAY_1);
 }

@@ -403,6 +403,12 @@ impl DataSource {
         (self == Self::Yahoo && self.option(symbol).is_some()).then_some(YAHOO_OPTION.as_slice())
     }
 
+    /// The most candles of one length the source has at all; `None` where older ones can be paged
+    /// to.
+    pub fn candles_kept(self) -> Option<usize> {
+        (self == Self::Kraken).then_some(KRAKEN_BARS)
+    }
+
     /// Whether a value of zero or less is a real value here, and not a bad price: a formula can
     /// subtract one market from a bigger one.
     pub fn takes_values_below_zero(self) -> bool {

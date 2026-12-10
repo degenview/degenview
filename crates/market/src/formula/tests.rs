@@ -301,3 +301,83 @@ fn a_week_is_the_formulas_days_rolled_up() {
     asked.sort();
     assert_eq!(asked, ["BINANCE:BTCUSDT 1d 100", "BINANCE:ETHUSDT 1d 100"]);
 }
+
+#[test]
+fn a_first_week_a_leg_sent_part_of_is_completed() {
+    let rig = Rig::new();
+    for leg in ["BINANCE:BTCUSDT", "BINANCE:ETHUSDT"] {
+        rig.legs.answer(
+            leg,
+            Ok((0..5)
+                .map(|day| day_after_monday(day, 10.0 + day as f64))
+                .collect()),
+        );
+    }
+    // Its newest candles start on Wednesday; Monday and Tuesday are only had by asking.
+    rig.legs.hold_from("BINANCE:ETHUSDT", 20_775 * DAY);
+    let venues = Venues::new(&rig.context());
+    let symbol = ratio();
+    let weeks = venues
+        .venue(DataSource::Formula)
+        .candles()
+        .fetch(&CandleRequest::latest(&symbol, Timeframe::WEEK_1, 5))
+        .unwrap();
+    assert_eq!(weeks.len(), 1);
+    assert_eq!((weeks[0].volume, weeks[0].open_time), (10.0, 20_773 * DAY));
+}
+
+#[test]
+fn a_range_from_a_week_takes_the_day_stamped_the_evening_before_it() {
+    let rig = Rig::new();
+    for leg in ["BINANCE:BTCUSDT", "BINANCE:ETHUSDT"] {
+        // Days stamped 21:00 the evening before, as a currency pair's are.
+        rig.legs.answer(
+            leg,
+            Ok((0..5)
+                .map(|day| {
+                    let mut bar = day_after_monday(day, 10.0);
+                    bar.open_time -= 3 * 3_600_000;
+                    bar
+                })
+                .collect()),
+        );
+    }
+    let venues = Venues::new(&rig.context());
+    let symbol = ratio();
+    let weeks = venues
+        .venue(DataSource::Formula)
+        .candles()
+        .fetch(&CandleRequest::between(
+            &symbol,
+            Timeframe::WEEK_1,
+            20_773 * DAY,
+            20_780 * DAY,
+            5,
+        ))
+        .unwrap();
+    assert_eq!(weeks.len(), 1);
+    assert_eq!(weeks[0].volume, 10.0);
+}
+
+#[test]
+fn a_venue_that_keeps_no_older_days_ends_at_a_whole_week() {
+    let rig = Rig::new();
+    // Kraken's 720 days, the first of them a Wednesday.
+    let first = 20_775 - 7 * 103;
+    for leg in ["KRAKEN:BTC/USD", "KRAKEN:ETH/USD"] {
+        rig.legs.answer(
+            leg,
+            Ok((0..720).map(|day| bar(first + day, 10.0)).collect()),
+        );
+    }
+    let venues = Venues::new(&rig.context());
+    let symbol = VenueSymbol::new(DataSource::Formula, "KRAKEN:BTC/USD/KRAKEN:ETH/USD");
+    let weeks = venues
+        .venue(DataSource::Formula)
+        .candles()
+        .fetch(&CandleRequest::latest(&symbol, Timeframe::WEEK_1, 300))
+        .unwrap();
+    assert_eq!(weeks[0].open_time, (20_773 - 7 * 102) * DAY);
+    // Nothing older is asked for.
+    assert_eq!(rig.legs.asked().len(), 2);
+}

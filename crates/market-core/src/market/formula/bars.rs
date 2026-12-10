@@ -53,16 +53,28 @@ pub fn roll_up(candles: &[Kline], timeframe: Timeframe) -> Vec<Kline> {
     rolled
 }
 
-/// The bucket `candle` belongs to. Venues stamp one day differently (Alpaca at New York's
-/// midnight, a coin at 00:00 UTC, a currency pair the evening before), and a share's hour starts
-/// on the half: days and longer go by their open, shorter candles by their middle.
-fn bucket(timeframe: Timeframe, candle: &Kline) -> i64 {
+/// How long before its bucket a leg's candle of `timeframe` may open: a currency pair's day opens
+/// the evening before, and a share's hour on the half.
+pub fn lead_ms(timeframe: Timeframe) -> i64 {
     let length = timeframe.nominal_ms();
-    let at = if length >= DAY_MS {
-        candle.open_time.saturating_add(EVENING_MS)
+    if length >= DAY_MS {
+        EVENING_MS
     } else {
-        candle.open_time.saturating_add(length / 2)
-    };
+        length / 2
+    }
+}
+
+/// Whether the day `candle` is the first of its bucket of `timeframe`: a rolled-up bar that
+/// starts on a later one may be missing its beginning.
+pub fn opens_its_bucket(candle: &Kline, timeframe: Timeframe) -> bool {
+    bucket(Timeframe::DAY_1, candle) == bucket(timeframe, candle)
+}
+
+/// The bucket `candle` belongs to. Venues stamp one day differently (Alpaca at New York's
+/// midnight, a coin at 00:00 UTC, a currency pair the evening before): days and longer go by
+/// their open, shorter candles by their middle.
+fn bucket(timeframe: Timeframe, candle: &Kline) -> i64 {
+    let at = candle.open_time.saturating_add(lead_ms(timeframe));
     bucket_start_ms(timeframe, at)
 }
 
