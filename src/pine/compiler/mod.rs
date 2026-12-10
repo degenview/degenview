@@ -1207,6 +1207,15 @@ struct ScanResult {
     diagnostics: Vec<Diagnostic>,
 }
 
+/// The names a script's `import` lines bind, which the parser has to know.
+pub(crate) fn import_aliases(source: &str) -> HashSet<String> {
+    scan_imports(source)
+        .declarations
+        .into_iter()
+        .map(|declaration| declaration.alias)
+        .collect()
+}
+
 fn scan_imports(source: &str) -> ScanResult {
     let mut declarations: Vec<ImportDeclaration> = Vec::new();
     let mut diagnostics = Vec::new();

@@ -16,6 +16,7 @@
 //! [`lower`] must write for it. See `docs/pine-versions.md`.
 
 pub mod availability;
+pub mod convert;
 pub mod lower;
 pub mod rules;
 

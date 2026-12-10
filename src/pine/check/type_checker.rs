@@ -116,6 +116,17 @@ const BOOL_PARAMETERS: [(&str, &str, usize); 14] = [
     ("strategy.close", "immediately", 5),
 ];
 
+/// The colour parameters of the functions that took `transp`, with their positions.
+const COLOR_PARAMETERS: [(&str, &str, usize); 7] = [
+    ("plot", "color", 2),
+    ("plotshape", "color", 4),
+    ("plotchar", "color", 4),
+    ("plotarrow", "colorup", 2),
+    ("plotarrow", "colordown", 3),
+    ("bgcolor", "color", 0),
+    ("fill", "color", 2),
+];
+
 /// The functions whose `offset` is one value for the whole script, with its position.
 const OFFSETS: [(&str, usize); 6] = [
     ("plot", 7),
@@ -1465,6 +1476,33 @@ impl TypeChecker {
         }
     }
 
+    /// v5's `transp` has no effect on a colour that is worked out at run time, as TradingView's
+    /// own warning says.
+    fn note_inert_transparency(
+        &mut self,
+        name: &str,
+        arguments: &[Argument],
+        values: &[Inferred],
+        site: usize,
+    ) {
+        if !arguments
+            .iter()
+            .any(|argument| argument.name.as_deref() == Some("transp"))
+        {
+            return;
+        }
+        let series = COLOR_PARAMETERS
+            .iter()
+            .filter(|(function, ..)| *function == name)
+            .any(|(_, parameter, position)| {
+                builtin_types::given(arguments, values, parameter, *position)
+                    .is_some_and(|value| value.qualifier() == Some(Qualifier::Series))
+            });
+        if series {
+            self.sites.inert_transparency.insert(site);
+        }
+    }
+
     /// The arguments whose qualifier a version limits.
     fn check_qualifiers(&mut self, name: &str, arguments: &[Argument], values: &[Inferred]) {
         let series = |parameter: &str, position: usize| {
@@ -1595,6 +1633,7 @@ impl TypeChecker {
         }
         self.check_na_functions(name, arguments, &values);
         self.check_qualifiers(name, arguments, &values);
+        self.note_inert_transparency(name, arguments, &values, site);
         let mut qualifier = Some(Qualifier::Constant);
         for value in &values {
             qualifier = max_qualifier(qualifier, value.qualifier());

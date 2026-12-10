@@ -91,6 +91,8 @@ impl PineStudio {
                     .is_some_and(|script| script.is_favorite),
                 script_type: open.script_type,
                 dirty: open.editor.is_dirty(),
+                is_v5: crate::pine::language::LanguageVersion::of_source(&open.editor.source)
+                    == crate::pine::language::LanguageVersion::V5,
             },
             view: ViewState {
                 panels: RailState::new(&self.prefs, profile_status.clone()),

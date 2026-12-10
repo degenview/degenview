@@ -489,7 +489,8 @@ fn v5_transp_fades_an_opaque_colour() {
         V5,
         "indicator(\"T\")\n\
          plot(close, \"opaque\", color.red, transp = 80)\n\
-         plot(close, \"own\", color.new(color.red, 50), transp = 80)",
+         plot(close, \"own\", color.new(color.red, 50), transp = 80)\n\
+         plot(close, \"series\", close > open ? color.red : color.red, transp = 80)",
         2,
     );
     let color = |title: &str| {
@@ -502,6 +503,7 @@ fn v5_transp_fades_an_opaque_colour() {
     };
     assert_eq!(color("opaque"), Some(0xFF52_5233));
     assert_eq!(color("own"), Some(0xFF52_527F));
+    assert_eq!(color("series"), Some(0xFF52_52FF));
 }
 
 /// Bars of `(open, high, low, close)`, a minute apart.
@@ -676,4 +678,120 @@ fn a_call_on_the_right_of_and_or_is_warned_about_only_where_it_can_be_skipped() 
     let body = "x = close > open and ta.sma(close, 3) > 0";
     assert!(!warnings(V5, body).iter().any(|code| code == "CW10002"));
     assert!(warnings(V6, body).iter().any(|code| code == "CW10002"));
+}
+
+fn converted(source: &str) -> crate::pine::language::convert::Conversion {
+    crate::pine::language::convert::convert(source, &NoLibraries)
+        .unwrap_or_else(|refusal| panic!("{source}\n{refusal:?}"))
+}
+
+#[test]
+fn converting_rewrites_what_changed_and_keeps_the_rest() {
+    let source = "//@version=5\n\
+        strategy(\"c\", overlay=true)\n\
+        // comment kept\n\
+        len = 7\n\
+        a = len / 2          // halves\n\
+        b = close > open\n\
+        bool c = na\n\
+        d = nz(b)\n\
+        e = bar_index ? 1 : 2\n\
+        if bar_index % 2\n    \
+        strategy.entry(\"L\", strategy.long, when = b)\n\
+        strategy.close(\"L\", when = not b)\n\
+        plot(close, transp = 80, color = color.red)\n\
+        z = 6[1]\n\
+        plot(c or d ? e : z + a, linewidth = 0)\n\
+        bool q = b ? true : na\n\
+        plotshape(q, color = color.teal, offset = 1, color = color.red)\n\
+        m = (len + 1) / 2 * 3\n\
+        len2 = 9\n\
+        len2 /= 2\n\
+        plot(m + len2)\n";
+    let conversion = converted(source);
+    let expected = "//@version=6\n\
+        strategy(\"c\", overlay=true)\n\
+        // comment kept\n\
+        len = 7\n\
+        a = int(len / 2)          // halves\n\
+        b = close > open\n\
+        bool c = false\n\
+        d = b\n\
+        e = bool(bar_index) ? 1 : 2\n\
+        if bool(bar_index % 2)\n    \
+        if b\n        \
+        strategy.entry(\"L\", strategy.long)\n\
+        if not b\n    \
+        strategy.close(\"L\")\n\
+        plot(close, color = color.red)\n\
+        z = 6\n\
+        plot(c or d ? e : z + a, linewidth = math.max(1, 0))\n\
+        bool q = b ? true : false\n\
+        plotshape(q, color = color.teal, offset = 1)\n\
+        m = int((len + 1) / 2) * 3\n\
+        len2 = 9\n\
+        len2 := int(len2 / (2))\n\
+        plot(m + len2)\n";
+    assert_eq!(conversion.source, expected);
+    assert!(conversion.errors.is_empty(), "{:?}", conversion.errors);
+    use crate::pine::language::convert::Concern;
+    for concern in [
+        Concern::DefaultMargin,
+        Concern::TransparencyDropped,
+        Concern::DuplicateDropped,
+        Concern::ColorShade,
+    ] {
+        assert!(
+            conversion.notes.iter().any(|note| note.concern == concern),
+            "{concern:?}: {:?}",
+            conversion.notes
+        );
+    }
+}
+
+#[test]
+fn a_converted_script_trades_and_computes_as_the_original() {
+    let source = "//@version=5\n\
+        strategy(\"c\", initial_capital = 100000, margin_long = 0, margin_short = 0)\n\
+        fast = 7 / 2\n\
+        up = close > open\n\
+        strategy.entry(\"L\", strategy.long, when = up and bar_index % 3)\n\
+        strategy.close(\"L\", when = not up)\n\
+        total = 0.0\n\
+        total := nz(total[1]) + fast + (up ? 1 : 0)\n";
+    let conversion = converted(source);
+    assert!(conversion.errors.is_empty(), "{:?}", conversion.errors);
+    let run = |source: &str| {
+        let program = compiler::compile(source, Limits::default(), &NoLibraries);
+        assert!(program.is_valid(), "{source}\n{:?}", program.diagnostics);
+        let mut session = Session::new(
+            program,
+            HashMap::new(),
+            Limits::default(),
+            None,
+            SymbolInfo::default(),
+            None,
+            None,
+        );
+        session.evaluate(&bars(200, 60_000)).expect("runs");
+        (
+            session.working.variables.get("total").cloned(),
+            session.working.broker.closed_trades.to_vec(),
+        )
+    };
+    let (before, after) = (run(source), run(&conversion.source));
+    assert!(!before.1.is_empty());
+    assert_eq!(before, after);
+}
+
+#[test]
+fn only_a_v5_script_that_compiles_is_converted() {
+    use crate::pine::language::convert::{Refusal, convert};
+    let v6 = "//@version=6\nindicator(\"x\")\nplot(close)";
+    assert!(matches!(convert(v6, &NoLibraries), Err(Refusal::NotV5)));
+    let broken = "//@version=5\nindicator(\"x\")\nplot(nothing)";
+    assert!(matches!(
+        convert(broken, &NoLibraries),
+        Err(Refusal::DoesNotCompile)
+    ));
 }

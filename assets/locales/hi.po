@@ -375,6 +375,10 @@ msgstr "आपके Keychain में एक कुंजी सहेजी �
 msgid "A label at the end of the line with its latest value."
 msgstr "लाइन के सिरे पर उसके ताज़ा मान वाला लेबल।"
 
+#: src/pine_studio/convert.rs
+msgid "A label's text is white by default in v6, not black."
+msgstr "v6 में लेबल का टेक्स्ट डिफ़ॉल्ट रूप से सफ़ेद होता है, काला नहीं।"
+
 #: src/model/session_stats/mod.rs
 msgid "A later bar trades above the day's first bar high. Needs the 1H timeframe."
 msgstr "बाद की कोई कैंडल दिन की पहली कैंडल के हाई से ऊपर ट्रेड करती है। 1H टाइमफ़्रेम ज़रूरी है।"
@@ -1446,6 +1450,10 @@ msgstr "कोई पता या रेंज, जैसे 192.168.1.20 य�
 #: src/ui/alert/center.rs
 msgid "An alert that fires once waits here until you re-enable it."
 msgstr "एक बार वाला अलर्ट ट्रिगर होने के बाद, आपके फिर चालू करने तक यहाँ रहता है।"
+
+#: src/pine_studio/convert.rs
+msgid "An argument given twice was reduced to the first."
+msgstr "दो बार दिए गए आर्ग्युमेंट में से सिर्फ़ पहला रखा गया।"
 
 #: src/trading/broker/backend.rs
 msgid "An estimate: {assets} could not be priced and is left out."
@@ -3936,6 +3944,18 @@ msgstr "रीप्ले नियंत्रित करें"
 #: src/ui/settings/ai.rs
 msgid "Conversations"
 msgstr "बातचीत"
+
+#: src/pine_studio/convert.rs
+msgid "Convert"
+msgstr "बदलें"
+
+#: src/pine_studio/convert.rs
+msgid "Convert to Pine Script v6"
+msgstr "Pine Script v6 में बदलें"
+
+#: src/pine_studio/menu_bar/file.rs
+msgid "Convert to v6…"
+msgstr "v6 में बदलें…"
 
 #: src/ui/drawing/properties/mod.rs
 msgid "Coordinates"
@@ -11282,6 +11302,14 @@ msgstr "एक सेकंड की कैंडल"
 msgid "Only PNG and JPEG pictures can be added."
 msgstr "सिर्फ़ PNG और JPEG तस्वीरें जोड़ी जा सकती हैं।"
 
+#: src/pine_studio/convert.rs
+msgid "Only a Pine Script v5 script can be converted."
+msgstr "सिर्फ़ Pine Script v5 की स्क्रिप्ट बदली जा सकती है।"
+
+#: src/pine_studio/convert.rs
+msgid "Only a script that compiles can be converted. Fix its errors first."
+msgstr "सिर्फ़ कंपाइल होने वाली स्क्रिप्ट बदली जा सकती है। पहले उसकी त्रुटियाँ ठीक करें।"
+
 #: src/ui/settings/graphics.rs
 msgid "Only change this if the app fails to start or still feels wrong."
 msgstr "इसे तभी बदलें जब ऐप शुरू न हो या फिर भी ठीक न लगे।"
@@ -16988,6 +17016,11 @@ msgstr "लाइन के विपरीत वह चाल जो उसे
 msgid "The name is also the tab title."
 msgstr "यही नाम टैब का शीर्षक भी होता है।"
 
+#: src/pine_studio/convert.rs
+msgid ""
+"The new script may not behave exactly as the old one. Compare their results."
+msgstr "नई स्क्रिप्ट का व्यवहार पुरानी जैसा हूबहू न भी हो। दोनों के नतीजों की तुलना करें।"
+
 #: src/ui/alert/center.rs
 msgid "The notification could not be delivered."
 msgstr "सूचना पहुँचाई नहीं जा सकी।"
@@ -17031,6 +17064,12 @@ msgstr "ऑर्डर की जानकारी अधूरी है।"
 #: src/ui/broker/panel.rs
 msgid "The order was found and is placed."
 msgstr "ऑर्डर मिल गया है और लगा हुआ है।"
+
+#: src/pine_studio/convert.rs
+msgid ""
+"The order's arguments are now worked out only when the condition holds. Keep "
+"ta.* results in variables above the if."
+msgstr "ऑर्डर के आर्ग्युमेंट अब सिर्फ़ शर्त पूरी होने पर निकाले जाते हैं। ta.* के नतीजे if से ऊपर वेरिएबल में रखें।"
 
 #: src/ui/chart/settings/canvas.rs
 msgid "The page the chart is drawn on. Colors you leave alone follow the app theme."
@@ -17187,6 +17226,10 @@ msgstr "मूव का पैमाना: इससे तय होता �
 #: src/pine_studio/ai/mod.rs
 msgid "The script already does this. Nothing to change."
 msgstr "स्क्रिप्ट पहले से यही करती है। बदलने को कुछ नहीं।"
+
+#: src/pine_studio/convert.rs
+msgid "The script changed since. Convert it again."
+msgstr "इस बीच स्क्रिप्ट बदल गई है। इसे फिर से बदलें।"
 
 #: src/pine_studio/ai/host.rs
 msgid "The script changed while the assistant was writing. Ask again to base the change on the current text."
@@ -19390,6 +19433,12 @@ msgstr "विन रेट"
 msgid "Win rate"
 msgstr "जीत दर"
 
+#: src/pine_studio/convert.rs
+msgid ""
+"With both a price and a distance in ticks, v5 used the price. v6 uses the one "
+"reached first."
+msgstr "कीमत और टिक में दूरी, दोनों होने पर v5 कीमत लेता था। v6 वह लेता है जो पहले पहुँचे।"
+
 #: src/ui/tradingview/choose/symbols.rs
 msgid "Without an Alpaca key, US stocks are matched on Yahoo Finance, which needs none. Add an Alpaca key in Settings to chart them on Alpaca’s own feed instead."
 msgstr "Alpaca कुंजी न होने पर US शेयरों का मिलान Yahoo Finance पर होता है, जिसे कुंजी की ज़रूरत नहीं। इसके बजाय Alpaca के अपने फ़ीड पर उनके चार्ट देखने के लिए सेटिंग में Alpaca कुंजी जोड़ें।"
@@ -20119,6 +20168,12 @@ msgstr "से रद्द करें"
 msgid "today"
 msgstr "आज"
 
+#: src/pine_studio/convert.rs
+msgid ""
+"transp was removed. Give the colour its transparency with color.new() to keep "
+"the plot faded."
+msgstr "transp हटा दिया गया। प्लॉट को हल्का रखने के लिए color.new() से रंग में पारदर्शिता दें।"
+
 #: src/model/editor_theme/roles.rs
 msgid "true, false and na"
 msgstr "true, false और na"
@@ -20143,6 +20198,33 @@ msgstr "अनपैक करने में बहुत ज़्याद�
 msgid "unreadable reply from GitHub"
 msgstr "GitHub से मिला जवाब पढ़ा नहीं जा सका"
 
+#: src/pine_studio/convert.rs
+msgid ""
+"v6 asks for a margin of 100% where none is named: entries beyond the funds are"
+" refused and margin calls close positions. margin_long = 0 and margin_short = "
+"0 keep the v5 results."
+msgstr "कोई मार्जिन न देने पर v6 100% मार्जिन माँगता है: पूँजी से बड़ी एंट्री अस्वीकार होती हैं और मार्जिन कॉल पोज़िशन बंद करती हैं। margin_long = 0 और margin_short = 0 से v5 के नतीजे बने रहते हैं।"
+
+#: src/pine_studio/convert.rs
+msgid "v6 draws this colour in another shade."
+msgstr "v6 इस रंग को दूसरे शेड में दिखाता है।"
+
+#: src/pine_studio/convert.rs
+msgid ""
+"v6 reads the loop's end again on every pass, and the loop changes it. Keep it "
+"in a variable before the loop."
+msgstr "v6 हर चक्कर में लूप का अंत दोबारा पढ़ता है, और लूप उसे बदलता है। उसे लूप से पहले किसी वेरिएबल में रखें।"
+
+#: src/pine_studio/convert.rs
+msgid ""
+"v6 runs this call only when the left side of and/or asks for it. Assign it to "
+"a variable first to keep the v5 results."
+msgstr "v6 यह कॉल तभी चलाता है जब and/or का बायाँ हिस्सा इसकी ज़रूरत बताए। v5 के नतीजे बनाए रखने के लिए इसे पहले किसी वेरिएबल में रखें।"
+
+#: src/pine_studio/convert.rs
+msgid "v6 writes timeframe.period with its number: 1D, 1W, 1M."
+msgstr "v6 timeframe.period को संख्या के साथ लिखता है: 1D, 1W, 1M।"
+
 #: src/model/editor_theme/roles.rs
 msgid "var, import, export, method, type, enum, and, or, not."
 msgstr "var, import, export, method, type, enum, and, or, not।"
@@ -20158,6 +20240,10 @@ msgstr "लोड होने का इंतज़ार"
 #: src/mcp/market/mod.rs
 msgid "watchlist {id}"
 msgstr "वॉचलिस्ट {id}"
+
+#: src/pine_studio/convert.rs
+msgid "when could not be moved. Put the call in an if of its own."
+msgstr "when को हटाकर if नहीं बनाया जा सका। कॉल को अपने अलग if में रखें।"
 
 #: src/pine_studio/library/unsaved.rs
 msgid "whitespace only"

@@ -13,7 +13,7 @@ use crate::ui::theme;
 use eframe::egui::{self, Key};
 
 /// Every Pine Studio sheet is this wide, as the layout sheets are.
-const SHEET_WIDTH: f32 = 420.0;
+pub(super) const SHEET_WIDTH: f32 = 420.0;
 
 impl PineStudio {
     pub(super) fn sheets_ui(&mut self, ctx: &egui::Context) {
@@ -40,6 +40,7 @@ impl PineStudio {
                 } => self.rename_sheet(ctx, id, name, error, needs_focus),
                 Sheet::ConfirmDelete { id, name } => self.delete_sheet(ctx, id, name),
                 Sheet::Alert(sheet) => self.alert_sheet(ctx, sheet),
+                Sheet::Convert(sheet) => self.convert_sheet(ctx, sheet),
             };
         }
     }

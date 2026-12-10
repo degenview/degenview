@@ -46,6 +46,14 @@ const WHEN_POSITIONS: [(&str, usize); 7] = [
     ("strategy.cancel_all", 0),
 ];
 
+/// Where `name`'s deprecated form has `when`, among its positional arguments.
+pub fn when_position(name: &str) -> Option<usize> {
+    WHEN_POSITIONS
+        .iter()
+        .find(|(function, _)| *function == name)
+        .map(|(_, position)| *position)
+}
+
 /// v5's `when`: the call's other arguments, and whether it is to run at all. It is named, or the
 /// `bool` written where the deprecated form had it; v6 has no such argument.
 pub fn take_when(name: &str, args: &mut Vec<Arg>) -> bool {
@@ -53,10 +61,7 @@ pub fn take_when(name: &str, args: &mut Vec<Arg>) -> bool {
         .iter()
         .position(|arg| arg.name.as_deref() == Some("when"));
     let found = named.or_else(|| {
-        let position = WHEN_POSITIONS
-            .iter()
-            .find(|(function, _)| *function == name)?
-            .1;
+        let position = when_position(name)?;
         let arg = args.get(position)?;
         (arg.name.is_none() && matches!(arg.value, RuntimeValue::Bool(_))).then_some(position)
     });

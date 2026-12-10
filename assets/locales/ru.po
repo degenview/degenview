@@ -636,6 +636,10 @@ msgstr "Ключ сохранён в Связке ключей. Введите �
 msgid "A label at the end of the line with its latest value."
 msgstr "Метка в конце линии с её последним значением."
 
+#: src/pine_studio/convert.rs
+msgid "A label's text is white by default in v6, not black."
+msgstr "В v6 текст метки по умолчанию белый, а не чёрный."
+
 #: src/model/session_stats/mod.rs
 msgid ""
 "A later bar trades above the day's first bar high. Needs the 1H timeframe."
@@ -1711,6 +1715,10 @@ msgstr ""
 #: src/ui/alert/center.rs
 msgid "An alert that fires once waits here until you re-enable it."
 msgstr "Оповещение, сработавшее один раз, ожидает здесь повторной активации."
+
+#: src/pine_studio/convert.rs
+msgid "An argument given twice was reduced to the first."
+msgstr "Из аргумента, переданного дважды, оставлен первый."
 
 #: src/trading/broker/backend.rs
 msgid "An estimate: {assets} could not be priced and is left out."
@@ -4204,6 +4212,18 @@ msgstr "Управлять воспроизведением"
 #: src/ui/settings/ai.rs
 msgid "Conversations"
 msgstr "История диалогов"
+
+#: src/pine_studio/convert.rs
+msgid "Convert"
+msgstr "Преобразовать"
+
+#: src/pine_studio/convert.rs
+msgid "Convert to Pine Script v6"
+msgstr "Преобразование в Pine Script v6"
+
+#: src/pine_studio/menu_bar/file.rs
+msgid "Convert to v6…"
+msgstr "Преобразовать в v6…"
 
 #: src/ui/drawing/properties/mod.rs
 msgid "Coordinates"
@@ -11322,6 +11342,14 @@ msgstr "Секундные свечи"
 msgid "Only PNG and JPEG pictures can be added."
 msgstr "Можно добавлять только изображения PNG и JPEG."
 
+#: src/pine_studio/convert.rs
+msgid "Only a Pine Script v5 script can be converted."
+msgstr "Преобразовать можно только скрипт Pine Script v5."
+
+#: src/pine_studio/convert.rs
+msgid "Only a script that compiles can be converted. Fix its errors first."
+msgstr "Преобразовать можно только скрипт, который компилируется. Сначала исправьте ошибки."
+
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Only count days that…"
 msgstr "Учитывать только дни, которые…"
@@ -16891,6 +16919,11 @@ msgstr "Откат против линии, который её разворач
 msgid "The name is also the tab title."
 msgstr "Имя также является заголовком вкладки."
 
+#: src/pine_studio/convert.rs
+msgid ""
+"The new script may not behave exactly as the old one. Compare their results."
+msgstr "Новый скрипт может вести себя не совсем так, как старый. Сравните результаты."
+
 #: src/ui/alert/center.rs
 msgid "The notification could not be delivered."
 msgstr "Не удалось доставить уведомление."
@@ -16938,6 +16971,12 @@ msgstr "Ордер не завершён."
 #: src/ui/broker/panel.rs
 msgid "The order was found and is placed."
 msgstr "Ордер найден и размещён."
+
+#: src/pine_studio/convert.rs
+msgid ""
+"The order's arguments are now worked out only when the condition holds. Keep "
+"ta.* results in variables above the if."
+msgstr "Аргументы ордера теперь вычисляются только при выполнении условия. Сохраните результаты ta.* в переменные перед if."
 
 #: src/ui/chart/settings/canvas.rs
 msgid ""
@@ -17107,6 +17146,10 @@ msgstr "Масштаб движения: определяет способ за�
 #: src/pine_studio/ai/mod.rs
 msgid "The script already does this. Nothing to change."
 msgstr "Скрипт уже делает это. Менять нечего."
+
+#: src/pine_studio/convert.rs
+msgid "The script changed since. Convert it again."
+msgstr "Скрипт с тех пор изменился. Преобразуйте его ещё раз."
 
 #: src/pine_studio/ai/host.rs
 msgid ""
@@ -19419,6 +19462,12 @@ msgstr "Винрейт"
 msgid "Win rate"
 msgstr "Винрейт"
 
+#: src/pine_studio/convert.rs
+msgid ""
+"With both a price and a distance in ticks, v5 used the price. v6 uses the one "
+"reached first."
+msgstr "Если заданы и цена, и расстояние в тиках, v5 брал цену. v6 берёт то, что достигается раньше."
+
 #: src/ui/portfolio/cmc_import.rs
 msgid "Won’t be imported"
 msgstr "Не будет импортировано"
@@ -20126,6 +20175,12 @@ msgstr "для отмены"
 msgid "today"
 msgstr "сегодня"
 
+#: src/pine_studio/convert.rs
+msgid ""
+"transp was removed. Give the colour its transparency with color.new() to keep "
+"the plot faded."
+msgstr "Аргумент transp удалён. Задайте прозрачность цвета через color.new(), чтобы график остался бледным."
+
 #: src/model/editor_theme/roles.rs
 msgid "true, false and na"
 msgstr "true, false и na"
@@ -20150,6 +20205,33 @@ msgstr "распаковка заняла слишком много времен
 msgid "unreadable reply from GitHub"
 msgstr "нечитаемый ответ от GitHub"
 
+#: src/pine_studio/convert.rs
+msgid ""
+"v6 asks for a margin of 100% where none is named: entries beyond the funds are"
+" refused and margin calls close positions. margin_long = 0 and margin_short = "
+"0 keep the v5 results."
+msgstr "Если маржа не указана, v6 требует 100 %: входы сверх средств отклоняются, а маржин-коллы закрывают позиции. margin_long = 0 и margin_short = 0 сохраняют результаты v5."
+
+#: src/pine_studio/convert.rs
+msgid "v6 draws this colour in another shade."
+msgstr "В v6 этот цвет имеет другой оттенок."
+
+#: src/pine_studio/convert.rs
+msgid ""
+"v6 reads the loop's end again on every pass, and the loop changes it. Keep it "
+"in a variable before the loop."
+msgstr "v6 заново читает конец цикла на каждом проходе, а цикл его меняет. Сохраните его в переменную перед циклом."
+
+#: src/pine_studio/convert.rs
+msgid ""
+"v6 runs this call only when the left side of and/or asks for it. Assign it to "
+"a variable first to keep the v5 results."
+msgstr "v6 выполняет этот вызов только когда того требует левая часть and/or. Сначала присвойте его переменной, чтобы сохранить результаты v5."
+
+#: src/pine_studio/convert.rs
+msgid "v6 writes timeframe.period with its number: 1D, 1W, 1M."
+msgstr "v6 записывает timeframe.period с числом: 1D, 1W, 1M."
+
 #: src/model/editor_theme/roles.rs
 msgid "var, import, export, method, type, enum, and, or, not."
 msgstr "var, import, export, method, type, enum, and, or, not."
@@ -20165,6 +20247,10 @@ msgstr "ожидание загрузки"
 #: src/mcp/market/mod.rs
 msgid "watchlist {id}"
 msgstr "список наблюдения {id}"
+
+#: src/pine_studio/convert.rs
+msgid "when could not be moved. Put the call in an if of its own."
+msgstr "Не удалось перенести when. Поместите вызов в отдельный if."
 
 #: src/pine_studio/library/unsaved.rs
 msgid "whitespace only"

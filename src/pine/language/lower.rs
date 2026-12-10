@@ -21,6 +21,8 @@ pub struct Sites {
     pub truncations: HashSet<usize>,
     /// `x /= b` of the same, by the source offset the statement starts at.
     pub truncated_assignments: HashSet<usize>,
+    /// Calls whose `transp` does nothing, by call site: the colour is worked out at run time.
+    pub inert_transparency: HashSet<usize>,
 }
 
 impl Sites {
@@ -32,6 +34,7 @@ impl Sites {
         self.truths.is_empty()
             && self.truncations.is_empty()
             && self.truncated_assignments.is_empty()
+            && self.inert_transparency.is_empty()
     }
 }
 
@@ -44,6 +47,13 @@ pub fn apply(statements: &mut [Statement], sites: &Sites) {
     // changed before the cast wraps it, and its operands are still where they were.
     for_each_expression_mut(statements, &mut |expression| {
         let at = Sites::of(expression);
+        if let Expression::Call {
+            site, arguments, ..
+        } = expression
+            && sites.inert_transparency.contains(site)
+        {
+            arguments.retain(|argument| argument.name.as_deref() != Some("transp"));
+        }
         if sites.truncations.contains(&at)
             && let Expression::Binary { op, .. } = expression
         {
