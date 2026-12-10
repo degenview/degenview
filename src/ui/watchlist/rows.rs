@@ -7,7 +7,7 @@ use crate::i18n::{tr, tr_c, tr_n};
 use crate::model::PriceFormat;
 use crate::model::watchlist;
 use crate::model::watchlist::layout::Flags;
-use crate::model::watchlist::quote::{Direction, WatchlistQuote};
+use crate::model::watchlist::quote::{Direction, ExtendedText, WatchlistQuote};
 use crate::model::watchlist::{
     WatchlistColumn, WatchlistDisplaySettings, WatchlistInstrument, WatchlistSection,
     WatchlistSortKey,
@@ -20,7 +20,7 @@ use crate::ui::watchlist::style::{
     ROW_HEIGHT_WITH_SUBTITLE, SCROLL_BAR, TRAILING_INSET,
 };
 use degenview_market_core::market::option::OptionContract;
-use degenview_market_core::market::quote::ExtendedSession;
+use degenview_market_core::market::quote::{ExtendedQuote, ExtendedSession};
 use degenview_market_core::market::trend::Trend;
 use degenview_market_core::{DataSource, InstrumentId};
 use eframe::egui::{
@@ -37,6 +37,11 @@ const BADGE_GAP: f32 = 4.0;
 
 /// Strength of the hairline between two symbol rows: there to part them, not to be seen.
 const DIVIDER_ALPHA: u8 = 9;
+/// What a row with an extended-hours price is taller by.
+const EXTENDED_LINE_HEIGHT: f32 = 12.0;
+/// From the middle of a row's body to the top of its extended-hours line: under the subtitle.
+const EXTENDED_LINE_OFFSET: f32 = 15.0;
+const EXTENDED_PART_GAP: f32 = 5.0;
 /// Space above and below a row's sparkline.
 const CHART_VERTICAL_INSET: f32 = 12.0;
 
@@ -267,14 +272,31 @@ pub fn row_height(display: &WatchlistDisplaySettings) -> f32 {
     }
 }
 
+/// The extended-hours price a row writes on a line of its own under the last price. Only a
+/// two-line row with the Last column has the place for it; the others keep to the dot.
+fn extended_line(
+    display: &WatchlistDisplaySettings,
+    item: &WatchlistInstrument,
+    quote: Option<&WatchlistQuote>,
+) -> Option<ExtendedQuote> {
+    let room = display.shows_description
+        && display.columns.contains(&WatchlistColumn::Last)
+        && item.card.is_none();
+    quote.filter(|_| room)?.extended
+}
+
 pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowStyle) -> Response {
     let width = ui.available_width();
-    let (rect, response) = ui.allocate_exact_size(
-        Vec2::new(width, row_height(row.display)),
-        Sense::click_and_drag(),
-    );
     let quote = (row.quote)(&item.instrument);
     let quote = quote.as_ref();
+    let below = extended_line(row.display, item, quote);
+    let height = row_height(row.display);
+    let (rect, response) = ui.allocate_exact_size(
+        Vec2::new(width, height + below.map_or(0.0, |_| EXTENDED_LINE_HEIGHT)),
+        Sense::click_and_drag(),
+    );
+    // What every row has is laid out as on one without an extended price; the line goes under.
+    let body = Rect::from_min_size(rect.min, Vec2::new(width, height));
     let dimmed = quote.is_some_and(|quote| quote.last.is_some() && !quote.freshness.is_current());
     let alpha = if row.dragged {
         0.4
@@ -302,7 +324,7 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
         );
     }
     if let Some(flag) = row.flags.get(&item.instrument.key()) {
-        style::paint_flag(&painter, rect.left(), rect.center().y, *flag);
+        style::paint_flag(&painter, rect.left(), body.center().y, *flag);
     }
 
     // Logo.
@@ -310,7 +332,7 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
     let logo = Rect::from_center_size(
         Pos2::new(
             rect.left() + LEADING_INSET + logo_size / 2.0,
-            rect.center().y,
+            body.center().y,
         ),
         Vec2::splat(logo_size),
     );
@@ -336,6 +358,10 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
     let change_under_price =
         row.display.shows_description && !row.display.columns.contains(&WatchlistColumn::Change);
     let (edges, values_left) = column_edges(row.display, rect.right() - TRAILING_INSET);
+    let last_right = edges
+        .iter()
+        .find(|(column, _)| *column == WatchlistColumn::Last)
+        .map(|(_, right)| *right);
     let mut warning = None;
     for (column, right) in edges {
         let column_width = style::column_width(column);
@@ -366,7 +392,7 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
                             change_color,
                             column_width,
                         );
-                        let top = rect.center().y - (price.size().y + change.size().y) / 2.0;
+                        let top = body.center().y - (price.size().y + change.size().y) / 2.0;
                         let change_top = top + price.size().y;
                         painter.galley(Pos2::new(right - price.size().x, top), price, text_color);
                         painter.galley(
@@ -415,7 +441,7 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
         painter.galley(
             Pos2::new(
                 right - galley.size().x,
-                rect.center().y - galley.size().y / 2.0,
+                body.center().y - galley.size().y / 2.0,
             ),
             galley,
             color,
@@ -424,7 +450,7 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
 
     // The month's sparkline sits left of the values; a portfolio card has none.
     let mut name_right = values_left;
-    if let Some(chart) = chart_rect(row.display, rect, values_left) {
+    if let Some(chart) = chart_rect(row.display, body, values_left) {
         if item.card.is_none() {
             sparkline::paint_trail(&painter.with_clip_rect(rect), chart, row.trend);
         }
@@ -448,9 +474,9 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
     // name, as TradingView marks a symbol. The details card gives the price.
     let name_end = name_left + name.size().x;
     let name_middle = if row.display.shows_description {
-        rect.center().y - 7.0
+        body.center().y - 7.0
     } else {
-        rect.center().y
+        body.center().y
     };
     if let Some(extended) = marker {
         painter.circle_filled(
@@ -473,14 +499,37 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
             name_width,
         );
         let total = name.size().y + 1.0 + sub.size().y;
-        let top = rect.center().y - total / 2.0;
+        let top = body.center().y - total / 2.0;
         painter.galley(Pos2::new(name_left, top + name.size().y + 1.0), sub, weak);
         painter.galley(Pos2::new(name_left, top), name, text_color);
     } else {
         painter.galley(
-            Pos2::new(name_left, rect.center().y - name.size().y / 2.0),
+            Pos2::new(name_left, body.center().y - name.size().y / 2.0),
             name,
             text_color,
+        );
+    }
+
+    if let Some(extended) = below
+        && let Some(right) = last_right
+    {
+        paint_extended_line(
+            ui,
+            &painter,
+            &ExtendedLine {
+                quoted: watchlist::quote::extended_text(&extended, source, format),
+                session: extended.session,
+                // A figure with a column of its own is not said twice.
+                percent: !row
+                    .display
+                    .columns
+                    .contains(&WatchlistColumn::ExtendedHours),
+                alpha,
+            },
+            Rect::from_min_max(
+                Pos2::new(name_left, body.center().y + EXTENDED_LINE_OFFSET),
+                Pos2::new(right, rect.bottom()),
+            ),
         );
     }
 
@@ -500,7 +549,7 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
             // Providers disagree on what a change is measured against, so say which.
             if let Some(extended) = quote.and_then(|quote| quote.extended) {
                 let (_, percent) = extended.change();
-                let price = crate::model::PriceFormat::AUTO.format(extended.price);
+                let price = format.format(extended.price);
                 let percent = format!("{percent:+.2}%");
                 text.push('\n');
                 text.push_str(&match extended.session {
@@ -539,6 +588,56 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
         )
     };
     accessibility::label(response, spoken).on_hover_text(hover)
+}
+
+struct ExtendedLine {
+    quoted: ExtendedText,
+    session: ExtendedSession,
+    percent: bool,
+    alpha: f32,
+}
+
+/// "Pre 348.50 -3.77 -1.07%", ending at `room`'s right edge. The amount gives way when the
+/// line would not fit.
+fn paint_extended_line(ui: &egui::Ui, painter: &egui::Painter, line: &ExtendedLine, room: Rect) {
+    let quoted = &line.quoted;
+    let moved = direction_color(quoted.direction, ui.visuals().weak_text_color());
+    let part = |text: &str, color: Color32| {
+        let color = color.gamma_multiply(line.alpha);
+        let galley = kit::digits(
+            ui,
+            text,
+            size::SUBHEADLINE,
+            kit::REGULAR,
+            color,
+            room.width(),
+        );
+        (galley, color)
+    };
+    let mut parts = vec![
+        part(
+            crate::model::labels::extended_tag(line.session),
+            theme::extended_session(line.session),
+        ),
+        part(&quoted.price, ui.visuals().text_color()),
+        part(&quoted.change, moved),
+    ];
+    if line.percent {
+        parts.push(part(&quoted.percent, moved));
+    }
+    let width = |parts: &[(std::sync::Arc<egui::Galley>, Color32)]| {
+        let gaps = parts.len().saturating_sub(1) as f32 * EXTENDED_PART_GAP;
+        parts.iter().map(|(galley, _)| galley.size().x).sum::<f32>() + gaps
+    };
+    if width(&parts) > room.width() {
+        parts.remove(2);
+    }
+    let mut x = room.right() - width(&parts);
+    for (galley, color) in parts {
+        let advance = galley.size().x + EXTENDED_PART_GAP;
+        painter.galley(Pos2::new(x, room.top()), galley, color);
+        x += advance;
+    }
 }
 
 /// Where each value column's text ends, right to left from `right`, and where the space left of
@@ -842,5 +941,94 @@ mod tests {
         assert_eq!(row_height(&display), ROW_HEIGHT_WITH_SUBTITLE);
         display.shows_description = false;
         assert_eq!(row_height(&display), ROW_HEIGHT_COMPACT);
+    }
+
+    /// One row as drawn: its height and every piece of text on it.
+    fn drawn(display: &WatchlistDisplaySettings, quote: &WatchlistQuote) -> (f32, Vec<String>) {
+        let stock = item(DataSource::Alpaca, "AAPL", "Apple Inc.", "AAPL");
+        let flags = Flags::default();
+        let lookup = |_: &InstrumentId| Some(quote.clone());
+        let mut height = 0.0;
+        let ctx = egui::Context::default();
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(420.0, 200.0))),
+            ..Default::default()
+        };
+        let mut output = ctx.run_ui(input, |ui| {
+            let style = RowStyle {
+                display,
+                flags: &flags,
+                quote: &lookup,
+                trend: None,
+                selected: false,
+                dragged: false,
+                divider: false,
+            };
+            height = instrument_row(ui, &stock, &style).rect.height();
+        });
+        output.textures_delta.clear();
+        let texts = output
+            .shapes
+            .iter()
+            .filter_map(|clipped| match &clipped.shape {
+                egui::Shape::Text(text) => Some(text.galley.text().to_owned()),
+                _ => None,
+            })
+            .collect();
+        (height, texts)
+    }
+
+    fn pre_market() -> WatchlistQuote {
+        WatchlistQuote {
+            last: Some(348.5),
+            extended: Some(ExtendedQuote {
+                session: ExtendedSession::Pre,
+                price: 348.5,
+                timestamp_ms: 0,
+                regular_close: 352.27,
+                previous_close: Some(354.05),
+                regular_close_ms: 0,
+            }),
+            ..WatchlistQuote::default()
+        }
+    }
+
+    #[test]
+    fn an_extended_price_gets_a_line_under_the_last_one() {
+        let display = WatchlistDisplaySettings::default();
+        let (height, texts) = drawn(&display, &pre_market());
+        assert_eq!(height, ROW_HEIGHT_WITH_SUBTITLE + EXTENDED_LINE_HEIGHT);
+        for text in ["352.27", "Pre", "348.50", "-3.77", "-1.07%"] {
+            assert!(texts.iter().any(|drawn| drawn == text), "{text}: {texts:?}");
+        }
+    }
+
+    #[test]
+    fn the_line_leaves_the_percent_to_its_column() {
+        let mut display = WatchlistDisplaySettings::default();
+        display.set_column(WatchlistColumn::ExtendedHours, true);
+        let (_, texts) = drawn(&display, &pre_market());
+        assert!(texts.iter().any(|text| text == "348.50"), "{texts:?}");
+        assert_eq!(texts.iter().filter(|text| *text == "-1.07%").count(), 1);
+    }
+
+    #[test]
+    fn rows_without_a_place_or_a_price_for_the_line_are_as_before() {
+        let default = WatchlistDisplaySettings::default();
+        let regular = WatchlistQuote {
+            extended: None,
+            ..pre_market()
+        };
+        let (height, texts) = drawn(&default, &regular);
+        assert_eq!(height, ROW_HEIGHT_WITH_SUBTITLE);
+        assert!(!texts.iter().any(|text| text == "Pre"), "{texts:?}");
+
+        let mut compact = default.clone();
+        compact.shows_description = false;
+        assert_eq!(drawn(&compact, &pre_market()).0, ROW_HEIGHT_COMPACT);
+
+        let mut no_last = default;
+        no_last.set_column(WatchlistColumn::Last, false);
+        assert_eq!(drawn(&no_last, &pre_market()).0, ROW_HEIGHT_WITH_SUBTITLE);
     }
 }

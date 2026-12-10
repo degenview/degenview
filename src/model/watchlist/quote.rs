@@ -481,6 +481,30 @@ pub fn extended_percent(quote: Option<&WatchlistQuote>) -> Option<(String, Direc
     Some((format!("{percent:+.2}%"), direction_of(Some(percent))))
 }
 
+/// An extended-hours price as a row writes it: the price and its move from the regular close.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ExtendedText {
+    pub price: String,
+    pub change: String,
+    pub percent: String,
+    pub direction: Direction,
+}
+
+/// `format` as for [`last_text`].
+pub fn extended_text(
+    extended: &ExtendedQuote,
+    source: Option<DataSource>,
+    format: PriceFormat,
+) -> ExtendedText {
+    let (change, percent) = extended.change();
+    ExtendedText {
+        price: format.format(extended.price),
+        change: signed_change(change, source, format),
+        percent: format!("{percent:+.2}%"),
+        direction: direction_of(Some(percent)),
+    }
+}
+
 /// The day's volume, shortened. A volume counted in the quote asset is money in the market's
 /// `currency` ([`DataSource::price_currency`]); a count of units carries no currency.
 pub fn volume_text(quote: Option<&WatchlistQuote>, currency: &str) -> String {

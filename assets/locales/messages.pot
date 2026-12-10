@@ -24484,17 +24484,17 @@ msgctxt "order type in a sentence"
 msgid "StopLimit"
 msgstr ""
 
-#: src/ui/chart/card/paint.rs
+#: src/model/labels.rs
 msgctxt "overnight price tag"
 msgid "Overnight"
 msgstr ""
 
-#: src/ui/chart/card/paint.rs
+#: src/model/labels.rs
 msgctxt "post-market price tag"
 msgid "Post"
 msgstr ""
 
-#: src/ui/chart/card/paint.rs
+#: src/model/labels.rs
 msgctxt "pre-market price tag"
 msgid "Pre"
 msgstr ""

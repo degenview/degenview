@@ -703,18 +703,23 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   pages of symbols do not ask again for each other. A refused round is not repeated sooner and
   keeps the prices, up to 5 minutes without an answer (`EXTENDED_KEPT_MS`). `WatchlistQuote::last` stays the latest IEX trade (alerts and paper pricing are
   unchanged); what a watchlist shows is `WatchlistQuote::shown()`, the regular session's close
-  and change, with the extended price in the details card, a dot on the row, and on a chart a
+  and change, with the extended price in the details card, on the row (below), a dot by the name, and on a chart a
   `Pre`/`Post`/`Overnight` price tag and a badge (`ChartWorkspace::sync_extended_quotes`, which asks only
   while the session is shut). Post market is TradingView's blue (a data colour, so an exception to "never blue"). The picker's detail pane and the Financials window show
   `shown()` too; alerts, paper pricing, portfolio valuation and MCP quotes stay on `last`. The
   chart's automatic range fits the extended price while the newest bar is on screen (not compared
   with TradingView), and a price is dropped once the next session opens
   (`ExtendedQuote::holds_at`).
+- **Extended price in watchlist rows** (issue #1269). A two-line row with the Last column is taller
+  while its stock has an extended price, and writes the session tag, the price in the market's own
+  format and its move from the regular close under the last price. Compact rows keep to the dot. This
+  is the issue's description of TradingView's phone app, **not seen here**; TradingView's web list
+  view shows only the dot.
 - **Extended hours column** (TradingView's `Ext`, web watchlist, observed 2026-12-10 in the pre
   market). Off by default, after Volume: the extended price's percent from the regular close, signed
   and coloured, with no price. A market without an extended price has an empty cell, not a dash, and
-  sorts last either way (`WatchlistColumn::ExtendedHours`). TradingView's two-line list view shows
-  no extended figure, only the dot, so rows are not changed. How it is stored:
+  sorts last either way (`WatchlistColumn::ExtendedHours`). With it on, a row's extended line leaves
+  the percent to the column. How it is stored:
   [iCloud Sync, newer versions](../icloud-sync.md#newer-versions).
 - **Session candles** (TradingView's session menu, measured on `NASDAQ:AAPL` 2026-12-07). An
   intraday stock chart shows the hours chosen with the corner's `RTH`/`ETH` button or the

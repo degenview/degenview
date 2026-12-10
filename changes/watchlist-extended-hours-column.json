@@ -1,14 +1,14 @@
 [
   {
     "kind": "new",
-    "rank": 5,
+    "rank": 6,
     "text": {
-      "en": "A watchlist can show an Ext column with each stock's pre-market, after-hours or overnight move, and be sorted by it. Turn it on under Columns ▸ Extended hours.",
-      "de": "Eine Watchlist kann eine Spalte „Erw.“ mit der vorbörslichen, nachbörslichen oder nächtlichen Bewegung jeder Aktie zeigen und danach sortiert werden. Einschalten unter Spalten ▸ Erweiterte Handelszeiten.",
-      "es": "Una lista de seguimiento puede mostrar una columna «Ampl.» con el movimiento de cada acción antes de la apertura, tras el cierre o en la sesión nocturna, y ordenarse por ella. Se activa en Columnas ▸ Horario ampliado.",
-      "hi": "वॉचलिस्ट में “विस्ता.” कॉलम दिखाया जा सकता है, जिसमें हर शेयर का प्री-मार्केट, आफ्टर-आवर्स या ओवरनाइट बदलाव होता है, और सूची को उसी से क्रमबद्ध किया जा सकता है। इसे कॉलम ▸ विस्तारित घंटे में चालू करें।",
-      "ru": "В списке наблюдения можно включить столбец «Расш.» с изменением каждой акции на премаркете, постмаркете или в ночную сессию и сортировать по нему. Включается в меню «Столбцы» ▸ «Расширенные торги».",
-      "zh": "自选列表可以显示“盘外”列，列出每只股票盘前、盘后或夜盘的涨跌幅，并可按它排序。在“列 ▸ 盘前盘后”中开启。"
+      "en": "A watchlist row now shows a US stock's pre-market, after-hours or overnight price and its move under the last price. An Ext column (Columns ▸ Extended hours) lines the moves up and can be sorted by.",
+      "de": "Eine Watchlist-Zeile zeigt jetzt den vorbörslichen, nachbörslichen oder nächtlichen Kurs einer US-Aktie und seine Bewegung unter dem letzten Kurs. Eine Spalte „Erw.“ (Spalten ▸ Erweiterte Handelszeiten) stellt die Bewegungen untereinander und lässt sich sortieren.",
+      "es": "Una fila de la lista de seguimiento muestra ahora, bajo el último precio, el precio de una acción estadounidense antes de la apertura, tras el cierre o en la sesión nocturna, y su movimiento. Una columna «Ampl.» (Columnas ▸ Horario ampliado) alinea los movimientos y permite ordenar por ellos.",
+      "hi": "वॉचलिस्ट की पंक्ति अब आखिरी भाव के नीचे अमेरिकी शेयर का प्री-मार्केट, आफ्टर-आवर्स या ओवरनाइट भाव और उसका बदलाव दिखाती है। “विस्ता.” कॉलम (कॉलम ▸ विस्तारित घंटे) इन बदलावों को एक साथ दिखाता है और उसी से क्रमबद्ध किया जा सकता है।",
+      "ru": "Строка списка наблюдения теперь показывает под последней ценой цену американской акции на премаркете, постмаркете или в ночную сессию и её изменение. Столбец «Расш.» («Столбцы» ▸ «Расширенные торги») выстраивает изменения в колонку и позволяет сортировать по ним.",
+      "zh": "自选列表的行现在会在最新价下方显示美股的盘前、盘后或夜盘价格及其涨跌。“盘外”列（列 ▸ 盘前盘后）将涨跌幅排成一列，并可按它排序。"
     }
   }
 ]
