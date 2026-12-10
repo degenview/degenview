@@ -95,8 +95,9 @@ account cannot show and this does not do: intraday highs and lows can differ fro
   It is asked outside the quote round (`Engine::claim_formulas`), which waits for every source it
   asks, and a failing formula backs off by itself, not with the other formulas.
 - No tradable price: paper trading takes no formula. No currency is written beside its values.
-- A value of zero or less is a real value (`DataSource::takes_values_below_zero`): a row shows how
-  far it moved and no percentage. Price alerts still take levels above zero only, as everywhere: the
+- A value of zero or less is a real value (`DataSource::takes_values_below_zero`): a row, the
+  picker's preview and a new-tab row show how far it moved and no percentage, also where the move
+  only crossed zero (`DataSource::move_has_share`). Price alerts still take levels above zero only, as everywhere: the
   sheet shows the value, and the chart's menu says why it offers none at or under zero.
   A percentage of such values is taken of their size (`/ before.abs()`), so up stays up: change
   figures, the measuring ruler, session gaps, compared markets (`overlay::scale::rebase`) and a
