@@ -346,6 +346,10 @@ fn two_assets_names_are_a_pair_and_not_a_division() {
         "BIQUOTE:USD/INR",
         "JUP/SOL",
         "BTC/SOL",
+        "KRAKEN:JITOSOL/SOL",
+        "OKSOL/SOL",
+        "MEXC:AIINU/USD1",
+        "SPCX/USD1",
     ] {
         assert!(detect(pair, DataSource::Yahoo).is_none(), "{pair}");
     }
@@ -375,6 +379,106 @@ fn a_providers_hyphenated_symbol_is_one_leg() {
     assert_eq!(legs("YAHOO:BAJAJ-AUTO.NS / 2"), ["BAJAJ-AUTO.NS"]);
     assert_eq!(legs("YAHOO:AAPL-MSFT"), ["AAPL", "MSFT"]);
     assert_eq!(legs("YAHOO:AAPL-BTCUSDT"), ["AAPL", "BTCUSDT"]);
+    assert_eq!(legs("HYPERLIQUID:PURR/USDC*2"), ["PURR/USDC"]);
+    assert_eq!(legs("OKX:BTC-USDT-SWAP^2"), ["BTC-USDT-SWAP"]);
+    assert_eq!(legs("OKX:BTC-USDT-OKX:ETH-USDT"), ["BTC-USDT", "ETH-USDT"]);
+    assert_eq!(legs("HYPERLIQUID:ETH/HYPERLIQUID:BTC"), ["ETH", "BTC"]);
     assert_eq!(legs("YAHOO:AAPL-YAHOO:MSFT"), ["AAPL", "MSFT"]);
     assert_eq!(legs("YAHOO:AAPL - MSFT"), ["AAPL", "MSFT"]);
+}
+
+/// Any formula reads back from the text it is filed under, whatever the shapes of its symbols
+/// and the order of its arithmetic; and no text panics the reader.
+#[test]
+fn random_formulas_read_back_and_random_text_never_panics() {
+    const LEGS: [&str; 24] = [
+        "BINANCE:BTCUSDT",
+        "BINANCE:ETHUSDT.P",
+        "COINBASE:BTC-USD",
+        "KRAKEN:BTC/USD",
+        "OKX:BTC-USDT-SWAP",
+        "KUCOIN:ETH-USDT",
+        "GATEIO:ETH_USDT",
+        "BITVAVO:BTC-EUR",
+        "OANDA:EUR_USD",
+        "YAHOO:BRK-B",
+        "YAHOO:NOVO-B.CO",
+        "YAHOO:BAJAJ-AUTO.NS",
+        "YAHOO:BTC-INR",
+        "YAHOO:^GSPC",
+        "YAHOO:GC=F",
+        "YAHOO:EURUSD=X",
+        "ALPACA:AAPL",
+        "HYPERLIQUID:PURR/USDC",
+        "HYPERLIQUID:xyz:SP500",
+        "HYPERLIQUID:@107",
+        "COINGECKO:wrapped-bitcoin",
+        "CRYPTOCAP:TOTAL2",
+        "BIQUOTE:EURUSD",
+        "BITSTAMP:BTCUSD",
+    ];
+    let mut seed = 0x2545_f491_4f6c_dd1d_u64;
+    let mut next = move |below: usize| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed % below as u64) as usize
+    };
+    fn write(next: &mut impl FnMut(usize) -> usize, depth: usize, out: &mut String) {
+        if depth > 3 || next(3) == 0 {
+            match next(6) {
+                0 => out.push_str(["1", "100", "0.5", "2"][next(4)]),
+                _ => out.push_str(LEGS[next(LEGS.len())]),
+            }
+            return;
+        }
+        let wrapped = next(3) == 0;
+        if wrapped {
+            out.push('(');
+        }
+        write(next, depth + 1, out);
+        out.push(' ');
+        out.push(['+', '-', '*', '/', '^'][next(5)]);
+        out.push(' ');
+        write(next, depth + 1, out);
+        if wrapped {
+            out.push(')');
+        }
+    }
+    let mut read = 0;
+    for _ in 0..4_000 {
+        let mut text = String::new();
+        write(&mut next, 0, &mut text);
+        let Ok(formula) = parse(&text, DataSource::Yahoo) else {
+            continue;
+        };
+        read += 1;
+        // `2*(A/B)` is filed as `2*A/B`: the same arithmetic, so compare what it is worth.
+        let canonical = formula.canonical();
+        let again = parse(&canonical, DataSource::Yahoo).expect(&canonical);
+        assert_eq!(again.canonical(), canonical, "{text}");
+        assert_eq!(again.legs(), formula.legs(), "{text} -> {canonical}");
+        assert!(!formula.title().is_empty());
+        let values: Vec<f64> = (0..formula.legs().len())
+            .map(|i| 1.0 + (i as f64) / 7.0)
+            .collect();
+        let (direct, reread) = (formula.value(&values), again.value(&values));
+        assert!(
+            !direct.is_finite() || (direct - reread).abs() <= direct.abs().max(1.0) * 1e-6,
+            "{text} -> {canonical}: {direct} {reread}"
+        );
+    }
+    assert!(read > 2_000, "{read}");
+    const PIECES: [&str; 20] = [
+        "(", ")", "+", "-", "*", "/", "^", ":", " ", ".", "BTC", "USDT", "BINANCE", "FORMULA:",
+        "1", "=", "é", "漢", "_", "!",
+    ];
+    for _ in 0..20_000 {
+        let text: String = (0..next(24)).map(|_| PIECES[next(PIECES.len())]).collect();
+        let _ = detect(&text, DataSource::Yahoo);
+        if let Ok(formula) = parse(&text, DataSource::Yahoo) {
+            let canonical = formula.canonical();
+            let _ = (formula.title(), parse(&canonical, DataSource::Yahoo));
+        }
+    }
 }
