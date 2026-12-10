@@ -70,6 +70,7 @@ impl ListedMarket for Instrument {
     /// Wide enough for the account's own list and every market it only quotes: the odd quotes must
     /// not cut the dollar markets off the end of a broad query.
     const HITS: usize = WIDE_HITS + QUOTED_MARKETS.len();
+    const FOUND_BY_NAME: bool = true;
 
     fn id(&self) -> &str {
         &self.name
@@ -240,6 +241,28 @@ mod tests {
             oanda.search_tickers("eurusd").expect("hits").hits[0].symbol,
             "EUR_USD"
         );
+    }
+
+    #[test]
+    fn a_market_is_found_by_oandas_name_for_it() {
+        let rig = Rig::new();
+        rig.credentials.save_oanda(practice_login());
+        rig.http.on(
+            "/accounts/101-001/instruments",
+            r#"{"instruments":[{"name":"EUR_USD","displayName":"EUR/USD"}]}"#,
+        );
+        let oanda = venue(&rig);
+        for (query, symbol) in [
+            ("gold", "XAU_USD"),
+            ("silver", "XAG_USD"),
+            ("germany", "DE30_EUR"),
+            ("wall street", "US30_USD"),
+        ] {
+            let found = oanda.search_tickers(query).expect("hits").hits;
+            assert_eq!(found.len(), 1, "{query}");
+            assert_eq!(found[0].symbol, symbol, "{query}");
+        }
+        assert!(oanda.search_tickers("old").expect("hits").hits.is_empty());
     }
 
     #[test]

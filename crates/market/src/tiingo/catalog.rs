@@ -155,6 +155,7 @@ static LIST: LazyLock<Arc<Vec<Instrument>>> = LazyLock::new(|| {
 impl ListedMarket for Instrument {
     const SOURCE: DataSource = DataSource::Tiingo;
     const HITS: usize = WIDE_HITS;
+    const FOUND_BY_NAME: bool = true;
 
     fn id(&self) -> &str {
         self.id
@@ -185,6 +186,18 @@ impl SymbolSearch for Tiingo {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_market_is_found_by_the_lists_name_for_it() {
+        let found = |query: &str| {
+            let hits = search::find(query, || Ok(LIST.clone())).unwrap().hits;
+            hits.into_iter().map(|hit| hit.symbol).collect::<Vec<_>>()
+        };
+        assert_eq!(found("gold"), ["XAUUSD"]);
+        assert_eq!(found("silver"), ["XAGUSD"]);
+        assert_eq!(found("wall street"), ["US30USD"]);
+        assert!(found("old").is_empty());
+    }
 
     #[test]
     fn a_hit_writes_a_pair_in_capitals_and_carries_the_id_as_filed() {

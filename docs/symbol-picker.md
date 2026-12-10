@@ -255,7 +255,10 @@ The coin ranking is the top 250 by market cap (`service::discovery::coin_index`,
 resolver, asked of CoinGecko's `CoinDirectory` once a day); the biggest coin owns a ticker. A long-tail ticker that means different coins on two
 exchanges can borrow the wrong name. The ranking and the Gate.io/MEXC/Bitvavo lists load in the background
 when the picker first opens; until then, and if they fail, those descriptions are blank. Recents
-store the pair and the provider's names. Searching "bitcoin" does not find exchange pairs by name.
+store the pair and the provider's names. Searching "bitcoin" does not find exchange pairs by name. The forex sources (cTrader, Oanda,
+Tiingo and biquote) are also searched by the names their lists give, so `gold` finds `XAUUSD`:
+`catalog::search::ListedMarket::FOUND_BY_NAME` matches from the start of a word, and biquote matches
+anywhere in its description.
 
 ## Ranking
 
