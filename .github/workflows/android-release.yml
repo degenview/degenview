@@ -68,7 +68,9 @@ jobs:
           # A push is judged by what it changed; a manual run publishes what it was pointed at.
           if [ "$EVENT" = "push" ] && [ -n "$publish" ]; then
             changed=$(git diff --name-only HEAD^ HEAD 2>/dev/null || true)
-            build_paths='^(src/|crates/|assets/|android/|Cargo\.toml|Cargo\.lock|build\.rs|native/)'
+            # Everything a build reads, and the workflows that drive it: a change to how the APK is
+            # built or signed has to be tried, or it is found broken at install time.
+            build_paths='^(src/|crates/|assets/|android/|\.github/workflows/android|Cargo\.toml|Cargo\.lock|build\.rs|native/)'
             if ! printf '%s\n' "$changed" | grep -Eq "$build_paths"; then
               publish=no
               echo "Nothing a build reads changed; no release." >> "$GITHUB_STEP_SUMMARY"
