@@ -650,9 +650,9 @@ mod tests {
             validate_market(DataSource::Yahoo, "ry.to").map(|id| id.symbol),
             Ok("RY.TO".to_owned())
         );
-        // Alpaca lists none of them, and Yahoo's other exchanges are not charted.
+        // Alpaca lists none of them, and an exchange Yahoo has no support for here is refused.
         assert!(validate_market(DataSource::Alpaca, "RY.TO").is_err());
-        assert!(validate_market(DataSource::Yahoo, "VOD.L").is_err());
+        assert!(validate_market(DataSource::Yahoo, "SAP.ST").is_err());
         assert!(validate_market(DataSource::Yahoo, ".TO").is_err());
     }
 
