@@ -6,6 +6,7 @@ use degenview_market_core::DataSource;
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::crypto_cap;
 use degenview_market_core::market::grammar;
+use degenview_market_core::market::grammar::perpetual::split_market;
 use degenview_market_core::market::venue;
 use degenview_market_core::market::yahoo_listing;
 use std::fmt;
@@ -76,14 +77,15 @@ impl TvSymbol {
         })
     }
 
-    /// The traded asset and what it is priced in. Where a quote ends the ticker depends on the
-    /// exchange: Kraken's `XBTUSD` is XBT in dollars, not XB in TrueUSD, which only exchanges
-    /// that list that coin are read with.
+    /// The traded asset and what it is priced in, a perpetual's `.P` aside. Where a quote ends the
+    /// ticker depends on the exchange: Kraken's `XBTUSD` is XBT in dollars, not XB in TrueUSD,
+    /// which only exchanges that list that coin are read with.
     pub fn pair(&self) -> Option<(&str, &str)> {
         if self.is_expression() {
             return None;
         }
-        let ticker = self.ticker();
+        // TradingView writes `.P` after the pair on every exchange.
+        let ticker = split_market(self.ticker()).0;
         let split = match self.source() {
             Some(source) => grammar::of(source).split_pair(ticker),
             None => grammar::split_at_known_quote(ticker),
@@ -341,6 +343,24 @@ mod tests {
             assert!(perp.is_derivative(), "{text}");
             assert_eq!(native_name(&perp), Some((source, "BTCUSDT.P".to_owned())));
         }
+    }
+
+    #[test]
+    fn a_perpetuals_pair_is_read_without_its_suffix_on_every_exchange() {
+        for (text, pair) in [
+            ("BYBIT:BTCUSD.P", ("BTC", "USD")),
+            ("BINANCE:BTCUSDT.P", ("BTC", "USDT")),
+            ("OKX:BTCUSDT.P", ("BTC", "USDT")),
+            ("KRAKEN:XBTUSD.P", ("XBT", "USD")),
+            ("MEXC:ENAUSDT.P", ("ENA", "USDT")),
+            ("PHEMEX:BTCUSDT.P", ("BTC", "USDT")),
+        ] {
+            assert_eq!(symbol(text).pair(), Some(pair), "{text}");
+        }
+        assert_eq!(
+            native_name(&symbol("BYBIT:BTCUSD.P")),
+            Some((DataSource::Bybit, "BTCUSD.P".to_owned()))
+        );
     }
 
     #[test]
