@@ -151,6 +151,7 @@ pub enum McpSource {
     Alpaca,
     Yahoo,
     Oanda,
+    Ctrader,
     Biquote,
     Cryptocap,
 }
@@ -175,6 +176,7 @@ impl McpSource {
             Self::Alpaca => DataSource::Alpaca,
             Self::Yahoo => DataSource::Yahoo,
             Self::Oanda => DataSource::Oanda,
+            Self::Ctrader => DataSource::CTrader,
             Self::Biquote => DataSource::Biquote,
             Self::Cryptocap => DataSource::CryptoCap,
         }
@@ -421,6 +423,13 @@ pub(super) async fn alpaca_configured() -> bool {
 /// [`api_keys::oanda_configured`](crate::service::keychain::api_keys::oanda_configured), likewise.
 pub(super) async fn oanda_configured() -> bool {
     tokio::task::spawn_blocking(crate::service::keychain::api_keys::oanda_configured)
+        .await
+        .unwrap_or(false)
+}
+
+/// [`api_keys::ctrader_configured`](crate::service::keychain::api_keys::ctrader_configured), likewise.
+pub(super) async fn ctrader_configured() -> bool {
+    tokio::task::spawn_blocking(crate::service::keychain::api_keys::ctrader_configured)
         .await
         .unwrap_or(false)
 }

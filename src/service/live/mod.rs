@@ -4,7 +4,7 @@
 
 use crate::service::net::ws;
 use crate::service::notify::Notify;
-use degenview_market::venue::streams::{CandleSockets, CandleStream};
+use degenview_market::venue::streams::{CandleFeed, CandleSockets, CandleStream};
 use degenview_market_core::lock::lock;
 use degenview_market_core::{Kline, Listing, Timeframe, VenueSymbol};
 use std::collections::BTreeMap;
@@ -65,26 +65,40 @@ impl LiveFeed {
         base: Timeframe,
         notify: Notify,
     ) -> Option<Self> {
-        let CandleSockets { sessions, parse } = stream.open(listing, &symbols, base)?;
+        let feed = stream.open(listing, &symbols, base)?;
         let inbox = Arc::new(LiveInbox::default());
         let shutdown = Arc::new(AtomicBool::new(false));
-        for session in sessions {
-            let thread_shutdown = Arc::clone(&shutdown);
-            let thread_inbox = Arc::clone(&inbox);
-            let parse = Arc::clone(&parse);
-            let notify = notify.clone();
-            std::thread::spawn(move || {
-                ws::run_frames(&session, &thread_shutdown, |frame| {
-                    let updates = parse(frame);
-                    if !updates.is_empty() {
-                        for (symbol, kline) in updates {
-                            thread_inbox.push(symbol, kline);
-                        }
+        match feed {
+            CandleFeed::Sockets(CandleSockets { sessions, parse }) => {
+                for session in sessions {
+                    let thread_shutdown = Arc::clone(&shutdown);
+                    let thread_inbox = Arc::clone(&inbox);
+                    let parse = Arc::clone(&parse);
+                    let notify = notify.clone();
+                    std::thread::spawn(move || {
+                        ws::run_frames(&session, &thread_shutdown, |frame| {
+                            let updates = parse(frame);
+                            if !updates.is_empty() {
+                                for (symbol, kline) in updates {
+                                    thread_inbox.push(symbol, kline);
+                                }
+                                notify.notify();
+                            }
+                            true
+                        });
+                    });
+                }
+            }
+            CandleFeed::Task(task) => {
+                let thread_shutdown = Arc::clone(&shutdown);
+                let thread_inbox = Arc::clone(&inbox);
+                std::thread::spawn(move || {
+                    task(&thread_shutdown, &mut |symbol, kline| {
+                        thread_inbox.push(symbol, kline);
                         notify.notify();
-                    }
-                    true
+                    });
                 });
-            });
+            }
         }
         Some(Self {
             inbox,

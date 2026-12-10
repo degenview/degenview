@@ -99,6 +99,7 @@ pub fn source_id(source: DataSource) -> &'static str {
         DataSource::Yahoo => "yahoo",
         DataSource::Oanda => "oanda",
         DataSource::Tiingo => "tiingo",
+        DataSource::CTrader => "ctrader",
         DataSource::Biquote => "biquote",
         DataSource::CryptoCap => "cryptocap",
         DataSource::Polymarket => "polymarket",

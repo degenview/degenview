@@ -205,15 +205,17 @@ mod transport {
 mod credentials {
     use super::super::credentials::KeychainCredentials;
     use crate::service::keychain::api_keys::{
-        AlpacaCredentials, AlpacaCredentialsStore, ApiKeyStore, CMC_KEY, MemoryBackend,
-        OandaCredentialsStore, TIINGO_KEY,
+        AlpacaCredentials, AlpacaCredentialsStore, ApiKeyStore, CMC_KEY, CTraderCredentialsStore,
+        MemoryBackend, OandaCredentialsStore, TIINGO_KEY,
     };
     use degenview_market::ports::credentials::Credentials;
+    use degenview_market_core::market::ctrader::{CTraderCredentials, CTraderEnvironment};
     use degenview_market_core::market::oanda::{OandaCredentials, OandaEnvironment};
 
     struct Stores {
         alpaca: AlpacaCredentialsStore,
         oanda: OandaCredentialsStore,
+        ctrader: CTraderCredentialsStore,
         cmc: ApiKeyStore,
         tiingo: ApiKeyStore,
     }
@@ -223,6 +225,7 @@ mod credentials {
         Stores {
             alpaca: AlpacaCredentialsStore::with_backend(Box::new(MemoryBackend::default())),
             oanda: OandaCredentialsStore::with_backend(Box::new(MemoryBackend::default())),
+            ctrader: CTraderCredentialsStore::with_backend(Box::new(MemoryBackend::default())),
             cmc: ApiKeyStore::with_backend(CMC_KEY, Box::new(MemoryBackend::default())),
             tiingo: ApiKeyStore::with_backend(TIINGO_KEY, Box::new(MemoryBackend::default())),
         }
@@ -232,6 +235,7 @@ mod credentials {
         KeychainCredentials::over(
             &stores.alpaca,
             &stores.oanda,
+            &stores.ctrader,
             &stores.cmc,
             &stores.tiingo,
             env,
@@ -262,8 +266,20 @@ mod credentials {
             .unwrap();
         stores.cmc.save("cmc-key").unwrap();
         stores.tiingo.save("tiingo-token").unwrap();
+        stores
+            .ctrader
+            .save(&CTraderCredentials {
+                client_id: "ct-id".into(),
+                client_secret: "ct-sec".into(),
+                access_token: "ct-tok".into(),
+                refresh_token: String::new(),
+                account_id: "42001".into(),
+                environment: CTraderEnvironment::Demo,
+            })
+            .unwrap();
         let credentials = over(&stores, no_env);
         assert_eq!(credentials.tiingo().as_deref(), Some("tiingo-token"));
+        assert_eq!(credentials.ctrader().unwrap().client_id, "ct-id");
         assert_eq!(
             credentials.alpaca(),
             Some(("alpaca-id".to_owned(), "alpaca-secret".to_owned()))
@@ -286,6 +302,7 @@ mod credentials {
         let credentials = over(&stores, no_env);
         assert_eq!(credentials.alpaca(), None);
         assert_eq!(credentials.oanda(), None);
+        assert_eq!(credentials.ctrader(), None);
         assert_eq!(credentials.cmc().as_deref(), Some("cmc-key"));
     }
 

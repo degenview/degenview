@@ -8,7 +8,7 @@ use super::Mexc;
 use super::klines::socket_interval;
 use crate::mexc::protobuf::field;
 use crate::venue::socket::{Frame, Keepalive, Session};
-use crate::venue::streams::{CandleSockets, CandleStream};
+use crate::venue::streams::{CandleFeed, CandleSockets, CandleStream};
 use degenview_market_core::market::bucket::next_bucket_start_ms;
 use degenview_market_core::{DataSource, Kline, Listing, Timeframe, VenueSymbol};
 use serde_json::json;
@@ -98,11 +98,11 @@ impl CandleStream for Mexc {
         &LISTINGS
     }
 
-    fn open(&self, _: Listing, symbols: &[VenueSymbol], base: Timeframe) -> Option<CandleSockets> {
-        Some(CandleSockets {
+    fn open(&self, _: Listing, symbols: &[VenueSymbol], base: Timeframe) -> Option<CandleFeed> {
+        Some(CandleFeed::Sockets(CandleSockets {
             sessions: sessions(symbols, base)?,
             parse: Arc::new(move |frame| parse_kline(frame, base).into_iter().collect()),
-        })
+        }))
     }
 }
 

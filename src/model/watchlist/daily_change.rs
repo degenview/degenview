@@ -54,7 +54,7 @@ impl DailyChange {
             | DataSource::Bitstamp
             | DataSource::Hyperliquid
             | DataSource::CryptoCap => Some(Grid::Utc),
-            DataSource::Oanda | DataSource::Tiingo => Some(Grid::Forex),
+            DataSource::Oanda | DataSource::Tiingo | DataSource::CTrader => Some(Grid::Forex),
             _ => None,
         }
     }
@@ -312,6 +312,10 @@ mod tests {
         );
         assert_eq!(DailyChange::day_grid(DataSource::Oanda), Some(Grid::Forex));
         assert_eq!(DailyChange::day_grid(DataSource::Tiingo), Some(Grid::Forex));
+        assert_eq!(
+            DailyChange::day_grid(DataSource::CTrader),
+            Some(Grid::Forex)
+        );
         for source in [
             DataSource::Alpaca,
             DataSource::Yahoo,

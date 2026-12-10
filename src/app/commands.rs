@@ -144,6 +144,9 @@ impl DegenViewApp {
                 AppAction::OpenTiingoSettings => {
                     self.open_settings_page(ctx, SettingsHost::open_tiingo);
                 }
+                AppAction::OpenCTraderSettings => {
+                    self.open_settings_page(ctx, SettingsHost::open_ctrader);
+                }
                 AppAction::OpenBrokerSettings => {
                     self.open_settings_page(ctx, SettingsHost::open_brokers);
                 }

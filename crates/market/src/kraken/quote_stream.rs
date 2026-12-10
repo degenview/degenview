@@ -5,7 +5,7 @@
 use super::Kraken;
 use super::quotes::volume;
 use crate::venue::socket::{Keepalive, Session};
-use crate::venue::streams::{QuoteStream, StreamTick, TickParser};
+use crate::venue::streams::{QuoteFeed, QuoteStream, StreamTick};
 use degenview_market_core::calendar::parse_iso8601;
 use degenview_market_core::market::quote::SourceQuote;
 use degenview_market_core::{DataSource, VenueSymbol};
@@ -65,8 +65,8 @@ fn parse_tick(text: &str) -> Option<StreamTick> {
 }
 
 impl QuoteStream for Kraken {
-    fn open(&self, products: &[VenueSymbol]) -> (Session, TickParser) {
-        (session(products), |text| {
+    fn open(&self, products: &[VenueSymbol]) -> QuoteFeed {
+        QuoteFeed::Socket(session(products), |text| {
             parse_tick(text).into_iter().collect()
         })
     }

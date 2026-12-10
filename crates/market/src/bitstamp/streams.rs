@@ -11,7 +11,7 @@
 use super::{Bitstamp, HOST, SOCKET_URL};
 use crate::venue::socket::{Frame, Keepalive, Session};
 use crate::venue::streams::{
-    CandleSockets, CandleStream, QuoteStream, StreamTick, TickParser, see_price,
+    CandleFeed, CandleSockets, CandleStream, QuoteFeed, QuoteStream, StreamTick, see_price,
 };
 use crate::venue::ticker::number;
 use degenview_market_core::lock::lock;
@@ -82,9 +82,9 @@ impl CandleStream for Bitstamp {
         true
     }
 
-    fn open(&self, _: Listing, symbols: &[VenueSymbol], base: Timeframe) -> Option<CandleSockets> {
+    fn open(&self, _: Listing, symbols: &[VenueSymbol], base: Timeframe) -> Option<CandleFeed> {
         let seen = Mutex::new(HashMap::new());
-        Some(CandleSockets {
+        Some(CandleFeed::Sockets(CandleSockets {
             sessions: vec![session(symbols)],
             parse: Arc::new(move |frame| {
                 let Frame::Text(text) = frame else {
@@ -99,7 +99,7 @@ impl CandleStream for Bitstamp {
                     .into_iter()
                     .collect()
             }),
-        })
+        }))
     }
 }
 
@@ -119,8 +119,8 @@ fn parse_ticks(text: &str) -> Vec<StreamTick> {
 }
 
 impl QuoteStream for Bitstamp {
-    fn open(&self, products: &[VenueSymbol]) -> (Session, TickParser) {
-        (session(products), parse_ticks)
+    fn open(&self, products: &[VenueSymbol]) -> QuoteFeed {
+        QuoteFeed::Socket(session(products), parse_ticks)
     }
 }
 
@@ -161,6 +161,7 @@ mod tests {
             &symbols(&["BTCUSD"]),
             Timeframe::MINUTE_1,
         )
+        .and_then(CandleFeed::sockets)
         .unwrap();
         let take =
             |price, microseconds| (sockets.parse)(Frame::Text(&message(price, microseconds))).pop();

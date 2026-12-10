@@ -271,6 +271,7 @@ impl Chart {
             | DataSource::Yahoo
             | DataSource::Oanda
             | DataSource::Tiingo
+            | DataSource::CTrader
             | DataSource::Biquote
             | DataSource::CryptoCap => self.source.display_symbol(&self.symbol),
             DataSource::Hyperliquid if !self.source.is_opaque(&self.symbol) => {

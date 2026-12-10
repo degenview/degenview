@@ -40,7 +40,7 @@ const RELATED_LIMIT: usize = 6;
 
 /// The markets the picker lists, in the order the providers are asked (and so the order exchanges
 /// that list the same market appear in).
-pub const PROVIDERS: [DataSource; 20] = [
+pub const PROVIDERS: [DataSource; 21] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -64,6 +64,7 @@ pub const PROVIDERS: [DataSource; 20] = [
     // Tiingo's free plan serves every country; Oanda only the ones it opens accounts in.
     DataSource::Tiingo,
     DataSource::Oanda,
+    DataSource::CTrader,
     // Indicative prices from third parties: listed after the venues markets trade on.
     DataSource::Biquote,
 ];
@@ -306,7 +307,9 @@ pub fn popular() -> Vec<SearchResult> {
 pub fn market_kind(source: DataSource) -> &'static str {
     match source {
         DataSource::Alpaca | DataSource::Yahoo => tr!("Stock"),
-        DataSource::Oanda | DataSource::Tiingo | DataSource::Biquote => tr!("Forex"),
+        DataSource::Oanda | DataSource::Tiingo | DataSource::CTrader | DataSource::Biquote => {
+            tr!("Forex")
+        }
         DataSource::Polymarket | DataSource::Kalshi => tr!("Prediction"),
         DataSource::CoinMarketCap | DataSource::CryptoCap => tr!("Index"),
         _ => tr!("Crypto"),
@@ -350,6 +353,13 @@ pub fn hit_kind(result: &SearchResult) -> &'static str {
             match result.source.biquote_class(&result.full_symbol) {
                 Some(Class::Stock) => tr!("Stock"),
                 Some(Class::Crypto) => tr!("Crypto"),
+                _ if result.source == DataSource::CTrader
+                    && degenview_market_core::market::grammar::ctrader::is_crypto(
+                        &result.full_symbol,
+                    ) =>
+                {
+                    tr!("Crypto")
+                }
                 _ => market_kind(result.source),
             }
         }),
@@ -379,6 +389,7 @@ pub fn venue_group(source: DataSource) -> &'static str {
         | DataSource::Yahoo
         | DataSource::Oanda
         | DataSource::Tiingo
+        | DataSource::CTrader
         | DataSource::Biquote => {
             tr!("Stocks & forex")
         }
@@ -870,6 +881,7 @@ mod tests {
                 DataSource::Yahoo,
                 DataSource::Tiingo,
                 DataSource::Oanda,
+                DataSource::CTrader,
                 DataSource::Biquote,
             ]
         );
@@ -885,6 +897,7 @@ mod tests {
                 DataSource::Yahoo,
                 DataSource::Tiingo,
                 DataSource::Oanda,
+                DataSource::CTrader,
                 DataSource::Biquote,
             ]
         );
@@ -925,6 +938,7 @@ mod tests {
             DataSource::CoinGecko,
             DataSource::Yahoo,
             DataSource::Oanda,
+            DataSource::CTrader,
             DataSource::Tiingo,
             DataSource::Biquote,
             DataSource::CryptoCap,

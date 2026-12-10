@@ -7,6 +7,7 @@ use super::credentials::Credentials;
 use super::diagnostics::Diagnostics;
 use super::http::Http;
 use super::ledger::RequestLedger;
+use super::socket::Sockets;
 use crate::catalog::registry::Registry;
 use std::sync::Arc;
 
@@ -15,6 +16,7 @@ pub struct MarketContext {
     pub http: Arc<dyn Http>,
     pub clock: Arc<dyn Clock>,
     pub credentials: Arc<dyn Credentials>,
+    pub sockets: Arc<dyn Sockets>,
     pub cache: Arc<dyn CacheStore>,
     /// Candles a rationed provider downloaded, kept for good.
     pub archive: Arc<dyn CandleArchive>,

@@ -6,6 +6,7 @@ pub mod cmc;
 pub mod coin;
 pub mod contract;
 pub mod crypto_cap;
+pub mod ctrader;
 pub mod currency;
 pub mod emblem;
 pub mod feed;

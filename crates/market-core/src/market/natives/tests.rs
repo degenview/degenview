@@ -11,7 +11,7 @@ const TABLE: [&str; 24] = [
     "3D", "5D", "1W", "2W", "1M", "2M", "3M", "6M", "1Y",
 ];
 
-const CANDLE_SOURCES: [DataSource; 11] = [
+const CANDLE_SOURCES: [DataSource; 12] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -23,6 +23,7 @@ const CANDLE_SOURCES: [DataSource; 11] = [
     DataSource::DexScreener,
     DataSource::Oanda,
     DataSource::Tiingo,
+    DataSource::CTrader,
 ];
 
 #[test]
@@ -251,6 +252,25 @@ fn tiingo_charts_half_hours_and_everything_they_fold_into_on_the_forex_day() {
 }
 
 #[test]
+fn ctrader_charts_intraday_and_daily_bars_on_the_forex_day() {
+    let ctrader = DataSource::CTrader;
+    assert_eq!(ctrader.grid(), Grid::Forex);
+    for text in ["1m", "5m", "15m", "30m", "1h", "1D"] {
+        let plan = ctrader.plan(tf(text)).expect(text);
+        assert_eq!(plan.base(), tf(text), "{text}");
+        assert_eq!(plan.grid(), Grid::Forex, "{text}");
+    }
+    assert_eq!(ctrader.plan(tf("4h")).unwrap().base(), tf("1h"));
+    assert_eq!(ctrader.plan(tf("1W")).unwrap().base(), tf("1D"));
+    assert_eq!(ctrader.plan(tf("1M")).unwrap().base(), tf("1D"));
+    assert_eq!(ctrader.plan(tf("1Y")).unwrap().base(), tf("1D"));
+    for text in TABLE {
+        assert!(ctrader.serves(tf(text)), "{text}");
+    }
+    assert!(ctrader.counts_down_bars_of("EURUSD"));
+}
+
+#[test]
 fn coingecko_serves_what_its_samples_can_build() {
     for (text, served) in [
         ("1m", false),
@@ -405,4 +425,13 @@ fn a_night_a_stocks_provider_lacks_still_shows_its_extended_hours() {
         yahoo.session_held("AAPL", SessionMode::Regular),
         SessionMode::Regular
     );
+}
+
+#[test]
+fn ctrader_shuts_its_currencies_for_the_weekend_but_not_its_crypto() {
+    // Saturday noon UTC, 2026-11-14.
+    let saturday = 1_794_657_600_000;
+    assert!(!DataSource::CTrader.trades_at("EURUSD", saturday));
+    assert!(!DataSource::CTrader.trades_at("US500", saturday));
+    assert!(DataSource::CTrader.trades_at("BTCUSD", saturday));
 }

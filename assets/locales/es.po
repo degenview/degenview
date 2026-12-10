@@ -23113,3 +23113,113 @@ msgstr "Buscar mercados, leer cotizaciones y datos de empresas"
 #: src/model/mcp/mod.rs
 msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
 msgstr "Buscar símbolos en los proveedores de datos, leer el último precio, la variación en 24 horas y el volumen de un mercado, y leer los datos de una empresa de EE. UU.: estados financieros, resultados, dividendos y documentos presentados a la SEC."
+
+#: src/service/provider_message.rs
+msgid "Add your cTrader credentials in Settings to see cTrader quotes"
+msgstr "Añade tus credenciales de cTrader en Ajustes para ver las cotizaciones de cTrader"
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Add your cTrader credentials to search forex, metals, crypto and index CFDs."
+msgstr "Añade tus credenciales de cTrader para buscar divisas, metales, criptomonedas y CFD sobre índices."
+
+#: src/ui/settings/api_keys.rs
+msgid "Client ID"
+msgstr "ID de cliente"
+
+#: src/ui/settings/api_keys.rs
+msgid "Client Secret"
+msgstr "Secreto de cliente"
+
+#: src/ui/settings/window.rs
+msgid "Connect cTrader to chart forex, metals and index CFDs from IC Markets and any cTID broker."
+msgstr "Conecta cTrader para ver gráficos de divisas, metales y CFD sobre índices de IC Markets y cualquier bróker con cTID."
+
+#: src/ui/settings/api_keys.rs
+msgid "Copy the Access Token and optional Refresh Token so expired tokens renew automatically."
+msgstr "Copia el token de acceso y, opcionalmente, el token de actualización para renovar automáticamente los tokens caducados."
+
+#: src/ui/settings/api_keys.rs
+msgid "Create an application in the cTrader Open API Portal."
+msgstr "Crea una aplicación en el portal cTrader Open API."
+
+#: src/ui/settings/api_keys.rs
+msgid "Credentials removed. cTrader charts need them to load."
+msgstr "Credenciales eliminadas. Los gráficos de cTrader las necesitan para cargarse."
+
+#: src/ui/setup/words.rs
+msgid "Forex pairs, metals, crypto and index CFDs from IC Markets and any cTrader broker"
+msgstr "Pares de divisas, metales, criptomonedas y CFD sobre índices de IC Markets y cualquier bróker de cTrader"
+
+#: src/ui/setup/words.rs
+msgid "Free demo account"
+msgstr "Cuenta demo gratuita"
+
+#: src/ui/setup/words.rs
+msgid "IC Markets and cTID brokers"
+msgstr "IC Markets y brókeres con cTID"
+
+#: src/ui/settings/api_keys.rs
+msgid "Live or Demo selects the cTrader host and default trading account."
+msgstr "Real o Demo selecciona el servidor de cTrader y la cuenta de trading predeterminada."
+
+#: src/ui/settings/api_keys.rs
+msgid "Open Playground for your approved app and authorize your cTID."
+msgstr "Abre Playground en tu aplicación aprobada y autoriza tu cTID."
+
+#: src/ui/settings/api_keys.rs
+msgid "Open the cTrader Open API Portal"
+msgstr "Abrir el portal cTrader Open API"
+
+#: src/ui/settings/api_keys.rs
+msgid "Optional — leave blank to use the first Live or Demo account"
+msgstr "Opcional — déjalo vacío para usar la primera cuenta Real o Demo"
+
+#: src/ui/settings/api_keys.rs
+msgid "Optional — renews expired access tokens automatically"
+msgstr "Opcional — renueva automáticamente los tokens de acceso caducados"
+
+#: src/ui/settings/api_keys.rs
+msgid "Paste your Client ID, Client Secret, and tokens here."
+msgstr "Pega aquí tu ID de cliente, secreto de cliente y tokens."
+
+#: src/ui/settings/api_keys.rs
+msgid "Refresh Token"
+msgstr "Token de actualización"
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Set up cTrader to search forex"
+msgstr "Configura cTrader para buscar divisas"
+
+#: src/service/provider_message.rs
+msgid "Set up your cTrader account in Settings before using cTrader charts."
+msgstr "Configura tu cuenta de cTrader en Ajustes antes de usar sus gráficos."
+
+#: src/ui/settings/api_keys.rs
+msgid "Works with any cTrader broker (such as IC Markets or Pepperstone). Spotware must approve the app before Playground can issue a token."
+msgstr "Funciona con cualquier bróker de cTrader (como IC Markets o Pepperstone). Spotware debe aprobar la aplicación antes de que Playground pueda emitir un token."
+
+#: src/ui/setup/words.rs
+msgid "Works with free demo and live cTrader accounts"
+msgstr "Funciona con cuentas demo gratuitas y reales de cTrader"
+
+#: src/model/watchlist/text.rs
+msgid "cTrader instruments are written like EURUSD, XAUUSD or US500"
+msgstr "Los instrumentos de cTrader se escriben como EURUSD, XAUUSD o US500"
+
+#: src/service/provider_message.rs
+msgid "cTrader refused your credentials or access token. Check them in Settings"
+msgstr "cTrader ha rechazado tus credenciales o token de acceso. Revísalos en Ajustes"
+
+#: src/ui/setup/words.rs
+msgid "cTrader works with IC Markets and any cTID-linked broker using your Open API client credentials and token. A free demo account works."
+msgstr "cTrader funciona con IC Markets y cualquier bróker vinculado a cTID usando tus credenciales de cliente y token de Open API. Sirve una cuenta demo gratuita."
+
+#: src/model/labels.rs
+msgctxt "cTrader environment"
+msgid "Demo"
+msgstr "Demo"
+
+#: src/model/labels.rs
+msgctxt "cTrader environment"
+msgid "Live"
+msgstr "Real"

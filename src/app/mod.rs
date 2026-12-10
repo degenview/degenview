@@ -90,6 +90,8 @@ enum AppAction {
     OpenOandaSettings,
     /// Open Settings on the Tiingo page.
     OpenTiingoSettings,
+    /// Open Settings on the cTrader page.
+    OpenCTraderSettings,
     OpenBrokerSettings,
     /// Open Settings on the AI Assistant page.
     OpenAiSettings,

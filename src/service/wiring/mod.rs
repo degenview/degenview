@@ -15,6 +15,7 @@ mod clock;
 mod credentials;
 mod diagnostics;
 mod http;
+mod sockets;
 
 use degenview_market::catalog::registry::Registry;
 use degenview_market::ports::context::MarketContext;
@@ -28,6 +29,7 @@ fn context() -> MarketContext {
         http: Arc::new(http::NetHttp),
         clock: Arc::new(clock::SystemClock),
         credentials: Arc::new(credentials::KeychainCredentials::app()),
+        sockets: Arc::new(sockets::NetSockets),
         cache: Arc::new(cache::SharedLookups),
         archive: archive_file.clone(),
         ledger: archive_file,

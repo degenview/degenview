@@ -424,7 +424,7 @@ fn a_watchlist_quote_is_the_newest_close_against_the_close_a_day_before() {
     assert!((quote.price - 1.051).abs() < 1e-9);
     // A day before the newest half hour closed: the half hour that opened 24h30m before it.
     assert!((quote.previous_day_price.unwrap() - 1.003).abs() < 1e-9);
-    let (_, parse) = tiingo.open(&[eurusd()]);
+    let (_, parse) = tiingo.open(&[eurusd()]).socket().expect("a socket");
     let mut tick = parse(r#"{"service":"fx","messageType":"A","data":["Q","eurusd","2026-11-18T12:10:00.000000+00:00",1.0,1.2,1.2001,1.0,1.2002]}"#).remove(0);
     tiingo.finisher().expect("Tiingo finishes its ticks")(&mut tick);
     assert_eq!(tick.product_id, "eurusd");

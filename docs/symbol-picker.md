@@ -244,6 +244,7 @@ The Description column and the line under the preview's ticker come from
 | Oanda | `displayName`, when it says more than the id | currency table only |
 | biquote | the description in `/symbols` (`Gold / US Dollar` names both sides) | currency table only |
 | Tiingo | its built-in list's name for a metal, index or oil CFD (`tiingo::catalog`) | currency table only |
+| cTrader | the broker's `description` (`Gold vs US Dollar`), which search matches too | currency table only |
 | Polymarket, Kalshi | the event's title | |
 
 A watchlist row keeps its own name (`WatchlistInstrument::from_market`): a stock's is the company the

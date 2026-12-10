@@ -9,7 +9,7 @@ use degenview_market_core::DataSource;
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::grammar;
 use degenview_market_core::market::grammar::perpetual::split_market;
-use degenview_market_core::market::search_text::normalize;
+use degenview_market_core::market::search_text::{finds_entry, normalize};
 use std::sync::Arc;
 
 /// How many hits one venue keeps once they are ranked, so the dollar markets are never cut off by
@@ -27,6 +27,10 @@ pub(crate) trait ListedMarket {
 
     /// How many hits a search keeps once they are ranked.
     const HITS: usize = HITS;
+
+    /// Whether a query also finds a market by the name of its first side (`gold` for `XAUUSD`),
+    /// by [`finds_entry`]'s rule. For a venue whose ids say little of what they trade.
+    const FOUND_BY_NAME: bool = false;
 
     /// The market as the venue names it (`BTC-USDT`, `BTCUSDT`, `EUR_USD`): what a hit carries and
     /// what a query is matched against, whatever it separates its parts with.
@@ -72,7 +76,14 @@ pub(crate) fn find<M: ListedMarket>(
     };
     let hits = markets
         .iter()
-        .filter(|market| normalize(market.id()).contains(&needle))
+        .filter(|market| {
+            normalize(market.id()).contains(&needle)
+                || (M::FOUND_BY_NAME
+                    && market
+                        .names()
+                        .0
+                        .is_some_and(|name| finds_entry([], name, &needle)))
+        })
         .map(hit)
         .collect();
     Ok(Found::ranked(hits, needle, Cut::First(M::HITS)))

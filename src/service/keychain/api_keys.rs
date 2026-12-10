@@ -12,6 +12,7 @@ use crate::service::keychain::webhook_secrets::{Scope, is_disabled, platform};
 use crate::service::webhook::delivery::SecretStoreError;
 use degenview_market_core::DataSource;
 use degenview_market_core::lock::lock;
+use degenview_market_core::market::ctrader::{CTraderCredentials, CTraderEnvironment};
 use degenview_market_core::market::oanda::{OandaCredentials, OandaEnvironment};
 use serde::{Deserialize, Serialize};
 use std::sync::{Mutex, OnceLock};
@@ -20,6 +21,8 @@ const ALPACA_SERVICE: &str = "es.nico.degenview.alpaca";
 const ALPACA_ACCOUNT: &str = "credentials-v1";
 const OANDA_SERVICE: &str = "es.nico.degenview.oanda";
 const OANDA_ACCOUNT: &str = "credentials-v1";
+const CTRADER_SERVICE: &str = "es.nico.degenview.ctrader";
+const CTRADER_ACCOUNT: &str = "credentials-v1";
 const CMC_SERVICE: &str = "es.nico.degenview.coinmarketcap";
 const TIINGO_SERVICE: &str = "es.nico.degenview.tiingo";
 /// The account every single-key item is saved under.
@@ -232,6 +235,78 @@ impl OandaCredentialsStore {
 
     pub fn shared() -> &'static Self {
         static STORE: OnceLock<OandaCredentialsStore> = OnceLock::new();
+        STORE.get_or_init(|| Self::with_backend(default_backend()))
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+pub struct CTraderRecord {
+    #[serde(rename = "clientId")]
+    client_id: String,
+    #[serde(rename = "clientSecret")]
+    client_secret: String,
+    #[serde(default, rename = "accessToken")]
+    access_token: String,
+    #[serde(default, rename = "refreshToken")]
+    refresh_token: String,
+    #[serde(default, rename = "accountId")]
+    account_id: String,
+    #[serde(default)]
+    environment: CTraderEnvironment,
+}
+
+impl CredentialPair for CTraderCredentials {
+    type Record = CTraderRecord;
+
+    fn record(&self) -> CTraderRecord {
+        CTraderRecord {
+            client_id: self.client_id.clone(),
+            client_secret: self.client_secret.clone(),
+            access_token: self.access_token.clone(),
+            refresh_token: self.refresh_token.clone(),
+            account_id: self.account_id.clone(),
+            environment: self.environment,
+        }
+    }
+
+    fn from_record(record: CTraderRecord) -> Self {
+        Self {
+            client_id: record.client_id,
+            client_secret: record.client_secret,
+            access_token: record.access_token,
+            refresh_token: record.refresh_token,
+            account_id: record.account_id,
+            environment: record.environment,
+        }
+    }
+
+    fn fields(&self) -> (&str, &str) {
+        (&self.client_id, &self.client_secret)
+    }
+
+    fn is_configured(&self) -> bool {
+        CTraderCredentials::is_configured(self)
+    }
+
+    fn trimmed(&self) -> Self {
+        self.trimmed()
+    }
+}
+
+const CTRADER_SHARED: Scope = Scope {
+    service: CTRADER_SERVICE,
+    shared_group: true,
+};
+
+pub type CTraderCredentialsStore = CredentialsStore<CTraderCredentials>;
+
+impl CTraderCredentialsStore {
+    pub fn with_backend(backend: Box<dyn KeyBackend>) -> Self {
+        Self::new(backend, CTRADER_SHARED, CTRADER_ACCOUNT, None)
+    }
+
+    pub fn shared() -> &'static Self {
+        static STORE: OnceLock<CTraderCredentialsStore> = OnceLock::new();
         STORE.get_or_init(|| Self::with_backend(default_backend()))
     }
 }
@@ -503,6 +578,13 @@ pub const OANDA_ACCOUNT_ID_ENV: &str = "DEGENVIEW_OANDA_ACCOUNT_ID";
 pub const OANDA_ACCESS_TOKEN_ENV: &str = "DEGENVIEW_OANDA_ACCESS_TOKEN";
 /// `live` (the default) or `practice`.
 pub const OANDA_ENVIRONMENT_ENV: &str = "DEGENVIEW_OANDA_ENVIRONMENT";
+pub const CTRADER_CLIENT_ID_ENV: &str = "DEGENVIEW_CTRADER_CLIENT_ID";
+pub const CTRADER_CLIENT_SECRET_ENV: &str = "DEGENVIEW_CTRADER_CLIENT_SECRET";
+pub const CTRADER_ACCESS_TOKEN_ENV: &str = "DEGENVIEW_CTRADER_ACCESS_TOKEN";
+pub const CTRADER_REFRESH_TOKEN_ENV: &str = "DEGENVIEW_CTRADER_REFRESH_TOKEN";
+pub const CTRADER_ACCOUNT_ID_ENV: &str = "DEGENVIEW_CTRADER_ACCOUNT_ID";
+/// `live` (the default) or `demo`.
+pub const CTRADER_ENVIRONMENT_ENV: &str = "DEGENVIEW_CTRADER_ENVIRONMENT";
 pub const CMC_API_KEY_ENV: &str = "DEGENVIEW_CMC_API_KEY";
 pub const TIINGO_API_KEY_ENV: &str = "DEGENVIEW_TIINGO_API_KEY";
 
@@ -548,6 +630,7 @@ fn holder(source: DataSource) -> Option<&'static dyn KeyHolder> {
     match source {
         DataSource::Alpaca => Some(AlpacaCredentialsStore::shared()),
         DataSource::Oanda => Some(OandaCredentialsStore::shared()),
+        DataSource::CTrader => Some(CTraderCredentialsStore::shared()),
         DataSource::CoinMarketCap => Some(ApiKeyStore::cmc()),
         DataSource::Tiingo => Some(ApiKeyStore::tiingo()),
         _ => None,
@@ -667,6 +750,71 @@ pub fn oanda_credentials() -> Option<OandaCredentials> {
     })
 }
 
+/// Whether cTrader credentials are saved, for anything that only needs to know (a chart picker,
+/// the MCP server). Attributes only, never prompts.
+pub fn ctrader_configured() -> bool {
+    CTraderCredentialsStore::shared().is_configured()
+}
+
+/// The cTrader login to send: what the user saved in Settings, else the environment.
+pub fn ctrader_credentials_with(
+    store: &CTraderCredentialsStore,
+    env: &dyn Fn(&str) -> Option<String>,
+) -> Option<CTraderCredentials> {
+    if store.is_configured() {
+        let saved = store.credentials();
+        if saved.is_configured() {
+            return Some(saved);
+        }
+    }
+    ctrader_from_env(env)
+}
+
+/// The cTrader login the environment holds: client id/secret and access or refresh token. A
+/// misspelt environment is refused rather than sent to the live host.
+fn ctrader_from_env(env: &dyn Fn(&str) -> Option<String>) -> Option<CTraderCredentials> {
+    let creds = CTraderCredentials {
+        client_id: non_empty(env(CTRADER_CLIENT_ID_ENV))?,
+        client_secret: non_empty(env(CTRADER_CLIENT_SECRET_ENV))?,
+        access_token: non_empty(env(CTRADER_ACCESS_TOKEN_ENV)).unwrap_or_default(),
+        refresh_token: non_empty(env(CTRADER_REFRESH_TOKEN_ENV)).unwrap_or_default(),
+        account_id: non_empty(env(CTRADER_ACCOUNT_ID_ENV)).unwrap_or_default(),
+        environment: match non_empty(env(CTRADER_ENVIRONMENT_ENV)) {
+            Some(name) => CTraderEnvironment::parse(&name)?,
+            None => CTraderEnvironment::default(),
+        },
+    };
+    creds.is_configured().then_some(creds)
+}
+
+/// Saves the tokens cTrader issued in place of `used`'s over the saved login, when that login is
+/// still the one they were issued for.
+pub fn renew_ctrader(
+    store: &CTraderCredentialsStore,
+    used: &CTraderCredentials,
+    renewed: &CTraderCredentials,
+) {
+    if !store.is_configured() {
+        return;
+    }
+    let saved = store.credentials();
+    if saved.client_id != used.client_id || saved.refresh_token != used.refresh_token {
+        return;
+    }
+    // A write that fails leaves a token cTrader no longer takes, which the next connection reports.
+    let _ = store.save(&CTraderCredentials {
+        access_token: renewed.access_token.clone(),
+        refresh_token: renewed.refresh_token.clone(),
+        ..saved
+    });
+}
+
+pub fn ctrader_credentials() -> Option<CTraderCredentials> {
+    ctrader_credentials_with(CTraderCredentialsStore::shared(), &|name| {
+        std::env::var(name).ok()
+    })
+}
+
 /// The CoinMarketCap key to send: the saved one, else the environment.
 pub fn cmc_api_key_with(
     store: &ApiKeyStore,
@@ -698,6 +846,7 @@ fn from_environment_with(source: DataSource, env: &dyn Fn(&str) -> Option<String
     match source {
         DataSource::Alpaca => alpaca_from_env(env).is_some(),
         DataSource::Oanda => oanda_from_env(env).is_some(),
+        DataSource::CTrader => ctrader_from_env(env).is_some(),
         DataSource::CoinMarketCap => non_empty(env(CMC_API_KEY_ENV)).is_some(),
         DataSource::Tiingo => non_empty(env(TIINGO_API_KEY_ENV)).is_some(),
         _ => false,
@@ -1334,6 +1483,7 @@ mod tests {
         for source in [
             DataSource::Alpaca,
             DataSource::Oanda,
+            DataSource::CTrader,
             DataSource::CoinMarketCap,
             DataSource::Tiingo,
         ] {
@@ -1348,10 +1498,83 @@ mod tests {
                 source,
                 DataSource::Alpaca
                     | DataSource::Oanda
+                    | DataSource::CTrader
                     | DataSource::CoinMarketCap
                     | DataSource::Tiingo
             );
             assert_eq!(key_stamp(source).is_some(), needs, "{source:?}");
         }
+    }
+
+    #[test]
+    fn ctrader_roundtrips_credentials_and_environment_and_falls_back_to_env() {
+        let memory = Arc::new(MemoryBackend::default());
+        let store = CTraderCredentialsStore::with_backend(Box::new(Shared(
+            memory.clone(),
+            Arc::new(AtomicU64::new(0)),
+        )));
+        let env = |name: &str| match name {
+            CTRADER_CLIENT_ID_ENV => Some(" cid ".to_owned()),
+            CTRADER_CLIENT_SECRET_ENV => Some(" csec ".to_owned()),
+            CTRADER_ACCESS_TOKEN_ENV => Some(" atok ".to_owned()),
+            CTRADER_ENVIRONMENT_ENV => Some("demo".to_owned()),
+            _ => None,
+        };
+        let from_env = ctrader_credentials_with(&store, &env).expect("env login");
+        assert_eq!(from_env.client_id, "cid");
+        assert_eq!(from_env.environment, CTraderEnvironment::Demo);
+
+        let bad_env = |name: &str| match name {
+            CTRADER_ENVIRONMENT_ENV => Some("sandbox".to_owned()),
+            _ => env(name),
+        };
+        assert_eq!(ctrader_credentials_with(&store, &bad_env), None);
+
+        let saved = CTraderCredentials {
+            client_id: "saved-id".into(),
+            client_secret: "saved-sec".into(),
+            access_token: String::new(),
+            refresh_token: "saved-rtok".into(),
+            account_id: "42001".into(),
+            environment: CTraderEnvironment::Live,
+        };
+        store.save(&saved).unwrap();
+        assert!(store.is_configured());
+        assert_eq!(store.credentials(), saved);
+        assert_eq!(ctrader_credentials_with(&store, &env), Some(saved));
+    }
+
+    #[test]
+    fn renewed_ctrader_tokens_replace_only_the_login_they_were_issued_for() {
+        let store = CTraderCredentialsStore::with_backend(Box::new(MemoryBackend::default()));
+        let used = CTraderCredentials {
+            client_id: "id".into(),
+            client_secret: "secret".into(),
+            access_token: "a1".into(),
+            refresh_token: "r1".into(),
+            account_id: "42".into(),
+            environment: CTraderEnvironment::Demo,
+        };
+        let renewed = CTraderCredentials {
+            access_token: "a2".into(),
+            refresh_token: "r2".into(),
+            ..used.clone()
+        };
+        // Nothing saved (the login came from the environment): nothing is written.
+        renew_ctrader(&store, &used, &renewed);
+        assert!(!store.is_configured());
+
+        // Another token typed meanwhile is not overwritten.
+        let edited = CTraderCredentials {
+            refresh_token: "typed".into(),
+            ..used.clone()
+        };
+        store.save(&edited).unwrap();
+        renew_ctrader(&store, &used, &renewed);
+        assert_eq!(store.credentials(), edited);
+
+        store.save(&used).unwrap();
+        renew_ctrader(&store, &used, &renewed);
+        assert_eq!(store.credentials(), renewed);
     }
 }

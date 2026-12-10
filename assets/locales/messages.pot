@@ -1054,6 +1054,15 @@ msgstr ""
 msgid "Add your Tiingo API key in Settings to see Tiingo quotes"
 msgstr ""
 
+#: src/service/provider_message.rs
+msgid "Add your cTrader credentials in Settings to see cTrader quotes"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid ""
+"Add your cTrader credentials to search forex, metals, crypto and index CFDs."
+msgstr ""
+
 #: src/ui/fundamentals/message.rs
 msgid ""
 "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
@@ -3673,6 +3682,14 @@ msgid ""
 " and system colors."
 msgstr ""
 
+#: src/ui/settings/api_keys.rs
+msgid "Client ID"
+msgstr ""
+
+#: src/ui/settings/api_keys.rs
+msgid "Client Secret"
+msgstr ""
+
 #: src/ui/settings/mcp/credentials.rs
 msgid "Client name, e.g. Claude Desktop"
 msgstr ""
@@ -4131,6 +4148,12 @@ msgid ""
 "separate."
 msgstr ""
 
+#: src/ui/settings/window.rs
+msgid ""
+"Connect cTrader to chart forex, metals and index CFDs from IC Markets and any "
+"cTID broker."
+msgstr ""
+
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Connect it in Settings to trade here."
 msgstr ""
@@ -4411,6 +4434,12 @@ msgstr ""
 
 #: src/ui/settings/api_keys.rs
 msgid "Copy the API key from the developer dashboard."
+msgstr ""
+
+#: src/ui/settings/api_keys.rs
+msgid ""
+"Copy the Access Token and optional Refresh Token so expired tokens renew "
+"automatically."
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
@@ -4866,6 +4895,10 @@ msgstr ""
 msgid "Create an Oanda account."
 msgstr ""
 
+#: src/ui/settings/api_keys.rs
+msgid "Create an application in the cTrader Open API Portal."
+msgstr ""
+
 #: src/ui/paper/header.rs
 msgid "Create one to practise trading with simulated money."
 msgstr ""
@@ -4916,6 +4949,10 @@ msgstr ""
 
 #: src/ui/settings/api_keys.rs
 msgid "Credentials removed. Oanda charts need them to load."
+msgstr ""
+
+#: src/ui/settings/api_keys.rs
+msgid "Credentials removed. cTrader charts need them to load."
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
@@ -7586,6 +7623,12 @@ msgid "Forex pairs, metals and index CFDs, live and with history"
 msgstr ""
 
 #: src/ui/setup/words.rs
+msgid ""
+"Forex pairs, metals, crypto and index CFDs from IC Markets and any cTrader "
+"broker"
+msgstr ""
+
+#: src/ui/setup/words.rs
 msgid "Forex, metals and index CFDs"
 msgstr ""
 
@@ -7623,6 +7666,10 @@ msgstr ""
 
 #: src/ui/fundamentals/labels.rs
 msgid "Free cash flow yield"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Free demo account"
 msgstr ""
 
 #: src/ui/setup/words.rs
@@ -8496,6 +8543,10 @@ msgstr ""
 
 #: src/ui/fundamentals/labels.rs
 msgid "H{part} '{year}"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "IC Markets and cTID brokers"
 msgstr ""
 
 #: src/ui/chart/object_tree/mod.rs
@@ -9806,6 +9857,10 @@ msgstr ""
 #: src/ui/portfolio/empty.rs
 #: src/ui/portfolio/tab/mod.rs
 msgid "Live market value"
+msgstr ""
+
+#: src/ui/settings/api_keys.rs
+msgid "Live or Demo selects the cTrader host and default trading account."
 msgstr ""
 
 #: src/ui/setup/words.rs
@@ -12320,6 +12375,10 @@ msgstr ""
 msgid "Open Pine Studio"
 msgstr ""
 
+#: src/ui/settings/api_keys.rs
+msgid "Open Playground for your approved app and authorize your cTID."
+msgstr ""
+
 #: src/ui/fundamentals/event_popover.rs
 msgid "Open SEC filing ({form})"
 msgstr ""
@@ -12427,6 +12486,10 @@ msgstr ""
 msgid "Open the Oanda API documentation"
 msgstr ""
 
+#: src/ui/settings/api_keys.rs
+msgid "Open the cTrader Open API Portal"
+msgstr ""
+
 #: src/ui/settings/about.rs
 msgid "Open the release page on GitHub"
 msgstr ""
@@ -12490,6 +12553,14 @@ msgstr ""
 #: src/ui/trade/order_sheet/form.rs
 #: src/ui/webhook/editor.rs
 msgid "Optional"
+msgstr ""
+
+#: src/ui/settings/api_keys.rs
+msgid "Optional — leave blank to use the first Live or Demo account"
+msgstr ""
+
+#: src/ui/settings/api_keys.rs
+msgid "Optional — renews expired access tokens automatically"
 msgstr ""
 
 #: src/ui/drawing/content/sheet.rs
@@ -12864,6 +12935,10 @@ msgstr ""
 
 #: src/ui/drawing/content/sheet.rs
 msgid "Paste the link of another post on X."
+msgstr ""
+
+#: src/ui/settings/api_keys.rs
+msgid "Paste your Client ID, Client Secret, and tokens here."
 msgstr ""
 
 #: src/workspace/chart/context/mod.rs
@@ -14153,6 +14228,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Reflect the pattern vertically."
+msgstr ""
+
+#: src/ui/settings/api_keys.rs
+msgid "Refresh Token"
 msgstr ""
 
 #: src/ui/settings/window.rs
@@ -16097,6 +16176,10 @@ msgstr ""
 msgid "Set up Tiingo to search forex"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Set up cTrader to search forex"
+msgstr ""
+
 #: src/service/provider_message.rs
 msgid "Set up this provider's API key in Settings first."
 msgstr ""
@@ -16111,6 +16194,10 @@ msgstr ""
 
 #: src/service/provider_message.rs
 msgid "Set up your Tiingo API key in Settings before using Tiingo charts."
+msgstr ""
+
+#: src/service/provider_message.rs
+msgid "Set up your cTrader account in Settings before using cTrader charts."
 msgstr ""
 
 #: src/app/window.rs
@@ -20961,6 +21048,16 @@ msgstr ""
 msgid "Working orders rest here until they fill or are cancelled."
 msgstr ""
 
+#: src/ui/settings/api_keys.rs
+msgid ""
+"Works with any cTrader broker (such as IC Markets or Pepperstone). Spotware "
+"must approve the app before Playground can issue a token."
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Works with free demo and live cTrader accounts"
+msgstr ""
+
 #: src/ui/setup/words.rs
 msgid "Works with practice and live accounts"
 msgstr ""
@@ -21303,6 +21400,20 @@ msgstr ""
 
 #: src/ui/chart/settings/appearance.rs
 msgid "bullish"
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "cTrader instruments are written like EURUSD, XAUUSD or US500"
+msgstr ""
+
+#: src/service/provider_message.rs
+msgid "cTrader refused your credentials or access token. Check them in Settings"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid ""
+"cTrader works with IC Markets and any cTID-linked broker using your Open API "
+"client credentials and token. A free demo account works."
 msgstr ""
 
 #: src/trading/broker/backend.rs
@@ -24114,6 +24225,16 @@ msgstr ""
 #: src/ui/drawing/layer/menu.rs
 msgctxt "bold button"
 msgid "B"
+msgstr ""
+
+#: src/model/labels.rs
+msgctxt "cTrader environment"
+msgid "Demo"
+msgstr ""
+
+#: src/model/labels.rs
+msgctxt "cTrader environment"
+msgid "Live"
 msgstr ""
 
 #: src/pine_studio/menu_bar/edit.rs

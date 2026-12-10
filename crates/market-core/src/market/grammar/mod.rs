@@ -17,6 +17,7 @@ mod cmc;
 mod coinbase;
 mod coingecko;
 mod crypto_cap;
+pub mod ctrader;
 mod dashed;
 mod dexscreener;
 mod gate;
@@ -161,6 +162,7 @@ pub fn of(source: DataSource) -> &'static dyn SymbolGrammar {
         DataSource::Okx => &okx::Grammar,
         DataSource::Polymarket => &polymarket::Grammar,
         DataSource::Tiingo => &tiingo::Grammar,
+        DataSource::CTrader => &ctrader::Grammar,
     }
 }
 

@@ -11,8 +11,8 @@ use crate::ports::fakes::Rig;
 use crate::ports::http::Pace;
 use crate::venues::Venues;
 use DataSource::{
-    Alpaca, Binance, Biquote, Bitget, Bitstamp, Bitvavo, Bybit, CoinGecko, CoinMarketCap, Coinbase,
-    CryptoCap, DexScreener, Gate, Hyperliquid, Kalshi, Kraken, KuCoin, Mexc, Oanda, Okx,
+    Alpaca, Binance, Biquote, Bitget, Bitstamp, Bitvavo, Bybit, CTrader, CoinGecko, CoinMarketCap,
+    Coinbase, CryptoCap, DexScreener, Gate, Hyperliquid, Kalshi, Kraken, KuCoin, Mexc, Oanda, Okx,
     Polymarket, Tiingo, Yahoo,
 };
 use degenview_market_core::exchange::{Exchange, ExchangeMarket, Market};
@@ -63,6 +63,7 @@ fn a_time_range_of_candles_is_asked_of_eighteen_venues() {
             Yahoo,
             Oanda,
             Tiingo,
+            CTrader,
             Biquote
         ]
     );
@@ -105,6 +106,7 @@ fn a_chart_takes_its_forming_candle_from_a_socket_on_thirteen_venues_and_sevente
             Bitstamp,
             Hyperliquid,
             Tiingo,
+            CTrader,
             Biquote
         ]
     );
@@ -132,6 +134,7 @@ fn a_chart_takes_its_forming_candle_from_a_socket_on_thirteen_venues_and_sevente
             Listing::spot(Hyperliquid),
             Listing::new(Hyperliquid, Market::Perpetual),
             Listing::spot(Tiingo),
+            Listing::spot(CTrader),
             Listing::spot(Biquote),
         ]
     );
@@ -153,6 +156,7 @@ fn watchlist_prices_come_from_a_ticker_socket_on_twelve_venues() {
             Bitstamp,
             Hyperliquid,
             Tiingo,
+            CTrader,
             Biquote
         ]
     );
@@ -196,6 +200,7 @@ fn each_venue_carries_as_many_markets_a_request_as_its_api_takes() {
         (Yahoo, Some(50)),
         (Oanda, Some(100)),
         (Tiingo, Some(100)),
+        (CTrader, Some(50)),
         (Biquote, Some(50)),
         (CryptoCap, Some(usize::MAX)),
         (Polymarket, Some(100)),
@@ -266,7 +271,7 @@ fn the_sources_whose_candles_are_held_are_the_ones_that_were_hand_listed() {
         assert_eq!(held(source), always(0), "{source:?}");
     }
     assert_eq!(held(Tiingo), always(1), "drawn from the archive");
-    for source in [Binance, Bybit, Gate, Mexc, Bitvavo, Bitstamp] {
+    for source in [Binance, Bybit, Gate, Mexc, Bitvavo, Bitstamp, CTrader] {
         assert_eq!(held(source), Caching::WhenFolded, "{source:?}");
     }
     for source in [

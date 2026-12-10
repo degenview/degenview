@@ -2,7 +2,7 @@
 //! it. The ticker carries the last trade plus the 24h open and volume, which is all a row needs.
 
 use crate::service::net::ws;
-use degenview_market::venue::streams::{QuoteStream, StreamTick};
+use degenview_market::venue::streams::{QuoteFeed, QuoteStream, QuoteTask, StreamTick};
 use degenview_market_core::VenueSymbol;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -13,6 +13,8 @@ pub struct QuoteSocket {
     shutdown: Arc<AtomicBool>,
     products: Vec<VenueSymbol>,
     changes: Arc<ws::Changes>,
+    /// The venue's own thread, where the ticker is not a socket run here.
+    task: Option<Arc<dyn QuoteTask>>,
 }
 
 impl QuoteSocket {
@@ -22,42 +24,58 @@ impl QuoteSocket {
         products: Vec<VenueSymbol>,
         sender: Sender<StreamTick>,
     ) -> Self {
-        let (session, parse) = stream.open(&products);
+        let feed = stream.open(&products);
         let finish = stream.finisher();
         let shutdown = Arc::new(AtomicBool::new(false));
         let thread_shutdown = Arc::clone(&shutdown);
         let changes = Arc::new(ws::Changes::default());
-        let thread_changes = Arc::clone(&changes);
-        let in_place = stream.change(&products, &products).is_some();
-        std::thread::spawn(move || {
-            let on_text = |text: &str| {
-                parse(text).into_iter().all(|mut tick| {
-                    if let Some(finish) = &finish {
-                        finish(&mut tick);
-                    }
-                    sender.send(tick).is_ok()
-                })
-            };
-            if in_place {
-                ws::run_changing(&session, &thread_changes, &thread_shutdown, on_text);
-            } else {
-                ws::run(&session, &thread_shutdown, on_text);
+        let mut publish = move |mut tick: StreamTick| {
+            if let Some(finish) = &finish {
+                finish(&mut tick);
             }
-        });
+            sender.send(tick).is_ok()
+        };
+        let task = match feed {
+            QuoteFeed::Socket(session, parse) => {
+                let thread_changes = Arc::clone(&changes);
+                let in_place = stream.change(&products, &products).is_some();
+                std::thread::spawn(move || {
+                    let on_text = |text: &str| parse(text).into_iter().all(&mut publish);
+                    if in_place {
+                        ws::run_changing(&session, &thread_changes, &thread_shutdown, on_text);
+                    } else {
+                        ws::run(&session, &thread_shutdown, on_text);
+                    }
+                });
+                None
+            }
+            QuoteFeed::Task(task) => {
+                let running = Arc::clone(&task);
+                std::thread::spawn(move || running.run(&thread_shutdown, &mut publish));
+                Some(task)
+            }
+        };
         Self {
             shutdown,
             products,
             changes,
+            task,
         }
     }
 
     /// Moves the open socket to `products`; `false` for a venue that has to open another.
     pub fn retarget(&mut self, stream: &dyn QuoteStream, products: &[VenueSymbol]) -> bool {
-        let Some(messages) = stream.change(&self.products, products) else {
-            return false;
-        };
-        self.changes
-            .change(stream.open(products).0.subscribe, messages);
+        if let Some(task) = &self.task {
+            task.retarget(products);
+        } else {
+            let Some(messages) = stream.change(&self.products, products) else {
+                return false;
+            };
+            let Some((session, _)) = stream.open(products).socket() else {
+                return false;
+            };
+            self.changes.change(session.subscribe, messages);
+        }
         self.products = products.to_vec();
         true
     }
@@ -77,7 +95,6 @@ impl Drop for QuoteSocket {
 mod tests {
     use super::*;
     use degenview_market::venue::socket::{Keepalive, Session};
-    use degenview_market::venue::streams::TickParser;
     use degenview_market_core::DataSource;
 
     fn connect(source: DataSource, products: &[&str], sender: Sender<StreamTick>) -> QuoteSocket {
@@ -95,7 +112,7 @@ mod tests {
     struct Local(u16);
 
     impl QuoteStream for Local {
-        fn open(&self, products: &[VenueSymbol]) -> (Session, TickParser) {
+        fn open(&self, products: &[VenueSymbol]) -> QuoteFeed {
             let session = Session {
                 url: format!("ws://127.0.0.1:{}", self.0),
                 host: "127.0.0.1".to_owned(),
@@ -104,7 +121,7 @@ mod tests {
                 max_data_silence: std::time::Duration::from_secs(60),
                 keepalive: Keepalive::Frame,
             };
-            (session, |_| Vec::new())
+            QuoteFeed::Socket(session, |_| Vec::new())
         }
 
         fn change(&self, _: &[VenueSymbol], to: &[VenueSymbol]) -> Option<Vec<String>> {

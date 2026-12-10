@@ -9,7 +9,9 @@
 use super::KuCoin;
 use super::klines::interval;
 use crate::venue::socket::{Keepalive, Session};
-use crate::venue::streams::{CandleSockets, CandleStream, QuoteStream, StreamTick, TickParser};
+use crate::venue::streams::{
+    CandleFeed, CandleSockets, CandleStream, QuoteFeed, QuoteStream, StreamTick,
+};
 use crate::venue::ticker::number;
 use degenview_market_core::market::bucket::next_bucket_start_ms;
 use degenview_market_core::market::quote::SourceQuote;
@@ -108,9 +110,9 @@ impl CandleStream for KuCoin {
         &LISTINGS
     }
 
-    fn open(&self, _: Listing, symbols: &[VenueSymbol], base: Timeframe) -> Option<CandleSockets> {
+    fn open(&self, _: Listing, symbols: &[VenueSymbol], base: Timeframe) -> Option<CandleFeed> {
         let token = interval(base)?;
-        Some(CandleSockets {
+        Some(CandleFeed::Sockets(CandleSockets {
             sessions: symbols
                 .chunks(MARKETS_PER_CONNECTION)
                 .map(|symbols| session(symbols, token))
@@ -123,7 +125,7 @@ impl CandleStream for KuCoin {
                     .into_iter()
                     .collect()
             }),
-        })
+        }))
     }
 }
 
@@ -143,10 +145,10 @@ fn parse_ticks(text: &str) -> Vec<StreamTick> {
 }
 
 impl QuoteStream for KuCoin {
-    fn open(&self, products: &[VenueSymbol]) -> (Session, TickParser) {
+    fn open(&self, products: &[VenueSymbol]) -> QuoteFeed {
         // The markets past what one connection takes are priced by the polls.
         let carried = &products[..products.len().min(MARKETS_PER_CONNECTION)];
-        (session(carried, "1min"), parse_ticks)
+        QuoteFeed::Socket(session(carried, "1min"), parse_ticks)
     }
 }
 
@@ -171,6 +173,7 @@ mod tests {
     #[test]
     fn a_candle_sent_in_a_binary_frame_is_read() {
         let sockets = CandleStream::open(&venue(), LISTINGS[0], &symbols(1), Timeframe::MINUTE_1)
+            .and_then(CandleFeed::sockets)
             .expect("one-minute candles");
         let [(symbol, kline)] = &(sockets.parse)(Frame::Binary(PUSH.as_bytes()))[..] else {
             panic!("one candle");
@@ -197,6 +200,7 @@ mod tests {
     fn a_chart_subscribes_each_market_at_its_length_across_connections() {
         let venue = venue();
         let sockets = CandleStream::open(&venue, LISTINGS[0], &symbols(260), Timeframe::HOUR_4)
+            .and_then(CandleFeed::sockets)
             .expect("four-hour candles");
         let sizes: Vec<usize> = sockets
             .sessions
@@ -216,7 +220,9 @@ mod tests {
 
     #[test]
     fn a_watchlist_tick_is_the_close_of_the_forming_minute() {
-        let (session, parse) = QuoteStream::open(&venue(), &symbols(300));
+        let (session, parse) = QuoteStream::open(&venue(), &symbols(300))
+            .socket()
+            .expect("a socket");
         assert_eq!(session.subscribe.len(), MARKETS_PER_CONNECTION);
         let [tick] = &parse(PUSH)[..] else {
             panic!("one tick");

@@ -29,6 +29,7 @@ pub fn paint(ui: &Ui, rect: Rect, section: SettingsSection) {
         SettingsSection::PineStudio => art.pine_studio(),
         SettingsSection::Alpaca => art.alpaca(),
         SettingsSection::Oanda => art.oanda(),
+        SettingsSection::CTrader => art.ctrader(),
         SettingsSection::Tiingo => art.tiingo(),
         SettingsSection::Brokers => art.brokers(),
         SettingsSection::CoinMarketCap => art.coinmarketcap(),
@@ -379,6 +380,12 @@ impl Art<'_> {
         );
         let dot = centre + vec2(0.0, -15.0);
         self.painter.circle_filled(dot, 3.2, self.tint);
+    }
+
+    /// Spotware's cTrader swirl mark centred on the card.
+    fn ctrader(&self) {
+        let card = self.scene();
+        self.glyph(Icon::CTraderMark, card.center(), 46.0, self.tint);
     }
 
     /// A prompt, the change it asked for as a diff, and sparkles.

@@ -7,7 +7,7 @@ use super::klines::interval;
 use super::wire::Category;
 use super::{Bybit, KEEPALIVE};
 use crate::venue::socket::Session;
-use crate::venue::streams::{CandleSockets, CandleStream};
+use crate::venue::streams::{CandleFeed, CandleSockets, CandleStream};
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::grammar::perpetual::{join_market, split_market};
 use degenview_market_core::{DataSource, Kline, Listing, Timeframe, VenueSymbol};
@@ -87,12 +87,12 @@ impl CandleStream for Bybit {
         listing: Listing,
         symbols: &[VenueSymbol],
         base: Timeframe,
-    ) -> Option<CandleSockets> {
+    ) -> Option<CandleFeed> {
         let market = listing.market;
-        Some(CandleSockets::text(
+        Some(CandleFeed::Sockets(CandleSockets::text(
             sessions(market, symbols, base)?,
             move |text| parse_kline(market, text),
-        ))
+        )))
     }
 }
 

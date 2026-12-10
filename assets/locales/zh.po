@@ -22903,3 +22903,113 @@ msgstr "搜索市场、读取报价和公司数据"
 #: src/model/mcp/mod.rs
 msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
 msgstr "在数据提供方中搜索代码，读取市场的最新价格、24 小时涨跌幅和成交量，并读取美股公司的数据：财务报表、财报、股息和 SEC 申报文件。"
+
+#: src/service/provider_message.rs
+msgid "Add your cTrader credentials in Settings to see cTrader quotes"
+msgstr "在设置中添加 cTrader 凭据，即可查看 cTrader 报价"
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Add your cTrader credentials to search forex, metals, crypto and index CFDs."
+msgstr "添加 cTrader 凭据，即可搜索外汇、金属、加密货币和指数差价合约。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Client ID"
+msgstr "客户端 ID"
+
+#: src/ui/settings/api_keys.rs
+msgid "Client Secret"
+msgstr "客户端密钥"
+
+#: src/ui/settings/window.rs
+msgid "Connect cTrader to chart forex, metals and index CFDs from IC Markets and any cTID broker."
+msgstr "连接 cTrader，在 DegenView 中查看来自 IC Markets 及任何 cTID 经纪商的外汇、金属和指数差价合约图表。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Copy the Access Token and optional Refresh Token so expired tokens renew automatically."
+msgstr "复制访问令牌和可选的刷新令牌，以便在令牌过期时自动续期。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Create an application in the cTrader Open API Portal."
+msgstr "在 cTrader Open API 门户中创建一个应用。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Credentials removed. cTrader charts need them to load."
+msgstr "凭据已移除。加载 cTrader 图表需要这些凭据。"
+
+#: src/ui/setup/words.rs
+msgid "Forex pairs, metals, crypto and index CFDs from IC Markets and any cTrader broker"
+msgstr "来自 IC Markets 及任何 cTrader 经纪商的货币对、金属、加密货币和指数差价合约"
+
+#: src/ui/setup/words.rs
+msgid "Free demo account"
+msgstr "免费模拟账户"
+
+#: src/ui/setup/words.rs
+msgid "IC Markets and cTID brokers"
+msgstr "IC Markets 和 cTID 经纪商"
+
+#: src/ui/settings/api_keys.rs
+msgid "Live or Demo selects the cTrader host and default trading account."
+msgstr "实盘或模拟用于选择 cTrader 服务器和默认交易账户。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Open Playground for your approved app and authorize your cTID."
+msgstr "打开已获批应用的 Playground 并授权你的 cTID。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Open the cTrader Open API Portal"
+msgstr "打开 cTrader Open API 门户"
+
+#: src/ui/settings/api_keys.rs
+msgid "Optional — leave blank to use the first Live or Demo account"
+msgstr "可选 — 留空以使用首个实盘或模拟账户"
+
+#: src/ui/settings/api_keys.rs
+msgid "Optional — renews expired access tokens automatically"
+msgstr "可选 — 在访问令牌过期时自动续期"
+
+#: src/ui/settings/api_keys.rs
+msgid "Paste your Client ID, Client Secret, and tokens here."
+msgstr "在此粘贴客户端 ID、客户端密钥和令牌。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Refresh Token"
+msgstr "刷新令牌"
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Set up cTrader to search forex"
+msgstr "配置 cTrader 以搜索外汇"
+
+#: src/service/provider_message.rs
+msgid "Set up your cTrader account in Settings before using cTrader charts."
+msgstr "使用 cTrader 图表前，先在设置中配置 cTrader 账户。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Works with any cTrader broker (such as IC Markets or Pepperstone). Spotware must approve the app before Playground can issue a token."
+msgstr "适用于任何 cTrader 经纪商（如 IC Markets 或 Pepperstone）。Spotware 需先批准你的应用，Playground 才能签发令牌。"
+
+#: src/ui/setup/words.rs
+msgid "Works with free demo and live cTrader accounts"
+msgstr "适用于免费模拟和实盘 cTrader 账户"
+
+#: src/model/watchlist/text.rs
+msgid "cTrader instruments are written like EURUSD, XAUUSD or US500"
+msgstr "cTrader 品种写作 EURUSD、XAUUSD 或 US500 等格式"
+
+#: src/service/provider_message.rs
+msgid "cTrader refused your credentials or access token. Check them in Settings"
+msgstr "cTrader 拒绝了你的凭据或访问令牌。在设置中检查凭据"
+
+#: src/ui/setup/words.rs
+msgid "cTrader works with IC Markets and any cTID-linked broker using your Open API client credentials and token. A free demo account works."
+msgstr "cTrader 支持 IC Markets 及任何关联 cTID 的经纪商，只需你的 Open API 客户端凭据和令牌即可使用。免费模拟账户同样可用。"
+
+#: src/model/labels.rs
+msgctxt "cTrader environment"
+msgid "Demo"
+msgstr "模拟"
+
+#: src/model/labels.rs
+msgctxt "cTrader environment"
+msgid "Live"
+msgstr "实盘"

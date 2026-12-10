@@ -1,7 +1,8 @@
 use crate::service::keychain::api_keys::{
-    self, AlpacaCredentialsStore, ApiKeyStore, OandaCredentialsStore,
+    self, AlpacaCredentialsStore, ApiKeyStore, CTraderCredentialsStore, OandaCredentialsStore,
 };
 use degenview_market::ports::credentials::Credentials;
+use degenview_market_core::market::ctrader::CTraderCredentials;
 use degenview_market_core::market::oanda::OandaCredentials;
 
 /// The keys saved in Settings (the Keychain, or memory when it is turned off), else the
@@ -10,6 +11,7 @@ use degenview_market_core::market::oanda::OandaCredentials;
 pub struct KeychainCredentials<'a> {
     alpaca: &'a AlpacaCredentialsStore,
     oanda: &'a OandaCredentialsStore,
+    ctrader: &'a CTraderCredentialsStore,
     cmc: &'a ApiKeyStore,
     tiingo: &'a ApiKeyStore,
     env: fn(&str) -> Option<String>,
@@ -21,6 +23,7 @@ impl KeychainCredentials<'static> {
         Self::over(
             AlpacaCredentialsStore::shared(),
             OandaCredentialsStore::shared(),
+            CTraderCredentialsStore::shared(),
             ApiKeyStore::cmc(),
             ApiKeyStore::tiingo(),
             |name| std::env::var(name).ok(),
@@ -32,6 +35,7 @@ impl<'a> KeychainCredentials<'a> {
     pub fn over(
         alpaca: &'a AlpacaCredentialsStore,
         oanda: &'a OandaCredentialsStore,
+        ctrader: &'a CTraderCredentialsStore,
         cmc: &'a ApiKeyStore,
         tiingo: &'a ApiKeyStore,
         env: fn(&str) -> Option<String>,
@@ -39,6 +43,7 @@ impl<'a> KeychainCredentials<'a> {
         Self {
             alpaca,
             oanda,
+            ctrader,
             cmc,
             tiingo,
             env,
@@ -53,6 +58,14 @@ impl Credentials for KeychainCredentials<'_> {
 
     fn oanda(&self) -> Option<OandaCredentials> {
         api_keys::oanda_credentials_with(self.oanda, &self.env)
+    }
+
+    fn ctrader(&self) -> Option<CTraderCredentials> {
+        api_keys::ctrader_credentials_with(self.ctrader, &self.env)
+    }
+
+    fn renew_ctrader(&self, used: &CTraderCredentials, renewed: &CTraderCredentials) {
+        api_keys::renew_ctrader(self.ctrader, used, renewed);
     }
 
     fn cmc(&self) -> Option<String> {
