@@ -24,6 +24,8 @@ use crate::{DataSource, InstrumentId};
 
 /// The most different markets one formula names, TradingView's limit.
 pub const MAX_SYMBOLS: usize = 10;
+/// The longest formula, as typed and as filed.
+pub const MAX_BYTES: usize = 600;
 
 /// Why a text is not a formula. The words for a person are the app's.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -40,6 +42,8 @@ pub enum FormulaError {
     NoSymbol,
     /// More than [`MAX_SYMBOLS`] different markets.
     TooManySymbols,
+    /// The text, or the canonical one it would be filed under, is over [`MAX_BYTES`].
+    TooLong,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -122,7 +126,8 @@ impl Formula {
 
     /// The one spelling of the formula, which it is filed under: every symbol with its venue,
     /// no spaces unless one is needed to be read back, parentheses only where the order needs
-    /// them. `a / b` and `(A/B)` are one market.
+    /// them. `a / b` and `(A/B)` are one market; `A+(B+C)` keeps its order, which floating point
+    /// does not let us change.
     pub fn canonical(&self) -> String {
         self.write(&|leg: &InstrumentId| {
             format!("{}:{}", leg.source.watchlist_slug(), leg.canonical_symbol())
@@ -148,15 +153,9 @@ impl Formula {
                 let wraps = |child: &Node, is_right: bool| match child {
                     Node::Binary(inner, ..) => {
                         let (inner, outer) = (inner.precedence(), op.precedence());
-                        // `^` binds to the right, the others to the left; `+` and `*` do not
-                        // mind which side an equal one is on.
-                        inner < outer
-                            || (inner == outer
-                                && match op {
-                                    Op::Pow => !is_right,
-                                    Op::Sub | Op::Div => is_right,
-                                    Op::Add | Op::Mul => false,
-                                })
+                        // `^` binds to the right, the others to the left: an equal one on the
+                        // other side keeps its parentheses.
+                        inner < outer || (inner == outer && is_right != (*op == Op::Pow))
                     }
                     _ => false,
                 };

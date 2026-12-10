@@ -8,7 +8,7 @@
 use crate::DataSource::{self, *};
 use crate::exchange::Market::{self, *};
 
-pub(super) const SPELLINGS: &[(DataSource, &[&str])] = &[
+pub(crate) const SPELLINGS: &[(DataSource, &[&str])] = &[
     (
         Binance,
         &[

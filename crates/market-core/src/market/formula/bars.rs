@@ -53,8 +53,8 @@ pub fn roll_up(candles: &[Kline], timeframe: Timeframe) -> Vec<Kline> {
     rolled
 }
 
-/// How long before its bucket a leg's candle of `timeframe` may open: a currency pair's day opens
-/// the evening before, and a share's hour on the half.
+/// The longest a leg's candle of `timeframe` may open before its bucket: a currency pair's day
+/// opens the evening before, and a share's hour on the half.
 pub fn lead_ms(timeframe: Timeframe) -> i64 {
     let length = timeframe.nominal_ms();
     if length >= DAY_MS {
@@ -72,10 +72,20 @@ pub fn opens_its_bucket(candle: &Kline, timeframe: Timeframe) -> bool {
 
 /// The bucket `candle` belongs to. Venues stamp one day differently (Alpaca at New York's
 /// midnight, a coin at 00:00 UTC, a currency pair the evening before): days and longer go by
-/// their open, shorter candles by their middle.
+/// their open a little later. A shorter candle goes to the bucket start nearest its open, which
+/// need not be a whole length away: the last `7h` of a day is three hours long.
 fn bucket(timeframe: Timeframe, candle: &Kline) -> i64 {
-    let at = candle.open_time.saturating_add(lead_ms(timeframe));
-    bucket_start_ms(timeframe, at)
+    let open = candle.open_time;
+    if timeframe.nominal_ms() >= DAY_MS {
+        return bucket_start_ms(timeframe, open.saturating_add(EVENING_MS));
+    }
+    let start = bucket_start_ms(timeframe, open);
+    let next = next_bucket_start_ms(timeframe, open);
+    if open - start < next - open {
+        start
+    } else {
+        next
+    }
 }
 
 /// The candles of `formula`, `series[i]` being those of `formula.legs()[i]`, oldest first. A bar

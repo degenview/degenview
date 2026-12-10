@@ -16,17 +16,19 @@ alerts, Pine and the MCP tools take it with no case of their own.
 ## Text
 
 - `+ - * / ^`, parentheses and numbers, over at most 10 different markets (TradingView's limit).
-  A leading minus is refused, as TradingView refuses it.
+  A leading minus is refused, as TradingView refuses it. At most 600 bytes, both as typed and as
+  canonical text.
 - A market is `PREFIX:SYMBOL` (`market::venue`'s prefixes). Written bare it is a crypto market cap
   (`TOTAL2`), a `^` index on Yahoo, a well-known US share or fund (`AAPL`, `SPY`:
   `market::well_known`), else a Binance market, a bare asset taking `USDT`.
-- Canonical text, the id: a venue on every leg, parentheses only where the order needs them, no
+- Canonical text, the id: a venue on every leg, parentheses only where the order needs them
+  (`A+(B+C)` keeps its own, floating point being what it is), no
   spaces except where a `-` or `/` would otherwise be read as part of the symbol before it. The
   title is the same without the venues.
 - Exchanges write `-` and `/` inside their ids (`COINBASE:BTC-USD`, `YAHOO:BRK-B`,
   `COINGECKO:wrapped-bitcoin`), so after a prefix the venue's naming decides. A space before the
   character always makes it an operator.
-- `detect` tells a formula from a name: `BTC/USDT`, `BRK/B`, `coca-cola` and two assets' names
+- `detect` tells a formula from a name: `BTC/USDT`, its perpetual `BTC/USDT.P`, `BRK/B`, `coca-cola` and two assets' names
   (`SOL/BNB`, `OANDA:XAU/XAG`) stay what they were. Every place that reads symbols as text goes through it before the `PREFIX:` split:
   `venue::resolve` (Pine's `request.security`, script alerts), the watchlist import and the picker.
 
@@ -39,6 +41,11 @@ TradingView's rule for a daily bar, measured on `BINANCE:BTCUSDT/BINANCE:ETHUSDT
 - `hh` = the formula of every leg's high, `ll` = of every leg's low;
 - high = the largest of open, close, `hh`, `ll`; low = the smallest of them;
 - volume = the sum over the different markets (a number adds none).
+
+Legs are paired by bucket: a day or longer by its open four hours later (a currency's day opens
+the evening before), a shorter candle by the bucket start nearest its open (a share's hour opens on
+the half). Legs that stamp a bar differently give it the bucket's time, and a time range is applied
+to those times.
 
 A candle longer than a day is the formula's daily candles rolled up, as TradingView's is (measured
 2026-12-10), not the formula of the legs' weekly candles, whose highs and lows come out narrower.

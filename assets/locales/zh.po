@@ -22935,6 +22935,10 @@ msgid "A formula needs at least one market."
 msgstr "公式至少需要一个市场。"
 
 #: src/ui/chart/symbol_picker/lookup.rs
+msgid "This formula is too long."
+msgstr "此公式过长。"
+
+#: src/ui/chart/symbol_picker/lookup.rs
 msgid "Check the formula at “{text}”."
 msgstr "请检查公式中“{text}”处。"
 

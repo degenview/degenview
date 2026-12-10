@@ -23235,6 +23235,10 @@ msgid "A formula needs at least one market."
 msgstr "फ़ॉर्मूले में कम से कम एक मार्केट होना चाहिए।"
 
 #: src/ui/chart/symbol_picker/lookup.rs
+msgid "This formula is too long."
+msgstr "यह फ़ॉर्मूला बहुत लंबा है।"
+
+#: src/ui/chart/symbol_picker/lookup.rs
 msgid "Check the formula at “{text}”."
 msgstr "“{text}” के पास फ़ॉर्मूला जाँचें।"
 

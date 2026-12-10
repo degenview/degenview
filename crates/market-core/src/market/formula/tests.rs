@@ -41,7 +41,7 @@ fn tradingviews_stored_spelling() {
         ),
         (
             "BTCUSDT+(ETHUSDT+SOLUSDT)",
-            "BINANCE:BTCUSDT+BINANCE:ETHUSDT+BINANCE:SOLUSDT",
+            "BINANCE:BTCUSDT+(BINANCE:ETHUSDT+BINANCE:SOLUSDT)",
         ),
         ("BTCUSDT/(ETHUSDT*2)", "BINANCE:BTCUSDT/(BINANCE:ETHUSDT*2)"),
         ("(BTCUSDT^2)^3", "(BINANCE:BTCUSDT^2)^3"),
@@ -457,20 +457,11 @@ fn random_formulas_read_back_and_random_text_never_panics() {
             continue;
         };
         read += 1;
-        // `2*(A/B)` is filed as `2*A/B`: the same arithmetic, so compare what it is worth.
         let canonical = formula.canonical();
         let again = parse(&canonical, DataSource::Yahoo).expect(&canonical);
         assert_eq!(again.canonical(), canonical, "{text}");
-        assert_eq!(again.legs(), formula.legs(), "{text} -> {canonical}");
+        assert_eq!(again, formula, "{text} -> {canonical}");
         assert!(!formula.title().is_empty());
-        let values: Vec<f64> = (0..formula.legs().len())
-            .map(|i| 1.0 + (i as f64) / 7.0)
-            .collect();
-        let (direct, reread) = (formula.value(&values), again.value(&values));
-        assert!(
-            !direct.is_finite() || (direct - reread).abs() <= direct.abs().max(1.0) * 1e-6,
-            "{text} -> {canonical}: {direct} {reread}"
-        );
     }
     assert!(read > 2_000, "{read}");
     const PIECES: [&str; 20] = [
@@ -562,4 +553,98 @@ fn a_week_rolled_up_from_days_is_tradingviews() {
     assert!(!opens_its_bucket(&candles[1], Timeframe::WEEK_1));
     assert_eq!(leg_timeframe(Timeframe::WEEK_1), Timeframe::DAY_1);
     assert_eq!(leg_timeframe(Timeframe::DAY_1), Timeframe::DAY_1);
+}
+
+/// Every spelling of one market a venue's naming reads, bare and with its prefix, stays one market.
+#[test]
+fn a_venues_spellings_of_one_market_are_not_arithmetic() {
+    let mut split = Vec::new();
+    for (source, spellings) in crate::market::grammar::pinned::SPELLINGS {
+        // A prediction market's ids are never typed; `BTC/USD/X` is no market and does divide.
+        let typed = spellings
+            .iter()
+            .filter(|spelling| !source.is_line_chart() && **spelling != "BTC/USD/X");
+        for spelling in typed {
+            let prefixed = format!("{}:{spelling}", source.watchlist_slug());
+            for text in [(*spelling).to_owned(), prefixed] {
+                if matches!(detect(&text, US), Some(Ok(_))) {
+                    split.push(text);
+                }
+            }
+        }
+    }
+    assert!(split.is_empty(), "{split:?}");
+    for text in [
+        "BINANCE:BTC/USDT.P",
+        "BYBIT:btc-usdt.p",
+        "BITGET:ETH/USDC.P",
+        "SOL/BNB.P",
+    ] {
+        assert_eq!(detect(text, US), None, "{text}");
+    }
+    assert_eq!(
+        legs_of("BINANCE:ETHUSDT.P/BINANCE:BTCUSDT.P"),
+        ["ETHUSDT.P", "BTCUSDT.P"]
+    );
+    assert_eq!(legs_of("ETHUSDT/BTCUSDT.P"), ["ETHUSDT", "BTCUSDT.P"]);
+    assert_eq!(legs_of("TOTAL2/BTC"), ["TOTAL2", "BTCUSDT"]);
+}
+
+fn legs_of(text: &str) -> Vec<String> {
+    let read = detect(text, US).and_then(Result::ok);
+    let read = read.unwrap_or_else(|| panic!("{text} is no formula"));
+    read.legs().iter().map(|leg| leg.symbol.clone()).collect()
+}
+
+/// A day's last `7h` candle is three hours long: it is not the next day's first one.
+#[test]
+fn a_candle_cut_short_at_midnight_keeps_its_own_bar() {
+    const HOUR: i64 = 3_600_000;
+    let at = |open: i64, close: i64| {
+        let mut bar = bar(open * HOUR, 2.0, 2.0, 2.0, 2.0, 1.0);
+        bar.close_time = close * HOUR - 1;
+        bar
+    };
+    let leg = vec![at(14, 21), at(21, 24), at(24, 31)];
+    let both = combine(
+        &formula("BTC/ETH"),
+        &[leg.clone(), leg],
+        Timeframe::parse("7h").unwrap(),
+    );
+    assert_eq!(
+        both.iter()
+            .map(|bar| bar.open_time / HOUR)
+            .collect::<Vec<_>>(),
+        [14, 21, 24]
+    );
+}
+
+/// The canonical text is the formula: floating point adds and multiplies in the order written.
+#[test]
+fn the_canonical_text_keeps_the_order_of_the_arithmetic() {
+    for text in [
+        "BTC+(10000000000000000-10000000000000000)",
+        "BTC+(ETH+SOL)",
+        "BTC*(ETH/SOL)",
+        "BTC*(ETH*SOL)",
+        "BTC^(ETH^2)",
+        "(BTC^ETH)^2",
+    ] {
+        let read = formula(text);
+        assert_eq!(formula(&read.canonical()), read, "{text}");
+    }
+    assert_eq!(
+        canonical("(BTC+ETH)+SOL"),
+        "BINANCE:BTCUSDT+BINANCE:ETHUSDT+BINANCE:SOLUSDT"
+    );
+}
+
+/// A formula is filed under its canonical text, which must itself be short enough to read.
+#[test]
+fn a_formula_whose_canonical_text_is_too_long_is_refused() {
+    let times = |count: usize| vec!["BTC"; count].join("+");
+    let longest = formula(&times(37)).canonical();
+    assert!(parse(&format!("FORMULA:{longest}"), US).is_ok());
+    assert_eq!(parse(&times(40), US), Err(FormulaError::TooLong));
+    assert_eq!(detect(&times(40), US), Some(Err(FormulaError::TooLong)));
 }

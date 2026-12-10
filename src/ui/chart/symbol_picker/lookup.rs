@@ -117,6 +117,7 @@ impl Lookup {
             ),
             FormulaError::Nested => tr!("A formula can't hold another formula.").to_owned(),
             FormulaError::NoSymbol => tr!("A formula needs at least one market.").to_owned(),
+            FormulaError::TooLong => tr!("This formula is too long.").to_owned(),
             FormulaError::TooManySymbols => tr_n!(
                 formula::MAX_SYMBOLS,
                 "A formula can hold at most {count} market.",

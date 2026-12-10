@@ -1,7 +1,7 @@
 //! Reading a formula's text, and telling a formula from a market's name.
 
-use super::{Formula, FormulaError, MAX_SYMBOLS, Node, Op};
-use crate::market::grammar::{self, KNOWN_QUOTES};
+use super::{Formula, FormulaError, MAX_BYTES, MAX_SYMBOLS, Node, Op};
+use crate::market::grammar::{self, KNOWN_QUOTES, perpetual};
 use crate::market::{crypto_cap, venue, well_known};
 use crate::{DataSource, InstrumentId};
 
@@ -13,8 +13,6 @@ pub fn parse(text: &str, us_stocks: DataSource) -> Result<Formula, FormulaError>
 
 /// How deep parentheses and powers may nest.
 const MAX_DEPTH: usize = 32;
-/// The longest text read as a formula.
-const MAX_BYTES: usize = 600;
 
 /// Whether `text` is meant as a formula, and the formula it is. `None` for anything that is a
 /// market's name or a search: `BTC/USDT`, `BINANCE:BTC-USDT`, `COINBASE:BTC-USD`, `coca-cola`.
@@ -32,19 +30,27 @@ pub fn detect(text: &str, us_stocks: DataSource) -> Option<Result<Formula, Formu
         // `OKX:BTC-USDT-SWAP`).
         Ok(_) if reader.completed && reader.operators.iter().all(|op| *op == Op::Sub) => None,
         Ok(formula) => Some(Ok(formula)),
-        Err(error) => (reader.prefixed && !reader.operators.is_empty()).then_some(Err(error)),
+        Err(error) => {
+            let meant = reader.prefixed || error == FormulaError::TooLong;
+            (meant && !reader.operators.is_empty()).then_some(Err(error))
+        }
     }
 }
 
-/// `BTC/USDT`, `kraken:btc/usd`, `SOL/BNB`, `eth-usd`: one pair written with a separator, which
-/// every venue reads as one market.
+/// `BTC/USDT`, `kraken:btc/usd`, `SOL/BNB`, `eth-usd`, `BTC/USDT.P`: one pair or its perpetual
+/// written with a separator, which every venue reads as one market.
 fn is_pair_spelling(text: &str) -> bool {
     let name = text.split_once(':').map_or(text, |(_, name)| name).trim();
     let Some((base, quote)) = name.split_once(['/', '-']) else {
         return false;
     };
     let word = |part: &str| !part.is_empty() && part.chars().all(char::is_alphanumeric);
-    let (base, quote) = (base.trim(), quote.trim().to_uppercase());
+    let base = base.trim();
+    let quote = perpetual::split_market(quote.trim()).0.to_uppercase();
+    // `TOTAL2/BTC` divides an index, which is no pair's asset.
+    if crypto_cap::find(base).is_some() {
+        return false;
+    }
     // `BRK/B`, `BF-A`: a share class, written the same way. Two assets' names are a pair too,
     // whatever it is priced in (`SOL/BNB`, `XAU/XAG`).
     word(base)
@@ -183,8 +189,9 @@ impl<'a> Reader<'a> {
     }
 
     fn formula(&mut self) -> Result<Formula, FormulaError> {
-        if self.text.len() > MAX_BYTES {
-            return Err(FormulaError::Syntax { at: MAX_BYTES });
+        // `FORMULA:` is not counted: what is filed is the text without it.
+        if self.text.len() - self.at > MAX_BYTES {
+            return Err(FormulaError::TooLong);
         }
         let root = self.expression(1)?;
         self.skip_spaces();
@@ -194,10 +201,15 @@ impl<'a> Reader<'a> {
         if self.legs.is_empty() {
             return Err(FormulaError::NoSymbol);
         }
-        Ok(Formula {
+        let formula = Formula {
             root,
             legs: std::mem::take(&mut self.legs),
-        })
+        };
+        // It is filed under this text and read back from it.
+        if formula.canonical().len() > MAX_BYTES {
+            return Err(FormulaError::TooLong);
+        }
+        Ok(formula)
     }
 
     fn syntax(&self) -> FormulaError {

@@ -381,3 +381,40 @@ fn a_venue_that_keeps_no_older_days_ends_at_a_whole_week() {
     // Nothing older is asked for.
     assert_eq!(rig.legs.asked().len(), 2);
 }
+
+/// Two legs stamped differently make a bar stamped at the bucket's start, which may be where the
+/// range ends: it is not part of it, and does not push out the one that is.
+#[test]
+fn a_bar_stamped_at_the_end_of_a_range_is_not_in_it() {
+    const HOUR: i64 = 3_600_000;
+    let rig = Rig::new();
+    for (leg, evening) in [("BINANCE:BTCUSDT", 3), ("BINANCE:ETHUSDT", 2)] {
+        rig.legs.answer(
+            leg,
+            Ok((10..13)
+                .map(|day| {
+                    let mut bar = bar(day, day as f64);
+                    bar.open_time -= evening * HOUR;
+                    bar
+                })
+                .collect()),
+        );
+    }
+    let venues = Venues::new(&rig.context());
+    let symbol = ratio();
+    let candles = venues
+        .venue(DataSource::Formula)
+        .candles()
+        .fetch(&CandleRequest::between(
+            &symbol,
+            Timeframe::DAY_1,
+            0,
+            12 * DAY,
+            1,
+        ))
+        .unwrap();
+    assert_eq!(
+        candles.iter().map(|c| c.open_time).collect::<Vec<_>>(),
+        [11 * DAY]
+    );
+}

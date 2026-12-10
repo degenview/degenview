@@ -4017,6 +4017,27 @@ fn tool_schemas_use_only_standard_formats() {
     assert!(reply.body.contains("\"minimum\":0"), "{}", reply.body);
 }
 
+/// A formula is a symbol, so a client must not be told to cut one off short of what is read.
+#[test]
+fn a_symbol_may_be_as_long_as_a_formula() {
+    let harness = Harness::start(&[("c1", "tok", ALL)]);
+    let reply = rpc(&harness.url(), Some("tok"), "tools/list", json!({}));
+    let tools = reply.json()["result"]["tools"].clone();
+    let tools = tools.as_array().expect("tools");
+    for name in [
+        "degenview_add_chart",
+        "degenview_create_price_alert",
+        "degenview_get_market_candles",
+    ] {
+        let tool = tools.iter().find(|tool| tool["name"] == name).expect(name);
+        assert_eq!(
+            tool["inputSchema"]["properties"]["symbol"]["maxLength"],
+            degenview_market_core::market::formula::MAX_BYTES,
+            "{name}"
+        );
+    }
+}
+
 mod audit;
 mod chart_control;
 mod confirmation;

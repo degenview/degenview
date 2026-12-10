@@ -19057,6 +19057,10 @@ msgstr ""
 msgid "This folder doesn’t hold TradingView’s data."
 msgstr ""
 
+#: src/ui/chart/symbol_picker/lookup.rs
+msgid "This formula is too long."
+msgstr ""
+
 #: src/model/webhook/policy.rs
 msgid "This header is already set."
 msgstr ""
