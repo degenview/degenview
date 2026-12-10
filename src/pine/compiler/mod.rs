@@ -320,7 +320,8 @@ const COMMON_ARGUMENTS: [&str; 18] = [
     "backadjustment",
 ];
 
-const STRATEGY_ARGUMENTS: [&str; 18] = [
+const STRATEGY_ARGUMENTS: [&str; 19] = [
+    "calc_on_every_history_tick",
     "use_bar_magnifier",
     "fill_orders_on_standard_ohlc",
     "backtest_fill_limits_assumption",

@@ -19,7 +19,7 @@ pub mod availability;
 pub mod lower;
 pub mod rules;
 
-pub use rules::Rules;
+pub use rules::{ExitLevels, OrderLimit, Rules};
 
 use crate::pine::{SourcePosition, SourceRange};
 

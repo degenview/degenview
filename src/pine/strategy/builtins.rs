@@ -6,6 +6,7 @@
 //! identifier resolver calls — they are not function calls.
 
 use super::broker::{Broker, OcaKind, Order, OrderKind, RiskLimit};
+use crate::pine::language::ExitLevels;
 use crate::pine::outputs::drawings::{Arg, bind};
 use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::value::RuntimeValue;
@@ -244,7 +245,10 @@ pub fn trade_property(
         if !known {
             return None;
         }
-        let Some(trade) = index.and_then(|i| broker.closed_trades.get(i)) else {
+        let Some(trade) = index
+            .filter(|i| *i >= broker.first_trade_index())
+            .and_then(|i| broker.closed_trades.get(i))
+        else {
             return Some(RuntimeValue::Na);
         };
         return Some(match property {
@@ -401,7 +405,9 @@ fn statistic(name: &str, broker: &Broker, close: f64) -> Option<RuntimeValue> {
                 .unwrap_or_default(),
         ),
         // Every closed trade is kept, so the oldest is trade 0.
-        "strategy.closedtrades.first_index" => RuntimeValue::Int(0),
+        "strategy.closedtrades.first_index" => {
+            RuntimeValue::Int(broker.first_trade_index() as i64)
+        }
         // What the open trades put in; there is no margin, so none of it is borrowed.
         "strategy.opentrades.capital_held" => RuntimeValue::Float(
             broker
@@ -618,8 +624,16 @@ fn place_exit(
         .get("from_entry")
         .and_then(RuntimeValue::text_value)
         .map(str::to_owned);
-    placed.profit_ticks = positive(b.get("profit"));
-    placed.loss_ticks = positive(b.get("loss"));
+    // v6 compares a distance of 0 with the price beside it; v5 has the price win either way.
+    let zero_counts = state.broker.settings.language.rules().exit_levels == ExitLevels::FirstReached;
+    let distance = |value: Option<&RuntimeValue>, beside: Option<f64>| {
+        positive(value).or_else(|| {
+            (zero_counts && beside.is_some() && value.and_then(RuntimeValue::number) == Some(0.0))
+                .then_some(0.0)
+        })
+    };
+    placed.profit_ticks = distance(b.get("profit"), placed.limit);
+    placed.loss_ticks = distance(b.get("loss"), placed.stop);
     placed.comment = comment_of(b.get("comment")).unwrap_or_default();
     placed.comment_profit = comment_of(b.get("comment_profit"));
     placed.comment_loss = comment_of(b.get("comment_loss"));

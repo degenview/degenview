@@ -11,6 +11,7 @@ use crate::pine::runtime::value::RuntimeValue;
 use crate::pine::syntax::token::Limits;
 use crate::pine::tests::bench::bars;
 use crate::pine::DiagnosticSeverity;
+use degenview_market_core::Kline;
 
 use RuntimeValue::{Bool, Float, Int, Na};
 
@@ -501,4 +502,171 @@ fn v5_transp_fades_an_opaque_colour() {
     };
     assert_eq!(color("opaque"), Some(0xFF52_5233));
     assert_eq!(color("own"), Some(0xFF52_527F));
+}
+
+/// Bars of `(open, high, low, close)`, a minute apart.
+fn candles(prices: &[(f64, f64, f64, f64)]) -> Vec<Kline> {
+    prices
+        .iter()
+        .enumerate()
+        .map(|(index, &(open, high, low, close))| Kline {
+            open_time: index as i64 * 60_000,
+            close_time: index as i64 * 60_000 + 59_999,
+            open,
+            high,
+            low,
+            close,
+            volume: 1.0,
+        })
+        .collect()
+}
+
+/// A `strategy()` of `version` with `arguments`, its body run over `bars`.
+fn traded(version: LanguageVersion, arguments: &str, body: &str, bars: &[Kline]) -> Session {
+    let source = format!(
+        "//@version={}\nstrategy(\"T\", initial_capital = 1000{arguments})\n{body}",
+        version.number()
+    );
+    let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+    assert!(program.is_valid(), "{source}\n{:?}", program.diagnostics);
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits::default(),
+        None,
+        SymbolInfo::default(),
+        None,
+        None,
+    );
+    session
+        .evaluate(bars)
+        .unwrap_or_else(|error| panic!("{source}\n{error:?}"));
+    session
+}
+
+fn position(session: &Session) -> f64 {
+    session.working.broker.position_size()
+}
+
+#[test]
+fn v6_refuses_an_entry_the_funds_do_not_cover() {
+    let flat = candles(&[(100.0, 100.0, 100.0, 100.0); 3]);
+    let order = "if bar_index == 0\n    strategy.entry(\"L\", strategy.long, qty = 11)";
+    assert_eq!(position(&traded(V6, "", order, &flat)), 0.0);
+    // v5 asks for no margin unless the script does.
+    assert_eq!(position(&traded(V5, "", order, &flat)), 11.0);
+    assert_eq!(
+        position(&traded(V5, ", margin_long = 100", order, &flat)),
+        0.0
+    );
+    assert_eq!(
+        position(&traded(V6, ", margin_long = 0", order, &flat)),
+        11.0
+    );
+}
+
+#[test]
+fn the_funds_are_checked_at_the_close_and_again_at_the_fill() {
+    // TV: refused when either price is out of reach, whatever the other allows.
+    let rise = candles(&[
+        (100.0, 100.0, 100.0, 100.0),
+        (101.0, 101.0, 101.0, 101.0),
+        (101.0, 101.0, 101.0, 101.0),
+    ]);
+    let order = "if bar_index == 0\n    strategy.entry(\"L\", strategy.long, qty = 10)";
+    assert_eq!(position(&traded(V6, "", order, &rise)), 0.0);
+    let below = "if bar_index == 0\n    \
+                 strategy.entry(\"L\", strategy.long, qty = 10.5, limit = 90)";
+    let dip = candles(&[
+        (100.0, 100.0, 100.0, 100.0),
+        (100.0, 100.0, 80.0, 100.0),
+        (100.0, 100.0, 100.0, 100.0),
+    ]);
+    assert_eq!(position(&traded(V6, "", below, &dip)), 0.0);
+}
+
+#[test]
+fn a_share_of_equity_is_sized_at_the_close_with_the_commission() {
+    // TV.
+    let flat = candles(&[(100.0, 100.0, 100.0, 100.0); 3]);
+    let arguments = ", default_qty_type = strategy.percent_of_equity, \
+                     default_qty_value = 100, commission_type = strategy.commission.percent, \
+                     commission_value = 1";
+    let order = "if bar_index == 0\n    strategy.entry(\"L\", strategy.long)";
+    let size = position(&traded(V6, arguments, order, &flat));
+    assert!((size - 1000.0 / 101.0).abs() < 1e-9, "{size}");
+}
+
+#[test]
+fn a_margin_call_closes_four_times_the_shortfall_at_the_bars_extreme() {
+    // TV: 20 long at 100 on 1000 with a 50 % margin; at the low of 80 the equity is 600 and the
+    // margin 800, so 4 x 200 / 0.5 / 80 = 20 is closed.
+    let fall = candles(&[
+        (100.0, 100.0, 100.0, 100.0),
+        (100.0, 101.0, 100.0, 100.0),
+        (99.0, 99.0, 90.0, 92.0),
+        (92.0, 92.0, 92.0, 92.0),
+    ]);
+    let order = "if bar_index == 0\n    strategy.entry(\"L\", strategy.long, qty = 19)";
+    let session = traded(V6, ", margin_long = 50", order, &fall);
+    let broker = &session.working.broker;
+    let call = broker.closed_trades.get(0).expect("a margin call");
+    assert_eq!(
+        (call.exit_id.as_str(), call.exit_comment.as_str()),
+        ("Close position order", "Margin call")
+    );
+    assert_eq!((call.exit_price, call.exit_bar), (90.0, 2));
+    // Equity 810, margin 855: 4 x trunc(45 / 0.5 / 90 = 1) = 4.
+    assert_eq!(call.quantity, 4.0);
+    assert_eq!(broker.position_size(), 15.0);
+}
+
+#[test]
+fn which_exit_level_counts_when_both_are_given() {
+    let wave = candles(&[
+        (100.0, 100.0, 100.0, 100.0),
+        (100.0, 100.0, 100.0, 100.0),
+        (100.0, 106.0, 100.0, 100.0),
+        (100.0, 100.0, 100.0, 100.0),
+    ]);
+    // The ticks say 105; the price says 103.
+    let orders = "if bar_index == 0\n    strategy.entry(\"L\", strategy.long, qty = 1)\n\
+                  strategy.exit(\"x\", \"L\", profit = 5 / syminfo.mintick, limit = 103)";
+    for (version, price) in [(V5, 103.0), (V6, 103.0)] {
+        let session = traded(version, "", orders, &wave);
+        assert_eq!(session.working.broker.closed_trades[0].exit_price, price);
+    }
+    let farther = orders.replace("limit = 103", "limit = 105.5");
+    for (version, price) in [(V5, 105.5), (V6, 105.0)] {
+        let session = traded(version, "", &farther, &wave);
+        assert_eq!(session.working.broker.closed_trades[0].exit_price, price);
+    }
+}
+
+#[test]
+fn past_9000_trades_v5_stops_and_v6_trims_the_oldest() {
+    let flat = candles(&[(100.0, 100.0, 100.0, 100.0); 9010]);
+    let body = "strategy.entry(\"e\", bar_index % 2 == 0 ? strategy.long : strategy.short, \
+                qty = 1)\n\
+                first = strategy.closedtrades.first_index\n\
+                oldest = strategy.closedtrades.entry_price(0)";
+    let session = traded(V6, "", body, &flat);
+    let closed = session.working.broker.closed_trades.len();
+    assert!(closed > 9000);
+    let variable = |name: &str| session.working.variables.get(name).cloned();
+    assert_eq!(variable("first"), Some(Int(closed as i64 - 9000)));
+    assert_eq!(variable("oldest"), Some(Na));
+
+    let source = format!("//@version=5\nstrategy(\"T\")\n{body}");
+    let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits::default(),
+        None,
+        SymbolInfo::default(),
+        None,
+        None,
+    );
+    assert!(session.evaluate(&flat).is_err());
 }
