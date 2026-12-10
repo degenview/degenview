@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "Bybit's inverse (coin-margined) perpetuals, such as BTCUSD.P, can be found in search and imported from TradingView, with live candles, watchlist prices and an order book.",
+      "de": "Die inversen (Coin-besicherten) Perpetuals von Bybit, etwa BTCUSD.P, sind in der Suche zu finden und lassen sich aus TradingView importieren, mit Live-Kerzen, Watchlist-Kursen und Orderbuch.",
+      "es": "Los perpetuos inversos (con margen en la moneda) de Bybit, como BTCUSD.P, aparecen en la búsqueda y se pueden importar desde TradingView, con velas en vivo, precios en la lista de seguimiento y libro de órdenes.",
+      "hi": "Bybit के इनवर्स (कॉइन-मार्जिन वाले) पर्पेचुअल, जैसे BTCUSD.P, अब खोज में मिलते हैं और TradingView से इंपोर्ट किए जा सकते हैं, लाइव कैंडल, वॉचलिस्ट भाव और ऑर्डर बुक के साथ।",
+      "ru": "Инверсные (с обеспечением в монете) бессрочные контракты Bybit, например BTCUSD.P, находятся в поиске и импортируются из TradingView, с живыми свечами, ценами в списке наблюдения и стаканом.",
+      "zh": "Bybit 的反向（币本位）永续合约（如 BTCUSD.P）现在可以搜索到，也可从 TradingView 导入，支持实时 K 线、自选列表价格和订单簿。"
+    }
+  }
+]
