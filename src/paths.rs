@@ -87,6 +87,11 @@ pub fn cache_dir() -> Option<PathBuf> {
     }
 }
 
+/// The cache folder from the environment alone, for the platforms that have one to name.
+///
+/// Android has no such variable: it asks the activity for its folder (`android_dir`), so this is
+/// only built where [`cache_dir`] takes this path, and in the tests that check the platform rules.
+#[cfg(any(not(target_os = "android"), test))]
 fn cache_dir_from(
     env: &dyn Fn(&str) -> Option<std::ffi::OsString>,
     macos: bool,
