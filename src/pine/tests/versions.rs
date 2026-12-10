@@ -440,3 +440,65 @@ fn a_series_offset_and_symbol_are_limited_by_version() {
                   x = request.security(s, \"D\", close)";
     refused_by(&[V5], "CE10123", symbol);
 }
+
+/// A whole script of `version`, run over `count` bars.
+fn script(version: LanguageVersion, body: &str, count: usize) -> Session {
+    let source = format!("//@version={}\n{body}", version.number());
+    let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+    assert!(program.is_valid(), "{source}\n{:?}", program.diagnostics);
+    let mut session = Session::new(
+        program,
+        HashMap::new(),
+        Limits::default(),
+        None,
+        SymbolInfo::default(),
+        None,
+        None,
+    );
+    session
+        .evaluate(&bars(count, 60_000))
+        .unwrap_or_else(|error| panic!("{source}\n{error:?}"));
+    session
+}
+
+#[test]
+fn v5_orders_are_placed_only_when_when_holds() {
+    let body = "strategy(\"T\", pyramiding = 10)\n\
+                strategy.entry(\"a\", strategy.long, when = bar_index == 1)\n\
+                strategy.entry(\"b\", strategy.long, 1, na, na, \"\", strategy.oca.none, \"\", \
+                bar_index == 2)\n\
+                strategy.close(\"a\", bar_index == 3)";
+    let session = script(V5, body, 6);
+    let broker = &session.working.broker;
+    let open: Vec<&str> = broker
+        .open_trades
+        .iter()
+        .map(|trade| trade.entry_id.as_str())
+        .collect();
+    assert_eq!(open, ["b"]);
+    assert_eq!(broker.closed_trades.len(), 1);
+    assert_eq!(broker.closed_trades[0].entry_id, "a");
+    assert_eq!(broker.closed_trades[0].exit_bar, 4);
+}
+
+#[test]
+fn v5_transp_fades_an_opaque_colour() {
+    // TV: a colour that has its own transparency keeps it.
+    let session = script(
+        V5,
+        "indicator(\"T\")\n\
+         plot(close, \"opaque\", color.red, transp = 80)\n\
+         plot(close, \"own\", color.new(color.red, 50), transp = 80)",
+        2,
+    );
+    let color = |title: &str| {
+        session
+            .working
+            .plots
+            .values()
+            .find(|plot| plot.title.as_deref() == Some(title))
+            .map(|plot| plot.color)
+    };
+    assert_eq!(color("opaque"), Some(0xFF52_5233));
+    assert_eq!(color("own"), Some(0xFF52_527F));
+}

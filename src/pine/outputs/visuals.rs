@@ -107,6 +107,17 @@ fn text(bound: &HashMap<String, RuntimeValue>, key: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
+/// v5's `transp`. It applies to an opaque colour; one that carries its own transparency keeps it,
+/// as on TradingView. v6 has no such argument, so a v6 script never gives one.
+fn faded(color: u32, bound: &HashMap<String, RuntimeValue>) -> u32 {
+    match bound.get("transp").and_then(RuntimeValue::number) {
+        Some(transparency) if color & 0xFF == 0xFF => {
+            builtins::with_transparency(color, transparency)
+        }
+        _ => color,
+    }
+}
+
 fn width(value: Option<&RuntimeValue>, default: i64) -> usize {
     value
         .and_then(RuntimeValue::int_value)
@@ -162,7 +173,10 @@ fn plot(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeVa
             "offset",
         ],
     );
-    let color = color_value(b.get("color"), Some(DEFAULT_COLOR)).unwrap_or(0);
+    let color = faded(
+        color_value(b.get("color"), Some(DEFAULT_COLOR)).unwrap_or(0),
+        &b,
+    );
     let output = state.plots.entry(site).or_insert_with(|| PlotOutput {
         id: site,
         title: text(&b, "title"),
@@ -258,7 +272,10 @@ fn plot_marker(
             "show_last",
         ],
     );
-    let color = color_value(b.get("color"), Some(DEFAULT_COLOR)).unwrap_or(0);
+    let color = faded(
+        color_value(b.get("color"), Some(DEFAULT_COLOR)).unwrap_or(0),
+        &b,
+    );
     // The reference gives no default for `textcolor` here; the default plot blue is assumed.
     let text_color = color_value(b.get("textcolor"), Some(DEFAULT_COLOR));
     let marker = state.markers.entry(site).or_insert_with(|| MarkerOutput {
@@ -355,11 +372,11 @@ fn plot_arrow(
         .push(b.get("series").and_then(RuntimeValue::number));
     output
         .up_colors
-        .push(color_value(b.get("colorup"), Some(DEFAULT_COLOR)));
-    output.down_colors.push(color_value(
-        b.get("colordown"),
-        builtins::color("color.red"),
-    ));
+        .push(color_value(b.get("colorup"), Some(DEFAULT_COLOR)).map(|color| faded(color, &b)));
+    output.down_colors.push(
+        color_value(b.get("colordown"), builtins::color("color.red"))
+            .map(|color| faded(color, &b)),
+    );
     output.offset = b
         .get("offset")
         .and_then(RuntimeValue::int_value)
@@ -504,7 +521,7 @@ fn fill(args: &[Arg], site: usize, state: &mut RuntimeState) -> Result<RuntimeVa
         let fallback = builtins::with_transparency(DEFAULT_COLOR, DEFAULT_FILL_TRANSPARENCY);
         output
             .colors
-            .push(color_value(b.get("color"), Some(fallback)));
+            .push(color_value(b.get("color"), Some(fallback)).map(|color| faded(color, &b)));
     }
     Ok(RuntimeValue::Void)
 }
@@ -655,7 +672,9 @@ fn color_series(
         .and_then(RuntimeValue::int_value)
         .unwrap_or(0);
     output.show_last = last_bars(b.get("show_last"));
-    output.colors.push(color_value(b.get("color"), None));
+    output
+        .colors
+        .push(color_value(b.get("color"), None).map(|color| faded(color, &b)));
     Ok(RuntimeValue::Void)
 }
 

@@ -10,7 +10,7 @@ use crate::pine::syntax::ast::{Argument, Route};
 use crate::pine::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
 use crate::pine::{
     builtins::alert, builtins::market_values, builtins::math, builtins::strings, builtins::ta,
-    outputs::drawings, outputs::visuals, strategy::builtins,
+    language::LanguageVersion, outputs::drawings, outputs::visuals, strategy::builtins,
 };
 
 /// Whether the call passed parameter `name`, the `position`th, by name or by position.
@@ -169,7 +169,10 @@ impl Session {
         range: SourceRange,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        let args = self.eval_args(arguments, context)?;
+        let mut args = self.eval_args(arguments, context)?;
+        if self.language < LanguageVersion::V6 && !builtins::take_when(name, &mut args) {
+            return Ok(RuntimeValue::Void);
+        }
         let is_strategy = self.program.declaration.script_type
             == crate::pine::compiler::program::ScriptType::Strategy;
         builtins::call(name, &args, &mut self.working, is_strategy, range)

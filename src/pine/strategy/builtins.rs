@@ -34,6 +34,35 @@ pub fn handles(name: &str) -> bool {
     NAMES.contains(&name)
 }
 
+/// Where v5's deprecated forms have `when`, counted among the positional arguments.
+const WHEN_POSITIONS: [(&str, usize); 7] = [
+    ("strategy.entry", 8),
+    ("strategy.order", 8),
+    ("strategy.exit", 13),
+    ("strategy.close", 1),
+    ("strategy.close_all", 0),
+    ("strategy.cancel", 1),
+    ("strategy.cancel_all", 0),
+];
+
+/// v5's `when`: the call's other arguments, and whether it is to run at all. It is named, or the
+/// `bool` written where the deprecated form had it; v6 has no such argument.
+pub fn take_when(name: &str, args: &mut Vec<Arg>) -> bool {
+    let named = args
+        .iter()
+        .position(|arg| arg.name.as_deref() == Some("when"));
+    let found = named.or_else(|| {
+        let position = WHEN_POSITIONS
+            .iter()
+            .find(|(function, _)| *function == name)?
+            .1;
+        let arg = args.get(position)?;
+        (arg.name.is_none() && matches!(arg.value, RuntimeValue::Bool(_))).then_some(position)
+    });
+    // An `na` condition is false.
+    found.is_none_or(|index| matches!(args.remove(index).value, RuntimeValue::Bool(true)))
+}
+
 /// Runs one `strategy.*` call. `is_strategy` is the session's `is_strategy()` flag.
 pub fn call(
     name: &str,
