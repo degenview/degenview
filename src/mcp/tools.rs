@@ -130,7 +130,8 @@ pub fn required_permission(tool: &str) -> Option<Permission> {
 }
 
 /// Providers a chart can be added from by symbol alone. Prediction markets (they need an event)
-/// and CoinMarketCap (indices, not markets) are not offered.
+/// and CoinMarketCap (indices, not markets) are not offered. The symbol of `formula` is arithmetic
+/// over markets that each name their provider: `BINANCE:ETHUSDT/BINANCE:BTCUSDT`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum McpSource {

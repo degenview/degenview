@@ -23153,6 +23153,10 @@ msgstr "Revisa la fórmula en «{text}»."
 msgid "Formula"
 msgstr "Fórmula"
 
+#: src/trading/paper/backend.rs
+msgid "Formulas have no tradable price, so paper trading skips them."
+msgstr "Las fórmulas no tienen un precio operable, así que el trading simulado las omite."
+
 #: src/model/watchlist/text.rs
 msgid "Not a formula like BINANCE:BTCUSDT/BINANCE:ETHUSDT"
 msgstr "No es una fórmula como BINANCE:BTCUSDT/BINANCE:ETHUSDT"

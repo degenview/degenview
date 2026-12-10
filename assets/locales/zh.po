@@ -22942,6 +22942,10 @@ msgstr "请检查公式中“{text}”处。"
 msgid "Formula"
 msgstr "公式"
 
+#: src/trading/paper/backend.rs
+msgid "Formulas have no tradable price, so paper trading skips them."
+msgstr "公式没有可交易的价格，模拟交易会跳过它们。"
+
 #: src/model/watchlist/text.rs
 msgid "Not a formula like BINANCE:BTCUSDT/BINANCE:ETHUSDT"
 msgstr "这不是类似 BINANCE:BTCUSDT/BINANCE:ETHUSDT 的公式"
