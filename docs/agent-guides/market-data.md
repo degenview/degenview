@@ -164,8 +164,9 @@ watchlists.
   prefix table. Where a symbol is written as text and the venue may be left out (a script's
   `request.security("TOTAL", …)`, a script alert's key), `venue::resolve` is the one reading:
   `PREFIX:REST` is `REST` on the provider the prefix names (`None` for a prefix nothing serves, never
-  guessed), a bare ticker of the crypto market caps (`TOTAL`, `BTC.D`) is that index on `CRYPTOCAP`, and
-  any other bare text is a Binance symbol as written. A formula is that formula's market
+  guessed), and bare text is what `venue::bare` says, the same as inside a formula: a crypto market
+  cap (`TOTAL`, `BTC.D`) is that index on `CRYPTOCAP`, a `^` index is Yahoo's, a well-known US share
+  or fund (`AAPL`, `SPY`) is the stock, and any other is a Binance symbol as written. A formula is that formula's market
   ([Formula symbols](../formula-symbols.md)).
 
 ## Crypto market caps

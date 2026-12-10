@@ -5,8 +5,8 @@ use crate::market::grammar::{self, KNOWN_QUOTES, perpetual};
 use crate::market::{crypto_cap, venue, well_known};
 use crate::{DataSource, InstrumentId};
 
-/// Reads `text` as a formula, with or without `FORMULA:` before it. A bare symbol is read as [`venue::resolve`] reads one (a crypto
-/// market-cap index, an index, a well-known US share, else a Binance market) and `us_stocks` serves the US exchanges' prefixes.
+/// Reads `text` as a formula, with or without `FORMULA:` before it. A bare symbol is read as
+/// [`venue::bare`] reads one, and `us_stocks` serves the US shares and exchanges' prefixes.
 pub fn parse(text: &str, us_stocks: DataSource) -> Result<Formula, FormulaError> {
     Reader::new(text, us_stocks).formula()
 }
@@ -291,14 +291,7 @@ impl<'a> Reader<'a> {
         if let Some(number) = number(&word) {
             return Ok(Node::Number(number));
         }
-        // A bare symbol: an index of the crypto market or of a stock market, a well-known share
-        // or fund, else a Binance market.
-        let (source, symbol) = match crypto_cap::find(&word) {
-            Some(cap) => (DataSource::CryptoCap, cap.symbol.to_owned()),
-            None if word.starts_with('^') => (DataSource::Yahoo, word),
-            None if well_known::company(&word).is_some() => (self.us_stocks, word),
-            None => (DataSource::Binance, word),
-        };
+        let (source, symbol) = venue::bare(&word, self.us_stocks);
         if source == DataSource::Binance {
             let whole = InstrumentId::new(source, &symbol).canonical_symbol();
             self.completed |= !whole.eq_ignore_ascii_case(&symbol);

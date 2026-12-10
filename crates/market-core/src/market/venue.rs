@@ -10,7 +10,7 @@
 //! here lists; the parse keeps the prefix so callers can say so.
 
 use crate::DataSource;
-use crate::market::{crypto_cap, formula, yahoo_listing};
+use crate::market::{crypto_cap, formula, well_known, yahoo_listing};
 
 /// The US stock exchanges, whose listings Alpaca and Yahoo Finance both serve.
 pub const US_EXCHANGES: [&str; 7] = [
@@ -106,9 +106,8 @@ pub fn parse(text: &str, us_stocks: DataSource) -> Option<VenueQuery> {
 /// The market a symbol names, wherever symbols are written as text (a Pine script's
 /// `request.security`, a script alert's key): a formula (`BINANCE:BTCUSDT/BINANCE:ETHUSDT`,
 /// [`formula::detect`]) is that formula's market, `PREFIX:REST` is `REST` on the provider the prefix
-/// names ([`source_for_prefix`]), a bare ticker that is one of the crypto market-cap indices
-/// (`TOTAL`, `BTC.D`) is that index, and any other bare text is a Binance symbol as written, the
-/// chart's default source. `None` for a prefix no provider serves: it is never guessed.
+/// names ([`source_for_prefix`]), and bare text is what [`bare`] says. `None` for a prefix no
+/// provider serves: it is never guessed.
 pub fn resolve(text: &str, us_stocks: DataSource) -> Option<(DataSource, String)> {
     let query = parse(text, us_stocks);
     // A formula's own key, as a script alert stored it.
@@ -123,10 +122,26 @@ pub fn resolve(text: &str, us_stocks: DataSource) -> Option<(DataSource, String)
     if let Some(query) = query {
         return Some((query.source?, query.symbol));
     }
-    Some(match crypto_cap::find(text) {
-        Some(cap) => (DataSource::CryptoCap, cap.symbol.to_owned()),
-        None => (DataSource::Binance, text.to_owned()),
-    })
+    Some(bare(text, us_stocks))
+}
+
+/// The market a symbol written without a venue names, alone or in a formula: one of the crypto
+/// market-cap indices (`TOTAL`, `BTC.D`), a `^` index on Yahoo, a well-known US share or fund
+/// (`AAPL`, `SPY`, as TradingView reads them), else a Binance symbol as written, the chart's
+/// default source. A share's ticker comes back in capitals, as the stock sources list it.
+pub fn bare(symbol: &str, us_stocks: DataSource) -> (DataSource, String) {
+    if let Some(cap) = crypto_cap::find(symbol) {
+        (DataSource::CryptoCap, cap.symbol.to_owned())
+    } else if symbol.starts_with('^') {
+        (DataSource::Yahoo, symbol.to_owned())
+    } else if well_known::company(symbol).is_some() {
+        (
+            us_stocks,
+            us_ticker(us_stocks, &symbol.to_ascii_uppercase()),
+        )
+    } else {
+        (DataSource::Binance, symbol.to_owned())
+    }
 }
 
 #[cfg(test)]
@@ -262,6 +277,24 @@ mod tests {
 
     fn resolved(text: &str, source: DataSource, symbol: &str) {
         assert_eq!(resolve(text), Some((source, symbol.to_owned())), "{text}");
+    }
+
+    /// As TradingView does: `request.security("AAPL")` is Apple, and `DIA` the Dow fund, not the
+    /// coin of that name, which is asked for by its pair or venue.
+    #[test]
+    fn a_well_known_share_or_fund_written_bare_is_the_stock() {
+        resolved("AAPL", DataSource::Alpaca, "AAPL");
+        resolved("spy", DataSource::Alpaca, "SPY");
+        resolved("DIA", DataSource::Alpaca, "DIA");
+        resolved("DIAUSDT", DataSource::Binance, "DIAUSDT");
+        resolved("BINANCE:DIA", DataSource::Binance, "DIA");
+        resolved("^GSPC", DataSource::Yahoo, "^GSPC");
+        resolved("ETH", DataSource::Binance, "ETH");
+        resolved("ZZZZ", DataSource::Binance, "ZZZZ");
+        assert_eq!(
+            super::resolve("MSFT", DataSource::Yahoo),
+            Some((DataSource::Yahoo, "MSFT".to_owned()))
+        );
     }
 
     #[test]

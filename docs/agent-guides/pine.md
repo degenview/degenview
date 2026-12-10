@@ -818,8 +818,10 @@ workers that fetch candles.
 `request.security("<symbol>", …)` and a script alert's key read their symbol with
 `degenview_market_core::market::venue::resolve`, the reading the watchlist import and the symbol
 picker use, so a script can name every market they list: `BINANCE:ETHUSDT`, `NASDAQ:AAPL` (the US
-exchanges are Alpaca's with keys saved, else Yahoo Finance's, which needs none), `CRYPTOCAP:TOTAL3`, and bare `TOTAL` or `BTC.D` for the crypto market caps. Any other
-bare symbol is Binance's, as written; a prefix nothing serves resolves to nothing and the script gets
+exchanges are Alpaca's with keys saved, else Yahoo Finance's, which needs none), `CRYPTOCAP:TOTAL3`, and bare symbols as `venue::bare` reads them, the same inside a formula:
+`TOTAL` or `BTC.D` for the crypto market caps, a `^` index on Yahoo, a well-known US share or fund
+(`market::well_known`: `AAPL`, `SPY`, as TradingView reads them, `DIA` the fund and not the coin),
+and any other is Binance's, as written; a prefix nothing serves resolves to nothing and the script gets
 PINE4022 (`unserved_symbol_message`). There is no table of prefixes of Pine's own: add a provider's
 slug in `DataSource::watchlist_slug` and scripts have it.
 
