@@ -32,6 +32,7 @@ pub(crate) mod other_writer;
 pub mod paper;
 pub mod pine;
 pub mod portfolio;
+pub mod script_settings;
 pub mod scripts;
 pub mod sync;
 pub mod synced_drawing;

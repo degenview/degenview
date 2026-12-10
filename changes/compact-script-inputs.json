@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "new",
+    "rank": 3,
+    "text": {
+      "en": "A script's settings have a Compact switch that lists inputs in smaller rows without their descriptions, which show on hover.",
+      "de": "Die Einstellungen eines Skripts haben einen Schalter „Kompakt“, der die Eingaben in kleineren Zeilen ohne Beschreibungen zeigt; diese erscheinen beim Überfahren mit der Maus.",
+      "es": "Los ajustes de un script tienen un interruptor «Compacto» que muestra las entradas en filas más pequeñas sin sus descripciones, que aparecen al pasar el cursor.",
+      "hi": "स्क्रिप्ट की सेटिंग में अब “कॉम्पैक्ट” स्विच है, जो इनपुट को विवरण के बिना छोटी पंक्तियों में दिखाता है; विवरण कर्सर ऊपर ले जाने पर दिखता है।",
+      "ru": "В настройках скрипта появился переключатель «Компактно»: входные параметры показываются в узких строках без описаний, а описания видны при наведении курсора.",
+      "zh": "脚本设置中新增“紧凑”开关，以更小的行列出输入项并隐藏说明，鼠标悬停时显示说明。"
+    }
+  }
+]

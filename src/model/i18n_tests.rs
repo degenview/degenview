@@ -149,6 +149,7 @@ fn session_statistics_split_what_is_shown_from_what_tools_are_told() {
     follows_the_language(|| Outcome::GapFill.hit_when().to_owned());
     follows_the_language(|| Outcome::GapFill.display_question().to_owned());
     follows_the_language(|| MarketHours::UsStock.display_label().to_owned());
+    follows_the_language(|| MarketHours::TorontoStock.display_label().to_owned());
     follows_the_language(|| MarketHours::ExchangeDays.display_label().to_owned());
     follows_the_language(|| Unavailable::NoBars.display_text().to_owned());
     follows_the_language(|| Note::NoGaps.display_text().to_owned());

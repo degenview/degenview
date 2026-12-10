@@ -12,6 +12,7 @@ use super::source::DataSource;
 use crate::market::index::IndexHours;
 use crate::market::option;
 use crate::market::session::SessionMode;
+use crate::market::yahoo_listing::Region;
 use crate::{TimeUnit, Timeframe};
 use std::time::Duration;
 
@@ -403,8 +404,13 @@ impl DataSource {
     /// provider, so this is what everything outside this crate asks. Yahoo's currency pairs keep
     /// the forex grid, its futures the grid of their session, and `^VIX` hours of its own.
     pub fn market_grid(self, symbol: &str) -> Grid {
-        if self == Self::Yahoo && crate::market::yahoo_listing::currency(symbol).is_some() {
-            return Grid::WeekdayUtc;
+        if self == Self::Yahoo
+            && let Some(listing) = crate::market::yahoo_listing::find(symbol)
+        {
+            return match listing.region {
+                Region::Europe => Grid::WeekdayUtc,
+                Region::Canada => Grid::Toronto,
+            };
         }
         if let Some(contract) = self.contract(symbol) {
             return contract.grid;
