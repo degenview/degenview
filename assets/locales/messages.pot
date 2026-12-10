@@ -6987,6 +6987,10 @@ msgstr ""
 msgid "Extend right"
 msgstr ""
 
+#: src/model/watchlist/mod.rs
+msgid "Extended hours"
+msgstr ""
+
 #: src/model/drawings/tool.rs
 msgid "Extended line"
 msgstr ""
@@ -24497,17 +24501,17 @@ msgctxt "order type in a sentence"
 msgid "StopLimit"
 msgstr ""
 
-#: src/ui/chart/card/paint.rs
+#: src/model/labels.rs
 msgctxt "overnight price tag"
 msgid "Overnight"
 msgstr ""
 
-#: src/ui/chart/card/paint.rs
+#: src/model/labels.rs
 msgctxt "post-market price tag"
 msgid "Post"
 msgstr ""
 
-#: src/ui/chart/card/paint.rs
+#: src/model/labels.rs
 msgctxt "pre-market price tag"
 msgid "Pre"
 msgstr ""
@@ -24758,6 +24762,11 @@ msgstr ""
 #: src/trading/confirm.rs
 msgctxt "warning row"
 msgid "Note"
+msgstr ""
+
+#: src/model/watchlist/mod.rs
+msgctxt "watchlist column, extended hours"
+msgid "Ext"
 msgstr ""
 
 #: src/ui/watchlist/sidebar/header.rs

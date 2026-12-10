@@ -6189,6 +6189,10 @@ msgstr "Extender punto de control"
 msgid "Extend right"
 msgstr "Extender a la derecha"
 
+#: src/model/watchlist/mod.rs
+msgid "Extended hours"
+msgstr "Horario ampliado"
+
 #: src/model/drawings/tool.rs
 msgid "Extended line"
 msgstr "Línea extendida"
@@ -21297,6 +21301,11 @@ msgstr "Prueba"
 msgctxt "warning row"
 msgid "Note"
 msgstr "Aviso"
+
+#: src/model/watchlist/mod.rs
+msgctxt "watchlist column, extended hours"
+msgid "Ext"
+msgstr "Ampl."
 
 #: src/ui/watchlist/sidebar/header.rs src/ui/watchlist/sidebar/menus.rs
 msgctxt "watchlist columns"

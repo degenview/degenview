@@ -6631,6 +6631,10 @@ msgstr "Продлить точку контроля (POC)"
 msgid "Extend right"
 msgstr "Продлить вправо"
 
+#: src/model/watchlist/mod.rs
+msgid "Extended hours"
+msgstr "Расширенные торги"
+
 #: src/model/drawings/tool.rs
 msgid "Extended line"
 msgstr "Продлённая линия"
@@ -22927,6 +22931,11 @@ msgstr "Тест"
 msgctxt "warning row"
 msgid "Note"
 msgstr "Примечание"
+
+#: src/model/watchlist/mod.rs
+msgctxt "watchlist column, extended hours"
+msgid "Ext"
+msgstr "Расш."
 
 #: src/ui/watchlist/sidebar/header.rs src/ui/watchlist/sidebar/menus.rs
 msgctxt "watchlist columns"
