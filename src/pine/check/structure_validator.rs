@@ -7,12 +7,12 @@ use std::collections::{HashMap, HashSet};
 
 use super::identifier_rules;
 use crate::pine::compiler::symbol_catalog;
-use crate::pine::syntax::ast::{Expression, Literal, Parameter, Statement};
+use crate::pine::syntax::ast::{Expression, Parameter, Statement};
 use crate::pine::syntax::scopes::{self, Binding, span};
 use crate::pine::syntax::traversal::{
     for_each_call, for_each_identifier, nested_blocks, value_blocks,
 };
-use crate::pine::{Diagnostic, DiagnosticCategory, DiagnosticSeverity, SourceRange, ValueType};
+use crate::pine::{Diagnostic, DiagnosticCategory, DiagnosticSeverity, SourceRange};
 
 /// Validates `statements`. `methods` is the set of names declared with `method`, which may be
 /// overloaded by receiver type; `source` supplies text for the statement-expression diagnostic.
@@ -438,8 +438,8 @@ fn utf16_to_byte(source: &str, utf16: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pine::SourceRange;
-    use crate::pine::syntax::ast::{DeclarationMode, TypeAnnotation};
+    use crate::pine::syntax::ast::{DeclarationMode, Literal, TypeAnnotation};
+    use crate::pine::{SourceRange, ValueType};
 
     fn decl(name: &str, kind: Option<ValueType>, value: Expression) -> Statement {
         Statement::Declaration {

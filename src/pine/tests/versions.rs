@@ -670,3 +670,10 @@ fn past_9000_trades_v5_stops_and_v6_trims_the_oldest() {
     );
     assert!(session.evaluate(&flat).is_err());
 }
+
+#[test]
+fn a_call_on_the_right_of_and_or_is_warned_about_only_where_it_can_be_skipped() {
+    let body = "x = close > open and ta.sma(close, 3) > 0";
+    assert!(!warnings(V5, body).iter().any(|code| code == "CW10002"));
+    assert!(warnings(V6, body).iter().any(|code| code == "CW10002"));
+}

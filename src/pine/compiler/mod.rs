@@ -134,6 +134,7 @@ fn compile_internal(
         diagnostics.extend(super::check::execution_model::validate(
             &statements,
             &checked,
+            language,
         ));
         resolutions = checked.resolutions;
         constant_fills = checked.constant_fills;

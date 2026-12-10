@@ -850,3 +850,32 @@ fn an_empty_column_says_why_and_hovers_nothing() {
     move_to(&ctx, &mut state, 30.0, 40.0, 5.0);
     assert_eq!(state.profile_hover, None);
 }
+
+#[test]
+fn the_editor_offers_what_the_scripts_version_has() {
+    use super::{color_sites, completion, signature};
+    let offered = |version: u32, typed: &str| {
+        let source = format!("//@version={version}\n{typed}");
+        completion::complete(&source, source.chars().count(), true)
+            .map(|found| found.items.into_iter().map(|item| item.label).collect())
+            .unwrap_or_else(Vec::<String>::new)
+    };
+    let main_period = "timeframe.main_period".to_owned();
+    assert!(offered(6, "timeframe.main").contains(&main_period));
+    assert!(!offered(5, "timeframe.main").contains(&main_period));
+
+    let parameters = |version: u32| {
+        let source = format!("//@version={version}\nlabel.new(");
+        signature::help(&source, source.chars().count())
+            .map(|help| help.parameters)
+            .unwrap_or_default()
+    };
+    assert!(parameters(6).iter().any(|name| name == "text_formatting"));
+    assert!(!parameters(5).iter().any(|name| name == "text_formatting"));
+
+    let swatch = |version: u32| {
+        color_sites::scan(&format!("//@version={version}\nc = color.red"))[0].rgb()
+    };
+    assert_eq!(swatch(5), [0xFF, 0x52, 0x52]);
+    assert_eq!(swatch(6), [0xF2, 0x36, 0x45]);
+}

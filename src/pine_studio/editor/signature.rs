@@ -6,6 +6,7 @@
 use super::edit_ops::{self, CallAt};
 use super::symbols::{self, Kind, SymbolTable};
 use crate::pine::compiler::{signatures::signature_of, symbol_catalog};
+use crate::pine::language::{LanguageVersion, availability};
 
 /// What to show: the call, its parameters, and which one the caret is on.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -52,7 +53,9 @@ pub fn help_with(source: &str, caret: usize, table: &SymbolTable) -> Option<Help
     if let Some(help) = user_help(&call, caret, table) {
         return Some(help);
     }
-    let (parameters, returns) = signature_of(&call.name)?;
+    let (mut parameters, returns) = signature_of(&call.name)?;
+    let language = LanguageVersion::of_source(source);
+    parameters.retain(|parameter| availability::has_parameter(language, &call.name, parameter));
     let active = active_parameter(&parameters, &call);
     Some(Help {
         name: call.name,

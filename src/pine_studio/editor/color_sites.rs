@@ -12,6 +12,7 @@
 //! Values use the runtime's own arithmetic (`pine::builtins`), so a swatch shows what the script
 //! draws. Every range is in characters (what egui's cursor counts), not bytes or UTF-16 units.
 
+use crate::pine::language::LanguageVersion;
 use crate::pine::builtins;
 use crate::pine::syntax::lexer::Lexer;
 use crate::pine::syntax::token::{Token, TokenKind, ValueType};
@@ -23,6 +24,8 @@ const MAX_DEPTH: usize = 24;
 /// A constant colour expression and the spans needed to rewrite it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ColorSite {
+    /// The script's version, whose `color.*` constants the site is read and rewritten with.
+    pub language: LanguageVersion,
     /// The whole expression.
     pub range: Range<usize>,
     /// What it evaluates to, `0xRRGGBBAA` with Pine's alpha (255 opaque).
@@ -149,6 +152,7 @@ pub fn map(source: &str) -> ColorMap {
     let parser = Parser {
         tokens: &tokens,
         chars: &chars,
+        language: LanguageVersion::of_source(source),
     };
 
     let mut sites = Vec::new();
@@ -195,6 +199,7 @@ struct Piece<'a> {
 }
 
 struct Parser<'a> {
+    language: LanguageVersion,
     tokens: &'a [Piece<'a>],
     chars: &'a [char],
 }
@@ -221,6 +226,7 @@ impl Parser<'_> {
                     && !digits.iter().any(char::is_ascii_uppercase);
                 Some((
                     ColorSite {
+                        language: self.language,
                         range: piece.start..piece.end,
                         rgba: *rgba,
                         shape: Shape::Hex { lowercase },
@@ -241,9 +247,10 @@ impl Parser<'_> {
                 };
                 let name_end = self.tokens[index + 2].end;
                 let full = format!("color.{member}");
-                if let Some(rgba) = builtins::color(&full) {
+                if let Some(rgba) = builtins::color_in(self.language, &full) {
                     return Some((
                         ColorSite {
+                            language: self.language,
                             range: piece.start..name_end,
                             rgba,
                             shape: Shape::Named,
@@ -286,6 +293,7 @@ impl Parser<'_> {
         let rgba = builtins::rgb(args[0].value, args[1].value, args[2].value, transparency);
         Some((
             ColorSite {
+                language: self.language,
                 range: start..self.tokens[next].end,
                 rgba,
                 shape: Shape::Rgb { args },
@@ -308,6 +316,7 @@ impl Parser<'_> {
         let rgba = builtins::with_transparency(base.rgba, transparency.value);
         Some((
             ColorSite {
+                language: self.language,
                 range: start..self.tokens[after].end,
                 rgba,
                 shape: Shape::New {
@@ -447,7 +456,7 @@ fn collect(
             let transparency = picked.transparency.unwrap_or(0);
             let base = match picked.rgb {
                 None => written(&site.range),
-                Some(rgb) => name_of(rgb).map_or_else(
+                Some(rgb) => name_of(site.language, rgb).map_or_else(
                     || format!("color.rgb({}, {}, {})", rgb[0], rgb[1], rgb[2]),
                     str::to_string,
                 ),
@@ -505,11 +514,11 @@ fn channel(value: f64) -> u8 {
 }
 
 /// The `color.*` constant with exactly this colour, if there is one.
-fn name_of(rgb: [u8; 3]) -> Option<&'static str> {
+fn name_of(language: LanguageVersion, rgb: [u8; 3]) -> Option<&'static str> {
     builtins::COLOR_NAMES
         .iter()
         .copied()
-        .find(|name| builtins::color(name).is_some_and(|rgba| split(rgba) == rgb))
+        .find(|name| builtins::color_in(language, name).is_some_and(|rgba| split(rgba) == rgb))
 }
 
 #[cfg(test)]

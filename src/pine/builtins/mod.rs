@@ -14,6 +14,7 @@ pub mod regex_lite;
 pub mod strings;
 pub mod ta;
 
+use crate::pine::language::LanguageVersion;
 use super::runtime::value::RuntimeValue;
 use crate::pine::ValueType;
 
@@ -37,6 +38,17 @@ pub const COLOR_NAMES: [&str; 17] = [
     "color.white",
     "color.yellow",
 ];
+
+/// The `color.*` constant `name` as a script of `language` reads it.
+pub fn color_in(language: LanguageVersion, name: &str) -> Option<u32> {
+    language
+        .rules()
+        .colors
+        .iter()
+        .find(|(known, _)| *known == name)
+        .map(|(_, rgba)| *rgba)
+        .or_else(|| color(name))
+}
 
 /// The value of a built-in colour in the latest version, as TradingView gives it (2026-12-10).
 /// The ones an older version spells differently are in its [`Rules`](crate::pine::language::Rules).
