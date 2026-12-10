@@ -72,7 +72,7 @@ impl OwnFit {
         if !(low.is_finite() && high.is_finite()) {
             return None;
         }
-        if high - low <= f64::EPSILON * high.abs().max(1.0) {
+        if high - low <= f64::EPSILON * high.abs().max(low.abs()) {
             let pad = (high.abs() * 0.01).max(f64::MIN_POSITIVE);
             return Some(Self {
                 low: low - pad,

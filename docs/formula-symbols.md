@@ -97,7 +97,8 @@ account cannot show and this does not do: intraday highs and lows can differ fro
   far it moved and no percentage. Price alerts still take levels above zero only, as everywhere: the
   sheet shows the value, and the chart's menu says why it offers none at or under zero.
   A percentage of such values is taken of their size (`/ before.abs()`), so up stays up: change
-  figures, the measuring ruler, session gaps and compared markets (`overlay::scale::rebase`). MCP
+  figures, the measuring ruler, session gaps, compared markets (`overlay::scale::rebase`) and a
+  strategy's `*_percent` and percentage commission. MCP
   drawings may be placed there, and a strategy's fixed quantity fills there.
 
 ## Not done

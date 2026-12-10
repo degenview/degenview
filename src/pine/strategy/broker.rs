@@ -586,8 +586,9 @@ impl Broker {
 
     fn commission(&self, quantity: f64, price: f64, charges_order: bool) -> f64 {
         match self.settings.commission_type {
+            // Of the trade's size: a spread below zero is charged, not paid for trading it.
             super::CommissionType::Percent => {
-                quantity * price * self.settings.commission_value / 100.0
+                quantity * price.abs() * self.settings.commission_value / 100.0
             }
             super::CommissionType::CashPerContract => quantity * self.settings.commission_value,
             super::CommissionType::CashPerOrder => {
@@ -1116,6 +1117,16 @@ mod tests {
         let at = |day: i64, hour: i64| (20_795 + day) * 86_400_000 + (hour + 5) * 3_600_000;
         assert_eq!(broker.local_day(at(0, 21)), broker.local_day(at(1, 10)));
         assert_ne!(broker.local_day(at(0, 19)), broker.local_day(at(0, 21)));
+    }
+
+    #[test]
+    fn a_percentage_fee_is_a_cost_below_zero_too() {
+        let broker = Broker::new(StrategySettings {
+            commission_type: crate::pine::strategy::CommissionType::Percent,
+            commission_value: 1.0,
+            ..settings()
+        });
+        assert_eq!(broker.commission(2.0, -500.0, true), 10.0);
     }
 
     #[test]
