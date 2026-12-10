@@ -2,7 +2,7 @@
 //! badge, title and hint on the left, the control anchored right) and the macOS switch.
 
 use crate::service::llm::report::ErrorReport;
-use crate::ui::icons::Icon;
+use crate::ui::icons::{self, Icon};
 use crate::ui::theme;
 use eframe::egui::{self, Align, CursorIcon, Layout, Sense, Ui, Vec2, vec2};
 use std::borrow::Cow;
@@ -154,8 +154,12 @@ pub fn card_below<R>(
 
 /// The least height of a [`compact`] row: a switch or a field fits it.
 const COMPACT_ROW_HEIGHT: f32 = 26.0;
+/// The side of the info icon after a compact row's title, and the space before it.
+const INFO_SIZE: f32 = 13.0;
+const INFO_GAP: f32 = 5.0;
 
-/// [`card`] as one slim row: no icon, and the hint is not written but shown over the title.
+/// [`card`] as one slim row: no icon, and the hint is not written but shown as a tooltip over the
+/// title and over the info icon that marks a title with one.
 pub fn compact<R>(
     ui: &mut Ui,
     title: &str,
@@ -176,17 +180,34 @@ pub fn compact<R>(
             let words = vec2(inner_width - CONTROL_RESERVE - 12.0, COMPACT_ROW_HEIGHT);
             ui.allocate_ui_with_layout(words, Layout::left_to_right(Align::Center), |ui| {
                 ui.set_min_width(words.x);
-                let label = ui.add(
-                    egui::Label::new(crate::ui::kit::text(
-                        title,
-                        12.0,
-                        crate::ui::kit::REGULAR,
-                        theme::text_primary(),
-                    ))
-                    .wrap(),
-                );
+                ui.spacing_mut().item_spacing.x = INFO_GAP;
+                // The title takes only what it needs, so the icon sits right after it.
+                let room = vec2(words.x - INFO_SIZE - INFO_GAP, COMPACT_ROW_HEIGHT);
+                let label = ui
+                    .allocate_ui_with_layout(room, Layout::left_to_right(Align::Center), |ui| {
+                        ui.add(
+                            egui::Label::new(crate::ui::kit::text(
+                                title,
+                                12.0,
+                                crate::ui::kit::REGULAR,
+                                theme::text_primary(),
+                            ))
+                            .wrap(),
+                        )
+                    })
+                    .inner;
                 if let Some(hint) = hint {
-                    label.on_hover_text(hint).on_disabled_hover_text(hint);
+                    let (rect, info) =
+                        ui.allocate_exact_size(Vec2::splat(INFO_SIZE), Sense::hover());
+                    icons::paint(
+                        ui.painter(),
+                        rect,
+                        Icon::InfoCircle,
+                        theme::text_secondary(),
+                    );
+                    for part in [label, crate::ui::accessibility::label(info, hint)] {
+                        part.on_hover_text(hint).on_disabled_hover_text(hint);
+                    }
                 }
             });
             ui.with_layout(Layout::right_to_left(Align::Center), control)

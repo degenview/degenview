@@ -756,7 +756,7 @@ mod tests {
         }
         let source = "//@version=6\nindicator(\"Every kind\")\n\
             a = input.int(14, \"Length\", tooltip = \"Bars the average looks back over\")\n\
-            b = input.float(2.0, \"A rather long input name that has to wrap in the row\")\n\
+            b = input.float(2.0, \"A rather long input name that has to wrap in the row\", tooltip = \"Both at once\")\n\
             c = input.bool(true, \"Show the band\", group = \"Look\")\n\
             d = input.string(\"EMA\", \"Average\", options = [\"EMA\", \"SMA\"], group = \"Look\")\n\
             e = input.color(color.red, \"Colour\", group = \"Look\")\n\
