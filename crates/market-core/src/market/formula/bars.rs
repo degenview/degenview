@@ -17,13 +17,17 @@ use std::collections::BTreeMap;
 
 const DAY_MS: i64 = 86_400_000;
 
+/// How long before 00:00 UTC a venue may stamp the next day's bar: currency and futures sessions
+/// open the evening before (Yahoo's week of a currency pair is stamped Sunday 21:00).
+const EVENING_MS: i64 = 4 * 3_600_000;
+
 /// The bucket `candle` belongs to. Venues stamp one day differently (Alpaca at New York's
-/// midnight, a coin at 00:00 UTC), and a share's hour starts on the half: days and longer go by
-/// their open, shorter candles by their middle.
+/// midnight, a coin at 00:00 UTC, a currency pair the evening before), and a share's hour starts
+/// on the half: days and longer go by their open, shorter candles by their middle.
 fn bucket(timeframe: Timeframe, candle: &Kline) -> i64 {
     let length = timeframe.nominal_ms();
     let at = if length >= DAY_MS {
-        candle.open_time
+        candle.open_time.saturating_add(EVENING_MS)
     } else {
         candle.open_time.saturating_add(length / 2)
     };

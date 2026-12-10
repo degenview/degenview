@@ -482,3 +482,38 @@ fn random_formulas_read_back_and_random_text_never_panics() {
         }
     }
 }
+
+/// A currency pair's day and week are stamped the evening before; they pair with the day and week
+/// they trade, not the ones before.
+#[test]
+fn a_bar_stamped_the_evening_before_belongs_to_the_next_day() {
+    const DAY: i64 = 86_400_000;
+    const HOUR: i64 = 3_600_000;
+    // 2026-11-16 is a Monday.
+    let monday = 20_773 * DAY;
+    let bar = |open_time: i64, close: f64| Kline {
+        open_time,
+        close_time: open_time + DAY - 1,
+        open: close,
+        high: close,
+        low: close,
+        close,
+        volume: 0.0,
+    };
+    let formula = parse("YAHOO:AAPL*YAHOO:EURUSD=X", DataSource::Yahoo).unwrap();
+    for (timeframe, step) in [(Timeframe::DAY_1, DAY), (Timeframe::WEEK_1, 7 * DAY)] {
+        let share = vec![bar(monday, 2.0), bar(monday + step, 3.0)];
+        let pair = vec![
+            bar(monday - 3 * HOUR, 10.0),
+            bar(monday + step - 3 * HOUR, 100.0),
+        ];
+        let candles = combine(&formula, &[share, pair], timeframe);
+        assert_eq!(
+            candles
+                .iter()
+                .map(|c| (c.open_time, c.close))
+                .collect::<Vec<_>>(),
+            [(monday, 20.0), (monday + step, 300.0)]
+        );
+    }
+}

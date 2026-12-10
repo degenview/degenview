@@ -40,6 +40,9 @@ TradingView's rule for a daily bar, measured on `BINANCE:BTCUSDT/BINANCE:ETHUSDT
 - high = the largest of open, close, `hh`, `ll`; low = the smallest of them;
 - volume = the sum over the different markets (a number adds none).
 
+Bars of a day or longer pair by the UTC date of their open, four hours on: currency and futures
+bars are stamped the evening before. Shorter ones pair by their middle.
+
 Only times every leg has a candle for are kept, so `AAPL/BTCUSDT` has the share's sessions. A bar
 whose open or close is not a number (a division by zero) is left out.
 
