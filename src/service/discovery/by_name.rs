@@ -110,6 +110,17 @@ mod tests {
     }
 
     #[test]
+    fn a_venue_that_names_a_coin_by_its_ticker_does_not_hide_the_name() {
+        let mut hits = Vec::new();
+        add_named(&mut hits, DataSource::Mexc, "bitcoin", &directory(), |_| {
+            let mut hit = pair(DataSource::Mexc, "BTC", "USDT");
+            hit.names.base = Some("BTC".into());
+            vec![hit]
+        });
+        assert_eq!(hits[0].names.base.as_deref(), Some("Bitcoin"));
+    }
+
+    #[test]
     fn a_currency_pair_is_found_by_either_currency() {
         let listed = [("EUR", "USD"), ("USD", "JPY"), ("GBP", "CHF")];
         assert_eq!(named(DataSource::Oanda, "euro", &listed), ["EURUSD"]);

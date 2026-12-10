@@ -2217,3 +2217,55 @@ fn live_ctrader_serves_search_candles_prices_and_streams() {
     let newest = candles.last().expect("a candle");
     assert!(newest.close_time >= crate::clock::now_ms(), "{newest:?}");
 }
+
+#[test]
+#[ignore = "needs the network"]
+fn live_markets_are_found_by_what_the_picker_calls_them() {
+    use crate::service::discovery::by_name::add_named;
+    use crate::service::discovery::names::{Directory, load_coins};
+    use degenview_market_core::DataSource::*;
+
+    let directory = Directory {
+        coins: load_coins(),
+        listed: crate::service::listed_asset_names(),
+    };
+    let found = |source, query: &str| {
+        let mut hits = crate::service::search(source, query).unwrap_or_default();
+        add_named(&mut hits, source, query, &directory, |ticker| {
+            crate::service::search(source, ticker).unwrap_or_default()
+        });
+        let symbols: Vec<String> = hits.into_iter().map(|hit| hit.symbol).collect();
+        println!("{source:?} {query}: {:?}", &symbols[..symbols.len().min(6)]);
+        symbols
+    };
+    let mut missing = Vec::new();
+    for source in [
+        Binance,
+        Coinbase,
+        Okx,
+        Kraken,
+        Bybit,
+        Bitget,
+        KuCoin,
+        Gate,
+        Mexc,
+        Bitvavo,
+        Bitstamp,
+        Hyperliquid,
+    ] {
+        for query in ["bitcoin", "ethereum", "solana", "dogecoin"] {
+            if found(source, query).is_empty() {
+                missing.push((source, query));
+            }
+        }
+    }
+    // Tiingo's search needs a token, and biquote none.
+    for source in [Biquote] {
+        for query in ["gold", "silver", "euro", "yen", "swiss franc"] {
+            if found(source, query).is_empty() {
+                missing.push((source, query));
+            }
+        }
+    }
+    assert!(missing.is_empty(), "{missing:?}");
+}

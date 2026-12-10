@@ -78,10 +78,17 @@ impl Directory {
             | DataSource::Bitvavo
             | DataSource::Bitstamp
             | DataSource::Hyperliquid => AssetNames {
-                base: own.base.or_else(|| {
-                    let multiple = result.source.multiple_of(&result.full_symbol);
-                    self.coin(multiple.as_deref().unwrap_or(&base))
-                }),
+                // A name that only repeats the ticker (MEXC calls Dogecoin `DOGE`) is kept
+                // only when nothing says more.
+                base: own
+                    .base
+                    .clone()
+                    .filter(|name| !name.eq_ignore_ascii_case(&base))
+                    .or_else(|| {
+                        let multiple = result.source.multiple_of(&result.full_symbol);
+                        self.coin(multiple.as_deref().unwrap_or(&base))
+                    })
+                    .or(own.base),
                 quote: own.quote.or_else(|| {
                     let quote = quote?;
                     currency_name(&quote)
@@ -226,7 +233,7 @@ pub fn load_coins() -> Arc<CoinIndex> {
 pub fn listed(names: impl IntoIterator<Item = (String, String)>) -> Arc<Listed> {
     let mut listed = Listed::new();
     for (ticker, name) in names {
-        if let Some(name) = sanitize(&name) {
+        if let Some(name) = sanitize(&name).filter(|name| !name.eq_ignore_ascii_case(&ticker)) {
             listed.entry(ticker).or_insert(name);
         }
     }
