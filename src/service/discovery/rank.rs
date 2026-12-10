@@ -27,6 +27,7 @@ use crate::service::discovery::names::Filed;
 use degenview_market::venue::search::{Cut, Found, Order, SearchResult};
 use degenview_market_core::DataSource;
 use degenview_market_core::exchange::Market;
+use degenview_market_core::market::asset_name::company_name;
 use degenview_market_core::market::currency::{DOLLAR_QUOTES, dollar_rank, is_dollar_quote};
 use degenview_market_core::market::search_text::{finds_entry, normalize};
 use degenview_market_core::market::well_known::COINS;
@@ -161,8 +162,15 @@ impl Key {
         group: usize,
         offset: usize,
     ) -> Self {
+        // A currency named by what a pair is priced in (`yen`) is asked for against the dollar.
+        let against_the_dollar = || {
+            other_name(result).is_some_and(|name| has_words(name, needle))
+                && is_dollar_quote(&result.base_asset())
+        };
         let (tier, quote) = if needle.is_empty() {
             (0, 0)
+        } else if against_the_dollar() {
+            (tier(result, needle), 0)
         } else {
             (tier(result, needle), quote_order(result))
         };
@@ -196,6 +204,38 @@ fn is_company(result: &SearchResult, needle: &str) -> bool {
     result.source.trades_us_session()
         && result.company().is_some_and(|company| {
             normalize(company).starts_with(needle) && has_words(company, needle)
+        })
+}
+
+/// Whether `needle` is the whole name of the company whose share `result` is, its legal form
+/// aside ("Apple Inc." for `apple`).
+fn is_whole_company(result: &SearchResult, needle: &str) -> bool {
+    const LEGAL_FORMS: [&str; 10] = [
+        "inc",
+        "corp",
+        "corporation",
+        "co",
+        "company",
+        "ltd",
+        "limited",
+        "plc",
+        "ag",
+        "nv",
+    ];
+    is_company(result, needle)
+        && result.company().is_some_and(|company| {
+            let mut words: Vec<String> = company_name(company)
+                .split_whitespace()
+                .map(normalize)
+                .collect();
+            while words.last().is_some_and(|word| {
+                LEGAL_FORMS
+                    .iter()
+                    .any(|form| word.eq_ignore_ascii_case(form))
+            }) {
+                words.pop();
+            }
+            words.concat() == needle
         })
 }
 
@@ -349,6 +389,7 @@ fn tier(result: &SearchResult, needle: &str) -> u8 {
         || ticker == needle
         || (base == needle && main)
         || is_index_ticker(result, needle)
+        || is_whole_company(result, needle)
         || (main && !is_long_tail(result) && name.is_some_and(|name| normalize(name) == needle))
     {
         0
@@ -373,7 +414,9 @@ fn tier(result: &SearchResult, needle: &str) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use degenview_market_core::DataSource::{Alpaca, Binance, CoinGecko, Coinbase, DexScreener};
+    use degenview_market_core::DataSource::{
+        Alpaca, Binance, Biquote, CoinGecko, Coinbase, DexScreener,
+    };
     use degenview_market_core::market::{crypto_cap, index};
 
     fn binance(base: &str, quote: &str) -> SearchResult {
@@ -438,6 +481,22 @@ mod tests {
                 "apple"
             ),
             ["AAPL — Apple Inc.", "AAPLXUSDT"]
+        );
+        let tokenized = called("AAPLON", "USDT", "Apple");
+        let share = SearchResult::new(Alpaca, "AAPL — Apple Inc.", "AAPL");
+        assert_eq!(
+            ranked(vec![tokenized, share], "apple"),
+            ["AAPL — Apple Inc.", "AAPLONUSDT"]
+        );
+        let yen = |base: &str| {
+            let mut pair = SearchResult::new(Biquote, format!("{base}JPY"), format!("{base}JPY"))
+                .pair(base, "JPY");
+            pair.names.quote = Some("Japanese Yen".into());
+            pair
+        };
+        assert_eq!(
+            ranked(vec![yen("HKD"), yen("USD")], "yen"),
+            ["USDJPY", "HKDJPY"]
         );
         assert_eq!(
             ranked(bitcoins, "bitcoin"),

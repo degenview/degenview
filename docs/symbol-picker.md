@@ -270,7 +270,8 @@ store the pair and the provider's names.
   venues' own names.
 - Pools, aggregator coins and builder-dex markets give way to a venue's market whose asset or
   company name has the query as whole words: `oil` lists Brent crude before tokens called OIL.
-  A company's share leads the markets named after the company (`apple`).
+  A company's share leads the markets named after the company (`apple`), and a currency named
+  by a pair's second side lists the pair against the dollar first (`yen`: `USDJPY`).
 
 ## Ranking
 
