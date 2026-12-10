@@ -163,7 +163,7 @@ fn formulas_are_detected() {
     for text in [
         "BTCUSDT/ETHUSDT",
         "BTCUSDT-ETHUSDT",
-        "BTC/SOL",
+        "BTCUSDT/SOL",
         "TOTAL-TOTAL2",
         "(BTC/ETH)-TOTAL2",
         "1/EURUSD",
@@ -333,4 +333,43 @@ fn a_formula_keeps_the_hours_of_the_leg_that_trades_least_and_is_as_late_as_the_
         formula.data_delay("YAHOO:GC=F/BINANCE:BTCUSDT"),
         DataSource::Yahoo.data_delay("GC=F")
     );
+}
+
+/// Two assets' names with a separator are one pair on any venue, whatever it is priced in.
+#[test]
+fn two_assets_names_are_a_pair_and_not_a_division() {
+    for pair in [
+        "SOL/BNB",
+        "BINANCE:SOL/BNB",
+        "sol-bnb",
+        "OANDA:XAU/XAG",
+        "BIQUOTE:USD/INR",
+        "JUP/SOL",
+        "BTC/SOL",
+    ] {
+        assert!(detect(pair, DataSource::Yahoo).is_none(), "{pair}");
+    }
+    for formula in ["AAPL/SOL", "ETHUSDT/SOL", "BTC/TOTAL2", "SOL/BNB*2"] {
+        assert!(
+            matches!(detect(formula, DataSource::Yahoo), Some(Ok(_))),
+            "{formula}"
+        );
+    }
+}
+
+/// A hyphen a provider writes inside a symbol stays in it.
+#[test]
+fn a_providers_hyphenated_symbol_is_one_leg() {
+    let legs = |text: &str| {
+        let formula = parse(text, DataSource::Yahoo).unwrap();
+        formula
+            .legs()
+            .iter()
+            .map(|leg| leg.symbol.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(legs("YAHOO:NOVO-B.CO / 7"), ["NOVO-B.CO"]);
+    assert_eq!(legs("YAHOO:BTC-USD/YAHOO:GC=F"), ["BTC-USD", "GC=F"]);
+    assert_eq!(legs("YAHOO:AAPL-YAHOO:MSFT"), ["AAPL", "MSFT"]);
+    assert_eq!(legs("YAHOO:AAPL - MSFT"), ["AAPL", "MSFT"]);
 }

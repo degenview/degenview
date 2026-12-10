@@ -154,3 +154,73 @@ fn a_market_still_trading_is_paged_back_to_where_a_shut_one_ended() {
     );
     assert_eq!(rig.legs.asked().len(), 3);
 }
+
+/// A share trades a fifth of a coin's hours, so as many candles of each have few in common.
+#[test]
+fn the_leg_that_reaches_back_least_is_asked_until_the_count_is_met() {
+    let rig = Rig::new();
+    rig.legs.answer(
+        "YAHOO:AAPL",
+        Ok((1..=8).map(|day| bar(day * 5, 100.0)).collect()),
+    );
+    rig.legs.answer(
+        "BINANCE:BTCUSDT",
+        Ok((1..=40).map(|day| bar(day, 10.0)).collect()),
+    );
+    let venues = Venues::new(&rig.context());
+    let symbol = VenueSymbol::new(DataSource::Formula, "YAHOO:AAPL/BTCUSDT");
+    let days = |request: &CandleRequest<'_>| {
+        let candles = venues.venue(DataSource::Formula).candles().fetch(request);
+        candles
+            .unwrap()
+            .iter()
+            .map(|c| c.open_time / DAY)
+            .collect::<Vec<_>>()
+    };
+    let latest = CandleRequest::latest(&symbol, Timeframe::DAY_1, 4);
+    assert_eq!(days(&latest), [25, 30, 35, 40]);
+    // A page of older history fills the same way.
+    let older = CandleRequest::between(&symbol, Timeframe::DAY_1, 0, 25 * DAY, 4);
+    assert_eq!(days(&older), [5, 10, 15, 20]);
+    // And where the legs have no more, the formula has what they have in common.
+    let all = CandleRequest::latest(&symbol, Timeframe::DAY_1, 20);
+    assert_eq!(days(&all).len(), 8);
+}
+
+/// An hour of the day, opening `minute` past it.
+fn hour(at: i64, minute: i64) -> Kline {
+    const HOUR: i64 = 3_600_000;
+    let open_time = at * HOUR + minute * 60_000;
+    Kline {
+        open_time,
+        close_time: open_time + HOUR - 1,
+        ..bar(0, 10.0)
+    }
+}
+
+/// A share's hour opens on the half and pairs with the coin's hour half an hour later, also when
+/// the coin has to be paged back to the share's close.
+#[test]
+fn a_shut_markets_last_hour_keeps_its_pair() {
+    let rig = Rig::new();
+    rig.legs
+        .answer("YAHOO:AAPL", Ok((1..=4).map(|at| hour(at, 30)).collect()));
+    rig.legs.answer(
+        "BINANCE:BTCUSDT",
+        Ok((1..=40).map(|at| hour(at, 0)).collect()),
+    );
+    let venues = Venues::new(&rig.context());
+    let symbol = VenueSymbol::new(DataSource::Formula, "YAHOO:AAPL/BTCUSDT");
+    let candles = venues
+        .venue(DataSource::Formula)
+        .candles()
+        .fetch(&CandleRequest::latest(&symbol, Timeframe::HOUR_1, 4))
+        .unwrap();
+    assert_eq!(
+        candles
+            .iter()
+            .map(|c| c.open_time / 3_600_000)
+            .collect::<Vec<_>>(),
+        [2, 3, 4, 5]
+    );
+}

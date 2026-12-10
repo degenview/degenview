@@ -12,4 +12,8 @@ impl Legs for AppLegs {
     fn candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
         crate::service::fetch_candles(request)
     }
+
+    fn inherit(&self) -> Box<dyn Fn() + Send + Sync> {
+        Box::new(crate::service::work_queue::pass_on_budget_leave())
+    }
 }

@@ -36,17 +36,33 @@ pub fn detect(text: &str, us_stocks: DataSource) -> Option<Result<Formula, Formu
     }
 }
 
-/// `BTC/USDT`, `kraken:btc/usd`, `eth-usd`: one pair written with a separator, which every venue
-/// reads as one market.
+/// `BTC/USDT`, `kraken:btc/usd`, `SOL/BNB`, `eth-usd`: one pair written with a separator, which
+/// every venue reads as one market.
 fn is_pair_spelling(text: &str) -> bool {
     let name = text.split_once(':').map_or(text, |(_, name)| name).trim();
     let Some((base, quote)) = name.split_once(['/', '-']) else {
         return false;
     };
     let word = |part: &str| !part.is_empty() && part.chars().all(char::is_alphanumeric);
-    let quote = quote.trim().to_uppercase();
-    // `BRK/B`, `BF-A`: a share class, written the same way.
-    word(base.trim()) && (is_quote(&quote) || matches!(quote.as_str(), "A" | "B"))
+    let (base, quote) = (base.trim(), quote.trim().to_uppercase());
+    // `BRK/B`, `BF-A`: a share class, written the same way. Two assets' names are a pair too,
+    // whatever it is priced in (`SOL/BNB`, `XAU/XAG`).
+    word(base)
+        && word(&quote)
+        && (is_quote(&quote)
+            || matches!(quote.as_str(), "A" | "B")
+            || (is_asset(base) && is_asset(&quote)))
+}
+
+/// An asset's own name (`SOL`, `XAG`, `INR`): a word that is no number, index or share, and no
+/// market until it is given a quote.
+fn is_asset(word: &str) -> bool {
+    number(word).is_none()
+        && crypto_cap::find(word).is_none()
+        && well_known::company(word).is_none()
+        && !InstrumentId::new(DataSource::Binance, word)
+            .canonical_symbol()
+            .eq_ignore_ascii_case(word)
 }
 
 fn is_quote(quote: &str) -> bool {
@@ -83,9 +99,15 @@ fn continuation(source: DataSource, symbol: &str, rest: &str) -> usize {
         DataSource::CoinGecko => separator == '-',
         // A pool may be written `chain/address`.
         DataSource::DexScreener => separator == '/' && !symbol.contains('/'),
-        // A share class or a warrant: `BRK-B`.
+        // A share class or a warrant (`BRK-B`, `NOVO-B.CO`), or the currency a coin is priced
+        // in (`BTC-USD`).
         DataSource::Yahoo | DataSource::Alpaca | DataSource::Biquote => {
-            separator == '-' && length <= 2 && part.chars().all(|c| c.is_ascii_alphabetic())
+            let class = part.split('.').next().unwrap_or(part);
+            let is_class =
+                (1..=2).contains(&class.len()) && class.chars().all(|c| c.is_ascii_alphabetic());
+            let currency = part.to_ascii_uppercase();
+            separator == '-'
+                && (is_class || crate::market::source::CURRENCIES.contains(&currency.as_str()))
         }
         _ => {
             !symbol.contains(separator)

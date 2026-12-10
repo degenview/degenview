@@ -221,6 +221,15 @@ pub fn market_item(source: DataSource, symbol: &str) -> Result<WatchlistInstrume
     if symbol.is_empty() {
         return Err("Missing symbol".to_owned());
     }
+    // A formula names a venue before each market, and its parser says what it may hold. A bare
+    // share in one is Yahoo's, which needs no key.
+    if source == DataSource::Formula {
+        return formula::parse(symbol, DataSource::Yahoo)
+            .ok()
+            .filter(Formula::is_arithmetic)
+            .map(|formula| formula_item(&formula))
+            .ok_or_else(|| "Not a formula like BINANCE:BTCUSDT/BINANCE:ETHUSDT".to_owned());
+    }
     // A colon separates a venue from a symbol, except in a Hyperliquid name (`xyz:SP500`).
     let colon_is_a_name = source == DataSource::Hyperliquid;
     if symbol.chars().count() > MAX_SYMBOL_LEN
@@ -958,6 +967,20 @@ mod tests {
             .summary(),
             "Added 1 symbol and 1 section"
         );
+    }
+
+    /// The id a formula's chart reports is one a caller can hand back.
+    #[test]
+    fn a_formula_that_names_its_venues_is_a_market() {
+        let id = "BINANCE:ETHUSDT/COINBASE:BTC-USD";
+        let formula = |text: &str| validate_market(DataSource::Formula, text).map(|id| id.symbol);
+        assert_eq!(formula(id), Ok(id.to_owned()));
+        assert_eq!(
+            formula("AAPL/BTCUSDT"),
+            Ok("YAHOO:AAPL/BINANCE:BTCUSDT".to_owned())
+        );
+        assert!(formula("BINANCE:BTCUSDT").is_err());
+        assert!(formula("BINANCE:BTCUSDT/").is_err());
     }
 
     #[test]

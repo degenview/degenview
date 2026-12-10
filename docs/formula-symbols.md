@@ -26,8 +26,8 @@ alerts, Pine and the MCP tools take it with no case of their own.
 - Exchanges write `-` and `/` inside their ids (`COINBASE:BTC-USD`, `YAHOO:BRK-B`,
   `COINGECKO:wrapped-bitcoin`), so after a prefix the venue's naming decides. A space before the
   character always makes it an operator.
-- `detect` tells a formula from a name: `BTC/USDT`, `BTC/ETH`, `BRK/B` and `coca-cola` stay what
-  they were. Every place that reads symbols as text goes through it before the `PREFIX:` split:
+- `detect` tells a formula from a name: `BTC/USDT`, `BRK/B`, `coca-cola` and two assets' names
+  (`SOL/BNB`, `OANDA:XAU/XAG`) stay what they were. Every place that reads symbols as text goes through it before the `PREFIX:` split:
   `venue::resolve` (Pine's `request.security`, script alerts), the watchlist import and the picker.
 
 ## Bars
@@ -52,7 +52,10 @@ account cannot show and this does not do: intraday highs and lows can differ fro
   series cache and that venue's pace.
 - Candles are counted, not timed: on a weekend the newest hundred hours of a coin are all later
   than a share's newest. A leg holding under half of the count up to the stalest leg's end is paged
-  back once.
+  back to there; then the legs reaching back least are asked for older candles, doubling, up to four
+  times, until the formula has the count asked for.
+- Formula fetches have workers of their own, which may wait for a venue's budget, as may the
+  threads the legs are asked from (`Legs::inherit`).
 - A leg's error is the formula's. A leg with no time range (`CRYPTOCAP`) has nothing older.
 - No stream: charts poll.
 - Hours are the legs' (`DataSource::hours_market`: the leg that trades least), so a formula with a

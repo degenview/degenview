@@ -26,6 +26,13 @@ pub fn may_wait_for_budget() -> bool {
     SET_ASIDE.get()
 }
 
+/// For the threads this one starts to do its own work: run on each, it gives them this one's
+/// leave to wait for a budget.
+pub fn pass_on_budget_leave() -> impl Fn() + Send + Sync {
+    let allowed = may_wait_for_budget();
+    move || SET_ASIDE.set(allowed)
+}
+
 /// A fixed set of worker threads, started on first use, fed from one queue.
 pub struct WorkQueue {
     workers: usize,
@@ -347,6 +354,9 @@ struct Lanes {
     /// Alpaca's requests go at once while its budget has room, so as many as the general workers.
     /// The only workers that wait for it: elsewhere its requests are counted and go.
     alpaca: WorkQueue,
+    /// A formula's candles wait on whatever its markets' venues keep to, so they take none of the
+    /// workers above and may wait for a budget.
+    formula: WorkQueue,
 }
 
 impl Lanes {
@@ -360,12 +370,16 @@ impl Lanes {
             tiingo: WorkQueue::new(1),
             crypto_cap: WorkQueue::new(1),
             alpaca: WorkQueue::set_aside(4),
+            formula: WorkQueue::set_aside(4),
         }
     }
 
     /// The workers that suit requests to `source`'s provider: a lane of their own where its host
     /// keeps a schedule (the lane of that schedule), else the general workers.
     fn of(&self, source: DataSource) -> &WorkQueue {
+        if source == DataSource::Formula {
+            return &self.formula;
+        }
         match crate::service::for_source(source).info().pace {
             Some(Pace::CoinGecko) => &self.coingecko,
             Some(Pace::GeckoTerminal) => &self.geckoterminal,
@@ -620,10 +634,21 @@ mod tests {
             &lanes.searches
         ));
         assert!(!crate::service::is_paced(DataSource::Alpaca));
+        // A formula may wait for any of them, on workers of its own, and so may its legs' threads.
+        assert!(std::ptr::eq(lanes.of(DataSource::Formula), &lanes.formula));
+        let mut pending = lanes.formula.start(None, || {
+            let inherit = pass_on_budget_leave();
+            std::thread::spawn(move || {
+                inherit();
+                may_wait_for_budget()
+            })
+            .join()
+        });
+        assert!(matches!(poll_until(&mut pending), Some(Ok(true))));
         // An unlimited provider keeps the general workers, and its searches the search ones.
         for source in DataSource::ALL
             .into_iter()
-            .filter(|source| *source != DataSource::Alpaca)
+            .filter(|source| !matches!(source, DataSource::Alpaca | DataSource::Formula))
         {
             let limited = [
                 DataSource::CoinGecko,
