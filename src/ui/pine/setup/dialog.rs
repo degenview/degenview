@@ -61,7 +61,7 @@ pub fn show(
                 .max_height(MAX_LIST_HEIGHT)
                 .auto_shrink([false, true])
                 .show(ui, |ui| {
-                    outcome.edits = inputs::cards(ui, schema, values, |input| input.confirm);
+                    outcome.edits = inputs::cards(ui, schema, values, false, |input| input.confirm);
                 });
             ui.add_space(14.0);
         });

@@ -3702,6 +3702,11 @@ msgstr "कम्युनिटी स्क्रिप्ट"
 msgid "Compact"
 msgstr "कॉम्पैक्ट"
 
+#: src/ui/pine/settings_popover.rs
+msgctxt "script inputs"
+msgid "Compact"
+msgstr "कॉम्पैक्ट"
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Compact stats"
 msgstr "संक्षिप्त आँकड़े"
