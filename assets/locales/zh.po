@@ -529,6 +529,10 @@ msgstr "一天按 UTC 日期计算：该市场全天候交易。"
 msgid "A day is the regular session in New York."
 msgstr "一天指纽约的常规交易时段。"
 
+#: src/ui/chart/session_stats_view/result.rs
+msgid "A day is the regular session in Toronto."
+msgstr "一天指多伦多的常规交易时段。"
+
 #: src/service/update/install/portable_binary.rs
 msgid "A development build does not update itself."
 msgstr "开发版本不会自行更新。"
@@ -2673,6 +2677,10 @@ msgstr "不能为负数。"
 msgid "Can't trade this market here"
 msgstr "无法在此交易该市场"
 
+#: src/model/portfolio/mod.rs
+msgid "Canadian Dollar"
+msgstr "加元"
+
 #: src/pine_studio/profiler/ui.rs src/pine_studio/sheets.rs
 #: src/ui/alert/editor.rs src/ui/alert/pine_editor.rs src/ui/broker/panel.rs
 #: src/ui/chart/settings/compare.rs src/ui/chart/settings/templates/mod.rs
@@ -3656,6 +3664,11 @@ msgid "Community scripts"
 msgstr "社区脚本"
 
 #: src/model/editor_theme/typography.rs src/ui/drawing/layer/menu.rs
+msgid "Compact"
+msgstr "紧凑"
+
+#: src/ui/pine/settings_popover.rs
+msgctxt "script inputs"
 msgid "Compact"
 msgstr "紧凑"
 
@@ -17087,6 +17100,10 @@ msgstr "美国股指"
 #: src/model/session_stats/mod.rs
 msgid "US regular hours"
 msgstr "美股常规交易时段"
+
+#: src/model/session_stats/mod.rs
+msgid "Toronto regular hours"
+msgstr "多伦多常规交易时段"
 
 #: src/ui/portfolio/asset_picker.rs
 msgid "US stock symbol or company name (e.g. AAPL)"

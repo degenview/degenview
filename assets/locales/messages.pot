@@ -347,6 +347,10 @@ msgid "A day is the regular session in New York."
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid "A day is the regular session in Toronto."
+msgstr ""
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid "A day is the trading day, from 17:00 to 17:00 in New York."
 msgstr ""
 
@@ -2822,6 +2826,10 @@ msgstr ""
 msgid "Can't trade this market here"
 msgstr ""
 
+#: src/model/portfolio/mod.rs
+msgid "Canadian Dollar"
+msgstr ""
+
 #: src/pine_studio/profiler/ui.rs
 #: src/pine_studio/sheets.rs
 #: src/ui/alert/editor.rs
@@ -3991,6 +3999,11 @@ msgstr ""
 
 #: src/model/editor_theme/typography.rs
 #: src/ui/drawing/layer/menu.rs
+msgid "Compact"
+msgstr ""
+
+#: src/ui/pine/settings_popover.rs
+msgctxt "script inputs"
 msgid "Compact"
 msgstr ""
 
@@ -19529,6 +19542,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Top-left corner"
+msgstr ""
+
+#: src/model/session_stats/mod.rs
+msgid "Toronto regular hours"
 msgstr ""
 
 #: src/model/forecast/style.rs

@@ -528,6 +528,7 @@ fn a_yahoo_future_or_currency_pair_keeps_trading_days_where_its_stocks_keep_the_
         ("GC=F", MarketHours::TradingDay),
         ("EURUSD=X", MarketHours::TradingDay),
         ("DCAM.PA", MarketHours::ExchangeDays),
+        ("RY.TO", MarketHours::TorontoStock),
         ("CHDVD.SW", MarketHours::ExchangeDays),
     ] {
         assert_eq!(

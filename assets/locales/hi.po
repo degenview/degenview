@@ -312,6 +312,10 @@ msgid "A day is the regular session in New York."
 msgstr "एक दिन यानी न्यूयॉर्क का नियमित सेशन।"
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid "A day is the regular session in Toronto."
+msgstr "एक दिन यानी टोरंटो का नियमित सेशन।"
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid "A day is the trading day, from 17:00 to 17:00 in New York."
 msgstr "एक दिन यानी ट्रेडिंग दिन, न्यूयॉर्क में 17:00 से 17:00 तक।"
 
@@ -2617,6 +2621,10 @@ msgstr "ऋणात्मक नहीं हो सकता।"
 msgid "Can't trade this market here"
 msgstr "यह मार्केट यहाँ ट्रेड नहीं हो सकता"
 
+#: src/model/portfolio/mod.rs
+msgid "Canadian Dollar"
+msgstr "कनाडाई डॉलर"
+
 #: src/pine_studio/profiler/ui.rs src/pine_studio/sheets.rs
 #: src/ui/alert/editor.rs src/ui/alert/pine_editor.rs src/ui/broker/panel.rs
 #: src/ui/chart/settings/compare.rs src/ui/chart/settings/templates/mod.rs
@@ -3691,6 +3699,11 @@ msgid "Community scripts"
 msgstr "कम्युनिटी स्क्रिप्ट"
 
 #: src/model/editor_theme/typography.rs src/ui/drawing/layer/menu.rs
+msgid "Compact"
+msgstr "कॉम्पैक्ट"
+
+#: src/ui/pine/settings_popover.rs
+msgctxt "script inputs"
 msgid "Compact"
 msgstr "कॉम्पैक्ट"
 
@@ -18461,6 +18474,10 @@ msgstr "US इंडेक्स"
 #: src/model/session_stats/mod.rs
 msgid "US regular hours"
 msgstr "US के नियमित घंटे"
+
+#: src/model/session_stats/mod.rs
+msgid "Toronto regular hours"
+msgstr "टोरंटो के नियमित घंटे"
 
 #: src/ui/setup/words.rs
 msgid "US stock data comes from Alpaca, which asks every app for an API key. A free account is enough. Without one, stock charts use Yahoo Finance."

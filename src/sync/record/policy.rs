@@ -408,6 +408,8 @@ mod tests {
             "graphics.prefs",
             // The last window's frame names this Mac's displays.
             "window.frame",
+            // How dense the script inputs read depends on this computer's screen.
+            "scriptSettings.compact",
         ] {
             assert_eq!(setting_policy(key), SettingPolicy::Local, "{key}");
         }
