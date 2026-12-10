@@ -1,9 +1,11 @@
 //! A macOS-style popover: a rounded panel with a pointed edge aimed at the control that opened
 //! it. It sits below its anchor (above, when there is no room), keeps inside the window and
 //! dismisses on Esc or a press anywhere outside it. One too tall for either side slides over its
-//! anchor to the window's edge and drops the point.
+//! anchor to the window's edge and drops the point. It never covers the window's tab strip, which
+//! holds the window buttons.
 
 use crate::ui::kit;
+use crate::ui::window::tab_bar;
 use eframe::egui::{
     self, Align2, Area, Color32, Context, Frame, Id, Margin, Order, Pos2, Rect, Shadow, Shape,
     Stroke, Ui, pos2, vec2,
@@ -16,9 +18,16 @@ const ARROW_HEIGHT: f32 = 9.0;
 const GAP: f32 = 2.0;
 /// What the panel keeps clear of the window's edge.
 const EDGE: f32 = 8.0;
+/// What it keeps clear at the top: the tab strip, which is the title bar, and the same margin.
+const TOP: f32 = tab_bar::HEIGHT + EDGE;
 /// How near the arrow may come to the panel's rounded corner.
 const CORNER_CLEARANCE: f32 = 22.0;
 const RADIUS: f32 = 12.0;
+
+/// The tallest a popover can be in a window this tall, pointed edge not counted.
+pub fn max_height(window_height: f32) -> f32 {
+    window_height - TOP - EDGE
+}
 
 /// Where the panel sits against its anchor.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -171,7 +180,7 @@ fn panel(
         Side::Below => (Align2::LEFT_TOP, anchor.bottom() + GAP),
         Side::Above => (Align2::LEFT_BOTTOM, anchor.top() - GAP),
         Side::WindowBottom => (Align2::LEFT_BOTTOM, window.bottom() - EDGE),
-        Side::WindowTop => (Align2::LEFT_TOP, window.top() + EDGE),
+        Side::WindowTop => (Align2::LEFT_TOP, window.top() + TOP),
     };
     let arrow_x = anchor
         .center()
@@ -225,7 +234,7 @@ fn panel(
 /// the roomier side.
 fn side_for(window: Rect, anchor: Rect, needed: f32) -> Side {
     let below = window.bottom() - EDGE - anchor.bottom();
-    let above = anchor.top() - (window.top() + EDGE);
+    let above = anchor.top() - (window.top() + TOP);
     if below >= needed {
         Side::Below
     } else if above >= needed {

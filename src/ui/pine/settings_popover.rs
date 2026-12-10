@@ -22,17 +22,16 @@ use std::collections::HashMap;
 const WIDTH: f32 = 480.0;
 const PADDING: i8 = 16;
 const MIN_PAGE_HEIGHT: f32 = 160.0;
-/// What the popover and the window's margins spend on everything but the page: title, footer and
-/// padding.
-const CHROME_HEIGHT: f32 = 120.0;
+/// What the popover spends on everything but the page: title, footer and padding.
+const CHROME_HEIGHT: f32 = 104.0;
 /// What the page switcher adds to that.
 const SWITCHER_HEIGHT: f32 = 46.0;
 
-/// The scrolling page takes all the height the window has, so a script with many inputs scrolls as
+/// The scrolling page takes all the height a popover can have, so a script with many inputs scrolls as
 /// little as possible.
 fn page_height(window_height: f32, switcher: bool) -> f32 {
     let chrome = CHROME_HEIGHT + if switcher { SWITCHER_HEIGHT } else { 0.0 };
-    (window_height - chrome).max(MIN_PAGE_HEIGHT)
+    (popover::max_height(window_height) - chrome).max(MIN_PAGE_HEIGHT)
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -506,8 +505,13 @@ mod tests {
             let panel = ctx
                 .memory(|memory| memory.area_rect(id))
                 .expect("the popover");
-            assert!(panel.height() > height - 40.0, "{panel:?}");
+            assert!(panel.height() > height - 80.0, "{panel:?}");
             assert!(window.contains_rect(panel), "{panel:?}");
+            // Clear of the tab strip and its window buttons.
+            assert!(
+                panel.top() >= crate::ui::window::tab_bar::HEIGHT,
+                "{panel:?}"
+            );
         }
     }
 
