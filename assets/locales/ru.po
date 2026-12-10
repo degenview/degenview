@@ -24869,26 +24869,26 @@ msgstr "Поиск рынков, чтение котировок и данных
 msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
 msgstr "Искать символы у поставщиков данных, читать последнюю цену, изменение за 24 часа и объём рынка, а также данные компании американской акции: отчётность, финансовые результаты, дивиденды и документы SEC."
 
-#: src/ui/chart/symbol_picker/lookup.rs
+#: src/model/labels.rs
 msgid "A formula can hold at most {count} market."
 msgid_plural "A formula can hold at most {count} markets."
 msgstr[0] "В формуле может быть не более {count} рынка."
 msgstr[1] "В формуле может быть не более {count} рынков."
 msgstr[2] "В формуле может быть не более {count} рынков."
 
-#: src/ui/chart/symbol_picker/lookup.rs
+#: src/model/labels.rs
 msgid "A formula can't hold another formula."
 msgstr "Формула не может содержать другую формулу."
 
-#: src/ui/chart/symbol_picker/lookup.rs
+#: src/model/labels.rs
 msgid "A formula needs at least one market."
 msgstr "В формуле должен быть хотя бы один рынок."
 
-#: src/ui/chart/symbol_picker/lookup.rs
+#: src/model/labels.rs
 msgid "This formula is too long."
 msgstr "Эта формула слишком длинная."
 
-#: src/ui/chart/symbol_picker/lookup.rs
+#: src/model/labels.rs
 msgid "Check the formula at “{text}”."
 msgstr "Проверьте формулу в месте «{text}»."
 
@@ -24900,10 +24900,6 @@ msgstr "Формула"
 msgid "Formulas have no tradable price, so paper trading skips them."
 msgstr "У формул нет торгуемой цены, поэтому демо-торговля их пропускает."
 
-#: src/model/watchlist/text.rs
-msgid "Not a formula like BINANCE:BTCUSDT/BINANCE:ETHUSDT"
-msgstr "Это не формула вида BINANCE:BTCUSDT/BINANCE:ETHUSDT"
-
 #: src/ui/chart/symbol_picker/results.rs
 msgid "Not a formula yet"
 msgstr "Это ещё не формула"
@@ -24912,14 +24908,22 @@ msgstr "Это ещё не формула"
 msgid "Spread"
 msgstr "Спред"
 
-#: src/ui/chart/symbol_picker/lookup.rs
+#: src/model/labels.rs
 msgid "The formula is not finished."
 msgstr "Формула не закончена."
 
-#: src/ui/chart/symbol_picker/lookup.rs
+#: src/model/labels.rs
 msgid "{prefix} isn't supported."
 msgstr "{prefix} не поддерживается."
 
-#: src/ui/chart/symbol_picker/lookup.rs
+#: src/model/labels.rs
 msgid "{venue} has no candles to calculate with."
 msgstr "У {venue} нет свечей для расчёта."
+
+#: src/model/labels.rs
+msgid "An alert level must be above zero."
+msgstr "Уровень оповещения должен быть больше нуля."
+
+#: src/model/alert/draft/mod.rs
+msgid "A percentage alert needs a price above zero."
+msgstr "Процентному оповещению нужна цена больше нуля."

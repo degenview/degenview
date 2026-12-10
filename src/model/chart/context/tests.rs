@@ -215,6 +215,19 @@ fn a_missing_price_disables_what_needs_one() {
 }
 
 #[test]
+fn no_alert_is_offered_at_or_under_zero() {
+    for price in [0.0, -56_009.5] {
+        let menu = menu(&context(Some(price)), &facts());
+        assert_eq!(
+            find(&menu, &Command::AddAlert).unwrap().disabled,
+            Some("An alert level must be above zero."),
+            "{price}"
+        );
+        assert!(find(&menu, &Command::CopyPrice).unwrap().is_enabled());
+    }
+}
+
+#[test]
 fn a_non_finite_price_is_not_a_price() {
     let menu = menu(&context(Some(f64::NAN)), &facts());
     assert!(!find(&menu, &Command::CopyPrice).unwrap().is_enabled());

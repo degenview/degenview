@@ -8,6 +8,7 @@ use crate::model::alert::message::AlertMessageContext;
 use crate::model::alert::{
     AlertAsset, AlertCondition, AlertFrequency, AlertState, FxRates, PriceAlert, PriceUnit,
 };
+use crate::model::labels;
 use crate::model::watchlist::quote::{Freshness, WatchlistQuote};
 use crate::model::webhook::EndpointId;
 
@@ -183,7 +184,8 @@ impl PriceAlertDraft {
     pub fn set_current_price(&mut self, price: Option<f64>) {
         if let Some(price) = price {
             self.current_price = Some(price);
-            if self.reference.is_none() {
+            // A percentage of nothing, or of less, is no distance.
+            if self.reference.is_none() && price > 0.0 {
                 self.reference = Some(price);
             }
         }
@@ -229,13 +231,14 @@ impl PriceAlertDraft {
         };
         [1, 2, 5, 10]
             .into_iter()
-            .map(|step| {
+            .filter_map(|step| {
                 let percent = step * sign;
                 let level = price * (1.0 + f64::from(percent) / 100.0);
-                TargetOffset {
+                // Only levels an alert can have.
+                (level > 0.0).then(|| TargetOffset {
                     percent,
                     target_text: self.unit.plain_price_text(&self.asset, level),
-                }
+                })
             })
             .collect()
     }
@@ -297,6 +300,24 @@ impl PriceAlertDraft {
 
     pub fn can_save(&self) -> bool {
         self.condition().is_some()
+    }
+
+    /// Why the sheet cannot be saved yet.
+    pub fn missing(&self) -> &'static str {
+        match self.direction {
+            Direction::Above | Direction::Below => {
+                let typed = self.target.trim().parse::<f64>();
+                if typed.is_ok_and(|level| level <= 0.0) {
+                    return labels::alert_level_above_zero();
+                }
+            }
+            Direction::Rises | Direction::Falls => {
+                if self.current_price.is_some_and(|price| price <= 0.0) {
+                    return tr!("A percentage alert needs a price above zero.");
+                }
+            }
+        }
+        tr!("Set a level to create the alert.")
     }
 
     /// "BTC crosses above $70,000.00 · once", shown beside the Save button.
@@ -400,9 +421,11 @@ pub fn converted_price(
     rates: &FxRates,
 ) -> Option<f64> {
     let quote = quote.filter(|quote| quote.freshness == Freshness::Live)?;
+    // A spread's value may be zero or less; elsewhere such a number is no price.
+    let below_zero = asset.source().takes_values_below_zero();
     let price = quote
         .last
-        .filter(|price| price.is_finite() && *price > 0.0)?;
+        .filter(|price| price.is_finite() && (*price > 0.0 || below_zero))?;
     Some(price * unit.rate(asset, rates)?)
 }
 

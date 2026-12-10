@@ -15,11 +15,12 @@
 //! provider for are reported as skipped, never guessed at.
 
 use crate::i18n::{tr, tr_n};
+use crate::model::labels;
 use crate::model::watchlist::{
     MAX_NAME_CHARS, Watchlist, WatchlistEntry, WatchlistError, WatchlistInstrument,
     WatchlistSection,
 };
-use degenview_market_core::market::formula::{self, Formula};
+use degenview_market_core::market::formula::{self, Formula, FormulaError};
 use degenview_market_core::market::grammar::perpetual::split_market;
 use degenview_market_core::market::venue::{self, VenueQuery};
 use degenview_market_core::market::{contract, crypto_cap, index};
@@ -224,11 +225,15 @@ pub fn market_item(source: DataSource, symbol: &str) -> Result<WatchlistInstrume
     // A formula names a venue before each market, and its parser says what it may hold. A bare
     // share in one is Yahoo's, which needs no key.
     if source == DataSource::Formula {
-        return formula::parse(symbol, DataSource::Yahoo)
-            .ok()
-            .filter(Formula::is_arithmetic)
-            .map(|formula| formula_item(&formula))
-            .ok_or_else(|| "Not a formula like BINANCE:BTCUSDT/BINANCE:ETHUSDT".to_owned());
+        return match formula::parse(symbol, DataSource::Yahoo) {
+            Ok(formula) if formula.is_arithmetic() => Ok(formula_item(&formula)),
+            // One market alone is not written wrong, and neither is a stray symbol explained
+            // by where it stands.
+            Ok(_) | Err(FormulaError::Syntax { .. }) => {
+                Err("Not a formula like BINANCE:BTCUSDT/BINANCE:ETHUSDT".to_owned())
+            }
+            Err(error) => Err(labels::formula_problem(symbol, &error)),
+        };
     }
     // A colon separates a venue from a symbol, except in a Hyperliquid name (`xyz:SP500`).
     let colon_is_a_name = source == DataSource::Hyperliquid;
@@ -445,7 +450,7 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
         DataSource::CoinMarketCap => Err("CoinMarketCap index charts aren't markets".to_owned()),
         DataSource::Formula => formula::parse(&rest, us_stocks)
             .map(|formula| formula_item(&formula))
-            .map_err(|_| tr!("Not a formula like BINANCE:BTCUSDT/BINANCE:ETHUSDT").to_owned()),
+            .map_err(|error| labels::formula_problem(&rest, &error)),
     }
 }
 

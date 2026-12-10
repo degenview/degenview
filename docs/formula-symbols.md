@@ -80,7 +80,8 @@ account cannot show and this does not do: intraday highs and lows can differ fro
 - The watchlist price is the newest joined daily close against the one before it, for a coin too.
 - No tradable price: paper trading takes no formula. No currency is written beside its values.
 - A value of zero or less is a real value (`DataSource::takes_values_below_zero`): a row shows how
-  far it moved and no percentage. Price alerts still take levels above zero only, as everywhere.
+  far it moved and no percentage. Price alerts still take levels above zero only, as everywhere: the
+  sheet shows the value, and the chart's menu says why it offers none at or under zero.
 
 ## Not done
 

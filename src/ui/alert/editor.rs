@@ -593,7 +593,7 @@ fn footer(
         let summary = state
             .draft
             .summary()
-            .unwrap_or_else(|| tr!("Set a level to create the alert.").to_owned());
+            .unwrap_or_else(|| state.draft.missing().to_owned());
         let width = ui.available_width() - 76.0 - 120.0 - 24.0;
         ui.allocate_ui_with_layout(
             Vec2::new(width, 30.0),

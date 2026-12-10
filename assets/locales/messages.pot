@@ -379,17 +379,17 @@ msgid ""
 "A few free keys unlock more markets and features. Every step is optional."
 msgstr ""
 
-#: src/ui/chart/symbol_picker/lookup.rs
+#: src/model/labels.rs
 msgid "A formula can hold at most {count} market."
 msgid_plural "A formula can hold at most {count} markets."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/chart/symbol_picker/lookup.rs
+#: src/model/labels.rs
 msgid "A formula can't hold another formula."
 msgstr ""
 
-#: src/ui/chart/symbol_picker/lookup.rs
+#: src/model/labels.rs
 msgid "A formula needs at least one market."
 msgstr ""
 
@@ -3346,7 +3346,7 @@ msgstr ""
 msgid "Check Again"
 msgstr ""
 
-#: src/ui/chart/symbol_picker/lookup.rs
+#: src/model/labels.rs
 msgid "Check the formula at “{text}”."
 msgstr ""
 
@@ -11631,10 +11631,6 @@ msgstr ""
 msgid "Not Now"
 msgstr ""
 
-#: src/model/watchlist/text.rs
-msgid "Not a formula like BINANCE:BTCUSDT/BINANCE:ETHUSDT"
-msgstr ""
-
 #: src/ui/chart/symbol_picker/results.rs
 msgid "Not a formula yet"
 msgstr ""
@@ -18166,7 +18162,7 @@ msgstr ""
 msgid "The first bar shown reads 100; the rest are 100 plus their change."
 msgstr ""
 
-#: src/ui/chart/symbol_picker/lookup.rs
+#: src/model/labels.rs
 msgid "The formula is not finished."
 msgstr ""
 
@@ -19057,7 +19053,7 @@ msgstr ""
 msgid "This folder doesn’t hold TradingView’s data."
 msgstr ""
 
-#: src/ui/chart/symbol_picker/lookup.rs
+#: src/model/labels.rs
 msgid "This formula is too long."
 msgstr ""
 
@@ -23391,7 +23387,7 @@ msgstr ""
 msgid "{prefix} isn't supported · matches from other venues"
 msgstr ""
 
-#: src/ui/chart/symbol_picker/lookup.rs
+#: src/model/labels.rs
 msgid "{prefix} isn't supported."
 msgstr ""
 
@@ -23884,7 +23880,7 @@ msgstr ""
 msgid "{venue} does not list this market."
 msgstr ""
 
-#: src/ui/chart/symbol_picker/lookup.rs
+#: src/model/labels.rs
 msgid "{venue} has no candles to calculate with."
 msgstr ""
 
@@ -24853,4 +24849,12 @@ msgstr ""
 #: src/ui/window/chrome.rs
 msgctxt "window button"
 msgid "Minimize"
+msgstr ""
+
+#: src/model/labels.rs
+msgid "An alert level must be above zero."
+msgstr ""
+
+#: src/model/alert/draft/mod.rs
+msgid "A percentage alert needs a price above zero."
 msgstr ""

@@ -13,7 +13,7 @@
 //! market the list holds it alone.
 
 use super::search::{PREDICTION_PROVIDERS, PROVIDERS, Scope};
-use crate::i18n::{tr, tr_n};
+use crate::model::labels;
 use degenview_market::venue::search::SearchResult;
 use degenview_market_core::DataSource;
 use degenview_market_core::market::formula::{self, Formula, FormulaError};
@@ -101,29 +101,7 @@ impl Lookup {
     /// Why the formula in the box cannot be read.
     pub fn formula_error(&self) -> Option<String> {
         let error = self.formula.as_ref()?.as_ref().err()?;
-        Some(match error {
-            FormulaError::Syntax { at } => match self.query.trim().get(*at..) {
-                Some(rest) if !rest.is_empty() => {
-                    tr!("Check the formula at “{text}”.", text = rest)
-                }
-                _ => tr!("The formula is not finished.").to_owned(),
-            },
-            FormulaError::UnknownVenue(prefix) => {
-                tr!("{prefix} isn't supported.", prefix = prefix)
-            }
-            FormulaError::NoCandles(source) => tr!(
-                "{venue} has no candles to calculate with.",
-                venue = short_name(*source)
-            ),
-            FormulaError::Nested => tr!("A formula can't hold another formula.").to_owned(),
-            FormulaError::NoSymbol => tr!("A formula needs at least one market.").to_owned(),
-            FormulaError::TooLong => tr!("This formula is too long.").to_owned(),
-            FormulaError::TooManySymbols => tr_n!(
-                formula::MAX_SYMBOLS,
-                "A formula can hold at most {count} market.",
-                "A formula can hold at most {count} markets."
-            ),
-        })
+        Some(labels::formula_problem(self.query.trim(), error))
     }
 
     /// What `source` is asked: the symbol, but for Hyperliquid the whole text when its prefix

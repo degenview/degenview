@@ -287,3 +287,39 @@ fn directions_describe_themselves() {
     assert_eq!(Direction::Below.title(), "Below");
     assert!(Direction::Falls.blurb().contains("drops by a percentage"));
 }
+
+/// A spread's chart reaches zero and under: the sheet reads its price, and offers no alert there.
+#[test]
+fn a_spread_below_zero_has_a_price_and_takes_levels_above_zero() {
+    let spread = AlertAsset::new(
+        InstrumentId::new(DataSource::Formula, "BINANCE:ETHUSDT-BINANCE:BTCUSDT"),
+        "ETHUSDT-BTCUSDT",
+        "ETHUSDT-BTCUSDT",
+    );
+    let quote = live(-46_000.0);
+    let rates = HashMap::new();
+    let price = converted_price(Some(&quote), &spread, PriceUnit::Quote, &rates);
+    assert_eq!(price, Some(-46_000.0));
+    assert_eq!(
+        converted_price(Some(&quote), &asset(), PriceUnit::Quote, &rates),
+        None
+    );
+
+    let mut state = PriceAlertDraft::new(spread, None);
+    state.set_current_price(price);
+    assert!(state.offset_options().is_empty());
+    assert_eq!(state.missing(), "Set a level to create the alert.");
+    state.target = "-50000".into();
+    assert!(!state.can_save());
+    assert_eq!(state.missing(), "An alert level must be above zero.");
+    state.target = "100".into();
+    assert!(state.can_save());
+    state.direction = Direction::Rises;
+    state.percent = "5".into();
+    assert_eq!(state.reference(), None);
+    assert!(!state.can_save());
+    assert_eq!(
+        state.missing(),
+        "A percentage alert needs a price above zero."
+    );
+}
