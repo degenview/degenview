@@ -16,21 +16,23 @@ use crate::ui::icons::Icon;
 use crate::ui::kit::popover;
 use crate::ui::kit::{self, SEMIBOLD};
 use crate::ui::theme;
-use eframe::egui::{Align, Context, Id, Layout, Rect, ScrollArea, Ui};
+use eframe::egui::{Align, Context, Id, Label, Layout, Rect, ScrollArea, Ui};
 use std::collections::HashMap;
 
 const WIDTH: f32 = 480.0;
 const PADDING: i8 = 16;
-/// The scrolling page grows with the window, so a script with many inputs scrolls as little as
-/// possible.
-const MAX_PAGE_HEIGHT: f32 = 720.0;
 const MIN_PAGE_HEIGHT: f32 = 160.0;
-/// What the popover and the window around it spend on everything but the page: title, page
-/// switcher, footer, padding, pointed edge and margins.
-const CHROME_HEIGHT: f32 = 200.0;
+/// What the popover and the window's margins spend on everything but the page: title, footer and
+/// padding.
+const CHROME_HEIGHT: f32 = 120.0;
+/// What the page switcher adds to that.
+const SWITCHER_HEIGHT: f32 = 46.0;
 
-fn page_height(window_height: f32) -> f32 {
-    (window_height - CHROME_HEIGHT).clamp(MIN_PAGE_HEIGHT, MAX_PAGE_HEIGHT)
+/// The scrolling page takes all the height the window has, so a script with many inputs scrolls as
+/// little as possible.
+fn page_height(window_height: f32, switcher: bool) -> f32 {
+    let chrome = CHROME_HEIGHT + if switcher { SWITCHER_HEIGHT } else { 0.0 };
+    (window_height - chrome).max(MIN_PAGE_HEIGHT)
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -126,20 +128,25 @@ impl PineSettingsPopover {
         let id = Id::unique(("pine-settings-popover", self.chart_id, self.instance_id));
         let mut outcome = Outcome::Open;
         let content_width = WIDTH - 2.0 * f32::from(PADDING) - 2.0;
-        let page_height = page_height(ctx.content_rect().height());
+        let switcher = self.has_inputs() && self.has_style();
+        let page_height = page_height(ctx.content_rect().height(), switcher);
         let dismissed = popover::show(ctx, id, self.anchor, WIDTH, PADDING, true, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
-            ui.label(kit::text(
-                &self.title,
-                kit::size::BODY + 1.0,
-                SEMIBOLD,
-                theme::text_primary(),
-            ));
+            // One line: a wrapped title would push the footer out of a full-height popover.
+            ui.add(
+                Label::new(kit::text(
+                    &self.title,
+                    kit::size::BODY + 1.0,
+                    SEMIBOLD,
+                    theme::text_primary(),
+                ))
+                .truncate(),
+            );
             ui.add_space(12.0);
             // Only a script with both kinds of setting gets the page switcher; one with a single
             // kind opens straight on it.
             self.page = self.visible_page();
-            if self.has_inputs() && self.has_style() {
+            if switcher {
                 // The app's icon tab bar: a tall track with a raised plate under the page in view,
                 // and how many settings each page holds.
                 kit::tab_bar(
@@ -470,34 +477,38 @@ mod tests {
         assert_eq!(popover.applied_style().len(), 2);
     }
 
-    /// Many inputs, a legend chip half way down the window: the popover takes the window's height
-    /// instead of one side of the chip, and stays inside it.
+    /// Many inputs, a legend chip half way down the window: the popover takes the window's whole
+    /// height instead of one side of the chip, and stays inside it, with and without the page
+    /// switcher.
     #[test]
     fn a_long_list_of_inputs_takes_the_windows_height() {
         let inputs: String = (0..40)
             .map(|n| format!("i{n} = input.int({n}, \"Input {n}\")\n"))
             .collect();
-        let source = format!("//@version=6\nindicator(\"X\")\n{inputs}plot(close)");
-        let anchor = Rect::from_min_size(pos2(300.0, 450.0), vec2(80.0, 20.0));
-        let mut popover = PineSettingsPopover::open(1, &instance(&source), Vec::new(), anchor);
-        let window = Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 900.0));
-        let ctx = Context::default();
-        for _ in 0..4 {
-            let raw = egui::RawInput {
-                screen_rect: Some(window),
-                ..Default::default()
-            };
-            let mut output = ctx.run_ui(raw, |ui| {
-                popover.show(ui.ctx());
-            });
-            output.textures_delta.clear();
-        }
+        let title = "A very long indicator name ".repeat(6);
+        let source = format!("//@version=6\nindicator(\"{title}\")\n{inputs}plot(close)");
         let id = Id::unique(("pine-settings-popover", 1_u64, 1_u64));
-        let panel = ctx
-            .memory(|memory| memory.area_rect(id))
-            .expect("the popover");
-        assert!(panel.height() > 800.0, "{panel:?}");
-        assert!(window.contains_rect(panel), "{panel:?}");
+        for (height, rows) in [(900.0, Vec::new()), (1400.0, vec![row()])] {
+            let anchor = Rect::from_min_size(pos2(300.0, height / 2.0), vec2(80.0, 20.0));
+            let mut popover = PineSettingsPopover::open(1, &instance(&source), rows, anchor);
+            let window = Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, height));
+            let ctx = Context::default();
+            for _ in 0..4 {
+                let raw = egui::RawInput {
+                    screen_rect: Some(window),
+                    ..Default::default()
+                };
+                let mut output = ctx.run_ui(raw, |ui| {
+                    popover.show(ui.ctx());
+                });
+                output.textures_delta.clear();
+            }
+            let panel = ctx
+                .memory(|memory| memory.area_rect(id))
+                .expect("the popover");
+            assert!(panel.height() > height - 40.0, "{panel:?}");
+            assert!(window.contains_rect(panel), "{panel:?}");
+        }
     }
 
     /// The popover as pictures. Run by hand with `DEGENVIEW_GALLERY_DIR` set.
