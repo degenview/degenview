@@ -19,10 +19,19 @@ use crate::ui::theme;
 use eframe::egui::{Align, Context, Id, Layout, Rect, ScrollArea, Ui};
 use std::collections::HashMap;
 
-const WIDTH: f32 = 440.0;
+const WIDTH: f32 = 480.0;
 const PADDING: i8 = 16;
-/// Swift's `ScrollView.frame(maxHeight:)`.
-const MAX_PAGE_HEIGHT: f32 = 320.0;
+/// The scrolling page grows with the window, so a script with many inputs scrolls as little as
+/// possible.
+const MAX_PAGE_HEIGHT: f32 = 720.0;
+const MIN_PAGE_HEIGHT: f32 = 160.0;
+/// What the popover and the window around it spend on everything but the page: title, page
+/// switcher, footer, padding, pointed edge and margins.
+const CHROME_HEIGHT: f32 = 200.0;
+
+fn page_height(window_height: f32) -> f32 {
+    (window_height - CHROME_HEIGHT).clamp(MIN_PAGE_HEIGHT, MAX_PAGE_HEIGHT)
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Page {
@@ -117,6 +126,7 @@ impl PineSettingsPopover {
         let id = Id::unique(("pine-settings-popover", self.chart_id, self.instance_id));
         let mut outcome = Outcome::Open;
         let content_width = WIDTH - 2.0 * f32::from(PADDING) - 2.0;
+        let page_height = page_height(ctx.content_rect().height());
         let dismissed = popover::show(ctx, id, self.anchor, WIDTH, PADDING, true, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             ui.label(kit::text(
@@ -155,7 +165,9 @@ impl PineSettingsPopover {
             }
             ScrollArea::vertical()
                 .id_salt(("pine-settings-page", self.page as u8))
-                .max_height(MAX_PAGE_HEIGHT)
+                .max_height(page_height)
+                // Without this the area's own first guess at its size caps the page.
+                .min_scrolled_height(page_height)
                 .auto_shrink([false, true])
                 .show(ui, |ui| {
                     ui.set_width(content_width);
@@ -458,6 +470,36 @@ mod tests {
         assert_eq!(popover.applied_style().len(), 2);
     }
 
+    /// Many inputs, a legend chip half way down the window: the popover takes the window's height
+    /// instead of one side of the chip, and stays inside it.
+    #[test]
+    fn a_long_list_of_inputs_takes_the_windows_height() {
+        let inputs: String = (0..40)
+            .map(|n| format!("i{n} = input.int({n}, \"Input {n}\")\n"))
+            .collect();
+        let source = format!("//@version=6\nindicator(\"X\")\n{inputs}plot(close)");
+        let anchor = Rect::from_min_size(pos2(300.0, 450.0), vec2(80.0, 20.0));
+        let mut popover = PineSettingsPopover::open(1, &instance(&source), Vec::new(), anchor);
+        let window = Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 900.0));
+        let ctx = Context::default();
+        for _ in 0..4 {
+            let raw = egui::RawInput {
+                screen_rect: Some(window),
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(raw, |ui| {
+                popover.show(ui.ctx());
+            });
+            output.textures_delta.clear();
+        }
+        let id = Id::unique(("pine-settings-popover", 1_u64, 1_u64));
+        let panel = ctx
+            .memory(|memory| memory.area_rect(id))
+            .expect("the popover");
+        assert!(panel.height() > 800.0, "{panel:?}");
+        assert!(window.contains_rect(panel), "{panel:?}");
+    }
+
     /// The popover as pictures. Run by hand with `DEGENVIEW_GALLERY_DIR` set.
     #[test]
     #[ignore = "writes images for a person to look at"]
@@ -475,6 +517,22 @@ mod tests {
                 PineSettingsPopover::open(1, &instance(source), vec![row()], anchor());
             popover.page = page;
             let mut screen = Screen::new(vec2(560.0, 520.0));
+            let mut last = None;
+            for _ in 0..4 {
+                last = Some(screen.run(Vec::new(), |ui| {
+                    popover.show(ui.ctx());
+                }));
+            }
+            screen.save(name, last.expect("a frame"));
+        }
+        let inputs: String = (0..30)
+            .map(|n| format!("i{n} = input.int({n}, \"Input {n}\")\n"))
+            .collect();
+        let source = format!("//@version=6\nindicator(\"Many inputs\")\n{inputs}plot(close)");
+        for (name, top) in [("popover-long-top", 100.0), ("popover-long-middle", 450.0)] {
+            let anchor = Rect::from_min_size(pos2(300.0, top), vec2(80.0, 20.0));
+            let mut popover = PineSettingsPopover::open(1, &instance(&source), vec![row()], anchor);
+            let mut screen = Screen::new(vec2(900.0, 900.0));
             let mut last = None;
             for _ in 0..4 {
                 last = Some(screen.run(Vec::new(), |ui| {

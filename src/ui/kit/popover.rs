@@ -1,6 +1,7 @@
 //! A macOS-style popover: a rounded panel with a pointed edge aimed at the control that opened
 //! it. It sits below its anchor (above, when there is no room), keeps inside the window and
-//! dismisses on Esc or a press anywhere outside it.
+//! dismisses on Esc or a press anywhere outside it. One too tall for either side slides over its
+//! anchor to the window's edge and drops the point.
 
 use crate::ui::kit;
 use eframe::egui::{
@@ -19,11 +20,25 @@ const EDGE: f32 = 8.0;
 const CORNER_CLEARANCE: f32 = 22.0;
 const RADIUS: f32 = 12.0;
 
-/// Which side of the anchor the panel sits on.
+/// Where the panel sits against its anchor.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Side {
     Below,
     Above,
+    /// Fits neither side, with more room below: its bottom on the window's.
+    WindowBottom,
+    /// Fits neither side, with more room above: its top on the window's.
+    WindowTop,
+}
+
+impl Side {
+    /// How much of the panel's height the pointed edge takes; none where it slid over its anchor.
+    fn arrow_height(self) -> f32 {
+        match self {
+            Self::Below | Self::Above => ARROW_HEIGHT,
+            Self::WindowBottom | Self::WindowTop => 0.0,
+        }
+    }
 }
 
 /// Where the panel sits along its anchor.
@@ -150,10 +165,13 @@ fn panel(
         .data(|data| data.get_temp::<f32>(id.with("height")))
         .unwrap_or(320.0);
     let side = side_for(window, anchor, last_height + ARROW_HEIGHT + GAP);
+    let arrow = side.arrow_height();
     let left = panel_left(window, anchor, width, placement);
     let (pivot, y) = match side {
         Side::Below => (Align2::LEFT_TOP, anchor.bottom() + GAP),
         Side::Above => (Align2::LEFT_BOTTOM, anchor.top() - GAP),
+        Side::WindowBottom => (Align2::LEFT_BOTTOM, window.bottom() - EDGE),
+        Side::WindowTop => (Align2::LEFT_TOP, window.top() + EDGE),
     };
     let arrow_x = anchor
         .center()
@@ -173,7 +191,7 @@ fn panel(
             ui.set_width(width);
             ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
             if side == Side::Below {
-                ui.add_space(ARROW_HEIGHT);
+                ui.add_space(arrow);
             }
             let panel = Frame::new()
                 .fill(fill)
@@ -191,27 +209,31 @@ fn panel(
                     body(ui);
                 });
             if side == Side::Above {
-                ui.add_space(ARROW_HEIGHT);
+                ui.add_space(arrow);
             }
             paint_arrow(ui, panel.response.rect, side, arrow_x, fill, border);
         });
 
     let rect = output.response.rect;
     ctx.data_mut(|data| {
-        data.insert_temp(id.with("height"), rect.height() - ARROW_HEIGHT);
+        data.insert_temp(id.with("height"), rect.height() - arrow);
     });
     rect
 }
 
-/// Below the anchor when the panel fits there, else above it — whichever has more room if it
-/// fits neither.
+/// Below the anchor when the panel fits there, else above it, else against the window's edge on
+/// the roomier side.
 fn side_for(window: Rect, anchor: Rect, needed: f32) -> Side {
     let below = window.bottom() - EDGE - anchor.bottom();
     let above = anchor.top() - (window.top() + EDGE);
-    if below >= needed || below >= above {
+    if below >= needed {
         Side::Below
-    } else {
+    } else if above >= needed {
         Side::Above
+    } else if below >= above {
+        Side::WindowBottom
+    } else {
+        Side::WindowTop
     }
 }
 
@@ -231,6 +253,7 @@ fn paint_arrow(ui: &Ui, panel: Rect, side: Side, x: f32, fill: Color32, border: 
     let (base_y, tip_y) = match side {
         Side::Below => (panel.top(), panel.top() - ARROW_HEIGHT),
         Side::Above => (panel.bottom(), panel.bottom() + ARROW_HEIGHT),
+        Side::WindowBottom | Side::WindowTop => return,
     };
     let half = ARROW_WIDTH / 2.0;
     let left: Pos2 = pos2(x - half, base_y);
@@ -285,8 +308,9 @@ mod tests {
         let low = Rect::from_min_size(pos2(400.0, 640.0), vec2(80.0, 20.0));
         assert_eq!(side_for(window(), high, 400.0), Side::Below);
         assert_eq!(side_for(window(), low, 400.0), Side::Above);
-        // Too tall for either side: the roomier one wins.
-        assert_eq!(side_for(window(), high, 900.0), Side::Below);
+        // Too tall for either side: against the window's edge on the roomier one.
+        assert_eq!(side_for(window(), high, 900.0), Side::WindowBottom);
+        assert_eq!(side_for(window(), low, 900.0), Side::WindowTop);
     }
 
     #[test]
