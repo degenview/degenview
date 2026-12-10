@@ -568,6 +568,151 @@ mod tests {
         assert!(compact < full - 60.0, "{compact} against {full}");
     }
 
+    /// Draws `popover` once in a 1000 by 900 window and returns where its panel is.
+    fn frame_in(
+        ctx: &Context,
+        popover: &mut PineSettingsPopover,
+        events: Vec<egui::Event>,
+    ) -> (Outcome, Rect) {
+        let raw = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 900.0))),
+            events,
+            ..Default::default()
+        };
+        let mut outcome = Outcome::Open;
+        let mut output = ctx.run_ui(raw, |ui| outcome = popover.show(ui.ctx()));
+        output.textures_delta.clear();
+        let id = Id::unique(("pine-settings-popover", 1_u64, 1_u64));
+        let panel = ctx
+            .memory(|memory| memory.area_rect(id))
+            .expect("the popover");
+        (outcome, panel)
+    }
+
+    fn button(pos: egui::Pos2, pressed: bool) -> egui::Event {
+        egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        }
+    }
+
+    /// A page or a density that makes the popover shorter must neither close it nor move the part
+    /// under the pointer.
+    #[test]
+    fn a_click_that_shortens_the_popover_leaves_it_open_and_its_top_in_place() {
+        let inputs: String = (0..40)
+            .map(|n| format!("i{n} = input.int({n}, \"Input {n}\")\n"))
+            .collect();
+        let source = format!("//@version=6\nindicator(\"X\")\n{inputs}plot(close)");
+        for top in [120.0, 450.0, 800.0] {
+            for in_one_frame in [true, false] {
+                let anchor = Rect::from_min_size(pos2(300.0, top), vec2(80.0, 20.0));
+                let mut popover =
+                    PineSettingsPopover::open(1, &instance(&source), vec![row()], anchor);
+                let ctx = Context::default();
+                let mut tall = Rect::NOTHING;
+                for _ in 0..4 {
+                    tall = frame_in(&ctx, &mut popover, Vec::new()).1;
+                }
+                // The Style half of the page switcher.
+                let at = pos2(tall.left() + tall.width() * 0.75, tall.top() + 66.0);
+                frame_in(&ctx, &mut popover, vec![egui::Event::PointerMoved(at)]);
+                let mut seen = Vec::new();
+                if in_one_frame {
+                    seen.push(frame_in(
+                        &ctx,
+                        &mut popover,
+                        vec![button(at, true), button(at, false)],
+                    ));
+                } else {
+                    seen.push(frame_in(&ctx, &mut popover, vec![button(at, true)]));
+                    seen.push(frame_in(&ctx, &mut popover, vec![button(at, false)]));
+                }
+                for _ in 0..4 {
+                    seen.push(frame_in(&ctx, &mut popover, Vec::new()));
+                }
+                let case = format!("anchor {top}, one frame {in_one_frame}: {tall:?} {seen:?}");
+                assert_eq!(popover.page, Page::Style, "{case}");
+                assert!(
+                    seen.iter().all(|(outcome, _)| *outcome == Outcome::Open),
+                    "{case}"
+                );
+                let short = seen.last().expect("frames").1;
+                assert!(short.height() < tall.height(), "{case}");
+                assert!(short.contains(at), "{case}");
+            }
+        }
+    }
+
+    /// The Compact switch sits at the bottom, so turning it on pulls the panel out from under the
+    /// pointer: that click is still one inside the popover.
+    #[test]
+    fn turning_compact_on_does_not_close_the_popover() {
+        let inputs: String = (0..8)
+            .map(|n| format!("i{n} = input.int({n}, \"Input {n}\")\n"))
+            .collect();
+        let source = format!("//@version=6\nindicator(\"X\")\n{inputs}plot(close)");
+        for top in [60.0, 450.0, 820.0] {
+            let anchor = Rect::from_min_size(pos2(300.0, top), vec2(80.0, 20.0));
+            let mut popover = PineSettingsPopover::open(1, &instance(&source), Vec::new(), anchor);
+            let ctx = Context::default();
+            let mut full = Rect::NOTHING;
+            for _ in 0..4 {
+                full = frame_in(&ctx, &mut popover, Vec::new()).1;
+            }
+            let at = pos2(full.left() + 34.0, full.bottom() - 30.0);
+            // The pointed edge takes the bottom of a popover above its anchor.
+            let at = if full.bottom() < anchor.top() {
+                at - vec2(0.0, 9.0)
+            } else {
+                at
+            };
+            frame_in(&ctx, &mut popover, vec![egui::Event::PointerMoved(at)]);
+            let click = vec![button(at, true), button(at, false)];
+            let mut outcomes = vec![frame_in(&ctx, &mut popover, click).0];
+            for _ in 0..3 {
+                outcomes.push(frame_in(&ctx, &mut popover, Vec::new()).0);
+            }
+            assert!(popover.is_compact(), "anchor {top}: {full:?}");
+            assert!(
+                outcomes.iter().all(|outcome| *outcome == Outcome::Open),
+                "anchor {top}: {outcomes:?}"
+            );
+        }
+    }
+
+    /// Above its anchor the popover hangs from its bottom, so a shorter page moves the switcher
+    /// away from the pointer: that click is still one inside the popover.
+    #[test]
+    fn a_shorter_page_does_not_close_a_popover_above_its_anchor() {
+        let inputs: String = (0..8)
+            .map(|n| format!("i{n} = input.int({n}, \"Input {n}\")\n"))
+            .collect();
+        let source = format!("//@version=6\nindicator(\"X\")\n{inputs}plot(close)");
+        let anchor = Rect::from_min_size(pos2(300.0, 850.0), vec2(80.0, 20.0));
+        let mut popover = PineSettingsPopover::open(1, &instance(&source), vec![row()], anchor);
+        let ctx = Context::default();
+        let mut tall = Rect::NOTHING;
+        for _ in 0..4 {
+            tall = frame_in(&ctx, &mut popover, Vec::new()).1;
+        }
+        assert!(tall.bottom() <= anchor.top(), "{tall:?}");
+        let at = pos2(tall.left() + tall.width() * 0.75, tall.top() + 66.0);
+        frame_in(&ctx, &mut popover, vec![egui::Event::PointerMoved(at)]);
+        let click = vec![button(at, true), button(at, false)];
+        let mut outcomes = vec![frame_in(&ctx, &mut popover, click).0];
+        for _ in 0..3 {
+            outcomes.push(frame_in(&ctx, &mut popover, Vec::new()).0);
+        }
+        assert_eq!(popover.page, Page::Style);
+        assert!(
+            outcomes.iter().all(|outcome| *outcome == Outcome::Open),
+            "{outcomes:?}"
+        );
+    }
+
     /// The popover as pictures. Run by hand with `DEGENVIEW_GALLERY_DIR` set.
     #[test]
     #[ignore = "writes images for a person to look at"]
