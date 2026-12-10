@@ -5,7 +5,9 @@ mod alert;
 mod background;
 mod commands;
 mod financials;
+mod input;
 mod mcp;
+mod mobile;
 mod pine;
 mod session;
 mod tabs;
@@ -199,6 +201,16 @@ pub struct DegenViewApp {
     session: SessionState,
     /// Present / backend prefs from Settings ▸ Graphics; applied to the surface each logic frame.
     graphics_prefs: crate::graphics::prefs::GraphicsPrefs,
+    /// Which layout this launch draws, resolved at startup: the phone's one page and three tabs, or
+    /// the desktop's window per tab. A change reaches it at the next start, since the two need
+    /// opposite root viewports.
+    ui_mode: crate::model::ui_mode::UiMode,
+    /// The phone layout's page showing. Kept for the session only: the desktop layout has no use
+    /// for it, and a restart is the one way the layout itself changes.
+    phone_page: mobile::PhonePage,
+    /// Where the phone's Settings sheet was drawn last frame, so a tap can be told to be on it or
+    /// off it. Empty while the sheet is closed.
+    sheet_rect: egui::Rect,
 }
 
 impl DegenViewApp {
@@ -295,6 +307,16 @@ impl DegenViewApp {
             .ok()
             .map(|store| crate::host::settings::graphics::load(&store))
             .unwrap_or_default();
+        // The same reading `run_gui_inner` made before it built the root viewport, taken again so
+        // the app knows which layout it is drawing.
+        let ui_mode = store
+            .lock()
+            .ok()
+            .and_then(|store| {
+                store.setting::<crate::model::ui_mode::UiMode>(crate::model::ui_mode::KEY)
+            })
+            .unwrap_or_default()
+            .resolved();
         let forms = SharedForms::default();
         let settings_host = Arc::new(Mutex::new(SettingsHost::new(
             forms.clone(),
@@ -489,6 +511,9 @@ impl DegenViewApp {
             actions,
             session: SessionState::new(kept),
             graphics_prefs,
+            ui_mode,
+            phone_page: mobile::PhonePage::default(),
+            sheet_rect: egui::Rect::NOTHING,
         }
     }
 }
@@ -503,13 +528,35 @@ impl eframe::App for DegenViewApp {
         }
     }
 
+    /// Tells egui how much of the screen the system's own bars take, which is what
+    /// `Context::content_rect` subtracts from: the phone layout draws inside that, so the status
+    /// bar stays visible and tappable instead of being covered by the app's painting.
+    ///
+    /// Android reports the content rectangle of its window (`AndroidApp::content_rect`); every
+    /// other platform leaves the insets empty, so the desktop's root viewport is unchanged.
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        let _ = ctx;
+        if let Some(insets) = crate::safe_area::insets() {
+            raw_input.safe_area_insets = Some(insets);
+        }
+        // A phone has no physical keys: what the soft keyboard composed is read from the shell and
+        // pushed as the IME events egui's fields take. A desktop adds nothing here.
+        raw_input.events.extend(input::typed_events());
+    }
+
     fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         crate::ui::theme::sync(ctx);
         self.process_commands(ctx);
         crate::graphics::apply_surface(frame, self.graphics_prefs);
-        self.sync_viewports(ctx);
-        self.sync_settings_viewport(ctx);
-        self.sync_alerts_viewport(ctx);
+        // The two layouts ask for opposite windows: the desktop one per tab, the phone's none at
+        // all (its page is the root viewport itself).
+        if self.is_phone() {
+            self.sync_phone_viewports(ctx);
+        } else {
+            self.sync_viewports(ctx);
+            self.sync_settings_viewport(ctx);
+            self.sync_alerts_viewport(ctx);
+        }
         self.financials.sync_viewport(
             ctx,
             self.fundamentals
@@ -559,6 +606,14 @@ impl eframe::App for DegenViewApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.process_commands(&ctx);
+        if self.is_phone() {
+            // The root viewport is the app here, so the page is drawn in it rather than asked for
+            // as a window of its own.
+            self.ui_phone(ui);
+            self.tick_alerts();
+            self.alerts.show_banner(&ctx, now_ms());
+            return;
+        }
         self.sync_viewports(&ctx);
         self.sync_settings_viewport(&ctx);
         self.sync_alerts_viewport(&ctx);

@@ -1,0 +1,166 @@
+name: Android # Builds the phone layout's APK.
+#
+# The app draws two layouts: one native window per tab on a desktop, and one page over three tabs
+# on a phone (src/app/mobile.rs). The second one needs a surface Android owns, which is what
+# `android-game-activity` gives eframe, and an APK around the library cargo produces.
+#
+# Reusable, like flatpak.yml: a release calls it for a tag, and a pull request that touches the
+# Android side calls it so a break shows up before a tag is cut.
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: "Git ref to build; empty builds the ref that triggered the caller"
+        type: string
+        default: ""
+      bundle-prefix:
+        description: "Start of the APK's file name; the CPU label and .apk follow"
+        type: string
+        default: "DegenView-android"
+  pull_request:
+    paths:
+      - "src/app/mobile.rs"
+      - "src/model/ui_mode.rs"
+      - "src/paths.rs"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "android/**"
+      - ".github/workflows/android.yml"
+  # A fork that never opens a pull request still needs a way to see the compiler's answer, and a
+  # branch pushed to it is the only trigger left.
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Keep in step with release.yml and ci.yml.
+  RUST_TOOLCHAIN: "1.100.0"
+  CARGO_TERM_COLOR: always
+  # Android 8.0, the floor `android-activity` documents for the game-activity backend.
+  ANDROID_MIN_SDK: "26"
+  # What the Play Store requires of a new upload, and what the NDK r27 builds against.
+  ANDROID_TARGET_SDK: "35"
+
+concurrency:
+  group: android-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The fast half: does the phone layout still compile for Android at all? No NDK, no APK, no
+  # emulator: `cargo check` for the target catches a missing `cfg`, a wrong feature and a
+  # platform-only API, which is most of what breaks here.
+  check:
+    name: Check aarch64-linux-android
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: android-check
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # The NDK supplies the C runtime `ring`, the bundled SQLite and `wgpu` build against, so the
+      # build scripts need its compilers on `PATH` even for a check that links nothing.
+      - name: Install the NDK
+        run: |
+          echo "y" | sudo "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked --version "^3"
+      # Warnings fail it, as they fail the release builds in `ci.yml`: this links the library the
+      # same way a desktop release does, so a warning there is a warning here.
+      - name: Check the library for Android
+        env:
+          CARGO_BUILD_WARNINGS: deny
+        run: cargo ndk -t arm64-v8a check --locked -p degenview --lib
+
+  # The APK itself: cargo builds the library, Gradle wraps it in a shell and signs it.
+  apk:
+    name: Build the APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: android-apk
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      # Gradle itself, downloaded and checked against its published SHA-256 rather than installed
+      # through an action: the repository carries no wrapper (the shell is three files and a
+      # manifest; a checked-in wrapper jar would be the only binary in it), and one fewer action is
+      # one fewer thing to review.
+      - name: Install Gradle
+        env:
+          GRADLE_VERSION: "8.11.1"
+          GRADLE_SHA256: "f397b287023acdba1e9f6fc5ea72d22dd63669d59ed4a289a29b1a76eee151c6"
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/gradle.zip" \
+            "https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip"
+          echo "${GRADLE_SHA256}  $RUNNER_TEMP/gradle.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP/gradle-home"
+          echo "$RUNNER_TEMP/gradle-home/gradle-${GRADLE_VERSION}/bin" >> "$GITHUB_PATH"
+      - name: Install the NDK
+        run: |
+          echo "y" | sudo "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked --version "^3"
+      # The library for the one CPU the shell packages (`abiFilters` in
+      # android/app/build.gradle.kts). `cargo ndk` writes it into the Gradle project's `jniLibs`
+      # folder under the name the shell loads. Warnings fail it: this is a release build, and the
+      # release builds in `ci.yml` are held to the same rule.
+      - name: Build the library
+        env:
+          CARGO_BUILD_WARNINGS: deny
+        run: |
+          cargo ndk -t arm64-v8a \
+            -o android/app/src/main/jniLibs \
+            build --locked --release -p degenview --lib
+      # A build with no key of its own signs with this one: enough to install and try, which is
+      # what this artifact is for. A release build needs the maintainer's key instead.
+      - name: Make the debug key
+        run: |
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/debug.keystore" \
+            -storepass android -keypass android -alias androiddebugkey \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+      # The shell's own build. `--no-daemon`: a daemon left behind on a runner only costs memory.
+      - name: Assemble and sign the APK
+        working-directory: android
+        run: |
+          gradle --no-daemon assembleRelease \
+            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/debug.keystore" \
+            -Pandroid.injected.signing.store.password=android \
+            -Pandroid.injected.signing.key.alias=androiddebugkey \
+            -Pandroid.injected.signing.key.password=android
+      - name: Name the APK
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/release/app-release.apk \
+            "dist/${{ inputs.bundle-prefix || 'DegenView-android' }}-arm64-v8a.apk"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: DegenView-android
+          path: dist/*
+          if-no-files-found: error
