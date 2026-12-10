@@ -12,6 +12,9 @@ use crate::ui::icons::Icon;
 use crate::ui::kit::{self, sheet};
 use crate::ui::theme;
 
+#[cfg(test)]
+mod gallery;
+
 pub(crate) struct ConvertSheet {
     /// The text the conversion was made from; typing since voids it.
     base: String,

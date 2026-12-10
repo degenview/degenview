@@ -829,3 +829,21 @@ fn only_a_v5_script_that_compiles_is_converted() {
         Err(Refusal::DoesNotCompile)
     ));
 }
+
+#[test]
+fn converting_when_warns_only_of_arguments_that_become_conditional() {
+    use crate::pine::language::convert::Concern;
+    let conditional = |order: &str| {
+        let source = format!("//@version=5\nstrategy(\"T\")\n{order}\n");
+        converted(&source)
+            .notes
+            .iter()
+            .any(|note| note.concern == Concern::ArgumentsNowConditional)
+    };
+    assert!(!conditional(
+        "strategy.entry(\"L\", strategy.long, when = ta.crossover(close, open))"
+    ));
+    assert!(conditional(
+        "strategy.entry(\"L\", strategy.long, qty = ta.sma(volume, 2), when = close > open)"
+    ));
+}

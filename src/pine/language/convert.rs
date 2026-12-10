@@ -595,7 +595,12 @@ impl Writer {
                 self.edits.push(Edit::replace(at + 1, at + 1, "    "));
             }
         }
-        if arguments.iter().any(|a| calls_history(&a.value)) {
+        // The condition itself stays at the script's level, as the `if`'s.
+        let conditional = arguments.iter().enumerate();
+        if conditional
+            .filter(|(at, _)| *at != index)
+            .any(|(_, argument)| calls_history(&argument.value))
+        {
             self.note(start, Concern::ArgumentsNowConditional);
         }
     }
