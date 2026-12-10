@@ -98,11 +98,16 @@ fn is_money(code: &str) -> bool {
 }
 
 fn is_symbol_char(c: char) -> bool {
-    c.is_alphanumeric() || matches!(c, '.' | '_' | '!' | '=' | '@' | '$')
+    // `&` is in Indian tickers (`M&M.NS`).
+    c.is_alphanumeric() || matches!(c, '.' | '_' | '!' | '=' | '@' | '$' | '&')
 }
 
-/// The length of the run of symbol characters that starts `text`.
+/// The length of the run of symbol characters that starts `text`. No symbol starts with a dot:
+/// a US exchange's `.X` would be filed as Yahoo Finance's `-X`, which reads as a minus.
 fn word_len(text: &str) -> usize {
+    if text.starts_with('.') {
+        return 0;
+    }
     text.find(|c| !is_symbol_char(c)).unwrap_or(text.len())
 }
 
@@ -355,7 +360,7 @@ impl<'a> Reader<'a> {
     }
 }
 
-/// `100`, `0.5`; not `1INCHUSDT`, and not `.5` or `1e9`, which read as names.
+/// `100`, `0.5`; not `1INCHUSDT` or `1e9`, which read as names, and not `.5`, which is nothing.
 fn number(word: &str) -> Option<f64> {
     let digits = word.chars().all(|c| c.is_ascii_digit() || c == '.');
     (digits && word.starts_with(|c: char| c.is_ascii_digit()))

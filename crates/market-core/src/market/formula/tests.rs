@@ -665,3 +665,18 @@ fn arithmetic_before_a_venue_is_not_taken_for_its_prefix() {
         );
     }
 }
+
+#[test]
+fn an_ampersand_is_part_of_a_ticker() {
+    let ratio = formula("YAHOO:M&M.NS/YAHOO:J&KBANK.NS");
+    assert_eq!(ratio.canonical(), "YAHOO:M&M.NS/YAHOO:J&KBANK.NS");
+    assert_eq!(ratio.legs().len(), 2);
+}
+
+#[test]
+fn no_symbol_starts_with_a_dot() {
+    // Filed as Yahoo Finance's `-X`, `NASDAQ:.X` could not be read back.
+    for text in ["BTCUSDT+NASDAQ:.X", "BTCUSDT+.X", "BTCUSDT*.5"] {
+        assert!(parse(text, DataSource::Yahoo).is_err(), "{text}");
+    }
+}
