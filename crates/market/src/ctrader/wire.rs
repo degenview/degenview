@@ -338,20 +338,25 @@ pub fn resolve_account_id(
         })
 }
 
-/// Builds a `ProtoOAGetTrendbarsReq` (`2137`) payload.
+/// The most bars one `ProtoOAGetTrendbarsReq` is asked for.
+pub const MAX_TRENDBARS: usize = 4_000;
+
+/// Builds a `ProtoOAGetTrendbarsReq` (`2137`) payload for `closed` bars. Spotware spends one slot
+/// of `count` on the forming bar and leaves that bar out of the answer, so one more is asked for:
+/// a request for a single bar of an open market would otherwise come back empty.
 pub fn trendbars_request(
     symbol_id: i64,
     period: &str,
     from_ms: i64,
     to_ms: i64,
-    count: usize,
+    closed: usize,
 ) -> Value {
     json!({
         "symbolId": symbol_id,
         "period": period,
         "fromTimestamp": from_ms,
         "toTimestamp": to_ms,
-        "count": count as u32,
+        "count": closed.saturating_add(1).min(MAX_TRENDBARS) as u32,
     })
 }
 

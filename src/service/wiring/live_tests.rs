@@ -2094,3 +2094,118 @@ fn live_crypto_cap_serves_every_index_at_five_minutes_one_hour_and_one_day() {
         "TOTAL {total} is not within 1 % of the top 125's {top_125}"
     );
 }
+
+/// Search, candles of every native length with their pages and a few folded ones, an unknown
+/// market, the watchlist's prices and both kinds of live feed. Needs
+/// `DEGENVIEW_CTRADER_CLIENT_ID`, `_CLIENT_SECRET`, `_ACCESS_TOKEN` and `_ENVIRONMENT`, and an
+/// open forex market. Leave `_REFRESH_TOKEN` unset: a renewal would replace the token pair.
+#[test]
+#[ignore = "needs the network and a cTrader login"]
+fn live_ctrader_serves_search_candles_prices_and_streams() {
+    use crate::service::live::LiveFeed;
+    use crate::service::notify::Notify;
+    use degenview_market::venue::Venue;
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::Listing;
+    use degenview_market_core::exchange::Market;
+    use std::collections::BTreeSet;
+    use std::time::{Duration, Instant};
+
+    if std::env::var_os(crate::service::keychain::api_keys::CTRADER_CLIENT_ID_ENV).is_none() {
+        eprintln!("no cTrader login in the environment: nothing checked");
+        return;
+    }
+    let ctrader = &venues().ctrader;
+    let hits = search(ctrader, "eurusd").expect("search");
+    assert_eq!(hits[0].symbol, "EURUSD");
+
+    let eurusd = symbol(DataSource::CTrader, "EURUSD");
+    let folded = ["22m", "45m", "4h", "1W"].map(|text| Timeframe::parse(text).unwrap());
+    for timeframe in DataSource::CTrader.natives().iter().chain(&folded) {
+        let candles = ctrader
+            .fetch_candles(&CandleRequest::latest(&eurusd, *timeframe, 350))
+            .expect("candles");
+        assert_eq!(candles.len(), 350, "{timeframe}");
+        assert!(
+            candles
+                .windows(2)
+                .all(|pair| pair[0].open_time < pair[1].open_time),
+            "{timeframe}"
+        );
+    }
+    let paged = ctrader
+        .fetch_candles(&CandleRequest::latest(&eurusd, Timeframe::MINUTE_1, 12_000))
+        .expect("pages");
+    assert_eq!(paged.len(), 12_000);
+    let unknown = ctrader
+        .fetch_candles(&CandleRequest::latest(
+            &symbol(DataSource::CTrader, "NOPEUSD"),
+            Timeframe::HOUR_1,
+            5,
+        ))
+        .unwrap_err();
+    assert_eq!(unknown.kind, ErrorKind::UnknownSymbol);
+
+    let names = ["EURUSD", "GBPUSD", "USDJPY", "XAUUSD"];
+    let requests = names.map(|name| QuoteRequest::plain(DataSource::CTrader, name));
+    let first = ctrader
+        .fetch_quotes(Market::Spot, &requests)
+        .expect("quotes");
+    assert_eq!(
+        first.outcome.quotes.len(),
+        names.len(),
+        "{:?}",
+        first.outcome.quotes
+    );
+    first.background.expect("the prices a day ago").run();
+    let second = ctrader
+        .fetch_quotes(Market::Spot, &requests)
+        .expect("quotes");
+    println!("{:?}", second.outcome.quotes);
+    // A day ago is a weekend on Mondays, when there is no price to compare with.
+    assert!(
+        second
+            .outcome
+            .quotes
+            .values()
+            .all(|quote| quote.previous_day_price.is_some()),
+        "{:?}",
+        second.outcome.quotes
+    );
+
+    let stream = ctrader.candle_stream().expect("a candle stream");
+    let symbols = ["EURUSD", "XAUUSD"].map(|text| symbol(DataSource::CTrader, text));
+    let feeds: Vec<_> = DataSource::CTrader
+        .natives()
+        .iter()
+        .map(|base| {
+            let feed = LiveFeed::connect(
+                stream,
+                Listing::spot(DataSource::CTrader),
+                symbols.to_vec(),
+                *base,
+                Notify::new(|| {}),
+            );
+            (*base, feed.expect("a feed"))
+        })
+        .collect();
+    let mut seen = BTreeSet::new();
+    let deadline = Instant::now() + Duration::from_secs(60);
+    while seen.len() < feeds.len() * symbols.len() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(250));
+        for (base, feed) in &feeds {
+            for (name, kline) in feed.inbox.drain() {
+                assert!(kline.low <= kline.high, "{base} {name}: {kline:?}");
+                seen.insert((*base, name));
+            }
+        }
+    }
+    assert_eq!(seen.len(), feeds.len() * symbols.len(), "{seen:?}");
+
+    // With a feed on, history ends with the forming bar.
+    let candles = ctrader
+        .fetch_candles(&CandleRequest::latest(&eurusd, Timeframe::HOUR_1, 5))
+        .expect("candles");
+    let newest = candles.last().expect("a candle");
+    assert!(newest.close_time >= crate::clock::now_ms(), "{newest:?}");
+}

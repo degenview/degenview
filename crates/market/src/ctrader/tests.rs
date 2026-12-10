@@ -420,6 +420,13 @@ fn fetch_quotes_uses_latest_m1_then_caches_and_loads_day_ago_in_background() {
         3_599_999,
         "the next hour's bar is outside the range"
     );
+    // One bar is wanted each time, and Spotware keeps a slot of `count` for the forming one.
+    assert!(
+        rig.sockets
+            .sent_of(payload_type::GET_TRENDBARS_REQ)
+            .iter()
+            .all(|request| request["count"] == json!(2))
+    );
 }
 
 #[test]

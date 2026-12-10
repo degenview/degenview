@@ -2,8 +2,8 @@
 
 use super::CTrader;
 use super::wire::{
-    INCORRECT_BOUNDARIES, decode_live_trendbar, decode_trendbar, payload_type, period_name,
-    trendbars_request,
+    INCORRECT_BOUNDARIES, MAX_TRENDBARS, decode_live_trendbar, decode_trendbar, payload_type,
+    period_name, trendbars_request,
 };
 use crate::error::{ErrorKind, ProviderError};
 use crate::kline_endpoint::{self, KlineEndpoint};
@@ -15,11 +15,10 @@ use serde_json::Value;
 use std::time::Duration;
 
 const DAY_MS: i64 = 86_400_000;
-const MAX_PER_REQUEST: usize = 4_000;
 const EMPTY_WINDOW_LIMIT: usize = 2;
 const PAGING: Paging = Paging {
-    page: MAX_PER_REQUEST,
-    max_candles: 40 * MAX_PER_REQUEST,
+    page: MAX_TRENDBARS,
+    max_candles: 40 * MAX_TRENDBARS,
     pause: Duration::ZERO,
     history_start: HistoryStart::ShortPage,
 };
@@ -56,7 +55,7 @@ impl KlineEndpoint for Klines<'_> {
         let period = period_name(base)
             .ok_or_else(|| ProviderError::unsupported(DataSource::CTrader, base))?;
         let symbol_id = self.venue.symbol_id(self.login, id)?;
-        let wanted = limit.clamp(1, MAX_PER_REQUEST);
+        let wanted = limit.clamp(1, MAX_TRENDBARS);
         let mut cursor_to = before.unwrap_or(self.now_ms + 1);
         let mut window_ms = max_window_ms(base);
         let mut collected: Vec<Kline> = Vec::new();
@@ -65,11 +64,7 @@ impl KlineEndpoint for Klines<'_> {
         while collected.len() < wanted && cursor_to > 0 {
             let from_ms = cursor_to.saturating_sub(window_ms).max(0);
             let ask = wanted - collected.len();
-            // Spotware excludes the forming bar slot from `count` on open markets (returning
-            // `count - 1` closed bars when `count > 1`). Ask for one extra so single-page
-            // refreshes do not fall one bar short and trigger extra tail requests.
-            let ask_req = ask.saturating_add(1).min(MAX_PER_REQUEST);
-            let req = trendbars_request(symbol_id, period, from_ms, cursor_to, ask_req);
+            let req = trendbars_request(symbol_id, period, from_ms, cursor_to, ask);
             let payload =
                 match self
                     .venue
