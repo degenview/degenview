@@ -2116,8 +2116,16 @@ fn live_ctrader_serves_search_candles_prices_and_streams() {
         return;
     }
     let ctrader = &venues().ctrader;
-    let hits = search(ctrader, "eurusd").expect("search");
-    assert_eq!(hits[0].symbol, "EURUSD");
+    for (query, first) in [("eurusd", "EURUSD"), ("gold", "XAUUSD")] {
+        let hits = search(ctrader, query).expect("search");
+        assert_eq!(hits[0].symbol, first, "{query}");
+    }
+    for query in ["silver", "oil", "bitcoin", "dow", "s&p"] {
+        let hits = search(ctrader, query).expect("search");
+        let found: Vec<_> = hits.iter().map(|hit| hit.symbol.as_str()).collect();
+        println!("{query}: {found:?}");
+        assert!(!found.is_empty(), "{query}");
+    }
 
     let eurusd = symbol(DataSource::CTrader, "EURUSD");
     let folded = ["22m", "45m", "4h", "1W"].map(|text| Timeframe::parse(text).unwrap());

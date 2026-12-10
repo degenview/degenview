@@ -208,6 +208,24 @@ fn search_resolves_assets_filters_disabled_and_caches_catalog() {
     assert_eq!(index_found.hits.len(), 1);
     assert_eq!(index_found.hits[0].full_symbol, "US500");
 
+    // The broker's own names find a market too, from the start of a word and never inside one.
+    for (query, symbol) in [
+        ("gold", "XAUUSD"),
+        ("bitcoin", "BTCUSD"),
+        ("index", "US500"),
+    ] {
+        let named = ctrader.search_tickers(query).expect("name search").hits;
+        assert_eq!(named.len(), 1, "{query}");
+        assert_eq!(named[0].full_symbol, symbol, "{query}");
+    }
+    assert!(
+        ctrader
+            .search_tickers("old")
+            .expect("inside a word")
+            .hits
+            .is_empty()
+    );
+
     assert!(
         ctrader
             .search_tickers("ARCHIVEDUSD")
