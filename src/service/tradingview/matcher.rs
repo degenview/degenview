@@ -109,9 +109,8 @@ impl Resolution {
         );
         // A stock's ticker is not a pair, whatever it ends in, and no other exchange's spot pair
         // stands in for a derivative.
-        let pair = tv
-            .pair()
-            .filter(|_| tv.source() != Some(DataSource::Alpaca) && !tv.is_derivative());
+        let stock = tv.source().is_some_and(DataSource::trades_us_session);
+        let pair = tv.pair().filter(|_| !stock && !tv.is_derivative());
         if let Some((base, quote)) = pair {
             for source in symbol::substitutes(quote) {
                 if own_source == Some(source) {
@@ -275,6 +274,28 @@ mod tests {
         // A name TradingView has and the list lacks is not found, and its exchange is served.
         assert_eq!(
             resolve_text("CRYPTOCAP:USDC.D"),
+            Match::Unmatched(Unmatched::NotFound)
+        );
+    }
+
+    #[test]
+    fn a_toronto_ticker_is_yahoos_and_no_crypto_pair_stands_in_for_it() {
+        let toronto = |source, _: &str| {
+            Ok(match source {
+                DataSource::Yahoo => vec![hit(source, "RY.TO")],
+                _ => vec![hit(source, "HBTC")],
+            })
+        };
+        let Match::Exact(market) = resolve(&TvSymbol::read("TSX:RY").unwrap(), &toronto) else {
+            panic!("not matched");
+        };
+        assert_eq!(
+            (market.source, market.symbol.as_str()),
+            (DataSource::Yahoo, "RY.TO")
+        );
+        // A ticker that reads like a pair is still a stock's.
+        assert_eq!(
+            resolve(&TvSymbol::read("TSX:HBTC").unwrap(), &toronto),
             Match::Unmatched(Unmatched::NotFound)
         );
     }

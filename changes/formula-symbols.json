@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "new",
+    "rank": 8,
+    "text": {
+      "en": "Chart a formula of markets, such as BTCUSDT/ETHUSDT or (BTC/ETH)-TOTAL2: type it into the symbol search, then chart it, compare it or add it to a watchlist.",
+      "de": "Eine Formel aus Märkten als Chart, etwa BTCUSDT/ETHUSDT oder (BTC/ETH)-TOTAL2: in die Symbolsuche tippen und dann als Chart öffnen, vergleichen oder zu einer Watchlist hinzufügen.",
+      "es": "Grafica una fórmula de mercados, como BTCUSDT/ETHUSDT o (BTC/ETH)-TOTAL2: escríbela en la búsqueda de símbolos y ábrela en un gráfico, compárala o añádela a una lista de seguimiento.",
+      "hi": "मार्केट के फ़ॉर्मूले का चार्ट बनाएँ, जैसे BTCUSDT/ETHUSDT या (BTC/ETH)-TOTAL2: इसे सिंबल खोज में टाइप करें, फिर चार्ट खोलें, तुलना करें या वॉचलिस्ट में जोड़ें।",
+      "ru": "Графики формул из нескольких рынков, например BTCUSDT/ETHUSDT или (BTC/ETH)-TOTAL2: введите формулу в поиске символов, затем откройте график, сравните или добавьте в список наблюдения.",
+      "zh": "可以绘制由多个市场组成的公式图表，例如 BTCUSDT/ETHUSDT 或 (BTC/ETH)-TOTAL2：在代码搜索中输入公式，即可打开图表、进行比较或添加到自选列表。"
+    }
+  }
+]

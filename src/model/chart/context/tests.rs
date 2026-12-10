@@ -4,6 +4,7 @@ fn context(price: Option<f64>) -> ChartContext {
     ChartContext {
         chart_id: 3,
         symbol: "BTCUSD".to_owned(),
+        title: "BTCUSD".to_owned(),
         source: DataSource::Binance,
         time_ms: Some(1_700_000_000_000),
         price,
@@ -211,6 +212,19 @@ fn a_missing_price_disables_what_needs_one() {
     // Settings and the panels do not need a price.
     assert!(find(&menu, &Command::OpenSettings).unwrap().is_enabled());
     assert!(find(&menu, &Command::ToggleTable).unwrap().is_enabled());
+}
+
+#[test]
+fn no_alert_is_offered_at_or_under_zero() {
+    for price in [0.0, -56_009.5] {
+        let menu = menu(&context(Some(price)), &facts());
+        assert_eq!(
+            find(&menu, &Command::AddAlert).unwrap().disabled,
+            Some("An alert level must be above zero."),
+            "{price}"
+        );
+        assert!(find(&menu, &Command::CopyPrice).unwrap().is_enabled());
+    }
 }
 
 #[test]

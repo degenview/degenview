@@ -7,7 +7,9 @@ use crate::i18n::{tr, tr_c, tr_n};
 use degenview_market_core::exchange::{ExchangeMarket, Market};
 use degenview_market_core::liquidation::MinSize;
 use degenview_market_core::market::ctrader::CTraderEnvironment;
+use degenview_market_core::market::formula::{self, FormulaError};
 use degenview_market_core::market::oanda::OandaEnvironment;
+use degenview_market_core::market::quote::ExtendedSession;
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, Listing, TimeUnit, Timeframe};
 use std::time::Duration;
@@ -72,6 +74,15 @@ pub fn data_delay(delay: Duration) -> String {
     tr_n!(minutes, "{count} min delayed", "{count} min delayed")
 }
 
+/// The tag beside an extended-hours price, on a chart's axis and a watchlist row.
+pub fn extended_tag(session: ExtendedSession) -> &'static str {
+    match session {
+        ExtendedSession::Pre => tr_c!("pre-market price tag", "Pre"),
+        ExtendedSession::Post => tr_c!("post-market price tag", "Post"),
+        ExtendedSession::Overnight => tr_c!("overnight price tag", "Overnight"),
+    }
+}
+
 /// The letter of the badge beside a late price, as TradingView marks one.
 pub fn delay_badge() -> &'static str {
     tr_c!("badge beside a delayed price", "D")
@@ -98,6 +109,34 @@ pub fn min_size(size: MinSize) -> &'static str {
         MinSize::TenThousand => tr!("$10K and up"),
         MinSize::HundredThousand => tr!("$100K and up"),
         MinSize::Million => tr!("$1M and up"),
+    }
+}
+
+/// Why no price alert can be set at or under zero, which a spread's chart reaches.
+pub fn alert_level_above_zero() -> &'static str {
+    tr!("An alert level must be above zero.")
+}
+
+/// Why `text` is no formula, as the picker and an import say it.
+pub fn formula_problem(text: &str, error: &FormulaError) -> String {
+    match error {
+        FormulaError::Syntax { at } => match text.get(*at..) {
+            Some(rest) if !rest.is_empty() => tr!("Check the formula at “{text}”.", text = rest),
+            _ => tr!("The formula is not finished.").to_owned(),
+        },
+        FormulaError::UnknownVenue(prefix) => tr!("{prefix} isn't supported.", prefix = prefix),
+        FormulaError::NoCandles(source) => tr!(
+            "{venue} has no candles to calculate with.",
+            venue = source.display_name()
+        ),
+        FormulaError::Nested => tr!("A formula can't hold another formula.").to_owned(),
+        FormulaError::NoSymbol => tr!("A formula needs at least one market.").to_owned(),
+        FormulaError::TooLong => tr!("This formula is too long.").to_owned(),
+        FormulaError::TooManySymbols => tr_n!(
+            formula::MAX_SYMBOLS,
+            "A formula can hold at most {count} market.",
+            "A formula can hold at most {count} markets."
+        ),
     }
 }
 

@@ -49,10 +49,11 @@ fn supports_ticker_icon_lookup(source: DataSource) -> bool {
         | DataSource::Oanda
         | DataSource::CTrader
         | DataSource::Tiingo => true,
-        // A prediction market brings its own artwork.
+        // A prediction market brings its own artwork, and a formula trades no one asset.
         DataSource::Polymarket
         | DataSource::Kalshi
-        | DataSource::CoinMarketCap => false,
+        | DataSource::CoinMarketCap
+        | DataSource::Formula => false,
     }
 }
 

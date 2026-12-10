@@ -359,8 +359,9 @@ mod tests {
             "scriptDebug.state",
             // Names this user's own account and server.
             "ai.prefs",
-            // The proxy of this Mac's own network (its password is in the Keychain).
+            // Network routing choices belong to this Mac and are not portable.
             "net.proxy",
+            "net.doh",
             // Whether this computer downloads Tiingo's history, which it keeps itself.
             "tiingo.backgroundFill",
             // Their prompts about their own scripts, and the model's replies.
@@ -407,6 +408,8 @@ mod tests {
             "graphics.prefs",
             // The last window's frame names this Mac's displays.
             "window.frame",
+            // How dense the script inputs read depends on this computer's screen.
+            "scriptSettings.compact",
         ] {
             assert_eq!(setting_policy(key), SettingPolicy::Local, "{key}");
         }

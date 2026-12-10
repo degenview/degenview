@@ -15,6 +15,7 @@ mod clock;
 mod credentials;
 mod diagnostics;
 mod http;
+mod legs;
 mod sockets;
 
 use degenview_market::catalog::registry::Registry;
@@ -35,6 +36,7 @@ fn context() -> MarketContext {
         ledger: archive_file,
         diagnostics: Arc::new(diagnostics::LogFile::default()),
         catalogs: Arc::default(),
+        legs: Arc::new(legs::AppLegs),
     }
 }
 

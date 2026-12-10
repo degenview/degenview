@@ -157,7 +157,8 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     contract symbol (`AAPL261218C00200000`) typed on All also finds it.
 - **Typed `VENUE:SYMBOL`** (`lookup.rs`, in every mode): `BINANCE:BTCUSDT`, `nasdaq: aapl`. The prefix
   is read by `degenview_market_core::market::venue`, the same parser the watchlist import uses (a provider's
-  watchlist slug, or a US exchange, which is Alpaca's with keys saved and else Yahoo Finance's,
+  watchlist slug, `TSX` or `TSXV` (Yahoo Finance's `.TO` and `.V`), or a US exchange, which is
+  Alpaca's with keys saved and else Yahoo Finance's,
   `api_keys::stock_source`), in any case and with spaces. The symbol is the
   query and the prefix's provider the venue filter, over whatever the pull-down says (the pull-down
   then shows that venue). `BINANCE:` alone lists the venue's recent or popular markets. The Watchlists
@@ -202,7 +203,8 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
   and title, its chance, the provider, its chance's last day when there is room, and what the
   provider says about the event (`EventStats`); an index or a card says what it charts.
 - **The chart** (`detail/chart.rs`) is the last 24 hours in 15-minute closes (a stock's last session),
-  ending at the quoted price and coloured as the change is. It is fetched through
+  starting at the span's opening price, so a session of one candle already draws, ending at the
+  quoted price and coloured as the change is. It is fetched through
   `service::discovery::trend::TrendLoader::last_day` only once the highlight has rested 200 ms, and a
   queued fetch for a market scrolled past is dropped, so arrowing asks the providers for nothing.
   "No chart for this market" when the provider has none; failures are asked again when the picker is
@@ -319,6 +321,12 @@ serves every country; `notice::nothing_searched`). While one of them answers, th
 key is no card.
 The key is checked only when a stock is picked, never per frame. `Backend` lets tests replace the
 providers.
+
+## Formulas
+
+Text that is a formula (`BTCUSDT/ETHUSDT`; [Formula symbols](formula-symbols.md)) asks no provider:
+the list holds the one market it names, or says why it cannot be read ("Not a formula yet"). Read on
+the tabs that list markets, not on Watchlists, Options, Predictions or Dashboards.
 
 ## Verified and not
 

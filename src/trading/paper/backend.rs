@@ -151,6 +151,9 @@ fn instrument(market: &MarketRef) -> Result<PaperInstrument, Unavailable> {
             DataSource::CryptoCap => {
                 tr!("Crypto market caps have no tradable price, so paper trading skips them.")
             }
+            DataSource::Formula => {
+                tr!("Formulas have no tradable price, so paper trading skips them.")
+            }
             _ => tr!("CoinMarketCap charts have no tradable price, so paper trading skips them."),
         }));
     }

@@ -3,7 +3,6 @@
 
 use super::overlays::{SessionTag, on_color};
 use super::*;
-use crate::i18n::tr_c;
 use crate::model::IndicatorConfig;
 use crate::model::VOLUME_FOLLOW_ALPHA;
 use crate::ui::chart::series::snap_column;
@@ -556,11 +555,7 @@ impl ChartCard {
             y,
             color,
             price: scale.tag_label(self.price_format(), extended.price),
-            name: match extended.session {
-                ExtendedSession::Pre => tr_c!("pre-market price tag", "Pre"),
-                ExtendedSession::Post => tr_c!("post-market price tag", "Post"),
-                ExtendedSession::Overnight => tr_c!("overnight price tag", "Overnight"),
-            },
+            name: crate::model::labels::extended_tag(extended.session),
         })
     }
 

@@ -784,3 +784,82 @@ fn escape_in_a_number_field_leaves_the_field_before_the_sheet() {
     frame(vec![key(egui::Key::Enter, egui::Modifiers::NONE)]);
     assert_eq!(frame(Vec::new()).1, 33, "Return keeps it");
 }
+
+/// A switch that needs another sits inside that one's card, its words under the words above, not
+/// in a narrower card of its own. `DEGENVIEW_GALLERY_DIR=<dir>` writes the picture.
+#[test]
+fn a_nested_status_line_switch_shares_its_parents_card_and_left_edge() {
+    use crate::ui::render_tests::Screen;
+
+    let mut screen = Screen::new(egui::vec2(620.0, 460.0));
+    let mut card = ChartCard::default();
+    let mut last = None;
+    for _ in 0..4 {
+        last = Some(screen.run(Vec::new(), |ui| super::status_line::page(ui, &mut card)));
+    }
+    let last = last.expect("a frame");
+    let left = |words: &str| {
+        last.shapes
+            .iter()
+            .find_map(|clipped| match &clipped.shape {
+                egui::Shape::Text(text) if text.galley.text() == words => Some(text.pos.x),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("{words} is not drawn"))
+    };
+    assert_eq!(left("Indicator inputs"), left("Indicator titles"));
+    assert_eq!(left("Indicator values"), left("Indicator titles"));
+    screen.save("status-line-page", last);
+}
+
+/// The switches of the Status line page work wherever they sit: the nested one toggles while
+/// the one above it is on, and is dead while it is off.
+#[test]
+fn the_nested_status_line_switch_answers_only_while_titles_are_on() {
+    use crate::model::chart::canvas::StatusItem;
+    use crate::ui::render_tests::Screen;
+
+    let mut screen = Screen::new(egui::vec2(620.0, 460.0));
+    let mut card = ChartCard::default();
+    let mut frame =
+        |card: &mut ChartCard, events| screen.run(events, |ui| super::status_line::page(ui, card));
+    frame(&mut card, Vec::new());
+    let output = frame(&mut card, Vec::new());
+    // The switches' tracks, top to bottom: each is painted as several rects in one place.
+    let mut switches: Vec<egui::Pos2> = output
+        .shapes
+        .iter()
+        .filter_map(|clipped| match &clipped.shape {
+            egui::Shape::Rect(rect) if rect.rect.size() == egui::vec2(36.0, 20.0) => {
+                Some(rect.rect.center())
+            }
+            _ => None,
+        })
+        .collect();
+    switches.dedup();
+    assert_eq!(switches.len(), 5);
+    let mut click = |card: &mut ChartCard, pos| {
+        let button = |pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        frame(card, vec![egui::Event::PointerMoved(pos)]);
+        frame(card, vec![button(true)]);
+        frame(card, vec![button(false)]);
+    };
+    let shows = |card: &ChartCard, item| card.appearance().canvas.shows(item);
+    let (titles, inputs) = (switches[2], switches[3]);
+
+    click(&mut card, inputs);
+    assert!(!shows(&card, StatusItem::Inputs));
+    assert!(shows(&card, StatusItem::Titles));
+    click(&mut card, inputs);
+    assert!(shows(&card, StatusItem::Inputs));
+
+    click(&mut card, titles);
+    assert!(!shows(&card, StatusItem::Titles));
+    click(&mut card, inputs);
+    assert!(shows(&card, StatusItem::Inputs));
+}

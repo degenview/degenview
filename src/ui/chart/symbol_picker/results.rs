@@ -347,7 +347,9 @@ impl SymbolPicker {
             | Scope::Options
             | Scope::Predictions => {}
         }
-        if let Some(venue) = lookup.outside(self.scope) {
+        if let Some(reason) = lookup.formula_error() {
+            widgets::no_results(ui, tr!("Not a formula yet"), &reason);
+        } else if let Some(venue) = lookup.outside(self.scope) {
             widgets::no_results(
                 ui,
                 tr!("No results"),

@@ -111,7 +111,11 @@ mod tests {
             Timeframe::DAY_1,
             Timeframe::WEEK_1,
         ];
-        for source in DataSource::ALL {
+        // A formula keeps the hours of its legs, not of its source.
+        for source in DataSource::ALL
+            .into_iter()
+            .filter(|s| *s != DataSource::Formula)
+        {
             for text in ["AAPL", "^GSPC", "BTCUSDT", "EUR_USD"] {
                 let symbol = VenueSymbol::new(source, text);
                 assert_eq!(source.market_grid(symbol.as_str()), source.grid());

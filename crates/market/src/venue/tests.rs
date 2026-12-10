@@ -12,8 +12,8 @@ use crate::ports::http::Pace;
 use crate::venues::Venues;
 use DataSource::{
     Alpaca, Binance, Biquote, Bitget, Bitstamp, Bitvavo, Bybit, CTrader, CoinGecko, CoinMarketCap,
-    Coinbase, CryptoCap, DexScreener, Gate, Hyperliquid, Kalshi, Kraken, KuCoin, Mexc, Oanda, Okx,
-    Polymarket, Tiingo, Yahoo,
+    Coinbase, CryptoCap, DexScreener, Formula, Gate, Hyperliquid, Kalshi, Kraken, KuCoin, Mexc,
+    Oanda, Okx, Polymarket, Tiingo, Yahoo,
 };
 use degenview_market_core::exchange::{Exchange, ExchangeMarket, Market};
 use degenview_market_core::{DataSource, Listing, Timeframe};
@@ -42,7 +42,7 @@ fn every_source_has_the_venue_that_names_it() {
 }
 
 #[test]
-fn a_time_range_of_candles_is_asked_of_eighteen_venues() {
+fn a_time_range_of_candles_is_asked_of_nineteen_venues() {
     assert_eq!(
         having(|venue| venue.candles().serves_ranges()),
         [
@@ -64,7 +64,8 @@ fn a_time_range_of_candles_is_asked_of_eighteen_venues() {
             Oanda,
             Tiingo,
             CTrader,
-            Biquote
+            Biquote,
+            Formula
         ]
     );
 }
@@ -206,6 +207,7 @@ fn each_venue_carries_as_many_markets_a_request_as_its_api_takes() {
         (Polymarket, Some(100)),
         (Kalshi, Some(100)),
         (CoinMarketCap, None),
+        (Formula, Some(usize::MAX)),
     ];
     assert_eq!(expected.map(|(source, _)| source), DataSource::ALL);
     for (source, size) in expected {

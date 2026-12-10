@@ -172,6 +172,14 @@ mod tests {
     }
 
     #[test]
+    fn a_toronto_listing_is_held_in_canadian_dollars() {
+        let bank = asset_from_search_result(&hit(DataSource::Yahoo, "RY.TO", "RY.TO"));
+        let units = asset_from_search_result(&hit(DataSource::Yahoo, "DLR-U.TO", "DLR-U.TO"));
+        assert_eq!(bank.quote_currency, PortfolioCurrency::Cad);
+        assert_eq!(units.quote_currency, PortfolioCurrency::Usd);
+    }
+
+    #[test]
     fn a_european_fund_is_held_in_its_listings_currency() {
         let paris = asset_from_search_result(&hit(DataSource::Yahoo, "DCAM.PA", "DCAM.PA"));
         let zurich = asset_from_search_result(&hit(DataSource::Yahoo, "CHDVD.SW", "CHDVD.SW"));

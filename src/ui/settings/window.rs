@@ -647,9 +647,7 @@ pub fn show(
             page_shell(
                 &mut page,
                 section,
-                tr!(
-                    "Route DegenView's connections through a proxy, such as the one your VPN or network sets."
-                ),
+                tr!("Configure the proxy and DNS resolver DegenView uses for network connections."),
                 |ui| {
                     crate::ui::settings::network::body(
                         ui,

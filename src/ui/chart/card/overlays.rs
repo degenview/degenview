@@ -246,7 +246,8 @@ impl ChartCard {
             .rev()
             .find_map(|candle| {
                 let value = overlay.source.value(candle);
-                (value.is_finite() && value > 0.0).then_some(value)
+                let below_zero = overlay.instrument.source.takes_values_below_zero();
+                (value.is_finite() && (value > 0.0 || below_zero)).then_some(value)
             })
     }
 
@@ -320,6 +321,7 @@ impl ChartCard {
                             candles,
                             bar_ms,
                             overlay.source,
+                            overlay.instrument.source.takes_values_below_zero(),
                         ));
                         memo.insert(
                             overlay.id,

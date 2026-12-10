@@ -5,13 +5,18 @@
 //! says. A prefix no provider serves (`POLONIEX:BTCUSDT`) is never dropped silently: the symbol is
 //! searched on every venue of the tab, and the list says the prefix was not understood.
 //!
+//! A formula (`BTCUSDT/ETHUSDT`, [`degenview_market_core::market::formula`]) is not searched for:
+//! the market it names is listed as it is, or the list says why it cannot be read.
+//!
 //! Except that a Hyperliquid builder's market is written `dex:TICKER` (`io:AAPL`), and its dexes
 //! are not a fixed list: Hyperliquid is asked for the whole of such a text, and when it lists that
 //! market the list holds it alone.
 
 use super::search::{PREDICTION_PROVIDERS, PROVIDERS, Scope};
+use crate::model::labels;
 use degenview_market::venue::search::SearchResult;
 use degenview_market_core::DataSource;
+use degenview_market_core::market::formula::{self, Formula, FormulaError};
 use degenview_market_core::market::venue::{self, VenueQuery};
 use std::borrow::Cow;
 
@@ -19,7 +24,7 @@ use std::borrow::Cow;
 const MAX_PREFIX_CHARS: usize = 12;
 
 /// The venue and the text one search asks for.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Lookup {
     /// What is searched for (or filtered by): the box's text, or the symbol after a prefix.
     pub query: String,
@@ -27,6 +32,8 @@ pub struct Lookup {
     pub venue: Option<DataSource>,
     /// The prefix the text starts with when no provider here serves it.
     pub unsupported: Option<String>,
+    /// The formula the text is meant as, or why it cannot be read.
+    pub formula: Option<Result<Formula, FormulaError>>,
 }
 
 impl Lookup {
@@ -37,15 +44,26 @@ impl Lookup {
             query: text.to_owned(),
             venue: chosen,
             unsupported: None,
+            formula: None,
         };
         if scope == Scope::Dashboards {
             return plain;
+        }
+        let us_stocks = crate::service::keychain::api_keys::stock_source();
+        if scope.takes_formulas()
+            && let Some(read) = formula::detect(text, us_stocks)
+        {
+            return Self {
+                venue: None,
+                formula: Some(read),
+                ..plain
+            };
         }
         let Some(VenueQuery {
             prefix,
             source,
             symbol,
-        }) = venue::parse(text, crate::service::keychain::api_keys::stock_source())
+        }) = venue::parse(text, us_stocks)
         else {
             return plain;
         };
@@ -54,6 +72,7 @@ impl Lookup {
                 query: symbol,
                 venue: Some(source),
                 unsupported: None,
+                formula: None,
             },
             // Prediction titles have colons ("Fed: cut"), and a watchlist is filtered, not searched.
             _ if !scope.searches() || scope == Scope::Predictions => plain,
@@ -64,8 +83,25 @@ impl Lookup {
                 query: symbol,
                 venue: None,
                 unsupported: Some(prefix),
+                formula: None,
             },
         }
+    }
+
+    /// The market a formula in the box names, as a hit.
+    pub fn formula_hit(&self) -> Option<SearchResult> {
+        let formula = self.formula.as_ref()?.as_ref().ok()?;
+        Some(SearchResult::new(
+            DataSource::Formula,
+            formula.title(),
+            formula.canonical(),
+        ))
+    }
+
+    /// Why the formula in the box cannot be read.
+    pub fn formula_error(&self) -> Option<String> {
+        let error = self.formula.as_ref()?.as_ref().err()?;
+        Some(labels::formula_problem(self.query.trim(), error))
     }
 
     /// What `source` is asked: the symbol, but for Hyperliquid the whole text when its prefix

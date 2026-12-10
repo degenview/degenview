@@ -310,6 +310,9 @@ fn footer(ui: &mut Ui, stats: &Stats, setting: &Setting) {
     }
     lines.push(match stats.hours {
         MarketHours::UsStock => tr!("A day is the regular session in New York.").to_owned(),
+        MarketHours::TorontoStock => {
+            tr!("A day is the regular session in Toronto.").to_owned()
+        }
         MarketHours::Continuous => {
             tr!("A day is a UTC date: this market trades round the clock.").to_owned()
         }

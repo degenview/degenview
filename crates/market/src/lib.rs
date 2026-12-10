@@ -23,6 +23,7 @@ mod crypto_cap;
 pub mod ctrader;
 mod dexscreener;
 pub mod error;
+mod formula;
 mod gateio;
 mod geckoterminal;
 mod hyperliquid;

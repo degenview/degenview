@@ -186,6 +186,7 @@ pub fn source_slug(source: DataSource) -> &'static str {
         DataSource::Polymarket => "polymarket",
         DataSource::Kalshi => "kalshi",
         DataSource::CoinMarketCap => "coinmarketcap",
+        DataSource::Formula => "formula",
     }
 }
 
@@ -444,7 +445,8 @@ pub fn add_drawings(
         .chart_data(chart_id)
         .ok_or_else(|| no_chart(workspace, chart_id))?;
     let first_id = data::next_free_id(data.drawings, data.next_drawing_id);
-    let drawings = data::plan_add(data.drawings, data.candles, first_id, specs)?;
+    let below_zero = data.instrument.source.takes_values_below_zero();
+    let drawings = data::plan_add(data.drawings, data.candles, below_zero, first_id, specs)?;
     let ids: Vec<u64> = drawings.iter().map(Drawing::id).collect();
     // `plan_add` already refused a range that does not fit.
     let next_free = first_id.saturating_add(ids.len() as u64);
@@ -462,7 +464,8 @@ pub fn edit_drawing(
     let data = workspace
         .chart_data(chart_id)
         .ok_or_else(|| no_chart(workspace, chart_id))?;
-    let command = data::plan_edit(data.drawings, data.candles, edit)?;
+    let below_zero = data.instrument.source.takes_values_below_zero();
+    let command = data::plan_edit(data.drawings, data.candles, below_zero, edit)?;
     let status = if command.is_some() {
         DrawingsStatus::Updated
     } else {
