@@ -405,7 +405,7 @@ msgid ""
 "stop levels."
 msgstr ""
 
-#: src/ui/alert/editor.rs
+#: src/model/alert/draft/mod.rs
 msgid "A fresh current price is required for percentage alerts."
 msgstr ""
 

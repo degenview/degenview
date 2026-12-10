@@ -564,7 +564,7 @@ msgstr "Un nombre de mercado tenue detrás de las velas. Desactivado."
 msgid "A fractal is a bar whose high (or low) is the highest (lowest) of the bars either side of it. Each is confirmed after those bars close, and the mark is placed back on the bar. Fractals are often used as support, resistance and stop levels."
 msgstr "Un fractal es una barra cuyo máximo (o mínimo) es el más alto (más bajo) de las barras a ambos lados. Cada uno se confirma cuando esas barras cierran, y la marca se coloca sobre la barra original. Los fractales se usan a menudo como niveles de soporte, resistencia y stop."
 
-#: src/ui/alert/editor.rs
+#: src/model/alert/draft/mod.rs
 msgid "A fresh current price is required for percentage alerts."
 msgstr "Las alertas porcentuales necesitan un precio actual reciente."
 

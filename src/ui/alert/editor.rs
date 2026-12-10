@@ -448,13 +448,9 @@ fn value_section(ui: &mut egui::Ui, state: &mut PriceAlertEditorState) {
                 }
             }
         });
-        if state.draft.reference().is_none() {
+        if let Some(blocker) = state.draft.percentage_blocker() {
             ui.add_space(8.0);
-            hint(
-                ui,
-                tr!("A fresh current price is required for percentage alerts."),
-                kit::ORANGE,
-            );
+            hint(ui, blocker, kit::ORANGE);
         } else if let Some(level) = state
             .draft
             .condition()

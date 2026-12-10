@@ -355,7 +355,7 @@ msgstr "यह फ़ॉर्मूला है, कोई एक मार्
 msgid "A fractal is a bar whose high (or low) is the highest (lowest) of the bars either side of it. Each is confirmed after those bars close, and the mark is placed back on the bar. Fractals are often used as support, resistance and stop levels."
 msgstr "फ़्रैक्टल वह कैंडल है जिसका हाई (या लो) दोनों ओर की कैंडल में सबसे ऊँचा (सबसे नीचा) हो। उन कैंडल के बंद होने पर इसकी पुष्टि होती है, और निशान पीछे उसी कैंडल पर लगाया जाता है। फ़्रैक्टल अक्सर सपोर्ट, रेज़िस्टेंस और स्टॉप लेवल के रूप में इस्तेमाल होते हैं।"
 
-#: src/ui/alert/editor.rs
+#: src/model/alert/draft/mod.rs
 msgid "A fresh current price is required for percentage alerts."
 msgstr "प्रतिशत अलर्ट के लिए ताज़ा मौजूदा कीमत ज़रूरी है।"
 

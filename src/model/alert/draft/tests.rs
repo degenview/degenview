@@ -70,7 +70,7 @@ fn percentage_alerts_need_a_reference_price() {
     state.percent = "10".into();
     assert!(!state.can_save(), "no price yet, nothing to count from");
     state.set_current_price(Some(100.0));
-    assert_eq!(state.reference(), Some(100.0));
+    assert_eq!(state.reference, Some(100.0));
     let condition = state.condition().unwrap();
     assert!((condition.target().unwrap() - 110.0).abs() < 1e-9);
     assert_eq!(
@@ -79,7 +79,7 @@ fn percentage_alerts_need_a_reference_price() {
     );
     // The reference is fixed when first seen; later prices do not move it.
     state.set_current_price(Some(200.0));
-    assert_eq!(state.reference(), Some(100.0));
+    assert_eq!(state.reference, Some(100.0));
     assert_eq!(state.current_price(), Some(200.0));
     state.direction = Direction::Falls;
     state.percent = "25".into();
@@ -103,7 +103,7 @@ fn a_saved_alert_reopens_exactly_as_it_was_made() {
     assert_eq!(state.direction, Direction::Rises);
     assert_eq!(state.percent, "5");
     assert_eq!(
-        state.reference(),
+        state.reference,
         Some(80.0),
         "a saved percentage alert keeps its price"
     );
@@ -203,9 +203,9 @@ fn changing_the_unit_drops_the_old_price_and_reference() {
     assert_eq!(state.current_price(), Some(100.0), "same unit, kept");
     state.set_unit(PriceUnit::Converted(AlertCurrency::Eur));
     assert_eq!(state.current_price(), None);
-    assert_eq!(state.reference(), None);
+    assert_eq!(state.reference, None);
     state.set_current_price(Some(92.0));
-    assert_eq!(state.reference(), Some(92.0));
+    assert_eq!(state.reference, Some(92.0));
 }
 
 fn live(last: f64) -> WatchlistQuote {
@@ -316,10 +316,12 @@ fn a_spread_below_zero_has_a_price_and_takes_levels_above_zero() {
     assert!(state.can_save());
     state.direction = Direction::Rises;
     state.percent = "5".into();
-    assert_eq!(state.reference(), None);
+    assert_eq!(state.reference, None);
     assert!(!state.can_save());
     assert_eq!(
-        state.missing(),
-        "A percentage alert needs a price above zero."
+        state.percentage_blocker(),
+        Some("A percentage alert needs a price above zero.")
     );
+    state.set_current_price(Some(10.0));
+    assert_eq!(state.percentage_blocker(), None);
 }

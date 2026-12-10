@@ -561,7 +561,7 @@ msgstr "蜡烛图后面淡淡的市场名称。已关闭。"
 msgid "A fractal is a bar whose high (or low) is the highest (lowest) of the bars either side of it. Each is confirmed after those bars close, and the mark is placed back on the bar. Fractals are often used as support, resistance and stop levels."
 msgstr "分形是指其最高价（或最低价）高于（或低于）两侧相邻K线的一根K线。每个分形在两侧K线收盘后才会被确认，标记会回溯画在对应的K线上。分形常被用作支撑、阻力和止损位。"
 
-#: src/ui/alert/editor.rs
+#: src/model/alert/draft/mod.rs
 msgid "A fresh current price is required for percentage alerts."
 msgstr "百分比提醒需要最新的当前价格。"
 

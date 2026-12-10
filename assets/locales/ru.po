@@ -615,7 +615,7 @@ msgstr ""
 "после закрытия этих баров, а метка ставится обратно на бар. Фракталы часто "
 "используют как уровни поддержки, сопротивления и стоп-уровни."
 
-#: src/ui/alert/editor.rs
+#: src/model/alert/draft/mod.rs
 msgid "A fresh current price is required for percentage alerts."
 msgstr "Для процентных оповещений требуется актуальная текущая цена."
 

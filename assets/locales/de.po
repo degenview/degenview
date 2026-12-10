@@ -564,7 +564,7 @@ msgstr "Ein blasser Marktname hinter den Kerzen. Aus."
 msgid "A fractal is a bar whose high (or low) is the highest (lowest) of the bars either side of it. Each is confirmed after those bars close, and the mark is placed back on the bar. Fractals are often used as support, resistance and stop levels."
 msgstr "Ein Fraktal ist ein Balken, dessen Hoch (oder Tief) das höchste (niedrigste) unter den Balken auf beiden Seiten ist. Jedes wird bestätigt, nachdem diese Balken geschlossen haben, und die Markierung wird nachträglich an den Balken gesetzt. Fraktale dienen oft als Unterstützungs-, Widerstands- und Stop-Niveaus."
 
-#: src/ui/alert/editor.rs
+#: src/model/alert/draft/mod.rs
 msgid "A fresh current price is required for percentage alerts."
 msgstr "Für Prozentalarme ist ein aktueller Preis erforderlich."
 

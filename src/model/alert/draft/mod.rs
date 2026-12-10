@@ -165,10 +165,6 @@ impl PriceAlertDraft {
         self.current_price
     }
 
-    pub fn reference(&self) -> Option<f64> {
-        self.reference
-    }
-
     /// Picks the unit. The price and the percentage reference were in the old one, so both
     /// are dropped until the host feeds a price in the new one.
     pub fn set_unit(&mut self, unit: PriceUnit) {
@@ -304,20 +300,30 @@ impl PriceAlertDraft {
 
     /// Why the sheet cannot be saved yet.
     pub fn missing(&self) -> &'static str {
-        match self.direction {
-            Direction::Above | Direction::Below => {
-                let typed = self.target.trim().parse::<f64>();
-                if typed.is_ok_and(|level| level <= 0.0) {
-                    return labels::alert_level_above_zero();
-                }
-            }
-            Direction::Rises | Direction::Falls => {
-                if self.current_price.is_some_and(|price| price <= 0.0) {
-                    return tr!("A percentage alert needs a price above zero.");
-                }
-            }
+        let level_typed = matches!(self.direction, Direction::Above | Direction::Below)
+            && self
+                .target
+                .trim()
+                .parse::<f64>()
+                .is_ok_and(|level| level <= 0.0);
+        if level_typed {
+            labels::alert_level_above_zero()
+        } else {
+            tr!("Set a level to create the alert.")
         }
-        tr!("Set a level to create the alert.")
+    }
+
+    /// Why a percentage alert has no price to count from, `None` when it has one.
+    pub fn percentage_blocker(&self) -> Option<&'static str> {
+        if self.reference.is_some() {
+            None
+        } else if self.current_price.is_some() {
+            Some(tr!("A percentage alert needs a price above zero."))
+        } else {
+            Some(tr!(
+                "A fresh current price is required for percentage alerts."
+            ))
+        }
     }
 
     /// "BTC crosses above $70,000.00 · once", shown beside the Save button.
