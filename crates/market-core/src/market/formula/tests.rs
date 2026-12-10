@@ -648,3 +648,20 @@ fn a_formula_whose_canonical_text_is_too_long_is_refused() {
     assert_eq!(parse(&times(40), US), Err(FormulaError::TooLong));
     assert_eq!(detect(&times(40), US), Some(Err(FormulaError::TooLong)));
 }
+
+/// A pair after a venue is one market only where the venue is the whole text's: what stands before
+/// it is arithmetic.
+#[test]
+fn arithmetic_before_a_venue_is_not_taken_for_its_prefix() {
+    for (text, leg) in [
+        ("1/COINBASE:BTC-USD", "BTC-USD"),
+        ("100*KRAKEN:BTC/USD", "BTC/USD"),
+        ("2^OKX:BTC-USDT", "BTC-USDT"),
+    ] {
+        assert_eq!(
+            legs_of(text).last().map(String::as_str),
+            Some(leg),
+            "{text}"
+        );
+    }
+}
