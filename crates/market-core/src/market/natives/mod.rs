@@ -184,9 +184,10 @@ const BYBIT: [Timeframe; 13] = [
     Timeframe::MONTH_1,
 ];
 
-/// Bitvavo's candle intervals: 1, 5, 15 and 30 minutes, 1, 2, 4, 6, 8 and 12 hours, `1d`, `1W`
-/// (from Monday) and `1M` (the calendar month).
-const BITVAVO: [Timeframe; 13] = [
+/// Bitvavo's candle intervals: 1, 5, 15 and 30 minutes, 1, 2, 4, 6, 8 and 12 hours and `1d`. Left
+/// out: its `1W` and `1M`, which paging with `end` returns cut off, or not at all (the week or
+/// short month before the cursor), so weeks, months and years fold from days.
+const BITVAVO: [Timeframe; 11] = [
     minutes(1),
     minutes(5),
     minutes(15),
@@ -198,8 +199,6 @@ const BITVAVO: [Timeframe; 13] = [
     hours(8),
     hours(12),
     Timeframe::DAY_1,
-    Timeframe::WEEK_1,
-    Timeframe::MONTH_1,
 ];
 
 /// Bitstamp's candle steps: 1, 3, 5, 15 and 30 minutes, 1, 2, 4, 6 and 12 hours, one day and
