@@ -1,5 +1,6 @@
 //! The rate now: fiat from Frankfurter, refreshed daily (or at once when what is kept lacks a
-//! currency asked for) and served for five days when the refresh fails; bitcoin from Binance's last price, kept for a minute.
+//! currency asked for) and served for five days when the refresh fails; bitcoin from Binance's
+//! last price, kept for a minute.
 
 use super::cache::{CURRENT_FILE, CurrentCache, save};
 use super::day::DAY_MS;
