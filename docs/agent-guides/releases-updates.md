@@ -172,6 +172,9 @@ Keeps a hostile change out of a signed release; each rule's reason is in `releas
   Developer ID or notarization key. `tools/bundle.sh` skips its build when `DEGENVIEW_SKIP_BUILD` is
   set. New macOS steps running third-party code go before the import.
 - **`--locked` everywhere** a release or the Flatpak is built.
+- **No warnings in the release build.** CI runs it with `CARGO_BUILD_WARNINGS=deny` (`Lint` on macOS
+  and Linux, `smoke-windows`), Cargo's own lints included. A dependency only one platform ships goes
+  under that target, plus `dev-dependencies` when its tests run everywhere.
 - **No build cache** in release jobs; compiler is `RUST_TOOLCHAIN` (exact version, bumped by its own
   PR), not the day's `stable`.
 - **pip hash-locked**: `tools/requirements/dmgbuild.txt`, `flatpak-generator.txt`, with
