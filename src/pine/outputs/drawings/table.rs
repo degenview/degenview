@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use super::names::size_of;
 use super::{
-    Arg, FromName, OPAQUE_BLACK, allocate, bind, bind_slots, count, force_overlay, parameters,
+    Arg, FromName, BLACK, allocate, bind, bind_slots, count, force_overlay, parameters,
     parse, runtime_error, width_or,
 };
 use crate::pine::outputs::{FontFamily, Size, TableCell, TableOutput, TablePosition, TextAlign};
@@ -238,7 +238,7 @@ fn blank_cell(column: usize, row: usize) -> TableCell {
         column,
         row,
         text: String::new(),
-        text_color: OPAQUE_BLACK,
+        text_color: BLACK,
         background_color: None,
         text_size: Size::Normal,
         text_font_family: FontFamily::Default,
@@ -260,7 +260,7 @@ fn set_cell_property(cell: &mut TableCell, property: &str, value: &RuntimeValue)
         "width" => cell.width = size(value),
         "height" => cell.height = size(value),
         "text_color" => {
-            cell.text_color = color_value(Some(value), Some(OPAQUE_BLACK)).unwrap_or(0);
+            cell.text_color = color_value(Some(value), Some(BLACK)).unwrap_or(0);
         }
         "bgcolor" => cell.background_color = color_value(Some(value), None),
         "text_halign" => {

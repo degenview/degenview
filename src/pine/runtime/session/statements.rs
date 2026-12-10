@@ -395,7 +395,7 @@ impl Session {
         let value = self.eval(condition, context)?;
         let test = self.require_bool(
             value,
-            "if condition must be bool; numeric-to-bool coercion is not allowed in v6.",
+            "if condition must be bool.",
             condition.range(),
         )?;
         let (flow, value) = self.run(if test { when_true } else { when_false }, context)?;
@@ -417,7 +417,7 @@ impl Session {
             let value = self.eval(condition, context)?;
             let test = self.require_bool(
                 value,
-                "once condition must be bool; numeric-to-bool coercion is not allowed in v6.",
+                "once condition must be bool.",
                 condition.range(),
             )?;
             if !test {
@@ -526,8 +526,10 @@ impl Session {
         let direction = if first_stop >= start { 1.0 } else { -1.0 };
         let mut last = RuntimeValue::Void;
         let mut i = start;
-        // A number written in the source cannot change, and is not worth evaluating again.
-        let written = matches!(to, Expression::Literal(..));
+        // A number written in the source cannot change, and is not worth evaluating again; and v5
+        // reads the end once, whatever it is.
+        let written =
+            matches!(to, Expression::Literal(..)) || self.language.rules().fixed_for_end;
         while let Some(stop) = if written {
             Some(first_stop)
         } else {

@@ -34,6 +34,7 @@ fn run(state: &mut RuntimeState, name: &str, args: &[Arg]) -> Result<RuntimeValu
         state,
         &bar(0, 0.0),
         &DrawingLimits::default(),
+        crate::pine::language::LanguageVersion::V6,
         SourceRange::ZERO,
     )
 }

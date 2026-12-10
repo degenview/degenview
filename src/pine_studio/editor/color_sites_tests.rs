@@ -275,7 +275,10 @@ fn named_to_rgb_or_back_to_a_name() {
         "c = color.rgb(120, 40, 220)"
     );
     // The exact colour of another constant is written as that constant.
-    assert_eq!(edited("c = color.red", rgb([0, 0, 0])), "c = color.black");
+    assert_eq!(
+        edited("c = color.red", rgb([0x36, 0x3A, 0x45])),
+        "c = color.black"
+    );
     assert_eq!(
         edited("c = color.red", rgb([0xF2, 0x36, 0x45])),
         "c = color.red"

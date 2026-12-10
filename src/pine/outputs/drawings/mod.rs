@@ -18,6 +18,7 @@
 
 use std::collections::HashMap;
 
+use crate::pine::language::LanguageVersion;
 use crate::pine::runtime::fast_hash::FastMap;
 use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::value::RuntimeValue;
@@ -45,8 +46,9 @@ use table::{
 };
 
 /// `color.blue`, the default drawing color.
-pub const DEFAULT_COLOR: u32 = 0x2196_f3ff;
-const OPAQUE_BLACK: u32 = 0x0000_00ff;
+pub const DEFAULT_COLOR: u32 = 0x2962_ffff;
+/// `color.black`, the default text colour.
+const BLACK: u32 = 0x363a_45ff;
 const DEFAULT_DRAWING_LIMIT: usize = 50;
 pub(crate) const CHART_POINT_TYPE: &str = "chart.point";
 
@@ -233,11 +235,12 @@ pub fn call(
     state: &mut RuntimeState,
     bar: &Kline,
     limits: &DrawingLimits,
+    language: LanguageVersion,
     range: SourceRange,
 ) -> Result<RuntimeValue, Diagnostic> {
     match name {
         "line.new" => new_line(args, state, limits),
-        "label.new" => new_label(args, state, limits),
+        "label.new" => new_label(args, state, limits, language.rules().label_text),
         "box.new" => new_box(args, state, limits),
         "table.new" => new_table(args, state, range),
         "table.delete" => delete_table_call(args, state),

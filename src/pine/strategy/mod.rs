@@ -5,6 +5,8 @@ pub mod broker;
 pub mod builtins;
 pub mod monte_carlo;
 
+use crate::pine::language::LanguageVersion;
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum QuantityType {
     Fixed,
@@ -22,6 +24,12 @@ pub enum CommissionType {
 /// The `strategy()` declaration arguments the broker emulator honours.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StrategySettings {
+    /// The script's version, for the rules of the emulator that differ between versions.
+    pub language: LanguageVersion,
+    /// `margin_long` and `margin_short`: the percentage of a position's value the account has to
+    /// cover. 0 asks for nothing.
+    pub margin_long: f64,
+    pub margin_short: f64,
     pub initial_capital: f64,
     pub quantity_type: QuantityType,
     pub quantity_value: f64,
@@ -35,9 +43,14 @@ pub struct StrategySettings {
     pub calc_on_every_tick: bool,
 }
 
-impl Default for StrategySettings {
-    fn default() -> Self {
+impl StrategySettings {
+    /// What a `strategy()` of `language` that names nothing is run with.
+    pub fn for_language(language: LanguageVersion) -> Self {
+        let margin = language.rules().default_margin;
         Self {
+            language,
+            margin_long: margin,
+            margin_short: margin,
             initial_capital: 1_000_000.0,
             quantity_type: QuantityType::Fixed,
             quantity_value: 1.0,
@@ -49,6 +62,12 @@ impl Default for StrategySettings {
             process_orders_on_close: false,
             calc_on_every_tick: false,
         }
+    }
+}
+
+impl Default for StrategySettings {
+    fn default() -> Self {
+        Self::for_language(LanguageVersion::LATEST)
     }
 }
 

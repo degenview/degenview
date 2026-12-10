@@ -4,6 +4,7 @@
 //! resolver. The `strategy.*` reads live in `strategy::builtins::strategy_value`.
 
 use super::ta;
+use crate::pine::language::LanguageVersion;
 use crate::clock::now_ms;
 use crate::model::ChartKind;
 use crate::pine::compiler::program::SymbolInfo;
@@ -32,6 +33,8 @@ pub struct MarketContext<'a> {
     pub chart_bar_seconds: f64,
     /// Whether the script runs for an alert, not on a chart.
     pub alert_mode: bool,
+    /// The version of the code reading.
+    pub language: LanguageVersion,
 }
 
 /// The value of a market/symbol/timeframe identifier, or None when `name` is not one of them.
@@ -112,12 +115,28 @@ pub fn read(name: &str, context: &MarketContext) -> Option<RuntimeValue> {
         ),
         "chart.fg_color" => Some(RuntimeValue::Color(context.theme.foreground)),
         "chart.bg_color" => Some(RuntimeValue::Color(context.theme.background)),
+        "timeframe.period" => time::timeframe(name, context.bar_seconds)
+            .map(|period| spelled_period(period, context.language)),
         _ if name.starts_with("timeframe.") => time::timeframe(name, context.bar_seconds),
         // Declared-but-unimplemented variables (`syminfo.description`, `syminfo.sector`, …) read as `na`.
         _ if crate::pine::compiler::symbol_catalog::is_unimplemented_variable(name) => {
             Some(RuntimeValue::Na)
         }
         _ => None,
+    }
+}
+
+/// `timeframe.period` as `language` spells it: a version that leaves the multiplier of one out
+/// writes `"D"`, `"W"` and `"M"` for `"1D"`, `"1W"` and `"1M"`.
+fn spelled_period(period: RuntimeValue, language: LanguageVersion) -> RuntimeValue {
+    match &period {
+        RuntimeValue::String(text)
+            if !language.rules().period_multiplier
+                && matches!(text.as_str(), "1D" | "1W" | "1M") =>
+        {
+            RuntimeValue::String(text[1..].to_owned())
+        }
+        _ => period,
     }
 }
 
@@ -240,6 +259,7 @@ mod tests {
                     theme: crate::pine::compiler::program::ChartTheme::DARK,
                     chart_bar_seconds: self.chart_bar_seconds.unwrap_or(self.bar_seconds),
                     alert_mode: false,
+                    language: LanguageVersion::LATEST,
                 },
             )
         }

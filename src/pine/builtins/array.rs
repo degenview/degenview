@@ -6,6 +6,7 @@
 use std::cmp::Ordering;
 
 use super::number_format;
+use crate::pine::language::LanguageVersion;
 use crate::pine::runtime::arrays::{Array, MAX_SLICE_DEPTH, OutOfBounds, Removal, Window};
 use crate::pine::runtime::fast_hash::FastMap;
 use crate::pine::runtime::state::RuntimeState;
@@ -291,6 +292,7 @@ impl Read {
         self,
         operands: &[Option<&RuntimeValue>],
         state: &RuntimeState,
+        language: LanguageVersion,
         range: SourceRange,
     ) -> Result<RuntimeValue, Diagnostic> {
         let items = match operands.first().copied().flatten() {
@@ -302,7 +304,9 @@ impl Read {
             Self::Size => RuntimeValue::Int(items.len() as i64),
             Self::Get => {
                 let index = operands.get(1).copied().flatten();
-                items[element_index(self.name(), index, items.len(), false, range)?].clone()
+                let from_end = language.rules().negative_indices;
+                items[element_index(self.name(), index, items.len(), false, from_end, range)?]
+                    .clone()
             }
         })
     }
@@ -316,17 +320,22 @@ fn not_an_array(name: &str, range: SourceRange) -> Diagnostic {
     )
 }
 
-/// A validated element index; `allow_end` admits `count` itself (insert, slice start).
+/// A validated element index; `allow_end` admits `count` itself (insert, slice start), and
+/// `from_end` counts a negative one back from the end (`-1` is the last element).
 fn element_index(
     name: &str,
     value: Option<&RuntimeValue>,
     count: usize,
     allow_end: bool,
+    from_end: bool,
     range: SourceRange,
 ) -> Result<usize, Diagnostic> {
     let limit = count + usize::from(allow_end);
     match value.and_then(RuntimeValue::int_value) {
         Some(index) if index >= 0 && (index as usize) < limit => Ok(index as usize),
+        Some(index) if from_end && index < 0 && index.unsigned_abs() <= count as u64 => {
+            Ok(count - index.unsigned_abs() as usize)
+        }
         other => Err(out_of_bounds(
             name,
             &other.map_or("na".to_owned(), |i| i.to_string()),
@@ -352,6 +361,7 @@ pub fn call(
     all_arguments: &[RuntimeValue],
     state: &mut RuntimeState,
     mintick: f64,
+    language: LanguageVersion,
     range: SourceRange,
 ) -> Result<RuntimeValue, Diagnostic> {
     if name.starts_with("array.new_") {
@@ -359,9 +369,14 @@ pub fn call(
             .get("size")
             .and_then(RuntimeValue::int_value)
             .map_or(0, |size| size.max(0) as usize);
-        // An element nothing set is `na`, or `false` in a bool array: v6 has no `na` bool.
+        // An element nothing set is `na`, or `false` in a bool array of a version without `na`
+        // bools.
         let initial = match bound.get("initial_value") {
-            None | Some(RuntimeValue::Na) if name == "array.new_bool" => RuntimeValue::Bool(false),
+            None | Some(RuntimeValue::Na)
+                if name == "array.new_bool" && !language.rules().na_bools =>
+            {
+                RuntimeValue::Bool(false)
+            }
             given => given.cloned().unwrap_or(RuntimeValue::Na),
         };
         return Ok(new_array(state, vec![initial; size]));
@@ -370,7 +385,7 @@ pub fn call(
         return Ok(new_array(state, all_arguments.to_vec()));
     }
     if let Some(read) = name.strip_prefix("array.").and_then(Read::of) {
-        return read.run(&[bound.get("id"), bound.get("index")], state, range);
+        return read.run(&[bound.get("id"), bound.get("index")], state, language, range);
     }
     // The two-array functions name their first array `id1`.
     let Some(RuntimeValue::Ref(RefKind::Array, id)) = bound.get("id").or_else(|| bound.get("id1"))
@@ -387,6 +402,7 @@ pub fn call(
         past_parent: name == "array.copy" && state.arrays.starts_past_parent(id),
         bound,
         mintick,
+        language,
         range,
     };
     if let Some(mutated) = context.mutate(state)? {
@@ -424,6 +440,7 @@ struct Context<'a> {
     past_parent: bool,
     bound: &'a Bound,
     mintick: f64,
+    language: LanguageVersion,
     range: SourceRange,
 }
 
@@ -447,7 +464,18 @@ impl Context<'_> {
         count: usize,
         allow_end: bool,
     ) -> Result<usize, Diagnostic> {
-        element_index(self.name, value, count, allow_end, self.range)
+        element_index(self.name, value, count, allow_end, false, self.range)
+    }
+
+    /// The index of `get`, `set`, `insert` or `remove`, which a version may count from the end.
+    fn element(
+        &self,
+        value: Option<&RuntimeValue>,
+        count: usize,
+        allow_end: bool,
+    ) -> Result<usize, Diagnostic> {
+        let from_end = self.language.rules().negative_indices;
+        element_index(self.name, value, count, allow_end, from_end, self.range)
     }
 
     fn require_array(
@@ -486,21 +514,21 @@ impl Context<'_> {
                 .insert_at(id, 0, [self.value()])
                 .map_err(refused)?,
             "array.set" => {
-                let index = self.index(self.bound.get("index"), size, false)?;
+                let index = self.element(self.bound.get("index"), size, false)?;
                 if let Some(items) = state.arrays.items_mut(id) {
                     items[index] = self.value();
                 }
                 state.arrays.clamp_ends(id);
             }
             "array.insert" => {
-                let index = self.index(self.bound.get("index"), size, true)?;
+                let index = self.element(self.bound.get("index"), size, true)?;
                 state
                     .arrays
                     .insert_at(id, index, [self.value()])
                     .map_err(refused)?;
             }
             "array.remove" => {
-                let index = self.index(self.bound.get("index"), size, false)?;
+                let index = self.element(self.bound.get("index"), size, false)?;
                 return Ok(state.arrays.remove_at(id, index, 1, Removal::Index));
             }
             "array.shift" | "array.pop" => {
@@ -971,6 +999,7 @@ mod tests {
                 arguments,
                 &mut self.state,
                 0.01,
+                LanguageVersion::V6,
                 SourceRange::ZERO,
             )
         }
@@ -1057,7 +1086,7 @@ mod tests {
         let a = f.array(&ints(&[1, 2]));
         for (name, arguments) in [
             ("array.get", vec![a.clone(), Int(2)]),
-            ("array.get", vec![a.clone(), Int(-1)]),
+            ("array.get", vec![a.clone(), Int(-3)]),
             ("array.get", vec![a.clone(), Na]),
             ("array.set", vec![a.clone(), Int(5), Int(0)]),
             ("array.insert", vec![a.clone(), Int(3), Int(0)]),

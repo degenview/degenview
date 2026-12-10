@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use super::coordinates::{is_time_anchored, point_coordinates, x_value, y_value};
 use super::names::size_of;
 use super::{
-    Arg, CHART_POINT_TYPE, DEFAULT_COLOR, DrawingLimits, OPAQUE_BLACK, allocate, bind,
+    Arg, CHART_POINT_TYPE, DEFAULT_COLOR, DrawingLimits, BLACK, allocate, bind,
     bind_overload, cap, force_overlay, handle, parameters, parse, text, width_or,
 };
 use crate::pine::outputs::{
@@ -91,6 +91,7 @@ pub(super) fn new_label(
     args: &[Arg],
     state: &mut RuntimeState,
     limits: &DrawingLimits,
+    default_text: u32,
 ) -> Result<RuntimeValue, Diagnostic> {
     let (b, is_point) = bind_overload("label.new", args, state);
     let timed = is_time_anchored(&b);
@@ -116,7 +117,7 @@ pub(super) fn new_label(
             y,
             text: text(&b, "text").unwrap_or_default(),
             color: color_value(b.get("color"), Some(DEFAULT_COLOR)),
-            text_color: color_value(b.get("textcolor"), Some(OPAQUE_BLACK)).unwrap_or(0),
+            text_color: color_value(b.get("textcolor"), Some(default_text)).unwrap_or(0),
             style: parse(
                 b.get("style").and_then(RuntimeValue::text_value),
                 LabelStyle::LabelDown,
@@ -198,7 +199,7 @@ pub(super) fn new_box(
                 LineExtend::None,
             ),
             text: text(&b, "text").unwrap_or_default(),
-            text_color: color_value(b.get("text_color"), Some(OPAQUE_BLACK)).unwrap_or(0),
+            text_color: color_value(b.get("text_color"), Some(BLACK)).unwrap_or(0),
             text_size: size_of(b.get("text_size"), Size::Normal),
             text_font_family: parse(
                 b.get("text_font_family").and_then(RuntimeValue::text_value),

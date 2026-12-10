@@ -190,7 +190,9 @@ impl Session {
         let mut inner = context.clone();
         inner.scope = Some(path.to_owned());
         inner.locals = Some(Default::default());
+        let caller_language = self.enter_language(Some(path));
         let value = self.eval(&expression, &mut inner);
+        self.language = caller_language;
         self.constants_in_progress.remove(&key);
         let value = value?;
         if value.holds_reference() {

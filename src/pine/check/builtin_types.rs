@@ -343,7 +343,8 @@ pub fn call(
     match name {
         "nz" | "math.abs" => {
             if let Some(kind) = values.first().and_then(|value| value.kind())
-                && matches!(kind, ValueType::Int | ValueType::Float)
+                && (matches!(kind, ValueType::Int | ValueType::Float)
+                    || (name == "nz" && kind == ValueType::Bool))
             {
                 return Inferred::Known(kind, qualifier);
             }

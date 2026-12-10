@@ -13,6 +13,7 @@ use super::state::{AlertEvent, RuntimeState};
 use super::support::{LibraryLinkage, SecurityDataProvider};
 use super::types::{Flow, RuntimeFunction};
 use super::value::RuntimeValue;
+use crate::pine::language::LanguageVersion;
 use crate::pine::compiler::program::{CompiledProgram, InputValue, SymbolInfo};
 use crate::pine::outputs::drawings;
 use crate::pine::time::bucket::{seconds_of, timeframe_of};
@@ -63,6 +64,9 @@ enum Hooks {
 
 pub struct Session {
     pub program: CompiledProgram,
+    /// The version of the code that is running: the script's, or while a library's runs, the
+    /// library's.
+    pub(crate) language: LanguageVersion,
     pub inputs: HashMap<String, InputValue>,
     pub limits: Limits,
     pub symbol: SymbolInfo,

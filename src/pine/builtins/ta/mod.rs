@@ -1129,11 +1129,12 @@ fn before(state: &State, at: usize, offset: usize) -> Option<&RuntimeValue> {
 /// `ta.change`: against the value `offset` chart bars back (TradingView).
 fn change(state: &State, at: usize, offset: usize) -> RuntimeValue {
     let earlier = before(state, at, offset);
-    // Of a bool: whether it differs from that one, `false` where there is none.
+    // Of a bool: whether it differs from that one, `na` where there is none.
     if let Some(RuntimeValue::Bool(now)) = state.inputs.last() {
-        return RuntimeValue::Bool(
-            matches!(earlier, Some(RuntimeValue::Bool(then)) if then != now),
-        );
+        return match earlier {
+            Some(RuntimeValue::Bool(then)) => RuntimeValue::Bool(then != now),
+            _ => RuntimeValue::Na,
+        };
     }
     let (Some(current), Some(previous)) = (
         latest(&state.inputs),

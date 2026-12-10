@@ -124,7 +124,10 @@ impl Session {
         let length = second.int_value().unwrap_or(0);
         let key = self.site_key(site, context);
         let state = self.ta_state(key);
-        Ok(ta::evaluate(name, &source, &second, length, state))
+        let value = ta::evaluate(name, &source, &second, length, state);
+        // `ta.change` of a bool has nothing to compare the first bars with.
+        let of_bool = name == "ta.change" && matches!(source, RuntimeValue::Bool(_));
+        Ok(self.bool_or_na(value, of_bool))
     }
 
     pub(crate) fn drawings_call(
@@ -141,6 +144,7 @@ impl Session {
             &mut self.working,
             &context.bar,
             &self.drawing_limits,
+            self.language,
             range,
         )
     }

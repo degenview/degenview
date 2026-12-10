@@ -138,26 +138,10 @@ impl Validator<'_> {
                 _ => HashSet::new(),
             };
             match statement {
-                Statement::Declaration {
-                    name,
-                    annotation,
-                    value,
-                    range,
-                    ..
-                } => {
+                Statement::Declaration { name, range, .. } => {
                     self.declare(name, &mut declared, &mut local, *range);
                     fixed.remove(name);
                     self.check_name(name, *range, Some(&own_reads));
-                    if annotation.kind == Some(ValueType::Bool)
-                        && matches!(value, Expression::Literal(Literal::Na, _))
-                    {
-                        self.report(
-                            "PINE3021",
-                            DiagnosticCategory::Semantic,
-                            "Boolean values cannot be na in Pine v6.".to_owned(),
-                            *range,
-                        );
-                    }
                 }
                 Statement::Assignment { name, range, .. } => {
                     if !declared.contains(name) {
@@ -487,16 +471,6 @@ mod tests {
     fn duplicate_declaration_is_pine3020() {
         let statements = [decl("x", None, literal(1)), decl("x", None, literal(2))];
         assert_eq!(codes(&run(&statements)), ["PINE3020"]);
-    }
-
-    #[test]
-    fn bool_with_na_is_pine3021() {
-        let statements = [decl(
-            "flag",
-            Some(ValueType::Bool),
-            Expression::Literal(Literal::Na, SourceRange::ZERO),
-        )];
-        assert_eq!(codes(&run(&statements)), ["PINE3021"]);
     }
 
     #[test]
