@@ -99,15 +99,17 @@ fn continuation(source: DataSource, symbol: &str, rest: &str) -> usize {
         DataSource::CoinGecko => separator == '-',
         // A pool may be written `chain/address`.
         DataSource::DexScreener => separator == '/' && !symbol.contains('/'),
-        // A share class or a warrant (`BRK-B`, `NOVO-B.CO`), or the currency a coin is priced
-        // in (`BTC-USD`).
+        // These write a hyphen inside a symbol before a share class or a warrant (`BRK-B`,
+        // `NOVO-B.CO`), a currency (`BTC-USD`) or more of a name (`BAJAJ-AUTO.NS`). What is a
+        // market of its own (`-MSFT`, `-100`, `-GC=F`) is the next operand.
         DataSource::Yahoo | DataSource::Alpaca | DataSource::Biquote => {
             let class = part.split('.').next().unwrap_or(part);
             let is_class =
                 (1..=2).contains(&class.len()) && class.chars().all(|c| c.is_ascii_alphabetic());
-            let currency = part.to_ascii_uppercase();
             separator == '-'
-                && (is_class || crate::market::source::CURRENCIES.contains(&currency.as_str()))
+                && (is_class
+                    || is_quote(&part.to_ascii_uppercase())
+                    || (!part.contains('=') && is_asset(part)))
         }
         _ => {
             !symbol.contains(separator)

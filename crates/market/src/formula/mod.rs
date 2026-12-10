@@ -40,6 +40,8 @@ const FILL_ROUNDS: usize = 4;
 /// The fewest older candles asked at once: about one request's worth, and over a weekend's hours
 /// for a refresh that wants only a few.
 const FILL_PAGE: usize = 500;
+/// The fewest newest candles asked of a leg.
+const LEG_FLOOR: usize = 100;
 
 impl Formula {
     pub fn new(context: &MarketContext) -> Self {
@@ -143,6 +145,7 @@ impl Formula {
                 break;
             };
             let mut grew = false;
+            let mut failed = None;
             for ((leg, candles), first) in expression.legs().iter().zip(&mut *series).zip(firsts) {
                 // Venues stamp one bar differently: within a bar of the shortest is as short.
                 if first.saturating_add(timeframe.nominal_ms()) <= shortest {
@@ -153,7 +156,19 @@ impl Formula {
                     end_ms: first,
                     max: candles.len().max(span.count()).max(FILL_PAGE),
                 };
-                grew |= self.prepend(leg, timeframe, older, candles)?;
+                match self.prepend(leg, timeframe, older, candles) {
+                    Ok(more) => grew |= more,
+                    Err(error) => failed = Some(error),
+                }
+            }
+            if let Some(error) = failed {
+                // Bars already made are not lost to a failed page. With none, say why: an
+                // empty answer would read as the end of the history.
+                return if formula::combine(expression, series, timeframe).is_empty() {
+                    Err(error)
+                } else {
+                    Ok(())
+                };
             }
             if !grew {
                 break;
@@ -233,7 +248,14 @@ impl Venue for Formula {
 impl CandleSource for Formula {
     fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
         let expression = expression(request.symbol)?;
-        let mut series = self.leg_series(&expression, request.timeframe, request.span)?;
+        // A refresh asks for a handful, of which a share and a coin may have none in common. A
+        // leg is held by the series cache, which refreshes its end, so a longer one costs no
+        // more than a short one.
+        let asked = match request.span {
+            Span::Latest(count) => Span::Latest(count.max(LEG_FLOOR)),
+            between => between,
+        };
+        let mut series = self.leg_series(&expression, request.timeframe, asked)?;
         if let Span::Latest(count) = request.span {
             self.reach_back(&expression, request.timeframe, count, &mut series)?;
         }

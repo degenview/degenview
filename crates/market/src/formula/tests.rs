@@ -53,7 +53,8 @@ fn candles_are_made_from_the_legs_and_cut_to_the_count() {
     );
     let mut asked = rig.legs.asked();
     asked.sort();
-    assert_eq!(asked, ["BINANCE:BTCUSDT 1d 2", "BINANCE:ETHUSDT 1d 2"]);
+    // Legs that have the bars in common are asked once each.
+    assert_eq!(asked, ["BINANCE:BTCUSDT 1d 100", "BINANCE:ETHUSDT 1d 100"]);
 }
 
 #[test]
@@ -129,14 +130,15 @@ fn a_price_is_the_newest_day_against_the_one_before() {
 #[test]
 fn a_market_still_trading_is_paged_back_to_where_a_shut_one_ended() {
     let rig = Rig::new();
-    // The share's last day is the third; the coin has traded for five since.
+    // The share's last day is the third; the coin has traded for longer since than is asked of
+    // a leg at first.
     rig.legs.answer(
         "YAHOO:AAPL",
         Ok((1..=3).map(|day| bar(day, 100.0)).collect()),
     );
     rig.legs.answer(
         "BINANCE:BTCUSDT",
-        Ok((1..=8).map(|day| bar(day, 10.0)).collect()),
+        Ok((1..=150).map(|day| bar(day, 10.0)).collect()),
     );
     let venues = Venues::new(&rig.context());
     let symbol = VenueSymbol::new(DataSource::Formula, "YAHOO:AAPL/BTCUSDT");
@@ -223,4 +225,34 @@ fn a_shut_markets_last_hour_keeps_its_pair() {
             .collect::<Vec<_>>(),
         [2, 3, 4, 5]
     );
+}
+
+/// A page that fails while topping up costs no bar already made; with none made it is the answer,
+/// since an empty page would end the history.
+#[test]
+fn a_failed_top_up_keeps_the_bars_there_are() {
+    let rig = Rig::new();
+    rig.legs.answer(
+        "YAHOO:AAPL",
+        Ok((1..=40).map(|day| bar(day * 5, 100.0)).collect()),
+    );
+    rig.legs.answer(
+        "BINANCE:BTCUSDT",
+        Ok((1..=200).map(|day| bar(day, 10.0)).collect()),
+    );
+    rig.legs.fail_ranges(
+        "BINANCE:BTCUSDT",
+        ProviderError::new(DataSource::Binance, ErrorKind::RateLimited),
+    );
+    let venues = Venues::new(&rig.context());
+    let symbol = VenueSymbol::new(DataSource::Formula, "YAHOO:AAPL/BTCUSDT");
+    let fetch =
+        |request: &CandleRequest<'_>| venues.venue(DataSource::Formula).candles().fetch(request);
+    let some = fetch(&CandleRequest::latest(&symbol, Timeframe::DAY_1, 100)).unwrap();
+    assert!(!some.is_empty() && some.len() < 100);
+    // Nothing in common below day 5.
+    let none = CandleRequest::between(&symbol, Timeframe::DAY_1, 0, 5 * DAY, 4);
+    rig.legs.answer("YAHOO:AAPL", Ok(vec![bar(1, 1.0)]));
+    rig.legs.answer("BINANCE:BTCUSDT", Ok(vec![bar(3, 1.0)]));
+    assert!(fetch(&none).unwrap_err().is_rate_limited());
 }

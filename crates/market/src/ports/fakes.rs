@@ -459,9 +459,15 @@ impl Diagnostics for MemoryDiagnostics {
 pub struct FakeLegs {
     answers: Mutex<HashMap<String, Result<Vec<Kline>, ProviderError>>>,
     asked: Mutex<Vec<String>>,
+    ranges_fail: Mutex<HashMap<String, ProviderError>>,
 }
 
 impl FakeLegs {
+    /// Makes every request for a time range of `key` fail; its newest candles are still served.
+    pub fn fail_ranges(&self, key: &str, error: ProviderError) {
+        lock(&self.ranges_fail).insert(key.to_owned(), error);
+    }
+
     pub fn answer(&self, key: &str, answer: Result<Vec<Kline>, ProviderError>) {
         lock(&self.answers).insert(key.to_owned(), answer);
     }
@@ -481,6 +487,11 @@ impl Legs for FakeLegs {
             request.timeframe.interval(),
             request.span.count()
         ));
+        if matches!(request.span, Span::Between { .. })
+            && let Some(error) = lock(&self.ranges_fail).get(&key)
+        {
+            return Err(error.clone());
+        }
         let mut candles = lock(&self.answers)
             .get(&key)
             .cloned()

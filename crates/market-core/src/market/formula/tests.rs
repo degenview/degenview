@@ -370,6 +370,11 @@ fn a_providers_hyphenated_symbol_is_one_leg() {
     };
     assert_eq!(legs("YAHOO:NOVO-B.CO / 7"), ["NOVO-B.CO"]);
     assert_eq!(legs("YAHOO:BTC-USD/YAHOO:GC=F"), ["BTC-USD", "GC=F"]);
+    assert_eq!(legs("YAHOO:BTC-BRL / 2"), ["BTC-BRL"]);
+    assert_eq!(legs("YAHOO:BTC-INR / 2"), ["BTC-INR"]);
+    assert_eq!(legs("YAHOO:BAJAJ-AUTO.NS / 2"), ["BAJAJ-AUTO.NS"]);
+    assert_eq!(legs("YAHOO:AAPL-MSFT"), ["AAPL", "MSFT"]);
+    assert_eq!(legs("YAHOO:AAPL-BTCUSDT"), ["AAPL", "BTCUSDT"]);
     assert_eq!(legs("YAHOO:AAPL-YAHOO:MSFT"), ["AAPL", "MSFT"]);
     assert_eq!(legs("YAHOO:AAPL - MSFT"), ["AAPL", "MSFT"]);
 }
