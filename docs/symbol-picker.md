@@ -268,6 +268,9 @@ store the pair and the provider's names.
   first. An exchange pair is found by its coin and not by what it is priced in; a currency pair by
   either currency. Only the symbol picker does this; other searches answer to symbols and to the
   venues' own names.
+- Pools, aggregator coins and builder-dex markets give way to a venue's market whose asset or
+  company name has the query as whole words: `oil` lists Brent crude before tokens called OIL.
+  A company's share leads the markets named after the company (`apple`).
 
 ## Ranking
 

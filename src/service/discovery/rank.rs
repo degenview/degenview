@@ -101,11 +101,12 @@ pub fn merge_ranked(groups: Vec<Vec<SearchResult>>, query: &str) -> Vec<SearchRe
             && hit.market() == Market::Spot
             && normalize(&hit.base_asset()) == needle
     });
-    let catalog_index_found = !needle.is_empty()
+    // A catalog's index, or a venue's market called what was typed.
+    let real_one_found = !needle.is_empty()
         && groups
             .iter()
             .flatten()
-            .any(|hit| is_catalog_index_found(hit, &needle));
+            .any(|hit| is_catalog_index_found(hit, &needle) || is_called(hit, &needle));
     let mut keyed: Vec<(Key, SearchResult)> = groups
         .into_iter()
         .enumerate()
@@ -120,7 +121,7 @@ pub fn merge_ranked(groups: Vec<Vec<SearchResult>>, query: &str) -> Vec<SearchRe
                 &result,
                 &needle,
                 coin_has_a_pair,
-                catalog_index_found,
+                real_one_found,
                 group,
                 offset,
             );
@@ -136,11 +137,12 @@ pub fn merge_ranked(groups: Vec<Vec<SearchResult>>, query: &str) -> Vec<SearchRe
 struct Key {
     /// True for a market of anyone's, listed by a service that lists them all (a DEX's pools, an
     /// aggregator's coins) or deployed by whoever paid for it (a HIP-3 dex's markets on
-    /// Hyperliquid), while the query found an entry of a catalog of indices: such a market
+    /// Hyperliquid), while the query found an entry of a catalog of indices or a venue's market
+    /// called what was typed (`oil` for Brent Crude Oil, `apple` for Apple Inc.): such a market
     /// follows every other hit, whichever tier it is in and provider was asked first, so that it
-    /// never stands between the index and the person who typed its name. The index is no better
-    /// placed than its own match is (its tier): only the markets of anyone's give way.
-    behind_a_catalog_index: bool,
+    /// never stands between that market and the person who typed its name. The market is no
+    /// better placed than its own match is (its tier): only the markets of anyone's give way.
+    behind_the_real_one: bool,
     tier: u8,
     /// False for a stock named exactly by the query, which leads its tier.
     behind_a_stock: bool,
@@ -155,7 +157,7 @@ impl Key {
         result: &SearchResult,
         needle: &str,
         coin_has_a_pair: bool,
-        catalog_index_found: bool,
+        real_one_found: bool,
         group: usize,
         offset: usize,
     ) -> Self {
@@ -168,8 +170,8 @@ impl Key {
             tier,
             behind_a_stock: !(!needle.is_empty()
                 && !coin_has_a_pair
-                && is_named_stock(result, needle)),
-            behind_a_catalog_index: catalog_index_found && is_long_tail(result),
+                && (is_named_stock(result, needle) || is_company(result, needle))),
+            behind_the_real_one: real_one_found && is_long_tail(result),
             group,
             quote,
             perpetual: result.market() == Market::Perpetual,
@@ -186,6 +188,15 @@ fn is_named_stock(result: &SearchResult, needle: &str) -> bool {
     (result.source.trades_us_session() && normalize(result.ticker()) == needle
         || is_index_ticker(result, needle))
         && !COINS.iter().any(|coin| normalize(coin.ticker) == needle)
+}
+
+/// Whether `result` is the share of a company whose name begins with the words typed (`apple`
+/// for Apple Inc., not for Apple Hospitality's ticker nor a token named after the share).
+fn is_company(result: &SearchResult, needle: &str) -> bool {
+    result.source.trades_us_session()
+        && result.company().is_some_and(|company| {
+            normalize(company).starts_with(needle) && has_words(company, needle)
+        })
 }
 
 /// What most of an exchange's markets are priced in.
@@ -273,6 +284,42 @@ fn is_catalog_index_found(result: &SearchResult, needle: &str) -> bool {
             .is_some_and(|index| index.is_found_by(needle))
 }
 
+/// Whether `needle` is a word of `text`, or several of its words in a row.
+fn has_words(text: &str, needle: &str) -> bool {
+    let words: Vec<String> = text.split_whitespace().map(normalize).collect();
+    (0..words.len()).any(|start| {
+        let mut run = String::new();
+        words[start..].iter().any(|word| {
+            run.push_str(word);
+            run == needle
+        })
+    })
+}
+
+/// The name of the other side of a currency pair, which is as much the market as the first.
+fn other_name(result: &SearchResult) -> Option<&str> {
+    result
+        .names
+        .quote
+        .as_deref()
+        .filter(|_| Filed::of(result.source) == Some(Filed::Currencies))
+}
+
+/// Whether a venue's market is described by `needle`: whole words of its asset's name or of its
+/// company's. A name that only repeats the ticker describes nothing.
+fn is_called(result: &SearchResult, needle: &str) -> bool {
+    let base = normalize(&result.base_asset());
+    !is_long_tail(result)
+        && [
+            result.names.base.as_deref(),
+            other_name(result),
+            result.company(),
+        ]
+        .into_iter()
+        .flatten()
+        .any(|name| normalize(name) != base && has_words(name, needle))
+}
+
 fn tier(result: &SearchResult, needle: &str) -> u8 {
     let ticker = normalize(result.ticker());
     let base = normalize(&result.base_asset());
@@ -291,19 +338,11 @@ fn tier(result: &SearchResult, needle: &str) -> u8 {
     // What the market is called counts like what it is filed as. A token anyone may issue can be
     // called anything, so its name never makes it the market that was asked for.
     let name = result.names.base.as_deref();
-    let other_name = result
-        .names
-        .quote
-        .as_deref()
-        .filter(|_| Filed::of(result.source) == Some(Filed::Currencies));
+    let other_name = other_name(result);
     // Three letters are a ticker being typed unless they are a word of the name: `eur` is not
     // asking for "Europe 50", `oil` is asking for "Brent Crude Oil".
     let named = |name: &str| {
-        finds_entry([], name, needle)
-            && (needle.chars().count() > 3
-                || name
-                    .split_whitespace()
-                    .any(|word| normalize(word) == needle))
+        finds_entry([], name, needle) && (needle.chars().count() > 3 || has_words(name, needle))
     };
 
     if pair == needle
@@ -374,6 +413,32 @@ mod tests {
             called("BCH", "USDT", "Bitcoin Cash"),
             called("BTC", "USDT", "Bitcoin"),
         ];
+        let pool = |token: &str| {
+            SearchResult::new(DexScreener, format!("{token}/USDC"), token.to_owned())
+                .pair(token, "USDC")
+        };
+        // Anyone's token spelled like the query gives way to the market called it.
+        assert_eq!(
+            ranked(
+                vec![pool("OIL"), called("BCO", "USD", "Brent Crude Oil")],
+                "oil"
+            ),
+            ["BCOUSD", "OIL/USDC"]
+        );
+        // A name that only repeats the ticker calls nothing.
+        assert_eq!(
+            ranked(vec![called("DOGE", "TRY", "DOGE"), pool("DOGE")], "doge"),
+            ["DOGE/USDC", "DOGETRY"]
+        );
+        // The company's own share leads the tokens named after it.
+        let share = SearchResult::new(Alpaca, "AAPL — Apple Inc.", "AAPL");
+        assert_eq!(
+            ranked(
+                vec![called("AAPLX", "USDT", "Apple xStock"), share],
+                "apple"
+            ),
+            ["AAPL — Apple Inc.", "AAPLXUSDT"]
+        );
         assert_eq!(
             ranked(bitcoins, "bitcoin"),
             ["BTCUSDT", "BITCOINXUSDT", "BCHUSDT"]
