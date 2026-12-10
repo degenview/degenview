@@ -226,3 +226,32 @@ fn a_click_on_an_average_selects_it() {
     });
     assert!(selected);
 }
+
+#[test]
+fn a_compared_market_under_the_pointer_comes_to_the_front() {
+    use super::overlay_tests::{harness, market};
+    // The first colour a compared market is given.
+    let line = Color32::from_rgb(0x29, 0x62, 0xFF);
+    let mut harness = harness(&[("ETHUSDT", market(300, |n| 4_000.0 + n as f64))]);
+    harness.draw();
+    let is_line = |shape: &Shape| matches!(shape, Shape::Path(path) if path.stroke.color == ColorMode::Solid(line));
+    let on_top = |harness: &mut Harness| {
+        let shapes = painted(harness);
+        let drawn = shapes.iter().rposition(is_line).expect("the line is drawn");
+        drawn > bodies(harness, &shapes).last().expect("candles").0
+    };
+    assert!(!on_top(&mut harness));
+    let points: Vec<Pos2> = painted(&mut harness)
+        .iter()
+        .find_map(|shape| match shape {
+            Shape::Path(path) if is_line(shape) => Some(path.points.clone()),
+            _ => None,
+        })
+        .expect("the line is drawn");
+    // Somewhere along it no candle is in the way.
+    let lifted = points.iter().skip(points.len() / 2).any(|at| {
+        hover(&mut harness, *at);
+        on_top(&mut harness)
+    });
+    assert!(lifted);
+}
