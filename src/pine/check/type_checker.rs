@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::builtin_overloads;
 use super::builtin_types::{self, value_type_name};
+use super::language_rules;
 use super::callables::{Callables, Given, NoFit, Resolution};
 use super::types::{Ty, TyId, Types};
 use crate::pine::compiler::{registry, symbol_catalog};
@@ -96,6 +97,35 @@ pub struct Checked {
 
 type Scope = HashMap<String, Inferred>;
 
+/// The `bool` parameters of builtins that a script gives something other than a literal, with
+/// their positions.
+const BOOL_PARAMETERS: [(&str, &str, usize); 14] = [
+    ("alertcondition", "condition", 0),
+    ("array.covariance", "biased", 2),
+    ("array.stdev", "biased", 1),
+    ("array.variance", "biased", 1),
+    ("plot", "trackprice", 5),
+    ("plot", "join", 8),
+    ("ta.barssince", "condition", 0),
+    ("ta.pivot_point_levels", "anchor", 1),
+    ("ta.pivot_point_levels", "developing", 2),
+    ("ta.stdev", "biased", 2),
+    ("ta.tr", "handle_na", 0),
+    ("ta.valuewhen", "condition", 0),
+    ("ta.variance", "biased", 2),
+    ("strategy.close", "immediately", 5),
+];
+
+/// The functions whose `offset` is one value for the whole script, with its position.
+const OFFSETS: [(&str, usize); 6] = [
+    ("plot", 7),
+    ("plotshape", 5),
+    ("plotchar", 5),
+    ("plotarrow", 4),
+    ("bgcolor", 1),
+    ("barcolor", 1),
+];
+
 /// What the calls of a function pass to one of its parameters.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Passed {
@@ -138,6 +168,8 @@ pub struct TypeChecker {
     /// The parameters of the function being checked that some calls give a constant `int` and
     /// others do not.
     mixed_parameters: HashSet<String>,
+    /// Whether `request.*()` takes series arguments.
+    dynamic_requests: bool,
     /// The names of `for [x, y] in` that mean an outer variable in the loop (`scopes::resolve`),
     /// by the loop's slot: whether that variable is a global.
     outer_reads: HashMap<scopes::Slot, bool>,
@@ -227,6 +259,7 @@ impl TypeChecker {
             sites: Sites::default(),
             passed: HashMap::new(),
             mixed_parameters: HashSet::new(),
+            dynamic_requests: language_rules::dynamic_requests(statements, language),
             outer_reads: scopes::resolve(statements)
                 .unread()
                 .iter()
@@ -1384,6 +1417,99 @@ impl TypeChecker {
 
     // MARK: Calls
 
+    /// A number given for a `bool` parameter, of a builtin or of the script's own function: v5
+    /// casts it, v6 refuses it.
+    fn check_bool_parameters(
+        &mut self,
+        name: &str,
+        arguments: &[Argument],
+        values: &mut [Inferred],
+    ) {
+        let own = match self.callables.declared(name) {
+            [only] => Some(*only),
+            [] => None,
+            // Which of several overloads is meant is the resolution's to say.
+            _ => return,
+        };
+        for (position, argument) in arguments.iter().enumerate() {
+            let label = argument.name.as_deref();
+            let takes_bool = match own {
+                Some(id) => {
+                    let parameters = &self.callables.get(id).params;
+                    let parameter = match label {
+                        Some(label) => parameters.iter().find(|p| p.name == label),
+                        None => parameters.get(position),
+                    };
+                    parameter.is_some_and(|p| p.ty == Some(Ty::Scalar(ValueType::Bool)))
+                }
+                None => BOOL_PARAMETERS.iter().any(|(function, parameter, at)| {
+                    *function == name
+                        && label.map_or(*at == position, |label| label == *parameter)
+                }),
+            };
+            if !takes_bool {
+                continue;
+            }
+            values[position] = self.as_bool(values[position], &argument.value);
+            if let Some(kind @ (ValueType::Int | ValueType::Float)) = values[position].kind() {
+                self.error(
+                    "CE10123",
+                    format!(
+                        "Cannot call \"{name}\" with a \"{}\" argument where a \"bool\" is \
+                         expected.",
+                        value_type_name(kind)
+                    ),
+                    argument.value.range(),
+                );
+            }
+        }
+    }
+
+    /// The arguments whose qualifier a version limits.
+    fn check_qualifiers(&mut self, name: &str, arguments: &[Argument], values: &[Inferred]) {
+        let series = |parameter: &str, position: usize| {
+            let value = builtin_types::given(arguments, values, parameter, position)?;
+            (value.qualifier() == Some(Qualifier::Series)).then(|| {
+                arguments
+                    .iter()
+                    .find(|argument| argument.name.as_deref() == Some(parameter))
+                    .or_else(|| arguments.get(position))
+                    .map(|argument| argument.value.range())
+            })?
+        };
+        let offset = OFFSETS
+            .iter()
+            .find(|(function, _)| *function == name)
+            .and_then(|(_, position)| series("offset", *position));
+        if let Some(range) = offset {
+            let message = format!(
+                "The \"offset\" argument of \"{name}\" must be \"simple int\", not a series."
+            );
+            if self.language.rules().sticky_qualifiers {
+                // v5 draws the whole plot with the offset of the last bar.
+                self.warn("CE10123", message, range);
+            } else {
+                self.error("CE10123", message, range);
+            }
+        }
+        if !self.dynamic_requests
+            && matches!(name, "request.security" | "request.security_lower_tf")
+        {
+            for (position, parameter) in ["symbol", "timeframe"].into_iter().enumerate() {
+                if let Some(range) = series(parameter, position) {
+                    self.error(
+                        "CE10123",
+                        format!(
+                            "Cannot call \"{name}\" with a series \"{parameter}\": a \"simple \
+                             string\" is expected when `dynamic_requests` is `false`."
+                        ),
+                        range,
+                    );
+                }
+            }
+        }
+    }
+
     fn call(
         &mut self,
         name: &str,
@@ -1392,7 +1518,7 @@ impl TypeChecker {
         scope: &Scope,
         range: SourceRange,
     ) -> Inferred {
-        let values: Vec<Inferred> = arguments
+        let mut values: Vec<Inferred> = arguments
             .iter()
             .enumerate()
             .map(|(position, argument)| {
@@ -1403,6 +1529,7 @@ impl TypeChecker {
                 }
             })
             .collect();
+        self.check_bool_parameters(name, arguments, &mut values);
         self.note_bool_arguments(site, None, arguments, &values);
         // `levels.push(x)` reads as one dotted name: a variable (or a builtin series) and a method.
         if let Some((path, member)) = name.rsplit_once('.') {
@@ -1467,6 +1594,7 @@ impl TypeChecker {
             self.check_alert_message(name, arguments, &values, range);
         }
         self.check_na_functions(name, arguments, &values);
+        self.check_qualifiers(name, arguments, &values);
         let mut qualifier = Some(Qualifier::Constant);
         for value in &values {
             qualifier = max_qualifier(qualifier, value.qualifier());

@@ -100,6 +100,15 @@ fn compile_internal(
     diagnostics.extend(super::builtins::alert::call::validate(&statements));
     diagnostics.extend(super::logs::call::validate(&statements));
     let has_early_error = diagnostics.iter().any(is_early_error);
+    if !has_early_error {
+        diagnostics.extend(super::check::language_rules::validate(
+            &super::check::language_rules::Script {
+                statements: &statements,
+                language,
+                exported: parser.exported_names(),
+            },
+        ));
+    }
     let mut resolutions = HashMap::new();
     let mut constant_fills = HashSet::new();
     let mut blanks = HashMap::new();

@@ -319,3 +319,124 @@ fn a_number_stands_for_a_bool_in_v5_only() {
         &[("a", Int(2)), ("b", Bool(true)), ("c", Bool(true))],
     );
 }
+
+/// `body` is refused with `code` by the versions of `refused` and compiles in the others.
+#[track_caller]
+fn refused_by(refused: &[LanguageVersion], code: &str, body: &str) {
+    for version in LanguageVersion::ALL {
+        let found = errors(version, body);
+        if refused.contains(&version) {
+            assert!(
+                found.iter().any(|found| found == code),
+                "v{} accepts\n{body}\n{found:?}",
+                version.number()
+            );
+        } else {
+            assert!(
+                found.is_empty(),
+                "v{} refuses\n{body}\n{:?}",
+                version.number(),
+                compile(version, body).diagnostics
+            );
+        }
+    }
+}
+
+#[test]
+fn each_version_refuses_what_tradingview_refuses_in_it() {
+    // TV.
+    for body in ["a = 6[1]", "a = true[1]", "a = \"a\"[1]", "a = color.red[1]"] {
+        refused_by(&[V6], "CE10167", body);
+    }
+    refused_by(&[], "", "c = color.red\na = c[1]\nb = syminfo.mintick[1]\nd = na[1]");
+    for body in [
+        "plot(close, style = na)",
+        "plotshape(true, location = na)",
+        "plot(close, linewidth = 0)",
+        "hline(1, linewidth = 0)",
+    ] {
+        let code = if body.contains("linewidth") {
+            "CE10040"
+        } else {
+            "CE10123"
+        };
+        refused_by(&[V6], code, body);
+    }
+    refused_by(&[], "", "plot(close, color = na, linewidth = input.int(0))");
+    refused_by(
+        &[V6],
+        "CE10139",
+        "s = if close > open\n    shape.circle\nplotshape(true, style = s)",
+    );
+    refused_by(&[V6], "CE10072", "plot(close, color = color.red, color = color.blue)");
+    refused_by(&[V6], "CE10120", "plot(close, transp = 80)");
+    refused_by(&[V6], "CE10187", "a = close == na");
+    refused_by(&[V6], "CE10187", "a = close != na");
+    refused_by(&[V6], "PINE3021", "bool x = na");
+    refused_by(&[V6], "PINE3021", "x = close > open ? true : na");
+    refused_by(&[V6], "CE10123", "x = na(close > open)");
+    refused_by(&[V6], "CE10123", "x = nz(close > open)");
+    refused_by(&[V6], "CE10123", "x = fixnan(close > open)");
+    // Newer names and parameters.
+    refused_by(&[V5], "CE10272", "x = bid");
+    refused_by(&[V5], "CE10272", "x = timeframe.main_period");
+    refused_by(&[V5], "CE10120", "plot(close, linestyle = plot.linestyle_dashed)");
+    refused_by(&[V5], "CE10123", "label.new(bar_index, close, size = 14)");
+    refused_by(&[], "", "bid = close\nplot(bid)");
+}
+
+#[test]
+fn a_request_in_a_local_scope_needs_dynamic_requests() {
+    // TV.
+    let request = "request.security(syminfo.tickerid, \"D\", close)";
+    let in_if = format!("float x = na\nif close > open\n    x := {request}");
+    refused_by(&[V5], "CE10054", &in_if);
+    let in_loop = format!("float x = na\nfor i = 0 to 1\n    x := {request}");
+    refused_by(&[V5], "CE10054", &in_loop);
+    // v5 lets these run on every bar.
+    refused_by(&[], "", &format!("x = close > open ? {request} : na"));
+    refused_by(
+        &[],
+        "",
+        &format!("f() => {request}\nfloat x = na\nif close > open\n    x := f()"),
+    );
+    refused_by(&[], "", &format!("float x = na\nif true\n    x := {request}"));
+    for (version, allowed) in [(V5, "true"), (V6, "false")] {
+        let source = format!(
+            "//@version={}\nindicator(\"T\", dynamic_requests = {allowed})\n{in_if}\nplot(x)",
+            version.number()
+        );
+        let program = compiler::compile(&source, Limits::default(), &NoLibraries);
+        assert_eq!(program.is_valid(), allowed == "true", "{source}");
+    }
+}
+
+#[test]
+fn a_number_given_to_a_bool_parameter_is_cast_in_v5() {
+    // TV: v5 warns, v6 refuses.
+    for body in [
+        "x = ta.barssince(bar_index)",
+        "alertcondition(volume, \"V\")",
+        "f(bool b) => b ? 1 : 0\nx = f(bar_index)",
+    ] {
+        assert!(errors(V5, body).is_empty(), "{body}: {:?}", errors(V5, body));
+        assert!(!errors(V6, body).is_empty(), "{body} runs in v6");
+    }
+    gives(
+        V5,
+        "f(bool b) => b ? 1 : 0\nx = f(bar_index)\ny = ta.barssince(bar_index - 1)",
+        3,
+        &[("x", Int(1)), ("y", Int(0))],
+    );
+}
+
+#[test]
+fn a_series_offset_and_symbol_are_limited_by_version() {
+    // TV.
+    assert!(errors(V5, "plot(close, offset = bar_index)").is_empty());
+    assert!(!errors(V6, "plot(close, offset = bar_index)").is_empty());
+    refused_by(&[], "", "plot(close, offset = input.int(1))");
+    let symbol = "s = bar_index > 0 ? syminfo.tickerid : \"\"\n\
+                  x = request.security(s, \"D\", close)";
+    refused_by(&[V5], "CE10123", symbol);
+}
