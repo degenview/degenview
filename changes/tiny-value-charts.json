@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Charts of very small values, such as a coin priced in billionths, are no longer drawn as a flat line.",
+      "de": "Charts sehr kleiner Werte, etwa eines Coins im Milliardstelbereich, werden nicht mehr als flache Linie gezeichnet.",
+      "es": "Los gráficos de valores muy pequeños, como una moneda que cuesta milmillonésimas, ya no se dibujan como una línea plana.",
+      "hi": "बहुत छोटे मानों वाले चार्ट, जैसे अरबवें हिस्से में कीमत वाला कॉइन, अब सपाट रेखा के रूप में नहीं दिखते।",
+      "ru": "Графики очень малых значений, например монеты ценой в миллиардные доли, больше не рисуются прямой линией.",
+      "zh": "极小数值的图表（例如价格为十亿分之几的代币）不再显示为一条直线。"
+    }
+  }
+]
