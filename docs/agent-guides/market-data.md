@@ -541,7 +541,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   2026-12-08: the indicative feed carries implied volatility for only some contracts (none for
   BRK.B or a same-day expiry), and a stock it does not know is a 422.
 - **Binance, Bybit and Bitget have two markets under one source.** `BTCUSDT` is the spot pair, `BTCUSDT.P`
-  its linear perpetual (USDⓈ-M on Binance, USDT-margined on Bitget). The suffix is read only by
+  its perpetual: linear (USDⓈ-M on Binance, USDT-margined on Bitget), and inverse for Bybit's `USD` ones
+  (`BTCUSD.P`). The suffix is read only by
   `degenview_market_core::market::grammar::perpetual` and `InstrumentId::market()`; a `Listing` (source and market) decides candle lengths, live feeds,
   overlay streams, quote batches and backoff. Never test a symbol for `.P` elsewhere. What differs
   between the two APIs is data in `crates/market/src/binance/endpoints.rs`, not branches. Futures
@@ -568,12 +569,18 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
 - **Bitget's 24h change is read from `change24h`** (a fraction), on REST and the socket, spot and
   perpetuals. The spot socket's `open24h` is not the price 24 hours ago: on 2026-12-04 it was
   51,150 beside a `change24h` and a REST `open` that both put that price at 52,868.
-- **Bybit perpetuals** (checked 2026-12-03) are v5's `category=linear` where spot is
-  `category=spot` (`crates/market/src/bybit/wire.rs`), and `/v5/public/linear` for the sockets;
-  everything else about the requests is the same, and klines have the same intervals. The linear
-  list also holds dated futures (`LinearFutures`) and USDC perpetuals named `BTCPERP`: only
-  `LinearPerpetual` contracts whose name the app reads back unchanged are listed, so **USDC
-  perpetuals are not offered**. The linear `tickers` topic sends only the fields that changed, so
+- **Bybit perpetuals** (checked 2026-12-10) are of two categories, v5's `linear` and `inverse`,
+  where spot is `spot`; each has its own `category=` on REST and `/v5/public/…` socket, and klines
+  have the same intervals. `wire::Category::of` tells them apart by the quote: a perpetual quoted in
+  `USD` is inverse (no linear symbol ends in `USD`; spot `BTCUSD` is a pair of its own). Never build
+  a category from the `Market` alone. An inverse contract counts in dollars: kline and ticker
+  `volume` are USD and `turnover` is the coin, the reverse of linear. Candle volume is kept as sent,
+  which is what TradingView shows for `BYBIT:BTCUSD.P` (`Vol · USD`); the 24h volume is `volume24h`
+  as quote currency; book and tape sizes are divided by the price into the coin. The `linear` REST
+  category answers an inverse symbol's klines too, but its ticker list and sockets do not, so do
+  not rely on it. Liquidations follow the linear socket only. The lists also hold dated futures and
+  USDC perpetuals named `BTCPERP`: only `LinearPerpetual` and `InversePerpetual` contracts whose name
+  the app reads back unchanged are listed, so **USDC perpetuals are not offered**. The linear `tickers` topic sends only the fields that changed, so
   watchlists poll perpetuals (one request answers all of them) and the ticker socket carries spot
   only (`QuoteStream::carries`).
 - **Oanda has two environments** (`degenview_market_core::market::oanda::OandaEnvironment`), live

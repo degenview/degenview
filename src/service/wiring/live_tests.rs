@@ -640,6 +640,72 @@ fn live_yahoo_heavy_session() {
 
 #[test]
 #[ignore = "needs the network"]
+fn live_bybit_serves_its_inverse_perpetuals_beside_the_linear_ones() {
+    use crate::service::live::LiveFeed;
+    use crate::service::notify::Notify;
+    use degenview_market::venue::Venue;
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::Listing;
+    use degenview_market_core::exchange::Market;
+    use degenview_market_core::market::quote::VolumeKind;
+
+    let bybit = &venues().bybit;
+    let hits = search(bybit, "BTCUSD.P").expect("search");
+    assert_eq!(hits[0].full_symbol, "BTCUSD.P", "{hits:?}");
+
+    // More than one page back, so the older ones are asked of the inverse category too.
+    let inverse = symbol(DataSource::Bybit, "BTCUSD.P");
+    let candles = bybit
+        .fetch_candles(&CandleRequest::latest(&inverse, Timeframe::HOUR_1, 2_500))
+        .expect("candles");
+    assert_eq!(candles.len(), 2_500);
+    assert!(
+        candles
+            .windows(2)
+            .all(|pair| pair[0].open_time < pair[1].open_time)
+    );
+
+    let quotes = bybit
+        .fetch_quotes(
+            Market::Perpetual,
+            &[
+                QuoteRequest::plain(DataSource::Bybit, "BTCUSD.P"),
+                QuoteRequest::plain(DataSource::Bybit, "BTCUSDT.P"),
+            ],
+        )
+        .expect("quotes")
+        .outcome
+        .quotes;
+    for name in ["BTCUSD.P", "BTCUSDT.P"] {
+        let quote = &quotes[name];
+        assert_eq!(quote.volume_kind, Some(VolumeKind::QuoteCurrency), "{name}");
+        // Dollars, not coins: Bitcoin's day on either contract is far over a million of them.
+        assert!(quote.volume_24h.unwrap() > 1_000_000.0, "{name}: {quote:?}");
+    }
+
+    // One feed over both sockets.
+    let feed = LiveFeed::connect(
+        bybit.candle_stream().expect("a candle stream"),
+        Listing::BYBIT_PERPETUAL,
+        vec![inverse, symbol(DataSource::Bybit, "BTCUSDT.P")],
+        Timeframe::MINUTE_1,
+        Notify::new(|| {}),
+    )
+    .expect("one-minute candles");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    let mut seen = std::collections::BTreeSet::new();
+    while seen.len() < 2 {
+        seen.extend(feed.inbox.drain().into_iter().map(|(name, _)| name));
+        assert!(
+            std::time::Instant::now() < deadline,
+            "only {seen:?} in 60 s"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    }
+}
+
+#[test]
+#[ignore = "needs the network"]
 fn live_bybit_serves_candles_pairs_and_every_native() {
     let hits = search(&venues().bybit, "btc-usdt").expect("search");
     assert_eq!(hits[0].symbol, "BTCUSDT");
