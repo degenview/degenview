@@ -15,9 +15,9 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use super::type_checker::TypeChecker;
-use crate::pine::language::LanguageVersion;
 use crate::pine::compiler::program::Overload;
 use crate::pine::compiler::symbol_catalog;
+use crate::pine::language::LanguageVersion;
 use crate::pine::syntax::ast::{Expression, Statement};
 use crate::pine::syntax::lexer::Lexer;
 use crate::pine::syntax::parser::Parser;

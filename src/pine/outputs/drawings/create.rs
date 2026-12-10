@@ -6,8 +6,8 @@ use std::collections::HashMap;
 use super::coordinates::{is_time_anchored, point_coordinates, x_value, y_value};
 use super::names::size_of;
 use super::{
-    Arg, CHART_POINT_TYPE, DEFAULT_COLOR, DrawingLimits, BLACK, allocate, bind,
-    bind_overload, cap, force_overlay, handle, parameters, parse, text, width_or,
+    Arg, BLACK, CHART_POINT_TYPE, DEFAULT_COLOR, DrawingLimits, allocate, bind, bind_overload, cap,
+    force_overlay, handle, parameters, parse, text, width_or,
 };
 use crate::pine::outputs::{
     BoxOutput, FontFamily, LabelOutput, LabelStyle, LineExtend, LineOutput, LineStyle,

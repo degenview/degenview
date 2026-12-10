@@ -12,8 +12,8 @@
 //! Values use the runtime's own arithmetic (`pine::builtins`), so a swatch shows what the script
 //! draws. Every range is in characters (what egui's cursor counts), not bytes or UTF-16 units.
 
-use crate::pine::language::LanguageVersion;
 use crate::pine::builtins;
+use crate::pine::language::LanguageVersion;
 use crate::pine::syntax::lexer::Lexer;
 use crate::pine::syntax::token::{Token, TokenKind, ValueType};
 use std::ops::Range;

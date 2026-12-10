@@ -208,7 +208,11 @@ mod tests {
     #[test]
     fn removed_parameters_stay_in_v5() {
         assert!(has_parameter(LanguageVersion::V5, "strategy.entry", "when"));
-        assert!(!has_parameter(LanguageVersion::V6, "strategy.entry", "when"));
+        assert!(!has_parameter(
+            LanguageVersion::V6,
+            "strategy.entry",
+            "when"
+        ));
         assert!(is_deprecated(LanguageVersion::V5, "plot", "transp"));
         assert!(!has_parameter(LanguageVersion::V5, "plot", "linestyle"));
         assert!(has_parameter(LanguageVersion::V6, "plot", "linestyle"));

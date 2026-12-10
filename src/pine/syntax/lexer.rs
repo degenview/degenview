@@ -1,10 +1,10 @@
 //! Turns Pine source text into [`Token`]s for the parser.
 
-use crate::pine::language::LanguageVersion;
 use super::token::{
     Diagnostic, DiagnosticCategory, Limits, SourcePosition, SourceRange, Token, TokenKind,
     ValueType,
 };
+use crate::pine::language::LanguageVersion;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct LexResult {

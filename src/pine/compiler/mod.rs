@@ -11,10 +11,10 @@ use std::collections::{HashMap, HashSet};
 
 use super::builtins;
 use super::builtins::alert::frequency::AlertFrequency;
-use super::language::{self, LanguageVersion, lower};
 use super::check::{identifier_rules, structure_validator};
 use super::inputs::activity;
 use super::inputs::arguments::InputArguments;
+use super::language::{self, LanguageVersion, lower};
 use super::outputs::{LineExtend, LineStyle, MarkerLocation, MarkerShape, Size, TablePosition};
 use super::runtime::operators;
 use super::runtime::session::Session;
@@ -80,11 +80,7 @@ fn compile_internal(
     let overload_calls = if diagnostics.iter().any(is_early_error) {
         HashMap::new()
     } else {
-        super::check::builtin_overloads::mark(
-            &mut statements,
-            !import_aliases.is_empty(),
-            language,
-        )
+        super::check::builtin_overloads::mark(&mut statements, !import_aliases.is_empty(), language)
     };
 
     let linked = link_imports(&scanned.declarations, libraries, limits, import_stack);

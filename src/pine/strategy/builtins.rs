@@ -410,9 +410,7 @@ fn statistic(name: &str, broker: &Broker, close: f64) -> Option<RuntimeValue> {
                 .unwrap_or_default(),
         ),
         // Every closed trade is kept, so the oldest is trade 0.
-        "strategy.closedtrades.first_index" => {
-            RuntimeValue::Int(broker.first_trade_index() as i64)
-        }
+        "strategy.closedtrades.first_index" => RuntimeValue::Int(broker.first_trade_index() as i64),
         // What the open trades put in; there is no margin, so none of it is borrowed.
         "strategy.opentrades.capital_held" => RuntimeValue::Float(
             broker
@@ -630,7 +628,8 @@ fn place_exit(
         .and_then(RuntimeValue::text_value)
         .map(str::to_owned);
     // v6 compares a distance of 0 with the price beside it; v5 has the price win either way.
-    let zero_counts = state.broker.settings.language.rules().exit_levels == ExitLevels::FirstReached;
+    let zero_counts =
+        state.broker.settings.language.rules().exit_levels == ExitLevels::FirstReached;
     let distance = |value: Option<&RuntimeValue>, beside: Option<f64>| {
         positive(value).or_else(|| {
             (zero_counts && beside.is_some() && value.and_then(RuntimeValue::number) == Some(0.0))

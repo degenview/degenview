@@ -98,10 +98,12 @@ pub fn dynamic_requests(statements: &[Statement], language: LanguageVersion) -> 
                 .find(|argument| argument.name.as_deref() == Some("dynamic_requests")),
             _ => None,
         })
-        .and_then(|argument| match constant_value(&argument.value, &HashMap::new()) {
-            Some(RuntimeValue::Bool(value)) => Some(value),
-            _ => None,
-        })
+        .and_then(
+            |argument| match constant_value(&argument.value, &HashMap::new()) {
+                Some(RuntimeValue::Bool(value)) => Some(value),
+                _ => None,
+            },
+        )
         .unwrap_or(language.rules().dynamic_requests)
 }
 
@@ -181,8 +183,7 @@ impl Rules {
                 }
             );
             let inside = Place {
-                local: place.local
-                    || !(always || matches!(statement, Statement::Function { .. })),
+                local: place.local || !(always || matches!(statement, Statement::Function { .. })),
                 lazy: place.lazy,
             };
             for_each_nested_block(statement, |block| self.block(block, inside));
@@ -190,7 +191,10 @@ impl Rules {
     }
 
     fn expression(&mut self, expression: &Expression, place: Place) {
-        let lazy = Place { lazy: true, ..place };
+        let lazy = Place {
+            lazy: true,
+            ..place
+        };
         match expression {
             Expression::Statement(statement, _) => {
                 self.block(std::slice::from_ref(statement.as_ref()), place);
@@ -415,9 +419,8 @@ impl Rules {
                 .and_then(|value| value.number())
                 .is_some_and(|width| width < 1.0)
         {
-            let message = format!(
-                "The \"{function}()\" function requires a positive \"linewidth\" value."
-            );
+            let message =
+                format!("The \"{function}()\" function requires a positive \"linewidth\" value.");
             if strict {
                 self.error("CE10040", message, range);
             } else {
@@ -546,7 +549,12 @@ fn local_calls(
     ) {
         match expression {
             Expression::Statement(statement, _) => {
-                local_calls(std::slice::from_ref(statement.as_ref()), place, names, found);
+                local_calls(
+                    std::slice::from_ref(statement.as_ref()),
+                    place,
+                    names,
+                    found,
+                );
             }
             Expression::Call { name, range, .. }
                 if (place.local || place.lazy) && names.contains(name.as_str()) =>
@@ -559,17 +567,31 @@ fn local_calls(
                 when_false,
                 ..
             } => {
-                let lazy = Place { lazy: true, ..place };
+                let lazy = Place {
+                    lazy: true,
+                    ..place
+                };
                 visit(condition, place, names, found);
                 visit(when_true, lazy, names, found);
                 visit(when_false, lazy, names, found);
                 return;
             }
-            Expression::Binary { lhs, op, rhs, .. }
-                if matches!(op, BinaryOperator::And | BinaryOperator::Or) =>
-            {
+            Expression::Binary {
+                lhs,
+                op: BinaryOperator::And | BinaryOperator::Or,
+                rhs,
+                ..
+            } => {
                 visit(lhs, place, names, found);
-                visit(rhs, Place { lazy: true, ..place }, names, found);
+                visit(
+                    rhs,
+                    Place {
+                        lazy: true,
+                        ..place
+                    },
+                    names,
+                    found,
+                );
                 return;
             }
             _ => {}

@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 
+use crate::pine::DiagnosticSeverity;
 use crate::pine::compiler::program::{CompiledProgram, SymbolInfo};
 use crate::pine::compiler::{self, NoLibraries};
 use crate::pine::language::LanguageVersion::{self, V5, V6};
@@ -10,7 +11,6 @@ use crate::pine::runtime::session::Session;
 use crate::pine::runtime::value::RuntimeValue;
 use crate::pine::syntax::token::Limits;
 use crate::pine::tests::bench::bars;
-use crate::pine::DiagnosticSeverity;
 use degenview_market_core::Kline;
 
 use RuntimeValue::{Bool, Float, Int, Na};
@@ -182,7 +182,12 @@ fn a_comparison_with_na_is_na_in_v5_and_false_in_v6() {
         V6,
         body,
         1,
-        &[("a", no.clone()), ("b", no.clone()), ("c", no.clone()), ("d", no)],
+        &[
+            ("a", no.clone()),
+            ("b", no.clone()),
+            ("c", no.clone()),
+            ("d", no),
+        ],
     );
 }
 
@@ -306,7 +311,11 @@ fn a_number_stands_for_a_bool_in_v5_only() {
         "x = switch\n    volume => 1",
         "x = (close > 0) == 1",
     ] {
-        assert!(errors(V5, body).is_empty(), "{body}: {:?}", errors(V5, body));
+        assert!(
+            errors(V5, body).is_empty(),
+            "{body}: {:?}",
+            errors(V5, body)
+        );
         assert!(
             warnings(V5, body).contains(&"PINE3033".to_owned()),
             "{body}"
@@ -346,10 +355,19 @@ fn refused_by(refused: &[LanguageVersion], code: &str, body: &str) {
 #[test]
 fn each_version_refuses_what_tradingview_refuses_in_it() {
     // TV.
-    for body in ["a = 6[1]", "a = true[1]", "a = \"a\"[1]", "a = color.red[1]"] {
+    for body in [
+        "a = 6[1]",
+        "a = true[1]",
+        "a = \"a\"[1]",
+        "a = color.red[1]",
+    ] {
         refused_by(&[V6], "CE10167", body);
     }
-    refused_by(&[], "", "c = color.red\na = c[1]\nb = syminfo.mintick[1]\nd = na[1]");
+    refused_by(
+        &[],
+        "",
+        "c = color.red\na = c[1]\nb = syminfo.mintick[1]\nd = na[1]",
+    );
     for body in [
         "plot(close, style = na)",
         "plotshape(true, location = na)",
@@ -369,7 +387,11 @@ fn each_version_refuses_what_tradingview_refuses_in_it() {
         "CE10139",
         "s = if close > open\n    shape.circle\nplotshape(true, style = s)",
     );
-    refused_by(&[V6], "CE10072", "plot(close, color = color.red, color = color.blue)");
+    refused_by(
+        &[V6],
+        "CE10072",
+        "plot(close, color = color.red, color = color.blue)",
+    );
     refused_by(&[V6], "CE10120", "plot(close, transp = 80)");
     refused_by(&[V6], "CE10187", "a = close == na");
     refused_by(&[V6], "CE10187", "a = close != na");
@@ -381,7 +403,11 @@ fn each_version_refuses_what_tradingview_refuses_in_it() {
     // Newer names and parameters.
     refused_by(&[V5], "CE10272", "x = bid");
     refused_by(&[V5], "CE10272", "x = timeframe.main_period");
-    refused_by(&[V5], "CE10120", "plot(close, linestyle = plot.linestyle_dashed)");
+    refused_by(
+        &[V5],
+        "CE10120",
+        "plot(close, linestyle = plot.linestyle_dashed)",
+    );
     refused_by(&[V5], "CE10123", "label.new(bar_index, close, size = 14)");
     refused_by(&[], "", "bid = close\nplot(bid)");
 }
@@ -401,7 +427,11 @@ fn a_request_in_a_local_scope_needs_dynamic_requests() {
         "",
         &format!("f() => {request}\nfloat x = na\nif close > open\n    x := f()"),
     );
-    refused_by(&[], "", &format!("float x = na\nif true\n    x := {request}"));
+    refused_by(
+        &[],
+        "",
+        &format!("float x = na\nif true\n    x := {request}"),
+    );
     for (version, allowed) in [(V5, "true"), (V6, "false")] {
         let source = format!(
             "//@version={}\nindicator(\"T\", dynamic_requests = {allowed})\n{in_if}\nplot(x)",
@@ -420,7 +450,11 @@ fn a_number_given_to_a_bool_parameter_is_cast_in_v5() {
         "alertcondition(volume, \"V\")",
         "f(bool b) => b ? 1 : 0\nx = f(bar_index)",
     ] {
-        assert!(errors(V5, body).is_empty(), "{body}: {:?}", errors(V5, body));
+        assert!(
+            errors(V5, body).is_empty(),
+            "{body}: {:?}",
+            errors(V5, body)
+        );
         assert!(!errors(V6, body).is_empty(), "{body} runs in v6");
     }
     gives(
@@ -612,7 +646,7 @@ fn a_margin_call_closes_four_times_the_shortfall_at_the_bars_extreme() {
     let order = "if bar_index == 0\n    strategy.entry(\"L\", strategy.long, qty = 19)";
     let session = traded(V6, ", margin_long = 50", order, &fall);
     let broker = &session.working.broker;
-    let call = broker.closed_trades.get(0).expect("a margin call");
+    let call = broker.closed_trades.first().expect("a margin call");
     assert_eq!(
         (call.exit_id.as_str(), call.exit_comment.as_str()),
         ("Close position order", "Margin call")

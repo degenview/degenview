@@ -385,7 +385,12 @@ pub fn call(
         return Ok(new_array(state, all_arguments.to_vec()));
     }
     if let Some(read) = name.strip_prefix("array.").and_then(Read::of) {
-        return read.run(&[bound.get("id"), bound.get("index")], state, language, range);
+        return read.run(
+            &[bound.get("id"), bound.get("index")],
+            state,
+            language,
+            range,
+        );
     }
     // The two-array functions name their first array `id1`.
     let Some(RuntimeValue::Ref(RefKind::Array, id)) = bound.get("id").or_else(|| bound.get("id1"))

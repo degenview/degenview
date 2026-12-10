@@ -6,8 +6,8 @@ use std::collections::HashMap;
 
 use super::names::size_of;
 use super::{
-    Arg, FromName, BLACK, allocate, bind, bind_slots, count, force_overlay, parameters,
-    parse, runtime_error, width_or,
+    Arg, BLACK, FromName, allocate, bind, bind_slots, count, force_overlay, parameters, parse,
+    runtime_error, width_or,
 };
 use crate::pine::outputs::{FontFamily, Size, TableCell, TableOutput, TablePosition, TextAlign};
 use crate::pine::runtime::state::{DeletedTable, RuntimeState};

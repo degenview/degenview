@@ -14,9 +14,9 @@ pub mod regex_lite;
 pub mod strings;
 pub mod ta;
 
-use crate::pine::language::LanguageVersion;
 use super::runtime::value::RuntimeValue;
 use crate::pine::ValueType;
+use crate::pine::language::LanguageVersion;
 
 /// Every `color.*` constant, in the order the reference lists them.
 pub const COLOR_NAMES: [&str; 17] = [

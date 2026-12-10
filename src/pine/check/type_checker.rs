@@ -5,8 +5,8 @@ use std::collections::{HashMap, HashSet};
 
 use super::builtin_overloads;
 use super::builtin_types::{self, value_type_name};
-use super::language_rules;
 use super::callables::{Callables, Given, NoFit, Resolution};
+use super::language_rules;
 use super::types::{Ty, TyId, Types};
 use crate::pine::compiler::{registry, symbol_catalog};
 use crate::pine::language::{LanguageVersion, lower::Sites};
@@ -601,9 +601,7 @@ impl TypeChecker {
                     self.current = self.callables.at(range.start.offset);
                     self.mixed_parameters.clear();
                     for (position, parameter) in parameters.iter().enumerate() {
-                        let passed = self
-                            .current
-                            .and_then(|id| self.passed.get(&(id, position)));
+                        let passed = self.current.and_then(|id| self.passed.get(&(id, position)));
                         match passed {
                             Some(Passed::ConstantInt) => {
                                 inner.insert(
@@ -984,8 +982,7 @@ impl TypeChecker {
     }
 
     fn warn(&mut self, code: &str, message: String, range: SourceRange) {
-        let mut diagnostic =
-            Diagnostic::error(code, DiagnosticCategory::Semantic, message, range);
+        let mut diagnostic = Diagnostic::error(code, DiagnosticCategory::Semantic, message, range);
         diagnostic.severity = DiagnosticSeverity::Warning;
         self.diagnostics.push(diagnostic);
     }
@@ -1454,8 +1451,7 @@ impl TypeChecker {
                     parameter.is_some_and(|p| p.ty == Some(Ty::Scalar(ValueType::Bool)))
                 }
                 None => BOOL_PARAMETERS.iter().any(|(function, parameter, at)| {
-                    *function == name
-                        && label.map_or(*at == position, |label| label == *parameter)
+                    *function == name && label.map_or(*at == position, |label| label == *parameter)
                 }),
             };
             if !takes_bool {
@@ -1990,13 +1986,7 @@ impl TypeChecker {
 
     /// What a call to callable `id` evaluates to. A scalar's qualifier is not carried over: it
     /// depends on the arguments.
-    fn select(
-        &mut self,
-        id: usize,
-        given: &[Given],
-        site: usize,
-        range: SourceRange,
-    ) -> Inferred {
+    fn select(&mut self, id: usize, given: &[Given], site: usize, range: SourceRange) -> Inferred {
         self.note_passed(id, given);
         self.resolutions.insert(site, id);
         if let Some(from) = self.current {

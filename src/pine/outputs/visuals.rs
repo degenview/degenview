@@ -374,8 +374,7 @@ fn plot_arrow(
         .up_colors
         .push(color_value(b.get("colorup"), Some(DEFAULT_COLOR)).map(|color| faded(color, &b)));
     output.down_colors.push(
-        color_value(b.get("colordown"), builtins::color("color.red"))
-            .map(|color| faded(color, &b)),
+        color_value(b.get("colordown"), builtins::color("color.red")).map(|color| faded(color, &b)),
     );
     output.offset = b
         .get("offset")

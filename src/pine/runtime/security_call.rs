@@ -15,7 +15,6 @@ use super::security_slice;
 use super::session::{SeriesAnswer, Session};
 use super::site_value::SiteValue;
 use super::state::{LoggedBar, RuntimeState, SecuritySite};
-use std::hash::{Hash, Hasher};
 use super::support::{ChartSpan, MAX_SERIES_CANDLES, SecurityKey, SeriesDepth};
 use super::types::{BarFlags, RuntimeContext};
 use super::value::{RefKind, RuntimeValue};
@@ -28,6 +27,7 @@ use crate::pine::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
 use crate::pine::time;
 use degenview_market_core::Kline;
 use degenview_market_core::market::bucket::Grid;
+use std::hash::{Hash, Hasher};
 
 /// How many `request.*` expressions may contain one another.
 const SECURITY_NESTING_LIMIT: usize = 3;
@@ -2081,9 +2081,10 @@ mod tests {
         let output = run(looped, provider(), &chart);
         assert_eq!(output.plots[0].values.last(), Some(&Some(304.0)));
         // v5 with `dynamic_requests` reads the same.
-        let v5 = looped
-            .replace("version=6", "version=5")
-            .replace("indicator(\"T\")", "indicator(\"T\", dynamic_requests = true)");
+        let v5 = looped.replace("version=6", "version=5").replace(
+            "indicator(\"T\")",
+            "indicator(\"T\", dynamic_requests = true)",
+        );
         let output = run(&v5, provider(), &chart);
         assert_eq!(output.plots[0].values.last(), Some(&Some(304.0)));
         // A symbol that changes between bars keeps each symbol's own series.

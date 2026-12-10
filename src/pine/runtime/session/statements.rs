@@ -393,11 +393,7 @@ impl Session {
         context: &mut RuntimeContext,
     ) -> Result<Step, Diagnostic> {
         let value = self.eval(condition, context)?;
-        let test = self.require_bool(
-            value,
-            "if condition must be bool.",
-            condition.range(),
-        )?;
+        let test = self.require_bool(value, "if condition must be bool.", condition.range())?;
         let (flow, value) = self.run(if test { when_true } else { when_false }, context)?;
         Ok(Step { flow, value })
     }
@@ -415,11 +411,8 @@ impl Session {
     ) -> Result<Step, Diagnostic> {
         if let Some(condition) = condition {
             let value = self.eval(condition, context)?;
-            let test = self.require_bool(
-                value,
-                "once condition must be bool.",
-                condition.range(),
-            )?;
+            let test =
+                self.require_bool(value, "once condition must be bool.", condition.range())?;
             if !test {
                 return Ok(Step::normal(RuntimeValue::Void));
             }
@@ -528,8 +521,7 @@ impl Session {
         let mut i = start;
         // A number written in the source cannot change, and is not worth evaluating again; and v5
         // reads the end once, whatever it is.
-        let written =
-            matches!(to, Expression::Literal(..)) || self.language.rules().fixed_for_end;
+        let written = matches!(to, Expression::Literal(..)) || self.language.rules().fixed_for_end;
         while let Some(stop) = if written {
             Some(first_stop)
         } else {

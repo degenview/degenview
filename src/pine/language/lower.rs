@@ -96,7 +96,10 @@ pub fn colors(statements: &mut [Statement], language: LanguageVersion) {
     // A parameter's default is not among a statement's expressions.
     for_each_statement_mut(statements, &mut |statement| {
         if let Statement::Function { parameters, .. } = statement {
-            for default in parameters.iter_mut().filter_map(|p| p.default_value.as_mut()) {
+            for default in parameters
+                .iter_mut()
+                .filter_map(|p| p.default_value.as_mut())
+            {
                 crate::pine::syntax::traversal::walk_expression_mut(default, &mut write);
             }
         }
