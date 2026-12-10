@@ -582,9 +582,12 @@ impl ChartCard {
         }
         let script = |id| Source::Indicator(IndicatorKey::Script(id));
         for (pine_layer, _, id) in pine_layers.iter().rev().filter(|(_, behind, _)| *behind) {
-            stack.push(script(*id), Targets::LINES_AND_MESHES, |painter| {
-                pine_layer.draw_behind(painter);
-            });
+            stack.push_partly_hit(
+                script(*id),
+                Targets::LINES_AND_MESHES,
+                |painter| pine_layer.draw_behind(painter),
+                |painter| pine_layer.draw_targets(painter),
+            );
         }
         if drawn_indicators.show_ema {
             stack.push(built_in(BuiltIn::Ema), Targets::LINES, |painter| {
@@ -638,9 +641,12 @@ impl ChartCard {
             }
         });
         for (pine_layer, _, id) in pine_layers.iter().filter(|(_, behind, _)| !*behind) {
-            stack.push(script(*id), Targets::LINES_AND_MESHES, |painter| {
-                pine_layer.draw_behind(painter);
-            });
+            stack.push_partly_hit(
+                script(*id),
+                Targets::LINES_AND_MESHES,
+                |painter| pine_layer.draw_behind(painter),
+                |painter| pine_layer.draw_targets(painter),
+            );
         }
 
         if let Some(selected) = overlays.selected_indicator() {

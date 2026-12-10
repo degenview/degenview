@@ -35,12 +35,16 @@ pub(super) enum Click {
     Remove,
 }
 
-/// One source's painting. A source is painted from the same call whether it is seen or only
-/// measured, so what can be hit is what is seen.
+type Paint<'a> = Box<dyn Fn(&Painter) + 'a>;
+
+/// One source's painting, and the part of it a pointer can take hold of. Both come from the
+/// chart's own painters, so what can be hit is what is seen.
 pub(super) struct Layer<'a> {
     source: Source,
     targets: Targets,
-    paint: Box<dyn Fn(&Painter) + 'a>,
+    paint: Paint<'a>,
+    /// `None` where all that is painted can be hit.
+    hit: Option<Paint<'a>>,
 }
 
 /// The layers of one frame, bottom first.
@@ -55,7 +59,23 @@ impl<'a> Stack<'a> {
             source,
             targets,
             paint: Box::new(paint),
+            hit: None,
         });
+    }
+
+    /// A source of which only what `hit` paints can be hit: a script's fills and the insides of
+    /// its boxes are seen, but are no targets.
+    pub fn push_partly_hit(
+        &mut self,
+        source: Source,
+        targets: Targets,
+        paint: impl Fn(&Painter) + 'a,
+        hit: impl Fn(&Painter) + 'a,
+    ) {
+        self.push(source, targets, paint);
+        if let Some(layer) = self.layers.last_mut() {
+            layer.hit = Some(Box::new(hit));
+        }
     }
 
     /// Lifts `source` over every other, keeping the order of the rest.
@@ -67,7 +87,8 @@ impl<'a> Stack<'a> {
     /// still under the pointer: lifted, it is the one on top.
     pub fn under(&self, painter: &Painter, at: Pos2, held: Option<Source>) -> Option<Source> {
         let covers = |layer: &&Layer| {
-            indicator_hit::covers(painter, at, layer.targets, |painter| (layer.paint)(painter))
+            let hit = layer.hit.as_ref().unwrap_or(&layer.paint);
+            indicator_hit::covers(painter, at, layer.targets, |painter| hit(painter))
         };
         self.layers
             .iter()
