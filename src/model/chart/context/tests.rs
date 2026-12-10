@@ -4,6 +4,7 @@ fn context(price: Option<f64>) -> ChartContext {
     ChartContext {
         chart_id: 3,
         symbol: "BTCUSD".to_owned(),
+        title: "BTCUSD".to_owned(),
         source: DataSource::Binance,
         time_ms: Some(1_700_000_000_000),
         price,
