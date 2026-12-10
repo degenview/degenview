@@ -27,7 +27,9 @@ alerts, Pine and the MCP tools take it with no case of their own.
   title is the same without the venues.
 - Exchanges write `-` and `/` inside their ids (`COINBASE:BTC-USD`, `YAHOO:BRK-B`,
   `COINGECKO:wrapped-bitcoin`), so after a prefix the venue's naming decides. A space before the
-  character always makes it an operator.
+  character always makes it an operator. Where a venue writes pairs with one, what follows it is
+  the quote only if it is money, or an asset's name after what is no whole pair yet:
+  `COINBASE:BTCUSD-1` and `KRAKEN:XBTUSD/ETHUSDT` are arithmetic, `COINBASE:ETH-BTC` a pair.
 - A pair written joined after a prefix, as TradingView writes every exchange's (`COINBASE:BTCUSD`,
   `KRAKEN:XBTUSD`, `OANDA:EURUSD`), is spelled as that venue writes it
   (`venue::pair_from_tradingview`), in formulas and in a script's symbols alike. A token whose name
