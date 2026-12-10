@@ -9,11 +9,13 @@ use super::bucket::{FoldPlan, Grid};
 use super::crypto_cap;
 use super::samples;
 use super::source::DataSource;
+use crate::market::formula;
 use crate::market::index::IndexHours;
 use crate::market::option;
 use crate::market::session::SessionMode;
 use crate::market::yahoo_listing::Region;
-use crate::{TimeUnit, Timeframe};
+use crate::{InstrumentId, TimeUnit, Timeframe};
+use std::borrow::Cow;
 use std::time::Duration;
 
 const fn seconds(count: u16) -> Timeframe {
@@ -401,10 +403,49 @@ impl DataSource {
         (self == Self::Yahoo && self.option(symbol).is_some()).then_some(YAHOO_OPTION.as_slice())
     }
 
+    /// The market whose hours the market `symbol` names keeps: itself, and for a formula, which
+    /// has candles only where every leg has one, the leg that trades the least.
+    pub fn hours_market(self, symbol: &str) -> (Self, Cow<'_, str>) {
+        self.legs(symbol)
+            .into_iter()
+            .max_by_key(|leg| leg.source.closing_rank(&leg.symbol))
+            .map_or((self, symbol.into()), |leg| (leg.source, leg.symbol.into()))
+    }
+
+    /// The markets a formula is made of; none for any other market.
+    fn legs(self, symbol: &str) -> Vec<InstrumentId> {
+        if self != Self::Formula {
+            return Vec::new();
+        }
+        // The id names every leg's provider, so who serves the US exchanges does not come into it.
+        formula::parse(symbol, Self::Yahoo)
+            .map(|formula| formula.legs().to_vec())
+            .unwrap_or_default()
+    }
+
+    /// How much of the week the market `symbol` names is shut, in order: never, at weekends, at
+    /// weekends and between sessions, outside an exchange's day.
+    fn closing_rank(self, symbol: &str) -> u8 {
+        let grid = self.market_grid(symbol);
+        if grid.is_us_session() || grid == Grid::WeekdayUtc {
+            3
+        } else if self.contract(symbol).is_some() {
+            2
+        } else if self.is_forex() || self.is_shutting_biquote_market(symbol) {
+            1
+        } else {
+            0
+        }
+    }
+
     /// Where the market `symbol` names cuts its buckets. Hours belong to a market, not to its
     /// provider, so this is what everything outside this crate asks. Yahoo's currency pairs keep
     /// the forex grid, its futures the grid of their session, and `^VIX` hours of its own.
     pub fn market_grid(self, symbol: &str) -> Grid {
+        let (held, name) = self.hours_market(symbol);
+        if held != self {
+            return held.market_grid(&name);
+        }
         if self == Self::Yahoo
             && let Some(listing) = crate::market::yahoo_listing::find(symbol)
         {
@@ -428,6 +469,14 @@ impl DataSource {
     /// last close can price an order, which Alpaca's daily bars cannot on a free plan. The app
     /// marks no delay for those, not knowing the plan.
     pub fn data_delay(self, symbol: &str) -> Option<Duration> {
+        // A formula is as late as its latest leg.
+        if self == Self::Formula {
+            return self
+                .legs(symbol)
+                .iter()
+                .filter_map(|leg| leg.source.data_delay(&leg.symbol))
+                .max();
+        }
         if let Some(contract) = self.contract(symbol) {
             return contract.delay;
         }
@@ -607,6 +656,11 @@ impl DataSource {
     /// forex trading day and whose hours are known ([`Self::trades_at`]), so the count stops where
     /// the market shuts.
     pub fn counts_down_bars_of(self, symbol: &str) -> bool {
+        let legs = self.legs(symbol);
+        // A formula counts down where every leg's bars close on the UTC clock.
+        if !legs.is_empty() {
+            return legs.iter().all(|leg| leg.source.counts_down_bars());
+        }
         self.counts_down_bars() || self.contract(symbol).is_some()
     }
 

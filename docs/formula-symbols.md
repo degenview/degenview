@@ -55,6 +55,9 @@ account cannot show and this does not do: intraday highs and lows can differ fro
   back once.
 - A leg's error is the formula's. A leg with no time range (`CRYPTOCAP`) has nothing older.
 - No stream: charts poll.
+- Hours are the legs' (`DataSource::hours_market`: the leg that trades least), so a formula with a
+  share reads as closed with it and its session statistics use New York days. It is as late as its
+  latest leg, and counts down a bar only where every leg's bars close on the UTC clock.
 - The watchlist price is the newest joined daily close against the one before it, for a coin too.
 - No tradable price: paper trading takes no formula. No currency is written beside its values.
 

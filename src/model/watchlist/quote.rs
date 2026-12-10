@@ -359,6 +359,8 @@ pub fn evaluate_freshness(
     }
     // Whether the market was trading at the time its prices are from: a late market still shows
     // the last close for the delay after the open, and moves for as long after the close.
+    let (source, symbol) = source.hours_market(symbol);
+    let symbol = &*symbol;
     let grid = source.market_grid(symbol);
     let market_ms = source.market_time_ms(symbol, SessionMode::Regular, now_ms);
     // A currency market rests over the weekend, and a future also in the hours its exchange keeps

@@ -1,4 +1,5 @@
 use super::*;
+use crate::market::bucket::Grid;
 use crate::{DataSource, Kline, Timeframe};
 
 const US: DataSource = DataSource::Alpaca;
@@ -314,4 +315,22 @@ fn a_bare_share_or_index_is_not_looked_for_on_an_exchange() {
         "ALPACA:AAPL/ALPACA:SPY*YAHOO:^GSPC+BINANCE:SOLUSDT"
     );
     assert_eq!(detect("BRK/B", US), None);
+}
+
+#[test]
+fn a_formula_keeps_the_hours_of_the_leg_that_trades_least_and_is_as_late_as_the_latest() {
+    let formula = DataSource::Formula;
+    let grid = |symbol: &str| formula.market_grid(symbol);
+    assert_eq!(grid("BINANCE:BTCUSDT/BINANCE:ETHUSDT"), Grid::Utc);
+    assert_eq!(grid("YAHOO:AAPL/BINANCE:BTCUSDT"), Grid::UsEquities);
+    assert_eq!(grid("OANDA:EUR_USD/YAHOO:AAPL"), Grid::UsEquities);
+    let (source, symbol) = formula.hours_market("BINANCE:BTCUSDT*OANDA:EUR_USD");
+    assert_eq!((source, &*symbol), (DataSource::Oanda, "EUR_USD"));
+    assert!(formula.counts_down_bars_of("BINANCE:BTCUSDT/BINANCE:ETHUSDT"));
+    assert!(!formula.counts_down_bars_of("YAHOO:AAPL/BINANCE:BTCUSDT"));
+    assert_eq!(formula.data_delay("BINANCE:BTCUSDT*2"), None);
+    assert_eq!(
+        formula.data_delay("YAHOO:GC=F/BINANCE:BTCUSDT"),
+        DataSource::Yahoo.data_delay("GC=F")
+    );
 }

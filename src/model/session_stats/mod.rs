@@ -390,6 +390,8 @@ impl MarketHours {
     /// The hours of the market `symbol` names on `source`: hours belong to a market, and Yahoo
     /// lists futures and currency pairs beside its stocks.
     pub fn for_market(source: degenview_market_core::DataSource, symbol: &str) -> Self {
+        let (source, symbol) = source.hours_market(symbol);
+        let symbol = &*symbol;
         if source.contract(symbol).is_some() {
             Self::TradingDay
         } else if source == degenview_market_core::DataSource::Yahoo
