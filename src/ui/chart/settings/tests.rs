@@ -825,8 +825,8 @@ fn the_nested_status_line_switch_answers_only_while_titles_are_on() {
         |card: &mut ChartCard, events| screen.run(events, |ui| super::status_line::page(ui, card));
     frame(&mut card, Vec::new());
     let output = frame(&mut card, Vec::new());
-    // The switches' tracks, top to bottom.
-    let switches: Vec<egui::Pos2> = output
+    // The switches' tracks, top to bottom: each is painted as several rects in one place.
+    let mut switches: Vec<egui::Pos2> = output
         .shapes
         .iter()
         .filter_map(|clipped| match &clipped.shape {
@@ -836,6 +836,7 @@ fn the_nested_status_line_switch_answers_only_while_titles_are_on() {
             _ => None,
         })
         .collect();
+    switches.dedup();
     assert_eq!(switches.len(), 5);
     let mut click = |card: &mut ChartCard, pos| {
         let button = |pressed| egui::Event::PointerButton {
