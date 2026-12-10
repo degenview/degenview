@@ -897,6 +897,7 @@ fn stub_app(
                 let planned = crate::mcp::chart::data::plan_add(
                     &chart.drawings,
                     &chart.candles,
+                    false,
                     chart.next_id,
                     &drawings,
                 )?;
@@ -916,8 +917,12 @@ fn stub_app(
             stub_chart_known(workspace_id, chart_id)?;
             let changed = {
                 let mut chart = stub.chart.lock().unwrap();
-                let command =
-                    crate::mcp::chart::data::plan_edit(&chart.drawings, &chart.candles, &edit)?;
+                let command = crate::mcp::chart::data::plan_edit(
+                    &chart.drawings,
+                    &chart.candles,
+                    false,
+                    &edit,
+                )?;
                 if let Some(crate::model::DrawingCommand::Replace { id, drawing }) = command {
                     if let Some(slot) = chart.drawings.iter_mut().find(|d| d.id() == id) {
                         *slot = drawing;
@@ -3732,14 +3737,6 @@ fn bad_candle_and_drawing_arguments_never_reach_the_app() {
         (
             "degenview_add_drawings",
             add(line(json!({"a": {"time": time_of_day(2)}}))),
-        ),
-        (
-            "degenview_add_drawings",
-            add(line(json!({"a": {"time": time_of_day(2), "price": 0}}))),
-        ),
-        (
-            "degenview_add_drawings",
-            add(line(json!({"a": {"time": time_of_day(2), "price": -4}}))),
         ),
         (
             "degenview_add_drawings",

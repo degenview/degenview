@@ -180,6 +180,19 @@ fn run(
         if active && now - last_round >= interval {
             last_round = now;
             engine::poll(engine, provider.as_ref(), &now_ms);
+            let formulas = lock(engine).claim_formulas(now_ms());
+            for planned in formulas {
+                let (engine, provider) = (Arc::clone(engine), Arc::clone(provider));
+                let Some((_, first)) = planned.requests.first() else {
+                    continue;
+                };
+                let symbol = first.symbol.as_str().to_owned();
+                crate::service::work_queue::submit_for_market(
+                    DataSource::Formula,
+                    &symbol,
+                    move || engine::fetch_claimed(&engine, provider.as_ref(), &planned, &now_ms),
+                );
+            }
             // The previous closes of markets that lack one are read on each source's own lane, so a
             // slow candle endpoint never holds back the prices, the ticks or the repaints.
             let asked_at = now_ms();

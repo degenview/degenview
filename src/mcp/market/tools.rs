@@ -669,7 +669,8 @@ impl DegenViewMcp {
             let symbol = instrument.symbol.clone();
             // The chart's own lane for that provider, so a slow or rate-limited one queues here
             // exactly as it does for a chart.
-            crate::service::work_queue::submit_for(source, move || {
+            let asked = symbol.clone();
+            crate::service::work_queue::submit_for_market(source, &asked, move || {
                 let _permit = permit;
                 let _ = sender.send(fetch(source, &symbol, timeframe, limit as u32));
             });

@@ -723,7 +723,8 @@ fn judge(
         return None;
     }
     let previous = previous.filter(|before| day.number - before.number <= MAX_GAP_DAYS);
-    let gap_pct = previous.map(|before| (day.open - before.close) / before.close * 100.0);
+    // Against the size of the close: a spread below zero that opens higher gapped up.
+    let gap_pct = previous.map(|before| (day.open - before.close) / before.close.abs() * 100.0);
     if filter.needs_gap() {
         let gap = gap_pct.filter(|gap| gap.is_finite())?;
         if gap == 0.0 || !filter.gap.admits(gap > 0.0) {

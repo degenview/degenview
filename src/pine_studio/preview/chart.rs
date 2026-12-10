@@ -77,7 +77,10 @@ pub fn chart(
                     preview
                         .market
                         .source
-                        .metered_poll(None)
+                        .request_sources(&preview.market.ticker)
+                        .into_iter()
+                        .filter_map(|source| source.metered_poll(None))
+                        .reduce(|total, next| total + next)
                         .unwrap_or(REFRESH_INTERVAL)
                 }
         })

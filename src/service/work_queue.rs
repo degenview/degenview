@@ -357,6 +357,9 @@ struct Lanes {
     /// A formula's candles wait on whatever its markets' venues keep to, so they take none of the
     /// workers above and may wait for a budget.
     formula: WorkQueue,
+    /// A formula with a market whose host spaces its requests: it sleeps through those slots, so
+    /// it waits apart from the formulas that need not.
+    paced_formula: WorkQueue,
 }
 
 impl Lanes {
@@ -371,6 +374,7 @@ impl Lanes {
             crypto_cap: WorkQueue::new(1),
             alpaca: WorkQueue::set_aside(4),
             formula: WorkQueue::set_aside(4),
+            paced_formula: WorkQueue::set_aside(2),
         }
     }
 
@@ -391,6 +395,14 @@ impl Lanes {
         }
     }
 
+    /// [`Self::of`] for the candles or price of the market `symbol` names on `source`.
+    fn of_market(&self, source: DataSource, symbol: &str) -> &WorkQueue {
+        if source == DataSource::Formula && is_paced_formula(symbol) {
+            return &self.paced_formula;
+        }
+        self.of(source)
+    }
+
     /// The workers that suit a search of `source`'s provider: its lane where its host spaces
     /// requests, otherwise the search workers (a search never waits for a budget of candles).
     fn of_search(&self, source: DataSource) -> &WorkQueue {
@@ -403,6 +415,14 @@ impl Lanes {
 }
 
 static LANES: Lanes = Lanes::new();
+
+/// Whether the formula `symbol` has a market whose host spaces its requests.
+pub fn is_paced_formula(symbol: &str) -> bool {
+    DataSource::Formula
+        .request_sources(symbol)
+        .into_iter()
+        .any(crate::service::is_paced)
+}
 
 pub fn submit(job: impl FnOnce() + Send + 'static) {
     LANES.general.submit(job);
@@ -430,6 +450,22 @@ pub fn start_for<T: Send + 'static>(
     LANES.of(source).start(notify, job)
 }
 
+/// [`submit_for`] a request for the market `symbol` names: a formula's go where its markets'
+/// providers let them.
+pub fn submit_for_market(source: DataSource, symbol: &str, job: impl FnOnce() + Send + 'static) {
+    LANES.of_market(source, symbol).submit(job);
+}
+
+/// [`submit_for_market`] as [`WorkQueue::start`].
+pub fn start_for_market<T: Send + 'static>(
+    source: DataSource,
+    symbol: &str,
+    notify: Option<Notify>,
+    job: impl FnOnce() -> T + Send + 'static,
+) -> Pending<T> {
+    LANES.of_market(source, symbol).start(notify, job)
+}
+
 /// Runs a search of `source`'s provider for a picker, as [`WorkQueue::start`]: on that provider's
 /// lane when it has one, otherwise on the search workers.
 pub fn start_search<T: Send + 'static>(
@@ -443,6 +479,14 @@ pub fn start_search<T: Send + 'static>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_formula_with_a_paced_market_waits_apart() {
+        let lanes = Lanes::new();
+        let of = |symbol| lanes.of_market(DataSource::Formula, symbol) as *const WorkQueue;
+        assert_eq!(of("KRAKEN:XBTUSD/2"), &lanes.paced_formula as *const _);
+        assert_eq!(of("BINANCE:BTCUSDT/2"), &lanes.formula as *const _);
+    }
     use crate::service::notify::counting::counter;
     use std::sync::atomic::Ordering;
     use std::time::{Duration, Instant};

@@ -112,7 +112,8 @@ impl TrendLoader {
         arrived: Arc<dyn Fn() + Send + Sync>,
     ) {
         let loader = self.clone();
-        service::work_queue::submit_for(instrument.source, move || {
+        let (source, symbol) = (instrument.source, instrument.symbol.clone());
+        service::work_queue::submit_for_market(source, &symbol, move || {
             if !wanted() {
                 loader.release(&instrument.key());
                 return;

@@ -424,6 +424,17 @@ impl DataSource {
             .map_or((self, symbol.into()), |leg| (leg.source, leg.symbol.into()))
     }
 
+    /// The providers a request for the market `symbol` names goes to: its own, and for a formula
+    /// one for each of its markets.
+    pub fn request_sources(self, symbol: &str) -> Vec<Self> {
+        let legs = self.legs(symbol);
+        if legs.is_empty() {
+            vec![self]
+        } else {
+            legs.into_iter().map(|leg| leg.source).collect()
+        }
+    }
+
     /// The markets a formula is made of; none for any other market.
     pub(crate) fn legs(self, symbol: &str) -> Vec<InstrumentId> {
         if self != Self::Formula {

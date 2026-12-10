@@ -41,7 +41,7 @@ impl Fake {
 }
 
 impl OverlayBackend for Fake {
-    fn submit(&self, _: DataSource, job: Box<dyn FnOnce() + Send>) {
+    fn submit(&self, _: DataSource, _: &str, job: Box<dyn FnOnce() + Send>) {
         self.jobs.lock().unwrap().push(job);
     }
 
@@ -172,7 +172,7 @@ fn a_refresh_adds_to_an_overlays_candles_and_a_gap_starts_them_again() {
         frame(&mut hub, 1, &list, now);
         fake.run_jobs();
         hub.poll(&egui::Context::default(), now);
-        now += refresh_after(DataSource::CoinGecko, 1, false, None);
+        now += refresh_after(DataSource::CoinGecko, "X", 1, false, None);
         hub.feed(&bitcoin, Timeframe::HOUR_1)
             .unwrap()
             .candles
@@ -357,11 +357,11 @@ fn a_market_the_source_cannot_chart_at_this_timeframe_is_blocked_and_not_asked_a
 #[test]
 fn a_compared_stock_is_asked_less_often_while_the_market_is_shut() {
     assert_eq!(
-        refresh_after(DataSource::Alpaca, 1, false, None),
+        refresh_after(DataSource::Alpaca, "X", 1, false, None),
         MIN_REFRESH
     );
     assert_eq!(
-        refresh_after(DataSource::Alpaca, 1, true, None),
+        refresh_after(DataSource::Alpaca, "X", 1, true, None),
         SETTLED_POLL
     );
 }
@@ -369,23 +369,23 @@ fn a_compared_stock_is_asked_less_often_while_the_market_is_shut() {
 #[test]
 fn refreshing_slows_down_as_more_markets_are_active() {
     assert_eq!(
-        refresh_after(DataSource::Binance, 1, false, None),
+        refresh_after(DataSource::Binance, "X", 1, false, None),
         Duration::from_secs(5)
     );
     assert_eq!(
-        refresh_after(DataSource::Binance, 100, false, None),
+        refresh_after(DataSource::Binance, "X", 100, false, None),
         Duration::from_secs(25)
     );
     assert_eq!(
-        refresh_after(DataSource::Binance, 1_000, false, None),
+        refresh_after(DataSource::Binance, "X", 1_000, false, None),
         Duration::from_secs(250)
     );
     assert_eq!(
-        refresh_after(DataSource::CoinGecko, 1, false, None),
+        refresh_after(DataSource::CoinGecko, "X", 1, false, None),
         Duration::from_secs(15)
     );
     assert_eq!(
-        refresh_after(DataSource::Kraken, 1, false, None),
+        refresh_after(DataSource::Kraken, "X", 1, false, None),
         Duration::from_secs(15)
     );
 }
@@ -405,7 +405,7 @@ fn the_sources_an_overlay_asks_less_often_are_the_ones_whose_host_keeps_a_schedu
     for source in DataSource::ALL {
         let is_slow = slow.contains(&source);
         assert_eq!(
-            refresh_after(source, 1, false, None),
+            refresh_after(source, "X", 1, false, None),
             if is_slow {
                 SLOW_MIN_REFRESH
             } else {
@@ -414,7 +414,7 @@ fn the_sources_an_overlay_asks_less_often_are_the_ones_whose_host_keeps_a_schedu
             "{source:?}"
         );
         assert_eq!(
-            retry_after(source),
+            retry_after(source, "X"),
             if is_slow {
                 SLOW_RETRY_AFTER
             } else {
@@ -798,4 +798,19 @@ fn charts_on_different_timeframes_hold_their_own_candles_of_a_market() {
     // A chart leaving a timeframe drops what only it held.
     hub.sync_chart(2, &list, Timeframe::HOUR_1, Some(10 * HOUR));
     assert_eq!(hub.series_count(), 1);
+}
+
+#[test]
+fn a_formula_is_asked_as_often_as_its_markets_can_be() {
+    let formula = DataSource::Formula;
+    let plain = "BINANCE:ETHUSDT/BINANCE:BTCUSDT";
+    let two_paced = "KRAKEN:XBTUSD/KRAKEN:ETHUSD";
+    assert_eq!(refresh_after(formula, plain, 1, false, None), MIN_REFRESH);
+    assert_eq!(retry_after(formula, plain), RETRY_AFTER);
+    // One request for each market, so twice the wait of a chart of one of them.
+    assert_eq!(
+        refresh_after(formula, two_paced, 1, false, None),
+        SLOW_MIN_REFRESH * 2
+    );
+    assert_eq!(retry_after(formula, two_paced), SLOW_RETRY_AFTER);
 }

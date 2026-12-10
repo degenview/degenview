@@ -74,7 +74,7 @@ impl RulerReadout {
     pub fn new(start_price: f64, end_price: f64, bars: usize, span_secs: i64) -> Self {
         let price_delta = end_price - start_price;
         let percent = if start_price != 0.0 {
-            price_delta / start_price * 100.0
+            price_delta / start_price.abs() * 100.0
         } else {
             0.0
         };

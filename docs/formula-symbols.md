@@ -71,7 +71,10 @@ account cannot show and this does not do: intraday highs and lows can differ fro
   back to there; then the legs reaching back least are asked for older candles, doubling, up to four
   times, until the formula has the count asked for.
 - Formula fetches have workers of their own, which may wait for a venue's budget, as may the
-  threads the legs are asked from (`Legs::inherit`).
+  threads the legs are asked from (`Legs::inherit`). Those with a leg whose host spaces requests
+  have separate ones (`work_queue::submit_for_market`), so they do not hold up the rest.
+- A refresh costs a request for every leg (`DataSource::request_sources`): a formula with rationed
+  legs is refreshed and retried as seldom as their requests together are earned.
 - A leg's error is the formula's. A leg with no time range (`CRYPTOCAP`) has nothing older.
 - No stream: charts poll.
 - Hours are the legs' (`DataSource::hours_market`: the leg that trades least), so a formula with a
@@ -79,10 +82,15 @@ account cannot show and this does not do: intraday highs and lows can differ fro
   latest leg, and counts down a bar only where every leg's bars close on the UTC clock and none is
   biquote's. Its volume is shown only where a leg has one.
 - The watchlist price is the newest joined daily close against the one before it, for a coin too.
+  It is asked outside the quote round (`Engine::claim_formulas`), which waits for every source it
+  asks, and a failing formula backs off by itself, not with the other formulas.
 - No tradable price: paper trading takes no formula. No currency is written beside its values.
 - A value of zero or less is a real value (`DataSource::takes_values_below_zero`): a row shows how
   far it moved and no percentage. Price alerts still take levels above zero only, as everywhere: the
   sheet shows the value, and the chart's menu says why it offers none at or under zero.
+  A percentage of such values is taken of their size (`/ before.abs()`), so up stays up: change
+  figures, the measuring ruler, session gaps and compared markets (`overlay::scale::rebase`). MCP
+  drawings may be placed there, and a strategy's fixed quantity fills there.
 
 ## Not done
 

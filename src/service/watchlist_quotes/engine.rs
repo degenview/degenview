@@ -75,6 +75,19 @@ impl Default for Config {
 /// How long a look-up of a market's previous close may run before it is asked for again.
 const REFERENCE_CLAIM_MS: i64 = 120_000;
 
+/// How long a formula's request may be out before it is taken for lost: its lane may be waiting
+/// on slow providers.
+const FORMULA_CLAIM_MS: i64 = 600_000;
+
+/// When a formula is next asked.
+#[derive(Clone, Copy, Default)]
+struct FormulaTurn {
+    /// When the request now out was handed out.
+    asked_ms: Option<i64>,
+    next_ms: i64,
+    backoff_secs: f64,
+}
+
 /// How long a sidebar's demand lasts without being renewed. A sidebar draws every
 /// frame it is on screen; one on a background tab or in a hidden or covered window
 /// draws none, so its demand lapses instead of polling for nobody.
@@ -169,6 +182,9 @@ pub struct Engine {
     /// Markets whose look-up is running in the background, and when it was handed out: a look-up
     /// the lane never ran, or that never came back, is asked again after `REFERENCE_CLAIM_MS`.
     reference_pending: HashMap<String, i64>,
+    /// Per formula, by instrument key. A formula's markets are other providers', so it is asked
+    /// outside the round and backs off on its own.
+    formulas: HashMap<String, FormulaTurn>,
     /// The day of its own grid each source was last published on, so that the quotes of a source
     /// whose day has turned are shown again without waiting for a new price.
     day_seen: HashMap<DataSource, i64>,
@@ -196,6 +212,7 @@ impl Engine {
             daily_change: DailyChange::default(),
             day_references: HashMap::new(),
             reference_pending: HashMap::new(),
+            formulas: HashMap::new(),
             day_seen: HashMap::new(),
             supplies: DataSource::ALL
                 .into_iter()
@@ -451,6 +468,7 @@ impl Engine {
             self.polls.remove(key);
             self.unresolved_chains.remove(key);
             self.day_references.remove(key);
+            self.formulas.remove(key);
         }
         self.book.remove(&expired);
     }
@@ -701,7 +719,43 @@ impl Engine {
         now - state.last_poll_ms >= refresh_interval_secs(listing.source) as i64 * 1_000 - 1_000
     }
 
-    /// One round: every due listing gets one batched request.
+    /// The formulas that are due, handed out in up to two batches: the caller asks each in the
+    /// background with [`fetch_claimed`], as their markets' providers may keep a request waiting
+    /// for seconds, and no other price waits with it. Those with a market whose host spaces its
+    /// requests are apart from the rest.
+    pub fn claim_formulas(&mut self, now: i64) -> Vec<Planned> {
+        let wanted = self.wanted();
+        let interval = refresh_interval_secs(DataSource::Formula) as i64 * 1_000 - 1_000;
+        let mut batches: BTreeMap<bool, Planned> = BTreeMap::new();
+        for (key, instrument) in &wanted {
+            if instrument.source != DataSource::Formula || !self.is_polled(key, instrument, now) {
+                continue;
+            }
+            let turn = self.formulas.entry(key.clone()).or_default();
+            let out = turn.asked_ms.is_some_and(|at| now - at < FORMULA_CLAIM_MS);
+            if out || now < turn.next_ms {
+                continue;
+            }
+            turn.asked_ms = Some(now);
+            turn.next_ms = now + interval;
+            let request = QuoteRequest {
+                symbol: instrument.venue_symbol(),
+                chain: None,
+            };
+            let paced = crate::service::work_queue::is_paced_formula(&instrument.symbol);
+            batches
+                .entry(paced)
+                .or_insert_with(|| Planned {
+                    listing: instrument.listing(),
+                    requests: Vec::new(),
+                })
+                .requests
+                .push((key.clone(), request));
+        }
+        batches.into_values().collect()
+    }
+
+    /// One round: every due listing but the formulas' gets one batched request.
     pub fn plan(&mut self, now: i64) -> Vec<Planned> {
         let wanted = self.wanted();
         self.prune(&wanted, now);
@@ -709,7 +763,7 @@ impl Engine {
         self.turn_days(now);
         let mut by_listing: BTreeMap<(u8, bool), Planned> = BTreeMap::new();
         for (key, instrument) in &wanted {
-            if !self.is_polled(key, instrument, now) {
+            if instrument.source == DataSource::Formula || !self.is_polled(key, instrument, now) {
                 continue;
             }
             let listing = instrument.listing();
@@ -751,6 +805,37 @@ impl Engine {
 
     // MARK: Applying results
 
+    /// Takes in a formula batch: each formula that failed waits by its own count.
+    fn schedule_formulas(
+        &mut self,
+        planned: &Planned,
+        failed: &HashMap<&str, &ProviderError>,
+        now: i64,
+    ) {
+        for (key, request) in &planned.requests {
+            let Some(turn) = self.formulas.get_mut(key) else {
+                continue;
+            };
+            turn.asked_ms = None;
+            let Some(failure) = failed.get(request.symbol.as_str()) else {
+                turn.backoff_secs = 0.0;
+                continue;
+            };
+            // Never sooner than a formula that answered.
+            if failure.kind == ErrorKind::MissingKey {
+                turn.next_ms = turn.next_ms.max(now + 60_000);
+                continue;
+            }
+            let (low, high) = if failure.is_rate_limited() {
+                self.config.rate_limit_backoff
+            } else {
+                self.config.failure_backoff
+            };
+            turn.backoff_secs = (turn.backoff_secs * 2.0).max(low).min(high);
+            turn.next_ms = turn.next_ms.max(now + (turn.backoff_secs * 1_000.0) as i64);
+        }
+    }
+
     pub fn apply(&mut self, planned: &Planned, outcome: &Outcome, now: i64) {
         let source = planned.listing.source;
         let mut state = self
@@ -768,7 +853,15 @@ impl Engine {
             }
         }
         let source_answered = !outcome.quotes.is_empty() || outcome.complete;
+        if source == DataSource::Formula {
+            self.schedule_formulas(planned, &failed, now);
+        }
         match outcome.worst_failure() {
+            // One formula's failing market says nothing of the others', which ask other hosts:
+            // it waits by its own turn.
+            Some(failure) if source == DataSource::Formula => {
+                state.last_error = Some(quote_message(failure));
+            }
             Some(failure) if failure.kind == ErrorKind::MissingKey => {
                 state.next_allowed_ms = now + 60_000;
                 state.last_error = Some(quote_message(failure));
@@ -1154,6 +1247,23 @@ fn bisect(
     }
 }
 
+/// Asks a batch [`Engine::claim_formulas`] handed out and takes in the answer. The engine lock
+/// is not held across the requests.
+pub fn fetch_claimed(
+    engine: &Mutex<Engine>,
+    provider: &dyn QuoteProvider,
+    planned: &Planned,
+    now: &dyn Fn() -> i64,
+) {
+    let requests: Vec<QuoteRequest> = planned
+        .requests
+        .iter()
+        .map(|(_, request)| request.clone())
+        .collect();
+    let outcome = fetch(provider, planned.listing, &requests);
+    lock(engine).apply(planned, &outcome, now());
+}
+
 /// One full round against a shared engine: look up missing DEX networks, plan, fetch every
 /// due source in parallel, apply. The engine lock is never held across network calls.
 pub fn poll(engine: &Mutex<Engine>, provider: &dyn QuoteProvider, now: &dyn Fn() -> i64) {
@@ -1241,6 +1351,8 @@ mod tests {
         failure: Mutex<Option<ProviderError>>,
         /// A request holding any of these symbols fails as a page, not as a symbol.
         page_fails: Mutex<HashSet<String>>,
+        /// These symbols fail while their page's others answer, as a formula's do.
+        symbol_fails: Mutex<HashSet<String>>,
         /// Every request is refused as if it named an unknown symbol.
         reject_all: Mutex<bool>,
         /// From this many requests on, the provider answers with a rate limit.
@@ -1267,6 +1379,7 @@ mod tests {
                 reject: Mutex::default(),
                 failure: Mutex::default(),
                 page_fails: Mutex::default(),
+                symbol_fails: Mutex::default(),
                 reject_all: Mutex::default(),
                 limit_after: Mutex::default(),
                 calls: Mutex::default(),
@@ -1342,7 +1455,12 @@ mod tests {
                 return Err(ProviderError::new(listing, ErrorKind::UnknownSymbol));
             }
             let prices = self.prices.lock().unwrap();
-            Ok(Outcome::from_quotes(
+            let failing: Vec<String> = requests
+                .iter()
+                .map(|r| r.symbol.as_str().to_owned())
+                .filter(|symbol| self.symbol_fails.lock().unwrap().contains(symbol))
+                .collect();
+            let mut outcome = Outcome::from_quotes(
                 requests
                     .iter()
                     .filter_map(|r| {
@@ -1365,7 +1483,14 @@ mod tests {
                         })
                     })
                     .collect(),
-            ))
+            );
+            if !failing.is_empty() {
+                outcome.quotes.retain(|symbol, _| !failing.contains(symbol));
+                outcome
+                    .failed
+                    .push((failing, ProviderError::refused(listing, "no answer")));
+            }
+            Ok(outcome)
         }
 
         fn batch_size(&self, listing: Listing) -> usize {
@@ -1435,6 +1560,58 @@ mod tests {
     }
 
     const T0: i64 = 1_700_000_000_000;
+
+    #[test]
+    fn formulas_are_asked_outside_the_round_and_fail_alone() {
+        let (engine, book, provider) = setup();
+        let fine = id(DataSource::Formula, "BINANCE:ETHUSDT/BINANCE:BTCUSDT");
+        let broken = id(DataSource::Formula, "OANDA:EUR_USD*2");
+        let slow = id(DataSource::Formula, "KRAKEN:XBTUSD/2");
+        provider.price(&fine.symbol, 0.5);
+        provider.price(&slow.symbol, 9.0);
+        provider
+            .symbol_fails
+            .lock()
+            .unwrap()
+            .insert(broken.symbol.clone());
+        provider.price("BTCUSDT", 100.0);
+        let plain = id(DataSource::Binance, "BTCUSDT");
+        let all = vec![plain.clone(), fine.clone(), broken.clone(), slow.clone()];
+        lock(&engine).update(1, all, true, T0);
+
+        // The round that everything else waits on asks for no formula.
+        round(&engine, &provider, T0);
+        assert_eq!(provider.calls().len(), 1);
+
+        let batches = lock(&engine).claim_formulas(T0);
+        assert_eq!(batches.len(), 2, "the paced one apart: {batches:?}");
+        assert!(lock(&engine).claim_formulas(T0).is_empty(), "already out");
+        for planned in &batches {
+            fetch_claimed(&engine, provider.as_ref(), planned, &|| T0);
+        }
+        assert_eq!(last(&book, &fine), Some(0.5));
+        assert_eq!(last(&book, &slow), Some(9.0));
+
+        // The good ones keep their pace while the failing one waits longer each time.
+        let mut asked = Vec::new();
+        for turn in 1..=8 {
+            let now = T0 + turn * 10_000;
+            lock(&engine).update(1, vec![fine.clone(), broken.clone()], true, now);
+            let batches = lock(&engine).claim_formulas(now);
+            for planned in batches {
+                asked.extend(
+                    planned
+                        .requests
+                        .iter()
+                        .map(|(_, r)| r.symbol.as_str().to_owned()),
+                );
+                fetch_claimed(&engine, provider.as_ref(), &planned, &|| now);
+            }
+        }
+        let times = |symbol: &str| asked.iter().filter(|asked| *asked == symbol).count();
+        assert_eq!(times(&fine.symbol), 8);
+        assert!(times(&broken.symbol) < 5, "{}", times(&broken.symbol));
+    }
 
     #[test]
     fn one_batched_request_per_source_merging_every_window_and_list() {

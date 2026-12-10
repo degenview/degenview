@@ -572,11 +572,11 @@ impl Broker {
 
     /// The quantity an entry gets when the script gives none, if it filled at `price`.
     pub fn default_quantity(&self, price: f64) -> f64 {
-        if price <= 0.0 {
-            return 0.0;
-        }
         match self.settings.quantity_type {
+            // A number of contracts needs no price: a spread at or below zero still fills.
             super::QuantityType::Fixed => self.settings.quantity_value,
+            // No sum of money buys a quantity of something priced at nothing or less.
+            _ if price <= 0.0 => 0.0,
             super::QuantityType::Cash => self.settings.quantity_value / price,
             super::QuantityType::PercentOfEquity => {
                 self.equity(price).max(0.0) * self.settings.quantity_value / 100.0 / price
@@ -1116,6 +1116,22 @@ mod tests {
         let at = |day: i64, hour: i64| (20_795 + day) * 86_400_000 + (hour + 5) * 3_600_000;
         assert_eq!(broker.local_day(at(0, 21)), broker.local_day(at(1, 10)));
         assert_ne!(broker.local_day(at(0, 19)), broker.local_day(at(0, 21)));
+    }
+
+    #[test]
+    fn a_number_of_contracts_needs_no_price_above_zero() {
+        let fixed = Broker::new(StrategySettings {
+            quantity_type: crate::pine::strategy::QuantityType::Fixed,
+            quantity_value: 3.0,
+            ..settings()
+        });
+        assert_eq!(fixed.default_quantity(-5.0), 3.0);
+        let cash = Broker::new(StrategySettings {
+            quantity_type: crate::pine::strategy::QuantityType::Cash,
+            ..settings()
+        });
+        assert_eq!(cash.default_quantity(-5.0), 0.0);
+        assert_eq!(cash.default_quantity(0.0), 0.0);
     }
 
     #[test]
