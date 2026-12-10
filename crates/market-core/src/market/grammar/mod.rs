@@ -193,3 +193,10 @@ fn split_at_longest_quote<'a>(
 fn head_of(upper: &str) -> &str {
     upper.split(['/', '-', ' ', '_']).next().unwrap_or(upper)
 }
+
+/// The ticker of a stock market's name. A stock names no pair, so the hyphen of `BRK-B` or
+/// `AP-UN.TO` is part of it, and only a name written after it (`AAPL — Apple Inc.`) is left off.
+fn stock_ticker_of(symbol: &str) -> String {
+    let upper = symbol.to_uppercase();
+    upper.split(' ').next().unwrap_or_default().to_owned()
+}
