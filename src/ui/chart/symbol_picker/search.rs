@@ -869,7 +869,7 @@ mod tests {
         let ctx = egui::Context::default();
         let lookup = Lookup::of("bitcoin", Scope::All, Some(DataSource::Binance));
         let mut search = SymbolSearch::new(backend);
-        let mut listed = |search: &mut SymbolSearch| {
+        let listed = |search: &mut SymbolSearch| {
             let deadline = Instant::now() + Duration::from_secs(5);
             loop {
                 let listing = search.listing(&ctx, &lookup, Scope::All);
