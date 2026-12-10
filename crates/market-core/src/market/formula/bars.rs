@@ -1,17 +1,21 @@
 //! A formula's candles out of its legs'.
 //!
 //! TradingView's rule on a daily chart, measured on 299 bars of
-//! `BINANCE:BTCUSDT/BINANCE:ETHUSDT` and others (2026-12-09), used here at every length: open and
-//! close are the formula of the legs' opens and closes; the formula of all their highs and of all
-//! their lows are two more prices; the high is the largest of the four and the low the smallest.
-//! One leg's high is never put with another's low. The volume is the sum of the legs', each
-//! market once. TradingView builds its intraday spreads from one-minute bars instead (paid plans,
-//! not measured), so highs and lows there can differ.
+//! `BINANCE:BTCUSDT/BINANCE:ETHUSDT` and others (2026-12-09): open and close are the formula of
+//! the legs' opens and closes; the formula of all their highs and of all their lows are two more
+//! prices; the high is the largest of the four and the low the smallest. One leg's high is never
+//! put with another's low. The volume is the sum of the legs', each market once.
+//!
+//! Its week of a spread is not that rule over the legs' weeks: it is the spread's days rolled up
+//! (measured 2026-12-10), so [`combine`] is given days for anything longer ([`leg_timeframe`],
+//! [`roll_up`]). TradingView builds its intraday spreads from one-minute bars (paid plans, not
+//! measured); here they come from the legs' candles of the same length, so highs and lows there
+//! can differ.
 //!
 //! A bar exists only where every leg has one: nothing is carried forward.
 
 use super::Formula;
-use crate::market::bucket::bucket_start_ms;
+use crate::market::bucket::{bucket_start_ms, next_bucket_start_ms};
 use crate::{Kline, Timeframe};
 use std::collections::BTreeMap;
 
@@ -20,6 +24,34 @@ const DAY_MS: i64 = 86_400_000;
 /// How long before 00:00 UTC a venue may stamp the next day's bar: currency and futures sessions
 /// open the evening before (Yahoo's week of a currency pair is stamped Sunday 21:00).
 const EVENING_MS: i64 = 4 * 3_600_000;
+
+/// The candle length the legs of a chart of `timeframe` are asked in: anything longer than a day
+/// is made from days.
+pub fn leg_timeframe(timeframe: Timeframe) -> Timeframe {
+    if timeframe.nominal_ms() > DAY_MS {
+        Timeframe::DAY_1
+    } else {
+        timeframe
+    }
+}
+
+/// A formula's candles as candles of `timeframe`, which is longer than a day, each opening where
+/// its bucket does.
+pub fn roll_up(candles: &[Kline], timeframe: Timeframe) -> Vec<Kline> {
+    let mut rolled: Vec<Kline> = Vec::new();
+    for candle in candles {
+        let start = bucket(timeframe, candle);
+        match rolled.last_mut() {
+            Some(last) if last.open_time == start => last.absorb(candle),
+            _ => rolled.push(Kline {
+                open_time: start,
+                close_time: next_bucket_start_ms(timeframe, start) - 1,
+                ..candle.clone()
+            }),
+        }
+    }
+    rolled
+}
 
 /// The bucket `candle` belongs to. Venues stamp one day differently (Alpaca at New York's
 /// midnight, a coin at 00:00 UTC, a currency pair the evening before), and a share's hour starts

@@ -2,6 +2,8 @@
 //! own. Its candles are made from its legs', each asked of the venue it names ([`Legs`]) for the
 //! same length and span, and its watchlist price from the legs' daily candles.
 //!
+//! A candle longer than a day is the formula's days rolled up ([`Formula::rolled_up`]).
+//!
 //! Candles are counted, not timed, and a share's market shuts: the newest hundred hours of a coin
 //! can all be later than the newest of a share, and only a fifth of them are hours the share
 //! traded. A leg that holds too little up to where the stalest leg ends is paged back to there
@@ -23,6 +25,7 @@ use super::venue::quotes::{Fetched, Outcome, QuoteRequest, QuoteSource};
 use super::venue::search::{Found, SymbolSearch};
 use crate::error::{ErrorKind, ProviderError};
 use degenview_market_core::exchange::Market;
+use degenview_market_core::market::bucket::FoldPlan;
 use degenview_market_core::market::formula::{self, Formula as Expression};
 use degenview_market_core::market::quote::SourceQuote;
 use degenview_market_core::{DataSource, InstrumentId, Kline, Timeframe, VenueSymbol};
@@ -48,6 +51,78 @@ impl Formula {
         Self {
             legs: context.legs.clone(),
         }
+    }
+
+    /// The candles `span` asks for, from the legs' candles of `timeframe`.
+    fn made(
+        &self,
+        expression: &Expression,
+        timeframe: Timeframe,
+        span: Span,
+    ) -> Result<Vec<Kline>, ProviderError> {
+        let mut series = self.gathered(expression, timeframe, span)?;
+        self.fill(expression, timeframe, span, &mut series)?;
+        let mut candles = formula::combine(expression, &series, timeframe);
+        let excess = candles.len().saturating_sub(span.count());
+        candles.drain(..excess);
+        Ok(candles)
+    }
+
+    /// The candles `span` asks for of a `timeframe` longer than a day: the formula's days rolled
+    /// up. Each leg is asked for as many days as those candles can hold, which spans at least as
+    /// many of them whichever days its market trades, so nothing is filled in afterwards.
+    fn rolled_up(
+        &self,
+        expression: &Expression,
+        timeframe: Timeframe,
+        span: Span,
+    ) -> Result<Vec<Kline>, ProviderError> {
+        let plan = FoldPlan::new(timeframe, &[Timeframe::DAY_1])
+            .ok_or_else(|| ProviderError::unsupported(DataSource::Formula, timeframe))?;
+        let days = match span {
+            Span::Latest(count) => Span::Latest(plan.base_count(count)),
+            Span::Between {
+                start_ms,
+                end_ms,
+                max,
+            } => Span::Between {
+                start_ms,
+                end_ms,
+                max: plan.base_count(max),
+            },
+        };
+        let series = self.gathered(expression, Timeframe::DAY_1, days)?;
+        let daily = formula::combine(expression, &series, Timeframe::DAY_1);
+        let mut candles = formula::roll_up(&daily, timeframe);
+        // A currency's day before `end_ms` may belong to the candle that opens there.
+        if let Span::Between { end_ms, .. } = span {
+            candles.retain(|candle| candle.open_time < end_ms);
+        }
+        let excess = candles.len().saturating_sub(span.count());
+        candles.drain(..excess);
+        Ok(candles)
+    }
+
+    /// The legs' candles of `timeframe` for `span`, a leg that has run on past the others paged
+    /// back to them.
+    fn gathered(
+        &self,
+        expression: &Expression,
+        timeframe: Timeframe,
+        span: Span,
+    ) -> Result<Vec<Vec<Kline>>, ProviderError> {
+        // A refresh asks for a handful, of which a share and a coin may have none in common. A
+        // leg is held by the series cache, which refreshes its end, so a longer one costs no
+        // more than a short one.
+        let asked = match span {
+            Span::Latest(count) => Span::Latest(count.max(LEG_FLOOR)),
+            between => between,
+        };
+        let mut series = self.leg_series(expression, timeframe, asked)?;
+        if let Span::Latest(count) = span {
+            self.reach_back(expression, timeframe, count, &mut series)?;
+        }
+        Ok(series)
     }
 
     /// The candles of each leg of `expression`, asked at once.
@@ -103,7 +178,8 @@ impl Formula {
             let Some(first) = candles.first().map(|candle| candle.open_time) else {
                 continue;
             };
-            if held >= count.div_ceil(2) {
+            // With nothing newer than `end`, a short leg is one with a short history.
+            if held >= count.div_ceil(2) || held == candles.len() {
                 continue;
             }
             let older = Span::Between {
@@ -248,22 +324,12 @@ impl Venue for Formula {
 impl CandleSource for Formula {
     fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
         let expression = expression(request.symbol)?;
-        // A refresh asks for a handful, of which a share and a coin may have none in common. A
-        // leg is held by the series cache, which refreshes its end, so a longer one costs no
-        // more than a short one.
-        let asked = match request.span {
-            Span::Latest(count) => Span::Latest(count.max(LEG_FLOOR)),
-            between => between,
-        };
-        let mut series = self.leg_series(&expression, request.timeframe, asked)?;
-        if let Span::Latest(count) = request.span {
-            self.reach_back(&expression, request.timeframe, count, &mut series)?;
+        let timeframe = request.timeframe;
+        if formula::leg_timeframe(timeframe) == timeframe {
+            self.made(&expression, timeframe, request.span)
+        } else {
+            self.rolled_up(&expression, timeframe, request.span)
         }
-        self.fill(&expression, request.timeframe, request.span, &mut series)?;
-        let mut candles = formula::combine(&expression, &series, request.timeframe);
-        let excess = candles.len().saturating_sub(request.span.count());
-        candles.drain(..excess);
-        Ok(candles)
     }
 }
 

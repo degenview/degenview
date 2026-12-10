@@ -517,3 +517,43 @@ fn a_bar_stamped_the_evening_before_belongs_to_the_next_day() {
         );
     }
 }
+
+/// TradingView's week of `(BINANCE:ETHUSDT+BINANCE:SOLUSDT)/BINANCE:BNBUSDT` from 2026-11-30 and
+/// the seven days it is made of, read off its chart.
+#[test]
+fn a_week_rolled_up_from_days_is_tradingviews() {
+    const DAY: i64 = 86_400_000;
+    let monday = 20_787 * DAY;
+    let days = [
+        [3.112157951, 3.143216036, 3.10077135, 3.133220363],
+        [3.133238391, 3.142126575, 3.067589059, 3.067589059],
+        [3.067571388, 3.085627231, 3.063961103, 3.072826476],
+        [3.072789396, 3.242198937, 3.072789396, 3.242198937],
+        [3.242112562, 3.419611123, 3.222475366, 3.419611123],
+        [3.419531686, 3.419531686, 3.208783048, 3.26114365],
+        [3.261196839, 3.283273517, 3.256122293, 3.256122293],
+    ];
+    let candles: Vec<Kline> = days
+        .iter()
+        .enumerate()
+        .map(|(day, [open, high, low, close])| Kline {
+            open_time: monday + day as i64 * DAY,
+            close_time: monday + (day as i64 + 1) * DAY - 1,
+            open: *open,
+            high: *high,
+            low: *low,
+            close: *close,
+            volume: 1.0,
+        })
+        .collect();
+    let weeks = roll_up(&candles, Timeframe::WEEK_1);
+    assert_eq!(weeks.len(), 1);
+    let week = &weeks[0];
+    assert_eq!(
+        (week.open, week.high, week.low, week.close),
+        (3.112157951, 3.419611123, 3.063961103, 3.256122293)
+    );
+    assert_eq!((week.open_time, week.volume), (monday, 7.0));
+    assert_eq!(leg_timeframe(Timeframe::WEEK_1), Timeframe::DAY_1);
+    assert_eq!(leg_timeframe(Timeframe::DAY_1), Timeframe::DAY_1);
+}

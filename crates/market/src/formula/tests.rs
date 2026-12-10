@@ -256,3 +256,48 @@ fn a_failed_top_up_keeps_the_bars_there_are() {
     rig.legs.answer("BINANCE:BTCUSDT", Ok(vec![bar(3, 1.0)]));
     assert!(fetch(&none).unwrap_err().is_rate_limited());
 }
+
+/// Days from Monday 2026-11-16 on.
+fn day_after_monday(day: i64, close: f64) -> Kline {
+    bar(20_773 + day, close)
+}
+
+#[test]
+fn a_week_is_the_formulas_days_rolled_up() {
+    let rig = Rig::new();
+    // Their ratio peaks on a day neither leg's week would show: 10/1, then 12/6.
+    rig.legs.answer(
+        "BINANCE:BTCUSDT",
+        Ok([8.0, 10.0, 12.0, 9.0]
+            .into_iter()
+            .enumerate()
+            .map(|(day, close)| day_after_monday(day as i64, close))
+            .collect()),
+    );
+    rig.legs.answer(
+        "BINANCE:ETHUSDT",
+        Ok([4.0, 1.0, 6.0, 3.0]
+            .into_iter()
+            .enumerate()
+            .map(|(day, close)| day_after_monday(day as i64, close))
+            .collect()),
+    );
+    let venues = Venues::new(&rig.context());
+    let symbol = ratio();
+    let weeks = venues
+        .venue(DataSource::Formula)
+        .candles()
+        .fetch(&CandleRequest::latest(&symbol, Timeframe::WEEK_1, 1))
+        .unwrap();
+    assert_eq!(weeks.len(), 1);
+    let week = &weeks[0];
+    assert_eq!(week.open_time, 20_773 * DAY);
+    assert_eq!(
+        (week.open, week.high, week.low, week.close, week.volume),
+        (2.0, 10.0, 2.0, 3.0, 8.0)
+    );
+    // Each leg is asked for its days, once: never for its weeks, and for nothing older.
+    let mut asked = rig.legs.asked();
+    asked.sort();
+    assert_eq!(asked, ["BINANCE:BTCUSDT 1d 100", "BINANCE:ETHUSDT 1d 100"]);
+}

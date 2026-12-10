@@ -33,12 +33,17 @@ alerts, Pine and the MCP tools take it with no case of their own.
 ## Bars
 
 TradingView's rule for a daily bar, measured on `BINANCE:BTCUSDT/BINANCE:ETHUSDT` on 2026-12-09
-(299 of 299 bars exact), applied at every length:
+(299 of 299 bars exact), used for every candle of a day or shorter:
 
 - open = the formula of the opens, close = the formula of the closes;
 - `hh` = the formula of every leg's high, `ll` = of every leg's low;
 - high = the largest of open, close, `hh`, `ll`; low = the smallest of them;
 - volume = the sum over the different markets (a number adds none).
+
+A candle longer than a day is the formula's daily candles rolled up, as TradingView's is (measured
+2026-12-10), not the formula of the legs' weekly candles, whose highs and lows come out narrower.
+Each leg is asked for as many days as the wanted candles can hold. On a venue that keeps only so
+many (Kraken, 720), the oldest week or month can be a part one.
 
 Bars of a day or longer pair by the UTC date of their open, four hours on: currency and futures
 bars are stamped the evening before. Shorter ones pair by their middle.
