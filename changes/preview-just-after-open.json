@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 3,
+    "text": {
+      "en": "The symbol search preview now draws a stock's chart as soon as its market opens, instead of saying there is none for the first 15 minutes.",
+      "de": "Die Vorschau der Symbolsuche zeichnet den Chart einer Aktie jetzt sofort nach Börsenöffnung, statt in den ersten 15 Minuten zu melden, es gebe keinen.",
+      "es": "La vista previa de la búsqueda de símbolos ahora dibuja el gráfico de una acción en cuanto abre su mercado, en lugar de decir durante los primeros 15 minutos que no hay ninguno.",
+      "hi": "सिंबल खोज का पूर्वावलोकन अब बाज़ार खुलते ही शेयर का चार्ट दिखाता है, पहले 15 मिनट तक यह कहने के बजाय कि कोई चार्ट नहीं है।",
+      "ru": "Предпросмотр в поиске символов теперь показывает график акции сразу после открытия торгов, а не сообщает первые 15 минут, что графика нет.",
+      "zh": "股票市场一开盘，代码搜索的预览现在就会绘制图表，而不是在前 15 分钟内提示没有图表。"
+    }
+  }
+]
