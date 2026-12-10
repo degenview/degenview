@@ -2621,6 +2621,10 @@ msgstr "ऋणात्मक नहीं हो सकता।"
 msgid "Can't trade this market here"
 msgstr "यह मार्केट यहाँ ट्रेड नहीं हो सकता"
 
+#: src/model/portfolio/mod.rs
+msgid "Canadian Dollar"
+msgstr "कनाडाई डॉलर"
+
 #: src/pine_studio/profiler/ui.rs src/pine_studio/sheets.rs
 #: src/ui/alert/editor.rs src/ui/alert/pine_editor.rs src/ui/broker/panel.rs
 #: src/ui/chart/settings/compare.rs src/ui/chart/settings/templates/mod.rs

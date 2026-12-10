@@ -2815,6 +2815,10 @@ msgstr ""
 msgid "Can't trade this market here"
 msgstr ""
 
+#: src/model/portfolio/mod.rs
+msgid "Canadian Dollar"
+msgstr ""
+
 #: src/pine_studio/profiler/ui.rs
 #: src/pine_studio/sheets.rs
 #: src/ui/alert/editor.rs

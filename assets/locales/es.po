@@ -2695,6 +2695,10 @@ msgstr "No puede ser negativo."
 msgid "Can't trade this market here"
 msgstr "No se puede operar este mercado aquí"
 
+#: src/model/portfolio/mod.rs
+msgid "Canadian Dollar"
+msgstr "Dólar canadiense"
+
 #: src/pine_studio/profiler/ui.rs src/pine_studio/sheets.rs
 #: src/ui/alert/editor.rs src/ui/alert/pine_editor.rs src/ui/broker/panel.rs
 #: src/ui/chart/settings/compare.rs src/ui/chart/settings/templates/mod.rs

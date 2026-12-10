@@ -897,8 +897,8 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   New York's grid would drop the afternoon of the Friday after US Thanksgiving, which Toronto
   trades in full (checked with `RY.TO`, 2026-12-10). Prices are Canadian dollars, US dollars for
   `-U` units (`DLR-U.TO`). No pre or post market, no fundamentals, events or options
-  (`DataSource::is_us_stock`), and no portfolio holdings in Canadian dollars (`holdable`: the
-  portfolio cannot convert them). Cboe Canada (`.NE`) is not offered.
+  (`DataSource::is_us_stock`). A portfolio holds them in Canadian dollars
+  ([Currencies](../portfolio-page.md#currencies)). Cboe Canada (`.NE`) is not offered.
 - Prediction-market lines: `degenview_market_core::market::line::window(timeframe)` (span and point spacing), read by
   `polymarket::pm_window` and `kalshi::kalshi_window`; the table above has the rules.
 

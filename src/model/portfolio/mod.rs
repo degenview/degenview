@@ -33,6 +33,7 @@ pub enum PortfolioCurrency {
     Gbp,
     Jpy,
     Chf,
+    Cad,
     Btc,
 }
 
@@ -56,12 +57,13 @@ impl PortfolioCurrency {
             "GBP" => Self::Gbp,
             "JPY" => Self::Jpy,
             "CHF" => Self::Chf,
+            "CAD" => Self::Cad,
             "BTC" => Self::Btc,
             _ => return None,
         })
     }
 
-    /// The currency's sign, for badges: `$`, `€`, `£`, `¥`, `Fr`, `₿`.
+    /// The currency's sign, for badges: `$`, `€`, `£`, `¥`, `Fr`, `C$`, `₿`.
     pub fn glyph(self) -> &'static str {
         match self {
             Self::Usd => "$",
@@ -69,6 +71,7 @@ impl PortfolioCurrency {
             Self::Gbp => "£",
             Self::Jpy => "¥",
             Self::Chf => "Fr",
+            Self::Cad => "C$",
             Self::Btc => "₿",
         }
     }
@@ -80,6 +83,7 @@ impl PortfolioCurrency {
             Self::Gbp => crate::i18n::tr!("British Pound"),
             Self::Jpy => crate::i18n::tr!("Japanese Yen"),
             Self::Chf => crate::i18n::tr!("Swiss Franc"),
+            Self::Cad => crate::i18n::tr!("Canadian Dollar"),
             Self::Btc => crate::i18n::tr!("Bitcoin"),
         }
     }
@@ -184,7 +188,7 @@ impl PortfolioAsset {
 /// Whether a portfolio can hold the market `symbol` names on `source`: a perpetual is a contract,
 /// an index a number, a future or a currency pair a rate to trade and an option a right on a hundred
 /// shares that expires, none an asset to own. Nor can it hold a listing priced in a currency it
-/// cannot convert (a Toronto share in Canadian dollars), which it would value as dollars.
+/// cannot convert, which it would value as dollars.
 pub fn holdable(source: DataSource, symbol: &str) -> bool {
     let converts = source != DataSource::Yahoo
         || yahoo_listing::currency(symbol)
@@ -449,12 +453,21 @@ pub fn unique_copy_name(base: &str, existing: &[String]) -> String {
 mod tests {
     use super::*;
 
+    /// A listing whose currency a portfolio cannot convert would be refused here: a new suffix in
+    /// `yahoo_listing` needs its currency in [`PortfolioCurrency`].
+    #[test]
+    fn every_listing_outside_the_us_can_be_held() {
+        for symbol in [
+            "AIR.PA", "SAP.DE", "ASML.AS", "ENI.MI", "SAN.MC", "ABI.BR", "OMV.VI", "NESN.SW",
+            "RY.TO", "DLR-U.TO", "ABC.V",
+        ] {
+            assert!(holdable(DataSource::Yahoo, symbol), "{symbol}");
+        }
+    }
+
     #[test]
     fn an_option_is_not_an_asset_a_portfolio_holds() {
         assert!(holdable(DataSource::Yahoo, "AAPL"));
-        // Canadian dollars cannot be converted; a Toronto listing in US dollars can be held.
-        assert!(!holdable(DataSource::Yahoo, "RY.TO"));
-        assert!(holdable(DataSource::Yahoo, "DLR-U.TO"));
         assert!(!holdable(DataSource::Yahoo, "AAPL261218C00200000"));
     }
 

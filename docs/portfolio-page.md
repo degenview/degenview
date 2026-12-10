@@ -216,6 +216,19 @@ rebuild the projection (holdings, history, cards) and flip `is_updating`, which 
   holdings. Quantities carry float error, so a remainder within 1e-12 of the position's peak
   quantity counts as zero.
 
+## Currencies
+
+`PortfolioCurrency` is what a portfolio reports in, a transaction is priced in and a holding's
+market is quoted in; `format::PORTFOLIO_CURRENCIES` is the list the pickers and CSV import read.
+A market quoted in a currency outside it is counted as dollars (`from_quote_symbol`), so
+`holdable` refuses a listing outside the US priced in one.
+
+A new fiat currency also goes in `service/fx/frankfurter.rs` (`QUOTES`; a test compares the two).
+Rate files written before it lack it: kept current rates that miss a currency asked for are
+fetched again however young, and so is a stored day that lacks one (an older day of the week
+answers only when that fetch fails). An older build cannot read a ledger naming the new currency
+([Newer versions](icloud-sync.md#newer-versions)).
+
 ## The bar
 
 `ui/portfolio/tab/bar.rs` draws the tab's top bar on the shared flat bar (`ui::kit::bar`, see

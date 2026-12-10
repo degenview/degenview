@@ -1,11 +1,11 @@
-//! The rate now: fiat from Frankfurter, refreshed daily and served for five days when the
-//! refresh fails; bitcoin from Binance's last price, kept for a minute.
+//! The rate now: fiat from Frankfurter, refreshed daily (or at once when what is kept lacks a
+//! currency asked for) and served for five days when the refresh fails; bitcoin from Binance's last price, kept for a minute.
 
 use super::cache::{CURRENT_FILE, CurrentCache, save};
 use super::day::DAY_MS;
 use super::error::FxError;
 use super::frankfurter::{QUOTES, RATES, parse_frankfurter};
-use super::rate::{Conversion, cross_rate, is_btc_or_usd};
+use super::rate::{Conversion, covers, cross_rate, is_btc_or_usd};
 use super::{FxRateService, State};
 use crate::model::portfolio::PortfolioCurrency;
 use degenview_market::venue::candles::CandleRequest;
@@ -52,10 +52,11 @@ impl FxRateService {
             });
         }
         let mut is_cached = true;
-        let stale = state
-            .current
-            .as_ref()
-            .is_none_or(|current| now - current.fetched_at > CURRENT_REFRESH_MS);
+        // Rates kept by a version that asked for fewer currencies are young and still no answer.
+        let stale = state.current.as_ref().is_none_or(|current| {
+            now - current.fetched_at > CURRENT_REFRESH_MS
+                || !(covers(&current.rates, from) && covers(&current.rates, to))
+        });
         if stale {
             is_cached = !self.refresh_current_fiat(state)?;
         }

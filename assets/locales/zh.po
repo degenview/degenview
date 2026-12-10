@@ -2677,6 +2677,10 @@ msgstr "不能为负数。"
 msgid "Can't trade this market here"
 msgstr "无法在此交易该市场"
 
+#: src/model/portfolio/mod.rs
+msgid "Canadian Dollar"
+msgstr "加元"
+
 #: src/pine_studio/profiler/ui.rs src/pine_studio/sheets.rs
 #: src/ui/alert/editor.rs src/ui/alert/pine_editor.rs src/ui/broker/panel.rs
 #: src/ui/chart/settings/compare.rs src/ui/chart/settings/templates/mod.rs
