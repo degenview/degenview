@@ -76,6 +76,18 @@ fn toronto_ticker(suffix: &str, ticker: &str) -> String {
     format!("{}.{suffix}", bare.replace('.', "-"))
 }
 
+/// A ticker written after `prefix`, as the provider that prefix names lists it: a stock
+/// exchange's tickers are spelled for the source, any other venue's are kept as written.
+pub fn listed_ticker(prefix: &str, source: DataSource, ticker: &str) -> String {
+    if is_us_exchange(prefix) {
+        us_ticker(source, ticker)
+    } else if let Some(suffix) = yahoo_listing::suffix_of(prefix) {
+        toronto_ticker(suffix, ticker)
+    } else {
+        ticker.to_owned()
+    }
+}
+
 /// The inverse of [`us_ticker`]: a stock source's ticker as the exchanges and SEC EDGAR write it,
 /// a share class after a dot (`BRK.B`).
 pub fn exchange_ticker(source: DataSource, ticker: &str) -> String {
@@ -93,13 +105,7 @@ pub fn parse(text: &str, us_stocks: DataSource) -> Option<VenueQuery> {
     Some(VenueQuery {
         source: source_for_prefix(prefix, us_stocks),
         prefix: prefix.trim().to_uppercase(),
-        symbol: if is_us_exchange(prefix) {
-            us_ticker(us_stocks, symbol)
-        } else if let Some(suffix) = yahoo_listing::suffix_of(prefix) {
-            toronto_ticker(suffix, symbol)
-        } else {
-            symbol.to_owned()
-        },
+        symbol: listed_ticker(prefix, us_stocks, symbol),
     })
 }
 

@@ -335,12 +335,7 @@ impl<'a> Reader<'a> {
         }
         let symbol = self.rest()[..length].to_owned();
         self.at += length;
-        let symbol = if venue::US_EXCHANGES.contains(&prefix.as_str()) {
-            venue::us_ticker(source, &symbol)
-        } else {
-            symbol
-        };
-        self.leg(source, &symbol)
+        self.leg(source, &venue::listed_ticker(&prefix, source, &symbol))
     }
 
     /// The leg of `symbol` on `source`, the same one for every spelling of a market.

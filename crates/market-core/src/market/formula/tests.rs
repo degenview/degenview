@@ -673,3 +673,14 @@ fn no_symbol_starts_with_a_dot() {
         assert!(parse(text, DataSource::Yahoo).is_err(), "{text}");
     }
 }
+
+#[test]
+fn an_exchange_prefix_spells_its_leg_as_the_symbol_alone_is_spelled() {
+    for (text, canonical) in [
+        ("TSX:RY/NASDAQ:AAPL", "YAHOO:RY.TO/ALPACA:AAPL"),
+        ("TSX:BBD.B-TSXV:DEF", "YAHOO:BBD-B.TO-YAHOO:DEF.V"),
+        ("1/tsx:RY.TO", "1/YAHOO:RY.TO"),
+    ] {
+        assert_eq!(formula(text).canonical(), canonical, "{text}");
+    }
+}
