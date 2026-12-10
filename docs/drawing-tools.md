@@ -289,9 +289,15 @@ bar over the window: a grip of dots, then one button per favorite.
 - **Doc** (TradingView's help on favoriting, not detailed): a star beside a tool in the dropdown adds it
   to a separate floating panel. Third-party posts say the panel can be moved and that a star toggle hides
   it. **Inferred**, not stated anywhere read: the grip, the default place (centred near the top of the
-  chart area), the order (the order starred; unstarring and starring again moves a tool to the end),
+  chart area), the order (the order starred; unstarring and starring again moves a tool to the end), dragging
+  a button to change it,
   and hiding through a right-click on the bar ("Hide favorites toolbar"). Nothing was compared with
   TradingView.
+- **Order.** A button dragged along the bar moves its favorite to the gap marked by a line; let go
+  more than half a button past the row, or on Escape, it stays. egui tracks the drag, and the bar
+  asks for one move (`Reorder { item, before }`), which `Store::move_favorite` makes to the list as
+  saved by then (`FavoriteTools::move_before`), so names this build does not know stay put. The
+  order is the stored list's, so it syncs with it (last writer wins).
 - **One tool choice.** A button goes through `ChartWorkspace::toggle_tool`, the call a rail tile uses, and the
   bar lights the tab's armed tool (`DrawingTools::active`), so the rail, the menus and the bar cannot
   disagree. Starring or unstarring never changes what is armed. Pressing the lit button puts the tool

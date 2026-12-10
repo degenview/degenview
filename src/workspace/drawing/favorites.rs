@@ -13,7 +13,7 @@ use eframe::egui::{Context, Id, Rect};
 use std::sync::Arc;
 
 impl ChartWorkspace {
-    /// The starred tools and cursors, in the order they were starred.
+    /// The starred tools and cursors, in the user's order.
     pub(in crate::workspace) fn favorites(&self) -> Arc<Vec<Favorite>> {
         lock(&self.store).drawing_favorites_cached()
     }
@@ -22,6 +22,12 @@ impl ChartWorkspace {
     pub(in crate::workspace) fn toggle_favorite(&mut self, item: Favorite) {
         // A preference: when the store cannot take it, the star simply does not change.
         let _ = lock(&self.store).toggle_favorite(item);
+    }
+
+    /// Puts a starred item right before `before`, or last, for every tab and window.
+    fn move_favorite(&mut self, item: Favorite, before: Option<Favorite>) {
+        // As with a star: when the store cannot take it, the order does not change.
+        let _ = lock(&self.store).move_favorite(item, before);
     }
 
     /// A press on a favorite's button: a tool goes through `toggle_tool` like its tile, a cursor
@@ -91,10 +97,7 @@ impl ChartWorkspace {
                     bar.placement = moved.placement;
                     bar.window = moved.window;
                 }),
-                FavoritesBarAction::Reordered(new_items) => {
-                    let store = lock(&self.store);
-                    let _ = store.reorder_favorites(&new_items);
-                }
+                FavoritesBarAction::Reorder { item, before } => self.move_favorite(item, before),
                 FavoritesBarAction::Hide => self.change_favorites_bar(|bar| bar.hidden = true),
             }
         }

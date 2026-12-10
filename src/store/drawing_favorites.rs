@@ -14,7 +14,7 @@ pub const KEY: &str = "drawing.favorites";
 pub const BAR_KEY: &str = "drawing.favoritesBar";
 
 impl Store {
-    /// The starred tools and cursors this build knows, in the order they were starred.
+    /// The starred tools and cursors this build knows, in the user's order.
     pub fn drawing_favorites(&self) -> Vec<Favorite> {
         self.setting::<FavoriteTools>(KEY)
             .unwrap_or_default()
@@ -44,6 +44,21 @@ impl Store {
         })
     }
 
+    /// Moves a starred item to stand right before `before`, or last when `None`. As with
+    /// `toggle_favorite`, the stored list is read again first, so only this move is made to
+    /// whatever is saved by then. Nothing is written when nothing moves.
+    pub fn move_favorite(&self, item: Favorite, before: Option<Favorite>) -> rusqlite::Result<()> {
+        self.in_transaction(|| {
+            let mut favorites = self
+                .setting_strict::<FavoriteTools>(KEY)?
+                .unwrap_or_default();
+            if favorites.move_before(item, before) {
+                self.set_setting(KEY, &favorites)?;
+            }
+            Ok(())
+        })
+    }
+
     /// Where the bar sits and whether it is hidden; the defaults when nothing is saved.
     pub fn favorites_bar(&self) -> BarPrefs {
         self.setting(BAR_KEY).unwrap_or_default()
@@ -51,28 +66,6 @@ impl Store {
 
     pub fn set_favorites_bar(&self, prefs: BarPrefs) -> rusqlite::Result<()> {
         self.set_setting(BAR_KEY, &prefs)
-    }
-
-    /// Replaces the favorites list with the given order. The stored list is read again first,
-    /// so a change that arrived from another Mac or window is not undone, and names this build
-    /// cannot read are preserved in their relative positions where possible.
-    pub fn reorder_favorites(&self, new_order: &[Favorite]) -> rusqlite::Result<()> {
-        self.in_transaction(|| {
-            let mut favorites = self
-                .setting_strict::<FavoriteTools>(KEY)?
-                .unwrap_or_default();
-            // Build the new names list: start with the new order's known names, then append
-            // any names the build doesn't know (from the old list) that aren't already included.
-            let mut new_names: Vec<String> = new_order.iter().filter_map(|f| f.name()).collect();
-            // Preserve unknown names from the old list.
-            for name in &favorites.names {
-                if !new_names.contains(name) && Favorite::named(name).is_none() {
-                    new_names.push(name.clone());
-                }
-            }
-            favorites.set_names(new_names);
-            self.set_setting(KEY, &favorites)
-        })
     }
 }
 
@@ -228,28 +221,35 @@ mod tests {
     }
 
     #[test]
-    fn reorder_favorites_preserves_unknown_names() {
+    fn a_move_is_made_to_the_list_as_it_is_saved_by_then() {
         let store = store();
-        store
-            .set_setting(KEY, &["FutureTool", "Brush", "AnotherUnknown"])
-            .unwrap();
+        store.toggle_favorite(Tool::Brush).unwrap();
         store.toggle_favorite(Tool::TrendLine).unwrap();
-        // Order: FutureTool, Brush, AnotherUnknown, TrendLine
-        assert_eq!(
-            store.drawing_favorites(),
-            tools(&[Tool::Brush, Tool::TrendLine])
-        );
-
-        // Reorder to put TrendLine first.
+        // Starred after the bar that reports the move was drawn.
+        store.toggle_favorite(Tool::Circle).unwrap();
+        let before = store.drawing_favorites_cached();
         store
-            .reorder_favorites(&[Favorite::Tool(Tool::TrendLine), Favorite::Tool(Tool::Brush)])
+            .move_favorite(Tool::TrendLine.into(), Some(Tool::Brush.into()))
             .unwrap();
-        // Known items are reordered; unknown names are preserved at the end.
-        let raw: Vec<String> = store.setting(KEY).unwrap();
-        assert_eq!(raw, ["TrendLine", "Brush", "FutureTool", "AnotherUnknown"]);
+        assert_eq!(
+            *store.drawing_favorites_cached(),
+            tools(&[Tool::TrendLine, Tool::Brush, Tool::Circle])
+        );
+        assert_ne!(*before, *store.drawing_favorites_cached());
+        // Unstarred meanwhile: the move does not bring it back.
+        store.toggle_favorite(Tool::Brush).unwrap();
+        store.move_favorite(Tool::Brush.into(), None).unwrap();
         assert_eq!(
             store.drawing_favorites(),
-            tools(&[Tool::TrendLine, Tool::Brush])
+            tools(&[Tool::TrendLine, Tool::Circle])
         );
+    }
+
+    #[test]
+    fn a_move_does_not_write_over_a_value_that_cannot_be_read() {
+        let store = store();
+        store.set_setting(KEY, &7_u32).unwrap();
+        assert!(store.move_favorite(Tool::Brush.into(), None).is_err());
+        assert_eq!(store.setting::<u32>(KEY), Some(7));
     }
 }
