@@ -207,9 +207,14 @@ impl WatchlistQuote {
                 change = Some(delta);
                 // Percentage points of probability.
                 percent = Some(delta * 100.0);
-            } else if previous > 0.0 {
-                change = Some(quote.price - previous);
-                percent = Some((quote.price / previous - 1.0) * 100.0);
+            } else {
+                // A move is a share of its reference only where the reference is above zero.
+                if previous > 0.0 || source.takes_values_below_zero() {
+                    change = Some(quote.price - previous);
+                }
+                if previous > 0.0 {
+                    percent = Some((quote.price / previous - 1.0) * 100.0);
+                }
             }
         }
         Self {
@@ -752,6 +757,20 @@ mod tests {
             percent_text(Some(&down), Some(DataSource::Kalshi)),
             "-10.0 pp"
         );
+    }
+
+    /// A spread below zero moved by so much; no share of a negative number says by how much.
+    #[test]
+    fn a_formula_below_zero_has_a_move_and_no_percentage() {
+        let row = |source| {
+            let quote = source_quote(-7.0, Some(-10.0));
+            WatchlistQuote::from_source(("X", source), &quote, 0)
+        };
+        let formula = row(DataSource::Formula);
+        assert_eq!(formula.change, Some(3.0));
+        assert_eq!(formula.change_percent, None);
+        // Elsewhere a reference below zero is a bad price.
+        assert_eq!(row(DataSource::Binance).change, None);
     }
 
     #[test]

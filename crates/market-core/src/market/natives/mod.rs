@@ -403,6 +403,12 @@ impl DataSource {
         (self == Self::Yahoo && self.option(symbol).is_some()).then_some(YAHOO_OPTION.as_slice())
     }
 
+    /// Whether a value of zero or less is a real value here, and not a bad price: a formula can
+    /// subtract one market from a bigger one.
+    pub fn takes_values_below_zero(self) -> bool {
+        self == Self::Formula
+    }
+
     /// The market whose hours the market `symbol` names keeps: itself, and for a formula, which
     /// has candles only where every leg has one, the leg that trades the least.
     pub fn hours_market(self, symbol: &str) -> (Self, Cow<'_, str>) {

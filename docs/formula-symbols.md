@@ -60,6 +60,8 @@ account cannot show and this does not do: intraday highs and lows can differ fro
   latest leg, and counts down a bar only where every leg's bars close on the UTC clock.
 - The watchlist price is the newest joined daily close against the one before it, for a coin too.
 - No tradable price: paper trading takes no formula. No currency is written beside its values.
+- A value of zero or less is a real value (`DataSource::takes_values_below_zero`): a row shows how
+  far it moved and no percentage. Price alerts still take levels above zero only, as everywhere.
 
 ## Not done
 
