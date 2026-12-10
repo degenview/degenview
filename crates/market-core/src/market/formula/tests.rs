@@ -690,6 +690,7 @@ fn a_formula_claims_no_more_of_its_candles_than_its_legs_do() {
     use crate::market::session::SessionMode;
     let formula = DataSource::Formula;
     let hour = Timeframe::HOUR_1;
+    assert!(!formula.has_extended_hours("YAHOO:AAPL/BINANCE:BTCUSDT"));
     // Volume where a leg has one to add.
     assert!(!formula.provides_volume("1/YAHOO:EURUSD=X", hour));
     assert!(!formula.provides_volume("CRYPTOCAP:TOTAL-CRYPTOCAP:TOTAL2", hour));
