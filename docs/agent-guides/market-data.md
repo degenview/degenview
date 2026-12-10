@@ -165,7 +165,8 @@ watchlists.
   `request.security("TOTAL", …)`, a script alert's key), `venue::resolve` is the one reading:
   `PREFIX:REST` is `REST` on the provider the prefix names (`None` for a prefix nothing serves, never
   guessed), a bare ticker of the crypto market caps (`TOTAL`, `BTC.D`) is that index on `CRYPTOCAP`, and
-  any other bare text is a Binance symbol as written.
+  any other bare text is a Binance symbol as written. A formula is that formula's market
+  ([Formula symbols](../formula-symbols.md)).
 
 ## Crypto market caps
 

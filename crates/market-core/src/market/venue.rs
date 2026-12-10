@@ -10,7 +10,7 @@
 //! here lists; the parse keeps the prefix so callers can say so.
 
 use crate::DataSource;
-use crate::market::{crypto_cap, yahoo_listing};
+use crate::market::{crypto_cap, formula, yahoo_listing};
 
 /// The US stock exchanges, whose listings Alpaca and Yahoo Finance both serve.
 pub const US_EXCHANGES: [&str; 7] = [
@@ -104,12 +104,23 @@ pub fn parse(text: &str, us_stocks: DataSource) -> Option<VenueQuery> {
 }
 
 /// The market a symbol names, wherever symbols are written as text (a Pine script's
-/// `request.security`, a script alert's key): `PREFIX:REST` is `REST` on the provider the prefix
+/// `request.security`, a script alert's key): a formula (`BINANCE:BTCUSDT/BINANCE:ETHUSDT`,
+/// [`formula::detect`]) is that formula's market, `PREFIX:REST` is `REST` on the provider the prefix
 /// names ([`source_for_prefix`]), a bare ticker that is one of the crypto market-cap indices
 /// (`TOTAL`, `BTC.D`) is that index, and any other bare text is a Binance symbol as written, the
 /// chart's default source. `None` for a prefix no provider serves: it is never guessed.
 pub fn resolve(text: &str, us_stocks: DataSource) -> Option<(DataSource, String)> {
-    if let Some(query) = parse(text, us_stocks) {
+    let query = parse(text, us_stocks);
+    // A formula's own key, as a script alert stored it.
+    if let Some(query) = &query
+        && query.source == Some(DataSource::Formula)
+    {
+        return Some((DataSource::Formula, query.symbol.clone()));
+    }
+    if let Some(Ok(formula)) = formula::detect(text, us_stocks) {
+        return Some((DataSource::Formula, formula.canonical()));
+    }
+    if let Some(query) = query {
         return Some((query.source?, query.symbol));
     }
     Some(match crypto_cap::find(text) {
@@ -181,6 +192,7 @@ mod tests {
             ("KALSHI", DataSource::Kalshi),
             ("CMC", DataSource::CoinMarketCap),
             ("CRYPTOCAP", DataSource::CryptoCap),
+            ("FORMULA", DataSource::Formula),
         ] {
             assert_eq!(source(&format!("{slug}:X")), Some(expected), "{slug}");
         }
@@ -217,6 +229,16 @@ mod tests {
             super::resolve("ALPACA:AAPL", DataSource::Yahoo),
             Some((DataSource::Alpaca, "AAPL".to_owned()))
         );
+    }
+
+    #[test]
+    fn a_formula_is_one_market_and_a_pair_written_apart_is_not_one() {
+        let ratio = "BINANCE:BTCUSDT/BINANCE:ETHUSDT";
+        for text in [ratio, "BTCUSDT/ETHUSDT", &format!("FORMULA:{ratio}")] {
+            resolved(text, DataSource::Formula, ratio);
+        }
+        resolved("BINANCE:BTC/USDT", DataSource::Binance, "BTC/USDT");
+        resolved("BTC/USDT", DataSource::Binance, "BTC/USDT");
     }
 
     #[test]

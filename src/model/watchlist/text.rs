@@ -19,6 +19,7 @@ use crate::model::watchlist::{
     MAX_NAME_CHARS, Watchlist, WatchlistEntry, WatchlistError, WatchlistInstrument,
     WatchlistSection,
 };
+use degenview_market_core::market::formula::{self, Formula};
 use degenview_market_core::market::grammar::perpetual::split_market;
 use degenview_market_core::market::venue::{self, VenueQuery};
 use degenview_market_core::market::{contract, crypto_cap, index};
@@ -237,6 +238,16 @@ pub fn market_item(source: DataSource, symbol: &str) -> Result<WatchlistInstrume
 }
 
 fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstrument, String> {
+    // TradingView's lists write a spread as its formula.
+    let written = token.split_once('|').map_or(token, |(symbol, _)| symbol);
+    if let Some(Ok(formula)) = formula::detect(written, us_stocks)
+        && !written
+            .trim()
+            .to_uppercase()
+            .starts_with(DataSource::Formula.watchlist_slug())
+    {
+        return Ok(formula_item(&formula));
+    }
     let Some(VenueQuery {
         prefix,
         source,
@@ -423,7 +434,16 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
                     .to_owned()
             }),
         DataSource::CoinMarketCap => Err("CoinMarketCap index charts aren't markets".to_owned()),
+        DataSource::Formula => formula::parse(&rest, us_stocks)
+            .map(|formula| formula_item(&formula))
+            .map_err(|_| tr!("Not a formula like BINANCE:BTCUSDT/BINANCE:ETHUSDT").to_owned()),
     }
+}
+
+/// A formula's row, named by it without the venues.
+fn formula_item(formula: &Formula) -> WatchlistInstrument {
+    let (id, title) = (formula.canonical(), formula.title());
+    item(DataSource::Formula, &id, &title, &title)
 }
 
 /// Whether `name` is shaped like a market Hyperliquid lists: a perpetual (`BTC`, `xyz:SP500`) or

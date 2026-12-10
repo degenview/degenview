@@ -1,0 +1,65 @@
+# Formula symbols
+
+A formula such as `BTCUSDT/ETHUSDT`, `(BTC/ETH)-TOTAL2` or `1/OANDA:EUR_USD` is charted like any
+market, as TradingView's spread charts are. It is an `InstrumentId` of `DataSource::Formula` whose
+symbol is the formula's canonical text, so charts, Compare, watchlists, recents, drawings, price
+alerts, Pine and the MCP tools take it with no case of their own.
+
+| Part | Where |
+| --- | --- |
+| Reading, writing and detecting the text; the bar rule | `degenview_market_core::market::formula` |
+| Names (`display`, `base_asset`) | `market::grammar::formula` |
+| Candles and watchlist prices | `degenview_market::formula` (the venue) |
+| The legs' candles | `ports::legs::Legs`; the app's is `service::wiring::legs`, which is `service::fetch_candles` |
+| The typed formula in the symbol picker | `symbol_picker::lookup` (`Lookup::formula`) |
+
+## Text
+
+- `+ - * / ^`, parentheses and numbers, over at most 10 different markets (TradingView's limit).
+  A leading minus is refused, as TradingView refuses it.
+- A market is `PREFIX:SYMBOL` (`market::venue`'s prefixes). Written bare it is a crypto market cap
+  (`TOTAL2`), a `^` index on Yahoo, a well-known US share or fund (`AAPL`, `SPY`:
+  `market::well_known`), else a Binance market, a bare asset taking `USDT`.
+- Canonical text, the id: a venue on every leg, parentheses only where the order needs them, no
+  spaces except where a `-` or `/` would otherwise be read as part of the symbol before it. The
+  title is the same without the venues.
+- Exchanges write `-` and `/` inside their ids (`COINBASE:BTC-USD`, `YAHOO:BRK-B`,
+  `COINGECKO:wrapped-bitcoin`), so after a prefix the venue's naming decides. A space before the
+  character always makes it an operator.
+- `detect` tells a formula from a name: `BTC/USDT`, `BTC/ETH`, `BRK/B` and `coca-cola` stay what
+  they were. Every place that reads symbols as text goes through it before the `PREFIX:` split:
+  `venue::resolve` (Pine's `request.security`, script alerts), the watchlist import and the picker.
+
+## Bars
+
+TradingView's rule for a daily bar, measured on `BINANCE:BTCUSDT/BINANCE:ETHUSDT` on 2026-12-09
+(299 of 299 bars exact), applied at every length:
+
+- open = the formula of the opens, close = the formula of the closes;
+- `hh` = the formula of every leg's high, `ll` = of every leg's low;
+- high = the largest of open, close, `hh`, `ll`; low = the smallest of them;
+- volume = the sum over the different markets (a number adds none).
+
+Only times every leg has a candle for are kept, so `AAPL/BTCUSDT` has the share's sessions. A bar
+whose open or close is not a number (a division by zero) is left out.
+
+TradingView's documentation says it builds intraday spread bars from one-minute bars, which a free
+account cannot show and this does not do: intraday highs and lows can differ from TradingView's.
+
+## Venue
+
+- Each leg is asked of its own venue for the same length and span, in parallel, through the app's
+  series cache and that venue's pace.
+- Candles are counted, not timed: on a weekend the newest hundred hours of a coin are all later
+  than a share's newest. A leg holding under half of the count up to the stalest leg's end is paged
+  back once.
+- A leg's error is the formula's. A leg with no time range (`CRYPTOCAP`) has nothing older.
+- No stream: charts poll.
+- The watchlist price is the newest joined daily close against the one before it, for a coin too.
+- No tradable price: paper trading takes no formula. No currency is written beside its values.
+
+## Not done
+
+- Intraday bars from one-minute data (see above).
+- A formula button row or editor; the text is typed.
+- Bare symbols are not searched for: a share outside the well-known list needs its prefix.

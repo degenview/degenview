@@ -153,6 +153,7 @@ pub enum McpSource {
     Oanda,
     Biquote,
     Cryptocap,
+    Formula,
 }
 
 impl McpSource {
@@ -177,6 +178,7 @@ impl McpSource {
             Self::Oanda => DataSource::Oanda,
             Self::Biquote => DataSource::Biquote,
             Self::Cryptocap => DataSource::CryptoCap,
+            Self::Formula => DataSource::Formula,
         }
     }
 }

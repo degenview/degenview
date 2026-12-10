@@ -379,6 +379,20 @@ msgid ""
 "A few free keys unlock more markets and features. Every step is optional."
 msgstr ""
 
+#: src/ui/chart/symbol_picker/lookup.rs
+msgid "A formula can hold at most {count} market."
+msgid_plural "A formula can hold at most {count} markets."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/chart/symbol_picker/lookup.rs
+msgid "A formula can't hold another formula."
+msgstr ""
+
+#: src/ui/chart/symbol_picker/lookup.rs
+msgid "A formula needs at least one market."
+msgstr ""
+
 #: src/ui/tradingview/words.rs
 msgid "A formula, not a single market"
 msgstr ""
@@ -3330,6 +3344,10 @@ msgstr ""
 
 #: src/ui/settings/about.rs
 msgid "Check Again"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/lookup.rs
+msgid "Check the formula at “{text}”."
 msgstr ""
 
 #: src/ui/settings/brokers.rs
@@ -7614,6 +7632,10 @@ msgstr ""
 msgid "Form"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Formula"
+msgstr ""
+
 #: src/ui/fundamentals/event_popover.rs
 msgid "Forward split"
 msgstr ""
@@ -11603,6 +11625,14 @@ msgstr ""
 #: src/ui/settings/sync.rs
 #: src/ui/setup/mod.rs
 msgid "Not Now"
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "Not a formula like BINANCE:BTCUSDT/BINANCE:ETHUSDT"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Not a formula yet"
 msgstr ""
 
 #: src/model/watchlist/text.rs
@@ -16745,6 +16775,10 @@ msgstr ""
 msgid "Spot"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Spread"
+msgstr ""
+
 #: src/ui/market_flow/book/ladder.rs
 msgid "Spread {spread}"
 msgstr ""
@@ -18126,6 +18160,10 @@ msgstr ""
 
 #: src/ui/chart/settings/appearance.rs
 msgid "The first bar shown reads 100; the rest are 100 plus their change."
+msgstr ""
+
+#: src/ui/chart/symbol_picker/lookup.rs
+msgid "The formula is not finished."
 msgstr ""
 
 #: src/model/editor_theme/roles.rs
@@ -23345,6 +23383,10 @@ msgstr ""
 msgid "{prefix} isn't supported · matches from other venues"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/lookup.rs
+msgid "{prefix} isn't supported."
+msgstr ""
+
 #: src/ui/chart/symbol_picker/results.rs
 msgid "{prefix} isn't supported. Searched: {searched}."
 msgstr ""
@@ -23832,6 +23874,10 @@ msgstr ""
 
 #: src/ui/market_flow/flow.rs
 msgid "{venue} does not list this market."
+msgstr ""
+
+#: src/ui/chart/symbol_picker/lookup.rs
+msgid "{venue} has no candles to calculate with."
 msgstr ""
 
 #: src/ui/portfolio/history_notice.rs

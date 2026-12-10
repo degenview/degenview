@@ -71,6 +71,12 @@ pub const PROVIDERS: [DataSource; 20] = [
 /// The prediction markets the Predictions tab asks, in the order their answers are listed.
 pub const PREDICTION_PROVIDERS: [DataSource; 2] = [DataSource::Polymarket, DataSource::Kalshi];
 
+/// Whether a market of `source` opens as a chart or a watchlist row: every provider's, and a
+/// formula, which no provider lists.
+pub fn opens_as_market(source: DataSource) -> bool {
+    PROVIDERS.contains(&source) || source == DataSource::Formula
+}
+
 /// What the market tabs narrow the list to.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Scope {
@@ -139,7 +145,7 @@ impl Scope {
             );
         }
         match self {
-            Self::All | Self::Watchlists => PROVIDERS.contains(&source),
+            Self::All | Self::Watchlists => opens_as_market(source),
             Self::Stocks | Self::Etfs => source.trades_us_session(),
             Self::Indices => {
                 source == DataSource::Yahoo || source.is_forex() || source == DataSource::CryptoCap
@@ -188,6 +194,20 @@ impl Scope {
                 Self::Futures => is_contract_of(result, ContractKind::Future),
                 _ => true,
             }
+    }
+
+    /// Whether a formula typed in the box is read as one here.
+    pub fn takes_formulas(self) -> bool {
+        matches!(
+            self,
+            Self::All
+                | Self::Stocks
+                | Self::Etfs
+                | Self::Indices
+                | Self::Crypto
+                | Self::Forex
+                | Self::Futures
+        )
     }
 
     /// Whether the tab asks the providers; the others read lists the picker already holds.
@@ -309,6 +329,7 @@ pub fn market_kind(source: DataSource) -> &'static str {
         DataSource::Oanda | DataSource::Tiingo | DataSource::Biquote => tr!("Forex"),
         DataSource::Polymarket | DataSource::Kalshi => tr!("Prediction"),
         DataSource::CoinMarketCap | DataSource::CryptoCap => tr!("Index"),
+        DataSource::Formula => tr!("Spread"),
         _ => tr!("Crypto"),
     }
 }
@@ -384,6 +405,7 @@ pub fn venue_group(source: DataSource) -> &'static str {
         }
         DataSource::Polymarket | DataSource::Kalshi => tr!("Predictions"),
         DataSource::CoinMarketCap => tr!("Index"),
+        DataSource::Formula => tr!("Formula"),
     }
 }
 
@@ -525,9 +547,10 @@ impl SymbolSearch {
             .chain(PREDICTION_PROVIDERS)
             .filter(|source| scope.includes(*source) && venue.is_none_or(|only| only == *source))
             .collect();
-        if lookup.is_empty() {
+        if lookup.is_empty() || lookup.formula.is_some() {
+            // A formula is read from the box, so no provider is asked about it.
             return Listing {
-                results: Vec::new(),
+                results: lookup.formula_hit().into_iter().collect(),
                 searching: false,
                 errors: Vec::new(),
             };

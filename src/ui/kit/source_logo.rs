@@ -33,6 +33,8 @@ fn source(source: DataSource) -> ImageSource<'static> {
         DataSource::CryptoCap => {
             egui::include_image!("../../../assets/source_logos/coinmarketcap.svg")
         }
+        // No provider's: the app's own mark.
+        DataSource::Formula => egui::include_image!("../../../assets/source_logos/formula.svg"),
         DataSource::Polymarket => {
             egui::include_image!("../../../assets/source_logos/polymarket.png")
         }

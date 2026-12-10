@@ -22920,3 +22920,48 @@ msgstr "搜索市场、读取报价和公司数据"
 #: src/model/mcp/mod.rs
 msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
 msgstr "在数据提供方中搜索代码，读取市场的最新价格、24 小时涨跌幅和成交量，并读取美股公司的数据：财务报表、财报、股息和 SEC 申报文件。"
+
+#: src/ui/chart/symbol_picker/lookup.rs
+msgid "A formula can hold at most {count} market."
+msgid_plural "A formula can hold at most {count} markets."
+msgstr[0] "公式最多可包含 {count} 个市场。"
+
+#: src/ui/chart/symbol_picker/lookup.rs
+msgid "A formula can't hold another formula."
+msgstr "公式中不能再包含公式。"
+
+#: src/ui/chart/symbol_picker/lookup.rs
+msgid "A formula needs at least one market."
+msgstr "公式至少需要一个市场。"
+
+#: src/ui/chart/symbol_picker/lookup.rs
+msgid "Check the formula at “{text}”."
+msgstr "请检查公式中“{text}”处。"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Formula"
+msgstr "公式"
+
+#: src/model/watchlist/text.rs
+msgid "Not a formula like BINANCE:BTCUSDT/BINANCE:ETHUSDT"
+msgstr "这不是类似 BINANCE:BTCUSDT/BINANCE:ETHUSDT 的公式"
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Not a formula yet"
+msgstr "公式尚不完整"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Spread"
+msgstr "价差"
+
+#: src/ui/chart/symbol_picker/lookup.rs
+msgid "The formula is not finished."
+msgstr "公式尚未写完。"
+
+#: src/ui/chart/symbol_picker/lookup.rs
+msgid "{prefix} isn't supported."
+msgstr "不支持 {prefix}。"
+
+#: src/ui/chart/symbol_picker/lookup.rs
+msgid "{venue} has no candles to calculate with."
+msgstr "{venue} 没有可用于计算的 K 线。"

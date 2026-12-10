@@ -9,7 +9,10 @@ use super::credentials::Credentials;
 use super::diagnostics::Diagnostics;
 use super::http::{Answer, Error, Http, Pace, Request, Retry};
 use super::ledger::RequestLedger;
+use super::legs::Legs;
 use crate::catalog::registry::Registry;
+use crate::error::{ErrorKind, ProviderError};
+use crate::venue::candles::{CandleRequest, Span};
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::oanda::OandaCredentials;
 use degenview_market_core::{DataSource, Kline};
@@ -274,6 +277,7 @@ pub struct Rig {
     pub ledger: Arc<MemoryLedger>,
     pub diagnostics: Arc<MemoryDiagnostics>,
     pub catalogs: Arc<Registry>,
+    pub legs: Arc<FakeLegs>,
 }
 
 impl Default for Rig {
@@ -288,6 +292,7 @@ impl Default for Rig {
             ledger: Arc::default(),
             diagnostics: Arc::default(),
             catalogs: Arc::default(),
+            legs: Arc::default(),
         }
     }
 }
@@ -310,6 +315,7 @@ impl Rig {
             ledger: self.ledger.clone(),
             diagnostics: self.diagnostics.clone(),
             catalogs: self.catalogs.clone(),
+            legs: self.legs.clone(),
         }
     }
 }
@@ -444,5 +450,49 @@ impl MemoryDiagnostics {
 impl Diagnostics for MemoryDiagnostics {
     fn note(&self, source: DataSource, line: &str) {
         lock(&self.lines).push(format!("{}: {line}", source.watchlist_slug()));
+    }
+}
+
+/// Other venues' candles as a test gives them, by the leg's `SOURCE:SYMBOL`: of what is given,
+/// the span asked for.
+#[derive(Default)]
+pub struct FakeLegs {
+    answers: Mutex<HashMap<String, Result<Vec<Kline>, ProviderError>>>,
+    asked: Mutex<Vec<String>>,
+}
+
+impl FakeLegs {
+    pub fn answer(&self, key: &str, answer: Result<Vec<Kline>, ProviderError>) {
+        lock(&self.answers).insert(key.to_owned(), answer);
+    }
+
+    /// Each request made, as `SOURCE:SYMBOL interval count`.
+    pub fn asked(&self) -> Vec<String> {
+        lock(&self.asked).clone()
+    }
+}
+
+impl Legs for FakeLegs {
+    fn candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
+        let source = request.symbol.source();
+        let key = format!("{}:{}", source.watchlist_slug(), request.symbol.as_str());
+        lock(&self.asked).push(format!(
+            "{key} {} {}",
+            request.timeframe.interval(),
+            request.span.count()
+        ));
+        let mut candles = lock(&self.answers)
+            .get(&key)
+            .cloned()
+            .unwrap_or_else(|| Err(ProviderError::new(source, ErrorKind::UnknownSymbol)))?;
+        if let Span::Between {
+            start_ms, end_ms, ..
+        } = request.span
+        {
+            candles.retain(|candle| (start_ms..end_ms).contains(&candle.open_time));
+        }
+        let excess = candles.len().saturating_sub(request.span.count());
+        candles.drain(..excess);
+        Ok(candles)
     }
 }

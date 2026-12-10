@@ -1,0 +1,310 @@
+//! Reading a formula's text, and telling a formula from a market's name.
+
+use super::{Formula, FormulaError, MAX_SYMBOLS, Node, Op};
+use crate::market::grammar::{self, KNOWN_QUOTES};
+use crate::market::{crypto_cap, venue, well_known};
+use crate::{DataSource, InstrumentId};
+
+/// Reads `text` as a formula, with or without `FORMULA:` before it. A bare symbol is read as [`venue::resolve`] reads one (a crypto
+/// market-cap index, an index, a well-known US share, else a Binance market) and `us_stocks` serves the US exchanges' prefixes.
+pub fn parse(text: &str, us_stocks: DataSource) -> Result<Formula, FormulaError> {
+    Reader::new(text, us_stocks).formula()
+}
+
+/// How deep parentheses and powers may nest.
+const MAX_DEPTH: usize = 32;
+/// The longest text read as a formula.
+const MAX_BYTES: usize = 600;
+
+/// Whether `text` is meant as a formula, and the formula it is. `None` for anything that is a
+/// market's name or a search: `BTC/USDT`, `BINANCE:BTC-USDT`, `COINBASE:BTC-USD`, `coca-cola`.
+/// `Some(Err)` for text that names a venue and does arithmetic but cannot be read, so the reason
+/// can be shown.
+pub fn detect(text: &str, us_stocks: DataSource) -> Option<Result<Formula, FormulaError>> {
+    let text = text.trim();
+    if !text.contains(['+', '-', '*', '/', '^', '(']) || is_pair_spelling(text) {
+        return None;
+    }
+    let mut reader = Reader::new(text, us_stocks);
+    match reader.formula() {
+        Ok(formula) if !formula.is_arithmetic() => None,
+        // A hyphen before a word that is no market on its own is part of a name (`coca-cola`,
+        // `OKX:BTC-USDT-SWAP`).
+        Ok(_) if reader.completed && reader.operators.iter().all(|op| *op == Op::Sub) => None,
+        Ok(formula) => Some(Ok(formula)),
+        Err(error) => (reader.prefixed && !reader.operators.is_empty()).then_some(Err(error)),
+    }
+}
+
+/// `BTC/USDT`, `kraken:btc/usd`, `eth-usd`: one pair written with a separator, which every venue
+/// reads as one market.
+fn is_pair_spelling(text: &str) -> bool {
+    let name = text.split_once(':').map_or(text, |(_, name)| name).trim();
+    let Some((base, quote)) = name.split_once(['/', '-']) else {
+        return false;
+    };
+    let word = |part: &str| !part.is_empty() && part.chars().all(char::is_alphanumeric);
+    let quote = quote.trim().to_uppercase();
+    // `BRK/B`, `BF-A`: a share class, written the same way.
+    word(base.trim()) && (is_quote(&quote) || matches!(quote.as_str(), "A" | "B"))
+}
+
+fn is_quote(quote: &str) -> bool {
+    KNOWN_QUOTES.contains(&quote)
+        || crate::market::source::CURRENCIES.contains(&quote)
+        || matches!(quote, "FDUSD" | "BUSD" | "TUSD" | "DAI" | "TRY")
+}
+
+fn is_symbol_char(c: char) -> bool {
+    c.is_alphanumeric() || matches!(c, '.' | '_' | '!' | '=' | '@' | '$')
+}
+
+/// The length of the run of symbol characters that starts `text`.
+fn word_len(text: &str) -> usize {
+    text.find(|c| !is_symbol_char(c)).unwrap_or(text.len())
+}
+
+/// How many bytes of `rest`, which follows a symbol of `source` that already reads `symbol`,
+/// belong to it: a separator its venue writes and what comes after.
+fn continuation(source: DataSource, symbol: &str, rest: &str) -> usize {
+    let mut chars = rest.chars();
+    let Some(separator @ ('-' | '/')) = chars.next() else {
+        return 0;
+    };
+    let tail = chars.as_str();
+    let length = word_len(tail);
+    // `-BINANCE:ETHUSDT` is the next operand.
+    if length == 0 || tail[length..].starts_with(':') {
+        return 0;
+    }
+    let part = &tail[..length];
+    let taken = match source {
+        // A coin's id is hyphenated any number of times.
+        DataSource::CoinGecko => separator == '-',
+        // A pool may be written `chain/address`.
+        DataSource::DexScreener => separator == '/' && !symbol.contains('/'),
+        // A share class or a warrant: `BRK-B`.
+        DataSource::Yahoo | DataSource::Alpaca | DataSource::Biquote => {
+            separator == '-' && length <= 2 && part.chars().all(|c| c.is_ascii_alphabetic())
+        }
+        _ => {
+            !symbol.contains(separator)
+                && grammar::of(source)
+                    .pair_symbol("A", "B")
+                    .is_some_and(|pair| pair.contains(separator))
+        }
+    };
+    if taken { 1 + length } else { 0 }
+}
+
+/// Whether writing `operator` and then `after` right behind the symbol `name` of `source` would be
+/// read as part of the symbol.
+pub(super) fn absorbs(source: DataSource, name: &str, operator: char, after: &str) -> bool {
+    continuation(source, name, &format!("{operator}{after}")) > 0
+}
+
+struct Reader<'a> {
+    text: &'a str,
+    at: usize,
+    us_stocks: DataSource,
+    legs: Vec<InstrumentId>,
+    /// Whether any symbol came with its venue.
+    prefixed: bool,
+    /// A bare word was no market's whole name and was given a quote (`ETH` read as `ETHUSDT`).
+    completed: bool,
+    operators: Vec<Op>,
+    depth: usize,
+}
+
+impl<'a> Reader<'a> {
+    fn new(text: &'a str, us_stocks: DataSource) -> Self {
+        let own = format!("{}:", DataSource::Formula.watchlist_slug());
+        let text = text.trim();
+        let at = match text.get(..own.len()) {
+            Some(start) if start.eq_ignore_ascii_case(&own) => own.len(),
+            _ => 0,
+        };
+        Self {
+            text,
+            at,
+            us_stocks,
+            legs: Vec::new(),
+            prefixed: false,
+            completed: false,
+            operators: Vec::new(),
+            depth: 0,
+        }
+    }
+
+    fn formula(&mut self) -> Result<Formula, FormulaError> {
+        if self.text.len() > MAX_BYTES {
+            return Err(FormulaError::Syntax { at: MAX_BYTES });
+        }
+        let root = self.expression(1)?;
+        self.skip_spaces();
+        if self.at < self.text.len() {
+            return Err(self.syntax());
+        }
+        if self.legs.is_empty() {
+            return Err(FormulaError::NoSymbol);
+        }
+        Ok(Formula {
+            root,
+            legs: std::mem::take(&mut self.legs),
+        })
+    }
+
+    fn syntax(&self) -> FormulaError {
+        FormulaError::Syntax { at: self.at }
+    }
+
+    fn rest(&self) -> &str {
+        &self.text[self.at..]
+    }
+
+    fn skip_spaces(&mut self) {
+        let rest = self.rest();
+        self.at += rest.len() - rest.trim_start().len();
+    }
+
+    /// Operators that bind at least as tightly as `lowest`.
+    fn expression(&mut self, lowest: u8) -> Result<Node, FormulaError> {
+        self.depth += 1;
+        if self.depth > MAX_DEPTH {
+            return Err(self.syntax());
+        }
+        let mut left = self.operand()?;
+        loop {
+            self.skip_spaces();
+            let op = match self.rest().chars().next() {
+                Some('+') => Op::Add,
+                Some('-') => Op::Sub,
+                Some('*') => Op::Mul,
+                Some('/') => Op::Div,
+                Some('^') => Op::Pow,
+                _ => break,
+            };
+            if op.precedence() < lowest {
+                break;
+            }
+            self.at += 1;
+            self.operators.push(op);
+            let next = match op {
+                Op::Pow => op.precedence(),
+                _ => op.precedence() + 1,
+            };
+            let right = self.expression(next)?;
+            left = Node::Binary(op, Box::new(left), Box::new(right));
+        }
+        self.depth -= 1;
+        Ok(left)
+    }
+
+    /// A parenthesis, a number or a symbol. TradingView takes no leading sign, and neither does
+    /// this.
+    fn operand(&mut self) -> Result<Node, FormulaError> {
+        self.skip_spaces();
+        if self.rest().starts_with('(') {
+            self.at += 1;
+            let inner = self.expression(1)?;
+            self.skip_spaces();
+            if !self.rest().starts_with(')') {
+                return Err(self.syntax());
+            }
+            self.at += 1;
+            return Ok(inner);
+        }
+        let length = word_len(self.rest());
+        if self.rest()[length..].starts_with(':') && length > 0 {
+            return self.prefixed_symbol(length);
+        }
+        // `^GSPC`: where an operand is due, a caret cannot be a power.
+        let caret = usize::from(self.rest().starts_with('^'));
+        let length = caret + word_len(&self.rest()[caret..]);
+        if length == caret {
+            return Err(self.syntax());
+        }
+        let word = self.rest()[..length].to_owned();
+        self.at += length;
+        if let Some(number) = number(&word) {
+            return Ok(Node::Number(number));
+        }
+        // A bare symbol: an index of the crypto market or of a stock market, a well-known share
+        // or fund, else a Binance market.
+        let (source, symbol) = match crypto_cap::find(&word) {
+            Some(cap) => (DataSource::CryptoCap, cap.symbol.to_owned()),
+            None if word.starts_with('^') => (DataSource::Yahoo, word),
+            None if well_known::company(&word).is_some() => (self.us_stocks, word),
+            None => (DataSource::Binance, word),
+        };
+        if source == DataSource::Binance {
+            let whole = InstrumentId::new(source, &symbol).canonical_symbol();
+            self.completed |= !whole.eq_ignore_ascii_case(&symbol);
+        }
+        self.leg(source, &symbol)
+    }
+
+    fn prefixed_symbol(&mut self, prefix_len: usize) -> Result<Node, FormulaError> {
+        let prefix = self.rest()[..prefix_len].to_uppercase();
+        if prefix == DataSource::Formula.watchlist_slug() {
+            return Err(FormulaError::Nested);
+        }
+        let Some(source) = venue::source_for_prefix(&prefix, self.us_stocks) else {
+            return Err(FormulaError::UnknownVenue(prefix));
+        };
+        self.prefixed = true;
+        self.at += prefix_len + 1;
+        self.skip_spaces();
+        if source.is_line_chart() {
+            return Err(FormulaError::NoCandles(source));
+        }
+        let caret = usize::from(self.rest().starts_with('^'));
+        let mut length = caret + word_len(&self.rest()[caret..]);
+        if length == caret {
+            return Err(self.syntax());
+        }
+        // A builder dex's market names its dex: `xyz:SP500`.
+        if source == DataSource::Hyperliquid && self.rest()[length..].starts_with(':') {
+            length += 1 + word_len(&self.rest()[length + 1..]);
+        }
+        loop {
+            let more = continuation(source, &self.rest()[..length], &self.rest()[length..]);
+            if more == 0 {
+                break;
+            }
+            length += more;
+        }
+        let symbol = self.rest()[..length].to_owned();
+        self.at += length;
+        let symbol = if venue::US_EXCHANGES.contains(&prefix.as_str()) {
+            venue::us_ticker(source, &symbol)
+        } else {
+            symbol
+        };
+        self.leg(source, &symbol)
+    }
+
+    /// The leg of `symbol` on `source`, the same one for every spelling of a market.
+    fn leg(&mut self, source: DataSource, symbol: &str) -> Result<Node, FormulaError> {
+        // Held as the id its venue is asked for: a bare `BTC` is `BTCUSDT` wherever it is read.
+        let leg = InstrumentId::new(source, InstrumentId::new(source, symbol).canonical_symbol());
+        let index = match self.legs.iter().position(|held| held.is_same_market(&leg)) {
+            Some(index) => index,
+            None if self.legs.len() == MAX_SYMBOLS => return Err(FormulaError::TooManySymbols),
+            None => {
+                self.legs.push(leg);
+                self.legs.len() - 1
+            }
+        };
+        Ok(Node::Symbol(index))
+    }
+}
+
+/// `100`, `0.5`; not `1INCHUSDT`, and not `.5` or `1e9`, which read as names.
+fn number(word: &str) -> Option<f64> {
+    let digits = word.chars().all(|c| c.is_ascii_digit() || c == '.');
+    (digits && word.starts_with(|c: char| c.is_ascii_digit()))
+        .then(|| word.parse().ok())
+        .flatten()
+        .filter(|number: &f64| number.is_finite())
+}

@@ -389,7 +389,8 @@ impl DataSource {
             | Self::CryptoCap
             | Self::Polymarket
             | Self::Kalshi
-            | Self::CoinMarketCap => &[],
+            | Self::CoinMarketCap
+            | Self::Formula => &[],
         }
     }
 
@@ -485,7 +486,8 @@ impl DataSource {
             | Self::CryptoCap
             | Self::Polymarket
             | Self::Kalshi
-            | Self::CoinMarketCap => None,
+            | Self::CoinMarketCap
+            | Self::Formula => None,
         }
     }
 
@@ -664,6 +666,8 @@ impl DataSource {
             // Their lines are drawn from points a minute or more apart.
             Self::Polymarket | Self::Kalshi => !timeframe.is_subminute(),
             Self::CoinMarketCap => true,
+            // Its legs' say: each is asked for the length, and one that has none answers so.
+            Self::Formula => true,
         }
     }
 

@@ -23193,3 +23193,49 @@ msgstr "Märkte suchen, Kurse und Unternehmensdaten lesen"
 #: src/model/mcp/mod.rs
 msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
 msgstr "Die Datenanbieter nach Symbolen durchsuchen, letzten Kurs, 24-Stunden-Änderung und Volumen eines Markts lesen und die Unternehmensdaten einer US-Aktie lesen: Abschlüsse, Quartalszahlen, Dividenden und SEC-Meldungen."
+
+#: src/ui/chart/symbol_picker/lookup.rs
+msgid "A formula can hold at most {count} market."
+msgid_plural "A formula can hold at most {count} markets."
+msgstr[0] "Eine Formel kann höchstens {count} Markt enthalten."
+msgstr[1] "Eine Formel kann höchstens {count} Märkte enthalten."
+
+#: src/ui/chart/symbol_picker/lookup.rs
+msgid "A formula can't hold another formula."
+msgstr "Eine Formel kann keine andere Formel enthalten."
+
+#: src/ui/chart/symbol_picker/lookup.rs
+msgid "A formula needs at least one market."
+msgstr "Eine Formel braucht mindestens einen Markt."
+
+#: src/ui/chart/symbol_picker/lookup.rs
+msgid "Check the formula at “{text}”."
+msgstr "Bitte die Formel bei „{text}“ prüfen."
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Formula"
+msgstr "Formel"
+
+#: src/model/watchlist/text.rs
+msgid "Not a formula like BINANCE:BTCUSDT/BINANCE:ETHUSDT"
+msgstr "Keine Formel wie BINANCE:BTCUSDT/BINANCE:ETHUSDT"
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Not a formula yet"
+msgstr "Noch keine Formel"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Spread"
+msgstr "Spread"
+
+#: src/ui/chart/symbol_picker/lookup.rs
+msgid "The formula is not finished."
+msgstr "Die Formel ist noch nicht vollständig."
+
+#: src/ui/chart/symbol_picker/lookup.rs
+msgid "{prefix} isn't supported."
+msgstr "{prefix} wird nicht unterstützt."
+
+#: src/ui/chart/symbol_picker/lookup.rs
+msgid "{venue} has no candles to calculate with."
+msgstr "{venue} hat keine Kerzen, mit denen gerechnet werden kann."

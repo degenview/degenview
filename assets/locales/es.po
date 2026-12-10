@@ -23130,3 +23130,49 @@ msgstr "Buscar mercados, leer cotizaciones y datos de empresas"
 #: src/model/mcp/mod.rs
 msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
 msgstr "Buscar símbolos en los proveedores de datos, leer el último precio, la variación en 24 horas y el volumen de un mercado, y leer los datos de una empresa de EE. UU.: estados financieros, resultados, dividendos y documentos presentados a la SEC."
+
+#: src/ui/chart/symbol_picker/lookup.rs
+msgid "A formula can hold at most {count} market."
+msgid_plural "A formula can hold at most {count} markets."
+msgstr[0] "Una fórmula admite como máximo {count} mercado."
+msgstr[1] "Una fórmula admite como máximo {count} mercados."
+
+#: src/ui/chart/symbol_picker/lookup.rs
+msgid "A formula can't hold another formula."
+msgstr "Una fórmula no puede contener otra fórmula."
+
+#: src/ui/chart/symbol_picker/lookup.rs
+msgid "A formula needs at least one market."
+msgstr "Una fórmula necesita al menos un mercado."
+
+#: src/ui/chart/symbol_picker/lookup.rs
+msgid "Check the formula at “{text}”."
+msgstr "Revisa la fórmula en «{text}»."
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Formula"
+msgstr "Fórmula"
+
+#: src/model/watchlist/text.rs
+msgid "Not a formula like BINANCE:BTCUSDT/BINANCE:ETHUSDT"
+msgstr "No es una fórmula como BINANCE:BTCUSDT/BINANCE:ETHUSDT"
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Not a formula yet"
+msgstr "Aún no es una fórmula"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Spread"
+msgstr "Diferencial"
+
+#: src/ui/chart/symbol_picker/lookup.rs
+msgid "The formula is not finished."
+msgstr "La fórmula no está terminada."
+
+#: src/ui/chart/symbol_picker/lookup.rs
+msgid "{prefix} isn't supported."
+msgstr "{prefix} no es compatible."
+
+#: src/ui/chart/symbol_picker/lookup.rs
+msgid "{venue} has no candles to calculate with."
+msgstr "{venue} no tiene velas con las que calcular."

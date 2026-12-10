@@ -279,6 +279,8 @@ impl Chart {
             DataSource::DexScreener | DataSource::Hyperliquid => {
                 self.source.base_asset(&self.display_title())
             }
+            // With its venues, so that it reads as the same formula again.
+            DataSource::Formula => self.symbol.clone(),
             DataSource::Polymarket | DataSource::Kalshi | DataSource::CoinMarketCap => {
                 String::new()
             }
