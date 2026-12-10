@@ -3,6 +3,7 @@
 
 use degenview_market_core::lock::lock;
 use std::collections::HashSet;
+use std::io::ErrorKind;
 use std::path::PathBuf;
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant, SystemTime};
@@ -38,10 +39,15 @@ pub(super) fn lists(host: &str) -> bool {
             .and_then(|metadata| metadata.modified())
             .ok();
         if modified != cached.modified {
-            cached.modified = modified;
-            cached.names = std::fs::read_to_string(&path)
-                .map(|text| parse(&text))
-                .unwrap_or_default();
+            match std::fs::read(&path) {
+                Ok(bytes) => {
+                    cached.names = parse(&bytes);
+                    cached.modified = modified;
+                }
+                Err(error) if error.kind() == ErrorKind::NotFound => *cached = Cached::default(),
+                // Held by another program, say: read again at the next look.
+                Err(_) => {}
+            }
         }
     }
     cached
@@ -49,9 +55,12 @@ pub(super) fn lists(host: &str) -> bool {
         .contains(&host.trim_end_matches('.').to_ascii_lowercase())
 }
 
-/// Each line is an address followed by its names; `#` starts a comment.
-pub(super) fn parse(text: &str) -> HashSet<String> {
-    text.lines()
+/// Each line is an address followed by its names; `#` starts a comment. The file is in whatever
+/// encoding the editor chose (a Windows one writes the local code page): only a byte of that line
+/// is lost, never the file.
+pub(super) fn parse(bytes: &[u8]) -> HashSet<String> {
+    String::from_utf8_lossy(bytes)
+        .lines()
         .map(|line| line.split('#').next().unwrap_or_default())
         .flat_map(|line| line.split_whitespace().skip(1))
         .map(str::to_ascii_lowercase)

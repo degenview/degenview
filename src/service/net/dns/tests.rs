@@ -471,10 +471,17 @@ fn the_proxys_own_name_is_the_systems_to_look_up() {
 #[test]
 fn the_hosts_file_names_are_read() {
     let names = hosts::parse(
-        "127.0.0.1 localhost\n# 10.0.0.1 commented.example\n10.0.0.2\tDev.Example api.example # x\n",
+        b"127.0.0.1 localhost\n# 10.0.0.1 commented.example\n10.0.0.2\tDev.Example api.example # x\n",
     );
     assert!(names.contains("dev.example") && names.contains("api.example"));
     assert!(!names.contains("commented.example") && !names.contains("10.0.0.2"));
+}
+
+#[test]
+fn a_hosts_file_in_another_encoding_is_still_read() {
+    // "B\u{fc}ro" as a Windows editor saves it, and the mark some put before UTF-8.
+    let names = hosts::parse(b"\xef\xbb\xbf# B\xfcro\r\n10.0.0.5 nas.example # K\xfcche\r\n");
+    assert!(names.contains("nas.example"));
 }
 
 #[test]
