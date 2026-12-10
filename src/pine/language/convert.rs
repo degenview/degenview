@@ -279,8 +279,8 @@ impl Writer {
     /// The bracket that closes the one at `open`.
     fn closing(&self, open: usize) -> usize {
         let mut depth = 0_i32;
-        for index in open..self.pieces.len() {
-            depth += nesting(&self.pieces[index].kind);
+        for (index, piece) in self.pieces.iter().enumerate().skip(open) {
+            depth += nesting(&piece.kind);
             if depth == 0 {
                 return index;
             }
