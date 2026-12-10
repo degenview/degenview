@@ -1092,4 +1092,4 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
 
 ## Network
 
-Every HTTP agent is built from `service::net::config_builder_for(url)` (or is a `net::agent::FollowingAgent`, used through `get_for(url)`), and every WebSocket opens through `net::ws::connect` and passes its `Route` to `ws::Health::new`, so the user's proxy applies and a feed reconnects when it changes. Never start from `ureq::Agent::config_builder()` or `Agent::new_with_defaults()`, and never open a `TcpStream` to a provider yourself. See [Network proxy](../network-proxy.md).
+Every HTTP agent is built by `service::net::agent` (`for_url`, or a `FollowingAgent` used through `get_for(url)`), and every WebSocket opens through `net::ws::connect` and passes its `Route` to `ws::Health::new`, so the user's proxy and DNS settings apply and a feed reconnects when they change. Never build a `ureq` agent or open a `TcpStream` anywhere else: a layout test fails. See [Network proxy](../network-proxy.md).

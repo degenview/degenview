@@ -1,5 +1,8 @@
 use super::config::ProxyError;
+use super::status::ProxyProblem;
 use super::*;
+use crate::service::net::current::{self, apply_proxy as apply, proxy_status as status, snapshot};
+use crate::service::net::dns::DohConfig;
 use os::SystemProxy;
 use ureq::ProxyProtocol;
 
@@ -196,15 +199,15 @@ fn a_complete_manual_proxy_that_cannot_be_built_is_reported_not_bypassed() {
     let complete = manual("proxy.example", Some(8080));
     let working = resolve(&complete, None, &no_env, &nothing);
     assert!(working.is_some());
-    assert_eq!(current::problem(&complete, working.as_ref()), None);
+    assert_eq!(super::status::problem(&complete, working.as_ref()), None);
     // Complete, yet nothing came of it: traffic would go direct without a word.
     assert_eq!(
-        current::problem(&complete, None),
-        Some(current::ProxyProblem::Unusable)
+        super::status::problem(&complete, None),
+        Some(ProxyProblem::Unusable)
     );
     // Not finished yet, or not Manual: nothing to report.
-    assert_eq!(current::problem(&manual("", None), None), None);
-    assert_eq!(current::problem(&ProxyConfig::default(), None), None);
+    assert_eq!(super::status::problem(&manual("", None), None), None);
+    assert_eq!(super::status::problem(&ProxyConfig::default(), None), None);
 }
 
 #[test]
@@ -342,40 +345,6 @@ fn describe_names_the_server_and_a_non_http_protocol() {
         Spec::parse("socks5://127.0.0.1:1080").unwrap().describe(),
         "127.0.0.1:1080 (SOCKS5)"
     );
-}
-
-/// The agents every request uses are built from `config_builder_for`, so none ignores the
-/// proxy setting: nothing outside `service/net` may start from `ureq`'s own builder.
-#[test]
-fn no_agent_is_built_without_the_proxy_setting() {
-    fn visit(dir: &std::path::Path, found: &mut Vec<String>) {
-        for entry in std::fs::read_dir(dir).unwrap().flatten() {
-            let path = entry.path();
-            if path.is_dir() {
-                visit(&path, found);
-            } else if path.extension().is_some_and(|ext| ext == "rs") {
-                let text = std::fs::read_to_string(&path).unwrap();
-                let code = text.split("#[cfg(test)]").next().unwrap_or_default();
-                let name = path.to_string_lossy();
-                let exempt = name.contains("service/net/proxy/")
-                    || name.ends_with("service/net/agent.rs")
-                    || name.contains("/tests/")
-                    || name.ends_with("tests.rs");
-                if !exempt
-                    && (code.contains("Agent::config_builder()")
-                        || code.contains("Agent::new_with_defaults()"))
-                {
-                    found.push(path.display().to_string());
-                }
-            }
-        }
-    }
-    let mut found = Vec::new();
-    visit(
-        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
-        &mut found,
-    );
-    assert!(found.is_empty(), "built without the proxy: {found:?}");
 }
 
 /// What a host *is* decides, not how it is spelled: a public name that starts like a private
@@ -534,6 +503,18 @@ fn a_helper_process_follows_the_saved_setting() {
         Some("pw")
     );
     assert!(!follow(80), "the same password again changes nothing");
+
+    // The DNS setting is followed the same way, and moves the same generation.
+    let before = current::generation();
+    let saved = DohConfig {
+        enabled: true,
+        ..DohConfig::default()
+    };
+    saved.save(&store).unwrap();
+    assert!(follow(90));
+    assert!(current::generation() > before);
+    assert!(current::dns().is_some());
+    current::apply_doh(DohConfig::default());
 }
 
 /// Applies a setting to the process-wide proxy for one test, and puts "no proxy" back after.
@@ -620,13 +601,13 @@ fn requests_follow_the_proxy_setting_as_it_changes() {
 #[test]
 fn the_status_names_the_proxy_and_where_it_came_from() {
     let _applied = AppliedProxy::new(manual("proxy.example", Some(8080)));
-    let status = status();
-    assert_eq!(status.mode, ProxyMode::Manual);
-    let active = status.active.unwrap();
+    let shown = status();
+    assert_eq!(shown.mode, ProxyMode::Manual);
+    let active = shown.active.unwrap();
     assert_eq!(active.source, Source::Manual);
     assert_eq!(active.server, "proxy.example:8080");
     apply(manual("", None), None);
-    assert_eq!(super::status().active, None);
+    assert_eq!(status().active, None);
 }
 
 #[test]

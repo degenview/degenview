@@ -3,9 +3,10 @@
 //! decisions every other connection in the app is routed by (mode, bypass list, the system's
 //! proxy), asked again for every request, so live trading follows a change at once.
 
+use super::dial;
 use super::spec::Spec;
 use super::tunnel::TunnelError;
-use super::{dial, route_for_url};
+use crate::service::net::current::route_for_url;
 use degenview_brokers::{Network, Proxy, ProxyCredentials, ProxyProtocol, Route};
 use std::io;
 use std::net::TcpStream;

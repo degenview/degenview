@@ -2,7 +2,7 @@
 //! deadlines, heartbeat checks and reconnect pacing. What a venue's socket is (where it connects,
 //! what it subscribes to, how it is probed) is the venue's [`Session`]; this runs it.
 
-use super::{doh, proxy};
+use super::{current, proxy};
 use degenview_market::venue::socket::{Frame, Keepalive, Session};
 use degenview_market_core::lock::lock;
 use std::io;
@@ -22,22 +22,11 @@ const PONG_TIMEOUT: Duration = Duration::from_secs(10);
 /// How often a connected feed asks whether its network route changed under it.
 const ROUTE_CHECK: Duration = Duration::from_secs(1);
 
-/// The network settings a connection was made under, to hand to [`Health::new`]: the feed then
-/// reconnects when the proxy or DNS resolver changes instead of keeping the old route.
+/// The generation of the network settings a connection was made under, to hand to
+/// [`Health::new`]: the feed then reconnects when the proxy or the lookup of names changes instead
+/// of keeping the old route.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct Route {
-    proxy: u64,
-    doh: u64,
-}
-
-impl Route {
-    fn current() -> Self {
-        Self {
-            proxy: proxy::generation(),
-            doh: doh::snapshot().generation,
-        }
-    }
-}
+pub struct Route(u64);
 
 /// Bound TCP connect and TLS/WebSocket handshakes before entering the read loop. The connection
 /// goes through the proxy in force, unless it skips `host` (see `net::proxy`).
@@ -47,8 +36,8 @@ pub fn connect(
     port: u16,
 ) -> Result<(WebSocket<MaybeTlsStream<TcpStream>>, Route), String> {
     // Refreshed and read first: a change while dialling then counts as a change after.
-    proxy::refresh_if_stale();
-    let route = Route::current();
+    current::refresh_if_stale();
+    let route = Route(current::generation());
     let stream = proxy::dial(host, port, CONNECT_TIMEOUT).map_err(|error| error.to_string())?;
     let (mut socket, _) =
         tungstenite::client_tls(url, stream).map_err(|error| error.to_string())?;
@@ -155,8 +144,8 @@ impl Health {
             return false;
         }
         self.route_checked = Instant::now();
-        proxy::refresh_if_stale();
-        Route::current() != self.route
+        current::refresh_if_stale();
+        Route(current::generation()) != self.route
     }
 
     #[allow(clippy::result_large_err)]
@@ -633,12 +622,16 @@ mod tests {
             mode: ProxyMode::Off,
             ..ProxyConfig::default()
         });
-        let mut health = Health::new(Duration::from_secs(60), Keepalive::Frame, Route::current());
+        let mut health = Health::new(
+            Duration::from_secs(60),
+            Keepalive::Frame,
+            Route(current::generation()),
+        );
         let due = |health: &mut Health| health.route_checked -= ROUTE_CHECK * 2;
 
         due(&mut health);
         assert!(!health.route_changed(), "nothing changed");
-        proxy::apply(
+        current::apply_proxy(
             ProxyConfig {
                 mode: ProxyMode::Manual,
                 host: "127.0.0.1".to_owned(),

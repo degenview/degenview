@@ -1,4 +1,7 @@
-//! An HTTP agent that follows the proxy setting. A long-lived `ureq::Agent` keeps the proxy it
+//! Where every HTTP agent of the app is built, with the proxy setting and the lookup of names in
+//! it (`layout_tests` lets no other module build one).
+//!
+//! A long-lived `ureq::Agent` keeps the proxy it
 //! was built with, so one held in a struct or a static would ignore a change in Settings;
 //! this one is rebuilt, with its own options, the first time it is asked for after a change, and
 //! hands out the agent that suits the request's host.
@@ -8,34 +11,54 @@
 //! go to the proxy. A request that wants redirects uses [`FollowingAgent::get_following`], which
 //! picks the agent again for each hop.
 
-use super::{doh, proxy};
+use super::{current, dns};
 use degenview_market_core::lock::lock;
 use std::sync::Mutex;
 use ureq::config::ConfigBuilder;
 use ureq::http::{Response, Uri};
 use ureq::typestate::AgentScope;
+use ureq::unversioned::resolver::Resolver;
+use ureq::unversioned::transport::DefaultConnector;
 
 /// Redirects a GET follows by hand, as `ureq`'s own limit.
 const MAX_REDIRECTS: usize = 5;
 
 type Configure = Box<dyn Fn(ConfigBuilder<AgentScope>) -> ConfigBuilder<AgentScope> + Send + Sync>;
 
-/// Builds an application HTTP agent with the active DoH resolver. DoH endpoint requests use a
-/// separate default-resolver agent in `doh` to avoid recursion.
-pub fn build(config: ureq::config::Config) -> ureq::Agent {
-    ureq::Agent::with_parts(
-        config,
-        ureq::unversioned::transport::DefaultConnector::default(),
-        doh::NetworkResolver::current(),
-    )
+/// An agent for requests to `url` and no other host: through the proxy in force unless it skips
+/// that host, with the app's lookup of names. `configure` sets its own options. Called on a worker
+/// about to connect, so it may read the system's proxy first.
+pub(in crate::service) fn for_url(
+    url: &str,
+    configure: impl FnOnce(ConfigBuilder<AgentScope>) -> ConfigBuilder<AgentScope>,
+) -> ureq::Agent {
+    let proxy = current::route_for_url(url).map(|resolved| resolved.proxy);
+    let config = configure(ureq::Agent::config_builder().proxy(proxy)).build();
+    assemble(config, dns::AppResolver)
 }
 
-/// The two agents for one proxy generation: for hosts that go through the proxy, and for hosts
+/// The agent that talks to the DNS server over HTTPS, which cannot look its own name up there.
+pub(super) fn for_dns_server(url: &str, resolver: impl Resolver) -> ureq::Agent {
+    let proxy = current::route_for_url(url).map(|resolved| resolved.proxy);
+    let config = ureq::Agent::config_builder()
+        .proxy(proxy)
+        .max_redirects(0)
+        .max_redirects_will_error(false)
+        .http_status_as_error(false)
+        .https_only(true)
+        .build();
+    assemble(config, resolver)
+}
+
+fn assemble(config: ureq::config::Config, resolver: impl Resolver) -> ureq::Agent {
+    ureq::Agent::with_parts(config, DefaultConnector::default(), resolver)
+}
+
+/// The two agents for one generation of the network settings: for hosts that go through the proxy, and for hosts
 /// that skip it. `ureq` can only skip by the spelling of a host, so the choice is made here,
-/// per request, with the exact rules (`proxy::route`).
+/// per request, with the exact rules (`current::route`).
 struct Built {
-    proxy_generation: u64,
-    doh_generation: u64,
+    generation: u64,
     proxied: ureq::Agent,
     direct: ureq::Agent,
 }
@@ -61,29 +84,27 @@ impl FollowingAgent {
 
     /// The agent for a request to `url`, for the proxy now in force. Cloning an agent shares its
     /// connection pool. Called on a worker about to connect, so it may refresh the system's proxy
-    /// first (`proxy::refresh_if_stale`).
+    /// first (`current::refresh_if_stale`).
     pub fn get_for(&self, url: &str) -> ureq::Agent {
-        proxy::refresh_if_stale();
-        let snapshot = proxy::snapshot();
-        let doh = doh::snapshot();
-        let direct = snapshot
-            .proxy
-            .as_ref()
-            .is_some_and(|resolved| proxy::host_of(url).is_some_and(|host| resolved.skips(&host)));
+        current::refresh_if_stale();
+        let snapshot = current::snapshot();
+        let direct = snapshot.proxy.as_ref().is_some_and(|resolved| {
+            current::host_of(url).is_some_and(|host| resolved.skips(&host))
+        });
         let mut cached = lock(&self.cached);
-        if cached.as_ref().is_none_or(|built| {
-            built.proxy_generation != snapshot.generation || built.doh_generation != doh.generation
-        }) {
+        if cached
+            .as_ref()
+            .is_none_or(|built| built.generation != snapshot.generation)
+        {
             let build = |proxy: Option<ureq::Proxy>| {
                 let config = (self.configure)(ureq::Agent::config_builder().proxy(proxy))
                     .max_redirects(0)
                     .max_redirects_will_error(false)
                     .build();
-                build(config)
+                assemble(config, dns::AppResolver)
             };
             *cached = Some(Built {
-                proxy_generation: snapshot.generation,
-                doh_generation: doh.generation,
+                generation: snapshot.generation,
                 proxied: build(snapshot.proxy.map(|resolved| resolved.proxy)),
                 direct: build(None),
             });
@@ -119,7 +140,7 @@ impl FollowingAgent {
         headers: &[(&str, &str)],
         head: bool,
     ) -> Result<Response<ureq::Body>, ureq::Error> {
-        let start = proxy::host_of(url);
+        let start = current::host_of(url);
         let mut current = url.to_owned();
         for _ in 0..=MAX_REDIRECTS {
             let agent = self.get_for(&current);
@@ -128,7 +149,7 @@ impl FollowingAgent {
             } else {
                 agent.get(&current)
             };
-            if proxy::host_of(&current) == start {
+            if current::host_of(&current) == start {
                 for &(name, value) in headers {
                     request = request.header(name, value);
                 }

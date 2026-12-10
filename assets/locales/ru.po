@@ -15240,6 +15240,73 @@ msgstr "Пропустить элемент"
 msgid "Skip the proxy"
 msgstr "Исключения прокси"
 
+#: src/ui/settings/network/dns.rs
+msgid "Checking the server…"
+msgstr "Проверка сервера…"
+
+#: src/ui/settings/network/dns.rs
+msgid "Live trading requests still use your system's DNS."
+msgstr "Запросы реальной торговли по-прежнему используют DNS вашей системы."
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"Looks up host names through an encrypted DNS server instead of your system's."
+msgstr "Имена хостов определяются через зашифрованный DNS-сервер вместо системного."
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"Looks up host names through an encrypted DNS server. While a proxy is in use, "
+"the proxy looks them up instead."
+msgstr "Имена хостов определяются через зашифрованный DNS-сервер. Пока используется прокси, их определяет он."
+
+#: src/ui/settings/network/dns.rs
+msgid "Names your system looks up"
+msgstr "Имена, которые определяет система"
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"Separated by commas. Local names such as nas.lan, names in your hosts file and"
+" hosts that skip the proxy are already looked up by your system."
+msgstr "Через запятую. Локальные имена вроде nas.lan, имена из файла hosts и хосты в обход прокси система определяет и так."
+
+#: src/ui/settings/network/dns.rs
+msgid "Test again"
+msgstr "Проверить снова"
+
+#: src/ui/settings/network/dns.rs
+msgid "The server answered in {milliseconds} ms."
+msgstr "Сервер ответил за {milliseconds} мс."
+
+#: src/ui/settings/network/dns.rs
+msgid "This server answered with HTTP status {status}. Check its URL."
+msgstr "Сервер ответил с HTTP-статусом {status}. Проверьте его URL."
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"This server cannot be reached. Until it can, DegenView cannot look up names."
+msgstr "Сервер недоступен. Пока это так, DegenView не может определять имена."
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"This server did not answer in time. Until it does, DegenView cannot look up "
+"names."
+msgstr "Сервер не ответил вовремя. Пока он не отвечает, DegenView не может определять имена."
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"This server needs HTTP/2, which DegenView does not speak. Choose another one."
+msgstr "Этому серверу нужен HTTP/2, который DegenView не поддерживает. Выберите другой."
+
+#: src/ui/settings/network/dns.rs
+msgid "This server's answer cannot be used. Check its URL."
+msgstr "Ответ сервера нельзя использовать. Проверьте его URL."
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"With an address in place of a name, such as https://192.0.2.1/dns-query, your "
+"system is not asked for the server either."
+msgstr "Если вместо имени указать адрес, например https://192.0.2.1/dns-query, систему не спрашивают и о самом сервере."
+
 #: src/ui/portfolio/cmc_import.rs src/ui/watchlist/sidebar/modals.rs
 msgid "Skipped"
 msgstr "Пропущено"
@@ -24348,9 +24415,6 @@ msgstr "Введите URL DNS-сервера."
 #: src/ui/settings/network/mod.rs
 msgid "The DNS server URL must use HTTPS and have no credentials or query string."
 msgstr "URL DNS-сервера должен использовать HTTPS и не содержать учетные данные или строку запроса."
-#: src/ui/settings/network/mod.rs
-msgid "Uses an RFC 8484 URL for direct connections. The resolver's hostname is reached with system DNS."
-msgstr "Используется URL RFC 8484 для прямых подключений. Имя узла резолвера определяется через системный DNS."
 #: src/model/labels.rs
 msgid "{count} min delayed"
 msgid_plural "{count} min delayed"

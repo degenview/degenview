@@ -1,11 +1,12 @@
+use super::dns::DnsDraft;
 use super::*;
-use crate::service::net::doh::DohConfig;
+use crate::service::net::dns::{DnsError, DohConfig, PRESETS};
 use crate::ui::settings::window::{SIDEBAR_WIDTH, SettingsSection, WINDOW_SIZE, page_shell};
 use eframe::egui::Vec2;
 
 fn manual(host: &str, port: &str) -> NetworkState {
     let mut state = NetworkState::default();
-    state.load(&ProxyConfig::default(), &DohConfig::default());
+    state.load(&ProxyConfig::default());
     state.draft.mode = ProxyMode::Manual;
     state.draft.host = host.to_owned();
     state.port_text = port.to_owned();
@@ -32,11 +33,11 @@ fn the_draft_follows_the_saved_setting_when_it_changes_elsewhere() {
         port: Some(8080),
         ..ProxyConfig::default()
     };
-    state.load(&saved, &DohConfig::default());
+    state.load(&saved);
     assert_eq!(state.draft, saved);
     assert_eq!(state.port_text, "8080");
     state.draft.host = "typing".to_owned();
-    state.load(&saved, &DohConfig::default());
+    state.load(&saved);
     assert_eq!(
         state.draft.host, "typing",
         "an unchanged setting leaves the draft alone"
@@ -45,7 +46,7 @@ fn the_draft_follows_the_saved_setting_when_it_changes_elsewhere() {
         mode: ProxyMode::Off,
         ..saved
     };
-    state.load(&other, &DohConfig::default());
+    state.load(&other);
     assert_eq!(state.draft, other);
 }
 
@@ -97,7 +98,7 @@ fn a_bad_port_only_matters_while_the_proxy_is_manual() {
     for mode in [ProxyMode::System, ProxyMode::Off] {
         state.draft.mode = mode;
         assert_eq!(state.problem(), None, "{mode:?}");
-        let Some(NetworkAction::Save { config, .. }) = state.save() else {
+        let Some(NetworkAction::SaveProxy { config, .. }) = state.save() else {
             panic!("{mode:?} should save with a bad port left behind");
         };
         assert_eq!(config.mode, mode);
@@ -108,7 +109,7 @@ fn a_bad_port_only_matters_while_the_proxy_is_manual() {
 #[test]
 fn the_no_proxy_list_is_checked_where_its_field_is_shown() {
     let mut state = NetworkState::default();
-    state.load(&ProxyConfig::default(), &DohConfig::default());
+    state.load(&ProxyConfig::default());
     state.draft.no_proxy = "10.0.0.0/8".to_owned();
     for mode in [ProxyMode::System, ProxyMode::Manual] {
         state.draft.mode = mode;
@@ -126,13 +127,10 @@ fn the_no_proxy_list_is_checked_where_its_field_is_shown() {
 #[test]
 fn system_and_off_save_straight_away() {
     let mut state = NetworkState::default();
-    state.load(&ProxyConfig::default(), &DohConfig::default());
+    state.load(&ProxyConfig::default());
     for mode in [ProxyMode::System, ProxyMode::Off] {
         state.draft.mode = mode;
-        let Some(NetworkAction::Save {
-            config, password, ..
-        }) = state.save()
-        else {
+        let Some(NetworkAction::SaveProxy { config, password }) = state.save() else {
             panic!("{mode:?} should save");
         };
         assert_eq!(config.mode, mode);
@@ -144,7 +142,7 @@ fn system_and_off_save_straight_away() {
 fn a_manual_save_trims_and_carries_the_port() {
     let mut state = manual("  proxy.example ", " 8080 ");
     state.draft.username = " me ".to_owned();
-    let Some(NetworkAction::Save { config, .. }) = state.save() else {
+    let Some(NetworkAction::SaveProxy { config, .. }) = state.save() else {
         panic!("should save");
     };
     assert_eq!(config.host, "proxy.example");
@@ -156,12 +154,12 @@ fn a_manual_save_trims_and_carries_the_port() {
 fn a_password_is_sent_once_and_then_forgotten_by_the_page() {
     let mut state = manual("proxy", "8080");
     state.password_input = "s3cret".to_owned();
-    let Some(NetworkAction::Save { password, .. }) = state.save() else {
+    let Some(NetworkAction::SaveProxy { password, .. }) = state.save() else {
         panic!("should save");
     };
     assert_eq!(password, PasswordChange::Set("s3cret".to_owned()));
     assert!(state.password_input.is_empty());
-    let Some(NetworkAction::Save { password, .. }) = state.save() else {
+    let Some(NetworkAction::SaveProxy { password, .. }) = state.save() else {
         panic!("should save");
     };
     assert_eq!(password, PasswordChange::Keep);
@@ -171,7 +169,7 @@ fn a_password_is_sent_once_and_then_forgotten_by_the_page() {
 fn removing_the_password_is_asked_once() {
     let mut state = manual("proxy", "8080");
     state.removing_password = true;
-    let Some(NetworkAction::Save { password, .. }) = state.save() else {
+    let Some(NetworkAction::SaveProxy { password, .. }) = state.save() else {
         panic!("should save");
     };
     assert_eq!(password, PasswordChange::Remove);
@@ -207,6 +205,63 @@ fn every_mode_has_a_hint() {
     for mode in [ProxyMode::System, ProxyMode::Manual, ProxyMode::Off] {
         assert!(!mode_hint(mode).is_empty());
     }
+}
+
+fn dns_draft() -> DnsDraft {
+    let mut dns = DnsDraft::default();
+    dns.load(&DohConfig::default());
+    dns
+}
+
+#[test]
+fn dns_saves_while_the_manual_proxy_is_unfinished() {
+    let mut state = manual("", "");
+    assert!(state.save().is_none());
+    state.dns.load(&DohConfig::default());
+    state.dns.draft.enabled = true;
+    assert!(state.dns.save().is_some_and(|saved| saved.enabled));
+}
+
+#[test]
+fn a_bad_dns_server_holds_up_only_the_dns_setting() {
+    let mut state = manual("proxy", "8080");
+    state.dns.load(&DohConfig::default());
+    state.dns.draft.enabled = true;
+    state.dns.draft.endpoint = "http://dns.example/".to_owned();
+    assert!(state.dns.problem().is_some());
+    assert!(state.dns.save().is_none());
+    assert!(state.save().is_some());
+    state.dns.draft.endpoint = "  ".to_owned();
+    assert_eq!(
+        state.dns.problem().as_deref(),
+        Some("Enter a DNS server URL.")
+    );
+}
+
+#[test]
+fn custom_stays_picked_while_its_url_is_still_a_presets() {
+    let mut dns = dns_draft();
+    assert!(!dns.custom);
+    dns.custom = true;
+    dns.draft.enabled = true;
+    let saved = dns.save().unwrap();
+    dns.load(&saved);
+    assert!(dns.custom, "a save does not move the choice back");
+    // A setting with a server of one's own opens on Custom.
+    let mut own = DnsDraft::default();
+    own.load(&DohConfig {
+        endpoint: "https://dns.example/dns-query".to_owned(),
+        ..DohConfig::default()
+    });
+    assert!(own.custom);
+}
+
+#[test]
+fn a_failed_check_says_what_to_do() {
+    use super::dns::failure;
+    assert!(failure(&DnsError::Status(505)).contains("HTTP/2"));
+    assert!(failure(&DnsError::Status(404)).contains("404"));
+    assert!(failure(&DnsError::TimedOut).contains("in time"));
 }
 
 /// The page in the Settings window's size, in both themes; with `DEGENVIEW_GALLERY_DIR` set the
@@ -277,6 +332,7 @@ fn the_network_page_draws_in_every_mode_and_both_themes() {
                                     config,
                                     doh: &DohConfig::default(),
                                     status,
+                                    dns_check: None,
                                 },
                                 &mut actions,
                             )
@@ -321,9 +377,18 @@ fn the_network_page_draws_in_the_pseudo_locale() {
         }),
         problem: None,
     };
+    let doh = DohConfig {
+        enabled: true,
+        endpoint: "https://dns.example/dns-query".to_owned(),
+        system_names: "corp.example.com".to_owned(),
+    };
+    let check = DnsCheck {
+        config: doh.clone(),
+        outcome: Some(Err(DnsError::TimedOut)),
+    };
     with_locale(Locale::PSEUDO, || {
         for (theme_name, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
-            let mut screen = Screen::new(WINDOW_SIZE - Vec2::new(SIDEBAR_WIDTH, -160.0));
+            let mut screen = Screen::new(WINDOW_SIZE - Vec2::new(SIDEBAR_WIDTH, -820.0));
             theme::apply(&screen.ctx, app_theme);
             let mut state = NetworkState::default();
             let mut actions = Vec::new();
@@ -343,8 +408,9 @@ fn the_network_page_draws_in_the_pseudo_locale() {
                                 &mut state,
                                 &NetworkInput {
                                     config: &config,
-                                    doh: &DohConfig::default(),
+                                    doh: &doh,
                                     status: &status,
+                                    dns_check: Some(&check),
                                 },
                                 &mut actions,
                             )
@@ -353,10 +419,16 @@ fn the_network_page_draws_in_the_pseudo_locale() {
                 }));
             }
             assert!(actions.is_empty(), "drawing alone saved something");
-            // HTTP and SOCKS5 are protocol names.
+            // HTTP and SOCKS5 are protocol names; the rest are the servers' own names and what
+            // was typed into the fields.
+            let known: Vec<&str> = ["HTTP", "SOCKS5"]
+                .into_iter()
+                .chain([config.no_proxy.as_str(), &doh.endpoint, &doh.system_names])
+                .chain(PRESETS.iter().map(|preset| preset.name))
+                .collect();
             let loose = crate::ui::trade::pseudo_text::untranslated(
                 last.as_ref().expect("a frame"),
-                &["HTTP", "SOCKS5"],
+                &known,
             );
             assert!(
                 loose.is_empty(),
@@ -370,4 +442,116 @@ fn the_network_page_draws_in_the_pseudo_locale() {
             }
         }
     });
+}
+
+/// The DNS card in each of its states, below an untouched proxy; with `DEGENVIEW_GALLERY_DIR` set
+/// the pictures are written out to look at.
+#[test]
+fn the_dns_card_draws_in_every_state_and_both_themes() {
+    use crate::ui::render_tests::{Screen, gallery_dir};
+    use crate::ui::theme::AppTheme;
+    use std::time::Duration;
+    let _theme = crate::ui::theme::RestoreDefaultTheme;
+    let config = ProxyConfig::default();
+    let status = Status {
+        mode: ProxyMode::System,
+        active: None,
+        problem: None,
+    };
+    let on = |endpoint: &str| DohConfig {
+        enabled: true,
+        endpoint: endpoint.to_owned(),
+        ..DohConfig::default()
+    };
+    let cases = [
+        ("off", DohConfig::default(), None),
+        ("checking", on(PRESETS[0].url), Some(None)),
+        (
+            "answers",
+            on(PRESETS[1].url),
+            Some(Some(Ok(Duration::from_millis(23)))),
+        ),
+        (
+            "fails",
+            on("https://dns.quad9.net/dns-query"),
+            Some(Some(Err(DnsError::Status(505)))),
+        ),
+    ];
+    for (theme_name, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
+        for (case, doh, outcome) in &cases {
+            let check = outcome.clone().map(|outcome| DnsCheck {
+                config: doh.clone(),
+                outcome,
+            });
+            let mut screen = Screen::new(WINDOW_SIZE - Vec2::new(SIDEBAR_WIDTH, -420.0));
+            theme::apply(&screen.ctx, app_theme);
+            let mut state = NetworkState::default();
+            let mut actions = Vec::new();
+            let mut last = None;
+            for _ in 0..3 {
+                last = Some(screen.run(Vec::new(), |ui| {
+                    let mut page = ui.new_child(egui::UiBuilder::new().max_rect(ui.max_rect()));
+                    page_shell(
+                        &mut page,
+                        SettingsSection::Network,
+                        crate::i18n::tr!(
+                            "Configure the proxy and DNS resolver DegenView uses for network connections."
+                        ),
+                        |ui| {
+                            body(
+                                ui,
+                                &mut state,
+                                &NetworkInput {
+                                    config: &config,
+                                    doh,
+                                    status: &status,
+                                    dns_check: check.as_ref(),
+                                },
+                                &mut actions,
+                            )
+                        },
+                    );
+                }));
+            }
+            assert!(actions.is_empty(), "{case}: {actions:?}");
+            if gallery_dir().is_some() {
+                screen.save(
+                    &format!("settings-network-dns-{case}-{theme_name}"),
+                    last.expect("a frame"),
+                );
+            }
+        }
+    }
+}
+
+/// An enabled server nobody has tried yet is tried as soon as the page shows it.
+#[test]
+fn an_untried_server_is_checked_when_the_page_shows_it() {
+    use crate::ui::render_tests::Screen;
+    let doh = DohConfig {
+        enabled: true,
+        ..DohConfig::default()
+    };
+    let status = Status {
+        mode: ProxyMode::System,
+        active: None,
+        problem: None,
+    };
+    let mut screen = Screen::new(WINDOW_SIZE);
+    let mut state = NetworkState::default();
+    let mut actions = Vec::new();
+    screen.run(Vec::new(), |ui| {
+        body(
+            ui,
+            &mut state,
+            &NetworkInput {
+                config: &ProxyConfig::default(),
+                doh: &doh,
+                status: &status,
+                dns_check: None,
+            },
+            &mut actions,
+        )
+    });
+    assert_eq!(actions.first(), Some(&NetworkAction::CheckDns(doh)));
 }

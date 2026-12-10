@@ -1,7 +1,7 @@
 //! Network proxy support. One setting, [`ProxyConfig`], says whether DegenView follows the
 //! system's proxy (the default), uses one the user typed, or connects directly. [`resolve`]
-//! turns it into the proxy in force and where it came from, [`current`] keeps that for the whole
-//! process and rebuilds the HTTP agents when it changes, [`tunnel`] carries the WebSocket
+//! turns it into the proxy in force and where it came from, `net::current` keeps that for the
+//! whole process, with the DNS setting, and rebuilds the HTTP agents when it changes, [`tunnel`] carries the WebSocket
 //! live feeds through the same proxy, and [`BrokerNetwork`] gives the same decisions to the
 //! `degenview-brokers` crate for live trading. See `docs/network-proxy.md`.
 
@@ -9,9 +9,9 @@ mod applier;
 mod broker;
 mod bypass;
 mod config;
-mod current;
 mod os;
 mod spec;
+mod status;
 mod tunnel;
 
 #[cfg(test)]
@@ -21,15 +21,20 @@ pub(crate) use tests::AppliedProxy;
 
 pub use applier::{ApplyReport, PasswordChange, submit, take_report};
 pub use broker::BrokerNetwork;
+pub use bypass::BypassError;
+pub(in crate::service::net) use bypass::Matcher;
+pub(in crate::service::net) use bypass::{check as check_hosts, is_local, is_simple_name, split};
 pub use config::{Protocol, ProxyConfig, ProxyMode};
-pub use current::{Active, Status, apply, config_builder_for, follow, init, status};
-pub(in crate::service) use current::{
-    generation, host_of, refresh_if_stale, route, route_for_url, snapshot,
-};
+pub use status::{Active, Status};
 pub(in crate::service) use tunnel::dial;
 
-use os::SystemProxy;
-use spec::Spec;
+/// The system's own proxy setting. Reading it blocks.
+pub(in crate::service::net) fn system_proxy() -> Option<SystemProxy> {
+    os::read()
+}
+
+pub(in crate::service::net) use os::SystemProxy;
+pub(in crate::service::net) use spec::Spec;
 
 /// Where the proxy in force was found.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -45,6 +50,8 @@ pub struct Resolved {
     pub spec: Spec,
     pub proxy: ureq::Proxy,
     pub source: Source,
+    /// The no-proxy entries, the source's own and then the user's, in lower case.
+    pub(in crate::service::net) bypassed: Vec<String>,
     /// The `<local>` rule: names without a dot skip the proxy (`ureq` cannot express that).
     skip_simple_names: bool,
 }
@@ -56,6 +63,10 @@ impl Resolved {
             spec,
             proxy,
             source,
+            bypassed: bypass
+                .iter()
+                .map(|entry| entry.to_ascii_lowercase())
+                .collect(),
             skip_simple_names: bypass::wants_simple_names(bypass),
         })
     }
@@ -66,9 +77,7 @@ impl Resolved {
         if bypass::is_local(host) || (self.skip_simple_names && bypass::is_simple_name(host)) {
             return true;
         }
-        format!("https://{}/", spec::bracketed(host))
-            .parse::<ureq::http::Uri>()
-            .is_ok_and(|uri| self.proxy.is_no_proxy(&uri))
+        bypass::listed(&self.proxy, host)
     }
 }
 
