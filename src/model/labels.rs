@@ -7,6 +7,7 @@ use crate::i18n::{tr, tr_c, tr_n};
 use degenview_market_core::exchange::{ExchangeMarket, Market};
 use degenview_market_core::liquidation::MinSize;
 use degenview_market_core::market::oanda::OandaEnvironment;
+use degenview_market_core::market::quote::ExtendedSession;
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, Listing, TimeUnit, Timeframe};
 use std::time::Duration;
@@ -69,6 +70,15 @@ pub fn chart_feed(
 pub fn data_delay(delay: Duration) -> String {
     let minutes = delay.as_secs().div_ceil(60);
     tr_n!(minutes, "{count} min delayed", "{count} min delayed")
+}
+
+/// The tag beside an extended-hours price, on a chart's axis and a watchlist row.
+pub fn extended_tag(session: ExtendedSession) -> &'static str {
+    match session {
+        ExtendedSession::Pre => tr_c!("pre-market price tag", "Pre"),
+        ExtendedSession::Post => tr_c!("post-market price tag", "Post"),
+        ExtendedSession::Overnight => tr_c!("overnight price tag", "Overnight"),
+    }
 }
 
 /// The letter of the badge beside a late price, as TradingView marks one.

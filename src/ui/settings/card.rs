@@ -152,6 +152,54 @@ pub fn card_below<R>(
     result.expect("the control ran")
 }
 
+/// The height of a [`sub_row`] with no hint, and of its text and control with one.
+const SUB_ROW_HEIGHT: f32 = 40.0;
+const SUB_ROW_TEXT_HEIGHT: f32 = 30.0;
+/// A card's badge and the gap after it: where its words start.
+const BADGE_AND_GAP: f32 = 30.0 + 14.0;
+
+/// A row under a card's text, for [`card_below`]: a hairline across, the words where the card's
+/// own start and the control at the right edge under the card's.
+pub fn sub_row(ui: &mut Ui, title: &str, hint: Option<&str>, control: impl FnOnce(&mut Ui)) {
+    crate::ui::kit::divider(ui);
+    let height = match hint {
+        Some(_) => {
+            ui.add_space(10.0);
+            SUB_ROW_TEXT_HEIGHT
+        }
+        None => SUB_ROW_HEIGHT,
+    };
+    let row = vec2(ui.available_width(), height);
+    ui.allocate_ui_with_layout(row, Layout::left_to_right(Align::Center), |ui| {
+        // Under the card's title and hint, not under its badge.
+        ui.add_space(BADGE_AND_GAP);
+        let title =
+            crate::ui::kit::text(title, 11.5, crate::ui::kit::REGULAR, theme::text_primary());
+        match hint {
+            Some(hint) => {
+                ui.vertical(|ui| {
+                    ui.set_max_width(row.x - BADGE_AND_GAP - CONTROL_RESERVE);
+                    ui.spacing_mut().item_spacing.y = 3.0;
+                    ui.label(title);
+                    ui.add(
+                        egui::Label::new(crate::ui::kit::text(
+                            hint,
+                            10.5,
+                            crate::ui::kit::REGULAR,
+                            theme::text_secondary(),
+                        ))
+                        .wrap(),
+                    );
+                });
+            }
+            None => {
+                ui.label(title);
+            }
+        }
+        ui.with_layout(Layout::right_to_left(Align::Center), control);
+    });
+}
+
 /// The least height of a [`compact`] row: a switch or a field fits it.
 const COMPACT_ROW_HEIGHT: f32 = 26.0;
 /// The side of the info icon after a compact row's title, and the space before it.

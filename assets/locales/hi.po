@@ -6478,6 +6478,10 @@ msgstr "पॉइंट ऑफ़ कंट्रोल आगे बढ़ा�
 msgid "Extend right"
 msgstr "दाईं ओर बढ़ाएँ"
 
+#: src/model/watchlist/mod.rs
+msgid "Extended hours"
+msgstr "विस्तारित घंटे"
+
 #: src/model/drawings/tool.rs
 msgid "Extended line"
 msgstr "विस्तारित लाइन"
@@ -14112,10 +14116,6 @@ msgstr "रिस्क/रिवॉर्ड अनुपात: {ratio}"
 msgid "Rotated rectangle"
 msgstr "घुमाया हुआ आयत"
 
-#: src/ui/settings/network/tests.rs src/ui/settings/window.rs
-msgid "Route DegenView's connections through a proxy, such as the one your VPN or network sets."
-msgstr "DegenView के कनेक्शन किसी प्रॉक्सी से भेजें, जैसे आपके VPN या नेटवर्क की प्रॉक्सी।"
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Row size"
 msgstr "पंक्ति साइज़"
@@ -15421,6 +15421,123 @@ msgstr "आइटम छोड़ें"
 #: src/ui/settings/network/mod.rs
 msgid "Skip the proxy"
 msgstr "प्रॉक्सी के बिना"
+
+#: src/ui/settings/network/mod.rs
+msgid ""
+"\"{host}\" is not a host name or address. Leave out http:// and the path."
+msgstr "\"{host}\" कोई होस्ट नाम या पता नहीं है। http:// और पाथ न लिखें।"
+
+#: src/ui/settings/network/mod.rs
+msgid ""
+"Address ranges such as {range} are not supported; list the hosts or a prefix "
+"like 10.1.*"
+msgstr "{range} जैसी पता-रेंज समर्थित नहीं हैं; होस्ट लिखें या 10.1.* जैसा प्रीफ़िक्स दें"
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter the proxy's host name or address."
+msgstr "प्रॉक्सी का होस्ट नाम या पता दर्ज करें।"
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter the proxy's port."
+msgstr "प्रॉक्सी का पोर्ट दर्ज करें।"
+
+#: src/ui/settings/network/mod.rs
+msgid "This proxy server cannot be used, so connections go directly."
+msgstr "यह प्रॉक्सी सर्वर इस्तेमाल नहीं किया जा सकता, इसलिए कनेक्शन सीधे होते हैं।"
+
+#: src/ui/settings/network/dns.rs
+msgid "Checking the server…"
+msgstr "सर्वर जाँचा जा रहा है…"
+
+#: src/ui/settings/network/dns.rs
+msgid "Live trading requests still use your system's DNS."
+msgstr "लाइव ट्रेडिंग के अनुरोध अब भी आपके सिस्टम का DNS इस्तेमाल करते हैं।"
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"Looks up host names through an encrypted DNS server instead of your system's."
+msgstr "होस्ट नाम आपके सिस्टम के DNS सर्वर के बजाय एन्क्रिप्टेड DNS सर्वर से खोजे जाते हैं।"
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"Looks up host names through an encrypted DNS server. While a proxy is in use, "
+"the proxy looks them up instead."
+msgstr "होस्ट नाम एन्क्रिप्टेड DNS सर्वर से खोजे जाते हैं। प्रॉक्सी इस्तेमाल होने पर यह काम प्रॉक्सी करता है।"
+
+#: src/ui/settings/network/dns.rs
+msgid "Names your system looks up"
+msgstr "वे नाम जिन्हें आपका सिस्टम खोजता है"
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"Separated by commas. Local names such as nas.lan, names in your hosts file and"
+" hosts that skip the proxy are already looked up by your system."
+msgstr "कॉमा से अलग करें। nas.lan जैसे लोकल नाम, आपकी hosts फ़ाइल के नाम और प्रॉक्सी को छोड़ने वाले होस्ट पहले से आपका सिस्टम खोजता है।"
+
+#: src/ui/settings/network/dns.rs
+msgid "Test again"
+msgstr "फिर से जाँचें"
+
+#: src/ui/settings/network/dns.rs
+msgid "The server answered in {milliseconds} ms."
+msgstr "सर्वर ने {milliseconds} ms में जवाब दिया।"
+
+#: src/ui/settings/network/dns.rs
+msgid "This server answered with HTTP status {status}. Check its URL."
+msgstr "इस सर्वर ने HTTP स्थिति {status} के साथ जवाब दिया। इसका URL जाँचें।"
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"This server cannot be reached. Until it can, DegenView cannot look up names."
+msgstr "इस सर्वर तक पहुँचा नहीं जा सकता। तब तक DegenView नाम नहीं खोज सकता।"
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"This server did not answer in time. Until it does, DegenView cannot look up "
+"names."
+msgstr "इस सर्वर ने समय पर जवाब नहीं दिया। जब तक यह जवाब नहीं देता, DegenView नाम नहीं खोज सकता।"
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"This server needs HTTP/2, which DegenView does not speak. Choose another one."
+msgstr "इस सर्वर को HTTP/2 चाहिए, जो DegenView में समर्थित नहीं है। कोई दूसरा सर्वर चुनें।"
+
+#: src/ui/settings/network/dns.rs
+msgid "This server's answer cannot be used. Check its URL."
+msgstr "इस सर्वर का जवाब इस्तेमाल नहीं किया जा सकता। इसका URL जाँचें।"
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"With an address in place of a name, such as https://192.0.2.1/dns-query, your "
+"system is not asked for the server either."
+msgstr "नाम की जगह पता देने पर, जैसे https://192.0.2.1/dns-query, सर्वर के लिए भी आपके सिस्टम से नहीं पूछा जाता।"
+
+#: src/ui/settings/network/tests.rs
+#: src/ui/settings/window.rs
+msgid ""
+"Configure the proxy and DNS resolver DegenView uses for network connections."
+msgstr "नेटवर्क कनेक्शन के लिए DegenView जो प्रॉक्सी और DNS रिज़ॉल्वर इस्तेमाल करता है, उन्हें सेट करें।"
+
+#: src/ui/settings/network/dns.rs
+msgid "DNS over HTTPS"
+msgstr "HTTPS पर DNS"
+
+#: src/ui/settings/network/dns.rs
+msgid "DNS server URL"
+msgstr "DNS सर्वर URL"
+
+#: src/ui/settings/network/dns.rs
+msgid "Enter a DNS server URL."
+msgstr "DNS सर्वर का URL दर्ज करें।"
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"The DNS server URL must use HTTPS and have no credentials or query string."
+msgstr "DNS सर्वर URL में HTTPS होना चाहिए और क्रेडेंशियल या क्वेरी स्ट्रिंग नहीं होनी चाहिए।"
+
+#: src/ui/settings/network/dns.rs
+msgid "Use DNS over HTTPS"
+msgstr "HTTPS पर DNS इस्तेमाल करें"
 
 #: src/ui/kit/matching.rs src/ui/setup/finish_page.rs
 #: src/ui/watchlist/sidebar/modals.rs
@@ -23047,6 +23164,11 @@ msgstr "टेस्ट"
 msgctxt "warning row"
 msgid "Note"
 msgstr "ध्यान दें"
+
+#: src/model/watchlist/mod.rs
+msgctxt "watchlist column, extended hours"
+msgid "Ext"
+msgstr "विस्ता."
 
 #: src/ui/watchlist/sidebar/header.rs src/ui/watchlist/sidebar/menus.rs
 msgctxt "watchlist columns"

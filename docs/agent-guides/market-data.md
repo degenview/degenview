@@ -703,13 +703,25 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   pages of symbols do not ask again for each other. A refused round is not repeated sooner and
   keeps the prices, up to 5 minutes without an answer (`EXTENDED_KEPT_MS`). `WatchlistQuote::last` stays the latest IEX trade (alerts and paper pricing are
   unchanged); what a watchlist shows is `WatchlistQuote::shown()`, the regular session's close
-  and change, with the extended price in the details card, a dot on the row, and on a chart a
+  and change, with the extended price in the details card, on the row (below), a dot by the name, and on a chart a
   `Pre`/`Post`/`Overnight` price tag and a badge (`ChartWorkspace::sync_extended_quotes`, which asks only
   while the session is shut). Post market is TradingView's blue (a data colour, so an exception to "never blue"). The picker's detail pane and the Financials window show
   `shown()` too; alerts, paper pricing, portfolio valuation and MCP quotes stay on `last`. The
   chart's automatic range fits the extended price while the newest bar is on screen (not compared
   with TradingView), and a price is dropped once the next session opens
   (`ExtendedQuote::holds_at`).
+- **Extended price in watchlist rows** (issue #1269). A two-line row with the Last column is taller
+  while its stock has an extended price, and writes it as one more line of the columns: the session
+  tag and price (the market's own format) under Last, the amount under Change, the percent under
+  Change percent. Without either change column the percent follows the price. Compact rows keep to
+  the dot. This follows the issue's description of TradingView's phone app, **not seen here**;
+  TradingView's web list view shows only the dot.
+- **Extended hours column** (TradingView's `Ext`, web watchlist, observed 2026-12-10 in the pre
+  market). Off by default, after Volume: the extended price's percent from the regular close, signed
+  and coloured, with no price. A market without an extended price has an empty cell, not a dash, and
+  sorts last either way (`WatchlistColumn::ExtendedHours`). With it on, a row's extended line leaves
+  the percent to the column. How it is stored:
+  [iCloud Sync, newer versions](../icloud-sync.md#newer-versions).
 - **Session candles** (TradingView's session menu, measured on `NASDAQ:AAPL` 2026-12-07). An
   intraday stock chart shows the hours chosen with the corner's `RTH`/`ETH` button or the
   right-click `Trading session` menu (`SessionMode`, saved per chart; days and longer are always
@@ -1100,4 +1112,4 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
 
 ## Network
 
-Every HTTP agent is built from `service::net::config_builder_for(url)` (or is a `net::agent::FollowingAgent`, used through `get_for(url)`), and every WebSocket opens through `net::ws::connect` and passes its `Route` to `ws::Health::new`, so the user's proxy applies and a feed reconnects when it changes. Never start from `ureq::Agent::config_builder()` or `Agent::new_with_defaults()`, and never open a `TcpStream` to a provider yourself. See [Network proxy](../network-proxy.md).
+Every HTTP agent is built by `service::net::agent` (`for_url`, or a `FollowingAgent` used through `get_for(url)`), and every WebSocket opens through `net::ws::connect` and passes its `Route` to `ws::Health::new`, so the user's proxy and DNS settings apply and a feed reconnects when they change. Never build a `ureq` agent or open a `TcpStream` anywhere else: a layout test fails. See [Network proxy](../network-proxy.md).
