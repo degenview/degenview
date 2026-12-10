@@ -24,7 +24,7 @@ impl Status {
     }
 }
 
-/// Why the proxy in force is not the one the setting asks for. The messages are shown as they are.
+/// Why the proxy in force is not the one the setting asks for.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum ProxyProblem {
     /// The manual proxy is complete yet could not be built, so connections go direct.

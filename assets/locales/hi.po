@@ -15377,6 +15377,29 @@ msgstr "आइटम छोड़ें"
 msgid "Skip the proxy"
 msgstr "प्रॉक्सी के बिना"
 
+#: src/ui/settings/network/mod.rs
+msgid ""
+"\"{host}\" is not a host name or address. Leave out http:// and the path."
+msgstr "\"{host}\" कोई होस्ट नाम या पता नहीं है। http:// और पाथ न लिखें।"
+
+#: src/ui/settings/network/mod.rs
+msgid ""
+"Address ranges such as {range} are not supported; list the hosts or a prefix "
+"like 10.1.*"
+msgstr "{range} जैसी पता-रेंज समर्थित नहीं हैं; होस्ट लिखें या 10.1.* जैसा प्रीफ़िक्स दें"
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter the proxy's host name or address."
+msgstr "प्रॉक्सी का होस्ट नाम या पता दर्ज करें।"
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter the proxy's port."
+msgstr "प्रॉक्सी का पोर्ट दर्ज करें।"
+
+#: src/ui/settings/network/mod.rs
+msgid "This proxy server cannot be used, so connections go directly."
+msgstr "यह प्रॉक्सी सर्वर इस्तेमाल नहीं किया जा सकता, इसलिए कनेक्शन सीधे होते हैं।"
+
 #: src/ui/settings/network/dns.rs
 msgid "Checking the server…"
 msgstr "सर्वर जाँचा जा रहा है…"

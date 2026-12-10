@@ -40,8 +40,9 @@ pub(super) fn query(name: &str, kind: u16) -> Result<Vec<u8>, DnsError> {
 }
 
 /// Reads the answer to `query(name, kind)`. A recursive server answers with the whole chain of
-/// aliases and the addresses it ends in, so every address of the kind asked for is the name's; no
-/// address at all is an answer too (the name exists without that kind).
+/// aliases and the addresses it ends in: the chain is followed from the name asked about, and only
+/// the addresses of the name it ends at are taken. A record about any other name says nothing about
+/// this one. No address at all is an answer too (the name exists without that kind).
 pub(super) fn answer(packet: &[u8], name: &str, kind: u16) -> Result<Records, DnsError> {
     let header = packet.get(..12).ok_or(DnsError::Malformed)?;
     // A response, and not a truncated one.
@@ -66,40 +67,78 @@ pub(super) fn answer(packet: &[u8], name: &str, kind: u16) -> Result<Records, Dn
         return Err(DnsError::Malformed);
     }
     at += 4;
-    let mut records = Records {
-        addresses: Vec::new(),
-        ttl: u32::MAX,
-    };
-    for _ in 0..count {
-        read_record(packet, &mut at, kind, &mut records).ok_or(DnsError::Malformed)?;
-    }
-    Ok(records)
+    let answers = (0..count)
+        .map(|_| read_record(packet, &mut at))
+        .collect::<Option<Vec<_>>>()
+        .ok_or(DnsError::Malformed)?;
+    addresses_of(packet, question, &answers, kind).ok_or(DnsError::Malformed)
 }
 
-fn read_record(packet: &[u8], at: &mut usize, wanted: u16, records: &mut Records) -> Option<()> {
-    read_name(packet, at)?;
+/// One record of the answer section.
+struct Record<'a> {
+    owner: String,
+    kind: u16,
+    class: u16,
+    ttl: u32,
+    /// Where the data starts in the packet: a name in it may point back from there.
+    start: usize,
+    data: &'a [u8],
+}
+
+impl Record<'_> {
+    fn is(&self, kind: u16, owner: &str) -> bool {
+        self.class == CLASS_IN && self.kind == kind && self.owner.eq_ignore_ascii_case(owner)
+    }
+}
+
+fn read_record<'a>(packet: &'a [u8], at: &mut usize) -> Option<Record<'a>> {
+    let owner = read_name(packet, at)?;
     let fixed = packet.get(*at..*at + 10)?;
     let kind = number(fixed, 0)?;
     let class = number(fixed, 2)?;
     let ttl = u32::from_be_bytes(fixed[4..8].try_into().ok()?);
     let length = usize::from(number(fixed, 8)?);
     *at += 10;
-    let data = packet.get(*at..*at + length)?;
+    let start = *at;
+    let data = packet.get(start..start + length)?;
     *at += length;
-    if class != CLASS_IN || (kind != wanted && kind != CNAME) {
-        return Some(());
+    Some(Record {
+        owner,
+        kind,
+        class,
+        // A TTL with the top bit set counts as none (RFC 2181, 8).
+        ttl: if ttl > i32::MAX as u32 { 0 } else { ttl },
+        start,
+        data,
+    })
+}
+
+/// The addresses of the kind `wanted` that `name`'s aliases end in, held for the shortest TTL on
+/// the way. `None` for aliases that go round in a circle or cannot be read.
+fn addresses_of(packet: &[u8], name: String, answers: &[Record], wanted: u16) -> Option<Records> {
+    let mut owner = name;
+    let mut ttl = u32::MAX;
+    // A chain cannot be longer than the records it is made of.
+    let mut left = answers.len();
+    while let Some(alias) = answers.iter().find(|record| record.is(CNAME, &owner)) {
+        left = left.checked_sub(1)?;
+        ttl = ttl.min(alias.ttl);
+        let mut at = alias.start;
+        owner = read_name(packet, &mut at)?;
+        if at != alias.start + alias.data.len() {
+            return None;
+        }
     }
-    records.ttl = records.ttl.min(ttl);
-    match kind {
-        A => records
-            .addresses
-            .push(IpAddr::from(<[u8; 4]>::try_from(data).ok()?)),
-        AAAA => records
-            .addresses
-            .push(IpAddr::from(<[u8; 16]>::try_from(data).ok()?)),
-        _ => {}
+    let mut addresses = Vec::new();
+    for record in answers.iter().filter(|record| record.is(wanted, &owner)) {
+        ttl = ttl.min(record.ttl);
+        addresses.push(if wanted == A {
+            IpAddr::from(<[u8; 4]>::try_from(record.data).ok()?)
+        } else {
+            IpAddr::from(<[u8; 16]>::try_from(record.data).ok()?)
+        });
     }
-    Some(())
+    Some(Records { addresses, ttl })
 }
 
 fn number(bytes: &[u8], at: usize) -> Option<u16> {

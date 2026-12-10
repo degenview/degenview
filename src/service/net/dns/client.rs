@@ -17,8 +17,7 @@ use ureq::unversioned::transport::NextTimeout;
 pub(super) const LOOKUP_LIMIT: Duration = Duration::from_secs(8);
 /// How long the other family may still take once one has answered.
 const SECOND_ANSWER: Duration = Duration::from_secs(1);
-/// The shortest and longest an answer is kept, whatever its TTL says.
-const MIN_KEPT: u32 = 5;
+/// The longest an answer is kept, however long its TTL says.
 const MAX_KEPT: u32 = 3600;
 /// How long an answer with one family missing is kept, and a name the server says does not exist.
 const PARTIAL_KEPT: Duration = Duration::from_secs(30);
@@ -49,9 +48,15 @@ pub enum DnsError {
     Malformed,
 }
 
+/// The server's DNS message, and the seconds an HTTP cache on the way had already held it.
+pub(super) struct Reply {
+    pub message: Vec<u8>,
+    pub age: u32,
+}
+
 /// Sends one DNS message and returns the server's.
 pub(super) trait Exchange: Send + Sync + 'static {
-    fn exchange(&self, message: &[u8], timeout: Duration) -> Result<Vec<u8>, DnsError>;
+    fn exchange(&self, message: &[u8], timeout: Duration) -> Result<Reply, DnsError>;
 }
 
 /// The DNS server over HTTPS.
@@ -88,7 +93,7 @@ impl Https {
 }
 
 impl Exchange for Https {
-    fn exchange(&self, message: &[u8], timeout: Duration) -> Result<Vec<u8>, DnsError> {
+    fn exchange(&self, message: &[u8], timeout: Duration) -> Result<Reply, DnsError> {
         const KIND: &str = "application/dns-message";
         let failure = |error: ureq::Error| match error {
             ureq::Error::Timeout(_) => DnsError::TimedOut,
@@ -116,13 +121,29 @@ impl Exchange for Https {
         if !content_type.trim().eq_ignore_ascii_case(KIND) {
             return Err(DnsError::Malformed);
         }
-        response
+        let age = response
+            .headers()
+            .get("age")
+            .and_then(|value| value.to_str().ok())
+            .map_or(0, age_seconds);
+        let message = response
             .into_body()
             .with_config()
             .limit(65_535)
             .read_to_vec()
-            .map_err(failure)
+            .map_err(failure)?;
+        Ok(Reply { message, age })
     }
+}
+
+/// The value of an `Age` header (RFC 9111, 5.1): seconds, and one too large to count is simply
+/// very old. Anything else says nothing.
+pub(super) fn age_seconds(value: &str) -> u32 {
+    let value = value.trim();
+    if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) {
+        return 0;
+    }
+    value.parse().unwrap_or(u32::MAX)
 }
 
 /// How the DNS server's own name is looked up: a preset's addresses are built in, anything else
@@ -193,10 +214,13 @@ pub(super) fn lookup(
 /// Asks the server of `config` for a known name, past every cache: how long it took, or why it
 /// cannot be used. Blocks.
 pub fn probe(config: &DohConfig) -> Result<Duration, DnsError> {
-    let https = Https::new(config.endpoint.trim())?;
+    try_server(Arc::new(Https::new(config.endpoint.trim())?))
+}
+
+/// A server passes when a lookup, made as every connection's is, finds an address.
+pub(super) fn try_server(server: Arc<dyn Exchange>) -> Result<Duration, DnsError> {
     let started = Instant::now();
-    let reply = https.exchange(&wire::query(PROBE_NAME, A)?, LOOKUP_LIMIT)?;
-    wire::answer(&reply, PROBE_NAME, A)?;
+    ask(PROBE_NAME, LOOKUP_LIMIT, server).result?;
     Ok(started.elapsed())
 }
 
@@ -240,6 +264,8 @@ impl Lookups {
                 .as_ref()
                 .map_or(Err(DnsError::TimedOut), |outcome| outcome.result.clone());
         }
+        // An answer's life is counted from before it was asked for, never from later.
+        let asked = Instant::now();
         let outcome = ask(&name, timeout, server);
         {
             let mut cache = lock(&self.cache);
@@ -251,9 +277,12 @@ impl Lookups {
                 if cache.entries.len() >= MAX_CACHED_NAMES {
                     cache.entries.clear();
                 }
-                cache
-                    .entries
-                    .insert(name, (now + outcome.kept, outcome.clone()));
+                // Nothing left to live: those who waited get it, the next one asks again.
+                if !outcome.kept.is_zero() {
+                    cache
+                        .entries
+                        .insert(name, (asked + outcome.kept, outcome.clone()));
+                }
             }
         }
         *lock(&flight.outcome) = Some(outcome.clone());
@@ -272,7 +301,11 @@ fn ask(name: &str, timeout: Duration, server: Arc<dyn Exchange>) -> Outcome {
         std::thread::spawn(move || {
             let records = wire::query(&name, kind)
                 .and_then(|message| server.exchange(&message, timeout))
-                .and_then(|reply| wire::answer(&reply, &name, kind));
+                .and_then(|reply| {
+                    let mut records = wire::answer(&reply.message, &name, kind)?;
+                    records.ttl = records.ttl.saturating_sub(reply.age);
+                    Ok(records)
+                });
             // Nobody waits any more when the other family was enough.
             let _ = sender.send((kind, records));
         });
@@ -329,7 +362,7 @@ fn combine(mut answers: Vec<(u16, Result<Records, DnsError>)>) -> Outcome {
             kept,
         };
     }
-    let mut kept = Duration::from_secs(ttl.clamp(MIN_KEPT, MAX_KEPT).into());
+    let mut kept = Duration::from_secs(ttl.min(MAX_KEPT).into());
     if !complete {
         kept = kept.min(PARTIAL_KEPT);
     }

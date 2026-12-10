@@ -20,6 +20,11 @@ msgstr ""
 msgid "\"typography\" is not an object, so none of it was read."
 msgstr ""
 
+#: src/ui/settings/network/mod.rs
+msgid ""
+"\"{host}\" is not a host name or address. Leave out http:// and the path."
+msgstr ""
+
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"{key}\" is not a colour (#RRGGBB or #RRGGBBAA)."
 msgstr ""
@@ -1122,6 +1127,12 @@ msgstr ""
 
 #: src/ui/settings/mcp/server.rs
 msgid "Address"
+msgstr ""
+
+#: src/ui/settings/network/mod.rs
+msgid ""
+"Address ranges such as {range} are not supported; list the hosts or a prefix "
+"like 10.1.*"
 msgstr ""
 
 #: src/ui/settings/sec_edgar.rs
@@ -6642,6 +6653,14 @@ msgstr ""
 
 #: src/ui/settings/ai.rs
 msgid "Enter the model name your server expects."
+msgstr ""
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter the proxy's host name or address."
+msgstr ""
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter the proxy's port."
 msgstr ""
 
 #: src/model/webhook/policy.rs
@@ -19172,6 +19191,10 @@ msgstr ""
 #: src/pine_studio/profiler/mod.rs
 msgid ""
 "This profile is of earlier text. Run it again to see where the time goes now."
+msgstr ""
+
+#: src/ui/settings/network/mod.rs
+msgid "This proxy server cannot be used, so connections go directly."
 msgstr ""
 
 #: src/model/session_stats/mod.rs

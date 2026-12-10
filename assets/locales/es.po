@@ -14289,6 +14289,29 @@ msgstr "Omitir elemento"
 msgid "Skip the proxy"
 msgstr "Omitir el proxy"
 
+#: src/ui/settings/network/mod.rs
+msgid ""
+"\"{host}\" is not a host name or address. Leave out http:// and the path."
+msgstr "«{host}» no es un nombre de host ni una dirección. Omite http:// y la ruta."
+
+#: src/ui/settings/network/mod.rs
+msgid ""
+"Address ranges such as {range} are not supported; list the hosts or a prefix "
+"like 10.1.*"
+msgstr "No se admiten rangos de direcciones como {range}; indica los hosts o un prefijo como 10.1.*"
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter the proxy's host name or address."
+msgstr "Introduce el nombre de host o la dirección del proxy."
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter the proxy's port."
+msgstr "Introduce el puerto del proxy."
+
+#: src/ui/settings/network/mod.rs
+msgid "This proxy server cannot be used, so connections go directly."
+msgstr "Este servidor proxy no se puede usar, así que se conecta directamente."
+
 #: src/ui/settings/network/dns.rs
 msgid "Checking the server…"
 msgstr "Comprobando el servidor…"

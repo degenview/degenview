@@ -12,7 +12,8 @@ use crate::i18n::tr;
 use crate::service::keychain::proxy_password::ProxyPasswordStore;
 use crate::service::net::dns::DohConfig;
 use crate::service::net::proxy::{
-    Active, PasswordChange, Protocol, ProxyConfig, ProxyMode, Source, Status,
+    Active, BypassError, PasswordChange, Protocol, ProxyConfig, ProxyError, ProxyMode,
+    ProxyProblem, Source, Status,
 };
 use crate::ui::icons::Icon;
 use crate::ui::kit::{Autosave, Tone, destructive_button, field};
@@ -97,7 +98,7 @@ impl NetworkState {
         self.current()
             .validate()
             .err()
-            .map(|error| error.to_string())
+            .map(|error| proxy_problem(&error))
     }
 
     /// Manual, and neither host nor port typed: the fields are waiting, not wrong.
@@ -254,7 +255,7 @@ pub fn body(
         status_message(ui, &problem, true);
         ui.add_space(8.0);
     } else if let Some(problem) = input.status.problem {
-        status_message(ui, &problem.to_string(), true);
+        status_message(ui, &in_force_problem(problem), true);
         ui.add_space(8.0);
     } else if let Some(status) = &state.status {
         status_message(ui, &status.text(), status.is_error);
@@ -280,6 +281,38 @@ pub fn body(
     // Below everything about the proxy: its own setting, saved on its own.
     ui.add_space(18.0);
     state.dns.show(ui, input, actions);
+}
+
+/// What the page says about a manual proxy that cannot be saved.
+fn proxy_problem(error: &ProxyError) -> String {
+    match error {
+        ProxyError::MissingHost => tr!("Enter the proxy's host name or address.").to_owned(),
+        ProxyError::BadHost(host) => tr!(
+            "\"{host}\" is not a host name or address. Leave out http:// and the path.",
+            host = host
+        ),
+        ProxyError::MissingPort => tr!("Enter the proxy's port.").to_owned(),
+        ProxyError::NoProxy(error) => bypass_problem(error),
+    }
+}
+
+/// What the page says about a list of hosts, the proxy's or the DNS setting's.
+fn bypass_problem(error: &BypassError) -> String {
+    match error {
+        BypassError::Range(range) => tr!(
+            "Address ranges such as {range} are not supported; list the hosts or a prefix like 10.1.*",
+            range = range
+        ),
+    }
+}
+
+/// What the page says when the proxy in force is not the one asked for.
+fn in_force_problem(problem: ProxyProblem) -> String {
+    match problem {
+        ProxyProblem::Unusable => {
+            tr!("This proxy server cannot be used, so connections go directly.").to_owned()
+        }
+    }
 }
 
 fn manual_server(ui: &mut egui::Ui, state: &mut NetworkState) {

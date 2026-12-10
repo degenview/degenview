@@ -24,8 +24,8 @@ pub use broker::BrokerNetwork;
 pub use bypass::BypassError;
 pub(in crate::service::net) use bypass::Matcher;
 pub(in crate::service::net) use bypass::{check as check_hosts, is_local, is_simple_name, split};
-pub use config::{Protocol, ProxyConfig, ProxyMode};
-pub use status::{Active, Status};
+pub use config::{Protocol, ProxyConfig, ProxyError, ProxyMode};
+pub use status::{Active, ProxyProblem, Status};
 pub(in crate::service) use tunnel::dial;
 
 /// The system's own proxy setting. Reading it blocks.

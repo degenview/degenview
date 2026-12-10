@@ -14236,6 +14236,29 @@ msgstr "跳过此项"
 msgid "Skip the proxy"
 msgstr "绕过代理"
 
+#: src/ui/settings/network/mod.rs
+msgid ""
+"\"{host}\" is not a host name or address. Leave out http:// and the path."
+msgstr "“{host}”不是主机名或地址。请去掉 http:// 和路径。"
+
+#: src/ui/settings/network/mod.rs
+msgid ""
+"Address ranges such as {range} are not supported; list the hosts or a prefix "
+"like 10.1.*"
+msgstr "不支持 {range} 这样的地址段；请逐一列出主机，或使用 10.1.* 这样的前缀"
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter the proxy's host name or address."
+msgstr "请输入代理的主机名或地址。"
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter the proxy's port."
+msgstr "请输入代理的端口。"
+
+#: src/ui/settings/network/mod.rs
+msgid "This proxy server cannot be used, so connections go directly."
+msgstr "无法使用该代理服务器，因此将直接连接。"
+
 #: src/ui/settings/network/dns.rs
 msgid "Checking the server…"
 msgstr "正在检查服务器…"

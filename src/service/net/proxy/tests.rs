@@ -1,5 +1,3 @@
-use super::config::ProxyError;
-use super::status::ProxyProblem;
 use super::*;
 use crate::service::net::current::{self, apply_proxy as apply, proxy_status as status, snapshot};
 use crate::service::net::dns::DohConfig;

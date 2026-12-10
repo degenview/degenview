@@ -77,10 +77,12 @@ shows it, and on "Test again".
 agent's resolver for the proxy's own name, which is why that name is the system's.
 
 **Lookups** (`dns::client`): A and AAAA are asked at once; one failing does not lose the other, and
-once one has answered the other gets a second more. Answers are kept for their TTL (5 s to 1 h;
-30 s when a family is missing), unknown names for 30 s, a failing server for 3 s. Connections that
-want one name share one question. A change of any network setting empties the cache. Addresses
-alternate between the families, IPv4 first.
+once one has answered the other gets a second more. Only the addresses of the name the question's
+own chain of aliases ends at are taken (`dns::wire`). Answers are kept for what is left of their
+TTL (less the HTTP `Age`, RFC 8484 §5.1), at most 1 h and 30 s when a family is missing; one with
+nothing left is not kept. Unknown names are kept 30 s, a failing server 3 s. Connections that want
+one name share one question. A change of any network setting empties the cache. Addresses alternate
+between the families, IPv4 first. The page's server check is such a lookup and needs an address.
 
 **Not covered:** live trading's REST requests (`degenview-brokers` builds its own agent and asks the
 system; its account stream does use this setting, through `dial`), the page says so; CloudKit and

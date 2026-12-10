@@ -51,7 +51,7 @@ impl DnsDraft {
                 tr!("The DNS server URL must use HTTPS and have no credentials or query string.")
                     .to_owned()
             }
-            DohError::SystemNames(error) => error.to_string(),
+            DohError::SystemNames(error) => super::bypass_problem(&error),
         })
     }
 

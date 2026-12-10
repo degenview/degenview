@@ -15240,6 +15240,29 @@ msgstr "Пропустить элемент"
 msgid "Skip the proxy"
 msgstr "Исключения прокси"
 
+#: src/ui/settings/network/mod.rs
+msgid ""
+"\"{host}\" is not a host name or address. Leave out http:// and the path."
+msgstr "«{host}» не является именем хоста или адресом. Уберите http:// и путь."
+
+#: src/ui/settings/network/mod.rs
+msgid ""
+"Address ranges such as {range} are not supported; list the hosts or a prefix "
+"like 10.1.*"
+msgstr "Диапазоны адресов вроде {range} не поддерживаются; перечислите хосты или укажите префикс вроде 10.1.*"
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter the proxy's host name or address."
+msgstr "Введите имя хоста или адрес прокси."
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter the proxy's port."
+msgstr "Введите порт прокси."
+
+#: src/ui/settings/network/mod.rs
+msgid "This proxy server cannot be used, so connections go directly."
+msgstr "Этот прокси-сервер использовать нельзя, поэтому подключение идёт напрямую."
+
 #: src/ui/settings/network/dns.rs
 msgid "Checking the server…"
 msgstr "Проверка сервера…"

@@ -238,6 +238,33 @@ fn a_bad_dns_server_holds_up_only_the_dns_setting() {
     );
 }
 
+/// Everything either form can find wrong is worded in the user's language.
+#[test]
+fn what_stops_a_save_is_translated() {
+    use crate::i18n::{Locale, with_locale};
+    with_locale(Locale::PSEUDO, || {
+        let translated = |problem: Option<String>| {
+            let problem = problem.expect("a problem");
+            assert!(problem.starts_with('['), "{problem}");
+            problem
+        };
+        let mut dns = dns_draft();
+        dns.draft.enabled = true;
+        dns.draft.system_names = "10.0.0.0/8".to_owned();
+        assert!(translated(dns.problem()).contains("10.0.0.0/8"));
+
+        let mut state = manual("proxy", "8080");
+        state.draft.no_proxy = "10.0.0.0/8".to_owned();
+        assert!(translated(state.problem()).contains("10.0.0.0/8"));
+        state.draft.no_proxy.clear();
+        for (host, port) in [("http://proxy/", "8080"), ("", "8080"), ("proxy", "")] {
+            state.draft.host = host.to_owned();
+            state.port_text = port.to_owned();
+            translated(state.problem());
+        }
+    });
+}
+
 #[test]
 fn custom_stays_picked_while_its_url_is_still_a_presets() {
     let mut dns = dns_draft();

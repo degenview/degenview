@@ -1,4 +1,4 @@
-use super::client::{Exchange, Lookups};
+use super::client::{Exchange, Lookups, Reply, age_seconds, try_server};
 use super::config::server_host;
 use super::wire::{self, A, AAAA, Records};
 use super::*;
@@ -53,17 +53,46 @@ fn a_query_asks_one_recursive_question_with_id_zero() {
     }
 }
 
+/// A reply to `query` whose records each name their own owner, as `(owner, type, ttl, data)`.
+fn reply_about(query: &[u8], records: &[(&str, u16, u32, Vec<u8>)]) -> Vec<u8> {
+    let mut packet = reply(query, 0, &[]);
+    packet[7] = records.len() as u8;
+    for (owner, kind, ttl, data) in records {
+        packet.extend_from_slice(&name(owner));
+        packet.extend_from_slice(&kind.to_be_bytes());
+        packet.extend_from_slice(&1u16.to_be_bytes());
+        packet.extend_from_slice(&ttl.to_be_bytes());
+        packet.extend_from_slice(&(data.len() as u16).to_be_bytes());
+        packet.extend_from_slice(data);
+    }
+    packet
+}
+
+/// `text` as a DNS message writes a name.
+fn name(text: &str) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    for label in text.split('.') {
+        bytes.push(label.len() as u8);
+        bytes.extend_from_slice(label.as_bytes());
+    }
+    bytes.push(0);
+    bytes
+}
+
+const CNAME: u16 = 5;
+
 #[test]
 fn an_answer_gives_the_addresses_at_the_end_of_the_aliases_and_the_shortest_ttl() {
     let query = wire::query("example.com", A).unwrap();
-    let packet = reply(
+    // Out of order, and in another case: the chain is what links them.
+    let packet = reply_about(
         &query,
-        0,
         &[
-            (5, 60, b"\x03cdn\xc0\x0c".to_vec()),
-            (A, 300, V4.to_vec()),
+            ("edge.example.net", A, 300, V4.to_vec()),
+            ("CDN.example.com", CNAME, 60, name("edge.example.net")),
+            ("example.com", CNAME, 120, name("cdn.example.com")),
             // Another family in the same answer is not what was asked for.
-            (AAAA, 1, V6.to_vec()),
+            ("edge.example.net", AAAA, 1, V6.to_vec()),
         ],
     );
     assert_eq!(
@@ -73,6 +102,51 @@ fn an_answer_gives_the_addresses_at_the_end_of_the_aliases_and_the_shortest_ttl(
             ttl: 60,
         })
     );
+    // A compressed alias, as servers write them: "cdn" before the question's name.
+    let compressed = reply(&query, 0, &[(CNAME, 60, b"\x03cdn\xc0\x0c".to_vec())]);
+    assert!(read(&compressed, A).unwrap().addresses.is_empty());
+}
+
+#[test]
+fn an_address_of_another_name_is_not_an_address_of_the_one_asked_about() {
+    let query = wire::query("example.com", A).unwrap();
+    let stranger = ("attacker.example", A, 300, vec![203, 0, 113, 9]);
+    let alone = reply_about(&query, std::slice::from_ref(&stranger));
+    assert!(read(&alone, A).unwrap().addresses.is_empty());
+    // Nor beside the right one, nor a record at the start of an alias chain.
+    let mixed = reply_about(
+        &query,
+        &[
+            stranger.clone(),
+            ("example.com", CNAME, 60, name("cdn.example.com")),
+            ("example.com", A, 60, vec![203, 0, 113, 8]),
+            ("cdn.example.com", A, 60, V4.to_vec()),
+        ],
+    );
+    assert_eq!(
+        read(&mixed, A).unwrap().addresses,
+        vec![IpAddr::from(Ipv4Addr::from(V4))]
+    );
+}
+
+#[test]
+fn aliases_that_go_round_in_a_circle_are_refused() {
+    let query = wire::query("example.com", A).unwrap();
+    for records in [
+        vec![("example.com", CNAME, 60, name("example.com"))],
+        vec![
+            ("example.com", CNAME, 60, name("a.example")),
+            ("a.example", CNAME, 60, name("example.com")),
+        ],
+    ] {
+        assert_eq!(
+            read(&reply_about(&query, &records), A),
+            Err(DnsError::Malformed)
+        );
+    }
+    // A TTL with the top bit set counts as none.
+    let huge = reply(&query, 0, &[(A, u32::MAX, V4.to_vec())]);
+    assert_eq!(read(&huge, A).unwrap().ttl, 0);
 }
 
 #[test]
@@ -141,6 +215,9 @@ fn a_name_longer_than_dns_allows_is_refused_however_it_is_built() {
 struct Server {
     v4: Option<Vec<u8>>,
     v6: Option<Vec<u8>>,
+    /// The records' TTL, and the `Age` the answer arrives with.
+    ttl: u32,
+    age: u32,
     asked: AtomicUsize,
     /// Held back until released, to have questions in flight.
     held: Option<Arc<(Mutex<bool>, Condvar)>>,
@@ -148,12 +225,18 @@ struct Server {
 
 impl Server {
     fn new(v4: Option<&[u8]>, v6: Option<&[u8]>) -> Arc<Self> {
-        Arc::new(Self {
+        Arc::new(Self::answering(v4, v6))
+    }
+
+    fn answering(v4: Option<&[u8]>, v6: Option<&[u8]>) -> Self {
+        Self {
             v4: v4.map(<[u8]>::to_vec),
             v6: v6.map(<[u8]>::to_vec),
+            ttl: 300,
+            age: 0,
             asked: AtomicUsize::new(0),
             held: None,
-        })
+        }
     }
 
     fn asked(&self) -> usize {
@@ -162,7 +245,7 @@ impl Server {
 }
 
 impl Exchange for Server {
-    fn exchange(&self, message: &[u8], _: Duration) -> Result<Vec<u8>, DnsError> {
+    fn exchange(&self, message: &[u8], _: Duration) -> Result<Reply, DnsError> {
         self.asked.fetch_add(1, Ordering::SeqCst);
         if let Some(held) = &self.held {
             let (open, released) = &**held;
@@ -173,9 +256,18 @@ impl Exchange for Server {
         }
         let kind = u16::from_be_bytes([message[message.len() - 4], message[message.len() - 3]]);
         let data = if kind == A { &self.v4 } else { &self.v6 };
-        data.as_ref()
-            .map(|data| reply(message, 0, &[(kind, 300, data.clone())]))
-            .ok_or(DnsError::Status(500))
+        let data = data.as_ref().ok_or(DnsError::Status(500))?;
+        // An empty one is a family the name does not have.
+        let records = [(kind, self.ttl, data.clone())];
+        let records = if data.is_empty() {
+            &records[..0]
+        } else {
+            &records[..]
+        };
+        Ok(Reply {
+            message: reply(message, 0, records),
+            age: self.age,
+        })
     }
 }
 
@@ -233,10 +325,8 @@ fn connections_wanting_one_name_share_one_question() {
     let lookups = Arc::new(Lookups::default());
     let held = Arc::new((Mutex::new(false), Condvar::new()));
     let server = Arc::new(Server {
-        v4: Some(V4.to_vec()),
-        v6: Some(V6.to_vec()),
-        asked: AtomicUsize::new(0),
         held: Some(Arc::clone(&held)),
+        ..Server::answering(Some(&V4), Some(&V6))
     });
     let ask = || {
         let (lookups, server) = (Arc::clone(&lookups), Arc::clone(&server));
@@ -256,6 +346,67 @@ fn connections_wanting_one_name_share_one_question() {
         assert_eq!(other.join().unwrap(), expected);
     }
     assert_eq!(server.asked(), 2);
+}
+
+#[test]
+fn an_answer_with_no_life_left_is_used_once_and_not_kept() {
+    // No TTL at all, one that an HTTP cache has used up, and one it has outlived.
+    for (ttl, age) in [(0, 0), (60, 60), (60, 600)] {
+        let lookups = Lookups::default();
+        let server = Arc::new(Server {
+            ttl,
+            age,
+            ..Server::answering(Some(&V4), Some(&V6))
+        });
+        for asked in [2, 4] {
+            assert!(
+                lookups
+                    .lookup(1, "example.com", WAIT, server.clone())
+                    .is_ok()
+            );
+            assert_eq!(server.asked(), asked, "ttl {ttl}, age {age}");
+        }
+    }
+    // Some life left: kept.
+    let lookups = Lookups::default();
+    let server = Arc::new(Server {
+        ttl: 60,
+        age: 30,
+        ..Server::answering(Some(&V4), Some(&V6))
+    });
+    for _ in 0..2 {
+        assert!(
+            lookups
+                .lookup(1, "example.com", WAIT, server.clone())
+                .is_ok()
+        );
+    }
+    assert_eq!(server.asked(), 2);
+}
+
+#[test]
+fn an_age_header_is_read_as_seconds() {
+    assert_eq!(age_seconds(" 250 "), 250);
+    assert_eq!(age_seconds("99999999999999999999"), u32::MAX);
+    for nonsense in ["", "-1", "+5", "1.5", "soon"] {
+        assert_eq!(age_seconds(nonsense), 0, "{nonsense}");
+    }
+}
+
+#[test]
+fn a_server_passes_its_check_only_when_a_lookup_finds_an_address() {
+    let none: &[u8] = &[];
+    assert_eq!(
+        try_server(Server::new(Some(none), Some(none))),
+        Err(DnsError::NotFound)
+    );
+    assert_eq!(
+        try_server(Server::new(Some(none), None)),
+        Err(DnsError::Status(500))
+    );
+    // One family is enough, as it is for a connection.
+    assert!(try_server(Server::new(Some(none), Some(&V6))).is_ok());
+    assert!(try_server(Server::new(Some(&V4), None)).is_ok());
 }
 
 fn doh(system_names: &str) -> DohConfig {

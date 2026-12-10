@@ -14289,6 +14289,29 @@ msgstr "Eintrag überspringen"
 msgid "Skip the proxy"
 msgstr "Proxy umgehen"
 
+#: src/ui/settings/network/mod.rs
+msgid ""
+"\"{host}\" is not a host name or address. Leave out http:// and the path."
+msgstr "„{host}“ ist kein Hostname und keine Adresse. Lass http:// und den Pfad weg."
+
+#: src/ui/settings/network/mod.rs
+msgid ""
+"Address ranges such as {range} are not supported; list the hosts or a prefix "
+"like 10.1.*"
+msgstr "Adressbereiche wie {range} werden nicht unterstützt; nenne die Hosts oder ein Präfix wie 10.1.*"
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter the proxy's host name or address."
+msgstr "Gib den Hostnamen oder die Adresse des Proxys ein."
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter the proxy's port."
+msgstr "Gib den Port des Proxys ein."
+
+#: src/ui/settings/network/mod.rs
+msgid "This proxy server cannot be used, so connections go directly."
+msgstr "Dieser Proxy-Server kann nicht verwendet werden, daher wird direkt verbunden."
+
 #: src/ui/settings/network/dns.rs
 msgid "Checking the server…"
 msgstr "Server wird geprüft…"
