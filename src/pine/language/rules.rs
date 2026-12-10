@@ -47,11 +47,11 @@ pub struct Rules {
     /// A value reassigned by a statement of the script's own level keeps its qualifier, so a
     /// `simple` parameter takes it and uses the value it first had (**TV**).
     pub sticky_qualifiers: bool,
-    /// `margin_long` and `margin_short` when the declaration names none, in percent (**docs**).
+    /// `margin_long` and `margin_short` when the declaration names none, in percent (**TV**).
     pub default_margin: f64,
-    /// (**docs**)
+    /// (**TV**)
     pub order_limit: OrderLimit,
-    /// (**docs**)
+    /// (**TV**)
     pub exit_levels: ExitLevels,
     /// `object.field[n]` reads the values the field had; v6 does not compile it (**TV**).
     pub field_history: bool,

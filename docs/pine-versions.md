@@ -84,14 +84,17 @@ series it names.
 
 | Behaviour | v5 | v6 | Source |
 | --- | --- | --- | --- |
-| Default `margin_long` / `margin_short` | 0 (unlimited) | 100 | Docs |
+| Default `margin_long` / `margin_short` | 0 (unlimited) | 100 | TV |
 | Order beyond the funds | filled | refused whole, at the signal bar's close or at the fill price; commission not counted | TV |
 | Margin call | none at margin 0 | checked at the open and the bar's adverse extreme; closes four times the shortfall | TV |
 | `percent_of_equity` size | equity × pct / (price × (1 + commission)), price = signal close or order price | same | TV (v6) |
-| `strategy.exit` with `limit` and `profit` (or `stop` and `loss`) | the price | the level reached first; a distance of 0 counts | Docs |
-| More than 9000 trades | runtime error `PINE4045` | oldest trimmed, `strategy.closedtrades.first_index` says where the rest begin | Docs |
+| `strategy.exit` with `limit` and `profit` (or `stop` and `loss`) | the price | the level reached first; a distance of 0 counts | TV |
+| More than 9000 trades | runtime error `PINE4045` | oldest trimmed: `strategy.closedtrades` still counts them, their fields read `na`, `first_index` says where the rest begin | TV; the number is the manual's |
 
 Margin and sizing apply to v5 scripts that ask for margin, too.
+
+The account the probes ran on stopped at 3000 trades, in both versions. The manual says 9000 and
+names no other figure (outside Deep Backtesting), so DegenView uses 9000.
 
 ## Convert to v6
 
@@ -122,7 +125,7 @@ its body, `timeframe.period` comparisons, colour shades and label text colour.
 - Fill prices are not rounded to the tick as TradingView's are.
 - The strategy report keeps every trade past 9000.
 - TradingView's limit on unique `request.*()` calls is not enforced.
-- Not measured: `cash_per_order` sizing with margin, trade trimming, exit level pairs.
+- Not measured: `cash_per_order` sizing with margin.
 - Trailing stops are not supported in either version.
 
 ## Testing
