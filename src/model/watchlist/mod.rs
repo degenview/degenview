@@ -120,16 +120,19 @@ pub enum WatchlistColumn {
     Change,
     ChangePercent,
     Volume,
+    /// The move of a stock's extended-hours price from its regular close.
+    ExtendedHours,
     Exchange,
     Status,
 }
 
 impl WatchlistColumn {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Last,
         Self::Change,
         Self::ChangePercent,
         Self::Volume,
+        Self::ExtendedHours,
         Self::Exchange,
         Self::Status,
     ];
@@ -140,6 +143,7 @@ impl WatchlistColumn {
             Self::Change => tr!("Chg"),
             Self::ChangePercent => tr!("Chg%"),
             Self::Volume => tr!("Vol"),
+            Self::ExtendedHours => tr_c!("watchlist column, extended hours", "Ext"),
             Self::Exchange => tr!("Exchange"),
             Self::Status => tr!("Status"),
         }
@@ -152,6 +156,7 @@ impl WatchlistColumn {
             Self::Change => tr_c!("price change, spoken in full", "Change"),
             Self::ChangePercent => tr!("Change percent"),
             Self::Volume => tr!("Volume"),
+            Self::ExtendedHours => tr!("Extended hours"),
             Self::Exchange => tr!("Exchange"),
             Self::Status => tr!("Market status"),
         }
@@ -164,6 +169,7 @@ impl WatchlistColumn {
             Self::Change => Some(WatchlistSortKey::Change),
             Self::ChangePercent => Some(WatchlistSortKey::ChangePercent),
             Self::Volume => Some(WatchlistSortKey::Volume),
+            Self::ExtendedHours => Some(WatchlistSortKey::ExtendedHours),
             Self::Exchange | Self::Status => None,
         }
     }
@@ -179,16 +185,18 @@ pub enum WatchlistSortKey {
     Change,
     ChangePercent,
     Volume,
+    ExtendedHours,
 }
 
 impl WatchlistSortKey {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Manual,
         Self::Symbol,
         Self::Last,
         Self::Change,
         Self::ChangePercent,
         Self::Volume,
+        Self::ExtendedHours,
     ];
 
     pub fn title(self) -> &'static str {
@@ -199,6 +207,7 @@ impl WatchlistSortKey {
             Self::Change => tr_c!("price change, column header", "Change"),
             Self::ChangePercent => tr!("Change %"),
             Self::Volume => tr!("Volume"),
+            Self::ExtendedHours => tr!("Extended hours"),
         }
     }
 }
@@ -277,7 +286,7 @@ impl WatchlistFlag {
 
 /// How one watchlist looks. Sorting lives here but never rewrites the manual order.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(default)]
+#[serde(from = "StoredDisplay", into = "StoredDisplay")]
 pub struct WatchlistDisplaySettings {
     pub columns: Vec<WatchlistColumn>,
     pub sort: WatchlistSort,
@@ -315,6 +324,73 @@ impl WatchlistDisplaySettings {
                 }
             })
             .collect();
+    }
+}
+
+/// [`WatchlistDisplaySettings`] as it is stored. A build refuses every watchlist when one holds
+/// a column or sort key it does not know, so the extended-hours column and its sort are written
+/// as fields of their own, which an older build skips.
+#[derive(Deserialize, Serialize)]
+#[serde(default)]
+struct StoredDisplay {
+    columns: Vec<WatchlistColumn>,
+    sort: WatchlistSort,
+    shows_description: bool,
+    shows_chart: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    shows_extended_hours: bool,
+    /// Ascending or not, while the list is sorted by extended hours; `sort` is then Manual.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    extended_hours_ascending: Option<bool>,
+}
+
+impl Default for StoredDisplay {
+    fn default() -> Self {
+        WatchlistDisplaySettings::default().into()
+    }
+}
+
+impl From<WatchlistDisplaySettings> for StoredDisplay {
+    fn from(display: WatchlistDisplaySettings) -> Self {
+        let mut columns = display.columns;
+        let shown = columns.len();
+        columns.retain(|column| *column != WatchlistColumn::ExtendedHours);
+        let by_extended = display.sort.key == WatchlistSortKey::ExtendedHours;
+        Self {
+            shows_extended_hours: columns.len() != shown,
+            columns,
+            sort: if by_extended {
+                WatchlistSort::MANUAL
+            } else {
+                display.sort
+            },
+            extended_hours_ascending: by_extended.then_some(display.sort.ascending),
+            shows_description: display.shows_description,
+            shows_chart: display.shows_chart,
+        }
+    }
+}
+
+impl From<StoredDisplay> for WatchlistDisplaySettings {
+    fn from(stored: StoredDisplay) -> Self {
+        // A sort another build chose since wins over the one kept beside it.
+        let sort = match stored.extended_hours_ascending {
+            Some(ascending) if stored.sort.key == WatchlistSortKey::Manual => WatchlistSort {
+                key: WatchlistSortKey::ExtendedHours,
+                ascending,
+            },
+            _ => stored.sort,
+        };
+        let mut display = Self {
+            columns: stored.columns,
+            sort,
+            shows_description: stored.shows_description,
+            shows_chart: stored.shows_chart,
+        };
+        if stored.shows_extended_hours {
+            display.set_column(WatchlistColumn::ExtendedHours, true);
+        }
+        display
     }
 }
 
@@ -1652,5 +1728,45 @@ mod tests {
             serde_json::from_str(r#"{"columns":["Last"],"shows_description":false}"#).unwrap();
         assert!(display.shows_chart);
         assert!(!minimal.is_favorites);
+    }
+
+    #[test]
+    fn extended_hours_is_stored_where_an_older_build_does_not_look() {
+        let mut display = WatchlistDisplaySettings::default();
+        display.set_column(WatchlistColumn::ExtendedHours, true);
+        display.sort = WatchlistSort {
+            key: WatchlistSortKey::ExtendedHours,
+            ascending: true,
+        };
+        let stored = serde_json::to_value(&display).unwrap();
+        // An older build refuses every watchlist over a name it does not know.
+        assert_eq!(
+            stored["columns"],
+            serde_json::json!(["Last", "ChangePercent"])
+        );
+        assert_eq!(stored["sort"]["key"], "Manual");
+        assert_eq!(stored["shows_extended_hours"], true);
+        assert_eq!(stored["extended_hours_ascending"], true);
+        let read: WatchlistDisplaySettings = serde_json::from_value(stored).unwrap();
+        assert_eq!(read, display);
+    }
+
+    #[test]
+    fn a_list_without_extended_hours_is_stored_as_before() {
+        let stored = serde_json::to_value(WatchlistDisplaySettings::default()).unwrap();
+        assert!(stored.get("shows_extended_hours").is_none());
+        assert!(stored.get("extended_hours_ascending").is_none());
+        let empty: WatchlistDisplaySettings = serde_json::from_str("{}").unwrap();
+        assert_eq!(empty, WatchlistDisplaySettings::default());
+    }
+
+    #[test]
+    fn a_sort_chosen_elsewhere_wins_over_the_kept_extended_sort() {
+        let merged = serde_json::json!({
+            "sort": {"key": "Last", "ascending": false},
+            "extended_hours_ascending": true,
+        });
+        let read: WatchlistDisplaySettings = serde_json::from_value(merged).unwrap();
+        assert_eq!(read.sort.key, WatchlistSortKey::Last);
     }
 }

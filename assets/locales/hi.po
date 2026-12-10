@@ -6445,6 +6445,10 @@ msgstr "पॉइंट ऑफ़ कंट्रोल आगे बढ़ा�
 msgid "Extend right"
 msgstr "दाईं ओर बढ़ाएँ"
 
+#: src/model/watchlist/mod.rs
+msgid "Extended hours"
+msgstr "विस्तारित घंटे"
+
 #: src/model/drawings/tool.rs
 msgid "Extended line"
 msgstr "विस्तारित लाइन"
@@ -22944,6 +22948,11 @@ msgstr "टेस्ट"
 msgctxt "warning row"
 msgid "Note"
 msgstr "ध्यान दें"
+
+#: src/model/watchlist/mod.rs
+msgctxt "watchlist column, extended hours"
+msgid "Ext"
+msgstr "विस्ता."
 
 #: src/ui/watchlist/sidebar/header.rs src/ui/watchlist/sidebar/menus.rs
 msgctxt "watchlist columns"

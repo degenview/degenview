@@ -6142,6 +6142,10 @@ msgstr "延长控制点"
 msgid "Extend right"
 msgstr "向右延伸"
 
+#: src/model/watchlist/mod.rs
+msgid "Extended hours"
+msgstr "盘前盘后"
+
 #: src/model/drawings/tool.rs
 msgid "Extended line"
 msgstr "延长线"
@@ -21101,6 +21105,11 @@ msgstr "测试"
 msgctxt "warning row"
 msgid "Note"
 msgstr "注意"
+
+#: src/model/watchlist/mod.rs
+msgctxt "watchlist column, extended hours"
+msgid "Ext"
+msgstr "盘外"
 
 #: src/ui/watchlist/sidebar/header.rs src/ui/watchlist/sidebar/menus.rs
 msgctxt "watchlist columns"

@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "A watchlist can show an Ext column with each stock's pre-market, after-hours or overnight move, and be sorted by it. Turn it on under Columns ▸ Extended hours.",
+      "de": "Eine Watchlist kann eine Spalte „Erw.“ mit der vorbörslichen, nachbörslichen oder nächtlichen Bewegung jeder Aktie zeigen und danach sortiert werden. Einschalten unter Spalten ▸ Erweiterte Handelszeiten.",
+      "es": "Una lista de seguimiento puede mostrar una columna «Ampl.» con el movimiento de cada acción antes de la apertura, tras el cierre o en la sesión nocturna, y ordenarse por ella. Se activa en Columnas ▸ Horario ampliado.",
+      "hi": "वॉचलिस्ट में “विस्ता.” कॉलम दिखाया जा सकता है, जिसमें हर शेयर का प्री-मार्केट, आफ्टर-आवर्स या ओवरनाइट बदलाव होता है, और सूची को उसी से क्रमबद्ध किया जा सकता है। इसे कॉलम ▸ विस्तारित घंटे में चालू करें।",
+      "ru": "В списке наблюдения можно включить столбец «Расш.» с изменением каждой акции на премаркете, постмаркете или в ночную сессию и сортировать по нему. Включается в меню «Столбцы» ▸ «Расширенные торги».",
+      "zh": "自选列表可以显示“盘外”列，列出每只股票盘前、盘后或夜盘的涨跌幅，并可按它排序。在“列 ▸ 盘前盘后”中开启。"
+    }
+  }
+]

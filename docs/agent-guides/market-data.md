@@ -710,6 +710,12 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   chart's automatic range fits the extended price while the newest bar is on screen (not compared
   with TradingView), and a price is dropped once the next session opens
   (`ExtendedQuote::holds_at`).
+- **Extended hours column** (TradingView's `Ext`, web watchlist, observed 2026-12-10 in the pre
+  market). Off by default, after Volume: the extended price's percent from the regular close, signed
+  and coloured, with no price. A market without an extended price has an empty cell, not a dash, and
+  sorts last either way (`WatchlistColumn::ExtendedHours`). TradingView's two-line list view shows
+  no extended figure, only the dot, so rows are not changed. How it is stored:
+  [iCloud Sync, newer versions](../icloud-sync.md#newer-versions).
 - **Session candles** (TradingView's session menu, measured on `NASDAQ:AAPL` 2026-12-07). An
   intraday stock chart shows the hours chosen with the corner's `RTH`/`ETH` button or the
   right-click `Trading session` menu (`SessionMode`, saved per chart; days and longer are always

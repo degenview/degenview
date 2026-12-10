@@ -384,6 +384,10 @@ pub fn direction(quote: Option<&WatchlistQuote>) -> Direction {
     let value = quote
         .map(WatchlistQuote::shown)
         .and_then(|shown| shown.change_percent.or(shown.change));
+    direction_of(value)
+}
+
+fn direction_of(value: Option<f64>) -> Direction {
     match value {
         Some(value) if value > 0.0 => Direction::Up,
         Some(value) if value < 0.0 => Direction::Down,
@@ -468,6 +472,13 @@ pub fn percent_text(quote: Option<&WatchlistQuote>, source: Option<DataSource>) 
         return signed_change(change, source, PriceFormat::AUTO);
     }
     format!("{percent:+.2}%")
+}
+
+/// The extended-hours column: the move from the regular close and which way it went. `None`,
+/// an empty cell, for a market with no extended-hours price.
+pub fn extended_percent(quote: Option<&WatchlistQuote>) -> Option<(String, Direction)> {
+    let (_, percent) = quote?.extended?.change();
+    Some((format!("{percent:+.2}%"), direction_of(Some(percent))))
 }
 
 /// The day's volume, shortened. A volume counted in the quote asset is money in the market's
@@ -910,6 +921,13 @@ mod tests {
             "-1.27%"
         );
         assert_eq!(direction(Some(&quote)), Direction::Down);
+        // The extended-hours column moves from that close, on its own sign.
+        assert_eq!(
+            extended_percent(Some(&quote)),
+            Some(("-0.44%".to_owned(), Direction::Down))
+        );
+        assert_eq!(extended_percent(Some(&WatchlistQuote::default())), None);
+        assert_eq!(extended_percent(None), None);
     }
 
     /// At 16:05 New York a stock has shut and `^VIX` has not; at 04:00 only `^VIX` trades.

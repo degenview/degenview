@@ -246,6 +246,12 @@ writes none, and an older build that re-saves a resized layout makes it even aga
 
 Sync symbol (`sync.symbol`, written only while on) is dropped the same way.
 
+A watchlist's extended hours column and its sort are not entries of `display.columns` or
+`display.sort`, which an older build decodes strictly (it would refuse every list). They are
+`display.shows_extended_hours` and `display.extended_hours_ascending`, written only while in use; an
+older build skips them and turns the column off when it re-saves that list. A new watchlist column or
+sort key has to be stored the same way.
+
 A chart's own timeframe (`timeframe` in a chart row, `sync.timeframe` false) is also dropped by an
 older build. The newer build that wrote it restores it, in what the app reads, from its local
 `chart.keptTimeframes` record, also when the stripped copy arrived from another Mac. The stored and
