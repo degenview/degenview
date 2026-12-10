@@ -656,9 +656,6 @@ fn base_fonts() -> egui::FontDefinitions {
     fonts
 }
 
-#[cfg(target_os = "android")]
-const NOTO_SC_UI: &[u8] = include_bytes!("../../../assets/fonts/NotoSansSC-ui.otf");
-
 /// The Han characters in the app itself, from a font bundled for Android.
 ///
 /// Every other platform reads the system's Chinese font (`cjk::system_font`): a Windows, macOS or
