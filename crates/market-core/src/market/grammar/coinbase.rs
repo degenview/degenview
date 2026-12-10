@@ -4,6 +4,9 @@ use super::{SymbolGrammar, dashed, joined};
 
 pub struct Grammar;
 
+/// Listed here and ending like a quote, with no such pair listed (checked 2026-12-10).
+const TOKENS_READING_AS_PAIRS: [&str; 1] = ["TGBP"];
+
 impl SymbolGrammar for Grammar {
     fn id(&self, symbol: &str) -> String {
         dashed::id(symbol, "USD")
@@ -19,7 +22,7 @@ impl SymbolGrammar for Grammar {
     }
 
     fn joined_pair(&self, ticker: &str) -> Option<String> {
-        joined::written_apart(self, ticker)
+        joined::written_apart(self, ticker, &TOKENS_READING_AS_PAIRS)
     }
 
     fn pair_symbol(&self, base: &str, quote: &str) -> Option<String> {
