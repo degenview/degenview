@@ -10,7 +10,7 @@
 //! here lists; the parse keeps the prefix so callers can say so.
 
 use crate::DataSource;
-use crate::market::{crypto_cap, formula, well_known, yahoo_listing};
+use crate::market::{crypto_cap, formula, grammar, well_known, yahoo_listing};
 
 /// The US stock exchanges, whose listings Alpaca and Yahoo Finance both serve.
 pub const US_EXCHANGES: [&str; 7] = [
@@ -88,6 +88,14 @@ pub fn listed_ticker(prefix: &str, source: DataSource, ticker: &str) -> String {
     }
 }
 
+/// A ticker of a symbol written as TradingView writes it (a script's, a formula's), which joins
+/// a pair's parts on every exchange, as `source` writes that pair
+/// ([`grammar::SymbolGrammar::joined_pair`]). A name a person or a list file gives a venue is not
+/// read this way: the picker searches for it and the importer asks for the venue's spelling.
+pub fn pair_from_tradingview(source: DataSource, ticker: String) -> String {
+    grammar::of(source).joined_pair(&ticker).unwrap_or(ticker)
+}
+
 /// The inverse of [`us_ticker`]: a stock source's ticker as the exchanges and SEC EDGAR write it,
 /// a share class after a dot (`BRK.B`).
 pub fn exchange_ticker(source: DataSource, ticker: &str) -> String {
@@ -112,7 +120,8 @@ pub fn parse(text: &str, us_stocks: DataSource) -> Option<VenueQuery> {
 /// The market a symbol names, wherever symbols are written as text (a Pine script's
 /// `request.security`, a script alert's key): a formula (`BINANCE:BTCUSDT/BINANCE:ETHUSDT`,
 /// [`formula::detect`]) is that formula's market, `PREFIX:REST` is `REST` on the provider the prefix
-/// names ([`source_for_prefix`]), and bare text is what [`bare`] says. `None` for a prefix no
+/// names ([`source_for_prefix`]), a pair written joined spelled as that provider writes it
+/// ([`pair_from_tradingview`]), and bare text is what [`bare`] says. `None` for a prefix no
 /// provider serves: it is never guessed.
 pub fn resolve(text: &str, us_stocks: DataSource) -> Option<(DataSource, String)> {
     let query = parse(text, us_stocks);
@@ -126,7 +135,8 @@ pub fn resolve(text: &str, us_stocks: DataSource) -> Option<(DataSource, String)
         return Some((DataSource::Formula, formula.canonical()));
     }
     if let Some(query) = query {
-        return Some((query.source?, query.symbol));
+        let source = query.source?;
+        return Some((source, pair_from_tradingview(source, query.symbol)));
     }
     Some(bare(text, us_stocks))
 }
@@ -279,6 +289,25 @@ mod tests {
             assert_eq!(query.prefix, prefix);
             assert_eq!(query.symbol, "BTCUSDT");
         }
+    }
+
+    /// TradingView joins a pair's parts on every exchange, and scripts are written there.
+    #[test]
+    fn a_scripts_joined_pair_is_the_venues_own() {
+        resolved("COINBASE:BTCUSD", DataSource::Coinbase, "BTC-USD");
+        resolved("KRAKEN:XBTUSD", DataSource::Kraken, "BTC/USD");
+        resolved("OKX:BTCUSDT", DataSource::Okx, "BTC-USDT");
+        resolved("KUCOIN:BTCUSDT", DataSource::KuCoin, "BTC-USDT");
+        resolved("GATEIO:BTCUSDT", DataSource::Gate, "BTC_USDT");
+        resolved("BITVAVO:BTCEUR", DataSource::Bitvavo, "BTC-EUR");
+        resolved("OANDA:EURUSD", DataSource::Oanda, "EUR_USD");
+        // A stored key is already written apart, and a venue that joins them keeps its own.
+        resolved("COINBASE:BTC-USD", DataSource::Coinbase, "BTC-USD");
+        resolved("BINANCE:BTCUSDT.P", DataSource::Binance, "BTCUSDT.P");
+        // A token on its own, though it ends like a pair.
+        resolved("COINBASE:WBTC", DataSource::Coinbase, "WBTC");
+        // A typed name is not a script's: the importer and the picker keep what was written.
+        assert_eq!(parse("COINBASE:BTCUSD").unwrap().symbol, "BTCUSD");
     }
 
     fn resolved(text: &str, source: DataSource, symbol: &str) {

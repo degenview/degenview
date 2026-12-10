@@ -30,7 +30,9 @@ alerts, Pine and the MCP tools take it with no case of their own.
   character always makes it an operator.
 - A pair written joined after a prefix, as TradingView writes every exchange's (`COINBASE:BTCUSD`,
   `KRAKEN:XBTUSD`, `OANDA:EURUSD`), is spelled as that venue writes it
-  (`SymbolGrammar::joined_pair`). A token whose name ends like a quote (`WBTC`, `CBETH`) stays one.
+  (`venue::pair_from_tradingview`), in formulas and in a script's symbols alike. A token whose name
+  ends like a quote (`WBTC`, `CBETH`) stays one. The watchlist importer and the MCP market
+  arguments still ask for the venue's own spelling.
 - `detect` tells a formula from a name: `BTC/USDT`, its perpetual `BTC/USDT.P`, `BRK/B`, `coca-cola` and two assets' names
   (`SOL/BNB`, `OANDA:XAU/XAG`) stay what they were. Every place that reads symbols as text goes through it before the `PREFIX:` split:
   `venue::resolve` (Pine's `request.security`, script alerts), the watchlist import and the picker.
