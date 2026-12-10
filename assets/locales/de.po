@@ -3687,6 +3687,11 @@ msgstr "Community-Skripte"
 msgid "Compact"
 msgstr "Kompakt"
 
+#: src/ui/pine/settings_popover.rs
+msgctxt "script inputs"
+msgid "Compact"
+msgstr "Kompakt"
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Compact stats"
 msgstr "Kompakte Statistiken"

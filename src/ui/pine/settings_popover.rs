@@ -3,7 +3,7 @@
 //! chips and the chart settings sheet's script rows both open it, pointing at themselves.
 
 use super::style_view;
-use crate::i18n::tr;
+use crate::i18n::{tr, tr_c};
 use crate::model::pine::instance::PineInstance;
 use crate::pine::compiler;
 use crate::pine::compiler::program::InputSchema;
@@ -15,6 +15,7 @@ use crate::store::scripts::registry::LibraryRegistry;
 use crate::ui::icons::Icon;
 use crate::ui::kit::popover;
 use crate::ui::kit::{self, SEMIBOLD};
+use crate::ui::settings::card;
 use crate::ui::theme;
 use eframe::egui::{Align, Context, Id, Label, Layout, Rect, ScrollArea, Ui};
 use std::collections::HashMap;
@@ -68,6 +69,8 @@ pub struct PineSettingsPopover {
     /// `style` as the popover opened.
     opened_style: HashMap<String, String>,
     page: Page,
+    /// Inputs as slim rows without descriptions: the user's choice, which the opener saves.
+    compact: bool,
 }
 
 impl PineSettingsPopover {
@@ -95,7 +98,16 @@ impl PineSettingsPopover {
             style: instance.style_overrides.clone(),
             opened_style: instance.style_overrides.clone(),
             page: Page::Inputs,
+            compact: false,
         }
+    }
+
+    pub fn is_compact(&self) -> bool {
+        self.compact
+    }
+
+    pub fn set_compact(&mut self, compact: bool) {
+        self.compact = compact;
     }
 
     /// Takes in a change made to the script while the popover is up (an undo, MCP, sync): what
@@ -223,14 +235,16 @@ impl PineSettingsPopover {
                 }
             }
             Page::Inputs => {
-                for edit in inputs::cards(ui, &self.schema, &self.inputs, |_| true) {
+                let edits = inputs::cards(ui, &self.schema, &self.inputs, self.compact, |_| true);
+                for edit in edits {
                     values::apply_edit(&mut self.inputs, &self.schema, edit);
                 }
             }
         }
     }
 
-    /// "Reset Style" on the Style page, then Cancel and Apply at the trailing edge.
+    /// The Compact switch on the Inputs page or "Reset Style" on the Style page, then Cancel and
+    /// Apply at the trailing edge.
     fn footer(&mut self, ui: &mut Ui) -> Outcome {
         let mut outcome = Outcome::Open;
         ui.horizontal(|ui| {
@@ -239,6 +253,15 @@ impl PineSettingsPopover {
                 && kit::push_button(ui, None, tr!("Reset Style"), !self.style.is_empty()).clicked()
             {
                 self.style.clear();
+            }
+            if self.page == Page::Inputs && self.has_inputs() {
+                card::switch(ui, &mut self.compact);
+                ui.label(kit::text(
+                    tr_c!("script inputs", "Compact"),
+                    kit::size::BODY,
+                    kit::REGULAR,
+                    theme::text_secondary(),
+                ));
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if kit::sheet_button(ui, tr!("Apply"), true, true).clicked() {
@@ -515,6 +538,36 @@ mod tests {
         }
     }
 
+    /// Compact rows fit more of a long list in the same popover.
+    #[test]
+    fn compact_rows_are_shorter() {
+        let source = "//@version=6\nindicator(\"X\")\n\
+            a = input.int(1, \"A\", tooltip = \"What A is for\")\n\
+            b = input.bool(true, \"B\")\nc = input.string(\"x\", \"C\")\nplot(close)";
+        let id = Id::unique(("pine-settings-popover", 1_u64, 1_u64));
+        let height = |compact: bool| {
+            let mut popover = PineSettingsPopover::open(1, &instance(source), Vec::new(), anchor());
+            popover.set_compact(compact);
+            let ctx = Context::default();
+            for _ in 0..4 {
+                let raw = egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 900.0))),
+                    ..Default::default()
+                };
+                let mut output = ctx.run_ui(raw, |ui| {
+                    popover.show(ui.ctx());
+                });
+                output.textures_delta.clear();
+            }
+            assert_eq!(popover.is_compact(), compact);
+            ctx.memory(|memory| memory.area_rect(id))
+                .expect("the popover")
+                .height()
+        };
+        let (full, compact) = (height(false), height(true));
+        assert!(compact < full - 60.0, "{compact} against {full}");
+    }
+
     /// The popover as pictures. Run by hand with `DEGENVIEW_GALLERY_DIR` set.
     #[test]
     #[ignore = "writes images for a person to look at"]
@@ -547,6 +600,32 @@ mod tests {
         for (name, top) in [("popover-long-top", 100.0), ("popover-long-middle", 450.0)] {
             let anchor = Rect::from_min_size(pos2(300.0, top), vec2(80.0, 20.0));
             let mut popover = PineSettingsPopover::open(1, &instance(&source), vec![row()], anchor);
+            let mut screen = Screen::new(vec2(900.0, 900.0));
+            let mut last = None;
+            for _ in 0..4 {
+                last = Some(screen.run(Vec::new(), |ui| {
+                    popover.show(ui.ctx());
+                }));
+            }
+            screen.save(name, last.expect("a frame"));
+        }
+        let source = "//@version=6\nindicator(\"Every kind\")\n\
+            a = input.int(14, \"Length\", tooltip = \"Bars the average looks back over\")\n\
+            b = input.float(2.0, \"A rather long input name that has to wrap in the row\")\n\
+            c = input.bool(true, \"Show the band\", group = \"Look\")\n\
+            d = input.string(\"EMA\", \"Average\", options = [\"EMA\", \"SMA\"], group = \"Look\")\n\
+            e = input.color(color.red, \"Colour\", group = \"Look\")\n\
+            f = input.source(close, \"Source\")\n\
+            g = input.session(\"0930-1600\", \"Session\")\n\
+            h = input.time(0, \"From\")\n\
+            i = input.text_area(\"note\", \"Notes\")\nplot(close)";
+        for (name, compact) in [
+            ("popover-kinds-full", false),
+            ("popover-kinds-compact", true),
+        ] {
+            let mut popover =
+                PineSettingsPopover::open(1, &instance(source), vec![row()], anchor());
+            popover.set_compact(compact);
             let mut screen = Screen::new(vec2(900.0, 900.0));
             let mut last = None;
             for _ in 0..4 {

@@ -3659,6 +3659,11 @@ msgstr "社区脚本"
 msgid "Compact"
 msgstr "紧凑"
 
+#: src/ui/pine/settings_popover.rs
+msgctxt "script inputs"
+msgid "Compact"
+msgstr "紧凑"
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Compact stats"
 msgstr "精简统计"

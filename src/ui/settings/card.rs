@@ -152,6 +152,54 @@ pub fn card_below<R>(
     result.expect("the control ran")
 }
 
+/// The least height of a [`compact`] row: a switch or a field fits it.
+const COMPACT_ROW_HEIGHT: f32 = 26.0;
+
+/// [`card`] as one slim row: no icon, and the hint is not written but shown over the title.
+pub fn compact<R>(
+    ui: &mut Ui,
+    title: &str,
+    hint: Option<&str>,
+    control: impl FnOnce(&mut Ui) -> R,
+) -> R {
+    let width = ui.available_width();
+    let mut prepared = crate::ui::kit::card_frame(false)
+        .inner_margin(egui::Margin::symmetric(10, 3))
+        .begin(ui);
+    let inner = &mut prepared.content_ui;
+    let inner_width = width - 20.0 - 2.0;
+    inner.set_width(inner_width);
+    let row = vec2(inner_width, COMPACT_ROW_HEIGHT);
+    let result = inner
+        .allocate_ui_with_layout(row, Layout::left_to_right(Align::Center), |ui| {
+            ui.spacing_mut().item_spacing.x = 12.0;
+            let words = vec2(inner_width - CONTROL_RESERVE - 12.0, COMPACT_ROW_HEIGHT);
+            ui.allocate_ui_with_layout(words, Layout::left_to_right(Align::Center), |ui| {
+                ui.set_min_width(words.x);
+                let label = ui.add(
+                    egui::Label::new(crate::ui::kit::text(
+                        title,
+                        12.0,
+                        crate::ui::kit::REGULAR,
+                        theme::text_primary(),
+                    ))
+                    .wrap(),
+                );
+                if let Some(hint) = hint {
+                    label.on_hover_text(hint).on_disabled_hover_text(hint);
+                }
+            });
+            ui.with_layout(Layout::right_to_left(Align::Center), control)
+                .inner
+        })
+        .inner;
+    let hovered = ui.rect_contains_pointer(prepared.content_ui.min_rect().expand(4.0));
+    prepared.frame =
+        crate::ui::kit::card_frame(hovered).inner_margin(egui::Margin::symmetric(10, 3));
+    prepared.end(ui);
+    result
+}
+
 /// A macOS-style switch: a 36×20 capsule with a sliding knob. Returns whether it was toggled.
 pub fn switch(ui: &mut Ui, on: &mut bool) -> bool {
     switch_enabled(ui, on, true)
