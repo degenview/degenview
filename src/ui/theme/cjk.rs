@@ -141,6 +141,20 @@ pub(super) fn language_names_font(reference: &[u8]) -> egui::FontData {
     shifted(egui::FontData::from_static(LANGUAGE_NAMES), offset)
 }
 
+/// Noto Sans SC regular, subset to GB2312 and to every character the Chinese catalog writes
+/// (`assets/fonts`, SIL OFL 1.1; where it comes from and how to regenerate it is in
+/// `assets/fonts/README.md`). A desktop reads the system's Chinese font instead; Android has no
+/// path to read, so this one ships and is the `han` entry of the font chain there.
+#[cfg(target_os = "android")]
+pub(super) const UI_HAN: &[u8] = include_bytes!("../../../assets/fonts/NotoSansSC-ui.otf");
+
+/// [`UI_HAN`] on the baseline of `reference`, the way [`system_font`] places the system's font.
+#[cfg(target_os = "android")]
+pub(super) fn bundled_han_font(reference: &[u8]) -> egui::FontData {
+    let offset = baseline_offset(UI_HAN, 0, reference).unwrap_or_default();
+    shifted(egui::FontData::from_static(UI_HAN), offset)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

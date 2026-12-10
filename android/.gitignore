@@ -1,0 +1,6 @@
+# What Gradle writes, and the libraries cargo puts where Gradle reads them.
+.gradle/
+build/
+app/build/
+app/src/main/jniLibs/
+local.properties

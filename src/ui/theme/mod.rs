@@ -646,10 +646,45 @@ fn base_fonts() -> egui::FontDefinitions {
                 .push("han".to_owned());
         }
     }
+    // Android has no system font to read (`cjk::system_font` finds none there), so the Han
+    // characters come from the copy bundled in the APK, in the same place in the chain.
+    #[cfg(target_os = "android")]
+    add_han_fallback(&mut fonts);
     add_language_names_fallback(&mut fonts);
     add_devanagari_fallback(&mut fonts);
     add_symbol_fallback(&mut fonts);
     fonts
+}
+
+#[cfg(target_os = "android")]
+const NOTO_SC_UI: &[u8] = include_bytes!("../../../assets/fonts/NotoSansSC-ui.otf");
+
+/// The Han characters in the app itself, from a font bundled for Android.
+///
+/// Every other platform reads the system's Chinese font (`cjk::system_font`): a Windows, macOS or
+/// Linux desktop always has one, and pointing at the one it has keeps the app looking native.
+/// Android has no path to read and no `fc-match` to ask, so the font ships in the APK instead: the
+/// same Noto Sans SC the language names already use, subset to GB2312 plus every character the
+/// Chinese catalog writes (7543 glyphs, 1.5 MB). It goes where the system font would have gone, so
+/// the rest of the chain is unchanged.
+#[cfg(target_os = "android")]
+fn add_han_fallback(fonts: &mut egui::FontDefinitions) {
+    if crate::i18n::current().tag() != "zh" {
+        return;
+    }
+    // Moved onto Inter's baseline the way `cjk::system_font` moves the system's font, so Latin and
+    // Han sit on the same line instead of the Han glyphs riding high.
+    let data = cjk::bundled_han_font(INTER);
+    fonts
+        .font_data
+        .insert("han".to_owned(), std::sync::Arc::new(data));
+    for family in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
+        fonts
+            .families
+            .entry(family)
+            .or_default()
+            .push("han".to_owned());
+    }
 }
 
 const INTER: &[u8] = include_bytes!("../../../assets/fonts/Inter-Regular.ttf");

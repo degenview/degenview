@@ -137,8 +137,12 @@ pub const fn leading_inset(fullscreen: bool) -> f32 {
 }
 
 /// Strip room kept free on the right, for the drawn window buttons.
+///
+/// A phone has no window to minimize, maximize or close: the one surface is the app. Reporting no
+/// inset there keeps the three buttons off the strip, and gives their room — and the settings
+/// button's place beside them — back to the tabs.
 pub const fn trailing_inset() -> f32 {
-    if cfg!(target_os = "macos") {
+    if cfg!(any(target_os = "macos", target_os = "android")) {
         0.0
     } else {
         CONTROL_WIDTH * CONTROL_COUNT
