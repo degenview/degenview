@@ -2,6 +2,7 @@ use super::*;
 use crate::ports::fakes::Rig;
 use crate::venue::quotes::{QuoteRequest, QuoteSource};
 use crate::venue::socket::Frame;
+use crate::venue::streams::CandleFeed;
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::live::extend_live;
 
@@ -119,6 +120,7 @@ fn the_ticks_of_a_bar_make_what_was_seen_of_it() {
         &symbols(&["BTCUSD"]),
         Timeframe::MINUTE_1,
     )
+    .and_then(CandleFeed::sockets)
     .expect("one-minute bars");
     let see = |mid, time| (sockets.parse)(Frame::Text(&tick("BTCUSD", mid, time)));
 

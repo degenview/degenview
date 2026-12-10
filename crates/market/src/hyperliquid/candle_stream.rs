@@ -7,7 +7,7 @@ use super::Hyperliquid;
 use super::klines::{interval, parse_candle};
 use super::wire::{MAX_SUBSCRIPTIONS, channel_message, session};
 use crate::venue::socket::Session;
-use crate::venue::streams::{CandleSockets, CandleStream};
+use crate::venue::streams::{CandleFeed, CandleSockets, CandleStream};
 use degenview_market_core::exchange::Market;
 use degenview_market_core::{DataSource, Kline, Listing, Timeframe, VenueSymbol};
 use serde_json::json;
@@ -53,11 +53,12 @@ impl CandleStream for Hyperliquid {
         listing: Listing,
         symbols: &[VenueSymbol],
         base: Timeframe,
-    ) -> Option<CandleSockets> {
+    ) -> Option<CandleFeed> {
         let market = listing.market;
-        Some(CandleSockets::text(sessions(symbols, base)?, move |text| {
-            parse_kline(market, text, base)
-        }))
+        Some(CandleFeed::Sockets(CandleSockets::text(
+            sessions(symbols, base)?,
+            move |text| parse_kline(market, text, base),
+        )))
     }
 }
 

@@ -7,6 +7,7 @@
 
 use super::bucket::{FoldPlan, Grid};
 use super::crypto_cap;
+use super::grammar;
 use super::samples;
 use super::source::DataSource;
 use crate::market::index::IndexHours;
@@ -624,8 +625,9 @@ impl DataSource {
     /// future or currency pair's, or cTrader's forex trading day. Any other market is taken to,
     /// as a source's candles say.
     pub fn trades_at(self, symbol: &str, t_ms: i64) -> bool {
+        // cTrader's crypto CFDs go on over the weekend its currencies shut for.
         if self == Self::CTrader {
-            return Grid::Forex.trades_at(t_ms);
+            return grammar::ctrader::is_crypto(symbol) || Grid::Forex.trades_at(t_ms);
         }
         self.contract(symbol)
             .is_none_or(|contract| contract.trades_at(t_ms))

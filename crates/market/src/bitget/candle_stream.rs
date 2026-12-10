@@ -5,7 +5,7 @@
 use super::Bitget;
 use super::klines::{channel_interval, parse_row};
 use super::wire::{instrument_type, listing, market_of, session};
-use crate::venue::streams::{CandleSockets, CandleStream};
+use crate::venue::streams::{CandleFeed, CandleSockets, CandleStream};
 use degenview_market_core::market::grammar::perpetual::{join_market, split_market};
 use degenview_market_core::{DataSource, Kline, Listing, Timeframe, VenueSymbol};
 use serde_json::{Value, json};
@@ -33,7 +33,7 @@ impl CandleStream for Bitget {
         listing: Listing,
         symbols: &[VenueSymbol],
         base: Timeframe,
-    ) -> Option<CandleSockets> {
+    ) -> Option<CandleFeed> {
         let channel = format!("candle{}", channel_interval(base)?);
         let args: Vec<Value> = symbols
             .iter()
@@ -45,9 +45,10 @@ impl CandleStream for Bitget {
                 })
             })
             .collect();
-        Some(CandleSockets::text(vec![session(&args)], move |text| {
-            parse_kline(base, text)
-        }))
+        Some(CandleFeed::Sockets(CandleSockets::text(
+            vec![session(&args)],
+            move |text| parse_kline(base, text),
+        )))
     }
 }
 
@@ -56,7 +57,7 @@ mod tests {
     use super::*;
     use crate::ports::fakes::Rig;
 
-    fn open(listing: Listing, symbol: &str, base: Timeframe) -> Option<CandleSockets> {
+    fn open(listing: Listing, symbol: &str, base: Timeframe) -> Option<CandleFeed> {
         let rig = Rig::new();
         Bitget::new(&rig.context()).open(
             listing,
@@ -67,7 +68,9 @@ mod tests {
 
     #[test]
     fn a_market_is_subscribed_by_its_kind_and_the_channel_of_the_base_candle() {
-        let sockets = open(Listing::BITGET_PERPETUAL, "BTCUSDT.P", Timeframe::DAY_1).unwrap();
+        let sockets = open(Listing::BITGET_PERPETUAL, "BTCUSDT.P", Timeframe::DAY_1)
+            .and_then(CandleFeed::sockets)
+            .unwrap();
         let session = &sockets.sessions[0];
         assert_eq!(session.url, "wss://ws.bitget.com/v2/ws/public");
         let message: Value = serde_json::from_str(&session.subscribe[0]).unwrap();

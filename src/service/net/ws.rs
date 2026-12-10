@@ -28,11 +28,6 @@ const ROUTE_CHECK: Duration = Duration::from_secs(1);
 pub struct Route(u64);
 
 impl Route {
-    #[cfg(test)]
-    pub fn current() -> Self {
-        Self(proxy::generation())
-    }
-
     pub fn is_current(&self) -> bool {
         self.0 == proxy::generation()
     }

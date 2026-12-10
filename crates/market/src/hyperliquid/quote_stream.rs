@@ -10,7 +10,7 @@ use super::Hyperliquid;
 use super::quotes::context_quote;
 use super::wire::{MAX_SUBSCRIPTIONS, channel_message, message, session};
 use crate::venue::socket::Session;
-use crate::venue::streams::{QuoteStream, StreamTick, TickParser};
+use crate::venue::streams::{QuoteFeed, QuoteStream, StreamTick};
 use degenview_market_core::exchange::Market;
 use degenview_market_core::{DataSource, VenueSymbol};
 use serde_json::{Value, json};
@@ -67,8 +67,8 @@ impl QuoteStream for Hyperliquid {
         true
     }
 
-    fn open(&self, products: &[VenueSymbol]) -> (Session, TickParser) {
-        (subscribe(products), parse_ticks)
+    fn open(&self, products: &[VenueSymbol]) -> QuoteFeed {
+        QuoteFeed::Socket(subscribe(products), parse_ticks)
     }
 
     fn change(&self, from: &[VenueSymbol], to: &[VenueSymbol]) -> Option<Vec<String>> {

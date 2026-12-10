@@ -64,6 +64,10 @@ impl Credentials for KeychainCredentials<'_> {
         api_keys::ctrader_credentials_with(self.ctrader, &self.env)
     }
 
+    fn renew_ctrader(&self, used: &CTraderCredentials, renewed: &CTraderCredentials) {
+        api_keys::renew_ctrader(self.ctrader, used, renewed);
+    }
+
     fn cmc(&self) -> Option<String> {
         api_keys::cmc_api_key_with(self.cmc, &self.env)
     }

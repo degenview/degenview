@@ -5,7 +5,7 @@
 use super::Okx;
 use super::quotes::ticker;
 use crate::venue::socket::{Keepalive, Session};
-use crate::venue::streams::{QuoteStream, StreamTick, TickParser};
+use crate::venue::streams::{QuoteFeed, QuoteStream, StreamTick};
 use degenview_market_core::{DataSource, VenueSymbol};
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -45,8 +45,8 @@ fn parse_tick(text: &str) -> Option<StreamTick> {
 }
 
 impl QuoteStream for Okx {
-    fn open(&self, products: &[VenueSymbol]) -> (Session, TickParser) {
-        (session(products), |text| {
+    fn open(&self, products: &[VenueSymbol]) -> QuoteFeed {
+        QuoteFeed::Socket(session(products), |text| {
             parse_tick(text).into_iter().collect()
         })
     }

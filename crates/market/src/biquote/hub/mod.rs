@@ -14,7 +14,8 @@
 use super::{Biquote, DAY_MS, klines};
 use crate::venue::socket::{Keepalive, Session};
 use crate::venue::streams::{
-    CandleSockets, CandleStream, QuoteStream, StreamTick, TickFinisher, TickParser, see_price,
+    CandleFeed, CandleSockets, CandleStream, QuoteFeed, QuoteStream, StreamTick, TickFinisher,
+    see_price,
 };
 use crate::venue::ticker::number;
 use degenview_market_core::calendar::parse_iso8601;
@@ -100,8 +101,8 @@ fn parse_ticks(text: &str) -> Vec<StreamTick> {
 }
 
 impl QuoteStream for Biquote {
-    fn open(&self, products: &[VenueSymbol]) -> (Session, TickParser) {
-        (session(products), parse_ticks)
+    fn open(&self, products: &[VenueSymbol]) -> QuoteFeed {
+        QuoteFeed::Socket(session(products), parse_ticks)
     }
 
     fn change(&self, from: &[VenueSymbol], to: &[VenueSymbol]) -> Option<Vec<String>> {
@@ -166,13 +167,13 @@ impl CandleStream for Biquote {
         true
     }
 
-    fn open(&self, _: Listing, symbols: &[VenueSymbol], base: Timeframe) -> Option<CandleSockets> {
+    fn open(&self, _: Listing, symbols: &[VenueSymbol], base: Timeframe) -> Option<CandleFeed> {
         // The lengths biquote serves, all cut on the UTC clock; a week is not.
         if base.nominal_ms() > DAY_MS {
             return None;
         }
         let seen = Mutex::new(HashMap::new());
-        Some(CandleSockets {
+        Some(CandleFeed::Sockets(CandleSockets {
             sessions: vec![session(symbols)],
             parse: Arc::new(move |frame| match frame {
                 crate::venue::socket::Frame::Text(text) => {
@@ -183,7 +184,7 @@ impl CandleStream for Biquote {
                 }
                 crate::venue::socket::Frame::Binary(_) => Vec::new(),
             }),
-        })
+        }))
     }
 }
 

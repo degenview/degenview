@@ -1,11 +1,11 @@
-//! cTrader historical and live trendbar loading via `ProtoOAGetTrendbarsReq` (`2137`).
+//! Candles from `ProtoOAGetTrendbarsReq`, with the forming bar of a live subscription.
 
 use super::CTrader;
 use super::wire::{
-    classify_error_payload, decode_trendbar, is_error_payload, is_incorrect_boundaries,
-    payload_type, period_name, trendbars_request,
+    INCORRECT_BOUNDARIES, decode_live_trendbar, decode_trendbar, payload_type, period_name,
+    trendbars_request,
 };
-use crate::error::{Asked, ErrorKind, ProviderError};
+use crate::error::{ErrorKind, ProviderError};
 use crate::kline_endpoint::{self, KlineEndpoint};
 use crate::paging::{HistoryStart, Paging};
 use crate::venue::candles::{CandleRequest, CandleSource};
@@ -17,10 +17,6 @@ use std::time::Duration;
 const DAY_MS: i64 = 86_400_000;
 const MAX_PER_REQUEST: usize = 4_000;
 const EMPTY_WINDOW_LIMIT: usize = 2;
-/// How long an already-rolled live candle stays bridged if Spotware has not emitted its finalized
-/// historical bar yet on the next `GET_TRENDBARS_REQ` refresh.
-const LIVE_BAR_ROLLOVER_GRACE_MS: i64 = 120_000;
-
 const PAGING: Paging = Paging {
     page: MAX_PER_REQUEST,
     max_candles: 40 * MAX_PER_REQUEST,
@@ -59,7 +55,7 @@ impl KlineEndpoint for Klines<'_> {
     ) -> Result<Vec<Kline>, ProviderError> {
         let period = period_name(base)
             .ok_or_else(|| ProviderError::unsupported(DataSource::CTrader, base))?;
-        let (account_id, symbol_id, digits) = self.venue.resolve_symbol(self.login, id)?;
+        let symbol_id = self.venue.symbol_id(self.login, id)?;
         let wanted = limit.clamp(1, MAX_PER_REQUEST);
         let mut cursor_to = before.unwrap_or(self.now_ms + 1);
         let mut window_ms = max_window_ms(base);
@@ -73,24 +69,25 @@ impl KlineEndpoint for Klines<'_> {
             // `count - 1` closed bars when `count > 1`). Ask for one extra so single-page
             // refreshes do not fall one bar short and trigger extra tail requests.
             let ask_req = ask.saturating_add(1).min(MAX_PER_REQUEST);
-            let req = trendbars_request(account_id, symbol_id, period, from_ms, cursor_to, ask_req);
-            let (res_type, payload) =
-                self.venue
-                    .port
-                    .request(self.login, payload_type::GET_TRENDBARS_REQ, req)?;
+            let req = trendbars_request(symbol_id, period, from_ms, cursor_to, ask_req);
+            let payload =
+                match self
+                    .venue
+                    .client
+                    .call(self.login, payload_type::GET_TRENDBARS_REQ, req)
+                {
+                    Ok(payload) => payload,
+                    Err(rejection) if rejection.code == INCORRECT_BOUNDARIES => {
+                        if window_ms <= DAY_MS {
+                            break;
+                        }
+                        window_ms = (window_ms / 2).max(DAY_MS);
+                        continue;
+                    }
+                    Err(rejection) => return Err(rejection.error),
+                };
 
-            if is_error_payload(res_type) {
-                if is_incorrect_boundaries(&payload) && window_ms > DAY_MS {
-                    window_ms = (window_ms / 2).max(DAY_MS);
-                    continue;
-                }
-                if is_incorrect_boundaries(&payload) {
-                    break;
-                }
-                return Err(classify_error_payload(Asked::Markets, &payload));
-            }
-
-            let mut batch = parse_trendbars(&payload, base, digits)?;
+            let mut batch = parse_trendbars(&payload, base)?;
             if let Some(cutoff) = before {
                 batch.retain(|bar| bar.open_time < cutoff);
             }
@@ -135,42 +132,21 @@ impl KlineEndpoint for Klines<'_> {
 
         collected.sort_by_key(|bar| bar.open_time);
         collected.dedup_by_key(|bar| bar.open_time);
+        // History stops at the last closed bar: the forming one is what a live feed holds.
         if before.is_none()
-            && let Some(live) = self
-                .venue
-                .live_bars
-                .get(self.login.environment, symbol_id, base)
-            && should_append_live_bar(&live, id, base, self.now_ms, collected.last())
+            && let Some((raw, bid)) = self.venue.client.live_bar(self.login, symbol_id, period)
+            && let Some(live) = decode_live_trendbar(&raw, bid, base)
+            && collected
+                .last()
+                .is_none_or(|last| live.open_time > last.open_time)
         {
-            collected.push(live.kline);
+            collected.push(live);
         }
         if collected.len() > wanted {
             collected.drain(..collected.len() - wanted);
         }
         Ok(collected)
     }
-}
-
-fn should_append_live_bar(
-    live: &super::CachedLiveBar,
-    symbol: &str,
-    base: Timeframe,
-    now_ms: i64,
-    last_closed: Option<&Kline>,
-) -> bool {
-    let last_open = last_closed.map_or(i64::MIN, |bar| bar.open_time);
-    if live.kline.open_time <= last_open {
-        return false;
-    }
-    let grid = DataSource::CTrader.market_grid(symbol);
-    let current_bucket = grid.bucket_start_ms(base, now_ms);
-    let next_bucket = grid.next_bucket_start_ms(base, now_ms);
-    if live.kline.open_time == current_bucket || live.kline.open_time == next_bucket {
-        return true;
-    }
-    now_ms.saturating_sub(live.cached_at_ms) <= LIVE_BAR_ROLLOVER_GRACE_MS
-        && live.kline.open_time >= current_bucket.saturating_sub(base.nominal_ms())
-        && live.kline.open_time <= next_bucket
 }
 
 impl CandleSource for CTrader {
@@ -193,11 +169,7 @@ impl CandleSource for CTrader {
     }
 }
 
-fn parse_trendbars(
-    payload: &Value,
-    bar: Timeframe,
-    digits: Option<u8>,
-) -> Result<Vec<Kline>, ProviderError> {
+fn parse_trendbars(payload: &Value, bar: Timeframe) -> Result<Vec<Kline>, ProviderError> {
     let Some(rows) = payload.get("trendbar") else {
         return Ok(Vec::new());
     };
@@ -209,6 +181,6 @@ fn parse_trendbars(
     })?;
     Ok(rows
         .iter()
-        .filter_map(|row| decode_trendbar(row, bar, digits))
+        .filter_map(|row| decode_trendbar(row, bar))
         .collect())
 }

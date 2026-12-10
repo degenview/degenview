@@ -66,12 +66,13 @@ const ENERGIES: [&str; 10] = [
 ];
 
 /// The indices the sources quote: the name each gives it, its short text and its country.
-const INDICES: [(&str, &str, &str); 44] = [
+const INDICES: [(&str, &str, &str); 53] = [
     // biquote, and the index CFDs of Oanda, Tiingo and cTrader.
     ("AU200", "200", "au"),
     ("AUS200", "200", "au"),
     ("CA60", "60", "ca"),
     ("CH20", "20", "ch"),
+    ("CHINA50", "50", "cn"),
     ("CHINAH", "H", "cn"),
     ("CN50", "50", "cn"),
     ("DE30", "30", "de"),
@@ -80,19 +81,27 @@ const INDICES: [(&str, &str, &str); 44] = [
     ("ES35", "35", "es"),
     ("ESPIX", "35", "es"),
     ("EU50", "50", "eu"),
+    ("EUSTX50", "50", "eu"),
     ("F40", "40", "fr"),
     ("FR40", "40", "fr"),
+    ("FRA40", "40", "fr"),
+    ("GER30", "30", "de"),
+    ("GER40", "40", "de"),
     ("HK33", "33", "hk"),
     ("HK50", "50", "hk"),
     ("IT40", "40", "it"),
     ("JP225", "225", "jp"),
     ("JPN225", "225", "jp"),
     ("NAS100", "100", "us"),
+    ("NETH25", "25", "nl"),
     ("NL25", "25", "nl"),
     ("SG30", "30", "sg"),
+    ("SPA35", "35", "es"),
     ("SPX500", "500", "us"),
     ("STOXX50", "50", "eu"),
+    ("SWI20", "20", "ch"),
     ("UK100", "100", "gb"),
+    ("US100", "100", "us"),
     ("US2000", "2000", "us"),
     ("US30", "30", "us"),
     ("US30_X10", "30", "us"),

@@ -211,11 +211,6 @@ impl<T: Serialize + DeserializeOwned + Send + Sync + 'static> Catalog<T> {
         );
     }
 
-    /// `owner`'s list if already held in memory, without triggering a network refresh.
-    pub fn snapshot(&self, owner: &str) -> Option<Arc<Vec<T>>> {
-        self.held(owner).map(|(items, ..)| items)
-    }
-
     /// `owner`'s list if memory holds it, until when it is used as it is, and from when it may
     /// be rechecked.
     fn held(&self, owner: &str) -> Option<(Arc<Vec<T>>, Instant, Instant)> {

@@ -4,8 +4,7 @@
 use super::Bitget;
 use super::quotes::ticker;
 use super::wire::{instrument_type, market_of, session};
-use crate::venue::socket::Session;
-use crate::venue::streams::{QuoteStream, StreamTick, TickParser};
+use crate::venue::streams::{QuoteFeed, QuoteStream, StreamTick};
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::grammar::perpetual::{join_market, split_market};
 use degenview_market_core::{DataSource, VenueSymbol};
@@ -35,7 +34,7 @@ impl QuoteStream for Bitget {
         true
     }
 
-    fn open(&self, products: &[VenueSymbol]) -> (Session, TickParser) {
+    fn open(&self, products: &[VenueSymbol]) -> QuoteFeed {
         let args: Vec<Value> = products
             .iter()
             .map(|product| {
@@ -47,7 +46,7 @@ impl QuoteStream for Bitget {
                 })
             })
             .collect();
-        (session(&args), |text| {
+        QuoteFeed::Socket(session(&args), |text| {
             parse_tick(text).into_iter().collect()
         })
     }
@@ -63,7 +62,10 @@ mod tests {
         let rig = Rig::new();
         let products =
             ["BTCUSDT", "BTCUSDT.P"].map(|text| VenueSymbol::new(DataSource::Bitget, text));
-        let (session, _) = Bitget::new(&rig.context()).open(&products);
+        let (session, _) = Bitget::new(&rig.context())
+            .open(&products)
+            .socket()
+            .expect("a socket");
         let message: Value = serde_json::from_str(&session.subscribe[0]).unwrap();
         assert_eq!(
             message["args"],

@@ -426,3 +426,12 @@ fn a_night_a_stocks_provider_lacks_still_shows_its_extended_hours() {
         SessionMode::Regular
     );
 }
+
+#[test]
+fn ctrader_shuts_its_currencies_for_the_weekend_but_not_its_crypto() {
+    // Saturday noon UTC, 2026-11-14.
+    let saturday = 1_794_657_600_000;
+    assert!(!DataSource::CTrader.trades_at("EURUSD", saturday));
+    assert!(!DataSource::CTrader.trades_at("US500", saturday));
+    assert!(DataSource::CTrader.trades_at("BTCUSD", saturday));
+}

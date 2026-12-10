@@ -4,7 +4,7 @@
 
 use super::{HALF_HOUR, Tiingo, wire};
 use crate::venue::socket::{Keepalive, Session};
-use crate::venue::streams::{CandleSockets, CandleStream};
+use crate::venue::streams::{CandleFeed, CandleSockets, CandleStream};
 use degenview_market_core::{DataSource, Listing, Timeframe, VenueSymbol};
 use std::time::Duration;
 
@@ -18,20 +18,20 @@ impl CandleStream for Tiingo {
         &LISTINGS
     }
 
-    fn open(&self, _: Listing, symbols: &[VenueSymbol], base: Timeframe) -> Option<CandleSockets> {
+    fn open(&self, _: Listing, symbols: &[VenueSymbol], base: Timeframe) -> Option<CandleFeed> {
         if base != HALF_HOUR {
             return None;
         }
         let token = self.token().ok()?;
         let ticks = self.ticks.clone();
-        Some(CandleSockets::text(
+        Some(CandleFeed::Sockets(CandleSockets::text(
             vec![session(&token, symbols)],
             move |text| {
                 let tick = wire::parse_tick(text)?;
                 let candle = ticks.take(&tick.symbol, tick.at_ms, tick.price);
                 Some((tick.symbol, candle))
             },
-        ))
+        )))
     }
 }
 

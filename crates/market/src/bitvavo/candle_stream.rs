@@ -5,7 +5,7 @@
 use super::klines::{interval, parse_row};
 use super::{Bitvavo, HOST, SOCKET_URL};
 use crate::venue::socket::{Keepalive, Session};
-use crate::venue::streams::{CandleSockets, CandleStream};
+use crate::venue::streams::{CandleFeed, CandleSockets, CandleStream};
 use degenview_market_core::{DataSource, Kline, Listing, Timeframe, VenueSymbol};
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -62,11 +62,11 @@ impl CandleStream for Bitvavo {
         &LISTINGS
     }
 
-    fn open(&self, _: Listing, symbols: &[VenueSymbol], base: Timeframe) -> Option<CandleSockets> {
-        Some(CandleSockets::text(
+    fn open(&self, _: Listing, symbols: &[VenueSymbol], base: Timeframe) -> Option<CandleFeed> {
+        Some(CandleFeed::Sockets(CandleSockets::text(
             vec![session(symbols, base)?],
             move |text| parse_kline(text, base),
-        ))
+        )))
     }
 }
 

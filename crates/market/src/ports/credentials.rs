@@ -15,6 +15,11 @@ pub trait Credentials: Send + Sync {
     /// cTrader Open API app credentials, access/refresh token, optional account and environment.
     fn ctrader(&self) -> Option<CTraderCredentials>;
 
+    /// Keeps the tokens cTrader issued in place of `used`'s, which it no longer accepts. Only the
+    /// saved login those were is rewritten: one edited meanwhile, or one that came from the
+    /// environment, is left alone.
+    fn renew_ctrader(&self, used: &CTraderCredentials, renewed: &CTraderCredentials);
+
     /// CoinMarketCap's API key. Its public endpoints answer without one, at lower limits.
     fn cmc(&self) -> Option<String>;
 

@@ -33,6 +33,8 @@ pub type CTraderForm = CredentialForm<CTraderCredentials>;
 pub struct CredentialForm<C> {
     credentials: C,
     loaded: bool,
+    /// The store's count of changes when the fields were last in step with it.
+    revision: u64,
     is_saved: bool,
     /// What saving or removing last said.
     status: Option<StatusMessage>,
@@ -145,11 +147,15 @@ impl CredentialFormCopy for CTraderCredentials {
 }
 
 impl<C: CredentialFormCopy> CredentialForm<C> {
+    /// Fills the fields from the store, and again when something else saved it (cTrader renews
+    /// its tokens): fields left holding the old ones would write them back.
     fn load(&mut self, store: &CredentialsStore<C>) {
-        if self.loaded {
+        let changed = store.stamp().revision != self.revision;
+        if self.loaded && (!changed || self.autosave.is_pending()) {
             return;
         }
         self.loaded = true;
+        self.revision = store.stamp().revision;
         self.is_saved = store.is_configured();
         if self.is_saved {
             self.credentials = store.credentials();
@@ -171,6 +177,7 @@ impl<C: CredentialFormCopy> CredentialForm<C> {
     fn save(&mut self, store: &CredentialsStore<C>) {
         self.status = Some(match store.save(&self.credentials) {
             Ok(()) => {
+                self.revision = store.stamp().revision;
                 self.is_saved = self.can_save();
                 C::stored_changed();
                 StatusMessage::saved_securely()
@@ -220,6 +227,7 @@ impl<C: CredentialFormCopy> CredentialForm<C> {
         self.autosave.cancel();
         self.status = Some(match store.save(&C::default()) {
             Ok(()) => {
+                self.revision = store.stamp().revision;
                 self.credentials = C::default();
                 self.is_saved = false;
                 C::stored_changed();
@@ -944,6 +952,29 @@ mod tests {
             ))
         );
         assert!(!store.is_configured());
+    }
+
+    #[test]
+    fn fields_follow_what_something_else_saved() {
+        let store = CTraderCredentialsStore::with_backend(Box::new(MemoryBackend::default()));
+        let login = CTraderCredentials {
+            client_id: "cid".into(),
+            client_secret: "secret".into(),
+            refresh_token: "first".into(),
+            ..CTraderCredentials::default()
+        };
+        store.save(&login).unwrap();
+        let mut form = CTraderForm::default();
+        form.load(&store);
+
+        let renewed = CTraderCredentials {
+            refresh_token: "second".into(),
+            ..login
+        };
+        store.save(&renewed).unwrap();
+        form.load(&store);
+
+        assert_eq!(form.credentials.refresh_token, "second");
     }
 
     #[test]

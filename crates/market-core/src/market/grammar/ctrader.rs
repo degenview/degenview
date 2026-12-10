@@ -8,13 +8,12 @@ use super::biquote::CURRENCIES;
 pub struct Grammar;
 
 /// Index CFD symbols commonly listed on cTrader brokers without a currency suffix.
-const INDICES: [&str; 28] = [
-    "AU200", "AUS200", "CA60", "CH20", "CHINAH", "CN50", "DE30", "DE40", "DXY", "ES35", "ESPIX",
-    "EU50", "F40", "FR40", "HK33", "HK50", "IT40", "JP225", "JPN225", "NAS100", "NL25", "SG30",
-    "SPX500", "STOXX50", "UK100", "US2000", "US30", "US500",
+const INDICES: &[&str] = &[
+    "AU200", "AUS200", "CA60", "CH20", "CHINA50", "CHINAH", "CN50", "DE30", "DE40", "DXY", "ES35",
+    "ESPIX", "EU50", "EUSTX50", "F40", "FR40", "FRA40", "GER30", "GER40", "HK33", "HK50", "IT40",
+    "JP225", "JPN225", "NAS100", "NETH25", "NL25", "SG30", "SPA35", "SPX500", "STOXX50", "SWI20",
+    "UK100", "US100", "US2000", "US30", "US500", "USTEC",
 ];
-
-const EXTRA_INDICES: [&str; 1] = ["USTEC"];
 
 /// Common crypto bases offered as CFDs on cTrader brokers.
 const CRYPTO_BASES: [&str; 20] = [
@@ -23,18 +22,17 @@ const CRYPTO_BASES: [&str; 20] = [
 ];
 
 /// Metals and energies quoted against currencies (`XAUUSD`, `XTIUSD`, `XBRUSD`, `XNGUSD`).
-const COMMODITIES: [&str; 13] = [
+const COMMODITIES: &[&str] = &[
     "XAG", "XAL", "XAU", "XCU", "XNI", "XPB", "XPD", "XPT", "XZN", "XTI", "XBR", "XNG", "USO",
+    "UKO", "USOIL", "UKOIL", "COPPER",
 ];
-
-const EXTRA_COMMODITIES: [&str; 4] = ["UKO", "USOIL", "UKOIL", "COPPER"];
 
 const CRYPTO_QUOTES: [&str; 4] = ["USDT", "USDC", "BTC", "ETH"];
 
 /// Whether `symbol` names a known cTrader index CFD (ignoring any broker suffix like `.cash`).
 pub fn is_index(symbol: &str) -> bool {
     let stem = stem_of(&Grammar.id(symbol));
-    INDICES.contains(&stem.as_str()) || EXTRA_INDICES.contains(&stem.as_str())
+    INDICES.contains(&stem.as_str())
 }
 
 /// Whether `symbol` names a crypto CFD on cTrader (for symbol picker tab & `syminfo.type`).
@@ -56,10 +54,7 @@ fn stem_of(id: &str) -> String {
 }
 
 fn is_valid_base(base: &str) -> bool {
-    (CURRENCIES.contains(&base)
-        || COMMODITIES.contains(&base)
-        || EXTRA_COMMODITIES.contains(&base)
-        || CRYPTO_BASES.contains(&base))
+    (CURRENCIES.contains(&base) || COMMODITIES.contains(&base) || CRYPTO_BASES.contains(&base))
         && base.bytes().all(|byte| byte.is_ascii_alphanumeric())
 }
 
@@ -154,6 +149,9 @@ mod tests {
 
         assert!(is_index("US500"));
         assert!(is_index("DE40.cash"));
+        for pepperstone in ["GER40", "US100", "SPA35", "NETH25", "SWI20", "EUSTX50"] {
+            assert!(is_index(pepperstone), "{pepperstone}");
+        }
         assert_eq!(Grammar.base_asset("US500"), "US500");
         assert_eq!(Grammar.quote_asset("US500"), None);
 

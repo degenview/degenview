@@ -6,14 +6,11 @@ use super::cache::{CacheStore, Cached};
 use super::clock::Clock;
 use super::context::MarketContext;
 use super::credentials::Credentials;
-use super::ctrader::{
-    CTraderPort, CTraderRetarget, CTraderSpotEvent, CTraderStreamRun, CTraderSubscription,
-};
 use super::diagnostics::Diagnostics;
 use super::http::{Answer, Error, Http, Pace, Request, Retry};
 use super::ledger::RequestLedger;
+use super::socket::{Sockets, TextSocket};
 use crate::catalog::registry::Registry;
-use crate::error::ProviderError;
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::ctrader::CTraderCredentials;
 use degenview_market_core::market::oanda::OandaCredentials;
@@ -21,7 +18,7 @@ use degenview_market_core::{DataSource, Kline};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
 /// A request as the venue made it.
@@ -174,6 +171,7 @@ pub struct FakeCredentials {
     alpaca_lookups: AtomicUsize,
     oanda_lookups: AtomicUsize,
     ctrader_lookups: AtomicUsize,
+    renewals: Mutex<Vec<(CTraderCredentials, CTraderCredentials)>>,
     cmc_lookups: AtomicUsize,
 }
 
@@ -210,6 +208,11 @@ impl FakeCredentials {
         self.ctrader_lookups.load(Ordering::SeqCst)
     }
 
+    /// Each cTrader login whose tokens were spent, with the one holding their replacements.
+    pub fn renewals(&self) -> Vec<(CTraderCredentials, CTraderCredentials)> {
+        lock(&self.renewals).clone()
+    }
+
     pub fn cmc_lookups(&self) -> usize {
         self.cmc_lookups.load(Ordering::SeqCst)
     }
@@ -231,6 +234,17 @@ impl Credentials for FakeCredentials {
         lock(&self.ctrader).clone()
     }
 
+    fn renew_ctrader(&self, used: &CTraderCredentials, renewed: &CTraderCredentials) {
+        lock(&self.renewals).push((used.clone(), renewed.clone()));
+        let mut saved = lock(&self.ctrader);
+        if saved
+            .as_ref()
+            .is_some_and(|saved| saved.refresh_token == used.refresh_token)
+        {
+            *saved = Some(renewed.clone());
+        }
+    }
+
     fn cmc(&self) -> Option<String> {
         self.cmc_lookups.fetch_add(1, Ordering::SeqCst);
         lock(&self.cmc).clone()
@@ -241,106 +255,135 @@ impl Credentials for FakeCredentials {
     }
 }
 
-/// Recorded cTrader Open API RPC call.
+/// A message as a venue sent it on a socket.
 #[derive(Clone, Debug, PartialEq)]
-pub struct CTraderSent {
-    pub login: CTraderCredentials,
+pub struct Said {
     pub payload_type: u32,
     pub payload: Value,
 }
 
-type ReplyQueue = VecDeque<Result<(u32, Value), ProviderError>>;
+type Line = mpsc::Sender<Result<String, String>>;
 
-/// Fake cTrader Open API port answering queued replies per `payload_type` for offline tests.
 #[derive(Default)]
-pub struct FakeCTrader {
-    replies: Mutex<HashMap<u32, ReplyQueue>>,
-    sent: Mutex<Vec<CTraderSent>>,
-    test_reply: Mutex<Option<Result<u64, ProviderError>>>,
-    events: Mutex<Vec<CTraderSpotEvent>>,
-    streams: Mutex<Vec<Vec<CTraderSubscription>>>,
+struct Script {
+    /// Answers given once each, in order, before the standing one.
+    next: HashMap<u32, VecDeque<(u32, Value)>>,
+    always: HashMap<u32, (u32, Value)>,
+    sent: Vec<Said>,
+    urls: Vec<String>,
+    /// The newest connection.
+    line: Option<Line>,
 }
 
-impl FakeCTrader {
-    /// Queues a response `(res_payload_type, res_payload)` for the next request of `req_type`.
-    pub fn on(&self, req_type: u32, res_type: u32, payload: Value) -> &Self {
-        lock(&self.replies)
-            .entry(req_type)
+/// A server on the far side of every socket: it answers a JSON message
+/// `{clientMsgId, payloadType, payload}` by its `payloadType`, echoing the id, and says whatever
+/// a test pushes. A type with no answer recorded gets none.
+#[derive(Clone, Default)]
+pub struct FakeSockets {
+    script: Arc<Mutex<Script>>,
+}
+
+impl FakeSockets {
+    /// The next message of type `asked` is answered `payload`.
+    pub fn on(&self, asked: u32, answered: u32, payload: Value) -> &Self {
+        lock(&self.script)
+            .next
+            .entry(asked)
             .or_default()
-            .push_back(Ok((res_type, payload)));
+            .push_back((answered, payload));
         self
     }
 
-    /// Queues an error for the next request of `req_type`.
-    pub fn fail(&self, req_type: u32, error: ProviderError) -> &Self {
-        lock(&self.replies)
-            .entry(req_type)
-            .or_default()
-            .push_back(Err(error));
+    /// Every message of type `asked` nothing else is recorded for is answered `payload`.
+    pub fn always(&self, asked: u32, answered: u32, payload: Value) -> &Self {
+        lock(&self.script).always.insert(asked, (answered, payload));
         self
     }
 
-    pub fn set_test_connection(&self, reply: Result<u64, ProviderError>) -> &Self {
-        *lock(&self.test_reply) = Some(reply);
-        self
+    /// Says `payload` unasked on the newest connection.
+    pub fn push(&self, payload_type: u32, payload: Value) {
+        if let Some(line) = &lock(&self.script).line {
+            let text = serde_json::json!({ "payloadType": payload_type, "payload": payload });
+            let _ = line.send(Ok(text.to_string()));
+        }
     }
 
-    pub fn push_event(&self, event: CTraderSpotEvent) {
-        lock(&self.events).push(event);
+    /// Drops the newest connection.
+    pub fn hang_up(&self) {
+        if let Some(line) = lock(&self.script).line.take() {
+            let _ = line.send(Err("hung up".to_owned()));
+        }
     }
 
-    pub fn sent(&self) -> Vec<CTraderSent> {
-        lock(&self.sent).clone()
+    pub fn sent(&self) -> Vec<Said> {
+        lock(&self.script).sent.clone()
     }
 
-    pub fn streams(&self) -> Vec<Vec<CTraderSubscription>> {
-        lock(&self.streams).clone()
+    /// The messages of type `payload_type`, in the order they were sent.
+    pub fn sent_of(&self, payload_type: u32) -> Vec<Value> {
+        self.sent()
+            .into_iter()
+            .filter(|said| said.payload_type == payload_type)
+            .map(|said| said.payload)
+            .collect()
+    }
+
+    /// The addresses connected to.
+    pub fn urls(&self) -> Vec<String> {
+        lock(&self.script).urls.clone()
     }
 }
 
-impl CTraderPort for FakeCTrader {
-    fn request(
-        &self,
-        login: &CTraderCredentials,
-        payload_type: u32,
-        payload: Value,
-    ) -> Result<(u32, Value), ProviderError> {
-        lock(&self.sent).push(CTraderSent {
-            login: login.clone(),
-            payload_type,
-            payload,
+struct FakeSocket {
+    script: Arc<Mutex<Script>>,
+    line: Line,
+    heard: mpsc::Receiver<Result<String, String>>,
+}
+
+impl TextSocket for FakeSocket {
+    fn send(&mut self, text: &str) -> Result<(), String> {
+        let message: Value = serde_json::from_str(text).map_err(|error| error.to_string())?;
+        let asked = message["payloadType"].as_u64().unwrap_or_default() as u32;
+        let mut script = lock(&self.script);
+        script.sent.push(Said {
+            payload_type: asked,
+            payload: message["payload"].clone(),
         });
-        lock(&self.replies)
-            .get_mut(&payload_type)
+        let answer = script
+            .next
+            .get_mut(&asked)
             .and_then(VecDeque::pop_front)
-            .unwrap_or_else(|| {
-                Err(ProviderError::malformed(
-                    DataSource::CTrader,
-                    format!("no fake cTrader reply queued for payloadType {payload_type}"),
-                ))
-            })
+            .or_else(|| script.always.get(&asked).cloned());
+        if let Some((payload_type, payload)) = answer {
+            let text = serde_json::json!({
+                "clientMsgId": message["clientMsgId"],
+                "payloadType": payload_type,
+                "payload": payload,
+            });
+            let _ = self.line.send(Ok(text.to_string()));
+        }
+        Ok(())
     }
 
-    fn test_connection(&self, _login: &CTraderCredentials) -> Result<u64, ProviderError> {
-        lock(&self.test_reply).take().unwrap_or(Ok(12345678))
+    fn receive(&mut self) -> Result<Option<String>, String> {
+        match self.heard.recv_timeout(Duration::from_millis(2)) {
+            Ok(heard) => heard.map(Some),
+            Err(_) => Ok(None),
+        }
     }
+}
 
-    fn open_stream(
-        &self,
-        _login: &CTraderCredentials,
-        specs: Vec<CTraderSubscription>,
-    ) -> (CTraderStreamRun, CTraderRetarget) {
-        lock(&self.streams).push(specs.clone());
-        let events = std::mem::take(&mut *lock(&self.events));
-        let run: CTraderStreamRun = Box::new(move |shutdown, mut on_event| {
-            for event in events {
-                if shutdown.load(Ordering::Acquire) || !on_event(event) {
-                    break;
-                }
-            }
-        });
-        let retarget: CTraderRetarget = Arc::new(|_| true);
-        (run, retarget)
+impl Sockets for FakeSockets {
+    fn connect(&self, url: &str, _: &str, _: u16) -> Result<Box<dyn TextSocket>, String> {
+        let (line, heard) = mpsc::channel();
+        let mut script = lock(&self.script);
+        script.urls.push(url.to_owned());
+        script.line = Some(line.clone());
+        Ok(Box::new(FakeSocket {
+            script: Arc::clone(&self.script),
+            line,
+            heard,
+        }))
     }
 }
 
@@ -392,7 +435,7 @@ pub struct Rig {
     pub http: Arc<FakeHttp>,
     pub clock: Arc<FixedClock>,
     pub credentials: Arc<FakeCredentials>,
-    pub ctrader: Arc<FakeCTrader>,
+    pub sockets: Arc<FakeSockets>,
     pub cache: Arc<MemoryCache>,
     pub archive: Arc<MemoryArchive>,
     pub ledger: Arc<MemoryLedger>,
@@ -408,7 +451,7 @@ impl Default for Rig {
             cache: Arc::new(MemoryCache::new(Arc::clone(&clock))),
             clock,
             credentials: Arc::default(),
-            ctrader: Arc::default(),
+            sockets: Arc::default(),
             archive: Arc::default(),
             ledger: Arc::default(),
             diagnostics: Arc::default(),
@@ -430,7 +473,7 @@ impl Rig {
             http: self.http.clone(),
             clock: self.clock.clone(),
             credentials: self.credentials.clone(),
-            ctrader: self.ctrader.clone(),
+            sockets: self.sockets.clone(),
             cache: self.cache.clone(),
             archive: self.archive.clone(),
             ledger: self.ledger.clone(),

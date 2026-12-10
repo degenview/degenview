@@ -1,8 +1,7 @@
-//! cTrader Open API v2 JSON wire protocol (`payloadType` IDs, error mapping, and delta-encoded
-//! trendbar / scaled spot price decoding).
+//! cTrader Open API v2 over JSON: the envelope, `payloadType` numbers, error codes, the account
+//! of a token, and prices (trendbars are deltas over the low, everything in 1/100,000).
 
 use crate::error::{Asked, ErrorKind, ProviderError};
-use crate::ports::ctrader::CTraderSpotEvent;
 use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::ctrader::{CTraderCredentials, CTraderEnvironment};
 use degenview_market_core::market::session::forex;
@@ -30,8 +29,6 @@ pub mod payload_type {
     pub const ASSET_LIST_RES: u32 = 2113;
     pub const SYMBOLS_LIST_REQ: u32 = 2114;
     pub const SYMBOLS_LIST_RES: u32 = 2115;
-    pub const SYMBOL_BY_ID_REQ: u32 = 2116;
-    pub const SYMBOL_BY_ID_RES: u32 = 2117;
 
     pub const SUBSCRIBE_SPOTS_REQ: u32 = 2127;
     pub const SUBSCRIBE_SPOTS_RES: u32 = 2128;
@@ -45,6 +42,8 @@ pub mod payload_type {
     pub const GET_TRENDBARS_RES: u32 = 2138;
 
     pub const OA_ERROR_RES: u32 = 2142;
+    pub const ACCOUNTS_TOKEN_INVALIDATED_EVENT: u32 = 2147;
+    pub const CLIENT_DISCONNECT_EVENT: u32 = 2148;
 
     pub const GET_ACCOUNTS_BY_ACCESS_TOKEN_REQ: u32 = 2149;
     pub const GET_ACCOUNTS_BY_ACCESS_TOKEN_RES: u32 = 2150;
@@ -68,7 +67,22 @@ pub fn endpoint(environment: CTraderEnvironment) -> (&'static str, &'static str,
     }
 }
 
-/// Spotware `ProtoOATrendbarPeriod` string token for a native `CTrader` timeframe.
+/// `ProtoOATrendbarPeriod`: each name the app asks for, with the number a server may answer with
+/// instead.
+const PERIODS: [(&str, u64); 10] = [
+    ("M1", 1),
+    ("M2", 2),
+    ("M3", 3),
+    ("M4", 4),
+    ("M5", 5),
+    ("M10", 6),
+    ("M15", 7),
+    ("M30", 8),
+    ("H1", 9),
+    ("D1", 12),
+];
+
+/// The period of a trendbar of a native `CTrader` timeframe.
 pub fn period_name(timeframe: Timeframe) -> Option<&'static str> {
     match (timeframe.unit(), timeframe.count()) {
         (TimeUnit::Minute, 1) => Some("M1"),
@@ -85,52 +99,47 @@ pub fn period_name(timeframe: Timeframe) -> Option<&'static str> {
     }
 }
 
-/// Numeric `ProtoOATrendbarPeriod` code corresponding to [`period_name`], for servers that emit
-/// enum numbers instead of string names.
-pub fn period_code(timeframe: Timeframe) -> Option<u32> {
-    match (timeframe.unit(), timeframe.count()) {
-        (TimeUnit::Minute, 1) => Some(1),
-        (TimeUnit::Minute, 2) => Some(2),
-        (TimeUnit::Minute, 3) => Some(3),
-        (TimeUnit::Minute, 4) => Some(4),
-        (TimeUnit::Minute, 5) => Some(5),
-        (TimeUnit::Minute, 10) => Some(6),
-        (TimeUnit::Minute, 15) => Some(7),
-        (TimeUnit::Minute, 30) => Some(8),
-        (TimeUnit::Hour, 1) => Some(9),
-        (TimeUnit::Day, 1) => Some(12),
-        _ => None,
-    }
+/// The name of the period a message states, as a name or a number.
+pub fn canonical_period(raw: &Value) -> Option<&'static str> {
+    PERIODS
+        .iter()
+        .find(|(name, code)| raw.as_str() == Some(*name) || raw.as_u64() == Some(*code))
+        .map(|(name, _)| *name)
 }
 
-/// Whether `raw_period` (JSON string like `"M1"` or enum integer like `1`) matches `expected`.
-pub fn matches_period(raw_period: Option<&Value>, expected: Timeframe) -> bool {
-    let Some(raw) = raw_period else {
-        return true;
-    };
-    if let Some(text) = raw.as_str() {
-        return period_name(expected) == Some(text);
-    }
-    if let Some(code) = raw.as_u64() {
-        return period_code(expected).map(u64::from) == Some(code);
-    }
-    false
+/// A price as cTrader writes it, in 1/100,000. The division gives the nearest number there is,
+/// so there is nothing to round to the symbol's digits.
+pub fn price(raw: i64) -> f64 {
+    raw as f64 / PRICE_SCALE
 }
 
-pub fn scale_price(raw: i64, digits: Option<u8>) -> f64 {
-    round_digits(raw as f64 / PRICE_SCALE, digits)
+/// One message of the connection.
+pub struct Message {
+    /// The `clientMsgId` of the request this answers.
+    pub id: Option<String>,
+    pub payload_type: u32,
+    pub payload: Value,
 }
 
-pub fn scale_unsigned_price(raw: u64, digits: Option<u8>) -> f64 {
-    round_digits(raw as f64 / PRICE_SCALE, digits)
+pub fn envelope(id: &str, payload_type: u32, payload: &Value) -> String {
+    json!({ "clientMsgId": id, "payloadType": payload_type, "payload": payload }).to_string()
 }
 
-fn round_digits(value: f64, digits: Option<u8>) -> f64 {
-    let Some(digits) = digits else {
-        return value;
-    };
-    let factor = 10_f64.powi(digits.min(8) as i32);
-    (value * factor).round() / factor
+pub fn open_envelope(text: &str) -> Option<Message> {
+    let mut value: Value = serde_json::from_str(text).ok()?;
+    let payload_type = u32::try_from(value.get("payloadType").and_then(json_u64)?).ok()?;
+    let id = value
+        .get("clientMsgId")
+        .and_then(Value::as_str)
+        .map(str::to_owned);
+    let payload = value
+        .get_mut("payload")
+        .map_or_else(|| json!({}), Value::take);
+    Some(Message {
+        id,
+        payload_type,
+        payload,
+    })
 }
 
 #[derive(Debug, Deserialize)]
@@ -183,82 +192,46 @@ pub fn json_u64(value: &Value) -> Option<u64> {
         .or_else(|| value.as_str().and_then(|s| s.trim().parse::<u64>().ok()))
 }
 
-/// Decodes one `ProtoOASpotEvent` (`2131`) payload into a [`CTraderSpotEvent`].
-pub fn parse_spot_event(payload: &Value) -> Option<CTraderSpotEvent> {
-    let symbol_id = payload.get("symbolId").and_then(json_i64)?;
-    let bid = payload.get("bid").and_then(json_u64);
-    let ask = payload.get("ask").and_then(json_u64);
-    let timestamp_ms = payload.get("timestamp").and_then(json_i64);
-    let session_close = payload.get("sessionClose").and_then(json_u64);
-    let trendbars = payload
-        .get("trendbar")
-        .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default();
-    Some(CTraderSpotEvent {
-        symbol_id,
-        bid,
-        ask,
-        timestamp_ms,
-        session_close,
-        trendbars,
-    })
+/// Decodes one historical `ProtoOATrendbar`.
+pub fn decode_trendbar(raw: &Value, bar: Timeframe) -> Option<Kline> {
+    decode_live_trendbar(raw, None, bar)
 }
 
-/// Decodes one `ProtoOATrendbar` JSON object into a [`Kline`].
+/// Decodes one `ProtoOATrendbar`; `None` for one of another period. A forming bar has no
+/// `deltaClose`: its close is the bid it came with.
 ///
-/// For `1D`, `open_time` is aligned onto `Grid::Forex` (`forex::day_open_ms(trading_day)`), so
-/// daily, weekly, monthly, quarterly, and yearly charts follow the 17:00 New York rollover even
-/// if a server emits UTC-midnight daily timestamps.
-pub fn decode_trendbar(raw: &Value, bar: Timeframe, digits: Option<u8>) -> Option<Kline> {
-    decode_live_trendbar(raw, None, bar, digits)
-}
-
-/// Decodes one live or historical `ProtoOATrendbar`, falling back to `spot_price_raw` (from the
-/// enclosing `ProtoOASpotEvent`'s `bid` or `ask`) when Spotware omits `deltaClose` on forming bars.
-pub fn decode_live_trendbar(
-    raw: &Value,
-    spot_price_raw: Option<u64>,
-    bar: Timeframe,
-    digits: Option<u8>,
-) -> Option<Kline> {
+/// A daily bar is put on the forex day (17:00 New York), whatever hour the server stamps it with,
+/// as weeks, months and years are folded from it.
+pub fn decode_live_trendbar(raw: &Value, bid: Option<u64>, bar: Timeframe) -> Option<Kline> {
     let parsed: RawTrendbar = serde_json::from_value(raw.clone()).ok()?;
-    if !matches_period(parsed.period.as_ref(), bar) {
+    if let Some(period) = &parsed.period
+        && canonical_period(period) != period_name(bar)
+    {
         return None;
     }
-    let minutes = parsed.utc_timestamp_in_minutes?;
-    let raw_low = parsed.low?;
-    let raw_open_ms = minutes.checked_mul(MINUTE_MS)?;
+    let raw_open_ms = parsed.utc_timestamp_in_minutes?.checked_mul(MINUTE_MS)?;
     let (open_time, close_time) = if bar == Timeframe::DAY_1 {
-        let day = forex::trading_day(raw_open_ms);
-        let open = forex::day_open_ms(day);
-        let next = Grid::Forex.next_bucket_start_ms(bar, open);
-        (open, next - 1)
+        let open = forex::day_open_ms(forex::trading_day(raw_open_ms));
+        (open, Grid::Forex.next_bucket_start_ms(bar, open) - 1)
     } else {
         (raw_open_ms, raw_open_ms + bar.nominal_ms() - 1)
     };
-    let open_raw = raw_low.checked_add_unsigned(parsed.delta_open)?;
-    let high_raw = raw_low.checked_add_unsigned(parsed.delta_high)?;
-    let close_raw = match parsed.delta_close {
-        Some(delta_close) => raw_low.checked_add_unsigned(delta_close)?,
-        None => spot_price_raw
-            .and_then(|price| i64::try_from(price).ok())
-            .unwrap_or(raw_low),
+    let raw_low = parsed.low?;
+    let above = |delta: u64| raw_low.checked_add_unsigned(delta).map(price);
+    let low = price(raw_low);
+    let open = above(parsed.delta_open)?;
+    let close = match parsed.delta_close {
+        Some(delta) => above(delta)?,
+        None => bid
+            .and_then(|bid| i64::try_from(bid).ok())
+            .map_or(low, price),
     };
-    let raw_low_price = scale_price(raw_low, digits);
-    let open = scale_price(open_raw, digits);
-    let close = scale_price(close_raw, digits);
-    let high = scale_price(high_raw, digits)
-        .max(open)
-        .max(raw_low_price)
-        .max(close);
-    let low = raw_low_price.min(open).min(close);
     Some(Kline {
         open_time,
         close_time,
         open,
-        high,
-        low,
+        high: above(parsed.delta_high)?.max(open).max(close),
+        low: low.min(close),
         close,
         volume: parsed.volume.unwrap_or(0).max(0) as f64,
     })
@@ -277,9 +250,10 @@ pub fn classify_error_payload(asked: Asked, payload: &Value) -> ProviderError {
 pub fn classify_error(asked: Asked, code: &str, description: Option<&str>) -> ProviderError {
     let upper = code.trim().to_ascii_uppercase();
     let kind = match upper.as_str() {
-        "REQUEST_FREQUENCY_EXCEEDED" | "TOO_MANY_REQUESTS" | "RATE_LIMIT_EXCEEDED" => {
-            ErrorKind::RateLimited
-        }
+        "REQUEST_FREQUENCY_EXCEEDED"
+        | "BLOCKED_PAYLOAD_TYPE"
+        | "TOO_MANY_REQUESTS"
+        | "RATE_LIMIT_EXCEEDED" => ErrorKind::RateLimited,
         "CH_ACCESS_TOKEN_INVALID"
         | "OA_AUTH_TOKEN_EXPIRED"
         | "CH_CLIENT_AUTH_FAILURE"
@@ -366,7 +340,6 @@ pub fn resolve_account_id(
 
 /// Builds a `ProtoOAGetTrendbarsReq` (`2137`) payload.
 pub fn trendbars_request(
-    account_id: u64,
     symbol_id: i64,
     period: &str,
     from_ms: i64,
@@ -374,7 +347,6 @@ pub fn trendbars_request(
     count: usize,
 ) -> Value {
     json!({
-        "ctidTraderAccountId": account_id,
         "symbolId": symbol_id,
         "period": period,
         "fromTimestamp": from_ms,
@@ -391,20 +363,15 @@ pub fn is_error_payload(payload_type: u32) -> bool {
     )
 }
 
-/// Whether `payload` represents cTrader's `INCORRECT_BOUNDARIES` range error.
-pub fn is_incorrect_boundaries(payload: &Value) -> bool {
-    payload
-        .get("errorCode")
-        .and_then(Value::as_str)
-        .is_some_and(|code| code.eq_ignore_ascii_case("INCORRECT_BOUNDARIES"))
-}
+/// The `errorCode` of a range wider than a trendbar request takes.
+pub const INCORRECT_BOUNDARIES: &str = "INCORRECT_BOUNDARIES";
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn trendbar_decodes_deltas_and_rounds_to_digits() {
+    fn trendbar_decodes_the_deltas_above_its_low() {
         // 2026-11-16T12:00:00Z = 1_794_830_400_000 ms = 29_913_840 minutes
         let raw = json!({
             "volume": 234,
@@ -415,7 +382,7 @@ mod tests {
             "deltaHigh": 40,
             "utcTimestampInMinutes": 29_913_840
         });
-        let bar = decode_trendbar(&raw, Timeframe::MINUTE_1, Some(5)).expect("bar");
+        let bar = decode_trendbar(&raw, Timeframe::MINUTE_1).expect("bar");
         assert_eq!(bar.open_time, 1_794_830_400_000);
         assert_eq!(bar.close_time, 1_794_830_459_999);
         assert_eq!(bar.low, 1.08500);
@@ -433,7 +400,7 @@ mod tests {
             "low": 265_000_000,
             "utcTimestampInMinutes": 29_913_840
         });
-        let bar = decode_trendbar(&raw, Timeframe::HOUR_1, Some(2)).expect("bar");
+        let bar = decode_trendbar(&raw, Timeframe::HOUR_1).expect("bar");
         assert_eq!(bar.open, 2650.0);
         assert_eq!(bar.high, 2650.0);
         assert_eq!(bar.low, 2650.0);
@@ -451,7 +418,7 @@ mod tests {
             "deltaHigh": 500,
             "utcTimestampInMinutes": 29_913_000
         });
-        let bar = decode_trendbar(&raw, Timeframe::DAY_1, Some(5)).expect("daily");
+        let bar = decode_trendbar(&raw, Timeframe::DAY_1).expect("daily");
         assert_eq!(
             bar.open_time,
             forex::day_open_ms(forex::trading_day(1_794_780_000_000))
@@ -501,29 +468,19 @@ mod tests {
     }
 
     #[test]
-    fn parses_spot_event_with_stringified_and_numeric_int64s() {
-        let payload = json!({
-            "ctidTraderAccountId": "42001",
-            "symbolId": "1",
-            "bid": "108512",
-            "ask": 108_520,
-            "timestamp": "1794830400000",
-            "sessionClose": "108000",
-            "trendbar": [{
-                "low": "108500",
-                "deltaClose": "12",
-                "utcTimestampInMinutes": "29913840"
-            }]
+    fn an_int64_may_be_a_string_and_a_period_a_name_or_a_number() {
+        let raw = json!({
+            "period": 1,
+            "low": "108500",
+            "deltaClose": "12",
+            "utcTimestampInMinutes": "29913840"
         });
-        let event = parse_spot_event(&payload).expect("spot");
-        assert_eq!(event.symbol_id, 1);
-        assert_eq!(event.bid, Some(108_512));
-        assert_eq!(event.ask, Some(108_520));
-        assert_eq!(event.timestamp_ms, Some(1_794_830_400_000));
-        assert_eq!(event.session_close, Some(108_000));
-        assert_eq!(event.trendbars.len(), 1);
-        let bar = decode_trendbar(&event.trendbars[0], Timeframe::MINUTE_1, Some(5)).expect("bar");
+        let bar = decode_trendbar(&raw, Timeframe::MINUTE_1).expect("bar");
         assert_eq!(bar.close, 1.08512);
+        assert_eq!(decode_trendbar(&raw, Timeframe::HOUR_1), None);
+        assert_eq!(canonical_period(&json!("M1")), Some("M1"));
+        assert_eq!(canonical_period(&json!(12)), Some("D1"));
+        assert_eq!(canonical_period(&json!("H4")), None);
     }
 
     #[test]
@@ -536,8 +493,8 @@ mod tests {
             "deltaHigh": 14,
             "utcTimestampInMinutes": 29_947_390
         });
-        let live_bar = decode_live_trendbar(&live_raw, Some(108_279), Timeframe::MINUTE_1, Some(5))
-            .expect("live bar");
+        let live_bar =
+            decode_live_trendbar(&live_raw, Some(108_279), Timeframe::MINUTE_1).expect("live bar");
         assert_eq!(live_bar.open, 1.08269);
         assert_eq!(live_bar.high, 1.08279);
         assert_eq!(live_bar.low, 1.08265);
@@ -553,9 +510,8 @@ mod tests {
             "deltaHigh": 14,
             "utcTimestampInMinutes": 29_947_390
         });
-        let closed_bar =
-            decode_live_trendbar(&closed_at_low, Some(108_279), Timeframe::MINUTE_1, Some(5))
-                .expect("closed bar");
+        let closed_bar = decode_live_trendbar(&closed_at_low, Some(108_279), Timeframe::MINUTE_1)
+            .expect("closed bar");
         assert_eq!(closed_bar.close, 1.08265);
     }
 }

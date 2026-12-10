@@ -1,20 +1,20 @@
 use super::CTrader;
 use super::wire::payload_type;
 use crate::error::ErrorKind;
-use crate::ports::ctrader::{CTraderSpotEvent, CTraderSubscription};
 use crate::ports::fakes::Rig;
 use crate::venue::Venue;
 use crate::venue::candles::{CandleRequest, CandleSource};
 use crate::venue::quotes::{QuoteRequest, QuoteSource};
 use crate::venue::search::SymbolSearch;
+use crate::venue::streams::{CandleFeed, QuoteFeed};
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::ctrader::{CTraderCredentials, CTraderEnvironment};
 use degenview_market_core::{DataSource, Listing, Timeframe, VenueSymbol};
-use serde_json::json;
-use std::sync::atomic::AtomicBool;
-use std::time::Duration;
+use serde_json::{Value, json};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
-fn demo_login() -> CTraderCredentials {
+pub(super) fn demo_login() -> CTraderCredentials {
     CTraderCredentials {
         client_id: "cid".into(),
         client_secret: "csec".into(),
@@ -22,6 +22,50 @@ fn demo_login() -> CTraderCredentials {
         refresh_token: "rtok".into(),
         account_id: String::new(),
         environment: CTraderEnvironment::Demo,
+    }
+}
+
+/// Answers every connection's authentication for a demo account 42001 and a live one 99001.
+pub(super) fn serve_login(rig: &Rig) {
+    rig.sockets
+        .always(
+            payload_type::APPLICATION_AUTH_REQ,
+            payload_type::APPLICATION_AUTH_RES,
+            json!({}),
+        )
+        .always(
+            payload_type::GET_ACCOUNTS_BY_ACCESS_TOKEN_REQ,
+            payload_type::GET_ACCOUNTS_BY_ACCESS_TOKEN_RES,
+            json!({
+                "ctidTraderAccount": [
+                    { "ctidTraderAccountId": 42_001, "traderLogin": 77_001, "isLive": false },
+                    { "ctidTraderAccountId": 99_001, "traderLogin": 88_001, "isLive": true }
+                ]
+            }),
+        )
+        .always(
+            payload_type::ACCOUNT_AUTH_REQ,
+            payload_type::ACCOUNT_AUTH_RES,
+            json!({}),
+        );
+}
+
+/// Ends a feed running in a scope, also when an assertion inside it fails: the scope would
+/// otherwise wait for it for ever.
+struct StopOnDrop<'a>(&'a AtomicBool);
+
+impl Drop for StopOnDrop<'_> {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Release);
+    }
+}
+
+/// Waits for `done`, which another thread brings about.
+pub(super) fn wait_until(done: impl Fn() -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !done() {
+        assert!(Instant::now() < deadline, "timed out");
+        std::thread::sleep(Duration::from_millis(2));
     }
 }
 
@@ -33,19 +77,11 @@ fn venue(rig: &Rig) -> CTrader {
     CTrader::new(&rig.context())
 }
 
-fn queue_catalog(rig: &Rig) {
-    rig.ctrader
-        .on(
-            payload_type::GET_ACCOUNTS_BY_ACCESS_TOKEN_REQ,
-            payload_type::GET_ACCOUNTS_BY_ACCESS_TOKEN_RES,
-            json!({
-                "ctidTraderAccount": [
-                    { "ctidTraderAccountId": 42_001, "traderLogin": 77_001, "isLive": false },
-                    { "ctidTraderAccountId": 99_001, "traderLogin": 88_001, "isLive": true }
-                ]
-            }),
-        )
-        .on(
+fn serve(rig: &Rig) {
+    rig.credentials.save_ctrader(demo_login());
+    serve_login(rig);
+    rig.sockets
+        .always(
             payload_type::ASSET_LIST_REQ,
             payload_type::ASSET_LIST_RES,
             json!({
@@ -57,7 +93,7 @@ fn queue_catalog(rig: &Rig) {
                 ]
             }),
         )
-        .on(
+        .always(
             payload_type::SYMBOLS_LIST_REQ,
             payload_type::SYMBOLS_LIST_RES,
             json!({
@@ -102,18 +138,6 @@ fn queue_catalog(rig: &Rig) {
         );
 }
 
-fn queue_eurusd_digits(rig: &Rig) {
-    rig.ctrader.on(
-        payload_type::SYMBOL_BY_ID_REQ,
-        payload_type::SYMBOL_BY_ID_RES,
-        json!({
-            "symbol": [
-                { "symbolId": 1, "digits": 5 }
-            ]
-        }),
-    );
-}
-
 #[test]
 fn without_a_saved_login_nothing_is_asked_and_the_key_is_what_is_missing() {
     let rig = Rig::new();
@@ -148,24 +172,26 @@ fn without_a_saved_login_nothing_is_asked_and_the_key_is_what_is_missing() {
             .kind,
         ErrorKind::MissingKey
     );
-    assert!(rig.ctrader.sent().is_empty());
+    assert!(rig.sockets.urls().is_empty());
 }
 
 #[test]
-fn test_connection_trims_and_returns_resolved_account() {
+fn test_connection_authenticates_what_was_typed_and_returns_the_account() {
     let rig = Rig::new();
-    rig.ctrader.set_test_connection(Ok(42_001));
+    serve_login(&rig);
     let ctrader = venue(&rig);
     let mut login = demo_login();
     login.client_id = "  cid  ".into();
+
     assert_eq!(ctrader.test_connection(&login), Ok(42_001));
+    let application = &rig.sockets.sent_of(payload_type::APPLICATION_AUTH_REQ)[0];
+    assert_eq!(application["clientId"], json!("cid"));
 }
 
 #[test]
 fn search_resolves_assets_filters_disabled_and_caches_catalog() {
     let rig = Rig::new();
-    rig.credentials.save_ctrader(demo_login());
-    queue_catalog(&rig);
+    serve(&rig);
     let ctrader = venue(&rig);
 
     let found = ctrader.search_tickers("eur").expect("search");
@@ -190,14 +216,9 @@ fn search_resolves_assets_filters_disabled_and_caches_catalog() {
             .is_empty()
     );
 
-    let symbol_requests = rig
-        .ctrader
-        .sent()
-        .into_iter()
-        .filter(|sent| sent.payload_type == payload_type::SYMBOLS_LIST_REQ)
-        .count();
     assert_eq!(
-        symbol_requests, 1,
+        rig.sockets.sent_of(payload_type::SYMBOLS_LIST_REQ).len(),
+        1,
         "subsequent searches use the cached catalog"
     );
 }
@@ -205,14 +226,12 @@ fn search_resolves_assets_filters_disabled_and_caches_catalog() {
 #[test]
 fn fetch_candles_pages_decodes_deltas_and_drops_duplicates() {
     let rig = Rig::new();
-    rig.credentials.save_ctrader(demo_login());
-    queue_catalog(&rig);
-    queue_eurusd_digits(&rig);
+    serve(&rig);
 
     // Rig::NOON = 1_794_830_400_000 ms = 29_913_840 minutes
     let noon_min = Rig::NOON / 60_000;
     // Latest page returns 2 bars; older page returns 3 bars (simulating weekend/gap paging).
-    rig.ctrader
+    rig.sockets
         .on(
             payload_type::GET_TRENDBARS_REQ,
             payload_type::GET_TRENDBARS_RES,
@@ -257,12 +276,10 @@ fn fetch_candles_pages_decodes_deltas_and_drops_duplicates() {
 #[test]
 fn fetch_candles_shrinks_window_after_incorrect_boundaries() {
     let rig = Rig::new();
-    rig.credentials.save_ctrader(demo_login());
-    queue_catalog(&rig);
-    queue_eurusd_digits(&rig);
+    serve(&rig);
 
     let noon_min = Rig::NOON / 60_000;
-    rig.ctrader
+    rig.sockets
         .on(
             payload_type::GET_TRENDBARS_REQ,
             payload_type::OA_ERROR_RES,
@@ -293,13 +310,11 @@ fn fetch_candles_shrinks_window_after_incorrect_boundaries() {
     assert_eq!(bars.len(), 1);
 
     let spans: Vec<i64> = rig
-        .ctrader
-        .sent()
+        .sockets
+        .sent_of(payload_type::GET_TRENDBARS_REQ)
         .into_iter()
-        .filter(|s| s.payload_type == payload_type::GET_TRENDBARS_REQ)
-        .map(|s| {
-            s.payload["toTimestamp"].as_i64().unwrap()
-                - s.payload["fromTimestamp"].as_i64().unwrap()
+        .map(|asked| {
+            asked["toTimestamp"].as_i64().unwrap() - asked["fromTimestamp"].as_i64().unwrap()
         })
         .collect();
     assert_eq!(spans.len(), 2);
@@ -316,10 +331,9 @@ fn fetch_candles_propagates_unauthorized_and_rate_limit_errors() {
         ("REQUEST_FREQUENCY_EXCEEDED", ErrorKind::RateLimited),
     ] {
         let rig = Rig::new();
-        rig.credentials.save_ctrader(demo_login());
-        queue_catalog(&rig);
-        queue_eurusd_digits(&rig);
-        rig.ctrader.on(
+        serve(&rig);
+        // The server's answer each time it is asked: an expired token is asked again once.
+        rig.sockets.always(
             payload_type::GET_TRENDBARS_REQ,
             payload_type::OA_ERROR_RES,
             json!({ "errorCode": code }),
@@ -339,14 +353,12 @@ fn fetch_candles_propagates_unauthorized_and_rate_limit_errors() {
 #[test]
 fn fetch_quotes_uses_latest_m1_then_caches_and_loads_day_ago_in_background() {
     let rig = Rig::new();
-    rig.credentials.save_ctrader(demo_login());
-    queue_catalog(&rig);
-    queue_eurusd_digits(&rig);
+    serve(&rig);
 
     let noon_min = Rig::NOON / 60_000;
     let day_ago_min = noon_min - 24 * 60;
     // First GET_TRENDBARS_REQ: M1 latest quote fallback
-    rig.ctrader.on(
+    rig.sockets.on(
         payload_type::GET_TRENDBARS_REQ,
         payload_type::GET_TRENDBARS_RES,
         json!({
@@ -356,7 +368,7 @@ fn fetch_quotes_uses_latest_m1_then_caches_and_loads_day_ago_in_background() {
         }),
     );
     // Second GET_TRENDBARS_REQ: H1 24h-ago reference in Background
-    rig.ctrader.on(
+    rig.sockets.on(
         payload_type::GET_TRENDBARS_REQ,
         payload_type::GET_TRENDBARS_RES,
         json!({
@@ -378,240 +390,45 @@ fn fetch_quotes_uses_latest_m1_then_caches_and_loads_day_ago_in_background() {
 
     fetched.background.expect("day-ago background task").run();
 
-    // Advance 5 seconds (still inside 15s live spot cache) and check no new M1 poll runs + 24h ref attaches.
-    rig.clock.advance(Duration::from_secs(5));
-    let before_cached_round = rig
-        .ctrader
-        .sent()
-        .into_iter()
-        .filter(|s| s.payload_type == payload_type::GET_TRENDBARS_REQ)
-        .count();
-    let cached = ctrader
+    // The next round finds the price a day ago and asks for it no more.
+    rig.sockets.on(
+        payload_type::GET_TRENDBARS_REQ,
+        payload_type::GET_TRENDBARS_RES,
+        json!({
+            "trendbar": [
+                { "volume": 13, "period": "M1", "low": 108_500, "deltaClose": 30, "utcTimestampInMinutes": noon_min - 1 }
+            ]
+        }),
+    );
+    let next = ctrader
         .fetch_quotes(
             Market::Spot,
             &[QuoteRequest::plain(DataSource::CTrader, "EURUSD")],
         )
-        .expect("cached quote");
-    assert_eq!(cached.outcome.quotes["EURUSD"].price, 1.08525);
+        .expect("second round");
+    assert_eq!(next.outcome.quotes["EURUSD"].price, 1.0853);
     assert_eq!(
-        cached.outcome.quotes["EURUSD"].previous_day_price,
-        Some(1.08010)
+        next.outcome.quotes["EURUSD"].previous_day_price,
+        Some(1.0801)
     );
-    let after_cached_round = rig
-        .ctrader
-        .sent()
-        .into_iter()
-        .filter(|s| s.payload_type == payload_type::GET_TRENDBARS_REQ)
-        .count();
-    assert_eq!(before_cached_round, after_cached_round);
-}
+    assert!(next.background.is_none());
 
-#[test]
-fn candle_stream_subscribes_live_trendbars_and_decodes_events() {
-    let rig = Rig::new();
-    rig.credentials.save_ctrader(demo_login());
-    queue_catalog(&rig);
-    queue_eurusd_digits(&rig);
-
-    let noon_min = Rig::NOON / 60_000;
-    rig.ctrader.push_event(CTraderSpotEvent {
-        symbol_id: 1,
-        bid: Some(108_525),
-        ask: Some(108_530),
-        timestamp_ms: Some(Rig::NOON),
-        session_close: None,
-        trendbars: vec![json!({
-            "volume": 9,
-            "period": "M1",
-            "low": 108_500,
-            "deltaOpen": 10,
-            "deltaClose": 25,
-            "deltaHigh": 35,
-            "utcTimestampInMinutes": noon_min
-        })],
-    });
-
-    let ctrader = venue(&rig);
-    let runner = ctrader
-        .candle_stream()
-        .expect("stream")
-        .custom_feed(
-            Listing::spot(DataSource::CTrader),
-            &[symbol("EURUSD")],
-            Timeframe::MINUTE_1,
-        )
-        .expect("custom feed");
-
-    let shutdown = AtomicBool::new(false);
-    let (tx, rx) = std::sync::mpsc::channel();
-    runner(
-        &shutdown,
-        Box::new(move |sym, kline| {
-            let _ = tx.send((sym, kline));
-        }),
-    );
-    let emitted: Vec<_> = rx.try_iter().collect();
-
+    let day_ago = &rig.sockets.sent_of(payload_type::GET_TRENDBARS_REQ)[1];
+    assert_eq!(day_ago["period"], json!("H1"));
     assert_eq!(
-        rig.ctrader.streams(),
-        vec![vec![CTraderSubscription::Trendbars {
-            symbol_id: 1,
-            period: "M1",
-        }]]
+        day_ago["toTimestamp"].as_i64().unwrap() - day_ago["fromTimestamp"].as_i64().unwrap(),
+        3_599_999,
+        "the next hour's bar is outside the range"
     );
-    assert_eq!(emitted.len(), 1);
-    assert_eq!(emitted[0].0, "EURUSD");
-    assert_eq!(emitted[0].1.close, 1.08525);
-    assert_eq!(emitted[0].1.volume, 9.0);
-}
-
-#[test]
-fn quote_stream_emits_ticks_populates_cache_and_retargets() {
-    let rig = Rig::new();
-    rig.credentials.save_ctrader(demo_login());
-    queue_catalog(&rig);
-    queue_eurusd_digits(&rig);
-
-    rig.ctrader.push_event(CTraderSpotEvent {
-        symbol_id: 1,
-        bid: Some(108_512),
-        ask: Some(108_520),
-        timestamp_ms: Some(Rig::NOON),
-        session_close: Some(108_000),
-        trendbars: Vec::new(),
-    });
-
-    let ctrader = venue(&rig);
-    let custom = ctrader
-        .quote_stream()
-        .expect("quote stream")
-        .custom(&[symbol("EURUSD")])
-        .expect("custom stream");
-
-    let shutdown = AtomicBool::new(false);
-    let (tx, rx) = std::sync::mpsc::channel();
-    (custom.run)(
-        &shutdown,
-        Box::new(move |tick| {
-            let _ = tx.send(tick);
-            true
-        }),
-    );
-    let ticks: Vec<_> = rx.try_iter().collect();
-
-    assert_eq!(ticks.len(), 1);
-    assert_eq!(ticks[0].product_id, "EURUSD");
-    assert_eq!(ticks[0].quote.price, 1.08512);
-    assert_eq!(ticks[0].quote.previous_day_price, Some(1.08));
-    assert!((custom.retarget)(&[symbol("US500")]));
-}
-
-#[test]
-fn live_stream_populates_forming_bar_until_history_closes_it() {
-    let rig = Rig::new();
-    rig.credentials.save_ctrader(demo_login());
-    queue_catalog(&rig);
-    queue_eurusd_digits(&rig);
-
-    let noon_min = Rig::NOON / 60_000;
-    rig.ctrader.push_event(CTraderSpotEvent {
-        symbol_id: 1,
-        bid: Some(108_279),
-        ask: Some(108_280),
-        timestamp_ms: Some(Rig::NOON),
-        session_close: None,
-        trendbars: vec![json!({
-            "volume": 20,
-            "period": 1,
-            "low": 108_265,
-            "deltaOpen": 4,
-            "deltaHigh": 14,
-            "utcTimestampInMinutes": noon_min
-        })],
-    });
-
-    // Refresh #1: Spotware returns 2 closed bars ending at `noon_min - 1` (omitting live `noon_min`).
-    rig.ctrader
-        .on(
-            payload_type::GET_TRENDBARS_REQ,
-            payload_type::GET_TRENDBARS_RES,
-            json!({
-                "hasMore": false,
-                "trendbar": [
-                    { "volume": 8, "period": 1, "low": 108_240, "deltaOpen": 0, "deltaClose": 10, "deltaHigh": 12, "utcTimestampInMinutes": noon_min - 2 },
-                    { "volume": 10, "period": 1, "low": 108_250, "deltaOpen": 0, "deltaClose": 19, "deltaHigh": 20, "utcTimestampInMinutes": noon_min - 1 }
-                ]
-            }),
-        )
-        // Refresh #2 (after rollover): Spotware now includes closed `noon_min` with explicit `deltaClose`.
-        .on(
-            payload_type::GET_TRENDBARS_REQ,
-            payload_type::GET_TRENDBARS_RES,
-            json!({
-                "hasMore": false,
-                "trendbar": [
-                    { "volume": 10, "period": 1, "low": 108_250, "deltaOpen": 0, "deltaClose": 19, "deltaHigh": 20, "utcTimestampInMinutes": noon_min - 1 },
-                    { "volume": 25, "period": 1, "low": 108_265, "deltaOpen": 4, "deltaClose": 2, "deltaHigh": 14, "utcTimestampInMinutes": noon_min }
-                ]
-            }),
-        );
-
-    let ctrader = venue(&rig);
-    let runner = ctrader
-        .candle_stream()
-        .expect("stream")
-        .custom_feed(
-            Listing::spot(DataSource::CTrader),
-            &[symbol("EURUSD")],
-            Timeframe::MINUTE_1,
-        )
-        .expect("custom feed");
-    let shutdown = AtomicBool::new(false);
-    let (tx, rx) = std::sync::mpsc::channel();
-    runner(
-        &shutdown,
-        Box::new(move |sym, kline| {
-            let _ = tx.send((sym, kline));
-        }),
-    );
-    let streamed: Vec<_> = rx.try_iter().collect();
-    assert_eq!(streamed.len(), 1);
-    assert_eq!(streamed[0].1.open, 1.08269);
-    assert_eq!(streamed[0].1.close, 1.08279);
-
-    let with_cached_live = ctrader
-        .fetch_candles(&CandleRequest::latest(
-            &symbol("EURUSD"),
-            Timeframe::MINUTE_1,
-            2,
-        ))
-        .expect("refresh preserves live bar");
-    assert_eq!(with_cached_live.len(), 2);
-    assert_eq!(with_cached_live[1].open_time, Rig::NOON);
-    assert_eq!(with_cached_live[1].close, 1.08279);
-
-    let closed_from_history = ctrader
-        .fetch_candles(&CandleRequest::latest(
-            &symbol("EURUSD"),
-            Timeframe::MINUTE_1,
-            2,
-        ))
-        .expect("closed bar replaces cached live snapshot");
-    assert_eq!(closed_from_history.len(), 2);
-    assert_eq!(closed_from_history[1].open_time, Rig::NOON);
-    assert_eq!(closed_from_history[1].close, 1.08267);
-    assert_eq!(closed_from_history[1].volume, 25.0);
 }
 
 #[test]
 fn fetch_candles_requests_one_extra_bar_and_steps_before_oldest_open() {
     let rig = Rig::new();
-    rig.credentials.save_ctrader(demo_login());
-    queue_catalog(&rig);
-    queue_eurusd_digits(&rig);
+    serve(&rig);
 
     let noon_min = Rig::NOON / 60_000;
-    rig.ctrader
+    rig.sockets
         .on(
             payload_type::GET_TRENDBARS_REQ,
             payload_type::GET_TRENDBARS_RES,
@@ -645,17 +462,179 @@ fn fetch_candles_requests_one_extra_bar_and_steps_before_oldest_open() {
     assert_eq!(bars.len(), 3);
     assert_eq!(bars[0].open_time, (noon_min - 3) * 60_000);
 
-    let requests: Vec<_> = rig
-        .ctrader
-        .sent()
-        .into_iter()
-        .filter(|s| s.payload_type == payload_type::GET_TRENDBARS_REQ)
-        .collect();
+    let requests = rig.sockets.sent_of(payload_type::GET_TRENDBARS_REQ);
     assert_eq!(requests.len(), 2);
-    assert_eq!(requests[0].payload["count"], json!(4));
+    assert_eq!(requests[0]["count"], json!(4));
     assert_eq!(
-        requests[1].payload["toTimestamp"],
+        requests[1]["toTimestamp"],
         json!((noon_min - 2) * 60_000 - 1)
     );
-    assert_eq!(requests[1].payload["count"], json!(2));
+    assert_eq!(requests[1]["count"], json!(2));
+}
+
+fn spot_event(bid: Option<u64>, trendbar: Option<Value>) -> Value {
+    let mut event = json!({
+        "ctidTraderAccountId": 42_001,
+        "symbolId": 1,
+        "timestamp": Rig::NOON,
+    });
+    if let Some(bid) = bid {
+        event["bid"] = json!(bid);
+    }
+    if let Some(trendbar) = trendbar {
+        event["trendbar"] = json!([trendbar]);
+    }
+    event
+}
+
+#[test]
+fn a_candle_feed_asks_nothing_until_run_then_follows_the_live_bar() {
+    let rig = Rig::new();
+    serve(&rig);
+    let ctrader = venue(&rig);
+    let noon_min = Rig::NOON / 60_000;
+
+    let Some(CandleFeed::Task(task)) = ctrader.candle_stream().expect("stream").open(
+        Listing::spot(DataSource::CTrader),
+        &[symbol("EURUSD")],
+        Timeframe::MINUTE_1,
+    ) else {
+        panic!("a task of its own");
+    };
+    assert!(rig.sockets.urls().is_empty(), "opening is on the UI thread");
+
+    let shutdown = AtomicBool::new(false);
+    let (heard, bars) = std::sync::mpsc::channel();
+    std::thread::scope(|scope| {
+        let _stop = StopOnDrop(&shutdown);
+        scope.spawn(|| {
+            task(&shutdown, &mut |symbol, bar| {
+                let _ = heard.send((symbol, bar));
+            });
+        });
+        wait_until(|| {
+            !rig.sockets
+                .sent_of(payload_type::SUBSCRIBE_LIVE_TRENDBAR_REQ)
+                .is_empty()
+        });
+        rig.sockets.push(
+            payload_type::SPOT_EVENT,
+            spot_event(
+                Some(108_279),
+                Some(json!({
+                    "volume": 20,
+                    "period": 1,
+                    "low": 108_265,
+                    "deltaOpen": 4,
+                    "deltaHigh": 14,
+                    "utcTimestampInMinutes": noon_min
+                })),
+            ),
+        );
+        let (name, bar) = bars
+            .recv_timeout(Duration::from_secs(10))
+            .expect("live bar");
+        assert_eq!(name, "EURUSD");
+        assert_eq!((bar.open, bar.close), (1.08269, 1.08279));
+
+        // History stops at the closed bar before: the forming one joins it.
+        rig.sockets.always(
+            payload_type::GET_TRENDBARS_REQ,
+            payload_type::GET_TRENDBARS_RES,
+            json!({ "trendbar": [] }),
+        );
+        rig.sockets.on(
+            payload_type::GET_TRENDBARS_REQ,
+            payload_type::GET_TRENDBARS_RES,
+            json!({
+                "hasMore": false,
+                "trendbar": [
+                    { "volume": 10, "period": 1, "low": 108_250, "deltaClose": 19, "deltaHigh": 20, "utcTimestampInMinutes": noon_min - 1 }
+                ]
+            }),
+        );
+        let history = ctrader
+            .fetch_candles(&CandleRequest::latest(
+                &symbol("EURUSD"),
+                Timeframe::MINUTE_1,
+                2,
+            ))
+            .expect("history");
+        assert_eq!(history.len(), 2);
+        assert_eq!(history[1].open_time, Rig::NOON);
+        assert_eq!(history[1].close, 1.08279);
+    });
+}
+
+#[test]
+fn a_quote_feed_prices_from_the_bid_reads_the_day_ago_itself_and_retargets() {
+    let rig = Rig::new();
+    serve(&rig);
+    let noon_min = Rig::NOON / 60_000;
+    // The first market read has a price a day ago; the one retargeted to has none.
+    rig.sockets
+        .on(
+            payload_type::GET_TRENDBARS_REQ,
+            payload_type::GET_TRENDBARS_RES,
+            json!({
+                "trendbar": [
+                    { "volume": 200, "period": "H1", "low": 108_000, "utcTimestampInMinutes": noon_min - 24 * 60 }
+                ]
+            }),
+        )
+        .always(
+            payload_type::GET_TRENDBARS_REQ,
+            payload_type::GET_TRENDBARS_RES,
+            json!({ "trendbar": [] }),
+        );
+    let ctrader = venue(&rig);
+    let QuoteFeed::Task(task) = ctrader
+        .quote_stream()
+        .expect("quote stream")
+        .open(&[symbol("EURUSD")])
+    else {
+        panic!("a task of its own");
+    };
+
+    let shutdown = AtomicBool::new(false);
+    let (heard, ticks) = std::sync::mpsc::channel();
+    std::thread::scope(|scope| {
+        let _stop = StopOnDrop(&shutdown);
+        scope.spawn(|| {
+            task.run(&shutdown, &mut |tick| heard.send(tick).is_ok());
+        });
+        wait_until(|| {
+            !rig.sockets
+                .sent_of(payload_type::SUBSCRIBE_SPOTS_REQ)
+                .is_empty()
+        });
+        // An ask alone says nothing about the price.
+        rig.sockets.push(
+            payload_type::SPOT_EVENT,
+            json!({ "symbolId": 1, "ask": 108_600 }),
+        );
+        rig.sockets
+            .push(payload_type::SPOT_EVENT, spot_event(Some(108_512), None));
+        let first = ticks.recv_timeout(Duration::from_secs(10)).expect("tick");
+        assert_eq!(first.product_id, "EURUSD");
+        assert_eq!(first.quote.price, 1.08512);
+        wait_until(|| {
+            ticks
+                .try_iter()
+                .any(|tick| tick.quote.previous_day_price == Some(1.08))
+        });
+
+        task.retarget(&[symbol("US500")]);
+        wait_until(|| {
+            rig.sockets
+                .sent_of(payload_type::SUBSCRIBE_SPOTS_REQ)
+                .iter()
+                .any(|asked| asked["symbolId"] == json!([3]))
+        });
+        assert_eq!(
+            rig.sockets.sent_of(payload_type::UNSUBSCRIBE_SPOTS_REQ)[0]["symbolId"],
+            json!([1])
+        );
+    });
+    assert_eq!(rig.sockets.urls().len(), 1, "one connection serves it all");
 }

@@ -787,6 +787,28 @@ fn ctrader_from_env(env: &dyn Fn(&str) -> Option<String>) -> Option<CTraderCrede
     creds.is_configured().then_some(creds)
 }
 
+/// Saves the tokens cTrader issued in place of `used`'s over the saved login, when that login is
+/// still the one they were issued for.
+pub fn renew_ctrader(
+    store: &CTraderCredentialsStore,
+    used: &CTraderCredentials,
+    renewed: &CTraderCredentials,
+) {
+    if !store.is_configured() {
+        return;
+    }
+    let saved = store.credentials();
+    if saved.client_id != used.client_id || saved.refresh_token != used.refresh_token {
+        return;
+    }
+    // A write that fails leaves a token cTrader no longer takes, which the next connection reports.
+    let _ = store.save(&CTraderCredentials {
+        access_token: renewed.access_token.clone(),
+        refresh_token: renewed.refresh_token.clone(),
+        ..saved
+    });
+}
+
 pub fn ctrader_credentials() -> Option<CTraderCredentials> {
     ctrader_credentials_with(CTraderCredentialsStore::shared(), &|name| {
         std::env::var(name).ok()
@@ -1520,5 +1542,39 @@ mod tests {
         assert!(store.is_configured());
         assert_eq!(store.credentials(), saved);
         assert_eq!(ctrader_credentials_with(&store, &env), Some(saved));
+    }
+
+    #[test]
+    fn renewed_ctrader_tokens_replace_only_the_login_they_were_issued_for() {
+        let store = CTraderCredentialsStore::with_backend(Box::new(MemoryBackend::default()));
+        let used = CTraderCredentials {
+            client_id: "id".into(),
+            client_secret: "secret".into(),
+            access_token: "a1".into(),
+            refresh_token: "r1".into(),
+            account_id: "42".into(),
+            environment: CTraderEnvironment::Demo,
+        };
+        let renewed = CTraderCredentials {
+            access_token: "a2".into(),
+            refresh_token: "r2".into(),
+            ..used.clone()
+        };
+        // Nothing saved (the login came from the environment): nothing is written.
+        renew_ctrader(&store, &used, &renewed);
+        assert!(!store.is_configured());
+
+        // Another token typed meanwhile is not overwritten.
+        let edited = CTraderCredentials {
+            refresh_token: "typed".into(),
+            ..used.clone()
+        };
+        store.save(&edited).unwrap();
+        renew_ctrader(&store, &used, &renewed);
+        assert_eq!(store.credentials(), edited);
+
+        store.save(&used).unwrap();
+        renew_ctrader(&store, &used, &renewed);
+        assert_eq!(store.credentials(), renewed);
     }
 }

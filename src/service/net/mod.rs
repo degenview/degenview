@@ -1,5 +1,4 @@
 pub mod agent;
-pub(in crate::service) mod ctrader;
 pub mod http;
 pub mod multipart;
 pub mod proxy;

@@ -23,10 +23,10 @@ pub mod cache;
 pub mod clock;
 pub mod context;
 pub mod credentials;
-pub mod ctrader;
 pub mod diagnostics;
 pub mod http;
 pub mod ledger;
+pub mod socket;
 
 #[cfg(any(test, feature = "test-support"))]
 pub mod fakes;

@@ -5,7 +5,7 @@
 use super::Kraken;
 use super::klines::interval;
 use crate::venue::socket::{Keepalive, Session};
-use crate::venue::streams::{CandleSockets, CandleStream};
+use crate::venue::streams::{CandleFeed, CandleSockets, CandleStream};
 use degenview_market_core::calendar::parse_iso8601;
 use degenview_market_core::market::bucket::next_bucket_start_ms;
 use degenview_market_core::{DataSource, Kline, Listing, Timeframe, VenueSymbol};
@@ -73,11 +73,11 @@ impl CandleStream for Kraken {
         &LISTINGS
     }
 
-    fn open(&self, _: Listing, symbols: &[VenueSymbol], base: Timeframe) -> Option<CandleSockets> {
-        Some(CandleSockets::text(
+    fn open(&self, _: Listing, symbols: &[VenueSymbol], base: Timeframe) -> Option<CandleFeed> {
+        Some(CandleFeed::Sockets(CandleSockets::text(
             vec![session(symbols, base)?],
             move |text| parse_kline(text, base),
-        ))
+        )))
     }
 }
 
