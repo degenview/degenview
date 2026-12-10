@@ -3,7 +3,8 @@
 //! and the market, the short name, the split of the upper-case ticker and the stored keys they
 //! file. Keys, drawings per market, watchlists and synced layouts are filed by them, so the
 //! values are those of that code, never of the one that is tested against them. What changed on
-//! purpose is in a table of its own, with what it was and what it is (`RE_READ`, `UNTRIMMED`).
+//! purpose is in a table of its own, with what it was and what it is (`RE_READ`, `RE_BASED`,
+//! `UNTRIMMED`).
 
 use crate::DataSource::{self, *};
 use crate::exchange::Market::{self, *};
@@ -992,7 +993,14 @@ pub(super) const RE_READ: &[(DataSource, &str, Market, &str, Market, &str)] = &[
     (Binance, "BTC/USDT.P/", Spot, "BTC", Perpetual, "BTC.P"),
     (Binance, "BTC-USDT.P-", Spot, "BTC", Perpetual, "BTC.P"),
     (Bybit, "BTCUSDT.P", Spot, "BTCUSDT.P", Perpetual, "BTC.P"),
+    // The short name follows the asset (`RE_BASED`).
+    (Alpaca, "BRK-B", Spot, "BRK", Spot, "BRK-B"),
 ];
+
+/// `(source, text as typed, asset it read, asset it reads)`: the spellings whose asset changed on
+/// purpose. A stock's hyphen was split as a pair's, so `BRK-B` was taken for `BRK`; no key is made
+/// of a stock's asset. Their rows in [`EXPECTED`] hold what the old code read.
+pub(super) const RE_BASED: &[(DataSource, &str, &str, &str)] = &[(Alpaca, "BRK-B", "BRK", "BRK-B")];
 
 /// `(source, text with spaces around it, key it had as a stored instrument, key it has)`: a
 /// stored instrument is trimmed where it is read, which only the venues whose ids went untrimmed

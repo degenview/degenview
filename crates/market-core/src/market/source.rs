@@ -651,6 +651,14 @@ mod tests {
         assert_eq!(base(DataSource::Mexc, "WBTC"), "WBTC");
         assert_eq!(base(DataSource::Gate, "BTC3L_USDT"), "BTC3L");
         assert_eq!(base(DataSource::Alpaca, "AAPL — Apple Inc."), "AAPL");
+        // A stock's hyphen is its share class or unit, never a pair's: another company is `AP`.
+        assert_eq!(base(DataSource::Alpaca, "brk.b"), "BRK.B");
+        assert_eq!(base(DataSource::Yahoo, "BRK-B"), "BRK-B");
+        assert_eq!(base(DataSource::Yahoo, "ap-un.to"), "AP-UN.TO");
+        assert_eq!(
+            base(DataSource::Yahoo, "BBD-B.TO — Bombardier Inc."),
+            "BBD-B.TO"
+        );
         assert_eq!(base(DataSource::DexScreener, "PEPE/WETH"), "PEPE");
         assert_eq!(base(DataSource::Tiingo, "gbpjpy"), "GBP");
         assert_eq!(base(DataSource::Tiingo, "XAU/USD"), "XAU");
