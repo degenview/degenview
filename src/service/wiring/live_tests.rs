@@ -136,6 +136,37 @@ fn live_yahoo_serves_stock_candles_search_and_prices_through_its_cookie_and_crum
     assert_eq!(unknown.kind, ErrorKind::UnknownSymbol);
 }
 
+#[test]
+#[ignore = "needs the network"]
+fn live_yahoo_serves_toronto_listings() {
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::exchange::Market;
+    let yahoo = &venues().yahoo;
+    for (query, wanted) in [("RY.TO", "RY.TO"), ("VDY", "VDY.TO"), ("Fortis", "FTS.TO")] {
+        let hits = search(yahoo, query).expect("search");
+        assert!(hits.iter().any(|hit| hit.full_symbol == wanted), "{hits:?}");
+    }
+    let listing = crate::service::stock_listing(DataSource::Yahoo, "ENB.TO")
+        .expect("search")
+        .expect("listed");
+    assert_eq!(listing.exchange.as_deref(), Some("TSX"), "{listing:?}");
+    for native in DataSource::Yahoo.natives() {
+        let candles = fetch_klines(DataSource::Yahoo, "RY.TO", *native, 200).expect("candles");
+        assert!(!candles.is_empty(), "{native}");
+    }
+    let hours = fetch_klines(DataSource::Yahoo, "RY.TO", Timeframe::HOUR_1, 100).expect("1h");
+    for bar in &hours[hours.len() - 8..] {
+        println!("1h {} close {}", bar.open_time, bar.close);
+    }
+    let requests: Vec<_> = ["RY.TO", "DLR-U.TO"]
+        .iter()
+        .map(|text| QuoteRequest::plain(DataSource::Yahoo, text))
+        .collect();
+    let quotes = yahoo.fetch_quotes(Market::Spot, &requests).expect("quotes");
+    println!("{:?}", quotes.outcome.quotes);
+    assert_eq!(quotes.outcome.quotes.len(), 2);
+}
+
 /// The option chain, and one of its contracts as a market: candles, a price and search.
 #[test]
 #[ignore = "needs the network"]
@@ -605,6 +636,72 @@ fn live_yahoo_heavy_session() {
     }
     println!("HEAVY {secs}s: {ok} ok, {} failed {failed:?}", failed.len());
     assert!(failed.is_empty(), "{failed:?}");
+}
+
+#[test]
+#[ignore = "needs the network"]
+fn live_bybit_serves_its_inverse_perpetuals_beside_the_linear_ones() {
+    use crate::service::live::LiveFeed;
+    use crate::service::notify::Notify;
+    use degenview_market::venue::Venue;
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::Listing;
+    use degenview_market_core::exchange::Market;
+    use degenview_market_core::market::quote::VolumeKind;
+
+    let bybit = &venues().bybit;
+    let hits = search(bybit, "BTCUSD.P").expect("search");
+    assert_eq!(hits[0].full_symbol, "BTCUSD.P", "{hits:?}");
+
+    // More than one page back, so the older ones are asked of the inverse category too.
+    let inverse = symbol(DataSource::Bybit, "BTCUSD.P");
+    let candles = bybit
+        .fetch_candles(&CandleRequest::latest(&inverse, Timeframe::HOUR_1, 2_500))
+        .expect("candles");
+    assert_eq!(candles.len(), 2_500);
+    assert!(
+        candles
+            .windows(2)
+            .all(|pair| pair[0].open_time < pair[1].open_time)
+    );
+
+    let quotes = bybit
+        .fetch_quotes(
+            Market::Perpetual,
+            &[
+                QuoteRequest::plain(DataSource::Bybit, "BTCUSD.P"),
+                QuoteRequest::plain(DataSource::Bybit, "BTCUSDT.P"),
+            ],
+        )
+        .expect("quotes")
+        .outcome
+        .quotes;
+    for name in ["BTCUSD.P", "BTCUSDT.P"] {
+        let quote = &quotes[name];
+        assert_eq!(quote.volume_kind, Some(VolumeKind::QuoteCurrency), "{name}");
+        // Dollars, not coins: Bitcoin's day on either contract is far over a million of them.
+        assert!(quote.volume_24h.unwrap() > 1_000_000.0, "{name}: {quote:?}");
+    }
+
+    // One feed over both sockets.
+    let feed = LiveFeed::connect(
+        bybit.candle_stream().expect("a candle stream"),
+        Listing::BYBIT_PERPETUAL,
+        vec![inverse, symbol(DataSource::Bybit, "BTCUSDT.P")],
+        Timeframe::MINUTE_1,
+        Notify::new(|| {}),
+    )
+    .expect("one-minute candles");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    let mut seen = std::collections::BTreeSet::new();
+    while seen.len() < 2 {
+        seen.extend(feed.inbox.drain().into_iter().map(|(name, _)| name));
+        assert!(
+            std::time::Instant::now() < deadline,
+            "only {seen:?} in 60 s"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    }
 }
 
 #[test]

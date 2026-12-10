@@ -19,6 +19,7 @@ mod coingecko;
 mod crypto_cap;
 mod dashed;
 mod dexscreener;
+mod formula;
 mod gate;
 mod hyperliquid;
 mod joined;
@@ -30,7 +31,7 @@ mod oanda;
 mod okx;
 pub mod perpetual;
 #[cfg(test)]
-mod pinned;
+pub(crate) mod pinned;
 mod polymarket;
 pub mod symbol;
 #[cfg(test)]
@@ -124,6 +125,13 @@ pub trait SymbolGrammar: Sync {
         needle.to_owned()
     }
 
+    /// A ticker written after the venue's prefix as TradingView writes it, a pair's parts joined
+    /// (`COINBASE:BTCUSD`), as the venue writes that pair. `None` where it is kept as written:
+    /// the venue joins them too, or the ticker names no pair.
+    fn joined_pair(&self, _ticker: &str) -> Option<String> {
+        None
+    }
+
     /// How the venue writes the pair `base`/`quote`; `None` for a venue that names no pairs.
     fn pair_symbol(&self, _base: &str, _quote: &str) -> Option<String> {
         None
@@ -150,6 +158,7 @@ pub fn of(source: DataSource) -> &'static dyn SymbolGrammar {
         DataSource::CryptoCap => &crypto_cap::Grammar,
         DataSource::Coinbase => &coinbase::Grammar,
         DataSource::DexScreener => &dexscreener::Grammar,
+        DataSource::Formula => &formula::Grammar,
         DataSource::Gate => &gate::Grammar,
         DataSource::Hyperliquid => &hyperliquid::Grammar,
         DataSource::Kalshi => &kalshi::Grammar,
@@ -192,4 +201,11 @@ fn split_at_longest_quote<'a>(
 /// The first part of an upper-case market name: `BTC` of `BTC-USD`, `BTC/USDT` and `BTC_USDT`.
 fn head_of(upper: &str) -> &str {
     upper.split(['/', '-', ' ', '_']).next().unwrap_or(upper)
+}
+
+/// The ticker of a stock market's name. A stock names no pair, so the hyphen of `BRK-B` or
+/// `AP-UN.TO` is part of it, and only a name written after it (`AAPL — Apple Inc.`) is left off.
+fn stock_ticker_of(symbol: &str) -> String {
+    let upper = symbol.to_uppercase();
+    upper.split(' ').next().unwrap_or_default().to_owned()
 }

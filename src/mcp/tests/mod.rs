@@ -897,6 +897,7 @@ fn stub_app(
                 let planned = crate::mcp::chart::data::plan_add(
                     &chart.drawings,
                     &chart.candles,
+                    false,
                     chart.next_id,
                     &drawings,
                 )?;
@@ -916,8 +917,12 @@ fn stub_app(
             stub_chart_known(workspace_id, chart_id)?;
             let changed = {
                 let mut chart = stub.chart.lock().unwrap();
-                let command =
-                    crate::mcp::chart::data::plan_edit(&chart.drawings, &chart.candles, &edit)?;
+                let command = crate::mcp::chart::data::plan_edit(
+                    &chart.drawings,
+                    &chart.candles,
+                    false,
+                    &edit,
+                )?;
                 if let Some(crate::model::DrawingCommand::Replace { id, drawing }) = command {
                     if let Some(slot) = chart.drawings.iter_mut().find(|d| d.id() == id) {
                         *slot = drawing;
@@ -3735,14 +3740,6 @@ fn bad_candle_and_drawing_arguments_never_reach_the_app() {
         ),
         (
             "degenview_add_drawings",
-            add(line(json!({"a": {"time": time_of_day(2), "price": 0}}))),
-        ),
-        (
-            "degenview_add_drawings",
-            add(line(json!({"a": {"time": time_of_day(2), "price": -4}}))),
-        ),
-        (
-            "degenview_add_drawings",
             add(line(
                 json!({"a": {"time": time_of_day(2), "price": 1, "price_from": "low"}}),
             )),
@@ -4015,6 +4012,27 @@ fn tool_schemas_use_only_standard_formats() {
     );
     // Unsigned integers still say they are non-negative.
     assert!(reply.body.contains("\"minimum\":0"), "{}", reply.body);
+}
+
+/// A formula is a symbol, so a client must not be told to cut one off short of what is read.
+#[test]
+fn a_symbol_may_be_as_long_as_a_formula() {
+    let harness = Harness::start(&[("c1", "tok", ALL)]);
+    let reply = rpc(&harness.url(), Some("tok"), "tools/list", json!({}));
+    let tools = reply.json()["result"]["tools"].clone();
+    let tools = tools.as_array().expect("tools");
+    for name in [
+        "degenview_add_chart",
+        "degenview_create_price_alert",
+        "degenview_get_market_candles",
+    ] {
+        let tool = tools.iter().find(|tool| tool["name"] == name).expect(name);
+        assert_eq!(
+            tool["inputSchema"]["properties"]["symbol"]["maxLength"],
+            degenview_market_core::market::formula::MAX_BYTES,
+            "{name}"
+        );
+    }
 }
 
 mod audit;

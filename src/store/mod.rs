@@ -25,12 +25,14 @@ pub mod identity;
 pub mod indicator_picker;
 pub mod language;
 pub mod mcp;
+pub mod moment_format;
 pub mod new_tab;
 #[cfg(test)]
 pub(crate) mod other_writer;
 pub mod paper;
 pub mod pine;
 pub mod portfolio;
+pub mod script_settings;
 pub mod scripts;
 pub mod sync;
 pub mod synced_drawing;

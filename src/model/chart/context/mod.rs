@@ -14,6 +14,7 @@ use crate::model::broker::chart::Unavailable as LiveUnavailable;
 use crate::model::chart::canvas::{ChartCanvas, StatusItem};
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::chart::session_choice;
+use crate::model::labels;
 use crate::model::paper::{PaperOrderSide, PaperOrderType};
 use crate::model::pine::instance::VisualOrder;
 use crate::model::{BuiltIn, EMA_PERIODS, IndicatorKey};
@@ -55,7 +56,10 @@ pub enum Target {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChartContext {
     pub chart_id: u64,
+    /// The market the chart shows, as its provider spells it.
     pub symbol: String,
+    /// The name the chart shows for that market: what a row says.
+    pub title: String,
     pub source: DataSource,
     /// The time under the click, when it was over the time scale or the plot.
     pub time_ms: Option<i64>,
@@ -782,7 +786,7 @@ fn live_label(
 /// from here.
 fn live_items(context: &ChartContext, facts: &Facts, live: &LiveFacts) -> Vec<Item> {
     use degenview_brokers::{Side, validate::snap_to_increment};
-    let symbol = &context.symbol;
+    let symbol = &context.title;
     let shown = |price: f64| facts.price_format.format(price);
     let clicked = context.price();
     let snapped = clicked
@@ -828,7 +832,7 @@ fn background(context: &ChartContext, facts: &Facts) -> Vec<Entry> {
     let price = context.price();
     let format = facts.price_format;
     let shown = |price: f64| format.format(price);
-    let symbol = &context.symbol;
+    let symbol = &context.title;
 
     let copy = Item::new(
         Command::CopyPrice,
@@ -857,6 +861,10 @@ fn background(context: &ChartContext, facts: &Facts) -> Vec<Entry> {
         trading.push(
             Item::new(Command::AddAlert, label)
                 .disabled_unless(price.is_some(), no_price())
+                .disabled_unless(
+                    price.is_none_or(|p| p > 0.0),
+                    labels::alert_level_above_zero(),
+                )
                 .disabled_unless(!facts.replay, in_replay()),
         );
     }

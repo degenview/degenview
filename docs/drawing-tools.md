@@ -254,6 +254,23 @@ the plot: it places no point. Measured on TradingView (web, signed in, 2026-12-0
 line half placed, both axes scale and the line stays half placed. **Different here:** there a drag
 of the plot also pans while it sets the second point; here the draft's drag does not pan.
 
+A middle click removes the drawing under the pointer, with any tool held and with the Eraser; on a
+drawing that is part of the selection it removes the whole selection, by the same rule as Delete
+(saved drawings come back with one undo step; a Ruler is a measurement and undo does not bring it
+back; locked ones are asked about). A locked drawing is not a target, and neither is the
+inside of a filled shape: only its lines, handles and the surfaces that are the drawing itself (text
+boxes, tables, measurers). Under Demonstration nothing is removed. Read from TradingView's code and
+probed on its web chart (2026-12-09): the single, selected, locked and filled cases. **Different
+here:** there a selection holding a locked drawing is left whole, without a question.
+
+A middle click no drawing is under takes off the indicator under it, built-in or script, on the
+price chart or in its own pane (one undo step). `ui/chart/card/indicator_hit.rs` runs each
+indicator's own painter once more into a painter that shows nothing and tests the shapes: lines,
+marks, labels and plot columns are targets; backgrounds, fills, box and band interiors and tables
+are not. Where two meet the one painted on top goes, so a built-in wins over a script put behind the
+chart (`behind_chart = true`, or the user's visual order). **Different here:** TradingView's middle click also removes a compared market, which this
+one leaves.
+
 Selection hit-tests the real geometry: strokes, arrow glyphs, curves, and the interior of filled
 shapes. A selected drawing's handles win over everything beneath them. Shift-click builds a
 selection, which moves, locks, hides, duplicates and deletes together as one step.
@@ -272,9 +289,15 @@ bar over the window: a grip of dots, then one button per favorite.
 - **Doc** (TradingView's help on favoriting, not detailed): a star beside a tool in the dropdown adds it
   to a separate floating panel. Third-party posts say the panel can be moved and that a star toggle hides
   it. **Inferred**, not stated anywhere read: the grip, the default place (centred near the top of the
-  chart area), the order (the order starred; unstarring and starring again moves a tool to the end),
+  chart area), the order (the order starred; unstarring and starring again moves a tool to the end), dragging
+  a button to change it,
   and hiding through a right-click on the bar ("Hide favorites toolbar"). Nothing was compared with
   TradingView.
+- **Order.** A button dragged along the bar moves its favorite to the gap marked by a line; let go
+  more than half a button past the row, or on Escape, it stays. egui tracks the drag, and the bar
+  asks for one move (`Reorder { item, before }`), which `Store::move_favorite` makes to the list as
+  saved by then (`FavoriteTools::move_before`), so names this build does not know stay put. The
+  order is the stored list's, so it syncs with it (last writer wins).
 - **One tool choice.** A button goes through `ChartWorkspace::toggle_tool`, the call a rail tile uses, and the
   bar lights the tab's armed tool (`DrawingTools::active`), so the rail, the menus and the bar cannot
   disagree. Starring or unstarring never changes what is armed. Pressing the lit button puts the tool

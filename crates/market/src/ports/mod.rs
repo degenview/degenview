@@ -26,6 +26,7 @@ pub mod credentials;
 pub mod diagnostics;
 pub mod http;
 pub mod ledger;
+pub mod legs;
 
 #[cfg(any(test, feature = "test-support"))]
 pub mod fakes;

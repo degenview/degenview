@@ -41,6 +41,7 @@ use degenview_market_core::Kline;
 use degenview_market_core::calendar::days_from_civil;
 use degenview_market_core::market::session;
 use degenview_market_core::market::session::SessionMode;
+use degenview_market_core::market::yahoo_listing::Region;
 
 /// A half needs this many days before the older-versus-newer comparison is shown.
 pub const MIN_HALF_SAMPLE: usize = 10;
@@ -365,6 +366,8 @@ pub enum MarketHours {
     Continuous,
     /// A US stock: the regular session in New York.
     UsStock,
+    /// A Toronto listing: the same hours on the Toronto exchanges' own half days.
+    TorontoStock,
     /// A future or a currency pair: the trading day that rolls over at 17:00 New York, over a
     /// week that runs from Sunday evening to Friday evening.
     TradingDay,
@@ -387,12 +390,17 @@ impl MarketHours {
     /// The hours of the market `symbol` names on `source`: hours belong to a market, and Yahoo
     /// lists futures and currency pairs beside its stocks.
     pub fn for_market(source: degenview_market_core::DataSource, symbol: &str) -> Self {
+        let (source, symbol) = source.hours_market(symbol);
+        let symbol = &*symbol;
         if source.contract(symbol).is_some() {
             Self::TradingDay
         } else if source == degenview_market_core::DataSource::Yahoo
-            && degenview_market_core::market::yahoo_listing::currency(symbol).is_some()
+            && let Some(listing) = degenview_market_core::market::yahoo_listing::find(symbol)
         {
-            Self::ExchangeDays
+            match listing.region {
+                Region::Europe => Self::ExchangeDays,
+                Region::Canada => Self::TorontoStock,
+            }
         } else {
             Self::for_source(source)
         }
@@ -404,9 +412,15 @@ impl MarketHours {
         match self {
             Self::Continuous => "UTC days",
             Self::UsStock => "US regular hours",
+            Self::TorontoStock => "Toronto regular hours",
             Self::TradingDay => "trading days",
             Self::ExchangeDays => "exchange days",
         }
+    }
+
+    /// Whether a day is a stock exchange's regular session.
+    pub const fn is_stock_session(self) -> bool {
+        matches!(self, Self::UsStock | Self::TorontoStock)
     }
 
     /// [`Self::label`] in the language in use, for a screen.
@@ -414,6 +428,7 @@ impl MarketHours {
         match self {
             Self::Continuous => tr!("UTC days"),
             Self::UsStock => tr!("US regular hours"),
+            Self::TorontoStock => tr!("Toronto regular hours"),
             Self::TradingDay => tr!("Trading days"),
             Self::ExchangeDays => tr!("Exchange days"),
         }
@@ -620,7 +635,11 @@ fn usable(bar: &Kline) -> bool {
 
 /// Groups the usable bars into sessions. `bars` is oldest first, as the chart holds it.
 fn sessions(bars: &[Kline], hours: MarketHours, intraday: bool) -> Vec<Day> {
-    let us = MarketSessions::for_kind("stock");
+    let exchange = if hours == MarketHours::TorontoStock {
+        MarketSessions::toronto()
+    } else {
+        MarketSessions::for_kind("stock")
+    };
     let mut days: Vec<Day> = Vec::new();
     for (index, bar) in bars.iter().enumerate() {
         if !usable(bar) {
@@ -630,14 +649,14 @@ fn sessions(bars: &[Kline], hours: MarketHours, intraday: bool) -> Vec<Day> {
             // A daily bar is its UTC date: Alpaca stamps it 04:00 or 05:00 UTC, crypto 00:00.
             let c = calendar::components(bar.open_time);
             (c.year, c.month, c.day)
-        } else if hours == MarketHours::UsStock {
+        } else if hours.is_stock_session() {
             // Its own end, not a length after its open: a bar cut short at 09:30 (`^VIX`'s) holds
             // nothing of the session, though a whole length from its open would reach into it.
             let last = bar.close_time;
-            if !(us.is_regular(bar.open_time) || us.is_regular(last)) {
+            if !(exchange.is_regular(bar.open_time) || exchange.is_regular(last)) {
                 continue;
             }
-            let offset = crate::pine::time::zone_offset_secs(Some(us.zone()), bar.open_time);
+            let offset = crate::pine::time::zone_offset_secs(Some(exchange.zone()), bar.open_time);
             let c = calendar::components(bar.open_time + offset * 1_000);
             (c.year, c.month, c.day)
         } else if hours == MarketHours::TradingDay {
@@ -704,7 +723,8 @@ fn judge(
         return None;
     }
     let previous = previous.filter(|before| day.number - before.number <= MAX_GAP_DAYS);
-    let gap_pct = previous.map(|before| (day.open - before.close) / before.close * 100.0);
+    // Against the size of the close: a spread below zero that opens higher gapped up.
+    let gap_pct = previous.map(|before| (day.open - before.close) / before.close.abs() * 100.0);
     if filter.needs_gap() {
         let gap = gap_pct.filter(|gap| gap.is_finite())?;
         if gap == 0.0 || !filter.gap.admits(gap > 0.0) {
@@ -881,7 +901,7 @@ pub fn compute(
         .flatten();
 
     let mut notes = Vec::new();
-    if intraday && hours == MarketHours::UsStock && opens_before_the_session(bars, &days) {
+    if intraday && hours.is_stock_session() && opens_before_the_session(bars, &days) {
         notes.push(Note::BoundaryOpen);
     }
     if estimate.n == 0 && outcome == Outcome::GapFill && hours == MarketHours::Continuous {

@@ -3,10 +3,10 @@
 
 use super::overlays::{SessionTag, on_color};
 use super::*;
-use crate::i18n::tr_c;
 use crate::model::IndicatorConfig;
 use crate::model::VOLUME_FOLLOW_ALPHA;
 use crate::ui::chart::series::snap_column;
+use crate::ui::chart::time_tag;
 use degenview_market_core::market::bucket::Grid;
 
 /// The bars whose volume is drawn and the colours it is drawn in.
@@ -555,29 +555,14 @@ impl ChartCard {
             y,
             color,
             price: scale.tag_label(self.price_format(), extended.price),
-            name: match extended.session {
-                ExtendedSession::Pre => tr_c!("pre-market price tag", "Pre"),
-                ExtendedSession::Post => tr_c!("post-market price tag", "Post"),
-                ExtendedSession::Overnight => tr_c!("overnight price tag", "Overnight"),
-            },
+            name: crate::model::labels::extended_tag(extended.session),
         })
     }
 
-    /// A bar's time as the chart writes it: to the second on a candle shorter than a minute, and a
-    /// bar of a day or longer as the date it trades on, on the market's `grid` (a currency pair's
-    /// opens the evening before it).
+    /// A bar's time as the chart writes it in its readouts and on its marker: the words of the
+    /// time-axis tag ([`time_tag::text`]).
     pub(super) fn time_text(&self, epoch_ms: i64, grid: Grid) -> String {
-        let is_calendar = self.timeframe.is_some_and(|tf| !tf.is_intraday());
-        if is_calendar {
-            format::timestamp(grid.dated_ms(epoch_ms))
-        } else {
-            let offset_secs = crate::model::timezone::effective_offset_secs(epoch_ms);
-            if self.shows_seconds() {
-                format::timestamp_seconds_with_offset(epoch_ms, offset_secs)
-            } else {
-                format::timestamp_with_offset(epoch_ms, offset_secs)
-            }
-        }
+        time_tag::text(epoch_ms, self.timeframe, grid, moment_format::active())
     }
 
     /// Whether the candles are shorter than a minute, so times carry their seconds.

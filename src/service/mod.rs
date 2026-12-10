@@ -299,7 +299,7 @@ pub fn known_matches(source: DataSource, query: &str) -> Vec<SearchResult> {
     discovery::rank::settle(for_source(source).search().known_tickers(query))
 }
 
-/// What a stock source lists a US stock as, company and exchange, for a chart's header. Alpaca's
+/// What a stock source lists a stock as, company and exchange, for a chart's header. Alpaca's
 /// reads the asset list searches use, so it may download it; Yahoo's is a search. Never from a
 /// frame.
 pub fn stock_listing(

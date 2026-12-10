@@ -164,9 +164,16 @@ impl PreviewState {
         let symbol = VenueSymbol::new(source, &self.market.ticker);
         let timeframe = self.timeframe;
         if let Some(stretch) = &mut self.backfill {
-            stretch.inbox = Some(work_queue::start_for(source, Some(ctx.into()), move || {
-                service::fetch_candles(&CandleRequest::between(&symbol, timeframe, 0, end, count))
-            }));
+            stretch.inbox = Some(work_queue::start_for_market(
+                source,
+                &self.market.ticker,
+                Some(ctx.into()),
+                move || {
+                    service::fetch_candles(&CandleRequest::between(
+                        &symbol, timeframe, 0, end, count,
+                    ))
+                },
+            ));
         }
     }
 

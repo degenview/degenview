@@ -47,14 +47,18 @@ pub fn run_gui_with(
     crash_report::note("opening the database");
     let store = store::open_default()?;
     crash_report::note("database open");
-    // Before the first request: every agent and live feed follows this proxy setting.
-    service::net::proxy::init(&degenview_market_core::lock::lock(&store));
+    // Before the first request: every agent and live feed follows the saved network settings.
+    service::net::init(&degenview_market_core::lock::lock(&store));
     // Before the first window draws: every label is looked up in this language.
     host::language::init(&degenview_market_core::lock::lock(&store));
     // Register the system time-zone offset provider and load the saved chart time zone.
     model::timezone::set_system_offset_provider(service::system::timezone::local_utc_offset_secs);
     model::timezone::set_active_timezone(
         degenview_market_core::lock::lock(&store).chart_timezone(),
+    );
+    // Before the first chart draws: how every chart writes dates and times.
+    model::chart::moment_format::set_active(
+        degenview_market_core::lock::lock(&store).moment_format(),
     );
     // Before the first watchlist price is shown: what a crypto or forex market's change is measured from.
     model::watchlist::daily_change::set_active(

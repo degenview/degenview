@@ -11,7 +11,7 @@
 
 use super::contract::ContractKind;
 use crate::market::bucket::Grid;
-use crate::market::session::{self, SessionMode};
+use crate::market::session::SessionMode;
 use crate::market::yahoo_listing;
 use crate::{DataSource, Timeframe};
 use std::time::Duration;
@@ -95,6 +95,10 @@ impl DataSource {
     /// shortly after a close to the next open of the hours `shown`. Asking then as often as inside
     /// them spends the account's requests on the same answer.
     pub fn bars_are_settled(self, symbol: &str, shown: SessionMode, now_ms: i64) -> bool {
+        let (held, name) = self.hours_market(symbol);
+        if held != self {
+            return held.bars_are_settled(&name, shown, now_ms);
+        }
         let grid = self.session_grid(symbol, shown);
         if grid == Grid::WeekdayUtc {
             // A European fund: the exchange's hours, not New York's.
@@ -106,7 +110,7 @@ impl DataSource {
         }
         let day = grid.session_day(now_ms);
         let moving = grid.day_open_ms(day)..grid.day_close_ms(day) + SETTLING_MS;
-        !(session::is_trading_day(day) && moving.contains(&now_ms))
+        !(grid.exchanges().is_trading_day(day) && moving.contains(&now_ms))
     }
 
     /// How often candles are asked of a source that weighs every request against one small
@@ -180,6 +184,14 @@ impl DataSource {
         timeframe: Timeframe,
         session: SessionMode,
     ) -> bool {
+        // A formula's bar is no newer than its oldest leg's.
+        let legs = self.legs(symbol);
+        if !legs.is_empty() {
+            return legs.iter().all(|leg| {
+                leg.source
+                    .bars_are_real_time(&leg.symbol, timeframe, session)
+            });
+        }
         let rolls_late = !timeframe.is_intraday()
             && self
                 .contract(symbol)
@@ -416,5 +428,25 @@ mod tests {
         assert!(settled("^VIX", "2026-12-02T08:14:59Z"));
         assert!(!settled("^VIX", "2026-12-02T21:34:59Z"));
         assert!(settled("^VIX", "2026-12-02T21:35:00Z"));
+    }
+}
+
+#[cfg(test)]
+mod formula_tests {
+    use super::*;
+
+    #[test]
+    fn a_formula_settles_with_the_leg_whose_hours_it_keeps() {
+        // Thursday 2026-12-10, 11:00 UTC: Paris is trading.
+        let open = 20_797 * 86_400_000 + 11 * 3_600_000;
+        for symbol in [
+            "YAHOO:DCAM.PA/BINANCE:BTCUSDT",
+            "BINANCE:BTCUSDT/YAHOO:DCAM.PA",
+        ] {
+            assert!(
+                !DataSource::Formula.bars_are_settled(symbol, SessionMode::Regular, open),
+                "{symbol}"
+            );
+        }
     }
 }

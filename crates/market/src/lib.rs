@@ -22,6 +22,7 @@ mod coingecko;
 mod crypto_cap;
 mod dexscreener;
 pub mod error;
+mod formula;
 mod gateio;
 mod geckoterminal;
 mod hyperliquid;

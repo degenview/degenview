@@ -1,6 +1,144 @@
 {
   "versions": [
     {
+      "version": "0.6.0-rc.49",
+      "date": "2026-12-09",
+      "changes": [
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "The change of a crypto or forex market can be measured since the previous daily close, as TradingView does, instead of over the last 24 hours (Settings ▸ Appearance ▸ Watchlist).",
+            "de": "Die Änderung eines Krypto- oder Devisenmarkts lässt sich wie bei TradingView seit dem vorherigen Tagesschlusskurs statt über die letzten 24 Stunden messen (Einstellungen ▸ Erscheinungsbild ▸ Watchlist).",
+            "es": "La variación de un mercado cripto o de divisas puede medirse desde el cierre diario anterior, como hace TradingView, en lugar de las últimas 24 horas (Ajustes ▸ Apariencia ▸ Lista de seguimiento).",
+            "hi": "क्रिप्टो या फ़ॉरेक्स मार्केट का बदलाव अब TradingView की तरह पिछले 24 घंटों के बजाय पिछले दैनिक क्लोज़ से मापा जा सकता है (सेटिंग्स ▸ दिखावट ▸ वॉचलिस्ट)।",
+            "ru": "Изменение криптовалютного или валютного рынка можно считать с предыдущего дневного закрытия, как в TradingView, а не за последние 24 часа (Настройки ▸ Вид ▸ Список наблюдения).",
+            "zh": "加密货币或外汇市场的涨跌现在可以像 TradingView 一样按前一日收盘价计算，而不是按过去 24 小时（设置 ▸ 外观 ▸ 自选列表）。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "A chart's price scale can be inverted so prices grow downward (Alt+I, the price-axis menu or Settings ▸ Appearance), and the volume bars can have their own rising and falling colours.",
+            "de": "Die Preisskala eines Charts lässt sich umkehren, sodass die Preise nach unten wachsen (Alt+I, das Preisachsen-Menü oder Einstellungen ▸ Erscheinungsbild), und die Volumenbalken können eigene Farben für steigend und fallend erhalten.",
+            "es": "La escala de precios de un gráfico se puede invertir para que los precios crezcan hacia abajo (Alt+I, el menú del eje de precios o Ajustes ▸ Apariencia), y las barras de volumen pueden tener sus propios colores alcista y bajista.",
+            "ru": "Шкалу цен графика можно перевернуть, чтобы цены росли вниз (Alt+I, меню шкалы цен или Настройки ▸ Вид), а столбцам объёма можно задать собственные цвета роста и падения.",
+            "zh": "图表的价格刻度可以反转，使价格向下增长（Alt+I、价格轴菜单或设置 ▸ 外观），成交量柱也可以设置各自的上涨和下跌颜色。",
+            "hi": "चार्ट के कीमत स्केल को उलटा किया जा सकता है ताकि कीमतें नीचे की ओर बढ़ें (Alt+I, कीमत अक्ष का मेनू या सेटिंग्स ▸ दिखावट), और वॉल्यूम बार के अपने बढ़त और गिरावट के रंग रखे जा सकते हैं।"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "AI apps connected through the MCP server can now read a US stock's company data: latest figures, income statement, balance sheet, cash flow, ratios, earnings releases, dividends, splits and SEC filings. It needs the same Markets permission as quotes.",
+            "de": "KI-Apps, die über den MCP-Server verbunden sind, können jetzt die Unternehmensdaten einer US-Aktie lesen: aktuelle Kennzahlen, Gewinn- und Verlustrechnung, Bilanz, Cashflow, Kennzahlenverhältnisse, Ergebnismeldungen, Dividenden, Aktiensplits und SEC-Meldungen. Dafür genügt dieselbe Markt-Berechtigung wie für Kurse.",
+            "es": "Las apps de IA conectadas mediante el servidor MCP ahora pueden leer los datos de una empresa de acciones de EE. UU.: cifras recientes, cuenta de resultados, balance, flujo de caja, ratios, resultados trimestrales, dividendos, splits y presentaciones ante la SEC. Basta el mismo permiso de Mercados que para las cotizaciones.",
+            "ru": "ИИ-приложения, подключённые через MCP-сервер, теперь могут читать данные о компании по акции США: последние показатели, отчёт о прибылях и убытках, баланс, движение денежных средств, коэффициенты, публикации результатов, дивиденды, сплиты и документы SEC. Достаточно того же разрешения «Рынки», что и для котировок.",
+            "zh": "通过 MCP 服务器连接的 AI 应用现在可以读取美股公司的数据：最新财务数据、利润表、资产负债表、现金流量表、财务比率、业绩发布、股息、拆股和 SEC 文件。只需与报价相同的“市场”权限。",
+            "hi": "MCP सर्वर से जुड़े AI ऐप अब किसी अमेरिकी शेयर की कंपनी का डेटा पढ़ सकते हैं: ताज़ा आँकड़े, आय विवरण, बैलेंस शीट, कैश फ़्लो, अनुपात, नतीजों की घोषणाएँ, लाभांश, स्प्लिट और SEC फ़ाइलिंग। इसके लिए कोट्स वाली ही बाज़ार अनुमति काफ़ी है।"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "Hold Shift to keep a line or channel level, upright or at 45° while you draw it or drag its end, and to move a drawing along one axis only.",
+            "de": "Mit Shift bleibt eine Linie oder ein Kanal beim Zeichnen oder Ziehen des Endpunkts waagerecht, senkrecht oder bei 45°, und eine Zeichnung lässt sich nur entlang einer Achse verschieben.",
+            "es": "Con Mayús, una línea o canal se mantiene horizontal, vertical o a 45° al dibujarla o arrastrar su extremo, y un dibujo se mueve solo a lo largo de un eje.",
+            "ru": "С Shift линия или канал остаётся горизонтальной, вертикальной или под углом 45° при рисовании и перетаскивании конца, а рисунок перемещается только вдоль одной оси.",
+            "zh": "按住 Shift,可在绘制或拖动端点时让线或通道保持水平、垂直或 45°,也可让绘图只沿一个方向移动。",
+            "hi": "Shift दबाकर रखने पर लाइन या चैनल बनाते या सिरा खींचते समय क्षैतिज, ऊर्ध्वाधर या 45° पर रहता है, और ड्राइंग केवल एक अक्ष पर खिसकती है।"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 4,
+          "text": {
+            "en": "You can pick how charts write dates and times: TradingView's date formats, the weekday, and a 12-hour clock.",
+            "de": "Du kannst wählen, wie Charts Datum und Uhrzeit schreiben: die Datumsformate von TradingView, den Wochentag und eine 12-Stunden-Uhr.",
+            "es": "Puedes elegir cómo escriben los gráficos las fechas y las horas: los formatos de fecha de TradingView, el día de la semana y un reloj de 12 horas.",
+            "hi": "आप चुन सकते हैं कि चार्ट तिथि और समय कैसे लिखें: TradingView के तिथि प्रारूप, सप्ताह का दिन और 12 घंटे की घड़ी।",
+            "ru": "Можно выбрать, как графики пишут даты и время: форматы дат TradingView, день недели и 12-часовой формат.",
+            "zh": "你可以选择图表显示日期和时间的方式：TradingView 的日期格式、星期和 12 小时制。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 4,
+          "text": {
+            "en": "The symbol picker has an ETFs tab, and funds no longer crowd the Stocks tab.",
+            "de": "Die Symbolsuche hat einen Tab „ETFs“, und Fonds füllen den Tab „Aktien“ nicht mehr auf.",
+            "es": "El selector de símbolos tiene una pestaña ETF, y los fondos ya no llenan la pestaña Acciones.",
+            "ru": "В выборе символа появилась вкладка «ETF», и фонды больше не засоряют вкладку «Акции».",
+            "zh": "代码选择器新增 ETF 标签页，基金不再混在“股票”标签页里。",
+            "hi": "सिंबल पिकर में अब ETF टैब है, और फंड अब स्टॉक टैब में नहीं भरते।"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "AI apps connected through the MCP server now see every tool right away after you change their permissions, without reconnecting, and a refused call says which permission to turn on.",
+            "de": "KI-Apps, die über den MCP-Server verbunden sind, sehen nach einer Änderung ihrer Berechtigungen sofort alle Werkzeuge, ohne neu zu verbinden, und ein abgelehnter Aufruf nennt die Berechtigung, die einzuschalten ist.",
+            "es": "Las apps de IA conectadas mediante el servidor MCP ven todas las herramientas al instante cuando cambias sus permisos, sin volver a conectarse, y una llamada rechazada indica qué permiso activar.",
+            "ru": "ИИ-приложения, подключённые через MCP-сервер, сразу видят все инструменты после изменения их разрешений, без повторного подключения, а отклонённый вызов сообщает, какое разрешение нужно включить.",
+            "zh": "通过 MCP 服务器连接的 AI 应用在你更改其权限后会立即看到所有工具，无需重新连接；被拒绝的调用会说明需要开启哪项权限。",
+            "hi": "MCP सर्वर से जुड़े AI ऐप अब अनुमतियाँ बदलते ही सभी टूल तुरंत देख पाते हैं, दोबारा जुड़ने की ज़रूरत नहीं, और अस्वीकृत कॉल बताती है कि कौन-सी अनुमति चालू करनी है।"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 4,
+          "text": {
+            "en": "A middle click removes the drawing or indicator under the pointer, as on TradingView.",
+            "de": "Ein Klick mit der mittleren Maustaste entfernt die Zeichnung oder den Indikator unter dem Zeiger, wie bei TradingView.",
+            "es": "Un clic con el botón central elimina el dibujo o el indicador que está bajo el puntero, como en TradingView.",
+            "hi": "बीच वाले माउस बटन से क्लिक करने पर पॉइंटर के नीचे की ड्रॉइंग या इंडिकेटर हट जाता है, जैसे TradingView पर।",
+            "ru": "Щелчок средней кнопкой мыши удаляет фигуру или индикатор под указателем, как в TradingView.",
+            "zh": "点击鼠标中键即可删除指针下的绘图或指标，与 TradingView 相同。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 4,
+          "text": {
+            "en": "The ETFs tab includes funds listed on supported European exchanges.",
+            "de": "Der ETF-Tab enthält Fonds, die an unterstützten europäischen Börsen gelistet sind.",
+            "es": "La pestaña ETF incluye fondos cotizados en bolsas europeas compatibles.",
+            "ru": "На вкладке ETF отображаются фонды с поддерживаемых европейских бирж.",
+            "zh": "ETF 标签页现已收录在受支持的欧洲交易所上市的基金。",
+            "hi": "ETF टैब में अब समर्थित यूरोपीय एक्सचेंजों में सूचीबद्ध फंड शामिल हैं।"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 3,
+          "text": {
+            "en": "Volume profiles let you draw the point of control and the value area lines solid, dashed or dotted.",
+            "de": "In Volumenprofilen lassen sich der Point of Control und die Value-Area-Linien durchgezogen, gestrichelt oder gepunktet zeichnen.",
+            "es": "En los perfiles de volumen, el punto de control y las líneas del área de valor pueden dibujarse con línea sólida, discontinua o punteada.",
+            "hi": "वॉल्यूम प्रोफ़ाइल में पॉइंट ऑफ़ कंट्रोल और वैल्यू एरिया लाइनें ठोस, डैश वाली या बिंदीदार बनाई जा सकती हैं।",
+            "ru": "В профилях объёма точку контроля (POC) и линии зоны стоимости можно рисовать сплошной, штриховой или точечной линией.",
+            "zh": "成交量分布中的控制点线和价值区域线可以设为实线、虚线或点线。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 2,
+          "text": {
+            "en": "Time cycles now always rise from one baseline, as in TradingView, instead of flipping under the line when the second point is lower.",
+            "de": "Zeitzyklen steigen jetzt wie in TradingView immer von einer Grundlinie auf und klappen nicht mehr unter die Linie, wenn der zweite Punkt tiefer liegt.",
+            "es": "Los ciclos de tiempo ahora siempre salen de una sola línea base, como en TradingView, y ya no se voltean bajo la línea cuando el segundo punto está más bajo.",
+            "ru": "Временные циклы теперь всегда поднимаются от одной базовой линии, как в TradingView, и больше не переворачиваются под линию, когда вторая точка ниже.",
+            "zh": "时间周期现在与 TradingView 一样，始终从同一条基线向上升起，第二个点更低时不再翻到线下方。",
+            "hi": "टाइम साइकिल अब TradingView की तरह हमेशा एक ही आधार रेखा से ऊपर उठते हैं, और दूसरा बिंदु नीचे होने पर रेखा के नीचे नहीं पलटते।"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.6.0-rc.48",
       "date": "2026-12-09",
       "changes": [

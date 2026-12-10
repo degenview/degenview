@@ -32,8 +32,10 @@ mod i18n_tests;
 
 pub use chart::appearance::ChartAppearance;
 pub use chart::canvas::ChartCanvas;
+pub use chart::date_format::DateFormat;
 pub use chart::kind::{ChartKind, ChartStyle, ChartType};
 pub use chart::layout::{ChartConfig, ChartStudies, LayoutSnapshot};
+pub use chart::moment_format::MomentFormat;
 pub use chart::persisted::PersistedChart;
 pub use chart::price_format::{PriceFormat, SmallPrices};
 pub use chart::replay::{
@@ -42,6 +44,7 @@ pub use chart::replay::{
 };
 pub use chart::saved_view::SavedView;
 pub use chart::sync::ChartSyncSettings;
+pub use chart::time_format::TimeFormat;
 pub use cursor::{CursorMode, PointerShape};
 pub use drawings::style::{DrawingStyle, Visibility, VisibilityRow};
 pub use drawings::tool::{Caps, MagnetMode, Placement, Tool, ToolGroup};

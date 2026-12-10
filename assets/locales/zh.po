@@ -529,6 +529,10 @@ msgstr "一天按 UTC 日期计算：该市场全天候交易。"
 msgid "A day is the regular session in New York."
 msgstr "一天指纽约的常规交易时段。"
 
+#: src/ui/chart/session_stats_view/result.rs
+msgid "A day is the regular session in Toronto."
+msgstr "一天指多伦多的常规交易时段。"
+
 #: src/service/update/install/portable_binary.rs
 msgid "A development build does not update itself."
 msgstr "开发版本不会自行更新。"
@@ -557,7 +561,7 @@ msgstr "蜡烛图后面淡淡的市场名称。已关闭。"
 msgid "A fractal is a bar whose high (or low) is the highest (lowest) of the bars either side of it. Each is confirmed after those bars close, and the mark is placed back on the bar. Fractals are often used as support, resistance and stop levels."
 msgstr "分形是指其最高价（或最低价）高于（或低于）两侧相邻K线的一根K线。每个分形在两侧K线收盘后才会被确认，标记会回溯画在对应的K线上。分形常被用作支撑、阻力和止损位。"
 
-#: src/ui/alert/editor.rs
+#: src/model/alert/draft/mod.rs
 msgid "A fresh current price is required for percentage alerts."
 msgstr "百分比提醒需要最新的当前价格。"
 
@@ -2673,6 +2677,10 @@ msgstr "不能为负数。"
 msgid "Can't trade this market here"
 msgstr "无法在此交易该市场"
 
+#: src/model/portfolio/mod.rs
+msgid "Canadian Dollar"
+msgstr "加元"
+
 #: src/pine_studio/profiler/ui.rs src/pine_studio/sheets.rs
 #: src/ui/alert/editor.rs src/ui/alert/pine_editor.rs src/ui/broker/panel.rs
 #: src/ui/chart/settings/compare.rs src/ui/chart/settings/templates/mod.rs
@@ -3656,6 +3664,11 @@ msgid "Community scripts"
 msgstr "社区脚本"
 
 #: src/model/editor_theme/typography.rs src/ui/drawing/layer/menu.rs
+msgid "Compact"
+msgstr "紧凑"
+
+#: src/ui/pine/settings_popover.rs
+msgctxt "script inputs"
 msgid "Compact"
 msgstr "紧凑"
 
@@ -6141,6 +6154,10 @@ msgstr "延长控制点"
 #: src/ui/drawing/properties/style.rs
 msgid "Extend right"
 msgstr "向右延伸"
+
+#: src/model/watchlist/mod.rs
+msgid "Extended hours"
+msgstr "盘前盘后"
 
 #: src/model/drawings/tool.rs
 msgid "Extended line"
@@ -11626,6 +11643,62 @@ msgstr "价格提醒送达方式"
 msgid "Price axis"
 msgstr "价格轴"
 
+#: src/ui/chart/settings/appearance.rs
+msgid "Day of week on labels"
+msgstr "标签显示星期"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Writes the day of the week before the date."
+msgstr "在日期前显示星期。"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "The order and the separators of a date."
+msgstr "日期的顺序和分隔符。"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Time axis"
+msgstr "时间轴"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Date format"
+msgstr "日期格式"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "How every chart writes dates and times, on the crosshair, the time tags and the time axis."
+msgstr "所有图表在十字光标、时间标签和时间轴上显示日期和时间的方式。"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "The same date and time, written the way the charts will show them."
+msgstr "同样的日期和时间，按图表呈现的方式书写。"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Time format"
+msgstr "时间格式"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Hours from 00 to 23."
+msgstr "小时从 00 到 23。"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Hours from 1 to 12, with AM or PM."
+msgstr "小时从 1 到 12，带上午或下午。"
+
+#: src/model/chart/time_format.rs
+msgid "24-hour"
+msgstr "24 小时"
+
+#: src/model/chart/time_format.rs
+msgid "12-hour"
+msgstr "12 小时"
+
+#: src/model/chart/time_format.rs
+msgid "{clock} AM"
+msgstr "上午{clock}"
+
+#: src/model/chart/time_format.rs
+msgid "{clock} PM"
+msgstr "下午{clock}"
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Price change"
 msgstr "价格变化"
@@ -12967,10 +13040,6 @@ msgstr "风险回报比：{ratio}"
 msgid "Rotated rectangle"
 msgstr "旋转矩形"
 
-#: src/ui/settings/network/tests.rs src/ui/settings/window.rs
-msgid "Route DegenView's connections through a proxy, such as the one your VPN or network sets."
-msgstr "让 DegenView 的连接经过代理，例如 VPN 或网络设置的代理。"
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Row size"
 msgstr "行大小"
@@ -14183,6 +14252,96 @@ msgstr "跳过此项"
 #: src/ui/settings/network/mod.rs
 msgid "Skip the proxy"
 msgstr "绕过代理"
+
+#: src/ui/settings/network/mod.rs
+msgid ""
+"\"{host}\" is not a host name or address. Leave out http:// and the path."
+msgstr "“{host}”不是主机名或地址。请去掉 http:// 和路径。"
+
+#: src/ui/settings/network/mod.rs
+msgid ""
+"Address ranges such as {range} are not supported; list the hosts or a prefix "
+"like 10.1.*"
+msgstr "不支持 {range} 这样的地址段；请逐一列出主机，或使用 10.1.* 这样的前缀"
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter the proxy's host name or address."
+msgstr "请输入代理的主机名或地址。"
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter the proxy's port."
+msgstr "请输入代理的端口。"
+
+#: src/ui/settings/network/mod.rs
+msgid "This proxy server cannot be used, so connections go directly."
+msgstr "无法使用该代理服务器，因此将直接连接。"
+
+#: src/ui/settings/network/dns.rs
+msgid "Checking the server…"
+msgstr "正在检查服务器…"
+
+#: src/ui/settings/network/dns.rs
+msgid "Live trading requests still use your system's DNS."
+msgstr "实盘交易请求仍使用系统的 DNS。"
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"Looks up host names through an encrypted DNS server instead of your system's."
+msgstr "通过加密的 DNS 服务器解析主机名，而不是使用系统的 DNS 服务器。"
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"Looks up host names through an encrypted DNS server. While a proxy is in use, "
+"the proxy looks them up instead."
+msgstr "通过加密的 DNS 服务器解析主机名。使用代理时，由代理负责解析。"
+
+#: src/ui/settings/network/dns.rs
+msgid "Names your system looks up"
+msgstr "由系统解析的名称"
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"Separated by commas. Local names such as nas.lan, names in your hosts file and"
+" hosts that skip the proxy are already looked up by your system."
+msgstr "用逗号分隔。nas.lan 之类的本地名称、hosts 文件中的名称以及绕过代理的主机，本来就由系统解析。"
+
+#: src/ui/settings/network/dns.rs
+msgid "Test again"
+msgstr "重新测试"
+
+#: src/ui/settings/network/dns.rs
+msgid "The server answered in {milliseconds} ms."
+msgstr "服务器在 {milliseconds} 毫秒内作出响应。"
+
+#: src/ui/settings/network/dns.rs
+msgid "This server answered with HTTP status {status}. Check its URL."
+msgstr "该服务器返回了 HTTP 状态码 {status}。请检查其 URL。"
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"This server cannot be reached. Until it can, DegenView cannot look up names."
+msgstr "无法连接到该服务器。在此之前，DegenView 无法解析名称。"
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"This server did not answer in time. Until it does, DegenView cannot look up "
+"names."
+msgstr "该服务器未及时响应。在它响应之前，DegenView 无法解析名称。"
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"This server needs HTTP/2, which DegenView does not speak. Choose another one."
+msgstr "该服务器需要 HTTP/2，而 DegenView 不支持。请选择其他服务器。"
+
+#: src/ui/settings/network/dns.rs
+msgid "This server's answer cannot be used. Check its URL."
+msgstr "无法使用该服务器的响应。请检查其 URL。"
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"With an address in place of a name, such as https://192.0.2.1/dns-query, your "
+"system is not asked for the server either."
+msgstr "如果用地址代替名称（例如 https://192.0.2.1/dns-query），连该服务器本身也无需向系统查询。"
 
 #: src/ui/portfolio/cmc_import.rs src/ui/watchlist/sidebar/modals.rs
 msgid "Skipped"
@@ -16945,6 +17104,10 @@ msgstr "美国股指"
 #: src/model/session_stats/mod.rs
 msgid "US regular hours"
 msgstr "美股常规交易时段"
+
+#: src/model/session_stats/mod.rs
+msgid "Toronto regular hours"
+msgstr "多伦多常规交易时段"
 
 #: src/ui/portfolio/asset_picker.rs
 msgid "US stock symbol or company name (e.g. AAPL)"
@@ -20900,11 +21063,6 @@ msgid "Vol"
 msgstr "量"
 
 #: src/ui/chart/card/crosshair.rs
-msgctxt "readout label"
-msgid "to"
-msgstr "至"
-
-#: src/ui/chart/card/crosshair.rs
 msgctxt "readout label: close"
 msgid "C"
 msgstr "收"
@@ -21050,6 +21208,11 @@ msgstr "测试"
 msgctxt "warning row"
 msgid "Note"
 msgstr "注意"
+
+#: src/model/watchlist/mod.rs
+msgctxt "watchlist column, extended hours"
+msgid "Ext"
+msgstr "盘外"
 
 #: src/ui/watchlist/sidebar/header.rs src/ui/watchlist/sidebar/menus.rs
 msgctxt "watchlist columns"
@@ -22342,6 +22505,29 @@ msgstr "已取消 {symbol} 的 PAPER 订单：它以 {quote} 计价，{currency}
 msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {currency} account cannot book"
 msgstr "已移除 {quantity} {symbol} 的 PAPER 持仓，不计盈亏：它以 {quote} 计价，{currency} 账户无法入账"
 
+#: src/ui/settings/window.rs
+msgid "Configure the proxy and DNS resolver DegenView uses for network connections."
+msgstr "配置 DegenView 网络连接使用的代理和 DNS 解析器。"
+
+#: src/ui/settings/network/mod.rs
+msgid "DNS over HTTPS"
+msgstr "HTTPS DNS"
+
+#: src/ui/settings/network/mod.rs
+msgid "Use DNS over HTTPS"
+msgstr "使用 HTTPS DNS"
+
+#: src/ui/settings/network/mod.rs
+msgid "DNS server URL"
+msgstr "DNS 服务器 URL"
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter a DNS server URL."
+msgstr "输入 DNS 服务器 URL。"
+
+#: src/ui/settings/network/mod.rs
+msgid "The DNS server URL must use HTTPS and have no credentials or query string."
+msgstr "DNS 服务器 URL 必须使用 HTTPS，且不能包含凭据或查询字符串。"
 #: src/model/labels.rs
 msgid "{count} min delayed"
 msgid_plural "{count} min delayed"
@@ -22852,3 +23038,60 @@ msgstr "搜索市场、读取报价和公司数据"
 #: src/model/mcp/mod.rs
 msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
 msgstr "在数据提供方中搜索代码，读取市场的最新价格、24 小时涨跌幅和成交量，并读取美股公司的数据：财务报表、财报、股息和 SEC 申报文件。"
+
+#: src/model/labels.rs
+msgid "A formula can hold at most {count} market."
+msgid_plural "A formula can hold at most {count} markets."
+msgstr[0] "公式最多可包含 {count} 个市场。"
+
+#: src/model/labels.rs
+msgid "A formula can't hold another formula."
+msgstr "公式中不能再包含公式。"
+
+#: src/model/labels.rs
+msgid "A formula needs at least one market."
+msgstr "公式至少需要一个市场。"
+
+#: src/model/labels.rs
+msgid "This formula is too long."
+msgstr "此公式过长。"
+
+#: src/model/labels.rs
+msgid "Check the formula at “{text}”."
+msgstr "请检查公式中“{text}”处。"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Formula"
+msgstr "公式"
+
+#: src/trading/paper/backend.rs
+msgid "Formulas have no tradable price, so paper trading skips them."
+msgstr "公式没有可交易的价格，模拟交易会跳过它们。"
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Not a formula yet"
+msgstr "公式尚不完整"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Spread"
+msgstr "价差"
+
+#: src/model/labels.rs
+msgid "The formula is not finished."
+msgstr "公式尚未写完。"
+
+#: src/model/labels.rs
+msgid "{prefix} isn't supported."
+msgstr "不支持 {prefix}。"
+
+#: src/model/labels.rs
+msgid "{venue} has no candles to calculate with."
+msgstr "{venue} 没有可用于计算的 K 线。"
+
+#: src/model/labels.rs
+msgid "An alert level must be above zero."
+msgstr "提醒价位必须大于零。"
+
+#: src/model/alert/draft/mod.rs
+msgid "A percentage alert needs a price above zero."
+msgstr "百分比提醒需要大于零的价格。"

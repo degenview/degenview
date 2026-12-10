@@ -1,11 +1,16 @@
-use super::appearance::{PRICE_SAMPLES, decimals_hint, price_axis, scale_hint, small_prices_hint};
+use super::appearance::{
+    PRICE_SAMPLES, decimals_hint, price_axis, scale_hint, small_prices_hint, time_axis,
+    time_format_hint,
+};
 use super::scripts::{RowEvent, action_for};
 use super::*;
 use crate::model::chart::price_format::MAX_DECIMALS;
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::pine::command::{NewScript, ScriptCommand};
 use crate::model::pine::script::{LocalScript, ScriptType};
-use crate::model::{IndicatorConfig, PriceFormat, SmallPrices};
+use crate::model::{
+    DateFormat, IndicatorConfig, MomentFormat, PriceFormat, SmallPrices, TimeFormat,
+};
 use crate::store::SharedStore;
 use crate::store::Store;
 use crate::ui::chart::card::ChartCard;
@@ -353,6 +358,67 @@ fn appearance_text(source: DataSource) -> String {
         output.textures_delta.clear();
     }
     text
+}
+
+#[test]
+fn the_time_format_hints_say_what_each_choice_does() {
+    let time_hints: Vec<&str> = TimeFormat::ALL.into_iter().map(time_format_hint).collect();
+    for (index, hint) in time_hints.iter().enumerate() {
+        assert!(!hint.is_empty());
+        assert!(time_hints.iter().skip(index + 1).all(|other| other != hint));
+    }
+}
+
+/// Everything the Time axis section writes for `format`, and what it asked to change.
+fn time_axis_text(format: MomentFormat) -> (String, Option<MomentFormat>) {
+    let ctx = egui::Context::default();
+    let mut text = String::new();
+    let mut picked = None;
+    for _ in 0..2 {
+        text.clear();
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            picked = time_axis(ui, format);
+        });
+        for clipped in &output.shapes {
+            shape_text(&clipped.shape, &mut text);
+        }
+        output.textures_delta.clear();
+    }
+    (text, picked)
+}
+
+#[test]
+fn the_time_axis_section_names_its_choices_and_shows_the_example() {
+    let (text, picked) = time_axis_text(MomentFormat::DEFAULT);
+    for words in [
+        "Time axis",
+        "Day of week on labels",
+        "Date format",
+        "Time format",
+        time_format_hint(TimeFormat::Hour24),
+        TimeFormat::Hour24.label(),
+        "22:13",
+        "Fri 04 Dec '26",
+    ] {
+        assert!(text.contains(words), "{words}: {text}");
+    }
+    assert_eq!(picked, None, "drawing the section picks nothing");
+}
+
+#[test]
+fn the_time_axis_example_follows_the_date_and_the_weekday() {
+    let slashes = MomentFormat {
+        date: Some(DateFormat::YearMonthDaySlash),
+        ..MomentFormat::DEFAULT
+    };
+    let (with_weekday, _) = time_axis_text(slashes);
+    assert!(with_weekday.contains("Fri 2026/12/04"), "{with_weekday}");
+    let (without, _) = time_axis_text(MomentFormat {
+        weekday: false,
+        ..slashes
+    });
+    assert!(without.contains("2026/12/04"), "{without}");
+    assert!(!without.contains("Fri 2026/12/04"), "{without}");
 }
 
 #[test]
@@ -717,4 +783,83 @@ fn escape_in_a_number_field_leaves_the_field_before_the_sheet() {
     });
     frame(vec![key(egui::Key::Enter, egui::Modifiers::NONE)]);
     assert_eq!(frame(Vec::new()).1, 33, "Return keeps it");
+}
+
+/// A switch that needs another sits inside that one's card, its words under the words above, not
+/// in a narrower card of its own. `DEGENVIEW_GALLERY_DIR=<dir>` writes the picture.
+#[test]
+fn a_nested_status_line_switch_shares_its_parents_card_and_left_edge() {
+    use crate::ui::render_tests::Screen;
+
+    let mut screen = Screen::new(egui::vec2(620.0, 460.0));
+    let mut card = ChartCard::default();
+    let mut last = None;
+    for _ in 0..4 {
+        last = Some(screen.run(Vec::new(), |ui| super::status_line::page(ui, &mut card)));
+    }
+    let last = last.expect("a frame");
+    let left = |words: &str| {
+        last.shapes
+            .iter()
+            .find_map(|clipped| match &clipped.shape {
+                egui::Shape::Text(text) if text.galley.text() == words => Some(text.pos.x),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("{words} is not drawn"))
+    };
+    assert_eq!(left("Indicator inputs"), left("Indicator titles"));
+    assert_eq!(left("Indicator values"), left("Indicator titles"));
+    screen.save("status-line-page", last);
+}
+
+/// The switches of the Status line page work wherever they sit: the nested one toggles while
+/// the one above it is on, and is dead while it is off.
+#[test]
+fn the_nested_status_line_switch_answers_only_while_titles_are_on() {
+    use crate::model::chart::canvas::StatusItem;
+    use crate::ui::render_tests::Screen;
+
+    let mut screen = Screen::new(egui::vec2(620.0, 460.0));
+    let mut card = ChartCard::default();
+    let mut frame =
+        |card: &mut ChartCard, events| screen.run(events, |ui| super::status_line::page(ui, card));
+    frame(&mut card, Vec::new());
+    let output = frame(&mut card, Vec::new());
+    // The switches' tracks, top to bottom: each is painted as several rects in one place.
+    let mut switches: Vec<egui::Pos2> = output
+        .shapes
+        .iter()
+        .filter_map(|clipped| match &clipped.shape {
+            egui::Shape::Rect(rect) if rect.rect.size() == egui::vec2(36.0, 20.0) => {
+                Some(rect.rect.center())
+            }
+            _ => None,
+        })
+        .collect();
+    switches.dedup();
+    assert_eq!(switches.len(), 5);
+    let mut click = |card: &mut ChartCard, pos| {
+        let button = |pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        frame(card, vec![egui::Event::PointerMoved(pos)]);
+        frame(card, vec![button(true)]);
+        frame(card, vec![button(false)]);
+    };
+    let shows = |card: &ChartCard, item| card.appearance().canvas.shows(item);
+    let (titles, inputs) = (switches[2], switches[3]);
+
+    click(&mut card, inputs);
+    assert!(!shows(&card, StatusItem::Inputs));
+    assert!(shows(&card, StatusItem::Titles));
+    click(&mut card, inputs);
+    assert!(shows(&card, StatusItem::Inputs));
+
+    click(&mut card, titles);
+    assert!(!shows(&card, StatusItem::Titles));
+    click(&mut card, inputs);
+    assert!(shows(&card, StatusItem::Inputs));
 }

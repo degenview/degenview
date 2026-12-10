@@ -50,6 +50,7 @@ use crate::model::{
     PriceFormat, Tool,
 };
 use crate::ui::chart::card::PriceScale;
+use crate::ui::kit::click;
 use degenview_market_core::{Kline, Timeframe};
 use edit::{BoxHandle, Part};
 use eframe::egui::{self, Color32, CursorIcon, Painter, PointerButton, Pos2, Rect, Response};
@@ -119,6 +120,8 @@ pub struct DrawingFrame<'a> {
     /// The held tool is to be put down, back to the crosshair: a drawing was committed with
     /// `keep_drawing` off, or the chart was right-clicked.
     pub put_down: bool,
+    /// A middle click was the drawings': one was under it, so nothing beneath answers it.
+    pub middle_claimed: bool,
     /// The user asked to edit this drawing's properties (double-click or Enter).
     pub open_properties: Option<u64>,
     /// A style was copied from a drawing (menu).
@@ -206,6 +209,7 @@ impl<'a> DrawingFrame<'a> {
             select: None,
             escape_consumed: false,
             put_down: false,
+            middle_claimed: false,
             open_properties: None,
             style_copied: None,
             copy_requested: false,
@@ -823,8 +827,20 @@ impl DrawingLayer {
         proj: &Projection,
         handles: bool,
     ) -> Option<Hit> {
-        if handles
-            && let [selected] = frame.selected[..]
+        handles
+            .then(|| self.selected_handle(frame, pointer, proj))
+            .flatten()
+            .or_else(|| self.topmost(frame, pointer, proj, true))
+    }
+
+    /// The handle or table border of the one selected drawing under `pointer`.
+    fn selected_handle(
+        &mut self,
+        frame: &DrawingFrame,
+        pointer: Pos2,
+        proj: &Projection,
+    ) -> Option<Hit> {
+        if let [selected] = frame.selected[..]
             && let Some(drawing) = frame.drawings.iter().find(|d| d.id() == selected)
             && frame.shows(drawing)
             && !drawing.locked()
@@ -839,6 +855,19 @@ impl DrawingLayer {
                 locked: false,
             });
         }
+        None
+    }
+
+    /// The topmost drawing whose body is under `pointer`. With `fills` off the inside of a filled
+    /// shape does not count, only its lines and the surfaces that are the drawing itself (a text
+    /// box, a table, a measurer).
+    fn topmost(
+        &mut self,
+        frame: &DrawingFrame,
+        pointer: Pos2,
+        proj: &Projection,
+        fills: bool,
+    ) -> Option<Hit> {
         for drawing in frame.drawings.iter().rev() {
             if !frame.shows(drawing) {
                 continue;
@@ -858,7 +887,7 @@ impl DrawingLayer {
                         .flatten();
                     end.or_else(|| {
                         screen
-                            .hits_body(pointer, tolerance, style.fill.enabled, open)
+                            .hits_body(pointer, tolerance, fills && style.fill.enabled, open)
                             .then_some(Part::Body)
                     })
                 }
@@ -913,6 +942,13 @@ impl DrawingLayer {
             || (!focused && self.is_measuring())
         {
             self.measure = None;
+        }
+        if !frame.is_inert()
+            && response.middle_clicked()
+            && let Some(point) = click::position(ui, response, PointerButton::Middle)
+                .filter(|point| plot.contains(*point))
+        {
+            self.middle_click(point, frame, proj);
         }
         if frame.erases() {
             self.update_eraser(ui, response, proj, frame, pointer, unseen);
@@ -971,8 +1007,7 @@ impl DrawingLayer {
             self.finish_drag(at, held, frame, proj);
         }
         if response.clicked()
-            && let Some(point) = response
-                .interact_pointer_pos()
+            && let Some(point) = click::position(ui, response, primary)
                 .or(pointer)
                 .filter(|point| plot.contains(*point))
         {
@@ -984,8 +1019,7 @@ impl DrawingLayer {
             }
         }
         if frame.is_menu_click(response)
-            && let Some(point) = response
-                .interact_pointer_pos()
+            && let Some(point) = click::position(ui, response, PointerButton::Secondary)
                 .or(pointer)
                 .filter(|point| plot.contains(*point))
         {
@@ -1497,6 +1531,29 @@ impl DrawingLayer {
 
     fn secondary_click(&mut self, point: Pos2, frame: &mut DrawingFrame, proj: &Projection) {
         self.open_menu(point, frame, proj);
+    }
+
+    /// Removes the drawing under the pointer, or the whole selection when it is part of it, as
+    /// TradingView does, whatever tool is held. A locked drawing and the inside of a filled shape
+    /// are not targets. Not while a drag or an Eraser sweep holds the drawings.
+    fn middle_click(&mut self, point: Pos2, frame: &mut DrawingFrame, proj: &Projection) {
+        if self.sweep.is_some() || matches!(self.gesture, Some(Gesture::Edit(_))) {
+            frame.middle_claimed = true;
+            return;
+        }
+        let hit = self
+            .selected_handle(frame, point, proj)
+            .or_else(|| self.topmost(frame, point, proj, false));
+        frame.middle_claimed = hit.is_some();
+        let Some(hit) = hit.filter(|hit| !hit.locked) else {
+            return;
+        };
+        let ids = if frame.is_selected(hit.id) {
+            frame.selected.clone()
+        } else {
+            vec![hit.id]
+        };
+        frame.remove(&ids);
     }
 
     /// The held tool is being put down (a right-click on the plot or a script pane): an open
