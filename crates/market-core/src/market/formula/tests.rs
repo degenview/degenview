@@ -753,3 +753,29 @@ fn a_pair_written_joined_is_spelled_as_its_venue_writes_it() {
         ["BTC-USD", "BTCUSDT"]
     );
 }
+
+/// A venue that writes a separator inside its pairs does not take any word after one: what
+/// follows a whole pair, a number or another market is arithmetic.
+#[test]
+fn arithmetic_after_a_pair_venue_symbol_is_not_part_of_its_name() {
+    for (text, symbols) in [
+        ("COINBASE:BTCUSD-1", &["BTC-USD"][..]),
+        ("coinbase:btcusd-1", &["BTC-USD"]),
+        ("COINBASE:BTC-1", &["BTC-USD"]),
+        ("KRAKEN:XBTUSD/2", &["BTC/USD"]),
+        ("KRAKEN:XBTUSD/ETHUSDT", &["BTC/USD", "ETHUSDT"]),
+        ("OKX:BTCUSDT-ETHUSDT", &["BTC-USDT", "ETHUSDT"]),
+        ("KUCOIN:ETH-100", &["ETH-USDT"]),
+        ("BITVAVO:BTCEUR-AAPL", &["BTC-EUR", "AAPL"]),
+        // Money, and a coin after what is no pair yet, are still the quote.
+        ("COINBASE:ETH-BTC*2", &["ETH-BTC"]),
+        ("COINBASE:CBETH-ETH*2", &["CBETH-ETH"]),
+        ("COINBASE:CBETH-USD-1", &["CBETH-USD"]),
+    ] {
+        assert_eq!(legs_of(text), symbols, "{text}");
+    }
+    assert_eq!(
+        canonical("(COINBASE:BTCUSD-1)*100"),
+        "(COINBASE:BTC-USD-1)*100"
+    );
+}

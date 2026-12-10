@@ -524,18 +524,21 @@ fn price_line(
         );
         price_width = badge.right() - at.x;
     }
-    if let Some(percent) = shown.change_percent {
-        let color = change_color(percent);
-        let room = (width - price_width - 12.0).max(40.0);
-        let moved = shown
-            .change
-            .map(|change| market_change_text(source, &instrument(result).symbol, change));
-        let text = change_text(moved, &signed_percent(percent), |text| {
-            kit::digits(ui, text, 15.0, MEDIUM, color, f32::INFINITY)
-                .size()
-                .x
-                <= room
-        });
+    // A formula that crossed zero has a move and no percentage.
+    let direction = shown.change_percent.or(shown.change);
+    let color = change_color(direction.unwrap_or_default());
+    let room = (width - price_width - 12.0).max(40.0);
+    let moved = shown
+        .change
+        .map(|change| market_change_text(source, &instrument(result).symbol, change));
+    let percent = shown.change_percent.map(signed_percent);
+    let text = change_text(moved, percent, |text| {
+        kit::digits(ui, text, 15.0, MEDIUM, color, f32::INFINITY)
+            .size()
+            .x
+            <= room
+    });
+    if let Some(text) = text {
         let galley = kit::digits(ui, &text, 15.0, MEDIUM, color, room);
         let baseline = at.y + height - galley.size().y - 5.0;
         ui.painter()
@@ -659,12 +662,18 @@ fn change_color(change: f64) -> Color32 {
 }
 
 /// What is written beside the price: the amount and the percent, or the percent alone when
-/// `fits` says both are too wide. The percent is what is read, so it is never the part cut.
-fn change_text(amount: Option<String>, percent: &str, fits: impl Fn(&str) -> bool) -> String {
-    amount
-        .map(|amount| format!("{amount} ({percent})"))
-        .filter(|both| fits(both))
-        .unwrap_or_else(|| percent.to_owned())
+/// `fits` says both are too wide. The percent is what is read, so it is never the part cut. A
+/// move with no percent is written as its amount.
+fn change_text(
+    amount: Option<String>,
+    percent: Option<String>,
+    fits: impl Fn(&str) -> bool,
+) -> Option<String> {
+    let Some(percent) = percent else {
+        return amount;
+    };
+    let both = amount.map(|amount| format!("{amount} ({percent})"));
+    Some(both.filter(|both| fits(both)).unwrap_or(percent))
 }
 
 fn signed_percent(percent: f64) -> String {
@@ -765,15 +774,22 @@ mod tests {
     #[test]
     fn the_percent_is_kept_when_the_amount_does_not_fit() {
         let amount = || Some("+0.00059".to_owned());
+        let percent = || Some("+0.38%".to_owned());
+        let written = |amount, percent, fits: fn(&str) -> bool| change_text(amount, percent, fits);
         assert_eq!(
-            change_text(amount(), "+0.38%", |_| true),
-            "+0.00059 (+0.38%)"
+            written(amount(), percent(), |_| true).as_deref(),
+            Some("+0.00059 (+0.38%)")
         );
         assert_eq!(
-            change_text(amount(), "+0.38%", |text| text.len() <= 8),
-            "+0.38%"
+            written(amount(), percent(), |text| text.len() <= 8).as_deref(),
+            Some("+0.38%")
         );
-        assert_eq!(change_text(None, "+0.38%", |_| true), "+0.38%");
+        assert_eq!(
+            written(None, percent(), |_| true).as_deref(),
+            Some("+0.38%")
+        );
+        assert_eq!(written(amount(), None, |_| true), amount());
+        assert_eq!(written(None, None, |_| true), None);
     }
 
     #[test]

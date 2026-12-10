@@ -208,11 +208,11 @@ impl WatchlistQuote {
                 // Percentage points of probability.
                 percent = Some(delta * 100.0);
             } else {
-                // A move is a share of its reference only where the reference is above zero.
+                // Elsewhere a reference at or below zero is a bad price, and gives no move.
                 if previous > 0.0 || source.takes_values_below_zero() {
                     change = Some(quote.price - previous);
                 }
-                if previous > 0.0 {
+                if source.move_has_share(previous, quote.price) {
                     percent = Some((quote.price / previous - 1.0) * 100.0);
                 }
             }
@@ -806,6 +806,17 @@ mod tests {
         assert_eq!(formula.change_percent, None);
         // Elsewhere a reference below zero is a bad price.
         assert_eq!(row(DataSource::Binance).change, None);
+    }
+
+    /// From above zero to below it, or down to zero, the move is no share of where it began.
+    #[test]
+    fn a_formula_that_crossed_zero_has_a_move_and_no_percentage() {
+        for (now, before) in [(-34.0, 6.0), (0.0, 6.0), (6.0, -34.0)] {
+            let quote = source_quote(now, Some(before));
+            let row = WatchlistQuote::from_source(("X", DataSource::Formula), &quote, 0);
+            assert_eq!(row.change, Some(now - before), "{before} to {now}");
+            assert_eq!(row.change_percent, None, "{before} to {now}");
+        }
     }
 
     #[test]
