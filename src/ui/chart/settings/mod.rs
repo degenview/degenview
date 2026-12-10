@@ -85,7 +85,7 @@ impl Tab {
                 Self::Appearance,
                 Self::Canvas,
             ]
-        } else if source.is_stock(symbol) {
+        } else if source.is_us_stock(symbol) {
             &Self::ALL
         } else {
             &[
@@ -176,6 +176,8 @@ pub enum ChartSettingsAction {
     SetScaleMode(PriceScaleMode),
     /// Turn the price scale over, or back.
     SetScaleInverted(bool),
+    /// Write every chart's dates and times this way.
+    SetMomentFormat(crate::model::MomentFormat),
     /// Change a compared market.
     Overlay(crate::model::overlay::OverlayCommand),
     /// Pick another market to compare, in the symbol picker.

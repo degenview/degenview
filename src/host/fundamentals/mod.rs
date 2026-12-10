@@ -91,13 +91,13 @@ impl FundamentalsHost {
     }
 }
 
-/// The security behind a market, if it is one: only the stock sources' markets are securities.
-/// Named as the exchanges and SEC EDGAR name it, so Yahoo's `BRK-B` and Alpaca's `BRK.B` are one
-/// security with one cache entry.
+/// The security behind a market, if it is one: only the US stocks of the stock sources are
+/// securities (the data is SEC's and Alpaca's). Named as the exchanges and SEC EDGAR name it, so
+/// Yahoo's `BRK-B` and Alpaca's `BRK.B` are one security with one cache entry.
 pub fn security(instrument: &InstrumentId) -> Option<Symbol> {
     instrument
         .source
-        .is_stock(&instrument.symbol)
+        .is_us_stock(&instrument.symbol)
         .then(|| Symbol::new(&exchange_ticker(instrument.source, &instrument.symbol)))
         .flatten()
 }
@@ -113,6 +113,9 @@ mod tests {
         assert_eq!(security(&stock).expect("security").as_str(), "BRK.B");
         let crypto = InstrumentId::new(DataSource::Binance, "BTCUSDT");
         assert_eq!(security(&crypto), None);
+        // A fund on a European exchange has no SEC or Alpaca data behind it.
+        let european = InstrumentId::new(DataSource::Yahoo, "DCAM.PA");
+        assert_eq!(security(&european), None);
     }
 
     #[test]

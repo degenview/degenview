@@ -298,6 +298,12 @@ msgid "A copy kept in the drawing: later changes to the chart do not move it."
 msgstr "ड्रॉइंग में रखी गई एक कॉपी: चार्ट में बाद के बदलावों से यह नहीं बदलती।"
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid ""
+"A day is a UTC date: this exchange trades from 09:00 to 17:30 in Central "
+"European time."
+msgstr "एक दिन एक UTC तारीख है: यह एक्सचेंज मध्य यूरोपीय समय में 09:00 से 17:30 तक कारोबार करता है।"
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid "A day is a UTC date: this market trades round the clock."
 msgstr "एक दिन यानी एक UTC तारीख: इस मार्केट में चौबीसों घंटे ट्रेडिंग होती है।"
 
@@ -12519,6 +12525,62 @@ msgstr "कीमत अलर्ट डिलीवरी"
 msgid "Price axis"
 msgstr "कीमत अक्ष"
 
+#: src/ui/chart/settings/appearance.rs
+msgid "Day of week on labels"
+msgstr "लेबल पर सप्ताह का दिन"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Writes the day of the week before the date."
+msgstr "तिथि से पहले सप्ताह का दिन लिखता है।"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "The order and the separators of a date."
+msgstr "तिथि का क्रम और विभाजक।"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Time axis"
+msgstr "समय अक्ष"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Date format"
+msgstr "तिथि प्रारूप"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "How every chart writes dates and times, on the crosshair, the time tags and the time axis."
+msgstr "सभी चार्ट क्रॉसहेयर, समय टैग और समय अक्ष पर तिथि और समय कैसे लिखते हैं।"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "The same date and time, written the way the charts will show them."
+msgstr "वही तिथि और समय, जैसे चार्ट उन्हें दिखाएँगे।"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Time format"
+msgstr "समय प्रारूप"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Hours from 00 to 23."
+msgstr "घंटे 00 से 23 तक।"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Hours from 1 to 12, with AM or PM."
+msgstr "घंटे 1 से 12 तक, पूर्वाह्न या अपराह्न के साथ।"
+
+#: src/model/chart/time_format.rs
+msgid "24-hour"
+msgstr "24 घंटे"
+
+#: src/model/chart/time_format.rs
+msgid "12-hour"
+msgstr "12 घंटे"
+
+#: src/model/chart/time_format.rs
+msgid "{clock} AM"
+msgstr "पूर्वाह्न {clock}"
+
+#: src/model/chart/time_format.rs
+msgid "{clock} PM"
+msgstr "अपराह्न {clock}"
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Price change"
 msgstr "कीमत में बदलाव"
@@ -18300,6 +18362,10 @@ msgid "US stocks and ETFs"
 msgstr "अमेरिकी स्टॉक और ETF"
 
 #: src/model/session_stats/mod.rs
+msgid "Exchange days"
+msgstr "एक्सचेंज के दिन"
+
+#: src/model/session_stats/mod.rs
 msgid "UTC days"
 msgstr "UTC दिन"
 
@@ -22725,11 +22791,6 @@ msgstr "अंत"
 msgctxt "readout label"
 msgid "Vol"
 msgstr "वॉल्यूम"
-
-#: src/ui/chart/card/crosshair.rs
-msgctxt "readout label"
-msgid "to"
-msgstr "अंत"
 
 #: src/ui/chart/card/crosshair.rs
 msgctxt "readout label: close"

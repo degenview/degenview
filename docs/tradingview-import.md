@@ -245,9 +245,8 @@ those it limits to other intervals than the chart's.
 
 ## Not built
 
-- Stocks on non-US exchanges (`XETR:SAP`, `LSE:VOD`) are not matched to Yahoo's suffixed tickers
-  (`SAP.DE`, `VOD.L`): the Yahoo venue keeps only US stocks and ETFs (`wire::is_us_stock`; other
-  currencies and trading grids are dropped), so such a ticker would never be listed.
+- Shares and ETFs on non-US exchanges are not matched by this importer to Yahoo's suffixed tickers
+  (`SAP.DE`, `VOD.L`): the importer does not resolve those exchange prefixes to Yahoo ticker suffixes, so such a ticker would never be listed.
 
 ## Layering
 

@@ -1,11 +1,16 @@
-use super::appearance::{PRICE_SAMPLES, decimals_hint, price_axis, scale_hint, small_prices_hint};
+use super::appearance::{
+    PRICE_SAMPLES, decimals_hint, price_axis, scale_hint, small_prices_hint, time_axis,
+    time_format_hint,
+};
 use super::scripts::{RowEvent, action_for};
 use super::*;
 use crate::model::chart::price_format::MAX_DECIMALS;
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::pine::command::{NewScript, ScriptCommand};
 use crate::model::pine::script::{LocalScript, ScriptType};
-use crate::model::{IndicatorConfig, PriceFormat, SmallPrices};
+use crate::model::{
+    DateFormat, IndicatorConfig, MomentFormat, PriceFormat, SmallPrices, TimeFormat,
+};
 use crate::store::SharedStore;
 use crate::store::Store;
 use crate::ui::chart::card::ChartCard;
@@ -353,6 +358,67 @@ fn appearance_text(source: DataSource) -> String {
         output.textures_delta.clear();
     }
     text
+}
+
+#[test]
+fn the_time_format_hints_say_what_each_choice_does() {
+    let time_hints: Vec<&str> = TimeFormat::ALL.into_iter().map(time_format_hint).collect();
+    for (index, hint) in time_hints.iter().enumerate() {
+        assert!(!hint.is_empty());
+        assert!(time_hints.iter().skip(index + 1).all(|other| other != hint));
+    }
+}
+
+/// Everything the Time axis section writes for `format`, and what it asked to change.
+fn time_axis_text(format: MomentFormat) -> (String, Option<MomentFormat>) {
+    let ctx = egui::Context::default();
+    let mut text = String::new();
+    let mut picked = None;
+    for _ in 0..2 {
+        text.clear();
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            picked = time_axis(ui, format);
+        });
+        for clipped in &output.shapes {
+            shape_text(&clipped.shape, &mut text);
+        }
+        output.textures_delta.clear();
+    }
+    (text, picked)
+}
+
+#[test]
+fn the_time_axis_section_names_its_choices_and_shows_the_example() {
+    let (text, picked) = time_axis_text(MomentFormat::DEFAULT);
+    for words in [
+        "Time axis",
+        "Day of week on labels",
+        "Date format",
+        "Time format",
+        time_format_hint(TimeFormat::Hour24),
+        TimeFormat::Hour24.label(),
+        "22:13",
+        "Fri 04 Dec '26",
+    ] {
+        assert!(text.contains(words), "{words}: {text}");
+    }
+    assert_eq!(picked, None, "drawing the section picks nothing");
+}
+
+#[test]
+fn the_time_axis_example_follows_the_date_and_the_weekday() {
+    let slashes = MomentFormat {
+        date: Some(DateFormat::YearMonthDaySlash),
+        ..MomentFormat::DEFAULT
+    };
+    let (with_weekday, _) = time_axis_text(slashes);
+    assert!(with_weekday.contains("Fri 2026/12/04"), "{with_weekday}");
+    let (without, _) = time_axis_text(MomentFormat {
+        weekday: false,
+        ..slashes
+    });
+    assert!(without.contains("2026/12/04"), "{without}");
+    assert!(!without.contains("Fri 2026/12/04"), "{without}");
 }
 
 #[test]

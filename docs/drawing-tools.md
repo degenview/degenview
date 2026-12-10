@@ -254,6 +254,23 @@ the plot: it places no point. Measured on TradingView (web, signed in, 2026-12-0
 line half placed, both axes scale and the line stays half placed. **Different here:** there a drag
 of the plot also pans while it sets the second point; here the draft's drag does not pan.
 
+A middle click removes the drawing under the pointer, with any tool held and with the Eraser; on a
+drawing that is part of the selection it removes the whole selection, by the same rule as Delete
+(saved drawings come back with one undo step; a Ruler is a measurement and undo does not bring it
+back; locked ones are asked about). A locked drawing is not a target, and neither is the
+inside of a filled shape: only its lines, handles and the surfaces that are the drawing itself (text
+boxes, tables, measurers). Under Demonstration nothing is removed. Read from TradingView's code and
+probed on its web chart (2026-12-09): the single, selected, locked and filled cases. **Different
+here:** there a selection holding a locked drawing is left whole, without a question.
+
+A middle click no drawing is under takes off the indicator under it, built-in or script, on the
+price chart or in its own pane (one undo step). `ui/chart/card/indicator_hit.rs` runs each
+indicator's own painter once more into a painter that shows nothing and tests the shapes: lines,
+marks, labels and plot columns are targets; backgrounds, fills, box and band interiors and tables
+are not. Where two meet the one painted on top goes, so a built-in wins over a script put behind the
+chart (`behind_chart = true`, or the user's visual order). **Different here:** TradingView's middle click also removes a compared market, which this
+one leaves.
+
 Selection hit-tests the real geometry: strokes, arrow glyphs, curves, and the interior of filled
 shapes. A selected drawing's handles win over everything beneath them. Shift-click builds a
 selection, which moves, locks, hides, duplicates and deletes together as one step.
@@ -369,10 +386,34 @@ asked for this; it was not observed on TradingView.
 The cursor menu on the strip's first tile has an Eraser that removes drawings by clicking or
 sweeping over them; see [Chart cursors](chart-cursors.md).
 
+## Shift on lines and channels
+
+Shift holds the second anchor of a trend line, ray, info line, extended line, trend angle, arrow,
+arrow marker and the three channels on a multiple of 45 degrees around the first (`snaps_angle`),
+while it is placed and while that end is dragged (`edit::shift_held`). Only the baseline is held:
+a channel's width point is free (`baseline` hands `held` the first anchor only while the second is
+placed). The held end goes through `keep_channel_width` like any other edit.
+
+Shift and a drag of a drawing's body hold it to the axis the pointer has travelled further
+along, taken afresh every frame (`edit::held_to_axis`). Shift may be down from the press: a
+selected drawing's end or body drags then (`begin_drag`), while a Shift-drag over a drawing
+outside the selection [measures](#measuring-with-shift) and moves nothing.
+
+Measured on TradingView (web, signed in, 2026-12-09, by pointer events with Shift): the trend
+line, info line, ray, extended line, trend angle and the parallel, flat and disjoint channels
+place their second point level under Shift and take it level when an end is dragged; a channel's
+third point is the same with and without Shift; the pitchfork, Schiff and inside pitchfork place
+their points the same with and without Shift; a body drag under Shift moves along the axis of the
+pointer's travel from the press, and one that swings past the diagonal changes axis; with
+Shift down at the press a selected drawing drags (an end level, the body along an axis), an
+unselected one neither drags nor is selected, and a Shift-click leaves a selected one selected.
+Run again in the desktop app with a real mouse and Shift key (2026-12-09): the level second
+point, the level end drag, the body axis and the unsnapped pitchfork matched. **Not measured:** Shift on a pitchfork's handles, a regression trend's ends, and arrow and arrow marker.
+
 ## Measuring with Shift
 
-With the cursor in hand (Cross, Dot or Arrow), **Shift and a drag** on empty plot, or **Shift+click,
-move and click**, shows the Ruler's box and readout without arming the Ruler
+With the cursor in hand (Cross, Dot or Arrow), **Shift and a drag** on empty plot or over a drawing
+that is not selected, or **Shift+click on empty plot, move and click**, shows the Ruler's box and readout without arming the Ruler
 (`ui/drawing/layer/measure.rs`). Its points land where the Ruler's would, magnet included: Shift is
 the gesture here and does not turn the magnet off.
 
@@ -401,8 +442,9 @@ Measured on TradingView (web, signed in, 2026-12-05): Shift+click starts it, the
 without Shift, the next click (Shift or not) sets the end, then a click removes it, a Shift+click
 starts the next, a drag pans and removes it, and Escape and a right-click remove it with no menu.
 **Different here:** press-drag-release with Shift finishes the measurement in one gesture; the
-TradingView article describes only the clicks. **Not verified on TradingView:** Shift on one of its
-drawings, and the other cursors.
+TradingView article describes only the clicks. In the TradingView desktop app (2026-12-09, real
+mouse) a Shift-drag over an unselected line starts the measurement. **Not verified on
+TradingView:** the other cursors.
 
 ## Styles, text, templates
 

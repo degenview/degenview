@@ -519,6 +519,12 @@ msgid "A copy kept in the drawing: later changes to the chart do not move it."
 msgstr "Eine in der Zeichnung gespeicherte Kopie: Spätere Änderungen am Chart verschieben sie nicht."
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid ""
+"A day is a UTC date: this exchange trades from 09:00 to 17:30 in Central "
+"European time."
+msgstr "Ein Tag ist ein UTC-Datum: Diese Börse handelt von 09:00 bis 17:30 Uhr mitteleuropäischer Zeit."
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid "A day is a UTC date: this market trades round the clock."
 msgstr "Ein Tag ist ein UTC-Datum: Dieser Markt handelt rund um die Uhr."
 
@@ -11663,6 +11669,62 @@ msgstr "Zustellung von Preisalarmen"
 msgid "Price axis"
 msgstr "Preisachse"
 
+#: src/ui/chart/settings/appearance.rs
+msgid "Day of week on labels"
+msgstr "Wochentag in Beschriftungen"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Writes the day of the week before the date."
+msgstr "Schreibt den Wochentag vor das Datum."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "The order and the separators of a date."
+msgstr "Die Reihenfolge und die Trennzeichen eines Datums."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Time axis"
+msgstr "Zeitachse"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Date format"
+msgstr "Datumsformat"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "How every chart writes dates and times, on the crosshair, the time tags and the time axis."
+msgstr "Wie alle Charts Datum und Uhrzeit schreiben: am Fadenkreuz, in den Zeitmarken und auf der Zeitachse."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "The same date and time, written the way the charts will show them."
+msgstr "Dasselbe Datum und dieselbe Uhrzeit, so wie die Charts sie anzeigen."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Time format"
+msgstr "Zeitformat"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Hours from 00 to 23."
+msgstr "Stunden von 00 bis 23."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Hours from 1 to 12, with AM or PM."
+msgstr "Stunden von 1 bis 12, mit vorm. oder nachm."
+
+#: src/model/chart/time_format.rs
+msgid "24-hour"
+msgstr "24 Stunden"
+
+#: src/model/chart/time_format.rs
+msgid "12-hour"
+msgstr "12 Stunden"
+
+#: src/model/chart/time_format.rs
+msgid "{clock} AM"
+msgstr "{clock} vorm."
+
+#: src/model/chart/time_format.rs
+msgid "{clock} PM"
+msgstr "{clock} nachm."
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Price change"
 msgstr "Preisänderung"
@@ -16996,6 +17058,10 @@ msgid "US stock symbol or company name (e.g. AAPL)"
 msgstr "US-Aktiensymbol oder Firmenname (z. B. AAPL)"
 
 #: src/model/session_stats/mod.rs
+msgid "Exchange days"
+msgstr "Börsentage"
+
+#: src/model/session_stats/mod.rs
 msgid "UTC days"
 msgstr "UTC-Tage"
 
@@ -21063,11 +21129,6 @@ msgstr "Bis"
 msgctxt "readout label"
 msgid "Vol"
 msgstr "Vol."
-
-#: src/ui/chart/card/crosshair.rs
-msgctxt "readout label"
-msgid "to"
-msgstr "bis"
 
 #: src/ui/chart/card/crosshair.rs
 msgctxt "readout label: close"

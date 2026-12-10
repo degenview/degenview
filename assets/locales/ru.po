@@ -558,6 +558,12 @@ msgid "A copy kept in the drawing: later changes to the chart do not move it."
 msgstr "Копия сохранена в рисунке: дальнейшие изменения графика не сдвинут её."
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid ""
+"A day is a UTC date: this exchange trades from 09:00 to 17:30 in Central "
+"European time."
+msgstr "День — это дата UTC: эта биржа торгует с 09:00 до 17:30 по центральноевропейскому времени."
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid "A day is a UTC date: this market trades round the clock."
 msgstr "День определяется по дате UTC: этот рынок торгуется круглосуточно."
 
@@ -12475,6 +12481,62 @@ msgstr "Доставка ценовых алертов"
 msgid "Price axis"
 msgstr "Шкала цен"
 
+#: src/ui/chart/settings/appearance.rs
+msgid "Day of week on labels"
+msgstr "День недели в подписях"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Writes the day of the week before the date."
+msgstr "Показывает день недели перед датой."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "The order and the separators of a date."
+msgstr "Порядок и разделители в дате."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Time axis"
+msgstr "Ось времени"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Date format"
+msgstr "Формат даты"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "How every chart writes dates and times, on the crosshair, the time tags and the time axis."
+msgstr "Как все графики пишут даты и время: на перекрестии, метках времени и оси времени."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "The same date and time, written the way the charts will show them."
+msgstr "Те же дата и время, записанные так, как их покажут графики."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Time format"
+msgstr "Формат времени"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Hours from 00 to 23."
+msgstr "Часы от 00 до 23."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Hours from 1 to 12, with AM or PM."
+msgstr "Часы от 1 до 12, с AM или PM."
+
+#: src/model/chart/time_format.rs
+msgid "24-hour"
+msgstr "24 часа"
+
+#: src/model/chart/time_format.rs
+msgid "12-hour"
+msgstr "12 часов"
+
+#: src/model/chart/time_format.rs
+msgid "{clock} AM"
+msgstr "{clock} AM"
+
+#: src/model/chart/time_format.rs
+msgid "{clock} PM"
+msgstr "{clock} PM"
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Price change"
 msgstr "Изменение цены"
@@ -18281,6 +18343,10 @@ msgid "US stock symbol or company name (e.g. AAPL)"
 msgstr "Тикер акции США или название компании (напр., AAPL)"
 
 #: src/model/session_stats/mod.rs
+msgid "Exchange days"
+msgstr "Биржевые дни"
+
+#: src/model/session_stats/mod.rs
 msgid "UTC days"
 msgstr "Дни UTC"
 
@@ -22697,11 +22763,6 @@ msgstr "До"
 msgctxt "readout label"
 msgid "Vol"
 msgstr "Объём"
-
-#: src/ui/chart/card/crosshair.rs
-msgctxt "readout label"
-msgid "to"
-msgstr "до"
 
 #: src/ui/chart/card/crosshair.rs
 msgctxt "readout label: close"

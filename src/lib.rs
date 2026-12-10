@@ -56,6 +56,10 @@ pub fn run_gui_with(
     model::timezone::set_active_timezone(
         degenview_market_core::lock::lock(&store).chart_timezone(),
     );
+    // Before the first chart draws: how every chart writes dates and times.
+    model::chart::moment_format::set_active(
+        degenview_market_core::lock::lock(&store).moment_format(),
+    );
     // Before the first watchlist price is shown: what a crypto or forex market's change is measured from.
     model::watchlist::daily_change::set_active(
         degenview_market_core::lock::lock(&store).daily_change(),

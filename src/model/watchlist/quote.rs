@@ -5,10 +5,12 @@ use crate::format::{COUNT_UNITS, in_currency};
 use crate::i18n::{tr, tr_c};
 use crate::model::PriceFormat;
 use degenview_market_core::DataSource;
+use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::crypto_cap;
 use degenview_market_core::market::quote::{ExtendedQuote, SourceQuote, VolumeKind};
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::market::session::forex;
+use degenview_market_core::market::yahoo_listing;
 
 /// Text for a value the provider did not supply.
 pub const MISSING: &str = "–";
@@ -363,7 +365,9 @@ pub fn evaluate_freshness(
         Some(_) => !source.trades_at(symbol, market_ms),
         None => kept && !forex::is_open(now_ms),
     };
-    if (grid.is_us_session() && !grid.is_open(market_ms)) || shut {
+    // A European ETF trades on its own exchange's hours.
+    let exchange_shut = grid == Grid::WeekdayUtc && !yahoo_listing::is_open(symbol, market_ms);
+    if (grid.is_us_session() && !grid.is_open(market_ms)) || shut || exchange_shut {
         return Freshness::MarketClosed;
     }
     Freshness::Live
@@ -929,6 +933,26 @@ mod tests {
                 evaluate_freshness((symbol, DataSource::Yahoo), at, at),
                 freshness,
                 "{symbol} at {at}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_european_etf_follows_its_exchange_hours_not_the_us_clock() {
+        // Wednesday 2 December 2026: 12:00 UTC is 07:00 in New York (shut) and 13:00 in Paris
+        // (open); 21:05 UTC is after both closes. Saturday 28 November 2026 trades nowhere.
+        let noon = 1_796_212_800_000;
+        let after_close = 1_796_245_500_000;
+        let saturday = 1_795_867_200_000;
+        for (at, freshness) in [
+            (noon, Freshness::Live),
+            (after_close, Freshness::MarketClosed),
+            (saturday, Freshness::MarketClosed),
+        ] {
+            assert_eq!(
+                evaluate_freshness(("DCAM.PA", DataSource::Yahoo), at, at),
+                freshness,
+                "{at}"
             );
         }
     }

@@ -58,6 +58,8 @@ pub enum Grid {
     /// Midnight UTC: seconds, minutes and hours restart there (see the module docs of `bucket`).
     #[default]
     Utc,
+    /// UTC-anchored candles for weekday-only markets without a modeled exchange session.
+    WeekdayUtc,
     /// The regular US equity session, [`session`]: intraday buckets anchor at its open and end at
     /// its close, and only candles inside it exist.
     UsEquities,
@@ -281,7 +283,7 @@ impl Grid {
     /// for a week).
     pub fn session_end_ms(self, timeframe: Timeframe, start_ms: i64) -> i64 {
         let next = self.next_bucket_start_ms(timeframe, start_ms);
-        if self == Self::Utc || timeframe.is_intraday() {
+        if matches!(self, Self::Utc | Self::WeekdayUtc) || timeframe.is_intraday() {
             return next;
         }
         let close = match self {
@@ -311,6 +313,11 @@ impl Grid {
     pub fn following_end_ms(self, timeframe: Timeframe, start_ms: i64) -> i64 {
         let mut next = self.next_bucket_start_ms(timeframe, start_ms);
         match self {
+            Self::WeekdayUtc => {
+                while !self.is_traded(timeframe, next) {
+                    next = self.next_bucket_start_ms(timeframe, next);
+                }
+            }
             _ if self.is_us_session() && !timeframe.is_intraday() => {
                 while !has_weekday(next, self.next_bucket_start_ms(timeframe, next)) {
                     next = self.next_bucket_start_ms(timeframe, next);
@@ -342,6 +349,10 @@ impl Grid {
     /// grid any candle opens in a trading day that closes on a weekday.
     pub fn is_traded(self, timeframe: Timeframe, t_ms: i64) -> bool {
         match self {
+            Self::WeekdayUtc if timeframe.is_intraday() => {
+                session::is_weekday(t_ms.div_euclid(DAY_MS))
+            }
+            Self::WeekdayUtc => has_weekday(t_ms, self.next_bucket_start_ms(timeframe, t_ms)),
             // An intraday candle also belongs to a session: a future's has not opened at 17:00 on
             // Sunday, an hour or three after the forex week has.
             Self::Forex | Self::Globex | Self::Grains => {
@@ -470,7 +481,7 @@ impl Grid {
             // Their evenings are already the next date in UTC, and a 24 hour day's night counts
             // for the date it leads into.
             Self::UsExtended | Self::Us24h | Self::Us23h => self.session_day(t_ms) * DAY_MS,
-            Self::Utc | Self::UsEquities | Self::CboeFull => t_ms,
+            Self::Utc | Self::WeekdayUtc | Self::UsEquities | Self::CboeFull => t_ms,
         }
     }
 

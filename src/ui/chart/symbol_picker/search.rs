@@ -182,7 +182,7 @@ impl Scope {
                 Self::Stocks => result.source.is_stock(&result.full_symbol) && !result.etf,
                 Self::Etfs => result.source.is_stock(&result.full_symbol) && result.etf,
                 // What the Options tab searches for is what a contract is on: a share or a fund.
-                Self::Options => result.source.is_stock(&result.full_symbol),
+                Self::Options => result.source.is_us_stock(&result.full_symbol),
                 Self::Forex => {
                     result.source.is_forex() || is_contract_of(result, ContractKind::Currency)
                 }

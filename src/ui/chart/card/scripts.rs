@@ -1,6 +1,7 @@
 //! The Pine scripts on a chart card: their instances and settings, the outputs the host's runs
 //! hand back, the pane buttons, and the own pane an `overlay=false` script draws in.
 
+use super::indicator_hit::{self, Meshes};
 use super::*;
 use crate::model::SmallPrices;
 use crate::model::chart::price_format::MAX_DECIMALS;
@@ -584,6 +585,7 @@ pub(super) fn draw_script_pane(
     style: &CanvasStyle,
     tick_xs: &[f32],
     pointer: Option<Pos2>,
+    removal_click: Option<Pos2>,
 ) -> DrawnPane {
     let plot = pane_plot(price_plot, pane);
     if plot.height() <= 1.0 {
@@ -648,7 +650,18 @@ pub(super) fn draw_script_pane(
         .and_then(|pointer| {
             chart_render::target_at(&layer.hover_targets(painter), pointer).cloned()
         });
-    DrawnPane { tooltip, tables }
+    let removal_hit = removal_click.is_some_and(|at| {
+        plot.contains(at)
+            && indicator_hit::covers(painter, at, Meshes::Targets, |painter| {
+                layer.draw_targets(painter);
+                layer.draw_trades_in_front(painter);
+            })
+    });
+    DrawnPane {
+        tooltip,
+        tables,
+        removal_hit,
+    }
 }
 
 /// What a script pane's drawing leaves for the parts painted over it.
@@ -658,4 +671,6 @@ pub(super) struct DrawnPane {
     pub tooltip: Option<HoverTarget>,
     /// Where the script's tables stand, for the pane's buttons to keep clear of.
     pub tables: Vec<Rect>,
+    /// This frame's removing click landed on the script.
+    pub removal_hit: bool,
 }

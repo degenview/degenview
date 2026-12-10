@@ -516,6 +516,12 @@ msgid "A copy kept in the drawing: later changes to the chart do not move it."
 msgstr "绘图内保存的一份副本：之后图表的变化不会影响它。"
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid ""
+"A day is a UTC date: this exchange trades from 09:00 to 17:30 in Central "
+"European time."
+msgstr "一天即一个 UTC 日期：该交易所在中欧时间 09:00 至 17:30 交易。"
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid "A day is a UTC date: this market trades round the clock."
 msgstr "一天按 UTC 日期计算：该市场全天候交易。"
 
@@ -11620,6 +11626,62 @@ msgstr "价格提醒送达方式"
 msgid "Price axis"
 msgstr "价格轴"
 
+#: src/ui/chart/settings/appearance.rs
+msgid "Day of week on labels"
+msgstr "标签显示星期"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Writes the day of the week before the date."
+msgstr "在日期前显示星期。"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "The order and the separators of a date."
+msgstr "日期的顺序和分隔符。"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Time axis"
+msgstr "时间轴"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Date format"
+msgstr "日期格式"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "How every chart writes dates and times, on the crosshair, the time tags and the time axis."
+msgstr "所有图表在十字光标、时间标签和时间轴上显示日期和时间的方式。"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "The same date and time, written the way the charts will show them."
+msgstr "同样的日期和时间，按图表呈现的方式书写。"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Time format"
+msgstr "时间格式"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Hours from 00 to 23."
+msgstr "小时从 00 到 23。"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Hours from 1 to 12, with AM or PM."
+msgstr "小时从 1 到 12，带上午或下午。"
+
+#: src/model/chart/time_format.rs
+msgid "24-hour"
+msgstr "24 小时"
+
+#: src/model/chart/time_format.rs
+msgid "12-hour"
+msgstr "12 小时"
+
+#: src/model/chart/time_format.rs
+msgid "{clock} AM"
+msgstr "上午{clock}"
+
+#: src/model/chart/time_format.rs
+msgid "{clock} PM"
+msgstr "下午{clock}"
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Price change"
 msgstr "价格变化"
@@ -16945,6 +17007,10 @@ msgid "US stock symbol or company name (e.g. AAPL)"
 msgstr "美股代码或公司名称（例如 AAPL）"
 
 #: src/model/session_stats/mod.rs
+msgid "Exchange days"
+msgstr "交易所交易日"
+
+#: src/model/session_stats/mod.rs
 msgid "UTC days"
 msgstr "UTC 日"
 
@@ -20888,11 +20954,6 @@ msgstr "至"
 msgctxt "readout label"
 msgid "Vol"
 msgstr "量"
-
-#: src/ui/chart/card/crosshair.rs
-msgctxt "readout label"
-msgid "to"
-msgstr "至"
 
 #: src/ui/chart/card/crosshair.rs
 msgctxt "readout label: close"
