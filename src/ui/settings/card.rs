@@ -4,7 +4,7 @@
 use crate::service::llm::report::ErrorReport;
 use crate::ui::icons::{self, Icon};
 use crate::ui::theme;
-use eframe::egui::{self, Align, CursorIcon, Layout, Sense, Ui, Vec2, vec2};
+use eframe::egui::{self, Align, CursorIcon, Layout, Role, Sense, Ui, Vec2, vec2};
 use std::borrow::Cow;
 use std::sync::Arc;
 
@@ -205,7 +205,8 @@ pub fn compact<R>(
                         Icon::InfoCircle,
                         theme::text_secondary(),
                     );
-                    for part in [label, crate::ui::accessibility::label(info, hint)] {
+                    let info = crate::ui::accessibility::label_as(info, Role::Label, hint);
+                    for part in [label, info] {
                         part.on_hover_text(hint).on_disabled_hover_text(hint);
                     }
                 }
@@ -245,6 +246,74 @@ pub fn switch_enabled(ui: &mut Ui, on: &mut bool, enabled: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A description is not written on a compact row, and shows over its icon, greyed out or not.
+    #[test]
+    fn a_compact_rows_description_shows_over_its_icon() {
+        const HINT: &str = "Bars in the average";
+        for enabled in [true, false] {
+            let ctx = egui::Context::default();
+            crate::ui::theme::install_offscreen(&ctx);
+            let mut icon = None;
+            let mut written = Vec::new();
+            for frame in 0..8 {
+                // Moved there once: a tooltip waits for the pointer to come to rest.
+                let events = icon
+                    .filter(|_| frame == 1)
+                    .map(egui::Event::PointerMoved)
+                    .into_iter()
+                    .collect();
+                let raw = egui::RawInput {
+                    time: Some(f64::from(frame)),
+                    events,
+                    ..Default::default()
+                };
+                let mut title = egui::Rect::NOTHING;
+                let mut output = ctx.run_ui(raw, |ui| {
+                    ui.add_enabled_ui(enabled, |ui| {
+                        let top = ui.cursor().min;
+                        compact(ui, "Length", Some(HINT), |_| {});
+                        title = egui::Rect::from_min_size(top, vec2(10.0, ui.min_rect().height()));
+                    });
+                });
+                output.textures_delta.clear();
+                written = output
+                    .shapes
+                    .iter()
+                    .filter_map(|clipped| match &clipped.shape {
+                        egui::Shape::Text(text) => Some((text.galley.text().to_owned(), text.pos)),
+                        _ => None,
+                    })
+                    .collect();
+                if icon.is_none() {
+                    let (_, at) = written
+                        .iter()
+                        .find(|(words, _)| words == "Length")
+                        .expect("the title");
+                    // The icon follows the title, on the row's middle line.
+                    let width = ctx.fonts_mut(|fonts| {
+                        fonts
+                            .layout_no_wrap(
+                                "Length".to_owned(),
+                                egui::FontId::proportional(12.0),
+                                egui::Color32::WHITE,
+                            )
+                            .size()
+                            .x
+                    });
+                    icon = Some(egui::pos2(
+                        at.x + width + INFO_GAP + INFO_SIZE / 2.0,
+                        title.center().y,
+                    ));
+                    assert!(!written.iter().any(|(words, _)| words == HINT));
+                }
+            }
+            assert!(
+                written.iter().any(|(words, _)| words == HINT),
+                "enabled {enabled}: {written:?}"
+            );
+        }
+    }
 
     #[test]
     fn a_card_runs_its_control_and_the_switch_toggles() {
