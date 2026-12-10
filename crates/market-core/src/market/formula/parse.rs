@@ -98,8 +98,7 @@ fn is_money(code: &str) -> bool {
 }
 
 fn is_symbol_char(c: char) -> bool {
-    // `&` is in Indian tickers (`M&M.NS`).
-    c.is_alphanumeric() || matches!(c, '.' | '_' | '!' | '=' | '@' | '$' | '&')
+    c.is_alphanumeric() || matches!(c, '.' | '_' | '!' | '=' | '@' | '$')
 }
 
 /// The length of the run of symbol characters that starts `text`. No symbol starts with a dot:
