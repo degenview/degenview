@@ -21,11 +21,17 @@ const DAY_MS: i64 = 86_400_000;
 /// An account's symbol.
 pub(super) type MarketKey = (u64, i64);
 
-/// The prices a day ago, each for the hour it was read for. `None` is an answer too: the market
-/// was shut then.
+/// The price at the open of `hour`; `None` is an answer too: the market was shut then.
+#[derive(Clone, Copy)]
+struct Reference {
+    hour: i64,
+    price: Option<f64>,
+}
+
+/// The prices a day ago, each for the hour it was read for.
 #[derive(Clone, Default)]
 pub(super) struct DayAgo {
-    references: Arc<Mutex<HashMap<MarketKey, (i64, Option<f64>)>>>,
+    references: Arc<Mutex<HashMap<MarketKey, Reference>>>,
     /// Set while a background refresh is pending or running, so rounds do not stack them.
     refreshing: Arc<AtomicBool>,
 }
@@ -35,8 +41,8 @@ impl DayAgo {
     pub fn current(&self, key: MarketKey, now: i64) -> Option<Option<f64>> {
         lock(&self.references)
             .get(&key)
-            .filter(|(hour, _)| *hour == day_ago_hour(now))
-            .map(|(_, price)| *price)
+            .filter(|reference| reference.hour == day_ago_hour(now))
+            .map(|reference| reference.price)
     }
 }
 
@@ -196,6 +202,6 @@ impl CTrader {
             return;
         };
         let price = bar.filter(|bar| bar.open_time == hour).map(|bar| bar.open);
-        lock(&self.day_ago.references).insert(key, (hour, price));
+        lock(&self.day_ago.references).insert(key, Reference { hour, price });
     }
 }
