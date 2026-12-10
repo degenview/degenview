@@ -11,8 +11,9 @@
 use super::PickMode;
 use super::lookup::Lookup;
 use crate::i18n::{tr, tr_c};
+use crate::service::discovery::by_name;
 use crate::service::discovery::coin_index::CoinIndex;
-use crate::service::discovery::names::{self, Listed};
+use crate::service::discovery::names::{self, Directory, Filed, Listed};
 use crate::service::discovery::rank;
 use crate::service::discovery::trend::Fetch;
 use crate::service::work_queue::{self, Pending};
@@ -480,6 +481,8 @@ pub struct SymbolSearch {
     edited: Option<Instant>,
     related: Related,
     backend: Backend,
+    /// What the markets are called, for the searches by name; `None` until the picker says.
+    directory: Option<Directory>,
 }
 
 impl Default for SymbolSearch {
@@ -506,6 +509,26 @@ impl SymbolSearch {
             edited: None,
             related: Related::new(backend),
             backend,
+            directory: None,
+        }
+    }
+
+    /// The names the picker describes markets with, which the searches find them by. When more
+    /// of them arrive, the sources whose markets they name are asked again.
+    pub fn describe_with(&mut self, directory: &Directory) {
+        let grown = self.directory.as_ref().is_some_and(|held| {
+            !Arc::ptr_eq(&held.coins, &directory.coins)
+                || !Arc::ptr_eq(&held.listed, &directory.listed)
+        });
+        if grown {
+            self.answers
+                .retain(|(_, source), _| Filed::of(*source).is_none());
+            self.pending
+                .retain(|(_, source), _| Filed::of(*source).is_none());
+            self.ask_now();
+        }
+        if grown || self.directory.is_none() {
+            self.directory = Some(directory.clone());
         }
     }
 
@@ -605,8 +628,14 @@ impl SymbolSearch {
             let source = *source;
             let search = self.backend.search;
             let query = slot.0.clone();
-            let job =
-                work_queue::start_search(source, Some(ctx.into()), move || search(source, &query));
+            let directory = self.directory.clone().unwrap_or_default();
+            let job = work_queue::start_search(source, Some(ctx.into()), move || {
+                let mut hits = search(source, &query)?;
+                by_name::add_named(&mut hits, source, &query, &directory, |ticker| {
+                    search(source, ticker).unwrap_or_default()
+                });
+                Ok(hits)
+            });
             self.pending.insert(slot, job);
         }
     }
@@ -819,6 +848,49 @@ mod tests {
         assert!(Scope::Forex.shows(&cfd) && Scope::Forex.shows(&pair));
         assert_eq!(us_indices().len(), 11);
         assert!(us_indices().iter().all(|hit| Scope::Indices.shows(hit)));
+    }
+
+    #[test]
+    fn names_arriving_after_a_search_are_searched_too() {
+        fn only_by_ticker(
+            source: DataSource,
+            query: &str,
+        ) -> Result<Vec<SearchResult>, ProviderError> {
+            Ok(if source == DataSource::Binance && query == "BTC" {
+                vec![SearchResult::new(source, "BTCUSDT", "BTCUSDT").pair("BTC", "USDT")]
+            } else {
+                Vec::new()
+            })
+        }
+        let backend = Backend {
+            search: only_by_ticker,
+            ..Backend::LIVE
+        };
+        let ctx = egui::Context::default();
+        let lookup = Lookup::of("bitcoin", Scope::All, Some(DataSource::Binance));
+        let mut search = SymbolSearch::new(backend);
+        let mut listed = |search: &mut SymbolSearch| {
+            let deadline = Instant::now() + Duration::from_secs(5);
+            loop {
+                let listing = search.listing(&ctx, &lookup, Scope::All);
+                if !listing.searching || Instant::now() > deadline {
+                    return listing
+                        .results
+                        .into_iter()
+                        .map(|hit| hit.symbol)
+                        .collect::<Vec<_>>();
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        };
+        search.describe_with(&Directory::default());
+        search.ask_now();
+        assert!(listed(&mut search).is_empty());
+        search.describe_with(&Directory {
+            coins: Arc::new(CoinIndex::of(&[("bitcoin", "btc", "Bitcoin")])),
+            ..Directory::default()
+        });
+        assert_eq!(listed(&mut search), ["BTCUSDT"]);
     }
 
     #[test]

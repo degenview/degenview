@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "The symbol search now finds markets by name as well as by symbol, such as gold, bitcoin or yen.",
+      "de": "Die Symbolsuche findet Märkte jetzt auch nach Namen, nicht nur nach Symbol, etwa gold, bitcoin oder yen.",
+      "es": "La búsqueda de símbolos ahora encuentra mercados también por nombre, como gold, bitcoin o yen.",
+      "hi": "सिंबल खोज अब सिंबल के साथ-साथ नाम से भी मार्केट ढूँढती है, जैसे gold, bitcoin या yen।",
+      "ru": "Поиск символов теперь находит инструменты не только по тикеру, но и по названию, например gold, bitcoin или yen.",
+      "zh": "代码搜索现在除了代码外还能按名称查找市场，例如 gold、bitcoin 或 yen。"
+    }
+  }
+]

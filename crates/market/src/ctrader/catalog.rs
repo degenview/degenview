@@ -37,7 +37,6 @@ impl SymbolEntry {
 impl ListedMarket for SymbolEntry {
     const SOURCE: DataSource = DataSource::CTrader;
     const HITS: usize = WIDE_HITS;
-    const FOUND_BY_NAME: bool = true;
 
     fn id(&self) -> &str {
         &self.name

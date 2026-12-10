@@ -8,6 +8,7 @@ use degenview_market_core::lock::lock;
 use degenview_market_core::market::asset_name::sanitize;
 use degenview_market_core::market::coin::Coin;
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -33,6 +34,8 @@ pub struct CoinInfo {
 #[derive(Clone, Default)]
 pub struct CoinIndex {
     by_symbol: HashMap<String, Arc<CoinInfo>>,
+    /// The tickers that have a name, biggest coin first.
+    ranked: Vec<(String, String)>,
     by_id: HashMap<String, Arc<CoinInfo>>,
 }
 
@@ -46,10 +49,14 @@ impl CoinIndex {
                 name: sanitize(&coin.name),
                 image: coin.image.clone(),
             });
-            index
-                .by_symbol
-                .entry(coin.symbol.to_lowercase())
-                .or_insert_with(|| Arc::clone(&info));
+            if let Entry::Vacant(entry) = index.by_symbol.entry(coin.symbol.to_lowercase()) {
+                entry.insert(Arc::clone(&info));
+                if let Some(name) = &info.name {
+                    index
+                        .ranked
+                        .push((coin.symbol.to_uppercase(), name.clone()));
+                }
+            }
             index.by_id.insert(coin.id.to_lowercase(), info);
         }
         index
@@ -58,6 +65,13 @@ impl CoinIndex {
     /// The biggest coin trading under `symbol`, whatever its case.
     pub fn by_symbol(&self, symbol: &str) -> Option<&CoinInfo> {
         self.by_symbol.get(&symbol.to_lowercase()).map(Arc::as_ref)
+    }
+
+    /// `(ticker, name)` of the ranking, biggest coin first.
+    pub fn ranked(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.ranked
+            .iter()
+            .map(|(ticker, name)| (ticker.as_str(), name.as_str()))
     }
 
     pub fn by_id(&self, id: &str) -> Option<&CoinInfo> {

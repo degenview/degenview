@@ -155,7 +155,6 @@ static LIST: LazyLock<Arc<Vec<Instrument>>> = LazyLock::new(|| {
 impl ListedMarket for Instrument {
     const SOURCE: DataSource = DataSource::Tiingo;
     const HITS: usize = WIDE_HITS;
-    const FOUND_BY_NAME: bool = true;
 
     fn id(&self) -> &str {
         self.id

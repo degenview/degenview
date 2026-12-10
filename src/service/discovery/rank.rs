@@ -23,11 +23,12 @@
 //! (the exchange's main dollar quote, then USD, USDT, USDC), then a pair before its perpetual, then
 //! the provider's own order.
 
+use crate::service::discovery::names::Filed;
 use degenview_market::venue::search::{Cut, Found, Order, SearchResult};
 use degenview_market_core::DataSource;
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::currency::{DOLLAR_QUOTES, dollar_rank, is_dollar_quote};
-use degenview_market_core::market::search_text::normalize;
+use degenview_market_core::market::search_text::{finds_entry, normalize};
 use degenview_market_core::market::well_known::COINS;
 
 /// What a venue found, in the order and as many as it says: its own order stands, or the hits are
@@ -287,17 +288,41 @@ fn tier(result: &SearchResult, needle: &str) -> u8 {
         .as_deref()
         .is_none_or(|quote| is_dollar_quote(quote) || is_home_quote(result.source, quote));
 
+    // What the market is called counts like what it is filed as. A token anyone may issue can be
+    // called anything, so its name never makes it the market that was asked for.
+    let name = result.names.base.as_deref();
+    let other_name = result
+        .names
+        .quote
+        .as_deref()
+        .filter(|_| Filed::of(result.source) == Some(Filed::Currencies));
+    // Three letters are a ticker being typed unless they are a word of the name: `eur` is not
+    // asking for "Europe 50", `oil` is asking for "Brent Crude Oil".
+    let named = |name: &str| {
+        finds_entry([], name, needle)
+            && (needle.chars().count() > 3
+                || name
+                    .split_whitespace()
+                    .any(|word| normalize(word) == needle))
+    };
+
     if pair == needle
         || ticker == needle
         || (base == needle && main)
         || is_index_ticker(result, needle)
+        || (main && !is_long_tail(result) && name.is_some_and(|name| normalize(name) == needle))
     {
         0
     } else if main && needle.starts_with(&base) && pair.starts_with(needle) {
         1
     } else if base == needle {
         2
-    } else if base.starts_with(needle) || pair.starts_with(needle) || company.starts_with(needle) {
+    } else if base.starts_with(needle)
+        || pair.starts_with(needle)
+        || company.starts_with(needle)
+        || name.is_some_and(named)
+        || other_name.is_some_and(named)
+    {
         3
     } else if pair.contains(needle) || ticker.contains(needle) || company.contains(needle) {
         4
@@ -331,6 +356,33 @@ mod tests {
             .iter()
             .map(|result| result.symbol.as_str())
             .collect()
+    }
+
+    #[test]
+    fn a_market_called_what_was_typed_leads_one_that_only_spells_like_it() {
+        let called = |base: &str, quote: &str, name: &str| {
+            let mut hit = binance(base, quote);
+            hit.names.base = Some(name.into());
+            hit
+        };
+        let ranked = |hits: Vec<SearchResult>, query: &str| {
+            let merged = merge_ranked(vec![hits], query);
+            merged.into_iter().map(|hit| hit.symbol).collect::<Vec<_>>()
+        };
+        let bitcoins = vec![
+            called("BITCOINX", "USDT", "Other"),
+            called("BCH", "USDT", "Bitcoin Cash"),
+            called("BTC", "USDT", "Bitcoin"),
+        ];
+        assert_eq!(
+            ranked(bitcoins, "bitcoin"),
+            ["BTCUSDT", "BITCOINXUSDT", "BCHUSDT"]
+        );
+        let oil = vec![
+            called("TOILET", "USDT", "Other"),
+            called("BCO", "USD", "Brent Crude Oil"),
+        ];
+        assert_eq!(ranked(oil, "oil"), ["BCOUSD", "TOILETUSDT"]);
     }
 
     #[test]

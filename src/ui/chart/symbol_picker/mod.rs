@@ -576,6 +576,7 @@ impl SymbolPicker {
         if !self.scope.searches() {
             return nothing(false);
         }
+        self.search.describe_with(&self.caches.names.directory);
         let listing = self.search.listing(ctx, &lookup, self.scope);
         if self.scope == Scope::Predictions {
             self.events.set(listing.results.iter());

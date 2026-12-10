@@ -28,10 +28,6 @@ pub(crate) trait ListedMarket {
     /// How many hits a search keeps once they are ranked.
     const HITS: usize = HITS;
 
-    /// Whether a query also finds a market by the name of its first side (`gold` for `XAUUSD`),
-    /// by [`finds_entry`]'s rule. For a venue whose ids say little of what they trade.
-    const FOUND_BY_NAME: bool = false;
-
     /// The market as the venue names it (`BTC-USDT`, `BTCUSDT`, `EUR_USD`): what a hit carries and
     /// what a query is matched against, whatever it separates its parts with.
     fn id(&self) -> &str;
@@ -51,7 +47,9 @@ pub(crate) trait ListedMarket {
     }
 }
 
-/// The hits for `query`, from the list `list` brings, of which the best `M::HITS` are kept.
+/// The hits for `query`, from the list `list` brings, of which the best `M::HITS` are kept. A
+/// market is found by its id, and by what the list calls the asset it trades (`gold` for
+/// `XAUUSD`), by [`finds_entry`]'s rule.
 /// `BTC-USDT`, `btc/usdt` and `BTCUSDT` are one query, and an empty one finds nothing without
 /// asking for the list. What the hits are ranked by is the query as the venue's list spells it
 /// (Kraken's `XBTUSD` is looked for as `BTCUSD`). A query that begins a listed name means what it
@@ -78,11 +76,10 @@ pub(crate) fn find<M: ListedMarket>(
         .iter()
         .filter(|market| {
             normalize(market.id()).contains(&needle)
-                || (M::FOUND_BY_NAME
-                    && market
-                        .names()
-                        .0
-                        .is_some_and(|name| finds_entry([], name, &needle)))
+                || market
+                    .names()
+                    .0
+                    .is_some_and(|name| finds_entry([], name, &needle))
         })
         .map(hit)
         .collect();

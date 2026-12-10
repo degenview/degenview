@@ -6,8 +6,9 @@ use super::coin_index::{self, CoinIndex};
 use degenview_market::venue::search::SearchResult;
 use degenview_market_core::DataSource;
 use degenview_market_core::market::asset_name::{
-    AssetNames, company_name, currency_name, sanitize,
+    AssetNames, CURRENCIES, company_name, currency_name, sanitize,
 };
+use degenview_market_core::market::search_text::finds_entry;
 use degenview_market_core::market::{contract, index, well_known};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -149,6 +150,69 @@ impl Directory {
             .and_then(|coin| coin.name.clone())
             .or_else(|| self.listed.get(&ticker.to_uppercase()).cloned())
             .or_else(|| currency_name(ticker).map(str::to_owned))
+    }
+}
+
+/// What kind of market a source files by ticker alone, whose names therefore come from the
+/// app's directories. `None` for a source whose own search answers to a name.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Filed {
+    /// An exchange's pairs, described by their coin.
+    Coins,
+    /// A forex source's pairs, described by both currencies.
+    Currencies,
+}
+
+impl Filed {
+    pub fn of(source: DataSource) -> Option<Self> {
+        match source {
+            DataSource::Binance
+            | DataSource::Coinbase
+            | DataSource::Okx
+            | DataSource::Kraken
+            | DataSource::Bybit
+            | DataSource::Bitget
+            | DataSource::KuCoin
+            | DataSource::Gate
+            | DataSource::Mexc
+            | DataSource::Bitvavo
+            | DataSource::Bitstamp
+            | DataSource::Hyperliquid => Some(Self::Coins),
+            DataSource::Oanda | DataSource::Tiingo | DataSource::CTrader | DataSource::Biquote => {
+                Some(Self::Currencies)
+            }
+            _ => None,
+        }
+    }
+}
+
+impl Directory {
+    /// The tickers of the coins and currencies `needle` (as `normalize` writes text) names, by
+    /// [`finds_entry`]'s rule: the biggest coins first, then what only a venue's list or the
+    /// currency table knows.
+    pub fn tickers_named(&self, filed: Filed, needle: &str) -> Vec<String> {
+        let found = |(_, name): &(&str, &str)| finds_entry([], name, needle);
+        let currencies = CURRENCIES.iter().copied();
+        let mut named: Vec<&str> = Vec::new();
+        if filed == Filed::Coins {
+            named.extend(self.coins.ranked().filter(found).map(|(ticker, _)| ticker));
+            let mut listed: Vec<&str> = self
+                .listed
+                .iter()
+                .map(|(ticker, name)| (ticker.as_str(), name.as_str()))
+                .filter(found)
+                .map(|(ticker, _)| ticker)
+                .collect();
+            listed.sort_unstable();
+            named.extend(listed);
+        }
+        named.extend(currencies.filter(found).map(|(ticker, _)| ticker));
+        let mut seen = std::collections::HashSet::new();
+        named
+            .into_iter()
+            .filter(|ticker| seen.insert(*ticker))
+            .map(str::to_owned)
+            .collect()
     }
 }
 

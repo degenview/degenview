@@ -70,7 +70,6 @@ impl ListedMarket for Instrument {
     /// Wide enough for the account's own list and every market it only quotes: the odd quotes must
     /// not cut the dollar markets off the end of a broad query.
     const HITS: usize = WIDE_HITS + QUOTED_MARKETS.len();
-    const FOUND_BY_NAME: bool = true;
 
     fn id(&self) -> &str {
         &self.name
