@@ -710,3 +710,35 @@ fn a_formula_claims_no_more_of_its_candles_than_its_legs_do() {
     assert!(formula.counts_down_bars_of(coins) && formula.bar_clock(coins).is_some());
     assert!(formula.bars_are_real_time(coins, hour, SessionMode::Regular));
 }
+
+#[test]
+fn a_pair_written_joined_is_spelled_as_its_venue_writes_it() {
+    for (text, symbol) in [
+        ("COINBASE:BTCUSD", "BTC-USD"),
+        ("OKX:ETHUSDT", "ETH-USDT"),
+        ("KRAKEN:XBTUSD", "BTC/USD"),
+        ("KUCOIN:SOLUSDT", "SOL-USDT"),
+        ("GATEIO:PEPEUSDT", "PEPE_USDT"),
+        ("BITVAVO:BTCEUR", "BTC-EUR"),
+        ("COINBASE:ETHBTC", "ETH-BTC"),
+        ("OANDA:EURUSD", "EUR_USD"),
+        ("OANDA:SPX500USD", "SPX500_USD"),
+        // Venues that join them too, and what is written apart already.
+        ("BINANCE:BTCUSDT", "BTCUSDT"),
+        ("BYBIT:BTCUSDT.P", "BTCUSDT.P"),
+        ("COINBASE:BTC-USD", "BTC-USD"),
+        ("OANDA:EUR_USD", "EUR_USD"),
+        // A token on its own, though it ends like a pair.
+        ("COINBASE:WBTC", "WBTC-USD"),
+        ("COINBASE:CBETH", "CBETH-USD"),
+        ("COINBASE:PYUSD", "PYUSD-USD"),
+        ("KUCOIN:STETH", "STETH-USDT"),
+    ] {
+        assert_eq!(legs_of(&format!("{text}*2")), [symbol], "{text}");
+    }
+    // Coinbase's premium over Binance, as it is typed there.
+    assert_eq!(
+        legs_of("COINBASE:BTCUSD/BINANCE:BTCUSDT"),
+        ["BTC-USD", "BTCUSDT"]
+    );
+}

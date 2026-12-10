@@ -804,7 +804,7 @@ fn charts_on_different_timeframes_hold_their_own_candles_of_a_market() {
 fn a_formula_is_asked_as_often_as_its_markets_can_be() {
     let formula = DataSource::Formula;
     let plain = "BINANCE:ETHUSDT/BINANCE:BTCUSDT";
-    let two_paced = "KRAKEN:XBTUSD/KRAKEN:ETHUSD";
+    let two_paced = "KRAKEN:BTC/USD/KRAKEN:ETH/USD";
     assert_eq!(refresh_after(formula, plain, 1, false, None), MIN_REFRESH);
     assert_eq!(retry_after(formula, plain), RETRY_AFTER);
     // One request for each market, so twice the wait of a chart of one of them.

@@ -125,6 +125,13 @@ pub trait SymbolGrammar: Sync {
         needle.to_owned()
     }
 
+    /// A ticker written after the venue's prefix as TradingView writes it, a pair's parts joined
+    /// (`COINBASE:BTCUSD`), as the venue writes that pair. `None` where it is kept as written:
+    /// the venue joins them too, or the ticker names no pair.
+    fn joined_pair(&self, _ticker: &str) -> Option<String> {
+        None
+    }
+
     /// How the venue writes the pair `base`/`quote`; `None` for a venue that names no pairs.
     fn pair_symbol(&self, _base: &str, _quote: &str) -> Option<String> {
         None

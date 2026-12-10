@@ -335,7 +335,10 @@ impl<'a> Reader<'a> {
         }
         let symbol = self.rest()[..length].to_owned();
         self.at += length;
-        self.leg(source, &venue::listed_ticker(&prefix, source, &symbol))
+        let listed = venue::listed_ticker(&prefix, source, &symbol);
+        // TradingView's formulas join a pair's parts on every exchange.
+        let listed = grammar::of(source).joined_pair(&listed).unwrap_or(listed);
+        self.leg(source, &listed)
     }
 
     /// The leg of `symbol` on `source`, the same one for every spelling of a market.

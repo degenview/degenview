@@ -1,7 +1,7 @@
 //! Kraken writes `BASE/QUOTE` in the common tickers, never the legacy `XBT` and `XDG` its own
 //! answers use in places; a bare asset is quoted in USD.
 
-use super::{SymbolGrammar, split_at_longest_quote};
+use super::{SymbolGrammar, joined, split_at_longest_quote};
 
 pub struct Grammar;
 
@@ -67,6 +67,10 @@ impl SymbolGrammar for Grammar {
         let (base, quote) = split_at_longest_quote(symbol, self.extra_quotes())?;
         let common = LEGACY.iter().find(|(legacy, _)| *legacy == quote);
         Some((base, common.map_or(quote, |(_, common)| *common)))
+    }
+
+    fn joined_pair(&self, ticker: &str) -> Option<String> {
+        joined::written_apart(self, ticker)
     }
 
     fn pair_symbol(&self, base: &str, quote: &str) -> Option<String> {

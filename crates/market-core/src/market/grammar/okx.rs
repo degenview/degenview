@@ -1,6 +1,6 @@
 //! OKX writes `BASE-QUOTE`; a bare asset is quoted in USDT.
 
-use super::{SymbolGrammar, dashed};
+use super::{SymbolGrammar, dashed, joined};
 
 pub struct Grammar;
 
@@ -16,6 +16,10 @@ impl SymbolGrammar for Grammar {
     /// Checked against OKX's listing on 2026-12-08.
     fn extra_quotes(&self) -> &'static [&'static str] {
         &["TRY", "AED", "PLN", "SGD", "SOL"]
+    }
+
+    fn joined_pair(&self, ticker: &str) -> Option<String> {
+        joined::written_apart(self, ticker)
     }
 
     fn pair_symbol(&self, base: &str, quote: &str) -> Option<String> {

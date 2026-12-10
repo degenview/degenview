@@ -1566,7 +1566,7 @@ mod tests {
         let (engine, book, provider) = setup();
         let fine = id(DataSource::Formula, "BINANCE:ETHUSDT/BINANCE:BTCUSDT");
         let broken = id(DataSource::Formula, "OANDA:EUR_USD*2");
-        let slow = id(DataSource::Formula, "KRAKEN:XBTUSD/2");
+        let slow = id(DataSource::Formula, "KRAKEN:BTC/USD/2");
         provider.price(&fine.symbol, 0.5);
         provider.price(&slow.symbol, 9.0);
         provider

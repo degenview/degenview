@@ -484,7 +484,7 @@ mod tests {
     fn a_formula_with_a_paced_market_waits_apart() {
         let lanes = Lanes::new();
         let of = |symbol| lanes.of_market(DataSource::Formula, symbol) as *const WorkQueue;
-        assert_eq!(of("KRAKEN:XBTUSD/2"), &lanes.paced_formula as *const _);
+        assert_eq!(of("KRAKEN:BTC/USD/2"), &lanes.paced_formula as *const _);
         assert_eq!(of("BINANCE:BTCUSDT/2"), &lanes.formula as *const _);
     }
     use crate::service::notify::counting::counter;
