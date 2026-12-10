@@ -312,6 +312,10 @@ msgid "A day is the regular session in New York."
 msgstr "एक दिन यानी न्यूयॉर्क का नियमित सेशन।"
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid "A day is the regular session in Toronto."
+msgstr "एक दिन यानी टोरंटो का नियमित सेशन।"
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid "A day is the trading day, from 17:00 to 17:00 in New York."
 msgstr "एक दिन यानी ट्रेडिंग दिन, न्यूयॉर्क में 17:00 से 17:00 तक।"
 
@@ -18348,6 +18352,10 @@ msgstr "US इंडेक्स"
 #: src/model/session_stats/mod.rs
 msgid "US regular hours"
 msgstr "US के नियमित घंटे"
+
+#: src/model/session_stats/mod.rs
+msgid "Toronto regular hours"
+msgstr "टोरंटो के नियमित घंटे"
 
 #: src/ui/setup/words.rs
 msgid "US stock data comes from Alpaca, which asks every app for an API key. A free account is enough. Without one, stock charts use Yahoo Finance."

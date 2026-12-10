@@ -10,7 +10,7 @@
 //! off-exchange night (Blue Ocean) is a feed of its own, which the 24 hour session adds.
 
 use crate::market::bucket::Grid;
-use crate::market::session::{self, SessionMode};
+use crate::market::session::SessionMode;
 use crate::market::yahoo_listing;
 use crate::{DataSource, Timeframe};
 use std::time::Duration;
@@ -105,7 +105,7 @@ impl DataSource {
         }
         let day = grid.session_day(now_ms);
         let moving = grid.day_open_ms(day)..grid.day_close_ms(day) + SETTLING_MS;
-        !(session::is_trading_day(day) && moving.contains(&now_ms))
+        !(grid.exchanges().is_trading_day(day) && moving.contains(&now_ms))
     }
 
     /// How often candles are asked of a source that weighs every request against one small

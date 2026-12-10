@@ -1,32 +1,88 @@
-//! Yahoo Finance ETF listings on supported central-European exchanges, named by suffix.
+//! Yahoo Finance listings outside the US, named by suffix: ETFs on supported central-European
+//! exchanges, and shares and ETFs on the Toronto exchanges (`.TO` the TSX, `.V` TSX Venture).
 //!
-//! Their charts do not use the New York session. We normalize Yahoo's local-midnight daily stamps
-//! to UTC dates and use a weekday UTC grid. All of these exchanges trade 09:00 to 17:30 in Central
-//! European time ([`is_open`]), which says when a quote is current; intraday candles are still cut
-//! on UTC, and exchange holidays are not modeled.
+//! The Toronto exchanges keep New York's hours on their own calendar (`Grid::Toronto`). The
+//! European ones do not use the New York session: we normalize Yahoo's local-midnight daily stamps
+//! to UTC dates and use a weekday UTC grid. All of these trade 09:00 to 17:30 in Central European
+//! time ([`is_open`]), which says when a quote is current; intraday candles are still cut on UTC,
+//! and their holidays are not modeled.
 
-/// Quote currency for a supported Yahoo European ETF listing.
-pub fn currency(symbol: &str) -> Option<&'static str> {
-    let suffix = symbol.rsplit_once('.')?.1.to_ascii_uppercase();
-    Some(match suffix.as_str() {
-        "PA" | "DE" | "AS" | "MI" | "MC" | "BR" | "VI" => "EUR",
-        "SW" => "CHF",
+/// Where a supported listing outside the US trades.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Region {
+    Europe,
+    Canada,
+}
+
+/// A supported listing outside the US, read from its symbol.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Listing {
+    pub region: Region,
+    /// What its prices are in.
+    pub currency: &'static str,
+    /// The exchange as TradingView names it, where the app knows it.
+    pub exchange: Option<&'static str>,
+}
+
+/// The suffix Yahoo writes after a ticker of `exchange`, an exchange as TradingView names it.
+pub fn suffix_of(exchange: &str) -> Option<&'static str> {
+    [("TSX", "TO"), ("TSXV", "V")]
+        .into_iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case(exchange.trim()))
+        .map(|(_, suffix)| suffix)
+}
+
+/// The listing `symbol`'s suffix names; `None` for a US symbol and an unsupported suffix.
+pub fn find(symbol: &str) -> Option<Listing> {
+    let (ticker, suffix) = symbol.rsplit_once('.')?;
+    let europe = |currency| Listing {
+        region: Region::Europe,
+        currency,
+        exchange: None,
+    };
+    // A Toronto listing is in Canadian dollars, except the US dollar units, `DLR-U.TO`.
+    let canada = |exchange| Listing {
+        region: Region::Canada,
+        currency: if ticker.to_ascii_uppercase().ends_with("-U") {
+            "USD"
+        } else {
+            "CAD"
+        },
+        exchange: Some(exchange),
+    };
+    Some(match suffix.to_ascii_uppercase().as_str() {
+        "PA" | "DE" | "AS" | "MI" | "MC" | "BR" | "VI" => europe("EUR"),
+        "SW" => europe("CHF"),
+        "TO" => canada("TSX"),
+        "V" => canada("TSXV"),
         _ => return None,
     })
 }
 
-/// The UTC midnight of the local trading date to which Yahoo's daily candle belongs.
+/// Quote currency for a supported listing outside the US.
+pub fn currency(symbol: &str) -> Option<&'static str> {
+    find(symbol).map(|listing| listing.currency)
+}
+
+/// Whether `symbol` is a supported European ETF listing.
+pub fn is_european(symbol: &str) -> bool {
+    find(symbol).is_some_and(|listing| listing.region == Region::Europe)
+}
+
+/// The UTC midnight of the local trading date to which a European listing's daily candle belongs.
 pub fn day_open_ms(symbol: &str, stamp_ms: i64) -> Option<i64> {
-    currency(symbol)?;
+    if !is_european(symbol) {
+        return None;
+    }
     Some((stamp_ms + offset_ms(stamp_ms)).div_euclid(DAY_MS) * DAY_MS)
 }
 
 /// Whether the exchange `symbol` is listed on trades at `t_ms`: a weekday from 09:00 to 17:30
 /// Central European time (the continuous session of Paris, Amsterdam, Brussels, Frankfurt's Xetra,
 /// Milan, Madrid, Vienna and Zurich). Holidays count as weekdays. `false` for a symbol that is not
-/// a supported listing.
+/// a supported European listing.
 pub fn is_open(symbol: &str, t_ms: i64) -> bool {
-    if currency(symbol).is_none() {
+    if !is_european(symbol) {
         return false;
     }
     let local = t_ms + offset_ms(t_ms);
@@ -77,6 +133,27 @@ mod tests {
         }
         assert_eq!(currency("SPY"), None);
         assert_eq!(currency("EWJ.T"), None);
+    }
+
+    #[test]
+    fn a_toronto_suffix_names_its_exchange_and_currency() {
+        use super::{Region, find, is_european, suffix_of};
+        for (symbol, exchange, currency) in [
+            ("RY.TO", "TSX", "CAD"),
+            ("ry.to", "TSX", "CAD"),
+            ("AP-UN.TO", "TSX", "CAD"),
+            ("DEF.V", "TSXV", "CAD"),
+            ("DLR-U.TO", "TSX", "USD"),
+        ] {
+            let listing = find(symbol).expect(symbol);
+            assert_eq!(listing.region, Region::Canada, "{symbol}");
+            assert_eq!(listing.exchange, Some(exchange), "{symbol}");
+            assert_eq!(listing.currency, currency, "{symbol}");
+            assert!(!is_european(symbol));
+        }
+        assert_eq!(suffix_of("tsx"), Some("TO"));
+        assert_eq!(suffix_of("TSXV"), Some("V"));
+        assert_eq!(suffix_of("NYSE"), None);
     }
 
     #[test]

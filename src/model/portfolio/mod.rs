@@ -15,6 +15,7 @@ pub mod statistics;
 use crate::i18n::tr;
 use degenview_market_core::InstrumentId;
 use degenview_market_core::exchange::Market;
+use degenview_market_core::market::yahoo_listing;
 use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
@@ -42,13 +43,22 @@ impl PortfolioCurrency {
         let quote = quote.map(str::to_uppercase);
         match quote.as_deref() {
             Some("USDT" | "USDC") => Self::Usd,
-            Some("EUR") => Self::Eur,
-            Some("GBP") => Self::Gbp,
-            Some("JPY") => Self::Jpy,
-            Some("CHF") => Self::Chf,
-            Some("BTC") => Self::Btc,
-            _ => Self::Usd,
+            Some(code) => Self::of_code(code).unwrap_or_default(),
+            None => Self::Usd,
         }
+    }
+
+    /// The currency written `code`, `None` for one this app can't convert.
+    pub fn of_code(code: &str) -> Option<Self> {
+        Some(match code {
+            "USD" => Self::Usd,
+            "EUR" => Self::Eur,
+            "GBP" => Self::Gbp,
+            "JPY" => Self::Jpy,
+            "CHF" => Self::Chf,
+            "BTC" => Self::Btc,
+            _ => return None,
+        })
     }
 
     /// The currency's sign, for badges: `$`, `€`, `£`, `¥`, `Fr`, `₿`.
@@ -173,9 +183,14 @@ impl PortfolioAsset {
 
 /// Whether a portfolio can hold the market `symbol` names on `source`: a perpetual is a contract,
 /// an index a number, a future or a currency pair a rate to trade and an option a right on a hundred
-/// shares that expires, none an asset to own.
+/// shares that expires, none an asset to own. Nor can it hold a listing priced in a currency it
+/// cannot convert (a Toronto share in Canadian dollars), which it would value as dollars.
 pub fn holdable(source: DataSource, symbol: &str) -> bool {
-    InstrumentId::new(source, symbol).market() == Market::Spot
+    let converts = source != DataSource::Yahoo
+        || yahoo_listing::currency(symbol)
+            .is_none_or(|code| PortfolioCurrency::of_code(code).is_some());
+    converts
+        && InstrumentId::new(source, symbol).market() == Market::Spot
         && source.index(symbol).is_none()
         && source.contract(symbol).is_none()
         && source.option(symbol).is_none()
@@ -437,6 +452,9 @@ mod tests {
     #[test]
     fn an_option_is_not_an_asset_a_portfolio_holds() {
         assert!(holdable(DataSource::Yahoo, "AAPL"));
+        // Canadian dollars cannot be converted; a Toronto listing in US dollars can be held.
+        assert!(!holdable(DataSource::Yahoo, "RY.TO"));
+        assert!(holdable(DataSource::Yahoo, "DLR-U.TO"));
         assert!(!holdable(DataSource::Yahoo, "AAPL261218C00200000"));
     }
 

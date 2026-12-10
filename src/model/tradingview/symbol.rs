@@ -7,6 +7,7 @@ use degenview_market_core::exchange::Market;
 use degenview_market_core::market::crypto_cap;
 use degenview_market_core::market::grammar;
 use degenview_market_core::market::venue;
+use degenview_market_core::market::yahoo_listing;
 use std::fmt;
 
 /// What a chart, drawing or watchlist row names, upper-cased: usually `COINBASE:BTCUSD`. Anything
@@ -138,6 +139,10 @@ pub fn native_name(symbol: &TvSymbol) -> Option<(DataSource, String)> {
     }
     match source {
         DataSource::Alpaca => Some((source, symbol.ticker().to_owned())),
+        // A Toronto exchange's ticker is Yahoo's with a suffix after it.
+        DataSource::Yahoo if yahoo_listing::suffix_of(symbol.exchange()).is_some() => {
+            venue::parse(&symbol.0, source).map(|query| (source, query.symbol))
+        }
         // TradingView's own exchange for them: the list is TradingView's tickers, so a name it
         // has and this list lacks (`USDC.D`) is no market here.
         DataSource::CryptoCap => {
@@ -196,6 +201,9 @@ mod tests {
             ("COINBASE:ENAUSD", DataSource::Coinbase, "ENA-USD"),
             ("BITSTAMP:ETHUSD", DataSource::Bitstamp, "ETHUSD"),
             ("NASDAQ:AAPL", DataSource::Alpaca, "AAPL"),
+            ("TSX:RY", DataSource::Yahoo, "RY.TO"),
+            ("TSX:BBD.B", DataSource::Yahoo, "BBD-B.TO"),
+            ("TSXV:DEF", DataSource::Yahoo, "DEF.V"),
         ] {
             assert_eq!(
                 native_name(&symbol(tv)),

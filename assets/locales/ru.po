@@ -571,6 +571,10 @@ msgstr "День определяется по дате UTC: этот рынок
 msgid "A day is the regular session in New York."
 msgstr "День — это основная торговая сессия в Нью-Йорке."
 
+#: src/ui/chart/session_stats_view/result.rs
+msgid "A day is the regular session in Toronto."
+msgstr "День — это основная торговая сессия в Торонто."
+
 #: src/service/update/install/portable_binary.rs
 msgid "A development build does not update itself."
 msgstr "Сборка для разработки не обновляется автоматически."
@@ -18337,6 +18341,10 @@ msgstr "Индексы США"
 #: src/model/session_stats/mod.rs
 msgid "US regular hours"
 msgstr "Основные часы торгов США"
+
+#: src/model/session_stats/mod.rs
+msgid "Toronto regular hours"
+msgstr "Основные часы торгов в Торонто"
 
 #: src/ui/portfolio/asset_picker.rs
 msgid "US stock symbol or company name (e.g. AAPL)"
