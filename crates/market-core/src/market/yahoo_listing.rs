@@ -32,9 +32,13 @@ pub fn suffix_of(exchange: &str) -> Option<&'static str> {
         .map(|(_, suffix)| suffix)
 }
 
-/// The listing `symbol`'s suffix names; `None` for a US symbol and an unsupported suffix.
+/// The listing `symbol`'s suffix names; `None` for a US symbol, an unsupported suffix and no
+/// ticker before the suffix.
 pub fn find(symbol: &str) -> Option<Listing> {
     let (ticker, suffix) = symbol.rsplit_once('.')?;
+    if !is_ticker(ticker) {
+        return None;
+    }
     let europe = |currency| Listing {
         region: Region::Europe,
         currency,
@@ -57,6 +61,15 @@ pub fn find(symbol: &str) -> Option<Listing> {
         "V" => canada("TSXV"),
         _ => return None,
     })
+}
+
+/// Whether `text` is shaped like a ticker of these exchanges: letters and digits (`3USL`), with a
+/// hyphen before a class, unit or series (`AP-UN`, `ENB-PF-A`).
+fn is_ticker(text: &str) -> bool {
+    text.len() <= 20
+        && text
+            .split('-')
+            .all(|part| !part.is_empty() && part.chars().all(|c| c.is_ascii_alphanumeric()))
 }
 
 /// Quote currency for a supported listing outside the US.
@@ -154,6 +167,17 @@ mod tests {
         assert_eq!(suffix_of("tsx"), Some("TO"));
         assert_eq!(suffix_of("TSXV"), Some("V"));
         assert_eq!(suffix_of("NYSE"), None);
+    }
+
+    #[test]
+    fn a_suffix_without_a_ticker_names_no_listing() {
+        use super::find;
+        for symbol in ["3USL.MI", "ENB-PF-A.TO"] {
+            assert!(find(symbol).is_some(), "{symbol}");
+        }
+        for symbol in [".TO", "-.TO", "RY-.TO", "A B.TO", "RY.TO.TO", "TO"] {
+            assert_eq!(find(symbol), None, "{symbol}");
+        }
     }
 
     #[test]
