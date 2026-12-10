@@ -67,24 +67,20 @@ pub fn target_at(targets: &[HoverTarget], pointer: Pos2) -> Option<&HoverTarget>
         .find(|target| target.rect.contains(pointer))
 }
 
-/// The tooltips of every script on the chart, last drawn last: what is behind the chart (the
-/// `bool` of each layer), then the other scripts' labels in layer order, then every script's
-/// tables, as the frame paints them. Layers with no tooltip are not measured.
-pub fn hover_targets_in_order(
-    layers: &[(PineLayer<'_>, bool)],
-    painter: &Painter,
-) -> Vec<HoverTarget> {
-    let with_tips: Vec<&(PineLayer, bool)> = layers
+/// The tooltips of every script on the chart, last drawn last: the labels of `layers`, which
+/// come in the order they are painted, then every script's tables, which lie over them all.
+/// Layers with no tooltip are not measured.
+pub fn hover_targets_in_order(layers: &[&PineLayer<'_>], painter: &Painter) -> Vec<HoverTarget> {
+    let with_tips: Vec<&PineLayer> = layers
         .iter()
-        .filter(|(layer, _)| layer.has_tooltips())
+        .copied()
+        .filter(|layer| layer.has_tooltips())
         .collect();
     let mut targets = Vec::new();
-    for behind in [true, false] {
-        for (layer, _) in with_tips.iter().filter(|(_, b)| *b == behind) {
-            targets.extend(layer.label_targets(painter));
-        }
+    for layer in &with_tips {
+        targets.extend(layer.label_targets(painter));
     }
-    for (layer, _) in &with_tips {
+    for layer in &with_tips {
         targets.extend(layer.table_targets(painter));
     }
     targets
@@ -4049,50 +4045,32 @@ mod tests {
             (over.x - x_of(9)).abs() < 12.0,
             "the label is over the cell: {cell:?}"
         );
-        let hovered = |layers: &[(PineLayer, bool)]| {
+        let hovered = |layers: &[&PineLayer]| {
             with_painter(|painter| {
                 target_at(&hover_targets_in_order(layers, painter), over).map(|t| t.text.clone())
             })
         };
+        let (a_layer, b_layer) = (layer(&a, &candles, &x, &y), layer(&b, &candles, &x, &y));
         // The frame paints every label, then every table: A's table is on top of B's label.
+        assert_eq!(hovered(&[&a_layer, &b_layer]).as_deref(), Some("cell of A"));
         assert_eq!(
-            hovered(&[
-                (layer(&a, &candles, &x, &y), false),
-                (layer(&b, &candles, &x, &y), false)
-            ])
-            .as_deref(),
-            Some("cell of A")
-        );
-        assert_eq!(
-            hovered(&[
-                (layer(&b, &candles, &x, &y), false),
-                (layer(&a, &candles, &x, &y), false)
-            ])
-            .as_deref(),
+            hovered(&[&b_layer, &a_layer]).as_deref(),
             Some("cell of A"),
             "whichever order the scripts are in"
         );
-        // A script behind the chart is painted first: its label is under another's label.
+        // Between labels, the one painted later is on top.
         let mut c = empty();
-        let mut under = tip_label(9, 200.0 - cell.center().y as f64, "U", Some("label behind"));
+        let mut under = tip_label(9, 200.0 - cell.center().y as f64, "U", Some("label under"));
         under.style = LabelStyle::LabelCenter;
         c.labels.push(under);
+        let c_layer = layer(&c, &candles, &x, &y);
         assert_eq!(
-            hovered(&[
-                (layer(&b, &candles, &x, &y), false),
-                (layer(&c, &candles, &x, &y), true)
-            ])
-            .as_deref(),
+            hovered(&[&c_layer, &b_layer]).as_deref(),
             Some("label of B")
         );
         assert_eq!(
-            hovered(&[
-                (layer(&c, &candles, &x, &y), true),
-                (layer(&b, &candles, &x, &y), false)
-            ])
-            .as_deref(),
-            Some("label of B"),
-            "a label behind the chart is under the others whichever layer comes first"
+            hovered(&[&b_layer, &c_layer]).as_deref(),
+            Some("label under")
         );
     }
 

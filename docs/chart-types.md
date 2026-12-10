@@ -227,11 +227,11 @@ claims identity:
   and never overwrites the saved palette. A filled candle keeps its usual border colour: this is
   inferred from a TradingView chart where a script dims the bodies and the outlines stay, not from
   documentation.
-* Layering: background → scripts behind the chart (`behind_chart = true` or "Send to Back") → main
-  series → scripts in front → drawings → crosshair. A script that does not declare `behind_chart`
-  draws in front, as before; the Pine reference's default is true, but this app kept the existing
-  look. "Visual Order" in the script's context menu (Scripts tab) overrides either way and is saved
-  per applied script. Strategy trade markers always stay in front.
+* Layering: an overlay script's plots and drawings sit behind the candles unless it declares
+  `behind_chart = false` (Pine's default, v5 and v6). "Visual order" in the script's context menu
+  overrides either way and is saved per applied script. Tables and strategy trade markers always
+  stay in front. Hover and selection lift a source: see
+  [Chart canvas](chart-canvas.md#the-price-charts-sources).
 * `force_overlay` on `plot`, `plotshape`, `plotchar`, `plotarrow`, `plotcandle`, `plotbar`,
   `line.new`, `label.new`, `box.new`, `table.new` and `polyline.new` sends that visual to the main
   chart from a script with its own pane; the main chart's scale includes it. A forced drawing leaves

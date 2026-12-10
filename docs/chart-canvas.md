@@ -310,13 +310,35 @@ Not offered: an eyedropper and a numeric RGB/HSB mode.
 
 ## Layering
 
-Back to front: backdrop → grid → watermark → Pine "behind chart" visuals → main series →
-indicators and Pine foreground → drawings → replay overlay → last-price tag → time axis →
-script panes and their separators → crosshair → paper-trading markers → navigation buttons.
-`barcolor()`, `plotcandle()`, `plotbar()`, tables, drawings, alert levels and replay overlays are
-drawn exactly as before.
+Back to front: backdrop → grid → watermark → script backgrounds → the price chart's sources →
+strategy trades → drawings → replay overlay → last-price tag → time axis → script panes and their
+separators → crosshair → paper-trading markers → navigation buttons.
+
+### The price chart's sources
+
+`ui/chart/card/source_order.rs`. TradingView's order, back to front: volume → scripts behind the
+chart (the one applied last furthest back) → built-in indicators → compared markets → candles (or
+line) → scripts in front of the chart. Two things move a source over all the others, the candles
+included:
+
+* **Selected**: the indicator selected from its legend row, or by a click on one of its lines or
+  marks (on the price chart or in its own pane).
+* **Hovered** (over a selected one): whatever the pointer rests on. A source stays up while the
+  pointer is still on it, and while a drag started on it lasts. Nothing is lifted under an armed
+  drawing tool, over a drawing, over the legend, or by hovering a legend row.
+
+What can be hit is what is painted (`indicator_hit.rs`): lines, marks, labels and plot columns,
+with a few pixels of room; fills, backgrounds, band interiors and tables are not targets. The
+candles get almost no room, or they would take every line running beside them.
+
+Read from TradingView's web chart (2026-12-10): built-in studies and v5 and v6 `indicator()` and
+`strategy()` overlays sit under the main series unless `behind_chart = false`; a `force_overlay`
+plot of a pane script sits over it; hovering a study or the candles lifts it; hovering a legend row
+does not. **Different here:** TradingView marks a selected study with dots along its lines.
+
 Script label and table-cell tooltips are not a layer: the live chart asks egui for one over the
 hovered label or cell after the tables are drawn (see the Pine guide), and a snapshot has none.
+A snapshot lifts nothing.
 
 ## Countdown to bar close
 

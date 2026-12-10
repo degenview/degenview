@@ -8,7 +8,7 @@
 //! chart draws it, so the live layering is unchanged.
 
 use super::events::Placed as PlacedEvent;
-use super::indicator_hit::{self, Meshes};
+use super::indicator_hit::{self, Targets};
 use super::overlays::OverlayFrame;
 use super::scripts::shows_values;
 use super::*;
@@ -93,7 +93,7 @@ pub(super) struct FrameLayout<'a> {
     pub pane_specs: Vec<PaneSpec>,
     pub pane_rects: Vec<Rect>,
     pub pane_outputs: Vec<(u64, &'a Arc<VisualOutput>)>,
-    pub overlay_outputs: Vec<(&'a Arc<VisualOutput>, VisualOrder)>,
+    pub overlay_outputs: Vec<(&'a Arc<VisualOutput>, VisualOrder, u64)>,
     pub bar_color_outputs: Vec<&'a Arc<VisualOutput>>,
     /// The pane that fills the chart, if it still exists.
     pub maximized: Option<u64>,
@@ -170,13 +170,24 @@ pub(super) trait Overlays {
         None
     }
 
-    /// A middle click that is for whichever indicator lies under it.
-    fn removal_click(&self) -> Option<Pos2> {
+    /// The selected indicator, painted over the rest.
+    fn selected_indicator(&self) -> Option<IndicatorKey> {
+        None
+    }
+
+    /// Lifts the source under the pointer over the rest: picks it from `stack`, whose order
+    /// stands as without it.
+    fn raised(&mut self, _stack: &Stack, _painter: &egui::Painter, _plot: Rect) -> Option<Source> {
+        None
+    }
+
+    /// A click that is for whichever indicator lies under it.
+    fn indicator_click(&self) -> Option<(Pos2, Click)> {
         None
     }
 
     /// That indicator.
-    fn remove_indicator(&mut self, _key: IndicatorKey) {}
+    fn clicked_indicator(&mut self, _key: IndicatorKey, _click: Click) {}
 
     /// The tooltip a script gave the label or table cell under the pointer.
     fn pine_tooltip(&mut self, _target: &HoverTarget) {}
@@ -219,11 +230,11 @@ impl ChartCard {
             .filter(|(output, _, _)| !output.overlay && !line)
             .map(|(output, _, id)| (*id, output))
             .collect();
-        let overlay_outputs: Vec<(&Arc<VisualOutput>, VisualOrder)> = data
+        let overlay_outputs: Vec<(&Arc<VisualOutput>, VisualOrder, u64)> = data
             .outputs
             .iter()
             .filter(|(output, _, _)| output.overlay || line)
-            .map(|(output, order, _)| (output, *order))
+            .map(|(output, order, id)| (output, *order, *id))
             .collect();
         // `barcolor()` colours the main chart's bars from wherever the script runs, in its own
         // pane too; the first script (in the order they were applied) that colours a bar wins.
@@ -425,7 +436,7 @@ impl ChartCard {
         let own_scales: Vec<Option<PriceScale>> = layout
             .overlay_outputs
             .iter()
-            .map(|(pine, _)| {
+            .map(|(pine, _, _)| {
                 pine.scale_none.then(|| {
                     own_scale(
                         pine,
@@ -451,11 +462,11 @@ impl ChartCard {
             scale.top + of_scale(margins.top),
             scale.top + scale.height - of_scale(margins.bottom),
         );
-        let pine_layers: Vec<(PineLayer, bool)> = layout
+        let pine_layers: Vec<(PineLayer, bool, u64)> = layout
             .overlay_outputs
             .iter()
             .zip(&y_fors)
-            .map(|((pine, order), y_for)| {
+            .map(|((pine, order, id), y_for)| {
                 (
                     PineLayer {
                         pine,
@@ -472,6 +483,7 @@ impl ChartCard {
                         inverted: scale.inverted,
                     },
                     order.behind(pine.behind_chart),
+                    *id,
                 )
             })
             .collect();
@@ -528,18 +540,9 @@ impl ChartCard {
         // A bar the pan cuts at the plot's edge, or a price panned off the plot, stops there: it
         // must not run over the axes.
         let clipped = main_painter.with_clip_rect(plot);
-        for (pine_layer, _) in &pine_layers {
+        for (pine_layer, _, _) in &pine_layers {
             pine_layer.draw_background(&clipped);
         }
-        // Visuals the script (or the user) put behind the chart come first, so the main series
-        // draws over them.
-        for (pine_layer, behind) in &pine_layers {
-            if *behind {
-                pine_layer.draw_behind(&clipped);
-            }
-        }
-        // Comparison lines: over the grid and the script visuals behind the chart, under the main
-        // series, so the chart being looked at stays on top.
         let overlay_frame = self.overlay_frame(
             bars,
             view.start,
@@ -547,41 +550,6 @@ impl ChartCard {
             chart_type,
             chart::price_scale::reference_from(shown[0].close),
         );
-        self.paint_overlay_lines(&clipped, &overlay_frame, view, &x_for);
-        if line && self.series.is_empty() {
-            self.draw_line(&clipped, shown, &x_for, scale, colors);
-        } else if line {
-            self.draw_series(&clipped, plot, shown, &x_for, scale);
-        } else {
-            // The first script that recolours a bar wins it, in the order the scripts were
-            // applied.
-            let recolour = |index: usize| {
-                layout
-                    .bar_color_outputs
-                    .iter()
-                    .find_map(|pine| chart_render::bar_color_at(pine, shown.len(), tail, index))
-            };
-            let bar_color: Option<&dyn Fn(usize) -> Option<Color32>> =
-                (!layout.bar_color_outputs.is_empty()).then_some(&recolour);
-            series::paint(&SeriesFrame {
-                painter: &clipped,
-                plot,
-                bars: shown,
-                synthetic: shown_synthetic,
-                box_size: data.constructed.and_then(|built| built.series.size),
-                previous_close,
-                slot_width,
-                width_for: &width_for,
-                x_for: &x_for,
-                scale,
-                palette: Palette::new(self.appearance.bullish, self.appearance.bearish),
-                style: &self.appearance.style,
-                chart_type,
-                recolor: bar_color,
-                price_format: self.price_format(),
-            });
-        }
-
         let drawn_indicators = data.indicators.drawn();
         // Over every bar: the legend reads one that may be panned out of view.
         let all_series = self
@@ -590,110 +558,118 @@ impl ChartCard {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .series(bars, &drawn_indicators);
         let series = all_series.window(view.start, view.start + shown.len());
+        // The first script that recolours a bar wins it, in the order the scripts were applied.
+        let recolour = |index: usize| {
+            layout
+                .bar_color_outputs
+                .iter()
+                .find_map(|pine| chart_render::bar_color_at(pine, shown.len(), tail, index))
+        };
+
+        // The order they are painted in; `source_order` says why.
+        let mut stack = Stack::default();
+        let built_in = |kind| Source::Indicator(IndicatorKey::BuiltIn(kind));
         if !line && drawn_indicators.show_volume {
-            self.draw_volume(
-                &clipped,
-                plot,
-                &x_for,
-                &width_for,
-                VolumeBars::new(shown, previous_close, colors, &drawn_indicators),
-            );
+            stack.push(built_in(BuiltIn::Volume), Targets::LINES, |painter| {
+                self.draw_volume(
+                    painter,
+                    plot,
+                    &x_for,
+                    &width_for,
+                    VolumeBars::new(shown, previous_close, colors, &drawn_indicators),
+                );
+            });
+        }
+        let script = |id| Source::Indicator(IndicatorKey::Script(id));
+        for (pine_layer, _, id) in pine_layers.iter().rev().filter(|(_, behind, _)| *behind) {
+            stack.push(script(*id), Targets::LINES_AND_MESHES, |painter| {
+                pine_layer.draw_behind(painter);
+            });
         }
         if drawn_indicators.show_ema {
-            self.draw_ema(&clipped, &x_for, scale, &series.ema);
+            stack.push(built_in(BuiltIn::Ema), Targets::LINES, |painter| {
+                self.draw_ema(painter, &x_for, scale, &series.ema);
+            });
         }
         if let Some(bands) = &series.bollinger {
-            self.draw_bollinger(&clipped, &x_for, scale, bands);
+            stack.push(built_in(BuiltIn::Bollinger), Targets::LINES, |painter| {
+                self.draw_bollinger(painter, &x_for, scale, bands);
+            });
         }
         if !series.trend_flips.is_empty() {
-            self.draw_trend_flips(
-                &clipped,
-                plot,
-                &x_for,
-                scale,
-                shown,
-                &series.trend_flips,
-                colors,
-            );
+            stack.push(built_in(BuiltIn::TrendFlips), Targets::LINES, |painter| {
+                self.draw_trend_flips(
+                    painter,
+                    plot,
+                    &x_for,
+                    scale,
+                    shown,
+                    &series.trend_flips,
+                    colors,
+                );
+            });
         }
-        for (pine_layer, behind) in &pine_layers {
-            if *behind {
-                pine_layer.draw_trades_in_front(&clipped);
+        self.overlay_layers(&mut stack, &overlay_frame, view, &x_for);
+        stack.push(Source::Series, Targets::SERIES, |painter| {
+            if line && self.series.is_empty() {
+                self.draw_line(painter, shown, &x_for, scale, colors);
+            } else if line {
+                self.draw_series(painter, plot, shown, &x_for, scale);
             } else {
-                pine_layer.draw_foreground(&clipped);
+                let bar_color: Option<&dyn Fn(usize) -> Option<Color32>> =
+                    (!layout.bar_color_outputs.is_empty()).then_some(&recolour);
+                series::paint(&SeriesFrame {
+                    painter,
+                    plot,
+                    bars: shown,
+                    synthetic: shown_synthetic,
+                    box_size: data.constructed.and_then(|built| built.series.size),
+                    previous_close,
+                    slot_width,
+                    width_for: &width_for,
+                    x_for: &x_for,
+                    scale,
+                    palette: Palette::new(self.appearance.bullish, self.appearance.bearish),
+                    style: &self.appearance.style,
+                    chart_type,
+                    recolor: bar_color,
+                    price_format: self.price_format(),
+                });
             }
+        });
+        for (pine_layer, _, id) in pine_layers.iter().filter(|(_, behind, _)| !*behind) {
+            stack.push(script(*id), Targets::LINES_AND_MESHES, |painter| {
+                pine_layer.draw_behind(painter);
+            });
         }
 
-        let removal_click = overlays.removal_click();
-        if let Some(at) = removal_click.filter(|at| main_visible && plot.contains(*at)) {
-            // In the order painted above, so the last one found is the one on top.
-            let mut found = None;
-            let mut look = |key, meshes, paint: &dyn Fn(&egui::Painter)| {
-                if indicator_hit::covers(&clipped, at, meshes, paint) {
-                    found = Some(key);
-                }
+        if let Some(selected) = overlays.selected_indicator() {
+            stack.raise(Source::Indicator(selected));
+        }
+        if main_visible && let Some(raised) = overlays.raised(&stack, &clipped, plot) {
+            stack.raise(raised);
+        }
+        stack.paint(&clipped);
+        // A strategy's trades stay in front, wherever its plots are.
+        for (pine_layer, _, _) in &pine_layers {
+            pine_layer.draw_trades_in_front(&clipped);
+        }
+
+        let click = overlays.indicator_click();
+        if let Some((at, click)) = click.filter(|(at, _)| main_visible && plot.contains(*at)) {
+            let traded = pine_layers.iter().rev().find(|(pine_layer, _, _)| {
+                indicator_hit::covers(&clipped, at, Targets::LINES_AND_MESHES, |painter| {
+                    pine_layer.draw_trades_in_front(painter);
+                })
+            });
+            let hit = match traded {
+                Some((_, _, id)) => Some(script(*id)),
+                None => stack.under(&clipped, at, None),
             };
-            let instance_of = |layer: &PineLayer| {
-                data.outputs
-                    .iter()
-                    .find(|(output, _, _)| std::ptr::eq(&**output, layer.pine))
-                    .map(|(_, _, id)| *id)
-                    .filter(|id| *id != PREVIEW_INSTANCE)
-            };
-            for (pine_layer, behind) in &pine_layers {
-                if *behind && let Some(id) = instance_of(pine_layer) {
-                    look(IndicatorKey::Script(id), Meshes::Targets, &|painter| {
-                        pine_layer.draw_targets(painter);
-                    });
-                }
-            }
-            let built_in = IndicatorKey::BuiltIn;
-            if !line && drawn_indicators.show_volume {
-                look(built_in(BuiltIn::Volume), Meshes::Ignored, &|painter| {
-                    self.draw_volume(
-                        painter,
-                        plot,
-                        &x_for,
-                        &width_for,
-                        VolumeBars::new(shown, previous_close, colors, &drawn_indicators),
-                    );
-                });
-            }
-            if drawn_indicators.show_ema {
-                look(built_in(BuiltIn::Ema), Meshes::Ignored, &|painter| {
-                    self.draw_ema(painter, &x_for, scale, &series.ema);
-                });
-            }
-            if let Some(bands) = &series.bollinger {
-                look(built_in(BuiltIn::Bollinger), Meshes::Ignored, &|painter| {
-                    self.draw_bollinger(painter, &x_for, scale, bands);
-                });
-            }
-            if !series.trend_flips.is_empty() {
-                look(built_in(BuiltIn::TrendFlips), Meshes::Ignored, &|painter| {
-                    self.draw_trend_flips(
-                        painter,
-                        plot,
-                        &x_for,
-                        scale,
-                        shown,
-                        &series.trend_flips,
-                        colors,
-                    );
-                });
-            }
-            for (pine_layer, behind) in &pine_layers {
-                if let Some(id) = instance_of(pine_layer) {
-                    look(IndicatorKey::Script(id), Meshes::Targets, &|painter| {
-                        if !*behind {
-                            pine_layer.draw_targets(painter);
-                        }
-                        pine_layer.draw_trades_in_front(painter);
-                    });
-                }
-            }
-            if let Some(key) = found {
-                overlays.remove_indicator(key);
+            if let Some(Source::Indicator(key)) = hit
+                && key != IndicatorKey::Script(PREVIEW_INSTANCE)
+            {
+                overlays.clicked_indicator(key, click);
             }
         }
 
@@ -718,7 +694,7 @@ impl ChartCard {
         overlays.after_drawings(layer, &projection, drawing, layout);
         let tables: Vec<Rect> = pine_layers
             .iter()
-            .flat_map(|(pine_layer, _)| pine_layer.draw_tables(&clipped))
+            .flat_map(|(pine_layer, _, _)| pine_layer.draw_tables(&clipped))
             .collect();
         overlays.after_tables(&main_painter, data, layout, view);
         // Script tooltips: only looked for while the pointer is over the plot.
@@ -726,7 +702,16 @@ impl ChartCard {
         let mut tooltip = pointer
             .filter(|pointer| plot.contains(*pointer))
             .and_then(|pointer| {
-                let targets = hover_targets_in_order(&pine_layers, &main_painter);
+                let painted: Vec<&PineLayer> = stack
+                    .sources()
+                    .filter_map(|source| {
+                        pine_layers
+                            .iter()
+                            .find(|(_, _, id)| source == script(*id))
+                            .map(|(pine_layer, _, _)| pine_layer)
+                    })
+                    .collect();
+                let targets = hover_targets_in_order(&painted, &main_painter);
                 target_at(&targets, pointer).cloned()
             });
 
@@ -843,10 +828,11 @@ impl ChartCard {
                     style,
                     &tick_xs,
                     pointer,
-                    removal_click,
+                    click.map(|(at, _)| at),
                 );
-                if drawn.removal_hit && *id != PREVIEW_INSTANCE {
-                    overlays.remove_indicator(IndicatorKey::Script(*id));
+                if let Some((_, click)) = click.filter(|_| drawn.clicked && *id != PREVIEW_INSTANCE)
+                {
+                    overlays.clicked_indicator(IndicatorKey::Script(*id), click);
                 }
                 tooltip = tooltip.or(drawn.tooltip);
                 pane_tables = drawn.tables;
@@ -930,7 +916,7 @@ impl ChartCard {
             source_candles: candles,
             pine: pine_layers
                 .iter()
-                .map(|(pine_layer, _)| pine_layer.pine)
+                .map(|(pine_layer, _, _)| pine_layer.pine)
                 .collect(),
             shown_len: shown.len(),
             tail,

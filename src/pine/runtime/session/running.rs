@@ -496,10 +496,10 @@ impl Session {
             } else {
                 None
             },
-            // Only a script that declares it goes behind the candles; the user can still send any
-            // script's visuals to the back or the front from the chart's Scripts settings.
+            // An overlay goes behind the candles unless it says otherwise, as TradingView's do;
+            // the user can still send any script's visuals to the front or the back.
             behind_chart: self.program.declaration.overlay
-                && self.program.declaration.behind_chart.unwrap_or(false),
+                && self.program.declaration.behind_chart.unwrap_or(true),
             scale_none: self.program.declaration.scale_none,
             format: self.program.declaration.format.clone(),
             precision: self.program.declaration.precision,

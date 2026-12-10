@@ -178,11 +178,11 @@ fn bollinger_is_taken_off_at_its_bands_but_not_inside_them() {
     );
 }
 
-/// Where two indicators meet, the one painted on top goes: a script is over the built-ins unless
-/// it, or the user, puts it behind the chart.
+/// Where two indicators meet, the one painted on top goes: the built-ins are over a script unless
+/// it, or the user, puts it in front of the chart.
 #[test]
 fn the_indicator_painted_on_top_goes() {
-    for (declaration, script_on_top) in [(", behind_chart = true", false), ("", true)] {
+    for (declaration, script_on_top) in [("", false), (", behind_chart = false", true)] {
         let mut harness = harness();
         harness.indicators.show_ema = true;
         let source = format!(
