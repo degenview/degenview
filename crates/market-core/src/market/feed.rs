@@ -181,6 +181,14 @@ impl DataSource {
         timeframe: Timeframe,
         session: SessionMode,
     ) -> bool {
+        // A formula's bar is no newer than its oldest leg's.
+        let legs = self.legs(symbol);
+        if !legs.is_empty() {
+            return legs.iter().all(|leg| {
+                leg.source
+                    .bars_are_real_time(&leg.symbol, timeframe, session)
+            });
+        }
         !(self.answers_with_kept_readings()
             || self == Self::Biquote
             || self == Self::Alpaca

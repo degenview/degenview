@@ -684,3 +684,28 @@ fn an_exchange_prefix_spells_its_leg_as_the_symbol_alone_is_spelled() {
         assert_eq!(formula(text).canonical(), canonical, "{text}");
     }
 }
+
+#[test]
+fn a_formula_claims_no_more_of_its_candles_than_its_legs_do() {
+    use crate::market::session::SessionMode;
+    let formula = DataSource::Formula;
+    let hour = Timeframe::HOUR_1;
+    // Volume where a leg has one to add.
+    assert!(!formula.provides_volume("1/YAHOO:EURUSD=X", hour));
+    assert!(!formula.provides_volume("CRYPTOCAP:TOTAL-CRYPTOCAP:TOTAL2", hour));
+    assert!(formula.provides_volume("YAHOO:EURUSD=X*BINANCE:BTCUSDT", hour));
+    // No countdown, bar clock or live price over a market that shuts or answers late.
+    let shutting = "BINANCE:BTCUSDT/BIQUOTE:EURUSD";
+    assert!(!formula.counts_down_bars_of(shutting));
+    assert_eq!(formula.bar_clock(shutting), None);
+    assert_eq!(formula.bar_clock("1/OANDA:EUR_USD"), None);
+    for symbol in [shutting, "1/CRYPTOCAP:TOTAL"] {
+        assert!(
+            !formula.bars_are_real_time(symbol, hour, SessionMode::Regular),
+            "{symbol}"
+        );
+    }
+    let coins = "BINANCE:ETHUSDT/BINANCE:BTCUSDT";
+    assert!(formula.counts_down_bars_of(coins) && formula.bar_clock(coins).is_some());
+    assert!(formula.bars_are_real_time(coins, hour, SessionMode::Regular));
+}

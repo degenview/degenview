@@ -344,6 +344,13 @@ impl DataSource {
     /// reports a volume, and it is not an index with none of its own in bars of that length, nor a
     /// currency pair, nor a grain in bars of days or longer.
     pub fn provides_volume(self, symbol: &str, timeframe: Timeframe) -> bool {
+        // A formula's volume is the sum of its legs': there is none to add where no leg has one.
+        let legs = self.legs(symbol);
+        if !legs.is_empty() {
+            return legs
+                .iter()
+                .any(|leg| leg.source.provides_volume(&leg.symbol, timeframe));
+        }
         self.reports_volume()
             && self
                 .index(symbol)

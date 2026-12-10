@@ -425,7 +425,7 @@ impl DataSource {
     }
 
     /// The markets a formula is made of; none for any other market.
-    fn legs(self, symbol: &str) -> Vec<InstrumentId> {
+    pub(crate) fn legs(self, symbol: &str) -> Vec<InstrumentId> {
         if self != Self::Formula {
             return Vec::new();
         }
@@ -651,6 +651,10 @@ impl DataSource {
     /// None where they follow no clock known here: a line's points are as far apart as the
     /// provider spaces them, and a currency market shuts at weekends, which no grid says.
     pub fn bar_clock(self, symbol: &str) -> Option<Grid> {
+        let (held, name) = self.hours_market(symbol);
+        if held != self {
+            return held.bar_clock(&name);
+        }
         let shuts = self == Self::Oanda || self.is_shutting_biquote_market(symbol);
         (!self.is_line_chart() && !shuts).then(|| self.market_grid(symbol))
     }
@@ -669,9 +673,12 @@ impl DataSource {
     /// the market shuts.
     pub fn counts_down_bars_of(self, symbol: &str) -> bool {
         let legs = self.legs(symbol);
-        // A formula counts down where every leg's bars close on the UTC clock.
+        // A formula counts down where every leg's bars close on the UTC clock, and no leg needs
+        // its provider to say it is trading, which is not asked for a formula.
         if !legs.is_empty() {
-            return legs.iter().all(|leg| leg.source.counts_down_bars());
+            return legs.iter().all(|leg| {
+                leg.source.counts_down_bars() && !leg.source.counts_down_only_while_said_open()
+            });
         }
         self.counts_down_bars() || self.contract(symbol).is_some()
     }
