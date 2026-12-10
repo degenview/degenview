@@ -4,6 +4,33 @@ What changed for people who use DegenView, release by release, newest first. `to
 each section from the fragments in `changes/` when it cuts the release, and the app shows the
 sections between your version and the one on offer before it updates.
 
+## 0.6.0-rc.50 (2026-12-11)
+
+### New
+
+- Chart a formula of markets, such as BTCUSDT/ETHUSDT or (BTC/ETH)-TOTAL2: type it into the symbol search, then chart it, compare it or add it to a watchlist.
+- Canadian stocks and ETFs on the TSX and TSX Venture (such as RY.TO) can be searched, charted and watched through Yahoo Finance, with no key.
+- Portfolios can hold stocks and ETFs priced in Canadian dollars, such as RY.TO, and can report in Canadian dollars.
+- A watchlist row now shows a US stock's pre-market, after-hours or overnight price under the last price, with its move under the change column. An Ext column (Columns ▸ Extended hours) lines the moves up and can be sorted by.
+- DegenView can look up host names through an encrypted DNS server (DNS over HTTPS): Cloudflare, Google, OpenDNS or your own, in Settings → Network.
+- The floating favorites toolbar for drawing tools and cursors can now be rearranged by dragging its buttons.
+- Bybit's inverse (coin-margined) perpetuals, such as BTCUSD.P, can be found in search and imported from TradingView, with live candles, watchlist prices and an order book.
+- A script's settings have a Compact switch that lists inputs in smaller rows without their descriptions, which show on hover.
+
+### Fixed
+
+- A script that names a pair the way TradingView does, such as COINBASE:BTCUSD, KRAKEN:XBTUSD or OANDA:EURUSD, now gets that market instead of an error.
+- A script that asks for a well-known US stock or fund by its ticker alone, such as AAPL or SPY, now gets that stock, as on TradingView, instead of looking for it on Binance.
+- Bitvavo's weekly and monthly charts no longer miss or cut off candles when older history loads, and they now update live.
+- Hyperliquid charts no longer lose days from before 2023 when older history loads.
+- Charts of very small values, such as a coin priced in billionths, are no longer drawn as a flat line.
+
+### Fixed in release candidates
+
+- A Yahoo Finance stock with a share class (such as BRK-B) is no longer cut off at the hyphen, which could show another company's logo or name it by half its ticker.
+- European ETFs from Yahoo Finance (such as DCAM.PA) are no longer refused as “Not a US stock ticker” when a watchlist is imported or when an AI app asks for them.
+- The symbol search preview now draws a stock's chart as soon as its market opens, instead of saying there is none for the first 15 minutes.
+
 ## 0.6.0-rc.49 (2026-12-09)
 
 ### New
