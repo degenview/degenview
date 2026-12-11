@@ -759,7 +759,6 @@ fn measurement(
     ];
     screen.outlines.push(polygon.clone());
     screen.fill = polygon;
-    screen.hit.push(rect);
 
     // The arrows: one across the price move, one along the time.
     let middle = rect.center();

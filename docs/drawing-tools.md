@@ -257,9 +257,8 @@ of the plot also pans while it sets the second point; here the draft's drag does
 A middle click removes the drawing under the pointer, with any tool held and with the Eraser; on a
 drawing that is part of the selection it removes the whole selection, by the same rule as Delete
 (saved drawings come back with one undo step; a Ruler is a measurement and undo does not bring it
-back; locked ones are asked about). A locked drawing is not a target, and neither is the
-inside of a filled shape: only its lines, handles and the surfaces that are the drawing itself (text
-boxes, tables, measurers). Under Demonstration nothing is removed. Read from TradingView's code and
+back; locked ones are asked about). A locked drawing is not a target; otherwise it finds drawings
+as a click does ([below](#picking-and-moving)). Under Demonstration nothing is removed. Read from TradingView's code and
 probed on its web chart (2026-12-09): the single, selected, locked and filled cases. **Different
 here:** there a selection holding a locked drawing is left whole, without a question.
 
@@ -271,9 +270,34 @@ are not. Where two meet the one painted on top goes, so a built-in wins over a s
 chart (`behind_chart = true`, or the user's visual order). **Different here:** TradingView's middle click also removes a compared market, which this
 one leaves.
 
-Selection hit-tests the real geometry: strokes, arrow glyphs, curves, and the interior of filled
-shapes. A selected drawing's handles win over everything beneath them. Shift-click builds a
-selection, which moves, locks, hides, duplicates and deletes together as one step.
+## Picking and moving
+
+Only with the cursor in hand (Cross, Dot or Arrow). With a drawing tool armed nothing lights up,
+is selected or moves: a press places a point.
+
+| | Rule |
+|---|---|
+| Line, outline, curve | within 3 pt plus half its width (`HIT_TOLERANCE`) |
+| Handle | within 8 pt of its middle (`HANDLE_REACH`), on any unlocked drawing, selected or not |
+| Inside of a rectangle, circle or ellipse | only while it is selected, filled or not |
+| Other fills and shading (triangle, channel, Fibonacci, Gann, ranges) | never: a drag there pans |
+| Surfaces that are the drawing (text boxes, tables, pictures, position zones) | always |
+| Two under the pointer | a handle before a body; then the selected before the rest, top down |
+
+- The **press** selects, and a press on empty plot lets go of the selection, before any drag.
+- A drag moves the whole selection; a handle drag reshapes that drawing and leaves it the only one
+  selected.
+- **Ctrl/⌘-click** adds or takes away; **Ctrl/⌘-drag** of a body moves a copy of the selection.
+  Shift does not build a selection ([measuring](#measuring-with-shift)).
+- A locked drawing is selected but does not move: the drag pans.
+- Pointer: the hand on a body or a locked drawing, the arrow on a point handle, resize arrows on
+  box edges and corners, the grabbing hand while moving. Hovered and selected drawings show their
+  handles.
+
+Measured on TradingView (web, signed in, 2026-12-11), from its page code and by pointer events on
+trend lines, rectangles, circles, ellipses and its other shapes. **Different here:** a drag starts
+after egui's 6 pt rather than TradingView's 5 pt (across plus down); touch has the mouse's margins.
+**Not measured:** which of the other tools' handles show a resize arrow there.
 
 Each shape has the handles its geometry needs (eight on a rectangle or ellipse, a radius handle on
 a circle, three on a rotated rectangle with the width handle on the far edge, vertices on paths,
@@ -401,9 +425,9 @@ a channel's width point is free (`baseline` hands `held` the first anchor only w
 placed). The held end goes through `keep_channel_width` like any other edit.
 
 Shift and a drag of a drawing's body hold it to the axis the pointer has travelled further
-along, taken afresh every frame (`edit::held_to_axis`). Shift may be down from the press: a
-selected drawing's end or body drags then (`begin_drag`), while a Shift-drag over a drawing
-outside the selection [measures](#measuring-with-shift) and moves nothing.
+along, taken afresh every frame (`edit::held_to_axis`). Shift may be down from the press: with a
+selection a drawing's end or body drags then (`begin_drag`), while with nothing selected a
+Shift-drag over a drawing [measures](#measuring-with-shift) and moves nothing.
 
 Measured on TradingView (web, signed in, 2026-12-09, by pointer events with Shift): the trend
 line, info line, ray, extended line, trend angle and the parallel, flat and disjoint channels
@@ -418,8 +442,8 @@ point, the level end drag, the body axis and the unsnapped pitchfork matched. **
 
 ## Measuring with Shift
 
-With the cursor in hand (Cross, Dot or Arrow), **Shift and a drag** on empty plot or over a drawing
-that is not selected, or **Shift+click on empty plot, move and click**, shows the Ruler's box and readout without arming the Ruler
+With the cursor in hand (Cross, Dot or Arrow), **Shift and a drag**, or **Shift+click, move and
+click**, on empty plot (which lets go of any selection) or over a drawing while nothing is selected, shows the Ruler's box and readout without arming the Ruler
 (`ui/drawing/layer/measure.rs`). Its points land where the Ruler's would, magnet included: Shift is
 the gesture here and does not turn the magnet off.
 
@@ -430,7 +454,7 @@ synced, listed by the Object tree or MCP. A picture of the chart shows it, as it
 |---|---|---|
 | Click, with or without Shift | sets the second point | removes it; the click does nothing else |
 | Shift+click on empty plot | sets the second point | removes it and starts the next |
-| Shift+click on a drawing | sets the second point | removes it and adds the drawing to the selection |
+| Shift+click on a drawing | sets the second point | removes it; starts the next with nothing selected, else selects the drawing |
 | Drag the plot | places the second point (no pan) | removes it and pans |
 | Drag an axis | scales as usual; it stays | the same |
 | Escape, right-click | removes it (no menu) | the same |
@@ -440,9 +464,9 @@ synced, listed by the Object tree or MCP. A picture of the chart shows it, as it
 A click means the modifiers recorded on its button event, not the frame's last ones. A picture of the
 chart shows the measurement with **Hide all drawings** on too, as the chart does.
 
-Losing window focus drops one being placed and keeps a finished one. Over a drawing or its handles
-Shift keeps what it did (a click builds the selection, a drag is the chart's), and with a tool armed
-it still constrains. Escape is spent on the measurement, not on the selection behind it.
+Losing window focus drops one being placed and keeps a finished one. With a selection, Shift on a
+drawing or its handles is that drawing's (a click selects it, a drag moves it held to an axis or
+angle), and with a tool armed it still constrains. Escape is spent on the measurement, not on the selection behind it.
 
 Measured on TradingView (web, signed in, 2026-12-05): Shift+click starts it, the pointer is followed
 without Shift, the next click (Shift or not) sets the end, then a click removes it, a Shift+click

@@ -39,7 +39,7 @@ mod volume_shapes;
 
 use super::geometry as geo;
 use super::render::{
-    self, HANDLE_RADIUS, HIT_TOLERANCE, RulerCorner, RulerPart, RulerReadout, TimeIndex,
+    self, HANDLE_REACH, HIT_TOLERANCE, RulerCorner, RulerPart, RulerReadout, TimeIndex,
 };
 use crate::model::chart::viewport::BarWidths;
 use crate::model::chart::viewport::zoom::Slots;
@@ -69,8 +69,6 @@ const MIN_DRAG: f32 = 4.0;
 const MIN_EXTENT: f32 = 2.0;
 /// A click this near (px) the first vertex of an open shape closes it.
 const CLOSE_RADIUS: f32 = 9.0;
-/// The reach (px) of a handle beyond its drawn radius.
-const HANDLE_REACH: f32 = HANDLE_RADIUS + 3.0;
 /// The note left in the context for the workspace: a table's cell is selected on some chart, so
 /// Copy, Cut and Paste are the cell's this frame and not the drawing's.
 pub(in crate::ui) const TABLE_CELL_FLAG: &str = "drawing-table-cell-selected";
@@ -581,6 +579,8 @@ struct Edit {
     currents: Vec<Drawing>,
     part: Part,
     press: Pos2,
+    /// Dragged with Command (Ctrl) held: `originals` are copies, added where they are let go.
+    copies: bool,
 }
 
 enum Gesture {
@@ -615,6 +615,9 @@ pub(in crate::ui) struct DrawingLayer {
     /// The Eraser is over a locked drawing, which it leaves alone.
     erase_blocked: bool,
     hover: Option<Hit>,
+    /// What was selected when the button went down: the press already changes the selection,
+    /// and the click that follows reads what it was.
+    selected_before_press: Option<Vec<u64>>,
     /// Escape cancelled a gesture mid-drag; keep the plot from panning until release.
     cancelled_drag: bool,
     cache: HashMap<u64, CacheEntry>,
@@ -659,6 +662,25 @@ fn hit_legacy(drawing: &Drawing, pointer: Pos2, proj: &Projection) -> Option<Par
             })
         }
         _ => None,
+    }
+}
+
+/// The pointer over a drawing's part, as TradingView shows it: the hand on a body, the plain
+/// arrow on a point, a resize arrow on a box's edges and corners.
+fn part_cursor(part: Part) -> CursorIcon {
+    match part {
+        Part::Body => CursorIcon::PointingHand,
+        Part::Anchor(_) | Part::Label => CursorIcon::Default,
+        Part::Width | Part::Column(_) => CursorIcon::ResizeHorizontal,
+        Part::Row(_) => CursorIcon::ResizeVertical,
+        Part::Box(handle) => match handle {
+            BoxHandle::TopLeft | BoxHandle::BottomRight => CursorIcon::ResizeNwSe,
+            BoxHandle::TopRight | BoxHandle::BottomLeft => CursorIcon::ResizeNeSw,
+            BoxHandle::Top | BoxHandle::Bottom => CursorIcon::ResizeVertical,
+            BoxHandle::Left | BoxHandle::Right => CursorIcon::ResizeHorizontal,
+        },
+        Part::Corner(RulerCorner::TopLeft | RulerCorner::BottomRight) => CursorIcon::ResizeNwSe,
+        Part::Corner(_) => CursorIcon::ResizeNeSw,
     }
 }
 
@@ -819,7 +841,9 @@ impl DrawingLayer {
         screen
     }
 
-    /// The topmost drawing under `pointer`; a selected drawing's handles win over anything.
+    /// The drawing under `pointer`, found as TradingView finds it: a handle of any drawing wins
+    /// over every body, and among equals the selected ones come before the rest, each from the
+    /// top down.
     fn hit_test(
         &mut self,
         frame: &DrawingFrame,
@@ -827,81 +851,79 @@ impl DrawingLayer {
         proj: &Projection,
         handles: bool,
     ) -> Option<Hit> {
-        handles
-            .then(|| self.selected_handle(frame, pointer, proj))
-            .flatten()
-            .or_else(|| self.topmost(frame, pointer, proj, true))
-    }
-
-    /// The handle or table border of the one selected drawing under `pointer`.
-    fn selected_handle(
-        &mut self,
-        frame: &DrawingFrame,
-        pointer: Pos2,
-        proj: &Projection,
-    ) -> Option<Hit> {
-        if let [selected] = frame.selected[..]
-            && let Some(drawing) = frame.drawings.iter().find(|d| d.id() == selected)
-            && frame.shows(drawing)
-            && !drawing.locked()
-            && let Some(screen) = self.screen(drawing, proj)
-            && let Some(part) = screen
-                .handle_at(pointer, HANDLE_REACH)
-                .or_else(|| screen.divider_at(pointer, DIVIDER_REACH))
-        {
-            return Some(Hit {
-                id: selected,
-                part,
-                locked: false,
-            });
-        }
-        None
-    }
-
-    /// The topmost drawing whose body is under `pointer`. With `fills` off the inside of a filled
-    /// shape does not count, only its lines and the surfaces that are the drawing itself (a text
-    /// box, a table, a measurer).
-    fn topmost(
-        &mut self,
-        frame: &DrawingFrame,
-        pointer: Pos2,
-        proj: &Projection,
-        fills: bool,
-    ) -> Option<Hit> {
-        for drawing in frame.drawings.iter().rev() {
-            if !frame.shows(drawing) {
-                continue;
-            }
-            let part = match drawing {
-                Drawing::Brush { .. } | Drawing::Shape { .. } => {
-                    let Some(screen) = self.screen(drawing, proj) else {
-                        continue;
-                    };
-                    let style = drawing.style().copied().unwrap_or_default();
-                    let open = self.open_notes.contains(&drawing.id());
-                    let tolerance = HIT_TOLERANCE + style.stroke.width / 2.0;
-                    // A trend line's ends can be grabbed without selecting it first, as they
-                    // always could, whether or not it has text.
-                    let end = (drawing.tool() == Some(Tool::TrendLine))
-                        .then(|| screen.handle_at(pointer, HANDLE_REACH))
-                        .flatten();
-                    end.or_else(|| {
-                        screen
-                            .hits_body(pointer, tolerance, fills && style.fill.enabled, open)
-                            .then_some(Part::Body)
-                    })
+        let drawings = frame.drawings;
+        let order: Vec<&Drawing> = [true, false]
+            .into_iter()
+            .flat_map(|selected| {
+                drawings.iter().rev().filter(move |drawing| {
+                    frame.shows(drawing) && frame.is_selected(drawing.id()) == selected
+                })
+            })
+            .collect();
+        let hit = |drawing: &Drawing, part| Hit {
+            id: drawing.id(),
+            part,
+            locked: drawing.locked(),
+        };
+        if handles {
+            for drawing in order.iter().filter(|drawing| !drawing.locked()) {
+                if let Some(part) = self.handle_of(frame, drawing, pointer, proj) {
+                    return Some(hit(drawing, part));
                 }
-                _ => hit_legacy(drawing, pointer, proj),
-            };
-            if let Some(part) = part {
-                return Some(Hit {
-                    id: drawing.id(),
-                    part,
-                    locked: drawing.locked(),
-                });
             }
         }
-        None
+        order.iter().find_map(|drawing| {
+            self.body_of(frame, drawing, pointer, proj)
+                .map(|part| hit(drawing, part))
+        })
+    }
+
+    /// The handle of `drawing` under `pointer`, or a border of the one selected table.
+    fn handle_of(
+        &mut self,
+        frame: &DrawingFrame,
+        drawing: &Drawing,
+        pointer: Pos2,
+        proj: &Projection,
+    ) -> Option<Part> {
+        match drawing {
+            Drawing::Brush { .. } | Drawing::Shape { .. } => {
+                let screen = self.screen(drawing, proj)?;
+                screen.handle_at(pointer, HANDLE_REACH).or_else(|| {
+                    (frame.selected == [drawing.id()])
+                        .then(|| screen.divider_at(pointer, DIVIDER_REACH))
+                        .flatten()
+                })
+            }
+            _ => hit_legacy(drawing, pointer, proj).filter(|part| *part != Part::Body),
+        }
+    }
+
+    /// Whether `pointer` is on the body of `drawing`. The inside of a rectangle, circle or
+    /// ellipse counts only while it is selected, as on TradingView.
+    fn body_of(
+        &mut self,
+        frame: &DrawingFrame,
+        drawing: &Drawing,
+        pointer: Pos2,
+        proj: &Projection,
+    ) -> Option<Part> {
+        match drawing {
+            Drawing::Brush { .. } | Drawing::Shape { .. } => {
+                let screen = self.screen(drawing, proj)?;
+                let width = drawing.style().copied().unwrap_or_default().stroke.width;
+                let interior = frame.is_selected(drawing.id())
+                    && matches!(
+                        drawing.tool(),
+                        Some(Tool::Rectangle | Tool::Circle | Tool::Ellipse)
+                    );
+                let open = self.open_notes.contains(&drawing.id());
+                screen
+                    .hits_body(pointer, HIT_TOLERANCE + width / 2.0, interior, open)
+                    .then_some(Part::Body)
+            }
+            _ => hit_legacy(drawing, pointer, proj),
+        }
     }
 
     /// Runs one frame of drawing input. Returns whether the plot drag is claimed.
@@ -977,7 +999,9 @@ impl DrawingLayer {
         self.handle_keys(ui, response, frame, proj);
 
         self.hover = None;
+        // A drawing tool in hand picks nothing up, so nothing lights up under it.
         if self.gesture.is_none()
+            && frame.tool == Tool::Cursor
             && !self.is_measuring()
             && response.hovered()
             && let Some(point) = pointer.filter(|point| plot.contains(*point))
@@ -986,6 +1010,13 @@ impl DrawingLayer {
         }
 
         let primary = PointerButton::Primary;
+        if response.is_pointer_button_down_on()
+            && ui.input(|input| input.pointer.primary_pressed())
+            && let Some(point) = press.filter(|point| plot.contains(*point))
+        {
+            let held = button_modifiers(ui, true).unwrap_or(modifiers);
+            self.press(point, held, frame, proj);
+        }
         // Only a drag begun on the plot is the drawings': one on an axis or a pane is the chart's.
         if response.drag_started_by(primary)
             && let Some(point) = press.filter(|point| plot.contains(*point))
@@ -1155,6 +1186,47 @@ impl DrawingLayer {
         }
     }
 
+    /// The button went down on the plot with the cursor in hand: selection answers the press,
+    /// not the release, so a drag of empty chart lets go of what was selected.
+    fn press(
+        &mut self,
+        point: Pos2,
+        modifiers: egui::Modifiers,
+        frame: &mut DrawingFrame,
+        proj: &Projection,
+    ) {
+        self.selected_before_press = Some(frame.selected.clone());
+        if frame.tool != Tool::Cursor
+            || self.gesture.is_some()
+            || (self.measure.is_some() && !modifiers.shift)
+            // The text place and the cells of the one selected drawing are part of it,
+            // wherever they reach.
+            || self.text_at(frame, point).is_some()
+            || self.table_cell_at(frame, point, proj).is_some()
+        {
+            return;
+        }
+        let measures = self.shift_measures(point, modifiers, frame, proj);
+        let hit = self
+            .hit_test(frame, point, proj, true)
+            .filter(|_| !measures);
+        match hit {
+            Some(hit) if !frame.is_selected(hit.id) => {
+                let mut selection = if modifiers.command {
+                    frame.selected.clone()
+                } else {
+                    Vec::new()
+                };
+                selection.push(hit.id);
+                frame.select = Some(selection);
+            }
+            None if !modifiers.command && !frame.selected.is_empty() => {
+                frame.select = Some(Vec::new());
+            }
+            _ => {}
+        }
+    }
+
     fn begin_drag(
         &mut self,
         press: Pos2,
@@ -1174,42 +1246,59 @@ impl DrawingLayer {
             let Some(hit) = self.hit_test(frame, press, proj, true) else {
                 return;
             };
-            // Shift builds a selection and starts a measurement, so a drawing outside the
-            // selection is no target. One inside it drags with Shift down, held to a line's
-            // angle or the body's axis, as on TradingView.
-            if modifiers.shift && !frame.is_selected(hit.id) {
-                return;
-            }
-            // Pressing a drawing outside the selection selects it alone; inside, the selection
-            // moves together.
+            // Pressing a drawing outside the selection selects it alone, or with Command adds
+            // it; inside, the selection moves together.
             let selection = if frame.is_selected(hit.id) {
                 frame.selected.clone()
             } else {
-                frame.select = Some(vec![hit.id]);
-                vec![hit.id]
+                let mut selection = if modifiers.command {
+                    frame.selected.clone()
+                } else {
+                    Vec::new()
+                };
+                selection.push(hit.id);
+                frame.select = Some(selection.clone());
+                selection
             };
+            // Reshaping is of one drawing, which is left as the only one selected.
+            if hit.part != Part::Body && selection != [hit.id] {
+                frame.select = Some(vec![hit.id]);
+            }
             if hit.locked {
                 return;
             }
-            let moving_group = hit.part == Part::Body && selection.len() > 1;
-            let originals: Vec<Drawing> = frame
+            let moving = hit.part == Part::Body;
+            let copies = moving && modifiers.command;
+            let mut originals: Vec<Drawing> = frame
                 .drawings
                 .iter()
                 .filter(|drawing| {
-                    if moving_group {
-                        selection.contains(&drawing.id()) && !drawing.locked()
+                    if moving {
+                        selection.contains(&drawing.id())
+                            && !drawing.locked()
+                            && !(copies && drawing.is_ruler())
                     } else {
                         drawing.id() == hit.id
                     }
                 })
                 .cloned()
                 .collect();
+            if copies {
+                originals = originals
+                    .into_iter()
+                    .map(|drawing| {
+                        let id = frame.copy_id(drawing.id());
+                        drawing.with_id(id)
+                    })
+                    .collect();
+            }
             if !originals.is_empty() {
                 self.gesture = Some(Gesture::Edit(Edit {
                     currents: originals.clone(),
                     originals,
                     part: hit.part,
                     press,
+                    copies,
                 }));
             }
             return;
@@ -1313,6 +1402,13 @@ impl DrawingLayer {
         proj: &Projection,
     ) {
         match self.gesture.take() {
+            Some(Gesture::Edit(edit)) if edit.copies => {
+                frame.select = Some(edit.currents.iter().map(Drawing::id).collect());
+                for mut copy in edit.currents {
+                    copy.set_locked(false);
+                    frame.commands.push(DrawingCommand::Add(copy));
+                }
+            }
             Some(Gesture::Edit(edit)) => {
                 for (original, current) in edit.originals.iter().zip(&edit.currents) {
                     if current != original {
@@ -1414,9 +1510,15 @@ impl DrawingLayer {
         }
         match frame.tool {
             Tool::Cursor => {
-                // A click on a cell of the one selected table selects it; a second edits it.
-                if !modifiers.shift
+                let before = self
+                    .selected_before_press
+                    .take()
+                    .unwrap_or_else(|| frame.selected.clone());
+                // A click on a cell of the table that was already the one selected selects it;
+                // a second edits it.
+                if !modifiers.command
                     && let Some((id, row, column)) = self.table_cell_at(frame, point, proj)
+                    && before == [id]
                 {
                     self.table_cell = Some((id, row, column));
                     if double {
@@ -1424,22 +1526,24 @@ impl DrawingLayer {
                     }
                     return;
                 }
-                // A click on the text place of the one selected drawing edits its text, ahead of
-                // whatever line the text sits on.
-                if !modifiers.shift
+                // A click on the text place of the drawing that was already the one selected
+                // edits its text, ahead of whatever line the text sits on.
+                if !modifiers.command
                     && let Some(id) = self.text_at(frame, point)
+                    && before == [id]
                     && self.begin_text_edit(id, frame, proj)
                 {
                     return;
                 }
-                // Shift is for building a selection: a handle under the pointer is no target.
-                let hit = self.hit_test(frame, point, proj, !modifiers.shift);
-                if !modifiers.shift {
+                let hit = self.hit_test(frame, point, proj, true);
+                if !modifiers.command {
                     self.toggle_notes(hit, point, frame, proj);
                 }
-                frame.select = Some(match (hit, modifiers.shift) {
+                // Command (Ctrl) adds and takes away; a plain click, with Shift or not, selects
+                // the one drawing.
+                frame.select = Some(match (hit, modifiers.command) {
                     (Some(hit), true) => {
-                        let mut selection = frame.selected.clone();
+                        let mut selection = before;
                         if let Some(index) = selection.iter().position(|id| *id == hit.id) {
                             selection.remove(index);
                         } else {
@@ -1448,7 +1552,7 @@ impl DrawingLayer {
                         selection
                     }
                     (Some(hit), false) => vec![hit.id],
-                    (None, true) => frame.selected.clone(),
+                    (None, true) => before,
                     (None, false) => Vec::new(),
                 });
                 if double
@@ -1534,16 +1638,13 @@ impl DrawingLayer {
     }
 
     /// Removes the drawing under the pointer, or the whole selection when it is part of it, as
-    /// TradingView does, whatever tool is held. A locked drawing and the inside of a filled shape
-    /// are not targets. Not while a drag or an Eraser sweep holds the drawings.
+    /// TradingView does, whatever tool is held. A locked drawing is not a target. Not while a drag or an Eraser sweep holds the drawings.
     fn middle_click(&mut self, point: Pos2, frame: &mut DrawingFrame, proj: &Projection) {
         if self.sweep.is_some() || matches!(self.gesture, Some(Gesture::Edit(_))) {
             frame.middle_claimed = true;
             return;
         }
-        let hit = self
-            .selected_handle(frame, point, proj)
-            .or_else(|| self.topmost(frame, point, proj, false));
+        let hit = self.hit_test(frame, point, proj, true);
         frame.middle_claimed = hit.is_some();
         let Some(hit) = hit.filter(|hit| !hit.locked) else {
             return;
@@ -1690,7 +1791,8 @@ impl DrawingLayer {
     fn set_cursor(&self, ui: &egui::Ui, pointer: Option<Pos2>, frame: &DrawingFrame, plot: Rect) {
         let over_plot = pointer.is_some_and(|point| plot.contains(point));
         let icon = match &self.gesture {
-            Some(Gesture::Edit(_)) => Some(CursorIcon::Grabbing),
+            Some(Gesture::Edit(edit)) if edit.part == Part::Body => Some(CursorIcon::Grabbing),
+            Some(Gesture::Edit(edit)) => Some(part_cursor(edit.part)),
             Some(Gesture::Draft(_)) => Some(CursorIcon::Crosshair),
             None if !over_plot => None,
             None if self.is_measuring() => Some(CursorIcon::Crosshair),
@@ -1700,22 +1802,10 @@ impl DrawingLayer {
             None if pointer.is_some_and(|point| self.text_at(frame, point).is_some()) => {
                 Some(CursorIcon::Text)
             }
-            None => self.hover.map(|hit| match hit.part {
-                Part::Body => CursorIcon::Move,
-                Part::Anchor(_) | Part::Label => CursorIcon::Grab,
-                Part::Width | Part::Column(_) => CursorIcon::ResizeHorizontal,
-                Part::Row(_) => CursorIcon::ResizeVertical,
-                Part::Box(handle) => match handle {
-                    BoxHandle::TopLeft | BoxHandle::BottomRight => CursorIcon::ResizeNwSe,
-                    BoxHandle::TopRight | BoxHandle::BottomLeft => CursorIcon::ResizeNeSw,
-                    BoxHandle::Top | BoxHandle::Bottom => CursorIcon::ResizeVertical,
-                    BoxHandle::Left | BoxHandle::Right => CursorIcon::ResizeHorizontal,
-                },
-                Part::Corner(RulerCorner::TopLeft | RulerCorner::BottomRight) => {
-                    CursorIcon::ResizeNwSe
-                }
-                Part::Corner(_) => CursorIcon::ResizeNeSw,
-            }),
+            // A locked drawing can only be picked, wherever on it the pointer is.
+            None => self
+                .hover
+                .map(|hit| part_cursor(if hit.locked { Part::Body } else { hit.part })),
         };
         if let Some(icon) = icon {
             ui.ctx().set_cursor_icon(icon);
@@ -1791,6 +1881,15 @@ impl DrawingLayer {
                 selected && single,
                 false,
             );
+        }
+        // The copies being dragged are not among the drawings until they are let go.
+        if let Some(Gesture::Edit(edit)) = &gesture
+            && edit.copies
+        {
+            for copy in &edit.currents {
+                live.insert(copy.id());
+                self.paint_drawing(&clipped, proj, copy, true, false, false);
+            }
         }
         self.cache.retain(|id, _| live.contains(id));
         self.text_boxes.retain(|id, _| live.contains(id));
@@ -2006,12 +2105,8 @@ impl DrawingLayer {
                         }
                     }
                 }
-                // A trend line shows its ends while hovered as well, as it always did.
-                let hover_handles = emphasized
-                    && !draft
-                    && !drawing.locked()
-                    && drawing.tool() == Some(Tool::TrendLine);
-                if (with_handles || hover_handles) && !drawing.locked() {
+                // Hovered and selected drawings show their handles.
+                if (with_handles || (emphasized && !draft)) && !drawing.locked() {
                     let color = drawing
                         .style()
                         .map_or(Color32::WHITE, |style| {
