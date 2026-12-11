@@ -106,6 +106,7 @@ fn event_results(event: &Value) -> Vec<SearchResult> {
                 .filter(|value| (0.0..=1.0).contains(value))
         });
         results.push(SearchResult {
+            etf: false,
             symbol: label.to_owned(),
             full_symbol: token_id,
             source: degenview_market_core::DataSource::Polymarket,

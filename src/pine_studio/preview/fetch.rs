@@ -5,11 +5,11 @@ use super::{
     CANDLE_LIMIT, MARKET_KEY, PreviewMarket, PreviewState, RECENTS_KEY, RECENTS_LIMIT,
     TIMEFRAME_KEY,
 };
-use crate::format;
 use crate::service::work_queue;
 use crate::service::{self};
 use degenview_market::error::ProviderError;
-use degenview_market_core::Timeframe;
+use degenview_market_core::market::history;
+use degenview_market_core::{Kline, Timeframe};
 use eframe::egui;
 use std::time::Instant;
 
@@ -27,8 +27,10 @@ impl PreviewState {
         }
         let market = self.market.clone();
         let timeframe = self.timeframe;
-        self.inbox = Some(work_queue::start_for(
+        let ticker = market.ticker.clone();
+        self.inbox = Some(work_queue::start_for_market(
             market.source,
+            &ticker,
             Some(ctx.into()),
             move || service::fetch_klines(market.source, &market.ticker, timeframe, CANDLE_LIMIT),
         ));
@@ -49,11 +51,27 @@ impl PreviewState {
         self.loading = false;
         match result {
             Ok(candles) => {
-                self.set_candles(candles);
+                self.take_newest(candles);
                 self.error = None;
             }
             Err(error) => self.error = Some(error),
         }
+    }
+
+    /// Takes a fetch of the newest candles. A range that keeps history adds it to what is held;
+    /// the shortest one is the fetch itself.
+    pub(super) fn take_newest(&mut self, fresh: Vec<Kline>) {
+        if !self.range.keeps_history() {
+            self.set_candles(fresh);
+            return;
+        }
+        let refreshed = history::refreshed(self.market.source, &self.candles, fresh);
+        let mut candles = refreshed.candles;
+        // New candles add to the range's history, so a run goes on rather than starting over.
+        if history::bound(&mut candles, self.range.bars()) || refreshed.restarted {
+            self.forget_older();
+        }
+        self.set_candles(candles);
     }
 
     pub(super) fn select_market(&mut self, market: PreviewMarket) {
@@ -80,6 +98,7 @@ impl PreviewState {
     /// for it: its answer would be taken for the new one's.
     fn forget_candles(&mut self) {
         self.set_candles(Vec::new());
+        self.forget_older();
         self.show_newest_bars();
         self.inbox = None;
         self.loading = false;
@@ -103,6 +122,6 @@ impl PreviewState {
     pub(super) fn price_line(&self) -> Option<(String, f64)> {
         let last = self.candles.last()?;
         let change = self.card.visible_change(&self.candles)?;
-        Some((format::price(last.close), change))
+        Some((self.card.price_format().format(last.close), change))
     }
 }

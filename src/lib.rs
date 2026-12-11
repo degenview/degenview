@@ -47,8 +47,8 @@ pub fn run_gui_with(
     crash_report::note("opening the database");
     let store = store::open_default()?;
     crash_report::note("database open");
-    // Before the first request: every agent and live feed follows this proxy setting.
-    service::net::proxy::init(&degenview_market_core::lock::lock(&store));
+    // Before the first request: every agent and live feed follows the saved network settings.
+    service::net::init(&degenview_market_core::lock::lock(&store));
     // Before the first window draws: every label is looked up in this language.
     host::language::init(&degenview_market_core::lock::lock(&store));
     // Before the first chart draws: it asks what each of the user's own series is.
@@ -62,6 +62,14 @@ pub fn run_gui_with(
     model::timezone::set_system_offset_provider(service::system::timezone::local_utc_offset_secs);
     model::timezone::set_active_timezone(
         degenview_market_core::lock::lock(&store).chart_timezone(),
+    );
+    // Before the first chart draws: how every chart writes dates and times.
+    model::chart::moment_format::set_active(
+        degenview_market_core::lock::lock(&store).moment_format(),
+    );
+    // Before the first watchlist price is shown: what a crypto or forex market's change is measured from.
+    model::watchlist::daily_change::set_active(
+        degenview_market_core::lock::lock(&store).daily_change(),
     );
     // A database copied from another Mac becomes this Mac's own before anything reads its ids.
     host::sync::adopt_this_mac(&store);
@@ -103,18 +111,29 @@ pub fn run_gui_with(
         crash_report::note("creating the window and graphics");
         let renderer_ready = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let ready = renderer_ready.clone();
+        let needs_gpu = graphics.needs_gpu();
+        let no_gpu = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let refused = no_gpu.clone();
         let (store, sync) = (store.clone(), sync.clone());
         let result = eframe::run_native(
             "DegenView",
             options,
             Box::new(move |creation| {
-                ready.store(true, std::sync::atomic::Ordering::Relaxed);
                 // Which adapter and backend was chosen is the first thing to ask about a start that
                 // shows nothing (a driver that hangs or crashes ends the log here).
                 crash_report::note(&match &creation.wgpu_render_state {
                     Some(state) => format!("graphics ready: {:?}", state.adapter.get_info()),
                     None => "graphics ready".to_owned(),
                 });
+                let software = creation
+                    .wgpu_render_state
+                    .as_ref()
+                    .is_some_and(|state| graphics::is_software(&state.adapter.get_info()));
+                if needs_gpu && software {
+                    refused.store(true, std::sync::atomic::Ordering::Relaxed);
+                    return Err("only a software renderer on these backends".into());
+                }
+                ready.store(true, std::sync::atomic::Ordering::Relaxed);
                 // Data of the user's own arrives on threads: an idle window draws it at once.
                 let window = creation.egui_ctx.clone();
                 service::custom::changes::set_waker(move || window.request_repaint());
@@ -123,6 +142,10 @@ pub fn run_gui_with(
         );
         match result {
             Ok(()) => graphics::Outcome::Started(()),
+            Err(error) if no_gpu.load(std::sync::atomic::Ordering::Relaxed) => {
+                crash_report::note("software renderer only; looking for a GPU");
+                graphics::Outcome::SoftwareOnly(error.into())
+            }
             Err(error) if renderer_ready.load(std::sync::atomic::Ordering::Relaxed) => {
                 graphics::Outcome::Failed(error.into())
             }

@@ -47,6 +47,14 @@ mod transport {
             rate_limit::geckoterminal()
         ));
         assert!(std::ptr::eq(limiter(Pace::Kraken), rate_limit::kraken()));
+        assert!(std::ptr::eq(
+            limiter(Pace::CryptoCap),
+            rate_limit::crypto_cap()
+        ));
+        assert!(!std::ptr::eq(
+            limiter(Pace::CryptoCap),
+            limiter(Pace::Tiingo)
+        ));
         for waits in [true, false] {
             assert!(std::ptr::eq(
                 limiter(Pace::Alpaca { waits }),
@@ -74,6 +82,7 @@ mod transport {
         assert!(!is_held(Pace::Alpaca { waits: false }, true));
         // A host that spaces its requests keeps its gap whoever asks.
         assert!(is_held(Pace::Kraken, false));
+        assert!(is_held(Pace::CryptoCap, false));
     }
 
     /// What `send` handed to the transport, and when the wait for the host's turn came.

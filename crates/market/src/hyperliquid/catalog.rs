@@ -60,6 +60,7 @@ impl ListedPair {
             Some((base, quote)) => hit.pair(base.clone(), quote.clone()),
             // A perpetual names no quote; its asset is its name without the dex.
             None => SearchResult {
+                etf: false,
                 base: Some(DataSource::Hyperliquid.base_asset(&self.id)),
                 ..hit
             },

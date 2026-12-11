@@ -159,6 +159,7 @@ fn hint_label(hint: Hint) -> String {
     match hint {
         Hint::Paste => shortcut::PASTE.label(),
         Hint::ResetView => shortcut::RESET_VIEW.label(),
+        Hint::InvertScale => shortcut::SCALE_INVERT.label(),
     }
 }
 

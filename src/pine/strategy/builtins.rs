@@ -278,7 +278,8 @@ pub fn trade_property(
 
 /// A trade's profit as a percentage of what it put in (entry price × quantity); None when that is 0.
 fn profit_percent(profit: f64, price: f64, quantity: f64) -> Option<f64> {
-    let basis = price * quantity;
+    // Of the entry's size, so a gain on a spread below zero stays a gain.
+    let basis = price.abs() * quantity;
     (basis != 0.0).then(|| profit / basis * 100.0)
 }
 
@@ -619,6 +620,12 @@ fn place_close(args: &[Arg], state: &mut RuntimeState) -> Result<RuntimeValue, D
 mod tests {
     use super::*;
     use RuntimeValue::{Float, Na, String as Str};
+
+    #[test]
+    fn a_gain_below_zero_is_a_positive_percentage() {
+        assert_eq!(profit_percent(5.0, -100.0, 1.0), Some(5.0));
+        assert_eq!(profit_percent(-5.0, -100.0, 1.0), Some(-5.0));
+    }
 
     fn arg(value: RuntimeValue) -> Arg {
         Arg { name: None, value }

@@ -10,7 +10,7 @@ const DAY_MS: i64 = 86_400_000;
 /// at all (it is still loading).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Trend {
-    /// Closes, oldest first.
+    /// Prices, oldest first: closes, led by the opening price where the span is the last day.
     Ready(Vec<f32>),
     /// The market has no history to show.
     Unavailable,
@@ -51,31 +51,53 @@ pub fn closes_within(candles: &[Kline], days: u32) -> Vec<f32> {
         .collect()
 }
 
-/// The closes of the candles that opened within the 24 hours up to the newest one, oldest first.
+/// The line of the candles that opened within the 24 hours up to the newest one.
 /// Counted back from the newest candle, so a market resting over a weekend still has its last day.
-pub fn last_day_closes(candles: &[Kline]) -> Vec<f32> {
+pub fn last_day_line(candles: &[Kline]) -> Vec<f32> {
     let Some(newest) = candles.last() else {
         return Vec::new();
     };
     let since = newest.open_time - DAY_MS;
-    candles
-        .iter()
-        .filter(|candle| candle.open_time > since)
-        .map(|candle| candle.close as f32)
-        .collect()
+    line_from_open(candles.iter().filter(|candle| candle.open_time > since))
 }
 
-/// The closes of the newest candle's New York day: a US stock's last session, whose change is the
+/// The line of the newest candle's New York day: a US stock's last session, whose change is the
 /// one quoted, rather than 24 hours that would reach into the session before.
-pub fn last_session_closes(candles: &[Kline]) -> Vec<f32> {
+pub fn last_session_line(candles: &[Kline]) -> Vec<f32> {
     let Some(newest) = candles.last() else {
         return Vec::new();
     };
     let day = session::local_day(newest.open_time);
-    candles
-        .iter()
-        .filter(|candle| session::local_day(candle.open_time) == day)
-        .map(|candle| candle.close as f32)
+    line_from_open(
+        candles
+            .iter()
+            .filter(|candle| session::local_day(candle.open_time) == day),
+    )
+}
+
+/// The line of the newest candle's UTC date: the last session of a market whose session lies
+/// inside one UTC day (a European fund's, 08:00 to 16:30 UTC), rather than 24 hours that would
+/// reach into the session before.
+pub fn last_utc_day_line(candles: &[Kline]) -> Vec<f32> {
+    let Some(newest) = candles.last() else {
+        return Vec::new();
+    };
+    let day = newest.open_time.div_euclid(DAY_MS);
+    line_from_open(
+        candles
+            .iter()
+            .filter(|candle| candle.open_time.div_euclid(DAY_MS) == day),
+    )
+}
+
+/// The price a span opened at, then each of its candles' closes, oldest first. A span of one
+/// candle, a session that has just opened, is already a line.
+fn line_from_open<'a>(span: impl Iterator<Item = &'a Kline>) -> Vec<f32> {
+    let mut span = span.peekable();
+    let opened = span.peek().map(|candle| candle.open as f32);
+    opened
+        .into_iter()
+        .chain(span.map(|candle| candle.close as f32))
         .collect()
 }
 
@@ -110,14 +132,40 @@ mod tests {
     fn a_last_day_ends_at_the_newest_candle_and_a_session_at_its_new_york_day() {
         let hour = |index: i64| Kline {
             open_time: index * 3_600_000,
+            open: index as f64 - 0.5,
             ..day(0, index as f64)
         };
         let candles: Vec<Kline> = (0..60).map(hour).collect();
-        assert_eq!(last_day_closes(&candles).len(), 24);
-        assert_eq!(last_day_closes(&candles).first(), Some(&36.0));
+        // The 24 closes after the price the first of them opened at.
+        assert_eq!(last_day_line(&candles).len(), 25);
+        assert_eq!(last_day_line(&candles)[..2], [35.5, 36.0]);
         // Hour 59 is 11:00 UTC on 3 January 1970, which began in New York at 05:00 UTC.
-        assert_eq!(last_session_closes(&candles).first(), Some(&53.0));
-        assert!(last_day_closes(&[]).is_empty() && last_session_closes(&[]).is_empty());
+        assert_eq!(last_session_line(&candles)[..2], [52.5, 53.0]);
+        // A European fund's session is its UTC date: hours 48 to 59.
+        assert_eq!(last_utc_day_line(&candles).len(), 13);
+        assert_eq!(last_utc_day_line(&candles)[..2], [47.5, 48.0]);
+        assert!(
+            last_day_line(&[]).is_empty()
+                && last_session_line(&[]).is_empty()
+                && last_utc_day_line(&[]).is_empty()
+        );
+    }
+
+    #[test]
+    fn a_session_of_one_candle_is_a_line_from_its_open() {
+        let candle = |open_time: i64, open: f64, close: f64| Kline {
+            open_time,
+            open,
+            ..day(0, close)
+        };
+        // 20:00 UTC on one day, then the first candle of the next day's session, 14:30 UTC.
+        let candles = [
+            candle(DAY_MS + 20 * 3_600_000, 10.0, 11.0),
+            candle(2 * DAY_MS + 14 * 3_600_000 + 1_800_000, 12.0, 13.0),
+        ];
+        assert_eq!(last_session_line(&candles), [12.0, 13.0]);
+        assert_eq!(last_utc_day_line(&candles), [12.0, 13.0]);
+        assert_eq!(last_day_line(&candles), [10.0, 11.0, 13.0]);
     }
 
     #[test]
