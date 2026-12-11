@@ -11,6 +11,7 @@ use crate::ui::watchlist::sidebar::{self, WatchlistSidebarInput, WatchlistSideba
 use crate::ui::watchlist::style;
 use degenview_market_core::DataSource;
 use degenview_market_core::InstrumentId;
+use degenview_market_core::market::quote::{ExtendedQuote, ExtendedSession};
 use degenview_market_core::market::trend::Trend;
 use eframe::egui::{self, Vec2};
 use std::collections::HashMap;
@@ -122,6 +123,24 @@ fn quote(last: f64, change: f64, volume: f64) -> WatchlistQuote {
     }
 }
 
+/// The stocks trading outside regular hours, one in each session, so each mark is pictured.
+fn extended(symbol: &str, last: f64, change: f64) -> Option<ExtendedQuote> {
+    let session = match symbol {
+        "NVDA" => ExtendedSession::Pre,
+        "AAPL" => ExtendedSession::Post,
+        "TSLA" => ExtendedSession::Overnight,
+        _ => return None,
+    };
+    Some(ExtendedQuote {
+        session,
+        price: last * 1.004,
+        timestamp_ms: 0,
+        regular_close: last,
+        previous_close: Some(last - change),
+        regular_close_ms: 0,
+    })
+}
+
 struct Case {
     name: &'static str,
     columns: &'static [WatchlistColumn],
@@ -185,7 +204,12 @@ fn gallery_of_the_sidebar() {
     let mut trends = HashMap::new();
     for (index, (source, symbol, id, last, change, volume, drift)) in MARKETS.iter().enumerate() {
         let item = WatchlistInstrument::from_market(*source, symbol, id);
-        quotes.insert(item.instrument.key(), quote(*last, *change, *volume));
+        let extended = extended(id, *last, *change);
+        let quote = WatchlistQuote {
+            extended,
+            ..quote(*last, *change, *volume)
+        };
+        quotes.insert(item.instrument.key(), quote);
         trends.insert(item.instrument.key(), Trend::Ready(month(index, *drift)));
         list.add(item, None).expect("added");
     }
