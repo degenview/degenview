@@ -688,7 +688,10 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   consolidated tape 15 minutes late, served on the Basic plan (`feed=sip` is 403 there; IEX has
   almost no extended trade and its daily close is not the official one). Its latest trade, when
   made outside the regular session of a trade date (`session::extended_session`), becomes
-  `SourceQuote::extended` with the official closes from `dailyBar`/`prevDailyBar`.
+  `SourceQuote::extended` with the official closes from `dailyBar`/`prevDailyBar`. While the tape
+  names none (for a quarter of an hour after the close it has no trade past it, or it cannot be
+  asked), IEX's own latest trade stands in where it was made outside the session, beside IEX's
+  daily close. Without that the trade reads as the regular price (seen 2026-12-10 16:03 New York).
   Since 2026-12-06 the exchanges trade at night (23/5: Sunday 21:00 to Friday 20:00 New York, a
   pause 20:00–21:00; overnight ATSs trade through it). `session::trade_date` counts anything after
   20:00 for the next day, so `Overnight` is after 20:00 and before 04:00 of a date that trades.
@@ -698,9 +701,9 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   takes a price back to an older trade, or to none while it still holds. Where no night follows
   (a Friday), the minute after 20:00 is still the post market's.
   TradingView's night session is the same 20:00–04:00, tag `Overnight`, colour `#8e24aa` (read from
-  its web app, 2026-12-07; its night change baseline is not seen). A night price moves from the newest bar before its trade date; whether the tape starts that
-  date's bar at 20:00 is **not verified**, and where it does the previous close, and with it the
-  watchlist's day change, is missing. Staleness is `holds_at` alone, never the bars' dates. Yahoo
+  its web app, 2026-12-07; its night change baseline is not seen). A night price moves from the newest bar before its trade date. The tape had
+  started no bar of that date by 02:40 New York (2026-12-11), so the day change stays; a tape that
+  did would leave the previous close, and with it that change, missing. Staleness is `holds_at` alone, never the bars' dates. Yahoo
   gives no night price (its post price stays). Answers are held per symbol for 30 s
   (`EXTENDED_HOLD_MS`), so the account's 200 requests a minute are not spent on them and two
   pages of symbols do not ask again for each other. A refused round is not repeated sooner and
@@ -715,7 +718,7 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   (`ExtendedQuote::holds_at`).
 - **Extended price in watchlist rows** (issue #1269). A two-line row with the Last column is taller
   while its stock has an extended price, and writes it as one more line of the columns: the session
-  tag and price (the market's own format) under Last, the amount under Change, the percent under
+  icon (`Icon::of_session`, as in the details card, naming the session on hover) and price (the market's own format) under Last, the amount under Change, the percent under
   Change percent. Without either change column the percent follows the price. Compact rows keep to
   the dot. This follows the issue's description of TradingView's phone app, **not seen here**;
   TradingView's web list view shows only the dot.
