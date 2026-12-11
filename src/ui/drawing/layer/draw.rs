@@ -175,7 +175,11 @@ fn measure_line_text_box(
         VerticalAlign::Middle => on_line,
         VerticalAlign::Bottom => on_line + normal * lift,
     };
-    Some(TextBox { center, size, angle })
+    Some(TextBox {
+        center,
+        size,
+        angle,
+    })
 }
 
 /// Splits a line path around a text box, returning two segments (before and after the text).
@@ -194,34 +198,35 @@ fn split_line_around_text(path: &[Pos2], text_box: &TextBox) -> Vec<Vec<Pos2>> {
         return vec![path.to_vec()];
     }
     let line_dir = line_vec / line_len;
-    
+
     // Project text box center onto the line to find the split point.
     let center_to_from = text_box.center - from;
     let proj_along = center_to_from.dot(line_dir);
-    
+
     // The text box half-width along the line direction.
     // Since the text is rotated by text_box.angle, we need to project the text box size onto the line.
     let cos_a = text_box.angle.cos();
     let sin_a = text_box.angle.sin();
     // Text box local x-axis (along text) projected onto line direction.
-    let half_width_along = (text_box.size.x / 2.0 * cos_a).abs() + (text_box.size.y / 2.0 * sin_a).abs();
+    let half_width_along =
+        (text_box.size.x / 2.0 * cos_a).abs() + (text_box.size.y / 2.0 * sin_a).abs();
     let gap = half_width_along + TEXT_GAP; // Add small padding
-    
+
     let split_start = proj_along - gap;
     let split_end = proj_along + gap;
-    
+
     // Clamp to line segment.
     let split_start = split_start.clamp(0.0, line_len);
     let split_end = split_end.clamp(0.0, line_len);
-    
+
     if split_end <= split_start + 1.0 {
         // Gap too small or invalid, return original line.
         return vec![path.to_vec()];
     }
-    
+
     let p1 = from + line_dir * split_start;
     let p2 = from + line_dir * split_end;
-    
+
     vec![vec![from, p1], vec![p2, to]]
 }
 
@@ -901,7 +906,10 @@ pub(super) fn paint(
     // Check if we need to split lines for centered text.
     let text_box = if let Some(TextPlace::Line { from, to }) = screen.text {
         let words = shown_text(screen, drawing);
-        if !words.trim().is_empty() && style.text.valign == VerticalAlign::Middle && style.text.align == HorizontalAlign::Center {
+        if !words.trim().is_empty()
+            && style.text.valign == VerticalAlign::Middle
+            && style.text.align == HorizontalAlign::Center
+        {
             measure_line_text_box(painter, TextPlace::Line { from, to }, &words, &style.text)
         } else {
             None
