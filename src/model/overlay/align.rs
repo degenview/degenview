@@ -32,16 +32,17 @@ fn bar_of(bars: &[Kline], bar_ms: i64, at: i64) -> Option<usize> {
     (at < end).then_some(index)
 }
 
-/// The value a candle contributes: any finite one. Zero and below are real (a net flow, a rate);
-/// where a scale needs a positive number it leaves them out itself.
-fn value_of(source: PriceSource, candle: &Kline) -> Option<f64> {
+/// The value a candle contributes: finite and positive (a ratio and a logarithm need that), else
+/// nothing.
+fn value_of(source: PriceSource, candle: &Kline, below_zero: bool) -> Option<f64> {
     let value = source.value(candle);
-    value.is_finite().then_some(value)
+    (value.is_finite() && (value > 0.0 || below_zero)).then_some(value)
 }
 
 /// The overlay's value on each of `bars[range]`. `bar_ms` is the chart's nominal bar length and
 /// `candle_ms` the overlay's (the same timeframe, so equal). `candles` ascend by open time. A bar
 /// two candles land on takes the later one. A bar of `range` that does not exist is ignored.
+/// `below_zero` is whether the overlaid market's values may be zero or less, as a spread's are.
 pub fn align(
     bars: &[Kline],
     range: Range<usize>,
@@ -49,6 +50,7 @@ pub fn align(
     candles: &[Kline],
     candle_ms: i64,
     source: PriceSource,
+    below_zero: bool,
 ) -> Aligned {
     let range = range.start.min(bars.len())..range.end.min(bars.len());
     let mut out = vec![None; range.len()];
@@ -67,7 +69,7 @@ pub fn align(
             continue;
         };
         if range.contains(&index)
-            && let Some(value) = value_of(source, candle)
+            && let Some(value) = value_of(source, candle, below_zero)
         {
             out[index - range.start] = Some(value);
         }
@@ -85,6 +87,7 @@ pub fn align_standing(
     candles: &[Kline],
     candle_ms: i64,
     source: PriceSource,
+    below_zero: bool,
 ) -> Aligned {
     let range = range.start.min(bars.len())..range.end.min(bars.len());
     if range.is_empty() {
@@ -96,7 +99,7 @@ pub fn align_standing(
     let mut standing = candles[..next]
         .iter()
         .rev()
-        .find_map(|candle| value_of(source, candle));
+        .find_map(|candle| value_of(source, candle, below_zero));
     range
         .map(|index| {
             let open = bars[index].open_time;
@@ -105,7 +108,7 @@ pub fn align_standing(
                 end = end.min(after.open_time);
             }
             while let Some(candle) = candles.get(next).filter(|candle| midpoint(candle) < end) {
-                standing = value_of(source, candle).or(standing);
+                standing = value_of(source, candle, below_zero).or(standing);
                 next += 1;
             }
             standing
@@ -146,7 +149,7 @@ mod tests {
             candle(5 * HOUR, -2.0),
         ];
         let standing =
-            |range| align_standing(&chart, range, HOUR, &series, HOUR, PriceSource::Close);
+            |range| align_standing(&chart, range, HOUR, &series, HOUR, PriceSource::Close, true);
         assert_eq!(
             standing(0..4),
             [Some(5.0), Some(5.0), Some(0.0), Some(-2.0)]
@@ -154,7 +157,7 @@ mod tests {
         assert_eq!(standing(2..4), [Some(0.0), Some(-2.0)]);
         // Nothing stands before the first value.
         let later = [candle(4 * HOUR, 7.0)];
-        let values = align_standing(&chart, 0..3, HOUR, &later, HOUR, PriceSource::Close);
+        let values = align_standing(&chart, 0..3, HOUR, &later, HOUR, PriceSource::Close, true);
         assert_eq!(values, [None, None, Some(7.0)]);
     }
 
@@ -165,7 +168,15 @@ mod tests {
     }
 
     fn all(bars: &[Kline], ms: i64, candles: &[Kline]) -> Aligned {
-        align(bars, 0..bars.len(), ms, candles, ms, PriceSource::Close)
+        align(
+            bars,
+            0..bars.len(),
+            ms,
+            candles,
+            ms,
+            PriceSource::Close,
+            false,
+        )
     }
 
     #[test]
@@ -248,9 +259,21 @@ mod tests {
             candle(3 * HOUR, f64::INFINITY),
             candle(4 * HOUR, 2.5),
         ];
-        // Zero and below are values; only what is no number is missing.
+        let aligned = |below_zero| {
+            align(
+                &chart,
+                0..5,
+                HOUR,
+                &overlay,
+                HOUR,
+                PriceSource::Close,
+                below_zero,
+            )
+        };
+        // A price of zero or less is a bad one; where such values are real, they are drawn.
+        assert_eq!(aligned(false), [None, None, None, None, Some(2.5)]);
         assert_eq!(
-            all(&chart, HOUR, &overlay),
+            aligned(true),
             [Some(0.0), Some(-4.0), None, None, Some(2.5)]
         );
     }
@@ -260,7 +283,7 @@ mod tests {
         let chart = bars(2, 0, DAY);
         let overlay = vec![candle(0, 1.0), candle(HOUR, 2.0)];
         // 1h candles into a daily bar: both midpoints are inside bar 0.
-        let aligned = align(&chart, 0..2, DAY, &overlay, HOUR, PriceSource::Close);
+        let aligned = align(&chart, 0..2, DAY, &overlay, HOUR, PriceSource::Close, false);
         assert_eq!(aligned, [Some(2.0), None]);
     }
 
@@ -271,8 +294,17 @@ mod tests {
         bar.open = 8.0;
         bar.high = 12.0;
         bar.low = 6.0;
-        let aligned =
-            |source| align(&chart, 0..1, HOUR, std::slice::from_ref(&bar), HOUR, source)[0];
+        let aligned = |source| {
+            align(
+                &chart,
+                0..1,
+                HOUR,
+                std::slice::from_ref(&bar),
+                HOUR,
+                source,
+                false,
+            )[0]
+        };
         assert_eq!(aligned(PriceSource::Open), Some(8.0));
         assert_eq!(aligned(PriceSource::High), Some(12.0));
         assert_eq!(aligned(PriceSource::Hl2), Some(9.0));
@@ -308,9 +340,29 @@ mod tests {
                 &overlay,
                 HOUR,
                 PriceSource::Close,
+                false,
             );
             assert_eq!(part, whole[range.clone()], "{range:?}");
         }
+    }
+
+    #[test]
+    fn a_spread_below_zero_is_drawn_and_a_price_below_zero_is_not() {
+        let chart = bars(1, 0, HOUR);
+        let spread = [candle(0, -3.0)];
+        let value = |below_zero| {
+            align(
+                &chart,
+                0..1,
+                HOUR,
+                &spread,
+                HOUR,
+                PriceSource::Close,
+                below_zero,
+            )[0]
+        };
+        assert_eq!(value(true), Some(-3.0));
+        assert_eq!(value(false), None);
     }
 
     #[test]
@@ -323,11 +375,23 @@ mod tests {
                 DAY,
                 &[candle(0, 1.0)],
                 DAY,
-                PriceSource::Close
+                PriceSource::Close,
+                false
             )
             .is_empty()
         );
-        assert!(align(&[], 0..3, DAY, &[candle(0, 1.0)], DAY, PriceSource::Close).is_empty());
+        assert!(
+            align(
+                &[],
+                0..3,
+                DAY,
+                &[candle(0, 1.0)],
+                DAY,
+                PriceSource::Close,
+                false
+            )
+            .is_empty()
+        );
         assert_eq!(all(&chart, DAY, &[]), [None, None, None]);
         assert_eq!(
             align(
@@ -336,7 +400,8 @@ mod tests {
                 DAY,
                 &[candle(DAY, 4.0)],
                 DAY,
-                PriceSource::Close
+                PriceSource::Close,
+                false
             ),
             [None, Some(4.0), None]
         );

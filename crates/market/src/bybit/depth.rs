@@ -1,8 +1,9 @@
-//! Bybit's books, spot and linear alike: one socket with the 200-level order book topic (a snapshot when it opens, and
+//! Bybit's books, spot, linear and inverse alike: one socket with the 200-level order book topic (a snapshot when it opens, and
 //! again whenever Bybit restarts the book, then deltas) and the public trades, and the tick size
-//! from the instrument list. The socket sends its own snapshots, so none is fetched.
+//! from the instrument list. The socket sends its own snapshots, so none is fetched. An inverse
+//! contract's sizes arrive in dollars and are read as the coin, which is what a book holds.
 
-use super::wire::category;
+use super::wire::Category;
 use super::{Bybit, KEEPALIVE};
 use crate::ports::http::{Http, Request};
 use crate::url::encode_component;
@@ -37,7 +38,10 @@ impl DepthVenue for Book {
         Sessions {
             trades: None,
             book: Session {
-                url: format!("wss://{HOST}/v5/public/{}", category(self.market)),
+                url: format!(
+                    "wss://{HOST}/v5/public/{}",
+                    Category::of(self.market, symbol).name()
+                ),
                 host: HOST.to_owned(),
                 port: 443,
                 subscribe: vec![json!({"op": "subscribe", "args": topics}).to_string()],
@@ -51,7 +55,7 @@ impl DepthVenue for Book {
     fn tick_size(&self, symbol: &str) -> Result<Price, DepthError> {
         let url = format!(
             "{REST}/instruments-info?category={}&symbol={}",
-            category(self.market),
+            Category::of(self.market, symbol).name(),
             encode_component(symbol)
         );
         let body = self.http.get(&Request::get(&url))?;
@@ -67,7 +71,7 @@ impl DepthVenue for Book {
     }
 
     fn parse(&self, text: &str) -> Vec<Event> {
-        parse_message(text)
+        parse_message(self.market, text)
     }
 }
 
@@ -99,7 +103,7 @@ fn parse_tick_size(body: &str, symbol: &str) -> Result<Price, DepthError> {
 ///   bids and asks, a size of zero removing the level) and `u`, the update id. A `u` of 1 is
 ///   Bybit restarting the book: a snapshot, whatever `type` says;
 /// * `publicTrade.<SYMBOL>`: rows of `T` (ms), `S` (the taker's side), `v` and `p`.
-fn parse_message(text: &str) -> Vec<Event> {
+fn parse_message(market: Market, text: &str) -> Vec<Event> {
     let Ok(value) = serde_json::from_str::<Value>(text) else {
         return Vec::new();
     };
@@ -109,14 +113,17 @@ fn parse_message(text: &str) -> Vec<Event> {
     ) else {
         return Vec::new();
     };
+    // The topic ends in the market it is about.
+    let symbol = topic.rsplit('.').next().unwrap_or_default();
+    let category = Category::of(market, symbol);
     if topic.starts_with("orderbook.") {
         let snapshot = value.get("type").and_then(Value::as_str) == Some("snapshot");
-        parse_book(data, snapshot).into_iter().collect()
+        parse_book(category, data, snapshot).into_iter().collect()
     } else if topic.starts_with("publicTrade.") {
         data.as_array()
             .into_iter()
             .flatten()
-            .filter_map(parse_trade)
+            .filter_map(|row| parse_trade(category, row))
             .map(Event::Trade)
             .collect()
     } else {
@@ -124,11 +131,28 @@ fn parse_message(text: &str) -> Vec<Event> {
     }
 }
 
-fn parse_book(data: &Value, snapshot: bool) -> Option<Event> {
+/// `size` of `category` in the coin, at `price`.
+fn in_the_coin(category: Category, price: Price, size: f64) -> f64 {
+    match category {
+        Category::Inverse => size / price.as_f64(),
+        Category::Spot | Category::Linear => size,
+    }
+}
+
+fn parse_book(category: Category, data: &Value, snapshot: bool) -> Option<Event> {
     let id = data.get("u")?.as_u64()?;
+    let side = |key: &str| -> Option<Vec<(Price, f64)>> {
+        let levels = parse_levels(data.get(key)?)?;
+        Some(
+            levels
+                .into_iter()
+                .map(|(price, size)| (price, in_the_coin(category, price, size)))
+                .collect(),
+        )
+    };
     let levels = Levels {
-        bids: parse_levels(data.get("b")?)?,
-        asks: parse_levels(data.get("a")?)?,
+        bids: side("b")?,
+        asks: side("a")?,
     };
     Some(Event::Book(if snapshot || id == 1 {
         BookEvent::Snapshot(Snapshot { id, levels })
@@ -142,17 +166,18 @@ fn parse_book(data: &Value, snapshot: bool) -> Option<Event> {
     }))
 }
 
-fn parse_trade(row: &Value) -> Option<Trade> {
+fn parse_trade(category: Category, row: &Value) -> Option<Trade> {
     let taker = match row.get("S")?.as_str()? {
         "Buy" => Taker::Buy,
         "Sell" => Taker::Sell,
         _ => return None,
     };
     let size = row.get("v")?.as_str()?.parse::<f64>().ok()?;
+    let price = Price::parse(row.get("p")?.as_str()?)?;
     (size > 0.0).then_some(Trade {
         time_ms: row.get("T")?.as_i64()?,
-        price: Price::parse(row.get("p")?.as_str()?)?,
-        size,
+        price,
+        size: in_the_coin(category, price, size),
         taker,
     })
 }
@@ -221,6 +246,39 @@ mod tests {
             "wss://stream.bybit.com/v5/public/linear"
         );
         assert_eq!(book.tick_size("BTCUSDT"), Ok(price("0.1")));
+    }
+
+    #[test]
+    fn an_inverse_book_comes_from_the_inverse_socket_with_its_dollars_read_as_the_coin() {
+        let http = Arc::new(FakeHttp::default());
+        http.on(
+            "instruments-info?category=inverse&symbol=BTCUSD",
+            r#"{"retCode":0,"result":{"list":[{"priceFilter":{"tickSize":"0.10"}}]}}"#,
+        );
+        let book = Book {
+            market: Market::Perpetual,
+            http,
+        };
+        assert_eq!(
+            book.sessions("BTCUSD").book.url,
+            "wss://stream.bybit.com/v5/public/inverse"
+        );
+        assert_eq!(book.tick_size("BTCUSD"), Ok(price("0.1")));
+        let levels = only(book.parse(
+            r#"{"topic":"orderbook.200.BTCUSD","type":"snapshot","data":{"b":[["50000","25000"]],"a":[["50000.1","0"]],"u":7}}"#,
+        ));
+        let Event::Book(BookEvent::Snapshot(snapshot)) = levels else {
+            panic!("{levels:?}");
+        };
+        assert_eq!(snapshot.levels.bids, [(price("50000"), 0.5)]);
+        assert_eq!(snapshot.levels.asks, [(price("50000.1"), 0.0)]);
+        let trade = only(book.parse(
+            r#"{"topic":"publicTrade.BTCUSD","data":[{"T":1,"S":"Buy","v":"1000","p":"50000"}]}"#,
+        ));
+        let Event::Trade(trade) = trade else {
+            panic!("{trade:?}");
+        };
+        assert_eq!((trade.size, trade.notional()), (0.02, 1_000.0));
     }
 
     #[test]

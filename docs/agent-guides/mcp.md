@@ -13,6 +13,11 @@
   `every_routed_tool_has_a_permission_and_an_unmapped_name_is_not_run` fails the build), and
   `the_tool_list_and_its_permissions_are_pinned` holds the whole list.
 
+- `tools/list` returns every tool with a permission mapping, whatever the credential holds: a stateless
+  server cannot tell a client that kept the list that a grant changed it. Never filter it by
+  permission again. The call is what is authorized (`run_tool`), and `with_permission` marks each
+  tool with the permission it needs (description, `_meta.degenview`). A new tool needs no extra step.
+  See [implementation](../mcp-implementation.md#as-built-every-tool-is-listed).
 - Parse tool timeframes through `chart::control::parse_timeframe` / `Timeframe::parse`.
   Keep the legacy `1H` spelling readable. Return `INVALID_ARGUMENT` with the parse message
   and `TIMEFRAME_GRAMMAR` (also in descriptions), and write result labels with
@@ -138,6 +143,11 @@ entry and `McpCommand::domain` arm), its arms in the app's `run_mcp_command` and
   a `QuoteLease` on the app's quote feed (`attach_quotes`), released on drop. Watchlist tools use the
   bridge and `WatchlistStore::edit_list`; never write watchlist rows from a tool thread. Second
   permissions (`get_watchlist` with `include_quotes`): `McpShared::allows`.
+- Company data (`mcp/fundamentals`): the tool thread asks `FundamentalsHost::ask` and polls `peek`;
+  never `view`/`known`, which register an egui window for repaints. Wait with a deadline, ask once
+  (the service re-asks on its own schedule; asking again after an error repeats it), and re-check the
+  grant afterwards. Advice for a missing key or SEC contact is written in `build`, not taken from
+  `degenview_fundamentals::Error`. A figure not reported is `null`, never zero.
 - Live trading is unreachable: nothing under `src/mcp/` may mention `degenview_brokers` or
   `host::broker` (`host::broker::tests` fails the build). A tool reaching a real broker needs its
   own design, permission and confirmation, not a new arm here. See [Live trading](../broker-trading.md).

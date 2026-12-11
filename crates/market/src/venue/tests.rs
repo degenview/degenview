@@ -12,8 +12,8 @@ use crate::ports::http::Pace;
 use crate::venues::Venues;
 use DataSource::{
     Alpaca, Binance, Biquote, Bitget, Bitstamp, Bitvavo, Bybit, CoinGecko, CoinMarketCap, Coinbase,
-    Custom, DexScreener, Gate, Hyperliquid, Kalshi, Kraken, Mexc, Oanda, Okx, Polymarket, Tiingo,
-    Yahoo,
+    CryptoCap, Custom, DexScreener, Formula, Gate, Hyperliquid, Kalshi, Kraken, KuCoin, Mexc,
+    Oanda, Okx, Polymarket, Tiingo, Yahoo,
 };
 use degenview_market_core::exchange::{Exchange, ExchangeMarket, Market};
 use degenview_market_core::{DataSource, Listing, Timeframe};
@@ -42,7 +42,7 @@ fn every_source_has_the_venue_that_names_it() {
 }
 
 #[test]
-fn a_time_range_of_candles_is_asked_of_eighteen_venues() {
+fn a_time_range_of_candles_is_asked_of_twenty_venues() {
     assert_eq!(
         having(|venue| venue.candles().serves_ranges()),
         [
@@ -52,6 +52,7 @@ fn a_time_range_of_candles_is_asked_of_eighteen_venues() {
             Kraken,
             Bybit,
             Bitget,
+            KuCoin,
             Gate,
             Mexc,
             Bitvavo,
@@ -63,6 +64,7 @@ fn a_time_range_of_candles_is_asked_of_eighteen_venues() {
             Oanda,
             Tiingo,
             Biquote,
+            Formula,
             Custom
         ]
     );
@@ -89,7 +91,7 @@ fn a_venue_without_a_time_range_refuses_one_asked_of_it_directly_and_makes_no_re
 }
 
 #[test]
-fn a_chart_takes_its_forming_candle_from_a_socket_on_twelve_venues_and_sixteen_listings() {
+fn a_chart_takes_its_forming_candle_from_a_socket_on_thirteen_venues_and_seventeen_listings() {
     assert_eq!(
         having(|venue| venue.candle_stream().is_some()),
         [
@@ -98,6 +100,7 @@ fn a_chart_takes_its_forming_candle_from_a_socket_on_twelve_venues_and_sixteen_l
             Kraken,
             Bybit,
             Bitget,
+            KuCoin,
             Gate,
             Mexc,
             Bitvavo,
@@ -123,6 +126,7 @@ fn a_chart_takes_its_forming_candle_from_a_socket_on_twelve_venues_and_sixteen_l
             Listing::BYBIT_PERPETUAL,
             Listing::spot(Bitget),
             Listing::BITGET_PERPETUAL,
+            Listing::spot(KuCoin),
             Listing::spot(Gate),
             Listing::spot(Mexc),
             Listing::spot(Bitvavo),
@@ -136,7 +140,7 @@ fn a_chart_takes_its_forming_candle_from_a_socket_on_twelve_venues_and_sixteen_l
 }
 
 #[test]
-fn watchlist_prices_come_from_a_ticker_socket_on_eleven_venues() {
+fn watchlist_prices_come_from_a_ticker_socket_on_twelve_venues() {
     assert_eq!(
         having(|venue| venue.quote_stream().is_some()),
         [
@@ -145,6 +149,7 @@ fn watchlist_prices_come_from_a_ticker_socket_on_eleven_venues() {
             Kraken,
             Bybit,
             Bitget,
+            KuCoin,
             Gate,
             Bitvavo,
             Bitstamp,
@@ -181,6 +186,7 @@ fn each_venue_carries_as_many_markets_a_request_as_its_api_takes() {
         (Kraken, Some(100)),
         (Bybit, Some(2_000)),
         (Bitget, Some(5_000)),
+        (KuCoin, Some(2_500)),
         (Gate, Some(2_500)),
         (Mexc, Some(2_500)),
         (Bitvavo, Some(2_500)),
@@ -193,9 +199,11 @@ fn each_venue_carries_as_many_markets_a_request_as_its_api_takes() {
         (Oanda, Some(100)),
         (Tiingo, Some(100)),
         (Biquote, Some(50)),
+        (CryptoCap, Some(usize::MAX)),
         (Polymarket, Some(100)),
         (Kalshi, Some(100)),
         (CoinMarketCap, None),
+        (Formula, Some(usize::MAX)),
         // Nothing is requested, so nothing is batched.
         (Custom, Some(usize::MAX)),
     ];
@@ -215,6 +223,10 @@ fn every_venue_has_prices_for_a_watchlist_but_coinmarketcap() {
 #[test]
 fn only_polymarket_ranks_its_busiest_markets() {
     assert_eq!(having(|venue| venue.trending().is_some()), [Polymarket]);
+    assert_eq!(
+        having(|venue| venue.option_chains().is_some()),
+        [Alpaca, Yahoo]
+    );
 }
 
 #[test]
@@ -223,10 +235,10 @@ fn only_coingecko_ranks_coins_by_market_cap() {
 }
 
 #[test]
-fn gate_mexc_bitvavo_and_biquote_name_the_assets_they_list() {
+fn kucoin_gate_mexc_bitvavo_and_biquote_name_the_assets_they_list() {
     assert_eq!(
         having(|venue| venue.asset_names().is_some()),
-        [Gate, Mexc, Bitvavo, Biquote]
+        [KuCoin, Gate, Mexc, Bitvavo, Biquote]
     );
 }
 
@@ -244,6 +256,7 @@ fn a_request_to_a_host_with_a_schedule_waits_in_a_lane_of_its_own() {
             (DexScreener, Pace::GeckoTerminal),
             (Alpaca, Pace::Alpaca { waits: true }),
             (Tiingo, Pace::Tiingo),
+            (CryptoCap, Pace::CryptoCap),
         ]
     );
 }
@@ -265,6 +278,7 @@ fn the_sources_whose_candles_are_held_are_the_ones_that_were_hand_listed() {
         Kraken,
         Oanda,
         Biquote,
+        CryptoCap,
         Polymarket,
         Kalshi,
         CoinMarketCap,

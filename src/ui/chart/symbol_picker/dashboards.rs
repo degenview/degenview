@@ -131,7 +131,10 @@ pub fn row(ui: &mut Ui, tile: &Tile, state: RowState, columns: &Columns) -> (Res
     );
     icons::paint(ui.painter(), icon, tile.icon, theme::text_secondary());
     match &tile.pick {
-        TilePick::Gauge(result) => venue_block(ui, rect, columns, result.source, hit_kind(result)),
+        TilePick::Gauge(result) => {
+            let venue = (result.source, result.source.display_name());
+            venue_block(ui, rect, columns, venue, hit_kind(result));
+        }
         // A card's venue column names the portfolio it covers.
         TilePick::Card(_) => {
             venue_lines(

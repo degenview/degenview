@@ -9,7 +9,9 @@
 //! ([`SessionMode`]) takes all of its bars from SIP, which has the exchanges' night too. The
 //! off-exchange night (Blue Ocean) is a feed of its own, which the 24 hour session adds.
 
-use crate::market::session::{self, SessionMode};
+use crate::market::bucket::Grid;
+use crate::market::session::SessionMode;
+use crate::market::yahoo_listing;
 use crate::{DataSource, Timeframe};
 use std::time::Duration;
 
@@ -68,10 +70,20 @@ impl AlpacaFeed {
 }
 
 impl DataSource {
-    /// How a chart of `timeframe` names where its bars come from: the exchange, and for Alpaca
-    /// the feed that carries the timeframe. [`DataSource::display_name`] stays the venue's stable
-    /// name; portfolio and paper keys are built from it.
-    pub fn chart_feed_label(self, timeframe: Timeframe, session: SessionMode) -> &'static str {
+    /// How a chart of `symbol` at `timeframe` names where its bars come from: the exchange, and
+    /// for Alpaca the feed that carries them. [`DataSource::display_name`] stays the venue's
+    /// stable name; portfolio and paper keys are built from it. What a person reads is written in
+    /// words of the language in use by `model::labels::chart_feed`, which adds what this crate has
+    /// no words for.
+    pub fn chart_feed_label(
+        self,
+        symbol: &str,
+        timeframe: Timeframe,
+        session: SessionMode,
+    ) -> &'static str {
+        if self == Self::Alpaca && self.option(symbol).is_some() {
+            return "Alpaca (indicative · 15 min delay)";
+        }
         match (self, AlpacaFeed::for_bars(timeframe, session)) {
             (Self::Alpaca, AlpacaFeed::Sip) => "Alpaca (SIP · 15 min delay on Basic)",
             (source, _) => source.display_name(),
@@ -82,14 +94,23 @@ impl DataSource {
     /// shortly after a close to the next open of the hours `shown`. Asking then as often as inside
     /// them spends the account's requests on the same answer.
     pub fn bars_are_settled(self, symbol: &str, shown: SessionMode, now_ms: i64) -> bool {
+        let (held, name) = self.hours_market(symbol);
+        if held != self {
+            return held.bars_are_settled(&name, shown, now_ms);
+        }
         let grid = self.session_grid(symbol, shown);
+        if grid == Grid::WeekdayUtc {
+            // A European fund: the exchange's hours, not New York's.
+            return !(yahoo_listing::is_open(symbol, now_ms)
+                || yahoo_listing::is_open(symbol, now_ms - SETTLING_MS));
+        }
         // A user's series on the stock session can still be corrected at any hour.
         if !grid.is_us_session() || self == Self::Custom {
             return false;
         }
         let day = grid.session_day(now_ms);
         let moving = grid.day_open_ms(day)..grid.day_close_ms(day) + SETTLING_MS;
-        !(session::is_trading_day(day) && moving.contains(&now_ms))
+        !(grid.exchanges().is_trading_day(day) && moving.contains(&now_ms))
     }
 
     /// How often candles are asked of a source that weighs every request against one small
@@ -106,24 +127,35 @@ impl DataSource {
         })
     }
 
-    /// Whether this source answers from what is kept on this computer (Tiingo's archive): the
-    /// answer arriving says nothing of how old its price is, only the price's own time does.
+    /// Whether this source answers from what is kept on this computer (Tiingo's archive), and is
+    /// a currency market, whose week and whose quiet pairs the rules of a kept price follow
+    /// (`KEPT_PRICE_AGE_SECS`, the weekend). See [`Self::answers_with_kept_readings`] for the
+    /// part that does not depend on that.
     pub fn answers_from_kept_prices(self) -> bool {
         self == Self::Tiingo
     }
 
-    /// Whether a watchlist polls this source's quotes although its socket carries its prices:
-    /// Tiingo's poll is what downloads the history it keeps, biquote's socket says neither
-    /// whether a market is open nor what its day's change is measured from, and Bitstamp's
-    /// carries trades alone.
-    pub fn polls_beside_its_stream(self) -> bool {
-        self.answers_from_kept_prices() || matches!(self, Self::Biquote | Self::Bitstamp)
+    /// Whether this source may answer a request with a reading it kept when the request fails or
+    /// is refused (Tiingo's archive, the crypto market caps' kept windows and listing): the
+    /// answer arriving says nothing of how old its price is, only the price's own time does, so
+    /// a quote is as current as that time and not as the moment it was received.
+    pub fn answers_with_kept_readings(self) -> bool {
+        self.answers_from_kept_prices() || self == Self::CryptoCap
     }
 
-    /// Whether a tick of this source's socket is a trade and nothing else: the day's figures
-    /// beside it are the last poll's.
+    /// Whether a watchlist polls this source's quotes although its socket carries its prices:
+    /// Tiingo's poll is what downloads the history it keeps, biquote's socket says neither
+    /// whether a market is open nor what its day's change is measured from, and Bitstamp's and
+    /// KuCoin's carry the last price alone.
+    pub fn polls_beside_its_stream(self) -> bool {
+        self.answers_from_kept_prices()
+            || matches!(self, Self::Biquote | Self::Bitstamp | Self::KuCoin)
+    }
+
+    /// Whether a tick of this source's socket is the last trade's price and nothing else: the
+    /// day's figures beside it are the last poll's.
     pub fn ticks_are_bare_trades(self) -> bool {
-        self == Self::Bitstamp
+        matches!(self, Self::Bitstamp | Self::KuCoin)
     }
 
     /// Whether a tick of this source's socket does not say whether its market is open, so only
@@ -136,17 +168,33 @@ impl DataSource {
     /// and biquote, which answers a request with a tick that may be minutes old. Paper trading
     /// ages such a quote from its tick, not from when it was read.
     pub fn prices_age_from_their_tick(self) -> bool {
-        self.answers_from_kept_prices() || matches!(self, Self::Biquote | Self::Custom)
+        self.answers_with_kept_readings() || matches!(self, Self::Biquote | Self::Custom)
     }
 
-    /// Whether the last close of a chart of `timeframe` is a price of this moment on every
-    /// account. False for Alpaca bars from SIP, which a Basic account gets 15 minutes late, for
-    /// bars read from what is kept, which may end long ago, and for biquote, whose shut markets
+    /// Whether the last close of a chart of `symbol` at `timeframe` is the newest price there is
+    /// for it on every account. False for a share's Alpaca bars from SIP, which a Basic account
+    /// gets 15 minutes late (an option's bars are as new as its quotes, whatever their length),
+    /// for bars read from what is kept, which may end long ago, and for biquote, whose shut markets
     /// answer with their last bars and say so only beside a quote.
-    pub fn bars_are_real_time(self, timeframe: Timeframe, session: SessionMode) -> bool {
-        !(self.answers_from_kept_prices()
+    pub fn bars_are_real_time(
+        self,
+        symbol: &str,
+        timeframe: Timeframe,
+        session: SessionMode,
+    ) -> bool {
+        // A formula's bar is no newer than its oldest leg's.
+        let legs = self.legs(symbol);
+        if !legs.is_empty() {
+            return legs.iter().all(|leg| {
+                leg.source
+                    .bars_are_real_time(&leg.symbol, timeframe, session)
+            });
+        }
+        !(self.answers_with_kept_readings()
             || matches!(self, Self::Biquote | Self::Custom)
-            || self == Self::Alpaca && AlpacaFeed::for_bars(timeframe, session).is_delayed())
+            || self == Self::Alpaca
+                && self.option(symbol).is_none()
+                && AlpacaFeed::for_bars(timeframe, session).is_delayed())
     }
 }
 
@@ -180,6 +228,29 @@ mod tests {
         assert!(settled("2026-11-28T17:00:00Z"));
         // The clocks differ in summer: 09:30 New York is 13:30 UTC.
         assert!(!settled("2026-07-06T13:30:00Z"));
+    }
+
+    #[test]
+    fn a_european_funds_bars_are_settled_outside_its_exchange_hours() {
+        let settled = |text: &str| {
+            DataSource::Yahoo.bars_are_settled(
+                "DCAM.PA",
+                SessionMode::Regular,
+                parse_iso8601(text).unwrap(),
+            )
+        };
+        // Monday 30 November 2026: 09:00 to 17:30 Central European time is 08:00 to 16:30 UTC.
+        assert!(settled("2026-11-30T07:59:59Z"));
+        assert!(!settled("2026-11-30T08:00:00Z"));
+        assert!(
+            !settled("2026-11-30T16:49:59Z"),
+            "late data is still coming"
+        );
+        assert!(settled("2026-11-30T16:50:00Z"));
+        // A Saturday, at what would be midsession.
+        assert!(settled("2026-11-28T12:00:00Z"));
+        // Summer time: the session is an hour earlier in UTC.
+        assert!(!settled("2026-07-06T07:00:00Z"));
     }
 
     #[test]
@@ -223,7 +294,7 @@ mod tests {
                 AlpacaFeed::for_bars(Timeframe::HOUR_1, session).query(),
                 "sip"
             );
-            assert!(!DataSource::Alpaca.bars_are_real_time(Timeframe::HOUR_1, session));
+            assert!(!DataSource::Alpaca.bars_are_real_time("AAPL", Timeframe::HOUR_1, session));
         }
     }
 
@@ -273,17 +344,41 @@ mod tests {
     #[test]
     fn a_chart_names_the_feed_that_carries_its_timeframe() {
         assert_eq!(
-            DataSource::Alpaca.chart_feed_label(Timeframe::HOUR_1, SessionMode::Regular),
+            DataSource::Alpaca.chart_feed_label("AAPL", Timeframe::HOUR_1, SessionMode::Regular),
             "Alpaca (IEX)"
         );
         assert_eq!(
-            DataSource::Alpaca.chart_feed_label(Timeframe::DAY_1, SessionMode::Regular),
+            DataSource::Alpaca.chart_feed_label("AAPL", Timeframe::DAY_1, SessionMode::Regular),
             "Alpaca (SIP · 15 min delay on Basic)"
         );
         assert_eq!(
-            DataSource::Binance.chart_feed_label(Timeframe::DAY_1, SessionMode::Regular),
+            DataSource::Binance.chart_feed_label("AAPL", Timeframe::DAY_1, SessionMode::Regular),
             "Binance"
         );
+    }
+
+    #[test]
+    fn a_source_that_answers_from_kept_readings_is_told_from_one_that_follows_the_forex_week() {
+        use DataSource::*;
+        for source in DataSource::ALL {
+            // Tiingo is both; the crypto market caps answer from what they kept and are no
+            // currency market, so none of the forex rules (five-minute window, weekend) is theirs.
+            assert_eq!(
+                source.answers_with_kept_readings(),
+                matches!(source, Tiingo | CryptoCap),
+                "{source:?}"
+            );
+            assert_eq!(
+                source.answers_from_kept_prices(),
+                source == Tiingo,
+                "{source:?}"
+            );
+            assert_eq!(
+                source.polls_beside_its_stream(),
+                matches!(source, Tiingo | Biquote | Bitstamp | KuCoin),
+                "{source:?}"
+            );
+        }
     }
 
     #[test]
@@ -293,10 +388,32 @@ mod tests {
 
     #[test]
     fn only_alpaca_sip_bars_may_be_late() {
-        assert!(DataSource::Alpaca.bars_are_real_time(Timeframe::HOUR_1, SessionMode::Regular));
-        assert!(!DataSource::Alpaca.bars_are_real_time(Timeframe::DAY_1, SessionMode::Regular));
-        assert!(DataSource::Binance.bars_are_real_time(Timeframe::DAY_1, SessionMode::Regular));
-        assert!(!DataSource::Tiingo.bars_are_real_time(Timeframe::HOUR_1, SessionMode::Regular));
+        assert!(DataSource::Alpaca.bars_are_real_time(
+            "AAPL",
+            Timeframe::HOUR_1,
+            SessionMode::Regular
+        ));
+        assert!(!DataSource::Alpaca.bars_are_real_time(
+            "AAPL",
+            Timeframe::DAY_1,
+            SessionMode::Regular
+        ));
+        assert!(DataSource::Binance.bars_are_real_time(
+            "AAPL",
+            Timeframe::DAY_1,
+            SessionMode::Regular
+        ));
+        assert!(!DataSource::Tiingo.bars_are_real_time(
+            "AAPL",
+            Timeframe::HOUR_1,
+            SessionMode::Regular
+        ));
+        // A cap's windows are kept too.
+        assert!(!DataSource::CryptoCap.bars_are_real_time(
+            "TOTAL",
+            Timeframe::HOUR_1,
+            SessionMode::Regular
+        ));
     }
 
     /// At 06:00 New York `^VIX` is being calculated and a stock is not; its candles settle twenty
@@ -316,5 +433,25 @@ mod tests {
         assert!(settled("^VIX", "2026-12-02T08:14:59Z"));
         assert!(!settled("^VIX", "2026-12-02T21:34:59Z"));
         assert!(settled("^VIX", "2026-12-02T21:35:00Z"));
+    }
+}
+
+#[cfg(test)]
+mod formula_tests {
+    use super::*;
+
+    #[test]
+    fn a_formula_settles_with_the_leg_whose_hours_it_keeps() {
+        // Thursday 2026-12-10, 11:00 UTC: Paris is trading.
+        let open = 20_797 * 86_400_000 + 11 * 3_600_000;
+        for symbol in [
+            "YAHOO:DCAM.PA/BINANCE:BTCUSDT",
+            "BINANCE:BTCUSDT/YAHOO:DCAM.PA",
+        ] {
+            assert!(
+                !DataSource::Formula.bars_are_settled(symbol, SessionMode::Regular, open),
+                "{symbol}"
+            );
+        }
     }
 }

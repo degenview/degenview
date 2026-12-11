@@ -160,6 +160,7 @@ mod tests {
         let rung = |backends| Rung {
             name: "any",
             backends,
+            gpu_elsewhere: None,
         };
         assert_eq!(
             BackendChoice::selectable_in(&[rung(Backends::METAL)]),

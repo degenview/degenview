@@ -59,14 +59,25 @@ impl McpScriptVersion {
     }
 }
 
+#[derive(Debug, Default, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ListPineScriptsParams {
+    /// Only scripts whose name contains this text (case-insensitive), the ones named exactly this
+    /// first. Use it to find the `script_id` of a script you know by name; two scripts can share a
+    /// name, so check the matches before choosing one.
+    #[schemars(length(min = 1, max = 200))]
+    pub name: Option<String>,
+}
+
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct GetPineScriptParams {
     /// A `script_id` from `degenview_list_pine_scripts`.
     #[schemars(length(min = 1, max = 64))]
     pub script_id: String,
-    /// `saved` or `draft`. Asking for a draft that does not exist is an error, never the saved text.
-    pub version: McpScriptVersion,
+    /// `saved` (default) or `draft`. Asking for a draft that does not exist is an error, never the
+    /// saved text.
+    pub version: Option<McpScriptVersion>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -215,7 +226,7 @@ fn parse_instance_id(raw: &str) -> Result<u64, CallToolResult> {
 impl DegenViewMcp {
     #[tool(
         name = "degenview_list_pine_scripts",
-        description = "List the Pine scripts in DegenView's Pine Studio: id, name, type (indicator, strategy, library), whether an unsaved draft exists, and the last compile status. No file paths are returned.",
+        description = "List the Pine scripts in DegenView's Pine Studio: script_id (the id every other Pine tool takes; a name is not an id and two scripts can share one), name, type (indicator, strategy, library), whether an unsaved draft exists, and the last compile status. Give `name` to list only the scripts whose name contains it. No file paths are returned.",
         annotations(
             read_only_hint = true,
             destructive_hint = false,
@@ -226,9 +237,21 @@ impl DegenViewMcp {
     async fn list_pine_scripts(
         &self,
         Caller(client): Caller,
+        Parameters(params): Parameters<ListPineScriptsParams>,
     ) -> Result<Json<PineScriptsResult>, CallToolResult> {
-        self.pine_job(&client, Permission::PineScriptsList, |store| {
-            pine::list_scripts(store)
+        let name = match params.name.as_deref().map(str::trim) {
+            Some("") => {
+                return Err(invalid(
+                    "name must not be empty; leave it out to list every script",
+                ));
+            }
+            Some(name) if name.chars().count() > 200 => {
+                return Err(invalid("name is at most 200 characters"));
+            }
+            other => other.map(str::to_owned),
+        };
+        self.pine_job(&client, Permission::PineScriptsList, move |store| {
+            pine::list_scripts(store, name.as_deref())
         })
         .await
         .map(Json)
@@ -250,7 +273,9 @@ impl DegenViewMcp {
         Parameters(params): Parameters<GetPineScriptParams>,
     ) -> Result<Json<PineScriptSource>, CallToolResult> {
         let id = clean_script_id(&params.script_id)?;
-        let version = params.version.version();
+        let version = params
+            .version
+            .map_or(Version::Saved, McpScriptVersion::version);
         self.pine_job(&client, Permission::PineScriptsRead, move |store| {
             pine::get_script(store, &id, version)
         })

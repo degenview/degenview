@@ -52,7 +52,8 @@ The exception is a custom series of figures, ticks, trades or quotes
 (`DataSource::holds_last_value`): there a value stands until the next one, so the line is carried
 across bars without one (`align_standing`). Custom candle series break like any market.
 
-Zero and negative values are values. A chart-scale line still needs a positive first value to be
+Zero and negative values are values where the source says so (a formula, a series of your own);
+elsewhere they are bad prices and left out. A chart-scale line still needs a positive first value to be
 rebased, and a logarithmic axis leaves what is at or below zero off the chart.
 
 **Scales.** Per overlay:

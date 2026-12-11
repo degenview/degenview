@@ -2,12 +2,13 @@
 
 use crate::i18n::tr;
 use crate::model::chart::events::new_york;
+use crate::model::fundamentals::as_released;
 use crate::ui::fundamentals::{date, dates_width, figures, labels, link};
 use crate::ui::kit::table::{self, col};
 use crate::ui::kit::{self, column_chart, size};
 use crate::ui::theme;
 use degenview_fundamentals::{
-    CompanyFacts, CompanyFilings, Day, MetricId, Observation, PeriodKind, ResultsRelease,
+    CompanyFacts, CompanyFilings, Day, MetricId, Observation, PeriodKind,
 };
 use eframe::egui::Ui;
 use std::collections::HashMap;
@@ -96,14 +97,4 @@ pub(super) fn show(ui: &mut Ui, company: &CompanyFilings, facts: Option<&Company
             }
         },
     );
-}
-
-/// The period's figure as the release's own report stated it, which is what the row names and
-/// links. A restatement in a later filing is not what was released, and neither is a figure the
-/// report left out and a later one filled in.
-fn as_released(release: &ResultsRelease, observation: &Observation) -> Option<f64> {
-    let report = release.report.as_ref()?;
-    let first = &observation.first;
-    (first.accession == report.accession || first.public_ms <= report.accepted_ms)
-        .then_some(first.value)
 }

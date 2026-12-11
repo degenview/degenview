@@ -8,6 +8,7 @@
 
 use crate::format::{group_thousands, in_currency};
 use crate::i18n::tr;
+use crate::model::PriceFormat;
 use crate::model::alert::{AlertAsset, AlertCurrency};
 use degenview_market_core::market::currency::is_dollar_quote;
 use serde::{Deserialize, Serialize};
@@ -136,12 +137,18 @@ impl PriceUnit {
         }
     }
 
-    /// A price as an alert states it: `$67,432.19`, `€55,994.00`, `152.345 JPY`, `$1.08132`.
+    /// A price as an alert states it: `$67,432.19`, `€55,994.00`, `152.345 JPY`, `$1.08132`, and a
+    /// market cap in units, `$1.737T`.
     pub fn format_price(self, asset: &AlertAsset, value: f64) -> String {
         match self {
             Self::Quote => {
-                let digits = quoted_digits(asset, value.abs());
-                let amount = group_thousands(&digits);
+                let amount = if asset.source().quoted_in_units(&asset.instrument.symbol) {
+                    // A market cap is written as the chart writes it: `1.737T`.
+                    PriceFormat::quoted(asset.source(), &asset.instrument.symbol)
+                        .format(value.abs())
+                } else {
+                    group_thousands(&quoted_digits(asset, value.abs()))
+                };
                 let sign = if value < 0.0 { "-" } else { "" };
                 format!(
                     "{sign}{}",
