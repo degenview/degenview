@@ -163,3 +163,63 @@ fn a_label_picks_and_moves_its_drawing() {
         assert_eq!(rig.selected, [id], "{tool:?}");
     }
 }
+
+#[test]
+fn a_dragged_copy_is_a_duplicate_it_keeps_group_and_sharing_in_one_step() {
+    use crate::model::drawings::filing::GroupTag;
+    use crate::model::drawings::synced::{FIRST_ID, Reach};
+
+    let (mut rig, first, _) = rectangle();
+    let second = rig.rect_with(300.0);
+    rig.selected.clear();
+    for drawing in &mut rig.drawings {
+        let filing = drawing.filing_mut().expect("filed");
+        filing.groups = vec![GroupTag {
+            id: 7,
+            name: "Levels".to_owned(),
+            rev: 0,
+        }];
+        filing.reach = Some(Reach::Global);
+    }
+    // The first is one every chart of the market shows.
+    rig.drawings[0] = rig.drawings[0].clone().with_id(FIRST_ID + 5);
+    assert_ne!(first, second);
+    rig.selected = vec![FIRST_ID + 5, second];
+    rig.settle();
+    let rect = bounds(&mut rig, second);
+    let steps = rig.undo_steps;
+    rig.modifiers = Modifiers::COMMAND;
+    rig.drag(edge(rect), edge(rect) + vec2(0.0, 80.0));
+    rig.modifiers = Modifiers::NONE;
+
+    assert_eq!(rig.drawings.len(), 4);
+    assert_eq!(rig.undo_steps, steps + 1);
+    let copies = &rig.drawings[2..];
+    assert!(copies[0].id() >= FIRST_ID && copies[0].id() != FIRST_ID + 5);
+    for (copy, original) in copies.iter().zip(&rig.drawings[..2]) {
+        assert_eq!(copy.filing(), original.filing());
+    }
+}
+
+#[test]
+fn a_channels_width_handle_shows_the_up_and_down_arrow() {
+    let mut rig = Rig::new();
+    rig.place(Tool::ParallelChannel);
+    let id = rig.last().id();
+    rig.tool = Tool::Cursor;
+    rig.selected = vec![id];
+    rig.settle();
+    let handles = rig.screen_of(id).handles.clone();
+    for (index, spot) in handles.iter().take(3).enumerate() {
+        if !PLOT.contains(spot.pos) {
+            continue;
+        }
+        rig.move_to(spot.pos);
+        let icon = if index == 2 {
+            CursorIcon::ResizeVertical
+        } else {
+            CursorIcon::Default
+        };
+        assert_eq!(rig.icon, icon, "{index}");
+    }
+}

@@ -299,7 +299,10 @@ Measured on TradingView (web, signed in, 2026-12-11), from its page code and by 
 trend lines, rectangles, circles, ellipses and its other shapes. Only the painter can size words, so
 the layer keeps where it painted them (`plates`, `text_boxes`). **Different here:** a drag starts
 after egui's 6 pt rather than TradingView's 5 pt (across plus down); touch has the mouse's margins.
-**Not measured:** which of the other tools' handles show a resize arrow there.
+Handle pointers
+there: the plain arrow on most points, resize arrows on a rectangle's box and a parallel channel's
+width handle (both mirrored). **Not mirrored:** its position tool's up/down and left/right arrows
+(a handle here moves price and time at once) and the diagonal one on a rotated rectangle's width.
 
 Each shape has the handles its geometry needs (eight on a rectangle or ellipse, a radius handle on
 a circle, three on a rotated rectangle with the width handle on the far edge, vertices on paths,

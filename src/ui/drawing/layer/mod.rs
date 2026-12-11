@@ -670,8 +670,10 @@ fn hit_legacy(drawing: &Drawing, pointer: Pos2, proj: &Projection) -> Option<Par
 
 /// The pointer over a drawing's part, as TradingView shows it: the hand on a body, the plain
 /// arrow on a point, a resize arrow on a box's edges and corners.
-fn part_cursor(part: Part) -> CursorIcon {
+fn part_cursor(tool: Option<Tool>, part: Part) -> CursorIcon {
     match part {
+        // A channel's width handle goes up and down only.
+        Part::Anchor(2) if tool == Some(Tool::ParallelChannel) => CursorIcon::ResizeVertical,
         Part::Body => CursorIcon::PointingHand,
         Part::Anchor(_) | Part::Label => CursorIcon::Default,
         Part::Width | Part::Column(_) => CursorIcon::ResizeHorizontal,
@@ -1807,7 +1809,10 @@ impl DrawingLayer {
         let over_plot = pointer.is_some_and(|point| plot.contains(point));
         let icon = match &self.gesture {
             Some(Gesture::Edit(edit)) if edit.part == Part::Body => Some(CursorIcon::Grabbing),
-            Some(Gesture::Edit(edit)) => Some(part_cursor(edit.part)),
+            Some(Gesture::Edit(edit)) => Some(part_cursor(
+                edit.originals.first().and_then(Drawing::tool),
+                edit.part,
+            )),
             Some(Gesture::Draft(_)) => Some(CursorIcon::Crosshair),
             None if !over_plot => None,
             None if self.is_measuring() => Some(CursorIcon::Crosshair),
@@ -1818,9 +1823,14 @@ impl DrawingLayer {
                 Some(CursorIcon::Text)
             }
             // A locked drawing can only be picked, wherever on it the pointer is.
-            None => self
-                .hover
-                .map(|hit| part_cursor(if hit.locked { Part::Body } else { hit.part })),
+            None => self.hover.map(|hit| {
+                let tool = frame
+                    .drawings
+                    .iter()
+                    .find(|drawing| drawing.id() == hit.id)
+                    .and_then(Drawing::tool);
+                part_cursor(tool, if hit.locked { Part::Body } else { hit.part })
+            }),
         };
         if let Some(icon) = icon {
             ui.ctx().set_cursor_icon(icon);
