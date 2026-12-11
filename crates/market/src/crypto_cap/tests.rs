@@ -936,7 +936,7 @@ fn a_watchlist_prices_every_index_from_one_round_of_readings() {
         .expect("quotes");
     let outcome = fetched.outcome;
     assert_eq!(rig.http.urls().len(), 1, "one round, one window");
-    let total2 = outcome.quotes["TOTAL2"];
+    let total2 = outcome.quotes["TOTAL2"].clone();
     assert!((total2.price - total_at(NOW) * 0.4).abs() < 1.0);
     // A day before the newest reading.
     assert!((total2.previous_day_price.unwrap() - total_at(NOW - DAY_MS) * 0.4).abs() < 1.0);
@@ -1343,7 +1343,7 @@ fn the_open_candle_of_every_spacing_closes_on_the_listing_and_so_does_the_quote(
         )
         .unwrap()
         .outcome;
-    let total = quotes.quotes["TOTAL"];
+    let total = quotes.quotes["TOTAL"].clone();
     assert!(
         (total.price - counted).abs() < 1.0,
         "{} {counted}",
@@ -1738,7 +1738,8 @@ fn the_forming_candle_and_a_quote_pair_one_global_reading_with_the_same_tether_c
         )
         .expect("quotes")
         .outcome
-        .quotes["USDT.D"];
+        .quotes["USDT.D"]
+        .clone();
     assert_eq!(quote.price, last.close);
     // The daily history was not needed for a chart this short.
     assert!(
@@ -1860,7 +1861,7 @@ fn a_watchlist_prices_tethers_dominance_from_the_same_round() {
         .fetch_quotes(Market::Spot, &requests)
         .expect("quotes")
         .outcome;
-    let usdt = outcome.quotes["USDT.D"];
+    let usdt = outcome.quotes["USDT.D"].clone();
     let expected = |at: i64| tether_in_hour(at.div_euclid(HOUR_MS) - 1) / total_at(at) * 100.0;
     assert!((usdt.price - expected(NOW)).abs() < 1e-9);
     assert!((usdt.previous_day_price.unwrap() - expected(NOW - DAY_MS)).abs() < 1e-9);

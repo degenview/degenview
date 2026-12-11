@@ -62,7 +62,7 @@ measurement](drawing-tools.md) leaves the axes and panes to be dragged.
 | Wheel, Ctrl/⌘ + wheel or pinch over the price axis | Stretches the price range (`VerticalViewport::stretch`, applied to the current range for each event; wheeling up makes the candles taller like dragging up). Autoscale stays on; a manual range scales about its centre. The time is left alone. |
 | Sideways trackpad swipe | Scrolls through time (swiping right shows older bars). Mostly vertical swipes still zoom. |
 | Escape during a drag | The view returns to where the press found it; the rest of the drag is ignored. The Escape is reported as consumed so nothing else answers it. |
-| Cursor | The chosen cursor's pointer over the plot (crosshair for Cross, hidden for Dot, the platform arrow for Arrow, unless a drawing chose one; [Chart cursors](chart-cursors.md)), a grabbing hand while panning, resize arrows on the axes. |
+| Cursor | The chosen cursor's pointer over the plot (crosshair for Cross, hidden for Dot, the platform arrow for Arrow, unless a drawing under it chose one ([Picking and moving](drawing-tools.md#picking-and-moving)); [Chart cursors](chart-cursors.md)), a grabbing hand while panning, resize arrows on the axes. |
 
 A drag that began on a drawing handle or body edits the drawing; a drag on a **locked** drawing pans
 (the layer starts no gesture for it); with a drawing tool active the drag draws. Panning produces no

@@ -9,7 +9,9 @@
 //! more (the script or its chart removed, another market or timeframe) is released with its last
 //! holder.
 
+use crate::model::chart::synthetic::ticker;
 use crate::pine::runtime::support::{ChartSpan, SecurityKey};
+use crate::service::custom::changes::{self, Version};
 #[cfg(doc)]
 use degenview_market_core::DataSource;
 use degenview_market_core::Kline;
@@ -78,6 +80,18 @@ struct Held {
     /// The open of the first candle that may have changed since it was fetched
     /// ([`first_unsettled`]); None when all are final.
     unsettled_from: Option<i64>,
+    /// The version of the user's series it was fetched from; None for a provider's.
+    version: Option<Version>,
+}
+
+/// The version now of the series `key` reads, if it is one of the user's own.
+fn version_of(key: &SecurityKey) -> Option<Version> {
+    let (plain, _) = ticker::split(&key.symbol);
+    let market = super::resolve_symbol(plain)?;
+    market
+        .source()
+        .restates_history(market.as_str())
+        .then(|| changes::version_of(market.source(), market.as_str()))
 }
 
 /// How many of `candles` open before the chart's end. A chart that ends earlier than the last one
@@ -172,6 +186,9 @@ struct Holding {
     asked: HashMap<SecurityKey, Arc<Entry>>,
     /// What was read before it, by this run or the one it replaces, until [`SeriesHold::settle`].
     inherited: Vec<Arc<Entry>>,
+    /// The run, or one it replaces, asked for a series of the user's own data. It stays set: what
+    /// such a run drew or counted may carry those values.
+    read_own: bool,
 }
 
 impl SeriesHold {
@@ -187,12 +204,35 @@ impl SeriesHold {
     /// The run starts over: what it asked for is kept, but no longer counts as read.
     pub fn retire(&self) {
         let mut holding = lock(&self.0);
-        let Holding { asked, inherited } = &mut *holding;
+        let Holding {
+            asked, inherited, ..
+        } = &mut *holding;
         for (_, entry) in asked.drain() {
             if !inherited.iter().any(|held| Arc::ptr_eq(held, &entry)) {
                 inherited.push(entry);
             }
         }
+    }
+
+    /// Whether a series the run has read was rewritten since: what it computed from the earlier
+    /// bars no longer holds.
+    pub fn restated(&self) -> bool {
+        lock(&self.0).asked.iter().any(|(key, entry)| {
+            let held = lock(entry).version;
+            held.is_some_and(|held| {
+                version_of(key).is_some_and(|now| now.restated != held.restated)
+            })
+        })
+    }
+
+    /// The run asks for a series of the user's own data.
+    pub(super) fn note_own_data(&self) {
+        lock(&self.0).read_own = true;
+    }
+
+    /// Whether what the run computed may carry the user's own data.
+    pub fn read_own_data(&self) -> bool {
+        lock(&self.0).read_own
     }
 
     /// The run has asked for what it reads: lets go of the rest.
@@ -252,10 +292,11 @@ impl SeriesCache {
             .filter(|(other, _)| *other != slot && other.series() == series)
             .filter_map(|(_, entry)| entry.upgrade())
             .collect();
+        let now = version_of(&slot.key);
         relatives
             .iter()
             .map(|entry| lock(entry).clone())
-            .filter(|held| !held.candles.is_empty())
+            .filter(|held| !held.candles.is_empty() && held.version == now)
             .max_by_key(|held| {
                 let first = held.candles.first().map(|candle| candle.open_time);
                 (held.fetched_at, std::cmp::Reverse(first))
@@ -328,9 +369,20 @@ impl<'a> Reader<'a> {
         let entry = lock(&self.cache.entries)
             .get(slot)
             .and_then(Weak::upgrade)?;
+        let mut held = lock(&entry).clone();
+        if let (Some(then), Some(now)) = (held.version, version_of(&slot.key)) {
+            // A series rewritten since is as good as not held.
+            if then.restated != now.restated {
+                return None;
+            }
+            // One only added to is asked for from its newest candle on, however fresh.
+            if then.any != now.any {
+                held.fetched_at = i64::MIN / 2;
+            }
+        }
         // Before anything is asked of the source: a series it fails to extend is still read.
         self.hold.keep(&slot.key, &entry);
-        Some(lock(&entry).clone())
+        Some(held)
     }
 
     fn keep(&self, slot: Slot, held: Held) {
@@ -386,7 +438,10 @@ impl<'a> Reader<'a> {
         all: impl FnOnce() -> Option<Vec<Kline>>,
         since: impl FnOnce(i64) -> Option<Vec<Kline>>,
     ) -> Option<Vec<Kline>> {
+        // Noted before the source is read, so that what arrives meanwhile is read again.
+        let version = version_of(&slot.key);
         let fetched = |candles: Vec<Kline>| Held {
+            version,
             unsettled_from: settle_ms
                 .and_then(|settle| first_unsettled(&candles, settle, now_ms, end_ms)),
             candles,
@@ -505,6 +560,51 @@ mod tests {
             .held_by(&hold)
             .candles(&key(), chart(180), SETTLE, SEEDED, all, no_tail);
         (cache, hold)
+    }
+
+    #[test]
+    fn the_users_series_is_extended_when_added_to_and_fetched_whole_when_rewritten() {
+        let code = degenview_data_core::SymbolCode::parse("CACHE_REWRITE").unwrap();
+        let key = SecurityKey {
+            symbol: "CUSTOM:CACHE_REWRITE".to_owned(),
+            interval: 60.0,
+            depth: SeriesDepth::Chart,
+        };
+        let (cache, hold) = (SeriesCache::default(), SeriesHold::default());
+        let ask = |all: Vec<Kline>, tail: Vec<Kline>| {
+            cache
+                .held_by(&hold)
+                .candles(
+                    &key,
+                    chart(240),
+                    SETTLE,
+                    SEEDED,
+                    || Some(all),
+                    |_| Some(tail),
+                )
+                .map(|answer| closes(&answer))
+                .unwrap()
+        };
+        let first = candles(&[0, 60], 1.0);
+        assert_eq!(ask(first, Vec::new()), [(0, 1.0), (60, 1.0)]);
+
+        // Added to: still fresh by the clock, yet asked from the newest candle on.
+        crate::service::custom::changes::note_for_test(&code, false);
+        assert!(!hold.restated());
+        assert_eq!(
+            ask(Vec::new(), candles(&[60, 120], 2.0)),
+            [(0, 1.0), (60, 2.0), (120, 2.0)]
+        );
+
+        // Rewritten: the run is told, and nothing held is used.
+        crate::service::custom::changes::note_for_test(&code, true);
+        assert!(hold.restated());
+        hold.retire();
+        assert_eq!(
+            ask(candles(&[0, 60], 9.0), Vec::new()),
+            [(0, 9.0), (60, 9.0)]
+        );
+        assert!(!hold.restated());
     }
 
     #[test]

@@ -21,6 +21,7 @@ use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::overlay::OverlayList;
 use crate::model::portfolio::card::PortfolioCard;
 use crate::model::watchlist::WatchlistInstrument;
+use crate::model::watchlist::quote::{Freshness, evaluate_freshness};
 use crate::service::{self};
 use crate::ui::ReplayGap;
 use crate::ui::{ChartCard, SeriesLine};
@@ -86,6 +87,10 @@ pub(super) struct Chart {
     pub(super) loading: bool,
     pub(super) error: Option<ProviderError>,
     pub(super) last_fetch: Instant,
+    /// The version of the user's series the last read was of (`service::custom::changes`).
+    data_version: crate::service::custom::changes::Version,
+    /// The `restated` of the version `candles` were read at.
+    candles_restated: u64,
     pub(super) inbox: Option<Receiver<Result<Fetched, ProviderError>>>,
     /// What is known of the history behind the oldest candle, and the request for it, if any.
     pub(super) older: OlderHistory,
@@ -203,6 +208,8 @@ impl Chart {
             loading: false,
             error: None,
             last_fetch: Instant::now(),
+            data_version: Default::default(),
+            candles_restated: 0,
             inbox: None,
             older: OlderHistory::default(),
             older_inbox: None,
@@ -293,7 +300,8 @@ impl Chart {
             | DataSource::Oanda
             | DataSource::Tiingo
             | DataSource::Biquote
-            | DataSource::CryptoCap => self.source.display_symbol(&self.symbol),
+            | DataSource::CryptoCap
+            | DataSource::Custom => self.source.display_symbol(&self.symbol),
             DataSource::Hyperliquid if !self.source.is_opaque(&self.symbol) => {
                 self.source.display_symbol(&self.symbol)
             }
@@ -457,8 +465,11 @@ impl Chart {
         let source = self.source;
         self.show_session_of(timeframe);
         let market = self.venue_symbol();
-        self.chart
-            .set_market_volume(source.provides_volume(&symbol, timeframe));
+        let count =
+            market::history::refresh_count(source, &symbol, self.candles.len(), CANDLE_LIMIT);
+        // Noted before the read, so that what arrives during it is read again.
+        self.data_version = crate::service::custom::changes::version_of(source, &symbol);
+        self.chart.set_market(source, &symbol, timeframe);
         let choices = self.pm_series.clone();
         let repaint = ctx.clone();
 
@@ -472,7 +483,7 @@ impl Chart {
                 return;
             }
             let result = if choices.is_empty() {
-                service::fetch_klines_live(&market, timeframe, CANDLE_LIMIT).map(|live| Fetched {
+                service::fetch_klines_live(&market, timeframe, count).map(|live| Fetched {
                     candles: live.candles,
                     bars: live.bars,
                     series: Vec::new(),
@@ -570,11 +581,37 @@ impl Chart {
     pub(super) fn refresh_due(&self) -> bool {
         self.is_market()
             && self.inbox.is_none()
-            && self.last_fetch.elapsed() >= self.refresh_after(crate::clock::now_ms())
+            && (self.has_news()
+                || self.last_fetch.elapsed() >= self.refresh_after(crate::clock::now_ms()))
             && !self
                 .error
                 .as_ref()
                 .is_some_and(ProviderError::is_unsupported_interval)
+    }
+
+    /// Tells the card whether the user's series on it has gone quiet. A provider's market says
+    /// that through its fetches.
+    pub(super) fn mark_stale(&mut self, now_ms: i64) {
+        // A formula's is as old as the oldest of the data it is made with.
+        let stale = self.source.own_series(&self.symbol).iter().any(|series| {
+            crate::service::custom::changes::known_ms(series, now_ms).is_some_and(|known| {
+                evaluate_freshness((series, DataSource::Custom), known, now_ms) == Freshness::Stale
+            })
+        });
+        self.chart.set_stale(stale);
+    }
+
+    /// How often the market's past had been rewritten when the candles held were read: what was
+    /// computed from earlier candles of it no longer holds once this grows.
+    pub fn candles_restated(&self) -> u64 {
+        self.candles_restated
+    }
+
+    /// Whether the user's series on the chart changed since it was last read.
+    fn has_news(&self) -> bool {
+        self.source.restates_history(&self.symbol)
+            && crate::service::custom::changes::version_of(self.source, &self.symbol).any
+                != self.data_version.any
     }
 
     /// Forgets what was learnt of the history behind the candles: they are another market's or
@@ -600,7 +637,7 @@ impl Chart {
             Grid::Us23h if timeframe.is_intraday() => (23 * 5, 24 * 7),
             // `^VIX` trades thirteen hours of its five days.
             Grid::CboeFull if timeframe.is_intraday() => (13 * 5, 24 * 7),
-            Grid::Utc => (1, 1),
+            Grid::Utc | Grid::Zoned(_) => (1, 1),
             grid if grid.is_forex_day() && timeframe.is_intraday() => {
                 (grid.open_week_ms() / 60_000, 7 * 24 * 60)
             }
@@ -739,6 +776,7 @@ impl Chart {
         self.inbox = None;
         match result {
             Ok(fetched) => {
+                let fetched_len = fetched.candles.len();
                 let live_open = self.live.and_then(|mark| mark.guard_for(self.last_fetch));
                 let grid = self.grid();
                 let fresh = self.live_fold.merge_fetched(
@@ -748,13 +786,21 @@ impl Chart {
                     fetched.bars,
                     &self.candles,
                     live_open,
-                    CANDLE_LIMIT as usize,
+                    market::history::refresh_count(
+                        self.source,
+                        &self.symbol,
+                        fetched_len,
+                        CANDLE_LIMIT,
+                    ) as usize,
                 );
-                let refreshed = market::history::refreshed(self.source, &self.candles, fresh);
+                let rewritten = self.data_version.restated != self.candles_restated;
+                let refreshed =
+                    market::history::refreshed(self.source, &self.candles, fresh, rewritten);
                 if refreshed.restarted {
                     self.reset_history();
                 }
                 self.candles = refreshed.candles;
+                self.candles_restated = self.data_version.restated;
                 if !self.pm_series.is_empty() {
                     self.chart
                         .set_series(SeriesLine::build(&self.pm_series, fetched.series));
@@ -762,7 +808,14 @@ impl Chart {
                 self.error = None;
                 self.note_arrival(timeframe, crate::clock::now_ms());
             }
-            Err(error) => self.error = Some(error),
+            Err(error) => {
+                // The user's data was cleared or replaced by nothing: what was drawn is gone.
+                if self.source.restates_history(&self.symbol) && error.kind == ErrorKind::NoData {
+                    self.candles.clear();
+                    self.reset_history();
+                }
+                self.error = Some(error);
+            }
         }
     }
 }
@@ -1009,6 +1062,80 @@ mod tests {
             .unwrap();
         chart.inbox = Some(receiver);
         chart.receive_fetch(Timeframe::HOUR_1);
+    }
+
+    #[test]
+    fn a_formula_is_read_again_when_the_users_data_in_it_changes() {
+        let symbol = "CUSTOM:CHART_LEG/BINANCE:BTCUSDT";
+        let mut chart = Chart::blank(1, symbol, DataSource::Formula);
+        chart.last_fetch = Instant::now();
+        assert!(!chart.refresh_due());
+        let code = degenview_data_core::SymbolCode::parse("CHART_LEG").unwrap();
+        crate::service::custom::changes::note_for_test(&code, true);
+        assert!(chart.refresh_due());
+    }
+
+    #[test]
+    fn the_users_series_is_read_again_when_it_changes_and_replaces_what_is_drawn() {
+        let mut chart = Chart::blank(1, "CHART_NEWS", DataSource::Custom);
+        chart.last_fetch = Instant::now();
+        assert!(!chart.refresh_due());
+        let code = degenview_data_core::SymbolCode::parse("CHART_NEWS").unwrap();
+        let store = {
+            use degenview_market::ports::series::SeriesLibrary;
+            crate::service::custom::library().observations().unwrap()
+        };
+        let tick = degenview_data_core::Values::Tick { price: 1.0 };
+        store
+            .write(&code, &[degenview_data_core::Observation::at(1, tick)])
+            .unwrap();
+        assert!(chart.refresh_due(), "what arrived is read at once");
+
+        // What `fetch` notes before it reads.
+        let noted = |chart: &mut Chart| {
+            chart.data_version = crate::service::custom::changes::version("CHART_NEWS");
+        };
+        noted(&mut chart);
+        refresh(&mut chart, vec![candle(1, 1.0), candle(2, 1.0)]);
+        // A history rewritten without its oldest bar does not keep it.
+        crate::service::custom::changes::note_for_test(&code, true);
+        noted(&mut chart);
+        refresh(&mut chart, vec![candle(2, 2.0), candle(3, 2.0)]);
+        assert_eq!(open_times(&chart), vec![2, 3]);
+        // One that only grew keeps it, so a script on it goes on instead of starting over.
+        crate::service::custom::changes::note_for_test(&code, false);
+        noted(&mut chart);
+        refresh(&mut chart, vec![candle(3, 2.0), candle(4, 2.0)]);
+        assert_eq!(open_times(&chart), vec![2, 3, 4]);
+
+        // Cleared: nothing is left to draw.
+        let (sender, receiver) = mpsc::channel();
+        let nothing = ProviderError::new(DataSource::Custom, ErrorKind::NoData);
+        sender.send(Err(nothing)).unwrap();
+        chart.inbox = Some(receiver);
+        chart.receive_fetch(Timeframe::HOUR_1);
+        assert!(chart.candles.is_empty());
+    }
+
+    #[test]
+    fn a_series_gone_quiet_is_marked_and_no_longer_once_it_speaks() {
+        use degenview_data_core::{DataKind, Observation, SymbolCode, SymbolDefinition, Values};
+        use degenview_market::ports::series::SeriesLibrary;
+        let code = SymbolCode::parse("CHART_QUIET").unwrap();
+        let mut definition = SymbolDefinition::new(code.clone(), "test", DataKind::Ticks);
+        definition.stale_after_secs = Some(60);
+        crate::service::custom::add_for_test(definition);
+        let mut chart = Chart::blank(1, "CHART_QUIET", DataSource::Custom);
+        let tick = |at| Observation::at(at, Values::Tick { price: 1.0 });
+        let store = crate::service::custom::library().observations().unwrap();
+        store.write(&code, &[tick(1_000)]).unwrap();
+        chart.mark_stale(61_000);
+        assert!(!chart.chart.shown_stale());
+        chart.mark_stale(61_001);
+        assert!(chart.chart.shown_stale());
+        store.write(&code, &[tick(62_000)]).unwrap();
+        chart.mark_stale(62_000);
+        assert!(!chart.chart.shown_stale());
     }
 
     #[test]

@@ -10,6 +10,7 @@ Always read [Core guidance](docs/agent-guides/core.md), then every guide whose s
 | --- | --- |
 | Providers, symbols, timeframes, prediction markets, caches, icons, live data, or watchlists | [Market data](docs/agent-guides/market-data.md) |
 | Live trading, brokers, broker credentials, or Settings ▸ Brokers | [Live trading](docs/broker-trading.md) |
+| Custom data sources: the user's own series (files, web APIs, streams, databases, push), the `custom` market, `crates/data*`, Settings ▸ Data Sources | [Custom data sources](docs/custom-data.md), [push API](docs/push-api.md) |
 | The symbol picker (⌘K, Add Chart and a watchlist's plus: markets, prediction markets, indices and portfolio cards), symbol search ranking, or how markets are named | [Symbol picker](docs/symbol-picker.md) |
 | A feature that needs a key, account, sign-in or permission before it works, or the Setup Assistant itself | [Setup assistant](docs/setup-assistant.md) |
 | Any UI: a new or restyled window, sheet, panel, card, sidebar, icon, menu, button, link or dialog | [UI style](docs/agent-guides/ui-style.md) |
@@ -146,8 +147,8 @@ Nothing reaches a release that was not reviewed, pinned and built from a signed 
 When touching `.github/`, `tools/`, `packaging/`, `build.rs`, `Cargo.toml`/`Cargo.lock` or the
 updater (`src/service/update/`): pin every `uses:` to a commit,
 keep job permissions minimal, never run third-party code on a macOS release job after the signing
-certificate is imported, use `--locked`, add no git or non-crates.io dependency (the three workspace crates, `degenview-market-core`,
-`degenview-market` and `degenview-chart-core`, are path dependencies with `publish = false`; the dependencies they share
+certificate is imported, use `--locked`, add no git or non-crates.io dependency (the workspace crates under `crates/`, `degenview-market-core`,
+`degenview-market`, `degenview-chart-core`, `degenview-data-core`, `degenview-data` and `degenview-data-sqlite`, are path dependencies with `publish = false`; the dependencies they share
 with the app go through `[workspace.dependencies]`, and `degenview-market-core` takes no network,
 async, drawing or i18n crate: `layout_tests.rs` lists what each may name), keep
 `cargo deny check` clean. No `[patch]` and no vendored copy: `eframe` is our own crate
@@ -181,7 +182,7 @@ version is a fresh tag.
 
 ## Running tests
 
-- `cargo test` runs the default suite for all three workspace packages. CI passes `--workspace`
+- `cargo test` runs the default suite for every workspace package. CI passes `--workspace`
   explicitly. Use `-p degenview`, `-p degenview-market` or `-p degenview-market-core` to test one.
 - `cargo test --features corpus` includes the slow Pine corpus (`src/pine/tests/corpus.rs`, about
   295 scripts).

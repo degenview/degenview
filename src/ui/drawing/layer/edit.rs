@@ -5,10 +5,38 @@
 use super::Projection;
 use crate::model::fib;
 use crate::model::fib::gann::GannKind;
+use crate::model::forecast::position::Side;
 use crate::model::{Anchor, Drawing, Geometry, MagnetMode, Tool};
 use crate::ui::drawing::geometry::line as lines;
 use crate::ui::drawing::render::{self, RulerCorner};
 use eframe::egui::{Pos2, Vec2, vec2};
+
+/// Keeps a position's levels on their own sides of the entry, at least a tick apart, as
+/// TradingView does: the level whose handle is dragged stops there.
+fn keep_position_sides(result: &mut Drawing, part: Part, proj: &Projection) {
+    let Part::Anchor(index) = part else {
+        return;
+    };
+    let Some(Geometry::Position {
+        side,
+        entry,
+        target,
+        stop,
+    }) = result.geometry_mut()
+    else {
+        return;
+    };
+    // Counted so that profit is upwards for either side.
+    let up = if *side == Side::Long { 1.0 } else { -1.0 };
+    let tick = proj.format.tick_size(entry.price);
+    let (at, win, loss) = (up * entry.price, up * target.price, up * stop.price);
+    match index {
+        0 => entry.price = up * at.max(loss + tick).min(win - tick),
+        1 => target.price = up * win.max(at + tick),
+        2 => stop.price = up * loss.min(at - tick),
+        _ => {}
+    }
+}
 
 /// How far a duplicate is offset from the original, in px (right and down).
 pub(super) const DUPLICATE_OFFSET: Vec2 = Vec2::new(16.0, 16.0);
@@ -180,6 +208,14 @@ pub(super) fn edited(
         Part::Body => translate(&mut result, held_to_axis(stepped, delta, shift), proj),
         // A pinned table has no anchor to set: its corner moves with the pointer instead.
         Part::Anchor(_) if pinned(&result) => translate(&mut result, delta, proj),
+        // A position's target and stop are only prices.
+        Part::Anchor(index @ (1 | 2))
+            if matches!(original.geometry(), Some(Geometry::Position { .. })) =>
+        {
+            if let Some(anchor) = result.anchors_mut().into_iter().nth(index) {
+                anchor.price = target.price;
+            }
+        }
         Part::Anchor(index) => {
             // A fixed Gann square keeps its corner on the screen's diagonal from the other one.
             let held = match (
@@ -259,6 +295,12 @@ pub(super) fn edited(
                 *label = shifted(*label, stepped, proj);
             }
         }
+        // A position's width is the time of its right edge.
+        Part::Width if matches!(original.geometry(), Some(Geometry::Position { .. })) => {
+            if let Some(Geometry::Position { target: end, .. }) = result.geometry_mut() {
+                end.time_ms = target.time_ms;
+            }
+        }
         Part::Width => {
             if let Some(width) = dragged_width(original, proj, press, now)
                 && let Drawing::Shape { style, .. } = &mut result
@@ -274,6 +316,7 @@ pub(super) fn edited(
         }
     }
     keep_channel_width(original, &mut result, part, press, now, proj);
+    keep_position_sides(&mut result, part, proj);
     if let (Some(edited), Some(before)) = (result.geometry_mut(), original.geometry()) {
         edited.constrain(before);
     }

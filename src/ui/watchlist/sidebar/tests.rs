@@ -29,6 +29,7 @@ fn menu_widths_fit_their_rows() {
                 "Add Section\u{2026}",
                 "Sort By",
                 "Columns",
+                "Symbol Display",
                 "Filter by Flag",
                 "Show Details",
                 "Import Symbols\u{2026}",

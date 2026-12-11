@@ -2,6 +2,7 @@ pub mod alert;
 pub mod annotation;
 pub mod archive;
 pub mod cache;
+pub mod custom;
 pub mod depth;
 pub mod discovery;
 pub mod editor_theme;
@@ -155,14 +156,27 @@ pub fn month_trends() -> &'static discovery::trend::TrendLoader {
 pub fn fetch_candles(request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
     let source = request.symbol.source();
     let venue = for_source(source);
-    let fetch = |request: &CandleRequest<'_>| venue.candles().fetch(request).map(normalize);
+    // The user's own series are built whole from checked values, and may reach back before 1970,
+    // which in a provider's answer is only ever a time left out.
+    let fetch = |request: &CandleRequest<'_>| {
+        let candles = venue.candles().fetch(request)?;
+        Ok(if source.restates_history(request.symbol.as_str()) {
+            candles
+        } else {
+            normalize(candles)
+        })
+    };
     let Span::Latest(limit) = request.span else {
         return fetch(request);
     };
     let symbol = request.symbol;
     let timeframe = request.timeframe;
     let tail = |limit: u32| fetch(&CandleRequest::latest(symbol, timeframe, limit as usize));
-    match cache::policy(symbol.listing(), timeframe) {
+    // What may be rewritten is never held: a formula made with the user's data, as the data
+    // itself.
+    let policy = cache::policy(symbol.listing(), timeframe)
+        .filter(|_| !source.restates_history(symbol.as_str()));
+    match policy {
         Some(policy) => cache::fetch(symbol, timeframe, limit as u32, policy, tail),
         None => tail(limit as u32),
     }

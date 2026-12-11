@@ -13,7 +13,7 @@ use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::theme;
 use crate::ui::watchlist::{rows, style};
-use degenview_market_core::market::quote::{ExtendedQuote, ExtendedSession};
+use degenview_market_core::market::quote::ExtendedQuote;
 use degenview_market_core::market::trend::DayVolume;
 use eframe::egui::{self, Color32, Id, Pos2, Rect, Sense, Vec2};
 
@@ -271,11 +271,8 @@ fn extended_block(ui: &egui::Ui, at: Pos2, width: f32, extended: &ExtendedQuote)
         move_color,
     );
     let y = at.y + EXTENDED_PRICE;
-    let (words, icon) = match extended.session {
-        ExtendedSession::Pre => (tr!("Pre-market"), Icon::SunMaxFill),
-        ExtendedSession::Post => (tr!("Post-market"), Icon::MoonFill),
-        ExtendedSession::Overnight => (tr!("Overnight"), Icon::MoonFill),
-    };
+    let words = crate::model::labels::extended_session(extended.session);
+    let icon = Icon::of_session(extended.session);
     let color = theme::extended_session(extended.session);
     icons::paint(
         ui.painter(),

@@ -15,6 +15,7 @@ mod inert_tests;
 mod measure_tests;
 mod middle_click_tests;
 mod note_tests;
+mod pointer_tests;
 mod table_tests;
 
 const PLOT: Rect = Rect::from_min_max(pos2(0.0, 0.0), pos2(1000.0, 400.0));
@@ -179,6 +180,7 @@ fn completing_a_drag_paints_the_committed_position_in_the_release_frame() {
                 currents: vec![moved.clone()],
                 part: Part::Body,
                 press: pos2(300.0, 220.0),
+                copies: false,
             })),
             ..Default::default()
         };
@@ -636,6 +638,8 @@ struct Rig {
     scale: PriceScale,
     drawings: Vec<Drawing>,
     selected: Vec<u64>,
+    /// A frame asked for the selection to be let go, whatever this chart's own part of it was.
+    let_go: bool,
     tool: Tool,
     next_id: u64,
     magnet: MagnetMode,
@@ -704,6 +708,7 @@ impl Rig {
             scale: scale(false),
             drawings: Vec::new(),
             selected: Vec::new(),
+            let_go: false,
             tool: Tool::Cursor,
             next_id: 1,
             magnet: MagnetMode::Off,
@@ -803,6 +808,7 @@ impl Rig {
             self.remove_requested = Some(ids);
         }
         if let Some(select) = frame.select.take() {
+            self.let_go |= select.is_empty();
             self.selected = select;
         }
         self.escape_consumed |= frame.escape_consumed;
@@ -1478,7 +1484,7 @@ fn hidden_and_out_of_timeframe_drawings_are_neither_drawn_nor_picked() {
 }
 
 #[test]
-fn shift_click_builds_a_selection_that_moves_together_in_one_step() {
+fn command_click_builds_a_selection_that_moves_together_in_one_step() {
     let mut rig = Rig::new();
     rig.place(Tool::Rectangle);
     rig.place(Tool::Triangle);
@@ -1494,7 +1500,7 @@ fn shift_click_builds_a_selection_that_moves_together_in_one_step() {
     let a = rig.body(first);
     let b = rig.body(second);
     rig.click(a);
-    rig.modifiers = Modifiers::SHIFT;
+    rig.modifiers = Modifiers::COMMAND;
     rig.click(b);
     rig.modifiers = Modifiers::NONE;
     assert_eq!(rig.selected.len(), 2, "{:?}", rig.selected);
@@ -1507,8 +1513,8 @@ fn shift_click_builds_a_selection_that_moves_together_in_one_step() {
             "drawing {index} did not move"
         );
     }
-    // Shift-click again removes one from the selection.
-    rig.modifiers = Modifiers::SHIFT;
+    // Command-click again removes one from the selection.
+    rig.modifiers = Modifiers::COMMAND;
     let b = rig.body(second);
     rig.click(b);
     rig.modifiers = Modifiers::NONE;
@@ -2146,6 +2152,7 @@ impl Rig {
         self.next_id = frame.next_id;
         self.remove_requested = frame.remove_requested.take();
         if let Some(select) = frame.select.take() {
+            self.let_go |= select.is_empty();
             self.selected = select;
         }
         if frame.style_copied.is_some() {

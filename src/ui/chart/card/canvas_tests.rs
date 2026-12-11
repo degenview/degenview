@@ -100,6 +100,7 @@ pub(super) fn gather(shapes: &[ClippedShape]) -> Drawn {
 
 /// A chart on a window: the card's own draw, run for a few frames so animations settle.
 pub(super) struct Harness {
+    pub(super) selected: Vec<u64>,
     pub(super) ctx: egui::Context,
     pub(super) card: ChartCard,
     pub(super) candles: Vec<Kline>,
@@ -166,6 +167,7 @@ impl Harness {
             cursor: egui::CursorIcon::Default,
             tool: crate::model::Tool::Cursor,
             commands: Vec::new(),
+            selected: Vec::new(),
         }
     }
 
@@ -235,10 +237,12 @@ impl Harness {
         );
         let (indicators, drawings) = (&self.indicators, &self.drawings);
         let tool = self.tool;
+        let selected = self.selected.clone();
         let commands = &mut self.commands;
         let mut output = self.ctx.run_ui(input, |ui| {
-            let mut drawing =
-                DrawingFrame::new(drawings, tool, None, 1).with_view(Timeframe::HOUR_1, false);
+            let mut drawing = DrawingFrame::new(drawings, tool, None, 1)
+                .with_selection(selected.clone())
+                .with_view(Timeframe::HOUR_1, false);
             let mut replay = ReplayChartFrame {
                 selecting: picking,
                 active: replay_active,

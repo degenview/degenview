@@ -284,6 +284,27 @@ impl WatchlistFlag {
     }
 }
 
+/// What a watchlist row leads with for a market that has both a company or asset name and a ticker.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, Hash, PartialEq, Serialize)]
+pub enum WatchlistSymbolDisplay {
+    /// Company or asset name ("Apple Inc."); default.
+    #[default]
+    CompanyName,
+    /// Ticker symbol only ("AAPL").
+    Ticker,
+}
+
+impl WatchlistSymbolDisplay {
+    pub const ALL: [Self; 2] = [Self::CompanyName, Self::Ticker];
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::CompanyName => tr!("Company Name"),
+            Self::Ticker => tr!("Ticker Symbol"),
+        }
+    }
+}
+
 /// How one watchlist looks. Sorting lives here but never rewrites the manual order.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(from = "StoredDisplay", into = "StoredDisplay")]
@@ -294,6 +315,8 @@ pub struct WatchlistDisplaySettings {
     /// The last month of daily closes drawn small beside the values. On for lists saved before
     /// it existed too.
     pub shows_chart: bool,
+    /// Whether rows lead with the company name (default) or only the ticker symbol.
+    pub symbol_display: WatchlistSymbolDisplay,
 }
 
 impl Default for WatchlistDisplaySettings {
@@ -303,6 +326,7 @@ impl Default for WatchlistDisplaySettings {
             sort: WatchlistSort::MANUAL,
             shows_description: true,
             shows_chart: true,
+            symbol_display: WatchlistSymbolDisplay::default(),
         }
     }
 }
@@ -386,6 +410,9 @@ impl From<StoredDisplay> for WatchlistDisplaySettings {
             sort,
             shows_description: stored.shows_description,
             shows_chart: stored.shows_chart,
+            // Persisted separately in the `watchlist.symbolDisplay` setting so older builds never
+            // strip it when re-saving a watchlist.
+            symbol_display: WatchlistSymbolDisplay::default(),
         };
         if stored.shows_extended_hours {
             display.set_column(WatchlistColumn::ExtendedHours, true);
@@ -528,6 +555,10 @@ impl WatchlistInstrument {
                         .join(" ");
                     (name, symbol.to_uppercase(), None)
                 }
+                DataSource::Hyperliquid => match symbol.split_once(" — ") {
+                    Some((ticker, alias)) => (alias.to_owned(), ticker.to_owned(), None),
+                    None => (symbol.to_owned(), symbol.to_owned(), None),
+                },
                 _ => (symbol.to_owned(), symbol.to_uppercase(), None),
             }
         };
@@ -1756,8 +1787,34 @@ mod tests {
         let stored = serde_json::to_value(WatchlistDisplaySettings::default()).unwrap();
         assert!(stored.get("shows_extended_hours").is_none());
         assert!(stored.get("extended_hours_ascending").is_none());
+        assert!(stored.get("shows_ticker_only").is_none());
         let empty: WatchlistDisplaySettings = serde_json::from_str("{}").unwrap();
         assert_eq!(empty, WatchlistDisplaySettings::default());
+        assert_eq!(empty.symbol_display, WatchlistSymbolDisplay::CompanyName);
+    }
+
+    #[test]
+    fn symbol_display_defaults_to_company_name_and_stays_out_of_watchlist_json() {
+        let mut display = WatchlistDisplaySettings::default();
+        assert_eq!(display.symbol_display, WatchlistSymbolDisplay::CompanyName);
+        display.symbol_display = WatchlistSymbolDisplay::Ticker;
+        let stored = serde_json::to_value(&display).unwrap();
+        assert!(stored.get("shows_ticker_only").is_none());
+        assert!(stored.get("symbol_display").is_none());
+    }
+
+    #[test]
+    fn hyperliquid_search_hit_splits_ticker_and_alias_preserving_case() {
+        let spx = WatchlistInstrument::from_market(
+            DataSource::Hyperliquid,
+            "xyz:SP500 — S&P 500 (SPX)",
+            "xyz:SP500",
+        );
+        assert_eq!(spx.name, "S&P 500 (SPX)");
+        assert_eq!(spx.label, "xyz:SP500");
+        let pepe = WatchlistInstrument::from_market(DataSource::Hyperliquid, "kPEPE", "kPEPE");
+        assert_eq!(pepe.name, "kPEPE");
+        assert_eq!(pepe.label, "kPEPE");
     }
 
     #[test]

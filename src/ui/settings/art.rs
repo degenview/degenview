@@ -33,6 +33,7 @@ pub fn paint(ui: &Ui, rect: Rect, section: SettingsSection) {
         SettingsSection::Brokers => art.brokers(),
         SettingsSection::CoinMarketCap => art.coinmarketcap(),
         SettingsSection::SecEdgar => art.sec_edgar(),
+        SettingsSection::DataSources => art.data_sources(),
         SettingsSection::Ai => art.ai(),
         SettingsSection::Notifications => art.notifications(),
         SettingsSection::Webhooks => art.webhooks(),
@@ -637,6 +638,33 @@ impl Art<'_> {
     }
 
     /// Stacked drives, and how full they are.
+    /// A table of rows, and the line they chart as.
+    fn data_sources(&self) {
+        let card = self.scene();
+        for index in 0..4 {
+            let y = card.top() + 9.0 + index as f32 * 8.5;
+            for (x, width) in [(9.0, 13.0), (26.0, 9.0)] {
+                let cell = Rect::from_min_size(pos2(card.left() + x, y), vec2(width, 4.0));
+                self.painter.rect_filled(cell, 2.0, ghost());
+            }
+        }
+        let left = card.left() + 40.0;
+        let span = card.right() - 8.0 - left;
+        let heights = [28.0, 22.0, 25.0, 14.0, 17.0, 8.0];
+        let points: Vec<Pos2> = heights
+            .into_iter()
+            .enumerate()
+            .map(|(index, height)| {
+                pos2(left + span * index as f32 / 5.0, card.top() + height + 5.0)
+            })
+            .collect();
+        self.painter
+            .add(Shape::line(points.clone(), Stroke::new(1.8, self.tint)));
+        if let Some(last) = points.last() {
+            self.painter.circle_filled(*last, 2.6, self.tint);
+        }
+    }
+
     fn storage(&self) {
         let card = self.scene();
         for index in 0..3 {

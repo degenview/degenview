@@ -107,18 +107,24 @@ pub struct AlertIdParams {
     pub alert_id: String,
 }
 
-/// A decimal like `70000` or `0.5`: digits and at most one point, nothing else, so no sign,
-/// exponent, `inf` or `NaN`. Returns it trimmed when it is a finite number above zero.
+/// Why a level was refused (`AlertAsset::accepts_level`).
+pub const LEVEL_RULE: &str =
+    "target_price must be above zero; only a symbol of your own data takes zero or less";
+
+/// A decimal like `70000`, `0.5` or `-2.5`: a minus sign at most, digits and at most one point,
+/// nothing else, so no exponent, `inf` or `NaN`. Returns it trimmed. Which levels a market can
+/// have is its own rule (`AlertAsset::accepts_level`): a price is above zero.
 pub fn clean_price_text(raw: &str) -> Option<String> {
     let text = raw.trim();
-    let well_formed = !text.is_empty()
+    let digits = text.strip_prefix('-').unwrap_or(text);
+    let well_formed = !digits.is_empty()
         && text.len() <= 32
-        && text.chars().all(|c| c.is_ascii_digit() || c == '.')
-        && text.matches('.').count() <= 1
-        && !text.starts_with('.')
-        && !text.ends_with('.');
+        && digits.chars().all(|c| c.is_ascii_digit() || c == '.')
+        && digits.matches('.').count() <= 1
+        && !digits.starts_with('.')
+        && !digits.ends_with('.');
     let value = text.parse::<f64>().ok()?;
-    (well_formed && value.is_finite() && value > 0.0).then(|| text.to_owned())
+    (well_formed && value.is_finite()).then(|| text.to_owned())
 }
 
 fn clean_note(raw: &str) -> Result<String, CallToolResult> {
@@ -207,8 +213,15 @@ impl DegenViewMcp {
         let source = params.source.data_source();
         let instrument = validate_market(source, &params.symbol).map_err(invalid)?;
         let target_text = clean_price_text(&params.target_price).ok_or_else(|| {
-            invalid("target_price must be a plain positive decimal such as \"70000\" or \"0.5\"")
+            invalid("target_price must be a plain decimal such as \"70000\" or \"0.5\"")
         })?;
+        // The market is named here, so a level it cannot have stops before the app. An update
+        // names only the alert; the app applies the same rule there.
+        if !source.takes_alert_levels_below_zero()
+            && !target_text.parse::<f64>().is_ok_and(|level| level > 0.0)
+        {
+            return Err(invalid(LEVEL_RULE));
+        }
         let note = clean_note(&params.note.unwrap_or_default())?;
         let request = NewAlert {
             instrument,
@@ -288,9 +301,7 @@ impl DegenViewMcp {
         let target_text = match &params.target_price {
             None => None,
             Some(raw) => Some(clean_price_text(raw).ok_or_else(|| {
-                invalid(
-                    "target_price must be a plain positive decimal such as \"70000\" or \"0.5\"",
-                )
+                invalid("target_price must be a plain decimal such as \"70000\" or \"0.5\"")
             })?),
         };
         let note = match &params.note {

@@ -16,6 +16,7 @@ pub use unit::{FxRates, PriceUnit};
 
 use crate::model::watchlist::new_id;
 use degenview_market_core::exchange::Market;
+use degenview_market_core::market::quote::OwnReading;
 use degenview_market_core::{DataSource, InstrumentId};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -70,7 +71,7 @@ impl AlertCondition {
         Self::RisesBy {
             percent,
             reference,
-            target: reference * (1.0 + percent / 100.0),
+            target: moved(reference, percent),
         }
     }
 
@@ -78,7 +79,7 @@ impl AlertCondition {
         Self::FallsBy {
             percent,
             reference,
-            target: reference * (1.0 - percent / 100.0),
+            target: moved(reference, -percent),
         }
     }
 
@@ -107,6 +108,13 @@ impl AlertCondition {
             price > target
         })
     }
+}
+
+/// `reference` moved by `percent` of its own size: up for a positive percent, on either side of
+/// zero.
+fn moved(reference: f64, percent: f64) -> f64 {
+    let signed = if reference < 0.0 { -percent } else { percent };
+    reference * (1.0 + signed / 100.0)
 }
 
 /// The on-disk shape: `{"tag":"crossesAbove","target":1.0}`, unknown tags tolerated.
@@ -313,6 +321,12 @@ pub struct AlertAsset {
 }
 
 impl AlertAsset {
+    /// Whether an alert on this market can have `level`: a price is above zero, a value of the
+    /// user's own series is any number.
+    pub fn accepts_level(&self, level: f64) -> bool {
+        level.is_finite() && (level > 0.0 || self.instrument.source.takes_alert_levels_below_zero())
+    }
+
     pub fn new(
         instrument: InstrumentId,
         symbol: impl Into<String>,
@@ -359,6 +373,13 @@ pub struct PriceAlert {
     pub armed: bool,
     #[serde(default)]
     pub previous_value: Option<f64>,
+    /// The time of the quote `previous_value` is from, to know a correction from a new value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous_at_ms: Option<i64>,
+    /// For a formula made with the user's data: the newest of each series `previous_value` was
+    /// made from.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub previous_own: Vec<OwnReading>,
     #[serde(default)]
     pub last_fingerprint: Option<String>,
     #[serde(default)]
@@ -390,6 +411,8 @@ impl PriceAlert {
             note: String::new(),
             armed: true,
             previous_value: None,
+            previous_at_ms: None,
+            previous_own: Vec::new(),
             last_fingerprint: None,
             created_at_ms: now_ms,
             updated_at_ms: now_ms,
@@ -503,6 +526,8 @@ pub struct MarketQuote {
     pub maximum_age_secs: f64,
     pub fingerprint: String,
     pub candle: Option<AlertCandleSnapshot>,
+    /// For a formula made with the user's data: the newest of each series in it.
+    pub own: Vec<OwnReading>,
 }
 
 impl MarketQuote {
@@ -833,6 +858,7 @@ mod tests {
             maximum_age_secs: 30.0,
             fingerprint: "f".into(),
             candle: None,
+            own: Vec::new(),
         };
         assert!(quote(1_030_000).is_fresh());
         assert!(!quote(1_030_001).is_fresh());

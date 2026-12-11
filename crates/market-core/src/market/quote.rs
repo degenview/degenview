@@ -1,6 +1,7 @@
 //! What a venue says about one market's price, before the app turns it into a watchlist row.
 
 use crate::market::session;
+use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum VolumeKind {
@@ -52,9 +53,20 @@ impl ExtendedQuote {
     }
 }
 
+/// The newest of one of the user's series that a price was made from: what tells a value just
+/// published from one imported or corrected later.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct OwnReading {
+    /// The series' symbol, `CODE` or `CODE.FIELD`.
+    pub series: String,
+    /// When its newest value was published, or its forming candle last arrived.
+    pub known_ms: i64,
+    pub value: f64,
+}
+
 /// A provider's answer for one market, before it becomes a row value. Mirrors the
 /// Swift `SourceQuote`: only what the quote endpoints really return.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct SourceQuote {
     pub price: f64,
     pub previous_day_price: Option<f64>,
@@ -69,4 +81,6 @@ pub struct SourceQuote {
     /// The source says the market is shut, so the price is its last one. False where a source
     /// says nothing: its sessions are then known by [`crate::DataSource::market_grid`].
     pub market_closed: bool,
+    /// For a formula made with the user's own series: the newest of each. Empty everywhere else.
+    pub own: Vec<OwnReading>,
 }

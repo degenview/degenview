@@ -21,6 +21,9 @@ alerts, Pine and the MCP tools take it with no case of their own.
 - A market is `PREFIX:SYMBOL` (`market::venue`'s prefixes). Written bare it is a crypto market cap
   (`TOTAL2`), a `^` index on Yahoo, a well-known US share or fund (`AAPL`, `SPY`:
   `market::well_known`), else a Binance market, a bare asset taking `USDT`.
+- Not a leg: a prediction market or gauge (a line, no candles), and another formula.
+- The user's own series (`CUSTOM:CODE`, `CUSTOM:CODE.FIELD`) are legs like any market: see
+  [The user's data](#the-users-data).
 - Canonical text, the id: a venue on every leg, parentheses only where the order needs them
   (`A+(B+C)` keeps its own, floating point being what it is), no
   spaces except where a `-` or `/` would otherwise be read as part of the symbol before it. The
@@ -110,3 +113,24 @@ account cannot show and this does not do: intraday highs and lows can differ fro
 - Intraday bars from one-minute data (see above).
 - A formula button row or editor; the text is typed.
 - Bare symbols are not searched for: a share outside the well-known list needs its prefix.
+
+## The user's data
+
+A leg may be one of the user's series ([Custom data](custom-data.md)). What the app asks of a
+market it asks of the formula's legs (`DataSource::own_series`):
+
+- **Timing.** A series of candles is matched like a market: a bar needs a candle there, and a daily
+  series has no hourly one to give. A series of values (figures, ticks, quotes) stands until its
+  next value, as compared on a chart. It makes no bars beside legs that do, keeps none of the
+  formula's hours, and gives nothing before its first value. A value is filed where it was
+  published, so nothing is read early. Values alone have a bar wherever any of them has one.
+- **Never held, read again.** Such a formula is not kept in the series cache, is asked for as much
+  as is on screen, and is read again when any series in it changes (`changes::version_of`).
+- **Permission.** An MCP client reaches it only with `data_sources.read`.
+- **Scripts.** `lookahead_on` is ignored if any series in it is published late, and a strategy
+  runs only if every series in it holds prices.
+- **Freshness.** It is stale once a series in it is older than that series allows.
+- **Alerts.** Its price is as new as its markets, so it also says which values of the user's data
+  it was made from (`SourceQuote::own`). A value just published is judged like a market's move. An
+  import of the past or a correction only sets where the alert starts from. The alert service reads
+  the files behind a formula's series while the app is closed, as behind a series' own alert.

@@ -512,6 +512,7 @@ mod tests {
             (DataSource::Kalshi, None),
             (DataSource::CoinMarketCap, None),
             (DataSource::Formula, Some(0)),
+            (DataSource::Custom, None),
         ];
         assert_eq!(expected.map(|(source, _)| source), DataSource::ALL);
         for (source, held) in expected {

@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DegenView push API, version 1",
+  "$defs": {
+    "time": {
+      "description": "Unix milliseconds, or ISO 8601 text. Text without an offset is read in the series' time zone.",
+      "oneOf": [{ "type": "integer" }, { "type": "string", "format": "date-time" }]
+    },
+    "observation": {
+      "description": "Which value fields are taken depends on the series' kind; others are refused.",
+      "type": "object",
+      "properties": {
+        "time": { "$ref": "#/$defs/time" },
+        "published": { "$ref": "#/$defs/time" },
+        "key": { "type": ["string", "integer"], "maxLength": 64 },
+        "open": { "type": "number" },
+        "high": { "type": "number" },
+        "low": { "type": "number" },
+        "close": { "type": "number" },
+        "volume": { "type": ["number", "null"], "minimum": 0 },
+        "price": { "type": "number" },
+        "size": { "type": ["number", "null"], "minimum": 0 },
+        "bid": { "type": ["number", "null"] },
+        "ask": { "type": ["number", "null"] },
+        "bid_size": { "type": ["number", "null"], "minimum": 0 },
+        "ask_size": { "type": ["number", "null"], "minimum": 0 },
+        "value": { "type": "number" },
+        "values": { "type": "object", "additionalProperties": { "type": ["number", "null"] } }
+      },
+      "required": ["time"],
+      "additionalProperties": false
+    },
+    "push": {
+      "description": "POST /v1/observations: one observation beside \"symbol\", or a list of them.",
+      "type": "object",
+      "properties": {
+        "symbol": { "type": "string", "examples": ["CUSTOM:BTC_SENTIMENT"] },
+        "observations": {
+          "type": "array",
+          "maxItems": 10000,
+          "items": { "$ref": "#/$defs/observation" }
+        }
+      },
+      "required": ["symbol"]
+    },
+    "history": {
+      "description": "PUT /v1/symbols/{code}/history?from=&until=",
+      "type": "object",
+      "properties": {
+        "observations": {
+          "type": "array",
+          "maxItems": 10000,
+          "items": { "$ref": "#/$defs/observation" }
+        }
+      },
+      "required": ["observations"],
+      "additionalProperties": false
+    },
+    "symbol": {
+      "description": "PUT /v1/symbols/{code}. A new series needs a kind; what is left out stays.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 500 },
+        "kind": { "enum": ["candles", "trades", "ticks", "quotes", "values"] },
+        "class": {
+          "enum": ["price", "index", "rate", "volume", "sentiment", "economic", "on_chain", "portfolio", "other"]
+        },
+        "currency": { "type": "string", "maxLength": 12 },
+        "unit": { "type": "string", "maxLength": 12 },
+        "decimals": { "type": "integer", "minimum": 0, "maximum": 12 },
+        "min_tick": { "type": "number", "exclusiveMinimum": 0 },
+        "time_zone": { "type": "string", "examples": ["UTC", "America/New_York"] },
+        "calendar": { "enum": ["continuous", "us_equities", "forex", "futures"] },
+        "resolution": { "type": "string", "examples": ["1m", "1h", "1D"] },
+        "fields": { "type": "array", "maxItems": 32, "items": { "type": "string", "maxLength": 32 } },
+        "quote_side": { "enum": ["mid", "bid", "ask"] },
+        "has_volume": { "type": "boolean" },
+        "availability": {
+          "type": "object",
+          "properties": {
+            "from": { "enum": ["event_time", "published", "lag"] },
+            "ms": { "type": "integer", "minimum": 0 }
+          },
+          "required": ["from"]
+        },
+        "update_every_secs": { "type": "integer", "minimum": 0 },
+        "stale_after_secs": { "type": "integer", "minimum": 0 },
+        "retention_days": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "error": {
+      "type": "object",
+      "properties": {
+        "error": {
+          "type": "object",
+          "properties": {
+            "code": { "type": "string" },
+            "message": { "type": "string" },
+            "details": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": { "index": { "type": "integer" }, "message": { "type": "string" } }
+              }
+            }
+          },
+          "required": ["code", "message"]
+        }
+      },
+      "required": ["error"]
+    }
+  }
+}

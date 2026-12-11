@@ -228,6 +228,12 @@ impl TrendLoader {
                 closes: trend::closes_within(&bars, days),
                 volume: trend::day_volume(&bars),
             }),
+            Span::LastDay if instrument.source.restates_history(&symbol) => {
+                newest_of_a_series(fetch).map(|closes| Read {
+                    closes,
+                    volume: None,
+                })
+            }
             Span::LastDay => fetch(DAY_CANDLE, DAY_CANDLES).map(|bars| {
                 let closes = match MarketHours::for_market(instrument.source, &symbol) {
                     MarketHours::UsStock | MarketHours::TorontoStock => {
@@ -243,6 +249,29 @@ impl TrendLoader {
             }),
         }
     }
+}
+
+/// The newest closes of a custom series. It comes at its own pace, from ticks to a figure a
+/// quarter, so what is drawn is its newest values however far apart, not the last day. A bar with
+/// no value does not exist, so the shortest candle the series has gives exactly that: values far
+/// apart are each a bar, and a busy feed shows its last day.
+fn newest_of_a_series(
+    fetch: impl Fn(Timeframe, u32) -> Result<Vec<Kline>, ProviderError>,
+) -> Result<Vec<f32>, ProviderError> {
+    let mut last = Ok(Vec::new());
+    for timeframe in [
+        DAY_CANDLE,
+        Timeframe::DAY_1,
+        Timeframe::WEEK_1,
+        Timeframe::MONTH_1,
+    ] {
+        last = fetch(timeframe, DAY_CANDLES)
+            .map(|bars| bars.iter().map(|bar| bar.close as f32).collect::<Vec<_>>());
+        if last.as_ref().is_ok_and(|closes| closes.len() >= 2) {
+            break;
+        }
+    }
+    last
 }
 
 #[cfg(test)]
@@ -376,6 +405,37 @@ mod tests {
             loader.snapshot().get(&market.key()),
             Some(&Trend::Unavailable)
         );
+    }
+
+    #[test]
+    fn a_series_is_drawn_at_a_spacing_it_has() {
+        let bar = |close: f64| Kline {
+            open_time: 0,
+            close_time: 0,
+            open: close,
+            high: close,
+            low: close,
+            close,
+            volume: 0.0,
+        };
+        // Monthly candles refuse anything shorter.
+        let monthly = |timeframe: Timeframe, _| {
+            if timeframe == Timeframe::MONTH_1 {
+                Ok(vec![bar(1.0), bar(2.0)])
+            } else {
+                Err(ProviderError::refused(DataSource::Custom, "unsupported"))
+            }
+        };
+        assert_eq!(newest_of_a_series(monthly).unwrap(), [1.0, 2.0]);
+        // Ticks over two days are two daily bars but many short ones: the short ones are drawn.
+        let ticks = |timeframe: Timeframe, _| {
+            Ok(if timeframe == Timeframe::DAY_1 {
+                vec![bar(1.0), bar(3.0)]
+            } else {
+                vec![bar(1.0), bar(2.0), bar(3.0)]
+            })
+        };
+        assert_eq!(newest_of_a_series(ticks).unwrap(), [1.0, 2.0, 3.0]);
     }
 
     #[test]

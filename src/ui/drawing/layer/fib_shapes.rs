@@ -68,8 +68,6 @@ pub(super) fn project(
         FibKind::Wedge => wedge(style, &fib, proj, &anchors),
         FibKind::Pitchfan => pitchfan(style, &fib, proj, &anchors),
     };
-    let mut screen = screen;
-    screen.backdrop = true;
     screen.finish(style.stroke.width / 2.0 + 8.0)
 }
 
