@@ -23306,3 +23306,15 @@ msgstr "El nivel de una alerta debe ser mayor que cero."
 #: src/model/alert/draft/mod.rs
 msgid "A percentage alert needs a price above zero."
 msgstr "Una alerta porcentual necesita un precio mayor que cero."
+
+#: src/ui/watchlist/sidebar/header.rs src/ui/watchlist/sidebar/menus.rs
+msgid "Symbol Display"
+msgstr "Visualización de símbolos"
+
+#: src/model/watchlist/mod.rs
+msgid "Company Name"
+msgstr "Nombre de empresa"
+
+#: src/model/watchlist/mod.rs
+msgid "Ticker Symbol"
+msgstr "Símbolo ticker"

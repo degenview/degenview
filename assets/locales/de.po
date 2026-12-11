@@ -23369,3 +23369,15 @@ msgstr "Eine Alarmmarke muss über null liegen."
 #: src/model/alert/draft/mod.rs
 msgid "A percentage alert needs a price above zero."
 msgstr "Ein Prozentalarm braucht einen Kurs über null."
+
+#: src/ui/watchlist/sidebar/header.rs src/ui/watchlist/sidebar/menus.rs
+msgid "Symbol Display"
+msgstr "Symbolanzeige"
+
+#: src/model/watchlist/mod.rs
+msgid "Company Name"
+msgstr "Firmenname"
+
+#: src/model/watchlist/mod.rs
+msgid "Ticker Symbol"
+msgstr "Tickersymbol"

@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "Watchlists can show only ticker symbols instead of company names. Switch between Company Name and Ticker Symbol under Symbol Display in the watchlist menu.",
+      "de": "Watchlists können nur Tickersymbole statt Firmennamen anzeigen. Wechsle unter Symbolanzeige im Watchlist-Menü zwischen Firmenname und Tickersymbol.",
+      "es": "Las listas de seguimiento pueden mostrar solo los símbolos ticker en lugar de los nombres de empresa. Cambia entre Nombre de empresa y Símbolo ticker en Visualización de símbolos en el menú de la lista.",
+      "hi": "वॉचलिस्ट में कंपनी के नामों की जगह केवल टिकर सिंबल दिखाए जा सकते हैं। वॉचलिस्ट मेनू में सिंबल प्रदर्शन के अंतर्गत कंपनी का नाम और टिकर सिंबल के बीच बदलें।",
+      "ru": "В списках наблюдения можно отображать только тикеры вместо названий компаний. Переключайте «Название компании» и «Тикер» в пункте «Отображение символов» меню списка.",
+      "zh": "自选列表可以只显示股票代码而不显示公司名称。在自选列表菜单的“标的显示”中切换“公司名称”和“代码”。"
+    }
+  }
+]

@@ -5,7 +5,7 @@ use crate::model::watchlist::layout::Flags;
 use crate::model::watchlist::text::ImportReport;
 use crate::model::watchlist::{
     EntryId, MAX_LISTS, Watchlist, WatchlistColumn, WatchlistError, WatchlistFlag,
-    WatchlistInstrument, WatchlistSort,
+    WatchlistInstrument, WatchlistSort, WatchlistSymbolDisplay,
 };
 use crate::store::{Document, SharedStore};
 use degenview_market_core::lock::lock;
@@ -592,6 +592,17 @@ impl WatchlistStore {
     pub fn set_shows_chart(&mut self, list: EntryId, shows: bool) -> Result<bool, WatchlistError> {
         self.modify(list, false, |list| {
             list.display.shows_chart = shows;
+            Ok(())
+        })
+    }
+
+    pub fn set_symbol_display(
+        &mut self,
+        list: EntryId,
+        display: WatchlistSymbolDisplay,
+    ) -> Result<bool, WatchlistError> {
+        self.modify(list, false, |list| {
+            list.display.symbol_display = display;
             Ok(())
         })
     }

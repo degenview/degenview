@@ -7,6 +7,7 @@ use super::{PromptKind, WatchlistAction, WatchlistSidebarInput, WatchlistSidebar
 use crate::i18n::{tr, tr_c};
 use crate::model::watchlist::{
     Watchlist, WatchlistColumn, WatchlistFlag, WatchlistSort, WatchlistSortKey,
+    WatchlistSymbolDisplay,
 };
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
@@ -397,6 +398,31 @@ fn options_menu(
                         list: list.id,
                         shows: !shows,
                     });
+                }
+            },
+        );
+
+        kit::menu_submenu(
+            ui,
+            row(Icon::TextFormat, tr!("Symbol Display")),
+            submenu,
+            |ui| {
+                let current = list.display.symbol_display;
+                for display in WatchlistSymbolDisplay::ALL {
+                    let chosen = kit::menu_row(
+                        ui,
+                        kit::MenuRow {
+                            checked: current == display,
+                            ..kit::MenuRow::new(display.title())
+                        },
+                    );
+                    if chosen.clicked() {
+                        actions.push(WatchlistAction::SetSymbolDisplay {
+                            list: list.id,
+                            display,
+                        });
+                        ui.close();
+                    }
                 }
             },
         );

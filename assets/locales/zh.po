@@ -23095,3 +23095,15 @@ msgstr "提醒价位必须大于零。"
 #: src/model/alert/draft/mod.rs
 msgid "A percentage alert needs a price above zero."
 msgstr "百分比提醒需要大于零的价格。"
+
+#: src/ui/watchlist/sidebar/header.rs src/ui/watchlist/sidebar/menus.rs
+msgid "Symbol Display"
+msgstr "标的显示"
+
+#: src/model/watchlist/mod.rs
+msgid "Company Name"
+msgstr "公司名称"
+
+#: src/model/watchlist/mod.rs
+msgid "Ticker Symbol"
+msgstr "代码"

@@ -23399,3 +23399,15 @@ msgstr "अलर्ट का स्तर शून्य से ऊपर ह
 #: src/model/alert/draft/mod.rs
 msgid "A percentage alert needs a price above zero."
 msgstr "प्रतिशत अलर्ट के लिए कीमत शून्य से ऊपर होनी चाहिए।"
+
+#: src/ui/watchlist/sidebar/header.rs src/ui/watchlist/sidebar/menus.rs
+msgid "Symbol Display"
+msgstr "सिंबल प्रदर्शन"
+
+#: src/model/watchlist/mod.rs
+msgid "Company Name"
+msgstr "कंपनी का नाम"
+
+#: src/model/watchlist/mod.rs
+msgid "Ticker Symbol"
+msgstr "टिकर सिंबल"

@@ -284,6 +284,27 @@ impl WatchlistFlag {
     }
 }
 
+/// What a watchlist row leads with for a market that has both a company or asset name and a ticker.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, Hash, PartialEq, Serialize)]
+pub enum WatchlistSymbolDisplay {
+    /// Company or asset name ("Apple Inc."); default.
+    #[default]
+    CompanyName,
+    /// Ticker symbol only ("AAPL").
+    Ticker,
+}
+
+impl WatchlistSymbolDisplay {
+    pub const ALL: [Self; 2] = [Self::CompanyName, Self::Ticker];
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::CompanyName => tr!("Company Name"),
+            Self::Ticker => tr!("Ticker Symbol"),
+        }
+    }
+}
+
 /// How one watchlist looks. Sorting lives here but never rewrites the manual order.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(from = "StoredDisplay", into = "StoredDisplay")]
@@ -294,6 +315,8 @@ pub struct WatchlistDisplaySettings {
     /// The last month of daily closes drawn small beside the values. On for lists saved before
     /// it existed too.
     pub shows_chart: bool,
+    /// Whether rows lead with the company name (default) or only the ticker symbol.
+    pub symbol_display: WatchlistSymbolDisplay,
 }
 
 impl Default for WatchlistDisplaySettings {
@@ -303,6 +326,7 @@ impl Default for WatchlistDisplaySettings {
             sort: WatchlistSort::MANUAL,
             shows_description: true,
             shows_chart: true,
+            symbol_display: WatchlistSymbolDisplay::default(),
         }
     }
 }
@@ -342,6 +366,10 @@ struct StoredDisplay {
     /// Ascending or not, while the list is sorted by extended hours; `sort` is then Manual.
     #[serde(skip_serializing_if = "Option::is_none")]
     extended_hours_ascending: Option<bool>,
+    /// Show only the ticker symbol instead of the company name. Omitted when false so older builds
+    /// and default lists keep the same shape.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    shows_ticker_only: bool,
 }
 
 impl Default for StoredDisplay {
@@ -367,6 +395,7 @@ impl From<WatchlistDisplaySettings> for StoredDisplay {
             extended_hours_ascending: by_extended.then_some(display.sort.ascending),
             shows_description: display.shows_description,
             shows_chart: display.shows_chart,
+            shows_ticker_only: display.symbol_display == WatchlistSymbolDisplay::Ticker,
         }
     }
 }
@@ -386,6 +415,11 @@ impl From<StoredDisplay> for WatchlistDisplaySettings {
             sort,
             shows_description: stored.shows_description,
             shows_chart: stored.shows_chart,
+            symbol_display: if stored.shows_ticker_only {
+                WatchlistSymbolDisplay::Ticker
+            } else {
+                WatchlistSymbolDisplay::CompanyName
+            },
         };
         if stored.shows_extended_hours {
             display.set_column(WatchlistColumn::ExtendedHours, true);
@@ -1756,8 +1790,21 @@ mod tests {
         let stored = serde_json::to_value(WatchlistDisplaySettings::default()).unwrap();
         assert!(stored.get("shows_extended_hours").is_none());
         assert!(stored.get("extended_hours_ascending").is_none());
+        assert!(stored.get("shows_ticker_only").is_none());
         let empty: WatchlistDisplaySettings = serde_json::from_str("{}").unwrap();
         assert_eq!(empty, WatchlistDisplaySettings::default());
+        assert_eq!(empty.symbol_display, WatchlistSymbolDisplay::CompanyName);
+    }
+
+    #[test]
+    fn symbol_display_defaults_to_company_name_and_round_trips_ticker() {
+        let mut display = WatchlistDisplaySettings::default();
+        assert_eq!(display.symbol_display, WatchlistSymbolDisplay::CompanyName);
+        display.symbol_display = WatchlistSymbolDisplay::Ticker;
+        let stored = serde_json::to_value(&display).unwrap();
+        assert_eq!(stored["shows_ticker_only"], true);
+        let read: WatchlistDisplaySettings = serde_json::from_value(stored).unwrap();
+        assert_eq!(read, display);
     }
 
     #[test]
