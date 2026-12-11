@@ -73,6 +73,15 @@ pub fn data_delay(delay: Duration) -> String {
     tr_n!(minutes, "{count} min delayed", "{count} min delayed")
 }
 
+/// What a session outside regular hours is called: beside its icon, or on the icon's hover.
+pub fn extended_session(session: ExtendedSession) -> &'static str {
+    match session {
+        ExtendedSession::Pre => tr!("Pre-market"),
+        ExtendedSession::Post => tr!("Post-market"),
+        ExtendedSession::Overnight => tr!("Overnight"),
+    }
+}
+
 /// The tag beside an extended-hours price on a chart's axis.
 pub fn extended_tag(session: ExtendedSession) -> &'static str {
     match session {

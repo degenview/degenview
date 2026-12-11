@@ -483,11 +483,7 @@ pub(super) fn fit_title(room: f32, contexts: &[f32], delay: Option<DelayWidths>)
 /// "Pre-market", "Post-market" or "Overnight" beside a stock's name while its session is shut, with the icon in
 /// the session's colour; the size and fill of the replay badge.
 fn session_pill(ui: &mut egui::Ui, session: ExtendedSession) {
-    let words = match session {
-        ExtendedSession::Pre => tr!("Pre-market"),
-        ExtendedSession::Post => tr!("Post-market"),
-        ExtendedSession::Overnight => tr!("Overnight"),
-    };
+    let words = crate::model::labels::extended_session(session);
     let icon = crate::ui::icons::Icon::of_session(session);
     let label = crate::ui::kit::galley(
         ui,

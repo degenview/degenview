@@ -44,6 +44,8 @@ const EXTENDED_LINE_HEIGHT: f32 = 12.0;
 const EXTENDED_LINE_OFFSET: f32 = 15.0;
 const EXTENDED_PART_GAP: f32 = 5.0;
 const EXTENDED_ICON: f32 = 10.0;
+/// How far around the small icon the pointer still counts as on it.
+const ICON_HOVER_SLACK: f32 = 3.0;
 /// Space above and below a row's sparkline.
 const CHART_VERTICAL_INSET: f32 = 12.0;
 
@@ -509,6 +511,8 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
         );
     }
 
+    // The session's icon says what it stands for when pointed at.
+    let mut mark = None;
     if let Some(extended) = below {
         let line = ExtendedLine {
             quoted: watchlist::quote::extended_text(&extended, source, format),
@@ -516,7 +520,8 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
             top: body.center().y + EXTENDED_LINE_OFFSET,
             alpha,
         };
-        paint_extended_line(ui, &painter, &line, &edges);
+        mark = paint_extended_line(ui, &painter, &line, &edges)
+            .map(|icon| (icon.expand(ICON_HOVER_SLACK), extended.session));
     }
 
     let hover = match warning {
@@ -573,6 +578,15 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
             item.instrument.symbol
         )
     };
+    let pointed = mark.filter(|(rect, _)| {
+        response
+            .hover_pos()
+            .is_some_and(|pointer| rect.contains(pointer))
+    });
+    let hover = match pointed {
+        Some((_, session)) => crate::model::labels::extended_session(session).to_owned(),
+        None => hover,
+    };
     accessibility::label(response, spoken).on_hover_text(hover)
 }
 
@@ -585,12 +599,14 @@ struct ExtendedLine {
 
 /// The extended-hours price as one more line of the columns: the session's icon and price under
 /// Last, the move under the change columns. Without those, the percent follows the price.
+/// Returns where the icon went.
 fn paint_extended_line(
     ui: &egui::Ui,
     painter: &egui::Painter,
     line: &ExtendedLine,
     edges: &[(WatchlistColumn, f32)],
-) {
+) -> Option<Rect> {
+    let mut mark = None;
     let quoted = &line.quoted;
     let shows = |wanted| edges.iter().any(|(column, _)| *column == wanted);
     let moved = direction_color(quoted.direction, ui.visuals().weak_text_color());
@@ -630,14 +646,17 @@ fn paint_extended_line(
         // The session's mark leads the price.
         if column == WatchlistColumn::Last {
             let centre = Pos2::new(x - EXTENDED_ICON / 2.0, line.top + height / 2.0);
+            let rect = Rect::from_center_size(centre, Vec2::splat(EXTENDED_ICON));
             icons::paint(
                 painter,
-                Rect::from_center_size(centre, Vec2::splat(EXTENDED_ICON)),
+                rect,
                 Icon::of_session(line.session),
                 theme::extended_session(line.session).gamma_multiply(line.alpha),
             );
+            mark = Some(rect);
         }
     }
+    mark
 }
 
 /// Where each value column's text ends, right to left from `right`, and where the space left of
@@ -1050,6 +1069,75 @@ mod tests {
             .iter()
             .any(|disc| disc.fill == dot.fill && disc.center.y > dot.center.y + 8.0);
         assert!(sun, "{discs:?}");
+    }
+
+    /// What hovering the row at `pointer` says, once the tooltip is up.
+    fn hint_at(pointer: Pos2) -> Vec<String> {
+        let display = WatchlistDisplaySettings::default();
+        let stock = item(DataSource::Alpaca, "AAPL", "Apple Inc.", "AAPL");
+        let flags = Flags::default();
+        let lookup = |_: &InstrumentId| Some(pre_market());
+        let ctx = egui::Context::default();
+        ctx.all_styles_mut(|style| {
+            style.interaction.tooltip_delay = 0.0;
+            style.interaction.show_tooltips_only_when_still = false;
+        });
+        let mut texts = Vec::new();
+        for frame in 0..4 {
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(420.0, 200.0))),
+                time: Some(f64::from(frame)),
+                events: vec![egui::Event::PointerMoved(pointer)],
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(input, |ui| {
+                let style = RowStyle {
+                    display: &display,
+                    flags: &flags,
+                    quote: &lookup,
+                    trend: None,
+                    selected: false,
+                    dragged: false,
+                    divider: false,
+                };
+                instrument_row(ui, &stock, &style);
+            });
+            output.textures_delta.clear();
+            texts = output
+                .shapes
+                .into_iter()
+                .filter_map(|clipped| match clipped.shape {
+                    egui::Shape::Text(text) => Some(text.galley.text().to_owned()),
+                    _ => None,
+                })
+                .collect();
+        }
+        texts
+    }
+
+    #[test]
+    fn pointing_at_the_session_icon_names_the_session() {
+        let (_, shapes) = painted(&WatchlistDisplaySettings::default(), &pre_market());
+        let sun = shapes
+            .iter()
+            .find_map(|shape| match shape {
+                egui::Shape::Circle(circle) if circle.center.y > 30.0 && circle.radius < 2.0 => {
+                    Some(circle.center)
+                }
+                _ => None,
+            })
+            .expect("the sun's disc");
+        let on_icon = hint_at(sun);
+        assert!(
+            on_icon.iter().any(|text| text == "Pre-market"),
+            "{on_icon:?}"
+        );
+        // Anywhere else the row's own hint stays.
+        let elsewhere = hint_at(Pos2::new(60.0, 20.0));
+        assert!(
+            elsewhere.iter().any(|text| text.contains("ALPACA:AAPL")),
+            "{elsewhere:?}"
+        );
     }
 
     #[test]
