@@ -24244,6 +24244,10 @@ msgid "A formula can't hold another formula."
 msgstr "Eine Formel kann keine andere Formel enthalten."
 
 #: src/model/labels.rs
+msgid "A formula can't use your own data series."
+msgstr "Eine Formel kann keine eigenen Datenreihen verwenden."
+
+#: src/model/labels.rs
 msgid "A formula needs at least one market."
 msgstr "Eine Formel braucht mindestens einen Markt."
 

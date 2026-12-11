@@ -23965,6 +23965,10 @@ msgid "A formula can't hold another formula."
 msgstr "公式中不能再包含公式。"
 
 #: src/model/labels.rs
+msgid "A formula can't use your own data series."
+msgstr "公式不能使用你自己的数据序列。"
+
+#: src/model/labels.rs
 msgid "A formula needs at least one market."
 msgstr "公式至少需要一个市场。"
 
