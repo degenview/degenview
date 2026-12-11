@@ -17,6 +17,7 @@ use std::sync::Arc;
 use super::type_checker::TypeChecker;
 use crate::pine::compiler::program::Overload;
 use crate::pine::compiler::symbol_catalog;
+use crate::pine::language::LanguageVersion;
 use crate::pine::syntax::ast::{Expression, Statement};
 use crate::pine::syntax::lexer::Lexer;
 use crate::pine::syntax::parser::Parser;
@@ -50,12 +51,16 @@ fn declared_builtins(statements: &[Statement]) -> HashSet<&str> {
 /// site, what each may run. `imports`: the script imports a library, as the type checker needs to
 /// know. Does nothing, and costs one look at the top level, for a script that declares no such
 /// name.
-pub fn mark(statements: &mut [Statement], imports: bool) -> HashMap<usize, Arc<Overload>> {
+pub fn mark(
+    statements: &mut [Statement],
+    imports: bool,
+    language: LanguageVersion,
+) -> HashMap<usize, Arc<Overload>> {
     let mut calls = HashMap::new();
     if declared_builtins(statements).is_empty() {
         return calls;
     }
-    let checked = TypeChecker::check_program(statements, imports);
+    let checked = TypeChecker::check_program(statements, imports, language);
     // A callable's id is its position among the top-level functions (`Callables`).
     let declared_at: Vec<usize> = statements
         .iter()
@@ -134,7 +139,7 @@ pub fn calls(source: &str) -> HashMap<usize, Callee> {
     if declared.is_empty() {
         return HashMap::new();
     }
-    let overloads = mark(&mut statements, false);
+    let overloads = mark(&mut statements, false, LanguageVersion::of_source(source));
     let mut found = HashMap::new();
     traversal::for_each_expression_mut(&mut statements, &mut |expression| {
         if let Expression::Call {

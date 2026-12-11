@@ -39,13 +39,19 @@
 
 use super::series::{Summary, Values, builtin_keeps_state};
 use super::type_checker::Checked;
+use crate::pine::language::LanguageVersion;
 use crate::pine::syntax::ast::{BinaryOperator, Expression, Qualifier, Statement, SwitchArm};
 use crate::pine::syntax::traversal::{children, expressions};
 use crate::pine::{Diagnostic, DiagnosticCategory, DiagnosticSeverity, SourceRange};
 
 /// The warnings for `statements`, a script's top level, which the type checker made `checked` of.
-pub fn validate(statements: &[Statement], checked: &Checked) -> Vec<Diagnostic> {
+pub fn validate(
+    statements: &[Statement],
+    checked: &Checked,
+    language: LanguageVersion,
+) -> Vec<Diagnostic> {
     let mut walker = Walker {
+        eager_logic: language.rules().eager_logic,
         values: Values::new(checked),
         keeps_state: false,
         warnings: Vec::new(),
@@ -112,6 +118,7 @@ impl Place {
 }
 
 struct Walker<'a> {
+    eager_logic: bool,
     values: Values<'a>,
     /// Whether the function being walked has done something that keeps state.
     keeps_state: bool,
@@ -338,7 +345,8 @@ impl<'a> Walker<'a> {
             } => {
                 self.expression(lhs, place);
                 let right = Place {
-                    lazy_operand: true,
+                    // v5 evaluates both sides on every bar.
+                    lazy_operand: place.lazy_operand || !self.eager_logic,
                     ..place
                 };
                 self.expression(rhs, right);

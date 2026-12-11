@@ -4,6 +4,7 @@ use super::token::{
     Diagnostic, DiagnosticCategory, Limits, SourcePosition, SourceRange, Token, TokenKind,
     ValueType,
 };
+use crate::pine::language::LanguageVersion;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct LexResult {
@@ -42,8 +43,13 @@ impl<'source> Lexer<'source> {
         }
 
         let raw_lines: Vec<&str> = self.source.split('\n').collect();
-        let logical_lines = join_multiline_strings(&raw_lines);
-        let mut state = State::default();
+        // The source says which language it is read as.
+        let language = LanguageVersion::of_source(self.source);
+        let logical_lines = join_multiline_strings(&raw_lines, language);
+        let mut state = State {
+            language,
+            ..State::default()
+        };
         let mut last_line = SourceLine::new("", 1, 0);
 
         for (raw, number) in &logical_lines {
@@ -99,6 +105,17 @@ impl<'source> Lexer<'source> {
             } else {
                 self.lex_indentation(leading, line, state);
             }
+        } else if state.language == LanguageVersion::V5
+            && Self::indent_width(line, leading).is_multiple_of(4)
+        {
+            // v6 takes any indentation inside brackets; v5 reads a multiple of four as a block's.
+            state.diagnostics.push(Diagnostic::error(
+                "PINE1006",
+                DiagnosticCategory::Syntax,
+                "Syntax error at input 'end of line without line continuation'. In Pine Script v5 \
+                 a wrapped line must not be indented by a multiple of four spaces.",
+                line.range(0, leading.max(1)),
+            ));
         }
 
         let mut index = leading;
@@ -176,6 +193,9 @@ impl<'source> Lexer<'source> {
             return self.lex_number(index, line, state);
         }
         match character {
+            '"' | '\'' if triple_quote_at(&line.text, index, character) => {
+                Self::lex_block_string(index, character, line, state)
+            }
             '"' | '\'' => self.lex_string(index, character, line, state),
             '#' => self.lex_color(index, line, state),
             _ => self.lex_operator(index, line, state),
@@ -196,7 +216,9 @@ impl<'source> Lexer<'source> {
             end += 1;
         }
         let word: String = line.text[start..end].iter().collect();
-        let kind = Self::keyword(&word).unwrap_or(TokenKind::Identifier(word));
+        let kind = Self::keyword(&word)
+            .filter(|kind| *kind != TokenKind::Once || Self::is_once(&line.text[end..], state))
+            .unwrap_or(TokenKind::Identifier(word));
         state.tokens.push(Token::new(kind, line.range(start, end)));
         end
     }
@@ -285,6 +307,62 @@ impl<'source> Lexer<'source> {
                 "PINE1003",
                 DiagnosticCategory::Lexical,
                 "Unterminated string literal.",
+                range,
+            ));
+        }
+        state
+            .tokens
+            .push(Token::new(TokenKind::String(value), range));
+        end
+    }
+
+    /// `once` is a structure from v6 on, and a name wherever one is being given or assigned.
+    fn is_once(rest: &[char], state: &State) -> bool {
+        let mut rest = rest.iter().skip_while(|c| matches!(c, ' ' | '\t'));
+        let named = match (rest.next(), rest.next()) {
+            (Some('='), next) => next != Some(&'='),
+            (Some(':' | '+' | '-' | '*' | '/' | '%'), Some('=')) => true,
+            _ => false,
+        };
+        state.language >= LanguageVersion::V6 && !named
+    }
+
+    /// A v6 `""" … """` string: everything between the quotes as it is written, line breaks and
+    /// indentation included.
+    fn lex_block_string(start: usize, quote: char, line: &SourceLine, state: &mut State) -> usize {
+        let text = &line.text;
+        let mut end = start + 3;
+        let mut value = String::new();
+        let mut closed = false;
+        while end < text.len() {
+            if triple_quote_at(text, end, quote) {
+                end += 3;
+                closed = true;
+                break;
+            }
+            if text[end] == '\\'
+                && let Some(escaped) = line.character(end + 1)
+            {
+                end += 1;
+                value.push(if escaped == 'n' { '\n' } else { escaped });
+            } else {
+                value.push(text[end]);
+            }
+            end += 1;
+        }
+        let range = line.range(start, end);
+        if !closed {
+            state.diagnostics.push(Diagnostic::error(
+                "PINE1003",
+                DiagnosticCategory::Lexical,
+                "Unterminated string literal.",
+                range,
+            ));
+        } else if state.language < LanguageVersion::V6 {
+            state.diagnostics.push(Diagnostic::error(
+                "PINE1007",
+                DiagnosticCategory::Lexical,
+                "Multiline strings (three quotes) need Pine Script v6.",
                 range,
             ));
         }
@@ -461,6 +539,7 @@ struct State {
     indents: Vec<usize>,
     delimiter_depth: usize,
     continued: bool,
+    language: LanguageVersion,
 }
 
 impl State {
@@ -480,11 +559,14 @@ struct SourceLine {
     physical: Option<Vec<(usize, usize)>>,
 }
 
-/// A string literal may run over several lines (TradingView accepts a long tooltip written that
-/// way): the lines are joined with the newline kept in the text, and each keeps the number of the
-/// line it starts on. A string still open after a few lines is left alone, so a stray quote
-/// reports "Unterminated string literal" where it is instead of swallowing the file.
-fn join_multiline_strings<'a>(lines: &[&'a str]) -> Vec<(std::borrow::Cow<'a, str>, usize)> {
+/// A string literal may run over several lines: the lines are joined with the newline kept in the
+/// text, and each keeps the number of the line it starts on. A `"""` string runs as far as it
+/// needs; a plain quote still open after a few lines is left alone, so a stray one reports
+/// "Unterminated string literal" where it is instead of swallowing the file.
+fn join_multiline_strings<'a>(
+    lines: &[&'a str],
+    language: LanguageVersion,
+) -> Vec<(std::borrow::Cow<'a, str>, usize)> {
     const MAX_EXTRA_LINES: usize = 8;
     let mut joined = Vec::with_capacity(lines.len());
     let mut index = 0;
@@ -493,7 +575,10 @@ fn join_multiline_strings<'a>(lines: &[&'a str]) -> Vec<(std::borrow::Cow<'a, st
         let mut open = open_quote_after(lines[index], None);
         let mut extra = 0;
         let mut text = std::borrow::Cow::Borrowed(lines[index]);
-        while open.is_some() && extra < MAX_EXTRA_LINES && index + extra + 1 < lines.len() {
+        while open.is_some_and(|quote| {
+            extra < MAX_EXTRA_LINES || (quote.block && language >= LanguageVersion::V6)
+        }) && index + extra + 1 < lines.len()
+        {
             extra += 1;
             let next = lines[index + extra];
             text.to_mut().push('\n');
@@ -512,26 +597,51 @@ fn join_multiline_strings<'a>(lines: &[&'a str]) -> Vec<(std::borrow::Cow<'a, st
     joined
 }
 
+#[derive(Clone, Copy)]
+struct OpenQuote {
+    quote: char,
+    /// Opened with three of them.
+    block: bool,
+}
+
+fn triple_quote_at(text: &[char], index: usize, quote: char) -> bool {
+    text.get(index..index + 3)
+        .is_some_and(|three| three.iter().all(|character| *character == quote))
+}
+
 /// The quote still open at the end of `line` when it starts with `open` already open.
-fn open_quote_after(line: &str, mut open: Option<char>) -> Option<char> {
-    let mut characters = line.chars().peekable();
-    while let Some(character) = characters.next() {
+fn open_quote_after(line: &str, mut open: Option<OpenQuote>) -> Option<OpenQuote> {
+    let text: Vec<char> = line.chars().collect();
+    let mut index = 0;
+    while index < text.len() {
+        let character = text[index];
         match open {
-            Some(quote) => {
+            Some(OpenQuote { quote, block }) => {
                 if character == '\\' {
-                    characters.next();
-                } else if character == quote {
+                    index += 1;
+                } else if block && triple_quote_at(&text, index, quote) {
+                    open = None;
+                    index += 2;
+                } else if !block && character == quote {
                     open = None;
                 }
             }
             None => {
                 if character == '"' || character == '\'' {
-                    open = Some(character);
-                } else if character == '/' && characters.peek() == Some(&'/') {
+                    let block = triple_quote_at(&text, index, character);
+                    open = Some(OpenQuote {
+                        quote: character,
+                        block,
+                    });
+                    if block {
+                        index += 2;
+                    }
+                } else if character == '/' && text.get(index + 1) == Some(&'/') {
                     break;
                 }
             }
         }
+        index += 1;
     }
     open
 }
@@ -617,6 +727,7 @@ impl Default for State {
             indents: vec![0],
             delimiter_depth: 0,
             continued: false,
+            language: LanguageVersion::default(),
         }
     }
 }

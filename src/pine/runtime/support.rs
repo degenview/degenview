@@ -122,6 +122,8 @@ pub struct ChartSpan {
 /// What the imported libraries contribute to a run, flattened out of the compiled import graph.
 #[derive(Clone, Debug, Default)]
 pub struct LibraryLinkage {
+    /// The version each library is written in, by its path.
+    pub languages: FastMap<String, crate::pine::language::LanguageVersion>,
     /// Each library's `request_blanks`, by its path: call-site numbers are per source.
     pub request_blanks: FastMap<String, std::collections::HashMap<usize, Blank>>,
     /// Each library's `overload_calls`, likewise.
@@ -183,6 +185,7 @@ impl LibraryLinkage {
     }
 
     fn register(&mut self, library: &CompiledProgram, key: &str) {
+        self.languages.insert(key.to_owned(), library.language);
         self.request_blanks
             .insert(key.to_owned(), library.request_blanks.clone());
         self.overload_calls

@@ -588,6 +588,10 @@ msgstr "In deinem Schlüsselbund ist ein Schlüssel gespeichert. Gib einen neuen
 msgid "A label at the end of the line with its latest value."
 msgstr "Ein Label am Ende der Linie mit ihrem neuesten Wert."
 
+#: src/pine_studio/convert.rs
+msgid "A label's text is white by default in v6, not black."
+msgstr "In v6 ist der Text eines Labels standardmäßig weiß, nicht schwarz."
+
 #: src/model/session_stats/mod.rs
 msgid "A later bar trades above the day's first bar high. Needs the 1H timeframe."
 msgstr "Ein späterer Balken handelt über dem Hoch des ersten Tagesbalkens. Benötigt die Zeiteinheit 1H."
@@ -1589,6 +1593,10 @@ msgstr "Eine Adresse oder ein Bereich, etwa 192.168.1.20 oder 10.0.0.0/8. Eine A
 #: src/ui/alert/center.rs
 msgid "An alert that fires once waits here until you re-enable it."
 msgstr "Ein einmaliger Alarm wartet nach dem Auslösen hier, bis du ihn wieder aktivierst."
+
+#: src/pine_studio/convert.rs
+msgid "An argument given twice was reduced to the first."
+msgstr "Ein doppelt angegebenes Argument wurde auf das erste reduziert."
 
 #: src/trading/broker/backend.rs
 msgid "An estimate: {assets} could not be priced and is left out."
@@ -3916,6 +3924,18 @@ msgstr "Replay steuern"
 #: src/ui/settings/ai.rs
 msgid "Conversations"
 msgstr "Unterhaltungen"
+
+#: src/pine_studio/convert.rs
+msgid "Convert"
+msgstr "Konvertieren"
+
+#: src/pine_studio/convert.rs
+msgid "Convert to Pine Script v6"
+msgstr "In Pine Script v6 konvertieren"
+
+#: src/pine_studio/menu_bar/file.rs
+msgid "Convert to v6…"
+msgstr "In v6 konvertieren …"
 
 #: src/ui/drawing/properties/mod.rs
 msgid "Coordinates"
@@ -10578,6 +10598,14 @@ msgstr "1-Sekunden-Kerzen"
 msgid "Only PNG and JPEG pictures can be added."
 msgstr "Nur PNG- und JPEG-Bilder können hinzugefügt werden."
 
+#: src/pine_studio/convert.rs
+msgid "Only a Pine Script v5 script can be converted."
+msgstr "Nur ein Pine-Script-v5-Skript lässt sich konvertieren."
+
+#: src/pine_studio/convert.rs
+msgid "Only a script that compiles can be converted. Fix its errors first."
+msgstr "Nur ein Skript, das kompiliert, lässt sich konvertieren. Behebe zuerst die Fehler."
+
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Only count days that…"
 msgstr "Nur Tage zählen, die …"
@@ -15904,6 +15932,11 @@ msgstr "Die Gegenbewegung, bei der die Linie dreht."
 msgid "The name is also the tab title."
 msgstr "Der Name ist auch der Tab-Titel."
 
+#: src/pine_studio/convert.rs
+msgid ""
+"The new script may not behave exactly as the old one. Compare their results."
+msgstr "Das neue Skript verhält sich womöglich nicht genau wie das alte. Vergleiche die Ergebnisse."
+
 #: src/ui/alert/center.rs
 msgid "The notification could not be delivered."
 msgstr "Die Mitteilung konnte nicht zugestellt werden."
@@ -15947,6 +15980,12 @@ msgstr "Die Order ist unvollständig."
 #: src/ui/broker/panel.rs
 msgid "The order was found and is placed."
 msgstr "Die Order wurde gefunden; sie ist aufgegeben."
+
+#: src/pine_studio/convert.rs
+msgid ""
+"The order's arguments are now worked out only when the condition holds. Keep "
+"ta.* results in variables above the if."
+msgstr "Die Argumente der Order werden jetzt nur berechnet, wenn die Bedingung erfüllt ist. Lege ta.*-Ergebnisse in Variablen vor dem if ab."
 
 #: src/ui/chart/settings/canvas.rs
 msgid "The page the chart is drawn on. Colors you leave alone follow the app theme."
@@ -16093,6 +16132,10 @@ msgstr "Die Größenordnung der Bewegung: Sie legt fest, wie die Wellen beschrif
 #: src/pine_studio/ai/mod.rs
 msgid "The script already does this. Nothing to change."
 msgstr "Das Skript macht das bereits. Es gibt nichts zu ändern."
+
+#: src/pine_studio/convert.rs
+msgid "The script changed since. Convert it again."
+msgstr "Das Skript wurde inzwischen geändert. Konvertiere es erneut."
 
 #: src/pine_studio/ai/host.rs
 msgid "The script changed while the assistant was writing. Ask again to base the change on the current text."
@@ -18155,6 +18198,12 @@ msgstr "Trefferquote"
 msgid "Win rate"
 msgstr "Trefferquote"
 
+#: src/pine_studio/convert.rs
+msgid ""
+"With both a price and a distance in ticks, v5 used the price. v6 uses the one "
+"reached first."
+msgstr "Bei Preis und Tick-Abstand zugleich nahm v5 den Preis. v6 nimmt, was zuerst erreicht wird."
+
 #: src/ui/portfolio/cmc_import.rs
 msgid "Won’t be imported"
 msgstr "Wird nicht importiert"
@@ -18831,6 +18880,12 @@ msgstr "zum Abbrechen"
 msgid "today"
 msgstr "heute"
 
+#: src/pine_studio/convert.rs
+msgid ""
+"transp was removed. Give the colour its transparency with color.new() to keep "
+"the plot faded."
+msgstr "transp wurde entfernt. Gib der Farbe die Transparenz mit color.new(), damit der Plot blass bleibt."
+
 #: src/model/editor_theme/roles.rs
 msgid "true, false and na"
 msgstr "true, false und na"
@@ -18855,6 +18910,33 @@ msgstr "das Entpacken hat zu lange gedauert"
 msgid "unreadable reply from GitHub"
 msgstr "unlesbare Antwort von GitHub"
 
+#: src/pine_studio/convert.rs
+msgid ""
+"v6 asks for a margin of 100% where none is named: entries beyond the funds are"
+" refused and margin calls close positions. margin_long = 0 and margin_short = "
+"0 keep the v5 results."
+msgstr "v6 verlangt ohne Angabe 100 % Margin: Einstiege über die Mittel hinaus werden abgelehnt, und Margin Calls schließen Positionen. margin_long = 0 und margin_short = 0 erhalten die v5-Ergebnisse."
+
+#: src/pine_studio/convert.rs
+msgid "v6 draws this colour in another shade."
+msgstr "v6 zeichnet diese Farbe in einem anderen Ton."
+
+#: src/pine_studio/convert.rs
+msgid ""
+"v6 reads the loop's end again on every pass, and the loop changes it. Keep it "
+"in a variable before the loop."
+msgstr "v6 liest das Schleifenende bei jedem Durchlauf neu, und die Schleife ändert es. Lege es vor der Schleife in einer Variablen ab."
+
+#: src/pine_studio/convert.rs
+msgid ""
+"v6 runs this call only when the left side of and/or asks for it. Assign it to "
+"a variable first to keep the v5 results."
+msgstr "v6 führt diesen Aufruf nur aus, wenn die linke Seite von and/or es verlangt. Weise ihn zuerst einer Variablen zu, um die v5-Ergebnisse zu erhalten."
+
+#: src/pine_studio/convert.rs
+msgid "v6 writes timeframe.period with its number: 1D, 1W, 1M."
+msgstr "v6 schreibt timeframe.period mit Zahl: 1D, 1W, 1M."
+
 #: src/model/editor_theme/roles.rs
 msgid "var, import, export, method, type, enum, and, or, not."
 msgstr "var, import, export, method, type, enum, and, or, not."
@@ -18870,6 +18952,10 @@ msgstr "wartet auf das Laden"
 #: src/mcp/market/mod.rs
 msgid "watchlist {id}"
 msgstr "Watchlist {id}"
+
+#: src/pine_studio/convert.rs
+msgid "when could not be moved. Put the call in an if of its own."
+msgstr "when konnte nicht verschoben werden. Setze den Aufruf in ein eigenes if."
 
 #: src/pine_studio/library/unsaved.rs
 msgid "whitespace only"

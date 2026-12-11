@@ -89,12 +89,16 @@ impl Session {
                     state,
                 )
             }
-            "ta.valuewhen" => extra::valuewhen(
-                &source("condition"),
-                &source("source"),
-                length(&bound, "occurrence"),
-                state,
-            ),
+            "ta.valuewhen" => {
+                let held = source("source");
+                let value = extra::valuewhen(
+                    &source("condition"),
+                    &held,
+                    length(&bound, "occurrence"),
+                    state,
+                );
+                self.bool_or_na(value, matches!(held, RuntimeValue::Bool(_)))
+            }
             "ta.mfi" => extra::mfi(&source("series"), length(&bound, "length"), &bar, state),
             "ta.vwma" => extra::vwma(&source("source"), length(&bound, "length"), &bar, state),
             "ta.stoch" => extra::stoch(

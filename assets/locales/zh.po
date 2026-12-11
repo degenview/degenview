@@ -585,6 +585,10 @@ msgstr "密钥已保存在你的钥匙串中。输入新密钥即可替换。"
 msgid "A label at the end of the line with its latest value."
 msgstr "线条末端显示最新值的标签。"
 
+#: src/pine_studio/convert.rs
+msgid "A label's text is white by default in v6, not black."
+msgstr "在 v6 中，标签文字默认为白色，而不是黑色。"
+
 #: src/model/session_stats/mod.rs
 msgid "A later bar trades above the day's first bar high. Needs the 1H timeframe."
 msgstr "之后有K线突破当天首根K线的最高价。需要 1H 周期。"
@@ -1580,6 +1584,10 @@ msgstr "一个地址或一个地址段，例如 192.168.1.20 或 10.0.0.0/8。�
 #: src/ui/alert/center.rs
 msgid "An alert that fires once waits here until you re-enable it."
 msgstr "只触发一次的提醒会停在这里，直到你重新启用。"
+
+#: src/pine_studio/convert.rs
+msgid "An argument given twice was reduced to the first."
+msgstr "重复传入的参数只保留了第一个。"
 
 #: src/trading/broker/backend.rs
 msgid "An estimate: {assets} could not be priced and is left out."
@@ -3886,6 +3894,18 @@ msgstr "控制回放"
 #: src/ui/settings/ai.rs
 msgid "Conversations"
 msgstr "对话"
+
+#: src/pine_studio/convert.rs
+msgid "Convert"
+msgstr "转换"
+
+#: src/pine_studio/convert.rs
+msgid "Convert to Pine Script v6"
+msgstr "转换为 Pine Script v6"
+
+#: src/pine_studio/menu_bar/file.rs
+msgid "Convert to v6…"
+msgstr "转换为 v6…"
 
 #: src/ui/drawing/properties/mod.rs
 msgid "Coordinates"
@@ -10537,6 +10557,14 @@ msgstr "1 秒K线"
 msgid "Only PNG and JPEG pictures can be added."
 msgstr "只能添加 PNG 和 JPEG 图片。"
 
+#: src/pine_studio/convert.rs
+msgid "Only a Pine Script v5 script can be converted."
+msgstr "只能转换 Pine Script v5 脚本。"
+
+#: src/pine_studio/convert.rs
+msgid "Only a script that compiles can be converted. Fix its errors first."
+msgstr "只有能通过编译的脚本才能转换。请先修复错误。"
+
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Only count days that…"
 msgstr "仅统计满足以下条件的日子…"
@@ -15848,6 +15876,11 @@ msgstr "逆着当前线方向、使其转向所需的价格变动。"
 msgid "The name is also the tab title."
 msgstr "名称同时也是标签页标题。"
 
+#: src/pine_studio/convert.rs
+msgid ""
+"The new script may not behave exactly as the old one. Compare their results."
+msgstr "新脚本的行为可能与旧脚本不完全一致。请对比两者的结果。"
+
 #: src/ui/alert/center.rs
 msgid "The notification could not be delivered."
 msgstr "无法发送通知。"
@@ -15891,6 +15924,12 @@ msgstr "订单信息不完整。"
 #: src/ui/broker/panel.rs
 msgid "The order was found and is placed."
 msgstr "已找到该订单，并已下单。"
+
+#: src/pine_studio/convert.rs
+msgid ""
+"The order's arguments are now worked out only when the condition holds. Keep "
+"ta.* results in variables above the if."
+msgstr "订单参数现在只在条件成立时计算。请把 ta.* 的结果保存在 if 之前的变量中。"
 
 #: src/ui/chart/settings/canvas.rs
 msgid "The page the chart is drawn on. Colors you leave alone follow the app theme."
@@ -16037,6 +16076,10 @@ msgstr "走势的级别：决定波浪的标注方式。"
 #: src/pine_studio/ai/mod.rs
 msgid "The script already does this. Nothing to change."
 msgstr "脚本已经是这样了，无需更改。"
+
+#: src/pine_studio/convert.rs
+msgid "The script changed since. Convert it again."
+msgstr "脚本此后已被修改。请重新转换。"
 
 #: src/pine_studio/ai/host.rs
 msgid "The script changed while the assistant was writing. Ask again to base the change on the current text."
@@ -18101,6 +18144,12 @@ msgstr "胜率"
 msgid "Win rate"
 msgstr "胜率"
 
+#: src/pine_studio/convert.rs
+msgid ""
+"With both a price and a distance in ticks, v5 used the price. v6 uses the one "
+"reached first."
+msgstr "同时给出价格和以跳动点计的距离时，v5 使用价格，v6 使用先触及的那个。"
+
 #: src/ui/portfolio/cmc_import.rs
 msgid "Won’t be imported"
 msgstr "不会导入"
@@ -18768,6 +18817,12 @@ msgstr "取消"
 msgid "today"
 msgstr "今天"
 
+#: src/pine_studio/convert.rs
+msgid ""
+"transp was removed. Give the colour its transparency with color.new() to keep "
+"the plot faded."
+msgstr "已移除 transp。要让绘图保持淡色，请用 color.new() 为颜色设置透明度。"
+
 #: src/model/editor_theme/roles.rs
 msgid "true, false and na"
 msgstr "true、false 和 na"
@@ -18792,6 +18847,33 @@ msgstr "解压耗时过长"
 msgid "unreadable reply from GitHub"
 msgstr "GitHub 返回了无法读取的回复"
 
+#: src/pine_studio/convert.rs
+msgid ""
+"v6 asks for a margin of 100% where none is named: entries beyond the funds are"
+" refused and margin calls close positions. margin_long = 0 and margin_short = "
+"0 keep the v5 results."
+msgstr "未指定时 v6 要求 100% 保证金：超出资金的开仓会被拒绝，追加保证金通知会平掉持仓。设置 margin_long = 0 和 margin_short = 0 可保持 v5 的结果。"
+
+#: src/pine_studio/convert.rs
+msgid "v6 draws this colour in another shade."
+msgstr "v6 中这个颜色的色调不同。"
+
+#: src/pine_studio/convert.rs
+msgid ""
+"v6 reads the loop's end again on every pass, and the loop changes it. Keep it "
+"in a variable before the loop."
+msgstr "v6 每次迭代都会重新读取循环终值，而循环体会修改它。请在循环前把它存入变量。"
+
+#: src/pine_studio/convert.rs
+msgid ""
+"v6 runs this call only when the left side of and/or asks for it. Assign it to "
+"a variable first to keep the v5 results."
+msgstr "v6 只在 and/or 左侧需要时才执行此调用。要保持 v5 的结果，请先把它赋给变量。"
+
+#: src/pine_studio/convert.rs
+msgid "v6 writes timeframe.period with its number: 1D, 1W, 1M."
+msgstr "v6 的 timeframe.period 带数字：1D、1W、1M。"
+
 #: src/model/editor_theme/roles.rs
 msgid "var, import, export, method, type, enum, and, or, not."
 msgstr "var、import、export、method、type、enum、and、or、not。"
@@ -18807,6 +18889,10 @@ msgstr "等待加载"
 #: src/mcp/market/mod.rs
 msgid "watchlist {id}"
 msgstr "自选列表 {id}"
+
+#: src/pine_studio/convert.rs
+msgid "when could not be moved. Put the call in an if of its own."
+msgstr "无法移动 when。请把该调用单独放进一个 if。"
 
 #: src/pine_studio/library/unsaved.rs
 msgid "whitespace only"

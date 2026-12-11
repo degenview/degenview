@@ -19,12 +19,8 @@ fn ignored_arguments() -> HashMap<&'static str, HashMap<&'static str, &'static s
     table.insert("library", declaration());
     let mut strategy = declaration();
     strategy.insert(
-        "margin_long",
-        "There is no margin model, so no margin call ever closes a position.",
-    );
-    strategy.insert(
-        "margin_short",
-        "There is no margin model, so no margin call ever closes a position.",
+        "calc_on_every_history_tick",
+        "A strategy is calculated once on each historical bar.",
     );
     strategy.insert(
         "use_bar_magnifier",

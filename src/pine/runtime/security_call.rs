@@ -27,6 +27,7 @@ use crate::pine::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
 use crate::pine::time;
 use degenview_market_core::Kline;
 use degenview_market_core::market::bucket::Grid;
+use std::hash::{Hash, Hasher};
 
 /// How many `request.*` expressions may contain one another.
 const SECURITY_NESTING_LIMIT: usize = 3;
@@ -284,6 +285,13 @@ struct SecurityRequest {
 }
 
 impl SecurityRequest {
+    /// Where the call site `site` keeps what it remembers of this request's series.
+    fn memory_key(&self, site: usize) -> usize {
+        let mut hasher = std::hash::DefaultHasher::new();
+        (site, &self.symbol, self.interval.to_bits()).hash(&mut hasher);
+        hasher.finish() as usize
+    }
+
     /// Whether `candle` of `foreign` may be only as far as the chart had come when the series was
     /// asked for, the chart then ending inside it: so it stays until an ask past it succeeds.
     fn may_be_half_formed(&self, candle: &Kline) -> bool {
@@ -1047,17 +1055,19 @@ impl Session {
         site: usize,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        self.through_site(site, context, |session, state, context| {
+        self.through_site(site, request, context, |session, state, context| {
             session.evaluate_security(request, state, context)
         })
     }
 
-    /// Runs `evaluate` on what the call site `site` remembers, taken out of the chart's state
-    /// meanwhile and put back however it ends: a rewind keeps only the sites it finds. A second
-    /// call on one chart bar gets the first one's answer.
+    /// Runs `evaluate` on what the call site `site` remembers of the series `request` reads, taken
+    /// out of the chart's state meanwhile and put back however it ends: a rewind keeps only the
+    /// sites it finds. A second call for that series on one chart bar gets the first one's answer;
+    /// a dynamic request that names another symbol or timeframe has its own memory.
     fn through_site(
         &mut self,
         site: usize,
+        request: &SecurityRequest,
         context: &mut RuntimeContext,
         evaluate: impl FnOnce(
             &mut Self,
@@ -1065,7 +1075,7 @@ impl Session {
             &mut RuntimeContext,
         ) -> Result<RuntimeValue, Diagnostic>,
     ) -> Result<RuntimeValue, Diagnostic> {
-        let key = self.site_key(site, context);
+        let key = request.memory_key(self.site_key(site, context));
         let mut state = self.working.securities.remove(&key).unwrap_or_default();
         self.request_path.push(key);
         let value = if state.processed_bar == Some(context.bar.open_time) {
@@ -1303,7 +1313,7 @@ impl Session {
         site: usize,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        self.through_site(site, context, |session, state, context| {
+        self.through_site(site, request, context, |session, state, context| {
             session.evaluate_foreign(request, candles, state, context)
         })
     }
@@ -1420,7 +1430,7 @@ impl Session {
         site: usize,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        self.through_site(site, context, |session, state, context| {
+        self.through_site(site, request, context, |session, state, context| {
             session.evaluate_intrabars(candles, request, state, context)
         })
     }
@@ -2038,6 +2048,54 @@ mod tests {
             );
         }
         session.output()
+    }
+
+    #[test]
+    fn a_dynamic_request_reads_the_symbol_and_timeframe_of_each_call() {
+        let minute = |open_time: i64, close: f64| Kline {
+            close_time: open_time + 59_999,
+            ..bar(open_time, close)
+        };
+        let chart = [minute(0, 1.0), minute(60_000, 2.0), minute(120_000, 3.0)];
+        let provider = || {
+            let mut provider = TestProvider::default();
+            for (symbol, price) in [("ETHUSDT", 100.0), ("SOLUSDT", 200.0)] {
+                provider.candles.insert(
+                    SecurityKey {
+                        symbol: symbol.to_owned(),
+                        interval: 60.0,
+                        depth: SeriesDepth::Chart,
+                    },
+                    vec![
+                        minute(0, price),
+                        minute(60_000, price + 1.0),
+                        minute(120_000, price + 2.0),
+                    ],
+                );
+            }
+            provider
+        };
+        let looped = "//@version=6\nindicator(\"T\")\nfloat sum = 0\n\
+                      for s in array.from(\"ETHUSDT\", \"SOLUSDT\")\n    \
+                      sum += request.security(s, \"1\", close)\nplot(sum)";
+        let output = run(looped, provider(), &chart);
+        assert_eq!(output.plots[0].values.last(), Some(&Some(304.0)));
+        // v5 with `dynamic_requests` reads the same.
+        let v5 = looped.replace("version=6", "version=5").replace(
+            "indicator(\"T\")",
+            "indicator(\"T\", dynamic_requests = true)",
+        );
+        let output = run(&v5, provider(), &chart);
+        assert_eq!(output.plots[0].values.last(), Some(&Some(304.0)));
+        // A symbol that changes between bars keeps each symbol's own series.
+        let switching = "//@version=6\nindicator(\"T\")\n\
+                         s = bar_index == 1 ? \"SOLUSDT\" : \"ETHUSDT\"\n\
+                         plot(request.security(s, \"1\", close))";
+        let output = run(switching, provider(), &chart);
+        assert_eq!(
+            output.plots[0].values,
+            [Some(100.0), Some(201.0), Some(102.0)]
+        );
     }
 
     #[test]

@@ -366,6 +366,9 @@ pub enum UnaryOperator {
     Negate,
     Plus,
     Not,
+    /// A number standing for a bool: `na` stays `na` and 0 is false. No source writes it;
+    /// [`lower`](crate::pine::language::lower) does.
+    Truth,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -384,6 +387,9 @@ pub enum BinaryOperator {
     Divide,
     Modulo,
     Power,
+    /// `/` of two constant ints in a version where that gives an int. Written by
+    /// [`lower`](crate::pine::language::lower), never parsed.
+    TruncDivide,
 }
 
 impl BinaryOperator {
@@ -400,7 +406,7 @@ impl BinaryOperator {
             Self::Add => "+",
             Self::Subtract => "-",
             Self::Multiply => "*",
-            Self::Divide => "/",
+            Self::Divide | Self::TruncDivide => "/",
             Self::Modulo => "%",
             Self::Power => "**",
         }
@@ -426,7 +432,7 @@ impl BinaryOperator {
             Self::Equal | Self::NotEqual => (30, 31),
             Self::Less | Self::LessEqual | Self::Greater | Self::GreaterEqual => (40, 41),
             Self::Add | Self::Subtract => (50, 51),
-            Self::Multiply | Self::Divide | Self::Modulo => (60, 61),
+            Self::Multiply | Self::Divide | Self::Modulo | Self::TruncDivide => (60, 61),
             Self::Power => (70, 70),
         }
     }

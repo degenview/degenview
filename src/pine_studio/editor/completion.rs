@@ -9,6 +9,7 @@ use super::symbols::SymbolTable;
 use super::syntax;
 use crate::i18n::tr_c;
 use crate::pine::compiler::symbol_catalog as catalog;
+use crate::pine::language::{LanguageVersion, availability};
 use crate::pine::{builtins::misc, builtins::ta::extra, compiler::registry};
 use std::collections::BTreeSet;
 use std::ops::Range;
@@ -267,7 +268,11 @@ pub fn complete_with(
 
     let mut items: Vec<Item> = Vec::new();
     let mut heads: BTreeSet<String> = BTreeSet::new();
-    for item in builtins() {
+    let language = LanguageVersion::of_source(source);
+    for item in builtins()
+        .iter()
+        .filter(|item| availability::has_name(language, &item.label))
+    {
         if dotted {
             if item.label.to_lowercase().starts_with(&lower) {
                 items.push(item.clone());

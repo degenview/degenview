@@ -18,6 +18,7 @@ pub fn apply(op: BinaryOperator, a: &RuntimeValue, b: &RuntimeValue) -> RuntimeV
         | BinaryOperator::Divide
         | BinaryOperator::Modulo
         | BinaryOperator::Power => arithmetic(op, a, b),
+        BinaryOperator::TruncDivide => truncated(a, b),
         BinaryOperator::Equal
         | BinaryOperator::NotEqual
         | BinaryOperator::Less
@@ -36,6 +37,27 @@ pub fn apply_assignment(
     match op {
         AssignmentOperator::Reassign => rhs.clone(),
         AssignmentOperator::Compound(binary) => apply(binary, old, rhs),
+    }
+}
+
+/// `a / b` cut toward zero. Both are ints where the checker asks for this; anything else a value
+/// turns out to be divides as usual.
+fn truncated(a: &RuntimeValue, b: &RuntimeValue) -> RuntimeValue {
+    match (a, b) {
+        (RuntimeValue::Int(x), RuntimeValue::Int(y)) => x
+            .checked_div(*y)
+            .map_or(RuntimeValue::Na, RuntimeValue::Int),
+        _ => arithmetic(BinaryOperator::Divide, a, b),
+    }
+}
+
+/// A number read as a bool: `na` stays `na`.
+pub fn truth(value: &RuntimeValue) -> RuntimeValue {
+    match value {
+        RuntimeValue::Bool(_) => value.clone(),
+        _ => value
+            .raw_number()
+            .map_or(RuntimeValue::Na, |n| RuntimeValue::Bool(n != 0.0)),
     }
 }
 

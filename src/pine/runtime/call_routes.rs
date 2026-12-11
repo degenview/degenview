@@ -10,7 +10,7 @@ use crate::pine::syntax::ast::{Argument, Route};
 use crate::pine::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
 use crate::pine::{
     builtins::alert, builtins::market_values, builtins::math, builtins::strings, builtins::ta,
-    outputs::drawings, outputs::visuals, strategy::builtins,
+    language::LanguageVersion, outputs::drawings, outputs::visuals, strategy::builtins,
 };
 
 /// Whether the call passed parameter `name`, the `position`th, by name or by position.
@@ -124,7 +124,10 @@ impl Session {
         let length = second.int_value().unwrap_or(0);
         let key = self.site_key(site, context);
         let state = self.ta_state(key);
-        Ok(ta::evaluate(name, &source, &second, length, state))
+        let value = ta::evaluate(name, &source, &second, length, state);
+        // `ta.change` of a bool has nothing to compare the first bars with.
+        let of_bool = name == "ta.change" && matches!(source, RuntimeValue::Bool(_));
+        Ok(self.bool_or_na(value, of_bool))
     }
 
     pub(crate) fn drawings_call(
@@ -141,6 +144,7 @@ impl Session {
             &mut self.working,
             &context.bar,
             &self.drawing_limits,
+            self.language,
             range,
         )
     }
@@ -165,7 +169,10 @@ impl Session {
         range: SourceRange,
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        let args = self.eval_args(arguments, context)?;
+        let mut args = self.eval_args(arguments, context)?;
+        if self.language < LanguageVersion::V6 && !builtins::take_when(name, &mut args) {
+            return Ok(RuntimeValue::Void);
+        }
         let is_strategy = self.program.declaration.script_type
             == crate::pine::compiler::program::ScriptType::Strategy;
         builtins::call(name, &args, &mut self.working, is_strategy, range)

@@ -1365,7 +1365,7 @@ mod call_site_tests {
             run_script_checked(colour, &bars(5), &SymbolInfo::default(), &HashMap::new());
         assert_eq!(
             output.plots[0].colors.last().copied().flatten(),
-            Some(0x0089_7BFF)
+            Some(0x0899_81FF)
         );
         let source = "//@version=6\nindicator(\"T\")\ns = input.source(close, \"s\")\nplot(s)\n";
         let mut overrides = HashMap::new();
@@ -1405,7 +1405,7 @@ mod call_site_tests {
             "//@version=6\nindicator(\"T\")\nplot(color.g(color.teal))\n",
             &HashMap::new(),
         );
-        assert_eq!(r, Some(137.0));
+        assert_eq!(r, Some(153.0));
         let t = last_plot(
             "//@version=6\nindicator(\"T\")\nplot(color.t(color.new(color.red, 40)))\n",
             &HashMap::new(),
@@ -1431,7 +1431,8 @@ mod call_site_tests {
             "//@version=6\nindicator(\"T\")\nplot(color.r(color.from_gradient(5, 0, 10, color.black, color.white)))\n",
             &HashMap::new(),
         );
-        assert_eq!(blended, Some(128.0));
+        // Halfway from `color.black` (#363A45) to white.
+        assert_eq!(blended, Some(155.0));
     }
 
     #[test]

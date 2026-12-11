@@ -435,6 +435,10 @@ msgstr ""
 msgid "A label at the end of the line with its latest value."
 msgstr ""
 
+#: src/pine_studio/convert/mod.rs
+msgid "A label's text is white by default in v6, not black."
+msgstr ""
+
 #: src/model/session_stats/mod.rs
 msgid ""
 "A later bar trades above the day's first bar high. Needs the 1H timeframe."
@@ -1580,6 +1584,10 @@ msgstr ""
 
 #: src/ui/alert/center.rs
 msgid "An alert that fires once waits here until you re-enable it."
+msgstr ""
+
+#: src/pine_studio/convert/mod.rs
+msgid "An argument given twice was reduced to the first."
 msgstr ""
 
 #: src/trading/broker/backend.rs
@@ -2844,6 +2852,7 @@ msgstr ""
 msgid "Canadian Dollar"
 msgstr ""
 
+#: src/pine_studio/convert/mod.rs
 #: src/pine_studio/profiler/ui.rs
 #: src/pine_studio/sheets.rs
 #: src/ui/alert/editor.rs
@@ -4020,11 +4029,6 @@ msgstr ""
 msgid "Compact"
 msgstr ""
 
-#: src/ui/pine/settings_popover.rs
-msgctxt "script inputs"
-msgid "Compact"
-msgstr ""
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Compact stats"
 msgstr ""
@@ -4296,6 +4300,18 @@ msgstr ""
 
 #: src/ui/settings/ai.rs
 msgid "Conversations"
+msgstr ""
+
+#: src/pine_studio/convert/mod.rs
+msgid "Convert"
+msgstr ""
+
+#: src/pine_studio/convert/mod.rs
+msgid "Convert to Pine Script v6"
+msgstr ""
+
+#: src/pine_studio/menu_bar/file.rs
+msgid "Convert to v6…"
 msgstr ""
 
 #: src/ui/drawing/properties/mod.rs
@@ -9717,6 +9733,7 @@ msgstr ""
 msgid "Line with Markers"
 msgstr ""
 
+#: src/pine_studio/convert/mod.rs
 #: src/pine_studio/debug/panel/lists.rs
 #: src/pine_studio/editor/gutter/breakpoints.rs
 #: src/pine_studio/profiler/marks.rs
@@ -12318,6 +12335,14 @@ msgstr ""
 
 #: src/service/annotation/ingest.rs
 msgid "Only PNG and JPEG pictures can be added."
+msgstr ""
+
+#: src/pine_studio/convert/mod.rs
+msgid "Only a Pine Script v5 script can be converted."
+msgstr ""
+
+#: src/pine_studio/convert/mod.rs
+msgid "Only a script that compiles can be converted. Fix its errors first."
 msgstr ""
 
 #: src/ui/settings/graphics.rs
@@ -18416,6 +18441,11 @@ msgstr ""
 msgid "The name is also the tab title."
 msgstr ""
 
+#: src/pine_studio/convert/mod.rs
+msgid ""
+"The new script may not behave exactly as the old one. Compare their results."
+msgstr ""
+
 #: src/ui/chart/session_menu.rs
 msgid "The night is Blue Ocean's, one overnight venue."
 msgstr ""
@@ -18475,6 +18505,12 @@ msgstr ""
 
 #: src/ui/broker/panel.rs
 msgid "The order was found and is placed."
+msgstr ""
+
+#: src/pine_studio/convert/mod.rs
+msgid ""
+"The order's arguments are now worked out only when the condition holds. Keep "
+"ta.* results in variables above the if."
 msgstr ""
 
 #: src/ui/chart/settings/canvas.rs
@@ -18649,6 +18685,10 @@ msgstr ""
 
 #: src/pine_studio/ai/mod.rs
 msgid "The script already does this. Nothing to change."
+msgstr ""
+
+#: src/pine_studio/convert/mod.rs
+msgid "The script changed since. Convert it again."
 msgstr ""
 
 #: src/pine_studio/ai/host.rs
@@ -21111,6 +21151,12 @@ msgid ""
 "system is not asked for the server either."
 msgstr ""
 
+#: src/pine_studio/convert/mod.rs
+msgid ""
+"With both a price and a distance in ticks, v5 used the price. v6 uses the one "
+"reached first."
+msgstr ""
+
 #: src/ui/tradingview/choose/symbols.rs
 msgid ""
 "Without an Alpaca key, US stocks are matched on Yahoo Finance, which needs "
@@ -21889,6 +21935,12 @@ msgstr ""
 msgid "today"
 msgstr ""
 
+#: src/pine_studio/convert/mod.rs
+msgid ""
+"transp was removed. Give the colour its transparency with color.new() to keep "
+"the plot faded."
+msgstr ""
+
 #: src/model/editor_theme/roles.rs
 msgid "true, false and na"
 msgstr ""
@@ -21913,6 +21965,33 @@ msgstr ""
 msgid "unreadable reply from GitHub"
 msgstr ""
 
+#: src/pine_studio/convert/mod.rs
+msgid ""
+"v6 asks for a margin of 100% where none is named: entries beyond the funds are"
+" refused and margin calls close positions. margin_long = 0 and margin_short = "
+"0 keep the v5 results."
+msgstr ""
+
+#: src/pine_studio/convert/mod.rs
+msgid "v6 draws this colour in another shade."
+msgstr ""
+
+#: src/pine_studio/convert/mod.rs
+msgid ""
+"v6 reads the loop's end again on every pass, and the loop changes it. Keep it "
+"in a variable before the loop."
+msgstr ""
+
+#: src/pine_studio/convert/mod.rs
+msgid ""
+"v6 runs this call only when the left side of and/or asks for it. Assign it to "
+"a variable first to keep the v5 results."
+msgstr ""
+
+#: src/pine_studio/convert/mod.rs
+msgid "v6 writes timeframe.period with its number: 1D, 1W, 1M."
+msgstr ""
+
 #: src/model/editor_theme/roles.rs
 msgid "var, import, export, method, type, enum, and, or, not."
 msgstr ""
@@ -21927,6 +22006,10 @@ msgstr ""
 
 #: src/mcp/market/mod.rs
 msgid "watchlist {id}"
+msgstr ""
+
+#: src/pine_studio/convert/mod.rs
+msgid "when could not be moved. Put the call in an if of its own."
 msgstr ""
 
 #: src/pine_studio/library/unsaved.rs
@@ -24782,6 +24865,11 @@ msgstr ""
 #: src/ui/replay/bar.rs
 msgctxt "replay button"
 msgid "Start"
+msgstr ""
+
+#: src/ui/pine/settings_popover.rs
+msgctxt "script inputs"
+msgid "Compact"
 msgstr ""
 
 #: src/pine_studio/ai/review_view.rs

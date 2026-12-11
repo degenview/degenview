@@ -7153,9 +7153,9 @@ fn array_reads_agree_however_the_call_is_written() {
             "array.get index 3 is out of bounds (size 3).",
         ),
         (
-            "a.get(-1)",
+            "a.get(-4)",
             "PINE4010",
-            "array.get index -1 is out of bounds (size 3).",
+            "array.get index -4 is out of bounds (size 3).",
         ),
         (
             "array.get(index = 3, id = a)",

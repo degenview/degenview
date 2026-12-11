@@ -20,6 +20,7 @@ fn file_state() -> FileState {
         favorite: false,
         script_type: ScriptType::Indicator,
         dirty: true,
+        is_v5: false,
     }
 }
 

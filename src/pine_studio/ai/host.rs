@@ -13,6 +13,7 @@ use super::tools::ToolBox;
 use super::{Notice, auto_apply_check};
 use crate::i18n::{tr, tr_n};
 use crate::pine::compiler;
+use crate::pine::language::LanguageVersion;
 use crate::pine::syntax::token::{Diagnostic, Limits};
 use crate::pine_studio::drawer;
 use crate::pine_studio::{PineStudio, PineStudioAction, editor};
@@ -302,6 +303,7 @@ impl PineStudio {
         // Compiled now, not read from the editor, which may still be waiting out its typing pause.
         let diagnostics = diagnostics_of(&source);
         let mode = self.ai.mode;
+        let version = LanguageVersion::of_source(&source);
         // The assistant works on a copy of what is in the editor now; the editor itself is not
         // touched until the user applies a proposal.
         let feed = self
@@ -310,7 +312,7 @@ impl PineStudio {
         let tools = ToolBox::new(mode, &source, diagnostics_of).with_bars(feed);
         let request = ChatRequest {
             model: self.ai.prefs.model(kind),
-            system: prompt::agent_system_prompt(mode),
+            system: prompt::agent_system_prompt(mode, version),
             messages: prompt::build_messages(&self.ai.turns, &source, &typed, &diagnostics),
             max_tokens: MAX_REPLY_TOKENS,
             tools: tools.specs(),
@@ -318,7 +320,7 @@ impl PineStudio {
         let setup = AgentSetup {
             tools,
             // A server that refuses tools is asked again with the whole-script prompt.
-            fallback_system: prompt::system_prompt(mode),
+            fallback_system: prompt::system_prompt(mode, version),
         };
         let repaint = ctx.clone();
         let wake: Arc<dyn Fn() + Send + Sync> = Arc::new(move || repaint.request_repaint());

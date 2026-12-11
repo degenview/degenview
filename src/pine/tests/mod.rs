@@ -32,3 +32,5 @@ mod ta_windows;
 pub(in crate::pine) mod tick_rollback;
 #[cfg(test)]
 pub(in crate::pine) mod varip;
+#[cfg(test)]
+mod versions;

@@ -8,6 +8,7 @@
 pub mod ai;
 mod bar;
 mod commands;
+mod convert;
 pub mod debug;
 pub mod drawer;
 pub mod editor;
@@ -135,6 +136,8 @@ pub(crate) enum Sheet {
         id: ScriptId,
         name: String,
     },
+    /// The review of File ▸ Convert to v6.
+    Convert(Box<convert::ConvertSheet>),
     /// The Create Script Alert sheet for one script.
     Alert(Box<AlertSheet>),
 }

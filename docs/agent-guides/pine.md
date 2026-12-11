@@ -21,6 +21,11 @@ workers that fetch candles.
 
 ## Runtime
 
+- Scripts are v5 or v6 ([Pine versions](../pine-versions.md)). What differs lives in
+  `pine::language` (`Rules`, `availability`, `lower`); the runtime reads the version of the code it
+  is running, which a library call changes. A name or parameter added from now on belongs in
+  `availability` unless the v5 reference has it. The behaviour notes below are v6's unless they say
+  otherwise.
 - Pine engine stays under `src/pine/`; it and Pine domain types in `model/` are pure (no egui
   types). Alerts and subscriptions compile the same modules.
 - Unsupported behavior is never silent: stand-ins emit `ignored_features` warnings
@@ -782,7 +787,7 @@ workers that fetch candles.
   (`Session::run_loop_initializer`). Any reassignment before that fills it too, `x := na` included. A loop deeper in the initializer (`var x = if …` holding it)
   and `x := for …` run in full.
 - A `for` loop reads its start and step once, and its end once for the direction and then before
-  every pass (v6, TradingView-measured 2026-12-03; v5 read it once, and only v6 runs here). A body
+  every pass (v6, TradingView-measured 2026-12-03; v5 reads it once, `Rules::fixed_for_end`). A body
   that changes what the end depends on lengthens or shortens the loop; the direction stays, and an
   `na` end stops it. A call the hoisting pass moves out of an end reads nothing the loop changes.
 - `break` and `continue` inside a structure used for its value leave or continue its loop at once;

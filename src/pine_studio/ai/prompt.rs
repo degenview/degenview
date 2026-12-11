@@ -8,6 +8,7 @@
 
 use crate::i18n::tr;
 use crate::pine::compiler::symbol_catalog;
+use crate::pine::language::LanguageVersion;
 use crate::pine::syntax::token::Diagnostic;
 use crate::pine_studio::drawer;
 use crate::pine_studio::library::demo::BUNDLED;
@@ -70,16 +71,17 @@ pub enum Turn {
     Assistant { text: String, mode: Mode },
 }
 
-pub fn system_prompt(mode: Mode) -> String {
+/// Both prompts name the script's own version, so that an edit never moves a script to another one.
+pub fn system_prompt(mode: Mode, version: LanguageVersion) -> String {
     let mut prompt = match mode {
         Mode::Edit => String::from(
-            "You edit Pine Script v6 for DegenView, a desktop charting app with its own Pine \
+            "You edit Pine Script v{v} for DegenView, a desktop charting app with its own Pine \
 interpreter. The user's current script and their request are in the last message.\n\n\
 How to answer:\n\
 - If the user asks for a change, reply with one or two sentences saying what you changed, then the \
 COMPLETE updated script in a single ```pine fenced block. Never a fragment, a patch or a diff.\n\
 - Keep everything the user did not ask you to change: names, inputs, comments, formatting.\n\
-- Start the script with //@version=6 and keep its existing indicator(), strategy() or library() \
+- Start the script with //@version={v} and keep its existing indicator(), strategy() or library() \
 declaration unless asked to change it.\n\
 - If the user asks a question, answer in prose with no code block.\n\
 - If the request cannot be done in this Pine implementation, say so and why instead of guessing.\n\
@@ -87,7 +89,7 @@ declaration unless asked to change it.\n\
 - Write plain Markdown: short paragraphs and `code` for names.\n\n",
         ),
         Mode::Ask | Mode::Plan => String::from(
-            "You help with Pine Script v6 for DegenView, a desktop charting app with its own Pine \
+            "You help with Pine Script v{v} for DegenView, a desktop charting app with its own Pine \
 interpreter. The user's current script and their question are in the last message. You are in ASK \
 mode: you cannot change the script, and nothing you write is applied to it.\n\n\
 How to answer:\n\
@@ -101,15 +103,15 @@ fine when it makes the point clearer.\n\
         ),
     };
     push_reference(&mut prompt);
-    prompt
+    for_version(prompt, version)
 }
 
 /// The prompt when the model has tools: it works on a private copy of the script and answers in
 /// prose, rather than returning a whole script to be compared.
-pub fn agent_system_prompt(mode: Mode) -> String {
+pub fn agent_system_prompt(mode: Mode, version: LanguageVersion) -> String {
     let mut prompt = match mode {
         Mode::Edit => String::from(
-            "You edit Pine Script v6 for DegenView, a desktop charting app with its own Pine \
+            "You edit Pine Script v{v} for DegenView, a desktop charting app with its own Pine \
 interpreter. You work on a private copy of the user's script, the draft, with tools. Nothing reaches \
 their editor until they review your changes and apply them.\n\n\
 How to work:\n\
@@ -125,7 +127,7 @@ hottest lines, then `profile` again and compare. The executions are exact; the t
 between runs, so do not claim an improvement the executions do not back. If it is already fast, or \
 nothing in it is worth changing, say so.\n\
 - Keep everything the user did not ask you to change: names, inputs, comments, formatting. Start \
-with //@version=6 and keep the existing indicator(), strategy() or library() declaration unless asked.\n\
+with //@version={v} and keep the existing indicator(), strategy() or library() declaration unless asked.\n\
 - If the user asks a question or no change is needed, answer in prose and change nothing.\n\
 - If the request cannot be done in this Pine implementation, say so and why instead of guessing.\n\
 - Finish with one to three sentences saying what you changed and why, with the figures you measured: \
@@ -133,7 +135,7 @@ only this final message is kept, not what the tools returned. Do not paste the s
 reviews the changes as a diff. Write plain Markdown and `code` for names.\n\n",
         ),
         Mode::Plan => String::from(
-            "You plan changes to Pine Script v6 for DegenView, a desktop charting app with its own Pine \
+            "You plan changes to Pine Script v{v} for DegenView, a desktop charting app with its own Pine \
 interpreter. You are in PLAN mode: you cannot change the script, and nothing you do is applied. The \
 user's current script, its compiler diagnostics and their request are in the last message.\n\n\
 How to work:\n\
@@ -149,7 +151,7 @@ the code, which the next stage does. Keep to what this Pine implementation can d
 `submit_plan`.\n\n",
         ),
         Mode::Ask => String::from(
-            "You help with Pine Script v6 for DegenView, a desktop charting app with its own Pine \
+            "You help with Pine Script v{v} for DegenView, a desktop charting app with its own Pine \
 interpreter. You are in ASK mode: you cannot change the script, and nothing you write is applied to \
 it. The user's current script, its compiler diagnostics and their question are in the last message.\n\n\
 You have tools that only look: `read_script` (a part of the script, with line numbers), `compile` \
@@ -168,6 +170,21 @@ fine when it makes the point clearer.\n\
         ),
     };
     push_reference(&mut prompt);
+    for_version(prompt, version)
+}
+
+/// Writes the version where the instructions leave `{v}`, and says what keeping to an older one
+/// means.
+fn for_version(prompt: String, version: LanguageVersion) -> String {
+    let mut prompt = prompt.replace("{v}", &version.number().to_string());
+    if version < LanguageVersion::LATEST {
+        prompt.push_str(&format!(
+            "\nThe user's script is Pine Script v{}. Keep it so: write that version's syntax, use \
+nothing added later (the examples above are v6), and do not change the //@version line unless the \
+user asks to upgrade.\n",
+            version.number()
+        ));
+    }
     prompt
 }
 
@@ -416,7 +433,7 @@ mod tests {
 
     #[test]
     fn the_system_prompt_states_the_contract_and_the_unsupported_names() {
-        let prompt = system_prompt(Mode::Edit);
+        let prompt = system_prompt(Mode::Edit, LanguageVersion::V6);
         assert!(prompt.contains("COMPLETE updated script"));
         assert!(
             !prompt.contains("- functions:"),
@@ -573,11 +590,11 @@ mod tests {
 
     #[test]
     fn ask_mode_says_it_cannot_change_the_script_and_edit_mode_asks_for_the_whole_one() {
-        let plan = system_prompt(Mode::Ask);
+        let plan = system_prompt(Mode::Ask, LanguageVersion::V6);
         assert!(plan.contains("ASK"));
         assert!(plan.contains("Never write the complete script"));
         assert!(!plan.contains("COMPLETE updated script"));
-        let edit = system_prompt(Mode::Edit);
+        let edit = system_prompt(Mode::Edit, LanguageVersion::V6);
         assert!(edit.contains("COMPLETE updated script"));
         assert!(!edit.contains("ASK"));
         // Both carry the unsupported-name list and the examples.
@@ -649,13 +666,13 @@ mod tests {
 
     #[test]
     fn the_plan_prompt_asks_for_a_submitted_plan_and_for_no_edits() {
-        let prompt = agent_system_prompt(Mode::Plan);
+        let prompt = agent_system_prompt(Mode::Plan, LanguageVersion::V6);
         assert!(prompt.contains("PLAN mode"));
         assert!(prompt.contains("`submit_plan`"));
         assert!(prompt.contains("`profile`"));
         assert!(prompt.contains("cannot change the script"));
         // The fallback for a server without tools is the numbered-plan prompt of Ask.
-        assert!(system_prompt(Mode::Plan).contains("numbered plan"));
+        assert!(system_prompt(Mode::Plan, LanguageVersion::V6).contains("numbered plan"));
         assert!(!prompt.contains("`edit_script`"));
     }
 
@@ -670,5 +687,22 @@ mod tests {
         ];
         let messages = build_messages(&history, "x = 1", "go", &[]);
         assert_eq!(messages[1].content, "1. a\n2. b");
+    }
+
+    #[test]
+    fn the_prompt_keeps_a_script_in_its_own_version() {
+        for mode in [Mode::Ask, Mode::Plan, Mode::Edit] {
+            for prompt in [
+                system_prompt(mode, LanguageVersion::V5),
+                agent_system_prompt(mode, LanguageVersion::V5),
+            ] {
+                assert!(prompt.contains("Pine Script v5 for DegenView"), "{prompt}");
+                assert!(!prompt.contains("with //@version=6"), "{prompt}");
+                assert!(!prompt.contains("{v}"), "{prompt}");
+            }
+            let latest = agent_system_prompt(mode, LanguageVersion::V6);
+            assert!(!latest.contains("do not change the //@version line"));
+        }
+        assert!(system_prompt(Mode::Edit, LanguageVersion::V5).contains("//@version=5"));
     }
 }

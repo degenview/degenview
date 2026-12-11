@@ -2,11 +2,16 @@
 //! value type the runtime keeps inside its per-bar state.
 
 use super::{OpenTrade, StrategyReport, StrategySettings, Trade};
+use crate::pine::language::{ExitLevels, OrderLimit};
 use crate::pine::runtime::rewind::Log;
 use degenview_market_core::Kline;
 use degenview_market_core::market::bucket::Grid;
 
 pub const EPSILON: f64 = 1e-12;
+/// How many closed trades a script can read; what happens past it is the version's.
+pub const TRADE_LIMIT: usize = 9000;
+/// The share of the funds a rounding error may be, in a comparison of money.
+const ROUNDING: f64 = 1e-9;
 const MAX_FILLS_PER_SEGMENT: usize = 64;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -159,6 +164,8 @@ pub struct Broker {
     equity_curve: Log<f64>,
     extremes: super::EquityExtremes,
     last_close: f64,
+    /// The price the script is running at, which what it places is sized and funded against.
+    mark: f64,
     next_sequence: usize,
     pub risk: RiskRules,
     halt: Halt,
@@ -182,6 +189,7 @@ impl Broker {
             equity_curve: Log::default(),
             extremes,
             last_close: 0.0,
+            mark: 0.0,
             next_sequence: 0,
             risk: RiskRules::default(),
             halt: Halt::Running,
@@ -412,6 +420,21 @@ impl Broker {
         if self.halt != Halt::Running {
             return;
         }
+        // An entry is sized and checked against the funds as it is placed. TradingView sizes it
+        // at its own price when it has one, and checks it at the script's.
+        if order.kind.is_entry_like() && self.mark > 0.0 {
+            let quantity = order.quantity.unwrap_or_else(|| {
+                self.default_quantity(order.limit.or(order.stop).unwrap_or(self.mark))
+            });
+            order.quantity = Some(quantity);
+            let opening = match order.kind {
+                OrderKind::Order => (quantity - self.held(!order.is_long)).max(0.0),
+                _ => quantity,
+            };
+            if !self.affords(order.is_long, opening, self.mark) {
+                return;
+            }
+        }
         order.sequence = self.next_sequence;
         self.next_sequence += 1;
         // `retain` keeps what is true: drop the pending order this one replaces (same family and
@@ -444,6 +467,88 @@ impl Broker {
         self.orders.clear();
     }
 
+    // MARK: Margin
+
+    /// The share of a position's value the account has to cover; 0 asks for nothing.
+    fn margin_ratio(&self, is_long: bool) -> f64 {
+        let percent = if is_long {
+            self.settings.margin_long
+        } else {
+            self.settings.margin_short
+        };
+        percent.max(0.0) / 100.0
+    }
+
+    fn held(&self, is_long: bool) -> f64 {
+        self.open_trades
+            .iter()
+            .filter(|trade| trade.is_long == is_long)
+            .map(|trade| trade.quantity)
+            .sum()
+    }
+
+    /// Whether the funds not already tied up cover `quantity` more at `price`. Commission is not
+    /// counted, as on TradingView: what it takes can bring a margin call at once.
+    fn affords(&self, is_long: bool, quantity: f64, price: f64) -> bool {
+        let ratio = self.margin_ratio(is_long);
+        if ratio <= 0.0 || quantity <= EPSILON {
+            return true;
+        }
+        let funds = self.equity(price) - self.held(is_long) * price * ratio;
+        quantity * price * ratio <= funds + funds.abs() * ROUNDING
+    }
+
+    fn is_margined(&self) -> bool {
+        let position = self.position_size();
+        position.abs() > EPSILON && self.margin_ratio(position > 0.0) > 0.0
+    }
+
+    /// TradingView's forced liquidation: when the equity at `price` no longer covers the
+    /// position's margin, four times what would restore it is closed.
+    fn margin_call(&mut self, price: f64, context: &BarContext) {
+        if price <= 0.0 || !self.is_margined() {
+            return;
+        }
+        let position = self.position_size();
+        let ratio = self.margin_ratio(position > 0.0);
+        let equity = self.equity(price);
+        let available = equity - position.abs() * price * ratio;
+        if available >= -equity.abs() * ROUNDING {
+            return;
+        }
+        // Truncated to the sixth decimal, the finest a quantity is traded in.
+        let cover = (-available / ratio / price * 1e6).floor() / 1e6;
+        let quantity = (cover * 4.0).min(position.abs());
+        if quantity > EPSILON
+            && self.close(
+                &|_| true,
+                Some(quantity),
+                price,
+                "Close position order",
+                "Margin call",
+                context,
+            )
+        {
+            self.note_fill();
+        }
+    }
+
+    // MARK: Trade limit
+
+    /// The index of the oldest closed trade a script can still read.
+    pub fn first_trade_index(&self) -> usize {
+        match self.settings.language.rules().order_limit {
+            OrderLimit::Trim => self.closed_trades.len().saturating_sub(TRADE_LIMIT),
+            OrderLimit::Stop => 0,
+        }
+    }
+
+    /// Whether the strategy has traded more than its version allows, which stops the script.
+    pub fn is_over_the_trade_limit(&self) -> bool {
+        self.settings.language.rules().order_limit == OrderLimit::Stop
+            && self.closed_trades.len() > TRADE_LIMIT
+    }
+
     // MARK: Filling
 
     /// Lets every open trade see the highest and lowest prices of `bar`.
@@ -462,7 +567,8 @@ impl Broker {
 
     pub fn process(&mut self, bar: Kline, bar_index: usize, mintick: f64) {
         self.roll_day(bar.open_time);
-        if self.orders.is_empty() {
+        self.mark = bar.close;
+        if self.orders.is_empty() && !self.is_margined() {
             self.touch_bar(&bar);
             return;
         }
@@ -474,6 +580,7 @@ impl Broker {
         };
         self.touch(open);
         self.fill_market_orders(open, &context);
+        self.margin_call(open, &context);
         let path = Self::price_path(&context.bar);
         for index in 0..path.len().saturating_sub(1) {
             let mut start = path[index];
@@ -491,6 +598,8 @@ impl Broker {
                 start = trigger_price;
             }
             self.touch(end);
+            // At the bar's extreme against the position, where its equity is lowest.
+            self.margin_call(end, &context);
         }
         self.cull_exits();
     }
@@ -513,6 +622,7 @@ impl Broker {
             mintick,
         };
         self.fill_market_orders(close, &context);
+        self.margin_call(close, &context);
     }
 
     fn fill_market_orders(&mut self, price: f64, context: &BarContext) {
@@ -578,8 +688,15 @@ impl Broker {
             // No sum of money buys a quantity of something priced at nothing or less.
             _ if price <= 0.0 => 0.0,
             super::QuantityType::Cash => self.settings.quantity_value / price,
+            // A share of the equity buys what it covers with the commission on top.
             super::QuantityType::PercentOfEquity => {
-                self.equity(price).max(0.0) * self.settings.quantity_value / 100.0 / price
+                let money = self.equity(price).max(0.0) * self.settings.quantity_value / 100.0;
+                let rate = self.settings.commission_value;
+                match self.settings.commission_type {
+                    super::CommissionType::Percent => money / (price * (1.0 + rate / 100.0)),
+                    super::CommissionType::CashPerContract => money / (price + rate),
+                    super::CommissionType::CashPerOrder => (money - rate).max(0.0) / price,
+                }
             }
         }
     }
@@ -664,7 +781,9 @@ impl Broker {
                             .sum();
                         quantity = quantity.min((most - held).max(0.0));
                     }
-                    filled |= self.open(&order, quantity, price, context);
+                    if self.affords(order.is_long, quantity, price) {
+                        filled |= self.open(&order, quantity, price, context);
+                    }
                 }
                 if filled {
                     self.note_fill();
@@ -689,7 +808,9 @@ impl Broker {
                     );
                     remaining -= reduce;
                 }
-                filled |= self.open(&order, remaining, price, context);
+                if self.affords(order.is_long, remaining, price) {
+                    filled |= self.open(&order, remaining, price, context);
+                }
                 if filled {
                     self.note_fill();
                     self.apply_oca(&order, total, price);
@@ -885,7 +1006,8 @@ impl Broker {
                         if !order.protects(&trade.entry_id) {
                             continue;
                         }
-                        let (stop, limit) = exit_levels(order, trade, mintick);
+                        let rule = self.settings.language.rules().exit_levels;
+                        let (stop, limit) = exit_levels(order, trade, mintick, rule);
                         if let Some(stop) = stop
                             && let Some(hit) = reach(stop, !trade.is_long, from, to)
                         {
@@ -1050,19 +1172,34 @@ fn entry_trigger(order: &Order, from: f64, to: f64) -> Option<Trigger> {
     None
 }
 
-fn exit_levels(order: &Order, trade: &OpenTrade, mintick: f64) -> (Option<f64>, Option<f64>) {
+/// The stop and limit prices of `order` for `trade`. Where both a price and a distance in ticks
+/// are given for one of them, the version says which counts.
+fn exit_levels(
+    order: &Order,
+    trade: &OpenTrade,
+    mintick: f64,
+    rule: ExitLevels,
+) -> (Option<f64>, Option<f64>) {
     let direction = if trade.is_long { 1.0 } else { -1.0 };
-    let limit = order.limit.or_else(|| {
-        order
-            .profit_ticks
-            .map(|ticks| trade.entry_price + direction * ticks * mintick)
-    });
-    let stop = order.stop.or_else(|| {
-        order
-            .loss_ticks
-            .map(|ticks| trade.entry_price - direction * ticks * mintick)
-    });
-    (stop, limit)
+    // `rises`: the market reaches the level from below.
+    let level = |price: Option<f64>, distance: Option<f64>, rises: bool| match (price, distance) {
+        (Some(price), Some(distance)) => Some(match rule {
+            ExitLevels::PriceWins => price,
+            ExitLevels::FirstReached if rises => price.min(distance),
+            ExitLevels::FirstReached => price.max(distance),
+        }),
+        (price, distance) => price.or(distance),
+    };
+    let profit = order
+        .profit_ticks
+        .map(|ticks| trade.entry_price + direction * ticks * mintick);
+    let loss = order
+        .loss_ticks
+        .map(|ticks| trade.entry_price - direction * ticks * mintick);
+    (
+        level(order.stop, loss, !trade.is_long),
+        level(order.limit, profit, trade.is_long),
+    )
 }
 
 #[cfg(test)]

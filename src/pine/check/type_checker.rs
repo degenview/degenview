@@ -6,16 +6,18 @@ use std::collections::{HashMap, HashSet};
 use super::builtin_overloads;
 use super::builtin_types::{self, value_type_name};
 use super::callables::{Callables, Given, NoFit, Resolution};
+use super::language_rules;
 use super::types::{Ty, TyId, Types};
 use crate::pine::compiler::{registry, symbol_catalog};
+use crate::pine::language::{LanguageVersion, lower::Sites};
 use crate::pine::outputs::visuals::FillForm;
 use crate::pine::syntax::ast::{
-    Argument, AssignmentOperator, BinaryOperator, Blank, Expression, FunctionKind, Literal,
-    Qualifier, Statement, TypeAnnotation, TypeRef, UnaryOperator,
+    Argument, AssignmentOperator, BinaryOperator, Blank, DeclarationMode, Expression, FunctionKind,
+    Literal, Qualifier, Statement, TypeAnnotation, TypeRef, UnaryOperator,
 };
 use crate::pine::syntax::scopes;
-use crate::pine::syntax::traversal::assigned_names;
-use crate::pine::{Diagnostic, DiagnosticCategory, SourceRange, ValueType};
+use crate::pine::syntax::traversal::{assigned_names, blocks_within};
+use crate::pine::{Diagnostic, DiagnosticCategory, DiagnosticSeverity, SourceRange, ValueType};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Inferred {
@@ -88,13 +90,97 @@ pub struct Checked {
     /// The same for `request.security` calls, by call-site number: what one gives before its
     /// expression has a value.
     pub request_blanks: HashMap<usize, Blank>,
+    /// The expressions whose version gives them a meaning [`lower`](crate::pine::language::lower)
+    /// has to write into the tree.
+    pub sites: Sites,
 }
 
 type Scope = HashMap<String, Inferred>;
 
+/// The `bool` parameters of builtins that a script gives something other than a literal, with
+/// their positions.
+const BOOL_PARAMETERS: [(&str, &str, usize); 14] = [
+    ("alertcondition", "condition", 0),
+    ("array.covariance", "biased", 2),
+    ("array.stdev", "biased", 1),
+    ("array.variance", "biased", 1),
+    ("plot", "trackprice", 5),
+    ("plot", "join", 8),
+    ("ta.barssince", "condition", 0),
+    ("ta.pivot_point_levels", "anchor", 1),
+    ("ta.pivot_point_levels", "developing", 2),
+    ("ta.stdev", "biased", 2),
+    ("ta.tr", "handle_na", 0),
+    ("ta.valuewhen", "condition", 0),
+    ("ta.variance", "biased", 2),
+    ("strategy.close", "immediately", 5),
+];
+
+/// The colour parameters of the functions that took `transp`, with their positions.
+const COLOR_PARAMETERS: [(&str, &str, usize); 7] = [
+    ("plot", "color", 2),
+    ("plotshape", "color", 4),
+    ("plotchar", "color", 4),
+    ("plotarrow", "colorup", 2),
+    ("plotarrow", "colordown", 3),
+    ("bgcolor", "color", 0),
+    ("fill", "color", 2),
+];
+
+/// The functions whose `offset` is one value for the whole script, with its position.
+const OFFSETS: [(&str, usize); 6] = [
+    ("plot", 7),
+    ("plotshape", 5),
+    ("plotchar", 5),
+    ("plotarrow", 4),
+    ("bgcolor", 1),
+    ("barcolor", 1),
+];
+
+/// What the calls of a function pass to one of its parameters.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Passed {
+    ConstantInt,
+    OtherInt,
+    /// Constant `int`s and other `int`s.
+    Mixed,
+    Other,
+}
+
+impl Passed {
+    fn join(self, other: Self) -> Self {
+        match (self, other) {
+            (a, b) if a == b => a,
+            (Self::Other, _) | (_, Self::Other) => Self::Other,
+            _ => Self::Mixed,
+        }
+    }
+}
+
+/// The names reassigned inside a block of the script: of an `if`, loop, `switch` or function.
+fn assigned_in_blocks(statements: &[Statement]) -> HashSet<String> {
+    statements
+        .iter()
+        .flat_map(blocks_within)
+        .flat_map(assigned_names)
+        .collect()
+}
+
 pub struct TypeChecker {
+    language: LanguageVersion,
     diagnostics: Vec<Diagnostic>,
     reassigned: HashSet<String>,
+    /// The names reassigned inside a block, which are series in every version.
+    reassigned_locally: HashSet<String>,
+    sites: Sites,
+    /// What the calls of each callable pass to each of its parameters, for the versions where
+    /// that decides how the body's arithmetic reads.
+    passed: HashMap<(usize, usize), Passed>,
+    /// The parameters of the function being checked that some calls give a constant `int` and
+    /// others do not.
+    mixed_parameters: HashSet<String>,
+    /// Whether `request.*()` takes series arguments.
+    dynamic_requests: bool,
     /// The names of `for [x, y] in` that mean an outer variable in the loop (`scopes::resolve`),
     /// by the loop's slot: whether that variable is a global.
     outer_reads: HashMap<scopes::Slot, bool>,
@@ -143,7 +229,11 @@ pub struct TypeChecker {
 
 impl TypeChecker {
     /// Checks `statements`; `imports` says the script imports libraries.
-    pub fn check_program(statements: &[Statement], imports: bool) -> Checked {
+    pub fn check_program(
+        statements: &[Statement],
+        imports: bool,
+        language: LanguageVersion,
+    ) -> Checked {
         let enums: HashSet<String> = statements
             .iter()
             .filter_map(|statement| match statement {
@@ -173,8 +263,14 @@ impl TypeChecker {
         let callables = Callables::collect(statements, &enums);
         let callables_len = callables.len();
         let mut checker = Self {
+            language,
             diagnostics: Vec::new(),
             reassigned: assigned_names(statements),
+            reassigned_locally: assigned_in_blocks(statements),
+            sites: Sites::default(),
+            passed: HashMap::new(),
+            mixed_parameters: HashSet::new(),
+            dynamic_requests: language_rules::dynamic_requests(statements, language),
             outer_reads: scopes::resolve(statements)
                 .unread()
                 .iter()
@@ -213,15 +309,26 @@ impl TypeChecker {
         // again with the results found so far, until they stop changing: a call chain `n` deep
         // settles within `n` more passes, and recursion is refused, so the cap is only a backstop.
         let mut passes = 0;
-        let mut again = checker.read_unsettled;
+        // A body is read before the calls below it, so what they pass needs another pass.
+        let mut again = checker.read_unsettled || !checker.passed.is_empty();
         while again && passes <= checker.returns.len() {
             passes += 1;
-            let before = (checker.returns.clone(), checker.returns_blank.clone());
+            let before = (
+                checker.returns.clone(),
+                checker.returns_blank.clone(),
+                checker.passed.clone(),
+            );
             checker.reset_pass();
             checker.check_statements(statements, &mut Scope::new());
-            again = (&checker.returns, &checker.returns_blank) != (&before.0, &before.1);
+            again = (&checker.returns, &checker.returns_blank, &checker.passed)
+                != (&before.0, &before.1, &before.2);
         }
         checker.report_recursion();
+        if language.rules().na_bools {
+            // A bool that has no value is na, like anything else.
+            checker.blanks.clear();
+            checker.request_blanks.clear();
+        }
         Checked {
             diagnostics: checker.diagnostics,
             resolutions: checker.resolutions,
@@ -234,6 +341,7 @@ impl TypeChecker {
             fill_forms: checker.fill_forms,
             blanks: checker.blanks,
             request_blanks: checker.request_blanks,
+            sites: checker.sites,
         }
     }
 
@@ -250,6 +358,7 @@ impl TypeChecker {
         self.blanks.clear();
         self.request_blanks.clear();
         self.bool_arguments.clear();
+        self.sites = Sites::default();
         self.gives = Blank::Na;
         self.last = Inferred::Unknown;
         self.current = None;
@@ -269,17 +378,21 @@ impl TypeChecker {
                     annotation,
                     type_ref,
                     value,
+                    mode,
                     ..
                 } => {
-                    self.declare(name, *annotation, type_ref.as_ref(), value, scope);
+                    self.declare(name, *mode, *annotation, type_ref.as_ref(), value, scope);
                     let declared = scope.get(name).copied().unwrap_or(Inferred::Unknown);
                     self.last = declared;
                     gives = self.last_line(declared, Some(name), false);
                 }
                 Statement::Assignment {
-                    name, op, value, ..
+                    name,
+                    op,
+                    value,
+                    range,
                 } => {
-                    self.assign(name, *op, value, scope);
+                    self.assign(name, *op, value, range.start.offset, scope);
                     let held = scope.get(name).copied().unwrap_or(Inferred::Unknown);
                     gives = self.last_line(held, Some(name), false);
                 }
@@ -298,7 +411,7 @@ impl TypeChecker {
                     ..
                 } => {
                     let value = self.infer(condition, scope);
-                    self.require_bool(value, "if condition", condition.range());
+                    self.require_bool(value, "if condition", condition);
                     self.block(when_true, scope);
                     let taken = std::mem::take(&mut self.gives);
                     self.block(when_false, scope);
@@ -389,7 +502,7 @@ impl TypeChecker {
                     condition, body, ..
                 } => {
                     let value = self.infer(condition, scope);
-                    self.require_bool(value, "while condition", condition.range());
+                    self.require_bool(value, "while condition", condition);
                     self.block(body, scope);
                     let body_gives = std::mem::take(&mut self.gives);
                     gives = self.record_blank(statement, body_gives);
@@ -399,7 +512,7 @@ impl TypeChecker {
                 } => {
                     if let Some(condition) = condition {
                         let value = self.infer(condition, scope);
-                        self.require_bool(value, "once condition", condition.range());
+                        self.require_bool(value, "once condition", condition);
                     }
                     self.block(body, scope);
                 }
@@ -412,7 +525,7 @@ impl TypeChecker {
                         if let Some(condition) = &arm.condition {
                             let value = self.infer(condition, scope);
                             if subject.is_none() {
-                                self.require_bool(value, "switch arm condition", condition.range());
+                                self.require_bool(value, "switch arm condition", condition);
                             }
                         }
                         self.block(&arm.body, scope);
@@ -486,9 +599,26 @@ impl TypeChecker {
                     self.parameter_names = parameters.iter().map(|p| p.name.clone()).collect();
                     let outer = self.current;
                     self.current = self.callables.at(range.start.offset);
+                    self.mixed_parameters.clear();
+                    for (position, parameter) in parameters.iter().enumerate() {
+                        let passed = self.current.and_then(|id| self.passed.get(&(id, position)));
+                        match passed {
+                            Some(Passed::ConstantInt) => {
+                                inner.insert(
+                                    parameter.name.clone(),
+                                    Inferred::Known(ValueType::Int, Some(Qualifier::Constant)),
+                                );
+                            }
+                            Some(Passed::Mixed) => {
+                                self.mixed_parameters.insert(parameter.name.clone());
+                            }
+                            _ => {}
+                        }
+                    }
                     self.check_statements(body, &mut inner);
                     self.untyped_parameters.clear();
                     self.parameter_names.clear();
+                    self.mixed_parameters.clear();
                     let body_gives = std::mem::take(&mut self.gives);
                     let body_gives = self.record_blank(statement, body_gives);
                     if let Some(id) = self.current {
@@ -595,15 +725,20 @@ impl TypeChecker {
     fn declare(
         &mut self,
         name: &str,
+        mode: DeclarationMode,
         annotation: TypeAnnotation,
         type_ref: Option<&TypeRef>,
         expression: &Expression,
         scope: &mut Scope,
     ) {
         let value = self.infer(expression, scope);
-        // `var` and `varip` keep their value's qualifier: only a reassignment makes a variable
-        // series, as TradingView's compiler has it.
-        let series = self.reassigned.contains(name);
+        // A reassignment inside a block makes a variable series. One at the script's own level
+        // keeps the qualifier of what is assigned, except that from v6 on it also makes a `var`
+        // or `varip` variable series, as TradingView's compiler has it.
+        let series = self.reassigned_locally.contains(name)
+            || (mode != DeclarationMode::Ordinary
+                && !self.language.rules().sticky_qualifiers
+                && self.reassigned.contains(name));
 
         if let Some(wanted) = annotation.qualifier
             && let Some(actual) = value.qualifier()
@@ -618,6 +753,13 @@ impl TypeChecker {
                 ),
                 expression.range(),
             );
+        }
+        let value = match annotation.kind {
+            Some(ValueType::Bool) => self.as_bool(value, expression),
+            _ => value,
+        };
+        if annotation.kind == Some(ValueType::Bool) {
+            self.refuse_na_bool(value, expression);
         }
         let mismatched = self.annotation_mismatch(name, type_ref, value, expression.range());
         // A written collection type says what it holds, which its initializer may not show: a call
@@ -741,13 +883,14 @@ impl TypeChecker {
         name: &str,
         op: AssignmentOperator,
         expression: &Expression,
-        scope: &Scope,
+        at: usize,
+        scope: &mut Scope,
     ) {
         let value = self.infer(expression, scope);
-        let Some(target) = scope.get(name) else {
+        let Some(target) = scope.get(name).copied() else {
             return;
         };
-        if let declared @ Ty::Map(..) = self.ty_of(*target) {
+        if let declared @ Ty::Map(..) = self.ty_of(target) {
             let given = self.ty_of(value);
             if !declared.assignable(&given) {
                 self.error(
@@ -762,19 +905,25 @@ impl TypeChecker {
             }
             return;
         }
-        let Inferred::Known(kind, _) = *target else {
+        let Inferred::Known(kind, qualifier) = target else {
             return;
         };
         let mut result = value;
         if let AssignmentOperator::Compound(underlying) = op {
+            if underlying == BinaryOperator::Divide && self.divides_as_int(target, value) {
+                self.sites.truncated_assignments.insert(at);
+            }
             result = self.binary(
                 underlying,
-                *target,
+                target,
                 value,
                 expression.range(),
                 expression.range(),
                 expression.range(),
             );
+        } else if kind == ValueType::Bool {
+            result = self.as_bool(result, expression);
+            self.refuse_na_bool(result, expression);
         }
         if !fits(result, kind) {
             self.error(
@@ -787,6 +936,55 @@ impl TypeChecker {
                 expression.range(),
             );
         }
+        // A reassignment at the script's own level carries its value's qualifier on.
+        scope.insert(
+            name.to_owned(),
+            Inferred::Known(kind, max_qualifier(qualifier, result.qualifier())),
+        );
+    }
+
+    /// Whether `a / b` is the integer division of a version that has one: two `const int`s.
+    fn divides_as_int(&self, a: Inferred, b: Inferred) -> bool {
+        let constant_int =
+            |value| value == Inferred::Known(ValueType::Int, Some(Qualifier::Constant));
+        self.language.rules().const_int_division && constant_int(a) && constant_int(b)
+    }
+
+    /// `value`, which `expression` gives to something that takes a `bool`. A version that reads a
+    /// number as one takes it, with a warning; the others leave it to be refused.
+    fn as_bool(&mut self, value: Inferred, expression: &Expression) -> Inferred {
+        let Inferred::Known(ValueType::Int | ValueType::Float, qualifier) = value else {
+            return value;
+        };
+        if !self.language.rules().numeric_bools {
+            return value;
+        }
+        self.sites.truths.insert(Sites::of(expression));
+        self.warn(
+            "PINE3033",
+            "This takes a 'bool' argument and is given a number: na and 0 read as false. Pine \
+             Script v6 does not take it, so compare the number or wrap it in bool()."
+                .to_owned(),
+            expression.range(),
+        );
+        Inferred::Known(ValueType::Bool, qualifier)
+    }
+
+    /// `na` given to something that is a `bool`, in a version without `na` bools.
+    fn refuse_na_bool(&mut self, value: Inferred, expression: &Expression) {
+        if value == Inferred::Na && !self.language.rules().na_bools {
+            self.error(
+                "PINE3021",
+                "Boolean values cannot be na in Pine v6.".to_owned(),
+                expression.range(),
+            );
+        }
+    }
+
+    fn warn(&mut self, code: &str, message: String, range: SourceRange) {
+        let mut diagnostic = Diagnostic::error(code, DiagnosticCategory::Semantic, message, range);
+        diagnostic.severity = DiagnosticSeverity::Warning;
+        self.diagnostics.push(diagnostic);
     }
 
     fn error(&mut self, code: &str, message: String, range: SourceRange) {
@@ -843,7 +1041,7 @@ impl TypeChecker {
             }
             Expression::Unary { op, operand, range } => {
                 let operand_inferred = self.infer(operand, scope);
-                self.unary(*op, operand_inferred, *range)
+                self.unary(*op, operand_inferred, operand, *range)
             }
             Expression::Binary {
                 lhs,
@@ -852,8 +1050,28 @@ impl TypeChecker {
                 range,
                 ..
             } => {
-                let a = self.infer(lhs, scope);
-                let b = self.infer(rhs, scope);
+                let mut a = self.infer(lhs, scope);
+                let mut b = self.infer(rhs, scope);
+                if matches!(op, BinaryOperator::Equal | BinaryOperator::NotEqual) {
+                    self.check_na_comparison(lhs, rhs, *range);
+                }
+                if matches!(op, BinaryOperator::And | BinaryOperator::Or) {
+                    a = self.as_bool(a, lhs);
+                    b = self.as_bool(b, rhs);
+                } else if matches!(op, BinaryOperator::Equal | BinaryOperator::NotEqual) {
+                    // `x > 0 == 1`: the number stands for a bool.
+                    if a.kind() == Some(ValueType::Bool) {
+                        b = self.as_bool(b, rhs);
+                    } else if b.kind() == Some(ValueType::Bool) {
+                        a = self.as_bool(a, lhs);
+                    }
+                }
+                if *op == BinaryOperator::Divide {
+                    if self.divides_as_int(a, b) {
+                        self.sites.truncations.insert(Sites::of(expression));
+                    }
+                    self.check_mixed_division(lhs, rhs, *range);
+                }
                 self.binary(*op, a, b, lhs.range(), rhs.range(), *range)
             }
             Expression::Ternary {
@@ -865,7 +1083,13 @@ impl TypeChecker {
                 let test = self.infer(condition, scope);
                 let a = self.infer(when_true, scope);
                 let b = self.infer(when_false, scope);
-                self.require_bool(test, "Ternary condition", condition.range());
+                self.require_bool(test, "Ternary condition", condition);
+                self.refuse_na_bool(test, condition);
+                if a.kind() == Some(ValueType::Bool) {
+                    self.refuse_na_bool(b, when_false);
+                } else if b.kind() == Some(ValueType::Bool) {
+                    self.refuse_na_bool(a, when_true);
+                }
                 if test == Inferred::Unknown {
                     return Inferred::Unknown;
                 }
@@ -897,6 +1121,13 @@ impl TypeChecker {
                     self.inferred_of(&ty, Some(Qualifier::Series))
                 } else {
                     let result = self.call(name, arguments, *site, scope, *range);
+                    // `nz()` of a bool is a bool, where the replacement it falls back on is 0.
+                    if name == "nz"
+                        && result.kind() == Some(ValueType::Bool)
+                        && self.language.rules().na_bools
+                    {
+                        self.sites.truths.insert(Sites::of(expression));
+                    }
                     match type_arguments.as_deref() {
                         Some([element]) => {
                             let element = Ty::from_ref(element, &self.enums);
@@ -967,22 +1198,28 @@ impl TypeChecker {
 
     // MARK: Operators
 
-    fn require_bool(&mut self, value: Inferred, what: &str, range: SourceRange) {
-        if let Inferred::Known(kind, _) = value
+    fn require_bool(&mut self, value: Inferred, what: &str, expression: &Expression) {
+        if let Inferred::Known(kind, _) = self.as_bool(value, expression)
             && kind != ValueType::Bool
         {
             self.error(
                 "PINE3033",
                 format!("{what} must be bool, got {}.", value_type_name(kind)),
-                range,
+                expression.range(),
             );
         }
     }
 
-    fn unary(&mut self, op: UnaryOperator, operand: Inferred, range: SourceRange) -> Inferred {
+    fn unary(
+        &mut self,
+        op: UnaryOperator,
+        operand: Inferred,
+        expression: &Expression,
+        range: SourceRange,
+    ) -> Inferred {
         // `not` gives a bool whatever it is applied to, also to what is not known yet.
         if op == UnaryOperator::Not {
-            self.require_bool(operand, "Operand of 'not'", range);
+            self.require_bool(operand, "Operand of 'not'", expression);
             return Inferred::Known(ValueType::Bool, operand.qualifier());
         }
         let Some(kind) = operand.kind() else {
@@ -1025,8 +1262,8 @@ impl TypeChecker {
             if op.is_comparison() || matches!(op, BinaryOperator::And | BinaryOperator::Or) {
                 if !op.is_comparison() {
                     let symbol = op.symbol();
-                    self.require_bool(a, &format!("Operand of '{symbol}'"), left);
-                    self.require_bool(b, &format!("Operand of '{symbol}'"), right);
+                    self.refuse_non_bool(a, &format!("Operand of '{symbol}'"), left);
+                    self.refuse_non_bool(b, &format!("Operand of '{symbol}'"), right);
                 }
                 return Inferred::Known(
                     ValueType::Bool,
@@ -1040,8 +1277,8 @@ impl TypeChecker {
         match op {
             BinaryOperator::And | BinaryOperator::Or => {
                 let symbol = op.symbol();
-                self.require_bool(a, &format!("Operand of '{symbol}'"), left);
-                self.require_bool(b, &format!("Operand of '{symbol}'"), right);
+                self.refuse_non_bool(a, &format!("Operand of '{symbol}'"), left);
+                self.refuse_non_bool(b, &format!("Operand of '{symbol}'"), right);
                 return Inferred::Known(ValueType::Bool, qualifier);
             }
             BinaryOperator::Equal | BinaryOperator::NotEqual => {
@@ -1080,8 +1317,11 @@ impl TypeChecker {
                     return Inferred::Known(kind, qualifier);
                 }
             }
-            BinaryOperator::Divide => {
+            BinaryOperator::Divide | BinaryOperator::TruncDivide => {
                 if is_numeric(x) && is_numeric(y) {
+                    if self.divides_as_int(a, b) {
+                        return Inferred::Known(ValueType::Int, qualifier);
+                    }
                     // Two ints may divide to an int in what TradingView accepts.
                     return if x == ValueType::Int && y == ValueType::Int {
                         Inferred::Unknown
@@ -1109,7 +1349,200 @@ impl TypeChecker {
         Inferred::Unknown
     }
 
+    /// `x == na`, which is never true: v6 refuses it, v5 warns.
+    fn check_na_comparison(&mut self, lhs: &Expression, rhs: &Expression, range: SourceRange) {
+        let na = |side: &Expression| matches!(side, Expression::Literal(Literal::Na, _));
+        if !na(lhs) && !na(rhs) {
+            return;
+        }
+        let message =
+            "Cannot compare a value to \"na\" directly. Use the \"na()\" function instead.";
+        if self.language.rules().na_comparisons {
+            self.warn("CE10187", message.to_owned(), range);
+        } else {
+            self.error("CE10187", message.to_owned(), range);
+        }
+    }
+
+    /// `na()`, `nz()`, `fixnan()` of a bool, and `array.new_bool` filled with `na`, which a
+    /// version without `na` bools refuses.
+    fn check_na_functions(&mut self, name: &str, arguments: &[Argument], values: &[Inferred]) {
+        if self.language.rules().na_bools {
+            return;
+        }
+        if matches!(name, "na" | "nz" | "fixnan")
+            && values.first().and_then(|value| value.kind()) == Some(ValueType::Bool)
+        {
+            self.error(
+                "CE10123",
+                format!(
+                    "Cannot call \"{name}\" with a \"bool\" argument. Boolean values cannot be \
+                     na in Pine v6."
+                ),
+                arguments[0].value.range(),
+            );
+        }
+        if name == "array.new_bool"
+            && let Some(value) =
+                builtin_types::given(arguments, values, "initial_value", 1).copied()
+            && let Some(argument) = arguments.last()
+        {
+            self.refuse_na_bool(value, &argument.value);
+        }
+    }
+
+    /// An operand of `and` or `or` that has been through [`Self::as_bool`].
+    fn refuse_non_bool(&mut self, value: Inferred, what: &str, range: SourceRange) {
+        if let Inferred::Known(kind, _) = value
+            && kind != ValueType::Bool
+        {
+            self.error(
+                "PINE3033",
+                format!("{what} must be bool, got {}.", value_type_name(kind)),
+                range,
+            );
+        }
+    }
+
+    /// A division by or of a parameter that is a constant `int` in some calls only: TradingView
+    /// reads the body once per kind of call, and here it is read once, as a fraction.
+    fn check_mixed_division(&mut self, lhs: &Expression, rhs: &Expression, range: SourceRange) {
+        let mixed = [lhs, rhs].iter().any(|operand| {
+            matches!(operand, Expression::Identifier(name, _)
+                if self.mixed_parameters.contains(name))
+        });
+        if mixed {
+            self.warn(
+                "PINE3078",
+                "This function is called with constant and with other `int` arguments. The \
+                 division keeps its fraction for all of them; TradingView drops it for the \
+                 constant ones."
+                    .to_owned(),
+                range,
+            );
+        }
+    }
+
     // MARK: Calls
+
+    /// A number given for a `bool` parameter, of a builtin or of the script's own function: v5
+    /// casts it, v6 refuses it.
+    fn check_bool_parameters(
+        &mut self,
+        name: &str,
+        arguments: &[Argument],
+        values: &mut [Inferred],
+    ) {
+        let own = match self.callables.declared(name) {
+            [only] => Some(*only),
+            [] => None,
+            // Which of several overloads is meant is the resolution's to say.
+            _ => return,
+        };
+        for (position, argument) in arguments.iter().enumerate() {
+            let label = argument.name.as_deref();
+            let takes_bool = match own {
+                Some(id) => {
+                    let parameters = &self.callables.get(id).params;
+                    let parameter = match label {
+                        Some(label) => parameters.iter().find(|p| p.name == label),
+                        None => parameters.get(position),
+                    };
+                    parameter.is_some_and(|p| p.ty == Some(Ty::Scalar(ValueType::Bool)))
+                }
+                None => BOOL_PARAMETERS.iter().any(|(function, parameter, at)| {
+                    *function == name && label.map_or(*at == position, |label| label == *parameter)
+                }),
+            };
+            if !takes_bool {
+                continue;
+            }
+            values[position] = self.as_bool(values[position], &argument.value);
+            if let Some(kind @ (ValueType::Int | ValueType::Float)) = values[position].kind() {
+                self.error(
+                    "CE10123",
+                    format!(
+                        "Cannot call \"{name}\" with a \"{}\" argument where a \"bool\" is \
+                         expected.",
+                        value_type_name(kind)
+                    ),
+                    argument.value.range(),
+                );
+            }
+        }
+    }
+
+    /// v5's `transp` has no effect on a colour that is worked out at run time, as TradingView's
+    /// own warning says.
+    fn note_inert_transparency(
+        &mut self,
+        name: &str,
+        arguments: &[Argument],
+        values: &[Inferred],
+        site: usize,
+    ) {
+        if !arguments
+            .iter()
+            .any(|argument| argument.name.as_deref() == Some("transp"))
+        {
+            return;
+        }
+        let series = COLOR_PARAMETERS
+            .iter()
+            .filter(|(function, ..)| *function == name)
+            .any(|(_, parameter, position)| {
+                builtin_types::given(arguments, values, parameter, *position)
+                    .is_some_and(|value| value.qualifier() == Some(Qualifier::Series))
+            });
+        if series {
+            self.sites.inert_transparency.insert(site);
+        }
+    }
+
+    /// The arguments whose qualifier a version limits.
+    fn check_qualifiers(&mut self, name: &str, arguments: &[Argument], values: &[Inferred]) {
+        let series = |parameter: &str, position: usize| {
+            let value = builtin_types::given(arguments, values, parameter, position)?;
+            (value.qualifier() == Some(Qualifier::Series)).then(|| {
+                arguments
+                    .iter()
+                    .find(|argument| argument.name.as_deref() == Some(parameter))
+                    .or_else(|| arguments.get(position))
+                    .map(|argument| argument.value.range())
+            })?
+        };
+        let offset = OFFSETS
+            .iter()
+            .find(|(function, _)| *function == name)
+            .and_then(|(_, position)| series("offset", *position));
+        if let Some(range) = offset {
+            let message = format!(
+                "The \"offset\" argument of \"{name}\" must be \"simple int\", not a series."
+            );
+            if self.language.rules().sticky_qualifiers {
+                // v5 draws the whole plot with the offset of the last bar.
+                self.warn("CE10123", message, range);
+            } else {
+                self.error("CE10123", message, range);
+            }
+        }
+        if !self.dynamic_requests
+            && matches!(name, "request.security" | "request.security_lower_tf")
+        {
+            for (position, parameter) in ["symbol", "timeframe"].into_iter().enumerate() {
+                if let Some(range) = series(parameter, position) {
+                    self.error(
+                        "CE10123",
+                        format!(
+                            "Cannot call \"{name}\" with a series \"{parameter}\": a \"simple \
+                             string\" is expected when `dynamic_requests` is `false`."
+                        ),
+                        range,
+                    );
+                }
+            }
+        }
+    }
 
     fn call(
         &mut self,
@@ -1119,7 +1552,7 @@ impl TypeChecker {
         scope: &Scope,
         range: SourceRange,
     ) -> Inferred {
-        let values: Vec<Inferred> = arguments
+        let mut values: Vec<Inferred> = arguments
             .iter()
             .enumerate()
             .map(|(position, argument)| {
@@ -1130,6 +1563,7 @@ impl TypeChecker {
                 }
             })
             .collect();
+        self.check_bool_parameters(name, arguments, &mut values);
         self.note_bool_arguments(site, None, arguments, &values);
         // `levels.push(x)` reads as one dotted name: a variable (or a builtin series) and a method.
         if let Some((path, member)) = name.rsplit_once('.') {
@@ -1193,6 +1627,9 @@ impl TypeChecker {
         if name == "alert" || name == "alertcondition" {
             self.check_alert_message(name, arguments, &values, range);
         }
+        self.check_na_functions(name, arguments, &values);
+        self.check_qualifiers(name, arguments, &values);
+        self.note_inert_transparency(name, arguments, &values, site);
         let mut qualifier = Some(Qualifier::Constant);
         for value in &values {
             qualifier = max_qualifier(qualifier, value.qualifier());
@@ -1549,7 +1986,8 @@ impl TypeChecker {
 
     /// What a call to callable `id` evaluates to. A scalar's qualifier is not carried over: it
     /// depends on the arguments.
-    fn select(&mut self, id: usize, site: usize, range: SourceRange) -> Inferred {
+    fn select(&mut self, id: usize, given: &[Given], site: usize, range: SourceRange) -> Inferred {
+        self.note_passed(id, given);
         self.resolutions.insert(site, id);
         if let Some(from) = self.current {
             self.edges.push((from, id, range));
@@ -1558,6 +1996,38 @@ impl TypeChecker {
         match self.returns[id] {
             Inferred::Known(kind, _) => Inferred::Known(kind, None),
             other => other,
+        }
+    }
+
+    /// Joins what a call passes into what callable `id`'s parameters have been given so far.
+    fn note_passed(&mut self, id: usize, given: &[Given]) {
+        if !self.language.rules().const_int_division {
+            return;
+        }
+        let parameters = &self.callables.get(id).params;
+        for (position, parameter) in parameters.iter().enumerate() {
+            let argument = given
+                .iter()
+                .find(|argument| argument.label.as_deref() == Some(parameter.name.as_str()))
+                .or_else(|| {
+                    given
+                        .get(position)
+                        .filter(|argument| argument.label.is_none())
+                });
+            let Some(argument) = argument else {
+                continue;
+            };
+            let passed = if argument.ty != Ty::Scalar(ValueType::Int) {
+                Passed::Other
+            } else if argument.qualifier == Some(Qualifier::Constant) {
+                Passed::ConstantInt
+            } else {
+                Passed::OtherInt
+            };
+            self.passed
+                .entry((id, position))
+                .and_modify(|before| *before = before.join(passed))
+                .or_insert(passed);
         }
     }
 
@@ -1579,7 +2049,7 @@ impl TypeChecker {
         }
         let given = self.given(None, arguments, values);
         match self.callables.resolve(name, &given, false) {
-            Resolution::Selected(id) => self.select(id, site, range),
+            Resolution::Selected(id) => self.select(id, &given, site, range),
             Resolution::Dynamic(ids) => {
                 self.candidates.insert(site, ids);
                 Inferred::Unknown
@@ -1620,7 +2090,7 @@ impl TypeChecker {
         let given = self.given(None, arguments, values);
         let candidates = match self.callables.resolve_among(&ids, &given, false) {
             Resolution::Selected(id) if self.callables.get(id).proves(&given) => {
-                return Some(self.select(id, site, range));
+                return Some(self.select(id, &given, site, range));
             }
             Resolution::Selected(id) => vec![id],
             Resolution::Dynamic(ids) => ids,
@@ -1703,7 +2173,7 @@ impl TypeChecker {
         }
         let given = self.given(Some(receiver), arguments, values);
         match self.callables.resolve(member, &given, true) {
-            Resolution::Selected(id) => self.select(id, site, range),
+            Resolution::Selected(id) => self.select(id, &given, site, range),
             Resolution::Dynamic(ids) => {
                 self.candidates.insert(site, ids);
                 Inferred::Unknown
@@ -2146,7 +2616,7 @@ mod tests {
         let lexed = Lexer::new(source).lex();
         let mut parser = Parser::new(lexed.tokens, crate::pine::Limits::default(), HashSet::new());
         let (statements, _) = parser.parse();
-        TypeChecker::check_program(&statements, false).diagnostics
+        TypeChecker::check_program(&statements, false, LanguageVersion::V6).diagnostics
     }
 
     #[test]
@@ -2251,7 +2721,7 @@ mod tests {
             let mut parser =
                 Parser::new(lexed.tokens, crate::pine::Limits::default(), HashSet::new());
             let (statements, _) = parser.parse();
-            TypeChecker::check_program(&statements, false)
+            TypeChecker::check_program(&statements, false, LanguageVersion::V6)
                 .resolutions
                 .len()
         };

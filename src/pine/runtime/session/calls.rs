@@ -382,8 +382,13 @@ impl Session {
             return Ok(None);
         };
         let [first, second, _] = &slots;
-        read.run(&[Some(first), Some(second)], &self.working, range)
-            .map(Some)
+        read.run(
+            &[Some(first), Some(second)],
+            &self.working,
+            self.language,
+            range,
+        )
+        .map(Some)
     }
 
     /// Runs one `array.*`/`map.*`/`matrix.*` call, or `None` when the name is none of them.
@@ -404,6 +409,7 @@ impl Session {
                 &values,
                 &mut self.working,
                 self.mintick,
+                self.language,
                 range,
             )?;
             return Ok(Some(value));
@@ -429,7 +435,15 @@ impl Session {
         };
         let bound = self.bind_named(arguments, parameters, context)?;
         let value = if array::handles(name) {
-            array::call(name, &bound, &[], &mut self.working, self.mintick, range)?
+            array::call(
+                name,
+                &bound,
+                &[],
+                &mut self.working,
+                self.mintick,
+                self.language,
+                range,
+            )?
         } else if map::handles(name) {
             map::call(name, &bound, &mut self.working, range)?
         } else {
@@ -502,6 +516,7 @@ impl Session {
                     &mut self.working,
                     &context.bar,
                     &self.drawing_limits,
+                    self.language,
                     range,
                 );
             }
@@ -592,7 +607,15 @@ impl Session {
             }
         }
         let result = match prefix {
-            "array" => array::call(&full, &bound, &[], &mut self.working, self.mintick, range)?,
+            "array" => array::call(
+                &full,
+                &bound,
+                &[],
+                &mut self.working,
+                self.mintick,
+                self.language,
+                range,
+            )?,
             "map" => map::call(&full, &bound, &mut self.working, range)?,
             _ => matrix::call(&full, &bound, &mut self.working, self.mintick, range)?,
         };
@@ -750,6 +773,7 @@ impl Session {
         context.site_prefix = prefix;
         context.depth += 1;
         context.scope = function.scope.clone();
+        let caller_language = self.enter_language(function.scope.as_deref());
         context.locals = if function.scope.is_none() {
             None
         } else {
@@ -771,6 +795,7 @@ impl Session {
         context.site_prefix = caller_prefix;
         context.depth -= 1;
         context.scope = caller_scope;
+        self.language = caller_language;
         context.locals = caller_locals;
         context.history_locals = caller_history_locals;
 

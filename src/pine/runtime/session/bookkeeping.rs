@@ -173,8 +173,10 @@ impl Session {
                             continue;
                         }
                         *value = match value {
-                            // A `bool` is never `na`.
-                            RuntimeValue::Bool(_) => RuntimeValue::Bool(false),
+                            // Where there is no `na` bool, a bool starts over as `false`.
+                            RuntimeValue::Bool(_) if !self.language.rules().na_bools => {
+                                RuntimeValue::Bool(false)
+                            }
                             _ => RuntimeValue::Na,
                         };
                     }

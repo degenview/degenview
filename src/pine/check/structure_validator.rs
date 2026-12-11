@@ -7,12 +7,12 @@ use std::collections::{HashMap, HashSet};
 
 use super::identifier_rules;
 use crate::pine::compiler::symbol_catalog;
-use crate::pine::syntax::ast::{Expression, Literal, Parameter, Statement};
+use crate::pine::syntax::ast::{Expression, Parameter, Statement};
 use crate::pine::syntax::scopes::{self, Binding, span};
 use crate::pine::syntax::traversal::{
     for_each_call, for_each_identifier, nested_blocks, value_blocks,
 };
-use crate::pine::{Diagnostic, DiagnosticCategory, DiagnosticSeverity, SourceRange, ValueType};
+use crate::pine::{Diagnostic, DiagnosticCategory, DiagnosticSeverity, SourceRange};
 
 /// Validates `statements`. `methods` is the set of names declared with `method`, which may be
 /// overloaded by receiver type; `source` supplies text for the statement-expression diagnostic.
@@ -138,26 +138,10 @@ impl Validator<'_> {
                 _ => HashSet::new(),
             };
             match statement {
-                Statement::Declaration {
-                    name,
-                    annotation,
-                    value,
-                    range,
-                    ..
-                } => {
+                Statement::Declaration { name, range, .. } => {
                     self.declare(name, &mut declared, &mut local, *range);
                     fixed.remove(name);
                     self.check_name(name, *range, Some(&own_reads));
-                    if annotation.kind == Some(ValueType::Bool)
-                        && matches!(value, Expression::Literal(Literal::Na, _))
-                    {
-                        self.report(
-                            "PINE3021",
-                            DiagnosticCategory::Semantic,
-                            "Boolean values cannot be na in Pine v6.".to_owned(),
-                            *range,
-                        );
-                    }
                 }
                 Statement::Assignment { name, range, .. } => {
                     if !declared.contains(name) {
@@ -454,8 +438,8 @@ fn utf16_to_byte(source: &str, utf16: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pine::SourceRange;
-    use crate::pine::syntax::ast::{DeclarationMode, TypeAnnotation};
+    use crate::pine::syntax::ast::{DeclarationMode, Literal, TypeAnnotation};
+    use crate::pine::{SourceRange, ValueType};
 
     fn decl(name: &str, kind: Option<ValueType>, value: Expression) -> Statement {
         Statement::Declaration {
@@ -487,16 +471,6 @@ mod tests {
     fn duplicate_declaration_is_pine3020() {
         let statements = [decl("x", None, literal(1)), decl("x", None, literal(2))];
         assert_eq!(codes(&run(&statements)), ["PINE3020"]);
-    }
-
-    #[test]
-    fn bool_with_na_is_pine3021() {
-        let statements = [decl(
-            "flag",
-            Some(ValueType::Bool),
-            Expression::Literal(Literal::Na, SourceRange::ZERO),
-        )];
-        assert_eq!(codes(&run(&statements)), ["PINE3021"]);
     }
 
     #[test]

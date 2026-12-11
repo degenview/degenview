@@ -14,6 +14,7 @@ use super::builtins::alert::frequency::AlertFrequency;
 use super::check::{identifier_rules, structure_validator};
 use super::inputs::activity;
 use super::inputs::arguments::InputArguments;
+use super::language::{self, LanguageVersion, lower};
 use super::outputs::{LineExtend, LineStyle, MarkerLocation, MarkerShape, Size, TablePosition};
 use super::runtime::operators;
 use super::runtime::session::Session;
@@ -44,8 +45,6 @@ impl LibraryResolver for NoLibraries {
     }
 }
 
-const SUPPORTED_VERSION: &str = "6";
-
 pub fn compile(source: &str, limits: Limits, libraries: &dyn LibraryResolver) -> CompiledProgram {
     compile_internal(source, limits, libraries, &[])
 }
@@ -59,6 +58,7 @@ fn compile_internal(
     let normalized = normalize_line_endings(source);
     let mut diagnostics = Vec::new();
     let version = declared_version(&normalized, &mut diagnostics);
+    let language = LanguageVersion::of_source(&normalized);
 
     let lexed = Lexer::with_limits(&normalized, limits).lex();
     diagnostics.extend(lexed.diagnostics);
@@ -74,22 +74,85 @@ fn compile_internal(
     let mut parser = Parser::new(lexed.tokens, limits, import_aliases.clone());
     let (mut statements, parse_diagnostics) = parser.parse();
     diagnostics.extend(parse_diagnostics);
+    lower::colors(&mut statements, language);
 
     // Before anything reads a call by its spelling.
     let overload_calls = if diagnostics.iter().any(is_early_error) {
         HashMap::new()
     } else {
-        super::check::builtin_overloads::mark(&mut statements, !import_aliases.is_empty())
+        super::check::builtin_overloads::mark(&mut statements, !import_aliases.is_empty(), language)
     };
 
     let linked = link_imports(&scanned.declarations, libraries, limits, import_stack);
     diagnostics.extend(linked.diagnostics);
     diagnostics.extend(validate_usage(&statements, &linked.imports));
 
+    let method_names = super::syntax::ast::method_names(&statements);
+    diagnostics.extend(structure_validate(&statements, &method_names, &normalized));
+    diagnostics.extend(super::check::declaration_rules::validate(
+        &statements,
+        parser.exported_names(),
+    ));
+    diagnostics.extend(super::builtins::alert::call::validate(&statements));
+    diagnostics.extend(super::logs::call::validate(&statements));
+    let has_early_error = diagnostics.iter().any(is_early_error);
+    if !has_early_error {
+        diagnostics.extend(super::check::language_rules::validate(
+            &super::check::language_rules::Script {
+                statements: &statements,
+                language,
+                exported: parser.exported_names(),
+            },
+        ));
+    }
+    let mut resolutions = HashMap::new();
+    let mut constant_fills = HashSet::new();
+    let mut blanks = HashMap::new();
+    let mut request_blanks = HashMap::new();
+    let mut sites = lower::Sites::default();
+    if !has_early_error {
+        let mut checked = super::check::type_checker::TypeChecker::check_program(
+            &statements,
+            !import_aliases.is_empty(),
+            language,
+        );
+        diagnostics.append(&mut checked.diagnostics);
+        diagnostics.extend(super::check::request_rules::validate(
+            &statements,
+            &checked.resolutions,
+            &checked.builtin_methods,
+        ));
+        diagnostics.extend(super::check::ignored_features::validate(
+            &statements,
+            &checked.builtin_methods,
+            &checked.fill_forms,
+        ));
+        diagnostics.extend(super::check::execution_model::validate(
+            &statements,
+            &checked,
+            language,
+        ));
+        resolutions = checked.resolutions;
+        constant_fills = checked.constant_fills;
+        blanks = checked.blanks;
+        request_blanks = checked.request_blanks;
+        sites = checked.sites;
+        diagnostics.extend(super::check::constant_division::validate(&statements));
+        diagnostics.extend(super::check::name_check::validate(
+            &statements,
+            &import_aliases,
+            &method_names,
+        ));
+    }
+
+    // From here on the tree reads as the script's version means it.
+    lower::apply(&mut statements, &sites);
+
     let environment = constant_environment(&statements);
     let metadata = declaration_metadata(
         &statements,
-        version.as_deref(),
+        version,
+        language,
         &environment,
         &mut diagnostics,
     );
@@ -122,51 +185,6 @@ fn compile_internal(
         ..
     } = collector;
 
-    let method_names = super::syntax::ast::method_names(&statements);
-    diagnostics.extend(structure_validate(&statements, &method_names, &normalized));
-    diagnostics.extend(super::check::declaration_rules::validate(
-        &statements,
-        parser.exported_names(),
-    ));
-    diagnostics.extend(super::builtins::alert::call::validate(&statements));
-    diagnostics.extend(super::logs::call::validate(&statements));
-    let has_early_error = diagnostics.iter().any(is_early_error);
-    let mut resolutions = HashMap::new();
-    let mut constant_fills = HashSet::new();
-    let mut blanks = HashMap::new();
-    let mut request_blanks = HashMap::new();
-    if !has_early_error {
-        let mut checked = super::check::type_checker::TypeChecker::check_program(
-            &statements,
-            !import_aliases.is_empty(),
-        );
-        diagnostics.append(&mut checked.diagnostics);
-        diagnostics.extend(super::check::request_rules::validate(
-            &statements,
-            &checked.resolutions,
-            &checked.builtin_methods,
-        ));
-        diagnostics.extend(super::check::ignored_features::validate(
-            &statements,
-            &checked.builtin_methods,
-            &checked.fill_forms,
-        ));
-        diagnostics.extend(super::check::execution_model::validate(
-            &statements,
-            &checked,
-        ));
-        resolutions = checked.resolutions;
-        constant_fills = checked.constant_fills;
-        blanks = checked.blanks;
-        request_blanks = checked.request_blanks;
-        diagnostics.extend(super::check::constant_division::validate(&statements));
-        diagnostics.extend(super::check::name_check::validate(
-            &statements,
-            &import_aliases,
-            &method_names,
-        ));
-    }
-
     // Written on the tree, where the runtime reads it, and where a library's travels with it.
     super::syntax::traversal::for_each_statement_mut(&mut statements, &mut |statement| {
         let at = statement.range().start.offset;
@@ -178,6 +196,7 @@ fn compile_internal(
     });
 
     CompiledProgram {
+        language,
         source: normalized,
         statements,
         declaration: metadata,
@@ -202,41 +221,33 @@ pub fn normalize_line_endings(source: &str) -> String {
         .replace(['\r', '\u{2028}', '\u{2029}'], "\n")
 }
 
-/// The version in a `//@version=6` comment. TradingView also takes blanks around the parts:
-/// `// @version = 6`.
-fn version_annotation(line: &str) -> Option<String> {
-    let rest = line.trim().strip_prefix("//")?.trim_start();
-    let rest = rest.strip_prefix("@version")?.trim_start();
-    Some(rest.strip_prefix('=')?.trim().to_owned())
-}
-
-fn declared_version(source: &str, diagnostics: &mut Vec<Diagnostic>) -> Option<String> {
-    let versions: Vec<String> = source.lines().filter_map(version_annotation).collect();
-    let first = versions.first().cloned();
-    match first {
-        None => {
-            diagnostics.push(Diagnostic::error(
-                "PINE0001",
-                DiagnosticCategory::Semantic,
-                "Missing //@version=6 annotation.",
-                SourceRange::ZERO,
-            ));
-            None
-        }
-        Some(version) => {
-            if version != SUPPORTED_VERSION {
-                diagnostics.push(Diagnostic::error(
-                    "PINE0002",
-                    DiagnosticCategory::Semantic,
-                    format!(
-                        "Pine Script version {version} is not supported; this runtime targets v6."
-                    ),
-                    SourceRange::ZERO,
-                ));
-            }
-            Some(version)
-        }
+/// The number the script's `//@version` annotation gives, reporting one DegenView cannot run.
+fn declared_version(source: &str, diagnostics: &mut Vec<Diagnostic>) -> Option<u32> {
+    let Some(annotation) = language::annotation(source) else {
+        diagnostics.push(Diagnostic::error(
+            "PINE0001",
+            DiagnosticCategory::Semantic,
+            "Missing //@version=6 annotation. TradingView reads a script without one as version 1; \
+             DegenView runs versions 5 and 6.",
+            SourceRange::ZERO,
+        ));
+        return None;
+    };
+    let number = annotation.number;
+    if LanguageVersion::from_number(number).is_none() {
+        let supported = if number > LanguageVersion::LATEST.number() {
+            "<= 6"
+        } else {
+            ">= 5"
+        };
+        diagnostics.push(Diagnostic::error(
+            "PINE0002",
+            DiagnosticCategory::Semantic,
+            format!("Version={number} is not supported. Supported versions are {supported}."),
+            annotation.range,
+        ));
     }
+    Some(number)
 }
 
 /// Whether the source did not read, so that its tree cannot be trusted to be checked.
@@ -306,7 +317,8 @@ const COMMON_ARGUMENTS: [&str; 18] = [
     "backadjustment",
 ];
 
-const STRATEGY_ARGUMENTS: [&str; 18] = [
+const STRATEGY_ARGUMENTS: [&str; 19] = [
+    "calc_on_every_history_tick",
     "use_bar_magnifier",
     "fill_orders_on_standard_ohlc",
     "backtest_fill_limits_assumption",
@@ -329,7 +341,8 @@ const STRATEGY_ARGUMENTS: [&str; 18] = [
 
 fn declaration_metadata(
     statements: &[Statement],
-    version: Option<&str>,
+    version: Option<u32>,
+    language: LanguageVersion,
     environment: &HashMap<String, RuntimeValue>,
     diagnostics: &mut Vec<Diagnostic>,
 ) -> DeclarationMetadata {
@@ -346,11 +359,11 @@ fn declaration_metadata(
         script_type: declarations
             .first()
             .map_or(ScriptType::Indicator, |d| d.script_type),
-        pine_version: version.and_then(|v| v.parse().ok()),
+        pine_version: version.map(i64::from),
         ..DeclarationMetadata::default()
     };
     if metadata.script_type == ScriptType::Strategy {
-        metadata.strategy = Some(StrategySettings::default());
+        metadata.strategy = Some(StrategySettings::for_language(language));
     }
     if let Some(declaration) = declarations.first() {
         apply_declaration(declaration, environment, &mut metadata, diagnostics);
@@ -497,6 +510,16 @@ fn apply_strategy_setting(name: &str, value: RuntimeValue, metadata: &mut Declar
                 settings.pyramiding = n as usize;
             }
         }
+        ("margin_long", _) => {
+            if let Some(n) = value.number().filter(|n| *n >= 0.0) {
+                settings.margin_long = n;
+            }
+        }
+        ("margin_short", _) => {
+            if let Some(n) = value.number().filter(|n| *n >= 0.0) {
+                settings.margin_short = n;
+            }
+        }
         ("currency", RuntimeValue::String(v)) => settings.currency = Some(v.clone()),
         ("process_orders_on_close", RuntimeValue::Bool(v)) => settings.process_orders_on_close = *v,
         ("calc_on_every_tick", RuntimeValue::Bool(v)) => settings.calc_on_every_tick = *v,
@@ -574,6 +597,14 @@ pub(super) fn constant_value(
             ..
         } => Session::truth(constant_value(operand, environment)?)
             .map(|value| RuntimeValue::Bool(!value)),
+        Expression::Unary {
+            op: super::syntax::ast::UnaryOperator::Truth,
+            operand,
+            ..
+        } => match operators::truth(&constant_value(operand, environment)?) {
+            RuntimeValue::Na => None,
+            value => Some(value),
+        },
         Expression::Binary { lhs, op, rhs, .. } => {
             let a = constant_value(lhs, environment)?;
             let b = constant_value(rhs, environment)?;
@@ -1172,6 +1203,15 @@ struct ScanResult {
     diagnostics: Vec<Diagnostic>,
 }
 
+/// The names a script's `import` lines bind, which the parser has to know.
+pub(crate) fn import_aliases(source: &str) -> HashSet<String> {
+    scan_imports(source)
+        .declarations
+        .into_iter()
+        .map(|declaration| declaration.alias)
+        .collect()
+}
+
 fn scan_imports(source: &str) -> ScanResult {
     let mut declarations: Vec<ImportDeclaration> = Vec::new();
     let mut diagnostics = Vec::new();
@@ -1545,7 +1585,23 @@ mod tests {
             Limits::default(),
             &NoLibraries,
         );
-        assert!(program.diagnostics.iter().any(|d| d.code == "PINE0002"));
+        assert!(program.is_valid(), "{:?}", program.diagnostics);
+        assert_eq!(program.language, LanguageVersion::V5);
+        assert_eq!(program.declaration.pine_version, Some(5));
+        for (header, code) in [
+            ("//@version=4", "PINE0002"),
+            ("//@version=7", "PINE0002"),
+            ("//@version=6.0", "PINE0001"),
+            ("//", "PINE0001"),
+        ] {
+            let source = format!("{header}\nindicator(\"T\")");
+            let program = compile(&source, Limits::default(), &NoLibraries);
+            assert!(
+                program.diagnostics.iter().any(|d| d.code == code),
+                "{header}: {:?}",
+                program.diagnostics
+            );
+        }
     }
 
     #[test]

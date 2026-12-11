@@ -16,6 +16,7 @@ pub mod ta;
 
 use super::runtime::value::RuntimeValue;
 use crate::pine::ValueType;
+use crate::pine::language::LanguageVersion;
 
 /// Every `color.*` constant, in the order the reference lists them.
 pub const COLOR_NAMES: [&str; 17] = [
@@ -38,25 +39,38 @@ pub const COLOR_NAMES: [&str; 17] = [
     "color.yellow",
 ];
 
+/// The `color.*` constant `name` as a script of `language` reads it.
+pub fn color_in(language: LanguageVersion, name: &str) -> Option<u32> {
+    language
+        .rules()
+        .colors
+        .iter()
+        .find(|(known, _)| *known == name)
+        .map(|(_, rgba)| *rgba)
+        .or_else(|| color(name))
+}
+
+/// The value of a built-in colour in the latest version, as TradingView gives it (2026-12-10).
+/// The ones an older version spells differently are in its [`Rules`](crate::pine::language::Rules).
 pub fn color(name: &str) -> Option<u32> {
     match name {
         "color.aqua" => Some(0x00bc_d4ff),
-        "color.black" => Some(0x0000_00ff),
-        "color.blue" => Some(0x2196_f3ff),
+        "color.black" => Some(0x363a_45ff),
+        "color.blue" => Some(0x2962_ffff),
         "color.fuchsia" => Some(0xe040_fbff),
         "color.gray" => Some(0x787b_86ff),
         "color.green" => Some(0x4caf_50ff),
         "color.lime" => Some(0x00e6_76ff),
         "color.maroon" => Some(0x880e_4fff),
-        "color.navy" => Some(0x0d47_a1ff),
-        "color.olive" => Some(0x8277_17ff),
+        "color.navy" => Some(0x311b_92ff),
+        "color.olive" => Some(0x8080_00ff),
         "color.orange" => Some(0xff98_00ff),
         "color.purple" => Some(0x9c27_b0ff),
         "color.red" => Some(0xf236_45ff),
         "color.silver" => Some(0xb2b5_beff),
-        "color.teal" => Some(0x0089_7bff),
+        "color.teal" => Some(0x0899_81ff),
         "color.white" => Some(0xffff_ffff),
-        "color.yellow" => Some(0xffeb_3bff),
+        "color.yellow" => Some(0xfdd8_35ff),
         _ => None,
     }
 }

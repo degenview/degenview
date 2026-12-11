@@ -6,6 +6,7 @@
 //! identifier resolver calls — they are not function calls.
 
 use super::broker::{Broker, OcaKind, Order, OrderKind, RiskLimit};
+use crate::pine::language::ExitLevels;
 use crate::pine::outputs::drawings::{Arg, bind};
 use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::value::RuntimeValue;
@@ -32,6 +33,40 @@ pub const NAMES: [&str; 14] = [
 /// Whether `name` is a `strategy.*` function this module handles.
 pub fn handles(name: &str) -> bool {
     NAMES.contains(&name)
+}
+
+/// Where v5's deprecated forms have `when`, counted among the positional arguments.
+const WHEN_POSITIONS: [(&str, usize); 7] = [
+    ("strategy.entry", 8),
+    ("strategy.order", 8),
+    ("strategy.exit", 13),
+    ("strategy.close", 1),
+    ("strategy.close_all", 0),
+    ("strategy.cancel", 1),
+    ("strategy.cancel_all", 0),
+];
+
+/// Where `name`'s deprecated form has `when`, among its positional arguments.
+pub fn when_position(name: &str) -> Option<usize> {
+    WHEN_POSITIONS
+        .iter()
+        .find(|(function, _)| *function == name)
+        .map(|(_, position)| *position)
+}
+
+/// v5's `when`: the call's other arguments, and whether it is to run at all. It is named, or the
+/// `bool` written where the deprecated form had it; v6 has no such argument.
+pub fn take_when(name: &str, args: &mut Vec<Arg>) -> bool {
+    let named = args
+        .iter()
+        .position(|arg| arg.name.as_deref() == Some("when"));
+    let found = named.or_else(|| {
+        let position = when_position(name)?;
+        let arg = args.get(position)?;
+        (arg.name.is_none() && matches!(arg.value, RuntimeValue::Bool(_))).then_some(position)
+    });
+    // An `na` condition is false.
+    found.is_none_or(|index| matches!(args.remove(index).value, RuntimeValue::Bool(true)))
 }
 
 /// Runs one `strategy.*` call. `is_strategy` is the session's `is_strategy()` flag.
@@ -215,7 +250,10 @@ pub fn trade_property(
         if !known {
             return None;
         }
-        let Some(trade) = index.and_then(|i| broker.closed_trades.get(i)) else {
+        let Some(trade) = index
+            .filter(|i| *i >= broker.first_trade_index())
+            .and_then(|i| broker.closed_trades.get(i))
+        else {
             return Some(RuntimeValue::Na);
         };
         return Some(match property {
@@ -373,7 +411,7 @@ fn statistic(name: &str, broker: &Broker, close: f64) -> Option<RuntimeValue> {
                 .unwrap_or_default(),
         ),
         // Every closed trade is kept, so the oldest is trade 0.
-        "strategy.closedtrades.first_index" => RuntimeValue::Int(0),
+        "strategy.closedtrades.first_index" => RuntimeValue::Int(broker.first_trade_index() as i64),
         // What the open trades put in; there is no margin, so none of it is borrowed.
         "strategy.opentrades.capital_held" => RuntimeValue::Float(
             broker
@@ -590,8 +628,17 @@ fn place_exit(
         .get("from_entry")
         .and_then(RuntimeValue::text_value)
         .map(str::to_owned);
-    placed.profit_ticks = positive(b.get("profit"));
-    placed.loss_ticks = positive(b.get("loss"));
+    // v6 compares a distance of 0 with the price beside it; v5 has the price win either way.
+    let zero_counts =
+        state.broker.settings.language.rules().exit_levels == ExitLevels::FirstReached;
+    let distance = |value: Option<&RuntimeValue>, beside: Option<f64>| {
+        positive(value).or_else(|| {
+            (zero_counts && beside.is_some() && value.and_then(RuntimeValue::number) == Some(0.0))
+                .then_some(0.0)
+        })
+    };
+    placed.profit_ticks = distance(b.get("profit"), placed.limit);
+    placed.loss_ticks = distance(b.get("loss"), placed.stop);
     placed.comment = comment_of(b.get("comment")).unwrap_or_default();
     placed.comment_profit = comment_of(b.get("comment_profit"));
     placed.comment_loss = comment_of(b.get("comment_loss"));

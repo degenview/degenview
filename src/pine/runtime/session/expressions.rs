@@ -373,6 +373,7 @@ impl Session {
                         theme: self.theme,
                         chart_bar_seconds: self.chart_bar_seconds.unwrap_or(self.bar_seconds),
                         alert_mode: self.alert_mode,
+                        language: self.language,
                     },
                 ) {
                     return Some(value);
@@ -434,6 +435,7 @@ impl Session {
         match op {
             UnaryOperator::Negate => Ok(operators::negate(&value)),
             UnaryOperator::Plus => Ok(value),
+            UnaryOperator::Truth => Ok(operators::truth(&value)),
             UnaryOperator::Not => {
                 let b = Self::truth(value).ok_or_else(|| {
                     Diagnostic::error(
@@ -460,7 +462,16 @@ impl Session {
         match op {
             BinaryOperator::And => self.eval_logical(true, lhs, right, range, context),
             BinaryOperator::Or => self.eval_logical(false, lhs, right, range, context),
-            _ => Ok(operators::apply(op, &lhs, &self.eval(right, context)?)),
+            _ => {
+                let rhs = self.eval(right, context)?;
+                if op.is_comparison()
+                    && (lhs == RuntimeValue::Na || rhs == RuntimeValue::Na)
+                    && self.language.rules().na_comparisons
+                {
+                    return Ok(RuntimeValue::Na);
+                }
+                Ok(operators::apply(op, &lhs, &rhs))
+            }
         }
     }
 
@@ -483,11 +494,32 @@ impl Session {
             )
         };
         let left = Self::truth(lhs).ok_or_else(|| error(range))?;
-        if left != is_and {
+        // The left operand may decide: v6 then leaves the right one alone.
+        if left != is_and && !self.language.rules().eager_logic {
             return Ok(RuntimeValue::Bool(left));
         }
         let rhs = Self::truth(self.eval(right, context)?).ok_or_else(|| error(range))?;
-        Ok(RuntimeValue::Bool(rhs))
+        Ok(RuntimeValue::Bool(if is_and {
+            left && rhs
+        } else {
+            left || rhs
+        }))
+    }
+
+    /// Whether `name` is `object.field` of a variable in a version whose history of it is that of
+    /// the values the field had.
+    fn reads_a_field(&self, name: &str) -> bool {
+        self.language.rules().field_history
+            && name
+                .split_once('.')
+                .is_some_and(|(head, _)| self.working.variables.contains_key(head))
+    }
+
+    fn field_of_nothing(&self, name: &str) -> bool {
+        self.reads_a_field(name)
+            && name.split_once('.').is_some_and(|(head, _)| {
+                self.working.variables.get(head) == Some(&RuntimeValue::Na)
+            })
     }
 
     fn eval_history(
@@ -528,13 +560,20 @@ impl Session {
             {
                 format!("fn:{}:{name}", context.site_prefix)
             }
-            Expression::Identifier(name, _) => name.clone(),
+            Expression::Identifier(name, _) if !self.reads_a_field(name) => name.clone(),
             _ => {
                 let key = format!(
                     "{INTERNAL_PREFIX}expr:{}",
                     self.site_key(range.start.offset, context)
                 );
-                let value = self.eval(base, context)?;
+                // A field of an object that is not there has no value, which a history does not
+                // fail over.
+                let value = match base {
+                    Expression::Identifier(name, _) if self.field_of_nothing(name) => {
+                        RuntimeValue::Na
+                    }
+                    _ => self.eval(base, context)?,
+                };
                 self.reclaim.name_expression(&key, range.start.offset);
                 self.working.expression_values.insert(key.clone(), value);
                 key
@@ -545,7 +584,7 @@ impl Session {
             Some(history) if i <= history.len() => history[history.len() - i].clone(),
             _ => RuntimeValue::Na,
         };
-        if past != RuntimeValue::Na {
+        if past != RuntimeValue::Na || self.language.rules().na_bools {
             return Ok(past);
         }
         // Where a bool has no history it reads `false`: v6 has no `na` bool. What it holds now
