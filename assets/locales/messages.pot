@@ -453,6 +453,10 @@ msgid "A formula can't hold another formula."
 msgstr ""
 
 #: src/model/labels.rs
+msgid "A formula can't use your own data series."
+msgstr ""
+
+#: src/model/labels.rs
 msgid "A formula needs at least one market."
 msgstr ""
 
