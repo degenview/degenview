@@ -21,6 +21,9 @@ alerts, Pine and the MCP tools take it with no case of their own.
 - A market is `PREFIX:SYMBOL` (`market::venue`'s prefixes). Written bare it is a crypto market cap
   (`TOTAL2`), a `^` index on Yahoo, a well-known US share or fund (`AAPL`, `SPY`:
   `market::well_known`), else a Binance market, a bare asset taking `USDT`.
+- Not a leg: a prediction market or gauge (a line, no candles), another formula, and the user's own
+  data (`CUSTOM:`, [Custom data](custom-data.md)). A script combines its own data with a market
+  through `request.security`.
 - Canonical text, the id: a venue on every leg, parentheses only where the order needs them
   (`A+(B+C)` keeps its own, floating point being what it is), no
   spaces except where a `-` or `/` would otherwise be read as part of the symbol before it. The

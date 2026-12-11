@@ -395,6 +395,10 @@ msgid "A formula can't hold another formula."
 msgstr ""
 
 #: src/model/labels.rs
+msgid "A formula can't use your own data series."
+msgstr ""
+
+#: src/model/labels.rs
 msgid "A formula needs at least one market."
 msgstr ""
 
@@ -488,6 +492,10 @@ msgstr ""
 #: src/pine_studio/editor/symbols.rs
 msgid ""
 "A name is letters, digits and underscores, and does not start with a digit."
+msgstr ""
+
+#: src/model/alert/draft/mod.rs
+msgid "A percentage alert needs a price above zero."
 msgstr ""
 
 #: src/ui/portfolio/sheets.rs
@@ -1580,6 +1588,10 @@ msgstr ""
 msgid ""
 "An address or a range, like 192.168.1.20 or 10.0.0.0/8. A request from "
 "anywhere else is refused as if the token were wrong."
+msgstr ""
+
+#: src/model/labels.rs
+msgid "An alert level must be above zero."
 msgstr ""
 
 #: src/ui/alert/center.rs
@@ -4021,11 +4033,6 @@ msgstr ""
 
 #: src/model/editor_theme/typography.rs
 #: src/ui/drawing/layer/menu.rs
-msgid "Compact"
-msgstr ""
-
-#: src/ui/pine/settings_popover.rs
-msgctxt "script inputs"
 msgid "Compact"
 msgstr ""
 
@@ -11704,12 +11711,12 @@ msgstr ""
 msgid "Not Now"
 msgstr ""
 
-#: src/ui/chart/symbol_picker/results.rs
-msgid "Not a formula yet"
-msgstr ""
-
 #: src/model/watchlist/text.rs
 msgid "Not a custom data symbol like CUSTOM:NAME or CUSTOM:NAME.FIELD"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Not a formula yet"
 msgstr ""
 
 #: src/model/watchlist/text.rs
@@ -16175,7 +16182,7 @@ msgstr ""
 msgid "Set Up Later"
 msgstr ""
 
-#: src/ui/alert/editor.rs
+#: src/model/alert/draft/mod.rs
 msgid "Set a level to create the alert."
 msgstr ""
 
@@ -24809,6 +24816,11 @@ msgctxt "replay button"
 msgid "Start"
 msgstr ""
 
+#: src/ui/pine/settings_popover.rs
+msgctxt "script inputs"
+msgid "Compact"
+msgstr ""
+
 #: src/pine_studio/ai/review_view.rs
 msgctxt "select changes"
 msgid "All"
@@ -24994,12 +25006,4 @@ msgstr ""
 #: src/ui/window/chrome.rs
 msgctxt "window button"
 msgid "Minimize"
-msgstr ""
-
-#: src/model/labels.rs
-msgid "An alert level must be above zero."
-msgstr ""
-
-#: src/model/alert/draft/mod.rs
-msgid "A percentage alert needs a price above zero."
 msgstr ""
