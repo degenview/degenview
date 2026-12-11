@@ -100,6 +100,15 @@ impl<'a> InputArguments<'a> {
         }
     }
 
+    /// The input's `tooltip`. A blank one says nothing, so the input has none.
+    pub fn tooltip(
+        &self,
+        constant: &dyn Fn(&Expression) -> Option<RuntimeValue>,
+    ) -> Option<String> {
+        self.string("tooltip", constant)
+            .filter(|words| !words.trim().is_empty())
+    }
+
     pub fn number(
         &self,
         key: &str,
@@ -151,6 +160,23 @@ mod tests {
             }
             _ => None,
         }
+    }
+
+    #[test]
+    fn a_blank_tooltip_is_no_tooltip() {
+        let source = "//@version=6\nindicator(\"t\")\na = input.int(1, \"A\", tooltip = \"\")\nb = input.int(1, \"B\", tooltip = \"  \")\nc = input.int(1, \"C\", tooltip = \"Bars\")\nplot(a + b + c)";
+        let program = crate::pine::compiler::compile(
+            source,
+            crate::pine::syntax::token::Limits::default(),
+            &crate::pine::compiler::NoLibraries,
+        );
+        let tooltips: Vec<_> = program
+            .input_schema
+            .inputs
+            .iter()
+            .map(|input| input.tooltip.as_deref())
+            .collect();
+        assert_eq!(tooltips, [None, None, Some("Bars")]);
     }
 
     #[test]

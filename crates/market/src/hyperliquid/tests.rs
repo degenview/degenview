@@ -61,7 +61,33 @@ fn a_chart_is_one_window_named_by_the_listed_name() {
     assert_eq!(sent[0]["type"], "candleSnapshot");
     assert_eq!(sent[0]["req"]["coin"], "kPEPE");
     assert_eq!(sent[0]["req"]["interval"], "1h");
-    assert_eq!(sent[0]["req"]["endTime"], Rig::NOON);
+    // One candle past the last wanted, which opens by noon.
+    assert_eq!(sent[0]["req"]["endTime"], Rig::NOON + HOUR_MS);
+}
+
+/// Old candles are answered only once `endTime` is past their close, newer ones as soon as it
+/// reaches their open: the window reaches past the close and drops what opens at the cursor.
+#[test]
+fn an_older_page_reaches_past_the_close_of_the_candle_before_its_cursor() {
+    let rig = Rig::new();
+    // Hours up to the one that opens at the cursor, which the exchange answers too.
+    rig.http.on("/info", &rows(5));
+    let name = symbol("BTC");
+    let cursor = Rig::NOON - HOUR_MS;
+    let candles = venue(&rig)
+        .fetch_candles(&CandleRequest::between(
+            &name,
+            Timeframe::HOUR_1,
+            0,
+            cursor,
+            4,
+        ))
+        .expect("candles");
+    let opens: Vec<i64> = candles.iter().map(|candle| candle.open_time).collect();
+    assert_eq!(opens, [5, 4, 3, 2].map(|back| Rig::NOON - back * HOUR_MS));
+    let sent = queries(&rig);
+    assert_eq!(sent.len(), 1, "four before the cursor is a full page");
+    assert_eq!(sent[0]["req"]["endTime"], cursor + HOUR_MS - 1);
 }
 
 #[test]

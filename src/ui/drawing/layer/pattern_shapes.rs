@@ -42,7 +42,9 @@ pub(super) fn project(
 ) -> Option<Screen> {
     let screen = match geometry {
         Geometry::Pattern { kind, points } => chart_pattern(*kind, points, style, proj, &anchors),
-        Geometry::Wave { kind, points } => elliott_wave(*kind, points, style, &anchors),
+        Geometry::Wave { kind, points } => {
+            elliott_wave(*kind, points, style, &anchors, proj.scale.inverted)
+        }
         Geometry::Cycle { kind, a, b } => cycle_shape(*kind, *a, *b, style, proj, &anchors),
         _ => return None,
     }?;
@@ -163,6 +165,7 @@ fn chart_pattern(
                     (*name).to_owned(),
                     LabelLook::Pill,
                     pattern::is_high(points, index),
+                    proj.scale.inverted,
                 ));
             }
         }
@@ -171,14 +174,15 @@ fn chart_pattern(
     Some(screen)
 }
 
-/// A pivot's name, above a high and below a low.
-fn pivot_label(at: Pos2, text: String, look: LabelLook, high: bool) -> PivotLabel {
+/// A pivot's name, past a high and before a low: over a high and under a low on an upright scale,
+/// the other way round where prices grow downward, so a name stays on the outside of its pivot.
+fn pivot_label(at: Pos2, text: String, look: LabelLook, high: bool, inverted: bool) -> PivotLabel {
     PivotLabel {
         at,
         text,
         look,
         place: LabelPlace::Beside,
-        push: vec2(0.0, if high { -1.0 } else { 1.0 }),
+        push: vec2(0.0, if high != inverted { -1.0 } else { 1.0 }),
         edge: vec2(0.0, 0.0),
         on_select: false,
     }
@@ -191,6 +195,7 @@ fn elliott_wave(
     points: &[Anchor],
     style: &DrawingStyle,
     anchors: &[Pos2],
+    inverted: bool,
 ) -> Option<Screen> {
     if anchors.len() != kind.points() || points.len() != kind.points() {
         return None;
@@ -206,6 +211,7 @@ fn elliott_wave(
                     name,
                     LabelLook::Plain,
                     pattern::is_high(points, index),
+                    inverted,
                 ));
             }
         }
@@ -224,10 +230,16 @@ fn cycle_shape(
     proj: &Projection,
     anchors: &[Pos2],
 ) -> Option<Screen> {
-    let (pa, pb) = (anchors[0], anchors[1]);
+    let pa = anchors[0];
+    // A time cycle stands on one baseline, at its first anchor's price, whatever price its
+    // second anchor was left at (a drawing from before that was fixed may have one).
+    let pb = match kind {
+        CycleKind::TimeCycles => pos2(anchors[1].x, pa.y),
+        _ => anchors[1],
+    };
     let plot = proj.plot;
     let mut screen = Screen::empty();
-    screen.handles = vertex_handles(anchors);
+    screen.handles = vertex_handles(&[pa, pb]);
 
     // The cycle is counted in bars: the distance between the anchors in the bar index, which the
     // screen's x is linear in, so a period in bars is a constant width in pixels.
@@ -263,9 +275,8 @@ fn cycle_shape(
         }
         CycleKind::TimeCycles => {
             if let Some(period) = period.filter(|_| span >= MIN_ARC_WIDTH) {
-                // Over the baseline at the first anchor's price, or under it when the second
-                // anchor is below the first.
-                let up = pb.y <= pa.y;
+                // Always over the baseline, at the first anchor's price, as TradingView draws
+                // them upright or inverted.
                 let reach = period.abs();
                 if let Some(found) =
                     pattern::cycle::positions(first, period, lo - reach, hi + reach)
@@ -277,7 +288,7 @@ fn cycle_shape(
                             (left + right) / 2.0,
                             pa.y,
                             (right - left).abs() / 2.0,
-                            up,
+                            true,
                             plot.left() - 1.0,
                             plot.right() + 1.0,
                         );

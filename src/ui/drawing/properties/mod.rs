@@ -325,7 +325,7 @@ impl DrawingProperties {
             self.width = self.sheet_width(ui);
             ui.set_width(self.width);
             ui.spacing_mut().item_spacing.y = 0.0;
-            outcome = self.body(ui, templates);
+            outcome = kit::sheet::per_window(ui, |ui| self.body(ui, templates));
         });
         if matches!(outcome, Outcome::Open) && !calendar_open {
             if ctx.input(|input| input.key_pressed(Key::Escape)) {

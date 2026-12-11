@@ -439,14 +439,14 @@ fn permission_row(
                     response.on_hover_text(tr!("Can change DegenView"));
                 }
                 ui.label(kit::text(
-                    permission.title(),
+                    permission.local_title(),
                     12.5,
                     kit::MEDIUM,
                     theme::text_primary(),
                 ))
                 .on_hover_text(permission.id());
             });
-            caption(ui, permission.detail());
+            caption(ui, permission.local_detail());
             if held_back {
                 ui.label(kit::text(
                     tr!("Held back: the maximum does not allow this"),

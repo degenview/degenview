@@ -9,6 +9,7 @@ use super::super::capture::{ChartCapture, Logo};
 use crate::model::chart::snapshot::composition::{
     HEADER_GAP_SHARE, HEADER_LOGO_SHARE, HEADER_PAD_SHARE,
 };
+use crate::model::labels;
 use crate::ui::chart::canvas::{CanvasStyle, Fill, Restyle};
 use crate::ui::kit::{self, BOLD, MEDIUM, SEMIBOLD};
 use eframe::egui::{
@@ -178,10 +179,13 @@ pub fn paint_header(
         painter,
         &format!(
             "{} · {}",
-            chart
-                .source()
-                .chart_feed_label(chart.timeframe(), chart.session())
-                .to_uppercase(),
+            labels::chart_feed(
+                chart.source(),
+                chart.symbol(),
+                chart.timeframe(),
+                chart.session()
+            )
+            .to_uppercase(),
             chart.timeframe().label()
         ),
         (height * SUBLINE_SHARE).max(9.0),

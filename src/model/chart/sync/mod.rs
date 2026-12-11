@@ -32,7 +32,7 @@
 
 use crate::model::chart::viewport::{BarAxis, BarWidths, HorizontalViewport};
 use degenview_market_core::market::bucket::{Calendar, Grid};
-use degenview_market_core::market::session::{self, forex};
+use degenview_market_core::market::session::forex;
 use degenview_market_core::{Kline, Timeframe};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -389,7 +389,7 @@ impl<'a> TimeAxis<'a> {
         let mut day = open.saturating_add(STAMP_TO_DATE_MS).div_euclid(DAY_MS);
         match self.calendar.map(|calendar| calendar.grid) {
             Some(grid) if grid.is_us_session() => {
-                while !session::is_trading_day(day) {
+                while !grid.exchanges().is_trading_day(day) {
                     day += 1;
                 }
             }

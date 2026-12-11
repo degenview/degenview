@@ -148,11 +148,21 @@ most of its drawings were made on.
 
 - **Symbols** (`service::tradingview::matcher`): the same market on its own exchange, else the same
   base **and quote** on another (badge "Other exchange"). Only an exact name matches. Binance's, Bybit's and
-  Bitget's perpetuals (`BINANCE:BTCUSDT.P`, `BYBIT:BTCUSDT.P`, `BITGET:BTCUSDT.P`) match as themselves and nothing stands in for one; other
+  Bitget's perpetuals (`BINANCE:BTCUSDT.P`, `BYBIT:BTCUSDT.P`, `BYBIT:BTCUSD.P`, `BITGET:BTCUSDT.P`) match as themselves and nothing stands in for one;
+  TradingView's `CRYPTOCAP:TOTAL`, `TOTAL2`, `TOTAL3`, `BTC.D`, `ETH.D` and `USDT.D` are found as the same names
+  of the `CRYPTOCAP` source (`symbol::native_name`; another of its tickers, `CRYPTOCAP:USDC.D`, is not
+  found) but offered as a **substitute**, badge "Not the same figure" (`Match::Substitute`,
+  `symbol::is_the_same_market`), with a note that says so once: ours count the same 125 coins from other
+  data (today's figures agree within a tenth of a percent) and scale the past by today's share, so an
+  older level can differ by a few percent and a drawing's levels can land a little off; other
   derivatives and formulas are never mapped. An exchange that does not answer is not replaced by another: the symbol
   stays unmatched, with Search Again. A match the search made can be changed or skipped, one the
   user made changed or reset (`ui::kit::matching` draws these rows and the CoinMarketCap import's).
   Nothing is dropped for being unreadable: every stored chart keeps its grid place.
+  TradingView writes a pair joined (`BTCTRY`), so each venue's grammar says what it prices in beyond
+  the shared quotes (`SymbolGrammar::extra_quotes`); check it against the venue's listing when a
+  pair is not found. A quote that would misread other pairs is named by whole pair instead
+  (Kraken's `AUSD`, `RLUSD`).
   A US stock (`NASDAQ:AAPL`, `NYSE:BRK.B`) goes to Alpaca first; when Alpaca has no key, or does not
   list the ticker, the same ticker is asked of Yahoo Finance (badge "Other provider"; a share class is
   written with a hyphen there, `BRK.B` is `BRK-B`: `symbol::keyless_stock_name`). Alpaca not
@@ -235,9 +245,8 @@ those it limits to other intervals than the chart's.
 
 ## Not built
 
-- Stocks on non-US exchanges (`XETR:SAP`, `LSE:VOD`) are not matched to Yahoo's suffixed tickers
-  (`SAP.DE`, `VOD.L`): the Yahoo venue keeps only US stocks and ETFs (`wire::is_us_stock`; other
-  currencies and trading grids are dropped), so such a ticker would never be listed.
+- Shares and ETFs on non-US exchanges other than Toronto's are not matched by this importer to
+  Yahoo's suffixed tickers (`SAP.DE`, `VOD.L`; `TSX:RY` and `TSXV:` tickers are): the importer does not resolve those exchange prefixes to Yahoo ticker suffixes, so such a ticker would never be listed.
 
 ## Layering
 

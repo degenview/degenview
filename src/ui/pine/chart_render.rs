@@ -117,6 +117,10 @@ pub struct PineLayer<'a> {
     /// The y of a price of the chart: what hangs off a candle (the high and low a label or marker
     /// sits against) and what a strategy traded at. It differs from `y_for` only on `scale.none`.
     pub price_y: &'a dyn Fn(f64) -> f32,
+    /// Whether prices grow downward. What hangs off a bar keeps its side of the price, so it
+    /// swaps its side of the screen: `location.abovebar` stands past the high, which is now
+    /// lower down. Shapes and labels are not turned over; they point as they always do.
+    pub inverted: bool,
 }
 
 /// `barcolor()` for visible candle `index` of `count` (the last of them `tail` bars before the
@@ -279,13 +283,22 @@ impl PineLayer<'_> {
         (self.price_y)(price)
     }
 
-    /// `gap` points under `candle`'s low, or over its high: where what hangs off a bar sits.
+    /// `gap` points past `candle`'s low, or past its high: where what hangs off a bar sits. Past
+    /// is under on an upright scale and over on an inverted one.
     fn off_candle(&self, candle: &Kline, below: bool, gap: f32) -> f32 {
-        if below {
-            self.y_of_price(candle.low) + gap
+        let (price, outward) = if below {
+            (candle.low, gap)
         } else {
-            self.y_of_price(candle.high) - gap
-        }
+            (candle.high, -gap)
+        };
+        self.y_of_price(price) + if self.inverted { -outward } else { outward }
+    }
+
+    /// Whether `location`'s text goes under its shape on the screen: under it on an upright
+    /// scale where the marker stands below its bar, and the other way up on an inverted one,
+    /// where past the bar is the other way. A pane's edges are of the screen either way.
+    fn text_under(&self, location: MarkerLocation) -> bool {
+        location.text_below() != (self.inverted && location.hangs_off_bar())
     }
 
     fn point_bar(&self, bar: i64, price: f64) -> Pos2 {
@@ -333,18 +346,34 @@ impl PineLayer<'_> {
     /// `including_candles` is false: it recolours the real candles, so it has to be drawn after them.
     pub fn draw_visuals(&self, painter: &Painter, including_candles: bool) {
         self.draw_fills(painter);
-        self.draw_boxes(painter);
+        self.draw_boxes(painter, true);
         if including_candles {
             self.draw_candles(painter);
         }
         self.draw_plots(painter);
         self.draw_linefills(painter);
-        self.draw_polylines(painter);
+        self.draw_polylines(painter, true);
         self.draw_lines(painter);
         self.draw_horizontal_lines(painter);
         self.draw_markers(painter);
         self.draw_arrows(painter);
         self.draw_labels(painter);
+    }
+
+    /// What of the script's visuals a pointer can take hold of: its plots, lines and marks.
+    /// Backgrounds, fills and tables are left out; the strategy's trades are
+    /// [`Self::draw_trades_in_front`], which has its own place in the paint order.
+    pub fn draw_targets(&self, painter: &Painter) {
+        let painter = painter.with_clip_rect(self.plot);
+        self.draw_boxes(&painter, false);
+        self.draw_candles(&painter);
+        self.draw_plots(&painter);
+        self.draw_polylines(&painter, false);
+        self.draw_lines(&painter);
+        self.draw_horizontal_lines(&painter);
+        self.draw_markers(&painter);
+        self.draw_arrows(&painter);
+        self.draw_labels(&painter);
     }
 
     // MARK: Background
@@ -851,14 +880,14 @@ impl PineLayer<'_> {
 
     // MARK: Drawings
 
-    pub fn draw_boxes(&self, painter: &Painter) {
+    pub fn draw_boxes(&self, painter: &Painter, filled: bool) {
         for item in self.pine.boxes.iter().filter(|b| b.is_complete()) {
             let anchored = Rect::from_two_pos(
                 self.point_bar(item.left, item.top),
                 self.point_bar(item.right, item.bottom),
             );
             let rect = extended_box(anchored, item.extend, self.plot, item.border_width as f32);
-            if let Some(fill) = item.background_color {
+            if filled && let Some(fill) = item.background_color {
                 painter.rect_filled(rect, 0.0, rgba(fill));
             }
             if let Some(border) = item.border_color
@@ -931,7 +960,7 @@ impl PineLayer<'_> {
 
     /// Segments (or a spline) through each polyline's points: filled when closed with a fill
     /// colour, stroked in its line colour.
-    pub fn draw_polylines(&self, painter: &Painter) {
+    pub fn draw_polylines(&self, painter: &Painter, filled: bool) {
         for polyline in self.pine.polylines.iter().filter(|p| p.points.len() > 1) {
             let locations: Vec<Pos2> = polyline
                 .points
@@ -939,7 +968,8 @@ impl PineLayer<'_> {
                 .map(|point| self.point_bar(point.index, point.price))
                 .collect();
             let mut path = polyline_points(&locations, polyline.curved, polyline.closed);
-            if polyline.closed
+            if filled
+                && polyline.closed
                 && let Some(fill) = polyline.fill_color
             {
                 let mut mesh = Mesh::default();
@@ -1130,7 +1160,7 @@ impl PineLayer<'_> {
                     continue;
                 }
                 let text = self.visible(&marker.texts, i).and_then(Option::as_deref);
-                let below = marker.location.text_below();
+                let below = self.text_under(marker.location);
                 // How far the marker stands from its bar (a shape's centre, a glyph's capital)
                 // and how far the centre of the text's first line does.
                 let slot = self.slot_width;
@@ -1857,6 +1887,7 @@ mod tests {
             width_for: &|_| 20.0,
             y_for: y,
             price_y: y,
+            inverted: false,
         }
     }
 
@@ -1874,6 +1905,32 @@ mod tests {
             bar_count: 5,
             ..VisualOutput::default()
         }
+    }
+
+    #[test]
+    fn what_hangs_off_a_bar_keeps_its_side_of_the_price_when_the_scale_is_inverted() {
+        let output = empty();
+        let candles = candles(1);
+        let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
+        let mut layer = layer(&output, &candles, &x, &y);
+        let (high, low) = (y(candles[0].high), y(candles[0].low));
+        // Upright, `belowbar` is under the low on the screen and `abovebar` over the high.
+        assert_eq!(
+            layer.off_candle(&candles[0], true, 6.0),
+            y(candles[0].low) + 6.0
+        );
+        assert_eq!(layer.off_candle(&candles[0], false, 6.0), high - 6.0);
+        assert!(layer.text_under(MarkerLocation::BelowBar));
+        assert!(!layer.text_under(MarkerLocation::AboveBar));
+        // The scale growing downward moves each to the other side of the screen, still past the
+        // same price; the edges of the pane stay where they are.
+        layer.inverted = true;
+        assert_eq!(layer.off_candle(&candles[0], true, 6.0), low - 6.0);
+        assert_eq!(layer.off_candle(&candles[0], false, 6.0), high + 6.0);
+        assert!(!layer.text_under(MarkerLocation::BelowBar));
+        assert!(layer.text_under(MarkerLocation::AboveBar));
+        assert!(layer.text_under(MarkerLocation::Top));
+        assert!(!layer.text_under(MarkerLocation::Bottom));
     }
 
     #[test]
@@ -2043,7 +2100,7 @@ mod tests {
             "the line and its heads"
         );
         assert!(
-            shapes_drawn(|painter| layer.draw_boxes(painter)) >= 3,
+            shapes_drawn(|painter| layer.draw_boxes(painter, true)) >= 3,
             "fill, dashed border, text"
         );
         assert!(
@@ -2191,7 +2248,7 @@ mod tests {
                 force_overlay: false,
             });
             let layer = layer(&output, &candles, &x, &y);
-            let shapes = shapes_of(|painter| layer.draw_boxes(painter));
+            let shapes = shapes_of(|painter| layer.draw_boxes(painter, true));
             let fill = shapes
                 .iter()
                 .find_map(|shape| match shape {
@@ -2253,7 +2310,7 @@ mod tests {
         let layer = layer(&output, &candles, &x, &y);
         let ctx = egui::Context::default();
         let mut run = ctx.run_ui(egui::RawInput::default(), |ui| {
-            layer.draw_boxes(ui.painter())
+            layer.draw_boxes(ui.painter(), true)
         });
         run.textures_delta.clear();
         let text = run

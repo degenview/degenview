@@ -14,6 +14,7 @@ use crate::model::broker::chart::Unavailable as LiveUnavailable;
 use crate::model::chart::canvas::{ChartCanvas, StatusItem};
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::chart::session_choice;
+use crate::model::labels;
 use crate::model::paper::{PaperOrderSide, PaperOrderType};
 use crate::model::pine::instance::VisualOrder;
 use crate::model::{BuiltIn, EMA_PERIODS, IndicatorKey};
@@ -55,7 +56,10 @@ pub enum Target {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChartContext {
     pub chart_id: u64,
+    /// The market the chart shows, as its provider spells it.
     pub symbol: String,
+    /// The name the chart shows for that market: what a row says.
+    pub title: String,
     pub source: DataSource,
     /// The time under the click, when it was over the time scale or the plot.
     pub time_ms: Option<i64>,
@@ -186,6 +190,7 @@ pub struct Facts {
     pub stats_open: bool,
     /// The chart's price-scale mode, which the price-axis menu marks.
     pub scale_mode: PriceScaleMode,
+    pub scale_inverted: bool,
     /// The hours the chart shows.
     pub session: SessionMode,
     /// The hours its market offers at its timeframe, empty where there is no choice.
@@ -230,6 +235,7 @@ impl Default for Facts {
             tree_open: false,
             stats_open: false,
             scale_mode: PriceScaleMode::Regular,
+            scale_inverted: false,
             session: SessionMode::Regular,
             sessions: &[],
             own_sessions: &[],
@@ -253,6 +259,7 @@ impl Default for Facts {
 pub enum Hint {
     Paste,
     ResetView,
+    InvertScale,
 }
 
 /// What choosing an entry asks the workspace to do.
@@ -280,6 +287,8 @@ pub enum Command {
     OpenSettings,
     ResetPriceScale,
     SetScaleMode(PriceScaleMode),
+    /// Turn the price scale over (prices grow downward), or back.
+    ToggleInvertedScale,
     SetSession(SessionMode),
     ToggleBarCountdown,
     /// Show the stock's financials window.
@@ -777,7 +786,7 @@ fn live_label(
 /// from here.
 fn live_items(context: &ChartContext, facts: &Facts, live: &LiveFacts) -> Vec<Item> {
     use degenview_brokers::{Side, validate::snap_to_increment};
-    let symbol = &context.symbol;
+    let symbol = &context.title;
     let shown = |price: f64| facts.price_format.format(price);
     let clicked = context.price();
     let snapped = clicked
@@ -823,7 +832,7 @@ fn background(context: &ChartContext, facts: &Facts) -> Vec<Entry> {
     let price = context.price();
     let format = facts.price_format;
     let shown = |price: f64| format.format(price);
-    let symbol = &context.symbol;
+    let symbol = &context.title;
 
     let copy = Item::new(
         Command::CopyPrice,
@@ -852,6 +861,10 @@ fn background(context: &ChartContext, facts: &Facts) -> Vec<Entry> {
         trading.push(
             Item::new(Command::AddAlert, label)
                 .disabled_unless(price.is_some(), no_price())
+                .disabled_unless(
+                    price.is_none_or(|p| p > 0.0),
+                    labels::alert_level_above_zero(),
+                )
                 .disabled_unless(!facts.replay, in_replay()),
         );
     }
@@ -1037,6 +1050,11 @@ fn price_axis(facts: &Facts) -> Vec<Entry> {
                     .checked(facts.scale_mode == mode)
             })
             .collect(),
+        vec![
+            Item::new(Command::ToggleInvertedScale, tr!("Invert scale"))
+                .hint(Hint::InvertScale)
+                .checked(facts.scale_inverted),
+        ],
         vec![
             Item::new(Command::ToggleBarCountdown, tr!("Countdown to bar close"))
                 .checked(facts.bar_countdown)

@@ -35,6 +35,7 @@ pub fn ticker_icon(ui: &Ui, rect: Rect, market: &str, label: &str, source: DataS
         | DataSource::Kraken
         | DataSource::Bybit
         | DataSource::Bitget
+        | DataSource::KuCoin
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Bitvavo
@@ -94,7 +95,8 @@ pub fn chart_icon_with_label(
 /// The shared icon cache's logo for `market` on `source`, clipped to a circle in `rect` and
 /// multiplied by `tint` (white leaves it as it is); for a currency pair, a metal or an index, its
 /// emblem. Returns whether it was drawn: while the cache
-/// has none it asks for one and returns false, so the caller draws its stand-in. `base` is the
+/// has none it asks for one and returns false, so the caller draws its stand-in, as it does for
+/// artwork a circle cannot hold ([`fits_a_circle`]). `base` is the
 /// asset the artwork is shared by when the caller knows it (a portfolio asset's ticker, while
 /// `market` is a CoinGecko id or a DEX pair); without it the cache reads it off `market`.
 pub fn cached_logo(
@@ -110,6 +112,10 @@ pub fn cached_logo(
         return true;
     }
     if let Some(url) = icon::get_url(source, market) {
+        // Not drawn: the caller's stand-in says more than a squashed wordmark.
+        if !holds(ui.ctx(), url.clone().into(), rect.size()) {
+            return false;
+        }
         round_image(ui, rect, url, tint);
         return true;
     }
@@ -118,6 +124,21 @@ pub fn cached_logo(
         None => icon::request(source, market),
     }
     false
+}
+
+/// Whether artwork of `size` can stand in a market's circle. A company's wordmark, many times
+/// wider than it is high (`BBD-B.TO`'s is 128 by 17), is squashed into stripes there.
+pub fn fits_a_circle(size: Vec2) -> bool {
+    size.x <= size.y * 3.0
+}
+
+/// [`fits_a_circle`] of the picture at `source`; true while it has not loaded.
+fn holds(ctx: &egui::Context, source: egui::ImageSource<'_>, shown: Vec2) -> bool {
+    egui::Image::new(source)
+        .load_for_size(ctx, shown)
+        .ok()
+        .and_then(|texture| texture.size())
+        .is_none_or(fits_a_circle)
 }
 
 /// An image clipped to the circle `rect` is the bounds of, multiplied by `tint`.
@@ -180,7 +201,32 @@ pub fn source_badge(ui: &Ui, icon: Rect, source: DataSource) {
     let side = (icon.width() * 0.55).round();
     let center = icon.right_bottom() - Vec2::splat(side * 0.5) + Vec2::splat(side * 0.3);
     let rect = Rect::from_center_size(center, Vec2::splat(side));
-    ui.painter()
-        .rect_filled(rect.expand(1.0), side * 0.3, window());
+    ui.painter().add(source_logo::ring(source, rect, window()));
     source_logo::paint(ui, source, rect);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_wordmark_is_left_to_the_stand_in() {
+        let ctx = egui::Context::default();
+        // The sizes of real artwork: a coin or a square mark, a banner twice as wide as high,
+        // and the wordmarks of Bombardier and RioCan.
+        for (size, drawn) in [
+            ([100, 100], true),
+            ([200, 100], true),
+            ([128, 17], false),
+            ([128, 12], false),
+        ] {
+            let texture = ctx.load_texture(
+                format!("logo-{size:?}"),
+                egui::ColorImage::filled(size, Color32::BLACK),
+                egui::TextureOptions::default(),
+            );
+            let source = egui::ImageSource::Texture((&texture).into());
+            assert_eq!(holds(&ctx, source, Vec2::splat(24.0)), drawn, "{size:?}");
+        }
+    }
 }
