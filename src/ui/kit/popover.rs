@@ -1,8 +1,12 @@
 //! A macOS-style popover: a rounded panel with a pointed edge aimed at the control that opened
 //! it. It sits below its anchor (above, when there is no room), keeps inside the window and
-//! dismisses on Esc or a press anywhere outside it.
+//! dismisses on Esc or a press anywhere outside it. One too tall for either side leaves its anchor
+//! for the top of the window and drops the point, and stays there while open, so a page or a switch
+//! that changes its height does not move it from under the pointer. It never covers the window's
+//! tab strip, which holds the window buttons.
 
 use crate::ui::kit;
+use crate::ui::window::tab_bar;
 use eframe::egui::{
     self, Align2, Area, Color32, Context, Frame, Id, Margin, Order, Pos2, Rect, Shadow, Shape,
     Stroke, Ui, pos2, vec2,
@@ -15,15 +19,34 @@ const ARROW_HEIGHT: f32 = 9.0;
 const GAP: f32 = 2.0;
 /// What the panel keeps clear of the window's edge.
 const EDGE: f32 = 8.0;
+/// What it keeps clear at the top: the tab strip, which is the title bar, and the same margin.
+const TOP: f32 = tab_bar::HEIGHT + EDGE;
 /// How near the arrow may come to the panel's rounded corner.
 const CORNER_CLEARANCE: f32 = 22.0;
 const RADIUS: f32 = 12.0;
 
-/// Which side of the anchor the panel sits on.
+/// The tallest a popover can be in a window this tall, pointed edge not counted.
+pub fn max_height(window_height: f32) -> f32 {
+    window_height - TOP - EDGE
+}
+
+/// Where the panel sits against its anchor.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Side {
     Below,
     Above,
+    /// Fits neither side: over its anchor, its top under the tab strip.
+    Window,
+}
+
+impl Side {
+    /// How much of the panel's height the pointed edge takes; none where it left its anchor.
+    fn arrow_height(self) -> f32 {
+        match self {
+            Self::Below | Self::Above => ARROW_HEIGHT,
+            Self::Window => 0.0,
+        }
+    }
 }
 
 /// Where the panel sits along its anchor.
@@ -92,14 +115,16 @@ pub fn show_placed(
     // own.
     let nested_open = egui::Popup::is_any_open(ctx);
     let rect = panel(ctx, id, anchor, placement, width, padding, true, body);
+    // A press was aimed at the panel as it was on screen, which what it pressed may have reshaped
+    // already.
+    let seen = seen_before(ctx, id, frame, rect);
 
     let pressed_outside = !nested_open
         && ctx.input(|input| {
             input.pointer.any_pressed()
-                && input
-                    .pointer
-                    .interact_pos()
-                    .is_some_and(|pos| !rect.contains(pos) && !anchor.contains(pos))
+                && input.pointer.interact_pos().is_some_and(|pos| {
+                    !rect.contains(pos) && !seen.contains(pos) && !anchor.contains(pos)
+                })
         });
     let escaped = !nested_open
         && if consume_escape {
@@ -108,6 +133,27 @@ pub fn show_placed(
             ctx.input(|input| input.key_pressed(egui::Key::Escape))
         };
     pressed_outside || escaped
+}
+
+/// Records where the panel is in this frame and returns where it was in the one before, or nowhere
+/// when it was not up then.
+fn seen_before(ctx: &Context, id: Id, frame: u64, rect: Rect) -> Rect {
+    let key = id.with("seen");
+    ctx.data_mut(|data| {
+        let (at, now, before) =
+            data.get_temp::<(u64, Rect, Rect)>(key)
+                .unwrap_or((0, Rect::NOTHING, Rect::NOTHING));
+        // A frame drawn in two passes keeps what the frame before it showed.
+        let seen = if at == frame {
+            before
+        } else if at + 1 == frame {
+            now
+        } else {
+            Rect::NOTHING
+        };
+        data.insert_temp(key, (frame, rect, seen));
+        seen
+    })
 }
 
 /// The same panel as something to read while the pointer rests on `anchor`: it takes no pointer
@@ -146,14 +192,36 @@ fn panel(
     body: impl FnOnce(&mut Ui),
 ) -> Rect {
     let window = ctx.content_rect();
-    let last_height = ctx
-        .data(|data| data.get_temp::<f32>(id.with("height")))
-        .unwrap_or(320.0);
-    let side = side_for(window, anchor, last_height + ARROW_HEIGHT + GAP);
+    let frame = ctx.cumulative_frame_nr();
+    // Only what this opening measured and decided counts, not what an earlier one left behind.
+    let recent = |at: u64| frame <= at + 1;
+    let (height_key, left_key) = (id.with("height"), id.with("left-anchor"));
+    let (measured, had_left) = ctx.data(|data| {
+        (
+            data.get_temp::<(u64, f32)>(height_key)
+                .filter(|(at, _)| recent(*at))
+                .map(|(_, height)| height),
+            data.get_temp::<u64>(left_key).is_some_and(recent),
+        )
+    });
+    let side = if had_left {
+        Side::Window
+    } else {
+        side_for(
+            window,
+            anchor,
+            measured.unwrap_or(320.0) + ARROW_HEIGHT + GAP,
+        )
+    };
+    if side == Side::Window && measured.is_some() {
+        ctx.data_mut(|data| data.insert_temp(left_key, frame));
+    }
+    let arrow = side.arrow_height();
     let left = panel_left(window, anchor, width, placement);
     let (pivot, y) = match side {
         Side::Below => (Align2::LEFT_TOP, anchor.bottom() + GAP),
         Side::Above => (Align2::LEFT_BOTTOM, anchor.top() - GAP),
+        Side::Window => (Align2::LEFT_TOP, window.top() + TOP),
     };
     let arrow_x = anchor
         .center()
@@ -173,7 +241,7 @@ fn panel(
             ui.set_width(width);
             ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
             if side == Side::Below {
-                ui.add_space(ARROW_HEIGHT);
+                ui.add_space(arrow);
             }
             let panel = Frame::new()
                 .fill(fill)
@@ -191,27 +259,28 @@ fn panel(
                     body(ui);
                 });
             if side == Side::Above {
-                ui.add_space(ARROW_HEIGHT);
+                ui.add_space(arrow);
             }
             paint_arrow(ui, panel.response.rect, side, arrow_x, fill, border);
         });
 
     let rect = output.response.rect;
     ctx.data_mut(|data| {
-        data.insert_temp(id.with("height"), rect.height() - ARROW_HEIGHT);
+        data.insert_temp(height_key, (frame, rect.height() - arrow));
     });
     rect
 }
 
-/// Below the anchor when the panel fits there, else above it — whichever has more room if it
-/// fits neither.
+/// Below the anchor when the panel fits there, else above it, else off the anchor.
 fn side_for(window: Rect, anchor: Rect, needed: f32) -> Side {
     let below = window.bottom() - EDGE - anchor.bottom();
-    let above = anchor.top() - (window.top() + EDGE);
-    if below >= needed || below >= above {
+    let above = anchor.top() - (window.top() + TOP);
+    if below >= needed {
         Side::Below
-    } else {
+    } else if above >= needed {
         Side::Above
+    } else {
+        Side::Window
     }
 }
 
@@ -231,6 +300,7 @@ fn paint_arrow(ui: &Ui, panel: Rect, side: Side, x: f32, fill: Color32, border: 
     let (base_y, tip_y) = match side {
         Side::Below => (panel.top(), panel.top() - ARROW_HEIGHT),
         Side::Above => (panel.bottom(), panel.bottom() + ARROW_HEIGHT),
+        Side::Window => return,
     };
     let half = ARROW_WIDTH / 2.0;
     let left: Pos2 = pos2(x - half, base_y);
@@ -285,8 +355,9 @@ mod tests {
         let low = Rect::from_min_size(pos2(400.0, 640.0), vec2(80.0, 20.0));
         assert_eq!(side_for(window(), high, 400.0), Side::Below);
         assert_eq!(side_for(window(), low, 400.0), Side::Above);
-        // Too tall for either side: the roomier one wins.
-        assert_eq!(side_for(window(), high, 900.0), Side::Below);
+        // Too tall for either side.
+        assert_eq!(side_for(window(), high, 900.0), Side::Window);
+        assert_eq!(side_for(window(), low, 900.0), Side::Window);
     }
 
     #[test]

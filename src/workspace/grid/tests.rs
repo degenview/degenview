@@ -301,6 +301,7 @@ fn a_duplicate_has_the_drawings_scripts_and_scale_of_its_chart() {
     let chart = &mut rig.workspace.charts[0];
     *chart.drawings.shown_mut() = vec![rectangle(1, 0)];
     chart.scale_mode = PriceScaleMode::Percent;
+    chart.scale_inverted = true;
     chart
         .chart
         .add_pine_instance(None, "script", "//@version=6\nindicator(\"x\")");
@@ -317,6 +318,24 @@ fn a_duplicate_has_the_drawings_scripts_and_scale_of_its_chart() {
     assert_eq!(copy.drawings, kept.drawings);
     assert_eq!(copy.pine_instances, kept.pine_instances);
     assert_eq!(copy.scale_mode, kept.scale_mode);
+    assert!(copy.scale_inverted);
+}
+
+#[test]
+fn inverting_the_scale_is_one_charts_own_and_leaves_its_mode_alone() {
+    let mut rig = Rig::new(&["BTCUSDT", "ETHUSDT"]);
+    rig.workspace.charts[0].scale_mode = PriceScaleMode::Logarithmic;
+    let id = rig.ids[0];
+    rig.workspace.set_scale_inverted(id, true);
+    assert!(rig.workspace.charts[0].scale_inverted);
+    assert!(!rig.workspace.charts[1].scale_inverted);
+    assert_eq!(
+        rig.workspace.charts[0].scale_mode,
+        PriceScaleMode::Logarithmic
+    );
+    assert!(rig.workspace.charts[0].persisted().scale_inverted);
+    rig.workspace.set_scale_inverted(id, false);
+    assert!(!rig.workspace.charts[0].persisted().scale_inverted);
 }
 
 #[test]

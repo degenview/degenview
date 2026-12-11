@@ -229,11 +229,13 @@ pub(super) const ALERT_PAGE: usize = 200;
 /// No further alert is accepted from a client beyond this many in total.
 pub const MAX_ALERTS: usize = 500;
 
-/// A number as a plain decimal (`70000`, `0.00000278`, `2.5`): rounded to 12 significant digits,
-/// which drops float noise (`110.00000000000001`) but not any digit a quote carries, and never
-/// written in exponent form.
+/// A number as a plain decimal (`70000`, `0.00000278`, `2.5`): rounded to 15 significant digits,
+/// the most an `f64` holds exactly in decimal, which drops float noise (`110.00000000000001`,
+/// `0.1 + 0.2`) but not any digit a quote carries (a market cap such as `TOTAL` has 15:
+/// `1725565071861.83`), and never written in exponent form. The one rule of every number the MCP
+/// tells a client or a person in a confirmation.
 pub(super) fn decimal(value: f64) -> String {
-    let rounded = format!("{value:.11e}").parse::<f64>().unwrap_or(value);
+    let rounded = format!("{value:.14e}").parse::<f64>().unwrap_or(value);
     format!("{rounded}")
 }
 

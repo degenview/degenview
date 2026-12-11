@@ -112,6 +112,30 @@ fn a_pivots_name_goes_above_a_high_and_below_a_low() {
 }
 
 #[test]
+fn a_pivots_name_stays_outside_its_pivot_when_prices_grow_downward() {
+    let inverted = PriceScale {
+        inverted: true,
+        ..PriceScale::linear(80.0, 120.0, 0.0, 400.0)
+    };
+    let data = bars(&[100.0; 12]);
+    let screen_of = |tool: Tool, anchors: &[Anchor]| {
+        let drawing = Drawing::build(tool, 1, anchors, tool.default_style()).expect("built");
+        shape::build(&drawing, &projection(&data, &inverted)).expect("projected")
+    };
+    // X low, A high, B low, C high, D low: the names that went under a low now go over it.
+    let xabcd = screen_of(Tool::XabcdPattern, &gartley());
+    let pushes: Vec<f32> = xabcd.labels[4..].iter().map(|label| label.push.y).collect();
+    assert_eq!(pushes, [-1.0, 1.0, -1.0, 1.0, -1.0]);
+    // An Elliott wave's numbers are pivot names too.
+    let wave = screen_of(Tool::ElliottImpulse, &wave_prices(6));
+    let upright = built(Tool::ElliottImpulse, &wave_prices(6));
+    assert_eq!(wave.labels.len(), upright.labels.len());
+    for (turned, normal) in wave.labels.iter().zip(&upright.labels) {
+        assert_eq!(turned.push.y, -normal.push.y, "{}", normal.text);
+    }
+}
+
+#[test]
 fn the_ratios_are_the_same_on_a_logarithmic_scale() {
     let linear = built(Tool::XabcdPattern, &gartley());
     let logarithmic = built_on(
@@ -488,7 +512,7 @@ fn cycles_need_two_different_times() {
 #[test]
 fn time_cycles_are_half_circles_over_each_stretch_of_the_period() {
     // Bars 1 and 3 at 100 and 105: arcs 200 px wide on the baseline at the first price (y = 200),
-    // bulging up because the second anchor is higher.
+    // bulging up.
     let screen = built(Tool::TimeCycles, &[at(1, 100.0), at(3, 105.0)]);
     assert_eq!(screen.lines.len(), 5, "starts at bars 1, 3, 5, 7 and 9");
     let first = &screen.lines[0];
@@ -505,10 +529,42 @@ fn time_cycles_are_half_circles_over_each_stretch_of_the_period() {
 }
 
 #[test]
-fn time_cycles_bulge_down_when_the_second_anchor_is_lower() {
-    let screen = built(Tool::TimeCycles, &[at(1, 100.0), at(3, 95.0)]);
+fn time_cycles_always_bulge_up_from_one_baseline() {
+    // As in TradingView, the second anchor is only a time: lower, higher or level, the arcs stand
+    // on the first anchor's price and rise from it.
+    for second in [95.0, 100.0, 105.0] {
+        let screen = built(Tool::TimeCycles, &[at(1, 100.0), at(3, second)]);
+        let first = &screen.lines[0];
+        let crown = first.iter().map(|p| p.y).fold(f32::MAX, f32::min);
+        let foot = first.iter().map(|p| p.y).fold(f32::MIN, f32::max);
+        assert!((crown - 100.0).abs() < 0.25, "{second}: {crown}");
+        assert!((foot - 200.0).abs() < 0.25, "{second}: {foot}");
+        // Both handles are on the baseline.
+        assert!(
+            screen
+                .handles
+                .iter()
+                .all(|spot| (spot.pos.y - 200.0).abs() < 0.01),
+            "{second}"
+        );
+    }
+}
+
+#[test]
+fn a_time_cycle_left_with_a_price_on_its_second_anchor_still_stands_on_its_baseline() {
+    // A drawing saved before the second price was ignored.
+    let mut drawing = Drawing::build(
+        Tool::TimeCycles,
+        1,
+        &[at(1, 100.0), at(3, 100.0)],
+        Tool::TimeCycles.default_style(),
+    )
+    .expect("built");
+    drawing.anchors_mut()[1].price = 95.0;
+    let data = bars(&[100.0; 12]);
+    let screen = shape::build(&drawing, &projection(&data, &scale(false))).expect("projected");
     let trough = screen.lines[0].iter().map(|p| p.y).fold(f32::MIN, f32::max);
-    assert!((trough - 300.0).abs() < 0.25, "{trough}");
+    assert!((trough - 200.0).abs() < 0.25, "{trough}");
 }
 
 #[test]

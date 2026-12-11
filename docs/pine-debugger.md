@@ -23,7 +23,7 @@ an expression. Everything below follows from that.
    statement.
 
 A session runs on a **frozen copy of the preview chart's bars**, as the preview has them at the
-moment it starts (up to 500 candles). Later fetches and ticks do not reach it. Edit the script while
+moment it starts (as many as the preview's history range holds). Later fetches and ticks do not reach it. Edit the script while
 a session exists and the panel says the session is running the old text; Restart runs the new one.
 
 | | macOS | Windows / Linux |

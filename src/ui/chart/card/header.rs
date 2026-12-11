@@ -90,6 +90,7 @@ impl ChartCard {
                     let pinned = self.appearance.price_format();
                     change.text(Some(PriceFormat {
                         decimals: pinned.decimals.or(places),
+                        in_units: source.quoted_in_units(symbol),
                         ..pinned
                     }))
                 })

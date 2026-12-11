@@ -34,10 +34,19 @@ degenview-chart-core = { path = "crates/chart-core", version = "0.0.0" }
 # Custom data sources: what a user's own series is and how it is read (docs/custom-data.md).
 degenview-data-core = { path = "crates/data-core", version = "0.0.0" }
 degenview-data-sqlite = { path = "crates/data-sqlite", version = "0.0.0" }
+# The app's two update unpackers. Each ships on one platform and is tested on all of them, so it is
+# declared twice (target and dev dependency) and versioned here. A release build with an unused
+# dependency fails CI.
+# Windows self-update unpacks the release zip in-process (`update::archive::extract_exe`); macOS uses
+# ditto. Inflate only: no compression, no zopfli.
+zip = { version = "9.2.2", default-features = false, features = ["deflate-flate2"] }
+# Linux self-update unpacks the release tarball in-process (`update::archive::extract_tar_gz_binary`).
+# No xattr support: nothing but the one binary is ever written.
+tar = { version = "0.4.46", default-features = false }
 
 [package]
 name = "degenview"
-version = "0.6.0-rc.47"
+version = "0.6.0-rc.50"
 edition.workspace = true
 rust-version.workspace = true
 description = "A native macOS market dashboard, rewritten in Rust"
@@ -96,7 +105,9 @@ winit = "0.30.13"
 # Reads the name and post tables of installed fonts to list the monospaced families (the same
 # version egui already builds).
 ttf-parser = { version = "0.25", default-features = false, features = ["std"] }
-egui_extras = { version = "0.37.0", features = ["all_loaders"] }
+# Every loader but `http`: remote images go through `service::image::loader`, so that no request
+# is made past the proxy and DNS settings.
+egui_extras = { version = "0.37.0", features = ["file", "image", "svg", "gif", "webp"] }
 # egui_extras builds `image` without JPEG; CoinGecko serves many coin icons as .jpg. PNG is how
 # chart snapshots are saved and uploaded.
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
@@ -145,12 +156,6 @@ http = "1.5.0"
 tokio-util = "0.7.20"
 tower = { version = "0.5.3", features = ["limit"] }
 similar = { version = "3.2.0", default-features = false, features = ["std"] }
-# Windows self-update unpacks the release zip in-process (`update::archive::extract_exe`); macOS uses
-# ditto. Inflate only: no compression, no zopfli.
-zip = { version = "9.2.2", default-features = false, features = ["deflate-flate2"] }
-# Linux self-update unpacks the release tarball in-process (`update::archive::extract_tar_gz_binary`).
-# No xattr support: nothing but the one binary is ever written.
-tar = { version = "0.4.46", default-features = false }
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "logging", "tls12"] }
 rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
 # Already in the tree through rustls: checks that a certificate really names the address it is kept for.
@@ -182,6 +187,7 @@ rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
 # corners (`ui::window_chrome::rounded_corners`). Already in the tree through winit; the core
 # protocol only.
 x11rb = { version = "0.14", default-features = false }
+tar.workspace = true
 
 # `Win32_Media_Audio`: `PlaySoundW` for `service::sound`.
 # `Win32_UI_WindowsAndMessaging`: the wheel's lines setting (`service::system::mouse`).
@@ -189,6 +195,7 @@ x11rb = { version = "0.14", default-features = false }
 # TLS key file (`mcp::transport::tls_protect`). Already in the tree (eframe, mio, tokio); generated bindings,
 # no dependencies of its own.
 [target.'cfg(windows)'.dependencies]
+zip.workspace = true
 windows-sys = { version = "0.61.2", default-features = false, features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_Security_Credentials", "Win32_Security_Cryptography", "Win32_System_Registry", "Win32_System_Time", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(windows)'.build-dependencies]
@@ -260,6 +267,9 @@ lto = "thin"
 strip = true
 
 [dev-dependencies]
+# The update unpackers' tests run on every platform (see `[workspace.dependencies]`).
+tar.workspace = true
+zip.workspace = true
 # The fake ports and venues the app's own tests build the market from (`degenview-market`'s
 # `test-support` feature); no release build has them.
 degenview-market = { workspace = true, features = ["test-support"] }

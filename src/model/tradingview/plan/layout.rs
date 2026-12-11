@@ -154,6 +154,7 @@ pub(super) fn plan(
             source: market.source,
             log_scale: false,
             scale_mode: Some(PriceScaleMode::Regular),
+            scale_inverted: false,
             y_zoom: 1.0,
             indicators: IndicatorConfig::default(),
             appearance,

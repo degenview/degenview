@@ -147,6 +147,7 @@ pub struct Limits {
     pub ast_nodes: usize,
     pub instructions_per_bar: usize,
     pub call_depth: usize,
+    /// The longest one evaluation may take, over all its bars.
     pub deadline_seconds: f64,
 }
 
@@ -160,7 +161,8 @@ impl Default for Limits {
             ast_nodes: 100_000,
             instructions_per_bar: 20_000_000,
             call_depth: 64,
-            deadline_seconds: 10.0,
+            // A history can be 99,000 bars, over which an ordinary script takes a while.
+            deadline_seconds: 40.0,
         }
     }
 }

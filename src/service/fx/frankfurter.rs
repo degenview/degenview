@@ -5,7 +5,7 @@ use serde::Deserialize;
 
 pub(super) const RATES: &str = "https://api.frankfurter.dev/v2/rates";
 /// The currencies asked for, besides the dollar every rate is quoted against.
-pub(super) const QUOTES: &str = "EUR,GBP,JPY,CHF";
+pub(super) const QUOTES: &str = "EUR,GBP,JPY,CHF,CAD";
 
 pub(super) fn parse_frankfurter(body: &str) -> Result<Vec<(Option<String>, String, f64)>, FxError> {
     #[derive(Deserialize)]

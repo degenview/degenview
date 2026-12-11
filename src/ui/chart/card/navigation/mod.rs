@@ -109,6 +109,8 @@ pub(super) struct Navigation<'a> {
     /// The height the price scale spans: the plot's, less the part the header covers.
     pub scale_height: f32,
     pub logarithmic: bool,
+    /// Whether prices grow downward: dragging the chart up then moves toward lower prices.
+    pub inverted: bool,
     /// Whether a drawing gesture owns the drag.
     pub drawing_claims: bool,
     /// A click on the chart answers a script's point.
@@ -342,7 +344,13 @@ impl ChartCard {
         };
         match &mut active.kind {
             Kind::Pan { drag, vertical } => {
-                let dy = if *vertical { dy } else { 0.0 };
+                // Dragged content follows the pointer: on an inverted scale a drag down shows
+                // lower prices, not higher.
+                let dy = match (*vertical, nav.inverted) {
+                    (false, _) => 0.0,
+                    (true, false) => dy,
+                    (true, true) => -dy,
+                };
                 drag.update(
                     &mut self.viewport,
                     (dx, dy),

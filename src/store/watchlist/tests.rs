@@ -475,7 +475,9 @@ fn a_failed_import_changes_nothing_and_a_full_list_keeps_what_fit() {
     let text: String = (0..crate::model::watchlist::MAX_ENTRIES_PER_LIST + 50)
         .map(|index| format!("BINANCE:S{index:04}USDT\n"))
         .collect();
-    let report = store.import_into(favorites, &text).unwrap();
+    let report = store
+        .import_into(favorites, &text, DataSource::Alpaca)
+        .unwrap();
     assert_eq!(report.added, crate::model::watchlist::MAX_ENTRIES_PER_LIST);
     assert!(report.truncated);
     assert!(report.summary().contains("stopped early"));
@@ -484,7 +486,7 @@ fn a_failed_import_changes_nothing_and_a_full_list_keeps_what_fit() {
         Err(WatchlistError::ListFull)
     );
     assert_eq!(
-        store.import_into(77, "BINANCE:BTCUSDT"),
+        store.import_into(77, "BINANCE:BTCUSDT", DataSource::Alpaca),
         Err(WatchlistError::NotFound)
     );
 }
