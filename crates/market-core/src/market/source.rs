@@ -200,10 +200,11 @@ impl DataSource {
         self == Self::Custom
     }
 
-    /// Whether any part of a series may be rewritten at any time, so that an answer replaces what
-    /// is held instead of adding to it: the user's own data.
-    pub fn restates_history(self) -> bool {
-        self == Self::Custom
+    /// Whether any part of the series `symbol` names may be rewritten at any time, so that an
+    /// answer replaces what is held instead of adding to it: the user's own data, and formulas
+    /// made with it.
+    pub fn restates_history(self, symbol: &str) -> bool {
+        self.reads_own_data(symbol)
     }
 
     /// Whether a value of `symbol` stands until the next one, so that a line of it is carried
@@ -215,10 +216,23 @@ impl DataSource {
     /// Whether `symbol` is a series of values (observations, ticks, quotes) rather than of price
     /// candles, or `None` for a custom series this computer does not know.
     pub fn series_of_values(self, symbol: &str) -> Option<bool> {
-        if self != Self::Custom {
+        if self == Self::Custom {
+            return custom::find(symbol).map(|market| market.holds_value);
+        }
+        // A formula is one where every leg is.
+        let legs = self.legs(symbol);
+        if legs.is_empty() {
             return Some(false);
         }
-        custom::find(symbol).map(|market| market.holds_value)
+        let kinds: Vec<_> = legs
+            .iter()
+            .map(|leg| leg.source.series_of_values(&leg.symbol))
+            .collect();
+        if kinds.contains(&Some(false)) {
+            Some(false)
+        } else {
+            kinds.iter().all(Option::is_some).then_some(true)
+        }
     }
 
     /// Whether this source's markets are currency pairs and the metals and index CFDs quoted beside
@@ -485,13 +499,17 @@ impl DataSource {
     /// Whether a strategy may simulate orders on `symbol`. A user's series of figures that are no
     /// price (a sentiment score, a funding rate) can be read by a script and never traded on.
     pub fn simulates_orders(self, symbol: &str) -> bool {
-        self != Self::Custom || custom::find(symbol).is_some_and(|market| market.simulates_orders)
+        self.own_series(symbol)
+            .iter()
+            .all(|own| custom::find(own).is_some_and(|market| market.simulates_orders))
     }
 
     /// Whether a value of `symbol` can have been published after the time it describes, so reading
     /// it any earlier than that would be reading the future.
     pub fn is_point_in_time(self, symbol: &str) -> bool {
-        self == Self::Custom && custom::find(symbol).is_some_and(|market| market.point_in_time)
+        self.own_series(symbol)
+            .iter()
+            .any(|own| custom::find(own).is_some_and(|market| market.point_in_time))
     }
 
     /// The smallest step between two prices of `symbol`, where the market says one; scripts

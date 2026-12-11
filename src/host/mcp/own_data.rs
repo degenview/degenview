@@ -88,7 +88,8 @@ pub fn redact(mut reply: McpReply) -> McpReply {
 /// market can ask for the user's series.
 fn hide_failure(alert: &mut PineAlertInfo, any_own: bool) {
     let custom = format!("{}:", source_slug(DataSource::Custom));
-    let may_quote = any_own || alert.instrument.to_ascii_lowercase().starts_with(&custom);
+    // Also inside a formula.
+    let may_quote = any_own || alert.instrument.to_ascii_lowercase().contains(&custom);
     if let Some(failure) = &mut alert.cannot_run
         && failure.stage == PineAlertFailureStage::Runtime
         && may_quote
@@ -101,7 +102,11 @@ fn hide_failure(alert: &mut PineAlertInfo, any_own: bool) {
 /// A percent alert counts from a value read out of the data, and its target follows from it. A
 /// price level the user typed is theirs to see.
 fn hide_values(alert: &mut AlertInfo) {
-    if alert.source == source_slug(DataSource::Custom) && alert.percent.is_some() {
+    let own = [DataSource::Custom, DataSource::Formula]
+        .into_iter()
+        .find(|source| alert.source == source_slug(*source))
+        .is_some_and(|source| source.reads_own_data(&alert.symbol));
+    if own && alert.percent.is_some() {
         alert.reference_price = None;
         alert.target_price = None;
     }

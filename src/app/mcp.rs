@@ -196,7 +196,8 @@ impl DegenViewApp {
             let own_alert = |id| {
                 self.alerts.host().lock().is_ok_and(|host| {
                     mcp::alert::find_alert(&host, id).is_ok_and(|alert| {
-                        alert.asset.instrument.source == degenview_market_core::DataSource::Custom
+                        let instrument = &alert.asset.instrument;
+                        instrument.source.reads_own_data(&instrument.symbol)
                     })
                 })
             };

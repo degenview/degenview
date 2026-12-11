@@ -426,10 +426,18 @@ impl DataSource {
     }
 
     /// The market whose hours the market `symbol` names keeps: itself, and for a formula, which
-    /// has candles only where every leg has one, the leg that trades the least.
+    /// has candles only where every leg has one, the leg that trades the least. A leg whose value
+    /// stands ([`Self::holds_last_value`]) takes no candle away, so its hours count only where
+    /// every leg is such a one.
     pub fn hours_market(self, symbol: &str) -> (Self, Cow<'_, str>) {
-        self.legs(symbol)
-            .into_iter()
+        let mut legs = self.legs(symbol);
+        if legs
+            .iter()
+            .any(|leg| !leg.source.holds_last_value(&leg.symbol))
+        {
+            legs.retain(|leg| !leg.source.holds_last_value(&leg.symbol));
+        }
+        legs.into_iter()
             .max_by_key(|leg| leg.source.closing_rank(&leg.symbol))
             .map_or((self, symbol.into()), |leg| (leg.source, leg.symbol.into()))
     }
@@ -443,6 +451,25 @@ impl DataSource {
         } else {
             legs.into_iter().map(|leg| leg.source).collect()
         }
+    }
+
+    /// The user's own series the market `symbol` names is read from, as their symbols: itself, or
+    /// those among a formula's legs.
+    pub fn own_series(self, symbol: &str) -> Vec<String> {
+        match self {
+            Self::Custom => vec![symbol.to_owned()],
+            _ => self
+                .legs(symbol)
+                .into_iter()
+                .filter(|leg| leg.source == Self::Custom)
+                .map(|leg| leg.symbol)
+                .collect(),
+        }
+    }
+
+    /// Whether what is shown of the market `symbol` names comes from the user's own data.
+    pub fn reads_own_data(self, symbol: &str) -> bool {
+        !self.own_series(symbol).is_empty()
     }
 
     /// The markets a formula is made of; none for any other market.

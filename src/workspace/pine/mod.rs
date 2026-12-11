@@ -22,7 +22,7 @@ use crate::ui::{self};
 use crate::workspace::WorkspaceAction;
 use crate::workspace::pine::setup::AddOutcome;
 use degenview_market_core::lock::lock;
-use degenview_market_core::{DataSource, InstrumentId, Timeframe};
+use degenview_market_core::{InstrumentId, Timeframe};
 use eframe::egui;
 
 /// What a script alert watches on `chart`: its market, over the hours it shows. An alert armed on
@@ -152,11 +152,11 @@ impl ChartWorkspace {
             .iter()
             .find(|chart| chart.id == chart_id)
             .is_some_and(|chart| {
-                chart.source == DataSource::Custom
-                    || chart
-                        .overlays
-                        .iter()
-                        .any(|overlay| overlay.instrument.source == DataSource::Custom)
+                chart.source.reads_own_data(&chart.symbol)
+                    || chart.overlays.iter().any(|overlay| {
+                        let instrument = &overlay.instrument;
+                        instrument.source.reads_own_data(&instrument.symbol)
+                    })
                     || chart.chart.pine_reads_own_data()
             })
     }
@@ -1310,6 +1310,9 @@ mod tests {
         assert!(!workspace.shows_own_data(chart));
         assert!(workspace.shows_own_data(own));
         assert!(!workspace.shows_own_data(99));
+        let formula = InstrumentId::new(DataSource::Formula, "CUSTOM:SALES/BINANCE:BTCUSDT");
+        let ratio = workspace.add_chart_for(&formula, &ctx).chart_id;
+        assert!(workspace.shows_own_data(ratio));
         workspace.add_overlay(chart, sales, None).expect("compared");
         assert!(workspace.shows_own_data(chart));
     }

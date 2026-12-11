@@ -8,7 +8,7 @@ use degenview_market_core::DataSource;
 use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::crypto_cap;
 use degenview_market_core::market::custom;
-use degenview_market_core::market::quote::{ExtendedQuote, SourceQuote, VolumeKind};
+use degenview_market_core::market::quote::{ExtendedQuote, OwnReading, SourceQuote, VolumeKind};
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::market::session::forex;
 use degenview_market_core::market::yahoo_listing;
@@ -111,6 +111,8 @@ pub struct WatchlistQuote {
     /// The extended-hours price, while a stock's regular session is shut. `last` stays the
     /// latest trade the source gave; what a watchlist shows beside this is [`Self::shown`].
     pub extended: Option<ExtendedQuote>,
+    /// For a formula made with the user's own series: the newest of each it was made from.
+    pub own: Vec<OwnReading>,
 }
 
 /// The price and move a watchlist shows as the market's own: the regular session's while an
@@ -135,6 +137,7 @@ impl Default for WatchlistQuote {
             freshness: Freshness::Unavailable,
             note: None,
             extended: None,
+            own: Vec::new(),
         }
     }
 }
@@ -220,6 +223,17 @@ impl WatchlistQuote {
                 }
             }
         }
+        // A formula is current only while the user's data in it is.
+        let outdated = quote
+            .own
+            .iter()
+            .filter(|reading| {
+                own_age_limit_secs(DataSource::Custom, &reading.series).is_some_and(|window| {
+                    received_at_ms - reading.known_ms > window.saturating_mul(1_000)
+                })
+            })
+            .map(|reading| reading.known_ms)
+            .min();
         Self {
             last: Some(quote.price),
             change,
@@ -229,17 +243,19 @@ impl WatchlistQuote {
             volume_kind: quote.volume_kind,
             // When the price was last the market's; unknown stays unknown.
             timestamp_ms: (!quote.trade_time_unknown)
-                .then(|| quote.timestamp_ms.unwrap_or(received_at_ms)),
+                .then(|| outdated.or(quote.timestamp_ms).unwrap_or(received_at_ms)),
             freshness: match evaluate_freshness(
                 (symbol, source),
                 confirmed_ms(source, quote.timestamp_ms, received_at_ms),
                 received_at_ms,
             ) {
+                _ if outdated.is_some() => Freshness::Stale,
                 Freshness::Live if quote.market_closed => Freshness::MarketClosed,
                 freshness => freshness,
             },
             note: None,
             extended: quote.extended,
+            own: quote.own.clone(),
         }
     }
 }
@@ -755,6 +771,7 @@ mod tests {
             maximum_age_secs: limit as f64,
             fingerprint: String::new(),
             candle: None,
+            own: Vec::new(),
         };
         assert!(market(9 * 60).is_fresh());
         assert!(!market(11 * 60).is_fresh());
@@ -865,6 +882,7 @@ mod tests {
                 extended: None,
                 market_closed: false,
                 trade_time_unknown: false,
+                own: Vec::new(),
             };
             WatchlistQuote::from_source(("X", source), &quote, wednesday).freshness
         };
@@ -1135,5 +1153,37 @@ mod tests {
                 "{symbol} at {at}"
             );
         }
+    }
+
+    #[test]
+    fn a_formula_is_stale_when_the_users_data_in_it_is() {
+        custom::set(
+            "ROW_LEG",
+            custom::CustomMarket {
+                stale_after_secs: Some(3_600),
+                ..custom::CustomMarket::default()
+            },
+        );
+        let now = 1_800_000_000_000;
+        let row = |known_ms| {
+            let quote = SourceQuote {
+                price: 2.0,
+                own: vec![OwnReading {
+                    series: "ROW_LEG".to_owned(),
+                    known_ms,
+                    value: 1.0,
+                }],
+                ..SourceQuote::default()
+            };
+            let symbol = "CUSTOM:ROW_LEG*BINANCE:BTCUSDT";
+            WatchlistQuote::from_source((symbol, DataSource::Formula), &quote, now)
+        };
+        let current = row(now - 60_000);
+        assert_eq!(current.freshness, Freshness::Live);
+        assert_eq!(current.timestamp_ms, Some(now));
+        let old = row(now - 7_200_000);
+        assert_eq!(old.freshness, Freshness::Stale);
+        // No alert judges it either: its time is the data's.
+        assert_eq!(old.timestamp_ms, Some(now - 7_200_000));
     }
 }

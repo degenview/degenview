@@ -32,7 +32,12 @@ impl PreviewState {
         let timeframe = self.timeframe;
         let ticker = market.ticker.clone();
         // All that is held where any of it may have been rewritten.
-        let count = history::refresh_count(market.source, self.candles.len(), CANDLE_LIMIT);
+        let count = history::refresh_count(
+            market.source,
+            &market.ticker,
+            self.candles.len(),
+            CANDLE_LIMIT,
+        );
         self.inbox = Some(work_queue::start_for_market(
             market.source,
             &ticker,
@@ -61,7 +66,7 @@ impl PreviewState {
             }
             Err(error) => {
                 // A series of the user's own that was cleared has nothing left to show.
-                if source.restates_history() && error.kind == ErrorKind::NoData {
+                if source.restates_history(&self.market.ticker) && error.kind == ErrorKind::NoData {
                     self.set_candles(Vec::new());
                     self.forget_older();
                 }
@@ -72,9 +77,12 @@ impl PreviewState {
 
     /// Remembers, before a fetch is asked, how often the market's history had been rewritten.
     pub(super) fn note_restated(&mut self) {
-        if self.market.source.restates_history() {
-            self.asked_restated =
-                crate::service::custom::changes::version(&self.market.ticker).restated;
+        if self.market.source.restates_history(&self.market.ticker) {
+            self.asked_restated = crate::service::custom::changes::version_of(
+                self.market.source,
+                &self.market.ticker,
+            )
+            .restated;
         }
     }
 

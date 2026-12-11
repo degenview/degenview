@@ -416,7 +416,7 @@ impl DegenViewMcp {
                 })
                 .unwrap_or_default();
             return Ok(failure(&McpError::PermissionDenied(format!(
-                "The custom source needs its own permission as well. {}",
+                "Your own data needs its own permission as well. {}",
                 denial_message(Permission::DataSourcesRead, missing)
             )))
             .into());
@@ -445,8 +445,8 @@ impl DegenViewMcp {
     }
 }
 
-/// Whether a call's arguments name the `custom` source anywhere: as a `source`, or among the
-/// `sources` of a search.
+/// Whether a call's arguments name the user's own data anywhere: the `custom` source as a `source`
+/// or among the `sources` of a search, or a formula made with it.
 fn names_own_data(arguments: Option<&JsonObject>) -> bool {
     fn is_custom(value: &Value) -> bool {
         let named = |word: &str| word.eq_ignore_ascii_case("custom");
@@ -457,17 +457,34 @@ fn names_own_data(arguments: Option<&JsonObject>) -> bool {
             _ => false,
         }
     }
+    // A formula names the series it is made of in its symbol.
+    fn formula_of_own(object: &JsonObject) -> bool {
+        let formula = match object.get("source") {
+            Some(Value::String(word)) => word.eq_ignore_ascii_case("formula"),
+            Some(Value::Object(variant)) => variant
+                .keys()
+                .any(|key| key.eq_ignore_ascii_case("formula")),
+            _ => false,
+        };
+        formula
+            && object
+                .get("symbol")
+                .and_then(Value::as_str)
+                .is_some_and(|symbol| DataSource::Formula.reads_own_data(symbol))
+    }
     fn walk(object: &JsonObject) -> bool {
-        object.iter().any(|(key, value)| {
-            (key == "source" && is_custom(value))
-                || match value {
-                    Value::Object(inner) => walk(inner),
-                    Value::Array(items) => items.iter().any(|item| {
-                        (key == "sources" && is_custom(item)) || item.as_object().is_some_and(walk)
-                    }),
-                    _ => false,
-                }
-        })
+        formula_of_own(object)
+            || object.iter().any(|(key, value)| {
+                (key == "source" && is_custom(value))
+                    || match value {
+                        Value::Object(inner) => walk(inner),
+                        Value::Array(items) => items.iter().any(|item| {
+                            (key == "sources" && is_custom(item))
+                                || item.as_object().is_some_and(walk)
+                        }),
+                        _ => false,
+                    }
+            })
     }
     arguments.is_some_and(walk)
 }
@@ -663,9 +680,13 @@ mod own_data_tests {
             r#"{"source":{"custom":null}}"#,
             r#"{"sources":["binance",{"custom":null}]}"#,
             r#"{"items":[{"source":{"custom":null}}]}"#,
+            r#"{"source":"formula","symbol":"CUSTOM:SALES/BINANCE:BTCUSDT"}"#,
+            r#"{"items":[{"source":{"formula":null},"symbol":"2*custom:sales"}]}"#,
         ] {
             assert!(named(arguments), "{arguments}");
         }
         assert!(!named(r#"{"source":"binance","note":"custom"}"#));
+        let markets = r#"{"source":"formula","symbol":"BINANCE:ETHUSDT/BINANCE:BTCUSDT"}"#;
+        assert!(!named(markets));
     }
 }

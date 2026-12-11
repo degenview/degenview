@@ -56,7 +56,7 @@ impl QuoteSource for Hyperliquid {
                             Some(quote) => {
                                 outcome
                                     .quotes
-                                    .extend(quote.map(|quote| (id.to_owned(), quote)));
+                                    .extend(quote.clone().map(|quote| (id.to_owned(), quote)));
                             }
                             // The answer is everything the venue lists there.
                             None => {
@@ -107,6 +107,7 @@ pub(super) fn context_quote(context: &Value) -> Option<SourceQuote> {
         extended: None,
         market_closed: false,
         trade_time_unknown: false,
+        own: Vec::new(),
     })
 }
 

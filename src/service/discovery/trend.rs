@@ -228,11 +228,12 @@ impl TrendLoader {
                 closes: trend::closes_within(&bars, days),
                 volume: trend::day_volume(&bars),
             }),
-            Span::LastDay if instrument.source == DataSource::Custom => newest_of_a_series(fetch)
-                .map(|closes| Read {
+            Span::LastDay if instrument.source.restates_history(&symbol) => {
+                newest_of_a_series(fetch).map(|closes| Read {
                     closes,
                     volume: None,
-                }),
+                })
+            }
             Span::LastDay => fetch(DAY_CANDLE, DAY_CANDLES).map(|bars| {
                 let closes = match MarketHours::for_market(instrument.source, &symbol) {
                     MarketHours::UsStock | MarketHours::TorontoStock => {

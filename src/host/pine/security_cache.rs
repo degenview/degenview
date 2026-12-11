@@ -90,8 +90,8 @@ fn version_of(key: &SecurityKey) -> Option<Version> {
     let market = super::resolve_symbol(plain)?;
     market
         .source()
-        .restates_history()
-        .then(|| changes::version(market.as_str()))
+        .restates_history(market.as_str())
+        .then(|| changes::version_of(market.source(), market.as_str()))
 }
 
 /// How many of `candles` open before the chart's end. A chart that ends earlier than the last one

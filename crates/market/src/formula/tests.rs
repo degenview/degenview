@@ -4,6 +4,8 @@ use crate::venue::candles::CandleRequest;
 use crate::venue::quotes::QuoteRequest;
 use crate::venues::Venues;
 use degenview_market_core::exchange::Market;
+use degenview_market_core::market::custom::{CustomMarket, set};
+use degenview_market_core::market::quote::{OwnReading, SourceQuote};
 use degenview_market_core::{DataSource, Kline, Timeframe, VenueSymbol};
 
 const DAY: i64 = 86_400_000;
@@ -119,7 +121,7 @@ fn a_price_is_the_newest_day_against_the_one_before() {
         .fetch_quotes(Market::Spot, &requests)
         .unwrap()
         .outcome;
-    let ratio = outcome.quotes["BINANCE:BTCUSDT/BINANCE:ETHUSDT"];
+    let ratio = outcome.quotes["BINANCE:BTCUSDT/BINANCE:ETHUSDT"].clone();
     assert_eq!((ratio.price, ratio.previous_day_price), (5.0, Some(4.0)));
     assert_eq!(outcome.quotes["BINANCE:BTCUSDT*2"].price, 80.0);
     assert_eq!(outcome.rejected.len(), 1);
@@ -416,5 +418,103 @@ fn a_bar_stamped_at_the_end_of_a_range_is_not_in_it() {
     assert_eq!(
         candles.iter().map(|c| c.open_time).collect::<Vec<_>>(),
         [11 * DAY]
+    );
+}
+
+/// A series of values and one of candles of the user's, with codes of these tests' own.
+fn own_series() {
+    set(
+        "VX_CPI",
+        CustomMarket {
+            holds_value: true,
+            ..CustomMarket::default()
+        },
+    );
+}
+
+fn newest(known_day: i64, value: f64) -> SourceQuote {
+    SourceQuote {
+        price: value,
+        timestamp_ms: Some(known_day * DAY),
+        ..SourceQuote::default()
+    }
+}
+
+#[test]
+fn a_value_standing_since_before_a_range_is_found() {
+    own_series();
+    let rig = Rig::new();
+    rig.legs.answer(
+        "BINANCE:BTCUSDT",
+        Ok((1..=40).map(|day| bar(day, 100.0)).collect()),
+    );
+    rig.legs.answer("CUSTOM:VX_CPI", Ok(vec![bar(2, 4.0)]));
+    let venues = Venues::new(&rig.context());
+    let symbol = VenueSymbol::new(DataSource::Formula, "BINANCE:BTCUSDT/CUSTOM:VX_CPI");
+    let candles = venues.venue(DataSource::Formula).candles();
+    let closes = |request: &CandleRequest<'_>| -> Vec<f64> {
+        candles
+            .fetch(request)
+            .unwrap()
+            .iter()
+            .map(|candle| candle.close)
+            .collect()
+    };
+    // A page of older history long after the only value.
+    let page = CandleRequest::between(&symbol, Timeframe::DAY_1, 20 * DAY, 25 * DAY, 5);
+    assert_eq!(closes(&page), [25.0; 5]);
+    // The newest candles: the value's age does not drag the market back to it.
+    let latest = CandleRequest::latest(&symbol, Timeframe::DAY_1, 10);
+    assert_eq!(closes(&latest), [25.0; 10]);
+    let newest_asked = rig
+        .legs
+        .asked()
+        .iter()
+        .filter(|asked| asked.starts_with("BINANCE:"))
+        .count();
+    assert_eq!(newest_asked, 2, "one request per formula request");
+}
+
+#[test]
+fn a_price_says_which_of_the_users_values_made_it() {
+    own_series();
+    let rig = rig();
+    rig.legs.answer("CUSTOM:VX_CPI", Ok(vec![bar(1, 2.0)]));
+    // The series is imported into while the price is made: it is made again.
+    rig.legs
+        .answer_own("VX_CPI", vec![newest(1, 2.0), newest(3, 4.0)]);
+    let venues = Venues::new(&rig.context());
+    let requests = [
+        QuoteRequest::plain(DataSource::Formula, "BINANCE:BTCUSDT/CUSTOM:VX_CPI"),
+        QuoteRequest::plain(DataSource::Formula, "BTCUSDT/ETHUSDT"),
+    ];
+    let outcome = venues
+        .venue(DataSource::Formula)
+        .quotes()
+        .unwrap()
+        .fetch_quotes(Market::Spot, &requests)
+        .unwrap()
+        .outcome;
+    let own = &outcome.quotes["BINANCE:BTCUSDT/CUSTOM:VX_CPI"];
+    assert_eq!(own.price, 20.0);
+    assert_eq!(
+        own.own,
+        [OwnReading {
+            series: "VX_CPI".to_owned(),
+            known_ms: 3 * DAY,
+            value: 4.0,
+        }]
+    );
+    let series_reads = rig
+        .legs
+        .asked()
+        .iter()
+        .filter(|asked| asked.starts_with("CUSTOM:"))
+        .count();
+    assert_eq!(series_reads, 2);
+    assert!(
+        outcome.quotes["BINANCE:BTCUSDT/BINANCE:ETHUSDT"]
+            .own
+            .is_empty()
     );
 }

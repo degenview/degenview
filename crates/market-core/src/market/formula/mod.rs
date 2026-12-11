@@ -38,9 +38,6 @@ pub enum FormulaError {
     NoCandles(DataSource),
     /// A formula inside a formula (`FORMULA:`).
     Nested,
-    /// The user's own data (`CUSTOM:`): reading it has a permission of its own and its history can
-    /// be rewritten, neither of which a formula passes on.
-    OwnData,
     /// Numbers only.
     NoSymbol,
     /// More than [`MAX_SYMBOLS`] different markets.

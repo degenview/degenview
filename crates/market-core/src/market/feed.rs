@@ -94,6 +94,10 @@ impl DataSource {
     /// shortly after a close to the next open of the hours `shown`. Asking then as often as inside
     /// them spends the account's requests on the same answer.
     pub fn bars_are_settled(self, symbol: &str, shown: SessionMode, now_ms: i64) -> bool {
+        // The user's own data can be corrected at any hour, on whatever hours it keeps.
+        if self.restates_history(symbol) {
+            return false;
+        }
         let (held, name) = self.hours_market(symbol);
         if held != self {
             return held.bars_are_settled(&name, shown, now_ms);
@@ -104,8 +108,7 @@ impl DataSource {
             return !(yahoo_listing::is_open(symbol, now_ms)
                 || yahoo_listing::is_open(symbol, now_ms - SETTLING_MS));
         }
-        // A user's series on the stock session can still be corrected at any hour.
-        if !grid.is_us_session() || self == Self::Custom {
+        if !grid.is_us_session() {
             return false;
         }
         let day = grid.session_day(now_ms);

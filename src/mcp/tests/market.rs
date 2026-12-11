@@ -49,6 +49,7 @@ impl QuoteProvider for OneMarket {
                         trade_time_unknown: false,
                         extended: None,
                         market_closed: false,
+                        own: Vec::new(),
                     },
                 )
             })

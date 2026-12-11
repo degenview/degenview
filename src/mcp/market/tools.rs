@@ -703,7 +703,7 @@ impl DegenViewMcp {
             Err(_) => return Err(failure(&McpError::Timeout)),
         };
         self.still_allowed(&client, Permission::MarketsRead)?;
-        if source == DataSource::Custom {
+        if source.reads_own_data(&instrument.symbol) {
             self.still_allowed(&client, Permission::DataSourcesRead)?;
         }
         let meta = CandleMeta {
@@ -1007,7 +1007,7 @@ impl DegenViewMcp {
             .count();
         if markets
             .iter()
-            .any(|market| market.source == DataSource::Custom)
+            .any(|market| market.source.reads_own_data(&market.symbol))
         {
             self.still_allowed(client, Permission::DataSourcesRead)?;
         }
