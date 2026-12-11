@@ -111,7 +111,8 @@ month name in a sentence. The language's own order, names and separators come fr
   calendar is decided with the first language that has one, because the grids and the date parser
   have to follow.
 - Times are on a 24-hour clock in every language, as a trading app shows them. `month_day_clock` is the
-  one place that follows the language's own clock (the alert drawer).
+  one place that follows the language's own clock (the alert drawer). Charts follow their own setting
+  (`MomentFormat`, see [Charts](agent-guides/charts.md)), which offers a 12-hour clock.
 - ICU writes U+202F before "PM"; it is turned into a plain space, because fonts rarely have it.
 - Weekday initials are CLDR's narrow stand-alone names (`M`, `一`, `सो`), never the first letter of a
   longer name.

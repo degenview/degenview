@@ -311,6 +311,7 @@ fn only_sources_with_utc_candles_count_down() {
             DataSource::Kraken,
             DataSource::Bybit,
             DataSource::Bitget,
+            DataSource::KuCoin,
             DataSource::Gate,
             DataSource::Mexc,
             DataSource::Bitvavo,

@@ -27,6 +27,8 @@ pub struct SnapshotInput<'a> {
     /// The market's candles as the chart shows them (cut at the replay's time while it runs).
     pub candles: &'a [Kline],
     pub scale_mode: PriceScaleMode,
+    /// Whether prices grow downward on the price scale.
+    pub scale_inverted: bool,
     pub indicators: &'a IndicatorConfig,
     pub drawings: &'a [Drawing],
     /// The drawings whose note is open on the chart (a pin's).
@@ -302,6 +304,7 @@ impl ChartCard {
             line,
             chart_type,
             scale_mode: input.scale_mode,
+            scale_inverted: input.scale_inverted,
             candles,
             bars,
             constructed: constructed.as_deref(),
@@ -319,11 +322,11 @@ impl ChartCard {
         };
         let layout = self.frame_layout(&data, framing, rect, 0.0, painter, &style);
         let view = self
-            .view(
+            .view_with(
                 framing,
                 bars,
                 (layout.plot, 0.0),
-                input.scale_mode,
+                (input.scale_mode, input.scale_inverted),
                 chart_type,
             )
             .ok_or(SnapshotError::Empty)?;

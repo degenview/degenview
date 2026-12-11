@@ -5,7 +5,7 @@
 //! TradingView weighs its first bar from the bar before it, which it does not hand out, so the first
 //! bar is left out of the comparison.
 
-use degenview_chart_core::axis::time::{Cadence, TimeAxis};
+use degenview_chart_core::axis::time::{Cadence, TimeAxis, hour24};
 use std::collections::HashMap;
 
 const MONTHS: [&str; 12] = [
@@ -62,13 +62,19 @@ fn check(fixture: &Fixture) {
     let axis = TimeAxis::new(&bars, fixture.cadence);
     let widths: HashMap<&str, f32> = fixture.widths.iter().copied().collect();
     for (spacing, expected) in fixture.zooms {
-        let selection = axis.select(*spacing, 12.0, &MONTHS, &mut |text| {
-            *widths
-                .get(text)
-                .unwrap_or_else(|| panic!("no width for {text}"))
-        });
+        let selection = axis.select(
+            *spacing,
+            12.0,
+            &MONTHS,
+            &mut |text| {
+                *widths
+                    .get(text)
+                    .unwrap_or_else(|| panic!("no width for {text}"))
+            },
+            &hour24,
+        );
         let drawn: Vec<String> = axis
-            .labels(&selection, 0, bars.len() - 1, &MONTHS)
+            .labels(&selection, 0, bars.len() - 1, &MONTHS, &hour24)
             .into_iter()
             .filter(|label| label.index > 0 && label.index + fixture.edge < bars.len())
             .map(|label| format!("{}:{}", label.index, label.text))

@@ -386,6 +386,21 @@ impl SizeMethod {
     }
 }
 
+/// The most boxes of a percentage size the series' whole range may hold. The size is taken of one
+/// close, and a series can stand arbitrarily near zero while its history is far from it (a spread
+/// between two markets): without this bound a builder would make millions of bars of one move.
+const MAX_PERCENT_BOXES: f64 = 10_000.0;
+
+/// From the series' lowest low to its highest high.
+fn span(bars: &[Kline]) -> f64 {
+    let low = bars.iter().map(|bar| bar.low).fold(f64::INFINITY, f64::min);
+    let high = bars
+        .iter()
+        .map(|bar| bar.high)
+        .fold(f64::NEG_INFINITY, f64::max);
+    (high - low).max(0.0)
+}
+
 /// A brick/reversal/range size: the method plus the value each method reads.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(default)]
@@ -395,7 +410,8 @@ pub struct SizeRule {
     pub amount: f64,
     /// `Atr`: the averaging length.
     pub atr_length: u32,
-    /// `Percent`: the size as a percentage of the newest close.
+    /// `Percent`: the size as a percentage of the newest close, never finer than
+    /// [`MAX_PERCENT_BOXES`] across the series.
     pub percent: f64,
 }
 
@@ -422,7 +438,9 @@ impl SizeRule {
         let size = match self.method {
             SizeMethod::Traditional => self.amount,
             SizeMethod::Atr => average_true_range(bars, self.atr_length.max(1) as usize),
-            SizeMethod::Percent => last.close.abs() * self.percent / 100.0,
+            SizeMethod::Percent => {
+                (last.close.abs() * self.percent / 100.0).max(span(bars) / MAX_PERCENT_BOXES)
+            }
         };
         (size.is_finite() && size > 0.0).then_some(size)
     }
@@ -1299,6 +1317,23 @@ mod tests {
             None
         );
         assert_eq!(SizeRule::default().resolve(&[]), None);
+    }
+
+    /// A spread between two markets can stand at 0.4 after swinging through tens of thousands;
+    /// one percent of that close would make tens of millions of bricks.
+    #[test]
+    fn a_percentage_size_stays_usable_when_the_newest_close_is_near_zero() {
+        let bars = vec![
+            bar(-20_000.0, -20_000.0, -20_000.0, -20_000.0),
+            bar(30_000.0, 30_000.0, 30_000.0, 30_000.0),
+            bar(0.4, 0.4, 0.4, 0.4),
+        ];
+        let percent = SizeRule {
+            method: SizeMethod::Percent,
+            percent: 1.0,
+            ..SizeRule::default()
+        };
+        assert_eq!(percent.resolve(&bars), Some(5.0));
     }
 
     #[test]

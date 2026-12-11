@@ -237,6 +237,18 @@ impl ChartWorkspace {
         }
     }
 
+    /// Sets whether a chart's price scale grows downward. Like the mode a view, and one that
+    /// combines with every mode, so setting it never touches [`Chart::scale_mode`].
+    pub(crate) fn set_scale_inverted(&mut self, chart_id: u64, inverted: bool) {
+        if let Some(chart) = self
+            .charts
+            .iter_mut()
+            .find(|chart| chart.id == chart_id && chart.is_market())
+        {
+            chart.scale_inverted = inverted;
+        }
+    }
+
     pub(in crate::workspace) fn resolved_focused_id(&self) -> Option<u64> {
         if let Some(id) = self.focused
             && self.charts.iter().any(|chart| chart.id == id)
@@ -789,6 +801,7 @@ mod tests {
         let ctx = egui::Context::default();
         let mut workspace = empty_workspace(8);
         let result = SearchResult {
+            etf: false,
             symbol: "MCADE/USDC".into(),
             full_symbol: "7pWfX2LongPairAddress".into(),
             source: DataSource::DexScreener,
@@ -814,6 +827,7 @@ mod tests {
         let ctx = egui::Context::default();
         let mut workspace = empty_workspace(8);
         let hit = |symbol: &str, id: &str| SearchResult {
+            etf: false,
             symbol: symbol.into(),
             full_symbol: id.into(),
             source: DataSource::Hyperliquid,

@@ -213,7 +213,10 @@ impl WebhookDeliveryResult {
     }
 
     /// The log line for a finished attempt: ids, status and timing only. The resolved URL
-    /// and header values contain the secret and never appear.
+    /// and header values contain the secret and never appear. Only the debug-build failure
+    /// log in `service::webhook::delivery` and the tests call it, so it is compiled only
+    /// there; a release build has no caller and would warn it dead.
+    #[cfg(any(debug_assertions, test))]
     pub fn log_line(&self) -> String {
         let mut parts = vec![format!("endpointID={}", self.endpoint_id)];
         if let Some(status) = self.status_code {

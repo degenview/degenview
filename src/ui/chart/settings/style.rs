@@ -296,6 +296,28 @@ pub(in crate::ui) fn color_control(
     if slot.is_some() && kit::push_button(ui, None, tr!("Reset"), true).clicked() {
         *slot = None;
     }
+    color_well_of(ui, title, slot, default);
+}
+
+/// A [`card::sub_row`] for a colour that follows `default` until one is picked: "Reset" at the
+/// right edge (greyed while the colour is the default) and the box left of it.
+pub(in crate::ui) fn color_sub_row(
+    ui: &mut Ui,
+    title: &str,
+    slot: &mut Option<Rgba>,
+    default: Rgba,
+) {
+    card::sub_row(ui, title, None, |ui| {
+        // Always there, greyed while the colour follows the card's: the box stays where it is
+        // when one is picked.
+        if kit::push_button(ui, None, tr!("Reset"), slot.is_some()).clicked() {
+            *slot = None;
+        }
+        color_well_of(ui, title, slot, default);
+    });
+}
+
+fn color_well_of(ui: &mut Ui, title: &str, slot: &mut Option<Rgba>, default: Rgba) {
     let shown = paint_color(slot.unwrap_or(default));
     if let Some(picked) = kit::color_well(ui, vec2(44.0, 24.0), title, shown, Alpha::OnlyBlend) {
         *slot = Some(picked.to_srgba_unmultiplied());
