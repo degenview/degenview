@@ -5,8 +5,8 @@
 use super::shape::{Screen, Tag, TextPlace};
 use super::*;
 use crate::model::chart::kind::PriceSource;
-use crate::model::{DrawingStyle, PitchforkVariant};
 use crate::model::drawings::style::HorizontalAlign;
+use crate::model::{DrawingStyle, PitchforkVariant};
 use degenview_market_core::Kline;
 use eframe::egui::{Rect, Vec2, pos2};
 
@@ -253,10 +253,18 @@ fn horizontal_ray_right_aligned_text_has_constant_right_edge() {
     let screen_long = shape::build(&long, &proj).unwrap();
 
     // Both should have TextPlace::Line ending at plot.right() (1000.0)
-    let Some(TextPlace::Line { from: from_s, to: to_s }) = screen_short.text else {
+    let Some(TextPlace::Line {
+        from: from_s,
+        to: to_s,
+    }) = screen_short.text
+    else {
         panic!("short: text along the line");
     };
-    let Some(TextPlace::Line { from: from_l, to: to_l }) = screen_long.text else {
+    let Some(TextPlace::Line {
+        from: from_l,
+        to: to_l,
+    }) = screen_long.text
+    else {
         panic!("long: text along the line");
     };
     assert!(near(to_s, pos2(1000.0, 200.0)), "short: to = {to_s:?}");
@@ -269,7 +277,6 @@ fn horizontal_ray_right_aligned_text_has_constant_right_edge() {
     assert!(near(from_s, pos2(350.0, 200.0)), "short: from = {from_s:?}");
     assert!(near(from_l, pos2(350.0, 200.0)), "long: from = {from_l:?}");
 }
-
 
 // MARK: Channels
 
