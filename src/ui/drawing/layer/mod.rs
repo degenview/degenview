@@ -1218,7 +1218,7 @@ impl DrawingLayer {
             return;
         }
         let tool = frame.tool;
-        let anchor = Self::anchor_for(tool, press, egui::Modifiers::NONE, frame, proj);
+        let anchor = Self::anchor_for(tool, press, modifiers, frame, proj);
         self.gesture = Some(Gesture::Draft(Draft {
             tool,
             placed: vec![anchor],

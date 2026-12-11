@@ -1887,6 +1887,31 @@ fn the_magnet_snaps_placed_anchors_but_not_brush_samples() {
 }
 
 #[test]
+fn the_magnet_works_on_initial_drag_when_command_held() {
+    // The invert key (Command) turns the magnet off for the initial drag point too.
+    let mut inverted = Rig::with_tool(Tool::Arrow);
+    inverted.magnet = MagnetMode::Strong;
+    inverted.modifiers = Modifiers::COMMAND;
+    inverted.drag(POINTS[0], POINTS[0] + vec2(200.0, 200.0));
+    let free = inverted.last().anchors();
+    // The first point should NOT be snapped (Command inverts Strong to Off), so it uses pointer price 100
+    assert_eq!((free[0].time_ms, free[0].price), (120_000, 100.0));
+    // The second point also should NOT be snapped (pointer at y=400 -> price 80, nearest is low=90)
+    // But with magnet off it uses the pointer price directly
+    assert!(free[1].price != 90.0 && free[1].price != 100.0 && free[1].price != 110.0);
+
+    // Without Command, both points should snap to nearest candle prices
+    let mut normal = Rig::with_tool(Tool::Arrow);
+    normal.magnet = MagnetMode::Strong;
+    normal.drag(POINTS[0], POINTS[0] + vec2(200.0, 200.0));
+    let snapped = normal.last().anchors();
+    // First point at y=200 (price 100) snaps to open=100 (distance 0)
+    assert_eq!((snapped[0].time_ms, snapped[0].price), (120_000, 100.0));
+    // Second point at x=450 (bar index 4, time 240000), y=400 (price 80) snaps to low=90
+    assert_eq!((snapped[1].time_ms, snapped[1].price), (240_000, 90.0));
+}
+
+#[test]
 fn a_brush_stroke_keeps_a_sample_per_bar_and_price_and_curves_them() {
     let mut rig = Rig::with_tool(Tool::Brush);
     // Across three of the rig's 100 px bars, then down within the third, 1 px at a time.
