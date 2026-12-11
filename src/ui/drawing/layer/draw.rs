@@ -125,6 +125,126 @@ impl TextBox {
     }
 }
 
+/// Measures the text box for a `TextPlace::Line` without painting.
+/// Returns `None` if the place is not `TextPlace::Line` or text is empty.
+fn measure_line_text_box(
+    painter: &Painter,
+    place: TextPlace,
+    text: &str,
+    style: &TextStyle,
+) -> Option<TextBox> {
+    let TextPlace::Line { from, to } = place else {
+        return None;
+    };
+    if text.trim().is_empty() {
+        return None;
+    }
+    let galley = text_galley(painter, text, style, 320.0);
+    let size = galley.size();
+    // Read from the left end; a vertical line from the bottom.
+    let (left, right) = if from.x < to.x || (from.x == to.x && from.y > to.y) {
+        (from, to)
+    } else {
+        (to, from)
+    };
+    let length = (right - left).length();
+    let direction = if length > 1e-3 {
+        (right - left) / length
+    } else {
+        vec2(1.0, 0.0)
+    };
+    let angle = match style.orientation {
+        TextOrientation::Along => lines::text_angle(left, right).unwrap_or(0.0),
+        TextOrientation::Horizontal => 0.0,
+        TextOrientation::Vertical => -FRAC_PI_2,
+    };
+    let normal = vec2(-angle.sin(), angle.cos());
+    let along = if length < size.x + TEXT_PAD * 2.0 {
+        length / 2.0
+    } else {
+        match style.align {
+            HorizontalAlign::Left => TEXT_PAD + size.x / 2.0,
+            HorizontalAlign::Center => length / 2.0,
+            HorizontalAlign::Right => length - TEXT_PAD - size.x / 2.0,
+        }
+    };
+    let on_line = left + direction * along;
+    let lift = size.y / 2.0 + TEXT_GAP;
+    let center = match style.valign {
+        VerticalAlign::Top => on_line - normal * lift,
+        VerticalAlign::Middle => on_line,
+        VerticalAlign::Bottom => on_line + normal * lift,
+    };
+    Some(TextBox { center, size, angle })
+}
+
+/// Splits a line path around a text box, returning two segments (before and after the text).
+/// The gap is the text box's projected size along the line direction plus a small padding.
+fn split_line_around_text(path: &[Pos2], text_box: &TextBox) -> Vec<Vec<Pos2>> {
+    if path.len() < 2 {
+        return vec![path.to_vec()];
+    }
+    // For a simple line (two points), split at the text box center projected onto the line.
+    // The text box is centered on the line, so we find where the line intersects the text box edges.
+    let from = path[0];
+    let to = path[1];
+    let line_vec = to - from;
+    let line_len = line_vec.length();
+    if line_len < 1e-3 {
+        return vec![path.to_vec()];
+    }
+    let line_dir = line_vec / line_len;
+    
+    // Project text box center onto the line to find the split point.
+    let center_to_from = text_box.center - from;
+    let proj_along = center_to_from.dot(line_dir);
+    
+    // The text box half-width along the line direction.
+    // Since the text is rotated by text_box.angle, we need to project the text box size onto the line.
+    let cos_a = text_box.angle.cos();
+    let sin_a = text_box.angle.sin();
+    // Text box local x-axis (along text) projected onto line direction.
+    let half_width_along = (text_box.size.x / 2.0 * cos_a).abs() + (text_box.size.y / 2.0 * sin_a).abs();
+    let gap = half_width_along + TEXT_GAP; // Add small padding
+    
+    let split_start = proj_along - gap;
+    let split_end = proj_along + gap;
+    
+    // Clamp to line segment.
+    let split_start = split_start.clamp(0.0, line_len);
+    let split_end = split_end.clamp(0.0, line_len);
+    
+    if split_end <= split_start + 1.0 {
+        // Gap too small or invalid, return original line.
+        return vec![path.to_vec()];
+    }
+    
+    let p1 = from + line_dir * split_start;
+    let p2 = from + line_dir * split_end;
+    
+    vec![vec![from, p1], vec![p2, to]]
+}
+
+/// Distance from a point to a line segment.
+fn distance_point_to_line(point: Pos2, line_start: Pos2, line_end: Pos2) -> f32 {
+    let line_vec = line_end - line_start;
+    let line_len = line_vec.length();
+    if line_len < 1e-3 {
+        return (point - line_start).length();
+    }
+    let line_dir = line_vec / line_len;
+    let to_point = point - line_start;
+    let proj = to_point.dot(line_dir);
+    if proj <= 0.0 {
+        return (point - line_start).length();
+    }
+    if proj >= line_len {
+        return (point - line_end).length();
+    }
+    let closest = line_start + line_dir * proj;
+    (point - closest).length()
+}
+
 /// Space (px) between text and the line or edge it sits against.
 const TEXT_GAP: f32 = 4.0;
 /// Space (px) kept between text and the end of the line it sits on.
@@ -704,6 +824,41 @@ pub(super) fn paint(
         );
     }
     for styled in &screen.styled {
+        // Check if there's a centered label on this line (for Fibonacci, etc.).
+        let label_on_line = screen.labels.iter().find(|label| {
+            label.place == LabelPlace::On
+                && label.edge.y.abs() < 0.5 // Middle vertical alignment (edge.y == 0)
+                && distance_point_to_line(label.at, styled.path[0], styled.path[1]) < 5.0
+        });
+        if let Some(label) = label_on_line {
+            // Measure the label's text box.
+            let galley = text_galley(painter, &label.text, &style.text, 320.0);
+            let size = galley.size();
+            // The label is centered on the line at label.at.
+            // Create a TextBox for the label.
+            let line_vec = styled.path[1] - styled.path[0];
+            let line_len = line_vec.length();
+            if line_len > 1e-3 {
+                let line_dir = line_vec / line_len;
+                let angle = line_dir.y.atan2(line_dir.x);
+                let text_box = TextBox {
+                    center: label.at,
+                    size,
+                    angle,
+                };
+                let segments = split_line_around_text(&styled.path, &text_box);
+                for seg in segments {
+                    stroke_path(
+                        painter,
+                        &seg,
+                        false,
+                        Stroke::new(styled.width, series::color(styled.color)),
+                        styled.dash,
+                    );
+                }
+                continue;
+            }
+        }
         stroke_path(
             painter,
             &styled.path,
@@ -743,8 +898,27 @@ pub(super) fn paint(
     }
 
     let stroke = Stroke::new(width, color);
+    // Check if we need to split lines for centered text.
+    let text_box = if let Some(TextPlace::Line { from, to }) = screen.text {
+        let words = shown_text(screen, drawing);
+        if !words.trim().is_empty() && style.text.valign == VerticalAlign::Middle && style.text.align == HorizontalAlign::Center {
+            measure_line_text_box(painter, TextPlace::Line { from, to }, &words, &style.text)
+        } else {
+            None
+        }
+    } else {
+        None
+    };
     for path in &screen.lines {
-        stroke_path(painter, path, false, stroke, style.stroke.dash);
+        if let Some(tb) = text_box {
+            // Split the line around the text box.
+            let segments = split_line_around_text(path, &tb);
+            for seg in segments {
+                stroke_path(painter, &seg, false, stroke, style.stroke.dash);
+            }
+        } else {
+            stroke_path(painter, path, false, stroke, style.stroke.dash);
+        }
     }
     for path in &screen.outlines {
         stroke_path(painter, path, true, stroke, style.stroke.dash);
