@@ -1,0 +1,783 @@
+use super::*;
+use crate::market::bucket::Grid;
+use crate::{DataSource, Kline, Timeframe};
+
+const US: DataSource = DataSource::Alpaca;
+
+fn formula(text: &str) -> Formula {
+    parse(text, US).unwrap_or_else(|error| panic!("{text}: {error:?}"))
+}
+
+fn canonical(text: &str) -> String {
+    formula(text).canonical()
+}
+
+#[test]
+fn tradingviews_stored_spelling() {
+    for (typed, stored) in [
+        (
+            "BINANCE:BTCUSDT / BINANCE:ETHUSDT",
+            "BINANCE:BTCUSDT/BINANCE:ETHUSDT",
+        ),
+        (
+            "(BINANCE:BTCUSDT/BINANCE:ETHUSDT)-CRYPTOCAP:TOTAL2",
+            "BINANCE:BTCUSDT/BINANCE:ETHUSDT-CRYPTOCAP:TOTAL2",
+        ),
+        ("BTCUSDT/ETHUSDT", "BINANCE:BTCUSDT/BINANCE:ETHUSDT"),
+        (
+            "(BTC/ETH)-TOTAL2",
+            "BINANCE:BTCUSDT/BINANCE:ETHUSDT-CRYPTOCAP:TOTAL2",
+        ),
+        (
+            "(binance:btcusdt-binance:ethusdt)*2",
+            "(BINANCE:BTCUSDT-BINANCE:ETHUSDT)*2",
+        ),
+        ("1/BINANCE:BTCUSDT", "1/BINANCE:BTCUSDT"),
+        ("NASDAQ:AAPL/BTCUSDT", "ALPACA:AAPL/BINANCE:BTCUSDT"),
+        ("BTCUSDT^2", "BINANCE:BTCUSDT^2"),
+        (
+            "BTCUSDT-(ETHUSDT-SOLUSDT)",
+            "BINANCE:BTCUSDT-(BINANCE:ETHUSDT-BINANCE:SOLUSDT)",
+        ),
+        (
+            "BTCUSDT+(ETHUSDT+SOLUSDT)",
+            "BINANCE:BTCUSDT+(BINANCE:ETHUSDT+BINANCE:SOLUSDT)",
+        ),
+        ("BTCUSDT/(ETHUSDT*2)", "BINANCE:BTCUSDT/(BINANCE:ETHUSDT*2)"),
+        ("(BTCUSDT^2)^3", "(BINANCE:BTCUSDT^2)^3"),
+    ] {
+        assert_eq!(canonical(typed), stored, "{typed}");
+    }
+}
+
+#[test]
+fn a_venues_own_separators_stay_in_its_symbols() {
+    for text in [
+        "COINBASE:BTC-USD/COINBASE:ETH-USD",
+        "COINBASE:BTC-USD-COINBASE:ETH-USD",
+        "KRAKEN:BTC/USD/KRAKEN:ETH/USD",
+        "KRAKEN:BTC/USD-100",
+        "OKX:BTC-USDT*2",
+        "GATEIO:BTC_USDT/GATEIO:ETH_USDT",
+        "YAHOO:^GSPC/YAHOO:^IXIC",
+        "YAHOO:GC=F/YAHOO:EURUSD=X",
+        "YAHOO:BRK-B-YAHOO:AAPL",
+        "YAHOO:AAPL-100",
+        "CRYPTOCAP:BTC.D-CRYPTOCAP:ETH.D",
+        "HYPERLIQUID:xyz:SP500/HYPERLIQUID:BTC",
+        "BINANCE:BTCUSDT.P-BINANCE:BTCUSDT",
+        "COINGECKO:wrapped-bitcoin/COINGECKO:bitcoin",
+        "COINGECKO:bitcoin - 100",
+    ] {
+        let parsed = formula(text);
+        assert_eq!(parsed.canonical(), text, "{text}");
+        assert_eq!(formula(&parsed.canonical()), parsed, "{text}");
+        assert!(parsed.legs().len() <= 2, "{text}: {:?}", parsed.legs());
+    }
+    assert_eq!(
+        formula("KRAKEN:BTC/USD/KRAKEN:ETH/USD").legs()[1].symbol,
+        "ETH/USD"
+    );
+}
+
+#[test]
+fn a_space_makes_a_separator_an_operator() {
+    let parsed = formula("COINBASE:BTC - ETH");
+    assert_eq!(parsed.legs().len(), 2);
+    assert_eq!(parsed.legs()[0].source, DataSource::Coinbase);
+}
+
+#[test]
+fn the_title_drops_the_venues() {
+    assert_eq!(
+        formula("(BTC/ETH)-TOTAL2").title(),
+        "BTCUSDT/ETHUSDT-TOTAL2"
+    );
+}
+
+#[test]
+fn a_market_named_twice_is_one_leg() {
+    let parsed = formula("BTCUSDT/BINANCE:BTC");
+    assert_eq!(parsed.legs().len(), 1);
+    assert_eq!(parsed.value(&[5.0]), 1.0);
+}
+
+#[test]
+fn the_usual_order_of_operations() {
+    let values = [10.0, 3.0];
+    assert_eq!(formula("BTC-ETH*2").value(&values), 4.0);
+    assert_eq!(formula("(BTC-ETH)*2").value(&values), 14.0);
+    assert_eq!(formula("BTC-ETH-1").value(&values), 6.0);
+    assert_eq!(formula("2^ETH^2").value(&[3.0]), 512.0);
+}
+
+#[test]
+fn what_is_refused() {
+    use FormulaError::*;
+    let error = |text: &str| parse(text, US).unwrap_err();
+    assert!(matches!(error("-BINANCE:BTCUSDT"), Syntax { at: 0 }));
+    assert!(matches!(error("BTC+"), Syntax { .. }));
+    assert!(matches!(error("(BTC/ETH"), Syntax { .. }));
+    assert!(matches!(error("BTC ETH"), Syntax { .. }));
+    assert!(matches!(error("BTC%ETH"), Syntax { .. }));
+    assert_eq!(error("2*3"), NoSymbol);
+    assert_eq!(error("HKEX:700/2"), UnknownVenue("HKEX".to_owned()));
+    assert_eq!(error("2*FORMULA:BTC"), Nested);
+    assert_eq!(error("CUSTOM:GOLD/BINANCE:BTCUSDT"), OwnData);
+    assert_eq!(error("2*custom:GOLD"), OwnData);
+    assert_eq!(
+        error("POLYMARKET:abc*100"),
+        NoCandles(DataSource::Polymarket)
+    );
+    let ten = "A+B+C+D+E+F+G+H+I+J";
+    assert_eq!(formula(ten).legs().len(), MAX_SYMBOLS);
+    assert_eq!(error(&format!("{ten}+K")), TooManySymbols);
+    assert!(matches!(error(&"(".repeat(200)), Syntax { .. }));
+}
+
+#[test]
+fn names_and_pairs_are_not_formulas() {
+    for text in [
+        "BTC",
+        "BTC/USDT",
+        "btc-usd",
+        "BTC / USD",
+        "BTC/ETH",
+        "EUR/NOK",
+        "BINANCE:BTC/USDT",
+        "COINBASE:BTC-USD",
+        "KRAKEN:BTC/USD",
+        "coca-cola",
+        "rolls-royce",
+        "(SPY)",
+        "SPDR S&P 500 (SPY)",
+        "Fed: cut in June?",
+        "BINANCE:BTCUSDT",
+        "YAHOO:BRK-B",
+        "OKX:BTC-USDT-SWAP",
+    ] {
+        assert_eq!(detect(text, US), None, "{text}");
+    }
+}
+
+#[test]
+fn formulas_are_detected() {
+    for text in [
+        "BTCUSDT/ETHUSDT",
+        "BTCUSDT-ETHUSDT",
+        "BTCUSDT/SOL",
+        "TOTAL-TOTAL2",
+        "(BTC/ETH)-TOTAL2",
+        "1/EURUSD",
+        "BINANCE:BTC-BINANCE:ETH",
+        "NASDAQ:AAPL*2",
+    ] {
+        assert!(matches!(detect(text, US), Some(Ok(_))), "{text}");
+    }
+    assert_eq!(
+        detect("BINANCE:BTCUSDT/", US),
+        Some(Err(FormulaError::Syntax { at: 16 }))
+    );
+}
+
+fn bar(open_time: i64, open: f64, high: f64, low: f64, close: f64, volume: f64) -> Kline {
+    Kline {
+        open_time,
+        close_time: open_time + 86_399_999,
+        open,
+        high,
+        low,
+        close,
+        volume,
+    }
+}
+
+/// Bars read from TradingView, 2026-12-09: `BINANCE:BTCUSDT`, `BINANCE:ETHUSDT` and the spread of
+/// the two, daily.
+#[test]
+fn tradingviews_daily_bars() {
+    let btc = vec![
+        bar(
+            1_796_515_200_000,
+            43077.93,
+            47314.31,
+            42938.99,
+            46428.74,
+            44661.41339,
+        ),
+        bar(
+            1_796_601_600_000,
+            46428.48,
+            48766.96,
+            45867.57,
+            47428.06,
+            47593.23317,
+        ),
+    ];
+    let eth = vec![
+        bar(
+            1_796_515_200_000,
+            1329.78,
+            1464.74,
+            1327.04,
+            1431.96,
+            655539.9257,
+        ),
+        bar(
+            1_796_601_600_000,
+            1431.97,
+            1518.35,
+            1416.83,
+            1442.96,
+            572676.6059,
+        ),
+    ];
+    let spread = combine(&formula("BTCUSDT/ETHUSDT"), &[btc, eth], Timeframe::DAY_1);
+    let expected = [
+        (
+            32.39477958760096,
+            32.42321014553479,
+            32.30219014978768,
+            32.42321014553479,
+            700201.33909,
+        ),
+        (
+            32.42280215367641,
+            32.86858956589233,
+            32.11839167517371,
+            32.86858956589233,
+            620269.83907,
+        ),
+    ];
+    assert_eq!(spread.len(), 2);
+    for (bar, (open, high, low, close, volume)) in spread.iter().zip(expected) {
+        for (got, want) in [
+            (bar.open, open),
+            (bar.high, high),
+            (bar.low, low),
+            (bar.close, close),
+            (bar.volume, volume),
+        ] {
+            assert!((got - want).abs() <= want.abs() * 1e-12, "{got} {want}");
+        }
+    }
+}
+
+#[test]
+fn a_bar_needs_every_leg_and_a_value() {
+    let day = 86_400_000;
+    let a = vec![
+        bar(day, 1.0, 1.0, 1.0, 1.0, 1.0),
+        bar(2 * day, 2.0, 2.0, 2.0, 2.0, 1.0),
+        bar(3 * day, 3.0, 3.0, 3.0, 3.0, 1.0),
+    ];
+    // Stamped five hours into its day, as a New York midnight; none on day two; zero on day three.
+    let b = vec![
+        bar(day + 18_000_000, 1.0, 1.0, 1.0, 1.0, 1.0),
+        bar(3 * day, 0.0, 0.0, 0.0, 0.0, 1.0),
+    ];
+    let out = combine(&formula("BTC/ETH"), &[a, b], Timeframe::DAY_1);
+    assert_eq!(out.len(), 1);
+    assert_eq!(out[0].open_time, day);
+}
+
+#[test]
+fn a_shares_hours_meet_a_coins() {
+    let hour = 3_600_000;
+    let at = |open_time| {
+        let mut bar = bar(open_time, 2.0, 2.0, 2.0, 2.0, 1.0);
+        bar.close_time = open_time + hour - 1;
+        bar
+    };
+    // 14:30 against 15:00, and so on.
+    let share = vec![at(14 * hour + hour / 2), at(15 * hour + hour / 2)];
+    let coin = vec![at(14 * hour), at(15 * hour), at(16 * hour)];
+    let both = combine(
+        &formula("BTC/ETH"),
+        &[share.clone(), coin],
+        Timeframe::HOUR_1,
+    );
+    assert_eq!(
+        both.iter().map(|bar| bar.open_time).collect::<Vec<_>>(),
+        [15 * hour, 16 * hour]
+    );
+    let shares = combine(
+        &formula("BTC/ETH"),
+        &[share.clone(), share],
+        Timeframe::HOUR_1,
+    );
+    assert_eq!(shares[0].open_time, 14 * hour + hour / 2);
+}
+
+#[test]
+fn a_bare_share_or_index_is_not_looked_for_on_an_exchange() {
+    let formula = parse("AAPL/SPY*^GSPC+SOL", US).unwrap();
+    assert_eq!(
+        formula.canonical(),
+        "ALPACA:AAPL/ALPACA:SPY*YAHOO:^GSPC+BINANCE:SOLUSDT"
+    );
+    assert_eq!(detect("BRK/B", US), None);
+}
+
+#[test]
+fn a_formula_keeps_the_hours_of_the_leg_that_trades_least_and_is_as_late_as_the_latest() {
+    let formula = DataSource::Formula;
+    let grid = |symbol: &str| formula.market_grid(symbol);
+    assert_eq!(grid("BINANCE:BTCUSDT/BINANCE:ETHUSDT"), Grid::Utc);
+    assert_eq!(grid("YAHOO:AAPL/BINANCE:BTCUSDT"), Grid::UsEquities);
+    assert_eq!(grid("OANDA:EUR_USD/YAHOO:AAPL"), Grid::UsEquities);
+    let (source, symbol) = formula.hours_market("BINANCE:BTCUSDT*OANDA:EUR_USD");
+    assert_eq!((source, &*symbol), (DataSource::Oanda, "EUR_USD"));
+    assert!(formula.counts_down_bars_of("BINANCE:BTCUSDT/BINANCE:ETHUSDT"));
+    assert!(!formula.counts_down_bars_of("YAHOO:AAPL/BINANCE:BTCUSDT"));
+    assert_eq!(formula.data_delay("BINANCE:BTCUSDT*2"), None);
+    assert_eq!(
+        formula.data_delay("YAHOO:GC=F/BINANCE:BTCUSDT"),
+        DataSource::Yahoo.data_delay("GC=F")
+    );
+}
+
+/// Two assets' names with a separator are one pair on any venue, whatever it is priced in.
+#[test]
+fn two_assets_names_are_a_pair_and_not_a_division() {
+    for pair in [
+        "SOL/BNB",
+        "BINANCE:SOL/BNB",
+        "sol-bnb",
+        "OANDA:XAU/XAG",
+        "BIQUOTE:USD/INR",
+        "JUP/SOL",
+        "BTC/SOL",
+        "KRAKEN:JITOSOL/SOL",
+        "OKSOL/SOL",
+        "MEXC:AIINU/USD1",
+        "SPCX/USD1",
+    ] {
+        assert!(detect(pair, DataSource::Yahoo).is_none(), "{pair}");
+    }
+    for formula in ["AAPL/SOL", "ETHUSDT/SOL", "BTC/TOTAL2", "SOL/BNB*2"] {
+        assert!(
+            matches!(detect(formula, DataSource::Yahoo), Some(Ok(_))),
+            "{formula}"
+        );
+    }
+}
+
+/// A hyphen a provider writes inside a symbol stays in it.
+#[test]
+fn a_providers_hyphenated_symbol_is_one_leg() {
+    let legs = |text: &str| {
+        let formula = parse(text, DataSource::Yahoo).unwrap();
+        formula
+            .legs()
+            .iter()
+            .map(|leg| leg.symbol.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(legs("YAHOO:NOVO-B.CO / 7"), ["NOVO-B.CO"]);
+    assert_eq!(legs("YAHOO:BTC-USD/YAHOO:GC=F"), ["BTC-USD", "GC=F"]);
+    assert_eq!(legs("YAHOO:BTC-BRL / 2"), ["BTC-BRL"]);
+    assert_eq!(legs("YAHOO:BTC-INR / 2"), ["BTC-INR"]);
+    assert_eq!(legs("YAHOO:BAJAJ-AUTO.NS / 2"), ["BAJAJ-AUTO.NS"]);
+    assert_eq!(legs("YAHOO:AAPL-MSFT"), ["AAPL", "MSFT"]);
+    assert_eq!(legs("YAHOO:AAPL-BTCUSDT"), ["AAPL", "BTCUSDT"]);
+    assert_eq!(legs("HYPERLIQUID:PURR/USDC*2"), ["PURR/USDC"]);
+    assert_eq!(legs("OKX:BTC-USDT-SWAP^2"), ["BTC-USDT-SWAP"]);
+    // Pairs priced in a coin are markets, so what is between them is arithmetic.
+    assert_eq!(legs("ETHBTC/SOLBTC"), ["ETHBTC", "SOLBTC"]);
+    assert_eq!(legs("LINKBTC-ETHBTC"), ["LINKBTC", "ETHBTC"]);
+    assert_eq!(legs("BINANCE:LINKETH/UNIETH"), ["LINKETH", "UNIETH"]);
+    assert_eq!(legs("OKX:BTC-USDT-OKX:ETH-USDT"), ["BTC-USDT", "ETH-USDT"]);
+    assert_eq!(legs("HYPERLIQUID:ETH/HYPERLIQUID:BTC"), ["ETH", "BTC"]);
+    assert_eq!(legs("YAHOO:AAPL-YAHOO:MSFT"), ["AAPL", "MSFT"]);
+    assert_eq!(legs("YAHOO:AAPL - MSFT"), ["AAPL", "MSFT"]);
+}
+
+/// Any formula reads back from the text it is filed under, whatever the shapes of its symbols
+/// and the order of its arithmetic; and no text panics the reader.
+#[test]
+fn random_formulas_read_back_and_random_text_never_panics() {
+    const LEGS: [&str; 24] = [
+        "BINANCE:BTCUSDT",
+        "BINANCE:ETHUSDT.P",
+        "COINBASE:BTC-USD",
+        "KRAKEN:BTC/USD",
+        "OKX:BTC-USDT-SWAP",
+        "KUCOIN:ETH-USDT",
+        "GATEIO:ETH_USDT",
+        "BITVAVO:BTC-EUR",
+        "OANDA:EUR_USD",
+        "YAHOO:BRK-B",
+        "YAHOO:NOVO-B.CO",
+        "YAHOO:BAJAJ-AUTO.NS",
+        "YAHOO:BTC-INR",
+        "YAHOO:^GSPC",
+        "YAHOO:GC=F",
+        "YAHOO:EURUSD=X",
+        "ALPACA:AAPL",
+        "HYPERLIQUID:PURR/USDC",
+        "HYPERLIQUID:xyz:SP500",
+        "HYPERLIQUID:@107",
+        "COINGECKO:wrapped-bitcoin",
+        "CRYPTOCAP:TOTAL2",
+        "BIQUOTE:EURUSD",
+        "BITSTAMP:BTCUSD",
+    ];
+    let mut seed = 0x2545_f491_4f6c_dd1d_u64;
+    let mut next = move |below: usize| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed % below as u64) as usize
+    };
+    fn write(next: &mut impl FnMut(usize) -> usize, depth: usize, out: &mut String) {
+        if depth > 3 || next(3) == 0 {
+            match next(6) {
+                0 => out.push_str(["1", "100", "0.5", "2"][next(4)]),
+                _ => out.push_str(LEGS[next(LEGS.len())]),
+            }
+            return;
+        }
+        let wrapped = next(3) == 0;
+        if wrapped {
+            out.push('(');
+        }
+        write(next, depth + 1, out);
+        out.push(' ');
+        out.push(['+', '-', '*', '/', '^'][next(5)]);
+        out.push(' ');
+        write(next, depth + 1, out);
+        if wrapped {
+            out.push(')');
+        }
+    }
+    let mut read = 0;
+    for _ in 0..4_000 {
+        let mut text = String::new();
+        write(&mut next, 0, &mut text);
+        let Ok(formula) = parse(&text, DataSource::Yahoo) else {
+            continue;
+        };
+        read += 1;
+        let canonical = formula.canonical();
+        let again = parse(&canonical, DataSource::Yahoo).expect(&canonical);
+        assert_eq!(again.canonical(), canonical, "{text}");
+        assert_eq!(again, formula, "{text} -> {canonical}");
+        assert!(!formula.title().is_empty());
+    }
+    assert!(read > 2_000, "{read}");
+    const PIECES: [&str; 20] = [
+        "(", ")", "+", "-", "*", "/", "^", ":", " ", ".", "BTC", "USDT", "BINANCE", "FORMULA:",
+        "1", "=", "é", "漢", "_", "!",
+    ];
+    for _ in 0..20_000 {
+        let text: String = (0..next(24)).map(|_| PIECES[next(PIECES.len())]).collect();
+        let _ = detect(&text, DataSource::Yahoo);
+        if let Ok(formula) = parse(&text, DataSource::Yahoo) {
+            let canonical = formula.canonical();
+            let _ = (formula.title(), parse(&canonical, DataSource::Yahoo));
+        }
+    }
+}
+
+/// A currency pair's day and week are stamped the evening before; they pair with the day and week
+/// they trade, not the ones before.
+#[test]
+fn a_bar_stamped_the_evening_before_belongs_to_the_next_day() {
+    const DAY: i64 = 86_400_000;
+    const HOUR: i64 = 3_600_000;
+    // 2026-11-16 is a Monday.
+    let monday = 20_773 * DAY;
+    let bar = |open_time: i64, close: f64| Kline {
+        open_time,
+        close_time: open_time + DAY - 1,
+        open: close,
+        high: close,
+        low: close,
+        close,
+        volume: 0.0,
+    };
+    let formula = parse("YAHOO:AAPL*YAHOO:EURUSD=X", DataSource::Yahoo).unwrap();
+    for (timeframe, step) in [(Timeframe::DAY_1, DAY), (Timeframe::WEEK_1, 7 * DAY)] {
+        let share = vec![bar(monday, 2.0), bar(monday + step, 3.0)];
+        let pair = vec![
+            bar(monday - 3 * HOUR, 10.0),
+            bar(monday + step - 3 * HOUR, 100.0),
+        ];
+        let candles = combine(&formula, &[share, pair], timeframe);
+        assert_eq!(
+            candles
+                .iter()
+                .map(|c| (c.open_time, c.close))
+                .collect::<Vec<_>>(),
+            [(monday, 20.0), (monday + step, 300.0)]
+        );
+    }
+}
+
+/// TradingView's week of `(BINANCE:ETHUSDT+BINANCE:SOLUSDT)/BINANCE:BNBUSDT` from 2026-11-30 and
+/// the seven days it is made of, read off its chart.
+#[test]
+fn a_week_rolled_up_from_days_is_tradingviews() {
+    const DAY: i64 = 86_400_000;
+    let monday = 20_787 * DAY;
+    let days = [
+        [3.112157951, 3.143216036, 3.10077135, 3.133220363],
+        [3.133238391, 3.142126575, 3.067589059, 3.067589059],
+        [3.067571388, 3.085627231, 3.063961103, 3.072826476],
+        [3.072789396, 3.242198937, 3.072789396, 3.242198937],
+        [3.242112562, 3.419611123, 3.222475366, 3.419611123],
+        [3.419531686, 3.419531686, 3.208783048, 3.26114365],
+        [3.261196839, 3.283273517, 3.256122293, 3.256122293],
+    ];
+    let candles: Vec<Kline> = days
+        .iter()
+        .enumerate()
+        .map(|(day, [open, high, low, close])| Kline {
+            open_time: monday + day as i64 * DAY,
+            close_time: monday + (day as i64 + 1) * DAY - 1,
+            open: *open,
+            high: *high,
+            low: *low,
+            close: *close,
+            volume: 1.0,
+        })
+        .collect();
+    let weeks = roll_up(&candles, Timeframe::WEEK_1);
+    assert_eq!(weeks.len(), 1);
+    let week = &weeks[0];
+    assert_eq!(
+        (week.open, week.high, week.low, week.close),
+        (3.112157951, 3.419611123, 3.063961103, 3.256122293)
+    );
+    assert_eq!((week.open_time, week.volume), (monday, 7.0));
+    assert!(opens_its_bucket(&candles[0], Timeframe::WEEK_1));
+    assert!(!opens_its_bucket(&candles[1], Timeframe::WEEK_1));
+    assert_eq!(leg_timeframe(Timeframe::WEEK_1), Timeframe::DAY_1);
+    assert_eq!(leg_timeframe(Timeframe::DAY_1), Timeframe::DAY_1);
+}
+
+/// Every spelling of one market a venue's naming reads, bare and with its prefix, stays one market.
+#[test]
+fn a_venues_spellings_of_one_market_are_not_arithmetic() {
+    let mut split = Vec::new();
+    for (source, spellings) in crate::market::grammar::pinned::SPELLINGS {
+        // A prediction market's ids are never typed; `BTC/USD/X` is no market and does divide.
+        let typed = spellings
+            .iter()
+            .filter(|spelling| !source.is_line_chart() && **spelling != "BTC/USD/X");
+        for spelling in typed {
+            let prefixed = format!("{}:{spelling}", source.watchlist_slug());
+            for text in [(*spelling).to_owned(), prefixed] {
+                if matches!(detect(&text, US), Some(Ok(_))) {
+                    split.push(text);
+                }
+            }
+        }
+    }
+    assert!(split.is_empty(), "{split:?}");
+    for text in [
+        "BINANCE:BTC/USDT.P",
+        "BYBIT:btc-usdt.p",
+        "BITGET:ETH/USDC.P",
+        "SOL/BNB.P",
+    ] {
+        assert_eq!(detect(text, US), None, "{text}");
+    }
+    assert_eq!(
+        legs_of("BINANCE:ETHUSDT.P/BINANCE:BTCUSDT.P"),
+        ["ETHUSDT.P", "BTCUSDT.P"]
+    );
+    assert_eq!(legs_of("ETHUSDT/BTCUSDT.P"), ["ETHUSDT", "BTCUSDT.P"]);
+    assert_eq!(legs_of("TOTAL2/BTC"), ["TOTAL2", "BTCUSDT"]);
+}
+
+fn legs_of(text: &str) -> Vec<String> {
+    let read = detect(text, US).and_then(Result::ok);
+    let read = read.unwrap_or_else(|| panic!("{text} is no formula"));
+    read.legs().iter().map(|leg| leg.symbol.clone()).collect()
+}
+
+/// A day's last `7h` candle is three hours long: it is not the next day's first one.
+#[test]
+fn a_candle_cut_short_at_midnight_keeps_its_own_bar() {
+    const HOUR: i64 = 3_600_000;
+    let at = |open: i64, close: i64| {
+        let mut bar = bar(open * HOUR, 2.0, 2.0, 2.0, 2.0, 1.0);
+        bar.close_time = close * HOUR - 1;
+        bar
+    };
+    let leg = vec![at(14, 21), at(21, 24), at(24, 31)];
+    let both = combine(
+        &formula("BTC/ETH"),
+        &[leg.clone(), leg],
+        Timeframe::parse("7h").unwrap(),
+    );
+    assert_eq!(
+        both.iter()
+            .map(|bar| bar.open_time / HOUR)
+            .collect::<Vec<_>>(),
+        [14, 21, 24]
+    );
+}
+
+/// The canonical text is the formula: floating point adds and multiplies in the order written.
+#[test]
+fn the_canonical_text_keeps_the_order_of_the_arithmetic() {
+    for text in [
+        "BTC+(10000000000000000-10000000000000000)",
+        "BTC+(ETH+SOL)",
+        "BTC*(ETH/SOL)",
+        "BTC*(ETH*SOL)",
+        "BTC^(ETH^2)",
+        "(BTC^ETH)^2",
+    ] {
+        let read = formula(text);
+        assert_eq!(formula(&read.canonical()), read, "{text}");
+    }
+    assert_eq!(
+        canonical("(BTC+ETH)+SOL"),
+        "BINANCE:BTCUSDT+BINANCE:ETHUSDT+BINANCE:SOLUSDT"
+    );
+}
+
+/// A formula is filed under its canonical text, which must itself be short enough to read.
+#[test]
+fn a_formula_whose_canonical_text_is_too_long_is_refused() {
+    let times = |count: usize| vec!["BTC"; count].join("+");
+    let longest = formula(&times(37)).canonical();
+    assert!(parse(&format!("FORMULA:{longest}"), US).is_ok());
+    assert_eq!(parse(&times(40), US), Err(FormulaError::TooLong));
+    assert_eq!(detect(&times(40), US), Some(Err(FormulaError::TooLong)));
+}
+
+/// A pair after a venue is one market only where the venue is the whole text's: what stands before
+/// it is arithmetic.
+#[test]
+fn arithmetic_before_a_venue_is_not_taken_for_its_prefix() {
+    for (text, leg) in [
+        ("1/COINBASE:BTC-USD", "BTC-USD"),
+        ("100*KRAKEN:BTC/USD", "BTC/USD"),
+        ("2^OKX:BTC-USDT", "BTC-USDT"),
+    ] {
+        assert_eq!(
+            legs_of(text).last().map(String::as_str),
+            Some(leg),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn no_symbol_starts_with_a_dot() {
+    // Filed as Yahoo Finance's `-X`, `NASDAQ:.X` could not be read back.
+    for text in ["BTCUSDT+NASDAQ:.X", "BTCUSDT+.X", "BTCUSDT*.5"] {
+        assert!(parse(text, DataSource::Yahoo).is_err(), "{text}");
+    }
+}
+
+#[test]
+fn an_exchange_prefix_spells_its_leg_as_the_symbol_alone_is_spelled() {
+    for (text, canonical) in [
+        ("TSX:RY/NASDAQ:AAPL", "YAHOO:RY.TO/ALPACA:AAPL"),
+        ("TSX:BBD.B-TSXV:DEF", "YAHOO:BBD-B.TO-YAHOO:DEF.V"),
+        ("1/tsx:RY.TO", "1/YAHOO:RY.TO"),
+    ] {
+        assert_eq!(formula(text).canonical(), canonical, "{text}");
+    }
+}
+
+#[test]
+fn a_formula_claims_no_more_of_its_candles_than_its_legs_do() {
+    use crate::market::session::SessionMode;
+    let formula = DataSource::Formula;
+    let hour = Timeframe::HOUR_1;
+    assert!(!formula.has_extended_hours("YAHOO:AAPL/BINANCE:BTCUSDT"));
+    // Volume where a leg has one to add.
+    assert!(!formula.provides_volume("1/YAHOO:EURUSD=X", hour));
+    assert!(!formula.provides_volume("CRYPTOCAP:TOTAL-CRYPTOCAP:TOTAL2", hour));
+    assert!(formula.provides_volume("YAHOO:EURUSD=X*BINANCE:BTCUSDT", hour));
+    // No countdown, bar clock or live price over a market that shuts or answers late.
+    let shutting = "BINANCE:BTCUSDT/BIQUOTE:EURUSD";
+    assert!(!formula.counts_down_bars_of(shutting));
+    assert_eq!(formula.bar_clock(shutting), None);
+    assert_eq!(formula.bar_clock("1/OANDA:EUR_USD"), None);
+    for symbol in [shutting, "1/CRYPTOCAP:TOTAL"] {
+        assert!(
+            !formula.bars_are_real_time(symbol, hour, SessionMode::Regular),
+            "{symbol}"
+        );
+    }
+    let coins = "BINANCE:ETHUSDT/BINANCE:BTCUSDT";
+    assert!(formula.counts_down_bars_of(coins) && formula.bar_clock(coins).is_some());
+    assert!(formula.bars_are_real_time(coins, hour, SessionMode::Regular));
+}
+
+#[test]
+fn a_pair_written_joined_is_spelled_as_its_venue_writes_it() {
+    for (text, symbol) in [
+        ("COINBASE:BTCUSD", "BTC-USD"),
+        ("OKX:ETHUSDT", "ETH-USDT"),
+        ("KRAKEN:XBTUSD", "BTC/USD"),
+        ("KUCOIN:SOLUSDT", "SOL-USDT"),
+        ("GATEIO:PEPEUSDT", "PEPE_USDT"),
+        ("BITVAVO:BTCEUR", "BTC-EUR"),
+        ("COINBASE:ETHBTC", "ETH-BTC"),
+        ("OANDA:EURUSD", "EUR_USD"),
+        ("OANDA:SPX500USD", "SPX500_USD"),
+        // Venues that join them too, and what is written apart already.
+        ("BINANCE:BTCUSDT", "BTCUSDT"),
+        ("BYBIT:BTCUSDT.P", "BTCUSDT.P"),
+        ("COINBASE:BTC-USD", "BTC-USD"),
+        ("OANDA:EUR_USD", "EUR_USD"),
+        // A token on its own, though it ends like a pair.
+        ("COINBASE:WBTC", "WBTC-USD"),
+        ("COINBASE:CBETH", "CBETH-USD"),
+        ("COINBASE:PYUSD", "PYUSD-USD"),
+        ("KUCOIN:STETH", "STETH-USDT"),
+        // TradingView's tickers are pairs: Sonic, Gravity, Curve and Threshold in dollars.
+        ("COINBASE:SUSD", "S-USD"),
+        ("COINBASE:GUSD", "G-USD"),
+        ("COINBASE:CRVUSD", "CRV-USD"),
+        ("COINBASE:TUSD", "T-USD"),
+        // The same letters are a token where the venue lists it and not that pair.
+        ("KUCOIN:TUSD", "TUSD-USDT"),
+        ("KRAKEN:AIXBT", "AIXBT/USD"),
+        ("KRAKEN:AIXBTUSD", "AIXBT/USD"),
+        ("OKX:OKSOL", "OKSOL-USDT"),
+        ("GATEIO:龙虾USDT", "龙虾_USDT"),
+    ] {
+        assert_eq!(legs_of(&format!("{text}*2")), [symbol], "{text}");
+    }
+    // Coinbase's premium over Binance, as it is typed there.
+    assert_eq!(
+        legs_of("COINBASE:BTCUSD/BINANCE:BTCUSDT"),
+        ["BTC-USD", "BTCUSDT"]
+    );
+}
+
+/// A venue that writes a separator inside its pairs does not take any word after one: what
+/// follows a whole pair, a number or another market is arithmetic.
+#[test]
+fn arithmetic_after_a_pair_venue_symbol_is_not_part_of_its_name() {
+    for (text, symbols) in [
+        ("COINBASE:BTCUSD-1", &["BTC-USD"][..]),
+        ("coinbase:btcusd-1", &["BTC-USD"]),
+        ("COINBASE:BTC-1", &["BTC-USD"]),
+        ("KRAKEN:XBTUSD/2", &["BTC/USD"]),
+        ("KRAKEN:XBTUSD/ETHUSDT", &["BTC/USD", "ETHUSDT"]),
+        ("OKX:BTCUSDT-ETHUSDT", &["BTC-USDT", "ETHUSDT"]),
+        ("KUCOIN:ETH-100", &["ETH-USDT"]),
+        ("BITVAVO:BTCEUR-AAPL", &["BTC-EUR", "AAPL"]),
+        // Money, and a coin after what is no pair yet, are still the quote.
+        ("COINBASE:ETH-BTC*2", &["ETH-BTC"]),
+        ("COINBASE:CBETH-ETH*2", &["CBETH-ETH"]),
+        ("COINBASE:CBETH-USD-1", &["CBETH-USD"]),
+    ] {
+        assert_eq!(legs_of(text), symbols, "{text}");
+    }
+    assert_eq!(
+        canonical("(COINBASE:BTCUSD-1)*100"),
+        "(COINBASE:BTC-USD-1)*100"
+    );
+}

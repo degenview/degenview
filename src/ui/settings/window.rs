@@ -178,6 +178,8 @@ pub enum SettingsAction {
     SetLanguage(crate::i18n::Preference),
     /// A chart time zone on the Appearance page was picked.
     SetChartTimezone(crate::model::timezone::ChartTimezone),
+    /// What a market's change is measured from, picked on the Appearance page.
+    SetDailyChange(crate::model::watchlist::daily_change::DailyChange),
     /// The language prompt's Restart Now: quit and open the app again.
     Restart,
     /// A switch on the Notifications page changed: the whole new settings value.
@@ -502,6 +504,12 @@ pub fn show(
                     ) {
                         actions.push(SettingsAction::SetChartTimezone(timezone));
                     }
+                    if let Some(choice) = crate::ui::settings::appearance::daily_change(
+                        ui,
+                        crate::model::watchlist::daily_change::active(),
+                    ) {
+                        actions.push(SettingsAction::SetDailyChange(choice));
+                    }
                 },
             );
         }
@@ -650,9 +658,7 @@ pub fn show(
             page_shell(
                 &mut page,
                 section,
-                tr!(
-                    "Route DegenView's connections through a proxy, such as the one your VPN or network sets."
-                ),
+                tr!("Configure the proxy and DNS resolver DegenView uses for network connections."),
                 |ui| {
                     crate::ui::settings::network::body(
                         ui,

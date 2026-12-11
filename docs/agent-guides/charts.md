@@ -14,8 +14,21 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
   touching axis labels, ticks, tags or the corner button. Axis-column tags: `PriceScale::tag_label`,
   not bare `PriceFormat`.
 - Every chart price (axes, tags, crosshair/OHLC, ruler/Fibonacci, high/low markers):
-  `ChartAppearance::price_format()` and `PriceFormat`, never `format::price` (fine on other
-  screens). Watchlist uses `PriceFormat::AUTO`.
+  `ChartAppearance::price_format()` and `PriceFormat`. Everywhere else a market's price is written
+  with `PriceFormat::quoted(source, symbol)` (the places it is quoted in, `DataSource::quoted_decimals`,
+  and units for a sum of trillions): watchlist rows and detail, the tab title, the Pine preview's
+  price line (its card's), portfolio cards, and the symbol picker's rows, banner and detail through
+  `watchlist::quote::market_price_text` / `market_change_text`. There is no other price formatter:
+  `format::price` is gone, so a market reads the same on every screen.
+- A market written in units (`DataSource::quoted_in_units`: the dollar market caps `TOTAL`, `TOTAL2`,
+  `TOTAL3`; never the percent dominances, never a rule on how large a number is) sets
+  `PriceFormat::in_units`: from 1,000 up, automatic precision writes `1.736T`, `773.0B`, `59.54B` (four
+  significant digits, the units table of `format::COUNT_UNITS` that volumes use), an axis takes the
+  places its tick spacing needs in that unit (`1.75T`, `1.80T`), `difference` is in its own unit.
+  `plain` (clipboard, editors) and pinned places keep the whole number; `tick_size` and `picked` follow
+  the digits printed. `ChartCard::price_format()` sets it from the market it last drew; a script pane keeps
+  its declared format. A new consumer that prints a market's price takes `PriceFormat::quoted`, not
+  `quoted_decimals` alone.
 - Automatic precision deliberately differs from Swift: no decimals from 1,000, two from 1, four
   significant digits below 1 (`0.5864`, `0.05864`, `0.003142`), leading-zero count below `0.001`
   (`0.0₅278`). The places come from the price's own decade, never from its rounded label
@@ -26,10 +39,22 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
   `degenview_chart_core`, [Chart canvas](../chart-canvas.md#grid-lines)); bold labels are the
   the same face drawn twice `price_text::faux_bold_offset` (one device pixel) apart (Inter ships regular only); `ui::chart::price_text`
   paints the subscript count.
-- The time-axis tag (crosshair, locked time line, point pick, drawings' time lines) is
-  `ui::chart::time_tag` and reads as TradingView's: `Fri 04 Dec '26   21:56`, with seconds below a
-  minute, the date alone from a day up. The date is `i18n::datetime::axis_date`. Other screens keep
-  `format::timestamp`.
+- A bar's time on a chart is written by one function, `ui::chart::time_tag`: the time-axis tag
+  (crosshair, locked time line, point pick, drawings' time lines), the values tooltip, the bar
+  readouts, the Logs range and the scroll-to-bar marker. By default it reads as TradingView's:
+  `Fri 04 Dec '26   21:56`, with seconds below a minute, the date alone from a day up.
+- How it writes them is one `MomentFormat` for the whole app, not per chart, as in TradingView
+  (which keeps `date_format`, `date_format_with_weekday` and `time_hours_format` with the account).
+  Chart Settings ▸ Appearance ▸ Time axis edits it; `model::chart::moment_format::active` reads it;
+  the store keeps it in `chart.dateTime` (local to this computer, like the time zone).
+  - `DateFormat`: the 18 presets of TradingView's date menu, in its order. Every language writes a
+    preset the same way and translates only the names. A user who picked none gets the language's
+    default (`04 Dec '26`; Chinese `2026-12-04`).
+  - The short weekday before the date is its own switch.
+  - `TimeFormat`: 24-hour (`21:56`) or 12-hour (`9:56 PM`). The clock marks along the axis use it
+    too; the date marks stay short.
+- Other screens (the table view, tabs outside the chart) keep `format::timestamp` and a 24-hour
+  clock.
 - `axis_decimals` (0–12) and `axis_small_prices` stay chart-local across template application.
 
 ## The header over the plot

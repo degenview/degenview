@@ -43,7 +43,7 @@ against SQLite, and every sync problem leaves the app fully usable.
 Never synced: market and icon caches, portfolio valuation history, which paper account or
 portfolio is selected, live paper quotes, webhook endpoints and their Keychain secrets, API keys, **live trading** (broker credentials, orders sent and not yet confirmed, and how to trade: a Mac must never act on another Mac's live orders, and a trading credential never leaves the Mac it was entered on), MCP clients/tokens/port and the MCP activity log, Pine alert subscriptions
 (they bind device-local chart ids), the open tabs and windows, alert runtime state and history,
-snapshot consent and the snapshot providers' API keys and tokens, `content.prefs` (whether a Post card may fetch a preview from X), `drawing.favoritesBar` (where the favorite tools' bar sits and whether it is hidden: it suits one screen), `chart.keptTimeframes` (this Mac's record of unlinked chart timeframes, against older builds), `indicatorPicker.recents` (what was used last on this computer), `indicatorPicker.chartSection` and `indicatorPicker.editorSection` (the sidebar section each picker was left on), and `setup.seen` (which [Setup Assistant](setup-assistant.md) steps were shown on this Mac: a key or an account belongs to one computer). Every document table and `setting` key is classified in
+snapshot consent and the snapshot providers' API keys and tokens, `content.prefs` (whether a Post card may fetch a preview from X), `drawing.favoritesBar` (where the favorite tools' bar sits and whether it is hidden: it suits one screen), `chart.timezone` and `chart.dateTime` (the chart time zone and how charts write dates and times), `chart.keptTimeframes` (this Mac's record of unlinked chart timeframes, against older builds), `indicatorPicker.recents` (what was used last on this computer), `indicatorPicker.chartSection` and `indicatorPicker.editorSection` (the sidebar section each picker was left on), and `setup.seen` (which [Setup Assistant](setup-assistant.md) steps were shown on this Mac: a key or an account belongs to one computer). Every document table and `setting` key is classified in
 `src/sync/record/policy.rs`, and a test fails when one is added without a decision; unclassified means
 local.
 
@@ -220,6 +220,7 @@ stays safe. (Read from the code; it has not been tried between two real builds.)
 | A new field on an existing tool **without** the marker | The older build decodes the drawing, ignores the field and re-saves it without it, and the stripped copy syncs back over the newer one. Not allowed: see the rule below. |
 | A new kind of paper journal note (`order_retired`, `position_retired`: [currency checks](architecture/runtime.md)) | The paper account holding it does not decode there, so the record is kept in the inbox as `invalid` and the mirror stays as it was until the app is updated. A downgrade on the same Mac cannot read paper trading at all. |
 | A market on a venue the older build lacks, in a watchlist, price alert, portfolio or paper account | The record from iCloud is kept in the inbox as `invalid` and applied after an update. A **downgrade on the same Mac** cannot read that whole table (`documents_strict`): for watchlists, none of the lists, and nothing is overwritten. Every venue added has this effect. |
+| A currency the older build lacks (`cad`) on a portfolio or a transaction | The same as a venue it lacks: the record is kept in the inbox as `invalid`, and a downgrade on the same Mac cannot read portfolios. |
 | A market of the user's own data (`CUSTOM:CODE`, [custom data](custom-data.md)) | As for any venue it lacks, above. A current build on another Mac reads it and says "No series of this name is set up on this computer": data sources and their observations never sync, so one code can name different data on two Macs. |
 | A new record kind (as pictures were), or a higher `SCHEMA_VERSION` | Kept in the inbox, applied by the first launch that reads it (see above). |
 | A new tool, magnet or cursor value in `drawing.prefs` (and the values-tooltip switch) | That one option falls back to its default; the others are kept. (A save writes only the options changed, so what this build cannot read stays stored.) An older build that re-saves the setting leaves out the `cursor` it does not know, and that copy syncs back. |
@@ -246,6 +247,12 @@ So are the chart grid's sizes (`sizes` in a layout, `width` and `heights` in a c
 writes none, and an older build that re-saves a resized layout makes it even again.
 
 Sync symbol (`sync.symbol`, written only while on) is dropped the same way.
+
+A watchlist's extended hours column and its sort are not entries of `display.columns` or
+`display.sort`, which an older build decodes strictly (it would refuse every list). They are
+`display.shows_extended_hours` and `display.extended_hours_ascending`, written only while in use; an
+older build skips them and turns the column off when it re-saves that list. A new watchlist column or
+sort key has to be stored the same way.
 
 A chart's own timeframe (`timeframe` in a chart row, `sync.timeframe` false) is also dropped by an
 older build. The newer build that wrote it restores it, in what the app reads, from its local

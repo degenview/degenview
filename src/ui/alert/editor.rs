@@ -80,7 +80,8 @@ pub fn show(
     now_ms: i64,
 ) -> Option<PriceAlertEditorOutcome> {
     let mut outcome = None;
-    let shown = egui::Modal::new(Id::unique("price-alert-editor"))
+    let modal_id = kit::sheet::window_id(ctx, Id::unique("price-alert-editor"));
+    let shown = egui::Modal::new(modal_id)
         .backdrop_color(Color32::from_black_alpha(110))
         .frame(
             egui::Frame::new()
@@ -310,7 +311,11 @@ fn header(ui: &mut egui::Ui, state: &PriceAlertEditorState) {
         &format!(
             "{} · {}",
             state.draft.asset().name,
-            state.draft.asset().source().display_name()
+            state
+                .draft
+                .asset()
+                .source()
+                .name_beside(&state.draft.asset().instrument.symbol)
         ),
         size::SUBHEADLINE + 1.0,
         kit::REGULAR,
@@ -447,13 +452,9 @@ fn value_section(ui: &mut egui::Ui, state: &mut PriceAlertEditorState) {
                 }
             }
         });
-        if state.draft.reference().is_none() {
+        if let Some(blocker) = state.draft.percentage_blocker() {
             ui.add_space(8.0);
-            hint(
-                ui,
-                tr!("A fresh current price is required for percentage alerts."),
-                kit::ORANGE,
-            );
+            hint(ui, blocker, kit::ORANGE);
         } else if let Some(level) = state
             .draft
             .condition()
@@ -592,7 +593,7 @@ fn footer(
         let summary = state
             .draft
             .summary()
-            .unwrap_or_else(|| tr!("Set a level to create the alert.").to_owned());
+            .unwrap_or_else(|| state.draft.missing().to_owned());
         let width = ui.available_width() - 76.0 - 120.0 - 24.0;
         ui.allocate_ui_with_layout(
             Vec2::new(width, 30.0),

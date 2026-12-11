@@ -325,7 +325,7 @@ a script, on a chart and in an alert.
 - A candle series' quote is stamped with when its newest candle last arrived while forming, and with
   the end of its time after that, so an update in place is a later quote and an old candle is not.
 - **Any level.** Levels, percentages and dragged lines may be zero or negative
-  (`DataSource::has_signed_values`). A percentage is of the value's size, so "rises" from −50 goes
+  (`DataSource::takes_alert_levels_below_zero`). A percentage is of the value's size, so "rises" from −50 goes
   towards zero.
 - **Scripts.** A script alert starts over without notifying when its chart's candles, or a series
   it requests, were rewritten. Script alerts run only while the app is open.

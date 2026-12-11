@@ -143,9 +143,13 @@ fn what_a_stream_sends_is_stored_and_a_dropped_connection_is_made_again() {
     supervisor.apply(std::slice::from_ref(&source), std::slice::from_ref(&series));
     wait_for(|| times(&series) == [100_000, 200_000, 300_000]);
     wait_for(|| supervisor.standing(&source.id).status.state == ConnectionState::Connected);
+    // The report is published after the rows are stored.
+    wait_for(|| {
+        let imported = supervisor.standing(&source.id).last_import;
+        imported.is_some_and(|imported| imported.report.accepted == 3)
+    });
     let standing = supervisor.standing(&source.id);
     assert_eq!(standing.gaps.map(|gaps| gaps.count), Some(1));
-    assert_eq!(standing.last_import.unwrap().report.accepted, 3);
     assert_eq!(*server.heard.lock().unwrap(), ["subscribe", "subscribe"]);
     // Stopping ends the connection.
     supervisor.apply(&[], &[]);

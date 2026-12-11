@@ -1,5 +1,5 @@
-//! The preview chart: the market and timeframe the script is tried on, the candle fetch and
-//! refresh, the debounced apply and the stale-output handling. Ported from
+//! The preview chart: the market and timeframe the script is tried on, the candle fetch, refresh
+//! and older history, the debounced apply and the stale-output handling. Ported from
 //! `ScriptPreviewViewModel`, `ScriptPreviewPane` and `ScriptPreviewMarketPicker`.
 //!
 //! The preview never raises alerts: it only ever calls `ChartCard::set_pine_source`, which runs
@@ -13,6 +13,7 @@ use crate::service::work_queue::Pending;
 use crate::store::SharedStore;
 use crate::ui::ChartCard;
 use degenview_market::error::ProviderError;
+use degenview_market_core::market::history::OlderHistory;
 use degenview_market_core::{DataSource, InstrumentId, Kline, Listing, Timeframe};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -20,10 +21,12 @@ use std::time::{Duration, Instant};
 
 pub(super) mod chart;
 mod fetch;
+mod history;
 pub(super) mod market_picker;
 mod source;
 mod state;
 
+pub(super) use history::{BacktestRange, Coverage};
 use market_picker::Picker;
 
 const MARKET_KEY: &str = "scriptPreview.market";
@@ -31,11 +34,14 @@ const RECENTS_KEY: &str = "scriptPreview.recents";
 const TIMEFRAME_KEY: &str = "scriptPreview.timeRange";
 const CANDLE_KEY: &str = "scriptPreview.candleCount";
 const YZOOM_KEY: &str = "scriptPreview.yZoom";
+const RANGE_KEY: &str = "scriptPreview.range";
 const RECENTS_LIMIT: usize = 5;
 /// Quiet time after the last keystroke before the chart takes the new source.
 const APPLY_DELAY: Duration = Duration::from_millis(350);
 const REFRESH_INTERVAL: Duration = Duration::from_secs(5);
 
+/// The newest candles asked for by each fetch, and the whole of the shortest range; what a longer
+/// range wants before them is paged in.
 const CANDLE_LIMIT: u32 = 500;
 
 /// A market the preview can chart: a crypto or stock one, or a series of the user's own.
@@ -54,7 +60,7 @@ impl PreviewMarket {
         }
     }
 
-    /// Exchanges, aggregators, DEX pairs, stocks and the user's own series; not prediction
+    /// Exchanges, aggregators, DEX pairs, stocks, the crypto market caps and the user's own series; not prediction
     /// markets (no candles a script runs on) or the CoinMarketCap indices.
     pub fn is_supported(source: DataSource) -> bool {
         matches!(
@@ -65,6 +71,7 @@ impl PreviewMarket {
                 | DataSource::Kraken
                 | DataSource::Bybit
                 | DataSource::Bitget
+                | DataSource::KuCoin
                 | DataSource::Gate
                 | DataSource::Mexc
                 | DataSource::Bitvavo
@@ -74,6 +81,7 @@ impl PreviewMarket {
                 | DataSource::DexScreener
                 | DataSource::Alpaca
                 | DataSource::Yahoo
+                | DataSource::CryptoCap
                 | DataSource::Custom
         )
     }
@@ -147,8 +155,15 @@ pub struct PreviewState {
     error: Option<ProviderError>,
     inbox: Option<Pending<Result<Vec<Kline>, ProviderError>>>,
     last_fetch: Option<Instant>,
+    /// How often the user's series had been rewritten when the last fetch was asked, and when the
+    /// candles held were taken.
+    asked_restated: u64,
+    candles_restated: u64,
     /// What the candles on screen were fetched for.
     fetched_for: Option<(PreviewMarket, Timeframe)>,
+    range: BacktestRange,
+    older: OlderHistory,
+    backfill: Option<history::Backfill>,
     card: ChartCard,
     script_id: Option<String>,
     script_type: Option<ScriptType>,
@@ -190,6 +205,7 @@ pub(super) struct Summary {
     pub price: Option<String>,
     pub timeframe: Timeframe,
     pub listing: Listing,
+    pub range: BacktestRange,
 }
 
 impl PreviewState {
@@ -206,6 +222,7 @@ impl PreviewState {
                 .map(|(price, change)| format!("{price}  {}", signed_percent(change))),
             timeframe: self.timeframe,
             listing: InstrumentId::new(self.market.source, self.market.ticker.as_str()).listing(),
+            range: self.range,
         }
     }
 }

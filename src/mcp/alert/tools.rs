@@ -64,7 +64,7 @@ pub struct CreateAlertParams {
     /// The market data provider.
     pub source: McpSource,
     /// The provider's own symbol, as for `degenview_add_chart`.
-    #[schemars(length(min = 1, max = 128))]
+    #[schemars(length(min = 1, max = degenview_market_core::market::formula::MAX_BYTES))]
     pub symbol: String,
     pub condition: McpCondition,
     /// The trigger price as a plain decimal string in `currency` (the market's own quote when that
@@ -217,7 +217,8 @@ impl DegenViewMcp {
         })?;
         // The market is named here, so a level it cannot have stops before the app. An update
         // names only the alert; the app applies the same rule there.
-        if !source.has_signed_values() && !target_text.parse::<f64>().is_ok_and(|level| level > 0.0)
+        if !source.takes_alert_levels_below_zero()
+            && !target_text.parse::<f64>().is_ok_and(|level| level > 0.0)
         {
             return Err(invalid(LEVEL_RULE));
         }
