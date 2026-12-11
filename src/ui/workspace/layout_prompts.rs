@@ -12,11 +12,18 @@ use eframe::egui::{self, Id};
 
 const WIDTH: f32 = 420.0;
 
+/// What happens after a dirty layout is saved or discarded.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PendingLayout {
+    Open(u64),
+    New,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum NamePrompt {
-    /// First save of an unnamed layout, optionally followed by opening another one.
+    /// First save of an unnamed layout, optionally followed by switching or starting fresh.
     Save {
-        then_open: Option<u64>,
+        then: Option<PendingLayout>,
     },
     Copy,
     Rename,
@@ -213,12 +220,7 @@ mod tests {
         let mut focus = true;
         let name_heights = heights(
             |ctx| {
-                show_name(
-                    ctx,
-                    NamePrompt::Save { then_open: None },
-                    &mut name,
-                    &mut focus,
-                );
+                show_name(ctx, NamePrompt::Save { then: None }, &mut name, &mut focus);
             },
             8,
         );

@@ -167,8 +167,7 @@
 - A failed session save shows one dismissible notice in the focused window (raw error as
   selectable detail); the 10 s save keeps retrying silently, and only a different error, or one
   after a successful save, shows again.
-- New/first-launch tabs are empty (`ChartWorkspace::empty`); only opening a watchlist market seeds a
-  chart. Cache empty-page database/Keychain reads per visit, not per frame.
+- New/first-launch tabs are empty (`ChartWorkspace::empty`); opening a market on an empty unnamed tab or via Watchlist ▸ Open in New Tab (`ChartWorkspace::new_for_watchlist`) loads it into the most recently opened saved layout (`open_in_last_layout`, clean baseline so Autosave never clobbers the saved symbol), or a bare chart when no layouts exist. The Layout menu’s **New layout** resets to a fresh Unnamed chart on the focused market. Cache empty-page database/Keychain reads per visit, not per frame.
 - Snapshot choices (`snapshot.prefs` in the `setting` table: host, trading overlays, scale, the
   Screenshot Studio's look, approved hosts) are app-wide in `host::snapshot::SnapshotHost`, shared by all windows and Settings. An
   in-flight snapshot belongs to its workspace; closing the tab drops its result (a sent upload

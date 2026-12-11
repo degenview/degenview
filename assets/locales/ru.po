@@ -25041,3 +25041,7 @@ msgstr "Уровень оповещения должен быть больше �
 #: src/model/alert/draft/mod.rs
 msgid "A percentage alert needs a price above zero."
 msgstr "Процентному оповещению нужна цена больше нуля."
+
+#: src/ui/workspace/toolbar.rs
+msgid "New layout"
+msgstr "Новый макет"

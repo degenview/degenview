@@ -23306,3 +23306,7 @@ msgstr "El nivel de una alerta debe ser mayor que cero."
 #: src/model/alert/draft/mod.rs
 msgid "A percentage alert needs a price above zero."
 msgstr "Una alerta porcentual necesita un precio mayor que cero."
+
+#: src/ui/workspace/toolbar.rs
+msgid "New layout"
+msgstr "Nuevo diseño"

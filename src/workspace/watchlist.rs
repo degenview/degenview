@@ -469,6 +469,9 @@ impl ChartWorkspace {
         {
             chart.apply_watchlist_metadata(item);
         }
+        if self.sync.symbol {
+            self.follow_symbol(outcome.chart_id, ctx);
+        }
     }
 }
 

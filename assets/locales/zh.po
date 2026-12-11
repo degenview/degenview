@@ -23095,3 +23095,7 @@ msgstr "提醒价位必须大于零。"
 #: src/model/alert/draft/mod.rs
 msgid "A percentage alert needs a price above zero."
 msgstr "百分比提醒需要大于零的价格。"
+
+#: src/ui/workspace/toolbar.rs
+msgid "New layout"
+msgstr "新建布局"

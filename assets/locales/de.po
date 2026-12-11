@@ -23369,3 +23369,7 @@ msgstr "Eine Alarmmarke muss über null liegen."
 #: src/model/alert/draft/mod.rs
 msgid "A percentage alert needs a price above zero."
 msgstr "Ein Prozentalarm braucht einen Kurs über null."
+
+#: src/ui/workspace/toolbar.rs
+msgid "New layout"
+msgstr "Neues Layout"

@@ -343,22 +343,15 @@ impl ChartWorkspace {
             workspace.set_baseline();
             return workspace;
         }
-        let mut workspace = Self::new_with_source(
+        let mut workspace = Self::empty(
             id,
-            &item.instrument.symbol,
-            item.instrument.source,
             Timeframe::DAY_1,
             watchlist,
             quote_book,
             quote_coordinator,
             store,
-            ctx,
         );
-        // Prediction-market and DEX symbols are opaque ids; carry the row's name and artwork so
-        // the tab title and header match the row.
-        if let Some(chart) = workspace.charts.first_mut() {
-            chart.apply_watchlist_metadata(item);
-        }
+        workspace.add_chart_from_instrument(item, ctx);
         workspace.set_baseline();
         workspace
     }
@@ -448,36 +441,6 @@ impl ChartWorkspace {
             content: drawing::content::ContentFlow::default(),
             tradingview: None,
         }
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn new_with_source(
-        id: u64,
-        symbol: impl Into<String>,
-        source: DataSource,
-        timeframe: Timeframe,
-        watchlist: Arc<Mutex<WatchlistStore>>,
-        quote_book: WatchlistQuoteBook,
-        quote_coordinator: WatchlistQuoteCoordinator,
-        store: SharedStore,
-        ctx: &egui::Context,
-    ) -> Self {
-        let mut workspace = Self::blank(
-            id,
-            timeframe,
-            watchlist,
-            quote_book,
-            quote_coordinator,
-            store,
-        );
-        let chart_id = workspace.fresh_id();
-        let chart = workspace.new_chart(chart_id, symbol, source, ctx);
-        workspace.charts.push(chart);
-        let chart_ids = [chart_id];
-        workspace.columns = resolved_columns(None, &chart_ids, &mut workspace.next_id);
-        workspace.focused = Some(chart_id);
-        workspace.set_baseline();
-        workspace
     }
 
     pub fn restored(

@@ -6,7 +6,7 @@ use super::autosave::AutosaveState;
 use crate::model::LayoutSnapshot;
 use crate::model::drawings::market::MarketDrawings;
 use crate::store::frame_cache::ChangeStamp;
-use crate::ui::workspace::layout_prompts::NamePrompt;
+use crate::ui::workspace::layout_prompts::{NamePrompt, PendingLayout};
 use std::collections::HashMap;
 
 #[derive(Default)]
@@ -24,8 +24,8 @@ pub(in crate::workspace) struct LayoutSession {
     pub(super) prompt: Option<NamePrompt>,
     pub(super) prompt_name: String,
     pub(super) prompt_focus: bool,
-    /// A layout waiting for the "save changes?" answer before it opens.
-    pub(super) pending_open_id: Option<u64>,
+    /// A layout switch or reset waiting for the "save changes?" answer.
+    pub(super) pending: Option<PendingLayout>,
     /// Why the last layout operation failed, until the alert is dismissed.
     pub(super) error: Option<String>,
     pub(super) autosave: AutosaveState,

@@ -23399,3 +23399,7 @@ msgstr "अलर्ट का स्तर शून्य से ऊपर ह
 #: src/model/alert/draft/mod.rs
 msgid "A percentage alert needs a price above zero."
 msgstr "प्रतिशत अलर्ट के लिए कीमत शून्य से ऊपर होनी चाहिए।"
+
+#: src/ui/workspace/toolbar.rs
+msgid "New layout"
+msgstr "नया लेआउट"

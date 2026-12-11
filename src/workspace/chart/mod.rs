@@ -137,11 +137,11 @@ pub(super) struct Chart {
 /// candles, which are fetched again.
 #[derive(Clone, PartialEq)]
 pub(super) struct MarketState {
-    symbol: String,
-    source: DataSource,
-    title: Option<String>,
-    image_url: Option<String>,
-    pm_series: Vec<PmSeries>,
+    pub(in crate::workspace) symbol: String,
+    pub(in crate::workspace) source: DataSource,
+    pub(in crate::workspace) title: Option<String>,
+    pub(in crate::workspace) image_url: Option<String>,
+    pub(in crate::workspace) pm_series: Vec<PmSeries>,
 }
 
 impl MarketState {
