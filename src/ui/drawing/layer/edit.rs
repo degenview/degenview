@@ -180,6 +180,14 @@ pub(super) fn edited(
         Part::Body => translate(&mut result, held_to_axis(stepped, delta, shift), proj),
         // A pinned table has no anchor to set: its corner moves with the pointer instead.
         Part::Anchor(_) if pinned(&result) => translate(&mut result, delta, proj),
+        // A position's target and stop are only prices.
+        Part::Anchor(index @ (1 | 2))
+            if matches!(original.geometry(), Some(Geometry::Position { .. })) =>
+        {
+            if let Some(anchor) = result.anchors_mut().into_iter().nth(index) {
+                anchor.price = target.price;
+            }
+        }
         Part::Anchor(index) => {
             // A fixed Gann square keeps its corner on the screen's diagonal from the other one.
             let held = match (
@@ -257,6 +265,12 @@ pub(super) fn edited(
         Part::Label => {
             if let Some(label) = result.anchors_mut().into_iter().nth(1) {
                 *label = shifted(*label, stepped, proj);
+            }
+        }
+        // A position's width is the time of its right edge.
+        Part::Width if matches!(original.geometry(), Some(Geometry::Position { .. })) => {
+            if let Some(Geometry::Position { target: end, .. }) = result.geometry_mut() {
+                end.time_ms = target.time_ms;
             }
         }
         Part::Width => {

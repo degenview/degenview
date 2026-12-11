@@ -254,10 +254,11 @@ fn a_long_position_is_a_profit_zone_over_a_stop_zone_between_three_levels() {
             .iter()
             .all(|line| line[0].x == 250.0 && line[1].x == 550.0)
     );
-    // A handle on each anchor.
+    // Entry, target and stop on the left, the width on the right.
     assert!(near(screen.handles[0].pos, pos2(250.0, 200.0)));
-    assert!(near(screen.handles[1].pos, pos2(550.0, 100.0)));
-    assert!(near(screen.handles[2].pos, pos2(550.0, 250.0)));
+    assert!(near(screen.handles[1].pos, pos2(250.0, 100.0)));
+    assert!(near(screen.handles[2].pos, pos2(250.0, 250.0)));
+    assert!(near(screen.handles[3].pos, pos2(550.0, 200.0)));
 }
 
 #[test]

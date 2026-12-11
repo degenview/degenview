@@ -223,3 +223,76 @@ fn a_channels_width_handle_shows_the_up_and_down_arrow() {
         assert_eq!(rig.icon, icon, "{index}");
     }
 }
+
+#[test]
+fn a_positions_handles_each_change_one_thing() {
+    for tool in [Tool::LongPosition, Tool::ShortPosition] {
+        let mut rig = Rig::new();
+        rig.place(tool);
+        let id = rig.last().id();
+        rig.tool = Tool::Cursor;
+        rig.selected = vec![id];
+        rig.settle();
+        // Dragged both across and down, so that what must not move would show it.
+        let by = vec2(120.0, 20.0);
+        for (index, icon) in [
+            (1, CursorIcon::ResizeVertical),
+            (2, CursorIcon::ResizeVertical),
+            (3, CursorIcon::ResizeHorizontal),
+            (0, CursorIcon::Default),
+        ] {
+            let at = rig.screen_of(id).handles[index].pos;
+            rig.move_to(at);
+            assert_eq!(rig.icon, icon, "{tool:?} {index}");
+            let [entry, target, stop] = rig.last().anchors()[..] else {
+                panic!("{tool:?} has three anchors");
+            };
+            rig.drag(at, at + by);
+            let [new_entry, new_target, new_stop] = rig.last().anchors()[..] else {
+                panic!("{tool:?} has three anchors");
+            };
+            assert_eq!(new_stop.time_ms, new_target.time_ms, "{tool:?} {index}");
+            let kept = match index {
+                1 => new_entry == entry && new_stop == stop && new_target.time_ms == target.time_ms,
+                2 => new_entry == entry && new_target == target && new_stop.time_ms == stop.time_ms,
+                3 => {
+                    new_entry == entry
+                        && new_target.price == target.price
+                        && new_stop.price == stop.price
+                }
+                _ => new_target == target && new_stop == stop,
+            };
+            assert!(kept, "{tool:?} {index}");
+            assert_ne!(
+                [new_entry, new_target, new_stop],
+                [entry, target, stop],
+                "{tool:?} {index}"
+            );
+            rig.selected = vec![id];
+            rig.settle();
+        }
+    }
+}
+
+#[test]
+fn a_rotated_rectangles_width_arrow_follows_its_tilt() {
+    // The axis on screen, and the arrow square to it.
+    for (end, icon) in [
+        (pos2(450.0, 250.0), CursorIcon::ResizeVertical),
+        (pos2(400.0, 100.0), CursorIcon::ResizeNwSe),
+        (pos2(400.0, 400.0), CursorIcon::ResizeNeSw),
+    ] {
+        let mut rig = Rig::new();
+        rig.tool = Tool::RotatedRectangle;
+        rig.click(pos2(250.0, 250.0));
+        rig.click(end);
+        rig.click(pos2(300.0, 330.0));
+        rig.tool = Tool::Cursor;
+        let id = rig.last().id();
+        rig.selected = vec![id];
+        rig.settle();
+        let at = rig.screen_of(id).handles[2].pos;
+        rig.move_to(at);
+        assert_eq!(rig.icon, icon, "{end:?}");
+    }
+}

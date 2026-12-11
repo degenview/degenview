@@ -300,9 +300,9 @@ trend lines, rectangles, circles, ellipses and its other shapes. Only the painte
 the layer keeps where it painted them (`plates`, `text_boxes`). **Different here:** a drag starts
 after egui's 6 pt rather than TradingView's 5 pt (across plus down); touch has the mouse's margins.
 Handle pointers
-there: the plain arrow on most points, resize arrows on a rectangle's box and a parallel channel's
-width handle (both mirrored). **Not mirrored:** its position tool's up/down and left/right arrows
-(a handle here moves price and time at once) and the diagonal one on a rotated rectangle's width.
+there, mirrored: the plain arrow on most points, resize arrows on a rectangle's box, on a position's
+target, stop and width ([handles](forecast-tools.md)), on a parallel channel's width and, turned
+with its tilt, on a rotated rectangle's width.
 
 Each shape has the handles its geometry needs (eight on a rectangle or ellipse, a radius handle on
 a circle, three on a rotated rectangle with the width handle on the far edge, vertices on paths,

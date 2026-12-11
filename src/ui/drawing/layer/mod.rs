@@ -670,10 +670,8 @@ fn hit_legacy(drawing: &Drawing, pointer: Pos2, proj: &Projection) -> Option<Par
 
 /// The pointer over a drawing's part, as TradingView shows it: the hand on a body, the plain
 /// arrow on a point, a resize arrow on a box's edges and corners.
-fn part_cursor(tool: Option<Tool>, part: Part) -> CursorIcon {
+fn part_cursor(part: Part) -> CursorIcon {
     match part {
-        // A channel's width handle goes up and down only.
-        Part::Anchor(2) if tool == Some(Tool::ParallelChannel) => CursorIcon::ResizeVertical,
         Part::Body => CursorIcon::PointingHand,
         Part::Anchor(_) | Part::Label => CursorIcon::Default,
         Part::Width | Part::Column(_) => CursorIcon::ResizeHorizontal,
@@ -686,6 +684,19 @@ fn part_cursor(tool: Option<Tool>, part: Part) -> CursorIcon {
         },
         Part::Corner(RulerCorner::TopLeft | RulerCorner::BottomRight) => CursorIcon::ResizeNwSe,
         Part::Corner(_) => CursorIcon::ResizeNeSw,
+    }
+}
+
+/// The resize arrow nearest to `way`, a direction on screen.
+fn resize_toward(way: egui::Vec2) -> CursorIcon {
+    // Eighths of a half turn: across, down to the right, up and down, down to the left.
+    let eighth =
+        (way.angle().rem_euclid(std::f32::consts::PI) / std::f32::consts::FRAC_PI_4).round() as u8;
+    match eighth {
+        1 => CursorIcon::ResizeNwSe,
+        2 => CursorIcon::ResizeVertical,
+        3 => CursorIcon::ResizeNeSw,
+        _ => CursorIcon::ResizeHorizontal,
     }
 }
 
@@ -1805,14 +1816,31 @@ impl DrawingLayer {
 
     /// `pointer` is where the pointer is over the plot itself: `None` while something floating
     /// over the chart (a menu) covers it, so the chart does not claim the cursor over it.
+    /// The pointer over `part` of `drawing`: a handle that goes one way only shows that way.
+    fn handle_cursor(&self, drawing: Option<&Drawing>, part: Part) -> CursorIcon {
+        match (drawing.and_then(Drawing::tool), part) {
+            (Some(Tool::ParallelChannel), Part::Anchor(2))
+            | (Some(Tool::LongPosition | Tool::ShortPosition), Part::Anchor(1 | 2)) => {
+                CursorIcon::ResizeVertical
+            }
+            // A rotated rectangle's width is dragged square to its axis, whatever its tilt.
+            (Some(Tool::RotatedRectangle), Part::Anchor(2)) => drawing
+                .and_then(|drawing| self.cache.get(&drawing.id()))
+                .and_then(|entry| entry.screen.as_ref())
+                .and_then(|screen| match screen.handles.as_slice() {
+                    [a, b, ..] => Some(resize_toward((b.pos - a.pos).rot90())),
+                    _ => None,
+                })
+                .unwrap_or(CursorIcon::Default),
+            _ => part_cursor(part),
+        }
+    }
+
     fn set_cursor(&self, ui: &egui::Ui, pointer: Option<Pos2>, frame: &DrawingFrame, plot: Rect) {
         let over_plot = pointer.is_some_and(|point| plot.contains(point));
         let icon = match &self.gesture {
             Some(Gesture::Edit(edit)) if edit.part == Part::Body => Some(CursorIcon::Grabbing),
-            Some(Gesture::Edit(edit)) => Some(part_cursor(
-                edit.originals.first().and_then(Drawing::tool),
-                edit.part,
-            )),
+            Some(Gesture::Edit(edit)) => Some(self.handle_cursor(edit.currents.first(), edit.part)),
             Some(Gesture::Draft(_)) => Some(CursorIcon::Crosshair),
             None if !over_plot => None,
             None if self.is_measuring() => Some(CursorIcon::Crosshair),
@@ -1824,12 +1852,8 @@ impl DrawingLayer {
             }
             // A locked drawing can only be picked, wherever on it the pointer is.
             None => self.hover.map(|hit| {
-                let tool = frame
-                    .drawings
-                    .iter()
-                    .find(|drawing| drawing.id() == hit.id)
-                    .and_then(Drawing::tool);
-                part_cursor(tool, if hit.locked { Part::Body } else { hit.part })
+                let drawing = frame.drawings.iter().find(|drawing| drawing.id() == hit.id);
+                self.handle_cursor(drawing, if hit.locked { Part::Body } else { hit.part })
             }),
         };
         if let Some(icon) = icon {

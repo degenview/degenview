@@ -7,6 +7,7 @@
 //! or a forecast knows only what the replay has shown. A position is a **drawing**: nothing here
 //! can place, change or cancel an order.
 
+use super::Part;
 use super::Projection;
 use super::shape::{
     Candle, CandleLook, ColorBox, LabelLook, LabelPlace, PivotLabel, Screen, Styled, Tag,
@@ -255,7 +256,17 @@ fn position(
     let (left, right) = (at_entry.x.min(at_target.x), at_entry.x.max(at_target.x));
     let middle = (left + right) / 2.0;
     let mut screen = Screen::empty();
-    screen.handles = vertex_handles(points);
+    // As on TradingView: entry, target and stop down the entry's side, and the width on the other.
+    let at_end = pos2(at_target.x, at_entry.y);
+    screen.handles = vertex_handles(&[
+        at_entry,
+        pos2(at_entry.x, at_target.y),
+        pos2(at_entry.x, at_stop.y),
+        at_end,
+    ]);
+    if let Some(width) = screen.handles.last_mut() {
+        width.part = Part::Width;
+    }
 
     // The zones, and the three levels across them.
     if right - left >= 0.5 {
