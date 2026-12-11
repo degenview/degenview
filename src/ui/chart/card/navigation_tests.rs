@@ -1526,6 +1526,8 @@ fn a_press_the_tooltip_never_took_keeps_its_long_touch_menu() {
     )
     .expect("a rectangle");
     rig.drawings.push(covering);
+    // Selected, so that its inside is a place to press it.
+    rig.selected = vec![1];
     rig.frames(&[]);
     let at = rig.in_plot();
     rig.frame(vec![egui::Event::PointerMoved(at)]);

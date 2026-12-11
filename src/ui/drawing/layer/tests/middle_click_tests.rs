@@ -49,7 +49,7 @@ fn it_works_with_a_tool_armed_and_with_the_eraser_but_not_under_demonstration() 
 }
 
 #[test]
-fn the_inside_of_a_filled_shape_is_not_a_target_though_a_click_selects_there() {
+fn the_inside_of_a_filled_shape_is_a_target_only_while_it_is_selected() {
     let mut rig = Rig::new();
     let id = rig.rect_with(0.0);
     rig.selected.clear();
@@ -57,7 +57,11 @@ fn the_inside_of_a_filled_shape_is_not_a_target_though_a_click_selects_there() {
     rig.middle_click(INSIDE);
     assert_eq!(rig.ids(), [id]);
     rig.click(INSIDE);
-    assert_eq!(rig.selected, [id], "the rectangle is filled");
+    assert!(rig.selected.is_empty());
+    rig.selected = vec![id];
+    rig.settle();
+    rig.middle_click(INSIDE);
+    assert!(rig.drawings.is_empty());
 }
 
 #[test]

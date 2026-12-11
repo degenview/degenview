@@ -101,6 +101,11 @@ The formulas are TradingView's published ones ("How to use long and short positi
   click, the stop half that on the other side, the right edge a fifth of the plot's width on
   (**inferred**: TradingView does not say how it sizes one). The target and the stop share the right edge, which
   is the drawing's width (`Geometry::constrain` keeps the stop's time under the target's).
+- Handles, measured on TradingView by dragging them (2026-12-11): down the entry's side the
+  **target** and **stop** (price only) and the **entry** (its price and the left edge; target and
+  stop stay where they are), and on the other side the **width** (the right edge only).
+  Levels do not cross: target and stop stop a tick from the entry, and the entry a tick inside them
+  (measured the same day). The left and right edges may cross.
 
 Stats show while the position is selected (**doc**: "always show stats" off means so); "Always show
 stats" and "Compact stats" are settings, and so are the account (default 1,000), lot (1), risk (25 %
@@ -285,7 +290,7 @@ renderer; it is not a comparison with TradingView.
 | Check | Where |
 |---|---|
 | Zones, levels, tags and the three axis prices; compact stats; stats only while selected | Long and Short position |
-| A position placed with one click, then dragged by its target, its stop and its entry | Long position |
+| A position placed with one click, then dragged by its target, its stop, its entry and its width | Long position |
 | Open, target-reached and stop-reached middles | a position over a volatile chart |
 | Source, target and result labels; Success and Failure | Position forecast |
 | The copy following the pointer after the second click; mode, mirrored, flipped | Bars pattern |
