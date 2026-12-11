@@ -162,6 +162,9 @@ Keeps a hostile change out of a signed release; each rule's reason is in `releas
   path without a reason.
 - **Permissions per job.** Default `contents: read`; only `release` gets `contents: write` (plus
   `id-token`, `attestations` for provenance). Checkouts use `persist-credentials: false`.
+  `notify-flatpak` has no repository permissions at all: it holds a GitHub App key (environment
+  `flatpak-notify`) whose token can only run workflows in `degenview/flatpak`
+  ([Flatpak](../flatpak.md#hosted-repo)).
 - **One commit.** `verify` resolves the signed tag to a commit in `main`'s history; later jobs check
   out that hash, not the tag name; `release` checks the tag still names it.
 - **Signing material last.** macOS compiles the dependency graph (`Build macOS release binaries`) and
@@ -169,6 +172,9 @@ Keeps a hostile change out of a signed release; each rule's reason is in `releas
   Developer ID or notarization key. `tools/bundle.sh` skips its build when `DEGENVIEW_SKIP_BUILD` is
   set. New macOS steps running third-party code go before the import.
 - **`--locked` everywhere** a release or the Flatpak is built.
+- **No warnings in the release build.** CI runs it with `CARGO_BUILD_WARNINGS=deny` (`Lint` on macOS
+  and Linux, `smoke-windows`), Cargo's own lints included. A dependency only one platform ships goes
+  under that target, plus `dev-dependencies` when its tests run everywhere.
 - **No build cache** in release jobs; compiler is `RUST_TOOLCHAIN` (exact version, bumped by its own
   PR), not the day's `stable`.
 - **pip hash-locked**: `tools/requirements/dmgbuild.txt`, `flatpak-generator.txt`, with
@@ -199,7 +205,8 @@ Keeps a hostile change out of a signed release; each rule's reason is in `releas
   too, so bumping a pin right after a publish fails to resolve; that update, or an urgent security
   fix, runs with `CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow`.
 - **Repository settings** (not settable by workflows): a `release` environment with the signing
-  secrets, deploying only from `v*` tags; a ruleset blocking creating/moving `v*` tags except by the
+  secrets, deploying only from `v*` tags; a `flatpak-notify` environment, also `v*` tags only, with the
+  Flatpak GitHub App's id and private key (App installed on `degenview/flatpak` only, `Actions: write`); a ruleset blocking creating/moving `v*` tags except by the
   maintainer; required status checks on `main`; "Require actions to be pinned to a full-length commit
   SHA". Public side: `SECURITY.md`.
 
@@ -418,14 +425,25 @@ before a panic or window (observed with Intel UHD in rc.33; GL/DX12 worked).
   on-disk mark. Simultaneous starts can still race because there is no file lock.
 - A clean graphics error advances immediately via `Session::fail`, even without a writable file.
   The persisted record only carries memory between launches.
+- A start that succeeds may still be software: Windows always offers "Microsoft Basic Render
+  Driver", and wgpu hides Intel 4th generation graphics from DirectX 12, so those GPUs only work
+  through GL. A rung with `gpu_elsewhere` (Windows `dx12` and `gl` name each other) therefore
+  gives up a software adapter before the app is built (`Outcome::SoftwareOnly`) and tries the other
+  rung. With no GPU on either, it returns to the first and runs in software; Vulkan is not probed
+  for this. Neither a software renderer nor a search that finds no adapter goes into
+  `graphics.json` (`record::Search` holds them for the launch), so a new driver or a local session
+  after a remote one is picked up; a machine without a GPU repeats the search each launch. A search
+  that crashes is remembered like any attempt. `startup.log` shows each adapter.
+  An API chosen in Settings ▸ Graphics is taken as it is, which is the way back to software
+  rendering if a GPU draws wrongly through GL.
 - `graphics::observe_frame`, from every window, confirms when the first screenshot returns or
   when a render-pass paint callback continues through `presentation::HEALTHY_AFTER` (10 s) for
   drivers that never finish readback. A normal return also confirms. Running the UI callback
   alone proves little because egui-wgpu can skip frames without a surface texture.
 - `WGPU_BACKEND` overrides selection and bypasses persistence and retries. Deleting
   `graphics.json` resets the record. For startup failures collect it with `startup.log` to see
-  which rungs failed. Unit tests cover policy and `smoke-windows` covers DX12 on WARP. A real
-  Windows driver remains unverified.
+  which rungs failed. Unit tests cover policy and `smoke-windows` covers the search for a GPU
+  ending on DX12 with WARP. A real Windows driver remains unverified.
 
 - **Settings ▸ Graphics** (`graphics::prefs`, saved as the local `graphics.prefs` setting by
   `host::settings::graphics`) holds the present mode, the frame queue and a preferred API. The

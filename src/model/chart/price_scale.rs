@@ -19,6 +19,15 @@ use crate::i18n::tr;
 use crate::model::chart::price_format::places_for_step;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+/// What a chart's scale menus ask for: one of the modes, or the scale turned over. The two are
+/// separate settings and combine, so a menu says which it means.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ScalePick {
+    Mode(PriceScaleMode),
+    /// Flip the scale so prices grow downward, or flip it back.
+    ToggleInverted,
+}
+
 /// A chart's price-scale mode. Exactly one is active, so the combinations that would contradict
 /// (percent and logarithmic) cannot be written.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]

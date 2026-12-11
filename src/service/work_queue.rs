@@ -26,6 +26,13 @@ pub fn may_wait_for_budget() -> bool {
     SET_ASIDE.get()
 }
 
+/// For the threads this one starts to do its own work: run on each, it gives them this one's
+/// leave to wait for a budget.
+pub fn pass_on_budget_leave() -> impl Fn() + Send + Sync {
+    let allowed = may_wait_for_budget();
+    move || SET_ASIDE.set(allowed)
+}
+
 /// A fixed set of worker threads, started on first use, fed from one queue.
 pub struct WorkQueue {
     workers: usize,
@@ -321,6 +328,10 @@ pub static UPDATES: WorkQueue = WorkQueue::new(1);
 /// borrow a general worker.
 pub static SNAPSHOTS: WorkQueue = WorkQueue::new(2);
 
+/// Pine scripts run on workers of their own: a run over a long history may take as long as its
+/// deadline allows, and must not hold up the candles of other charts.
+pub static SCRIPTS: WorkQueue = WorkQueue::new(4);
+
 /// The workers that requests to market providers run on, and everything else without a pool of its
 /// own. The app has one set, [`LANES`]; a test that has to hold workers busy builds its own, so it
 /// never delays the tests that run beside it.
@@ -331,16 +342,24 @@ struct Lanes {
     /// behind a busy chart; a rate-limited provider's search still takes that provider's lane.
     searches: WorkQueue,
     /// Rate-limited providers get a worker each: a request sleeping until its slot comes (seconds,
-    /// for CoinGecko, GeckoTerminal and Kraken; a second and the download for Tiingo) must not hold
+    /// for CoinGecko, GeckoTerminal and Kraken; a second and the download for Tiingo, a second for
+    /// the crypto market caps) must not hold
     /// one of the general workers that fetch other charts' candles. One worker matches the limiter,
     /// which lets one request through at a time anyway.
     coingecko: WorkQueue,
     geckoterminal: WorkQueue,
     kraken: WorkQueue,
     tiingo: WorkQueue,
+    crypto_cap: WorkQueue,
     /// Alpaca's requests go at once while its budget has room, so as many as the general workers.
     /// The only workers that wait for it: elsewhere its requests are counted and go.
     alpaca: WorkQueue,
+    /// A formula's candles wait on whatever its markets' venues keep to, so they take none of the
+    /// workers above and may wait for a budget.
+    formula: WorkQueue,
+    /// A formula with a market whose host spaces its requests: it sleeps through those slots, so
+    /// it waits apart from the formulas that need not.
+    paced_formula: WorkQueue,
 }
 
 impl Lanes {
@@ -352,21 +371,36 @@ impl Lanes {
             geckoterminal: WorkQueue::new(1),
             kraken: WorkQueue::new(1),
             tiingo: WorkQueue::new(1),
+            crypto_cap: WorkQueue::new(1),
             alpaca: WorkQueue::set_aside(4),
+            formula: WorkQueue::set_aside(4),
+            paced_formula: WorkQueue::set_aside(2),
         }
     }
 
     /// The workers that suit requests to `source`'s provider: a lane of their own where its host
     /// keeps a schedule (the lane of that schedule), else the general workers.
     fn of(&self, source: DataSource) -> &WorkQueue {
+        if source == DataSource::Formula {
+            return &self.formula;
+        }
         match crate::service::for_source(source).info().pace {
             Some(Pace::CoinGecko) => &self.coingecko,
             Some(Pace::GeckoTerminal) => &self.geckoterminal,
             Some(Pace::Kraken) => &self.kraken,
             Some(Pace::Tiingo) => &self.tiingo,
+            Some(Pace::CryptoCap) => &self.crypto_cap,
             Some(Pace::Alpaca { .. }) => &self.alpaca,
             None => &self.general,
         }
+    }
+
+    /// [`Self::of`] for the candles or price of the market `symbol` names on `source`.
+    fn of_market(&self, source: DataSource, symbol: &str) -> &WorkQueue {
+        if source == DataSource::Formula && is_paced_formula(symbol) {
+            return &self.paced_formula;
+        }
+        self.of(source)
     }
 
     /// The workers that suit a search of `source`'s provider: its lane where its host spaces
@@ -381,6 +415,14 @@ impl Lanes {
 }
 
 static LANES: Lanes = Lanes::new();
+
+/// Whether the formula `symbol` has a market whose host spaces its requests.
+pub fn is_paced_formula(symbol: &str) -> bool {
+    DataSource::Formula
+        .request_sources(symbol)
+        .into_iter()
+        .any(crate::service::is_paced)
+}
 
 pub fn submit(job: impl FnOnce() + Send + 'static) {
     LANES.general.submit(job);
@@ -408,6 +450,22 @@ pub fn start_for<T: Send + 'static>(
     LANES.of(source).start(notify, job)
 }
 
+/// [`submit_for`] a request for the market `symbol` names: a formula's go where its markets'
+/// providers let them.
+pub fn submit_for_market(source: DataSource, symbol: &str, job: impl FnOnce() + Send + 'static) {
+    LANES.of_market(source, symbol).submit(job);
+}
+
+/// [`submit_for_market`] as [`WorkQueue::start`].
+pub fn start_for_market<T: Send + 'static>(
+    source: DataSource,
+    symbol: &str,
+    notify: Option<Notify>,
+    job: impl FnOnce() -> T + Send + 'static,
+) -> Pending<T> {
+    LANES.of_market(source, symbol).start(notify, job)
+}
+
 /// Runs a search of `source`'s provider for a picker, as [`WorkQueue::start`]: on that provider's
 /// lane when it has one, otherwise on the search workers.
 pub fn start_search<T: Send + 'static>(
@@ -421,6 +479,14 @@ pub fn start_search<T: Send + 'static>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_formula_with_a_paced_market_waits_apart() {
+        let lanes = Lanes::new();
+        let of = |symbol| lanes.of_market(DataSource::Formula, symbol) as *const WorkQueue;
+        assert_eq!(of("KRAKEN:BTC/USD/2"), &lanes.paced_formula as *const _);
+        assert_eq!(of("BINANCE:BTCUSDT/2"), &lanes.formula as *const _);
+    }
     use crate::service::notify::counting::counter;
     use std::sync::atomic::Ordering;
     use std::time::{Duration, Instant};
@@ -578,6 +644,7 @@ mod tests {
             DataSource::DexScreener,
             DataSource::Kraken,
             DataSource::Tiingo,
+            DataSource::CryptoCap,
         ]
         .map(|source| (lanes.of(source), lanes.of_search(source)));
         for (index, (queue, search)) in limited.iter().enumerate() {
@@ -611,16 +678,28 @@ mod tests {
             &lanes.searches
         ));
         assert!(!crate::service::is_paced(DataSource::Alpaca));
+        // A formula may wait for any of them, on workers of its own, and so may its legs' threads.
+        assert!(std::ptr::eq(lanes.of(DataSource::Formula), &lanes.formula));
+        let mut pending = lanes.formula.start(None, || {
+            let inherit = pass_on_budget_leave();
+            std::thread::spawn(move || {
+                inherit();
+                may_wait_for_budget()
+            })
+            .join()
+        });
+        assert!(matches!(poll_until(&mut pending), Some(Ok(true))));
         // An unlimited provider keeps the general workers, and its searches the search ones.
         for source in DataSource::ALL
             .into_iter()
-            .filter(|source| *source != DataSource::Alpaca)
+            .filter(|source| !matches!(source, DataSource::Alpaca | DataSource::Formula))
         {
             let limited = [
                 DataSource::CoinGecko,
                 DataSource::DexScreener,
                 DataSource::Kraken,
                 DataSource::Tiingo,
+                DataSource::CryptoCap,
             ];
             let unlimited = !limited.contains(&source);
             assert_eq!(

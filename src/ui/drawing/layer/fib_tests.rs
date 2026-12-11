@@ -1126,6 +1126,7 @@ fn every_fib_and_gann_drawing_moves_as_one_with_its_anchors() {
             press + vec2(100.0, 30.0),
             projection.anchor(press),
             &projection,
+            false,
         );
         for (before, after) in drawing.anchors().iter().zip(moved.anchors()) {
             let (a, b) = (projection.point(*before), projection.point(after));

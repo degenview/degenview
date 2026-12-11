@@ -3,8 +3,8 @@
 //! status text.
 
 use super::{
-    APPLY_DELAY, CANDLE_KEY, MARKET_KEY, PreviewMarket, PreviewState, RECENTS_KEY, RunIdentity,
-    TIMEFRAME_KEY, YZOOM_KEY, inputs_fingerprint, inputs_path,
+    APPLY_DELAY, BacktestRange, CANDLE_KEY, MARKET_KEY, PreviewMarket, PreviewState, RANGE_KEY,
+    RECENTS_KEY, RunIdentity, TIMEFRAME_KEY, YZOOM_KEY, inputs_fingerprint, inputs_path,
 };
 use crate::i18n::{tr, tr_n};
 use crate::model::pine::script::ScriptType;
@@ -13,6 +13,7 @@ use crate::pine::inputs::values::InputValues;
 use crate::pine_studio::inputs::InputsStore;
 use crate::store::SharedStore;
 use crate::ui::{ChartCard, PREVIEW_INSTANCE};
+use degenview_market_core::market::history::OlderHistory;
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{Kline, Timeframe};
 use eframe::egui;
@@ -60,6 +61,11 @@ impl PreviewState {
             card.set_y_zoom(zoom.clamp(0.25, 20.0));
         }
         let saved_zoom = (card.visible_candles(), card.y_zoom());
+        let range = shared
+            .lock()
+            .ok()
+            .and_then(|store| store.setting::<BacktestRange>(RANGE_KEY))
+            .unwrap_or_default();
         Self {
             shared: Some(shared.clone()),
             market,
@@ -72,6 +78,9 @@ impl PreviewState {
             inbox: None,
             last_fetch: None,
             fetched_for: None,
+            range,
+            older: OlderHistory::default(),
+            backfill: None,
             card,
             script_id: None,
             script_type: None,
@@ -280,6 +289,7 @@ impl PreviewState {
 
     pub fn tick(&mut self, ctx: &egui::Context) {
         self.receive_candles();
+        self.receive_older();
         // Persist the scroll zoom and price zoom once they settle.
         let zoom = (self.card.visible_candles(), self.card.y_zoom());
         if zoom != self.saved_zoom {

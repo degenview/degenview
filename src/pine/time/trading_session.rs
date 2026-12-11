@@ -5,7 +5,7 @@
 use super::calendar::Components;
 use crate::pine::compiler::program::SymbolInfo;
 use degenview_market_core::market::bucket::Grid;
-use degenview_market_core::market::session;
+use degenview_market_core::market::session::{self, Exchanges};
 use std::collections::BTreeSet;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -104,7 +104,7 @@ fn minute_of_day(text: &str) -> Option<u32> {
     (minute < 60 && hour <= 24 && (hour < 24 || minute == 0)).then_some(hour * 60 + minute)
 }
 
-/// The hours of a US half day that differ from a full one's.
+/// The hours of a half day that differ from a full one's.
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct HalfDay {
     regular: TradingSession,
@@ -114,7 +114,8 @@ struct HalfDay {
 /// When a market trades, which is what `session.*` reads: the regular session, the extended hours
 /// around it and the zone they are kept in. Known for the kinds of symbol the app lists: crypto
 /// trades round the clock on UTC, US stocks keep New York's hours, shorter on the exchanges' half
-/// days, and US indices keep the regular ones alone.
+/// days, Toronto's the same hours on their own half days, and US indices keep the regular ones
+/// alone.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MarketSessions {
     zone: &'static str,
@@ -122,16 +123,28 @@ pub struct MarketSessions {
     premarket: Option<TradingSession>,
     postmarket: Option<TradingSession>,
     half_day: Option<HalfDay>,
+    /// Whose half days those are.
+    exchanges: Exchanges,
 }
 
 impl MarketSessions {
     /// The sessions of a market: its grid's where that has hours of its own, else those of its
     /// `syminfo.type`.
     pub fn of(symbol: &SymbolInfo) -> Self {
-        if symbol.grid == Grid::CboeFull {
-            Self::cboe_full()
-        } else {
-            Self::for_kind(&symbol.kind)
+        match symbol.grid {
+            Grid::CboeFull => Self::cboe_full(),
+            Grid::Toronto => Self::toronto(),
+            _ => Self::for_kind(&symbol.kind),
+        }
+    }
+
+    /// A Toronto listing: New York's regular hours, no extended ones and its own half days.
+    pub fn toronto() -> Self {
+        Self {
+            zone: "America/Toronto",
+            exchanges: Exchanges::Toronto,
+            // An index's hours are the regular session's and the half day's, with nothing around.
+            ..Self::for_kind("index")
         }
     }
 
@@ -151,15 +164,16 @@ impl MarketSessions {
                 regular: parse("0215-0826:23456,0830-1215:23456"),
                 postmarket: None,
             }),
+            exchanges: Exchanges::UnitedStates,
         }
     }
 
-    /// The sessions of a `syminfo.type`: `"stock"` is a US stock and `"index"` a US index, which
-    /// has no extended hours; anything else is taken to trade all day on UTC like the crypto the
-    /// app mostly lists.
+    /// The sessions of a `syminfo.type`: `"stock"` is a US stock, `"index"` a US index and
+    /// `"option"` an option on a US stock, neither of which has extended hours; anything else is
+    /// taken to trade all day on UTC like the crypto the app mostly lists.
     pub fn for_kind(kind: &str) -> Self {
         let parse = |text: &str| TradingSession::parse(text).expect("a constant session parses");
-        if matches!(kind, "stock" | "index") {
+        if matches!(kind, "stock" | "index" | "option") {
             let extended = kind == "stock";
             Self {
                 zone: "America/New_York",
@@ -170,6 +184,7 @@ impl MarketSessions {
                     regular: parse("0930-1300:23456"),
                     postmarket: extended.then(|| parse("1300-1700:23456")),
                 }),
+                exchanges: Exchanges::UnitedStates,
             }
         } else {
             Self {
@@ -178,6 +193,7 @@ impl MarketSessions {
                 premarket: None,
                 postmarket: None,
                 half_day: None,
+                exchanges: Exchanges::UnitedStates,
             }
         }
     }
@@ -195,7 +211,7 @@ impl MarketSessions {
     fn half_day(&self, millis: i64) -> Option<&HalfDay> {
         self.half_day
             .as_ref()
-            .filter(|_| session::is_early_close(session::local_day(millis)))
+            .filter(|_| self.exchanges.is_early_close(session::local_day(millis)))
     }
 
     /// Whether the bar that opens at `millis` is part of the regular session.
@@ -287,6 +303,17 @@ mod tests {
         assert!(weekdays.contains(&at(10, 0, 6)), "Friday");
         assert!(!weekdays.contains(&at(10, 0, 1)), "Sunday is 1");
         assert!(!weekdays.contains(&at(10, 0, 7)), "Saturday");
+    }
+
+    #[test]
+    fn an_option_keeps_new_yorks_regular_hours_and_no_others() {
+        let option = MarketSessions::for_kind("option");
+        assert_eq!(option.zone(), "America/New_York");
+        // Monday 2026-12-07 at 10:00 and 17:00 New York.
+        let day = 20_794 * 86_400_000;
+        assert!(option.is_regular(day + 15 * 3_600_000));
+        assert!(!option.is_regular(day + 22 * 3_600_000));
+        assert!(!option.is_postmarket(day + 22 * 3_600_000));
     }
 
     #[test]
@@ -512,5 +539,22 @@ mod tests {
         );
         assert!(!crypto.ends_regular_session(midnight, HOUR));
         assert_eq!(MarketSessions::for_kind("anything else"), crypto);
+    }
+
+    /// 27 November 2026 closes New York at 13:00 and not Toronto.
+    #[test]
+    fn toronto_keeps_its_own_half_days_and_no_extended_hours() {
+        use degenview_market_core::calendar::days_from_civil;
+        use degenview_market_core::market::session::local_instant;
+        let at = |month, day, hour: i64| {
+            local_instant(days_from_civil(2026, month, day), hour * 3_600_000)
+        };
+        let toronto = MarketSessions::toronto();
+        assert_eq!(toronto.zone(), "America/Toronto");
+        assert!(toronto.is_regular(at(11, 27, 14)));
+        assert!(!MarketSessions::for_kind("stock").is_regular(at(11, 27, 14)));
+        assert!(!toronto.is_regular(at(12, 24, 14)));
+        assert!(!toronto.is_premarket(at(11, 27, 8)));
+        assert!(!toronto.is_postmarket(at(11, 27, 17)));
     }
 }

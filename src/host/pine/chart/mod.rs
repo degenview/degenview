@@ -396,9 +396,16 @@ impl ChartRuns {
     /// The instance's output as the script made it (strategy report, alerts), on the run's own bar
     /// numbers, once a script that compiled has computed one.
     pub fn output(&self, id: u64) -> Option<&VisualOutput> {
+        self.computed(id).map(|(output, _)| output)
+    }
+
+    /// [`Self::output`] with the bars it was computed over, which the chart's may have moved on
+    /// from. A script that stopped got through only the first of them.
+    pub fn computed(&self, id: u64) -> Option<(&VisualOutput, &[Kline])> {
         let run = self.runs.get(&id)?;
         run.declared.as_ref()?;
-        Some(&run.output.as_ref()?.output)
+        let computed = run.output.as_ref()?;
+        Some((&computed.output, &computed.bars))
     }
 
     /// The visible instances' last styled outputs for a chart of `bars` of `series`, in order and
