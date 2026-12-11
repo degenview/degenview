@@ -578,16 +578,21 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
             item.instrument.symbol
         )
     };
-    let pointed = mark.filter(|(rect, _)| {
-        response
-            .hover_pos()
-            .is_some_and(|pointer| rect.contains(pointer))
+    // The icon is a hover target of its own, so its tooltip hangs from it and not from the row.
+    // It senses no click: one on the icon is still the row's.
+    let on_mark = mark.is_some_and(|(rect, session)| {
+        let words = crate::model::labels::extended_session(session);
+        let icon = ui.interact(rect, response.id.with("session-icon"), Sense::hover());
+        accessibility::label_as(icon, egui::accesskit::Role::Image, words)
+            .on_hover_text(words)
+            .contains_pointer()
     });
-    let hover = match pointed {
-        Some((_, session)) => crate::model::labels::extended_session(session).to_owned(),
-        None => hover,
-    };
-    accessibility::label(response, spoken).on_hover_text(hover)
+    let response = accessibility::label(response, spoken);
+    if on_mark {
+        response
+    } else {
+        response.on_hover_text(hover)
+    }
 }
 
 struct ExtendedLine {
@@ -1071,8 +1076,23 @@ mod tests {
         assert!(sun, "{discs:?}");
     }
 
-    /// What hovering the row at `pointer` says, once the tooltip is up.
-    fn hint_at(pointer: Pos2) -> Vec<String> {
+    /// Where a pre-market row draws the sun's disc.
+    fn sun_centre() -> Pos2 {
+        let (_, shapes) = painted(&WatchlistDisplaySettings::default(), &pre_market());
+        shapes
+            .iter()
+            .find_map(|shape| match shape {
+                egui::Shape::Circle(circle) if circle.center.y > 30.0 && circle.radius < 2.0 => {
+                    Some(circle.center)
+                }
+                _ => None,
+            })
+            .expect("the sun's disc")
+    }
+
+    /// What hovering the row at `pointer` shows once the tooltip is up: every text and where it
+    /// starts.
+    fn hint_at(pointer: Pos2) -> Vec<(String, Pos2)> {
         let display = WatchlistDisplaySettings::default();
         let stock = item(DataSource::Alpaca, "AAPL", "Apple Inc.", "AAPL");
         let flags = Flags::default();
@@ -1107,7 +1127,7 @@ mod tests {
                 .shapes
                 .into_iter()
                 .filter_map(|clipped| match clipped.shape {
-                    egui::Shape::Text(text) => Some(text.galley.text().to_owned()),
+                    egui::Shape::Text(text) => Some((text.galley.text().to_owned(), text.pos)),
                     _ => None,
                 })
                 .collect();
@@ -1117,27 +1137,66 @@ mod tests {
 
     #[test]
     fn pointing_at_the_session_icon_names_the_session() {
-        let (_, shapes) = painted(&WatchlistDisplaySettings::default(), &pre_market());
-        let sun = shapes
-            .iter()
-            .find_map(|shape| match shape {
-                egui::Shape::Circle(circle) if circle.center.y > 30.0 && circle.radius < 2.0 => {
-                    Some(circle.center)
-                }
-                _ => None,
-            })
-            .expect("the sun's disc");
+        let sun = sun_centre();
         let on_icon = hint_at(sun);
-        assert!(
-            on_icon.iter().any(|text| text == "Pre-market"),
-            "{on_icon:?}"
-        );
+        let (_, at) = on_icon
+            .iter()
+            .find(|(text, _)| text == "Pre-market")
+            .unwrap_or_else(|| panic!("{on_icon:?}"));
+        // It hangs from the icon, and the row's own hint stays away.
+        assert!((at.x - sun.x).abs() < 60.0, "{at:?} {sun:?}");
+        assert!(!on_icon.iter().any(|(text, _)| text.contains("ALPACA:AAPL")));
         // Anywhere else the row's own hint stays.
         let elsewhere = hint_at(Pos2::new(60.0, 20.0));
         assert!(
-            elsewhere.iter().any(|text| text.contains("ALPACA:AAPL")),
+            elsewhere
+                .iter()
+                .any(|(text, _)| text.contains("ALPACA:AAPL")),
             "{elsewhere:?}"
         );
+    }
+
+    #[test]
+    fn a_click_on_the_session_icon_is_the_rows() {
+        let display = WatchlistDisplaySettings::default();
+        let stock = item(DataSource::Alpaca, "AAPL", "Apple Inc.", "AAPL");
+        let flags = Flags::default();
+        let lookup = |_: &InstrumentId| Some(pre_market());
+        let ctx = egui::Context::default();
+        let sun = sun_centre();
+        let button = |pressed| egui::Event::PointerButton {
+            pos: sun,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let mut clicked = false;
+        let frames = [
+            vec![egui::Event::PointerMoved(sun)],
+            vec![button(true)],
+            vec![button(false)],
+        ];
+        for events in frames {
+            let input = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(420.0, 200.0))),
+                events,
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(input, |ui| {
+                let style = RowStyle {
+                    display: &display,
+                    flags: &flags,
+                    quote: &lookup,
+                    trend: None,
+                    selected: false,
+                    dragged: false,
+                    divider: false,
+                };
+                clicked |= instrument_row(ui, &stock, &style).clicked();
+            });
+            output.textures_delta.clear();
+        }
+        assert!(clicked);
     }
 
     #[test]
