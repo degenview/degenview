@@ -26372,3 +26372,15 @@ msgstr "Процентному оповещению нужна цена боль
 #: src/model/alert/draft/mod.rs
 msgid "A percentage alert has nothing to count from while the value is zero."
 msgstr "Пока значение равно нулю, процентному оповещению не от чего считать."
+
+#: src/ui/watchlist/sidebar/header.rs src/ui/watchlist/sidebar/menus.rs
+msgid "Symbol Display"
+msgstr "Отображение символов"
+
+#: src/model/watchlist/mod.rs
+msgid "Company Name"
+msgstr "Название компании"
+
+#: src/model/watchlist/mod.rs
+msgid "Ticker Symbol"
+msgstr "Тикер"

@@ -24695,3 +24695,15 @@ msgstr "Ein Prozentalarm braucht einen Kurs über null."
 #: src/model/alert/draft/mod.rs
 msgid "A percentage alert has nothing to count from while the value is zero."
 msgstr "Solange der Wert null ist, hat ein Prozentalarm nichts, wovon er rechnen kann."
+
+#: src/ui/watchlist/sidebar/header.rs src/ui/watchlist/sidebar/menus.rs
+msgid "Symbol Display"
+msgstr "Symbolanzeige"
+
+#: src/model/watchlist/mod.rs
+msgid "Company Name"
+msgstr "Firmenname"
+
+#: src/model/watchlist/mod.rs
+msgid "Ticker Symbol"
+msgstr "Tickersymbol"

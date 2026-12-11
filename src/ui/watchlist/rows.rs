@@ -10,7 +10,7 @@ use crate::model::watchlist::layout::Flags;
 use crate::model::watchlist::quote::{Direction, ExtendedText, WatchlistQuote};
 use crate::model::watchlist::{
     WatchlistColumn, WatchlistDisplaySettings, WatchlistInstrument, WatchlistSection,
-    WatchlistSortKey,
+    WatchlistSortKey, WatchlistSymbolDisplay,
 };
 use crate::ui::accessibility;
 use crate::ui::icons::{self, Icon};
@@ -109,19 +109,85 @@ fn contract(item: &WatchlistInstrument) -> Option<OptionContract> {
         .flatten()
 }
 
+/// The ticker symbol for a row in `WatchlistSymbolDisplay::Ticker` mode, resolved from provider
+/// metadata rather than trusting `item.label` blindly (which may hold a `"ticker — name"` search
+/// label or a CoinGecko coin id from text import or the chart star).
+fn ticker_title_with<'a>(
+    item: &'a WatchlistInstrument,
+    coin_symbol: impl FnOnce(&str) -> Option<String>,
+) -> Cow<'a, str> {
+    let source = item.instrument.source;
+    let symbol = &item.instrument.symbol;
+    match source {
+        DataSource::CoinGecko => {
+            if !item.label.is_empty() && !item.label.eq_ignore_ascii_case(symbol) {
+                Cow::Borrowed(&item.label)
+            } else if let Some(ticker) = coin_symbol(symbol) {
+                Cow::Owned(ticker)
+            } else if !item.label.is_empty() {
+                Cow::Borrowed(&item.label)
+            } else {
+                Cow::Owned(source.display_symbol(symbol))
+            }
+        }
+        DataSource::DexScreener => opaque_label(item),
+        DataSource::Hyperliquid if source.is_opaque(symbol) => opaque_label(item),
+        _ => Cow::Owned(source.display_symbol(symbol)),
+    }
+}
+
+fn opaque_label(item: &WatchlistInstrument) -> Cow<'_, str> {
+    let label = item
+        .label
+        .split_once(" — ")
+        .map_or(item.label.as_str(), |(ticker, _)| ticker)
+        .trim();
+    if !label.is_empty() {
+        Cow::Borrowed(label)
+    } else {
+        Cow::Owned(
+            item.instrument
+                .source
+                .display_symbol(&item.instrument.symbol),
+        )
+    }
+}
+
 /// The name a row leads with. A narrow row cuts a contract's full name before its strike, so an
-/// option's row leads with strike and right, and its stock and date open the line below.
-fn title(item: &WatchlistInstrument) -> Cow<'_, str> {
-    contract(item).map_or_else(
-        || Cow::Borrowed(item.shown_name()),
-        |contract| Cow::Owned(contract.strike_name()),
+/// option's row leads with strike and right, and its stock and date open the line below. When the
+/// list is set to show ticker symbols only, markets with a ticker lead with it instead of the
+/// company or asset name.
+fn title_with<'a>(
+    item: &'a WatchlistInstrument,
+    display: WatchlistSymbolDisplay,
+    coin_symbol: impl FnOnce(&str) -> Option<String>,
+) -> Cow<'a, str> {
+    if let Some(contract) = contract(item) {
+        return Cow::Owned(contract.strike_name());
+    }
+    if display == WatchlistSymbolDisplay::Ticker
+        && item.card.is_none()
+        && !item.instrument.source.is_prediction_market()
+        && item.instrument.source != DataSource::CoinMarketCap
+    {
+        return ticker_title_with(item, coin_symbol);
+    }
+    Cow::Borrowed(item.shown_name())
+}
+
+fn title(item: &WatchlistInstrument, display: WatchlistSymbolDisplay) -> Cow<'_, str> {
+    title_with(
+        item,
+        display,
+        crate::service::discovery::coin_index::cached_symbol_for_id,
     )
 }
 
 /// The line under the name: the provider ("Binance"). Where the short label says
-/// something the name does not (a stock's ticker, a prediction market's outcome) it
-/// comes first: "AAPL · Alpaca (IEX)".
-pub fn subtitle(item: &WatchlistInstrument) -> String {
+/// something the name does not (a stock's ticker beside its company name) it
+/// comes first: "AAPL · Alpaca (IEX)". When the row already leads with the ticker,
+/// only the provider is shown.
+pub fn subtitle(item: &WatchlistInstrument, display: WatchlistSymbolDisplay) -> String {
     // A portfolio card's label is the portfolio it covers; there is no provider to name.
     if item.card.is_some() {
         return item.label.clone();
@@ -133,7 +199,8 @@ pub fn subtitle(item: &WatchlistInstrument) -> String {
     }
     // A prediction market's label is the provider's opaque token (rows saved before it was
     // dropped still carry it), so only the provider names the row.
-    if item.instrument.source.is_prediction_market()
+    if display == WatchlistSymbolDisplay::Ticker
+        || item.instrument.source.is_prediction_market()
         || item.label.is_empty()
         || item.label.eq_ignore_ascii_case(item.shown_name())
     {
@@ -467,7 +534,7 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
     let delay_room = delay.map_or(0.0, |_| BADGE_GAP + kit::delay_badge_size(ui).x);
     let name = kit::galley(
         ui,
-        &title(item),
+        &title(item, row.display.symbol_display),
         size::BODY + 1.0,
         kit::SEMIBOLD,
         text_color,
@@ -495,7 +562,7 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
     if row.display.shows_description {
         let sub = kit::galley(
             ui,
-            &subtitle(item),
+            &subtitle(item, row.display.symbol_display),
             size::SUBHEADLINE + 0.5,
             kit::REGULAR,
             weak,
@@ -924,41 +991,138 @@ mod tests {
 
     #[test]
     fn subtitle_leads_with_the_label_only_when_it_adds_something() {
+        let company = WatchlistSymbolDisplay::CompanyName;
         let same = item(DataSource::Binance, "BTCUSDT", "BTCUSDT", "btcusdt");
-        assert_eq!(subtitle(&same), "Binance");
+        assert_eq!(subtitle(&same, company), "Binance");
         let stock = item(DataSource::Alpaca, "AAPL", "Apple Inc.", "AAPL");
         assert_eq!(
-            subtitle(&stock),
+            subtitle(&stock, company),
             format!("AAPL · {}", DataSource::Alpaca.display_name())
         );
         let blank = item(DataSource::Binance, "X", "X coin", "");
-        assert_eq!(subtitle(&blank), "Binance");
+        assert_eq!(subtitle(&blank, company), "Binance");
         let prediction = item(DataSource::Polymarket, "opaque-token", "Will it rain?", "");
-        assert_eq!(subtitle(&prediction), "Polymarket");
+        assert_eq!(subtitle(&prediction, company), "Polymarket");
         let saved = item(
             DataSource::Polymarket,
             "opaque-token",
             "Will it rain?",
             "0xdeadbeef",
         );
-        assert_eq!(subtitle(&saved), "Polymarket");
+        assert_eq!(subtitle(&saved, company), "Polymarket");
+    }
+
+    #[test]
+    fn ticker_display_shows_only_the_ticker_and_omits_company_name() {
+        let ticker = WatchlistSymbolDisplay::Ticker;
+        let coin_symbol = |id: &str| match id {
+            "bitcoin-cash" => Some("BCH".to_owned()),
+            _ => None,
+        };
+        let title_of =
+            |row: &WatchlistInstrument| title_with(row, ticker, coin_symbol).into_owned();
+
+        // Stock from search, text import, and chart star (with resolved company name).
+        let stock =
+            WatchlistInstrument::from_market(DataSource::Alpaca, "AAPL — Apple Inc.", "aapl");
+        assert_eq!(title_of(&stock), "AAPL");
+        assert_eq!(subtitle(&stock, ticker), DataSource::Alpaca.display_name());
+
+        let mut starred = WatchlistInstrument::from_market(DataSource::Alpaca, "AAPL", "AAPL");
+        starred.resolved_name = Some("Apple Inc.".to_owned());
+        assert_eq!(title_of(&starred), "AAPL");
+        assert_eq!(
+            subtitle(&starred, ticker),
+            DataSource::Alpaca.display_name()
+        );
+
+        // Hyperliquid xyz:SP500 from search (both split and legacy unsplit saved labels),
+        // case-sensitive kPEPE, and opaque numbered spot pair @107.
+        let hl_search = WatchlistInstrument::from_market(
+            DataSource::Hyperliquid,
+            "xyz:SP500 — S&P 500 (SPX)",
+            "xyz:SP500",
+        );
+        assert_eq!(title_of(&hl_search), "xyz:SP500");
+        let hl_legacy = item(
+            DataSource::Hyperliquid,
+            "xyz:SP500",
+            "xyz:SP500 — S&P 500 (SPX)",
+            "XYZ:SP500 — S&P 500 (SPX)",
+        );
+        assert_eq!(title_of(&hl_legacy), "xyz:SP500");
+        let hl_pepe = WatchlistInstrument::from_market(DataSource::Hyperliquid, "kPEPE", "kPEPE");
+        assert_eq!(title_of(&hl_pepe), "kPEPE");
+        let hl_spot =
+            WatchlistInstrument::from_market(DataSource::Hyperliquid, "HYPE/USDC", "@107");
+        assert_eq!(title_of(&hl_spot), "HYPE/USDC");
+
+        // CoinGecko from search carries the ticker; from text import or chart star carries the
+        // coin id and resolves the ticker from the cached directory.
+        let coin_search =
+            WatchlistInstrument::from_market(DataSource::CoinGecko, "bch", "bitcoin-cash");
+        assert_eq!(title_of(&coin_search), "BCH");
+        assert_eq!(
+            subtitle(&coin_search, ticker),
+            DataSource::CoinGecko.display_name()
+        );
+        let imported =
+            crate::model::watchlist::text::parse("COINGECKO:bitcoin-cash", DataSource::Alpaca);
+        let coin_imported = match &imported.rows[0] {
+            crate::model::watchlist::text::Row::Instrument(item) => item.clone(),
+            _ => panic!("expected instrument"),
+        };
+        assert_eq!(title_of(&coin_imported), "BCH");
+        let coin_starred =
+            WatchlistInstrument::from_market(DataSource::CoinGecko, "BITCOIN-CASH", "bitcoin-cash");
+        assert_eq!(title_of(&coin_starred), "BCH");
+
+        // Fallback when label is empty: use the market's display symbol.
+        let unlabeled = item(DataSource::Yahoo, "nvda", "NVIDIA Corporation", "");
+        assert_eq!(title_of(&unlabeled), "NVDA");
+        assert_eq!(
+            subtitle(&unlabeled, ticker),
+            DataSource::Yahoo.display_name()
+        );
+
+        // Prediction markets and portfolio cards keep their names.
+        let prediction = item(
+            DataSource::Polymarket,
+            "opaque-token",
+            "Will it rain?",
+            "0xdeadbeef",
+        );
+        assert_eq!(title_of(&prediction), "Will it rain?");
+        assert_eq!(subtitle(&prediction, ticker), "Polymarket");
+
+        let card = WatchlistInstrument::for_card(
+            crate::model::portfolio::card::PortfolioCard::new(
+                crate::model::portfolio::card::CardKind::TopPerformers,
+                None,
+            ),
+            "All",
+        );
+        assert_eq!(title_of(&card), card.shown_name());
+        assert_eq!(subtitle(&card, ticker), "All");
     }
 
     #[test]
     fn an_options_row_leads_with_what_tells_its_contracts_apart() {
+        let company = WatchlistSymbolDisplay::CompanyName;
         let put = item(
             DataSource::Yahoo,
             "AAPL270115P00350000",
             "AAPL Jan 15 2027 350 Put",
             "AAPL270115P00350000",
         );
-        assert_eq!(title(&put), "350 Put");
+        assert_eq!(title(&put, company), "350 Put");
         assert_eq!(
-            subtitle(&put),
+            subtitle(&put, company),
             format!("AAPL Jan 15 2027 · {}", DataSource::Yahoo.display_name())
         );
+        assert_eq!(title(&put, WatchlistSymbolDisplay::Ticker), "350 Put");
         let share = item(DataSource::Yahoo, "AAPL", "Apple Inc.", "AAPL");
-        assert_eq!(title(&share), "Apple Inc.");
+        assert_eq!(title(&share, company), "Apple Inc.");
     }
 
     #[test]

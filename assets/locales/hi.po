@@ -24725,3 +24725,15 @@ msgstr "प्रतिशत अलर्ट के लिए कीमत श�
 #: src/model/alert/draft/mod.rs
 msgid "A percentage alert has nothing to count from while the value is zero."
 msgstr "मान शून्य रहने तक प्रतिशत अलर्ट के पास गिनती शुरू करने का कोई आधार नहीं होता।"
+
+#: src/ui/watchlist/sidebar/header.rs src/ui/watchlist/sidebar/menus.rs
+msgid "Symbol Display"
+msgstr "सिंबल प्रदर्शन"
+
+#: src/model/watchlist/mod.rs
+msgid "Company Name"
+msgstr "कंपनी का नाम"
+
+#: src/model/watchlist/mod.rs
+msgid "Ticker Symbol"
+msgstr "टिकर सिंबल"

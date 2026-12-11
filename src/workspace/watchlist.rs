@@ -365,6 +365,10 @@ impl ChartWorkspace {
                         let result = store.set_shows_chart(list, shows).map(|_| ());
                         report_watchlist(&mut self.watchlist_pane.notice, result);
                     }
+                    WatchlistAction::SetSymbolDisplay { list, display } => {
+                        let result = store.set_symbol_display(list, display).map(|_| ());
+                        report_watchlist(&mut self.watchlist_pane.notice, result);
+                    }
                     WatchlistAction::SetFlag { instrument, flag } => {
                         store.set_flag(&instrument, flag);
                     }

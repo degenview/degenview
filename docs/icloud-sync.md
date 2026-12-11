@@ -254,6 +254,10 @@ A watchlist's extended hours column and its sort are not entries of `display.col
 older build skips them and turns the column off when it re-saves that list. A new watchlist column or
 sort key has to be stored the same way.
 
+A watchlist's symbol display choice (company name vs. ticker symbol) lives in its own synced setting
+(`watchlist.symbolDisplay`, under Watchlists with `ThreeWay` merge), not in the `watchlist` table's
+JSON, so an older build that re-saves watchlists on launch never strips it.
+
 A chart's own timeframe (`timeframe` in a chart row, `sync.timeframe` false) is also dropped by an
 older build. The newer build that wrote it restores it, in what the app reads, from its local
 `chart.keptTimeframes` record, also when the stripped copy arrived from another Mac. The stored and

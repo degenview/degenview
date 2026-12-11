@@ -24632,3 +24632,15 @@ msgstr "Una alerta porcentual necesita un precio mayor que cero."
 #: src/model/alert/draft/mod.rs
 msgid "A percentage alert has nothing to count from while the value is zero."
 msgstr "Mientras el valor es cero, una alerta porcentual no tiene desde dónde contar."
+
+#: src/ui/watchlist/sidebar/header.rs src/ui/watchlist/sidebar/menus.rs
+msgid "Symbol Display"
+msgstr "Visualización de símbolos"
+
+#: src/model/watchlist/mod.rs
+msgid "Company Name"
+msgstr "Nombre de empresa"
+
+#: src/model/watchlist/mod.rs
+msgid "Ticker Symbol"
+msgstr "Símbolo ticker"

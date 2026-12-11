@@ -30,6 +30,7 @@ pub(super) fn menu_width_now(ui: &egui::Ui) -> f32 {
         tr!("Add Section…"),
         tr!("Sort By"),
         tr_c!("watchlist columns", "Columns"),
+        tr!("Symbol Display"),
         tr!("Filter by Flag"),
         tr!("Show Details"),
         tr!("Import Symbols…"),

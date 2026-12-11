@@ -24416,3 +24416,15 @@ msgstr "百分比提醒需要大于零的价格。"
 #: src/model/alert/draft/mod.rs
 msgid "A percentage alert has nothing to count from while the value is zero."
 msgstr "当数值为零时，百分比提醒没有可计算的基准。"
+
+#: src/ui/watchlist/sidebar/header.rs src/ui/watchlist/sidebar/menus.rs
+msgid "Symbol Display"
+msgstr "标的显示"
+
+#: src/model/watchlist/mod.rs
+msgid "Company Name"
+msgstr "公司名称"
+
+#: src/model/watchlist/mod.rs
+msgid "Ticker Symbol"
+msgstr "代码"
