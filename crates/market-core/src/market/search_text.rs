@@ -8,9 +8,55 @@ pub fn normalize(text: &str) -> String {
         .collect()
 }
 
+/// Whether a search for `needle` (as [`normalize`] writes text) finds a catalog entry that has
+/// these `tickers` and this `name`: the start of a ticker or of the name, or, from three
+/// characters, the start of a later word of the name (taking the words after it too, so `market
+/// cap` finds `Crypto Total Market Cap`). Never the inside of a word: `eth` is Ether's and not
+/// Tether's, `one` is not the Dow Jones. The one rule of every fixed list of markets the app
+/// searches itself.
+pub fn finds_entry<'a>(
+    tickers: impl IntoIterator<Item = &'a str>,
+    name: &str,
+    needle: &str,
+) -> bool {
+    let words: Vec<&str> = name.split_whitespace().collect();
+    let from_a_word = |first: usize| normalize(&words[first..].join(" ")).starts_with(needle);
+    tickers
+        .into_iter()
+        .any(|ticker| normalize(ticker).starts_with(needle))
+        || from_a_word(0)
+        || (needle.len() >= 3 && (1..words.len()).any(from_a_word))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::normalize;
+    use super::{finds_entry, normalize};
+
+    #[test]
+    fn a_catalog_entry_is_found_by_the_start_of_a_ticker_a_name_or_a_later_word_and_never_by_the_inside_of_one()
+     {
+        let found =
+            |needle: &str| finds_entry(["^DJI", "DJIA"], "Dow Jones Industrial Average", needle);
+        for hit in [
+            "dji",
+            "djia",
+            "dow",
+            "dowjones",
+            "jones",
+            "industrial",
+            "industrialaverage",
+            "ind",
+        ] {
+            assert!(found(&normalize(hit)), "{hit}");
+        }
+        for miss in ["one", "ones", "rage", "ial", "wjo", "jo", "ust"] {
+            assert!(!found(&normalize(miss)), "{miss}");
+        }
+        // Two letters begin a ticker or the name, not a later word.
+        assert!(
+            finds_entry(["X"], "Crypto Total", "CR") && !finds_entry(["X"], "Crypto Total", "TO")
+        );
+    }
 
     #[test]
     fn every_spelling_of_a_market_is_one() {

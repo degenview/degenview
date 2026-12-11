@@ -447,7 +447,10 @@ impl ChartCard {
         let mut note = tr!(
             "{name} · {source}",
             name = overlay.name(),
-            source = overlay.instrument.source.display_name()
+            source = overlay
+                .instrument
+                .source
+                .name_beside(&overlay.instrument.symbol)
         );
         let status = match &row.line.state {
             LineState::Waiting => Some(tr!("waiting to load").to_owned()),

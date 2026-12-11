@@ -579,7 +579,7 @@ mod tests {
     struct Immediate;
 
     impl OverlayBackend for Immediate {
-        fn submit(&self, _: DataSource, job: Box<dyn FnOnce() + Send>) {
+        fn submit(&self, _: DataSource, _: &str, job: Box<dyn FnOnce() + Send>) {
             job();
         }
         fn klines(

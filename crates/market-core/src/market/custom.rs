@@ -138,7 +138,7 @@ mod tests {
         assert_eq!(custom.price_currency(symbol), "");
         assert_eq!(custom.syminfo_kind(symbol), "custom");
         assert!(!custom.provides_volume(symbol, Timeframe::HOUR_1));
-        assert!(!custom.is_tradable());
+        assert!(!custom.has_tradable_price());
         assert!(custom.takes_indicators());
     }
 }

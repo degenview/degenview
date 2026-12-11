@@ -168,7 +168,7 @@ impl FxRateService {
                 .iter()
                 .copied()
                 .filter(|day| {
-                    self.cached_historical(&state, from, to, *day, bitcoin_by_day.get(day).copied())
+                    self.stored_historical(&state, from, to, *day, bitcoin_by_day.get(day).copied())
                         .is_none()
                 })
                 .collect();

@@ -1822,13 +1822,14 @@ fn unserved_symbol_message(name: &str) -> String {
     if name.contains(':') {
         format!(
             "No data is available for symbol '{name}'. Check that the source before the colon is \
-             one DegenView reads (such as BINANCE, COINBASE or ALPACA) and that the pair is \
-             spelled the way that source names it."
+             one DegenView reads (such as BINANCE, COINBASE, ALPACA, NASDAQ or CRYPTOCAP) and that the \
+             pair is spelled the way that source names it."
         )
     } else {
         format!(
             "No data is available for symbol '{name}'. A symbol without a source is read from \
-             Binance exactly as written, so give the full pair, such as \"BINANCE:ETHUSDT\" or \
+             Binance exactly as written (but for the crypto market caps TOTAL, TOTAL2, TOTAL3, \
+             BTC.D, ETH.D and USDT.D), so give the full pair, such as \"BINANCE:ETHUSDT\" or \
              \"COINBASE:ETH-USD\"."
         )
     }
@@ -2086,6 +2087,39 @@ mod tests {
         );
         assert_eq!(output.plots.len(), 1);
         assert_eq!(output.plots[0].values.last(), Some(&Some(120.0)));
+    }
+
+    /// The engine hands the provider the symbol as the script wrote it, and the host reads it with
+    /// the market's one resolver (`market::venue::resolve`): the crypto market caps are asked for by
+    /// their exchange or bare, like any market.
+    #[test]
+    fn a_crypto_market_cap_is_served_from_the_provider_by_its_exchange_or_bare() {
+        for symbol in ["CRYPTOCAP:TOTAL2", "TOTAL2"] {
+            let mut provider = TestProvider::default();
+            provider.candles.insert(
+                SecurityKey {
+                    symbol: symbol.to_owned(),
+                    interval: 86_400.0,
+                    depth: SeriesDepth::Chart,
+                },
+                (0..3)
+                    .map(|day| bar(day * 86_400_000, 900.0 + day as f64))
+                    .collect(),
+            );
+            let chart: Vec<Kline> = (0..3).map(|day| bar(day * 86_400_000, 1.0)).collect();
+            let output = run(
+                &format!(
+                    "//@version=6\nindicator(\"T\")\nx = request.security(\"{symbol}\", \"D\", close)\nplot(x)"
+                ),
+                provider,
+                &chart,
+            );
+            assert_eq!(output.plots.len(), 1, "{symbol}");
+            // The chart closes 1: what is plotted is the market cap's, a day behind or not.
+            let plotted: Vec<f64> = output.plots[0].values.iter().flatten().copied().collect();
+            assert!(!plotted.is_empty(), "{symbol}");
+            assert!(plotted.iter().all(|value| (900.0..903.0).contains(value)));
+        }
     }
 
     /// ETHUSDT closes 100, 110, 120 on the same bars as a chart that closes 1, 2, 3.

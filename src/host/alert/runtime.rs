@@ -221,8 +221,8 @@ pub fn run_alert_agent() -> Result<(), Box<dyn std::error::Error>> {
     };
     let store = store::open_default()?;
     // This process is separate from the app: it reads the proxy setting when it starts and
-    // follows what the app saves after (`proxy::follow`, in the loop).
-    crate::service::net::proxy::init(&lock(&store));
+    // follows what the app saves after (`net::follow`, in the loop).
+    crate::service::net::init(&lock(&store));
     let mut data = OwnData::default();
     data.follow(&directory, &store, &[], now_ms());
     // Notifications are worded here, in this process, so it reads the language the app saved and
@@ -243,7 +243,7 @@ pub fn run_alert_agent() -> Result<(), Box<dyn std::error::Error>> {
     let mut runner = AlertRuntimeRunner::new(AlertRuntimeOwner::Agent);
 
     loop {
-        crate::service::net::proxy::follow(&lock(&store));
+        crate::service::net::follow(&lock(&store));
         language.follow(&lock(&store));
         let now = now_ms();
         data.follow(&directory, &store, &host.active_instruments(), now);

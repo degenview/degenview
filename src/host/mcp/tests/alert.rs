@@ -348,6 +348,10 @@ fn decimals_drop_float_noise_but_keep_real_digits() {
     assert_eq!(decimal(61_234.567_89), "61234.56789");
     assert_eq!(decimal(2.5), "2.5");
     assert_eq!(decimal(1e-8), "0.00000001");
+    // A market cap carries fifteen digits (`TOTAL` quotes 1725565071861.83): none is dropped.
+    assert_eq!(decimal(1_725_565_071_862.0), "1725565071862");
+    assert_eq!(decimal(1_725_565_071_861.83), "1725565071861.83");
+    assert_eq!(decimal(0.1 + 0.2), "0.3");
 }
 
 #[test]

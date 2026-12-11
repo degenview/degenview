@@ -538,6 +538,27 @@ fn a_vertical_drag_moves_the_prices_and_turns_autoscale_off() {
 }
 
 #[test]
+fn on_an_inverted_scale_a_drag_still_carries_the_chart_with_the_pointer() {
+    let mut rig = Rig::new();
+    rig.card.set_scale_inverted(true);
+    rig.frames(&[]);
+    let before = rig.range();
+    let from = rig.in_plot();
+    rig.drag(from, Vec2::new(0.0, 60.0));
+    rig.frames(&[]);
+    let after = rig.range();
+    // Prices grow downward there, so the chart moving down shows lower prices, not higher.
+    assert!(
+        after.0 < before.0 && after.1 < before.1,
+        "{before:?} {after:?}"
+    );
+    assert!(
+        close(after.1 - after.0, before.1 - before.0),
+        "the span is kept"
+    );
+}
+
+#[test]
 fn a_horizontal_drag_leaves_autoscale_on() {
     let mut rig = Rig::new();
     let from = rig.in_plot();

@@ -9,12 +9,13 @@ use crate::model::portfolio::PortfolioCurrency;
 pub const MASK: &str = "••••••••";
 
 /// Every currency a portfolio can report in.
-pub const PORTFOLIO_CURRENCIES: [PortfolioCurrency; 6] = [
+pub const PORTFOLIO_CURRENCIES: [PortfolioCurrency; 7] = [
     PortfolioCurrency::Usd,
     PortfolioCurrency::Eur,
     PortfolioCurrency::Gbp,
     PortfolioCurrency::Jpy,
     PortfolioCurrency::Chf,
+    PortfolioCurrency::Cad,
     PortfolioCurrency::Btc,
 ];
 
@@ -68,6 +69,7 @@ impl PortfolioCurrency {
             Self::Gbp => "GBP",
             Self::Jpy => "JPY",
             Self::Chf => "CHF",
+            Self::Cad => "CAD",
             Self::Btc => "BTC",
         }
     }
@@ -79,6 +81,7 @@ impl PortfolioCurrency {
             Self::Gbp => "£",
             Self::Jpy => "¥",
             Self::Chf => "CHF ",
+            Self::Cad => "C$",
             Self::Btc => "BTC ",
         }
     }
@@ -335,6 +338,6 @@ mod tests {
     #[test]
     fn codes_and_the_list_of_currencies_agree() {
         let codes: Vec<&str> = PORTFOLIO_CURRENCIES.iter().map(|c| c.code()).collect();
-        assert_eq!(codes, ["USD", "EUR", "GBP", "JPY", "CHF", "BTC"]);
+        assert_eq!(codes, ["USD", "EUR", "GBP", "JPY", "CHF", "CAD", "BTC"]);
     }
 }
