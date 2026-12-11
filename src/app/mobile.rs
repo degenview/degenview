@@ -113,6 +113,17 @@ impl DegenViewApp {
             theme::background(),
         );
 
+        // While the sheet is open it owns every tap. This is registered before the page and the tab
+        // bar, so egui hands it the press first: a scrim that is only painted is not in the way,
+        // and a tap meant for the page behind would reach that page and change it.
+        let backdrop = settings_open.then(|| {
+            ui.interact(
+                full,
+                egui::Id::unique("phone-settings-backdrop"),
+                egui::Sense::click(),
+            )
+        });
+
         let mut page_ui = ui.new_child(egui::UiBuilder::new().max_rect(egui::Rect::from_min_max(
             egui::pos2(full.left(), strip_top),
             egui::pos2(full.right(), bar.top()),
@@ -126,8 +137,11 @@ impl DegenViewApp {
 
         if settings_open {
             self.phone_settings_sheet(ui, full, top_inset);
-            // A tap anywhere off the sheet closes it, as the indicator picker closes.
-            if ui.input(|input| input.pointer.any_click()) {
+            // The sheet is drawn last, over the scrim, and holds the taps that land on it; one that
+            // misses closes it, the way the indicator picker closes.
+            if let Some(backdrop) = backdrop
+                && backdrop.clicked()
+            {
                 let at = ui.input(|input| input.pointer.interact_pos());
                 let inside = at.is_some_and(|at| self.sheet_rect.contains(at));
                 if !inside && let Ok(mut host) = self.settings_host.lock() {
@@ -304,7 +318,11 @@ impl DegenViewApp {
         env.tabs.windows().publish_geometry(
             window.id,
             ui.input(|input| input.viewport().outer_rect),
-            None,
+            // The page's own rectangle, not `None`: `publish_geometry` treats a missing inner rect
+            // as "this window is gone" and drops the geometry it kept, which a desktop's drag,
+            // hit testing and placement all read. There is no native inner rect on a phone — the
+            // surface is the window — so the area given to the page stands in for it.
+            Some(ui.max_rect()),
             output.strip,
             output.scroll,
             crate::model::tab::saved_window::WindowState::Normal,
