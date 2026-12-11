@@ -828,7 +828,8 @@ impl DegenViewMcp {
             // The user's own markets are listed either way, priced only for a client that may
             // read them.
             let own_data = self.shared.allows(&client.id, Permission::DataSourcesRead);
-            let priced = |market: &InstrumentId| own_data || market.source != DataSource::Custom;
+            let priced =
+                |market: &InstrumentId| own_data || !market.source.reads_own_data(&market.symbol);
             let asked: Vec<InstrumentId> = page
                 .markets
                 .iter()
