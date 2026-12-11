@@ -147,6 +147,10 @@ impl DrawingProperties {
                     if let Some(template) = templates.book().get(id) {
                         let style = template.style;
                         self.set_style(style);
+                        // Also apply the text content from the template.
+                        if !template.text.is_empty() {
+                            self.draft.set_text(&template.text);
+                        }
                         self.say(tr!("Applied “{name}”", name = name), false);
                     }
                     ui.close();
@@ -276,12 +280,13 @@ impl DrawingProperties {
         match done {
             Some(true) => {
                 let name = prompt.name.clone();
+                let text = self.draft.text().to_owned();
                 let result = match prompt.rename {
                     Some(id) => templates
                         .rename(id, &name)
                         .map(|()| tr!("Renamed to “{name}”", name = name.trim())),
                     None => templates
-                        .save(&name, tool, &style)
+                        .save(&name, tool, &style, text)
                         .map(|_| tr!("Saved “{name}”", name = name.trim())),
                 };
                 match result {

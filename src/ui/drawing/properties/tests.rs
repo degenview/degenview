@@ -415,7 +415,12 @@ fn a_saved_style_applies_to_the_draft_and_can_become_the_default() {
     dialog.set_style(thick);
     // Save as a template, as the prompt does.
     let id = store
-        .save("Thick zone", Tool::Rectangle, &dialog.style())
+        .save(
+            "Thick zone",
+            Tool::Rectangle,
+            &dialog.style(),
+            String::new(),
+        )
         .unwrap();
     // Back to the built-in look, then apply the template to the draft.
     dialog.set_style(Tool::Rectangle.default_style());

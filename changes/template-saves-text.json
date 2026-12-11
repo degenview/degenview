@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Drawing templates now save and restore the drawing's text content (e.g., \"Resistance\" on a rectangle) along with its style.",
+      "de": "Zeichen-Vorlagen speichern und stellen jetzt auch den Textinhalt der Zeichnung (z. B. \"Widerstand\" auf einem Rechteck) zusammen mit dem Stil wieder her.",
+      "es": "Las plantillas de dibujo ahora guardan y restauran el contenido de texto del dibujo (p. ej., \"Resistencia\" en un rectángulo) junto con su estilo.",
+      "ru": "Шаблоны рисования теперь сохраняют и восстанавливают текстовое содержимое рисунка (например, \"Сопротивление\" на прямоугольнике) вместе со стилем.",
+      "zh": "绘图模板现在会连同样式一起保存和恢复绘图的文本内容（例如矩形上的\"阻力位\")。",
+      "hi": "ड्राइंग टेम्प्लेट अब ड्राइंग की टेक्स्ट सामग्री (जैसे आयत पर \"प्रतिरोध\") को उसकी स्टाइल के साथ सहेजते और पुनर्स्थापित करते हैं।"
+    }
+  }
+]
