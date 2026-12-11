@@ -227,15 +227,11 @@ pub fn plainly(command: &impl Confirm) -> Result<Summary, McpError> {
     })
 }
 
-/// "0.5" and "70,000" without trailing zeros.
+/// "0.5" and "70000" without trailing zeros, as the MCP writes every number (`alert::decimal`):
+/// a fixed number of places would show the float noise of a large level
+/// (`1725565071861.83007812`) and round a small one away.
 fn number(value: f64) -> String {
-    let text = format!("{value:.8}");
-    let text = text.trim_end_matches('0').trim_end_matches('.');
-    if text.is_empty() {
-        "0".to_owned()
-    } else {
-        text.to_owned()
-    }
+    super::alert::decimal(value)
 }
 
 fn kind_text(kind: PaperOrderType, limit: Option<f64>, stop: Option<f64>) -> String {
@@ -1007,5 +1003,8 @@ mod tests {
         assert_eq!(number(70000.0), "70000");
         assert_eq!(number(0.00000001), "0.00000001");
         assert_eq!(number(0.0), "0");
+        // A market cap's level is written with every digit it has, and no float noise.
+        assert_eq!(number(1_725_565_071_861.83), "1725565071861.83");
+        assert_eq!(number(0.1 + 0.2), "0.3");
     }
 }

@@ -311,6 +311,7 @@ impl SymbolSearch for CoinMarketCap {
             CHART_TYPES
                 .iter()
                 .map(|(key, title)| SearchResult {
+                    etf: false,
                     symbol: (*title).to_owned(),
                     full_symbol: (*key).to_owned(),
                     source: DataSource::CoinMarketCap,

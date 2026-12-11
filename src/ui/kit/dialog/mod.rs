@@ -175,7 +175,7 @@ pub fn show(
                             .wrap(),
                         );
                     }
-                    body(ui);
+                    kit::sheet::per_window(ui, body);
                 });
             });
 

@@ -59,12 +59,12 @@
       इसकी सबसे बड़ी खूबी आपके अपने कंप्यूटर पर चलने वाला Pine Script v6 इंजन है: TradingView जैसी शैली में इंडिकेटर और स्ट्रैटेजी लिखें और सोर्स कोड की हर पंक्ति अपने डिवाइस पर रखें।
     </p>
     <ul>
-      <li>Crypto from Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CoinGecko and DEX pairs, US stocks through Alpaca</li>
-      <li xml:lang="de">Kryptowährungen von Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CoinGecko und DEX-Paaren sowie US-Aktien über Alpaca</li>
-      <li xml:lang="es">Criptomonedas de Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CoinGecko y pares DEX, y acciones de EE. UU. a través de Alpaca</li>
-      <li xml:lang="zh_CN">来自 Binance、Coinbase、OKX、Kraken、Bybit、Gate.io、MEXC、Bitvavo、Bitstamp、Hyperliquid、CoinGecko 的加密货币和 DEX 交易对，以及通过 Alpaca 提供的美股</li>
-      <li xml:lang="ru">Криптовалюты с Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CoinGecko, пары DEX и акции США через Alpaca</li>
-      <li xml:lang="hi">Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CoinGecko और DEX पेयर से क्रिप्टो, तथा Alpaca के ज़रिए अमेरिकी स्टॉक</li>
+      <li>Crypto from Binance, Coinbase, OKX, Kraken, Bybit, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CoinGecko and DEX pairs, US stocks through Alpaca</li>
+      <li xml:lang="de">Kryptowährungen von Binance, Coinbase, OKX, Kraken, Bybit, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CoinGecko und DEX-Paaren sowie US-Aktien über Alpaca</li>
+      <li xml:lang="es">Criptomonedas de Binance, Coinbase, OKX, Kraken, Bybit, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CoinGecko y pares DEX, y acciones de EE. UU. a través de Alpaca</li>
+      <li xml:lang="zh_CN">来自 Binance、Coinbase、OKX、Kraken、Bybit、KuCoin、Gate.io、MEXC、Bitvavo、Bitstamp、Hyperliquid、CoinGecko 的加密货币和 DEX 交易对，以及通过 Alpaca 提供的美股</li>
+      <li xml:lang="ru">Криптовалюты с Binance, Coinbase, OKX, Kraken, Bybit, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CoinGecko, пары DEX и акции США через Alpaca</li>
+      <li xml:lang="hi">Binance, Coinbase, OKX, Kraken, Bybit, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CoinGecko और DEX पेयर से क्रिप्टो, तथा Alpaca के ज़रिए अमेरिकी स्टॉक</li>
       <li>Polymarket and Kalshi events charted as probabilities</li>
       <li xml:lang="de">Ereignisse von Polymarket und Kalshi als Wahrscheinlichkeiten im Chart</li>
       <li xml:lang="es">Eventos de Polymarket y Kalshi representados como probabilidades</li>

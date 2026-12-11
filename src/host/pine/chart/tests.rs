@@ -544,10 +544,11 @@ fn a_restarted_run_keeps_the_series_until_it_has_run() {
         "OKX:ETH-USDT",
     );
 
-    // Another timeframe: a new run, which this script asks nothing for.
+    // Another timeframe: a new run, which this script asks nothing for. Started without bars
+    // to run over, since its worker releases the series as soon as it has run.
     let chart = frame_in(&bars, &symbol(), Timeframe::HOUR_1);
-    runs.update(&ctx, &chart, &instances);
-    assert_eq!(cache.live(), 1, "not released before the new run has asked");
+    runs.start(&ctx, &chart, &instances[0]);
+    assert_eq!(cache.live(), 1, "not released before the new run has run");
     wait_until("the replaced run's series was never released", || {
         runs.update(&ctx, &chart, &instances);
         cache.live() == 0

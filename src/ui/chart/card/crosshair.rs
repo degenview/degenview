@@ -209,7 +209,7 @@ impl ChartCard {
             plot,
             rect,
             x,
-            time_tag::text(time_ms, self.timeframe, grid),
+            time_tag::text(time_ms, self.timeframe, grid, moment_format::active()),
             Color32::from_gray(79),
             style,
         );
@@ -249,9 +249,15 @@ impl ChartCard {
     /// still change.
     fn bar_items(&self, info: &CrosshairBars, index: usize, candle: &Kline) -> (Pairs, Pairs) {
         let constructed = info.synthetic.and_then(|bars| bars.get(index));
-        readout_items(info, constructed, candle, self.price_format(), &|time| {
-            self.time_text(time, info.grid)
-        })
+        readout_items(
+            info,
+            constructed,
+            candle,
+            self.price_format(),
+            &|from, to| {
+                time_tag::span(from, to, self.timeframe, info.grid, moment_format::active())
+            },
+        )
     }
 
     /// What goes with the bar: its volume, and the market's price beside a constructed bar.
@@ -373,7 +379,7 @@ fn readout_items(
     constructed: Option<&SyntheticBar>,
     bar: &Kline,
     price_format: PriceFormat,
-    time_text: &dyn Fn(i64) -> String,
+    span: &dyn Fn(i64, i64) -> String,
 ) -> (Pairs, Pairs) {
     let ohlc = || {
         vec![
@@ -438,24 +444,30 @@ fn readout_items(
             items.push((if rising { "X" } else { "O" }.to_owned(), boxes.to_string()));
         }
     }
-    let mut made_from = Vec::new();
-    if let (Some(first), Some(last)) = (
-        info.source_candles.get(made.first_source),
-        info.source_candles.get(made.last_source),
-    ) {
-        let (first, last) = (time_text(first.open_time), time_text(last.open_time));
-        made_from.push((tr!("From candle").to_owned(), first[5..].to_owned()));
-        if made.last_source != made.first_source {
-            made_from.push((
-                tr_c!("readout label", "to").to_owned(),
-                last[5..].to_owned(),
-            ));
-        }
-    }
+    (items, made_from_items(info.source_candles, made, span))
+}
+
+/// Whether a constructed bar can still change, and the candles that made it, as one range. The
+/// state comes first: a narrow values line drops its last pairs.
+fn made_from_items(
+    source_candles: &[Kline],
+    made: &SyntheticBar,
+    span: &dyn Fn(i64, i64) -> String,
+) -> Pairs {
+    let mut items = Vec::new();
     if !made.confirmed {
-        made_from.push((tr!("Live").to_owned(), String::new()));
+        items.push((tr!("Live").to_owned(), String::new()));
     }
-    (items, made_from)
+    if let (Some(first), Some(last)) = (
+        source_candles.get(made.first_source),
+        source_candles.get(made.last_source),
+    ) {
+        items.push((
+            tr!("From candle").to_owned(),
+            span(first.open_time, last.open_time),
+        ));
+    }
+    items
 }
 
 pub(super) const READOUT_MARGIN: f32 = 8.0;
@@ -482,4 +494,47 @@ pub(super) fn paint_value_tag(
         style.price_font(),
         Color32::WHITE,
     );
+}
+
+#[cfg(test)]
+mod made_from_tests {
+    use super::*;
+
+    fn candle(open_time: i64) -> Kline {
+        Kline {
+            open_time,
+            close_time: open_time,
+            open: 1.0,
+            high: 1.0,
+            low: 1.0,
+            close: 1.0,
+            volume: 1.0,
+        }
+    }
+
+    #[test]
+    fn the_source_candles_are_one_range_after_the_state() {
+        let candles = [candle(10), candle(20), candle(30)];
+        let made = SyntheticBar {
+            open_time: 10,
+            close_time: 30,
+            open: 1.0,
+            high: 1.0,
+            low: 1.0,
+            close: 1.0,
+            volume: 1.0,
+            shape: BarShape::Ohlc,
+            confirmed: false,
+            first_source: 0,
+            last_source: 2,
+        };
+        let span = |from: i64, to: i64| format!("{from}-{to}");
+        assert_eq!(
+            made_from_items(&candles, &made, &span),
+            [
+                ("Live".to_owned(), String::new()),
+                ("From candle".to_owned(), "10-30".to_owned()),
+            ]
+        );
+    }
 }

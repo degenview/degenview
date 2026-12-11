@@ -115,6 +115,7 @@ fn key_name(key: Key) -> &'static str {
         Key::F => "F",
         Key::G => "G",
         Key::H => "H",
+        Key::I => "I",
         Key::J => "J",
         Key::K => "K",
         Key::L => "L",
@@ -533,6 +534,10 @@ pub const SCALE_PERCENT: Shortcut =
 pub const SCALE_LOGARITHMIC: Shortcut =
     Shortcut::new(&[Chord::new(Key::L).alt()], &[Chord::new(Key::L).alt()]);
 
+/// Flips the focused chart's price scale so prices grow downward, or back. TradingView's Alt+I.
+pub const SCALE_INVERT: Shortcut =
+    Shortcut::new(&[Chord::new(Key::I).alt()], &[Chord::new(Key::I).alt()]);
+
 /// The shortcut that switches to `mode`, for the modes that have one. TradingView documents none
 /// for Indexed to 100, so none is invented.
 pub fn scale_mode(mode: crate::model::chart::price_scale::PriceScaleMode) -> Option<Shortcut> {
@@ -565,7 +570,7 @@ pub const REDO: Shortcut = Shortcut::new(
 mod tests {
     use super::*;
 
-    const ALL: [(&str, Shortcut); 56] = [
+    const ALL: [(&str, Shortcut); 57] = [
         ("object tree", OBJECT_TREE),
         ("reset view", RESET_VIEW),
         ("debug continue", DEBUG_CONTINUE),
@@ -614,6 +619,7 @@ mod tests {
         ("snapshot copy link", SNAPSHOT_COPY_LINK),
         ("percent scale", SCALE_PERCENT),
         ("logarithmic scale", SCALE_LOGARITHMIC),
+        ("invert scale", SCALE_INVERT),
         ("undo", UNDO),
         ("redo", REDO),
         ("trend line", TOOL_TREND_LINE),
@@ -917,5 +923,8 @@ mod tests {
         assert!(!SCALE_LOGARITHMIC.peek(&key(Key::Pipe, Key::P, alt)));
         assert!(!UNDO.peek(&key(Key::Pipe, Key::Z, ctrl())));
         assert!(!SCALE_LOGARITHMIC.peek(&key(Key::Pipe, Key::L, Modifiers::NONE)));
+        // Option+I is a dead key on some layouts: the position still finds it.
+        assert!(SCALE_INVERT.peek(&key(Key::Exclamationmark, Key::I, alt)));
+        assert!(!SCALE_INVERT.peek(&key(Key::Exclamationmark, Key::I, Modifiers::NONE)));
     }
 }

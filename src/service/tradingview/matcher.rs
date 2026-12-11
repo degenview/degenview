@@ -109,9 +109,8 @@ impl Resolution {
         );
         // A stock's ticker is not a pair, whatever it ends in, and no other exchange's spot pair
         // stands in for a derivative.
-        let pair = tv
-            .pair()
-            .filter(|_| tv.source() != Some(DataSource::Alpaca) && !tv.is_derivative());
+        let stock = tv.source().is_some_and(DataSource::trades_us_session);
+        let pair = tv.pair().filter(|_| !stock && !tv.is_derivative());
         if let Some((base, quote)) = pair {
             for source in symbol::substitutes(quote) {
                 if own_source == Some(source) {
@@ -163,7 +162,9 @@ impl Resolution {
                     .find(|result| result.full_symbol.eq_ignore_ascii_case(&request.name))
                     .map(market_of);
                 self.found = market.map(|market| match request.role {
-                    Role::Own => Match::Exact(market),
+                    // A figure TradingView computes another way is the nearest market, not the same.
+                    Role::Own if symbol::is_the_same_market(request.source) => Match::Exact(market),
+                    Role::Own => Match::Substitute(market),
                     Role::SameStock => Match::OtherProvider {
                         market,
                         needs_key: self.needs_key,
@@ -230,6 +231,7 @@ mod tests {
         let listed: &[&str] = match source {
             DataSource::Binance => &["BTCUSDT", "BTCUSDTX", "ETHUSDT.P"],
             DataSource::Coinbase => &["ETH-USD"],
+            DataSource::CryptoCap => &["TOTAL", "TOTAL3", "BTC.D"],
             _ => &[],
         };
         Ok(listed
@@ -252,6 +254,48 @@ mod tests {
         // One Binance does not list is not found, not replaced by a spot pair.
         assert_eq!(
             resolve_text("BINANCE:BTCUSDT.P"),
+            Match::Unmatched(Unmatched::NotFound)
+        );
+    }
+
+    #[test]
+    fn a_crypto_market_cap_matches_its_own_listing_as_a_substitute_not_as_the_same() {
+        for (text, name) in [("CRYPTOCAP:BTC.D", "BTC.D"), ("CRYPTOCAP:TOTAL", "TOTAL")] {
+            // Both count the top 125 coins, but from different data and with a different past.
+            let Match::Substitute(market) = resolve_text(text) else {
+                panic!("{text} not matched as a substitute");
+            };
+            assert_eq!(
+                (market.source, market.symbol.as_str()),
+                (DataSource::CryptoCap, name),
+                "{text}"
+            );
+        }
+        // A name TradingView has and the list lacks is not found, and its exchange is served.
+        assert_eq!(
+            resolve_text("CRYPTOCAP:USDC.D"),
+            Match::Unmatched(Unmatched::NotFound)
+        );
+    }
+
+    #[test]
+    fn a_toronto_ticker_is_yahoos_and_no_crypto_pair_stands_in_for_it() {
+        let toronto = |source, _: &str| {
+            Ok(match source {
+                DataSource::Yahoo => vec![hit(source, "RY.TO")],
+                _ => vec![hit(source, "HBTC")],
+            })
+        };
+        let Match::Exact(market) = resolve(&TvSymbol::read("TSX:RY").unwrap(), &toronto) else {
+            panic!("not matched");
+        };
+        assert_eq!(
+            (market.source, market.symbol.as_str()),
+            (DataSource::Yahoo, "RY.TO")
+        );
+        // A ticker that reads like a pair is still a stock's.
+        assert_eq!(
+            resolve(&TvSymbol::read("TSX:HBTC").unwrap(), &toronto),
             Match::Unmatched(Unmatched::NotFound)
         );
     }

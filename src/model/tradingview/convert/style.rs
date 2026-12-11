@@ -655,12 +655,16 @@ fn profile(raw: &RawDrawing, style: &mut DrawingStyle) {
         }
     }
     let line = |name: &str| graphics.get("horizlines").and_then(|all| all.get(name));
+    let line_dash = |line: &Value| line.get("style").and_then(Value::as_i64).map(dash);
     if let Some(poc) = line("pocLines") {
         if let Some(shown) = poc.get("visible").and_then(Value::as_bool) {
             options.poc = shown;
         }
         if let Some(color) = colour_in(poc, "color") {
             options.poc_color = color;
+        }
+        if let Some(dash) = line_dash(poc) {
+            options.poc_dash = dash;
         }
     }
     if let Some(high) = line("vahLines") {
@@ -669,6 +673,9 @@ fn profile(raw: &RawDrawing, style: &mut DrawingStyle) {
         }
         if let Some(color) = colour_in(high, "color") {
             options.value_area_color = color;
+        }
+        if let Some(dash) = line_dash(high) {
+            options.value_area_dash = dash;
         }
     }
 }

@@ -583,6 +583,20 @@ fn the_screen_cache_notices_a_live_bar_changing() {
     assert!(before != after, "a regression must be fitted again");
 }
 
+#[test]
+fn the_screen_cache_notices_the_scale_turned_over() {
+    let data = rising();
+    let upright = scale(false);
+    let inverted = PriceScale {
+        inverted: true,
+        ..scale(false)
+    };
+    assert!(
+        projection(&data, &upright).key() != projection(&data, &inverted).key(),
+        "an inverted scale moves every shape, so the shapes must be projected again"
+    );
+}
+
 // MARK: Editing
 
 fn edit_with(
@@ -592,12 +606,71 @@ fn edit_with(
     now: Pos2,
     proj: &Projection,
 ) -> Drawing {
-    edit::edited(original, part, press, now, proj.anchor(now), proj)
+    edit::edited(original, part, press, now, proj.anchor(now), proj, false)
 }
 
 fn channel_width(drawing: &Drawing, proj: &Projection) -> f32 {
     let points: Vec<Pos2> = drawing.anchors().iter().map(|a| proj.point(*a)).collect();
     crate::ui::drawing::geometry::line::channel_offset(points[0], points[1], points[2]).y
+}
+
+/// `part` of `drawing` dragged from `press` to `now`, with Shift down.
+fn edit_with_shift(
+    drawing: &Drawing,
+    part: edit::Part,
+    press: Pos2,
+    now: Pos2,
+    proj: &Projection,
+) -> Drawing {
+    let shift = true;
+    edit::edited(drawing, part, press, now, proj.anchor(now), proj, shift)
+}
+
+#[test]
+fn shift_holds_a_channels_baseline_at_an_angle_but_not_its_width() {
+    let data = bars(&[100.0; 10]);
+    let scale = scale(false);
+    let proj = projection(&data, &scale);
+    let channel = Drawing::build(
+        Tool::ParallelChannel,
+        1,
+        &[at(1, 100.0), at(3, 110.0), at(2, 95.0)],
+        Tool::ParallelChannel.default_style(),
+    )
+    .unwrap();
+    // The baseline's end, dragged to 15 px under level with its start (y 200): held level.
+    let end = (pos2(350.0, 100.0), pos2(650.0, 215.0));
+    let held = edit_with_shift(&channel, edit::Part::Anchor(1), end.0, end.1, &proj);
+    assert!((held.anchors()[1].price - 100.0).abs() < 1e-3, "{held:?}");
+    // The width handle is free whatever the modifier: it is no angle.
+    let (press, now) = (pos2(250.0, 250.0), pos2(260.0, 330.0));
+    let width = edit_with_shift(&channel, edit::Part::Anchor(2), press, now, &proj);
+    assert_eq!(
+        width,
+        edit_with(&channel, edit::Part::Anchor(2), press, now, &proj)
+    );
+}
+
+#[test]
+fn shift_does_not_set_the_angle_of_a_pitchfork_or_a_regression_trend() {
+    let data = bars(&[100.0; 10]);
+    let scale = scale(false);
+    let proj = projection(&data, &scale);
+    for (tool, anchors) in [
+        (Tool::RegressionTrend, vec![at(1, 100.0), at(5, 110.0)]),
+        (
+            Tool::Pitchfork,
+            vec![at(1, 100.0), at(5, 110.0), at(4, 95.0)],
+        ),
+    ] {
+        let drawing = Drawing::build(tool, 1, &anchors, tool.default_style()).unwrap();
+        let (press, now) = (pos2(550.0, 100.0), pos2(650.0, 215.0));
+        assert_eq!(
+            edit_with_shift(&drawing, edit::Part::Anchor(1), press, now, &proj),
+            edit_with(&drawing, edit::Part::Anchor(1), press, now, &proj),
+            "{tool:?}"
+        );
+    }
 }
 
 #[test]
