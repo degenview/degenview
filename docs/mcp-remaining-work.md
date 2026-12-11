@@ -149,7 +149,7 @@ Reading candles and drawing are done (phase 7, widened by the drawing-tools PR).
 `host::pine::run_script_checked` can run a script headlessly; today reports come only from a chart's
 own run, and a chart that has not drawn the script has none.
 
-- Run on a worker with the existing limits plus: max bars, wall-clock deadline (already 10 s per run),
+- Run on a worker with the existing limits plus: max bars, wall-clock deadline (already 40 s per run),
   at most one or two concurrent runs, cancellation on server stop, bounded result size and trade
   paging (already in the report tool).
 - Must not touch paper trading, webhooks, alerts or saved scripts. Report the context (script hash,

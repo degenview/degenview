@@ -24,6 +24,9 @@ pub struct RecentMarket {
     pub quote: Option<String>,
     #[serde(default)]
     pub names: AssetNames,
+    /// An exchange-traded fund, which the ETFs tab lists and the Stocks tab does not.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub etf: bool,
 }
 
 /// The markets picked before, newest first (shared with an empty tab's shortcuts).
@@ -59,6 +62,7 @@ pub(crate) fn record_recent(recents: &mut Vec<RecentMarket>, result: &SearchResu
             base: result.base.clone(),
             quote: result.quote.clone(),
             names: (*result.names).clone(),
+            etf: result.etf,
         },
     );
     recents.truncate(RECENT_LIMIT);
@@ -76,6 +80,7 @@ impl RecentMarket {
             base: self.base.clone(),
             quote: self.quote.clone(),
             names: Box::new(self.names.clone()),
+            etf: self.etf,
         }
     }
 }

@@ -38,6 +38,8 @@ impl ChartAppearance {
         PriceFormat {
             decimals: self.axis_decimals,
             small: self.axis_small_prices,
+            // The market's, not the chart's: the card sets it where it knows the market.
+            in_units: false,
         }
     }
 }

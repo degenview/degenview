@@ -22,7 +22,7 @@ impl ChartWorkspace {
         let shared_timeframe = self.shared_timeframe;
         let mut snapshot_demand = Vec::new();
         for chart in &mut self.charts {
-            if !chart.is_market() || !chart.source.is_tradable() {
+            if !chart.is_market() || !chart.source.has_tradable_price() {
                 continue;
             }
             let timeframe = chart.timeframe_in(shared_timeframe);
@@ -36,7 +36,7 @@ impl ChartWorkspace {
             let quote = if chart.shown_session.is_regular()
                 && chart
                     .source
-                    .bars_are_real_time(timeframe, chart.shown_session)
+                    .bars_are_real_time(&chart.symbol, timeframe, chart.shown_session)
             {
                 chart.candles.last().and_then(|candle| {
                     paper_quote(
@@ -93,7 +93,7 @@ impl ChartWorkspace {
         let currency = account.map_or(PaperCurrency::Usd, |account| account.base_currency);
         for chart in &mut self.charts {
             let key = Self::paper_instrument(chart).key;
-            let chart_enabled = enabled && chart.is_market() && chart.source.is_tradable();
+            let chart_enabled = enabled && chart.is_market() && chart.source.has_tradable_price();
             chart.chart.paper.trading_enabled = chart_enabled;
             chart.chart.paper.show_markers = chart_enabled;
             chart.chart.paper.currency = currency;

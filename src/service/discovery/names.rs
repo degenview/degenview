@@ -76,6 +76,7 @@ impl Directory {
             | DataSource::Kraken
             | DataSource::Bybit
             | DataSource::Bitget
+            | DataSource::KuCoin
             | DataSource::Gate
             | DataSource::Mexc
             | DataSource::Bitvavo
@@ -113,7 +114,8 @@ impl Directory {
                     .or_else(|| {
                         let contract = result.source.contract(&result.full_symbol)?;
                         Some(contract.name.to_owned())
-                    }),
+                    })
+                    .or_else(|| Some(result.source.option(&result.full_symbol)?.name())),
                 quote: None,
             },
             // The forex sources' own names describe the whole instrument ("Germany 30", "Gold").
@@ -126,9 +128,18 @@ impl Directory {
                     .and_then(|quote| currency_name(&quote))
                     .map(str::to_owned),
             },
-            DataSource::Polymarket | DataSource::Kalshi | DataSource::CoinMarketCap => {
-                AssetNames::default()
-            }
+            // The list's own name describes the whole index: there is no pair to name.
+            DataSource::CryptoCap => AssetNames {
+                base: result
+                    .source
+                    .crypto_cap(&result.full_symbol)
+                    .map(|cap| cap.name.to_owned()),
+                quote: None,
+            },
+            DataSource::Polymarket
+            | DataSource::Kalshi
+            | DataSource::CoinMarketCap
+            | DataSource::Formula => AssetNames::default(),
         }
     }
 

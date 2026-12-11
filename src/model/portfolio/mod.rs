@@ -15,6 +15,7 @@ pub mod statistics;
 use crate::i18n::tr;
 use degenview_market_core::InstrumentId;
 use degenview_market_core::exchange::Market;
+use degenview_market_core::market::yahoo_listing;
 use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
@@ -32,6 +33,7 @@ pub enum PortfolioCurrency {
     Gbp,
     Jpy,
     Chf,
+    Cad,
     Btc,
 }
 
@@ -42,16 +44,26 @@ impl PortfolioCurrency {
         let quote = quote.map(str::to_uppercase);
         match quote.as_deref() {
             Some("USDT" | "USDC") => Self::Usd,
-            Some("EUR") => Self::Eur,
-            Some("GBP") => Self::Gbp,
-            Some("JPY") => Self::Jpy,
-            Some("CHF") => Self::Chf,
-            Some("BTC") => Self::Btc,
-            _ => Self::Usd,
+            Some(code) => Self::of_code(code).unwrap_or_default(),
+            None => Self::Usd,
         }
     }
 
-    /// The currency's sign, for badges: `$`, `€`, `£`, `¥`, `Fr`, `₿`.
+    /// The currency written `code`, `None` for one this app can't convert.
+    pub fn of_code(code: &str) -> Option<Self> {
+        Some(match code {
+            "USD" => Self::Usd,
+            "EUR" => Self::Eur,
+            "GBP" => Self::Gbp,
+            "JPY" => Self::Jpy,
+            "CHF" => Self::Chf,
+            "CAD" => Self::Cad,
+            "BTC" => Self::Btc,
+            _ => return None,
+        })
+    }
+
+    /// The currency's sign, for badges: `$`, `€`, `£`, `¥`, `Fr`, `C$`, `₿`.
     pub fn glyph(self) -> &'static str {
         match self {
             Self::Usd => "$",
@@ -59,6 +71,7 @@ impl PortfolioCurrency {
             Self::Gbp => "£",
             Self::Jpy => "¥",
             Self::Chf => "Fr",
+            Self::Cad => "C$",
             Self::Btc => "₿",
         }
     }
@@ -70,6 +83,7 @@ impl PortfolioCurrency {
             Self::Gbp => crate::i18n::tr!("British Pound"),
             Self::Jpy => crate::i18n::tr!("Japanese Yen"),
             Self::Chf => crate::i18n::tr!("Swiss Franc"),
+            Self::Cad => crate::i18n::tr!("Canadian Dollar"),
             Self::Btc => crate::i18n::tr!("Bitcoin"),
         }
     }
@@ -172,13 +186,20 @@ impl PortfolioAsset {
 }
 
 /// Whether a portfolio can hold the market `symbol` names on `source`: a perpetual is a contract,
-/// an index a number, and a future or a currency pair a rate to trade, none an asset to own; nor
-/// is what cannot be traded at all, such as the user's own data series.
+/// an index a number, a future or a currency pair a rate to trade and an option a right on a hundred
+/// shares that expires, none an asset to own. A source with no tradable price (a formula's
+/// arithmetic, a whole market's cap, the user's own data series) names nothing to own either. Nor can it hold a listing priced
+/// in a currency it cannot convert, which it would value as dollars.
 pub fn holdable(source: DataSource, symbol: &str) -> bool {
-    source.is_tradable()
+    let converts = source != DataSource::Yahoo
+        || yahoo_listing::currency(symbol)
+            .is_none_or(|code| PortfolioCurrency::of_code(code).is_some());
+    converts
+        && source.has_tradable_price()
         && InstrumentId::new(source, symbol).market() == Market::Spot
         && source.index(symbol).is_none()
         && source.contract(symbol).is_none()
+        && source.option(symbol).is_none()
 }
 
 /// How a portfolio sorts its holdings table.
@@ -433,6 +454,32 @@ pub fn unique_copy_name(base: &str, existing: &[String]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A listing whose currency a portfolio cannot convert would be refused here: a new suffix in
+    /// `yahoo_listing` needs its currency in [`PortfolioCurrency`].
+    #[test]
+    fn every_listing_outside_the_us_can_be_held() {
+        for symbol in [
+            "AIR.PA", "SAP.DE", "ASML.AS", "ENI.MI", "SAN.MC", "ABI.BR", "OMV.VI", "NESN.SW",
+            "RY.TO", "DLR-U.TO", "ABC.V",
+        ] {
+            assert!(holdable(DataSource::Yahoo, symbol), "{symbol}");
+        }
+    }
+
+    #[test]
+    fn an_option_is_not_an_asset_a_portfolio_holds() {
+        assert!(holdable(DataSource::Yahoo, "AAPL"));
+        assert!(!holdable(DataSource::Yahoo, "AAPL261218C00200000"));
+    }
+
+    #[test]
+    fn a_formula_is_not_an_asset_a_portfolio_holds() {
+        assert!(holdable(DataSource::Binance, "BTCUSDT"));
+        for formula in ["BINANCE:SHIBUSDT/BINANCE:BTCUSDT", "BINANCE:BTCUSDT-48796"] {
+            assert!(!holdable(DataSource::Formula, formula), "{formula}");
+        }
+    }
 
     #[test]
     fn copies_get_a_free_name_that_fits() {

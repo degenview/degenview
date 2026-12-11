@@ -1,5 +1,24 @@
 # Pine and Pine Studio guidance
 
+## Pine Studio preview history
+
+The preview runs the script over its history range (`pine_studio::preview::history`): 500 candles
+(the default), 5,000 (`SCRIPT_DEPTH`), 20,000 or 99,000 (`FULL_CANDLES`), saved on this computer as
+`scriptPreview.range`. At 500 the series is each fetch of the newest candles, so it moves on with the
+market and nothing is paged.
+
+A longer range fetches the same newest 500, then pages older ones with the chart tabs' rules
+(`market::history`). Each page is a work queue job of its own, so a provider with one worker serves
+others between pages, and the pages are collected until there are 5,000 candles or ten of them before
+the script sees them. Loaded history is never longer than the range; new candles add to it, as on a
+chart, until it is a page over (`history::bound`), because cutting one for each that opens would start
+the script over on every bar. A shorter range drops the oldest candles and the pages on their way;
+scrolling never loads past the range, so a backtest does not change by looking at it. Sources that
+hold less answer less: the report prints the dates and the bar count of the run whose figures it
+shows. A script that needs more than the runtime's deadline (`Limits::deadline_seconds`, 40 s) over a long
+range fails as it would on a chart. Chart and picker runs use `work_queue::SCRIPTS`, never the
+workers that fetch candles.
+
 ## Runtime
 
 - Pine engine stays under `src/pine/`; it and Pine domain types in `model/` are pure (no egui
@@ -793,6 +812,23 @@
     through `Session::through_site`.
   - Not covered: `Session::output` still builds the whole output after every update, and a
     collection the script grows with the chart is copied by the first tick write to it.
+
+### Symbols a script names
+
+`request.security("<symbol>", …)` and a script alert's key read their symbol with
+`degenview_market_core::market::venue::resolve`, whose prefixes are the ones the watchlist import
+and the symbol picker read, so a script can name every market they list: `BINANCE:ETHUSDT`, a pair
+joined as TradingView writes it where the venue writes it apart (`COINBASE:BTCUSD`,
+`venue::pair_from_tradingview`), `NASDAQ:AAPL` (the US
+exchanges are Alpaca's with keys saved, else Yahoo Finance's, which needs none), `CRYPTOCAP:TOTAL3`, and bare symbols as `venue::bare` reads them, the same inside a formula:
+`TOTAL` or `BTC.D` for the crypto market caps, a `^` index on Yahoo, a well-known US share or fund
+(`market::well_known`: `AAPL`, `SPY`, as TradingView reads them, `DIA` the fund and not the coin),
+and any other is Binance's, as written; a prefix nothing serves resolves to nothing and the script gets
+PINE4022 (`unserved_symbol_message`). There is no table of prefixes of Pine's own: add a provider's
+slug in `DataSource::watchlist_slug` and scripts have it.
+
+Known gap, unchanged: inside a `request.security` expression `syminfo.*` still describes the chart's
+symbol, not the requested one.
 
 ### request.security slices
 

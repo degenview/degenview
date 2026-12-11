@@ -1742,6 +1742,31 @@ Even when a tool is hidden, enforce permissions again when it is called.
 
 Do not treat tool discovery as a security boundary.
 
+## As built: every tool is listed
+
+The server is stateless, so it cannot notify a client that its tool list changed, and clients keep one
+session for days (Hermes registers a server's tools once per gateway start). A list filtered by
+permission therefore left a client that connected before a grant, or before the user raised a
+credential's permissions, without the tools it had just been given, and an agent that never saw them
+went looking elsewhere (web search, raw HTTP with the token). Seen with Hermes on 2026-12-09.
+
+So `tools/list` returns every tool that has a permission mapping, for any known credential (none for an
+unknown one), and the call is what is authorized, fresh each time (`DegenViewMcp::run_tool`):
+
+- Each listed tool ends its description with `Needs the “<title>” permission.` (always true, so safe in
+  a list a client keeps) and carries `_meta.degenview = {permission, granted}`. `granted` is true when
+  the credential held it when the list was read; it may be out of date, so a client must not skip a
+  call because of it.
+- A refused call answers `PERMISSION_DENIED` naming the permission's title and id and every place in
+  Settings ▸ MCP Server that lacks it (`McpClient::missing_in`, the same intersection as `effective`):
+  the client's own grant, "Maximum permissions", and for a remote-allowed client the remote ceiling. A
+  client that holds the grant under a cap that forbids it is told to change the cap, since turning on
+  the client again would change nothing. It applies to the next call, without reconnecting.
+- `ttlMs: 0` and a private cache scope stay on the list.
+- Tests: `every_tool_is_listed_and_a_grant_applies_to_the_next_call`. The `tool_names` helper in
+  `mcp/tests` returns the tools whose `granted` is true, so the per-permission tests still read as
+  "what this credential may use".
+
 ---
 
 # 42. Sensitive and destructive operations
@@ -2376,3 +2401,11 @@ disk behind the running app is overwritten instead of being sealed in.
 and Flatpak keyring, Windows Credential Manager outside CI, and the Settings banner in a real window. Tests use an in-memory keychain and
 check the logic and layout headlessly.
 
+### Finding a script by name
+
+Every Pine tool takes a `script_id`, never a name: names are not unique (a synced conflict copy keeps
+its name), so resolving one server-side would mean guessing. `degenview_list_pine_scripts` takes an
+optional `name`, a case-insensitive substring filter that lists exact matches first, so an agent
+given a script by name finds its `script_id` in one call and sees duplicates at once. A name that
+matches nothing is an empty list. A `script_id` that matches no script answers `NOT_FOUND` saying
+where ids come from.

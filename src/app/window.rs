@@ -360,7 +360,11 @@ impl DegenViewApp {
                     .instrument
                     .source
                     .display_symbol(&target.instrument.symbol),
-                source_name: target.instrument.source.display_name().to_owned(),
+                source_name: target
+                    .instrument
+                    .source
+                    .name_beside(&target.instrument.symbol)
+                    .to_owned(),
                 timeframe: target.timeframe.interval().to_owned(),
                 symbol_key: target.symbol_key,
                 instances: target.instances,

@@ -369,7 +369,8 @@ impl ChartWorkspace {
                         store.set_flag(&instrument, flag);
                     }
                     WatchlistAction::Import { list, text } => {
-                        match store.import_into(list, &text) {
+                        let stocks = crate::service::keychain::api_keys::stock_source();
+                        match store.import_into(list, &text, stocks) {
                             Ok(report) => {
                                 self.watchlist_pane.import_report = Some(report);
                                 self.watchlist_pane.notice = None;

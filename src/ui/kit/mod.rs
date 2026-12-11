@@ -9,6 +9,7 @@ mod autosave;
 pub mod bar;
 mod button;
 mod card;
+pub mod click;
 pub mod color_picker;
 pub mod column_chart;
 mod confirm;
@@ -52,6 +53,7 @@ mod text;
 mod ticker_icon;
 pub mod time_text;
 pub mod timeframe_picker;
+pub mod window_text;
 
 pub use autosave::Autosave;
 pub use button::{
@@ -68,7 +70,7 @@ pub use field::{
 };
 pub use form::{
     Segment, StepDirection, color_well, paint_switch, segmented, segmented_filling, segments,
-    segments_width, stepper, stepper_arrows, switch,
+    segments_width, stepper, stepper_arrows, switch, switch_row,
 };
 pub use menu::{
     HEADING_INSET, MenuRow, context_popup, fitted_context_menu, fitted_context_menu_min,
@@ -95,6 +97,6 @@ pub use text::{
     galley_rows, galley_words, paragraph, size, text,
 };
 pub use ticker_icon::{
-    cached_logo, chart_icon, chart_icon_with_label, monogram_on, monogram_with, round_image,
-    source_badge, ticker_icon,
+    cached_logo, chart_icon, chart_icon_with_label, fits_a_circle, monogram_on, monogram_with,
+    round_image, source_badge, ticker_icon,
 };
