@@ -86,4 +86,16 @@ fn a_csv_file_becomes_a_symbol_a_chart_and_a_script_read() {
     let read = "//@version=6\nindicator(\"t\")\n\
                 plot(request.security(\"CUSTOM:E2E_FUND\", \"D\", close) + close)";
     assert_eq!(last_value(read, &others, "BINANCE:TEST"), 16.0);
+
+    // And a formula made with it, read through the same venue.
+    let doubled = VenueSymbol::new(DataSource::Formula, "CUSTOM:E2E_FUND*2");
+    let made = crate::service::for_source(DataSource::Formula)
+        .candles()
+        .fetch(&CandleRequest::latest(&doubled, Timeframe::DAY_1, 100))
+        .unwrap();
+    assert_eq!(made.len(), 4);
+    assert_eq!(made[3].close, 30.0);
+    let read = "//@version=6\nindicator(\"t\")\n\
+                plot(request.security(\"CUSTOM:E2E_FUND*2\", \"D\", close) + close)";
+    assert_eq!(last_value(read, &others, "BINANCE:TEST"), 31.0);
 }
