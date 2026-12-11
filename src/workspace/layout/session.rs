@@ -26,6 +26,9 @@ pub(in crate::workspace) struct LayoutSession {
     pub(super) prompt_focus: bool,
     /// A layout switch or reset waiting for the "save changes?" answer.
     pub(super) pending: Option<PendingLayout>,
+    /// The user explicitly asked for a fresh unnamed layout ("New layout"), so picking the next
+    /// asset on an empty tab stays unnamed instead of reloading the last saved layout.
+    pub(super) start_blank: bool,
     /// Why the last layout operation failed, until the alert is dismissed.
     pub(super) error: Option<String>,
     pub(super) autosave: AutosaveState,
