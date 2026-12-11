@@ -73,7 +73,7 @@ pub fn data_delay(delay: Duration) -> String {
     tr_n!(minutes, "{count} min delayed", "{count} min delayed")
 }
 
-/// The tag beside an extended-hours price, on a chart's axis and a watchlist row.
+/// The tag beside an extended-hours price on a chart's axis.
 pub fn extended_tag(session: ExtendedSession) -> &'static str {
     match session {
         ExtendedSession::Pre => tr_c!("pre-market price tag", "Pre"),

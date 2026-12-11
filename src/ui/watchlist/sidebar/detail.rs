@@ -271,11 +271,12 @@ fn extended_block(ui: &egui::Ui, at: Pos2, width: f32, extended: &ExtendedQuote)
         move_color,
     );
     let y = at.y + EXTENDED_PRICE;
-    let (words, icon) = match extended.session {
-        ExtendedSession::Pre => (tr!("Pre-market"), Icon::SunMaxFill),
-        ExtendedSession::Post => (tr!("Post-market"), Icon::MoonFill),
-        ExtendedSession::Overnight => (tr!("Overnight"), Icon::MoonFill),
+    let words = match extended.session {
+        ExtendedSession::Pre => tr!("Pre-market"),
+        ExtendedSession::Post => tr!("Post-market"),
+        ExtendedSession::Overnight => tr!("Overnight"),
     };
+    let icon = Icon::of_session(extended.session);
     let color = theme::extended_session(extended.session);
     icons::paint(
         ui.painter(),

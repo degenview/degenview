@@ -2,6 +2,7 @@
 //! on a 16×16 grid, scaled to the target rect and tinted with one colour, so they stay crisp at
 //! any DPI and need no font or image loader.
 
+use degenview_market_core::market::quote::ExtendedSession;
 use eframe::egui::{
     Color32, CornerRadius, Mesh, Painter, Pos2, Rect, Response, Sense, Shape, Stroke, StrokeKind,
     Ui, Vec2, epaint::PathShape, pos2, vec2,
@@ -348,6 +349,17 @@ fn fill_outline(
         mesh.add_triangle(next, n + next, n + i);
     }
     painter.add(Shape::mesh(mesh));
+}
+
+impl Icon {
+    /// The mark of a price traded outside the regular session: the sun before the open, the moon
+    /// after the close and through the night, told apart by [`crate::ui::theme::extended_session`].
+    pub fn of_session(session: ExtendedSession) -> Self {
+        match session {
+            ExtendedSession::Pre => Self::SunMaxFill,
+            ExtendedSession::Post | ExtendedSession::Overnight => Self::MoonFill,
+        }
+    }
 }
 
 /// Draws `icon` centred in `rect`.

@@ -13,6 +13,7 @@ use crate::model::watchlist::{
     WatchlistSortKey,
 };
 use crate::ui::accessibility;
+use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, size, sparkline};
 use crate::ui::theme;
 use crate::ui::watchlist::style::{
@@ -42,6 +43,7 @@ const EXTENDED_LINE_HEIGHT: f32 = 12.0;
 /// From the middle of a row's body to the top of its extended-hours line: under the subtitle.
 const EXTENDED_LINE_OFFSET: f32 = 15.0;
 const EXTENDED_PART_GAP: f32 = 5.0;
+const EXTENDED_ICON: f32 = 10.0;
 /// Space above and below a row's sparkline.
 const CHART_VERTICAL_INSET: f32 = 12.0;
 
@@ -581,8 +583,8 @@ struct ExtendedLine {
     alpha: f32,
 }
 
-/// The extended-hours price as one more line of the columns: the tag and price under Last, the
-/// move under the change columns. Without those, the percent follows the price.
+/// The extended-hours price as one more line of the columns: the session's icon and price under
+/// Last, the move under the change columns. Without those, the percent follows the price.
 fn paint_extended_line(
     ui: &egui::Ui,
     painter: &egui::Painter,
@@ -600,19 +602,16 @@ fn paint_extended_line(
     for &(column, right) in edges {
         let parts = match column {
             WatchlistColumn::Last => [
-                Some((
-                    crate::model::labels::extended_tag(line.session),
-                    theme::extended_session(line.session),
-                )),
                 Some((quoted.price.as_str(), ui.visuals().text_color())),
                 percent.filter(|_| no_change_column),
             ],
-            WatchlistColumn::Change => [Some((quoted.change.as_str(), moved)), None, None],
-            WatchlistColumn::ChangePercent => [percent, None, None],
+            WatchlistColumn::Change => [Some((quoted.change.as_str(), moved)), None],
+            WatchlistColumn::ChangePercent => [percent, None],
             _ => continue,
         };
         // Right to left, so each column's figures end where its others do.
         let mut x = right;
+        let mut height = 0.0;
         for (text, color) in parts.into_iter().rev().flatten() {
             let color = color.gamma_multiply(line.alpha);
             let galley = kit::digits(
@@ -624,8 +623,19 @@ fn paint_extended_line(
                 f32::INFINITY,
             );
             x -= galley.size().x;
+            height = galley.size().y;
             painter.galley(Pos2::new(x, line.top), galley, color);
             x -= EXTENDED_PART_GAP;
+        }
+        // The session's mark leads the price.
+        if column == WatchlistColumn::Last {
+            let centre = Pos2::new(x - EXTENDED_ICON / 2.0, line.top + height / 2.0);
+            icons::paint(
+                painter,
+                Rect::from_center_size(centre, Vec2::splat(EXTENDED_ICON)),
+                Icon::of_session(line.session),
+                theme::extended_session(line.session).gamma_multiply(line.alpha),
+            );
         }
     }
 }
@@ -938,6 +948,25 @@ mod tests {
         display: &WatchlistDisplaySettings,
         quote: &WatchlistQuote,
     ) -> (f32, Vec<(String, f32)>) {
+        let (height, shapes) = painted(display, quote);
+        let texts = shapes
+            .iter()
+            .filter_map(|shape| match shape {
+                egui::Shape::Text(text) => Some((
+                    text.galley.text().to_owned(),
+                    text.pos.x + text.galley.size().x,
+                )),
+                _ => None,
+            })
+            .collect();
+        (height, texts)
+    }
+
+    /// One row as drawn: its height and every shape on it.
+    fn painted(
+        display: &WatchlistDisplaySettings,
+        quote: &WatchlistQuote,
+    ) -> (f32, Vec<egui::Shape>) {
         let stock = item(DataSource::Alpaca, "AAPL", "Apple Inc.", "AAPL");
         let flags = Flags::default();
         let lookup = |_: &InstrumentId| Some(quote.clone());
@@ -960,18 +989,8 @@ mod tests {
             height = instrument_row(ui, &stock, &style).rect.height();
         });
         output.textures_delta.clear();
-        let texts = output
-            .shapes
-            .iter()
-            .filter_map(|clipped| match &clipped.shape {
-                egui::Shape::Text(text) => Some((
-                    text.galley.text().to_owned(),
-                    text.pos.x + text.galley.size().x,
-                )),
-                _ => None,
-            })
-            .collect();
-        (height, texts)
+        let shapes = output.shapes.into_iter().map(|clipped| clipped.shape);
+        (height, shapes.collect())
     }
 
     fn pre_market() -> WatchlistQuote {
@@ -1002,7 +1021,6 @@ mod tests {
         let mut display = WatchlistDisplaySettings::default();
         let (height, texts) = drawn(&display, &pre_market());
         assert_eq!(height, ROW_HEIGHT_WITH_SUBTITLE + EXTENDED_LINE_HEIGHT);
-        assert_eq!(ends(&texts, "Pre").len(), 1, "{texts:?}");
         // The price ends where the close above it does, the percent at the column's edge.
         assert!((ends(&texts, "348.50")[0] - ends(&texts, "352.27")[0]).abs() < 0.5);
         assert!(ends(&texts, "-1.07%")[0] > ends(&texts, "352.27")[0] + 40.0);
@@ -1010,6 +1028,28 @@ mod tests {
         assert!(ends(&texts, "-3.77").is_empty(), "{texts:?}");
         display.set_column(WatchlistColumn::Change, true);
         assert_eq!(ends(&drawn(&display, &pre_market()).1, "-3.77").len(), 1);
+    }
+
+    #[test]
+    fn an_icon_not_a_word_leads_the_extended_price() {
+        let (_, shapes) = painted(&WatchlistDisplaySettings::default(), &pre_market());
+        let words = shapes.iter().any(
+            |shape| matches!(shape, egui::Shape::Text(text) if text.galley.text().contains("Pre")),
+        );
+        assert!(!words);
+        // The dot by the name, and the sun's disc below it in the same colour.
+        let discs: Vec<&egui::epaint::CircleShape> = shapes
+            .iter()
+            .filter_map(|shape| match shape {
+                egui::Shape::Circle(circle) => Some(circle),
+                _ => None,
+            })
+            .collect();
+        let dot = discs.iter().find(|disc| disc.radius == 2.5).expect("dot");
+        let sun = discs
+            .iter()
+            .any(|disc| disc.fill == dot.fill && disc.center.y > dot.center.y + 8.0);
+        assert!(sun, "{discs:?}");
     }
 
     #[test]
