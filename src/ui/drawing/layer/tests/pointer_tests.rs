@@ -296,3 +296,70 @@ fn a_rotated_rectangles_width_arrow_follows_its_tilt() {
         assert_eq!(rig.icon, icon, "{end:?}");
     }
 }
+
+#[test]
+fn a_copy_drag_is_decided_by_the_keys_at_the_press() {
+    let (mut rig, _, rect) = rectangle();
+    let at = edge(rect);
+    rig.modifiers = Modifiers::COMMAND;
+    rig.move_to(at);
+    rig.press(at);
+    // Let go of before the pointer has gone far enough to be a drag.
+    rig.modifiers = Modifiers::NONE;
+    rig.move_to(at + vec2(0.0, 40.0));
+    rig.move_to(at + vec2(0.0, 80.0));
+    rig.release(at + vec2(0.0, 80.0));
+    assert_eq!(rig.drawings.len(), 2);
+}
+
+#[test]
+fn a_click_that_wobbles_off_the_line_is_still_on_it() {
+    let (mut rig, id, rect) = rectangle();
+    let at = edge(rect);
+    let off = at - vec2(0.0, 5.0);
+    rig.move_to(at);
+    rig.press(at);
+    rig.move_to(off);
+    rig.release(off);
+    assert_eq!(rig.selected, [id]);
+}
+
+#[test]
+fn a_command_click_within_one_frame_adds_to_what_is_selected_now() {
+    let (mut rig, first, rect) = rectangle();
+    let second = rig.rect_with(300.0);
+    let third = rig.rect_with(150.0);
+    rig.selected.clear();
+    rig.settle();
+    // A drag, and then the selection changed elsewhere (the Object tree).
+    rig.drag(edge(rect), edge(rect) + vec2(0.0, 20.0));
+    assert_eq!(rig.selected, [first]);
+    rig.selected = vec![third];
+    rig.settle();
+    let rect = bounds(&mut rig, second);
+    let at = edge(rect);
+    rig.modifiers = Modifiers::COMMAND;
+    rig.move_to(at);
+    let down = rig.button(at, true, PointerButton::Primary);
+    let up = rig.button(at, false, PointerButton::Primary);
+    rig.frame(vec![down, up]);
+    rig.settle();
+    assert_eq!(rig.selected, [third, second]);
+}
+
+#[test]
+fn an_empty_press_lets_go_of_a_selection_on_another_chart() {
+    // The selection is the workspace's: this chart's own part of it is empty.
+    let (mut rig, _, _) = rectangle();
+    rig.let_go = false;
+    rig.move_to(EMPTY);
+    rig.press(EMPTY);
+    assert!(rig.let_go);
+    rig.release(EMPTY);
+
+    // Command keeps it, on the press and on the click.
+    rig.let_go = false;
+    rig.modifiers = Modifiers::COMMAND;
+    rig.click(EMPTY);
+    assert!(!rig.let_go);
+}

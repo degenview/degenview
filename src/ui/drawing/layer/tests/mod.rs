@@ -638,6 +638,8 @@ struct Rig {
     scale: PriceScale,
     drawings: Vec<Drawing>,
     selected: Vec<u64>,
+    /// A frame asked for the selection to be let go, whatever this chart's own part of it was.
+    let_go: bool,
     tool: Tool,
     next_id: u64,
     magnet: MagnetMode,
@@ -706,6 +708,7 @@ impl Rig {
             scale: scale(false),
             drawings: Vec::new(),
             selected: Vec::new(),
+            let_go: false,
             tool: Tool::Cursor,
             next_id: 1,
             magnet: MagnetMode::Off,
@@ -805,6 +808,7 @@ impl Rig {
             self.remove_requested = Some(ids);
         }
         if let Some(select) = frame.select.take() {
+            self.let_go |= select.is_empty();
             self.selected = select;
         }
         self.escape_consumed |= frame.escape_consumed;
@@ -2148,6 +2152,7 @@ impl Rig {
         self.next_id = frame.next_id;
         self.remove_requested = frame.remove_requested.take();
         if let Some(select) = frame.select.take() {
+            self.let_go |= select.is_empty();
             self.selected = select;
         }
         if frame.style_copied.is_some() {

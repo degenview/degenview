@@ -552,6 +552,17 @@ struct Hit {
     locked: bool,
 }
 
+/// How things stood when the button went down. A click or a drag is read from this and not from
+/// the frame that tells them apart: by then the pointer has wandered, a key may be up again, and
+/// the press has already changed the selection.
+struct Press {
+    point: Pos2,
+    modifiers: egui::Modifiers,
+    selected: Vec<u64>,
+    /// What the cursor pressed on.
+    hit: Option<Hit>,
+}
+
 /// A drawing being placed.
 struct Draft {
     tool: Tool,
@@ -615,9 +626,8 @@ pub(in crate::ui) struct DrawingLayer {
     /// The Eraser is over a locked drawing, which it leaves alone.
     erase_blocked: bool,
     hover: Option<Hit>,
-    /// What was selected when the button went down: the press already changes the selection,
-    /// and the click that follows reads what it was.
-    selected_before_press: Option<Vec<u64>>,
+    /// The primary button's press, until the click or the drag it turns into has read it.
+    pressed: Option<Press>,
     /// Escape cancelled a gesture mid-drag; keep the plot from panning until release.
     cancelled_drag: bool,
     cache: HashMap<u64, CacheEntry>,
@@ -769,18 +779,18 @@ fn constrained(
     }
 }
 
-/// The modifiers the primary button was pressed or released with, when that was this frame. The
-/// frame's own are its last state: a key let go just after the button, within the same frame, is
-/// already gone from them.
-fn button_modifiers(ui: &egui::Ui, pressed: bool) -> Option<egui::Modifiers> {
+/// Where the primary button was pressed or released and with which modifiers, when that was this
+/// frame. The frame's own are its last state: a key let go just after the button, within the same
+/// frame, is already gone from them.
+fn button_event(ui: &egui::Ui, pressed: bool) -> Option<(Pos2, egui::Modifiers)> {
     ui.input(|input| {
         input.events.iter().rev().find_map(|event| match event {
             egui::Event::PointerButton {
+                pos,
                 button: PointerButton::Primary,
                 pressed: down,
                 modifiers,
-                ..
-            } if *down == pressed => Some(*modifiers),
+            } if *down == pressed => Some((*pos, *modifiers)),
             _ => None,
         })
     })
@@ -1038,19 +1048,21 @@ impl DrawingLayer {
         }
 
         let primary = PointerButton::Primary;
-        if response.is_pointer_button_down_on()
-            && ui.input(|input| input.pointer.primary_pressed())
-            && let Some(point) = press.filter(|point| plot.contains(*point))
-        {
-            let held = button_modifiers(ui, true).unwrap_or(modifiers);
-            self.press(point, held, frame, proj);
+        if ui.input(|input| input.pointer.primary_pressed()) {
+            self.pressed = None;
+            // A press and release read in one frame holds nothing down any more: it is a click.
+            if (response.is_pointer_button_down_on() || response.clicked())
+                && let Some((point, held)) = button_event(ui, true)
+                && plot.contains(point)
+            {
+                self.press(point, held, frame, proj);
+            }
         }
         // Only a drag begun on the plot is the drawings': one on an axis or a pane is the chart's.
         if response.drag_started_by(primary)
             && let Some(point) = press.filter(|point| plot.contains(*point))
         {
-            let held = button_modifiers(ui, true).unwrap_or(modifiers);
-            self.begin_drag(point, held, frame, proj);
+            self.begin_drag(point, modifiers, frame, proj);
         }
         if (response.dragged_by(primary) || response.drag_stopped_by(primary))
             && let Some(point) = pointer
@@ -1061,7 +1073,7 @@ impl DrawingLayer {
         if response.drag_stopped_by(primary) {
             self.cancelled_drag = false;
             let at = pointer.map(|point| proj.clamp(point));
-            let held = button_modifiers(ui, false).unwrap_or(modifiers);
+            let held = button_event(ui, false).map_or(modifiers, |(_, held)| held);
             self.measure_drag_stopped(at, held, frame, proj);
             self.finish_drag(at, held, frame, proj);
         }
@@ -1072,7 +1084,7 @@ impl DrawingLayer {
         {
             // A fast third click (egui counts it as a triple) is still the second click of a double.
             let double = response.double_clicked() || response.triple_clicked();
-            let held = button_modifiers(ui, false).unwrap_or(modifiers);
+            let held = button_event(ui, false).map_or(modifiers, |(_, held)| held);
             if !self.measure_click(point, held, frame, proj) {
                 self.click(point, held, double, frame, proj);
             }
@@ -1223,7 +1235,15 @@ impl DrawingLayer {
         frame: &mut DrawingFrame,
         proj: &Projection,
     ) {
-        self.selected_before_press = Some(frame.selected.clone());
+        let hit = (frame.tool == Tool::Cursor)
+            .then(|| self.hit_test(frame, point, proj, true))
+            .flatten();
+        self.pressed = Some(Press {
+            point,
+            modifiers,
+            selected: frame.selected.clone(),
+            hit,
+        });
         if frame.tool != Tool::Cursor
             || self.gesture.is_some()
             || (self.measure.is_some() && !modifiers.shift)
@@ -1235,10 +1255,7 @@ impl DrawingLayer {
             return;
         }
         let measures = self.shift_measures(point, modifiers, frame, proj);
-        let hit = self
-            .hit_test(frame, point, proj, true)
-            .filter(|_| !measures);
-        match hit {
+        match hit.filter(|_| !measures) {
             Some(hit) if !frame.is_selected(hit.id) => {
                 let mut selection = if modifiers.command {
                     frame.selected.clone()
@@ -1248,7 +1265,8 @@ impl DrawingLayer {
                 selection.push(hit.id);
                 frame.select = Some(selection);
             }
-            None if !modifiers.command && !frame.selected.is_empty() => {
+            // Even with none of this chart's selected: another chart's may be.
+            None if !modifiers.command => {
                 frame.select = Some(Vec::new());
             }
             _ => {}
@@ -1262,6 +1280,9 @@ impl DrawingLayer {
         frame: &mut DrawingFrame,
         proj: &Projection,
     ) {
+        // A drag is never followed by a click: the press ends here.
+        let pressed = self.pressed.take();
+        let modifiers = pressed.as_ref().map_or(modifiers, |press| press.modifiers);
         if let Some(Gesture::Draft(_)) = &self.gesture {
             // A press while a draft waits for its next anchor: the anchor lands at release.
             self.begin_press_in_draft();
@@ -1271,7 +1292,7 @@ impl DrawingLayer {
             return;
         }
         if frame.tool == Tool::Cursor {
-            let Some(hit) = self.hit_test(frame, press, proj, true) else {
+            let Some(hit) = pressed.and_then(|press| press.hit) else {
                 return;
             };
             // Pressing a drawing outside the selection selects it alone, or with Command adds
@@ -1538,10 +1559,10 @@ impl DrawingLayer {
         }
         match frame.tool {
             Tool::Cursor => {
-                let before = self
-                    .selected_before_press
-                    .take()
-                    .unwrap_or_else(|| frame.selected.clone());
+                let Some(press) = self.pressed.take() else {
+                    return;
+                };
+                let (point, modifiers, before) = (press.point, press.modifiers, press.selected);
                 // A click on a cell of the table that was already the one selected selects it;
                 // a second edits it.
                 if !modifiers.command
@@ -1563,13 +1584,13 @@ impl DrawingLayer {
                 {
                     return;
                 }
-                let hit = self.hit_test(frame, point, proj, true);
+                let hit = press.hit;
                 if !modifiers.command {
                     self.toggle_notes(hit, point, frame, proj);
                 }
                 // Command (Ctrl) adds and takes away; a plain click, with Shift or not, selects
                 // the one drawing.
-                frame.select = Some(match (hit, modifiers.command) {
+                let selection = match (hit, modifiers.command) {
                     (Some(hit), true) => {
                         let mut selection = before;
                         if let Some(index) = selection.iter().position(|id| *id == hit.id) {
@@ -1577,12 +1598,16 @@ impl DrawingLayer {
                         } else {
                             selection.push(hit.id);
                         }
-                        selection
+                        Some(selection)
                     }
-                    (Some(hit), false) => vec![hit.id],
-                    (None, true) => before,
-                    (None, false) => Vec::new(),
-                });
+                    (Some(hit), false) => Some(vec![hit.id]),
+                    // Command on empty chart keeps the selection, whichever chart it is on.
+                    (None, true) => None,
+                    (None, false) => Some(Vec::new()),
+                };
+                if let Some(selection) = selection {
+                    frame.select = Some(selection);
+                }
                 if double
                     && let Some(hit) = hit
                     && !hit.locked
