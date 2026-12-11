@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "Horizontal ray, trend line and horizontal line labels with \"Align right\" now keep a constant distance from the price scale regardless of text length",
+      "de": "Beschriftungen von Horizontalstrahl, Trendlinie und Horizontale Linie mit \"Rechts ausrichten\" halten jetzt einen konstanten Abstand zur Preisskala, unabhängig von der Textlänge",
+      "es": "Las etiquetas de rayo horizontal, línea de tendencia y línea horizontal con \"Alinear a la derecha\" ahora mantienen una distancia constante de la escala de precios sin importar la longitud del texto",
+      "ru": "Подписи горизонтального луча, трендовой линии и горизонтальной строки с \"Выравнивание по правому краю\" теперь сохраняют постоянное расстояние от шкалы цен независимо от длины текста",
+      "zh": "水平射线、趋势线和水平线的标签若设为「右对齐」，现在会与价格轴保持固定距离，不再随文本长度变化",
+      "hi": "क्षैतिज किरण, प्रवृत्ति रेखा और क्षैतिज रेखा के लेबल \"दाएँ संरेखित करें\" के साथ अब टेक्स्ट की लंबाई की परवाह किए बिना मूल्य पैमाने से एक स्थिर दूरी बनाए रखते हैं"
+    }
+  }
+]
