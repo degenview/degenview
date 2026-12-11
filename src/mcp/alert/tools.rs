@@ -64,7 +64,7 @@ pub struct CreateAlertParams {
     /// The market data provider.
     pub source: McpSource,
     /// The provider's own symbol, as for `degenview_add_chart`.
-    #[schemars(length(min = 1, max = 128))]
+    #[schemars(length(min = 1, max = degenview_market_core::market::formula::MAX_BYTES))]
     pub symbol: String,
     pub condition: McpCondition,
     /// The trigger price as a plain decimal string in `currency` (the market's own quote when that

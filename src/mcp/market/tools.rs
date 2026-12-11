@@ -55,7 +55,7 @@ const QUOTE_POLL: Duration = Duration::from_millis(100);
 const DEFAULT_ENTRY_PAGE: usize = 100;
 
 /// Providers searched when the caller names none: every one a market can be charted from.
-const ALL_SOURCES: [McpSource; 17] = [
+const ALL_SOURCES: [McpSource; 18] = [
     McpSource::Binance,
     McpSource::Coinbase,
     McpSource::Okx,
@@ -73,6 +73,7 @@ const ALL_SOURCES: [McpSource; 17] = [
     McpSource::Yahoo,
     McpSource::Oanda,
     McpSource::Biquote,
+    McpSource::Cryptocap,
 ];
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
@@ -82,9 +83,9 @@ pub struct MarketRef {
     pub source: McpSource,
     /// The provider's own symbol, as `degenview_search_symbols` returns it: `BTCUSDT` (binance;
     /// `BTCUSDT.P` is its USDⓈ-M perpetual, which has no 1s candles),
-    /// `BTC-USD` (coinbase), `BTC-USDT` (okx), `BTC/USD` (kraken), `BTCUSDT` (bybit; `BTCUSDT.P` is its linear perpetual), `BTCUSDT` (bitget; `BTCUSDT.P` is its USDT perpetual), `BTC_USDT` (gateio), `BTCUSDT` (mexc), `BTC-EUR` (bitvavo), `BTCUSD` (bitstamp), `bitcoin` (coingecko), `chain/address` (dexscreener), `AAPL`
-    /// (alpaca).
-    #[schemars(length(min = 1, max = 128))]
+    /// `BTC-USD` (coinbase), `BTC-USDT` (okx), `BTC/USD` (kraken), `BTCUSDT` (bybit; `BTCUSDT.P` is its linear perpetual, `BTCUSD.P` its inverse one), `BTCUSDT` (bitget; `BTCUSDT.P` is its USDT perpetual), `BTC_USDT` (gateio), `BTCUSDT` (mexc), `BTC-EUR` (bitvavo), `BTCUSD` (bitstamp), `bitcoin` (coingecko), `chain/address` (dexscreener), `AAPL`
+    /// (alpaca), `TOTAL` or `BTC.D` (cryptocap).
+    #[schemars(length(min = 1, max = degenview_market_core::market::formula::MAX_BYTES))]
     pub symbol: String,
 }
 
@@ -119,7 +120,7 @@ pub struct MarketCandlesParams {
     /// The market data provider.
     pub source: McpSource,
     /// The provider's own symbol, as `degenview_search_symbols` returns it.
-    #[schemars(length(min = 1, max = 128))]
+    #[schemars(length(min = 1, max = degenview_market_core::market::formula::MAX_BYTES))]
     pub symbol: String,
     /// The bar length: a count and a unit (s seconds, m minutes, h hours, D days, W weeks, M months, or 1Y),
     /// for example 15m, 4h, 1D, 2W, 3M.
@@ -179,7 +180,7 @@ pub struct AddMarket {
     /// The market data provider.
     pub source: McpSource,
     /// The provider's own symbol, as `degenview_search_symbols` returns it.
-    #[schemars(length(min = 1, max = 128))]
+    #[schemars(length(min = 1, max = degenview_market_core::market::formula::MAX_BYTES))]
     pub symbol: String,
     /// The section to put it in: its id (a section entry's `entry_id`) or its title (case ignored), including
     /// one made by `add_sections` in the same call. Omit for the end of the list.
@@ -192,7 +193,7 @@ pub struct AddMarket {
 #[serde(deny_unknown_fields)]
 pub struct MoveMarket {
     pub source: McpSource,
-    #[schemars(length(min = 1, max = 128))]
+    #[schemars(length(min = 1, max = degenview_market_core::market::formula::MAX_BYTES))]
     pub symbol: String,
     /// The section to move it to (its id or title). Omit to move it to the top of the
     /// list, ahead of every section.
@@ -500,7 +501,7 @@ fn search_all(
 impl DegenViewMcp {
     #[tool(
         name = "degenview_search_symbols",
-        description = "Search the market data providers for symbols by ticker or name. Returns, per hit, the `source` and `symbol` to pass to degenview_add_chart, degenview_get_quotes, degenview_create_price_alert and the watchlist tools, plus how the app labels it. Searches Binance, Coinbase, OKX, Kraken, Bybit, Bitget, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CoinGecko, DEXScreener, Yahoo Finance stocks, indices, futures and currency pairs, biquote (currencies, metals, indices, shares and coins; indicative prices) and (with API keys) Alpaca stocks and Oanda forex side by side. Binance, Bybit and Bitget hits ending in `.P` (`BTCUSDT.P`) are linear perpetual futures (USDⓈ-M on Binance, USDT-margined on Bitget), priced apart from the spot pair. Hyperliquid names are case-sensitive, as it lists them: perpetuals `BTC`, `kPEPE` and, on dexes others deploy, `xyz:SP500` (S&P 500); spot pairs `PURR/USDC` or numbered like `@107`; a provider that fails is reported in `source_errors` while the others still answer. Hits only prove the provider lists the market; ask degenview_get_quotes for a price.",
+        description = "Search the market data providers for symbols by ticker or name. Returns, per hit, the `source` and `symbol` to pass to degenview_add_chart, degenview_get_quotes, degenview_create_price_alert and the watchlist tools, plus how the app labels it. Searches Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CoinGecko, DEXScreener, Yahoo Finance stocks, indices, futures and currency pairs, biquote (currencies, metals, indices, shares and coins; indicative prices), the crypto market caps (source `cryptocap`: `TOTAL`, `TOTAL2`, `TOTAL3`, `BTC.D`, `ETH.D`, `USDT.D`; CoinMarketCap's unofficial website data) and (with API keys) Alpaca stocks and Oanda forex side by side. Binance, Bybit and Bitget hits ending in `.P` (`BTCUSDT.P`) are perpetual futures, priced apart from the spot pair: linear (USDⓈ-M on Binance, USDT-margined on Bitget), except Bybit's `USD` ones (`BTCUSD.P`), which are inverse (coin-margined, volume in USD). Hyperliquid names are case-sensitive, as it lists them: perpetuals `BTC`, `kPEPE` and, on dexes others deploy, `xyz:SP500` (S&P 500); spot pairs `PURR/USDC` or numbered like `@107`; a provider that fails is reported in `source_errors` while the others still answer. Hits only prove the provider lists the market; ask degenview_get_quotes for a price.",
         annotations(
             read_only_hint = true,
             destructive_hint = false,
@@ -668,7 +669,8 @@ impl DegenViewMcp {
             let symbol = instrument.symbol.clone();
             // The chart's own lane for that provider, so a slow or rate-limited one queues here
             // exactly as it does for a chart.
-            crate::service::work_queue::submit_for(source, move || {
+            let asked = symbol.clone();
+            crate::service::work_queue::submit_for_market(source, &asked, move || {
                 let _permit = permit;
                 let _ = sender.send(fetch(source, &symbol, timeframe, limit as u32));
             });

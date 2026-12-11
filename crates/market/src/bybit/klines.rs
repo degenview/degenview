@@ -3,7 +3,7 @@
 //! `/market/kline` answers up to 1,000 rows newest first, `[start ms, open, high, low, close,
 //! volume, turnover]`, and pages back with an `end` cursor.
 
-use super::wire::{category, listing, result_of};
+use super::wire::{Category, listing, result_of};
 use super::{BASE_URL, Bybit};
 use crate::error::ProviderError;
 use crate::kline_endpoint::{self, KlineEndpoint};
@@ -81,7 +81,7 @@ impl Bybit {
         let (pair, market) = split_market(id);
         let interval =
             interval(base).ok_or_else(|| ProviderError::unsupported(listing(market), base))?;
-        let category = category(market);
+        let category = Category::of(market, pair).name();
         let pair = encode_component(pair);
         let mut url = format!(
             "{BASE_URL}/kline?category={category}&symbol={pair}&interval={interval}&limit={limit}"

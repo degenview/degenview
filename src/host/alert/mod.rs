@@ -604,6 +604,47 @@ mod tests {
         assert!(!fires_on("^GSPC", 46));
     }
 
+    /// A formula's quote says nothing of when it traded: it is current when it arrives, so an
+    /// alert judges it.
+    #[test]
+    fn an_alert_on_a_formula_fires_on_its_quote() {
+        use crate::model::alert::{AlertAsset, AlertCondition, PriceAlert};
+        use crate::model::watchlist::quote::WatchlistQuote;
+        use degenview_market_core::market::quote::SourceQuote;
+        use degenview_market_core::{DataSource, InstrumentId};
+
+        let now_ms = 10_000_000;
+        let store = Store::open_in_memory().expect("open");
+        let symbol = "BINANCE:ETHUSDT/BINANCE:BTCUSDT";
+        let instrument = InstrumentId::new(DataSource::Formula, symbol);
+        let key = instrument.key();
+        let alert = PriceAlert::new(
+            AlertAsset::new(instrument, symbol, symbol),
+            AlertCondition::CrossesAbove { target: 0.031 },
+            now_ms,
+        );
+        store
+            .enqueue_alert_command(&AlertRuntimeCommand::new(
+                AlertRuntimeCommandPayload::Save {
+                    alert: Box::new(alert),
+                    baseline: Some(0.030),
+                },
+                now_ms,
+            ))
+            .expect("enqueue");
+        let mut host = AlertHost::load(&store, now_ms);
+        host.drain_commands(&store, now_ms);
+        let answer = SourceQuote {
+            price: 0.032,
+            ..SourceQuote::default()
+        };
+        let quote = WatchlistQuote::from_source((symbol, DataSource::Formula), &answer, now_ms);
+        let book = WatchlistQuoteBook::default();
+        book.apply(std::collections::HashMap::from([(key, quote)]));
+        let events = host.evaluate_from_book_with_rates(&book, &Default::default(), now_ms);
+        assert_eq!(events.len(), 1);
+    }
+
     /// Yahoo's futures are 10 minutes late, its currency pairs are not.
     #[test]
     fn an_alert_on_a_future_judges_its_late_price() {

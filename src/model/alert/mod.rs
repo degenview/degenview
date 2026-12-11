@@ -323,7 +323,7 @@ impl AlertAsset {
     /// Whether an alert on this market can have `level`: a price is above zero, a value of the
     /// user's own series is any number.
     pub fn accepts_level(&self, level: f64) -> bool {
-        level.is_finite() && (level > 0.0 || self.instrument.source.has_signed_values())
+        level.is_finite() && (level > 0.0 || self.instrument.source.takes_alert_levels_below_zero())
     }
 
     pub fn new(

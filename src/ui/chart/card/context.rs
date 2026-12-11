@@ -8,7 +8,7 @@
 use super::navigation::{Region, Regions};
 use super::{ChartCard, PriceScale};
 use crate::model::chart::context::Target;
-use crate::model::chart::price_scale::PriceScaleMode;
+use crate::model::chart::price_scale::ScalePick;
 use crate::model::{Anchor, MagnetMode, Tool};
 use crate::ui::alert::lines;
 use crate::ui::drawing::layer::DrawingFrame;
@@ -183,8 +183,8 @@ impl ChartCard {
         self.scale_menu = shown;
     }
 
-    /// The mode picked from the corner menu since the last call.
-    pub fn take_scale_request(&mut self) -> Option<PriceScaleMode> {
+    /// What was picked from the corner menu since the last call.
+    pub fn take_scale_request(&mut self) -> Option<ScalePick> {
         self.scale_request.take()
     }
 

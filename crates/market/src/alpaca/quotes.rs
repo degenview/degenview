@@ -12,20 +12,22 @@
 use super::klines::SIP_DELAY_MS;
 use super::wire::{MARKET_STATUSES, bars_statuses};
 use super::{Alpaca, BARS_URL};
-use crate::error::ProviderError;
+use crate::error::{ProviderError, Scope};
 use crate::ports::http::{Request, Retry};
-use crate::venue::quotes::{Fetched, QuoteRequest, QuoteSource};
+use crate::venue::quotes::{Fetched, Outcome, QuoteRequest, QuoteSource};
 use crate::venue::ticker::{json, number};
 use degenview_market_core::DataSource;
 use degenview_market_core::calendar::{iso8601, parse_iso8601};
 use degenview_market_core::exchange::Market;
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::feed::AlpacaFeed;
+use degenview_market_core::market::option;
 use degenview_market_core::market::quote::{
     ExtendedQuote, ExtendedSession, SourceQuote, VolumeKind,
 };
 use degenview_market_core::market::session;
 use serde_json::Value;
+use std::borrow::Borrow;
 use std::collections::HashMap;
 
 impl QuoteSource for Alpaca {
@@ -34,6 +36,45 @@ impl QuoteSource for Alpaca {
     }
 
     fn fetch_quotes(&self, _: Market, requests: &[QuoteRequest]) -> Result<Fetched, ProviderError> {
+        // Contracts have an endpoint of their own: one named to the stocks' refuses the round.
+        let (contracts, shares): (Vec<&QuoteRequest>, Vec<&QuoteRequest>) = requests
+            .iter()
+            .partition(|request| option::parse(request.symbol.as_str()).is_some());
+        if shares.is_empty() {
+            return Ok(Fetched::from_quotes(self.option_quotes(&contracts)?));
+        }
+        if contracts.is_empty() {
+            return Ok(Fetched::from_quotes(self.share_quotes(&shares)?));
+        }
+        // Both: what one endpoint refuses does not cost the other's prices. A symbol it does not
+        // know fails the call, so that the caller can tell which one it is.
+        let mut outcome = Outcome::default();
+        let answers = [
+            (&contracts, self.option_quotes(&contracts)),
+            (&shares, self.share_quotes(&shares)),
+        ];
+        for (asked, answer) in answers {
+            match answer {
+                Ok(quotes) => outcome.quotes.extend(quotes),
+                Err(failure) if failure.kind.scope() == Scope::Symbol => return Err(failure),
+                Err(failure) => {
+                    let symbols = asked
+                        .iter()
+                        .map(|request| request.symbol.as_str().to_owned())
+                        .collect();
+                    outcome.absorb(Outcome::failing(symbols, failure));
+                }
+            }
+        }
+        Ok(outcome.into())
+    }
+}
+
+impl Alpaca {
+    fn share_quotes(
+        &self,
+        requests: &[&QuoteRequest],
+    ) -> Result<HashMap<String, SourceQuote>, ProviderError> {
         let (key, secret) = self.keys()?;
         let symbols = requests
             .iter()
@@ -79,7 +120,7 @@ impl QuoteSource for Alpaca {
                 }
             }
         }
-        Ok(Fetched::from_quotes(quotes))
+        Ok(quotes)
     }
 }
 
@@ -105,7 +146,7 @@ impl Alpaca {
     /// [`EXTENDED_KEPT_MS`] passes without an answer.
     fn extended_quotes(
         &self,
-        requests: &[QuoteRequest],
+        requests: &[&QuoteRequest],
         now_ms: i64,
         ask: impl FnOnce() -> Result<(String, Option<String>), ProviderError>,
     ) -> HashMap<String, ExtendedQuote> {
@@ -153,7 +194,7 @@ impl Alpaca {
 
 /// When the night to ask Blue Ocean about began: it is night at `now_ms`, its first bars are old
 /// enough for every plan to be asked for, and the tape has no trade of it for some symbol.
-fn night_to_ask(tape: &str, requests: &[QuoteRequest], now_ms: i64) -> Option<i64> {
+fn night_to_ask<R: Borrow<QuoteRequest>>(tape: &str, requests: &[R], now_ms: i64) -> Option<i64> {
     if session::extended_session(now_ms) != Some(ExtendedSession::Overnight) {
         return None;
     }
@@ -164,7 +205,7 @@ fn night_to_ask(tape: &str, requests: &[QuoteRequest], now_ms: i64) -> Option<i6
     let value: Value = serde_json::from_str(tape).ok()?;
     requests
         .iter()
-        .any(|request| !traded_since(value.get(request.symbol.as_str()), open))
+        .any(|request| !traded_since(value.get(request.borrow().symbol.as_str()), open))
         .then_some(open)
 }
 
@@ -176,10 +217,10 @@ fn traded_since(snapshot: Option<&Value>, open_ms: i64) -> bool {
 
 /// The extended-hours price of each symbol: the latest trade of its consolidated snapshot, or,
 /// where that is from before this night, the close of Blue Ocean's newest bar of it.
-fn parse_extended(
+fn parse_extended<R: Borrow<QuoteRequest>>(
     tape: &str,
     night: Option<&str>,
-    requests: &[QuoteRequest],
+    requests: &[R],
     now_ms: i64,
 ) -> Result<HashMap<String, ExtendedQuote>, ProviderError> {
     let value = json(DataSource::Alpaca, tape)?;
@@ -188,7 +229,7 @@ fn parse_extended(
     let open = session::night_open_ms(session::trade_date(now_ms));
     let mut extended = HashMap::new();
     for request in requests {
-        let symbol = request.symbol.as_str();
+        let symbol = request.borrow().symbol.as_str();
         let Some(snapshot) = value.get(symbol) else {
             continue;
         };
@@ -257,9 +298,9 @@ fn extended_quote(
 
 /// `/v2/stocks/snapshots`: the latest trade, and the close of the session before its day as the
 /// day-change reference. The daily bar stands in while a symbol has no trade yet.
-fn parse(
+fn parse<R: Borrow<QuoteRequest>>(
     body: &str,
-    requests: &[QuoteRequest],
+    requests: &[R],
 ) -> Result<HashMap<String, SourceQuote>, ProviderError> {
     let value = json(DataSource::Alpaca, body)?;
     let snapshots = value.as_object().ok_or_else(|| {
@@ -267,6 +308,7 @@ fn parse(
     })?;
     let mut quotes = HashMap::new();
     for request in requests {
+        let request = request.borrow();
         let Some(snapshot) = snapshots.get(request.symbol.as_str()) else {
             continue;
         };
@@ -307,7 +349,7 @@ fn time(entry: Option<&Value>) -> Option<i64> {
 /// The close of the newest session before the New York day of `price_ms`. A snapshot's
 /// `dailyBar` is the newest session that has one, which is not today's before the open: which of
 /// the two bars precedes the price is told by their days, not by their names.
-fn close_before(snapshot: &Value, price_ms: i64) -> Option<f64> {
+pub(super) fn close_before(snapshot: &Value, price_ms: i64) -> Option<f64> {
     let day = session::local_day(price_ms);
     let bar = ["/dailyBar", "/prevDailyBar"]
         .into_iter()
@@ -817,5 +859,38 @@ mod extended_tests {
         let (quotes, urls) = fetch_at(&open);
         assert_eq!(urls.len(), 1);
         assert_eq!(quotes["AAPL"].extended, None);
+    }
+
+    #[test]
+    fn a_round_of_both_keeps_the_shares_when_the_contracts_are_refused() {
+        let rig = Rig::new();
+        rig.credentials.save_alpaca("key-id", "secret");
+        rig.http.on(
+            "/v2/stocks/snapshots?",
+            r#"{"AAPL":{"latestTrade":{"p":190.5,"t":"2026-11-13T20:00:00Z"}}}"#,
+        );
+        // Nothing answers the options endpoint.
+        let requests = [
+            QuoteRequest::plain(DataSource::Alpaca, "AAPL261218C00200000"),
+            QuoteRequest::plain(DataSource::Alpaca, "AAPL"),
+        ];
+        let outcome = Alpaca::new(&rig.context())
+            .fetch_quotes(Market::Spot, &requests)
+            .expect("a round")
+            .outcome;
+        assert_eq!(outcome.quotes["AAPL"].price, 190.5);
+        assert_eq!(outcome.failed.len(), 1);
+        assert_eq!(outcome.failed[0].0, ["AAPL261218C00200000"]);
+        let asked = rig.http.urls();
+        assert!(
+            asked[0].starts_with(
+                "https://data.alpaca.markets/v1beta1/options/snapshots?symbols=AAPL261218C00200000&"
+            ),
+            "{asked:?}"
+        );
+        assert!(
+            asked[1].contains("/v2/stocks/snapshots?symbols=AAPL&"),
+            "{asked:?}"
+        );
     }
 }

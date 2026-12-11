@@ -204,7 +204,8 @@ fn offset_text(
 // MARK: Positions
 
 /// The entry, target and stop of a new position of `tool` at `entry`, sized from the view: the
-/// target a tenth of the plot's height away, the stop half that, the right edge a fifth of its
+/// target a tenth of the plot's height away toward the profit, the stop half that the other way,
+/// the right edge a fifth of its
 /// width on (**inferred**: TradingView does not say how it sizes one). `None` for a tool that is
 /// not a position or a point that is not on the screen.
 pub(super) fn sized_position(tool: Tool, entry: Anchor, proj: &Projection) -> Option<[Anchor; 3]> {
@@ -215,13 +216,16 @@ pub(super) fn sized_position(tool: Tool, entry: Anchor, proj: &Projection) -> Op
     };
     let at = proj.point(entry);
     let width = (proj.plot.width() * WIDTH_FRACTION).max(MIN_WIDTH);
+    // The target is toward the profit: higher prices for a long, which is up the screen on an
+    // upright scale and down it on an inverted one.
+    let toward_profit = side.sign() as f32 * if proj.scale.inverted { 1.0 } else { -1.0 };
     let target = pos2(
         at.x + width,
-        at.y - side.sign() as f32 * proj.plot.height() * TARGET_HEIGHT,
+        at.y + toward_profit * proj.plot.height() * TARGET_HEIGHT,
     );
     let stop = pos2(
         at.x + width,
-        at.y + side.sign() as f32 * proj.plot.height() * STOP_HEIGHT,
+        at.y - toward_profit * proj.plot.height() * STOP_HEIGHT,
     );
     let time_ms = proj.bar_time(at.x + width);
     let sized = [

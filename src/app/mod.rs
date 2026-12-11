@@ -213,6 +213,7 @@ impl DegenViewApp {
             .and_then(|store| store.setting(crate::ui::theme::THEME_KEY))
             .unwrap_or_default();
         crate::ui::theme::install(&creation.egui_ctx, app_theme);
+        crate::ui::kit::window_text::install(&creation.egui_ctx);
         egui_extras::install_image_loaders(&creation.egui_ctx);
         crate::service::annotation::asset_host::install(
             &creation.egui_ctx,
@@ -451,6 +452,9 @@ impl DegenViewApp {
             .unwrap_or_default();
         let fundamentals =
             crate::host::fundamentals::FundamentalsHost::start(&creation.egui_ctx, &sec_contact);
+        if let Some(fundamentals) = &fundamentals {
+            mcp.attach_fundamentals(fundamentals);
+        }
         Self {
             tabs,
             store,
