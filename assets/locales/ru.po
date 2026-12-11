@@ -39,6 +39,10 @@ msgstr "Удалить историю…"
 msgid "Delete the price history?"
 msgstr "Удалить историю цен?"
 
+#: src/model/ui_mode.rs
+msgid "Desktop"
+msgstr "Компьютер"
+
 #: src/ui/settings/tiingo.rs
 msgid "Download history in the background"
 msgstr "Загружать историю в фоне"
@@ -50,6 +54,10 @@ msgstr "Получасовые свечи каждой пары загружаю
 #: src/ui/alert/pine_editor.rs
 msgid "Fires only while this chart shows this symbol and timeframe and its live feed is running. Taking the indicator off the chart stops the alert until you add its script again and re-arm it."
 msgstr "Срабатывает только пока на этом графике открыты этот символ и таймфрейм с активным потоком данных. Если убрать индикатор с графика, оповещение остановится, пока вы снова не добавите его скрипт и не включите оповещение."
+
+#: src/model/ui_mode.rs
+msgid "Follow the device"
+msgstr "Как на устройстве"
 
 #: src/ui/settings/api_keys.rs
 msgid "History is kept on this computer"
@@ -63,9 +71,37 @@ msgstr "Его скрипт добавлен на график нескольк�
 msgid "Line {line}: {message}"
 msgstr "Строка {line}: {message}"
 
+#: src/app/mobile.rs
+msgid "No chart open"
+msgstr "Нет открытого графика"
+
+#: src/app/mobile.rs
+msgid "No watchlist open"
+msgstr "Нет открытого списка наблюдения"
+
+#: src/ui/settings/appearance.rs
+msgid ""
+"One window per tab on a desktop, or one page and three tabs on a phone. A "
+"change takes effect the next time DegenView starts."
+msgstr ""
+"Одно окно на вкладку на компьютере или одна страница и три вкладки на "
+"телефоне. Изменение вступит в силу при следующем запуске DegenView."
+
+#: src/app/mobile.rs
+msgid "Open a chart to see its watchlist"
+msgstr "Откройте график, чтобы увидеть его список наблюдения"
+
+#: src/model/ui_mode.rs
+msgid "Phone"
+msgstr "Телефон"
+
 #: src/ui/settings/tiingo.rs
 msgid "Price history"
 msgstr "История цен"
+
+#: src/ui/settings/window.rs
+msgid "Restart to apply the change?"
+msgstr "Перезапустить, чтобы применить изменение?"
 
 #: src/ui/alert/script_list.rs
 msgid "Script doesn't compile"
@@ -106,6 +142,10 @@ msgstr "Не удалось прочитать или записать исто�
 #: src/model/watchlist/text.rs
 msgid "Tiingo instruments are written like EURUSD or XAUUSD"
 msgstr "Инструменты Tiingo записываются, например, как EURUSD или XAUUSD"
+
+#: src/ui/settings/appearance.rs
+msgid "Window layout"
+msgstr "Раскладка окон"
 
 #: src/model/watchlist/text.rs
 msgid "biquote markets are written like EURUSD, US500 or AAPL"
@@ -13700,10 +13740,6 @@ msgstr "Перезапустить на новом коде"
 #: src/ui/settings/about.rs
 msgid "Restart to Update"
 msgstr "Перезапустить для обновления"
-
-#: src/ui/settings/window.rs
-msgid "Restart to change the language?"
-msgstr "Перезапустить для смены языка?"
 
 #: src/app/window.rs
 msgid "Restart to finish updating?"

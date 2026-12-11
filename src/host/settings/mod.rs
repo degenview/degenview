@@ -100,6 +100,9 @@ pub struct SettingsHost {
     /// The language chosen in this run, which the next start puts in use. `None` until one is
     /// chosen: the saved choice is then the one in use.
     language: Option<crate::i18n::Preference>,
+    /// The window layout chosen in this run, which the next start puts in use. `None` until one is
+    /// chosen: the saved choice is then the one in use.
+    ui_mode: Option<crate::model::ui_mode::UiMode>,
     /// The key and address forms, which the Setup Assistant draws too.
     forms: SharedForms,
     /// The `net.proxy` setting the Network page shows, read again only after a write.
@@ -307,6 +310,11 @@ impl SettingsHost {
             editor_themes: &self.editor_themes,
             tab_title_style: self.tab_titles.style(),
             language: self.language.unwrap_or_else(crate::i18n::preference),
+            ui_mode: self.ui_mode.unwrap_or_else(|| {
+                store
+                    .setting::<crate::model::ui_mode::UiMode>(crate::model::ui_mode::KEY)
+                    .unwrap_or_default()
+            }),
             now_ms,
         };
         let state = &mut self.state;
@@ -347,6 +355,13 @@ impl SettingsHost {
                     // Applied in memory even when the save fails, like the time zone.
                     crate::model::watchlist::daily_change::set_active(choice);
                     let _ = store.set_daily_change(choice);
+                }
+                SettingsAction::SetUiMode(mode) => {
+                    // Taken as the choice even when the save fails, so the card offers the restart
+                    // for what was picked. The layout itself is read before the first window is
+                    // built, so nothing here redraws.
+                    self.ui_mode = Some(mode);
+                    let _ = store.set_setting(crate::model::ui_mode::KEY, &mode);
                 }
                 SettingsAction::Restart => out.push(SettingsHostAction::Restart),
                 SettingsAction::UpdateNotifications(settings) => {

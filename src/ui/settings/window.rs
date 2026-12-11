@@ -173,6 +173,8 @@ pub enum SettingsAction {
     SetChartTimezone(crate::model::timezone::ChartTimezone),
     /// What a market's change is measured from, picked on the Appearance page.
     SetDailyChange(crate::model::watchlist::daily_change::DailyChange),
+    /// A window layout on the Appearance page was picked; it applies at the next start.
+    SetUiMode(crate::model::ui_mode::UiMode),
     /// The language prompt's Restart Now: quit and open the app again.
     Restart,
     /// A switch on the Notifications page changed: the whole new settings value.
@@ -215,6 +217,8 @@ pub struct SettingsInput<'a> {
     pub tab_title_style: crate::model::tab::title::TabTitleStyle,
     /// The language the next start uses: the saved choice.
     pub language: crate::i18n::Preference,
+    /// The window layout the next start uses: the saved choice.
+    pub ui_mode: crate::model::ui_mode::UiMode,
     pub now_ms: i64,
 }
 
@@ -426,6 +430,7 @@ pub(in crate::ui) fn status_message(ui: &mut egui::Ui, text: &str, is_error: boo
     });
 }
 
+/// The Settings window: the sidebar on the left, the page filling the rest.
 pub fn show(
     ui: &mut egui::Ui,
     state: &mut SettingsState,
@@ -463,6 +468,91 @@ pub fn show(
         // Coming back to the page starts at the themes, not in the middle of an edit.
         state.pine_studio.leave();
     }
+    page_body(&mut page, state, forms, input, form_inputs, &mut actions);
+    actions
+}
+
+/// The same pages, filling the whole area: the phone's Settings tab. There is no room for a
+/// 224-point sidebar, so the sections are picked from a menu above the page instead, and the page
+/// gets every point the screen has.
+pub fn show_page(
+    ui: &mut egui::Ui,
+    state: &mut SettingsState,
+    forms: &mut KeyForms,
+    input: &SettingsInput,
+    form_inputs: &FormInputs,
+) -> Vec<SettingsAction> {
+    let mut actions = Vec::new();
+    // The room this `Ui` was given, not the whole screen: the phone lays the page out inside its
+    // own sheet, and painting the background over everything would cover the tab bar under it.
+    let full = ui.max_rect();
+    let mut page = ui.new_child(egui::UiBuilder::new().max_rect(full));
+    // The sections the sidebar lists, as one pull-down across the top of the page.
+    let mut top = page.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_size(
+        full.min,
+        Vec2::new(full.width(), PAGE_PICKER_HEIGHT),
+    )));
+    top.add_space(PAGE_PICKER_TOP);
+    let sections: Vec<SettingsSection> = SettingsSection::visible().collect();
+    let labels: Vec<String> = sections
+        .iter()
+        .map(|section| section.title().to_owned())
+        .collect();
+    let selected = sections
+        .iter()
+        .position(|section| *section == state.section)
+        .unwrap_or(0);
+    if let Some(index) = kit::menu_picker_fitted(
+        &mut top,
+        PAGE_PICKER_MIN_WIDTH,
+        &labels,
+        selected,
+        true,
+    ) {
+        if let Some(chosen) = sections.get(index) {
+            state.section = *chosen;
+        }
+    }
+    let mut page = page.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(
+        Pos2::new(full.left(), full.top() + PAGE_PICKER_HEIGHT),
+        full.max,
+    )));
+    let section = state.section;
+    if section != SettingsSection::Storage {
+        state.storage.leave();
+    }
+    if section != SettingsSection::Tiingo {
+        state.tiingo.leave();
+    }
+    if section != SettingsSection::PineStudio {
+        state.pine_studio.leave();
+    }
+    page_body(&mut page, state, forms, input, form_inputs, &mut actions);
+    actions
+}
+
+/// The room the phone's section pull-down takes above the page.
+const PAGE_PICKER_HEIGHT: f32 = 52.0;
+/// The gap above that pull-down.
+const PAGE_PICKER_TOP: f32 = 12.0;
+/// How narrow the pull-down may get: the page's width less its margins, which a long section
+/// name can widen.
+const PAGE_PICKER_MIN_WIDTH: f32 = 180.0;
+
+/// The page showing, with the section's own body. Shared by the window and the phone's page: the
+/// only difference between them is what surrounds it.
+fn page_body(
+    page: &mut egui::Ui,
+    state: &mut SettingsState,
+    forms: &mut KeyForms,
+    input: &SettingsInput,
+    form_inputs: &FormInputs,
+    actions: &mut Vec<SettingsAction>,
+) {
+    // The body below was written against a local `page` it could re-borrow (`&mut page`), so the
+    // parameter is shadowed by one; the caller still sees everything drawn into the same `Ui`.
+    let mut page = page;
+    let section = state.section;
     match section {
         SettingsSection::Appearance => {
             page_shell(
@@ -499,6 +589,11 @@ pub fn show(
                         crate::model::watchlist::daily_change::active(),
                     ) {
                         actions.push(SettingsAction::SetDailyChange(choice));
+                    }
+                    if let Some(mode) = crate::ui::settings::appearance::layout(ui, input.ui_mode) {
+                        actions.push(SettingsAction::SetUiMode(mode));
+                        // The layout is read before the first window is built, so it needs a start.
+                        state.restart_prompt = true;
                     }
                 },
             );
@@ -648,7 +743,7 @@ pub fn show(
                 &mut page,
                 section,
                 tr!("Choose how DegenView delivers price alerts and check on background delivery."),
-                |ui| notifications_page(ui, input, &mut actions),
+                |ui| notifications_page(ui, input, &mut *actions),
             );
         }
         SettingsSection::Storage => {
@@ -720,8 +815,7 @@ pub fn show(
             actions.extend(webhook_actions.into_iter().map(SettingsAction::Webhook));
         }
     }
-    ask_to_restart(ui.ctx(), state, &mut actions);
-    actions
+    ask_to_restart(page.ctx(), state, actions);
 }
 
 /// After a language is picked: offers to restart now, since the language applies at the next start.
@@ -740,7 +834,7 @@ fn ask_to_restart(
         &kit::Alert {
             icon: Icon::Cycle,
             tint: kit::ORANGE,
-            title: tr!("Restart to change the language?"),
+            title: tr!("Restart to apply the change?"),
             message: tr!("DegenView will close and reopen."),
             accept: tr!("Restart Now"),
             dismiss: tr!("Later"),

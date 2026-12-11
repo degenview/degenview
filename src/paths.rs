@@ -7,20 +7,59 @@ use std::path::PathBuf;
 const APP_DIR: &str = "es.nico.degenview";
 
 /// The app's data directory: `~/Library/Application Support` on macOS, `%APPDATA%` on Windows,
-/// `$XDG_DATA_HOME` (or `~/.local/share`) elsewhere.
+/// `$XDG_DATA_HOME` (or `~/.local/share`) elsewhere, and the app's own files folder on Android,
+/// where no environment variable names one.
 pub fn data_dir() -> Option<PathBuf> {
-    let env = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty());
-    let base = if cfg!(target_os = "macos") {
-        PathBuf::from(env("HOME")?).join("Library/Application Support")
-    } else if cfg!(windows) {
-        PathBuf::from(env("APPDATA").or_else(|| env("LOCALAPPDATA"))?)
-    } else {
-        match env("XDG_DATA_HOME") {
-            Some(dir) => PathBuf::from(dir),
-            None => PathBuf::from(env("HOME")?).join(".local/share"),
-        }
-    };
-    Some(base.join(APP_DIR))
+    #[cfg(target_os = "android")]
+    {
+        return android_dir().map(|base| base.join(APP_DIR));
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let env = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty());
+        let base = if cfg!(target_os = "macos") {
+            PathBuf::from(env("HOME")?).join("Library/Application Support")
+        } else if cfg!(windows) {
+            PathBuf::from(env("APPDATA").or_else(|| env("LOCALAPPDATA"))?)
+        } else {
+            match env("XDG_DATA_HOME") {
+                Some(dir) => PathBuf::from(dir),
+                None => PathBuf::from(env("HOME")?).join(".local/share"),
+            }
+        };
+        Some(base.join(APP_DIR))
+    }
+}
+
+/// Android's own folder for the app's files: `Context.getFilesDir()`, which `android-activity`
+/// exposes as `internal_data_path`. There is no `HOME` to fall back on, so a failure here is the
+/// app having no writable place at all.
+///
+/// The handle is stored once by `android_main` before the store opens; a call before that (or from
+/// a test) has no app to ask and answers `None`, as every platform does without its folder.
+#[cfg(target_os = "android")]
+fn android_dir() -> Option<PathBuf> {
+    APP.with(|slot| slot.borrow().clone())?.internal_data_path()
+}
+
+#[cfg(target_os = "android")]
+thread_local! {
+    static APP: std::cell::RefCell<Option<android_activity::AndroidApp>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Remembers the running `AndroidApp` so [`data_dir`] can find the app's files folder.
+#[cfg(target_os = "android")]
+pub fn set_android_app(app: android_activity::AndroidApp) {
+    APP.with(|slot| *slot.borrow_mut() = Some(app));
+}
+
+/// The running `AndroidApp`, for the other things only Android can answer: the window's content
+/// rectangle (`safe_area`) and its size. `None` before `android_main` stored it, and gone with the
+/// activity once it is destroyed.
+#[cfg(target_os = "android")]
+pub fn android_app() -> Option<android_activity::AndroidApp> {
+    APP.with(|slot| slot.borrow().clone())
 }
 
 /// Overrides `cache_dir` (dev runs and manual verification against a scratch directory).
@@ -28,15 +67,31 @@ pub const CACHE_DIR_ENV: &str = "DEGENVIEW_CACHE_DIR";
 
 /// Where regenerable network data lives (icons, lookups, FX rates) — separate from `data_dir`
 /// because the OS may reclaim it and the user may clear it: `~/Library/Caches` on macOS,
-/// `%LOCALAPPDATA%` on Windows, `$XDG_CACHE_HOME` (or `~/.cache`) elsewhere.
+/// `%LOCALAPPDATA%` on Windows, `$XDG_CACHE_HOME` (or `~/.cache`) elsewhere, and the app's cache
+/// folder on Android, where the system is free to empty it.
 pub fn cache_dir() -> Option<PathBuf> {
-    cache_dir_from(
-        &|name| std::env::var_os(name),
-        cfg!(target_os = "macos"),
-        cfg!(windows),
-    )
+    #[cfg(target_os = "android")]
+    {
+        if let Some(dir) = std::env::var_os(CACHE_DIR_ENV).filter(|value| !value.is_empty()) {
+            return Some(PathBuf::from(dir));
+        }
+        return android_dir().map(|base| base.join(APP_DIR).join("cache"));
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        cache_dir_from(
+            &|name| std::env::var_os(name),
+            cfg!(target_os = "macos"),
+            cfg!(windows),
+        )
+    }
 }
 
+/// The cache folder from the environment alone, for the platforms that have one to name.
+///
+/// Android has no such variable: it asks the activity for its folder (`android_dir`), so this is
+/// only built where [`cache_dir`] takes this path, and in the tests that check the platform rules.
+#[cfg(any(not(target_os = "android"), test))]
 fn cache_dir_from(
     env: &dyn Fn(&str) -> Option<std::ffi::OsString>,
     macos: bool,

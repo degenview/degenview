@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "new",
+    "rank": 7,
+    "text": {
+      "en": "DegenView can draw a phone layout: one page with a Watchlist, Chart and Settings tab under it, chosen in Settings under Appearance.",
+      "de": "DegenView kann ein Telefon-Layout zeichnen: eine Seite mit den Tabs Watchlist, Chart und Einstellungen darunter, gewählt in den Einstellungen unter Erscheinungsbild.",
+      "es": "DegenView puede mostrar un diseño de teléfono: una página con las pestañas Lista de seguimiento, Gráfico y Ajustes debajo, elegido en Ajustes, en Apariencia.",
+      "hi": "DegenView फ़ोन लेआउट दिखा सकता है: नीचे वॉचलिस्ट, चार्ट और सेटिंग टैब वाला एक पेज, सेटिंग के दिखावट में चुना जाता है।",
+      "ru": "DegenView может рисовать телефонную раскладку: одна страница с вкладками «Список наблюдения», «График» и «Настройки» под ней, выбирается в «Настройки», в разделе «Вид».",
+      "zh": "DegenView 可以画出手机布局：一页内容，下面带自选列表、图表和设置三个标签，在设置的「外观」里选择。"
+    }
+  }
+]

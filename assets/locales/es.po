@@ -35,6 +35,10 @@ msgstr "Eliminar historial…"
 msgid "Delete the price history?"
 msgstr "¿Eliminar el historial de precios?"
 
+#: src/model/ui_mode.rs
+msgid "Desktop"
+msgstr "Escritorio"
+
 #: src/ui/settings/tiingo.rs
 msgid "Download history in the background"
 msgstr "Descargar el historial en segundo plano"
@@ -43,13 +47,45 @@ msgstr "Descargar el historial en segundo plano"
 msgid "Each pair's half-hour candles are downloaded once and kept in {path}. Charts from 30 minutes to a month are built from them, and the socket keeps them current. The free plan allows 50 requests an hour."
 msgstr "Las velas de media hora de cada par se descargan una sola vez y se guardan en {path}. Los gráficos de 30 minutos a un mes se construyen a partir de ellas, y la conexión en directo las mantiene al día. El plan gratuito permite 50 solicitudes por hora."
 
+#: src/model/ui_mode.rs
+msgid "Follow the device"
+msgstr "Seguir el dispositivo"
+
 #: src/ui/settings/api_keys.rs
 msgid "History is kept on this computer"
 msgstr "El historial se guarda en este ordenador"
 
+#: src/app/mobile.rs
+msgid "No chart open"
+msgstr "No hay ningún gráfico abierto"
+
+#: src/app/mobile.rs
+msgid "No watchlist open"
+msgstr "No hay ninguna lista de seguimiento abierta"
+
+#: src/ui/settings/appearance.rs
+msgid ""
+"One window per tab on a desktop, or one page and three tabs on a phone. A "
+"change takes effect the next time DegenView starts."
+msgstr ""
+"Una ventana por pestaña en un escritorio, o una página y tres pestañas en un "
+"teléfono. El cambio se aplica la próxima vez que se inicie DegenView."
+
+#: src/app/mobile.rs
+msgid "Open a chart to see its watchlist"
+msgstr "Abre un gráfico para ver su lista de seguimiento"
+
+#: src/model/ui_mode.rs
+msgid "Phone"
+msgstr "Teléfono"
+
 #: src/ui/settings/tiingo.rs
 msgid "Price history"
 msgstr "Historial de precios"
+
+#: src/ui/settings/window.rs
+msgid "Restart to apply the change?"
+msgstr "¿Reiniciar para aplicar el cambio?"
 
 #: src/ui/chart/symbol_picker/notice.rs
 msgid "Set up Tiingo to search forex"
@@ -82,6 +118,10 @@ msgstr "No se pudo leer ni escribir el historial de precios guardado en este ord
 #: src/model/watchlist/text.rs
 msgid "Tiingo instruments are written like EURUSD or XAUUSD"
 msgstr "Los instrumentos de Tiingo se escriben como EURUSD o XAUUSD"
+
+#: src/ui/settings/appearance.rs
+msgid "Window layout"
+msgstr "Diseño de ventanas"
 
 #: src/model/watchlist/text.rs
 msgid "biquote markets are written like EURUSD, US500 or AAPL"
@@ -12841,10 +12881,6 @@ msgstr "Reiniciar con el código nuevo"
 #: src/ui/settings/about.rs
 msgid "Restart to Update"
 msgstr "Reiniciar para actualizar"
-
-#: src/ui/settings/window.rs
-msgid "Restart to change the language?"
-msgstr "¿Reiniciar para cambiar el idioma?"
 
 #: src/app/window.rs
 msgid "Restart to finish updating?"

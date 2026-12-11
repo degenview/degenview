@@ -35,6 +35,10 @@ msgstr "Verlauf löschen …"
 msgid "Delete the price history?"
 msgstr "Kursverlauf löschen?"
 
+#: src/model/ui_mode.rs
+msgid "Desktop"
+msgstr "Desktop"
+
 #: src/ui/settings/tiingo.rs
 msgid "Download history in the background"
 msgstr "Verlauf im Hintergrund herunterladen"
@@ -43,13 +47,45 @@ msgstr "Verlauf im Hintergrund herunterladen"
 msgid "Each pair's half-hour candles are downloaded once and kept in {path}. Charts from 30 minutes to a month are built from them, and the socket keeps them current. The free plan allows 50 requests an hour."
 msgstr "Die 30-Minuten-Kerzen jedes Paares werden einmal heruntergeladen und in {path} gespeichert. Charts von 30 Minuten bis zu einem Monat werden daraus gebildet, und die Live-Verbindung hält sie aktuell. Der kostenlose Tarif erlaubt 50 Anfragen pro Stunde."
 
+#: src/model/ui_mode.rs
+msgid "Follow the device"
+msgstr "Dem Gerät folgen"
+
 #: src/ui/settings/api_keys.rs
 msgid "History is kept on this computer"
 msgstr "Der Verlauf wird auf diesem Computer gespeichert"
 
+#: src/app/mobile.rs
+msgid "No chart open"
+msgstr "Kein Chart geöffnet"
+
+#: src/app/mobile.rs
+msgid "No watchlist open"
+msgstr "Keine Watchlist geöffnet"
+
+#: src/ui/settings/appearance.rs
+msgid ""
+"One window per tab on a desktop, or one page and three tabs on a phone. A "
+"change takes effect the next time DegenView starts."
+msgstr ""
+"Ein Fenster pro Tab auf einem Desktop oder eine Seite und drei Tabs auf einem "
+"Telefon. Eine Änderung wirkt sich beim nächsten Start von DegenView aus."
+
+#: src/app/mobile.rs
+msgid "Open a chart to see its watchlist"
+msgstr "Öffne einen Chart, um seine Watchlist zu sehen"
+
+#: src/model/ui_mode.rs
+msgid "Phone"
+msgstr "Telefon"
+
 #: src/ui/settings/tiingo.rs
 msgid "Price history"
 msgstr "Kursverlauf"
+
+#: src/ui/settings/window.rs
+msgid "Restart to apply the change?"
+msgstr "Neu starten, um die Änderung anzuwenden?"
 
 #: src/ui/chart/symbol_picker/notice.rs
 msgid "Set up Tiingo to search forex"
@@ -82,6 +118,10 @@ msgstr "Der auf diesem Computer gespeicherte Kursverlauf konnte nicht gelesen od
 #: src/model/watchlist/text.rs
 msgid "Tiingo instruments are written like EURUSD or XAUUSD"
 msgstr "Tiingo-Instrumente werden zum Beispiel als EURUSD oder XAUUSD geschrieben"
+
+#: src/ui/settings/appearance.rs
+msgid "Window layout"
+msgstr "Fensterlayout"
 
 #: src/model/watchlist/text.rs
 msgid "biquote markets are written like EURUSD, US500 or AAPL"
@@ -12841,10 +12881,6 @@ msgstr "Mit neuem Code neu starten"
 #: src/ui/settings/about.rs
 msgid "Restart to Update"
 msgstr "Zum Update neu starten"
-
-#: src/ui/settings/window.rs
-msgid "Restart to change the language?"
-msgstr "Neu starten, um die Sprache zu ändern?"
 
 #: src/app/window.rs
 msgid "Restart to finish updating?"

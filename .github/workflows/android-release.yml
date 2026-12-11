@@ -1,0 +1,187 @@
+name: Android release # Builds the APK on every push to the phone branch and publishes it.
+
+# The desktop releases are cut from signed tags by `release.yml`, and that stays the only way a
+# desktop build ships: it verifies the tag against the maintainer's signature and asserts an exact
+# set of eleven assets. None of that can hold for an Android APK from a fork — the tag cannot be
+# the maintainer's, and the asset set is different — so the phone gets a release of its own rather
+# than a loosened copy of that one.
+#
+# What this does, on every push to `android-rebased` (or by hand, for any ref):
+#   1. builds and signs the APK (the `android.yml` workflow, so there is one build to keep right),
+#   2. tags the commit `v<app version>-android.<date>.<run>`, which sorts and never repeats,
+#   3. publishes a GitHub release carrying the APK, its signer and its checksum.
+#
+# A commit that only touches docs, this workflow's own file or the changelog does not publish.
+on:
+  push:
+    branches: ["android-rebased"]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Git ref to build and publish; empty builds the ref that triggered the caller"
+        type: string
+        default: ""
+      publish:
+        description: "Publish a release (off: build the APK and keep it as an artifact)"
+        type: boolean
+        default: true
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Deny an accidental release: a push that changed nothing a user would run should not make one.
+  # The paths are the ones a build actually reads, so a docs-only push is skipped.
+  guard:
+    name: Does this need an APK?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      publish: ${{ steps.check.outputs.publish }}
+      version: ${{ steps.check.outputs.version }}
+      tag: ${{ steps.check.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Decide
+        id: check
+        env:
+          EVENT: ${{ github.event_name }}
+          MANUAL: ${{ inputs.ref }}
+          WANT: ${{ inputs.publish }}
+        run: |
+          # The app's own version, from Cargo.toml: the same number the About page shows.
+          version=$(awk -F'"' '/^\[package\]/{p=1} p&&/^version = /{print $2; exit}' Cargo.toml)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+          publish=yes
+          if [ "$EVENT" = "workflow_dispatch" ] && [ "$WANT" = "false" ]; then
+            publish=no
+          fi
+          # A push is judged by what it changed; a manual run publishes what it was pointed at.
+          if [ "$EVENT" = "push" ] && [ -n "$publish" ]; then
+            changed=$(git diff --name-only HEAD^ HEAD 2>/dev/null || true)
+            # Everything a build reads, and the workflows that drive it: a change to how the APK is
+            # built or signed has to be tried, or it is found broken at install time.
+            build_paths='^(src/|crates/|assets/|android/|\.github/workflows/android|Cargo\.toml|Cargo\.lock|build\.rs|native/)'
+            if ! printf '%s\n' "$changed" | grep -Eq "$build_paths"; then
+              publish=no
+              echo "Nothing a build reads changed; no release." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+
+          # Sorts above the version it came from and never repeats: the date, then the run number,
+          # which GitHub increments. A re-run of the same commit makes another release, which is
+          # what a re-run is for.
+          date=$(date -u +%Y%m%d)
+          echo "tag=v${version}-android.${date}.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build the APK
+    needs: guard
+    if: needs.guard.outputs.publish == 'yes'
+    uses: ./.github/workflows/android.yml
+    with:
+      ref: ${{ inputs.ref }}
+      bundle-prefix: DegenView-android
+    # The signing key reaches the reusable workflow this way, so it is named once, in the workflow
+    # that actually signs. A repository without the secret still builds, with a throwaway key.
+    secrets: inherit
+
+  release:
+    name: Publish
+    needs: [guard, build]
+    if: needs.guard.outputs.publish == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v6
+        with:
+          name: DegenView-android
+          path: dist
+      - name: Name the assets
+        id: assets
+        env:
+          TAG: ${{ needs.guard.outputs.tag }}
+          VERSION: ${{ needs.guard.outputs.version }}
+        run: |
+          ls -l dist
+          # Renamed with the tag, the way the desktop's assets carry theirs, and the same name the
+          # next build will look for — an APK's own name is what a person types when installing.
+          mv dist/DegenView-android-arm64-v8a.apk "dist/DegenView-android-${VERSION}-arm64-v8a.apk"
+          cp dist/signing.txt "dist/DegenView-android-${VERSION}-signing.txt"
+          rm dist/signing.txt
+          ls -l dist
+          echo "apk=DegenView-android-${VERSION}-arm64-v8a.apk" >> "$GITHUB_OUTPUT"
+
+      # The notes are the changelog fragments the branch carries, which is where a phone build says
+      # what changed. There is no `notes.json` here: that file is the desktop's, built from every
+      # language by `tools/changelog.sh`, and an APK does not read it.
+      - name: Write the notes
+        env:
+          TAG: ${{ needs.guard.outputs.tag }}
+          VERSION: ${{ needs.guard.outputs.version }}
+          SIGNER: ${{ needs.build.outputs.signer }}
+          SIGNER_IS_RELEASE: ${{ needs.build.outputs.release-key }}
+        run: |
+          {
+            echo "DegenView for Android, built from the phone layout branch."
+            echo
+            echo "**Version** \`${VERSION}\`"
+            echo
+            if [ "$SIGNER_IS_RELEASE" = "yes" ]; then
+              echo "**Signed with** the repository's key, SHA-256 \`${SIGNER}\` — an update installs"
+              echo "over the APK before it, no uninstall needed."
+            else
+              echo "**Signed with a throwaway key**, SHA-256 \`${SIGNER}\`. It has no"
+              echo "\`ANDROID_KEYSTORE_BASE64\` secret to sign with, so this build cannot upgrade an"
+              echo "install made by another one: uninstall first."
+            fi
+            echo
+            echo "Install it with \`adb install -r <the.apk>\`, or by opening the file on the phone."
+            echo
+            echo "What changed:"
+            echo
+            for fragment in changes/*.json; do
+              [ -e "$fragment" ] || continue
+              # The English text of each entry, which is the line a release note leads with.
+              python3 - "$fragment" <<'PY'
+          import json, sys
+          for change in json.load(open(sys.argv[1], encoding="utf-8")):
+              print(f"- {change['text']['en']}")
+          PY
+            done
+          } > notes.md
+          cat notes.md
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.guard.outputs.tag }}
+        run: |
+          # A failed earlier run can leave a draft behind for this tag; nothing publishes twice.
+          draft=$(gh release list --limit 100 --json tagName,isDraft \
+            --jq ".[] | select(.isDraft and .tagName == \"${TAG}\") | .tagName")
+          if [ -n "$draft" ]; then
+            gh release delete "$TAG" --yes
+          fi
+          # The tag names the commit this run built, so a later push to the branch cannot move it.
+          gh release create "$TAG" dist/* \
+            --target "${{ github.sha }}" \
+            --title "DegenView for Android ${TAG}" \
+            --notes-file notes.md \
+            --prerelease

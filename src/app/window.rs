@@ -369,26 +369,7 @@ impl DegenViewApp {
                 symbol_key: target.symbol_key,
                 instances: target.instances,
             });
-        let env = WindowEnv {
-            tabs: self.tabs.shared().clone(),
-            portfolio_host: Arc::clone(&self.portfolio),
-            card_env: self.card_env.clone(),
-            paper_host: Arc::clone(&self.paper),
-            trading_hub: Arc::clone(&self.trading_hub),
-            alert_host: Arc::clone(self.alerts.host()),
-            alert_fx: self.alerts.fx_shared().clone(),
-            app_actions: Arc::clone(&self.actions),
-            session_save_error: self.session.error().clone(),
-            updates: self.updates.clone(),
-            setup: self.setup.clone(),
-            snapshots: self.snapshots.clone(),
-            liquidations: self.liquidations.clone(),
-            fundamentals: self.fundamentals.clone(),
-            taker_flow: self.taker_flow.clone(),
-            depth: self.depth.clone(),
-            mcp_questions: self.mcp.questions().clone(),
-            quote_book: self.quote_book.clone(),
-        };
+        let env = self.window_env();
         for (window, placement) in self.tabs.windows().snapshot() {
             let (title, is_scripts) = env
                 .tabs
@@ -441,17 +422,19 @@ impl DegenViewApp {
         {
             return;
         }
-        let host = Arc::clone(&self.settings_host);
-        let mcp_host = Arc::clone(self.mcp.host());
-        let alert_host = Arc::clone(self.alerts.host());
-        let pine_host = Arc::clone(&self.pine_host);
-        let store = Arc::clone(&self.store);
-        let registration = self.alerts.registration().clone();
-        let app_actions = Arc::clone(&self.actions);
-        let updates = self.updates.clone();
-        let sync = self.sync.clone();
-        let mcp_questions = self.mcp.questions().clone();
-        let trading_hub = Arc::clone(&self.trading_hub);
+        let SettingsHandles {
+            host,
+            mcp_host,
+            alert_host,
+            pine_host,
+            store,
+            registration,
+            app_actions,
+            updates,
+            sync,
+            mcp_questions,
+            trading_hub,
+        } = self.settings_handles();
         let builder = crate::ui::window::chrome::branded(
             egui::ViewportBuilder::default()
                 .with_title(tr!("Settings"))
@@ -547,95 +530,36 @@ impl DegenViewApp {
                 if ui.input(|input| input.viewport().focused == Some(true)) {
                     mcp_questions.show(ui.ctx());
                 }
-                for action in actions {
-                    match action {
-                        SettingsHostAction::Mcp(action) => {
-                            if let Ok(mut mcp) = mcp_host.lock() {
-                                mcp.queue(action);
-                            }
-                            ui.ctx().request_repaint();
-                        }
-                        SettingsHostAction::UpdateNotifications(settings) => {
-                            let _ = store.enqueue_alert_command(&AlertRuntimeCommand::new(
-                                AlertRuntimeCommandPayload::UpdateSettings(settings),
-                                now,
-                            ));
-                        }
-                        SettingsHostAction::QuitForUpdate => {
-                            // Through the same question as ⌘Q: edited scripts are asked
-                            // about before the app goes.
-                            if let Ok(mut pending) = app_actions.lock() {
-                                pending.push(AppAction::Quit);
-                            }
-                            ui.ctx().request_repaint();
-                        }
-                        SettingsHostAction::OpenSetupAssistant => {
-                            if let Ok(mut pending) = app_actions.lock() {
-                                pending.push(AppAction::OpenSetupAssistant);
-                            }
-                            ui.ctx().request_repaint();
-                        }
-                        SettingsHostAction::Restart => {
-                            if let Ok(mut pending) = app_actions.lock() {
-                                pending.push(AppAction::Restart);
-                            }
-                            ui.ctx().request_repaint();
-                        }
-                        SettingsHostAction::ApplyGraphics(prefs) => {
-                            if let Ok(mut pending) = app_actions.lock() {
-                                pending.push(AppAction::ApplyGraphics(prefs));
-                            }
-                            // The surface is applied in the root's `logic`, which Settings'
-                            // own repaint does not run.
-                            ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
-                        }
-                        SettingsHostAction::OpenLoginItems => {
-                            BackgroundAlertService::open_login_items();
-                        }
-                        SettingsHostAction::OpenNotificationSettings => {
-                            open_system_settings("com.apple.Notifications-Settings.extension");
-                        }
-                        SettingsHostAction::RetryRegistration => {
-                            registration.retry(now);
-                        }
-                        SettingsHostAction::EndpointDeleted(id) => {
-                            // Alerts stop pointing at a webhook that no longer exists.
-                            for alert in alerts
-                                .iter()
-                                .filter(|alert| alert.webhook_endpoint_ids.contains(&id))
-                            {
-                                let mut updated = alert.clone();
-                                updated
-                                    .webhook_endpoint_ids
-                                    .retain(|endpoint| *endpoint != id);
-                                let _ = store.enqueue_alert_command(&AlertRuntimeCommand::new(
-                                    AlertRuntimeCommandPayload::Save {
-                                        alert: Box::new(updated),
-                                        baseline: None,
-                                    },
-                                    now,
-                                ));
-                            }
-                            if subscriptions
-                                .iter()
-                                .any(|subscription| subscription.webhook_endpoint_ids.contains(&id))
-                            {
-                                let mut next = subscriptions.to_vec();
-                                for subscription in &mut next {
-                                    subscription
-                                        .webhook_endpoint_ids
-                                        .retain(|endpoint| *endpoint != id);
-                                }
-                                let _ = store.replace_pine_subscriptions(&next);
-                                if let Ok(mut pine) = pine_host.lock() {
-                                    pine.reload(&store);
-                                }
-                            }
-                        }
-                    }
-                }
+                let env = SettingsActionEnv {
+                    mcp_host: &mcp_host,
+                    pine_host: &pine_host,
+                    store: &store,
+                    registration: &registration,
+                    app_actions: &app_actions,
+                    alerts: &alerts,
+                    subscriptions: &subscriptions,
+                };
+                apply_settings_host_actions(&env, actions, ui.ctx(), now);
             }
         });
+    }
+
+    /// The handles the Settings page and its actions need, cloned out of the app once so the page
+    /// can be drawn where the caller is: a window of its own on the desktop, a page on the phone.
+    pub(super) fn settings_handles(&self) -> SettingsHandles {
+        SettingsHandles {
+            host: Arc::clone(&self.settings_host),
+            mcp_host: Arc::clone(self.mcp.host()),
+            alert_host: Arc::clone(self.alerts.host()),
+            pine_host: Arc::clone(&self.pine_host),
+            store: Arc::clone(&self.store),
+            registration: self.alerts.registration().clone(),
+            app_actions: Arc::clone(&self.actions),
+            updates: self.updates.clone(),
+            sync: self.sync.clone(),
+            mcp_questions: self.mcp.questions().clone(),
+            trading_hub: Arc::clone(&self.trading_hub),
+        }
     }
 
     /// Shows the Settings window: from the macOS menu, or the strip's button and Ctrl+, elsewhere.
@@ -659,7 +583,8 @@ impl DegenViewApp {
     }
 
     /// Opens Settings through `open` (which may pick a page). A window that is already open is
-    /// raised, since it may be hidden behind the tab windows.
+    /// raised, since it may be hidden behind the tab windows. The phone has no such window: there
+    /// the page comes forward instead, which `ui_phone` does from the same flag.
     pub(super) fn open_settings_page(
         &self,
         ctx: &egui::Context,
@@ -668,8 +593,133 @@ impl DegenViewApp {
         if let Ok(mut host) = self.settings_host.lock() {
             let was_open = host.is_open();
             open(&mut host);
-            if was_open {
+            if was_open && !self.is_phone() {
                 raise_viewport(ctx, settings_viewport_id());
+            }
+        }
+        if self.is_phone() {
+            ctx.request_repaint();
+        }
+    }
+}
+
+/// The handles Settings needs, cloned out of the app once so the page can be drawn where the
+/// caller is: a window of its own on the desktop, a page on the phone.
+pub(super) struct SettingsHandles {
+    pub(super) host: Arc<Mutex<SettingsHost>>,
+    pub(super) mcp_host: Arc<Mutex<crate::host::mcp::McpHost>>,
+    pub(super) alert_host: Arc<Mutex<AlertHost>>,
+    pub(super) pine_host: Arc<Mutex<crate::host::pine::subscription::PineSubscriptionHost>>,
+    pub(super) store: crate::store::SharedStore,
+    pub(super) registration: crate::app::alert::AlertRegistration,
+    pub(super) app_actions: Arc<Mutex<Vec<AppAction>>>,
+    pub(super) updates: crate::host::update::UpdateHost,
+    pub(super) sync: crate::host::sync::SyncHost,
+    pub(super) mcp_questions: crate::app::mcp::McpQuestions,
+    pub(super) trading_hub: Arc<crate::host::trading::TradingHub>,
+}
+
+/// What carrying out a Settings page's actions needs, borrowed for the one call.
+pub(super) struct SettingsActionEnv<'a> {
+    pub(super) mcp_host: &'a Arc<Mutex<crate::host::mcp::McpHost>>,
+    pub(super) pine_host: &'a Arc<Mutex<crate::host::pine::subscription::PineSubscriptionHost>>,
+    pub(super) store: &'a crate::store::Store,
+    pub(super) registration: &'a crate::app::alert::AlertRegistration,
+    pub(super) app_actions: &'a Arc<Mutex<Vec<AppAction>>>,
+    pub(super) alerts: &'a [crate::model::alert::PriceAlert],
+    pub(super) subscriptions: &'a [crate::model::alert::pine::PineAlertSubscription],
+}
+
+/// Carries out what the Settings page asked for. The page only reports; every effect happens here,
+/// so the desktop window and the phone's page behave alike.
+pub(super) fn apply_settings_host_actions(
+    env: &SettingsActionEnv<'_>,
+    actions: Vec<SettingsHostAction>,
+    ctx: &egui::Context,
+    now: i64,
+) {
+    for action in actions {
+        match action {
+            SettingsHostAction::Mcp(action) => {
+                if let Ok(mut mcp) = env.mcp_host.lock() {
+                    mcp.queue(action);
+                }
+                ctx.request_repaint();
+            }
+            SettingsHostAction::UpdateNotifications(settings) => {
+                let _ = env.store.enqueue_alert_command(&AlertRuntimeCommand::new(
+                    AlertRuntimeCommandPayload::UpdateSettings(settings),
+                    now,
+                ));
+            }
+            SettingsHostAction::QuitForUpdate => {
+                // Through the same question as the quit command: edited scripts are asked about
+                // before the app goes.
+                if let Ok(mut pending) = env.app_actions.lock() {
+                    pending.push(AppAction::Quit);
+                }
+                ctx.request_repaint();
+            }
+            SettingsHostAction::OpenSetupAssistant => {
+                if let Ok(mut pending) = env.app_actions.lock() {
+                    pending.push(AppAction::OpenSetupAssistant);
+                }
+                ctx.request_repaint();
+            }
+            SettingsHostAction::Restart => {
+                if let Ok(mut pending) = env.app_actions.lock() {
+                    pending.push(AppAction::Restart);
+                }
+                ctx.request_repaint();
+            }
+            SettingsHostAction::ApplyGraphics(prefs) => {
+                if let Ok(mut pending) = env.app_actions.lock() {
+                    pending.push(AppAction::ApplyGraphics(prefs));
+                }
+                // The surface is applied in the root's `logic`, which the page's own repaint does
+                // not run.
+                ctx.request_repaint_of(egui::ViewportId::ROOT);
+            }
+            SettingsHostAction::OpenLoginItems => {
+                BackgroundAlertService::open_login_items();
+            }
+            SettingsHostAction::OpenNotificationSettings => {
+                open_system_settings("com.apple.Notifications-Settings.extension");
+            }
+            SettingsHostAction::RetryRegistration => {
+                env.registration.retry(now);
+            }
+            SettingsHostAction::EndpointDeleted(id) => {
+                // Alerts stop pointing at a webhook that no longer exists.
+                for alert in env
+                    .alerts
+                    .iter()
+                    .filter(|alert| alert.webhook_endpoint_ids.contains(&id))
+                {
+                    let mut updated = alert.clone();
+                    updated.webhook_endpoint_ids.retain(|endpoint| *endpoint != id);
+                    let _ = env.store.enqueue_alert_command(&AlertRuntimeCommand::new(
+                        AlertRuntimeCommandPayload::Save {
+                            alert: Box::new(updated),
+                            baseline: None,
+                        },
+                        now,
+                    ));
+                }
+                if env
+                    .subscriptions
+                    .iter()
+                    .any(|subscription| subscription.webhook_endpoint_ids.contains(&id))
+                {
+                    let mut next = env.subscriptions.to_vec();
+                    for subscription in &mut next {
+                        subscription.webhook_endpoint_ids.retain(|endpoint| *endpoint != id);
+                    }
+                    let _ = env.store.replace_pine_subscriptions(&next);
+                    if let Ok(mut pine) = env.pine_host.lock() {
+                        pine.reload(env.store);
+                    }
+                }
             }
         }
     }

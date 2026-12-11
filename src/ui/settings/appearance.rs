@@ -227,6 +227,45 @@ pub fn daily_change(ui: &mut egui::Ui, current: DailyChange) -> Option<DailyChan
     picked.filter(|choice| *choice != current)
 }
 
+/// The window layout card: one native window per tab, or the phone's one page and three tabs.
+/// Returns the choice made this frame. A change applies at the next start, since the two layouts
+/// need opposite root viewports.
+pub fn layout(ui: &mut egui::Ui, current: crate::model::ui_mode::UiMode) -> Option<crate::model::ui_mode::UiMode> {
+    use crate::model::ui_mode::UiMode;
+    ui.add_space(22.0);
+    let labels: Vec<String> = UiMode::ALL
+        .iter()
+        .map(|mode| mode.label().to_owned())
+        .collect();
+    let selected = UiMode::ALL
+        .iter()
+        .position(|mode| *mode == current)
+        .unwrap_or(0);
+    let mut picked = None;
+    super::window::section(ui, tr!("Window layout"), None, |ui| {
+        super::card::card_reserving(
+            ui,
+            Icon::AngleBrackets,
+            tr!("Layout"),
+            Some(tr!(
+                "One window per tab on a desktop, or one page and three tabs on a phone. A change takes effect the next time DegenView starts."
+            )),
+            LAYOUT_PICKER_WIDTH,
+            |ui| {
+                if let Some(index) =
+                    kit::menu_picker(ui, LAYOUT_PICKER_WIDTH, &labels, selected, true)
+                {
+                    picked = Some(UiMode::ALL[index]);
+                }
+            },
+        );
+    });
+    picked.filter(|mode| *mode != current)
+}
+
+/// Width of the layout pull-down: the longest choice, "Follow the device", and its chevrons.
+const LAYOUT_PICKER_WIDTH: f32 = 220.0;
+
 /// The name of the example layout in the miniature tabs. A layout's name is the person's own, not
 /// interface text, so it is not translated.
 const SAMPLE_LAYOUT: &str = "Default";

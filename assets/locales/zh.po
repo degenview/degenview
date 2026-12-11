@@ -35,6 +35,10 @@ msgstr "删除历史数据…"
 msgid "Delete the price history?"
 msgstr "删除价格历史？"
 
+#: src/model/ui_mode.rs
+msgid "Desktop"
+msgstr "电脑"
+
 #: src/ui/settings/tiingo.rs
 msgid "Download history in the background"
 msgstr "在后台下载历史数据"
@@ -43,13 +47,43 @@ msgstr "在后台下载历史数据"
 msgid "Each pair's half-hour candles are downloaded once and kept in {path}. Charts from 30 minutes to a month are built from them, and the socket keeps them current. The free plan allows 50 requests an hour."
 msgstr "每个货币对的 30 分钟K线只下载一次，并保存在 {path}。30 分钟到月线的图表都由这些K线生成，实时连接会让它们保持最新。免费套餐每小时允许 50 次请求。"
 
+#: src/model/ui_mode.rs
+msgid "Follow the device"
+msgstr "跟随设备"
+
 #: src/ui/settings/api_keys.rs
 msgid "History is kept on this computer"
 msgstr "历史数据保存在这台电脑上"
 
+#: src/app/mobile.rs
+msgid "No chart open"
+msgstr "没有打开的图表"
+
+#: src/app/mobile.rs
+msgid "No watchlist open"
+msgstr "没有打开的自选列表"
+
+#: src/ui/settings/appearance.rs
+msgid ""
+"One window per tab on a desktop, or one page and three tabs on a phone. A "
+"change takes effect the next time DegenView starts."
+msgstr "电脑上每个标签页一个窗口，手机上则是一页加三个标签。更改会在下次启动 DegenView 时生效。"
+
+#: src/app/mobile.rs
+msgid "Open a chart to see its watchlist"
+msgstr "打开一个图表以查看它的自选列表"
+
+#: src/model/ui_mode.rs
+msgid "Phone"
+msgstr "手机"
+
 #: src/ui/settings/tiingo.rs
 msgid "Price history"
 msgstr "价格历史"
+
+#: src/ui/settings/window.rs
+msgid "Restart to apply the change?"
+msgstr "重新启动以应用更改？"
 
 #: src/ui/chart/symbol_picker/notice.rs
 msgid "Set up Tiingo to search forex"
@@ -82,6 +116,10 @@ msgstr "无法读取或写入保存在这台电脑上的价格历史：{error}"
 #: src/model/watchlist/text.rs
 msgid "Tiingo instruments are written like EURUSD or XAUUSD"
 msgstr "Tiingo 品种的写法如 EURUSD 或 XAUUSD"
+
+#: src/ui/settings/appearance.rs
+msgid "Window layout"
+msgstr "窗口布局"
 
 #: src/model/watchlist/text.rs
 msgid "biquote markets are written like EURUSD, US500 or AAPL"
@@ -12792,10 +12830,6 @@ msgstr "用新代码重新开始"
 #: src/ui/settings/about.rs
 msgid "Restart to Update"
 msgstr "重新启动以更新"
-
-#: src/ui/settings/window.rs
-msgid "Restart to change the language?"
-msgstr "重新启动以更改语言？"
 
 #: src/app/window.rs
 msgid "Restart to finish updating?"
