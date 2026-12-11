@@ -623,6 +623,9 @@ pub(in crate::ui) struct DrawingLayer {
     cache: HashMap<u64, CacheEntry>,
     /// Where each drawing's text was laid out last frame, for finding it with a click.
     text_boxes: HashMap<u64, draw::TextBox>,
+    /// Where each drawing's labels and statistics were last painted. They pick the drawing too,
+    /// and like its text only the painter can size them.
+    plates: HashMap<u64, Vec<Rect>>,
     /// The axis tags of the drawings painted this frame, for the frame's label pass.
     tags: Vec<shape::Tag>,
     /// The text being edited in place.
@@ -921,9 +924,21 @@ impl DrawingLayer {
                 screen
                     .hits_body(pointer, HIT_TOLERANCE + width / 2.0, interior, open)
                     .then_some(Part::Body)
+                    .or_else(|| self.words_at(drawing.id(), pointer).then_some(Part::Body))
             }
             _ => hit_legacy(drawing, pointer, proj),
         }
+    }
+
+    /// Whether `pointer` is on a label or the text painted for the drawing `id`.
+    fn words_at(&self, id: u64, pointer: Pos2) -> bool {
+        self.plates
+            .get(&id)
+            .is_some_and(|plates| plates.iter().any(|plate| plate.contains(pointer)))
+            || self
+                .text_boxes
+                .get(&id)
+                .is_some_and(|text| text.contains(pointer, 0.0))
     }
 
     /// Runs one frame of drawing input. Returns whether the plot drag is claimed.
@@ -1852,6 +1867,7 @@ impl DrawingLayer {
             live.insert(stored.id());
             if !frame.shows(stored) {
                 self.text_boxes.remove(&stored.id());
+                self.plates.remove(&stored.id());
                 continue;
             }
             let drawing = match (editing.get(&stored.id()), frame.preview) {
@@ -1893,6 +1909,7 @@ impl DrawingLayer {
         }
         self.cache.retain(|id, _| live.contains(id));
         self.text_boxes.retain(|id, _| live.contains(id));
+        self.plates.retain(|id, _| live.contains(id));
 
         if let Some(Gesture::Draft(draft)) = &gesture {
             self.paint_draft(&clipped, proj, frame, draft);
@@ -2052,6 +2069,7 @@ impl DrawingLayer {
                 let Some(screen) = screen.filter(|screen| screen.shows_on(proj.plot)) else {
                     if !draft {
                         self.text_boxes.remove(&drawing.id());
+                        self.plates.remove(&drawing.id());
                     }
                     return;
                 };
@@ -2073,6 +2091,7 @@ impl DrawingLayer {
                 } else {
                     draw::TextMode::Text
                 };
+                let mut plates = Vec::new();
                 let text_box = draw::paint(
                     painter,
                     &screen,
@@ -2094,8 +2113,10 @@ impl DrawingLayer {
                             .filter(|part| matches!(part, Part::Column(_) | Part::Row(_))),
                     },
                     &mut self.textures,
+                    &mut plates,
                 );
                 if !draft {
+                    self.plates.insert(drawing.id(), plates);
                     match text_box {
                         Some(found) => {
                             self.text_boxes.insert(drawing.id(), found);

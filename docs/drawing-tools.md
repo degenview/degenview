@@ -282,6 +282,7 @@ is selected or moves: a press places a point.
 | Inside of a rectangle, circle or ellipse | only while it is selected, filled or not |
 | Other fills and shading (triangle, channel, Fibonacci, Gann, ranges) | never: a drag there pans |
 | Surfaces that are the drawing (text boxes, tables, pictures, position zones) | always |
+| Labels, statistics and drawing text (level names, pattern letters, readouts) | always |
 | Two under the pointer | a handle before a body; then the selected before the rest, top down |
 
 - The **press** selects, and a press on empty plot lets go of the selection, before any drag.
@@ -295,7 +296,8 @@ is selected or moves: a press places a point.
   handles.
 
 Measured on TradingView (web, signed in, 2026-12-11), from its page code and by pointer events on
-trend lines, rectangles, circles, ellipses and its other shapes. **Different here:** a drag starts
+trend lines, rectangles, circles, ellipses and its other shapes. Only the painter can size words, so
+the layer keeps where it painted them (`plates`, `text_boxes`). **Different here:** a drag starts
 after egui's 6 pt rather than TradingView's 5 pt (across plus down); touch has the mouse's margins.
 **Not measured:** which of the other tools' handles show a resize arrow there.
 

@@ -131,3 +131,35 @@ fn the_pointer_says_what_a_drag_would_do() {
     assert!(!rig.layer.is_over_drawing());
     assert_eq!(rig.icon, CursorIcon::Crosshair);
 }
+
+#[test]
+fn a_label_picks_and_moves_its_drawing() {
+    for tool in [Tool::PositionForecast, Tool::PriceRange, Tool::InfoLine] {
+        let mut rig = Rig::new();
+        rig.place(tool);
+        let id = rig.last().id();
+        rig.tool = Tool::Cursor;
+        rig.selected = vec![id];
+        rig.settle();
+        let screen = rig.screen_of(id);
+        let width = rig.last().style().expect("styled").stroke.width;
+        // A point of a label that is clear of the shape itself.
+        let at = rig
+            .layer
+            .plates
+            .get(&id)
+            .into_iter()
+            .flatten()
+            .map(|plate| plate.center())
+            .find(|at| {
+                !screen.hits_body(*at, 3.0 + width / 2.0, false, false)
+                    && screen.handle_at(*at, 8.0).is_none()
+                    && PLOT.contains(*at)
+            })
+            .unwrap_or_else(|| panic!("{tool:?} has no label clear of its lines"));
+        let before = rig.last().anchors();
+        rig.drag(at, at + vec2(40.0, 20.0));
+        assert_ne!(rig.last().anchors(), before, "{tool:?}");
+        assert_eq!(rig.selected, [id], "{tool:?}");
+    }
+}
