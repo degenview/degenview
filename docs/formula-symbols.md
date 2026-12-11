@@ -27,7 +27,9 @@ alerts, Pine and the MCP tools take it with no case of their own.
   title is the same without the venues.
 - Exchanges write `-` and `/` inside their ids (`COINBASE:BTC-USD`, `YAHOO:BRK-B`,
   `COINGECKO:wrapped-bitcoin`), so after a prefix the venue's naming decides. A space before the
-  character always makes it an operator.
+  character always makes it an operator. Where a venue writes pairs with one, what follows it is
+  the quote only if it is money, or an asset's name after what is no whole pair yet:
+  `COINBASE:BTCUSD-1` and `KRAKEN:XBTUSD/ETHUSDT` are arithmetic, `COINBASE:ETH-BTC` a pair.
 - A pair written joined after a prefix, as TradingView writes every exchange's (`COINBASE:BTCUSD`,
   `KRAKEN:XBTUSD`, `OANDA:EURUSD`), is spelled as that venue writes it
   (`venue::pair_from_tradingview`), in formulas and in a script's symbols alike. A token whose name
@@ -92,9 +94,11 @@ account cannot show and this does not do: intraday highs and lows can differ fro
 - The watchlist price is the newest joined daily close against the one before it, for a coin too.
   It is asked outside the quote round (`Engine::claim_formulas`), which waits for every source it
   asks, and a failing formula backs off by itself, not with the other formulas.
-- No tradable price: paper trading takes no formula. No currency is written beside its values.
-- A value of zero or less is a real value (`DataSource::takes_values_below_zero`): a row shows how
-  far it moved and no percentage. Price alerts still take levels above zero only, as everywhere: the
+- No tradable price (`DataSource::has_tradable_price`): paper trading takes no formula, and a
+  portfolio cannot hold one (`portfolio::holdable`). No currency is written beside its values.
+- A value of zero or less is a real value (`DataSource::takes_values_below_zero`): a row, the
+  picker's preview and a new-tab row show how far it moved and no percentage, also where the move
+  only crossed zero (`DataSource::move_has_share`). Price alerts still take levels above zero only, as everywhere: the
   sheet shows the value, and the chart's menu says why it offers none at or under zero.
   A percentage of such values is taken of their size (`/ before.abs()`), so up stays up: change
   figures, the measuring ruler, session gaps, compared markets (`overlay::scale::rebase`) and a

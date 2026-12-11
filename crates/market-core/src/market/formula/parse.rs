@@ -152,9 +152,23 @@ fn continuation(source: DataSource, symbol: &str, rest: &str) -> usize {
                 && grammar::of(source)
                     .pair_symbol("A", "B")
                     .is_some_and(|pair| pair.contains(separator))
+                && is_pair_quote(source, symbol, part)
         }
     };
     if taken { 1 + length } else { 0 }
+}
+
+/// Whether `part`, after a pair venue's separator, is the quote of the pair `symbol` begins.
+/// Money always is. Anything else is one only where `symbol` is not a whole pair already
+/// (`BTCUSD-ETH` subtracts ether) and `part` is an asset's name: `BTCUSD-1` subtracts a number
+/// and `XBTUSD/ETHUSDT` divides by a market.
+fn is_pair_quote(source: DataSource, symbol: &str, part: &str) -> bool {
+    let quote = perpetual::split_market(part).0.to_uppercase();
+    is_money(&quote)
+        || (grammar::of(source)
+            .joined_pair(&symbol.to_uppercase())
+            .is_none()
+            && is_asset(&quote))
 }
 
 /// Whether writing `operator` and then `after` right behind the symbol `name` of `source` would be

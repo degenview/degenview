@@ -414,6 +414,13 @@ impl DataSource {
         self == Self::Formula
     }
 
+    /// Whether a move from `from` to `to` has a share to write beside it: `from` has to be above
+    /// zero, and where values below zero are real, `to` as well. A spread that crossed zero moved
+    /// by so much, and by no percentage of where it started.
+    pub fn move_has_share(self, from: f64, to: f64) -> bool {
+        from > 0.0 && (to > 0.0 || !self.takes_values_below_zero())
+    }
+
     /// The market whose hours the market `symbol` names keeps: itself, and for a formula, which
     /// has candles only where every leg has one, the leg that trades the least.
     pub fn hours_market(self, symbol: &str) -> (Self, Cow<'_, str>) {
