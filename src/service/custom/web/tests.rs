@@ -29,16 +29,41 @@ fn serve(replies: Vec<String>) -> Server {
             };
             let mut request = Vec::new();
             let mut chunk = [0_u8; 4096];
-            while !request.windows(4).any(|end| end == b"\r\n\r\n") {
+            let headers_end = loop {
+                if let Some(pos) = request.windows(4).position(|end| end == b"\r\n\r\n") {
+                    break Some(pos + 4);
+                }
                 match stream.read(&mut chunk) {
-                    Ok(0) | Err(_) => break,
+                    Ok(0) | Err(_) => break None,
                     Ok(read) => request.extend_from_slice(&chunk[..read]),
+                }
+            };
+            if let Some(headers_end) = headers_end {
+                // Drain the request body before closing: Windows sends a TCP RST when a socket is
+                // dropped with unread bytes still in the receive buffer (WSAECONNABORTED / 10053).
+                let content_length = String::from_utf8_lossy(&request[..headers_end])
+                    .lines()
+                    .find_map(|line| {
+                        let (name, value) = line.split_once(':')?;
+                        name.trim()
+                            .eq_ignore_ascii_case("content-length")
+                            .then(|| value.trim().parse::<usize>().ok())
+                            .flatten()
+                    })
+                    .unwrap_or(0);
+                while request.len() < headers_end + content_length {
+                    match stream.read(&mut chunk) {
+                        Ok(0) | Err(_) => break,
+                        Ok(read) => request.extend_from_slice(&chunk[..read]),
+                    }
                 }
             }
             seen.lock()
                 .unwrap()
                 .push(String::from_utf8_lossy(&request).into_owned());
             let _ = stream.write_all(reply.as_bytes());
+            let _ = stream.flush();
+            let _ = stream.shutdown(std::net::Shutdown::Write);
         }
     });
     Server { base, asked }
@@ -186,6 +211,7 @@ fn a_posted_body_goes_with_the_request() {
             .contains("content-type: application/json"),
         "{asked}"
     );
+    assert!(asked.ends_with(r#"{"after":0}"#), "{asked}");
 }
 
 #[test]
