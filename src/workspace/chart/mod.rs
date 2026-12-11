@@ -7,6 +7,7 @@ pub(in crate::workspace) mod extended;
 pub(in crate::workspace) mod listing;
 pub(in crate::workspace) mod live;
 pub(in crate::workspace) mod market_state;
+pub(in crate::workspace) mod price;
 pub(in crate::workspace) mod session;
 pub(in crate::workspace) mod settings;
 pub(in crate::workspace) mod snapshot;
@@ -83,6 +84,9 @@ pub(super) struct Chart {
     /// A timeframe of its own while the layout's are unlinked (see `workspace::timeframe`).
     pub(super) own_timeframe: Option<Timeframe>,
     pub(super) candles: Vec<Kline>,
+    /// The candles are another choice's, standing in while the chart's own market has no history
+    /// ([`Fetched::from_choices`]): drawn, but no price of this market (see `market_close`).
+    borrowed_candles: bool,
     pub(super) loading: bool,
     pub(super) error: Option<ProviderError>,
     pub(super) last_fetch: Instant,
@@ -108,6 +112,9 @@ pub(super) struct Chart {
     /// Wall-clock time (epoch ms) the candles last arrived from the provider or its live feed.
     /// Paper trading stamps its quotes with this, never with the time they are read.
     pub(super) last_data_ms: Option<i64>,
+    /// When the provider gave the newest candles: [`Self::last_data_ms`], or earlier for an
+    /// answer served from what is held.
+    provided_ms: Option<i64>,
     /// The timeframe the candles held were fetched for. A timeframe chosen since is not theirs
     /// until its answer arrives, and nothing counts down a bar of a length the candles are not.
     data_timeframe: Option<Timeframe>,
@@ -158,20 +165,30 @@ pub(super) struct Fetched {
     /// The base candles of the newest candle's bucket (see [`service::LiveCandles`]).
     bars: Vec<Kline>,
     series: Vec<(String, Vec<Kline>)>,
+    /// The candles are not the history of the chart's own market.
+    borrowed: bool,
+    /// How old the candles were when they arrived (see [`service::LiveCandles::age`]).
+    age: Duration,
 }
 
 impl Fetched {
-    /// The candles come from the first choice that has any; the rest only draw their lines.
+    /// The candles are the history of the chart's own choice, `symbol`, or while it has none
+    /// that of the first choice that has any; the rest only draw their lines.
     fn from_choices(
         source: DataSource,
+        symbol: &str,
         histories: Vec<(String, Vec<Kline>)>,
     ) -> Result<Self, ProviderError> {
-        let candles = histories
-            .iter()
-            .find(|(_, history)| !history.is_empty())
+        let mut traded = histories.iter().filter(|(_, history)| !history.is_empty());
+        let own = traded.clone().find(|(token, _)| token == symbol);
+        let borrowed = own.is_none();
+        let candles = own
+            .or_else(|| traded.next())
             .map(|(_, history)| history.clone())
             .ok_or_else(|| ProviderError::new(source, ErrorKind::NoData))?;
         Ok(Self {
+            borrowed,
+            age: Duration::ZERO,
             candles,
             bars: Vec::new(),
             series: histories,
@@ -200,6 +217,7 @@ impl Chart {
             source,
             own_timeframe: None,
             candles: Vec::new(),
+            borrowed_candles: false,
             loading: false,
             error: None,
             last_fetch: Instant::now(),
@@ -216,6 +234,7 @@ impl Chart {
             drawings: ChartDrawings::default(),
             last_paper_quote: None,
             last_data_ms: None,
+            provided_ms: None,
             data_timeframe: None,
             said_open: false,
             live: None,
@@ -387,7 +406,9 @@ impl Chart {
         self.pm_series.clear();
         self.last_paper_quote = None;
         self.last_data_ms = None;
+        self.provided_ms = None;
         self.data_timeframe = None;
+        self.borrowed_candles = false;
         self.forget_candles();
     }
 
@@ -476,10 +497,13 @@ impl Chart {
                     candles: live.candles,
                     bars: live.bars,
                     series: Vec::new(),
+                    borrowed: false,
+                    age: live.age,
                 })
             } else {
                 Fetched::from_choices(
                     source,
+                    &symbol,
                     service::fetch_choices(source, &choices, timeframe, CANDLE_LIMIT),
                 )
             };
@@ -521,6 +545,7 @@ impl Chart {
     pub(super) fn note_arrival(&mut self, timeframe: Timeframe, now_ms: i64) {
         self.chart.set_timeframe(timeframe);
         self.last_data_ms = Some(now_ms);
+        self.provided_ms = Some(now_ms);
         self.data_timeframe = Some(timeframe);
     }
 
@@ -755,12 +780,15 @@ impl Chart {
                     self.reset_history();
                 }
                 self.candles = refreshed.candles;
+                self.borrowed_candles = fetched.borrowed;
                 if !self.pm_series.is_empty() {
                     self.chart
                         .set_series(SeriesLine::build(&self.pm_series, fetched.series));
                 }
                 self.error = None;
-                self.note_arrival(timeframe, crate::clock::now_ms());
+                let now_ms = crate::clock::now_ms();
+                self.note_arrival(timeframe, now_ms);
+                self.provided_ms = Some(now_ms - fetched.age.as_millis() as i64);
             }
             Err(error) => self.error = Some(error),
         }
@@ -1005,6 +1033,8 @@ mod tests {
                 candles,
                 bars: Vec::new(),
                 series: Vec::new(),
+                borrowed: false,
+                age: Duration::ZERO,
             }))
             .unwrap();
         chart.inbox = Some(receiver);
@@ -1089,6 +1119,8 @@ mod tests {
                 candles: vec![candle(1, 1.0), candle(2, 2.0)],
                 bars: Vec::new(),
                 series: Vec::new(),
+                borrowed: false,
+                age: Duration::ZERO,
             }))
             .unwrap();
         chart.inbox = Some(receiver);
@@ -1212,18 +1244,24 @@ mod tests {
             close: 0.5,
             volume: 0.0,
         };
-        let fetched = Fetched::from_choices(
-            DataSource::Polymarket,
+        let choices = || {
             vec![
                 ("a".into(), Vec::new()),
                 ("b".into(), vec![bar(1), bar(2)]),
                 ("c".into(), vec![bar(3)]),
-            ],
-        )
-        .expect("some history");
+            ]
+        };
+        // The lead choice has no history: the next one's stands in, and says so.
+        let fetched =
+            Fetched::from_choices(DataSource::Polymarket, "a", choices()).expect("some history");
         assert_eq!(fetched.candles.len(), 2);
         assert_eq!(fetched.series.len(), 3);
-        let none = Fetched::from_choices(DataSource::Polymarket, vec![("a".into(), Vec::new())]);
+        assert!(fetched.borrowed);
+        let own =
+            Fetched::from_choices(DataSource::Polymarket, "c", choices()).expect("some history");
+        assert_eq!((own.candles.len(), own.borrowed), (1, false));
+        let none =
+            Fetched::from_choices(DataSource::Polymarket, "a", vec![("a".into(), Vec::new())]);
         assert_eq!(
             none.err(),
             Some(ProviderError::new(

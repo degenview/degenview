@@ -9,6 +9,7 @@
 //! ([`SessionMode`]) takes all of its bars from SIP, which has the exchanges' night too. The
 //! off-exchange night (Blue Ocean) is a feed of its own, which the 24 hour session adds.
 
+use super::contract::ContractKind;
 use crate::market::bucket::Grid;
 use crate::market::session::SessionMode;
 use crate::market::yahoo_listing;
@@ -171,10 +172,12 @@ impl DataSource {
     }
 
     /// Whether the last close of a chart of `symbol` at `timeframe` is the newest price there is
-    /// for it on every account. False for a share's Alpaca bars from SIP, which a Basic account
-    /// gets 15 minutes late (an option's bars are as new as its quotes, whatever their length),
-    /// for bars read from what is kept, which may end long ago, and for biquote, whose shut markets
-    /// answer with their last bars and say so only beside a quote.
+    /// for it on every account (a market published late is as late as its quote). False for a
+    /// share's Alpaca bars from SIP, which a Basic account gets 15 minutes late (an option's bars
+    /// are as new as its quotes, whatever their length), for bars read from what is kept, which
+    /// may end long ago, for biquote, whose shut markets answer with their last bars and say so
+    /// only beside a quote, and for the days of a Yahoo future, which around a roll stay on the
+    /// expiring month while its quote has moved to the next.
     pub fn bars_are_real_time(
         self,
         symbol: &str,
@@ -189,11 +192,16 @@ impl DataSource {
                     .bars_are_real_time(&leg.symbol, timeframe, session)
             });
         }
+        let rolls_late = !timeframe.is_intraday()
+            && self
+                .contract(symbol)
+                .is_some_and(|contract| contract.kind == ContractKind::Future);
         !(self.answers_with_kept_readings()
             || self == Self::Biquote
             || self == Self::Alpaca
                 && self.option(symbol).is_none()
-                && AlpacaFeed::for_bars(timeframe, session).is_delayed())
+                && AlpacaFeed::for_bars(timeframe, session).is_delayed()
+            || rolls_late)
     }
 }
 
@@ -387,32 +395,20 @@ mod tests {
 
     #[test]
     fn only_alpaca_sip_bars_may_be_late() {
-        assert!(DataSource::Alpaca.bars_are_real_time(
-            "AAPL",
-            Timeframe::HOUR_1,
-            SessionMode::Regular
-        ));
-        assert!(!DataSource::Alpaca.bars_are_real_time(
-            "AAPL",
-            Timeframe::DAY_1,
-            SessionMode::Regular
-        ));
-        assert!(DataSource::Binance.bars_are_real_time(
-            "AAPL",
-            Timeframe::DAY_1,
-            SessionMode::Regular
-        ));
-        assert!(!DataSource::Tiingo.bars_are_real_time(
-            "AAPL",
-            Timeframe::HOUR_1,
-            SessionMode::Regular
-        ));
+        let real = |source: DataSource, symbol, timeframe| {
+            source.bars_are_real_time(symbol, timeframe, SessionMode::Regular)
+        };
+        assert!(real(DataSource::Alpaca, "AAPL", Timeframe::HOUR_1));
+        assert!(!real(DataSource::Alpaca, "AAPL", Timeframe::DAY_1));
+        assert!(real(DataSource::Binance, "BTCUSDT", Timeframe::DAY_1));
+        assert!(!real(DataSource::Tiingo, "AAPL", Timeframe::HOUR_1));
+        assert!(real(DataSource::Yahoo, "ZC=F", Timeframe::HOUR_1));
+        assert!(!real(DataSource::Yahoo, "ZC=F", Timeframe::DAY_1));
+        assert!(!real(DataSource::Yahoo, "ZC=F", Timeframe::WEEK_1));
+        assert!(real(DataSource::Yahoo, "EURUSD=X", Timeframe::DAY_1));
+        assert!(real(DataSource::Yahoo, "AAPL", Timeframe::DAY_1));
         // A cap's windows are kept too.
-        assert!(!DataSource::CryptoCap.bars_are_real_time(
-            "TOTAL",
-            Timeframe::HOUR_1,
-            SessionMode::Regular
-        ));
+        assert!(!real(DataSource::CryptoCap, "TOTAL", Timeframe::HOUR_1));
     }
 
     /// At 06:00 New York `^VIX` is being calculated and a stock is not; its candles settle twenty
