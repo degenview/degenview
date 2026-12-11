@@ -122,6 +122,7 @@ pub fn formula_problem(text: &str, error: &FormulaError) -> String {
             venue = source.display_name()
         ),
         FormulaError::Nested => tr!("A formula can't hold another formula.").to_owned(),
+        FormulaError::OwnData => tr!("A formula can't use your own data series.").to_owned(),
         FormulaError::NoSymbol => tr!("A formula needs at least one market.").to_owned(),
         FormulaError::TooLong => tr!("This formula is too long.").to_owned(),
         FormulaError::TooManySymbols => tr_n!(
