@@ -5,6 +5,21 @@
 - `AlertHost` owns in-app price alerts: loads persistence, drains `alert_command`, exposes the
   evaluated snapshot. The embedded login-item alert agent (`host/alert/runtime.rs`) runs the same
   host while the app is closed; exactly one process owns evaluation (a file lock).
+- **App Nap.** A macOS app whose windows are all hidden or covered is "napped": the system stretches
+  its timers and its threads' network traffic, so a half-minute quote round came a quarter of an
+  hour apart and an alert was judged that late (measured 2026-12-08: CoinMarketCap read every 16
+  minutes; every 4 to 5 with `NSAppSleepDisabled`). The window is not what stops: the `degenview-eframe`
+  fork keeps running a hidden or occluded viewport's `logic`, so `AlertCoordinator::tick` and
+  `tick_pine` still run and need no other driver. What is wrong is the nap, so a process holds an
+  `service::system::activity::Activity` (`NSProcessInfo.beginActivity`,
+  `UserInitiatedAllowingIdleSystemSleep`: the Mac may still sleep, so it never keeps a laptop awake)
+  while it has alert work, and none otherwise. `host::alert::activity::needs_activity` says when: a
+  price alert this process **evaluates** (active, not muted, and the app owning the runtime, not
+  the agent: `AlertCoordinator::price_alerts_evaluated`) or a script alert armed on an open chart
+  (`tick_pine`'s `watched` tabs). The login-item agent holds its own while it has an active alert
+  (`run_alert_agent`), since it has no window at all. A new alert source that runs on a thread
+  outside these two needs no change: the activity is the process's. Windows and Linux have nothing
+  to hold (`Activity::begin` does nothing).
 - iCloud Sync: only an alert's definition syncs; remote changes arrive as `alert_command`s, never
   table writes. An alert synced from another Mac is *muted* here (`price_alert_local`,
   `AlertEngine::set_muted`): defined, not polled or evaluated, so one Mac notifies. Keep runtime

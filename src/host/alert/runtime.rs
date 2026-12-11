@@ -3,6 +3,7 @@
 
 use crate::clock::now_ms;
 use crate::host::alert::AlertHost;
+use crate::host::alert::activity::AlertActivity;
 use crate::model::alert::{
     AlertCurrency, AlertRuntimeCommandPayload, AlertRuntimeHealth, AlertRuntimeOwner,
     AlertServiceState, AlertTriggerEvent,
@@ -193,6 +194,9 @@ pub fn run_alert_agent() -> Result<(), Box<dyn std::error::Error>> {
         AlertHost::load(&store, now_ms())
     };
     let mut runner = AlertRuntimeRunner::new(AlertRuntimeOwner::Agent);
+    // The agent runs with no window at all, which the system treats as a reason to nap it: it
+    // holds an activity for as long as it has an alert to judge.
+    let mut activity = AlertActivity::default();
 
     loop {
         crate::service::net::follow(&lock(&store));
@@ -212,6 +216,7 @@ pub fn run_alert_agent() -> Result<(), Box<dyn std::error::Error>> {
             AlertServiceState::Enabled,
             now,
         );
+        activity.sync(host.active_instruments().len(), 0);
         wait_for_callbacks();
     }
 }

@@ -14,6 +14,7 @@ use super::DegenViewApp;
 use super::now_ms;
 use super::tabs::TabContent;
 use crate::host::alert::AlertHost;
+use crate::host::alert::activity::AlertActivity;
 use crate::host::alert::runtime::{AlertRuntimeRunner, GuiRuntimeDecision};
 use crate::model::alert::pine::{ChartKey, PineAlertSubscription};
 use crate::model::alert::{AlertCurrency, AlertRuntimeOwner, AlertServiceState, AlertState};
@@ -41,6 +42,11 @@ pub(super) struct AlertCoordinator {
     fx: AlertFxFeed,
     window: AlertsWindow,
     banner: AlertBannerState,
+    /// Keeps the system from napping this app while it has alerts to judge.
+    activity: AlertActivity,
+    /// How many price alerts this window evaluated at its last turn: none when the login-item
+    /// agent does, which holds its own activity.
+    price_alerts_evaluated: usize,
 }
 
 impl AlertCoordinator {
@@ -67,6 +73,8 @@ impl AlertCoordinator {
             fx: AlertFxFeed::new(fx_rates),
             window: AlertsWindow::default(),
             banner: AlertBannerState::default(),
+            activity: AlertActivity::default(),
+            price_alerts_evaluated: 0,
         }
     }
 
@@ -108,6 +116,13 @@ impl AlertCoordinator {
         if let Ok(host) = self.host.lock() {
             host.dispatch_pine(fired, store, handle, &**self.registration.notifier(), now);
         }
+    }
+
+    /// Holds the system's activity while an alert is judged here: a price alert this window
+    /// evaluates, or a script alert armed on `pine_charts_watched` open charts.
+    pub(super) fn sync_activity(&mut self, pine_charts_watched: usize) {
+        self.activity
+            .sync(self.price_alerts_evaluated, pine_charts_watched);
     }
 
     /// Takes the banner's expired messages away and draws the rest.
@@ -152,6 +167,7 @@ impl AlertCoordinator {
 
         let events = if turn.decision == GuiRuntimeDecision::Foreground && turn.owns_lease {
             let mut host = lock(&self.host);
+            self.price_alerts_evaluated = host.active_instruments().len();
             let runtime_state = if turn.service_state == AlertServiceState::Enabled {
                 AlertServiceState::Disabled
             } else {
@@ -168,6 +184,7 @@ impl AlertCoordinator {
                 now,
             )
         } else {
+            self.price_alerts_evaluated = 0;
             self.runner.suspend_quotes(quote_coordinator);
             let store = lock(store);
             lock(&self.host).reload_from_store(&store, now)
