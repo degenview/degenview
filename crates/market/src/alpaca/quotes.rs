@@ -3,7 +3,8 @@
 //!
 //! While the regular session is shut a second round asks the consolidated tape 15 minutes late
 //! (`feed=delayed_sip`, served on every plan) for the pre market, post market or night price and
-//! the official closes it moves from. IEX holds almost no extended-hours trade and its daily close is its own.
+//! the official closes it moves from. IEX holds almost no extended-hours trade and its daily close is its own:
+//! both stand in only while the tape names no such price.
 //! The exchanges stop from 20:00 to 21:00 New York, where only the overnight venues trade: a symbol
 //! the tape has no trade of this night for is priced from Blue Ocean's bars (`feed=boats`).
 //! Its answers are held for half a minute: the tape is late anyway, and the account's limit of
@@ -97,10 +98,15 @@ impl Alpaca {
                 MARKET_STATUSES,
             )
         };
-        let mut quotes = parse(&snapshots("iex")?, requests)?;
+        let iex = snapshots("iex")?;
+        let mut quotes = parse(&iex, requests)?;
         let now = self.clock.now_ms();
         if !session::is_trading(now) {
-            let extended = self.extended_quotes(requests, now, || {
+            // IEX's own latest trade, where it was made outside the session, stands in while the
+            // tape names none (the quarter of an hour after the close, or a tape that cannot be
+            // asked): without it that trade reads as the regular price.
+            let mut extended = parse_extended(&iex, None, requests, now)?;
+            extended.extend(self.extended_quotes(requests, now, || {
                 let tape = snapshots("delayed_sip")?;
                 let Some(open) = night_to_ask(&tape, requests, now) else {
                     return Ok((tape, None));
@@ -113,7 +119,7 @@ impl Alpaca {
                 );
                 // Whatever is wrong with Blue Ocean's answer, or the plan, the tape's stands.
                 Ok((tape, get(url, bars_statuses(AlpacaFeed::Boats)).ok()))
-            });
+            }));
             for (symbol, extended) in extended {
                 if let Some(quote) = quotes.get_mut(&symbol) {
                     quote.extended = Some(extended);
@@ -839,6 +845,41 @@ mod extended_tests {
             assert_eq!(quote.map(|quote| quote.price), Some(351.5), "round {round}");
             rig.clock.advance(std::time::Duration::from_secs(31));
         }
+    }
+
+    /// 16:05 New York: the delayed tape has not reached the close, IEX has traded past it.
+    #[test]
+    fn an_iex_trade_past_the_close_is_the_extended_price_until_the_tape_has_one() {
+        const IEX_POST: &str = r#"{"AAPL":{"latestTrade":{"p":352,"t":"2026-11-16T21:01:00Z"},
+            "dailyBar":{"c":354,"t":"2026-11-16T05:00:00Z"},
+            "prevDailyBar":{"c":358,"t":"2026-11-13T05:00:00Z"}}}"#;
+        const BEHIND: &str = r#"{"AAPL":{"latestTrade":{"p":353.9,"t":"2026-11-16T20:50:00Z"},
+            "dailyBar":{"c":353.9,"t":"2026-11-16T05:00:00Z"}}}"#;
+        const AHEAD: &str = r#"{"AAPL":{"latestTrade":{"p":351,"t":"2026-11-16T21:03:00Z"},
+            "dailyBar":{"c":354.1,"t":"2026-11-16T05:00:00Z"}}}"#;
+        let priced = |tape: Option<&str>| {
+            let rig = Rig::new();
+            rig.clock
+                .advance(std::time::Duration::from_secs(9 * 3_600 + 300));
+            rig.credentials.save_alpaca("key-id", "secret");
+            rig.http.on("feed=iex", IEX_POST);
+            if let Some(tape) = tape {
+                rig.http.on("feed=delayed_sip", tape);
+            }
+            let fetched = Alpaca::new(&rig.context())
+                .fetch_quotes(Market::Spot, &aapl())
+                .expect("quotes");
+            fetched.outcome.quotes["AAPL"].extended.expect("extended")
+        };
+        // A tape behind the close, and one that does not answer.
+        for tape in [Some(BEHIND), None] {
+            let quote = priced(tape);
+            assert_eq!(quote.session, ExtendedSession::Post);
+            assert_eq!((quote.price, quote.regular_close), (352.0, 354.0));
+            assert_eq!(quote.previous_close, Some(358.0));
+        }
+        let quote = priced(Some(AHEAD));
+        assert_eq!((quote.price, quote.regular_close), (351.0, 354.1));
     }
 
     #[test]
