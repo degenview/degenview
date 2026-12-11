@@ -188,6 +188,10 @@ pub struct PersistedWorkspace {
         deserialize_with = "lenient_shared"
     )]
     pub shared: Vec<SyncedDrawing>,
+    /// The user chose "New layout" on an empty tab, so the next asset opened here stays unnamed
+    /// instead of reloading the last saved layout. Device-local.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub start_blank: bool,
 }
 
 /// A row this build cannot read costs that drawing, not the tab.
@@ -466,6 +470,7 @@ impl ChartWorkspace {
             link,
             unsaved,
             shared,
+            start_blank,
         } = saved;
 
         // The layout may have been deleted (here or on another Mac) since the tab was saved.
@@ -496,6 +501,8 @@ impl ChartWorkspace {
         workspace.link = link;
         if let Some(view) = active_view {
             workspace.layout.set_active_view(view.id, view.name);
+        } else {
+            workspace.layout.set_start_blank(start_blank);
         }
         workspace.charts = charts
             .into_iter()
@@ -1203,6 +1210,7 @@ mod tests {
             link: Some(LinkColor::Orange),
             unsaved: None,
             shared: Vec::new(),
+            start_blank: false,
         };
         let encoded = serde_json::to_string(&saved).expect("serialize workspace");
         let decoded: PersistedWorkspace =

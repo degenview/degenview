@@ -51,6 +51,11 @@ impl LayoutSession {
         self.active_view_name = Some(name);
     }
 
+    /// Restores the tab's persisted "New layout" choice.
+    pub(in crate::workspace) fn set_start_blank(&mut self, blank: bool) {
+        self.start_blank = blank;
+    }
+
     /// Something the user did could not be saved: the alert says what.
     pub(in crate::workspace) fn report(&mut self, error: String) {
         self.error = Some(error);

@@ -337,6 +337,7 @@ impl ChartWorkspace {
         result: &SearchResult,
         ctx: &egui::Context,
     ) {
+        let was_empty = self.charts.is_empty();
         let instrument = InstrumentId::new(result.source, &result.full_symbol);
         let outcome = self.add_chart_for(&instrument, ctx);
         if result.source.is_opaque(&result.full_symbol)
@@ -366,7 +367,9 @@ impl ChartWorkspace {
         if result.source.is_prediction_market() {
             self.title_prediction(outcome.chart_id, result, ctx);
         }
-        if self.sync.symbol {
+        // Only carry metadata to sibling panes when this pick seeded a linked saved layout on an
+        // empty tab; adding a chart to a populated workspace keeps the existing panes as they are.
+        if was_empty && self.layout.active_view_id().is_some() && self.sync.symbol {
             self.follow_symbol(outcome.chart_id, ctx);
         }
     }

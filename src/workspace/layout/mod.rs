@@ -19,7 +19,7 @@ use crate::ui::workspace::layout_prompts::{
     self, NameOutcome, NamePrompt, PendingLayout, UnsavedChoice,
 };
 use degenview_chart_core::grid;
-use degenview_market_core::{InstrumentId, Timeframe};
+use degenview_market_core::{DataSource, InstrumentId, Timeframe};
 use eframe::egui;
 
 impl ChartWorkspace {
@@ -39,6 +39,7 @@ impl ChartWorkspace {
             link: self.link,
             unsaved: self.unsaved_base(),
             shared: self.shared.unsaved.clone(),
+            start_blank: self.layout.start_blank,
         }
     }
 
@@ -276,22 +277,28 @@ impl ChartWorkspace {
         }
         let view = self.last_saved_view()?;
         self.restore_saved_view(&view, ctx);
+        let retarget = if instrument.source == DataSource::CoinMarketCap {
+            // CoinMarketCap gauges neither lead nor follow normal price charts: only retarget an
+            // existing gauge in the layout, never displace a price pane.
+            self.charts
+                .iter()
+                .find(|chart| chart.is_market() && chart.source == DataSource::CoinMarketCap)
+                .map(|chart| chart.id)
+        } else {
+            self.linked_target(instrument.source)
+                .or_else(|| self.symbol_leader())
+        };
         let chart_id =
             if let Some(existing) = self.charts.iter().find(|chart| {
                 InstrumentId::new(chart.source, &chart.symbol).is_same_market(instrument)
             }) {
                 let id = existing.id;
                 self.focus_chart(id);
-                if self.sync.symbol {
+                if self.sync.symbol && instrument.source != DataSource::CoinMarketCap {
                     self.follow_symbol(id, ctx);
                 }
                 id
-            } else if let Some(target_id) = self.symbol_leader().or_else(|| {
-                self.charts
-                    .iter()
-                    .find(|chart| chart.is_market())
-                    .map(|c| c.id)
-            }) {
+            } else if let Some(target_id) = retarget {
                 let item = WatchlistInstrument::from_market(
                     instrument.source,
                     &instrument.symbol,
@@ -301,7 +308,7 @@ impl ChartWorkspace {
                     chart.replace_market(&item);
                 }
                 self.market_changed(target_id, ctx);
-                if self.sync.symbol {
+                if self.sync.symbol && instrument.source != DataSource::CoinMarketCap {
                     self.follow_symbol(target_id, ctx);
                 }
                 target_id
@@ -1640,6 +1647,85 @@ mod tests {
         assert_eq!(fresh.charts.len(), 1);
         assert_eq!(fresh.charts[0].symbol, "SOLUSDT");
         assert!(!fresh.charts[0].indicators.show_ema);
+    }
+
+    #[test]
+    fn new_layout_choice_on_an_empty_tab_survives_a_restart() {
+        let ctx = egui::Context::default();
+        let mut saved = empty_workspace(1);
+        saved.shared_timeframe = Timeframe::HOUR_4;
+        chart_with_drawings(&mut saved, "BTCUSDT", &[]);
+        saved.charts[0].indicators.show_ema = true;
+        assert!(saved.save_named("Swing".to_owned(), None));
+
+        let mut fresh = ChartWorkspace::empty(
+            2,
+            Timeframe::DAY_1,
+            std::sync::Arc::clone(&saved.watchlist),
+            saved.quote_book.clone(),
+            saved.quote_coordinator.clone(),
+            saved.store.clone(),
+        );
+        fresh.request_new_layout(&ctx);
+        let mut restored = restart(&fresh);
+        restored.add_chart_for(&InstrumentId::new(DataSource::Binance, "SOLUSDT"), &ctx);
+        assert_eq!(restored.layout.active_view_id, None);
+        assert_eq!(restored.shared_timeframe, Timeframe::DAY_1);
+        assert_eq!(restored.charts.len(), 1);
+        assert_eq!(restored.charts[0].symbol, "SOLUSDT");
+        assert!(!restored.charts[0].indicators.show_ema);
+    }
+
+    #[test]
+    fn adding_a_chart_to_a_linked_workspace_leaves_existing_panes_alone() {
+        use degenview_market::venue::search::SearchResult;
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(1);
+        workspace.add_chart_with_symbol("BTCUSDT", DataSource::Binance, &ctx);
+        workspace.add_chart_with_symbol("BTCUSDT", DataSource::Binance, &ctx);
+        workspace.sync.symbol = true;
+        assert!(workspace.save_named("Linked".to_owned(), None));
+
+        workspace.add_from_search(
+            &SearchResult::new(DataSource::Binance, "ETHUSDT", "ETHUSDT"),
+            &ctx,
+        );
+        let symbols: Vec<&str> = workspace.charts.iter().map(|c| c.symbol.as_str()).collect();
+        assert_eq!(symbols, ["BTCUSDT", "BTCUSDT", "ETHUSDT"]);
+
+        let sol = WatchlistInstrument::from_market(DataSource::Binance, "SOLUSDT", "SOLUSDT");
+        workspace.add_chart_from_instrument(&sol, &ctx);
+        let symbols: Vec<&str> = workspace.charts.iter().map(|c| c.symbol.as_str()).collect();
+        assert_eq!(symbols, ["BTCUSDT", "BTCUSDT", "ETHUSDT", "SOLUSDT"]);
+    }
+
+    #[test]
+    fn opening_a_coinmarketcap_gauge_on_an_empty_tab_keeps_linked_price_panes() {
+        let ctx = egui::Context::default();
+        let mut tab = empty_workspace(1);
+        chart_with_drawings(&mut tab, "BTCUSDT", &[]);
+        chart_with_drawings(&mut tab, "ETHUSDT", &[]);
+        tab.sync.symbol = true;
+        assert!(tab.save_named("Linked".to_owned(), None));
+
+        let mut fresh = ChartWorkspace::empty(
+            2,
+            Timeframe::DAY_1,
+            std::sync::Arc::clone(&tab.watchlist),
+            tab.quote_book.clone(),
+            tab.quote_coordinator.clone(),
+            tab.store.clone(),
+        );
+        let gauge = InstrumentId::new(DataSource::CoinMarketCap, "fear-greed");
+        let outcome = fresh.add_chart_for(&gauge, &ctx);
+        assert!(outcome.created);
+        assert_eq!(fresh.charts.len(), 3);
+        assert_eq!(fresh.charts[0].symbol, "BTCUSDT");
+        assert_eq!(fresh.charts[1].symbol, "ETHUSDT");
+        assert_eq!(fresh.charts[2].source, DataSource::CoinMarketCap);
+        assert_eq!(fresh.charts[2].symbol, "fear-greed");
+        assert_eq!(fresh.focused, Some(outcome.chart_id));
+        assert!(!fresh.is_dirty());
     }
 }
 
