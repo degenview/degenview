@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "Indicators and script lines are now drawn behind the candles, as on TradingView. Point at one to bring it to the front, or click it to keep it there.",
+      "de": "Indikatoren und Skriptlinien werden jetzt wie bei TradingView hinter den Kerzen gezeichnet. Zeigen Sie darauf, um sie nach vorn zu holen, oder klicken Sie darauf, damit sie vorn bleiben.",
+      "es": "Los indicadores y las líneas de scripts se dibujan ahora detrás de las velas, como en TradingView. Apunta a uno para traerlo al frente o haz clic para dejarlo ahí.",
+      "ru": "Индикаторы и линии скриптов теперь рисуются позади свечей, как в TradingView. Наведите указатель, чтобы вывести индикатор на передний план, или щёлкните, чтобы оставить его там.",
+      "zh": "指标和脚本线条现在像 TradingView 一样绘制在K线后面。将指针移到某个指标上可将其置于前方，点击则让它保持在前方。",
+      "hi": "इंडिकेटर और स्क्रिप्ट की लाइनें अब TradingView की तरह कैंडल के पीछे बनती हैं। किसी को आगे लाने के लिए उस पर पॉइंटर ले जाएँ, या उसे आगे बनाए रखने के लिए क्लिक करें।"
+    }
+  }
+]

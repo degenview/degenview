@@ -178,11 +178,11 @@ fn bollinger_is_taken_off_at_its_bands_but_not_inside_them() {
     );
 }
 
-/// Where two indicators meet, the one painted on top goes: a script is over the built-ins unless
-/// it, or the user, puts it behind the chart.
+/// Where two indicators meet, the one painted on top goes: the built-ins are over a script unless
+/// it, or the user, puts it in front of the chart.
 #[test]
 fn the_indicator_painted_on_top_goes() {
-    for (declaration, script_on_top) in [(", behind_chart = true", false), ("", true)] {
+    for (declaration, script_on_top) in [("", false), (", behind_chart = false", true)] {
         let mut harness = harness();
         harness.indicators.show_ema = true;
         let source = format!(
@@ -202,4 +202,33 @@ fn the_indicator_painted_on_top_goes() {
             "{declaration}"
         );
     }
+}
+
+#[test]
+fn the_fill_between_two_plots_is_no_target() {
+    let mut harness = harness();
+    let id = harness.card.add_pine_instance(
+        None,
+        "Band",
+        "//@version=6\nindicator(\"Band\", overlay = true)\nupper = plot(high + 60)\n\
+         lower = plot(high + 30)\nfill(upper, lower)\n",
+    );
+    wait_for_run(&mut harness, id);
+    harness.draw();
+    let across = harness.size.x * 0.75;
+    let paths = drawn(&mut harness).paths;
+    let mut lines: Vec<_> = paths.iter().filter(|path| path.len() > 20).collect();
+    lines.sort_by_key(|path| std::cmp::Reverse(path.len()));
+    let near = |path: &[Pos2]| {
+        *path
+            .iter()
+            .min_by(|a, b| (a.x - across).abs().total_cmp(&(b.x - across).abs()))
+            .expect("points")
+    };
+    let (first, second) = (near(lines[0]), near(lines[1]));
+    assert_eq!(middle_click(&mut harness, first.lerp(second, 0.5)), None);
+    assert_eq!(
+        middle_click(&mut harness, first),
+        Some(Action::RemoveScript(id))
+    );
 }

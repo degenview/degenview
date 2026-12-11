@@ -310,12 +310,8 @@ impl ChartCard {
                 );
             }
         }
-        let caps = self.cursor.caps();
-        self.indicator_click = (response.middle_clicked()
-            && (caps.edits_drawings || caps.erases)
-            && !(replay.selecting || held || picking || moving || drawing.middle_claimed))
-            .then(|| click::position(ui, response, egui::PointerButton::Middle))
-            .flatten();
+        let taken = replay.selecting || held || picking || moving;
+        self.watch_indicators(ui, response, drawing, taken);
         drawing.escape_consumed |=
             self.handle_zoom(ui, response, view.as_ref(), &regions, bars.len(), zooming);
         // A range being picked (replay start, Pine Logs) has the drag to itself: no stroke over the
@@ -384,6 +380,42 @@ impl ChartCard {
         self.set_marker_cursor(ui.ctx());
         self.handle_axis_double_click(response, &regions);
         regions
+    }
+
+    /// What the pointer is to the indicators this frame: the source it lifts to the front, and
+    /// the indicator it clicks. Run once the drawings have had it, which lie over them all.
+    fn watch_indicators(
+        &mut self,
+        ui: &egui::Ui,
+        response: &egui::Response,
+        drawing: &DrawingFrame,
+        taken: bool,
+    ) {
+        let caps = self.cursor.caps();
+        let free = (caps.edits_drawings || caps.erases) && !taken;
+        // An armed tool places its points over whatever is there, and lifts nothing.
+        let cursor = free && drawing.tool == crate::model::Tool::Cursor;
+        let (down, modified) =
+            ui.input(|input| (input.pointer.primary_down(), input.modifiers.any()));
+        self.raising = match response.hover_pos() {
+            Some(_) if cursor && down => Raising::Held,
+            Some(at) if cursor && !self.layer.is_over_drawing() => Raising::At(at),
+            _ => Raising::Off,
+        };
+        let middle = (free && response.middle_clicked() && !drawing.middle_claimed)
+            .then(|| click::position(ui, response, egui::PointerButton::Middle))
+            .flatten()
+            .map(|at| (at, Click::Remove));
+        let primary = (cursor
+            && caps.edits_drawings
+            && !modified
+            && !self.setup.press_spent
+            && !self.layer.is_over_drawing()
+            && response.clicked())
+        .then(|| click::position(ui, response, egui::PointerButton::Primary))
+        .flatten()
+        .map(|at| (at, Click::Select));
+        self.indicator_click = middle.or(primary);
     }
 
     /// What the overlays asked for while painting.
@@ -699,7 +731,8 @@ impl ChartCard {
             scale_pick: None,
             session: None,
             overlay_action: None,
-            indicator_removal: None,
+            indicator_clicked: None,
+            raised: None,
             on_overlay_card: false,
             events: Default::default(),
             markers_enabled,
@@ -732,13 +765,15 @@ impl ChartCard {
             scale_pick,
             session,
             overlay_action,
-            indicator_removal,
+            indicator_clicked,
+            raised,
             on_overlay_card,
             events,
             legend,
             ..
         } = overlays;
-        pointer.overlay_action = overlay_action.or(indicator_removal);
+        self.raised = raised;
+        pointer.overlay_action = overlay_action.or(indicator_clicked);
         pointer.on_overlay_card = on_overlay_card;
         self.apply_legend(ui.ctx(), legend, &mut pointer);
         self.layer = layer;
