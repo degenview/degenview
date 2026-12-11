@@ -147,7 +147,7 @@ fn paint_galley_at(
 /// at the pivot so a level label stays as sharp as any other text.
 fn paint_turned(
     painter: &Painter,
-    galley: std::sync::Arc<egui::Galley>,
+    galley: std::sync::Arc<eframe::egui::Galley>,
     center: Pos2,
     angle: f32,
     color: Color32,
@@ -160,7 +160,12 @@ fn paint_turned(
     } else {
         center
     };
-    let shape = TextShape::new(center - size / 2.0, galley, color)
+    // Use galley.rect.center() instead of size/2.0 because the galley's rect.min may not be at
+    // (0,0) when the layout job uses horizontal alignment (e.g. right-aligned text for
+    // HorizontalAlign::Right). TextShape::new places galley.rect.min at the given position, and
+    // with Align2::CENTER_CENTER the rotation anchor is at galley.rect.center(). We want that
+    // anchor at `center`, so the position must be `center - galley.rect.center()`.
+    let shape = TextShape::new(center - galley.rect.center().to_vec2(), galley, color)
         .with_angle_and_anchor(angle, Align2::CENTER_CENTER);
     painter.add(shape);
     TextBox {

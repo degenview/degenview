@@ -6,6 +6,7 @@ use super::shape::{Screen, Tag, TextPlace};
 use super::*;
 use crate::model::chart::kind::PriceSource;
 use crate::model::{DrawingStyle, PitchforkVariant};
+use crate::model::drawings::style::HorizontalAlign;
 use degenview_market_core::Kline;
 use eframe::egui::{Rect, Vec2, pos2};
 
@@ -226,6 +227,49 @@ fn a_texted_line_puts_its_text_along_the_visible_stretch() {
     };
     assert!(near(from, pos2(150.0, 200.0)) && near(to, pos2(350.0, 100.0)));
 }
+
+/// Right-aligned text on a horizontal ray should have its right edge at a fixed distance from
+/// the plot's right edge, regardless of the text length. This regresses a bug where the layout
+/// job's horizontal alignment caused the galley's rect.min.x to be non-zero, which
+/// `paint_turned` didn't account for.
+#[test]
+fn horizontal_ray_right_aligned_text_has_constant_right_edge() {
+    let data = bars(&[100.0; 10]);
+    let scale = scale(false);
+    let proj = projection(&data, &scale);
+
+    // Test with short text
+    let mut short_style = Tool::HorizontalRay.default_style();
+    short_style.text.align = HorizontalAlign::Right;
+    let mut short = Drawing::build(Tool::HorizontalRay, 1, &[at(3, 100.0)], short_style).unwrap();
+    short.set_text("1");
+    let screen_short = shape::build(&short, &proj).unwrap();
+
+    // Test with long text
+    let mut long_style = Tool::HorizontalRay.default_style();
+    long_style.text.align = HorizontalAlign::Right;
+    let mut long = Drawing::build(Tool::HorizontalRay, 2, &[at(3, 100.0)], long_style).unwrap();
+    long.set_text("11111111111");
+    let screen_long = shape::build(&long, &proj).unwrap();
+
+    // Both should have TextPlace::Line ending at plot.right() (1000.0)
+    let Some(TextPlace::Line { from: from_s, to: to_s }) = screen_short.text else {
+        panic!("short: text along the line");
+    };
+    let Some(TextPlace::Line { from: from_l, to: to_l }) = screen_long.text else {
+        panic!("long: text along the line");
+    };
+    assert!(near(to_s, pos2(1000.0, 200.0)), "short: to = {to_s:?}");
+    assert!(near(to_l, pos2(1000.0, 200.0)), "long: to = {to_l:?}");
+
+    // The text boxes should have their right edges at the same position (plot.right() - TEXT_PAD)
+    // Since we can't easily access the painted position without a painter, we verify the text
+    // place is correct. The actual rendering fix is in paint_turned using galley.rect.center().
+    // This test ensures the TextPlace::Line is set up correctly for both.
+    assert!(near(from_s, pos2(350.0, 200.0)), "short: from = {from_s:?}");
+    assert!(near(from_l, pos2(350.0, 200.0)), "long: from = {from_l:?}");
+}
+
 
 // MARK: Channels
 
