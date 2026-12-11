@@ -20,6 +20,37 @@ pub fn switch(ui: &mut Ui, on: &mut bool, label: &str) -> egui::Response {
     response
 }
 
+/// A setting with its name, and its switch at the right edge. A long name wraps and the row grows.
+pub fn switch_row(ui: &mut Ui, label: &str, on: &mut bool) -> egui::Response {
+    const HEIGHT: f32 = 34.0;
+    let width = ui.available_width();
+    let words = ui.allocate_ui_with_layout(
+        vec2(width - 32.0 - 16.0, HEIGHT),
+        egui::Layout::left_to_right(egui::Align::Center),
+        |ui| {
+            ui.set_min_height(HEIGHT);
+            ui.add(
+                egui::Label::new(super::text(
+                    label,
+                    size::BODY,
+                    super::REGULAR,
+                    theme::text_primary(),
+                ))
+                .wrap(),
+            );
+        },
+    );
+    let slot = Rect::from_center_size(
+        pos2(
+            words.response.rect.left() + width - 16.0,
+            words.response.rect.center().y,
+        ),
+        vec2(32.0, 18.0),
+    );
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(slot));
+    switch(&mut child, on, label)
+}
+
 /// A small segmented control that hugs its labels (`Picker` with `.segmented` style).
 pub fn segmented<T: Copy + PartialEq>(
     ui: &mut Ui,

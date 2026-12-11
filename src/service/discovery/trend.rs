@@ -48,7 +48,7 @@ struct Read {
 enum Span {
     /// Daily closes of this many calendar days.
     Days(u32),
-    /// The last day's 15-minute closes; a stock's last session.
+    /// The last day's opening price and 15-minute closes; a stock's last session.
     LastDay,
 }
 
@@ -112,7 +112,8 @@ impl TrendLoader {
         arrived: Arc<dyn Fn() + Send + Sync>,
     ) {
         let loader = self.clone();
-        service::work_queue::submit_for(instrument.source, move || {
+        let (source, symbol) = (instrument.source, instrument.symbol.clone());
+        service::work_queue::submit_for_market(source, &symbol, move || {
             if !wanted() {
                 loader.release(&instrument.key());
                 return;
@@ -228,12 +229,12 @@ impl TrendLoader {
                 volume: trend::day_volume(&bars),
             }),
             Span::LastDay => fetch(DAY_CANDLE, DAY_CANDLES).map(|bars| {
-                let closes = if MarketHours::for_market(instrument.source, &symbol)
-                    == MarketHours::UsStock
-                {
-                    trend::last_session_closes(&bars)
-                } else {
-                    trend::last_day_closes(&bars)
+                let closes = match MarketHours::for_market(instrument.source, &symbol) {
+                    MarketHours::UsStock | MarketHours::TorontoStock => {
+                        trend::last_session_line(&bars)
+                    }
+                    MarketHours::ExchangeDays => trend::last_utc_day_line(&bars),
+                    _ => trend::last_day_line(&bars),
                 };
                 Read {
                     closes,
@@ -375,5 +376,38 @@ mod tests {
             loader.snapshot().get(&market.key()),
             Some(&Trend::Unavailable)
         );
+    }
+
+    #[test]
+    fn a_session_that_has_just_opened_has_a_last_day() {
+        fn first_candle(
+            _: DataSource,
+            _: &str,
+            _: Timeframe,
+            _: u32,
+        ) -> Result<Vec<Kline>, ProviderError> {
+            Ok(vec![Kline {
+                open_time: 0,
+                close_time: 899_999,
+                open: 10.0,
+                high: 11.0,
+                low: 10.0,
+                close: 11.0,
+                volume: 1.0,
+            }])
+        }
+        let loader = TrendLoader::last_day(first_candle);
+        for source in [DataSource::Yahoo, DataSource::Binance] {
+            let market = InstrumentId::new(source, "AAPL");
+            let now = Instant::now();
+            loader.claim(std::slice::from_ref(&market), now);
+            let read = loader.read(&market);
+            loader.finish(&market.key(), read, now);
+            assert_eq!(
+                loader.get(&market.key()),
+                Some(Trend::Ready(vec![10.0, 11.0])),
+                "{source:?}"
+            );
+        }
     }
 }

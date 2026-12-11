@@ -13,6 +13,7 @@ mod erase_tests;
 mod image_tests;
 mod inert_tests;
 mod measure_tests;
+mod middle_click_tests;
 mod note_tests;
 mod table_tests;
 
@@ -168,6 +169,7 @@ fn completing_a_drag_paints_the_committed_position_in_the_release_frame() {
             pos2(360.0, 240.0),
             anchor(0, 0.0),
             &proj,
+            false,
         );
         let stored = vec![original.clone()];
         let mut frame = DrawingFrame::new(&stored, Tool::Cursor, None, 8);
@@ -214,9 +216,139 @@ fn dragging_a_body_uses_the_pointer_position_on_release() {
         Event::PointerMoved(to),
         rig.button(to, false, PointerButton::Primary),
     ]);
-    let expected = edit::edited(&original, Part::Body, from, to, anchor(0, 0.0), &rig.proj());
+    let expected = edit::edited(
+        &original,
+        Part::Body,
+        from,
+        to,
+        anchor(0, 0.0),
+        &rig.proj(),
+        false,
+    );
     assert_eq!(rig.drawings[0], expected);
     assert_eq!(rig.undo_steps, 1);
+}
+
+/// Shift through the real pointer events, as measured on TradingView (2026-12-09): the second
+/// point of a line or a channel goes level and a channel's third is free, while a pitchfork is
+/// placed as it is without Shift.
+#[test]
+fn shift_places_lines_and_channels_level_and_leaves_pitchforks_alone() {
+    let clicks = [pos2(250.0, 200.0), pos2(550.0, 215.0), pos2(400.0, 300.0)];
+    let place = |tool: Tool, shift: [bool; 3]| {
+        let mut rig = Rig::with_tool(tool);
+        for (point, shift) in clicks.iter().zip(shift) {
+            rig.modifiers = if shift {
+                Modifiers::SHIFT
+            } else {
+                Modifiers::NONE
+            };
+            rig.click(*point);
+        }
+        rig.last().anchors().to_vec()
+    };
+    for tool in [
+        Tool::TrendLine,
+        Tool::ParallelChannel,
+        Tool::FlatChannel,
+        Tool::DisjointChannel,
+    ] {
+        let held = place(tool, [false, true, false]);
+        assert_eq!(held[1].price, held[0].price, "{tool:?} level under Shift");
+        let free = place(tool, [false, false, false]);
+        assert_ne!(
+            free[1].price, free[0].price,
+            "{tool:?} is not level without"
+        );
+    }
+    // The width point is the same with or without Shift once the baseline is.
+    let with = place(Tool::ParallelChannel, [false, true, true]);
+    let without = place(Tool::ParallelChannel, [false, true, false]);
+    assert_eq!(with[2], without[2], "a channel's third point is free");
+    for tool in [
+        Tool::Pitchfork,
+        Tool::SchiffPitchfork,
+        Tool::ModifiedSchiffPitchfork,
+        Tool::InsidePitchfork,
+    ] {
+        assert_eq!(
+            place(tool, [false, true, true]),
+            place(tool, [false, false, false]),
+            "{tool:?} is placed as it is under Shift"
+        );
+    }
+}
+
+/// Dragging an end of a placed line under Shift takes it level, and the body moves along the axis
+/// of the pointer's travel, taken again with every move.
+#[test]
+fn shift_drags_a_line_end_level_and_its_body_along_one_axis() {
+    let placed = || {
+        let mut rig = Rig::with_tool(Tool::TrendLine);
+        rig.click(pos2(250.0, 200.0));
+        rig.click(pos2(550.0, 260.0));
+        rig.tool = Tool::Cursor;
+        rig.selected = vec![rig.last().id()];
+        rig.settle();
+        rig
+    };
+    // Shift is down from the press, as on TradingView, which holds a selected drawing's end or
+    // body this way.
+    let shift_drag = |rig: &mut Rig, path: &[Pos2]| {
+        rig.modifiers = Modifiers::SHIFT;
+        rig.drag_path(path);
+        rig.modifiers = Modifiers::NONE;
+    };
+    let mut rig = placed();
+    let before = rig.last().anchors().to_vec();
+    let end = rig.px(before[1]);
+    shift_drag(&mut rig, &[end, pos2(600.0, 265.0), pos2(650.0, 270.0)]);
+    let after = rig.last().anchors().to_vec();
+    assert_eq!(after[0], before[0]);
+    assert_eq!(after[1].price, before[0].price, "the end went level");
+    assert_eq!(rig.undo_steps, 2, "the placing, then one drag");
+
+    // A body drag that goes across, then swings down past the diagonal: down only.
+    let mut rig = placed();
+    let before = rig.last().anchors().to_vec();
+    let from = rig.body(rig.last().id());
+    shift_drag(
+        &mut rig,
+        &[
+            from,
+            from + vec2(40.0, 10.0),
+            from + vec2(70.0, 30.0),
+            from + vec2(80.0, 110.0),
+        ],
+    );
+    let after = rig.last().anchors().to_vec();
+    assert_eq!(after[0].time_ms, before[0].time_ms);
+    assert_eq!(after[1].time_ms, before[1].time_ms);
+    assert_ne!(after[0].price, before[0].price);
+    // A drawing outside the selection is not dragged by a Shift press: that is the selection's
+    // and the measurement's.
+    let mut rig = placed();
+    rig.selected.clear();
+    rig.settle();
+    let before = rig.last().anchors().to_vec();
+    let from = rig.body(rig.last().id());
+    rig.modifiers = Modifiers::SHIFT;
+    rig.move_to(from);
+    rig.press(from);
+    rig.move_to(from + vec2(40.0, 10.0));
+    rig.move_to(from + vec2(80.0, 110.0));
+    assert!(
+        rig.layer.is_measuring(),
+        "as on TradingView, the drag measures instead"
+    );
+    rig.release(from + vec2(80.0, 110.0));
+    rig.modifiers = Modifiers::NONE;
+    assert_eq!(rig.last().anchors(), before);
+    // The same drag without Shift moves it across too.
+    let mut rig = placed();
+    let from = rig.body(rig.last().id());
+    rig.drag_path(&[from, from + vec2(70.0, 30.0), from + vec2(80.0, 110.0)]);
+    assert_ne!(rig.last().anchors()[0].time_ms, before[0].time_ms);
 }
 
 #[test]
@@ -231,6 +363,7 @@ fn dragging_the_body_moves_every_anchor_and_keeps_the_id() {
         pos2(400.0, 200.0),
         anchor(0, 0.0),
         &proj,
+        false,
     );
     assert_eq!(moved.tool(), Some(Tool::TrendLine), "still a trend line");
     assert_eq!(moved.id(), 7);
@@ -238,6 +371,97 @@ fn dragging_the_body_moves_every_anchor_and_keeps_the_id() {
     assert_eq!(a.time_ms, 120_000);
     assert_eq!(b.time_ms, 240_000);
     assert!((a.price - 90.0).abs() < 1e-3 && (b.price - 110.0).abs() < 1e-3);
+}
+
+#[test]
+fn shift_holds_a_dragged_trend_line_end_level_with_the_other() {
+    let data = candles();
+    let scale = scale(false);
+    let proj = projection(&data, &scale);
+    let original = trend_line(1, false);
+    // The line runs from bar 1 at 90 to bar 3 at 110. Its end is dragged far right, 20 px off
+    // level with the start (y 300): Shift holds it level, on the bar under the pointer.
+    let now = pos2(650.0, 280.0);
+    let shift = true;
+    let held = edit::edited(
+        &original,
+        Part::Anchor(1),
+        pos2(350.0, 100.0),
+        now,
+        proj.anchor(now),
+        &proj,
+        shift,
+    );
+    assert_eq!(held.anchors()[0], original.anchors()[0]);
+    assert!((held.anchors()[1].price - 90.0).abs() < 1e-3, "{held:?}");
+    assert_eq!(held.anchors()[1].time_ms, 360_000);
+    let free = edit::edited(
+        &original,
+        Part::Anchor(1),
+        pos2(350.0, 100.0),
+        now,
+        proj.anchor(now),
+        &proj,
+        false,
+    );
+    assert!(free.anchors()[1].price > 90.0, "without Shift it is free");
+}
+
+#[test]
+fn shift_holds_a_dragged_body_to_the_axis_the_pointer_goes_further_along() {
+    let data = candles();
+    let scale = scale(false);
+    let proj = projection(&data, &scale);
+    let original = trend_line(1, false);
+    let press = pos2(300.0, 200.0);
+    let drag = |now: Pos2, shift| {
+        edit::edited(
+            &original,
+            Part::Body,
+            press,
+            now,
+            proj.anchor(now),
+            &proj,
+            shift,
+        )
+    };
+    // Mostly across: one bar over, the prices where they were.
+    let across = drag(pos2(400.0, 260.0), true);
+    assert_eq!(across.anchors()[0].time_ms, 120_000);
+    assert_eq!(across.anchors()[0].price, original.anchors()[0].price);
+    // Mostly down: the bars where they were, 60 px lower. TradingView takes the axis afresh with
+    // every move, so the same drag swinging past the diagonal changes axis.
+    let down = drag(pos2(330.0, 260.0), true);
+    assert_eq!(down.anchors()[0].time_ms, original.anchors()[0].time_ms);
+    assert!((down.anchors()[0].price - 84.0).abs() < 1e-3, "{down:?}");
+    // Without Shift it goes both ways.
+    let free = drag(pos2(400.0, 260.0), false);
+    assert_eq!(free.anchors()[0].time_ms, 120_000);
+    assert!((free.anchors()[0].price - 84.0).abs() < 1e-3, "{free:?}");
+}
+
+#[test]
+fn only_the_second_anchor_is_held_at_an_angle() {
+    let data = candles();
+    let scale = scale(false);
+    let proj = projection(&data, &scale);
+    let (a, b) = (anchor(0, 100.0), anchor(60_000, 100.0));
+    assert!(baseline(&[a], &proj).is_some());
+    // A channel's width or a pitchfork's third point is placed where the pointer is.
+    assert_eq!(baseline(&[a, b], &proj), None);
+    assert_eq!(baseline(&[], &proj), None);
+    assert!(snaps_angle(Tool::ParallelChannel));
+    // Measured on TradingView (2026-12-09): Shift holds the lines and the three channels, and
+    // neither a pitchfork of any kind nor a regression trend (whose angle is the bars').
+    for tool in [
+        Tool::Pitchfork,
+        Tool::SchiffPitchfork,
+        Tool::ModifiedSchiffPitchfork,
+        Tool::InsidePitchfork,
+        Tool::RegressionTrend,
+    ] {
+        assert!(!snaps_angle(tool), "{tool:?}");
+    }
 }
 
 #[test]
@@ -254,6 +478,7 @@ fn dragging_a_handle_moves_only_that_anchor() {
         pos2(550.0, 200.0),
         target,
         &proj,
+        false,
     );
     let (before, after) = (original.anchors(), moved.anchors());
     assert_eq!(after[0], before[0]);
@@ -574,6 +799,9 @@ impl Rig {
         output.textures_delta.clear();
         self.icon = output.platform_output.cursor_icon;
         self.next_id = frame.next_id;
+        if let Some(ids) = frame.remove_requested.take() {
+            self.remove_requested = Some(ids);
+        }
         if let Some(select) = frame.select.take() {
             self.selected = select;
         }
@@ -680,6 +908,14 @@ impl Rig {
         let down = self.button(at, true, PointerButton::Secondary);
         self.frame(vec![down]);
         let up = self.button(at, false, PointerButton::Secondary);
+        self.frame(vec![up]);
+    }
+
+    fn middle_click(&mut self, at: Pos2) {
+        self.move_to(at);
+        let down = self.button(at, true, PointerButton::Middle);
+        self.frame(vec![down]);
+        let up = self.button(at, false, PointerButton::Middle);
         self.frame(vec![up]);
     }
 
@@ -1023,7 +1259,8 @@ fn a_right_button_drag_never_starts_a_drawing() {
 
 #[test]
 fn keep_drawing_off_returns_to_the_crosshair_after_each_drawing() {
-    for tool in [Tool::Rectangle, Tool::Brush, Tool::ArrowMarkUp, Tool::Path] {
+    // Every tool, since this is what a tool does unless Keep drawing is turned on.
+    for tool in Tool::GROUPED {
         let mut rig = Rig::new();
         rig.keep_drawing = false;
         rig.place(tool);

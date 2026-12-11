@@ -21,8 +21,18 @@ pub struct Session {
 #[derive(Clone, Copy, Debug)]
 pub enum Frame<'a> {
     Text(&'a str),
-    /// A binary message: Protocol Buffers for MEXC.
+    /// A binary message: Protocol Buffers for MEXC, JSON for KuCoin.
     Binary(&'a [u8]),
+}
+
+impl<'a> Frame<'a> {
+    /// The message as text, for a feed of JSON however it is framed.
+    pub fn text(self) -> Option<&'a str> {
+        match self {
+            Self::Text(text) => Some(text),
+            Self::Binary(bytes) => std::str::from_utf8(bytes).ok(),
+        }
+    }
 }
 
 /// How a quiet socket is probed.

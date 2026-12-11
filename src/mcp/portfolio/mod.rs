@@ -57,6 +57,7 @@ pub fn currency(currency: PortfolioCurrency) -> &'static str {
         PortfolioCurrency::Gbp => "gbp",
         PortfolioCurrency::Jpy => "jpy",
         PortfolioCurrency::Chf => "chf",
+        PortfolioCurrency::Cad => "cad",
         PortfolioCurrency::Btc => "btc",
     }
 }

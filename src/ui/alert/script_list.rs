@@ -6,11 +6,13 @@ use super::center::{self, AlertCenterAction};
 use crate::i18n::{tr, tr_n};
 use crate::model::alert::pine::{PineAlertState, PineAlertSubscription, RearmBlock, ScriptFailure};
 use crate::model::chart::session_choice;
+use crate::service::keychain::api_keys;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::Tone;
 use crate::ui::{kit, theme};
 use degenview_market_core::DataSource;
 use degenview_market_core::market::session::SessionMode;
+use degenview_market_core::market::venue;
 use eframe::egui::{self, Id, Pos2, Rect, Sense, Vec2};
 
 /// One script alert as the list shows it.
@@ -79,12 +81,22 @@ impl ScriptAlertRow {
     ) -> Self {
         let (status, tone) = status_of(subscription, dataset, failure);
         let (plain, session) = session_choice::split(&subscription.symbol_key);
-        let (prefix, ticker) = plain.split_once(':').unwrap_or(("", plain));
+        // A key's venue is read as everywhere else; one nothing serves still shows its ticker.
+        let (source, ticker) = match venue::resolve(plain, api_keys::stock_source()) {
+            Some((source, ticker)) => (Some(source), ticker),
+            None => (
+                None,
+                plain
+                    .split_once(':')
+                    .map_or(plain, |(_, ticker)| ticker)
+                    .to_owned(),
+            ),
+        };
         Self {
             id: subscription.id,
             script_name: subscription.script_name.clone(),
-            symbol: ticker.to_owned(),
-            source: DataSource::from_watchlist_slug(prefix),
+            symbol: ticker,
+            source,
             timeframe: subscription.timeframe.clone(),
             session,
             note: subscription.note.clone(),

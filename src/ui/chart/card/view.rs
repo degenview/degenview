@@ -68,6 +68,8 @@ pub struct ViewGeometry {
     pub minimum: f64,
     pub maximum: f64,
     pub logarithmic: bool,
+    /// Whether prices grow downward: `minimum` is then at the top of the scale.
+    pub inverted: bool,
     pub plot: Rect,
     /// What the header covers of the plot's top: the price scale starts below it.
     pub top_inset: f32,
@@ -93,6 +95,7 @@ impl ViewGeometry {
             top: self.plot.top() + self.top_inset,
             height: (self.plot.height() - self.top_inset).max(1.0),
             logarithmic: self.logarithmic,
+            inverted: self.inverted,
             mode: PriceScaleMode::Regular,
             reference: None,
         }
@@ -177,6 +180,7 @@ impl View {
             minimum: self.scale.minimum,
             maximum: self.scale.maximum,
             logarithmic: self.scale.logarithmic,
+            inverted: self.scale.inverted,
             plot,
             top_inset: self.scale.top - plot.top(),
             total,
@@ -272,13 +276,33 @@ impl ChartCard {
         }
     }
 
-    /// Visible range and price scale for `framing`'s pan/zoom, if anything is shown.
+    /// Visible range and price scale for `framing`'s pan/zoom, if anything is shown, on the
+    /// card's own scale orientation.
     pub(super) fn view(
         &self,
         framing: Framing,
         candles: &[Kline],
-        (plot, top_inset): (Rect, f32),
+        plot: (Rect, f32),
         mode: PriceScaleMode,
+        chart_type: ChartType,
+    ) -> Option<View> {
+        self.view_with(
+            framing,
+            candles,
+            plot,
+            (mode, self.scale_inverted),
+            chart_type,
+        )
+    }
+
+    /// [`Self::view`] with the scale's orientation given: a picture of the chart reads the
+    /// chart's, which may not be the one this card was last told.
+    pub(super) fn view_with(
+        &self,
+        framing: Framing,
+        candles: &[Kline],
+        (plot, top_inset): (Rect, f32),
+        (mode, inverted): (PriceScaleMode, bool),
         chart_type: ChartType,
     ) -> Option<View> {
         let widths = self.weigh(candles, chart_type);
@@ -328,20 +352,38 @@ impl ChartCard {
         let logarithmic = mode.is_logarithmic() && chart::price_scale::can_draw_logarithmic(low);
         let height = (plot.height() - top_inset).max(1.0);
         let slot_width = self.slot_width(framing, plot);
-        let room = marker_room(framing.extent.markers.iter().copied(), slot_width).max(label_room(
-            framing.extent.labels.iter().copied(),
-            slot_width,
-        ));
-        let (minimum, maximum) = chart::canvas::price_range(
-            low,
-            high,
-            self.appearance.canvas.margins,
-            (
-                f64::from(room.above / height),
-                f64::from(room.below / height),
-            ),
-            logarithmic,
+        // `price_range` reads its margins and room in prices: above is the high side. The
+        // margins and a label's style are of the screen, so an inverted scale, with the high
+        // prices at the bottom, swaps them. A marker hangs off its bar toward higher or lower
+        // prices, which is already a price.
+        let screen = |above: f32, below: f32| {
+            let (above, below) = (f64::from(above / height), f64::from(below / height));
+            if inverted {
+                (below, above)
+            } else {
+                (above, below)
+            }
+        };
+        let markers = marker_room(framing.extent.markers.iter().copied(), slot_width);
+        let labels = label_room(framing.extent.labels.iter().copied(), slot_width);
+        let labels = screen(labels.above, labels.below);
+        let room = (
+            f64::from(markers.above / height).max(labels.0),
+            f64::from(markers.below / height).max(labels.1),
         );
+        let margins = {
+            let margins = self.appearance.canvas.margins;
+            if inverted {
+                chart::canvas::ChartMargins {
+                    top: margins.bottom,
+                    bottom: margins.top,
+                    ..margins
+                }
+            } else {
+                margins
+            }
+        };
+        let (minimum, maximum) = chart::canvas::price_range(low, high, margins, room, logarithmic);
         let PriceRange { minimum, maximum } = framing
             .viewport
             .vertical
@@ -356,6 +398,7 @@ impl ChartCard {
                 top: plot.top() + top_inset,
                 height,
                 logarithmic,
+                inverted,
                 mode,
                 // Percent and Indexed measure from the first bar shown, so a pan moves the
                 // reference and the axis follows; the map itself does not change.

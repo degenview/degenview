@@ -96,7 +96,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
 
@@ -142,7 +142,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
 
@@ -181,7 +181,7 @@ jobs:
       - name: Check changelog fragments
         run: tools/changelog.sh check
 
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
           components: clippy, rustfmt
@@ -205,6 +205,15 @@ jobs:
 
       - name: Clippy
         run: cargo clippy --locked --workspace --all-targets --features alloc-count,dev-unsealed-mcp,dev-mock-broker -- -D warnings
+
+      # Clippy above builds with debug assertions, tests and dev dependencies, which hide code and
+      # dependencies that only those use. This is the build a user gets, so warnings fail it too
+      # (`build.warnings` covers Cargo's own lints, such as an unused dependency). `smoke-windows`
+      # does the same for Windows.
+      - name: Check the release build has no warnings
+        env:
+          CARGO_BUILD_WARNINGS: deny
+        run: cargo check --locked --release
 
   # The Windows self-updater (`service::update::install::portable_binary`) only runs there, and the full
   # suite has never been run on Windows, so this job runs the update tests and no more. It also
@@ -230,7 +239,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
 
@@ -278,7 +287,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
 
@@ -287,8 +296,11 @@ jobs:
           key: ${{ matrix.key }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
+      # Warnings fail it: see `lint`.
       - name: Build the release executable
         shell: bash
+        env:
+          CARGO_BUILD_WARNINGS: deny
         run: cargo build --release --locked
 
       - name: Launch it and wait for a window

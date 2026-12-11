@@ -15,6 +15,7 @@
 //!
 //! A bucket closes 1 ms before the next opens.
 //!
+//! A European listing without modeled exchange hours keeps weekdays on UTC ([`Grid::WeekdayUtc`]).
 //! A US stock's intraday buckets are cut on its session instead ([`Grid::UsEquities`]: anchored at
 //! 09:30 New York, restarted by every session, cut at the close, nothing outside it). A source
 //! says which grid its markets use (`DataSource::grid`) and plans with it ([`FoldPlan`]).
