@@ -13,7 +13,7 @@ use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::theme;
 use crate::ui::watchlist::{rows, style};
-use degenview_market_core::market::quote::{ExtendedQuote, ExtendedSession};
+use degenview_market_core::market::quote::ExtendedQuote;
 use degenview_market_core::market::trend::DayVolume;
 use eframe::egui::{self, Color32, Id, Pos2, Rect, Sense, Vec2};
 
