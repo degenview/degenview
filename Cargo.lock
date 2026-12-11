@@ -1799,9 +1799,9 @@ checksum = "b97b65636e5b9ef369943878ac74335ba1c55c1cb6adbf1e2c293c624248d693"
 
 [[package]]
 name = "ferrocat-po"
-version = "3.6.0"
+version = "4.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a9f385c5bcf9eb8deecd2b74f777b6daea7cb575be106ce89c5398c0b113631b"
+checksum = "a2e5d356b4e39664d013a8104dc9d102c317127ae99f5286f2f7ec5d00e1a4b1"
 dependencies = [
  "memchr",
  "rustc-hash 2.1.3",
