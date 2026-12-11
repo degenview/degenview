@@ -7,7 +7,6 @@ use super::{PromptKind, WatchlistAction, WatchlistSidebarInput, WatchlistSidebar
 use crate::i18n::{tr, tr_c};
 use crate::model::watchlist::{
     EntryId, Watchlist, WatchlistColumn, WatchlistFlag, WatchlistInstrument, WatchlistSortKey,
-    WatchlistSymbolDisplay,
 };
 use crate::ui::icons::Icon;
 use crate::ui::kit;
@@ -68,7 +67,6 @@ pub(super) fn submenu_width_now(ui: &egui::Ui) -> f32 {
     ];
     labels.extend(WatchlistColumn::ALL.map(WatchlistColumn::accessibility_title));
     labels.extend(WatchlistSortKey::ALL.map(WatchlistSortKey::title));
-    labels.extend(WatchlistSymbolDisplay::ALL.map(WatchlistSymbolDisplay::title));
     labels.extend(WatchlistFlag::ALL.map(WatchlistFlag::title));
     fitted(ui, &labels, SUBMENU_WIDTH)
 }

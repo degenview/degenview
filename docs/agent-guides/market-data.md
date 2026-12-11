@@ -1098,9 +1098,11 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   asked only for the rows the sidebar draws (`WatchlistSidebarState::trend_demand`), none when the
   chart is off. The panel's minimum width (`style::minimum_panel_width`) makes room for it.
 - Rows lead with the company or asset name by default, or only the ticker symbol
-  (`WatchlistDisplaySettings::symbol_display`, per list, stored as `shows_ticker_only` when set so
-  older builds skip it; Symbol Display ▸ Company Name / Ticker Symbol). Prediction markets, option
-  contracts and portfolio cards keep their regular titles.
+  (`WatchlistDisplaySettings::symbol_display`, per list, persisted in the `watchlist.symbolDisplay`
+  setting synced under Watchlists so older builds never strip it; Symbol Display ▸ Company Name /
+  Ticker Symbol). Tickers come from each venue's display grammar (with `coin_index` for CoinGecko
+  ids imported or starred without a ticker); prediction markets, option contracts and portfolio
+  cards keep their regular titles.
 
 ## Paper-trading quotes
 

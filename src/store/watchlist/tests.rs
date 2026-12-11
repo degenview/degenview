@@ -410,6 +410,65 @@ fn a_change_that_changes_nothing_writes_nothing() {
 }
 
 #[test]
+fn symbol_display_persists_independently_of_watchlist_rows() {
+    use crate::model::watchlist::WatchlistSymbolDisplay;
+    let (mut store, favorites, shared) = seeded();
+    assert_eq!(
+        store.lists()[0].display.symbol_display,
+        WatchlistSymbolDisplay::CompanyName
+    );
+    assert_eq!(
+        store.set_symbol_display(favorites, WatchlistSymbolDisplay::Ticker),
+        Ok(true)
+    );
+    assert_eq!(
+        store.lists()[0].display.symbol_display,
+        WatchlistSymbolDisplay::Ticker
+    );
+
+    // Reopening from the same database does not rewrite the watchlist table and keeps the choice.
+    let reopened = WatchlistStore::new(std::sync::Arc::clone(&shared));
+    assert_eq!(
+        reopened.lists()[0].display.symbol_display,
+        WatchlistSymbolDisplay::Ticker
+    );
+
+    // Duplicating carries the choice; deleting cleans up the setting entry.
+    let copy_id = store.duplicate_list(favorites, "Copy").unwrap();
+    let copy = store.lists().iter().find(|l| l.id == copy_id).unwrap();
+    assert_eq!(copy.display.symbol_display, WatchlistSymbolDisplay::Ticker);
+    assert_eq!(store.delete_list(copy_id), Ok(true));
+    let saved: std::collections::HashMap<String, WatchlistSymbolDisplay> = shared
+        .lock()
+        .unwrap()
+        .setting_strict("watchlist.symbolDisplay")
+        .unwrap()
+        .unwrap_or_default();
+    assert!(!saved.contains_key(&copy_id.to_string()));
+    assert_eq!(
+        saved.get(&favorites.to_string()),
+        Some(&WatchlistSymbolDisplay::Ticker)
+    );
+}
+
+#[test]
+fn startup_does_not_rewrite_clean_watchlists() {
+    let (_store, _favorites, shared) = seeded();
+    shared
+        .lock()
+        .unwrap()
+        .connection
+        .execute_batch(
+            "CREATE TRIGGER no_startup_writes BEFORE DELETE ON watchlist
+             BEGIN SELECT RAISE(ABORT, 'written on startup'); END;",
+        )
+        .unwrap();
+    let reopened = WatchlistStore::new(std::sync::Arc::clone(&shared));
+    assert!(!reopened.load_failed());
+    assert_eq!(reopened.last_error(), None);
+}
+
+#[test]
 fn names_are_cleaned_and_bounded() {
     let (mut store, favorites, _) = seeded();
     let long = "x".repeat(crate::model::watchlist::MAX_NAME_CHARS);

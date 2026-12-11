@@ -402,10 +402,13 @@ fn options_menu(
             },
         );
 
+        let symbol_display_rows: [(&str, Option<&str>); 2] =
+            WatchlistSymbolDisplay::ALL.map(|display| (display.title(), None));
+        let symbol_display_width = kit::menu_width_for_rows(ui, &symbol_display_rows, 0.0);
         kit::menu_submenu(
             ui,
             row(Icon::TextFormat, tr!("Symbol Display")),
-            submenu,
+            symbol_display_width,
             |ui| {
                 let current = list.display.symbol_display;
                 for display in WatchlistSymbolDisplay::ALL {

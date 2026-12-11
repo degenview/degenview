@@ -366,10 +366,6 @@ struct StoredDisplay {
     /// Ascending or not, while the list is sorted by extended hours; `sort` is then Manual.
     #[serde(skip_serializing_if = "Option::is_none")]
     extended_hours_ascending: Option<bool>,
-    /// Show only the ticker symbol instead of the company name. Omitted when false so older builds
-    /// and default lists keep the same shape.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    shows_ticker_only: bool,
 }
 
 impl Default for StoredDisplay {
@@ -395,7 +391,6 @@ impl From<WatchlistDisplaySettings> for StoredDisplay {
             extended_hours_ascending: by_extended.then_some(display.sort.ascending),
             shows_description: display.shows_description,
             shows_chart: display.shows_chart,
-            shows_ticker_only: display.symbol_display == WatchlistSymbolDisplay::Ticker,
         }
     }
 }
@@ -415,11 +410,9 @@ impl From<StoredDisplay> for WatchlistDisplaySettings {
             sort,
             shows_description: stored.shows_description,
             shows_chart: stored.shows_chart,
-            symbol_display: if stored.shows_ticker_only {
-                WatchlistSymbolDisplay::Ticker
-            } else {
-                WatchlistSymbolDisplay::CompanyName
-            },
+            // Persisted separately in the `watchlist.symbolDisplay` setting so older builds never
+            // strip it when re-saving a watchlist.
+            symbol_display: WatchlistSymbolDisplay::default(),
         };
         if stored.shows_extended_hours {
             display.set_column(WatchlistColumn::ExtendedHours, true);
@@ -562,6 +555,10 @@ impl WatchlistInstrument {
                         .join(" ");
                     (name, symbol.to_uppercase(), None)
                 }
+                DataSource::Hyperliquid => match symbol.split_once(" — ") {
+                    Some((ticker, alias)) => (alias.to_owned(), ticker.to_owned(), None),
+                    None => (symbol.to_owned(), symbol.to_owned(), None),
+                },
                 _ => (symbol.to_owned(), symbol.to_uppercase(), None),
             }
         };
@@ -1797,14 +1794,27 @@ mod tests {
     }
 
     #[test]
-    fn symbol_display_defaults_to_company_name_and_round_trips_ticker() {
+    fn symbol_display_defaults_to_company_name_and_stays_out_of_watchlist_json() {
         let mut display = WatchlistDisplaySettings::default();
         assert_eq!(display.symbol_display, WatchlistSymbolDisplay::CompanyName);
         display.symbol_display = WatchlistSymbolDisplay::Ticker;
         let stored = serde_json::to_value(&display).unwrap();
-        assert_eq!(stored["shows_ticker_only"], true);
-        let read: WatchlistDisplaySettings = serde_json::from_value(stored).unwrap();
-        assert_eq!(read, display);
+        assert!(stored.get("shows_ticker_only").is_none());
+        assert!(stored.get("symbol_display").is_none());
+    }
+
+    #[test]
+    fn hyperliquid_search_hit_splits_ticker_and_alias_preserving_case() {
+        let spx = WatchlistInstrument::from_market(
+            DataSource::Hyperliquid,
+            "xyz:SP500 — S&P 500 (SPX)",
+            "xyz:SP500",
+        );
+        assert_eq!(spx.name, "S&P 500 (SPX)");
+        assert_eq!(spx.label, "xyz:SP500");
+        let pepe = WatchlistInstrument::from_market(DataSource::Hyperliquid, "kPEPE", "kPEPE");
+        assert_eq!(pepe.name, "kPEPE");
+        assert_eq!(pepe.label, "kPEPE");
     }
 
     #[test]
