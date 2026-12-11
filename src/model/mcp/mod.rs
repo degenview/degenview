@@ -4,6 +4,7 @@
 pub mod activity;
 pub mod operation;
 
+use crate::i18n::tr;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::BTreeSet;
 use std::net::{IpAddr, Ipv4Addr};
@@ -194,7 +195,7 @@ impl Permission {
             Self::PineStylesRead => "Read script style options",
             Self::PineReportsRead => "Read strategy reports",
             Self::PineAlertsRead => "Read script alerts",
-            Self::MarketsRead => "Search markets and read quotes",
+            Self::MarketsRead => "Search markets, read quotes and company data",
             Self::WatchlistsRead => "Read watchlists",
             Self::WatchlistsWrite => "Create and edit watchlists",
             Self::WatchlistsDelete => "Delete watchlists",
@@ -207,6 +208,26 @@ impl Permission {
             Self::DataSourcesSymbolsWrite => "Add and remove your own symbols",
             Self::DataSourcesIngest => "Add values to your own symbols",
             Self::DataSourcesSync => "Make a data source read again",
+        }
+    }
+
+    /// [`Self::title`] in the language in use, for the Settings sheet. The English title is what a
+    /// client reads in a tool's description and in an error; the permissions not yet moved over to
+    /// `tr!` show it here too.
+    pub fn local_title(self) -> &'static str {
+        match self {
+            Self::MarketsRead => tr!("Search markets, read quotes and company data"),
+            _ => self.title(),
+        }
+    }
+
+    /// [`Self::detail`] in the language in use, as [`Self::local_title`].
+    pub fn local_detail(self) -> &'static str {
+        match self {
+            Self::MarketsRead => tr!(
+                "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
+            ),
+            _ => self.detail(),
         }
     }
 
@@ -256,7 +277,7 @@ impl Permission {
             Self::PineReportsRead => "Read strategy backtest reports.",
             Self::PineAlertsRead => "List script alert subscriptions.",
             Self::MarketsRead => {
-                "Search the data providers for symbols, and read the last price, 24-hour change and volume of a market."
+                "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
             }
             Self::WatchlistsRead => "List watchlists and the markets in them.",
             Self::WatchlistsWrite => "Create watchlists, rename them, and add or remove markets.",
@@ -886,6 +907,14 @@ pub struct McpClient {
     pub allowed_cidrs: Vec<Cidr>,
 }
 
+/// The places a permission is not allowed (see [`McpClient::missing_in`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Missing {
+    pub client: bool,
+    pub maximum: bool,
+    pub remote_ceiling: bool,
+}
+
 impl McpClient {
     /// The client's access right now: its grants capped by the global permissions, and for a
     /// client with remote access by the remote ceiling too. The ceiling follows the credential,
@@ -900,6 +929,23 @@ impl McpClient {
             capped.intersect(remote_ceiling)
         } else {
             capped
+        }
+    }
+
+    /// Where `permission` is missing when `effective` does not contain it: the client's own grant,
+    /// the global "Maximum permissions", the remote ceiling (only a client with remote access is
+    /// held to it). More than one place can lack it; each is a separate step for the user, and
+    /// turning on only the client's grant under a cap that forbids it changes nothing.
+    pub fn missing_in(
+        &self,
+        permission: Permission,
+        global: &PermissionSet,
+        remote_ceiling: &PermissionSet,
+    ) -> Missing {
+        Missing {
+            client: !self.permissions.contains(permission),
+            maximum: !global.contains(permission),
+            remote_ceiling: self.remote_allowed && !remote_ceiling.contains(permission),
         }
     }
 
@@ -1172,6 +1218,60 @@ mod tests {
             last_used_ms: None,
             remote_allowed: remote,
             allowed_cidrs: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_missing_permission_is_traced_to_every_place_that_lacks_it() {
+        let create = Permission::ChartsCreate;
+        let read_only = PermissionSet::of([Permission::ChartsRead]);
+        let everything = PermissionSet::everything();
+        let both = [Permission::ChartsRead, create];
+        let missing = |client: &McpClient, global: &PermissionSet, ceiling: &PermissionSet| {
+            client.missing_in(create, global, ceiling)
+        };
+        let only = |client, maximum, remote_ceiling| Missing {
+            client,
+            maximum,
+            remote_ceiling,
+        };
+
+        // The client's own grant is what is missing.
+        let local = remote_client(false, &[Permission::ChartsRead]);
+        assert_eq!(
+            missing(&local, &everything, &everything),
+            only(true, false, false)
+        );
+        // It has the grant but the cap forbids it: turning on the client again changes nothing.
+        let local = remote_client(false, &both);
+        assert_eq!(
+            missing(&local, &read_only, &everything),
+            only(false, true, false)
+        );
+        // Both lack it: two steps.
+        let local = remote_client(false, &[Permission::ChartsRead]);
+        assert_eq!(
+            missing(&local, &read_only, &everything),
+            only(true, true, false)
+        );
+        // The remote ceiling counts only for a client with remote access.
+        let remote = remote_client(true, &both);
+        assert_eq!(
+            missing(&remote, &everything, &read_only),
+            only(false, false, true)
+        );
+        let local = remote_client(false, &both);
+        assert_eq!(missing(&local, &everything, &read_only), Missing::default());
+        // `effective` agrees: it holds the permission exactly when nothing is missing.
+        for (client, global, ceiling) in [
+            (remote_client(true, &both), &everything, &read_only),
+            (remote_client(false, &both), &read_only, &everything),
+            (remote_client(false, &both), &everything, &everything),
+        ] {
+            assert_eq!(
+                client.effective(global, ceiling).contains(create),
+                missing(&client, global, ceiling) == Missing::default()
+            );
         }
     }
 

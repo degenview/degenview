@@ -300,7 +300,7 @@ a script, on a chart and in an alert.
   is a restatement: the alert takes it as where the series is now and fires nothing. Two different
   values stamped with one millisecond read as a correction too.
 - **Any level.** Levels, percentages and dragged lines may be zero or negative
-  (`DataSource::has_signed_values`). A percentage is of the value's size, so "rises" from −50 goes
+  (`DataSource::takes_alert_levels_below_zero`). A percentage is of the value's size, so "rises" from −50 goes
   towards zero.
 - **Scripts.** A script alert starts over without notifying when its chart's candles, or a series
   it requests, were rewritten. Script alerts run only while the app is open.

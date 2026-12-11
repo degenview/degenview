@@ -69,8 +69,9 @@ impl Figure {
     }
 }
 
-/// The figures card, the equity card under it, and the simulation of the trades.
-pub(super) fn strategy(ui: &mut Ui, report: &StrategyReport) {
+/// The figures card, the equity card under it, and the simulation of the trades. `covered` says
+/// which bars the strategy ran over.
+pub(super) fn strategy(ui: &mut Ui, report: &StrategyReport, covered: Option<&str>) {
     if let Some(notice) = report::synthetic_fill_notice(report.chart) {
         chrome::banner(ui, &notice);
     }
@@ -91,6 +92,9 @@ pub(super) fn strategy(ui: &mut Ui, report: &StrategyReport) {
             Emphasis::Quiet,
         );
     });
+    if let Some(covered) = covered {
+        chrome::footnote(ui, covered);
+    }
     if report.equity.len() > 1 {
         ui.add_space(SECTION);
         chrome::caption(ui, tr!("Equity"));

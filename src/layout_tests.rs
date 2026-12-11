@@ -889,6 +889,8 @@ const VIEWS_MAY_NAME_OF_THE_MARKET: &[&[&str]] = &[
     &["degenview_market", "error", "ProviderError"],
     &["degenview_market", "venue", "candles", "CandleRequest"],
     &["degenview_market", "venue", "candles", "Span"],
+    &["degenview_market", "venue", "options", "OptionChain"],
+    &["degenview_market", "venue", "options", "OptionQuote"],
     &["degenview_market", "venue", "search", "EventInfo"],
     &["degenview_market", "venue", "search", "EventStats"],
     &["degenview_market", "venue", "search", "NAME_SEPARATOR"],
@@ -1448,6 +1450,80 @@ fn venues_are_built_only_by_the_wiring_and_tests() {
          `service::wiring::venues()`:\n{}",
         offenders.join("\n")
     );
+}
+
+/// What opens a connection, looks a name up or builds an HTTP client. Only `service/net` may:
+/// it is where the proxy and the DNS setting are applied (docs/network-proxy.md), so a request
+/// made anywhere else would go past both.
+const CONNECTORS: &[&[&str]] = &[
+    &["ureq", "Agent", "config_builder"],
+    &["ureq", "Agent", "new_with_config"],
+    &["ureq", "Agent", "new_with_defaults"],
+    &["ureq", "Agent", "with_parts"],
+    &["ureq", "config", "Config"],
+    &["ureq", "agent"],
+    &["ureq", "delete"],
+    &["ureq", "get"],
+    &["ureq", "head"],
+    &["ureq", "patch"],
+    &["ureq", "post"],
+    &["ureq", "put"],
+    &["std", "net", "TcpStream", "connect"],
+    &["std", "net", "TcpStream", "connect_timeout"],
+    &["std", "net", "ToSocketAddrs"],
+    &["tungstenite", "client_tls"],
+    &["tungstenite", "connect"],
+];
+
+/// The connector `source` names, if it names one.
+fn connector_named(source: &str, module: &[String]) -> Option<String> {
+    let named = survey(source, module).named;
+    CONNECTORS
+        .iter()
+        .find(|connector| named.iter().any(|path| reaches(path, connector)))
+        .map(|connector| connector.join("::"))
+}
+
+#[test]
+fn only_the_network_layer_opens_connections() {
+    let mut offenders = Vec::new();
+    for module in EVERY_MODULE {
+        for (file, text) in module_sources(module) {
+            if file.starts_with("service/net/") {
+                continue;
+            }
+            if let Some(connector) = connector_named(&text, &module_of(&file)) {
+                offenders.push(format!("{file} names `{connector}`"));
+            }
+        }
+    }
+    assert!(
+        offenders.is_empty(),
+        "build the agent with `service::net::agent` (`for_url` or `FollowingAgent`), so the proxy \
+         and DNS settings apply:\n{}",
+        offenders.join("\n")
+    );
+}
+
+#[test]
+fn a_connector_is_found_however_it_is_written() {
+    let found = |source: &str| connector_named(source, &module_of("service/fx/mod.rs")).is_some();
+    assert!(found("fn f() { ureq::get(\"https://example.com\"); }"));
+    assert!(found(
+        "use ureq::Agent;\nfn f() { Agent::new_with_defaults(); }"
+    ));
+    assert!(found(
+        "use ureq::Agent as Client;\nfn f() { Client::config_builder(); }"
+    ));
+    assert!(found("use std::net::ToSocketAddrs;"));
+    assert!(found(
+        "use std::net::TcpStream;\nfn f() { TcpStream::connect(\"a:1\"); }"
+    ));
+    assert!(!found("use ureq::Agent;\nstruct S { agent: Agent }"));
+    assert!(!found("fn f(e: ureq::Error) {}"));
+    assert!(!found(
+        "#[cfg(test)]\nmod tests { fn f() { ureq::get(\"x\"); } }"
+    ));
 }
 
 /// Modules that never draw: they hand views data and take actions back, so no egui surface (a

@@ -220,7 +220,7 @@ fn the_report_figures_are_named_for_a_screen_reader() {
             time: Some(f64::from(frame) * 0.1),
             ..Default::default()
         };
-        nodes.absorb(ctx.run_ui(raw, |ui| drawer::report(ui, Some(&visual))));
+        nodes.absorb(ctx.run_ui(raw, |ui| drawer::report(ui, Some(&visual), None)));
     }
     for label in &wanted {
         assert!(nodes.find(label).is_some(), "no node named {label:?}");
@@ -421,7 +421,7 @@ fn report_fits_the_drawer() {
     for (state, visual) in &cases {
         for size in SIZES {
             fits("report", state, size, |ui| {
-                drawer::report(ui, visual.as_ref());
+                drawer::report(ui, visual.as_ref(), None);
             });
         }
     }
@@ -470,7 +470,7 @@ fn gallery_of_the_report() {
                         last = Some(screen.run(events, |ui| {
                             ui.painter()
                                 .rect_filled(ui.max_rect(), 0.0, theme::background());
-                            drawer::report(ui, Some(&visual));
+                            drawer::report(ui, Some(&visual), None);
                         }));
                     }
                     screen.save(

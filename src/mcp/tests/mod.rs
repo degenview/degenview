@@ -918,6 +918,7 @@ fn stub_app(
                 let planned = crate::mcp::chart::data::plan_add(
                     &chart.drawings,
                     &chart.candles,
+                    false,
                     chart.next_id,
                     &drawings,
                 )?;
@@ -937,8 +938,12 @@ fn stub_app(
             stub_chart_known(workspace_id, chart_id)?;
             let changed = {
                 let mut chart = stub.chart.lock().unwrap();
-                let command =
-                    crate::mcp::chart::data::plan_edit(&chart.drawings, &chart.candles, &edit)?;
+                let command = crate::mcp::chart::data::plan_edit(
+                    &chart.drawings,
+                    &chart.candles,
+                    false,
+                    &edit,
+                )?;
                 if let Some(crate::model::DrawingCommand::Replace { id, drawing }) = command {
                     if let Some(slot) = chart.drawings.iter_mut().find(|d| d.id() == id) {
                         *slot = drawing;
@@ -1349,13 +1354,19 @@ fn call(url: &str, token: &str, name: &str, arguments: Value) -> Value {
     reply.json()["result"].clone()
 }
 
-fn tool_names(url: &str, token: &str) -> Vec<String> {
+/// Every tool `tools/list` returns for this token, as the client receives them.
+fn listed_tools(url: &str, token: &str) -> Vec<Value> {
     let reply = rpc(url, Some(token), "tools/list", json!({}));
     assert_eq!(reply.status, 200, "{}", reply.body);
-    let mut names: Vec<String> = reply.json()["result"]["tools"]
-        .as_array()
-        .unwrap()
+    reply.json()["result"]["tools"].as_array().unwrap().clone()
+}
+
+/// The names of the listed tools this credential may call now (`_meta.degenview.granted`), sorted.
+/// The list itself holds every tool; see `every_tool_is_listed_and_a_grant_applies_to_the_next_call`.
+fn tool_names(url: &str, token: &str) -> Vec<String> {
+    let mut names: Vec<String> = listed_tools(url, token)
         .iter()
+        .filter(|tool| tool["_meta"]["degenview"]["granted"] == json!(true))
         .map(|tool| tool["name"].as_str().unwrap().to_owned())
         .collect();
     names.sort();
@@ -1615,7 +1626,7 @@ fn every_routed_tool_has_a_permission_and_an_unmapped_name_is_not_run() {
 #[test]
 fn the_tool_list_and_its_permissions_are_pinned() {
     use crate::mcp::tools::{DegenViewMcp, required_permission};
-    const TOOLS: [(&str, &str); 65] = [
+    const TOOLS: [(&str, &str); 66] = [
         ("degenview_add_chart", "charts.create"),
         ("degenview_add_data_observations", "data_sources.ingest"),
         ("degenview_add_drawings", "drawings.write"),
@@ -1637,6 +1648,7 @@ fn the_tool_list_and_its_permissions_are_pinned() {
         ("degenview_get_chart_snapshot", "charts.snapshot.read"),
         ("degenview_get_data_diagnostics", "data_sources.read"),
         ("degenview_get_data_observations", "data_sources.read"),
+        ("degenview_get_fundamentals", "markets.read"),
         ("degenview_get_indicator_values", "charts.candles.read"),
         ("degenview_get_market_candles", "markets.read"),
         ("degenview_get_paper_account", "paper.read"),
@@ -1732,7 +1744,7 @@ fn permissions_are_enforced_on_every_call_not_just_discovery() {
     );
     assert!(tool_names(&url, "none-tok").is_empty());
 
-    // Guessing the name of a hidden tool is denied, and nothing runs.
+    // A tool the credential may not use is listed but denied, and nothing runs.
     let add = json!({"workspace_id": "1", "source": "binance", "symbol": "BTCUSDT"});
     let denied = call(&url, "read-tok", "degenview_add_chart", add.clone());
     assert_eq!(error_code(&denied), "PERMISSION_DENIED");
@@ -1778,6 +1790,75 @@ fn permissions_are_enforced_on_every_call_not_just_discovery() {
             "degenview_list_workspaces"
         ]
     );
+}
+
+#[test]
+fn every_tool_is_listed_and_a_grant_applies_to_the_next_call() {
+    // A client may read the list once and keep it for days, while the user changes its permissions
+    // in Settings: the list must not depend on them, and the call must see the change at once.
+    let harness = Harness::start(&[("c1", "tok", READ)]);
+    let url = harness.url();
+    let add = json!({"workspace_id": "1", "source": "binance", "symbol": "BTCUSDT"});
+
+    let listed = listed_tools(&url, "tok");
+    let find = |name: &str| listed.iter().find(|tool| tool["name"] == name).cloned();
+    let add_chart =
+        find("degenview_add_chart").expect("a tool the credential may not use is listed");
+    assert!(listed.len() > tool_names(&url, "tok").len());
+    assert_eq!(add_chart["_meta"]["degenview"]["granted"], json!(false));
+    assert_eq!(
+        add_chart["_meta"]["degenview"]["permission"],
+        json!(Permission::ChartsCreate.id())
+    );
+    let description = add_chart["description"].as_str().unwrap();
+    assert!(
+        description.ends_with(&format!(
+            "Needs the “{}” permission.",
+            Permission::ChartsCreate.title()
+        )),
+        "{description}"
+    );
+    // The read tools carry the same sentence; a granted one says so in `_meta` only.
+    assert_eq!(
+        find("degenview_list_charts").unwrap()["_meta"]["degenview"]["granted"],
+        json!(true)
+    );
+
+    // Refused, and the message says what to turn on.
+    let denied = call(&url, "tok", "degenview_add_chart", add.clone());
+    assert_eq!(error_code(&denied), "PERMISSION_DENIED");
+    let message = denied["structuredContent"]["message"].as_str().unwrap();
+    assert!(
+        message.contains(Permission::ChartsCreate.title()),
+        "{message}"
+    );
+    assert!(message.contains(Permission::ChartsCreate.id()), "{message}");
+    assert!(message.contains("Settings"), "{message}");
+    assert!(message.contains("for this client"), "{message}");
+    assert!(!message.contains("Maximum permissions"), "{message}");
+    assert!(harness.added.lock().unwrap().is_empty());
+
+    // The client holds it but the global cap does not: the message points at the cap, since turning
+    // on the client again would change nothing.
+    harness.shared.replace(
+        vec![client("c1", "tok", BOTH)],
+        PermissionSet::of([Permission::ChartsRead]),
+    );
+    let capped = call(&url, "tok", "degenview_add_chart", add.clone());
+    assert_eq!(error_code(&capped), "PERMISSION_DENIED");
+    let message = capped["structuredContent"]["message"].as_str().unwrap();
+    assert!(message.contains("Maximum permissions"), "{message}");
+    assert!(!message.contains("for this client"), "{message}");
+
+    // The user grants it: the same call, from the same list, now runs.
+    harness.shared.replace(
+        vec![client("c1", "tok", BOTH)],
+        PermissionSet::of(Permission::ALL),
+    );
+    let done = call(&url, "tok", "degenview_add_chart", add);
+    assert_ne!(done["isError"], json!(true), "{done}");
+    assert_eq!(harness.added.lock().unwrap().len(), 1);
+    assert!(tool_names(&url, "tok").contains(&"degenview_add_chart".to_owned()));
 }
 
 #[test]
@@ -2475,6 +2556,29 @@ fn pine_scripts_can_be_listed_read_compiled_and_their_inputs_read() {
     let url = harness.url();
     let id = seed_script(&harness, "Good", GOOD_SCRIPT);
 
+    // The name filter goes through the wire schema: a match, a miss, and an empty name refused.
+    let hit = call(
+        &url,
+        "tok",
+        "degenview_list_pine_scripts",
+        json!({"name": "goo"}),
+    );
+    assert_eq!(hit["structuredContent"]["total"], json!(1), "{hit}");
+    let miss = call(
+        &url,
+        "tok",
+        "degenview_list_pine_scripts",
+        json!({"name": "zzz"}),
+    );
+    assert_eq!(miss["structuredContent"]["total"], json!(0), "{miss}");
+    let empty = call(
+        &url,
+        "tok",
+        "degenview_list_pine_scripts",
+        json!({"name": "  "}),
+    );
+    assert_eq!(error_code(&empty), "INVALID_ARGUMENT", "{empty}");
+
     let listed = call(&url, "tok", "degenview_list_pine_scripts", json!({}));
     assert_eq!(listed["isError"], json!(false), "{listed}");
     let scripts = listed["structuredContent"]["scripts"].as_array().unwrap();
@@ -2496,6 +2600,15 @@ fn pine_scripts_can_be_listed_read_compiled_and_their_inputs_read() {
     );
     assert_eq!(source["structuredContent"]["source"], GOOD_SCRIPT);
     assert_eq!(source["structuredContent"]["version"], "saved");
+    // `version` is optional and defaults to the saved text, as for compile and inputs: a client that
+    // names only the script_id it was given must not be refused.
+    let defaulted = call(
+        &url,
+        "tok",
+        "degenview_get_pine_script",
+        json!({"script_id": id}),
+    );
+    assert_eq!(defaulted["structuredContent"], source["structuredContent"]);
     assert_eq!(
         source["structuredContent"]["source_hash"]
             .as_str()
@@ -2625,7 +2738,6 @@ fn bad_pine_arguments_are_refused_and_paths_cannot_be_reached() {
     let url = harness.url();
     let id = seed_script(&harness, "Good", GOOD_SCRIPT);
     let cases = [
-        ("degenview_get_pine_script", json!({"script_id": id})),
         (
             "degenview_get_pine_script",
             json!({"script_id": id, "version": "latest"}),
@@ -3659,14 +3771,6 @@ fn bad_candle_and_drawing_arguments_never_reach_the_app() {
         ),
         (
             "degenview_add_drawings",
-            add(line(json!({"a": {"time": time_of_day(2), "price": 0}}))),
-        ),
-        (
-            "degenview_add_drawings",
-            add(line(json!({"a": {"time": time_of_day(2), "price": -4}}))),
-        ),
-        (
-            "degenview_add_drawings",
             add(line(
                 json!({"a": {"time": time_of_day(2), "price": 1, "price_from": "low"}}),
             )),
@@ -3941,11 +4045,33 @@ fn tool_schemas_use_only_standard_formats() {
     assert!(reply.body.contains("\"minimum\":0"), "{}", reply.body);
 }
 
+/// A formula is a symbol, so a client must not be told to cut one off short of what is read.
+#[test]
+fn a_symbol_may_be_as_long_as_a_formula() {
+    let harness = Harness::start(&[("c1", "tok", ALL)]);
+    let reply = rpc(&harness.url(), Some("tok"), "tools/list", json!({}));
+    let tools = reply.json()["result"]["tools"].clone();
+    let tools = tools.as_array().expect("tools");
+    for name in [
+        "degenview_add_chart",
+        "degenview_create_price_alert",
+        "degenview_get_market_candles",
+    ] {
+        let tool = tools.iter().find(|tool| tool["name"] == name).expect(name);
+        assert_eq!(
+            tool["inputSchema"]["properties"]["symbol"]["maxLength"],
+            degenview_market_core::market::formula::MAX_BYTES,
+            "{name}"
+        );
+    }
+}
+
 mod audit;
 mod chart_control;
 mod confirmation;
 mod data;
 mod drawing_tools;
+mod fundamentals;
 mod hardening;
 mod indicator;
 mod market;

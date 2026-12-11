@@ -97,7 +97,8 @@ pub(super) fn content(
                         let more_rect = Rect::from_center_size(
                             Pos2::new(
                                 response.rect.right() - TRAILING_INSET - 11.0,
-                                response.rect.center().y,
+                                // Beside the values, which a row's extended line goes under.
+                                response.rect.top() + rows::row_height(&list.display) / 2.0,
                             ),
                             Vec2::splat(22.0),
                         );

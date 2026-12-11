@@ -21,6 +21,7 @@ use crate::ui::pine::settings_popover::{self, PineSettingsPopover};
 use crate::ui::{self};
 use crate::workspace::WorkspaceAction;
 use crate::workspace::pine::setup::AddOutcome;
+use degenview_market_core::lock::lock;
 use degenview_market_core::{DataSource, InstrumentId, Timeframe};
 use eframe::egui;
 
@@ -529,12 +530,14 @@ impl ChartWorkspace {
                     .pine_instances()
                     .iter()
                     .find(|instance| instance.id == instance_id)?;
-                Some(PineSettingsPopover::open(
+                let mut popover = PineSettingsPopover::open(
                     chart_id,
                     instance,
                     chart.chart.pine_style_rows(instance_id).unwrap_or_default(),
                     anchor,
-                ))
+                );
+                popover.set_compact(lock(&self.store).script_inputs_compact());
+                Some(popover)
             });
         if self.script_popover.is_some() {
             self.select_indicator(chart_id, IndicatorKey::Script(instance_id));
@@ -566,7 +569,12 @@ impl ChartWorkspace {
             return;
         };
         popover.follow(applied);
-        match popover.show(ctx) {
+        let compact = popover.is_compact();
+        let outcome = popover.show(ctx);
+        if popover.is_compact() != compact {
+            let _ = lock(&self.store).set_script_inputs_compact(popover.is_compact());
+        }
+        match outcome {
             settings_popover::Outcome::Open => {
                 self.script_popover = Some(popover);
             }

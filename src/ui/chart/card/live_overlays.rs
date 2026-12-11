@@ -29,9 +29,11 @@ pub(super) struct LiveOverlays<'a> {
     pub paper: (Vec<PaperOverlayAction>, Option<MarkerMenu>),
     pub live: Vec<crate::ui::broker::chart_trading::BrokerOverlayAction>,
     pub navigation: Option<buttons::NavAction>,
-    pub scale_mode: Option<PriceScaleMode>,
+    pub scale_pick: Option<ScalePick>,
     pub session: Option<SessionMode>,
     pub overlay_action: Option<indicator_action::Action>,
+    /// The indicator a middle click asked to take off.
+    pub indicator_removal: Option<indicator_action::Action>,
     pub on_overlay_card: bool,
     pub events: events::PointerOutcome,
     /// Whether a press on an event marker is the marker's this frame.
@@ -93,6 +95,17 @@ impl Overlays for LiveOverlays<'_> {
 
     fn pointer(&self) -> Option<Pos2> {
         self.response.hover_pos()
+    }
+
+    fn removal_click(&self) -> Option<Pos2> {
+        self.card.indicator_click
+    }
+
+    fn remove_indicator(&mut self, key: IndicatorKey) {
+        self.indicator_removal = Some(match key {
+            IndicatorKey::BuiltIn(kind) => indicator_action::Action::Remove(kind),
+            IndicatorKey::Script(id) => indicator_action::Action::RemoveScript(id),
+        });
     }
 
     fn pine_tooltip(&mut self, target: &HoverTarget) {
@@ -256,12 +269,13 @@ impl Overlays for LiveOverlays<'_> {
             }
             let state = scale_menu::ScaleButton {
                 mode: scale.mode,
+                inverted: scale.inverted,
                 logarithmic_drawn: scale.logarithmic,
             };
-            if let Some(mode) =
+            if let Some(pick) =
                 scale_menu::show(self.ui, scale_menu::id(self.chart_id), cell, &state)
             {
-                self.scale_mode = Some(mode);
+                self.scale_pick = Some(pick);
             }
         }
     }

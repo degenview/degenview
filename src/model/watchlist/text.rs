@@ -15,14 +15,16 @@
 //! provider for are reported as skipped, never guessed at.
 
 use crate::i18n::{tr, tr_n};
+use crate::model::labels;
 use crate::model::watchlist::{
     MAX_NAME_CHARS, Watchlist, WatchlistEntry, WatchlistError, WatchlistInstrument,
     WatchlistSection,
 };
 use degenview_data_core::SeriesRef;
+use degenview_market_core::market::formula::{self, Formula, FormulaError};
 use degenview_market_core::market::grammar::perpetual::split_market;
 use degenview_market_core::market::venue::{self, VenueQuery};
-use degenview_market_core::market::{contract, index};
+use degenview_market_core::market::{contract, crypto_cap, index, yahoo_listing};
 use degenview_market_core::{DataSource, InstrumentId};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -151,7 +153,8 @@ fn line_for(item: &WatchlistInstrument) -> String {
 
 // MARK: Import
 
-pub fn parse(text: &str) -> Parsed {
+/// `us_stocks` serves the lines that name a US exchange (`venue::source_for_prefix`).
+pub fn parse(text: &str, us_stocks: DataSource) -> Parsed {
     let mut parsed = Parsed::default();
     let mut text = text;
     if text.len() > MAX_IMPORT_BYTES {
@@ -191,7 +194,7 @@ pub fn parse(text: &str) -> Parsed {
             ));
             continue;
         }
-        match instrument_from(token) {
+        match instrument_from(token, us_stocks) {
             Ok(item) => parsed.rows.push(Row::Instrument(item)),
             Err(reason) => parsed.skipped.push(Skipped {
                 line: offset + 1,
@@ -220,6 +223,19 @@ pub fn market_item(source: DataSource, symbol: &str) -> Result<WatchlistInstrume
     if symbol.is_empty() {
         return Err("Missing symbol".to_owned());
     }
+    // A formula names a venue before each market, and its parser says what it may hold. A bare
+    // share in one is Yahoo's, which needs no key.
+    if source == DataSource::Formula {
+        return match formula::parse(symbol, DataSource::Yahoo) {
+            Ok(formula) if formula.is_arithmetic() => Ok(formula_item(&formula)),
+            // One market alone is not written wrong, and neither is a stray symbol explained
+            // by where it stands.
+            Ok(_) | Err(FormulaError::Syntax { .. }) => {
+                Err("Not a formula like BINANCE:BTCUSDT/BINANCE:ETHUSDT".to_owned())
+            }
+            Err(error) => Err(labels::formula_problem(symbol, &error)),
+        };
+    }
     // A colon separates a venue from a symbol, except in a Hyperliquid name (`xyz:SP500`).
     let colon_is_a_name = source == DataSource::Hyperliquid;
     if symbol.chars().count() > MAX_SYMBOL_LEN
@@ -232,15 +248,26 @@ pub fn market_item(source: DataSource, symbol: &str) -> Result<WatchlistInstrume
     if source.is_prediction_market() {
         return Err("Prediction markets need their event details; add them from search".to_owned());
     }
-    instrument_from(&format!("{}:{symbol}", source.watchlist_slug()))
+    // The token names its provider, so who serves the US exchanges does not enter into it.
+    instrument_from(&format!("{}:{symbol}", source.watchlist_slug()), source)
 }
 
-fn instrument_from(token: &str) -> Result<WatchlistInstrument, String> {
+fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstrument, String> {
+    // TradingView's lists write a spread as its formula.
+    let written = token.split_once('|').map_or(token, |(symbol, _)| symbol);
+    if let Some(Ok(formula)) = formula::detect(written, us_stocks)
+        && !written
+            .trim()
+            .to_uppercase()
+            .starts_with(DataSource::Formula.watchlist_slug())
+    {
+        return Ok(formula_item(&formula));
+    }
     let Some(VenueQuery {
         prefix,
         source,
         symbol: mut rest,
-    }) = venue::parse(token)
+    }) = venue::parse(token, us_stocks)
     else {
         return Err("Missing exchange prefix, expected SOURCE:SYMBOL".to_owned());
     };
@@ -292,7 +319,7 @@ fn instrument_from(token: &str) -> Result<WatchlistInstrument, String> {
             }
             Ok(item(source, &symbol, &symbol, &symbol))
         }
-        DataSource::Coinbase | DataSource::Okx | DataSource::Bitvavo => {
+        DataSource::Coinbase | DataSource::Okx | DataSource::KuCoin | DataSource::Bitvavo => {
             let symbol = rest.to_uppercase();
             let valid = symbol.split_once('-').is_some_and(|(base, quote)| {
                 [base, quote]
@@ -304,6 +331,9 @@ fn instrument_from(token: &str) -> Result<WatchlistInstrument, String> {
                     DataSource::Okx => "OKX spot markets are written BASE-QUOTE, like BTC-USDT",
                     DataSource::Bitvavo => {
                         tr!("Bitvavo markets are written BASE-QUOTE, like BTC-EUR")
+                    }
+                    DataSource::KuCoin => {
+                        tr!("KuCoin markets are written BASE-QUOTE, like BTC-USDT")
                     }
                     _ => "Coinbase products are written BASE-QUOTE, like BTC-USD",
                 }
@@ -422,8 +452,23 @@ fn instrument_from(token: &str) -> Result<WatchlistInstrument, String> {
             found.display_name = Some(title);
             Ok(found)
         }
+        DataSource::CryptoCap => crypto_cap::find(&rest)
+            .map(|cap| item(source, cap.symbol, cap.name, cap.symbol))
+            .ok_or_else(|| {
+                tr!("Crypto market caps are written TOTAL, TOTAL2, TOTAL3, BTC.D, ETH.D or USDT.D")
+                    .to_owned()
+            }),
         DataSource::CoinMarketCap => Err("CoinMarketCap index charts aren't markets".to_owned()),
+        DataSource::Formula => formula::parse(&rest, us_stocks)
+            .map(|formula| formula_item(&formula))
+            .map_err(|error| labels::formula_problem(&rest, &error)),
     }
+}
+
+/// A formula's row, named by it without the venues.
+fn formula_item(formula: &Formula) -> WatchlistInstrument {
+    let (id, title) = (formula.canonical(), formula.title());
+    item(DataSource::Formula, &id, &title, &title)
 }
 
 /// Whether `name` is shaped like a market Hyperliquid lists: a perpetual (`BTC`, `xyz:SP500`) or
@@ -447,21 +492,27 @@ fn capitalized(word: &str) -> String {
     })
 }
 
+/// A US stock ticker, or on Yahoo Finance a listing outside the US that it charts (`RY.TO`,
+/// `DCAM.PA`), which Alpaca does not list.
 fn stock(source: DataSource, symbol: &str) -> Result<WatchlistInstrument, String> {
     let upper = symbol.to_uppercase();
-    // 1-5 letters, optionally followed by `.` or `-` and one letter (BRK.B).
-    let (head, class) = match upper.split_once(['.', '-']) {
-        Some((head, class)) => (head, Some(class)),
-        None => (upper.as_str(), None),
-    };
-    let valid = (1..=5).contains(&head.len())
-        && head.chars().all(|c| c.is_ascii_uppercase())
-        && class
-            .is_none_or(|class| class.len() == 1 && class.chars().all(|c| c.is_ascii_uppercase()));
-    if !valid {
+    let abroad = source == DataSource::Yahoo && yahoo_listing::find(&upper).is_some();
+    if !abroad && !is_us_ticker(&upper) {
         return Err("Not a US stock ticker".to_owned());
     }
     Ok(item(source, &upper, &upper, &upper))
+}
+
+/// 1-5 letters, optionally followed by `.` or `-` and one letter (BRK.B).
+fn is_us_ticker(upper: &str) -> bool {
+    let (head, class) = match upper.split_once(['.', '-']) {
+        Some((head, class)) => (head, Some(class)),
+        None => (upper, None),
+    };
+    (1..=5).contains(&head.len())
+        && head.chars().all(|c| c.is_ascii_uppercase())
+        && class
+            .is_none_or(|class| class.len() == 1 && class.chars().all(|c| c.is_ascii_uppercase()))
 }
 
 /// `^GSPC`: one of the indices Yahoo charts here.
@@ -553,6 +604,11 @@ pub fn import_into(list: &mut Watchlist, parsed: &Parsed) -> Result<ImportReport
 mod tests {
     use super::*;
 
+    /// A list read with Alpaca serving the US exchanges.
+    fn parse(text: &str) -> Parsed {
+        super::parse(text, DataSource::Alpaca)
+    }
+
     #[test]
     fn a_portfolio_card_is_left_out_of_the_text_export() {
         use crate::model::portfolio::card::{CardKind, PortfolioCard};
@@ -619,6 +675,30 @@ mod tests {
         };
         assert_eq!(gold.name, "Gold");
         assert_eq!(line_for(gold), "YAHOO:GC=F");
+    }
+
+    #[test]
+    fn a_yahoo_listing_abroad_imports_and_exports_as_yahoo_writes_it() {
+        let text = "YAHOO:ry.to\nYAHOO:DCAM.PA\nYAHOO:AP-UN.TO\nYAHOO:3USL.MI\n\
+                    TSX:ENB\ntsx:bbd.b\nTSXV:DEF";
+        let expected = "YAHOO:RY.TO\nYAHOO:DCAM.PA\nYAHOO:AP-UN.TO\nYAHOO:3USL.MI\n\
+                        YAHOO:ENB.TO\nYAHOO:BBD-B.TO\nYAHOO:DEF.V";
+        let mut list = Watchlist::new("L");
+        let report = import_into(&mut list, &parse(text)).unwrap();
+        assert!(report.skipped.is_empty(), "{:?}", report.skipped);
+        assert_eq!(export(&list), expected);
+        let mut copy = Watchlist::new("Copy");
+        import_into(&mut copy, &parse(&export(&list))).unwrap();
+        assert_eq!(export(&copy), expected);
+        // The MCP tools and alerts read a symbol the same way.
+        assert_eq!(
+            validate_market(DataSource::Yahoo, "ry.to").map(|id| id.symbol),
+            Ok("RY.TO".to_owned())
+        );
+        // Alpaca lists none of them, and an exchange Yahoo has no support for here is refused.
+        assert!(validate_market(DataSource::Alpaca, "RY.TO").is_err());
+        assert!(validate_market(DataSource::Yahoo, "SAP.ST").is_err());
+        assert!(validate_market(DataSource::Yahoo, ".TO").is_err());
     }
 
     #[test]
@@ -935,6 +1015,20 @@ mod tests {
         );
     }
 
+    /// The id a formula's chart reports is one a caller can hand back.
+    #[test]
+    fn a_formula_that_names_its_venues_is_a_market() {
+        let id = "BINANCE:ETHUSDT/COINBASE:BTC-USD";
+        let formula = |text: &str| validate_market(DataSource::Formula, text).map(|id| id.symbol);
+        assert_eq!(formula(id), Ok(id.to_owned()));
+        assert_eq!(
+            formula("AAPL/BTCUSDT"),
+            Ok("YAHOO:AAPL/BINANCE:BTCUSDT".to_owned())
+        );
+        assert!(formula("BINANCE:BTCUSDT").is_err());
+        assert!(formula("BINANCE:BTCUSDT/").is_err());
+    }
+
     #[test]
     fn validate_market_normalises_and_rejects_by_source() {
         let binance = validate_market(DataSource::Binance, " btcusdt ").unwrap();
@@ -948,6 +1042,45 @@ mod tests {
         assert!(validate_market(DataSource::Binance, "BTC-USD").is_err());
         assert!(validate_market(DataSource::Coinbase, "BTCUSD").is_err());
         assert!(validate_market(DataSource::Binance, "").is_err());
+    }
+
+    #[test]
+    fn a_crypto_market_cap_is_a_row_under_tradingviews_exchange_for_it() {
+        let parsed = parse("CRYPTOCAP:TOTAL\ncryptocap: btc.d\nCRYPTOCAP:TOTAL4");
+        let rows: Vec<(String, String)> = parsed
+            .rows
+            .iter()
+            .filter_map(|row| match row {
+                Row::Instrument(item) => Some((item.instrument.key(), item.name.clone())),
+                Row::Section(_) => None,
+            })
+            .collect();
+        assert_eq!(
+            rows,
+            [
+                (
+                    "CRYPTOCAP:TOTAL".to_owned(),
+                    "Crypto Total Market Cap".to_owned()
+                ),
+                ("CRYPTOCAP:BTC.D".to_owned(), "Bitcoin Dominance".to_owned()),
+            ]
+        );
+        assert_eq!(
+            parsed
+                .skipped
+                .iter()
+                .map(|skipped| skipped.reason.as_str())
+                .collect::<Vec<_>>(),
+            ["Crypto market caps are written TOTAL, TOTAL2, TOTAL3, BTC.D, ETH.D or USDT.D"]
+        );
+        // A list holding them is written back as it was read.
+        let mut list = Watchlist::new("L");
+        import_into(&mut list, &parse("CRYPTOCAP:TOTAL\nCRYPTOCAP:btc.d")).unwrap();
+        assert_eq!(export(&list), "CRYPTOCAP:TOTAL\nCRYPTOCAP:BTC.D");
+        assert_eq!(
+            validate_market(DataSource::CryptoCap, "etH.d").unwrap(),
+            InstrumentId::new(DataSource::CryptoCap, "ETH.D")
+        );
     }
 
     #[test]

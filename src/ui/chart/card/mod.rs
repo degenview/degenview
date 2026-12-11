@@ -4,7 +4,6 @@
 //! its readout (`crosshair`), the price scale (`price_scale`), what a frame shows (`view`) and the
 //! Pine scripts on the chart (`scripts`).
 
-use crate::format;
 use crate::host::pine::chart::{
     ChartFrame, ChartRuns, InstanceStatus, PineLogs, RunRevision, Series,
 };
@@ -16,7 +15,8 @@ use crate::model::chart::canvas::{PaneSpec, Window};
 use crate::model::chart::countdown::Countdown;
 use crate::model::chart::kind::{ChartStyle, ChartType, DataClass};
 use crate::model::chart::look::Palette;
-use crate::model::chart::price_scale::PriceScaleMode;
+use crate::model::chart::moment_format;
+use crate::model::chart::price_scale::{PriceScaleMode, ScalePick};
 use crate::model::chart::sync::BarPeriod;
 use crate::model::chart::synthetic::{BarShape, Construction, SyntheticBar, SyntheticSeries};
 use crate::model::chart::viewport::{BarAxis, BarWidths, ChartViewport, PriceRange, SavedViewport};
@@ -102,7 +102,7 @@ fn visible_price_move(
         return None;
     }
     let amount = last.close - first.close;
-    let percent = amount / first.close * 100.0;
+    let percent = amount / first.close.abs() * 100.0;
     (amount.is_finite() && percent.is_finite()).then_some((amount, percent))
 }
 
@@ -162,6 +162,7 @@ use crosshair::{CrosshairBars, READOUT_MARGIN, READOUT_PAD, READOUT_ROW_GAP};
 use legend_change::BarChange;
 use live_overlays::LiveOverlays;
 use overlays::TagBand;
+use paint::VolumeBars;
 pub use plot_map::PlotMap;
 pub use points::{PendingScript, PickView, PointMove, SetupEvent, SetupView};
 use price_scale::tick_step;
@@ -313,6 +314,8 @@ pub enum ReplayGap {
 pub struct ChartCard {
     /// The places the market last drawn is quoted in (`DataSource::quoted_decimals`).
     quoted_decimals: Option<u8>,
+    /// Whether the market last drawn is written in units (`DataSource::quoted_in_units`).
+    quoted_in_units: bool,
     appearance: ChartAppearance,
     /// Where the plot area was drawn at the last frame, in window points: what a snapshot is the
     /// size of, and what Select portion maps a selection from.
@@ -417,6 +420,9 @@ pub struct ChartCard {
     /// The time the forming bar has left, which the workspace works out each frame from the
     /// chart's data and the clock. The card draws it and never looks at either.
     countdown: Option<Countdown>,
+    /// Whether the chart's price scale grows downward. The workspace pushes it each frame
+    /// ([`Self::set_scale_inverted`]); a chart's own state, never a template's.
+    scale_inverted: bool,
     /// The extended-hours price of a stock, which the workspace reads from the quote book.
     /// Drawn as a second price tag; not part of a replayed chart.
     extended: Option<ExtendedQuote>,
@@ -493,6 +499,8 @@ pub struct ChartCard {
     legend_toggle: Option<Rect>,
     /// The menu a row asked for: an indicator's, or the status line's.
     indicator_menu: Option<(Option<IndicatorKey>, Pos2)>,
+    /// This frame's middle click that no drawing was under: it removes the indicator under it.
+    indicator_click: Option<Pos2>,
     configuring: Option<u64>,
     /// The highest instance id this card has given out.
     last_instance_id: u64,
@@ -510,7 +518,7 @@ pub struct ChartCard {
     /// Whether the corner carries the price-scale menu (a script preview has none), and the mode
     /// picked from it since the workspace last took it.
     scale_menu: bool,
-    scale_request: Option<PriceScaleMode>,
+    scale_request: Option<ScalePick>,
     /// The hours the candles drawn cover, which the workspace sets with each fetch, and the ones
     /// picked from the corner menu since it last took them.
     session: SessionMode,
@@ -533,6 +541,7 @@ impl Default for ChartCard {
     fn default() -> Self {
         Self {
             quoted_decimals: None,
+            quoted_in_units: false,
             appearance: ChartAppearance::default(),
             body_rect: Rect::ZERO,
             axis_width: 0.0,
@@ -578,6 +587,7 @@ impl Default for ChartCard {
             width_cache: Default::default(),
             indicator_cache: Default::default(),
             countdown: None,
+            scale_inverted: false,
             extended: None,
             listing: None,
             maximized_pane: None,
@@ -614,6 +624,7 @@ impl Default for ChartCard {
             #[cfg(test)]
             legend_toggle: None,
             indicator_menu: None,
+            indicator_click: None,
             configuring: None,
             last_instance_id: 0,
             selected_indicator: None,
@@ -637,11 +648,13 @@ impl ChartCard {
     }
 
     /// How this chart prints its market's prices: the places the person pinned, else the places
-    /// the market is quoted in, else by the price's size.
+    /// the market is quoted in, else by the price's size; in units where the market is a sum of
+    /// trillions.
     pub fn price_format(&self) -> PriceFormat {
         let pinned = self.appearance.price_format();
         PriceFormat {
             decimals: pinned.decimals.or(self.quoted_decimals),
+            in_units: self.quoted_in_units,
             ..pinned
         }
     }
@@ -726,6 +739,11 @@ impl ChartCard {
 
     /// The time the forming bar has left, or `None` where there is nothing to promise (see
     /// [`Countdown::resolve`]). What the last-price tag shows, and what a snapshot freezes.
+    /// Whether prices grow downward on this chart's price scale (TradingView's "Invert scale").
+    pub fn set_scale_inverted(&mut self, inverted: bool) {
+        self.scale_inverted = inverted;
+    }
+
     pub fn set_countdown(&mut self, countdown: Option<Countdown>) {
         self.countdown = countdown;
     }
@@ -1103,6 +1121,7 @@ mod events_tests;
 mod frame;
 mod header;
 pub(in crate::ui) mod header_buttons;
+mod indicator_hit;
 mod legend;
 mod legend_change;
 mod live_overlays;
@@ -1159,7 +1178,11 @@ mod tab_link_tests;
 
 #[cfg(test)]
 mod drawing_tests;
+#[cfg(test)]
+mod indicator_hit_tests;
 
+#[cfg(test)]
+mod invert_scale_tests;
 #[cfg(test)]
 mod price_scale_tests;
 

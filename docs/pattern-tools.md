@@ -130,9 +130,13 @@ and is counted in the new timeframe's bars. Nothing is rewritten.
   direction of the second (anchors placed right to left repeat to the left). Only the repeats in the
   plot are made, never more than 2,000, and none when they are closer than 3 px.
 - **Time cycles**: a half circle over each stretch of one period from the first anchor, on a baseline
-  at the first anchor's price, over it when the second anchor is higher and under it when lower.
-  TradingView's help article for the tool describes only the interval; that the picture is arcs (as
-  its icon and the request show) and the baseline and direction are **inferred**. The radius is half
+  at the first anchor's price. The arcs always rise on the screen, and the second anchor is read for
+  its time only: it follows the first anchor's price (`Geometry::reads`, `align_followers`), so its
+  handle slides along the baseline. **Probed** in TradingView (2026-12-09): both anchors sit on one
+  price however the second is clicked or dragged (dragging it vertically moves the whole drawing),
+  and the arcs bulge up on the screen on an upright and on an inverted price scale alike. The help
+  article describes only the interval; that the picture is arcs (as its icon and the request show)
+  is **inferred**. The radius is half
   the arc's pixel width, so it stays round. An arc narrower than 6 px is not drawn.
 - **Sine line**: the second anchor defines "the overall amplitude and frequency of the cycle" (**doc**).
   The two anchors are taken as consecutive extremes (**inferred**): the curve passes through both,
@@ -221,9 +225,10 @@ handles.
   direction, and creating or editing these over MCP.
 - **Seven coordinates for Three drives** (TradingView lists seven, the help text five pivots and a
   start): six are used.
-- **A time cycle's baseline is its first anchor's price** and its direction the side of it the
-  second anchor is on, so dragging the second anchor across the first turns it over; a sine's
-  amplitude is the height between its anchors.
+- **A time cycle's baseline is its first anchor's price**; dragging its first anchor up or down
+  moves the baseline (and the second handle with it), dragging the second only changes the period.
+  A sine's amplitude is the height between its anchors. A time cycle saved before this had a free
+  second price: it is ignored, and the drawing is drawn on the first's.
 
 ## Tests
 
