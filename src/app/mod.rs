@@ -535,8 +535,23 @@ impl eframe::App for DegenViewApp {
     /// Android reports the content rectangle of its window (`AndroidApp::content_rect`); every
     /// other platform leaves the insets empty, so the desktop's root viewport is unchanged.
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        #[cfg(target_os = "android")]
+        {
+            // Read before this frame's widgets run: what was focused when the last frame ended. The
+            // keyboard's text is compared against the same field only while it is being typed into.
+            input::FOCUSED.store(
+                ctx.memory(|memory| memory.focused().is_some()),
+                std::sync::atomic::Ordering::Relaxed,
+            );
+            // The pass counter the inset cache is keyed by: one JNI round trip a pass, and none
+            // while the bars keep their size.
+            crate::safe_area::PASS.store(
+                ctx.cumulative_pass_nr(),
+                std::sync::atomic::Ordering::Relaxed,
+            );
+        }
         let _ = ctx;
-        if let Some(insets) = crate::safe_area::insets() {
+        if let Some(insets) = crate::safe_area::insets_cached() {
             raw_input.safe_area_insets = Some(insets);
         }
         // A phone has no physical keys: what the soft keyboard composed is read from the shell and
