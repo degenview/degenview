@@ -465,9 +465,10 @@ impl Chart {
         let source = self.source;
         self.show_session_of(timeframe);
         let market = self.venue_symbol();
-        let count = market::history::refresh_count(source, self.candles.len(), CANDLE_LIMIT);
+        let count =
+            market::history::refresh_count(source, &symbol, self.candles.len(), CANDLE_LIMIT);
         // Noted before the read, so that what arrives during it is read again.
-        self.data_version = crate::service::custom::changes::version(&symbol);
+        self.data_version = crate::service::custom::changes::version_of(source, &symbol);
         self.chart.set_market(source, &symbol, timeframe);
         let choices = self.pm_series.clone();
         let repaint = ctx.clone();
@@ -591,14 +592,12 @@ impl Chart {
     /// Tells the card whether the user's series on it has gone quiet. A provider's market says
     /// that through its fetches.
     pub(super) fn mark_stale(&mut self, now_ms: i64) {
-        if !self.source.restates_history() {
-            self.chart.set_stale(false);
-            return;
-        }
-        let stale =
-            crate::service::custom::changes::known_ms(&self.symbol, now_ms).is_some_and(|known| {
-                evaluate_freshness((&self.symbol, self.source), known, now_ms) == Freshness::Stale
-            });
+        // A formula's is as old as the oldest of the data it is made with.
+        let stale = self.source.own_series(&self.symbol).iter().any(|series| {
+            crate::service::custom::changes::known_ms(series, now_ms).is_some_and(|known| {
+                evaluate_freshness((series, DataSource::Custom), known, now_ms) == Freshness::Stale
+            })
+        });
         self.chart.set_stale(stale);
     }
 
@@ -610,8 +609,9 @@ impl Chart {
 
     /// Whether the user's series on the chart changed since it was last read.
     fn has_news(&self) -> bool {
-        self.source.restates_history()
-            && crate::service::custom::changes::version(&self.symbol).any != self.data_version.any
+        self.source.restates_history(&self.symbol)
+            && crate::service::custom::changes::version_of(self.source, &self.symbol).any
+                != self.data_version.any
     }
 
     /// Forgets what was learnt of the history behind the candles: they are another market's or
@@ -786,7 +786,12 @@ impl Chart {
                     fetched.bars,
                     &self.candles,
                     live_open,
-                    market::history::refresh_count(self.source, fetched_len, CANDLE_LIMIT) as usize,
+                    market::history::refresh_count(
+                        self.source,
+                        &self.symbol,
+                        fetched_len,
+                        CANDLE_LIMIT,
+                    ) as usize,
                 );
                 let rewritten = self.data_version.restated != self.candles_restated;
                 let refreshed =
@@ -805,7 +810,7 @@ impl Chart {
             }
             Err(error) => {
                 // The user's data was cleared or replaced by nothing: what was drawn is gone.
-                if self.source.restates_history() && error.kind == ErrorKind::NoData {
+                if self.source.restates_history(&self.symbol) && error.kind == ErrorKind::NoData {
                     self.candles.clear();
                     self.reset_history();
                 }
@@ -1057,6 +1062,17 @@ mod tests {
             .unwrap();
         chart.inbox = Some(receiver);
         chart.receive_fetch(Timeframe::HOUR_1);
+    }
+
+    #[test]
+    fn a_formula_is_read_again_when_the_users_data_in_it_changes() {
+        let symbol = "CUSTOM:CHART_LEG/BINANCE:BTCUSDT";
+        let mut chart = Chart::blank(1, symbol, DataSource::Formula);
+        chart.last_fetch = Instant::now();
+        assert!(!chart.refresh_due());
+        let code = degenview_data_core::SymbolCode::parse("CHART_LEG").unwrap();
+        crate::service::custom::changes::note_for_test(&code, true);
+        assert!(chart.refresh_due());
     }
 
     #[test]

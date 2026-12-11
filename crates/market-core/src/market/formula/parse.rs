@@ -328,9 +328,6 @@ impl<'a> Reader<'a> {
         self.prefixed = true;
         self.at += prefix_len + 1;
         self.skip_spaces();
-        if source == DataSource::Custom {
-            return Err(FormulaError::OwnData);
-        }
         if source.is_line_chart() {
             return Err(FormulaError::NoCandles(source));
         }

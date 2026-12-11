@@ -103,8 +103,8 @@ pub fn short_for_scripts(runs_scripts: bool, held: usize) -> bool {
 
 /// How many of the newest candles a refresh asks for when `held` are on hand and `newest` is the
 /// usual number: all of them where the whole series may have been rewritten.
-pub fn refresh_count(source: DataSource, held: usize, newest: u32) -> u32 {
-    if source.restates_history() {
+pub fn refresh_count(source: DataSource, symbol: &str, held: usize, newest: u32) -> u32 {
+    if source.restates_history(symbol) {
         newest.max(u32::try_from(held).unwrap_or(u32::MAX))
     } else {
         newest

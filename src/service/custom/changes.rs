@@ -10,6 +10,7 @@ use degenview_data_core::{
     SymbolCode, WriteOutcome,
 };
 use degenview_market::ports::series::SeriesLibrary;
+use degenview_market_core::DataSource;
 use degenview_market_core::lock::lock;
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex, OnceLock};
@@ -43,6 +44,20 @@ pub fn version(symbol: &str) -> Version {
         return Version::default();
     };
     lock(&VERSIONS).get(&name.code).copied().unwrap_or_default()
+}
+
+/// The [`version`] of all the user's series the market `symbol` names reads, a formula's being
+/// theirs together: it grows with a change to any of them. The default for a market that reads
+/// none.
+pub fn version_of(source: DataSource, symbol: &str) -> Version {
+    source
+        .own_series(symbol)
+        .iter()
+        .map(|series| version(series))
+        .fold(Version::default(), |sum, version| Version {
+            any: sum.any + version.any,
+            restated: sum.restated + version.restated,
+        })
 }
 
 /// When the newest value of the series `symbol` names became known, of those known by `now_ms`.

@@ -15,6 +15,9 @@ use crate::model::alert::{
     AlertState, AlertTriggerEvent, MarketQuote, PriceAlert, PriceUnit,
 };
 use crate::model::watchlist::new_id;
+use crate::model::watchlist::quote::maximum_price_age_secs;
+use degenview_market_core::DataSource;
+use degenview_market_core::market::quote::OwnReading;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 /// The most processed command ids remembered, to ignore a replay.
@@ -67,6 +70,7 @@ impl AlertEngine {
             if self.muted.contains(&alert.id) && !muted.contains(&alert.id) {
                 alert.previous_value = None;
                 alert.previous_at_ms = None;
+                alert.previous_own.clear();
                 alert.last_fingerprint = None;
             }
         }
@@ -211,6 +215,7 @@ impl AlertEngine {
         alert.updated_at_ms = now_ms;
         alert.previous_value = baseline;
         alert.previous_at_ms = None;
+        alert.previous_own.clear();
         alert.last_fingerprint = None;
         if matches!(alert.condition, AlertCondition::Unsupported { .. }) {
             alert.state = AlertState::Unsupported;
@@ -249,6 +254,7 @@ impl AlertEngine {
             // Resuming judges the price afresh: the next quote must cross from where it is now.
             alert.previous_value = baseline;
             alert.previous_at_ms = None;
+            alert.previous_own.clear();
             if let Some(armed) = baseline.and_then(|baseline| alert.condition.is_armed_at(baseline))
             {
                 alert.armed = armed;
@@ -325,11 +331,14 @@ impl AlertEngine {
                 continue;
             };
             // The user's own series can be corrected: a quote no newer than the one judged that
-            // says something else restates it. That is a new starting point, not a move.
-            let restated = quote.asset.source().restates_history()
+            // says something else restates it. That is a new starting point, not a move. A
+            // formula's quote is as new as its markets, so it says which of the user's values
+            // it was made from.
+            let restated = (quote.asset.source() == DataSource::Custom
                 && alert
                     .previous_at_ms
-                    .is_some_and(|at| quote.source_timestamp_ms <= at);
+                    .is_some_and(|at| quote.source_timestamp_ms <= at))
+                || rewritten(&alert.previous_own, quote);
             match alert.previous_value.filter(|_| !restated) {
                 Some(previous) => {
                     let above = alert.condition.crosses_above();
@@ -373,6 +382,7 @@ impl AlertEngine {
             }
             alert.previous_value = Some(current);
             alert.previous_at_ms = Some(quote.source_timestamp_ms);
+            alert.previous_own.clone_from(&quote.own);
             alert.last_fingerprint = Some(quote.fingerprint.clone());
             self.snapshot.alerts[position] = alert;
         }
@@ -382,6 +392,22 @@ impl AlertEngine {
         self.touch();
         events
     }
+}
+
+/// Whether the user's data in `quote` differs from what was `judged` by anything but a value
+/// just published: an import of the past or a correction, which move a formula without any market
+/// having moved.
+fn rewritten(judged: &[OwnReading], quote: &MarketQuote) -> bool {
+    quote.own.iter().any(|now| {
+        let Some(before) = judged.iter().find(|before| before.series == now.series) else {
+            return false;
+        };
+        let current_secs = maximum_price_age_secs((&now.series, DataSource::Custom));
+        let published = now.known_ms > before.known_ms
+            && quote.received_at_ms.saturating_sub(now.known_ms)
+                <= current_secs.saturating_mul(1_000);
+        before != now && !published
+    })
 }
 
 #[cfg(test)]
@@ -411,6 +437,7 @@ mod tests {
             maximum_age_secs: 60.0,
             fingerprint: fingerprint.to_owned(),
             candle: None,
+            own: Vec::new(),
         }
     }
 
@@ -1069,5 +1096,70 @@ mod tests {
         assert_eq!(value(&mut engine, 4, -9.0), 0);
         assert_eq!(value(&mut engine, 6, -1.0), 0);
         assert_eq!(value(&mut engine, 7, -6.0), 1);
+    }
+
+    /// A price of a formula made with the series `FORMULA_LEG`, whose newest value became known
+    /// `known_secs` ago; quotes are `at` seconds after [`T0`].
+    fn formula_value(
+        engine: &mut AlertEngine,
+        at: i64,
+        price: f64,
+        known_secs: i64,
+        value: f64,
+    ) -> usize {
+        let now = T0 + at * 1_000;
+        let own = OwnReading {
+            series: "FORMULA_LEG".to_owned(),
+            known_ms: known_secs * 1_000 + T0,
+            value,
+        };
+        let quote = MarketQuote {
+            asset: formula_asset(),
+            price,
+            unit: PriceUnit::Quote,
+            source_timestamp_ms: now,
+            received_at_ms: now,
+            maximum_age_secs: 60.0,
+            fingerprint: format!("{now}:{price}"),
+            candle: None,
+            own: vec![own],
+        };
+        engine.process(&quote, None, None).len()
+    }
+
+    fn formula_asset() -> AlertAsset {
+        let symbol = "CUSTOM:FORMULA_LEG*BINANCE:BTCUSDT";
+        AlertAsset::new(
+            InstrumentId::new(DataSource::Formula, symbol),
+            symbol,
+            symbol,
+        )
+    }
+
+    #[test]
+    fn importing_or_correcting_the_data_in_a_formula_fires_nothing() {
+        let condition = AlertCondition::CrossesAbove { target: 100.0 };
+        let mut alert = PriceAlert::new(formula_asset(), condition, T0);
+        alert.frequency = AlertFrequency::EveryTime;
+        let mut engine = AlertEngine::new(None);
+        engine.save_alert(alert, None, T0);
+        let long_ago = -86_400;
+        assert_eq!(formula_value(&mut engine, 0, 90.0, long_ago, 1.0), 0);
+        // The market moves, the data does not: a cross.
+        assert_eq!(formula_value(&mut engine, 10, 110.0, long_ago, 1.0), 1);
+        assert_eq!(formula_value(&mut engine, 20, 90.0, long_ago, 1.0), 0);
+        // The same value corrected, then newer ones that were published long ago.
+        assert_eq!(formula_value(&mut engine, 30, 120.0, long_ago, 2.0), 0);
+        assert_eq!(formula_value(&mut engine, 40, 90.0, long_ago, 1.0), 0);
+        assert_eq!(
+            formula_value(&mut engine, 50, 130.0, long_ago + 3_600, 3.0),
+            0
+        );
+        assert_eq!(
+            formula_value(&mut engine, 60, 90.0, long_ago + 3_600, 3.0),
+            0
+        );
+        // A value published just now is news.
+        assert_eq!(formula_value(&mut engine, 70, 140.0, 69, 4.0), 1);
     }
 }

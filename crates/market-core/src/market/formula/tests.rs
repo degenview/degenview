@@ -123,8 +123,6 @@ fn what_is_refused() {
     assert_eq!(error("2*3"), NoSymbol);
     assert_eq!(error("HKEX:700/2"), UnknownVenue("HKEX".to_owned()));
     assert_eq!(error("2*FORMULA:BTC"), Nested);
-    assert_eq!(error("CUSTOM:GOLD/BINANCE:BTCUSDT"), OwnData);
-    assert_eq!(error("2*custom:GOLD"), OwnData);
     assert_eq!(
         error("POLYMARKET:abc*100"),
         NoCandles(DataSource::Polymarket)
@@ -780,4 +778,140 @@ fn arithmetic_after_a_pair_venue_symbol_is_not_part_of_its_name() {
         canonical("(COINBASE:BTCUSD-1)*100"),
         "(COINBASE:BTC-USD-1)*100"
     );
+}
+
+/// Publishes series of the user's for these tests: `FX_CPI` and `FX_RATE` are values that stand,
+/// `FX_GOLD` is candles. The table is the process's, so the codes are these tests' own.
+fn own_series() {
+    use crate::market::custom::{CustomMarket, set};
+    let values = CustomMarket {
+        holds_value: true,
+        point_in_time: true,
+        ..CustomMarket::default()
+    };
+    set("FX_CPI", values.clone());
+    set("FX_RATE", values);
+    set(
+        "FX_GOLD",
+        CustomMarket {
+            grid: Grid::UsEquities,
+            simulates_orders: true,
+            ..CustomMarket::default()
+        },
+    );
+}
+
+fn flat(day: i64, close: f64) -> Kline {
+    let at = day * 86_400_000;
+    bar(at, close, close, close, close, 1.0)
+}
+
+fn closes(text: &str, series: &[Vec<Kline>]) -> Vec<(i64, f64)> {
+    combine(&formula(text), series, Timeframe::DAY_1)
+        .iter()
+        .map(|candle| (candle.open_time / 86_400_000, candle.close))
+        .collect()
+}
+
+#[test]
+fn the_users_own_series_are_markets_of_a_formula() {
+    assert_eq!(
+        canonical("custom:gold / binance:btcusdt"),
+        "CUSTOM:GOLD/BINANCE:BTCUSDT"
+    );
+    // A field of a series, and two series against each other.
+    assert_eq!(
+        canonical("CUSTOM:CPI.YOY-CUSTOM:RATE_US"),
+        "CUSTOM:CPI.YOY-CUSTOM:RATE_US"
+    );
+    assert_eq!(canonical("100*custom:cpi"), "100*CUSTOM:CPI");
+}
+
+#[test]
+fn a_value_stands_until_the_next_and_never_before_its_first() {
+    own_series();
+    let market = vec![flat(1, 10.0), flat(2, 20.0), flat(3, 30.0), flat(4, 40.0)];
+    // Published on the second day and again on the fourth.
+    let figure = vec![flat(2, 2.0), flat(4, 4.0)];
+    assert_eq!(
+        closes(
+            "BINANCE:BTCUSDT/CUSTOM:FX_CPI",
+            &[market.clone(), figure.clone()]
+        ),
+        [(2, 10.0), (3, 15.0), (4, 10.0)]
+    );
+    // Which leg is written first makes no difference to where the bars are.
+    assert_eq!(
+        closes(
+            "CUSTOM:FX_CPI*BINANCE:BTCUSDT",
+            &[figure.clone(), market.clone()]
+        ),
+        [(2, 40.0), (3, 60.0), (4, 160.0)]
+    );
+    // A standing value is one price for its bar and brings no volume.
+    let standing = combine(
+        &formula("BINANCE:BTCUSDT/CUSTOM:FX_CPI"),
+        &[
+            vec![bar(3 * 86_400_000, 10.0, 40.0, 8.0, 20.0, 7.0)],
+            figure,
+        ],
+        Timeframe::DAY_1,
+    );
+    let candle = &standing[0];
+    assert_eq!(
+        (candle.open, candle.high, candle.low, candle.close),
+        (5.0, 20.0, 4.0, 10.0)
+    );
+    assert_eq!(candle.volume, 7.0);
+    // The user's candles are matched as a market's are: no day without one.
+    assert_eq!(
+        closes(
+            "BINANCE:BTCUSDT/CUSTOM:FX_GOLD",
+            &[market, vec![flat(1, 5.0), flat(3, 5.0)]]
+        ),
+        [(1, 2.0), (3, 6.0)]
+    );
+}
+
+#[test]
+fn values_alone_have_a_bar_wherever_any_of_them_has_one() {
+    own_series();
+    assert_eq!(
+        closes(
+            "CUSTOM:FX_CPI-CUSTOM:FX_RATE",
+            &[
+                vec![flat(1, 10.0), flat(3, 12.0)],
+                vec![flat(2, 4.0), flat(4, 5.0)]
+            ]
+        ),
+        [(2, 6.0), (3, 8.0), (4, 7.0)]
+    );
+}
+
+#[test]
+fn a_formula_answers_for_the_users_data_in_it() {
+    own_series();
+    let source = DataSource::Formula;
+    let figures = "CUSTOM:FX_CPI-CUSTOM:FX_RATE";
+    let beside_a_coin = "BINANCE:BTCUSDT/CUSTOM:FX_CPI";
+    let beside_candles = "CUSTOM:FX_GOLD/BINANCE:BTCUSDT";
+    let markets = "BINANCE:ETHUSDT/BINANCE:BTCUSDT";
+    assert_eq!(source.own_series(figures), ["FX_CPI", "FX_RATE"]);
+    assert!(source.own_series(markets).is_empty());
+    for own in [figures, beside_a_coin, beside_candles] {
+        assert!(source.reads_own_data(own), "{own}");
+        assert!(source.restates_history(own), "{own}");
+    }
+    assert!(!source.restates_history(markets));
+    assert_eq!(source.series_of_values(figures), Some(true));
+    assert!(source.holds_last_value(figures));
+    assert_eq!(source.series_of_values(beside_a_coin), Some(false));
+    assert!(source.is_point_in_time(beside_a_coin));
+    assert!(!source.is_point_in_time(beside_candles));
+    assert!(source.simulates_orders(beside_candles));
+    assert!(source.simulates_orders(markets));
+    assert!(!source.simulates_orders(beside_a_coin));
+    // A value that stands keeps no hours: the formula keeps those of the legs that make bars.
+    assert_eq!(source.market_grid(beside_a_coin), Grid::Utc);
+    assert_eq!(source.market_grid(beside_candles), Grid::UsEquities);
 }

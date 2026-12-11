@@ -207,7 +207,7 @@ fn a_quote_is_the_newest_known_value_and_the_one_before_its_day() {
     let (_rig, venue) = rig_with_figures();
     let requests = ["CPI", "NOPE"].map(|symbol| QuoteRequest::plain(DataSource::Custom, symbol));
     let outcome = venue.fetch_quotes(Market::Spot, &requests).unwrap().outcome;
-    let quote = outcome.quotes["CPI"];
+    let quote = outcome.quotes["CPI"].clone();
     assert_eq!(
         (quote.price, quote.previous_day_price),
         (103.0, Some(100.0))

@@ -151,6 +151,7 @@ fn parse(
                     extended: None,
                     market_closed: false,
                     trade_time_unknown: false,
+                    own: Vec::new(),
                 },
             );
         }
@@ -393,6 +394,7 @@ mod tests {
             extended: None,
             market_closed: false,
             trade_time_unknown: false,
+            own: Vec::new(),
         }
     }
 

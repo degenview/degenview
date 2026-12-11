@@ -221,8 +221,10 @@ impl Series {
 
     /// Whether the user's series changed since it was last asked for.
     fn has_news(&self) -> bool {
-        self.instrument.source.restates_history()
-            && crate::service::custom::changes::version(&self.instrument.symbol).any
+        let instrument = &self.instrument;
+        instrument.source.restates_history(&instrument.symbol)
+            && crate::service::custom::changes::version_of(instrument.source, &instrument.symbol)
+                .any
                 != self.data_version
     }
 
@@ -693,9 +695,14 @@ fn request_newest(
     let (sender, receiver) = mpsc::channel();
     let instrument = series.instrument.clone();
     let market = series.venue_symbol();
-    let count =
-        market::history::refresh_count(instrument.source, series.candles.len(), CANDLE_LIMIT);
-    series.data_version = crate::service::custom::changes::version(&instrument.symbol).any;
+    let count = market::history::refresh_count(
+        instrument.source,
+        &instrument.symbol,
+        series.candles.len(),
+        CANDLE_LIMIT,
+    );
+    series.data_version =
+        crate::service::custom::changes::version_of(instrument.source, &instrument.symbol).any;
     let generation = series.generation.fetch_add(1, Ordering::AcqRel) + 1;
     let current: Weak<AtomicU64> = Arc::downgrade(&series.generation);
     let (worker, repaint) = (backend.clone(), ctx.clone());
@@ -759,6 +766,7 @@ fn receive_fetch(series: &mut Series, timeframe: Timeframe, now: Instant) -> boo
         Ok(fresh) => {
             let limit = market::history::refresh_count(
                 series.instrument.source,
+                &series.instrument.symbol,
                 fresh.candles.len(),
                 CANDLE_LIMIT,
             );
@@ -781,7 +789,10 @@ fn receive_fetch(series: &mut Series, timeframe: Timeframe, now: Instant) -> boo
                 series.instrument.source,
                 &series.candles,
                 merged,
-                series.instrument.source.restates_history(),
+                series
+                    .instrument
+                    .source
+                    .restates_history(&series.instrument.symbol),
             );
             if refreshed.restarted {
                 series.forget_history();
@@ -799,7 +810,12 @@ fn receive_fetch(series: &mut Series, timeframe: Timeframe, now: Instant) -> boo
         }
         Err(error) => {
             // The user's data was cleared or replaced by nothing: what was drawn is gone.
-            if series.instrument.source.restates_history() && error.kind == ErrorKind::NoData {
+            if series
+                .instrument
+                .source
+                .restates_history(&series.instrument.symbol)
+                && error.kind == ErrorKind::NoData
+            {
                 series.set_candles(Vec::new());
                 series.forget_history();
             }

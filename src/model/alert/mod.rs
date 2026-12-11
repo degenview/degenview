@@ -16,6 +16,7 @@ pub use unit::{FxRates, PriceUnit};
 
 use crate::model::watchlist::new_id;
 use degenview_market_core::exchange::Market;
+use degenview_market_core::market::quote::OwnReading;
 use degenview_market_core::{DataSource, InstrumentId};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -375,6 +376,10 @@ pub struct PriceAlert {
     /// The time of the quote `previous_value` is from, to know a correction from a new value.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub previous_at_ms: Option<i64>,
+    /// For a formula made with the user's data: the newest of each series `previous_value` was
+    /// made from.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub previous_own: Vec<OwnReading>,
     #[serde(default)]
     pub last_fingerprint: Option<String>,
     #[serde(default)]
@@ -407,6 +412,7 @@ impl PriceAlert {
             armed: true,
             previous_value: None,
             previous_at_ms: None,
+            previous_own: Vec::new(),
             last_fingerprint: None,
             created_at_ms: now_ms,
             updated_at_ms: now_ms,
@@ -520,6 +526,8 @@ pub struct MarketQuote {
     pub maximum_age_secs: f64,
     pub fingerprint: String,
     pub candle: Option<AlertCandleSnapshot>,
+    /// For a formula made with the user's data: the newest of each series in it.
+    pub own: Vec<OwnReading>,
 }
 
 impl MarketQuote {
@@ -850,6 +858,7 @@ mod tests {
             maximum_age_secs: 30.0,
             fingerprint: "f".into(),
             candle: None,
+            own: Vec::new(),
         };
         assert!(quote(1_030_000).is_fresh());
         assert!(!quote(1_030_001).is_fresh());

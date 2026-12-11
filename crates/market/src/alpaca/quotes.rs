@@ -341,6 +341,7 @@ fn parse<R: Borrow<QuoteRequest>>(
                 extended: None,
                 market_closed: false,
                 trade_time_unknown: false,
+                own: Vec::new(),
             },
         );
     }

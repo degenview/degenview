@@ -15,8 +15,10 @@ use crate::catalog::registry::Registry;
 use crate::error::{ErrorKind, ProviderError};
 use crate::venue::candles::{CandleRequest, Span};
 use degenview_data_core::{MemoryStore, ObservationStore, StoreError, SymbolDefinition};
+use degenview_market_core::VenueSymbol;
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::oanda::OandaCredentials;
+use degenview_market_core::market::quote::SourceQuote;
 use degenview_market_core::{DataSource, Kline};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap, VecDeque};
@@ -494,9 +496,16 @@ pub struct FakeLegs {
     asked: Mutex<Vec<String>>,
     ranges_fail: Mutex<HashMap<String, ProviderError>>,
     held_from: Mutex<HashMap<String, i64>>,
+    own: Mutex<HashMap<String, Vec<SourceQuote>>>,
 }
 
 impl FakeLegs {
+    /// What the user's series `symbol` says it holds newest: each of `quotes` once, the last
+    /// from then on.
+    pub fn answer_own(&self, symbol: &str, quotes: Vec<SourceQuote>) {
+        lock(&self.own).insert(symbol.to_owned(), quotes);
+    }
+
     /// Makes every request for a time range of `key` fail; its newest candles are still served.
     pub fn fail_ranges(&self, key: &str, error: ProviderError) {
         lock(&self.ranges_fail).insert(key.to_owned(), error);
@@ -519,6 +528,18 @@ impl FakeLegs {
 }
 
 impl Legs for FakeLegs {
+    fn own_quote(&self, symbol: &VenueSymbol) -> Result<Option<SourceQuote>, ProviderError> {
+        let mut own = lock(&self.own);
+        let Some(quotes) = own.get_mut(symbol.as_str()) else {
+            return Ok(None);
+        };
+        Ok(if quotes.len() > 1 {
+            Some(quotes.remove(0))
+        } else {
+            quotes.first().cloned()
+        })
+    }
+
     fn candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
         let source = request.symbol.source();
         let key = format!("{}:{}", source.watchlist_slug(), request.symbol.as_str());

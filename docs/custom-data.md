@@ -93,6 +93,8 @@ A series is the market `CUSTOM:CODE` (`CUSTOM:CODE.FIELD` for one field) of `Dat
   there by the app (`market::custom`): where its bars are cut, decimal places, currency,
   `syminfo.type`, whether it has volume, how soon it is stale. `service::custom::set_definitions`
   does that when the app or its alert service starts and after each change.
+- **Formulas.** A series may be a leg of a formula (`CUSTOM:GOLD/BINANCE:BTCUSDT`):
+  [Formula charts](formula-symbols.md#the-users-data).
 - **Never traded.** `DataSource::is_tradable` is false: paper and live orders are refused and a
   portfolio cannot hold one.
 - **Chart type.** A series of values (`DataSource::series_of_values`) opens as a line: one number
@@ -344,14 +346,14 @@ user typed stay visible; a value of own data does not:
 
 | Path to a value | Where it is refused |
 | --- | --- |
-| A call naming `source: custom` (search, quotes, candles, add chart, alert, watchlist) | `mcp::tools::names_own_data`, before the call starts |
+| A call naming `source: custom`, or a formula made with a series (search, quotes, candles, add chart, alert, watchlist) | `mcp::tools::names_own_data`, before the call starts |
 | A search naming no source | `custom` is left out of what is searched |
 | A chart's candles, readings, session statistics, drawings, scripts, picture | `host::mcp::own_data::check`, from `McpCommand::shown_chart` |
 | `include_quotes` on a watchlist | the quote of an own market is left out |
 | Moving or resuming a price alert on own data; the replay of a workspace that shows it | `host::mcp::own_data::check` |
 | A percent alert's reference and target; a script alert's runtime error text | `host::mcp::own_data::redact` |
 
-A chart "shows own data" when its market is `custom`, a compared market is, or a script on it asked
+A chart "shows own data" when its market is `custom` or a formula made with a series, a compared market is, or a script on it asked
 for one (`SeriesHold::read_own_data`, set when asked and kept by the runs that follow). A new MCP
 command answers `shown_chart` itself; the matches have no wildcard.
 

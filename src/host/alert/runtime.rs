@@ -13,8 +13,8 @@ use crate::service::fx::FxRateService;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::{self, SharedStore};
 use degenview_market::ports::series::SeriesLibrary;
+use degenview_market_core::InstrumentId;
 use degenview_market_core::lock::lock;
-use degenview_market_core::{DataSource, InstrumentId};
 use std::collections::HashMap;
 use std::fs::{File, OpenOptions};
 use std::io;
@@ -202,8 +202,7 @@ impl OwnData {
         }
         let symbols: Vec<String> = alerts_on
             .iter()
-            .filter(|instrument| instrument.source == DataSource::Custom)
-            .map(|instrument| instrument.symbol.clone())
+            .flat_map(|instrument| instrument.source.own_series(&instrument.symbol))
             .collect();
         self.reader
             .follow(away::app_is_open(directory), sources, &series, &symbols);

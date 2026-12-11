@@ -703,7 +703,7 @@ impl DegenViewMcp {
             Err(_) => return Err(failure(&McpError::Timeout)),
         };
         self.still_allowed(&client, Permission::MarketsRead)?;
-        if source == DataSource::Custom {
+        if source.reads_own_data(&instrument.symbol) {
             self.still_allowed(&client, Permission::DataSourcesRead)?;
         }
         let meta = CandleMeta {
@@ -828,7 +828,8 @@ impl DegenViewMcp {
             // The user's own markets are listed either way, priced only for a client that may
             // read them.
             let own_data = self.shared.allows(&client.id, Permission::DataSourcesRead);
-            let priced = |market: &InstrumentId| own_data || market.source != DataSource::Custom;
+            let priced =
+                |market: &InstrumentId| own_data || !market.source.reads_own_data(&market.symbol);
             let asked: Vec<InstrumentId> = page
                 .markets
                 .iter()
@@ -1007,7 +1008,7 @@ impl DegenViewMcp {
             .count();
         if markets
             .iter()
-            .any(|market| market.source == DataSource::Custom)
+            .any(|market| market.source.reads_own_data(&market.symbol))
         {
             self.still_allowed(client, Permission::DataSourcesRead)?;
         }

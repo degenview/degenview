@@ -253,9 +253,18 @@ fn a_chart_with_a_script_pages_back_until_it_holds_what_scripts_run_over() {
 #[test]
 fn a_rewritten_history_replaces_what_is_held_and_is_asked_for_whole() {
     let source = DataSource::Custom;
-    assert_eq!(refresh_count(source, 1_500, 500), 1_500);
-    assert_eq!(refresh_count(source, 20, 500), 500);
-    assert_eq!(refresh_count(DataSource::Binance, 1_500, 500), 500);
+    assert_eq!(refresh_count(source, "GOLD", 1_500, 500), 1_500);
+    assert_eq!(refresh_count(source, "GOLD", 20, 500), 500);
+    assert_eq!(
+        refresh_count(DataSource::Binance, "BTCUSDT", 1_500, 500),
+        500
+    );
+    // A formula made with the user's data is rewritten with it; another is not.
+    let formula = DataSource::Formula;
+    let own = "CUSTOM:GOLD/BINANCE:BTCUSDT";
+    assert_eq!(refresh_count(formula, own, 1_500, 500), 1_500);
+    let markets = "BINANCE:ETHUSDT/BINANCE:BTCUSDT";
+    assert_eq!(refresh_count(formula, markets, 1_500, 500), 500);
 }
 
 #[test]

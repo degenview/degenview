@@ -160,7 +160,7 @@ pub fn fetch_candles(request: &CandleRequest<'_>) -> Result<Vec<Kline>, Provider
     // which in a provider's answer is only ever a time left out.
     let fetch = |request: &CandleRequest<'_>| {
         let candles = venue.candles().fetch(request)?;
-        Ok(if source.restates_history() {
+        Ok(if source.restates_history(request.symbol.as_str()) {
             candles
         } else {
             normalize(candles)
@@ -172,7 +172,11 @@ pub fn fetch_candles(request: &CandleRequest<'_>) -> Result<Vec<Kline>, Provider
     let symbol = request.symbol;
     let timeframe = request.timeframe;
     let tail = |limit: u32| fetch(&CandleRequest::latest(symbol, timeframe, limit as usize));
-    match cache::policy(symbol.listing(), timeframe) {
+    // What may be rewritten is never held: a formula made with the user's data, as the data
+    // itself.
+    let policy = cache::policy(symbol.listing(), timeframe)
+        .filter(|_| !source.restates_history(symbol.as_str()));
+    match policy {
         Some(policy) => cache::fetch(symbol, timeframe, limit as u32, policy, tail),
         None => tail(limit as u32),
     }

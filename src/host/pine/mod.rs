@@ -27,7 +27,6 @@ use crate::service::keychain::api_keys;
 use crate::store::scripts::registry::LibraryRegistry;
 use degenview_market::error::{ErrorKind, ProviderError};
 use degenview_market::retry::while_transient;
-use degenview_market_core::DataSource;
 use degenview_market_core::market::bucket::{FoldPlan, Grid};
 use degenview_market_core::market::venue;
 use degenview_market_core::{Kline, Timeframe, VenueSymbol};
@@ -61,7 +60,9 @@ impl KlineSecurityDataProvider {
     /// or fetched. A ticker construction is applied to the whole of it.
     fn serve(&self, key: &SecurityKey, chart: Option<ChartSpan>) -> Option<Vec<Kline>> {
         let (plain, _) = ticker::split(&key.symbol);
-        if resolve_symbol(plain).is_some_and(|market| market.source() == DataSource::Custom) {
+        if resolve_symbol(plain)
+            .is_some_and(|market| market.source().reads_own_data(market.as_str()))
+        {
             self.hold.note_own_data();
         }
         let settle_ms = settle_ms_of(&key.symbol);
@@ -600,6 +601,8 @@ fn run_holding(
 
 #[cfg(test)]
 mod tests {
+    use degenview_market_core::DataSource;
+
     #[test]
     fn a_script_can_ask_for_a_yahoo_stock_by_its_slug() {
         // A ticker that names extended hours asks for them below a day, and not from a day up.

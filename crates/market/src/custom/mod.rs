@@ -66,7 +66,8 @@ impl Custom {
         self.clock.now_ms().saturating_add(1)
     }
 
-    fn quote(&self, symbol: &str) -> Result<Option<SourceQuote>, ProviderError> {
+    /// The newest value of `symbol`; its time is when that was known.
+    pub fn quote(&self, symbol: &str) -> Result<Option<SourceQuote>, ProviderError> {
         let (definition, name) = self.resolve(symbol)?;
         let store = self
             .series
