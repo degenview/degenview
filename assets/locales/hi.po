@@ -23374,6 +23374,10 @@ msgid "A formula can't hold another formula."
 msgstr "एक फ़ॉर्मूले के अंदर दूसरा फ़ॉर्मूला नहीं हो सकता।"
 
 #: src/model/labels.rs
+msgid "A formula can't use your own data series."
+msgstr "फ़ॉर्मूला आपकी अपनी डेटा श्रृंखलाओं का उपयोग नहीं कर सकता।"
+
+#: src/model/labels.rs
 msgid "A formula needs at least one market."
 msgstr "फ़ॉर्मूले में कम से कम एक मार्केट होना चाहिए।"
 
