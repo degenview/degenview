@@ -134,6 +134,22 @@ pub(super) fn copy_button_with(
     }
 }
 
+/// The width [`capsule`] takes for `text` when it is given none.
+pub(in crate::ui) fn capsule_width(ui: &Ui, text: &str) -> f32 {
+    capsule_galley(ui, text, egui::Color32::WHITE).size().x + 14.0
+}
+
+fn capsule_galley(ui: &Ui, text: &str, ink: egui::Color32) -> std::sync::Arc<egui::Galley> {
+    kit::galley(
+        ui,
+        text,
+        kit::size::CAPTION,
+        kit::MEDIUM,
+        ink,
+        f32::INFINITY,
+    )
+}
+
 /// A label capsule in a tone's soft colours (a faint plate, a legible shade, a hairline edge),
 /// painted at its exact size. With a `width` the text is centred in a capsule that wide, so a
 /// column of them lines up whatever the text.
@@ -144,16 +160,9 @@ pub(in crate::ui) fn capsule(
     width: Option<f32>,
 ) -> egui::Response {
     let ink = tone.text();
-    let galley = kit::galley(
-        ui,
-        text,
-        kit::size::CAPTION,
-        kit::MEDIUM,
-        ink,
-        f32::INFINITY,
-    );
+    let galley = capsule_galley(ui, text, ink);
     let size = vec2(
-        width.unwrap_or(galley.size().x + 14.0),
+        width.unwrap_or_else(|| capsule_width(ui, text)),
         galley.size().y + 4.0,
     );
     let (rect, response) = ui.allocate_exact_size(size, Sense::hover());

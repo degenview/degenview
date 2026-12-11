@@ -42,8 +42,20 @@ impl Screen {
         events: Vec<egui::Event>,
         body: impl FnMut(&mut egui::Ui),
     ) -> egui::FullOutput {
+        self.run_in(egui::ViewportId::ROOT, events, body)
+    }
+
+    /// Runs one frame of the window `viewport`. Every window of the app draws with one context.
+    pub(crate) fn run_in(
+        &mut self,
+        viewport: egui::ViewportId,
+        events: Vec<egui::Event>,
+        body: impl FnMut(&mut egui::Ui),
+    ) -> egui::FullOutput {
         self.time += 0.1;
         let raw = egui::RawInput {
+            viewport_id: viewport,
+            viewports: std::iter::once((viewport, egui::ViewportInfo::default())).collect(),
             screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, self.size)),
             time: Some(self.time),
             events,

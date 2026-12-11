@@ -1,13 +1,14 @@
 //! Where the quote engine gets prices from: the venues, one batched call per source. Tests
 //! substitute a recorder for the live provider, or run the real venues on fake ports.
 
+use crate::model::watchlist::daily_change::{DailyChange, day_reference, reference_candles};
 use crate::service::{wiring, work_queue};
 use degenview_market::error::ProviderError;
 use degenview_market::venue::Venue;
 use degenview_market::venue::quotes::{Background, Outcome, QuoteRequest};
 use degenview_market::venues::Venues;
 use degenview_market_core::exchange::Market;
-use degenview_market_core::{DataSource, Listing};
+use degenview_market_core::{DataSource, InstrumentId, Listing};
 
 /// How a source's prices reach the engine.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -54,6 +55,19 @@ pub trait QuoteProvider: Send + Sync {
 
     /// The network of a pair of `source` saved without one, from its address.
     fn resolve_chain(&self, source: DataSource, address: &str) -> Option<String>;
+
+    /// The previous daily close of `instrument` as of `now_ms` (of its market's day: the UTC day
+    /// for crypto, the 17:00 New York trading day for forex), the price its change since the
+    /// close is measured from. `None` when it has not traded today or has no such day.
+    ///
+    /// A provider with no candles to read gives none, as a test's stand-in does.
+    fn day_reference(
+        &self,
+        _instrument: &InstrumentId,
+        _now_ms: i64,
+    ) -> Result<Option<f64>, ProviderError> {
+        Ok(None)
+    }
 }
 
 /// The prices the venues give.
@@ -120,6 +134,26 @@ impl QuoteProvider for LiveProvider<'_> {
             .venue(source)
             .pool_chains()?
             .resolve_chain(address)
+    }
+
+    fn day_reference(
+        &self,
+        instrument: &InstrumentId,
+        now_ms: i64,
+    ) -> Result<Option<f64>, ProviderError> {
+        let Some(grid) = DailyChange::day_grid(instrument.source) else {
+            return Ok(None);
+        };
+        // The candles the market's own day is read from, as a glance: a source that keeps its
+        // downloads (Tiingo's budget) is read, not asked.
+        let (timeframe, count) = reference_candles(grid, now_ms);
+        let candles = crate::service::glance_klines(
+            instrument.source,
+            &instrument.canonical_symbol(),
+            timeframe,
+            count as u32,
+        )?;
+        Ok(day_reference(grid, &candles, now_ms))
     }
 }
 

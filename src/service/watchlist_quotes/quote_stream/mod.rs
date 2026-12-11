@@ -164,6 +164,35 @@ mod tests {
         }
     }
 
+    /// Run with `cargo test --lib quote_stream::tests::live_kucoin -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "needs the network"]
+    fn live_kucoin_ticks_each_market_past_an_unlisted_one() {
+        use std::collections::HashMap;
+        use std::time::{Duration, Instant};
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let _socket = connect(
+            DataSource::KuCoin,
+            &["NOPE-USDT", "BTC-USDT", "ETH-USDT"],
+            sender,
+        );
+        let mut heard: HashMap<String, usize> = HashMap::new();
+        let deadline = Instant::now() + Duration::from_secs(60);
+        while Instant::now() < deadline
+            && ["BTC-USDT", "ETH-USDT"]
+                .iter()
+                .any(|id| heard.get(*id).copied() < Some(2))
+        {
+            if let Ok(tick) = receiver.recv_timeout(Duration::from_secs(1)) {
+                assert!(tick.quote.price > 0.0, "{tick:?}");
+                assert!(tick.quote.timestamp_ms.is_some(), "{tick:?}");
+                *heard.entry(tick.product_id).or_default() += 1;
+            }
+        }
+        println!("ticks {heard:?}");
+        assert_eq!(heard.len(), 2, "{heard:?}");
+    }
+
     /// Run with `cargo test --lib quote_stream::tests::live_bitstamp -- --ignored --nocapture`.
     #[test]
     #[ignore = "needs the network"]

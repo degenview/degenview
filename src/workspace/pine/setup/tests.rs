@@ -373,6 +373,27 @@ plot(close)";
 }
 
 #[test]
+fn a_scripts_settings_popover_opens_as_dense_as_it_was_left() {
+    let (mut workspace, chart, _ctx) = workspace();
+    let source = "//@version=6\nindicator(\"Len\")\nlen = input.int(14, \"Length\")\nplot(close)";
+    workspace.add_script(chart, NewScript::new(None, "Len", source));
+    let id = scripts(&workspace)[0].id;
+    let anchor = egui::Rect::from_min_size(egui::Pos2::new(100.0, 60.0), egui::vec2(40.0, 20.0));
+    workspace.toggle_script_popover(chart, id, anchor);
+    assert!(!workspace.script_popover.as_ref().unwrap().is_compact());
+    workspace.toggle_script_popover(chart, id, anchor);
+
+    workspace
+        .store
+        .lock()
+        .unwrap()
+        .set_script_inputs_compact(true)
+        .unwrap();
+    workspace.toggle_script_popover(chart, id, anchor);
+    assert!(workspace.script_popover.as_ref().unwrap().is_compact());
+}
+
+#[test]
 fn the_confirm_sheet_shuts_a_scripts_settings_popover() {
     let (mut workspace, chart, ctx) = workspace();
     let source = "//@version=6\nindicator(\"Len\")\nlen = input.int(14, \"Length\")\nplot(close)";

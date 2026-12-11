@@ -494,6 +494,7 @@ mod tests {
             (DataSource::Kraken, None),
             (DataSource::Bybit, None),
             (DataSource::Bitget, None),
+            (DataSource::KuCoin, None),
             (DataSource::Gate, None),
             (DataSource::Mexc, None),
             (DataSource::Bitvavo, None),
@@ -506,9 +507,11 @@ mod tests {
             (DataSource::Oanda, None),
             (DataSource::Tiingo, Some(1)),
             (DataSource::Biquote, None),
+            (DataSource::CryptoCap, None),
             (DataSource::Polymarket, None),
             (DataSource::Kalshi, None),
             (DataSource::CoinMarketCap, None),
+            (DataSource::Formula, Some(0)),
         ];
         assert_eq!(expected.map(|(source, _)| source), DataSource::ALL);
         for (source, held) in expected {

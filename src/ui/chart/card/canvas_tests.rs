@@ -10,7 +10,7 @@ use crate::model::chart::canvas::{
 use crate::model::chart::kind::LineDash;
 use crate::model::chart::sync::BarPeriod;
 use crate::model::chart::viewport::MIN_VISIBLE as MIN_VISIBLE_CANDLES;
-use crate::model::{ChartCanvas, IndicatorConfig, SmallPrices};
+use crate::model::{ChartCanvas, IndicatorConfig, MomentFormat, SmallPrices};
 use crate::service::work_queue::wait_until;
 use crate::ui::chart::buttons::NavAction;
 use crate::ui::replay::overlay::ReplayChartFrame;
@@ -406,6 +406,61 @@ fn writing_the_zeros_out_gives_plain_decimals() {
             "{label} spells the zeros"
         );
     }
+}
+
+/// A market cap is a sum of trillions: its axis, price tag and legend write it in units, as
+/// TradingView does, and the clipboard keeps every digit.
+#[test]
+fn a_market_cap_chart_writes_its_prices_in_units() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    harness.source = DataSource::CryptoCap;
+    harness.symbol = "TOTAL";
+    harness.candles = scaled_series(1.7e10);
+    let (drawn, _) = harness.draw();
+    let labels = axis_texts(&drawn);
+    assert!(labels.len() >= 3, "{labels:?}");
+    for label in &labels {
+        assert!(
+            (label.ends_with('T') || label.ends_with('B')) && !label.contains(','),
+            "{label} is not in units"
+        );
+    }
+    // Nothing on the chart (axis, price tag, legend, hover) writes a sum digit by digit.
+    for (_, text, _) in &drawn.texts {
+        assert!(
+            text.chars().filter(char::is_ascii_digit).count() < 9,
+            "{text} is every digit"
+        );
+    }
+    // Neighbouring labels tell each other apart.
+    let mut told = labels.clone();
+    told.dedup();
+    assert_eq!(told, labels);
+    let last = harness.candles.last().expect("candles").close;
+    let format = harness.card.price_format();
+    assert!(format.in_units);
+    assert!(
+        format.format(last).ends_with('T') && format.format(last).len() <= 6,
+        "{}",
+        format.format(last)
+    );
+    assert!(format.plain(last).len() > 12 && !format.plain(last).contains(','));
+    // Pinned places write the whole number again.
+    harness.card.appearance_mut().axis_decimals = Some(0);
+    let pinned = harness.card.price_format();
+    assert!(pinned.format(last).contains(','), "{}", pinned.format(last));
+}
+
+#[test]
+fn a_dominance_chart_keeps_its_two_places() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    harness.source = DataSource::CryptoCap;
+    harness.symbol = "BTC.D";
+    harness.candles = scaled_series(0.55);
+    harness.draw();
+    let format = harness.card.price_format();
+    assert!(!format.in_units);
+    assert_eq!(format.format(55.481_2), "55.48");
 }
 
 #[test]
@@ -898,6 +953,7 @@ fn names_the_time_ahead(mut harness: Harness) -> bool {
         slot * HOUR,
         harness.card.timeframe,
         DataSource::Binance.market_grid("X"),
+        MomentFormat::default(),
     );
     drawn.texts.iter().any(|(_, text, _)| *text == wanted)
 }

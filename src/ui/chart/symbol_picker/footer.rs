@@ -21,6 +21,8 @@ pub(super) struct Footer<'a> {
     pub ticked: Option<String>,
     /// What the last pick added to a watchlist.
     pub added: Option<&'a str>,
+    /// Escape leads back instead of closing.
+    pub goes_back: bool,
 }
 
 /// The keys that work here, and the button for ticked choices, whose press is returned. A narrow
@@ -39,7 +41,12 @@ pub(super) fn show(ui: &mut Ui, area: Rect, footer: Footer) -> bool {
         }
     }));
     hints.push(Hint::new(&["Tab"], tr!("Switch tab")));
-    hints.push(Hint::new(&["Esc"], tr!("Close")));
+    let escape = if footer.goes_back {
+        tr!("Back")
+    } else {
+        tr!("Close")
+    };
+    hints.push(Hint::new(&["Esc"], escape));
 
     // What sits at the right edge: the button for ticked choices, else what was just added.
     let mut right = area.right() - PADDING;
@@ -133,6 +140,7 @@ pub(super) fn return_hint(
         },
         Primary::AddChart => tr!("Add chart").to_owned(),
         Primary::AddCard => tr!("Add card").to_owned(),
+        Primary::OpenChain => tr!("Show options").to_owned(),
     }
 }
 

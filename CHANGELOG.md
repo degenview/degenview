@@ -4,6 +4,77 @@ What changed for people who use DegenView, release by release, newest first. `to
 each section from the fragments in `changes/` when it cuts the release, and the app shows the
 sections between your version and the one on offer before it updates.
 
+## 0.6.0-rc.50 (2026-12-11)
+
+### New
+
+- Chart a formula of markets, such as BTCUSDT/ETHUSDT or (BTC/ETH)-TOTAL2: type it into the symbol search, then chart it, compare it or add it to a watchlist.
+- Canadian stocks and ETFs on the TSX and TSX Venture (such as RY.TO) can be searched, charted and watched through Yahoo Finance, with no key.
+- Portfolios can hold stocks and ETFs priced in Canadian dollars, such as RY.TO, and can report in Canadian dollars.
+- A watchlist row now shows a US stock's pre-market, after-hours or overnight price under the last price, with its move under the change column. An Ext column (Columns ▸ Extended hours) lines the moves up and can be sorted by.
+- DegenView can look up host names through an encrypted DNS server (DNS over HTTPS): Cloudflare, Google, OpenDNS or your own, in Settings → Network.
+- The floating favorites toolbar for drawing tools and cursors can now be rearranged by dragging its buttons.
+- Bybit's inverse (coin-margined) perpetuals, such as BTCUSD.P, can be found in search and imported from TradingView, with live candles, watchlist prices and an order book.
+- A script's settings have a Compact switch that lists inputs in smaller rows without their descriptions, which show on hover.
+
+### Fixed
+
+- A script that names a pair the way TradingView does, such as COINBASE:BTCUSD, KRAKEN:XBTUSD or OANDA:EURUSD, now gets that market instead of an error.
+- A script that asks for a well-known US stock or fund by its ticker alone, such as AAPL or SPY, now gets that stock, as on TradingView, instead of looking for it on Binance.
+- Bitvavo's weekly and monthly charts no longer miss or cut off candles when older history loads, and they now update live.
+- Hyperliquid charts no longer lose days from before 2023 when older history loads.
+- Charts of very small values, such as a coin priced in billionths, are no longer drawn as a flat line.
+
+### Fixed in release candidates
+
+- A Yahoo Finance stock with a share class (such as BRK-B) is no longer cut off at the hyphen, which could show another company's logo or name it by half its ticker.
+- European ETFs from Yahoo Finance (such as DCAM.PA) are no longer refused as “Not a US stock ticker” when a watchlist is imported or when an AI app asks for them.
+- The symbol search preview now draws a stock's chart as soon as its market opens, instead of saying there is none for the first 15 minutes.
+
+## 0.6.0-rc.49 (2026-12-09)
+
+### New
+
+- The change of a crypto or forex market can be measured since the previous daily close, as TradingView does, instead of over the last 24 hours (Settings ▸ Appearance ▸ Watchlist).
+- A chart's price scale can be inverted so prices grow downward (Alt+I, the price-axis menu or Settings ▸ Appearance), and the volume bars can have their own rising and falling colours.
+- AI apps connected through the MCP server can now read a US stock's company data: latest figures, income statement, balance sheet, cash flow, ratios, earnings releases, dividends, splits and SEC filings. It needs the same Markets permission as quotes.
+- Hold Shift to keep a line or channel level, upright or at 45° while you draw it or drag its end, and to move a drawing along one axis only.
+- You can pick how charts write dates and times: TradingView's date formats, the weekday, and a 12-hour clock.
+- The symbol picker has an ETFs tab, and funds no longer crowd the Stocks tab.
+- A middle click removes the drawing or indicator under the pointer, as on TradingView.
+- The ETFs tab includes funds listed on supported European exchanges.
+- Volume profiles let you draw the point of control and the value area lines solid, dashed or dotted.
+
+### Fixed
+
+- AI apps connected through the MCP server now see every tool right away after you change their permissions, without reconnecting, and a refused call says which permission to turn on.
+- Time cycles now always rise from one baseline, as in TradingView, instead of flipping under the line when the second point is lower.
+
+## 0.6.0-rc.48 (2026-12-09)
+
+### New
+
+- Stock charts can show pre-market, after-hours and overnight candles: switch with the RTH / ETH button in the chart's bottom right corner. Overnight needs Alpaca.
+- Options: the symbol picker has an Options tab with the calls and puts of US stocks and ETFs from Yahoo Finance or Alpaca. Pick a contract to chart it.
+- Pine Studio can now backtest over 5,000, 20,000 or 99,000 bars instead of only 500, the report shows which dates it covered, and scripts may run for 40 seconds instead of 10.
+- Chart the crypto market the way TradingView counts it: TOTAL, TOTAL2, TOTAL3 and the Bitcoin, Ether and Tether dominances (BTC.D, ETH.D, USDT.D) are in search and the Crypto and Indices tabs, built from CoinMarketCap's website data, which it does not document, and Pine scripts can ask for them by name.
+- KuCoin spot markets: search, charts with history, live prices and watchlists, with no API key.
+- A drawing tool now puts itself down after one drawing and the cursor comes back. Keep drawing, on the left toolbar, is now off for everyone; turn it on to draw several in a row.
+- US stocks (Alpaca) show their night price, marked Overnight, since the exchanges began trading around the clock on weekdays.
+- Pine scripts can ask for any market the symbol search lists by its exchange, such as NASDAQ:AAPL.
+- You can close the Alpaca suggestion in symbol search, and it stays closed.
+
+### Fixed
+
+- With the symbol picker or the same dialog open in two windows, the list in one window no longer stops scrolling before its end, and what you type there no longer comes out backwards.
+- Importing from TradingView now finds more pairs on OKX, Kraken, Gate.io and Coinbase, such as those priced in Turkish lira.
+- Searching Kraken for pairs such as AIXBT or SNX/BTC now finds them.
+
+### Fixed in release candidates
+
+- On Windows PCs whose graphics card no longer supports DirectX 12, such as Intel HD 4600, DegenView uses the card through OpenGL instead of drawing on the processor, which made the cursor and charts lag.
+- A stock named by its US exchange, such as NASDAQ:AAPL, is now found in symbol search and watchlist import without Alpaca keys, through Yahoo Finance.
+
 ## 0.6.0-rc.47 (2026-12-08)
 
 ### New

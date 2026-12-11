@@ -1,13 +1,16 @@
 //! What a watchlist row shows for one market. Transient: never stored with a
 //! watchlist, and a missing value stays `None` so the row shows a dash, not zero.
 
-use crate::format::in_currency;
+use crate::format::{COUNT_UNITS, in_currency};
 use crate::i18n::{tr, tr_c};
-use crate::model::{PriceFormat, SmallPrices};
+use crate::model::PriceFormat;
 use degenview_market_core::DataSource;
+use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::market::crypto_cap;
 use degenview_market_core::market::quote::{ExtendedQuote, SourceQuote, VolumeKind};
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::market::session::forex;
+use degenview_market_core::market::yahoo_listing;
 
 /// Text for a value the provider did not supply.
 pub const MISSING: &str = "–";
@@ -28,6 +31,7 @@ impl ChangeBasis {
             | DataSource::Kraken
             | DataSource::Bybit
             | DataSource::Bitget
+            | DataSource::KuCoin
             | DataSource::Gate
             | DataSource::Mexc
             | DataSource::Bitvavo
@@ -36,8 +40,12 @@ impl ChangeBasis {
             | DataSource::CoinGecko
             | DataSource::DexScreener
             | DataSource::Oanda
-            | DataSource::Tiingo => Self::Rolling24h,
-            DataSource::Alpaca | DataSource::Yahoo | DataSource::Biquote => Self::PreviousClose,
+            | DataSource::Tiingo
+            | DataSource::CryptoCap => Self::Rolling24h,
+            // Its price is the newest day's close against the one before it.
+            DataSource::Alpaca | DataSource::Yahoo | DataSource::Biquote | DataSource::Formula => {
+                Self::PreviousClose
+            }
             DataSource::Polymarket | DataSource::Kalshi | DataSource::CoinMarketCap => Self::Window,
         }
     }
@@ -148,6 +156,23 @@ impl WatchlistQuote {
         }
     }
 
+    /// The same quote with its change measured from `previous`, the previous daily close,
+    /// instead of the rolling 24 hours the exchange or broker gives.
+    pub fn since_previous_close(&self, previous: f64) -> Self {
+        if !(previous.is_finite() && previous > 0.0) {
+            return self.clone();
+        }
+        let Some(last) = self.last.filter(|last| last.is_finite()) else {
+            return self.clone();
+        };
+        Self {
+            change: Some(last - previous),
+            change_percent: Some((last / previous - 1.0) * 100.0),
+            change_basis: Some(ChangeBasis::PreviousClose),
+            ..self.clone()
+        }
+    }
+
     pub fn unsupported(note: Option<String>) -> Self {
         Self {
             freshness: Freshness::Unsupported,
@@ -182,9 +207,14 @@ impl WatchlistQuote {
                 change = Some(delta);
                 // Percentage points of probability.
                 percent = Some(delta * 100.0);
-            } else if previous > 0.0 {
-                change = Some(quote.price - previous);
-                percent = Some((quote.price / previous - 1.0) * 100.0);
+            } else {
+                // Elsewhere a reference at or below zero is a bad price, and gives no move.
+                if previous > 0.0 || source.takes_values_below_zero() {
+                    change = Some(quote.price - previous);
+                }
+                if source.move_has_share(previous, quote.price) {
+                    percent = Some((quote.price / previous - 1.0) * 100.0);
+                }
             }
         }
         Self {
@@ -231,11 +261,17 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
         | DataSource::Biquote => 5,
         // Every ticker is one request, which weighs 25 of Bitvavo's 1,000 a minute.
         // Hyperliquid's quotes are one query per dex, each weighing 20 of 1,200 a minute.
-        DataSource::Bitvavo
+        // KuCoin's socket brings its prices; the poll beside it is every ticker, half a megabyte.
+        DataSource::KuCoin
+        | DataSource::Bitvavo
         | DataSource::Bitstamp
         | DataSource::DexScreener
-        | DataSource::Hyperliquid => 10,
+        | DataSource::Hyperliquid
+        // A request for every leg.
+        | DataSource::Formula => 10,
         DataSource::CoinGecko | DataSource::Polymarket | DataSource::Kalshi => 30,
+        // Its readings come every five minutes and are kept for one.
+        DataSource::CryptoCap => 60,
         DataSource::CoinMarketCap => 0,
     }
 }
@@ -251,6 +287,14 @@ pub fn maximum_price_age_secs((symbol, source): (&str, DataSource)) -> i64 {
     }
 }
 
+/// How old the newest reading of a crypto market cap is allowed to be, which is also how old its
+/// own time is when a price alert judges it. The readings are one `FINEST_SPACING_MS` (five
+/// minutes) apart, so the newest is up to a spacing old on the day it is new, and then the website
+/// publishes it some minutes after its time, the kept window serves it for a minute and the row
+/// is polled once a minute: two spacings hold all of that, where a bound under the spacing would
+/// call every reading stale and never let an alert judge a price.
+const CRYPTO_CAP_PRICE_AGE_SECS: i64 = 2 * crypto_cap::FINEST_SPACING_MS / 1_000;
+
 /// How long after its last refresh a price is still shown as current: a few poll
 /// intervals, so one missed round does not dim a row but a real outage does.
 pub fn maximum_age_secs(source: DataSource) -> i64 {
@@ -260,6 +304,7 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         | DataSource::Kraken
         | DataSource::Bybit
         | DataSource::Bitget
+        | DataSource::KuCoin
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Bitvavo
@@ -269,10 +314,11 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         | DataSource::Oanda
         | DataSource::Tiingo
         | DataSource::Biquote => 45,
-        DataSource::DexScreener | DataSource::Hyperliquid => 60,
+        DataSource::DexScreener | DataSource::Hyperliquid | DataSource::Formula => 60,
         // Coinbase is refreshed from REST every 30 seconds when the socket has been quiet.
         DataSource::Coinbase => 90,
         DataSource::CoinGecko | DataSource::Polymarket | DataSource::Kalshi => 120,
+        DataSource::CryptoCap => CRYPTO_CAP_PRICE_AGE_SECS,
         DataSource::CoinMarketCap => 0,
     }
 }
@@ -282,10 +328,12 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
 const KEPT_PRICE_AGE_SECS: i64 = 300;
 
 /// When a price was last known to be the market's: when it was received, except for a source
-/// that answers from what it keeps, where only the price's own time (`price_ms`) says.
+/// that may answer from a reading it kept ([`DataSource::answers_with_kept_readings`]: Tiingo's
+/// archive, the crypto market caps' windows), where only the price's own time (`price_ms`) says:
+/// a round that succeeds with a reading from before the outage confirms nothing newer than it.
 pub fn confirmed_ms(source: DataSource, price_ms: Option<i64>, received_at_ms: i64) -> i64 {
     match price_ms {
-        Some(at) if source.answers_from_kept_prices() => at.min(received_at_ms),
+        Some(at) if source.answers_with_kept_readings() => at.min(received_at_ms),
         _ => received_at_ms,
     }
 }
@@ -316,6 +364,8 @@ pub fn evaluate_freshness(
     }
     // Whether the market was trading at the time its prices are from: a late market still shows
     // the last close for the delay after the open, and moves for as long after the close.
+    let (source, symbol) = source.hours_market(symbol);
+    let symbol = &*symbol;
     let grid = source.market_grid(symbol);
     let market_ms = source.market_time_ms(symbol, SessionMode::Regular, now_ms);
     // A currency market rests over the weekend, and a future also in the hours its exchange keeps
@@ -324,7 +374,9 @@ pub fn evaluate_freshness(
         Some(_) => !source.trades_at(symbol, market_ms),
         None => kept && !forex::is_open(now_ms),
     };
-    if (grid.is_us_session() && !grid.is_open(market_ms)) || shut {
+    // A European ETF trades on its own exchange's hours.
+    let exchange_shut = grid == Grid::WeekdayUtc && !yahoo_listing::is_open(symbol, market_ms);
+    if (grid.is_us_session() && !grid.is_open(market_ms)) || shut || exchange_shut {
         return Freshness::MarketClosed;
     }
     Freshness::Live
@@ -344,6 +396,10 @@ pub fn direction(quote: Option<&WatchlistQuote>) -> Direction {
     let value = quote
         .map(WatchlistQuote::shown)
         .and_then(|shown| shown.change_percent.or(shown.change));
+    direction_of(value)
+}
+
+fn direction_of(value: Option<f64>) -> Direction {
     match value {
         Some(value) if value > 0.0 => Direction::Up,
         Some(value) if value < 0.0 => Direction::Down,
@@ -360,11 +416,12 @@ fn probability_text(value: f64) -> String {
     format!("{:.1}%", (value * 100.0).clamp(0.0, 100.0))
 }
 
-/// `places` is what the market is quoted in, where known (`DataSource::quoted_decimals`).
+/// `format` is how the market writes its prices where it has a way of its own
+/// ([`PriceFormat::quoted`]): its places, or units.
 pub fn last_text(
     quote: Option<&WatchlistQuote>,
     source: Option<DataSource>,
-    places: Option<u8>,
+    format: PriceFormat,
 ) -> String {
     quote.and_then(|quote| quote.shown().last).map_or_else(
         || MISSING.to_owned(),
@@ -372,10 +429,25 @@ pub fn last_text(
             if is_probability(source) {
                 probability_text(last)
             } else {
-                at_places(places).format(last)
+                format.format(last)
             }
         },
     )
+}
+
+/// `value` as the market `symbol` of `source` writes a price: a probability for a prediction
+/// market, else [`PriceFormat::quoted`]. The one rule of a row, a detail, a tab and a picker list.
+pub fn market_price_text(source: DataSource, symbol: &str, value: f64) -> String {
+    if is_probability(Some(source)) {
+        probability_text(value)
+    } else {
+        PriceFormat::quoted(source, symbol).format(value)
+    }
+}
+
+/// `change` as the market writes a move: its sign, then the digits of its price format.
+pub fn market_change_text(source: DataSource, symbol: &str, change: f64) -> String {
+    signed_change(change, Some(source), PriceFormat::quoted(source, symbol))
 }
 
 /// "+12.50" / "-0.0031": signed, at the precision the last price is shown with; "+7.0 pp" for
@@ -383,33 +455,20 @@ pub fn last_text(
 pub fn change_text(
     quote: Option<&WatchlistQuote>,
     source: Option<DataSource>,
-    places: Option<u8>,
+    format: PriceFormat,
 ) -> String {
     quote.and_then(|quote| quote.shown().change).map_or_else(
         || MISSING.to_owned(),
-        |change| signed_change(change, source, places),
+        |change| signed_change(change, source, format),
     )
 }
 
-fn at_places(places: Option<u8>) -> PriceFormat {
-    PriceFormat {
-        decimals: places,
-        // A market quoted in known places writes a tiny move at those places too (`+0.00009`),
-        // not with its zeros counted as a tiny coin's price is.
-        small: if places.is_some() {
-            SmallPrices::Decimals
-        } else {
-            SmallPrices::ZeroCount
-        },
-    }
-}
-
-fn signed_change(value: f64, source: Option<DataSource>, places: Option<u8>) -> String {
+fn signed_change(value: f64, source: Option<DataSource>, format: PriceFormat) -> String {
     let sign = if value < 0.0 { "-" } else { "+" };
     if is_probability(source) {
         format!("{sign}{:.1} pp", value.abs() * 100.0)
     } else {
-        format!("{sign}{}", at_places(places).format(value.abs()))
+        format!("{sign}{}", format.format(value.abs()))
     }
 }
 
@@ -422,9 +481,40 @@ pub fn percent_text(quote: Option<&WatchlistQuote>, source: Option<DataSource>) 
         return MISSING.to_owned();
     };
     if let (true, Some(change)) = (is_probability(source), shown.change) {
-        return signed_change(change, source, None);
+        return signed_change(change, source, PriceFormat::AUTO);
     }
     format!("{percent:+.2}%")
+}
+
+/// The extended-hours column: the move from the regular close and which way it went. `None`,
+/// an empty cell, for a market with no extended-hours price.
+pub fn extended_percent(quote: Option<&WatchlistQuote>) -> Option<(String, Direction)> {
+    let (_, percent) = quote?.extended?.change();
+    Some((format!("{percent:+.2}%"), direction_of(Some(percent))))
+}
+
+/// An extended-hours price as a row writes it: the price and its move from the regular close.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ExtendedText {
+    pub price: String,
+    pub change: String,
+    pub percent: String,
+    pub direction: Direction,
+}
+
+/// `format` as for [`last_text`].
+pub fn extended_text(
+    extended: &ExtendedQuote,
+    source: Option<DataSource>,
+    format: PriceFormat,
+) -> ExtendedText {
+    let (change, percent) = extended.change();
+    ExtendedText {
+        price: format.format(extended.price),
+        change: signed_change(change, source, format),
+        percent: format!("{percent:+.2}%"),
+        direction: direction_of(Some(percent)),
+    }
 }
 
 /// The day's volume, shortened. A volume counted in the quote asset is money in the market's
@@ -444,16 +534,9 @@ pub fn volume_text(quote: Option<&WatchlistQuote>, currency: &str) -> String {
     }
 }
 
-const UNITS: [(f64, &str); 4] = [
-    (1_000_000_000_000.0, "T"),
-    (1_000_000_000.0, "B"),
-    (1_000_000.0, "M"),
-    (1_000.0, "K"),
-];
-
 /// 1,234 → "1.23K", 5,600,000 → "5.6M".
 pub fn compact_number(value: f64) -> String {
-    for (divisor, suffix) in UNITS {
+    for (divisor, suffix) in COUNT_UNITS {
         if value.abs() >= divisor {
             return format!("{}{suffix}", trimmed(value / divisor));
         }
@@ -463,7 +546,7 @@ pub fn compact_number(value: f64) -> String {
 
 /// A count as a detail panel writes it: always two decimals, the unit apart: "22.68 M".
 pub fn spaced_number(value: f64) -> String {
-    for (divisor, suffix) in UNITS {
+    for (divisor, suffix) in COUNT_UNITS {
         if value.abs() >= divisor {
             return format!("{:.2} {suffix}", value / divisor);
         }
@@ -499,14 +582,48 @@ mod tests {
     }
 
     #[test]
+    fn a_market_cap_row_is_written_in_units_and_a_dominance_in_percent() {
+        let cap = DataSource::CryptoCap;
+        let total = WatchlistQuote {
+            last: Some(1_736_116_730_239.0),
+            change: Some(-23_040_000_000.0),
+            ..WatchlistQuote::default()
+        };
+        let format = PriceFormat::quoted(cap, "TOTAL");
+        assert_eq!(last_text(Some(&total), Some(cap), format), "1.736T");
+        assert_eq!(change_text(Some(&total), Some(cap), format), "-23.04B");
+        let dominance = WatchlistQuote {
+            last: Some(55.481_2),
+            change: Some(0.123_4),
+            ..WatchlistQuote::default()
+        };
+        let format = PriceFormat::quoted(cap, "BTC.D");
+        assert_eq!(last_text(Some(&dominance), Some(cap), format), "55.48");
+        assert_eq!(change_text(Some(&dominance), Some(cap), format), "+0.12");
+        // A coin's price is never put in units, however large.
+        let coin = PriceFormat::quoted(DataSource::Binance, "BTCUSDT");
+        assert_eq!(last_text(Some(&total), None, coin), "1,736,116,730,239");
+    }
+
+    #[test]
     fn a_tiny_forex_move_is_written_at_the_pairs_places() {
         let quote = WatchlistQuote {
             last: Some(1.301_3),
             change: Some(0.000_085),
             ..WatchlistQuote::default()
         };
-        assert_eq!(change_text(Some(&quote), None, Some(5)), "+0.00009");
-        assert_eq!(change_text(Some(&quote), None, None), "+0.0₄850");
+        assert_eq!(
+            change_text(
+                Some(&quote),
+                None,
+                PriceFormat::quoted(DataSource::Oanda, "EUR_USD")
+            ),
+            "+0.00009"
+        );
+        assert_eq!(
+            change_text(Some(&quote), None, PriceFormat::AUTO),
+            "+0.0₄850"
+        );
     }
 
     #[test]
@@ -516,6 +633,100 @@ mod tests {
         // price altogether past the second. Five seconds are left for the request itself.
         assert!(settled + 5 <= crate::model::paper::engine::QUOTE_MAX_AGE_MS / 1_000);
         assert!(settled + 5 <= maximum_age_secs(DataSource::Alpaca));
+    }
+
+    #[test]
+    fn a_crypto_market_caps_newest_reading_is_current_for_longer_than_the_readings_are_apart() {
+        let spacing = crypto_cap::FINEST_SPACING_MS / 1_000;
+        let source = DataSource::CryptoCap;
+        // A reading one spacing old, and a couple of minutes of the website's own lag: a price
+        // alert still judges it, and the row still reads live.
+        let age = spacing + 120;
+        assert!(maximum_price_age_secs(("TOTAL", source)) >= age);
+        assert!(maximum_age_secs(source) >= age);
+        let now = 2_000_000_000_000;
+        let freshness =
+            |age_secs: i64| evaluate_freshness(("TOTAL", source), now - age_secs * 1_000, now);
+        assert_eq!(freshness(age), Freshness::Live);
+        // Two spacings and more is a feed that stopped.
+        assert_eq!(freshness(2 * spacing + 1), Freshness::Stale);
+    }
+
+    #[test]
+    fn a_cap_answered_from_a_kept_reading_is_as_current_as_the_reading_and_not_as_the_answer() {
+        let spacing = crypto_cap::FINEST_SPACING_MS;
+        let now = 2_000_000_000_000;
+        let source = DataSource::CryptoCap;
+        let from_reading = |age_ms: i64| {
+            let quote = SourceQuote {
+                price: 1.68e12,
+                timestamp_ms: Some(now - age_ms),
+                ..SourceQuote::default()
+            };
+            WatchlistQuote::from_source(("TOTAL", source), &quote, now)
+        };
+        // Offline, every round succeeds with the kept reading, received just now: eleven minutes
+        // old it is stale, and nine it is not.
+        assert_eq!(from_reading(11 * 60_000).freshness, Freshness::Stale);
+        assert_eq!(from_reading(9 * 60_000).freshness, Freshness::Live);
+        assert_eq!(from_reading(spacing).freshness, Freshness::Live);
+        // The age of a price is its own time, whatever moment it arrived.
+        assert_eq!(
+            confirmed_ms(source, Some(now - 660_000), now),
+            now - 660_000
+        );
+        // A reading from the future is not newer than the moment it arrived.
+        assert_eq!(confirmed_ms(source, Some(now + 1_000), now), now);
+        // Another source's price is as old as the round that brought it, and Tiingo's is still its
+        // own time.
+        for other in [
+            DataSource::Binance,
+            DataSource::CoinGecko,
+            DataSource::Yahoo,
+        ] {
+            assert_eq!(confirmed_ms(other, Some(now - 660_000), now), now);
+        }
+        assert_eq!(
+            confirmed_ms(DataSource::Tiingo, Some(now - 660_000), now),
+            now - 660_000
+        );
+        // The forex rules stay Tiingo's: no weekend and no five-minute window for a cap.
+        assert!(!DataSource::CryptoCap.answers_from_kept_prices());
+        let saturday = 1_795_000_000_000;
+        assert_eq!(
+            evaluate_freshness(("TOTAL", source), saturday - 1_000, saturday),
+            Freshness::Live
+        );
+        assert_eq!(
+            evaluate_freshness(("TOTAL", source), saturday - 11 * 60_000, saturday),
+            Freshness::Stale,
+            "a weekend does not stop a cap's reading from ageing"
+        );
+    }
+
+    #[test]
+    fn a_stale_cap_is_not_judged_by_an_alert() {
+        // The alert is judged against the price's own time and `maximum_price_age_secs`.
+        let source = DataSource::CryptoCap;
+        let limit = maximum_price_age_secs(("TOTAL", source));
+        assert_eq!(limit, 600);
+        let judged_at = 2_000_000_000_000;
+        let market = |age_secs: i64| crate::model::alert::MarketQuote {
+            asset: crate::model::alert::AlertAsset::new(
+                degenview_market_core::InstrumentId::new(source, "TOTAL"),
+                "TOTAL",
+                "TOTAL",
+            ),
+            price: 1.68e12,
+            unit: crate::model::alert::PriceUnit::Quote,
+            source_timestamp_ms: judged_at - age_secs * 1_000,
+            received_at_ms: judged_at,
+            maximum_age_secs: limit as f64,
+            fingerprint: String::new(),
+            candle: None,
+        };
+        assert!(market(9 * 60).is_fresh());
+        assert!(!market(11 * 60).is_fresh());
     }
 
     #[test]
@@ -539,7 +750,7 @@ mod tests {
             MONDAY_10AM_EST,
         );
         assert_eq!((quote.change, quote.change_percent), (None, None));
-        assert_eq!(change_text(Some(&quote), None, None), MISSING);
+        assert_eq!(change_text(Some(&quote), None, PriceFormat::AUTO), MISSING);
         assert_eq!(percent_text(Some(&quote), None), MISSING);
         // A zero previous price is not a usable reference either.
         let zero = WatchlistQuote::from_source(
@@ -564,7 +775,11 @@ mod tests {
             "+7.0 pp"
         );
         assert_eq!(
-            last_text(Some(&quote), Some(DataSource::Polymarket), None),
+            last_text(
+                Some(&quote),
+                Some(DataSource::Polymarket),
+                PriceFormat::AUTO
+            ),
             "62.0%"
         );
         // A drop keeps its sign through the price formatter's magnitude-only rules.
@@ -577,6 +792,31 @@ mod tests {
             percent_text(Some(&down), Some(DataSource::Kalshi)),
             "-10.0 pp"
         );
+    }
+
+    /// A spread below zero moved by so much; no share of a negative number says by how much.
+    #[test]
+    fn a_formula_below_zero_has_a_move_and_no_percentage() {
+        let row = |source| {
+            let quote = source_quote(-7.0, Some(-10.0));
+            WatchlistQuote::from_source(("X", source), &quote, 0)
+        };
+        let formula = row(DataSource::Formula);
+        assert_eq!(formula.change, Some(3.0));
+        assert_eq!(formula.change_percent, None);
+        // Elsewhere a reference below zero is a bad price.
+        assert_eq!(row(DataSource::Binance).change, None);
+    }
+
+    /// From above zero to below it, or down to zero, the move is no share of where it began.
+    #[test]
+    fn a_formula_that_crossed_zero_has_a_move_and_no_percentage() {
+        for (now, before) in [(-34.0, 6.0), (0.0, 6.0), (6.0, -34.0)] {
+            let quote = source_quote(now, Some(before));
+            let row = WatchlistQuote::from_source(("X", DataSource::Formula), &quote, 0);
+            assert_eq!(row.change, Some(now - before), "{before} to {now}");
+            assert_eq!(row.change_percent, None, "{before} to {now}");
+        }
     }
 
     #[test]
@@ -675,19 +915,22 @@ mod tests {
             freshness: Freshness::Live,
             ..WatchlistQuote::default()
         };
-        assert_eq!(last_text(Some(&quote), None, None), "67,432");
-        assert_eq!(change_text(Some(&quote), None, None), "-12.50");
+        assert_eq!(last_text(Some(&quote), None, PriceFormat::AUTO), "67,432");
+        assert_eq!(change_text(Some(&quote), None, PriceFormat::AUTO), "-12.50");
         // Large moves lose the cents' fourth place, small ones keep four significant digits.
         let big = WatchlistQuote {
             change: Some(792.01),
             ..quote.clone()
         };
-        assert_eq!(change_text(Some(&big), None, None), "+792.01");
+        assert_eq!(change_text(Some(&big), None, PriceFormat::AUTO), "+792.01");
         let small = WatchlistQuote {
             change: Some(-0.003_14),
             ..quote.clone()
         };
-        assert_eq!(change_text(Some(&small), None, None), "-0.003140");
+        assert_eq!(
+            change_text(Some(&small), None, PriceFormat::AUTO),
+            "-0.003140"
+        );
         assert_eq!(
             percent_text(Some(&quote), Some(DataSource::Binance)),
             "-1.23%"
@@ -696,7 +939,7 @@ mod tests {
         assert_eq!(volume_text(Some(&quote), "EUR"), "€5.6M");
         assert_eq!(volume_text(Some(&quote), "JPY"), "5.6M JPY");
         assert_eq!(direction(Some(&quote)), Direction::Down);
-        assert_eq!(last_text(None, None, None), MISSING);
+        assert_eq!(last_text(None, None, PriceFormat::AUTO), MISSING);
         assert_eq!(volume_text(None, "USD"), MISSING);
         assert_eq!(direction(None), Direction::Flat);
     }
@@ -739,6 +982,13 @@ mod tests {
             "-1.27%"
         );
         assert_eq!(direction(Some(&quote)), Direction::Down);
+        // The extended-hours column moves from that close, on its own sign.
+        assert_eq!(
+            extended_percent(Some(&quote)),
+            Some(("-0.44%".to_owned(), Direction::Down))
+        );
+        assert_eq!(extended_percent(Some(&WatchlistQuote::default())), None);
+        assert_eq!(extended_percent(None), None);
     }
 
     /// At 16:05 New York a stock has shut and `^VIX` has not; at 04:00 only `^VIX` trades.
@@ -759,6 +1009,26 @@ mod tests {
                 evaluate_freshness((symbol, DataSource::Yahoo), at, at),
                 freshness,
                 "{symbol} at {at}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_european_etf_follows_its_exchange_hours_not_the_us_clock() {
+        // Wednesday 2 December 2026: 12:00 UTC is 07:00 in New York (shut) and 13:00 in Paris
+        // (open); 21:05 UTC is after both closes. Saturday 28 November 2026 trades nowhere.
+        let noon = 1_796_212_800_000;
+        let after_close = 1_796_245_500_000;
+        let saturday = 1_795_867_200_000;
+        for (at, freshness) in [
+            (noon, Freshness::Live),
+            (after_close, Freshness::MarketClosed),
+            (saturday, Freshness::MarketClosed),
+        ] {
+            assert_eq!(
+                evaluate_freshness(("DCAM.PA", DataSource::Yahoo), at, at),
+                freshness,
+                "{at}"
             );
         }
     }

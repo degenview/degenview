@@ -6,6 +6,7 @@ use super::list::{self, RowState};
 use super::lookup::{self, Lookup};
 use super::notice::{NOTICE_HEIGHT, Pressed, SettingsPage, show_notice};
 use super::offer::{self, Offer, Primary};
+use super::options::{self, rows::Pressed as ChainPressed};
 use super::search::{Listing, Scope};
 use super::{Env, Item, PADDING, Pick, PickKind, PickMode, SymbolPicker, predictions};
 use crate::i18n::tr;
@@ -51,6 +52,10 @@ impl SymbolPicker {
         body.set_clip_rect(content);
         let empty_query = lookup.is_empty();
         let topics = self.scope == Scope::Predictions && empty_query;
+        // The bar that leads back stays whatever the chain turns out to hold.
+        if self.in_chain() {
+            self.chain_bar(&mut body);
+        }
         if rows.items.is_empty() && rows.note.is_none() && !topics {
             self.empty_state(&mut body, listing, &lookup);
             return None;
@@ -65,9 +70,13 @@ impl SymbolPicker {
             columns::venue_text_width(&body),
             env.can_overlay && self.mode != PickMode::Watchlist,
         );
-        if self.shows_header() && !rows.items.is_empty() {
+        let strikes = options::rows::columns(width);
+        if self.in_chain() {
+            options::rows::header(&mut body, width, &strikes);
+        } else if self.shows_header() && !rows.items.is_empty() {
             column_header(&mut body, &columns, width);
         }
+        let center = std::mem::take(&mut self.center);
         let scrolled = egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(&mut body, |ui| {
@@ -97,6 +106,13 @@ impl SymbolPicker {
                             predictions::rows::event_header(ui, head, state.highlighted, &columns)
                         }
                         Item::Tile(tile) => dashboards::row(ui, tile, state, &columns),
+                        Item::Underlying(result) => {
+                            let names = self.caches.names.of(result);
+                            list::row(ui, result, &names, state, replacing, &columns)
+                        }
+                        Item::Contract(contract) => {
+                            options::rows::row(ui, contract, state, replacing, &strikes)
+                        }
                     };
                     // A hairline between neighbours, none against the highlighted box or a
                     // caption.
@@ -108,7 +124,9 @@ impl SymbolPicker {
                     {
                         list::paint_separator(ui, response.rect);
                     }
-                    if reveal && state.highlighted {
+                    if center && state.highlighted {
+                        response.scroll_to_me(Some(egui::Align::Center));
+                    } else if reveal && state.highlighted {
                         response.scroll_to_me(None);
                     }
                     if (out.hovered && pointer_moved) || out.opened_menu {
@@ -133,13 +151,17 @@ impl SymbolPicker {
                     } else {
                         None
                     };
-                    if let Some(kind) = kind {
+                    let opened = out.pick && self.open_row(item);
+                    if !opened && let Some(kind) = kind {
                         picked = match item {
                             Item::Market(result) | Item::Choice(result) => {
                                 Some((Pick::Market(result.clone()), kind))
                             }
                             Item::Tile(tile) => Some((Self::tile_pick(tile), kind)),
-                            Item::Event(_) => None,
+                            Item::Contract(contract) => {
+                                Some((Pick::Market(contract.result.clone()), kind))
+                            }
+                            Item::Event(_) | Item::Underlying(_) => None,
                         };
                     }
                 }
@@ -164,12 +186,70 @@ impl SymbolPicker {
             self.scope,
             Scope::All
                 | Scope::Stocks
+                | Scope::Etfs
                 | Scope::Indices
                 | Scope::Crypto
                 | Scope::Forex
                 | Scope::Futures
+                | Scope::Options
                 | Scope::Watchlists
         )
+    }
+
+    /// The bar of the open option chain.
+    fn chain_bar(&mut self, ui: &mut Ui) {
+        let Some(underlying) = self.options.underlying().map(str::to_owned) else {
+            return;
+        };
+        let width = ui.available_width() - ui.spacing().scroll.allocated_width();
+        match options::rows::bar(
+            ui,
+            width,
+            self.options.source().unwrap_or(options::DEFAULT_SOURCE),
+            &underlying,
+            self.options.underlying_price(),
+            self.options.right(),
+        ) {
+            Some(ChainPressed::Back) => self.leave_chain(),
+            Some(ChainPressed::Side(right)) => self.set_right(right),
+            None => {}
+        }
+    }
+
+    /// What stands in for the strikes of a chain that has none to show.
+    fn empty_chain(&self, ui: &mut Ui, underlying: &str) {
+        match self.options.answer() {
+            None => {
+                let rect = ui.available_rect_before_wrap();
+                ui.put(
+                    Rect::from_center_size(rect.center(), Vec2::splat(40.0)),
+                    LoadingIndicator::new().size(40.0),
+                );
+            }
+            Some(Err(error)) => widgets::no_results(
+                ui,
+                &tr!("No options for {symbol}", symbol = underlying),
+                &provider_message::message(error),
+            ),
+            Some(Ok(chain)) if chain.expiries.is_empty() => widgets::no_results(
+                ui,
+                &tr!("No options for {symbol}", symbol = underlying),
+                tr!("Yahoo Finance lists no options on it."),
+            ),
+            Some(Ok(_)) if self.query.trim().is_empty() => widgets::no_results(
+                ui,
+                tr!("No results"),
+                tr!("No contract expires on this date."),
+            ),
+            Some(Ok(_)) => widgets::no_results(
+                ui,
+                tr!("No results"),
+                &tr!(
+                    "No strike starts with “{query}”.",
+                    query = self.query.trim()
+                ),
+            ),
+        }
     }
 
     /// How `item`'s row is drawn: highlighted, already held, drawn over the chart.
@@ -223,6 +303,10 @@ impl SymbolPicker {
     pub(super) fn empty_state(&self, ui: &mut Ui, listing: &Listing, lookup: &Lookup) {
         let query = self.query.trim();
         let empty_query = lookup.is_empty();
+        if let Some(underlying) = self.options.underlying().filter(|_| self.in_chain()) {
+            self.empty_chain(ui, underlying);
+            return;
+        }
         match self.scope {
             Scope::Watchlists => {
                 let (title, detail) = if self.watchlists.is_empty() {
@@ -255,13 +339,17 @@ impl SymbolPicker {
             }
             Scope::All
             | Scope::Stocks
+            | Scope::Etfs
             | Scope::Indices
             | Scope::Crypto
             | Scope::Forex
             | Scope::Futures
+            | Scope::Options
             | Scope::Predictions => {}
         }
-        if let Some(venue) = lookup.outside(self.scope) {
+        if let Some(reason) = lookup.formula_error() {
+            widgets::no_results(ui, tr!("Not a formula yet"), &reason);
+        } else if let Some(venue) = lookup.outside(self.scope) {
             widgets::no_results(
                 ui,
                 tr!("No results"),

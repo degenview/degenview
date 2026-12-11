@@ -15,7 +15,7 @@ use crate::model::portfolio::editor::{date_text, parse_date_text};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::time_text;
 use crate::ui::kit::{Tone, time_text::relative_time};
-use crate::ui::settings::mcp::capsule;
+use crate::ui::settings::mcp::{capsule, capsule_width};
 use crate::ui::settings::window::{card, section};
 use crate::ui::{
     kit::{self, date_picker, sheet},
@@ -30,8 +30,8 @@ const SHEET_MIN_WIDTH: f32 = 340.0;
 const SHEET_MAX_WIDTH: f32 = 760.0;
 /// Room the sheet leaves on each side of itself in a narrow window.
 const SHEET_MARGIN: f32 = 24.0;
-/// Width of the outcome tag on a row, so the tags form one column.
-const TAG_WIDTH: f32 = 70.0;
+/// The least width of the outcome tag on a row; see [`tag_width`].
+const MIN_TAG_WIDTH: f32 = 70.0;
 /// Room for "Nov 7, 2026 11:01:19", the full stamp a wide row ends with.
 const STAMP_WIDTH: f32 = 142.0;
 /// Room for "12 min. ago", all a narrow row (or the page's preview) ends with.
@@ -195,6 +195,18 @@ fn status_tone(status: McpActivityStatus) -> Tone {
     }
 }
 
+/// Width of the outcome tag on a row, so the tags form one column: that of the widest word a tag
+/// can hold in the language in use ("Failed" is "Fehlgeschlagen" in German), at least
+/// [`MIN_TAG_WIDTH`].
+fn tag_width(ui: &Ui) -> f32 {
+    McpActivityStatus::ALL
+        .iter()
+        .map(|status| status.label())
+        .chain([tr_c!("audit log row", "Gap"), tr!("Cleared")])
+        .map(|label| capsule_width(ui, label))
+        .fold(MIN_TAG_WIDTH, f32::max)
+}
+
 /// A row's tag: its text and tint.
 fn outcome_tag(entry: &McpAuditEntry) -> (&'static str, Tone) {
     match (entry.status(), entry.kind) {
@@ -349,14 +361,15 @@ fn row_tooltip(entry: &McpAuditEntry, utc_offset_secs: i64) -> String {
 /// One row: tag, headline and small print, and when it happened.
 fn row(ui: &mut Ui, entry: &McpAuditEntry, input: &ActivityInput, full_stamp: bool) {
     let (tag, tone) = outcome_tag(entry);
+    let tag_width = tag_width(ui);
     let width = ui.available_width();
     let time_width = if full_stamp { STAMP_WIDTH } else { AGO_WIDTH };
     let response = ui
         .horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 10.0;
-            capsule(ui, tag, tone, Some(TAG_WIDTH));
+            capsule(ui, tag, tone, Some(tag_width));
             let text_width =
-                (width - TAG_WIDTH - time_width - 2.0 * ui.spacing().item_spacing.x).max(40.0);
+                (width - tag_width - time_width - 2.0 * ui.spacing().item_spacing.x).max(40.0);
             ui.vertical(|ui| {
                 ui.set_width(text_width);
                 ui.spacing_mut().item_spacing.y = 2.0;
@@ -1630,5 +1643,39 @@ mod tests {
         with_unreadable.unreadable = 2;
         let session = Session::new(with_unreadable);
         assert!(session.shows("3 entries · 2 could not be read"));
+    }
+
+    /// A tag's column is as wide as the longest word a tag can hold in the language in use, so
+    /// "Fehlgeschlagen" is not drawn wider than its capsule.
+    #[test]
+    fn the_tag_column_fits_the_longest_word_in_every_language() {
+        use crate::i18n::{Locale, with_locale};
+        let ctx = egui::Context::default();
+        for tag in ["en", "de", "es", "hi", "ru", "zh", "en-XA"] {
+            let locale = Locale::from_tag(tag).expect("a shipped language");
+            with_locale(locale, || {
+                let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+                    let column = tag_width(ui);
+                    assert!(column >= MIN_TAG_WIDTH);
+                    for status in McpActivityStatus::ALL {
+                        let word = status.label();
+                        assert!(
+                            column >= capsule_width(ui, word),
+                            "{tag}: {word} does not fit a {column} wide tag"
+                        );
+                    }
+                });
+                output.textures_delta.clear();
+            });
+        }
+        with_locale(Locale::from_tag("de").unwrap(), || {
+            let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+                assert!(
+                    tag_width(ui) > MIN_TAG_WIDTH,
+                    "German needs more than the minimum"
+                );
+            });
+            output.textures_delta.clear();
+        });
     }
 }

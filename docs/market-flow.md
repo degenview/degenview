@@ -111,8 +111,8 @@ and its `{ASSET}-EUR` market on Bitvavo.
 
 The DOM: the focused chart's market on **its own exchange**, as the exchange's book and trades.
 Read-only: nothing here places an order. These are the spot books of **Binance**, **Bybit** and
-**Bitvavo** and the books of a **Binance** or **Bybit perpetual** (`BTCUSDT.P`); any other chart shows
-"No order book". `market_of(source, symbol)` decides, from the `InstrumentId`.
+**Bitvavo** and the books of a **Binance** or **Bybit perpetual** (`BTCUSDT.P`, Bybit's inverse
+`BTCUSD.P` too); any other chart shows "No order book". `market_of(source, symbol)` decides, from the `InstrumentId`.
 
 Bitvavo has an order book and a taker flow but no liquidations: it is a spot exchange.
 
@@ -173,7 +173,7 @@ frame asks for a default.
 | Binance spot | `wss://stream.binance.com/stream?streams=<s>@depth@100ms/<s>@aggTrade` (combined: each message is `{"stream","data"}`; nothing sent) | REST `/api/v3/depth?symbol=&limit=5000` (`lastUpdateId`, 5,000 levels a side, 8-decimal strings) for the start; `depthUpdate` diffs with `U`, `u`, `b`, `a` | `aggTrade`: `p`, `q`, `T`, `m` (buyer is the maker: the taker sold) |
 | Binance perp | two sockets: `wss://fstream.binance.com/public/stream?streams=<s>@depth@100ms` (depth answers only under `/public`) and `…/market/ws/<s>@aggTrade` (trades only under `/market`; the taker-flow socket). A wrong path connects and stays silent. A drop of the trade socket leaves the book | REST `/fapi/v1/depth?limit=1000`; diffs also carry `pu`, the previous diff's last id, and `ChainedDiffStream` follows that chain (the ids jump, so the spot range rule would see gaps). Tick size from the futures market list the search holds (`exchangeInfo` takes no symbol), downloaded again, at most every five minutes, for a perpetual it lacks (`Catalog::get_listing`) | `aggTrade`, as spot, not wrapped |
 | Bybit spot | `wss://stream.bybit.com/v5/public/spot`, one subscribe for `orderbook.200.<SYMBOL>` and `publicTrade.<SYMBOL>` | `snapshot` then `delta`, `data.u` the update id, `data.b` and `data.a` | `publicTrade` rows: `T`, `S` (the taker's side), `v`, `p` |
-| Bybit perp | the same on `wss://stream.bybit.com/v5/public/linear` | as spot; tick size from `instruments-info?category=linear` | as spot |
+| Bybit perp | the same on `wss://stream.bybit.com/v5/public/linear`, or `…/inverse` for a `USD` contract (`BTCUSD.P`) | as spot; tick size from `instruments-info` of that category | as spot; an inverse contract's sizes are dollars, divided by the price into the coin |
 
 | Bitvavo spot | `wss://ws.bitvavo.com/v2/`, one subscribe for `book` and `trades` | REST `/v2/{market}/book?depth=1000` (`nonce`) for the start; `book` diffs with `nonce`, `bids`, `asks` | `trade`: `price`, `amount`, `timestamp`, `side` (the taker's side) |
 

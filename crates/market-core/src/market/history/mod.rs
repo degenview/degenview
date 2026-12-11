@@ -168,12 +168,19 @@ pub fn refreshed(source: DataSource, held: &[Kline], mut fresh: Vec<Kline>) -> R
     let mut candles = Vec::with_capacity(older + fresh.len());
     candles.extend_from_slice(&held[..older]);
     candles.append(&mut fresh);
-    // Cutting the front makes it another history, so a full series makes room for a page of new
-    // candles at once rather than for each.
-    if candles.len() > MAX_CANDLES {
-        candles.drain(..candles.len() - FULL_CANDLES);
-    }
+    bound(&mut candles, FULL_CANDLES);
     kept(candles)
+}
+
+/// Cuts a series that new candles have taken more than a page past `depth` back to it, and says
+/// whether it did. Cutting the front makes it another history, so a full series makes room for a
+/// page of new candles at once rather than for each.
+pub fn bound(candles: &mut Vec<Kline>, depth: usize) -> bool {
+    let over = candles.len() > depth + PAGE;
+    if over {
+        candles.drain(..candles.len() - depth);
+    }
+    over
 }
 
 #[cfg(test)]

@@ -8,6 +8,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::model::PriceFormat;
 use crate::model::watchlist;
 use crate::model::watchlist::quote::{Direction, Freshness, WatchlistQuote};
 use degenview_market_core::DataSource;
@@ -162,7 +163,7 @@ pub fn price_block(
         price: watchlist::quote::last_text(
             Some(quote),
             Some(source),
-            source.quoted_decimals(symbol),
+            PriceFormat::quoted(source, symbol),
         ),
         change,
         stale: quote.freshness == Freshness::Stale,
@@ -227,7 +228,7 @@ pub fn tooltip(chart: &TabChart, quote: Option<&WatchlistQuote>, timeframe: &str
     let mut lines = vec![format!(
         "{} · {} · {timeframe}",
         chart.title,
-        chart.source.display_name()
+        chart.source.name_beside(&chart.symbol)
     )];
     if let Some(block) = price_block(chart.source, &chart.symbol, quote) {
         let mut line = block.price;
@@ -375,11 +376,58 @@ mod tests {
         let block = price_block(DataSource::Binance, "", Some(&btc)).unwrap();
         assert_eq!(
             block.price,
-            watchlist::quote::last_text(Some(&btc), None, None)
+            watchlist::quote::last_text(Some(&btc), None, PriceFormat::AUTO)
         );
         // Large prices lose their decimals under the shared rule; the tab says what it says.
         assert!(block.price.starts_with("68,42"), "{}", block.price);
         assert_eq!(btc.change_basis, Some(ChangeBasis::Rolling24h));
+    }
+
+    #[test]
+    fn a_market_caps_tab_dims_a_price_that_is_a_kept_readings_and_old() {
+        let now = 2_000_000_000_000;
+        let from_reading = |age_ms: i64| {
+            WatchlistQuote::from_source(
+                ("TOTAL", DataSource::CryptoCap),
+                &SourceQuote {
+                    price: 1.68e12,
+                    previous_day_price: Some(1.7e12),
+                    timestamp_ms: Some(now - age_ms),
+                    ..SourceQuote::default()
+                },
+                now,
+            )
+        };
+        let block =
+            |age_ms| price_block(DataSource::CryptoCap, "TOTAL", Some(&from_reading(age_ms)));
+        assert!(!block(2 * 60_000).unwrap().stale);
+        assert!(block(11 * 60_000).unwrap().stale);
+    }
+
+    #[test]
+    fn a_market_caps_tab_writes_its_price_in_units() {
+        let total = WatchlistQuote::from_source(
+            ("TOTAL", DataSource::CryptoCap),
+            &SourceQuote {
+                price: 1_736_116_730_239.0,
+                previous_day_price: Some(1_700_000_000_000.0),
+                ..SourceQuote::default()
+            },
+            0,
+        );
+        let block = price_block(DataSource::CryptoCap, "TOTAL", Some(&total)).unwrap();
+        assert_eq!(block.price, "1.736T");
+        let dominance = WatchlistQuote::from_source(
+            ("BTC.D", DataSource::CryptoCap),
+            &SourceQuote {
+                price: 55.481_2,
+                previous_day_price: Some(55.0),
+                ..SourceQuote::default()
+            },
+            0,
+        );
+        let block = price_block(DataSource::CryptoCap, "BTC.D", Some(&dominance)).unwrap();
+        assert_eq!(block.price, "55.48");
     }
 
     #[test]
@@ -507,6 +555,18 @@ mod tests {
         let old = tooltip(&vix, Some(&live.with_freshness(Freshness::Stale)), "1D");
         assert!(old.contains("· stale"), "{old}");
         assert!(!tooltip(&chart(), Some(&live), "1D").contains("delayed"));
+    }
+
+    /// Alpaca's name for its shares carries their feed, which a contract's prices are not from.
+    #[test]
+    fn a_contract_is_not_named_after_the_share_feed() {
+        let contract = TabChart {
+            symbol: "AAPL270115P00350000".into(),
+            ..chart()
+        };
+        let text = tooltip(&contract, None, "1D");
+        assert!(text.contains("· Alpaca ·"), "{text}");
+        assert!(!text.contains("IEX"), "{text}");
     }
 
     /// The watchlist's status says "Delayed" only where it would have said "Live".

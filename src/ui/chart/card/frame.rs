@@ -8,12 +8,14 @@
 //! chart draws it, so the live layering is unchanged.
 
 use super::events::Placed as PlacedEvent;
+use super::indicator_hit::{self, Meshes};
 use super::overlays::OverlayFrame;
 use super::scripts::shows_values;
 use super::*;
 use crate::i18n::tr;
 use crate::model::BuiltIn;
 use crate::model::chart::canvas::PaneHeights;
+use crate::model::labels;
 use crate::ui::chart::legend as legend_ui;
 use crate::ui::chart::time_tag;
 use crate::ui::pine::chart_render::{hover_targets_in_order, target_at};
@@ -46,6 +48,8 @@ pub(super) struct FrameData<'a> {
     pub line: bool,
     pub chart_type: ChartType,
     pub scale_mode: PriceScaleMode,
+    /// Whether prices grow downward on the price scale.
+    pub scale_inverted: bool,
     /// The market's candles (replay-cut).
     pub candles: &'a [Kline],
     /// What the chart draws: the constructed bars of a price-based type, else the candles.
@@ -165,6 +169,14 @@ pub(super) trait Overlays {
     fn pointer(&self) -> Option<Pos2> {
         None
     }
+
+    /// A middle click that is for whichever indicator lies under it.
+    fn removal_click(&self) -> Option<Pos2> {
+        None
+    }
+
+    /// That indicator.
+    fn remove_indicator(&mut self, _key: IndicatorKey) {}
 
     /// The tooltip a script gave the label or table cell under the pointer.
     fn pine_tooltip(&mut self, _target: &HoverTarget) {}
@@ -291,11 +303,11 @@ impl ChartCard {
             };
             let measure = |text: &str| measure_as(text, false);
             let mut widest = 0.0f32;
-            if let Some(view) = self.view(
+            if let Some(view) = self.view_with(
                 framing,
                 bars,
                 (provisional, top_inset),
-                scale_mode,
+                (scale_mode, data.scale_inverted),
                 chart_type,
             ) {
                 let scale = &view.scale;
@@ -457,6 +469,7 @@ impl ChartCard {
                         width_for: &width_for_index,
                         y_for,
                         price_y: &price_y,
+                        inverted: scale.inverted,
                     },
                     order.behind(pine.behind_chart),
                 )
@@ -503,9 +516,9 @@ impl ChartCard {
                 Some(timeframe) => tr!(
                     "{timeframe} · {source}",
                     timeframe = timeframe.label(),
-                    source = data.source.chart_feed_label(timeframe, self.session)
+                    source = labels::chart_feed(data.source, data.symbol, timeframe, self.session)
                 ),
-                None => data.source.display_name().to_owned(),
+                None => data.source.name_beside(data.symbol).to_owned(),
             };
             if decor.replay_active {
                 subtitle = tr!("{subtitle} · Replay", subtitle = subtitle);
@@ -578,7 +591,13 @@ impl ChartCard {
             .series(bars, &drawn_indicators);
         let series = all_series.window(view.start, view.start + shown.len());
         if !line && drawn_indicators.show_volume {
-            self.draw_volume(&clipped, plot, &x_for, &width_for, shown, colors);
+            self.draw_volume(
+                &clipped,
+                plot,
+                &x_for,
+                &width_for,
+                VolumeBars::new(shown, previous_close, colors, &drawn_indicators),
+            );
         }
         if drawn_indicators.show_ema {
             self.draw_ema(&clipped, &x_for, scale, &series.ema);
@@ -602,6 +621,79 @@ impl ChartCard {
                 pine_layer.draw_trades_in_front(&clipped);
             } else {
                 pine_layer.draw_foreground(&clipped);
+            }
+        }
+
+        let removal_click = overlays.removal_click();
+        if let Some(at) = removal_click.filter(|at| main_visible && plot.contains(*at)) {
+            // In the order painted above, so the last one found is the one on top.
+            let mut found = None;
+            let mut look = |key, meshes, paint: &dyn Fn(&egui::Painter)| {
+                if indicator_hit::covers(&clipped, at, meshes, paint) {
+                    found = Some(key);
+                }
+            };
+            let instance_of = |layer: &PineLayer| {
+                data.outputs
+                    .iter()
+                    .find(|(output, _, _)| std::ptr::eq(&**output, layer.pine))
+                    .map(|(_, _, id)| *id)
+                    .filter(|id| *id != PREVIEW_INSTANCE)
+            };
+            for (pine_layer, behind) in &pine_layers {
+                if *behind && let Some(id) = instance_of(pine_layer) {
+                    look(IndicatorKey::Script(id), Meshes::Targets, &|painter| {
+                        pine_layer.draw_targets(painter);
+                    });
+                }
+            }
+            let built_in = IndicatorKey::BuiltIn;
+            if !line && drawn_indicators.show_volume {
+                look(built_in(BuiltIn::Volume), Meshes::Ignored, &|painter| {
+                    self.draw_volume(
+                        painter,
+                        plot,
+                        &x_for,
+                        &width_for,
+                        VolumeBars::new(shown, previous_close, colors, &drawn_indicators),
+                    );
+                });
+            }
+            if drawn_indicators.show_ema {
+                look(built_in(BuiltIn::Ema), Meshes::Ignored, &|painter| {
+                    self.draw_ema(painter, &x_for, scale, &series.ema);
+                });
+            }
+            if let Some(bands) = &series.bollinger {
+                look(built_in(BuiltIn::Bollinger), Meshes::Ignored, &|painter| {
+                    self.draw_bollinger(painter, &x_for, scale, bands);
+                });
+            }
+            if !series.trend_flips.is_empty() {
+                look(built_in(BuiltIn::TrendFlips), Meshes::Ignored, &|painter| {
+                    self.draw_trend_flips(
+                        painter,
+                        plot,
+                        &x_for,
+                        scale,
+                        shown,
+                        &series.trend_flips,
+                        colors,
+                    );
+                });
+            }
+            for (pine_layer, behind) in &pine_layers {
+                if let Some(id) = instance_of(pine_layer) {
+                    look(IndicatorKey::Script(id), Meshes::Targets, &|painter| {
+                        if !*behind {
+                            pine_layer.draw_targets(painter);
+                        }
+                        pine_layer.draw_trades_in_front(painter);
+                    });
+                }
+            }
+            if let Some(key) = found {
+                overlays.remove_indicator(key);
             }
         }
 
@@ -671,7 +763,8 @@ impl ChartCard {
         // The tags of the lines at a price or a time sit on the axes, which the drawings'
         // clipped painter cannot reach.
         if main_visible {
-            let time_text = |time_ms| time_tag::text(time_ms, self.timeframe, grid);
+            let format = moment_format::active();
+            let time_text = |time_ms| time_tag::text(time_ms, self.timeframe, grid, format);
             layer.paint_tags(&main_painter, rect, plot, &projection, style, &time_text);
         }
         // The bar under the crosshair, or else the last one: what the values line and the legend
@@ -750,7 +843,11 @@ impl ChartCard {
                     style,
                     &tick_xs,
                     pointer,
+                    removal_click,
                 );
+                if drawn.removal_hit && *id != PREVIEW_INSTANCE {
+                    overlays.remove_indicator(IndicatorKey::Script(*id));
+                }
                 tooltip = tooltip.or(drawn.tooltip);
                 pane_tables = drawn.tables;
             }

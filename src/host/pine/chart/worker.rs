@@ -111,7 +111,7 @@ impl PineWorker {
         let sender = self.result_sender.clone();
         let repaint = self.repaint.clone();
         let cancellation = Arc::clone(&self.cancellation);
-        crate::service::work_queue::submit(move || {
+        crate::service::work_queue::SCRIPTS.submit(move || {
             loop {
                 let (request, engine) = {
                     let Ok(mut state) = state.lock() else {
