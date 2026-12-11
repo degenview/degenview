@@ -123,6 +123,8 @@ fn what_is_refused() {
     assert_eq!(error("2*3"), NoSymbol);
     assert_eq!(error("HKEX:700/2"), UnknownVenue("HKEX".to_owned()));
     assert_eq!(error("2*FORMULA:BTC"), Nested);
+    assert_eq!(error("CUSTOM:GOLD/BINANCE:BTCUSDT"), OwnData);
+    assert_eq!(error("2*custom:GOLD"), OwnData);
     assert_eq!(
         error("POLYMARKET:abc*100"),
         NoCandles(DataSource::Polymarket)
