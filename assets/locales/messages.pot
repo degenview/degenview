@@ -61,6 +61,10 @@ msgstr ""
 msgid "% of value"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "%Y year, %m month, %d day, %H hour, %M minute, %S second"
+msgstr ""
+
 #: src/pine_studio/editor/signature_view.rs
 msgid "(+{count} overload)"
 msgid_plural "(+{count} overloads)"
@@ -177,6 +181,30 @@ msgstr ""
 msgid "0  Bitcoin Season"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "0 waits for ever."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "0.01 for prices written in cents."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "1  File"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "1  Query"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "1  Request"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "1  Stream"
+msgstr ""
+
 #: src/model/chart/replay.rs
 msgid "1 bar"
 msgstr ""
@@ -205,6 +233,10 @@ msgstr ""
 msgid "180 days"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "2  Columns"
+msgstr ""
+
 #: src/pine_studio/preview/history.rs
 msgid "20,000 bars"
 msgstr ""
@@ -224,6 +256,10 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/detail/mod.rs
 msgid "24h volume"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "3  Symbols"
 msgstr ""
 
 #: src/model/portfolio/statistics.rs
@@ -290,6 +326,18 @@ msgstr ""
 msgid "A D on each day the shares first trade without a dividend."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "A JSON Pointer into the answer."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "A JSON Pointer. A jump in the number is a gap."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "A JSON Pointer. Empty where the message is the row."
+msgstr ""
+
 #: src/ui/drawing/content/sheet.rs
 msgid "A PNG or JPEG, scaled to fit and kept with your drawings"
 msgstr ""
@@ -308,6 +356,10 @@ msgstr ""
 
 #: src/ui/settings/network/mod.rs
 msgid "A SOCKS5 proxy; it looks up host names itself."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "A WebSocket that sends JSON messages. Each is stored as it arrives."
 msgstr ""
 
 #: src/ui/chart/settings/style.rs
@@ -330,6 +382,17 @@ msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "A copy kept in the drawing: later changes to the chart do not move it."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid ""
+"A date, used for {placeholder} and time windows. Later reads start at the "
+"newest data."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/database.rs
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "A date, used for {placeholder} until there is data."
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
@@ -395,6 +458,10 @@ msgid "A formula can't hold another formula."
 msgstr ""
 
 #: src/model/labels.rs
+msgid "A formula can't use your own data series."
+msgstr ""
+
+#: src/model/labels.rs
 msgid "A formula needs at least one market."
 msgstr ""
 
@@ -412,6 +479,10 @@ msgstr ""
 
 #: src/model/alert/draft/mod.rs
 msgid "A fresh current price is required for percentage alerts."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "A key in a message is only for streams."
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
@@ -490,6 +561,14 @@ msgid ""
 "A name is letters, digits and underscores, and does not start with a digit."
 msgstr ""
 
+#: src/model/alert/draft/mod.rs
+msgid "A percentage alert has nothing to count from while the value is zero."
+msgstr ""
+
+#: src/model/alert/draft/mod.rs
+msgid "A percentage alert needs a price above zero."
+msgstr ""
+
 #: src/ui/portfolio/sheets.rs
 msgid "A portfolio with this name already exists."
 msgstr ""
@@ -502,12 +581,24 @@ msgstr ""
 msgid "A quarter by"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "A query of your own, asked again and again. DegenView only ever reads."
+msgstr ""
+
 #: src/service/system/entitlements.rs
 msgid "A release build must not use iCloud's Development environment."
 msgstr ""
 
 #: src/workspace/trade/broker.rs
 msgid "A replay started, so the live order was closed unsent."
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "A request was refused {when}: {error}"
+msgstr ""
+
+#: src/model/portfolio/csv.rs
+msgid "A row is too long or has too many columns. Is a quote left open?"
 msgstr ""
 
 #: src/ui/drawing/properties/fib_pages.rs
@@ -544,6 +635,10 @@ msgid ""
 " elsewhere. Change or skip any of them."
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "A symbol is up to 32 letters, digits and underscores."
+msgstr ""
+
 #: src/ui/drawing/properties/style.rs
 msgid "A tag with the price on the price axis."
 msgstr ""
@@ -578,6 +673,12 @@ msgstr ""
 
 #: src/model/pine/bundled/mod.rs
 msgid "A volume-weighted RSI, 0 to 100."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid ""
+"A web address that answers with JSON, JSON Lines or CSV. It is asked again and"
+" again."
 msgstr ""
 
 #: src/model/drawings/tool.rs
@@ -763,6 +864,8 @@ msgstr ""
 #: src/pine_studio/debug/panel/lists.rs
 #: src/ui/chart/indicator_host.rs
 #: src/ui/drawing/content/sheet.rs
+#: src/ui/settings/data_sources/push.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
 msgid "Add"
 msgstr ""
@@ -831,6 +934,24 @@ msgstr ""
 msgid "Add a copy of this transaction, then adjust it."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Add a data source"
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a database…"
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid ""
+"Add a file, a web API, a stream, a database or data your own programs send, "
+"and chart it like any market."
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a file…"
+msgstr ""
+
 #: src/ui/webhook/editor.rs
 msgid "Add a header"
 msgstr ""
@@ -841,8 +962,24 @@ msgstr ""
 msgid "Add a note (optional)"
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Add a push source"
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a push source…"
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a source"
+msgstr ""
+
 #: src/ui/watchlist/sidebar/content.rs
 msgid "Add a stock, crypto, or prediction-market item to follow it here."
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a stream…"
 msgstr ""
 
 #: src/ui/portfolio/tab/bar.rs
@@ -855,6 +992,10 @@ msgstr ""
 
 #: src/ui/portfolio/empty.rs
 msgid "Add a transaction to see what it is worth."
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a web API…"
 msgstr ""
 
 #: src/ui/webhook/picker.rs
@@ -919,6 +1060,7 @@ msgstr ""
 msgid "Add expression, e.g. close - open"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/request.rs
 #: src/ui/webhook/editor.rs
 msgid "Add header"
 msgstr ""
@@ -1053,6 +1195,10 @@ msgstr ""
 msgid "Add transactions, or import a CSV or CoinMarketCap export."
 msgstr ""
 
+#: src/model/mcp/operation.rs
+msgid "Add values to your own data"
+msgstr ""
+
 #: src/ui/drawing/layer/menu.rs
 msgid "Add vertex here"
 msgstr ""
@@ -1143,6 +1289,7 @@ msgstr[1] ""
 msgid "Added {market}"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/request.rs
 #: src/ui/settings/mcp/server.rs
 msgid "Address"
 msgstr ""
@@ -1166,6 +1313,10 @@ msgstr ""
 
 #: src/ui/portfolio/transactions.rs
 msgid "Adjustment"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Advanced options"
 msgstr ""
 
 #: src/pine_studio/editor/gutter/changes.rs
@@ -1320,6 +1471,10 @@ msgstr ""
 msgid "All scripts"
 msgstr ""
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "All sources"
+msgstr ""
+
 #: src/ui/drawing/properties/visibility.rs
 msgid "All timeframes"
 msgstr ""
@@ -1357,12 +1512,28 @@ msgstr ""
 msgid "Allow Once"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Allow an unencrypted connection"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Allow plain connections"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Allow plain http"
+msgstr ""
+
 #: src/model/mcp/operation.rs
 msgid "Allow “{client}” to add a chart?"
 msgstr ""
 
 #: src/model/mcp/operation.rs
 msgid "Allow “{client}” to add an indicator to a chart?"
+msgstr ""
+
+#: src/model/mcp/operation.rs
+msgid "Allow “{client}” to add values to your own data?"
 msgstr ""
 
 #: src/model/mcp/operation.rs
@@ -1441,6 +1612,14 @@ msgstr ""
 
 #: src/model/mcp/operation.rs
 msgid "Allow “{client}” to place a paper order?"
+msgstr ""
+
+#: src/model/mcp/operation.rs
+msgid "Allow “{client}” to read a data source again?"
+msgstr ""
+
+#: src/model/mcp/operation.rs
+msgid "Allow “{client}” to register a symbol of your own data?"
 msgstr ""
 
 #: src/model/mcp/operation.rs
@@ -1578,6 +1757,10 @@ msgid ""
 "anywhere else is refused as if the token were wrong."
 msgstr ""
 
+#: src/model/labels.rs
+msgid "An alert level must be above zero."
+msgstr ""
+
 #: src/ui/alert/center.rs
 msgid "An alert that fires once waits here until you re-enable it."
 msgstr ""
@@ -1596,6 +1779,11 @@ msgstr ""
 
 #: src/pine_studio/drawer/intro.rs
 msgid "An indicator lists the alerts it raises."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid ""
+"An interrupted read then goes on where it stopped instead of starting over."
 msgstr ""
 
 #: src/model/editor_theme/roles.rs
@@ -1646,8 +1834,16 @@ msgstr ""
 msgid "Another Mac deleted it. Everything on this Mac is still here."
 msgstr ""
 
+#: src/model/pine/bundled/mod.rs
+msgid "Another market or your own series, below the chart with its own scale."
+msgstr ""
+
 #: src/ui/portfolio/sheets.rs
 msgid "Another portfolio already has this name"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Another series already has this symbol."
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
@@ -1670,6 +1866,13 @@ msgstr ""
 msgid "Any time"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/database.rs
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid ""
+"Anyone between this computer and the server can read what is sent, keys "
+"included."
+msgstr ""
+
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Apex"
 msgstr ""
@@ -1678,6 +1881,10 @@ msgstr ""
 #: src/ui/drawing/properties/content.rs
 #: src/ui/settings/window.rs
 msgid "Appearance"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Appears as CUSTOM:{code}. It cannot be changed later."
 msgstr ""
 
 #: src/pine_studio/ai/host.rs
@@ -1884,6 +2091,10 @@ msgid ""
 "uptrend."
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Around the clock"
+msgstr ""
+
 #: src/model/cursor/mod.rs
 #: src/model/drawings/style.rs
 #: src/model/drawings/tool.rs
@@ -1920,6 +2131,7 @@ msgid "As the script declares"
 msgstr ""
 
 #: src/pine_studio/ai/prompt.rs
+#: src/ui/settings/data_sources/words.rs
 msgid "Ask"
 msgstr ""
 
@@ -1951,12 +2163,22 @@ msgstr ""
 msgid "Ask before sending a limit or stop-limit order"
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Ask size"
+msgstr ""
+
 #: src/ui/trade/order_sheet/form.rs
 msgid "Ask {price}"
 msgstr ""
 
 #: src/ui/market_flow/book/ladder.rs
 msgid "Ask {size} ({worth})"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid ""
+"Asked when connecting and after a gap. May use {placeholders}. It must name "
+"its columns as the messages do."
 msgstr ""
 
 #: src/ui/broker/panel.rs
@@ -2143,6 +2365,7 @@ msgstr ""
 
 #: src/ui/broker/panel.rs
 #: src/ui/chart/symbol_picker/footer.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/setup/mod.rs
 #: src/ui/trade/order_sheet/review.rs
 #: src/ui/tradingview/preview/mod.rs
@@ -2320,6 +2543,10 @@ msgstr ""
 msgid "Basic EPS"
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Bearer token"
+msgstr ""
+
 #: src/model/chart/table.rs
 #: src/ui/chart/card/paint.rs
 msgid "Bearish"
@@ -2357,16 +2584,29 @@ msgstr ""
 msgid "Best Performer"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Best one that may only read."
+msgstr ""
+
 #: src/ui/portfolio/cards/top_performers.rs
 msgid "Best · {ticker}"
 msgstr ""
 
 #: src/ui/market_flow/book/ladder.rs
+#: src/ui/settings/data_sources/words.rs
 msgid "Bid"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/detail/mod.rs
 msgid "Bid / ask"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Bid and ask"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Bid size"
 msgstr ""
 
 #: src/ui/trade/order_sheet/form.rs
@@ -2779,6 +3019,24 @@ msgstr ""
 msgid "COMPARED SYMBOLS"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid ""
+"CSV, JSON, JSON Lines and Parquet files. The file stays where it is and is "
+"only read."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "CSV, comma-separated"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "CSV, semicolon-separated"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "CSV, separated by {delimiter}"
+msgstr ""
+
 #: src/pine_studio/editor/diff_view.rs
 msgid "CURRENT"
 msgstr ""
@@ -2868,6 +3126,8 @@ msgstr ""
 #: src/ui/portfolio/transaction_editor.rs
 #: src/ui/replay/bar.rs
 #: src/ui/replay/date_sheet.rs
+#: src/ui/settings/data_sources/push.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/settings/mcp/mod.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
 #: src/ui/settings/pine_studio/mod.rs
@@ -3024,6 +3284,7 @@ msgstr ""
 #: src/ui/chart/card/crosshair.rs
 #: src/ui/chart/settings/style.rs
 #: src/ui/drawing/properties/forecast_pages.rs
+#: src/ui/settings/data_sources/words.rs
 msgid "Candles"
 msgstr ""
 
@@ -3072,6 +3333,7 @@ msgid "Cash from operating activities"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/detail/mod.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Category"
 msgstr ""
 
@@ -3322,6 +3584,10 @@ msgstr ""
 msgid "Chart values"
 msgstr ""
 
+#: src/ui/settings/window.rs
+msgid "Chart your own data. Each series is a symbol like CUSTOM:NAME."
+msgstr ""
+
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Chart {count} choice"
 msgid_plural "Chart {count} choices"
@@ -3357,12 +3623,25 @@ msgstr ""
 msgid "Check Again"
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Check at most every 5 seconds: type a whole number."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/database.rs
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Check every (seconds)"
+msgstr ""
+
 #: src/model/labels.rs
 msgid "Check the formula at “{text}”."
 msgstr ""
 
 #: src/ui/settings/brokers.rs
 msgid "Check the key, then try again"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Check the setup"
 msgstr ""
 
 #: src/ui/alert/center.rs
@@ -3463,6 +3742,18 @@ msgstr ""
 msgid "Choose a broker in the trading panel first."
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose a column for the bid or the ask."
+msgstr ""
+
+#: src/host/custom/mod.rs
+msgid "Choose a data file"
+msgstr ""
+
+#: src/host/custom/mod.rs
+msgid "Choose a database file"
+msgstr ""
+
 #: src/pine_studio/ai/host.rs
 msgid "Choose a model to start"
 msgstr ""
@@ -3483,6 +3774,10 @@ msgstr ""
 msgid "Choose a picture"
 msgstr ""
 
+#: src/host/custom/mod.rs
+msgid "Choose a saved setup"
+msgstr ""
+
 #: src/ui/replay/bar.rs
 msgid "Choose a start"
 msgstr ""
@@ -3491,7 +3786,13 @@ msgstr ""
 msgid "Choose a transactions CSV to import"
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose at least one column of numbers."
+msgstr ""
+
 #: src/ui/drawing/content/sheet.rs
+#: src/ui/settings/data_sources/sheet/database.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Choose file…"
 msgstr ""
 
@@ -3522,6 +3823,22 @@ msgstr ""
 
 #: src/ui/portfolio/tab/mod.rs
 msgid "Choose the asset this transaction is for."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose the column for {role}."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose the column with the time."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose the database file."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose the length of one candle."
 msgstr ""
 
 #: src/pine_studio/bar.rs
@@ -3605,6 +3922,14 @@ msgstr ""
 msgid "Clear conditions"
 msgstr ""
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Clear data"
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Clear data…"
+msgstr ""
+
 #: src/pine_studio/debug/panel/widgets.rs
 #: src/ui/chart/object_tree/mod.rs
 #: src/ui/watchlist/sidebar/header.rs
@@ -3638,6 +3963,10 @@ msgstr ""
 #: src/pine_studio/debug/panel/lists.rs
 #: src/pine_studio/debug/panel/mod.rs
 msgid "Clear the console"
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Clear the data of {name}?"
 msgstr ""
 
 #: src/ui/mcp/activity.rs
@@ -3743,6 +4072,7 @@ msgstr ""
 #: src/ui/indicator_picker/footer.rs
 #: src/ui/kit/dialog/mod.rs
 #: src/ui/paper/tables.rs
+#: src/ui/settings/data_sources/words.rs
 #: src/ui/setup/mod.rs
 #: src/ui/snapshot_studio/window/mod.rs
 #: src/ui/tradingview/done.rs
@@ -3982,8 +4312,16 @@ msgstr ""
 msgid "Colour {hex}"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Column naming the series"
+msgstr ""
+
 #: src/model/chart/kind.rs
 msgid "Columns"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Columns to import. The first is what a chart shows."
 msgstr ""
 
 #: src/model/drawings/style.rs
@@ -4017,11 +4355,6 @@ msgstr ""
 
 #: src/model/editor_theme/typography.rs
 #: src/ui/drawing/layer/menu.rs
-msgid "Compact"
-msgstr ""
-
-#: src/ui/pine/settings_popover.rs
-msgctxt "script inputs"
 msgid "Compact"
 msgstr ""
 
@@ -4196,6 +4529,7 @@ msgid "Connect to the internet to delete."
 msgstr ""
 
 #: src/ui/settings/brokers.rs
+#: src/ui/settings/data_sources/words.rs
 #: src/ui/trade/venue_pill.rs
 msgid "Connected"
 msgstr ""
@@ -4209,6 +4543,10 @@ msgstr ""
 
 #: src/ui/settings/brokers.rs
 msgid "Connected. Nothing is saved: connect again after restarting DegenView."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Connecting"
 msgstr ""
 
 #: src/ui/settings/network/mod.rs
@@ -4257,6 +4595,7 @@ msgstr ""
 
 #: src/pine_studio/debug/panel/toolbar.rs
 #: src/ui/portfolio/tab/mod.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/setup/mod.rs
 msgid "Continue"
 msgstr ""
@@ -4415,6 +4754,10 @@ msgstr ""
 msgid "Copy code"
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Copy commands"
+msgstr ""
+
 #: src/ui/kit/error_notice.rs
 msgid "Copy details"
 msgstr ""
@@ -4478,8 +4821,16 @@ msgid ""
 "Copy the key name and the private key (shown once) into the fields below."
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Copy the token now. DegenView does not keep it and cannot show it again."
+msgstr ""
+
 #: src/ui/settings/about.rs
 msgid "Copy the version and build date for a bug report"
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Copy token"
 msgstr ""
 
 #: src/ui/pine/logs_view/mod.rs
@@ -4506,6 +4857,10 @@ msgstr ""
 
 #: src/host/sync/mod.rs
 msgid "Could not act on that choice: {error}"
+msgstr ""
+
+#: src/host/custom/mod.rs
+msgid "Could not change the data sources: {error}"
 msgstr ""
 
 #: src/host/settings/forms.rs
@@ -4575,6 +4930,10 @@ msgstr ""
 msgid "Could not open the file dialog: {error}"
 msgstr ""
 
+#: src/host/custom/mod.rs
+msgid "Could not reach the server: {error}"
+msgstr ""
+
 #: src/model/chart/snapshot/mod.rs
 msgid "Could not reach {label}. Check your connection."
 msgstr ""
@@ -4587,6 +4946,7 @@ msgstr ""
 msgid "Could not read this app's signature: {error}"
 msgstr ""
 
+#: src/host/custom/mod.rs
 #: src/service/system/file_dialog.rs
 msgid "Could not read {path}: {error}"
 msgstr ""
@@ -5048,11 +5408,16 @@ msgstr ""
 
 #: src/ui/alert/editor.rs
 #: src/ui/paper/account_sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Currency"
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
 msgid "Currency differs"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Currency market week"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/mod.rs
@@ -5112,6 +5477,10 @@ msgstr ""
 msgid "Cursor"
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Cursor in the answer"
+msgstr ""
+
 #: src/ui/workspace/tool_sidebar.rs
 msgid "Cursors"
 msgstr ""
@@ -5128,6 +5497,10 @@ msgstr ""
 #: src/ui/settings/network/dns.rs
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Custom"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Custom pattern"
 msgstr ""
 
 #: src/model/mcp/activity.rs
@@ -5213,8 +5586,24 @@ msgstr ""
 msgid "Dashed"
 msgstr ""
 
+#: src/ui/settings/window.rs
+msgid "Data Sources"
+msgstr ""
+
 #: src/ui/chart/card/header.rs
 msgid "Data is delayed"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Database"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Database file"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Database name"
 msgstr ""
 
 #: src/ui/chart/settings/appearance.rs
@@ -5277,6 +5666,10 @@ msgstr ""
 msgid "Days it happened"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Days start at midnight in"
+msgstr ""
+
 #: src/ui/fundamentals/labels.rs
 msgid "Debt to assets"
 msgstr ""
@@ -5289,8 +5682,17 @@ msgstr ""
 msgid "Debugger"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Decimal comma"
+msgstr ""
+
 #: src/ui/chart/settings/appearance.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Decimal places"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Decimal places must be a whole number."
 msgstr ""
 
 #: src/ui/drawing/properties/levels.rs
@@ -5684,6 +6086,7 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/results.rs
 #: src/ui/fundamentals/financials/filings.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/webhook/editor.rs
 msgid "Description"
 msgstr ""
@@ -5698,6 +6101,7 @@ msgstr ""
 
 #: src/ui/drawing/properties/style.rs
 #: src/ui/paper/tables.rs
+#: src/ui/settings/data_sources/mod.rs
 msgid "Details"
 msgstr ""
 
@@ -5906,6 +6310,7 @@ msgstr ""
 #: src/ui/mcp/activity.rs
 #: src/ui/portfolio/asset_detail.rs
 #: src/ui/portfolio/sheets.rs
+#: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/mcp/credentials.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
 #: src/ui/setup/mod.rs
@@ -6109,6 +6514,13 @@ msgstr ""
 msgid "Drawn while price is breaking lows."
 msgstr ""
 
+#: src/model/pine/bundled/mod.rs
+msgid ""
+"Draws one symbol in a pane of its own: a market from any source or one of your"
+" own data series. A value appears on the bar it was known on and stands until "
+"the next one."
+msgstr ""
+
 #: src/ui/chart/settings/style.rs
 msgid ""
 "Draws one value of each bar. Scripts and indicators still read the real OHLC."
@@ -6190,6 +6602,10 @@ msgstr ""
 
 #: src/ui/portfolio/sheets.rs
 msgid "Duplicate, including its transactions"
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Duplicate…"
 msgstr ""
 
 #: src/ui/fundamentals/event_popover.rs
@@ -6331,6 +6747,10 @@ msgstr ""
 msgid "Earnings yield"
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Economic"
+msgstr ""
+
 #: src/pine_studio/ai/prompt.rs
 #: src/ui/alert/center.rs
 #: src/ui/portfolio/asset_detail.rs
@@ -6415,6 +6835,11 @@ msgstr ""
 msgid "Edit text"
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Edit the data source"
+msgstr ""
+
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Edit this theme"
 msgstr ""
@@ -6445,6 +6870,7 @@ msgid "Editor Theme"
 msgstr ""
 
 #: src/ui/alert/center.rs
+#: src/ui/settings/data_sources/mod.rs
 #: src/ui/settings/mcp/security.rs
 #: src/ui/settings/pine_studio/mod.rs
 #: src/ui/webhook/settings.rs
@@ -6536,6 +6962,7 @@ msgstr ""
 msgid "Enable logging."
 msgstr ""
 
+#: src/ui/settings/data_sources/mod.rs
 #: src/ui/webhook/editor.rs
 msgid "Enabled"
 msgstr ""
@@ -6871,8 +7298,36 @@ msgstr ""
 msgid "Everything held except {currency}, at the latest prices"
 msgstr ""
 
+#: src/ui/settings/data_sources/mod.rs
+msgid ""
+"Everything imported is removed and the file is read again. The file itself is "
+"not touched."
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid ""
+"Everything imported is removed. Charts of these symbols are empty until the "
+"file is read again. The file itself is not touched."
+msgstr ""
+
 #: src/ui/setup/finish_page.rs
 msgid "Everything is ready."
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid ""
+"Everything received is removed and asked for again. What the server no longer "
+"gives is lost."
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid ""
+"Everything received is removed. It comes back only if your program sends it "
+"again."
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Everything received is removed. What the server no longer gives is lost."
 msgstr ""
 
 #: src/ui/fundamentals/event_popover.rs
@@ -6996,8 +7451,16 @@ msgstr ""
 msgid "Export Transactions…"
 msgstr ""
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Export setup…"
+msgstr ""
+
 #: src/ui/paper/header.rs
 msgid "Export the account's trading data"
+msgstr ""
+
+#: src/host/custom/mod.rs
+msgid "Export the setup"
 msgstr ""
 
 #: src/service/editor_theme/files.rs
@@ -7065,6 +7528,7 @@ msgstr ""
 
 #: src/mcp/state.rs
 #: src/model/mcp/activity.rs
+#: src/ui/settings/data_sources/words.rs
 #: src/ui/webhook/settings.rs
 msgid "Failed"
 msgstr ""
@@ -7498,6 +7962,10 @@ msgid ""
 "its script again and re-arm it."
 msgstr ""
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "First"
+msgstr ""
+
 #: src/ui/replay/bar.rs
 msgid "First Bar"
 msgstr ""
@@ -7512,6 +7980,15 @@ msgstr ""
 
 #: src/ui/drawing/properties/coordinates.rs
 msgid "First line"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "First page number"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/database.rs
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "First read starts at"
 msgstr ""
 
 #: src/ui/fundamentals/financials/grid.rs
@@ -7581,6 +8058,10 @@ msgstr ""
 msgid "Focus a market chart: an order is for the chart's market."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Follow changes to the file"
+msgstr ""
+
 #: src/ui/settings/network/mod.rs
 msgid ""
 "Follows the HTTP_PROXY and HTTPS_PROXY variables, then the proxy in System "
@@ -7632,6 +8113,18 @@ msgstr ""
 msgid ""
 "Fonts are part of how the editor looks, so a theme can bring its own. Anything"
 " it does not set uses your own editor setting."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "For figures released late. Charts and backtests see them only from then."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "For values that are money, such as USD."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "For values that are not money, such as % or BTC."
 msgstr ""
 
 #: src/model/drawings/tool.rs
@@ -7791,6 +8284,10 @@ msgstr ""
 msgid "Futures"
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Futures day"
+msgstr ""
+
 #: src/ui/settings/graphics.rs
 msgid "GPU"
 msgstr ""
@@ -7833,6 +8330,10 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Gap size"
+msgstr ""
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Gaps ({count})"
 msgstr ""
 
 #: src/model/drawings/style.rs
@@ -8057,6 +8558,14 @@ msgstr ""
 msgid "Head and shoulders"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Header"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Header name"
+msgstr ""
+
 #: src/model/webhook/policy.rs
 msgid "Header names are limited to {max} characters."
 msgstr ""
@@ -8152,6 +8661,10 @@ msgstr ""
 msgid "Hide Watchlists"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Hide advanced options"
+msgstr ""
+
 #: src/ui/chart/settings/compare.rs
 msgid "Hide all"
 msgstr ""
@@ -8241,6 +8754,7 @@ msgstr ""
 #: src/model/chart/kind.rs
 #: src/model/chart/table.rs
 #: src/ui/portfolio/statistics/range.rs
+#: src/ui/settings/data_sources/words.rs
 msgid "High"
 msgstr ""
 
@@ -8327,6 +8841,10 @@ msgstr ""
 
 #: src/ui/portfolio/charts.rs
 msgid "History Unavailable"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "History address"
 msgstr ""
 
 #: src/ui/portfolio/charts.rs
@@ -8741,6 +9259,10 @@ msgid_plural "Import {count} Transactions"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Imported"
+msgstr ""
+
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Imported “{name}”."
 msgstr ""
@@ -8849,6 +9371,7 @@ msgid "Indent guides"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
+#: src/ui/settings/data_sources/words.rs
 msgid "Index"
 msgstr ""
 
@@ -8984,6 +9507,10 @@ msgstr ""
 msgid "Intermediate"
 msgstr ""
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "Interruptions"
+msgstr ""
+
 #: src/ui/window/tab_link_menu/mod.rs
 msgid "Interval"
 msgstr ""
@@ -9089,10 +9616,28 @@ msgid ""
 "it."
 msgstr ""
 
+#: src/ui/settings/data_sources/mod.rs
+msgid ""
+"Its symbols and everything imported are removed. Charts, scripts and alerts "
+"that use them stop getting data. The file itself is not touched."
+msgstr ""
+
 #: src/ui/watchlist/sidebar/modals.rs
 msgid ""
 "Its symbols stay in your other watchlists. Charts, drawings and alerts are not"
 " affected."
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid ""
+"Its symbols, everything received and its token are removed. Charts, scripts "
+"and alerts that use them stop getting data."
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid ""
+"Its symbols, everything received and the stored key are removed. Charts, "
+"scripts and alerts that use them stop getting data."
 msgstr ""
 
 #: src/host/mcp/confirmation.rs
@@ -9124,6 +9669,10 @@ msgstr ""
 
 #: src/ui/settings/sync.rs
 msgid "Keep Local Only"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Keep data for (days)"
 msgstr ""
 
 #: src/ui/workspace/tool_sidebar.rs
@@ -9228,6 +9777,16 @@ msgid ""
 "header."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/database.rs
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Kept in the system's password storage and sent only to {server}."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/database.rs
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Kept in the system's password storage."
+msgstr ""
+
 #: src/platform.rs
 msgid ""
 "Kept in your Keychain and inserted wherever you place it, in the URL or a "
@@ -9244,6 +9803,22 @@ msgstr ""
 
 #: src/ui/settings/ai.rs
 msgid "Key from environment"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Key in a header"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Key in a message"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Key in the address"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Key or token"
 msgstr ""
 
 #: src/ui/settings/ai.rs
@@ -9406,6 +9981,10 @@ msgstr ""
 msgid "Last minute: not observed, the sockets were not connected"
 msgstr ""
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "Last new data"
+msgstr ""
+
 #: src/ui/fundamentals/summary/model.rs
 msgid "Last payment date"
 msgstr ""
@@ -9413,6 +9992,10 @@ msgstr ""
 #: src/model/watchlist/mod.rs
 #: src/ui/fundamentals/financials/overview.rs
 msgid "Last price"
+msgstr ""
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Last reading"
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -9438,7 +10021,12 @@ msgstr ""
 
 #: src/ui/market_flow/mod.rs
 #: src/ui/pine/logs_view/mod.rs
+#: src/ui/settings/data_sources/detail.rs
 msgid "Latest"
+msgstr ""
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Latest observations"
 msgstr ""
 
 #: src/ui/fundamentals/financials/overview.rs
@@ -9488,6 +10076,19 @@ msgid ""
 "Layouts, drawings, watchlists and scripts the TradingView app has loaded."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Leave empty to decide by the size of each value."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/database.rs
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Leave empty to keep the stored one."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Leave empty where the address or body already names it."
+msgstr ""
+
 #: src/ui/replay/bar.rs
 msgid "Leave replay and return to the live market"
 msgstr ""
@@ -9523,6 +10124,14 @@ msgstr ""
 
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Left shoulder"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Length of one candle"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Length of one window (minutes)"
 msgstr ""
 
 #: src/platform.rs
@@ -9856,6 +10465,10 @@ msgstr ""
 msgid "Link charts"
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Link header"
+msgstr ""
+
 #: src/ui/window/tab_bar/mod.rs
 msgid "Linked tab: {color} ({synced})"
 msgstr ""
@@ -9871,6 +10484,10 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/detail/mod.rs
 msgid "Liquidity"
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Listening"
 msgstr ""
 
 #: src/model/watchlist/quote.rs
@@ -9987,6 +10604,7 @@ msgid "Loading filings…"
 msgstr ""
 
 #: src/ui/replay/bar.rs
+#: src/ui/settings/data_sources/words.rs
 msgid "Loading history"
 msgstr ""
 
@@ -10183,6 +10801,7 @@ msgstr ""
 #: src/model/chart/kind.rs
 #: src/model/chart/table.rs
 #: src/ui/portfolio/statistics/range.rs
+#: src/ui/settings/data_sources/words.rs
 msgid "Low"
 msgstr ""
 
@@ -10254,6 +10873,10 @@ msgstr ""
 
 #: src/ui/workspace/toolbar.rs
 msgid "Make a copy"
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Make a new token for {name}?"
 msgstr ""
 
 #: src/ui/drawing/properties/templates.rs
@@ -10460,6 +11083,18 @@ msgstr ""
 msgid "Maximum permissions"
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
+msgid "May add and describe symbols"
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "May remove symbols and history"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "May use {placeholders}, filled in when asking."
+msgstr ""
+
 #: src/model/drawings/tool.rs
 msgid "Measure"
 msgstr ""
@@ -10535,6 +11170,14 @@ msgid ""
 "Messages the script writes in realtime are not kept while logging is off."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Messages to send once connected, one a line"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Method"
+msgstr ""
+
 #: src/model/drawings/style.rs
 msgid "Middle"
 msgstr ""
@@ -10590,6 +11233,10 @@ msgstr ""
 #: src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Mirrored"
+msgstr ""
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Missing and revised data are counted in the newest {count} observations."
 msgstr ""
 
 #: src/model/portfolio/csv.rs
@@ -10648,6 +11295,7 @@ msgstr ""
 
 #: src/ui/chart/legend/mod.rs
 #: src/ui/chart/settings/compare.rs
+#: src/ui/settings/data_sources/mod.rs
 #: src/ui/trade/panel_header.rs
 msgid "More"
 msgstr ""
@@ -10692,6 +11340,10 @@ msgstr ""
 
 #: src/ui/workspace/tool_sidebar.rs
 msgid "More lines, channels and pitchforks"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "More pages"
 msgstr ""
 
 #: src/ui/workspace/tool_sidebar.rs
@@ -10772,6 +11424,10 @@ msgstr ""
 msgid "Move to Section"
 msgstr ""
 
+#: src/ui/chart/card/overlay_card.rs
+msgid "Move to its own pane"
+msgstr ""
+
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "Move up"
 msgstr ""
@@ -10790,6 +11446,10 @@ msgstr ""
 
 #: src/ui/snapshot_studio/window/preview.rs
 msgid "Moving the picture is not available for several charts"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Multiply prices by"
 msgstr ""
 
 #: src/model/paper/ticket.rs
@@ -10822,6 +11482,10 @@ msgstr ""
 msgid "My Template"
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
+msgid "My program"
+msgstr ""
+
 #: src/ui/indicator_picker/sections.rs
 msgid "My scripts"
 msgstr ""
@@ -10838,6 +11502,8 @@ msgstr ""
 #: src/ui/chart/object_tree/mod.rs
 #: src/ui/drawing/properties/content.rs
 #: src/ui/portfolio/sheets.rs
+#: src/ui/settings/data_sources/push.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/settings/pine_studio/mod.rs
 #: src/ui/watchlist/sidebar/modals.rs
 #: src/ui/webhook/editor.rs
@@ -11062,6 +11728,10 @@ msgstr ""
 msgid "New column"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "New data expected every (minutes)"
+msgstr ""
+
 #: src/ui/drawing/properties/templates.rs
 msgid "New drawings start with the built-in style again"
 msgstr ""
@@ -11101,6 +11771,14 @@ msgstr ""
 msgid "New tab"
 msgstr ""
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "New token"
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "New token…"
+msgstr ""
+
 #: src/ui/drawing/properties/templates.rs
 msgid "New {tool} drawings start with this style"
 msgstr ""
@@ -11119,6 +11797,10 @@ msgstr ""
 
 #: src/pine_studio/editor/diff_view.rs
 msgid "Next Change"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Next address in the answer"
 msgstr ""
 
 #: src/pine_studio/ai/review_view.rs
@@ -11323,8 +12005,24 @@ msgstr ""
 msgid "No custom headers yet."
 msgstr ""
 
+#: src/host/custom/mod.rs
+msgid "No data arrived in 10 seconds."
+msgstr ""
+
+#: src/host/custom/mod.rs
+msgid "No data arrived. The server's last message: {message}"
+msgstr ""
+
 #: src/service/provider_message.rs
 msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
+msgstr ""
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "No data series yet"
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "No data sources yet"
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
@@ -11479,6 +12177,10 @@ msgstr ""
 msgid "No model matches."
 msgstr ""
 
+#: src/ui/chart/card/header.rs
+msgid "No new data for longer than expected"
+msgstr ""
+
 #: src/ui/portfolio/asset_detail.rs
 msgid "No open position — the transactions below net to zero."
 msgstr ""
@@ -11604,8 +12306,16 @@ msgstr ""
 msgid "No scripts yet"
 msgstr ""
 
+#: src/service/provider_message.rs
+msgid "No series of this name is set up on this computer"
+msgstr ""
+
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No strike starts with “{query}”."
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "No symbols yet: your program adds them."
 msgstr ""
 
 #: src/ui/drawing/sync.rs
@@ -11670,6 +12380,8 @@ msgstr ""
 
 #: src/model/chart/snapshot/studio.rs
 #: src/ui/paper/account_sheet.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
+#: src/ui/settings/data_sources/words.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
 msgid "None"
 msgstr ""
@@ -11694,6 +12406,10 @@ msgstr ""
 #: src/ui/settings/sync.rs
 #: src/ui/setup/mod.rs
 msgid "Not Now"
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "Not a custom data symbol like CUSTOM:NAME or CUSTOM:NAME.FIELD"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/results.rs
@@ -11821,6 +12537,10 @@ msgstr ""
 msgid "Not published by the release workflow, so it needs a manual download."
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Not read yet"
+msgstr ""
+
 #: src/ui/fundamentals/labels.rs
 msgid "Not reported"
 msgstr ""
@@ -11902,6 +12622,10 @@ msgstr ""
 msgid ""
 "Nothing has been changed. Approving switches to Edit and makes these changes "
 "as a proposal you review."
+msgstr ""
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Nothing has been read yet."
 msgstr ""
 
 #: src/ui/portfolio/empty.rs
@@ -12145,12 +12869,17 @@ msgstr ""
 msgid "Object tree"
 msgstr ""
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "Observations"
+msgstr ""
+
 #: src/ui/chart/settings/style.rs
 msgid "Of the newest close."
 msgstr ""
 
 #: src/ui/chart/settings/scripts/rows.rs
 #: src/ui/replay/bar.rs
+#: src/ui/settings/data_sources/words.rs
 #: src/ui/settings/network/mod.rs
 #: src/ui/settings/sync.rs
 #: src/ui/webhook/picker.rs
@@ -12198,6 +12927,10 @@ msgstr ""
 msgid "Older and newer half"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Older data is removed. Leave empty to keep everything."
+msgstr ""
+
 #: src/ui/chart/session_stats_view/text.rs
 msgid "Older half {older} · newer half {newer} · the halves agree"
 msgstr ""
@@ -12216,6 +12949,10 @@ msgstr ""
 
 #: src/ui/chart/table_view.rs
 msgid "Oldest first: click for newest first"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Oldest rows come first"
 msgstr ""
 
 #: src/ui/chart/session_menu.rs
@@ -12254,6 +12991,10 @@ msgstr ""
 msgid "On-Balance Volume: a running total of signed volume."
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "On-chain"
+msgstr ""
+
 #: src/ui/alert/editor.rs
 msgid "Once"
 msgstr ""
@@ -12264,6 +13005,10 @@ msgstr ""
 
 #: src/model/alert/pine.rs
 msgid "Once per bar close"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "One answer holds all"
 msgstr ""
 
 #: src/ui/chart/settings/canvas.rs
@@ -12340,6 +13085,10 @@ msgstr ""
 msgid "Only if the proxy asks for a user name and password."
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Only one statement can be run: remove what follows the semicolon."
+msgstr ""
+
 #: src/model/broker/ticket.rs
 msgid "Only open orders can be edited."
 msgstr ""
@@ -12392,6 +13141,7 @@ msgstr ""
 
 #: src/pine_studio/library/picker.rs
 #: src/ui/drawing/layer/menu.rs
+#: src/ui/settings/data_sources/words.rs
 #: src/ui/tradingview/done.rs
 msgid "Open"
 msgstr ""
@@ -12604,6 +13354,10 @@ msgstr ""
 msgid "Or drop a picture on the chart"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Or type its path"
+msgstr ""
+
 #: src/model/tab/link/mod.rs
 #: src/model/watchlist/mod.rs
 msgid "Orange"
@@ -12695,6 +13449,7 @@ msgstr ""
 
 #: src/model/broker/ticket.rs
 #: src/ui/portfolio/transaction_editor.rs
+#: src/ui/settings/data_sources/words.rs
 msgid "Other"
 msgstr ""
 
@@ -12710,6 +13465,10 @@ msgstr ""
 
 #: src/ui/tradingview/choose/symbols.rs
 msgid "Other exchange"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Other numbers"
 msgstr ""
 
 #: src/ui/tradingview/choose/symbols.rs
@@ -12835,6 +13594,10 @@ msgstr ""
 msgid "PAPER {role} protection activated"
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Page numbers"
+msgstr ""
+
 #: src/ui/mcp/activity.rs
 msgid "Page {page} of {pages}"
 msgstr ""
@@ -12894,6 +13657,10 @@ msgstr ""
 msgid "Parallel channel"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Parameter name"
+msgstr ""
+
 #: src/model/editor_theme/roles.rs
 msgid ""
 "Parameters of the script's own functions, and name= labels in calls to them."
@@ -12927,6 +13694,8 @@ msgstr ""
 msgid "Partial: the script ran out of time during bar {bars}."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/database.rs
+#: src/ui/settings/data_sources/sheet/request.rs
 #: src/ui/settings/network/mod.rs
 msgid "Password"
 msgstr ""
@@ -12982,6 +13751,10 @@ msgstr[1] ""
 
 #: src/model/drawings/tool.rs
 msgid "Path"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Pattern"
 msgstr ""
 
 #: src/ui/alert/center.rs
@@ -13404,14 +14177,21 @@ msgstr ""
 msgid "Popular topics"
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
+#: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/mcp/server.rs
 #: src/ui/settings/network/mod.rs
 msgid "Port"
 msgstr ""
 
+#: src/host/custom/push.rs
+msgid "Port {port} could not be opened: {error}"
+msgstr ""
+
 #: src/native_bridge.rs
 #: src/ui/chart/symbol_picker/dashboards.rs
 #: src/ui/portfolio/tab/mod.rs
+#: src/ui/settings/data_sources/words.rs
 msgid "Portfolio"
 msgstr ""
 
@@ -13640,6 +14420,7 @@ msgstr ""
 #: src/ui/market_flow/book/tape.rs
 #: src/ui/portfolio/holdings.rs
 #: src/ui/portfolio/import_preview.rs
+#: src/ui/settings/data_sources/words.rs
 #: src/ui/trade/tables.rs
 msgid "Price"
 msgstr ""
@@ -13741,6 +14522,7 @@ msgid "Priced holdings appear here."
 msgstr ""
 
 #: src/ui/drawing/properties/fib_pages.rs
+#: src/ui/settings/data_sources/words.rs
 msgid "Prices"
 msgstr ""
 
@@ -13922,6 +14704,14 @@ msgstr ""
 msgid "Public API mode"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Publication time column"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Published days after the date"
+msgstr ""
+
 #: src/ui/market_flow/book/ladder.rs
 msgid ""
 "Pull/Stack: size added (+) or taken away (−) at the price over the last 10 "
@@ -13983,6 +14773,14 @@ msgstr ""
 msgid "Quarterly candles"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Query"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Query parameter"
+msgstr ""
+
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Question"
 msgstr ""
@@ -14034,8 +14832,16 @@ msgstr ""
 msgid "Ranges and ratio"
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Rate"
+msgstr ""
+
 #: src/ui/mcp/activity.rs
 msgid "Rate limit reached"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Rate limited"
 msgstr ""
 
 #: src/service/provider_message.rs
@@ -14076,13 +14882,25 @@ msgstr ""
 msgid "Read & write"
 msgstr ""
 
+#: src/model/mcp/operation.rs
+msgid "Read a data source again"
+msgstr ""
+
 #: src/pine_studio/ai/tools.rs
 msgid "Read lines {start}–{end}"
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Read now"
 msgstr ""
 
 #: src/ui/settings/mcp/mod.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
 msgid "Read only"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Read the file"
 msgstr ""
 
 #: src/pine_studio/ai/tools.rs
@@ -14097,6 +14915,10 @@ msgstr[1] ""
 
 #: src/ui/settings/brokers.rs
 msgid "Read {name}'s instructions"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Reading"
 msgstr ""
 
 #: src/ui/tradingview/result.rs
@@ -14218,6 +15040,18 @@ msgstr ""
 msgid "Recession"
 msgstr ""
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Reconnect"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Reconnect after seconds of silence"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Reconnecting"
+msgstr ""
+
 #: src/trading/broker/backend.rs
 msgid "Reconnecting ({reason}). New orders are paused."
 msgstr ""
@@ -14261,6 +15095,14 @@ msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Reflect the pattern vertically."
+msgstr ""
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Refused requests"
+msgstr ""
+
+#: src/model/mcp/operation.rs
+msgid "Register a symbol of your own data"
 msgstr ""
 
 #: src/ui/settings/window.rs
@@ -14343,6 +15185,7 @@ msgstr ""
 #: src/ui/chart/legend/mod.rs
 #: src/ui/chart/settings/compare.rs
 #: src/ui/chart/settings/overlay_popover.rs
+#: src/ui/settings/data_sources/mod.rs
 #: src/workspace/chart/collection.rs
 #: src/workspace/grid/preset.rs
 msgid "Remove"
@@ -14470,6 +15313,7 @@ msgstr ""
 msgid "Remove from watchlist"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/request.rs
 #: src/ui/webhook/editor.rs
 msgid "Remove header"
 msgstr ""
@@ -14552,6 +15396,10 @@ msgstr[1] ""
 msgid "Remove {name} from this chart"
 msgstr ""
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Remove {name}?"
+msgstr ""
+
 #: src/ui/settings/card.rs
 msgid "Removed"
 msgstr ""
@@ -14564,6 +15412,10 @@ msgstr ""
 msgid ""
 "Removes everything DegenView stored in your iCloud and turns sync off. Your "
 "data on this Mac is kept."
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Remove…"
 msgstr ""
 
 #: src/ui/settings/brokers.rs
@@ -14768,6 +15620,10 @@ msgstr ""
 
 #: src/pine_studio/debug/panel/mod.rs
 msgid "Request bar {bar}"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Request body"
 msgstr ""
 
 #: src/ui/mcp/activity.rs
@@ -15161,6 +16017,10 @@ msgstr ""
 msgid "Revise"
 msgstr ""
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "Revised later"
+msgstr ""
+
 #: src/ui/settings/mcp/permissions_sheet.rs
 msgid "Revoke"
 msgstr ""
@@ -15249,8 +16109,18 @@ msgstr ""
 msgid "Rotated rectangle"
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Row offset"
+msgstr ""
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Row size"
+msgstr ""
+
+#: src/host/custom/mod.rs
+#: src/ui/settings/data_sources/detail.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Row {number}: {error}"
 msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -15259,6 +16129,10 @@ msgstr ""
 
 #: src/ui/chart/table_view.rs
 msgid "Rows appear as soon as the chart has data."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Rows are in"
 msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -15381,6 +16255,8 @@ msgstr ""
 #: src/ui/alert/pine_editor.rs
 #: src/ui/chart/settings/templates/mod.rs
 #: src/ui/drawing/properties/templates.rs
+#: src/ui/settings/data_sources/push.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/workspace/layout_prompts.rs
 msgid "Save"
 msgstr ""
@@ -15552,6 +16428,10 @@ msgstr ""
 msgid "Saving adds a second one that fires at the same time."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Saving asks for everything again: what was received before is replaced."
+msgstr ""
+
 #: src/workspace/chart/snapshot/mod.rs
 msgid "Saving or copying an image never uploads anything."
 msgstr ""
@@ -15563,6 +16443,16 @@ msgid ""
 "each. A host's Test button sends a one-pixel image to check the settings."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid ""
+"Saving reads the file again from scratch: what was imported before is "
+"replaced."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Saving starts over: what was received before is removed."
+msgstr ""
+
 #: src/ui/settings/brokers.rs
 msgid "Saving the key…"
 msgstr ""
@@ -15571,6 +16461,10 @@ msgstr ""
 msgid ""
 "Say what you want from {script}. The assistant looks at it and measures it, "
 "then gives you a plan to approve. Nothing is edited in Plan mode."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Say where it is as a JSON Pointer, such as /meta/next."
 msgstr ""
 
 #: src/ui/chart/card/overlay_card.rs
@@ -15775,6 +16669,7 @@ msgstr ""
 msgid "Search symbol ({shortcut})"
 msgstr ""
 
+#: src/pine_studio/preview/market_picker.rs
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Search symbol…"
 msgstr ""
@@ -16042,6 +16937,10 @@ msgstr ""
 msgid "Send behind chart"
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Send data to DegenView"
+msgstr ""
+
 #: src/ui/webhook/editor.rs
 msgid "Send in a custom header…"
 msgstr ""
@@ -16107,6 +17006,10 @@ msgstr ""
 msgid "Sent to {provider}  ·  {context}"
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Sentiment"
+msgstr ""
+
 #: src/ui/setup/words.rs
 msgid ""
 "Sentiment charts such as Fear and Greed and Altcoin Season come from "
@@ -16130,6 +17033,7 @@ msgid ""
 " hosts that skip the proxy are already looked up by your system."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/network/mod.rs
 msgid "Server"
 msgstr ""
@@ -16163,7 +17067,7 @@ msgstr ""
 msgid "Set Up Later"
 msgstr ""
 
-#: src/ui/alert/editor.rs
+#: src/model/alert/draft/mod.rs
 msgid "Set a level to create the alert."
 msgstr ""
 
@@ -16272,6 +17176,10 @@ msgstr ""
 
 #: src/ui/fundamentals/labels.rs
 msgid "Share repurchases"
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Shared by all push sources."
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
@@ -16606,8 +17514,20 @@ msgstr ""
 msgid "Sign in to iCloud to sync"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Sign in with a password"
+msgstr ""
+
 #: src/ui/settings/api_keys.rs
 msgid "Sign up for the free Basic plan."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Sign-in"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Sign-in failed"
 msgstr ""
 
 #: src/ui/mcp/activity.rs
@@ -16659,6 +17579,7 @@ msgstr ""
 #: src/ui/market_flow/book/tape.rs
 #: src/ui/market_flow/mod.rs
 #: src/ui/paper/tables.rs
+#: src/ui/settings/data_sources/words.rs
 msgid "Size"
 msgstr ""
 
@@ -16687,6 +17608,11 @@ msgstr ""
 #: src/ui/setup/finish_page.rs
 #: src/ui/watchlist/sidebar/modals.rs
 msgid "Skipped"
+msgstr ""
+
+#: src/ui/settings/data_sources/detail.rs
+msgid ""
+"Skipped series the source does not have: {names}. Edit the source to add them."
 msgstr ""
 
 #: src/ui/portfolio/cmc_import.rs
@@ -16721,6 +17647,10 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "Small sample"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Smallest price step"
 msgstr ""
 
 #: src/ui/settings/graphics.rs
@@ -16765,6 +17695,10 @@ msgstr ""
 
 #: src/ui/setup/words.rs
 msgid "Something New to Set Up"
+msgstr ""
+
+#: src/host/custom/mod.rs
+msgid "Something is still missing."
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -16865,6 +17799,8 @@ msgid "Staking Reward"
 msgstr ""
 
 #: src/model/watchlist/quote.rs
+#: src/ui/chart/card/header.rs
+#: src/ui/settings/data_sources/words.rs
 msgid "Stale"
 msgstr ""
 
@@ -16951,6 +17887,14 @@ msgstr ""
 
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Start of move"
+msgstr ""
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Start of the file"
+msgstr ""
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Start of what arrived last"
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
@@ -17373,9 +18317,15 @@ msgstr ""
 #: src/ui/chart/object_tree/mod.rs
 #: src/ui/chart/symbol_picker/results.rs
 #: src/ui/paper/tables.rs
+#: src/ui/settings/data_sources/detail.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/watchlist/rows.rs
 #: src/ui/window/tab_link_menu/mod.rs
 msgid "Symbol"
+msgstr ""
+
+#: src/model/pine/bundled/mod.rs
+msgid "Symbol in a Pane"
 msgstr ""
 
 #: src/model/tab/title.rs
@@ -17489,6 +18439,10 @@ msgstr ""
 msgid "Tab title: {title}"
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Tab-separated text"
+msgstr ""
+
 #: src/model/drawings/tool.rs
 msgid "Table"
 msgstr ""
@@ -17512,6 +18466,10 @@ msgstr ""
 
 #: src/ui/trade/order_sheet/form.rs
 msgid "Take profit / stop loss"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Take the user and password out of the address and set them below."
 msgstr ""
 
 #: src/ui/settings/provider_card.rs
@@ -17600,6 +18558,18 @@ msgstr ""
 
 #: src/ui/webhook/settings.rs
 msgid "Test message"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Test query"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Test request"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Test stream"
 msgstr ""
 
 #: src/ui/webhook/settings.rs
@@ -17703,6 +18673,10 @@ msgstr ""
 #: src/platform.rs
 msgid ""
 "That is this computer's own address. Turn the switch off to listen here only"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "That is too many decimal places."
 msgstr ""
 
 #: src/model/chart/context/mod.rs
@@ -17887,6 +18861,14 @@ msgstr ""
 msgid ""
 "The alert's message is posted as is. Frequency and re-arming work exactly as "
 "they do for notifications."
+msgstr ""
+
+#: src/host/custom/mod.rs
+msgid "The answer holds no CSV, JSON or JSON Lines rows: {error}"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The answer is not JSON, which this kind of paging needs."
 msgstr ""
 
 #: src/service/update/install/portable_binary.rs
@@ -18079,6 +19061,12 @@ msgstr ""
 msgid "The colors of the code, the gutter and the editor around them."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/database.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "The columns and symbols come from the saved setup."
+msgstr ""
+
 #: src/ui/fundamentals/message.rs
 msgid ""
 "The company the SEC lists no longer claims this ticker, so no filings are "
@@ -18122,8 +19110,26 @@ msgstr ""
 msgid "The corner the arc is centred on"
 msgstr ""
 
+#: src/ui/settings/data_sources/mod.rs
+msgid ""
+"The current token stops working at once. Programs that use it need the new "
+"one."
+msgstr ""
+
 #: src/model/portfolio/card.rs
 msgid "The current total as one big number"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "The data is"
+msgstr ""
+
+#: src/host/custom/mod.rs
+msgid "The database refused the sign-in: {error}"
+msgstr ""
+
+#: src/host/custom/mod.rs
+msgid "The database says: {error}"
 msgstr ""
 
 #: src/model/portfolio/csv.rs
@@ -18140,6 +19146,14 @@ msgstr ""
 
 #: src/model/session_stats/mod.rs
 msgid "The day's low goes below the previous day's low."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The days to keep must be a whole number."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The delay must be a whole number of days."
 msgstr ""
 
 #: src/model/pine/bundled/mod.rs
@@ -18235,12 +19249,20 @@ msgstr ""
 msgid "The first bar shown reads 100; the rest are 100 plus their change."
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "The first page must be a whole number."
+msgstr ""
+
 #: src/model/labels.rs
 msgid "The formula is not finished."
 msgstr ""
 
 #: src/model/editor_theme/roles.rs
 msgid "The guide of the block the caret is in."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The header {name} cannot be sent."
 msgstr ""
 
 #: src/model/pine/bundled/mod.rs
@@ -18255,8 +19277,20 @@ msgstr ""
 msgid "The history could not be deleted: {error}"
 msgstr ""
 
+#: src/host/custom/mod.rs
+msgid ""
+"The history names its columns differently from the messages: it has no "
+"{column}."
+msgstr ""
+
 #: src/host/settings/mod.rs
 msgid "The history was deleted, but its file could not be made smaller: {error}"
+msgstr ""
+
+#: src/host/custom/mod.rs
+#: src/ui/settings/data_sources/mod.rs
+#: src/ui/settings/data_sources/words.rs
+msgid "The history: {error}"
 msgstr ""
 
 #: src/model/portfolio/card.rs
@@ -18273,6 +19307,10 @@ msgstr ""
 
 #: src/model/alert/pine.rs
 msgid "The indicator's script hasn't loaded yet. Try again in a moment."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The interval must be a whole number of minutes."
 msgstr ""
 
 #: src/ui/paper/tables.rs
@@ -18391,6 +19429,10 @@ msgstr ""
 msgid "The match the find bar is on."
 msgstr ""
 
+#: src/host/custom/mod.rs
+msgid "The messages hold no rows that can be read: {error}"
+msgstr ""
+
 #: src/pine_studio/ai/mod.rs
 msgid "The model list stopped unexpectedly."
 msgstr ""
@@ -18410,6 +19452,10 @@ msgstr ""
 
 #: src/ui/chart/settings/style.rs
 msgid "The move against the line that turns it."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The multiplier must be a number other than zero."
 msgstr ""
 
 #: src/ui/workspace/layout_prompts.rs
@@ -18508,6 +19554,14 @@ msgstr ""
 msgid "The port is a number from 1 to 65535."
 msgstr ""
 
+#: src/host/custom/push.rs
+msgid "The port is a number from 1024 to 65535."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The port must be a number from 1 to 65535."
+msgstr ""
+
 #: src/model/webhook/policy.rs
 msgid "The port must be between 1 and 65535."
 msgstr ""
@@ -18587,6 +19641,26 @@ msgstr ""
 
 #: src/service/watchlist_quotes/engine.rs
 msgid "The provider returned no quote"
+msgstr ""
+
+#: src/host/custom/mod.rs
+msgid "The query gives no rows."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid ""
+"The query gives too many rows at once, and its times do not sort by date. Give"
+" them as numbers or ISO 8601 text."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid ""
+"The query gives too many rows at once. Ask only for rows from {placeholder} "
+"on."
+msgstr ""
+
+#: src/host/custom/mod.rs
+msgid "The query's rows cannot be read as data: {error}"
 msgstr ""
 
 #: src/ui/window/update_sheet/mod.rs
@@ -18719,8 +19793,48 @@ msgstr ""
 msgid "The secret store stopped answering."
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "The series column must name between 1 and 100 series."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "The series is marked stale when updates stop. Leave empty for none."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The server answered HTTP {status}."
+msgstr ""
+
 #: src/ui/settings/network/dns.rs
 msgid "The server answered in {milliseconds} ms."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The server asks to slow down."
+msgstr ""
+
+#: src/host/custom/mod.rs
+msgid "The server closed the connection."
+msgstr ""
+
+#: src/host/custom/mod.rs
+msgid "The server closed the connection: {reason}"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The server keeps pointing to the same page."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The server points to another server ({host}). Nothing was sent there."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The server redirects too many times."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The server refused the sign-in (HTTP {status})."
 msgstr ""
 
 #: src/service/annotation/link_fetch.rs
@@ -18779,6 +19893,10 @@ msgstr ""
 msgid "The smallest gap is above the largest, so no gap qualifies."
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "The smallest price step must be a positive number."
+msgstr ""
+
 #: src/ui/settings/pine_studio/mod.rs
 msgid "The space each line of code gets."
 msgstr ""
@@ -18814,6 +19932,10 @@ msgid ""
 "The time left in the forming bar, under the last price. Not shown on Renko, "
 "Kagi, Line Break, Point & Figure and Range charts, in a replay, or for markets"
 " without clock-cut bars."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "The top level"
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
@@ -18862,6 +19984,10 @@ msgstr ""
 
 #: src/model/chart/snapshot/studio.rs
 msgid "The whole chart that has the focus"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The window must be a whole number of minutes."
 msgstr ""
 
 #: src/ui/tradingview/words.rs
@@ -18915,6 +20041,10 @@ msgstr ""
 msgid "There are no other charts in this workspace."
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "There are too many pages. Start from a later date or use larger pages."
+msgstr ""
+
 #: src/workspace/chart/snapshot/select.rs
 msgid "There is no chart to take a picture of yet."
 msgstr ""
@@ -18959,6 +20089,11 @@ msgstr ""
 msgid ""
 "These bars mix pre-market and regular trades. Show the regular session, or "
 "pick 30 minutes or less."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid ""
+"These dates also read day first. Month first was assumed: check the preview."
 msgstr ""
 
 #: src/workspace/grid/preset.rs
@@ -19024,6 +20159,14 @@ msgstr ""
 #: src/ui/settings/sync.rs
 msgid ""
 "This Mac's data ({data}) will be uploaded so your other Macs can have it."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "This address is not encrypted. Use https, or allow plain http."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "This address is not encrypted. Use wss, or allow plain connections."
 msgstr ""
 
 #: src/ui/alert/center.rs
@@ -19126,6 +20269,10 @@ msgstr ""
 msgid "This credential can be used from another machine, so it asks first."
 msgstr ""
 
+#: src/host/custom/mod.rs
+msgid "This does not look like a CSV, JSON, JSON Lines or Parquet file: {error}"
+msgstr ""
+
 #: src/service/tradingview/mod.rs
 msgid "This folder doesn’t hold TradingView’s data."
 msgstr ""
@@ -19160,6 +20307,10 @@ msgstr ""
 
 #: src/model/portfolio/csv.rs
 msgid "This is not a recognized CoinMarketCap transaction export."
+msgstr ""
+
+#: src/host/custom/mod.rs
+msgid "This is not a saved setup: {error}"
 msgstr ""
 
 #: src/ui/settings/pine_studio/mod.rs
@@ -19325,6 +20476,18 @@ msgstr ""
 msgid "This sends a real order to {name}. Check every line."
 msgstr ""
 
+#: src/model/alert/draft/mod.rs
+msgid ""
+"This series has no update schedule, so only a value from the last {count} "
+"minute can set off an alert. Set “New data expected every” in Settings ▸"
+" Data Sources."
+msgid_plural ""
+"This series has no update schedule, so only a value from the last {count} "
+"minutes can set off an alert. Set “New data expected every” in Settings "
+"▸ Data Sources."
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/ui/settings/network/dns.rs
 msgid "This server answered with HTTP status {status}. Check its URL."
 msgstr ""
@@ -19354,6 +20517,10 @@ msgstr ""
 msgid "This server's answer cannot be used. Check its URL."
 msgstr ""
 
+#: src/host/custom/mod.rs
+msgid "This setup was saved by a newer version of DegenView."
+msgstr ""
+
 #: src/host/snapshot/mod.rs
 msgid ""
 "This snapshot host is not in this version of DegenView. Choose another in "
@@ -19362,6 +20529,10 @@ msgstr ""
 
 #: src/model/chart/kind.rs
 msgid "This source reports no volume"
+msgstr ""
+
+#: src/host/custom/push.rs
+msgid "This source was removed."
 msgstr ""
 
 #: src/model/paper/mod.rs
@@ -19455,6 +20626,10 @@ msgstr ""
 msgid "Time axis"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Time column"
+msgstr ""
+
 #: src/model/drawings/tool.rs
 msgid "Time cycles"
 msgstr ""
@@ -19488,8 +20663,20 @@ msgstr ""
 msgid "Time range"
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Time windows"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Time windows need a start date."
+msgstr ""
+
 #: src/ui/settings/appearance.rs
 msgid "Time zone"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Time zone of the data"
 msgstr ""
 
 #: src/ui/settings/appearance.rs
@@ -19512,6 +20699,18 @@ msgstr ""
 msgid "Timeframe: {timeframe}. Choose another"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Times are when candles closed"
+msgstr ""
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Times in UTC, longest first."
+msgstr ""
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Times in UTC, newest first."
+msgstr ""
+
 #: src/pine_studio/profiler/marks.rs
 msgid "Times shorter than this are estimates"
 msgstr ""
@@ -19522,6 +20721,10 @@ msgstr ""
 
 #: src/ui/mcp/activity.rs
 msgid "To"
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "To add a symbol and send it a value:"
 msgstr ""
 
 #: src/workspace/chart/snapshot/mod.rs
@@ -19669,6 +20872,10 @@ msgstr ""
 msgid "Tracking Since"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Trade id column"
+msgstr ""
+
 #: src/ui/market_flow/book/ladder.rs
 msgid "Traded"
 msgstr ""
@@ -19679,6 +20886,7 @@ msgstr ""
 
 #: src/pine_studio/drawer/trades.rs
 #: src/ui/paper/tables.rs
+#: src/ui/settings/data_sources/words.rs
 msgid "Trades"
 msgstr ""
 
@@ -19705,6 +20913,10 @@ msgstr ""
 
 #: src/ui/trade/order_sheet/form.rs
 msgid "Trading fee ({percent}%)"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Trading hours"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
@@ -19932,6 +21144,10 @@ msgstr ""
 msgid "Tweet image"
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Two columns are named {name}. Give one another name with AS."
+msgstr ""
+
 #: src/trading/confirm.rs
 #: src/ui/broker/panel.rs
 #: src/ui/fundamentals/event_popover.rs
@@ -19951,12 +21167,45 @@ msgstr ""
 msgid "Type a ticker, a company or a pair: BTC, AAPL, ETHUSDT."
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Type a web address that starts with https://."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type an address that starts with wss://."
+msgstr ""
+
 #: src/ui/chart/symbol_picker/results.rs
 msgid "Type an index name or ticker: US500, DE30, JP225."
 msgstr ""
 
 #: src/ui/kit/timeframe_picker/mod.rs
 msgid "Type any timeframe: 22m, 3h, 2D"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the database and the user."
+msgstr ""
+
+#: src/host/custom/mod.rs
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the key or password."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the name of the header or parameter, or the user name."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the seconds of silence as a whole number."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the server's name, such as db.example.com."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the start as a date, such as 2024-01-31."
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -19989,6 +21238,10 @@ msgstr ""
 msgid ""
 "US stock data comes from Alpaca, which asks every app for an API key. A free "
 "account is enough. Without one, stock charts use Yahoo Finance."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "US stock sessions"
 msgstr ""
 
 #: src/ui/portfolio/asset_picker.rs
@@ -20024,9 +21277,33 @@ msgstr ""
 msgid "Undo ({shortcut})"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Unit"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Unix microseconds"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Unix milliseconds"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Unix nanoseconds"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Unix seconds"
+msgstr ""
+
 #: src/model/broker/ticket.rs
 #: src/ui/settings/window.rs
 msgid "Unknown"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Unknown time zone. Use a name such as America/New_York."
 msgstr ""
 
 #: src/ui/chart/object_tree/mod.rs
@@ -20249,6 +21526,12 @@ msgstr ""
 msgid "Use YYYY-MM-DD HH:MM."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/database.rs
+#: src/ui/settings/data_sources/sheet/mod.rs
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Use a saved setup…"
+msgstr ""
+
 #: src/model/webhook/policy.rs
 msgid "Use an http:// or https:// address."
 msgstr ""
@@ -20332,6 +21615,10 @@ msgstr ""
 msgid "Used for rising and falling prices."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Used for times that name no zone of their own."
+msgstr ""
+
 #: src/ui/webhook/editor.rs
 msgid "Used in the URL"
 msgstr ""
@@ -20348,10 +21635,16 @@ msgid_plural "Used in {count} headers"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "User and password"
+msgstr ""
+
 #: src/ui/settings/about.rs
 msgid "User guide for every feature"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/database.rs
+#: src/ui/settings/data_sources/sheet/request.rs
 #: src/ui/settings/network/mod.rs
 msgid "User name"
 msgstr ""
@@ -20416,6 +21709,7 @@ msgstr ""
 
 #: src/ui/portfolio/holdings.rs
 #: src/ui/portfolio/transaction_editor.rs
+#: src/ui/settings/data_sources/sheet/request.rs
 #: src/ui/webhook/editor.rs
 msgid "Value"
 msgstr ""
@@ -20613,6 +21907,7 @@ msgstr ""
 #: src/model/watchlist/mod.rs
 #: src/ui/chart/symbol_picker/detail/mod.rs
 #: src/ui/drawing/properties/forecast_pages.rs
+#: src/ui/settings/data_sources/words.rs
 #: src/ui/watchlist/sidebar/detail.rs
 msgid "Volume"
 msgstr ""
@@ -20738,6 +22033,10 @@ msgstr ""
 
 #: src/pine_studio/debug/panel/mod.rs
 msgid "Watches"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Watching"
 msgstr ""
 
 #: src/ui/alert/center.rs
@@ -20964,6 +22263,14 @@ msgid ""
 "the estimate once it has run."
 msgstr ""
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "What was missed is asked for from the history."
+msgstr ""
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "What was sent meanwhile is missing: no history address is set."
+msgstr ""
+
 #: src/ui/tradingview/mod.rs
 msgid "What will be added. Nothing of yours is replaced."
 msgstr ""
@@ -21003,6 +22310,18 @@ msgstr ""
 msgid ""
 "Where Copy link, Open in new tab and Tweet image upload a snapshot. Turn one "
 "on to share; only one is used at a time."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Where a message holds its rows"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Where a message holds its sequence number"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Where the answer says what is next"
 msgstr ""
 
 #: src/ui/chart/settings/style.rs
@@ -21111,6 +22430,10 @@ msgid ""
 "system is not asked for the server either."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "With {placeholder} only what is new is asked for."
+msgstr ""
+
 #: src/ui/tradingview/choose/symbols.rs
 msgid ""
 "Without an Alpaca key, US stocks are matched on Yahoo Finance, which needs "
@@ -21163,6 +22486,10 @@ msgstr ""
 msgid "Write one in the Pine Studio and it shows up here."
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Write one query that starts with SELECT or WITH."
+msgstr ""
+
 #: src/pine_studio/drawer/intro.rs
 msgid "Write or edit the script; it is checked as you type."
 msgstr ""
@@ -21173,6 +22500,14 @@ msgstr ""
 
 #: src/pine_studio/library/empty_library.rs
 msgid "Write your own scripts"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Write {name} without quotes."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Write {placeholder} in the message where the key goes."
 msgstr ""
 
 #: src/ui/chart/settings/scripts/mod.rs
@@ -21191,6 +22526,10 @@ msgstr[1] ""
 
 #: src/pine_studio/ai/tools.rs
 msgid "Writing up the plan"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Written as"
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
@@ -21321,6 +22660,12 @@ msgstr ""
 msgid "Your contact address"
 msgstr ""
 
+#: src/pine_studio/preview/market_picker.rs
+#: src/ui/chart/symbol_picker/mod.rs
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Your data"
+msgstr ""
+
 #: src/ui/settings/sync.rs
 msgid ""
 "Your data is stored in your private iCloud storage for DegenView, tied to your"
@@ -21338,6 +22683,20 @@ msgstr ""
 
 #: src/ui/settings/sync.rs
 msgid "Your other Macs"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Your own data appears here as CUSTOM:NAME once you add a data source."
+msgstr ""
+
+#: src/trading/paper/backend.rs
+msgid "Your own data series cannot be traded, so paper trading skips them."
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid ""
+"Your own programs send data to DegenView while it is open. Only programs on "
+"this computer can reach it, and only with the source's token."
 msgstr ""
 
 #: src/ui/portfolio/empty.rs
@@ -21688,6 +23047,10 @@ msgstr ""
 msgid "just now"
 msgstr ""
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "known {when}"
+msgstr ""
+
 #: src/pine_studio/debug/panel/mod.rs
 msgid "last stop"
 msgstr ""
@@ -21742,6 +23105,10 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/text.rs
 msgid "no days"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "no time"
 msgstr ""
 
 #: src/ui/mcp/activity.rs
@@ -21824,6 +23191,14 @@ msgstr ""
 msgid "quantity {value}"
 msgstr ""
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "read {when}"
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "received {when}"
+msgstr ""
+
 #: src/service/net/http.rs
 #: src/service/provider_message.rs
 msgid "response exceeds {limit} bytes"
@@ -21859,12 +23234,32 @@ msgstr[1] ""
 msgid "ta.sma, plot, input.int and the other functions Pine provides."
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "the clock change makes this time unclear"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "the line could not be read"
+msgstr ""
+
 #: src/host/tradingview/mod.rs
 msgid "the read stopped unexpectedly"
 msgstr ""
 
 #: src/pine_studio/ai/mod.rs
 msgid "the script changed while the assistant worked."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "the time is not in the chosen format"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "the time is out of range"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "the values contradict each other ({error})"
 msgstr ""
 
 #: src/ui/chart/card/crosshair.rs
@@ -22071,6 +23466,14 @@ msgstr ""
 msgid "{color}, selected. Choose again to unlink"
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "{column} is empty"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "{column} is not a number"
+msgstr ""
+
 #: src/ui/chart/table_view.rs
 msgid "{column} {value}"
 msgstr ""
@@ -22171,6 +23574,12 @@ msgid_plural "{count} calls refused within a minute"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "{count} candle missing"
+msgid_plural "{count} candles missing"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/pine_studio/ai/panel.rs
 #: src/ui/settings/sync.rs
 msgid "{count} change"
@@ -22212,6 +23621,12 @@ msgstr[1] ""
 #: src/model/paper/export.rs
 msgid "{count} closed trade"
 msgid_plural "{count} closed trades"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "{count} column"
+msgid_plural "{count} columns"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -22603,6 +24018,12 @@ msgid_plural "{count} new versions"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "{count} observation"
+msgid_plural "{count} observations"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/workspace/drawing/mod.rs
 msgid "{count} of them is synced and goes from other charts too."
 msgid_plural "{count} of them are synced and go from other charts too."
@@ -22715,6 +24136,13 @@ msgstr[1] ""
 #: src/ui/mcp/activity.rs
 msgid "{count} request from {peer} refused within a minute"
 msgid_plural "{count} requests from {peer} refused within a minute"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/host/custom/mod.rs
+#: src/ui/settings/data_sources/mod.rs
+msgid "{count} row could not be read"
+msgid_plural "{count} rows could not be read"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -22923,6 +24351,10 @@ msgid_plural "{count} {tool} drawings can’t be brought over"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "{count}, the last {when}"
+msgstr ""
+
 #: src/model/labels.rs
 msgid "{count}-day candles"
 msgstr ""
@@ -23102,6 +24534,10 @@ msgstr ""
 
 #: src/ui/portfolio/transactions.rs
 msgid "{from}–{to} of {total}"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "{good} of {total} sample rows read"
 msgstr ""
 
 #: src/ui/workspace/empty_state/tiles.rs
@@ -23356,12 +24792,38 @@ msgstr ""
 msgid "{name} has no setting called {key}."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "{name} in the data"
+msgstr ""
+
 #: src/ui/tradingview/words.rs
 msgid "{name} is added with its default settings"
 msgstr ""
 
 #: src/ui/trade/order_sheet/mod.rs
 msgid "{name} is not connected"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid ""
+"{name} looks like a secret. A key cannot be kept in the request body: set it "
+"under Sign-in."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "{name} looks like a secret. Set it under Sign-in instead of as a header."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid ""
+"{name} looks like a secret. Take it out of the address and set it under "
+"Sign-in."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid ""
+"{name} looks like a secret. Write {placeholder} in its place and set the key "
+"under Sign-in."
 msgstr ""
 
 #: src/ui/trade/order_sheet/mod.rs
@@ -24784,6 +26246,11 @@ msgctxt "replay button"
 msgid "Start"
 msgstr ""
 
+#: src/ui/pine/settings_popover.rs
+msgctxt "script inputs"
+msgid "Compact"
+msgstr ""
+
 #: src/pine_studio/ai/review_view.rs
 msgctxt "select changes"
 msgid "All"
@@ -24969,12 +26436,4 @@ msgstr ""
 #: src/ui/window/chrome.rs
 msgctxt "window button"
 msgid "Minimize"
-msgstr ""
-
-#: src/model/labels.rs
-msgid "An alert level must be above zero."
-msgstr ""
-
-#: src/model/alert/draft/mod.rs
-msgid "A percentage alert needs a price above zero."
 msgstr ""

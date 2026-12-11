@@ -8,10 +8,13 @@ use crate::model::alert::{
     AlertServiceState, AlertTriggerEvent,
 };
 use crate::service::alert::macos_notifications::{Notifier, default_notifier};
+use crate::service::custom::{self, away};
 use crate::service::fx::FxRateService;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::{self, SharedStore};
+use degenview_market::ports::series::SeriesLibrary;
 use degenview_market_core::lock::lock;
+use degenview_market_core::{DataSource, InstrumentId};
 use std::collections::HashMap;
 use std::fs::{File, OpenOptions};
 use std::io;
@@ -164,6 +167,49 @@ impl AlertRuntimeRunner {
     }
 }
 
+/// How often the alert service looks at what the user's own data needs of it.
+const DATA_LOOK_MS: i64 = 1_000;
+
+/// The user's own data in the alert service: the series the app saved, so that their quotes can be
+/// read, and the reading of their files while the app is closed ([`away`]).
+#[derive(Default)]
+struct OwnData {
+    reader: away::AwayReader,
+    looked_at: Option<i64>,
+}
+
+impl OwnData {
+    fn follow(
+        &mut self,
+        directory: &Path,
+        store: &SharedStore,
+        alerts_on: &[InstrumentId],
+        now_ms: i64,
+    ) {
+        if self
+            .looked_at
+            .is_some_and(|at| now_ms.saturating_sub(at) < DATA_LOOK_MS)
+        {
+            return;
+        }
+        self.looked_at = Some(now_ms);
+        let (series, sources) = {
+            let store = lock(store);
+            (store.data_series(), store.data_sources())
+        };
+        if *custom::library().definitions() != *series {
+            custom::set_definitions(series.clone());
+        }
+        let symbols: Vec<String> = alerts_on
+            .iter()
+            .filter(|instrument| instrument.source == DataSource::Custom)
+            .map(|instrument| instrument.symbol.clone())
+            .collect();
+        self.reader
+            .follow(away::app_is_open(directory), sources, &series, &symbols);
+    }
+}
+
 pub fn run_alert_agent() -> Result<(), Box<dyn std::error::Error>> {
     let directory =
         crate::paths::data_dir().ok_or("cannot locate the application data directory")?;
@@ -177,6 +223,8 @@ pub fn run_alert_agent() -> Result<(), Box<dyn std::error::Error>> {
     // This process is separate from the app: it reads the proxy setting when it starts and
     // follows what the app saves after (`net::follow`, in the loop).
     crate::service::net::init(&lock(&store));
+    let mut data = OwnData::default();
+    data.follow(&directory, &store, &[], now_ms());
     // Notifications are worded here, in this process, so it reads the language the app saved and
     // follows a change made in Settings (`language.follow`, in the loop).
     let mut language = crate::host::language::Follower::start(&lock(&store));
@@ -198,6 +246,7 @@ pub fn run_alert_agent() -> Result<(), Box<dyn std::error::Error>> {
         crate::service::net::follow(&lock(&store));
         language.follow(&lock(&store));
         let now = now_ms();
+        data.follow(&directory, &store, &host.active_instruments(), now);
         if now.saturating_sub(rates_refreshed_at) >= 3_600_000 {
             rates = refresh_rates(&fx);
             rates_refreshed_at = now;

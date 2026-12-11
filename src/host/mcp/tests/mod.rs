@@ -33,6 +33,7 @@ use std::time::{Duration, Instant};
 mod alert;
 mod drawings;
 mod frame;
+mod own_data;
 mod pine;
 mod seal;
 

@@ -1,14 +1,14 @@
-//! Open and save panels: `osascript` on macOS (no extra crate, and the system's own panels) and the
-//! XDG file chooser portal on Linux (through `rfd`), which inside a Flatpak is the only way to
-//! reach a file outside the sandbox. Windows has none yet. Every call blocks until the user
-//! answers, so run them on a worker thread. A cancelled panel is `None`, not an error.
+//! Open and save panels: `osascript` on macOS (no extra crate, and the system's own panels), and
+//! `rfd` elsewhere: the common dialogs on Windows, and on Linux the XDG file chooser portal, which
+//! inside a Flatpak is the only way to reach a file outside the sandbox. Every call blocks until
+//! the user answers, so run them on a worker thread. A cancelled panel is `None`, not an error.
 
 use crate::i18n::tr;
 use std::path::PathBuf;
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", windows)))]
 use std::process::Command;
 
-#[cfg(any(not(target_os = "linux"), test))]
+#[cfg(any(not(any(target_os = "linux", windows)), test))]
 /// A string as an AppleScript literal.
 pub fn applescript_string(text: &str) -> String {
     let mut quoted = String::from("\"");
@@ -24,21 +24,25 @@ pub fn applescript_string(text: &str) -> String {
     quoted
 }
 
-#[cfg(any(not(target_os = "linux"), test))]
-/// "choose file" restricted to uniform type identifiers.
+#[cfg(any(not(any(target_os = "linux", windows)), test))]
+/// "choose file" restricted to uniform type identifiers; any file where none are given.
 pub fn open_script(prompt: &str, type_identifiers: &[&str]) -> String {
     let types: Vec<String> = type_identifiers
         .iter()
         .map(|identifier| applescript_string(identifier))
         .collect();
+    let of_type = if types.is_empty() {
+        String::new()
+    } else {
+        format!(" of type {{{}}}", types.join(", "))
+    };
     format!(
-        "POSIX path of (choose file with prompt {} of type {{{}}})",
-        applescript_string(prompt),
-        types.join(", ")
+        "POSIX path of (choose file with prompt {}{of_type})",
+        applescript_string(prompt)
     )
 }
 
-#[cfg(any(not(target_os = "linux"), test))]
+#[cfg(any(not(any(target_os = "linux", windows)), test))]
 /// "choose file name": the user types where to save and what to call it.
 pub fn save_script(prompt: &str, default_name: &str) -> String {
     format!(
@@ -48,7 +52,7 @@ pub fn save_script(prompt: &str, default_name: &str) -> String {
     )
 }
 
-#[cfg(any(not(target_os = "linux"), test))]
+#[cfg(any(not(any(target_os = "linux", windows)), test))]
 /// "choose folder": the user picks where a set of files goes.
 pub fn folder_script(prompt: &str) -> String {
     format!(
@@ -57,24 +61,27 @@ pub fn folder_script(prompt: &str) -> String {
     )
 }
 
-#[cfg(any(not(target_os = "linux"), test))]
+#[cfg(any(not(any(target_os = "linux", windows)), test))]
 /// What the script printed, as a path; empty output (a cancel) is None.
 pub fn parse_path(output: &str) -> Option<PathBuf> {
     let trimmed = output.trim_end_matches(['\n', '\r']);
     (!trimmed.is_empty()).then(|| PathBuf::from(trimmed))
 }
 
-/// File name extensions the portal's open panels offer, without the dot. The AppleScript panels
-/// ask for the matching uniform type identifiers instead.
-#[cfg(any(target_os = "linux", test))]
+/// File name extensions the `rfd` open panels offer, without the dot. The AppleScript panels ask
+/// for the matching uniform type identifiers instead.
+#[cfg(any(target_os = "linux", windows, test))]
 const CSV_EXTENSIONS: [&str; 3] = ["csv", "txt", "text"];
-#[cfg(any(target_os = "linux", test))]
+#[cfg(any(target_os = "linux", windows, test))]
 const IMAGE_EXTENSIONS: [&str; 3] = ["png", "jpg", "jpeg"];
-#[cfg(any(target_os = "linux", test))]
+#[cfg(any(target_os = "linux", windows, test))]
 const JSON_EXTENSIONS: [&str; 1] = ["json"];
+/// What a data source reads. Both kinds of panel take extensions: several of these have no uniform
+/// type identifier of their own.
+const DATA_EXTENSIONS: [&str; 7] = ["csv", "tsv", "txt", "json", "ndjson", "jsonl", "parquet"];
 
-#[cfg(target_os = "linux")]
-mod portal {
+#[cfg(any(target_os = "linux", windows))]
+mod panel {
     use std::path::PathBuf;
 
     /// `rfd` reports a cancelled dialog and one that could not open (no portal, no `zenity`) the
@@ -84,6 +91,10 @@ mod portal {
             .set_title(title)
             .add_filter(filter, extensions)
             .pick_file()
+    }
+
+    pub fn any(title: &str) -> Option<PathBuf> {
+        rfd::FileDialog::new().set_title(title).pick_file()
     }
 
     pub fn folder(title: &str) -> Option<PathBuf> {
@@ -98,7 +109,7 @@ mod portal {
     }
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", windows)))]
 fn run(script: &str) -> Result<Option<PathBuf>, String> {
     let output = Command::new("osascript")
         .arg("-e")
@@ -122,11 +133,11 @@ fn run(script: &str) -> Result<Option<PathBuf>, String> {
 
 /// Asks for a CSV or text file to read.
 pub fn choose_csv(prompt: &str) -> Result<Option<PathBuf>, String> {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     {
-        Ok(portal::open(prompt, "CSV or text", &CSV_EXTENSIONS))
+        Ok(panel::open(prompt, "CSV or text", &CSV_EXTENSIONS))
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", windows)))]
     {
         run(&open_script(
             prompt,
@@ -135,13 +146,37 @@ pub fn choose_csv(prompt: &str) -> Result<Option<PathBuf>, String> {
     }
 }
 
+/// Asks for a file of data to read.
+pub fn choose_data(prompt: &str) -> Result<Option<PathBuf>, String> {
+    #[cfg(any(target_os = "linux", windows))]
+    {
+        Ok(panel::open(prompt, "Data", &DATA_EXTENSIONS))
+    }
+    #[cfg(not(any(target_os = "linux", windows)))]
+    {
+        run(&open_script(prompt, &DATA_EXTENSIONS))
+    }
+}
+
+/// Asks for a database file, which may be named anything.
+pub fn choose_database(prompt: &str) -> Result<Option<PathBuf>, String> {
+    #[cfg(any(target_os = "linux", windows))]
+    {
+        Ok(panel::any(prompt))
+    }
+    #[cfg(not(any(target_os = "linux", windows)))]
+    {
+        run(&open_script(prompt, &[]))
+    }
+}
+
 /// Asks for a JSON file to read.
 pub fn choose_json(prompt: &str) -> Result<Option<PathBuf>, String> {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     {
-        Ok(portal::open(prompt, "JSON", &JSON_EXTENSIONS))
+        Ok(panel::open(prompt, "JSON", &JSON_EXTENSIONS))
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", windows)))]
     {
         run(&open_script(prompt, &["public.json"]))
     }
@@ -149,11 +184,11 @@ pub fn choose_json(prompt: &str) -> Result<Option<PathBuf>, String> {
 
 /// Asks for a PNG or JPEG picture to read.
 pub fn choose_image(prompt: &str) -> Result<Option<PathBuf>, String> {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     {
-        Ok(portal::open(prompt, "Pictures", &IMAGE_EXTENSIONS))
+        Ok(panel::open(prompt, "Pictures", &IMAGE_EXTENSIONS))
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", windows)))]
     {
         run(&open_script(prompt, &["public.png", "public.jpeg"]))
     }
@@ -161,11 +196,11 @@ pub fn choose_image(prompt: &str) -> Result<Option<PathBuf>, String> {
 
 /// Asks where to save a file.
 pub fn choose_save_path(prompt: &str, default_name: &str) -> Result<Option<PathBuf>, String> {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     {
-        Ok(portal::save(prompt, default_name))
+        Ok(panel::save(prompt, default_name))
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", windows)))]
     {
         run(&save_script(prompt, default_name))
     }
@@ -173,11 +208,11 @@ pub fn choose_save_path(prompt: &str, default_name: &str) -> Result<Option<PathB
 
 /// Asks for a folder to write several files into.
 pub fn choose_folder(prompt: &str) -> Result<Option<PathBuf>, String> {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     {
-        Ok(portal::folder(prompt))
+        Ok(panel::folder(prompt))
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", windows)))]
     {
         run(&folder_script(prompt))
     }

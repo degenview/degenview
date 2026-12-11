@@ -31,7 +31,7 @@ use crate::ui::settings::network::NetworkAction;
 use crate::ui::settings::snapshots::SnapshotsAction;
 use crate::ui::settings::storage::StorageAction;
 use crate::ui::settings::tiingo::{History, TiingoAction};
-use crate::ui::settings::window::{SettingsAction, SettingsInput, SettingsState};
+use crate::ui::settings::window::{SettingsAction, SettingsInput, SettingsSection, SettingsState};
 use crate::ui::webhook::settings::{WebhookSettingsAction, WebhookSettingsInput};
 use eframe::egui;
 use std::sync::Arc;
@@ -118,6 +118,7 @@ pub struct SettingsHost {
     state: SettingsState,
     storage_events: StorageEvents,
     tiingo_deletion: TiingoDeletion,
+    data_sources: crate::host::custom::DataSourcesHost,
     /// Shared with the jobs that run Test, so a slow endpoint never blocks the UI.
     secrets: Arc<KeychainWebhookSecretStore>,
     transport: Arc<UreqTransport>,
@@ -248,6 +249,8 @@ impl SettingsHost {
         self.collect_test_results(ctx);
         self.collect_storage_events();
         self.collect_tiingo_deletion(store);
+        self.data_sources
+            .collect(ctx, store, &mut self.state.data_sources);
         let mut out = Vec::new();
         // The page fills the native Settings window itself: no egui window inside it, which
         // drew a second title bar and let the page be dragged around within its own window.
@@ -273,6 +276,14 @@ impl SettingsHost {
             .get(store.change_stamp(), || graphics::load(store));
         let proxy_status = crate::service::net::proxy_status();
         self.collect_network();
+        // Reading what the sources hold is work only their page needs.
+        let data_sources = if self.state.section == SettingsSection::DataSources {
+            ctx.request_repaint_after(Duration::from_millis(500));
+            self.data_sources
+                .input(ctx, store, self.state.data_sources.detail.as_ref(), now_ms)
+        } else {
+            &Default::default()
+        };
         let dns_check = self.dns_check.collect().cloned();
         let input = SettingsInput {
             notifications,
@@ -304,6 +315,7 @@ impl SettingsHost {
             updates,
             sync,
             trading_hub,
+            data_sources,
             editor_themes: &self.editor_themes,
             tab_title_style: self.tab_titles.style(),
             language: self.language.unwrap_or_else(crate::i18n::preference),
@@ -320,6 +332,10 @@ impl SettingsHost {
                 }
                 SettingsAction::Storage(action) => self.apply_storage(action, ctx),
                 SettingsAction::Tiingo(action) => self.apply_tiingo(action, store, ctx),
+                SettingsAction::DataSources(action) => {
+                    self.data_sources
+                        .apply(action, ctx, store, &mut self.state.data_sources);
+                }
                 SettingsAction::Snapshots(action) => self.apply_snapshots(action, store),
                 SettingsAction::Network(action) => self.apply_network(action, store, ctx),
                 SettingsAction::Graphics(action) => self.apply_graphics(action, store, &mut out),

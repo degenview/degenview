@@ -7,6 +7,7 @@
 
 use super::bucket::{FoldPlan, Grid};
 use super::crypto_cap;
+use super::custom;
 use super::samples;
 use super::source::DataSource;
 use crate::market::formula;
@@ -391,7 +392,9 @@ impl DataSource {
             | Self::Polymarket
             | Self::Kalshi
             | Self::CoinMarketCap
-            | Self::Formula => &[],
+            | Self::Formula
+            // A user's series is cut from its own observations, whatever their length.
+            | Self::Custom => &[],
         }
     }
 
@@ -409,9 +412,10 @@ impl DataSource {
     }
 
     /// Whether a value of zero or less is a real value here, and not a bad price: a formula can
-    /// subtract one market from a bigger one.
+    /// subtract one market from a bigger one, and a user's own series is whatever it measures (a
+    /// net flow, a rate).
     pub fn takes_values_below_zero(self) -> bool {
-        self == Self::Formula
+        matches!(self, Self::Formula | Self::Custom)
     }
 
     /// Whether a move from `from` to `to` has a share to write beside it: `from` has to be above
@@ -471,6 +475,9 @@ impl DataSource {
     /// provider, so this is what everything outside this crate asks. Yahoo's currency pairs keep
     /// the forex grid, its futures the grid of their session, and `^VIX` hours of its own.
     pub fn market_grid(self, symbol: &str) -> Grid {
+        if self == Self::Custom {
+            return custom::find(symbol).map_or(Grid::Utc, |market| market.grid);
+        }
         let (held, name) = self.hours_market(symbol);
         if held != self {
             return held.market_grid(&name);
@@ -565,7 +572,8 @@ impl DataSource {
             | Self::Polymarket
             | Self::Kalshi
             | Self::CoinMarketCap
-            | Self::Formula => None,
+            | Self::Formula
+            | Self::Custom => None,
         }
     }
 
@@ -584,7 +592,7 @@ impl DataSource {
     /// calculated in the session, and an option trades in it.
     pub fn has_extended_hours(self, symbol: &str) -> bool {
         // A formula keeps a leg's hours, and has no price of its own outside them.
-        self != Self::Formula
+        !matches!(self, Self::Formula | Self::Custom)
             && self.market_grid(symbol) == Grid::UsEquities
             && self.index(symbol).is_none()
             && self.option(symbol).is_none()
@@ -757,7 +765,8 @@ impl DataSource {
             Self::CryptoCap => samples::divides(timeframe, crypto_cap::FINEST_SPACING_MS),
             // Their lines are drawn from points a minute or more apart.
             Self::Polymarket | Self::Kalshi => !timeframe.is_subminute(),
-            Self::CoinMarketCap => true,
+            // Which lengths one series has is its venue's say.
+            Self::CoinMarketCap | Self::Custom => true,
             // Its legs' say: each is asked for the length, and one that has none answers so.
             Self::Formula => true,
         }

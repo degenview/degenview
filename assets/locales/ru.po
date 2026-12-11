@@ -95,6 +95,10 @@ msgstr "Свечи, полученные от Tiingo, будут удалены 
 msgid "The history could not be deleted: {error}"
 msgstr "Не удалось удалить историю: {error}"
 
+#: src/host/custom/mod.rs
+msgid "The history names its columns differently from the messages: it has no {column}."
+msgstr "В истории столбцы называются иначе, чем в сообщениях: нет {column}."
+
 #: src/host/settings/mod.rs
 msgid "The history was deleted, but its file could not be made smaller: {error}"
 msgstr "История удалена, но уменьшить её файл не удалось: {error}"
@@ -146,6 +150,14 @@ msgstr "Даты отчётностей и документы компаний"
 #: src/ui/setup/words.rs
 msgid "Earnings dates for US stocks, marked on the chart"
 msgstr "Даты отчётностей по акциям США, отмеченные на графике"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Everything imported is removed and the file is read again. The file itself is not touched."
+msgstr "Всё импортированное удаляется, и файл читается заново. Сам файл не изменяется."
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Everything imported is removed. Charts of these symbols are empty until the file is read again. The file itself is not touched."
+msgstr "Всё импортированное удаляется. Графики этих символов будут пустыми, пока файл не прочитают снова. Сам файл не изменяется."
 
 #: src/ui/setup/finish_page.rs
 msgid "Everything is ready."
@@ -254,6 +266,10 @@ msgstr "Также портфели и демо-счета"
 #: src/ui/setup/words.rs
 msgid "Review what is set up and finish the rest. Every step is optional."
 msgstr "Посмотрите, что уже настроено, и завершите остальное. Каждый шаг необязателен."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Sentiment"
+msgstr "Настроения"
 
 #: src/ui/setup/words.rs
 msgid "Sentiment charts such as Fear and Greed and Altcoin Season come from CoinMarketCap. They work without a key; a free one raises the request limits."
@@ -376,6 +392,10 @@ msgstr "% от счёта"
 msgid "% of value"
 msgstr "% от стоимости"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "%Y year, %m month, %d day, %H hour, %M minute, %S second"
+msgstr "%Y год, %m месяц, %d день, %H час, %M минута, %S секунда"
+
 #: src/pine_studio/editor/signature_view.rs
 msgid "(+{count} overload)"
 msgid_plural "(+{count} overloads)"
@@ -434,6 +454,30 @@ msgstr "//@version=6 и другие директивы //@."
 msgid "0  Bitcoin Season"
 msgstr "0  Сезон Bitcoin"
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "0 waits for ever."
+msgstr "0 — ждать бесконечно."
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "0.01 for prices written in cents."
+msgstr "0,01 для цен, записанных в центах."
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "1  File"
+msgstr "1  Файл"
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "1  Query"
+msgstr "1  Запрос"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "1  Request"
+msgstr "1  Запрос"
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "1  Stream"
+msgstr "1  Поток"
+
 #: src/model/chart/replay.rs
 msgid "1 bar"
 msgstr "1 бар"
@@ -458,6 +502,10 @@ msgstr "1 год"
 msgid "180 days"
 msgstr "180 дней"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "2  Columns"
+msgstr "2  Столбцы"
+
 #: src/ui/portfolio/overview/hero.rs src/ui/portfolio/statistics/hero.rs
 msgid "24h"
 msgstr "24ч"
@@ -469,6 +517,10 @@ msgstr "24ч %"
 #: src/ui/chart/symbol_picker/detail.rs
 msgid "24h volume"
 msgstr "Объём за 24ч"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "3  Symbols"
+msgstr "3  Символы"
 
 #: src/model/portfolio/statistics.rs src/service/snapshot/providers/imgbb.rs
 msgid "30 days"
@@ -519,6 +571,18 @@ msgstr ""
 "отклонений выше и ниже. Полосы расширяются при высокой волатильности цены и "
 "сужаются при затишье."
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "A JSON Pointer into the answer."
+msgstr "JSON Pointer внутри ответа."
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "A JSON Pointer. A jump in the number is a gap."
+msgstr "JSON Pointer. Скачок номера означает пропуск."
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "A JSON Pointer. Empty where the message is the row."
+msgstr "JSON Pointer. Пусто, если само сообщение — это строка."
+
 #: src/ui/drawing/content/sheet.rs
 msgid "A PNG or JPEG, scaled to fit and kept with your drawings"
 msgstr "PNG или JPEG, масштабируется по размеру и хранится вместе с рисунками"
@@ -534,6 +598,10 @@ msgstr "Стратегия Pine из вашей папки Scripts."
 #: src/ui/settings/network/mod.rs
 msgid "A SOCKS5 proxy; it looks up host names itself."
 msgstr "SOCKS5-прокси (самостоятельно разрешает доменные имена)."
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "A WebSocket that sends JSON messages. Each is stored as it arrives."
+msgstr "WebSocket, присылающий сообщения JSON. Каждое сохраняется по мере поступления."
 
 #: src/ui/chart/settings/style.rs
 msgid "A bar closes once its high-to-low span reaches this."
@@ -556,6 +624,14 @@ msgstr ""
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "A copy kept in the drawing: later changes to the chart do not move it."
 msgstr "Копия сохранена в рисунке: дальнейшие изменения графика не сдвинут её."
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "A date, used for {placeholder} and time windows. Later reads start at the newest data."
+msgstr "Дата для {placeholder} и временных окон. Следующие запросы начинаются с самых новых данных."
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "A date, used for {placeholder} until there is data."
+msgstr "Дата для {placeholder}, пока нет данных."
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid ""
@@ -618,6 +694,10 @@ msgstr ""
 #: src/model/alert/draft/mod.rs
 msgid "A fresh current price is required for percentage alerts."
 msgstr "Для процентных оповещений требуется актуальная текущая цена."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "A key in a message is only for streams."
+msgstr "Ключ в сообщении возможен только для потоков."
 
 #: src/ui/settings/api_keys.rs
 msgid "A key is optional"
@@ -720,6 +800,10 @@ msgstr "Предпросмотр уже загружается."
 msgid "A quarter by"
 msgstr "Четверть по"
 
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "A query of your own, asked again and again. DegenView only ever reads."
+msgstr "Ваш собственный запрос, выполняемый снова и снова. DegenView только читает."
+
 #: src/service/system/entitlements.rs
 msgid "A release build must not use iCloud's Development environment."
 msgstr "Релизная сборка не должна использовать среду разработки iCloud."
@@ -728,6 +812,14 @@ msgstr "Релизная сборка не должна использовать
 msgid "A replay started, so the live order was closed unsent."
 msgstr ""
 "Запущено воспроизведение, поэтому реальный ордер был закрыт без отправки."
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "A request was refused {when}: {error}"
+msgstr "Запрос отклонён {when}: {error}"
+
+#: src/model/portfolio/csv.rs
+msgid "A row is too long or has too many columns. Is a quote left open?"
+msgstr "Строка слишком длинная или в ней слишком много столбцов. Не осталась ли незакрытая кавычка?"
 
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "A second background, behind the other set of levels."
@@ -761,6 +853,10 @@ msgstr ""
 #: src/workspace/chart/snapshot/studio/mod.rs
 msgid "A snapshot is already being made."
 msgstr "Снимок уже создаётся."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "A symbol is up to 32 letters, digits and underscores."
+msgstr "Символ — до 32 букв, цифр и знаков подчёркивания."
 
 #: src/ui/drawing/properties/style.rs
 msgid "A tag with the price on the price axis."
@@ -801,6 +897,10 @@ msgstr "Скользящий стоп, ускоряющийся по напра�
 #: src/model/pine/bundled/mod.rs
 msgid "A volume-weighted RSI, 0 to 100."
 msgstr "Взвешенный по объёму RSI от 0 до 100."
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "A web address that answers with JSON, JSON Lines or CSV. It is asked again and again."
+msgstr "Веб-адрес, отвечающий в JSON, JSON Lines или CSV. Он запрашивается снова и снова."
 
 #: src/model/drawings/tool.rs
 msgid "ABCD pattern"
@@ -1029,6 +1129,22 @@ msgstr "Добавить график"
 msgid "Add a copy of this transaction, then adjust it."
 msgstr "Добавить копию этой транзакции, затем изменить её."
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Add a data source"
+msgstr "Добавить источник данных"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a database…"
+msgstr "Добавить базу данных…"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a file, a web API, a stream, a database or data your own programs send, and chart it like any market."
+msgstr "Добавьте файл, веб-API, поток, базу данных или данные от ваших программ и стройте по ним график, как по любому рынку."
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a file…"
+msgstr "Добавить файл…"
+
 #: src/ui/webhook/editor.rs
 msgid "Add a header"
 msgstr "Добавить заголовок"
@@ -1038,10 +1154,26 @@ msgstr "Добавить заголовок"
 msgid "Add a note (optional)"
 msgstr "Добавить заметку (необязательно)"
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Add a push source"
+msgstr "Добавить push-источник"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a push source…"
+msgstr "Добавить push-источник…"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a source"
+msgstr "Добавить источник"
+
 #: src/ui/watchlist/sidebar/content.rs
 msgid "Add a stock, crypto, or prediction-market item to follow it here."
 msgstr ""
 "Добавьте акции, криптовалюту или инструмент, чтобы отслеживать его здесь."
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a stream…"
+msgstr "Добавить поток…"
 
 #: src/ui/portfolio/tab/bar.rs
 msgid "Add a transaction"
@@ -1054,6 +1186,10 @@ msgstr "Добавьте сделку или импортируйте CSV, чт�
 #: src/ui/portfolio/empty.rs
 msgid "Add a transaction to see what it is worth."
 msgstr "Добавьте транзакцию, чтобы увидеть стоимость."
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add a web API…"
+msgstr "Добавить веб-API…"
 
 #: src/ui/webhook/picker.rs
 msgid "Add a webhook to choose where to post."
@@ -1243,6 +1379,10 @@ msgstr "Добавьте транзакции, чтобы увидеть дох�
 msgid "Add transactions, or import a CSV or CoinMarketCap export."
 msgstr "Добавляйте сделки или импортируйте CSV / CoinMarketCap"
 
+#: src/model/mcp/operation.rs
+msgid "Add values to your own data"
+msgstr "Добавить значения в ваши данные"
+
 #: src/ui/drawing/layer/menu.rs
 msgid "Add vertex here"
 msgstr "Добавить вершину здесь"
@@ -1330,6 +1470,10 @@ msgstr ""
 #: src/ui/portfolio/transactions.rs
 msgid "Adjustment"
 msgstr "Корректировка"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Advanced options"
+msgstr "Дополнительные параметры"
 
 #: src/pine_studio/editor/gutter/changes.rs
 msgid "After line {line}: {count} line deleted since last save"
@@ -1472,6 +1616,10 @@ msgstr "Все индикаторы"
 msgid "All outcomes"
 msgstr "Все результаты"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "All sources"
+msgstr "Все источники"
+
 #: src/ui/drawing/properties/visibility.rs
 msgid "All timeframes"
 msgstr "Все таймфреймы"
@@ -1508,6 +1656,18 @@ msgstr "Разрешить"
 msgid "Allow Once"
 msgstr "Разрешить один раз"
 
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Allow an unencrypted connection"
+msgstr "Разрешить незашифрованное соединение"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Allow plain connections"
+msgstr "Разрешить незашифрованные соединения"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Allow plain http"
+msgstr "Разрешить незашифрованный http"
+
 #: src/model/mcp/operation.rs
 msgid "Allow “{client}” to add a chart?"
 msgstr "Разрешить «{client}» добавить график?"
@@ -1515,6 +1675,10 @@ msgstr "Разрешить «{client}» добавить график?"
 #: src/model/mcp/operation.rs
 msgid "Allow “{client}” to add an indicator to a chart?"
 msgstr "Разрешить «{client}» добавить индикатор на график?"
+
+#: src/model/mcp/operation.rs
+msgid "Allow “{client}” to add values to your own data?"
+msgstr "Разрешить «{client}» добавлять значения в ваши данные?"
 
 #: src/model/mcp/operation.rs
 msgid "Allow “{client}” to apply a script to a chart?"
@@ -1594,6 +1758,14 @@ msgstr "Разрешить «{client}» поставить ценовое опо
 #: src/model/mcp/operation.rs
 msgid "Allow “{client}” to place a paper order?"
 msgstr "Разрешить «{client}» разместить демо-ордер?"
+
+#: src/model/mcp/operation.rs
+msgid "Allow “{client}” to read a data source again?"
+msgstr "Разрешить «{client}» заново прочитать источник данных?"
+
+#: src/model/mcp/operation.rs
+msgid "Allow “{client}” to register a symbol of your own data?"
+msgstr "Разрешить «{client}» зарегистрировать символ ваших данных?"
 
 #: src/model/mcp/operation.rs
 msgid "Allow “{client}” to remove a chart?"
@@ -1760,9 +1932,17 @@ msgstr "Углы"
 msgid "Another Mac deleted it. Everything on this Mac is still here."
 msgstr "Удалено с другого Mac. Всё на этом Mac сохранилось."
 
+#: src/model/pine/bundled/mod.rs
+msgid "Another market or your own series, below the chart with its own scale."
+msgstr "Другой рынок или ваш ряд под графиком со своей шкалой."
+
 #: src/ui/portfolio/sheets.rs
 msgid "Another portfolio already has this name"
 msgstr "Другой портфель уже носит это имя"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Another series already has this symbol."
+msgstr "Этот символ уже занят другим рядом."
 
 #: src/pine_studio/ai/panel.rs
 msgid "Answer or discard the proposed change first."
@@ -1784,6 +1964,10 @@ msgstr "Любой размер"
 msgid "Any time"
 msgstr "Любое время"
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Anyone between this computer and the server can read what is sent, keys included."
+msgstr "Любой узел между этим компьютером и сервером может прочитать отправленное, включая ключи."
+
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Apex"
 msgstr "Вершина"
@@ -1792,6 +1976,10 @@ msgstr "Вершина"
 #: src/ui/settings/window.rs
 msgid "Appearance"
 msgstr "Вид"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Appears as CUSTOM:{code}. It cannot be changed later."
+msgstr "Отображается как CUSTOM:{code}. Позже изменить нельзя."
 
 #: src/pine_studio/ai/host.rs
 msgid "Applied all changes. Undo brings the old script back."
@@ -2012,6 +2200,10 @@ msgstr ""
 "были самый высокий максимум и самый низкий минимум. Сильный Aroon Up при "
 "слабом Aroon Down означает восходящий тренд."
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Around the clock"
+msgstr "Круглосуточно"
+
 #: src/model/cursor/mod.rs src/model/drawings/style.rs
 #: src/model/drawings/tool.rs
 msgid "Arrow"
@@ -2077,6 +2269,10 @@ msgstr "Спрашивать перед важными действиями"
 msgid "Ask before sending a limit or stop-limit order"
 msgstr "Спрашивать перед отправкой лимитного или стоп-лимитного ордера"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Ask size"
+msgstr "Объём спроса на продажу"
+
 #: src/ui/trade/order_sheet/form.rs
 msgid "Ask {price}"
 msgstr "Ask {price}"
@@ -2084,6 +2280,10 @@ msgstr "Ask {price}"
 #: src/ui/market_flow/book/ladder.rs
 msgid "Ask {size} ({worth})"
 msgstr "Ask {size} ({worth})"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Asked when connecting and after a gap. May use {placeholders}. It must name its columns as the messages do."
+msgstr "Запрашивается при подключении и после пропуска. Можно использовать {placeholders}. Столбцы должны называться так же, как в сообщениях."
 
 #: src/ui/broker/panel.rs
 msgid "Asking the broker to cancel…"
@@ -2407,6 +2607,10 @@ msgstr "На основе: {current}"
 msgid "Baseline"
 msgstr "Базовая линия"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Bearer token"
+msgstr "Bearer-токен"
+
 #: src/model/chart/table.rs src/ui/chart/card/paint.rs
 msgid "Bearish"
 msgstr "Медвежий"
@@ -2443,6 +2647,10 @@ msgstr "Под кодом"
 msgid "Best Performer"
 msgstr "Лучший актив"
 
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Best one that may only read."
+msgstr "Лучше тот, у кого есть только право чтения."
+
 #: src/ui/portfolio/cards/top_performers.rs
 msgid "Best · {ticker}"
 msgstr "Лучший · {ticker}"
@@ -2450,6 +2658,14 @@ msgstr "Лучший · {ticker}"
 #: src/ui/market_flow/book/ladder.rs
 msgid "Bid"
 msgstr "Bid"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Bid and ask"
+msgstr "Покупка и продажа"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Bid size"
+msgstr "Объём на покупку"
 
 #: src/ui/trade/order_sheet/form.rs
 msgid "Bid {price}"
@@ -2850,6 +3066,22 @@ msgstr "Индекс страха и жадности CMC: {value} из 100, {cl
 #: src/ui/chart/object_tree/mod.rs
 msgid "COMPARED SYMBOLS"
 msgstr "СРАВНИВАЕМЫЕ СИМВОЛЫ"
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "CSV, JSON, JSON Lines and Parquet files. The file stays where it is and is only read."
+msgstr "Файлы CSV, JSON, JSON Lines и Parquet. Файл остаётся на месте и только читается."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "CSV, comma-separated"
+msgstr "CSV с запятыми"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "CSV, semicolon-separated"
+msgstr "CSV с точками с запятой"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "CSV, separated by {delimiter}"
+msgstr "CSV с разделителем {delimiter}"
 
 #: src/pine_studio/editor/diff_view.rs
 msgid "CURRENT"
@@ -3339,6 +3571,10 @@ msgstr "Тип графика"
 msgid "Chart type: {chart_type}"
 msgstr "Тип графика: {chart_type}"
 
+#: src/ui/settings/window.rs
+msgid "Chart your own data. Each series is a symbol like CUSTOM:NAME."
+msgstr "Графики по вашим данным. Каждый ряд — символ вида CUSTOM:NAME."
+
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Chart {count} choice"
 msgid_plural "Chart {count} choices"
@@ -3366,9 +3602,21 @@ msgstr "Проверить"
 msgid "Check Again"
 msgstr "Проверить снова"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Check at most every 5 seconds: type a whole number."
+msgstr "Не чаще раза в 5 секунд: введите целое число."
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Check every (seconds)"
+msgstr "Проверять каждые (секунды)"
+
 #: src/ui/settings/brokers.rs
 msgid "Check the key, then try again"
 msgstr "Проверьте ключ и попробуйте снова"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Check the setup"
+msgstr "Проверьте настройку"
 
 #: src/ui/alert/center.rs src/ui/alert/script_list.rs
 #: src/ui/portfolio/asset_picker.rs src/ui/portfolio/holdings.rs
@@ -3444,6 +3692,18 @@ msgstr "Выберите экспорт транзакций CoinMarketCap"
 msgid "Choose a broker in the trading panel first."
 msgstr "Сначала выберите брокера на панели торговли."
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose a column for the bid or the ask."
+msgstr "Выберите столбец для цены покупки или продажи."
+
+#: src/host/custom/mod.rs
+msgid "Choose a data file"
+msgstr "Выберите файл с данными"
+
+#: src/host/custom/mod.rs
+msgid "Choose a database file"
+msgstr "Выберите файл базы данных"
+
 #: src/pine_studio/ai/host.rs
 msgid "Choose a model to start"
 msgstr "Выберите модель для начала"
@@ -3464,6 +3724,10 @@ msgstr "Выберите участок графиков; окно открое�
 msgid "Choose a picture"
 msgstr "Выберите изображение"
 
+#: src/host/custom/mod.rs
+msgid "Choose a saved setup"
+msgstr "Выберите сохранённую настройку"
+
 #: src/ui/replay/bar.rs
 msgid "Choose a start"
 msgstr "Выберите точку старта"
@@ -3471,6 +3735,10 @@ msgstr "Выберите точку старта"
 #: src/host/portfolio/import_flow.rs
 msgid "Choose a transactions CSV to import"
 msgstr "Выберите CSV-файл транзакций для импорта"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose at least one column of numbers."
+msgstr "Выберите хотя бы один числовой столбец."
 
 #: src/ui/drawing/content/sheet.rs
 msgid "Choose file…"
@@ -3504,6 +3772,22 @@ msgstr "Выберите алгоритм подписи ECDSA, если буд�
 #: src/ui/portfolio/tab/mod.rs
 msgid "Choose the asset this transaction is for."
 msgstr "Выберите актив для этой сделки."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose the column for {role}."
+msgstr "Выберите столбец для «{role}»."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose the column with the time."
+msgstr "Выберите столбец со временем."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose the database file."
+msgstr "Выберите файл базы данных."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Choose the length of one candle."
+msgstr "Выберите длительность одной свечи."
 
 #: src/pine_studio/bar.rs
 msgid "Choose the market to test on"
@@ -3579,6 +3863,14 @@ msgstr "Очистка кэша"
 msgid "Clear conditions"
 msgstr "Сбросить условия"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Clear data"
+msgstr "Очистить данные"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Clear data…"
+msgstr "Очистить данные…"
+
 #: src/pine_studio/debug/panel/widgets.rs src/ui/chart/object_tree/mod.rs
 #: src/ui/watchlist/sidebar/header.rs
 msgid "Clear filter"
@@ -3608,6 +3900,10 @@ msgstr "Очистить кэш?"
 #: src/pine_studio/debug/panel/lists.rs src/pine_studio/debug/panel/mod.rs
 msgid "Clear the console"
 msgstr "Очистить консоль"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Clear the data of {name}?"
+msgstr "Очистить данные «{name}»?"
 
 #: src/ui/mcp/activity.rs
 msgid "Clear the whole log?"
@@ -3935,9 +4231,17 @@ msgstr "Окрашивать по сравнению с предыдущим б�
 msgid "Colour {hex}"
 msgstr "Цвет {hex}"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Column naming the series"
+msgstr "Столбец с названием ряда"
+
 #: src/model/chart/kind.rs
 msgid "Columns"
 msgstr "Столбцы"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Columns to import. The first is what a chart shows."
+msgstr "Столбцы для импорта. Первый показывается на графике."
 
 #: src/model/drawings/style.rs
 msgid "Comet"
@@ -4134,6 +4438,10 @@ msgstr ""
 "Подключено. Данные не сохранены: подключитесь заново после перезапуска "
 "DegenView."
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Connecting"
+msgstr "Подключение"
+
 #: src/ui/settings/network/mod.rs
 msgid "Connecting directly"
 msgstr "Прямое подключение"
@@ -4323,6 +4631,10 @@ msgstr "Копировать сведения о сборке"
 msgid "Copy code"
 msgstr "Копировать код"
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Copy commands"
+msgstr "Копировать команды"
+
 #: src/ui/kit/error_notice.rs
 msgid "Copy details"
 msgstr "Копировать подробности"
@@ -4376,9 +4688,17 @@ msgid ""
 msgstr ""
 "Скопируйте имя ключа и приватный ключ (показывается один раз) в поля ниже."
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Copy the token now. DegenView does not keep it and cannot show it again."
+msgstr "Скопируйте токен сейчас. DegenView не хранит его и не сможет показать снова."
+
 #: src/ui/settings/about.rs
 msgid "Copy the version and build date for a bug report"
 msgstr "Скопировать версию и дату сборки для отчёта об ошибке"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Copy token"
+msgstr "Копировать токен"
 
 #: src/ui/pine/logs_view/mod.rs
 msgid "Copy with time"
@@ -4400,6 +4720,10 @@ msgstr "Себестоимость, прибыль и комиссии расс�
 #: src/host/sync/mod.rs
 msgid "Could not act on that choice: {error}"
 msgstr "Не удалось выполнить выбранное действие: {error}"
+
+#: src/host/custom/mod.rs
+msgid "Could not change the data sources: {error}"
+msgstr "Не удалось изменить источники данных: {error}"
 
 #: src/host/settings/mod.rs
 msgid "Could not clear them: {error}"
@@ -4470,6 +4794,18 @@ msgstr "Не удалось переместить текущее приложе
 #: src/service/system/file_dialog.rs
 msgid "Could not open the file dialog: {error}"
 msgstr "Не удалось открыть диалог выбора файла: {error}"
+
+#: src/host/custom/mod.rs
+msgid "Could not reach the server: {error}"
+msgstr "Не удалось связаться с сервером: {error}"
+
+#: src/host/custom/mod.rs
+msgid "The server closed the connection."
+msgstr "Сервер закрыл соединение."
+
+#: src/host/custom/mod.rs
+msgid "The server closed the connection: {reason}"
+msgstr "Сервер закрыл соединение: {reason}"
 
 #: src/model/chart/snapshot/mod.rs
 msgid "Could not reach {label}. Check your connection."
@@ -4950,6 +5286,10 @@ msgstr "Текущий индикатор настроений"
 msgid "Cursor"
 msgstr "Курсор"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Cursor in the answer"
+msgstr "Курсор в ответе"
+
 #: src/ui/workspace/tool_sidebar.rs
 msgid "Cursors"
 msgstr "Курсоры"
@@ -4965,6 +5305,10 @@ msgstr "Кривая"
 #: src/ui/chart/settings/overlay.rs src/ui/settings/pine_studio/mod.rs
 msgid "Custom"
 msgstr "Пользовательская"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Custom pattern"
+msgstr "Свой шаблон"
 
 #: src/model/mcp/activity.rs
 msgid "Custom range…"
@@ -5034,6 +5378,18 @@ msgstr "Дашборды"
 msgid "Dashed"
 msgstr "Штриховая"
 
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Database"
+msgstr "База данных"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Database file"
+msgstr "Файл базы данных"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Database name"
+msgstr "Имя базы данных"
+
 #: src/ui/portfolio/asset_detail.rs src/ui/portfolio/import_preview.rs
 #: src/ui/portfolio/transactions.rs
 msgid "Date"
@@ -5087,9 +5443,17 @@ msgstr "Дней срабатывания"
 msgid "Debugger"
 msgstr "Отладчик"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Decimal comma"
+msgstr "Десятичная запятая"
+
 #: src/ui/chart/settings/appearance.rs
 msgid "Decimal places"
 msgstr "Знаков после запятой"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Decimal places must be a whole number."
+msgstr "Число знаков после запятой должно быть целым."
 
 #: src/ui/drawing/properties/levels.rs
 msgid "Decimal places of a ratio."
@@ -5825,6 +6189,10 @@ msgstr "Построено при пробитии ценой максимумо
 msgid "Drawn while price is breaking lows."
 msgstr "Построено при пробитии ценой минимумов."
 
+#: src/model/pine/bundled/mod.rs
+msgid "Draws one symbol in a pane of its own: a market from any source or one of your own data series. A value appears on the bar it was known on and stands until the next one."
+msgstr "Рисует один символ на отдельной панели: рынок из любого источника или ваш ряд данных. Значение появляется на баре, когда оно стало известно, и держится до следующего."
+
 #: src/ui/chart/settings/style.rs
 msgid ""
 "Draws one value of each bar. Scripts and indicators still read the real OHLC."
@@ -5992,6 +6360,10 @@ msgstr "Каждая сделка появляется здесь после т�
 msgid "Earlier activity was deleted"
 msgstr "Более ранняя активность была удалена"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Economic"
+msgstr "Экономика"
+
 #: src/pine_studio/ai/prompt.rs src/pine_studio/menu_bar/mod.rs
 #: src/ui/alert/center.rs src/ui/portfolio/asset_detail.rs
 #: src/ui/portfolio/transactions.rs
@@ -6070,6 +6442,10 @@ msgstr "Изменение отправлено. Ордер обновится �
 #: src/ui/drawing/layer/menu.rs
 msgid "Edit text"
 msgstr "Изменить текст"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Edit the data source"
+msgstr "Изменить источник данных"
 
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Edit this theme"
@@ -6582,9 +6958,17 @@ msgstr "Экспортировать торговые данные…"
 msgid "Export Transactions…"
 msgstr "Экспортировать транзакции…"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Export setup…"
+msgstr "Экспорт настройки…"
+
 #: src/ui/paper/header.rs
 msgid "Export the account's trading data"
 msgstr "Экспортировать торговые данные счёта"
+
+#: src/host/custom/mod.rs
+msgid "Export the setup"
+msgstr "Экспорт настройки"
 
 #: src/service/editor_theme/files.rs
 msgid "Export theme"
@@ -7009,6 +7393,10 @@ msgstr "Срабатывает на живых барах {chart} · {timeframe}
 msgid "Fires once, then waits until you turn it back on."
 msgstr "Срабатывает один раз, затем ждёт повторного включения."
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "First"
+msgstr "Первое"
+
 #: src/ui/replay/bar.rs
 msgid "First Bar"
 msgstr "Первая свеча"
@@ -7093,6 +7481,10 @@ msgstr "Отражено"
 msgid "Focus a market chart: an order is for the chart's market."
 msgstr "Выберите график рынка: ордер выставляется для рынка этого графика."
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Follow changes to the file"
+msgstr "Следить за изменениями файла"
+
 #: src/ui/settings/network/mod.rs
 msgid ""
 "Follows the HTTP_PROXY and HTTPS_PROXY variables, then the proxy in System "
@@ -7149,6 +7541,18 @@ msgid ""
 msgstr ""
 "Шрифты — часть оформления редактора, поэтому тема может задавать свои. Всё, "
 "что в ней не задано, берётся из ваших настроек редактора."
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "For figures released late. Charts and backtests see them only from then."
+msgstr "Для показателей, публикуемых с задержкой. Графики и бэктесты видят их только с этого момента."
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "For values that are money, such as USD."
+msgstr "Для денежных значений, например USD."
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "For values that are not money, such as % or BTC."
+msgstr "Для неденежных значений, например % или BTC."
 
 #: src/model/drawings/tool.rs
 msgid "Forecasting and measurement"
@@ -7266,6 +7670,10 @@ msgstr "Мин. процент гэпа"
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Gap size"
 msgstr "Размер гэпа"
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Gaps ({count})"
+msgstr "Пропуски ({count})"
 
 #: src/model/drawings/style.rs
 msgid "Gear"
@@ -7465,6 +7873,14 @@ msgstr "Голова"
 msgid "Head and shoulders"
 msgstr "Голова и плечи"
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Header"
+msgstr "Заголовок"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Header name"
+msgstr "Имя заголовка"
+
 #: src/model/webhook/policy.rs
 msgid "Header names are limited to {max} characters."
 msgstr "Длина имени заголовка ограничена {max} символами."
@@ -7553,6 +7969,10 @@ msgstr "Скрыть график предпросмотра"
 #: src/ui/workspace/toolbar.rs
 msgid "Hide Watchlists"
 msgstr "Скрыть списки котировок"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Hide advanced options"
+msgstr "Скрыть дополнительные параметры"
 
 #: src/ui/chart/settings/compare.rs
 msgid "Hide all"
@@ -7718,6 +8138,10 @@ msgstr "Симулятор рынка, {state}"
 #: src/ui/alert/center.rs src/ui/broker/panel.rs src/ui/paper/tables.rs
 msgid "History"
 msgstr "История"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "History address"
+msgstr "Адрес истории"
 
 #: src/ui/portfolio/charts.rs
 msgid "History builds from transaction dates and available market candles."
@@ -8088,6 +8512,10 @@ msgstr[0] "Импортировать {count} транзакцию"
 msgstr[1] "Импортировать {count} транзакции"
 msgstr[2] "Импортировать {count} транзакций"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Imported"
+msgstr "Импортировано"
+
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Imported “{name}”."
 msgstr "Импортировано: «{name}»."
@@ -8286,6 +8714,10 @@ msgstr "Язык интерфейса"
 msgid "Intermediate"
 msgstr "Промежуточная"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "Interruptions"
+msgstr "Прерывания"
+
 #: src/ui/window/tab_link_menu/mod.rs
 msgid "Interval"
 msgstr "Интервал"
@@ -8379,6 +8811,10 @@ msgstr "Непрозрачность определяет насыщенност
 msgid "Its own scale"
 msgstr "Своя шкала"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Its symbols and everything imported are removed. Charts, scripts and alerts that use them stop getting data. The file itself is not touched."
+msgstr "Символы и всё импортированное удаляются. Графики, скрипты и оповещения, использующие их, перестанут получать данные. Сам файл не изменяется."
+
 #: src/ui/watchlist/sidebar/modals.rs
 msgid ""
 "Its symbols stay in your other watchlists. Charts, drawings and alerts are "
@@ -8386,6 +8822,14 @@ msgid ""
 msgstr ""
 "Символы останутся в других списках наблюдения. Графики, рисунки и оповещения "
 "не затронуты."
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Its symbols, everything received and its token are removed. Charts, scripts and alerts that use them stop getting data."
+msgstr "Удаляются его символы, всё полученное и токен. Графики, скрипты и оповещения, которые их используют, перестанут получать данные."
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Its symbols, everything received and the stored key are removed. Charts, scripts and alerts that use them stop getting data."
+msgstr "Удаляются его символы, всё полученное и сохранённый ключ. Графики, скрипты и оповещения, использующие их, перестанут получать данные."
 
 #: src/host/mcp/confirmation.rs
 msgid "Its trigger history is kept."
@@ -8417,6 +8861,10 @@ msgstr "Оставить"
 #: src/ui/settings/sync.rs
 msgid "Keep Local Only"
 msgstr "Оставить только локально"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Keep data for (days)"
+msgstr "Хранить данные (дней)"
 
 #: src/ui/workspace/tool_sidebar.rs
 msgid "Keep drawing"
@@ -8524,6 +8972,14 @@ msgstr ""
 "Хранится в защищённом хранилище и подставляется везде, где вы его укажете — "
 "в URL или заголовке."
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Kept in the system's password storage and sent only to {server}."
+msgstr "Хранится в системном хранилище паролей и отправляется только на {server}."
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Kept in the system's password storage."
+msgstr "Хранится в системном хранилище паролей."
+
 #: src/platform.rs
 msgid ""
 "Kept in your Keychain and inserted wherever you place it, in the URL or a "
@@ -8545,6 +9001,22 @@ msgstr "Хранится на этом Mac"
 #: src/ui/settings/ai.rs
 msgid "Key from environment"
 msgstr "Ключ из окружения"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Key in a header"
+msgstr "Ключ в заголовке"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Key in a message"
+msgstr "Ключ в сообщении"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Key in the address"
+msgstr "Ключ в адресе"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Key or token"
+msgstr "Ключ или токен"
 
 #: src/ui/settings/ai.rs
 msgid "Key removed."
@@ -8668,6 +9140,10 @@ msgstr "Последняя минута: не наблюдалась, сокет
 msgid "Last price"
 msgstr "Последняя цена"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "Last reading"
+msgstr "Последнее чтение"
+
 #: src/ui/settings/sync.rs
 msgid "Last synced"
 msgstr "Последняя синхронизация"
@@ -8724,6 +9200,18 @@ msgstr "Макет: {name}"
 msgid "Layouts"
 msgstr "Макеты"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Leave empty to decide by the size of each value."
+msgstr "Оставьте пустым, чтобы определять по величине значения."
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Leave empty to keep the stored one."
+msgstr "Оставьте пустым, чтобы сохранить прежний."
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Leave empty where the address or body already names it."
+msgstr "Оставьте пустым, если он уже указан в адресе или теле запроса."
+
 #: src/ui/replay/bar.rs
 msgid "Leave replay and return to the live market"
 msgstr "Выйти из симулятора и вернуться к живому рынку"
@@ -8755,6 +9243,22 @@ msgstr "Слева от кода"
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Left shoulder"
 msgstr "Левое плечо"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Length of one candle"
+msgstr "Длительность свечи"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Length of one window (minutes)"
+msgstr "Длина одного окна (минуты)"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Oldest rows come first"
+msgstr "Сначала идут самые старые строки"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "An interrupted read then goes on where it stopped instead of starting over."
+msgstr "Тогда прерванное чтение продолжится с места остановки, а не начнётся заново."
 
 #: src/platform.rs
 msgid ""
@@ -9078,6 +9582,10 @@ msgstr "Связать вкладки"
 msgid "Link charts"
 msgstr "Связывание графиков"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Link header"
+msgstr "Заголовок Link"
+
 #: src/ui/window/tab_bar/mod.rs
 msgid "Linked tab: {color} ({synced})"
 msgstr "Связанная вкладка: {color} ({synced})"
@@ -9093,6 +9601,10 @@ msgstr "Ликвидации"
 #: src/ui/chart/symbol_picker/detail.rs
 msgid "Liquidity"
 msgstr "Ликвидность"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Listening"
+msgstr "Ожидает данные"
 
 #: src/model/watchlist/quote.rs src/ui/alert/editor.rs
 #: src/ui/chart/card/crosshair.rs src/ui/replay/bar.rs
@@ -9441,6 +9953,10 @@ msgstr "Создать копию…"
 msgid "Make a copy"
 msgstr "Сделать копию"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Make a new token for {name}?"
+msgstr "Создать новый токен для «{name}»?"
+
 #: src/ui/drawing/properties/templates.rs
 msgid "Make this the default {tool}"
 msgstr "Сделать этим {tool} по умолчанию"
@@ -9626,6 +10142,18 @@ msgstr "Развернуть панель"
 msgid "Maximum permissions"
 msgstr "Максимальные права"
 
+#: src/ui/settings/data_sources/push.rs
+msgid "May add and describe symbols"
+msgstr "Может добавлять и описывать символы"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "May remove symbols and history"
+msgstr "Может удалять символы и историю"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "May use {placeholders}, filled in when asking."
+msgstr "Можно использовать {placeholders}: подставляются при запросе."
+
 #: src/model/drawings/tool.rs
 msgid "Measure"
 msgstr "Измерение"
@@ -9710,6 +10238,14 @@ msgstr ""
 "Сообщения, которые скрипт пишет в реальном времени, не сохраняются, пока "
 "логирование отключено."
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Messages to send once connected, one a line"
+msgstr "Сообщения после подключения, по одному в строке"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Method"
+msgstr "Метод"
+
 #: src/model/drawings/style.rs
 msgid "Middle"
 msgstr "Середина"
@@ -9765,6 +10301,10 @@ msgstr "Минуты"
 #: src/ui/drawing/layer/menu.rs src/ui/drawing/properties/forecast_pages.rs
 msgid "Mirrored"
 msgstr "Отзеркалено"
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Missing and revised data are counted in the newest {count} observations."
+msgstr "Пропуски и пересмотры считаются по последним {count} наблюдениям."
 
 #: src/model/portfolio/csv.rs
 msgid "Missing columns: {columns}."
@@ -9850,6 +10390,10 @@ msgstr "Другие инструменты прогноза, объёма и и
 msgid "More lines, channels and pitchforks"
 msgstr "Другие линии, каналы и вилы"
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "More pages"
+msgstr "Другие страницы"
+
 #: src/ui/workspace/tool_sidebar.rs
 msgid "More text and notes"
 msgstr "Другие тексты и заметки"
@@ -9919,6 +10463,10 @@ msgstr "Перенести в секреты"
 msgid "Move to Section"
 msgstr "Переместить в секцию"
 
+#: src/ui/chart/card/overlay_card.rs
+msgid "Move to its own pane"
+msgstr "Переместить на отдельную панель"
+
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "Move up"
 msgstr "Переместить выше"
@@ -9941,6 +10489,10 @@ msgstr "Лента скользящих средних"
 #: src/ui/snapshot_studio/window/preview.rs
 msgid "Moving the picture is not available for several charts"
 msgstr "Перемещение изображения недоступно для нескольких графиков"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Multiply prices by"
+msgstr "Умножать цены на"
 
 #: src/model/paper/ticket.rs
 msgid "Must be a multiple of {step}."
@@ -9970,6 +10522,10 @@ msgstr "Мой график"
 #: src/ui/chart/settings/templates/mod.rs
 msgid "My Template"
 msgstr "Мой шаблон"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "My program"
+msgstr "Моя программа"
 
 #: src/ui/chart/indicator_picker/sections.rs
 msgid "My scripts"
@@ -10179,6 +10735,10 @@ msgstr "Новые графики открываются с этим шабло�
 msgid "New column"
 msgstr "Новый столбец"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "New data expected every (minutes)"
+msgstr "Новые данные ожидаются каждые (минут)"
+
 #: src/ui/drawing/properties/templates.rs
 msgid "New drawings start with the built-in style again"
 msgstr "Новые рисунки снова используют встроенный стиль"
@@ -10215,6 +10775,14 @@ msgstr "Новый запуск"
 msgid "New tab"
 msgstr "Новая вкладка"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "New token"
+msgstr "Новый токен"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "New token…"
+msgstr "Новый токен…"
+
 #: src/ui/drawing/properties/templates.rs
 msgid "New {tool} drawings start with this style"
 msgstr "Новые рисунки «{tool}» создаются с этим стилем"
@@ -10234,6 +10802,10 @@ msgstr "Сначала новые: нажмите, чтобы показать �
 #: src/pine_studio/editor/diff_view.rs
 msgid "Next Change"
 msgstr "Следующее изменение"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Next address in the answer"
+msgstr "Следующий адрес в ответе"
 
 #: src/pine_studio/ai/review_view.rs
 msgid "Next change (↓ or J)"
@@ -10414,9 +10986,25 @@ msgstr "Базовая стоимость ещё не сформирована"
 msgid "No custom headers yet."
 msgstr "Пользовательских заголовков пока нет."
 
+#: src/host/custom/mod.rs
+msgid "No data arrived in 10 seconds."
+msgstr "За 10 секунд данные не пришли."
+
+#: src/host/custom/mod.rs
+msgid "No data arrived. The server's last message: {message}"
+msgstr "Данные не пришли. Последнее сообщение сервера: {message}"
+
 #: src/service/provider_message.rs
 msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
 msgstr "Нет данных по {symbol} в бесплатной ленте {feed} от Alpaca."
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "No data series yet"
+msgstr "Пока нет рядов данных"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "No data sources yet"
+msgstr "Источников данных пока нет"
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "No day in these bars can answer this question."
@@ -10558,6 +11146,10 @@ msgstr "Ни одно сообщение не проходит фильтры п
 msgid "No model matches."
 msgstr "Подходящая модель не найдена."
 
+#: src/ui/chart/card/header.rs
+msgid "No new data for longer than expected"
+msgstr "Нет новых данных дольше ожидаемого"
+
 #: src/ui/portfolio/asset_detail.rs
 msgid "No open position — the transactions below net to zero."
 msgstr "Открытой позиции нет — транзакции ниже сводятся к нулю."
@@ -10674,6 +11266,14 @@ msgstr "На этом графике нет скриптов"
 msgid "No scripts yet"
 msgstr "Скриптов пока нет"
 
+#: src/service/provider_message.rs
+msgid "No series of this name is set up on this computer"
+msgstr "На этом компьютере не настроен ряд с таким названием"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "No symbols yet: your program adds them."
+msgstr "Символов пока нет: их добавит ваша программа."
+
 #: src/ui/drawing/sync.rs
 msgid "No sync"
 msgstr "Без синхронизации"
@@ -10702,6 +11302,22 @@ msgstr "Заметных изменений нет."
 msgid "Older versions are not listed here."
 msgstr "Более старые версии здесь не показаны."
 
+#: src/host/custom/mod.rs
+msgid "The query gives no rows."
+msgstr "Запрос не возвращает строк."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The query gives too many rows at once. Ask only for rows from {placeholder} on."
+msgstr "Запрос возвращает слишком много строк за раз. Запрашивайте только строки начиная с {placeholder}."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The query gives too many rows at once, and its times do not sort by date. Give them as numbers or ISO 8601 text."
+msgstr "Запрос возвращает слишком много строк за раз, а его значения времени не сортируются по дате. Выдавайте их числами или текстом ISO 8601."
+
+#: src/host/custom/mod.rs
+msgid "The query's rows cannot be read as data: {error}"
+msgstr "Строки запроса не читаются как данные: {error}"
+
 #: src/ui/window/update_sheet/mod.rs
 msgid "The release notes could not be loaded."
 msgstr "Не удалось загрузить примечания к выпуску."
@@ -10726,6 +11342,13 @@ msgid_plural "{count} new versions"
 msgstr[0] "{count} новая версия"
 msgstr[1] "{count} новые версии"
 msgstr[2] "{count} новых версий"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "{count} observation"
+msgid_plural "{count} observations"
+msgstr[0] "{count} наблюдение"
+msgstr[1] "{count} наблюдения"
+msgstr[2] "{count} наблюдений"
 
 #: src/workspace/drawing/mod.rs
 msgid "{count} of them is synced and goes from other charts too."
@@ -10959,6 +11582,10 @@ msgstr ""
 "Ничего не изменено. Одобрение переключит в режим редактирования и создаст "
 "эти изменения как предложение на проверку."
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "Nothing has been read yet."
+msgstr "Пока ничего не прочитано."
+
 #: src/ui/portfolio/empty.rs
 msgid "Nothing held yet."
 msgstr "Активов пока нет."
@@ -11181,6 +11808,10 @@ msgstr "Oanda отклонила ваш токен доступа. Провер�
 msgid "Object tree"
 msgstr "Дерево объектов"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "Observations"
+msgstr "Наблюдения"
+
 #: src/ui/chart/settings/style.rs
 msgid "Of the newest close."
 msgstr "От последнего закрытия."
@@ -11227,6 +11858,10 @@ msgstr "Старее"
 msgid "Older and newer half"
 msgstr "Старая и новая половины"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Older data is removed. Leave empty to keep everything."
+msgstr "Более старые данные удаляются. Оставьте пустым, чтобы хранить всё."
+
 #: src/ui/chart/session_stats_view/text.rs
 msgid "Older half {older} · newer half {newer} · the halves agree"
 msgstr "Старая половина {older} · новая половина {newer} · половины совпадают"
@@ -11272,6 +11907,10 @@ msgstr "На этом графике"
 msgid "On-Balance Volume: a running total of signed volume."
 msgstr "Балансовый объём (OBV): накопительная сумма объёма со знаком."
 
+#: src/ui/settings/data_sources/words.rs
+msgid "On-chain"
+msgstr "Ончейн"
+
 #: src/ui/alert/editor.rs
 msgid "Once"
 msgstr "Однократно"
@@ -11283,6 +11922,10 @@ msgstr "Один раз за бар"
 #: src/model/alert/pine.rs
 msgid "Once per bar close"
 msgstr "Один раз при закрытии бара"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "One answer holds all"
+msgstr "Всё в одном ответе"
 
 #: src/ui/chart/settings/canvas.rs
 msgid ""
@@ -11354,6 +11997,10 @@ msgstr "Поддерживаются только ссылки https."
 #: src/ui/settings/network/mod.rs
 msgid "Only if the proxy asks for a user name and password."
 msgstr "Только если прокси требует имя пользователя и пароль."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Only one statement can be run: remove what follows the semicolon."
+msgstr "Можно выполнить только одну инструкцию: уберите то, что идёт после точки с запятой."
 
 #: src/model/broker/ticket.rs
 msgid "Only open orders can be edited."
@@ -11575,6 +12222,10 @@ msgstr "Необязательно"
 msgid "Or drop a picture on the chart"
 msgstr "Или перетащите изображение на график"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Or type its path"
+msgstr "Или введите путь"
+
 #: src/model/tab/link/mod.rs src/model/watchlist/mod.rs
 msgid "Orange"
 msgstr "Оранжевый"
@@ -11772,6 +12423,10 @@ msgstr "PAPER: объём защитного ордера изменён до о
 msgid "PAPER {role} protection activated"
 msgstr "PAPER: активирован защитный ордер ({role})"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Page numbers"
+msgstr "Номера страниц"
+
 #: src/ui/mcp/activity.rs
 msgid "Page {page} of {pages}"
 msgstr "Страница {page} из {pages}"
@@ -11828,6 +12483,10 @@ msgstr "Parabolic SAR"
 #: src/model/drawings/tool.rs
 msgid "Parallel channel"
 msgstr "Параллельный канал"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Parameter name"
+msgstr "Имя параметра"
 
 #: src/model/editor_theme/roles.rs
 msgid ""
@@ -11913,6 +12572,10 @@ msgstr[2] "Вставлено {count} объектов рисования."
 #: src/model/drawings/tool.rs
 msgid "Path"
 msgstr "Траектория"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Pattern"
+msgstr "Шаблон"
 
 #: src/ui/alert/center.rs src/ui/alert/script_list.rs src/ui/replay/bar.rs
 msgid "Pause"
@@ -12288,6 +12951,10 @@ msgstr "Популярные темы"
 #: src/ui/settings/mcp/server.rs src/ui/settings/network/mod.rs
 msgid "Port"
 msgstr "Порт"
+
+#: src/host/custom/push.rs
+msgid "Port {port} could not be opened: {error}"
+msgstr "Не удалось открыть порт {port}: {error}"
 
 #: src/native_bridge.rs src/ui/chart/symbol_picker/dashboards.rs
 #: src/ui/portfolio/tab/mod.rs
@@ -12777,6 +13444,14 @@ msgstr "Прокси выключен"
 msgid "Public API mode"
 msgstr "Публичный режим API"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Publication time column"
+msgstr "Столбец времени публикации"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Published days after the date"
+msgstr "Публикуется через столько дней после даты"
+
 #: src/ui/market_flow/book/ladder.rs
 msgid ""
 "Pull/Stack: size added (+) or taken away (−) at the price over the last 10 "
@@ -12833,6 +13508,14 @@ msgstr "Точность количества"
 msgid "Quarterly candles"
 msgstr "Квартальные свечи"
 
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Query"
+msgstr "Запрос"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Query parameter"
+msgstr "Параметр запроса"
+
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Question"
 msgstr "Вопрос"
@@ -12873,9 +13556,17 @@ msgstr "Рендж-бар"
 msgid "Ranges and ratio"
 msgstr "Диапазоны и соотношение"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Rate"
+msgstr "Ставка"
+
 #: src/ui/mcp/activity.rs
 msgid "Rate limit reached"
 msgstr "Достигнут лимит запросов"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Rate limited"
+msgstr "Ограничение частоты"
 
 #: src/service/provider_message.rs
 msgid "Rate limited by the provider"
@@ -12913,13 +13604,25 @@ msgstr "Достигнута цена {price}"
 msgid "Read & write"
 msgstr "Чтение и запись"
 
+#: src/model/mcp/operation.rs
+msgid "Read a data source again"
+msgstr "Заново прочитать источник данных"
+
 #: src/pine_studio/ai/tools.rs
 msgid "Read lines {start}–{end}"
 msgstr "Прочитаны строки {start}–{end}"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Read now"
+msgstr "Прочитать сейчас"
+
 #: src/ui/settings/mcp/mod.rs src/ui/settings/mcp/permissions_sheet.rs
 msgid "Read only"
 msgstr "Только чтение"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Read the file"
+msgstr "Прочитать файл"
 
 #: src/pine_studio/ai/tools.rs
 msgid "Read the script"
@@ -13032,6 +13735,18 @@ msgstr "Недавний цвет {hex}"
 msgid "Recession"
 msgstr "Рецессия"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Reconnect"
+msgstr "Переподключить"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Reconnect after seconds of silence"
+msgstr "Переподключаться после секунд тишины"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Reconnecting"
+msgstr "Переподключение"
+
 #: src/trading/broker/backend.rs
 msgid "Reconnecting ({reason}). New orders are paused."
 msgstr "Переподключение ({reason}). Новые ордера приостановлены."
@@ -13071,6 +13786,14 @@ msgstr "Только уменьшение"
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Reflect the pattern vertically."
 msgstr "Отразить паттерн по вертикали."
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Refused requests"
+msgstr "Отклонённые запросы"
+
+#: src/model/mcp/operation.rs
+msgid "Register a symbol of your own data"
+msgstr "Зарегистрировать символ ваших данных"
 
 #: src/ui/settings/window.rs
 msgid "Registration failed"
@@ -13251,6 +13974,10 @@ msgstr "Удалить из избранного"
 msgid "Remove from watchlist"
 msgstr "Удалить из избранного"
 
+#: src/ui/settings/window.rs
+msgid "Data Sources"
+msgstr "Источники данных"
+
 #: src/ui/chart/card/header.rs
 msgid "Data is delayed"
 msgstr "Данные поступают с задержкой"
@@ -13333,6 +14060,10 @@ msgstr[2] "Удалить {count} индикаторов"
 msgid "Remove {name} from this chart"
 msgstr "Удалить {name} с этого графика"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Remove {name}?"
+msgstr "Удалить «{name}»?"
+
 #: src/ui/settings/card.rs
 msgid "Removed"
 msgstr "Удалено"
@@ -13348,6 +14079,10 @@ msgid ""
 msgstr ""
 "Удаляет всё, что DegenView сохранил в вашем iCloud, и отключает "
 "синхронизацию. Данные на этом Mac сохраняются."
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Remove…"
+msgstr "Удалить…"
 
 #: src/ui/settings/brokers.rs
 msgid "Removing the key…"
@@ -13536,6 +14271,10 @@ msgstr "ID запроса {id}"
 #: src/pine_studio/debug/panel/mod.rs
 msgid "Request bar {bar}"
 msgstr "Запросить бар {bar}"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Request body"
+msgstr "Тело запроса"
 
 #: src/ui/mcp/activity.rs
 msgid "Request id: {id}"
@@ -13870,6 +14609,10 @@ msgstr "Проверьте, что будет добавлено в ваш по�
 msgid "Revise"
 msgstr "Доработать"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "Revised later"
+msgstr "Пересмотрено позже"
+
 #: src/ui/settings/mcp/permissions_sheet.rs
 msgid "Revoke"
 msgstr "Отозвать"
@@ -13954,9 +14697,18 @@ msgstr "Соотношение риск/прибыль: {ratio}"
 msgid "Rotated rectangle"
 msgstr "Повёрнутый прямоугольник"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Row offset"
+msgstr "Смещение строк"
+
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Row size"
 msgstr "Размер строки"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Row {number}: {error}"
+msgstr "Строка {number}: {error}"
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Rows"
@@ -14264,6 +15016,10 @@ msgstr ""
 msgid "Saving adds a second one that fires at the same time."
 msgstr "Сохранение добавит второе оповещение, срабатывающее одновременно."
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Saving asks for everything again: what was received before is replaced."
+msgstr "При сохранении всё запрашивается заново: полученное ранее заменяется."
+
 #: src/workspace/chart/snapshot/mod.rs
 msgid "Saving or copying an image never uploads anything."
 msgstr "Сохранение или копирование изображения ничего не загружает в сеть."
@@ -14279,6 +15035,14 @@ msgstr ""
 "подтверждение перед первой загрузкой на каждый из них. Кнопка «Тест» "
 "отправляет однопиксельное изображение для проверки настроек."
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Saving reads the file again from scratch: what was imported before is replaced."
+msgstr "При сохранении файл читается заново: ранее импортированное заменяется."
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Saving starts over: what was received before is removed."
+msgstr "После сохранения всё начнётся заново: ранее полученное удаляется."
+
 #: src/ui/settings/brokers.rs
 msgid "Saving the key…"
 msgstr "Сохранение ключа…"
@@ -14290,6 +15054,10 @@ msgid ""
 msgstr ""
 "Опишите, что вам нужно от {script}. Ассистент изучит и проанализирует его, "
 "затем предложит план для утверждения. В режиме Plan ничего не редактируется."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Say where it is as a JSON Pointer, such as /meta/next."
+msgstr "Укажите место как JSON Pointer, например /meta/next."
 
 #: src/ui/chart/card/overlay_card.rs src/ui/chart/settings/appearance.rs
 #: src/ui/chart/settings/overlay.rs
@@ -14706,6 +15474,10 @@ msgstr "Переместить назад"
 #: src/model/chart/context/mod.rs
 msgid "Send behind chart"
 msgstr "Отправить за график"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Send data to DegenView"
+msgstr "Отправка данных в DegenView"
 
 #: src/ui/webhook/editor.rs
 msgid "Send in a custom header…"
@@ -15193,6 +15965,14 @@ msgstr "Войдите в iCloud для удаления."
 msgid "Sign in to iCloud to sync"
 msgstr "Войдите в iCloud для синхронизации"
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Sign-in"
+msgstr "Вход"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Sign-in failed"
+msgstr "Ошибка входа"
+
 #: src/ui/mcp/activity.rs
 msgid "Sign-in refused"
 msgstr "Вход отклонён"
@@ -15351,6 +16131,10 @@ msgstr "Если вместо имени указать адрес, наприм
 msgid "Skipped"
 msgstr "Пропущено"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "Skipped series the source does not have: {names}. Edit the source to add them."
+msgstr "Пропущены ряды, которых нет в источнике: {names}. Измените источник, чтобы добавить их."
+
 #: src/ui/portfolio/cmc_import.rs
 msgid "Skipped unless you match it"
 msgstr "Пропускается, если не сопоставить"
@@ -15419,6 +16203,10 @@ msgstr "Некоторые цвета плохо читаются"
 #: src/ui/market_flow/flow.rs
 msgid "Some venues were not connected for all of it."
 msgstr "Некоторые площадки не были подключены всё это время."
+
+#: src/host/custom/mod.rs
+msgid "Something is still missing."
+msgstr "Чего-то ещё не хватает."
 
 #: src/ui/settings/sync.rs
 msgid "Something went wrong syncing"
@@ -15595,6 +16383,14 @@ msgstr "Начало данных"
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Start of move"
 msgstr "Начало движения"
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Start of the file"
+msgstr "Начало файла"
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Start of what arrived last"
+msgstr "Начало последних полученных данных"
 
 #: src/pine_studio/ai/panel.rs
 msgid "Start over"
@@ -15993,6 +16789,10 @@ msgstr "Мечи"
 msgid "Symbol"
 msgstr "Символ"
 
+#: src/model/pine/bundled/mod.rs
+msgid "Symbol in a Pane"
+msgstr "Символ на панели"
+
 #: src/model/tab/title.rs
 msgid "Symbol only"
 msgstr "Только символ"
@@ -16101,6 +16901,10 @@ msgstr "Заголовок вкладки"
 msgid "Tab title: {title}"
 msgstr "Заголовок вкладки: {title}"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Tab-separated text"
+msgstr "Текст с табуляцией"
+
 #: src/model/drawings/tool.rs
 msgid "Table"
 msgstr "Таблица"
@@ -16124,6 +16928,10 @@ msgstr "Тейк-профит"
 #: src/ui/trade/order_sheet/form.rs
 msgid "Take profit / stop loss"
 msgstr "Тейк-профит / стоп-лосс"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Take the user and password out of the address and set them below."
+msgstr "Уберите имя и пароль из адреса и задайте их ниже."
 
 #: src/ui/settings/provider_card.rs
 msgid "Taken from {variable}. Type one to use it instead."
@@ -16206,6 +17014,18 @@ msgstr "Тестовая среда, без реальных денег"
 #: src/ui/webhook/settings.rs
 msgid "Test message"
 msgstr "Тестовое сообщение"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Test query"
+msgstr "Проверить запрос"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Test request"
+msgstr "Проверить запрос"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Test stream"
+msgstr "Проверить поток"
 
 #: src/ui/webhook/settings.rs
 msgid "Testing…"
@@ -16304,6 +17124,10 @@ msgstr ""
 msgid ""
 "That is this computer's own address. Turn the switch off to listen here only"
 msgstr "Это собственный адрес этого компьютера. Выключите переключатель, чтобы слушать только здесь"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "That is too many decimal places."
+msgstr "Слишком много знаков после запятой."
 
 #: src/model/chart/context/mod.rs
 msgid "That item is gone, so nothing was changed."
@@ -16455,6 +17279,14 @@ msgid ""
 msgstr ""
 "Сообщение оповещения отправляется как есть. Частота и перезапуск работают "
 "точно так же, как для уведомлений."
+
+#: src/host/custom/mod.rs
+msgid "The answer holds no CSV, JSON or JSON Lines rows: {error}"
+msgstr "В ответе нет строк CSV, JSON или JSON Lines: {error}"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The answer is not JSON, which this kind of paging needs."
+msgstr "Ответ не в формате JSON, а он нужен для такой постраничной выдачи."
 
 #: src/service/update/install/portable_binary.rs
 msgid "The app has no file name."
@@ -16688,9 +17520,33 @@ msgstr ""
 msgid "The corner the arc is centred on"
 msgstr "Угол, в котором центрирована дуга"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "The current token stops working at once. Programs that use it need the new one."
+msgstr "Текущий токен сразу перестанет действовать. Программам, которые его используют, нужен новый."
+
 #: src/model/portfolio/card.rs
 msgid "The current total as one big number"
 msgstr "Текущий итог одним крупным числом"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "The data is"
+msgstr "Данные —"
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "Rows are in"
+msgstr "Строки находятся в"
+
+#: src/ui/settings/data_sources/sheet/mod.rs
+msgid "The top level"
+msgstr "Верхний уровень"
+
+#: src/host/custom/mod.rs
+msgid "The database refused the sign-in: {error}"
+msgstr "База данных отклонила вход: {error}"
+
+#: src/host/custom/mod.rs
+msgid "The database says: {error}"
+msgstr "База данных сообщает: {error}"
 
 #: src/model/portfolio/csv.rs
 msgid "The date header had no usable UTC offset; UTC was used."
@@ -16707,6 +17563,14 @@ msgstr "Максимум дня превышает максимум предыд
 #: src/model/session_stats/mod.rs
 msgid "The day's low goes below the previous day's low."
 msgstr "Минимум дня опускается ниже минимума предыдущего дня."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The days to keep must be a whole number."
+msgstr "Число дней хранения должно быть целым."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The delay must be a whole number of days."
+msgstr "Задержка должна быть целым числом дней."
 
 #: src/model/pine/bundled/mod.rs
 msgid ""
@@ -16814,9 +17678,17 @@ msgid "The first bar shown reads 100; the rest are 100 plus their change."
 msgstr ""
 "Первый отображённый бар равен 100; остальные равны 100 плюс их изменение."
 
+#: src/ui/settings/data_sources/words.rs
+msgid "The first page must be a whole number."
+msgstr "Первая страница должна быть целым числом."
+
 #: src/model/editor_theme/roles.rs
 msgid "The guide of the block the caret is in."
 msgstr "Направляющая блока, в котором находится курсор."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The header {name} cannot be sent."
+msgstr "Заголовок {name} нельзя отправить."
 
 #: src/model/pine/bundled/mod.rs
 msgid "The highest high and lowest low of the last N bars."
@@ -16825,6 +17697,11 @@ msgstr "Максимум и минимум за последние N баров.
 #: src/model/editor_theme/roles.rs
 msgid "The highlighted row of the suggestion list."
 msgstr "Выделенная строка в списке подсказок."
+
+#: src/host/custom/mod.rs
+#: src/ui/settings/data_sources/words.rs
+msgid "The history: {error}"
+msgstr "История: {error}"
 
 #: src/model/portfolio/card.rs
 msgid "The holdings that gained the most over a range"
@@ -16841,6 +17718,10 @@ msgstr "Импорт неожиданно прервался. Часть дан�
 #: src/model/alert/pine.rs
 msgid "The indicator's script hasn't loaded yet. Try again in a moment."
 msgstr "Скрипт индикатора ещё не загрузился. Попробуйте через мгновение."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The interval must be a whole number of minutes."
+msgstr "Интервал должен быть целым числом минут."
 
 #: src/ui/paper/tables.rs
 msgid "The journal is empty"
@@ -16962,6 +17843,10 @@ msgstr "Правила рынка ещё не загружены."
 msgid "The match the find bar is on."
 msgstr "Совпадение, на котором находится панель поиска."
 
+#: src/host/custom/mod.rs
+msgid "The messages hold no rows that can be read: {error}"
+msgstr "В сообщениях нет строк, которые можно прочитать: {error}"
+
 #: src/pine_studio/ai/mod.rs
 msgid "The model list stopped unexpectedly."
 msgstr "Загрузка списка моделей неожиданно прервалась."
@@ -16985,6 +17870,10 @@ msgstr ""
 #: src/ui/chart/settings/style.rs
 msgid "The move against the line that turns it."
 msgstr "Откат против линии, который её разворачивает."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The multiplier must be a number other than zero."
+msgstr "Множитель должен быть числом, отличным от нуля."
 
 #: src/ui/workspace/layout_prompts.rs
 msgid "The name is also the tab title."
@@ -17072,6 +17961,14 @@ msgstr "Изображение пока недоступно"
 #: src/ui/settings/network/mod.rs
 msgid "The port is a number from 1 to 65535."
 msgstr "Порт — это число от 1 до 65535."
+
+#: src/host/custom/push.rs
+msgid "The port is a number from 1024 to 65535."
+msgstr "Порт — число от 1024 до 65535."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The port must be a number from 1 to 65535."
+msgstr "Порт должен быть числом от 1 до 65535."
 
 #: src/model/webhook/policy.rs
 msgid "The port must be between 1 and 65535."
@@ -17272,6 +18169,38 @@ msgstr ""
 msgid "The secret store stopped answering."
 msgstr "Хранилище секретов перестало отвечать."
 
+#: src/ui/settings/data_sources/words.rs
+msgid "The series column must name between 1 and 100 series."
+msgstr "Столбец рядов должен называть от 1 до 100 рядов."
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "The series is marked stale when updates stop. Leave empty for none."
+msgstr "Ряд помечается устаревшим, когда обновления прекращаются. Оставьте пустым, чтобы не помечать."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The server answered HTTP {status}."
+msgstr "Сервер ответил HTTP {status}."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The server asks to slow down."
+msgstr "Сервер просит реже обращаться."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The server keeps pointing to the same page."
+msgstr "Сервер всё время указывает на одну и ту же страницу."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The server points to another server ({host}). Nothing was sent there."
+msgstr "Сервер отсылает на другой сервер ({host}). Туда ничего не отправлено."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The server redirects too many times."
+msgstr "Сервер перенаправляет слишком много раз."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The server refused the sign-in (HTTP {status})."
+msgstr "Сервер отклонил вход (HTTP {status})."
+
 #: src/service/annotation/link_fetch.rs
 msgid "The service refused the request ({status})."
 msgstr "Сервис отклонил запрос ({status})."
@@ -17323,6 +18252,10 @@ msgstr "Минимальный объём сделки: количество з�
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "The smallest gap is above the largest, so no gap qualifies."
 msgstr "Минимальный гэп больше максимального, поэтому ни один гэп не подходит."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The smallest price step must be a positive number."
+msgstr "Минимальный шаг цены должен быть положительным числом."
 
 #: src/ui/settings/pine_studio/mod.rs
 msgid "The space each line of code gets."
@@ -17454,6 +18387,10 @@ msgstr "Нет скопированных объектов рисования д
 msgid "There are no other charts in this workspace."
 msgstr "В этом рабочем пространстве нет других графиков."
 
+#: src/ui/settings/data_sources/words.rs
+msgid "There are too many pages. Start from a later date or use larger pages."
+msgstr "Слишком много страниц. Начните с более поздней даты или увеличьте страницы."
+
 #: src/workspace/chart/snapshot/select.rs
 msgid "There is no chart to take a picture of yet."
 msgstr "Пока нет графика, чтобы сделать снимок."
@@ -17553,6 +18490,14 @@ msgid ""
 "This Mac's data ({data}) will be uploaded so your other Macs can have it."
 msgstr ""
 "Данные этого Mac ({data}) будут загружены, чтобы их получили другие ваши Mac."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "This address is not encrypted. Use https, or allow plain http."
+msgstr "Этот адрес не зашифрован. Используйте https или разрешите http."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "This address is not encrypted. Use wss, or allow plain connections."
+msgstr "Этот адрес не зашифрован. Используйте wss или разрешите незашифрованные соединения."
 
 #: src/ui/alert/center.rs
 msgid ""
@@ -17696,6 +18641,10 @@ msgstr "Брокер не может торговать на этом рынке
 #: src/model/portfolio/csv.rs
 msgid "This is not a recognized CoinMarketCap transaction export."
 msgstr "Это не распознанный экспорт транзакций CoinMarketCap."
+
+#: src/host/custom/mod.rs
+msgid "This is not a saved setup: {error}"
+msgstr "Это не сохранённая настройка: {error}"
 
 #: src/ui/settings/pine_studio/mod.rs
 msgid ""
@@ -17874,11 +18823,22 @@ msgstr ""
 msgid "This sends a real order to {name}. Check every line."
 msgstr "Это отправит реальный ордер в {name}. Проверьте каждую строку."
 
+#: src/model/alert/draft/mod.rs
+msgid "This series has no update schedule, so only a value from the last {count} minute can set off an alert. Set “New data expected every” in Settings ▸ Data Sources."
+msgid_plural ""
+msgstr[0] "У этого ряда нет расписания обновлений, поэтому оповещение может сработать только по значению за последнюю {count} минуту. Задайте «Новые данные ожидаются каждые» в Настройки ▸ Источники данных."
+msgstr[1] "У этого ряда нет расписания обновлений, поэтому оповещение может сработать только по значению за последние {count} минуты. Задайте «Новые данные ожидаются каждые» в Настройки ▸ Источники данных."
+msgstr[2] "У этого ряда нет расписания обновлений, поэтому оповещение может сработать только по значению за последние {count} минут. Задайте «Новые данные ожидаются каждые» в Настройки ▸ Источники данных."
+
 #: src/pine_studio/ai/mod.rs
 msgid ""
 "This server does not accept tools, so the assistant answered without them."
 msgstr ""
 "Этот сервер не поддерживает инструменты, поэтому ассистент ответил без них."
+
+#: src/host/custom/mod.rs
+msgid "This setup was saved by a newer version of DegenView."
+msgstr "Эта настройка сохранена более новой версией DegenView."
 
 #: src/host/snapshot/mod.rs
 msgid ""
@@ -17891,6 +18851,10 @@ msgstr ""
 #: src/model/chart/kind.rs
 msgid "This source reports no volume"
 msgstr "Этот источник не передаёт данные об объёме"
+
+#: src/host/custom/push.rs
+msgid "This source was removed."
+msgstr "Этот источник удалён."
 
 #: src/model/paper/mod.rs
 msgid "This symbol is not supported by Paper Trading."
@@ -17968,6 +18932,10 @@ msgstr "Время"
 msgid "Time (UTC)"
 msgstr "Время (UTC)"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Time column"
+msgstr "Столбец времени"
+
 #: src/model/drawings/tool.rs
 msgid "Time cycles"
 msgstr "Временные циклы"
@@ -18008,6 +18976,18 @@ msgstr "Таймфрейм"
 msgid "Timeframe: {timeframe}. Choose another"
 msgstr "Таймфрейм: {timeframe}. Выбрать другой"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Times are when candles closed"
+msgstr "Время — это закрытие свечи"
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Times in UTC, longest first."
+msgstr "Время в UTC, сначала самые длинные."
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Times in UTC, newest first."
+msgstr "Время в UTC, сначала новые."
+
 #: src/pine_studio/profiler/marks.rs
 msgid "Times shorter than this are estimates"
 msgstr "Интервалы короче этого являются оценочными"
@@ -18019,6 +18999,10 @@ msgstr "Малые"
 #: src/ui/mcp/activity.rs
 msgid "To"
 msgstr "До"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "To add a symbol and send it a value:"
+msgstr "Добавить символ и отправить ему значение:"
 
 #: src/workspace/chart/snapshot/mod.rs
 msgid "To share this chart, DegenView uploads its image to {destination}."
@@ -18146,6 +19130,10 @@ msgstr "Отслеживайте все свои активы"
 msgid "Tracking Since"
 msgstr "Отслеживается с"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Trade id column"
+msgstr "Столбец идентификатора сделки"
+
 #: src/ui/market_flow/book/ladder.rs
 msgid "Traded"
 msgstr "Торговалось"
@@ -18177,6 +19165,10 @@ msgstr "Торговая комиссия"
 #: src/ui/trade/order_sheet/form.rs
 msgid "Trading fee ({percent}%)"
 msgstr "Торговая комиссия ({percent}%)"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Trading hours"
+msgstr "Часы торгов"
 
 #: src/model/chart/context/mod.rs
 msgid "Trading session"
@@ -18386,6 +19378,10 @@ msgstr "Оборот по каждой свече, отображается вд
 msgid "Tweet image"
 msgstr "Опубликовать изображение"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Two columns are named {name}. Give one another name with AS."
+msgstr "Две колонки называются {name}. Дайте одной другое имя через AS."
+
 #: src/trading/confirm.rs src/ui/broker/panel.rs
 #: src/ui/portfolio/asset_detail.rs src/ui/portfolio/import_preview.rs
 #: src/ui/portfolio/transactions.rs src/ui/trade/tables.rs
@@ -18403,6 +19399,31 @@ msgstr "Введите тикер, компанию или пару: BTC, AAPL, 
 #: src/ui/kit/timeframe_picker/mod.rs
 msgid "Type any timeframe: 22m, 3h, 2D"
 msgstr "Введите любой таймфрейм: 22m, 3h, 2D"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the database and the user."
+msgstr "Введите базу данных и пользователя."
+
+#: src/host/custom/mod.rs
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the key or password."
+msgstr "Введите ключ или пароль."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the name of the header or parameter, or the user name."
+msgstr "Введите имя заголовка или параметра либо имя пользователя."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the seconds of silence as a whole number."
+msgstr "Введите секунды тишины целым числом."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the server's name, such as db.example.com."
+msgstr "Введите имя сервера, например db.example.com."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the start as a date, such as 2024-01-31."
+msgstr "Введите начало датой, например 2024-01-31."
 
 #: src/ui/settings/sync.rs
 msgid "Type “{word}” to confirm"
@@ -18425,6 +19446,14 @@ msgstr "Доллар США"
 msgid "Search indices"
 msgstr "Поиск индексов"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Type a web address that starts with https://."
+msgstr "Введите веб-адрес, начинающийся с https://."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type an address that starts with wss://."
+msgstr "Введите адрес, начинающийся с wss://."
+
 #: src/ui/chart/symbol_picker/results.rs
 msgid "Type an index name or ticker: US500, DE30, JP225."
 msgstr "Введите название или тикер индекса: US500, DE30, JP225."
@@ -18436,6 +19465,10 @@ msgstr "Индексы США"
 #: src/model/session_stats/mod.rs
 msgid "US regular hours"
 msgstr "Основные часы торгов США"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "US stock sessions"
+msgstr "Сессии акций США"
 
 #: src/model/session_stats/mod.rs
 msgid "Toronto regular hours"
@@ -18473,9 +19506,33 @@ msgstr "Отменить"
 msgid "Undo ({shortcut})"
 msgstr "Отменить ({shortcut})"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Unit"
+msgstr "Единица"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Unix microseconds"
+msgstr "Микросекунды Unix"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Unix milliseconds"
+msgstr "Миллисекунды Unix"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Unix nanoseconds"
+msgstr "Наносекунды Unix"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Unix seconds"
+msgstr "Секунды Unix"
+
 #: src/model/broker/ticket.rs src/ui/settings/window.rs
 msgid "Unknown"
 msgstr "Неизвестно"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Unknown time zone. Use a name such as America/New_York."
+msgstr "Неизвестный часовой пояс. Используйте имя вида America/New_York."
 
 #: src/ui/chart/object_tree/mod.rs src/ui/drawing/layer/menu.rs
 msgid "Unlock"
@@ -18679,6 +19736,10 @@ msgstr "Использовать данные этого аккаунта"
 msgid "Use YYYY-MM-DD HH:MM."
 msgstr "Используйте формат YYYY-MM-DD HH:MM."
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Use a saved setup…"
+msgstr "Использовать сохранённую настройку…"
+
 #: src/model/webhook/policy.rs
 msgid "Use an http:// or https:// address."
 msgstr "Используйте адрес http:// или https://."
@@ -18765,6 +19826,10 @@ msgstr "Использовать {name}"
 msgid "Used for rising and falling prices."
 msgstr "Используется для растущих и падающих цен."
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Used for times that name no zone of their own."
+msgstr "Применяется ко времени без указания пояса."
+
 #: src/ui/webhook/editor.rs
 msgid "Used in the URL"
 msgstr "Используется в URL"
@@ -18782,6 +19847,10 @@ msgid_plural "Used in {count} headers"
 msgstr[0] "Используется в {count} заголовке"
 msgstr[1] "Используется в {count} заголовках"
 msgstr[2] "Используется в {count} заголовках"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "User and password"
+msgstr "Имя и пароль"
 
 #: src/ui/settings/about.rs
 msgid "User guide for every feature"
@@ -19174,6 +20243,10 @@ msgstr "Отслеживать это выражение"
 msgid "Watches"
 msgstr "Отслеживания"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Watching"
+msgstr "Отслеживается"
+
 #: src/ui/alert/center.rs
 msgid "Watching the market."
 msgstr "Наблюдение за рынком."
@@ -19427,6 +20500,18 @@ msgstr ""
 "и «Опубликовать изображение». Включите один вариант для обмена; одновременно "
 "используется только один."
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Where a message holds its rows"
+msgstr "Где в сообщении лежат строки"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Where a message holds its sequence number"
+msgstr "Где в сообщении лежит порядковый номер"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Where the answer says what is next"
+msgstr "Где в ответе указано следующее"
+
 #: src/ui/chart/settings/style.rs
 msgid ""
 "Where the baseline sits, as a percentage of the chart's height from the "
@@ -19558,6 +20643,10 @@ msgstr "Сохранять изменения в этот макет сразу 
 msgid "Write one in the Pine Studio and it shows up here."
 msgstr "Напишите скрипт в Pine Studio, и он появится здесь."
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Write one query that starts with SELECT or WITH."
+msgstr "Напишите один запрос, начинающийся с SELECT или WITH."
+
 #: src/pine_studio/drawer/intro.rs
 msgid "Write or edit the script; it is checked as you type."
 msgstr "Пишите или редактируйте скрипт; проверка идёт по мере ввода."
@@ -19569,6 +20658,14 @@ msgstr "Записывать все нули"
 #: src/pine_studio/library/empty_library.rs
 msgid "Write your own scripts"
 msgstr "Пишите собственные скрипты"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Write {name} without quotes."
+msgstr "Пишите {name} без кавычек."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Write {placeholder} in the message where the key goes."
+msgstr "Напишите {placeholder} в сообщении там, где должен быть ключ."
 
 #: src/ui/chart/settings/scripts/mod.rs
 msgid "Write, edit and organise scripts"
@@ -19584,6 +20681,10 @@ msgstr[2] "Написание скрипта… пока {count} строк"
 #: src/pine_studio/ai/tools.rs
 msgid "Writing up the plan"
 msgstr "Составление плана"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Written as"
+msgstr "Формат"
 
 #: src/pine_studio/ai/panel.rs
 msgid "Wrote a script · {count} line"
@@ -19707,6 +20808,11 @@ msgid "Your changes will be lost if you switch layouts without saving."
 msgstr ""
 "Ваши изменения будут потеряны, если вы переключите макет без сохранения."
 
+#: src/ui/chart/symbol_picker/mod.rs
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Your data"
+msgstr "Ваши данные"
+
 #: src/ui/settings/sync.rs
 msgid ""
 "Your data is stored in your private iCloud storage for DegenView, tied to "
@@ -19720,6 +20826,18 @@ msgstr ""
 #: src/ui/settings/sync.rs
 msgid "Your other Macs"
 msgstr "Другие ваши Mac"
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Your own data appears here as CUSTOM:NAME once you add a data source."
+msgstr "Ваши данные появятся здесь как CUSTOM:NAME, когда вы добавите источник данных."
+
+#: src/trading/paper/backend.rs
+msgid "Your own data series cannot be traded, so paper trading skips them."
+msgstr "Свои ряды данных нельзя торговать, поэтому бумажная торговля их пропускает."
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Your own programs send data to DegenView while it is open. Only programs on this computer can reach it, and only with the source's token."
+msgstr "Ваши программы отправляют данные в DegenView, пока он открыт. Подключиться могут только программы на этом компьютере и только с токеном источника."
 
 #: src/ui/portfolio/empty.rs
 msgid "Your portfolio at a glance"
@@ -20046,6 +21164,10 @@ msgstr "распакованный объём превышает допусти�
 msgid "just now"
 msgstr "только что"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "known {when}"
+msgstr "известно {when}"
+
 #: src/pine_studio/debug/panel/mod.rs
 msgid "last stop"
 msgstr "последний стоп"
@@ -20097,6 +21219,10 @@ msgstr "нет данных в области просмотра"
 #: src/ui/chart/session_stats_view/text.rs
 msgid "no days"
 msgstr "нет дней"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "no time"
+msgstr "нет времени"
 
 #: src/ui/mcp/activity.rs
 msgid "nobody answered in time"
@@ -20178,6 +21304,14 @@ msgstr "предыдущий день вверх"
 msgid "quantity {value}"
 msgstr "количество {value}"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "read {when}"
+msgstr "прочитано {when}"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "received {when}"
+msgstr "получено {when}"
+
 #: src/service/net/http.rs
 msgid "response exceeds {limit} bytes"
 msgstr "ответ превышает {limit} байт"
@@ -20205,6 +21339,18 @@ msgstr "ta.sma, plot, input.int и другие функции, предоста
 #: src/pine_studio/ai/mod.rs
 msgid "the script changed while the assistant worked."
 msgstr "скрипт изменился, пока работал ассистент."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "the time is not in the chosen format"
+msgstr "время не в выбранном формате"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "the time is out of range"
+msgstr "время вне допустимого диапазона"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "the values contradict each other ({error})"
+msgstr "значения противоречат друг другу ({error})"
 
 #: src/ui/chart/card/crosshair.rs
 msgid "thick"
@@ -20401,6 +21547,14 @@ msgstr "{color} (кликните, чтобы отвязать)"
 msgid "{color}, selected. Choose again to unlink"
 msgstr "{color}, выбрано. Выберите снова, чтобы отвязать"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "{column} is empty"
+msgstr "{column}: пусто"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "{column} is not a number"
+msgstr "{column}: не число"
+
 #: src/ui/chart/table_view.rs
 msgid "{column} {value}"
 msgstr "{column} {value}"
@@ -20492,6 +21646,13 @@ msgstr[0] "{count} вызов отклонён за минуту"
 msgstr[1] "{count} вызова отклонено за минуту"
 msgstr[2] "{count} вызовов отклонено за минуту"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "{count} candle missing"
+msgid_plural "{count} candles missing"
+msgstr[0] "Не хватает {count} свечи"
+msgstr[1] "Не хватает {count} свечей"
+msgstr[2] "Не хватает {count} свечей"
+
 #: src/pine_studio/ai/panel.rs src/ui/settings/sync.rs
 msgid "{count} change"
 msgid_plural "{count} changes"
@@ -20526,6 +21687,13 @@ msgid_plural "{count} closed trades"
 msgstr[0] "{count} закрытая сделка"
 msgstr[1] "{count} закрытые сделки"
 msgstr[2] "{count} закрытых сделок"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "{count} column"
+msgid_plural "{count} columns"
+msgstr[0] "{count} столбец"
+msgstr[1] "{count} столбца"
+msgstr[2] "{count} столбцов"
 
 #: src/pine_studio/ai/panel.rs
 msgid "{count} compile error"
@@ -20983,6 +22151,13 @@ msgstr[0] "{count} запрос от {peer} отклонён за минуту"
 msgstr[1] "{count} запроса от {peer} отклонено за минуту"
 msgstr[2] "{count} запросов от {peer} отклонено за минуту"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "{count} row could not be read"
+msgid_plural "{count} rows could not be read"
+msgstr[0] "Не прочитана {count} строка"
+msgstr[1] "Не прочитаны {count} строки"
+msgstr[2] "Не прочитано {count} строк"
+
 #: src/ui/mcp/activity.rs
 msgid "{count} row dropped while the app was busy"
 msgid_plural "{count} rows dropped while the app was busy"
@@ -21192,6 +22367,10 @@ msgstr[0] "{count} г. назад"
 msgstr[1] "{count} г. назад"
 msgstr[2] "{count} л. назад"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "{count}, the last {when}"
+msgstr "{count}, последнее {when}"
+
 #: src/model/market/timeframe/mod.rs
 msgid "{count}-day candles"
 msgstr "{count}-дневные свечи"
@@ -21370,6 +22549,10 @@ msgstr "{from} – {to}"
 #: src/ui/portfolio/transactions.rs
 msgid "{from}–{to} of {total}"
 msgstr "{from}–{to} из {total}"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "{good} of {total} sample rows read"
+msgstr "Прочитано строк образца: {good} из {total}"
 
 #: src/ui/workspace/empty_state/tiles.rs
 msgid "{hidden} more"
@@ -21632,6 +22815,22 @@ msgstr "У {name} нет настройки с именем {key}."
 #: src/ui/trade/order_sheet/mod.rs
 msgid "{name} is not connected"
 msgstr "{name} не подключён"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "{name} looks like a secret. Set it under Sign-in instead of as a header."
+msgstr "{name} похоже на секрет. Укажите его в разделе «Вход», а не как заголовок."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "{name} looks like a secret. Take it out of the address and set it under Sign-in."
+msgstr "{name} похоже на секрет. Уберите его из адреса и укажите в разделе «Вход»."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "{name} looks like a secret. Write {placeholder} in its place and set the key under Sign-in."
+msgstr "{name} похоже на секрет. Напишите вместо него {placeholder} и задайте ключ в разделе «Вход»."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "{name} looks like a secret. A key cannot be kept in the request body: set it under Sign-in."
+msgstr "{name} похоже на секрет. Ключ нельзя хранить в теле запроса: задайте его в разделе «Вход»."
 
 #: src/ui/trade/order_sheet/mod.rs
 msgid "{name} needs attention"
@@ -23171,9 +24370,17 @@ msgstr "Открыть макет"
 msgid "Other exchange"
 msgstr "Другая биржа"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Other numbers"
+msgstr "Другие числа"
+
 #: src/ui/tradingview/choose/symbols.rs
 msgid "Other provider"
 msgstr "Другой поставщик"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "With {placeholder} only what is new is asked for."
+msgstr "С {placeholder} запрашивается только новое."
 
 #: src/ui/tradingview/choose/symbols.rs
 msgid "Without an Alpaca key, US stocks are matched on Yahoo Finance, which needs none. Add an Alpaca key in Settings to chart them on Alpaca’s own feed instead."
@@ -23190,6 +24397,10 @@ msgstr "Выберите рынок, который заменит этот си
 #: src/ui/tradingview/choose.rs src/ui/tradingview/preview.rs
 msgid "Pine scripts"
 msgstr "Скрипты Pine"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Reading"
+msgstr "Чтение"
 
 #: src/ui/tradingview/result.rs
 msgid "Reading TradingView’s data…"
@@ -23238,6 +24449,10 @@ msgstr "Графики, интервал которых нельзя сохра�
 msgid "{source} has no {interval} candles"
 msgstr "У {source} нет свечей {interval}"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "The window must be a whole number of minutes."
+msgstr "Окно должно быть целым числом минут."
+
 #: src/ui/tradingview/words.rs
 msgid "The {interval} interval isn’t a timeframe here"
 msgstr "Интервал {interval} здесь не является таймфреймом"
@@ -23253,6 +24468,10 @@ msgstr "График {symbol}: его символу не сопоставлен
 #: src/service/tradingview/mod.rs
 msgid "This Flatpak can’t look for TradingView’s data by itself."
 msgstr "Эта версия Flatpak не может сама искать данные TradingView."
+
+#: src/host/custom/mod.rs
+msgid "This does not look like a CSV, JSON, JSON Lines or Parquet file: {error}"
+msgstr "Это не похоже на файл CSV, JSON, JSON Lines или Parquet: {error}"
 
 #: src/service/tradingview/mod.rs
 msgid "This folder doesn’t hold TradingView’s data."
@@ -23270,6 +24489,14 @@ msgstr "Не удалось прочитать данные TradingView: {error}
 msgid "Use Market"
 msgstr "Использовать рынок"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "What was missed is asked for from the history."
+msgstr "Пропущенное запрашивается из истории."
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "What was sent meanwhile is missing: no history address is set."
+msgstr "Отправленное в это время потеряно: адрес истории не задан."
+
 #: src/ui/tradingview/mod.rs
 msgid "What will be added. Nothing of yours is replaced."
 msgstr "Что будет добавлено. Ничего из вашего не заменяется."
@@ -23280,6 +24507,14 @@ msgid_plural "symbols matched"
 msgstr[0] "символ сопоставлен"
 msgstr[1] "символа сопоставлено"
 msgstr[2] "символов сопоставлено"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "the clock change makes this time unclear"
+msgstr "из-за перевода часов это время неоднозначно"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "the line could not be read"
+msgstr "не удалось прочитать строку"
 
 #: src/host/tradingview/mod.rs
 msgid "the read stopped unexpectedly"
@@ -23422,6 +24657,10 @@ msgstr[0] "{count} рисунок «{tool}» нельзя перенести"
 msgstr[1] "{count} рисунка «{tool}» нельзя перенести"
 msgstr[2] "{count} рисунков «{tool}» нельзя перенести"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "{name} in the data"
+msgstr "{name} в данных"
+
 #: src/ui/tradingview/words.rs
 msgid "{name} is added with its default settings"
 msgstr "{name} добавляется с настройками по умолчанию"
@@ -23520,11 +24759,23 @@ msgstr[0] "На {venue} нет цен для {assets} до {date}, поэтом�
 msgstr[1] "На {venue} нет цен для {assets} до {date}, поэтому до этой даты эта история неполная."
 msgstr[2] "На {venue} нет цен для {assets} до {date}, поэтому до этой даты эта история неполная."
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Time windows"
+msgstr "Временные окна"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Time windows need a start date."
+msgstr "Временным окнам нужна дата начала."
+
 msgid "Time zone"
 msgstr "Часовой пояс"
 
 msgid "Chart time zone"
 msgstr "Часовой пояс графика"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Time zone of the data"
+msgstr "Часовой пояс данных"
 
 msgid "Time zone shown on chart scales and tooltips."
 msgstr "Часовой пояс на шкалах и подсказках графика."
@@ -23651,6 +24902,18 @@ msgstr "Дивиденд"
 msgid "Effective date"
 msgstr "Дата вступления в силу"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Everything received is removed and asked for again. What the server no longer gives is lost."
+msgstr "Всё полученное удаляется и запрашивается заново. То, что сервер больше не отдаёт, будет потеряно."
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Everything received is removed. It comes back only if your program sends it again."
+msgstr "Всё полученное удаляется. Оно вернётся, только если ваша программа отправит его снова."
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Everything received is removed. What the server no longer gives is lost."
+msgstr "Всё полученное удаляется. То, что сервер больше не отдаёт, будет потеряно."
+
 #: src/ui/fundamentals/event_popover.rs
 msgid "Ex-dividend date"
 msgstr "Экс-дивидендная дата"
@@ -23735,6 +24998,10 @@ msgstr "Годовой отчёт"
 msgid "Before market open"
 msgstr "До открытия рынка"
 
+#: src/ui/settings/data_sources/mod.rs
+msgid "Duplicate…"
+msgstr "Дублировать…"
+
 #: src/ui/fundamentals/event_popover.rs
 msgid "During market hours"
 msgstr "Во время торгов"
@@ -23792,6 +25059,10 @@ msgstr "SEC не указывает компанию под этим тикер�
 #: src/ui/fundamentals/message.rs
 msgid "The SEC lists this ticker under another company's name, so no filings are shown."
 msgstr "В SEC этот тикер записан за компанией с другим названием, поэтому документы не показываются."
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "The columns and symbols come from the saved setup."
+msgstr "Столбцы и символы берутся из сохранённой настройки."
 
 #: src/ui/fundamentals/message.rs
 msgid "The company the SEC lists no longer claims this ticker, so no filings are shown."
@@ -23912,6 +25183,14 @@ msgstr "Финансовые данные недоступны"
 #: src/model/chart/context/mod.rs
 msgid "Financials…"
 msgstr "Финансовые данные…"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "First page number"
+msgstr "Номер первой страницы"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "First read starts at"
+msgstr "Первое чтение начинается с"
 
 #: src/ui/fundamentals/financials.rs
 msgid "First reported as {value}"
@@ -24045,6 +25324,10 @@ msgstr "Полугодовые"
 msgid "Share repurchases"
 msgstr "Выкуп акций"
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Shared by all push sources."
+msgstr "Общий для всех push-источников."
+
 #: src/ui/fundamentals/labels.rs
 msgid "Shareholders' equity"
 msgstr "Собственный капитал"
@@ -24125,6 +25408,10 @@ msgstr "Другая валюта"
 msgid "Current ratio"
 msgstr "Коэффициент текущей ликвидности"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Days start at midnight in"
+msgstr "Сутки начинаются в полночь по поясу"
+
 #: src/ui/fundamentals/labels.rs
 msgid "Debt to assets"
 msgstr "Долг к активам"
@@ -24198,6 +25485,10 @@ msgstr "Рост за последний полный год"
 msgid "Last 12 months, per share"
 msgstr "За 12 месяцев, на акцию"
 
+#: src/ui/settings/data_sources/detail.rs
+msgid "Latest observations"
+msgstr "Последние наблюдения"
+
 #: src/ui/fundamentals/financials/overview.rs
 msgid "Latest results"
 msgstr "Последние результаты"
@@ -24229,6 +25520,10 @@ msgstr "Дивидендов нет"
 #: src/ui/fundamentals/labels.rs
 msgid "Not meaningful"
 msgstr "Не имеет смысла"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Not read yet"
+msgstr "Ещё не прочитан"
 
 #: src/ui/fundamentals/labels.rs
 msgid "Not reported"
@@ -24333,6 +25628,10 @@ msgstr "Последний отчёт о прибыли"
 #: src/ui/fundamentals/summary/model.rs
 msgid "Last ex-dividend date"
 msgstr "Последняя экс-дивидендная дата"
+
+#: src/ui/settings/data_sources/detail.rs
+msgid "Last new data"
+msgstr "Последние новые данные"
 
 #: src/ui/fundamentals/summary/model.rs
 msgid "Last payment date"
@@ -24542,6 +25841,10 @@ msgstr[2] "{count} рисунков не видны на интервале св
 msgid "Snappy"
 msgstr "Отзывчиво"
 
+#: src/ui/settings/data_sources/sheet.rs
+msgid "Smallest price step"
+msgstr "Минимальный шаг цены"
+
 #: src/graphics/prefs.rs
 msgid "Smoother"
 msgstr "Плавнее"
@@ -24602,6 +25905,10 @@ msgstr "Перезапустите DegenView, чтобы использоват�
 msgid "This computer"
 msgstr "Этот компьютер"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Futures day"
+msgstr "Фьючерсный торговый день"
+
 #: src/ui/settings/graphics.rs
 msgid "GPU"
 msgstr "GPU"
@@ -24626,9 +25933,17 @@ msgstr "Автоматически"
 msgid "Futures"
 msgstr "Фьючерсы"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Currency market week"
+msgstr "Неделя валютного рынка"
+
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Currency pairs"
 msgstr "Валютные пары"
+
+#: src/model/watchlist/text.rs
+msgid "Not a custom data symbol like CUSTOM:NAME or CUSTOM:NAME.FIELD"
+msgstr "Это не символ своих данных вида CUSTOM:NAME или CUSTOM:NAME.FIELD"
 
 #: src/model/watchlist/text.rs
 msgid "Not a future or currency pair DegenView charts"
@@ -24661,6 +25976,10 @@ msgstr "Дублировать график"
 #: src/model/chart/context/mod.rs
 msgid "Remove chart"
 msgstr "Удалить график"
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid "These dates also read day first. Month first was assumed: check the preview."
+msgstr "Эти даты читаются и в порядке «день, месяц». Принято «месяц, день»: проверьте предпросмотр."
 
 #: src/workspace/grid/preset.rs
 msgid "These leave this tab: {charts}. You can add them again from the symbol search."
@@ -24732,6 +26051,10 @@ msgstr "Вставьте его сюда."
 #: src/ui/settings/api_keys.rs
 msgid "Open Tiingo’s API page"
 msgstr "Открыть страницу API Tiingo"
+
+#: src/ui/settings/data_sources/sheet/database.rs
+msgid "Sign in with a password"
+msgstr "Входить по паролю"
 
 #: src/ui/settings/api_keys.rs
 msgid "Sign up for the free Basic plan."
@@ -24995,6 +26318,10 @@ msgid "A formula can't hold another formula."
 msgstr "Формула не может содержать другую формулу."
 
 #: src/model/labels.rs
+msgid "A formula can't use your own data series."
+msgstr "Формула не может использовать ваши собственные ряды данных."
+
+#: src/model/labels.rs
 msgid "A formula needs at least one market."
 msgstr "В формуле должен быть хотя бы один рынок."
 
@@ -25041,3 +26368,7 @@ msgstr "Уровень оповещения должен быть больше �
 #: src/model/alert/draft/mod.rs
 msgid "A percentage alert needs a price above zero."
 msgstr "Процентному оповещению нужна цена больше нуля."
+
+#: src/model/alert/draft/mod.rs
+msgid "A percentage alert has nothing to count from while the value is zero."
+msgstr "Пока значение равно нулю, процентному оповещению не от чего считать."

@@ -275,7 +275,8 @@ Import reads at most 256 KB, refuses anything that is not this format and a vers
 typography value is checked on its own, and a bad one is skipped and reported (not guessed). Colours
 equal to the base's are dropped, so the imported theme overrides only what differs. **An import never
 replaces a theme**: it gets a new id and the first free name (`Name 2`), and it is worn once imported.
-Where there are no file dialogs (Windows) Import is not offered and Export writes to the downloads folder.
+Where there are no file dialogs (none of macOS, Linux and Windows) Import is not offered and Export
+writes to the downloads folder.
 
 ## The Theme menu
 

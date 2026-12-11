@@ -77,6 +77,45 @@ pub fn align(
     out
 }
 
+/// [`align`] for a series whose value stands until the next one (the user's own figures and
+/// ticks): a bar without one of its own takes the last one before it, also one that fell between
+/// two bars.
+pub fn align_standing(
+    bars: &[Kline],
+    range: Range<usize>,
+    bar_ms: i64,
+    candles: &[Kline],
+    candle_ms: i64,
+    source: PriceSource,
+    below_zero: bool,
+) -> Aligned {
+    let range = range.start.min(bars.len())..range.end.min(bars.len());
+    if range.is_empty() {
+        return Vec::new();
+    }
+    let midpoint = |candle: &Kline| candle.open_time.saturating_add(candle_ms / 2);
+    let first = bars[range.start].open_time;
+    let mut next = candles.partition_point(|candle| midpoint(candle) < first);
+    let mut standing = candles[..next]
+        .iter()
+        .rev()
+        .find_map(|candle| value_of(source, candle, below_zero));
+    range
+        .map(|index| {
+            let open = bars[index].open_time;
+            let mut end = open.saturating_add(bar_ms);
+            if let Some(after) = bars.get(index + 1) {
+                end = end.min(after.open_time);
+            }
+            while let Some(candle) = candles.get(next).filter(|candle| midpoint(candle) < end) {
+                standing = value_of(source, candle, below_zero).or(standing);
+                next += 1;
+            }
+            standing
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -94,6 +133,32 @@ mod tests {
             close,
             volume: 1.0,
         }
+    }
+
+    #[test]
+    fn a_standing_value_fills_the_bars_until_the_next_one() {
+        // Hourly bars with the third hour missing from the chart.
+        let chart: Vec<Kline> = [1, 2, 4, 5]
+            .iter()
+            .map(|hour| candle(hour * HOUR, 1.0))
+            .collect();
+        // One value before the first bar, one in the missing hour and a negative one.
+        let series = [
+            candle(0, 5.0),
+            candle(3 * HOUR, 0.0),
+            candle(5 * HOUR, -2.0),
+        ];
+        let standing =
+            |range| align_standing(&chart, range, HOUR, &series, HOUR, PriceSource::Close, true);
+        assert_eq!(
+            standing(0..4),
+            [Some(5.0), Some(5.0), Some(0.0), Some(-2.0)]
+        );
+        assert_eq!(standing(2..4), [Some(0.0), Some(-2.0)]);
+        // Nothing stands before the first value.
+        let later = [candle(4 * HOUR, 7.0)];
+        let values = align_standing(&chart, 0..3, HOUR, &later, HOUR, PriceSource::Close, true);
+        assert_eq!(values, [None, None, Some(7.0)]);
     }
 
     fn bars(count: usize, start: i64, step: i64) -> Vec<Kline> {
@@ -185,7 +250,7 @@ mod tests {
     }
 
     #[test]
-    fn invalid_prices_are_left_out_not_clamped() {
+    fn what_is_not_a_number_is_left_out_not_clamped() {
         let chart = bars(5, 0, HOUR);
         let overlay = vec![
             candle(0, 0.0),
@@ -194,9 +259,22 @@ mod tests {
             candle(3 * HOUR, f64::INFINITY),
             candle(4 * HOUR, 2.5),
         ];
+        let aligned = |below_zero| {
+            align(
+                &chart,
+                0..5,
+                HOUR,
+                &overlay,
+                HOUR,
+                PriceSource::Close,
+                below_zero,
+            )
+        };
+        // A price of zero or less is a bad one; where such values are real, they are drawn.
+        assert_eq!(aligned(false), [None, None, None, None, Some(2.5)]);
         assert_eq!(
-            all(&chart, HOUR, &overlay),
-            [None, None, None, None, Some(2.5)]
+            aligned(true),
+            [Some(0.0), Some(-4.0), None, None, Some(2.5)]
         );
     }
 

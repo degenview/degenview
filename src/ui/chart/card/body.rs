@@ -53,16 +53,9 @@ pub(super) fn symbol_info(
 ) -> SymbolInfo {
     let ticker_id = format!("{}:{}", source.watchlist_slug(), symbol);
     SymbolInfo {
-        ticker: symbol.to_owned(),
         ticker_id: session_choice::encode(&ticker_id, session),
-        currency: source.price_currency(symbol),
-        kind: source.syminfo_kind(symbol).to_owned(),
-        base_currency: None,
         chart: chart_type.kind(),
-        grid: source.session_grid(symbol, session),
-        data_delay_ms: source
-            .bars_delay(symbol, session)
-            .map_or(0, |delay| delay.as_millis() as i64),
+        ..SymbolInfo::of_market(source, symbol, session)
     }
 }
 

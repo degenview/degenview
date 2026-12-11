@@ -2,8 +2,12 @@
 
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::overlay::{AddOutcome, OverlayCommand, OverlayId, OverlayScale};
+use crate::model::pine::bundled;
+use crate::pine::compiler::program::InputValue;
+use crate::pine::inputs::values::InputValues;
 use crate::ui::chart::settings::overlay_popover::{self, OverlaySettingsPopover};
 use crate::workspace::ChartWorkspace;
+use crate::workspace::chart::Chart;
 use crate::workspace::undo::Snapshot;
 use degenview_market_core::InstrumentId;
 use eframe::egui;
@@ -29,6 +33,60 @@ impl ChartWorkspace {
                 scale_mode,
             },
         );
+    }
+
+    /// Takes a compared market off the price pane and draws it in a pane of its own
+    /// (the bundled symbol pane), as one undo step. Returns whether it did.
+    pub(in crate::workspace) fn move_overlay_to_pane(
+        &mut self,
+        chart_id: u64,
+        id: OverlayId,
+    ) -> bool {
+        let Some(indicator) = bundled::find(bundled::SYMBOL_PANE) else {
+            return false;
+        };
+        let Some(chart) = self
+            .charts
+            .iter_mut()
+            .find(|chart| chart.id == chart_id && Chart::takes_indicators(chart))
+        else {
+            return false;
+        };
+        let Some(overlay) = chart.overlays.get(id) else {
+            return false;
+        };
+        let key = overlay.instrument.key();
+        let name = overlay
+            .title
+            .clone()
+            .unwrap_or_else(|| overlay.instrument.symbol.clone());
+        let mut remaining = chart.overlays.clone();
+        remaining.apply(OverlayCommand::Remove(id));
+        let reverts = (remaining.is_empty() && reverts_to_regular(chart.scale_mode))
+            .then_some(chart.scale_mode);
+        let before = Snapshot::All(vec![
+            Snapshot::scripts_of(chart),
+            Snapshot::Overlays {
+                list: chart.overlays.clone(),
+                scale_mode: reverts,
+            },
+        ]);
+        let instance = chart.chart.add_pine_instance(
+            Some(bundled::script_id(indicator)),
+            &name,
+            indicator.source,
+        );
+        let inputs = InputValues::from([(
+            bundled::SYMBOL_PANE_INPUT.to_owned(),
+            InputValue::String(key),
+        )]);
+        chart.chart.set_pine_instance_inputs(instance, &inputs);
+        chart.overlays = remaining;
+        if reverts.is_some() {
+            chart.scale_mode = PriceScaleMode::Regular;
+        }
+        self.history.record(chart_id, before);
+        true
     }
 
     /// Whether `chart_id` is a chart another market can be drawn on.
@@ -265,6 +323,41 @@ mod tests {
         assert_eq!(chart(&workspace, a).scale_mode, PriceScaleMode::Percent);
         assert_eq!(chart(&workspace, b).scale_mode, PriceScaleMode::Regular);
         assert_eq!(workspace.chart_count(), 2, "no chart card was added");
+    }
+
+    #[test]
+    fn a_compared_market_moves_to_a_pane_of_its_own_in_one_step() {
+        let mut workspace = empty_workspace(1);
+        let a = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
+        let Some(AddOutcome::Added(id)) = workspace.add_overlay(a, market("ETHUSDT"), None) else {
+            panic!("not added");
+        };
+        assert!(workspace.move_overlay_to_pane(a, id));
+        assert!(overlays_of(&workspace, a).is_empty());
+        assert_eq!(chart(&workspace, a).scale_mode, PriceScaleMode::Regular);
+        let instance = &chart(&workspace, a).chart.pine_instances()[0];
+        assert_eq!(instance.name, "ETHUSDT");
+        // The input the script declares is the one filled in.
+        let program = crate::pine::compiler::compile(
+            &instance.source,
+            Default::default(),
+            &crate::pine::compiler::NoLibraries,
+        );
+        let given = instance.input_values();
+        let declared = program.input_schema.inputs.iter().map(|input| &input.id);
+        assert!(
+            given.keys().all(|id| declared.clone().any(|d| d == id)),
+            "{given:?}"
+        );
+        assert_eq!(
+            given.get(bundled::SYMBOL_PANE_INPUT),
+            Some(&InputValue::String("BINANCE:ETHUSDT".to_owned()))
+        );
+
+        workspace.undo(&egui::Context::default());
+        assert_eq!(overlays_of(&workspace, a), ["ETHUSDT"]);
+        assert!(chart(&workspace, a).chart.pine_instances().is_empty());
+        assert_eq!(chart(&workspace, a).scale_mode, PriceScaleMode::Percent);
     }
 
     #[test]

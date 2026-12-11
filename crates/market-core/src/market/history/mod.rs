@@ -101,6 +101,16 @@ pub fn short_for_scripts(runs_scripts: bool, held: usize) -> bool {
     runs_scripts && held < SCRIPT_DEPTH
 }
 
+/// How many of the newest candles a refresh asks for when `held` are on hand and `newest` is the
+/// usual number: all of them where the whole series may have been rewritten.
+pub fn refresh_count(source: DataSource, held: usize, newest: u32) -> u32 {
+    if source.restates_history() {
+        newest.max(u32::try_from(held).unwrap_or(u32::MAX))
+    } else {
+        newest
+    }
+}
+
 /// The open time before which a page is wanted: the oldest candle held.
 pub fn page_end(held: &[Kline]) -> Option<i64> {
     held.first().map(|candle| candle.open_time)
@@ -140,13 +150,21 @@ pub struct Refreshed {
 /// on it. They stay only if the series has the candle the fetch begins with. Without it what lies
 /// between is unknown (the computer slept, or a feed added a candle after an outage), so the series
 /// starts again with the fetch. A fetch of nothing says nothing. A line chart is the window it was
-/// asked for, with points that fall where the request put them: each answer replaces it.
-pub fn refreshed(source: DataSource, held: &[Kline], mut fresh: Vec<Kline>) -> Refreshed {
+/// asked for, with points that fall where the request put them: each answer replaces it. So it
+/// does when the source has `rewritten` what was held, which only one that
+/// [restates history](DataSource::restates_history) can; such a source is asked for as much as is
+/// held ([`refresh_count`]).
+pub fn refreshed(
+    source: DataSource,
+    held: &[Kline],
+    mut fresh: Vec<Kline>,
+    rewritten: bool,
+) -> Refreshed {
     let kept = |candles| Refreshed {
         candles,
         restarted: false,
     };
-    if source.is_line_chart() {
+    if source.is_line_chart() || rewritten {
         return kept(fresh);
     }
     let Some(first) = fresh.first().map(|candle| candle.open_time) else {

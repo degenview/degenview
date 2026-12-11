@@ -77,6 +77,8 @@ impl PreviewState {
             error: None,
             inbox: None,
             last_fetch: None,
+            asked_restated: 0,
+            candles_restated: 0,
             fetched_for: None,
             range,
             older: OlderHistory::default(),

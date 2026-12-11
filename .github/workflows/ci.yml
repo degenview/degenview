@@ -185,6 +185,7 @@ jobs:
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
           components: clippy, rustfmt
+          targets: ${{ matrix.name == 'linux' && 'wasm32-unknown-unknown' || '' }}
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
@@ -206,6 +207,12 @@ jobs:
       - name: Clippy
         run: cargo clippy --locked --workspace --all-targets --features alloc-count,dev-unsealed-mcp,dev-mock-broker -- -D warnings
 
+      # The crates under `crates/` are what a web or phone app would be built from. This proves they
+      # compile for a browser, not that they run in one.
+      - name: Check the crates compile for WebAssembly
+        if: matrix.name == 'linux'
+        run: cargo check --locked --target wasm32-unknown-unknown -p degenview-market-core -p degenview-market -p degenview-chart-core -p degenview-data-core -p degenview-data
+
       # Clippy above builds with debug assertions, tests and dev dependencies, which hide code and
       # dependencies that only those use. This is the build a user gets, so warnings fail it too
       # (`build.warnings` covers Cargo's own lints, such as an unused dependency). `smoke-windows`
@@ -216,8 +223,9 @@ jobs:
         run: cargo check --locked --release
 
   # The Windows self-updater (`service::update::install::portable_binary`) only runs there, and the full
-  # suite has never been run on Windows, so this job runs the update tests and no more. It also
-  # proves the whole crate still compiles for Windows, which the release build otherwise finds out.
+  # suite has never been run on Windows, so this job runs the tests of what differs there: updates,
+  # secrets, and custom data, which reads and watches files and databases and listens on a port. It
+  # also proves the whole crate still compiles for Windows, which the release build otherwise finds out.
   # Two runners: x64, and native ARM64, which is where `ring`, the bundled SQLite and the windowing
   # stack first have to build for `aarch64-pc-windows-msvc`.
   test-windows:
@@ -259,6 +267,14 @@ jobs:
         env:
           DEGENVIEW_NO_KEYCHAIN: "1"
         run: cargo test --locked --lib -- update::install update::archive update::check host::update windows_credentials tls_protect the_system_zone_gives_a_plausible_offset
+
+      - name: Run custom data tests
+        shell: bash
+        env:
+          DEGENVIEW_NO_KEYCHAIN: "1"
+        run: |
+          cargo test --locked -p degenview-data-core -p degenview-data -p degenview-data-sqlite
+          cargo test --locked -p degenview --lib -- service::custom:: model::custom:: host::custom:: store::custom:: host::pine::custom_tests ingest::tests http_server::
 
   # Starts the real release executable (GUI subsystem, as shipped) and waits for a frame to be presented. The
   # Windows build was never launched anywhere before this job, so "the app does not open" could not
