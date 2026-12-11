@@ -46,6 +46,20 @@ pub fn show_dismissable<R>(
     (shown.inner, outside)
 }
 
+/// `id` as the window drawing now holds it. Every window draws with one egui context, which keys
+/// widget state (scroll positions among it) by id alone: the same ids in two windows share it, and
+/// the shorter of two lists then holds the longer one short of its end.
+pub fn window_id(ctx: &egui::Context, id: Id) -> Id {
+    id.with(ctx.viewport_id())
+}
+
+/// Runs a sheet's `body` under ids of this window's own (see [`window_id`]). The sheet keeps its
+/// own id, which callers know it by.
+pub fn per_window<R>(ui: &mut Ui, body: impl FnOnce(&mut Ui) -> R) -> R {
+    let window = ui.ctx().viewport_id();
+    ui.push_id(window, body).inner
+}
+
 fn modal<R>(
     ctx: &egui::Context,
     id: Id,
@@ -70,7 +84,7 @@ fn modal<R>(
         .show(ctx, |ui| {
             ui.set_width(width);
             ui.spacing_mut().item_spacing.y = 0.0;
-            body(ui)
+            per_window(ui, body)
         })
 }
 
@@ -204,6 +218,32 @@ pub fn footer_split(ui: &mut Ui, leading: impl FnOnce(&mut Ui), trailing: impl F
 
 #[cfg(test)]
 mod tests {
+    /// The ids a sheet's body hands out in the window `viewport`.
+    fn body_id(ctx: &egui::Context, viewport: egui::ViewportId) -> Id {
+        let raw = egui::RawInput {
+            viewport_id: viewport,
+            viewports: std::iter::once((viewport, egui::ViewportInfo::default())).collect(),
+            ..Default::default()
+        };
+        let mut found = Id::NULL;
+        let mut output = ctx.run_ui(raw, |ui| {
+            super::show(ui.ctx(), Id::unique("a-sheet"), 300.0, |ui| {
+                found = ui.make_persistent_id("list");
+            });
+        });
+        output.textures_delta.clear();
+        found
+    }
+
+    #[test]
+    fn a_sheet_open_in_two_windows_shares_no_widget_state() {
+        let ctx = egui::Context::default();
+        let second = egui::ViewportId::from_hash_of("another window");
+        let first = body_id(&ctx, egui::ViewportId::ROOT);
+        assert_ne!(first, body_id(&ctx, second));
+        assert_eq!(first, body_id(&ctx, egui::ViewportId::ROOT));
+    }
+
     use super::*;
 
     const SHEET: &str = "escapable";

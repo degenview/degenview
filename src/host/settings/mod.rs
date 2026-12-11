@@ -4,6 +4,7 @@
 //! reach outside the settings it owns (notifications, login items, alert reference bookkeeping) are
 //! handed back to the caller.
 
+mod dns_check;
 pub mod forms;
 pub mod graphics;
 
@@ -16,6 +17,7 @@ use crate::service::archive;
 use crate::service::cache::control;
 use crate::service::cache::disk::{CacheStats, ClearOutcome};
 use crate::service::keychain::webhook_secrets::KeychainWebhookSecretStore;
+use crate::service::net::dns::DohConfig;
 use crate::service::net::proxy::ProxyConfig;
 use crate::service::net::proxy::{self, ApplyReport};
 use crate::service::webhook::delivery::{self, Mode, UreqTransport, WebhookSecretStore};
@@ -102,6 +104,9 @@ pub struct SettingsHost {
     forms: SharedForms,
     /// The `net.proxy` setting the Network page shows, read again only after a write.
     network_config: ChangeCached<ProxyConfig>,
+    network_doh: ChangeCached<DohConfig>,
+    /// The try of the DNS server the Network page shows.
+    dns_check: dns_check::DnsChecker,
     /// The `graphics.prefs` setting the Graphics page shows, read again only after a write.
     graphics_prefs: ChangeCached<GraphicsPrefs>,
     /// The GPU and API this launch runs on, and the API choice it started with (set by the app).
@@ -263,10 +268,13 @@ impl SettingsHost {
         let network_config = self
             .network_config
             .get(store.change_stamp(), || ProxyConfig::load(store));
+        let network_doh = self
+            .network_doh
+            .get(store.change_stamp(), || DohConfig::load(store));
         let graphics_prefs = *self
             .graphics_prefs
             .get(store.change_stamp(), || graphics::load(store));
-        let proxy_status = proxy::status();
+        let proxy_status = crate::service::net::proxy_status();
         self.collect_network();
         // Reading what the sources hold is work only their page needs.
         let data_sources = if self.state.section == SettingsSection::DataSources {
@@ -275,6 +283,7 @@ impl SettingsHost {
         } else {
             &Default::default()
         };
+        let dns_check = self.dns_check.collect().cloned();
         let input = SettingsInput {
             notifications,
             health,
@@ -292,7 +301,9 @@ impl SettingsHost {
             },
             network: crate::ui::settings::network::NetworkInput {
                 config: &network_config,
+                doh: &network_doh,
                 status: &proxy_status,
+                dns_check: dns_check.as_ref(),
             },
             graphics: crate::ui::settings::graphics::GraphicsInput {
                 prefs: graphics_prefs,
@@ -347,6 +358,11 @@ impl SettingsHost {
                     crate::model::timezone::set_active_timezone(tz);
                     let _ = store.set_chart_timezone(tz);
                 }
+                SettingsAction::SetDailyChange(choice) => {
+                    // Applied in memory even when the save fails, like the time zone.
+                    crate::model::watchlist::daily_change::set_active(choice);
+                    let _ = store.set_daily_change(choice);
+                }
                 SettingsAction::Restart => out.push(SettingsHostAction::Restart),
                 SettingsAction::UpdateNotifications(settings) => {
                     out.push(SettingsHostAction::UpdateNotifications(settings));
@@ -397,24 +413,29 @@ impl SettingsHost {
         out.push(SettingsHostAction::ApplyGraphics(prefs));
     }
 
-    /// Saves the proxy setting and hands it to the proxy worker, which applies it whether or not
-    /// this window stays open. A failure to save is said on the page.
+    /// Saves a network setting and puts it in force: the proxy on its worker, which applies it
+    /// whether or not this window stays open. A failure to save is said on the page.
     fn apply_network(&mut self, action: NetworkAction, store: &Store, ctx: &egui::Context) {
-        let NetworkAction::Save { config, password } = action;
-        if let Err(error) = config.save(store) {
-            self.state.network.status = Some(StatusMessage::error(tr!(
-                "Could not save the settings: {error}",
-                error = error
-            )));
-            return;
-        }
-        self.state.network.status = None;
-        let repaint = ctx.clone();
-        proxy::submit(
-            config,
-            password,
-            Arc::new(move || repaint.request_repaint()),
-        );
+        let saved = match action {
+            NetworkAction::SaveProxy { config, password } => config.save(store).map(|()| {
+                let repaint = ctx.clone();
+                proxy::submit(
+                    config,
+                    password,
+                    Arc::new(move || repaint.request_repaint()),
+                );
+            }),
+            NetworkAction::SaveDns(config) => config
+                .save(store)
+                .map(|()| crate::service::net::apply_doh(config)),
+            NetworkAction::CheckDns(config) => {
+                self.dns_check.start(config, ctx);
+                return;
+            }
+        };
+        self.state.network.status = saved.err().map(|error| {
+            StatusMessage::error(tr!("Could not save the settings: {error}", error = error))
+        });
     }
 
     /// Shows what the proxy worker has to say, which waits here while the window is closed.

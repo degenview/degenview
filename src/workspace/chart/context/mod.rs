@@ -19,7 +19,7 @@ use crate::model::chart::context::{
     ChartContext, Command, Facts, Live, OrderFacts, PaneFacts, PaperAccess, TemplateRow,
 };
 use crate::model::chart::object_tree::Key as TreeKey;
-use crate::model::chart::price_scale::PriceScaleMode;
+use crate::model::chart::price_scale::{PriceScaleMode, ScalePick};
 use crate::model::chart::template::ApplyScope;
 use crate::model::drawings::filing::{MAX_GROUP_DEPTH, new_group_id};
 use crate::model::drawings::groups;
@@ -131,6 +131,7 @@ impl ChartWorkspace {
         let context = ChartContext {
             chart_id,
             symbol: chart.symbol.clone(),
+            title: chart.display_title(),
             source: chart.source,
             time_ms: request.time_ms,
             price: request.price,
@@ -232,7 +233,7 @@ impl ChartWorkspace {
     /// Whether the chart can trade on paper at all. Having no account yet does not count against
     /// it: choosing an order entry creates the default account, as opening the paper panel does.
     fn paper_access(chart: &Chart) -> PaperAccess {
-        if !chart.is_market() || !chart.source.is_tradable() {
+        if !chart.is_market() || !chart.source.has_tradable_price() {
             PaperAccess::Unsupported
         } else {
             PaperAccess::Available
@@ -296,6 +297,7 @@ impl ChartWorkspace {
             tree_open: self.context.tree_chart == Some(chart.id),
             stats_open: self.context.stats_chart == Some(chart.id),
             scale_mode: chart.scale_mode,
+            scale_inverted: chart.scale_inverted,
             session: chart.chart.session(),
             sessions: chart.sessions_offered(self.shared_timeframe),
             own_sessions: chart.source.sessions(&chart.symbol),
@@ -597,6 +599,10 @@ impl ChartWorkspace {
             }
             Command::ResetPriceScale => self.charts[index].chart.reset_price_scale(),
             Command::SetScaleMode(mode) => self.set_scale_mode(chart_id, mode),
+            Command::ToggleInvertedScale => {
+                let inverted = self.charts[index].scale_inverted;
+                self.set_scale_inverted(chart_id, !inverted);
+            }
             Command::SetSession(session) => {
                 actions.extend(self.set_session(chart_id, session, ctx));
             }
@@ -1066,13 +1072,20 @@ impl ChartWorkspace {
     /// Applies the modes picked from the charts' corner menus since the last frame. The chart
     /// picked from is the focused one from then on, as after any click on it.
     fn apply_scale_requests(&mut self) {
-        let picks: Vec<(u64, PriceScaleMode)> = self
+        let picks: Vec<(u64, ScalePick)> = self
             .charts
             .iter_mut()
             .filter_map(|chart| Some((chart.id, chart.chart.take_scale_request()?)))
             .collect();
-        for (chart_id, mode) in picks {
-            self.set_scale_mode(chart_id, mode);
+        for (chart_id, pick) in picks {
+            match pick {
+                ScalePick::Mode(mode) => self.set_scale_mode(chart_id, mode),
+                ScalePick::ToggleInverted => {
+                    if let Some(chart) = self.charts.iter().find(|chart| chart.id == chart_id) {
+                        self.set_scale_inverted(chart_id, !chart.scale_inverted);
+                    }
+                }
+            }
             self.focused = Some(chart_id);
         }
     }
@@ -1166,7 +1179,7 @@ impl ChartWorkspace {
         };
         let chart = &self.charts[index];
         let timeframe = chart.timeframe_in(self.shared_timeframe);
-        let title = format!("{} {}", chart.symbol, timeframe.label());
+        let title = format!("{} {}", chart.display_title(), timeframe.label());
         let price = chart.chart.price_format();
         let feed = chart.chart.table_feed();
         let action = table_view::show(ui, &mut self.context.table, &title, feed.as_deref(), price);
@@ -1185,7 +1198,11 @@ impl ChartWorkspace {
             return;
         };
         let timeframe = self.charts[index].timeframe_in(self.shared_timeframe);
-        let title = format!("{} {}", self.charts[index].symbol, timeframe.label());
+        let title = format!(
+            "{} {}",
+            self.charts[index].display_title(),
+            timeframe.label()
+        );
         let hours = session_stats::MarketHours::for_market(
             self.charts[index].source,
             &self.charts[index].symbol,
@@ -1219,10 +1236,12 @@ impl ChartWorkspace {
             return;
         };
         let chart = &self.charts[index];
-        let title = format!("{} · {}", chart.symbol, chart.source.display_name());
+        let venue = chart.source.name_beside(&chart.symbol);
+        let name = chart.display_title();
+        let title = format!("{name} · {venue}");
         let inputs = chart::object_tree::Inputs {
-            title: &chart.symbol,
-            source: chart.source.display_name(),
+            title: &name,
+            source: venue,
             indicators: &chart.indicators,
             scripts: chart.chart.pine_instances(),
             overlays: &chart.overlays,

@@ -20,6 +20,11 @@ msgstr ""
 msgid "\"typography\" is not an object, so none of it was read."
 msgstr ""
 
+#: src/ui/settings/network/mod.rs
+msgid ""
+"\"{host}\" is not a host name or address. Leave out http:// and the path."
+msgstr ""
+
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"{key}\" is not a colour (#RRGGBB or #RRGGBBAA)."
 msgstr ""
@@ -204,12 +209,24 @@ msgstr ""
 msgid "1 year"
 msgstr ""
 
+#: src/model/chart/time_format.rs
+msgid "12-hour"
+msgstr ""
+
 #: src/service/snapshot/providers/imgbb.rs
 msgid "180 days"
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet.rs
 msgid "2  Columns"
+msgstr ""
+
+#: src/pine_studio/preview/history.rs
+msgid "20,000 bars"
+msgstr ""
+
+#: src/model/chart/time_format.rs
+msgid "24-hour"
 msgstr ""
 
 #: src/ui/portfolio/overview/hero.rs
@@ -243,6 +260,14 @@ msgstr ""
 msgid "5 minutes"
 msgstr ""
 
+#: src/pine_studio/preview/history.rs
+msgid "5,000 bars"
+msgstr ""
+
+#: src/pine_studio/preview/history.rs
+msgid "500 bars"
+msgstr ""
+
 #: src/pine_studio/drawer/simulation.rs
 msgid "5th percentile"
 msgstr ""
@@ -265,6 +290,10 @@ msgstr ""
 
 #: src/pine_studio/drawer/simulation.rs
 msgid "95th percentile"
+msgstr ""
+
+#: src/pine_studio/preview/history.rs
+msgid "99,000 bars"
 msgstr ""
 
 #: src/ui/drawing/properties/coordinates.rs
@@ -324,11 +353,21 @@ msgid "A copy kept in the drawing: later changes to the chart do not move it."
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid ""
+"A day is a UTC date: this exchange trades from 09:00 to 17:30 in Central "
+"European time."
+msgstr ""
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid "A day is a UTC date: this market trades round the clock."
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "A day is the regular session in New York."
+msgstr ""
+
+#: src/ui/chart/session_stats_view/result.rs
+msgid "A day is the regular session in Toronto."
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
@@ -365,6 +404,20 @@ msgid ""
 "A few free keys unlock more markets and features. Every step is optional."
 msgstr ""
 
+#: src/model/labels.rs
+msgid "A formula can hold at most {count} market."
+msgid_plural "A formula can hold at most {count} markets."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/model/labels.rs
+msgid "A formula can't hold another formula."
+msgstr ""
+
+#: src/model/labels.rs
+msgid "A formula needs at least one market."
+msgstr ""
+
 #: src/ui/tradingview/words.rs
 msgid "A formula, not a single market"
 msgstr ""
@@ -377,7 +430,7 @@ msgid ""
 "stop levels."
 msgstr ""
 
-#: src/ui/alert/editor.rs
+#: src/model/alert/draft/mod.rs
 msgid "A fresh current price is required for percentage alerts."
 msgstr ""
 
@@ -455,6 +508,10 @@ msgstr ""
 #: src/pine_studio/editor/symbols.rs
 msgid ""
 "A name is letters, digits and underscores, and does not start with a digit."
+msgstr ""
+
+#: src/model/alert/draft/mod.rs
+msgid "A percentage alert needs a price above zero."
 msgstr ""
 
 #: src/ui/portfolio/sheets.rs
@@ -1135,6 +1192,12 @@ msgstr ""
 msgid "Address"
 msgstr ""
 
+#: src/ui/settings/network/mod.rs
+msgid ""
+"Address ranges such as {range} are not supported; list the hosts or a prefix "
+"like 10.1.*"
+msgstr ""
+
 #: src/ui/settings/sec_edgar.rs
 msgid "Address saved"
 msgstr ""
@@ -1562,6 +1625,10 @@ msgstr ""
 msgid ""
 "An address or a range, like 192.168.1.20 or 10.0.0.0/8. A request from "
 "anywhere else is refused as if the token were wrong."
+msgstr ""
+
+#: src/model/labels.rs
+msgid "An alert level must be above zero."
 msgstr ""
 
 #: src/ui/alert/center.rs
@@ -2141,6 +2208,7 @@ msgid "BUY"
 msgstr ""
 
 #: src/ui/broker/panel.rs
+#: src/ui/chart/symbol_picker/footer.rs
 #: src/ui/settings/data_sources/sheet.rs
 #: src/ui/setup/mod.rs
 #: src/ui/trade/order_sheet/review.rs
@@ -2151,6 +2219,10 @@ msgstr ""
 
 #: src/ui/replay/bar.rs
 msgid "Back to start"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Back to stocks"
 msgstr ""
 
 #: src/ui/drawing/properties/templates.rs
@@ -2359,6 +2431,10 @@ msgstr ""
 #: src/ui/market_flow/book/ladder.rs
 #: src/ui/settings/data_sources/words.rs
 msgid "Bid"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/detail/mod.rs
+msgid "Bid / ask"
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -2824,6 +2900,10 @@ msgstr ""
 msgid "Callout"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Calls"
+msgstr ""
+
 #: src/ui/settings/mcp/clients.rs
 msgid "Can be used from other machines"
 msgstr ""
@@ -2851,6 +2931,10 @@ msgstr ""
 
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Can't trade this market here"
+msgstr ""
+
+#: src/model/portfolio/mod.rs
+msgid "Canadian Dollar"
 msgstr ""
 
 #: src/pine_studio/profiler/ui.rs
@@ -3372,6 +3456,10 @@ msgstr ""
 msgid "Check Again"
 msgstr ""
 
+#: src/model/labels.rs
+msgid "Check the formula at “{text}”."
+msgstr ""
+
 #: src/ui/settings/brokers.rs
 msgid "Check the key, then try again"
 msgstr ""
@@ -3417,6 +3505,10 @@ msgstr ""
 
 #: src/ui/settings/snapshots.rs
 msgid "Checking the saved key"
+msgstr ""
+
+#: src/ui/settings/network/dns.rs
+msgid "Checking the server…"
 msgstr ""
 
 #: src/host/update/mod.rs
@@ -3947,6 +4039,10 @@ msgid ""
 "CoinMarketCap charts have no tradable price, so paper trading skips them."
 msgstr ""
 
+#: src/model/labels.rs
+msgid "CoinMarketCap website data (unofficial)"
+msgstr ""
+
 #: src/ui/settings/api_keys.rs
 msgid ""
 "CoinMarketCap works without an API key. Adding one gives DegenView higher API "
@@ -3977,6 +4073,7 @@ msgstr ""
 msgid "Color"
 msgstr ""
 
+#: src/ui/chart/settings/indicators.rs
 #: src/ui/chart/settings/style.rs
 msgid "Color based on previous close"
 msgstr ""
@@ -3993,6 +4090,12 @@ msgstr ""
 #: src/ui/drawing/properties/forecast_pages.rs
 #: src/ui/drawing/properties/levels.rs
 msgid "Colors"
+msgstr ""
+
+#: src/ui/chart/settings/indicators.rs
+msgid ""
+"Colors a bar's volume by its close against the previous close, not against its"
+" own open."
 msgstr ""
 
 #: src/model/editor_theme/roles.rs
@@ -4179,6 +4282,12 @@ msgstr ""
 
 #: src/pine_studio/menu_bar/themes.rs
 msgid "Configure Themes…"
+msgstr ""
+
+#: src/ui/settings/network/tests.rs
+#: src/ui/settings/window.rs
+msgid ""
+"Configure the proxy and DNS resolver DegenView uses for network connections."
 msgstr ""
 
 #: src/ui/pine/setup/dialog.rs
@@ -5066,6 +5175,27 @@ msgstr ""
 msgid "Crypto exchanges"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Crypto market cap"
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid ""
+"Crypto market caps are written TOTAL, TOTAL2, TOTAL3, BTC.D, ETH.D or USDT.D"
+msgstr ""
+
+#: src/ui/tradingview/choose/symbols.rs
+msgid ""
+"Crypto market caps count the same 125 coins as TradingView, from "
+"CoinMarketCap’s data. Recent values agree closely and older ones can differ "
+"by a few percent, so levels, and drawings placed on them, can land a little "
+"differently."
+msgstr ""
+
+#: src/trading/paper/backend.rs
+msgid "Crypto market caps have no tradable price, so paper trading skips them."
+msgstr ""
+
 #: src/ui/chart/symbol_picker/dashboards.rs
 msgid "Crypto sentiment"
 msgstr ""
@@ -5150,7 +5280,7 @@ msgid "Curve"
 msgstr ""
 
 #: src/ui/chart/settings/overlay.rs
-#: src/ui/chart/symbol_picker/search.rs
+#: src/ui/settings/network/dns.rs
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Custom"
 msgstr ""
@@ -5208,6 +5338,14 @@ msgstr ""
 msgid "DEX & aggregators"
 msgstr ""
 
+#: src/ui/settings/network/dns.rs
+msgid "DNS over HTTPS"
+msgstr ""
+
+#: src/ui/settings/network/dns.rs
+msgid "DNS server URL"
+msgstr ""
+
 #: src/ui/chart/object_tree/mod.rs
 msgid "DRAWINGS"
 msgstr ""
@@ -5215,6 +5353,10 @@ msgstr ""
 #: src/model/drawings/style.rs
 #: src/model/labels.rs
 msgid "Daily candles"
+msgstr ""
+
+#: src/ui/settings/appearance.rs
+msgid "Daily change"
 msgstr ""
 
 #: src/ui/theme/mod.rs
@@ -5238,6 +5380,7 @@ msgstr ""
 msgid "Data is delayed"
 msgstr ""
 
+#: src/ui/chart/settings/appearance.rs
 #: src/ui/portfolio/asset_detail.rs
 #: src/ui/portfolio/import_preview.rs
 #: src/ui/portfolio/transactions.rs
@@ -5268,6 +5411,10 @@ msgstr ""
 msgid "Date and time, {label}"
 msgstr ""
 
+#: src/ui/chart/settings/appearance.rs
+msgid "Date format"
+msgstr ""
+
 #: src/model/drawings/tool.rs
 #: src/ui/window/tab_link_menu/mod.rs
 msgid "Date range"
@@ -5275,6 +5422,10 @@ msgstr ""
 
 #: src/model/session_stats/mod.rs
 msgid "Day closes up"
+msgstr ""
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Day of week on labels"
 msgstr ""
 
 #: src/ui/kit/timeframe_picker/grid.rs
@@ -6237,6 +6388,14 @@ msgstr ""
 msgid "EMA period"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "ETF"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "ETFs"
+msgstr ""
+
 #: src/ui/fundamentals/labels.rs
 msgid "EV to EBITDA"
 msgstr ""
@@ -6607,6 +6766,10 @@ msgstr ""
 msgid "Enter Full Screen"
 msgstr ""
 
+#: src/ui/settings/network/dns.rs
+msgid "Enter a DNS server URL."
+msgstr ""
+
 #: src/pine_studio/debug/mod.rs
 msgid "Enter a bar index, or a time like 2026-10-24 12:00 (UTC)."
 msgstr ""
@@ -6698,6 +6861,14 @@ msgstr ""
 
 #: src/ui/settings/ai.rs
 msgid "Enter the model name your server expects."
+msgstr ""
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter the proxy's host name or address."
+msgstr ""
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter the proxy's port."
 msgstr ""
 
 #: src/model/webhook/policy.rs
@@ -6909,6 +7080,10 @@ msgstr ""
 msgid "Exchange"
 msgstr ""
 
+#: src/model/session_stats/mod.rs
+msgid "Exchange days"
+msgstr ""
+
 #: src/service/portfolio/quotes.rs
 msgid "Exchange rate from {from} to {to} is unavailable."
 msgstr ""
@@ -6961,8 +7136,16 @@ msgstr ""
 msgid "Expired"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/detail/mod.rs
+msgid "Expires"
+msgstr ""
+
 #: src/ui/mcp/confirmation.rs
 msgid "Expires in {time}."
+msgstr ""
+
+#: src/ui/chart/symbol_picker/tabs.rs
+msgid "Expiry date"
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
@@ -7053,6 +7236,10 @@ msgstr ""
 msgid "Extend right"
 msgstr ""
 
+#: src/model/watchlist/mod.rs
+msgid "Extended hours"
+msgstr ""
+
 #: src/model/drawings/tool.rs
 msgid "Extended line"
 msgstr ""
@@ -7079,6 +7266,10 @@ msgstr ""
 
 #: src/ui/chart/settings/style.rs
 msgid "Falling columns."
+msgstr ""
+
+#: src/ui/chart/settings/indicators.rs
+msgid "Falling volume"
 msgstr ""
 
 #: src/model/alert/draft/mod.rs
@@ -7371,6 +7562,10 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Filter sentiment charts and portfolio views"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Filter strikes of {symbol}"
 msgstr ""
 
 #: src/ui/watchlist/sidebar/header.rs
@@ -7687,6 +7882,14 @@ msgstr ""
 
 #: src/ui/fundamentals/financials/filings.rs
 msgid "Form"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Formula"
+msgstr ""
+
+#: src/trading/paper/backend.rs
+msgid "Formulas have no tradable price, so paper trading skips them."
 msgstr ""
 
 #: src/ui/fundamentals/event_popover.rs
@@ -8448,6 +8651,20 @@ msgstr ""
 msgid "Hours"
 msgstr ""
 
+#: src/ui/chart/settings/appearance.rs
+msgid "Hours from 00 to 23."
+msgstr ""
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Hours from 1 to 12, with AM or PM."
+msgstr ""
+
+#: src/ui/chart/settings/appearance.rs
+msgid ""
+"How every chart writes dates and times, on the crosshair, the time tags and "
+"the time axis."
+msgstr ""
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "How far from the VWAP, either side."
 msgstr ""
@@ -8478,6 +8695,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "How many rows the range is cut into."
+msgstr ""
+
+#: src/pine_studio/bar.rs
+msgid "How much history the script runs over"
 msgstr ""
 
 #: src/ui/snapshot_studio/window/footer.rs
@@ -8656,6 +8877,10 @@ msgstr ""
 
 #: src/pine_studio/ai/panel.rs
 msgid "Implement this plan"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/detail/mod.rs
+msgid "Implied volatility"
 msgstr ""
 
 #: src/ui/tradingview/preview/mod.rs
@@ -8994,6 +9219,12 @@ msgstr ""
 msgid "Inventory"
 msgstr ""
 
+#: src/model/chart/context/mod.rs
+#: src/ui/chart/scale_menu.rs
+#: src/ui/chart/settings/appearance.rs
+msgid "Invert scale"
+msgstr ""
+
 #: src/pine_studio/drawer/intro.rs
 msgid "It appears here as a control, grouped as you set."
 msgstr ""
@@ -9273,6 +9504,10 @@ msgstr ""
 msgid "Keywords"
 msgstr ""
 
+#: src/model/watchlist/text.rs
+msgid "KuCoin markets are written BASE-QUOTE, like BTC-USDT"
+msgstr ""
+
 #: src/ui/trade/venue_pill.rs
 msgid "LIVE"
 msgstr ""
@@ -9343,6 +9578,7 @@ msgid "Last 12 months, per share"
 msgstr ""
 
 #: src/model/mcp/activity.rs
+#: src/model/watchlist/daily_change.rs
 msgid "Last 24 hours"
 msgstr ""
 
@@ -9896,6 +10132,10 @@ msgstr ""
 msgid "Live trading"
 msgstr ""
 
+#: src/ui/settings/network/dns.rs
+msgid "Live trading requests still use your system's DNS."
+msgstr ""
+
 #: src/ui/broker/chart_trading.rs
 msgid "Live {side} at {broker}"
 msgstr ""
@@ -10144,6 +10384,17 @@ msgstr ""
 
 #: src/ui/tradingview/preview/mod.rs
 msgid "Looking up markets and prices…"
+msgstr ""
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"Looks up host names through an encrypted DNS server instead of your system's."
+msgstr ""
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"Looks up host names through an encrypted DNS server. While a proxy is in use, "
+"the proxy looks them up instead."
 msgstr ""
 
 #: src/ui/settings/storage.rs
@@ -10875,6 +11126,10 @@ msgstr ""
 msgid "Names cannot contain control characters."
 msgstr ""
 
+#: src/ui/settings/network/dns.rs
+msgid "Names your system looks up"
+msgstr ""
+
 #: src/model/editor_theme/roles.rs
 msgid "Namespaces"
 msgstr ""
@@ -11288,6 +11543,10 @@ msgstr ""
 msgid "No colors match “{query}”."
 msgstr ""
 
+#: src/ui/chart/symbol_picker/results.rs
+msgid "No contract expires on this date."
+msgstr ""
+
 #: src/model/chart/context/mod.rs
 msgid "No copied drawings to paste"
 msgstr ""
@@ -11472,6 +11731,10 @@ msgstr ""
 msgid "No open positions"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/results.rs
+msgid "No options for {symbol}"
+msgstr ""
+
 #: src/ui/market_flow/book/mod.rs
 msgid "No order book"
 msgstr ""
@@ -11585,6 +11848,10 @@ msgstr ""
 msgid "No scripts yet"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/results.rs
+msgid "No strike starts with “{query}”."
+msgstr ""
+
 #: src/ui/drawing/sync.rs
 msgid "No sync"
 msgstr ""
@@ -11676,6 +11943,10 @@ msgstr ""
 
 #: src/model/watchlist/text.rs
 msgid "Not a custom data symbol like CUSTOM:NAME or CUSTOM:NAME.FIELD"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Not a formula yet"
 msgstr ""
 
 #: src/model/watchlist/text.rs
@@ -11821,6 +12092,10 @@ msgstr ""
 
 #: src/ui/webhook/settings.rs
 msgid "Not tested"
+msgstr ""
+
+#: src/ui/tradingview/choose/symbols.rs
+msgid "Not the same figure"
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
@@ -13358,6 +13633,10 @@ msgstr ""
 msgid "Point of control"
 msgstr ""
 
+#: src/ui/drawing/properties/forecast_pages.rs
+msgid "Point of control line style"
+msgstr ""
+
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Point on the 1x1 angle"
 msgstr ""
@@ -13758,6 +14037,10 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/chart/settings/appearance.rs
+msgid "Prices grow downward instead of upward."
+msgstr ""
+
 #: src/ui/portfolio/empty.rs
 msgid "Prices stream in for every asset you hold."
 msgstr ""
@@ -13937,6 +14220,10 @@ msgstr ""
 
 #: src/ui/webhook/editor.rs
 msgid "Put the secret in the URL or in a header"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Puts"
 msgstr ""
 
 #: src/ui/chart/settings/canvas.rs
@@ -15248,6 +15535,10 @@ msgstr ""
 msgid "Rising columns."
 msgstr ""
 
+#: src/ui/chart/settings/indicators.rs
+msgid "Rising volume"
+msgstr ""
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Risk"
 msgstr ""
@@ -15262,13 +15553,6 @@ msgstr ""
 
 #: src/model/drawings/tool.rs
 msgid "Rotated rectangle"
-msgstr ""
-
-#: src/ui/settings/network/tests.rs
-#: src/ui/settings/window.rs
-msgid ""
-"Route DegenView's connections through a proxy, such as the one your VPN or "
-"network sets."
 msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -15709,6 +15993,10 @@ msgstr ""
 msgid "Search US stocks and ETFs, e.g. AAPL, Tesla"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Search a US stock or ETF for its options"
+msgstr ""
+
 #: src/ui/workspace/empty_state/mod.rs
 msgid "Search a market, or pick up where you left off."
 msgstr ""
@@ -15773,6 +16061,10 @@ msgstr ""
 msgid "Search markets (e.g. Bitcoin, Fed, election)"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Search markets, read quotes and company data"
+msgstr ""
+
 #: src/model/editor_theme/roles.rs
 msgid "Search matches"
 msgstr ""
@@ -15795,6 +16087,13 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Search symbol…"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid ""
+"Search the data providers for symbols, read the last price, 24-hour change and"
+" volume of a market, and read a US stock's company data: financial statements,"
+" earnings, dividends and SEC filings."
 msgstr ""
 
 #: src/ui/chart/symbol_picker/mod.rs
@@ -16135,6 +16434,12 @@ msgid ""
 "(localhost, 10.*, 192.168.*, 172.16-31.*, .local) never use the proxy."
 msgstr ""
 
+#: src/ui/settings/network/dns.rs
+msgid ""
+"Separated by commas. Local names such as nas.lan, names in your hosts file and"
+" hosts that skip the proxy are already looked up by your system."
+msgstr ""
+
 #: src/ui/settings/network/mod.rs
 msgid "Server"
 msgstr ""
@@ -16168,7 +16473,7 @@ msgstr ""
 msgid "Set Up Later"
 msgstr ""
 
-#: src/ui/alert/editor.rs
+#: src/model/alert/draft/mod.rs
 msgid "Set a level to create the alert."
 msgstr ""
 
@@ -16475,6 +16780,11 @@ msgstr ""
 msgid "Show only messages written on bars you drag over on the chart"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/detail/action.rs
+#: src/ui/chart/symbol_picker/footer.rs
+msgid "Show options"
+msgstr ""
+
 #: src/pine_studio/drawer/mod.rs
 msgid "Show panel"
 msgstr ""
@@ -16632,6 +16942,10 @@ msgstr ""
 
 #: src/pine_studio/drawer/simulation.rs
 msgid "Simulation"
+msgstr ""
+
+#: src/model/watchlist/daily_change.rs
+msgid "Since the previous close"
 msgstr ""
 
 #: src/ui/setup/words.rs
@@ -16842,6 +17156,10 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Spot"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Spread"
 msgstr ""
 
 #: src/ui/market_flow/book/ladder.rs
@@ -17597,6 +17915,10 @@ msgstr ""
 msgid "Test Connection"
 msgstr ""
 
+#: src/ui/settings/network/dns.rs
+msgid "Test again"
+msgstr ""
+
 #: src/ui/settings/brokers.rs
 msgid "Test environment, no real money"
 msgstr ""
@@ -17808,6 +18130,11 @@ msgstr ""
 
 #: src/model/portfolio/csv.rs
 msgid "The CoinMarketCap CSV is empty."
+msgstr ""
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"The DNS server URL must use HTTPS and have no credentials or query string."
 msgstr ""
 
 #: src/platform.rs
@@ -18245,6 +18572,10 @@ msgstr ""
 msgid "The first bar shown reads 100; the rest are 100 plus their change."
 msgstr ""
 
+#: src/model/labels.rs
+msgid "The formula is not finished."
+msgstr ""
+
 #: src/model/editor_theme/roles.rs
 msgid "The guide of the block the caret is in."
 msgstr ""
@@ -18442,6 +18773,10 @@ msgstr ""
 msgid "The number of the line the caret is on."
 msgstr ""
 
+#: src/ui/chart/settings/appearance.rs
+msgid "The order and the separators of a date."
+msgstr ""
+
 #: src/ui/market_flow/book/mod.rs
 msgid ""
 "The order book follows the focused chart when it is on Binance, Bybit or "
@@ -18618,6 +18953,10 @@ msgid "The row with the most volume."
 msgstr ""
 
 #: src/ui/chart/settings/appearance.rs
+msgid "The same date and time, written the way the charts will show them."
+msgstr ""
+
+#: src/ui/chart/settings/appearance.rs
 msgid "The same prices, written the way this chart will show them."
 msgstr ""
 
@@ -18723,6 +19062,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
 msgid "The series column must name between 1 and 100 series."
+msgstr ""
+
+#: src/ui/settings/network/dns.rs
+msgid "The server answered in {milliseconds} ms."
 msgstr ""
 
 #: src/service/annotation/link_fetch.rs
@@ -18957,15 +19300,15 @@ msgstr ""
 msgid "These Transactions Can't Be Valued"
 msgstr ""
 
-#: src/ui/settings/data_sources/sheet.rs
-msgid ""
-"These dates also read day first. Month first was assumed: check the preview."
-msgstr ""
-
 #: src/model/session_stats/mod.rs
 msgid ""
 "These bars mix pre-market and regular trades. Show the regular session, or "
 "pick 30 minutes or less."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet.rs
+msgid ""
+"These dates also read day first. Month first was assumed: check the preview."
 msgstr ""
 
 #: src/workspace/grid/preset.rs
@@ -19141,6 +19484,10 @@ msgstr ""
 msgid "This folder doesn’t hold TradingView’s data."
 msgstr ""
 
+#: src/model/labels.rs
+msgid "This formula is too long."
+msgstr ""
+
 #: src/model/webhook/policy.rs
 msgid "This header is already set."
 msgstr ""
@@ -19259,6 +19606,10 @@ msgid ""
 "This profile is of earlier text. Run it again to see where the time goes now."
 msgstr ""
 
+#: src/ui/settings/network/mod.rs
+msgid "This proxy server cannot be used, so connections go directly."
+msgstr ""
+
 #: src/model/session_stats/mod.rs
 msgid "This question needs hourly bars; switch the timeframe to 1H."
 msgstr ""
@@ -19328,9 +19679,33 @@ msgstr ""
 msgid "This sends a real order to {name}. Check every line."
 msgstr ""
 
+#: src/ui/settings/network/dns.rs
+msgid "This server answered with HTTP status {status}. Check its URL."
+msgstr ""
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"This server cannot be reached. Until it can, DegenView cannot look up names."
+msgstr ""
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"This server did not answer in time. Until it does, DegenView cannot look up "
+"names."
+msgstr ""
+
 #: src/pine_studio/ai/mod.rs
 msgid ""
 "This server does not accept tools, so the assistant answered without them."
+msgstr ""
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"This server needs HTTP/2, which DegenView does not speak. Choose another one."
+msgstr ""
+
+#: src/ui/settings/network/dns.rs
+msgid "This server's answer cannot be used. Check its URL."
 msgstr ""
 
 #: src/host/snapshot/mod.rs
@@ -19412,6 +19787,7 @@ msgstr ""
 #: src/pine_studio/debug/panel/bar_break.rs
 #: src/pine_studio/profiler/marks.rs
 #: src/ui/broker/panel.rs
+#: src/ui/chart/settings/appearance.rs
 #: src/ui/drawing/properties/coordinates.rs
 #: src/ui/drawing/properties/forecast_pages.rs
 #: src/ui/fundamentals/event_popover.rs
@@ -19429,12 +19805,20 @@ msgstr ""
 msgid "Time (UTC)"
 msgstr ""
 
+#: src/ui/chart/settings/appearance.rs
+msgid "Time axis"
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet.rs
 msgid "Time column"
 msgstr ""
 
 #: src/model/drawings/tool.rs
 msgid "Time cycles"
+msgstr ""
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Time format"
 msgstr ""
 
 #: src/ui/trade/order_sheet/form.rs
@@ -19570,6 +19954,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Top-left corner"
+msgstr ""
+
+#: src/model/session_stats/mod.rs
+msgid "Toronto regular hours"
 msgstr ""
 
 #: src/model/forecast/style.rs
@@ -20236,6 +20624,10 @@ msgstr ""
 msgid "Use BUY or SELL in a chart's header to open one."
 msgstr ""
 
+#: src/ui/settings/network/dns.rs
+msgid "Use DNS over HTTPS"
+msgstr ""
+
 #: src/host/tradingview/mod.rs
 msgid "Use Market"
 msgstr ""
@@ -20433,6 +20825,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Value area high and low"
+msgstr ""
+
+#: src/ui/drawing/properties/forecast_pages.rs
+msgid "Value area line style"
 msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -20752,6 +21148,7 @@ msgstr ""
 msgid "Watching the market."
 msgstr ""
 
+#: src/ui/settings/appearance.rs
 #: src/workspace/watchlist.rs
 msgid "Watchlist"
 msgstr ""
@@ -20912,6 +21309,13 @@ msgstr ""
 msgid ""
 "What a chart tab shows. The layout name and the price follow the tab's focused"
 " chart."
+msgstr ""
+
+#: src/ui/settings/appearance.rs
+msgid ""
+"What a crypto or forex market's change is measured from. TradingView measures "
+"it since the previous daily close: 00:00 UTC for crypto, 17:00 New York for "
+"forex."
 msgstr ""
 
 #: src/platform.rs
@@ -21105,6 +21509,12 @@ msgstr ""
 msgid "Win rate"
 msgstr ""
 
+#: src/ui/settings/network/dns.rs
+msgid ""
+"With an address in place of a name, such as https://192.0.2.1/dns-query, your "
+"system is not asked for the server either."
+msgstr ""
+
 #: src/ui/tradingview/choose/symbols.rs
 msgid ""
 "Without an Alpaca key, US stocks are matched on Yahoo Finance, which needs "
@@ -21173,6 +21583,10 @@ msgstr ""
 msgid "Write, edit and organise scripts"
 msgstr ""
 
+#: src/ui/chart/settings/appearance.rs
+msgid "Writes the day of the week before the date."
+msgstr ""
+
 #: src/pine_studio/ai/panel.rs
 msgid "Writing the script… {count} line so far"
 msgid_plural "Writing the script… {count} lines so far"
@@ -21203,6 +21617,10 @@ msgstr ""
 
 #: src/model/drawings/tool.rs
 msgid "XABCD pattern"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Yahoo Finance lists no options on it."
 msgstr ""
 
 #: src/ui/chart/session_menu.rs
@@ -21711,6 +22129,10 @@ msgstr ""
 msgid "line {line}: {calls} calls, {time}"
 msgstr ""
 
+#: src/pine_studio/drawer/mod.rs
+msgid "loading older bars…"
+msgstr ""
+
 #: src/ui/settings/window.rs
 msgid "macOS Notifications"
 msgstr ""
@@ -22070,6 +22492,14 @@ msgstr ""
 msgid "{chart} in “{workspace}”"
 msgstr ""
 
+#: src/model/chart/time_format.rs
+msgid "{clock} AM"
+msgstr ""
+
+#: src/model/chart/time_format.rs
+msgid "{clock} PM"
+msgstr ""
+
 #: src/pine_studio/debug/panel/mod.rs
 msgid "{code} at line {line}: {message}"
 msgstr ""
@@ -22164,6 +22594,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/model/drawings/mod.rs
+#: src/pine_studio/drawer/mod.rs
 #: src/pine_studio/drawer/trades.rs
 #: src/ui/chart/settings/scripts/mod.rs
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -23138,7 +23569,8 @@ msgstr ""
 msgid "{from} to {to}"
 msgstr ""
 
-#: src/ui/chart/card/logs_range.rs
+#: src/pine_studio/drawer/mod.rs
+#: src/ui/chart/time_tag.rs
 #: src/ui/pine/logs_view/mod.rs
 msgid "{from} – {to}"
 msgstr ""
@@ -23551,6 +23983,10 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "{prefix} isn't supported · matches from other venues"
+msgstr ""
+
+#: src/model/labels.rs
+msgid "{prefix} isn't supported."
 msgstr ""
 
 #: src/ui/chart/symbol_picker/results.rs
@@ -24042,6 +24478,10 @@ msgstr ""
 msgid "{venue} does not list this market."
 msgstr ""
 
+#: src/model/labels.rs
+msgid "{venue} has no candles to calculate with."
+msgstr ""
+
 #: src/ui/portfolio/history_notice.rs
 msgid ""
 "{venue} has no daily prices for {assets}, so this history cannot value it."
@@ -24451,6 +24891,11 @@ msgctxt "logpoint tag"
 msgid "log"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/search.rs
+msgctxt "market kind"
+msgid "Option"
+msgstr ""
+
 #: src/native_bridge.rs
 #: src/pine_studio/menu_bar/mod.rs
 msgctxt "menu bar"
@@ -24503,6 +24948,42 @@ msgstr ""
 #: src/ui/replay/bar.rs
 msgctxt "number of bars"
 msgid "Bars"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "Ask"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "Bid"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "IV"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "Last"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "Open int."
+msgstr ""
+
+#: src/ui/chart/symbol_picker/detail/mod.rs
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "Strike"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "Volume"
 msgstr ""
 
 #: src/ui/market_flow/book/ladder.rs
@@ -24664,17 +25145,17 @@ msgctxt "order type in a sentence"
 msgid "StopLimit"
 msgstr ""
 
-#: src/ui/chart/card/paint.rs
+#: src/model/labels.rs
 msgctxt "overnight price tag"
 msgid "Overnight"
 msgstr ""
 
-#: src/ui/chart/card/paint.rs
+#: src/model/labels.rs
 msgctxt "post-market price tag"
 msgid "Post"
 msgstr ""
 
-#: src/ui/chart/card/paint.rs
+#: src/model/labels.rs
 msgctxt "pre-market price tag"
 msgid "Pre"
 msgstr ""
@@ -24752,11 +25233,6 @@ msgid "Vol"
 msgstr ""
 
 #: src/ui/chart/card/crosshair.rs
-msgctxt "readout label"
-msgid "to"
-msgstr ""
-
-#: src/ui/chart/card/crosshair.rs
 msgctxt "readout label: close"
 msgid "C"
 msgstr ""
@@ -24789,6 +25265,11 @@ msgstr ""
 #: src/ui/replay/bar.rs
 msgctxt "replay button"
 msgid "Start"
+msgstr ""
+
+#: src/ui/pine/settings_popover.rs
+msgctxt "script inputs"
+msgid "Compact"
 msgstr ""
 
 #: src/pine_studio/ai/review_view.rs
@@ -24864,6 +25345,11 @@ msgctxt "stop button"
 msgid "Stop"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/search.rs
+msgctxt "symbol picker tab"
+msgid "Options"
+msgstr ""
+
 #: src/ui/settings/brokers.rs
 #: src/ui/trade/connect_list.rs
 msgctxt "test environment badge"
@@ -24925,6 +25411,11 @@ msgstr ""
 #: src/trading/confirm.rs
 msgctxt "warning row"
 msgid "Note"
+msgstr ""
+
+#: src/model/watchlist/mod.rs
+msgctxt "watchlist column, extended hours"
+msgid "Ext"
 msgstr ""
 
 #: src/ui/watchlist/sidebar/header.rs

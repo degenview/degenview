@@ -8,7 +8,7 @@ use crate::model::fib::gann::GannKind;
 use crate::model::{Anchor, Drawing, Geometry, MagnetMode, Tool};
 use crate::ui::drawing::geometry::line as lines;
 use crate::ui::drawing::render::{self, RulerCorner};
-use eframe::egui::{Pos2, Vec2};
+use eframe::egui::{Pos2, Vec2, vec2};
 
 /// How far a duplicate is offset from the original, in px (right and down).
 pub(super) const DUPLICATE_OFFSET: Vec2 = Vec2::new(16.0, 16.0);
@@ -164,6 +164,7 @@ pub(super) fn edited(
     now: Pos2,
     target: Anchor,
     proj: &Projection,
+    shift: bool,
 ) -> Drawing {
     let delta = now - press;
     // A drawing moves by whole bars, stepping when the crosshair does.
@@ -173,8 +174,10 @@ pub(super) fn edited(
     );
     let mut result = original.clone();
     match part {
-        Part::Body if pinned(&result) => translate(&mut result, delta, proj),
-        Part::Body => translate(&mut result, stepped, proj),
+        Part::Body if pinned(&result) => {
+            translate(&mut result, held_to_axis(delta, delta, shift), proj);
+        }
+        Part::Body => translate(&mut result, held_to_axis(stepped, delta, shift), proj),
         // A pinned table has no anchor to set: its corner moves with the pointer instead.
         Part::Anchor(_) if pinned(&result) => translate(&mut result, delta, proj),
         Part::Anchor(index) => {
@@ -197,6 +200,7 @@ pub(super) fn edited(
                         super::constrained(Tool::GannSquareFixed, from, toward, false, proj);
                     proj.bar_anchor(corner, MagnetMode::Off).0
                 }
+                _ if shift => shift_held(original, index, now, proj).unwrap_or(target),
                 _ => target,
             };
             if let Some(anchor) = result.anchors_mut().into_iter().nth(index) {
@@ -529,4 +533,29 @@ pub(super) fn duplicate(drawing: &Drawing, id: u64, proj: &Projection) -> Drawin
     translate(&mut copy, offset, proj);
     copy.set_locked(false);
     copy
+}
+
+/// `moved`, under Shift kept to the axis the pointer has travelled further along (`drag`, its
+/// whole travel in px) and, as on TradingView, taken afresh every frame: a drag that swings past
+/// the diagonal changes axis.
+fn held_to_axis(moved: Vec2, drag: Vec2, shift: bool) -> Vec2 {
+    match (shift, drag.x.abs() > drag.y.abs()) {
+        (false, _) => moved,
+        (true, true) => vec2(moved.x, 0.0),
+        (true, false) => vec2(0.0, moved.y),
+    }
+}
+
+/// Under Shift, where an end of a line-like drawing's baseline goes when it is dragged to `now`:
+/// held on a multiple of 45 degrees around its other end, as when it was placed. `None` for the
+/// anchors past the baseline (a channel's width), and for the tools Shift does not hold at an
+/// angle.
+fn shift_held(original: &Drawing, index: usize, now: Pos2, proj: &Projection) -> Option<Anchor> {
+    let tool = original.tool().filter(|tool| super::snaps_angle(*tool))?;
+    if index > 1 {
+        return None;
+    }
+    let from = proj.point(*original.anchors().get(1 - index)?);
+    let point = super::constrained(tool, Some(from), now, true, proj);
+    Some(proj.bar_anchor(point, MagnetMode::Off).0)
 }

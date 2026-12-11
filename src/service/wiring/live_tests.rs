@@ -136,6 +136,97 @@ fn live_yahoo_serves_stock_candles_search_and_prices_through_its_cookie_and_crum
     assert_eq!(unknown.kind, ErrorKind::UnknownSymbol);
 }
 
+#[test]
+#[ignore = "needs the network"]
+fn live_yahoo_serves_toronto_listings() {
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::exchange::Market;
+    let yahoo = &venues().yahoo;
+    for (query, wanted) in [("RY.TO", "RY.TO"), ("VDY", "VDY.TO"), ("Fortis", "FTS.TO")] {
+        let hits = search(yahoo, query).expect("search");
+        assert!(hits.iter().any(|hit| hit.full_symbol == wanted), "{hits:?}");
+    }
+    let listing = crate::service::stock_listing(DataSource::Yahoo, "ENB.TO")
+        .expect("search")
+        .expect("listed");
+    assert_eq!(listing.exchange.as_deref(), Some("TSX"), "{listing:?}");
+    for native in DataSource::Yahoo.natives() {
+        let candles = fetch_klines(DataSource::Yahoo, "RY.TO", *native, 200).expect("candles");
+        assert!(!candles.is_empty(), "{native}");
+    }
+    let hours = fetch_klines(DataSource::Yahoo, "RY.TO", Timeframe::HOUR_1, 100).expect("1h");
+    for bar in &hours[hours.len() - 8..] {
+        println!("1h {} close {}", bar.open_time, bar.close);
+    }
+    let requests: Vec<_> = ["RY.TO", "DLR-U.TO"]
+        .iter()
+        .map(|text| QuoteRequest::plain(DataSource::Yahoo, text))
+        .collect();
+    let quotes = yahoo.fetch_quotes(Market::Spot, &requests).expect("quotes");
+    println!("{:?}", quotes.outcome.quotes);
+    assert_eq!(quotes.outcome.quotes.len(), 2);
+}
+
+/// The option chain, and one of its contracts as a market: candles, a price and search.
+#[test]
+#[ignore = "needs the network"]
+fn live_yahoo_lists_an_option_chain_and_charts_one_of_its_contracts() {
+    use crate::service::option_chain;
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::exchange::Market;
+    let chain = option_chain(DataSource::Yahoo, "AAPL", None).expect("chain");
+    println!(
+        "price {:?}, {} dates, nearest {:?}, {} calls, {} puts",
+        chain.underlying_price,
+        chain.expiries.len(),
+        chain.expiry,
+        chain.calls.len(),
+        chain.puts.len()
+    );
+    assert!(chain.expiries.len() > 3 && !chain.calls.is_empty() && !chain.puts.is_empty());
+    let later =
+        option_chain(DataSource::Yahoo, "AAPL", Some(chain.expiries[3])).expect("a later date");
+    assert_eq!(later.expiry, Some(chain.expiries[3]));
+    assert!(!later.calls.is_empty());
+    let busiest = later
+        .calls
+        .iter()
+        .max_by_key(|quote| quote.volume.unwrap_or(0))
+        .expect("a call");
+    println!("{busiest:?}");
+    let yahoo = &venues().yahoo;
+    for timeframe in [Timeframe::DAY_1, Timeframe::MINUTE_5] {
+        let candles = yahoo
+            .fetch_candles(&CandleRequest::latest(
+                &symbol(DataSource::Yahoo, &busiest.symbol),
+                timeframe,
+                50,
+            ))
+            .expect("candles");
+        println!(
+            "{timeframe}: {} bars, last {:?}",
+            candles.len(),
+            candles.last()
+        );
+        assert!(!candles.is_empty(), "{timeframe}");
+    }
+    let quotes = yahoo
+        .fetch_quotes(
+            Market::Spot,
+            &[QuoteRequest::plain(DataSource::Yahoo, &busiest.symbol)],
+        )
+        .expect("quotes");
+    println!(
+        "{:?} rejected {:?}",
+        quotes.outcome.quotes, quotes.outcome.rejected
+    );
+    assert!(quotes.outcome.quotes.contains_key(busiest.symbol.as_str()));
+    let hits = search(yahoo, &busiest.symbol).expect("search");
+    assert_eq!(hits[0].full_symbol, busiest.symbol, "{hits:?}");
+    let none = option_chain(DataSource::Yahoo, "ZZZZNOTASYMBOL", None);
+    println!("unknown: {none:?}");
+}
+
 /// A candle that opens a request is the one a longer request holds, volume included. `SPY`, an
 /// NYSE share and a thinly traded one lose it where `AAPL` does not.
 #[test]
@@ -549,6 +640,72 @@ fn live_yahoo_heavy_session() {
 
 #[test]
 #[ignore = "needs the network"]
+fn live_bybit_serves_its_inverse_perpetuals_beside_the_linear_ones() {
+    use crate::service::live::LiveFeed;
+    use crate::service::notify::Notify;
+    use degenview_market::venue::Venue;
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::Listing;
+    use degenview_market_core::exchange::Market;
+    use degenview_market_core::market::quote::VolumeKind;
+
+    let bybit = &venues().bybit;
+    let hits = search(bybit, "BTCUSD.P").expect("search");
+    assert_eq!(hits[0].full_symbol, "BTCUSD.P", "{hits:?}");
+
+    // More than one page back, so the older ones are asked of the inverse category too.
+    let inverse = symbol(DataSource::Bybit, "BTCUSD.P");
+    let candles = bybit
+        .fetch_candles(&CandleRequest::latest(&inverse, Timeframe::HOUR_1, 2_500))
+        .expect("candles");
+    assert_eq!(candles.len(), 2_500);
+    assert!(
+        candles
+            .windows(2)
+            .all(|pair| pair[0].open_time < pair[1].open_time)
+    );
+
+    let quotes = bybit
+        .fetch_quotes(
+            Market::Perpetual,
+            &[
+                QuoteRequest::plain(DataSource::Bybit, "BTCUSD.P"),
+                QuoteRequest::plain(DataSource::Bybit, "BTCUSDT.P"),
+            ],
+        )
+        .expect("quotes")
+        .outcome
+        .quotes;
+    for name in ["BTCUSD.P", "BTCUSDT.P"] {
+        let quote = &quotes[name];
+        assert_eq!(quote.volume_kind, Some(VolumeKind::QuoteCurrency), "{name}");
+        // Dollars, not coins: Bitcoin's day on either contract is far over a million of them.
+        assert!(quote.volume_24h.unwrap() > 1_000_000.0, "{name}: {quote:?}");
+    }
+
+    // One feed over both sockets.
+    let feed = LiveFeed::connect(
+        bybit.candle_stream().expect("a candle stream"),
+        Listing::BYBIT_PERPETUAL,
+        vec![inverse, symbol(DataSource::Bybit, "BTCUSDT.P")],
+        Timeframe::MINUTE_1,
+        Notify::new(|| {}),
+    )
+    .expect("one-minute candles");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    let mut seen = std::collections::BTreeSet::new();
+    while seen.len() < 2 {
+        seen.extend(feed.inbox.drain().into_iter().map(|(name, _)| name));
+        assert!(
+            std::time::Instant::now() < deadline,
+            "only {seen:?} in 60 s"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    }
+}
+
+#[test]
+#[ignore = "needs the network"]
 fn live_bybit_serves_candles_pairs_and_every_native() {
     let hits = search(&venues().bybit, "btc-usdt").expect("search");
     assert_eq!(hits[0].symbol, "BTCUSDT");
@@ -857,6 +1014,126 @@ fn live_alpaca_follows_its_page_tokens() {
             .expect("candles");
         assert_eq!(candles.len(), wanted, "{timeframe}");
     }
+}
+
+/// Search, every native length with its pages, history back to the listing, an unknown market and
+/// the watchlist's prices.
+#[test]
+#[ignore = "needs the network"]
+fn live_kucoin_serves_candles_pairs_history_and_prices() {
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market::venue::search::NamedAssets;
+    use degenview_market_core::exchange::Market;
+    let kucoin = &venues().kucoin;
+    let source = DataSource::KuCoin;
+    let hits = search(kucoin, "btc-usdt").expect("search");
+    assert_eq!(hits[0].symbol, "BTC-USDT");
+    let names = kucoin.fetch_asset_names();
+    assert!(names.contains(&("BTC".to_owned(), "Bitcoin".to_owned())));
+    let btc = symbol(source, "BTC-USDT");
+    for native in source.natives() {
+        let candles = kucoin
+            .fetch_candles(&CandleRequest::latest(&btc, *native, 1_600))
+            .expect("candles");
+        // Months reach back only to the market's listing; the rest need a second page.
+        let wanted = if *native >= Timeframe::MONTH_1 {
+            90
+        } else {
+            1_600
+        };
+        assert!(candles.len() >= wanted, "{native}: {}", candles.len());
+        let newest = candles.last().unwrap();
+        assert!(
+            newest.close_time >= crate::clock::now_ms() - 60_000,
+            "{native}"
+        );
+        assert!(
+            candles
+                .windows(2)
+                .all(|pair| pair[0].open_time < pair[1].open_time),
+            "{native}"
+        );
+        println!("{native:>4} {} candles", candles.len());
+    }
+    // Paging back past the listing stops, with everything there is.
+    let days = kucoin
+        .fetch_candles(&CandleRequest::between(
+            &btc,
+            Timeframe::DAY_1,
+            0,
+            crate::clock::now_ms(),
+            10_000,
+        ))
+        .expect("all days");
+    assert!(days.len() > 3_000 && days.len() < 10_000, "{}", days.len());
+    let unknown = kucoin
+        .fetch_candles(&CandleRequest::latest(
+            &symbol(source, "NOPE-USDT"),
+            Timeframe::HOUR_1,
+            10,
+        ))
+        .unwrap_err();
+    assert_eq!(unknown.kind, ErrorKind::UnknownSymbol);
+    let quotes = kucoin
+        .fetch_quotes(
+            Market::Spot,
+            &["BTC-USDT", "ETH-BTC"].map(|market| QuoteRequest::plain(source, market)),
+        )
+        .expect("quotes")
+        .outcome
+        .quotes;
+    for market in ["BTC-USDT", "ETH-BTC"] {
+        let quote = &quotes[market];
+        assert!(quote.price > 0.0, "{market}");
+        assert!(quote.previous_day_price.is_some(), "{market}");
+        println!("{market} {quote:?}");
+    }
+}
+
+/// The forming bar arrives on the socket at every native length, and a thin market's quiet does
+/// not end it.
+#[test]
+#[ignore = "needs the network"]
+fn live_kucoin_streams_the_forming_candle_of_every_native_length() {
+    use crate::service::live::LiveFeed;
+    use crate::service::notify::Notify;
+    use degenview_market::venue::Venue;
+    use degenview_market_core::Listing;
+    use std::time::{Duration, Instant};
+
+    let stream = venues().kucoin.candle_stream().expect("a candle stream");
+    let listing = Listing::spot(DataSource::KuCoin);
+    let feeds: Vec<_> = DataSource::KuCoin
+        .natives()
+        .iter()
+        .map(|base| {
+            let symbols = ["BTC-USDT", "ETH-USDT"]
+                .map(|text| symbol(DataSource::KuCoin, text))
+                .to_vec();
+            let feed = LiveFeed::connect(stream, listing, symbols, *base, Notify::new(|| {}));
+            (*base, feed.expect("a feed"))
+        })
+        .collect();
+    let mut waiting: Vec<_> = feeds.iter().collect();
+    let deadline = Instant::now() + Duration::from_secs(60);
+    while !waiting.is_empty() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(500));
+        waiting.retain(|(base, feed)| {
+            let updates = feed.inbox.drain();
+            for (symbol, kline) in &updates {
+                let now = crate::clock::now_ms();
+                assert!(
+                    kline.close_time >= now - 5_000,
+                    "{base} {symbol}: {kline:?}"
+                );
+                assert!(kline.low <= kline.high, "{base} {symbol}: {kline:?}");
+                println!("{base:>4} {symbol} close {}", kline.close);
+            }
+            updates.is_empty()
+        });
+    }
+    let silent: Vec<_> = waiting.iter().map(|(base, _)| base.to_string()).collect();
+    assert!(silent.is_empty(), "no candle for {silent:?}");
 }
 
 /// The socket takes every candle length up to a day (one it does not know refuses the whole
@@ -1219,13 +1496,13 @@ fn live_gate_serves_candles_pairs_and_every_native() {
     assert_eq!(error.kind, ErrorKind::UnknownSymbol);
 }
 
-/// Fetches ETH from Binance, Coinbase, OKX, Kraken, Bybit, Bitget, Gate.io, MEXC, Bitvavo and a Uniswap pool and compares their buckets. Run with
+/// Fetches ETH from Binance, Coinbase, OKX, Kraken, Bybit, Bitget, Gate.io, MEXC, Bitvavo, KuCoin and a Uniswap pool and compares their buckets. Run with
 /// `cargo test --release --lib live_sources_cut -- --ignored --nocapture`.
 #[test]
 #[ignore = "needs the network"]
 fn live_sources_cut_the_same_buckets() {
     use degenview_market_core::DataSource::{
-        Binance, Bitget, Bitvavo, Bybit, Coinbase, DexScreener, Gate, Kraken, Mexc, Okx,
+        Binance, Bitget, Bitvavo, Bybit, Coinbase, DexScreener, Gate, Kraken, KuCoin, Mexc, Okx,
     };
     let pool = "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640";
     let odd = ["5m", "22m", "3h", "4h", "6h", "12h", "2D", "3D", "2W", "6M"]
@@ -1244,6 +1521,7 @@ fn live_sources_cut_the_same_buckets() {
         let bitget = fetch(Bitget, "ETHUSDT").unwrap();
         let mexc = fetch(Mexc, "ETHUSDT").unwrap();
         let bitvavo = fetch(Bitvavo, "ETH-EUR").unwrap();
+        let kucoin = fetch(KuCoin, "ETH-USDT").unwrap();
         // GeckoTerminal's free quota is small; a refusal skips it rather than failing the rest.
         let dex = fetch(DexScreener, pool)
             .map_err(|error| println!("skipped: {error}"))
@@ -1263,6 +1541,7 @@ fn live_sources_cut_the_same_buckets() {
         );
         let d = dex.as_deref().map(opens);
         let t = opens(&bitget);
+        let u = opens(&kucoin);
         // Compare inside the range every source covers.
         let from = [
             b.first(),
@@ -1274,6 +1553,7 @@ fn live_sources_cut_the_same_buckets() {
             m.first(),
             v.first(),
             t.first(),
+            u.first(),
             d.as_ref().and_then(|d| d.first()),
         ]
         .into_iter()
@@ -1297,6 +1577,7 @@ fn live_sources_cut_the_same_buckets() {
             d.as_ref().map_or(0, |d| d.len()),
             within(&b).len(),
         );
+        assert_eq!(within(&b), within(&u), "{interval} binance vs kucoin");
         assert_eq!(within(&b), within(&c), "{interval} binance vs coinbase");
         assert_eq!(within(&b), within(&o), "{interval} binance vs okx");
         assert_eq!(within(&b), within(&k), "{interval} binance vs kraken");
@@ -1646,4 +1927,201 @@ fn live_bitstamp_serves_candles_pairs_quotes_and_every_native() {
         ))
         .expect_err("unknown market");
     assert_eq!(error.kind, ErrorKind::UnknownSymbol);
+}
+
+/// Alpaca's chain, a contract's candles and its quote, on the free indicative feed. Needs keys in
+/// the environment.
+#[test]
+#[ignore = "needs the network and Alpaca keys"]
+fn live_alpaca_lists_an_option_chain_and_charts_one_of_its_contracts() {
+    use crate::service::option_chain;
+    if std::env::var_os(crate::service::keychain::api_keys::ALPACA_KEY_ID_ENV).is_none() {
+        eprintln!("no Alpaca keys in the environment: nothing checked");
+        return;
+    }
+    let chain = option_chain(DataSource::Alpaca, "AAPL", None).expect("chain");
+    assert!(chain.expiries.len() > 4, "{:?}", chain.expiries);
+    let price = chain.underlying_price.expect("a share price");
+    let call = chain
+        .calls
+        .iter()
+        .min_by(|a, b| {
+            (a.strike - price)
+                .abs()
+                .total_cmp(&(b.strike - price).abs())
+        })
+        .expect("a call");
+    eprintln!("price {price}, {call:?}");
+    for timeframe in [Timeframe::DAY_1, Timeframe::MINUTE_5] {
+        let bars = venues()
+            .alpaca
+            .fetch_candles(&CandleRequest::latest(
+                &symbol(DataSource::Alpaca, &call.symbol),
+                timeframe,
+                50,
+            ))
+            .expect("candles");
+        eprintln!("{timeframe}: {} bars, last {:?}", bars.len(), bars.last());
+    }
+}
+
+/// Watches the join of the history and the listing for `DEGENVIEW_JOIN_MINUTES` (default 12)
+/// minutes: every minute each index is charted at five minutes, and the step from the last closed
+/// reading to the listing's newest figure is printed beside the steps of the readings before it.
+/// The factors are measured as snapshots meet the history, so after the first few minutes no
+/// index steps at the join by more than the market moved. Run with `--nocapture`.
+#[test]
+#[ignore = "needs the network and takes minutes"]
+fn live_crypto_cap_join_steps() {
+    use degenview_market_core::market::crypto_cap::CRYPTO_CAPS;
+    let source = DataSource::CryptoCap;
+    let minutes: u64 = std::env::var("DEGENVIEW_JOIN_MINUTES")
+        .ok()
+        .and_then(|text| text.parse().ok())
+        .unwrap_or(12);
+    for round in 0..minutes {
+        let mut line = format!("{round:>2}:");
+        for cap in &CRYPTO_CAPS {
+            let candles = venues()
+                .venue(source)
+                .candles()
+                .fetch(&CandleRequest::latest(
+                    &symbol(source, cap.symbol),
+                    Timeframe::MINUTE_5,
+                    24,
+                ))
+                .unwrap_or_else(|error| panic!("{}: {error:?}", cap.symbol));
+            let step = |at: usize| {
+                let (a, b) = (&candles[at - 1], &candles[at]);
+                (b.close / a.close - 1.0) * 100.0
+            };
+            let last = candles.len() - 1;
+            line.push_str(&format!(
+                "  {} {:+.3}% (before {:+.3}, {:+.3})",
+                cap.symbol,
+                step(last),
+                step(last - 1),
+                step(last - 2)
+            ));
+        }
+        println!("{line}");
+        std::thread::sleep(std::time::Duration::from_secs(60));
+    }
+}
+
+/// CoinMarketCap's website data, through the app's own wiring: each index at 5 minutes, 1 hour and
+/// 1 day (cut by what the endpoint answers: no key, a second apart), its search and its prices.
+/// Run with `--nocapture` to see the newest values.
+#[test]
+#[ignore = "needs the network"]
+fn live_crypto_cap_serves_every_index_at_five_minutes_one_hour_and_one_day() {
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::exchange::Market;
+    use degenview_market_core::market::crypto_cap::CRYPTO_CAPS;
+    let crypto_cap = &venues().crypto_cap;
+    let source = DataSource::CryptoCap;
+    let timeframes = [
+        Timeframe::MINUTE_5,
+        Timeframe::HOUR_1,
+        Timeframe::DAY_1,
+        Timeframe::WEEK_1,
+    ];
+    for timeframe in timeframes {
+        let mut newest = Vec::new();
+        for cap in &CRYPTO_CAPS {
+            let candles = venues()
+                .venue(source)
+                .candles()
+                .fetch(&CandleRequest::latest(
+                    &symbol(source, cap.symbol),
+                    timeframe,
+                    500,
+                ))
+                .unwrap_or_else(|error| panic!("{} {timeframe}: {error:?}", cap.symbol));
+            let last = candles.last().expect("a candle");
+            println!(
+                "{:<7} {:>3}: {:>4} candles, newest {} close {:.2}",
+                cap.symbol,
+                timeframe.label(),
+                candles.len(),
+                last.open_time,
+                last.close
+            );
+            assert!(
+                candles
+                    .windows(2)
+                    .all(|pair| pair[0].open_time < pair[1].open_time),
+                "{} {timeframe}",
+                cap.symbol
+            );
+            // A candle is a sample, not a range of its own.
+            assert_eq!(last.volume, 0.0);
+            newest.push(last.close);
+        }
+        let [total, total2, total3, bitcoin, ether, tether] = newest[..] else {
+            panic!("six indices");
+        };
+        assert!(
+            total > total2 && total2 > total3 && total3 > 0.0,
+            "{timeframe}: {newest:?}"
+        );
+        assert!((30.0..80.0).contains(&bitcoin), "BTC.D {bitcoin}");
+        assert!((1.0..30.0).contains(&ether), "ETH.D {ether}");
+        assert!((1.0..20.0).contains(&tether), "USDT.D {tether}");
+    }
+    // One minute is finer than any reading.
+    let error = venues()
+        .venue(source)
+        .candles()
+        .fetch(&CandleRequest::latest(
+            &symbol(source, "TOTAL"),
+            Timeframe::MINUTE_1,
+            10,
+        ))
+        .unwrap_err();
+    assert!(error.is_unsupported_interval());
+    let hits = search(crypto_cap, "total").expect("search");
+    assert_eq!(hits[0].full_symbol, "TOTAL");
+    let quotes = crypto_cap
+        .fetch_quotes(
+            Market::Spot,
+            &["TOTAL", "BTC.D", "USDT.D"].map(|id| QuoteRequest::plain(source, id)),
+        )
+        .expect("quotes")
+        .outcome
+        .quotes;
+    println!("quotes: {quotes:?}");
+    assert_eq!(quotes.len(), 3);
+    assert!(quotes["TOTAL"].previous_day_price.is_some());
+    assert!(quotes["USDT.D"].previous_day_price.is_some());
+    // TradingView's definition: TOTAL is the market cap of the top 125 coins of the listing
+    // (its support article 43000550480), asked for here apart from the venue and summed by hand.
+    let raw = crate::service::net::http::get_raw(
+        "https://api.coinmarketcap.com/data-api/v3/cryptocurrency/listing?start=1&limit=200&sortBy=market_cap&sortType=desc&convert=USD&cryptoType=all&tagType=all&audited=false",
+        &[("Accept", "application/json")],
+        1 << 21,
+    )
+    .expect("the listing");
+    let listing: serde_json::Value = serde_json::from_str(&raw.body).expect("json");
+    let mut caps: Vec<f64> = listing["data"]["cryptoCurrencyList"]
+        .as_array()
+        .expect("coins")
+        .iter()
+        .filter_map(|coin| {
+            coin["quotes"]
+                .as_array()?
+                .iter()
+                .find(|quote| quote["name"] == "USD")?["marketCap"]
+                .as_f64()
+        })
+        .filter(|cap| *cap > 0.0)
+        .collect();
+    caps.sort_by(|a, b| b.total_cmp(a));
+    let top_125: f64 = caps.iter().take(125).sum();
+    let total = quotes["TOTAL"].price;
+    println!("TOTAL {total:.0} against the listing's top 125 {top_125:.0}");
+    assert!(
+        (total / top_125 - 1.0).abs() < 0.01,
+        "TOTAL {total} is not within 1 % of the top 125's {top_125}"
+    );
 }
