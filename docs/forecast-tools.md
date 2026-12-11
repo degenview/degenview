@@ -104,6 +104,8 @@ The formulas are TradingView's published ones ("How to use long and short positi
 - Handles, measured on TradingView by dragging them (2026-12-11): down the entry's side the
   **target** and **stop** (price only) and the **entry** (its price and the left edge; target and
   stop stay where they are), and on the other side the **width** (the right edge only).
+  Levels do not cross: target and stop stop a tick from the entry, and the entry a tick inside them
+  (measured the same day). The left and right edges may cross.
 
 Stats show while the position is selected (**doc**: "always show stats" off means so); "Always show
 stats" and "Compact stats" are settings, and so are the account (default 1,000), lot (1), risk (25 %

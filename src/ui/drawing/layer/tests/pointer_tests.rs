@@ -363,3 +363,30 @@ fn an_empty_press_lets_go_of_a_selection_on_another_chart() {
     rig.click(EMPTY);
     assert!(!rig.let_go);
 }
+
+#[test]
+fn a_positions_levels_stay_on_their_own_sides_of_the_entry() {
+    for (tool, up) in [(Tool::LongPosition, 1.0), (Tool::ShortPosition, -1.0)] {
+        // The handle, and where on screen it is dragged to: right across the other levels.
+        for index in [0, 1, 2] {
+            let mut rig = Rig::new();
+            rig.place(tool);
+            let id = rig.last().id();
+            rig.tool = Tool::Cursor;
+            rig.selected = vec![id];
+            rig.settle();
+            let at = rig.screen_of(id).handles[index].pos;
+            // Target away from its side, stop likewise, the entry past the target.
+            let to_y = match (index, up > 0.0) {
+                (2, true) | (1, false) | (0, true) => 10.0,
+                _ => 390.0,
+            };
+            rig.drag(at, pos2(at.x, to_y));
+            let [entry, target, stop] = rig.last().anchors()[..] else {
+                panic!("{tool:?} has three anchors");
+            };
+            assert!(up * target.price > up * entry.price, "{tool:?} {index}");
+            assert!(up * stop.price < up * entry.price, "{tool:?} {index}");
+        }
+    }
+}
