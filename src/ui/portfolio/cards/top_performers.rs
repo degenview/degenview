@@ -357,8 +357,8 @@ pub(super) fn paint(
                 (
                     format!(
                         "{} → {}",
-                        crate::format::price(performer.start_price),
-                        crate::format::price(performer.price)
+                        performer.format.format(performer.start_price),
+                        performer.format.format(performer.price)
                     ),
                     11.0,
                     kit::REGULAR,

@@ -1,10 +1,12 @@
-# Network proxy
+# Network proxy and DNS
 
 DegenView follows a proxy for everything it sends over the internet: market data, live price feeds,
 updates, link previews, webhooks, AI requests and chart sharing. It was added for users whose VPN or
 network publishes a proxy (a Windows user running Karing in system-proxy mode, say) and who could
-only start the app from a launcher that set `HTTPS_PROXY`. Code: `src/service/net/proxy/`; page:
-Settings ▸ Network (`src/ui/settings/network/`).
+only start the app from a launcher that set `HTTPS_PROXY`. Host names can also be looked up through
+DNS over HTTPS ([below](#dns-over-https)). Code: `src/service/net/` (`proxy/`, `dns/`, `current.rs`
+for what is in force, `agent.rs` where agents are built); page: Settings ▸ Network
+(`src/ui/settings/network/`).
 
 ## The setting
 
@@ -47,6 +49,45 @@ percent-encodes them when it builds the proxy. A complete manual proxy that stil
 shown as a problem on the page (`Status::problem`); it is never dropped silently into direct
 connections.
 
+## DNS over HTTPS
+
+`DohConfig`, the local `net.doh` setting (off by default, never synced), is separate from the proxy
+setting and saved on its own, so an unfinished proxy never holds it up. With it on, host names are
+looked up through an RFC 8484 server (`dns/`). A failure is a failed lookup: the app never falls
+back to the system's DNS, which would tell it what was asked.
+
+**Servers.** Cloudflare, Google, OpenDNS, or a typed `https://` URL (no credentials, query or
+fragment). The three presets carry their addresses (`dns::config::PRESETS`), so reaching them asks
+the system nothing; a typed name is looked up by the system, a typed address is not. A server must
+answer over **HTTP/1.1**, the only version `ureq` speaks: Quad9 answers 505, so it is not offered,
+and a typed one says why. The page tries the saved server (`dns::probe`, past every cache) when it
+shows it, and on "Test again".
+
+**What the system still looks up** (`dns::rule::SystemNames`, `dns::hosts`):
+
+- this computer and the local network: `bypass::is_local`, names without a dot, `.lan`,
+  `.internal`, `.home.arpa`, `.home`, `.corp`, `.intranet`, `.private`, `.localdomain`;
+- names in the hosts file;
+- hosts that skip the proxy (the typed list and the source's own), and the setting's own list
+  ("Names your system looks up"), for split-horizon names such as a company's. A bare `*` is
+  ignored here: it turns the proxy off for every host, not this setting;
+- the proxy's own name and the DNS server's, which are needed before anything can be asked.
+
+**Behind a proxy** the proxy looks the destination up, as without this setting. `ureq` asks the
+agent's resolver for the proxy's own name, which is why that name is the system's.
+
+**Lookups** (`dns::client`): A and AAAA are asked at once; one failing does not lose the other, and
+once one has answered the other gets a second more. Only the addresses of the name the question's
+own chain of aliases ends at are taken (`dns::wire`). Answers are kept for what is left of their
+TTL (less the HTTP `Age`, RFC 8484 §5.1), at most 1 h and 30 s when a family is missing; one with
+nothing left is not kept. Unknown names are kept 30 s, a failing server 3 s. Connections that want
+one name share one question. A change of any network setting empties the cache. Addresses alternate
+between the families, IPv4 first. The page's server check is such a lookup and needs an address.
+
+**Not covered:** live trading's REST requests (`degenview-brokers` builds its own agent and asks the
+system; its account stream does use this setting, through `dial`), the page says so; CloudKit and
+anything else the operating system does itself.
+
 ## Where the OS proxy comes from
 
 - **Windows**: `HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings` (`ProxyEnable`,
@@ -64,27 +105,30 @@ registry call (`os/registry.rs`) is `cfg(windows)`.
 
 ## How it reaches the code
 
-- `net::proxy::current` holds the process-wide state: the config, the resolved `Resolved`
-  (server, `ureq::Proxy` that knows what to skip, source) and a generation that counts changes.
-  Nothing is resolved before `proxy::init(&store)` / `proxy::apply`, so tests and tools connect
-  directly. In System mode it is read again when older than 30 s: `proxy::refresh_if_stale`, which
-  blocks, is called only where a worker is about to connect (`FollowingAgent::get_for`,
-  `config_builder_for`, `tunnel::dial`, a live feed's route check), so a VPN client switching its
-  proxy on or off is followed without a restart. `snapshot`, `route`, `generation` and `status` are
-  cheap reads.
+- `net::current` holds the process-wide state: both settings, the resolved proxy `Resolved`
+  (server, `ureq::Proxy` that knows what to skip, source), the names left to the system, and **one**
+  generation that counts every change of any of them. Nothing is resolved before
+  `net::init(&store)`, so tests and tools connect directly. In System mode the proxy is read again
+  when older than 30 s: `current::refresh_if_stale`, which blocks, is called only where a worker is
+  about to connect (`FollowingAgent::get_for`, `agent::for_url`, `tunnel::dial`, a live feed's
+  route check), so a VPN client switching its proxy on or off is followed without a restart.
+  `snapshot`, `route`, `generation` and `proxy_status` are cheap reads.
 - `init` runs at both entry points: `run_gui_with` and `run_alert_agent`. The alert agent is a
-  separate process: its loop calls `proxy::follow(&store)`, which every 2 s reads the saved setting
-  and applies it when it changed, and re-reads the password every 30 s for a manual proxy with a
+  separate process: its loop calls `net::follow(&store)`, which every 2 s reads both saved settings
+  and applies what changed, and re-reads the password every 30 s for a manual proxy with a
   user name (`ProxyPasswordStore::read_fresh`, past the per-process cache), so a change made in
   the app reaches it without a restart.
-- **Every HTTP agent is built for the URL it will call.** Per call: `net::config_builder_for(url)`
-  (a `ureq` builder with the proxy applied unless the host skips it), never
-  `ureq::Agent::config_builder()` (a test fails if non-test code does). Kept in a struct or a
-  static: `net::agent::FollowingAgent::get_for(url)`, which holds a proxied and a direct agent per
-  proxy generation (rebuilt after a change) and hands out the one the host calls for: `net::http`,
-  the webhook, snapshot and FX transports. `llm::HttpProvider` keeps a `FollowingAgent` too and asks it per request, so
-  building the client on the frame reads nothing from the system. Agents built per call
-  (`update::download`, `annotation::link_fetch`) use `config_builder_for`.
+- **Only `service/net` opens connections.** `layout_tests::only_the_network_layer_opens_connections`
+  fails if other production code builds a `ureq` agent, uses `ureq::get` and friends, opens a
+  `TcpStream`, resolves with `ToSocketAddrs` or calls `tungstenite::connect`. Per call:
+  `net::agent::for_url(url, |config| …)`. Kept in a struct or a static:
+  `net::agent::FollowingAgent::get_for(url)`, which holds a proxied and a direct agent per
+  generation (rebuilt after a change) and hands out the one the host calls for: `net::http`,
+  the webhook, snapshot and FX transports. `llm::HttpProvider` keeps a `FollowingAgent` too and
+  asks it per request, so building the client on the frame reads nothing from the system. Every
+  agent resolves with `dns::AppResolver`; the one that talks to the DNS server uses
+  `dns::client::Bootstrap`. `egui_extras` is built without its `http` loader, which would fetch
+  images past both settings.
 - **Redirects are followed by hand.** A `FollowingAgent`'s agents never follow them (`ureq` would
   keep the first hop's proxy or direct choice and match later hops by spelling only, so a redirect
   to `127.0.0.1` would reach the proxy). `get_following` / `head_following` (market data, images,
@@ -93,13 +137,13 @@ registry call (`os/registry.rs`) is `cfg(windows)`.
   to the host the request started at. The webhook, snapshot, AI, link-preview and update agents refuse redirects
   (update's own checked chain stays on its allow-list).
 - **WebSockets** (a venue describes one as a `Session`, `market::venue::socket`; `net::ws::run` and `connect` run it) open their TCP stream with `proxy::dial`, which tunnels
-  through the proxy unless it skips the host, and then speak TLS over the tunnel
+  through the proxy unless it skips the host (a direct socket resolves with `dns::resolve`), and then speak TLS over the tunnel
   (`tunnel/mod.rs`): HTTP `CONNECT` with Basic auth, SOCKS5 no-auth and user/password (the host
   name goes to the proxy, not an address, unless it is one). SOCKS4 and `https://` proxies work for
   REST (`ureq`) but not for live feeds: the error says so. Tests run against in-process fake
-  proxies. A feed reconnects when the setting changes: `ws::connect` returns the proxy generation
+  proxies. A feed reconnects when a setting changes: `ws::connect` returns the generation
   it dialled under (`Route`), `Health::new` keeps it, and `Health::read` checks it once a second
-  and fails with "the proxy setting changed", which the feed loops already answer by reconnecting
+  and fails with "the network settings changed", which the feed loops already answer by reconnecting
   after their backoff.
 - The Settings host saves the setting on the frame (cheap), then hands it to `proxy::submit`
   (`proxy/applier.rs`). A worker on the `SNAPSHOTS` queue applies it (reading the system proxy and
@@ -112,7 +156,7 @@ registry call (`os/registry.rs`) is `cfg(windows)`.
   WebSocket) is routed through `proxy::BrokerNetwork` (`proxy/broker.rs`), which `host::broker`
   gives the crate in `Env::with_network`. The crate asks `route(url)` before every request and
   rebuilds its agent only when the answer changes; `route` is `route_for_url` (the same decision
-  `config_builder_for` makes) mapped by the pure `to_broker_route`. Its account stream opens the
+  `agent::for_url` makes) mapped by the pure `to_broker_route`. Its account stream opens the
   socket with `dial` (the live-feed tunnel, so the same HTTP `CONNECT` and SOCKS5 limits: no SOCKS4
   or `https://` proxy for the stream, whose error says so) and checks the route about once a
   second, reconnecting after a change. The crate never reads `*_PROXY` variables itself. A
@@ -128,7 +172,9 @@ registry call (`os/registry.rs`) is `cfg(windows)`.
 ## Verified and not
 
 Unit-tested: resolution order, env and OS parsers, bypass rules, the tunnels against fake proxies,
-the setting round trip, the page's rules, the broker route mapping, and that no agent bypasses the proxy setting (`config_builder_for` / `get_for`). Looked at in a
-picture: the Network page in System, Manual and Off, both themes. **Not exercised**: a real Windows
+the setting round trip, the page's rules, the broker route mapping, that only `service/net` opens
+connections, and for DNS the wire format (including hostile answers), caching and sharing of
+lookups, the names left to the system and fail-closed behaviour. Looked at in a picture: the Network
+page in System, Manual and Off and the DNS card in its states, both themes. **Not exercised**: a real Windows
 machine (the registry reader is only type-checked there), Karing, a real HTTP/SOCKS proxy end to end
 against a market provider, and a live WebSocket feed through a proxy.

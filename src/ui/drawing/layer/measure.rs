@@ -97,6 +97,22 @@ impl DrawingLayer {
             && self.hit_test(frame, point, proj, true).is_none()
     }
 
+    /// A Shift press that goes on to drag starts a measurement over a drawing that is not
+    /// selected too, as on TradingView; over a selected one it drags the drawing instead.
+    fn starts_measure_drag(
+        &mut self,
+        point: Pos2,
+        modifiers: egui::Modifiers,
+        frame: &DrawingFrame,
+        proj: &Projection,
+    ) -> bool {
+        modifiers.shift
+            && frame.tool == Tool::Cursor
+            && self
+                .hit_test(frame, point, proj, true)
+                .is_none_or(|hit| !frame.is_selected(hit.id))
+    }
+
     /// A point of a measurement lands where the Ruler's would. Shift is the gesture itself, so
     /// it does not turn the magnet off.
     fn measure_anchor(
@@ -158,7 +174,7 @@ impl DrawingLayer {
             Some(Phase::Held) => self.measure = None,
             None => {}
         }
-        if !self.starts_measure(press, modifiers, frame, proj) {
+        if !self.starts_measure_drag(press, modifiers, frame, proj) {
             return false;
         }
         let phase = Phase::Pressed { began: Some(press) };

@@ -3,17 +3,21 @@
 //! five weeks of intraday bars on IEX, measured 2026-12-05), so only an answer without a token
 //! has reached the `start`. The free plan serves SIP and Blue Ocean data 15 minutes late, which
 //! decides the requests worth making.
+//!
+//! An option contract's bars are another endpoint (`v1beta1/options/bars?symbols=`), the same
+//! shape under `bars.{symbol}`, from February 2024, and as late as SIP's on the free plan.
 
 use super::wire::bars_statuses;
 use super::{Alpaca, BARS_URL};
 use crate::candles::market_plan;
-use crate::error::{ErrorKind, ProviderError};
+use crate::error::{ErrorKind, ProviderError, Statuses};
 use crate::ports::http::{Pace, Request};
 use crate::url::encode_component;
 use crate::venue::candles::{CandleRequest, CandleSource, Span};
 use degenview_market_core::calendar::parse_iso8601;
 use degenview_market_core::market::bucket;
 use degenview_market_core::market::feed::AlpacaFeed;
+use degenview_market_core::market::option;
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, Kline, TimeUnit, Timeframe, VenueSymbol};
 use serde_json::Value;
@@ -24,6 +28,12 @@ use std::collections::BTreeMap;
 const ADJUSTMENT: &str = "split";
 
 const DAY_MS: i64 = 86_400_000;
+const OPTION_BARS_URL: &str = "https://data.alpaca.markets/v1beta1/options/bars";
+/// 2024-02-01, where Alpaca's option data begins.
+const OPTIONS_EARLIEST_MS: i64 = 1_706_745_600_000;
+/// The shortest window an intraday request for a contract looks through: many go days between
+/// trades, so what are the newest bars may be weeks old.
+const OPTION_LOOKBACK_MS: i64 = 30 * DAY_MS;
 /// How far behind real time the free plan serves SIP data. A SIP request ending later than this
 /// is refused on that plan, one without an end is silently cut here. A minute of margin over
 /// Alpaca's 15.
@@ -80,12 +90,74 @@ fn close_ms(timeframe: Timeframe, open_ms: i64) -> i64 {
     next - 1
 }
 
+/// Which of Alpaca's bars a request is for.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Series {
+    Share(AlpacaFeed),
+    Contract,
+}
+
+impl Series {
+    fn of(symbol: &str, bar: Timeframe, session: SessionMode) -> Self {
+        if option::parse(symbol).is_some() {
+            Self::Contract
+        } else {
+            Self::Share(AlpacaFeed::for_bars(bar, session))
+        }
+    }
+
+    /// Whether the free plan serves these [`SIP_DELAY_MS`] late.
+    fn is_delayed(self) -> bool {
+        match self {
+            Self::Share(feed) => feed.is_delayed(),
+            Self::Contract => true,
+        }
+    }
+
+    fn statuses(self) -> Statuses {
+        match self {
+            Self::Share(feed) => bars_statuses(feed),
+            // As SIP's: a 403 is data the plan does not include, not the keys.
+            Self::Contract => bars_statuses(AlpacaFeed::Sip),
+        }
+    }
+
+    /// Where its data begins: an earlier start only costs Alpaca a refusal.
+    fn earliest_ms(self) -> i64 {
+        match self {
+            Self::Share(_) => EARLIEST_MS,
+            Self::Contract => OPTIONS_EARLIEST_MS,
+        }
+    }
+
+    /// The address of the newest bars from `start_ms`, without how many pages or where it ends.
+    fn url(self, symbol: &str, bar: Timeframe, start_ms: i64, limit: usize) -> String {
+        let start = degenview_market_core::calendar::iso8601(start_ms);
+        let (timeframe, limit) = (token(bar), limit.clamp(1, MAX_BARS));
+        match self {
+            Self::Share(feed) => format!(
+                "{BARS_URL}/{symbol}/bars?timeframe={timeframe}&start={start}&limit={limit}\
+                 &adjustment={ADJUSTMENT}&feed={}&sort=desc",
+                feed.query()
+            ),
+            Self::Contract => format!(
+                "{OPTION_BARS_URL}?symbols={symbol}&timeframe={timeframe}&start={start}\
+                 &limit={limit}&sort=desc"
+            ),
+        }
+    }
+}
+
 /// Where a request for the newest `requested` bars of `timeframe` starts looking: far enough
 /// back to hold them through the gaps between sessions, and never before Alpaca's data begins.
-fn lookback_start_ms(timeframe: Timeframe, requested: i64, now_ms: i64) -> i64 {
+fn lookback_start_ms(series: Series, timeframe: Timeframe, requested: i64, now_ms: i64) -> i64 {
     let span =
         (timeframe.nominal_ms() as f64 * requested.max(1) as f64 * gap_factor(timeframe)) as i64;
-    (now_ms - span.max(min_lookback_ms(timeframe))).max(EARLIEST_MS)
+    let shortest = match series {
+        Series::Contract if timeframe.is_intraday() => OPTION_LOOKBACK_MS,
+        _ => min_lookback_ms(timeframe),
+    };
+    (now_ms - span.max(shortest)).max(series.earliest_ms())
 }
 
 impl CandleSource for Alpaca {
@@ -103,7 +175,9 @@ impl CandleSource for Alpaca {
         let requested = plan.base_count(span.count()).min(MAX_BARS);
         match span {
             Span::Latest(_) => {
-                let since = lookback_start_ms(plan.base(), requested as i64, self.clock.now_ms());
+                let series = Series::of(symbol.as_str(), plan.base(), symbol.session());
+                let now = self.clock.now_ms();
+                let since = lookback_start_ms(series, plan.base(), requested as i64, now);
                 let bars = self.fetch_series(symbol, plan.base(), since, None, requested)?;
                 Ok(plan.shape_since(bars, requested, since, span.count()))
             }
@@ -113,7 +187,8 @@ impl CandleSource for Alpaca {
                 max,
             } => {
                 // Alpaca's data starts in the 2010s; an earlier start only costs it a refusal.
-                let start = start_ms.max(EARLIEST_MS);
+                let series = Series::of(symbol.as_str(), plan.base(), symbol.session());
+                let start = start_ms.max(series.earliest_ms());
                 let bars: Vec<Kline> = self
                     .fetch_series(symbol, plan.base(), start, Some(end_ms), requested)?
                     .into_iter()
@@ -128,7 +203,7 @@ impl CandleSource for Alpaca {
 /// 2000-01-01.
 const EARLIEST_MS: i64 = 946_684_800_000;
 
-/// The window a request on `feed` asks Alpaca for, as `(start, end)`; `None` when no request is
+/// The window a request for `series` asks Alpaca for, as `(start, end)`; `None` when no request is
 /// worth making: the caller's range is empty (`end` not after `start`), or a SIP `start` falls
 /// inside the free plan's delay.
 ///
@@ -142,7 +217,7 @@ const EARLIEST_MS: i64 = 946_684_800_000;
 /// `end` instead would hold a paid account 16 minutes behind, and differently from a request with
 /// no `end`. The caller drops the bars its range does not hold.
 fn bars_window(
-    feed: AlpacaFeed,
+    series: Series,
     start_ms: i64,
     end_ms: Option<i64>,
     now_ms: i64,
@@ -150,10 +225,10 @@ fn bars_window(
     if end_ms.is_some_and(|end| end <= start_ms) {
         return None;
     }
-    if feed.is_delayed() && start_ms > now_ms - SIP_DELAY_MS {
+    if series.is_delayed() && start_ms > now_ms - SIP_DELAY_MS {
         return None;
     }
-    let end = end_ms.filter(|&end| !(feed.is_delayed() && end > now_ms - SIP_DELAY_MS));
+    let end = end_ms.filter(|&end| !series.is_delayed() || end <= now_ms - SIP_DELAY_MS);
     Some((start_ms, end))
 }
 
@@ -168,19 +243,18 @@ impl Alpaca {
         end_ms: Option<i64>,
         limit: usize,
     ) -> Result<Vec<Kline>, ProviderError> {
-        let session = if bar.is_intraday() {
-            symbol.session()
-        } else {
-            SessionMode::Regular
-        };
-        let feed = AlpacaFeed::for_bars(bar, session);
         let name = symbol.as_str();
-        let mut bars = self.fetch_bars(name, bar, feed, start_ms, end_ms, limit)?;
-        if session == SessionMode::Hours24 {
+        let series = Series::of(name, bar, symbol.session());
+        let mut bars = self.fetch_bars(name, bar, series, start_ms, end_ms, limit)?;
+        // Only a share has a night, and a day is the same whatever hours the chart shows.
+        if matches!(series, Series::Share(_))
+            && bar.is_intraday()
+            && symbol.session() == SessionMode::Hours24
+        {
             // A plan without Blue Ocean's feed still has the exchanges' bars, night included.
             // Any other failure is the request's: a series with a hole must not be kept.
-            let night = match self.fetch_bars(name, bar, AlpacaFeed::Boats, start_ms, end_ms, limit)
-            {
+            let boats = Series::Share(AlpacaFeed::Boats);
+            let night = match self.fetch_bars(name, bar, boats, start_ms, end_ms, limit) {
                 Err(error) if error.kind == ErrorKind::NotInPlan => Vec::new(),
                 answer => answer?,
             };
@@ -191,39 +265,34 @@ impl Alpaca {
         // The newest page of a market with no bars at all is an error; an older page with none is
         // the start of its history.
         if bars.is_empty() && end_ms.is_none() {
-            return Err(ProviderError::new(
-                DataSource::Alpaca,
-                ErrorKind::NotOnFeed {
+            let kind = match series {
+                Series::Share(feed) => ErrorKind::NotOnFeed {
                     symbol: name.to_owned(),
                     feed: feed.query().to_uppercase(),
                 },
-            ));
+                // A contract nobody has traded in the window.
+                Series::Contract => ErrorKind::NoData,
+            };
+            return Err(ProviderError::new(DataSource::Alpaca, kind));
         }
         Ok(bars)
     }
 
-    /// The newest `limit` bars of `feed`, oldest first.
+    /// The newest `limit` bars of `series`, oldest first.
     fn fetch_bars(
         &self,
         symbol: &str,
         bar: Timeframe,
-        feed: AlpacaFeed,
+        series: Series,
         start_ms: i64,
         end_ms: Option<i64>,
         limit: usize,
     ) -> Result<Vec<Kline>, ProviderError> {
         let (key, secret) = self.keys()?;
-        let Some((start, end)) = bars_window(feed, start_ms, end_ms, self.clock.now_ms()) else {
+        let Some((start, end)) = bars_window(series, start_ms, end_ms, self.clock.now_ms()) else {
             return Ok(Vec::new());
         };
-        let mut url = format!(
-            "{BARS_URL}/{}/bars?timeframe={}&start={}&limit={}&adjustment={ADJUSTMENT}&feed={}&sort=desc",
-            symbol,
-            token(bar),
-            degenview_market_core::calendar::iso8601(start),
-            limit.clamp(1, MAX_BARS),
-            feed.query()
-        );
+        let mut url = series.url(symbol, bar, start, limit);
         if let Some(end) = end {
             // Alpaca's `end` includes the bar that opens on it and ours does not. Left in, that
             // bar would take one of the `limit` and the caller, which drops it, would get one
@@ -249,12 +318,12 @@ impl Alpaca {
                 DataSource::Alpaca,
                 &Request::get(&page_url)
                     .headers(&[("APCA-API-KEY-ID", &key), ("APCA-API-SECRET-KEY", &secret)])
-                    .statuses(bars_statuses(feed))
+                    .statuses(series.statuses())
                     .paced(Pace::Alpaca {
                         waits: next.is_some(),
                     }),
             )?;
-            let page = parse_bars(&body, bar)?;
+            let page = parse_bars(&body, series, symbol, bar)?;
             bars.extend(page.bars);
             next = page.next_page_token;
             if next.is_none() || bars.len() >= limit {
@@ -286,12 +355,22 @@ struct Page {
     next_page_token: Option<String>,
 }
 
-/// `{"bars": [{"t": ISO, "o", "h", "l", "c", "v", "vw"}], "next_page_token": text or null}`.
-fn parse_bars(body: &str, length: Timeframe) -> Result<Page, ProviderError> {
+/// `{"bars": [{"t": ISO, "o", "h", "l", "c", "v", "vw"}], "next_page_token": text or null}`; a
+/// contract's bars are under its symbol, as the endpoint answers several at once.
+fn parse_bars(
+    body: &str,
+    series: Series,
+    symbol: &str,
+    length: Timeframe,
+) -> Result<Page, ProviderError> {
     let value: Value = serde_json::from_str(body)
         .map_err(|error| ProviderError::malformed(DataSource::Alpaca, error))?;
-    let bars = value
-        .get("bars")
+    let held = value.get("bars");
+    let bars = match series {
+        Series::Share(_) => held,
+        Series::Contract => held.and_then(|bars| bars.get(symbol)),
+    };
+    let bars = bars
         .and_then(Value::as_array)
         .map(Vec::as_slice)
         .unwrap_or_default();
@@ -528,7 +607,7 @@ mod tests {
     fn a_bar_stamped_with_an_offset_opens_at_the_same_instant() {
         let open_time = |t: &str| {
             let body = format!(r#"{{"bars":[{{"t":"{t}","o":1,"h":2,"l":1,"c":2}}]}}"#);
-            parse_bars(&body, Timeframe::DAY_1).unwrap().bars[0].open_time
+            share_bars(&body, Timeframe::DAY_1).unwrap().bars[0].open_time
         };
         assert_eq!(
             open_time("2026-11-27T00:00:00-05:00"),
@@ -588,7 +667,7 @@ mod tests {
 
     #[test]
     fn an_hourly_bar_closes_a_millisecond_before_the_next_hour() {
-        let bars = parse_bars(&one_bar("2026-10-09T14:00:00Z"), Timeframe::HOUR_1)
+        let bars = share_bars(&one_bar("2026-10-09T14:00:00Z"), Timeframe::HOUR_1)
             .unwrap()
             .bars;
         assert_eq!(bars[0].close_time, bars[0].open_time + 3_600_000 - 1);
@@ -596,7 +675,7 @@ mod tests {
 
     #[test]
     fn a_daily_bar_keeps_alpacas_new_york_midnight_offset() {
-        let bars = parse_bars(&one_bar("2026-10-09T04:00:00Z"), Timeframe::DAY_1)
+        let bars = share_bars(&one_bar("2026-10-09T04:00:00Z"), Timeframe::DAY_1)
             .unwrap()
             .bars;
         assert_eq!(bars[0].open_time, day_ms(2026, 10, 9) + 4 * 3_600_000);
@@ -605,11 +684,11 @@ mod tests {
 
     #[test]
     fn a_monthly_bar_closes_before_the_next_month_opens() {
-        let bars = parse_bars(&one_bar("2026-11-01T04:00:00Z"), Timeframe::MONTH_1)
+        let bars = share_bars(&one_bar("2026-11-01T04:00:00Z"), Timeframe::MONTH_1)
             .unwrap()
             .bars;
         assert_eq!(bars[0].close_time, day_ms(2026, 12, 1) + 4 * 3_600_000 - 1);
-        let february = parse_bars(&one_bar("2024-02-01T05:00:00Z"), Timeframe::MONTH_1)
+        let february = share_bars(&one_bar("2024-02-01T05:00:00Z"), Timeframe::MONTH_1)
             .unwrap()
             .bars;
         assert_eq!(
@@ -617,7 +696,7 @@ mod tests {
             day_ms(2024, 3, 1) + 5 * 3_600_000 - 1,
             "a leap February has 29 days"
         );
-        let december = parse_bars(&one_bar("2026-12-01T05:00:00Z"), Timeframe::MONTH_1)
+        let december = share_bars(&one_bar("2026-12-01T05:00:00Z"), Timeframe::MONTH_1)
             .unwrap()
             .bars;
         assert_eq!(
@@ -628,7 +707,7 @@ mod tests {
 
     #[test]
     fn a_weekly_bar_spans_seven_days() {
-        let bars = parse_bars(&one_bar("2026-10-05T04:00:00Z"), Timeframe::WEEK_1)
+        let bars = share_bars(&one_bar("2026-10-05T04:00:00Z"), Timeframe::WEEK_1)
             .unwrap()
             .bars;
         assert_eq!(bars[0].close_time, bars[0].open_time + 7 * DAY_MS - 1);
@@ -684,7 +763,7 @@ mod tests {
                 )
             })
             .collect();
-        parse_bars(
+        share_bars(
             &format!(r#"{{"bars":[{}]}}"#, bars.join(",")),
             Timeframe::new(30, TimeUnit::Minute).unwrap(),
         )
@@ -737,7 +816,7 @@ mod tests {
                 )
             })
             .collect();
-        parse_bars(
+        share_bars(
             &format!(r#"{{"bars":[{}]}}"#, bars.join(",")),
             Timeframe::new(30, TimeUnit::Minute).unwrap(),
         )
@@ -774,7 +853,7 @@ mod tests {
             {"t":"2026-11-27T18:45:00Z","o":644.74,"h":645.16,"l":644.74,"c":645.16,"v":50}
         ]}"#;
         let quarter = Timeframe::new(15, TimeUnit::Minute).unwrap();
-        let bars = parse_bars(body, quarter).unwrap().bars;
+        let bars = share_bars(body, quarter).unwrap().bars;
         let close = day_ms(2026, 11, 27) + 18 * 3_600_000;
         for timeframe in ["15m", "45m", "1h", "4h"] {
             let timeframe = Timeframe::parse(timeframe).unwrap();
@@ -790,19 +869,16 @@ mod tests {
     #[test]
     fn the_newest_few_intraday_bars_look_back_over_a_long_weekend() {
         let now = day_ms(2026, 10, 12) + 12 * 3_600_000;
-        let start = lookback_start_ms(Timeframe::HOUR_1, 4, now);
+        let start = share_lookback(Timeframe::HOUR_1, 4, now);
         assert_eq!(now - start, 7 * DAY_MS);
-        let daily = lookback_start_ms(Timeframe::DAY_1, 4, now);
+        let daily = share_lookback(Timeframe::DAY_1, 4, now);
         assert_eq!(now - daily, 8 * DAY_MS);
     }
 
     #[test]
     fn a_deep_lookback_stops_where_alpacas_data_begins() {
         let now = day_ms(2026, 10, 12);
-        assert_eq!(
-            lookback_start_ms(Timeframe::MONTH_1, 6_012, now),
-            EARLIEST_MS
-        );
+        assert_eq!(share_lookback(Timeframe::MONTH_1, 6_012, now), EARLIEST_MS);
     }
 
     const MINUTE_MS: i64 = 60_000;
@@ -816,7 +892,7 @@ mod tests {
         let start = now() - DAY_MS;
         for end in [now(), now() - 5 * MINUTE_MS, now() - SIP_DELAY_MS + 1] {
             assert_eq!(
-                bars_window(AlpacaFeed::Sip, start, Some(end), now()),
+                bars_window(Series::Share(AlpacaFeed::Sip), start, Some(end), now()),
                 Some((start, None)),
                 "an end {} minutes back",
                 (now() - end) / MINUTE_MS
@@ -829,15 +905,15 @@ mod tests {
         let start = now() - 3 * DAY_MS;
         let older = now() - 20 * MINUTE_MS;
         assert_eq!(
-            bars_window(AlpacaFeed::Sip, start, Some(older), now()),
+            bars_window(Series::Share(AlpacaFeed::Sip), start, Some(older), now()),
             Some((start, Some(older)))
         );
         assert_eq!(
-            bars_window(AlpacaFeed::Sip, start, None, now()),
+            bars_window(Series::Share(AlpacaFeed::Sip), start, None, now()),
             Some((start, None))
         );
         assert_eq!(
-            bars_window(AlpacaFeed::Iex, start, Some(now()), now()),
+            bars_window(Series::Share(AlpacaFeed::Iex), start, Some(now()), now()),
             Some((start, Some(now())))
         );
     }
@@ -848,7 +924,7 @@ mod tests {
         for start in [now() - 5 * MINUTE_MS, now() - SIP_DELAY_MS + 1, now()] {
             for end in [None, Some(now())] {
                 assert_eq!(
-                    bars_window(AlpacaFeed::Sip, start, end, now()),
+                    bars_window(Series::Share(AlpacaFeed::Sip), start, end, now()),
                     None,
                     "a start {} minutes back",
                     (now() - start) / MINUTE_MS
@@ -861,12 +937,12 @@ mod tests {
     fn a_sip_start_just_outside_the_delay_is_sent_and_iex_is_never_held_back() {
         let start = now() - SIP_DELAY_MS;
         assert_eq!(
-            bars_window(AlpacaFeed::Sip, start, None, now()),
+            bars_window(Series::Share(AlpacaFeed::Sip), start, None, now()),
             Some((start, None))
         );
         let recent = now() - MINUTE_MS;
         assert_eq!(
-            bars_window(AlpacaFeed::Iex, recent, None, now()),
+            bars_window(Series::Share(AlpacaFeed::Iex), recent, None, now()),
             Some((recent, None))
         );
     }
@@ -875,22 +951,88 @@ mod tests {
     fn an_empty_range_asks_for_nothing() {
         let start = now() - DAY_MS;
         assert_eq!(
-            bars_window(AlpacaFeed::Sip, start, Some(start), now()),
-            None
-        );
-        assert_eq!(
-            bars_window(AlpacaFeed::Iex, start, Some(start - 1), now()),
+            bars_window(Series::Share(AlpacaFeed::Sip), start, Some(start), now()),
             None
         );
         assert_eq!(
             bars_window(
-                AlpacaFeed::Sip,
+                Series::Share(AlpacaFeed::Iex),
+                start,
+                Some(start - 1),
+                now()
+            ),
+            None
+        );
+        assert_eq!(
+            bars_window(
+                Series::Share(AlpacaFeed::Sip),
                 now() - 10 * MINUTE_MS,
                 Some(now() - 17 * MINUTE_MS),
                 now()
             ),
             None
         );
+    }
+
+    fn share_bars(body: &str, length: Timeframe) -> Result<Page, ProviderError> {
+        parse_bars(body, Series::Share(AlpacaFeed::Sip), "AAPL", length)
+    }
+
+    fn share_lookback(length: Timeframe, requested: i64, now_ms: i64) -> i64 {
+        let series = Series::Share(AlpacaFeed::for_bars(length, SessionMode::Regular));
+        lookback_start_ms(series, length, requested, now_ms)
+    }
+
+    #[test]
+    fn a_contracts_bars_are_asked_of_the_options_endpoint_and_read_under_its_symbol() {
+        let rig = Rig::new();
+        rig.http.on(
+            "/v1beta1/options/bars?",
+            r#"{"bars":{"AAPL261218C00200000":[
+                {"t":"2026-11-13T05:00:00Z","o":3,"h":4,"l":2.5,"c":3.5,"v":30},
+                {"t":"2026-11-12T05:00:00Z","o":2,"h":3,"l":1.5,"c":2.5,"v":20}
+            ]},"next_page_token":null}"#,
+        );
+        let contract = symbol("aapl261218c00200000");
+        let bars = venue(&rig)
+            .fetch_candles(&CandleRequest::latest(&contract, Timeframe::DAY_1, 2))
+            .expect("bars");
+        // No feed and no adjustment: the endpoint takes neither.
+        assert_eq!(
+            rig.http.urls(),
+            [
+                "https://data.alpaca.markets/v1beta1/options/bars?symbols=AAPL261218C00200000\
+              &timeframe=1Day&start=2026-11-12T12:00:00.000Z&limit=2&sort=desc"
+            ]
+        );
+        assert_eq!(headers_of(&rig.http.sent()[0]), KEY_HEADERS);
+        let closes: Vec<f64> = bars.iter().map(|bar| bar.close).collect();
+        assert_eq!(closes, [2.5, 3.5]);
+    }
+
+    #[test]
+    fn a_contract_that_has_not_traded_has_no_history_and_looks_a_month_back() {
+        let rig = Rig::new();
+        rig.http.on(
+            "/v1beta1/options/bars?",
+            r#"{"bars":{},"next_page_token":null}"#,
+        );
+        let contract = symbol("AAPL261218C00200000");
+        let none =
+            venue(&rig).fetch_candles(&CandleRequest::latest(&contract, Timeframe::MINUTE_1, 10));
+        assert_eq!(none.unwrap_err().kind, ErrorKind::NoData);
+        let url = rig.http.urls().remove(0);
+        assert!(url.contains("&start=2026-10-17T12:00:00.000Z"), "{url}");
+    }
+
+    #[test]
+    fn a_contracts_bars_are_held_to_the_free_plans_delay() {
+        let (start, recent) = (now() - 10 * DAY_MS, now() - 60_000);
+        assert_eq!(
+            bars_window(Series::Contract, start, Some(recent), now()),
+            Some((start, None))
+        );
+        assert_eq!(bars_window(Series::Contract, recent, None, now()), None);
     }
 
     /// Bars of Monday 16 Nov 2026 stamped at these UTC hours, newest first: `(hour, close, volume)`.

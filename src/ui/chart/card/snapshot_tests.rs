@@ -14,6 +14,7 @@ pub(super) fn input(harness: &Harness, include_trading: bool) -> SnapshotInput<'
         source: DataSource::Binance,
         candles: &harness.candles,
         scale_mode: PriceScaleMode::Regular,
+        scale_inverted: false,
         indicators: &harness.indicators,
         drawings: &harness.drawings,
         open_notes: &[],

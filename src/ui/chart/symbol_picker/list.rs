@@ -118,7 +118,7 @@ pub fn row(
     let label = format!(
         "{}, {}, {}",
         result.symbol,
-        result.source.display_name(),
+        result.source.name_beside(&result.full_symbol),
         hit_kind(result)
     );
     let response = crate::ui::accessibility::label(response, label);
@@ -139,12 +139,13 @@ pub fn row(
         Vec2::splat(ICON),
     );
     result_icon(ui, icon, result);
-    venue_block(ui, rect, columns, result.source, hit_kind(result));
+    let venue = result.source.name_beside(&result.full_symbol);
+    venue_block(ui, rect, columns, (result.source, venue), hit_kind(result));
 
-    // A prediction market's name is a sentence: it takes the description's column too, and its
-    // chance stands before the exchange.
+    // A prediction market's name is a sentence and a formula's is as long as its markets: each
+    // takes the description's column too, and a chance stands before the exchange.
     let text_left = rect.left() + columns.symbol + state.indent;
-    if result.source.is_prediction_market() {
+    if result.source.is_prediction_market() || result.source == DataSource::Formula {
         let mut right = rect.left() + columns.title_width() + columns.symbol;
         if let Some(chance) = result.price {
             right = chance_label(ui, rect, right, chance) - 16.0;
@@ -256,6 +257,16 @@ pub fn marks(ui: &mut Ui, rect: Rect, result: &SearchResult, state: RowState, ou
         pos2(rect.right() - END - MARK / 2.0, rect.center().y),
         Vec2::splat(MARK),
     );
+    // A stock of the Options tab leads on to its chain: nothing to add, compare or tick off.
+    if state.offer.primary == Primary::OpenChain {
+        icons::paint(
+            ui.painter(),
+            Rect::from_center_size(mark.center(), Vec2::splat(13.0)),
+            Icon::ChevronRight,
+            theme::text_secondary(),
+        );
+        return;
+    }
     // The compare button sits left of the plus, a target of its own over the row's.
     let compare_mark = mark.translate(vec2(-MARK - 2.0, 0.0));
     if state.highlighted && state.offers_overlay() {
@@ -311,8 +322,14 @@ pub fn marks(ui: &mut Ui, rect: Rect, result: &SearchResult, state: RowState, ou
 }
 
 /// The venue column of a row: the exchange's logo and name over what it lists.
-pub fn venue_block(ui: &Ui, rect: Rect, columns: &Columns, source: DataSource, kind: &str) {
-    venue_lines(ui, rect, columns, source.display_name(), kind);
+pub fn venue_block(
+    ui: &Ui,
+    rect: Rect,
+    columns: &Columns,
+    (source, name): (DataSource, &str),
+    kind: &str,
+) {
+    venue_lines(ui, rect, columns, name, kind);
     let logo = Rect::from_center_size(
         pos2(
             rect.left() + columns.venue + VENUE_LOGO / 2.0,
@@ -371,13 +388,16 @@ pub fn chance_label(ui: &Ui, rect: Rect, right: f32, chance: f64) -> f32 {
 
 /// The menu a right-click on a row opens: use the market here, compare it on the chart, or add it
 /// as a chart of its own, as the row's [`Offer`] has them.
-fn context_menu(
+pub fn context_menu(
     ui: &mut Ui,
     response: &Response,
     replacing: Option<&str>,
     state: RowState,
     out: &mut RowOutput,
 ) {
+    if state.offer.primary == Primary::OpenChain {
+        return;
+    }
     let replace = replacing
         .filter(|_| state.offer.primary == Primary::Replace)
         .map(|current| tr!("Replace {market}", market = current));
@@ -448,6 +468,6 @@ pub fn result_label(result: &SearchResult) -> String {
     tr!(
         "{symbol} on {venue}",
         symbol = result.symbol,
-        venue = result.source.display_name()
+        venue = result.source.name_beside(&result.full_symbol)
     )
 }

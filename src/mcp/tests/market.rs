@@ -109,6 +109,7 @@ pub(super) fn feed() -> QuoteAccess {
 
 fn hit(source: DataSource, display: &str, full: &str) -> SearchResult {
     SearchResult {
+        etf: false,
         symbol: display.into(),
         full_symbol: full.into(),
         source,
@@ -148,6 +149,7 @@ fn the_new_tools_are_listed_only_for_the_permissions_that_unlock_them() {
     assert_eq!(
         tool_names(&url, "m-tok"),
         [
+            "degenview_get_fundamentals",
             "degenview_get_market_candles",
             "degenview_get_quotes",
             "degenview_search_symbols"

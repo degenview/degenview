@@ -41,6 +41,7 @@ pub fn column_width(column: WatchlistColumn) -> f32 {
         WatchlistColumn::Change => 70.0,
         WatchlistColumn::ChangePercent => 74.0,
         WatchlistColumn::Volume => 60.0,
+        WatchlistColumn::ExtendedHours => 62.0,
         WatchlistColumn::Exchange => 82.0,
         WatchlistColumn::Status => 76.0,
     }

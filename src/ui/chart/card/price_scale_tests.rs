@@ -501,7 +501,7 @@ fn a_click_on_a_menu_row_with_a_tool_armed_picks_the_row_and_draws_nothing() {
     live.click(percent);
     assert_eq!(
         live.card.take_scale_request(),
-        Some(PriceScaleMode::Percent)
+        Some(ScalePick::Mode(PriceScaleMode::Percent))
     );
     assert!(
         !scale_menu::is_open(&live.screen.ctx, 1),
@@ -551,7 +551,7 @@ fn the_keys_belong_to_the_open_menu_and_reach_nothing_behind_it() {
     live.press(egui::Key::Enter);
     assert_eq!(
         live.card.take_scale_request(),
-        Some(PriceScaleMode::Percent)
+        Some(ScalePick::Mode(PriceScaleMode::Percent))
     );
     assert!(!scale_menu::is_open(&live.screen.ctx, 1));
     let (commands, _, enter_left, _) = live.spent();

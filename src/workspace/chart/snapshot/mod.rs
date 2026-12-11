@@ -255,6 +255,7 @@ impl ChartWorkspace {
                 .filter(|extended| replay_ms.is_none() && extended.holds_at(now_ms)),
             include_trading,
             scale_mode: chart.scale_mode,
+            scale_inverted: chart.scale_inverted,
             logo: None,
         }
     }
