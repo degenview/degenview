@@ -30,8 +30,6 @@ degenview-market-core = { path = "crates/market-core", version = "0.0.0" }
 degenview-market = { path = "crates/market", version = "0.0.0" }
 # The chart axes: which times and prices a chart labels and which labels are bold (docs/chart-canvas.md).
 degenview-chart-core = { path = "crates/chart-core", version = "0.0.0" }
-# Custom data sources: what a user's own series is and how it is read (docs/custom-data.md).
-degenview-data-core = { path = "crates/data-core", version = "0.0.0" }
 # The app's two update unpackers. Each ships on one platform and is tested on all of them, so it is
 # declared twice (target and dev dependency) and versioned here. A release build with an unused
 # dependency fails CI.
