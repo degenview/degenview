@@ -549,6 +549,27 @@ fn a_bracket_reports_its_exit_orders_and_an_unpriced_market_is_refused() {
 }
 
 #[test]
+fn a_market_with_no_tradable_price_takes_no_order_over_mcp() {
+    let harness = Harness::start(&[("t", "tok", TRADE)]);
+    let url = harness.url();
+    let account = funded(&harness);
+    for (source, symbol) in [
+        ("formula", "BINANCE:ETHUSDT/BINANCE:BTCUSDT"),
+        ("cryptocap", "TOTAL2"),
+    ] {
+        // A limit order needs no price to be accepted, so nothing later would refuse it.
+        let result = place(
+            &url,
+            "tok",
+            account,
+            json!({"source": source, "symbol": symbol, "order_type": "limit", "limit_price": 1.0}),
+        );
+        assert_eq!(error_code(&result), "INVALID_ARGUMENT", "{result}");
+    }
+    assert!(harness.paper().snapshot().orders.is_empty());
+}
+
+#[test]
 fn an_account_another_mac_runs_is_not_changed_over_mcp() {
     let harness = Harness::start(&[("t", "tok", TRADE), ("r", "r-tok", PAPER)]);
     let url = harness.url();

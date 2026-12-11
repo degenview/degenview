@@ -31,7 +31,7 @@ mod permissions_sheet;
 mod security;
 mod server;
 
-pub(in crate::ui) use controls::capsule;
+pub(in crate::ui) use controls::{capsule, capsule_width};
 
 /// Height of every button and text field on the page, so a field and the button beside it line up.
 const CONTROL_HEIGHT: f32 = 28.0;

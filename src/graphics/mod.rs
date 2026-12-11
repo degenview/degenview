@@ -11,6 +11,9 @@
 //!   no surface) moves on to the next rung at once; a try that never returns (a crash, a hang) is
 //!   seen by the next launch, which skips that rung for this build.
 //! - `presentation` decides when a start counts as working: frames that reached the screen.
+//! - A start can also succeed on a software renderer while the GPU sits behind another backend. A
+//!   rung with `gpu_elsewhere` refuses that (`Outcome::SoftwareOnly`) until the other one was tried.
+//!   Nothing that look finds, or does not find, is remembered; only its crash is.
 //!
 //! `WGPU_BACKEND` still wins and bypasses all of it (nothing is read or written), so a reporter can
 //! try each backend by hand. Deleting `graphics.json` starts the list over.
@@ -26,7 +29,7 @@ use std::sync::OnceLock;
 
 use eframe::egui;
 use eframe::egui_wgpu::{SurfaceConfig, WgpuConfiguration, WgpuSetup};
-use eframe::wgpu::Backends;
+use eframe::wgpu::{AdapterInfo, Backends, DeviceType};
 
 use crate::crash_report::note;
 use prefs::GraphicsPrefs;
@@ -43,6 +46,7 @@ pub struct Selection {
     note: String,
     /// The try's identity; none when `WGPU_BACKEND` chose, since nothing is remembered then.
     attempt: Option<Attempt>,
+    needs_gpu: bool,
 }
 
 impl Selection {
@@ -51,6 +55,7 @@ impl Selection {
             backends,
             note: format!("graphics backends: {backends:?} (WGPU_BACKEND)"),
             attempt: None,
+            needs_gpu: false,
         }
     }
 
@@ -58,6 +63,7 @@ impl Selection {
         Self {
             backends: choice.rung.backends,
             note: choice.note(),
+            needs_gpu: choice.needs_gpu,
             attempt: Some(choice.attempt),
         }
     }
@@ -78,6 +84,18 @@ impl Selection {
     pub fn note(&self) -> &str {
         &self.note
     }
+
+    /// Whether this try must be given up if the adapter wgpu picked is software. wgpu ranks software
+    /// adapters last, so picking one means these backends have no GPU.
+    pub fn needs_gpu(&self) -> bool {
+        self.needs_gpu
+    }
+}
+
+/// An adapter that draws on the CPU. Windows' own is also recognised by name, because OpenGL on top
+/// of it does not say it is software.
+pub fn is_software(adapter: &AdapterInfo) -> bool {
+    adapter.device_type == DeviceType::Cpu || adapter.name.contains("Microsoft Basic Render Driver")
 }
 
 /// How one try at starting the renderer and the app ended.
@@ -86,6 +104,9 @@ pub enum Outcome<T, E> {
     Started(T),
     /// It failed before the renderer was ready (no adapter, no surface): the next backend may work.
     NoRenderer(E),
+    /// The renderer is software and the try needed a GPU (`Selection::needs_gpu`): given up before
+    /// the app was built.
+    SoftwareOnly(E),
     /// It failed with the renderer ready: another backend would not help.
     Failed(E),
 }
@@ -118,12 +139,29 @@ impl Source {
         }
     }
 
-    /// The try's rung did not start. Whether another rung is left to try.
-    fn fail(&self, selection: &Selection, tries: usize) -> bool {
+    /// The try's rung came up without a GPU. Whether there is somewhere else to look.
+    fn pass_over(&self, selection: &Selection) -> bool {
         match (self, &selection.attempt) {
             (Self::Remembered(session), Some(attempt)) => {
+                session.pass_over(attempt);
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// The try's rung did not start. Whether another rung is left to try. A search for a GPU that
+    /// finds no adapter is not counted or remembered: the next launch looks again.
+    fn fail(&self, selection: &Selection, failures: &mut usize) -> bool {
+        match (self, &selection.attempt) {
+            (Self::Remembered(session), Some(attempt)) => {
+                if session.is_search(attempt) {
+                    session.pass_over(attempt);
+                    return true;
+                }
                 session.fail(attempt);
-                tries < session.rungs()
+                *failures += 1;
+                *failures < session.rungs()
             }
             _ => false,
         }
@@ -141,8 +179,9 @@ impl Source {
 static SOURCE: OnceLock<Source> = OnceLock::new();
 
 /// Runs `run` with the backends for this start, and again with the next rung while it fails before
-/// the renderer is ready. `prefs` sets the surface for every try, and a non-automatic backend
-/// choice is tried first (unless `WGPU_BACKEND` is set, which still wins). It heals like any rung:
+/// the renderer is ready or finds no GPU where one is still being looked for. `prefs` sets the
+/// surface for every try, and a non-automatic backend choice is tried first (unless `WGPU_BACKEND`
+/// is set, which still wins). It heals like any rung:
 /// one that did not start on this build is skipped, so a choice the GPU cannot honour never keeps
 /// the app from opening.
 pub fn start<T, E>(
@@ -177,13 +216,17 @@ pub fn observe_frame(ctx: &egui::Context) {
 }
 
 fn drive<T, E>(source: &Source, mut run: impl FnMut(&Selection) -> Outcome<T, E>) -> Result<T, E> {
-    let mut tries = 0;
+    let mut failures = 0;
     loop {
         let selection = source.select();
-        tries += 1;
         match run(&selection) {
             Outcome::NoRenderer(error) => {
-                if !source.fail(&selection, tries) {
+                if !source.fail(&selection, &mut failures) {
+                    return Err(error);
+                }
+            }
+            Outcome::SoftwareOnly(error) => {
+                if !source.pass_over(&selection) {
                     return Err(error);
                 }
             }
@@ -209,10 +252,12 @@ mod tests {
         Rung {
             name: "first",
             backends: Backends::DX12,
+            gpu_elsewhere: None,
         },
         Rung {
             name: "second",
             backends: Backends::GL,
+            gpu_elsewhere: None,
         },
     ];
 
@@ -310,6 +355,175 @@ mod tests {
         );
         assert_eq!(result, Err("no adapter"));
         assert_eq!(seen, [Backends::VULKAN]);
+    }
+
+    /// The Windows ladder's shape: the first two search each other for a GPU, the last is the
+    /// resort for a machine where nothing else starts.
+    const WINDOWS: &[Rung] = &[
+        Rung {
+            name: "dx12",
+            backends: Backends::DX12,
+            gpu_elsewhere: Some("gl"),
+        },
+        Rung {
+            name: "gl",
+            backends: Backends::GL,
+            gpu_elsewhere: Some("dx12"),
+        },
+        Rung {
+            name: "vulkan",
+            backends: Backends::VULKAN,
+            gpu_elsewhere: None,
+        },
+    ];
+
+    /// One launch on a machine where `gpus` have a GPU, `software` come up without one and the rest
+    /// do not start. Returns the rungs tried and, on success, the one the app runs on.
+    fn launch(
+        dir: &std::path::Path,
+        name: &str,
+        gpus: Backends,
+        software: Backends,
+    ) -> (Vec<Backends>, Option<Backends>) {
+        let source = Source::Remembered(Box::new(Session::open(
+            Some(dir.to_owned()),
+            WINDOWS,
+            "build",
+            name.to_owned(),
+        )));
+        let mut seen = Vec::new();
+        let result = drive(&source, |selection| {
+            let backends = selection.backends;
+            seen.push(backends);
+            if gpus.contains(backends) {
+                Outcome::Started(backends)
+            } else if !software.contains(backends) {
+                Outcome::NoRenderer(())
+            } else if selection.needs_gpu() {
+                Outcome::SoftwareOnly(())
+            } else {
+                Outcome::Started(backends)
+            }
+        });
+        (seen, result.ok())
+    }
+
+    #[test]
+    fn a_software_renderer_gives_way_to_a_gpu_on_the_other_backend_every_launch() {
+        let dir = scratch("gpu-on-gl");
+        for name in ["one", "two"] {
+            let (seen, ran) = launch(&dir, name, Backends::GL, Backends::DX12);
+            assert_eq!(seen, [Backends::DX12, Backends::GL]);
+            assert_eq!(ran, Some(Backends::GL));
+            let remembered = persist::load(&dir);
+            assert!(remembered.failed.is_empty(), "software is not a failure");
+            assert_eq!(remembered.attempting, None);
+        }
+        // A driver that brings DirectX 12 back is used at once.
+        let (seen, _) = launch(&dir, "three", Backends::DX12, Backends::empty());
+        assert_eq!(seen, [Backends::DX12]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn without_a_gpu_anywhere_the_software_renderer_is_used_and_vulkan_left_alone() {
+        let dir = scratch("no-gpu");
+        let (seen, ran) = launch(&dir, "one", Backends::empty(), Backends::DX12);
+        assert_eq!(seen, [Backends::DX12, Backends::GL, Backends::DX12]);
+        assert_eq!(ran, Some(Backends::DX12));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_gpu_that_appears_after_a_search_found_none_is_used() {
+        let dir = scratch("gpu-appears");
+        let (seen, ran) = launch(&dir, "one", Backends::empty(), Backends::DX12);
+        assert_eq!(seen, [Backends::DX12, Backends::GL, Backends::DX12]);
+        assert_eq!(ran, Some(Backends::DX12));
+        assert!(
+            persist::load(&dir).failed.is_empty(),
+            "a search that finds nothing is not remembered"
+        );
+        // A driver was installed, or the remote session ended.
+        let (seen, ran) = launch(&dir, "two", Backends::GL, Backends::DX12);
+        assert_eq!(seen, [Backends::DX12, Backends::GL]);
+        assert_eq!(ran, Some(Backends::GL));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_search_that_crashes_is_remembered_and_not_repeated() {
+        let dir = scratch("search-crashes");
+        let open = |name: &str| Session::open(Some(dir.clone()), WINDOWS, "build", name.to_owned());
+        let first = open("one");
+        let software = first.select();
+        first.pass_over(&software.attempt);
+        // The process dies in the GL driver: no answer.
+        assert_eq!(first.select().rung.name, "gl");
+        let next = open("two").select();
+        assert_eq!((next.rung.name, next.needs_gpu), ("dx12", false));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn software_on_both_backends_goes_back_to_the_first() {
+        let dir = scratch("software-twice");
+        let both = Backends::DX12.union(Backends::GL);
+        let (seen, ran) = launch(&dir, "one", Backends::empty(), both);
+        assert_eq!(seen, [Backends::DX12, Backends::GL, Backends::DX12]);
+        assert_eq!(ran, Some(Backends::DX12));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_software_renderer_that_then_fails_still_leaves_the_last_resort() {
+        let dir = scratch("flaky-software");
+        let source = Source::Remembered(Box::new(Session::open(
+            Some(dir.clone()),
+            WINDOWS,
+            "build",
+            "one".to_owned(),
+        )));
+        let (result, seen) = driven(
+            &source,
+            vec![
+                Outcome::SoftwareOnly("software"),
+                Outcome::NoRenderer("no gl"),
+                Outcome::NoRenderer("dx12 gone"),
+                Outcome::NoRenderer("still no gl"),
+                Outcome::Started("ran"),
+            ],
+        );
+        assert_eq!(result, Ok("ran"));
+        assert_eq!(
+            seen,
+            [
+                Backends::DX12,
+                Backends::GL,
+                Backends::DX12,
+                Backends::GL,
+                Backends::VULKAN
+            ]
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn software_adapters_are_told_by_type_or_by_windows_name() {
+        let info = |name: &str, device_type| {
+            let mut info = AdapterInfo::new(device_type, eframe::wgpu::Backend::Gl);
+            info.name = name.to_owned();
+            info
+        };
+        assert!(is_software(&info("llvmpipe", DeviceType::Cpu)));
+        assert!(is_software(&info(
+            "D3D12 (Microsoft Basic Render Driver)",
+            DeviceType::Other
+        )));
+        assert!(!is_software(&info(
+            "Intel(R) HD Graphics 4600",
+            DeviceType::IntegratedGpu
+        )));
     }
 
     #[test]

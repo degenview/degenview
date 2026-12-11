@@ -298,12 +298,22 @@ msgid "A copy kept in the drawing: later changes to the chart do not move it."
 msgstr "ड्रॉइंग में रखी गई एक कॉपी: चार्ट में बाद के बदलावों से यह नहीं बदलती।"
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid ""
+"A day is a UTC date: this exchange trades from 09:00 to 17:30 in Central "
+"European time."
+msgstr "एक दिन एक UTC तारीख है: यह एक्सचेंज मध्य यूरोपीय समय में 09:00 से 17:30 तक कारोबार करता है।"
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid "A day is a UTC date: this market trades round the clock."
 msgstr "एक दिन यानी एक UTC तारीख: इस मार्केट में चौबीसों घंटे ट्रेडिंग होती है।"
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "A day is the regular session in New York."
 msgstr "एक दिन यानी न्यूयॉर्क का नियमित सेशन।"
+
+#: src/ui/chart/session_stats_view/result.rs
+msgid "A day is the regular session in Toronto."
+msgstr "एक दिन यानी टोरंटो का नियमित सेशन।"
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "A day is the trading day, from 17:00 to 17:00 in New York."
@@ -345,7 +355,7 @@ msgstr "यह फ़ॉर्मूला है, कोई एक मार्
 msgid "A fractal is a bar whose high (or low) is the highest (lowest) of the bars either side of it. Each is confirmed after those bars close, and the mark is placed back on the bar. Fractals are often used as support, resistance and stop levels."
 msgstr "फ़्रैक्टल वह कैंडल है जिसका हाई (या लो) दोनों ओर की कैंडल में सबसे ऊँचा (सबसे नीचा) हो। उन कैंडल के बंद होने पर इसकी पुष्टि होती है, और निशान पीछे उसी कैंडल पर लगाया जाता है। फ़्रैक्टल अक्सर सपोर्ट, रेज़िस्टेंस और स्टॉप लेवल के रूप में इस्तेमाल होते हैं।"
 
-#: src/ui/alert/editor.rs
+#: src/model/alert/draft/mod.rs
 msgid "A fresh current price is required for percentage alerts."
 msgstr "प्रतिशत अलर्ट के लिए ताज़ा मौजूदा कीमत ज़रूरी है।"
 
@@ -2219,6 +2229,10 @@ msgstr "Bitcoin की कीमत"
 msgid "Bitvavo markets are written BASE-QUOTE, like BTC-EUR"
 msgstr "Bitvavo के मार्केट BASE-QUOTE रूप में लिखे जाते हैं, जैसे BTC-EUR"
 
+#: src/model/watchlist/text.rs
+msgid "KuCoin markets are written BASE-QUOTE, like BTC-USDT"
+msgstr "KuCoin के मार्केट BASE-QUOTE रूप में लिखे जाते हैं, जैसे BTC-USDT"
+
 #: src/model/tab/link/mod.rs src/model/watchlist/mod.rs
 msgid "Blue"
 msgstr "नीला"
@@ -2610,6 +2624,10 @@ msgstr "ऋणात्मक नहीं हो सकता।"
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Can't trade this market here"
 msgstr "यह मार्केट यहाँ ट्रेड नहीं हो सकता"
+
+#: src/model/portfolio/mod.rs
+msgid "Canadian Dollar"
+msgstr "कनाडाई डॉलर"
 
 #: src/pine_studio/profiler/ui.rs src/pine_studio/sheets.rs
 #: src/ui/alert/editor.rs src/ui/alert/pine_editor.rs src/ui/broker/panel.rs
@@ -3685,6 +3703,11 @@ msgid "Community scripts"
 msgstr "कम्युनिटी स्क्रिप्ट"
 
 #: src/model/editor_theme/typography.rs src/ui/drawing/layer/menu.rs
+msgid "Compact"
+msgstr "कॉम्पैक्ट"
+
+#: src/ui/pine/settings_popover.rs
+msgctxt "script inputs"
 msgid "Compact"
 msgstr "कॉम्पैक्ट"
 
@@ -5683,6 +5706,14 @@ msgstr "EMA"
 msgid "EMA period"
 msgstr "EMA अवधि"
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "ETF"
+msgstr "ETF"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "ETFs"
+msgstr "ETF"
+
 #: src/ui/fundamentals/labels.rs
 msgid "EV to EBITDA"
 msgstr "EV/EBITDA"
@@ -6430,6 +6461,10 @@ msgstr "पॉइंट ऑफ़ कंट्रोल आगे बढ़ा�
 #: src/ui/drawing/properties/style.rs
 msgid "Extend right"
 msgstr "दाईं ओर बढ़ाएँ"
+
+#: src/model/watchlist/mod.rs
+msgid "Extended hours"
+msgstr "विस्तारित घंटे"
 
 #: src/model/drawings/tool.rs
 msgid "Extended line"
@@ -12249,6 +12284,10 @@ msgstr "पॉइंट 3"
 msgid "Point of control"
 msgstr "पॉइंट ऑफ़ कंट्रोल"
 
+#: src/ui/drawing/properties/forecast_pages.rs
+msgid "Point of control line style"
+msgstr "पॉइंट ऑफ़ कंट्रोल लाइन का स्टाइल"
+
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Point on the 1x1 angle"
 msgstr "1x1 कोण पर पॉइंट"
@@ -12514,6 +12553,62 @@ msgstr "कीमत अलर्ट डिलीवरी"
 #: src/ui/chart/settings/appearance.rs
 msgid "Price axis"
 msgstr "कीमत अक्ष"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Day of week on labels"
+msgstr "लेबल पर सप्ताह का दिन"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Writes the day of the week before the date."
+msgstr "तिथि से पहले सप्ताह का दिन लिखता है।"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "The order and the separators of a date."
+msgstr "तिथि का क्रम और विभाजक।"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Time axis"
+msgstr "समय अक्ष"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Date format"
+msgstr "तिथि प्रारूप"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "How every chart writes dates and times, on the crosshair, the time tags and the time axis."
+msgstr "सभी चार्ट क्रॉसहेयर, समय टैग और समय अक्ष पर तिथि और समय कैसे लिखते हैं।"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "The same date and time, written the way the charts will show them."
+msgstr "वही तिथि और समय, जैसे चार्ट उन्हें दिखाएँगे।"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Time format"
+msgstr "समय प्रारूप"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Hours from 00 to 23."
+msgstr "घंटे 00 से 23 तक।"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Hours from 1 to 12, with AM or PM."
+msgstr "घंटे 1 से 12 तक, पूर्वाह्न या अपराह्न के साथ।"
+
+#: src/model/chart/time_format.rs
+msgid "24-hour"
+msgstr "24 घंटे"
+
+#: src/model/chart/time_format.rs
+msgid "12-hour"
+msgstr "12 घंटे"
+
+#: src/model/chart/time_format.rs
+msgid "{clock} AM"
+msgstr "पूर्वाह्न {clock}"
+
+#: src/model/chart/time_format.rs
+msgid "{clock} PM"
+msgstr "अपराह्न {clock}"
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Price change"
@@ -14005,10 +14100,6 @@ msgstr "रिस्क/रिवॉर्ड अनुपात: {ratio}"
 msgid "Rotated rectangle"
 msgstr "घुमाया हुआ आयत"
 
-#: src/ui/settings/network/tests.rs src/ui/settings/window.rs
-msgid "Route DegenView's connections through a proxy, such as the one your VPN or network sets."
-msgstr "DegenView के कनेक्शन किसी प्रॉक्सी से भेजें, जैसे आपके VPN या नेटवर्क की प्रॉक्सी।"
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Row size"
 msgstr "पंक्ति साइज़"
@@ -15314,6 +15405,123 @@ msgstr "आइटम छोड़ें"
 #: src/ui/settings/network/mod.rs
 msgid "Skip the proxy"
 msgstr "प्रॉक्सी के बिना"
+
+#: src/ui/settings/network/mod.rs
+msgid ""
+"\"{host}\" is not a host name or address. Leave out http:// and the path."
+msgstr "\"{host}\" कोई होस्ट नाम या पता नहीं है। http:// और पाथ न लिखें।"
+
+#: src/ui/settings/network/mod.rs
+msgid ""
+"Address ranges such as {range} are not supported; list the hosts or a prefix "
+"like 10.1.*"
+msgstr "{range} जैसी पता-रेंज समर्थित नहीं हैं; होस्ट लिखें या 10.1.* जैसा प्रीफ़िक्स दें"
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter the proxy's host name or address."
+msgstr "प्रॉक्सी का होस्ट नाम या पता दर्ज करें।"
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter the proxy's port."
+msgstr "प्रॉक्सी का पोर्ट दर्ज करें।"
+
+#: src/ui/settings/network/mod.rs
+msgid "This proxy server cannot be used, so connections go directly."
+msgstr "यह प्रॉक्सी सर्वर इस्तेमाल नहीं किया जा सकता, इसलिए कनेक्शन सीधे होते हैं।"
+
+#: src/ui/settings/network/dns.rs
+msgid "Checking the server…"
+msgstr "सर्वर जाँचा जा रहा है…"
+
+#: src/ui/settings/network/dns.rs
+msgid "Live trading requests still use your system's DNS."
+msgstr "लाइव ट्रेडिंग के अनुरोध अब भी आपके सिस्टम का DNS इस्तेमाल करते हैं।"
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"Looks up host names through an encrypted DNS server instead of your system's."
+msgstr "होस्ट नाम आपके सिस्टम के DNS सर्वर के बजाय एन्क्रिप्टेड DNS सर्वर से खोजे जाते हैं।"
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"Looks up host names through an encrypted DNS server. While a proxy is in use, "
+"the proxy looks them up instead."
+msgstr "होस्ट नाम एन्क्रिप्टेड DNS सर्वर से खोजे जाते हैं। प्रॉक्सी इस्तेमाल होने पर यह काम प्रॉक्सी करता है।"
+
+#: src/ui/settings/network/dns.rs
+msgid "Names your system looks up"
+msgstr "वे नाम जिन्हें आपका सिस्टम खोजता है"
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"Separated by commas. Local names such as nas.lan, names in your hosts file and"
+" hosts that skip the proxy are already looked up by your system."
+msgstr "कॉमा से अलग करें। nas.lan जैसे लोकल नाम, आपकी hosts फ़ाइल के नाम और प्रॉक्सी को छोड़ने वाले होस्ट पहले से आपका सिस्टम खोजता है।"
+
+#: src/ui/settings/network/dns.rs
+msgid "Test again"
+msgstr "फिर से जाँचें"
+
+#: src/ui/settings/network/dns.rs
+msgid "The server answered in {milliseconds} ms."
+msgstr "सर्वर ने {milliseconds} ms में जवाब दिया।"
+
+#: src/ui/settings/network/dns.rs
+msgid "This server answered with HTTP status {status}. Check its URL."
+msgstr "इस सर्वर ने HTTP स्थिति {status} के साथ जवाब दिया। इसका URL जाँचें।"
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"This server cannot be reached. Until it can, DegenView cannot look up names."
+msgstr "इस सर्वर तक पहुँचा नहीं जा सकता। तब तक DegenView नाम नहीं खोज सकता।"
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"This server did not answer in time. Until it does, DegenView cannot look up "
+"names."
+msgstr "इस सर्वर ने समय पर जवाब नहीं दिया। जब तक यह जवाब नहीं देता, DegenView नाम नहीं खोज सकता।"
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"This server needs HTTP/2, which DegenView does not speak. Choose another one."
+msgstr "इस सर्वर को HTTP/2 चाहिए, जो DegenView में समर्थित नहीं है। कोई दूसरा सर्वर चुनें।"
+
+#: src/ui/settings/network/dns.rs
+msgid "This server's answer cannot be used. Check its URL."
+msgstr "इस सर्वर का जवाब इस्तेमाल नहीं किया जा सकता। इसका URL जाँचें।"
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"With an address in place of a name, such as https://192.0.2.1/dns-query, your "
+"system is not asked for the server either."
+msgstr "नाम की जगह पता देने पर, जैसे https://192.0.2.1/dns-query, सर्वर के लिए भी आपके सिस्टम से नहीं पूछा जाता।"
+
+#: src/ui/settings/network/tests.rs
+#: src/ui/settings/window.rs
+msgid ""
+"Configure the proxy and DNS resolver DegenView uses for network connections."
+msgstr "नेटवर्क कनेक्शन के लिए DegenView जो प्रॉक्सी और DNS रिज़ॉल्वर इस्तेमाल करता है, उन्हें सेट करें।"
+
+#: src/ui/settings/network/dns.rs
+msgid "DNS over HTTPS"
+msgstr "HTTPS पर DNS"
+
+#: src/ui/settings/network/dns.rs
+msgid "DNS server URL"
+msgstr "DNS सर्वर URL"
+
+#: src/ui/settings/network/dns.rs
+msgid "Enter a DNS server URL."
+msgstr "DNS सर्वर का URL दर्ज करें।"
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"The DNS server URL must use HTTPS and have no credentials or query string."
+msgstr "DNS सर्वर URL में HTTPS होना चाहिए और क्रेडेंशियल या क्वेरी स्ट्रिंग नहीं होनी चाहिए।"
+
+#: src/ui/settings/network/dns.rs
+msgid "Use DNS over HTTPS"
+msgstr "HTTPS पर DNS इस्तेमाल करें"
 
 #: src/ui/kit/matching.rs src/ui/setup/finish_page.rs
 #: src/ui/watchlist/sidebar/modals.rs
@@ -18283,6 +18491,10 @@ msgstr "US इंडेक्स"
 msgid "US regular hours"
 msgstr "US के नियमित घंटे"
 
+#: src/model/session_stats/mod.rs
+msgid "Toronto regular hours"
+msgstr "टोरंटो के नियमित घंटे"
+
 #: src/ui/setup/words.rs
 msgid "US stock data comes from Alpaca, which asks every app for an API key. A free account is enough. Without one, stock charts use Yahoo Finance."
 msgstr "अमेरिकी स्टॉक डेटा Alpaca से आता है, जो हर ऐप से API कुंजी माँगता है। मुफ़्त खाता काफ़ी है। कुंजी न हो तो स्टॉक चार्ट Yahoo Finance से चलते हैं।"
@@ -18294,6 +18506,10 @@ msgstr "US स्टॉक सिंबल या कंपनी का ना�
 #: src/ui/setup/words.rs
 msgid "US stocks and ETFs"
 msgstr "अमेरिकी स्टॉक और ETF"
+
+#: src/model/session_stats/mod.rs
+msgid "Exchange days"
+msgstr "एक्सचेंज के दिन"
 
 #: src/model/session_stats/mod.rs
 msgid "UTC days"
@@ -18704,6 +18920,10 @@ msgstr "वैल्यू रेंज"
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Value area high and low"
 msgstr "वैल्यू एरिया हाई और लो"
+
+#: src/ui/drawing/properties/forecast_pages.rs
+msgid "Value area line style"
+msgstr "वैल्यू एरिया लाइनों का स्टाइल"
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Value area lines"
@@ -22732,11 +22952,6 @@ msgid "Vol"
 msgstr "वॉल्यूम"
 
 #: src/ui/chart/card/crosshair.rs
-msgctxt "readout label"
-msgid "to"
-msgstr "अंत"
-
-#: src/ui/chart/card/crosshair.rs
 msgctxt "readout label: close"
 msgid "C"
 msgstr "C"
@@ -22889,6 +23104,11 @@ msgctxt "warning row"
 msgid "Note"
 msgstr "ध्यान दें"
 
+#: src/model/watchlist/mod.rs
+msgctxt "watchlist column, extended hours"
+msgid "Ext"
+msgstr "विस्ता."
+
 #: src/ui/watchlist/sidebar/header.rs src/ui/watchlist/sidebar/menus.rs
 msgctxt "watchlist columns"
 msgid "Columns"
@@ -22977,6 +23197,84 @@ msgstr "आपकी सहेजी हुई Pine लाइब्रेरी�
 msgid "Your strategy"
 msgstr "आपकी स्ट्रैटेजी"
 
+msgid "Back to stocks"
+msgstr "स्टॉक्स पर वापस"
+
+msgid "Bid / ask"
+msgstr "बिड / आस्क"
+
+msgid "Calls"
+msgstr "कॉल"
+
+msgid "Expires"
+msgstr "समाप्ति"
+
+msgid "Expiry date"
+msgstr "समाप्ति तिथि"
+
+msgid "Filter strikes of {symbol}"
+msgstr "{symbol} के स्ट्राइक फ़िल्टर करें"
+
+msgid "Implied volatility"
+msgstr "इम्प्लाइड वोलैटिलिटी"
+
+msgid "No contract expires on this date."
+msgstr "इस तिथि को कोई कॉन्ट्रैक्ट समाप्त नहीं होता।"
+
+msgid "No options for {symbol}"
+msgstr "{symbol} के लिए कोई ऑप्शन नहीं"
+
+msgid "No strike starts with “{query}”."
+msgstr "कोई स्ट्राइक “{query}” से शुरू नहीं होता।"
+
+msgid "Puts"
+msgstr "पुट"
+
+msgid "Search a US stock or ETF for its options"
+msgstr "ऑप्शन के लिए कोई अमेरिकी स्टॉक या ETF खोजें"
+
+msgid "Show options"
+msgstr "ऑप्शन दिखाएँ"
+
+msgid "Yahoo Finance lists no options on it."
+msgstr "Yahoo Finance पर इसके कोई ऑप्शन नहीं हैं।"
+
+msgctxt "market kind"
+msgid "Option"
+msgstr "ऑप्शन"
+
+msgctxt "option chain column"
+msgid "Ask"
+msgstr "आस्क"
+
+msgctxt "option chain column"
+msgid "Bid"
+msgstr "बिड"
+
+msgctxt "option chain column"
+msgid "IV"
+msgstr "IV"
+
+msgctxt "option chain column"
+msgid "Last"
+msgstr "अंतिम"
+
+msgctxt "option chain column"
+msgid "Open int."
+msgstr "ओपन इंट."
+
+msgctxt "option chain column"
+msgid "Strike"
+msgstr "स्ट्राइक"
+
+msgctxt "option chain column"
+msgid "Volume"
+msgstr "वॉल्यूम"
+
+msgctxt "symbol picker tab"
+msgid "Options"
+msgstr "ऑप्शन"
+
 msgid "The night is Blue Ocean's, one overnight venue."
 msgstr "रात का डेटा Blue Ocean का है, जो रात का एक ट्रेडिंग वेन्यू है।"
 
@@ -22991,3 +23289,138 @@ msgstr "इन घंटों के साथ नहीं"
 
 msgid "Other session on chart"
 msgstr "चार्ट पर दूसरा सत्र"
+
+#: src/model/watchlist/text.rs
+msgid "Crypto market caps are written TOTAL, TOTAL2, TOTAL3, BTC.D, ETH.D or USDT.D"
+msgstr "क्रिप्टो मार्केट कैप इस तरह लिखे जाते हैं: TOTAL, TOTAL2, TOTAL3, BTC.D, ETH.D या USDT.D"
+
+#: src/trading/paper/backend.rs
+msgid "Crypto market caps have no tradable price, so paper trading skips them."
+msgstr "क्रिप्टो मार्केट कैप की कोई ट्रेड करने योग्य कीमत नहीं होती, इसलिए पेपर ट्रेडिंग उन्हें छोड़ देती है।"
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Crypto market cap"
+msgstr "क्रिप्टो मार्केट कैप"
+
+#: src/model/labels.rs
+msgid "CoinMarketCap website data (unofficial)"
+msgstr "CoinMarketCap वेबसाइट का डेटा (अनौपचारिक)"
+
+#: src/ui/tradingview/choose/symbols.rs
+msgid "Not the same figure"
+msgstr "वही आँकड़ा नहीं"
+
+#: src/ui/tradingview/choose/symbols.rs
+msgid "Crypto market caps count the same 125 coins as TradingView, from CoinMarketCap’s data. Recent values agree closely and older ones can differ by a few percent, so levels, and drawings placed on them, can land a little differently."
+msgstr "क्रिप्टो मार्केट कैप TradingView के समान 125 कॉइन गिनते हैं, डेटा CoinMarketCap से आता है। हाल के मान काफ़ी करीब हैं और पुराने मान कुछ प्रतिशत अलग हो सकते हैं, इसलिए स्तर और उन पर बनी ड्रॉइंग थोड़ी अलग जगह पर आ सकती हैं।"
+
+msgid "500 bars"
+msgstr "500 बार"
+
+msgid "5,000 bars"
+msgstr "5,000 बार"
+
+msgid "20,000 bars"
+msgstr "20,000 बार"
+
+msgid "99,000 bars"
+msgstr "99,000 बार"
+
+msgid "How much history the script runs over"
+msgstr "स्क्रिप्ट कितने इतिहास पर चलती है"
+
+msgid "loading older bars…"
+msgstr "पुराने बार लोड हो रहे हैं…"
+
+msgid "Rising volume"
+msgstr "बढ़ता वॉल्यूम"
+
+msgid "Falling volume"
+msgstr "घटता वॉल्यूम"
+
+msgid "Invert scale"
+msgstr "स्केल उलटें"
+
+msgid "Prices grow downward instead of upward."
+msgstr "कीमतें ऊपर की बजाय नीचे की ओर बढ़ती हैं।"
+
+msgid "Colors a bar's volume by its close against the previous close, not against its own open."
+msgstr "बार के वॉल्यूम को उसके अपने ओपन की बजाय पिछले क्लोज़ से उसके क्लोज़ की तुलना के आधार पर रंगता है।"
+
+#: src/ui/settings/appearance.rs
+msgid "Daily change"
+msgstr "दैनिक बदलाव"
+
+#: src/model/watchlist/daily_change.rs
+msgid "Since the previous close"
+msgstr "पिछले क्लोज़ से"
+
+#: src/ui/settings/appearance.rs
+msgid "What a crypto or forex market's change is measured from. TradingView measures it since the previous daily close: 00:00 UTC for crypto, 17:00 New York for forex."
+msgstr "क्रिप्टो या फ़ॉरेक्स मार्केट का बदलाव किस आधार से मापा जाए। TradingView इसे पिछले दैनिक क्लोज़ से मापता है: क्रिप्टो में 00:00 UTC से, फ़ॉरेक्स में न्यूयॉर्क के 17:00 से।"
+
+#: src/model/mcp/mod.rs
+msgid "Search markets, read quotes and company data"
+msgstr "मार्केट खोजें, कोट और कंपनी का डेटा पढ़ें"
+
+#: src/model/mcp/mod.rs
+msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
+msgstr "डेटा प्रदाताओं में सिंबल खोजें, किसी मार्केट का आख़िरी भाव, 24 घंटे का बदलाव और वॉल्यूम पढ़ें, और किसी अमेरिकी स्टॉक की कंपनी का डेटा पढ़ें: वित्तीय विवरण, अर्निंग, डिविडेंड और SEC फ़ाइलिंग।"
+
+#: src/model/labels.rs
+msgid "A formula can hold at most {count} market."
+msgid_plural "A formula can hold at most {count} markets."
+msgstr[0] "फ़ॉर्मूले में ज़्यादा से ज़्यादा {count} मार्केट हो सकता है।"
+msgstr[1] "फ़ॉर्मूले में ज़्यादा से ज़्यादा {count} मार्केट हो सकते हैं।"
+
+#: src/model/labels.rs
+msgid "A formula can't hold another formula."
+msgstr "एक फ़ॉर्मूले के अंदर दूसरा फ़ॉर्मूला नहीं हो सकता।"
+
+#: src/model/labels.rs
+msgid "A formula needs at least one market."
+msgstr "फ़ॉर्मूले में कम से कम एक मार्केट होना चाहिए।"
+
+#: src/model/labels.rs
+msgid "This formula is too long."
+msgstr "यह फ़ॉर्मूला बहुत लंबा है।"
+
+#: src/model/labels.rs
+msgid "Check the formula at “{text}”."
+msgstr "“{text}” के पास फ़ॉर्मूला जाँचें।"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Formula"
+msgstr "फ़ॉर्मूला"
+
+#: src/trading/paper/backend.rs
+msgid "Formulas have no tradable price, so paper trading skips them."
+msgstr "फ़ॉर्मूलों की कोई ट्रेड करने योग्य कीमत नहीं होती, इसलिए पेपर ट्रेडिंग उन्हें छोड़ देती है।"
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Not a formula yet"
+msgstr "अभी फ़ॉर्मूला पूरा नहीं है"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Spread"
+msgstr "स्प्रेड"
+
+#: src/model/labels.rs
+msgid "The formula is not finished."
+msgstr "फ़ॉर्मूला अधूरा है।"
+
+#: src/model/labels.rs
+msgid "{prefix} isn't supported."
+msgstr "{prefix} समर्थित नहीं है।"
+
+#: src/model/labels.rs
+msgid "{venue} has no candles to calculate with."
+msgstr "{venue} के पास गणना के लिए कैंडल नहीं हैं।"
+
+#: src/model/labels.rs
+msgid "An alert level must be above zero."
+msgstr "अलर्ट का स्तर शून्य से ऊपर होना चाहिए।"
+
+#: src/model/alert/draft/mod.rs
+msgid "A percentage alert needs a price above zero."
+msgstr "प्रतिशत अलर्ट के लिए कीमत शून्य से ऊपर होनी चाहिए।"

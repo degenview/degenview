@@ -158,7 +158,8 @@ is claimed for any type.**
 * **Renko.** A brick forms when price travels a full box past the last brick's close (same
   direction) or past its open (reversal, i.e. two boxes from the close). A candle can run several
   bricks. Size: traditional amount, ATR(n) of the whole series as of the newest candle, or a
-  percentage of the newest close. Source: close, or the candle's path. Wicks reach the extremes of
+  percentage of the newest close (every percentage size, never finer than a ten-thousandth of the
+  series' whole range: a spread can stand near zero today and far from it yesterday). Source: close, or the candle's path. Wicks reach the extremes of
   the candles since the previous brick. The first brick is measured from the first price read.
 * **Line Break.** Continue when a close passes the last line's end; reverse when it passes the
   whole run of the last *n* lines (three by default), opening the reversal line at the last line's

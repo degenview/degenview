@@ -3,6 +3,9 @@
 //! weighs 20 and one more for every sixty candles it answers, out of 1,200 a minute for the
 //! address, so a window is no wider than what is wanted.
 //!
+//! A window's `endTime` takes the candles that open by it, but candles older than 2023 only once it
+//! is past their close (measured 2026-12-10), so it is set one candle further than wanted.
+//!
 //! A candle is an object, `{"t":open ms,"T":close ms,"s":"BTC","i":"1h","o":"…","c":"…","h":"…",
 //! "l":"…","v":"…","n":trades}`, prices and volume as strings.
 
@@ -103,14 +106,14 @@ impl CandleSource for Hyperliquid {
 }
 
 impl Hyperliquid {
-    /// The candles that open in `[start_ms, end_ms]`, oldest first. A window that reaches further
-    /// back than Hyperliquid keeps answers from the oldest it has.
+    /// The candles that open in `[start_ms, before_ms)`, oldest first. A window that reaches
+    /// further back than Hyperliquid keeps answers from the oldest it has.
     fn window(
         &self,
         symbol: &VenueSymbol,
         base: Timeframe,
         start_ms: i64,
-        end_ms: i64,
+        before_ms: i64,
     ) -> Result<Vec<Kline>, ProviderError> {
         let listing = Listing::new(DataSource::Hyperliquid, symbol.market());
         let interval = interval(base).ok_or_else(|| ProviderError::unsupported(listing, base))?;
@@ -120,14 +123,16 @@ impl Hyperliquid {
                 "coin": symbol.as_str(),
                 "interval": interval,
                 "startTime": start_ms,
-                "endTime": end_ms,
+                "endTime": before_ms.saturating_add(base.nominal_ms() - 1),
             },
         });
-        parse_candles(
+        let mut candles = parse_candles(
             symbol.market(),
             &self.info(symbol.market(), &query, true)?,
             base,
-        )
+        )?;
+        candles.retain(|candle| candle.open_time < before_ms);
+        Ok(candles)
     }
 
     /// The newest `wanted` candles that open before `after_ms` and not before `start_ms`, oldest
@@ -147,14 +152,13 @@ impl Hyperliquid {
         wanted: usize,
     ) -> Result<Vec<Kline>, ProviderError> {
         let key = format!("{}/{}", symbol.as_str(), base.interval());
-        let end_ms = after_ms - 1;
         let refresh = wanted <= TAIL_LIMIT as usize;
         let mut window_start = if self.thin.contains(&key) {
             start_ms
         } else {
-            (end_ms - span_ms(base, wanted)).max(start_ms)
+            (after_ms - span_ms(base, wanted)).max(start_ms)
         };
-        let mut candles = self.window(symbol, base, window_start, end_ms)?;
+        let mut candles = self.window(symbol, base, window_start, after_ms)?;
         let short = if refresh {
             candles.is_empty()
         } else {
@@ -166,7 +170,7 @@ impl Hyperliquid {
             } else {
                 start_ms
             };
-            candles = self.window(symbol, base, window_start, end_ms)?;
+            candles = self.window(symbol, base, window_start, after_ms)?;
         }
         if start_ms <= 0 && window_start <= start_ms {
             self.thin.note(key, candles.len() < THIN_BARS);

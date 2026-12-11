@@ -12,6 +12,7 @@ use crate::model::chart::sync::TimeAxis;
 use crate::pine::time::bucket::seconds_of;
 use crate::service::provider_message;
 use crate::ui::chart::time_tag;
+use crate::ui::kit::click;
 use crate::ui::paper::chart_trading::{MarkerMenu, PaperOverlayAction};
 use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::cmc::LatestReading;
@@ -38,7 +39,7 @@ pub(super) struct OverlayResults {
     pub paper: (Vec<PaperOverlayAction>, Option<MarkerMenu>),
     pub live: Vec<crate::ui::broker::chart_trading::BrokerOverlayAction>,
     pub navigation: Option<buttons::NavAction>,
-    pub scale_mode: Option<PriceScaleMode>,
+    pub scale_pick: Option<ScalePick>,
     pub session: Option<SessionMode>,
     pub events: events::PointerOutcome,
 }
@@ -309,6 +310,12 @@ impl ChartCard {
                 );
             }
         }
+        let caps = self.cursor.caps();
+        self.indicator_click = (response.middle_clicked()
+            && (caps.edits_drawings || caps.erases)
+            && !(replay.selecting || held || picking || moving || drawing.middle_claimed))
+            .then(|| click::position(ui, response, egui::PointerButton::Middle))
+            .flatten();
         drawing.escape_consumed |=
             self.handle_zoom(ui, response, view.as_ref(), &regions, bars.len(), zooming);
         // A range being picked (replay start, Pine Logs) has the drag to itself: no stroke over the
@@ -360,6 +367,7 @@ impl ChartCard {
                 .as_ref()
                 .map_or_else(|| plot.height(), |view| view.scale.height),
             logarithmic: view.as_ref().is_some_and(|view| view.scale.logarithmic),
+            inverted: view.as_ref().is_some_and(|view| view.scale.inverted),
             // Dragging over bars for the logs pane is not a pan.
             drawing_claims: moving
                 || on_marker
@@ -389,7 +397,7 @@ impl ChartCard {
             paper,
             live,
             navigation,
-            scale_mode,
+            scale_pick,
             session,
             events,
         } = results;
@@ -415,8 +423,8 @@ impl ChartCard {
         if let Some(action) = navigation {
             self.apply_navigation(action, bars);
         }
-        if scale_mode.is_some() {
-            self.scale_request = scale_mode;
+        if scale_pick.is_some() {
+            self.scale_request = scale_pick;
         }
         if session.is_some() {
             self.session_request = session;
@@ -504,6 +512,7 @@ impl ChartCard {
         };
         let _ = loading;
         self.quoted_decimals = source.quoted_decimals(symbol);
+        self.quoted_in_units = source.quoted_in_units(symbol);
         let pointer = self.body_inner(ui, &args, drawing, replay);
         // A Duplicate asked for from outside is for this draw. One that could not make it (no
         // candles yet, a placeholder, a held pointer) must not make it later out of nowhere.
@@ -553,7 +562,7 @@ impl ChartCard {
             tr!(
                 "{title} {source} chart",
                 title = self.display_title(symbol, source),
-                source = source.display_name()
+                source = source.name_beside(symbol)
             ),
         );
         let rect = response.rect;
@@ -607,6 +616,7 @@ impl ChartCard {
             line,
             chart_type,
             scale_mode,
+            scale_inverted: self.scale_inverted,
             candles,
             bars,
             constructed: constructed.as_deref(),
@@ -686,9 +696,10 @@ impl ChartCard {
             paper: (Vec::new(), None),
             live: Vec::new(),
             navigation: None,
-            scale_mode: None,
+            scale_pick: None,
             session: None,
             overlay_action: None,
+            indicator_removal: None,
             on_overlay_card: false,
             events: Default::default(),
             markers_enabled,
@@ -718,15 +729,16 @@ impl ChartCard {
             paper,
             live,
             navigation,
-            scale_mode,
+            scale_pick,
             session,
             overlay_action,
+            indicator_removal,
             on_overlay_card,
             events,
             legend,
             ..
         } = overlays;
-        pointer.overlay_action = overlay_action;
+        pointer.overlay_action = overlay_action.or(indicator_removal);
         pointer.on_overlay_card = on_overlay_card;
         self.apply_legend(ui.ctx(), legend, &mut pointer);
         self.layer = layer;
@@ -748,7 +760,7 @@ impl ChartCard {
                 paper,
                 live,
                 navigation,
-                scale_mode,
+                scale_pick,
                 session,
                 events,
             },
@@ -804,7 +816,7 @@ impl ChartCard {
             painter,
             self.below_header(plot),
             slots.centre(index as f64),
-            time_tag::text(open_time, self.timeframe, grid),
+            time_tag::text(open_time, self.timeframe, grid, moment_format::active()),
             self.pick_kind,
         );
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);

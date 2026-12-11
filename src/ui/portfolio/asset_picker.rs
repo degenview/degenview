@@ -22,13 +22,14 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 pub const DEBOUNCE: Duration = Duration::from_millis(300);
-pub const CRYPTO_SOURCES: [DataSource; 13] = [
+pub const CRYPTO_SOURCES: [DataSource; 14] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
     DataSource::Kraken,
     DataSource::Bybit,
     DataSource::Bitget,
+    DataSource::KuCoin,
     DataSource::Gate,
     DataSource::Mexc,
     DataSource::Bitvavo,
@@ -351,7 +352,8 @@ pub fn show(
     let field_focused = ctx.memory(|memory| memory.has_focus(search_id));
     let mut outcome = None;
 
-    egui::Modal::new(Id::unique("portfolio-asset-picker"))
+    let modal_id = crate::ui::kit::sheet::window_id(ctx, Id::unique("portfolio-asset-picker"));
+    egui::Modal::new(modal_id)
         .backdrop_color(Color32::from_black_alpha(110))
         .frame(
             egui::Frame::new()
@@ -636,6 +638,7 @@ mod tests {
 
     fn hit(source: DataSource, symbol: &str, full: &str) -> SearchResult {
         SearchResult {
+            etf: false,
             symbol: symbol.into(),
             full_symbol: full.into(),
             source,
@@ -663,6 +666,7 @@ mod tests {
                 | DataSource::Kraken
                 | DataSource::Bybit
                 | DataSource::Bitget
+                | DataSource::KuCoin
                 | DataSource::Gate
                 | DataSource::Mexc
                 | DataSource::Bitvavo
@@ -744,11 +748,15 @@ mod tests {
             binance[0].full_symbol, "BTCUSDT",
             "the exact base ranks first"
         );
-        for (_, result) in &state.results()[1..11] {
+        let coingecko = CRYPTO_SOURCES
+            .iter()
+            .position(|source| *source == DataSource::CoinGecko)
+            .unwrap();
+        for (_, result) in &state.results()[1..coingecko] {
             assert!(result.as_ref().is_ok_and(Vec::is_empty));
         }
         assert_eq!(
-            state.results()[11].1.as_ref().err(),
+            state.results()[coingecko].1.as_ref().err(),
             Some(&ProviderError::new(
                 DataSource::CoinGecko,
                 ErrorKind::RateLimited

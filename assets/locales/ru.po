@@ -558,12 +558,22 @@ msgid "A copy kept in the drawing: later changes to the chart do not move it."
 msgstr "Копия сохранена в рисунке: дальнейшие изменения графика не сдвинут её."
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid ""
+"A day is a UTC date: this exchange trades from 09:00 to 17:30 in Central "
+"European time."
+msgstr "День — это дата UTC: эта биржа торгует с 09:00 до 17:30 по центральноевропейскому времени."
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid "A day is a UTC date: this market trades round the clock."
 msgstr "День определяется по дате UTC: этот рынок торгуется круглосуточно."
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "A day is the regular session in New York."
 msgstr "День — это основная торговая сессия в Нью-Йорке."
+
+#: src/ui/chart/session_stats_view/result.rs
+msgid "A day is the regular session in Toronto."
+msgstr "День — это основная торговая сессия в Торонто."
 
 #: src/service/update/install/portable_binary.rs
 msgid "A development build does not update itself."
@@ -605,7 +615,7 @@ msgstr ""
 "после закрытия этих баров, а метка ставится обратно на бар. Фракталы часто "
 "используют как уровни поддержки, сопротивления и стоп-уровни."
 
-#: src/ui/alert/editor.rs
+#: src/model/alert/draft/mod.rs
 msgid "A fresh current price is required for percentage alerts."
 msgstr "Для процентных оповещений требуется актуальная текущая цена."
 
@@ -2498,6 +2508,10 @@ msgid "Bitvavo markets are written BASE-QUOTE, like BTC-EUR"
 msgstr "Рынки Bitvavo записываются как БАЗОВАЯ-КОТИРУЕМАЯ, например BTC-EUR"
 
 #: src/model/watchlist/text.rs
+msgid "KuCoin markets are written BASE-QUOTE, like BTC-USDT"
+msgstr "Рынки KuCoin записываются как БАЗОВАЯ-КОТИРУЕМАЯ, например BTC-USDT"
+
+#: src/model/watchlist/text.rs
 msgid "Hyperliquid markets are written like BTC, xyz:SP500 or PURR/USDC"
 msgstr "Рынки Hyperliquid записываются как BTC, xyz:SP500 или PURR/USDC"
 
@@ -2892,6 +2906,10 @@ msgstr "Не может быть отрицательным."
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Can't trade this market here"
 msgstr "Нельзя торговать на этом рынке здесь"
+
+#: src/model/portfolio/mod.rs
+msgid "Canadian Dollar"
+msgstr "Канадский доллар"
 
 #: src/pine_studio/profiler/ui.rs src/pine_studio/sheets.rs
 #: src/ui/alert/editor.rs src/ui/alert/pine_editor.rs src/ui/broker/panel.rs
@@ -3956,6 +3974,11 @@ msgstr "Скрипты сообщества"
 #: src/model/editor_theme/typography.rs src/ui/drawing/layer/menu.rs
 msgid "Compact"
 msgstr "Компактная"
+
+#: src/ui/pine/settings_popover.rs
+msgctxt "script inputs"
+msgid "Compact"
+msgstr "Компактно"
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Compact stats"
@@ -6611,6 +6634,10 @@ msgstr "Продлить точку контроля (POC)"
 #: src/ui/drawing/properties/style.rs
 msgid "Extend right"
 msgstr "Продлить вправо"
+
+#: src/model/watchlist/mod.rs
+msgid "Extended hours"
+msgstr "Расширенные торги"
 
 #: src/model/drawings/tool.rs
 msgid "Extended line"
@@ -12230,6 +12257,10 @@ msgstr "Точка 3"
 msgid "Point of control"
 msgstr "Точка контроля (POC)"
 
+#: src/ui/drawing/properties/forecast_pages.rs
+msgid "Point of control line style"
+msgstr "Стиль линии точки контроля (POC)"
+
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Point on the 1x1 angle"
 msgstr "Точка на угле 1x1"
@@ -12474,6 +12505,62 @@ msgstr "Доставка ценовых алертов"
 #: src/ui/chart/settings/appearance.rs
 msgid "Price axis"
 msgstr "Шкала цен"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Day of week on labels"
+msgstr "День недели в подписях"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Writes the day of the week before the date."
+msgstr "Показывает день недели перед датой."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "The order and the separators of a date."
+msgstr "Порядок и разделители в дате."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Time axis"
+msgstr "Ось времени"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Date format"
+msgstr "Формат даты"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "How every chart writes dates and times, on the crosshair, the time tags and the time axis."
+msgstr "Как все графики пишут даты и время: на перекрестии, метках времени и оси времени."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "The same date and time, written the way the charts will show them."
+msgstr "Те же дата и время, записанные так, как их покажут графики."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Time format"
+msgstr "Формат времени"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Hours from 00 to 23."
+msgstr "Часы от 00 до 23."
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Hours from 1 to 12, with AM or PM."
+msgstr "Часы от 1 до 12, с AM или PM."
+
+#: src/model/chart/time_format.rs
+msgid "24-hour"
+msgstr "24 часа"
+
+#: src/model/chart/time_format.rs
+msgid "12-hour"
+msgstr "12 часов"
+
+#: src/model/chart/time_format.rs
+msgid "{clock} AM"
+msgstr "{clock} AM"
+
+#: src/model/chart/time_format.rs
+msgid "{clock} PM"
+msgstr "{clock} PM"
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Price change"
@@ -13875,14 +13962,6 @@ msgstr "Соотношение риск/прибыль: {ratio}"
 msgid "Rotated rectangle"
 msgstr "Повёрнутый прямоугольник"
 
-#: src/ui/settings/network/tests.rs src/ui/settings/window.rs
-msgid ""
-"Route DegenView's connections through a proxy, such as the one your VPN or "
-"network sets."
-msgstr ""
-"Направлять подключения DegenView через прокси, например заданный вашим VPN "
-"или сетью."
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Row size"
 msgstr "Размер строки"
@@ -15185,6 +15264,96 @@ msgstr "Пропустить элемент"
 #: src/ui/settings/network/mod.rs
 msgid "Skip the proxy"
 msgstr "Исключения прокси"
+
+#: src/ui/settings/network/mod.rs
+msgid ""
+"\"{host}\" is not a host name or address. Leave out http:// and the path."
+msgstr "«{host}» не является именем хоста или адресом. Уберите http:// и путь."
+
+#: src/ui/settings/network/mod.rs
+msgid ""
+"Address ranges such as {range} are not supported; list the hosts or a prefix "
+"like 10.1.*"
+msgstr "Диапазоны адресов вроде {range} не поддерживаются; перечислите хосты или укажите префикс вроде 10.1.*"
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter the proxy's host name or address."
+msgstr "Введите имя хоста или адрес прокси."
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter the proxy's port."
+msgstr "Введите порт прокси."
+
+#: src/ui/settings/network/mod.rs
+msgid "This proxy server cannot be used, so connections go directly."
+msgstr "Этот прокси-сервер использовать нельзя, поэтому подключение идёт напрямую."
+
+#: src/ui/settings/network/dns.rs
+msgid "Checking the server…"
+msgstr "Проверка сервера…"
+
+#: src/ui/settings/network/dns.rs
+msgid "Live trading requests still use your system's DNS."
+msgstr "Запросы реальной торговли по-прежнему используют DNS вашей системы."
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"Looks up host names through an encrypted DNS server instead of your system's."
+msgstr "Имена хостов определяются через зашифрованный DNS-сервер вместо системного."
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"Looks up host names through an encrypted DNS server. While a proxy is in use, "
+"the proxy looks them up instead."
+msgstr "Имена хостов определяются через зашифрованный DNS-сервер. Пока используется прокси, их определяет он."
+
+#: src/ui/settings/network/dns.rs
+msgid "Names your system looks up"
+msgstr "Имена, которые определяет система"
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"Separated by commas. Local names such as nas.lan, names in your hosts file and"
+" hosts that skip the proxy are already looked up by your system."
+msgstr "Через запятую. Локальные имена вроде nas.lan, имена из файла hosts и хосты в обход прокси система определяет и так."
+
+#: src/ui/settings/network/dns.rs
+msgid "Test again"
+msgstr "Проверить снова"
+
+#: src/ui/settings/network/dns.rs
+msgid "The server answered in {milliseconds} ms."
+msgstr "Сервер ответил за {milliseconds} мс."
+
+#: src/ui/settings/network/dns.rs
+msgid "This server answered with HTTP status {status}. Check its URL."
+msgstr "Сервер ответил с HTTP-статусом {status}. Проверьте его URL."
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"This server cannot be reached. Until it can, DegenView cannot look up names."
+msgstr "Сервер недоступен. Пока это так, DegenView не может определять имена."
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"This server did not answer in time. Until it does, DegenView cannot look up "
+"names."
+msgstr "Сервер не ответил вовремя. Пока он не отвечает, DegenView не может определять имена."
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"This server needs HTTP/2, which DegenView does not speak. Choose another one."
+msgstr "Этому серверу нужен HTTP/2, который DegenView не поддерживает. Выберите другой."
+
+#: src/ui/settings/network/dns.rs
+msgid "This server's answer cannot be used. Check its URL."
+msgstr "Ответ сервера нельзя использовать. Проверьте его URL."
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"With an address in place of a name, such as https://192.0.2.1/dns-query, your "
+"system is not asked for the server either."
+msgstr "Если вместо имени указать адрес, например https://192.0.2.1/dns-query, систему не спрашивают и о самом сервере."
 
 #: src/ui/portfolio/cmc_import.rs src/ui/watchlist/sidebar/modals.rs
 msgid "Skipped"
@@ -18276,9 +18445,17 @@ msgstr "Индексы США"
 msgid "US regular hours"
 msgstr "Основные часы торгов США"
 
+#: src/model/session_stats/mod.rs
+msgid "Toronto regular hours"
+msgstr "Основные часы торгов в Торонто"
+
 #: src/ui/portfolio/asset_picker.rs
 msgid "US stock symbol or company name (e.g. AAPL)"
 msgstr "Тикер акции США или название компании (напр., AAPL)"
+
+#: src/model/session_stats/mod.rs
+msgid "Exchange days"
+msgstr "Биржевые дни"
 
 #: src/model/session_stats/mod.rs
 msgid "UTC days"
@@ -18689,6 +18866,10 @@ msgstr "Диапазон стоимости"
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Value area high and low"
 msgstr "Максимум и минимум зоны стоимости"
+
+#: src/ui/drawing/properties/forecast_pages.rs
+msgid "Value area line style"
+msgstr "Стиль линий зоны стоимости"
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Value area lines"
@@ -22708,11 +22889,6 @@ msgid "Vol"
 msgstr "Объём"
 
 #: src/ui/chart/card/crosshair.rs
-msgctxt "readout label"
-msgid "to"
-msgstr "до"
-
-#: src/ui/chart/card/crosshair.rs
 msgctxt "readout label: close"
 msgid "C"
 msgstr "З"
@@ -22858,6 +23034,11 @@ msgstr "Тест"
 msgctxt "warning row"
 msgid "Note"
 msgstr "Примечание"
+
+#: src/model/watchlist/mod.rs
+msgctxt "watchlist column, extended hours"
+msgid "Ext"
+msgstr "Расш."
 
 #: src/ui/watchlist/sidebar/header.rs src/ui/watchlist/sidebar/menus.rs
 msgctxt "watchlist columns"
@@ -23990,6 +24171,14 @@ msgstr "Дивиденд на акцию"
 msgid "EBITDA margin"
 msgstr "Маржа EBITDA"
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "ETF"
+msgstr "ETF"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "ETFs"
+msgstr "ETF"
+
 #: src/ui/fundamentals/labels.rs
 msgid "EV to EBITDA"
 msgstr "EV/EBITDA"
@@ -24273,6 +24462,29 @@ msgstr "PAPER-ордер по {symbol} отменён: цены указаны �
 msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {currency} account cannot book"
 msgstr "PAPER-позиция {quantity} {symbol} удалена без прибыли и убытка: цены указаны в {quote}, а счёт в {currency} не может их учесть"
 
+#: src/ui/settings/window.rs
+msgid "Configure the proxy and DNS resolver DegenView uses for network connections."
+msgstr "Настройте прокси и DNS-резолвер, которые DegenView использует для сетевых подключений."
+
+#: src/ui/settings/network/mod.rs
+msgid "DNS over HTTPS"
+msgstr "DNS через HTTPS"
+
+#: src/ui/settings/network/mod.rs
+msgid "Use DNS over HTTPS"
+msgstr "Использовать DNS через HTTPS"
+
+#: src/ui/settings/network/mod.rs
+msgid "DNS server URL"
+msgstr "URL DNS-сервера"
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter a DNS server URL."
+msgstr "Введите URL DNS-сервера."
+
+#: src/ui/settings/network/mod.rs
+msgid "The DNS server URL must use HTTPS and have no credentials or query string."
+msgstr "URL DNS-сервера должен использовать HTTPS и не содержать учетные данные или строку запроса."
 #: src/model/labels.rs
 msgid "{count} min delayed"
 msgid_plural "{count} min delayed"
@@ -24626,6 +24838,84 @@ msgstr "Ваша сохранённая библиотека Pine."
 msgid "Your strategy"
 msgstr "Ваша стратегия"
 
+msgid "Back to stocks"
+msgstr "Назад к акциям"
+
+msgid "Bid / ask"
+msgstr "Bid / Аск"
+
+msgid "Calls"
+msgstr "Коллы"
+
+msgid "Expires"
+msgstr "Экспирация"
+
+msgid "Expiry date"
+msgstr "Дата экспирации"
+
+msgid "Filter strikes of {symbol}"
+msgstr "Фильтр страйков {symbol}"
+
+msgid "Implied volatility"
+msgstr "Подразумеваемая волатильность"
+
+msgid "No contract expires on this date."
+msgstr "В эту дату не истекает ни один контракт."
+
+msgid "No options for {symbol}"
+msgstr "Нет опционов на {symbol}"
+
+msgid "No strike starts with “{query}”."
+msgstr "Нет страйков, начинающихся с «{query}»."
+
+msgid "Puts"
+msgstr "Путы"
+
+msgid "Search a US stock or ETF for its options"
+msgstr "Найдите акцию или ETF США, чтобы увидеть опционы"
+
+msgid "Show options"
+msgstr "Показать опционы"
+
+msgid "Yahoo Finance lists no options on it."
+msgstr "В Yahoo Finance нет опционов на этот инструмент."
+
+msgctxt "market kind"
+msgid "Option"
+msgstr "Опцион"
+
+msgctxt "option chain column"
+msgid "Ask"
+msgstr "Аск"
+
+msgctxt "option chain column"
+msgid "Bid"
+msgstr "Bid"
+
+msgctxt "option chain column"
+msgid "IV"
+msgstr "IV"
+
+msgctxt "option chain column"
+msgid "Last"
+msgstr "Посл."
+
+msgctxt "option chain column"
+msgid "Open int."
+msgstr "Откр. инт."
+
+msgctxt "option chain column"
+msgid "Strike"
+msgstr "Страйк"
+
+msgctxt "option chain column"
+msgid "Volume"
+msgstr "Объём"
+
+msgctxt "symbol picker tab"
+msgid "Options"
+msgstr "Опционы"
+
 msgid "The night is Blue Ocean's, one overnight venue."
 msgstr "Ночь — данные Blue Ocean, одной из ночных площадок."
 
@@ -24640,3 +24930,139 @@ msgstr "Не с этими часами торгов"
 
 msgid "Other session on chart"
 msgstr "На графике другая сессия"
+
+#: src/model/watchlist/text.rs
+msgid "Crypto market caps are written TOTAL, TOTAL2, TOTAL3, BTC.D, ETH.D or USDT.D"
+msgstr "Капитализация крипторынка записывается как TOTAL, TOTAL2, TOTAL3, BTC.D, ETH.D или USDT.D"
+
+#: src/trading/paper/backend.rs
+msgid "Crypto market caps have no tradable price, so paper trading skips them."
+msgstr "У капитализации крипторынка нет торгуемой цены, поэтому демо-торговля её пропускает."
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Crypto market cap"
+msgstr "Капитализация крипторынка"
+
+#: src/model/labels.rs
+msgid "CoinMarketCap website data (unofficial)"
+msgstr "Данные сайта CoinMarketCap (неофициальные)"
+
+#: src/ui/tradingview/choose/symbols.rs
+msgid "Not the same figure"
+msgstr "Не та же величина"
+
+#: src/ui/tradingview/choose/symbols.rs
+msgid "Crypto market caps count the same 125 coins as TradingView, from CoinMarketCap’s data. Recent values agree closely and older ones can differ by a few percent, so levels, and drawings placed on them, can land a little differently."
+msgstr "Рыночные капитализации криптовалют считают те же 125 монет, что и TradingView, по данным CoinMarketCap. Свежие значения близко совпадают, более старые могут отличаться на несколько процентов, поэтому уровни и нарисованные на них объекты могут лечь немного иначе."
+
+msgid "500 bars"
+msgstr "500 баров"
+
+msgid "5,000 bars"
+msgstr "5 000 баров"
+
+msgid "20,000 bars"
+msgstr "20 000 баров"
+
+msgid "99,000 bars"
+msgstr "99 000 баров"
+
+msgid "How much history the script runs over"
+msgstr "Сколько истории обрабатывает скрипт"
+
+msgid "loading older bars…"
+msgstr "загрузка более ранних баров…"
+
+msgid "Rising volume"
+msgstr "Растущий объём"
+
+msgid "Falling volume"
+msgstr "Падающий объём"
+
+msgid "Invert scale"
+msgstr "Перевернуть шкалу"
+
+msgid "Prices grow downward instead of upward."
+msgstr "Цены растут вниз, а не вверх."
+
+msgid "Colors a bar's volume by its close against the previous close, not against its own open."
+msgstr "Красит объём бара по его закрытию относительно предыдущего закрытия, а не относительно его собственного открытия."
+
+#: src/ui/settings/appearance.rs
+msgid "Daily change"
+msgstr "Дневное изменение"
+
+#: src/model/watchlist/daily_change.rs
+msgid "Since the previous close"
+msgstr "С предыдущего закрытия"
+
+#: src/ui/settings/appearance.rs
+msgid "What a crypto or forex market's change is measured from. TradingView measures it since the previous daily close: 00:00 UTC for crypto, 17:00 New York for forex."
+msgstr "От чего отсчитывается изменение криптовалютного или валютного рынка. TradingView считает его с предыдущего дневного закрытия: для криптовалют с 00:00 UTC, для форекса с 17:00 по Нью-Йорку."
+
+#: src/model/mcp/mod.rs
+msgid "Search markets, read quotes and company data"
+msgstr "Поиск рынков, чтение котировок и данных компаний"
+
+#: src/model/mcp/mod.rs
+msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
+msgstr "Искать символы у поставщиков данных, читать последнюю цену, изменение за 24 часа и объём рынка, а также данные компании американской акции: отчётность, финансовые результаты, дивиденды и документы SEC."
+
+#: src/model/labels.rs
+msgid "A formula can hold at most {count} market."
+msgid_plural "A formula can hold at most {count} markets."
+msgstr[0] "В формуле может быть не более {count} рынка."
+msgstr[1] "В формуле может быть не более {count} рынков."
+msgstr[2] "В формуле может быть не более {count} рынков."
+
+#: src/model/labels.rs
+msgid "A formula can't hold another formula."
+msgstr "Формула не может содержать другую формулу."
+
+#: src/model/labels.rs
+msgid "A formula needs at least one market."
+msgstr "В формуле должен быть хотя бы один рынок."
+
+#: src/model/labels.rs
+msgid "This formula is too long."
+msgstr "Эта формула слишком длинная."
+
+#: src/model/labels.rs
+msgid "Check the formula at “{text}”."
+msgstr "Проверьте формулу в месте «{text}»."
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Formula"
+msgstr "Формула"
+
+#: src/trading/paper/backend.rs
+msgid "Formulas have no tradable price, so paper trading skips them."
+msgstr "У формул нет торгуемой цены, поэтому демо-торговля их пропускает."
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Not a formula yet"
+msgstr "Это ещё не формула"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Spread"
+msgstr "Спред"
+
+#: src/model/labels.rs
+msgid "The formula is not finished."
+msgstr "Формула не закончена."
+
+#: src/model/labels.rs
+msgid "{prefix} isn't supported."
+msgstr "{prefix} не поддерживается."
+
+#: src/model/labels.rs
+msgid "{venue} has no candles to calculate with."
+msgstr "У {venue} нет свечей для расчёта."
+
+#: src/model/labels.rs
+msgid "An alert level must be above zero."
+msgstr "Уровень оповещения должен быть больше нуля."
+
+#: src/model/alert/draft/mod.rs
+msgid "A percentage alert needs a price above zero."
+msgstr "Процентному оповещению нужна цена больше нуля."

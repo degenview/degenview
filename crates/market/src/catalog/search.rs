@@ -50,7 +50,9 @@ pub(crate) trait ListedMarket {
 /// The hits for `query`, from the list `list` brings, of which the best `M::HITS` are kept.
 /// `BTC-USDT`, `btc/usdt` and `BTCUSDT` are one query, and an empty one finds nothing without
 /// asking for the list. What the hits are ranked by is the query as the venue's list spells it
-/// (Kraken's `XBTUSD` is looked for as `BTCUSD`).
+/// (Kraken's `XBTUSD` is looked for as `BTCUSD`). A query that begins a listed name means what it
+/// says: only otherwise are the venue's legacy names read into it, as the same letters run across
+/// asset and quote (`SNXBTC`) or sit inside an asset's name (`AIXBT`).
 pub(crate) fn find<M: ListedMarket>(
     query: &str,
     list: impl FnOnce() -> Result<Arc<Vec<M>>, ProviderError>,
@@ -59,8 +61,15 @@ pub(crate) fn find<M: ListedMarket>(
     if needle.is_empty() {
         return Ok(Found::none());
     }
-    let needle = grammar::of(M::SOURCE).listed_as(&needle);
     let markets = list()?;
+    let listed = markets
+        .iter()
+        .any(|market| normalize(market.id()).starts_with(&needle));
+    let needle = if listed {
+        needle
+    } else {
+        grammar::of(M::SOURCE).listed_as(&needle)
+    };
     let hits = markets
         .iter()
         .filter(|market| normalize(market.id()).contains(&needle))

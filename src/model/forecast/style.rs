@@ -9,7 +9,7 @@
 //! otherwise (**inferred**). Pure: no egui types.
 
 use crate::i18n::tr;
-use crate::model::chart::kind::{PriceSource, Rgba};
+use crate::model::chart::kind::{LineDash, PriceSource, Rgba};
 use serde::{Deserialize, Serialize};
 
 /// `value` when finite and within `range`, clamped into it; `fallback` when it is not a number.
@@ -301,7 +301,9 @@ pub struct ProfileOptions {
     pub up: Rgba,
     pub down: Rgba,
     pub poc_color: Rgba,
+    pub poc_dash: LineDash,
     pub value_area_color: Rgba,
+    pub value_area_dash: LineDash,
 }
 
 impl Default for ProfileOptions {
@@ -320,7 +322,9 @@ impl Default for ProfileOptions {
             up: [41, 98, 255, 153],
             down: [251, 192, 45, 153],
             poc_color: [242, 54, 69, 255],
+            poc_dash: LineDash::Solid,
             value_area_color: [41, 98, 255, 255],
+            value_area_dash: LineDash::Dashed,
         }
     }
 }

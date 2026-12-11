@@ -1,7 +1,7 @@
 //! The Watchlists tab: the markets of the user's watchlists, in their order, grouped by list.
 //! Nothing is searched; the query filters what the lists already hold.
 
-use super::search::PROVIDERS;
+use super::search::opens_as_market;
 use crate::model::watchlist::{Watchlist, WatchlistInstrument};
 use degenview_market::venue::search::{NAME_SEPARATOR, SearchResult};
 use degenview_market_core::DataSource;
@@ -33,7 +33,7 @@ pub fn groups(lists: &[Watchlist]) -> Vec<WatchlistGroup> {
 /// picker does not open: a portfolio card, a prediction market, a CoinMarketCap index.
 fn market(item: &WatchlistInstrument) -> Option<SearchResult> {
     let source = item.instrument.source;
-    if item.card.is_some() || !PROVIDERS.contains(&source) {
+    if item.card.is_some() || !opens_as_market(source) {
         return None;
     }
     let id = item.instrument.symbol.as_str();
@@ -46,6 +46,14 @@ fn market(item: &WatchlistInstrument) -> Option<SearchResult> {
             } else {
                 format!("{ticker}{NAME_SEPARATOR}{name}")
             };
+            SearchResult::new(source, symbol, id)
+        }
+        // Named as the search names them, by ticker and title.
+        DataSource::CryptoCap => {
+            let symbol = source.crypto_cap(id).map_or_else(
+                || source.display_symbol(id),
+                |cap| format!("{}{NAME_SEPARATOR}{}", cap.symbol, cap.name),
+            );
             SearchResult::new(source, symbol, id)
         }
         _ if source.is_opaque(id) => {
