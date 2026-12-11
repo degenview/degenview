@@ -33,10 +33,11 @@ pub struct Actions {
 
 impl Actions {
     /// The button for `offer`, whose main action is the mode's `default_kind`. An event is only
-    /// folded open, so it has none.
+    /// folded open, so it has none; a stock of the Options tab opens its chain.
     pub fn of(offer: &Offer, default_kind: PickKind) -> Option<Self> {
         let (label, icon) = match offer.primary {
             Primary::Fold { .. } => return None,
+            Primary::OpenChain => (tr!("Show options"), Icon::ChevronRight),
             Primary::Replace => (tr!("Replace chart"), Icon::Exchange),
             Primary::AddChart => (tr!("Add chart"), Icon::Plus),
             Primary::AddCard => (tr!("Add card"), Icon::Plus),

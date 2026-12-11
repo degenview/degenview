@@ -8,7 +8,7 @@ use super::{
     month_start_ms,
 };
 use crate::calendar::civil_from_days;
-use crate::market::session::{self, forex};
+use crate::market::session::{self, Exchanges, forex};
 use crate::{TimeUnit, Timeframe};
 use std::sync::LazyLock;
 
@@ -45,7 +45,7 @@ impl Calendar {
             return open;
         }
         let mut day = session::bar_day(open);
-        while !session::is_trading_day(day) {
+        while !self.grid.exchanges().is_trading_day(day) {
             day += 1;
         }
         self.grid.day_open_ms(day)
@@ -179,7 +179,8 @@ impl Calendar {
     /// Intraday bars of a stock's trading days before `day`, from a fixed origin.
     fn stock_bars_before(self, day: i64) -> i64 {
         let (full, lacking) = self.stock_day_bars();
-        trading_days_before(day) * full - half_days_before(day) * lacking
+        let exchanges = self.grid.exchanges();
+        trading_days_before(exchanges, day) * full - half_days_before(exchanges, day) * lacking
     }
 
     /// The trading day that holds intraday `position`, and how many bars into it that is.
@@ -191,24 +192,26 @@ impl Calendar {
         }
         // Half days put a trading day later than counting full days says: close in on it.
         let (full, lacking) = self.stock_day_bars();
+        let exchanges = self.grid.exchanges();
         let trading_day_at = |bars: f64| (bars / full as f64).floor() as i64;
         let mut index = trading_day_at(position);
         for _ in 0..32 {
-            let short = half_days_before(nth_trading_day(index)) * lacking;
+            let day = nth_trading_day(exchanges, index);
+            let short = half_days_before(exchanges, day) * lacking;
             let next = trading_day_at(position + short as f64);
             if next == index {
                 break;
             }
             index = next;
         }
-        let start = |index: i64| self.stock_bars_before(nth_trading_day(index)) as f64;
+        let start = |index: i64| self.stock_bars_before(nth_trading_day(exchanges, index)) as f64;
         while start(index) > position {
             index -= 1;
         }
         while start(index + 1) <= position {
             index += 1;
         }
-        (nth_trading_day(index), position - start(index))
+        (nth_trading_day(exchanges, index), position - start(index))
     }
 
     /// `t` as a number of bars from a fixed origin, whole at a bar's open.
@@ -221,7 +224,7 @@ impl Calendar {
             TimeUnit::Second | TimeUnit::Minute | TimeUnit::Hour => {
                 if self.stock() {
                     let day = self.grid.session_day(t);
-                    let within = if session::is_trading_day(day) {
+                    let within = if self.grid.exchanges().is_trading_day(day) {
                         self.bars_into(day, t - self.grid.day_open_ms(day))
                     } else {
                         0.0
@@ -235,12 +238,13 @@ impl Calendar {
             TimeUnit::Day if self.stock() => {
                 let count = i64::from(self.timeframe.count());
                 let bucket = t.div_euclid(count * DAY_MS);
-                let within = if trades(bucket, count) {
+                let exchanges = self.grid.exchanges();
+                let within = if trades(exchanges, bucket, count) {
                     (t - bucket * count * DAY_MS) as f64 / (count * DAY_MS) as f64
                 } else {
                     0.0
                 };
-                traded_before(bucket, count) as f64 + within
+                traded_before(exchanges, bucket, count) as f64 + within
             }
             // Months are counted from January and start again each year.
             TimeUnit::Month => {
@@ -285,7 +289,7 @@ impl Calendar {
             TimeUnit::Day if self.stock() => {
                 let count = i64::from(self.timeframe.count());
                 let index = position.floor();
-                nth_traded(index as i64, count) * count * DAY_MS
+                nth_traded(self.grid.exchanges(), index as i64, count) * count * DAY_MS
                     + ((position - index) * (count * DAY_MS) as f64).round() as i64
             }
             TimeUnit::Month => {
@@ -559,18 +563,20 @@ fn dated_before(dates: &[i64], until: i64) -> i64 {
 }
 
 /// Half days from 1970 up to `day` (days since the epoch), `day` not counted; negative before it.
-fn half_days_before(day: i64) -> i64 {
-    dated_before(session::early_closes(), day)
+fn half_days_before(exchanges: Exchanges, day: i64) -> i64 {
+    dated_before(exchanges.early_closes(), day)
 }
 
 /// Days a stock trades from the same origin as [`weekdays_before`] up to `day`.
-fn trading_days_before(day: i64) -> i64 {
-    weekdays_before(day) - dated_before(session::holidays(), day)
+fn trading_days_before(exchanges: Exchanges, day: i64) -> i64 {
+    weekdays_before(day) - dated_before(exchanges.holidays(), day)
 }
 
 /// The trading day that has `index` trading days before it.
-fn nth_trading_day(index: i64) -> i64 {
-    nth_counted(index, nth_weekday, trading_days_before)
+fn nth_trading_day(exchanges: Exchanges, index: i64) -> i64 {
+    nth_counted(index, nth_weekday, |day| {
+        trading_days_before(exchanges, day)
+    })
 }
 
 /// The unit (a day, or a bucket of days) that has `index` counted ones before it. `before` is how
@@ -597,8 +603,8 @@ fn nth_counted(index: i64, nth: impl Fn(i64) -> i64, before: impl Fn(i64) -> i64
 
 /// Whether a stock trades on any day of bucket `bucket`, `count` days long: a bucket that holds
 /// only a weekend and holidays has no bar.
-fn trades(bucket: i64, count: i64) -> bool {
-    (0..count).any(|day| session::is_trading_day(bucket * count + day))
+fn trades(exchanges: Exchanges, bucket: i64, count: i64) -> bool {
+    (0..count).any(|day| exchanges.is_trading_day(bucket * count + day))
 }
 
 /// Whether bucket `bucket` has a day that is no weekend.
@@ -629,31 +635,47 @@ fn nth_weekday_bucket(index: i64, count: i64) -> i64 {
         .unwrap_or(first)
 }
 
-/// The longest run of days a stock does not trade: a weekend with a holiday on one side of it.
+/// The longest run of days a stock does not trade: a weekend with a holiday on one side of it,
+/// and in Toronto with both of Christmas's days off.
 #[cfg(test)]
-const LONGEST_CLOSURE: i64 = 3;
+fn longest_closure(exchanges: Exchanges) -> i64 {
+    match exchanges {
+        Exchanges::UnitedStates => 3,
+        Exchanges::Toronto => 4,
+    }
+}
 
 /// The buckets of `count` days that have a weekday and yet no trading day, in order: those whose
 /// weekdays are all holidays. Listed once for each length that can have one, since counting bars
 /// asks many times a frame.
-fn shut_buckets(count: i64) -> &'static [i64] {
-    static PAIRS: LazyLock<Vec<i64>> = LazyLock::new(|| list_shut_buckets(2));
-    static TRIPLES: LazyLock<Vec<i64>> = LazyLock::new(|| list_shut_buckets(3));
-    match count {
+fn shut_buckets(exchanges: Exchanges, count: i64) -> &'static [i64] {
+    use Exchanges::{Toronto, UnitedStates};
+    macro_rules! listed {
+        ($exchanges:expr, $count:expr) => {{
+            static LIST: LazyLock<Vec<i64>> =
+                LazyLock::new(|| list_shut_buckets($exchanges, $count));
+            &LIST
+        }};
+    }
+    match (exchanges, count) {
         // A day's bucket is shut where the day is a holiday.
-        1 => session::holidays(),
-        2 => &PAIRS,
-        3 => &TRIPLES,
+        (_, 1) => exchanges.holidays(),
+        (UnitedStates, 2) => listed!(UnitedStates, 2),
+        (UnitedStates, 3) => listed!(UnitedStates, 3),
+        (Toronto, 2) => listed!(Toronto, 2),
+        (Toronto, 3) => listed!(Toronto, 3),
+        (Toronto, 4) => listed!(Toronto, 4),
         // A longer bucket always reaches a trading day.
         _ => &[],
     }
 }
 
-fn list_shut_buckets(count: i64) -> Vec<i64> {
-    let mut shut: Vec<i64> = session::holidays()
+fn list_shut_buckets(exchanges: Exchanges, count: i64) -> Vec<i64> {
+    let mut shut: Vec<i64> = exchanges
+        .holidays()
         .iter()
         .map(|day| day.div_euclid(count))
-        .filter(|&bucket| !trades(bucket, count))
+        .filter(|&bucket| !trades(exchanges, bucket, count))
         .collect();
     shut.dedup();
     shut
@@ -661,16 +683,16 @@ fn list_shut_buckets(count: i64) -> Vec<i64> {
 
 /// Buckets with a bar from the first bucket up to `bucket`, not counted: those with a weekday,
 /// less the shut ones.
-fn traded_before(bucket: i64, count: i64) -> i64 {
-    weekday_buckets_before(bucket, count) - dated_before(shut_buckets(count), bucket)
+fn traded_before(exchanges: Exchanges, bucket: i64, count: i64) -> i64 {
+    weekday_buckets_before(bucket, count) - dated_before(shut_buckets(exchanges, count), bucket)
 }
 
 /// The bucket with a bar that has `index` of them before it.
-fn nth_traded(index: i64, count: i64) -> i64 {
+fn nth_traded(exchanges: Exchanges, index: i64, count: i64) -> i64 {
     nth_counted(
         index,
         |guess| nth_weekday_bucket(guess, count),
-        |bucket| traded_before(bucket, count),
+        |bucket| traded_before(exchanges, bucket, count),
     )
 }
 
@@ -945,35 +967,43 @@ mod tests {
         }
     }
 
-    /// What lets [`shut_buckets`] list only lengths up to [`LONGEST_CLOSURE`].
+    /// What lets [`shut_buckets`] list only lengths up to [`longest_closure`].
     #[test]
     fn no_closure_outlasts_a_long_weekend() {
-        let all = session::holidays();
-        let mut run = 0;
-        for day in all[0]..all[all.len() - 1] {
-            run = if session::is_trading_day(day) {
-                0
-            } else {
-                run + 1
-            };
-            assert!(run <= LONGEST_CLOSURE, "{:?}", civil_from_days(day));
+        for exchanges in [Exchanges::UnitedStates, Exchanges::Toronto] {
+            let all = exchanges.holidays();
+            let mut run = 0;
+            for day in all[0]..all[all.len() - 1] {
+                run = if exchanges.is_trading_day(day) {
+                    0
+                } else {
+                    run + 1
+                };
+                assert!(
+                    run <= longest_closure(exchanges),
+                    "{:?}",
+                    civil_from_days(day)
+                );
+            }
         }
     }
 
     /// The listed shut buckets are the ones a walk over every bucket finds.
     #[test]
     fn a_bucket_of_any_length_is_counted_when_it_has_a_trading_day() {
-        for count in 1..=6 {
-            let first = days_from_civil(1960, 1, 1) / count;
-            let from = traded_before(first, count);
-            let mut walked = 0;
-            for bucket in first..days_from_civil(2050, 1, 1) / count {
-                assert_eq!(
-                    traded_before(bucket, count) - from,
-                    walked,
-                    "{count}D {bucket}"
-                );
-                walked += i64::from(trades(bucket, count));
+        for exchanges in [Exchanges::UnitedStates, Exchanges::Toronto] {
+            for count in 1..=6 {
+                let first = days_from_civil(1960, 1, 1) / count;
+                let from = traded_before(exchanges, first, count);
+                let mut walked = 0;
+                for bucket in first..days_from_civil(2050, 1, 1) / count {
+                    assert_eq!(
+                        traded_before(exchanges, bucket, count) - from,
+                        walked,
+                        "{exchanges:?} {count}D {bucket}"
+                    );
+                    walked += i64::from(trades(exchanges, bucket, count));
+                }
             }
         }
     }

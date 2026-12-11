@@ -17,6 +17,7 @@ use crate::ui::editor_appearance::{Appearance, EditorFont};
 use crate::ui::kit::color_picker::inline::{self, Header, Style};
 use crate::ui::kit::color_picker::{Hsv, paint_swatch_on};
 use crate::ui::theme;
+use eframe::egui::emath::GuiRounding;
 use eframe::egui::{
     self, Color32, CursorIcon, Event, Frame, Galley, Id, Key, LayerId, Margin, Modifiers, Order,
     Pos2, Rect, Sense, Shadow, Stroke, Ui, Vec2, pos2,
@@ -190,6 +191,8 @@ pub(super) fn paint(
             site.rgba as u8,
         );
         let painter = ui.painter();
+        // The swatch snaps itself; the outline around it must stand on the same pixels.
+        let rect = rect.round_to_pixels(ui.ctx().pixels_per_point());
         paint_swatch_on(
             painter,
             rect,

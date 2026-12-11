@@ -172,10 +172,15 @@ fn real_draft(store: &mut ScriptStore, script: &LocalScript) -> Option<ScriptDra
 
 fn find_script(store: &mut ScriptStore, id: &str) -> Result<LocalScript, McpError> {
     // Scanning the library also publishes its libraries to the compiler's catalog.
-    store
-        .script(id)
-        .map_err(store_error)?
-        .ok_or_else(|| McpError::NotFound(format!("No script {id}")))
+    store.script(id).map_err(store_error)?.ok_or_else(|| {
+        // An agent that knows a script by its name often passes the name here. Names are not
+        // unique (a synced conflict copy keeps its name), so they are never accepted as ids:
+        // say what an id is and where it comes from.
+        McpError::NotFound(format!(
+            "No script has the script_id {id}. A script_id comes from degenview_list_pine_scripts \
+                 (it lists each script's script_id beside its name); a name is not an id."
+        ))
+    })
 }
 
 /// The chosen text of a script, never the other one in its place.

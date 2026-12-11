@@ -686,6 +686,7 @@ fn portfolio_gallery_asset_picker() {
                 crate::ui::chart::picker_kit::recents::record_recent(
                     &mut recents,
                     &degenview_market::venue::search::SearchResult {
+                        etf: false,
                         symbol: symbol.into(),
                         full_symbol: full.into(),
                         source,

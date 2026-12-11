@@ -2,6 +2,7 @@
 //! gas market, a stock index. No provider has a logo for one, so it is put together from marks:
 //! the flags of a pair's two currencies, a metal's symbol, an index's number beside its country.
 
+use super::crypto_cap::Art;
 use super::grammar::biquote::{self, CURRENCIES};
 use crate::DataSource;
 
@@ -110,6 +111,16 @@ const INDICES: [(&str, &str, &str); 39] = [
 /// The emblem of the market `symbol` names on `source`; `None` for a market that has artwork of
 /// its own (a coin, a share) or none that can be put together (a grain, a bond).
 pub fn of(source: DataSource, symbol: &str) -> Option<Emblem> {
+    // A market cap is a mark; a dominance wears its coin's artwork, which is not put together.
+    if let Some(cap) = source.crypto_cap(symbol) {
+        return match cap.art {
+            Art::Mark(text) => Some(Emblem {
+                front: Mark::Index(text),
+                back: None,
+            }),
+            Art::Coin(_) => None,
+        };
+    }
     if source.is_index(symbol) {
         return index(&match source {
             DataSource::Yahoo => symbol.trim().to_ascii_uppercase(),
@@ -205,6 +216,15 @@ mod tests {
             of(Tiingo, "jpn225jpy"),
             emblem(Index("225"), Some(Country("jp")))
         );
+    }
+
+    #[test]
+    fn the_market_caps_are_marks_and_the_dominances_wear_their_coins() {
+        use crate::DataSource::CryptoCap;
+        assert_eq!(of(CryptoCap, "TOTAL3"), emblem(Index("T3"), None));
+        assert_eq!(of(CryptoCap, "total"), emblem(Index("T"), None));
+        assert_eq!(of(CryptoCap, "BTC.D"), None);
+        assert_eq!(of(CryptoCap, "ETH.D"), None);
     }
 
     #[test]

@@ -17,7 +17,7 @@
 
 pub(in crate::workspace) mod actions;
 
-use super::chart::{CANDLE_LIMIT, is_rationed};
+use super::chart::{CANDLE_LIMIT, is_rationed, rationed_poll};
 use crate::i18n::tr;
 use crate::model::overlay::feed::{OverlayFeed, OverlayStatus};
 use crate::model::overlay::{OverlayId, OverlayList};
@@ -53,7 +53,7 @@ const SLOW_RETRY_AFTER: Duration = Duration::from_secs(45);
 /// How requests reach the providers. The workspace uses the real services; tests replace it.
 pub(super) trait OverlayBackend: Send + Sync + 'static {
     /// Runs `job` off the UI thread, on `source`'s lane of the work queue.
-    fn submit(&self, source: DataSource, job: Box<dyn FnOnce() + Send>);
+    fn submit(&self, source: DataSource, symbol: &str, job: Box<dyn FnOnce() + Send>);
     /// The newest candles, with the base candles of the newest one's bucket when a live feed
     /// folds them.
     fn klines(
@@ -74,8 +74,8 @@ pub(super) trait OverlayBackend: Send + Sync + 'static {
 struct ServiceBackend;
 
 impl OverlayBackend for ServiceBackend {
-    fn submit(&self, source: DataSource, job: Box<dyn FnOnce() + Send>) {
-        service::work_queue::submit_for(source, job);
+    fn submit(&self, source: DataSource, symbol: &str, job: Box<dyn FnOnce() + Send>) {
+        service::work_queue::submit_for_market(source, symbol, job);
     }
 
     fn klines(
@@ -286,14 +286,13 @@ impl Series {
 /// How long after a request a market is asked again, with `active` markets being refreshed.
 pub(super) fn refresh_after(
     source: DataSource,
+    symbol: &str,
     active: usize,
     settled: bool,
     since_push: Option<Duration>,
 ) -> Duration {
-    let floor = if let Some(poll) = source.metered_poll(since_push) {
+    let floor = if let Some(poll) = rationed_poll(source, symbol, since_push, SLOW_MIN_REFRESH) {
         poll
-    } else if service::is_paced(source) {
-        SLOW_MIN_REFRESH
     } else if settled {
         SETTLED_POLL
     } else {
@@ -302,8 +301,8 @@ pub(super) fn refresh_after(
     floor.max(REFRESH_PER_MARKET * active as u32)
 }
 
-fn retry_after(source: DataSource) -> Duration {
-    if is_rationed(source) {
+fn retry_after(source: DataSource, symbol: &str) -> Duration {
+    if is_rationed(source, symbol) {
         SLOW_RETRY_AFTER
     } else {
         RETRY_AFTER
@@ -485,6 +484,7 @@ impl OverlayHub {
                     if now.duration_since(at)
                         >= refresh_after(
                             series.instrument.source,
+                            &series.instrument.symbol,
                             active,
                             series.settled(crate::clock::now_ms()),
                             series.live.map(|mark| mark.age()),
@@ -701,6 +701,7 @@ fn request_newest(
     let (worker, repaint) = (backend.clone(), ctx.clone());
     backend.submit(
         instrument.source,
+        &instrument.symbol,
         Box::new(move || {
             if !current
                 .upgrade()
@@ -731,6 +732,7 @@ fn request_older(
     let (worker, repaint) = (backend.clone(), ctx.clone());
     backend.submit(
         series.instrument.source,
+        &series.instrument.symbol,
         Box::new(move || {
             let page = worker.page(&market, timeframe, end);
             let _ = sender.send(page);
@@ -798,7 +800,8 @@ fn receive_fetch(series: &mut Series, timeframe: Timeframe, now: Instant) -> boo
             }
             series.unlisted = error.is_unknown_symbol();
             series.status = OverlayStatus::Error(provider_message::message(&error).into());
-            series.retry_at = Some(now + retry_after(series.instrument.source));
+            series.retry_at =
+                Some(now + retry_after(series.instrument.source, &series.instrument.symbol));
         }
     }
     true

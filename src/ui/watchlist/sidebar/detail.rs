@@ -384,7 +384,7 @@ pub(super) fn detail_panel(
     );
     y += LOGO + DETAIL_GAP;
 
-    let venue = source.display_name();
+    let venue = source.name_beside(&item.instrument.symbol);
     let name = Some(item.shown_name())
         .filter(|name| *name != short)
         .or(facts.company.as_deref());
@@ -413,8 +413,8 @@ pub(super) fn detail_panel(
         Direction::Down => theme::DOWN,
         Direction::Flat => theme::text_secondary(),
     };
-    let places = source.quoted_decimals(&item.instrument.symbol);
-    let last = quote::last_text(shown, Some(source), places);
+    let format = PriceFormat::quoted(source, &item.instrument.symbol);
+    let last = quote::last_text(shown, Some(source), format);
     let price = kit::digits(
         ui,
         &last,
@@ -448,7 +448,7 @@ pub(super) fn detail_panel(
             ui,
             Pos2::new(x, baseline - 17.0),
             30.0,
-            "USD",
+            &source.price_currency(&item.instrument.symbol),
             theme::text_secondary(),
         ) + 8.0;
     } else {
@@ -459,7 +459,7 @@ pub(super) fn detail_panel(
     } else {
         format!(
             "{} {}",
-            quote::change_text(shown, Some(source), places),
+            quote::change_text(shown, Some(source), format),
             quote::percent_text(shown, Some(source))
         )
     };

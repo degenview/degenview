@@ -6,8 +6,11 @@
 use crate::i18n::{tr, tr_c, tr_n};
 use degenview_market_core::exchange::{ExchangeMarket, Market};
 use degenview_market_core::liquidation::MinSize;
+use degenview_market_core::market::formula::{self, FormulaError};
 use degenview_market_core::market::oanda::OandaEnvironment;
-use degenview_market_core::{Listing, TimeUnit, Timeframe};
+use degenview_market_core::market::quote::ExtendedSession;
+use degenview_market_core::market::session::SessionMode;
+use degenview_market_core::{DataSource, Listing, TimeUnit, Timeframe};
 use std::time::Duration;
 
 /// How a message names a listing: `Binance`, `Binance perp`.
@@ -49,10 +52,34 @@ pub fn timeframe_description(timeframe: Timeframe) -> String {
     }
 }
 
+/// How a chart of `timeframe` names where its bars come from: the market's exchange and, where
+/// the data is not the exchange's own, what it is. The crypto market caps are CoinMarketCap's
+/// website data, which it does not document.
+pub fn chart_feed(
+    source: DataSource,
+    symbol: &str,
+    timeframe: Timeframe,
+    session: SessionMode,
+) -> &'static str {
+    match source {
+        DataSource::CryptoCap => tr!("CoinMarketCap website data (unofficial)"),
+        _ => source.chart_feed_label(symbol, timeframe, session),
+    }
+}
+
 /// How late a market is published: `15 min delayed`.
 pub fn data_delay(delay: Duration) -> String {
     let minutes = delay.as_secs().div_ceil(60);
     tr_n!(minutes, "{count} min delayed", "{count} min delayed")
+}
+
+/// The tag beside an extended-hours price, on a chart's axis and a watchlist row.
+pub fn extended_tag(session: ExtendedSession) -> &'static str {
+    match session {
+        ExtendedSession::Pre => tr_c!("pre-market price tag", "Pre"),
+        ExtendedSession::Post => tr_c!("post-market price tag", "Post"),
+        ExtendedSession::Overnight => tr_c!("overnight price tag", "Overnight"),
+    }
 }
 
 /// The letter of the badge beside a late price, as TradingView marks one.
@@ -77,6 +104,34 @@ pub fn min_size(size: MinSize) -> &'static str {
     }
 }
 
+/// Why no price alert can be set at or under zero, which a spread's chart reaches.
+pub fn alert_level_above_zero() -> &'static str {
+    tr!("An alert level must be above zero.")
+}
+
+/// Why `text` is no formula, as the picker and an import say it.
+pub fn formula_problem(text: &str, error: &FormulaError) -> String {
+    match error {
+        FormulaError::Syntax { at } => match text.get(*at..) {
+            Some(rest) if !rest.is_empty() => tr!("Check the formula at “{text}”.", text = rest),
+            _ => tr!("The formula is not finished.").to_owned(),
+        },
+        FormulaError::UnknownVenue(prefix) => tr!("{prefix} isn't supported.", prefix = prefix),
+        FormulaError::NoCandles(source) => tr!(
+            "{venue} has no candles to calculate with.",
+            venue = source.display_name()
+        ),
+        FormulaError::Nested => tr!("A formula can't hold another formula.").to_owned(),
+        FormulaError::NoSymbol => tr!("A formula needs at least one market.").to_owned(),
+        FormulaError::TooLong => tr!("This formula is too long.").to_owned(),
+        FormulaError::TooManySymbols => tr_n!(
+            formula::MAX_SYMBOLS,
+            "A formula can hold at most {count} market.",
+            "A formula can hold at most {count} markets."
+        ),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -86,6 +141,50 @@ mod tests {
 
     fn tf(count: u16, unit: TimeUnit) -> Timeframe {
         Timeframe::new(count, unit).expect("a timeframe")
+    }
+
+    #[test]
+    fn a_charts_feed_is_named_by_its_exchange_and_the_market_caps_say_their_data_is_unofficial() {
+        for timeframe in [Timeframe::MINUTE_5, Timeframe::DAY_1] {
+            assert_eq!(
+                chart_feed(
+                    DataSource::CryptoCap,
+                    "TOTAL",
+                    timeframe,
+                    SessionMode::default()
+                ),
+                "CoinMarketCap website data (unofficial)"
+            );
+            assert_eq!(
+                chart_feed(
+                    DataSource::Binance,
+                    "BTCUSDT",
+                    timeframe,
+                    SessionMode::default()
+                ),
+                "Binance"
+            );
+        }
+        assert_eq!(
+            chart_feed(
+                DataSource::Alpaca,
+                "AAPL",
+                Timeframe::DAY_1,
+                SessionMode::default()
+            ),
+            "Alpaca (SIP · 15 min delay on Basic)"
+        );
+        with_locale(Locale::PSEUDO, || {
+            assert_ne!(
+                chart_feed(
+                    DataSource::CryptoCap,
+                    "TOTAL",
+                    Timeframe::HOUR_1,
+                    SessionMode::default()
+                ),
+                "CoinMarketCap website data (unofficial)"
+            );
+        });
     }
 
     #[test]
