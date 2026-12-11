@@ -11752,6 +11752,10 @@ msgstr ""
 msgid "New in DegenView"
 msgstr ""
 
+#: src/ui/workspace/toolbar.rs
+msgid "New layout"
+msgstr ""
+
 #: src/ui/trade/panel_header.rs
 msgid "New order"
 msgstr ""
@@ -13508,8 +13512,7 @@ msgstr ""
 msgid "Overlays"
 msgstr ""
 
-#: src/ui/chart/card/header.rs
-#: src/ui/watchlist/sidebar/detail.rs
+#: src/model/labels.rs
 msgid "Overnight"
 msgstr ""
 
@@ -14283,8 +14286,7 @@ msgstr ""
 msgid "Post {id}"
 msgstr ""
 
-#: src/ui/chart/card/header.rs
-#: src/ui/watchlist/sidebar/detail.rs
+#: src/model/labels.rs
 msgid "Post-market"
 msgstr ""
 
@@ -14314,8 +14316,7 @@ msgstr ""
 msgid "Practice with simulated money."
 msgstr ""
 
-#: src/ui/chart/card/header.rs
-#: src/ui/watchlist/sidebar/detail.rs
+#: src/model/labels.rs
 msgid "Pre-market"
 msgstr ""
 

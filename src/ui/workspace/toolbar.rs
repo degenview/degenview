@@ -105,6 +105,7 @@ pub enum ToolbarAction {
     SetSync(ChartSyncSettings),
     SaveLayout,
     ToggleAutosave,
+    NewLayout,
     CopyLayout,
     RenameLayout,
     OpenLayout(u64),
@@ -451,6 +452,7 @@ fn layout_popup(
     let mut rows: Vec<(&str, Option<&str>)> = vec![
         (tr!("Save layout"), Some(&save_hint)),
         (tr!("Autosave"), None),
+        (tr!("New layout"), None),
         (tr!("Make a copy"), None),
         (tr!("Rename"), None),
         (tr!("Import from TradingView…"), None),
@@ -478,6 +480,10 @@ fn layout_popup(
             ui.close();
         }
         kit::menu_separator(ui);
+        if kit::menu_item(ui, Icon::Plus, tr!("New layout"), true, false) {
+            actions.push(ToolbarAction::NewLayout);
+            ui.close();
+        }
         if kit::menu_item(
             ui,
             Icon::CopyDoc,

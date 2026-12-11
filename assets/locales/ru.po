@@ -26380,3 +26380,7 @@ msgstr "Название компании"
 #: src/model/watchlist/mod.rs
 msgid "Ticker Symbol"
 msgstr "Тикер"
+
+#: src/ui/workspace/toolbar.rs
+msgid "New layout"
+msgstr "Новый макет"

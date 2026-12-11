@@ -24424,3 +24424,7 @@ msgstr "公司名称"
 #: src/model/watchlist/mod.rs
 msgid "Ticker Symbol"
 msgstr "代码"
+
+#: src/ui/workspace/toolbar.rs
+msgid "New layout"
+msgstr "新建布局"

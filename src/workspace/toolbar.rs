@@ -23,6 +23,7 @@ impl ChartWorkspace {
         let active_view_id = self.layout.active_view_id();
         let layout_index = self.layout_index();
         let mut save_clicked = false;
+        let mut new_clicked = false;
         let mut copy_clicked = false;
         let mut rename_clicked = false;
         let mut autosave_toggled = false;
@@ -133,6 +134,7 @@ impl ChartWorkspace {
                 }
                 ToolbarAction::OpenSymbolSearch => self.open_symbol_picker(),
                 ToolbarAction::SaveLayout => save_clicked = true,
+                ToolbarAction::NewLayout => new_clicked = true,
                 ToolbarAction::CopyLayout => copy_clicked = true,
                 ToolbarAction::RenameLayout => rename_clicked = true,
                 ToolbarAction::ToggleAutosave => autosave_toggled = true,
@@ -177,6 +179,9 @@ impl ChartWorkspace {
         }
         if autosave_toggled {
             self.set_autosave(!autosave_on);
+        }
+        if new_clicked {
+            self.request_new_layout(ctx);
         }
         if copy_clicked {
             self.open_name_prompt(NamePrompt::Copy, ctx);

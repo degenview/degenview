@@ -24703,3 +24703,7 @@ msgstr "Firmenname"
 #: src/model/watchlist/mod.rs
 msgid "Ticker Symbol"
 msgstr "Tickersymbol"
+
+#: src/ui/workspace/toolbar.rs
+msgid "New layout"
+msgstr "Neues Layout"

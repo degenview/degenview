@@ -24733,3 +24733,7 @@ msgstr "कंपनी का नाम"
 #: src/model/watchlist/mod.rs
 msgid "Ticker Symbol"
 msgstr "टिकर सिंबल"
+
+#: src/ui/workspace/toolbar.rs
+msgid "New layout"
+msgstr "नया लेआउट"
