@@ -1,0 +1,28 @@
+[package]
+name = "degenview-data"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "Turns a user's data into observations: file formats, column mapping, timestamps and format detection, with no I/O"
+license.workspace = true
+publish = false
+
+# Bytes come in and observations go out. Reading files, sockets and clocks is the host's.
+[dependencies]
+bytes = { version = "1", optional = true }
+degenview-data-core.workspace = true
+degenview-market-core.workspace = true
+jiff.workspace = true
+parquet = { version = "60.2.0", default-features = false, features = ["snap", "zstd", "flate2-zlib-rs", "lz4", "brotli"], optional = true }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+# Where a request goes, parsed as browsers do, so that the same-server check cannot be talked round.
+url = "2.5"
+
+[lib]
+doctest = false
+
+[features]
+# Parquet files. Off where a browser build has no use for the codecs, one of which is C.
+parquet = ["dep:bytes", "dep:parquet"]

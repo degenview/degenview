@@ -133,7 +133,15 @@ impl MarketSessions {
     pub fn of(symbol: &SymbolInfo) -> Self {
         match symbol.grid {
             Grid::CboeFull => Self::cboe_full(),
+            // A series that keeps the stock session without being a stock has no extended hours.
+            Grid::UsEquities if symbol.hours_follow_grid => Self::for_kind("index"),
+            // Around the clock, with its days in a zone of its own.
+            Grid::Zoned(rules) => Self {
+                zone: rules.name,
+                ..Self::for_kind("")
+            },
             Grid::Toronto => Self::toronto(),
+            _ if symbol.hours_follow_grid => Self::for_kind(""),
             _ => Self::for_kind(&symbol.kind),
         }
     }
@@ -262,6 +270,7 @@ impl MarketSessions {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use degenview_market_core::market::bucket::ZoneRules;
     use degenview_market_core::{TimeUnit, Timeframe};
 
     fn at(hour: i64, minute: i64, weekday: i64) -> Components {
@@ -442,6 +451,38 @@ mod tests {
         assert_eq!(index.zone(), stock.zone());
         assert_eq!(index.regular, stock.regular);
         assert!(index.premarket.is_none() && index.postmarket.is_none());
+    }
+
+    #[test]
+    fn a_users_series_keeps_the_hours_of_its_calendar_not_of_its_kind() {
+        let of = |grid, kind: &str| {
+            MarketSessions::of(&SymbolInfo {
+                kind: kind.to_owned(),
+                grid,
+                hours_follow_grid: true,
+                ..SymbolInfo::default()
+            })
+        };
+        // An index of the user's own that trades round the clock has no New York session.
+        let continuous = of(Grid::Utc, "index");
+        assert_eq!(continuous.zone(), "Etc/UTC");
+        assert_eq!(
+            continuous.regular,
+            MarketSessions::for_kind("crypto").regular
+        );
+
+        let stock_hours = of(Grid::UsEquities, "custom");
+        assert_eq!(stock_hours.zone(), "America/New_York");
+        assert!(stock_hours.premarket.is_none() && stock_hours.postmarket.is_none());
+
+        static BERLIN: ZoneRules = ZoneRules {
+            name: "Europe/Berlin",
+            first_offset_ms: 3_600_000,
+            changes: &[],
+        };
+        let zoned = of(Grid::Zoned(&BERLIN), "custom");
+        assert_eq!(zoned.zone(), "Europe/Berlin");
+        assert_eq!(zoned.regular, continuous.regular);
     }
 
     #[test]

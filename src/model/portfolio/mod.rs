@@ -188,7 +188,7 @@ impl PortfolioAsset {
 /// Whether a portfolio can hold the market `symbol` names on `source`: a perpetual is a contract,
 /// an index a number, a future or a currency pair a rate to trade and an option a right on a hundred
 /// shares that expires, none an asset to own. A source with no tradable price (a formula's
-/// arithmetic, a whole market's cap) names nothing to own either. Nor can it hold a listing priced
+/// arithmetic, a whole market's cap, the user's own data series) names nothing to own either. Nor can it hold a listing priced
 /// in a currency it cannot convert, which it would value as dollars.
 pub fn holdable(source: DataSource, symbol: &str) -> bool {
     let converts = source != DataSource::Yahoo

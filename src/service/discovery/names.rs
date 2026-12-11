@@ -57,6 +57,11 @@ impl Directory {
         let base = result.base_asset();
         let quote = result.quote_asset();
         match result.source {
+            // A series is named by whoever made it.
+            DataSource::Custom => AssetNames {
+                base: own.base.or_else(|| result.company().and_then(sanitize)),
+                quote: own.quote,
+            },
             // A third party's market may carry a coin's ticker without being that coin: only
             // what its dex calls it names it.
             DataSource::Hyperliquid if result.source.is_builder_market(&result.full_symbol) => {

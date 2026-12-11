@@ -5,14 +5,16 @@
 //! issued in Settings. Tools never touch app state directly: they queue commands
 //! through [`bridge`] and the app thread executes them.
 //!
-//! This is the one place with an async runtime. The server owns a single thread running a
-//! current-thread tokio runtime; the rest of the app stays on threads and channels.
+//! The app's two local servers, this one and the push API ([`crate::ingest`]), are the only places
+//! with an async runtime: each owns a single thread running a current-thread tokio runtime. The
+//! rest of the app stays on threads and channels.
 
 pub mod alert;
 pub mod audit;
 pub mod bridge;
 pub mod chart;
 pub mod confirm;
+pub mod data;
 pub mod fundamentals;
 pub mod indicator;
 pub mod market;

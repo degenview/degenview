@@ -38,6 +38,9 @@ struct Memo {
     top: f32,
     /// The card as last drawn, to know when the pointer is on it.
     rect: Option<Rect>,
+    /// The row whose menu is open. The menu covers the row, so neither the pointer nor the
+    /// crosshair is left to keep the card up, and a card not drawn takes its menu with it.
+    menu: Option<OverlayId>,
 }
 
 fn memo_id(chart_id: u64) -> Id {
@@ -46,9 +49,7 @@ fn memo_id(chart_id: u64) -> Id {
 
 /// The crosshair is on `index`: the card shows there, `top` under the readout above it.
 pub(super) fn remember(ctx: &Context, chart_id: u64, index: usize, top: f32) {
-    let rect = ctx
-        .data(|data| data.get_temp::<Memo>(memo_id(chart_id)))
-        .and_then(|memo| memo.rect);
+    let last = ctx.data(|data| data.get_temp::<Memo>(memo_id(chart_id)));
     // Read before taking the data lock: the context's own lock is not reentrant.
     let pass = ctx.cumulative_pass_nr();
     ctx.data_mut(|data| {
@@ -58,7 +59,8 @@ pub(super) fn remember(ctx: &Context, chart_id: u64, index: usize, top: f32) {
                 pass,
                 index,
                 top,
-                rect,
+                rect: last.and_then(|memo| memo.rect),
+                menu: last.and_then(|memo| memo.menu),
             },
         );
     });
@@ -120,6 +122,7 @@ impl ChartCard {
             memo.pass == ctx.cumulative_pass_nr()
                 || memo.rect.is_some_and(|rect| ui.rect_contains_pointer(rect))
                 || open.is_some()
+                || memo.menu.is_some()
         });
         let Some(memo) = memo.filter(|_| shown) else {
             self.forget_card(&ctx, chart_id);
@@ -195,7 +198,7 @@ impl ChartCard {
         // popover is up): at rest the card is as wide as its text. The pointer is on the narrow card
         // before it widens and on the wide one until it leaves, so the width cannot flip-flop.
         let pointer_on_card = memo.rect.is_some_and(|rect| ui.rect_contains_pointer(rect));
-        let on_card = pointer_on_card || open.is_some();
+        let on_card = pointer_on_card || open.is_some() || memo.menu.is_some();
         let controls_room = if on_card { 8.0 + controls_width } else { 0.0 };
         let lines = shown_rows + usize::from(more > 0);
         let inner = Vec2::new(
@@ -229,6 +232,7 @@ impl ChartCard {
         );
 
         let mut action = None;
+        let mut menu = None;
         let count = self.overlay_list().len();
         let own_scales: Vec<(OverlayId, String)> = self
             .overlay_list()
@@ -255,14 +259,11 @@ impl ChartCard {
                     Sense::click(),
                 )
                 .on_hover_cursor(egui::CursorIcon::PointingHand);
-            let popover_here = open == Some((chart_id, id));
-            let hovered = ui.rect_contains_pointer(row_rect) || popover_here;
+            // Its settings or its menu are open: the row stays marked while the pointer is on them.
+            let held = open == Some((chart_id, id)) || memo.menu == Some(id);
+            let hovered = ui.rect_contains_pointer(row_rect) || held;
             if hovered {
-                painter.rect_filled(
-                    row_rect,
-                    3.0,
-                    theme::ink(if popover_here { 18 } else { 10 }),
-                );
+                painter.rect_filled(row_rect, 3.0, theme::ink(if held { 18 } else { 10 }));
             }
             self.paint_row(
                 &painter,
@@ -299,11 +300,19 @@ impl ChartCard {
             let rows_for_menu: Vec<(&str, Option<&str>)> =
                 labels.iter().map(|label| (label.as_str(), None)).collect();
             let mut chosen = None;
-            kit::fitted_context_menu(ui, &response, &rows_for_menu, |ui| {
+            let shown_menu = kit::fitted_context_menu(ui, &response, &rows_for_menu, |ui| {
                 chosen = row_menu(ui, id, visible, scale, first, last, &others, row_rect);
             });
+            if shown_menu.is_some() {
+                menu = Some(id);
+            }
             action = action.or(chosen);
         }
+        ctx.data_mut(|data| {
+            if let Some(memo) = data.get_temp::<Memo>(memo_id(chart_id)) {
+                data.insert_temp(memo_id(chart_id), Memo { menu, ..memo });
+            }
+        });
         if more > 0 {
             let y = origin.y + pad.y + shown_rows as f32 * stride + row_h / 2.0;
             painter.text(
@@ -474,6 +483,7 @@ fn menu_labels(visible: bool, others: &[(OverlayId, String)]) -> Vec<String> {
     let mut labels: Vec<String> = [
         if visible { tr!("Hide") } else { tr!("Show") },
         tr!("Settings…"),
+        tr!("Move to its own pane"),
         tr!("Chart's scale"),
         tr!("Its own scale"),
         tr!("Bring to front"),
@@ -518,6 +528,16 @@ fn row_menu(
     }
     if kit::menu_item(ui, Icon::Sliders, tr!("Settings…"), true, false) {
         action = Some(Action::ConfigureOverlay(id, row));
+        ui.close();
+    }
+    if kit::menu_item(
+        ui,
+        Icon::RectBottom,
+        tr!("Move to its own pane"),
+        true,
+        false,
+    ) {
+        action = Some(Action::OverlayToPane(id));
         ui.close();
     }
     let mut send = |ui: &mut Ui, command: OverlayCommand| {

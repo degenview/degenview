@@ -3,14 +3,16 @@
 //! derived here, so the sheet and MCP follow one set of rules and the rules are testable without
 //! a window.
 
-use crate::i18n::tr;
+use crate::i18n::{tr, tr_n};
 use crate::model::alert::message::AlertMessageContext;
 use crate::model::alert::{
     AlertAsset, AlertCondition, AlertFrequency, AlertState, FxRates, PriceAlert, PriceUnit,
 };
 use crate::model::labels;
-use crate::model::watchlist::quote::{Freshness, WatchlistQuote};
+use crate::model::watchlist::quote::{Freshness, WatchlistQuote, maximum_age_secs};
 use crate::model::webhook::EndpointId;
+use degenview_market_core::DataSource;
+use degenview_market_core::market::custom;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Direction {
@@ -180,8 +182,8 @@ impl PriceAlertDraft {
     pub fn set_current_price(&mut self, price: Option<f64>) {
         if let Some(price) = price {
             self.current_price = Some(price);
-            // A percentage of nothing, or of less, is no distance.
-            if self.reference.is_none() && price > 0.0 {
+            // A percentage of nothing is no distance, nor of less where that is no price.
+            if self.reference.is_none() && price != 0.0 && self.asset.accepts_level(price) {
                 self.reference = Some(price);
             }
         }
@@ -200,24 +202,22 @@ impl PriceAlertDraft {
 
     // MARK: Parsing and hints
 
-    fn parse_positive(text: &str) -> Option<f64> {
-        text.trim()
-            .parse::<f64>()
-            .ok()
-            .filter(|value| value.is_finite() && *value > 0.0)
+    fn parse_number(text: &str) -> Option<f64> {
+        text.trim().parse::<f64>().ok()
     }
 
     pub fn parsed_target(&self) -> Option<f64> {
-        Self::parse_positive(&self.target)
+        Self::parse_number(&self.target).filter(|level| self.asset.accepts_level(*level))
     }
 
     pub fn parsed_percent(&self) -> Option<f64> {
-        Self::parse_positive(&self.percent)
+        Self::parse_number(&self.percent).filter(|value| value.is_finite() && *value > 0.0)
     }
 
     /// Targets a few percent away from the current price, on the side the alert watches.
     pub fn offset_options(&self) -> Vec<TargetOffset> {
-        let Some(price) = self.current_price else {
+        // A percentage of zero is nowhere.
+        let Some(price) = self.current_price.filter(|price| *price != 0.0) else {
             return Vec::new();
         };
         let sign = if self.direction == Direction::Below {
@@ -229,9 +229,9 @@ impl PriceAlertDraft {
             .into_iter()
             .filter_map(|step| {
                 let percent = step * sign;
-                let level = price * (1.0 + f64::from(percent) / 100.0);
+                let level = price + price.abs() * f64::from(percent) / 100.0;
                 // Only levels an alert can have.
-                (level > 0.0).then(|| TargetOffset {
+                self.asset.accepts_level(level).then(|| TargetOffset {
                     percent,
                     target_text: self.unit.plain_price_text(&self.asset, level),
                 })
@@ -243,8 +243,10 @@ impl PriceAlertDraft {
     /// fire soon.
     pub fn target_hint(&self) -> Option<(String, HintTone)> {
         let level = self.parsed_target()?;
-        let price = self.current_price.filter(|price| *price > 0.0)?;
-        let change = (level - price) / price * 100.0;
+        let price = self
+            .current_price
+            .filter(|price| *price != 0.0 && self.asset.accepts_level(*price))?;
+        let change = (level - price) / price.abs() * 100.0;
         let signed = format!(
             "{}{:.1}%",
             if change >= 0.0 { "+" } else { "−" },
@@ -274,6 +276,27 @@ impl PriceAlertDraft {
         ))
     }
 
+    /// What a percentage counts from; zero has none.
+    fn percent_base(&self) -> Option<f64> {
+        self.reference.filter(|reference| *reference != 0.0)
+    }
+
+    /// Said of a series with no update schedule: only a value of the last minutes counts as
+    /// current for it, so a figure that comes once a day would never set an alert off.
+    pub fn freshness_note(&self) -> Option<String> {
+        let source = self.asset.source();
+        let unscheduled = source == DataSource::Custom
+            && custom::find(&self.asset.instrument.symbol)
+                .is_some_and(|market| market.stale_after_secs.is_none());
+        unscheduled.then(|| {
+            tr_n!(
+                maximum_age_secs(source) / 60,
+                "This series has no update schedule, so only a value from the last {count} minute can set off an alert. Set “New data expected every” in Settings ▸ Data Sources.",
+                "This series has no update schedule, so only a value from the last {count} minutes can set off an alert. Set “New data expected every” in Settings ▸ Data Sources."
+            )
+        })
+    }
+
     /// The rule being built, or `None` while the sheet is not complete.
     pub fn condition(&self) -> Option<AlertCondition> {
         match self.direction {
@@ -284,11 +307,11 @@ impl PriceAlertDraft {
                 .parsed_target()
                 .map(|target| AlertCondition::CrossesBelow { target }),
             Direction::Rises => {
-                let (percent, reference) = (self.parsed_percent()?, self.reference?);
+                let (percent, reference) = (self.parsed_percent()?, self.percent_base()?);
                 Some(AlertCondition::rises_by(percent, reference))
             }
             Direction::Falls => {
-                let (percent, reference) = (self.parsed_percent()?, self.reference?);
+                let (percent, reference) = (self.parsed_percent()?, self.percent_base()?);
                 Some(AlertCondition::falls_by(percent, reference))
             }
         }
@@ -305,7 +328,7 @@ impl PriceAlertDraft {
                 .target
                 .trim()
                 .parse::<f64>()
-                .is_ok_and(|level| level <= 0.0);
+                .is_ok_and(|level| level.is_finite() && !self.asset.accepts_level(level));
         if level_typed {
             labels::alert_level_above_zero()
         } else {
@@ -317,6 +340,10 @@ impl PriceAlertDraft {
     pub fn percentage_blocker(&self) -> Option<&'static str> {
         if self.reference.is_some() {
             None
+        } else if self.current_price == Some(0.0) && self.asset.accepts_level(0.0) {
+            Some(tr!(
+                "A percentage alert has nothing to count from while the value is zero."
+            ))
         } else if self.current_price.is_some() {
             Some(tr!("A percentage alert needs a price above zero."))
         } else {

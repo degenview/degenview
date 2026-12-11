@@ -233,7 +233,7 @@ impl ChartWorkspace {
     /// Whether the chart can trade on paper at all. Having no account yet does not count against
     /// it: choosing an order entry creates the default account, as opening the paper panel does.
     fn paper_access(chart: &Chart) -> PaperAccess {
-        if !chart.is_market() || !Self::supports_paper_trading(chart.source) {
+        if !chart.is_market() || !chart.source.has_tradable_price() {
             PaperAccess::Unsupported
         } else {
             PaperAccess::Available
@@ -1061,9 +1061,16 @@ impl ChartWorkspace {
                 let last = displayed_candles(&chart.candles, cut)
                     .last()
                     .map(|candle| candle.close);
-                chart
-                    .chart
-                    .set_alert_market(last, Self::paper_instrument(chart).tick_size);
+                // A series of the user's own has the step it says it has.
+                let tick = chart
+                    .source
+                    .min_tick(&chart.symbol)
+                    .unwrap_or_else(|| Self::paper_instrument(chart).tick_size);
+                chart.chart.set_alert_market(
+                    last,
+                    tick,
+                    chart.source.takes_alert_levels_below_zero(),
+                );
             }
             chart.chart.set_alert_lines(lines);
         }

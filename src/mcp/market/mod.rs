@@ -105,6 +105,7 @@ pub fn source_id(source: DataSource) -> &'static str {
         DataSource::Kalshi => "kalshi",
         DataSource::CoinMarketCap => "coinmarketcap",
         DataSource::Formula => "formula",
+        DataSource::Custom => "custom",
     }
 }
 

@@ -12,6 +12,8 @@
 pub mod alert;
 pub mod chart;
 pub mod confirmation;
+pub mod data;
+pub mod own_data;
 pub mod paper;
 pub mod pine;
 pub mod portfolio;

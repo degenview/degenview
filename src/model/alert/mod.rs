@@ -70,7 +70,7 @@ impl AlertCondition {
         Self::RisesBy {
             percent,
             reference,
-            target: reference * (1.0 + percent / 100.0),
+            target: moved(reference, percent),
         }
     }
 
@@ -78,7 +78,7 @@ impl AlertCondition {
         Self::FallsBy {
             percent,
             reference,
-            target: reference * (1.0 - percent / 100.0),
+            target: moved(reference, -percent),
         }
     }
 
@@ -107,6 +107,13 @@ impl AlertCondition {
             price > target
         })
     }
+}
+
+/// `reference` moved by `percent` of its own size: up for a positive percent, on either side of
+/// zero.
+fn moved(reference: f64, percent: f64) -> f64 {
+    let signed = if reference < 0.0 { -percent } else { percent };
+    reference * (1.0 + signed / 100.0)
 }
 
 /// The on-disk shape: `{"tag":"crossesAbove","target":1.0}`, unknown tags tolerated.
@@ -313,6 +320,12 @@ pub struct AlertAsset {
 }
 
 impl AlertAsset {
+    /// Whether an alert on this market can have `level`: a price is above zero, a value of the
+    /// user's own series is any number.
+    pub fn accepts_level(&self, level: f64) -> bool {
+        level.is_finite() && (level > 0.0 || self.instrument.source.takes_alert_levels_below_zero())
+    }
+
     pub fn new(
         instrument: InstrumentId,
         symbol: impl Into<String>,
@@ -359,6 +372,9 @@ pub struct PriceAlert {
     pub armed: bool,
     #[serde(default)]
     pub previous_value: Option<f64>,
+    /// The time of the quote `previous_value` is from, to know a correction from a new value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous_at_ms: Option<i64>,
     #[serde(default)]
     pub last_fingerprint: Option<String>,
     #[serde(default)]
@@ -390,6 +406,7 @@ impl PriceAlert {
             note: String::new(),
             armed: true,
             previous_value: None,
+            previous_at_ms: None,
             last_fingerprint: None,
             created_at_ms: now_ms,
             updated_at_ms: now_ms,

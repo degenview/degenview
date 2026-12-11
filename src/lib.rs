@@ -7,7 +7,9 @@ mod crash_report;
 mod format;
 mod graphics;
 mod host;
+mod http_server;
 mod i18n;
+mod ingest;
 #[cfg(test)]
 mod layout_tests;
 mod mcp;
@@ -51,6 +53,16 @@ pub fn run_gui_with(
     service::net::init(&degenview_market_core::lock::lock(&store));
     // Before the first window draws: every label is looked up in this language.
     host::language::init(&degenview_market_core::lock::lock(&store));
+    // Held until the app ends: the alert service reads data sources only while no app is open.
+    // Without it the two may read one file twice, which changes nothing.
+    let _open = paths::data_dir().and_then(|data| service::custom::away::AppOpen::say(&data).ok());
+    // Before the first chart draws: it asks what each of the user's own series is.
+    {
+        let store = degenview_market_core::lock::lock(&store);
+        let series = store.data_series();
+        service::custom::set_definitions(series.clone());
+        service::custom::supervisor().apply(&store.data_sources(), &series);
+    }
     // Register the system time-zone offset provider and load the saved chart time zone.
     model::timezone::set_system_offset_provider(service::system::timezone::local_utc_offset_secs);
     model::timezone::set_active_timezone(
@@ -127,6 +139,9 @@ pub fn run_gui_with(
                     return Err("only a software renderer on these backends".into());
                 }
                 ready.store(true, std::sync::atomic::Ordering::Relaxed);
+                // Data of the user's own arrives on threads: an idle window draws it at once.
+                let window = creation.egui_ctx.clone();
+                service::custom::changes::set_waker(move || window.request_repaint());
                 Ok(Box::new(DegenViewApp::new(creation, store, sync)))
             }),
         );

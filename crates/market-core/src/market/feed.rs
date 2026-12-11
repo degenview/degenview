@@ -104,7 +104,8 @@ impl DataSource {
             return !(yahoo_listing::is_open(symbol, now_ms)
                 || yahoo_listing::is_open(symbol, now_ms - SETTLING_MS));
         }
-        if !grid.is_us_session() {
+        // A user's series on the stock session can still be corrected at any hour.
+        if !grid.is_us_session() || self == Self::Custom {
             return false;
         }
         let day = grid.session_day(now_ms);
@@ -167,7 +168,7 @@ impl DataSource {
     /// and biquote, which answers a request with a tick that may be minutes old. Paper trading
     /// ages such a quote from its tick, not from when it was read.
     pub fn prices_age_from_their_tick(self) -> bool {
-        self.answers_with_kept_readings() || self == Self::Biquote
+        self.answers_with_kept_readings() || matches!(self, Self::Biquote | Self::Custom)
     }
 
     /// Whether the last close of a chart of `symbol` at `timeframe` is the newest price there is
@@ -190,7 +191,7 @@ impl DataSource {
             });
         }
         !(self.answers_with_kept_readings()
-            || self == Self::Biquote
+            || matches!(self, Self::Biquote | Self::Custom)
             || self == Self::Alpaca
                 && self.option(symbol).is_none()
                 && AlpacaFeed::for_bars(timeframe, session).is_delayed())

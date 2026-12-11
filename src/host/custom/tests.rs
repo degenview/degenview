@@ -1,0 +1,202 @@
+use super::*;
+use crate::service::custom::tests::Scratch;
+
+#[test]
+fn a_file_is_looked_at_whole_or_in_part() {
+    let file = Scratch::new("time,price\n2024-03-05,1\n");
+    let (connector, found) = look_at(file.path()).unwrap().unwrap();
+    assert_eq!(connector.place(), file.path().to_string_lossy());
+    assert_eq!(found.columns, ["time", "price"]);
+
+    // A document longer than the sample is read whole.
+    let rows: Vec<String> = (0..60_000)
+        .map(|n| format!("{{\"t\":{},\"price\":1}}", 1_700_000_000 + n))
+        .collect();
+    file.write(&format!("[{}]", rows.join(",\n ")));
+    let (_, found) = look_at(file.path()).unwrap().unwrap();
+    // The keys of a JSON object come in alphabetical order.
+    assert_eq!(found.columns, ["price", "t"]);
+
+    file.write("");
+    assert!(look_at(file.path()).is_err());
+}
+
+#[test]
+fn a_setup_keeps_a_sources_codes_to_change_it_and_new_ones_to_copy_it() {
+    let file = Scratch::new("time,price\n2024-03-05,1\n2024-03-06,2\n");
+    let store = Store::open_in_memory().unwrap();
+    let (connector, found) = look_at(file.path()).unwrap().unwrap();
+    let first = draft(&store, connector.clone(), found.clone(), None);
+    let (source, series) = first.build("one").unwrap();
+    let code = series[0].code.clone();
+    let _ = catalog::save(&store, source, series).unwrap();
+    let (source, series) = held(&store, "one").unwrap();
+
+    let mut from = From {
+        setup: Setup::of(&source, &series),
+        reuse: Reuse::Edit,
+        editing: Some(source.clone()),
+    };
+    let changed = draft(&store, connector.clone(), found.clone(), Some(&from));
+    let (next, kept) = changed.build("one").unwrap();
+    assert_eq!(kept[0].code, code);
+    assert_eq!(next.mapping, source.mapping);
+    assert!(!changed.rereads(&source, &from.setup));
+
+    from.reuse = Reuse::Copy;
+    from.editing = None;
+    let (_, copied) = draft(&store, connector, found, Some(&from))
+        .build("two")
+        .unwrap();
+    assert_ne!(copied[0].code, code);
+}
+
+#[test]
+fn a_second_source_of_the_same_place_is_numbered() {
+    let file = Scratch::new("time,price\n2024-03-05,1\n");
+    let store = Store::open_in_memory().unwrap();
+    let (connector, found) = look_at(file.path()).unwrap().unwrap();
+    let (source, series) = draft(&store, connector, found, None).build("one").unwrap();
+    let name = source.name.clone();
+    let _ = catalog::save(&store, source, series).unwrap();
+
+    assert_eq!(own_name(&store, "two", &name), format!("{name} (2)"));
+    assert_eq!(own_name(&store, "one", &name), name);
+}
+
+#[test]
+fn a_file_that_is_no_setup_is_refused() {
+    let file = Scratch::new("{\"version\": 99}");
+    assert!(read_setup(file.path()).unwrap_err().contains("newer"));
+    file.write("time,price\n");
+    assert!(
+        read_setup(file.path())
+            .unwrap_err()
+            .contains("not a saved setup")
+    );
+}
+
+#[test]
+fn a_key_stays_with_the_server_it_was_typed_for() {
+    let mut form = WebForm {
+        url: "https://api.test/x".to_owned(),
+        auth: crate::model::custom::AuthKind::Bearer,
+        ..WebForm::default()
+    };
+    let Ok(Asked::Api(settings)) = form.settings() else {
+        panic!("the form is complete");
+    };
+    let source = SourceDefinition {
+        id: "web-host-test".to_owned(),
+        name: "api.test".to_owned(),
+        enabled: true,
+        connector: Connector::Rest {
+            request: settings.clone(),
+            format: degenview_data::decode::Format::Ndjson,
+        },
+        mapping: degenview_data::mapping::Mapping::new(
+            "t",
+            degenview_data::mapping::ValueColumns::Ticks { price: "p".into() },
+        ),
+        aliases: Default::default(),
+    };
+    let nothing = Secret::default();
+    assert!(keep_secret(&source, &nothing).is_err());
+    keep_secret(&source, &Secret("k3y-k3y".to_owned())).unwrap();
+    // Changing the source without typing the key again keeps it.
+    keep_secret(&source, &nothing).unwrap();
+    let editing = Some(source.id.as_str());
+    assert_eq!(
+        secret_for(settings.origin(), &nothing, editing).as_deref(),
+        Some("k3y-k3y")
+    );
+
+    form.url = "https://elsewhere.test/x".to_owned();
+    let moved = form.settings().unwrap();
+    assert_eq!(secret_for(moved.origin(), &nothing, editing), None);
+    assert!(ask(moved, &nothing, editing).is_err());
+}
+
+#[test]
+fn a_stream_is_listened_to_for_a_moment_to_propose_how_to_read_it() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("ws://{}", listener.local_addr().unwrap());
+    std::thread::spawn(move || {
+        let (stream, _) = listener.accept().unwrap();
+        let mut socket = tungstenite::accept(stream).unwrap();
+        let row = r#"{"time":1700000000,"price":5}"#;
+        socket.send(tungstenite::Message::text(row)).unwrap();
+        let _ = socket.close(None);
+        while socket.read().is_ok() {}
+    });
+    let form = WebForm {
+        url,
+        ..WebForm::for_stream()
+    };
+    let (connector, found) = ask(form.settings().unwrap(), &Secret::default(), None)
+        .unwrap()
+        .unwrap();
+    assert!(form.settings().unwrap().describes(&connector));
+    assert_eq!(found.columns, ["price", "time"]);
+    assert_eq!(found.mapping.unwrap().time, "time");
+}
+
+/// `cargo test --release -p degenview --lib what_a_thousand_series_cost -- --ignored --nocapture`.
+#[test]
+#[ignore = "prints timings for a person to read"]
+fn what_a_thousand_series_cost() {
+    use crate::service::custom;
+    use degenview_data_core::DataKind;
+    use degenview_market_core::DataSource;
+    let store = Store::open_in_memory().unwrap();
+    let series: Vec<SymbolDefinition> = (0..1_000)
+        .map(|n| {
+            let code = SymbolCode::parse(&format!("MANY_{n}")).unwrap();
+            SymbolDefinition::new(code, "many", DataKind::Ticks)
+        })
+        .collect();
+    let source = SourceDefinition {
+        id: "many".to_owned(),
+        name: "many".to_owned(),
+        enabled: false,
+        connector: Connector::Push {
+            token_sha256: String::new(),
+            register: true,
+            delete: false,
+        },
+        mapping: degenview_data::mapping::Mapping::new(
+            "t",
+            degenview_data::mapping::ValueColumns::Ticks { price: "p".into() },
+        ),
+        aliases: Default::default(),
+    };
+    store
+        .save_data_catalog(std::slice::from_ref(&source), &series)
+        .unwrap();
+    let started = Instant::now();
+    for definition in &series {
+        custom::add_for_test(definition.clone());
+    }
+    println!("publishing them one by one: {:?}", started.elapsed());
+
+    let each = |what: &str, times: u32, work: &mut dyn FnMut()| {
+        let started = Instant::now();
+        for _ in 0..times {
+            work();
+        }
+        println!("{what}: {:?}", started.elapsed() / times);
+    };
+    each("the Data Sources page reads its rows", 50, &mut || {
+        assert_eq!(rows(&store)[0].series.len(), 1_000);
+    });
+    let venue = crate::service::for_source(DataSource::Custom);
+    each("the picker lists them all", 50, &mut || {
+        assert!(venue.search().known_tickers("").hits.len() >= 1_000);
+    });
+    each("the picker searches them", 50, &mut || {
+        assert!(!venue.search().known_tickers("MANY_99").hits.is_empty());
+    });
+    each("a frame asks one market's facts", 100_000, &mut || {
+        std::hint::black_box(DataSource::Custom.market_grid("MANY_500"));
+    });
+}
