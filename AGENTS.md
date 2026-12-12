@@ -99,6 +99,10 @@ surrounding code, remove dead paths and update docs as needed. Add a regression 
 cause. Avoid symptom-only branches and temporary workarounds. Ask if you cannot resolve the
 cause, or if resolving it requires a user decision.
 
+Tests are for behaviour. Write none that only pins spacing, size, colour or position, a fixed
+cosmetic bug included: check those in a picture. Before adding one, look for a test that already
+covers the case and extend it.
+
 ## Adding a market
 
 A new market source is done when all of these hold; read [Market data](docs/agent-guides/market-data.md)

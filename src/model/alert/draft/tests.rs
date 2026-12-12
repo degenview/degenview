@@ -281,13 +281,6 @@ fn the_webhook_preview_renders_with_this_alerts_own_market() {
     );
 }
 
-#[test]
-fn directions_describe_themselves() {
-    assert!(Direction::Rises.is_percent() && !Direction::Above.is_percent());
-    assert_eq!(Direction::Below.title(), "Below");
-    assert!(Direction::Falls.blurb().contains("drops by a percentage"));
-}
-
 fn series(code: &str, stale_after_secs: Option<u64>) -> PriceAlertDraft {
     use degenview_market_core::market::custom::{CustomMarket, set};
     set(

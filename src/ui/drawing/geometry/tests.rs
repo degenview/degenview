@@ -274,25 +274,6 @@ fn an_arrow_marker_is_a_tapered_shaft_and_a_head() {
 }
 
 #[test]
-fn arrow_marks_keep_a_fixed_size_and_point_at_the_anchor() {
-    let up = arrow_mark(p(100.0, 100.0), true);
-    let down = arrow_mark(p(100.0, 100.0), false);
-    assert_eq!(up[0], p(100.0, 100.0 + MARK_GAP));
-    assert_eq!(down[0], p(100.0, 100.0 - MARK_GAP));
-    // The up arrow lies below the anchor, the down arrow above.
-    assert!(up.iter().all(|point| point.y >= 100.0));
-    assert!(down.iter().all(|point| point.y <= 100.0));
-    let height = up.iter().map(|point| point.y).fold(f32::MIN, f32::max) - up[0].y;
-    assert!(close(height, MARK_HEAD_HEIGHT + MARK_STEM_HEIGHT, 1e-4));
-    let width = up.iter().map(|point| point.x).fold(f32::MIN, f32::max)
-        - up.iter().map(|point| point.x).fold(f32::MAX, f32::min);
-    assert!(close(width, MARK_HEAD_WIDTH, 1e-4));
-    // Moving the anchor only translates it: the size never depends on the chart.
-    let moved = arrow_mark(p(400.0, -50.0), true);
-    assert_eq!(moved[1] - moved[0], up[1] - up[0]);
-}
-
-#[test]
 fn polygon_containment_is_even_odd() {
     let square = [p(0.0, 0.0), p(10.0, 0.0), p(10.0, 10.0), p(0.0, 10.0)];
     assert!(polygon_contains(&square, p(5.0, 5.0)));
@@ -658,18 +639,6 @@ fn the_stroke_mesh_is_one_colour_inside_and_fades_to_nothing_outside() {
     // Without a feather there is no fade at all.
     let hard = stroke_mesh(&[p(0.0, 0.0), p(60.0, 0.0)], 10.0, color, 0.0).unwrap();
     assert!(hard.vertices.iter().all(|vertex| vertex.color == color));
-}
-
-#[test]
-fn the_fill_mesh_is_a_single_colour_and_empty_for_nothing() {
-    let color = Color32::from_rgba_unmultiplied(0, 0, 255, 51);
-    let mesh = fill_mesh(
-        &[p(0.0, 0.0), p(10.0, 0.0), p(10.0, 10.0), p(0.0, 10.0)],
-        color,
-    );
-    assert!(!mesh.is_empty());
-    assert!(mesh.vertices.iter().all(|vertex| vertex.color == color));
-    assert!(fill_mesh(&[], color).is_empty());
 }
 
 #[test]

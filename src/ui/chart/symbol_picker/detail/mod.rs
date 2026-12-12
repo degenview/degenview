@@ -817,7 +817,6 @@ mod tests {
         assert_eq!(rows[0].1, "$31.6M");
         assert!(stat_rows(&EventStats::default()).is_empty());
     }
-
     #[test]
     fn a_late_markets_price_is_marked() {
         use crate::ui::render_tests::Screen;
@@ -848,12 +847,5 @@ mod tests {
         let marked = |symbol: &str| words(symbol).iter().any(|word| word == "D");
         assert!(marked("^RUT"), "{:?}", words("^RUT"));
         assert!(!marked("^GSPC"));
-    }
-
-    #[test]
-    fn a_move_up_is_green_and_down_red() {
-        assert_eq!(change_color(1.0), theme::UP);
-        assert_eq!(change_color(-1.0), theme::DOWN);
-        assert_ne!(change_color(0.0), theme::UP);
     }
 }

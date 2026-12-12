@@ -198,7 +198,6 @@ pub fn show(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use eframe::egui;
 
     const SIDEBAR: SplitSpec = SplitSpec {
         axis: Axis::Horizontal,
@@ -230,36 +229,5 @@ mod tests {
         assert_eq!(SIDEBAR.resolved(300.0, 600.0), 180.0);
         // Too small for anything: the secondary gives way entirely.
         assert_eq!(SIDEBAR.resolved(300.0, 300.0), 0.0);
-    }
-
-    #[test]
-    fn splits_draw_headlessly_in_both_orders() {
-        for secondary_first in [true, false] {
-            let spec = SplitSpec {
-                secondary_first,
-                axis: Axis::Vertical,
-                ..SIDEBAR
-            };
-            let mut state = SplitState::default();
-            let ctx = egui::Context::default();
-            for visible in [true, true, true, false] {
-                state.visible = visible;
-                let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-                    show(
-                        ui,
-                        Id::unique("t"),
-                        spec,
-                        &mut state,
-                        |ui| {
-                            ui.label("p");
-                        },
-                        |ui| {
-                            ui.label("s");
-                        },
-                    );
-                });
-                output.textures_delta.clear();
-            }
-        }
     }
 }

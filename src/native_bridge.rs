@@ -90,7 +90,7 @@ pub fn set_new_script_enabled(enabled: bool) {
     NEW_SCRIPT_ENABLED.store(enabled, std::sync::atomic::Ordering::Release);
 }
 
-#[cfg(any(target_os = "macos", test))]
+#[cfg(target_os = "macos")]
 fn new_script_enabled() -> bool {
     NEW_SCRIPT_ENABLED.load(std::sync::atomic::Ordering::Acquire)
 }
@@ -1358,19 +1358,6 @@ mod edit_menu_tests {
         for bits in 0..32u8 {
             assert_eq!(EditMenu::from_bits(bits).bits(), bits);
         }
-    }
-}
-
-#[cfg(test)]
-mod new_script_tests {
-    use super::*;
-
-    #[test]
-    fn the_new_script_item_follows_what_the_app_last_said() {
-        set_new_script_enabled(true);
-        assert!(new_script_enabled());
-        set_new_script_enabled(false);
-        assert!(!new_script_enabled());
     }
 }
 

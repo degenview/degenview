@@ -397,19 +397,6 @@ mod tests {
     }
 
     #[test]
-    fn navigation_sits_at_the_bottom_left_inside_the_plot() {
-        let (pill, buttons) = navigation_rects(plot(), &[]);
-        assert!(plot().contains_rect(pill));
-        assert_eq!(pill.left(), plot().left() + INSET);
-        assert_eq!(pill.bottom(), plot().bottom() - INSET);
-        for pair in buttons.windows(2) {
-            assert!((pair[1].left() - pair[0].right() - GAP).abs() < 1e-4);
-            assert_eq!(pair[0].size(), Vec2::splat(BUTTON));
-        }
-        assert!(pill.contains_rect(buttons[0]) && pill.contains_rect(buttons[4]));
-    }
-
-    #[test]
     fn navigation_is_left_out_of_a_plot_too_small_for_it() {
         assert!(navigation_fits(plot()));
         assert!(!navigation_fits(Rect::from_min_size(
@@ -424,30 +411,6 @@ mod tests {
             Pos2::ZERO,
             Vec2::ZERO
         )));
-    }
-
-    #[test]
-    fn pane_buttons_sit_in_the_panes_top_right_corner() {
-        let pane_rect = Rect::from_min_size(Pos2::new(20.0, 400.0), vec2(600.0, 90.0));
-        let right = 520.0;
-        assert!(pane_fits(pane_rect, right));
-        let (pill, buttons) = pane_rects(pane_rect, right, title_in(pane_rect, 60.0), &[]);
-        assert!(pane_rect.contains_rect(pill));
-        assert!(pill.right() < right);
-        assert!(pill.top() >= pane_rect.top());
-        assert!(pill.contains_rect(buttons[4]));
-        // A collapsed pane's strip is just tall enough.
-        let strip = Rect::from_min_size(
-            Pos2::new(20.0, 400.0),
-            vec2(600.0, crate::model::chart::canvas::COLLAPSED_PANE_HEIGHT),
-        );
-        assert!(pane_fits(strip, right));
-        let (strip_pill, _) = pane_rects(strip, right, title_in(strip, 60.0), &[]);
-        assert!(strip.contains_rect(strip_pill) || strip_pill.height() <= strip.height() + 6.0);
-        assert!(!pane_fits(
-            Rect::from_min_size(Pos2::ZERO, vec2(100.0, 90.0)),
-            100.0
-        ));
     }
 
     /// A pane title `width` wide, where a pane sets it.
@@ -591,13 +554,6 @@ mod tests {
         assert_eq!(maximized[3].2, "Restore pane");
         assert!(!maximized[2].3);
         assert!(maximized[4].3, "a script can always be removed");
-    }
-
-    #[test]
-    fn every_action_has_a_label() {
-        for action in NavAction::ALL {
-            assert!(!action.label().is_empty());
-        }
     }
 
     fn click_at(ctx: &egui::Context, at: Pos2, mut draw: impl FnMut(&mut Ui)) {

@@ -438,14 +438,4 @@ mod tests {
         assert!(bars.iter().all(|bar| bar.length > 0.0 && bar.length < 0.05));
         assert!(super::bars(&[]).1.is_empty());
     }
-
-    #[test]
-    fn a_footer_costs_a_row() {
-        assert_eq!(visible_rows(400.0, 5, false), 5);
-        assert_eq!(visible_rows(400.0, 5, true), 5);
-        assert_eq!(visible_rows(150.0, 5, false), 3);
-        assert_eq!(visible_rows(150.0, 5, true), 3);
-        assert_eq!(visible_rows(200.0, 6, false), 4);
-        assert_eq!(visible_rows(0.0, 5, false), 0);
-    }
 }

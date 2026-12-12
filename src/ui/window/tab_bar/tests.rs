@@ -5,7 +5,7 @@ use crate::model::tab::title::{Detail, TabChart, TabTitleStyle};
 use crate::service::watchlist_quotes::WatchlistQuoteBook;
 use crate::ui::icons::Icon;
 use crate::ui::theme;
-use eframe::egui::{self, Color32, Id, Pos2, Rect, pos2, vec2};
+use eframe::egui::{self, Id, Pos2, Rect, pos2, vec2};
 
 #[test]
 fn tabs_share_the_room_between_the_limits() {
@@ -470,81 +470,6 @@ fn paint_strip_linked(
     output.shapes
 }
 
-/// Rects filled with `color`: the lines under tabs.
-fn lines_of(shapes: &[egui::epaint::ClippedShape], color: Color32) -> usize {
-    shapes
-        .iter()
-        .filter(|clipped| matches!(&clipped.shape, egui::Shape::Rect(rect) if rect.fill == color))
-        .count()
-}
-
-#[test]
-fn a_tab_has_no_underline_unless_it_is_linked_and_then_it_is_its_colour() {
-    let orange =
-        crate::ui::window::tab_link_menu::swatch(crate::model::tab::link::LinkColor::Orange);
-    for style in TabTitleStyle::ALL {
-        for width in [1400.0, 700.0, 300.0] {
-            let plain = paint_strip(4, 1, width, style);
-            assert_eq!(lines_of(&plain, theme::SYSTEM_ACCENT), 0, "no blue line");
-            assert_eq!(
-                lines_of(&plain, orange),
-                0,
-                "unlinked: none, showing or not"
-            );
-            // Linked: its colour, whether it is the showing tab or not.
-            for active in [1, 2] {
-                let linked = paint_strip_linked(4, active, width, style, Some(2));
-                assert_eq!(lines_of(&linked, orange), 1, "{style:?} at {width}");
-                assert_eq!(lines_of(&linked, theme::SYSTEM_ACCENT), 0);
-            }
-        }
-    }
-}
-
-fn tab_separators(shapes: &[egui::epaint::ClippedShape]) -> usize {
-    shapes
-        .iter()
-        .filter(|clipped| match &clipped.shape {
-            egui::Shape::LineSegment { points, stroke } => {
-                stroke.color == theme::border()
-                    && points[0].x == points[1].x
-                    && (points[1].y - points[0].y).abs() == SEPARATOR_HEIGHT
-            }
-            _ => false,
-        })
-        .count()
-}
-
-#[test]
-fn a_hairline_divides_two_tabs_only_when_neither_is_showing() {
-    // Five tabs: four gaps. The showing tab takes the gaps on both its sides.
-    assert_eq!(
-        tab_separators(&paint_strip(5, 0, 1400.0, TabTitleStyle::Full)),
-        3
-    );
-    assert_eq!(
-        tab_separators(&paint_strip(5, 2, 1400.0, TabTitleStyle::Full)),
-        2
-    );
-    assert_eq!(
-        tab_separators(&paint_strip(5, 4, 1400.0, TabTitleStyle::Full)),
-        3
-    );
-    // A lone tab, or one next to nothing else, has none; two tabs with one showing too.
-    assert_eq!(
-        tab_separators(&paint_strip(1, 0, 1400.0, TabTitleStyle::Full)),
-        0
-    );
-    assert_eq!(
-        tab_separators(&paint_strip(2, 0, 1400.0, TabTitleStyle::Full)),
-        0
-    );
-    assert_eq!(
-        tab_separators(&paint_strip(3, 1, 1400.0, TabTitleStyle::Full)),
-        0
-    );
-}
-
 /// The strip in its panel over a bar, as a window lays them out.
 fn strip_over_bar(ui: &mut egui::Ui, quotes: &WatchlistQuoteBook, active: TabId) {
     let tabs: Vec<TabView> = ["BTCUSDT", "Portfolio", "Pine Studio"]
@@ -577,56 +502,6 @@ fn strip_over_bar(ui: &mut egui::Ui, quotes: &WatchlistQuoteBook, active: TabId)
     egui::CentralPanel::default()
         .frame(egui::Frame::new().fill(theme::chrome()))
         .show(ui, |_| {});
-}
-
-#[test]
-fn the_line_under_the_strip_goes_round_the_showing_tab() {
-    let ctx = egui::Context::default();
-    let quotes = WatchlistQuoteBook::default();
-    let input = egui::RawInput {
-        screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(900.0, 120.0))),
-        ..Default::default()
-    };
-    let mut output = ctx.run_ui(input, |ui| strip_over_bar(ui, &quotes, 2));
-    output.textures_delta.clear();
-    let tab = output
-        .shapes
-        .iter()
-        .find_map(|clipped| match &clipped.shape {
-            egui::Shape::Rect(rect)
-                if rect.fill == theme::chrome()
-                    && rect.rect.bottom() == HEIGHT
-                    && rect.rect.top() > 0.0 =>
-            {
-                Some(rect.rect)
-            }
-            _ => None,
-        })
-        .expect("the showing tab has the bar's colour down to the bar");
-    let rules: Vec<[Pos2; 2]> = output
-        .shapes
-        .iter()
-        .filter_map(|clipped| match &clipped.shape {
-            egui::Shape::LineSegment { points, .. }
-                if points[0].y == points[1].y && (points[0].y - HEIGHT).abs() <= 1.0 =>
-            {
-                Some(*points)
-            }
-            _ => None,
-        })
-        .collect();
-    assert_eq!(rules.len(), 2, "one rule either side of the showing tab");
-    assert_eq!((rules[0][0].x, rules[1][1].x), (0.0, 900.0));
-    assert!(rules[0][1].x < tab.left() && rules[1][0].x > tab.right());
-    let near = |a: f32, b: f32| (a - b).abs() < 0.01;
-    let outline = output.shapes.iter().any(|clipped| {
-        matches!(&clipped.shape, egui::Shape::Path(path)
-            if !path.closed
-                && path.points.first().is_some_and(|point| near(point.x, rules[0][1].x))
-                && path.points.last().is_some_and(|point| near(point.x, rules[1][0].x))
-                && path.points.iter().any(|point| near(point.y, tab.top() + 0.5)))
-    });
-    assert!(outline, "the line joins the two rules over the tab");
 }
 
 /// Pictures of the strip over its bar, written with `DEGENVIEW_GALLERY_DIR` set.

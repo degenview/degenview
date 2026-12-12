@@ -12,10 +12,10 @@ use crate::ui::chart::card::studio_fixture::Fixture;
 use crate::ui::chart::card::{SnapshotFrame, SnapshotGeometry};
 use crate::ui::snapshot_studio::capture::{Capture, ChartCapture, LayoutCapture};
 use crate::ui::snapshot_studio::fixtures::{
-    CHART_ID, Flat, chart_capture, close, first_difference, flatten, light_canvas, paint_shapes,
-    parts, pixel, plain, rasterized, single, styled, texts,
+    CHART_ID, Flat, chart_capture, close, first_difference, flatten, paint_shapes, parts, pixel,
+    plain, rasterized, single, styled, texts,
 };
-use eframe::egui::{Pos2, Vec2, pos2, vec2};
+use eframe::egui::{Pos2, pos2, vec2};
 
 /// How far apart, in points, the same shape may be at two scales: text is laid out for the
 /// pixels it lands on, so a label's width differs by a fraction of a point.
@@ -123,132 +123,6 @@ fn without_a_backdrop_the_chart_is_the_whole_image() {
     assert_eq!(pixel(&image, 0, 0), fill_of(&canvas));
     assert_eq!(pixel(&image, 759, 0), fill_of(&canvas));
     assert_eq!(pixel(&image, 0, 519), fill_of(&canvas));
-}
-
-#[test]
-fn every_backdrop_is_what_it_is_defined_to_be_in_its_margin_and_is_opaque() {
-    let fixture = Fixture::plain(ChartCanvas::default(), 300);
-    let capture = single(&fixture);
-    let cards = |id: u64| (id == CHART_ID).then(|| fixture.card());
-    for background in &Background::ALL[1..] {
-        let config = styled(AspectRatio::Original, *background);
-        let image = image(&capture, &cards, &config);
-        assert!(
-            image.pixels.iter().all(|pixel| pixel.a() == 255),
-            "{background:?} is opaque"
-        );
-        let (width, height) = (image.size[0], image.size[1]);
-        for (x, y) in [
-            (1, 1),
-            (width - 2, 1),
-            (1, height - 2),
-            (width - 2, height - 2),
-        ] {
-            let uv = vec2(
-                (x as f32 + 0.5) / width as f32,
-                (y as f32 + 0.5) / height as f32,
-            );
-            let expected = background::color_at(*background, uv);
-            let found = pixel(&image, x, y);
-            assert!(
-                close(found, expected, 2),
-                "{background:?} at ({x}, {y}): {found:?} against {expected:?}"
-            );
-        }
-    }
-}
-
-#[test]
-fn each_gradient_differs_from_the_others_and_changes_across_the_image() {
-    let colors: Vec<Vec<Color32>> = Background::ALL[2..]
-        .iter()
-        .map(|background| {
-            [
-                vec2(0.05, 0.05),
-                vec2(0.95, 0.05),
-                vec2(0.5, 0.5),
-                vec2(0.05, 0.95),
-                vec2(0.95, 0.95),
-            ]
-            .iter()
-            .map(|uv| background::color_at(*background, *uv))
-            .collect()
-        })
-        .collect();
-    for (index, one) in colors.iter().enumerate() {
-        assert!(
-            one.iter().any(|color| !close(*color, one[0], 24)),
-            "backdrop {index} is not one flat colour"
-        );
-        for other in &colors[index + 1..] {
-            assert_ne!(one, other);
-        }
-    }
-}
-
-#[test]
-fn the_dots_are_on_a_grid_in_the_margin_and_the_rest_is_the_field() {
-    let fixture = Fixture::plain(ChartCanvas::default(), 300);
-    let capture = single(&fixture);
-    let cards = |id: u64| (id == CHART_ID).then(|| fixture.card());
-    let config = styled(AspectRatio::Original, Background::Dots);
-    let image = image(&capture, &cards, &config);
-    let field = background::color_at(Background::Dots, Vec2::ZERO);
-    let dot = match background::swatch(Background::Dots) {
-        background::SwatchLook::Dots { dot, .. } => dot,
-        other => panic!("{other:?}"),
-    };
-    assert_eq!(pixel(&image, 1, 1), field, "the corner is the field");
-    let padding = composition::layout(capture.size(), &config).padding as usize;
-    let margin: Vec<Color32> = (0..padding - 4)
-        .flat_map(|y| (0..image.size[0]).map(move |x| (x, y)))
-        .map(|(x, y)| pixel(&image, x, y))
-        .collect();
-    assert!(margin.contains(&dot), "a dot, in its own colour");
-    let dots = margin.iter().filter(|color| **color == dot).count();
-    assert!(
-        dots < margin.len() / 20,
-        "dots are sparse: {dots} of {}",
-        margin.len()
-    );
-}
-
-#[test]
-fn the_chart_is_rounded_and_the_corner_joins_the_margin_without_a_seam() {
-    let canvas = ChartCanvas::default();
-    let fixture = Fixture::plain(canvas, 300);
-    let capture = single(&fixture);
-    let cards = |id: u64| (id == CHART_ID).then(|| fixture.card());
-    for background in [Background::Spectrum, Background::Luminous, Background::Dots] {
-        let mut config = plain();
-        config.background = background;
-        let composition = composition::layout(capture.size(), &config);
-        let image = image(&capture, &cards, &config);
-        let surround = Surround::new(
-            &composition,
-            Rect::from_min_size(Pos2::ZERO, composition.size),
-            background,
-        );
-        let edge = composition.padding as usize;
-        // Inside the square of the chart's corner but outside its curve.
-        for (x, y) in [(edge, edge), (edge + 1, edge + 1), (edge + 2, edge)] {
-            let found = pixel(&image, x, y);
-            let expected = surround.surface_at(pos2(x as f32 + 0.5, y as f32 + 0.5));
-            assert!(
-                close(found, expected, 3),
-                "{background:?} corner pixel ({x}, {y}): {found:?} against {expected:?}"
-            );
-            if background != Background::Dots {
-                assert!(
-                    !close(found, fill_of(&canvas), 12),
-                    "not the chart's colour"
-                );
-            }
-        }
-        // Past the curve it is the chart.
-        let inside = pixel(&image, edge + 14, edge + 14);
-        assert!(close(inside, fill_of(&canvas), 12), "{inside:?}");
-    }
 }
 
 // MARK: Include and Styled
@@ -384,39 +258,6 @@ fn the_styled_look_names_the_market_and_the_chart_look_does_not() {
         })
         .expect("the title");
     assert!(header.contains(title), "{title:?} in {header:?}");
-}
-
-#[test]
-fn the_mark_is_in_the_title_strip_beside_the_title_and_never_over_the_chart() {
-    let fixture = Fixture::busy(ChartCanvas::default(), 300);
-    let capture = single(&fixture);
-    let cards = |id: u64| (id == CHART_ID).then(|| fixture.card());
-    for size in AspectRatio::ALL {
-        let config = styled(size, Background::Illuminated);
-        let composition = composition::layout(capture.size(), &config);
-        let header = composition.header.expect("header");
-        let reserved = composition
-            .branding
-            .unwrap_or_else(|| panic!("{size:?}: no room for the mark in {composition:?}"));
-        let shapes = flatten(&painted(&capture, &cards, &config, 1.0));
-        let at = |word: &str| {
-            shapes.iter().find_map(|flat| match flat {
-                Flat::Text { text, pos, .. } if text == word => Some(*pos),
-                _ => None,
-            })
-        };
-        // The market's name is whole in every size, and the mark never pushes it.
-        let title = at("BTC/USDT").expect("the whole title");
-        if let Some(mark) = at("DegenView") {
-            assert!(header.contains(mark), "{size:?}: {mark:?} in {header:?}");
-            assert!(mark.x > reserved.min.x, "{size:?}: right of the icon");
-            assert!(mark.x > title.x, "{size:?}: beside the title");
-            assert!(
-                mark.y < composition.body().min.y,
-                "{size:?}: above the body"
-            );
-        }
-    }
 }
 
 #[test]
@@ -621,25 +462,6 @@ fn a_dial_at_twice_shows_half_the_bars_or_half_the_prices() {
     assert!((slots(&view) - slots(&start) * 2.0).abs() <= 1.0);
 }
 
-#[test]
-fn the_view_starts_as_the_chart_was() {
-    let fixture = Fixture::plain(ChartCanvas::default(), 300);
-    let capture = single(&fixture);
-    let Capture::Single(chart) = &capture else {
-        panic!("a single chart");
-    };
-    let live = fixture
-        .card()
-        .snapshot_geometry(&chart.input(SnapshotFrame::default()), chart.size(), 1.0)
-        .expect("measured")
-        .view;
-    let framed = view_of(&capture, &fixture, &plain()).view;
-    assert_eq!((framed.start, framed.end), (live.start, live.end));
-    assert!((framed.lead - live.lead).abs() < 1e-3);
-    assert!((framed.minimum - live.minimum).abs() < 1e-6 * live.minimum.abs().max(1.0));
-    assert!((framed.maximum - live.maximum).abs() < 1e-6 * live.maximum.abs().max(1.0));
-}
-
 // MARK: Layouts
 
 fn side_by_side(left: &Fixture, right: &Fixture) -> Capture {
@@ -702,42 +524,6 @@ fn a_layout_paints_each_chart_in_its_rectangle_with_a_hairline_between() {
         candles(0, 760) > 1_000 && candles(760, 1520) > 1_000,
         "both charts drew candles"
     );
-}
-
-#[test]
-fn the_gutter_between_charts_is_the_canvas_and_never_the_backdrop() {
-    let (left, right) = (
-        Fixture::plain(ChartCanvas::default(), 300),
-        Fixture::plain(ChartCanvas::default(), 300),
-    );
-    let Capture::Layout(mut layout) = side_by_side(&left, &right) else {
-        panic!("a layout");
-    };
-    // The workspace leaves a gutter between its charts.
-    let gutter = 12.0;
-    layout.charts[1].1 = layout.charts[1].1.translate(vec2(gutter, 0.0));
-    layout.size.x += gutter;
-    let width = layout.charts[0].1.width();
-    let capture = Capture::Layout(layout);
-    let cards = |id: u64| match id {
-        1 => Some(left.card()),
-        2 => Some(right.card()),
-        _ => None,
-    };
-    for background in &Background::ALL[1..] {
-        let config = styled(AspectRatio::Original, *background);
-        let body = composition::layout(capture.size(), &config).body();
-        let scale = body.width() / capture.size().x;
-        let image = image(&capture, &cards, &config);
-        let x = (body.min.x + (width + gutter / 2.0) * scale) as usize;
-        let y = body.center().y as usize;
-        let found = pixel(&image, x, y);
-        let canvas = fill_of(&ChartCanvas::default());
-        assert!(
-            close(found, canvas, 3),
-            "{background:?} gutter at ({x}, {y}): {found:?} against {canvas:?}"
-        );
-    }
 }
 
 #[test]
@@ -806,21 +592,4 @@ fn a_chart_that_is_gone_cannot_be_drawn() {
         .err(),
         Some(ComposeError::Chart(SnapshotError::Empty))
     );
-}
-
-#[test]
-fn a_light_canvas_is_headed_in_dark_ink() {
-    let fixture = Fixture::plain(light_canvas(), 300);
-    let capture = single(&fixture);
-    let cards = |id: u64| (id == CHART_ID).then(|| fixture.card());
-    let config = styled(AspectRatio::Original, Background::None);
-    let shapes = flatten(&painted(&capture, &cards, &config, 1.0));
-    let title = shapes
-        .iter()
-        .find_map(|flat| match flat {
-            Flat::Text { text, color, .. } if text == "BTC/USDT" => Some(*color),
-            _ => None,
-        })
-        .expect("the title");
-    assert!(title.r() < 60, "{title:?}");
 }

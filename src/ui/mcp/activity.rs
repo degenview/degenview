@@ -1485,22 +1485,6 @@ mod tests {
     }
 
     #[test]
-    fn nothing_is_painted_outside_the_sheet() {
-        // Screen 900 wide, so the 760-wide sheet spans 70 to 830.
-        let mut entries = log(30);
-        entries[2].tool = "degenview_".to_owned() + &"long_tool_name_".repeat(6);
-        entries[2].client_name = "A client with a very long name ".repeat(5);
-        let session = Session::new(input(&entries));
-        assert!(session.last.len() > 50);
-        for (text, rect) in &session.last {
-            assert!(
-                rect.left() >= 70.0 - 0.5 && rect.right() <= 830.0 + 0.5,
-                "{text:?} is painted at {rect:?}"
-            );
-        }
-    }
-
-    #[test]
     fn page_up_and_page_down_turn_pages_and_stop_at_the_ends() {
         let entries = log(60);
         let mut session = Session::new(input(&entries));
