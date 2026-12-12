@@ -497,16 +497,25 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             line(&[p(8.0, 8.0), p(8.0, 2.6)]);
             line(&[p(8.0, 8.0), p(13.3, 8.0)]);
         }
+
         Icon::Layers => {
-            for (left, top, right, bottom) in [(3.0, 2.0, 12.5, 10.0), (1.5, 5.0, 11.0, 13.0)] {
-                painter.rect_stroke(
-                    rect_of(p(left, top), p(right, bottom)),
-                    round(1.5),
-                    stroke,
-                    StrokeKind::Middle,
-                );
-            }
+            // Top: closed rounded diamond.
+            line(&arc(8.0, 4.24, 0.528, -116.565, -63.435));
+            line(&[p(8.236, 3.168), p(13.656, 5.877)]);
+            line(&arc(13.419, 6.35, 0.528, -63.435, 63.435));
+            line(&[p(13.656, 6.823), p(8.236, 9.532)]);
+            line(&arc(8.0, 9.06, 0.528, 63.435, 116.565));
+            line(&[p(7.764, 9.532), p(2.464, 6.823)]);
+            line(&arc(2.701, 6.35, 0.528, 116.565, 243.435));
+            line(&[p(2.464, 5.877), p(7.764, 3.168)]);
+            // Back: open rounded diamond.
+            line(&arc(2.06, 9.65, 0.66, 115.0, 180.0));
+            line(&[p(1.783, 10.25), p(7.459, 12.831)]);
+            line(&arc(8.004, 11.63, 1.32, 65.6, 114.4));
+            line(&[p(8.547, 12.831), p(14.217, 10.25)]);
+            line(&arc(13.94, 9.65, 0.66, 0.0, 65.0));
         }
+
         Icon::Folder | Icon::FolderPlus => {
             // The back with its tab, as one outline.
             line(&[
