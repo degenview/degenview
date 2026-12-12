@@ -5,16 +5,18 @@
 
 use crate::service::work_queue::wait_until;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use degenview_brokers::coinbase::fake::{CoinbaseExchange, credentials, generate_key_pem};
 use degenview_brokers::testing::conformance::Exchange as _;
 use degenview_brokers::{
-    BrokerId, MemorySecretStore, OrderDraft, OrderKind, ProductId, Side, Status, TimeInForce,
+    BrokerId, Env, MemorySecretStore, OrderDraft, OrderKind, ProductId, SecretStore, Side, Status,
+    TimeInForce,
 };
 use eframe::egui::{self, Vec2};
 
-use crate::host::broker::{BrokerHost, account_of, store_journal, test_support};
+use crate::host::broker::test_support::{self, Gate, GatedNetwork, GatedSecrets};
+use crate::host::broker::{BrokerHost, PROFILE, account_of, store_journal};
 use crate::store::Store;
 use crate::ui::broker::panel::{self, BrokerPanelState, BrokerTab};
 use crate::ui::render_tests::Screen;
@@ -29,11 +31,22 @@ struct Rig {
 }
 
 fn rig() -> Rig {
-    let exchange = CoinbaseExchange::start();
-    let store = Arc::new(Mutex::new(Store::open_in_memory().expect("store")));
-    let env = test_support::env(&exchange);
-    let host = BrokerHost::new(
+    rig_over(
+        CoinbaseExchange::start(),
         Arc::new(MemorySecretStore::new()),
+        |env| env,
+    )
+}
+
+fn rig_over(
+    exchange: CoinbaseExchange,
+    secrets: Arc<dyn SecretStore>,
+    network: impl FnOnce(Env) -> Env,
+) -> Rig {
+    let store = Arc::new(Mutex::new(Store::open_in_memory().expect("store")));
+    let env = network(test_support::env(&exchange));
+    let host = BrokerHost::new(
+        secrets,
         Arc::new(store_journal(store.clone())),
         Some(store.clone()),
         env,
@@ -599,24 +612,50 @@ fn a_review_of_an_edit_does_not_survive_the_order_changing_under_it() {
     assert_eq!(posts(&rig, "/orders/edit"), 0, "nothing was sent");
 }
 
-/// Typing a key and pressing Connect must never stall a frame: the check and the save happen off
-/// the interface thread or are quick, and the page after connecting draws at once.
+/// The broker page over a secret store and a network that hold their work at gates.
+struct Stalled {
+    rig: Rig,
+    network: Arc<Gate>,
+    saving: Arc<Gate>,
+    secrets: Arc<GatedSecrets>,
+}
+
+fn stalled_rig() -> Stalled {
+    let network = Gate::closed();
+    let saving = Gate::closed();
+    let secrets = GatedSecrets::new(saving.clone());
+    let rig = rig_over(CoinbaseExchange::start(), secrets.clone(), |env| {
+        env.with_network(Arc::new(GatedNetwork(network.clone())))
+    });
+    Stalled {
+        rig,
+        network,
+        saving,
+        secrets,
+    }
+}
+
+/// Typing a key and pressing Connect must never stall a frame: the check and the save run off the
+/// interface thread, and the page goes on drawing while either of them takes its time.
 #[test]
 fn connecting_a_key_from_the_settings_page_never_stalls_a_frame() {
-    let rig = rig();
+    let Stalled {
+        rig,
+        network,
+        saving,
+        secrets,
+    } = stalled_rig();
     let broker = degenview_brokers::registry::by_id(ID).expect("coinbase");
     let key = credentials(&generate_key_pem());
     let mut state = brokers::BrokersState::default();
     let mut screen = Screen::new(Vec2::new(600.0, 900.0));
-    let mut slowest = Duration::ZERO;
     let mut draw = |state: &mut brokers::BrokersState| {
-        let start = Instant::now();
-        frames(&mut screen, 1, |ui| {
+        screen.run(vec![], |ui| {
+            theme::sync(ui.ctx());
             egui::CentralPanel::default().show(ui, |ui| {
                 brokers::body(ui, state, &rig.hub);
             });
         });
-        slowest = slowest.max(start.elapsed() - Duration::from_millis(15));
     };
     draw(&mut state);
     state.connect_for_test(
@@ -627,6 +666,29 @@ fn connecting_a_key_from_the_settings_page_never_stalls_a_frame() {
             ("private_key", key.get("private_key").unwrap()),
         ],
     );
+
+    // The broker does not answer the check: the page draws on, and nothing is saved or connected.
+    wait_until("the check never reached the network", || network.reached());
+    for _ in 0..20 {
+        draw(&mut state);
+    }
+    assert!(!network.gave_up(), "a frame waited for the check");
+    assert!(!saving.reached(), "saved before the check had passed");
+    assert!(rig.host.snapshot(ID).is_none(), "connected unchecked");
+    network.open();
+
+    // The secret store does not answer the save (a Keychain prompt): the page still draws.
+    wait_until("the key was never saved", || {
+        draw(&mut state);
+        saving.reached()
+    });
+    for _ in 0..20 {
+        draw(&mut state);
+    }
+    assert!(!saving.gave_up(), "a frame waited for the save");
+    assert!(!secrets.inner.is_configured(ID, PROFILE), "not saved yet");
+    saving.open();
+
     wait_until("the key never connected", || {
         draw(&mut state);
         rig.host
@@ -636,18 +698,20 @@ fn connecting_a_key_from_the_settings_page_never_stalls_a_frame() {
     for _ in 0..20 {
         draw(&mut state);
     }
-    assert!(rig.host.snapshot(ID).is_some(), "connected");
-    assert!(
-        slowest < Duration::from_millis(250),
-        "a frame took {slowest:?}"
-    );
+    assert!(secrets.inner.is_configured(ID, PROFILE), "saved");
 }
 
 /// A base64 secret (Coinbase's Ed25519 form) typed or pasted into the secret box, character by
-/// character and at once, draws every frame quickly.
+/// character and at once, never stalls a frame: typing asks nothing of the broker or the secret
+/// store, so there is nothing for a frame to wait for.
 #[test]
 fn typing_a_base64_secret_never_stalls_a_frame() {
-    let rig = rig();
+    let Stalled {
+        rig,
+        network,
+        saving,
+        ..
+    } = stalled_rig();
     let broker = degenview_brokers::registry::by_id(ID).expect("coinbase");
     let credential = &broker.descriptor().credential_fields[1];
     let secret = "M".repeat(86) + "==";
@@ -655,16 +719,13 @@ fn typing_a_base64_secret_never_stalls_a_frame() {
     state.open_for_test("coinbase");
     let mut screen = Screen::new(Vec2::new(600.0, 900.0));
     let ctx = screen.ctx.clone();
-    let slowest = std::cell::Cell::new(Duration::ZERO);
     let mut step = |events: Vec<egui::Event>, state: &mut brokers::BrokersState| {
-        let start = Instant::now();
         screen.run(events, |ui| {
             theme::sync(ui.ctx());
             egui::CentralPanel::default().show(ui, |ui| {
                 brokers::body(ui, state, &rig.hub);
             });
         });
-        slowest.set(slowest.get().max(start.elapsed()));
     };
     step(vec![], &mut state);
     let id = crate::ui::settings::brokers::secret_block_id(broker.descriptor().id, credential.key);
@@ -683,11 +744,6 @@ fn typing_a_base64_secret_never_stalls_a_frame() {
         Some(secret.as_str()),
         "every typed character reaches the form"
     );
-    assert!(
-        slowest.get() < Duration::from_millis(250),
-        "a frame took {:?}",
-        slowest.get()
-    );
     // And all at once.
     let mut state = brokers::BrokersState::default();
     state.open_for_test("coinbase");
@@ -697,11 +753,13 @@ fn typing_a_base64_secret_never_stalls_a_frame() {
     for _ in 0..10 {
         step(vec![], &mut state);
     }
-    assert!(
-        slowest.get() < Duration::from_millis(250),
-        "a frame took {:?}",
-        slowest.get()
+    assert_eq!(
+        state.typed_for_test("coinbase", "private_key").as_deref(),
+        Some(secret.as_str()),
+        "the pasted secret reaches the form"
     );
+    assert!(!network.reached(), "typing alone checked the key");
+    assert!(!saving.reached(), "typing alone saved the key");
 }
 
 /// The header of a chart with live SELL and BUY pills and long prices: both pills are inside the
