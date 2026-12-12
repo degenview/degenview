@@ -49,3 +49,11 @@ requires a running app. Separate provider datasets can require distinct upstream
 The full workspace run had 12,241 passes, 208 ignored tests and one unrelated failure.
 In native_bridge::picture_tests, macOS returned NULL from NSPasteboard.pasteboardWithUniqueName.
 Repeat that test in a session with a working pasteboard. No native bridge code was changed.
+
+## Sheet refinements
+
+The editor now uses the Alerts illustration, market and venue card, one interval picker with
+custom entry, aligned form controls and expandable input and notification rows. Delivery uses
+the Settings switches. The shared webhook endpoint list still serves both alert types.
+The editor gallery covers named and dynamic signals, inputs, open delivery and small windows
+in both themes. The focused run passed 75 tests. The desktop and user guide builds passed.
