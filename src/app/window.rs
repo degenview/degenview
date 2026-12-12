@@ -356,6 +356,7 @@ impl DegenViewApp {
             .focused_pine_target()
             .map(|target| crate::pine_studio::ChartInfo {
                 on: target.on,
+                construction: target.construction,
                 title: target
                     .instrument
                     .source
@@ -620,13 +621,14 @@ impl DegenViewApp {
                                 .iter()
                                 .any(|subscription| subscription.webhook_endpoint_ids.contains(&id))
                             {
-                                let mut next = subscriptions.to_vec();
-                                for subscription in &mut next {
-                                    subscription
-                                        .webhook_endpoint_ids
-                                        .retain(|endpoint| *endpoint != id);
+                                for mut subscription in store.pine_subscriptions() {
+                                    if subscription.webhook_endpoint_ids.contains(&id)
+                                        && let Some(revision) = subscription.snapshot.as_ref().map(|s| s.revision)
+                                    {
+                                        subscription.webhook_endpoint_ids.retain(|endpoint| *endpoint != id);
+                                        let _ = store.update_pine_alert(&subscription, revision);
+                                    }
                                 }
-                                let _ = store.replace_pine_subscriptions(&next);
                                 if let Ok(mut pine) = pine_host.lock() {
                                     pine.reload(&store);
                                 }

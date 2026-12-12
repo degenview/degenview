@@ -1,1023 +1,1046 @@
-//! The sheets for a chart's Pine script alerts: create one (`show`), and choose which webhooks an
-//! existing one posts to (`show_webhooks`). Pure views over plain values: the Pine alert store
-//! and runtime host (which compile the script, hash its source and own the subscriptions) feed
-//! the facts in and apply the outcome. A port of `PineAlertEditor` and `PineAlertWebhooksSheet`,
-//! laid out like the price alert sheet beside it (`alert_editor`): a header, a card for what is
-//! being armed, cards for the rows, the shared webhook picker, and a footer that says what will
-//! happen.
+//! The shared Pine alert editor for charts, Pine Studio and the Alerts window.
 
+use crate::clock::now_ms;
 use crate::i18n::{tr, tr_n};
-use crate::model::alert;
-use crate::model::alert::pine::{ArmingFacts, Blocker, CallRow, PineAlertSubscription};
-use crate::model::webhook::{EndpointId, WebhookEndpoint};
+use crate::model::alert::message::{self, AlertMessageContext};
+use crate::model::alert::pine::{
+    ChartKey, PineAlertFrequency, PineAlertSelector, PineAlertSnapshot, PineAlertState,
+    PineAlertSubscription,
+};
+use crate::model::chart::{session_choice, synthetic::Construction};
+use crate::model::pine::instance::PineInstance;
+use crate::model::pine::script::{LocalScript, ScriptType};
+use crate::model::watchlist::new_id;
+use crate::model::webhook::WebhookEndpoint;
 use crate::pine::builtins::alert::call::AlertCallSite;
-use crate::ui::icons::{self, Icon};
-use crate::ui::kit::{self, REGULAR, SEMIBOLD, size};
-use crate::ui::{kit::sheet, theme, webhook::picker};
-use eframe::egui::{self, Id, Rect, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
+use crate::pine::compiler::{self, program::InputSchema};
+use crate::pine::inputs::values::{self, InputEdit, InputValues};
+use crate::pine::syntax::token::{DiagnosticSeverity, Limits};
+use crate::service::work_queue::{self, Pending};
+use crate::store::SharedStore;
+use crate::store::scripts::{ScriptStore, hash_source, registry::LibraryRegistry};
+use crate::ui::chart::symbol_picker::{self, SymbolPicker};
+use crate::ui::icons::Icon;
+use crate::ui::kit::{self, REGULAR, SEMIBOLD, sheet, size};
+use crate::ui::{theme, webhook::picker};
+use degenview_market_core::{DataSource, InstrumentId, Timeframe};
+use eframe::egui::{self, Id, Ui};
 
-/// More call sites than this scroll instead of growing the sheet.
-pub const INLINE_CALL_LIMIT: usize = 4;
+const WIDTH: f32 = 490.0;
+const GAP: f32 = 16.0;
 
-pub fn footnote_text() -> &'static str {
-    tr!(
-        "Fires only while this chart shows this symbol and timeframe and its live feed is running. Taking the indicator off the chart stops the alert until you add its script again and re-arm it."
-    )
+#[derive(Clone, Debug, PartialEq)]
+pub struct PineAlertMarket {
+    pub symbol_key: String,
+    pub timeframe: String,
+    pub construction: Option<Construction>,
 }
 
-const WIDTH: f32 = 480.0;
-const INSET: f32 = 24.0;
-const MAX_FORM_HEIGHT: f32 = 620.0;
-const ROW_HEIGHT: f32 = 54.0;
-const ROW_GAP: f32 = 6.0;
-/// Space between the sheet's sections, as in the price alert sheet.
-const GAP: f32 = 18.0;
+impl Default for PineAlertMarket {
+    fn default() -> Self {
+        Self {
+            symbol_key: String::new(),
+            timeframe: Timeframe::HOUR_1.interval().to_owned(),
+            construction: None,
+        }
+    }
+}
 
-#[derive(Clone, Default)]
 pub struct PineAlertEditorState {
-    pub note: String,
-    pub sends_to_webhooks: bool,
-    pub webhook_ids: Vec<EndpointId>,
-}
-
-pub struct PineAlertEditorInput<'a> {
-    /// The chart's market, "BTC/USDT".
-    pub chart_title: &'a str,
-    /// "Binance".
-    pub source_name: &'a str,
-    pub timeframe: &'a str,
-    /// The saved script's name, else the declaration's title; empty until known.
-    pub script_name: &'a str,
-    pub facts: ArmingFacts,
-    pub call_sites: &'a [AlertCallSite],
-    pub endpoints: &'a [WebhookEndpoint],
+    store: SharedStore,
+    draft: PineAlertSubscription,
+    creating: bool,
+    legacy: bool,
+    frozen_dependencies: bool,
+    save_error: Option<String>,
+    snapshot: PineAlertSnapshot,
+    construction: Option<Construction>,
+    selected: Option<PineAlertSelector>,
+    values: InputValues,
+    schema: InputSchema,
+    conditions: Vec<AlertCallSite>,
+    has_calls: bool,
+    unsupported_strategy_fills: bool,
+    frequency: PineAlertFrequency,
+    message: Option<String>,
+    expires_in_days: Option<u16>,
+    compile: Option<Pending<Result<ScriptDescription, String>>>,
+    needs_compile: bool,
+    update_requested: bool,
+    updating: bool,
+    current_script_error: Option<String>,
+    update_error: Option<String>,
+    library: Option<Vec<LocalScript>>,
+    library_load: Option<Pending<Result<Vec<LocalScript>, String>>>,
+    library_error: Option<String>,
+    choosing_script: bool,
+    market_picker: SymbolPicker,
+    unsupported_market: bool,
+    sends_to_webhooks: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum PineAlertEditorOutcome {
-    /// Arm it with this note and these endpoints (none unless webhooks are switched on).
-    Create {
-        note: String,
-        webhook_endpoint_ids: Vec<EndpointId>,
-    },
+    Save(PineAlertSubscription),
     Cancel,
-    /// "Add in Settings" in the webhook section; the sheet stays open.
     OpenWebhookSettings,
+    OpenMarketSettings(DataSource),
+}
+
+struct ScriptDescription {
+    source: String,
+    name: String,
+    libraries: std::collections::BTreeMap<String, String>,
+    schema: InputSchema,
+    conditions: Vec<AlertCallSite>,
+    has_calls: bool,
+    unsupported_strategy_fills: bool,
 }
 
 impl PineAlertEditorState {
-    #[cfg(test)]
-    pub fn toggle_webhook(&mut self, endpoint: EndpointId, on: bool) {
-        self.webhook_ids.retain(|id| *id != endpoint);
-        if on {
-            self.webhook_ids.push(endpoint);
+    pub fn from_chart(
+        store: SharedStore,
+        origin: ChartKey,
+        instance: &PineInstance,
+        market: PineAlertMarket,
+    ) -> Self {
+        let mut state = Self::from_script(
+            store,
+            instance.script_id.clone(),
+            instance.name.clone(),
+            instance.source.to_string(),
+            instance.inputs.clone(),
+            Some(market),
+        );
+        state.draft.workspace_id = Some(origin.workspace_id);
+        state.draft.chart_id = origin.chart_id;
+        state.draft.instance_id = Some(instance.id);
+        state
+    }
+
+    pub fn from_script(
+        store: SharedStore,
+        script_id: Option<String>,
+        script_name: String,
+        source: String,
+        inputs: std::collections::HashMap<String, crate::model::pine::instance::StoredInput>,
+        market: Option<PineAlertMarket>,
+    ) -> Self {
+        let market = market.unwrap_or_default();
+        let draft = PineAlertSubscription {
+            id: new_id(),
+            workspace_id: None,
+            chart_id: 0,
+            instance_id: None,
+            script_id,
+            script_name,
+            source_hash: hash_source(&source),
+            source,
+            inputs,
+            symbol_key: market.symbol_key,
+            timeframe: market.timeframe,
+            note: String::new(),
+            state: PineAlertState::Active,
+            created_at_ms: now_ms(),
+            webhook_endpoint_ids: Vec::new(),
+            snapshot: Some(PineAlertSnapshot {
+                construction: market.construction,
+                ..PineAlertSnapshot::default()
+            }),
+        };
+        Self::new(store, draft, true)
+    }
+
+    pub fn from_library(store: SharedStore, market: Option<PineAlertMarket>) -> Self {
+        let mut state = Self::from_script(
+            store,
+            None,
+            String::new(),
+            String::new(),
+            Default::default(),
+            market,
+        );
+        state.choosing_script = true;
+        state
+    }
+
+    pub fn for_edit(store: SharedStore, subscription: &PineAlertSubscription) -> Self {
+        Self::new(store, subscription.clone(), false)
+    }
+
+    pub fn for_duplicate(store: SharedStore, subscription: &PineAlertSubscription) -> Self {
+        let mut duplicate = subscription.clone();
+        duplicate.id = new_id();
+        duplicate.created_at_ms = now_ms();
+        duplicate.state = PineAlertState::Active;
+        if let Some(snapshot) = &mut duplicate.snapshot {
+            snapshot.revision = 0;
+            if snapshot.expires_at_ms.is_some_and(|time| time <= now_ms()) {
+                snapshot.expires_at_ms = None;
+            }
+        }
+        let mut state = Self::new(store, duplicate, true);
+        state.frozen_dependencies = subscription.snapshot.is_some();
+        state.selected = subscription
+            .snapshot
+            .as_ref()
+            .map(|snapshot| snapshot.selector);
+        state
+    }
+
+    fn new(store: SharedStore, draft: PineAlertSubscription, creating: bool) -> Self {
+        let legacy = draft.snapshot.is_none();
+        let mut snapshot = draft.snapshot.clone().unwrap_or_default();
+        if legacy {
+            snapshot.selector = PineAlertSelector::LegacyAll;
+        }
+        let selected = (!creating).then_some(snapshot.selector);
+        let values = draft.input_values();
+        let sends_to_webhooks = !draft.webhook_endpoint_ids.is_empty();
+        let needs_compile = !draft.source.is_empty();
+        Self {
+            market_picker: SymbolPicker::new(store.clone()),
+            store,
+            draft,
+            creating,
+            legacy,
+            frozen_dependencies: !creating && !legacy,
+            save_error: None,
+            construction: snapshot.construction,
+            selected,
+            values,
+            schema: InputSchema::default(),
+            conditions: Vec::new(),
+            has_calls: false,
+            unsupported_strategy_fills: false,
+            frequency: snapshot.frequency,
+            message: snapshot.message.clone(),
+            expires_in_days: None,
+            snapshot,
+            compile: None,
+            needs_compile,
+            update_requested: false,
+            updating: false,
+            current_script_error: None,
+            update_error: None,
+            library: None,
+            library_load: None,
+            library_error: None,
+            choosing_script: false,
+            unsupported_market: false,
+            sends_to_webhooks,
         }
     }
 
-    /// The webhooks that will be used: none unless the switch is on.
-    pub fn chosen_webhooks(&self) -> Vec<EndpointId> {
-        if self.sends_to_webhooks {
-            self.webhook_ids.clone()
-        } else {
-            Vec::new()
+    /// Preview a newer saved source and its linked libraries. The alert is only updated on Save.
+    pub fn use_latest_script(&mut self) {
+        self.update_requested = true;
+    }
+
+    pub fn set_save_error(&mut self, error: String) {
+        self.save_error = Some(error);
+    }
+
+    fn poll(&mut self, ctx: &egui::Context) {
+        if self.choosing_script
+            && self.library.is_none()
+            && self.library_load.is_none()
+            && self.library_error.is_none()
+        {
+            self.library_load = Some(work_queue::SCRIPTS.start(Some(ctx.into()), || {
+                let mut store = ScriptStore::default_location()
+                    .ok_or_else(|| tr!("The scripts folder isn't available.").to_owned())?;
+                let mut scripts = store.all_scripts().map_err(|error| error.to_string())?;
+                scripts.retain(|script| script.script_type != ScriptType::Library);
+                scripts.sort_by_key(|script| script.name.to_lowercase());
+                Ok(scripts)
+            }));
+        }
+        if let Some(result) = self.library_load.as_mut().and_then(|pending| {
+            pending.poll_or(|| Err(tr!("The scripts folder isn't available.").to_owned()))
+        }) {
+            self.library_load = None;
+            match result {
+                Ok(library) => self.library = Some(library),
+                Err(error) => self.library_error = Some(error),
+            }
+        }
+        if std::mem::take(&mut self.needs_compile) {
+            let source = self.draft.source.clone();
+            let name = self.draft.script_name.clone();
+            let frozen = self.frozen_dependencies.then(|| self.snapshot.clone());
+            self.compile = Some(work_queue::SCRIPTS.start(Some(ctx.into()), move || {
+                describe(source, name, frozen.as_ref())
+            }));
+        }
+        if let Some(result) = self.compile.as_mut().and_then(|pending| {
+            pending.poll_or(|| Err(tr!("The script could not be compiled.").to_owned()))
+        }) {
+            self.compile = None;
+            if self.updating {
+                self.updating = false;
+                match result {
+                    Ok(description)
+                        if description.has_calls || !description.conditions.is_empty() =>
+                    {
+                        self.accept(description, true);
+                    }
+                    Ok(_) => {
+                        self.update_error = Some(
+                            tr!("The script has no alert() or alertcondition() calls.").to_owned(),
+                        )
+                    }
+                    Err(error) => self.update_error = Some(error),
+                }
+            } else {
+                match result {
+                    Ok(description) => self.accept(description, false),
+                    Err(error) => self.current_script_error = Some(error),
+                }
+            }
+        }
+        if self.compile.is_none() && std::mem::take(&mut self.update_requested) {
+            let Some(script_id) = self.draft.script_id.clone() else {
+                self.update_error = Some(tr!("The saved script is unavailable.").to_owned());
+                return;
+            };
+            self.update_error = None;
+            self.updating = true;
+            self.compile = Some(work_queue::SCRIPTS.start(Some(ctx.into()), move || {
+                let script = ScriptStore::default_location()
+                    .and_then(|mut store| store.script(&script_id).ok().flatten())
+                    .ok_or_else(|| tr!("The saved script is unavailable.").to_owned())?;
+                describe(script.source, script.name, None)
+            }));
         }
     }
-}
 
-// MARK: Pure text
+    fn accept(&mut self, description: ScriptDescription, updating: bool) {
+        if updating && let Some(PineAlertSelector::Condition(site)) = self.selected {
+            self.selected = remap_condition(&self.conditions, &description.conditions, site);
+        }
+        self.draft.source_hash = hash_source(&description.source);
+        self.draft.source = description.source;
+        self.draft.script_name = description.name;
+        self.snapshot.libraries = description.libraries;
+        self.schema = description.schema;
+        self.conditions = description.conditions;
+        self.has_calls = description.has_calls;
+        self.unsupported_strategy_fills = description.unsupported_strategy_fills;
+        self.current_script_error = None;
+        self.values = values::prune_values(&self.values, &self.schema);
+        if self.selected.is_none() && self.creating && !updating {
+            self.selected = if self.has_calls && self.conditions.is_empty() {
+                Some(PineAlertSelector::AnyAlertCall)
+            } else if let [site] = self.conditions.as_slice() {
+                Some(PineAlertSelector::Condition(site.site))
+            } else {
+                None
+            };
+        }
+    }
 
-pub fn can_create(facts: ArmingFacts) -> bool {
-    facts.loaded && alert::pine::blocker(facts).is_none()
-}
+    fn choose_script(&mut self, index: usize) {
+        let Some(script) = self.library.as_ref().and_then(|scripts| scripts.get(index)) else {
+            return;
+        };
+        self.draft.script_id = Some(script.id.clone());
+        self.draft.script_name = script.name.clone();
+        self.draft.source.clone_from(&script.source);
+        self.selected = None;
+        self.conditions.clear();
+        self.schema = InputSchema::default();
+        self.values.clear();
+        self.has_calls = false;
+        self.unsupported_strategy_fills = false;
+        self.message = None;
+        self.current_script_error = None;
+        self.needs_compile = true;
+    }
 
-/// The script name shown in the card: its own, else a placeholder while loading or untitled.
-pub fn displayed_script_name(script_name: &str, loaded: bool) -> String {
-    if !script_name.is_empty() {
-        script_name.to_owned()
-    } else if loaded {
-        tr!("Untitled script").to_owned()
-    } else {
-        tr!("Loading…").to_owned()
+    fn market(
+        &self,
+    ) -> Option<(
+        InstrumentId,
+        degenview_market_core::market::session::SessionMode,
+    )> {
+        let (key, session) = session_choice::split(&self.draft.symbol_key);
+        let (slug, symbol) = key.split_once(':')?;
+        let source = DataSource::from_watchlist_slug(slug)?;
+        (!symbol.is_empty()).then(|| (InstrumentId::new(source, symbol), session))
+    }
+
+    fn selector_is_valid(&self) -> bool {
+        match self.selected {
+            Some(PineAlertSelector::AnyAlertCall) => self.has_calls,
+            Some(PineAlertSelector::Condition(site)) => {
+                self.conditions.iter().any(|item| item.site == site)
+            }
+            Some(PineAlertSelector::LegacyAll) => self.has_calls || !self.conditions.is_empty(),
+            None => false,
+        }
+    }
+
+    fn can_save(&self) -> bool {
+        self.compile.is_none()
+            && !self.needs_compile
+            && !self.unsupported_market
+            && self.current_script_error.is_none()
+            && self.selector_is_valid()
+            && self
+                .market()
+                .is_some_and(|(market, _)| supported_market(market.source))
+            && Timeframe::parse(&self.draft.timeframe).is_ok()
+    }
+
+    fn subscriptions_repeat(&self) -> bool {
+        degenview_market_core::lock::lock(&self.store)
+            .pine_subscriptions_cached()
+            .iter()
+            .any(|alert| {
+                alert.id != self.draft.id
+                    && alert.is_active()
+                    && alert.symbol_key == self.draft.symbol_key
+                    && alert.timeframe == self.draft.timeframe
+                    && alert.source_hash == self.draft.source_hash
+                    && alert.input_values() == self.values
+                    && alert.snapshot.as_ref().is_some_and(|snapshot| {
+                        Some(snapshot.selector) == self.selected
+                            && snapshot.construction == self.snapshot.construction
+                            && snapshot.frequency == self.frequency
+                    })
+            })
+    }
+
+    fn save(&self) -> PineAlertEditorOutcome {
+        let selector = self.selected.expect("validated selector");
+        let condition = matches!(selector, PineAlertSelector::Condition(_));
+        let mut alert = self.draft.clone();
+        alert.timeframe = Timeframe::parse(&alert.timeframe)
+            .expect("validated timeframe")
+            .interval()
+            .to_owned();
+        alert.note = alert.note.trim().to_owned();
+        alert.inputs = self
+            .values
+            .iter()
+            .map(|(key, value)| (key.clone(), value.into()))
+            .collect();
+        if !self.sends_to_webhooks {
+            alert.webhook_endpoint_ids.clear();
+        }
+        alert.snapshot = Some(PineAlertSnapshot {
+            selector,
+            frequency: if condition {
+                self.frequency
+            } else {
+                PineAlertFrequency::All
+            },
+            message: if condition {
+                self.message.clone()
+            } else {
+                None
+            },
+            name: self.snapshot.name.trim().to_owned(),
+            expires_at_ms: self
+                .expires_in_days
+                .map_or(self.snapshot.expires_at_ms, |days| {
+                    Some(now_ms().saturating_add(i64::from(days) * 86_400_000))
+                }),
+            ..self.snapshot.clone()
+        });
+        PineAlertEditorOutcome::Save(alert)
     }
 }
 
-/// "Fires on live bars of BTC/USDT · 1h", shown beside the Create button.
-pub fn summary(facts: ArmingFacts, chart_title: &str, timeframe: &str) -> String {
-    if can_create(facts) {
-        tr!(
-            "Fires on live bars of {chart} · {timeframe}",
-            chart = chart_title,
-            timeframe = timeframe
-        )
-    } else {
-        tr!("Nothing to arm yet.").to_owned()
+fn describe(
+    source: String,
+    name: String,
+    frozen: Option<&PineAlertSnapshot>,
+) -> Result<ScriptDescription, String> {
+    let program = match frozen {
+        Some(snapshot) => compiler::compile(&source, Limits::default(), snapshot),
+        None => compiler::compile(&source, Limits::default(), &LibraryRegistry),
+    };
+    if let Some(error) = program
+        .diagnostics
+        .iter()
+        .find(|notice| notice.severity == DiagnosticSeverity::Error)
+    {
+        return Err(error.to_string());
     }
+    let capabilities = program.alert_capabilities();
+    Ok(ScriptDescription {
+        source,
+        name,
+        libraries: program.alert_libraries(),
+        schema: program.input_schema,
+        conditions: capabilities.conditions,
+        has_calls: capabilities.has_alert_calls,
+        unsupported_strategy_fills: capabilities.strategy_order_fills_unavailable,
+    })
 }
 
-/// The readiness badge on the script card.
-pub fn status_badge(facts: ArmingFacts) -> (&'static str, kit::Tone) {
-    if !facts.loaded {
-        (tr!("Checking…"), kit::Tone::Neutral)
-    } else if alert::pine::blocker(facts).is_none() {
-        (tr!("Ready"), kit::Tone::Good)
-    } else {
-        (tr!("Can't arm"), kit::Tone::Warning)
+fn remap_condition(
+    old: &[AlertCallSite],
+    new: &[AlertCallSite],
+    site: usize,
+) -> Option<PineAlertSelector> {
+    let title = old
+        .iter()
+        .find(|condition| condition.site == site)?
+        .title
+        .as_deref()?;
+    if old
+        .iter()
+        .filter(|condition| condition.title.as_deref() == Some(title))
+        .count()
+        != 1
+    {
+        return None;
     }
+    let mut matching = new
+        .iter()
+        .filter(|condition| condition.title.as_deref() == Some(title));
+    let replacement = matching.next()?;
+    matching
+        .next()
+        .is_none()
+        .then_some(PineAlertSelector::Condition(replacement.site))
 }
 
-/// "1 alert" / "3 alerts", above the list of calls.
-pub fn call_count(count: usize) -> String {
-    tr_n!(count, "{count} alert", "{count} alerts")
+fn supported_market(source: DataSource) -> bool {
+    !source.is_prediction_market()
+        && !matches!(source, DataSource::CoinMarketCap | DataSource::Formula)
 }
-
-// MARK: Create sheet
 
 pub fn show(
     ctx: &egui::Context,
     state: &mut PineAlertEditorState,
-    input: &PineAlertEditorInput,
+    endpoints: &[WebhookEndpoint],
 ) -> Option<PineAlertEditorOutcome> {
+    state.poll(ctx);
+    let market_was_open = state.market_picker.is_open();
+    let width = WIDTH.min(ctx.content_rect().width() - 24.0).max(280.0);
+    let max_height = (ctx.content_rect().height() - 160.0).max(200.0);
+    let title = if state.creating {
+        tr!("Create Script Alert")
+    } else {
+        tr!("Edit Script Alert")
+    };
+    let submit = if state.creating {
+        tr!("Create")
+    } else {
+        tr!("Save")
+    };
     let mut outcome = None;
-    sheet::show(ctx, Id::unique("pine-alert-editor"), WIDTH, |ui| {
-        ui.spacing_mut().item_spacing = Vec2::ZERO;
-        egui::ScrollArea::vertical()
-            .id_salt("pine-alert-form")
-            .max_height(MAX_FORM_HEIGHT.min(ctx.content_rect().height() - 140.0))
-            .auto_shrink([false, true])
-            .show(ui, |ui| {
-                egui::Frame::new()
-                    .inner_margin(egui::Margin::same(INSET as i8))
-                    .show(ui, |ui| {
-                        ui.set_width(WIDTH - INSET * 2.0);
-                        if form(ui, state, input) {
-                            outcome = Some(PineAlertEditorOutcome::OpenWebhookSettings);
-                        }
-                    });
+    let (_, escaped) = sheet::show_escapable(
+        ctx,
+        sheet::window_id(ctx, Id::unique("pine-alert-editor")),
+        width,
+        |ui| {
+            ui.add_space(20.0);
+            sheet::inset(ui, |ui| {
+                sheet::header(
+                    ui,
+                    Icon::AngleBrackets,
+                    title,
+                    &state.draft.script_name,
+                    theme::text_primary(),
+                );
             });
-        let (line, _) = ui.allocate_exact_size(vec2(WIDTH, 1.0), Sense::hover());
-        ui.painter().hline(
-            line.x_range(),
-            line.center().y,
-            Stroke::new(1.0, theme::separator()),
-        );
-        egui::Frame::new()
-            .inner_margin(egui::Margin::symmetric(INSET as i8, 16))
-            .show(ui, |ui| {
-                ui.set_width(WIDTH - INSET * 2.0);
-                if let Some(footer) = footer(ui, state, input) {
-                    outcome = Some(footer);
+            ui.add_space(GAP);
+            egui::ScrollArea::vertical()
+                .id_salt("pine-alert-fields")
+                .max_height(max_height)
+                .auto_shrink([false, true])
+                .show(ui, |ui| {
+                    sheet::inset(ui, |ui| {
+                        if state.choosing_script {
+                            script_picker(ui, state);
+                        }
+                        market_fields(ui, state);
+                        signal_fields(ui, state);
+                        input_fields(ui, state);
+                        notifications(ui, state, endpoints, &mut outcome);
+                        ui.add_space(GAP);
+                        label(
+                            ui,
+                            tr!("This alert keeps running if you close or change the chart."),
+                        );
+                        if let Some(error) = &state.save_error {
+                            ui.add_space(GAP);
+                            label(ui, error);
+                        }
+                        if state.can_save() && state.subscriptions_repeat() {
+                            ui.add_space(GAP);
+                            label(ui, tr!("An active alert already uses these settings."));
+                        }
+                        ui.add_space(GAP);
+                    });
+                });
+            sheet::footer(ui, |ui| {
+                if kit::sheet_button(ui, submit, true, state.can_save()).clicked() {
+                    state.save_error = None;
+                    outcome = Some(state.save());
+                }
+                if kit::sheet_button(ui, tr!("Cancel"), false, true).clicked() {
+                    outcome = Some(PineAlertEditorOutcome::Cancel);
                 }
             });
-    });
-    let (escape, enter) = ctx.input(|input| {
-        (
-            input.key_pressed(egui::Key::Escape),
-            input.key_pressed(egui::Key::Enter) && !input.modifiers.shift,
-        )
-    });
-    if escape {
-        outcome = Some(PineAlertEditorOutcome::Cancel);
-    } else if enter && outcome.is_none() && can_create(input.facts) {
-        outcome = Some(create(state));
-    }
-    outcome
-}
-
-fn create(state: &PineAlertEditorState) -> PineAlertEditorOutcome {
-    PineAlertEditorOutcome::Create {
-        note: state.note.trim().to_owned(),
-        webhook_endpoint_ids: state.chosen_webhooks(),
+        },
+    );
+    if market_was_open || state.market_picker.is_open() {
+        show_market_picker(ctx, state).or(outcome)
+    } else if escaped {
+        Some(PineAlertEditorOutcome::Cancel)
+    } else {
+        outcome
     }
 }
 
-fn section_title(ui: &mut Ui, title: &str) {
+fn title(ui: &mut Ui, text: &str) {
     ui.label(kit::text(
-        title,
+        text,
         size::SUBHEADLINE + 1.0,
         SEMIBOLD,
         theme::text_primary(),
     ));
+    ui.add_space(6.0);
 }
 
-/// Returns whether "Add in Settings" was clicked in the webhook section.
-fn form(ui: &mut Ui, state: &mut PineAlertEditorState, input: &PineAlertEditorInput) -> bool {
-    sheet::header(
-        ui,
-        Icon::AngleBrackets,
-        tr!("Create Script Alert"),
-        &format!("{} · {}", input.chart_title, input.source_name),
-        theme::text_primary(),
+fn label(ui: &mut Ui, text: &str) {
+    ui.add(
+        egui::Label::new(kit::text(
+            text,
+            size::CAPTION + 1.0,
+            REGULAR,
+            theme::text_secondary(),
+        ))
+        .wrap(),
     );
+}
+
+fn script_picker(ui: &mut Ui, state: &mut PineAlertEditorState) {
+    title(ui, tr!("Script"));
+    let picked = match &state.library {
+        Some(scripts) if scripts.is_empty() => {
+            label(ui, tr!("Open Pine Studio to create a script first."));
+            None
+        }
+        Some(scripts) => {
+            let labels: Vec<_> = std::iter::once(tr!("Choose a script…").to_owned())
+                .chain(scripts.iter().map(|script| script.name.clone()))
+                .collect();
+            let selected = scripts
+                .iter()
+                .position(|script| Some(&script.id) == state.draft.script_id.as_ref())
+                .map_or(0, |index| index + 1);
+            kit::menu_picker(ui, ui.available_width(), &labels, selected, true)
+                .and_then(|index| index.checked_sub(1))
+        }
+        None => {
+            label(
+                ui,
+                state.library_error.as_deref().unwrap_or(tr!("Loading…")),
+            );
+            None
+        }
+    };
+    if let Some(index) = picked {
+        state.choose_script(index);
+        ui.ctx().request_repaint();
+    }
     ui.add_space(GAP);
-    script_card(ui, input);
-    if let Some(Blocker { title, detail }) = alert::pine::blocker(input.facts) {
-        ui.add_space(12.0);
-        kit::notice_card(
+}
+
+fn market_fields(ui: &mut Ui, state: &mut PineAlertEditorState) {
+    title(ui, tr!("Market"));
+    let market = state.market();
+    let description = market.as_ref().map(|(instrument, _)| {
+        format!(
+            "{} · {}",
+            instrument.source.display_symbol(&instrument.symbol),
+            instrument.source.name_beside(&instrument.symbol)
+        )
+    });
+    if kit::sheet_button(
+        ui,
+        description.as_deref().unwrap_or(tr!("Choose a market…")),
+        false,
+        true,
+    )
+    .clicked()
+    {
+        let current = market
+            .as_ref()
+            .map_or("", |(instrument, _)| instrument.symbol.as_str());
+        let source = market.as_ref().map(|(instrument, _)| instrument.source);
+        state.market_picker.open(current, source);
+        ui.ctx().request_repaint();
+    }
+    if state.unsupported_market
+        || market
+            .as_ref()
+            .is_some_and(|(instrument, _)| !supported_market(instrument.source))
+    {
+        label(ui, tr!("Script alerts are unavailable for this market."));
+    }
+    ui.add_space(8.0);
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = egui::vec2(8.0, 6.0);
+        label(ui, tr!("Timeframe"));
+        let field =
+            ui.add(egui::TextEdit::singleline(&mut state.draft.timeframe).desired_width(70.0));
+        kit::focus::left_by_escape(&field);
+        let labels: Vec<_> = Timeframe::PRESETS
+            .iter()
+            .map(|timeframe| timeframe.label())
+            .collect();
+        let selected = Timeframe::parse(&state.draft.timeframe)
+            .ok()
+            .and_then(|timeframe| {
+                Timeframe::PRESETS
+                    .iter()
+                    .position(|item| *item == timeframe)
+            });
+        let mut labels = labels;
+        labels.push(tr!("Presets").to_owned());
+        if let Some(index) =
+            kit::menu_picker_fitted(ui, 0.0, &labels, selected.unwrap_or(labels.len() - 1), true)
+            && let Some(timeframe) = Timeframe::PRESETS.get(index)
+        {
+            state.draft.timeframe = timeframe.interval().to_owned();
+        }
+        if let Some((instrument, session)) = &market {
+            let sessions = instrument.source.session_choices(&instrument.symbol);
+            if sessions.len() > 1 {
+                let labels: Vec<_> = sessions
+                    .iter()
+                    .map(|session| session_choice::label(*session).to_owned())
+                    .collect();
+                let selected = sessions
+                    .iter()
+                    .position(|item| item == session)
+                    .unwrap_or(0);
+                if let Some(index) = kit::menu_picker_fitted(ui, 0.0, &labels, selected, true) {
+                    state.draft.symbol_key =
+                        session_choice::encode(&instrument.key(), sessions[index]);
+                }
+            }
+        }
+        if let Some(construction) = state.construction {
+            let labels = [
+                tr!("Standard bars").to_owned(),
+                construction.chart_type().label().to_owned(),
+            ];
+            let selected = usize::from(state.snapshot.construction.is_some());
+            if let Some(index) = kit::menu_picker_fitted(ui, 0.0, &labels, selected, true) {
+                state.snapshot.construction = (index == 1).then_some(construction);
+            }
+        }
+    });
+    if Timeframe::parse(&state.draft.timeframe).is_err() {
+        label(ui, tr!("Enter a timeframe such as 15m, 1h or 1D."));
+    }
+    ui.add_space(GAP);
+}
+
+fn show_market_picker(
+    ctx: &egui::Context,
+    state: &mut PineAlertEditorState,
+) -> Option<PineAlertEditorOutcome> {
+    if state.market_picker.wants_own_series() {
+        state
+            .market_picker
+            .set_own_series(symbol_picker::search::own_series());
+    }
+    match state.market_picker.show(
+        ctx,
+        &symbol_picker::Env {
+            on_tab: &[],
+            quote: None,
+            replacing: None,
+            overlaid: &[],
+            can_overlay: false,
+            cards_on_tab: &[],
+            in_list: &[],
+        },
+    ) {
+        Some(symbol_picker::Output::Replace(result) | symbol_picker::Output::Add(result)) => {
+            state.unsupported_market = !supported_market(result.source);
+            if !state.unsupported_market {
+                let (previous, previous_session) = state.market().unzip();
+                let instrument = InstrumentId::new(result.source, result.full_symbol);
+                let session = if previous
+                    .as_ref()
+                    .is_some_and(|previous| previous.is_same_market(&instrument))
+                {
+                    previous_session.unwrap_or_default()
+                } else {
+                    Default::default()
+                };
+                state.draft.symbol_key = session_choice::encode(&instrument.key(), session);
+            }
+            ctx.request_repaint();
+            None
+        }
+        Some(symbol_picker::Output::OpenAlpacaSettings) => Some(
+            PineAlertEditorOutcome::OpenMarketSettings(DataSource::Alpaca),
+        ),
+        Some(symbol_picker::Output::OpenOandaSettings) => Some(
+            PineAlertEditorOutcome::OpenMarketSettings(DataSource::Oanda),
+        ),
+        Some(symbol_picker::Output::OpenTiingoSettings) => Some(
+            PineAlertEditorOutcome::OpenMarketSettings(DataSource::Tiingo),
+        ),
+        _ => None,
+    }
+}
+
+fn signal_fields(ui: &mut Ui, state: &mut PineAlertEditorState) {
+    title(ui, tr!("Condition"));
+    if state.needs_compile || state.compile.is_some() {
+        label(ui, tr!("Checking…"));
+    } else if let Some(error) = &state.current_script_error {
+        label(ui, error);
+    } else if state.draft.source.is_empty() {
+        label(ui, tr!("Choose a script to see its alert conditions."));
+    } else if !state.has_calls && state.conditions.is_empty() {
+        label(
             ui,
-            Icon::TriangleFill,
-            kit::ORANGE,
-            title,
-            Some(detail),
-            None,
+            tr!("The script has no alert() or alertcondition() calls."),
+        );
+    } else {
+        trigger_picker(ui, state);
+    }
+    if state.unsupported_strategy_fills {
+        label(
+            ui,
+            tr!("Strategy order fills are unavailable as alert conditions."),
         );
     }
-    ui.add_space(GAP);
-
-    // A script with no alert calls is explained by the notice above; the list would repeat it.
-    if !input.facts.loaded || !input.call_sites.is_empty() {
-        triggers(ui, input);
-        ui.add_space(GAP);
+    if let Some(error) = &state.update_error {
+        label(ui, error);
     }
-
-    note_field(ui, state);
     ui.add_space(GAP);
-
-    let open_settings = picker::send_section(
-        ui,
-        Id::unique("pine-alert-webhooks"),
-        &mut state.sends_to_webhooks,
-        &mut state.webhook_ids,
-        input.endpoints,
-        None,
-    );
-    ui.add_space(GAP);
-
-    footnote(ui);
-    open_settings
 }
 
-/// What is being armed: the script and where it runs, with whether it can be armed.
-fn script_card(ui: &mut Ui, input: &PineAlertEditorInput) {
-    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 66.0), Sense::hover());
-    let painter = ui.painter();
-    painter.rect_filled(rect, 12.0, theme::quaternary(0.35));
-    painter.rect_stroke(
-        rect,
-        12.0,
-        Stroke::new(1.0, kit::hairline()),
-        StrokeKind::Inside,
-    );
-    let (label, tone) = status_badge(input.facts);
-    let badge_width = kit::status_badge_size(ui, label).x;
-    let room = rect.width() - 28.0 - badge_width - 12.0;
-    let caption = kit::galley(
-        ui,
-        &tr!(
-            "Applied on {chart} · {timeframe}",
-            chart = input.chart_title,
-            timeframe = input.timeframe
+fn trigger_picker(ui: &mut Ui, state: &mut PineAlertEditorState) {
+    let mut options = vec![(None, tr!("Choose a condition…").to_owned())];
+    if state.legacy || state.selected == Some(PineAlertSelector::LegacyAll) {
+        options.push((
+            Some(PineAlertSelector::LegacyAll),
+            tr!("All script alerts (legacy)").to_owned(),
+        ));
+    }
+    if state.has_calls {
+        options.push((
+            Some(PineAlertSelector::AnyAlertCall),
+            tr!("Any alert() function call").to_owned(),
+        ));
+    }
+    for site in &state.conditions {
+        let duplicate = state
+            .conditions
+            .iter()
+            .filter(|condition| condition.title == site.title)
+            .count()
+            > 1;
+        let name = site
+            .title
+            .as_deref()
+            .filter(|title| !title.is_empty())
+            .unwrap_or(tr!("Untitled condition"));
+        let label = if duplicate {
+            tr!(
+                "{name} · line {line}:{column}",
+                name = name,
+                line = site.range.start.line,
+                column = site.range.start.column
+            )
+        } else {
+            name.to_owned()
+        };
+        options.push((Some(PineAlertSelector::Condition(site.site)), label));
+    }
+    let labels: Vec<_> = options.iter().map(|(_, label)| label.clone()).collect();
+    let selected = options
+        .iter()
+        .position(|(selector, _)| *selector == state.selected)
+        .unwrap_or(0);
+    if let Some(index) = kit::menu_picker(ui, ui.available_width(), &labels, selected, true)
+        && options[index].0 != state.selected
+    {
+        state.selected = options[index].0;
+        state.message = None;
+        state.frequency = PineAlertFrequency::OncePerBarClose;
+    }
+    match state.selected {
+        Some(PineAlertSelector::Condition(site)) => {
+            let default = state
+                .conditions
+                .iter()
+                .find(|condition| condition.site == site)
+                .and_then(|item| item.message.clone())
+                .unwrap_or_default();
+            condition_message(ui, state, default);
+        }
+        Some(PineAlertSelector::AnyAlertCall | PineAlertSelector::LegacyAll) => {
+            ui.add_space(6.0);
+            label(ui, tr!("The script sets the message and frequency."));
+        }
+        None => {}
+    }
+}
+
+fn condition_message(ui: &mut Ui, state: &mut PineAlertEditorState, default: String) {
+    let frequencies = [
+        (PineAlertFrequency::OnlyOnce, tr!("Only once")),
+        (PineAlertFrequency::OncePerBar, tr!("Once per bar")),
+        (
+            PineAlertFrequency::OncePerBarClose,
+            tr!("Once per bar close"),
         ),
-        size::CAPTION + 0.5,
-        REGULAR,
-        theme::text_secondary(),
-        room,
-    );
-    let name = kit::galley(
-        ui,
-        &displayed_script_name(input.script_name, input.facts.loaded),
-        size::TITLE2 + 1.0,
-        SEMIBOLD,
-        theme::text_primary(),
-        room,
-    );
-    let top = rect.center().y - (caption.size().y + 2.0 + name.size().y) / 2.0;
-    let caption_height = caption.size().y;
-    ui.painter().galley(
-        pos2(rect.left() + 14.0, top),
-        caption,
-        theme::text_secondary(),
-    );
-    ui.painter().galley(
-        pos2(rect.left() + 14.0, top + caption_height + 2.0),
-        name,
-        theme::text_primary(),
-    );
-    kit::paint_status_badge(ui, rect.right() - 14.0, rect.center().y, label, tone);
-}
-
-/// The script's `alert()` and `alertcondition()` calls, one card each.
-fn triggers(ui: &mut Ui, input: &PineAlertEditorInput) {
+        (PineAlertFrequency::All, tr!("Every update")),
+    ];
+    ui.add_space(8.0);
     ui.horizontal(|ui| {
-        section_title(ui, tr!("Alerts in this script"));
-        if !input.call_sites.is_empty() {
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label(kit::text(
-                    call_count(input.call_sites.len()),
-                    size::CAPTION + 0.5,
-                    REGULAR,
-                    theme::text_tertiary(),
-                ));
-            });
+        label(ui, tr!("Frequency"));
+        let labels = frequencies.map(|(_, label)| label.to_owned());
+        let selected = frequencies
+            .iter()
+            .position(|(item, _)| *item == state.frequency)
+            .unwrap_or(2);
+        if let Some(index) = kit::menu_picker_fitted(ui, 0.0, &labels, selected, true) {
+            state.frequency = frequencies[index].0;
         }
     });
     ui.add_space(8.0);
-    if input.call_sites.is_empty() {
-        row_card(
-            ui,
-            Icon::Bell,
-            tr!("Reading the script…"),
-            Some(tr!("Looking for its alert calls.")),
-            None,
-            None,
-            "",
+    label(ui, tr!("Message"));
+    ui.add_space(4.0);
+    let mut text = state.message.clone().unwrap_or_else(|| default.clone());
+    let response = ui.add(
+        egui::TextEdit::multiline(&mut text)
+            .desired_width(f32::INFINITY)
+            .desired_rows(2),
+    );
+    kit::focus::left_by_escape(&response);
+    if response.changed() {
+        state.message = (text != default).then(|| text.clone());
+    }
+    let placeholders = message::SUPPORTED_PLACEHOLDERS
+        .map(|name| format!("{{{{{name}}}}}"))
+        .join(", ");
+    response.on_hover_text(tr!(
+        "Available placeholders: {placeholders}",
+        placeholders = placeholders
+    ));
+    if text.contains("{{")
+        && let Some((market, _)) = state.market()
+    {
+        let sample = message::render(
+            &text,
+            &AlertMessageContext {
+                ticker: Some(market.canonical_symbol()),
+                exchange: Some(market.source.display_name().to_owned()),
+                interval: Some(message::trading_view_interval(&state.draft.timeframe)),
+                now_ms: now_ms(),
+                ..AlertMessageContext::default()
+            },
         );
+        ui.add_space(4.0);
+        label(ui, &tr!("Preview: {message}", message = sample));
+    }
+}
+
+fn input_fields(ui: &mut Ui, state: &mut PineAlertEditorState) {
+    if state.schema.inputs.is_empty() {
         return;
     }
-    let rows = |ui: &mut Ui| {
-        for (index, site) in input.call_sites.iter().enumerate() {
-            if index > 0 {
-                ui.add_space(ROW_GAP);
-            }
-            call_row(ui, &alert::pine::call_row(site));
+    egui::CollapsingHeader::new(tr!("Script inputs")).show(ui, |ui| {
+        for edit in
+            crate::pine_studio::inputs::cards(ui, &state.schema, &state.values, true, |_| true)
+        {
+            values::apply_edit(&mut state.values, &state.schema, edit);
         }
-    };
-    if input.call_sites.len() > INLINE_CALL_LIMIT {
-        let height =
-            INLINE_CALL_LIMIT as f32 * ROW_HEIGHT + (INLINE_CALL_LIMIT - 1) as f32 * ROW_GAP;
-        egui::ScrollArea::vertical()
-            .id_salt("pine-alert-calls")
-            .max_height(height)
-            .auto_shrink([false, true])
-            .show(ui, rows);
-    } else {
-        rows(ui);
-    }
-}
-
-fn call_row(ui: &mut Ui, row: &CallRow) {
-    // Under a title the message is the detail; with only a message the line says what kind of
-    // call it is.
-    let detail = row.detail.clone().unwrap_or_else(|| row.help.to_owned());
-    row_card(
-        ui,
-        Icon::Bell,
-        &row.headline,
-        Some(&detail),
-        Some(row.frequency),
-        Some(tr!("Line {line}", line = row.line)),
-        row.help,
-    );
-}
-
-/// A 54-point card: a neutral badge, a headline and a detail line, and at the right an optional
-/// capsule with a caption under it.
-fn row_card(
-    ui: &mut Ui,
-    icon: Icon,
-    headline: &str,
-    detail: Option<&str>,
-    capsule: Option<&str>,
-    caption: Option<String>,
-    help: &str,
-) {
-    let (rect, response) =
-        ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), Sense::hover());
-    if !help.is_empty() {
-        response.on_hover_text(help);
-    }
-    let painter = ui.painter();
-    painter.rect_filled(rect, 10.0, kit::primary(0.025));
-    painter.rect_stroke(
-        rect,
-        10.0,
-        Stroke::new(1.0, kit::primary(0.12)),
-        StrokeKind::Inside,
-    );
-    let badge = Rect::from_min_size(
-        pos2(rect.left() + 12.0, rect.center().y - 15.0),
-        Vec2::splat(30.0),
-    );
-    painter.rect_filled(badge, 8.0, theme::with_alpha(theme::text_secondary(), 0.14));
-    icons::paint(
-        painter,
-        Rect::from_center_size(badge.center(), Vec2::splat(13.0)),
-        icon,
-        theme::text_secondary(),
-    );
-
-    // The right column first, so the text knows how much room it has.
-    let mut right = rect.right() - 12.0;
-    if capsule.is_some() || caption.is_some() {
-        let capsule_galley = capsule.map(|label| {
-            kit::galley(
-                ui,
-                label,
-                size::CAPTION,
-                SEMIBOLD,
-                theme::text_secondary(),
-                150.0,
-            )
-        });
-        let caption_galley = caption.as_deref().map(|label| {
-            kit::galley(
-                ui,
-                label,
-                size::CAPTION,
-                REGULAR,
-                theme::text_tertiary(),
-                80.0,
-            )
-        });
-        let capsule_width = capsule_galley.as_ref().map_or(0.0, |g| g.size().x + 14.0);
-        let caption_width = caption_galley.as_ref().map_or(0.0, |g| g.size().x);
-        let column = capsule_width.max(caption_width);
-        let mut y = rect.center().y
-            - (capsule_galley.as_ref().map_or(0.0, |g| g.size().y + 4.0)
-                + if capsule_galley.is_some() && caption_galley.is_some() {
-                    3.0
-                } else {
-                    0.0
-                }
-                + caption_galley.as_ref().map_or(0.0, |g| g.size().y))
-                / 2.0;
-        if let Some(galley) = capsule_galley {
-            let pill = Rect::from_min_size(
-                pos2(right - capsule_width, y),
-                vec2(capsule_width, galley.size().y + 4.0),
-            );
-            ui.painter()
-                .rect_filled(pill, pill.height() / 2.0, kit::primary(0.08));
-            ui.painter().galley(
-                pill.center() - galley.size() / 2.0,
-                galley,
-                theme::text_secondary(),
-            );
-            y = pill.bottom() + 3.0;
-        }
-        if let Some(galley) = caption_galley {
-            ui.painter().galley(
-                pos2(right - galley.size().x, y),
-                galley,
-                theme::text_tertiary(),
-            );
-        }
-        right -= column + 12.0;
-    }
-
-    let left = badge.right() + 12.0;
-    let name = kit::galley(
-        ui,
-        headline,
-        size::SUBHEADLINE + 1.0,
-        SEMIBOLD,
-        theme::text_primary(),
-        right - left,
-    );
-    let detail = detail.map(|text| {
-        kit::galley(
+        if kit::sheet_button(
             ui,
-            text,
-            size::CAPTION + 0.5,
-            REGULAR,
-            theme::text_secondary(),
-            right - left,
+            tr!("Reset to Defaults"),
+            false,
+            !state.values.is_empty(),
         )
+        .clicked()
+        {
+            values::apply_edit(&mut state.values, &state.schema, InputEdit::Reset);
+        }
     });
-    let height = name.size().y + detail.as_ref().map_or(0.0, |g| 1.0 + g.size().y);
-    let top = rect.center().y - height / 2.0;
-    let name_height = name.size().y;
-    ui.painter()
-        .galley(pos2(left, top), name, theme::text_primary());
-    if let Some(detail) = detail {
-        ui.painter().galley(
-            pos2(left, top + name_height + 1.0),
-            detail,
-            theme::text_secondary(),
-        );
-    }
+    ui.add_space(GAP);
 }
 
-fn note_field(ui: &mut Ui, state: &mut PineAlertEditorState) {
-    let id = Id::unique("pine-alert-note");
-    let focused = ui.memory(|memory| memory.has_focus(id));
-    kit::field_frame(focused).show(ui, |ui| {
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 8.0;
-            icons::inline(ui, Icon::List, 13.0, theme::text_secondary());
-            let width = ui.available_width();
-            kit::plain_field(
-                ui,
-                id,
-                &mut state.note,
-                tr!("Add a note (optional)"),
-                size::BODY,
-                REGULAR,
-                width,
-            );
-        });
-    });
-}
-
-fn footnote(ui: &mut Ui) {
-    ui.horizontal_top(|ui| {
-        ui.spacing_mut().item_spacing.x = 6.0;
-        icons::inline(ui, Icon::InfoCircle, 11.0, theme::text_tertiary());
-        ui.add(
-            egui::Label::new(kit::text(
-                footnote_text(),
-                size::CAPTION + 0.5,
-                REGULAR,
-                theme::text_tertiary(),
-            ))
-            .wrap(),
-        );
-    });
-}
-
-fn footer(
+fn notifications(
     ui: &mut Ui,
-    state: &PineAlertEditorState,
-    input: &PineAlertEditorInput,
-) -> Option<PineAlertEditorOutcome> {
-    let mut outcome = None;
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 12.0;
-        let width = ui.available_width() - 76.0 - 120.0 - 24.0;
-        ui.allocate_ui_with_layout(
-            vec2(width, 30.0),
-            egui::Layout::left_to_right(egui::Align::Center),
-            |ui| {
-                ui.set_width(width);
-                ui.add(
-                    egui::Label::new(kit::text(
-                        summary(input.facts, input.chart_title, input.timeframe),
-                        size::CAPTION + 0.5,
-                        REGULAR,
-                        theme::text_secondary(),
-                    ))
-                    .wrap(),
-                );
-            },
-        );
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.spacing_mut().item_spacing.x = 12.0;
-            if kit::sheet_button(ui, tr!("Create Alert"), true, can_create(input.facts)).clicked() {
-                outcome = Some(create(state));
-            }
-            if kit::sheet_button(ui, tr!("Cancel"), false, true).clicked() {
-                outcome = Some(PineAlertEditorOutcome::Cancel);
-            }
-        });
-    });
-    outcome
-}
-
-// MARK: Webhooks of an existing alert
-
-pub struct PineAlertWebhooksState {
-    pub selection: Vec<EndpointId>,
-}
-
-impl PineAlertWebhooksState {
-    pub fn new(subscription: &PineAlertSubscription) -> Self {
-        Self {
-            selection: subscription.webhook_endpoint_ids.clone(),
-        }
-    }
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub enum PineAlertWebhooksOutcome {
-    Save(Vec<EndpointId>),
-    Cancel,
-    /// "Add in Settings"; the sheet stays open.
-    OpenSettings,
-}
-
-/// Chooses which webhook endpoints an existing Pine alert posts to.
-pub fn show_webhooks(
-    ctx: &egui::Context,
-    state: &mut PineAlertWebhooksState,
-    subscription: &PineAlertSubscription,
+    state: &mut PineAlertEditorState,
     endpoints: &[WebhookEndpoint],
-) -> Option<PineAlertWebhooksOutcome> {
-    let mut outcome = None;
-    sheet::show(ctx, Id::unique("pine-alert-webhooks"), 440.0, |ui| {
-        ui.add_space(24.0);
-        sheet::inset(ui, |ui| {
-            sheet::header(
-                ui,
-                Icon::ArrowUpRightSquare,
-                tr!("Alert Webhooks"),
-                &subscription.script_name,
-                theme::text_primary(),
-            );
-            ui.add_space(GAP);
-            if picker::endpoint_picker(
-                ui,
-                Id::unique("pine-alert-webhook-list"),
-                &mut state.selection,
-                endpoints,
-            ) {
-                outcome = Some(PineAlertWebhooksOutcome::OpenSettings);
-            }
-            ui.add_space(12.0);
-            ui.add(
-                egui::Label::new(kit::text(
-                    tr!("The alert's message is posted as is. Frequency and re-arming work exactly as they do for notifications."),
-                    size::CAPTION + 0.5,
-                    REGULAR,
-                    theme::text_tertiary(),
-                ))
-                .wrap(),
-            );
-            ui.add_space(GAP);
-        });
-        sheet::footer(ui, |ui| {
-            if kit::sheet_button(ui, tr!("Save"), true, true).clicked() {
-                outcome = Some(PineAlertWebhooksOutcome::Save(state.selection.clone()));
-            }
-            if kit::sheet_button(ui, tr!("Cancel"), false, true).clicked() {
-                outcome = Some(PineAlertWebhooksOutcome::Cancel);
-            }
+    outcome: &mut Option<PineAlertEditorOutcome>,
+) {
+    title(ui, tr!("Notifications"));
+    ui.horizontal(|ui| {
+        ui.checkbox(&mut state.snapshot.desktop, tr!("Desktop notifications"));
+        ui.add_enabled_ui(state.snapshot.desktop, |ui| {
+            ui.checkbox(&mut state.snapshot.sound, tr!("Play sound"));
         });
     });
-    if outcome.is_none() && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-        outcome = Some(PineAlertWebhooksOutcome::Cancel);
+    ui.add_space(8.0);
+    if picker::send_section(
+        ui,
+        Id::unique("pine-alert-endpoints"),
+        &mut state.sends_to_webhooks,
+        &mut state.draft.webhook_endpoint_ids,
+        endpoints,
+        None,
+    ) {
+        *outcome = Some(PineAlertEditorOutcome::OpenWebhookSettings);
     }
-    outcome
+    ui.add_space(GAP);
+    label(ui, tr!("Alert name"));
+    ui.add_space(4.0);
+    let response = ui.add(
+        egui::TextEdit::singleline(&mut state.snapshot.name)
+            .hint_text(&state.draft.script_name)
+            .desired_width(f32::INFINITY),
+    );
+    kit::focus::left_by_escape(&response);
+    ui.add_space(8.0);
+    expiration(ui, &mut state.snapshot, &mut state.expires_in_days);
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::model::alert::pine::PineAlertState;
-    use crate::pine::builtins::alert::frequency::AlertFrequency;
-    use crate::pine::syntax::token::{SourcePosition, SourceRange};
-
-    fn facts() -> ArmingFacts {
-        ArmingFacts {
-            loaded: true,
-            instance_exists: true,
-            source_loaded: true,
-            call_sites: 1,
-            duplicate_exists: false,
-        }
-    }
-
-    fn facts_n(call_sites: usize) -> ArmingFacts {
-        ArmingFacts {
-            call_sites,
-            ..facts()
-        }
-    }
-
-    fn site() -> AlertCallSite {
-        AlertCallSite {
-            frequency: Some(AlertFrequency::OncePerBarClose),
-            is_condition: false,
-            range: SourceRange::new(SourcePosition::new(4, 1, 0), SourcePosition::new(4, 5, 4)),
-            title: None,
-            message: Some("Buy".into()),
-        }
-    }
-
-    #[test]
-    fn creating_needs_a_loaded_unblocked_script() {
-        assert!(can_create(facts()));
-        assert!(
-            !can_create(ArmingFacts {
-                loaded: false,
-                ..facts()
-            }),
-            "unknown is not ready"
-        );
-        assert!(!can_create(ArmingFacts {
-            call_sites: 0,
-            ..facts()
-        }));
-        assert!(!can_create(ArmingFacts {
-            duplicate_exists: true,
-            ..facts()
-        }));
-    }
-
-    #[test]
-    fn the_card_and_footer_say_what_will_happen() {
-        assert_eq!(displayed_script_name("RSI", true), "RSI");
-        assert_eq!(displayed_script_name("", true), "Untitled script");
-        assert_eq!(displayed_script_name("", false), "Loading…");
-        assert_eq!(
-            summary(facts(), "BTC/USDT", "1h"),
-            "Fires on live bars of BTC/USDT · 1h"
-        );
-        assert_eq!(
-            summary(
-                ArmingFacts {
-                    call_sites: 0,
-                    ..facts()
-                },
-                "BTC/USDT",
-                "1h"
-            ),
-            "Nothing to arm yet."
-        );
-        assert_eq!(
-            status_badge(ArmingFacts {
-                loaded: false,
-                ..facts()
-            })
-            .0,
-            "Checking…"
-        );
-        assert_eq!(status_badge(facts()).0, "Ready");
-        assert_eq!(
-            status_badge(ArmingFacts {
-                call_sites: 0,
-                ..facts()
-            })
-            .0,
-            "Can't arm"
-        );
-    }
-
-    #[test]
-    fn the_list_counts_its_alerts() {
-        assert_eq!(call_count(1), "1 alert");
-        assert_eq!(call_count(3), "3 alerts");
-    }
-
-    #[test]
-    fn webhooks_are_used_only_when_the_switch_is_on() {
-        let mut state = PineAlertEditorState::default();
-        state.toggle_webhook(4, true);
-        state.toggle_webhook(5, true);
-        state.toggle_webhook(4, true);
-        assert_eq!(state.webhook_ids, [5, 4], "no duplicates");
-        assert!(
-            state.chosen_webhooks().is_empty(),
-            "switched off: none, whatever was picked"
-        );
-        state.sends_to_webhooks = true;
-        assert_eq!(state.chosen_webhooks(), [5, 4]);
-        state.toggle_webhook(5, false);
-        assert_eq!(state.chosen_webhooks(), [4]);
-    }
-
-    fn titled_site(title: &str, message: &str, line: usize, once: bool) -> AlertCallSite {
-        AlertCallSite {
-            frequency: Some(if once {
-                AlertFrequency::OncePerBar
-            } else {
-                AlertFrequency::OncePerBarClose
-            }),
-            is_condition: title.is_empty(),
-            range: SourceRange::new(
-                SourcePosition::new(line, 1, 0),
-                SourcePosition::new(line, 5, 4),
-            ),
-            title: (!title.is_empty()).then(|| title.to_owned()),
-            message: Some(message.to_owned()),
-        }
-    }
-
-    /// The sheets as pictures, in both themes. Run by hand with `DEGENVIEW_GALLERY_DIR` set.
-    #[test]
-    #[ignore = "writes images for a person to look at"]
-    #[allow(clippy::type_complexity)]
-    fn gallery_of_the_script_alert_sheets() {
-        use crate::ui::render_tests::{Screen, gallery_dir};
-        use crate::ui::theme::AppTheme;
-        if gallery_dir().is_none() {
-            return;
-        }
-        let sites = vec![
-            titled_site(
-                "RSI crossed 70",
-                "RSI is overbought on {{ticker}}",
-                14,
-                false,
-            ),
-            titled_site("", "Golden cross: fast MA above slow MA", 22, true),
-            titled_site("Volume spike", "Volume is 3x its 20 bar average", 31, false),
+fn expiration(ui: &mut Ui, snapshot: &mut PineAlertSnapshot, days: &mut Option<u16>) {
+    ui.horizontal(|ui| {
+        label(ui, tr!("Expiration"));
+        let mut options = vec![
+            tr!("No expiration").to_owned(),
+            tr_n!(1, "In {count} day", "In {count} days"),
+            tr_n!(7, "In {count} day", "In {count} days"),
+            tr_n!(30, "In {count} day", "In {count} days"),
         ];
-        let many: Vec<_> = (0..7)
-            .map(|index| {
-                titled_site(
-                    &format!("Level {}", index + 1),
-                    "Price touched the level",
-                    10 + index * 3,
-                    false,
-                )
-            })
-            .collect();
-        let endpoints = vec![
-            WebhookEndpoint::new("Trading bot", "https://bot.example.com/hooks/{{secret}}", 0),
-            {
-                let mut paused =
-                    WebhookEndpoint::new("Discord", "https://discord.com/api/webhooks/1/abc", 0);
-                paused.is_enabled = false;
-                paused
-            },
-            WebhookEndpoint::new("Home server", "http://192.168.1.20:8080/alert", 0),
-        ];
-        let cases: Vec<(
-            &str,
-            PineAlertEditorState,
-            ArmingFacts,
-            &[AlertCallSite],
-            &[WebhookEndpoint],
-            &str,
-        )> = vec![
-            (
-                "ready",
-                PineAlertEditorState::default(),
-                facts_n(3),
-                &sites,
-                &endpoints,
-                "Relative Strength Index",
-            ),
-            (
-                "webhooks",
-                PineAlertEditorState {
-                    note: "Check the 4h trend first".into(),
-                    sends_to_webhooks: true,
-                    webhook_ids: vec![endpoints[0].id],
-                },
-                facts_n(7),
-                &many,
-                &endpoints,
-                "A rather long script name that will have to be cut with an ellipsis somewhere",
-            ),
-            (
-                "no-webhooks",
-                PineAlertEditorState {
-                    sends_to_webhooks: true,
-                    ..Default::default()
-                },
-                facts_n(3),
-                &sites,
-                &[],
-                "RSI",
-            ),
-            (
-                "blocked",
-                PineAlertEditorState::default(),
-                ArmingFacts {
-                    call_sites: 0,
-                    ..facts()
-                },
-                &[],
-                &endpoints,
-                "Plain indicator",
-            ),
-            (
-                "armed",
-                PineAlertEditorState::default(),
-                ArmingFacts {
-                    duplicate_exists: true,
-                    ..facts_n(3)
-                },
-                &sites,
-                &endpoints,
-                "RSI",
-            ),
-            (
-                "loading",
-                PineAlertEditorState::default(),
-                ArmingFacts {
-                    loaded: false,
-                    call_sites: 0,
-                    ..facts()
-                },
-                &[],
-                &[],
-                "",
-            ),
-        ];
-        for (theme_name, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
-            for (name, state, case_facts, calls, case_endpoints, script) in cases.iter().cloned() {
-                let mut state = state;
-                let mut screen = Screen::new(egui::vec2(640.0, 900.0));
-                crate::ui::theme::apply(&screen.ctx, app_theme);
-                let mut last = None;
-                for _ in 0..4 {
-                    crate::ui::theme::sync(&screen.ctx);
-                    last = Some(screen.run(Vec::new(), |ui| {
-                        show(
-                            ui.ctx(),
-                            &mut state,
-                            &PineAlertEditorInput {
-                                chart_title: "BTC/USDT",
-                                source_name: "Binance",
-                                timeframe: "1h",
-                                script_name: script,
-                                facts: case_facts,
-                                call_sites: calls,
-                                endpoints: case_endpoints,
-                            },
-                        );
-                    }));
-                }
-                screen.save(
-                    &format!("script-alert-{name}-{theme_name}"),
-                    last.expect("a frame"),
-                );
-            }
-            let subscription = PineAlertSubscription {
-                id: 1,
-                workspace_id: Some(1),
-                chart_id: 1,
-                instance_id: None,
-                script_id: None,
-                script_name: "Relative Strength Index".into(),
-                source: String::new(),
-                inputs: Default::default(),
-                symbol_key: "BINANCE:BTCUSDT".into(),
-                timeframe: "1h".into(),
-                source_hash: "h".into(),
-                note: String::new(),
-                state: crate::model::alert::pine::PineAlertState::Active,
-                created_at_ms: 0,
-                webhook_endpoint_ids: vec![endpoints[0].id],
-            };
-            for (name, list) in [("list", &endpoints[..]), ("none", &[][..])] {
-                let mut screen = Screen::new(egui::vec2(640.0, 700.0));
-                crate::ui::theme::apply(&screen.ctx, app_theme);
-                let mut state = PineAlertWebhooksState::new(&subscription);
-                let mut last = None;
-                for _ in 0..4 {
-                    crate::ui::theme::sync(&screen.ctx);
-                    last = Some(screen.run(Vec::new(), |ui| {
-                        show_webhooks(ui.ctx(), &mut state, &subscription, list);
-                    }));
-                }
-                screen.save(
-                    &format!("script-alert-webhooks-sheet-{name}-{theme_name}"),
-                    last.expect("a frame"),
-                );
-            }
+        if let Some(time) = snapshot.expires_at_ms {
+            options.push(message::timestamp(time));
         }
-    }
-
-    fn run_frame(ctx: &egui::Context, paint: impl FnOnce(&egui::Context)) {
-        let mut paint = Some(paint);
-        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            if let Some(paint) = paint.take() {
-                paint(ui.ctx());
-            }
-        });
-        output.textures_delta.clear();
-    }
-
-    #[test]
-    fn both_sheets_draw_headlessly() {
-        let ctx = egui::Context::default();
-        let sites = [site(), site(), site(), site(), site()];
-        for (loaded, calls) in [
-            (false, &sites[..0]),
-            (true, &sites[..1]),
-            (true, &sites[..]),
-        ] {
-            let mut state = PineAlertEditorState {
-                sends_to_webhooks: true,
-                ..PineAlertEditorState::default()
-            };
-            let mut outcome = None;
-            run_frame(&ctx, |ctx| {
-                outcome = show(
-                    ctx,
-                    &mut state,
-                    &PineAlertEditorInput {
-                        chart_title: "BTC/USDT",
-                        source_name: "Binance",
-                        timeframe: "1h",
-                        script_name: "RSI",
-                        facts: ArmingFacts {
-                            loaded,
-                            call_sites: calls.len(),
-                            ..facts()
-                        },
-                        call_sites: calls,
-                        endpoints: &[],
-                    },
-                );
-            });
-            assert_eq!(outcome, None);
-        }
-        let subscription = PineAlertSubscription {
-            id: 1,
-            workspace_id: Some(1),
-            chart_id: 1,
-            instance_id: None,
-            script_id: None,
-            script_name: "RSI".into(),
-            source: String::new(),
-            inputs: Default::default(),
-            symbol_key: "BINANCE:BTCUSDT".into(),
-            timeframe: "1h".into(),
-            source_hash: "h".into(),
-            note: String::new(),
-            state: PineAlertState::Active,
-            created_at_ms: 0,
-            webhook_endpoint_ids: vec![2, 3],
+        let selections = [None, Some(1), Some(7), Some(30)];
+        let selected = if days.is_none() && snapshot.expires_at_ms.is_some() {
+            4
+        } else {
+            selections
+                .iter()
+                .position(|option| option == days)
+                .unwrap_or(0)
         };
-        let mut state = PineAlertWebhooksState::new(&subscription);
-        assert_eq!(state.selection, [2, 3]);
-        let mut outcome = None;
-        run_frame(&ctx, |ctx| {
-            outcome = show_webhooks(ctx, &mut state, &subscription, &[]);
-        });
-        assert_eq!(outcome, None);
-    }
+        if let Some(index) = kit::menu_picker_fitted(ui, 0.0, &options, selected, true)
+            && let Some(selection) = selections.get(index)
+        {
+            snapshot.expires_at_ms = None;
+            *days = *selection;
+        }
+    });
 }

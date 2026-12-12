@@ -135,6 +135,9 @@ fn alert(id: usize, live: bool) -> AlertEvent {
     AlertEvent {
         id,
         site: 0,
+        kind: degenview_alert_core::PineAlertSignalKind::AlertCall,
+        signal_site: 0,
+        context: None,
         bar: id,
         time: 1_700_000_000_000 + id as i64 * 60_000,
         message: format!("Crossed the signal line on bar {id}"),

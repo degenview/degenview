@@ -1,4 +1,4 @@
-//! Price alerts from a chart: the request a bell or menu makes and the editor sheet it opens.
+//! The alert editor sheets opened from a chart or watchlist, and their workspace actions.
 
 use super::chart::Chart;
 use super::{ChartWorkspace, WorkspaceAction};
@@ -6,6 +6,9 @@ use crate::clock::now_ms;
 use crate::model::alert::draft::Direction;
 use crate::model::alert::{AlertAsset, AlertCurrency, PriceAlert, PriceUnit};
 use crate::ui::alert::editor::{self, PriceAlertEditorOutcome, PriceAlertEditorState};
+use crate::ui::alert::pine_editor::{
+    self, PineAlertEditorOutcome, PineAlertEditorState, PineAlertMarket,
+};
 use degenview_market_core::DataSource;
 use eframe::egui;
 use std::collections::HashMap;
@@ -40,6 +43,7 @@ pub(super) struct AlertUi {
     request: Option<AlertRequest>,
     /// The "Create Price Alert" sheet, over this tab's window.
     editor: Option<PriceAlertEditorState>,
+    pine_editor: Option<PineAlertEditorState>,
     /// USD → currency rates for the sheet's currency menu, pushed in by the app.
     fx_rates: HashMap<AlertCurrency, f64>,
 }
@@ -153,6 +157,70 @@ impl ChartWorkspace {
             self.quote_coordinator.release(owner);
         }
         actions
+    }
+
+    /// Prefill the independent script alert with this applied instance's configuration.
+    pub(super) fn open_pine_alert(&mut self, chart_id: u64, instance_id: u64) {
+        let Some(chart) = self.charts.iter().find(|chart| chart.id == chart_id) else {
+            return;
+        };
+        let Some(instance) = chart
+            .chart
+            .pine_instances()
+            .iter()
+            .find(|instance| instance.id == instance_id)
+        else {
+            return;
+        };
+        let origin = crate::model::alert::pine::ChartKey {
+            workspace_id: self.id(),
+            chart_id,
+        };
+        let market = PineAlertMarket {
+            symbol_key: super::pine::alert_key(chart),
+            timeframe: chart
+                .timeframe_in(self.shared_timeframe)
+                .interval()
+                .to_owned(),
+            construction: chart.chart.construction(chart.source),
+        };
+        self.alerts.pine_editor = Some(PineAlertEditorState::from_chart(
+            self.store.clone(),
+            origin,
+            instance,
+            market,
+        ));
+    }
+
+    pub(super) fn show_pine_alert_editor(
+        &mut self,
+        ctx: &egui::Context,
+    ) -> Option<WorkspaceAction> {
+        let state = self.alerts.pine_editor.as_mut()?;
+        let endpoints = degenview_market_core::lock::lock(&self.store).webhook_endpoints_cached();
+        match pine_editor::show(ctx, state, &endpoints)? {
+            PineAlertEditorOutcome::Save(alert) => {
+                self.alerts.pine_editor = None;
+                Some(WorkspaceAction::SavePineAlert(alert))
+            }
+            PineAlertEditorOutcome::Cancel => {
+                self.alerts.pine_editor = None;
+                None
+            }
+            PineAlertEditorOutcome::OpenWebhookSettings => {
+                Some(WorkspaceAction::OpenWebhookSettings)
+            }
+            PineAlertEditorOutcome::OpenMarketSettings(DataSource::Alpaca) => {
+                Some(WorkspaceAction::OpenAlpacaSettings)
+            }
+            PineAlertEditorOutcome::OpenMarketSettings(DataSource::Oanda) => {
+                Some(WorkspaceAction::OpenOandaSettings)
+            }
+            PineAlertEditorOutcome::OpenMarketSettings(DataSource::Tiingo) => {
+                Some(WorkspaceAction::OpenTiingoSettings)
+            }
+            PineAlertEditorOutcome::OpenMarketSettings(_) => None,
+        }
     }
 
     /// The market a chart's bell starts an alert on: its identity, the ticker and a name.

@@ -1,0 +1,86 @@
+//! One independent candle consumer per installation. The app has first refusal so scripts can
+//! borrow charts' live series. The login item yields before releasing its lease. Neither Pine
+//! computation nor blocking request.security calls hold the store, UI or price engine lock.
+use super::pine_delivery::PineDelivery;
+use super::runtime::AlertRuntimeLease;
+use crate::clock::now_ms;
+use crate::host::pine::subscription::PineSubscriptionHost;
+use crate::service::alert::macos_notifications::Notifier;
+use crate::service::custom::away;
+use crate::store::SharedStore;
+use degenview_market_core::lock::lock;
+use std::sync::{Arc, Mutex, mpsc};
+use std::time::Duration;
+
+type StatusView = Arc<Mutex<PineSubscriptionHost>>;
+
+/// Dropping the sender stops the loop. Never join on the UI thread during shutdown.
+pub(crate) struct PineWorker {
+    _lifetime: mpsc::Sender<()>,
+}
+
+impl PineWorker {
+    pub(crate) fn start(store: SharedStore, notifier: Arc<dyn Notifier>, view: Option<StatusView>) -> Self {
+        let (sender, stop) = mpsc::channel();
+        std::thread::Builder::new().name("pine-alerts".into()).spawn(move || {
+            let Some(directory) = crate::paths::data_dir() else { return };
+            let delivery = PineDelivery::default();
+            let mut runner = PineSubscriptionHost::load(&lock(&store));
+            let mut lease = None;
+            let mut delay = Duration::ZERO;
+            while let Err(mpsc::RecvTimeoutError::Timeout) = stop.recv_timeout(delay) {
+                delay = Duration::from_millis(250);
+                if view.is_none() && away::app_is_open(&directory) {
+                    if lease.is_some() {
+                        runner.suspend();
+                        lease = None;
+                    }
+                    continue;
+                }
+                if lease.is_none() {
+                    let Ok(Some(acquired)) = AlertRuntimeLease::try_acquire_named(&directory, "pine_runtime.lock") else { continue };
+                    lease = Some(acquired);
+                }
+                let now = now_ms();
+                {
+                    let db = lock(&store);
+                    let rows = db.pine_subscriptions_cached();
+                    if rows.iter().any(|a| a.is_active() && a.snapshot.as_ref().and_then(|s| s.expires_at_ms).is_some_and(|t| t <= now)) {
+                        let _ = db.expire_pine_alerts(now);
+                    }
+                    if db.pine_subscriptions_cached().as_slice() != runner.subscriptions() {
+                        runner.reload(&db);
+                    }
+                }
+                let fired = runner.run_active(now);
+                if let Some(view) = &view {
+                    runner.publish_status(&mut lock(view));
+                }
+                if !fired.is_empty() {
+                    delivery.dispatch_pine(&fired, &store, notifier.as_ref(), now_ms());
+                }
+            }
+            runner.suspend();
+            drop(lease);
+        }).expect("start Pine alert evaluation thread");
+        Self { _lifetime: sender }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn pine_ownership_can_move_without_disrupting_price_alerts() {
+        let path = std::env::temp_dir().join(format!("pine-owner-{}", crate::model::watchlist::new_id()));
+        let acquire = || AlertRuntimeLease::try_acquire_named(&path, "pine_runtime.lock").unwrap();
+        let price = AlertRuntimeLease::try_acquire(&path).unwrap().unwrap();
+        let agent = acquire().unwrap();
+        assert!(acquire().is_none());
+        drop(agent);
+        let gui = acquire().unwrap();
+        assert!(AlertRuntimeLease::try_acquire(&path).unwrap().is_none());
+        drop((gui, price));
+        std::fs::remove_dir_all(path).unwrap();
+    }
+}

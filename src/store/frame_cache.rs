@@ -14,6 +14,7 @@ use crate::model::drawings::favorites::{BarPrefs, Favorite};
 use crate::model::indicators::catalog::EntryKey;
 use crate::model::webhook::WebhookEndpoint;
 use crate::store::drawing_template::DrawingPrefs;
+use crate::store::pine::PineAlertHistoryEvent;
 use degenview_market_core::Timeframe;
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -99,6 +100,7 @@ pub(crate) struct FrameCaches {
     pub(super) layout_index: ChangeCached<super::chart::saved_view::LayoutIndex>,
     /// The Settings and Alerts windows list the script alerts every frame.
     pine_subscriptions: ChangeCached<Vec<PineAlertSubscription>>,
+    pine_alert_history: ChangeCached<Vec<PineAlertHistoryEvent>>,
     /// The Settings window's Webhooks page and a script alert's Webhooks sheet.
     webhook_endpoints: ChangeCached<Vec<WebhookEndpoint>>,
     /// The Alerts window's "not evaluated here" marks.
@@ -151,6 +153,15 @@ impl Store {
         self.frame_caches
             .pine_subscriptions
             .get(self.change_stamp(), || self.pine_subscriptions())
+    }
+
+    /// The Pine trigger log and delivery outcomes, newest first.
+    pub fn pine_alert_history_cached(&self) -> Arc<Vec<PineAlertHistoryEvent>> {
+        self.frame_caches
+            .pine_alert_history
+            .get(self.change_stamp(), || {
+                self.pine_alert_history().unwrap_or_default()
+            })
     }
 
     /// `webhook_endpoints`, read again only after a write.

@@ -5,7 +5,7 @@ use crate::mcp::types::PineAlertFailureStage;
 use crate::model::pine::command::NewScript;
 use degenview_market_core::Kline;
 
-use crate::model::alert::pine::{PineAlertState, PineAlertSubscription};
+use crate::model::alert::pine::{PineAlertSnapshot, PineAlertState, PineAlertSubscription};
 use crate::model::pine::instance::{PineInstance, StoredInput};
 use crate::pine::outputs::style_overrides::{StyleKind, StyleRow};
 use crate::pine::strategy::{OpenTrade, StrategyReport, StrategySettings, Trade};
@@ -424,7 +424,7 @@ fn a_workspace_lists_its_applied_scripts_and_says_when_they_have_not_run() {
 }
 
 #[test]
-fn a_script_with_an_armed_alert_keeps_its_inputs_and_stays_on_the_chart() {
+fn legacy_alerts_guard_chart_edits_but_independent_snapshots_allow_them() {
     const SOURCE: &str =
         "//@version=6\nindicator(\"I\")\nlen = input.int(20, \"L\", minval=1)\nplot(close)\n";
     let ctx = eframe::egui::Context::default();
@@ -460,6 +460,7 @@ fn a_script_with_an_armed_alert_keeps_its_inputs_and_stays_on_the_chart() {
         state,
         created_at_ms: NOW,
         webhook_endpoint_ids: Vec::new(),
+        snapshot: None,
     };
     let armed = [alert(PineAlertState::Active, id, chart_id)];
     let set: InputArgs = serde_json::from_value(serde_json::json!({"len": 5})).unwrap();
@@ -518,7 +519,22 @@ fn a_script_with_an_armed_alert_keeps_its_inputs_and_stays_on_the_chart() {
             "{other:?}"
         );
     }
-    assert!(remove_pine_instance(&mut workspace, chart_id, id, &[]).is_ok());
+    let snapshot = PineAlertSubscription {
+        snapshot: Some(PineAlertSnapshot::default()),
+        ..alert(PineAlertState::Active, id, chart_id)
+    };
+    assert!(
+        update_pine_instance(
+            &mut workspace,
+            chart_id,
+            id,
+            Some(&set),
+            None,
+            std::slice::from_ref(&snapshot)
+        )
+        .is_ok()
+    );
+    assert!(remove_pine_instance(&mut workspace, chart_id, id, &[snapshot]).is_ok());
 }
 
 #[test]
@@ -539,6 +555,7 @@ fn script_alert_subscriptions_are_listed_without_webhooks_or_invented_history() 
         state: PineAlertState::ScriptChanged,
         created_at_ms: NOW,
         webhook_endpoint_ids: vec![424_242],
+        snapshot: None,
     };
     let store = Store::open_in_memory().expect("open");
     let result = pine_alerts(&[subscription], &PineSubscriptionHost::load(&store));
@@ -581,6 +598,7 @@ fn an_active_script_alert_that_cannot_run_is_listed_with_why() {
         state: PineAlertState::Active,
         created_at_ms: NOW,
         webhook_endpoint_ids: Vec::new(),
+        snapshot: Some(PineAlertSnapshot::default()),
     };
     let uncompilable = "//@version=6\nindicator(\"S\")\nplot(nope)";
     let stops = "//@version=6\nindicator(\"S\")\nruntime.error(\"early\")";
@@ -599,20 +617,12 @@ fn an_active_script_alert_that_cannot_run_is_listed_with_why() {
         close: 1.0,
         volume: 1.0,
     }];
-    let applied = [
-        PineInstance::new(10, None, "S", uncompilable),
-        PineInstance::new(10, None, "S", stops),
-    ];
-    for instance in &applied {
-        alert_runs.run_active(
-            1,
-            "binance:BTCUSDT",
-            "1h",
-            &bars,
-            std::slice::from_ref(instance),
-            NOW,
-        );
-    }
+    alert_runs.run_with_test_bars(
+        "binance:BTCUSDT",
+        degenview_market_core::Timeframe::HOUR_1,
+        &bars,
+        NOW,
+    );
 
     let listed = pine_alerts(&subscriptions, &alert_runs);
     let why: Vec<_> = listed

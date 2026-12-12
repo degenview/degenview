@@ -1,0 +1,220 @@
+//! The live, unconstructed candles a chart already keeps current. Consumers share its published
+//! snapshot while it is serviced and can take over acquisition when its workspace stops ticking.
+
+use crate::service::LiveCandles;
+use crate::service::custom::changes;
+use degenview_market::error::ProviderError;
+use degenview_market::venue::candles::CandleRequest;
+use degenview_market_core::lock::lock;
+use degenview_market_core::market::history;
+use degenview_market_core::{Kline, Timeframe, VenueSymbol};
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, LazyLock, Mutex, Weak};
+use std::time::{Duration, Instant};
+
+// A chart's workspace requests a frame every 250 ms. A tab that is no longer serviced retains
+// its view, but it no longer owns acquisition for alert readers.
+const CHART_LEASE: Duration = Duration::from_secs(2);
+const SHARED_FETCH: Duration = Duration::from_secs(2);
+
+type Key = (VenueSymbol, Timeframe);
+type FetchResult = Result<LiveCandles, ProviderError>;
+type Publication = Mutex<(Instant, ChartSnapshot)>;
+
+pub(crate) const INITIAL_CANDLES: u32 = 500;
+
+#[derive(Clone, Default)]
+pub(crate) struct ChartSnapshot {
+    pub snapshot: Snapshot,
+    pub warmed: bool,
+}
+
+#[derive(Clone, Default)]
+pub(crate) struct Snapshot {
+    pub bars: Arc<Vec<Kline>>,
+    pub restated: u64,
+    pub error: Option<ProviderError>,
+}
+
+struct Fetched {
+    limit: u32,
+    version: changes::Version,
+    at: Instant,
+    result: FetchResult,
+}
+
+#[derive(Default)]
+struct Shared {
+    readers: AtomicUsize,
+    charts: Mutex<Vec<Weak<Publication>>>,
+    // Only the workers use this lock. The network request runs under it to share in-flight work.
+    fetch: Mutex<Option<Fetched>>,
+    page: Mutex<Option<FetchedPage>>,
+}
+
+struct FetchedPage {
+    end: i64,
+    version: changes::Version,
+    at: Instant,
+    result: Result<Vec<Kline>, ProviderError>,
+}
+
+type Registry = HashMap<Key, Weak<Shared>>;
+static REGISTRY: LazyLock<Mutex<Registry>> = LazyLock::new(Mutex::default);
+
+fn find(market: &VenueSymbol, timeframe: Timeframe) -> Arc<Shared> {
+    let mut registry = lock(&REGISTRY);
+    let key = (market.clone(), timeframe);
+    if let Some(shared) = registry.get(&key).and_then(Weak::upgrade) {
+        return shared;
+    }
+    registry.retain(|_, entry| entry.strong_count() > 0);
+    let shared = Arc::new(Shared::default());
+    registry.insert(key, Arc::downgrade(&shared));
+    shared
+}
+
+pub(crate) struct ChartPublisher {
+    key: Key,
+    shared: Arc<Shared>,
+    publication: Arc<Publication>,
+}
+
+impl ChartPublisher {
+    /// A blank publication claims the dataset as soon as the chart schedules its first load.
+    pub(crate) fn new(market: VenueSymbol, timeframe: Timeframe, now: Instant) -> Self {
+        let shared = find(&market, timeframe);
+        let publication = Arc::new(Mutex::new((now, ChartSnapshot::default())));
+        let mut charts = lock(&shared.charts);
+        charts.retain(|chart| chart.strong_count() > 0);
+        charts.push(Arc::downgrade(&publication));
+        drop(charts);
+        Self {
+            key: (market, timeframe),
+            shared,
+            publication,
+        }
+    }
+
+    pub(crate) fn matches(&self, market: &VenueSymbol, timeframe: Timeframe) -> bool {
+        self.key.0 == *market && self.key.1 == timeframe
+    }
+
+    pub(crate) fn has_readers(&self) -> bool {
+        self.shared.readers.load(Ordering::Acquire) > 0
+    }
+
+    pub(crate) fn publish(
+        &self,
+        now: Instant,
+        bars: &[Kline],
+        restated: u64,
+        error: Option<&ProviderError>,
+        warmed: bool,
+    ) {
+        let mut publication = lock(&self.publication);
+        publication.0 = now;
+        publication.1.warmed = warmed;
+        let snapshot = &mut publication.1.snapshot;
+        if !self.has_readers() {
+            snapshot.bars = Arc::default();
+        } else if snapshot.bars.as_slice() != bars {
+            snapshot.bars = Arc::new(bars.to_vec());
+        }
+        snapshot.restated = restated;
+        snapshot.error = error.cloned();
+    }
+}
+
+pub(crate) struct Reader(Arc<Shared>);
+
+impl Reader {
+    pub(crate) fn new(market: &VenueSymbol, timeframe: Timeframe) -> Self {
+        let shared = find(market, timeframe);
+        shared.readers.fetch_add(1, Ordering::AcqRel);
+        Self(shared)
+    }
+
+    /// Among charts of the same dataset, prefer an available answer, then the longest history.
+    pub(crate) fn chart(&self, now: Instant) -> Option<ChartSnapshot> {
+        lock(&self.0.charts)
+            .iter()
+            .filter_map(Weak::upgrade)
+            .filter_map(|publication| {
+                let (at, snapshot) = &*lock(&publication);
+                (now.saturating_duration_since(*at) < CHART_LEASE).then(|| snapshot.clone())
+            })
+            .max_by_key(|chart| {
+                let snapshot = &chart.snapshot;
+                (
+                    !snapshot.bars.is_empty(),
+                    snapshot.error.is_none(),
+                    snapshot.bars.last().map(|bar| bar.open_time),
+                    snapshot.bars.len(),
+                )
+            })
+    }
+}
+
+impl Drop for Reader {
+    fn drop(&mut self) {
+        self.0.readers.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
+/// The latest chart/alert fetch, shared if another worker asked for the same depth and data
+/// revision. The short window covers ownership handoff as well as requests dispatched together.
+pub(super) fn fetch(
+    market: &VenueSymbol,
+    timeframe: Timeframe,
+    limit: u32,
+    make: impl FnOnce() -> FetchResult,
+) -> FetchResult {
+    let shared = find(market, timeframe);
+    let mut fetched = lock(&shared.fetch);
+    let version = changes::version_of(market.source(), market.as_str());
+    if let Some(answer) = &*fetched
+        && answer.limit == limit
+        && answer.version == version
+        && answer.at.elapsed() < SHARED_FETCH
+    {
+        return answer.result.clone();
+    }
+    let result = make();
+    *fetched = Some(Fetched {
+        limit,
+        version,
+        at: Instant::now(),
+        result: result.clone(),
+    });
+    result
+}
+
+/// A page shared by charts and alerts that already have the same earliest candle.
+pub(crate) fn page(
+    market: &VenueSymbol,
+    timeframe: Timeframe,
+    end: i64,
+) -> Result<Vec<Kline>, ProviderError> {
+    let shared = find(market, timeframe);
+    let mut fetched = lock(&shared.page);
+    let version = changes::version_of(market.source(), market.as_str());
+    if let Some(answer) = &*fetched
+        && answer.end == end
+        && answer.version == version
+        && answer.at.elapsed() < SHARED_FETCH
+    {
+        return answer.result.clone();
+    }
+    let result = super::fetch_candles(&CandleRequest::between(
+        market, timeframe, 0, end, history::PAGE,
+    ));
+    *fetched = Some(FetchedPage {
+        end,
+        version,
+        at: Instant::now(),
+        result: result.clone(),
+    });
+    result
+}

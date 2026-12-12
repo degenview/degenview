@@ -40,7 +40,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
 
-pub(super) const CANDLE_LIMIT: u32 = 500;
+pub(super) use crate::service::chart_series::INITIAL_CANDLES as CANDLE_LIMIT;
 pub(super) const REFRESH_INTERVAL: Duration = Duration::from_secs(5);
 /// How often a rate-limited provider (one request every few seconds) is asked again, and how long
 /// it is left alone after an error rather than spending the limiter on retries.
@@ -116,6 +116,7 @@ pub(super) struct Chart {
     /// The timeframe the candles held were fetched for. A timeframe chosen since is not theirs
     /// until its answer arrives, and nothing counts down a bar of a length the candles are not.
     data_timeframe: Option<Timeframe>,
+    series_publisher: Option<service::chart_series::ChartPublisher>,
     /// Whether the provider's latest quote says the market is trading, asked for the sources
     /// whose countdown needs it ([`market_state`]).
     said_open: bool,
@@ -224,6 +225,7 @@ impl Chart {
             last_paper_quote: None,
             last_data_ms: None,
             data_timeframe: None,
+            series_publisher: None,
             said_open: false,
             live: None,
             live_fold: LiveFold::default(),
@@ -383,6 +385,7 @@ impl Chart {
     /// caller fetches.
     pub(super) fn forget_candles(&mut self) {
         self.candles.clear();
+        self.series_publisher = None;
         self.error = None;
         self.inbox = None;
         self.loading = false;
@@ -465,6 +468,7 @@ impl Chart {
         let source = self.source;
         self.show_session_of(timeframe);
         let market = self.venue_symbol();
+        self.publish_series(timeframe, Instant::now());
         let count =
             market::history::refresh_count(source, &symbol, self.candles.len(), CANDLE_LIMIT);
         // Noted before the read, so that what arrives during it is read again.
@@ -501,6 +505,37 @@ impl Chart {
         self.inbox = Some(receiver);
         self.loading = true;
         self.last_fetch = Instant::now();
+    }
+
+    /// Makes the chart's unconstructed bars available to alerts of the same live dataset.
+    pub(super) fn publish_series(&mut self, timeframe: Timeframe, now: Instant) {
+        // A multi-choice chart can substitute another outcome's bars for its base symbol.
+        if !self.is_market() || !self.pm_series.is_empty() {
+            self.series_publisher = None;
+            return;
+        }
+        let market = self.venue_symbol();
+        if self
+            .series_publisher
+            .as_ref()
+            .is_none_or(|publisher| !publisher.matches(&market, timeframe))
+        {
+            self.series_publisher = Some(service::chart_series::ChartPublisher::new(
+                market, timeframe, now,
+            ));
+        }
+        let bars = if self.data_timeframe == Some(timeframe) {
+            self.candles.as_slice()
+        } else {
+            &[]
+        };
+        if let Some(publisher) = &self.series_publisher {
+            let warmed = bars.len() >= market::history::SCRIPT_DEPTH
+                || self.older.is_exhausted()
+                || !service::pages_back(self.source, timeframe);
+            let start = bars.len().saturating_sub(market::history::SCRIPT_DEPTH + market::history::PAGE);
+            publisher.publish(now, &bars[start..], self.candles_restated, self.error.as_ref(), warmed);
+        }
     }
 
     /// How long after a fetch began the next one is due at `now_ms`.
@@ -601,12 +636,6 @@ impl Chart {
         self.chart.set_stale(stale);
     }
 
-    /// How often the market's past had been rewritten when the candles held were read: what was
-    /// computed from earlier candles of it no longer holds once this grows.
-    pub fn candles_restated(&self) -> u64 {
-        self.candles_restated
-    }
-
     /// Whether the user's series on the chart changed since it was last read.
     fn has_news(&self) -> bool {
         self.source.restates_history(&self.symbol)
@@ -696,7 +725,8 @@ impl Chart {
             self.chart.near_oldest_bar()
                 || self.older.untouched()
                 || market::history::short_for_scripts(
-                    self.chart.runs_scripts(),
+                    self.chart.runs_scripts()
+                        || self.series_publisher.as_ref().is_some_and(service::chart_series::ChartPublisher::has_readers),
                     self.candles.len(),
                 )
                 || short_for_replay,
@@ -712,14 +742,7 @@ impl Chart {
         let repaint = ctx.clone();
         let asked = self.venue_symbol();
         service::work_queue::submit_for_market(source, &self.symbol, move || {
-            let page =
-                service::fetch_candles(&degenview_market::venue::candles::CandleRequest::between(
-                    &asked,
-                    timeframe,
-                    0,
-                    end,
-                    market::history::PAGE,
-                ));
+            let page = service::chart_series::page(&asked, timeframe, end);
             let _ = sender.send(page);
             repaint.request_repaint();
         });
@@ -757,6 +780,9 @@ impl Chart {
             Ok(page) => {
                 let added = market::history::prepend(&mut self.candles, page);
                 self.older.arrived(added);
+            }
+            Err(error) if matches!(error.kind, ErrorKind::NoData | ErrorKind::NoOlderData) => {
+                self.older.arrived(0);
             }
             Err(_) => self.older.failed(Instant::now()),
         }

@@ -100,7 +100,9 @@ pub enum WorkspaceAction {
         alert: Box<PriceAlert>,
         baseline: Option<f64>,
     },
-    /// The price-alert sheet's "Add in Settings".
+    /// Save a Pine alert from an applied chart script.
+    SavePineAlert(crate::model::alert::pine::PineAlertSubscription),
+    /// An alert sheet's "Add in Settings".
     OpenWebhookSettings,
     /// Open Settings on the SEC EDGAR page (the watchlist's "Set up SEC EDGAR").
     OpenSecSettings,
@@ -803,6 +805,7 @@ impl ChartWorkspace {
         }
         self.show_setup_dialog(&ctx);
         actions.extend(self.show_alert_editor(&ctx));
+        actions.extend(self.show_pine_alert_editor(&ctx));
         // Before the notices (in the context UI), so a result is drawn over the window.
         self.show_studio(&ctx);
         actions.extend(self.show_context_ui(&ctx, &mut lock(paper)));

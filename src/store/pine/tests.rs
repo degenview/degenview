@@ -1,0 +1,381 @@
+use super::*;
+use crate::model::alert::pine::PineAlertState;
+
+pub(in crate::store) fn subscription(id: u64) -> PineAlertSubscription {
+    PineAlertSubscription {
+        id,
+        workspace_id: Some(1),
+        chart_id: 1,
+        instance_id: None,
+        script_id: None,
+        script_name: "My Script".into(),
+        source: String::new(),
+        inputs: Default::default(),
+        symbol_key: "binance:BTCUSDT".into(),
+        timeframe: "1h".into(),
+        source_hash: "abc".into(),
+        note: String::new(),
+        state: PineAlertState::Active,
+        created_at_ms: 1_000,
+        webhook_endpoint_ids: Vec::new(),
+        snapshot: None,
+    }
+}
+
+#[test]
+fn subscriptions_round_trip_in_order() {
+    let store = Store::open_in_memory().expect("open");
+    store
+        .replace_pine_subscriptions(&[subscription(7), subscription(9)])
+        .expect("write");
+    let loaded = store.pine_subscriptions();
+    assert_eq!(loaded.len(), 2);
+    assert_eq!(
+        (loaded[0].id, loaded[0].script_name.as_str()),
+        (7, "My Script")
+    );
+    assert_eq!(loaded[1].id, 9);
+}
+
+#[test]
+fn pine_event_claims_dedupe_stable_keys_but_not_frequency_all() {
+    let store = Store::open_in_memory().expect("open");
+    let first = store
+        .claim_pine_alert_event(7, Some("7|3|1000|once"), 2_000)
+        .expect("first claim");
+    assert!(
+        store
+            .claim_pine_alert_event(7, Some("7|3|1000|once"), 2_001)
+            .is_none()
+    );
+    let all_a = store
+        .claim_pine_alert_event(7, None, 2_002)
+        .expect("first freq_all event");
+    let all_b = store
+        .claim_pine_alert_event(7, None, 2_003)
+        .expect("second freq_all event");
+    assert_ne!(first, all_a);
+    assert_ne!(all_a, all_b);
+}
+
+fn confirmed_alert(id: u64) -> PineAlertSubscription {
+    PineAlertSubscription {
+        source: "indicator('Test')\nalertcondition(close > open, 'Up')".into(),
+        snapshot: Some(crate::model::alert::pine::PineAlertSnapshot {
+            name: "My independent alert".into(),
+            selector: PineAlertSelector::Condition(15),
+            ..Default::default()
+        }),
+        ..subscription(id)
+    }
+}
+
+fn trigger(subscription: &PineAlertSubscription, now_ms: i64) -> PineAlertHistoryEvent {
+    use crate::model::alert::pine::PineAlertSignalKind;
+    use crate::pine::builtins::alert::frequency::AlertFrequency;
+
+    PineAlertHistoryEvent::from_signal(
+        subscription,
+        &AlertEvent {
+            id: 1,
+            site: 9,
+            signal_site: 15,
+            kind: PineAlertSignalKind::Condition,
+            context: None,
+            bar: 2,
+            time: 1_000,
+            message: "Up!".into(),
+            frequency: AlertFrequency::All,
+            is_realtime: true,
+            is_confirmed: true,
+        },
+        now_ms,
+    )
+}
+
+#[test]
+fn row_edits_serialize_and_cannot_overwrite_another_writer() {
+    use crate::store::other_writer;
+
+    let path = other_writer::database("pine-alert-edit");
+    let store = Store::open(&path).unwrap();
+    store.insert_pine_alert(&confirmed_alert(1)).unwrap();
+    let mut stale = store.pine_alert(1).unwrap().unwrap();
+    let mut newer = stale.clone();
+    newer.note = "other writer".into();
+    newer.snapshot.as_mut().unwrap().revision = 2;
+    let payload = json(&newer).unwrap().replace('\'', "''");
+    stale.note = "stale editor".into();
+    let wrote = other_writer::while_another_writes(
+        &path,
+        &format!("UPDATE pine_alert_subscription SET payload = '{payload}' WHERE id = '1'"),
+        || store.update_pine_alert(&stale, 1).unwrap(),
+    );
+    assert!(!wrote);
+    assert!(!store.delete_pine_alert(1, Some(1)).unwrap());
+    assert_eq!(store.pine_alert(1).unwrap(), Some(newer));
+    store.insert_pine_alert(&confirmed_alert(2)).unwrap();
+    assert_eq!(
+        store
+            .pine_subscriptions()
+            .iter()
+            .map(|alert| alert.id)
+            .collect::<Vec<_>>(),
+        vec![1, 2]
+    );
+    assert!(store.delete_pine_alert(1, Some(2)).unwrap());
+    assert_eq!(store.pine_subscriptions()[0].id, 2);
+}
+
+#[test]
+fn an_unreadable_row_is_preserved_and_does_not_block_independent_edits() {
+    let store = Store::open_in_memory().unwrap();
+    store.connection.execute_batch(
+        "INSERT INTO pine_alert_subscription (id, position, payload) VALUES ('1', 0, 'unreadable');",
+    ).unwrap();
+    assert!(store.pine_subscriptions_strict().is_err());
+    assert!(store.delete_pine_alert(1, None).is_err());
+    assert_eq!(
+        store.pine_alert_payload(1).unwrap().as_deref(),
+        Some("unreadable")
+    );
+    store.insert_pine_alert(&confirmed_alert(2)).unwrap();
+    let mut changed = store.pine_alert(2).unwrap().unwrap();
+    changed.note = "still editable".into();
+    assert!(store.update_pine_alert(&changed, 1).unwrap());
+    assert_eq!(store.pine_alert(2).unwrap().unwrap().note, "still editable");
+}
+
+#[test]
+fn migration_preserves_raw_legacy_and_pause_state_and_requires_review_for_stopped_alerts() {
+    let store = Store::open_in_memory().unwrap();
+    let mut original = subscription(1);
+    original.state = PineAlertState::Paused;
+    let mut stopped = subscription(2);
+    stopped.state = PineAlertState::ScriptDeleted;
+    store
+        .replace_pine_subscriptions(&[original.clone(), stopped.clone()])
+        .unwrap();
+    let mut original_json = serde_json::to_value(&original).unwrap();
+    original_json.as_object_mut().unwrap().remove("snapshot");
+    original_json["olderBuildField"] = serde_json::Value::Bool(true);
+    let original_json = json(&original_json).unwrap();
+    store
+        .connection
+        .execute(
+            "UPDATE pine_alert_subscription SET payload = ?1 WHERE id = '1'",
+            [&original_json],
+        )
+        .unwrap();
+    let mut replacement = confirmed_alert(1);
+    replacement.snapshot.as_mut().unwrap().selector = PineAlertSelector::LegacyAll;
+    let mut stopped_replacement = replacement.clone();
+    stopped_replacement.id = 2;
+    assert!(
+        !store
+            .migrate_pine_alert(&stopped, &stopped_replacement)
+            .unwrap()
+    );
+    assert!(store.pine_alert(2).unwrap().unwrap().snapshot.is_none());
+    store
+        .connection
+        .execute_batch(
+            "CREATE TRIGGER reject_pine_migration BEFORE UPDATE ON pine_alert_subscription
+         BEGIN SELECT RAISE(ABORT, 'migration failed'); END;",
+        )
+        .unwrap();
+    assert!(store.migrate_pine_alert(&original, &replacement).is_err());
+    assert_eq!(
+        store.pine_alert_payload(1).unwrap(),
+        Some(original_json.clone())
+    );
+    assert_eq!(
+        store
+            .connection
+            .query_row("SELECT COUNT(*) FROM pine_alert_legacy", [], |row| row
+                .get::<_, i64>(0))
+            .unwrap(),
+        0
+    );
+    store
+        .connection
+        .execute_batch("DROP TRIGGER reject_pine_migration")
+        .unwrap();
+    assert!(store.migrate_pine_alert(&original, &replacement).unwrap());
+    assert!(!store.migrate_pine_alert(&original, &replacement).unwrap());
+    let migrated = store.pine_alert(1).unwrap().unwrap();
+    assert_eq!(migrated.state, PineAlertState::Paused);
+    assert_eq!(migrated.snapshot.unwrap().revision, 1);
+    assert!(
+        store
+            .review_pine_alert(&stopped, &stopped_replacement)
+            .unwrap()
+    );
+    let preserved: String = store
+        .connection
+        .query_row(
+            "SELECT payload FROM pine_alert_legacy WHERE id = '1'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(preserved, original_json);
+}
+
+#[test]
+fn a_failed_history_insert_rolls_back_the_dedupe_claim_and_only_once_transition() {
+    let store = Store::open_in_memory().unwrap();
+    let mut subscription = confirmed_alert(1);
+    subscription.snapshot.as_mut().unwrap().frequency = PineAlertFrequency::OnlyOnce;
+    store.insert_pine_alert(&subscription).unwrap();
+    let subscription = store.pine_alert(1).unwrap().unwrap();
+    let event = trigger(&subscription, 2_000);
+    store
+        .connection
+        .execute_batch(
+            "CREATE TRIGGER reject_pine_history BEFORE INSERT ON pine_alert_history
+         BEGIN SELECT RAISE(ABORT, 'history write failed'); END;",
+        )
+        .unwrap();
+    assert!(
+        store
+            .record_pine_alert_event(1, 1, Some("bar"), &event)
+            .is_err()
+    );
+    assert_eq!(
+        store.pine_alert(1).unwrap().unwrap().state,
+        PineAlertState::Active
+    );
+    store
+        .connection
+        .execute_batch("DROP TRIGGER reject_pine_history")
+        .unwrap();
+    let id = store
+        .record_pine_alert_event(1, 1, Some("bar"), &event)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        store.record_pine_alert_event(1, 1, None, &event).unwrap(),
+        None
+    );
+    assert!(!store.update_pine_alert(&subscription, 1).unwrap());
+    let completed = store.pine_alert(1).unwrap().unwrap();
+    assert_eq!(completed.state, PineAlertState::Triggered);
+    assert_eq!(completed.snapshot.unwrap().revision, 2);
+    assert_eq!(store.pine_alert_history().unwrap()[0].id, id);
+}
+
+#[test]
+fn dedupe_survives_reopen_and_clear_while_every_update_is_recorded() {
+    use crate::model::webhook::{WebhookDeliveryResult, WebhookDeliveryState};
+    use crate::store::other_writer;
+
+    let path = other_writer::database("pine-alert-history");
+    let store = Store::open(&path).unwrap();
+    let mut subscription = confirmed_alert(1);
+    subscription.webhook_endpoint_ids = vec![8];
+    store.insert_pine_alert(&subscription).unwrap();
+    let current = store.pine_alert(1).unwrap().unwrap();
+    let first = trigger(&current, 2_000);
+    let id = store
+        .record_pine_alert_event(1, 1, Some("bar"), &first)
+        .unwrap()
+        .unwrap();
+    store.finish_pine_notification(id, true).unwrap();
+    let delivery_id = store
+        .claim_webhook_delivery(8, WebhookDeliverySource::Pine, id, 2_000)
+        .unwrap();
+    store.finish_webhook_delivery(
+        delivery_id,
+        &WebhookDeliveryResult {
+            endpoint_id: 8,
+            timestamp_ms: 2_400,
+            duration_secs: 0.4,
+            status_code: Some(200),
+            error: None,
+        },
+    );
+    drop(store);
+
+    let store = Store::open(&path).unwrap();
+    let events = store.pine_alert_history().unwrap();
+    assert_eq!(events[0].name, "My independent alert");
+    assert_eq!(events[0].message, "Up!");
+    assert_eq!(events[0].desktop_delivery, AlertDeliveryState::Delivered);
+    assert_eq!(
+        events[0].webhook_deliveries[0].state,
+        WebhookDeliveryState::Delivered
+    );
+    store.clear_pine_alert_history().unwrap();
+    assert_eq!(
+        store
+            .record_pine_alert_event(1, 1, Some("bar"), &first)
+            .unwrap(),
+        None
+    );
+    assert!(store.pine_alert_history().unwrap().is_empty());
+    let second = store
+        .record_pine_alert_event(1, 1, None, &first)
+        .unwrap()
+        .unwrap();
+    let third = store
+        .record_pine_alert_event(1, 1, None, &first)
+        .unwrap()
+        .unwrap();
+    assert_ne!(second, third);
+    assert_eq!(
+        store
+            .pine_alert_history()
+            .unwrap()
+            .iter()
+            .map(|event| event.id)
+            .collect::<Vec<_>>(),
+        vec![third, second]
+    );
+}
+
+#[test]
+fn paused_expired_stale_and_historical_events_do_not_claim() {
+    let store = Store::open_in_memory().unwrap();
+    let mut subscription = confirmed_alert(1);
+    subscription.snapshot.as_mut().unwrap().expires_at_ms = Some(2_000);
+    store.insert_pine_alert(&subscription).unwrap();
+    let current = store.pine_alert(1).unwrap().unwrap();
+    let too_late = trigger(&current, 2_000);
+    let mut historical = trigger(&current, 1_500);
+    historical.realtime = false;
+    assert_eq!(
+        store
+            .record_pine_alert_event(1, 0, None, &too_late)
+            .unwrap(),
+        None
+    );
+    assert_eq!(
+        store
+            .record_pine_alert_event(1, 1, None, &too_late)
+            .unwrap(),
+        None
+    );
+    assert_eq!(
+        store
+            .record_pine_alert_event(1, 1, None, &historical)
+            .unwrap(),
+        None
+    );
+    let mut paused = current;
+    paused.state = PineAlertState::Paused;
+    assert!(store.update_pine_alert(&paused, 1).unwrap());
+    let paused = store.pine_alert(1).unwrap().unwrap();
+    assert_eq!(
+        store
+            .record_pine_alert_event(1, 2, None, &trigger(&paused, 1_999))
+            .unwrap(),
+        None
+    );
+    assert_eq!(store.expire_pine_alerts(1_999).unwrap(), 0);
+    assert_eq!(store.expire_pine_alerts(2_000).unwrap(), 1);
+    assert_eq!(store.expire_pine_alerts(2_000).unwrap(), 0);
+    let expired = store.pine_alert(1).unwrap().unwrap();
+    assert_eq!(expired.state, PineAlertState::Expired);
+    assert_eq!(expired.snapshot.unwrap().revision, 3);
+}

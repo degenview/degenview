@@ -31,6 +31,10 @@ impl ChartWorkspace {
         self.tick_link_probation(ctx);
         self.tick_overlays(ctx);
         self.update_live_feeds(ctx);
+        let now = Instant::now();
+        for chart in &mut self.charts {
+            chart.publish_series(chart.timeframe_in(shared), now);
+        }
     }
 
     fn update_live_feeds(&mut self, ctx: &egui::Context) {

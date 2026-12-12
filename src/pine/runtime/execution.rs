@@ -198,13 +198,34 @@ impl ExecutionController {
         visible_range: Option<(i64, i64)>,
         now_ms: i64,
     ) -> ExecutionUpdate {
+        let (alerts, error, rebuilt) = self.advance(bars, visible_range, now_ms, false);
+        self.result(alerts, error, rebuilt)
+    }
+
+    /// Advances an alert-only run without materializing plots or a strategy report. Warm-up and
+    /// catch-up replays always discard emitted signals, including those from the forming bar.
+    pub fn update_alerts(&mut self, bars: &[Kline], now_ms: i64, replay: bool) -> Vec<AlertEvent> {
+        let (alerts, _, rebuilt) = self.advance(bars, None, now_ms, replay);
+        if rebuilt { Vec::new() } else { alerts }
+    }
+
+    fn advance(
+        &mut self,
+        bars: &[Kline],
+        visible_range: Option<(i64, i64)>,
+        now_ms: i64,
+        replay: bool,
+    ) -> (Vec<AlertEvent>, Option<Diagnostic>, bool) {
         self.session.logs.set_clock(now_ms);
         self.session.now_ms = Some(now_ms);
         let live_bar_has_closed = self.live_open_time.is_some()
             && bars.last().is_some_and(|bar| self.has_settled(bar, now_ms));
-        if self.bars == bars && self.visible_range == visible_range && !live_bar_has_closed {
-            let standing = self.last_error.clone();
-            return self.result(Vec::new(), standing, false);
+        if !replay
+            && self.bars == bars
+            && self.visible_range == visible_range
+            && !live_bar_has_closed
+        {
+            return (Vec::new(), self.last_error.clone(), false);
         }
         if bars.is_empty() {
             self.bars.clear();
@@ -213,13 +234,14 @@ impl ExecutionController {
             self.session.visible_range = visible_range;
             self.session.reset(None);
             self.last_error = None;
-            return self.result(Vec::new(), None, true);
+            return (Vec::new(), None, true);
         }
 
         // A stopped script runs nothing, so what a live feed does to its newest bars (finishing
         // one after its close, adding the next) is no reason to replay and start it again.
         let stays_stopped = self.session.is_halted() && has_same_history(&self.bars, bars);
-        let must_rebuild = self.bars.is_empty()
+        let must_rebuild = replay
+            || self.bars.is_empty()
             || self.visible_range != visible_range
             || !(stays_stopped || self.can_apply_incrementally(bars, now_ms));
         self.visible_range = visible_range;
@@ -287,10 +309,14 @@ impl ExecutionController {
         } else {
             error = self.last_error.clone();
         }
-        self.result(alerts, error, false)
+        (alerts, error, false)
     }
 
-    fn rebuild(&mut self, bars: &[Kline], now_ms: i64) -> ExecutionUpdate {
+    fn rebuild(
+        &mut self,
+        bars: &[Kline],
+        now_ms: i64,
+    ) -> (Vec<AlertEvent>, Option<Diagnostic>, bool) {
         let mut alerts = Vec::new();
         let mut error = None;
         let last_is_live = bars
@@ -326,7 +352,7 @@ impl ExecutionController {
         self.live_open_time = live.map(|bar| bar.open_time).filter(|_| takes_ticks);
         self.bars = bars.to_vec();
         self.last_error = error.clone();
-        self.result(alerts, error, true)
+        (alerts, error, true)
     }
 
     /// Whether a closed bar is still within the time its feed takes to be done with it. A bar that

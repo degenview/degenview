@@ -3,15 +3,16 @@
 //! fallback or the embedded login-item agent.
 
 pub mod runtime;
+pub(crate) mod pine_worker;
+mod pine_delivery;
 
 use crate::model::alert::engine::AlertEngine;
 use crate::model::alert::feed::UnseenAlerts;
 use crate::model::alert::message::render_for_event;
 use crate::model::alert::notification::{
     begin_attempt, delivered, failed, notifications_enabled, pending_deliveries,
-    price_alert_content, script_alert_content, suppressed,
+    price_alert_content, suppressed,
 };
-use crate::model::alert::pine::PineAlertSubscription;
 use crate::model::alert::{
     AlertNotificationSettings, AlertPersistenceSnapshot, AlertRuntimeHealth, AlertTriggerEvent,
     FxRates, MarketQuote, PriceUnit,
@@ -19,7 +20,6 @@ use crate::model::alert::{
 use crate::model::watchlist::quote::maximum_price_age_secs;
 use crate::model::webhook::WebhookDeliverySource;
 use crate::model::webhook::policy::price_event_is_sendable;
-use crate::pine::runtime::state::AlertEvent;
 use crate::service::alert::macos_notifications::Notifier;
 use crate::service::keychain::webhook_secrets::KeychainWebhookSecretStore;
 use crate::service::watchlist_quotes::WatchlistQuoteBook;
@@ -356,80 +356,6 @@ impl AlertHost {
         }
     }
 
-    /// Delivers fired Pine alerts: webhooks (source = Pine) to each subscription's endpoints, then
-    /// the macOS notification. Webhook delivery runs on a worker thread, like the price path.
-    pub fn dispatch_pine(
-        &self,
-        fired: &[(PineAlertSubscription, AlertEvent)],
-        store: &Store,
-        handle: &SharedStore,
-        notifier: &dyn Notifier,
-        now_ms: i64,
-    ) {
-        if fired.is_empty() {
-            return;
-        }
-        let endpoints = store.webhook_endpoints();
-        let settings = self.engine.snapshot().settings.clone();
-        for (subscription, alert) in fired {
-            if !alert.is_realtime {
-                continue;
-            }
-            let dedupe_key = pine_alert_dedupe_key(subscription, alert);
-            let Some(event_id) =
-                store.claim_pine_alert_event(subscription.id, dedupe_key.as_deref(), now_ms)
-            else {
-                continue;
-            };
-            for endpoint_id in &subscription.webhook_endpoint_ids {
-                let Some(endpoint) = endpoints
-                    .iter()
-                    .find(|endpoint| endpoint.id == *endpoint_id)
-                else {
-                    continue;
-                };
-                if !endpoint.is_enabled {
-                    continue;
-                }
-                let Some(delivery_id) = store.claim_webhook_delivery(
-                    endpoint.id,
-                    WebhookDeliverySource::Pine,
-                    event_id,
-                    now_ms,
-                ) else {
-                    continue;
-                };
-                let message = alert.message.clone();
-                let transport = Arc::clone(&self.transport);
-                let secrets = Arc::clone(&self.secrets);
-                let handle = Arc::clone(handle);
-                let endpoint = endpoint.clone();
-                std::thread::spawn(move || {
-                    let result = delivery::deliver(
-                        transport.as_ref(),
-                        secrets.as_ref(),
-                        &message,
-                        &endpoint,
-                        Mode::Production,
-                    );
-                    if let Ok(store) = handle.lock() {
-                        store.finish_webhook_delivery(delivery_id, &result);
-                    }
-                });
-            }
-            if notifications_enabled(&settings) {
-                let content = script_alert_content(
-                    event_id,
-                    subscription.id,
-                    &subscription.script_name,
-                    &alert.message,
-                    &settings,
-                );
-                let _ = notifier.deliver(&content);
-            }
-        }
-    }
-
     pub fn save_if_dirty(&mut self, store: &Store) {
         if self.load_error.is_none()
             && self.dirty
@@ -441,21 +367,6 @@ impl AlertHost {
             self.dirty = false;
         }
     }
-}
-
-fn pine_alert_dedupe_key(
-    subscription: &PineAlertSubscription,
-    alert: &AlertEvent,
-) -> Option<String> {
-    (alert.frequency != crate::pine::builtins::alert::frequency::AlertFrequency::All).then(|| {
-        format!(
-            "{}|{}|{}|{}",
-            subscription.id,
-            alert.site,
-            alert.time,
-            alert.frequency.pine_name()
-        )
-    })
 }
 
 #[cfg(test)]

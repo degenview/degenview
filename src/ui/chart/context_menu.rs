@@ -177,7 +177,7 @@ fn icon_for(item: &Item) -> Option<Icon> {
         Command::CopyPrice => Icon::CopyDoc,
         Command::Paste => Icon::Clipboard,
         Command::DuplicateChart => Icon::CopyDoc,
-        Command::AddAlert => Icon::Bell,
+        Command::AddAlert | Command::AddPineAlert(_) => Icon::Bell,
         Command::QuickOrder(order) => match order.side {
             PaperOrderSide::Sell => Icon::ArrowDown,
             PaperOrderSide::Buy => Icon::ArrowUp,

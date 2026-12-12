@@ -901,6 +901,9 @@ mod report_tests {
         AlertEvent {
             id,
             site: 0,
+            kind: degenview_alert_core::PineAlertSignalKind::AlertCall,
+            signal_site: 0,
+            context: None,
             bar: id,
             time: 0,
             message: format!("m{id}"),

@@ -15,14 +15,15 @@ use super::now_ms;
 use super::tabs::TabContent;
 use crate::host::alert::AlertHost;
 use crate::host::alert::runtime::{AlertRuntimeRunner, GuiRuntimeDecision};
-use crate::model::alert::pine::{ChartKey, PineAlertSubscription};
+
 use crate::model::alert::{AlertCurrency, AlertRuntimeOwner, AlertServiceState, AlertState};
-use crate::pine::runtime::state::AlertEvent;
+
 use crate::service::alert::background_service::BackgroundAlertService;
 use crate::service::alert::macos_notifications::Notifier;
 use crate::service::fx::FxRateService;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
-use crate::store::{SharedStore, Store};
+use crate::store::SharedStore;
+
 use crate::ui::alert::banner::{self, AlertBannerState};
 use degenview_market_core::lock::lock;
 use eframe::egui;
@@ -44,17 +45,18 @@ pub(super) struct AlertCoordinator {
 }
 
 impl AlertCoordinator {
-    /// Registers the background service now if any price alert exists (else only asks how it
+    /// Registers the background service now if any alert exists (else only asks how it
     /// stands), so the login-item agent can run alerts while the app is closed.
     pub(super) fn new(
         host: AlertHost,
         notifier: Arc<dyn Notifier>,
         fx_rates: Arc<FxRateService>,
+        has_script_alerts: bool,
     ) -> Self {
         let runtime_started_at = now_ms();
         let has_price_alerts = !host.snapshot().alerts.is_empty();
         let mut service = BackgroundAlertService::default();
-        let service_state = if has_price_alerts {
+        let service_state = if has_price_alerts || has_script_alerts {
             service.ensure_registered()
         } else {
             service.status()
@@ -92,22 +94,9 @@ impl AlertCoordinator {
         self.window.open(ctx);
     }
 
-    /// What each open chart shows, for the Alerts window's script alerts.
-    pub(super) fn set_chart_datasets(&self, datasets: HashMap<ChartKey, (String, String)>) {
-        self.window.set_chart_datasets(datasets);
-    }
-
-    /// Delivers the script alerts that fired (webhooks and a notification).
-    pub(super) fn dispatch_pine(
-        &self,
-        fired: &[(PineAlertSubscription, AlertEvent)],
-        store: &Store,
-        handle: &SharedStore,
-        now: i64,
-    ) {
-        if let Ok(host) = self.host.lock() {
-            host.dispatch_pine(fired, store, handle, &**self.registration.notifier(), now);
-        }
+    pub(super) fn show_save_error(&self, ctx: &egui::Context, error: rusqlite::Error) {
+        self.window.set_error(crate::i18n::tr!("Could not save alert. {error}", error = error.to_string()));
+        self.window.open(ctx);
     }
 
     /// Takes the banner's expired messages away and draws the rest.
@@ -209,6 +198,11 @@ impl DegenViewApp {
             ctx,
             AlertsWindowEnv {
                 window: alerts.window.clone(),
+                market: self.focused_pine_target().map(|target| crate::ui::alert::pine_editor::PineAlertMarket {
+                    symbol_key: target.symbol_key,
+                    timeframe: target.timeframe.interval().to_owned(),
+                    construction: target.construction,
+                }),
                 alert_host: Arc::clone(&alerts.host),
                 registration: alerts.registration.clone(),
                 fx: alerts.fx.shared().clone(),

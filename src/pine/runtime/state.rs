@@ -11,6 +11,7 @@ use super::containers::{Map, Matrix, Object};
 use super::reclaim::Schedule;
 use super::site_value::SiteValue;
 use super::value::RuntimeValue;
+use crate::model::alert::message::AlertMessageContext;
 use crate::pine::builtins::alert::frequency::AlertFrequency;
 use crate::pine::builtins::ta;
 use crate::pine::outputs::{
@@ -19,6 +20,7 @@ use crate::pine::outputs::{
     TablePosition,
 };
 use crate::pine::strategy::broker::Broker;
+use degenview_alert_core::PineAlertSignalKind;
 use degenview_market_core::Kline;
 
 /// What is left of a deleted table. As on TradingView, a script can still ask something of its
@@ -39,6 +41,11 @@ pub struct AlertEvent {
     pub id: usize,
     /// Call-site key, so `alert.freq_once_per_bar` can fire once per bar per call.
     pub site: usize,
+    pub kind: PineAlertSignalKind,
+    /// The UTF-16 source offset of the signal, or `usize::MAX` for one from an import.
+    pub signal_site: usize,
+    /// The bar values available for a condition's customized message.
+    pub context: Option<AlertMessageContext>,
     pub bar: usize,
     pub time: i64,
     pub message: String,

@@ -1,11 +1,11 @@
 use super::DegenViewApp;
-use super::now_ms;
+
 use super::tabs::TabContent;
 use super::tabs::TabSlot;
 use crate::pine_studio::PineStudio;
 use degenview_market_core::lock::lock;
 use eframe::egui;
-use std::collections::HashSet;
+
 
 impl DegenViewApp {
     /// The focused tab's Pine Studio, if that is what has the keyboard, for the Edit menu.
@@ -74,52 +74,37 @@ impl DegenViewApp {
         None
     }
 
-    /// Runs the script alerts. A tab holding an armed one keeps its data current from here, on
-    /// screen or not; other tabs fetch only while they are drawn.
-    pub(super) fn tick_pine(&mut self, ctx: &egui::Context) {
-        let store = lock(&self.store);
-        let now = now_ms();
-        let mut fired = Vec::new();
-        let mut datasets = std::collections::HashMap::new();
+    /// One-time compatibility check against the restored layout. An unrelated chart opened
+    /// later must never silently turn a dormant webhook back on.
+    pub(super) fn migrate_pine_alerts(&mut self) {
+        if !std::mem::take(&mut self.check_legacy_alerts) { return; }
+        let rows = lock(&self.store).pine_subscriptions_cached();
+        if !rows.iter().any(|a| a.snapshot.is_none() && a.is_active()) { return; }
+        let mut charts = Vec::new();
         for tab in self.tabs.slots() {
-            if let Ok(content) = tab.content.lock()
-                && let TabContent::Chart(workspace) = &*content
-            {
-                for (chart, key, timeframe) in workspace.pine_datasets() {
-                    datasets.insert(chart, (key, timeframe));
-                }
+            if let Ok(content) = tab.content.lock() && let TabContent::Chart(workspace) = &*content {
+                charts.extend(workspace.legacy_alert_charts());
             }
         }
-        let watched: HashSet<u64> = self.pine_host.lock().map_or_else(
-            |_| HashSet::new(),
-            |host| {
-                datasets
-                    .iter()
-                    .filter(|(chart, (key, timeframe))| host.is_watched(**chart, key, timeframe))
-                    .map(|(chart, _)| chart.workspace_id)
-                    .collect()
-            },
-        );
-        self.alerts.set_chart_datasets(datasets);
-        let mut feeds = Vec::new();
-        for tab in self.tabs.slots() {
-            if let Ok(mut content) = tab.content.lock()
-                && let TabContent::Chart(workspace) = &mut *content
-            {
-                if watched.contains(&workspace.id()) {
-                    workspace.update_market_data(ctx);
-                }
-                feeds.extend(workspace.charts_candles());
+        let confirmed = crate::host::pine::subscription::confirmed_legacy(&rows, &charts);
+        let store = self.store.clone();
+        crate::service::work_queue::submit(move || {
+            use crate::model::alert::pine::{PineAlertSelector, PineAlertSnapshot};
+            for row in rows.iter().filter(|row| row.snapshot.is_none() && confirmed.contains(&row.id)) {
+                let program = crate::pine::compiler::compile(&row.source, Default::default(), &crate::store::scripts::registry::LibraryRegistry);
+                if !program.is_valid() { continue; }
+                let mut migrated = row.clone();
+                migrated.snapshot = Some(PineAlertSnapshot {
+                    selector: PineAlertSelector::LegacyAll,
+                    construction: crate::host::pine::subscription::legacy_origin(row, &charts).and_then(|c| c.construction),
+                    libraries: program.alert_libraries(),
+                    revision: 1,
+                    desktop: true,
+                    sound: true,
+                    ..Default::default()
+                });
+                let _ = lock(&store).migrate_pine_alert(row, &migrated);
             }
-        }
-        if let Ok(mut host) = self.pine_host.lock() {
-            host.reconcile(&feeds, &store);
-            for feed in &feeds {
-                fired.extend(host.run_active_on(feed, now));
-            }
-        }
-        if !fired.is_empty() {
-            self.alerts.dispatch_pine(&fired, &store, &self.store, now);
-        }
+        });
     }
 }

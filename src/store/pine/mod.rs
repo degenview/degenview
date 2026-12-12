@@ -1,0 +1,493 @@
+//! Local Pine alert definitions, legacy backups, and persistent delivery history.
+
+use crate::model::alert::AlertDeliveryState;
+use crate::model::alert::pine::{
+    PineAlertFrequency, PineAlertSelector, PineAlertState, PineAlertSubscription,
+};
+use crate::model::watchlist::new_id;
+use crate::model::webhook::{WebhookDeliveryRecord, WebhookDeliverySource};
+use crate::pine::runtime::state::AlertEvent;
+use crate::store::{Document, Store, undecodable};
+use rusqlite::{OptionalExtension, params};
+use serde::{Deserialize, Serialize};
+
+const PINE_ALERT_HISTORY_LIMIT: i64 = 5_000;
+const PINE_ALERT_CLAIM_RETENTION_MS: i64 = 7 * 24 * 60 * 60 * 1_000;
+
+impl Document for PineAlertSubscription {
+    fn document_id(&self) -> String {
+        self.id.to_string()
+    }
+}
+
+/// The message and configuration facts captured when a Pine alert fired. History can still
+/// describe a trigger after its definition is edited or deleted.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct PineAlertHistoryEvent {
+    pub id: u64,
+    pub alert_id: u64,
+    pub revision: u64,
+    pub name: String,
+    pub script_name: String,
+    pub symbol_key: String,
+    pub timeframe: String,
+    pub timestamp_ms: i64,
+    pub bar_time_ms: i64,
+    pub site: usize,
+    pub message: String,
+    pub frequency: String,
+    pub condition_frequency: Option<PineAlertFrequency>,
+    pub confirmed: bool,
+    pub realtime: bool,
+    pub desktop_delivery: AlertDeliveryState,
+    pub webhook_endpoint_ids: Vec<u64>,
+    #[serde(skip)]
+    pub webhook_deliveries: Vec<WebhookDeliveryRecord>,
+}
+
+impl PineAlertHistoryEvent {
+    pub fn from_signal(
+        subscription: &PineAlertSubscription,
+        signal: &AlertEvent,
+        now_ms: i64,
+    ) -> Self {
+        let snapshot = subscription.snapshot.as_ref();
+        let name = snapshot
+            .map(|snapshot| snapshot.name.as_str())
+            .filter(|name| !name.is_empty())
+            .unwrap_or(&subscription.script_name);
+        Self {
+            id: 0,
+            alert_id: subscription.id,
+            revision: snapshot.map_or(0, |snapshot| snapshot.revision),
+            name: name.to_owned(),
+            script_name: subscription.script_name.clone(),
+            symbol_key: subscription.symbol_key.clone(),
+            timeframe: subscription.timeframe.clone(),
+            timestamp_ms: now_ms,
+            bar_time_ms: signal.time,
+            site: signal.signal_site,
+            message: signal.message.clone(),
+            frequency: signal.frequency.pine_name().to_owned(),
+            condition_frequency: snapshot.and_then(|snapshot| {
+                matches!(snapshot.selector, PineAlertSelector::Condition(_))
+                    .then_some(snapshot.frequency)
+            }),
+            confirmed: signal.is_confirmed,
+            realtime: signal.is_realtime,
+            desktop_delivery: if snapshot.is_none_or(|snapshot| snapshot.desktop) {
+                AlertDeliveryState::Pending
+            } else {
+                AlertDeliveryState::Suppressed
+            },
+            webhook_endpoint_ids: subscription.webhook_endpoint_ids.clone(),
+            webhook_deliveries: Vec::new(),
+        }
+    }
+}
+
+impl Store {
+    pub(super) fn create_pine_alert_schema(&self) -> rusqlite::Result<()> {
+        self.connection.execute_batch(
+            "CREATE TABLE IF NOT EXISTS pine_alert_event (
+                id TEXT PRIMARY KEY,
+                subscription_id TEXT NOT NULL,
+                dedupe_key TEXT UNIQUE,
+                timestamp INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS pine_alert_event_on_subscription
+                ON pine_alert_event (subscription_id, timestamp);
+            CREATE TABLE IF NOT EXISTS pine_alert_history (
+                rowid INTEGER PRIMARY KEY AUTOINCREMENT,
+                id TEXT NOT NULL UNIQUE,
+                timestamp INTEGER NOT NULL,
+                payload TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS pine_alert_history_on_timestamp
+                ON pine_alert_history (timestamp);
+            CREATE TABLE IF NOT EXISTS pine_alert_legacy (
+                id TEXT PRIMARY KEY,
+                payload TEXT NOT NULL
+            );",
+        )
+    }
+
+    pub fn pine_subscriptions(&self) -> Vec<PineAlertSubscription> {
+        self.documents("pine_alert_subscription")
+    }
+
+    pub fn pine_subscriptions_strict(&self) -> rusqlite::Result<Vec<PineAlertSubscription>> {
+        self.documents_strict("pine_alert_subscription")
+    }
+
+    #[cfg(test)]
+    pub(crate) fn replace_pine_subscriptions(
+        &self,
+        subscriptions: &[PineAlertSubscription],
+    ) -> rusqlite::Result<()> {
+        self.replace_documents("pine_alert_subscription", subscriptions)
+    }
+
+    pub fn insert_pine_alert(&self, subscription: &PineAlertSubscription) -> rusqlite::Result<()> {
+        let mut subscription = subscription.clone();
+        set_revision(&mut subscription, 1)?;
+        self.connection.execute(
+            "INSERT INTO pine_alert_subscription (id, position, payload)
+             SELECT ?1, COALESCE(MAX(position) + 1, 0), ?2 FROM pine_alert_subscription",
+            params![subscription.id.to_string(), json(&subscription)?],
+        )?;
+        Ok(())
+    }
+
+    /// Commits a single row against the editor's last observed revision. A stale or missing row
+    /// returns `false`; an unreadable row returns an error and stays intact.
+    pub fn update_pine_alert(
+        &self,
+        subscription: &PineAlertSubscription,
+        expected_revision: u64,
+    ) -> rusqlite::Result<bool> {
+        self.in_transaction(|| {
+            let Some(current) = self.pine_alert(subscription.id)? else {
+                return Ok(false);
+            };
+            if current.snapshot.as_ref().map(|snapshot| snapshot.revision)
+                != Some(expected_revision)
+            {
+                return Ok(false);
+            }
+            let mut subscription = subscription.clone();
+            subscription.created_at_ms = current.created_at_ms;
+            set_revision(&mut subscription, next_revision(expected_revision)?)?;
+            self.write_pine_alert(&subscription)?;
+            Ok(true)
+        })
+    }
+
+    pub fn delete_pine_alert(
+        &self,
+        id: u64,
+        expected_revision: Option<u64>,
+    ) -> rusqlite::Result<bool> {
+        self.in_transaction(|| {
+            let Some(current) = self.pine_alert(id)? else {
+                return Ok(false);
+            };
+            if current.snapshot.map(|snapshot| snapshot.revision) != expected_revision {
+                return Ok(false);
+            }
+            self.connection.execute(
+                "DELETE FROM pine_alert_subscription WHERE id = ?1",
+                [id.to_string()],
+            )?;
+            self.connection.execute(
+                "DELETE FROM pine_alert_event WHERE subscription_id = ?1",
+                [id.to_string()],
+            )?;
+            Ok(true)
+        })
+    }
+
+    /// The caller verifies the exact source and execution context of a live legacy alert. Keep
+    /// its all-sites behavior and state, and never approve an ambiguous or stopped alert here.
+    pub fn migrate_pine_alert(
+        &self,
+        original: &PineAlertSubscription,
+        replacement: &PineAlertSubscription,
+    ) -> rusqlite::Result<bool> {
+        if !matches!(
+            original.state,
+            PineAlertState::Active | PineAlertState::Paused
+        ) || !replacement
+            .snapshot
+            .as_ref()
+            .is_some_and(|snapshot| snapshot.selector == PineAlertSelector::LegacyAll)
+        {
+            return Ok(false);
+        }
+        let mut replacement = replacement.clone();
+        replacement.state = original.state;
+        self.review_pine_alert(original, &replacement)
+    }
+
+    /// Replaces a legacy alert after its original row has been reviewed. The original JSON stays
+    /// available even after a later edit or deletion removes fields from the replacement.
+    pub fn review_pine_alert(
+        &self,
+        original: &PineAlertSubscription,
+        replacement: &PineAlertSubscription,
+    ) -> rusqlite::Result<bool> {
+        if original.snapshot.is_some() || original.id != replacement.id {
+            return Ok(false);
+        }
+        self.in_transaction(|| {
+            let id = original.id.to_string();
+            let Some(payload) = self.pine_alert_payload(original.id)? else {
+                return Ok(false);
+            };
+            let current =
+                serde_json::from_str::<PineAlertSubscription>(&payload).map_err(undecodable)?;
+            if current != *original {
+                return Ok(false);
+            }
+            let mut replacement = replacement.clone();
+            replacement.created_at_ms = original.created_at_ms;
+            set_revision(&mut replacement, 1)?;
+            self.connection.execute(
+                "INSERT INTO pine_alert_legacy (id, payload) VALUES (?1, ?2)
+                 ON CONFLICT(id) DO NOTHING",
+                params![id, payload],
+            )?;
+            self.write_pine_alert(&replacement)?;
+            Ok(true)
+        })
+    }
+
+    /// Expires every due alert with the same revision guard used by trigger claims.
+    pub fn expire_pine_alerts(&self, now_ms: i64) -> rusqlite::Result<usize> {
+        self.in_transaction(|| {
+            let mut count = 0;
+            for mut subscription in self.pine_subscriptions() {
+                let Some(snapshot) = subscription.snapshot.as_ref() else {
+                    continue;
+                };
+                if matches!(
+                    subscription.state,
+                    PineAlertState::Active | PineAlertState::Paused
+                ) && snapshot
+                    .expires_at_ms
+                    .is_some_and(|expires| expires <= now_ms)
+                {
+                    let revision = next_revision(snapshot.revision)?;
+                    subscription.state = PineAlertState::Expired;
+                    set_revision(&mut subscription, revision)?;
+                    self.write_pine_alert(&subscription)?;
+                    count += 1;
+                }
+            }
+            Ok(count)
+        })
+    }
+
+    /// The claim, trigger history, and OnlyOnce completion commit before any notification or
+    /// webhook. Clearing visible history leaves the once-per-bar claims intact.
+    pub fn record_pine_alert_event(
+        &self,
+        alert_id: u64,
+        expected_revision: u64,
+        dedupe_key: Option<&str>,
+        event: &PineAlertHistoryEvent,
+    ) -> rusqlite::Result<Option<u64>> {
+        self.in_transaction(|| {
+            let Some(mut subscription) = self.pine_alert(alert_id)? else {
+                return Ok(None);
+            };
+            let Some(snapshot) = subscription.snapshot.as_ref() else {
+                return Ok(None);
+            };
+            if !event.realtime
+                || !subscription.is_active()
+                || expected_revision != snapshot.revision
+                || event.revision != expected_revision
+                || event.alert_id != alert_id
+                || snapshot
+                    .expires_at_ms
+                    .is_some_and(|expires| expires <= event.timestamp_ms)
+            {
+                return Ok(None);
+            }
+            let id = new_id();
+            if let Some(key) = dedupe_key
+                && !self.insert_pine_alert_claim(id, alert_id, Some(key), event.timestamp_ms)?
+            {
+                return Ok(None);
+            }
+            let mut event = event.clone();
+            event.id = id;
+            self.connection.execute(
+                "INSERT INTO pine_alert_history (id, timestamp, payload) VALUES (?1, ?2, ?3)",
+                params![id.to_string(), event.timestamp_ms, json(&event)?],
+            )?;
+            let oldest_row = self.connection.last_insert_rowid() - PINE_ALERT_HISTORY_LIMIT;
+            self.connection.execute(
+                "DELETE FROM pine_alert_history WHERE rowid <= ?1",
+                [oldest_row],
+            )?;
+            // Claims outlive their visible history and stay valid for the current bar, including
+            // long-lived synthetic bars. The runtime suppresses replay of older bars.
+            let oldest_claim = event.bar_time_ms.min(
+                event
+                    .timestamp_ms
+                    .saturating_sub(PINE_ALERT_CLAIM_RETENTION_MS),
+            );
+            self.connection.execute(
+                "DELETE FROM pine_alert_event WHERE subscription_id = ?1 AND timestamp < ?2",
+                params![alert_id.to_string(), oldest_claim],
+            )?;
+            if matches!(snapshot.selector, PineAlertSelector::Condition(_))
+                && snapshot.frequency == PineAlertFrequency::OnlyOnce
+            {
+                subscription.state = PineAlertState::Triggered;
+                set_revision(&mut subscription, next_revision(expected_revision)?)?;
+                self.write_pine_alert(&subscription)?;
+            }
+            Ok(Some(id))
+        })
+    }
+
+    /// Seeds a claim as it appeared before Pine trigger history was persisted.
+    #[cfg(test)]
+    fn claim_pine_alert_event(
+        &self,
+        subscription_id: u64,
+        dedupe_key: Option<&str>,
+        timestamp_ms: i64,
+    ) -> Option<u64> {
+        let id = new_id();
+        self.insert_pine_alert_claim(id, subscription_id, dedupe_key, timestamp_ms)
+            .ok()
+            .filter(|inserted| *inserted)
+            .map(|_| id)
+    }
+
+    pub fn pine_alert_history(&self) -> rusqlite::Result<Vec<PineAlertHistoryEvent>> {
+        let mut events: Vec<PineAlertHistoryEvent> = self.payloads_strict(
+            "SELECT payload FROM pine_alert_history ORDER BY timestamp DESC, rowid DESC",
+        )?;
+        let ids: Vec<_> = events.iter().map(|event| event.id).collect();
+        let mut webhooks = self.webhook_deliveries(&ids);
+        for event in &mut events {
+            if let Some(mut deliveries) = webhooks.remove(&event.id) {
+                deliveries.retain(|delivery| delivery.source == WebhookDeliverySource::Pine);
+                event.webhook_deliveries = deliveries;
+            }
+        }
+        Ok(events)
+    }
+
+    pub fn clear_pine_alert_history(&self) -> rusqlite::Result<()> {
+        self.connection
+            .execute("DELETE FROM pine_alert_history", [])?;
+        Ok(())
+    }
+
+    pub fn finish_pine_notification(&self, event_id: u64, success: bool) -> rusqlite::Result<()> {
+        self.in_transaction(|| {
+            let id = event_id.to_string();
+            let payload: Option<String> = self
+                .connection
+                .query_row(
+                    "SELECT payload FROM pine_alert_history WHERE id = ?1",
+                    [&id],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            let Some(payload) = payload else {
+                return Ok(());
+            };
+            let mut event =
+                serde_json::from_str::<PineAlertHistoryEvent>(&payload).map_err(undecodable)?;
+            if event.desktop_delivery == AlertDeliveryState::Pending {
+                event.desktop_delivery = if success {
+                    AlertDeliveryState::Delivered
+                } else {
+                    AlertDeliveryState::Failed
+                };
+                self.connection.execute(
+                    "UPDATE pine_alert_history SET payload = ?1 WHERE id = ?2",
+                    params![json(&event)?, id],
+                )?;
+            }
+            Ok(())
+        })
+    }
+
+    fn insert_pine_alert_claim(
+        &self,
+        id: u64,
+        subscription_id: u64,
+        dedupe_key: Option<&str>,
+        timestamp_ms: i64,
+    ) -> rusqlite::Result<bool> {
+        let inserted = self.connection.execute(
+            "INSERT INTO pine_alert_event (id, subscription_id, dedupe_key, timestamp)
+             VALUES (?1, ?2, ?3, ?4) ON CONFLICT(dedupe_key) DO NOTHING",
+            params![
+                id.to_string(),
+                subscription_id.to_string(),
+                dedupe_key,
+                timestamp_ms
+            ],
+        )?;
+        Ok(inserted == 1)
+    }
+
+    fn pine_alert_payload(&self, id: u64) -> rusqlite::Result<Option<String>> {
+        self.connection
+            .query_row(
+                "SELECT payload FROM pine_alert_subscription WHERE id = ?1",
+                [id.to_string()],
+                |row| row.get(0),
+            )
+            .optional()
+    }
+
+    pub fn pine_alert(&self, id: u64) -> rusqlite::Result<Option<PineAlertSubscription>> {
+        let Some(payload) = self.pine_alert_payload(id)? else {
+            return Ok(None);
+        };
+        let subscription: PineAlertSubscription =
+            serde_json::from_str(&payload).map_err(undecodable)?;
+        if subscription.id != id {
+            return Err(rusqlite::Error::FromSqlConversionFailure(
+                0,
+                rusqlite::types::Type::Text,
+                Box::new(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    "Pine alert id differs from its row key",
+                )),
+            ));
+        }
+        Ok(Some(subscription))
+    }
+
+    fn write_pine_alert(&self, subscription: &PineAlertSubscription) -> rusqlite::Result<()> {
+        self.connection.execute(
+            "UPDATE pine_alert_subscription SET payload = ?1 WHERE id = ?2",
+            params![json(subscription)?, subscription.id.to_string()],
+        )?;
+        Ok(())
+    }
+}
+
+fn next_revision(revision: u64) -> rusqlite::Result<u64> {
+    revision
+        .checked_add(1)
+        .ok_or_else(|| invalid("Pine alert revision exhausted"))
+}
+
+fn set_revision(subscription: &mut PineAlertSubscription, revision: u64) -> rusqlite::Result<()> {
+    if subscription.source.trim().is_empty() {
+        return Err(invalid("Pine alert source is required"));
+    }
+    let snapshot = subscription
+        .snapshot
+        .as_mut()
+        .ok_or_else(|| invalid("Pine alert snapshot is required"))?;
+    snapshot.revision = revision;
+    Ok(())
+}
+
+fn invalid(message: &'static str) -> rusqlite::Error {
+    rusqlite::Error::ToSqlConversionFailure(Box::new(std::io::Error::new(
+        std::io::ErrorKind::InvalidInput,
+        message,
+    )))
+}
+
+fn json<T: Serialize>(value: &T) -> rusqlite::Result<String> {
+    serde_json::to_string(value)
+        .map_err(|error| rusqlite::Error::ToSqlConversionFailure(Box::new(error)))
+}
+
+#[cfg(test)]
+pub(super) mod tests;
