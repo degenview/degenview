@@ -609,14 +609,7 @@ pub fn show(
                         );
                         if let Some(error) = state.save_error.as_deref() {
                             ui.add_space(GAP);
-                            kit::notice_card(
-                                ui,
-                                Icon::TriangleFill,
-                                kit::RED,
-                                error,
-                                None,
-                                None,
-                            );
+                            kit::notice_card(ui, Icon::TriangleFill, kit::RED, error, None, None);
                         } else if can_save && state.subscriptions_repeat() {
                             ui.add_space(GAP);
                             kit::notice_card(
@@ -1162,7 +1155,14 @@ fn details(ui: &mut Ui, state: &mut PineAlertEditorState) {
     ui.add_space(GAP);
 }
 
-fn fold(ui: &mut Ui, id: Id, caption: &str, detail: &str, ring: bool, body: impl FnOnce(&mut Ui)) {
+fn fold(
+    ui: &mut Ui,
+    id: Id,
+    caption: &str,
+    notes: &[String],
+    ring: bool,
+    body: impl FnOnce(&mut Ui),
+) {
     let mut open =
         egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, false);
     if kit::disclosure::row(
@@ -1171,7 +1171,7 @@ fn fold(ui: &mut Ui, id: Id, caption: &str, detail: &str, ring: bool, body: impl
         open.is_open(),
         caption,
         "",
-        &[detail.to_owned()],
+        notes,
         ring,
     )
     .clicked()
@@ -1183,7 +1183,7 @@ fn fold(ui: &mut Ui, id: Id, caption: &str, detail: &str, ring: bool, body: impl
             .inner_margin(egui::Margin {
                 left: 14,
                 right: 14,
-                top: 0,
+                top: 2,
                 bottom: 12,
             })
             .show(ui, |ui| {
@@ -1211,7 +1211,12 @@ fn options(
                 ui,
                 id.with("inputs"),
                 tr!("Script inputs"),
-                &state.schema.inputs.len().to_string(),
+                // A bare count says little; the row says only whether the defaults were changed.
+                &if state.values.is_empty() {
+                    Vec::new()
+                } else {
+                    vec![tr!("Modified").to_owned()]
+                },
                 ring,
                 |ui| {
                     for edit in crate::pine_studio::inputs::cards(
@@ -1223,6 +1228,7 @@ fn options(
                     ) {
                         values::apply_edit(&mut state.values, &state.schema, edit);
                     }
+                    ui.add_space(6.0);
                     if kit::sheet_button(
                         ui,
                         tr!("Reset to Defaults"),
@@ -1254,7 +1260,7 @@ fn options(
             ui,
             id.with("delivery"),
             tr!("Notifications"),
-            &summary.join(" · "),
+            &[summary.join(" · ")],
             ring,
             |ui| {
                 kit::switch_row(
@@ -1262,10 +1268,20 @@ fn options(
                     tr!("Desktop notifications"),
                     &mut state.snapshot.desktop,
                 );
+                // The sound belongs to the desktop notification, so it sits under it, indented.
                 ui.add_enabled_ui(state.snapshot.desktop, |ui| {
-                    kit::switch_row(ui, tr!("Play sound"), &mut state.snapshot.sound);
+                    egui::Frame::new()
+                        .inner_margin(egui::Margin {
+                            left: 16,
+                            ..Default::default()
+                        })
+                        .show(ui, |ui| {
+                            kit::switch_row(ui, tr!("Play sound"), &mut state.snapshot.sound);
+                        });
                 });
+                ui.add_space(4.0);
                 kit::divider(ui);
+                ui.add_space(4.0);
                 if picker::endpoint_options(
                     ui,
                     id.with("endpoints"),
@@ -1444,6 +1460,19 @@ mod tests {
                 });
                 egui_extras::install_image_loaders(&screen.ctx);
                 crate::ui::theme::apply(&screen.ctx, theme);
+                if case == "inputs" {
+                    let id = sheet::window_id(
+                        &screen.ctx,
+                        Id::unique("pine-alert-options").with(state.draft.id),
+                    )
+                    .with("inputs");
+                    egui::collapsing_header::CollapsingState::load_with_default_open(
+                        &screen.ctx,
+                        id,
+                        true,
+                    )
+                    .store(&screen.ctx);
+                }
                 if case == "delivery" {
                     let id = sheet::window_id(
                         &screen.ctx,
