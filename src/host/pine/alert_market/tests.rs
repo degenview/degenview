@@ -11,6 +11,8 @@ struct Fake {
     jobs: Mutex<VecDeque<Box<dyn FnOnce() + Send>>>,
     subscriptions: Mutex<Vec<(Listing, Timeframe, Vec<VenueSymbol>)>>,
     failure: Mutex<Option<ErrorKind>>,
+    can_page: bool,
+    pages: Mutex<Vec<i64>>,
 }
 
 impl Fake {
@@ -33,6 +35,18 @@ impl Backend for Fake {
             return Err(ProviderError::new(key.market.listing(), error));
         }
         Ok(vec![candle(0, 3.0)].into())
+    }
+
+    fn page(&self, _: &MarketKey, end: i64) -> Result<Vec<Kline>, ProviderError> {
+        lock(&self.pages).push(end);
+        let count = history::PAGE as i64;
+        Ok((-count..0)
+            .map(|offset| candle(end + offset * 3_600_000, 3.0))
+            .collect())
+    }
+
+    fn pages_back(&self, _: &MarketKey) -> bool {
+        self.can_page
     }
 
     fn connect(
@@ -115,6 +129,7 @@ fn distinct_markets_load_in_bounded_batches() {
         );
         assert_eq!(market.streams.len(), 1);
         assert_eq!(market.streams.values().next().unwrap().symbols.len(), count);
+        assert_eq!(lock(&backend.subscriptions).len(), 1);
     }
 }
 
@@ -130,7 +145,13 @@ fn an_open_chart_owns_the_fetch_and_the_last_chart_snapshot_survives_closing() {
         lock(&backend.jobs).is_empty(),
         "the chart's history is on the way"
     );
-    chart.publish(now, &[candle(0, 3.0), candle(3_600_000, 4.0)], 0, None);
+    chart.publish(
+        now,
+        &[candle(0, 3.0), candle(3_600_000, 4.0)],
+        0,
+        None,
+        true,
+    );
     market.sync([key.clone()], now, None);
     let before = market.snapshot(&key).unwrap();
     assert_eq!(before.bars[1].close, 4.0);
@@ -204,4 +225,33 @@ fn alerts_share_failure_backoff_and_last_release_cancels_queued_work() {
     market.sync([], now + RETRY, None);
     backend.complete();
     assert_eq!(lock(&backend.calls).len(), 1);
+}
+
+#[test]
+fn a_hundred_alerts_share_the_chart_script_warmup_depth() {
+    let key = bitcoin();
+    let backend = Arc::new(Fake {
+        can_page: true,
+        ..Default::default()
+    });
+    let mut market = AlertMarket::with_backend(backend.clone());
+    let now = Instant::now();
+    let keys = || std::iter::repeat_n(key.clone(), 100);
+    market.sync(keys(), now, None);
+    backend.complete();
+
+    let depth_pages = (history::SCRIPT_DEPTH - 1).div_ceil(history::PAGE);
+    for _ in 0..depth_pages {
+        market.sync(keys(), now, None);
+        assert!(market.snapshot(&key).unwrap().bars.is_empty());
+        assert_eq!(lock(&backend.jobs).len(), 1);
+        backend.complete();
+    }
+    market.sync(keys(), now, None);
+    let snapshot = market.snapshot(&key).unwrap();
+    assert!(snapshot.bars.len() >= history::SCRIPT_DEPTH);
+    assert_eq!(snapshot.bars.last().unwrap().open_time, 0);
+    assert_eq!(lock(&backend.calls).len(), 1);
+    assert_eq!(lock(&backend.pages).len(), depth_pages);
+    assert_eq!(lock(&backend.subscriptions).len(), 1);
 }

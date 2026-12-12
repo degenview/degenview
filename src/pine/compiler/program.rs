@@ -13,6 +13,7 @@ use crate::pine::runtime::state::AlertEvent;
 use crate::pine::strategy::{StrategyReport, StrategySettings};
 use crate::pine::syntax::ast::{Expression, Statement};
 use crate::pine::{Diagnostic, ValueType};
+use degenview_alert_core::PineAlertSignalKind;
 use degenview_market_core::Kline;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -536,13 +537,18 @@ impl CompiledProgram {
         }
         let sites = call_sites(&self.statements);
         let mut result = AlertCapabilities {
-            has_alert_calls: sites.iter().any(|site| !site.is_condition),
+            has_alert_calls: sites
+                .iter()
+                .any(|site| site.kind() == PineAlertSignalKind::AlertCall),
             has_legacy_signals: !sites.is_empty(),
             strategy_order_fills_unavailable: self.declaration.script_type == ScriptType::Strategy,
             ..AlertCapabilities::default()
         };
         if self.declaration.script_type == ScriptType::Indicator {
-            result.conditions = sites.into_iter().filter(|site| site.is_condition).collect();
+            result.conditions = sites
+                .into_iter()
+                .filter(|site| site.kind() == PineAlertSignalKind::Condition)
+                .collect();
         }
         for library in self
             .imports
@@ -588,7 +594,7 @@ mod tests {
         use crate::pine::Limits;
         use crate::pine::compiler::{NoLibraries, compile};
         use crate::pine::runtime::execution::ExecutionController;
-        use degenview_alert_core::{PineAlertSelector, PineAlertSignalKind};
+        use degenview_alert_core::PineAlertSelector;
 
         let source = r#"//@version=6
 indicator("🔔")

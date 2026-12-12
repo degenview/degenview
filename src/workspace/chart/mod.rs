@@ -533,8 +533,16 @@ impl Chart {
             let warmed = bars.len() >= market::history::SCRIPT_DEPTH
                 || self.older.is_exhausted()
                 || !service::pages_back(self.source, timeframe);
-            let start = bars.len().saturating_sub(market::history::SCRIPT_DEPTH + market::history::PAGE);
-            publisher.publish(now, &bars[start..], self.candles_restated, self.error.as_ref(), warmed);
+            let start = bars
+                .len()
+                .saturating_sub(market::history::SCRIPT_DEPTH + market::history::PAGE);
+            publisher.publish(
+                now,
+                &bars[start..],
+                self.candles_restated,
+                self.error.as_ref(),
+                warmed,
+            );
         }
     }
 
@@ -726,7 +734,10 @@ impl Chart {
                 || self.older.untouched()
                 || market::history::short_for_scripts(
                     self.chart.runs_scripts()
-                        || self.series_publisher.as_ref().is_some_and(service::chart_series::ChartPublisher::has_readers),
+                        || self
+                            .series_publisher
+                            .as_ref()
+                            .is_some_and(service::chart_series::ChartPublisher::has_readers),
                     self.candles.len(),
                 )
                 || short_for_replay,

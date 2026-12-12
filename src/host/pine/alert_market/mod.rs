@@ -2,8 +2,8 @@
 //! forming candle for a canonical market/timeframe/session, whatever the number of readers.
 
 use super::resolve_symbol;
-use crate::service::chart_series::{ChartSnapshot, INITIAL_CANDLES, Reader};
 pub(crate) use crate::service::chart_series::Snapshot as MarketSnapshot;
+use crate::service::chart_series::{ChartSnapshot, INITIAL_CANDLES, Reader};
 use crate::service::custom::changes::{self, Version};
 use crate::service::live::LiveFeed;
 use crate::service::notify::Notify;
@@ -119,7 +119,12 @@ impl AlertMarket {
                 }
                 continue;
             }
-            if !series.snapshot.error.as_ref().is_some_and(ProviderError::is_unknown_symbol) {
+            if !series
+                .snapshot
+                .error
+                .as_ref()
+                .is_some_and(ProviderError::is_unknown_symbol)
+            {
                 wanted.entry(stream).or_default().push(key.market.clone());
             }
         }
@@ -133,7 +138,12 @@ impl AlertMarket {
             // Open a cohort together once its initial REST requests finish. The venue should not
             // have to reconnect for each batch of markets that receives its first candles.
             if loading.contains(&(listing, base)) {
-                symbols.retain(|symbol| socket.symbols.iter().any(|old| old.as_str() == symbol.as_str()));
+                symbols.retain(|symbol| {
+                    socket
+                        .symbols
+                        .iter()
+                        .any(|old| old.as_str() == symbol.as_str())
+                });
             }
             if socket
                 .symbols
@@ -144,7 +154,8 @@ impl AlertMarket {
                 socket.feed = if symbols.is_empty() {
                     None
                 } else {
-                    self.backend.connect(listing, base, symbols.clone(), notify.clone())
+                    self.backend
+                        .connect(listing, base, symbols.clone(), notify.clone())
                 };
                 socket.symbols = symbols;
             }
@@ -190,8 +201,19 @@ impl AlertMarket {
             .collect();
         // First loads take priority over refreshing datasets already held.
         due.sort_by_key(|(_, series, _, _)| series.last_fetch);
-        for (key, series, version, request) in due.into_iter().take(MAX_IN_FLIGHT.saturating_sub(busy)) {
-            series.start(Work { key, version, request, now, notify: notify.clone() }, self.backend.clone());
+        for (key, series, version, request) in
+            due.into_iter().take(MAX_IN_FLIGHT.saturating_sub(busy))
+        {
+            series.start(
+                Work {
+                    key,
+                    version,
+                    request,
+                    now,
+                    notify: notify.clone(),
+                },
+                self.backend.clone(),
+            );
         }
     }
 }
@@ -361,7 +383,13 @@ impl Series {
     }
 
     fn start(&mut self, work: Work<'_>, backend: Arc<dyn Backend>) {
-        let Work { key, version, request, now, notify } = work;
+        let Work {
+            key,
+            version,
+            request,
+            now,
+            notify,
+        } = work;
         let count = history::refresh_count(
             key.market.source(),
             key.market.as_str(),
@@ -373,18 +401,21 @@ impl Series {
         let current = Arc::downgrade(&guard);
         let fetch_key = key.clone();
         let worker = backend.clone();
-        backend.submit(key, Box::new(move || {
-            if current.strong_count() > 0 {
-                let result = match request {
-                    Request::Latest => worker.fetch(&fetch_key, count),
-                    Request::Before(end) => worker.page(&fetch_key, end).map(LiveCandles::from),
-                };
-                let _ = sender.send(result);
-                if let Some(notify) = notify {
-                    notify.notify();
+        backend.submit(
+            key,
+            Box::new(move || {
+                if current.strong_count() > 0 {
+                    let result = match request {
+                        Request::Latest => worker.fetch(&fetch_key, count),
+                        Request::Before(end) => worker.page(&fetch_key, end).map(LiveCandles::from),
+                    };
+                    let _ = sender.send(result);
+                    if let Some(notify) = notify {
+                        notify.notify();
+                    }
                 }
-            }
-        }));
+            }),
+        );
         match request {
             Request::Latest => {
                 self.version = version;
@@ -392,7 +423,11 @@ impl Series {
             }
             Request::Before(_) => self.older.started(),
         }
-        self.pending = Some(Pending { _guard: guard, answer, request });
+        self.pending = Some(Pending {
+            _guard: guard,
+            answer,
+            request,
+        });
     }
 
     fn receive(&mut self, key: &MarketKey, now: Instant) {
@@ -446,8 +481,9 @@ impl Series {
                 self.update_warmup();
             }
             result => {
-                let error = result.err().unwrap_or_else(||
-                    ProviderError::new(key.market.listing(), ErrorKind::NoData));
+                let error = result
+                    .err()
+                    .unwrap_or_else(|| ProviderError::new(key.market.listing(), ErrorKind::NoData));
                 if key.market.source().restates_history(key.market.as_str())
                     && error.kind == ErrorKind::NoData
                 {
@@ -471,7 +507,12 @@ impl Series {
                 let added = history::prepend(bars, page.candles);
                 self.older.arrived(added);
             }
-            Err(error) if matches!(error.kind, ErrorKind::NoData | ErrorKind::NoOlderData | ErrorKind::NoTimeRange) => {
+            Err(error)
+                if matches!(
+                    error.kind,
+                    ErrorKind::NoData | ErrorKind::NoOlderData | ErrorKind::NoTimeRange
+                ) =>
+            {
                 self.older.arrived(0);
             }
             Err(_) => {

@@ -12,6 +12,7 @@ use super::reclaim::Schedule;
 use super::site_value::SiteValue;
 use super::value::RuntimeValue;
 use crate::model::alert::message::AlertMessageContext;
+use crate::model::alert::pine::PineAlertSignalKind;
 use crate::pine::builtins::alert::frequency::AlertFrequency;
 use crate::pine::builtins::ta;
 use crate::pine::outputs::{
@@ -20,7 +21,6 @@ use crate::pine::outputs::{
     TablePosition,
 };
 use crate::pine::strategy::broker::Broker;
-use degenview_alert_core::PineAlertSignalKind;
 use degenview_market_core::Kline;
 
 /// What is left of a deleted table. As on TradingView, a script can still ask something of its

@@ -169,21 +169,6 @@ impl PineAlertSubscription {
         self.chart() == Some(chart)
     }
 
-    /// Whether a legacy alert is bound to this applied indicator and market.
-    pub fn arms(
-        &self,
-        chart: ChartKey,
-        instance_id: u64,
-        symbol_key: &str,
-        timeframe: &str,
-    ) -> bool {
-        self.snapshot.is_none()
-            && self.is_active()
-            && self.is_on(chart)
-            && self.instance_id == Some(instance_id)
-            && self.watches(symbol_key, timeframe)
-    }
-
     /// Whether this is the market the subscription was created for.
     pub fn watches(&self, symbol_key: &str, timeframe: &str) -> bool {
         self.symbol_key == symbol_key && self.timeframe == timeframe
@@ -257,10 +242,9 @@ mod tests {
     }
 
     #[test]
-    fn independent_alerts_round_trip_and_keep_chart_provenance_without_arming_it() {
+    fn independent_alerts_round_trip_with_chart_provenance() {
         let mut alert = subscription();
         let chart = alert.chart().unwrap();
-        assert!(alert.arms(chart, 3, &alert.symbol_key, &alert.timeframe));
         alert.snapshot = Some(PineAlertSnapshot {
             selector: PineAlertSelector::Condition(42),
             condition_title: Some("Signal name".into()),
@@ -278,7 +262,6 @@ mod tests {
         let restored: PineAlertSubscription = serde_json::from_str(&saved).unwrap();
         assert_eq!(restored, alert);
         assert_eq!(restored.chart(), Some(chart));
-        assert!(!restored.arms(chart, 3, &alert.symbol_key, &alert.timeframe));
     }
 
     #[test]

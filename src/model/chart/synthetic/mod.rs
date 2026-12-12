@@ -310,7 +310,6 @@ fn tolerance(size: f64) -> f64 {
 #[cfg(test)]
 pub(crate) mod testing {
     use degenview_market_core::Kline;
-    use serde::{Deserialize, Serialize};
 
     pub const STEP: i64 = 3_600_000;
 

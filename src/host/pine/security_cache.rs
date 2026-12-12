@@ -1169,4 +1169,55 @@ mod tests {
         );
         assert_eq!(later, Some(candles(&[0], 1.0)));
     }
+
+    #[test]
+    fn one_hundred_alert_runs_and_a_chart_share_requested_candles() {
+        let cache = SeriesCache::default();
+        let chart_hold = SeriesHold::default();
+        let alert_holds: Vec<_> = (0..100).map(|_| SeriesHold::default()).collect();
+        let calls = Cell::new(0);
+        for (index, hold) in std::iter::once(&chart_hold).chain(&alert_holds).enumerate() {
+            let answer = cache.held_by(hold).backing_off(index > 0).candles(
+                &key(),
+                chart(180),
+                SETTLE,
+                SEEDED,
+                || {
+                    calls.set(calls.get() + 1);
+                    Some(candles(&[0, 60, 120], 1.0))
+                },
+                no_tail,
+            );
+            assert_eq!(answer.unwrap().len(), 3);
+        }
+        assert_eq!(calls.get(), 1);
+        drop(chart_hold);
+        assert_eq!(cache.live(), 1);
+        drop(alert_holds);
+        assert_eq!(cache.live(), 0);
+    }
+
+    #[test]
+    fn sequential_alert_runs_share_the_requested_series_failure_backoff() {
+        let cache = SeriesCache::default();
+        let calls = Cell::new(0);
+        for _ in 0..100 {
+            let answer = cache
+                .held_by(&SeriesHold::default())
+                .backing_off(true)
+                .candles(
+                    &key(),
+                    chart(180),
+                    SETTLE,
+                    SEEDED,
+                    || {
+                        calls.set(calls.get() + 1);
+                        None
+                    },
+                    no_tail,
+                );
+            assert!(answer.is_none());
+        }
+        assert_eq!(calls.get(), 1);
+    }
 }

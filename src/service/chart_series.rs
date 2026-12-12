@@ -208,7 +208,11 @@ pub(crate) fn page(
         return answer.result.clone();
     }
     let result = super::fetch_candles(&CandleRequest::between(
-        market, timeframe, 0, end, history::PAGE,
+        market,
+        timeframe,
+        0,
+        end,
+        history::PAGE,
     ));
     *fetched = Some(FetchedPage {
         end,
