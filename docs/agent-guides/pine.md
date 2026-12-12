@@ -405,8 +405,17 @@ workers that fetch candles.
     `5 % 0` are NaN, `5 % inf` is 5. A divisor that folds to zero from literals (`1 / 0`,
     `close / (1 - 1)`, `x /= 0`) is the compile error CE10224 "Division by zero"
     (`check/constant_division.rs`, probes V7 U1 and P18); `%`, `%=`, a function parameter, an input
-    and a series are fine. TradingView also refuses a zero it follows through variables and calls
-    (`z = 0` or `z := 0` then `close / z`, `math.abs(0)`); that is not checked here.
+    and a series are fine. TradingView also refuses a zero it follows through the script's own
+    level (measured 2026-12-01, #882): `z = 0`, `const int z = 0`, `float z = 0.0` and `var z = 0`
+    then `close / z`, `y = z * 5`, `z = 1` then `z := 0`, `x /= z`, and `math.abs(0)` / `int(0.5)`.
+    The check walks the top-level statements in order and keeps what straight-line code made
+    constant (`Flow`; the calls fold through `compiler::folded` with `Folding::Numbers`, which
+    `constant_value`'s other callers, input settings, do not use). A zero that a branch may change
+    compiles (`z = 0`, `if …` / `z := 1`), so a name assigned inside any block is never followed.
+    **Not measured, so not refused** (a stricter rule breaks working scripts; probe on TradingView
+    before widening): a name read inside a block, loop, `switch` arm or function, a tuple's names,
+    `varip`, a `var` that is reassigned, object fields and defaults, and number functions other than
+    `math.abs` and `int` (`math.floor(0.5)`).
   - Still unmeasured, chosen conservatively: `ta.*` inputs, `int()`, `fixnan` see an infinity as na and
     `float()` keeps it; a `for` bound that is not finite runs no iteration; an `input.*` default that
     folds to an infinity is `PINE3010`.
