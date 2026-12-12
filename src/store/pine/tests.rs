@@ -396,3 +396,23 @@ fn an_unmatched_legacy_alert_requires_explicit_review_even_if_the_chart_returns(
             .unwrap()
     );
 }
+
+#[test]
+fn only_a_named_condition_keeps_a_chosen_frequency() {
+    let store = Store::open_in_memory().expect("open");
+    let mut row = confirmed_alert(5);
+    let snapshot = row.snapshot.as_mut().unwrap();
+    snapshot.selector = PineAlertSelector::AnyAlertCall;
+    snapshot.frequency = PineAlertFrequency::OnlyOnce;
+    store.insert_pine_alert(&row).unwrap();
+    let stored = store.pine_alert(5).unwrap().unwrap().snapshot.unwrap();
+    assert_eq!(stored.frequency, PineAlertFrequency::All);
+
+    let mut row = confirmed_alert(6);
+    let snapshot = row.snapshot.as_mut().unwrap();
+    snapshot.selector = PineAlertSelector::Condition(3);
+    snapshot.frequency = PineAlertFrequency::OnlyOnce;
+    store.insert_pine_alert(&row).unwrap();
+    let stored = store.pine_alert(6).unwrap().unwrap().snapshot.unwrap();
+    assert_eq!(stored.frequency, PineAlertFrequency::OnlyOnce);
+}

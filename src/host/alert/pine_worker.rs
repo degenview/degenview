@@ -31,12 +31,16 @@ impl PineWorker {
             .name("pine-alerts".into())
             .spawn(move || {
                 let Some(directory) = crate::paths::data_dir() else {
+                    eprintln!("Pine alerts: no data directory, so no script alert will run");
                     return;
                 };
                 let delivery = PineDelivery::default();
                 let mut runner = PineSubscriptionHost::load(&lock(&store));
                 let mut lease = None;
                 let mut delay = Duration::ZERO;
+                // The store's cached list is replaced only after a write, so pointer identity says
+                // whether anything changed. An unreadable row is retried after the next write only.
+                let mut seen = None;
                 while let Err(mpsc::RecvTimeoutError::Timeout) = stop.recv_timeout(delay) {
                     delay = Duration::from_millis(250);
                     if view.is_none() && away::app_is_open(&directory) {
@@ -67,8 +71,10 @@ impl PineWorker {
                         }) {
                             let _ = db.expire_pine_alerts(now);
                         }
-                        if db.pine_subscriptions_cached().as_slice() != runner.subscriptions() {
+                        let rows = db.pine_subscriptions_cached();
+                        if !seen.as_ref().is_some_and(|seen| Arc::ptr_eq(seen, &rows)) {
                             runner.reload(&db);
+                            seen = Some(rows);
                         }
                     }
                     let fired = runner.run_active(now);

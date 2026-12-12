@@ -507,6 +507,11 @@ fn set_revision(subscription: &mut PineAlertSubscription, revision: u64) -> rusq
         .as_mut()
         .ok_or_else(|| invalid("Pine alert snapshot is required"))?;
     snapshot.revision = revision;
+    // Only a named condition has a frequency to choose; an `alert()` call carries its own, and
+    // a stored OnlyOnce or OncePerBar on it would otherwise read as a promise that is not kept.
+    if !matches!(snapshot.selector, PineAlertSelector::Condition(_)) {
+        snapshot.frequency = PineAlertFrequency::All;
+    }
     Ok(())
 }
 

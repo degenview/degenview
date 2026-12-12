@@ -334,7 +334,8 @@ impl PineSubscriptionHost {
     fn prepare(&mut self, now_ms: i64) {
         if std::mem::take(&mut self.changed) {
             let mut old = std::mem::take(&mut self.running);
-            self.status.clear();
+            // `reload` already dropped the status of rows whose run changed; the rest keep theirs
+            // until their run reports again.
             for (index, row) in self.subscriptions.iter().enumerate() {
                 let Some(snapshot) = row.snapshot.as_ref().filter(|s| is_due(row, s, now_ms))
                 else {

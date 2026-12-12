@@ -8,12 +8,45 @@ use crate::service::keychain::webhook_secrets::KeychainWebhookSecretStore;
 use crate::service::webhook::delivery::{self, Mode, UreqTransport};
 use crate::store::SharedStore;
 use degenview_market_core::lock::lock;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, mpsc};
 
-#[derive(Default)]
+/// Webhook requests in flight at once, and queued behind them. A feed of `All` signals into a slow
+/// endpoint blocks the dispatching thread instead of starting a thread per request.
+const WEBHOOK_WORKERS: usize = 4;
+const WEBHOOK_QUEUE: usize = 64;
+
+type WebhookJob = Box<dyn FnOnce() + Send>;
+
 pub(super) struct PineDelivery {
     transport: Arc<UreqTransport>,
     secrets: Arc<KeychainWebhookSecretStore>,
+    jobs: mpsc::SyncSender<WebhookJob>,
+}
+
+impl Default for PineDelivery {
+    fn default() -> Self {
+        let (jobs, queue) = mpsc::sync_channel::<WebhookJob>(WEBHOOK_QUEUE);
+        let queue = Arc::new(Mutex::new(queue));
+        for _ in 0..WEBHOOK_WORKERS {
+            let queue = Arc::clone(&queue);
+            std::thread::spawn(move || {
+                // The sender's drop ends every worker.
+                loop {
+                    // The guard ends with this statement so the others can take the next job.
+                    let next = lock(&queue).recv();
+                    match next {
+                        Ok(job) => job(),
+                        Err(_) => break,
+                    }
+                }
+            });
+        }
+        Self {
+            transport: Arc::default(),
+            secrets: Arc::default(),
+            jobs,
+        }
+    }
 }
 
 impl PineDelivery {
@@ -31,8 +64,17 @@ impl PineDelivery {
         }
         let (endpoints, settings) = {
             let store = lock(handle);
-            let Ok(settings) = store.pine_notification_settings() else {
-                return;
+            let settings = match store.pine_notification_settings() {
+                Ok(settings) => settings,
+                Err(error) => {
+                    // Unreadable preferences must not be replaced by defaults: the user may have
+                    // switched notifications off. The batch is reported, not silently lost.
+                    eprintln!(
+                        "Pine alerts: {} signal(s) not delivered, notification settings unreadable: {error}",
+                        fired.len()
+                    );
+                    return;
+                }
             };
             (store.webhook_endpoints(), settings)
         };
@@ -51,13 +93,23 @@ impl PineDelivery {
             if !desktop {
                 event.desktop_delivery = crate::model::alert::AlertDeliveryState::Suppressed;
             }
-            let Ok(Some(event_id)) = lock(handle).record_pine_alert_event(
+            let recorded = lock(handle).record_pine_alert_event(
                 subscription.id,
                 snapshot.revision,
                 dedupe_key.as_deref(),
                 &event,
-            ) else {
-                continue;
+            );
+            let event_id = match recorded {
+                Ok(Some(event_id)) => event_id,
+                // Stale revision, paused, expired or already claimed: nothing to deliver.
+                Ok(None) => continue,
+                Err(error) => {
+                    eprintln!(
+                        "Pine alerts: signal for alert {} not recorded, so not delivered: {error}",
+                        subscription.id
+                    );
+                    continue;
+                }
             };
             for endpoint_id in &subscription.webhook_endpoint_ids {
                 let Some(endpoint) = endpoints
@@ -82,7 +134,7 @@ impl PineDelivery {
                 let secrets = Arc::clone(&self.secrets);
                 let handle = Arc::clone(handle);
                 let endpoint = endpoint.clone();
-                std::thread::spawn(move || {
+                let _ = self.jobs.send(Box::new(move || {
                     let result = delivery::deliver(
                         transport.as_ref(),
                         secrets.as_ref(),
@@ -93,7 +145,7 @@ impl PineDelivery {
                     if let Ok(store) = handle.lock() {
                         store.finish_webhook_delivery(delivery_id, &result);
                     }
-                });
+                }));
             }
             if desktop {
                 let mut content = script_alert_content(
