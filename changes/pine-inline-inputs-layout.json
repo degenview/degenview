@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "Pine script inputs marked as inline now sit together on one row in script settings and Pine Studio.",
+      "de": "Als inline markierte Pine-Skript-Eingaben stehen jetzt in den Skripteinstellungen und im Pine Studio nebeneinander in einer Zeile.",
+      "es": "Las entradas de scripts de Pine marcadas como en línea ahora se muestran juntas en una sola fila en los ajustes del script y en Pine Studio.",
+      "hi": "इनलाइन के रूप में चिह्नित Pine स्क्रिप्ट इनपुट अब स्क्रिप्ट सेटिंग्स और Pine Studio में एक ही पंक्ति में एक साथ दिखाई देते हैं।",
+      "ru": "Встроенные (inline) параметры скриптов Pine теперь отображаются вместе в одной строке в настройках скрипта и в Pine Studio.",
+      "zh": "标记为内联（inline）的 Pine 脚本输入参数现在会在脚本设置和 Pine Studio 中并排显示在同一行。"
+    }
+  }
+]

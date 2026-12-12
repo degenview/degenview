@@ -109,6 +109,23 @@ pub fn groups(schema: &InputSchema) -> Vec<(Option<String>, Vec<&InputDefinition
     groups
 }
 
+/// Inputs of one group gathered into rows: those sharing a non-empty `inline` key join the row
+/// of the first input that named it, in declaration order; others take a row of their own.
+pub fn rows<'a>(inputs: Vec<&'a InputDefinition>) -> Vec<Vec<&'a InputDefinition>> {
+    let mut rows: Vec<(Option<&'a str>, Vec<&'a InputDefinition>)> = Vec::new();
+    for input in inputs {
+        let key = input.inline.as_deref().filter(|key| !key.is_empty());
+        if let Some(key) = key
+            && let Some((_, row)) = rows.iter_mut().find(|(row_key, _)| *row_key == Some(key))
+        {
+            row.push(input);
+            continue;
+        }
+        rows.push((key, vec![input]));
+    }
+    rows.into_iter().map(|(_, row)| row).collect()
+}
+
 /// An options input's choices: the stored value and the title the menu shows for it.
 pub fn option_titles(input: &InputDefinition) -> Vec<(String, String)> {
     input
@@ -218,9 +235,10 @@ pub fn show(ui: &mut Ui, schema: &InputSchema, values: &InputValues) -> Vec<Inpu
     edits
 }
 
-/// `PineInputsView`: one card per input, sectioned by group. Stateless and unscrolled, so a
-/// popover and the Pine Studio can each frame it their own way. `compact` lists each input as a
-/// slim row, its description on hover.
+/// `PineInputsView`: one card per input row (combining inputs that share an `inline` key within
+/// the same `group`), sectioned by group. Stateless and unscrolled, so a popover and the Pine
+/// Studio can each frame it their own way. `compact` lists each row as a slim card, its
+/// description on hover.
 pub fn cards(
     ui: &mut Ui,
     schema: &InputSchema,
@@ -245,14 +263,38 @@ pub fn cards(
                 theme::text_secondary(),
             ));
         }
-        for input in inputs {
-            let active = schema.is_active(input, values);
-            if let Some(value) = card(ui, input, values.get(&input.id), active, compact) {
-                edits.push(InputEdit::Set(input.id.clone(), value));
+        for row in rows(inputs) {
+            match row.as_slice() {
+                [input] => {
+                    let active = schema.is_active(input, values);
+                    if let Some(value) = card(ui, input, values.get(&input.id), active, compact) {
+                        edits.push(InputEdit::Set(input.id.clone(), value));
+                    }
+                }
+                many => {
+                    edits.extend(inline_card(ui, schema, many, values, compact));
+                }
             }
         }
     }
     edits
+}
+
+const INLINE_LABEL_GAP: f32 = 6.0;
+const INLINE_ITEM_GAP: f32 = 12.0;
+const INLINE_LINE_GAP: f32 = 8.0;
+
+fn icon_for(input: &InputDefinition, current: &InputValue) -> Icon {
+    match (&input.kind, current) {
+        (_, InputValue::Bool(_)) => Icon::Switch,
+        (ValueType::Time, InputValue::Int(_)) => Icon::Calendar,
+        (_, InputValue::Int(_) | InputValue::Float(_)) => Icon::Hash,
+        (_, InputValue::String(_)) if input.options.is_some() => Icon::List,
+        (_, InputValue::String(_)) if input.control == InputControl::Timeframe => Icon::List,
+        (_, InputValue::String(_)) => Icon::TextFormat,
+        (_, InputValue::Color(_)) => Icon::Palette,
+        (_, InputValue::Source(_)) => Icon::ChartLine,
+    }
 }
 
 /// One script input as a card; returns the new value when the control changed.
@@ -265,16 +307,7 @@ fn card(
 ) -> Option<InputValue> {
     let title = input.label().to_owned();
     let current = override_value.unwrap_or(&input.default_value).clone();
-    let icon = match (&input.kind, &current) {
-        (_, InputValue::Bool(_)) => Icon::Switch,
-        (ValueType::Time, InputValue::Int(_)) => Icon::Calendar,
-        (_, InputValue::Int(_) | InputValue::Float(_)) => Icon::Hash,
-        (_, InputValue::String(_)) if input.options.is_some() => Icon::List,
-        (_, InputValue::String(_)) if input.control == InputControl::Timeframe => Icon::List,
-        (_, InputValue::String(_)) => Icon::TextFormat,
-        (_, InputValue::Color(_)) => Icon::Palette,
-        (_, InputValue::Source(_)) => Icon::ChartLine,
-    };
+    let icon = icon_for(input, &current);
     // A greyed-out card still shows the value the script reads; it just cannot be changed.
     ui.add_enabled_ui(active, |ui| {
         let hint = input.tooltip.as_deref();
@@ -286,6 +319,249 @@ fn card(
         }
     })
     .inner
+}
+
+/// Splits items of known `widths` into horizontal lines that fit within `max_width`, keeping each
+/// item whole (never splitting a label from its control).
+fn wrap_inline_items(widths: &[f32], max_width: f32, gap: f32) -> Vec<std::ops::Range<usize>> {
+    let mut lines = Vec::new();
+    if widths.is_empty() {
+        return lines;
+    }
+    let mut start = 0;
+    let mut used = widths[0];
+    for (index, &width) in widths.iter().enumerate().skip(1) {
+        if used + gap + width <= max_width {
+            used += gap + width;
+        } else {
+            lines.push(start..index);
+            start = index;
+            used = width;
+        }
+    }
+    lines.push(start..widths.len());
+    lines
+}
+
+/// The natural width of one item (optional title + control) in an inline row.
+fn measure_inline_item(ui: &Ui, input: &InputDefinition, current: &InputValue) -> f32 {
+    let title = input.label();
+    let label_width = if title.is_empty() {
+        0.0
+    } else {
+        crate::ui::kit::galley(
+            ui,
+            title,
+            12.0,
+            crate::ui::kit::SEMIBOLD,
+            theme::text_primary(),
+            f32::INFINITY,
+        )
+        .size()
+        .x
+        .ceil()
+            + INLINE_LABEL_GAP
+    };
+    let control_width = match (&input.kind, current) {
+        (_, InputValue::Bool(_)) => 36.0,
+        (ValueType::Time, InputValue::Int(_)) => 142.0,
+        (_, InputValue::Int(value)) => {
+            let text = IntBounds::of(input).format(*value);
+            number_well_wanted_width(ui, &text) + 6.0 + 16.0
+        }
+        (_, InputValue::Float(value)) => {
+            let text = FloatBounds::of(input).format(*value);
+            number_well_wanted_width(ui, &text) + 6.0 + 16.0
+        }
+        (_, InputValue::String(value)) if input.options.is_some() => {
+            let titles = option_titles(input);
+            let labels: Vec<String> = titles.iter().map(|(_, title)| title.clone()).collect();
+            let selected = titles.iter().position(|(stored, _)| stored == value);
+            let shown = labels_with_current(&labels, selected, value);
+            menu_width(&labels).unwrap_or_else(|| picker_width(ui, &shown))
+        }
+        (_, InputValue::String(value)) if input.control == InputControl::Timeframe => {
+            let choices = timeframes();
+            let labels: Vec<String> = choices.iter().map(|(_, label)| label.clone()).collect();
+            let selected = choices.iter().position(|(stored, _)| stored == value);
+            let shown = labels_with_current(&labels, selected, value);
+            picker_width(ui, &shown)
+        }
+        (_, InputValue::String(_)) if input.control == InputControl::TextArea => 232.0,
+        (_, InputValue::String(_)) => 152.0,
+        (_, InputValue::Color(_)) => 44.0,
+        (_, InputValue::Source(_)) => {
+            let labels: Vec<String> = SOURCES.iter().map(|name| capitalized(name)).collect();
+            picker_width(ui, &labels)
+        }
+    };
+    label_width + control_width
+}
+
+/// Multiple inputs sharing one `inline` key, laid out horizontally inside a single card and
+/// wrapped cleanly onto additional lines when the card is narrower than all controls together.
+fn inline_card(
+    ui: &mut Ui,
+    schema: &InputSchema,
+    inputs: &[&InputDefinition],
+    values: &InputValues,
+    compact: bool,
+) -> Vec<InputEdit> {
+    let width = ui.available_width();
+    let mut edits = Vec::new();
+    let frame = |hovered| {
+        let base = crate::ui::kit::card_frame(hovered);
+        if compact {
+            base.inner_margin(Margin::symmetric(10, 3))
+        } else {
+            base
+        }
+    };
+    let mut prepared = frame(false).begin(ui);
+    let inner = &mut prepared.content_ui;
+    let margin_x = if compact { 20.0 } else { 28.0 };
+    let inner_width = (width - margin_x - 2.0).max(0.0);
+    inner.set_width(inner_width);
+    let content_width = if compact {
+        inner_width
+    } else {
+        (inner_width - 30.0 - 14.0).max(0.0)
+    };
+
+    let currents: Vec<InputValue> = inputs
+        .iter()
+        .map(|input| {
+            values
+                .get(&input.id)
+                .unwrap_or(&input.default_value)
+                .clone()
+        })
+        .collect();
+    let widths: Vec<f32> = inputs
+        .iter()
+        .zip(&currents)
+        .map(|(input, current)| measure_inline_item(inner, input, current))
+        .collect();
+    let lines = wrap_inline_items(&widths, content_width, INLINE_ITEM_GAP);
+    let mut tooltips: Vec<&str> = Vec::new();
+    for input in inputs {
+        if let Some(tip) = input.tooltip.as_deref().filter(|t| !t.is_empty())
+            && !tooltips.contains(&tip)
+        {
+            tooltips.push(tip);
+        }
+    }
+    let icon = icon_for(inputs[0], &currents[0]);
+    let label_weight = if compact {
+        crate::ui::kit::REGULAR
+    } else {
+        crate::ui::kit::SEMIBOLD
+    };
+
+    let mut draw_line = |ui: &mut Ui, range: std::ops::Range<usize>| {
+        ui.spacing_mut().item_spacing.x = INLINE_ITEM_GAP;
+        for index in range {
+            let input = inputs[index];
+            let current = &currents[index];
+            let active = schema.is_active(input, values);
+            let title = input.label();
+            let item = ui.push_id(&input.id, |ui| {
+                ui.add_enabled_ui(active, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = INLINE_LABEL_GAP;
+                        if !title.is_empty() {
+                            ui.label(crate::ui::kit::text(
+                                title,
+                                12.0,
+                                label_weight,
+                                theme::text_primary(),
+                            ));
+                        }
+                        control(ui, input, title, current)
+                    })
+                    .inner
+                })
+            });
+            if let Some(tip) = input.tooltip.as_deref().filter(|t| !t.is_empty()) {
+                item.response.on_hover_text(tip);
+            }
+            if let Some(value) = item.inner.inner {
+                edits.push(InputEdit::Set(input.id.clone(), value));
+            }
+        }
+    };
+
+    if compact {
+        let info_tip = (!tooltips.is_empty()).then(|| tooltips.join("\n"));
+        let line_count = lines.len();
+        inner.vertical(|ui| {
+            ui.set_max_width(content_width);
+            ui.spacing_mut().item_spacing.y = 4.0;
+            for (line_index, range) in lines.into_iter().enumerate() {
+                ui.horizontal(|ui| {
+                    ui.set_min_height(26.0);
+                    draw_line(ui, range);
+                    if line_index + 1 == line_count
+                        && let Some(tip) = &info_tip
+                    {
+                        let (rect, info) =
+                            ui.allocate_exact_size(vec2(12.0, 12.0), egui::Sense::hover());
+                        crate::ui::icons::paint(
+                            ui.painter(),
+                            rect,
+                            Icon::InfoCircle,
+                            theme::text_secondary(),
+                        );
+                        info.on_hover_text(tip);
+                    }
+                });
+            }
+        });
+    } else if lines.len() == 1 && tooltips.is_empty() {
+        inner.allocate_ui_with_layout(
+            vec2(inner_width, 30.0),
+            Layout::left_to_right(Align::Center),
+            |ui| {
+                ui.spacing_mut().item_spacing.x = 14.0;
+                let (badge, _) = ui.allocate_exact_size(vec2(30.0, 30.0), egui::Sense::hover());
+                crate::ui::kit::paint_card_badge(ui, badge, icon);
+                draw_line(ui, lines[0].clone());
+            },
+        );
+    } else {
+        inner.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = 14.0;
+            let (badge, _) = ui.allocate_exact_size(vec2(30.0, 30.0), egui::Sense::hover());
+            crate::ui::kit::paint_card_badge(ui, badge, icon);
+            ui.vertical(|ui| {
+                ui.set_max_width(content_width);
+                ui.spacing_mut().item_spacing.y = INLINE_LINE_GAP;
+                for range in lines {
+                    ui.horizontal(|ui| {
+                        ui.set_min_height(24.0);
+                        draw_line(ui, range);
+                    });
+                }
+                for tip in tooltips {
+                    ui.add(
+                        egui::Label::new(crate::ui::kit::text(
+                            tip,
+                            10.5,
+                            crate::ui::kit::REGULAR,
+                            theme::text_secondary(),
+                        ))
+                        .wrap(),
+                    );
+                }
+            });
+        });
+    }
+
+    let expand = if compact { 4.0 } else { 12.0 };
+    let hovered = ui.rect_contains_pointer(prepared.content_ui.min_rect().expand(expand));
+    prepared.frame = frame(hovered);
+    prepared.end(ui);
+    edits
 }
 
 fn control(
@@ -684,13 +960,7 @@ fn arrow_key(ui: &Ui) -> Option<(Direction, Stride)> {
     })
 }
 
-/// The numeric text field shared by the integer and float inputs: right-aligned digits in a
-/// rounded well as tall as the stepper, ringed in the accent while focused and in red when
-/// `invalid`.
-fn number_well(ui: &mut Ui, edit_id: Id, text: &mut String, invalid: bool) -> egui::Response {
-    let well = ui.painter().add(egui::Shape::Noop);
-    // A long number (a price picked off a chart) widens the well rather than being cut, as far
-    // as the row has room; past that the field scrolls within it.
+fn number_well_wanted_width(ui: &Ui, text: &str) -> f32 {
     let number = crate::ui::kit::galley(
         ui,
         text,
@@ -699,14 +969,37 @@ fn number_well(ui: &mut Ui, edit_id: Id, text: &mut String, invalid: bool) -> eg
         theme::text_primary(),
         f32::INFINITY,
     );
-    let wanted = NUMBER_WELL_WIDTH.max(number.size().x.ceil() + 2.0 * NUMBER_WELL_INSET + 2.0);
-    let width = wanted.min(ui.available_width().max(NUMBER_WELL_WIDTH));
+    NUMBER_WELL_WIDTH.max(number.size().x.ceil() + 2.0 * NUMBER_WELL_INSET + 2.0)
+}
+
+/// The numeric text field shared by the integer and float inputs: right-aligned digits in a
+/// rounded well as tall as the stepper, ringed in the accent while focused and in red when
+/// `invalid`.
+fn number_well(
+    ui: &mut Ui,
+    edit_id: Id,
+    text: &mut String,
+    invalid: bool,
+) -> (egui::Response, egui::Rect) {
+    let well = ui.painter().add(egui::Shape::Noop);
+    // A long number (a price picked off a chart) widens the well rather than being cut, as far
+    // as the row has room; past that the field scrolls within it.
+    let wanted = number_well_wanted_width(ui, text);
+    let stepper_reserve = if ui.layout().main_dir() == egui::Direction::RightToLeft {
+        0.0
+    } else {
+        22.0
+    };
+    let room = (ui.available_width() - stepper_reserve).max(NUMBER_WELL_WIDTH);
+    let width = wanted.min(room);
     let (rect, area) =
         ui.allocate_exact_size(vec2(width, NUMBER_WELL_HEIGHT), egui::Sense::click());
-    // The text is inset by hand: egui does not apply a margin to right-aligned text.
+    // The text is inset by hand: egui does not apply a margin to right-aligned text. Place it in
+    // an unallocated child UI so its inset rect does not pull the parent row's cursor back inside
+    // the well.
     let inner = rect.shrink2(vec2(NUMBER_WELL_INSET, 0.0));
-    let response = ui.put(
-        inner,
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner));
+    let response = child.add(
         egui::TextEdit::singleline(text)
             .id(edit_id)
             .frame(egui::Frame::NONE)
@@ -740,7 +1033,7 @@ fn number_well(ui: &mut Ui, edit_id: Id, text: &mut String, invalid: bool) -> eg
             egui::StrokeKind::Inside,
         ),
     );
-    response
+    (response, rect)
 }
 
 /// The stepper's height, so the field and its arrows line up; wide enough for six digits, and
@@ -763,15 +1056,21 @@ fn number_field<K: NumberKind>(
     value: K::Value,
 ) -> Option<K::Value> {
     let edit_id = id.with("edit");
+    let rtl = ui.layout().main_dir() == egui::Direction::RightToLeft;
     ui.spacing_mut().item_spacing.x = 6.0;
 
-    // Right-to-left layout: the stepper first (it is rightmost), then the field.
-    let mut result = crate::ui::kit::stepper_arrows(ui, id.with("stepper"))
-        .map(|direction| {
-            let stride = ui.input(|input| Stride::from_modifiers(input.modifiers));
-            kind.nudge(value, direction, stride)
-        })
-        .filter(|next| *next != value);
+    let step = |ui: &mut Ui| {
+        crate::ui::kit::stepper_arrows(ui, id.with("stepper"))
+            .map(|direction| {
+                let stride = ui.input(|input| Stride::from_modifiers(input.modifiers));
+                kind.nudge(value, direction, stride)
+            })
+            .filter(|next| *next != value)
+    };
+
+    // Keep the stepper to the right of the well in both layout directions: right-to-left draws
+    // the stepper first, left-to-right draws the well first.
+    let mut result = if rtl { step(ui) } else { None };
 
     let editing = ui.memory(|memory| memory.has_focus(edit_id));
     let mut text = ui
@@ -789,10 +1088,13 @@ fn number_field<K: NumberKind>(
             .parse(&text)
             .is_none_or(|parsed| !kind.contains(parsed));
 
-    let response = number_well(ui, edit_id, &mut text, invalid);
+    let (response, well_rect) = number_well(ui, edit_id, &mut text, invalid);
     let response = crate::ui::accessibility::label(response, title);
     if let Some(hint) = kind.hint() {
         response.clone().on_hover_text(hint);
+    }
+    if !rtl && let Some(stepped) = step(ui) {
+        result = Some(stepped);
     }
 
     if response.gained_focus() && ui.input(|input| input.key_pressed(egui::Key::Tab)) {
@@ -809,7 +1111,17 @@ fn number_field<K: NumberKind>(
         }
     }
     let cancelled = crate::ui::kit::focus::left_by_escape(&response);
-    if response.lost_focus()
+    // A popover dismisses on pointer press outside it, before egui's TextEdit sees a full click
+    // elsewhere and loses focus: commit on press outside the well so a typed number is never lost.
+    let pressed_elsewhere = response.has_focus()
+        && ui.input(|input| {
+            input.pointer.any_pressed()
+                && input
+                    .pointer
+                    .interact_pos()
+                    .is_some_and(|pos| !well_rect.contains(pos))
+        });
+    if (response.lost_focus() || pressed_elsewhere)
         && !cancelled
         && result.is_none()
         && let Some(parsed) = kind.parse(&text)
@@ -819,7 +1131,7 @@ fn number_field<K: NumberKind>(
             result = Some(next);
         }
     }
-    if response.has_focus() {
+    if response.has_focus() && !pressed_elsewhere {
         ui.data_mut(|data| data.insert_temp(id, text));
     } else {
         ui.data_mut(|data| data.remove::<String>(id));
@@ -933,7 +1245,7 @@ mod tests {
                 // As a card lays its control out: from the right, after what is already there.
                 let room = ui.max_rect();
                 ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                    let response = number_well(ui, Id::unique("long"), &mut text, false);
+                    let (response, _) = number_well(ui, Id::unique("long"), &mut text, false);
                     past = (room.left() - response.rect.left())
                         .max(response.rect.right() - room.right());
                 });
@@ -1413,5 +1725,357 @@ mod tests {
             (Vec::new(), false),
             "and the field spends the press"
         );
+    }
+
+    fn inline_def(
+        id: &str,
+        title: Option<&str>,
+        kind: ValueType,
+        default: InputValue,
+        group: Option<&str>,
+        inline: Option<&str>,
+    ) -> InputDefinition {
+        InputDefinition {
+            title: title.map(str::to_owned),
+            inline: inline.map(str::to_owned),
+            ..def(id, kind, default, group)
+        }
+    }
+
+    #[test]
+    fn inline_rows_combine_non_empty_keys_within_each_group_in_first_appearance_order() {
+        let schema = InputSchema {
+            inputs: vec![
+                inline_def(
+                    "show",
+                    Some("MA 1"),
+                    ValueType::Bool,
+                    InputValue::Bool(true),
+                    Some("G"),
+                    Some("ma1"),
+                ),
+                inline_def(
+                    "other",
+                    Some("Other"),
+                    ValueType::Int,
+                    InputValue::Int(10),
+                    Some("G"),
+                    None,
+                ),
+                inline_def(
+                    "len",
+                    Some(""),
+                    ValueType::Int,
+                    InputValue::Int(20),
+                    Some("G"),
+                    Some("ma1"),
+                ),
+                inline_def(
+                    "blank_a",
+                    Some("A"),
+                    ValueType::Int,
+                    InputValue::Int(1),
+                    Some("G"),
+                    Some(""),
+                ),
+                inline_def(
+                    "blank_b",
+                    Some("B"),
+                    ValueType::Int,
+                    InputValue::Int(2),
+                    Some("G"),
+                    Some(""),
+                ),
+                inline_def(
+                    "col",
+                    Some(""),
+                    ValueType::Color,
+                    InputValue::Color(0x2962_ffff),
+                    Some("G"),
+                    Some("ma1"),
+                ),
+                inline_def(
+                    "other_group",
+                    Some("Other G"),
+                    ValueType::Int,
+                    InputValue::Int(5),
+                    Some("H"),
+                    Some("ma1"),
+                ),
+            ],
+        };
+        let grouped = groups(&schema);
+        assert_eq!(grouped.len(), 2);
+        let first_group_rows: Vec<Vec<&str>> = rows(grouped[0].1.clone())
+            .into_iter()
+            .map(|row| row.into_iter().map(|i| i.id.as_str()).collect())
+            .collect();
+        assert_eq!(
+            first_group_rows,
+            vec![
+                vec!["show", "len", "col"],
+                vec!["other"],
+                vec!["blank_a"],
+                vec!["blank_b"],
+            ]
+        );
+        let second_group_rows: Vec<Vec<&str>> = rows(grouped[1].1.clone())
+            .into_iter()
+            .map(|row| row.into_iter().map(|i| i.id.as_str()).collect())
+            .collect();
+        assert_eq!(second_group_rows, vec![vec!["other_group"]]);
+    }
+
+    #[test]
+    fn wrap_inline_items_packs_lines_without_exceeding_width() {
+        assert_eq!(
+            wrap_inline_items(&[], 300.0, 12.0),
+            Vec::<std::ops::Range<usize>>::new()
+        );
+        assert_eq!(
+            wrap_inline_items(&[80.0, 90.0, 44.0], 300.0, 12.0),
+            vec![0..3]
+        );
+        assert_eq!(
+            wrap_inline_items(&[150.0, 150.0, 80.0], 300.0, 12.0),
+            vec![0..1, 1..3]
+        );
+        // Even an item wider than the row gets its own line without looping or panicking.
+        assert_eq!(
+            wrap_inline_items(&[400.0, 50.0], 200.0, 12.0),
+            vec![0..1, 1..2]
+        );
+    }
+
+    #[test]
+    fn inline_inputs_share_one_card_and_stay_within_its_width() {
+        use crate::ui::render_tests::Screen;
+        let inline_schema = InputSchema {
+            inputs: vec![
+                inline_def(
+                    "show",
+                    Some("MA 1"),
+                    ValueType::Bool,
+                    InputValue::Bool(true),
+                    None,
+                    Some("ma1"),
+                ),
+                inline_def(
+                    "len",
+                    Some(""),
+                    ValueType::Int,
+                    InputValue::Int(20),
+                    None,
+                    Some("ma1"),
+                ),
+                inline_def(
+                    "col",
+                    Some(""),
+                    ValueType::Color,
+                    InputValue::Color(0x2962_ffff),
+                    None,
+                    Some("ma1"),
+                ),
+            ],
+        };
+        let stacked_schema = InputSchema {
+            inputs: inline_schema
+                .inputs
+                .iter()
+                .map(|i| InputDefinition {
+                    inline: None,
+                    ..i.clone()
+                })
+                .collect(),
+        };
+        let measure = |schema: &InputSchema, width: f32, compact: bool| {
+            let mut screen = Screen::new(vec2(width, 400.0));
+            let mut rect = egui::Rect::NOTHING;
+            for _ in 0..3 {
+                screen.run(Vec::new(), |ui| {
+                    ui.set_width(width);
+                    cards(ui, schema, &InputValues::default(), compact, |_| true);
+                    rect = ui.min_rect();
+                });
+            }
+            rect
+        };
+        for compact in [false, true] {
+            let inline_rect = measure(&inline_schema, 406.0, compact);
+            let stacked_rect = measure(&stacked_schema, 406.0, compact);
+            assert!(
+                inline_rect.height() < stacked_rect.height() * 0.6,
+                "compact={compact}: inline row should be one card ({inline_rect:?}) vs three stacked ({stacked_rect:?})"
+            );
+            assert!(
+                inline_rect.right() <= 406.5,
+                "compact={compact}: inline row stays within card width: {inline_rect:?}"
+            );
+            // At a narrow width the row wraps onto a second line instead of overflowing horizontally.
+            let narrow_rect = measure(&inline_schema, 220.0, compact);
+            assert!(
+                narrow_rect.right() <= 220.5,
+                "compact={compact}: wrapped inline row stays within narrow width: {narrow_rect:?}"
+            );
+            assert!(
+                narrow_rect.height() > inline_rect.height(),
+                "compact={compact}: narrow width wrapped onto another line: narrow={narrow_rect:?} wide={inline_rect:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn inline_row_honors_per_input_active_state() {
+        let locked = crate::pine::syntax::ast::Expression::Literal(
+            crate::pine::syntax::ast::Literal::Bool(false),
+            crate::pine::syntax::token::SourceRange::ZERO,
+        );
+        let schema = InputSchema {
+            inputs: vec![
+                inline_def(
+                    "first",
+                    Some("On"),
+                    ValueType::Bool,
+                    InputValue::Bool(true),
+                    None,
+                    Some("row"),
+                ),
+                InputDefinition {
+                    active: Some(locked),
+                    ..inline_def(
+                        "second",
+                        Some("Off"),
+                        ValueType::Bool,
+                        InputValue::Bool(true),
+                        None,
+                        Some("row"),
+                    )
+                },
+            ],
+        };
+        let ctx = egui::Context::default();
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(440.0, 200.0));
+        let click_at = |x: f32, y: f32| {
+            let at = egui::pos2(x, y);
+            let run = |events: Vec<egui::Event>| {
+                let mut edits = Vec::new();
+                let mut output = ctx.run_ui(
+                    egui::RawInput {
+                        screen_rect: Some(screen),
+                        events,
+                        ..Default::default()
+                    },
+                    |ui| {
+                        edits = cards(ui, &schema, &InputValues::default(), false, |_| true);
+                    },
+                );
+                output.textures_delta.clear();
+                edits
+            };
+            run(vec![egui::Event::PointerMoved(at)]);
+            run(vec![egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: egui::Modifiers::NONE,
+            }]);
+            run(vec![egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed: false,
+                modifiers: egui::Modifiers::NONE,
+            }])
+        };
+        // Warm up layout.
+        let mut used = egui::Rect::NOTHING;
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(screen),
+                ..Default::default()
+            },
+            |ui| {
+                cards(ui, &schema, &InputValues::default(), false, |_| true);
+                used = ui.min_rect();
+            },
+        );
+        output.textures_delta.clear();
+
+        // Sweep horizontally across the card center: only `first` can be toggled, never `second`.
+        let mut toggled = Vec::new();
+        let mut x = used.left() + 40.0;
+        while x < used.right() - 10.0 {
+            toggled.extend(click_at(x, used.center().y));
+            x += 12.0;
+        }
+        assert!(
+            toggled
+                .iter()
+                .any(|edit| matches!(edit, InputEdit::Set(id, _) if id == "first")),
+            "active input in inline row should be clickable: {toggled:?}"
+        );
+        assert!(
+            toggled
+                .iter()
+                .all(|edit| !matches!(edit, InputEdit::Set(id, _) if id == "second")),
+            "inactive input in inline row must stay disabled: {toggled:?}"
+        );
+    }
+
+    #[test]
+    #[ignore = "writes images for a person to look at"]
+    fn gallery_of_inline_inputs() {
+        use crate::ui::render_tests::{Screen, gallery_dir};
+        if gallery_dir().is_none() {
+            return;
+        }
+        let source = r#"//@version=6
+indicator("Inline Gallery")
+show1 = input.bool(true, "MA 1", inline = "ma1", group = "Moving Averages")
+len1  = input.int(20, "", minval = 1, inline = "ma1", group = "Moving Averages")
+col1  = input.color(color.blue, "", inline = "ma1", group = "Moving Averages")
+show2 = input.bool(false, "MA 2", inline = "ma2", group = "Moving Averages")
+len2  = input.int(50, "", minval = 1, inline = "ma2", group = "Moving Averages", active = show2)
+col2  = input.color(color.orange, "", inline = "ma2", group = "Moving Averages", active = show2, tooltip = "Secondary moving average length and color.")
+src   = input.source(close, "Source", group = "Moving Averages")
+t     = input.time(1709994600000, "Start", inline = "pt", group = "Anchor")
+p     = input.price(100.5, "Price", inline = "pt", group = "Anchor")
+plot(close)
+"#;
+        let program = crate::pine::compiler::compile(
+            source,
+            crate::pine::syntax::token::Limits::default(),
+            &crate::pine::compiler::NoLibraries,
+        );
+        assert!(program.is_valid(), "{:?}", program.diagnostics);
+        for (theme_name, app_theme) in [
+            ("dark", theme::AppTheme::Dark),
+            ("light", theme::AppTheme::Light),
+        ] {
+            for (size_name, width) in [("default", 430.0), ("narrow", 300.0)] {
+                let mut screen = Screen::new(vec2(width, 460.0));
+                theme::apply(&screen.ctx, app_theme);
+                let mut last = None;
+                for _ in 0..4 {
+                    last = Some(screen.run(Vec::new(), |ui| {
+                        egui::Frame::new()
+                            .fill(theme::background())
+                            .inner_margin(Margin::same(12))
+                            .show(ui, |ui| {
+                                cards(
+                                    ui,
+                                    &program.input_schema,
+                                    &InputValues::default(),
+                                    false,
+                                    |_| true,
+                                );
+                            });
+                    }));
+                }
+                screen.save(
+                    &format!("inline-inputs-{size_name}-{theme_name}"),
+                    last.expect("a frame"),
+                );
+            }
+        }
     }
 }
