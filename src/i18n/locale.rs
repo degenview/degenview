@@ -77,13 +77,13 @@ const LANGUAGES: [Language; 8] = [
         kind: Kind::Natural,
         capital_nouns: false,
         catalog: Some(include_str!("../../assets/locales/hi.po")),
-    },    
+    },
     Language {
         tag: "pl",
         native_name: "Polski",
         kind: Kind::Natural,
         capital_nouns: false,
-        catalog: Some(include_str!("../../assets/locales/pl.po")),    
+        catalog: Some(include_str!("../../assets/locales/pl.po")),
     },
     Language {
         tag: "en-XA",

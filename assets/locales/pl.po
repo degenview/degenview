@@ -9,7 +9,8 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+"Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 "
+"|| n%100>=20) ? 1 : 2);\n"
 
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"fontFamily\" is not a usable font name."
@@ -26,13 +27,14 @@ msgstr ""
 
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"typography\" is not an object, so none of it was read."
-msgstr "Wartość \"typography\" nie jest obiektem, więc nic z niej nie odczytano."
+msgstr ""
+"Wartość \"typography\" nie jest obiektem, więc nic z niej nie odczytano."
 
 #: src/ui/settings/network/mod.rs
-msgid "\"{host}\" is not a host name or address. Leave out http:// and the path."
+msgid ""
+"\"{host}\" is not a host name or address. Leave out http:// and the path."
 msgstr ""
-"Wartość \"{host}\" nie jest nazwą hosta ani adresem. Pomiń http:// i "
-"ścieżkę."
+"Wartość \"{host}\" nie jest nazwą hosta ani adresem. Pomiń http:// i ścieżkę."
 
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"{key}\" is not a colour (#RRGGBB or #RRGGBBAA)."
@@ -44,7 +46,8 @@ msgstr "\"{key}\" nie jest kolorem {section} w tej wersji."
 
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"{section}\" is not an object, so none of it was read."
-msgstr "\"{section}\" nie jest obiektem, więc nie odczytano żadnej jego części. "
+msgstr ""
+"\"{section}\" nie jest obiektem, więc nie odczytano żadnej jego części. "
 
 #: src/model/labels.rs
 msgid "$100K and up"
@@ -446,8 +449,7 @@ msgstr "Wersja rozwojowa nie aktualizuje się automatycznie."
 
 #: src/service/system/entitlements.rs
 msgid "A development build must not use iCloud's Production environment."
-msgstr ""
-"Wersja rozwojowa nie może korzystać z środowiska produkcyjnego iCloud."
+msgstr "Wersja rozwojowa nie może korzystać z środowiska produkcyjnego iCloud."
 
 #: src/ui/settings/sync.rs
 msgid "A different Apple Account is signed in"
@@ -496,8 +498,8 @@ msgstr "Formuła, nie pojedynczy rynek"
 #: src/model/pine/bundled/mod.rs
 msgid ""
 "A fractal is a bar whose high (or low) is the highest (lowest) of the bars "
-"either side of it. Each is confirmed after those bars close, and the mark is"
-" placed back on the bar. Fractals are often used as support, resistance and "
+"either side of it. Each is confirmed after those bars close, and the mark is "
+"placed back on the bar. Fractals are often used as support, resistance and "
 "stop levels."
 msgstr ""
 "Fraktal to świeca, której maksimum (lub minimum) jest najwyższym "
@@ -579,16 +581,15 @@ msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid ""
-"A made-up run between the two points: not a forecast, and never real "
-"candles."
+"A made-up run between the two points: not a forecast, and never real candles."
 msgstr ""
 "Wymyślony przebieg między dwoma punktami: nie jest to prognoza, a nigdy nie "
 "są to prawdziwe świece."
 
 #: src/model/indicators/catalog.rs
 msgid ""
-"A moving average that weights recent closes more. Choose its period from the"
-" chip on the chart (9, 20, 50, 100 or 200)."
+"A moving average that weights recent closes more. Choose its period from the "
+"chip on the chart (9, 20, 50, 100 or 200)."
 msgstr ""
 "Średnia ruchoma, która przykłada większą wagę do niedawnych zamknięć. "
 "Wybierz jej okres z chipa na wykresie (9, 20, 50, 100 lub 200)."
@@ -632,8 +633,7 @@ msgstr "Kwartał do"
 
 #: src/ui/settings/data_sources/sheet/database.rs
 msgid "A query of your own, asked again and again. DegenView only ever reads."
-msgstr ""
-"Własne zapytanie, zadawane wciąż na nowo. DegenView jedynie odczytuje."
+msgstr "Własne zapytanie, zadawane wciąż na nowo. DegenView jedynie odczytuje."
 
 #: src/service/system/entitlements.rs
 msgid "A release build must not use iCloud's Development environment."
@@ -662,8 +662,8 @@ msgid ""
 "A secret is kept in Windows Credential Manager and added to the URL or a "
 "header where you place it."
 msgstr ""
-"Sekret jest przechowywany w Menedżerze poświadczeń Windows i dodawany do URL"
-" lub nagłówka, gdzie go umieścisz."
+"Sekret jest przechowywany w Menedżerze poświadczeń Windows i dodawany do URL "
+"lub nagłówka, gdzie go umieścisz."
 
 #: src/platform.rs
 msgid ""
@@ -675,8 +675,8 @@ msgstr ""
 
 #: src/platform.rs
 msgid ""
-"A secret is kept in your Keychain and added to the URL or a header where you"
-" place it."
+"A secret is kept in your Keychain and added to the URL or a header where you "
+"place it."
 msgstr ""
 "Tajemnica jest przechowywana w Twoim Keychain i dodawana do URL lub "
 "nagłówka, w którym ją umieścisz."
@@ -688,8 +688,8 @@ msgstr "Zrzut ekranu jest już wykonywany."
 
 #: src/ui/tradingview/choose/symbols.rs
 msgid ""
-"A symbol from an exchange DegenView doesn’t have is matched to the same pair"
-" elsewhere. Change or skip any of them."
+"A symbol from an exchange DegenView doesn’t have is matched to the same pair "
+"elsewhere. Change or skip any of them."
 msgstr ""
 "Symbol z giełdy, którego DegenView nie posiada, jest dopasowywany do tego "
 "samego pary na innej giełdzie. Możesz zmienić lub pominąć każdy z nich."
@@ -760,11 +760,11 @@ msgstr "ADX / DMI"
 
 #: src/model/pine/bundled/mod.rs
 msgid ""
-"ADX measures how strong a trend is, not which way: above about 25 there is a"
-" trend. +DI over -DI means the trend is up, the reverse that it is down."
+"ADX measures how strong a trend is, not which way: above about 25 there is a "
+"trend. +DI over -DI means the trend is up, the reverse that it is down."
 msgstr ""
-"ADX mierzy siłę trendu, nie jego kierunek: powyżej około 25 występuje trend."
-" +DI powyżej -DI oznacza trend wzrostowy, odwrotnie trend spadkowy."
+"ADX mierzy siłę trendu, nie jego kierunek: powyżej około 25 występuje trend. "
+"+DI powyżej -DI oznacza trend wzrostowy, odwrotnie trend spadkowy."
 
 #: src/ui/settings/window.rs
 msgid "AI Assistant"
@@ -976,8 +976,8 @@ msgstr "Dodaj webhook"
 msgid ""
 "Add a Pine script that calls the log functions and its messages appear here."
 msgstr ""
-"Dodaj skrypt Pine Script, który wywołuje funkcje logowania i jego komunikaty"
-" pojawią się tutaj."
+"Dodaj skrypt Pine Script, który wywołuje funkcje logowania i jego komunikaty "
+"pojawią się tutaj."
 
 #: src/ui/portfolio/empty.rs
 msgid "Add a buy or sell, or import your history."
@@ -1035,8 +1035,7 @@ msgstr "Dodaj źródło"
 #: src/ui/watchlist/sidebar/content.rs
 msgid "Add a stock, crypto, or prediction-market item to follow it here."
 msgstr ""
-"Dodaj akcję, kryptowalutę lub instrument prognostyczny, aby śledzić ją "
-"tutaj."
+"Dodaj akcję, kryptowalutę lub instrument prognostyczny, aby śledzić ją tutaj."
 
 #: src/ui/settings/data_sources/mod.rs
 msgid "Add a stream…"
@@ -1174,8 +1173,7 @@ msgid "Add text to this drawing"
 msgstr "Dodaj tekst do tego rysunku"
 
 #: src/service/snapshot/providers/self_hosted.rs
-msgid ""
-"Add the address of your snapshot host in Settings ▸ Snapshots to share."
+msgid "Add the address of your snapshot host in Settings ▸ Snapshots to share."
 msgstr ""
 "Wpisz adres hosta swojego zrzutu ekranu w Ustawienia ▸ Zrzuty, aby "
 "udostępniać."
@@ -1198,8 +1196,7 @@ msgstr "Dodaj klucz API tego dostawcy w Ustawieniach, aby zobaczyć jego ceny."
 
 #: src/pine_studio/commands.rs
 msgid "Add this script to the focused chart before creating an alert."
-msgstr ""
-"Dodaj ten skrypt do skupionego wykresu przed tworzeniem powiadomienia."
+msgstr "Dodaj ten skrypt do skupionego wykresu przed tworzeniem powiadomienia."
 
 #: src/pine_studio/library/script_actions.rs
 msgid "Add to Chart"
@@ -1283,8 +1280,7 @@ msgid "Add your Tiingo API key in Settings to see Tiingo quotes"
 msgstr "Dodaj swój klucz API Tiingo w Ustawieniach, aby zobaczyć ceny Tiingo."
 
 #: src/ui/fundamentals/message.rs
-msgid ""
-"Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
+msgid "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
 msgstr ""
 "Dodaj swój adres e-mail w Ustawienia ▸ SEC EDGAR, aby załadować wyniki "
 "finansowe i raporty."
@@ -1364,8 +1360,8 @@ msgstr "Adres"
 
 #: src/ui/settings/network/mod.rs
 msgid ""
-"Address ranges such as {range} are not supported; list the hosts or a prefix"
-" like 10.1.*"
+"Address ranges such as {range} are not supported; list the hosts or a prefix "
+"like 10.1.*"
 msgstr ""
 "Adresy w zakresie {range} nie są obsługiwane; podaj hosty lub prefiks, np. "
 "10.1.*"
@@ -1381,8 +1377,8 @@ msgid ""
 "suggests accumulation."
 msgstr ""
 "Dodaje objętość świecy przy zamknięciu na wzroście i odejmuje przy "
-"zamknięciu na spadku, z ruchomą średnią całkowitą jako sygnałem. Rosnące OBV"
-" przy płaskiej cenie sugeruje akumulację."
+"zamknięciu na spadku, z ruchomą średnią całkowitą jako sygnałem. Rosnące OBV "
+"przy płaskiej cenie sugeruje akumulację."
 
 #: src/ui/portfolio/transactions.rs
 msgid "Adjustment"
@@ -1446,8 +1442,8 @@ msgstr "Powiadomienie {direction} {price}"
 msgid "Alert {direction} {price} · paused"
 msgstr "Powiadomienie {direction} {price} · wstrzymane"
 
-#: src/app/alert/window.rs src/pine_studio/drawer/mod.rs
-#: src/ui/alert/center.rs src/ui/alert/script_list.rs
+#: src/app/alert/window.rs src/pine_studio/drawer/mod.rs src/ui/alert/center.rs
+#: src/ui/alert/script_list.rs
 msgid "Alerts"
 msgstr "Alarmy"
 
@@ -1821,8 +1817,7 @@ msgstr ""
 
 #: src/ui/settings/api_keys.rs
 msgid "An access token works only in the environment it was generated in."
-msgstr ""
-"Token dostępu działa tylko w środowisku, w którym został wygenerowany."
+msgstr "Token dostępu działa tylko w środowisku, w którym został wygenerowany."
 
 #: src/ui/settings/mcp/permissions_sheet.rs
 msgid ""
@@ -1839,8 +1834,7 @@ msgstr "Poziom alertu musi być powyżej zera."
 #: src/ui/alert/center.rs
 msgid "An alert that fires once waits here until you re-enable it."
 msgstr ""
-"Powiadomienie, które wystrzeliwuje raz, czeka tutaj, aż je ponownie "
-"włączysz."
+"Powiadomienie, które wystrzeliwuje raz, czeka tutaj, aż je ponownie włączysz."
 
 #: src/trading/broker/backend.rs
 msgid "An estimate: {assets} could not be priced and is left out."
@@ -1863,8 +1857,8 @@ msgstr "Wskaźnik wyświetla alerty, które generuje."
 msgid ""
 "An interrupted read then goes on where it stopped instead of starting over."
 msgstr ""
-"Przerwane odczytywanie danych kontynuowane jest od miejsca przerwania, a nie"
-" od początku."
+"Przerwane odczytywanie danych kontynuowane jest od miejsca przerwania, a nie "
+"od początku."
 
 #: src/model/editor_theme/roles.rs
 msgid "An outline around matching brackets. Fully transparent draws none."
@@ -1954,8 +1948,8 @@ msgid ""
 "Anyone between this computer and the server can read what is sent, keys "
 "included."
 msgstr ""
-"Każdy pomiędzy tym komputerem a serwerem może czytać to, co jest wysyłane, w"
-" tym klucze."
+"Każdy pomiędzy tym komputerem a serwerem może czytać to, co jest wysyłane, w "
+"tym klucze."
 
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Apex"
@@ -2186,8 +2180,8 @@ msgstr "Aroon"
 #: src/model/pine/bundled/mod.rs
 msgid ""
 "Aroon Up and Aroon Down, each 0 to 100, say how many bars ago the highest "
-"high and the lowest low were. A strong Aroon Up with a weak Aroon Down is an"
-" uptrend."
+"high and the lowest low were. A strong Aroon Up with a weak Aroon Down is an "
+"uptrend."
 msgstr ""
 "Aroon Up i Aroon Down, każdy od 0 do 100, pokazują, ile barów temu były "
 "najwyższy szczyt i najniższy dołek. Silny Aroon Up przy słabym Aroon Down "
@@ -2697,7 +2691,7 @@ msgstr "Kupno / Sprzedaż"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Bid and ask"
-msgstr "Bid and ask"
+msgstr "Bid i ask"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Bid size"
@@ -2713,9 +2707,9 @@ msgstr "Kupno {size} ({worth})"
 
 #: src/model/pine/bundled/mod.rs
 msgid ""
-"Bill Williams' histogram: a 5-period average of the midpoint minus a "
-"34-period one. Green bars are rising and red bars falling; crossing zero is "
-"a momentum shift."
+"Bill Williams' histogram: a 5-period average of the midpoint minus a 34-"
+"period one. Green bars are rising and red bars falling; crossing zero is a "
+"momentum shift."
 msgstr ""
 "Histogram Bill'a Williamsa: średnia 5-okresowa środka słupka minus średnia "
 "34-okresowa. Zielone słupki rosną, czerwone maleją; przecięcie zera oznacza "
@@ -2727,8 +2721,8 @@ msgstr "Binance i Bybit ogłaszają je, gdy się wydarzają."
 
 #: src/ui/market_flow/flow.rs
 msgid ""
-"Binance and Bybit spot and perpetual {asset}USDT, and Bitvavo {asset}-EUR. A"
-" market they do not list stays empty."
+"Binance and Bybit spot and perpetual {asset}USDT, and Bitvavo {asset}-EUR. A "
+"market they do not list stays empty."
 msgstr ""
 "{asset}USDT jako spot i wieczysty na Binance i Bybit oraz {asset}-EUR na "
 "Bitvavo. Rynek, którego nie notują, pozostaje pusty."
@@ -2971,15 +2965,14 @@ msgstr "Tworzenie historii..."
 
 #: src/ui/chart/settings/style.rs
 msgid ""
-"Builds its own bars from the market's. Scripts and indicators run over those"
-" bars."
+"Builds its own bars from the market's. Scripts and indicators run over those "
+"bars."
 msgstr ""
 "Tworzy własne świece na podstawie świec rynkowych. Skrypty i wskaźniki "
 "działają na tych świecach."
 
 #: src/platform.rs
-msgid ""
-"Built in: JetBrains Mono. Or any monospaced font installed on this Mac."
+msgid "Built in: JetBrains Mono. Or any monospaced font installed on this Mac."
 msgstr ""
 "Wbudowany: JetBrains Mono. Lub dowolny monospace font zainstalowany na tym "
 "Macu."
@@ -3010,8 +3003,8 @@ msgstr "Wbudowane szablony nie mogą być zmieniane. Skopiuj je najpierw."
 
 #: src/ui/settings/pine_studio/mod.rs
 msgid ""
-"Built-in themes can't be changed. Duplicate & Customize makes a copy that is"
-" yours to edit."
+"Built-in themes can't be changed. Duplicate & Customize makes a copy that is "
+"yours to edit."
 msgstr ""
 "Wbudowane motywy nie mogą zostać zmienione. Duplikuj i personalizuj tworzy "
 "kopię, którą możesz edytować."
@@ -3026,11 +3019,12 @@ msgstr "Byczy"
 
 #: src/ui/chart/settings/indicators.rs
 msgid ""
-"Bullish and bearish markers from {period}-period ATR × {multiplier}. Signals"
-" appear after the candle closes and can whipsaw in sideways markets."
+"Bullish and bearish markers from {period}-period ATR × {multiplier}. Signals "
+"appear after the candle closes and can whipsaw in sideways markets."
 msgstr ""
-"Bullish and bearish markers from {period}-period ATR × {multiplier}. Signals"
-" appear after the candle closes and can whipsaw in sideways markets."
+"Znaczniki wzrostów i spadków wyliczone z ATR z {period} okresów × "
+"{multiplier}. Sygnały pojawiają się po zamknięciu świecy i na rynku w "
+"trendzie bocznym mogą często się odwracać."
 
 #: src/ui/chart/card/values_tooltip.rs
 msgid "Bullish flip"
@@ -3110,7 +3104,8 @@ msgstr "CMC Altcoin Season Index, {value} na 100, {classification}."
 
 #: src/ui/chart/cmc_gauge.rs
 msgid "CMC Crypto Fear and Greed Index, {value} out of 100, {classification}."
-msgstr "CMC Crypto Fear and Greed Index, {value} na 100, {classification}."
+msgstr ""
+"Indeks strachu i chciwości CMC Crypto, {value} na 100, {classification}."
 
 #: src/ui/chart/object_tree/mod.rs
 msgid "COMPARED SYMBOLS"
@@ -3177,8 +3172,7 @@ msgid "Can change DegenView"
 msgstr "Może zmieniać DegenView"
 
 #: src/ui/settings/graphics.rs
-msgid ""
-"Can look smoother when the GPU is busy, but the mouse may feel heavier."
+msgid "Can look smoother when the GPU is busy, but the mouse may feel heavier."
 msgstr ""
 "Może wyglądać płynniej, gdy GPU jest zajęty, ale mysz może wydawać się "
 "cięższa."
@@ -3295,8 +3289,7 @@ msgstr "Anuluj symulowane zlecenie sprzedaży Stop na {price}"
 #: src/pine_studio/profiler/ui.rs
 msgid "Cancel profiling; what was measured so far is kept"
 msgstr ""
-"Anuluj profilowanie; to, co zostało zmierzone do tej pory, zostanie "
-"zachowane"
+"Anuluj profilowanie; to, co zostało zmierzone do tej pory, zostanie zachowane"
 
 #: src/trading/broker/backend.rs
 msgid "Cancel requested"
@@ -3522,8 +3515,8 @@ msgid ""
 "Change syntax colors, editor backgrounds, selection colors and the other "
 "colors the editor paints."
 msgstr ""
-"Zmień kolory składni, tła edytora, kolory wyboru i inne kolory, które maluje"
-" edytor"
+"Zmień kolory składni, tła edytora, kolory wyboru i inne kolory, które maluje "
+"edytor"
 
 #: src/model/mcp/operation.rs
 msgid "Change the chart type"
@@ -3551,8 +3544,7 @@ msgstr "Zmieniono na dwóch Macach"
 
 #: src/ui/settings/sync.rs
 msgid "Changed on two Macs at once. Both versions were kept."
-msgstr ""
-"Zmieniono na dwóch Macach jednocześnie. Obie wersje zostały zachowane."
+msgstr "Zmieniono na dwóch Macach jednocześnie. Obie wersje zostały zachowane."
 
 #: src/ui/settings/sync.rs
 msgid ""
@@ -3564,9 +3556,9 @@ msgstr ""
 
 #: src/ui/settings/sync.rs
 msgid ""
-"Changed on two Macs at once. The other version is kept as a paused copy with"
-" “conflict from” in its name. Use the … menu ▸ Delete Account on the copy "
-"you don't need."
+"Changed on two Macs at once. The other version is kept as a paused copy with "
+"“conflict from” in its name. Use the … menu ▸ Delete Account on the copy you "
+"don't need."
 msgstr ""
 "Zmieniono jednocześnie na dwóch Macach. Druga wersja jest zachowana jako "
 "wstrzymana kopia z „konflikt z” w nazwie. Użyj menu ... ▸ Usuń konto na "
@@ -3695,7 +3687,8 @@ msgstr "Wartości wykresu"
 
 #: src/ui/settings/window.rs
 msgid "Chart your own data. Each series is a symbol like CUSTOM:NAME."
-msgstr "Chart your own data. Each series is a symbol like CUSTOM:NAME."
+msgstr ""
+"Rysuj wykresy własnych danych. Każda seria to symbol w rodzaju CUSTOM:NAME."
 
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Chart {count} choice"
@@ -3829,13 +3822,13 @@ msgstr "Wybierz folder z danymi TradingView"
 
 #: src/service/tradingview/mod.rs
 msgid ""
-"Choose TradingView’s data folder: usually "
-"snap/tradingview/current/.config/TradingView or .config/TradingView in your "
-"home folder. Press Ctrl+H to see hidden folders."
+"Choose TradingView’s data folder: usually snap/tradingview/current/.config/"
+"TradingView or .config/TradingView in your home folder. Press Ctrl+H to see "
+"hidden folders."
 msgstr ""
-"Wybierz folder z danymi TradingView: zazwyczaj "
-"snap/tradingview/current/.config/TradingView lub .config/TradingView w "
-"folderze domowym. Naciśnij Ctrl+H, aby wyświetlić ukryte foldery."
+"Wybierz folder z danymi TradingView: zazwyczaj snap/tradingview/"
+"current/.config/TradingView lub .config/TradingView w folderze domowym. "
+"Naciśnij Ctrl+H, aby wyświetlić ukryte foldery."
 
 #: src/ui/setup/mod.rs src/ui/tradingview/welcome/mod.rs
 msgid "Choose What to Import"
@@ -4418,8 +4411,7 @@ msgstr ""
 
 #: src/ui/chart/settings/style.rs
 msgid ""
-"Colour by the value against the previous bar's instead of the open and "
-"close."
+"Colour by the value against the previous bar's instead of the open and close."
 msgstr ""
 "Koloruj według wartości względem poprzedniej świecy zamiast otwarcia i "
 "zamknięcia."
@@ -4484,8 +4476,8 @@ msgstr "Nazwa spółki"
 msgid ""
 "Company filings come from the SEC, which asks for your email address first."
 msgstr ""
-"Raporty finansowe firm pochodzą z SEC, która prosi o podanie adresu e-mail w"
-" pierwszej kolejności."
+"Raporty finansowe firm pochodzą z SEC, która prosi o podanie adresu e-mail w "
+"pierwszej kolejności."
 
 #: src/ui/setup/words.rs
 msgid "Company filings in the Financials window"
@@ -4531,13 +4523,13 @@ msgstr "Porównywane symbole"
 
 #: src/model/pine/bundled/mod.rs
 msgid ""
-"Compares the close with the high-low range of the last N bars, smoothed into"
-" %K and %D. Above the upper level is overbought and below the lower level is"
-" oversold."
+"Compares the close with the high-low range of the last N bars, smoothed into "
+"%K and %D. Above the upper level is overbought and below the lower level is "
+"oversold."
 msgstr ""
-"Porównuje cenę zamknięcia z zakresem high-low ostatnich N świec, wygładzonym"
-" do %K i %D. Powyżej górnego poziomu rynek jest wykupiony, a poniżej "
-"dolnego przesprzedany."
+"Porównuje cenę zamknięcia z zakresem high-low ostatnich N świec, wygładzonym "
+"do %K i %D. Powyżej górnego poziomu rynek jest wykupiony, a poniżej dolnego "
+"przesprzedany."
 
 #: src/pine_studio/preview/state.rs
 msgid "Compile failed"
@@ -4629,8 +4621,8 @@ msgstr ""
 
 #: src/ui/settings/window.rs
 msgid ""
-"Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with"
-" their history kept on this computer."
+"Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with "
+"their history kept on this computer."
 msgstr ""
 "Połącz bezpłatny plan Tiingo, aby wyświetlać wykresy par walutowych, metali "
 "i kontraktów CFD na indeksy, z ich historią przechowywaną na tym komputerze."
@@ -4640,8 +4632,8 @@ msgid ""
 "Connect a broker to trade for real from your charts. Paper trading is "
 "separate."
 msgstr ""
-"Podłącz brokera, aby handlować na żywo z poziomu wykresów. Handel symulowany"
-" jest osobną funkcją."
+"Podłącz brokera, aby handlować na żywo z poziomu wykresów. Handel symulowany "
+"jest osobną funkcją."
 
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Connect it in Settings to trade here."
@@ -4667,8 +4659,8 @@ msgid ""
 "start: {error}"
 msgstr ""
 "Połączono, ale nie udało się zapisać klucza, więc zostanie zapomniany po "
-"zamknięciu. Klucz zapisany wcześniej może nadal być przechowywany i ponownie"
-" połączyć się przy następnym uruchomieniu: {error}"
+"zamknięciu. Klucz zapisany wcześniej może nadal być przechowywany i ponownie "
+"połączyć się przy następnym uruchomieniu: {error}"
 
 #: src/ui/settings/brokers.rs
 msgid "Connected. Nothing is saved: connect again after restarting DegenView."
@@ -4696,8 +4688,7 @@ msgstr "Łączenie z {name}..."
 msgid "Connecting with the saved key…"
 msgstr "Łączenie z zapisanym kluczem..."
 
-#: src/ui/broker/panel.rs src/ui/settings/brokers.rs
-#: src/ui/trade/venue_pill.rs
+#: src/ui/broker/panel.rs src/ui/settings/brokers.rs src/ui/trade/venue_pill.rs
 msgid "Connecting…"
 msgstr "Łączenie..."
 
@@ -4893,8 +4884,7 @@ msgstr "Kopiuj obraz"
 #: src/ui/settings/mcp/credentials.rs
 msgid "Copy it now. It is not stored and cannot be shown again."
 msgstr ""
-"Skopiuj teraz. Nie jest przechowywane i nie może zostać ponownie "
-"wyświetlone."
+"Skopiuj teraz. Nie jest przechowywane i nie może zostać ponownie wyświetlone."
 
 #: src/model/chart/snapshot/mod.rs src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/content.rs
@@ -4941,8 +4931,7 @@ msgstr "Skopiuj odpowiedź"
 msgid ""
 "Copy the key name and the private key (shown once) into the fields below."
 msgstr ""
-"Skopiuj nazwę klucza i prywatny klucz (wyświetlany tylko raz) do pól "
-"poniżej."
+"Skopiuj nazwę klucza i prywatny klucz (wyświetlany tylko raz) do pól poniżej."
 
 #: src/ui/settings/data_sources/push.rs
 msgid ""
@@ -5098,8 +5087,8 @@ msgstr "Nie można usunąć kluczy: {error}"
 
 #: src/platform.rs
 msgid ""
-"Could not replace the Keychain key, so nothing was changed ({error}). Delete"
-" the “{item}” item in Keychain Access, then restart DegenView."
+"Could not replace the Keychain key, so nothing was changed ({error}). Delete "
+"the “{item}” item in Keychain Access, then restart DegenView."
 msgstr ""
 "Nie można było zastąpić klucza w Keychain, więc nic się nie zmieniło "
 "({error}). Usuń element „{item}” w Keychain Access, a następnie uruchom "
@@ -5110,17 +5099,17 @@ msgid ""
 "Could not replace the key in Windows Credential Manager, so nothing was "
 "changed ({error}). Delete the “{item}” item there, then restart DegenView."
 msgstr ""
-"Nie można było zastąpić klucza w Menedżerze poświadczeń użytkowników Windows, więc nic "
-"się nie zmieniło ({error}). Usuń element „{item}” tam i uruchom ponownie "
-"DegenView."
+"Nie można było zastąpić klucza w Menedżerze poświadczeń użytkowników "
+"Windows, więc nic się nie zmieniło ({error}). Usuń element „{item}” tam i "
+"uruchom ponownie DegenView."
 
 #: src/platform.rs
 msgid ""
 "Could not replace the key in secure storage, so nothing was changed "
 "({error}). Delete the “{item}” item in your keyring, then restart DegenView."
 msgstr ""
-"Nie można zamienić klucza w bezpiecznym magazynie, więc nic się nie zmieniło"
-" ({error}). Usuń pozycję \"{item}\" ze swojego pęku kluczy, a następnie "
+"Nie można zamienić klucza w bezpiecznym magazynie, więc nic się nie zmieniło "
+"({error}). Usuń pozycję \"{item}\" ze swojego pęku kluczy, a następnie "
 "ponownie uruchom DegenView."
 
 #: src/host/sync/mod.rs
@@ -5224,8 +5213,7 @@ msgstr "Nie można użyć tego konta Apple: {error}"
 msgid ""
 "Could not wait for the previous DegenView to exit (wait returned {code})."
 msgstr ""
-"Nie można poczekać na zakończenie poprzedniego DegenView (kod zwrotu "
-"{code})."
+"Nie można poczekać na zakończenie poprzedniego DegenView (kod zwrotu {code})."
 
 #: src/service/system/file_dialog.rs
 msgid "Could not write {path}: {error}"
@@ -5448,8 +5436,8 @@ msgstr "Klucze dostępu"
 #: src/platform.rs
 msgid ""
 "Credentials are stored in your system's secure storage and never leave this "
-"Mac. They are not synced, and no script, alert or other program can use them"
-" to trade."
+"Mac. They are not synced, and no script, alert or other program can use them "
+"to trade."
 msgstr ""
 "Klucze dostępu są przechowywane w bezpiecznym magazynie Twojego systemu i "
 "nigdy nie opuszczają tego Maca. Nie są synchronizowane, a żaden skrypt, "
@@ -5458,12 +5446,12 @@ msgstr ""
 #: src/platform.rs
 msgid ""
 "Credentials are stored in your system's secure storage and never leave this "
-"computer. They are not synced, and no script, alert or other program can use"
-" them to trade."
+"computer. They are not synced, and no script, alert or other program can use "
+"them to trade."
 msgstr ""
 "Dane logowania są przechowywane w bezpiecznym magazynie Twojego systemu i "
-"nigdy nie opuszczają tego komputera. Nie są synchronizowane, a żaden skrypt,"
-" alert lub inny program nie może ich używać do handlu."
+"nigdy nie opuszczają tego komputera. Nie są synchronizowane, a żaden skrypt, "
+"alert lub inny program nie może ich używać do handlu."
 
 #: src/ui/settings/api_keys.rs
 msgid "Credentials removed. Oanda charts need them to load."
@@ -5542,8 +5530,7 @@ msgstr ""
 "narysowane na nich obiekty mogą nieco się różnić."
 
 #: src/trading/paper/backend.rs
-msgid ""
-"Crypto market caps have no tradable price, so paper trading skips them."
+msgid "Crypto market caps have no tradable price, so paper trading skips them."
 msgstr ""
 "Kapitalizacje rynku kryptowalut nie mają ceny, którą można handlować, więc "
 "handel symulowany je pomija."
@@ -6169,8 +6156,8 @@ msgstr "Usuń..."
 #: src/ui/settings/mcp/server.rs
 msgid ""
 "Deleting alerts, charts, drawings or watchlists, saving over a script, and "
-"every paper order wait for your approval in DegenView. On unless you turn it"
-" off. A credential with remote access is asked about every change, whatever "
+"every paper order wait for your approval in DegenView. On unless you turn it "
+"off. A credential with remote access is asked about every change, whatever "
 "this says."
 msgstr ""
 "Usuwanie alertów, wykresów, rysunków lub list obserwowanych, nadpisywanie "
@@ -6229,8 +6216,8 @@ msgstr "Opisz zmianę"
 
 #: src/ui/settings/window.rs
 msgid ""
-"Describe a change and an AI model edits your Pine script, using your own API"
-" key."
+"Describe a change and an AI model edits your Pine script, using your own API "
+"key."
 msgstr ""
 "Opisz zmianę, a model AI edytuje Twój skrypt Pine Script, używając Twojego "
 "własnego klucza API."
@@ -6430,8 +6417,7 @@ msgid "Dividends per share"
 msgstr "Dywidenda na akcję"
 
 #: src/ui/settings/broker_words.rs
-msgid ""
-"Do not tick Transfer. DegenView never moves funds and does not need it."
+msgid "Do not tick Transfer. DegenView never moves funds and does not need it."
 msgstr ""
 "Nie zaznaczaj Transfer. DegenView nigdy nie przenosi środków i nie "
 "potrzebuje tego uprawnienia."
@@ -6544,8 +6530,8 @@ msgid ""
 "Your charts, watchlists, portfolios, alerts and scripts are not affected."
 msgstr ""
 "Pobrane logo i zapisane zapytania są usuwane i ponownie pobierane w razie "
-"potrzeby. Twoje wykresy, listy obserwowanych, portfele, alerty i skrypty nie"
-" są dotknięte."
+"potrzeby. Twoje wykresy, listy obserwowanych, portfele, alerty i skrypty nie "
+"są dotknięte."
 
 #: src/service/update/install/mod.rs
 msgid "Downloading the new version…"
@@ -6681,8 +6667,7 @@ msgstr ""
 
 #: src/ui/chart/settings/style.rs
 msgid ""
-"Draws one value of each bar. Scripts and indicators still read the real "
-"OHLC."
+"Draws one value of each bar. Scripts and indicators still read the real OHLC."
 msgstr ""
 "Rysuje jedną wartość dla każdej świecy. Skrypty i wskaźniki nadal odczytują "
 "rzeczywiste OHLC."
@@ -6694,8 +6679,8 @@ msgid ""
 "turtle system."
 msgstr ""
 "Rysuje najwyższy szczyt i najniższe dno w oknie wraz ze środkową linią. "
-"Zamknięcie poza pasmem jest przełomem, który jest regułą wejścia klasycznego"
-" systemu żółwi."
+"Zamknięcie poza pasmem jest przełomem, który jest regułą wejścia klasycznego "
+"systemu żółwi."
 
 #: src/ui/chart/settings/style.rs
 msgid "Draws the market's own open, high, low and close."
@@ -6812,8 +6797,8 @@ msgid ""
 "Each alert chooses which of these it posts to. Turning one off pauses it "
 "everywhere."
 msgstr ""
-"Każdy alert wybiera, do którego z nich wysyła wiadomości. Wyłączenie jednego"
-" zatrzymuje go wszędzie."
+"Każdy alert wybiera, do którego z nich wysyła wiadomości. Wyłączenie jednego "
+"zatrzymuje go wszędzie."
 
 #: src/ui/webhook/settings.rs
 msgid ""
@@ -6821,8 +6806,8 @@ msgid ""
 "retries, so a slow or failing server can never send the same message twice."
 msgstr ""
 "Każdy alert wywołuje jedną próbę dla każdego webhooka, z limitem 3 sekund i "
-"bez ponownych prób, więc wolny lub awaryjny serwer nigdy nie wyśle tej samej"
-" wiadomości dwa razy."
+"bez ponownych prób, więc wolny lub awaryjny serwer nigdy nie wyśle tej samej "
+"wiadomości dwa razy."
 
 #: src/ui/portfolio/empty.rs
 msgid "Each asset's result is charted against the rest."
@@ -6851,8 +6836,8 @@ msgstr "Każdy poziom jest rysowany po obu stronach mediany."
 
 #: src/ui/settings/tiingo.rs
 msgid ""
-"Each pair's half-hour candles are downloaded once and kept in {path}. Charts"
-" from 30 minutes to a month are built from them, and the socket keeps them "
+"Each pair's half-hour candles are downloaded once and kept in {path}. Charts "
+"from 30 minutes to a month are built from them, and the socket keeps them "
 "current. The free plan allows 50 requests an hour."
 msgstr ""
 "Każda para ma swoje półgodzinne świece, które są pobierane raz i "
@@ -6888,8 +6873,8 @@ msgstr ""
 
 #: src/platform.rs
 msgid ""
-"Each script's conversation with the assistant is kept on this computer so it"
-" is there after a restart. It is never synced."
+"Each script's conversation with the assistant is kept on this computer so it "
+"is there after a restart. It is never synced."
 msgstr ""
 "Każda rozmowa skryptu z asystentem jest przechowywana na tym komputerze, "
 "więc pozostaje tam po restarcie. Nigdy nie jest synchronizowana."
@@ -6920,8 +6905,7 @@ msgid ""
 msgstr ""
 "Daty wyników finansowych i raporty SEC pochodzą z publicznego systemu EDGAR "
 "amerykańskiej Komisji Papierów Wartościowych i Giełd. Nie jest wymagane "
-"konto ani klucz, a SEC nie sprawdza adresu, więc można użyć także "
-"fikcyjnego."
+"konto ani klucz, a SEC nie sprawdza adresu, więc można użyć także fikcyjnego."
 
 #: src/ui/setup/words.rs
 msgid "Earnings dates and filings"
@@ -7354,8 +7338,7 @@ msgid "Ephemeral"
 msgstr "Efemeryczny"
 
 #: src/pine_studio/drawer/figures.rs src/trading/broker/backend.rs
-#: src/trading/paper/stats.rs src/ui/pine/report.rs
-#: src/ui/trade/stats_strip.rs
+#: src/trading/paper/stats.rs src/ui/pine/report.rs src/ui/trade/stats_strip.rs
 msgid "Equity"
 msgstr "Aktywa"
 
@@ -7430,8 +7413,8 @@ msgid ""
 "Every color and the typography of “{name}” go back to the theme it started "
 "from. Reset Changes will bring them back until you press Done."
 msgstr ""
-"Każdy kolor i typografia w \"{name}\" wracają do motywu, od którego zaczęły."
-" Resetuj zmiany, aby je przywrócić, dopóki nie naciśniesz Gotowe."
+"Każdy kolor i typografia w \"{name}\" wracają do motywu, od którego zaczęły. "
+"Resetuj zmiany, aby je przywrócić, dopóki nie naciśniesz Gotowe."
 
 #: src/pine_studio/debug/mod.rs
 msgid "Every nth hit"
@@ -8157,8 +8140,8 @@ msgid ""
 msgstr ""
 "Wyzwalany tylko wtedy, gdy ten wykres wyświetla ten symbol i interwał oraz "
 "jego żywy strumień danych jest włączony. Usuwając wskaźnik z wykresu, alert "
-"zostaje zatrzymany, dopóki nie dodasz ponownie jego skryptu i nie aktywujesz"
-" go."
+"zostaje zatrzymany, dopóki nie dodasz ponownie jego skryptu i nie aktywujesz "
+"go."
 
 #: src/ui/settings/data_sources/detail.rs
 msgid "First"
@@ -8195,8 +8178,8 @@ msgstr "Pierwszy raz zgłoszony jako {value}"
 
 #: src/model/pine/bundled/mod.rs
 msgid ""
-"Fits a straight line through the last N closes and draws bands a multiple of"
-" the standard deviation above and below it. The slope is the trend and the "
+"Fits a straight line through the last N closes and draws bands a multiple of "
+"the standard deviation above and below it. The slope is the trend and the "
 "bands show how stretched price is from it."
 msgstr ""
 "Dopasowuje linię prostą do ostatnich N zamknięć i rysuje pasma na "
@@ -8620,8 +8603,8 @@ msgstr "Nadaj motywowi nazwę."
 #: src/ui/chart/settings/templates/mod.rs
 msgid ""
 "Gives every chart in this workspace this chart's colors and canvas. Each "
-"keeps its own chart type, symbol, timeframe, indicators, scripts, alerts and"
-" drawings."
+"keeps its own chart type, symbol, timeframe, indicators, scripts, alerts and "
+"drawings."
 msgstr ""
 "Nadaje każdemu wykresowi w tym obszarze roboczym kolory i płótno tego "
 "wykresu. Każdy zachowuje własny typ wykresu, symbol, interwał, wskaźniki, "
@@ -8659,8 +8642,8 @@ msgid ""
 "Goes to the Logs tab. {example} shows its value; {open} and {close} are "
 "braces."
 msgstr ""
-"Wyświetla się w zakładce \"Logi\". {example} pokazuje jego wartość; {open} i"
-" {close} to nawiasy klamrowe."
+"Wyświetla się w zakładce \"Logi\". {example} pokazuje jego wartość; {open} i "
+"{close} to nawiasy klamrowe."
 
 #: src/model/chart/canvas/mod.rs
 msgid "Gradient"
@@ -8806,14 +8789,12 @@ msgstr "Nagłówki, {count} ustawione"
 msgid "Healthy"
 msgstr "Zdrowy"
 
-#: src/ui/drawing/properties/content.rs
-#: src/ui/snapshot_studio/window/footer.rs
+#: src/ui/drawing/properties/content.rs src/ui/snapshot_studio/window/footer.rs
 #: src/ui/snapshot_studio/window/tests.rs
 msgid "Height"
 msgstr "Wysokość"
 
-#: src/model/chart/kind.rs src/ui/chart/card/crosshair.rs
-#: src/ui/pine/report.rs
+#: src/model/chart/kind.rs src/ui/chart/card/crosshair.rs src/ui/pine/report.rs
 msgid "Heikin Ashi"
 msgstr "Heikin Ashi"
 
@@ -9166,8 +9147,8 @@ msgstr "Godzinowe świece rozmywają otwarcie."
 
 #: src/model/session_stats/mod.rs
 msgid ""
-"Hourly bars: a day's open is its first bar's open, which may be a pre-market"
-" price."
+"Hourly bars: a day's open is its first bar's open, which may be a pre-market "
+"price."
 msgstr ""
 "Godzinowe świece: otwarcie dnia jest otwarciem pierwszej świecy, które może "
 "być ceną przedrynkową."
@@ -9377,8 +9358,7 @@ msgid "Images"
 msgstr "Obrazy"
 
 #: src/ui/settings/snapshots.rs
-msgid ""
-"Images are drawn again at the scale, not enlarged, so text stays sharp."
+msgid "Images are drawn again at the scale, not enlarged, so text stays sharp."
 msgstr ""
 "Obrazy są rysowane ponownie w skali, nie powiększone, dzięki czemu tekst "
 "pozostaje ostry."
@@ -9398,8 +9378,8 @@ msgid ""
 "Images go to the host you enter, which you run or trust. Whoever has a link "
 "can open the image, and the host decides how long it keeps it."
 msgstr ""
-"Obrazy są przesyłane do hosta, który podajesz, którym zarządzasz lub któremu"
-" ufasz. Każdy z linkiem może otworzyć obraz, a host decyduje, jak długo go "
+"Obrazy są przesyłane do hosta, który podajesz, którym zarządzasz lub któremu "
+"ufasz. Każdy z linkiem może otworzyć obraz, a host decyduje, jak długo go "
 "przechowuje."
 
 #: src/service/snapshot/providers/imgbb.rs
@@ -9516,20 +9496,20 @@ msgstr ""
 
 #: src/ui/settings/pine_studio/mod.rs
 msgid ""
-"Imported “{name}”. {count} value in the file was not usable and was skipped,"
-" such as: {value}"
+"Imported “{name}”. {count} value in the file was not usable and was skipped, "
+"such as: {value}"
 msgid_plural ""
 "Imported “{name}”. {count} values in the file were not usable and were "
 "skipped, such as: {value}"
 msgstr[0] ""
-"Importowano „{name}”. Wartość w pliku nie była użyteczna i została "
+"Importowano „{name}”. {count} wartość w pliku nie była użyteczna i została "
 "pominięta, na przykład: {value}"
 msgstr[1] ""
 "Importowano „{name}”. {count} wartości w pliku nie były użyteczne i zostały "
 "pominięte, na przykład: {value}"
 msgstr[2] ""
-"Importowano „{name}”. {count} wartości w pliku nie były użyteczne i zostały "
-"pominięte, na przykład: {value}"
+"Importowano „{name}”. {count} wartości w pliku nie było użytecznych i "
+"zostało pominiętych, na przykład: {value}"
 
 #: src/ui/tradingview/result.rs
 msgid "Importing…"
@@ -9542,8 +9522,7 @@ msgstr "Importuj..."
 #: src/ui/settings/api_keys.rs
 msgid ""
 "In Account Management, open Personal Access Tokens and generate a token."
-msgstr ""
-"W zarządzaniu kontem, otwórz Personal Access Tokens i wygeneruj token."
+msgstr "W zarządzaniu kontem, otwórz Personal Access Tokens i wygeneruj token."
 
 #: src/ui/tradingview/done.rs
 msgid "In Pine Studio"
@@ -9657,8 +9636,8 @@ msgstr "Wartości wskaźników"
 
 #: src/model/chart/object_tree/mod.rs src/ui/chart/indicator_host.rs
 #: src/ui/chart/settings/indicators.rs src/ui/chart/settings/mod.rs
-#: src/ui/indicator_picker/sections.rs
-#: src/ui/snapshot_studio/window/toolbar.rs src/ui/workspace/toolbar.rs
+#: src/ui/indicator_picker/sections.rs src/ui/snapshot_studio/window/toolbar.rs
+#: src/ui/workspace/toolbar.rs
 msgid "Indicators"
 msgstr "Wskaźniki"
 
@@ -9825,8 +9804,8 @@ msgstr "Iteracje"
 
 #: src/ui/settings/broker_words.rs
 msgid ""
-"Its answers are fixed examples. The balances, orders and fills do not change"
-" when you place, edit or cancel an order, and it has no live prices."
+"Its answers are fixed examples. The balances, orders and fills do not change "
+"when you place, edit or cancel an order, and it has no live prices."
 msgstr ""
 "Jego odpowiedzi to ustalone przykłady. Salda, zlecenia i wypełnienia nie "
 "zmieniają się, gdy umieszczasz, edytujesz lub anulujesz zlecenie, a nie ma "
@@ -9859,8 +9838,8 @@ msgstr "Własna skala"
 
 #: src/model/alert/pine.rs
 msgid ""
-"Its script is on the chart more than once. Remove the extra copies to re-arm"
-" it."
+"Its script is on the chart more than once. Remove the extra copies to re-arm "
+"it."
 msgstr ""
 "Jego skrypt jest na wykresie więcej niż raz. Usuń dodatkowe kopie, aby "
 "ponownie go uzbroić."
@@ -9887,16 +9866,17 @@ msgid ""
 "Its symbols, everything received and its token are removed. Charts, scripts "
 "and alerts that use them stop getting data."
 msgstr ""
-"Jego symbole, wszystko otrzymane i jego token są usuwane. Wykresy, skrypty i"
-" alerty, które je wykorzystują, przestają otrzymywać dane."
+"Jego symbole, wszystko otrzymane i jego token są usuwane. Wykresy, skrypty i "
+"alerty, które je wykorzystują, przestają otrzymywać dane."
 
 #: src/ui/settings/data_sources/mod.rs
 msgid ""
 "Its symbols, everything received and the stored key are removed. Charts, "
 "scripts and alerts that use them stop getting data."
 msgstr ""
-"Its symbols, everything received and the stored key are removed. Charts, "
-"scripts and alerts that use them stop getting data."
+"Jego symbole, wszystko, co zostało odebrane, oraz zapisany klucz zostaną "
+"usunięte. Wykresy, skrypty i alerty, które z nich korzystają, przestaną "
+"otrzymywać dane."
 
 #: src/host/mcp/confirmation.rs
 msgid "Its trigger history is kept."
@@ -9910,8 +9890,7 @@ msgstr "Jen japoński"
 msgid "Journal"
 msgstr "Dziennik"
 
-#: src/model/chart/kind.rs src/ui/chart/card/crosshair.rs
-#: src/ui/pine/report.rs
+#: src/model/chart/kind.rs src/ui/chart/card/crosshair.rs src/ui/pine/report.rs
 msgid "Kagi"
 msgstr "Kagi"
 
@@ -9972,8 +9951,7 @@ msgstr "Zachowaj kształt"
 
 #: src/ui/chart/settings/style.rs
 msgid "Keep the bars one pixel wide at every zoom."
-msgstr ""
-"Utrzymuj świece o szerokości jednego piksela przy każdym powiększeniu."
+msgstr "Utrzymuj świece o szerokości jednego piksela przy każdym powiększeniu."
 
 #: src/ui/window/tab_link_menu/mod.rs
 msgid "Keep the same chart interval across linked tabs."
@@ -10017,13 +9995,13 @@ msgstr "..."
 
 #: src/ui/settings/sync.rs
 msgid ""
-"Keeps your watchlists, layouts, drawings, templates, scripts, portfolios and"
-" paper-trading accounts the same on every Mac signed in to your Apple "
+"Keeps your watchlists, layouts, drawings, templates, scripts, portfolios and "
+"paper-trading accounts the same on every Mac signed in to your Apple "
 "Account. Everything also stays on this Mac."
 msgstr ""
 "Utrzymuje Twoje listy obserwowanych, układy, rysunki, szablony, skrypty, "
-"portfele i konta handlu symulowanego takie same na każdym Mac zalogowanym do"
-" Twojego konta Apple. Wszystko pozostaje również na tym Macu."
+"portfele i konta handlu symulowanego takie same na każdym Mac zalogowanym do "
+"Twojego konta Apple. Wszystko pozostaje również na tym Macu."
 
 #: src/model/pine/bundled/mod.rs
 msgid "Keltner Channels"
@@ -10048,8 +10026,7 @@ msgstr ""
 #: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Kept in the system's password storage and sent only to {server}."
-msgstr ""
-"Przechowywane w systemowym składzie haseł i wysyłane tylko do {server}"
+msgstr "Przechowywane w systemowym składzie haseł i wysyłane tylko do {server}"
 
 #: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/data_sources/sheet/request.rs
@@ -10409,8 +10386,8 @@ msgid ""
 "Let AI assistants and automation on this computer inspect DegenView, with "
 "permissions you control."
 msgstr ""
-"Pozwól asystentom AI i automatyzacji na tym komputerze przeglądać DegenView,"
-" z uprawnieniami, które kontrolujesz."
+"Pozwól asystentom AI i automatyzacji na tym komputerze przeglądać DegenView, "
+"z uprawnieniami, które kontrolujesz."
 
 #: src/platform.rs
 msgid ""
@@ -10422,8 +10399,8 @@ msgstr ""
 
 #: src/platform.rs
 msgid ""
-"Lets AI assistants and automation on this computer inspect DegenView, within"
-" the permissions below. Off until you turn it on."
+"Lets AI assistants and automation on this computer inspect DegenView, within "
+"the permissions below. Off until you turn it on."
 msgstr ""
 "Pozwól asystentom AI i automatyzacji na tym komputerze przeglądać DegenView "
 "w ramach poniższych uprawnień. Wyłączone, dopóki nie włączysz."
@@ -10487,8 +10464,8 @@ msgid ""
 "confirm is a divergence. It needs volume."
 msgstr ""
 "Podobnie jak RSI, ale zbudowany z ceny średniej pomnożonej przez wolumen. "
-"Powyżej 80 jest wykupiony, poniżej 20 przesprzedany; nowe ekstremum "
-"cenowe, które MFI nie potwierdza, jest dywergencją. Wymaga wolumenu."
+"Powyżej 80 jest wykupiony, poniżej 20 przesprzedany; nowe ekstremum cenowe, "
+"które MFI nie potwierdza, jest dywergencją. Wymaga wolumenu."
 
 #: src/model/broker/ticket.rs
 msgid "Limit"
@@ -10622,8 +10599,7 @@ msgstr "Wiersz {line}: Brakująca lub nieobsługiwana waluta opłat"
 #: src/model/portfolio/csv.rs
 msgid "Line {line}: invalid date, token, type, price, amount, or total value."
 msgstr ""
-"Wiersz {line}: Nieprawidłowa data, token, typ, cena, kwota lub łączna "
-"wartość"
+"Wiersz {line}: Nieprawidłowa data, token, typ, cena, kwota lub łączna wartość"
 
 #: src/model/portfolio/csv.rs
 msgid ""
@@ -10642,13 +10618,17 @@ msgstr "Wiersz {line}: więcej niż jeden portfel o nazwie \"{name}\"."
 #: src/model/portfolio/csv.rs
 msgid ""
 "Line {line}: no external_id; repeat imports cannot be deduplicated reliably."
-msgstr "Wiersz {line}: brak external_id; powtarzających się importów nie można wiarygodnie odróżnić (usuwanie duplikatów jest zawodne)."
+msgstr ""
+"Wiersz {line}: brak external_id; powtarzających się importów nie można "
+"wiarygodnie odróżnić (usuwanie duplikatów jest zawodne)."
 
 #: src/model/portfolio/csv.rs
 msgid ""
 "Line {line}: supply the historical {currency} → USD rate or skip this "
 "transaction."
-msgstr "Wiersz {line}: podaj historyczny kurs {currency} → USD lub pomiń tę transakcję."
+msgstr ""
+"Wiersz {line}: podaj historyczny kurs {currency} → USD lub pomiń tę "
+"transakcję."
 
 #: src/model/portfolio/csv.rs
 msgid "Line {line}: the fee is not a number of zero or more."
@@ -10772,8 +10752,8 @@ msgid ""
 "Live quotes and candles for US stocks and ETFs from an official feed, with "
 "years of intraday history"
 msgstr ""
-"Bieżące kursy i świece dla amerykańskich akcji i ETF-ów z oficjalnego źródła"
-" danych, z wieloletnią historią intraday"
+"Bieżące kursy i świece dla amerykańskich akcji i ETF-ów z oficjalnego źródła "
+"danych, z wieloletnią historią intraday"
 
 #: src/ui/broker/panel.rs
 msgid "Live trading"
@@ -11034,17 +11014,17 @@ msgstr "Pobieranie informacji o rynkach i cenach…"
 
 #: src/ui/settings/network/dns.rs
 msgid ""
-"Looks up host names through an encrypted DNS server instead of your "
-"system's."
+"Looks up host names through an encrypted DNS server instead of your system's."
 msgstr ""
-"Wyszukuje nazwy hostów przez zaszyfrowany serwer DNS zamiast Twojego "
-"systemu."
+"Wyszukuje nazwy hostów przez zaszyfrowany serwer DNS zamiast Twojego systemu."
 
 #: src/ui/settings/network/dns.rs
 msgid ""
 "Looks up host names through an encrypted DNS server. While a proxy is in "
 "use, the proxy looks them up instead."
-msgstr "Wyszukuje nazwy hostów przez zaszyfrowany serwer DNS. Gdy używany jest proxy, to proxy rozwiązuje te nazwy."
+msgstr ""
+"Wyszukuje nazwy hostów przez zaszyfrowany serwer DNS. Gdy używany jest "
+"proxy, to proxy rozwiązuje te nazwy."
 
 #: src/ui/settings/storage.rs
 msgid "Lookups"
@@ -11248,7 +11228,9 @@ msgstr "Rynek otwarty"
 
 #: src/ui/settings/brokers.rs
 msgid "Market orders, changing an order and Cancel all always ask."
-msgstr "Zlecenia rynkowe, zmiana zlecenia i Anuluj wszystkie zawsze pytają o potwierdzenie."
+msgstr ""
+"Zlecenia rynkowe, zmiana zlecenia i Anuluj wszystkie zawsze pytają o "
+"potwierdzenie."
 
 #: src/ui/setup/words.rs
 msgid "Market sentiment charts"
@@ -11268,8 +11250,8 @@ msgstr "Wartość rynkowa niedostępna · {error}"
 
 #: src/ui/chart/settings/compare.rs
 msgid ""
-"Markets on the chart's scale are drawn from where the chart starts, so their"
-" prices only line up as a change. Read them on a relative axis:"
+"Markets on the chart's scale are drawn from where the chart starts, so their "
+"prices only line up as a change. Read them on a relative axis:"
 msgstr ""
 "Rynki na skali wykresu są rysowane od miejsca, w którym zaczyna się wykres, "
 "więc ich ceny pokrywają się tylko jako zmiana. Czytaj je na osi względnej:"
@@ -11420,8 +11402,8 @@ msgid ""
 "scripts, alerts, portfolios and paper accounts are always merged."
 msgstr ""
 "Łączenie zachowuje wszystko z obu stron. Użycie danych iCloud zastępuje "
-"listy obserwowanych, układy i szablony na tym Macu po zapisaniu kopii, którą"
-" można przywrócić; skrypty, alerty, portfele i konta symulacyjne są zawsze "
+"listy obserwowanych, układy i szablony na tym Macu po zapisaniu kopii, którą "
+"można przywrócić; skrypty, alerty, portfele i konta symulacyjne są zawsze "
 "łączone."
 
 #: src/ui/webhook/picker.rs
@@ -11436,8 +11418,8 @@ msgstr "Wiadomość ustawiona przez skrypt"
 msgid ""
 "Messages the script writes in realtime are not kept while logging is off."
 msgstr ""
-"Wiadomości wysyłane przez skrypt w czasie rzeczywistym nie są przechowywane,"
-" gdy rejestrowanie jest wyłączone."
+"Wiadomości wysyłane przez skrypt w czasie rzeczywistym nie są przechowywane, "
+"gdy rejestrowanie jest wyłączone."
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Messages to send once connected, one a line"
@@ -11762,9 +11744,8 @@ msgstr "Moje narzędzie: {tool}"
 
 #: src/ui/chart/object_tree/mod.rs src/ui/drawing/properties/content.rs
 #: src/ui/portfolio/sheets.rs src/ui/settings/data_sources/push.rs
-#: src/ui/settings/data_sources/sheet/mod.rs
-#: src/ui/settings/pine_studio/mod.rs src/ui/watchlist/sidebar/modals.rs
-#: src/ui/webhook/editor.rs
+#: src/ui/settings/data_sources/sheet/mod.rs src/ui/settings/pine_studio/mod.rs
+#: src/ui/watchlist/sidebar/modals.rs src/ui/webhook/editor.rs
 msgid "Name"
 msgstr "Nazwa"
 
@@ -11920,12 +11901,12 @@ msgstr "Nigdy"
 msgid ""
 "Never synced: market data caches, portfolio value history (rebuilt on each "
 "Mac), webhook endpoints and their secrets, API keys, MCP access, and which "
-"windows and tabs are open. Alerts you sync arrive switched off on your other"
-" Macs, so each one notifies from one Mac only."
+"windows and tabs are open. Alerts you sync arrive switched off on your other "
+"Macs, so each one notifies from one Mac only."
 msgstr ""
 "Nigdy nie synchronizowano: pamięci podręcznej (cache) danych rynkowych, "
-"historii wartości portfela (odbudowywanej na każdym Macu), punktów końcowych"
-" webhook i ich sekretów, kluczy API, dostępu MCP oraz które okna i zakładki "
+"historii wartości portfela (odbudowywanej na każdym Macu), punktów końcowych "
+"webhook i ich sekretów, kluczy API, dostępu MCP oraz które okna i zakładki "
 "są otwarte. Alerty, które synchronizujesz, przychodzą wyłączone na Twoich "
 "innych Macach, więc każdy z nich powiadamia tylko z jednego Maca."
 
@@ -11980,8 +11961,7 @@ msgstr "Nowe wykresy"
 
 #: src/ui/chart/settings/templates/mod.rs
 msgid "New charts start with this template. Click to stop."
-msgstr ""
-"Nowe wykresy rozpoczynają się od tego szablonu. Kliknij, aby przerwać."
+msgstr "Nowe wykresy rozpoczynają się od tego szablonu. Kliknij, aby przerwać."
 
 #: src/ui/workspace/grid/drop.rs
 msgid "New column"
@@ -12295,8 +12275,8 @@ msgid ""
 "No day in these bars matches every condition. Loosen one, or load more "
 "history."
 msgstr ""
-"Żaden dzień w tych świecach nie spełnia wszystkich warunków. Poluźnij jeden,"
-" lub załaduj więcej historii."
+"Żaden dzień w tych świecach nie spełnia wszystkich warunków. Poluźnij jeden, "
+"lub załaduj więcej historii."
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "No days qualify"
@@ -12494,8 +12474,7 @@ msgstr "Jeszcze nie ma portfeli · Utwórz jeden, aby rozpocząć śledzenie."
 #: src/ui/drawing/properties/content.rs
 msgid ""
 "No preview fetched. Choose Preview on the card's toolbar to ask for one."
-msgstr ""
-"Brak podglądu. Wybierz Podgląd na pasku narzędzi karty, aby go pobrać."
+msgstr "Brak podglądu. Wybierz Podgląd na pasku narzędzi karty, aby go pobrać."
 
 #: src/ui/fundamentals/labels.rs src/ui/portfolio/statistics/win_rate.rs
 msgid "No price"
@@ -12623,8 +12602,7 @@ msgstr ""
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "No weekday is on, so no day qualifies."
 msgstr ""
-"Żaden dzień tygodnia nie jest włączony, więc żaden dzień się nie "
-"kwalifikuje."
+"Żaden dzień tygodnia nie jest włączony, więc żaden dzień się nie kwalifikuje."
 
 #: src/ui/paper/tables.rs
 msgid "No working orders"
@@ -12707,8 +12685,7 @@ msgstr ""
 #: src/model/watchlist/text.rs
 msgid "Not a {exchange} spot symbol (perpetuals and futures aren't supported)"
 msgstr ""
-"Nieprawidłowy symbol spot {exchange} (perpetual i futures nie są "
-"obsługiwane)"
+"Nieprawidłowy symbol spot {exchange} (perpetual i futures nie są obsługiwane)"
 
 #: src/model/watchlist/text.rs
 msgid ""
@@ -12724,7 +12701,7 @@ msgstr "Nie jest dozwolone"
 
 #: src/model/watchlist/text.rs
 msgid "Not an index DegenView charts"
-msgstr "Nie jest to indeks DegenView"
+msgstr "To nie jest indeks, który DegenView potrafi wyświetlić na wykresie"
 
 #: src/pine_studio/ai/host.rs
 msgid "Not applied automatically: {reason}"
@@ -12849,8 +12826,7 @@ msgstr "Nie stosuje się w tej branży"
 
 #: src/ui/webhook/editor.rs
 msgid "Not used yet. Choose where it goes with Use secret."
-msgstr ""
-"Nie używane jeszcze. Wybierz, gdzie ma trafić za pomocą Opcji sekretu."
+msgstr "Nie używane jeszcze. Wybierz, gdzie ma trafić za pomocą Opcji sekretu."
 
 #: src/ui/alert/center.rs
 msgid "Not watching here"
@@ -12900,11 +12876,11 @@ msgstr ""
 
 #: src/pine_studio/ai/panel.rs
 msgid ""
-"Nothing has been changed. Approving switches to Edit and makes these changes"
-" as a proposal you review."
+"Nothing has been changed. Approving switches to Edit and makes these changes "
+"as a proposal you review."
 msgstr ""
-"Nic nie zostało zmienione. Zatwierdzenie przełącza się na Edytuj i wprowadza"
-" te zmiany jako propozycję, którą przeglądasz."
+"Nic nie zostało zmienione. Zatwierdzenie przełącza się na Edytuj i wprowadza "
+"te zmiany jako propozycję, którą przeglądasz."
 
 #: src/ui/settings/data_sources/detail.rs
 msgid "Nothing has been read yet."
@@ -13016,11 +12992,11 @@ msgstr "Nic jeszcze do policzenia"
 
 #: src/ui/paper/panel/mod.rs
 msgid ""
-"Nothing to export yet. Orders, fills and closed trades show up here once you"
-" trade."
+"Nothing to export yet. Orders, fills and closed trades show up here once you "
+"trade."
 msgstr ""
-"Brak danych do wyeksportowania. Zlecenia, wypełnienia i zamknięte transakcje"
-" pojawią się tutaj po rozpoczęciu handlu."
+"Brak danych do wyeksportowania. Zlecenia, wypełnienia i zamknięte transakcje "
+"pojawią się tutaj po rozpoczęciu handlu."
 
 #: src/pine_studio/drawer/intro.rs
 msgid "Nothing to fix in this script."
@@ -13052,11 +13028,11 @@ msgstr "Nic jeszcze nie zostało użyte. To, co używasz, pojawia się tutaj."
 
 #: src/ui/settings/sync.rs
 msgid ""
-"Nothing was lost: both versions were kept. Delete the copies you don't need,"
-" then dismiss these."
+"Nothing was lost: both versions were kept. Delete the copies you don't need, "
+"then dismiss these."
 msgstr ""
-"Nic nie zostało utracone: obie wersje zostały zachowane. Usuń kopie, których"
-" nie potrzebujesz, a następnie zamknij te okna."
+"Nic nie zostało utracone: obie wersje zostały zachowane. Usuń kopie, których "
+"nie potrzebujesz, a następnie zamknij te okna."
 
 #: src/ui/mcp/activity.rs
 msgid "Nothing yet. Calls from connected clients appear here."
@@ -13250,13 +13226,12 @@ msgstr "Najstarsze wiersze są pierwsze"
 #: src/ui/chart/session_menu.rs
 msgid "On Alpaca's free plan, bars outside regular hours are 15 minutes late."
 msgstr ""
-"W bezpłatnym planie Alpaca, świece poza godzinami regularnymi są opóźnione o"
-" 15 minut."
+"W bezpłatnym planie Alpaca, świece poza godzinami regularnymi są opóźnione o "
+"15 minut."
 
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "On a logarithmic chart, space levels by the ratio of the prices."
-msgstr ""
-"Na wykresie logarytmicznym, rozmieść poziomy w oparciu o stosunek cen."
+msgstr "Na wykresie logarytmicznym, rozmieść poziomy w oparciu o stosunek cen."
 
 #: src/ui/chart/indicator_host.rs src/ui/chart/settings/scripts/rows.rs
 msgid "On chart"
@@ -13309,8 +13284,8 @@ msgstr "Jedna odpowiedź zawiera wszystko"
 
 #: src/ui/chart/settings/canvas.rs
 msgid ""
-"One color, or a gradient from top to bottom, behind the plot, its scales and"
-" every pane."
+"One color, or a gradient from top to bottom, behind the plot, its scales and "
+"every pane."
 msgstr ""
 "Jeden kolor lub gradient od góry do dołu za wykresem, jego skalami i każdym "
 "panelem."
@@ -13318,9 +13293,9 @@ msgstr ""
 #: src/ui/fundamentals/event_popover.rs
 msgid "One earlier event. Zoom in to see it on its own."
 msgid_plural "{count} earlier events. Zoom in to separate them."
-msgstr[0] "Jedno wcześniejsze wydarzenie. Zoom in to see it on its own."
-msgstr[1] "{count} wcześniejszych wydarzeń. Zoom in to separate them."
-msgstr[2] "{count} wcześniejszych wydarzeń. Zoom in to separate them."
+msgstr[0] "Jedno wcześniejsze wydarzenie. Przybliż, aby zobaczyć je osobno."
+msgstr[1] "{count} wcześniejsze wydarzenia. Przybliż, aby je rozdzielić."
+msgstr[2] "{count} wcześniejszych wydarzeń. Przybliż, aby je rozdzielić."
 
 #: src/trading/broker/commands.rs
 msgid "One order could not be found (it may already be finished)."
@@ -13620,8 +13595,8 @@ msgid ""
 "Open, high, low and close above the chart, for the bar under the crosshair "
 "or else the last one."
 msgstr ""
-"Otwórz, najwyższa, najniższa i zamknięcie nad wykresem, dla świecy pod linią"
-" przerywaną lub ostatniej."
+"Otwórz, najwyższa, najniższa i zamknięcie nad wykresem, dla świecy pod linią "
+"przerywaną lub ostatniej."
 
 #: src/service/llm/mod.rs
 msgid "OpenAI-compatible"
@@ -13898,8 +13873,8 @@ msgid ""
 "PAPER position of {quantity} {symbol} removed with no profit or loss: it is "
 "priced in {quote}, which a {currency} account cannot book"
 msgstr ""
-"Usunięto pozycję PAPER {quantity} {symbol} bez zysku lub straty: cena wynosi"
-" {quote}, co nie może być zaksięgowane na koncie w {currency}"
+"Usunięto pozycję PAPER {quantity} {symbol} bez zysku lub straty: cena wynosi "
+"{quote}, co nie może być zaksięgowane na koncie w {currency}"
 
 #: src/model/paper/note.rs
 msgid "PAPER protection canceled; the position is closed"
@@ -13989,8 +13964,7 @@ msgstr "Nazwa parametru"
 msgid ""
 "Parameters of the script's own functions, and name= labels in calls to them."
 msgstr ""
-"Parametry własnych funkcji skryptu oraz etykiety name= w wywołaniach do "
-"nich."
+"Parametry własnych funkcji skryptu oraz etykiety name= w wywołaniach do nich."
 
 #: src/model/paper/format.rs
 msgid "Partial fill"
@@ -14021,8 +13995,7 @@ msgid "Partial: the script ran out of time during bar {bars}."
 msgstr "Częściowo: skrypt wyczerpał czas podczas świecy {bars}."
 
 #: src/ui/settings/data_sources/sheet/database.rs
-#: src/ui/settings/data_sources/sheet/request.rs
-#: src/ui/settings/network/mod.rs
+#: src/ui/settings/data_sources/sheet/request.rs src/ui/settings/network/mod.rs
 msgid "Password"
 msgstr "Hasło"
 
@@ -14434,8 +14407,7 @@ msgstr "Wykres"
 msgid "Plot a marker when the signal crosses"
 msgstr "Nanieś znacznik, gdy sygnał przecina"
 
-#: src/model/chart/kind.rs src/ui/chart/card/crosshair.rs
-#: src/ui/pine/report.rs
+#: src/model/chart/kind.rs src/ui/chart/card/crosshair.rs src/ui/pine/report.rs
 msgid "Point & Figure"
 msgstr "Kreski i kropki"
 
@@ -14492,8 +14464,8 @@ msgid "Popular topics"
 msgstr "Popularne tematy"
 
 #: src/ui/settings/data_sources/push.rs
-#: src/ui/settings/data_sources/sheet/database.rs
-#: src/ui/settings/mcp/server.rs src/ui/settings/network/mod.rs
+#: src/ui/settings/data_sources/sheet/database.rs src/ui/settings/mcp/server.rs
+#: src/ui/settings/network/mod.rs
 msgid "Port"
 msgstr "Port"
 
@@ -14540,8 +14512,7 @@ msgstr "Nazwa portfela"
 
 #: src/ui/chart/symbol_picker/mod.rs
 msgid ""
-"Portfolio views appear here once you create a portfolio in the Portfolio "
-"tab."
+"Portfolio views appear here once you create a portfolio in the Portfolio tab."
 msgstr ""
 "Widoki portfela pojawią się tutaj po utworzeniu portfela w zakładce Portfel."
 
@@ -14618,8 +14589,8 @@ msgstr "Funt szterling"
 #: src/trading/broker/backend.rs
 msgid "Practice orders on {broker}'s test environment. No real money."
 msgstr ""
-"Składaj zlecenia treningowe na środowisku testowym {broker}. Bez prawdziwych"
-" pieniędzy."
+"Składaj zlecenia treningowe na środowisku testowym {broker}. Bez prawdziwych "
+"pieniędzy."
 
 #: src/trading/paper/backend.rs
 msgid "Practice with pretend money. Nothing leaves this computer."
@@ -14702,8 +14673,8 @@ msgstr "Przegląd nie pobrany"
 #: src/ui/snapshot_studio/window/preview.rs
 msgid "Preview. Drag to move the picture; arrow keys move it, Home resets."
 msgstr ""
-"Przegląd. Przeciągnij, aby przesunąć obraz; strzałki w lewo/prawo przesuwają"
-" go, Home resetuje."
+"Przegląd. Przeciągnij, aby przesunąć obraz; strzałki w lewo/prawo przesuwają "
+"go, Home resetuje."
 
 #: src/pine_studio/editor/diff_view.rs
 msgid "Previous Change"
@@ -14790,8 +14761,8 @@ msgstr "Zakres cen"
 msgid ""
 "Price scale: Logarithmic, shown linear while a price is at or below zero"
 msgstr ""
-"Skala cen: Logarytmiczna, wyświetlana liniowo, gdy cena jest na poziomie lub"
-" poniżej zera"
+"Skala cen: Logarytmiczna, wyświetlana liniowo, gdy cena jest na poziomie lub "
+"poniżej zera"
 
 #: src/ui/chart/scale_menu.rs
 msgid "Price scale: {mode}"
@@ -14822,8 +14793,7 @@ msgstr "Cenowe"
 msgid "Priced holdings appear here."
 msgstr "Aktywa z ceną rynkową pojawią się tutaj."
 
-#: src/ui/drawing/properties/fib_pages.rs
-#: src/ui/settings/data_sources/words.rs
+#: src/ui/drawing/properties/fib_pages.rs src/ui/settings/data_sources/words.rs
 msgid "Prices"
 msgstr "Ceny"
 
@@ -15068,8 +15038,8 @@ msgid ""
 "Puts every setting on this page back. Candle colors and the chart type are "
 "not touched."
 msgstr ""
-"Resetuje wszystkie ustawienia na tej stronie. Kolory świec i typ wykresu nie"
-" są dotykane."
+"Resetuje wszystkie ustawienia na tej stronie. Kolory świec i typ wykresu nie "
+"są dotykane."
 
 #: src/ui/chart/settings/templates/mod.rs
 msgid ""
@@ -15143,8 +15113,7 @@ msgstr "Punkt promienia"
 msgid "Random"
 msgstr "Losowo"
 
-#: src/model/chart/kind.rs src/ui/chart/settings/style.rs
-#: src/ui/pine/report.rs
+#: src/model/chart/kind.rs src/ui/chart/settings/style.rs src/ui/pine/report.rs
 msgid "Range"
 msgstr "Zakres"
 
@@ -15495,9 +15464,8 @@ msgstr "Odległe połączenia"
 
 #: src/model/chart/context/mod.rs src/ui/chart/card/overlay_card.rs
 #: src/ui/chart/legend/mod.rs src/ui/chart/settings/compare.rs
-#: src/ui/chart/settings/overlay_popover.rs
-#: src/ui/settings/data_sources/mod.rs src/workspace/chart/collection.rs
-#: src/workspace/grid/preset.rs
+#: src/ui/chart/settings/overlay_popover.rs src/ui/settings/data_sources/mod.rs
+#: src/workspace/chart/collection.rs src/workspace/grid/preset.rs
 msgid "Remove"
 msgstr "Usuń"
 
@@ -15818,8 +15786,7 @@ msgstr "Zmień zmienną {name}"
 msgid "Renamed to “{name}”"
 msgstr "Zmieniono na „{name}”"
 
-#: src/pine_studio/library/script_actions.rs
-#: src/ui/settings/pine_studio/mod.rs
+#: src/pine_studio/library/script_actions.rs src/ui/settings/pine_studio/mod.rs
 msgid "Rename…"
 msgstr "Zmień nazwę…"
 
@@ -16274,13 +16241,11 @@ msgstr "Odwrotna pozycja {symbol}?"
 msgid "Reverse…"
 msgstr "Odwrotny…"
 
-#: src/pine_studio/editor/diff_view.rs
-#: src/pine_studio/editor/gutter/changes.rs
+#: src/pine_studio/editor/diff_view.rs src/pine_studio/editor/gutter/changes.rs
 msgid "Revert Added Lines"
 msgstr "Cofnij Dodane Linie"
 
-#: src/pine_studio/editor/diff_view.rs
-#: src/pine_studio/editor/gutter/changes.rs
+#: src/pine_studio/editor/diff_view.rs src/pine_studio/editor/gutter/changes.rs
 msgid "Revert Change"
 msgstr "Cofnij Zmianę"
 
@@ -16447,8 +16412,8 @@ msgstr "Uruchom"
 
 #: src/service/snapshot/providers/self_hosted.rs
 msgid ""
-"Run DegenView Snapshots on a server you control, or any host that implements"
-" the same protocol."
+"Run DegenView Snapshots on a server you control, or any host that implements "
+"the same protocol."
 msgstr ""
 "Uruchom DegenView Snapshots na serwerze, którym zarządzasz, lub na dowolnym "
 "hoście, który implementuje ten sam protokół."
@@ -16458,8 +16423,8 @@ msgid ""
 "Run flatpak update if you installed from the DegenView repository, or "
 "download the new .flatpak from the release page."
 msgstr ""
-"Wykonaj aktualizację flatpak, jeśli zainstalowałeś z repozytorium DegenView,"
-" lub pobierz nowy .flatpak ze strony wydania."
+"Wykonaj aktualizację flatpak, jeśli zainstalowałeś z repozytorium DegenView, "
+"lub pobierz nowy .flatpak ze strony wydania."
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Run it on to the edge of the chart."
@@ -16501,8 +16466,8 @@ msgstr "Uruchomiony w tle"
 #: src/host/paper/mod.rs
 msgid "Running on another Mac. Placing an order here takes it over."
 msgstr ""
-"Uruchomiony na innym Macu. Rozmieszczenie zlecenia tutaj przeniesie kontrolę"
-" tutaj."
+"Uruchomiony na innym Macu. Rozmieszczenie zlecenia tutaj przeniesie kontrolę "
+"tutaj."
 
 #: src/host/paper/mod.rs
 msgid "Running on {name}. Placing an order here takes it over."
@@ -16560,8 +16525,7 @@ msgstr "Nasycenie i jasność"
 #: src/pine_studio/menu_bar/file.rs src/ui/alert/pine_editor.rs
 #: src/ui/chart/settings/templates/mod.rs
 #: src/ui/drawing/properties/templates.rs src/ui/settings/data_sources/push.rs
-#: src/ui/settings/data_sources/sheet/mod.rs
-#: src/ui/workspace/layout_prompts.rs
+#: src/ui/settings/data_sources/sheet/mod.rs src/ui/workspace/layout_prompts.rs
 msgid "Save"
 msgstr "Zapisz"
 
@@ -16623,8 +16587,8 @@ msgstr "Zapisz bieżące ustawienia jako szablon…"
 
 #: src/platform.rs
 msgid ""
-"Save it as the secret so it is kept in Windows Credential Manager instead of"
-" in plain text."
+"Save it as the secret so it is kept in Windows Credential Manager instead of "
+"in plain text."
 msgstr ""
 "Zapisz to jako sekret, aby było przechowywane w Menedżerze poświadczeń "
 "Windows zamiast w postaci zwykłego tekstu."
@@ -16642,8 +16606,8 @@ msgid ""
 "Save it as the secret so it is kept in your Keychain instead of in plain "
 "text."
 msgstr ""
-"Zapisz jako sekret, aby był przechowywany w Twoim Keychain zamiast w postaci"
-" zwykłego tekstu."
+"Zapisz jako sekret, aby był przechowywany w Twoim Keychain zamiast w postaci "
+"zwykłego tekstu."
 
 #: src/ui/workspace/toolbar.rs
 msgid "Save layout"
@@ -16691,8 +16655,8 @@ msgid ""
 "fixed; duplicate one to make it your own."
 msgstr ""
 "Zapisane wyglądy dla wykresów. Oznacz jeden gwiazdką, aby rozpocząć nowe "
-"wykresy z nim. Szablony są stałe; skopiuj jeden, aby dostosować go do swoich"
-" potrzeb."
+"wykresy z nim. Szablony są stałe; skopiuj jeden, aby dostosować go do swoich "
+"potrzeb."
 
 #: src/ui/settings/storage.rs
 msgid "Saved on this computer"
@@ -16752,8 +16716,7 @@ msgid "Saving adds a second one that fires at the same time."
 msgstr "Zapisywanie dodaje drugie, które wyzwala się w tym samym czasie."
 
 #: src/ui/settings/data_sources/sheet/mod.rs
-msgid ""
-"Saving asks for everything again: what was received before is replaced."
+msgid "Saving asks for everything again: what was received before is replaced."
 msgstr ""
 "Zapisywanie wymaga ponownego pobrania wszystkiego: to, co otrzymano "
 "wcześniej, zostaje zastąpione."
@@ -16764,8 +16727,8 @@ msgstr "Zapisywanie lub kopiowanie obrazu nigdy nie wysyła niczego."
 
 #: src/ui/settings/snapshots.rs
 msgid ""
-"Saving or copying an image never uploads anything. Sharing uploads the image"
-" to the host that is on, and DegenView asks once before the first upload to "
+"Saving or copying an image never uploads anything. Sharing uploads the image "
+"to the host that is on, and DegenView asks once before the first upload to "
 "each. A host's Test button sends a one-pixel image to check the settings."
 msgstr ""
 "Zapisywanie lub kopiowanie obrazu nigdy nie wysyła niczego. Udostępnianie "
@@ -17006,8 +16969,8 @@ msgid ""
 "statements, earnings, dividends and SEC filings."
 msgstr ""
 "Wyszukiwanie dostawców danych po symbolach, czytanie ostatniej ceny, zmiany "
-"w ciągu 24 godzin i wolumenu rynku oraz czytanie danych spółki amerykańskiej"
-" akcji: sprawozdań finansowych, wyników finansowych, dywidend i raportów SEC"
+"w ciągu 24 godzin i wolumenu rynku oraz czytanie danych spółki amerykańskiej "
+"akcji: sprawozdań finansowych, wyników finansowych, dywidend i raportów SEC"
 
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Search to add to {list}…"
@@ -17100,12 +17063,12 @@ msgstr "Zobacz, jak strategia by handlowała."
 
 #: src/ui/chart/settings/compare.rs
 msgid ""
-"See how other markets move against {market} on the same chart and time axis."
-" Any number can be added, each with its own colour and scale."
+"See how other markets move against {market} on the same chart and time axis. "
+"Any number can be added, each with its own colour and scale."
 msgstr ""
 "Sprawdź, jak inne rynki poruszają się względem {market} na tym samym "
-"wykresie i osi czasu. Możesz dodać dowolną liczbę, każdy z własnym kolorem i"
-" skalą."
+"wykresie i osi czasu. Możesz dodać dowolną liczbę, każdy z własnym kolorem i "
+"skalą."
 
 #: src/ui/pine/logs_view/mod.rs
 msgid "See what your script does, bar by bar."
@@ -17159,10 +17122,8 @@ msgstr "Wybierz fragment"
 
 #: src/host/portfolio/import_flow.rs
 msgid ""
-"Select the destination portfolio before importing CoinMarketCap "
-"transactions."
-msgstr ""
-"Wybierz portfel docelowy przed importowaniem transakcji CoinMarketCap."
+"Select the destination portfolio before importing CoinMarketCap transactions."
+msgstr "Wybierz portfel docelowy przed importowaniem transakcji CoinMarketCap."
 
 #: src/ui/trade/tables.rs
 msgid "Select to cancel several orders at once"
@@ -17351,8 +17312,7 @@ msgstr "Nastroje"
 #: src/ui/setup/words.rs
 msgid ""
 "Sentiment charts such as Fear and Greed and Altcoin Season come from "
-"CoinMarketCap. They work without a key; a free one raises the request "
-"limits."
+"CoinMarketCap. They work without a key; a free one raises the request limits."
 msgstr ""
 "Wykresy nastrojów, takie jak Strach i Chciwość oraz Sezon altcoinów, "
 "pochodzą z CoinMarketCap. Działają bez klucza; darmowy klucz podnosi limity "
@@ -17380,8 +17340,7 @@ msgid ""
 "and hosts that skip the proxy are already looked up by your system."
 msgstr ""
 "Oddzielone przecinkami. Nazwy lokalne, takie jak nas.lan, nazwy z pliku "
-"hosts oraz hosty, które omijają proxy, są już rozpoznawane przez Twój "
-"system."
+"hosts oraz hosty, które omijają proxy, są już rozpoznawane przez Twój system."
 
 #: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/network/mod.rs
@@ -17949,8 +17908,7 @@ msgid ""
 "Skipped series the source does not have: {names}. Edit the source to add "
 "them."
 msgstr ""
-"Pomiń serię, której źródło nie zawiera: {names}. Edytuj źródło, aby dodać "
-"je."
+"Pomiń serię, której źródło nie zawiera: {names}. Edytuj źródło, aby dodać je."
 
 #: src/ui/portfolio/cmc_import.rs
 msgid "Skipped unless you match it"
@@ -18267,8 +18225,8 @@ msgstr ""
 
 #: src/ui/chart/settings/overlay.rs
 msgid ""
-"Starts where the chart does. Use the Percent or Indexed axis to read it as a"
-" change."
+"Starts where the chart does. Use the Percent or Indexed axis to read it as a "
+"change."
 msgstr ""
 "Rozpoczyna się tam, gdzie zaczyna się wykres. Użyj osi procentowej lub "
 "indeksowanej, aby odczytać ją jako zmianę."
@@ -18378,8 +18336,8 @@ msgstr "Akcje i waluty"
 
 #: src/ui/chart/symbol_picker/notice.rs
 msgid ""
-"Stocks already work through Yahoo Finance. Free Alpaca API keys add years of"
-" intraday history and an official data feed."
+"Stocks already work through Yahoo Finance. Free Alpaca API keys add years of "
+"intraday history and an official data feed."
 msgstr ""
 "Akcje już działają przez Yahoo Finance. Bezpłatne klucze API Alpaca dodają "
 "lata historii intraday i oficjalny strumień danych."
@@ -18437,8 +18395,7 @@ msgstr "Zatrzymaj skrypt na punkcie przerwania, aby ocenić wyrażenia."
 
 #: src/pine_studio/debug/panel/lists.rs
 msgid ""
-"Stop the script, then type one: close[1], bar_index % 5 == 0, "
-"myArray.size()."
+"Stop the script, then type one: close[1], bar_index % 5 == 0, myArray.size()."
 msgstr ""
 "Zatrzymaj skrypt, a następnie wpisz jedno: close[1], bar_index % 5 == 0, "
 "myArray.size()."
@@ -18486,8 +18443,7 @@ msgstr "Zatrzymuje się po każdym trafieniu po trafieniu numer {n}."
 #: src/pine_studio/debug/panel/lists.rs
 msgid "Stops on every hit whose number is a multiple of {n}."
 msgstr ""
-"Zatrzymuje się przy każdym trafieniu, którego numer jest wielokrotnością "
-"{n}."
+"Zatrzymuje się przy każdym trafieniu, którego numer jest wielokrotnością {n}."
 
 #: src/pine_studio/debug/panel/lists.rs
 msgid "Stops on hit number {n} only."
@@ -18682,7 +18638,7 @@ msgstr "Symbol: {symbol}. Wyszukaj inny"
 
 #: src/ui/settings/sync.rs
 msgid "Sync DegenView data with iCloud"
-msgstr "Sync DegenView data with iCloud"
+msgstr "Synchronizuj dane DegenView przez iCloud"
 
 #: src/ui/settings/sync.rs
 msgid "Sync Now"
@@ -18698,15 +18654,15 @@ msgstr "Sync horizontal position"
 
 #: src/ui/drawing/sync.rs
 msgid "Sync in layout"
-msgstr "Sync in layout"
+msgstr "Synchronizuj w układzie"
 
 #: src/ui/settings/sync.rs
 msgid ""
 "Sync is off. Everything on this Mac is still here, and your other Macs will "
 "ask what to do with their copies."
 msgstr ""
-"Sync is off. Everything on this Mac is still here, and your other Macs will "
-"ask what to do with their copies."
+"Synchronizacja jest wyłączona. Wszystko na tym Macu pozostaje na miejscu, a "
+"pozostałe komputery Mac zapytają, co zrobić z ich kopiami."
 
 #: src/ui/workspace/tool_sidebar.rs
 msgid "Sync new drawings"
@@ -19015,8 +18971,7 @@ msgid "That is not a web address."
 msgstr "To nie jest adres internetowy."
 
 #: src/platform.rs
-msgid ""
-"That is this Mac's own address. Turn the switch off to listen here only"
+msgid "That is this Mac's own address. Turn the switch off to listen here only"
 msgstr ""
 "To jest adres własny tego Maca. Wyłącz przełącznik, aby nasłuchiwać tylko "
 "tutaj."
@@ -19091,15 +19046,15 @@ msgstr "Ta szablon już nie istnieje."
 
 #: src/model/editor_theme/codec/mod.rs
 msgid "That theme has no name."
-msgstr "To motyw nie ma nazwy."
+msgstr "Ten motyw nie ma nazwy."
 
 #: src/model/editor_theme/codec/mod.rs
 msgid ""
 "That theme is version {version}; this version of DegenView reads version "
 "{current}. Update DegenView to import it."
 msgstr ""
-"Ten motyw jest wersją {version}; ta wersja DegenView czyta wersję {current}."
-" Zaktualizuj DegenView, aby go zaimportować."
+"Ten motyw jest wersją {version}; ta wersja DegenView czyta wersję {current}. "
+"Zaktualizuj DegenView, aby go zaimportować."
 
 #: src/model/editor_theme/theme/mod.rs
 msgid "That theme no longer exists."
@@ -19119,13 +19074,13 @@ msgstr "To słowo jest zarezerwowane."
 
 #: src/ui/settings/tiingo.rs
 msgid ""
-"The 30 main pairs back to January 2020, a part at a time while the app runs:"
-" about 170 MB on disk, and more to download. Charts download what they show "
+"The 30 main pairs back to January 2020, a part at a time while the app runs: "
+"about 170 MB on disk, and more to download. Charts download what they show "
 "either way."
 msgstr ""
 "30 głównych par od stycznia 2020 roku, część po części podczas działania "
-"aplikacji: około 170 MB na dysku i więcej do pobrania. Wykresy ładują to, co"
-" pokazują, niezależnie od tego."
+"aplikacji: około 170 MB na dysku i więcej do pobrania. Wykresy ładują to, co "
+"pokazują, niezależnie od tego."
 
 #: src/model/portfolio/csv.rs
 msgid "The CSV is empty."
@@ -19153,8 +19108,8 @@ msgstr ""
 
 #: src/platform.rs
 msgid ""
-"The Keychain key that protects the saved MCP credentials is missing, so they"
-" cannot be trusted. The server stays off."
+"The Keychain key that protects the saved MCP credentials is missing, so they "
+"cannot be trusted. The server stays off."
 msgstr ""
 "Klucz Keychain chroniący zapisane dane logowania MCP jest nieobecny, więc "
 "nie można im ufać. Serwer pozostaje wyłączony."
@@ -19173,8 +19128,8 @@ msgstr "Twoje własne skrypty Pine, zapisane w bibliotece skryptów."
 
 #: src/ui/setup/words.rs
 msgid ""
-"The SEC asks automated requests to say who to write to. It doesn't check the"
-" address, so a made-up one such as name@example.com works too."
+"The SEC asks automated requests to say who to write to. It doesn't check the "
+"address, so a made-up one such as name@example.com works too."
 msgstr ""
 "SEC wymaga, aby automatyczne zapytania podawały, do kogo należy pisać. Nie "
 "sprawdza adresu, więc działa również wymyślony, np. name@example.com."
@@ -19188,8 +19143,8 @@ msgid ""
 "The SEC lists this ticker under another company's name, so no filings are "
 "shown."
 msgstr ""
-"Ten symbol jest przypisany do innej spółki, dlatego nie są wyświetlane żadne"
-" raporty."
+"Ten symbol jest przypisany do innej spółki, dlatego nie są wyświetlane żadne "
+"raporty."
 
 #: src/ui/fundamentals/message.rs
 msgid "The SEC's figures do not include the {form} filed {date} yet."
@@ -19225,8 +19180,8 @@ msgstr ""
 
 #: src/ui/trade/order_sheet/state.rs
 msgid ""
-"The account changed since you set this order up. Nothing was sent. Check the"
-" order again."
+"The account changed since you set this order up. Nothing was sent. Check the "
+"order again."
 msgstr ""
 "Konto zmieniło się od momentu, gdy ustawiłeś to zlecenie. Nic nie zostało "
 "wysłane. Sprawdź zlecenie ponownie."
@@ -19237,11 +19192,11 @@ msgstr "Zamówienia konta są kierowane do"
 
 #: src/ui/alert/pine_editor.rs
 msgid ""
-"The alert's message is posted as is. Frequency and re-arming work exactly as"
-" they do for notifications."
+"The alert's message is posted as is. Frequency and re-arming work exactly as "
+"they do for notifications."
 msgstr ""
-"Wiadomość alertu jest wysyłana bez zmian. Częstotliwość i ponowne uzbrojenie"
-" działają dokładnie tak samo jak w przypadku powiadomień."
+"Wiadomość alertu jest wysyłana bez zmian. Częstotliwość i ponowne uzbrojenie "
+"działają dokładnie tak samo jak w przypadku powiadomień."
 
 #: src/host/custom/mod.rs
 msgid "The answer holds no CSV, JSON or JSON Lines rows: {error}"
@@ -19274,8 +19229,8 @@ msgstr "Asystent zatrzymał się niespodziewanie."
 #: src/model/pine/bundled/mod.rs
 msgid ""
 "The average price weighted by volume since the start of the day, with bands "
-"a multiple of the volume-weighted standard deviation away. Traders use it as"
-" the fair price of the session. It needs volume."
+"a multiple of the volume-weighted standard deviation away. Traders use it as "
+"the fair price of the session. It needs volume."
 msgstr ""
 "Średnia cena ważona objętością od początku dnia, z pasmami wielokrotnością "
 "odchylenia standardowego ważonego objętością. Traderzy używają jej jako "
@@ -19328,8 +19283,8 @@ msgid ""
 "The broker could not preview this change ({error}). It cannot be sent "
 "without that."
 msgstr ""
-"Broker nie mógł podglądnąć tej zmiany ({error}). Nie może zostać wysłana bez"
-" tego."
+"Broker nie mógł podglądnąć tej zmiany ({error}). Nie może zostać wysłana bez "
+"tego."
 
 #: src/trading/broker/backend.rs
 msgid "The broker does not know this order any more."
@@ -19377,8 +19332,8 @@ msgstr ""
 
 #: src/ui/settings/tiingo.rs
 msgid ""
-"The candles Tiingo sent are deleted from this computer. Charts download what"
-" they show again, and so does the background download if it is on, which "
+"The candles Tiingo sent are deleted from this computer. Charts download what "
+"they show again, and so does the background download if it is on, which "
 "spends requests of your plan."
 msgstr ""
 "Wysłane przez Tiingo świece zostaną usunięte z tego komputera. Wykresy "
@@ -19429,8 +19384,7 @@ msgstr ""
 "załadowaniu niektórych."
 
 #: src/ui/kit/dialog/tests.rs src/workspace/chart/collection.rs
-msgid ""
-"The chart leaves this tab. You can add it again from the symbol search."
+msgid "The chart leaves this tab. You can add it again from the symbol search."
 msgstr ""
 "Wykres zostanie usunięty z tej zakładki. Możesz dodać go ponownie z "
 "wyszukiwania symboli."
@@ -19518,8 +19472,7 @@ msgid "The connection test stopped unexpectedly."
 msgstr "Połączenie testowe zostało niespodziewanie przerwane."
 
 #: src/ui/workspace/layout_prompts.rs
-msgid ""
-"The copy keeps what you see now and saves separately from the original."
+msgid "The copy keeps what you see now and saves separately from the original."
 msgstr ""
 "Kopia zachowuje to, co teraz widzisz, i zapisuje oddzielnie od oryginału."
 
@@ -19554,8 +19507,7 @@ msgstr "Baza danych podaje: {error}"
 #: src/model/portfolio/csv.rs
 msgid "The date header had no usable UTC offset; UTC was used."
 msgstr ""
-"Nagłówek kolumny z datą nie zawierał użytecznego przesunięcia UTC; użyto "
-"UTC."
+"Nagłówek kolumny z datą nie zawierał użytecznego przesunięcia UTC; użyto UTC."
 
 #: src/model/session_stats/mod.rs
 msgid "The day closes above its open. A flat day is not up."
@@ -19584,8 +19536,8 @@ msgid ""
 "difference, and a histogram of the gap. The histogram is darker while "
 "momentum is growing. A MACD line crossing its signal is the classic trigger."
 msgstr ""
-"Różnica między szybkim a wolnym EMA, linia sygnałowa tej różnicy i histogram"
-" rozstępu. Histogram jest ciemniejszy, gdy pęd rośnie. Przekroczenie linii "
+"Różnica między szybkim a wolnym EMA, linia sygnałowa tej różnicy i histogram "
+"rozstępu. Histogram jest ciemniejszy, gdy pęd rośnie. Przekroczenie linii "
 "MACD przez jej sygnał to klasyczny wyzwalacz."
 
 #: src/service/update/archive.rs
@@ -19713,8 +19665,7 @@ msgstr "Nie udało się usunąć historii: {error}"
 msgid ""
 "The history names its columns differently from the messages: it has no "
 "{column}."
-msgstr ""
-"Historia nazywa swoje kolumny inaczej niż wiadomości: nie ma {column}."
+msgstr "Historia nazywa swoje kolumny inaczej niż wiadomości: nie ma {column}."
 
 #: src/host/settings/mod.rs
 msgid ""
@@ -19775,20 +19726,20 @@ msgid ""
 "The key in secure storage that protects the saved MCP credentials is "
 "missing, so they cannot be trusted. The server stays off."
 msgstr ""
-"The key in secure storage that protects the saved MCP credentials is "
-"missing, so they cannot be trusted. The server stays off."
+"Brakuje klucza w bezpiecznym magazynie, który chroni zapisane dane "
+"uwierzytelniające MCP, więc nie można im ufać. Serwer pozostaje wyłączony."
 
 #: src/platform.rs
 msgid ""
 "The key in secure storage was replaced but the saved MCP state could not be "
 "cleared. Choose Reset MCP Access again."
 msgstr ""
-"The key in secure storage was replaced but the saved MCP state could not be "
-"cleared. Choose Reset MCP Access again."
+"Klucz w bezpiecznym magazynie został wymieniony, ale nie udało się wyczyścić "
+"zapisanego stanu MCP. Wybierz ponownie Resetuj dostęp MCP."
 
 #: src/platform.rs
 msgid "The key stays in Windows Credential Manager on this computer."
-msgstr "The key stays in Windows Credential Manager on this computer."
+msgstr "Klucz pozostaje w Menedżerze poświadczeń Windows na tym komputerze."
 
 #: src/platform.rs
 msgid "The key stays in this Mac's Keychain."
@@ -19845,8 +19796,7 @@ msgid "The lines that bound the price and time axes."
 msgstr "Linie ograniczające osie ceny i czasu."
 
 #: src/ui/chart/settings/canvas.rs
-msgid ""
-"The lines that follow the pointer. Color, opacity, thickness and style."
+msgid "The lines that follow the pointer. Color, opacity, thickness and style."
 msgstr ""
 "Linie podążające za wskaźnikiem. Kolor, przezroczystość, grubość i styl."
 
@@ -19894,8 +19844,7 @@ msgstr ""
 "Macu."
 
 #: src/platform.rs
-msgid ""
-"The most a credential with remote access can do, even on this computer."
+msgid "The most a credential with remote access can do, even on this computer."
 msgstr ""
 "Najwięcej, co poświadczenie z dostępem zdalnym może zrobić, nawet na tym "
 "komputerze."
@@ -19996,8 +19945,8 @@ msgstr ""
 
 #: src/host/settings/mod.rs
 msgid ""
-"The password could not be saved for later ({error}). It works until you quit"
-" DegenView."
+"The password could not be saved for later ({error}). It works until you quit "
+"DegenView."
 msgstr ""
 "Hasło nie mogło zostać zapisane na później ({error}). Działa do momentu "
 "wyjścia z DegenView."
@@ -20055,8 +20004,7 @@ msgstr ""
 
 #: src/service/update/install/portable_binary.rs
 msgid ""
-"The previous DegenView is still running. Close it, then open DegenView "
-"again."
+"The previous DegenView is still running. Close it, then open DegenView again."
 msgstr ""
 "Poprzednia wersja DegenView jest wciąż uruchomiona. Zamknij ją, a następnie "
 "otwórz DegenView ponownie."
@@ -20200,8 +20148,7 @@ msgstr ""
 
 #: src/host/mcp/confirmation.rs
 msgid "The saved source is overwritten and cannot be undone from here."
-msgstr ""
-"Zapisany kod źródłowy zostanie nadpisany i nie można tego cofnąć stąd."
+msgstr "Zapisany kod źródłowy zostanie nadpisany i nie można tego cofnąć stąd."
 
 #: src/ui/drawing/properties/levels.rs
 msgid "The scale of the move: it sets how the waves are written."
@@ -20277,8 +20224,8 @@ msgstr "Sekret nie może zawierać znaków nowej linii ani znaków sterujących.
 #: src/model/webhook/policy.rs
 msgid "The secret can't go in the host. Use it in the path or after a ?."
 msgstr ""
-"Sekret nie może znajdować się w nazwie hosta. Użyj go w ścieżce lub po znaku"
-" ?"
+"Sekret nie może znajdować się w nazwie hosta. Użyj go w ścieżce lub po "
+"znaku ?"
 
 #: src/host/broker/mod.rs
 msgid "The secret store stopped answering."
@@ -20482,8 +20429,8 @@ msgstr "Pionowe linie pomocnicze na każdym poziomie wcięcia."
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid ""
-"The volume of each bar is spread over its high to low: an approximation, not"
-" tick data."
+"The volume of each bar is spread over its high to low: an approximation, not "
+"tick data."
 msgstr ""
 "Objętość każdej świecy jest rozłożona od jej maksimum do minimum: "
 "przybliżenie, nie dane tick."
@@ -20551,7 +20498,7 @@ msgstr "Nie ma innych wykresów w tym obszarze roboczym."
 #: src/ui/settings/data_sources/words.rs
 msgid "There are too many pages. Start from a later date or use larger pages."
 msgstr ""
-"There are too many pages. Start from a later date or use larger pages."
+"Stron jest zbyt wiele. Zacznij od późniejszej daty lub użyj większych stron."
 
 #: src/workspace/chart/snapshot/select.rs
 msgid "There is no chart to take a picture of yet."
@@ -20606,7 +20553,8 @@ msgstr ""
 msgid ""
 "These dates also read day first. Month first was assumed: check the preview."
 msgstr ""
-"These dates also read day first. Month first was assumed: check the preview."
+"Te daty również można odczytać jako dzień na początku. Przyjęto miesiąc na "
+"początku: sprawdź podgląd."
 
 #: src/workspace/grid/preset.rs
 msgid ""
@@ -20677,12 +20625,12 @@ msgstr "Ten Mac nie mógł zapisać danych synchronizacji."
 msgid ""
 "This Mac's data ({data}) will be uploaded so your other Macs can have it."
 msgstr ""
-"Dane tego komputera Mac ({data}) zostaną przesłane, aby Twoje inne komputery"
-" Mac mogły z nich korzystać."
+"Dane tego komputera Mac ({data}) zostaną przesłane, aby Twoje inne komputery "
+"Mac mogły z nich korzystać."
 
 #: src/ui/settings/data_sources/words.rs
 msgid "This address is not encrypted. Use https, or allow plain http."
-msgstr "This address is not encrypted. Use https, or allow plain http."
+msgstr "Ten adres nie jest szyfrowany. Użyj https albo zezwól na zwykłe http."
 
 #: src/ui/settings/data_sources/words.rs
 msgid "This address is not encrypted. Use wss, or allow plain connections."
@@ -20709,8 +20657,7 @@ msgstr "Ten składnik portfela nie ma żadnych transakcji w tym portfelu."
 
 #: src/model/broker/chart.rs
 msgid "This broker does not offer this market, so it cannot be traded here."
-msgstr ""
-"Ten broker nie oferuje tego rynku, więc nie można tu na nim handlować."
+msgstr "Ten broker nie oferuje tego rynku, więc nie można tu na nim handlować."
 
 #: src/model/broker/ticket.rs
 msgid "This broker does not support editing this market's orders."
@@ -20743,8 +20690,8 @@ msgstr "Ta zmiana nie została jeszcze sprawdzona."
 
 #: src/ui/broker/panel.rs
 msgid ""
-"This changes the order at the broker. A new price may lose your place in the"
-" queue, and the order can fill at its old terms until the change is applied."
+"This changes the order at the broker. A new price may lose your place in the "
+"queue, and the order can fill at its old terms until the change is applied."
 msgstr ""
 "Ta zmiana zlecenia u brokera może spowodować utratę miejsca w kolejce z "
 "powodu nowej ceny. Zlecenie może zostać wypełnione na starych warunkach, "
@@ -20768,16 +20715,16 @@ msgstr "Ten wykres nie obsługuje wskaźników."
 
 #: src/model/broker/chart.rs
 msgid ""
-"This chart's data is not from this broker, so it is not its market. Open the"
-" broker's own chart of the market."
+"This chart's data is not from this broker, so it is not its market. Open the "
+"broker's own chart of the market."
 msgstr ""
-"Dane tego wykresu nie pochodzą od tego brokera, więc nie jest to jego rynek."
-" Otwórz wykres brokera dla tego rynku."
+"Dane tego wykresu nie pochodzą od tego brokera, więc nie jest to jego rynek. "
+"Otwórz wykres brokera dla tego rynku."
 
 #: src/model/chart/context/mod.rs
 msgid ""
-"This chart's prices are constructed, not market prices. Use a candle or line"
-" chart."
+"This chart's prices are constructed, not market prices. Use a candle or line "
+"chart."
 msgstr ""
 "Ceny na tym wykresie są konstruowane, nie są to ceny rynkowe. Użyj wykresu "
 "świecowego lub liniowego."
@@ -20791,8 +20738,8 @@ msgid ""
 "This copy of DegenView is not signed for iCloud. Install a release "
 "downloaded from the DegenView website."
 msgstr ""
-"Ta kopia DegenView nie jest podpisana dla iCloud. Zainstaluj wydanie pobrane"
-" ze strony internetowej DegenView."
+"Ta kopia DegenView nie jest podpisana dla iCloud. Zainstaluj wydanie pobrane "
+"ze strony internetowej DegenView."
 
 #: src/service/update/code_signature.rs
 msgid ""
@@ -20862,12 +20809,12 @@ msgstr ""
 
 #: src/ui/settings/brokers.rs
 msgid ""
-"This key can move funds. DegenView never moves funds and does not need that:"
-" create a key without the Transfer permission and use that instead."
+"This key can move funds. DegenView never moves funds and does not need that: "
+"create a key without the Transfer permission and use that instead."
 msgstr ""
 "Ten klucz może przenosić fundusze. DegenView nigdy nie przenosi funduszy i "
-"nie potrzebuje tego: utwórz klucz bez uprawnienia Transfer i użyj go zamiast"
-" tego."
+"nie potrzebuje tego: utwórz klucz bez uprawnienia Transfer i użyj go zamiast "
+"tego."
 
 #: src/model/broker/chart.rs
 msgid "This key can view but not trade."
@@ -20875,8 +20822,8 @@ msgstr "Ten klucz pozwala na podgląd, ale nie na handel."
 
 #: src/ui/settings/brokers.rs
 msgid ""
-"This key can view but not trade. You can watch balances and orders; to place"
-" orders, create a key with the Trade permission."
+"This key can view but not trade. You can watch balances and orders; to place "
+"orders, create a key with the Trade permission."
 msgstr ""
 "Ten klucz pozwala na podgląd, ale nie na handel. Możesz śledzić salda i "
 "zlecenia; aby składać zlecenia, utwórz klucz z uprawnieniem Trade."
@@ -20898,24 +20845,24 @@ msgid ""
 "This market is priced in {quote} and the paper account is in {account}. Use "
 "a {needed} paper account to trade it."
 msgstr ""
-"Ten rynek jest wyceniany w {quote}, a konto demonstracyjne jest w {account}."
-" Użyj {needed} konta demonstracyjnego do handlu nim."
+"Ten rynek jest wyceniany w {quote}, a konto demonstracyjne jest w {account}. "
+"Użyj {needed} konta demonstracyjnego do handlu nim."
 
 #: src/model/paper/mod.rs
 msgid ""
 "This market is priced in {quote}. There is no {quote} paper account, so it "
 "cannot be traded."
 msgstr ""
-"Ten rynek jest wyceniony w {quote}. Nie ma konta papierowego w {quote}, więc"
-" nie można nim handlować."
+"Ten rynek jest wyceniony w {quote}. Nie ma konta papierowego w {quote}, więc "
+"nie można nim handlować."
 
 #: src/model/session_stats/mod.rs
 msgid ""
-"This market trades round the clock, so a day opens where the last one closed"
-" and there are almost no gaps."
+"This market trades round the clock, so a day opens where the last one closed "
+"and there are almost no gaps."
 msgstr ""
-"Ten rynek działa całodobowo, więc dzień otwiera się tam, gdzie poprzedni się"
-" zamknął, a praktycznie nie ma luk."
+"Ten rynek działa całodobowo, więc dzień otwiera się tam, gdzie poprzedni się "
+"zamknął, a praktycznie nie ma luk."
 
 #: src/trading/paper/backend.rs
 msgid "This needs {short} more than the {free} free."
@@ -20923,8 +20870,8 @@ msgstr "Potrzeba {short} więcej niż dostępnych {free}."
 
 #: src/ui/portfolio/sheets.rs
 msgid ""
-"This permanently deletes the portfolio and its {count} transaction. It can't"
-" be undone."
+"This permanently deletes the portfolio and its {count} transaction. It can't "
+"be undone."
 msgid_plural ""
 "This permanently deletes the portfolio and its {count} transactions. It "
 "can't be undone."
@@ -20954,8 +20901,8 @@ msgstr "Ta wieczysta lub przyszła nie jest dostępna"
 msgid ""
 "This profile is of earlier inputs or data. Its lines still match the editor."
 msgstr ""
-"Ten profil oparty jest na wcześniejszych danych wejściowych lub danych. Jego"
-" linie nadal pasują do edytora."
+"Ten profil oparty jest na wcześniejszych danych wejściowych lub danych. Jego "
+"linie nadal pasują do edytora."
 
 #: src/pine_studio/profiler/ui.rs
 msgid "This profile is of earlier text. Its lines no longer match the editor."
@@ -20965,8 +20912,7 @@ msgstr ""
 
 #: src/pine_studio/profiler/mod.rs
 msgid ""
-"This profile is of earlier text. Run it again to see where the time goes "
-"now."
+"This profile is of earlier text. Run it again to see where the time goes now."
 msgstr ""
 "Ten profil jest z wcześniejszego tekstu. Uruchom go ponownie, aby zobaczyć, "
 "gdzie teraz idzie czas."
@@ -21047,8 +20993,7 @@ msgstr ""
 
 #: src/workspace/pine/logs/mod.rs
 msgid ""
-"This script was not added from a saved script, so there is no source to "
-"open."
+"This script was not added from a saved script, so there is no source to open."
 msgstr ""
 "Ten skrypt nie został dodany z zapisanego skryptu, więc nie ma kodu "
 "źródłowego do otwarcia."
@@ -21067,17 +21012,17 @@ msgid_plural ""
 "minutes can set off an alert. Set “New data expected every” in Settings ▸ "
 "Data Sources."
 msgstr[0] ""
-"This series has no update schedule, so only a value from the last {count} "
-"minute can set off an alert. Set “New data expected every” in Settings ▸ "
-"Data Sources."
+"Ta seria nie ma harmonogramu aktualizacji, więc alert może wywołać tylko "
+"wartość z ostatniej {count} minuty. Ustaw „Nowe dane oczekiwane co” w "
+"Ustawienia ▸ Źródła danych."
 msgstr[1] ""
-"This series has no update schedule, so only a value from the last {count} "
-"minutes can set off an alert. Set “New data expected every” in Settings ▸ "
-"Data Sources."
+"Ta seria nie ma harmonogramu aktualizacji, więc alert może wywołać tylko "
+"wartość z ostatnich {count} minut. Ustaw „Nowe dane oczekiwane co” w "
+"Ustawienia ▸ Źródła danych."
 msgstr[2] ""
-"This series has no update schedule, so only a value from the last {count} "
-"minutes can set off an alert. Set “New data expected every” in Settings ▸ "
-"Data Sources."
+"Ta seria nie ma harmonogramu aktualizacji, więc alert może wywołać tylko "
+"wartość z ostatnich {count} minut. Ustaw „Nowe dane oczekiwane co” w "
+"Ustawienia ▸ Źródła danych."
 
 #: src/ui/settings/network/dns.rs
 msgid "This server answered with HTTP status {status}. Check its URL."
@@ -21106,8 +21051,7 @@ msgstr ""
 
 #: src/ui/settings/network/dns.rs
 msgid ""
-"This server needs HTTP/2, which DegenView does not speak. Choose another "
-"one."
+"This server needs HTTP/2, which DegenView does not speak. Choose another one."
 msgstr ""
 "Ten serwer wymaga HTTP/2, którego DegenView nie obsługuje. Wybierz inny."
 
@@ -21218,8 +21162,7 @@ msgstr ""
 
 #: src/model/chart/table.rs src/pine_studio/debug/panel/bar_break.rs
 #: src/pine_studio/profiler/marks.rs src/ui/broker/panel.rs
-#: src/ui/chart/settings/appearance.rs
-#: src/ui/drawing/properties/coordinates.rs
+#: src/ui/chart/settings/appearance.rs src/ui/drawing/properties/coordinates.rs
 #: src/ui/drawing/properties/forecast_pages.rs
 #: src/ui/fundamentals/event_popover.rs src/ui/kit/date_picker.rs
 #: src/ui/market_flow/book/tape.rs src/ui/market_flow/mod.rs
@@ -21261,8 +21204,7 @@ msgid "Time levels"
 msgstr "Poziomy czasowe"
 
 #: src/ui/workspace/link_charts.rs
-msgid ""
-"Time not linked: {charts}. Price-based chart types have no shared time."
+msgid "Time not linked: {charts}. Price-based chart types have no shared time."
 msgstr ""
 "Czas niepowiązany: {charts}. Typy wykresów opartych na cenie nie mają "
 "wspólnego czasu."
@@ -21355,8 +21297,8 @@ msgstr ""
 "Aby wyświetlić tekst i zdjęcie autora, DegenView wysyła link do tego posta "
 "na {host}, prosi o zdjęcie autora w serwisie wstawiania X i pobiera je z "
 "serwera obrazów X. Kilka linii i zdjęcie, które otrzymuje, są zapisywane na "
-"karcie. Nie wysyła się nic innego: żadnych danych konta, żadnych ciasteczek,"
-" nic o twoich wykresach."
+"karcie. Nie wysyła się nic innego: żadnych danych konta, żadnych ciasteczek, "
+"nic o twoich wykresach."
 
 #: src/model/alert/feed.rs src/model/mcp/activity.rs
 msgid "Today"
@@ -21757,9 +21699,9 @@ msgstr ""
 
 #: src/trading/confirm.rs src/ui/broker/panel.rs
 #: src/ui/fundamentals/event_popover.rs
-#: src/ui/fundamentals/financials/dividends.rs
-#: src/ui/portfolio/asset_detail.rs src/ui/portfolio/import_preview.rs
-#: src/ui/portfolio/transactions.rs src/ui/trade/tables.rs
+#: src/ui/fundamentals/financials/dividends.rs src/ui/portfolio/asset_detail.rs
+#: src/ui/portfolio/import_preview.rs src/ui/portfolio/transactions.rs
+#: src/ui/trade/tables.rs
 msgid "Type"
 msgstr "Typ"
 
@@ -21839,11 +21781,11 @@ msgstr "Godziny handlu USA"
 
 #: src/ui/setup/words.rs
 msgid ""
-"US stock data comes from Alpaca, which asks every app for an API key. A free"
-" account is enough. Without one, stock charts use Yahoo Finance."
+"US stock data comes from Alpaca, which asks every app for an API key. A free "
+"account is enough. Without one, stock charts use Yahoo Finance."
 msgstr ""
-"Dane dotyczące amerykańskich akcji pochodzą od Alpaca, która żąda klucza API"
-" od każdej aplikacji. Wystarczy bezpłatne konto. Bez niego wykresy akcji "
+"Dane dotyczące amerykańskich akcji pochodzą od Alpaca, która żąda klucza API "
+"od każdej aplikacji. Wystarczy bezpłatne konto. Bez niego wykresy akcji "
 "korzystają z Yahoo Finance."
 
 #: src/ui/settings/data_sources/words.rs
@@ -22246,8 +22188,7 @@ msgid "User guide for every feature"
 msgstr "Przewodnik użytkownika dla każdej funkcji"
 
 #: src/ui/settings/data_sources/sheet/database.rs
-#: src/ui/settings/data_sources/sheet/request.rs
-#: src/ui/settings/network/mod.rs
+#: src/ui/settings/data_sources/sheet/request.rs src/ui/settings/network/mod.rs
 msgid "User name"
 msgstr "Nazwa użytkownika"
 
@@ -22261,8 +22202,7 @@ msgstr "Funkcje zdefiniowane przez użytkownika"
 
 #: src/platform.rs
 msgid "Uses a secret kept in Windows Credential Manager"
-msgstr ""
-"Wykorzystuje tajne dane przechowywane w Menedżerze poświadczeń Windows"
+msgstr "Wykorzystuje tajne dane przechowywane w Menedżerze poświadczeń Windows"
 
 #: src/platform.rs
 msgid "Uses a secret kept in secure storage"
@@ -22275,8 +22215,8 @@ msgstr "Wykorzystuje tajne dane przechowywane w Twoim Keychain"
 #: src/ui/settings/network/mod.rs
 msgid "Uses the server below for prices, news, updates and live feeds."
 msgstr ""
-"Wykorzystuje poniższy serwer do cen, wiadomości, aktualizacji i strumieni na"
-" żywo."
+"Wykorzystuje poniższy serwer do cen, wiadomości, aktualizacji i strumieni na "
+"żywo."
 
 #: src/ui/settings/sync.rs
 msgid ""
@@ -22466,8 +22406,8 @@ msgstr "Wyświetl salda i zlecenia"
 
 #: src/ui/settings/broker_words.rs
 msgid ""
-"View lets DegenView read balances and orders. Trade lets it place and cancel"
-" orders. Transfer is never needed."
+"View lets DegenView read balances and orders. Trade lets it place and cancel "
+"orders. Transfer is never needed."
 msgstr ""
 "Umożliwia DegenView wyświetlanie sald i zleceń. Pozwala na składanie i "
 "anulowanie zleceń. Transfer nigdy nie jest potrzebny."
@@ -22533,8 +22473,7 @@ msgstr "Świece objętościowe"
 
 #: src/model/pine/bundled/mod.rs
 msgid "Volume weighted average price, restarted each day, with bands."
-msgstr ""
-"Średnia ważona objętością (VWAP), restartowana każdego dnia, z pasmami"
+msgstr "Średnia ważona objętością (VWAP), restartowana każdego dnia, z pasmami"
 
 #: src/model/drawings/tool.rs
 msgid "Volume-based"
@@ -22586,8 +22525,7 @@ msgstr "Oczekiwanie na sieć"
 
 #: src/ui/alert/center.rs
 msgid ""
-"Waiting for the price to move back across the level before it can fire "
-"again."
+"Waiting for the price to move back across the level before it can fire again."
 msgstr ""
 "Oczekiwanie, aż cena wróci przez poziom, zanim będzie mogła ponownie "
 "wyzwolić."
@@ -22830,13 +22768,13 @@ msgid ""
 "York for forex."
 msgstr ""
 "Co mierzy zmianę rynku kryptowalut lub walut. TradingView mierzy ją od "
-"poprzedniego dziennego zamknięcia: 00:00 UTC dla kryptowalut, 17:00 New York"
-" dla walut."
+"poprzedniego dziennego zamknięcia: 00:00 UTC dla kryptowalut, 17:00 New York "
+"dla walut."
 
 #: src/platform.rs
 msgid ""
-"What connected clients asked DegenView to do, newest first. Kept on this Mac"
-" only, and holds ids and results, never what a request contained."
+"What connected clients asked DegenView to do, newest first. Kept on this Mac "
+"only, and holds ids and results, never what a request contained."
 msgstr ""
 "Czego żądali podłączeni klienci od DegenView, najnowsze pierwsze. "
 "Przechowywane tylko na tym Macu, zawiera ID i wyniki, nigdy co zawierała "
@@ -22861,8 +22799,8 @@ msgstr ""
 
 #: src/platform.rs
 msgid ""
-"What connected clients asked DegenView to do. Kept on this computer only; it"
-" holds ids and results, never what a request contained."
+"What connected clients asked DegenView to do. Kept on this computer only; it "
+"holds ids and results, never what a request contained."
 msgstr ""
 "Czego klienci podłączeni do DegenView poprosili o wykonanie. Przechowywane "
 "tylko na tym komputerze; zawiera ID i wyniki, nigdy zawartość żądania."
@@ -22938,17 +22876,18 @@ msgid ""
 "are sent to {provider} with your key. DegenView has no server in between, "
 "and you pay {provider} for the usage."
 msgstr ""
-"Gdy prosisz asystenta o zmianę, otwarty skrypt i twoja wiadomość są wysyłane"
-" do {provider} z twoim kluczem. DegenView nie ma serwera pośredniczącego, a "
+"Gdy prosisz asystenta o zmianę, otwarty skrypt i twoja wiadomość są wysyłane "
+"do {provider} z twoim kluczem. DegenView nie ma serwera pośredniczącego, a "
 "za użycie płacisz {provider}."
 
 #: src/ui/settings/snapshots.rs
 msgid ""
-"Where Copy link, Open in new tab and Tweet image upload a snapshot. Turn one"
-" on to share; only one is used at a time."
+"Where Copy link, Open in new tab and Tweet image upload a snapshot. Turn one "
+"on to share; only one is used at a time."
 msgstr ""
-"Gdzie Copy link, Open in new tab i Upload a snapshot wgrywają zrzut ekranu. "
-"Włącz jeden, aby udostępnić; używany jest tylko jeden naraz."
+"Gdzie „Skopiuj link”, „Otwórz w nowej karcie” i „Obrazek na Twittera” "
+"wysyłają zrzut ekranu. Włącz jedną z opcji, aby udostępnić; używana jest "
+"tylko jedna naraz."
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Where a message holds its rows"
@@ -23023,8 +22962,8 @@ msgstr "Punkt szerokości"
 
 #: src/model/pine/bundled/mod.rs
 msgid ""
-"Wilder's Average True Range, in price units or as a percent of the close. It"
-" measures volatility, not direction, and is widely used to size stops and "
+"Wilder's Average True Range, in price units or as a percent of the close. It "
+"measures volatility, not direction, and is widely used to size stops and "
 "positions."
 msgstr ""
 "Średni prawdziwy zakres Wildera, w jednostkach cenowych lub jako procent "
@@ -23049,8 +22988,8 @@ msgid ""
 "conventionally overbought and below the lower level oversold."
 msgstr ""
 "Oscylator pędu Wildera: średni zysk nad średnią stratą w ciągu ostatnich N "
-"świec, skalowany od 0 do 100. Powyżej górnego poziomu rynek jest tradycyjnie"
-" uważany za wykupiony, a poniżej dolnego za przesprzedany."
+"świec, skalowany od 0 do 100. Powyżej górnego poziomu rynek jest tradycyjnie "
+"uważany za wykupiony, a poniżej dolnego za przesprzedany."
 
 #: src/pine_studio/commands.rs
 msgid "Will be saved as “{name}”."
@@ -23077,8 +23016,8 @@ msgid ""
 "With an address in place of a name, such as https://192.0.2.1/dns-query, "
 "your system is not asked for the server either."
 msgstr ""
-"Z adresem zamiast nazwy, takim jak https://192.0.2.1/dns-query, twoje system"
-" nie jest pytany również o serwer."
+"Z adresem zamiast nazwy, takim jak https://192.0.2.1/dns-query, twoje system "
+"nie jest pytany również o serwer."
 
 #: src/ui/settings/data_sources/sheet/database.rs
 msgid "With {placeholder} only what is new is asked for."
@@ -23099,8 +23038,7 @@ msgid "Won’t be imported"
 msgstr "Nie będzie importowane"
 
 #: src/ui/drawing/properties/forecast_pages.rs
-msgid ""
-"Worked from the volume of the bars the chart draws: no volume, no line."
+msgid "Worked from the volume of the bars the chart draws: no volume, no line."
 msgstr ""
 "Obliczane na podstawie objętości świec narysowanych na wykresie: bez "
 "objętości nie ma linii."
@@ -23212,7 +23150,7 @@ msgstr "Wzór XABCD"
 
 #: src/ui/chart/symbol_picker/results.rs
 msgid "Yahoo Finance lists no options on it."
-msgstr "Yahoo Finance nie oferuje opcji na to."
+msgstr "Yahoo Finance nie udostępnia opcji dla tego instrumentu."
 
 #: src/ui/chart/session_menu.rs
 msgid "Yahoo reports no volume outside regular hours."
@@ -23313,8 +23251,7 @@ msgstr ""
 
 #: src/ui/workspace/layout_prompts.rs
 msgid "Your changes will be lost if you switch layouts without saving."
-msgstr ""
-"Twoje zmiany zostaną utracone, jeśli przełączysz układy bez zapisania."
+msgstr "Twoje zmiany zostaną utracone, jeśli przełączysz układy bez zapisania."
 
 #: src/ui/setup/words.rs
 msgid "Your chart grids, with the markets, timeframes and drawings on them."
@@ -23555,7 +23492,7 @@ msgstr "kod"
 
 #: src/ui/settings/provider_card.rs
 msgid "collapsed"
-msgstr "złożony"
+msgstr "zwinięte"
 
 #: src/model/editor_theme/roles.rs
 msgid "color.red, math.pi and the other fixed values."
@@ -23637,8 +23574,8 @@ msgstr "Synchronizacja iCloud nie jest dostępna"
 
 #: src/ui/setup/words.rs
 msgid ""
-"iCloud Sync uses your Apple Account and your own iCloud storage, so there is"
-" nothing else to sign up for."
+"iCloud Sync uses your Apple Account and your own iCloud storage, so there is "
+"nothing else to sign up for."
 msgstr ""
 "Synchronizacja iCloud wykorzystuje Twoje konto Apple i własne miejsce na "
 "iCloud, więc nie musisz się nigdzie więcej rejestrować."
@@ -24100,8 +24037,8 @@ msgstr ""
 "Bitvavo, przeliczone na dolary według referencyjnego kursu dnia. Przepływ "
 "netto to to, co takerzy kupili minus to, co sprzedali: pokazuje, kto był "
 "agresywny, a nie kto miał rację. Liczby oznaczone jako częściowe, "
-"przytłumione liczby i przyblakłe paski obejmują tylko czas, gdy gniazda były"
-" podłączone: transakcja z wcześniej nie jest w nich zawarta."
+"przytłumione liczby i przyblakłe paski obejmują tylko czas, gdy gniazda były "
+"podłączone: transakcja z wcześniej nie jest w nich zawarta."
 
 #: src/ui/alert/center.rs
 msgid "{away}% away"
@@ -24160,7 +24097,7 @@ msgstr "{color}, wybrane. Wybierz ponownie, aby rozłączyć"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "{column} is empty"
-msgstr "{column} is empty"
+msgstr "Kolumna {column} jest pusta"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "{column} is not a number"
@@ -24230,9 +24167,9 @@ msgstr[2] "{count} aktywów"
 #: src/ui/portfolio/cards/value.rs
 msgid "{count} asset could not be priced"
 msgid_plural "{count} assets could not be priced"
-msgstr[0] "{count} asset could not be priced"
-msgstr[1] "{count} assets could not be priced"
-msgstr[2] "{count} assets could not be priced"
+msgstr[0] "Nie udało się wycenić: {count} aktywo"
+msgstr[1] "Nie udało się wycenić: {count} aktywa"
+msgstr[2] "Nie udało się wycenić: {count} aktywów"
 
 #: src/model/drawings/mod.rs src/pine_studio/drawer/mod.rs
 #: src/pine_studio/drawer/trades.rs src/ui/chart/settings/scripts/mod.rs
@@ -24383,44 +24320,44 @@ msgid_plural ""
 "{count} drawings are hidden, as in TradingView: show them from the Object "
 "tree"
 msgstr[0] ""
-"{count} drawing is hidden, as in TradingView: show it from the Object tree"
+"{count} rysunek jest ukryty, tak jak w TradingView: pokaż go w drzewie "
+"obiektów"
 msgstr[1] ""
-"{count} drawings are hidden, as in TradingView: show them from the Object "
-"tree"
+"{count} rysunki są ukryte, tak jak w TradingView: pokaż je w drzewie obiektów"
 msgstr[2] ""
-"{count} drawings are hidden, as in TradingView: show them from the Object "
-"tree"
+"{count} rysunków jest ukrytych, tak jak w TradingView: pokaż je w drzewie "
+"obiektów"
 
 #: src/ui/tradingview/words.rs
 msgid ""
-"{count} drawing is on {symbol} ({exchange}): switch the chart to that market"
-" to see it"
+"{count} drawing is on {symbol} ({exchange}): switch the chart to that market "
+"to see it"
 msgid_plural ""
 "{count} drawings are on {symbol} ({exchange}): switch the chart to that "
 "market to see them"
 msgstr[0] ""
-"{count} drawing is on {symbol} ({exchange}): switch the chart to that market"
-" to see it"
+"{count} rysunek jest na {symbol} ({exchange}): przełącz wykres na ten rynek, "
+"aby go zobaczyć"
 msgstr[1] ""
-"{count} drawings are on {symbol} ({exchange}): switch the chart to that "
-"market to see them"
+"{count} rysunki są na {symbol} ({exchange}): przełącz wykres na ten rynek, "
+"aby je zobaczyć"
 msgstr[2] ""
-"{count} drawings are on {symbol} ({exchange}): switch the chart to that "
-"market to see them"
+"{count} rysunków jest na {symbol} ({exchange}): przełącz wykres na ten "
+"rynek, aby je zobaczyć"
 
 #: src/ui/tradingview/words.rs
 msgid ""
 "{count} drawing is synced in the layout, as in TradingView: every chart of "
 "its market shows it"
 msgid_plural ""
-"{count} drawings are synced in the layout, as in TradingView: every chart of"
-" their market shows them"
+"{count} drawings are synced in the layout, as in TradingView: every chart of "
+"their market shows them"
 msgstr[0] ""
 "{count} rysunek jest zsynchronizowany w układzie, tak jak w TradingView: "
 "każdy wykres jego rynku go pokazuje"
 msgstr[1] ""
-"{count} rysunki są zsynchronizowane w układzie, tak jak w TradingView: każdy"
-" wykres ich rynku je pokazuje"
+"{count} rysunki są zsynchronizowane w układzie, tak jak w TradingView: każdy "
+"wykres ich rynku je pokazuje"
 msgstr[2] ""
 "{count} rysunków jest zsynchronizowanych w układzie, tak jak w TradingView: "
 "każdy wykres ich rynku je pokazuje"
@@ -24442,30 +24379,33 @@ msgstr[2] ""
 #: src/ui/tradingview/words.rs
 msgid "{count} drawing on {symbol}, which has no market"
 msgid_plural "{count} drawings on {symbol}, which has no market"
-msgstr[0] "{count} drawing on {symbol}, which has no market"
-msgstr[1] "{count} drawings on {symbol}, which has no market"
-msgstr[2] "{count} drawings on {symbol}, which has no market"
+msgstr[0] "{count} rysunek na {symbol}, który nie ma rynku"
+msgstr[1] "{count} rysunki na {symbol}, który nie ma rynku"
+msgstr[2] "{count} rysunków na {symbol}, który nie ma rynku"
 
 #: src/ui/tradingview/words.rs
 msgid "{count} drawing pinned to the screen can’t be brought over"
 msgid_plural "{count} drawings pinned to the screen can’t be brought over"
-msgstr[0] "{count} drawing pinned to the screen can’t be brought over"
-msgstr[1] "{count} drawings pinned to the screen can’t be brought over"
-msgstr[2] "{count} drawings pinned to the screen can’t be brought over"
+msgstr[0] "{count} rysunku przypiętego do ekranu nie można przenieść"
+msgstr[1] "{count} rysunków przypiętych do ekranu nie można przenieść"
+msgstr[2] "{count} rysunków przypiętych do ekranu nie można przenieść"
 
 #: src/ui/tradingview/words.rs
 msgid "{count} drawing that couldn’t be read"
 msgid_plural "{count} drawings that couldn’t be read"
-msgstr[0] "{count} drawing that couldn’t be read"
-msgstr[1] "{count} drawings that couldn’t be read"
-msgstr[2] "{count} drawings that couldn’t be read"
+msgstr[0] "{count} rysunek, którego nie udało się odczytać"
+msgstr[1] "{count} rysunki, których nie udało się odczytać"
+msgstr[2] "{count} rysunków, których nie udało się odczytać"
 
 #: src/ui/tradingview/words.rs
 msgid "{count} drawing was imported before and isn’t added again"
 msgid_plural "{count} drawings were imported before and aren’t added again"
-msgstr[0] "{count} drawing was imported before and isn’t added again"
-msgstr[1] "{count} drawings were imported before and aren’t added again"
-msgstr[2] "{count} drawings were imported before and aren’t added again"
+msgstr[0] ""
+"{count} rysunek został już zaimportowany i nie jest dodawany ponownie"
+msgstr[1] ""
+"{count} rysunki zostały już zaimportowane i nie są dodawane ponownie"
+msgstr[2] ""
+"{count} rysunków zostało już zaimportowanych i nie jest dodawanych ponownie"
 
 #: src/workspace/drawing/mod.rs
 msgid "{count} drawing will be removed from this chart. You can undo it."
@@ -24512,14 +24452,14 @@ msgid_plural ""
 "{count} fees are in a currency other than USD need a historical rate to be "
 "converted."
 msgstr[0] ""
-"{count} fee is in a currency other than USD needs a historical rate to be "
-"converted."
+"{count} opłata w walucie innej niż USD wymaga historycznego kursu do "
+"przeliczenia."
 msgstr[1] ""
-"{count} fees are in a currency other than USD need a historical rate to be "
-"converted."
+"{count} opłaty w walucie innej niż USD wymagają historycznego kursu do "
+"przeliczenia."
 msgstr[2] ""
-"{count} fees are in a currency other than USD need a historical rate to be "
-"converted."
+"{count} opłat w walucie innej niż USD wymaga historycznego kursu do "
+"przeliczenia."
 
 #: src/ui/settings/storage.rs
 msgid "{count} file · {size}"
@@ -24615,13 +24555,13 @@ msgstr[1] ""
 "{count} wskaźników, wraz z porównywanym symbolem, zostaną usunięte z tego "
 "wykresu. Zapisane skrypty pozostaną, a możesz to cofnąć."
 msgstr[2] ""
-"{count} wskaźników, wraz z porównywanym symbolem, zostanie usuniętych z tego"
-" wykresu. Zapisane skrypty pozostaną, a możesz to cofnąć."
+"{count} wskaźników, wraz z porównywanym symbolem, zostanie usuniętych z tego "
+"wykresu. Zapisane skrypty pozostaną, a możesz to cofnąć."
 
 #: src/workspace/chart/context/mod.rs
 msgid ""
-"{count} indicator, the {compared} compared symbols included, will be removed"
-" from this chart. Saved scripts are kept, and you can undo it."
+"{count} indicator, the {compared} compared symbols included, will be removed "
+"from this chart. Saved scripts are kept, and you can undo it."
 msgid_plural ""
 "{count} indicators, the {compared} compared symbols included, will be "
 "removed from this chart. Saved scripts are kept, and you can undo it."
@@ -24655,9 +24595,9 @@ msgstr[2] "{count} elementów są zbyt duże, aby je zsynchronizować"
 #: src/ui/settings/sync.rs
 msgid "{count} item was deleted at once"
 msgid_plural "{count} items were deleted at once"
-msgstr[0] "{count} item was deleted at once"
-msgstr[1] "{count} items were deleted at once"
-msgstr[2] "{count} items were deleted at once"
+msgstr[0] "{count} element został usunięty naraz"
+msgstr[1] "{count} elementy zostały usunięte naraz"
+msgstr[2] "{count} elementów zostało usuniętych naraz"
 
 #: src/model/chart/template/mod.rs
 msgid "{count} kept its chart type: its market cannot draw {chart_type}."
@@ -24950,9 +24890,9 @@ msgstr[2] "{count} pozycji, których krok ceny jest nieznany"
 #: src/ui/tradingview/words.rs
 msgid "{count} post is placed at an estimated height"
 msgid_plural "{count} posts are placed at an estimated height"
-msgstr[0] "{count} post is placed at an estimated height"
-msgstr[1] "{count} posts are placed at an estimated height"
-msgstr[2] "{count} posts are placed at an estimated height"
+msgstr[0] "{count} wpis ma szacowaną wysokość"
+msgstr[1] "{count} wpisy mają szacowaną wysokość"
+msgstr[2] "{count} wpisów ma szacowaną wysokość"
 
 #: src/ui/tradingview/words.rs
 msgid "{count} post is still being placed"
@@ -24964,8 +24904,7 @@ msgstr[2] "{count} wpisów jest nadal umieszczanych"
 #: src/ui/tradingview/words.rs
 msgid "{count} post whose place on the chart couldn’t be worked out"
 msgid_plural "{count} posts whose place on the chart couldn’t be worked out"
-msgstr[0] ""
-"{count} post, którego pozycja na wykresie nie mogła zostać ustalona"
+msgstr[0] "{count} post, którego pozycja na wykresie nie mogła zostać ustalona"
 msgstr[1] ""
 "{count} postów, których pozycje na wykresie nie mogły zostać ustalone"
 msgstr[2] ""
@@ -24988,16 +24927,16 @@ msgstr[2] "{count} żądań od {peer} zostało odrzuconych w ciągu minuty"
 #: src/host/custom/mod.rs src/ui/settings/data_sources/mod.rs
 msgid "{count} row could not be read"
 msgid_plural "{count} rows could not be read"
-msgstr[0] "{count} row could not be read"
-msgstr[1] "{count} rows could not be read"
-msgstr[2] "{count} rows could not be read"
+msgstr[0] "Nie udało się odczytać: {count} wiersz"
+msgstr[1] "Nie udało się odczytać: {count} wiersze"
+msgstr[2] "Nie udało się odczytać: {count} wierszy"
 
 #: src/ui/mcp/activity.rs
 msgid "{count} row dropped while the app was busy"
 msgid_plural "{count} rows dropped while the app was busy"
-msgstr[0] "{count} row dropped while the app was busy"
-msgstr[1] "{count} rows dropped while the app was busy"
-msgstr[2] "{count} rows dropped while the app was busy"
+msgstr[0] "{count} wiersz pominięto, gdy aplikacja była zajęta"
+msgstr[1] "{count} wiersze pominięto, gdy aplikacja była zajęta"
+msgstr[2] "{count} wierszy pominięto, gdy aplikacja była zajęta"
 
 #: src/ui/settings/sync.rs src/ui/tradingview/words.rs
 msgid "{count} script"
@@ -25033,8 +24972,7 @@ msgid "{count} selected webhook was deleted and will be skipped."
 msgid_plural "{count} selected webhooks were deleted and will be skipped."
 msgstr[0] "{count} wybrany Webhook został usunięty i zostanie pominięty."
 msgstr[1] "{count} wybrane Webhooki zostały usunięte i zostaną pominięte."
-msgstr[2] ""
-"{count} wybranych Webhooków zostało usuniętych i zostaną pominięte."
+msgstr[2] "{count} wybranych Webhooków zostało usuniętych i zostaną pominięte."
 
 #: src/ui/portfolio/statistics/mod.rs
 msgid "{count} sell"
@@ -25160,14 +25098,14 @@ msgid_plural ""
 "{count} unconfirmed orders belong to a different account. They are left "
 "untouched here and checked when that account is connected."
 msgstr[0] ""
-"{count} niepotwierdzone zlecenie należy do innego konta. Pozostaje ono tutaj"
-" bez zmian i jest sprawdzane, gdy to konto zostanie podłączone."
+"{count} niepotwierdzone zlecenie należy do innego konta. Pozostaje ono tutaj "
+"bez zmian i jest sprawdzane, gdy to konto zostanie podłączone."
 msgstr[1] ""
-"{count} niepotwierdzonych zleceń należy do innego konta. Pozostają one tutaj"
-" bez zmian i są sprawdzane, gdy to konto zostanie podłączone."
+"{count} niepotwierdzonych zleceń należy do innego konta. Pozostają one tutaj "
+"bez zmian i są sprawdzane, gdy to konto zostanie podłączone."
 msgstr[2] ""
-"{count} niepotwierdzonych zleceń należy do innego konta. Pozostają one tutaj"
-" bez zmian i są sprawdzane, gdy to konto zostanie podłączone."
+"{count} niepotwierdzonych zleceń należy do innego konta. Pozostają one tutaj "
+"bez zmian i są sprawdzane, gdy to konto zostanie podłączone."
 
 #: src/ui/settings/window.rs
 msgid "{count} unreconciled data gap"
@@ -25396,8 +25334,8 @@ msgid ""
 "{folder} is not writable. Install DegenView in a folder you own, such as "
 "~/.local/bin."
 msgstr ""
-"{folder} nie jest zapisywalny. Zainstaluj DegenView w folderze, który należy"
-" do Ciebie, takim jak ~/.local/bin."
+"{folder} nie jest zapisywalny. Zainstaluj DegenView w folderze, który należy "
+"do Ciebie, takim jak ~/.local/bin."
 
 #: src/service/update/install/portable_binary.rs
 msgid ""
@@ -25499,20 +25437,20 @@ msgstr "{label} ..."
 #: src/ui/chart/object_tree/mod.rs
 msgid "{label}, {count} item, collapsed"
 msgid_plural "{label}, {count} items, collapsed"
-msgstr[0] "{label}, {count} element, collapsed"
-msgstr[1] "{label}, {count} elementy, collapsed"
-msgstr[2] "{label}, {count} elementów, collapsed"
+msgstr[0] "{label}, {count} element, zwinięte"
+msgstr[1] "{label}, {count} elementy, zwinięte"
+msgstr[2] "{label}, {count} elementów, zwinięte"
 
 #: src/ui/chart/object_tree/mod.rs
 msgid "{label}, {count} item, expanded"
 msgid_plural "{label}, {count} items, expanded"
-msgstr[0] "{label}, 1 element, expanded"
-msgstr[1] "{label}, {count} elements, expanded"
-msgstr[2] "{label}, {count} elements, expanded"
+msgstr[0] "{label}, {count} element, rozwinięte"
+msgstr[1] "{label}, {count} elementy, rozwinięte"
+msgstr[2] "{label}, {count} elementów, rozwinięte"
 
 #: src/ui/mcp/activity.rs
 msgid "{label}: no limit. Set one"
-msgstr "{label}: no limit. Set one"
+msgstr "{label}: brak limitu. Ustaw go"
 
 #: src/pine_studio/drawer/figures.rs src/ui/chart/session_stats_view/parts.rs
 msgid "{label}: {value}"
@@ -25544,8 +25482,8 @@ msgstr "{low} → {high}"
 
 #: src/ui/chart/settings/indicators.rs
 msgid ""
-"{market} doesn't report per-candle volume, so bars aren't available for this"
-" chart."
+"{market} doesn't report per-candle volume, so bars aren't available for this "
+"chart."
 msgstr ""
 "{market} nie raportuje objętości na świecę, więc słupki nie są dostępne dla "
 "tego wykresu."
@@ -25585,11 +25523,13 @@ msgstr "{max} lub mniej"
 msgid ""
 "{message}\n"
 "\n"
-"No transactions were imported. Correct the source data, or restart the CoinMarketCap import and skip the affected ticker or item."
+"No transactions were imported. Correct the source data, or restart the "
+"CoinMarketCap import and skip the affected ticker or item."
 msgstr ""
 "{message}\n"
 "\n"
-"Nie zaimportowano żadnych transakcji. Popraw dane źródłowe lub ponownie uruchom import z CoinMarketCap i pomiń dotknięty symbol lub element."
+"Nie zaimportowano żadnych transakcji. Popraw dane źródłowe lub ponownie "
+"uruchom import z CoinMarketCap i pomiń dotknięty symbol lub element."
 
 #: src/ui/paper/tables.rs
 msgid ""
@@ -25701,8 +25641,8 @@ msgstr "{name} nie jest podłączony"
 
 #: src/ui/settings/data_sources/words.rs
 msgid ""
-"{name} looks like a secret. A key cannot be kept in the request body: set it"
-" under Sign-in."
+"{name} looks like a secret. A key cannot be kept in the request body: set it "
+"under Sign-in."
 msgstr ""
 "{name} wygląda jak tajemnica. Klucz nie może być przechowywany w ciele "
 "żądania: ustaw go w Zaloguj się."
@@ -25715,14 +25655,14 @@ msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
 msgid ""
-"{name} looks like a secret. Take it out of the address and set it under "
-"Sign-in."
+"{name} looks like a secret. Take it out of the address and set it under Sign-"
+"in."
 msgstr "{name} wygląda jak tajemnica. Usuń go z adresu i ustaw w Zaloguj się."
 
 #: src/ui/settings/data_sources/words.rs
 msgid ""
-"{name} looks like a secret. Write {placeholder} in its place and set the key"
-" under Sign-in."
+"{name} looks like a secret. Write {placeholder} in its place and set the key "
+"under Sign-in."
 msgstr ""
 "{name} wygląda jak tajemnica. Wpisz {placeholder} w jej miejsce i ustaw "
 "klucz pod Zaloguj się."
@@ -25757,7 +25697,7 @@ msgstr "{name}() · {calls} wywołań"
 
 #: src/ui/kit/disclosure.rs src/ui/settings/brokers.rs
 msgid "{name}, collapsed"
-msgstr "{name}, złożony"
+msgstr "{name}, zwinięte"
 
 #: src/ui/kit/disclosure.rs src/ui/settings/brokers.rs
 msgid "{name}, expanded"
@@ -25891,11 +25831,11 @@ msgstr "{provider} nie mógł zostać osiągnięty. Spróbujemy ponownie za chwi
 
 #: src/ui/fundamentals/message.rs
 msgid "{provider} did not accept the saved keys."
-msgstr "{provider} did not accept the saved keys."
+msgstr "{provider} nie zaakceptował zapisanych kluczy."
 
 #: src/service/provider_message.rs
 msgid "{provider} does not list this market"
-msgstr "{provider} does not list this market"
+msgstr "{provider} nie udostępnia tego rynku"
 
 #: src/service/provider_message.rs
 msgid "{provider} error: {message}"
@@ -25963,7 +25903,7 @@ msgstr "{relative} linki poza aplikacją"
 
 #: src/model/annotation/table.rs
 msgid "{rows} × {columns} table"
-msgstr "{rows} × {columns} tabela"
+msgstr "Tabela {rows} × {columns}"
 
 #: src/pine_studio/drawer/simulation.rs
 msgid ""
@@ -26108,8 +26048,8 @@ msgid ""
 "{signed} from now. The price is already above this level; it fires after "
 "dropping below and crossing back up."
 msgstr ""
-"{signed} od teraz. Cena jest już powyżej tego poziomu; wyzwala się po spadku"
-" poniżej i ponownym przekroczeniu w górę."
+"{signed} od teraz. Cena jest już powyżej tego poziomu; wyzwala się po spadku "
+"poniżej i ponownym przekroczeniu w górę."
 
 #: src/model/alert/draft/mod.rs
 msgid ""
@@ -26145,7 +26085,7 @@ msgstr "{source} nie ma {interval} świec"
 
 #: src/ui/chart/card/mod.rs
 msgid "{source} rate limit reached · showing the last result"
-msgstr "{source} limit reached · showing the last result"
+msgstr "Osiągnięto limit zapytań {source} · pokazuję ostatni wynik"
 
 #: src/ui/drawing/layer/forecast_shapes.rs
 msgid "{standing}, Qty: {quantity}"
@@ -26229,8 +26169,8 @@ msgstr ""
 
 #: src/ui/market_flow/book/mod.rs
 msgid ""
-"{symbol}, {venue}. Sizes are in the base coin. Traded since {time}. Stack is"
-" size added or taken away over the last 10 seconds."
+"{symbol}, {venue}. Sizes are in the base coin. Traded since {time}. Stack is "
+"size added or taken away over the last 10 seconds."
 msgstr ""
 "{symbol}, {venue}. Rozmiary są w bazowej kryptowalucie. Handlowano od "
 "{time}. Stos to rozmiar dodany lub usunięty w ciągu ostatnich 10 sekund."
@@ -26281,8 +26221,8 @@ msgstr "{ticker}: {value} ({share} portfela)"
 
 #: src/workspace/replay.rs
 msgid ""
-"{timeframe} history starts after the replay position, so the replay moved to"
-" its first bar."
+"{timeframe} history starts after the replay position, so the replay moved to "
+"its first bar."
 msgstr ""
 "{timeframe} historia zaczyna się po pozycji odtwarzania, więc odtwarzanie "
 "zostało przeniesione do jej pierwszej świecy."
@@ -26360,9 +26300,9 @@ msgstr "{title}, {scope}: {value}"
 #: src/ui/paper/panel/mod.rs
 msgid "{total} failed: {first} (and {count} more)"
 msgid_plural "{total} failed: {first} (and {count} more)"
-msgstr[0] "{total} failed: {first} (and {count} more)"
-msgstr[1] "{total} failed: {first} (and {count} more)"
-msgstr[2] "{total} failed: {first} (and {count} more)"
+msgstr[0] "Niepowodzenia: {total}: {first} (i {count} więcej)"
+msgstr[1] "Niepowodzenia: {total}: {first} (i {count} więcej)"
+msgstr[2] "Niepowodzenia: {total}: {first} (i {count} więcej)"
 
 #: src/ui/mcp/activity.rs
 msgid "{total} in all"
@@ -26380,8 +26320,7 @@ msgstr "{venue} nie można przeszukać"
 msgid ""
 "{venue} could not give prices for {assets}. DegenView tries again later."
 msgstr ""
-"{venue} nie może podać cen dla {assets}. DegenView spróbuje ponownie "
-"później."
+"{venue} nie może podać cen dla {assets}. DegenView spróbuje ponownie później."
 
 #: src/ui/market_flow/flow.rs
 msgid "{venue} does not list this market."
@@ -26410,9 +26349,12 @@ msgstr[2] ""
 msgid "{venue} has no daily prices for {assets}. Remap it in Holdings."
 msgid_plural ""
 "{venue} has no daily prices for {assets}. Remap them in Holdings."
-msgstr[0] "{venue} has no daily prices for {assets}. Remap it in Holdings."
-msgstr[1] "{venue} has no daily prices for {assets}. Remap them in Holdings."
-msgstr[2] "{venue} has no daily prices for {assets}. Remap them in Holdings."
+msgstr[0] ""
+"{venue} nie ma cen dziennych dla {assets}. Przypisz je ponownie w Aktywach."
+msgstr[1] ""
+"{venue} nie ma cen dziennych dla {assets}. Przypisz je ponownie w Aktywach."
+msgstr[2] ""
+"{venue} nie ma cen dziennych dla {assets}. Przypisz je ponownie w Aktywach."
 
 #: src/ui/chart/symbol_picker/results.rs
 msgid "{venue} has no markets under {tab}. Try another tab."
@@ -26460,8 +26402,7 @@ msgstr "{venue} · {kind}"
 #: src/ui/market_flow/flow.rs
 msgid "{venue}: in the last hour takers bought {bought} and sold {sold}"
 msgstr ""
-"{venue}: w ciągu ostatniej godziny takerzy kupili {bought} i sprzedali "
-"{sold}"
+"{venue}: w ciągu ostatniej godziny takerzy kupili {bought} i sprzedali {sold}"
 
 #: src/ui/chart/settings/scripts/rows.rs
 msgid "{what}, off"
@@ -26535,8 +26476,8 @@ msgstr "\"{name}\" jest już na tej liście obserwowanych."
 msgid ""
 "“{name}” is not installed on this Mac, so the default is used until it is."
 msgstr ""
-"\"{name}\" nie jest zainstalowany na tym Macu, więc używany jest domyślny do"
-" momentu zainstalowania."
+"\"{name}\" nie jest zainstalowany na tym Macu, więc używany jest domyślny do "
+"momentu zainstalowania."
 
 #: src/platform.rs
 msgid ""
