@@ -27,7 +27,9 @@ use degenview_market_core::{DataSource, InstrumentId, Timeframe};
 use eframe::egui::{self, Id, Ui};
 
 const WIDTH: f32 = 480.0;
-const GAP: f32 = 14.0;
+const GAP: f32 = 18.0;
+/// The pull-down of a slim settings row.
+const PICKER_WIDTH: f32 = 200.0;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct PineAlertMarket {
@@ -572,19 +574,8 @@ pub fn show(
         width,
         |ui| {
             ui.add_space(10.0);
-            sheet::inset(ui, |ui| {
-                sheet::header_picture(
-                    ui,
-                    super::art::SIZE,
-                    10.0,
-                    title,
-                    &state.draft.script_name,
-                    |ui, rect| {
-                        super::art::paint(ui, rect, super::center::AlertTab::Scripts);
-                    },
-                );
-            });
-            ui.add_space(6.0);
+            sheet::inset(ui, |ui| header(ui, title, &state.draft.script_name));
+            ui.add_space(16.0);
             let can_save = state.can_save();
             let ring = kit::focus::start_on(ctx, ui.scope_id().with("pine-focus"), None);
             kit::scroll::keep_bars_visible(ui);
@@ -609,16 +600,13 @@ pub fn show(
                         );
                         if let Some(error) = state.save_error.as_deref() {
                             ui.add_space(GAP);
-                            kit::notice_card(ui, Icon::TriangleFill, kit::RED, error, None, None);
+                            note(ui, kit::RED, error);
                         } else if can_save && state.subscriptions_repeat() {
                             ui.add_space(GAP);
-                            kit::notice_card(
+                            note(
                                 ui,
-                                Icon::TriangleFill,
                                 kit::ORANGE,
                                 tr!("An active alert already uses these settings."),
-                                None,
-                                None,
                             );
                         }
                         ui.add_space(18.0);
@@ -654,10 +642,54 @@ pub fn show(
     }
 }
 
+/// The sheet's head, like the price alert's: a bare icon, the title and what the alert runs.
+fn header(ui: &mut Ui, title: &str, script: &str) {
+    let (row, _) =
+        ui.allocate_exact_size(egui::vec2(ui.available_width(), 46.0), egui::Sense::hover());
+    let icon = egui::Rect::from_center_size(
+        egui::pos2(row.left() + 20.0, row.center().y),
+        egui::Vec2::splat(40.0),
+    );
+    kit::paint_card_badge(ui, icon, Icon::Code);
+    let left = icon.right() + 14.0;
+    let width = row.right() - left;
+    let title = kit::galley(
+        ui,
+        title,
+        size::TITLE2 + 1.0,
+        SEMIBOLD,
+        theme::text_primary(),
+        width,
+    );
+    let subtitle = kit::galley(
+        ui,
+        script,
+        size::SUBHEADLINE + 1.0,
+        REGULAR,
+        theme::text_secondary(),
+        width,
+    );
+    let top = row.center().y - (title.size().y + 2.0 + subtitle.size().y) / 2.0;
+    let next = top + title.size().y + 2.0;
+    ui.painter()
+        .galley(egui::pos2(left, top), title, theme::text_primary());
+    ui.painter()
+        .galley(egui::pos2(left, next), subtitle, theme::text_secondary());
+}
+
 /// The caption over every control of the form, the same for a picker, a field and a text box.
 /// Scoped so its zero line spacing does not reach the controls after it.
 fn title(ui: &mut Ui, text: &str) {
     ui.scope(|ui| kit::field_title(ui, text));
+}
+
+/// A warning in one line: its triangle, then the words.
+fn note(ui: &mut Ui, tint: egui::Color32, text: &str) {
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing.x = 8.0;
+        crate::ui::icons::inline(ui, Icon::TriangleFill, 13.0, tint);
+        label(ui, text);
+    });
 }
 
 fn label(ui: &mut Ui, text: &str) {
@@ -812,7 +844,7 @@ fn market_fields(ui: &mut Ui, state: &mut PineAlertEditorState) {
                     .iter()
                     .position(|item| item == session)
                     .unwrap_or(0);
-                ui.add_space(GAP);
+                ui.add_space(10.);
                 if let Some(index) = choice(ui, tr!("Session"), &labels, selected) {
                     state.draft.symbol_key =
                         session_choice::encode(&instrument.key(), sessions[index]);
@@ -824,7 +856,7 @@ fn market_fields(ui: &mut Ui, state: &mut PineAlertEditorState) {
                 tr!("Standard bars").to_owned(),
                 construction.chart_type().label().to_owned(),
             ];
-            ui.add_space(GAP);
+            ui.add_space(10.);
             if let Some(index) = choice(
                 ui,
                 tr!("Chart type"),
@@ -910,10 +942,22 @@ fn timeframe_picker(ui: &mut Ui, state: &mut PineAlertEditorState) {
     }
 }
 
-/// A caption over a full-width pull-down, like every other control of the form.
+/// A setting most alerts leave as it is: its name at the left, its pull-down at the right, like
+/// the price alert's "How often".
 fn choice(ui: &mut Ui, caption: &str, labels: &[String], selected: usize) -> Option<usize> {
-    title(ui, caption);
-    kit::menu_picker(ui, ui.available_width(), labels, selected, true)
+    ui.horizontal(|ui| {
+        ui.label(kit::text(
+            caption,
+            size::SUBHEADLINE + 1.0,
+            REGULAR,
+            theme::text_secondary(),
+        ));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            kit::menu_picker(ui, PICKER_WIDTH, labels, selected, true)
+        })
+        .inner
+    })
+    .inner
 }
 
 fn show_market_picker(
@@ -1045,7 +1089,8 @@ fn trigger_picker(ui: &mut Ui, state: &mut PineAlertEditorState) {
         .iter()
         .position(|(selector, _)| *selector == state.selected)
         .unwrap_or(0);
-    if let Some(index) = choice(ui, tr!("Condition"), &labels, selected)
+    title(ui, tr!("Condition"));
+    if let Some(index) = kit::menu_picker(ui, ui.available_width(), &labels, selected, true)
         && options[index].0 != state.selected
     {
         state.selected = options[index].0;
@@ -1072,24 +1117,6 @@ fn trigger_picker(ui: &mut Ui, state: &mut PineAlertEditorState) {
 }
 
 fn condition_message(ui: &mut Ui, state: &mut PineAlertEditorState, site: usize, default: String) {
-    let frequencies = [
-        (PineAlertFrequency::OnlyOnce, tr!("Only once")),
-        (PineAlertFrequency::OncePerBar, tr!("Once per bar")),
-        (
-            PineAlertFrequency::OncePerBarClose,
-            tr!("Once per bar close"),
-        ),
-        (PineAlertFrequency::All, tr!("Every update")),
-    ];
-    ui.add_space(GAP);
-    let labels = frequencies.map(|(_, label)| label.to_owned());
-    let selected = frequencies
-        .iter()
-        .position(|(item, _)| *item == state.frequency)
-        .unwrap_or(2);
-    if let Some(index) = choice(ui, tr!("Frequency"), &labels, selected) {
-        state.frequency = frequencies[index].0;
-    }
     ui.add_space(GAP);
     title(ui, tr!("Message"));
     let mut text = state.message.clone().unwrap_or_else(|| default.clone());
@@ -1139,19 +1166,56 @@ fn condition_message(ui: &mut Ui, state: &mut PineAlertEditorState, site: usize,
     }
 }
 
+fn frequency_row(ui: &mut Ui, state: &mut PineAlertEditorState) {
+    let frequencies = [
+        (PineAlertFrequency::OnlyOnce, tr!("Only once")),
+        (PineAlertFrequency::OncePerBar, tr!("Once per bar")),
+        (
+            PineAlertFrequency::OncePerBarClose,
+            tr!("Once per bar close"),
+        ),
+        (PineAlertFrequency::All, tr!("Every update")),
+    ];
+    let labels = frequencies.map(|(_, label)| label.to_owned());
+    let selected = frequencies
+        .iter()
+        .position(|(item, _)| *item == state.frequency)
+        .unwrap_or(2);
+    if let Some(index) = choice(ui, tr!("Frequency"), &labels, selected) {
+        state.frequency = frequencies[index].0;
+    }
+}
+
 fn details(ui: &mut Ui, state: &mut PineAlertEditorState) {
-    let name = kit::field(
-        ui,
-        ui.make_persistent_id(("alert-name", state.draft.id)),
-        tr!("Alert name"),
-        None,
-        &state.draft.script_name,
-        &mut state.snapshot.name,
-        false,
-    );
-    kit::focus::left_by_escape(&name);
-    ui.add_space(GAP);
+    if matches!(state.selected, Some(PineAlertSelector::Condition(_))) {
+        frequency_row(ui, state);
+        ui.add_space(10.0);
+    }
     expiration(ui, &mut state.snapshot, &mut state.expires_in_days);
+    ui.add_space(GAP);
+    let id = ui.make_persistent_id(("alert-name", state.draft.id));
+    let focused = ui.memory(|m| m.has_focus(id));
+    let name = kit::field_frame(focused)
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 8.0;
+                crate::ui::icons::inline(ui, Icon::List, 13.0, theme::text_secondary());
+                let width = ui.available_width();
+                kit::plain_field(
+                    ui,
+                    id,
+                    &mut state.snapshot.name,
+                    &state.draft.script_name,
+                    size::BODY,
+                    REGULAR,
+                    width,
+                )
+            })
+            .inner
+        })
+        .inner
+        .on_hover_text(tr!("Alert name"));
+    kit::focus::left_by_escape(&name);
     ui.add_space(GAP);
 }
 
