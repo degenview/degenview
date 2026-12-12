@@ -205,7 +205,6 @@ impl AlertRegistration {
         }
     }
 
-    #[cfg(test)]
     pub(super) fn service_state(&self) -> AlertServiceState {
         lock(&self.runtime_control).service_state
     }

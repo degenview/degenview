@@ -27,8 +27,8 @@
      A pace either spaces every request (`Pace::spaces_requests`: one worker, charts and failed
      fetches asked less often) or is a budget a minute (`Pace::Alpaca`: requests go at once while
      there is room, a lane of several workers, the usual refresh cadence). Only that lane's workers
-     wait for a budget (`work_queue::may_wait_for_budget`): the alerts fetch `request.security` on
-     the UI thread and chart scripts on the general workers, where a request is counted and goes.
+     wait for a budget (`work_queue::may_wait_for_budget`). Pine alerts and chart scripts run on
+     background workers. Their `request.security` calls use the shared Pine series cache.
    - For sockets, supply `venue::socket::Session` (URL, subscriptions and `Keepalive`) and parse
      `Frame`s. App feeds open sockets via `service::net::ws::run` (proxy and reconnect). Each venue
      capability attempts once. A prerequisite lookup that fails (e.g. Bybit's liquidation
@@ -1006,6 +1006,18 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
     fetch. Reset when REST replaces the forming bucket or the series changes. A current-or-newer
     socket candle wins over REST only if delivered after the fetch began (`LiveMark::guard_for`);
     REST can update the forming bar once the socket goes quiet.
+
+- `host::pine::alert_market` acquires live candles once per canonical market, timeframe and
+  session. An active chart publishes its raw candles through `service::chart_series`; alerts
+  reuse those candles and share its newest and older requests during handoff. A chartless series
+  loads the usual newest page and pages to `history::SCRIPT_DEPTH` where the venue has history.
+  One provider stream carries the required markets at each native candle length. On a disconnect,
+  alert evaluation waits for REST to repair the missing interval. Dormant charts release their
+  sockets before standalone evaluation streams the same topics.
+- Chart scripts and alerts share `request.security` source candles through `SeriesCache`.
+  Alias and chart-type ticker modifiers use the same raw series. The reach, chart span, interval,
+  session and history depth still determine what a request sees. The last run holding a series
+  releases its candles, and alert runs share backoff on a failed request.
 
 - A chart whose last answer was `ErrorKind::Unsupported` shows it in the usual error slot and is not
   refreshed again (`Chart::refresh_due`) until its market or the timeframe changes, which fetch at

@@ -31,7 +31,9 @@ impl PineDelivery {
         }
         let (endpoints, settings) = {
             let store = lock(handle);
-            let Ok(settings) = store.pine_notification_settings() else { return };
+            let Ok(settings) = store.pine_notification_settings() else {
+                return;
+            };
             (store.webhook_endpoints(), settings)
         };
         for (subscription, alert) in fired {
@@ -39,13 +41,24 @@ impl PineDelivery {
                 continue;
             }
             let dedupe_key = pine_alert_dedupe_key(subscription, alert);
-            let Some(snapshot) = &subscription.snapshot else { continue };
-            let mut event = crate::store::pine::PineAlertHistoryEvent::from_signal(subscription, alert, now_ms);
-            let desktop = snapshot.desktop && notifications_enabled(&settings);
+            let Some(snapshot) = &subscription.snapshot else {
+                continue;
+            };
+            let mut event =
+                crate::store::pine::PineAlertHistoryEvent::from_signal(subscription, alert, now_ms);
+            let desktop =
+                notifier.available() && snapshot.desktop && notifications_enabled(&settings);
             if !desktop {
                 event.desktop_delivery = crate::model::alert::AlertDeliveryState::Suppressed;
             }
-            let Ok(Some(event_id)) = lock(handle).record_pine_alert_event(subscription.id, snapshot.revision, dedupe_key.as_deref(), &event) else { continue };
+            let Ok(Some(event_id)) = lock(handle).record_pine_alert_event(
+                subscription.id,
+                snapshot.revision,
+                dedupe_key.as_deref(),
+                &event,
+            ) else {
+                continue;
+            };
             for endpoint_id in &subscription.webhook_endpoint_ids {
                 let Some(endpoint) = endpoints
                     .iter()
@@ -86,7 +99,11 @@ impl PineDelivery {
                 let mut content = script_alert_content(
                     event_id,
                     subscription.id,
-                    if snapshot.name.is_empty() { &subscription.script_name } else { &snapshot.name },
+                    if snapshot.name.is_empty() {
+                        &subscription.script_name
+                    } else {
+                        &snapshot.name
+                    },
                     &alert.message,
                     &settings,
                 );
@@ -96,7 +113,6 @@ impl PineDelivery {
             }
         }
     }
-
 }
 
 fn pine_alert_dedupe_key(
@@ -107,20 +123,55 @@ fn pine_alert_dedupe_key(
     use crate::pine::builtins::alert::frequency::AlertFrequency;
     let snapshot = subscription.snapshot.as_ref()?;
     match snapshot.selector {
-        PineAlertSelector::Condition(_) if matches!(snapshot.frequency, PineAlertFrequency::All | PineAlertFrequency::OnlyOnce) => return None,
-        PineAlertSelector::AnyAlertCall | PineAlertSelector::LegacyAll if alert.frequency == AlertFrequency::All => return None,
-        PineAlertSelector::LegacyAll => return Some(format!("{}|{}|{}|{}", subscription.id, alert.site, alert.time, alert.frequency.pine_name())),
+        PineAlertSelector::Condition(_)
+            if matches!(
+                snapshot.frequency,
+                PineAlertFrequency::All | PineAlertFrequency::OnlyOnce
+            ) =>
+        {
+            return None;
+        }
+        PineAlertSelector::AnyAlertCall | PineAlertSelector::LegacyAll
+            if alert.frequency == AlertFrequency::All =>
+        {
+            return None;
+        }
+        PineAlertSelector::LegacyAll => {
+            return Some(format!(
+                "{}|{}|{}|{}",
+                subscription.id,
+                alert.site,
+                alert.time,
+                alert.frequency.pine_name()
+            ));
+        }
         _ => {}
     }
     // A rename or webhook edit must not consume another once-per-bar slot. Conversely a
     // different condition, market, input or program starts a separate execution history.
-    let inputs = subscription.inputs.iter().collect::<std::collections::BTreeMap<_,_>>();
+    let inputs = subscription
+        .inputs
+        .iter()
+        .collect::<std::collections::BTreeMap<_, _>>();
     let identity = serde_json::to_string(&(
-        &subscription.source_hash, &subscription.symbol_key, &subscription.timeframe, inputs,
-        snapshot.selector, snapshot.frequency, snapshot.construction, &snapshot.libraries,
-    )).expect("serializable Pine configuration");
-    Some(format!("{}|{}|{}|{}|{}", subscription.id, crate::store::scripts::hash_source(&identity),
-        alert.site, alert.time, alert.frequency.pine_name()))
+        &subscription.source_hash,
+        &subscription.symbol_key,
+        &subscription.timeframe,
+        inputs,
+        snapshot.selector,
+        snapshot.frequency,
+        snapshot.construction,
+        &snapshot.libraries,
+    ))
+    .expect("serializable Pine configuration");
+    Some(format!(
+        "{}|{}|{}|{}|{}",
+        subscription.id,
+        crate::store::scripts::hash_source(&identity),
+        alert.site,
+        alert.time,
+        alert.frequency.pine_name()
+    ))
 }
 
 #[cfg(test)]
@@ -128,7 +179,9 @@ mod tests {
     use super::*;
     use crate::host::pine::subscription::PineSubscriptionHost;
     use crate::model::alert::notification::NotificationContent;
-    use crate::model::alert::pine::{PineAlertFrequency, PineAlertSelector, PineAlertSnapshot, PineAlertState};
+    use crate::model::alert::pine::{
+        PineAlertFrequency, PineAlertSelector, PineAlertSnapshot, PineAlertState,
+    };
     use crate::store::Store;
     use degenview_market_core::{Kline, Timeframe};
     use std::sync::Mutex;
@@ -152,23 +205,42 @@ alertcondition(close > 0, "Two", "right")
 alert("dynamic", alert.freq_all)"#;
         let db = Arc::new(Mutex::new(Store::open_in_memory().unwrap()));
         let mut row = PineAlertSubscription {
-            id: 33, workspace_id: None, chart_id: 0, instance_id: None, script_id: None,
-            script_name: "Signals".into(), source: source.into(), inputs: Default::default(),
-            source_hash: crate::store::scripts::hash_source(source), symbol_key: "binance:BTCUSDT".into(),
-            timeframe: "1h".into(), note: String::new(), state: PineAlertState::Active,
-            created_at_ms: 0, webhook_endpoint_ids: vec![],
+            id: 33,
+            workspace_id: None,
+            chart_id: 0,
+            instance_id: None,
+            script_id: None,
+            script_name: "Signals".into(),
+            source: source.into(),
+            inputs: Default::default(),
+            source_hash: crate::store::scripts::hash_source(source),
+            symbol_key: "binance:BTCUSDT".into(),
+            timeframe: "1h".into(),
+            note: String::new(),
+            state: PineAlertState::Active,
+            created_at_ms: 0,
+            webhook_endpoint_ids: vec![],
             snapshot: Some(PineAlertSnapshot {
                 selector: PineAlertSelector::Condition(source.rfind("alertcondition").unwrap()),
-                frequency: PineAlertFrequency::OncePerBar, revision: 1, ..Default::default()
+                frequency: PineAlertFrequency::OncePerBar,
+                revision: 1,
+                ..Default::default()
             }),
         };
         lock(&db).insert_pine_alert(&row).unwrap();
         let recorder = Recording::default();
         let delivery = PineDelivery::default();
-        let mut candles: Vec<_> = (0..5).map(|i| Kline {
-            open_time: i*3_600_000, close_time: (i+1)*3_600_000,
-            open: 100., high: 110., low: 90., close: 101., volume: 1000.,
-        }).collect();
+        let mut candles: Vec<_> = (0..5)
+            .map(|i| Kline {
+                open_time: i * 3_600_000,
+                close_time: (i + 1) * 3_600_000,
+                open: 100.,
+                high: 110.,
+                low: 90.,
+                close: 101.,
+                volume: 1000.,
+            })
+            .collect();
         let now = 17_000_000;
         for revision in 1..=2 {
             let mut runner = PineSubscriptionHost::load(&lock(&db));
@@ -177,19 +249,27 @@ alert("dynamic", alert.freq_all)"#;
             };
             assert!(update(&mut runner, &candles, now).is_empty());
             candles[4].close += 1.;
-            let signals = update(&mut runner, &candles, now+1);
+            let signals = update(&mut runner, &candles, now + 1);
             assert_eq!(signals.len(), 1);
             assert_eq!(signals[0].1.message, "right");
-            delivery.dispatch_pine(&signals, &db, &recorder, now+1);
+            delivery.dispatch_pine(&signals, &db, &recorder, now + 1);
             assert_eq!(lock(&recorder.0).as_slice(), ["right"]);
             let snapshot = row.snapshot.as_mut().unwrap();
             snapshot.name = "Renamed".into();
-            if revision == 2 { row.state = PineAlertState::Paused; }
+            if revision == 2 {
+                row.state = PineAlertState::Paused;
+            }
             assert!(lock(&db).update_pine_alert(&row, revision).unwrap());
-            delivery.dispatch_pine(&signals, &db, &recorder, now+2);
+            delivery.dispatch_pine(&signals, &db, &recorder, now + 2);
             assert_eq!(lock(&recorder.0).len(), 1);
         }
         assert!(lock(&db).delete_pine_alert(33, Some(3)).unwrap());
-        assert_eq!(lock(&db).pine_alert_history().unwrap().len(), 1);
+        let db = lock(&db);
+        assert_eq!(db.pine_alert_history().unwrap().len(), 1);
+        let batch = db.pine_since(0, 0).unwrap();
+        assert_eq!(batch.len(), 1);
+        let (id, event) = &batch[0];
+        assert_eq!(event.message, "right");
+        assert!(db.pine_since(event.timestamp_ms, *id).unwrap().is_empty());
     }
 }

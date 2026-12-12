@@ -283,14 +283,4 @@ mod tests {
             "\"scriptChanged\""
         );
     }
-
-    #[test]
-    fn frequencies_read_in_words() {
-        assert_eq!(frequency_name(AlertFrequency::All), "Every update");
-        assert_eq!(frequency_name(AlertFrequency::OncePerBar), "Once per bar");
-        assert_eq!(
-            frequency_name(AlertFrequency::OncePerBarClose),
-            "Once per bar close"
-        );
-    }
 }

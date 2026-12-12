@@ -12,14 +12,14 @@ use crate::model::pine::instance::PineInstance;
 use crate::model::pine::script::{LocalScript, ScriptType};
 use crate::model::watchlist::new_id;
 use crate::model::webhook::WebhookEndpoint;
-use crate::pine::builtins::alert::call::AlertCallSite;
+use crate::pine::builtins::alert::call::{AlertCallSite, AlertCapabilities};
 use crate::pine::compiler::{self, program::InputSchema};
 use crate::pine::inputs::values::{self, InputEdit, InputValues};
 use crate::pine::syntax::token::{DiagnosticSeverity, Limits};
 use crate::service::work_queue::{self, Pending};
 use crate::store::SharedStore;
 use crate::store::scripts::{ScriptStore, hash_source, registry::LibraryRegistry};
-use crate::ui::chart::symbol_picker::{self, SymbolPicker};
+use crate::ui::chart::symbol_picker::{self, SymbolPicker, supports_script_alert_market};
 use crate::ui::icons::Icon;
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, sheet, size};
 use crate::ui::{theme, webhook::picker};
@@ -58,9 +58,7 @@ pub struct PineAlertEditorState {
     selected: Option<PineAlertSelector>,
     values: InputValues,
     schema: InputSchema,
-    conditions: Vec<AlertCallSite>,
-    has_calls: bool,
-    unsupported_strategy_fills: bool,
+    capabilities: AlertCapabilities,
     frequency: PineAlertFrequency,
     message: Option<String>,
     expires_in_days: Option<u16>,
@@ -75,7 +73,6 @@ pub struct PineAlertEditorState {
     library_error: Option<String>,
     choosing_script: bool,
     market_picker: SymbolPicker,
-    unsupported_market: bool,
     sends_to_webhooks: bool,
 }
 
@@ -92,9 +89,7 @@ struct ScriptDescription {
     name: String,
     libraries: std::collections::BTreeMap<String, String>,
     schema: InputSchema,
-    conditions: Vec<AlertCallSite>,
-    has_calls: bool,
-    unsupported_strategy_fills: bool,
+    capabilities: AlertCapabilities,
 }
 
 impl PineAlertEditorState {
@@ -210,9 +205,7 @@ impl PineAlertEditorState {
             selected,
             values,
             schema: InputSchema::default(),
-            conditions: Vec::new(),
-            has_calls: false,
-            unsupported_strategy_fills: false,
+            capabilities: AlertCapabilities::default(),
             frequency: snapshot.frequency,
             message: snapshot.message.clone(),
             expires_in_days: None,
@@ -227,7 +220,6 @@ impl PineAlertEditorState {
             library_load: None,
             library_error: None,
             choosing_script: false,
-            unsupported_market: false,
             sends_to_webhooks,
         }
     }
@@ -281,7 +273,12 @@ impl PineAlertEditorState {
                 self.updating = false;
                 match result {
                     Ok(description)
-                        if description.has_calls || !description.conditions.is_empty() =>
+                        if description.capabilities.has_alert_calls
+                            || !description.capabilities.conditions.is_empty()
+                            || self.selected == Some(PineAlertSelector::LegacyAll)
+                                && description
+                                    .capabilities
+                                    .supports(PineAlertSelector::LegacyAll) =>
                     {
                         self.accept(description, true);
                     }
@@ -317,25 +314,30 @@ impl PineAlertEditorState {
 
     fn accept(&mut self, description: ScriptDescription, updating: bool) {
         if updating && let Some(PineAlertSelector::Condition(site)) = self.selected {
-            self.selected = remap_condition(&self.conditions, &description.conditions, site);
+            self.selected = remap_condition(
+                &self.capabilities.conditions,
+                &description.capabilities.conditions,
+                site,
+            );
         }
         self.draft.source_hash = hash_source(&description.source);
         self.draft.source = description.source;
         self.draft.script_name = description.name;
         self.snapshot.libraries = description.libraries;
         self.schema = description.schema;
-        self.conditions = description.conditions;
-        self.has_calls = description.has_calls;
-        self.unsupported_strategy_fills = description.unsupported_strategy_fills;
+        self.capabilities = description.capabilities;
         self.current_script_error = None;
-        self.values = values::prune_values(&self.values, &self.schema);
+        if self.creating || self.legacy || updating {
+            self.values = values::prune_values(&self.values, &self.schema);
+        }
         if self.selected.is_none() && self.creating && !updating {
-            self.selected = if self.has_calls && self.conditions.is_empty() {
-                Some(PineAlertSelector::AnyAlertCall)
-            } else if let [site] = self.conditions.as_slice() {
-                Some(PineAlertSelector::Condition(site.site))
-            } else {
-                None
+            self.selected = match (
+                self.capabilities.has_alert_calls,
+                self.capabilities.conditions.as_slice(),
+            ) {
+                (true, []) => Some(PineAlertSelector::AnyAlertCall),
+                (false, [site]) => Some(PineAlertSelector::Condition(site.site)),
+                _ => None,
             };
         }
     }
@@ -348,11 +350,9 @@ impl PineAlertEditorState {
         self.draft.script_name = script.name.clone();
         self.draft.source.clone_from(&script.source);
         self.selected = None;
-        self.conditions.clear();
+        self.capabilities = AlertCapabilities::default();
         self.schema = InputSchema::default();
         self.values.clear();
-        self.has_calls = false;
-        self.unsupported_strategy_fills = false;
         self.message = None;
         self.current_script_error = None;
         self.needs_compile = true;
@@ -371,55 +371,67 @@ impl PineAlertEditorState {
     }
 
     fn selector_is_valid(&self) -> bool {
-        match self.selected {
-            Some(PineAlertSelector::AnyAlertCall) => self.has_calls,
-            Some(PineAlertSelector::Condition(site)) => {
-                self.conditions.iter().any(|item| item.site == site)
-            }
-            Some(PineAlertSelector::LegacyAll) => self.has_calls || !self.conditions.is_empty(),
-            None => false,
+        self.selected
+            .is_some_and(|selector| self.capabilities.supports(selector))
+    }
+
+    fn frequency(&self) -> PineAlertFrequency {
+        if matches!(self.selected, Some(PineAlertSelector::Condition(_))) {
+            self.frequency
+        } else {
+            PineAlertFrequency::All
         }
     }
 
     fn can_save(&self) -> bool {
         self.compile.is_none()
             && !self.needs_compile
-            && !self.unsupported_market
             && self.current_script_error.is_none()
             && self.selector_is_valid()
-            && self
-                .market()
-                .is_some_and(|(market, _)| supported_market(market.source))
-            && Timeframe::parse(&self.draft.timeframe).is_ok()
+            && self.market().is_some_and(|(market, session)| {
+                supports_script_alert_market(market.source)
+                    && Timeframe::parse(&self.draft.timeframe)
+                        .is_ok_and(|timeframe| serves_timeframe(&market, session, timeframe))
+            })
     }
 
     fn subscriptions_repeat(&self) -> bool {
-        degenview_market_core::lock::lock(&self.store)
-            .pine_subscriptions_cached()
-            .iter()
-            .any(|alert| {
-                alert.id != self.draft.id
-                    && alert.is_active()
-                    && alert.symbol_key == self.draft.symbol_key
-                    && alert.timeframe == self.draft.timeframe
-                    && alert.source_hash == self.draft.source_hash
-                    && alert.input_values() == self.values
-                    && alert.snapshot.as_ref().is_some_and(|snapshot| {
-                        Some(snapshot.selector) == self.selected
-                            && snapshot.construction == self.snapshot.construction
-                            && snapshot.frequency == self.frequency
-                    })
-            })
+        let subscriptions =
+            degenview_market_core::lock::lock(&self.store).pine_subscriptions_cached();
+        let timeframe = Timeframe::parse(&self.draft.timeframe).expect("validated timeframe");
+        let symbol_key = self.symbol_key_for(timeframe);
+        subscriptions.iter().any(|alert| {
+            alert.id != self.draft.id
+                && alert.is_active()
+                && alert.symbol_key == symbol_key
+                && Timeframe::parse(&alert.timeframe).ok() == Some(timeframe)
+                && alert.source_hash == self.draft.source_hash
+                && alert.snapshot.as_ref().is_some_and(|snapshot| {
+                    Some(snapshot.selector) == self.selected
+                        && snapshot.construction == self.snapshot.construction
+                        && snapshot.libraries == self.snapshot.libraries
+                        && (!matches!(self.selected, Some(PineAlertSelector::Condition(_)))
+                            || snapshot.frequency == self.frequency())
+                })
+                && alert.input_values() == self.values
+        })
+    }
+
+    fn symbol_key_for(&self, timeframe: Timeframe) -> String {
+        let (market, session) = self.market().expect("validated market");
+        let shown = market
+            .source
+            .session_shown(&market.symbol, timeframe, session);
+        session_choice::encode(&market.key(), shown)
     }
 
     fn save(&self) -> PineAlertEditorOutcome {
         let selector = self.selected.expect("validated selector");
         let condition = matches!(selector, PineAlertSelector::Condition(_));
         let mut alert = self.draft.clone();
-        alert.timeframe = Timeframe::parse(&alert.timeframe)
-            .expect("validated timeframe")
-            .interval()
-            .to_owned();
+        let timeframe = Timeframe::parse(&alert.timeframe).expect("validated timeframe");
+        alert.timeframe = timeframe.interval();
+        alert.symbol_key = self.symbol_key_for(timeframe);
         alert.note = alert.note.trim().to_owned();
         alert.inputs = self
             .values
@@ -431,11 +443,14 @@ impl PineAlertEditorState {
         }
         alert.snapshot = Some(PineAlertSnapshot {
             selector,
-            frequency: if condition {
-                self.frequency
-            } else {
-                PineAlertFrequency::All
-            },
+            condition_title: self
+                .capabilities
+                .conditions
+                .iter()
+                .find(|site| selector == PineAlertSelector::Condition(site.site))
+                .and_then(condition_title)
+                .map(str::to_owned),
+            frequency: self.frequency(),
             message: if condition {
                 self.message.clone()
             } else {
@@ -475,10 +490,15 @@ fn describe(
         name,
         libraries: program.alert_libraries(),
         schema: program.input_schema,
-        conditions: capabilities.conditions,
-        has_calls: capabilities.has_alert_calls,
-        unsupported_strategy_fills: capabilities.strategy_order_fills_unavailable,
+        capabilities,
     })
+}
+
+fn condition_title(site: &AlertCallSite) -> Option<&str> {
+    site.title
+        .as_deref()
+        .map(str::trim)
+        .filter(|title| !title.is_empty())
 }
 
 fn remap_condition(
@@ -486,14 +506,10 @@ fn remap_condition(
     new: &[AlertCallSite],
     site: usize,
 ) -> Option<PineAlertSelector> {
-    let title = old
-        .iter()
-        .find(|condition| condition.site == site)?
-        .title
-        .as_deref()?;
+    let title = condition_title(old.iter().find(|condition| condition.site == site)?)?;
     if old
         .iter()
-        .filter(|condition| condition.title.as_deref() == Some(title))
+        .filter(|condition| condition_title(condition) == Some(title))
         .count()
         != 1
     {
@@ -501,7 +517,7 @@ fn remap_condition(
     }
     let mut matching = new
         .iter()
-        .filter(|condition| condition.title.as_deref() == Some(title));
+        .filter(|condition| condition_title(condition) == Some(title));
     let replacement = matching.next()?;
     matching
         .next()
@@ -509,9 +525,23 @@ fn remap_condition(
         .then_some(PineAlertSelector::Condition(replacement.site))
 }
 
-fn supported_market(source: DataSource) -> bool {
-    !source.is_prediction_market()
-        && !matches!(source, DataSource::CoinMarketCap | DataSource::Formula)
+fn serves_timeframe(
+    market: &InstrumentId,
+    session: degenview_market_core::market::session::SessionMode,
+    timeframe: Timeframe,
+) -> bool {
+    match market.source {
+        DataSource::CoinGecko
+        | DataSource::CryptoCap
+        | DataSource::Custom
+        | DataSource::Formula => market.source.serves(timeframe),
+        _ => market
+            .venue_symbol()
+            .in_session(session)
+            .for_timeframe(timeframe)
+            .plan(timeframe)
+            .is_some(),
+    }
 }
 
 pub fn show(
@@ -568,19 +598,24 @@ pub fn show(
                             ui,
                             tr!("This alert keeps running if you close or change the chart."),
                         );
-                        if let Some(error) = &state.save_error {
-                            ui.add_space(GAP);
-                            label(ui, error);
-                        }
-                        if state.can_save() && state.subscriptions_repeat() {
-                            ui.add_space(GAP);
-                            label(ui, tr!("An active alert already uses these settings."));
-                        }
                         ui.add_space(GAP);
                     });
                 });
+            let can_save = state.can_save();
+            let notice = state.save_error.as_deref().or_else(|| {
+                (can_save && state.subscriptions_repeat())
+                    .then(|| tr!("An active alert already uses these settings."))
+            });
+            if let Some(notice) = notice {
+                sheet::inset(ui, |ui| {
+                    ui.separator();
+                    ui.add_space(8.0);
+                    label(ui, notice);
+                    ui.add_space(8.0);
+                });
+            }
             sheet::footer(ui, |ui| {
-                if kit::sheet_button(ui, submit, true, state.can_save()).clicked() {
+                if kit::sheet_button(ui, submit, true, can_save).clicked() {
                     state.save_error = None;
                     outcome = Some(state.save());
                 }
@@ -664,25 +699,25 @@ fn market_fields(ui: &mut Ui, state: &mut PineAlertEditorState) {
             instrument.source.name_beside(&instrument.symbol)
         )
     });
-    if kit::sheet_button(
-        ui,
-        description.as_deref().unwrap_or(tr!("Choose a market…")),
-        false,
-        true,
-    )
-    .clicked()
-    {
+    let market_label = description.as_deref().unwrap_or(tr!("Choose a market…"));
+    let button = egui::Button::new(kit::text(
+        market_label,
+        size::BODY,
+        REGULAR,
+        theme::text_primary(),
+    ))
+    .truncate();
+    if ui.add(button).on_hover_text(market_label).clicked() {
         let current = market
             .as_ref()
             .map_or("", |(instrument, _)| instrument.symbol.as_str());
         let source = market.as_ref().map(|(instrument, _)| instrument.source);
-        state.market_picker.open(current, source);
+        state.market_picker.open_for_alert(current, source);
         ui.ctx().request_repaint();
     }
-    if state.unsupported_market
-        || market
-            .as_ref()
-            .is_some_and(|(instrument, _)| !supported_market(instrument.source))
+    if market
+        .as_ref()
+        .is_some_and(|(instrument, _)| !supports_script_alert_market(instrument.source))
     {
         label(ui, tr!("Script alerts are unavailable for this market."));
     }
@@ -712,7 +747,9 @@ fn market_fields(ui: &mut Ui, state: &mut PineAlertEditorState) {
         {
             state.draft.timeframe = timeframe.interval().to_owned();
         }
-        if let Some((instrument, session)) = &market {
+        if let Some((instrument, session)) = &market
+            && Timeframe::parse(&state.draft.timeframe).is_ok_and(Timeframe::is_intraday)
+        {
             let sessions = instrument.source.session_choices(&instrument.symbol);
             if sessions.len() > 1 {
                 let labels: Vec<_> = sessions
@@ -740,8 +777,22 @@ fn market_fields(ui: &mut Ui, state: &mut PineAlertEditorState) {
             }
         }
     });
-    if Timeframe::parse(&state.draft.timeframe).is_err() {
-        label(ui, tr!("Enter a timeframe such as 15m, 1h or 1D."));
+    match (Timeframe::parse(&state.draft.timeframe), market) {
+        (Err(_), _) => label(ui, tr!("Enter a timeframe such as 15m, 1h or 1D.")),
+        (Ok(timeframe), Some((market, session)))
+            if supports_script_alert_market(market.source)
+                && !serves_timeframe(&market, session, timeframe) =>
+        {
+            label(
+                ui,
+                &tr!(
+                    "{source} has no {interval} candles",
+                    source = market.source.name_beside(&market.symbol),
+                    interval = timeframe.label()
+                ),
+            );
+        }
+        _ => {}
     }
     ui.add_space(GAP);
 }
@@ -768,20 +819,17 @@ fn show_market_picker(
         },
     ) {
         Some(symbol_picker::Output::Replace(result) | symbol_picker::Output::Add(result)) => {
-            state.unsupported_market = !supported_market(result.source);
-            if !state.unsupported_market {
-                let (previous, previous_session) = state.market().unzip();
-                let instrument = InstrumentId::new(result.source, result.full_symbol);
-                let session = if previous
-                    .as_ref()
-                    .is_some_and(|previous| previous.is_same_market(&instrument))
-                {
-                    previous_session.unwrap_or_default()
-                } else {
-                    Default::default()
-                };
-                state.draft.symbol_key = session_choice::encode(&instrument.key(), session);
-            }
+            let (previous, previous_session) = state.market().unzip();
+            let instrument = InstrumentId::new(result.source, result.full_symbol);
+            let session = if previous
+                .as_ref()
+                .is_some_and(|previous| previous.is_same_market(&instrument))
+            {
+                previous_session.unwrap_or_default()
+            } else {
+                Default::default()
+            };
+            state.draft.symbol_key = session_choice::encode(&instrument.key(), session);
             ctx.request_repaint();
             None
         }
@@ -806,7 +854,11 @@ fn signal_fields(ui: &mut Ui, state: &mut PineAlertEditorState) {
         label(ui, error);
     } else if state.draft.source.is_empty() {
         label(ui, tr!("Choose a script to see its alert conditions."));
-    } else if !state.has_calls && state.conditions.is_empty() {
+    } else if !state.capabilities.has_alert_calls
+        && state.capabilities.conditions.is_empty()
+        && !(state.selected == Some(PineAlertSelector::LegacyAll)
+            && state.capabilities.supports(PineAlertSelector::LegacyAll))
+    {
         label(
             ui,
             tr!("The script has no alert() or alertcondition() calls."),
@@ -814,7 +866,7 @@ fn signal_fields(ui: &mut Ui, state: &mut PineAlertEditorState) {
     } else {
         trigger_picker(ui, state);
     }
-    if state.unsupported_strategy_fills {
+    if state.capabilities.strategy_order_fills_unavailable {
         label(
             ui,
             tr!("Strategy order fills are unavailable as alert conditions."),
@@ -828,30 +880,30 @@ fn signal_fields(ui: &mut Ui, state: &mut PineAlertEditorState) {
 
 fn trigger_picker(ui: &mut Ui, state: &mut PineAlertEditorState) {
     let mut options = vec![(None, tr!("Choose a condition…").to_owned())];
-    if state.legacy || state.selected == Some(PineAlertSelector::LegacyAll) {
+    if (state.legacy || state.selected == Some(PineAlertSelector::LegacyAll))
+        && state.capabilities.supports(PineAlertSelector::LegacyAll)
+    {
         options.push((
             Some(PineAlertSelector::LegacyAll),
             tr!("All script alerts (legacy)").to_owned(),
         ));
     }
-    if state.has_calls {
+    if state.capabilities.has_alert_calls {
         options.push((
             Some(PineAlertSelector::AnyAlertCall),
             tr!("Any alert() function call").to_owned(),
         ));
     }
-    for site in &state.conditions {
+    for site in &state.capabilities.conditions {
+        let name = condition_title(site);
         let duplicate = state
+            .capabilities
             .conditions
             .iter()
-            .filter(|condition| condition.title == site.title)
+            .filter(|condition| condition_title(condition) == name)
             .count()
             > 1;
-        let name = site
-            .title
-            .as_deref()
-            .filter(|title| !title.is_empty())
-            .unwrap_or(tr!("Untitled condition"));
+        let name = name.unwrap_or(tr!("Untitled condition"));
         let label = if duplicate {
             tr!(
                 "{name} · line {line}:{column}",
@@ -879,6 +931,7 @@ fn trigger_picker(ui: &mut Ui, state: &mut PineAlertEditorState) {
     match state.selected {
         Some(PineAlertSelector::Condition(site)) => {
             let default = state
+                .capabilities
                 .conditions
                 .iter()
                 .find(|condition| condition.site == site)
@@ -944,7 +997,9 @@ fn condition_message(ui: &mut Ui, state: &mut PineAlertEditorState, default: Str
             &AlertMessageContext {
                 ticker: Some(market.canonical_symbol()),
                 exchange: Some(market.source.display_name().to_owned()),
-                interval: Some(message::trading_view_interval(&state.draft.timeframe)),
+                interval: Timeframe::parse(&state.draft.timeframe)
+                    .ok()
+                    .map(|timeframe| message::trading_view_interval(&timeframe.interval())),
                 now_ms: now_ms(),
                 ..AlertMessageContext::default()
             },
@@ -1043,4 +1098,136 @@ fn expiration(ui: &mut Ui, snapshot: &mut PineAlertSnapshot, days: &mut Option<u
             *days = *selection;
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::{Arc, Mutex};
+
+    fn store() -> SharedStore {
+        Arc::new(Mutex::new(crate::store::Store::open_in_memory().unwrap()))
+    }
+
+    fn source(body: &str) -> String {
+        format!("//@version=6\nindicator(\"Signals\")\n{body}\nplot(close)\n")
+    }
+
+    fn describe_body(body: &str) -> ScriptDescription {
+        describe(source(body), "Signals".to_owned(), None).unwrap()
+    }
+
+    fn editor(body: &str) -> PineAlertEditorState {
+        let description = describe_body(body);
+        let mut state = PineAlertEditorState::from_script(
+            store(),
+            None,
+            description.name.clone(),
+            description.source.clone(),
+            Default::default(),
+            Some(PineAlertMarket {
+                symbol_key: "BINANCE:BTCUSDT".to_owned(),
+                timeframe: "60m".to_owned(),
+                construction: Some(Construction::HeikinAshi),
+            }),
+        );
+        state.needs_compile = false;
+        state.accept(description, false);
+        state
+    }
+
+    fn save(state: &PineAlertEditorState) -> PineAlertSubscription {
+        assert!(state.can_save());
+        let PineAlertEditorOutcome::Save(alert) = state.save() else {
+            unreachable!("a validated draft saves");
+        };
+        alert
+    }
+
+    #[test]
+    fn a_single_named_condition_is_ready_and_persists_its_title() {
+        let mut state = editor("alertcondition(close > open, \"Rise\", \"{{ticker}} rose\")");
+        state.message = Some("{{ticker}} starts rising".into());
+        state.snapshot.desktop = false;
+        let alert = save(&state);
+        let snapshot = alert.snapshot.unwrap();
+        assert_eq!(alert.timeframe, "1h");
+        assert_eq!(alert.workspace_id, None);
+        assert_eq!(snapshot.selector, state.selected.unwrap());
+        assert_eq!(snapshot.condition_title.as_deref(), Some("Rise"));
+        assert_eq!(snapshot.frequency, PineAlertFrequency::OncePerBarClose);
+        assert_eq!(
+            snapshot.message.as_deref(),
+            Some("{{ticker}} starts rising")
+        );
+        assert_eq!(snapshot.construction, Some(Construction::HeikinAshi));
+        assert!(!snapshot.desktop);
+    }
+
+    #[test]
+    fn a_mixed_script_requires_a_choice_and_dynamic_calls_use_the_scripts_settings() {
+        let mut state = editor("alertcondition(close > open, \"Rise\", \"rise\")\nalert(\"tick\")");
+        assert_eq!(state.selected, None);
+        assert!(!state.can_save());
+        state.selected = Some(PineAlertSelector::AnyAlertCall);
+        state.message = Some("This draft was edited as a named condition".into());
+        let snapshot = save(&state).snapshot.unwrap();
+        assert_eq!(snapshot.selector, PineAlertSelector::AnyAlertCall);
+        assert_eq!(snapshot.condition_title, None);
+        assert_eq!(snapshot.message, None);
+    }
+
+    #[test]
+    fn updating_remaps_a_unique_title_and_never_chooses_between_duplicates() {
+        let mut state = editor("alertcondition(close > open, \"Rise\", \"rise\")");
+        let original = save(&state);
+        state.creating = false;
+        state.draft = original.clone();
+        state.accept(
+            describe_body("// inserted line\nalertcondition(close > open, \"Rise\", \"updated\")"),
+            true,
+        );
+        let updated = save(&state);
+        assert_eq!(updated.id, original.id);
+        assert_eq!(updated.created_at_ms, original.created_at_ms);
+        assert_ne!(updated.source_hash, original.source_hash);
+        let before = original.snapshot.unwrap();
+        let after = updated.snapshot.unwrap();
+        assert_ne!(before.selector, after.selector);
+        assert_eq!(before.condition_title, after.condition_title);
+        state.accept(describe_body("alertcondition(close > open, \"Rise\", \"first\")\nalertcondition(close < open, \"Rise\", \"second\")"), true);
+        assert_eq!(state.selected, None);
+        assert!(!state.can_save());
+    }
+
+    #[test]
+    #[ignore = "renders sample sheets for visual inspection"]
+    fn gallery_of_the_script_alert_sheets() {
+        use crate::ui::render_tests::{Screen, gallery_dir};
+        use crate::ui::theme::AppTheme;
+        if gallery_dir().is_none() {
+            return;
+        }
+        for (name, theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
+            for (case, source) in [
+                (
+                    "named",
+                    r#"alertcondition(close > open, "Rise", "{{ticker}} rose")"#,
+                ),
+                ("dynamic", r#"alert("tick")"#),
+            ] {
+                let mut state = editor(source);
+                let mut screen = Screen::new(egui::vec2(640.0, 900.0));
+                crate::ui::theme::apply(&screen.ctx, theme);
+                let mut last = None;
+                for _ in 0..4 {
+                    crate::ui::theme::sync(&screen.ctx);
+                    last = Some(screen.run(Vec::new(), |ui| {
+                        let _ = show(ui.ctx(), &mut state, &[]);
+                    }));
+                }
+                screen.save(&format!("script-alert-{case}-{name}"), last.unwrap());
+            }
+        }
+    }
 }

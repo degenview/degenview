@@ -379,3 +379,20 @@ fn paused_expired_stale_and_historical_events_do_not_claim() {
     assert_eq!(expired.state, PineAlertState::Expired);
     assert_eq!(expired.snapshot.unwrap().revision, 3);
 }
+
+#[test]
+fn an_unmatched_legacy_alert_requires_explicit_review_even_if_the_chart_returns() {
+    let store = Store::open_in_memory().unwrap();
+    let original = subscription(1);
+    store
+        .replace_pine_subscriptions(std::slice::from_ref(&original))
+        .unwrap();
+    assert!(store.begin_pine_alert_migration(1).unwrap());
+    assert!(!store.begin_pine_alert_migration(1).unwrap());
+    assert_eq!(store.pine_alert(1).unwrap().unwrap(), original);
+    assert!(
+        store
+            .review_pine_alert(&original, &confirmed_alert(1))
+            .unwrap()
+    );
+}

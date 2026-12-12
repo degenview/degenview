@@ -115,7 +115,9 @@ pub(super) fn show_tab(
                     WorkspaceAction::OpenPineScripts => AppAction::OpenPine,
                     WorkspaceAction::ScriptsImported => AppAction::ScriptsImported,
                     WorkspaceAction::OpenPineSource(target) => AppAction::OpenPineSource(target),
-                    WorkspaceAction::SavePineAlert(alert) => AppAction::SavePineAlert(Box::new(alert)),
+                    WorkspaceAction::SavePineAlert(alert) => {
+                        AppAction::SavePineAlert(Box::new(alert))
+                    }
                     WorkspaceAction::OpenAlerts => AppAction::OpenAlerts,
                     WorkspaceAction::OpenFinancials(instrument, place) => {
                         AppAction::OpenFinancials(instrument, place)
@@ -179,7 +181,9 @@ pub(super) fn show_tab(
                         name,
                         source,
                     },
-                    PineStudioAction::SavePineAlert(alert) => AppAction::SavePineAlert(Box::new(alert)),
+                    PineStudioAction::SavePineAlert(alert) => {
+                        AppAction::SavePineAlert(Box::new(alert))
+                    }
                     PineStudioAction::OpenOandaSettings => AppAction::OpenOandaSettings,
                     PineStudioAction::OpenTiingoSettings => AppAction::OpenTiingoSettings,
                     PineStudioAction::OpenAlpacaSettings => AppAction::OpenAlpacaSettings,
@@ -644,34 +648,51 @@ impl DegenViewApp {
         self.add_market_tab(item, None, ctx)
     }
 
-    pub(super) fn open_alert_chart(&mut self, symbol_key: &str, timeframe: &str, ctx: &egui::Context) {
+    pub(super) fn open_alert_chart(
+        &mut self,
+        symbol_key: &str,
+        timeframe: &str,
+        ctx: &egui::Context,
+    ) {
         let (key, session) = crate::model::chart::session_choice::split(symbol_key);
         if let Some((source, symbol)) = degenview_market_core::market::venue::resolve(
-            key, crate::service::keychain::api_keys::stock_source()
-        ) && let Ok(timeframe) = Timeframe::parse(timeframe) {
-            let item = WatchlistInstrument::from_market(source, &source.display_symbol(&symbol), &symbol);
+            key,
+            crate::service::keychain::api_keys::stock_source(),
+        ) && let Ok(timeframe) = Timeframe::parse(timeframe)
+        {
+            let item =
+                WatchlistInstrument::from_market(source, &source.display_symbol(&symbol), &symbol);
             self.add_market_tab(item, Some((timeframe, session)), ctx);
         }
     }
 
-    fn add_market_tab(&mut self, item: WatchlistInstrument, context: Option<(Timeframe, degenview_market_core::market::session::SessionMode)>, ctx: &egui::Context) {
+    fn add_market_tab(
+        &mut self,
+        item: WatchlistInstrument,
+        context: Option<(
+            Timeframe,
+            degenview_market_core::market::session::SessionMode,
+        )>,
+        ctx: &egui::Context,
+    ) {
         let id = self.tabs.allocate_id();
         let mut workspace = ChartWorkspace::new_for_watchlist(
-                id,
-                &item,
-                Arc::clone(&self.watchlist),
-                self.quote_book.clone(),
-                self.quote_coordinator.clone(),
-                self.store.clone(),
-                ctx,
-            );
+            id,
+            &item,
+            Arc::clone(&self.watchlist),
+            self.quote_book.clone(),
+            self.quote_coordinator.clone(),
+            self.store.clone(),
+            ctx,
+        );
         if let Some((timeframe, session)) = context {
             workspace.set_timeframe_for_mcp(timeframe, ctx);
             if let Some(target) = workspace.focused_pine_target() {
                 let _ = workspace.set_session(target.on.chart_id, session, ctx);
             }
         }
-        self.tabs.register(TabSlot::new(TabContent::Chart(Box::new(workspace))), None);
+        self.tabs
+            .register(TabSlot::new(TabContent::Chart(Box::new(workspace))), None);
     }
 
     pub(super) fn open_portfolio(&mut self, ctx: &egui::Context) {

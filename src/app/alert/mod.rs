@@ -42,6 +42,8 @@ pub(super) struct AlertCoordinator {
     fx: AlertFxFeed,
     window: AlertsWindow,
     banner: AlertBannerState,
+    script_cursor: Option<(i64, i64)>,
+    last_script_poll: i64,
 }
 
 impl AlertCoordinator {
@@ -69,6 +71,8 @@ impl AlertCoordinator {
             fx: AlertFxFeed::new(fx_rates),
             window: AlertsWindow::default(),
             banner: AlertBannerState::default(),
+            script_cursor: None,
+            last_script_poll: i64::MIN / 2,
         }
     }
 
@@ -95,7 +99,10 @@ impl AlertCoordinator {
     }
 
     pub(super) fn show_save_error(&self, ctx: &egui::Context, error: rusqlite::Error) {
-        self.window.set_error(crate::i18n::tr!("Could not save alert. {error}", error = error.to_string()));
+        self.window.set_error(crate::i18n::tr!(
+            "Could not save alert. {error}",
+            error = error.to_string()
+        ));
         self.window.open(ctx);
     }
 
@@ -161,6 +168,34 @@ impl AlertCoordinator {
             let store = lock(store);
             lock(&self.host).reload_from_store(&store, now)
         };
+        // The login item can have delivered events while the GUI was away. Only recent
+        // deliveries get a banner; older unseen events still contribute to the bell.
+        if now.saturating_sub(self.last_script_poll) >= 500 {
+            self.last_script_poll = now;
+            let db = lock(store);
+            let (at, rowid) = *self
+                .script_cursor
+                .get_or_insert_with(|| (db.last_seen_at().unwrap_or(now), i64::MAX));
+            if let Ok(rows) = db.pine_since(at, rowid)
+                && !rows.is_empty()
+            {
+                let mut host = lock(&self.host);
+                for (id, event) in rows {
+                    self.script_cursor = Some((event.timestamp_ms, id));
+                    host.receive_script(&db, event.id, event.timestamp_ms);
+                    if now.saturating_sub(event.timestamp_ms) < banner::AUTO_DISMISS_MS
+                        && crate::model::alert::notification::banners_enabled(host.settings())
+                    {
+                        self.banner.show_script(
+                            event.id,
+                            &event.name,
+                            &event.message,
+                            event.timestamp_ms,
+                        );
+                    }
+                }
+            }
+        }
         if !events.is_empty()
             && let Ok(host) = self.host.lock()
         {
@@ -198,10 +233,12 @@ impl DegenViewApp {
             ctx,
             AlertsWindowEnv {
                 window: alerts.window.clone(),
-                market: self.focused_pine_target().map(|target| crate::ui::alert::pine_editor::PineAlertMarket {
-                    symbol_key: target.symbol_key,
-                    timeframe: target.timeframe.interval().to_owned(),
-                    construction: target.construction,
+                market: self.focused_pine_target().map(|target| {
+                    crate::ui::alert::pine_editor::PineAlertMarket {
+                        symbol_key: target.symbol_key,
+                        timeframe: target.timeframe.interval().to_owned(),
+                        construction: target.construction,
+                    }
                 }),
                 alert_host: Arc::clone(&alerts.host),
                 registration: alerts.registration.clone(),

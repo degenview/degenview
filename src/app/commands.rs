@@ -227,13 +227,20 @@ impl DegenViewApp {
                         self.tabs.show(ctx, tab);
                     }
                 }
-                AppAction::OpenPineAlertChart {symbol_key, timeframe} => self.open_alert_chart(&symbol_key, &timeframe, ctx),
+                AppAction::OpenPineAlertChart {
+                    symbol_key,
+                    timeframe,
+                } => self.open_alert_chart(&symbol_key, &timeframe, ctx),
                 AppAction::SavePineAlert(subscription) => {
-                    let result = degenview_market_core::lock::lock(&self.store).insert_pine_alert(&subscription);
+                    let result = degenview_market_core::lock::lock(&self.store)
+                        .insert_pine_alert(&subscription);
                     if let Err(error) = result {
                         self.alerts.show_save_error(ctx, error);
                     } else {
-                        self.alerts.registration().enable_monitoring(&degenview_market_core::lock::lock(&self.store), now_ms());
+                        self.alerts.registration().enable_monitoring(
+                            &degenview_market_core::lock::lock(&self.store),
+                            now_ms(),
+                        );
                     }
                 }
             }

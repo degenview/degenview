@@ -73,17 +73,28 @@ pub fn run(
         }),
         P::ListAlerts => {
             let subscriptions = subscriptions(store)?;
-            let mut result = pine_alerts(&subscriptions, &*alert_runs.lock().map_err(|_| alerts_unavailable())?);
+            let mut result = pine_alerts(
+                &subscriptions,
+                &*alert_runs.lock().map_err(|_| alerts_unavailable())?,
+            );
             let db = store.lock().map_err(|_| alerts_unavailable())?;
             if let Ok(history) = db.pine_alert_history() {
                 result.event_history_available = true;
                 // Keep the existing string array wire format. Do not expose message bodies,
                 // delivery configuration or webhook destinations to a read-only client.
-                result.recent_events = history.into_iter().take(50).map(|event| format!(
-                    "{} · {} · {} · {}",
-                    degenview_market_core::calendar::iso8601(event.timestamp_ms),
-                    event.alert_id, event.symbol_key, event.timeframe
-                )).collect();
+                result.recent_events = history
+                    .into_iter()
+                    .take(50)
+                    .map(|event| {
+                        format!(
+                            "{} · {} · {} · {}",
+                            degenview_market_core::calendar::iso8601(event.timestamp_ms),
+                            event.alert_id,
+                            event.symbol_key,
+                            event.timeframe
+                        )
+                    })
+                    .collect();
             }
             Ok(McpReply::PineAlerts(result))
         }
@@ -395,7 +406,10 @@ pub(super) fn guard_armed_alerts(
     let armed: Vec<String> = subscriptions
         .iter()
         .filter(|alert| {
-            alert.snapshot.is_none() && alert.is_active() && alert.is_on(chart) && alert.instance_id == Some(instance_id)
+            alert.snapshot.is_none()
+                && alert.is_active()
+                && alert.is_on(chart)
+                && alert.instance_id == Some(instance_id)
         })
         .map(|alert| alert.id.to_string())
         .collect();
@@ -772,15 +786,28 @@ pub fn pine_alerts(
                 timeframe: subscription.timeframe.clone(),
                 session: session_choice::id(session_choice::split(&subscription.symbol_key).1)
                     .to_owned(),
-                name: subscription.snapshot.as_ref().map(|s| s.name.clone()).filter(|n| !n.is_empty()).unwrap_or_else(|| subscription.script_name.clone()),
+                name: subscription
+                    .snapshot
+                    .as_ref()
+                    .map(|s| s.name.clone())
+                    .filter(|n| !n.is_empty())
+                    .unwrap_or_else(|| subscription.script_name.clone()),
                 revision: subscription.snapshot.as_ref().map(|s| s.revision),
                 selector: subscription.snapshot.as_ref().map(|s| match s.selector {
-                    crate::model::alert::pine::PineAlertSelector::AnyAlertCall => "any_alert_call".to_owned(),
-                    crate::model::alert::pine::PineAlertSelector::Condition(site) => format!("condition:{site}"),
-                    crate::model::alert::pine::PineAlertSelector::LegacyAll => "legacy_all".to_owned(),
+                    crate::model::alert::pine::PineAlertSelector::AnyAlertCall => {
+                        "any_alert_call".to_owned()
+                    }
+                    crate::model::alert::pine::PineAlertSelector::Condition(site) => {
+                        format!("condition:{site}")
+                    }
+                    crate::model::alert::pine::PineAlertSelector::LegacyAll => {
+                        "legacy_all".to_owned()
+                    }
                 }),
                 state: match subscription.state {
-                    PineAlertState::Active if subscription.snapshot.is_none() => ScriptAlertState::NeedsReview,
+                    PineAlertState::Active if subscription.snapshot.is_none() => {
+                        ScriptAlertState::NeedsReview
+                    }
                     PineAlertState::Triggered => ScriptAlertState::Triggered,
                     PineAlertState::Expired => ScriptAlertState::Expired,
                     PineAlertState::Active => ScriptAlertState::Active,

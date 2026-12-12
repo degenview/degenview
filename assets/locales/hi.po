@@ -955,10 +955,6 @@ msgstr "इमेज जोड़ें"
 msgid "Add in Settings"
 msgstr "सेटिंग में जोड़ें"
 
-#: src/model/alert/pine.rs
-msgid "Add its script to the chart to re-arm it"
-msgstr "इसे दोबारा सक्रिय करने के लिए इसकी स्क्रिप्ट चार्ट पर जोड़ें"
-
 #: src/ui/drawing/properties/fib_pages.rs src/ui/drawing/properties/tests.rs
 msgid "Add level"
 msgstr "लेवल जोड़ें"
@@ -1015,10 +1011,6 @@ msgstr "वह सीक्रेट मान जोड़ें जिसक�
 #: src/service/provider_message.rs
 msgid "Add this provider's API key in Settings to see its quotes"
 msgstr "इस प्रदाता के भाव देखने के लिए सेटिंग में उसकी API कुंजी जोड़ें"
-
-#: src/pine_studio/commands.rs
-msgid "Add this script to the focused chart before creating an alert."
-msgstr "अलर्ट बनाने से पहले इस स्क्रिप्ट को फ़ोकस वाले चार्ट में जोड़ें।"
 
 #: src/pine_studio/library/script_actions.rs
 msgid "Add to Chart"
@@ -1218,10 +1210,6 @@ msgstr "एयरड्रॉप"
 msgid "Alert"
 msgstr "अलर्ट"
 
-#: src/ui/alert/pine_editor.rs
-msgid "Alert Webhooks"
-msgstr "अलर्ट Webhook"
-
 #: src/ui/alert/editor.rs
 msgid "Alert me when the price"
 msgstr "मुझे अलर्ट करें जब कीमत"
@@ -1250,10 +1238,6 @@ msgstr "इस चार्ट के लिए अलर्ट उपलब्�
 #: src/ui/alert/center.rs
 msgid "Alerts are only checked while DegenView is open."
 msgstr "अलर्ट केवल DegenView खुला रहने पर जाँचे जाते हैं।"
-
-#: src/ui/alert/pine_editor.rs
-msgid "Alerts in this script"
-msgstr "इस स्क्रिप्ट के अलर्ट"
 
 #: src/ui/alert/center.rs
 msgid "Alerts keep being checked when DegenView is closed."
@@ -1515,10 +1499,6 @@ msgstr "Alpaca सीक्रेट सिर्फ़ एक बार दि�
 msgid "Alpaca refused your API key. Check it in Settings"
 msgstr "Alpaca ने आपकी API कुंजी अस्वीकार कर दी। उसे सेटिंग में जाँचें"
 
-#: src/model/alert/pine.rs
-msgid "Already armed"
-msgstr "पहले से सक्रिय"
-
 #: src/model/watchlist/mod.rs
 msgid "Already in Watchlist"
 msgstr "पहले से वॉचलिस्ट में है"
@@ -1730,10 +1710,6 @@ msgid_plural "Applied automatically · {count} changes (+{added} −{removed}). 
 msgstr[0] "अपने-आप लागू · {count} बदलाव (+{added} −{removed})। “पहले जैसा करें” से पुरानी स्क्रिप्ट वापस आ जाती है।"
 msgstr[1] "अपने-आप लागू · {count} बदलाव (+{added} −{removed})। “पहले जैसा करें” से पुरानी स्क्रिप्ट वापस आ जाती है।"
 
-#: src/ui/alert/pine_editor.rs
-msgid "Applied on {chart} · {timeframe}"
-msgstr "{chart} · {timeframe} पर लागू"
-
 #: src/model/chart/template/mod.rs
 msgid "Applied the appearance to {count} chart."
 msgid_plural "Applied the appearance to {count} charts."
@@ -1798,10 +1774,6 @@ msgstr "लागू करें"
 #: src/model/mcp/operation.rs
 msgid "Apply a script to a chart"
 msgstr "चार्ट पर स्क्रिप्ट लागू करें"
-
-#: src/ui/alert/script_list.rs
-msgid "Apply a script with alert() calls, then create an alert from it."
-msgstr "alert() कॉल वाली स्क्रिप्ट लागू करें, फिर उससे अलर्ट बनाएँ।"
 
 #: src/pine_studio/drawer/intro.rs
 msgid "Apply a strategy to the preview chart."
@@ -2825,10 +2797,6 @@ msgstr "GPU व्यस्त होने पर ज़्यादा स्�
 msgid "Can place orders"
 msgstr "ऑर्डर लगा सकती है"
 
-#: src/ui/alert/pine_editor.rs
-msgid "Can't arm"
-msgstr "चालू नहीं हो सकता"
-
 #: src/model/portfolio/editor.rs src/ui/paper/account_sheet.rs
 msgid "Can't be negative."
 msgstr "ऋणात्मक नहीं हो सकता।"
@@ -3241,10 +3209,6 @@ msgstr "सभी विकल्पों का एक साथ चार्�
 #: src/ui/workspace/toolbar.rs
 msgid "Chart grid"
 msgstr "चार्ट ग्रिड"
-
-#: src/ui/alert/script_list.rs
-msgid "Chart not open"
-msgstr "चार्ट खुला नहीं"
 
 #: src/model/drawings/tool.rs
 msgid "Chart patterns"
@@ -7271,17 +7235,9 @@ msgstr "{price} पर ट्रिगर होगा"
 msgid "Fires on each crossing, re-arming in between."
 msgstr "हर बार पार होने पर ट्रिगर होता है और बीच में फिर तैयार हो जाता है।"
 
-#: src/ui/alert/pine_editor.rs
-msgid "Fires on live bars of {chart} · {timeframe}"
-msgstr "{chart} · {timeframe} के लाइव बार पर ट्रिगर होता है"
-
 #: src/ui/alert/editor.rs
 msgid "Fires once, then waits until you turn it back on."
 msgstr "एक बार ट्रिगर होता है, फिर आपके दोबारा चालू करने तक रुका रहता है।"
-
-#: src/ui/alert/pine_editor.rs
-msgid "Fires only while this chart shows this symbol and timeframe and its live feed is running. Taking the indicator off the chart stops the alert until you add its script again and re-arm it."
-msgstr "यह तभी ट्रिगर होता है जब इस चार्ट पर यही सिंबल और टाइमफ़्रेम हो और उसका लाइव फ़ीड चल रहा हो। इंडिकेटर को चार्ट से हटाने पर अलर्ट तब तक रुका रहता है जब तक आप उसकी स्क्रिप्ट दोबारा जोड़कर अलर्ट फिर चालू न करें।"
 
 #: src/ui/settings/data_sources/detail.rs
 msgid "First"
@@ -8595,10 +8551,6 @@ msgstr "इंडिकेटर"
 msgid "Indicator inputs"
 msgstr "इंडिकेटर इनपुट"
 
-#: src/model/alert/pine.rs
-msgid "Indicator removed"
-msgstr "इंडिकेटर हटाया गया"
-
 #: src/model/chart/context/mod.rs src/ui/chart/settings/status_line.rs
 msgid "Indicator titles"
 msgstr "इंडिकेटर के नाम"
@@ -8787,10 +8739,6 @@ msgstr "इसकी अपारदर्शिता तय करती ह�
 #: src/ui/chart/card/overlay_card.rs src/ui/chart/settings/overlay.rs
 msgid "Its own scale"
 msgstr "अपना अलग स्केल"
-
-#: src/model/alert/pine.rs
-msgid "Its script is on the chart more than once. Remove the extra copies to re-arm it."
-msgstr "इसकी स्क्रिप्ट चार्ट पर एक से ज़्यादा बार लगी है। इसे दोबारा सक्रिय करने के लिए अतिरिक्त कॉपी हटाएँ।"
 
 #: src/ui/settings/data_sources/mod.rs
 msgid "Its symbols and everything imported are removed. Charts, scripts and alerts that use them stop getting data. The file itself is not touched."
@@ -9848,10 +9796,6 @@ msgstr "प्लेटफ़ॉर्म पर ऑर्डर खोजें
 msgid "Looking for installed fonts…"
 msgstr "इंस्टॉल किए गए फ़ॉन्ट खोजे जा रहे हैं…"
 
-#: src/ui/alert/pine_editor.rs
-msgid "Looking for its alert calls."
-msgstr "इसके अलर्ट कॉल खोजे जा रहे हैं।"
-
 #: src/ui/broker/panel.rs
 msgid "Looking the order up at the broker…"
 msgstr "ब्रोकर के पास ऑर्डर खोजा जा रहा है…"
@@ -10204,10 +10148,6 @@ msgstr "मिलाने पर दोनों का सब कुछ रह
 #: src/ui/webhook/picker.rs
 msgid "Message"
 msgstr "संदेश"
-
-#: src/model/alert/pine.rs
-msgid "Message set by the script"
-msgstr "संदेश स्क्रिप्ट तय करती है"
 
 #: src/ui/pine/logs_view/mod.rs
 msgid "Messages the script writes in realtime are not kept while logging is off."
@@ -10943,10 +10883,6 @@ msgstr "कोई ऐक्सेस नहीं"
 msgid "No account"
 msgstr "कोई खाता नहीं"
 
-#: src/model/alert/pine.rs
-msgid "No alerts in this script"
-msgstr "इस स्क्रिप्ट में कोई अलर्ट नहीं"
-
 #: src/ui/broker/panel.rs
 msgid "No balances"
 msgstr "कोई बैलेंस नहीं"
@@ -11219,10 +11155,6 @@ msgstr "कोई प्रीव्यू नहीं लाया गया �
 #: src/ui/fundamentals/labels.rs src/ui/portfolio/statistics/win_rate.rs
 msgid "No price"
 msgstr "कीमत नहीं"
-
-#: src/ui/alert/center.rs
-msgid "No price alerts yet"
-msgstr "अभी कोई कीमत अलर्ट नहीं"
 
 #: src/model/chart/context/mod.rs
 msgid "No price at this point"
@@ -11651,10 +11583,6 @@ msgstr "इस साइज़ का अभी कुछ नहीं"
 #: src/ui/tradingview/result.rs
 msgid "Nothing to Import Yet"
 msgstr "अभी इंपोर्ट करने को कुछ नहीं"
-
-#: src/ui/alert/pine_editor.rs
-msgid "Nothing to arm yet."
-msgstr "चालू करने के लिए अभी कुछ नहीं है।"
 
 #: src/pine_studio/preview/chart.rs
 msgid "Nothing to chart"
@@ -12086,10 +12014,6 @@ msgstr "Tiingo का API पेज खोलें"
 msgid "Open a Script"
 msgstr "कोई स्क्रिप्ट खोलें"
 
-#: src/pine_studio/commands.rs
-msgid "Open a chart first: a script alert watches one chart's market and timeframe."
-msgstr "पहले कोई चार्ट खोलें: स्क्रिप्ट अलर्ट किसी एक चार्ट के मार्केट और टाइमफ़्रेम पर नज़र रखता है।"
-
 #: src/ui/chart/indicator_picker/mod.rs
 msgid "Open a chart to add indicators to it."
 msgstr "इंडिकेटर जोड़ने के लिए कोई चार्ट खोलें।"
@@ -12121,10 +12045,6 @@ msgstr "नए टैब में खोलें"
 #: src/ui/chart/symbol_picker/detail/mod.rs
 msgid "Open interest"
 msgstr "ओपन इंटरेस्ट"
-
-#: src/model/alert/pine.rs
-msgid "Open its chart on the same market to re-arm it"
-msgstr "इसे दोबारा सक्रिय करने के लिए उसी मार्केट पर इसका चार्ट खोलें"
 
 #: src/ui/drawing/layer/menu.rs src/ui/drawing/properties/content.rs
 msgid "Open link"
@@ -12330,10 +12250,6 @@ msgstr "अन्य संख्याएँ"
 #: src/ui/tradingview/choose/symbols.rs
 msgid "Other provider"
 msgstr "दूसरा प्रदाता"
-
-#: src/ui/alert/script_list.rs
-msgid "Other symbol on chart"
-msgstr "चार्ट पर दूसरा सिंबल"
 
 #: src/model/editor_theme/roles.rs
 msgid "Other uses of the name under the caret."
@@ -13673,10 +13589,6 @@ msgstr "अनुपात"
 msgid "Ray"
 msgstr "रे"
 
-#: src/ui/alert/script_list.rs
-msgid "Re-arm"
-msgstr "फिर चालू करें"
-
 #: src/ui/alert/center.rs
 msgid "Re-arming"
 msgstr "फिर तैयार हो रहा है"
@@ -13762,10 +13674,6 @@ msgstr "तस्वीर पढ़ी जा रही है…"
 #: src/pine_studio/ai/tools.rs
 msgid "Reading the script"
 msgstr "स्क्रिप्ट पढ़ी जा रही है"
-
-#: src/ui/alert/pine_editor.rs
-msgid "Reading the script…"
-msgstr "स्क्रिप्ट पढ़ी जा रही है…"
 
 #: src/ui/settings/brokers.rs
 msgid "Reading your account…"
@@ -15213,14 +15121,6 @@ msgstr "शिफ़ पिचफ़ोर्क"
 msgid "Script"
 msgstr "स्क्रिप्ट"
 
-#: src/ui/alert/script_list.rs
-msgid "Script alerts are created from alert() calls in your scripts."
-msgstr "स्क्रिप्ट अलर्ट आपकी स्क्रिप्ट के alert() कॉल से बनते हैं।"
-
-#: src/ui/alert/script_list.rs
-msgid "Script changed — re-arm"
-msgstr "स्क्रिप्ट बदली — फिर चालू करें"
-
 #: src/model/alert/pine.rs src/ui/alert/script_list.rs
 msgid "Script deleted"
 msgstr "स्क्रिप्ट डिलीट हो गई"
@@ -15232,10 +15132,6 @@ msgstr "स्क्रिप्ट कंपाइल नहीं होती
 #: src/pine_studio/sheets.rs
 msgid "Script name"
 msgstr "स्क्रिप्ट का नाम"
-
-#: src/model/alert/pine.rs
-msgid "Script not loaded"
-msgstr "स्क्रिप्ट लोड नहीं हुई"
 
 #: src/ui/alert/script_list.rs
 msgid "Script stopped with an error"
@@ -15722,10 +15618,6 @@ msgstr "बाद में सेट अप करें"
 #: src/ui/alert/editor.rs
 msgid "Set a level to create the alert."
 msgstr "अलर्ट बनाने के लिए कोई स्तर तय करें।"
-
-#: src/model/alert/pine.rs
-msgid "Set by script"
-msgstr "स्क्रिप्ट तय करती है"
 
 #: src/workspace/pine/setup/mod.rs
 msgid "Set the “{name}” price for “{script}”"
@@ -16983,10 +16875,6 @@ msgstr "स्विस फ़्रैंक"
 msgid "Switch a script on to run it on this chart."
 msgstr "इस चार्ट पर चलाने के लिए कोई स्क्रिप्ट चालू करें।"
 
-#: src/model/alert/pine.rs
-msgid "Switch its chart to the {session} session to re-arm it"
-msgstr "इसे दोबारा सक्रिय करने के लिए इसके चार्ट को {session} सत्र पर रखें"
-
 #: src/ui/paper/header.rs
 msgid "Switch paper account"
 msgstr "पेपर खाता बदलें"
@@ -17502,10 +17390,6 @@ msgstr "ऑर्डर तैयार करने के बाद खात�
 msgid "The account orders go to"
 msgstr "वह खाता जिसमें ऑर्डर जाते हैं"
 
-#: src/ui/alert/pine_editor.rs
-msgid "The alert's message is posted as is. Frequency and re-arming work exactly as they do for notifications."
-msgstr "अलर्ट का संदेश जैसा है वैसा ही भेजा जाता है। आवृत्ति और फिर तैयार होना ठीक वैसे ही काम करते हैं जैसे सूचनाओं में।"
-
 #: src/host/custom/mod.rs
 msgid "The answer holds no CSV, JSON or JSON Lines rows: {error}"
 msgstr "उत्तर में CSV, JSON या JSON Lines की पंक्तियाँ नहीं हैं: {error}"
@@ -17915,10 +17799,6 @@ msgstr "इमेज अपलोड करने के लिए बहुत 
 #: src/host/tradingview/mod.rs
 msgid "The import stopped unexpectedly. Some of it may already have been added."
 msgstr "इंपोर्ट अचानक रुक गया। हो सकता है कि उसका कुछ हिस्सा पहले ही जोड़ा जा चुका हो।"
-
-#: src/model/alert/pine.rs
-msgid "The indicator's script hasn't loaded yet. Try again in a moment."
-msgstr "इंडिकेटर की स्क्रिप्ट अभी लोड नहीं हुई है। थोड़ी देर में फिर कोशिश करें।"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "The interval must be a whole number of minutes."
@@ -18785,14 +18665,6 @@ msgstr "यह इमेज पढ़ी नहीं जा सकी"
 msgid "This image is too large to draw. Try a different size or background."
 msgstr "यह इमेज बनाने के लिए बहुत बड़ी है। कोई दूसरा साइज़ या बैकग्राउंड आज़माएँ।"
 
-#: src/model/alert/pine.rs
-msgid "This indicator already has an active alert on this chart."
-msgstr "इस इंडिकेटर का इस चार्ट पर पहले से एक सक्रिय अलर्ट है।"
-
-#: src/model/alert/pine.rs
-msgid "This indicator is no longer applied to the chart."
-msgstr "यह इंडिकेटर अब चार्ट पर लागू नहीं है।"
-
 #: src/model/broker/chart.rs
 msgid "This is not a market the broker can trade."
 msgstr "ब्रोकर इस मार्केट में ट्रेड नहीं कर सकता।"
@@ -18912,10 +18784,6 @@ msgstr "इस स्क्रिप्ट में कोई इनपुट �
 msgid "This script has no inputs yet."
 msgstr "इस स्क्रिप्ट में अभी कोई इनपुट नहीं।"
 
-#: src/pine_studio/commands.rs
-msgid "This script is applied more than once. Remove the duplicate instance or arm it from the chart instance you want to watch."
-msgstr "यह स्क्रिप्ट एक से ज़्यादा बार लागू है। दोहरा इंस्टेंस हटाएँ, या चार्ट के जिस इंस्टेंस पर नज़र रखनी है, वहीं से इसे चालू करें।"
-
 #: src/pine_studio/ai/host.rs
 msgid "This script is too long to send to the assistant."
 msgstr "यह स्क्रिप्ट सहायक को भेजने के लिए बहुत लंबी है।"
@@ -18931,12 +18799,6 @@ msgstr "यह स्क्रिप्ट किसी सहेजी गई �
 #: src/ui/trade/order_sheet/review.rs
 msgid "This sends a real order to {name}. Check every line."
 msgstr "इससे {name} को असली ऑर्डर भेजा जाता है। हर पंक्ति जाँचें।"
-
-#: src/model/alert/draft/mod.rs
-msgid "This series has no update schedule, so only a value from the last {count} minute can set off an alert. Set “New data expected every” in Settings ▸ Data Sources."
-msgid_plural ""
-msgstr[0] "इस सीरीज़ का कोई अपडेट शेड्यूल नहीं है, इसलिए केवल पिछले {count} मिनट का मान ही अलर्ट चला सकता है। सेटिंग्स ▸ डेटा स्रोत में “नया डेटा हर … में अपेक्षित” सेट करें।"
-msgstr[1] "इस सीरीज़ का कोई अपडेट शेड्यूल नहीं है, इसलिए केवल पिछले {count} मिनट का मान ही अलर्ट चला सकता है। सेटिंग्स ▸ डेटा स्रोत में “नया डेटा हर … में अपेक्षित” सेट करें।"
 
 #: src/pine_studio/ai/mod.rs
 msgid "This server does not accept tools, so the assistant answered without them."
@@ -19719,10 +19581,6 @@ msgstr "अनरियलाइज़्ड P&L"
 #: src/ui/alert/center.rs
 msgid "Unsupported"
 msgstr "असमर्थित"
-
-#: src/ui/alert/pine_editor.rs
-msgid "Untitled script"
-msgstr "बिना शीर्षक की स्क्रिप्ट"
 
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Up"
@@ -20510,10 +20368,6 @@ msgstr "Webhooks"
 msgid "Webhooks {delivered}/{total} delivered"
 msgstr "Webhook {delivered}/{total} पहुँचाए गए"
 
-#: src/ui/alert/script_list.rs
-msgid "Webhooks…"
-msgstr "Webhook…"
-
 #: src/model/drawings/style.rs src/model/labels.rs
 msgid "Weekly candles"
 msgstr "साप्ताहिक कैंडल"
@@ -20748,10 +20602,6 @@ msgstr "टेक्स्ट रैप करें"
 #: src/model/mcp/operation.rs
 msgid "Write a script draft"
 msgstr "स्क्रिप्ट का ड्राफ़्ट लिखें"
-
-#: src/ui/alert/script_list.rs
-msgid "Write and manage the scripts whose alert() calls appear here"
-msgstr "वे स्क्रिप्ट लिखें और प्रबंधित करें जिनके alert() कॉल यहाँ दिखते हैं"
 
 #: src/ui/workspace/toolbar.rs
 msgid "Write changes to this layout a moment after you make them."
@@ -24580,9 +24430,6 @@ msgstr "इन कैंडल्स में प्री-मार्के�
 msgid "Not with these hours"
 msgstr "इन घंटों के साथ नहीं"
 
-msgid "Other session on chart"
-msgstr "चार्ट पर दूसरा सत्र"
-
 #: src/model/watchlist/text.rs
 msgid "Crypto market caps are written TOTAL, TOTAL2, TOTAL3, BTC.D, ETH.D or USDT.D"
 msgstr "क्रिप्टो मार्केट कैप इस तरह लिखे जाते हैं: TOTAL, TOTAL2, TOTAL3, BTC.D, ETH.D या USDT.D"
@@ -24737,3 +24584,189 @@ msgstr "टिकर सिंबल"
 #: src/ui/workspace/toolbar.rs
 msgid "New layout"
 msgstr "नया लेआउट"
+
+#: src/model/alert/draft/mod.rs
+msgid "This series has no update schedule, so only a value from the last {count} minute can set off an alert. Set “New data expected every” in Settings ▸ Data Sources."
+msgid_plural "This series has no update schedule, so only a value from the last {count} minutes can set off an alert. Set “New data expected every” in Settings ▸ Data Sources."
+msgstr[0] "इस सीरीज़ का कोई अपडेट शेड्यूल नहीं है, इसलिए केवल पिछले {count} मिनट का मान ही अलर्ट चला सकता है। सेटिंग्स ▸ डेटा स्रोत में “नया डेटा हर … में अपेक्षित” सेट करें।"
+msgstr[1] "इस सीरीज़ का कोई अपडेट शेड्यूल नहीं है, इसलिए केवल पिछले {count} मिनट का मान ही अलर्ट चला सकता है। सेटिंग्स ▸ डेटा स्रोत में “नया डेटा हर … में अपेक्षित” सेट करें।"
+
+#: src/ui/alert/center.rs
+msgid "Alert action failed"
+msgstr "अलर्ट की कार्रवाई विफल रही"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Alert name"
+msgstr "अलर्ट का नाम"
+
+#: src/ui/alert/pine_editor.rs
+#: src/ui/alert/script_list.rs
+msgid "All script alerts (legacy)"
+msgstr "सभी स्क्रिप्ट अलर्ट (पुराने)"
+
+#: src/ui/alert/pine_editor.rs
+msgid "An active alert already uses these settings."
+msgstr "एक सक्रिय अलर्ट में पहले से ये सेटिंग्स इस्तेमाल हो रही हैं।"
+
+#: src/ui/alert/pine_editor.rs
+#: src/ui/alert/script_list.rs
+msgid "Any alert() function call"
+msgstr "कोई भी alert() फ़ंक्शन कॉल"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Available placeholders: {placeholders}"
+msgstr "उपलब्ध प्लेसहोल्डर: {placeholders}"
+
+#: src/ui/alert/center.rs
+msgid "Background monitoring available"
+msgstr "बैकग्राउंड में निगरानी उपलब्ध है"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Choose a condition…"
+msgstr "शर्त चुनें…"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Choose a market…"
+msgstr "बाज़ार चुनें…"
+
+#: src/app/alert/window.rs
+msgid "Choose a new expiration before resuming the alert."
+msgstr "अलर्ट फिर से शुरू करने से पहले नई समाप्ति तिथि चुनें।"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Choose a script to see its alert conditions."
+msgstr "अलर्ट की शर्तें देखने के लिए स्क्रिप्ट चुनें।"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Choose a script…"
+msgstr "स्क्रिप्ट चुनें…"
+
+#: src/app/alert/mod.rs
+msgid "Could not save alert. {error}"
+msgstr "अलर्ट सेव नहीं हो सका। {error}"
+
+#: src/ui/alert/center.rs
+msgid "Desktop notification delivered"
+msgstr "डेस्कटॉप सूचना भेजी गई"
+
+#: src/ui/alert/center.rs
+msgid "Desktop notification not sent"
+msgstr "डेस्कटॉप सूचना नहीं भेजी गई"
+
+#: src/ui/alert/center.rs
+msgid "Desktop notification pending"
+msgstr "डेस्कटॉप सूचना भेजना बाकी है"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Desktop notifications"
+msgstr "डेस्कटॉप सूचनाएँ"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Edit Script Alert"
+msgstr "स्क्रिप्ट अलर्ट में बदलाव करें"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Enter a timeframe such as 15m, 1h or 1D."
+msgstr "15m, 1h या 1D जैसी समयावधि दर्ज करें।"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Expiration"
+msgstr "समाप्ति"
+
+#: src/ui/alert/pine_editor.rs
+msgid "In {count} day"
+msgid_plural "In {count} days"
+msgstr[0] "{count} दिन में"
+msgstr[1] "{count} दिनों में"
+
+#: src/ui/alert/script_list.rs
+msgid "Market data unavailable"
+msgstr "बाज़ार का डेटा उपलब्ध नहीं है"
+
+#: src/ui/alert/center.rs
+msgid "No alerts yet"
+msgstr "अभी कोई अलर्ट नहीं है"
+
+#: src/ui/alert/pine_editor.rs
+msgid "No expiration"
+msgstr "कोई समाप्ति तिथि नहीं"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Only once"
+msgstr "सिर्फ़ एक बार"
+
+#: src/ui/alert/script_list.rs
+msgid "Open Chart"
+msgstr "चार्ट खोलें"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Open Pine Studio to create a script first."
+msgstr "पहले स्क्रिप्ट बनाने के लिए Pine Studio खोलें।"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Play sound"
+msgstr "आवाज़ बजाएँ"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Preview: {message}"
+msgstr "प्रीव्यू: {message}"
+
+#: src/ui/alert/script_list.rs
+msgid "Review required"
+msgstr "समीक्षा ज़रूरी है"
+
+#: src/ui/alert/script_list.rs
+msgid "Review the saved configuration before monitoring this alert."
+msgstr "इस अलर्ट की निगरानी शुरू करने से पहले सेव की गई सेटिंग्स की समीक्षा करें।"
+
+#: src/ui/alert/script_list.rs
+msgid "Review…"
+msgstr "समीक्षा करें…"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Script alerts are unavailable for this market."
+msgstr "इस बाज़ार के लिए स्क्रिप्ट अलर्ट उपलब्ध नहीं हैं।"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Script inputs"
+msgstr "स्क्रिप्ट इनपुट"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Standard bars"
+msgstr "मानक बार"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Strategy order fills are unavailable as alert conditions."
+msgstr "रणनीति के ऑर्डर पूरे होने को अलर्ट की शर्त नहीं बना सकते।"
+
+#: src/ui/alert/pine_editor.rs
+msgid "The saved script is unavailable."
+msgstr "सेव की गई स्क्रिप्ट उपलब्ध नहीं है।"
+
+#: src/ui/alert/pine_editor.rs
+msgid "The script could not be compiled."
+msgstr "स्क्रिप्ट कंपाइल नहीं हो सकी।"
+
+#: src/ui/alert/pine_editor.rs
+msgid "The script sets the message and frequency."
+msgstr "मैसेज और आवृत्ति स्क्रिप्ट तय करती है।"
+
+#: src/app/alert/window.rs
+msgid "This alert changed or was removed. Reopen it and try again."
+msgstr "यह अलर्ट बदल गया है या हटा दिया गया है। इसे फिर से खोलकर दोबारा कोशिश करें।"
+
+#: src/ui/alert/pine_editor.rs
+msgid "This alert keeps running if you close or change the chart."
+msgstr "चार्ट बंद करने या बदलने पर भी यह अलर्ट चलता रहेगा।"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Untitled condition"
+msgstr "बिना शीर्षक वाली शर्त"
+
+#: src/ui/alert/script_list.rs
+msgid "Update Script…"
+msgstr "स्क्रिप्ट अपडेट करें…"
+
+#: src/ui/alert/pine_editor.rs
+msgid "{name} · line {line}:{column}"
+msgstr "{name} · पंक्ति {line}:{column}"

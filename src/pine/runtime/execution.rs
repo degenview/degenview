@@ -21,10 +21,12 @@ use crate::pine::{Diagnostic, DiagnosticCategory, DiagnosticSeverity, Limits, So
 #[derive(Clone, Debug)]
 pub struct ExecutionUpdate {
     pub output: VisualOutput,
+    #[cfg(test)]
     pub alerts: Vec<AlertEvent>,
     pub error: Option<Diagnostic>,
     /// True when the complete history had to be replayed rather than applying an incremental
     /// tick/close. Alert routers use this to avoid notifying for the initial snapshot.
+    #[cfg(test)]
     pub rebuilt: bool,
     /// The `log.*()` messages written during this update; empty unless
     /// [`ExecutionController::with_logs`] was asked for.
@@ -422,10 +424,14 @@ impl ExecutionController {
         error: Option<Diagnostic>,
         rebuilt: bool,
     ) -> ExecutionUpdate {
+        #[cfg(not(test))]
+        let _ = (alerts, rebuilt);
         ExecutionUpdate {
             output: self.session.output(),
+            #[cfg(test)]
             alerts,
             error,
+            #[cfg(test)]
             rebuilt,
             logs: self.session.logs.take(),
         }

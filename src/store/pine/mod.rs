@@ -187,6 +187,19 @@ impl Store {
         })
     }
 
+    /// Reserve the original payload on first inspection. If the origin is ambiguous or the
+    /// compiler fails, later launches must wait for explicit review even if the chart reappears.
+    pub(crate) fn begin_pine_alert_migration(&self, id: u64) -> rusqlite::Result<bool> {
+        self.connection
+            .execute(
+                "INSERT INTO pine_alert_legacy (id, payload)
+             SELECT id, payload FROM pine_alert_subscription WHERE id = ?1
+             ON CONFLICT(id) DO NOTHING",
+                [id.to_string()],
+            )
+            .map(|count| count == 1)
+    }
+
     /// The caller verifies the exact source and execution context of a live legacy alert. Keep
     /// its all-sites behavior and state, and never approve an ambiguous or stopped alert here.
     pub fn migrate_pine_alert(
@@ -347,6 +360,26 @@ impl Store {
             .ok()
             .filter(|inserted| *inserted)
             .map(|_| id)
+    }
+
+    /// Read new events in delivery order without joining the webhook log on each UI refresh.
+    /// Keep a timestamp alongside rowid because clearing the history can recycle row numbers.
+    pub(crate) fn pine_since(
+        &self,
+        timestamp: i64,
+        rowid: i64,
+    ) -> rusqlite::Result<Vec<(i64, PineAlertHistoryEvent)>> {
+        let mut query = self.connection.prepare_cached(
+            "SELECT rowid, payload FROM pine_alert_history WHERE (timestamp, rowid) > (?1, ?2)
+             ORDER BY timestamp, rowid LIMIT 256",
+        )?;
+        query
+            .query_map(params![timestamp, rowid], |row| {
+                let raw = row.get::<_, String>(1)?;
+                let event = serde_json::from_str(&raw).map_err(undecodable)?;
+                Ok((row.get(0)?, event))
+            })?
+            .collect()
     }
 
     pub fn pine_alert_history(&self) -> rusqlite::Result<Vec<PineAlertHistoryEvent>> {

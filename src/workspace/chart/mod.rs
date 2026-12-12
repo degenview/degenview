@@ -117,6 +117,7 @@ pub(super) struct Chart {
     /// until its answer arrives, and nothing counts down a bar of a length the candles are not.
     data_timeframe: Option<Timeframe>,
     series_publisher: Option<service::chart_series::ChartPublisher>,
+    series_gap: bool,
     /// Whether the provider's latest quote says the market is trading, asked for the sources
     /// whose countdown needs it ([`market_state`]).
     said_open: bool,
@@ -226,6 +227,7 @@ impl Chart {
             last_data_ms: None,
             data_timeframe: None,
             series_publisher: None,
+            series_gap: false,
             said_open: false,
             live: None,
             live_fold: LiveFold::default(),
@@ -386,6 +388,7 @@ impl Chart {
     pub(super) fn forget_candles(&mut self) {
         self.candles.clear();
         self.series_publisher = None;
+        self.series_gap = false;
         self.error = None;
         self.inbox = None;
         self.loading = false;
@@ -536,11 +539,14 @@ impl Chart {
             let start = bars
                 .len()
                 .saturating_sub(market::history::SCRIPT_DEPTH + market::history::PAGE);
+            let stream_gap = self
+                .series_gap
+                .then(|| ProviderError::interrupted(self.source));
             publisher.publish(
                 now,
                 &bars[start..],
                 self.candles_restated,
-                self.error.as_ref(),
+                self.error.as_ref().or(stream_gap.as_ref()),
                 warmed,
             );
         }
@@ -843,6 +849,8 @@ impl Chart {
                         .set_series(SeriesLine::build(&self.pm_series, fetched.series));
                 }
                 self.error = None;
+                // The latest REST snapshot can account for the candles a reconnect missed.
+                self.series_gap = false;
                 self.note_arrival(timeframe, crate::clock::now_ms());
             }
             Err(error) => {

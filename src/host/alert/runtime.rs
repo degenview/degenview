@@ -211,9 +211,16 @@ impl OwnData {
         let open = away::app_is_open(directory);
         let mut symbols = symbols;
         if !open {
-            for alert in lock(store).pine_subscriptions_cached().iter().filter(|a| a.is_active() && a.snapshot.is_some()) {
+            for alert in lock(store)
+                .pine_subscriptions_cached()
+                .iter()
+                .filter(|a| a.is_active() && a.snapshot.is_some())
+            {
                 let key = crate::model::chart::session_choice::split(&alert.symbol_key).0;
-                if let Some((source, symbol)) = degenview_market_core::market::venue::resolve(key, degenview_market_core::DataSource::Alpaca) {
+                if let Some((source, symbol)) = degenview_market_core::market::venue::resolve(
+                    key,
+                    degenview_market_core::DataSource::Alpaca,
+                ) {
                     symbols.extend(source.own_series(&symbol));
                 }
             }

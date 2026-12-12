@@ -273,21 +273,6 @@ fn empty_state(ui: &mut Ui) -> bool {
     kit::push_button(&mut row, None, tr!("Add in Settings"), true).clicked()
 }
 
-/// The endpoint cards alone, or the empty card when there are none, for a sheet that only chooses
-/// endpoints. Returns whether "Add in Settings" was clicked.
-pub fn endpoint_picker(
-    ui: &mut Ui,
-    id: Id,
-    selection: &mut Vec<EndpointId>,
-    endpoints: &[WebhookEndpoint],
-) -> bool {
-    if endpoints.is_empty() {
-        return empty_state(ui);
-    }
-    endpoint_list(ui, id, selection, endpoints);
-    false
-}
-
 fn endpoint_list(
     ui: &mut Ui,
     id: Id,

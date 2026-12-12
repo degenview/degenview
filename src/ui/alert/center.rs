@@ -66,7 +66,7 @@ impl AlertTab {
 
     fn matches_script(self, alert: &ScriptAlertRow) -> bool {
         match self {
-            Self::Active => !alert.needs_review && alert.state == PineAlertState::Active,
+            Self::Active => !alert.needs_review() && alert.state == PineAlertState::Active,
             Self::Triggered => alert.state == PineAlertState::Triggered,
             Self::Paused => alert.state == PineAlertState::Paused,
             Self::All | Self::Scripts => true,
@@ -96,11 +96,11 @@ pub enum AlertCenterAction {
     OpenNotificationSettings,
     CreateScript,
     EditScript(u64),
-    ToggleScript(u64),
+    ToggleScript(u64, Option<u64>),
     DuplicateScript(u64),
     UpdateScript(u64),
     OpenScriptChart(u64),
-    DeleteScript(u64),
+    DeleteScript(u64, Option<u64>),
     DismissError,
 }
 
@@ -111,6 +111,7 @@ pub struct AlertCenterInput<'a> {
     pub script_history: &'a [PineAlertHistoryEvent],
     pub action_error: Option<&'a str>,
     pub health: &'a AlertRuntimeHealth,
+    pub service_state: AlertServiceState,
     /// By asset key (`AlertAsset::key`).
     pub quote: &'a dyn Fn(&str) -> Option<QuoteSummary>,
     /// `(delivered, total)` webhook results for a trigger, if it posted to any.
@@ -374,9 +375,12 @@ pub fn history_note(count: usize) -> String {
     }
 }
 
-pub fn runtime_badge(health: &AlertRuntimeHealth) -> (&'static str, Tone, &'static str) {
-    if health.service_state == AlertServiceState::Enabled {
-        let label = if health.owner == crate::model::alert::AlertRuntimeOwner::Agent {
+pub fn runtime_badge(
+    owner: crate::model::alert::AlertRuntimeOwner,
+    service_state: AlertServiceState,
+) -> (&'static str, Tone, &'static str) {
+    if cfg!(target_os = "macos") && service_state == AlertServiceState::Enabled {
+        let label = if owner == crate::model::alert::AlertRuntimeOwner::Agent {
             tr!("Background agent active")
         } else {
             tr!("Background monitoring available")
@@ -573,7 +577,7 @@ fn header(
             tr!("Search asset or name"),
             search_width,
         );
-        let (badge_text, tone, help) = runtime_badge(input.health);
+        let (badge_text, tone, help) = runtime_badge(input.health.owner, input.service_state);
         let runtime =
             kit::paint_status_badge(ui, row.right(), row.center().y + 17.0, badge_text, tone);
         let _ = ui
@@ -908,6 +912,13 @@ fn rules_view(
         })
     });
     let fired = last_fired_by_rule(input.history);
+    let mut script_fired = HashMap::new();
+    for event in input.script_history {
+        let time = script_fired
+            .entry(event.alert_id)
+            .or_insert(event.timestamp_ms);
+        *time = (*time).max(event.timestamp_ms);
+    }
     card_scroll(ui, height, |ui| {
         for row in rows {
             match row {
@@ -919,7 +930,14 @@ fn rules_view(
                     fired.get(&alert.id).copied(),
                     actions,
                 ),
-                Row::Script(alert) => script_list::card(ui, state, alert, actions),
+                Row::Script(alert) => script_list::card(
+                    ui,
+                    state,
+                    alert,
+                    script_fired.get(&alert.id).copied(),
+                    input.now_ms,
+                    actions,
+                ),
             }
         }
     });
@@ -1170,14 +1188,10 @@ fn rule_row(
         status = status_text
     );
     let response = accessibility::label(response, spoken);
-    egui::Popup::context_menu(&response)
-        .frame(kit::menu_frame())
-        .show(|ui| {
-            ui.set_width(180.0);
-            ui.spacing_mut().item_spacing.y = 0.0;
-            let watch = input.sync_enabled.then(|| !input.muted.contains(&alert.id));
-            rule_menu(ui, state, alert, watch, actions);
-        });
+    let rows = labels.map(|label| (label, None));
+    kit::fitted_context_menu(ui, &response, &rows, |ui| {
+        rule_menu(ui, state, alert, watch, actions);
+    });
 }
 
 fn history_view(ui: &mut egui::Ui, state: &mut AlertCenterState, input: &AlertCenterInput) {
@@ -1412,7 +1426,14 @@ fn script_history_row(ui: &mut egui::Ui, input: &AlertCenterInput, event: &PineA
             .iter()
             .filter(|record| record.state == WebhookDeliveryState::Delivered)
             .count();
-        let (label, tone) = webhook_chip(delivered, event.webhook_endpoint_ids.len());
+        let (label, mut tone) = webhook_chip(delivered, event.webhook_endpoint_ids.len());
+        if event
+            .webhook_deliveries
+            .iter()
+            .any(|record| record.state == WebhookDeliveryState::Pending)
+        {
+            tone = Tone::Warning;
+        }
         left = kit::paint_chip(
             ui,
             left,
@@ -1424,15 +1445,22 @@ fn script_history_row(ui: &mut egui::Ui, input: &AlertCenterInput, event: &PineA
         .left()
             - 8.0;
     }
-    if event.desktop_delivery == AlertDeliveryState::Failed {
-        left -= mark(
-            ui,
-            Pos2::new(left - 14.0, center_y),
+    let (icon_status, status_help) = match event.desktop_delivery {
+        AlertDeliveryState::Pending => (Icon::Bell, tr!("Desktop notification pending")),
+        AlertDeliveryState::Delivered => (Icon::BellFill, tr!("Desktop notification delivered")),
+        AlertDeliveryState::Suppressed => (Icon::BellSlash, tr!("Desktop notification not sent")),
+        AlertDeliveryState::Failed => (
             Icon::TriangleFill,
-            Id::unique(("script-alert-notification-failed", event.id)),
             tr!("The notification could not be delivered."),
-        );
-    }
+        ),
+    };
+    left -= mark(
+        ui,
+        Pos2::new(left - 14.0, center_y),
+        icon_status,
+        Id::unique(("script-alert-notification", event.id)),
+        status_help,
+    );
 
     let market = script_list::market_detail(&symbol, &event.timeframe, session);
     let detail = if event.message.is_empty() {
@@ -1467,25 +1495,25 @@ fn delete_dialog(
     let Some(target) = state.pending_delete else {
         return;
     };
-    let (label, action) = match target {
-        AlertToDelete::Price(id) => (
-            input
+    let target =
+        match target {
+            AlertToDelete::Price(id) => input
                 .alerts
                 .iter()
                 .find(|alert| alert.id == id)
-                .map(|alert| alert.asset.symbol.as_str()),
-            AlertCenterAction::Delete(id),
-        ),
-        AlertToDelete::Script(id) => (
-            input
+                .map(|alert| (alert.asset.symbol.as_str(), AlertCenterAction::Delete(id))),
+            AlertToDelete::Script(id) => input
                 .script_alerts
                 .iter()
                 .find(|alert| alert.id == id)
-                .map(|alert| alert.name.as_str()),
-            AlertCenterAction::DeleteScript(id),
-        ),
-    };
-    let Some(label) = label else {
+                .map(|alert| {
+                    (
+                        alert.name.as_str(),
+                        AlertCenterAction::DeleteScript(id, alert.revision),
+                    )
+                }),
+        };
+    let Some((label, action)) = target else {
         state.pending_delete = None;
         return;
     };
@@ -1595,6 +1623,7 @@ mod tests {
             alerts,
             history,
             health,
+            service_state: health.service_state,
             quote: &|_| None,
             webhook_summary: &|_| None,
             script_alerts: &[],
@@ -1673,6 +1702,104 @@ mod tests {
     }
 
     #[test]
+    fn the_all_tab_combines_price_rules_with_frozen_pine_alerts_and_their_latest_trigger() {
+        use crate::host::pine::subscription::PineAlertDataStatus;
+        use crate::model::alert::pine::{
+            PineAlertSelector, PineAlertSnapshot, PineAlertSubscription,
+        };
+        use crate::ui::render_tests::Screen;
+
+        let mut subscription = PineAlertSubscription {
+            id: 8,
+            workspace_id: None,
+            chart_id: 0,
+            instance_id: None,
+            script_id: None,
+            script_name: "Momentum".into(),
+            source: String::new(),
+            inputs: Default::default(),
+            symbol_key: "BINANCE:ETHUSDT".into(),
+            timeframe: "1h".into(),
+            source_hash: "s".into(),
+            note: String::new(),
+            state: PineAlertState::Active,
+            created_at_ms: 10,
+            webhook_endpoint_ids: vec![],
+            snapshot: Some(PineAlertSnapshot {
+                selector: PineAlertSelector::Condition(14),
+                condition_title: Some("Breakout".into()),
+                name: "Momentum".into(),
+                revision: 1,
+                ..Default::default()
+            }),
+        };
+        let script = ScriptAlertRow::from_subscription(
+            &subscription,
+            Some(&PineAlertDataStatus::Ready),
+            None,
+        );
+        assert!(script.matches_search("breakout"));
+        assert!(!script.needs_review());
+        subscription.id += 1;
+        subscription.snapshot = None;
+        let old = ScriptAlertRow::from_subscription(
+            &subscription,
+            Some(&PineAlertDataStatus::Ready),
+            None,
+        );
+        assert!(old.needs_review());
+
+        let scripts = [script, old];
+        let prices = [alert("BTC", "Bitcoin", AlertState::Active, 1)];
+        let health = AlertRuntimeHealth::default();
+        let historical = [PineAlertHistoryEvent {
+            id: 15,
+            alert_id: scripts[0].id,
+            revision: 1,
+            name: "Momentum".into(),
+            script_name: "Momentum".into(),
+            symbol_key: "BINANCE:ETHUSDT".into(),
+            timeframe: "1h".into(),
+            timestamp_ms: 1_000,
+            bar_time_ms: 0,
+            site: 14,
+            message: "Signal fired".into(),
+            frequency: String::new(),
+            condition_frequency: None,
+            confirmed: true,
+            realtime: true,
+            desktop_delivery: AlertDeliveryState::Delivered,
+            webhook_endpoint_ids: vec![],
+            webhook_deliveries: vec![],
+        }];
+        let input = AlertCenterInput {
+            script_alerts: &scripts,
+            script_history: &historical,
+            ..input(&prices, &[], &health)
+        };
+        assert_eq!(tab_count(AlertTab::All, &input), 3);
+        assert_eq!(tab_count(AlertTab::Active, &input), 2);
+        assert_eq!(tab_count(AlertTab::History, &input), 1);
+
+        let mut state = AlertCenterState::default();
+        let mut screen = Screen::new(egui::vec2(880.0, 600.0));
+        let frame = screen.run(Vec::new(), |ui| {
+            assert!(show(ui, &mut state, &input).is_empty());
+        });
+        let words = Screen::words(&frame).join(" ");
+        for phrase in ["Bitcoin", "Breakout", "Fired", "Review required"] {
+            assert!(words.contains(phrase), "missing {phrase} in {words}");
+        }
+
+        state.tab = AlertTab::History;
+        state.search = "Signal fired".into();
+        let frame = screen.run(Vec::new(), |ui| {
+            assert!(show(ui, &mut state, &input).is_empty());
+        });
+        assert!(Screen::words(&frame).join(" ").contains("Signal fired"));
+    }
+
+    #[test]
     fn the_newest_trigger_of_each_rule_wins() {
         let a = alert("BTC", "Bitcoin", AlertState::Triggered, 0);
         let b = alert("ETH", "Ethereum", AlertState::Triggered, 0);
@@ -1725,6 +1852,7 @@ mod tests {
                 alerts: &alerts,
                 history: &[],
                 health: &health,
+                service_state: health.service_state,
                 quote: &|_| None,
                 webhook_summary: &|_| None,
                 script_alerts: &[],
@@ -1849,10 +1977,20 @@ mod tests {
         );
 
         let mut health = AlertRuntimeHealth::default();
-        assert_eq!(runtime_badge(&health).0, "Foreground evaluation only");
+        assert_eq!(
+            runtime_badge(health.owner, health.service_state).0,
+            "Foreground evaluation only"
+        );
         health.service_state = AlertServiceState::Enabled;
         health.owner = crate::model::alert::AlertRuntimeOwner::Agent;
-        assert_eq!(runtime_badge(&health).1, Tone::Good);
+        assert_eq!(
+            runtime_badge(health.owner, health.service_state).1,
+            if cfg!(target_os = "macos") {
+                Tone::Good
+            } else {
+                Tone::Warning
+            }
+        );
 
         assert_eq!(empty_message(AlertTab::Active, true, true).0, "No Results");
         assert_eq!(

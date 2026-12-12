@@ -2,9 +2,9 @@
 //! queue, and exposes the evaluated snapshot. The exclusive runtime owner may be either the GUI
 //! fallback or the embedded login-item agent.
 
-pub mod runtime;
-pub(crate) mod pine_worker;
 mod pine_delivery;
+pub(crate) mod pine_worker;
+pub mod runtime;
 
 use crate::model::alert::engine::AlertEngine;
 use crate::model::alert::feed::UnseenAlerts;
@@ -153,6 +153,14 @@ impl AlertHost {
             {
                 let _ = store.set_last_seen_at(last_seen);
             }
+        }
+    }
+
+    pub fn receive_script(&mut self, store: &Store, event_id: u64, at_ms: i64) {
+        if let Some(last_seen) = self.unseen.receive(
+            crate::model::alert::AlertDomainEvent::ScriptAlertTriggered { event_id, at_ms },
+        ) {
+            let _ = store.set_last_seen_at(last_seen);
         }
     }
 

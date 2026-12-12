@@ -132,7 +132,10 @@ enum AppAction {
         source: String,
     },
     SavePineAlert(Box<crate::model::alert::pine::PineAlertSubscription>),
-    OpenPineAlertChart { symbol_key: String, timeframe: String },
+    OpenPineAlertChart {
+        symbol_key: String,
+        timeframe: String,
+    },
 }
 
 pub struct DegenViewApp {
@@ -345,10 +348,16 @@ impl DegenViewApp {
         let setup = SetupAssistant::new(store.clone(), forms, sync.clone(), &creation.egui_ctx);
         let actions = Arc::new(Mutex::new(Vec::new()));
         let notifier = macos_notifications::default_notifier();
-        let alerts =
-            AlertCoordinator::new(alert_host, Arc::clone(&notifier), Arc::clone(&fx_rates), !lock(&pine_host).subscriptions().is_empty());
+        let alerts = AlertCoordinator::new(
+            alert_host,
+            Arc::clone(&notifier),
+            Arc::clone(&fx_rates),
+            !lock(&pine_host).subscriptions().is_empty(),
+        );
         let pine_worker = crate::host::alert::pine_worker::PineWorker::start(
-            store.clone(), notifier.clone(), Some(pine_host.clone()),
+            store.clone(),
+            notifier.clone(),
+            Some(pine_host.clone()),
         );
 
         let (saved_tabs, saved_next_id) = {

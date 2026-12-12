@@ -8,8 +8,8 @@ use degenview_market::venue::streams::{CandleSockets, CandleStream};
 use degenview_market_core::lock::lock;
 use degenview_market_core::{Kline, Listing, Timeframe, VenueSymbol};
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, Weak};
 
 /// The most bars the inbox keeps. A feed nobody reads for days (a background tab, a hidden
 /// window) still sees one new bar per symbol per interval, so this is only a backstop.
@@ -52,7 +52,46 @@ pub struct LiveFeed {
     /// Whether its klines hold only what the socket saw of a bar ([`CandleStream::partial`]).
     pub partial: bool,
     signature: (Vec<VenueSymbol>, Timeframe),
-    shutdown: Arc<AtomicBool>,
+    link: Arc<LiveLink>,
+}
+
+/// Shared lifetime and gap state for the connections that comprise a candle feed.
+pub(crate) struct LiveLink {
+    stopped: AtomicBool,
+    workers: AtomicUsize,
+    disconnects: AtomicUsize,
+}
+
+impl LiveLink {
+    pub(crate) fn stop(&self) {
+        self.stopped.store(true, Ordering::Release);
+    }
+
+    pub(crate) fn is_stopped(&self) -> bool {
+        self.stopped.load(Ordering::Acquire)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn test_worker() -> (Arc<Self>, impl Drop) {
+        let link = Arc::new(Self {
+            stopped: AtomicBool::new(false),
+            workers: AtomicUsize::new(1),
+            disconnects: AtomicUsize::new(0),
+        });
+        (link.clone(), WorkerLink(link))
+    }
+
+    pub(crate) fn is_running(&self) -> bool {
+        self.workers.load(Ordering::Acquire) > 0
+    }
+}
+
+struct WorkerLink(Arc<LiveLink>);
+
+impl Drop for WorkerLink {
+    fn drop(&mut self) {
+        self.0.workers.fetch_sub(1, Ordering::AcqRel);
+    }
 }
 
 impl LiveFeed {
@@ -67,31 +106,59 @@ impl LiveFeed {
     ) -> Option<Self> {
         let CandleSockets { sessions, parse } = stream.open(listing, &symbols, base)?;
         let inbox = Arc::new(LiveInbox::default());
-        let shutdown = Arc::new(AtomicBool::new(false));
+        let link = Arc::new(LiveLink {
+            stopped: AtomicBool::new(false),
+            workers: AtomicUsize::new(sessions.len()),
+            disconnects: AtomicUsize::new(0),
+        });
         for session in sessions {
-            let thread_shutdown = Arc::clone(&shutdown);
+            let worker = WorkerLink(link.clone());
             let thread_inbox = Arc::clone(&inbox);
             let parse = Arc::clone(&parse);
             let notify = notify.clone();
             std::thread::spawn(move || {
-                ws::run_frames(&session, &thread_shutdown, |frame| {
-                    let updates = parse(frame);
-                    if !updates.is_empty() {
-                        for (symbol, kline) in updates {
-                            thread_inbox.push(symbol, kline);
+                ws::run_linked(
+                    &session,
+                    &worker.0.stopped,
+                    |connected| {
+                        if !connected && !worker.0.stopped.load(Ordering::Acquire) {
+                            worker.0.disconnects.fetch_add(1, Ordering::AcqRel);
+                            notify.notify();
                         }
-                        notify.notify();
-                    }
-                    true
-                });
+                    },
+                    |frame| {
+                        let updates = parse(frame);
+                        if !updates.is_empty() {
+                            for (symbol, kline) in updates {
+                                thread_inbox.push(symbol, kline);
+                            }
+                            notify.notify();
+                        }
+                        true
+                    },
+                );
+                drop(worker);
             });
         }
         Some(Self {
             inbox,
             partial: stream.partial(),
             signature: (symbols, base),
-            shutdown,
+            link,
         })
+    }
+
+    /// A disconnected market needs a REST refresh before missing candles can be attributed to it.
+    pub(crate) fn took_gap(&self) -> bool {
+        self.link.disconnects.swap(0, Ordering::AcqRel) > 0
+    }
+
+    pub(crate) fn link(&self) -> Weak<LiveLink> {
+        Arc::downgrade(&self.link)
+    }
+
+    pub(crate) fn is_stopped(&self) -> bool {
+        self.link.is_stopped()
     }
 
     /// The symbols and candle length this feed was opened for, so the owner can tell when a
@@ -103,7 +170,7 @@ impl LiveFeed {
 
 impl Drop for LiveFeed {
     fn drop(&mut self) {
-        self.shutdown.store(true, Ordering::Release);
+        self.link.stop();
     }
 }
 

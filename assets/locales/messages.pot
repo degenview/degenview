@@ -953,7 +953,6 @@ msgid "Add a header"
 msgstr ""
 
 #: src/ui/alert/editor.rs
-#: src/ui/alert/pine_editor.rs
 #: src/ui/portfolio/transaction_editor.rs
 msgid "Add a note (optional)"
 msgstr ""
@@ -1069,10 +1068,6 @@ msgstr ""
 msgid "Add in Settings"
 msgstr ""
 
-#: src/model/alert/pine.rs
-msgid "Add its script to the chart to re-arm it"
-msgstr ""
-
 #: src/ui/drawing/properties/fib_pages.rs
 #: src/ui/drawing/properties/tests.rs
 msgid "Add level"
@@ -1131,10 +1126,6 @@ msgstr ""
 
 #: src/service/provider_message.rs
 msgid "Add this provider's API key in Settings to see its quotes"
-msgstr ""
-
-#: src/pine_studio/commands.rs
-msgid "Add this script to the focused chart before creating an alert."
 msgstr ""
 
 #: src/pine_studio/library/script_actions.rs
@@ -1351,12 +1342,16 @@ msgstr ""
 msgid "Alert"
 msgstr ""
 
-#: src/ui/alert/pine_editor.rs
-msgid "Alert Webhooks"
+#: src/ui/alert/center.rs
+msgid "Alert action failed"
 msgstr ""
 
 #: src/ui/alert/editor.rs
 msgid "Alert me when the price"
+msgstr ""
+
+#: src/ui/alert/pine_editor.rs
+msgid "Alert name"
 msgstr ""
 
 #: src/ui/alert/lines.rs
@@ -1370,7 +1365,6 @@ msgstr ""
 #: src/app/alert/window.rs
 #: src/pine_studio/drawer/mod.rs
 #: src/ui/alert/center.rs
-#: src/ui/alert/script_list.rs
 msgid "Alerts"
 msgstr ""
 
@@ -1384,10 +1378,6 @@ msgstr ""
 
 #: src/ui/alert/center.rs
 msgid "Alerts are only checked while DegenView is open."
-msgstr ""
-
-#: src/ui/alert/pine_editor.rs
-msgid "Alerts in this script"
 msgstr ""
 
 #: src/ui/alert/center.rs
@@ -1461,6 +1451,11 @@ msgstr ""
 
 #: src/ui/mcp/activity.rs
 msgid "All outcomes"
+msgstr ""
+
+#: src/ui/alert/pine_editor.rs
+#: src/ui/alert/script_list.rs
+msgid "All script alerts (legacy)"
 msgstr ""
 
 #: src/pine_studio/library/picker.rs
@@ -1663,10 +1658,6 @@ msgstr ""
 msgid "Alpaca refused your API key. Check it in Settings"
 msgstr ""
 
-#: src/model/alert/pine.rs
-msgid "Already armed"
-msgstr ""
-
 #: src/model/watchlist/mod.rs
 msgid "Already in Watchlist"
 msgstr ""
@@ -1745,6 +1736,10 @@ msgstr ""
 
 #: src/ui/settings/api_keys.rs
 msgid "An access token works only in the environment it was generated in."
+msgstr ""
+
+#: src/ui/alert/pine_editor.rs
+msgid "An active alert already uses these settings."
 msgstr ""
 
 #: src/ui/settings/mcp/permissions_sheet.rs
@@ -1854,6 +1849,11 @@ msgstr ""
 msgid "Any address that has the token."
 msgstr ""
 
+#: src/ui/alert/pine_editor.rs
+#: src/ui/alert/script_list.rs
+msgid "Any alert() function call"
+msgstr ""
+
 #: src/model/labels.rs
 msgid "Any size"
 msgstr ""
@@ -1896,10 +1896,6 @@ msgid_plural ""
 "the old script back."
 msgstr[0] ""
 msgstr[1] ""
-
-#: src/ui/alert/pine_editor.rs
-msgid "Applied on {chart} · {timeframe}"
-msgstr ""
 
 #: src/model/chart/template/mod.rs
 msgid "Applied the appearance to {count} chart."
@@ -1970,10 +1966,6 @@ msgstr ""
 
 #: src/model/mcp/operation.rs
 msgid "Apply a script to a chart"
-msgstr ""
-
-#: src/ui/alert/script_list.rs
-msgid "Apply a script with alert() calls, then create an alert from it."
 msgstr ""
 
 #: src/pine_studio/drawer/intro.rs
@@ -2301,6 +2293,10 @@ msgstr ""
 msgid "Available funds as a share of equity"
 msgstr ""
 
+#: src/ui/alert/pine_editor.rs
+msgid "Available placeholders: {placeholders}"
+msgstr ""
+
 #: src/pine_studio/profiler/marks.rs
 msgid "Average"
 msgstr ""
@@ -2407,6 +2403,10 @@ msgstr ""
 
 #: src/ui/chart/settings/canvas.rs
 msgid "Background color"
+msgstr ""
+
+#: src/ui/alert/center.rs
+msgid "Background monitoring available"
 msgstr ""
 
 #: src/ui/chart/settings/canvas.rs
@@ -3081,10 +3081,6 @@ msgstr ""
 msgid "Can place orders"
 msgstr ""
 
-#: src/ui/alert/pine_editor.rs
-msgid "Can't arm"
-msgstr ""
-
 #: src/model/portfolio/editor.rs
 #: src/ui/paper/account_sheet.rs
 msgid "Can't be negative."
@@ -3542,10 +3538,6 @@ msgstr ""
 msgid "Chart grid"
 msgstr ""
 
-#: src/ui/alert/script_list.rs
-msgid "Chart not open"
-msgstr ""
-
 #: src/model/drawings/tool.rs
 msgid "Chart patterns"
 msgstr ""
@@ -3641,7 +3633,6 @@ msgid "Check the setup"
 msgstr ""
 
 #: src/ui/alert/center.rs
-#: src/ui/alert/script_list.rs
 #: src/ui/portfolio/asset_picker.rs
 #: src/ui/portfolio/holdings.rs
 msgid "Check the spelling or try a new search."
@@ -3742,6 +3733,10 @@ msgstr ""
 msgid "Choose a column for the bid or the ask."
 msgstr ""
 
+#: src/ui/alert/pine_editor.rs
+msgid "Choose a condition…"
+msgstr ""
+
 #: src/host/custom/mod.rs
 msgid "Choose a data file"
 msgstr ""
@@ -3750,8 +3745,16 @@ msgstr ""
 msgid "Choose a database file"
 msgstr ""
 
+#: src/ui/alert/pine_editor.rs
+msgid "Choose a market…"
+msgstr ""
+
 #: src/pine_studio/ai/host.rs
 msgid "Choose a model to start"
+msgstr ""
+
+#: src/app/alert/window.rs
+msgid "Choose a new expiration before resuming the alert."
 msgstr ""
 
 #: src/pine_studio/sheets.rs
@@ -3772,6 +3775,14 @@ msgstr ""
 
 #: src/host/custom/mod.rs
 msgid "Choose a saved setup"
+msgstr ""
+
+#: src/ui/alert/pine_editor.rs
+msgid "Choose a script to see its alert conditions."
+msgstr ""
+
+#: src/ui/alert/pine_editor.rs
+msgid "Choose a script…"
 msgstr ""
 
 #: src/ui/replay/bar.rs
@@ -4462,6 +4473,8 @@ msgid ""
 msgstr ""
 
 #: src/pine_studio/debug/panel/lists.rs
+#: src/ui/alert/pine_editor.rs
+#: src/ui/alert/script_list.rs
 msgid "Condition"
 msgstr ""
 
@@ -4985,6 +4998,10 @@ msgid ""
 " Delete the “{item}” item in your keyring, then restart DegenView."
 msgstr ""
 
+#: src/app/alert/mod.rs
+msgid "Could not save alert. {error}"
+msgstr ""
+
 #: src/host/sync/mod.rs
 msgid "Could not save changes from iCloud: {error}"
 msgstr ""
@@ -5170,6 +5187,7 @@ msgid "Counterclockwise"
 msgstr ""
 
 #: src/pine_studio/sheets.rs
+#: src/ui/alert/pine_editor.rs
 #: src/ui/watchlist/sidebar/mod.rs
 msgid "Create"
 msgstr ""
@@ -5179,9 +5197,9 @@ msgstr ""
 msgid "Create Account"
 msgstr ""
 
+#: src/model/chart/context/mod.rs
 #: src/pine_studio/library/script_actions.rs
 #: src/ui/alert/editor.rs
-#: src/ui/alert/pine_editor.rs
 msgid "Create Alert"
 msgstr ""
 
@@ -5210,6 +5228,7 @@ msgstr ""
 msgid "Create Price Alert…"
 msgstr ""
 
+#: src/ui/alert/center.rs
 #: src/ui/alert/pine_editor.rs
 msgid "Create Script Alert"
 msgstr ""
@@ -5840,7 +5859,6 @@ msgid "Delayed {symbol} price alert"
 msgstr ""
 
 #: src/ui/alert/center.rs
-#: src/ui/alert/script_list.rs
 #: src/ui/chart/object_tree/mod.rs
 #: src/ui/drawing/layer/menu.rs
 #: src/ui/portfolio/asset_detail.rs
@@ -6010,6 +6028,7 @@ msgstr ""
 
 #: src/pine_studio/library/script_actions.rs
 #: src/ui/alert/center.rs
+#: src/ui/alert/script_list.rs
 #: src/ui/settings/pine_studio/mod.rs
 #: src/ui/settings/sync.rs
 #: src/ui/webhook/settings.rs
@@ -6097,6 +6116,22 @@ msgstr ""
 
 #: src/model/chart/template/mod.rs
 msgid "Descriptions are at most {max} characters."
+msgstr ""
+
+#: src/ui/alert/center.rs
+msgid "Desktop notification delivered"
+msgstr ""
+
+#: src/ui/alert/center.rs
+msgid "Desktop notification not sent"
+msgstr ""
+
+#: src/ui/alert/center.rs
+msgid "Desktop notification pending"
+msgstr ""
+
+#: src/ui/alert/pine_editor.rs
+msgid "Desktop notifications"
 msgstr ""
 
 #: src/ui/drawing/properties/style.rs
@@ -6220,6 +6255,7 @@ msgstr ""
 
 #: src/pine_studio/ai/panel.rs
 #: src/ui/alert/banner.rs
+#: src/ui/alert/center.rs
 #: src/ui/kit/error_notice.rs
 #: src/ui/paper/panel/mod.rs
 #: src/ui/replay/bar.rs
@@ -6568,6 +6604,7 @@ msgstr ""
 
 #: src/pine_studio/library/script_actions.rs
 #: src/ui/alert/center.rs
+#: src/ui/alert/script_list.rs
 #: src/ui/chart/object_tree/mod.rs
 #: src/ui/drawing/layer/menu.rs
 #: src/ui/portfolio/asset_detail.rs
@@ -6775,6 +6812,10 @@ msgstr ""
 msgid "Edit Price Alert"
 msgstr ""
 
+#: src/ui/alert/pine_editor.rs
+msgid "Edit Script Alert"
+msgstr ""
+
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Edit Theme: {name}"
 msgstr ""
@@ -6870,6 +6911,7 @@ msgid "Editor Theme"
 msgstr ""
 
 #: src/ui/alert/center.rs
+#: src/ui/alert/script_list.rs
 #: src/ui/settings/data_sources/mod.rs
 #: src/ui/settings/mcp/security.rs
 #: src/ui/settings/pine_studio/mod.rs
@@ -7074,6 +7116,10 @@ msgstr ""
 
 #: src/model/broker/ticket.rs
 msgid "Enter a time in force."
+msgstr ""
+
+#: src/ui/alert/pine_editor.rs
+msgid "Enter a timeframe such as 15m, 1h or 1D."
 msgstr ""
 
 #: src/pine_studio/debug/panel/lists.rs
@@ -7283,6 +7329,7 @@ msgid "Every time an alert fires it is logged here."
 msgstr ""
 
 #: src/model/alert/pine.rs
+#: src/ui/alert/pine_editor.rs
 msgid "Every update"
 msgstr ""
 
@@ -7395,9 +7442,14 @@ msgstr ""
 msgid "Expand section"
 msgstr ""
 
+#: src/ui/alert/pine_editor.rs
+msgid "Expiration"
+msgstr ""
+
 #: src/model/broker/ticket.rs
 #: src/model/mcp/activity.rs
 #: src/model/paper/format.rs
+#: src/ui/alert/script_list.rs
 #: src/ui/broker/panel.rs
 msgid "Expired"
 msgstr ""
@@ -7932,6 +7984,7 @@ msgid "Finished — the script ran to the end of the bars"
 msgstr ""
 
 #: src/ui/alert/center.rs
+#: src/ui/alert/script_list.rs
 msgid "Fired {time}"
 msgstr ""
 
@@ -7947,19 +8000,8 @@ msgstr ""
 msgid "Fires on each crossing, re-arming in between."
 msgstr ""
 
-#: src/ui/alert/pine_editor.rs
-msgid "Fires on live bars of {chart} · {timeframe}"
-msgstr ""
-
 #: src/ui/alert/editor.rs
 msgid "Fires once, then waits until you turn it back on."
-msgstr ""
-
-#: src/ui/alert/pine_editor.rs
-msgid ""
-"Fires only while this chart shows this symbol and timeframe and its live feed "
-"is running. Taking the indicator off the chart stops the alert until you add "
-"its script again and re-arm it."
 msgstr ""
 
 #: src/ui/settings/data_sources/detail.rs
@@ -8219,6 +8261,7 @@ msgstr ""
 msgid "Free, no account"
 msgstr ""
 
+#: src/ui/alert/pine_editor.rs
 #: src/ui/fundamentals/financials/dividends.rs
 msgid "Frequency"
 msgstr ""
@@ -9324,6 +9367,12 @@ msgstr ""
 msgid "In use"
 msgstr ""
 
+#: src/ui/alert/pine_editor.rs
+msgid "In {count} day"
+msgid_plural "In {count} days"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/ui/settings/window.rs
 msgid "In-App Banners"
 msgstr ""
@@ -9394,10 +9443,6 @@ msgstr ""
 #: src/model/chart/context/mod.rs
 #: src/ui/chart/settings/status_line.rs
 msgid "Indicator inputs"
-msgstr ""
-
-#: src/model/alert/pine.rs
-msgid "Indicator removed"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
@@ -9608,12 +9653,6 @@ msgstr ""
 #: src/ui/chart/card/overlay_card.rs
 #: src/ui/chart/settings/overlay.rs
 msgid "Its own scale"
-msgstr ""
-
-#: src/model/alert/pine.rs
-msgid ""
-"Its script is on the chart more than once. Remove the extra copies to re-arm "
-"it."
 msgstr ""
 
 #: src/ui/settings/data_sources/mod.rs
@@ -10329,7 +10368,6 @@ msgstr ""
 #: src/pine_studio/debug/panel/lists.rs
 #: src/pine_studio/editor/gutter/breakpoints.rs
 #: src/pine_studio/profiler/marks.rs
-#: src/ui/alert/pine_editor.rs
 msgid "Line {line}"
 msgstr ""
 
@@ -10616,6 +10654,7 @@ msgstr ""
 msgid "Loading image…"
 msgstr ""
 
+#: src/ui/alert/script_list.rs
 #: src/ui/portfolio/cards/allocation.rs
 #: src/ui/portfolio/cards/top_performers.rs
 #: src/ui/portfolio/cards/value.rs
@@ -10760,10 +10799,6 @@ msgstr ""
 
 #: src/ui/settings/pine_studio/font_picker/mod.rs
 msgid "Looking for installed fonts…"
-msgstr ""
-
-#: src/ui/alert/pine_editor.rs
-msgid "Looking for its alert calls."
 msgstr ""
 
 #: src/ui/broker/panel.rs
@@ -10959,6 +10994,7 @@ msgstr ""
 
 #: src/trading/confirm.rs
 #: src/trading/edit/mod.rs
+#: src/ui/alert/pine_editor.rs
 #: src/ui/broker/panel.rs
 #: src/ui/market_flow/mod.rs
 #: src/ui/trade/tables.rs
@@ -10974,6 +11010,10 @@ msgstr ""
 #: src/ui/chart/symbol_picker/detail/mod.rs
 #: src/ui/fundamentals/event_popover.rs
 msgid "Market closed"
+msgstr ""
+
+#: src/ui/alert/script_list.rs
+msgid "Market data unavailable"
 msgstr ""
 
 #: src/ui/settings/network/mod.rs
@@ -11157,12 +11197,9 @@ msgid ""
 "scripts, alerts, portfolios and paper accounts are always merged."
 msgstr ""
 
+#: src/ui/alert/pine_editor.rs
 #: src/ui/webhook/picker.rs
 msgid "Message"
-msgstr ""
-
-#: src/model/alert/pine.rs
-msgid "Message set by the script"
 msgstr ""
 
 #: src/ui/pine/logs_view/mod.rs
@@ -11893,7 +11930,6 @@ msgid "No Results Yet"
 msgstr ""
 
 #: src/ui/alert/center.rs
-#: src/ui/alert/script_list.rs
 #: src/ui/portfolio/asset_picker.rs
 msgid "No Results for “{query}”"
 msgstr ""
@@ -11903,7 +11939,6 @@ msgid "No Results for “{search}”"
 msgstr ""
 
 #: src/ui/alert/center.rs
-#: src/ui/alert/script_list.rs
 msgid "No Script Alerts"
 msgstr ""
 
@@ -11941,8 +11976,8 @@ msgstr ""
 msgid "No account"
 msgstr ""
 
-#: src/model/alert/pine.rs
-msgid "No alerts in this script"
+#: src/ui/alert/center.rs
+msgid "No alerts yet"
 msgstr ""
 
 #: src/ui/broker/panel.rs
@@ -12061,6 +12096,10 @@ msgstr ""
 
 #: src/model/paper/mod.rs
 msgid "No executable market price is available."
+msgstr ""
+
+#: src/ui/alert/pine_editor.rs
+msgid "No expiration"
 msgstr ""
 
 #: src/ui/indicator_picker/sections.rs
@@ -12232,10 +12271,6 @@ msgstr ""
 #: src/ui/fundamentals/labels.rs
 #: src/ui/portfolio/statistics/win_rate.rs
 msgid "No price"
-msgstr ""
-
-#: src/ui/alert/center.rs
-msgid "No price alerts yet"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
@@ -12715,10 +12750,6 @@ msgstr ""
 msgid "Nothing to Import Yet"
 msgstr ""
 
-#: src/ui/alert/pine_editor.rs
-msgid "Nothing to arm yet."
-msgstr ""
-
 #: src/pine_studio/preview/chart.rs
 msgid "Nothing to chart"
 msgstr ""
@@ -12780,6 +12811,7 @@ msgstr ""
 msgid "Notification permission"
 msgstr ""
 
+#: src/ui/alert/pine_editor.rs
 #: src/ui/settings/window.rs
 msgid "Notifications"
 msgstr ""
@@ -13004,10 +13036,12 @@ msgid "Once"
 msgstr ""
 
 #: src/model/alert/pine.rs
+#: src/ui/alert/pine_editor.rs
 msgid "Once per bar"
 msgstr ""
 
 #: src/model/alert/pine.rs
+#: src/ui/alert/pine_editor.rs
 msgid "Once per bar close"
 msgstr ""
 
@@ -13089,6 +13123,10 @@ msgstr ""
 msgid "Only if the proxy asks for a user name and password."
 msgstr ""
 
+#: src/ui/alert/pine_editor.rs
+msgid "Only once"
+msgstr ""
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Only one statement can be run: remove what follows the semicolon."
 msgstr ""
@@ -13158,6 +13196,10 @@ msgstr ""
 msgid "Open 24/7"
 msgstr ""
 
+#: src/ui/alert/script_list.rs
+msgid "Open Chart"
+msgstr ""
+
 #: src/ui/watchlist/sidebar/modals.rs
 msgid "Open File…"
 msgstr ""
@@ -13176,10 +13218,13 @@ msgid "Open P&L: {amount}"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
-#: src/ui/alert/script_list.rs
 #: src/ui/chart/indicator_host.rs
 #: src/ui/chart/settings/scripts/mod.rs
 msgid "Open Pine Studio"
+msgstr ""
+
+#: src/ui/alert/pine_editor.rs
+msgid "Open Pine Studio to create a script first."
 msgstr ""
 
 #: src/ui/fundamentals/event_popover.rs
@@ -13205,11 +13250,6 @@ msgstr ""
 
 #: src/pine_studio/workspace.rs
 msgid "Open a Script"
-msgstr ""
-
-#: src/pine_studio/commands.rs
-msgid ""
-"Open a chart first: a script alert watches one chart's market and timeframe."
 msgstr ""
 
 #: src/ui/chart/indicator_host.rs
@@ -13244,10 +13284,6 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/detail/mod.rs
 msgid "Open interest"
-msgstr ""
-
-#: src/model/alert/pine.rs
-msgid "Open its chart on the same market to re-arm it"
 msgstr ""
 
 #: src/ui/drawing/layer/menu.rs
@@ -13477,14 +13513,6 @@ msgstr ""
 
 #: src/ui/tradingview/choose/symbols.rs
 msgid "Other provider"
-msgstr ""
-
-#: src/ui/alert/script_list.rs
-msgid "Other session on chart"
-msgstr ""
-
-#: src/ui/alert/script_list.rs
-msgid "Other symbol on chart"
 msgstr ""
 
 #: src/model/editor_theme/roles.rs
@@ -14104,6 +14132,10 @@ msgstr ""
 msgid "Play animation"
 msgstr ""
 
+#: src/ui/alert/pine_editor.rs
+msgid "Play sound"
+msgstr ""
+
 #: src/ui/replay/bar.rs
 msgid "Playback speed"
 msgstr ""
@@ -14358,6 +14390,7 @@ msgid "Preset"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
+#: src/ui/alert/pine_editor.rs
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Presets"
 msgstr ""
@@ -14393,6 +14426,10 @@ msgstr ""
 
 #: src/ui/snapshot_studio/window/preview.rs
 msgid "Preview. Drag to move the picture; arrow keys move it, Home resets."
+msgstr ""
+
+#: src/ui/alert/pine_editor.rs
+msgid "Preview: {message}"
 msgstr ""
 
 #: src/pine_studio/editor/diff_view.rs
@@ -14863,15 +14900,12 @@ msgstr ""
 msgid "Ray"
 msgstr ""
 
-#: src/ui/alert/script_list.rs
-msgid "Re-arm"
-msgstr ""
-
 #: src/ui/alert/center.rs
 msgid "Re-arming"
 msgstr ""
 
 #: src/ui/alert/center.rs
+#: src/ui/alert/script_list.rs
 msgid "Re-enable"
 msgstr ""
 
@@ -14955,15 +14989,10 @@ msgstr ""
 msgid "Reading the script"
 msgstr ""
 
-#: src/ui/alert/pine_editor.rs
-msgid "Reading the script…"
-msgstr ""
-
 #: src/ui/settings/brokers.rs
 msgid "Reading your account…"
 msgstr ""
 
-#: src/ui/alert/pine_editor.rs
 #: src/ui/settings/brokers.rs
 #: src/ui/settings/sync.rs
 msgid "Ready"
@@ -15740,6 +15769,7 @@ msgid "Reset this theme?"
 msgstr ""
 
 #: src/pine_studio/inputs.rs
+#: src/ui/alert/pine_editor.rs
 msgid "Reset to Defaults"
 msgstr ""
 
@@ -15884,6 +15914,7 @@ msgid "Results filed"
 msgstr ""
 
 #: src/ui/alert/center.rs
+#: src/ui/alert/script_list.rs
 msgid "Resume"
 msgstr ""
 
@@ -16006,12 +16037,24 @@ msgstr ""
 msgid "Review changes"
 msgstr ""
 
+#: src/ui/alert/script_list.rs
+msgid "Review required"
+msgstr ""
+
+#: src/ui/alert/script_list.rs
+msgid "Review the saved configuration before monitoring this alert."
+msgstr ""
+
 #: src/ui/setup/words.rs
 msgid "Review what is set up and finish the rest. Every step is optional."
 msgstr ""
 
 #: src/ui/portfolio/import_preview.rs
 msgid "Review what will be added to your portfolio."
+msgstr ""
+
+#: src/ui/alert/script_list.rs
+msgid "Review…"
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
@@ -16500,21 +16543,17 @@ msgid "Schiff pitchfork"
 msgstr ""
 
 #: src/model/chart/object_tree/mod.rs
+#: src/ui/alert/pine_editor.rs
 #: src/ui/chart/card/table.rs
 #: src/ui/chart/object_tree/mod.rs
 #: src/ui/pine/settings_popover.rs
 msgid "Script"
 msgstr ""
 
-#: src/ui/alert/script_list.rs
-msgid "Script alerts are created from alert() calls in your scripts."
+#: src/ui/alert/pine_editor.rs
+msgid "Script alerts are unavailable for this market."
 msgstr ""
 
-#: src/ui/alert/script_list.rs
-msgid "Script changed — re-arm"
-msgstr ""
-
-#: src/model/alert/pine.rs
 #: src/ui/alert/script_list.rs
 msgid "Script deleted"
 msgstr ""
@@ -16523,12 +16562,12 @@ msgstr ""
 msgid "Script doesn't compile"
 msgstr ""
 
-#: src/pine_studio/sheets.rs
-msgid "Script name"
+#: src/ui/alert/pine_editor.rs
+msgid "Script inputs"
 msgstr ""
 
-#: src/model/alert/pine.rs
-msgid "Script not loaded"
+#: src/pine_studio/sheets.rs
+msgid "Script name"
 msgstr ""
 
 #: src/ui/alert/script_list.rs
@@ -17070,10 +17109,6 @@ msgstr ""
 
 #: src/model/alert/draft/mod.rs
 msgid "Set a level to create the alert."
-msgstr ""
-
-#: src/model/alert/pine.rs
-msgid "Set by script"
 msgstr ""
 
 #: src/workspace/pine/setup/mod.rs
@@ -17800,6 +17835,7 @@ msgid "Staking Reward"
 msgstr ""
 
 #: src/model/watchlist/quote.rs
+#: src/ui/alert/script_list.rs
 #: src/ui/chart/card/header.rs
 #: src/ui/settings/data_sources/words.rs
 msgid "Stale"
@@ -17811,6 +17847,10 @@ msgstr ""
 
 #: src/model/chart/snapshot/mod.rs
 msgid "Standard (1×)"
+msgstr ""
+
+#: src/ui/alert/pine_editor.rs
+msgid "Standard bars"
 msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -18179,6 +18219,10 @@ msgstr ""
 msgid "Strategy"
 msgstr ""
 
+#: src/ui/alert/pine_editor.rs
+msgid "Strategy order fills are unavailable as alert conditions."
+msgstr ""
+
 #: src/ui/pine/report.rs
 msgid "Strategy report"
 msgstr ""
@@ -18286,10 +18330,6 @@ msgstr ""
 
 #: src/ui/chart/settings/scripts/mod.rs
 msgid "Switch a script on to run it on this chart."
-msgstr ""
-
-#: src/model/alert/pine.rs
-msgid "Switch its chart to the {session} session to re-arm it"
 msgstr ""
 
 #: src/ui/paper/header.rs
@@ -18863,12 +18903,6 @@ msgstr ""
 msgid "The account orders go to"
 msgstr ""
 
-#: src/ui/alert/pine_editor.rs
-msgid ""
-"The alert's message is posted as is. Frequency and re-arming work exactly as "
-"they do for notifications."
-msgstr ""
-
 #: src/host/custom/mod.rs
 msgid "The answer holds no CSV, JSON or JSON Lines rows: {error}"
 msgstr ""
@@ -19311,10 +19345,6 @@ msgstr ""
 msgid "The import stopped unexpectedly. Some of it may already have been added."
 msgstr ""
 
-#: src/model/alert/pine.rs
-msgid "The indicator's script hasn't loaded yet. Try again in a moment."
-msgstr ""
-
 #: src/ui/settings/data_sources/words.rs
 msgid "The interval must be a whole number of minutes."
 msgstr ""
@@ -19719,6 +19749,10 @@ msgid ""
 "were changed outside DegenView. The server stays off."
 msgstr ""
 
+#: src/ui/alert/pine_editor.rs
+msgid "The saved script is unavailable."
+msgstr ""
+
 #: src/host/mcp/confirmation.rs
 msgid "The saved source is overwritten and cannot be undone from here."
 msgstr ""
@@ -19735,6 +19769,10 @@ msgstr ""
 msgid ""
 "The script changed while the assistant was writing. Ask again to base the "
 "change on the current text."
+msgstr ""
+
+#: src/ui/alert/pine_editor.rs
+msgid "The script could not be compiled."
 msgstr ""
 
 #: src/pine_studio/profiler/mod.rs
@@ -19765,12 +19803,16 @@ msgstr ""
 msgid "The script has errors. Fix them to profile it."
 msgstr ""
 
-#: src/model/alert/pine.rs
+#: src/ui/alert/pine_editor.rs
 msgid "The script has no alert() or alertcondition() calls."
 msgstr ""
 
 #: src/host/tradingview/apply.rs
 msgid "The script library couldn’t be opened."
+msgstr ""
+
+#: src/ui/alert/pine_editor.rs
+msgid "The script sets the message and frequency."
 msgstr ""
 
 #: src/pine_studio/debug/panel/mod.rs
@@ -19780,6 +19822,7 @@ msgid ""
 msgstr ""
 
 #: src/pine_studio/commands.rs
+#: src/ui/alert/pine_editor.rs
 msgid "The scripts folder isn't available."
 msgstr ""
 
@@ -20181,6 +20224,14 @@ msgid ""
 "notifies from one Mac only. Choose Watch on This Mac to turn it on here too."
 msgstr ""
 
+#: src/app/alert/window.rs
+msgid "This alert changed or was removed. Reopen it and try again."
+msgstr ""
+
+#: src/ui/alert/pine_editor.rs
+msgid "This alert keeps running if you close or change the chart."
+msgstr ""
+
 #: src/service/update/code_signature.rs
 msgid "This app's Team ID is not valid."
 msgstr ""
@@ -20297,14 +20348,6 @@ msgstr ""
 
 #: src/ui/snapshot_studio/compose/mod.rs
 msgid "This image is too large to draw. Try a different size or background."
-msgstr ""
-
-#: src/model/alert/pine.rs
-msgid "This indicator already has an active alert on this chart."
-msgstr ""
-
-#: src/model/alert/pine.rs
-msgid "This indicator is no longer applied to the chart."
 msgstr ""
 
 #: src/model/broker/chart.rs
@@ -20455,12 +20498,6 @@ msgstr ""
 
 #: src/pine_studio/drawer/intro.rs
 msgid "This script has no inputs yet."
-msgstr ""
-
-#: src/pine_studio/commands.rs
-msgid ""
-"This script is applied more than once. Remove the duplicate instance or arm it"
-" from the chart instance you want to watch."
 msgstr ""
 
 #: src/pine_studio/ai/host.rs
@@ -20701,6 +20738,7 @@ msgstr ""
 msgid "Timed out"
 msgstr ""
 
+#: src/ui/alert/pine_editor.rs
 #: src/ui/kit/timeframe_picker/buttons.rs
 msgid "Timeframe"
 msgstr ""
@@ -21040,6 +21078,7 @@ msgid "Trigger"
 msgstr ""
 
 #: src/ui/alert/center.rs
+#: src/ui/alert/script_list.rs
 msgid "Triggered"
 msgstr ""
 
@@ -21365,7 +21404,7 @@ msgid "Unsupported"
 msgstr ""
 
 #: src/ui/alert/pine_editor.rs
-msgid "Untitled script"
+msgid "Untitled condition"
 msgstr ""
 
 #: src/ui/chart/session_stats_view/mod.rs
@@ -21420,6 +21459,10 @@ msgstr ""
 
 #: src/model/chart/object_tree/mod.rs
 msgid "Update DegenView to see it"
+msgstr ""
+
+#: src/ui/alert/script_list.rs
+msgid "Update Script…"
 msgstr ""
 
 #: src/ui/chart/settings/templates/mod.rs
@@ -21960,6 +22003,7 @@ msgstr ""
 
 #: src/pine_studio/profiler/marks.rs
 #: src/ui/alert/center.rs
+#: src/ui/alert/script_list.rs
 #: src/ui/settings/window.rs
 msgid "Waiting for data"
 msgstr ""
@@ -22188,10 +22232,6 @@ msgstr ""
 
 #: src/ui/alert/center.rs
 msgid "Webhooks {delivered}/{total} delivered"
-msgstr ""
-
-#: src/ui/alert/script_list.rs
-msgid "Webhooks…"
 msgstr ""
 
 #: src/model/drawings/style.rs
@@ -22482,10 +22522,6 @@ msgstr ""
 
 #: src/model/mcp/operation.rs
 msgid "Write a script draft"
-msgstr ""
-
-#: src/ui/alert/script_list.rs
-msgid "Write and manage the scripts whose alert() calls appear here"
 msgstr ""
 
 #: src/ui/workspace/toolbar.rs
@@ -23513,7 +23549,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/pine_studio/drawer/mod.rs
-#: src/ui/alert/pine_editor.rs
+#: src/ui/alert/center.rs
 #: src/ui/settings/sync.rs
 msgid "{count} alert"
 msgid_plural "{count} alerts"
@@ -24846,6 +24882,10 @@ msgstr ""
 
 #: src/ui/portfolio/cards/mod.rs
 msgid "{name} {share}"
+msgstr ""
+
+#: src/ui/alert/pine_editor.rs
+msgid "{name} · line {line}:{column}"
 msgstr ""
 
 #: src/ui/trade/venue_pill.rs

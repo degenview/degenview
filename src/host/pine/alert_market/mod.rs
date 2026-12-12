@@ -107,7 +107,7 @@ impl AlertMarket {
         let mut wanted = HashMap::<_, Vec<_>>::new();
         let mut loading = HashSet::new();
         for (key, series) in &self.series {
-            if series.from_chart.is_some() {
+            if series.from_chart.is_some() || series.chart.socket_draining() {
                 continue;
             }
             let Some(stream) = key.stream() else {
@@ -162,6 +162,13 @@ impl AlertMarket {
             let Some(feed) = &socket.feed else {
                 continue;
             };
+            if feed.took_gap() {
+                for (key, series) in &mut self.series {
+                    if series.from_chart.is_none() && key.stream() == Some((listing, base)) {
+                        series.note_gap(key);
+                    }
+                }
+            }
             for (symbol, candle) in feed.inbox.drain() {
                 for (key, series) in &mut self.series {
                     if series.from_chart.is_none()
@@ -233,6 +240,7 @@ struct Series {
     retry_at: Option<Instant>,
     version: Version,
     live: Option<LiveMark>,
+    needs_repair: bool,
     fold: LiveFold,
     older: history::OlderHistory,
     can_page: bool,
@@ -271,6 +279,7 @@ impl Series {
             retry_at: None,
             version: Version::default(),
             live: None,
+            needs_repair: false,
             fold: LiveFold::default(),
             older: history::OlderHistory::default(),
             can_page,
@@ -286,6 +295,7 @@ impl Series {
             self.last_fetch = None;
             self.retry_at = None;
             self.live = None;
+            self.needs_repair = false;
             self.fold.reset();
         }
         let changed = self
@@ -477,6 +487,7 @@ impl Series {
                 self.replace(key, merged, restated);
                 self.snapshot.restated = self.version.restated;
                 self.snapshot.error = None;
+                self.needs_repair = false;
                 self.retry_at = None;
                 self.update_warmup();
             }
@@ -531,6 +542,14 @@ impl Series {
             || self.snapshot.bars.len() >= history::SCRIPT_DEPTH;
     }
 
+    fn note_gap(&mut self, key: &MarketKey) {
+        self.live = None;
+        self.needs_repair = true;
+        if self.snapshot.error.is_none() {
+            self.snapshot.error = Some(ProviderError::interrupted(key.market.source()));
+        }
+    }
+
     fn apply_live(
         &mut self,
         key: &MarketKey,
@@ -542,7 +561,8 @@ impl Series {
         let grid = key.market.grid();
         let bars = Arc::make_mut(&mut self.snapshot.bars);
         if partial {
-            if live::extend_live(grid, key.timeframe, bars, candle).is_some() {
+            if live::extend_live(grid, key.timeframe, bars, candle).is_some() && !self.needs_repair
+            {
                 self.snapshot.error = None;
             }
         } else if let Some(open_time) =
@@ -551,7 +571,9 @@ impl Series {
         {
             self.live = Some(LiveMark::new(open_time, now));
             history::bound(bars, history::SCRIPT_DEPTH);
-            self.snapshot.error = None;
+            if !self.needs_repair {
+                self.snapshot.error = None;
+            }
         }
     }
 }

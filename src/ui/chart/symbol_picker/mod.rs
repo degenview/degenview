@@ -108,6 +108,8 @@ pub enum PickMode {
     Add,
     /// Compare markets on the focused chart (the Compare button): a pick draws it over the chart.
     Compare,
+    /// Select a market for an independent script alert.
+    Alert,
     /// Add markets to a watchlist (its plus): a pick follows the market, and the picker stays open
     /// for the next. [`SymbolPicker::open_for_watchlist`] names the list.
     Watchlist,
@@ -120,6 +122,10 @@ pub enum PickKind {
     Add,
     Overlay,
     Watchlist,
+}
+
+pub(crate) fn supports_script_alert_market(source: DataSource) -> bool {
+    !source.is_prediction_market() && source != DataSource::CoinMarketCap
 }
 
 /// What a pick picks: a market, or a view of the user's portfolios.
@@ -321,6 +327,11 @@ impl SymbolPicker {
     /// text selected so typing replaces it. `source` is that chart's, `None` with no chart.
     pub fn open(&mut self, current: &str, source: Option<DataSource>) {
         self.open_for(current, source, PickMode::Chart);
+    }
+
+    /// Opens the picker to choose which market an alert evaluates.
+    pub(crate) fn open_for_alert(&mut self, current: &str, source: Option<DataSource>) {
+        self.open_for(current, source, PickMode::Alert);
     }
 
     /// Opens the picker to add a chart: nothing is searched for at first (recent and popular
@@ -892,7 +903,7 @@ impl SymbolPicker {
     /// What a pick in this mode does by default (a click, Return).
     fn default_kind(&self) -> PickKind {
         match self.mode {
-            PickMode::Chart => PickKind::Replace,
+            PickMode::Chart | PickMode::Alert => PickKind::Replace,
             PickMode::Add => PickKind::Add,
             PickMode::Compare => PickKind::Overlay,
             PickMode::Watchlist => PickKind::Watchlist,
@@ -903,6 +914,7 @@ impl SymbolPicker {
     fn add_kind(&self) -> PickKind {
         match self.mode {
             PickMode::Watchlist => PickKind::Watchlist,
+            PickMode::Alert => PickKind::Replace,
             _ => PickKind::Add,
         }
     }
@@ -915,10 +927,10 @@ impl SymbolPicker {
     /// What Return, ⇧Return or ⌥Return does on `item`: fold an event, or use what the row stands
     /// for.
     fn use_item(&mut self, item: &Item, keys: &Keys, env: &Env) -> Option<Output> {
-        if self.open_row(item) {
+        let offer = Offer::of(self.mode, Some(item), env);
+        if (self.mode == PickMode::Alert && !offer.enabled) || self.open_row(item) {
             return None;
         }
-        let offer = Offer::of(self.mode, Some(item), env);
         let kind = if keys.add {
             self.add_kind()
         } else if keys.overlay && offer.overlay != Overlay::Unavailable {
@@ -1010,6 +1022,11 @@ impl SymbolPicker {
     fn commit(&mut self, pick: Pick, kind: PickKind, env: &Env) -> Option<Output> {
         if kind == PickKind::Watchlist && offer::holds_market(self.mode, &pick.instrument(), env) {
             self.added = None;
+            return None;
+        }
+        if self.mode == PickMode::Alert
+            && !matches!(&pick, Pick::Market(result) if supports_script_alert_market(result.source))
+        {
             return None;
         }
         self.pick_needs_credentials = None;

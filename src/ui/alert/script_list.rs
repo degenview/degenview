@@ -3,12 +3,14 @@
 use super::center::{self, AlertCenterAction, AlertCenterState};
 use crate::host::pine::subscription::PineAlertDataStatus;
 use crate::i18n::{tr, tr_n};
-use crate::model::alert::pine::{PineAlertState, PineAlertSubscription, ScriptFailure};
+use crate::model::alert::pine::{
+    PineAlertSelector, PineAlertState, PineAlertSubscription, ScriptFailure,
+};
 use crate::model::chart::session_choice;
 use crate::service::{keychain::api_keys, provider_message};
 use crate::ui::icons::{self, Icon};
-use crate::ui::kit::Tone;
-use crate::ui::{kit, theme};
+use crate::ui::kit::{Tone, time_text::relative_time};
+use crate::ui::{accessibility, kit, theme};
 use degenview_market_core::DataSource;
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::market::venue;
@@ -24,12 +26,13 @@ pub struct ScriptAlertRow {
     timeframe: String,
     session: SessionMode,
     note: String,
+    condition: Option<String>,
     problem: Option<String>,
     webhook_count: usize,
     status: &'static str,
     tone: Tone,
     pub state: PineAlertState,
-    pub needs_review: bool,
+    pub revision: Option<u64>,
     has_saved_script: bool,
     pub created_at_ms: i64,
 }
@@ -142,15 +145,34 @@ impl ScriptAlertRow {
             timeframe: subscription.timeframe.clone(),
             session,
             note: subscription.note.clone(),
+            condition: subscription
+                .snapshot
+                .as_ref()
+                .map(|snapshot| match snapshot.selector {
+                    PineAlertSelector::AnyAlertCall => tr!("Any alert() function call").to_owned(),
+                    PineAlertSelector::LegacyAll => tr!("All script alerts (legacy)").to_owned(),
+                    PineAlertSelector::Condition(_) => snapshot
+                        .condition_title
+                        .as_deref()
+                        .unwrap_or(tr!("Condition"))
+                        .to_owned(),
+                }),
             problem,
             webhook_count: subscription.webhook_endpoint_ids.len(),
             status,
             tone,
             state: subscription.state,
-            needs_review: subscription.snapshot.is_none(),
+            revision: subscription
+                .snapshot
+                .as_ref()
+                .map(|snapshot| snapshot.revision),
             has_saved_script: subscription.script_id.is_some(),
             created_at_ms: subscription.created_at_ms,
         }
+    }
+
+    pub(super) fn needs_review(&self) -> bool {
+        self.revision.is_none()
     }
 
     pub(super) fn matches_search(&self, search: &str) -> bool {
@@ -160,6 +182,7 @@ impl ScriptAlertRow {
             self.script_name.as_str(),
             self.symbol_key.as_str(),
             self.note.as_str(),
+            self.condition.as_deref().unwrap_or_default(),
         ]
         .iter()
         .any(|value| value.to_lowercase().contains(&search))
@@ -172,6 +195,9 @@ impl ScriptAlertRow {
         } else {
             format!("{} · {market}", self.script_name)
         };
+        if let Some(condition) = &self.condition {
+            detail = format!("{detail} · {condition}");
+        }
         if let Some(problem) = &self.problem {
             return format!("{detail} · {problem}");
         }
@@ -191,7 +217,7 @@ impl ScriptAlertRow {
 }
 
 fn toggle_title(row: &ScriptAlertRow) -> &'static str {
-    if row.needs_review {
+    if row.needs_review() {
         return tr!("Review…");
     }
     match row.state {
@@ -207,8 +233,8 @@ fn menu(
     row: &ScriptAlertRow,
     actions: &mut Vec<AlertCenterAction>,
 ) {
-    let active = row.state == PineAlertState::Active && !row.needs_review;
-    if kit::menu_item(ui, Icon::Pencil, tr!("Edit…"), !row.needs_review, false) {
+    let active = row.state == PineAlertState::Active && !row.needs_review();
+    if kit::menu_item(ui, Icon::Pencil, tr!("Edit…"), !row.needs_review(), false) {
         actions.push(AlertCenterAction::EditScript(row.id));
         ui.close();
     }
@@ -223,14 +249,14 @@ fn menu(
         true,
         false,
     ) {
-        actions.push(AlertCenterAction::ToggleScript(row.id));
+        actions.push(AlertCenterAction::ToggleScript(row.id, row.revision));
         ui.close();
     }
     if kit::menu_item(
         ui,
         Icon::CopyDoc,
         tr!("Duplicate"),
-        !row.needs_review,
+        !row.needs_review(),
         false,
     ) {
         actions.push(AlertCenterAction::DuplicateScript(row.id));
@@ -267,12 +293,14 @@ pub(super) fn card(
     ui: &mut egui::Ui,
     state: &mut AlertCenterState,
     row: &ScriptAlertRow,
+    last_fired_ms: Option<i64>,
+    now_ms: i64,
     actions: &mut Vec<AlertCenterAction>,
 ) {
     let (rect, response) = center::card(ui, Id::unique(("script-alert-card", row.id)));
     let center_y = rect.center().y;
     let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(rect));
-    if row.state != PineAlertState::Active || row.needs_review {
+    if row.state != PineAlertState::Active || row.needs_review() {
         inner.multiply_opacity(0.7);
     }
     let ui = &mut inner;
@@ -298,7 +326,27 @@ pub(super) fn card(
         &labels,
         |ui| menu(ui, state, row, actions),
     );
-    let badge = kit::paint_status_badge(ui, more.left() - 8.0, center_y, row.status, row.tone);
+    let status_right = more.left() - 8.0;
+    let status_y = if last_fired_ms.is_some() {
+        center_y - 9.0
+    } else {
+        center_y
+    };
+    let badge = kit::paint_status_badge(ui, status_right, status_y, row.status, row.tone);
+    let mut status_left = badge.left();
+    if let Some(at) = last_fired_ms {
+        let caption = kit::galley(
+            ui,
+            &tr!("Fired {time}", time = relative_time(now_ms, at)),
+            kit::size::CAPTION + 0.5,
+            kit::REGULAR,
+            theme::text_secondary(),
+            f32::INFINITY,
+        );
+        let at = Pos2::new(status_right - caption.size().x, badge.bottom() + 2.0);
+        ui.painter().galley(at, caption, theme::text_secondary());
+        status_left = status_left.min(at.x);
+    }
     if let Some(problem) = &row.problem {
         ui.interact(
             badge,
@@ -308,14 +356,33 @@ pub(super) fn card(
         .on_hover_text(problem);
     }
 
+    let detail = row.detail();
+    let identity_left = icon.right() + 15.0;
+    let identity_right = status_left - 12.0;
     center::identity(
         ui,
         rect,
-        icon.right() + 3.0 + 12.0,
-        badge.left() - 12.0,
+        identity_left,
+        identity_right,
         &row.name,
-        &row.detail(),
+        &detail,
         |_, _, _| 0.0,
+    );
+    ui.interact(
+        Rect::from_min_max(
+            Pos2::new(identity_left, rect.top()),
+            Pos2::new(identity_right, rect.bottom()),
+        ),
+        Id::unique(("script-alert-details", row.id)),
+        Sense::hover(),
+    )
+    .on_hover_text(&detail);
+    if response.double_clicked() {
+        actions.push(AlertCenterAction::EditScript(row.id));
+    }
+    let response = accessibility::label(
+        response,
+        format!("{} · {} · {}", row.name, row.status, detail),
     );
     let rows = labels.map(|label| (label, None));
     kit::fitted_context_menu(ui, &response, &rows, |ui| menu(ui, state, row, actions));

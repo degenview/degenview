@@ -45,6 +45,7 @@ struct AlertsWindowState {
 
 struct ScriptEditor {
     state: PineAlertEditorState,
+    resume_on_save: bool,
     /// Compare the old definition before replacing a legacy row. New alerts have no original.
     original: Option<PineAlertSubscription>,
 }
@@ -160,6 +161,7 @@ fn show(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
             alerts: &snapshot.alerts,
             history: &snapshot.history,
             health: &snapshot.health,
+            service_state: env.registration.service_state(),
             quote: &|key| {
                 let quote = env.quote_book.get_by_key(key)?;
                 Some(QuoteSummary {
@@ -242,14 +244,15 @@ fn show(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
                         env.market.clone(),
                     ),
                     original: None,
+                    resume_on_save: false,
                 });
             }
             AlertCenterAction::EditScript(id)
             | AlertCenterAction::DuplicateScript(id)
             | AlertCenterAction::UpdateScript(id)
-            | AlertCenterAction::ToggleScript(id)
+            | AlertCenterAction::ToggleScript(id, _)
             | AlertCenterAction::OpenScriptChart(id)
-            | AlertCenterAction::DeleteScript(id) => {
+            | AlertCenterAction::DeleteScript(id, _) => {
                 if let Err(error) = apply_script_action(action, id, window, env) {
                     window.action_error = Some(error);
                 }
@@ -371,28 +374,34 @@ fn apply_script_action(
                 timeframe: alert.timeframe,
             });
         }
-        AlertCenterAction::DeleteScript(_) => {
-            pine_write(lock(&env.store).delete_pine_alert(id, revision))?;
+        AlertCenterAction::DeleteScript(_, expected) => {
+            pine_write(lock(&env.store).delete_pine_alert(id, expected))?;
         }
         AlertCenterAction::DuplicateScript(_) => {
             window.script_editor = Some(ScriptEditor {
                 state: PineAlertEditorState::for_duplicate(env.store.clone(), &alert),
                 original: None,
+                resume_on_save: false,
             });
         }
-        AlertCenterAction::ToggleScript(_) if revision.is_some() => {
+        AlertCenterAction::ToggleScript(_, expected) if expected != revision => {
+            return Err(pine_conflict());
+        }
+        AlertCenterAction::ToggleScript(_, Some(revision)) => {
             let now = now_ms();
-            if alert
-                .snapshot
-                .as_ref()
-                .and_then(|snapshot| snapshot.expires_at_ms)
-                .is_some_and(|expires_at| expires_at <= now)
+            if !alert.is_active()
+                && alert
+                    .snapshot
+                    .as_ref()
+                    .and_then(|snapshot| snapshot.expires_at_ms)
+                    .is_some_and(|expires_at| expires_at <= now)
             {
                 window.script_editor = Some(ScriptEditor {
                     state: PineAlertEditorState::for_edit(env.store.clone(), &alert),
                     original: Some(alert),
+                    resume_on_save: true,
                 });
-            } else if let Some(revision) = revision {
+            } else {
                 alert.state = if alert.is_active() {
                     PineAlertState::Paused
                 } else {
@@ -406,7 +415,7 @@ fn apply_script_action(
             }
         }
         AlertCenterAction::EditScript(_)
-        | AlertCenterAction::ToggleScript(_)
+        | AlertCenterAction::ToggleScript(_, None)
         | AlertCenterAction::UpdateScript(_) => {
             let mut state = PineAlertEditorState::for_edit(env.store.clone(), &alert);
             if matches!(action, AlertCenterAction::UpdateScript(_)) {
@@ -415,6 +424,7 @@ fn apply_script_action(
             window.script_editor = Some(ScriptEditor {
                 state,
                 original: Some(alert),
+                resume_on_save: false,
             });
         }
         _ => unreachable!("only script actions reach this handler"),
@@ -429,6 +439,21 @@ fn show_script_editor(ui: &egui::Ui, window: &mut AlertsWindowState, env: &Alert
     let endpoints = lock(&env.store).webhook_endpoints_cached();
     match pine_editor::show(ui.ctx(), &mut editor.state, &endpoints) {
         Some(PineAlertEditorOutcome::Save(mut alert)) => {
+            let now = now_ms();
+            if editor.resume_on_save {
+                if alert
+                    .snapshot
+                    .as_ref()
+                    .and_then(|snapshot| snapshot.expires_at_ms)
+                    .is_some_and(|expires_at| expires_at <= now)
+                {
+                    editor.state.set_save_error(
+                        tr!("Choose a new expiration before resuming the alert.").to_owned(),
+                    );
+                    return;
+                }
+                alert.state = PineAlertState::Active;
+            }
             let store = lock(&env.store);
             let result = match &editor.original {
                 Some(original) => match &original.snapshot {
@@ -451,8 +476,12 @@ fn show_script_editor(ui: &egui::Ui, window: &mut AlertsWindowState, env: &Alert
             };
             match result {
                 Ok(()) => {
-                    if alert.is_active() {
-                        env.registration.enable_monitoring(&store, now_ms());
+                    if alert.is_active()
+                        && editor.original.as_ref().is_none_or(|original| {
+                            original.snapshot.is_none() || !original.is_active()
+                        })
+                    {
+                        env.registration.enable_monitoring(&store, now);
                     }
                     window.script_editor = None;
                     window.action_error = None;

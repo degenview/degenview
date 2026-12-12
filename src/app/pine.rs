@@ -6,7 +6,6 @@ use crate::pine_studio::PineStudio;
 use degenview_market_core::lock::lock;
 use eframe::egui;
 
-
 impl DegenViewApp {
     /// The focused tab's Pine Studio, if that is what has the keyboard, for the Edit menu.
     pub(super) fn with_focused_pine_studio<R>(
@@ -77,12 +76,18 @@ impl DegenViewApp {
     /// One-time compatibility check against the restored layout. An unrelated chart opened
     /// later must never silently turn a dormant webhook back on.
     pub(super) fn migrate_pine_alerts(&mut self) {
-        if !std::mem::take(&mut self.check_legacy_alerts) { return; }
+        if !std::mem::take(&mut self.check_legacy_alerts) {
+            return;
+        }
         let rows = lock(&self.store).pine_subscriptions_cached();
-        if !rows.iter().any(|a| a.snapshot.is_none() && a.is_active()) { return; }
+        if !rows.iter().any(|a| a.snapshot.is_none() && a.is_active()) {
+            return;
+        }
         let mut charts = Vec::new();
         for tab in self.tabs.slots() {
-            if let Ok(content) = tab.content.lock() && let TabContent::Chart(workspace) = &*content {
+            if let Ok(content) = tab.content.lock()
+                && let TabContent::Chart(workspace) = &*content
+            {
                 charts.extend(workspace.legacy_alert_charts());
             }
         }
@@ -90,13 +95,33 @@ impl DegenViewApp {
         let store = self.store.clone();
         crate::service::work_queue::submit(move || {
             use crate::model::alert::pine::{PineAlertSelector, PineAlertSnapshot};
-            for row in rows.iter().filter(|row| row.snapshot.is_none() && confirmed.contains(&row.id)) {
-                let program = crate::pine::compiler::compile(&row.source, Default::default(), &crate::store::scripts::registry::LibraryRegistry);
-                if !program.is_valid() { continue; }
+            for row in rows
+                .iter()
+                .filter(|row| row.snapshot.is_none() && row.is_active())
+            {
+                if !lock(&store)
+                    .begin_pine_alert_migration(row.id)
+                    .unwrap_or(false)
+                    || !confirmed.contains(&row.id)
+                {
+                    continue;
+                }
+                let program = crate::pine::compiler::compile(
+                    &row.source,
+                    Default::default(),
+                    &crate::store::scripts::registry::LibraryRegistry,
+                );
+                if !program
+                    .alert_capabilities()
+                    .supports(PineAlertSelector::LegacyAll)
+                {
+                    continue;
+                }
                 let mut migrated = row.clone();
                 migrated.snapshot = Some(PineAlertSnapshot {
                     selector: PineAlertSelector::LegacyAll,
-                    construction: crate::host::pine::subscription::legacy_origin(row, &charts).and_then(|c| c.construction),
+                    construction: crate::host::pine::subscription::legacy_origin(row, &charts)
+                        .and_then(|c| c.construction),
                     libraries: program.alert_libraries(),
                     revision: 1,
                     desktop: true,

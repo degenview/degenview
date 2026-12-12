@@ -224,6 +224,9 @@ impl Scope {
             .into_iter()
             .filter(|tab| match mode {
                 PickMode::Compare => !matches!(tab, Self::Predictions | Self::Dashboards),
+                PickMode::Alert => {
+                    !matches!(tab, Self::Predictions | Self::Dashboards | Self::Watchlists)
+                }
                 PickMode::Watchlist => *tab != Self::Watchlists,
                 PickMode::Chart | PickMode::Add => true,
             })

@@ -623,9 +623,12 @@ impl DegenViewApp {
                             {
                                 for mut subscription in store.pine_subscriptions() {
                                     if subscription.webhook_endpoint_ids.contains(&id)
-                                        && let Some(revision) = subscription.snapshot.as_ref().map(|s| s.revision)
+                                        && let Some(revision) =
+                                            subscription.snapshot.as_ref().map(|s| s.revision)
                                     {
-                                        subscription.webhook_endpoint_ids.retain(|endpoint| *endpoint != id);
+                                        subscription
+                                            .webhook_endpoint_ids
+                                            .retain(|endpoint| *endpoint != id);
                                         let _ = store.update_pine_alert(&subscription, revision);
                                     }
                                 }
