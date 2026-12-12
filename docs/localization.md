@@ -342,8 +342,7 @@ are unchecked.
 language model (Bielik 11B) by a contributor and then corrected by hand: entries the draft left half in
 English were rewritten. It keeps tickers, provider names and product names
 such as Pine in English. Plural forms follow CLDR (`plural=(n==1 ? 0 : n%10>=2 &&
-n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2)`). Known inconsistencies: Holdings is both *Aktywa* and
-*pozycje*, and Buy is *Kupno* or *Kupić* by place. The Windows installer uses Inno Setup's own Polish file.
+n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2)`). Holdings is *Aktywa* everywhere (*Pozycje* is reserved for Positions), and Buy and Sell are the nouns *Kupno* and *Sprzedaż* in both the order form and the transaction lists. The Windows installer uses Inno Setup's own Polish file.
 It has had no native speaker's review and no pass over screens.
 
 ## Not done yet

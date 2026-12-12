@@ -3036,7 +3036,7 @@ msgstr "Przyciski"
 
 #: src/ui/trade/fields.rs
 msgid "Buy"
-msgstr "Kupić"
+msgstr "Kupno"
 
 #: src/ui/portfolio/empty.rs
 msgid "Buy BTC"
@@ -6819,7 +6819,7 @@ msgstr "Każda cegła pokrywa taki zakres cen."
 
 #: src/ui/portfolio/empty.rs
 msgid "Each holding lists its quantity, cost, value and profit."
-msgstr "Każda pozycja wymienia jej ilość, koszt, wartość i zysk."
+msgstr "Każde aktywo wymienia swoją ilość, koszt, wartość i zysk."
 
 #: src/ui/chart/settings/status_line.rs
 msgid "Each indicator's name in the legend, with its inputs."
@@ -7612,7 +7612,7 @@ msgstr "Eksportuj"
 
 #: src/ui/portfolio/tab/mod.rs
 msgid "Export Current Holdings…"
-msgstr "Eksportuj bieżące pozycje…"
+msgstr "Eksportuj bieżące aktywa…"
 
 #: src/ui/portfolio/tab/mod.rs
 msgid "Export Portfolio History…"
@@ -9082,7 +9082,7 @@ msgid ""
 "Holdings, cost basis, P&L, allocation, and later history will be "
 "recalculated."
 msgstr ""
-"Wartości, podstawa kosztowa, P&L, alokacja i późniejsza historia zostaną "
+"Aktywa, podstawa kosztowa, P&L, alokacja i późniejsza historia zostaną "
 "przeliczone."
 
 #: src/model/chart/kind.rs
@@ -12098,7 +12098,7 @@ msgstr "Brak historii"
 
 #: src/ui/portfolio/cards/top_performers.rs src/ui/portfolio/holdings.rs
 msgid "No Holdings"
-msgstr "Brak pozycji"
+msgstr "Brak aktywów"
 
 #: src/ui/watchlist/sidebar/content.rs
 msgid "No Matches"
@@ -21338,7 +21338,7 @@ msgstr "Górny"
 
 #: src/ui/portfolio/overview/top_holdings.rs
 msgid "Top Holdings"
-msgstr "Największe pozycje"
+msgstr "Największe aktywa"
 
 #: src/model/portfolio/card.rs
 msgid "Top Performers"
