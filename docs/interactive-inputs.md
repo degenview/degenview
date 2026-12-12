@@ -101,7 +101,6 @@ gestures do, so dragging one never pans.
 ## Not done
 
 - A click on a script's plotted line does not select it (TradingView does); only its legend row does.
-- `inline` inputs are not laid out on one row in the settings or the sheet.
 - Time inputs are a text field, not a date picker.
 - The Pine Studio preview does not ask; it uses its Inputs tab.
 - Symbol change mid-pick, a second add mid-pick, a half-`confirm` pair and a reset on a running
