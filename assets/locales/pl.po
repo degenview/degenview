@@ -17055,7 +17055,7 @@ msgstr "Bezpieczeństwo"
 
 #: src/ui/fundamentals/event_popover.rs
 msgid "See all {symbol} earnings"
-msgstr "Zobacz wszystkie wyniki finansowe {symbol}"
+msgstr "Wszystkie wyniki {symbol}"
 
 #: src/pine_studio/drawer/intro.rs
 msgid "See how a strategy would have traded."
