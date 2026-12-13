@@ -16,7 +16,7 @@ use degenview_market::venue::options::OptionQuote;
 use degenview_market_core::DataSource;
 use degenview_market_core::market::option::{Right, strike_text};
 use degenview_market_core::market::option_price::{
-    Priced, RISK_FREE_RATE, black_scholes, days_to_expiry, years_to_expiry,
+    Priced, RISK_FREE_RATE, black_scholes, days_to_expiry, quoted_at_ms, years_to_expiry,
 };
 use eframe::egui::{self, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
 
@@ -264,7 +264,7 @@ fn priced(row: &ContractRow, right: Right, measure: Measure) -> Option<Priced> {
         right,
         measure.price?,
         row.quote.strike,
-        years_to_expiry(row.expiry, measure.now_ms),
+        years_to_expiry(row.expiry, quoted_at_ms(measure.now_ms)),
         row.quote.implied_volatility?,
         RISK_FREE_RATE,
     )

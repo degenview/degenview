@@ -92,7 +92,26 @@ pub fn days_to_expiry(expiry_day: i64, now_ms: i64) -> Option<i64> {
     Some((expiry_day - today).max(0))
 }
 
-/// The years from `now_ms` to the close of `expiry_day`, on a 365-day year; 0 once it has passed.
+/// The instant the quotes of a contract's market stand for at `now_ms`: now while the regular
+/// session is open, else the close of the last session. TradingView counts a contract's time from
+/// the same moment (measured on a Sunday: it priced Monday's contracts as of Friday's close), and
+/// a price struck at the close is not older for the weekend that follows.
+pub fn quoted_at_ms(now_ms: i64) -> i64 {
+    if session::is_open(now_ms) {
+        return now_ms;
+    }
+    let today = (now_ms + session::eastern_offset_ms(now_ms)).div_euclid(DAY_MS);
+    // A holiday week and a weekend are never more than ten days.
+    (0..=10)
+        .map(|back| today - back)
+        .filter(|day| session::is_trading_day(*day))
+        .map(session::close_ms)
+        .find(|close| *close <= now_ms)
+        .unwrap_or(now_ms)
+}
+
+/// The years from `now_ms` (see [`quoted_at_ms`]) to the close of `expiry_day`, on a 365-day year;
+/// 0 once it has passed.
 pub fn years_to_expiry(expiry_day: i64, now_ms: i64) -> f64 {
     (expiry_close_ms(expiry_day) - now_ms).max(0) as f64 / YEAR_MS
 }
@@ -162,6 +181,24 @@ mod tests {
         assert_eq!(days_to_expiry(day, close - 5 * DAY_MS), Some(5));
         // Late on the evening before, in New York, is already the day before the close.
         assert_eq!(days_to_expiry(day, close - 17 * HOUR_MS), Some(1));
+    }
+
+    #[test]
+    fn a_closed_market_is_priced_as_of_its_last_close() {
+        let friday = days_from_civil(2026, 12, 11);
+        let close = session::close_ms(friday);
+        // Open: now. Sunday morning, after hours, and before Monday's open: Friday's close.
+        assert_eq!(quoted_at_ms(close - 60_000), close - 60_000);
+        for later in [close, close + 17 * HOUR_MS, close + 40 * HOUR_MS] {
+            assert_eq!(quoted_at_ms(later), close, "{later}");
+        }
+        // Monday midday: the session is open again.
+        let monday = session::open_ms(friday + 3) + HOUR_MS;
+        assert_eq!(quoted_at_ms(monday), monday);
+        // Monday's contracts, read on the Sunday, have three days to run, as TradingView counts.
+        let sunday = close + 41 * HOUR_MS;
+        let years = years_to_expiry(friday + 3, quoted_at_ms(sunday));
+        assert!((years * 365.0 - 3.0).abs() < 0.01, "{years}");
     }
 
     #[test]
