@@ -4,7 +4,7 @@ DegenView can trade for real through a broker, next to paper trading. All of the
 work lives in a separate crate, [`degenview-brokers`](https://github.com/degenview/brokers),
 pinned in `Cargo.toml` to one exact crates.io version. This page is about how the application uses
 it. What was verified against each exchange, and what was not, is in the crate's own `docs/` (for
-Coinbase: `docs/coinbase.md`).
+Coinbase: `docs/coinbase.md`; for Binance spot: `docs/binance.md`).
 
 Read this with [Market data](agent-guides/market-data.md) (the data a chart shows is not the
 price an order trades at) and [iCloud Sync](icloud-sync.md) (nothing here syncs).
@@ -220,6 +220,11 @@ request descriptions for the checklist.
   `trading/` does not import `ui` (a test checks). The findings, evidence and proposed fixes are in
   [reviews/broker-architecture-follow-ups.md](reviews/broker-architecture-follow-ups.md).
 
+* **Binance spot** (the crate's `binance` feature) has never run against a real account either: its
+  mock is built from Binance's documentation, and the crate's `docs/binance.md` lists what is inferred.
+  It has no in-place edit (`can_edit` is false for its orders, so only cancel is offered), no paged history, and
+  shows fees paid in BNB as 0. Its settings words (`ui/settings/broker_words.rs`) are translated here
+  like Coinbase's.
 * Two Coinbase portfolios have not been tried together against the real service. The account id is
   the key's `portfolio_uuid`; a key without one is the account `default`, which two such keys would
   share. The two-account behaviour is tested against two fake exchanges sharing one journal.

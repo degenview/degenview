@@ -1,0 +1,15 @@
+[
+  {
+    "kind": "new",
+    "rank": 8,
+    "text": {
+      "en": "Trade live on Binance spot from a chart. Connect an API key in Settings ▸ Brokers; orders, balances and fills update as Binance reports them.",
+      "de": "Live auf Binance Spot direkt vom Chart handeln. Verbinde in Einstellungen ▸ Broker einen API-Schlüssel; Orders, Guthaben und Ausführungen aktualisieren sich, sobald Binance sie meldet.",
+      "es": "Opera en vivo en Binance spot desde un gráfico. Conecta una clave API en Ajustes ▸ Brokers; las órdenes, los saldos y las ejecuciones se actualizan según los informa Binance.",
+      "ru": "Торгуйте на споте Binance прямо с графика. Подключите API-ключ в Настройки ▸ Брокеры; ордера, балансы и исполнения обновляются по данным Binance.",
+      "zh": "直接在图表上交易币安现货。在“设置 ▸ 券商”中连接 API 密钥；订单、余额和成交会按币安的报告实时更新。",
+      "pl": "Handluj na żywo na rynku spot Binance prosto z wykresu. Połącz klucz API w Ustawienia ▸ Brokerzy; zlecenia, salda i realizacje aktualizują się według danych z Binance.",
+      "hi": "चार्ट से सीधे Binance स्पॉट पर लाइव ट्रेड करें। सेटिंग्स ▸ ब्रोकर में API कुंजी जोड़ें; ऑर्डर, बैलेंस और फ़िल Binance की रिपोर्ट के अनुसार अपडेट होते हैं।"
+    }
+  }
+]

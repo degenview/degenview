@@ -24924,6 +24924,50 @@ msgstr "API-Schlüssel verwenden"
 msgid "Your saved API keys stay, and are used again if you sign out."
 msgstr "Deine gespeicherten API-Schlüssel bleiben erhalten und gelten wieder, wenn du dich abmeldest."
 
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to binance.com and open Account > API Management."
+msgstr "Melde dich auf binance.com an und öffne Konto > API-Management."
+
+#: src/ui/settings/broker_words.rs
+msgid "Create an API key and choose System generated (HMAC). Other key types are not supported."
+msgstr "Erstelle einen API-Schlüssel und wähle „System generated (HMAC)“. Andere Schlüsseltypen werden nicht unterstützt."
+
+#: src/ui/settings/broker_words.rs
+msgid "Tick Enable Reading, and Enable Spot & Margin Trading only if you want to place orders from DegenView."
+msgstr "Setze den Haken bei „Enable Reading“ und bei „Enable Spot & Margin Trading“ nur, wenn du Orders aus DegenView aufgeben willst."
+
+#: src/ui/settings/broker_words.rs
+msgid "Do not tick Enable Withdrawals or any transfer permission. DegenView never moves funds and does not need them."
+msgstr "Setze keinen Haken bei „Enable Withdrawals“ oder einer Transfer-Berechtigung. DegenView bewegt niemals Geld und braucht sie nicht."
+
+#: src/ui/settings/broker_words.rs
+msgid "Under IP access restrictions, restrict the key to this computer's public IP address. Binance then refuses the key anywhere else."
+msgstr "Beschränke den Schlüssel unter „IP access restrictions“ auf die öffentliche IP-Adresse dieses Computers. Binance lehnt den Schlüssel dann überall sonst ab."
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key and the secret key (shown once) into the fields below."
+msgstr "Kopiere den API-Schlüssel und den geheimen Schlüssel (wird nur einmal angezeigt) in die Felder unten."
+
+#: src/ui/settings/broker_words.rs
+msgid "Reading lets DegenView read balances and orders. Spot & Margin Trading lets it place and cancel spot orders. Withdrawals and transfers are never needed."
+msgstr "„Reading“ erlaubt DegenView, Guthaben und Orders zu lesen. „Spot & Margin Trading“ erlaubt, Spot-Orders aufzugeben und zu stornieren. Abhebungen und Überweisungen werden nie gebraucht."
+
+#: src/ui/settings/broker_words.rs
+msgid "API key"
+msgstr "API-Schlüssel"
+
+#: src/ui/settings/broker_words.rs
+msgid "Secret key"
+msgstr "Geheimer Schlüssel"
+
+#: src/ui/settings/broker_words.rs
+msgid "64 letters and digits"
+msgstr "64 Buchstaben und Ziffern"
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown once, when the key is created"
+msgstr "Wird nur einmal angezeigt, beim Erstellen des Schlüssels"
+
 #: src/ui/chart/symbol_picker/options/rows.rs
 msgid "Expires today"
 msgstr "Läuft heute ab"

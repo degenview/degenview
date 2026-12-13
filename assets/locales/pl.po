@@ -27530,6 +27530,50 @@ msgstr "Użyj kluczy API"
 msgid "Your saved API keys stay, and are used again if you sign out."
 msgstr "Zapisane klucze API zostają i będą znów używane po wylogowaniu."
 
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to binance.com and open Account > API Management."
+msgstr "Zaloguj się na binance.com i otwórz Konto > API Management."
+
+#: src/ui/settings/broker_words.rs
+msgid "Create an API key and choose System generated (HMAC). Other key types are not supported."
+msgstr "Utwórz klucz API i wybierz System generated (HMAC). Inne typy kluczy nie są obsługiwane."
+
+#: src/ui/settings/broker_words.rs
+msgid "Tick Enable Reading, and Enable Spot & Margin Trading only if you want to place orders from DegenView."
+msgstr "Zaznacz Enable Reading, a Enable Spot & Margin Trading tylko wtedy, gdy chcesz składać zlecenia z DegenView."
+
+#: src/ui/settings/broker_words.rs
+msgid "Do not tick Enable Withdrawals or any transfer permission. DegenView never moves funds and does not need them."
+msgstr "Nie zaznaczaj Enable Withdrawals ani żadnego uprawnienia do przelewów. DegenView nigdy nie przenosi środków i ich nie potrzebuje."
+
+#: src/ui/settings/broker_words.rs
+msgid "Under IP access restrictions, restrict the key to this computer's public IP address. Binance then refuses the key anywhere else."
+msgstr "W sekcji IP access restrictions ogranicz klucz do publicznego adresu IP tego komputera. Binance odrzuci wtedy ten klucz z każdego innego miejsca."
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key and the secret key (shown once) into the fields below."
+msgstr "Skopiuj klucz API i klucz tajny (pokazywany tylko raz) do pól poniżej."
+
+#: src/ui/settings/broker_words.rs
+msgid "Reading lets DegenView read balances and orders. Spot & Margin Trading lets it place and cancel spot orders. Withdrawals and transfers are never needed."
+msgstr "Reading pozwala DegenView odczytywać salda i zlecenia. Spot & Margin Trading pozwala składać i anulować zlecenia spot. Wypłaty i przelewy nie są nigdy potrzebne."
+
+#: src/ui/settings/broker_words.rs
+msgid "API key"
+msgstr "Klucz API"
+
+#: src/ui/settings/broker_words.rs
+msgid "Secret key"
+msgstr "Klucz tajny"
+
+#: src/ui/settings/broker_words.rs
+msgid "64 letters and digits"
+msgstr "64 litery i cyfry"
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown once, when the key is created"
+msgstr "Pokazywany tylko raz, przy tworzeniu klucza"
+
 #: src/ui/chart/symbol_picker/options/rows.rs
 msgid "Expires today"
 msgstr "Wygasa dziś"
