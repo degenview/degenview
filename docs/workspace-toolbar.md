@@ -68,8 +68,8 @@ for every tab kind's bar, since they all go through `kit::bar::show`.
 Left to right: symbol (the focused chart's market, opens the [symbol picker](symbol-picker.md)) and a
 ⊕ beside it that compares another market (the same picker in Compare mode as the chart settings'
 Compare page, `open_compare_picker`; disabled where a chart cannot take one) |
-timeframe dropdown (one button, the current timeframe and a chevron that
-turns up while the picker is open) and one button per favorite timeframe | Indicators | chart type | Replay, Alert | Undo, Redo. Right end, from the edge inwards: watchlist toggle, Object tree toggle (Alt+O), Market flow toggle | Pine Studio, Portfolio |
+timeframe controls (as TradingView lays them out: with no favorites one button, the current timeframe and a chevron that
+turns up while the picker is open; with favorites one button per favorite, the current timeframe lit, and a bare chevron after them) | Indicators | chart type | Replay, Alert | Undo, Redo. Right end, from the edge inwards: watchlist toggle, Object tree toggle (Alt+O), Market flow toggle | Pine Studio, Portfolio |
 snapshot menu, chart settings, chart grid, layout menu.
 
 - Every button is a `Button` (id, glyph, label, tooltip, enabled, lit, action). `measure` lays the
@@ -91,10 +91,12 @@ snapshot menu, chart settings, chart grid, layout menu.
 ## Timeframe picker
 
 `ui/kit/timeframe_picker/`, shared by this bar and Pine Studio's. `bar_buttons` (`buttons.rs`) makes
-the controls both bars show: the picker button, then a compact `optional` button per favorite (the
-current one lit; a click charts it). The picker button is first and stays the same widget whatever is
-starred, because its popover hangs from it (while there are favorites it has a minimum width, so
-they hold still when the current timeframe's name changes). The button opens a popover under it
+the controls both bars show. With no favorites: the picker button, named for the current timeframe.
+With favorites: a compact button per favorite (a click charts it), the current timeframe lit, and the
+picker as a bare chevron after them. A current timeframe that is no favorite still gets a lit button
+among them, in order, and is never left out; only the favorites are `optional`. The picker button
+keeps its id whatever is starred; the popover is anchored to where the button was when it opened
+(`State.anchor`), so it stays put while stars add and remove buttons before the chevron. The button opens a popover under it
 (`kit::menu_frame`; as wide as the fullest section, at least five chips and at most eight, or what the footer's keys need; chip width comes from the widest
 label, never a literal) and reports a `TimeframePick`; the caller applies it. The timeframe stays
 one per tab: `Chart` is `ToolbarAction::SetTimeframe` (`reload_for_timeframe`, then Tab Linking's

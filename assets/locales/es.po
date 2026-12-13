@@ -24626,10 +24626,6 @@ msgid "Add {name}"
 msgstr "Añadir {name}"
 
 #: src/ui/kit/timeframe_picker/mod.rs
-msgid "Custom timeframes"
-msgstr "Marcos temporales personalizados"
-
-#: src/ui/kit/timeframe_picker/mod.rs
 msgid "Customize"
 msgstr "Personalizar"
 
@@ -24644,10 +24640,6 @@ msgstr "Meses"
 #: src/ui/kit/timeframe_picker/mod.rs
 msgid "New timeframe"
 msgstr "Nuevo marco temporal"
-
-#: src/ui/kit/timeframe_picker/mod.rs
-msgid "None yet. Add one below."
-msgstr "Aún no hay ninguno. Añade uno abajo."
 
 #: src/ui/kit/timeframe_picker/mod.rs
 msgid "Number of the timeframe"

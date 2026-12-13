@@ -24719,10 +24719,6 @@ msgid "Add {name}"
 msgstr "{name} जोड़ें"
 
 #: src/ui/kit/timeframe_picker/mod.rs
-msgid "Custom timeframes"
-msgstr "कस्टम टाइमफ़्रेम"
-
-#: src/ui/kit/timeframe_picker/mod.rs
 msgid "Customize"
 msgstr "अनुकूलित करें"
 
@@ -24737,10 +24733,6 @@ msgstr "महीने"
 #: src/ui/kit/timeframe_picker/mod.rs
 msgid "New timeframe"
 msgstr "नया टाइमफ़्रेम"
-
-#: src/ui/kit/timeframe_picker/mod.rs
-msgid "None yet. Add one below."
-msgstr "अभी कोई नहीं। नीचे से जोड़ें।"
 
 #: src/ui/kit/timeframe_picker/mod.rs
 msgid "Number of the timeframe"

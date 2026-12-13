@@ -5517,10 +5517,6 @@ msgstr ""
 msgid "Custom range…"
 msgstr ""
 
-#: src/ui/kit/timeframe_picker/sidebar.rs
-msgid "Custom timeframes"
-msgstr ""
-
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Custom · {count} change"
 msgid_plural "Custom · {count} changes"
@@ -12440,10 +12436,6 @@ msgstr ""
 msgid "None saved yet"
 msgstr ""
 
-#: src/ui/kit/timeframe_picker/sidebar.rs
-msgid "None yet. Add one below."
-msgstr ""
-
 #: src/ui/settings/sync.rs
 #: src/ui/setup/mod.rs
 msgid "Not Now"
@@ -15232,7 +15224,6 @@ msgstr ""
 #: src/ui/chart/settings/compare.rs
 #: src/ui/chart/settings/overlay_popover.rs
 #: src/ui/kit/timeframe_picker/chip_menu.rs
-#: src/ui/kit/timeframe_picker/sidebar.rs
 #: src/ui/settings/data_sources/mod.rs
 #: src/workspace/chart/collection.rs
 #: src/workspace/grid/preset.rs
@@ -15442,7 +15433,6 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/ui/kit/pill.rs
-#: src/ui/kit/timeframe_picker/sidebar.rs
 msgid "Remove {name}"
 msgstr ""
 

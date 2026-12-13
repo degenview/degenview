@@ -952,9 +952,16 @@ mod tests {
             let (shown, rest) = favorites_and_the_rest(&Timeframe::PRESETS, width);
             let (_, without) = favorites_and_the_rest(&[], width);
             assert_eq!(rest, without, "a favorite cost a button at {width}");
+            // The current timeframe is on the bar whatever else gives way.
+            let current = input(&[], true).timeframe;
+            let others: Vec<Timeframe> = shown.into_iter().filter(|tf| *tf != current).collect();
             assert_eq!(
-                shown,
-                Timeframe::PRESETS[..shown.len()],
+                others,
+                Timeframe::PRESETS
+                    .into_iter()
+                    .filter(|tf| *tf != current)
+                    .take(others.len())
+                    .collect::<Vec<_>>(),
                 "the first favorites stay at {width}"
             );
         }

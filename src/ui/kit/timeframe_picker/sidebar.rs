@@ -1,5 +1,5 @@
-//! The sidebar behind "Customize": the custom timeframes with their stars, a form that makes a
-//! new one, and the way back to the presets that were removed.
+//! The sidebar behind "Customize": a form that makes a new timeframe, and the way back to the
+//! presets that were removed.
 
 use super::TimeframePick;
 use super::chips::heading;
@@ -7,24 +7,18 @@ use super::state::Form;
 use crate::i18n::tr;
 use crate::model::labels;
 use crate::store::timeframe_picker::TimeframeEdit;
-use crate::ui::icons::{self, Icon};
-use crate::ui::kit::{self, HEADING_INSET, REGULAR, SEMIBOLD, Segment, galley, galley_rows, size};
+use crate::ui::icons::Icon;
+use crate::ui::kit::{self, HEADING_INSET, REGULAR, Segment, galley, galley_rows, size};
 use crate::ui::theme;
 use degenview_market_core::{TimeUnit, Timeframe};
-use eframe::egui::{self, Color32, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
+use eframe::egui::{self, Color32, Id, Key, Sense, Stroke, Ui, pos2, vec2};
 
 /// The sidebar's width.
 pub(super) const WIDTH: f32 = 264.0;
 const INNER: f32 = WIDTH - 2.0 * HEADING_INSET;
-const ROW_HEIGHT: f32 = 30.0;
 /// Where the first heading sits: level with the picker's title.
 const HEADER_TOP: f32 = 13.0;
-const LIST_HEIGHT: f32 = 4.0 * ROW_HEIGHT;
-const LABEL_WIDTH: f32 = 120.0;
-const BUTTON: f32 = 24.0;
-const ICON: f32 = 13.0;
 const NOTE_HEIGHT: f32 = 34.0;
-const EMPTY_HEIGHT: f32 = 44.0;
 const BUTTON_HEIGHT: f32 = 30.0;
 
 /// The identity of the form's number field, which keeps Return while it has the keyboard.
@@ -38,32 +32,6 @@ fn note(ui: &mut Ui, message: &str, color: Color32) {
     let line = galley_rows(ui, message, size::CAPTION, REGULAR, color, INNER, 2);
     ui.painter()
         .galley(pos2(rect.left(), rect.top() + 2.0), line, color);
-}
-
-/// What the list says while it is empty.
-fn empty(ui: &mut Ui) {
-    let (rect, _) = ui.allocate_exact_size(vec2(INNER, EMPTY_HEIGHT), Sense::hover());
-    ui.painter().rect_filled(rect, 6.0, theme::card_fill(false));
-    ui.painter().rect_stroke(
-        rect,
-        6.0,
-        Stroke::new(1.0, theme::card_border(false)),
-        StrokeKind::Inside,
-    );
-    let line = galley_rows(
-        ui,
-        tr!("None yet. Add one below."),
-        size::CAPTION,
-        REGULAR,
-        theme::text_tertiary(),
-        INNER - 16.0,
-        2,
-    );
-    ui.painter().galley(
-        rect.center() - line.size() / 2.0,
-        line,
-        theme::text_tertiary(),
-    );
 }
 
 /// A button as wide as the sidebar's content.
@@ -129,71 +97,6 @@ fn text_action(ui: &mut Ui, label: &str) -> egui::Response {
     }
     ui.painter().galley(at, text, ink);
     response
-}
-
-/// One custom timeframe: its label and length, its star and the bin. A click on the rest of the
-/// row charts it.
-fn row(ui: &mut Ui, timeframe: Timeframe, favorite: bool) -> Option<TimeframePick> {
-    let (rect, response) = ui.allocate_exact_size(vec2(INNER, ROW_HEIGHT), Sense::click());
-    let response = response
-        .on_hover_cursor(egui::CursorIcon::PointingHand)
-        .on_hover_text(labels::timeframe_description(timeframe));
-    let label = timeframe.label();
-    let bin_rect = Rect::from_center_size(
-        pos2(rect.right() - BUTTON / 2.0, rect.center().y),
-        Vec2::splat(BUTTON),
-    );
-    let star_rect = bin_rect.translate(vec2(-BUTTON, 0.0));
-    let star = kit::star_button(ui, star_rect, response.id.with("star"), &label, favorite);
-    let bin = ui
-        .interact(
-            bin_rect,
-            kit::child_button_id(response.id, "remove"),
-            Sense::click(),
-        )
-        .on_hover_cursor(egui::CursorIcon::PointingHand)
-        .on_hover_text(tr!("Remove"));
-    let bin = crate::ui::accessibility::label(bin, &tr!("Remove {name}", name = label));
-    let lit = response.hovered() || star.hovered() || bin.hovered();
-    if lit {
-        ui.painter().rect_filled(rect, 6.0, theme::card_fill(true));
-    }
-    let name = galley(
-        ui,
-        &label,
-        size::BODY,
-        SEMIBOLD,
-        theme::text_primary(),
-        LABEL_WIDTH,
-    );
-    let middle = rect.center().y;
-    ui.painter().galley(
-        pos2(rect.left() + 6.0, middle - name.size().y / 2.0),
-        name,
-        theme::text_primary(),
-    );
-    kit::paint_star(ui, &star, favorite, lit, None, ICON);
-    icons::paint(
-        ui.painter(),
-        Rect::from_center_size(bin_rect.center(), Vec2::splat(ICON)),
-        Icon::Trash,
-        if bin.hovered() || bin.has_focus() {
-            theme::text_primary()
-        } else {
-            theme::text_tertiary()
-        },
-    );
-    if star.clicked() {
-        Some(TimeframePick::Edit(TimeframeEdit::ToggleFavorite(
-            timeframe,
-        )))
-    } else if bin.clicked() {
-        Some(TimeframePick::Edit(TimeframeEdit::Remove(timeframe)))
-    } else if response.clicked() {
-        Some(TimeframePick::Chart(timeframe))
-    } else {
-        None
-    }
 }
 
 /// The number field and the units under it, then the button that adds what they say.
@@ -272,11 +175,11 @@ fn new_timeframe(
     Some(TimeframePick::Edit(edit))
 }
 
-/// The whole sidebar. `custom` are the added timeframes, shortest first.
+/// The whole sidebar: the form that adds a timeframe, and the way back to the presets that were
+/// removed. The custom timeframes are chips in the grid, removed there like any other.
 pub(super) fn show(
     ui: &mut Ui,
     form: &mut Form,
-    custom: &[Timeframe],
     favorites: &[Timeframe],
     removed_presets: bool,
     picker: Id,
@@ -288,29 +191,9 @@ pub(super) fn show(
         ui.vertical(|ui| {
             ui.set_width(INNER);
             ui.spacing_mut().item_spacing.y = 0.0;
-            heading(ui, Icon::List, tr!("Custom timeframes"), 0.0);
-            if custom.is_empty() {
-                empty(ui);
-            } else {
-                kit::scroll::keep_bars_visible(ui);
-                egui::ScrollArea::vertical()
-                    .id_salt(picker.with("custom"))
-                    .max_height(LIST_HEIGHT)
-                    .show(ui, |ui| {
-                        ui.spacing_mut().item_spacing.y = 0.0;
-                        for &timeframe in custom {
-                            pick = row(ui, timeframe, favorites.contains(&timeframe)).or(pick);
-                        }
-                    });
-            }
-            ui.add_space(6.0);
-            ui.scope(|ui| {
-                ui.add_space(0.0);
-                separator_in(ui);
-            });
-            pick = new_timeframe(ui, form, favorites, picker).or(pick);
+            pick = new_timeframe(ui, form, favorites, picker);
             if removed_presets {
-                ui.add_space(4.0);
+                ui.add_space(10.0);
                 if text_action(ui, tr!("Restore removed defaults")).clicked() {
                     pick = Some(TimeframePick::Edit(TimeframeEdit::RestoreDefaults));
                 }
@@ -319,14 +202,4 @@ pub(super) fn show(
         });
     });
     pick
-}
-
-/// A hairline across the sidebar's content.
-fn separator_in(ui: &mut Ui) {
-    let (rect, _) = ui.allocate_exact_size(vec2(INNER, 13.0), Sense::hover());
-    ui.painter().hline(
-        rect.x_range(),
-        rect.center().y,
-        Stroke::new(1.0, kit::hairline()),
-    );
 }

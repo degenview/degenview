@@ -24689,10 +24689,6 @@ msgid "Add {name}"
 msgstr "{name} hinzufügen"
 
 #: src/ui/kit/timeframe_picker/mod.rs
-msgid "Custom timeframes"
-msgstr "Eigene Zeiteinheiten"
-
-#: src/ui/kit/timeframe_picker/mod.rs
 msgid "Customize"
 msgstr "Anpassen"
 
@@ -24707,10 +24703,6 @@ msgstr "Monate"
 #: src/ui/kit/timeframe_picker/mod.rs
 msgid "New timeframe"
 msgstr "Neue Zeiteinheit"
-
-#: src/ui/kit/timeframe_picker/mod.rs
-msgid "None yet. Add one below."
-msgstr "Noch keine. Unten eine hinzufügen."
 
 #: src/ui/kit/timeframe_picker/mod.rs
 msgid "Number of the timeframe"

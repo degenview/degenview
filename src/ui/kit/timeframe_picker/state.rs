@@ -1,7 +1,7 @@
 //! What the field holds and which timeframe it points at. Pure: no drawing.
 
 use degenview_market_core::{TimeUnit, Timeframe, TimeframeParseError};
-use eframe::egui::Pos2;
+use eframe::egui::{Pos2, Rect};
 
 /// The field's text, read as a timeframe.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -37,6 +37,9 @@ pub(super) struct State {
     /// The sidebar is open and the chips can be removed. Closed each time the picker opens.
     pub(super) customize: bool,
     pub(super) form: Form,
+    /// Where the picker's button was when it opened. The popover hangs from here, not from the
+    /// button: the button moves when a star adds or takes away a timeframe button before it.
+    pub(super) anchor: Option<Rect>,
 }
 
 /// What the sidebar's "New timeframe" form holds.

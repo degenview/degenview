@@ -24410,10 +24410,6 @@ msgid "Add {name}"
 msgstr "添加 {name}"
 
 #: src/ui/kit/timeframe_picker/mod.rs
-msgid "Custom timeframes"
-msgstr "自定义周期"
-
-#: src/ui/kit/timeframe_picker/mod.rs
 msgid "Customize"
 msgstr "自定义"
 
@@ -24428,10 +24424,6 @@ msgstr "月"
 #: src/ui/kit/timeframe_picker/mod.rs
 msgid "New timeframe"
 msgstr "新建周期"
-
-#: src/ui/kit/timeframe_picker/mod.rs
-msgid "None yet. Add one below."
-msgstr "暂无，请在下方添加。"
 
 #: src/ui/kit/timeframe_picker/mod.rs
 msgid "Number of the timeframe"

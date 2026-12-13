@@ -89,6 +89,7 @@ pub fn show(ui: &Ui, button: &Response, input: &TimeframePickerInput) -> Option<
     let mut state = ui
         .data(|data| data.get_temp::<State>(state_id))
         .unwrap_or_default();
+    let anchor = *state.anchor.get_or_insert(button.rect);
     let hidden = if state.customize { &[] } else { input.hidden };
     let grid = Grid::new(input.pinned, input.favorites, hidden);
     // Sized from every chip there could be, so Customize does not resize them.
@@ -111,6 +112,7 @@ pub fn show(ui: &Ui, button: &Response, input: &TimeframePickerInput) -> Option<
         egui::PopupCloseBehavior::CloseOnClickOutside
     };
     let pick = egui::Popup::menu(button)
+        .anchor(anchor)
         .frame(menu_frame())
         .close_behavior(close_behavior)
         .align(egui::RectAlign::BOTTOM_START)
@@ -176,12 +178,9 @@ impl Body<'_> {
             if customize {
                 ui.vertical(|ui| {
                     ui.set_width(sidebar::WIDTH);
-                    let mut custom = self.input.pinned.to_vec();
-                    custom.sort();
                     pick = sidebar::show(
                         ui,
                         &mut state.form,
-                        &custom,
                         self.input.favorites,
                         !self.input.hidden.is_empty(),
                         id,
