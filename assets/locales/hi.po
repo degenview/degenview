@@ -24747,8 +24747,8 @@ msgid "Number of the timeframe"
 msgstr "टाइमफ़्रेम की संख्या"
 
 #: src/ui/kit/timeframe_picker/mod.rs
-msgid "Number, such as 22"
-msgstr "संख्या, जैसे 22"
+msgid "Number and unit, such as 22m"
+msgstr "संख्या और इकाई, जैसे 22m"
 
 #: src/ui/kit/timeframe_picker/mod.rs
 msgid "Remove {name}"

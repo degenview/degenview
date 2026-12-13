@@ -27341,8 +27341,8 @@ msgid "Number of the timeframe"
 msgstr "Liczba interwału"
 
 #: src/ui/kit/timeframe_picker/mod.rs
-msgid "Number, such as 22"
-msgstr "Liczba, np. 22"
+msgid "Number and unit, such as 22m"
+msgstr "Liczba i jednostka, np. 22m"
 
 #: src/ui/kit/timeframe_picker/mod.rs
 msgid "Remove {name}"

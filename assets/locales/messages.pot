@@ -12849,6 +12849,10 @@ msgstr ""
 msgid "Now {price}"
 msgstr ""
 
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Number and unit, such as 22m"
+msgstr ""
+
 #: src/ui/chart/settings/style.rs
 msgid "Number of lines"
 msgstr ""
@@ -12859,10 +12863,6 @@ msgstr ""
 
 #: src/ui/kit/timeframe_picker/sidebar.rs
 msgid "Number of the timeframe"
-msgstr ""
-
-#: src/ui/kit/timeframe_picker/sidebar.rs
-msgid "Number, such as 22"
 msgstr ""
 
 #: src/model/editor_theme/roles.rs

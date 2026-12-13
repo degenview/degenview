@@ -20,7 +20,7 @@ const ROW_HEIGHT: f32 = 30.0;
 /// Where the first heading sits: level with the picker's title.
 const HEADER_TOP: f32 = 13.0;
 const LIST_HEIGHT: f32 = 4.0 * ROW_HEIGHT;
-const LABEL_WIDTH: f32 = 44.0;
+const LABEL_WIDTH: f32 = 120.0;
 const BUTTON: f32 = 24.0;
 const ICON: f32 = 13.0;
 const NOTE_HEIGHT: f32 = 34.0;
@@ -135,7 +135,9 @@ fn text_action(ui: &mut Ui, label: &str) -> egui::Response {
 /// row charts it.
 fn row(ui: &mut Ui, timeframe: Timeframe, favorite: bool) -> Option<TimeframePick> {
     let (rect, response) = ui.allocate_exact_size(vec2(INNER, ROW_HEIGHT), Sense::click());
-    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
+    let response = response
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(labels::timeframe_description(timeframe));
     let label = timeframe.label();
     let bin_rect = Rect::from_center_size(
         pos2(rect.right() - BUTTON / 2.0, rect.center().y),
@@ -164,27 +166,11 @@ fn row(ui: &mut Ui, timeframe: Timeframe, favorite: bool) -> Option<TimeframePic
         theme::text_primary(),
         LABEL_WIDTH,
     );
-    let description = galley(
-        ui,
-        &labels::timeframe_description(timeframe),
-        size::CAPTION,
-        REGULAR,
-        theme::text_secondary(),
-        INNER - LABEL_WIDTH - 2.0 * BUTTON - 12.0,
-    );
     let middle = rect.center().y;
     ui.painter().galley(
         pos2(rect.left() + 6.0, middle - name.size().y / 2.0),
         name,
         theme::text_primary(),
-    );
-    ui.painter().galley(
-        pos2(
-            rect.left() + 6.0 + LABEL_WIDTH,
-            middle - description.size().y / 2.0,
-        ),
-        description,
-        theme::text_secondary(),
     );
     kit::paint_star(ui, &star, favorite, lit, None, ICON);
     icons::paint(
@@ -228,7 +214,7 @@ fn new_timeframe(
                     ui,
                     id,
                     &mut form.count,
-                    tr!("Number, such as 22"),
+                    tr!("Number and unit, such as 22m"),
                     size::BODY,
                     REGULAR,
                     INNER - 22.0,
@@ -243,8 +229,7 @@ fn new_timeframe(
         tr!("Number of the timeframe"),
     );
     if field.changed() {
-        form.count.retain(|character| character.is_ascii_digit());
-        form.count.truncate(4);
+        form.type_in();
     }
     ui.add_space(8.0);
     let units = [

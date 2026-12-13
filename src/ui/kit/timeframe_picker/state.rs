@@ -59,6 +59,26 @@ impl Default for Form {
 }
 
 impl Form {
+    /// Keeps the digits of what was typed and takes a unit letter as the unit: `22m` is 22 and
+    /// minutes, `3h` 3 and hours (`m` minutes, `M` months, as in the field above).
+    pub(super) fn type_in(&mut self) {
+        let mut digits = String::new();
+        for character in self.count.chars() {
+            match character {
+                '0'..='9' => digits.push(character),
+                's' | 'S' => self.unit = TimeUnit::Second,
+                'm' => self.unit = TimeUnit::Minute,
+                'h' | 'H' => self.unit = TimeUnit::Hour,
+                'd' | 'D' => self.unit = TimeUnit::Day,
+                'w' | 'W' => self.unit = TimeUnit::Week,
+                'M' => self.unit = TimeUnit::Month,
+                _ => {}
+            }
+        }
+        digits.truncate(4);
+        self.count = digits;
+    }
+
     /// The timeframe the form describes; `None` while no number is typed.
     pub(super) fn timeframe(&self) -> Option<Result<Timeframe, TimeframeParseError>> {
         if self.count.is_empty() {

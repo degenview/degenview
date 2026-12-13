@@ -24654,8 +24654,8 @@ msgid "Number of the timeframe"
 msgstr "Número del marco temporal"
 
 #: src/ui/kit/timeframe_picker/mod.rs
-msgid "Number, such as 22"
-msgstr "Número, como 22"
+msgid "Number and unit, such as 22m"
+msgstr "Número y unidad, como 22m"
 
 #: src/ui/kit/timeframe_picker/mod.rs
 msgid "Remove {name}"

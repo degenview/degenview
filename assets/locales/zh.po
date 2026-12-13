@@ -24438,8 +24438,8 @@ msgid "Number of the timeframe"
 msgstr "周期数值"
 
 #: src/ui/kit/timeframe_picker/mod.rs
-msgid "Number, such as 22"
-msgstr "数值，例如 22"
+msgid "Number and unit, such as 22m"
+msgstr "数值和单位，例如 22m"
 
 #: src/ui/kit/timeframe_picker/mod.rs
 msgid "Remove {name}"

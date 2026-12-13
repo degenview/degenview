@@ -122,9 +122,9 @@ one per tab: `Chart` is `ToolbarAction::SetTimeframe` (`reload_for_timeframe`, t
   current one is lit and semibold.
 - **Customize** (`sidebar.rs`, `chips.rs`): every chip, presets too, gets a cross at its left end that
   removes it (and its star); a removed preset stays in the grid, dimmed with a plus, until it is
-  brought back. The sidebar lists the custom timeframes (star, bin; a click charts one), and a form:
-  a number, a unit (`s m h D W M`, a control as wide as the field above it), "Add to favorites" and Add timeframe. Return in the number
-  field adds. A custom timeframe has no name. "Restore removed defaults" brings every removed preset
+  brought back. The sidebar lists the custom timeframes (star, bin; a click charts one, a hover says what it is), and a form:
+  a number, a unit (`s m h D W M`, a control as wide as the field above it), "Add to favorites" and Add timeframe. Typing a unit letter in the number
+  field (`22m`) picks that unit; Return there adds. A custom timeframe has no name. "Restore removed defaults" brings every removed preset
   back. A right-click on a chip offers its star and Remove (`chip_menu.rs`).
 - **Keys**: Return charts the highlighted timeframe, ⇧Return charts it and adds it (a preset or an
   already listed one is not added again), ↑↓ move between rows keeping the column, ←→ walk the chips

@@ -624,3 +624,27 @@ fn removing_timeframes_narrows_the_picker_but_not_below_a_minimum() {
         "the fullest section still has seven"
     );
 }
+
+#[test]
+fn a_unit_typed_in_the_number_field_picks_the_unit() {
+    let typed = |text: &str| {
+        let mut form = state::Form {
+            count: text.to_owned(),
+            ..Default::default()
+        };
+        form.type_in();
+        (form.count, form.unit)
+    };
+    assert_eq!(typed("22m"), ("22".to_owned(), TimeUnit::Minute));
+    assert_eq!(typed("3h"), ("3".to_owned(), TimeUnit::Hour));
+    assert_eq!(typed("2D"), ("2".to_owned(), TimeUnit::Day));
+    assert_eq!(typed("1M"), ("1".to_owned(), TimeUnit::Month));
+    assert_eq!(typed("45s"), ("45".to_owned(), TimeUnit::Second));
+    assert_eq!(
+        typed("12"),
+        ("12".to_owned(), TimeUnit::Minute),
+        "no letter keeps the unit"
+    );
+    assert_eq!(typed("x7"), ("7".to_owned(), TimeUnit::Minute));
+    assert_eq!(typed("123456").0, "1234");
+}
