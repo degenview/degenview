@@ -17224,10 +17224,6 @@ msgstr "Unbenannter Client"
 msgid "Unpacking and checking it…"
 msgstr "Wird entpackt und geprüft …"
 
-#: src/ui/kit/timeframe_picker/unpin.rs
-msgid "Unpin"
-msgstr "Lösen"
-
 #: src/ui/paper/tables.rs src/ui/portfolio/statistics/hero.rs
 msgid "Unrealized"
 msgstr "Nicht realisiert"
@@ -18468,10 +18464,6 @@ msgid "chance of {symbol} · {count} choice"
 msgid_plural "chance of {symbol} · {count} choices"
 msgstr[0] "Chance für {symbol} · {count} Option"
 msgstr[1] "Chance für {symbol} · {count} Optionen"
-
-#: src/ui/kit/timeframe_picker/mod.rs
-msgid "chart and pin"
-msgstr "anzeigen + anheften"
 
 #: src/pine_studio/debug/panel/mod.rs
 msgid "chart bar {bar}"
@@ -23369,3 +23361,75 @@ msgstr "Eine Alarmmarke muss über null liegen."
 #: src/model/alert/draft/mod.rs
 msgid "A percentage alert needs a price above zero."
 msgstr "Ein Prozentalarm braucht einen Kurs über null."
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Add timeframe"
+msgstr "Zeiteinheit hinzufügen"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Add {name}"
+msgstr "{name} hinzufügen"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Custom timeframes"
+msgstr "Eigene Zeiteinheiten"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Customize"
+msgstr "Anpassen"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Days"
+msgstr "Tage"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Months"
+msgstr "Monate"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "New timeframe"
+msgstr "Neue Zeiteinheit"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "None yet. Add one below."
+msgstr "Noch keine. Unten eine hinzufügen."
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Number of the timeframe"
+msgstr "Zahl der Zeiteinheit"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Number, such as 22"
+msgstr "Zahl, z. B. 22"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Remove {name}"
+msgstr "{name} entfernen"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Restore removed defaults"
+msgstr "Entfernte Standardwerte wiederherstellen"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Selected: {timeframe}"
+msgstr "Ausgewählt: {timeframe}"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Star one to put it on the toolbar"
+msgstr "Mit dem Stern in die Symbolleiste übernehmen"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Timeframes"
+msgstr "Zeiteinheiten"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Weeks"
+msgstr "Wochen"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "chart and add"
+msgstr "anzeigen und hinzufügen"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "current timeframe"
+msgstr "aktuelle Zeiteinheit"

@@ -1,6 +1,6 @@
 //! What the field holds and which timeframe it points at. Pure: no drawing.
 
-use degenview_market_core::{Timeframe, TimeframeParseError};
+use degenview_market_core::{TimeUnit, Timeframe, TimeframeParseError};
 use eframe::egui::Pos2;
 
 /// The field's text, read as a timeframe.
@@ -32,8 +32,42 @@ pub(super) struct State {
     /// The field has been given the keyboard once; after that it keeps it or loses it as the
     /// person decides.
     pub(super) focused_once: bool,
-    /// The pinned chip whose Unpin menu is open, and where the menu was asked for.
-    pub(super) unpin: Option<(Timeframe, Pos2)>,
+    /// The chip whose right-click menu is open, and where the menu was asked for.
+    pub(super) menu: Option<(Timeframe, Pos2)>,
+    /// The sidebar is open and the chips can be removed. Closed each time the picker opens.
+    pub(super) customize: bool,
+    pub(super) form: Form,
+}
+
+/// What the sidebar's "New timeframe" form holds.
+#[derive(Clone, Debug)]
+pub(super) struct Form {
+    /// Digits only.
+    pub(super) count: String,
+    pub(super) unit: TimeUnit,
+    pub(super) favorite: bool,
+}
+
+impl Default for Form {
+    fn default() -> Self {
+        Self {
+            count: String::new(),
+            unit: TimeUnit::Minute,
+            favorite: true,
+        }
+    }
+}
+
+impl Form {
+    /// The timeframe the form describes; `None` while no number is typed.
+    pub(super) fn timeframe(&self) -> Option<Result<Timeframe, TimeframeParseError>> {
+        if self.count.is_empty() {
+            return None;
+        }
+        // Too long for u16 is out of range for any unit.
+        let count = self.count.parse().unwrap_or(u16::MAX);
+        Some(Timeframe::new(count, self.unit))
+    }
 }
 
 impl State {

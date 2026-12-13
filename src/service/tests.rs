@@ -90,11 +90,17 @@ fn older_candles_can_be_had_where_they_could_when_the_sources_were_listed_by_han
     ];
     let pools = [
         Timeframe::MINUTE_1,
+        Timeframe::MINUTE_2,
+        Timeframe::MINUTE_3,
         Timeframe::MINUTE_5,
+        Timeframe::MINUTE_10,
         Timeframe::MINUTE_15,
         Timeframe::MINUTE_30,
         Timeframe::HOUR_1,
+        Timeframe::HOUR_2,
+        Timeframe::HOUR_3,
         Timeframe::HOUR_4,
+        Timeframe::HOUR_6,
         Timeframe::HOUR_8,
     ];
     for source in DataSource::ALL {

@@ -490,6 +490,10 @@ msgid ""
 "A name is letters, digits and underscores, and does not start with a digit."
 msgstr ""
 
+#: src/model/alert/draft/mod.rs
+msgid "A percentage alert needs a price above zero."
+msgstr ""
+
 #: src/ui/portfolio/sheets.rs
 msgid "A portfolio with this name already exists."
 msgstr ""
@@ -999,6 +1003,10 @@ msgstr ""
 msgid "Add this script to the focused chart before creating an alert."
 msgstr ""
 
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Add timeframe"
+msgstr ""
+
 #: src/pine_studio/library/script_actions.rs
 msgid "Add to Chart"
 msgstr ""
@@ -1022,6 +1030,8 @@ msgstr ""
 
 #: src/ui/indicator_picker/card.rs
 #: src/ui/kit/star.rs
+#: src/ui/kit/timeframe_picker/chip_menu.rs
+#: src/ui/kit/timeframe_picker/sidebar.rs
 msgid "Add to favorites"
 msgstr ""
 
@@ -1111,6 +1121,10 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/footer.rs
 msgid "Add {market} to {list}"
+msgstr ""
+
+#: src/ui/kit/pill.rs
+msgid "Add {name}"
 msgstr ""
 
 #: src/ui/webhook/picker.rs
@@ -1576,6 +1590,10 @@ msgstr ""
 msgid ""
 "An address or a range, like 192.168.1.20 or 10.0.0.0/8. A request from "
 "anywhere else is refused as if the token were wrong."
+msgstr ""
+
+#: src/model/labels.rs
+msgid "An alert level must be above zero."
 msgstr ""
 
 #: src/ui/alert/center.rs
@@ -4020,11 +4038,6 @@ msgstr ""
 msgid "Compact"
 msgstr ""
 
-#: src/ui/pine/settings_popover.rs
-msgctxt "script inputs"
-msgid "Compact"
-msgstr ""
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Compact stats"
 msgstr ""
@@ -5134,11 +5147,19 @@ msgstr ""
 msgid "Custom range…"
 msgstr ""
 
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Custom timeframes"
+msgstr ""
+
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Custom · {count} change"
 msgid_plural "Custom · {count} changes"
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/ui/kit/timeframe_picker/header.rs
+msgid "Customize"
+msgstr ""
 
 #: src/native_bridge.rs
 #: src/pine_studio/editor/navigation.rs
@@ -5263,6 +5284,10 @@ msgstr ""
 
 #: src/ui/chart/settings/appearance.rs
 msgid "Day of week on labels"
+msgstr ""
+
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Days"
 msgstr ""
 
 #: src/ui/kit/timeframe_picker/grid.rs
@@ -5903,6 +5928,7 @@ msgstr ""
 #: src/ui/chart/settings/mod.rs
 #: src/ui/chart/settings/templates/mod.rs
 #: src/ui/indicator_picker/footer.rs
+#: src/ui/kit/timeframe_picker/header.rs
 #: src/ui/mcp/activity.rs
 #: src/ui/portfolio/asset_detail.rs
 #: src/ui/portfolio/sheets.rs
@@ -8437,6 +8463,7 @@ msgid "Hourly candles"
 msgstr ""
 
 #: src/ui/kit/timeframe_picker/grid.rs
+#: src/ui/kit/timeframe_picker/sidebar.rs
 msgid "Hours"
 msgstr ""
 
@@ -10584,6 +10611,7 @@ msgid "Minute"
 msgstr ""
 
 #: src/ui/kit/timeframe_picker/grid.rs
+#: src/ui/kit/timeframe_picker/sidebar.rs
 msgid "Minutes"
 msgstr ""
 
@@ -10644,6 +10672,10 @@ msgstr ""
 #: src/model/drawings/style.rs
 #: src/model/labels.rs
 msgid "Monthly candles"
+msgstr ""
+
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Months"
 msgstr ""
 
 #: src/ui/chart/legend/mod.rs
@@ -11099,6 +11131,10 @@ msgstr ""
 #: src/ui/window/tab_bar/mod.rs
 #: src/workspace/mod.rs
 msgid "New tab"
+msgstr ""
+
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "New timeframe"
 msgstr ""
 
 #: src/ui/drawing/properties/templates.rs
@@ -11691,6 +11727,10 @@ msgstr ""
 msgid "None saved yet"
 msgstr ""
 
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "None yet. Add one below."
+msgstr ""
+
 #: src/ui/settings/sync.rs
 #: src/ui/setup/mod.rs
 msgid "Not Now"
@@ -12090,6 +12130,14 @@ msgstr ""
 
 #: src/model/forecast/style.rs
 msgid "Number of rows"
+msgstr ""
+
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Number of the timeframe"
+msgstr ""
+
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Number, such as 22"
 msgstr ""
 
 #: src/model/editor_theme/roles.rs
@@ -14343,6 +14391,8 @@ msgstr ""
 #: src/ui/chart/legend/mod.rs
 #: src/ui/chart/settings/compare.rs
 #: src/ui/chart/settings/overlay_popover.rs
+#: src/ui/kit/timeframe_picker/chip_menu.rs
+#: src/ui/kit/timeframe_picker/sidebar.rs
 #: src/workspace/chart/collection.rs
 #: src/workspace/grid/preset.rs
 msgid "Remove"
@@ -14463,6 +14513,7 @@ msgstr ""
 
 #: src/ui/indicator_picker/card.rs
 #: src/ui/kit/star.rs
+#: src/ui/kit/timeframe_picker/chip_menu.rs
 msgid "Remove from favorites"
 msgstr ""
 
@@ -14547,6 +14598,11 @@ msgid "Remove {count} indicator"
 msgid_plural "Remove {count} indicators"
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/ui/kit/pill.rs
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Remove {name}"
+msgstr ""
 
 #: src/ui/chart/settings/scripts/rows.rs
 msgid "Remove {name} from this chart"
@@ -14988,6 +15044,10 @@ msgstr ""
 
 #: src/ui/chart/buttons.rs
 msgid "Restore pane"
+msgstr ""
+
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Restore removed defaults"
 msgstr ""
 
 #: src/ui/portfolio/cmc_import.rs
@@ -15825,6 +15885,7 @@ msgid "Second wave X"
 msgstr ""
 
 #: src/ui/kit/timeframe_picker/grid.rs
+#: src/ui/kit/timeframe_picker/sidebar.rs
 msgid "Seconds"
 msgstr ""
 
@@ -15957,6 +16018,10 @@ msgstr ""
 
 #: src/model/editor_theme/roles.rs
 msgid "Selected text. Translucent colors let the text show through."
+msgstr ""
+
+#: src/ui/kit/timeframe_picker/header.rs
+msgid "Selected: {timeframe}"
 msgstr ""
 
 #: src/model/editor_theme/roles.rs
@@ -16163,7 +16228,7 @@ msgstr ""
 msgid "Set Up Later"
 msgstr ""
 
-#: src/ui/alert/editor.rs
+#: src/model/alert/draft/mod.rs
 msgid "Set a level to create the alert."
 msgstr ""
 
@@ -16894,6 +16959,10 @@ msgstr ""
 
 #: src/ui/workspace/empty_state/tabs.rs
 msgid "Star a market in the watchlist and it will show up here."
+msgstr ""
+
+#: src/ui/kit/timeframe_picker/header.rs
+msgid "Star one to put it on the toolbar"
 msgstr ""
 
 #: src/ui/drawing/properties/coordinates.rs
@@ -19512,6 +19581,10 @@ msgstr ""
 msgid "Timeframe: {timeframe}. Choose another"
 msgstr ""
 
+#: src/ui/kit/timeframe_picker/header.rs
+msgid "Timeframes"
+msgstr ""
+
 #: src/pine_studio/profiler/marks.rs
 msgid "Times shorter than this are estimates"
 msgstr ""
@@ -20057,10 +20130,6 @@ msgstr ""
 
 #: src/service/update/install/mod.rs
 msgid "Unpacking and checking it…"
-msgstr ""
-
-#: src/ui/kit/timeframe_picker/unpin.rs
-msgid "Unpin"
 msgstr ""
 
 #: src/ui/paper/tables.rs
@@ -20890,6 +20959,10 @@ msgstr ""
 msgid "Weekly candles"
 msgstr ""
 
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Weeks"
+msgstr ""
+
 #: src/model/pine/bundled/mod.rs
 msgid ""
 "Weights each bar's volume by where it closed inside its range and sums over N "
@@ -21498,15 +21571,15 @@ msgid_plural "chance of {symbol} · {count} choices"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/kit/timeframe_picker/mod.rs
-msgid "chart and pin"
+#: src/ui/kit/timeframe_picker/header.rs
+msgid "chart and add"
 msgstr ""
 
 #: src/pine_studio/debug/panel/mod.rs
 msgid "chart bar {bar}"
 msgstr ""
 
-#: src/ui/kit/timeframe_picker/mod.rs
+#: src/ui/kit/timeframe_picker/header.rs
 msgid "chart it"
 msgstr ""
 
@@ -21532,6 +21605,10 @@ msgstr ""
 
 #: src/service/update/archive.rs
 msgid "could not measure it ({error})"
+msgstr ""
+
+#: src/ui/kit/timeframe_picker/header.rs
+msgid "current timeframe"
 msgstr ""
 
 #: src/ui/portfolio/sheets.rs
@@ -21728,7 +21805,7 @@ msgstr ""
 msgid "min"
 msgstr ""
 
-#: src/ui/kit/timeframe_picker/mod.rs
+#: src/ui/kit/timeframe_picker/header.rs
 msgid "move"
 msgstr ""
 
@@ -24784,6 +24861,11 @@ msgctxt "replay button"
 msgid "Start"
 msgstr ""
 
+#: src/ui/pine/settings_popover.rs
+msgctxt "script inputs"
+msgid "Compact"
+msgstr ""
+
 #: src/pine_studio/ai/review_view.rs
 msgctxt "select changes"
 msgid "All"
@@ -24969,12 +25051,4 @@ msgstr ""
 #: src/ui/window/chrome.rs
 msgctxt "window button"
 msgid "Minimize"
-msgstr ""
-
-#: src/model/labels.rs
-msgid "An alert level must be above zero."
-msgstr ""
-
-#: src/model/alert/draft/mod.rs
-msgid "A percentage alert needs a price above zero."
 msgstr ""

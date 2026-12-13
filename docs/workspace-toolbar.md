@@ -95,43 +95,59 @@ the controls both bars show: the picker button, then a compact `optional` button
 current one lit; a click charts it). The picker button is first and stays the same widget whatever is
 starred, because its popover hangs from it (while there are favorites it has a minimum width, so
 they hold still when the current timeframe's name changes). The button opens a popover under it
-(`kit::menu_frame`, as wide as four chips: chip width comes from the widest label or what the footer
-hints need, never a literal) and reports a `TimeframePick`; the caller applies it. The timeframe stays
+(`kit::menu_frame`; seven chips wide, or what the footer needs; chip width comes from the widest
+label, never a literal) and reports a `TimeframePick`; the caller applies it. The timeframe stays
 one per tab: `Chart` is `ToolbarAction::SetTimeframe` (`reload_for_timeframe`, then Tab Linking's
-`announce_timeframe` when it changed).
+`announce_timeframe` when it changed). Changes to the lists are one `TimeframeEdit`
+(`store::timeframe_picker`) through `Store::edit_timeframes`.
 
+- **Header** (`header.rs`): title, a line saying a star puts a timeframe on the toolbar, and the
+  Customize / Done button that opens and closes the sidebar. The sidebar starts closed every time the
+  picker opens (`State::customize`, not saved).
 - **Field** (`kit::search_box` with the clock icon): read live by `Timeframe::parse`, so `22m`, `3h`,
   `2D`, `1W`, `3M`, `1Y`, `30s` (seconds go to 59; only Binance and OKX serve any, Gate.io 10s and 30s), and a bare `22` (minutes);
   any refusal shows its message in one caption line and Return does nothing. A valid timeframe no chip
-  shows gets a row above the sections, "Chart 22m" with its description. An empty field points at the
-  current timeframe.
-- **Favorites**: every chip carries a star (`kit::star_button` / `kit::paint_star`, the drawing tool
-  and cursor menus' too), a target of its own: it stars or unstars without charting or closing the
-  picker, and keyboard focus and screen readers reach it on its own. Favorites are the
-  `timeframePicker.favorites` setting, kept beside the pins. Unpinning also unstars; a favorite that
-  arrives without its pin (the two sync apart) still gets a chip.
-- **Chips** by section (`Timeframe::section`): SECONDS `1s 15s 30s 45s` (`5s`, `10s` and any other are typed or pinned; a chip a chart's source cannot serve only warns), MINUTES `1m 5m 15m 30m`, HOURS `1h 4h 8h 12h`, DAYS AND
-  UP `1D 1W 1M 1Y` (`Timeframe::PRESETS`), four to a row (a fifth wraps). `3M` is typed or pinned. Pinned timeframes join their section; each
-  section is sorted by duration. The current one is lit and semibold.
-- **Keys**: Return charts the highlighted timeframe, ⇧Return charts it and pins it (a preset or an
-  already pinned one is not added again), ↑↓ move between rows keeping the column, ←→ walk the chips
+  shows gets a row above the sections, "Chart 22m" with its description and a star: the star lists it
+  and favorites it in one click. An empty field points at the current timeframe.
+- **Favorites**: every chip has a star (`kit::star_button` / `kit::paint_star`), a target of its
+  own: it stars or unstars without charting or closing the picker, and keyboard focus and screen
+  readers reach it on its own. It is drawn on a favorite, and on a chip under the pointer or the
+  keyboard. The footer's "Selected: 1h ☆" stars the current timeframe. Starring a timeframe that is
+  not listed (a custom one, a removed preset) lists it. Favorites are the `timeframePicker.favorites`
+  setting; a favorite that arrives without being listed (the lists sync apart) still gets a chip.
+- **Chips** by section (`Timeframe::section`), one row each: SECONDS `1s 5s 10s 15s 30s 45s`, MINUTES
+  `1m 2m 3m 5m 10m 15m 30m`, HOURS `1h 2h 3h 4h 6h 8h 12h`, DAYS AND UP `1D 2D 3D 1W 1M 3M 1Y`
+  (`Timeframe::PRESETS`; a chip a chart's source cannot serve only warns). Custom timeframes join
+  their section, sorted by duration; an eighth chip wraps. A section with no chips is not drawn. The
+  current one is lit and semibold.
+- **Customize** (`sidebar.rs`, `chips.rs`): every chip, presets too, gets a cross at its left end that
+  removes it (and its star); a removed preset stays in the grid, dimmed with a plus, until it is
+  brought back. The sidebar lists the custom timeframes (star, bin; a click charts one), and a form:
+  a number, a unit (`s m h D W M`), "Add to favorites" and Add timeframe. Return in the number
+  field adds. A custom timeframe has no name. "Restore removed defaults" brings every removed preset
+  back. A right-click on a chip offers its star and Remove (`chip_menu.rs`).
+- **Keys**: Return charts the highlighted timeframe, ⇧Return charts it and adds it (a preset or an
+  already listed one is not added again), ↑↓ move between rows keeping the column, ←→ walk the chips
   while the field is empty (with text they move the caret), Esc closes. Typing takes the highlight back
-  from the arrows. The keys are taken before the field sees them (`keys.rs`).
-- **Pinning**: a pinned chip has a right-click menu with Unpin. It is a popup of its own
-  (`unpin.rs`), because egui keeps one memory popup open and `fitted_context_menu` would replace the
-  picker; while it is open the picker ignores outside clicks, so the first click away only dismisses it.
+  from the arrows. The keys are taken before the field sees them (`keys.rs`), but not while the
+  sidebar's number field has the keyboard.
+- **Chip menu**: egui keeps one memory popup open, and `fitted_context_menu` would replace the
+  picker; the chip menu keeps its own open state (`chip_menu.rs`), and while it is open the picker
+  ignores outside clicks, so the first click away only dismisses it.
 - **Warning line**: when the highlighted timeframe is one a chart's source cannot draw
   (`DataSource::serves`), "CoinGecko can't chart 1m" (two sources named, more counted). The sources are
   the tab's market charts (overlays are not looked at) or the preview chart's. It warns; it does not
   stop the pick, and the chart then shows why it cannot load.
-- **Where pins are stored**: the `timeframePicker.pinned` setting, a JSON list of labels
-  (`store::timeframe_picker`), read through `Store::pinned_timeframes_cached` (`frame_cache`, so no
-  parse per frame), one list for every tab and Pine Studio. Portable, last writer wins
-  (`sync::record::policy`), as are the favorites. A label that does not parse is dropped on read.
+- **Where the lists are stored**: the `timeframePicker.pinned` (custom timeframes),
+  `timeframePicker.hidden` (removed presets) and `timeframePicker.favorites` settings, each a JSON
+  list of labels (`store::timeframe_picker`), read through the `*_timeframes_cached` calls
+  (`frame_cache`, so no parse per frame), one list for every tab and Pine Studio. Portable, last
+  writer wins (`sync::record::policy`). A label that does not parse is dropped on read; removing a
+  custom timeframe forgets it.
 - The footer is `kit::hints::hint_row`, also the symbol picker's; the field is `kit::search_box`.
   `Icon::Shift` draws ⇧ because its glyph is missing from some Linux fonts.
 - `gallery_of_the_timeframe_picker` (in the toolbar tests; ignored, set `DEGENVIEW_GALLERY_DIR`) writes
-  the picker in both themes: closed, open, starred, typed, error, pinned, warning.
+  the picker in both themes: closed, open, starred, typed, error, pinned, warning, customize.
 
 ## What acts on what
 

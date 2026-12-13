@@ -18505,10 +18505,6 @@ msgstr "Безымянный клиент"
 msgid "Unpacking and checking it…"
 msgstr "Распаковка и проверка…"
 
-#: src/ui/kit/timeframe_picker/unpin.rs
-msgid "Unpin"
-msgstr "Открепить"
-
 #: src/ui/paper/tables.rs src/ui/portfolio/statistics/hero.rs
 msgid "Unrealized"
 msgstr "Нереализованный"
@@ -19856,10 +19852,6 @@ msgid_plural "chance of {symbol} · {count} choices"
 msgstr[0] "вероятность {symbol} · {count} вариант"
 msgstr[1] "вероятность {symbol} · {count} варианта"
 msgstr[2] "вероятность {symbol} · {count} вариантов"
-
-#: src/ui/kit/timeframe_picker/mod.rs
-msgid "chart and pin"
-msgstr "закрепить"
 
 #: src/pine_studio/debug/panel/mod.rs
 msgid "chart bar {bar}"
@@ -25041,3 +25033,75 @@ msgstr "Уровень оповещения должен быть больше �
 #: src/model/alert/draft/mod.rs
 msgid "A percentage alert needs a price above zero."
 msgstr "Процентному оповещению нужна цена больше нуля."
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Add timeframe"
+msgstr "Добавить таймфрейм"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Add {name}"
+msgstr "Добавить {name}"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Custom timeframes"
+msgstr "Свои таймфреймы"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Customize"
+msgstr "Настроить"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Days"
+msgstr "Дни"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Months"
+msgstr "Месяцы"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "New timeframe"
+msgstr "Новый таймфрейм"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "None yet. Add one below."
+msgstr "Пока нет. Добавьте ниже."
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Number of the timeframe"
+msgstr "Число для таймфрейма"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Number, such as 22"
+msgstr "Число, например 22"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Remove {name}"
+msgstr "Удалить {name}"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Restore removed defaults"
+msgstr "Вернуть удалённые стандартные"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Selected: {timeframe}"
+msgstr "Выбрано: {timeframe}"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Star one to put it on the toolbar"
+msgstr "Отметьте звёздочкой, чтобы вынести на панель"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Timeframes"
+msgstr "Таймфреймы"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Weeks"
+msgstr "Недели"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "chart and add"
+msgstr "открыть и добавить"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "current timeframe"
+msgstr "текущий таймфрейм"

@@ -4,7 +4,7 @@ use crate::i18n::tr;
 use degenview_market_core::{Section, Timeframe};
 
 /// Chips in one row.
-pub(super) const COLUMNS: usize = 4;
+pub(super) const COLUMNS: usize = 7;
 
 /// An arrow key's way across the chips.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -15,15 +15,17 @@ pub(super) enum Step {
     Right,
 }
 
-/// The presets, the pinned timeframes and the favorites, grouped by section and sorted by
-/// duration within one. A favorite is listed whether or not it is still pinned (the two lists sync
-/// apart), so its star is always there to take back.
+/// The presets, the custom timeframes and the favorites, grouped by section and sorted by
+/// duration within one. A favorite is listed whether or not it is still pinned or was removed (the
+/// lists sync apart), so its star is always there to take back.
 pub(super) struct Grid {
     sections: Vec<(Section, Vec<Timeframe>)>,
 }
 
 impl Grid {
-    pub(super) fn new(pinned: &[Timeframe], favorites: &[Timeframe]) -> Self {
+    /// `hidden` are the removed presets, left out; while customizing the caller passes none, so
+    /// that they can be brought back.
+    pub(super) fn new(pinned: &[Timeframe], favorites: &[Timeframe], hidden: &[Timeframe]) -> Self {
         let sections = [
             Section::Seconds,
             Section::Minutes,
@@ -33,7 +35,10 @@ impl Grid {
         .into_iter()
         .map(|section| {
             let mut shown: Vec<Timeframe> = Vec::new();
-            for timeframe in Timeframe::PRESETS.iter().chain(pinned).chain(favorites) {
+            let presets = Timeframe::PRESETS
+                .iter()
+                .filter(|preset| !hidden.contains(preset));
+            for timeframe in presets.chain(pinned).chain(favorites) {
                 if timeframe.section() == section && !shown.contains(timeframe) {
                     shown.push(*timeframe);
                 }
@@ -42,6 +47,7 @@ impl Grid {
             shown.sort_by_key(|timeframe| timeframe.nominal_ms());
             (section, shown)
         })
+        .filter(|(_, shown)| !shown.is_empty())
         .collect();
         Self { sections }
     }

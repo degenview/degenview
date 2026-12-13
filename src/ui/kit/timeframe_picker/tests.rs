@@ -1,6 +1,7 @@
-use super::grid::{Grid, Step, title};
+use super::grid::{COLUMNS, Grid, Step, title};
 use super::state::{State, Typed};
 use super::*;
+use crate::store::timeframe_picker::TimeframeEdit;
 use degenview_market_core::{Section, TimeUnit, TimeframeParseError};
 use eframe::egui::accesskit::{Action, ActionRequest, NodeId, TreeId};
 use eframe::egui::{Event, Key, Modifiers, PointerButton, Pos2, Rect, pos2};
@@ -24,41 +25,43 @@ fn labels(grid: &Grid, section: Section) -> Vec<String> {
 }
 
 #[test]
-fn the_presets_fill_three_sections() {
-    let grid = Grid::new(&[], &[]);
-    assert_eq!(labels(&grid, Section::Minutes), ["1m", "5m", "15m", "30m"]);
-    assert_eq!(labels(&grid, Section::Hours), ["1h", "4h", "8h", "12h"]);
-    assert_eq!(labels(&grid, Section::DaysAndUp), ["1D", "1W", "1M", "1Y"]);
+fn the_presets_fill_four_sections_of_one_row_each() {
+    let grid = Grid::new(&[], &[], &[]);
+    assert_eq!(
+        labels(&grid, Section::Minutes),
+        ["1m", "2m", "3m", "5m", "10m", "15m", "30m"]
+    );
+    assert_eq!(
+        labels(&grid, Section::DaysAndUp),
+        ["1D", "2D", "3D", "1W", "1M", "3M", "1Y"]
+    );
+    assert!(
+        grid.sections()
+            .iter()
+            .all(|(_, shown)| shown.len() <= COLUMNS)
+    );
     assert_eq!(title(Section::DaysAndUp), "Days and up");
 }
 
 #[test]
-fn a_pinned_timeframe_joins_its_section_by_duration() {
+fn a_custom_timeframe_joins_its_section_by_duration() {
     let grid = Grid::new(
-        &[
-            custom(22, TimeUnit::Minute),
-            custom(3, TimeUnit::Hour),
-            custom(2, TimeUnit::Day),
-            custom(2, TimeUnit::Minute),
-        ],
+        &[custom(22, TimeUnit::Minute), custom(5, TimeUnit::Hour)],
+        &[],
         &[],
     );
     assert_eq!(
         labels(&grid, Section::Minutes),
-        ["1m", "2m", "5m", "15m", "22m", "30m"]
+        ["1m", "2m", "3m", "5m", "10m", "15m", "22m", "30m"]
     );
     assert_eq!(
         labels(&grid, Section::Hours),
-        ["1h", "3h", "4h", "8h", "12h"]
-    );
-    assert_eq!(
-        labels(&grid, Section::DaysAndUp),
-        ["1D", "2D", "1W", "1M", "1Y"]
+        ["1h", "2h", "3h", "4h", "5h", "6h", "8h", "12h"]
     );
 }
 
 #[test]
-fn a_preset_or_a_repeat_among_the_pinned_is_listed_once() {
+fn a_preset_or_a_repeat_among_the_custom_ones_is_listed_once() {
     let grid = Grid::new(
         &[
             Timeframe::HOUR_1,
@@ -66,60 +69,53 @@ fn a_preset_or_a_repeat_among_the_pinned_is_listed_once() {
             custom(22, TimeUnit::Minute),
         ],
         &[],
+        &[],
     );
     assert_eq!(grid.all().count(), Timeframe::PRESETS.len() + 1);
 }
 
 #[test]
+fn a_removed_preset_is_left_out_unless_it_is_a_favorite_and_so_is_an_empty_section() {
+    let seconds: Vec<Timeframe> = Timeframe::PRESETS
+        .into_iter()
+        .filter(|timeframe| timeframe.section() == Section::Seconds)
+        .collect();
+    let grid = Grid::new(&[], &[], &seconds);
+    assert!(
+        grid.sections()
+            .iter()
+            .all(|(section, _)| *section != Section::Seconds)
+    );
+    let starred = Grid::new(&[], &[Timeframe::SECOND_5], &seconds);
+    assert_eq!(labels(&starred, Section::Seconds), ["5s"]);
+}
+
+#[test]
 fn up_and_down_keep_the_column_and_clamp_to_the_row() {
-    let grid = Grid::new(&[], &[]);
-    // Seconds: 1s 15s 30s 45s. Minutes: 1m 5m 15m 30m. Hours: 1h 4h 8h 12h. Days and up:
-    // 1D 1W 1M 1Y.
+    let grid = Grid::new(&[], &[], &[]);
     assert_eq!(
         grid.step(Timeframe::MINUTE_5, Step::Down),
         Some(Timeframe::HOUR_4)
-    );
-    assert_eq!(
-        grid.step(Timeframe::HOUR_12, Step::Down),
-        Some(Timeframe::YEAR_1)
     );
     assert_eq!(grid.step(Timeframe::YEAR_1, Step::Down), None);
     assert_eq!(
         grid.step(Timeframe::YEAR_1, Step::Up),
         Some(Timeframe::HOUR_12)
     );
-    let pinned = Grid::new(&[custom(22, TimeUnit::Minute)], &[]);
-    // Minutes: 1m 5m 15m 22m / 30m.
+    // Seconds has six chips, so the seventh column clamps to its last.
     assert_eq!(
-        pinned.step(Timeframe::MINUTE_15, Step::Down),
-        Some(Timeframe::MINUTE_30),
-        "the wrapped row is shorter than the column"
-    );
-    assert_eq!(
-        pinned.step(Timeframe::MINUTE_30, Step::Down),
-        Some(Timeframe::HOUR_1)
-    );
-    assert_eq!(
-        grid.step(Timeframe::MINUTE_1, Step::Up),
-        Some(Timeframe::SECOND_1)
-    );
-    assert_eq!(
-        grid.step(Timeframe::MINUTE_15, Step::Up),
-        Some(Timeframe::SECOND_30)
+        grid.step(Timeframe::MINUTE_30, Step::Up),
+        Some(Timeframe::SECOND_45)
     );
     assert_eq!(grid.step(Timeframe::SECOND_15, Step::Up), None);
 }
 
 #[test]
 fn left_and_right_walk_the_chips_in_reading_order() {
-    let grid = Grid::new(&[], &[]);
+    let grid = Grid::new(&[], &[], &[]);
     assert_eq!(
         grid.step(Timeframe::MINUTE_30, Step::Right),
         Some(Timeframe::HOUR_1)
-    );
-    assert_eq!(
-        grid.step(Timeframe::HOUR_1, Step::Left),
-        Some(Timeframe::MINUTE_30)
     );
     assert_eq!(
         grid.step(Timeframe::MINUTE_1, Step::Left),
@@ -131,7 +127,7 @@ fn left_and_right_walk_the_chips_in_reading_order() {
 
 #[test]
 fn from_a_typed_timeframe_down_goes_to_the_first_chip() {
-    let grid = Grid::new(&[], &[]);
+    let grid = Grid::new(&[], &[], &[]);
     let typed = custom(22, TimeUnit::Minute);
     assert_eq!(grid.step(typed, Step::Down), Some(Timeframe::SECOND_1));
     assert_eq!(grid.step(typed, Step::Up), None);
@@ -206,6 +202,7 @@ impl Harness {
         TimeframePickerInput {
             current: Timeframe::HOUR_1,
             pinned,
+            hidden: &[],
             favorites: &[],
             sources,
         }
@@ -345,7 +342,7 @@ fn return_charts_the_current_timeframe_while_the_field_is_empty() {
 }
 
 #[test]
-fn a_typed_timeframe_is_charted_with_return_and_pinned_with_shift_return() {
+fn a_typed_timeframe_is_charted_with_return_and_added_with_shift_return() {
     let input = Harness::input(&[], &[]);
     let typed = custom(22, TimeUnit::Minute);
     let mut harness = Harness::new();
@@ -361,7 +358,7 @@ fn a_typed_timeframe_is_charted_with_return_and_pinned_with_shift_return() {
     harness.type_text("22m", &input);
     assert_eq!(
         harness.press(Key::Enter, Modifiers::SHIFT, &input),
-        Some(TimeframePick::ChartAndPin(typed))
+        Some(TimeframePick::ChartAndKeep(typed))
     );
 }
 
@@ -380,7 +377,7 @@ fn the_arrows_move_the_highlight_and_return_charts_it() {
     let input = Harness::input(&[], &[]);
     let mut harness = Harness::new();
     harness.open(&input);
-    // From the current 1h (column 0 of the hours row): Down lands on 1D, Right on 1W.
+    // From the current 1h (column 0 of the hours row): Down lands on 1D, Right on 2D.
     assert_eq!(harness.press(Key::ArrowDown, Modifiers::NONE, &input), None);
     assert_eq!(
         harness.press(Key::ArrowRight, Modifiers::NONE, &input),
@@ -388,7 +385,7 @@ fn the_arrows_move_the_highlight_and_return_charts_it() {
     );
     assert_eq!(
         harness.press(Key::Enter, Modifiers::NONE, &input),
-        Some(TimeframePick::Chart(Timeframe::WEEK_1))
+        Some(TimeframePick::Chart(Timeframe::DAY_2))
     );
 }
 
@@ -456,7 +453,9 @@ fn a_click_on_a_star_asks_to_star_and_keeps_the_picker_open() {
     harness.open(&input);
     assert_eq!(
         harness.click(star_of(&harness, "15m"), &input),
-        Some(TimeframePick::ToggleFavorite(Timeframe::MINUTE_15))
+        Some(TimeframePick::Edit(TimeframeEdit::ToggleFavorite(
+            Timeframe::MINUTE_15
+        )))
     );
     harness.frame(Vec::new(), &input);
     assert!(harness.is_open());
@@ -486,7 +485,9 @@ fn a_star_can_be_activated_without_a_pointer() {
     let star = harness.node("Favorite 15m");
     assert_eq!(
         harness.frame(vec![accesskit_click(star)], &input),
-        Some(TimeframePick::ToggleFavorite(Timeframe::MINUTE_15))
+        Some(TimeframePick::Edit(TimeframeEdit::ToggleFavorite(
+            Timeframe::MINUTE_15
+        )))
     );
 }
 
@@ -501,53 +502,112 @@ fn a_favorite_that_is_not_pinned_still_has_its_chip() {
     harness.open(&input);
     assert_eq!(
         harness.click(star_of(&harness, "22m"), &input),
-        Some(TimeframePick::ToggleFavorite(favorite))
+        Some(TimeframePick::Edit(TimeframeEdit::ToggleFavorite(favorite)))
     );
 }
 
 #[test]
-fn the_chips_are_one_width_and_four_to_a_row() {
+fn the_chips_are_one_width_and_seven_to_a_row() {
     let pinned = [custom(22, TimeUnit::Minute)];
     let input = Harness::input(&pinned, &[]);
     let mut harness = Harness::new();
     harness.open(&input);
     let rect = |label: &str| harness.labels[label];
-    let first_row = ["1m", "5m", "15m", "22m"].map(rect);
+    let first_row = ["1m", "2m", "3m", "5m", "10m", "15m", "22m"].map(rect);
     for pair in first_row.windows(2) {
         assert_eq!(pair[0].width(), pair[1].width());
         assert_eq!(pair[0].top(), pair[1].top());
         assert!(pair[0].right() < pair[1].left());
     }
-    // A pinned 22m makes five minutes: the fifth wraps under the first.
+    // A custom 22m makes eight minutes: the eighth wraps under the first.
     assert_eq!(rect("30m").left(), rect("1m").left());
     assert!(rect("30m").top() > rect("1m").top());
 }
 
 #[test]
-fn a_pinned_chip_has_an_unpin_menu() {
-    let pinned = [custom(22, TimeUnit::Minute)];
-    let input = Harness::input(&pinned, &[]);
-    let mut harness = Harness::new();
-    harness.open(&input);
-    let at = harness.chip("22m");
-    assert_eq!(harness.pointer(at, PointerButton::Secondary, &input), None);
-    harness.frame(Vec::new(), &input);
-    let unpin = harness.chip("Unpin");
-    assert_eq!(
-        harness.click(unpin, &input),
-        Some(TimeframePick::Unpin(pinned[0]))
-    );
-    harness.frame(Vec::new(), &input);
-    assert!(harness.is_open(), "unpinning leaves the picker open");
-}
-
-#[test]
-fn a_preset_chip_has_no_unpin_menu() {
+fn any_chip_can_be_removed_from_its_menu() {
     let input = Harness::input(&[], &[]);
     let mut harness = Harness::new();
     harness.open(&input);
     let at = harness.chip("5m");
-    harness.pointer(at, PointerButton::Secondary, &input);
+    assert_eq!(harness.pointer(at, PointerButton::Secondary, &input), None);
     harness.frame(Vec::new(), &input);
-    assert!(!harness.labels.contains_key("Unpin"));
+    let remove = harness.chip("Remove");
+    assert_eq!(
+        harness.click(remove, &input),
+        Some(TimeframePick::Edit(TimeframeEdit::Remove(
+            Timeframe::MINUTE_5
+        )))
+    );
+    harness.frame(Vec::new(), &input);
+    assert!(harness.is_open(), "removing leaves the picker open");
+}
+
+/// Opens the picker and its sidebar.
+fn customizing(input: &TimeframePickerInput) -> Harness {
+    let mut harness = Harness::new();
+    harness.open(input);
+    let at = harness.chip("Customize");
+    assert_eq!(harness.click(at, input), None);
+    for _ in 0..3 {
+        harness.frame(Vec::new(), input);
+    }
+    harness
+}
+
+#[test]
+fn the_sidebar_is_hidden_until_customize_and_every_opening_starts_without_it() {
+    let input = Harness::input(&[], &[]);
+    let mut harness = Harness::new();
+    harness.open(&input);
+    assert!(!harness.nodes.contains_key("Remove 5m"));
+    assert!(!harness.nodes.contains_key("Add timeframe"));
+    let mut harness = customizing(&input);
+    assert!(harness.nodes.contains_key("Add timeframe"));
+    harness.press(Key::Escape, Modifiers::NONE, &input);
+    harness.frame(Vec::new(), &input);
+    harness.nodes.clear();
+    harness.open(&input);
+    assert!(!harness.nodes.contains_key("Add timeframe"));
+}
+
+#[test]
+fn customizing_removes_a_chip_and_brings_a_removed_one_back() {
+    let hidden = [Timeframe::MINUTE_2];
+    let input = TimeframePickerInput {
+        hidden: &hidden,
+        ..Harness::input(&[], &[])
+    };
+    let mut harness = customizing(&input);
+    let at = harness.chip("Remove 5m");
+    assert_eq!(
+        harness.click(at, &input),
+        Some(TimeframePick::Edit(TimeframeEdit::Remove(
+            Timeframe::MINUTE_5
+        )))
+    );
+    let at = harness.chip("Add 2m");
+    assert_eq!(
+        harness.click(at, &input),
+        Some(TimeframePick::Edit(TimeframeEdit::Keep(
+            Timeframe::MINUTE_2
+        )))
+    );
+}
+
+#[test]
+fn the_form_adds_a_favorite_with_return_and_charts_nothing() {
+    let input = Harness::input(&[], &[]);
+    let mut harness = customizing(&input);
+    let at = harness.chip("Number of the timeframe");
+    harness.click(at, &input);
+    harness.type_text("22", &input);
+    assert_eq!(
+        harness.press(Key::Enter, Modifiers::NONE, &input),
+        Some(TimeframePick::Edit(TimeframeEdit::ToggleFavorite(custom(
+            22,
+            TimeUnit::Minute
+        ))))
+    );
+    assert!(harness.is_open());
 }
