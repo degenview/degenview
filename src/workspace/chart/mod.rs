@@ -123,7 +123,9 @@ pub(super) struct Chart {
     /// until its answer arrives, and nothing counts down a bar of a length the candles are not.
     data_timeframe: Option<Timeframe>,
     series_publisher: Option<service::chart_series::ChartPublisher>,
-    series_gap: bool,
+    /// When (epoch ms) the live stream last broke. Only an answer whose request began after that
+    /// accounts for what the break missed: the gap stands until one arrives.
+    series_gap_since_ms: Option<i64>,
     /// Whether the provider's latest quote says the market is trading, asked for the sources
     /// whose countdown needs it ([`market_state`]).
     said_open: bool,
@@ -235,7 +237,7 @@ impl Chart {
             fetch_began_ms: 0,
             data_timeframe: None,
             series_publisher: None,
-            series_gap: false,
+            series_gap_since_ms: None,
             said_open: false,
             live: None,
             live_fold: LiveFold::default(),
@@ -396,7 +398,7 @@ impl Chart {
     pub(super) fn forget_candles(&mut self) {
         self.candles.clear();
         self.series_publisher = None;
-        self.series_gap = false;
+        self.series_gap_since_ms = None;
         self.data_as_of_ms = None;
         self.error = None;
         self.inbox = None;
@@ -550,8 +552,8 @@ impl Chart {
                 .len()
                 .saturating_sub(market::history::SCRIPT_DEPTH + market::history::PAGE);
             let stream_gap = self
-                .series_gap
-                .then(|| ProviderError::interrupted(self.source));
+                .series_gap_since_ms
+                .map(|_| ProviderError::interrupted(self.source));
             publisher.publish(
                 now,
                 &bars[start..],
@@ -559,7 +561,7 @@ impl Chart {
                 self.error.as_ref().or(stream_gap.as_ref()),
                 service::chart_series::Freshness {
                     as_of_ms: self.data_as_of_ms,
-                    gap: self.series_gap,
+                    gap: self.series_gap_since_ms.is_some(),
                 },
                 warmed,
             );
@@ -869,8 +871,15 @@ impl Chart {
                         .set_series(SeriesLine::build(&self.pm_series, fetched.series));
                 }
                 self.error = None;
-                // The latest REST snapshot can account for the candles a reconnect missed.
-                self.series_gap = false;
+                // A REST snapshot accounts for the candles a reconnect missed only if it was
+                // asked for after the stream broke: an older request can still be answered with
+                // candles that stop short of the break.
+                if self
+                    .series_gap_since_ms
+                    .is_some_and(|broke| self.fetch_began_ms > broke)
+                {
+                    self.series_gap_since_ms = None;
+                }
                 self.data_as_of_ms = self.data_as_of_ms.max(Some(self.fetch_began_ms));
                 self.note_arrival(timeframe, crate::clock::now_ms());
             }
@@ -1128,6 +1137,20 @@ mod tests {
             .unwrap();
         chart.inbox = Some(receiver);
         chart.receive_fetch(Timeframe::HOUR_1);
+    }
+
+    /// A refresh asked for before the live stream broke can be answered after it, with candles
+    /// that stop short of the break: the gap stands until an answer to a later request.
+    #[test]
+    fn a_refresh_asked_before_the_stream_broke_leaves_the_gap_open() {
+        let mut chart = Chart::blank(1, "BTCUSDT", DataSource::Binance);
+        chart.fetch_began_ms = 1_000;
+        chart.series_gap_since_ms = Some(1_500);
+        refresh(&mut chart, vec![candle(10, 1.0)]);
+        assert_eq!(chart.series_gap_since_ms, Some(1_500));
+        chart.fetch_began_ms = 1_501;
+        refresh(&mut chart, vec![candle(10, 1.0), candle(11, 1.0)]);
+        assert_eq!(chart.series_gap_since_ms, None);
     }
 
     #[test]

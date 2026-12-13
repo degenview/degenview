@@ -87,10 +87,42 @@ fn trigger(subscription: &PineAlertSubscription, now_ms: i64) -> PineAlertHistor
             message: "Up!".into(),
             frequency: AlertFrequency::All,
             is_realtime: true,
+            close_time: 0,
             is_confirmed: true,
         },
         now_ms,
     )
+}
+
+/// An upgrade while a once-per-bar alert had already fired on the forming candle: the claim an
+/// earlier build wrote (`alert|site|bar|frequency`) still holds that candle under the key that
+/// carries the execution identity.
+#[test]
+fn a_claim_recorded_before_the_identity_was_in_the_key_still_holds_its_bar() {
+    let store = Store::open_in_memory().expect("open");
+    store.insert_pine_alert(&confirmed_alert(1)).unwrap();
+    let stored = store.pine_alert(1).unwrap().unwrap();
+    assert!(
+        store
+            .claim_pine_alert_event(1, Some("1|9|1000|once_per_bar"), 1_500)
+            .is_some()
+    );
+    let key = claim_key(1, "identity", 9, 1_000, "once_per_bar");
+    assert_eq!(
+        store
+            .record_pine_alert_event(&stored, Some(&key), &trigger(&stored, 2_000))
+            .unwrap(),
+        None,
+        "the candle was claimed before the upgrade"
+    );
+    let next_bar = claim_key(1, "identity", 9, 2_000, "once_per_bar");
+    assert!(
+        store
+            .record_pine_alert_event(&stored, Some(&next_bar), &trigger(&stored, 2_001))
+            .unwrap()
+            .is_some(),
+        "the next candle is not"
+    );
 }
 
 #[test]
@@ -253,7 +285,8 @@ fn a_failed_history_insert_rolls_back_the_dedupe_claim_and_only_once_transition(
     let id = store
         .record_pine_alert_event(&subscription, Some("bar"), &event)
         .unwrap()
-        .unwrap();
+        .unwrap()
+        .id;
     assert_eq!(
         store
             .record_pine_alert_event(&subscription, None, &event)
@@ -282,7 +315,8 @@ fn dedupe_survives_reopen_and_clear_while_every_update_is_recorded() {
     let id = store
         .record_pine_alert_event(&current, Some("bar"), &first)
         .unwrap()
-        .unwrap();
+        .unwrap()
+        .id;
     store.finish_pine_notification(id, true).unwrap();
     let delivery_id = store
         .claim_webhook_delivery(8, WebhookDeliverySource::Pine, id, 2_000)
@@ -319,11 +353,13 @@ fn dedupe_survives_reopen_and_clear_while_every_update_is_recorded() {
     let second = store
         .record_pine_alert_event(&current, None, &first)
         .unwrap()
-        .unwrap();
+        .unwrap()
+        .id;
     let third = store
         .record_pine_alert_event(&current, None, &first)
         .unwrap()
-        .unwrap();
+        .unwrap()
+        .id;
     assert_ne!(second, third);
     assert_eq!(
         store
@@ -458,7 +494,8 @@ fn a_trigger_from_before_a_delivery_edit_stands_but_not_from_before_an_execution
     let id = store
         .record_pine_alert_event(&running, None, &event)
         .unwrap()
-        .expect("a rename does not drop the trigger");
+        .expect("a rename does not drop the trigger")
+        .id;
     let history = store.pine_alert_history().unwrap();
     assert_eq!(history[0].id, id);
     assert_eq!(history[0].revision, 1);
@@ -503,6 +540,7 @@ fn interrupted_deliveries_are_handed_out_once_and_never_left_pending() {
             .record_pine_alert_event(&alert, None, &trigger(&alert, now))
             .unwrap()
             .unwrap()
+            .id
     };
     let old = record(1_000);
     let recent = record(9_000);

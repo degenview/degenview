@@ -909,6 +909,7 @@ mod report_tests {
             message: format!("m{id}"),
             frequency: AlertFrequency::OncePerBar,
             is_realtime: live,
+            close_time: 0,
             is_confirmed: true,
         }
     }

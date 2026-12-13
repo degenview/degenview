@@ -426,6 +426,7 @@ mod tests {
             message: String::new(),
             frequency: AlertFrequency::OncePerBar,
             is_realtime: false,
+            close_time: 0,
             is_confirmed: true,
         };
         let run = VisualOutput {

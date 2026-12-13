@@ -46,12 +46,15 @@ short stall the closes of bars that ended in the last five minutes are still del
   and its close signals are delivered once, if the run was following the feed when it closed
   (updates no more than five minutes apart since before the close) and it closed at most five
   minutes ago beyond its feed's settling time; otherwise it is caught up as history. A cut window
-  is then re-based by a silent warm-up.
+  is then re-based by a silent warm-up. Alerts of one execution share a run, but a close is
+  routed only to those that were running when the bar closed (`PineSubscriptionHost` keeps when
+  each became active; `AlertEvent::close_time`), however late the run reports it.
 - A bar closes by the clock only when the data covers its close: the series' `Freshness` says
   when its bars were last current (fetch begun, live candle arrived), and the settle delay is
   counted from then, not from the wall clock. A failed request leaves bars that are only older
   and keeps them running; a stream gap (`Freshness::gap`) stops evaluation until a fetch repairs
-  it.
+  it, and only a fetch asked for after the stream broke does: an older request's answer can end
+  short of the break.
 - `host/pine/alert_market` holds one series per canonical venue symbol, session and timeframe.
   Matching chart publishers supply unconstructed candles. Without a current publisher, the
   alert worker loads and pages history, groups supported feeds by listing and base interval,
@@ -66,7 +69,9 @@ short stall the closes of bars that ended in the last five minutes are still del
   whose execution identity changed cannot claim a trigger. The bounded history carries the
   message and revision of the copy that rendered it. Once-per-bar claims are keyed by the same
   identity for every selector, migrated all-sites alerts included.
-  Clearing history leaves frequency guards intact. MCP lists recent trigger metadata only.
+  The trigger goes where the stored row says when it is claimed (webhook endpoints, desktop
+  notification and sound), not where the runner's copy says. A claim an earlier build wrote
+  without the identity still holds its bar. Clearing history leaves frequency guards intact. MCP lists recent trigger metadata only.
 - Legacy rows without snapshots never execute directly. At startup only an unambiguous restored
   attachment can migrate automatically. A migrated definition retains all-sites behavior and a
   backup of the original payload. Review other rows in the Alerts window.

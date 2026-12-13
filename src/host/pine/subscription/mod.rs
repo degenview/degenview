@@ -281,6 +281,10 @@ pub struct PineSubscriptionHost {
     market: AlertMarket,
     running: Vec<Running>,
     status: HashMap<u64, Status>,
+    /// When each running alert last became active here (created, resumed, or first seen): it
+    /// shares a run with others of the same execution, but a bar that closed before this time is
+    /// not news to it, however late the run reports the close.
+    active_since: HashMap<u64, i64>,
     changed: bool,
 }
 
@@ -291,6 +295,7 @@ impl PineSubscriptionHost {
             market: AlertMarket::default(),
             running: Vec::new(),
             status: HashMap::new(),
+            active_since: HashMap::new(),
             changed: true,
         }
     }
@@ -379,6 +384,7 @@ impl PineSubscriptionHost {
                 else {
                     continue;
                 };
+                self.active_since.entry(row.id).or_insert(now_ms);
                 let market = Timeframe::parse(&row.timeframe)
                     .ok()
                     .and_then(|timeframe| MarketKey::new(&row.symbol_key, timeframe));
@@ -428,6 +434,13 @@ impl PineSubscriptionHost {
                 self.status.remove(&row.id);
             }
         }
+        // An alert that is not running (paused, expired, deleted) starts over when it runs again.
+        let running: HashSet<u64> = self
+            .running
+            .iter()
+            .flat_map(|run| run.members.iter().map(|index| subscriptions[*index].id))
+            .collect();
+        self.active_since.retain(|id, _| running.contains(id));
     }
 
     fn evaluate<'a>(
@@ -447,7 +460,11 @@ impl PineSubscriptionHost {
                 let row = &self.subscriptions[*index];
                 let snapshot = row.snapshot.as_ref().expect("only snapshots run");
                 self.status.insert(row.id, status.clone());
-                route(row, snapshot, &events, &mut fired);
+                let since = run
+                    .key
+                    .symbol()
+                    .market_time_ms(self.active_since.get(&row.id).copied().unwrap_or(i64::MIN));
+                route(row, snapshot, since, &events, &mut fired);
             }
         }
         fired
@@ -496,9 +513,14 @@ fn is_due(row: &PineAlertSubscription, snapshot: &PineAlertSnapshot, now_ms: i64
 
 /// The store atomically claims any durable frequency limit before delivery. This pass only
 /// coalesces matching conditions produced within the same execution update.
+///
+/// A bar's close is news only to an alert that was running when the bar closed (`since`, in the
+/// feed's time): a run reports a close once it can be sure of it, which can be after another
+/// alert of the same execution was created or resumed.
 fn route(
     row: &PineAlertSubscription,
     snapshot: &PineAlertSnapshot,
+    since: i64,
     events: &[AlertEvent],
     fired: &mut Vec<(PineAlertSubscription, AlertEvent)>,
 ) {
@@ -508,6 +530,7 @@ fn route(
     for event in events
         .iter()
         .filter(|event| snapshot.selector.matches(event.kind, event.signal_site))
+        .filter(|event| !event.is_confirmed || event.close_time >= since)
     {
         if condition
             && !snapshot

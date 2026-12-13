@@ -139,6 +139,7 @@ fn alert(id: usize, live: bool) -> AlertEvent {
         message: format!("Crossed the signal line on bar {id}"),
         frequency: AlertFrequency::OncePerBar,
         is_realtime: live,
+        close_time: 0,
         is_confirmed: true,
     }
 }

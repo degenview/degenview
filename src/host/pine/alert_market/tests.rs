@@ -320,7 +320,7 @@ fn a_reconnected_socket_keeps_the_gap_until_rest_repairs_the_candles() {
         "an answer is current as of its request"
     );
     let series = market.series.get_mut(&key).unwrap();
-    series.note_gap(&key);
+    series.note_gap(&key, fetched_as_of.unwrap());
     let pushed_at = fetched_as_of.unwrap() + 1_000;
     series.apply_live(&key, key.timeframe, &candle(0, 9.0), false, now, pushed_at);
     let broken = market.snapshot(&key).unwrap();
@@ -328,12 +328,45 @@ fn a_reconnected_socket_keeps_the_gap_until_rest_repairs_the_candles() {
     assert!(broken.freshness.gap);
     assert_eq!(broken.freshness.as_of_ms, Some(pushed_at));
 
+    // Asked for after the break: the wall clock has moved on from the answer before it.
+    std::thread::sleep(Duration::from_millis(2));
     market.sync([key.clone()], now + POLL, None);
     backend.complete();
     market.sync([key.clone()], now + POLL, None);
     let repaired = market.snapshot(&key).unwrap();
     assert!(repaired.error.is_none());
     assert!(!repaired.freshness.gap);
+}
+
+/// A request begun before the stream broke can still be answered afterwards with candles that
+/// stop short of the break. Its answer does not repair the gap; only a later request does.
+#[test]
+fn an_answer_to_a_request_older_than_the_break_leaves_the_gap_open() {
+    let key = bitcoin();
+    let backend = Arc::new(Fake::default());
+    let mut market = AlertMarket::with_backend(backend.clone());
+    let now = Instant::now();
+    market.sync([key.clone()], now, None);
+    let asked_at = market.series.get(&key).unwrap().fetch_began_ms;
+    assert!(asked_at > 0, "a request is out");
+    market
+        .series
+        .get_mut(&key)
+        .unwrap()
+        .note_gap(&key, asked_at);
+    backend.complete();
+    market.sync([key.clone()], now, None);
+    let stale = market.snapshot(&key).unwrap();
+    assert!(stale.freshness.gap, "the answer pre-dates the break");
+    assert_eq!(stale.error.unwrap().kind, ErrorKind::Interrupted);
+
+    std::thread::sleep(Duration::from_millis(2));
+    market.sync([key.clone()], now + POLL, None);
+    backend.complete();
+    market.sync([key.clone()], now + POLL, None);
+    let repaired = market.snapshot(&key).unwrap();
+    assert!(!repaired.freshness.gap);
+    assert!(repaired.error.is_none());
 }
 
 /// A failed request leaves the bars as they were and says how old they are; it is no gap.

@@ -294,6 +294,44 @@ fn a_late_answer_delivers_the_recent_close_it_skipped_once() {
     assert!(update(&mut host, &data, now + 1_000).is_empty());
 }
 
+/// A close that is reported late belongs to the alerts that were running when the bar closed. One
+/// created (or resumed) after that, into the same run, does not take it.
+#[test]
+fn a_late_close_is_not_delivered_to_an_alert_that_joined_the_run_after_it() {
+    let close = "//@version=6\nindicator(\"S\")\nalert(\"close\", alert.freq_once_per_bar_close)";
+    let (store, mut host) = setup(&[row(1, close)]);
+    let mut data = market();
+    let stalled = 5 * HOUR - 60_000;
+    data.freshness.as_of_ms = Some(stalled);
+    let mut now = stalled;
+    while now < 6 * HOUR + 60_000 {
+        assert!(update(&mut host, &data, now).is_empty(), "at {now}");
+        now += 60_000;
+    }
+    // Bar 5 closed at 6 h, unseen; a second alert of the same execution is created after that.
+    let mut joined = row(2, close);
+    joined.snapshot.as_mut().unwrap().revision = 2;
+    store
+        .replace_pine_subscriptions(&[row(1, close), joined])
+        .unwrap();
+    host.reload(&store);
+    assert!(update(&mut host, &data, now).is_empty());
+    assert_eq!(host.running.len(), 1, "one run serves both");
+    now += 60_000;
+    let bars = Arc::make_mut(&mut data.bars);
+    for index in 5..7 {
+        bars.push(Kline {
+            open_time: index * HOUR,
+            close_time: (index + 1) * HOUR,
+            ..bars[4]
+        });
+    }
+    data.freshness.as_of_ms = Some(now);
+    let fired = update(&mut host, &data, now);
+    let who: Vec<_> = fired.iter().map(|(row, _)| row.id).collect();
+    assert_eq!(who, [1], "only the alert running at the close is told");
+}
+
 #[test]
 fn distinct_inputs_markets_or_construction_keep_separate_controllers() {
     let source = "//@version=6\nindicator(\"S\")\namount = input.int(1)\nalert(str.tostring(amount), alert.freq_all)";

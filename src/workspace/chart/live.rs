@@ -100,7 +100,7 @@ impl ChartWorkspace {
                             .plan(chart.timeframe_in(shared))
                             .is_some_and(|plan| plan.base() == base)
                     {
-                        chart.series_gap = true;
+                        chart.series_gap_since_ms = Some(crate::clock::now_ms());
                     }
                 }
             }

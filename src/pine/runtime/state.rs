@@ -48,6 +48,8 @@ pub struct AlertEvent {
     pub context: Option<AlertMessageContext>,
     pub bar: usize,
     pub time: i64,
+    /// When the bar closes, in the feed's own time (the same clock as `time`).
+    pub close_time: i64,
     pub message: String,
     pub frequency: AlertFrequency,
     /// Whether the execution ran on a realtime bar. Historical executions never notify.

@@ -127,6 +127,7 @@ fn record(
         context: context.filter(|_| flags.is_realtime),
         bar: state.bar_index as usize,
         time: bar.open_time,
+        close_time: bar.close_time,
         message,
         frequency,
         is_realtime: flags.is_realtime,

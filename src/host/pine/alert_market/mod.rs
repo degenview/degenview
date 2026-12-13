@@ -168,7 +168,7 @@ impl AlertMarket {
             if feed.took_gap() {
                 for (key, series) in &mut self.series {
                     if series.from_chart.is_none() && key.stream() == Some((listing, base)) {
-                        series.note_gap(key);
+                        series.note_gap(key, now_ms);
                     }
                 }
             }
@@ -243,6 +243,8 @@ struct Series {
     last_fetch: Option<Instant>,
     /// Wall-clock time (ms) the latest fetch out was begun: its answer is current as of then.
     fetch_began_ms: i64,
+    /// When (ms) the live stream last broke, until an answer asked for after that arrives.
+    gap_since_ms: Option<i64>,
     retry_at: Option<Instant>,
     version: Version,
     live: Option<LiveMark>,
@@ -283,6 +285,7 @@ impl Series {
             pending: None,
             last_fetch: None,
             fetch_began_ms: 0,
+            gap_since_ms: None,
             retry_at: None,
             version: Version::default(),
             live: None,
@@ -307,6 +310,7 @@ impl Series {
             .from_chart
             .as_ref()
             .is_none_or(|old| !Arc::ptr_eq(old, &snapshot.bars));
+        self.gap_since_ms = None;
         self.from_chart = Some(snapshot.bars.clone());
         if changed && !snapshot.bars.is_empty() {
             let restated = self.snapshot.restated != snapshot.restated;
@@ -494,9 +498,17 @@ impl Series {
                 let restated = self.snapshot.restated != self.version.restated;
                 self.replace(key, merged, restated);
                 self.snapshot.restated = self.version.restated;
-                self.snapshot.error = None;
-                // The answer accounts for whatever a broken stream missed, as of when it was asked.
-                self.snapshot.freshness.gap = false;
+                // The answer accounts for whatever a broken stream missed only if it was asked for
+                // after the break; an older request can end short of it, and the gap (and its
+                // error) stand until a later one arrives.
+                if self
+                    .gap_since_ms
+                    .is_none_or(|broke| self.fetch_began_ms > broke)
+                {
+                    self.gap_since_ms = None;
+                    self.snapshot.error = None;
+                    self.snapshot.freshness.gap = false;
+                }
                 self.snapshot.freshness.as_of_ms = self
                     .snapshot
                     .freshness
@@ -556,8 +568,9 @@ impl Series {
             || self.snapshot.bars.len() >= history::SCRIPT_DEPTH;
     }
 
-    fn note_gap(&mut self, key: &MarketKey) {
+    fn note_gap(&mut self, key: &MarketKey, now_ms: i64) {
         self.live = None;
+        self.gap_since_ms = Some(now_ms);
         self.snapshot.freshness.gap = true;
         if self.snapshot.error.is_none() {
             self.snapshot.error = Some(ProviderError::interrupted(key.market.source()));

@@ -45,6 +45,37 @@ pub struct PineAlertHistoryEvent {
     pub webhook_deliveries: Vec<WebhookDeliveryRecord>,
 }
 
+/// The once-per-bar claim of a signal: the alert, the execution it belongs to (`identity_hash`),
+/// the call site, the bar and the frequency. Before the identity was part of it a claim read
+/// `alert|site|bar|frequency`; see [`legacy_claim_key`].
+pub fn claim_key(
+    subscription_id: u64,
+    identity_hash: &str,
+    site: usize,
+    bar_time_ms: i64,
+    frequency: &str,
+) -> String {
+    format!("{subscription_id}|{identity_hash}|{site}|{bar_time_ms}|{frequency}")
+}
+
+/// The claim an earlier build recorded for what `key` claims now: the same without the identity.
+fn legacy_claim_key(key: &str) -> Option<String> {
+    let mut parts = key.split('|');
+    let (alert, _identity, rest) = (parts.next()?, parts.next()?, parts.collect::<Vec<_>>());
+    (rest.len() == 3).then(|| format!("{alert}|{}", rest.join("|")))
+}
+
+/// A recorded trigger and where it is to be delivered: the stored definition's current
+/// destinations (the runner's copy can be one edit behind), with the desktop notification still
+/// pending only if the caller offered it and the stored definition asks for it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RecordedPineAlert {
+    pub id: u64,
+    pub webhook_endpoint_ids: Vec<u64>,
+    pub desktop: bool,
+    pub sound: bool,
+}
+
 impl PineAlertHistoryEvent {
     pub fn from_signal(
         subscription: &PineAlertSubscription,
@@ -283,7 +314,8 @@ impl Store {
     }
 
     /// The claim, trigger history, and OnlyOnce completion commit before any notification or
-    /// webhook. Clearing visible history leaves the once-per-bar claims intact.
+    /// webhook. The delivery follows the stored row, not the runner's copy: see
+    /// [`RecordedPineAlert`]. Clearing visible history leaves the once-per-bar claims intact.
     ///
     /// `fired` is the runner's copy of the definition, which can be one edit behind the stored
     /// row. The trigger stands while the stored row is still active, unexpired and has the same
@@ -295,7 +327,7 @@ impl Store {
         fired: &PineAlertSubscription,
         dedupe_key: Option<&str>,
         event: &PineAlertHistoryEvent,
-    ) -> rusqlite::Result<Option<u64>> {
+    ) -> rusqlite::Result<Option<RecordedPineAlert>> {
         self.in_transaction(|| {
             let Some(mut subscription) = self.pine_alert(fired.id)? else {
                 return Ok(None);
@@ -318,13 +350,37 @@ impl Store {
             }
             let alert_id = fired.id;
             let id = new_id();
-            if let Some(key) = dedupe_key
-                && !self.insert_pine_alert_claim(id, alert_id, Some(key), event.timestamp_ms)?
-            {
-                return Ok(None);
+            if let Some(key) = dedupe_key {
+                // A bar an earlier build already claimed under the old key (an upgrade while a
+                // once-per-bar alert had fired on the forming candle) is claimed.
+                if let Some(legacy) = legacy_claim_key(key)
+                    && self.connection.query_row(
+                        "SELECT EXISTS (SELECT 1 FROM pine_alert_event WHERE dedupe_key = ?1)",
+                        [legacy],
+                        |row| row.get::<_, bool>(0),
+                    )?
+                {
+                    return Ok(None);
+                }
+                if !self.insert_pine_alert_claim(id, alert_id, Some(key), event.timestamp_ms)? {
+                    return Ok(None);
+                }
             }
+            // Where the trigger goes is read from the stored row, in this transaction: a delivery
+            // edit that landed while the script was evaluating (a removed webhook, desktop
+            // notifications switched off) applies to this trigger, not only to the next one.
+            let recorded = RecordedPineAlert {
+                id,
+                webhook_endpoint_ids: subscription.webhook_endpoint_ids.clone(),
+                desktop: snapshot.desktop && event.desktop_delivery == AlertDeliveryState::Pending,
+                sound: snapshot.sound,
+            };
             let mut event = event.clone();
             event.id = id;
+            event.webhook_endpoint_ids = recorded.webhook_endpoint_ids.clone();
+            if !recorded.desktop {
+                event.desktop_delivery = AlertDeliveryState::Suppressed;
+            }
             self.connection.execute(
                 "INSERT INTO pine_alert_history (id, timestamp, payload) VALUES (?1, ?2, ?3)",
                 params![id.to_string(), event.timestamp_ms, json(&event)?],
@@ -353,7 +409,7 @@ impl Store {
                 set_revision(&mut subscription, revision)?;
                 self.write_pine_alert(&subscription)?;
             }
-            Ok(Some(id))
+            Ok(Some(recorded))
         })
     }
 

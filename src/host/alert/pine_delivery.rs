@@ -97,20 +97,19 @@ impl PineDelivery {
                 continue;
             }
             let dedupe_key = pine_alert_dedupe_key(subscription, alert);
-            let Some(snapshot) = &subscription.snapshot else {
-                continue;
-            };
             let mut event =
                 crate::store::pine::PineAlertHistoryEvent::from_signal(subscription, alert, now_ms);
-            let desktop =
-                notifier.available() && snapshot.desktop && notifications_enabled(&settings);
-            if !desktop {
-                event.desktop_delivery = AlertDeliveryState::Suppressed;
-            }
+            // Whether this Mac can notify at all; the store narrows it by the stored alert's own
+            // switch, as it does the webhook list: both are read from the row at claim time.
+            event.desktop_delivery = if notifier.available() && notifications_enabled(&settings) {
+                AlertDeliveryState::Pending
+            } else {
+                AlertDeliveryState::Suppressed
+            };
             let recorded =
                 lock(handle).record_pine_alert_event(subscription, dedupe_key.as_deref(), &event);
-            let event_id = match recorded {
-                Ok(Some(event_id)) => event_id,
+            let recorded = match recorded {
+                Ok(Some(recorded)) => recorded,
                 // Another execution, paused, expired or already claimed: nothing to deliver.
                 Ok(None) => continue,
                 Err(error) => {
@@ -121,7 +120,8 @@ impl PineDelivery {
                     continue;
                 }
             };
-            for endpoint_id in &subscription.webhook_endpoint_ids {
+            let event_id = recorded.id;
+            for endpoint_id in &recorded.webhook_endpoint_ids {
                 let Some(endpoint) = endpoints
                     .iter()
                     .find(|endpoint| endpoint.id == *endpoint_id)
@@ -170,7 +170,7 @@ impl PineDelivery {
                     );
                 }
             }
-            if desktop {
+            if recorded.desktop {
                 let mut content = script_alert_content(
                     event_id,
                     subscription.id,
@@ -178,7 +178,7 @@ impl PineDelivery {
                     &alert.message,
                     &settings,
                 );
-                content.sound &= snapshot.sound;
+                content.sound &= recorded.sound;
                 let success = notifier.deliver(&content).is_ok();
                 let _ = lock(handle).finish_pine_notification(event_id, success);
             }
@@ -274,13 +274,12 @@ fn pine_alert_dedupe_key(
         return None;
     }
     let identity = subscription.execution_identity()?;
-    Some(format!(
-        "{}|{}|{}|{}|{}",
+    Some(crate::store::pine::claim_key(
         subscription.id,
-        crate::store::scripts::hash_source(&identity),
+        &crate::store::scripts::hash_source(&identity),
         alert.site,
         alert.time,
-        alert.frequency.pine_name()
+        alert.frequency.pine_name(),
     ))
 }
 
@@ -421,6 +420,7 @@ alert("dynamic", alert.freq_all)"#;
             message: "any".into(),
             frequency,
             is_realtime: true,
+            close_time: 0,
             is_confirmed: false,
         }
     }
@@ -515,6 +515,46 @@ alert("dynamic", alert.freq_all)"#;
         }
     }
 
+    /// A delivery-only edit (a webhook removed, desktop notifications switched off) can land while
+    /// the script evaluates. The runner's copy is one edit behind, but the trigger is still
+    /// recorded, and it goes where the stored alert says now: not to the removed endpoint.
+    #[test]
+    fn a_trigger_follows_the_destinations_stored_when_it_is_claimed() {
+        use crate::model::webhook::WebhookEndpoint;
+        let db = Arc::new(Mutex::new(Store::open_in_memory().unwrap()));
+        let endpoint = WebhookEndpoint::new("Removed", "https://example.com/hook", 0);
+        lock(&db)
+            .replace_webhook_endpoints(std::slice::from_ref(&endpoint))
+            .unwrap();
+        let mut alert = independent(8, PineAlertSelector::AnyAlertCall);
+        alert.webhook_endpoint_ids = vec![endpoint.id];
+        lock(&db).insert_pine_alert(&alert).unwrap();
+        let running = lock(&db).pine_alert(8).unwrap().unwrap();
+        let mut edited = running.clone();
+        edited.webhook_endpoint_ids.clear();
+        edited.snapshot.as_mut().unwrap().desktop = false;
+        let revision = running.snapshot.as_ref().unwrap().revision;
+        assert!(lock(&db).update_pine_alert(&edited, revision).unwrap());
+
+        let recorder = Recording::default();
+        let delivery = PineDelivery::default();
+        delivery.dispatch_pine(
+            &[(running, signal(4 * 3_600_000, AlertFrequency::All))],
+            &db,
+            &recorder,
+            4 * 3_600_000 + 1,
+        );
+        assert!(lock(&recorder.0).is_empty(), "desktop was switched off");
+        let history = lock(&db).pine_alert_history().unwrap();
+        assert_eq!(history.len(), 1, "the trigger is not dropped");
+        assert!(history[0].webhook_endpoint_ids.is_empty());
+        assert_eq!(history[0].desktop_delivery, AlertDeliveryState::Suppressed);
+        assert!(
+            lock(&db).webhook_deliveries(&[history[0].id]).is_empty(),
+            "nothing reaches the removed endpoint"
+        );
+    }
+
     /// The owner quit between recording a trigger and sending it. The next owner sends a recent
     /// notification once, even if both processes look, and only marks an old one failed.
     #[test]
@@ -532,6 +572,7 @@ alert("dynamic", alert.freq_all)"#;
                 .record_pine_alert_event(&alert, None, &event)
                 .unwrap()
                 .unwrap()
+                .id
         };
         let old = record(now - REDELIVERY_WINDOW_MS - 1, "old");
         let recent = record(now - 60_000, "recent");
