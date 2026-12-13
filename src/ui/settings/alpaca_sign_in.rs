@@ -71,6 +71,7 @@ impl SignInForm {
         self.status = match outcome {
             Ok(_) => {
                 self.signed_in = true;
+                crate::service::fundamentals::keys_changed();
                 Some(StatusMessage::ok(tr!("Signed in with Alpaca.")))
             }
             Err(Failure::Cancelled) => None,
@@ -94,6 +95,7 @@ impl SignInForm {
         self.status = Some(match store.save(&AlpacaSignIn::default()) {
             Ok(()) => {
                 self.signed_in = false;
+                crate::service::fundamentals::keys_changed();
                 StatusMessage::ok(tr!("Signed out."))
             }
             Err(error) => StatusMessage::error(tr!("Could not sign out: {error}", error = error.0)),
@@ -230,10 +232,7 @@ fn hint(form: &SignInForm, keys_saved: bool) -> Vec<&'static str> {
     let keys_stay = tr!("Your saved API keys stay, and are used again if you sign out.");
     let mut lines = match (form.attempt.is_some(), form.signed_in) {
         (true, _) => vec![tr!("Approve DegenView in the browser window that opened.")],
-        (false, true) => vec![
-            tr!("Stock data uses this sign-in."),
-            tr!("Live trading, dividends and splits still use API keys."),
-        ],
+        (false, true) => vec![tr!("Stock data, dividends and splits use this sign-in.")],
         (false, false) => vec![
             tr!("Sign in on Alpaca's website instead of copying API keys."),
             tr!("DegenView never sees your Alpaca password."),
@@ -379,7 +378,7 @@ mod tests {
     }
 
     #[test]
-    fn the_hint_tells_whether_the_keys_are_kept_and_what_a_token_cannot_do() {
+    fn the_hint_tells_whether_the_keys_are_kept_and_what_the_sign_in_covers() {
         let says = |form: &SignInForm, keys_saved: bool, part: &str| {
             hint(form, keys_saved)
                 .iter()
@@ -392,7 +391,11 @@ mod tests {
         form.signed_in = true;
         assert!(says(&form, true, "saved API keys stay"));
         assert!(!says(&form, false, "saved API keys"));
-        assert!(says(&form, false, "Live trading"));
+        assert!(says(&form, false, "dividends and splits use this sign-in"));
+        assert!(
+            !says(&form, false, "Live trading"),
+            "Alpaca has no live trading here"
+        );
         // One sentence to a line: nothing is joined into a paragraph that can end on a lone word.
         for keys_saved in [false, true] {
             for line in hint(&form, keys_saved) {

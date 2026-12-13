@@ -1346,9 +1346,9 @@ dependencies = [
 
 [[package]]
 name = "degenview-fundamentals"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4f71bf983ed032e061dae0f35d67fbffc5b71d8fe5e84cec5ff68fc2891de7cc"
+checksum = "ddad8c3e49c08a3c0d320bc88d8df97630586607c0960ef119366cd79fa490e4"
 dependencies = [
  "rusqlite",
  "serde",

@@ -1213,10 +1213,6 @@ msgstr ""
 msgid "Add vertex here"
 msgstr ""
 
-#: src/service/provider_message.rs
-msgid "Add your Alpaca API key in Settings to see stock quotes"
-msgstr ""
-
 #: src/service/snapshot/providers/imgbb.rs
 msgid "Add your ImgBB API key in Settings ▸ Snapshots to share."
 msgstr ""
@@ -1245,14 +1241,6 @@ msgstr ""
 
 #: src/pine_studio/ai/host.rs
 msgid "Add your {provider} API key to start"
-msgstr ""
-
-#: src/ui/fundamentals/message.rs
-msgid "Add your {provider} keys in Settings to load corporate events."
-msgstr ""
-
-#: src/ui/portfolio/history_notice.rs
-msgid "Add your {venue} key in Settings to price {assets}."
 msgstr ""
 
 #: src/ui/chart/symbol_picker/mod.rs
@@ -1690,7 +1678,7 @@ msgid "Alpaca refused the sign-in. Try again."
 msgstr ""
 
 #: src/service/provider_message.rs
-msgid "Alpaca refused your API key. Check it in Settings"
+msgid "Alpaca refused your login. Check it in Settings"
 msgstr ""
 
 #: src/model/alert/pine.rs
@@ -4548,6 +4536,14 @@ msgstr ""
 msgid "Connect"
 msgstr ""
 
+#: src/service/provider_message.rs
+msgid "Connect Alpaca in Settings to see stock quotes"
+msgstr ""
+
+#: src/service/provider_message.rs
+msgid "Connect Alpaca in Settings to use stock charts."
+msgstr ""
+
 #: src/ui/settings/window.rs
 msgid "Connect Alpaca to chart US stocks and ETFs in DegenView."
 msgstr ""
@@ -4582,6 +4578,14 @@ msgstr ""
 
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "Connect with Alpaca"
+msgstr ""
+
+#: src/ui/fundamentals/message.rs
+msgid "Connect {provider} in Settings to load corporate events."
+msgstr ""
+
+#: src/ui/portfolio/history_notice.rs
+msgid "Connect {venue} in Settings to price {assets}."
 msgstr ""
 
 #: src/ui/settings/brokers.rs
@@ -10653,10 +10657,6 @@ msgstr ""
 msgid "Live trading requests still use your system's DNS."
 msgstr ""
 
-#: src/ui/settings/alpaca_sign_in.rs
-msgid "Live trading, dividends and splits still use API keys."
-msgstr ""
-
 #: src/ui/broker/chart_trading.rs
 msgid "Live {side} at {broker}"
 msgstr ""
@@ -12656,7 +12656,7 @@ msgid "Not now"
 msgstr ""
 
 #: src/ui/tradingview/words.rs
-msgid "Not on Yahoo Finance; try an Alpaca key"
+msgid "Not on Yahoo Finance; try Alpaca"
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
@@ -17298,10 +17298,6 @@ msgid "Set up this provider's API key in Settings first."
 msgstr ""
 
 #: src/service/provider_message.rs
-msgid "Set up your Alpaca API key before using stock charts."
-msgstr ""
-
-#: src/service/provider_message.rs
 msgid "Set up your Oanda account in Settings before using Oanda charts."
 msgstr ""
 
@@ -18255,7 +18251,7 @@ msgid ""
 msgstr ""
 
 #: src/ui/settings/alpaca_sign_in.rs
-msgid "Stock data uses this sign-in."
+msgid "Stock data, dividends and splits use this sign-in."
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
@@ -18274,8 +18270,8 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/notice.rs
 msgid ""
-"Stocks already work through Yahoo Finance. Free Alpaca API keys add years of "
-"intraday history and an official data feed."
+"Stocks already work through Yahoo Finance. A free Alpaca account adds years of"
+" intraday history and an official data feed."
 msgstr ""
 
 #: src/ui/chart/symbol_picker/notice.rs
@@ -18534,7 +18530,7 @@ msgid "Switch tab"
 msgstr ""
 
 #: src/ui/chart/session_menu.rs
-msgid "Switches this chart to Alpaca, which needs a free API key."
+msgid "Switches this chart to Alpaca, which needs a free account."
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
@@ -21506,8 +21502,8 @@ msgstr ""
 
 #: src/ui/setup/words.rs
 msgid ""
-"US stock data comes from Alpaca. A free account is enough: sign in with it, or"
-" use API keys. Without one, stock charts use Yahoo Finance."
+"US stock data comes from Alpaca. A free account is enough: connect it here. "
+"Without one, stock charts use Yahoo Finance."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -25284,7 +25280,7 @@ msgid "{provider} could not be reached. Trying again shortly."
 msgstr ""
 
 #: src/ui/fundamentals/message.rs
-msgid "{provider} did not accept the saved keys."
+msgid "{provider} did not accept the saved login."
 msgstr ""
 
 #: src/service/provider_message.rs

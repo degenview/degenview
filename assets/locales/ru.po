@@ -1383,10 +1383,6 @@ msgstr "Добавить значения в ваши данные"
 msgid "Add vertex here"
 msgstr "Добавить вершину здесь"
 
-#: src/service/provider_message.rs
-msgid "Add your Alpaca API key in Settings to see stock quotes"
-msgstr "Укажите ваш API-ключ Alpaca в Настройках, чтобы видеть котировки акций"
-
 #: src/service/snapshot/providers/imgbb.rs
 msgid "Add your ImgBB API key in Settings ▸ Snapshots to share."
 msgstr "Укажите ваш API-ключ ImgBB в Настройки ▸ Снимки, чтобы делиться ими."
@@ -1398,10 +1394,6 @@ msgstr "Укажите учётные данные Oanda в Настройках
 #: src/ui/chart/symbol_picker/notice.rs
 msgid "Add your Oanda credentials to search forex, metals and index CFDs."
 msgstr "Укажите учётные данные Oanda, чтобы искать форекс, металлы и индексные CFD."
-
-#: src/ui/chart/symbol_picker/notice.rs
-msgid "Stocks already work through Yahoo Finance. Free Alpaca API keys add years of intraday history and an official data feed."
-msgstr "Акции уже работают через Yahoo Finance. Бесплатные ключи API Alpaca добавляют годы внутридневной истории и официальный источник данных."
 
 #: src/pine_studio/ai/host.rs
 msgid "Add your {provider} API key to start"
@@ -1794,10 +1786,6 @@ msgstr "Разрешено"
 #: src/pine_studio/preview/chart.rs
 msgid "Alpaca isn't set up"
 msgstr "Alpaca не настроена"
-
-#: src/service/provider_message.rs
-msgid "Alpaca refused your API key. Check it in Settings"
-msgstr "Alpaca отклонила ваш API-ключ. Проверьте его в Настройках"
 
 #: src/model/alert/pine.rs
 msgid "Already armed"
@@ -15631,10 +15619,6 @@ msgid "Set up this provider's API key in Settings first."
 msgstr "Сначала настройте API-ключ этого провайдера в Настройках."
 
 #: src/service/provider_message.rs
-msgid "Set up your Alpaca API key before using stock charts."
-msgstr "Настройте ваш API-ключ Alpaca перед использованием графиков акций."
-
-#: src/service/provider_message.rs
 msgid "Set up your Oanda account in Settings before using Oanda charts."
 msgstr "Настройте аккаунт Oanda в Настройках перед использованием графиков Oanda."
 
@@ -16778,10 +16762,6 @@ msgstr "Переключить демо-счёт"
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Switch tab"
 msgstr "Сменить вкладку"
-
-#: src/ui/chart/session_menu.rs
-msgid "Switches this chart to Alpaca, which needs a free API key."
-msgstr "Переводит этот график на Alpaca; нужен бесплатный ключ API."
 
 #: src/pine_studio/ai/panel.rs
 msgid "Switches to Edit mode and asks for these changes."
@@ -24347,10 +24327,6 @@ msgstr "Ни одному из его символов не сопоставле
 msgid "Not found on any exchange"
 msgstr "Не найден ни на одной бирже"
 
-#: src/ui/tradingview/words.rs
-msgid "Not on Yahoo Finance; try an Alpaca key"
-msgstr "Нет на Yahoo; попробуйте Alpaca"
-
 #: src/ui/tradingview/result.rs
 msgid "Nothing Was Added"
 msgstr "Ничего не добавлено"
@@ -24708,9 +24684,6 @@ msgstr "Щёлкните по графику цены выше"
 msgid "Incomplete"
 msgstr "Неполные данные"
 
-msgid "Add your {venue} key in Settings to price {assets}."
-msgstr "Добавьте ключ {venue} в Настройках, чтобы получить цены для {assets}."
-
 msgid "History Unavailable"
 msgstr "История недоступна"
 
@@ -24871,10 +24844,6 @@ msgid "{provider} could not be reached. Trying again shortly."
 msgstr "Не удалось связаться с {provider}. Скоро будет повторная попытка."
 
 #: src/ui/fundamentals/message.rs
-msgid "{provider} did not accept the saved keys."
-msgstr "{provider} не принял сохранённые ключи."
-
-#: src/ui/fundamentals/message.rs
 msgid "{provider} is limiting requests. Trying again shortly."
 msgstr "{provider} ограничивает запросы. Скоро будет повторная попытка."
 
@@ -24974,10 +24943,6 @@ msgstr "{shares} акций на акцию"
 #: src/ui/fundamentals/message.rs
 msgid "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
 msgstr "Укажите свой email в разделе Настройки ▸ SEC EDGAR, чтобы загружать отчётности и документы."
-
-#: src/ui/fundamentals/message.rs
-msgid "Add your {provider} keys in Settings to load corporate events."
-msgstr "Добавьте ключи {provider} в настройках, чтобы загружать корпоративные события."
 
 #: src/ui/settings/sec_edgar.rs
 msgid "Address saved"
@@ -26576,22 +26541,8 @@ msgid "DegenView never sees your Alpaca password."
 msgstr "DegenView никогда не видит ваш пароль Alpaca."
 
 #: src/ui/settings/alpaca_sign_in.rs
-msgid "Live trading, dividends and splits still use API keys."
-msgstr "Реальная торговля, дивиденды и сплиты по-прежнему используют API-ключи."
-
-#: src/ui/settings/alpaca_sign_in.rs
 msgid "Sign in on Alpaca's website instead of copying API keys."
 msgstr "Войдите на сайте Alpaca вместо копирования API-ключей."
-
-#: src/ui/settings/alpaca_sign_in.rs
-msgid "Stock data uses this sign-in."
-msgstr "Данные по акциям используют этот вход."
-
-#: src/ui/setup/words.rs
-msgid ""
-"US stock data comes from Alpaca. A free account is enough: sign in with it, or"
-" use API keys. Without one, stock charts use Yahoo Finance."
-msgstr "Данные по акциям США поступают от Alpaca. Достаточно бесплатного аккаунта: войдите через него или используйте API-ключи. Без них графики акций используют Yahoo Finance."
 
 #: src/ui/settings/api_keys.rs
 msgid "Use API keys"
@@ -26670,3 +26621,51 @@ msgid_plural "in {count} days"
 msgstr[0] "через {count} день"
 msgstr[1] "через {count} дня"
 msgstr[2] "через {count} дней"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Stock data, dividends and splits use this sign-in."
+msgstr "Данные по акциям, дивиденды и сплиты используют этот вход."
+
+#: src/service/provider_message.rs
+msgid "Alpaca refused your login. Check it in Settings"
+msgstr "Alpaca отклонил ваш вход. Проверьте его в настройках"
+
+#: src/service/provider_message.rs
+msgid "Connect Alpaca in Settings to see stock quotes"
+msgstr "Подключите Alpaca в настройках, чтобы видеть котировки акций"
+
+#: src/service/provider_message.rs
+msgid "Connect Alpaca in Settings to use stock charts."
+msgstr "Подключите Alpaca в настройках, чтобы пользоваться графиками акций."
+
+#: src/ui/fundamentals/message.rs
+msgid "Connect {provider} in Settings to load corporate events."
+msgstr "Подключите {provider} в настройках, чтобы загрузить корпоративные события."
+
+#: src/ui/portfolio/history_notice.rs
+msgid "Connect {venue} in Settings to price {assets}."
+msgstr "Подключите {venue} в настройках, чтобы оценить {assets}."
+
+#: src/ui/tradingview/words.rs
+msgid "Not on Yahoo Finance; try Alpaca"
+msgstr "Нет в Yahoo Finance; попробуйте Alpaca"
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid ""
+"Stocks already work through Yahoo Finance. A free Alpaca account adds years of"
+" intraday history and an official data feed."
+msgstr "Акции уже работают через Yahoo Finance. Бесплатный аккаунт Alpaca добавляет годы внутридневной истории и официальный поток данных."
+
+#: src/ui/chart/session_menu.rs
+msgid "Switches this chart to Alpaca, which needs a free account."
+msgstr "Переключает этот график на Alpaca, для которого нужен бесплатный аккаунт."
+
+#: src/ui/setup/words.rs
+msgid ""
+"US stock data comes from Alpaca. A free account is enough: connect it here. "
+"Without one, stock charts use Yahoo Finance."
+msgstr "Данные по акциям США поступают от Alpaca. Достаточно бесплатного аккаунта: подключите его здесь. Без него графики акций используют Yahoo Finance."
+
+#: src/ui/fundamentals/message.rs
+msgid "{provider} did not accept the saved login."
+msgstr "{provider} не принял сохранённый вход."

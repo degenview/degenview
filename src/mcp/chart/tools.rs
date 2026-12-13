@@ -312,7 +312,7 @@ impl DegenViewMcp {
         let instrument = validate_market(source, &params.symbol).map_err(invalid)?;
         if source == DataSource::Alpaca && !alpaca_configured().await {
             return Err(failure(&McpError::Unsupported(
-                "Alpaca needs API credentials: add them in DegenView Settings > API Keys".into(),
+                "Alpaca needs a login: connect it in DegenView Settings > Alpaca".into(),
             )));
         }
         if source == DataSource::Oanda && !oanda_configured().await {
