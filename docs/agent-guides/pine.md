@@ -1128,6 +1128,16 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
     asks at once, `Watch::force`). Equality ignores a missing final newline (`external::same_text`).
   - Not covered: chart instances keep their added source (as after any Save); outside edits make no
     revision; drafts of non-open scripts are unprotected from outside edits.
+- **A chart script's settings** (`ui::pine::settings_popover`, opened by `ChartWorkspace::toggle_script_popover`)
+  are one `PineSettingsPopover` in three places, with TradingView's dialog as the model. A popover on its
+  chip: Apply sends the edits and closes; Cancel drops them. *Auto apply* (a `setting`,
+  `scriptSettings.autoApply`, this computer only) makes each frame's edit an `Outcome::Live`, which the
+  workspace applies and keeps the popover open for; Apply and Cancel become one Close. The title drags it
+  (`kit::popover::show_moved`: an offset from its chip, kept in the window): moved, it drops the arrow,
+  and only Esc or its close button end it, not a press outside. The pin docks it as an
+  `egui::Panel::right` drawn by `show_script_dock` before the central panel; docked always applies live,
+  and opening another script's settings keeps it docked (`set_docked`). The dock is not stored: a new
+  session opens the popover on its chip, as TradingView does.
 - `PineStudio` owns its window. `workspace::PreviewState` drives one crypto/stock preview (debounced
   apply, stale output, no alert coordinator). `pine_studio::inputs` renders a precompiled
   `InputSchema`, shared with chart settings.

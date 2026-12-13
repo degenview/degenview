@@ -3976,6 +3976,19 @@ msgctxt "script inputs"
 msgid "Compact"
 msgstr "紧凑"
 
+#: src/ui/pine/settings_popover.rs
+msgctxt "script inputs"
+msgid "Auto apply"
+msgstr "自动应用"
+
+#: src/ui/pine/settings_popover.rs
+msgid "Undock"
+msgstr "取消停靠"
+
+#: src/ui/pine/settings_popover.rs
+msgid "Dock beside the charts"
+msgstr "停靠在图表旁"
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Compact stats"
 msgstr "精简统计"
