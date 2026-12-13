@@ -27131,6 +27131,19 @@ msgctxt "script inputs"
 msgid "Compact"
 msgstr "Kompakt"
 
+#: src/ui/pine/settings_popover.rs
+msgctxt "script inputs"
+msgid "Auto apply"
+msgstr "Stosuj automatycznie"
+
+#: src/ui/pine/settings_popover.rs
+msgid "Undock"
+msgstr "Odepnij panel"
+
+#: src/ui/pine/settings_popover.rs
+msgid "Dock beside the charts"
+msgstr "Zadokuj obok wykresów"
+
 #: src/pine_studio/ai/review_view.rs
 msgctxt "select changes"
 msgid "All"

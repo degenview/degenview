@@ -751,6 +751,7 @@ impl ChartWorkspace {
                 )
                 .show(ui, |ui| self.show_logs_panel(ui));
         }
+        self.show_script_dock(ui);
         if self.context.table_chart.is_some() {
             egui::Panel::bottom(egui::Id::unique(("chart_table", self.id)))
                 .resizable(true)

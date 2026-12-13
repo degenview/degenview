@@ -4004,6 +4004,19 @@ msgctxt "script inputs"
 msgid "Compact"
 msgstr "Kompakt"
 
+#: src/ui/pine/settings_popover.rs
+msgctxt "script inputs"
+msgid "Auto apply"
+msgstr "Automatisch anwenden"
+
+#: src/ui/pine/settings_popover.rs
+msgid "Undock"
+msgstr "Andocken aufheben"
+
+#: src/ui/pine/settings_popover.rs
+msgid "Dock beside the charts"
+msgstr "Neben den Charts andocken"
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Compact stats"
 msgstr "Kompakte Statistiken"

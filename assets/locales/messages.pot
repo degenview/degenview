@@ -4078,6 +4078,7 @@ msgstr ""
 #: src/ui/indicator_picker/footer.rs
 #: src/ui/kit/dialog/mod.rs
 #: src/ui/paper/tables.rs
+#: src/ui/pine/settings_popover.rs
 #: src/ui/settings/data_sources/words.rs
 #: src/ui/setup/mod.rs
 #: src/ui/snapshot_studio/window/mod.rs
@@ -6292,6 +6293,10 @@ msgstr ""
 
 #: src/ui/settings/broker_words.rs
 msgid "Do not tick Transfer. DegenView never moves funds and does not need it."
+msgstr ""
+
+#: src/ui/pine/settings_popover.rs
+msgid "Dock beside the charts"
 msgstr ""
 
 #: src/ui/fundamentals/financials/filings.rs
@@ -21347,6 +21352,10 @@ msgstr ""
 msgid "Undo ({shortcut})"
 msgstr ""
 
+#: src/ui/pine/settings_popover.rs
+msgid "Undock"
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Unit"
 msgstr ""
@@ -26314,6 +26323,11 @@ msgstr ""
 #: src/ui/replay/bar.rs
 msgctxt "replay button"
 msgid "Start"
+msgstr ""
+
+#: src/ui/pine/settings_popover.rs
+msgctxt "script inputs"
+msgid "Auto apply"
 msgstr ""
 
 #: src/ui/pine/settings_popover.rs
