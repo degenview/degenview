@@ -76,16 +76,17 @@ impl ChartWorkspace {
                 }
             }
 
-            let (updates, partial, took_gap) = self
+            let (updates, partial, gaps) = self
                 .live_feeds
                 .get(&key)
-                .map(|feed| (feed.inbox.drain(), feed.partial, feed.took_gap()))
+                .map(|feed| (feed.inbox.drain(), feed.partial, feed.take_gaps()))
                 .unwrap_or_default();
-            if took_gap {
+            if !gaps.is_empty() {
                 let shared = self.shared_timeframe;
                 for chart in &mut self.charts {
                     if chart.source == listing.source
                         && chart.venue_symbol().listing() == listing
+                        && gaps.contains(&listing.source.id_key(chart.venue_symbol().as_str()))
                         && listing
                             .plan(chart.timeframe_in(shared))
                             .is_some_and(|plan| plan.base() == base)

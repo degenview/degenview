@@ -14,6 +14,10 @@ pub type CandleParser = Arc<dyn Fn(Frame<'_>) -> Vec<(String, Kline)> + Send + S
 /// What a candle feed runs: the connections to open and how to read their messages.
 pub struct CandleSockets {
     pub sessions: Vec<Session>,
+    /// The markets each session carries, in step with `sessions`. `None`: every session carries
+    /// every market asked for. A venue that splits the markets over several connections (its cap
+    /// per connection) says how, so a connection that breaks is a gap for its markets only.
+    pub markets: Option<Vec<Vec<VenueSymbol>>>,
     pub parse: CandleParser,
 }
 
@@ -25,11 +29,19 @@ impl CandleSockets {
     ) -> Self {
         Self {
             sessions,
+            markets: None,
             parse: Arc::new(move |frame| match frame {
                 Frame::Text(text) => parse(text).into_iter().collect(),
                 Frame::Binary(_) => Vec::new(),
             }),
         }
+    }
+
+    /// Says which markets each session carries: `markets[i]` are the markets of `sessions[i]`.
+    pub fn carrying(mut self, markets: Vec<Vec<VenueSymbol>>) -> Self {
+        debug_assert_eq!(markets.len(), self.sessions.len());
+        self.markets = Some(markets);
+        self
     }
 }
 

@@ -47,8 +47,9 @@ impl LiveInbox {
 }
 
 /// A reader's kline feed of some markets at a base interval: what the venue's sockets deliver for
-/// them lands in the inbox. The sockets are shared with every other reader of the same markets
-/// (see [`hub`]): one connection per market, whoever asks, and it ends with its last reader.
+/// them lands in the inbox. The sockets are shared with every other reader of the same venue and
+/// base interval (see [`hub`]): one connection set carries the union of the markets asked for, and
+/// ends with its last reader.
 pub struct LiveFeed {
     pub inbox: Arc<LiveInbox>,
     /// Whether its klines hold only what the socket saw of a bar ([`CandleStream::partial`]).
@@ -60,19 +61,18 @@ pub struct LiveFeed {
 
 impl LiveFeed {
     /// Opens the stream of `base` candles for `symbols` of `listing`; `None` when the venue's
-    /// socket cannot carry that candle length. A market another reader already streams is not
-    /// opened again.
+    /// socket cannot carry that candle length. Ask for a changed set of markets before dropping
+    /// the feed it replaces: the markets they share are not reconnected twice.
     pub fn connect(
-        stream: &dyn CandleStream,
+        stream: &'static dyn CandleStream,
         listing: Listing,
         symbols: Vec<VenueSymbol>,
         base: Timeframe,
         notify: Notify,
     ) -> Option<Self> {
-        let subscription =
-            hub::hub().subscribe(listing, base, &symbols, notify, &|uncovered, sink| {
-                open_sockets(stream, listing, uncovered, base, sink)
-            })?;
+        let open: hub::Opener =
+            Arc::new(move |symbols, wiring| open_sockets(stream, listing, symbols, base, wiring));
+        let subscription = hub::hub().subscribe(listing, base, &symbols, notify, open)?;
         Some(Self {
             inbox: Arc::clone(&subscription.inbox),
             partial: stream.partial(),
@@ -82,9 +82,11 @@ impl LiveFeed {
         })
     }
 
-    /// A disconnected market needs a REST refresh before missing candles can be attributed to it.
-    pub(crate) fn took_gap(&self) -> bool {
-        self.subscription.took_gap()
+    /// The markets (by `DataSource::id_key`) whose connection broke since the last call: a REST
+    /// refresh must repair their candles before they are trusted. Markets on other connections
+    /// of the feed are not named.
+    pub(crate) fn take_gaps(&self) -> std::collections::HashSet<String> {
+        self.subscription.take_gaps()
     }
 
     /// The symbols and candle length this feed was opened for, so the owner can tell when a
@@ -94,35 +96,78 @@ impl LiveFeed {
     }
 }
 
+#[cfg(test)]
+impl LiveFeed {
+    /// What a break of the connection carrying `markets` leaves: a gap for them, in this feed.
+    pub(crate) fn break_connection_for_test(&self, markets: &[&str]) {
+        let source = self.listing.source;
+        degenview_market_core::lock::lock(&self.subscription.gaps)
+            .extend(markets.iter().map(|market| source.id_key(market)));
+    }
+}
+
+/// A candle stream that opens no socket, for the tests of what a feed's readers do.
+#[cfg(test)]
+pub(crate) fn idle_stream() -> &'static dyn CandleStream {
+    struct Idle;
+    impl CandleStream for Idle {
+        fn listings(&self) -> &'static [Listing] {
+            &[]
+        }
+
+        fn open(&self, _: Listing, _: &[VenueSymbol], _: Timeframe) -> Option<CandleSockets> {
+            Some(CandleSockets::text(Vec::new(), |_| None))
+        }
+    }
+    static IDLE: Idle = Idle;
+    &IDLE
+}
+
 impl Drop for LiveFeed {
     fn drop(&mut self) {
         hub::hub().unsubscribe(self.listing, self.signature.1, &self.subscription);
     }
 }
 
-/// Starts the threads of one connection for `symbols`: one per session of the venue's sockets
-/// (an exchange that caps the topics of a connection gets several), which reconnect with backoff
-/// and report to `sink`. `false` when the venue cannot carry them.
+/// Starts the threads of a connection set for `symbols`: one per session of the venue's sockets
+/// (an exchange that caps the markets of a connection gets several), which reconnect with backoff
+/// and report to `wiring`. `false` when the venue cannot carry them.
 fn open_sockets(
     stream: &dyn CandleStream,
     listing: Listing,
     symbols: &[VenueSymbol],
     base: Timeframe,
-    sink: &Arc<hub::Sink>,
+    wiring: &Arc<hub::Wiring>,
 ) -> bool {
-    let Some(CandleSockets { sessions, parse }) = stream.open(listing, symbols, base) else {
+    let Some(CandleSockets {
+        sessions,
+        markets,
+        parse,
+    }) = stream.open(listing, symbols, base)
+    else {
         return false;
     };
-    for session in sessions {
-        let sink = Arc::clone(sink);
+    wiring.expect(sessions.len());
+    for (index, session) in sessions.into_iter().enumerate() {
+        let sink = Arc::new(
+            wiring.session(
+                markets
+                    .as_ref()
+                    .and_then(|m| m.get(index))
+                    .map(Vec::as_slice),
+            ),
+        );
         let parse = Arc::clone(&parse);
         std::thread::spawn(move || {
+            let mut was_up = false;
             ws::run_linked(
                 &session,
-                sink.link.stopped(),
+                sink.stopped(),
                 |connected| {
                     if !connected {
                         sink.disconnected();
+                    } else if !std::mem::replace(&mut was_up, true) {
+                        sink.session_up();
                     }
                 },
                 |frame| {
@@ -163,6 +208,10 @@ mod tests {
     #[derive(Default)]
     struct Counting(std::sync::atomic::AtomicUsize);
 
+    fn counting() -> &'static Counting {
+        Box::leak(Box::default())
+    }
+
     impl CandleStream for Counting {
         fn listings(&self) -> &'static [Listing] {
             &[]
@@ -178,11 +227,11 @@ mod tests {
     /// second feed opens no socket, and the socket outlives the first feed.
     #[test]
     fn two_feeds_of_one_market_open_one_socket_between_them() {
-        let (stream, listing) = (Counting::default(), Listing::from(DataSource::Kraken));
+        let (stream, listing) = (counting(), Listing::from(DataSource::Kraken));
         let symbols = vec![VenueSymbol::new(listing.source, "XBTUSD")];
         let open = |notify| {
             LiveFeed::connect(
-                &stream,
+                stream,
                 listing,
                 symbols.clone(),
                 Timeframe::MINUTE_1,

@@ -165,9 +165,13 @@ impl AlertMarket {
             let Some(feed) = &socket.feed else {
                 continue;
             };
-            if feed.took_gap() {
+            let gaps = feed.take_gaps();
+            if !gaps.is_empty() {
                 for (key, series) in &mut self.series {
-                    if series.from_chart.is_none() && key.stream() == Some((listing, base)) {
+                    if series.from_chart.is_none()
+                        && key.stream() == Some((listing, base))
+                        && gaps.contains(&listing.source.id_key(key.market.as_str()))
+                    {
                         series.note_gap(key, now_ms);
                     }
                 }

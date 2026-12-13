@@ -1,54 +1,59 @@
-//! One socket per market: the candle feeds of every reader share the connections of a venue.
+//! One set of sockets per venue and candle length: the candle feeds of every reader share it.
 //!
 //! A chart's workspace and the Pine alerts each ask for the candles of some markets at a base
 //! interval (`LiveFeed::connect`), and a 1-minute chart and a 22-minute alert both need the
-//! venue's 1-minute stream. The hub keeps, per `(listing, base interval)`, the connections that
-//! carry the markets anyone asked for, once each, and hands every candle to each subscriber that
-//! wants its market. A reader that asks for markets nobody carries opens a connection for just
-//! those; the connections of the others are never touched, so they see no gap. A connection ends
-//! when no subscriber wants any of its markets.
+//! venue's 1-minute stream. The hub keeps, per `(listing, base interval)`, one connection set that
+//! carries the union of the markets anyone asked for, and hands every candle to each subscriber
+//! that wants its market.
+//!
+//! When the union changes (a market is added, or nobody wants one any more) the set is rebuilt for
+//! the new union, so the venue's own limits are the venue's to apply (`CandleStream::open` splits
+//! markets over connections) and a market nobody wants cannot keep a connection failing (Hyperliquid
+//! closes the whole socket on a name it does not list). The old set keeps serving until the new one
+//! is up, so a rebuild is no gap. A connection that breaks is a gap for the markets it carried and
+//! for no others.
 
 use super::LiveInbox;
 use crate::service::notify::Notify;
 use degenview_market_core::lock::lock;
 use degenview_market_core::{DataSource, Kline, Listing, Timeframe, VenueSymbol};
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
 
 /// What one reader of a feed has asked for and received.
 pub(super) struct Subscription {
     pub(super) inbox: Arc<LiveInbox>,
+    symbols: Vec<VenueSymbol>,
     /// The markets it wants, by [`DataSource::id_key`]: a venue spells one market several ways.
     wanted: HashSet<String>,
-    disconnects: AtomicUsize,
+    /// The markets (by id key) whose connection broke since the last call of `take_gaps`.
+    pub(super) gaps: Mutex<HashSet<String>>,
     notify: Notify,
 }
 
 impl Subscription {
-    pub(super) fn new(source: DataSource, symbols: &[VenueSymbol], notify: Notify) -> Arc<Self> {
+    fn new(source: DataSource, symbols: &[VenueSymbol], notify: Notify) -> Arc<Self> {
         Arc::new(Self {
             inbox: Arc::default(),
+            symbols: symbols.to_vec(),
             wanted: symbols
                 .iter()
                 .map(|symbol| source.id_key(symbol.as_str()))
                 .collect(),
-            disconnects: AtomicUsize::new(0),
+            gaps: Mutex::default(),
             notify,
         })
     }
 
-    /// Whether a connection broke since the last call, on a market this reader wants.
-    pub(super) fn took_gap(&self) -> bool {
-        self.disconnects.swap(0, Ordering::AcqRel) > 0
-    }
-
-    fn wants_any(&self, keys: &HashSet<String>) -> bool {
-        !self.wanted.is_disjoint(keys)
+    /// The markets of this reader whose connection broke since the last call: candles of theirs
+    /// may be missing. Others are not named, however many connections the feed has.
+    pub(super) fn take_gaps(&self) -> HashSet<String> {
+        std::mem::take(&mut lock(&self.gaps))
     }
 }
 
-/// What stops the threads of one connection.
+/// What stops the threads of one connection set.
 pub(super) struct LiveLink {
     stopped: AtomicBool,
 }
@@ -58,10 +63,6 @@ impl LiveLink {
         Arc::new(Self {
             stopped: AtomicBool::new(false),
         })
-    }
-
-    pub(super) fn stop(&self) {
-        self.stopped.store(true, Ordering::Release);
     }
 
     pub(super) fn stopped(&self) -> &AtomicBool {
@@ -75,21 +76,99 @@ impl LiveLink {
 
 type Subscribers = Arc<Mutex<Vec<Arc<Subscription>>>>;
 
-/// Where a connection's threads report: its candles and its breaks go to the group's subscribers.
-pub(super) struct Sink {
+/// One connection set: the sessions the venue opened for a union of markets.
+pub(super) struct Wiring {
     source: DataSource,
     subscribers: Subscribers,
     keys: HashSet<String>,
     pub(super) link: Arc<LiveLink>,
+    /// Sessions that have not been up yet.
+    pending: AtomicUsize,
+    /// Older sets that keep serving until this one is up.
+    retiring: Mutex<Vec<Arc<Wiring>>>,
+}
+
+impl Wiring {
+    fn new(source: DataSource, subscribers: Subscribers, keys: HashSet<String>) -> Arc<Self> {
+        Arc::new(Self {
+            source,
+            subscribers,
+            keys,
+            link: LiveLink::new(),
+            pending: AtomicUsize::new(0),
+            retiring: Mutex::default(),
+        })
+    }
+
+    /// The venue opened `sessions` for this set; the older ones end when all have been up.
+    pub(super) fn expect(&self, sessions: usize) {
+        self.pending.store(sessions, Ordering::Release);
+        if sessions == 0 {
+            self.retire();
+        }
+    }
+
+    /// A session of this set is up (once each).
+    pub(super) fn session_up(&self) {
+        if self.pending.fetch_sub(1, Ordering::AcqRel) == 1 {
+            self.retire();
+        }
+    }
+
+    fn retire(&self) {
+        for old in std::mem::take(&mut *lock(&self.retiring)) {
+            old.stop();
+        }
+    }
+
+    fn is_up(&self) -> bool {
+        self.pending.load(Ordering::Acquire) == 0
+    }
+
+    /// Ends the set and every older one it was waiting to replace.
+    fn stop(&self) {
+        self.link.stopped.store(true, Ordering::Release);
+        self.retire();
+    }
+
+    /// Where one session of the set reports. `markets` are the ones it carries, when the venue
+    /// splits them; otherwise it carries all of the set's.
+    pub(super) fn session(self: &Arc<Self>, markets: Option<&[VenueSymbol]>) -> Sink {
+        let keys = match markets {
+            Some(markets) => markets
+                .iter()
+                .map(|symbol| self.source.id_key(symbol.as_str()))
+                .collect(),
+            None => self.keys.clone(),
+        };
+        Sink {
+            wiring: self.clone(),
+            keys,
+        }
+    }
+}
+
+/// Where a session's threads report: its candles and its breaks go to the subscribers.
+pub(super) struct Sink {
+    wiring: Arc<Wiring>,
+    keys: HashSet<String>,
 }
 
 impl Sink {
+    pub(super) fn stopped(&self) -> &AtomicBool {
+        self.wiring.link.stopped()
+    }
+
+    pub(super) fn session_up(&self) {
+        self.wiring.session_up();
+    }
+
     /// Hands candles to the subscribers that want their markets, waking each once.
     pub(super) fn deliver(&self, updates: Vec<(String, Kline)>) {
-        let subscribers = lock(&self.subscribers).clone();
+        let subscribers = lock(&self.wiring.subscribers).clone();
         let mut woken = vec![false; subscribers.len()];
         for (symbol, kline) in updates {
-            let key = self.source.id_key(&symbol);
+            let key = self.wiring.source.id_key(&symbol);
             for (index, subscriber) in subscribers.iter().enumerate() {
                 if subscriber.wanted.contains(&key) {
                     subscriber.inbox.push(symbol.clone(), kline.clone());
@@ -106,36 +185,86 @@ impl Sink {
 
     /// The socket went down (not because it was stopped): candles of its markets may be missing.
     pub(super) fn disconnected(&self) {
-        if self.link.is_stopped() {
+        if self.wiring.link.is_stopped() {
             return;
         }
-        for subscriber in lock(&self.subscribers).iter() {
-            if subscriber.wants_any(&self.keys) {
-                subscriber.disconnects.fetch_add(1, Ordering::AcqRel);
+        for subscriber in lock(&self.wiring.subscribers).iter() {
+            let broken: Vec<_> = subscriber
+                .wanted
+                .intersection(&self.keys)
+                .cloned()
+                .collect();
+            if !broken.is_empty() {
+                lock(&subscriber.gaps).extend(broken);
                 subscriber.notify.notify();
             }
         }
     }
 }
 
-struct Connection {
-    keys: HashSet<String>,
-    link: Arc<LiveLink>,
-}
+/// What opens the sockets for some markets: it starts the threads of a connection set, reporting
+/// to the wiring, and says whether the venue can carry them.
+pub(super) type Opener = Arc<dyn Fn(&[VenueSymbol], &Arc<Wiring>) -> bool + Send + Sync>;
 
-#[derive(Default)]
 struct Group {
     subscribers: Subscribers,
-    connections: Vec<Connection>,
+    current: Option<Arc<Wiring>>,
+    open: Opener,
 }
 
-/// What opens the sockets for some markets: it starts the threads of one connection, reporting
-/// to `sink`, and says whether the venue can carry them.
-pub(super) type Open<'a> = &'a dyn Fn(&[VenueSymbol], &Arc<Sink>) -> bool;
+impl Group {
+    /// Brings the connection set in line with what the subscribers want now. `false` when the
+    /// venue cannot carry it; the set there was is left as it is.
+    fn reconcile(&mut self, source: DataSource) -> bool {
+        let mut union = BTreeMap::new();
+        for subscriber in lock(&self.subscribers).iter() {
+            for symbol in &subscriber.symbols {
+                union
+                    .entry(source.id_key(symbol.as_str()))
+                    .or_insert_with(|| symbol.clone());
+            }
+        }
+        let keys: HashSet<String> = union.keys().cloned().collect();
+        match &self.current {
+            Some(current) if current.keys == keys => return true,
+            None if keys.is_empty() => return true,
+            _ => {}
+        }
+        if keys.is_empty() {
+            if let Some(current) = self.current.take() {
+                current.stop();
+            }
+            return true;
+        }
+        let symbols: Vec<VenueSymbol> = union.into_values().collect();
+        let wiring = Wiring::new(source, self.subscribers.clone(), keys);
+        // A set that is up keeps serving until the new one is; one that never was has served
+        // nothing, so only what it was waiting to replace carries on.
+        let replaced = self.current.clone();
+        if let Some(old) = &replaced {
+            let mut retiring = lock(&wiring.retiring);
+            if old.is_up() {
+                retiring.push(old.clone());
+            } else {
+                retiring.extend(lock(&old.retiring).iter().cloned());
+            }
+        }
+        if !(self.open)(&symbols, &wiring) {
+            return false;
+        }
+        if let Some(old) = replaced
+            && !old.is_up()
+        {
+            old.link.stopped.store(true, Ordering::Release);
+        }
+        self.current = Some(wiring);
+        true
+    }
+}
 
 #[derive(Default)]
 pub(super) struct Hub {
-    groups: Mutex<std::collections::HashMap<(Listing, Timeframe), Group>>,
+    groups: Mutex<HashMap<(Listing, Timeframe), Group>>,
 }
 
 static HUB: LazyLock<Hub> = LazyLock::new(Hub::default);
@@ -145,59 +274,38 @@ pub(super) fn hub() -> &'static Hub {
 }
 
 impl Hub {
-    /// A reader's interest in `symbols` of `listing` at `base`, with a connection for the markets
-    /// nobody carries yet; `None` when the venue cannot carry them.
+    /// A reader's interest in `symbols` of `listing` at `base`: the connection set is rebuilt when
+    /// it adds a market; `None` when the venue cannot carry them.
     pub(super) fn subscribe(
         &self,
         listing: Listing,
         base: Timeframe,
         symbols: &[VenueSymbol],
         notify: Notify,
-        open: Open<'_>,
+        open: Opener,
     ) -> Option<Arc<Subscription>> {
         let source = listing.source;
         let subscription = Subscription::new(source, symbols, notify);
         let mut groups = lock(&self.groups);
-        let group = groups.entry((listing, base)).or_default();
-        let uncovered: Vec<VenueSymbol> = symbols
-            .iter()
-            .filter(|symbol| {
-                let key = source.id_key(symbol.as_str());
-                !group
-                    .connections
-                    .iter()
-                    .any(|connection| connection.keys.contains(&key))
-            })
-            .cloned()
-            .collect();
+        let group = groups.entry((listing, base)).or_insert_with(|| Group {
+            subscribers: Subscribers::default(),
+            current: None,
+            open: open.clone(),
+        });
+        group.open = open;
         // Subscribed first: a candle that arrives as the socket opens is not lost.
         lock(&group.subscribers).push(subscription.clone());
-        if !uncovered.is_empty() {
-            let link = LiveLink::new();
-            let keys: HashSet<String> = uncovered
-                .iter()
-                .map(|symbol| source.id_key(symbol.as_str()))
-                .collect();
-            let sink = Arc::new(Sink {
-                source,
-                subscribers: group.subscribers.clone(),
-                keys: keys.clone(),
-                link: link.clone(),
-            });
-            if open(&uncovered, &sink) {
-                group.connections.push(Connection { keys, link });
-            } else {
-                lock(&group.subscribers).retain(|other| !Arc::ptr_eq(other, &subscription));
-                if group.connections.is_empty() && lock(&group.subscribers).is_empty() {
-                    groups.remove(&(listing, base));
-                }
-                return None;
-            }
+        if group.reconcile(source) {
+            return Some(subscription);
         }
-        Some(subscription)
+        lock(&group.subscribers).retain(|other| !Arc::ptr_eq(other, &subscription));
+        if lock(&group.subscribers).is_empty() {
+            groups.remove(&(listing, base));
+        }
+        None
     }
 
-    /// The reader is gone: the connections nobody wants any more end.
+    /// The reader is gone: what nobody wants any more is dropped from the sockets.
     pub(super) fn unsubscribe(
         &self,
         listing: Listing,
@@ -208,31 +316,19 @@ impl Hub {
         let Some(group) = groups.get_mut(&(listing, base)) else {
             return;
         };
-        let remaining = {
-            let mut subscribers = lock(&group.subscribers);
-            subscribers.retain(|other| !Arc::ptr_eq(other, subscription));
-            subscribers.clone()
-        };
-        group.connections.retain(|connection| {
-            let wanted = remaining
-                .iter()
-                .any(|subscriber| subscriber.wants_any(&connection.keys));
-            if !wanted {
-                connection.link.stop();
-            }
-            wanted
-        });
-        if remaining.is_empty() {
+        lock(&group.subscribers).retain(|other| !Arc::ptr_eq(other, subscription));
+        group.reconcile(listing.source);
+        if lock(&group.subscribers).is_empty() {
             groups.remove(&(listing, base));
         }
     }
 
-    /// The live connections of `listing` at `base`, for tests.
+    /// Whether `listing` at `base` has a connection set, for tests.
     #[cfg(test)]
-    pub(super) fn connections(&self, listing: Listing, base: Timeframe) -> usize {
+    pub(super) fn connected(&self, listing: Listing, base: Timeframe) -> bool {
         lock(&self.groups)
             .get(&(listing, base))
-            .map_or(0, |group| group.connections.len())
+            .is_some_and(|group| group.current.is_some())
     }
 }
 

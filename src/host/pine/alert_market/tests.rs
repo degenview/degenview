@@ -13,6 +13,8 @@ struct Fake {
     failure: Mutex<Option<ErrorKind>>,
     can_page: bool,
     pages: Mutex<Vec<i64>>,
+    /// `connect` opens a feed on a stream with no socket, held in `feeds`.
+    live: bool,
 }
 
 impl Fake {
@@ -56,8 +58,18 @@ impl Backend for Fake {
         symbols: Vec<VenueSymbol>,
         _: Option<Notify>,
     ) -> Option<LiveFeed> {
-        lock(&self.subscriptions).push((listing, base, symbols));
-        None
+        lock(&self.subscriptions).push((listing, base, symbols.clone()));
+        self.live
+            .then(|| {
+                LiveFeed::connect(
+                    crate::service::live::idle_stream(),
+                    listing,
+                    symbols,
+                    base,
+                    Notify::new(|| {}),
+                )
+            })
+            .flatten()
     }
 }
 
@@ -288,6 +300,35 @@ fn a_reconnected_socket_keeps_the_gap_until_rest_repairs_the_candles() {
     let repaired = market.snapshot(&key).unwrap();
     assert!(repaired.error.is_none());
     assert!(!repaired.freshness.gap);
+}
+
+/// A feed with two markets on separate sockets: the break of one is a gap for that market, and
+/// the other's candles keep being evaluated.
+#[test]
+fn a_broken_socket_gaps_only_its_own_market() {
+    let (bitcoin, ether) = (
+        bitcoin(),
+        MarketKey::new("BINANCE:ETHUSDT", Timeframe::HOUR_1).unwrap(),
+    );
+    let backend = Arc::new(Fake {
+        live: true,
+        ..Fake::default()
+    });
+    let mut market = AlertMarket::with_backend(backend.clone());
+    let now = Instant::now();
+    let keys = || [bitcoin.clone(), ether.clone()];
+    market.sync(keys(), now, None);
+    backend.complete();
+    market.sync(keys(), now, None);
+    let feed = market
+        .streams
+        .values()
+        .find_map(|socket| socket.feed.as_ref())
+        .expect("both markets are streamed");
+    feed.break_connection_for_test(&["ETHUSDT"]);
+    market.sync(keys(), now, None);
+    assert!(!market.snapshot(&bitcoin).unwrap().freshness.gap);
+    assert!(market.snapshot(&ether).unwrap().freshness.gap);
 }
 
 /// A request begun before the stream broke can still be answered afterwards with candles that

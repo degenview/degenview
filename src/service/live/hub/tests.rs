@@ -1,6 +1,5 @@
 use super::*;
 use crate::service::notify::counting::counter;
-use degenview_market_core::lock::lock;
 
 const SOURCE: DataSource = DataSource::Binance;
 
@@ -24,49 +23,96 @@ fn kline(open_time: i64, close: f64) -> Kline {
     }
 }
 
-/// The venue stand-in: what each connection was opened for, and the sink it reports to.
-#[derive(Default)]
+/// One connection set the stand-in venue opened.
+struct Opened {
+    markets: Vec<String>,
+    wiring: Arc<Wiring>,
+    sinks: Vec<Sink>,
+}
+
+impl Opened {
+    fn stopped(&self) -> bool {
+        self.wiring.link.is_stopped()
+    }
+
+    /// Every session of the set connects.
+    fn up(&self) {
+        for sink in &self.sinks {
+            sink.session_up();
+        }
+    }
+
+    fn deliver(&self, name: &str) {
+        self.sinks[0].deliver(vec![(name.into(), kline(0, 1.0))]);
+    }
+}
+
+/// The venue stand-in: it records what it was asked to open, `per_session` markets to a session.
 struct Venue {
-    opened: Mutex<Vec<(Vec<String>, Arc<Sink>)>>,
+    opened: Mutex<Vec<Arc<Opened>>>,
     refuses: AtomicBool,
+    per_session: usize,
 }
 
 impl Venue {
+    fn new(per_session: usize) -> Arc<Self> {
+        Arc::new(Self {
+            opened: Mutex::default(),
+            refuses: AtomicBool::new(false),
+            per_session,
+        })
+    }
+
+    fn opener(self: &Arc<Self>) -> Opener {
+        let venue = self.clone();
+        Arc::new(move |symbols, wiring| {
+            if venue.refuses.load(Ordering::Acquire) {
+                return false;
+            }
+            let chunks: Vec<&[VenueSymbol]> = symbols.chunks(venue.per_session).collect();
+            wiring.expect(chunks.len());
+            lock(&venue.opened).push(Arc::new(Opened {
+                markets: symbols.iter().map(|s| s.as_str().to_owned()).collect(),
+                wiring: wiring.clone(),
+                sinks: chunks
+                    .iter()
+                    .map(|chunk| wiring.session(Some(chunk)))
+                    .collect(),
+            }));
+            true
+        })
+    }
+
     fn subscribe(
-        &self,
+        self: &Arc<Self>,
         hub: &Hub,
-        symbols: &[&str],
+        names: &[&str],
     ) -> Option<(Arc<Subscription>, Arc<AtomicUsize>)> {
-        let symbols: Vec<_> = symbols.iter().map(|name| symbol(name)).collect();
+        let symbols: Vec<_> = names.iter().map(|name| symbol(name)).collect();
         let (notify, wakes) = counter();
         hub.subscribe(
             listing(),
             Timeframe::MINUTE_1,
             &symbols,
             notify,
-            &|uncovered, sink| {
-                if self.refuses.load(Ordering::Acquire) {
-                    return false;
-                }
-                lock(&self.opened).push((
-                    uncovered.iter().map(|s| s.as_str().to_owned()).collect(),
-                    sink.clone(),
-                ));
-                true
-            },
+            self.opener(),
         )
         .map(|subscription| (subscription, wakes))
     }
 
-    fn connection(&self, index: usize) -> Arc<Sink> {
-        lock(&self.opened)[index].1.clone()
+    fn set(&self, index: usize) -> Arc<Opened> {
+        lock(&self.opened)[index].clone()
     }
 
-    fn opened_for(&self) -> Vec<Vec<String>> {
+    fn sets(&self) -> usize {
+        lock(&self.opened).len()
+    }
+
+    fn running(&self) -> usize {
         lock(&self.opened)
             .iter()
-            .map(|(symbols, _)| symbols.clone())
-            .collect()
+            .filter(|set| !set.stopped())
+            .count()
     }
 }
 
@@ -74,138 +120,190 @@ fn unsubscribe(hub: &Hub, subscription: &Arc<Subscription>) {
     hub.unsubscribe(listing(), Timeframe::MINUTE_1, subscription);
 }
 
+fn heard(reader: &Arc<Subscription>) -> Vec<String> {
+    reader
+        .inbox
+        .drain()
+        .into_iter()
+        .map(|(symbol, _)| symbol)
+        .collect()
+}
+
+fn gaps(reader: &Arc<Subscription>) -> Vec<String> {
+    let mut gaps: Vec<_> = reader.take_gaps().into_iter().collect();
+    gaps.sort();
+    gaps
+}
+
 /// A 1-minute chart and a 22-minute alert both read the venue's 1-minute stream of one market:
-/// one connection, and each gets every candle.
+/// one connection set, and each gets every candle.
 #[test]
 fn readers_of_one_market_share_one_connection() {
-    let (hub, venue) = (Hub::default(), Venue::default());
+    let (hub, venue) = (Hub::default(), Venue::new(10));
     let (chart, chart_wakes) = venue.subscribe(&hub, &["BTCUSDT"]).unwrap();
     let (alert, alert_wakes) = venue.subscribe(&hub, &["BTCUSDT"]).unwrap();
-    assert_eq!(
-        venue.opened_for(),
-        [["BTCUSDT"]],
-        "the second asks for nothing new"
-    );
-    assert_eq!(hub.connections(listing(), Timeframe::MINUTE_1), 1);
+    assert_eq!(venue.sets(), 1, "the second asks for nothing new");
 
-    venue
-        .connection(0)
-        .deliver(vec![("BTCUSDT".into(), kline(0, 1.0))]);
+    venue.set(0).deliver("BTCUSDT");
     for (reader, wakes) in [(&chart, &chart_wakes), (&alert, &alert_wakes)] {
-        let heard = reader.inbox.drain();
-        assert_eq!(heard.len(), 1);
-        assert_eq!(heard[0].1.close, 1.0);
+        assert_eq!(heard(reader), ["BTCUSDT"]);
         assert_eq!(wakes.load(Ordering::SeqCst), 1);
     }
 }
 
-/// A reader that wants a market nobody carries opens a connection for that market alone; the
-/// others' connection is not touched, so they see no gap, and candles go only to who wants them.
+/// A candle goes only to who wants its market, and a venue's spelling of it does not matter.
 #[test]
-fn a_new_market_opens_only_its_own_connection() {
-    let (hub, venue) = (Hub::default(), Venue::default());
+fn candles_reach_only_the_readers_of_their_market() {
+    let (hub, venue) = (Hub::default(), Venue::new(10));
     let (first, _) = venue.subscribe(&hub, &["BTCUSDT"]).unwrap();
     let (second, _) = venue.subscribe(&hub, &["BTCUSDT", "ETHUSDT"]).unwrap();
-    assert_eq!(venue.opened_for(), [vec!["BTCUSDT"], vec!["ETHUSDT"]]);
-    assert!(!first.took_gap(), "its connection was not restarted");
-
-    venue
-        .connection(0)
-        .deliver(vec![("BTCUSDT".into(), kline(0, 1.0))]);
-    venue
-        .connection(1)
-        .deliver(vec![("ETHUSDT".into(), kline(0, 2.0))]);
-    let heard = |reader: &Arc<Subscription>| {
-        reader
-            .inbox
-            .drain()
-            .into_iter()
-            .map(|(symbol, _)| symbol)
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(heard(&first), ["BTCUSDT"]);
-    assert_eq!(heard(&second), ["BTCUSDT", "ETHUSDT"]);
+    venue.set(1).deliver("btcusdt");
+    venue.set(1).deliver("ETHUSDT");
+    assert_eq!(heard(&first), ["btcusdt"]);
+    assert_eq!(
+        heard(&second),
+        ["ETHUSDT", "btcusdt"],
+        "oldest first, then by name"
+    );
 }
 
-/// A venue spells a market its own ways: a candle named in another case still reaches who asked.
+/// Markets are added one at a time, as charts open and alerts load: the venue is asked for the
+/// union each time, so it can batch them as its limits allow, and never has more than the set
+/// that serves and the one that replaces it.
 #[test]
-fn a_candle_is_matched_to_the_market_however_the_venue_spells_it() {
-    let (hub, venue) = (Hub::default(), Venue::default());
-    let (reader, _) = venue.subscribe(&hub, &["BTCUSDT"]).unwrap();
-    venue
-        .connection(0)
-        .deliver(vec![("btcusdt".into(), kline(0, 1.0))]);
-    assert_eq!(reader.inbox.drain().len(), 1);
+fn markets_added_one_by_one_are_one_set_not_one_socket_each() {
+    let (hub, venue) = (Hub::default(), Venue::new(1_000));
+    let names: Vec<String> = (0..11).map(|n| format!("COIN{n:02}USDT")).collect();
+    let mut readers = Vec::new();
+    for count in 1..=names.len() {
+        let wanted: Vec<&str> = names[..count].iter().map(String::as_str).collect();
+        readers.push(venue.subscribe(&hub, &wanted).unwrap());
+        venue.set(venue.sets() - 1).up();
+        assert_eq!(venue.running(), 1, "the one before ended once this was up");
+    }
+    assert_eq!(lock(&venue.opened).last().unwrap().markets.len(), 11);
+    assert_eq!(venue.set(10).sinks.len(), 1, "all 11 in one session");
 }
 
-/// A break in a connection is a gap for the readers of its markets, once, and for no one else.
+/// Sets that never came up are replaced, not stacked: a venue that limits connections is not
+/// asked for one per market while it is slow to answer.
 #[test]
-fn a_disconnect_is_a_gap_for_the_readers_of_its_markets_only() {
-    let (hub, venue) = (Hub::default(), Venue::default());
+fn a_set_that_never_came_up_is_replaced_not_kept() {
+    let (hub, venue) = (Hub::default(), Venue::new(1_000));
+    let mut readers = Vec::new();
+    for count in 1..=11 {
+        let names: Vec<String> = (0..count).map(|n| format!("COIN{n:02}USDT")).collect();
+        let wanted: Vec<&str> = names.iter().map(String::as_str).collect();
+        readers.push(venue.subscribe(&hub, &wanted).unwrap());
+    }
+    assert_eq!(venue.sets(), 11);
+    assert_eq!(venue.running(), 1);
+}
+
+/// The set that serves keeps delivering until the one replacing it is up, so a rebuild loses no
+/// candle and is no gap.
+#[test]
+fn a_rebuild_is_gapless() {
+    let (hub, venue) = (Hub::default(), Venue::new(10));
     let (bitcoin, _) = venue.subscribe(&hub, &["BTCUSDT"]).unwrap();
+    venue.set(0).up();
+    let (_ether, _) = venue.subscribe(&hub, &["ETHUSDT"]).unwrap();
+    assert!(!venue.set(0).stopped(), "still serving");
+    venue.set(0).deliver("BTCUSDT");
+    assert_eq!(heard(&bitcoin), ["BTCUSDT"]);
+    venue.set(1).up();
+    assert!(venue.set(0).stopped());
+    venue.set(0).sinks[0].disconnected();
+    assert_eq!(
+        gaps(&bitcoin),
+        Vec::<String>::new(),
+        "ending it on purpose is no gap"
+    );
+}
+
+/// A market nobody wants is taken off the sockets, so one the venue refuses cannot keep the
+/// others' connection from opening (Hyperliquid closes a socket asked for a name it lacks).
+#[test]
+fn a_market_nobody_wants_is_dropped_from_the_sockets() {
+    let (hub, venue) = (Hub::default(), Venue::new(10));
+    let (_good, _) = venue.subscribe(&hub, &["BTCUSDT"]).unwrap();
+    let (delisted, _) = venue.subscribe(&hub, &["BTCUSDT", "GONEUSDT"]).unwrap();
+    assert_eq!(venue.set(1).markets, ["BTCUSDT", "GONEUSDT"]);
+    venue.set(1).up();
+    unsubscribe(&hub, &delisted);
+    assert_eq!(venue.sets(), 3);
+    assert_eq!(venue.set(2).markets, ["BTCUSDT"], "rebuilt without it");
+    venue.set(2).up();
+    assert_eq!(venue.running(), 1);
+}
+
+/// A reader replaced by one of another set of markets (ask first, then drop) rebuilds once, at
+/// the end.
+#[test]
+fn asking_for_the_new_set_before_dropping_the_old_rebuilds_once() {
+    let (hub, venue) = (Hub::default(), Venue::new(10));
+    let (old, _) = venue.subscribe(&hub, &["BTCUSDT", "ETHUSDT"]).unwrap();
+    venue.set(0).up();
+    let (_new, _) = venue.subscribe(&hub, &["BTCUSDT", "ETHUSDT"]).unwrap();
+    assert_eq!(venue.sets(), 1, "same markets: nothing to open");
+    unsubscribe(&hub, &old);
+    assert_eq!(venue.sets(), 1);
+}
+
+/// A connection that breaks is a gap for the markets it carried, and for no others.
+#[test]
+fn a_disconnect_is_a_gap_for_the_markets_of_its_connection_only() {
+    let (hub, venue) = (Hub::default(), Venue::new(1));
     let (both, _) = venue.subscribe(&hub, &["BTCUSDT", "ETHUSDT"]).unwrap();
-    let (ether, _) = venue.subscribe(&hub, &["ETHUSDT"]).unwrap();
-    venue.connection(1).disconnected();
-    assert!(!bitcoin.took_gap());
-    assert!(both.took_gap());
-    assert!(ether.took_gap());
-    assert!(!both.took_gap(), "told once");
-    venue.connection(0).disconnected();
-    assert!(bitcoin.took_gap());
-    assert!(both.took_gap());
-    assert!(!ether.took_gap());
+    let (bitcoin, _) = venue.subscribe(&hub, &["BTCUSDT"]).unwrap();
+    let set = venue.set(0);
+    assert_eq!(set.markets, ["BTCUSDT", "ETHUSDT"]);
+    set.sinks[1].disconnected();
+    assert_eq!(gaps(&both), ["ethusdt"]);
+    assert_eq!(gaps(&bitcoin), Vec::<String>::new());
+    assert_eq!(gaps(&both), Vec::<String>::new(), "told once");
+    set.sinks[0].disconnected();
+    assert_eq!(gaps(&both), ["btcusdt"]);
+    assert_eq!(gaps(&bitcoin), ["btcusdt"]);
 }
 
-/// A connection ends when the last reader of its markets leaves, not before.
+/// A venue that does not say how it splits the markets: any break is a gap for all of them.
 #[test]
-fn a_connection_ends_with_its_last_reader() {
-    let (hub, venue) = (Hub::default(), Venue::default());
+fn a_session_not_said_to_split_markets_carries_them_all() {
+    let (hub, venue) = (Hub::default(), Venue::new(10));
+    let (reader, _) = venue.subscribe(&hub, &["BTCUSDT", "ETHUSDT"]).unwrap();
+    let set = venue.set(0);
+    let whole = set.wiring.session(None);
+    whole.disconnected();
+    assert_eq!(gaps(&reader), ["btcusdt", "ethusdt"]);
+}
+
+/// The connections end when the last reader leaves, not before.
+#[test]
+fn the_sockets_end_with_the_last_reader() {
+    let (hub, venue) = (Hub::default(), Venue::new(10));
     let (chart, _) = venue.subscribe(&hub, &["BTCUSDT"]).unwrap();
-    let (alert, _) = venue.subscribe(&hub, &["BTCUSDT", "ETHUSDT"]).unwrap();
-    let (bitcoin, ether) = (venue.connection(0), venue.connection(1));
+    let (alert, _) = venue.subscribe(&hub, &["BTCUSDT"]).unwrap();
     unsubscribe(&hub, &chart);
-    assert!(!bitcoin.link.is_stopped(), "the alert still reads it");
+    assert!(!venue.set(0).stopped(), "the alert still reads it");
     unsubscribe(&hub, &alert);
-    assert!(bitcoin.link.is_stopped());
-    assert!(ether.link.is_stopped());
-    assert_eq!(hub.connections(listing(), Timeframe::MINUTE_1), 0);
+    assert!(venue.set(0).stopped());
+    assert!(!hub.connected(listing(), Timeframe::MINUTE_1));
 }
 
-/// A reader that leaves frees the markets only it wanted, and the next one for them reconnects.
+/// A venue that cannot carry the markets gives no feed, leaves nothing behind and does not touch
+/// the sockets that were serving.
 #[test]
-fn a_market_nobody_wants_is_carried_again_when_asked_for_again() {
-    let (hub, venue) = (Hub::default(), Venue::default());
-    let (stays, _) = venue.subscribe(&hub, &["BTCUSDT"]).unwrap();
-    let (leaves, _) = venue.subscribe(&hub, &["ETHUSDT"]).unwrap();
-    unsubscribe(&hub, &leaves);
-    assert!(venue.connection(1).link.is_stopped());
-    assert_eq!(hub.connections(listing(), Timeframe::MINUTE_1), 1);
-    let (_again, _) = venue.subscribe(&hub, &["ETHUSDT"]).unwrap();
-    assert_eq!(venue.opened_for().len(), 3);
-    assert!(!stays.took_gap());
-}
-
-/// A venue that cannot carry the markets gives no feed and leaves nothing behind.
-#[test]
-fn a_refused_connection_leaves_no_reader_behind() {
-    let (hub, venue) = (Hub::default(), Venue::default());
+fn a_refused_set_leaves_no_reader_and_the_old_set_serving() {
+    let (hub, venue) = (Hub::default(), Venue::new(10));
+    let (serving, _) = venue.subscribe(&hub, &["BTCUSDT"]).unwrap();
     venue.refuses.store(true, Ordering::Release);
-    assert!(venue.subscribe(&hub, &["BTCUSDT"]).is_none());
-    assert_eq!(hub.connections(listing(), Timeframe::MINUTE_1), 0);
-    venue.refuses.store(false, Ordering::Release);
-    let (reader, _) = venue.subscribe(&hub, &["BTCUSDT"]).unwrap();
-    venue
-        .connection(0)
-        .deliver(vec![("BTCUSDT".into(), kline(0, 1.0))]);
-    assert_eq!(reader.inbox.drain().len(), 1);
-}
-
-/// A connection stopped on purpose is no gap: its readers are gone or no longer want it.
-#[test]
-fn a_stopped_connection_reports_no_gap() {
-    let (hub, venue) = (Hub::default(), Venue::default());
-    let (reader, _) = venue.subscribe(&hub, &["BTCUSDT"]).unwrap();
-    venue.connection(0).link.stop();
-    venue.connection(0).disconnected();
-    assert!(!reader.took_gap());
+    assert!(venue.subscribe(&hub, &["ETHUSDT"]).is_none());
+    assert!(!venue.set(0).stopped());
+    venue.set(0).deliver("BTCUSDT");
+    assert_eq!(heard(&serving), ["BTCUSDT"]);
+    unsubscribe(&hub, &serving);
+    assert!(!hub.connected(listing(), Timeframe::MINUTE_1));
+    assert!(venue.subscribe(&hub, &["ETHUSDT"]).is_none());
+    assert!(!hub.connected(listing(), Timeframe::MINUTE_1));
 }
