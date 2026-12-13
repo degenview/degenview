@@ -27,7 +27,6 @@ pub enum Refusal {
 /// A compiled script and what it offers.
 #[derive(Clone, Debug)]
 pub struct Loaded {
-    pub id: String,
     pub name: String,
     pub program: Arc<CompiledProgram>,
     pub columns: Columns,
@@ -67,7 +66,6 @@ pub fn load(id: &str) -> Result<Loaded, Refusal> {
         return Err(Refusal::NoOutput);
     }
     Ok(Loaded {
-        id: id.to_owned(),
         name,
         program: Arc::new(program),
         columns,

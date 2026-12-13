@@ -219,7 +219,7 @@ fn the_first_ten_allowed_plots_are_columns() {
     let shown: Vec<usize> = columns.shown(&chosen).iter().map(|c| c.site).collect();
     assert_eq!(shown, [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
     assert_eq!(
-        columns.plot(3).unwrap().ordinal,
+        columns.plots.iter().find(|c| c.site == 3).unwrap().ordinal,
         4,
         "the hidden plot counts"
     );

@@ -9,7 +9,7 @@ pub fn figure(value: f64) -> String {
     let decimals = match value.abs() {
         v if v >= 1000.0 => 2,
         v if v >= 1.0 => 4,
-        v if v == 0.0 => 0,
+        0.0 => 0,
         _ => 6,
     };
     let text = format!("{value:.decimals$}");

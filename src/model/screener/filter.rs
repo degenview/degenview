@@ -111,13 +111,6 @@ impl Filter {
         }
     }
 
-    /// The plot or alert the filter reads.
-    pub fn site(&self) -> usize {
-        match self.kind {
-            FilterKind::Plot { site, .. } | FilterKind::Alert { site, .. } => site,
-        }
-    }
-
     /// Whether the filter asks anything yet: a plot's needs its numbers, an alert's to be on. An
     /// inactive filter keeps every row.
     pub fn is_active(&self) -> bool {

@@ -103,14 +103,6 @@ impl Columns {
         self.plots.is_empty() && self.alerts.is_empty()
     }
 
-    pub fn plot(&self, site: usize) -> Option<&Column> {
-        self.plots.iter().find(|column| column.site == site)
-    }
-
-    pub fn alert(&self, site: usize) -> Option<&AlertColumn> {
-        self.alerts.iter().find(|alert| alert.site == site)
-    }
-
     /// The plots in the table: the first [`MAX_COLUMNS`] the script lets in, as the user changed
     /// them (`chosen`: a plot's site to whether it is shown).
     pub fn shown<'a>(&'a self, chosen: &BTreeMap<usize, bool>) -> Vec<&'a Column> {
