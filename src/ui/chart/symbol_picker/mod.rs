@@ -50,7 +50,7 @@ use lookup::Lookup;
 use names::Names;
 use notice::{Notice, SettingsPage};
 use offer::{Offer, Overlay};
-use options::{ContractRow, Options};
+use options::{Options, StrikeRow};
 use predictions::EventHead;
 use results::Rows;
 use search::{Backend, Listing, Scope, SymbolSearch};
@@ -152,8 +152,8 @@ enum Item {
     Tile(Tile),
     /// A stock or fund on the Options tab: using it opens its option chain.
     Underlying(SearchResult),
-    /// One contract of the open option chain.
-    Contract(Box<ContractRow>),
+    /// One strike of the open option chain, with its call and its put.
+    Strike(Box<StrikeRow>),
 }
 
 impl Item {
@@ -161,7 +161,7 @@ impl Item {
     fn market(&self) -> Option<&SearchResult> {
         match self {
             Self::Market(result) | Self::Choice(result) | Self::Underlying(result) => Some(result),
-            Self::Contract(contract) => Some(&contract.result),
+            Self::Strike(strike) => strike.active().map(|contract| &contract.result),
             Self::Event(head) => Some(&head.lead),
             Self::Tile(tile) => match &tile.pick {
                 TilePick::Gauge(result) => Some(result),
@@ -743,8 +743,8 @@ impl SymbolPicker {
     /// is empty the contracts picked lately and the well-known stocks.
     fn option_rows(&self, listing: &Listing) -> Rows {
         if self.in_chain() {
-            let contracts = self.options.contracts(&self.query);
-            let items = contracts.into_iter().map(Box::new).map(Item::Contract);
+            let strikes = self.options.strikes(&self.query);
+            let items = strikes.into_iter().map(Box::new).map(Item::Strike);
             return Rows::of_items(items.collect(), None);
         }
         let lookup = self.lookup();
@@ -789,7 +789,7 @@ impl SymbolPicker {
             .items
             .iter()
             .filter_map(|item| match item {
-                Item::Contract(contract) => Some(contract.quote.strike),
+                Item::Strike(strike) => Some(strike.strike),
                 _ => None,
             })
             .collect();
@@ -815,13 +815,13 @@ impl SymbolPicker {
         self.search.ask_now();
     }
 
+    /// Moves the chain's cursor to the calls or the puts of the strike it is on.
     fn set_right(&mut self, right: Right) {
         self.options.set_right(right);
-        self.highlight = 0;
     }
 
-    /// Which keys the open chain takes over: with an empty box, Backspace goes back and ← → pick
-    /// calls or puts, none of which the box has a use for.
+    /// Which keys the open chain takes over: with an empty box, Backspace goes back and ← → move
+    /// between the calls and the puts, none of which the box has a use for.
     fn chain_keys(&self) -> ChainKeys {
         match (self.in_chain(), self.query.is_empty()) {
             (false, _) => ChainKeys::None,
@@ -950,7 +950,7 @@ impl SymbolPicker {
             Item::Underlying(result) => {
                 self.open_chain(result.source, &result.full_symbol);
             }
-            Item::Market(_) | Item::Choice(_) | Item::Contract(_) | Item::Tile(_) => return false,
+            Item::Market(_) | Item::Choice(_) | Item::Strike(_) | Item::Tile(_) => return false,
         }
         true
     }
@@ -963,7 +963,9 @@ impl SymbolPicker {
             Item::Market(result) | Item::Choice(result) => {
                 Some(Pick::Market(self.selection(result)))
             }
-            Item::Contract(contract) => Some(Pick::Market(contract.result.clone())),
+            Item::Strike(strike) => strike
+                .active()
+                .map(|contract| Pick::Market(contract.result.clone())),
             Item::Tile(tile) => Some(Self::tile_pick(tile)),
         }
     }
@@ -1001,7 +1003,7 @@ impl SymbolPicker {
                 .events
                 .group(&head.title)
                 .and_then(|group| predictions::toggle_group(ticked, group)),
-            Item::Market(_) | Item::Tile(_) | Item::Underlying(_) | Item::Contract(_) => return,
+            Item::Market(_) | Item::Tile(_) | Item::Underlying(_) | Item::Strike(_) => return,
         };
     }
 
@@ -1293,7 +1295,7 @@ struct Keys {
     close: bool,
     /// Escape or Backspace in an option chain: back to the stocks.
     back: bool,
-    /// ← or → in an option chain: calls or puts.
+    /// ← or → in an option chain: the calls or the puts.
     side: Option<Right>,
 }
 

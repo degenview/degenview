@@ -144,16 +144,31 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     (Alpaca's need its keys), the pull-down narrows to one, and the row chosen says who lists the
     chain. Empty, it lists contracts picked lately and the well-known stocks, Yahoo's unless Alpaca
     is chosen. Return or a click on a stock opens its
-    **chain** and picks nothing (`Item::Underlying`, `Primary::OpenChain`). The chain
-    (`options/rows.rs`) has a bar (back, ticker, price, source, **Calls | Puts**), the columns Strike, Last,
-    Bid, Ask, Volume, Open int. and IV (a narrow list drops Open int., IV, then Volume), strikes in
-    the money on a faint wash, and the highlight starting at the strike nearest the share's price.
-    The pull-down at the right of the tabs is the **expiry date**. The box narrows strikes by number;
-    a letter leaves the chain and searches for another stock. Esc leads back before it closes the
-    picker, and with an empty box so does Backspace, and ← → choose calls or puts. A contract row is
-    used like any market (replace, add, compare, watchlist). The picker opened on a chart of a
-    contract starts in that contract's chain, at its strike. A chain is fetched once per date for as
-    long as the picker is open; its figures do not tick. The tab is the only way to browse; a whole
+    **chain** and picks nothing (`Item::Underlying`, `Primary::OpenChain`). The chain is laid out as
+    TradingView's: one row per strike (`Item::Strike`, `StrikeRow`), the **call at the left of the
+    strike and the put at the right**, each its own contract. The bar (`options/rows.rs`) has the
+    back button, the ticker, its price and who lists the chain; under it **Calls** and **Puts**
+    head their halves and the columns are captioned. A side shows Bid × Ask, Open int. (with a bar
+    as long as its share of the date's largest, green for calls and red for puts), Volume (with
+    volume over open interest under it), then as the list widens Distance (the strike's gap to the
+    share), Last and IV; the put side mirrors the call side with Open int. next to the strike
+    (`Geometry`: a narrow list drops IV, Last, Distance, Volume and then Open int., never the
+    prices; the rest of the room is shared out in proportion). A half in the money sits on a faint
+    wash, the strikes stand in a plate at the middle, and the share's price is a line across the
+    table, with its figure in a plate, over the first strike at or above it (under the last strike
+    for a price above all of them; `PriceLine`). A strike with only one side leaves the other half
+    empty. The highlight is the cursor's half of its row and starts at the strike nearest the
+    share's price. The pull-down at the right of the tabs is the **expiry date**. The box narrows
+    strikes by number; a letter leaves the chain and searches for another stock. Esc leads back
+    before it closes the picker, and with an empty box so does Backspace; ← → move the cursor
+    between the calls and the puts (`Options::set_right`), and the pointer, a click and the context
+    menu act on the half they are over. The half's contract is used like any market (replace, add,
+    watchlist; the plus at the outer edge of its side adds it and a check says it is on the tab;
+    compare is in the menu, ⌥↵ and the preview, there is no button for it in the chain). The picker opened on a chart of a
+    contract starts in that contract's chain, at its strike, on its side. A chain is fetched once per date for as
+    long as the picker is open; its figures do not tick. Delta, theoretical price and breakeven are
+    not shown: no source sends greeks and a model of our own would need a rate and a dividend.
+    The tab is the only way to browse; a whole
     contract symbol (`AAPL261218C00200000`) typed on All also finds it.
 - **Typed `VENUE:SYMBOL`** (`lookup.rs`, in every mode): `BINANCE:BTCUSDT`, `nasdaq: aapl`. The prefix
   is read by `degenview_market_core::market::venue`, the same parser the watchlist import uses (a provider's

@@ -26175,12 +26175,12 @@ msgid "Option"
 msgstr "Опцион"
 
 msgctxt "option chain column"
-msgid "Ask"
-msgstr "Аск"
+msgid "Bid × Ask"
+msgstr "Bid × Аск"
 
 msgctxt "option chain column"
-msgid "Bid"
-msgstr "Bid"
+msgid "Distance"
+msgstr "Расстояние"
 
 msgctxt "option chain column"
 msgid "IV"

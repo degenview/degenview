@@ -1,117 +1,274 @@
-//! The open chain: the bar that names what it is on and switches calls and puts, the captions of
-//! the strikes' columns and one row per contract.
+//! The open chain: the bar that names what it is on, the captions over the two sides, and one row
+//! per strike with its call at the left of the strike and its put at the right. The share's price
+//! is a line between the two strikes it falls between. Each half of a row is a contract of its own:
+//! the pointer, a click and the context menu act on the half they are over.
 
 use super::super::columns::{END, MARK, PAD};
 use super::super::list::{self, RowOutput, RowState};
-use super::ContractRow;
+use super::super::offer::{Offer, Overlay};
+use super::{ContractRow, StrikeRow};
 use crate::format;
 use crate::i18n::{tr, tr_c};
 use crate::ui::icons::{self, Icon};
-use crate::ui::kit::{self, MEDIUM, REGULAR, SEMIBOLD, outline};
+use crate::ui::kit::{self, MEDIUM, REGULAR, SEMIBOLD};
 use crate::ui::theme;
+use degenview_market::venue::options::OptionQuote;
 use degenview_market_core::DataSource;
 use degenview_market_core::market::option::{Right, strike_text};
-use eframe::egui::{self, Id, Rect, Response, Sense, Ui, Vec2, pos2, vec2};
+use eframe::egui::{self, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
 
-pub const ROW_HEIGHT: f32 = 34.0;
+pub const ROW_HEIGHT: f32 = 44.0;
 pub const BAR_HEIGHT: f32 = 44.0;
-const HEADER_HEIGHT: f32 = 26.0;
-const TEXT: f32 = 14.0;
-/// The narrowest a column of figures gets before the least needed one is dropped.
-const COLUMN_MIN: f32 = 62.0;
+/// The room the price line takes above (or under) the row it is next to.
+const LINE_HEIGHT: f32 = 30.0;
+const TITLE_HEIGHT: f32 = 28.0;
+const CAPTION_HEIGHT: f32 = 24.0;
+/// The column the strikes stand in, between the two sides.
+const STRIKE_WIDTH: f32 = 72.0;
+const STRIKE_PILL: Vec2 = vec2(62.0, 26.0);
+/// From a row's outer edge to the mark (the plus or the check) of its side.
+const EDGE: f32 = 4.0;
+/// From a column's edge to its figures.
+const CELL_PAD: f32 = 8.0;
+const FIGURE: f32 = 13.5;
+const SUB: f32 = 11.5;
+const CAPTION: f32 = 12.0;
+const BAR_THICKNESS: f32 = 3.0;
 
+/// What a side shows of its contracts.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Column {
-    Strike,
+    Volatility,
     Last,
-    Bid,
-    Ask,
+    BidAsk,
+    Distance,
     Volume,
     OpenInterest,
-    Volatility,
 }
 
 impl Column {
+    /// The columns of a side, outermost first. The put side reads them the other way round.
+    const OUTWARD_IN: [Self; 6] = [
+        Self::Volatility,
+        Self::Last,
+        Self::BidAsk,
+        Self::Distance,
+        Self::Volume,
+        Self::OpenInterest,
+    ];
+
+    /// The order a narrowing list keeps them in: the first is the last to go.
+    const BY_NEED: [Self; 6] = [
+        Self::BidAsk,
+        Self::OpenInterest,
+        Self::Volume,
+        Self::Distance,
+        Self::Last,
+        Self::Volatility,
+    ];
+
     fn caption(self) -> &'static str {
         match self {
-            Self::Strike => tr_c!("option chain column", "Strike"),
+            Self::Volatility => tr_c!("option chain column", "IV"),
             Self::Last => tr_c!("option chain column", "Last"),
-            Self::Bid => tr_c!("option chain column", "Bid"),
-            Self::Ask => tr_c!("option chain column", "Ask"),
+            Self::BidAsk => tr_c!("option chain column", "Bid × Ask"),
+            Self::Distance => tr_c!("option chain column", "Distance"),
             Self::Volume => tr_c!("option chain column", "Volume"),
             Self::OpenInterest => tr_c!("option chain column", "Open int."),
-            Self::Volatility => tr_c!("option chain column", "IV"),
+        }
+    }
+
+    /// The room its figures need.
+    fn width(self) -> f32 {
+        match self {
+            Self::Volatility | Self::Last => 56.0,
+            Self::BidAsk => 100.0,
+            Self::Distance => 60.0,
+            Self::Volume => 62.0,
+            Self::OpenInterest => 68.0,
         }
     }
 }
 
-/// The columns a list `width` wide has room for, left to right.
-pub fn columns(width: f32) -> Vec<Column> {
-    let mut columns = vec![
-        Column::Strike,
-        Column::Last,
-        Column::Bid,
-        Column::Ask,
-        Column::Volume,
-        Column::OpenInterest,
-        Column::Volatility,
-    ];
-    let room = width - PAD - END - MARK * 2.0;
-    for dropped in [Column::OpenInterest, Column::Volatility, Column::Volume] {
-        if columns.len() as f32 * COLUMN_MIN <= room {
-            break;
+/// Where everything of a row sits, from the row's left edge, for a list `width` wide.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Geometry {
+    width: f32,
+    /// The call side's columns, outermost first, with their widths.
+    columns: Vec<(Column, f32)>,
+}
+
+impl Geometry {
+    pub fn new(width: f32) -> Self {
+        let room = (width - STRIKE_WIDTH) / 2.0 - MARK - EDGE;
+        let mut kept = Vec::new();
+        let mut used = 0.0;
+        for column in Column::BY_NEED {
+            if used + column.width() <= room {
+                used += column.width();
+                kept.push(column);
+            }
         }
-        columns.retain(|column| *column != dropped);
+        // The least the narrowest picker leaves still holds the prices.
+        if kept.is_empty() {
+            kept.push(Column::BidAsk);
+            used = Column::BidAsk.width();
+        }
+        // What the columns do not need is shared out in proportion to what they do.
+        let share = room.max(used) / used;
+        let columns = Column::OUTWARD_IN
+            .into_iter()
+            .filter(|column| kept.contains(column))
+            .map(|column| (column, column.width() * share))
+            .collect();
+        Self { width, columns }
     }
-    columns
+
+    #[cfg(test)]
+    pub fn columns(&self) -> impl Iterator<Item = Column> + '_ {
+        self.columns.iter().map(|(column, _)| *column)
+    }
+
+    fn side_width(&self) -> f32 {
+        self.columns.iter().map(|(_, width)| width).sum()
+    }
+
+    /// Where the strikes' column starts.
+    fn strike_left(&self) -> f32 {
+        MARK + EDGE + self.side_width()
+    }
+
+    fn strike_center(&self) -> f32 {
+        self.strike_left() + STRIKE_WIDTH / 2.0
+    }
+
+    /// The columns of `side` as `(column, left, right)` offsets from the row's left edge.
+    fn cells(&self, side: Right) -> Vec<(Column, f32, f32)> {
+        let mut cells = Vec::with_capacity(self.columns.len());
+        match side {
+            Right::Call => {
+                let mut x = MARK + EDGE;
+                for (column, width) in &self.columns {
+                    cells.push((*column, x, x + width));
+                    x += width;
+                }
+            }
+            Right::Put => {
+                let mut x = self.strike_left() + STRIKE_WIDTH;
+                for (column, width) in self.columns.iter().rev() {
+                    cells.push((*column, x, x + width));
+                    x += width;
+                }
+            }
+        }
+        cells
+    }
+
+    /// The span a side's contract takes: its columns and the mark beyond them.
+    fn half(&self, side: Right) -> (f32, f32) {
+        match side {
+            Right::Call => (0.0, self.strike_left()),
+            Right::Put => (self.strike_left() + STRIKE_WIDTH, self.width),
+        }
+    }
 }
 
-/// Where each column's figures end, from the row's left edge. The strikes start it.
-fn edges(width: f32, count: usize) -> impl Fn(usize) -> f32 {
-    let step = (width - PAD - END - MARK * 2.0) / count as f32;
-    move |at| PAD + step * (at + 1) as f32
+/// The figures a column gives for one contract.
+#[derive(Clone, Debug, PartialEq)]
+struct Cell {
+    main: String,
+    /// A smaller line under the figure.
+    sub: Option<String>,
+    /// How much of a full bar to draw under the figure, from 0 to 1.
+    bar: Option<f32>,
 }
 
-fn figure(row: &ContractRow, column: Column) -> String {
+const MISSING: &str = "—";
+
+impl Cell {
+    fn of(main: Option<String>) -> Self {
+        Self {
+            main: main.unwrap_or_else(|| MISSING.to_owned()),
+            sub: None,
+            bar: None,
+        }
+    }
+}
+
+fn premium(value: f64) -> String {
+    format!("{value:.2}")
+}
+
+fn count(value: u64) -> String {
+    format::group_thousands(&value.to_string())
+}
+
+/// `4.30 × 4.40`; a side nobody is on reads `—`, and a contract nobody quotes says one.
+fn bid_ask(quote: &OptionQuote) -> Option<String> {
+    if quote.bid.is_none() && quote.ask.is_none() {
+        return None;
+    }
+    let side = |value: Option<f64>| value.map_or_else(|| MISSING.to_owned(), premium);
+    Some(format!("{} × {}", side(quote.bid), side(quote.ask)))
+}
+
+/// How many times the open interest the day's volume is: a contract traded more than held is
+/// busy.
+fn volume_to_open_interest(quote: &OptionQuote) -> Option<String> {
+    let (volume, open) = (quote.volume?, quote.open_interest?);
+    (open > 0).then(|| format!("{:.2}", volume as f64 / open as f64))
+}
+
+/// A bar's length against the date's largest open interest.
+fn open_interest_bar(quote: &OptionQuote, peak: u64) -> Option<f32> {
+    let open = quote.open_interest.filter(|open| *open > 0)?;
+    Some((open as f32 / peak.max(open) as f32).clamp(0.0, 1.0))
+}
+
+/// How far the strike is from the share's price.
+fn distance(strike: f64, price: Option<f64>) -> Option<String> {
+    price.map(|price| premium((strike - price).abs()))
+}
+
+fn cell(column: Column, row: &ContractRow, peak: u64, price: Option<f64>) -> Cell {
     let quote = &row.quote;
-    let premium = |value: Option<f64>| value.map(|value| format!("{value:.2}"));
-    let count = |value: Option<u64>| value.map(|value| format::group_thousands(&value.to_string()));
     match column {
-        Column::Strike => Some(strike_text(quote.strike)),
-        Column::Last => premium(quote.last),
-        Column::Bid => premium(quote.bid),
-        Column::Ask => premium(quote.ask),
-        Column::Volume => count(quote.volume),
-        Column::OpenInterest => count(quote.open_interest),
-        Column::Volatility => quote
-            .implied_volatility
-            .map(|value| format!("{:.1}%", value * 100.0)),
+        Column::Volatility => Cell::of(
+            quote
+                .implied_volatility
+                .map(|value| format!("{:.1}%", value * 100.0)),
+        ),
+        Column::Last => Cell::of(quote.last.map(premium)),
+        Column::BidAsk => Cell::of(bid_ask(quote)),
+        Column::Distance => Cell::of(distance(quote.strike, price)),
+        Column::Volume => Cell {
+            sub: quote.volume.and_then(|_| volume_to_open_interest(quote)),
+            ..Cell::of(quote.volume.map(count))
+        },
+        Column::OpenInterest => Cell {
+            bar: open_interest_bar(quote, peak),
+            ..Cell::of(quote.open_interest.map(count))
+        },
     }
-    .unwrap_or_else(|| "—".to_owned())
-}
-
-/// What the bar was asked for.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Pressed {
-    Back,
-    Side(Right),
 }
 
 /// The bar above the strikes: back to the stocks, what the chain is on, its price and who lists
-/// it, and the calls and puts switch.
+/// it. True when back was pressed.
 pub fn bar(
     ui: &mut Ui,
     width: f32,
     source: DataSource,
     underlying: &str,
     price: Option<f64>,
-    right: Right,
-) -> Option<Pressed> {
+) -> bool {
     let (rect, _) = ui.allocate_exact_size(vec2(width, BAR_HEIGHT), Sense::hover());
-    let mut pressed = None;
     let back = Rect::from_center_size(pos2(rect.left() + 18.0, rect.center().y), Vec2::splat(28.0));
     let response = ui
-        .interact(back, Id::unique("option_chain_back"), Sense::click())
+        .interact(
+            back,
+            ui.scope_id().with("option_chain_back"),
+            Sense::click(),
+        )
         .on_hover_cursor(egui::CursorIcon::PointingHand)
         .on_hover_text(tr!("Back to stocks"));
     let response = crate::ui::accessibility::label(response, tr!("Back to stocks"));
@@ -124,12 +281,31 @@ pub fn bar(
         Icon::ChevronLeft,
         theme::text_secondary(),
     );
-    if response.clicked() {
-        pressed = Some(Pressed::Back);
-    }
+
+    let by = kit::galley(
+        ui,
+        source.option_venue_name(),
+        12.5,
+        REGULAR,
+        theme::text_secondary(),
+        width * 0.4,
+    );
+    let by_left = rect.right() - END - by.size().x;
+    ui.painter().galley(
+        pos2(by_left, rect.center().y - by.size().y / 2.0),
+        by,
+        theme::text_secondary(),
+    );
 
     let mut x = back.right() + 8.0;
-    let name = kit::galley(ui, underlying, 16.0, SEMIBOLD, theme::text_primary(), 140.0);
+    let name = kit::galley(
+        ui,
+        underlying,
+        16.0,
+        SEMIBOLD,
+        theme::text_primary(),
+        (by_left - x - 16.0).max(40.0),
+    );
     let name_width = name.size().x;
     ui.painter().galley(
         pos2(x, rect.center().y - name.size().y / 2.0),
@@ -140,193 +316,435 @@ pub fn bar(
     if let Some(price) = price {
         let galley = kit::digits(
             ui,
-            &format!("{price:.2}"),
-            TEXT,
+            &premium(price),
+            14.0,
             MEDIUM,
             theme::text_secondary(),
-            120.0,
+            (by_left - x - 12.0).max(0.0),
         );
-        let price_width = galley.size().x;
         ui.painter().galley(
             pos2(x, rect.center().y - galley.size().y / 2.0),
             galley,
             theme::text_secondary(),
         );
-        x += price_width + 10.0;
     }
-
-    let sides = [(Right::Call, tr!("Calls")), (Right::Put, tr!("Puts"))];
-    let widths = sides.map(|(_, title)| {
-        kit::galley(ui, title, TEXT, SEMIBOLD, theme::text_primary(), 120.0)
-            .size()
-            .x
-            + 24.0
-    });
-    let all: f32 = widths.iter().sum();
-    let well = Rect::from_min_size(
-        pos2(
-            rect.right() - END - all - 2.0 * outline::INSET,
-            rect.center().y - 15.0,
-        ),
-        vec2(all + 2.0 * outline::INSET, 30.0),
-    );
-    let room = well.left() - x - 8.0;
-    if room > 0.0 {
-        let by = kit::galley(
-            ui,
-            source.option_venue_name(),
-            12.5,
-            REGULAR,
-            theme::text_secondary(),
-            room,
-        );
-        ui.painter().galley(
-            pos2(x, rect.center().y - by.size().y / 2.0),
-            by,
-            theme::text_secondary(),
-        );
-    }
-    outline::paint_track(ui.painter(), well, outline::RADIUS, outline::Wash::Rest);
-    let mut x = well.left() + outline::INSET;
-    for ((side, title), width) in sides.into_iter().zip(widths) {
-        let segment = Rect::from_min_size(pos2(x, well.top()), vec2(width, well.height()));
-        let response = ui
-            .interact(
-                segment,
-                Id::unique(("option_chain_side", side == Right::Put)),
-                Sense::click(),
-            )
-            .on_hover_cursor(egui::CursorIcon::PointingHand);
-        let response = crate::ui::accessibility::label(response, title);
-        let active = side == right;
-        if active {
-            outline::paint_plate(
-                ui.painter(),
-                segment.shrink2(vec2(0.0, outline::INSET)),
-                outline::PLATE_RADIUS,
-                false,
-            );
-        }
-        let color = if active || response.hovered() {
-            theme::text_primary()
-        } else {
-            theme::text_secondary()
-        };
-        let label = kit::galley(
-            ui,
-            title,
-            TEXT,
-            if active { SEMIBOLD } else { MEDIUM },
-            color,
-            width,
-        );
-        ui.painter()
-            .galley(segment.center() - label.size() / 2.0, label, color);
-        if response.clicked() {
-            pressed = Some(Pressed::Side(side));
-        }
-        x += width;
-    }
-    pressed
+    response.clicked()
 }
 
-/// The captions over the strikes' columns. They stay put while the rows scroll.
-pub fn header(ui: &mut Ui, width: f32, columns: &[Column]) {
-    let (rect, _) = ui.allocate_exact_size(vec2(width, HEADER_HEIGHT), Sense::hover());
-    let edge = edges(width, columns.len());
-    for (at, column) in columns.iter().enumerate() {
+/// Draws `text` so that `edge` is its right end (`Right::Call`) or its left end.
+fn figure(
+    ui: &Ui,
+    text: &str,
+    (size, weight, color): (f32, f32, egui::Color32),
+    side: Right,
+    (left, right): (f32, f32),
+    center_y: f32,
+) {
+    let galley = kit::digits(
+        ui,
+        text,
+        size,
+        weight,
+        color,
+        (right - left - 2.0 * CELL_PAD).max(0.0),
+    );
+    let x = match side {
+        Right::Call => right - CELL_PAD - galley.size().x,
+        Right::Put => left + CELL_PAD,
+    };
+    ui.painter()
+        .galley(pos2(x, center_y - galley.size().y / 2.0), galley, color);
+}
+
+/// The titles over the two sides and the captions over their columns. They stay put while the
+/// rows scroll.
+pub fn header(ui: &mut Ui, geometry: &Geometry) {
+    let width = geometry.width;
+    let (rect, _) =
+        ui.allocate_exact_size(vec2(width, TITLE_HEIGHT + CAPTION_HEIGHT), Sense::hover());
+    let titles = rect.top() + TITLE_HEIGHT / 2.0;
+    let captions = rect.top() + TITLE_HEIGHT + CAPTION_HEIGHT / 2.0;
+    for (side, title) in [(Right::Call, tr!("Calls")), (Right::Put, tr!("Puts"))] {
+        let cells = geometry.cells(side);
+        let (Some(first), Some(last)) = (cells.first(), cells.last()) else {
+            continue;
+        };
+        let (left, right) = (first.1.min(last.1), first.2.max(last.2));
         let galley = kit::galley(
             ui,
-            column.caption(),
-            12.5,
-            MEDIUM,
-            theme::text_secondary(),
-            edge(0) - PAD,
+            title,
+            13.0,
+            SEMIBOLD,
+            theme::text_primary(),
+            right - left,
         );
-        let left = if at == 0 {
-            rect.left() + PAD
-        } else {
-            rect.left() + edge(at) - galley.size().x
-        };
         ui.painter().galley(
-            pos2(left, rect.center().y - galley.size().y / 2.0),
+            pos2(
+                rect.left() + (left + right) / 2.0 - galley.size().x / 2.0,
+                titles - galley.size().y / 2.0,
+            ),
             galley,
-            theme::text_secondary(),
+            theme::text_primary(),
         );
+        for (column, left, right) in cells {
+            figure(
+                ui,
+                column.caption(),
+                (CAPTION, MEDIUM, theme::text_secondary()),
+                side,
+                (rect.left() + left, rect.left() + right),
+                captions,
+            );
+        }
     }
+    let strike = kit::galley(
+        ui,
+        tr_c!("option chain column", "Strike"),
+        CAPTION,
+        MEDIUM,
+        theme::text_secondary(),
+        STRIKE_WIDTH,
+    );
+    ui.painter().galley(
+        pos2(
+            rect.left() + geometry.strike_center() - strike.size().x / 2.0,
+            captions - strike.size().y / 2.0,
+        ),
+        strike,
+        theme::text_secondary(),
+    );
     list::paint_separator(ui, rect);
 }
 
-/// One contract. Strikes in the money sit on a faint wash.
+/// What a strike's row is drawn with: how each of its two contracts stands, and the chain it is
+/// in.
+pub struct Sides<'a> {
+    pub call: RowState,
+    pub put: RowState,
+    pub underlying: &'a str,
+    pub price: Option<f64>,
+}
+
+impl Sides<'_> {
+    fn of(&self, side: Right) -> RowState {
+        match side {
+            Right::Call => self.call,
+            Right::Put => self.put,
+        }
+    }
+}
+
+/// One strike. A half in the money sits on a faint wash. Returns the row's response, what it asks
+/// for and the side of it that asked, or that the pointer is on, or that the cursor is on.
 pub fn row(
     ui: &mut Ui,
-    contract: &ContractRow,
-    state: RowState,
+    strike: &StrikeRow,
+    sides: &Sides,
     replacing: Option<&str>,
-    columns: &[Column],
-) -> (Response, RowOutput) {
+    geometry: &Geometry,
+) -> (Response, RowOutput, Right) {
     let width = ui.available_width();
-    let (rect, response) = ui.allocate_exact_size(vec2(width, ROW_HEIGHT), Sense::click());
-    let mut out = RowOutput {
-        hovered: response.hovered(),
-        ..RowOutput::default()
+    let line = strike.price_line;
+    let line_room = if line.is_some() { LINE_HEIGHT } else { 0.0 };
+    let (full, response) =
+        ui.allocate_exact_size(vec2(width, ROW_HEIGHT + line_room), Sense::hover());
+    let above = line.is_some_and(|line| !line.below);
+    let rect = if above {
+        full.with_min_y(full.top() + line_room)
+    } else {
+        full.with_max_y(full.bottom() - line_room)
     };
-    let response = crate::ui::accessibility::label(
-        response,
-        contract.result.company().unwrap_or(&contract.result.symbol),
-    );
-    out.opened_menu = response.secondary_clicked();
-    list::context_menu(ui, &response, replacing, state, &mut out);
-    if !ui.is_rect_visible(rect) {
-        return (response, out);
+    let active = strike.active_side();
+    let visible = ui.is_rect_visible(full);
+    let mut out = RowOutput::default();
+    let mut side = active;
+    for half_side in [Right::Call, Right::Put] {
+        let Some(contract) = strike.contract(half_side) else {
+            continue;
+        };
+        let (left, right) = geometry.half(half_side);
+        let half = Rect::from_min_max(
+            pos2(rect.left() + left, rect.top()),
+            pos2(rect.left() + right, rect.bottom()),
+        );
+        let state = sides.of(half_side);
+        let id = ui
+            .scope_id()
+            .with(("option_chain_half", contract.result.full_symbol.as_str()));
+        let half_response = ui.interact(half, id, Sense::click());
+        let half_response = crate::ui::accessibility::label(
+            half_response,
+            contract.result.company().unwrap_or(&contract.result.symbol),
+        );
+        let mut half_out = RowOutput {
+            hovered: half_response.hovered(),
+            opened_menu: half_response.secondary_clicked(),
+            ..RowOutput::default()
+        };
+        list::context_menu(ui, &half_response, replacing, state, &mut half_out);
+        if visible {
+            let on_cursor = state.highlighted && half_side == active;
+            if contract.quote.in_the_money && !on_cursor {
+                ui.painter()
+                    .rect_filled(half.shrink2(vec2(0.0, 1.0)), 8.0, theme::ink(7));
+            }
+            list::paint_background(ui, half, on_cursor, half_response.hovered());
+            // The plus is the chain's only button: comparing is in the menu, the keys and the
+            // preview.
+            let marked = RowState {
+                highlighted: on_cursor,
+                offer: Offer {
+                    overlay: Overlay::Unavailable,
+                    ..state.offer
+                },
+                ..state
+            };
+            let mark_left = match half_side {
+                Right::Call => rect.left() + EDGE,
+                Right::Put => rect.right() - EDGE - MARK,
+            };
+            let mark = Rect::from_min_size(
+                pos2(mark_left, rect.center().y - MARK / 2.0),
+                Vec2::splat(MARK),
+            );
+            list::marks_at(ui, mark, mark, &contract.result, marked, &mut half_out);
+            for (column, left, right) in geometry.cells(half_side) {
+                paint_cell(
+                    ui,
+                    &cell(column, contract, strike.peak_open_interest, sides.price),
+                    column,
+                    half_side,
+                    (rect.left() + left, rect.left() + right),
+                    rect.center().y,
+                );
+            }
+        }
+        half_out.pick |= half_response.clicked() && !half_out.add && !half_out.overlay;
+        if half_out.pick
+            || half_out.add
+            || half_out.overlay
+            || half_out.opened_menu
+            || half_out.hovered
+        {
+            side = half_side;
+        }
+        out.pick |= half_out.pick;
+        out.add |= half_out.add;
+        out.overlay |= half_out.overlay;
+        out.hovered |= half_out.hovered;
+        out.opened_menu |= half_out.opened_menu;
     }
-    if contract.quote.in_the_money && !state.highlighted {
-        ui.painter()
-            .rect_filled(rect.shrink2(vec2(0.0, 1.0)), 8.0, theme::ink(7));
+    if visible {
+        paint_strike(ui, strike, rect, geometry);
+        if let Some(line) = line {
+            paint_price_line(ui, line.price, sides.underlying, full, rect, geometry);
+        }
     }
-    list::paint_background(ui, rect, state.highlighted, response.hovered());
-    list::marks(ui, rect, &contract.result, state, &mut out);
-    out.pick |= response.clicked() && !out.add && !out.overlay;
+    (response, out, side)
+}
 
-    let edge = edges(width, columns.len());
-    for (at, column) in columns.iter().enumerate() {
-        let (weight, color) = match column {
-            Column::Strike => (SEMIBOLD, theme::text_primary()),
-            Column::Last => (MEDIUM, theme::text_primary()),
-            _ => (REGULAR, theme::text_secondary()),
-        };
-        let galley = kit::digits(
+fn paint_cell(ui: &Ui, cell: &Cell, column: Column, side: Right, span: (f32, f32), center_y: f32) {
+    let missing = cell.main == MISSING;
+    let color = if missing {
+        theme::text_tertiary()
+    } else {
+        theme::text_primary()
+    };
+    let weight = if column == Column::BidAsk {
+        MEDIUM
+    } else {
+        REGULAR
+    };
+    let stacked = cell.sub.is_some() || cell.bar.is_some();
+    let main_y = if stacked { center_y - 7.0 } else { center_y };
+    figure(ui, &cell.main, (FIGURE, weight, color), side, span, main_y);
+    if let Some(sub) = &cell.sub {
+        figure(
             ui,
-            &figure(contract, *column),
-            TEXT,
-            weight,
-            color,
-            edge(0) - PAD,
-        );
-        let left = if at == 0 {
-            rect.left() + PAD
-        } else {
-            rect.left() + edge(at) - galley.size().x
-        };
-        ui.painter().galley(
-            pos2(left, rect.center().y - galley.size().y / 2.0),
-            galley,
-            color,
+            sub,
+            (SUB, REGULAR, theme::text_secondary()),
+            side,
+            span,
+            center_y + 10.0,
         );
     }
-    (response, out)
+    if let Some(fraction) = cell.bar {
+        let room = span.1 - span.0 - 2.0 * CELL_PAD;
+        let track = match side {
+            Right::Call => Rect::from_min_size(
+                pos2(
+                    span.1 - CELL_PAD - room,
+                    center_y + 10.0 - BAR_THICKNESS / 2.0,
+                ),
+                vec2(room, BAR_THICKNESS),
+            ),
+            Right::Put => Rect::from_min_size(
+                pos2(span.0 + CELL_PAD, center_y + 10.0 - BAR_THICKNESS / 2.0),
+                vec2(room, BAR_THICKNESS),
+            ),
+        };
+        let length = (room * fraction).max(2.0);
+        let fill = match side {
+            Right::Call => Rect::from_min_max(pos2(track.right() - length, track.top()), track.max),
+            Right::Put => {
+                Rect::from_min_max(track.min, pos2(track.left() + length, track.bottom()))
+            }
+        };
+        let colour = if side == Right::Call {
+            theme::UP
+        } else {
+            theme::DOWN
+        };
+        ui.painter()
+            .rect_filled(track, BAR_THICKNESS / 2.0, theme::ink(10));
+        ui.painter()
+            .rect_filled(fill, BAR_THICKNESS / 2.0, theme::with_alpha(colour, 0.8));
+    }
+}
+
+/// The strike in its little plate at the middle of the row.
+fn paint_strike(ui: &Ui, strike: &StrikeRow, rect: Rect, geometry: &Geometry) {
+    let center = pos2(rect.left() + geometry.strike_center(), rect.center().y);
+    let plate = Rect::from_center_size(center, STRIKE_PILL);
+    ui.painter()
+        .rect_filled(plate, 7.0, theme::card_fill(false));
+    ui.painter().rect_stroke(
+        plate,
+        7.0,
+        Stroke::new(1.0, theme::card_border(false)),
+        StrokeKind::Inside,
+    );
+    let galley = kit::digits(
+        ui,
+        &strike_text(strike.strike),
+        FIGURE,
+        SEMIBOLD,
+        theme::text_primary(),
+        plate.width() - 6.0,
+    );
+    ui.painter()
+        .galley(center - galley.size() / 2.0, galley, theme::text_primary());
+}
+
+/// The share's price: a hairline across the table with its figure in a plate on the strikes'
+/// column, in the room `full` keeps beside `rect`.
+fn paint_price_line(
+    ui: &Ui,
+    price: f64,
+    underlying: &str,
+    full: Rect,
+    rect: Rect,
+    geometry: &Geometry,
+) {
+    let strip = if full.top() < rect.top() {
+        Rect::from_min_max(full.min, pos2(full.right(), rect.top()))
+    } else {
+        Rect::from_min_max(pos2(full.left(), rect.bottom()), full.max)
+    };
+    let y = strip.center().y;
+    ui.painter().hline(
+        (strip.left() + PAD)..=(strip.right() - END),
+        y,
+        Stroke::new(1.0, theme::ink(48)),
+    );
+    let galley = kit::digits(
+        ui,
+        &format!("{underlying} {}", premium(price)),
+        12.0,
+        SEMIBOLD,
+        theme::chrome(),
+        strip.width() * 0.5,
+    );
+    let plate = Rect::from_center_size(
+        pos2(strip.left() + geometry.strike_center(), y),
+        galley.size() + vec2(18.0, 8.0),
+    );
+    ui.painter()
+        .rect_filled(plate, plate.height() / 2.0, theme::text_primary());
+    ui.painter().galley(
+        plate.center() - galley.size() / 2.0,
+        galley,
+        theme::chrome(),
+    );
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn quote(bid: Option<f64>, ask: Option<f64>) -> OptionQuote {
+        OptionQuote {
+            symbol: "AAPL261218C00200000".into(),
+            strike: 200.0,
+            last: None,
+            bid,
+            ask,
+            volume: Some(1_200),
+            open_interest: Some(4_000),
+            implied_volatility: None,
+            in_the_money: false,
+        }
+    }
+
     #[test]
-    fn a_narrow_list_keeps_the_strike_and_the_prices() {
-        assert_eq!(columns(660.0).len(), 7);
+    fn the_prices_are_the_last_to_go_when_the_list_narrows() {
+        let wide = Geometry::new(620.0);
         assert_eq!(
-            columns(380.0),
-            [Column::Strike, Column::Last, Column::Bid, Column::Ask]
+            wide.columns().collect::<Vec<_>>(),
+            [Column::BidAsk, Column::Volume, Column::OpenInterest]
         );
+        let widest = Geometry::new(760.0);
+        assert!(widest.columns().count() > 3);
+        let narrow = Geometry::new(380.0);
+        assert_eq!(narrow.columns().collect::<Vec<_>>(), [Column::BidAsk]);
+    }
+
+    #[test]
+    fn the_sides_mirror_each_other_around_the_strikes() {
+        let geometry = Geometry::new(620.0);
+        let calls = geometry.cells(Right::Call);
+        let puts = geometry.cells(Right::Put);
+        let strikes = (
+            geometry.strike_left(),
+            geometry.strike_left() + STRIKE_WIDTH,
+        );
+        // The same columns, the open interest next to the strike on both sides.
+        assert_eq!(calls.last().map(|c| c.0), puts.first().map(|c| c.0));
+        let near = |a: Option<f32>, b: f32| a.is_some_and(|a| (a - b).abs() < 0.01);
+        assert!(near(calls.last().map(|c| c.2), strikes.0));
+        assert!(near(puts.first().map(|c| c.1), strikes.1));
+        // Nothing runs past the row.
+        assert!(
+            puts.last()
+                .is_some_and(|c| c.2 <= 620.0 - MARK - EDGE + 0.01)
+        );
+        assert!(calls.first().is_some_and(|c| c.1 >= MARK + EDGE - 0.01));
+    }
+
+    #[test]
+    fn the_figures_say_what_the_venue_did_not() {
+        assert_eq!(
+            bid_ask(&quote(Some(4.3), Some(4.4))).as_deref(),
+            Some("4.30 × 4.40")
+        );
+        assert_eq!(
+            bid_ask(&quote(None, Some(4.4))).as_deref(),
+            Some("— × 4.40")
+        );
+        assert_eq!(bid_ask(&quote(None, None)), None);
+        assert_eq!(
+            volume_to_open_interest(&quote(None, None)).as_deref(),
+            Some("0.30")
+        );
+        let mut idle = quote(None, None);
+        idle.open_interest = Some(0);
+        assert_eq!(volume_to_open_interest(&idle), None);
+        assert_eq!(open_interest_bar(&quote(None, None), 8_000), Some(0.5));
+        // A peak below the contract's own (a chain read in parts) still fits the bar.
+        assert_eq!(open_interest_bar(&quote(None, None), 100), Some(1.0));
+        idle.open_interest = None;
+        assert_eq!(open_interest_bar(&idle, 8_000), None);
+        assert_eq!(distance(200.0, Some(201.5)).as_deref(), Some("1.50"));
+        assert_eq!(distance(200.0, None), None);
     }
 }

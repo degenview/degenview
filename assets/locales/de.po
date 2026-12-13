@@ -24499,12 +24499,12 @@ msgid "Option"
 msgstr "Option"
 
 msgctxt "option chain column"
-msgid "Ask"
-msgstr "Ask"
+msgid "Bid × Ask"
+msgstr "Bid × Ask"
 
 msgctxt "option chain column"
-msgid "Bid"
-msgstr "Bid"
+msgid "Distance"
+msgstr "Abstand"
 
 msgctxt "option chain column"
 msgid "IV"

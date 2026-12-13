@@ -26820,19 +26820,20 @@ msgstr "Świece"
 
 #: src/ui/chart/symbol_picker/options/rows.rs
 msgctxt "option chain column"
-msgid "Ask"
-msgstr "Ask"
+msgid "Bid × Ask"
+msgstr "Bid × Ask"
 
 #: src/ui/chart/symbol_picker/options/rows.rs
 msgctxt "option chain column"
-msgid "Bid"
-msgstr "Bid"
+msgid "Distance"
+msgstr "Odległość"
 
 #: src/ui/chart/symbol_picker/options/rows.rs
 msgctxt "option chain column"
 msgid "IV"
 msgstr "IV"
 
+#: src/ui/chart/symbol_picker/detail/mod.rs
 #: src/ui/chart/symbol_picker/options/rows.rs
 msgctxt "option chain column"
 msgid "Last"

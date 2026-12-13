@@ -24221,12 +24221,12 @@ msgid "Option"
 msgstr "期权"
 
 msgctxt "option chain column"
-msgid "Ask"
-msgstr "卖价"
+msgid "Bid × Ask"
+msgstr "买价 × 卖价"
 
 msgctxt "option chain column"
-msgid "Bid"
-msgstr "买价"
+msgid "Distance"
+msgstr "距离"
 
 msgctxt "option chain column"
 msgid "IV"

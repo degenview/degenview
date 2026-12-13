@@ -24529,12 +24529,12 @@ msgid "Option"
 msgstr "ऑप्शन"
 
 msgctxt "option chain column"
-msgid "Ask"
-msgstr "आस्क"
+msgid "Bid × Ask"
+msgstr "बिड × आस्क"
 
 msgctxt "option chain column"
-msgid "Bid"
-msgstr "बिड"
+msgid "Distance"
+msgstr "दूरी"
 
 msgctxt "option chain column"
 msgid "IV"

@@ -444,7 +444,10 @@ fn item_name(item: &Item) -> String {
         Item::Event(head) => head.title.clone(),
         Item::Tile(tile) => tile.title.clone(),
         Item::Underlying(result) => result.full_symbol.clone(),
-        Item::Contract(contract) => contract.result.full_symbol.clone(),
+        Item::Strike(strike) => strike
+            .active()
+            .map(|contract| contract.result.full_symbol.clone())
+            .unwrap_or_default(),
     }
 }
 
@@ -692,10 +695,21 @@ fn the_stocks_open_at_their_top_after_a_chain_scrolled_down() {
 }
 
 #[test]
-fn the_chain_switches_sides_narrows_by_strike_and_escape_leads_back_before_it_closes() {
+fn the_chain_moves_its_cursor_between_calls_and_puts_narrows_by_strike_and_escape_leads_back_before_it_closes()
+ {
     let mut rig = apple_chain();
+    assert_eq!(
+        rig.picker.highlighted().expect("a call").symbol,
+        "AAPL261218C00200000"
+    );
     rig.key(Key::ArrowRight, Modifiers::NONE);
     rig.settle();
+    // The strike stays; the cursor crosses to its put.
+    assert_eq!(
+        rig.picker.highlighted().expect("a put").symbol,
+        "AAPL261218P00200000"
+    );
+    assert_eq!(rig.names().len(), 7);
     assert!(rig.names().iter().all(|name| name.contains('P')));
     rig.type_text("19");
     assert_eq!(rig.names(), ["AAPL261218P00190000", "AAPL261218P00195000"]);
@@ -705,6 +719,49 @@ fn the_chain_switches_sides_narrows_by_strike_and_escape_leads_back_before_it_cl
     assert_eq!(rig.picker.options.underlying(), None);
     rig.key(Key::Escape, Modifiers::NONE);
     assert!(!rig.picker.is_open());
+}
+
+/// Where the put of `strike` is painted: well to the right of the strike's plate.
+fn put_of(rig: &mut Rig, strike: &str) -> egui::Pos2 {
+    rig.at_text(strike) + egui::vec2(190.0, 0.0)
+}
+
+#[test]
+fn the_pointer_moves_the_cursor_to_the_half_it_is_over_and_a_click_picks_that_contract() {
+    let mut rig = apple_chain();
+    let put = put_of(&mut rig, "205");
+    rig.frame(vec![egui::Event::PointerMoved(put)]);
+    rig.frame(vec![egui::Event::PointerMoved(put + egui::vec2(1.0, 0.0))]);
+    // The highlighted row is read at the start of the next frame.
+    rig.frame(Vec::new());
+    assert_eq!(
+        rig.picker.highlighted().expect("a put").symbol,
+        "AAPL261218P00205000"
+    );
+    let Some(Output::Replace(picked)) = rig.frame(click_at(put)) else {
+        panic!("a click on a put replaces the chart's market");
+    };
+    assert_eq!(picked.full_symbol, "AAPL261218P00205000");
+}
+
+#[test]
+fn the_share_s_price_is_a_line_between_its_strikes_and_each_side_shows_its_open_interest() {
+    let mut rig = apple_chain();
+    // 201.50: the line is over 205, whose row is under it.
+    let line = rig.at_text("AAPL 201.50");
+    let strike_200 = rig.at_text("200");
+    let strike_205 = rig.at_text("205");
+    assert!(strike_200.y < line.y && line.y < strike_205.y);
+    for caption in [
+        "Calls",
+        "Puts",
+        "Strike",
+        "Bid × Ask",
+        "Open int.",
+        "Volume",
+    ] {
+        rig.at_text(caption);
+    }
 }
 
 #[test]

@@ -1,6 +1,7 @@
 //! The Options tab: a US stock or ETF is chosen first, then one of its contracts. The stock's row
-//! says which source lists the chain. The pull-down beside the tabs then names the expiry date, a
-//! switch above the strikes calls or puts, and the box narrows the strikes.
+//! says which source lists the chain. The pull-down beside the tabs then names the expiry date, the
+//! chain lists one strike a row with its call at the left and its put at the right, and the box
+//! narrows the strikes. The cursor is on one side at a time (← →); a click or the pointer moves it.
 
 pub mod rows;
 
@@ -12,7 +13,7 @@ use degenview_market_core::DataSource;
 use degenview_market_core::market::option::{self, Right};
 use degenview_market_core::market::well_known;
 use eframe::egui;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 /// The source asked where none was chosen: it needs no keys.
 pub const DEFAULT_SOURCE: DataSource = DataSource::Yahoo;
@@ -49,6 +50,51 @@ pub struct ContractRow {
     pub expiry: i64,
 }
 
+/// Where the share's price falls among the strikes: on the line drawn above or below a row.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PriceLine {
+    pub price: f64,
+    /// Under the row, for a price above every strike; else the line is over the row.
+    pub below: bool,
+}
+
+/// One strike of the open chain: the call and the put that have it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StrikeRow {
+    pub strike: f64,
+    pub call: Option<ContractRow>,
+    pub put: Option<ContractRow>,
+    /// The side the cursor is on.
+    pub side: Right,
+    pub price_line: Option<PriceLine>,
+    /// The most open interest of any contract of the date: what a full bar stands for.
+    pub peak_open_interest: u64,
+}
+
+impl StrikeRow {
+    pub fn contract(&self, side: Right) -> Option<&ContractRow> {
+        match side {
+            Right::Call => self.call.as_ref(),
+            Right::Put => self.put.as_ref(),
+        }
+    }
+
+    /// The side the cursor is really on here: its own, or the other when this strike has no
+    /// contract on it.
+    pub fn active_side(&self) -> Right {
+        match (self.contract(self.side), self.side) {
+            (Some(_), side) => side,
+            (None, Right::Call) => Right::Put,
+            (None, Right::Put) => Right::Call,
+        }
+    }
+
+    /// The contract the cursor is on.
+    pub fn active(&self) -> Option<&ContractRow> {
+        self.contract(self.active_side())
+    }
+}
+
 /// Which chain the picker is looking at, and the answers it has had.
 pub struct Options {
     fetch: Fetch,
@@ -72,6 +118,7 @@ impl Options {
         self.open.as_ref().map(|open| open.underlying.as_str())
     }
 
+    /// The side of the strikes the cursor is on.
     pub fn right(&self) -> Right {
         self.open.as_ref().map_or(Right::Call, |open| open.right)
     }
@@ -113,12 +160,10 @@ impl Options {
         self.open = None;
     }
 
+    /// Moves the cursor to the call or the put of the strike it is on.
     pub fn set_right(&mut self, right: Right) {
-        if let Some(open) = &mut self.open
-            && open.right != right
-        {
+        if let Some(open) = &mut self.open {
             open.right = right;
-            open.aim = Some(Aim::Money);
         }
     }
 
@@ -196,27 +241,70 @@ impl Options {
         self.chain()?.underlying_price
     }
 
-    /// The contracts of the open side whose strike begins as `filter` does, lowest first.
-    pub fn contracts(&self, filter: &str) -> Vec<ContractRow> {
+    /// The strikes of the open date that begin as `filter` does, lowest first, each with its call
+    /// and its put.
+    pub fn strikes(&self, filter: &str) -> Vec<StrikeRow> {
         let (Some(source), Some(chain), Some(expiry)) =
             (self.source(), self.chain(), self.expiry())
         else {
             return Vec::new();
         };
-        let quotes = match self.right() {
-            Right::Call => &chain.calls,
-            Right::Put => &chain.puts,
-        };
         let filter = filter.trim();
-        quotes
+        let row = |quote: &OptionQuote| ContractRow {
+            result: result(source, &quote.symbol),
+            quote: quote.clone(),
+            expiry,
+        };
+        // A strike is a multiple of a thousandth, which keys it without comparing floats.
+        let key = |quote: &OptionQuote| (quote.strike * 1000.0).round() as i64;
+        let mut by_strike: BTreeMap<i64, (f64, Option<ContractRow>, Option<ContractRow>)> =
+            BTreeMap::new();
+        for quote in &chain.calls {
+            by_strike
+                .entry(key(quote))
+                .or_insert((quote.strike, None, None))
+                .1 = Some(row(quote));
+        }
+        for quote in &chain.puts {
+            by_strike
+                .entry(key(quote))
+                .or_insert((quote.strike, None, None))
+                .2 = Some(row(quote));
+        }
+        let peak = chain
+            .calls
             .iter()
-            .filter(|quote| option::strike_text(quote.strike).starts_with(filter))
-            .map(|quote| ContractRow {
-                result: result(source, &quote.symbol),
-                quote: quote.clone(),
-                expiry,
+            .chain(&chain.puts)
+            .filter_map(|quote| quote.open_interest)
+            .max()
+            .unwrap_or(0);
+        let side = self.right();
+        let mut rows: Vec<StrikeRow> = by_strike
+            .into_values()
+            .filter(|(strike, ..)| option::strike_text(*strike).starts_with(filter))
+            .map(|(strike, call, put)| StrikeRow {
+                strike,
+                call,
+                put,
+                side,
+                price_line: None,
+                peak_open_interest: peak,
             })
-            .collect()
+            .collect();
+        if let Some(price) = chain.underlying_price {
+            let at = rows.iter().position(|row| row.strike >= price);
+            match (at, rows.last_mut()) {
+                (Some(at), _) => {
+                    rows[at].price_line = Some(PriceLine {
+                        price,
+                        below: false,
+                    });
+                }
+                (None, Some(last)) => last.price_line = Some(PriceLine { price, below: true }),
+                (None, None) => {}
+            }
+        }
+        rows
     }
 
     /// Which of the listed `strikes` the highlight should move to, once, when they first show.
@@ -308,25 +396,85 @@ mod tests {
     #[test]
     fn the_highlight_goes_to_the_money_once() {
         let mut options = answered(&CALLS, 202.0);
-        let rows = options.contracts("");
+        let rows = options.strikes("");
         assert_eq!(rows.len(), 3);
-        let strikes: Vec<f64> = rows.iter().map(|row| row.quote.strike).collect();
+        let strikes: Vec<f64> = rows.iter().map(|row| row.strike).collect();
         assert_eq!(options.take_aim(&strikes), Some(1));
         assert_eq!(options.take_aim(&strikes), None);
     }
 
     #[test]
-    fn the_box_narrows_the_strikes_and_a_side_with_none_is_empty() {
+    fn the_box_narrows_the_strikes_and_a_strike_with_one_side_falls_back_to_it() {
         let mut options = answered(&CALLS, 200.0);
-        let narrowed = options.contracts("21");
+        let narrowed = options.strikes("21");
         assert_eq!(narrowed.len(), 1);
         assert_eq!(
-            narrowed[0].result.company(),
+            narrowed[0].active().and_then(|row| row.result.company()),
             Some("AAPL Dec 18 2026 210 Call")
         );
+        // The chain has no puts: the cursor on the puts finds the call there is.
         options.set_right(Right::Put);
-        assert!(options.contracts("").is_empty());
+        let rows = options.strikes("");
+        assert_eq!(rows.len(), 3);
+        assert!(rows[0].put.is_none());
+        assert_eq!(rows[0].active_side(), Right::Call);
         assert_eq!(options.expiries().len(), 2);
+    }
+
+    #[test]
+    fn a_strike_holds_its_call_and_its_put() {
+        let mut options = answered(&CALLS, 200.0);
+        let Some(Ok(chain)) = options.answers.get_mut(&(YAHOO, "AAPL".into(), None)) else {
+            panic!("answered");
+        };
+        chain.puts = ["AAPL261218P00200000", "AAPL261218P00220000"]
+            .iter()
+            .map(|symbol| quote(symbol))
+            .collect();
+        let rows = options.strikes("");
+        let strikes: Vec<f64> = rows.iter().map(|row| row.strike).collect();
+        assert_eq!(strikes, [190.0, 200.0, 210.0, 220.0]);
+        assert!(rows[1].call.is_some() && rows[1].put.is_some());
+        assert!(rows[0].put.is_none());
+        assert!(rows[3].call.is_none());
+        // The side is the cursor's, where the strike has it.
+        assert_eq!(rows[1].active_side(), Right::Call);
+        options.set_right(Right::Put);
+        let rows = options.strikes("");
+        assert_eq!(rows[1].active_side(), Right::Put);
+        assert_eq!(rows[0].active_side(), Right::Call);
+        assert_eq!(
+            rows[3].active().map(|row| row.result.full_symbol.as_str()),
+            Some("AAPL261218P00220000")
+        );
+    }
+
+    #[test]
+    fn the_price_line_sits_above_the_first_strike_at_or_over_it() {
+        let line = |price: f64| -> Vec<Option<PriceLine>> {
+            answered(&CALLS, price)
+                .strikes("")
+                .iter()
+                .map(|row| row.price_line)
+                .collect()
+        };
+        let at = |price, below| Some(PriceLine { price, below });
+        assert_eq!(line(202.0), [None, None, at(202.0, false)]);
+        assert_eq!(line(200.0), [None, at(200.0, false), None]);
+        assert_eq!(line(150.0), [at(150.0, false), None, None]);
+        assert_eq!(line(300.0), [None, None, at(300.0, true)]);
+    }
+
+    #[test]
+    fn a_full_open_interest_bar_is_the_largest_of_the_date() {
+        let mut options = answered(&CALLS, 200.0);
+        let Some(Ok(chain)) = options.answers.get_mut(&(YAHOO, "AAPL".into(), None)) else {
+            panic!("answered");
+        };
+        chain.calls[1].open_interest = Some(9_000);
+        chain.calls[2].open_interest = Some(400);
+        let rows = options.strikes("");
+        assert!(rows.iter().all(|row| row.peak_open_interest == 9_000));
     }
 
     #[test]
@@ -348,7 +496,14 @@ mod tests {
     #[test]
     fn each_source_keeps_its_own_chain_of_a_stock() {
         let mut options = answered(&CALLS, 200.0);
-        assert_eq!(options.contracts("")[0].result.source, YAHOO);
+        assert_eq!(
+            options.strikes("")[0]
+                .active()
+                .expect("a call")
+                .result
+                .source,
+            YAHOO
+        );
         options.open(DataSource::Alpaca, "AAPL");
         assert!(options.answer().is_none(), "Yahoo's answer is not Alpaca's");
         assert!(options.expiries().is_empty());

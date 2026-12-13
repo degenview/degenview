@@ -88,7 +88,11 @@ pub fn show(ui: &mut Ui, area: Rect, detail: &Detail, chart: &mut PreviewChart) 
         Item::Underlying(result) => {
             out.related = market(&mut body, area, result, detail, chart);
         }
-        Item::Contract(row) => contract(&mut body, area, row, detail, chart),
+        Item::Strike(strike) => {
+            if let Some(row) = strike.active() {
+                contract(&mut body, area, row, detail, chart);
+            }
+        }
         Item::Market(result) | Item::Choice(result) => {
             prediction(&mut body, above, result, None, detail, chart);
         }
@@ -195,6 +199,9 @@ fn contract_rows(row: &ContractRow) -> Vec<(&'static str, String)> {
         ),
         (tr!("Expires"), date_text(row.expiry * 86_400_000)),
     ];
+    if let Some(last) = quote.last {
+        rows.push((tr_c!("option chain column", "Last"), format!("{last:.2}")));
+    }
     if quote.bid.is_some() || quote.ask.is_some() {
         let side = |value: Option<f64>| {
             value.map_or_else(|| "—".to_owned(), |value| format!("{value:.2}"))
