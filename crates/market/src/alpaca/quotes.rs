@@ -76,7 +76,7 @@ impl Alpaca {
         &self,
         requests: &[&QuoteRequest],
     ) -> Result<HashMap<String, SourceQuote>, ProviderError> {
-        let (key, secret) = self.keys()?;
+        let auth = self.auth()?;
         let symbols = requests
             .iter()
             .map(|request| request.symbol.as_str())
@@ -87,7 +87,7 @@ impl Alpaca {
             self.http.fetch(
                 DataSource::Alpaca,
                 &Request::get(&url)
-                    .headers(&[("APCA-API-KEY-ID", &key), ("APCA-API-SECRET-KEY", &secret)])
+                    .headers(&auth.headers())
                     .retry(Retry::Never)
                     .statuses(statuses),
             )

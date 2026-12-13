@@ -73,7 +73,7 @@ impl SessionButton {
             self.source
         } else {
             lines
-                .push(tr!("Switches this chart to Alpaca, which needs a free API key.").to_owned());
+                .push(tr!("Switches this chart to Alpaca, which needs a free account.").to_owned());
             DataSource::Alpaca
         };
         match source {

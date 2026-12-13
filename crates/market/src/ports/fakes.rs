@@ -5,7 +5,7 @@ use super::archive::{CandleArchive, Coverage, Error as ArchiveError, Merge, Seri
 use super::cache::{CacheStore, Cached};
 use super::clock::Clock;
 use super::context::MarketContext;
-use super::credentials::Credentials;
+use super::credentials::{AlpacaAuth, Credentials};
 use super::diagnostics::Diagnostics;
 use super::http::{Answer, Error, Http, Pace, Request, Retry};
 use super::ledger::RequestLedger;
@@ -168,7 +168,7 @@ impl Clock for FixedClock {
 /// The keys the user has saved, and how often a venue asked for each.
 #[derive(Default)]
 pub struct FakeCredentials {
-    alpaca: Mutex<Option<(String, String)>>,
+    alpaca: Mutex<Option<AlpacaAuth>>,
     oanda: Mutex<Option<OandaCredentials>>,
     cmc: Mutex<Option<String>>,
     tiingo: Mutex<Option<String>>,
@@ -179,7 +179,17 @@ pub struct FakeCredentials {
 
 impl FakeCredentials {
     pub fn save_alpaca(&self, key_id: &str, secret_key: &str) {
-        *lock(&self.alpaca) = Some((key_id.to_owned(), secret_key.to_owned()));
+        *lock(&self.alpaca) = Some(AlpacaAuth::keys(key_id, secret_key));
+    }
+
+    /// The user signed in with Alpaca instead of saving keys.
+    pub fn save_alpaca_token(&self, access_token: &str) {
+        *lock(&self.alpaca) = Some(AlpacaAuth::token(access_token));
+    }
+
+    /// The user removed the keys or signed out.
+    pub fn forget_alpaca(&self) {
+        *lock(&self.alpaca) = None;
     }
 
     pub fn save_oanda(&self, login: OandaCredentials) {
@@ -208,7 +218,7 @@ impl FakeCredentials {
 }
 
 impl Credentials for FakeCredentials {
-    fn alpaca(&self) -> Option<(String, String)> {
+    fn alpaca(&self) -> Option<AlpacaAuth> {
         self.alpaca_lookups.fetch_add(1, Ordering::SeqCst);
         lock(&self.alpaca).clone()
     }

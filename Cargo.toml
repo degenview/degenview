@@ -177,7 +177,7 @@ degenview-chart-core.workspace = true
 # Dividends, splits and company filings, in their own repository (degenview/fundamentals) and
 # published to crates.io. Its own HTTP client is off: requests go through `service::net`, which
 # follows the proxy setting.
-degenview-fundamentals = { version = "=0.1.1", default-features = false }
+degenview-fundamentals = { version = "=0.1.2", default-features = false }
 tokio-postgres = { version = "0.7.18", default-features = false }
 futures-util = { version = "0.3.34", default-features = false }
 rustls-native-certs = "0.8"
@@ -288,5 +288,5 @@ proc-macro2 = { version = "1", features = ["span-locations"] }
 icu_plurals = "2.4.0"
 # The crate's loopback mock exchange, for tests of the live-trading host.
 degenview-brokers = { version = "=0.4.1", features = ["testing"] }
-degenview-fundamentals = { version = "=0.1.1", default-features = false, features = ["testing"] }
+degenview-fundamentals = { version = "=0.1.2", default-features = false, features = ["testing"] }
 parquet = { version = "60.2.0", default-features = false }

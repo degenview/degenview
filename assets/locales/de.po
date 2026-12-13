@@ -288,10 +288,6 @@ msgid "Tiingo's free plan covers forex pairs, metals and index CFDs. DegenView k
 msgstr "Der kostenlose Tarif von Tiingo deckt Devisenpaare, Metalle und Index-CFDs ab. DegenView speichert den heruntergeladenen Verlauf auf diesem Computer und bleibt so innerhalb der Limits des Tarifs."
 
 #: src/ui/setup/words.rs
-msgid "US stock data comes from Alpaca, which asks every app for an API key. A free account is enough. Without one, stock charts use Yahoo Finance."
-msgstr "Die Daten für US-Aktien kommen von Alpaca, das von jeder App einen API-Schlüssel verlangt. Ein kostenloses Konto genügt. Ohne Schlüssel nutzen Aktiencharts Yahoo Finance."
-
-#: src/ui/setup/words.rs
 msgid "US stocks and ETFs"
 msgstr "US-Aktien und ETFs"
 
@@ -1314,10 +1310,6 @@ msgstr "Werte zu eigenen Daten hinzufügen"
 msgid "Add vertex here"
 msgstr "Hier Eckpunkt hinzufügen"
 
-#: src/service/provider_message.rs
-msgid "Add your Alpaca API key in Settings to see stock quotes"
-msgstr "Hinterlege deinen Alpaca-API-Schlüssel in den Einstellungen, um Aktienkurse zu sehen"
-
 #: src/service/snapshot/providers/imgbb.rs
 msgid "Add your ImgBB API key in Settings ▸ Snapshots to share."
 msgstr "Hinterlege zum Teilen deinen ImgBB-API-Schlüssel unter Einstellungen ▸ Snapshots."
@@ -1329,10 +1321,6 @@ msgstr "Trage deine Oanda-Zugangsdaten in den Einstellungen ein, um Oanda-Kurse 
 #: src/ui/chart/symbol_picker/notice.rs
 msgid "Add your Oanda credentials to search forex, metals and index CFDs."
 msgstr "Trage deine Oanda-Zugangsdaten ein, um Devisen, Metalle und Index-CFDs zu suchen."
-
-#: src/ui/chart/symbol_picker/notice.rs
-msgid "Stocks already work through Yahoo Finance. Free Alpaca API keys add years of intraday history and an official data feed."
-msgstr "Aktien funktionieren bereits über Yahoo Finance. Kostenlose Alpaca-API-Schlüssel bieten jahrelange Intraday-Historie und einen offiziellen Datenfeed."
 
 #: src/pine_studio/ai/host.rs
 msgid "Add your {provider} API key to start"
@@ -1713,10 +1701,6 @@ msgstr "Erlaubt"
 #: src/pine_studio/preview/chart.rs
 msgid "Alpaca isn't set up"
 msgstr "Alpaca ist nicht eingerichtet"
-
-#: src/service/provider_message.rs
-msgid "Alpaca refused your API key. Check it in Settings"
-msgstr "Alpaca hat deinen API-Schlüssel abgelehnt. Prüfe ihn in den Einstellungen"
 
 #: src/model/alert/pine.rs
 msgid "Already armed"
@@ -14909,10 +14893,6 @@ msgid "Set up this provider's API key in Settings first."
 msgstr "Trage zuerst den API-Schlüssel dieses Anbieters in den Einstellungen ein."
 
 #: src/service/provider_message.rs
-msgid "Set up your Alpaca API key before using stock charts."
-msgstr "Richte deinen Alpaca-API-Schlüssel ein, bevor du Aktien-Charts verwendest."
-
-#: src/service/provider_message.rs
 msgid "Set up your Oanda account in Settings before using Oanda charts."
 msgstr "Richte dein Oanda-Konto in den Einstellungen ein, bevor du Oanda-Charts verwendest."
 
@@ -16018,10 +15998,6 @@ msgstr "Paper-Konto wechseln"
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Switch tab"
 msgstr "Tab wechseln"
-
-#: src/ui/chart/session_menu.rs
-msgid "Switches this chart to Alpaca, which needs a free API key."
-msgstr "Stellt dieses Chart auf Alpaca um; dafür ist ein kostenloser API-Schlüssel nötig."
 
 #: src/pine_studio/ai/panel.rs
 msgid "Switches to Edit mode and asks for these changes."
@@ -22996,10 +22972,6 @@ msgstr "Keinem der Charts ist ein Markt zugeordnet, daher wird das Layout nicht 
 msgid "Not found on any exchange"
 msgstr "An keiner Börse gefunden"
 
-#: src/ui/tradingview/words.rs
-msgid "Not on Yahoo Finance; try an Alpaca key"
-msgstr "Nicht bei Yahoo; Alpaca probieren"
-
 #: src/ui/tradingview/result.rs
 msgid "Nothing Was Added"
 msgstr "Nichts hinzugefügt"
@@ -23338,9 +23310,6 @@ msgstr "Oben in den Preischart klicken"
 msgid "Incomplete"
 msgstr "Unvollständig"
 
-msgid "Add your {venue} key in Settings to price {assets}."
-msgstr "Füge deinen {venue}-Schlüssel in den Einstellungen hinzu, um Kurse für {assets} zu laden."
-
 msgid "History Unavailable"
 msgstr "Verlauf nicht verfügbar"
 
@@ -23496,10 +23465,6 @@ msgid "{provider} could not be reached. Trying again shortly."
 msgstr "{provider} ist nicht erreichbar. Neuer Versuch in Kürze."
 
 #: src/ui/fundamentals/message.rs
-msgid "{provider} did not accept the saved keys."
-msgstr "{provider} hat die gespeicherten Schlüssel nicht akzeptiert."
-
-#: src/ui/fundamentals/message.rs
 msgid "{provider} is limiting requests. Trying again shortly."
 msgstr "{provider} begrenzt die Anfragen. Neuer Versuch in Kürze."
 
@@ -23598,10 +23563,6 @@ msgstr "{shares} Aktien je Aktie"
 #: src/ui/fundamentals/message.rs
 msgid "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
 msgstr "Geben Sie unter Einstellungen ▸ SEC EDGAR Ihre E-Mail-Adresse an, um Quartalszahlen und Meldungen zu laden."
-
-#: src/ui/fundamentals/message.rs
-msgid "Add your {provider} keys in Settings to load corporate events."
-msgstr "Hinterlegen Sie Ihre {provider}-Schlüssel in den Einstellungen, um Unternehmensereignisse zu laden."
 
 #: src/ui/settings/sec_edgar.rs
 msgid "Address saved"
@@ -25081,6 +25042,135 @@ msgstr "Neues Layout"
 msgid "Type a number, then choose a unit"
 msgstr "Zahl eingeben, dann Einheit wählen"
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Alpaca did not accept the sign-in for market data: {reason}"
+msgstr "Alpaca hat die Anmeldung für Marktdaten nicht akzeptiert: {reason}"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Alpaca did not give DegenView access."
+msgstr "Alpaca hat DegenView keinen Zugriff gewährt."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Alpaca refused the sign-in. Try again."
+msgstr "Alpaca hat die Anmeldung abgelehnt. Versuche es erneut."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Approve DegenView in the browser window that opened."
+msgstr "Bestätige DegenView im geöffneten Browserfenster."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Authorize DegenView"
+msgstr "DegenView autorisieren"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Before authorizing, learn more about DegenView."
+msgstr "Informiere dich vor der Autorisierung näher über DegenView."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid ""
+"By allowing DegenView to access your Alpaca account, you are granting "
+"DegenView access to your account information and authorization to place "
+"transactions in your account at your direction. Alpaca does not warrant or "
+"guarantee that DegenView will work as advertised or expected."
+msgstr "Indem du DegenView den Zugriff auf dein Alpaca-Konto erlaubst, gewährst du DegenView Zugriff auf deine Kontoinformationen und die Berechtigung, nach deiner Anweisung Transaktionen in deinem Konto auszuführen. Alpaca übernimmt keine Gewähr dafür, dass DegenView wie beworben oder erwartet funktioniert."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Connect with Alpaca"
+msgstr "Mit Alpaca verbinden"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Continue to Alpaca"
+msgstr "Weiter zu Alpaca"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Could not reach DegenView's sign-in service."
+msgstr "Der Anmeldedienst von DegenView ist nicht erreichbar."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Could not save the sign-in: {error}"
+msgstr "Anmeldung konnte nicht gespeichert werden: {error}"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Could not sign out: {error}"
+msgstr "Abmelden nicht möglich: {error}"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView could not start the sign-in on this computer."
+msgstr "DegenView konnte die Anmeldung auf diesem Computer nicht starten."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView's sign-in service answered with an error ({status})."
+msgstr "Der Anmeldedienst von DegenView hat mit einem Fehler geantwortet ({status})."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Open Again"
+msgstr "Erneut öffnen"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Open Alpaca Connect"
+msgstr "Alpaca Connect öffnen"
+
+#: src/service/alpaca_sign_in/loopback.rs
+msgid "Return to DegenView to finish signing in. You can close this tab."
+msgstr "Kehre zu DegenView zurück, um die Anmeldung abzuschließen. Du kannst diesen Tab schließen."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign Out"
+msgstr "Abmelden"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign in with Alpaca"
+msgstr "Mit Alpaca anmelden"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Signed in"
+msgstr "Angemeldet"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Signed in with Alpaca."
+msgstr "Mit Alpaca angemeldet."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Signed out."
+msgstr "Abgemeldet."
+
+#: src/service/alpaca_sign_in/loopback.rs
+msgid "Signing in with Alpaca was cancelled. You can close this tab."
+msgstr "Die Anmeldung mit Alpaca wurde abgebrochen. Du kannst diesen Tab schließen."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid ""
+"Signing out does not remove DegenView from your Connected Apps at Alpaca."
+msgstr "Beim Abmelden bleibt DegenView in deinen verbundenen Apps bei Alpaca aufgeführt."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "The sign-in expired. Try again."
+msgstr "Die Anmeldung ist abgelaufen. Versuche es erneut."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "The sign-in was not approved in time. Try again."
+msgstr "Die Anmeldung wurde nicht rechtzeitig bestätigt. Versuche es erneut."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Waiting for Alpaca"
+msgstr "Warte auf Alpaca"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView never sees your Alpaca password."
+msgstr "DegenView sieht dein Alpaca-Passwort nie."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign in on Alpaca's website instead of copying API keys."
+msgstr "Melde dich auf der Alpaca-Website an, statt API-Schlüssel zu kopieren."
+
+#: src/ui/settings/api_keys.rs
+msgid "Use API keys"
+msgstr "API-Schlüssel verwenden"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Your saved API keys stay, and are used again if you sign out."
+msgstr "Deine gespeicherten API-Schlüssel bleiben erhalten und gelten wieder, wenn du dich abmeldest."
+
 #: src/ui/settings/broker_words.rs
 msgid "Sign in to binance.com and open Account > API Management."
 msgstr "Melde dich auf binance.com an und öffne Konto > API-Management."
@@ -25158,3 +25248,51 @@ msgstr "Über"
 msgctxt "filter condition"
 msgid "Below"
 msgstr "Unter"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Stock data, dividends and splits use this sign-in."
+msgstr "Aktiendaten, Dividenden und Splits nutzen diese Anmeldung."
+
+#: src/service/provider_message.rs
+msgid "Alpaca refused your login. Check it in Settings"
+msgstr "Alpaca hat deine Anmeldung abgelehnt. Prüfe sie in den Einstellungen"
+
+#: src/service/provider_message.rs
+msgid "Connect Alpaca in Settings to see stock quotes"
+msgstr "Verbinde Alpaca in den Einstellungen, um Aktienkurse zu sehen"
+
+#: src/service/provider_message.rs
+msgid "Connect Alpaca in Settings to use stock charts."
+msgstr "Verbinde Alpaca in den Einstellungen, um Aktiencharts zu nutzen."
+
+#: src/ui/fundamentals/message.rs
+msgid "Connect {provider} in Settings to load corporate events."
+msgstr "Verbinde {provider} in den Einstellungen, um Unternehmensereignisse zu laden."
+
+#: src/ui/portfolio/history_notice.rs
+msgid "Connect {venue} in Settings to price {assets}."
+msgstr "Verbinde {venue} in den Einstellungen, um {assets} zu bewerten."
+
+#: src/ui/tradingview/words.rs
+msgid "Not on Yahoo Finance; try Alpaca"
+msgstr "Nicht bei Yahoo Finance; versuche Alpaca"
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid ""
+"Stocks already work through Yahoo Finance. A free Alpaca account adds years of"
+" intraday history and an official data feed."
+msgstr "Aktien funktionieren bereits über Yahoo Finance. Ein kostenloses Alpaca-Konto bringt Jahre an Intraday-Historie und einen offiziellen Datenfeed dazu."
+
+#: src/ui/chart/session_menu.rs
+msgid "Switches this chart to Alpaca, which needs a free account."
+msgstr "Wechselt dieses Chart zu Alpaca, das ein kostenloses Konto braucht."
+
+#: src/ui/setup/words.rs
+msgid ""
+"US stock data comes from Alpaca. A free account is enough: connect it here. "
+"Without one, stock charts use Yahoo Finance."
+msgstr "US-Aktiendaten kommen von Alpaca. Ein kostenloses Konto genügt: Verbinde es hier. Ohne eines verwenden Aktiencharts Yahoo Finance."
+
+#: src/ui/fundamentals/message.rs
+msgid "{provider} did not accept the saved login."
+msgstr "{provider} hat die gespeicherte Anmeldung nicht akzeptiert."
