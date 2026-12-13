@@ -24815,6 +24815,50 @@ msgstr "नया लेआउट"
 msgid "Type a number, then choose a unit"
 msgstr "संख्या लिखें, फिर इकाई चुनें"
 
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to binance.com and open Account > API Management."
+msgstr "binance.com में साइन इन करें और Account > API Management खोलें।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Create an API key and choose System generated (HMAC). Other key types are not supported."
+msgstr "एक API कुंजी बनाएँ और System generated (HMAC) चुनें। दूसरे प्रकार की कुंजियाँ समर्थित नहीं हैं।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Tick Enable Reading, and Enable Spot & Margin Trading only if you want to place orders from DegenView."
+msgstr "Enable Reading पर टिक करें, और Enable Spot & Margin Trading पर तभी जब आप DegenView से ऑर्डर लगाना चाहते हों।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Do not tick Enable Withdrawals or any transfer permission. DegenView never moves funds and does not need them."
+msgstr "Enable Withdrawals या किसी भी ट्रांसफ़र अनुमति पर टिक न करें। DegenView कभी फ़ंड नहीं भेजता और उसे इनकी ज़रूरत नहीं है।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Under IP access restrictions, restrict the key to this computer's public IP address. Binance then refuses the key anywhere else."
+msgstr "IP access restrictions में कुंजी को इस कंप्यूटर के सार्वजनिक IP पते तक सीमित करें। तब Binance इस कुंजी को किसी और जगह से स्वीकार नहीं करेगा।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key and the secret key (shown once) into the fields below."
+msgstr "API कुंजी और सीक्रेट कुंजी (एक ही बार दिखाई जाती है) को नीचे दिए फ़ील्ड में कॉपी करें।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Reading lets DegenView read balances and orders. Spot & Margin Trading lets it place and cancel spot orders. Withdrawals and transfers are never needed."
+msgstr "Reading से DegenView बैलेंस और ऑर्डर पढ़ सकता है। Spot & Margin Trading से वह स्पॉट ऑर्डर लगा और रद्द कर सकता है। निकासी और ट्रांसफ़र की कभी ज़रूरत नहीं होती।"
+
+#: src/ui/settings/broker_words.rs
+msgid "API key"
+msgstr "API कुंजी"
+
+#: src/ui/settings/broker_words.rs
+msgid "Secret key"
+msgstr "सीक्रेट कुंजी"
+
+#: src/ui/settings/broker_words.rs
+msgid "64 letters and digits"
+msgstr "64 अक्षर और अंक"
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown once, when the key is created"
+msgstr "एक ही बार दिखाई जाती है, कुंजी बनाते समय"
+
 #: src/ui/chart/symbol_picker/options/rows.rs
 msgid "Expires today"
 msgstr "आज समाप्त होता है"
