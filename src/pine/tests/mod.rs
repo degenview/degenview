@@ -21,6 +21,8 @@ mod matrix_for_in;
 #[cfg(test)]
 pub(in crate::pine) mod request_builtin_history;
 #[cfg(test)]
+mod request_symbol;
+#[cfg(test)]
 pub(in crate::pine) mod security;
 #[cfg(test)]
 pub(in crate::pine) mod stock_session;

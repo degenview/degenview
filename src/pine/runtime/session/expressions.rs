@@ -370,8 +370,8 @@ impl Session {
                         sessions: self.bar_sessions(bar.open_time),
                         state: &self.working,
                         bar: &context.bar,
-                        symbol: &self.symbol,
-                        grid: self.running_grid(),
+                        symbol: self.running_symbol(),
+                        chart_symbol: &self.symbol,
                         bar_seconds: self.bar_seconds,
                         visible_range: self.visible_range,
                         first_bar_time: self.first_bar_time,
@@ -413,14 +413,19 @@ impl Session {
                     })
                     .unwrap_or(RuntimeValue::Na),
             ),
-            "syminfo.ticker" => Some(RuntimeValue::String(self.symbol.ticker.clone())),
-            "syminfo.tickerid" => Some(RuntimeValue::String(self.symbol.ticker_id.clone())),
-            "syminfo.currency" => Some(RuntimeValue::String(self.symbol.currency.clone())),
-            "syminfo.root" => Some(RuntimeValue::String(self.symbol.ticker.clone())),
+            "syminfo.ticker" | "syminfo.root" => {
+                Some(RuntimeValue::String(self.running_symbol().ticker.clone()))
+            }
+            "syminfo.tickerid" => Some(RuntimeValue::String(
+                self.running_symbol().ticker_id.clone(),
+            )),
+            "syminfo.currency" => {
+                Some(RuntimeValue::String(self.running_symbol().currency.clone()))
+            }
             "syminfo.pointvalue" => Some(RuntimeValue::Float(1.0)),
-            "syminfo.type" => Some(RuntimeValue::String(self.symbol.kind.clone())),
+            "syminfo.type" => Some(RuntimeValue::String(self.running_symbol().kind.clone())),
             "syminfo.basecurrency" => self
-                .symbol
+                .running_symbol()
                 .base_currency
                 .clone()
                 .map(RuntimeValue::String)
