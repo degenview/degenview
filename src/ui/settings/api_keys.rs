@@ -15,7 +15,7 @@ use crate::service::work_queue;
 use crate::ui::icons::Icon;
 use crate::ui::kit::loading::LoadingIndicator;
 use crate::ui::kit::{Autosave, Opens, Step, Tone, destructive_button, disclosure, field};
-use crate::ui::settings::alpaca_sign_in::{SignInForm, sign_in_section};
+use crate::ui::settings::alpaca_sign_in::{SignInForm, option_body, option_card, sign_in_section};
 use crate::ui::settings::card::StatusMessage;
 use crate::ui::settings::connection_test::ConnectionTest;
 use crate::ui::settings::window::{card, section, status_message};
@@ -376,18 +376,12 @@ pub(in crate::ui) fn badge(keys: &mut ApiKeysState, page: KeyPage) -> (&'static 
 /// shared ones.
 pub(in crate::ui) fn credentials(ui: &mut egui::Ui, keys: &mut ApiKeysState, page: KeyPage) {
     match page {
-        KeyPage::Alpaca => {
-            let store = AlpacaCredentialsStore::shared();
-            keys.alpaca.load(store);
-            let keys_saved = keys.alpaca.is_saved;
-            sign_in_section(
-                ui,
-                &mut keys.alpaca_sign_in,
-                AlpacaSignInStore::shared(),
-                keys_saved,
-            );
-            alpaca_credentials(ui, &mut keys.alpaca, store)
-        }
+        KeyPage::Alpaca => alpaca_options(
+            ui,
+            keys,
+            AlpacaCredentialsStore::shared(),
+            AlpacaSignInStore::shared(),
+        ),
         KeyPage::Oanda => oanda_credentials(ui, &mut keys.oanda, OandaCredentialsStore::shared()),
         KeyPage::CoinMarketCap => key_credentials(
             ui,
@@ -406,8 +400,9 @@ pub(in crate::ui) fn credentials(ui: &mut egui::Ui, keys: &mut ApiKeysState, pag
 
 /// The steps to get the key or keys, with the button that opens the page they start on. Settings
 /// draws it under the credentials; the Setup Assistant draws it above them, so the person reads how
-/// to get the key before being asked for it. Alpaca's are not drawn here: they fold away with its
-/// keys, under the sign-in (see `alpaca_credentials`).
+/// to get the key before being asked for it. Alpaca's are not drawn here, nor in the Setup
+/// Assistant: they fold away with its keys, in the second of its two options (see
+/// `alpaca_credentials`).
 pub(in crate::ui) fn how_to(ui: &mut egui::Ui, page: KeyPage) {
     if page != KeyPage::Alpaca {
         how_to_steps(ui, page);
@@ -416,8 +411,14 @@ pub(in crate::ui) fn how_to(ui: &mut egui::Ui, page: KeyPage) {
 
 fn how_to_steps(ui: &mut egui::Ui, page: KeyPage) {
     match page {
-        KeyPage::Alpaca => section(ui, tr!("Getting your keys"), None, |ui| {
-            kit::steps(
+        KeyPage::Alpaca => {
+            ui.label(kit::text(
+                tr!("Getting your keys"),
+                kit::size::SUBHEADLINE,
+                kit::MEDIUM,
+                theme::text_secondary(),
+            ));
+            kit::steps_bare(
                 ui,
                 &[
                     Step::new(tr!("Create a free Alpaca account.")),
@@ -432,7 +433,7 @@ fn how_to_steps(ui: &mut egui::Ui, page: KeyPage) {
                     url: "https://app.alpaca.markets/",
                 }),
             );
-        }),
+        }
         KeyPage::Oanda => section(ui, tr!("Getting your credentials"), None, |ui| {
             kit::steps(
                 ui,
@@ -529,9 +530,9 @@ fn alpaca_credentials(ui: &mut egui::Ui, form: &mut AlpacaForm, store: &AlpacaCr
         ui.ctx()
             .request_repaint_after(std::time::Duration::from_millis(150));
     }
-    // The way in is the sign-in above; the keys stay for whoever has them, folded away until asked
+    // Option B of the page: the keys, and everything that goes with them, folded away until asked
     // for. Closed even for a saved key: the row says so at its right edge.
-    let id = egui::Id::unique("alpaca-api-keys");
+    let id = ui.make_persistent_id("alpaca-api-keys");
     let mut state = CollapsingState::load_with_default_open(ui.ctx(), id, false);
     let notes = if form.is_saved {
         vec![tr!("Keys saved").to_owned()]
@@ -539,33 +540,54 @@ fn alpaca_credentials(ui: &mut egui::Ui, form: &mut AlpacaForm, store: &AlpacaCr
         Vec::new()
     };
     let ring = keyboard_used(ui.ctx(), id);
-    let clicked = kit::card_frame(false)
-        .inner_margin(egui::Margin::ZERO)
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            disclosure::row(
-                ui,
-                id.with("row"),
-                state.is_open(),
-                tr!("API credentials"),
-                "",
-                &notes,
-                ring,
-            )
-            .clicked()
-        })
-        .inner;
-    if clicked {
-        state.toggle(ui);
+    // A failed save or test must not go unseen behind a closed row: it opens once for each failure.
+    let failing = form.statuses().any(|status| status.is_error);
+    let seen_key = id.with("error-shown");
+    let seen = ui
+        .ctx()
+        .data(|data| data.get_temp::<bool>(seen_key))
+        .unwrap_or(false);
+    if failing && !seen {
+        state.set_open(true);
     }
-    state.show_body_unindented(ui, |ui| {
-        ui.add_space(18.0);
-        how_to_steps(ui, KeyPage::Alpaca);
-        alpaca_credentials_card(ui, form, store);
+    ui.ctx()
+        .data_mut(|data| data.insert_temp(seen_key, failing));
+    option_card(ui, |ui| {
+        let row = disclosure::row(
+            ui,
+            id.with("row"),
+            state.is_open(),
+            tr!("Use API keys"),
+            "",
+            &notes,
+            ring,
+        );
+        if row.clicked() {
+            state.toggle(ui);
+        }
+        state.show_body_unindented(ui, |ui| {
+            option_body(ui, |ui| alpaca_keys(ui, form, store));
+        });
     });
     // Both keys are needed, so nothing is saved until both are there. Whether or not the row is
     // open: a key typed just before it was closed is still saved.
     form.save_if_due(ui.ctx(), store);
+}
+
+/// The Alpaca page's two options: signing in with the account, and the API keys, folded.
+fn alpaca_options(
+    ui: &mut egui::Ui,
+    keys: &mut ApiKeysState,
+    store: &AlpacaCredentialsStore,
+    sign_in: &AlpacaSignInStore,
+) {
+    keys.alpaca.load(store);
+    let keys_saved = keys.alpaca.is_saved;
+    sign_in_section(ui, &mut keys.alpaca_sign_in, sign_in, keys_saved);
+    ui.add_space(12.0);
+    or_divider(ui);
+    ui.add_space(12.0);
+    alpaca_credentials(ui, &mut keys.alpaca, store);
 }
 
 /// Whether the keyboard has moved the focus on this page, so the row shows its focus ring only to
@@ -578,58 +600,74 @@ fn keyboard_used(ctx: &egui::Context, id: egui::Id) -> bool {
     used
 }
 
-/// The key fields, Test, Remove and what they said.
-fn alpaca_credentials_card(
-    ui: &mut egui::Ui,
-    form: &mut AlpacaForm,
-    store: &AlpacaCredentialsStore,
-) {
-    {
-        card(ui, |ui| {
-            ui.vertical(|ui| {
-                let key_id = field(
-                    ui,
-                    "alpaca-key-id",
-                    tr!("API Key ID"),
-                    None,
-                    "PK…",
-                    &mut form.credentials.key_id,
-                    false,
-                );
-                form.autosave.watch(&key_id, false);
-                ui.add_space(12.0);
-                let secret = field(
-                    ui,
-                    "alpaca-secret",
-                    tr!("Secret Key"),
-                    Some(crate::platform::credential_stored_hint()),
-                    "",
-                    &mut form.credentials.secret_key,
-                    true,
-                );
-                form.autosave.watch(&secret, true);
+/// What option B holds: how to get the keys, then the fields, Test, Remove and what they said.
+fn alpaca_keys(ui: &mut egui::Ui, form: &mut AlpacaForm, store: &AlpacaCredentialsStore) {
+    how_to_steps(ui, KeyPage::Alpaca);
+    kit::divider(ui);
+    ui.vertical(|ui| {
+        let key_id = field(
+            ui,
+            "alpaca-key-id",
+            tr!("API Key ID"),
+            None,
+            "PK…",
+            &mut form.credentials.key_id,
+            false,
+        );
+        form.autosave.watch(&key_id, false);
+        ui.add_space(12.0);
+        let secret = field(
+            ui,
+            "alpaca-secret",
+            tr!("Secret Key"),
+            Some(crate::platform::credential_stored_hint()),
+            "",
+            &mut form.credentials.secret_key,
+            true,
+        );
+        form.autosave.watch(&secret, true);
+    });
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 10.0;
+        if form.is_testing() {
+            ui.add(LoadingIndicator::new().size(14.0));
+        } else if kit::sheet_button(ui, tr!("Test Connection"), false, form.can_save()).clicked() {
+            form.start_test(Some(ui.ctx()), |keys| {
+                crate::service::alpaca_test_connection(&keys.key_id, &keys.secret_key)
             });
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 10.0;
-                if form.is_testing() {
-                    ui.add(LoadingIndicator::new().size(14.0));
-                } else if kit::sheet_button(ui, tr!("Test Connection"), false, form.can_save())
-                    .clicked()
-                {
-                    form.start_test(Some(ui.ctx()), |keys| {
-                        crate::service::alpaca_test_connection(&keys.key_id, &keys.secret_key)
-                    });
-                }
-                if form.is_saved && destructive_button(ui, tr!("Remove Keys")).clicked() {
-                    form.remove(store);
-                }
-            });
-        });
-        for status in form.statuses() {
-            ui.add_space(8.0);
-            status_message(ui, &status.text(), status.is_error);
         }
+        if form.is_saved && destructive_button(ui, tr!("Remove Keys")).clicked() {
+            form.remove(store);
+        }
+    });
+    for status in form.statuses() {
+        status_message(ui, &status.text(), status.is_error);
     }
+}
+
+/// The word between the page's two options, on a hairline that runs to each card's edge.
+fn or_divider(ui: &mut egui::Ui) {
+    const HEIGHT: f32 = 20.0;
+    const GAP: f32 = 10.0;
+    let (rect, _) = ui.allocate_exact_size(
+        egui::vec2(ui.available_width(), HEIGHT),
+        egui::Sense::hover(),
+    );
+    let color = theme::text_secondary();
+    let galley = kit::galley(
+        ui,
+        tr!("or"),
+        kit::size::SUBHEADLINE,
+        kit::REGULAR,
+        color,
+        f32::INFINITY,
+    );
+    let word = egui::Rect::from_center_size(rect.center(), galley.size());
+    let line = egui::Stroke::new(1.0, theme::card_border(false));
+    let painter = ui.painter();
+    painter.hline(rect.left()..=word.left() - GAP, rect.center().y, line);
+    painter.hline(word.right() + GAP..=rect.right(), rect.center().y, line);
+    painter.galley(word.min, galley, color);
 }
 
 /// The credentials card of the Oanda page.
@@ -1052,16 +1090,7 @@ mod tests {
                         page_shell(&mut shell, section, "How to get the key.", |ui| {
                             match page {
                                 KeyPage::Alpaca => {
-                                    keys.alpaca.load(&alpaca);
-                                    let keys_saved = keys.alpaca.is_saved;
-                                    sign_in_section(
-                                        ui,
-                                        &mut keys.alpaca_sign_in,
-                                        &alpaca_sign_in,
-                                        keys_saved,
-                                    );
-                                    ui.add_space(24.0);
-                                    alpaca_credentials(ui, &mut keys.alpaca, &alpaca)
+                                    alpaca_options(ui, &mut keys, &alpaca, &alpaca_sign_in)
                                 }
                                 KeyPage::Oanda => oanda_credentials(ui, &mut keys.oanda, &oanda),
                                 KeyPage::CoinMarketCap => key_credentials(
@@ -1106,16 +1135,20 @@ mod tests {
                     secret_key: "S9".into(),
                 })
                 .unwrap();
+            let alpaca_sign_in =
+                AlpacaSignInStore::with_backend(Box::new(MemoryBackend::default()));
             let mut keys = ApiKeysState::default();
             let mut draw = |screen: &mut Screen, events: Vec<egui::Event>| {
                 screen.run(events, |ui| {
-                    alpaca_credentials(ui, &mut keys.alpaca, &alpaca);
+                    alpaca_options(ui, &mut keys, &alpaca, &alpaca_sign_in);
                 })
             };
             draw(&mut screen, Vec::new());
             let folded = draw(&mut screen, Vec::new());
             let words = Screen::words(&folded);
-            assert!(words.iter().any(|w| w == "API credentials"), "{name}");
+            for both in ["Sign in with Alpaca", "or", "Use API keys"] {
+                assert!(words.iter().any(|w| w == both), "{name}: {both}");
+            }
             assert!(
                 words.iter().any(|w| w == "Keys saved"),
                 "{name}: the row says keys are saved"
@@ -1124,7 +1157,7 @@ mod tests {
                 !words.iter().any(|w| w == "API Key ID"),
                 "{name}: closed at first"
             );
-            let at = Screen::position_of(&folded, "API credentials").expect("the row");
+            let at = Screen::position_of(&folded, "Use API keys").expect("the row");
             if gallery_dir().is_some() {
                 screen.save(&format!("settings-alpaca-keys-folded-{name}"), folded);
             }
@@ -1149,5 +1182,29 @@ mod tests {
                 screen.save(&format!("settings-alpaca-keys-open-{name}"), open);
             }
         }
+    }
+
+    #[test]
+    fn a_failure_behind_the_closed_keys_opens_them() {
+        use crate::ui::render_tests::Screen;
+        use crate::ui::settings::window::{SIDEBAR_WIDTH, WINDOW_SIZE};
+        let mut screen = Screen::new(WINDOW_SIZE - egui::Vec2::new(SIDEBAR_WIDTH, 0.0));
+        let alpaca = alpaca_store();
+        let alpaca_sign_in = AlpacaSignInStore::with_backend(Box::new(MemoryBackend::default()));
+        let mut keys = ApiKeysState::default();
+        let shows_fields = |screen: &mut Screen, keys: &mut ApiKeysState| {
+            let mut last = None;
+            for _ in 0..3 {
+                last = Some(screen.run(Vec::new(), |ui| {
+                    alpaca_options(ui, keys, &alpaca, &alpaca_sign_in);
+                }));
+            }
+            Screen::words(&last.expect("a frame"))
+                .iter()
+                .any(|word| word == "API Key ID")
+        };
+        assert!(!shows_fields(&mut screen, &mut keys), "closed at first");
+        keys.alpaca.status = Some(StatusMessage::error("Keychain said no"));
+        assert!(shows_fields(&mut screen, &mut keys), "the failure is shown");
     }
 }

@@ -90,7 +90,7 @@ pub use pill::{
 };
 pub use promise::promises;
 pub use star::{paint_star, star_button};
-pub use steps::{Opens, Step, steps};
+pub use steps::{Opens, Step, steps, steps_bare};
 pub use tab_bar::{TabItem, tab_bar, tab_bar_regular, tab_bar_regular_width, tab_bar_slim};
 pub use text::{
     BOLD, MEDIUM, REGULAR, SEMIBOLD, centered_paragraph, digits, galley, galley_fitted, galley_on,

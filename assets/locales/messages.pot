@@ -5846,6 +5846,10 @@ msgstr ""
 msgid "DegenView mark"
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView never sees your Alpaca password."
+msgstr ""
+
 #: src/native_bridge.rs
 msgid "DegenView on GitHub"
 msgstr ""
@@ -10603,6 +10607,10 @@ msgstr ""
 
 #: src/ui/settings/network/dns.rs
 msgid "Live trading requests still use your system's DNS."
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Live trading, dividends and splits still use API keys."
 msgstr ""
 
 #: src/ui/broker/chart_trading.rs
@@ -17629,6 +17637,10 @@ msgstr ""
 msgid "Sign in"
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign in on Alpaca's website instead of copying API keys."
+msgstr ""
+
 #: src/service/snapshot/providers/imgbb.rs
 msgid "Sign in to ImgBB, or create a free account."
 msgstr ""
@@ -17647,18 +17659,6 @@ msgstr ""
 
 #: src/ui/settings/data_sources/sheet/database.rs
 msgid "Sign in with a password"
-msgstr ""
-
-#: src/ui/settings/alpaca_sign_in.rs
-msgid ""
-"Sign in with your Alpaca account instead of creating an API key. DegenView "
-"never sees your Alpaca password."
-msgstr ""
-
-#: src/ui/settings/alpaca_sign_in.rs
-msgid ""
-"Sign in with your Alpaca account instead of using the API keys below. Your "
-"keys stay saved, and are used again if you sign out."
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
@@ -18193,15 +18193,7 @@ msgid ""
 msgstr ""
 
 #: src/ui/settings/alpaca_sign_in.rs
-msgid ""
-"Stock data uses this sign-in. Live trading, dividends and splits still use API"
-" keys."
-msgstr ""
-
-#: src/ui/settings/alpaca_sign_in.rs
-msgid ""
-"Stock data uses this sign-in. Your saved API keys are kept, and used again if "
-"you sign out. Live trading, dividends and splits still use API keys."
+msgid "Stock data uses this sign-in."
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
@@ -21441,8 +21433,8 @@ msgstr ""
 
 #: src/ui/setup/words.rs
 msgid ""
-"US stock data comes from Alpaca, which asks every app for an API key. A free "
-"account is enough. Without one, stock charts use Yahoo Finance."
+"US stock data comes from Alpaca. A free account is enough: sign in with it, or"
+" use API keys. Without one, stock charts use Yahoo Finance."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -21698,6 +21690,10 @@ msgstr ""
 msgid "Use \"{model}\""
 msgstr ""
 
+#: src/ui/settings/api_keys.rs
+msgid "Use API keys"
+msgstr ""
+
 #: src/ui/portfolio/tab/import.rs
 #: src/ui/portfolio/tab/mod.rs
 msgid "Use Asset"
@@ -21806,10 +21802,6 @@ msgstr ""
 
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Use the editor's own size"
-msgstr ""
-
-#: src/ui/settings/alpaca_sign_in.rs
-msgid "Use your Alpaca account"
 msgstr ""
 
 #: src/ui/settings/provider_card.rs
@@ -22916,6 +22908,10 @@ msgstr ""
 msgid "Your portfolio at a glance"
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Your saved API keys stay, and are used again if you sign out."
+msgstr ""
+
 #: src/model/indicators/catalog.rs
 msgid "Your saved Pine indicator."
 msgstr ""
@@ -23381,6 +23377,7 @@ msgid "open"
 msgstr ""
 
 #: src/ui/replay/bar.rs
+#: src/ui/settings/api_keys.rs
 msgid "or"
 msgstr ""
 

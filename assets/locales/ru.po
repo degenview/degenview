@@ -312,10 +312,6 @@ msgid "Tiingo's free plan covers forex pairs, metals and index CFDs. DegenView k
 msgstr "Бесплатный тариф Tiingo охватывает валютные пары, металлы и индексные CFD. DegenView хранит загруженную историю на этом компьютере, поэтому не выходит за лимиты тарифа."
 
 #: src/ui/setup/words.rs
-msgid "US stock data comes from Alpaca, which asks every app for an API key. A free account is enough. Without one, stock charts use Yahoo Finance."
-msgstr "Данные по акциям США поступают от Alpaca, которая требует API-ключ у каждого приложения. Достаточно бесплатного аккаунта. Без него графики акций используют Yahoo Finance."
-
-#: src/ui/setup/words.rs
 msgid "US stocks and ETFs"
 msgstr "Акции США и ETF"
 
@@ -26518,18 +26514,6 @@ msgid "Sign in with Alpaca"
 msgstr "Войти через Alpaca"
 
 #: src/ui/settings/alpaca_sign_in.rs
-msgid ""
-"Sign in with your Alpaca account instead of creating an API key. DegenView "
-"never sees your Alpaca password."
-msgstr "Войдите через аккаунт Alpaca вместо создания API-ключа. DegenView никогда не видит ваш пароль Alpaca."
-
-#: src/ui/settings/alpaca_sign_in.rs
-msgid ""
-"Sign in with your Alpaca account instead of using the API keys below. Your "
-"keys stay saved, and are used again if you sign out."
-msgstr "Войдите через аккаунт Alpaca вместо использования API-ключей ниже. Ваши ключи остаются сохранёнными и снова используются после выхода."
-
-#: src/ui/settings/alpaca_sign_in.rs
 msgid "Signed in"
 msgstr "Вход выполнен"
 
@@ -26551,18 +26535,6 @@ msgid ""
 msgstr "При выходе DegenView остаётся в списке подключённых приложений в Alpaca."
 
 #: src/ui/settings/alpaca_sign_in.rs
-msgid ""
-"Stock data uses this sign-in. Live trading, dividends and splits still use API"
-" keys."
-msgstr "Данные по акциям используют этот вход. Реальная торговля, дивиденды и сплиты по-прежнему используют API-ключи."
-
-#: src/ui/settings/alpaca_sign_in.rs
-msgid ""
-"Stock data uses this sign-in. Your saved API keys are kept, and used again if "
-"you sign out. Live trading, dividends and splits still use API keys."
-msgstr "Данные по акциям используют этот вход. Сохранённые API-ключи остаются и снова используются после выхода. Реальная торговля, дивиденды и сплиты по-прежнему используют API-ключи."
-
-#: src/ui/settings/alpaca_sign_in.rs
 msgid "The sign-in expired. Try again."
 msgstr "Срок входа истёк. Повторите попытку."
 
@@ -26571,9 +26543,35 @@ msgid "The sign-in was not approved in time. Try again."
 msgstr "Вход не был подтверждён вовремя. Повторите попытку."
 
 #: src/ui/settings/alpaca_sign_in.rs
-msgid "Use your Alpaca account"
-msgstr "Используйте аккаунт Alpaca"
-
-#: src/ui/settings/alpaca_sign_in.rs
 msgid "Waiting for Alpaca"
 msgstr "Ожидание Alpaca"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView never sees your Alpaca password."
+msgstr "DegenView никогда не видит ваш пароль Alpaca."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Live trading, dividends and splits still use API keys."
+msgstr "Реальная торговля, дивиденды и сплиты по-прежнему используют API-ключи."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign in on Alpaca's website instead of copying API keys."
+msgstr "Войдите на сайте Alpaca вместо копирования API-ключей."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Stock data uses this sign-in."
+msgstr "Данные по акциям используют этот вход."
+
+#: src/ui/setup/words.rs
+msgid ""
+"US stock data comes from Alpaca. A free account is enough: sign in with it, or"
+" use API keys. Without one, stock charts use Yahoo Finance."
+msgstr "Данные по акциям США поступают от Alpaca. Достаточно бесплатного аккаунта: войдите через него или используйте API-ключи. Без них графики акций используют Yahoo Finance."
+
+#: src/ui/settings/api_keys.rs
+msgid "Use API keys"
+msgstr "Использовать API-ключи"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Your saved API keys stay, and are used again if you sign out."
+msgstr "Сохранённые API-ключи остаются и снова используются после выхода."

@@ -288,10 +288,6 @@ msgid "Tiingo's free plan covers forex pairs, metals and index CFDs. DegenView k
 msgstr "Der kostenlose Tarif von Tiingo deckt Devisenpaare, Metalle und Index-CFDs ab. DegenView speichert den heruntergeladenen Verlauf auf diesem Computer und bleibt so innerhalb der Limits des Tarifs."
 
 #: src/ui/setup/words.rs
-msgid "US stock data comes from Alpaca, which asks every app for an API key. A free account is enough. Without one, stock charts use Yahoo Finance."
-msgstr "Die Daten für US-Aktien kommen von Alpaca, das von jeder App einen API-Schlüssel verlangt. Ein kostenloses Konto genügt. Ohne Schlüssel nutzen Aktiencharts Yahoo Finance."
-
-#: src/ui/setup/words.rs
 msgid "US stocks and ETFs"
 msgstr "US-Aktien und ETFs"
 
@@ -24841,18 +24837,6 @@ msgid "Sign in with Alpaca"
 msgstr "Mit Alpaca anmelden"
 
 #: src/ui/settings/alpaca_sign_in.rs
-msgid ""
-"Sign in with your Alpaca account instead of creating an API key. DegenView "
-"never sees your Alpaca password."
-msgstr "Melde dich mit deinem Alpaca-Konto an, statt einen API-Schlüssel zu erstellen. DegenView sieht dein Alpaca-Passwort nie."
-
-#: src/ui/settings/alpaca_sign_in.rs
-msgid ""
-"Sign in with your Alpaca account instead of using the API keys below. Your "
-"keys stay saved, and are used again if you sign out."
-msgstr "Melde dich mit deinem Alpaca-Konto an, statt die API-Schlüssel unten zu verwenden. Deine Schlüssel bleiben gespeichert und gelten wieder, wenn du dich abmeldest."
-
-#: src/ui/settings/alpaca_sign_in.rs
 msgid "Signed in"
 msgstr "Angemeldet"
 
@@ -24874,18 +24858,6 @@ msgid ""
 msgstr "Beim Abmelden bleibt DegenView in deinen verbundenen Apps bei Alpaca aufgeführt."
 
 #: src/ui/settings/alpaca_sign_in.rs
-msgid ""
-"Stock data uses this sign-in. Live trading, dividends and splits still use API"
-" keys."
-msgstr "Aktiendaten nutzen diese Anmeldung. Live-Trading, Dividenden und Splits nutzen weiterhin API-Schlüssel."
-
-#: src/ui/settings/alpaca_sign_in.rs
-msgid ""
-"Stock data uses this sign-in. Your saved API keys are kept, and used again if "
-"you sign out. Live trading, dividends and splits still use API keys."
-msgstr "Aktiendaten nutzen diese Anmeldung. Deine gespeicherten API-Schlüssel bleiben erhalten und gelten wieder, wenn du dich abmeldest. Live-Trading, Dividenden und Splits nutzen weiterhin API-Schlüssel."
-
-#: src/ui/settings/alpaca_sign_in.rs
 msgid "The sign-in expired. Try again."
 msgstr "Die Anmeldung ist abgelaufen. Versuche es erneut."
 
@@ -24894,9 +24866,35 @@ msgid "The sign-in was not approved in time. Try again."
 msgstr "Die Anmeldung wurde nicht rechtzeitig bestätigt. Versuche es erneut."
 
 #: src/ui/settings/alpaca_sign_in.rs
-msgid "Use your Alpaca account"
-msgstr "Dein Alpaca-Konto verwenden"
-
-#: src/ui/settings/alpaca_sign_in.rs
 msgid "Waiting for Alpaca"
 msgstr "Warte auf Alpaca"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView never sees your Alpaca password."
+msgstr "DegenView sieht dein Alpaca-Passwort nie."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Live trading, dividends and splits still use API keys."
+msgstr "Live-Trading, Dividenden und Splits nutzen weiterhin API-Schlüssel."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign in on Alpaca's website instead of copying API keys."
+msgstr "Melde dich auf der Alpaca-Website an, statt API-Schlüssel zu kopieren."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Stock data uses this sign-in."
+msgstr "Aktiendaten nutzen diese Anmeldung."
+
+#: src/ui/setup/words.rs
+msgid ""
+"US stock data comes from Alpaca. A free account is enough: sign in with it, or"
+" use API keys. Without one, stock charts use Yahoo Finance."
+msgstr "US-Aktiendaten kommen von Alpaca. Ein kostenloses Konto genügt: Melde dich damit an oder nutze API-Schlüssel. Ohne eines verwenden Aktiencharts Yahoo Finance."
+
+#: src/ui/settings/api_keys.rs
+msgid "Use API keys"
+msgstr "API-Schlüssel verwenden"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Your saved API keys stay, and are used again if you sign out."
+msgstr "Deine gespeicherten API-Schlüssel bleiben erhalten und gelten wieder, wenn du dich abmeldest."

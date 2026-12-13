@@ -288,10 +288,6 @@ msgid "Tiingo's free plan covers forex pairs, metals and index CFDs. DegenView k
 msgstr "El plan gratuito de Tiingo incluye pares de divisas, metales y CFD sobre índices. DegenView guarda en este ordenador el historial que descarga, así que se mantiene dentro de los límites del plan."
 
 #: src/ui/setup/words.rs
-msgid "US stock data comes from Alpaca, which asks every app for an API key. A free account is enough. Without one, stock charts use Yahoo Finance."
-msgstr "Los datos de acciones de EE. UU. vienen de Alpaca, que pide una clave de API a cada app. Basta con una cuenta gratuita. Sin ella, los gráficos de acciones usan Yahoo Finance."
-
-#: src/ui/setup/words.rs
 msgid "US stocks and ETFs"
 msgstr "Acciones y ETF de EE. UU."
 
@@ -24778,18 +24774,6 @@ msgid "Sign in with Alpaca"
 msgstr "Iniciar sesión con Alpaca"
 
 #: src/ui/settings/alpaca_sign_in.rs
-msgid ""
-"Sign in with your Alpaca account instead of creating an API key. DegenView "
-"never sees your Alpaca password."
-msgstr "Inicia sesión con tu cuenta de Alpaca en lugar de crear una clave de API. DegenView nunca ve tu contraseña de Alpaca."
-
-#: src/ui/settings/alpaca_sign_in.rs
-msgid ""
-"Sign in with your Alpaca account instead of using the API keys below. Your "
-"keys stay saved, and are used again if you sign out."
-msgstr "Inicia sesión con tu cuenta de Alpaca en lugar de usar las claves de API de abajo. Tus claves siguen guardadas y se vuelven a usar si cierras la sesión."
-
-#: src/ui/settings/alpaca_sign_in.rs
 msgid "Signed in"
 msgstr "Sesión iniciada"
 
@@ -24811,18 +24795,6 @@ msgid ""
 msgstr "Al cerrar la sesión, DegenView sigue en tus aplicaciones conectadas de Alpaca."
 
 #: src/ui/settings/alpaca_sign_in.rs
-msgid ""
-"Stock data uses this sign-in. Live trading, dividends and splits still use API"
-" keys."
-msgstr "Los datos de acciones usan este inicio de sesión. El trading en real, los dividendos y los desdoblamientos siguen usando claves de API."
-
-#: src/ui/settings/alpaca_sign_in.rs
-msgid ""
-"Stock data uses this sign-in. Your saved API keys are kept, and used again if "
-"you sign out. Live trading, dividends and splits still use API keys."
-msgstr "Los datos de acciones usan este inicio de sesión. Tus claves de API guardadas se conservan y se vuelven a usar si cierras la sesión. El trading en real, los dividendos y los desdoblamientos siguen usando claves de API."
-
-#: src/ui/settings/alpaca_sign_in.rs
 msgid "The sign-in expired. Try again."
 msgstr "El inicio de sesión caducó. Vuelve a intentarlo."
 
@@ -24831,9 +24803,35 @@ msgid "The sign-in was not approved in time. Try again."
 msgstr "El inicio de sesión no se aprobó a tiempo. Vuelve a intentarlo."
 
 #: src/ui/settings/alpaca_sign_in.rs
-msgid "Use your Alpaca account"
-msgstr "Usa tu cuenta de Alpaca"
-
-#: src/ui/settings/alpaca_sign_in.rs
 msgid "Waiting for Alpaca"
 msgstr "Esperando a Alpaca"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView never sees your Alpaca password."
+msgstr "DegenView nunca ve tu contraseña de Alpaca."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Live trading, dividends and splits still use API keys."
+msgstr "El trading en real, los dividendos y los desdoblamientos siguen usando claves de API."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign in on Alpaca's website instead of copying API keys."
+msgstr "Inicia sesión en el sitio web de Alpaca en lugar de copiar claves de API."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Stock data uses this sign-in."
+msgstr "Los datos de acciones usan este inicio de sesión."
+
+#: src/ui/setup/words.rs
+msgid ""
+"US stock data comes from Alpaca. A free account is enough: sign in with it, or"
+" use API keys. Without one, stock charts use Yahoo Finance."
+msgstr "Los datos de acciones de EE. UU. vienen de Alpaca. Basta con una cuenta gratuita: inicia sesión con ella o usa claves de API. Sin ninguna, los gráficos de acciones usan Yahoo Finance."
+
+#: src/ui/settings/api_keys.rs
+msgid "Use API keys"
+msgstr "Usar claves de API"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Your saved API keys stay, and are used again if you sign out."
+msgstr "Tus claves de API guardadas se conservan y se vuelven a usar si cierras la sesión."

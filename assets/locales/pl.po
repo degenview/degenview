@@ -21779,15 +21779,6 @@ msgstr "Indeksy USA"
 msgid "US regular hours"
 msgstr "Godziny handlu USA"
 
-#: src/ui/setup/words.rs
-msgid ""
-"US stock data comes from Alpaca, which asks every app for an API key. A free "
-"account is enough. Without one, stock charts use Yahoo Finance."
-msgstr ""
-"Dane dotyczące amerykańskich akcji pochodzą od Alpaca, która żąda klucza API "
-"od każdej aplikacji. Wystarczy bezpłatne konto. Bez niego wykresy akcji "
-"korzystają z Yahoo Finance."
-
 #: src/ui/settings/data_sources/words.rs
 msgid "US stock sessions"
 msgstr "Sesje giełdowe USA"
@@ -27445,18 +27436,6 @@ msgid "Sign in with Alpaca"
 msgstr "Zaloguj się przez Alpaca"
 
 #: src/ui/settings/alpaca_sign_in.rs
-msgid ""
-"Sign in with your Alpaca account instead of creating an API key. DegenView "
-"never sees your Alpaca password."
-msgstr "Zaloguj się kontem Alpaca zamiast tworzyć klucz API. DegenView nigdy nie widzi Twojego hasła do Alpaca."
-
-#: src/ui/settings/alpaca_sign_in.rs
-msgid ""
-"Sign in with your Alpaca account instead of using the API keys below. Your "
-"keys stay saved, and are used again if you sign out."
-msgstr "Zaloguj się kontem Alpaca zamiast używać kluczy API poniżej. Twoje klucze pozostają zapisane i będą znów używane po wylogowaniu."
-
-#: src/ui/settings/alpaca_sign_in.rs
 msgid "Signed in"
 msgstr "Zalogowano"
 
@@ -27478,18 +27457,6 @@ msgid ""
 msgstr "Wylogowanie nie usuwa DegenView z połączonych aplikacji w Alpaca."
 
 #: src/ui/settings/alpaca_sign_in.rs
-msgid ""
-"Stock data uses this sign-in. Live trading, dividends and splits still use API"
-" keys."
-msgstr "Dane giełdowe korzystają z tego logowania. Handel na żywo, dywidendy i splity nadal korzystają z kluczy API."
-
-#: src/ui/settings/alpaca_sign_in.rs
-msgid ""
-"Stock data uses this sign-in. Your saved API keys are kept, and used again if "
-"you sign out. Live trading, dividends and splits still use API keys."
-msgstr "Dane giełdowe korzystają z tego logowania. Zapisane klucze API zostają i będą znów używane po wylogowaniu. Handel na żywo, dywidendy i splity nadal korzystają z kluczy API."
-
-#: src/ui/settings/alpaca_sign_in.rs
 msgid "The sign-in expired. Try again."
 msgstr "Logowanie wygasło. Spróbuj ponownie."
 
@@ -27498,9 +27465,35 @@ msgid "The sign-in was not approved in time. Try again."
 msgstr "Logowanie nie zostało zatwierdzone na czas. Spróbuj ponownie."
 
 #: src/ui/settings/alpaca_sign_in.rs
-msgid "Use your Alpaca account"
-msgstr "Użyj konta Alpaca"
-
-#: src/ui/settings/alpaca_sign_in.rs
 msgid "Waiting for Alpaca"
 msgstr "Czekam na Alpaca"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView never sees your Alpaca password."
+msgstr "DegenView nigdy nie widzi Twojego hasła do Alpaca."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Live trading, dividends and splits still use API keys."
+msgstr "Handel na żywo, dywidendy i splity nadal korzystają z kluczy API."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign in on Alpaca's website instead of copying API keys."
+msgstr "Zaloguj się na stronie Alpaca zamiast kopiować klucze API."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Stock data uses this sign-in."
+msgstr "Dane giełdowe korzystają z tego logowania."
+
+#: src/ui/setup/words.rs
+msgid ""
+"US stock data comes from Alpaca. A free account is enough: sign in with it, or"
+" use API keys. Without one, stock charts use Yahoo Finance."
+msgstr "Dane o amerykańskich akcjach pochodzą z Alpaca. Wystarczy darmowe konto: zaloguj się nim albo użyj kluczy API. Bez nich wykresy akcji korzystają z Yahoo Finance."
+
+#: src/ui/settings/api_keys.rs
+msgid "Use API keys"
+msgstr "Użyj kluczy API"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Your saved API keys stay, and are used again if you sign out."
+msgstr "Zapisane klucze API zostają i będą znów używane po wylogowaniu."

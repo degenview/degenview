@@ -14,9 +14,9 @@ use crate::service::provider_message;
 use crate::ui::icons::Icon;
 use crate::ui::kit::dialog::{self, Dialog};
 use crate::ui::kit::loading::LoadingIndicator;
-use crate::ui::kit::{self, Tone, destructive_button};
+use crate::ui::kit::{self, Tone, destructive_button, disclosure};
 use crate::ui::settings::card::StatusMessage;
-use crate::ui::settings::window::{card, status_message};
+use crate::ui::settings::window::status_message;
 use crate::ui::theme;
 use eframe::egui;
 
@@ -123,8 +123,9 @@ fn failure_message(failure: &Failure) -> String {
     }
 }
 
-/// The section above the key fields. `keys_saved`: API keys are saved too, which the card says
-/// stay as they are.
+/// Option A of the page: signing in with the Alpaca account. A card with a header that does not
+/// fold, level with the keys' card below it, so the two read as two ways to the same thing.
+/// `keys_saved`: API keys are saved too, which the card says stay as they are.
 pub(in crate::ui) fn sign_in_section(
     ui: &mut egui::Ui,
     form: &mut SignInForm,
@@ -133,87 +134,115 @@ pub(in crate::ui) fn sign_in_section(
 ) {
     form.load(store);
     form.poll();
-    // Not `section`, whose trailing gap would stack on the one before the keys row below.
-    ui.label(kit::text(
-        tr!("Sign in with Alpaca"),
-        kit::size::HEADLINE,
-        kit::BOLD,
-        theme::text_primary(),
-    ));
-    ui.add_space(10.0);
-    {
-        card(ui, |ui| {
-            // The title and its hint read as one block; the card's own gap is between blocks.
+    option_card(ui, |ui| {
+        disclosure::header(ui, Icon::AlpacaMark, tr!("Sign in with Alpaca"), &[]);
+        option_body(ui, |ui| {
             ui.scope(|ui| {
                 ui.spacing_mut().item_spacing.y = 3.0;
-                ui.label(kit::text(
-                    tr!("Use your Alpaca account"),
-                    kit::size::SUBHEADLINE + 1.0,
-                    kit::MEDIUM,
-                    theme::text_primary(),
-                ));
-                ui.label(kit::text(
-                    hint(form, keys_saved),
-                    kit::size::CAPTION + 0.5,
-                    kit::REGULAR,
-                    theme::text_secondary(),
-                ));
+                for line in hint(form, keys_saved) {
+                    ui.add(
+                        egui::Label::new(kit::text(
+                            line,
+                            kit::size::CAPTION + 0.5,
+                            kit::REGULAR,
+                            theme::text_secondary(),
+                        ))
+                        .wrap(),
+                    );
+                }
             });
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 10.0;
                 buttons(ui, form, store);
             });
+            if let Some(status) = &form.status {
+                status_message(ui, &status.text(), status.is_error);
+            }
             if form.signed_in && form.attempt.is_none() {
-                kit::field_hint(
-                    ui,
-                    tr!(
-                        "Signing out does not remove DegenView from your Connected Apps at Alpaca."
-                    ),
-                );
-                if ui
-                    .link(
-                        kit::text(
-                            tr!("Open Alpaca Connect"),
+                ui.scope(|ui| {
+                    ui.spacing_mut().item_spacing.y = 3.0;
+                    ui.add(
+                        egui::Label::new(kit::text(
+                            tr!(
+                                "Signing out does not remove DegenView from your Connected Apps at Alpaca."
+                            ),
                             kit::size::CAPTION + 0.5,
                             kit::REGULAR,
                             theme::text_secondary(),
+                        ))
+                        .wrap(),
+                    );
+                    if ui
+                        .link(
+                            kit::text(
+                                tr!("Open Alpaca Connect"),
+                                kit::size::CAPTION + 0.5,
+                                kit::REGULAR,
+                                theme::text_secondary(),
+                            )
+                            .underline(),
                         )
-                        .underline(),
-                    )
-                    .clicked()
-                {
-                    ui.ctx()
-                        .open_url(egui::OpenUrl::new_tab(CONNECTED_APPS_URL));
-                }
+                        .clicked()
+                    {
+                        ui.ctx()
+                            .open_url(egui::OpenUrl::new_tab(CONNECTED_APPS_URL));
+                    }
+                });
             }
         });
-        if let Some(status) = &form.status {
-            ui.add_space(8.0);
-            status_message(ui, &status.text(), status.is_error);
-        }
-    }
+    });
     if form.asking {
         disclosure(ui.ctx(), form);
     }
 }
 
-/// What the card says under its title.
-fn hint(form: &SignInForm, keys_saved: bool) -> &'static str {
-    match (form.attempt.is_some(), form.signed_in, keys_saved) {
-        (true, ..) => tr!("Approve DegenView in the browser window that opened."),
-        (false, true, true) => tr!(
-            "Stock data uses this sign-in. Your saved API keys are kept, and used again if you sign out. Live trading, dividends and splits still use API keys."
-        ),
-        (false, true, false) => tr!(
-            "Stock data uses this sign-in. Live trading, dividends and splits still use API keys."
-        ),
-        (false, false, true) => tr!(
-            "Sign in with your Alpaca account instead of using the API keys below. Your keys stay saved, and are used again if you sign out."
-        ),
-        (false, false, false) => tr!(
-            "Sign in with your Alpaca account instead of creating an API key. DegenView never sees your Alpaca password."
-        ),
+/// The card of one of the page's two options: flat, no padding of its own, a header row and then a
+/// body from [`option_body`]. Both options use it, so their edges and title columns line up.
+pub(in crate::ui) fn option_card(ui: &mut egui::Ui, content: impl FnOnce(&mut egui::Ui)) {
+    kit::card_frame(false)
+        .inner_margin(egui::Margin::ZERO)
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = 0.0;
+            content(ui);
+        });
+}
+
+/// What an option's header opens onto: in the column the header's title starts at, with the card's
+/// own gap between blocks.
+pub(in crate::ui) fn option_body(ui: &mut egui::Ui, content: impl FnOnce(&mut egui::Ui)) {
+    egui::Frame::new()
+        .inner_margin(egui::Margin {
+            left: disclosure::BODY_INDENT as i8,
+            right: 14,
+            top: 0,
+            bottom: 14,
+        })
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = 12.0;
+            content(ui);
+        });
+}
+
+/// What the card says under its title, a sentence to a line so none wraps to a lone word.
+fn hint(form: &SignInForm, keys_saved: bool) -> Vec<&'static str> {
+    let keys_stay = tr!("Your saved API keys stay, and are used again if you sign out.");
+    let mut lines = match (form.attempt.is_some(), form.signed_in) {
+        (true, _) => vec![tr!("Approve DegenView in the browser window that opened.")],
+        (false, true) => vec![
+            tr!("Stock data uses this sign-in."),
+            tr!("Live trading, dividends and splits still use API keys."),
+        ],
+        (false, false) => vec![
+            tr!("Sign in on Alpaca's website instead of copying API keys."),
+            tr!("DegenView never sees your Alpaca password."),
+        ],
+    };
+    if keys_saved && form.attempt.is_none() {
+        lines.push(keys_stay);
     }
+    lines
 }
 
 fn buttons(ui: &mut egui::Ui, form: &mut SignInForm, store: &AlpacaSignInStore) {
@@ -351,14 +380,25 @@ mod tests {
 
     #[test]
     fn the_hint_tells_whether_the_keys_are_kept_and_what_a_token_cannot_do() {
+        let says = |form: &SignInForm, keys_saved: bool, part: &str| {
+            hint(form, keys_saved)
+                .iter()
+                .any(|line| line.contains(part))
+        };
         let mut form = SignInForm::default();
-        let idle = hint(&form, false);
-        assert!(idle.contains("password"), "{idle}");
-        assert!(hint(&form, true).contains("keys stay saved"));
+        assert!(says(&form, false, "password"));
+        assert!(!says(&form, false, "saved API keys"));
+        assert!(says(&form, true, "saved API keys stay"));
         form.signed_in = true;
-        assert!(hint(&form, true).contains("saved API keys are kept"));
-        assert!(!hint(&form, false).contains("kept"));
-        assert!(hint(&form, false).contains("Live trading"));
+        assert!(says(&form, true, "saved API keys stay"));
+        assert!(!says(&form, false, "saved API keys"));
+        assert!(says(&form, false, "Live trading"));
+        // One sentence to a line: nothing is joined into a paragraph that can end on a lone word.
+        for keys_saved in [false, true] {
+            for line in hint(&form, keys_saved) {
+                assert_eq!(line.matches(". ").count(), 0, "{line}");
+            }
+        }
     }
 
     #[test]

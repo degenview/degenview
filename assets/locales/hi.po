@@ -19604,10 +19604,6 @@ msgstr "US के नियमित घंटे"
 msgid "Toronto regular hours"
 msgstr "टोरंटो के नियमित घंटे"
 
-#: src/ui/setup/words.rs
-msgid "US stock data comes from Alpaca, which asks every app for an API key. A free account is enough. Without one, stock charts use Yahoo Finance."
-msgstr "अमेरिकी स्टॉक डेटा Alpaca से आता है, जो हर ऐप से API कुंजी माँगता है। मुफ़्त खाता काफ़ी है। कुंजी न हो तो स्टॉक चार्ट Yahoo Finance से चलते हैं।"
-
 #: src/ui/settings/data_sources/words.rs
 msgid "US stock sessions"
 msgstr "अमेरिकी शेयर सत्र"
@@ -24871,18 +24867,6 @@ msgid "Sign in with Alpaca"
 msgstr "Alpaca से साइन इन करें"
 
 #: src/ui/settings/alpaca_sign_in.rs
-msgid ""
-"Sign in with your Alpaca account instead of creating an API key. DegenView "
-"never sees your Alpaca password."
-msgstr "API कुंजी बनाने के बजाय अपने Alpaca खाते से साइन इन करें। DegenView आपका Alpaca पासवर्ड कभी नहीं देखता।"
-
-#: src/ui/settings/alpaca_sign_in.rs
-msgid ""
-"Sign in with your Alpaca account instead of using the API keys below. Your "
-"keys stay saved, and are used again if you sign out."
-msgstr "नीचे दी गई API कुंजियों के बजाय अपने Alpaca खाते से साइन इन करें। आपकी कुंजियाँ सहेजी रहती हैं और साइन आउट करने पर फिर से इस्तेमाल होती हैं।"
-
-#: src/ui/settings/alpaca_sign_in.rs
 msgid "Signed in"
 msgstr "साइन इन है"
 
@@ -24904,18 +24888,6 @@ msgid ""
 msgstr "साइन आउट करने पर DegenView, Alpaca में आपके कनेक्टेड ऐप्स से नहीं हटता।"
 
 #: src/ui/settings/alpaca_sign_in.rs
-msgid ""
-"Stock data uses this sign-in. Live trading, dividends and splits still use API"
-" keys."
-msgstr "स्टॉक डेटा इसी साइन इन का उपयोग करता है। लाइव ट्रेडिंग, लाभांश और स्प्लिट अब भी API कुंजियों का उपयोग करते हैं।"
-
-#: src/ui/settings/alpaca_sign_in.rs
-msgid ""
-"Stock data uses this sign-in. Your saved API keys are kept, and used again if "
-"you sign out. Live trading, dividends and splits still use API keys."
-msgstr "स्टॉक डेटा इसी साइन इन का उपयोग करता है। आपकी सहेजी गई API कुंजियाँ बनी रहती हैं और साइन आउट करने पर फिर से इस्तेमाल होती हैं। लाइव ट्रेडिंग, लाभांश और स्प्लिट अब भी API कुंजियों का उपयोग करते हैं।"
-
-#: src/ui/settings/alpaca_sign_in.rs
 msgid "The sign-in expired. Try again."
 msgstr "साइन इन की अवधि समाप्त हो गई। फिर कोशिश करें।"
 
@@ -24924,9 +24896,35 @@ msgid "The sign-in was not approved in time. Try again."
 msgstr "साइन इन समय पर मंज़ूर नहीं हुआ। फिर कोशिश करें।"
 
 #: src/ui/settings/alpaca_sign_in.rs
-msgid "Use your Alpaca account"
-msgstr "अपना Alpaca खाता इस्तेमाल करें"
-
-#: src/ui/settings/alpaca_sign_in.rs
 msgid "Waiting for Alpaca"
 msgstr "Alpaca की प्रतीक्षा"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView never sees your Alpaca password."
+msgstr "DegenView आपका Alpaca पासवर्ड कभी नहीं देखता।"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Live trading, dividends and splits still use API keys."
+msgstr "लाइव ट्रेडिंग, लाभांश और स्प्लिट अब भी API कुंजियों का उपयोग करते हैं।"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign in on Alpaca's website instead of copying API keys."
+msgstr "API कुंजियाँ कॉपी करने के बजाय Alpaca की वेबसाइट पर साइन इन करें।"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Stock data uses this sign-in."
+msgstr "स्टॉक डेटा इसी साइन इन का उपयोग करता है।"
+
+#: src/ui/setup/words.rs
+msgid ""
+"US stock data comes from Alpaca. A free account is enough: sign in with it, or"
+" use API keys. Without one, stock charts use Yahoo Finance."
+msgstr "अमेरिकी स्टॉक डेटा Alpaca से आता है। एक मुफ़्त खाता काफ़ी है: उससे साइन इन करें या API कुंजियाँ इस्तेमाल करें। इनके बिना स्टॉक चार्ट Yahoo Finance का उपयोग करते हैं।"
+
+#: src/ui/settings/api_keys.rs
+msgid "Use API keys"
+msgstr "API कुंजियाँ इस्तेमाल करें"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Your saved API keys stay, and are used again if you sign out."
+msgstr "आपकी सहेजी गई API कुंजियाँ बनी रहती हैं और साइन आउट करने पर फिर से इस्तेमाल होती हैं।"
