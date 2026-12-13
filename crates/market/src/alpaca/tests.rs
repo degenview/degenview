@@ -49,6 +49,52 @@ fn without_saved_keys_nothing_is_asked_and_the_key_is_what_is_missing() {
     assert!(rig.http.urls().is_empty());
 }
 
+#[test]
+fn a_sign_in_signs_bars_and_the_asset_list_with_its_token_and_no_keys() {
+    let rig = Rig::new();
+    rig.credentials.save_alpaca_token("the-token");
+    rig.http.on("/AAPL/bars?", DAYS);
+    rig.http.on(
+        "/v2/assets",
+        r#"[{"symbol":"AAPL","name":"Apple Inc. Common Stock","exchange":"NASDAQ","status":"active","tradable":true}]"#,
+    );
+    let alpaca = Alpaca::new(&rig.context());
+    alpaca
+        .fetch_candles(&CandleRequest::latest(&symbol("AAPL"), Timeframe::DAY_1, 3))
+        .expect("bars");
+    alpaca.search_tickers("apple").expect("a search");
+    // The ETF directories search also reads are not Alpaca's and carry no login.
+    let sent = rig.http.sent();
+    let alpaca_only: Vec<_> = sent
+        .iter()
+        .filter(|request| request.url.contains("alpaca.markets"))
+        .collect();
+    assert_eq!(alpaca_only.len(), 2);
+    for request in alpaca_only {
+        assert_eq!(
+            headers_of(request),
+            [("Authorization", "Bearer the-token")],
+            "{}",
+            request.url
+        );
+    }
+}
+
+#[test]
+fn a_sign_in_that_is_removed_leaves_the_venue_without_a_key() {
+    let rig = Rig::new();
+    rig.credentials.save_alpaca_token("the-token");
+    let alpaca = Alpaca::new(&rig.context());
+    rig.credentials.forget_alpaca();
+    assert_eq!(
+        alpaca
+            .fetch_candles(&CandleRequest::latest(&symbol("AAPL"), Timeframe::DAY_1, 3))
+            .unwrap_err()
+            .kind,
+        ErrorKind::MissingKey
+    );
+}
+
 pub(super) fn symbol(text: &str) -> VenueSymbol {
     VenueSymbol::new(DataSource::Alpaca, text)
 }

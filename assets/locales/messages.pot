@@ -1656,6 +1656,14 @@ msgstr ""
 msgid "Allowed"
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Alpaca did not accept the sign-in for market data: {reason}"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Alpaca did not give DegenView access."
+msgstr ""
+
 #: src/pine_studio/preview/chart.rs
 msgid "Alpaca isn't set up"
 msgstr ""
@@ -1667,6 +1675,10 @@ msgstr ""
 
 #: src/ui/settings/api_keys.rs
 msgid "Alpaca only shows the secret once."
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Alpaca refused the sign-in. Try again."
 msgstr ""
 
 #: src/service/provider_message.rs
@@ -2042,6 +2054,10 @@ msgstr ""
 msgid "Apply {selected} of {total} anyway"
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Approve DegenView in the browser window that opened."
+msgstr ""
+
 #: src/pine_studio/ai/panel.rs
 msgid "Approve and implement"
 msgstr ""
@@ -2253,6 +2269,10 @@ msgstr ""
 
 #: src/ui/settings/mcp/security.rs
 msgid "Authentication"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Authorize DegenView"
 msgstr ""
 
 #: src/ui/settings/window.rs
@@ -2560,6 +2580,10 @@ msgstr ""
 
 #: src/ui/chart/card/values_tooltip.rs
 msgid "Bearish flip"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Before authorizing, learn more about DegenView."
 msgstr ""
 
 #: src/ui/fundamentals/event_popover.rs
@@ -2997,6 +3021,14 @@ msgstr ""
 msgid "By Type"
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid ""
+"By allowing DegenView to access your Alpaca account, you are granting "
+"DegenView access to your account information and authorization to place "
+"transactions in your account at your direction. Alpaca does not warrant or "
+"guarantee that DegenView will work as advertised or expected."
+msgstr ""
+
 #: src/ui/chart/session_stats_view/result.rs
 msgid "By year"
 msgstr ""
@@ -3132,6 +3164,7 @@ msgstr ""
 #: src/ui/portfolio/transaction_editor.rs
 #: src/ui/replay/bar.rs
 #: src/ui/replay/date_sheet.rs
+#: src/ui/settings/alpaca_sign_in.rs
 #: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/settings/mcp/mod.rs
@@ -4538,6 +4571,10 @@ msgstr ""
 msgid "Connect to the internet to delete."
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Connect with Alpaca"
+msgstr ""
+
 #: src/ui/settings/brokers.rs
 #: src/ui/settings/data_sources/words.rs
 #: src/ui/trade/venue_pill.rs
@@ -4608,6 +4645,10 @@ msgstr ""
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/setup/mod.rs
 msgid "Continue"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Continue to Alpaca"
 msgstr ""
 
 #: src/ui/portfolio/cmc_import.rs
@@ -4940,6 +4981,10 @@ msgstr ""
 msgid "Could not open the file dialog: {error}"
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Could not reach DegenView's sign-in service."
+msgstr ""
+
 #: src/host/custom/mod.rs
 msgid "Could not reach the server: {error}"
 msgstr ""
@@ -5028,6 +5073,10 @@ msgstr ""
 msgid "Could not save the settings: {error}"
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Could not save the sign-in: {error}"
+msgstr ""
+
 #: src/host/snapshot/mod.rs
 msgid "Could not save the snapshot settings: {error}"
 msgstr ""
@@ -5058,6 +5107,10 @@ msgstr ""
 
 #: src/host/sync/mod.rs
 msgid "Could not set up this Mac for iCloud Sync: {error}"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Could not sign out: {error}"
 msgstr ""
 
 #: src/pine_studio/ai/mod.rs
@@ -5761,6 +5814,10 @@ msgid ""
 "launches."
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView could not start the sign-in on this computer."
+msgstr ""
+
 #: src/app/window.rs
 msgid ""
 "DegenView couldn’t save which tabs are open, so they may not reopen after a "
@@ -5843,6 +5900,10 @@ msgstr ""
 
 #: src/ui/settings/sync.rs
 msgid "DegenView's data was deleted from iCloud"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView's sign-in service answered with an error ({status})."
 msgstr ""
 
 #: src/ui/drawing/properties/levels.rs
@@ -12665,6 +12726,7 @@ msgstr ""
 msgid "Nothing held yet."
 msgstr ""
 
+#: src/service/alpaca_sign_in/loopback.rs
 #: src/ui/indicator_picker/sections.rs
 msgid "Nothing here."
 msgstr ""
@@ -13193,6 +13255,14 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/detail/mod.rs
 msgid "Open 24/7"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Open Again"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Open Alpaca Connect"
 msgstr ""
 
 #: src/ui/watchlist/sidebar/modals.rs
@@ -15978,6 +16048,10 @@ msgstr ""
 msgid "Return on equity"
 msgstr ""
 
+#: src/service/alpaca_sign_in/loopback.rs
+msgid "Return to DegenView to finish signing in. You can close this tab."
+msgstr ""
+
 #: src/ui/replay/bar.rs
 msgid "Return to live market"
 msgstr ""
@@ -17547,6 +17621,10 @@ msgstr ""
 msgid "Side"
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign Out"
+msgstr ""
+
 #: src/ui/settings/network/mod.rs
 msgid "Sign in"
 msgstr ""
@@ -17563,8 +17641,24 @@ msgstr ""
 msgid "Sign in to iCloud to sync"
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign in with Alpaca"
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/database.rs
 msgid "Sign in with a password"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid ""
+"Sign in with your Alpaca account instead of creating an API key. DegenView "
+"never sees your Alpaca password."
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid ""
+"Sign in with your Alpaca account instead of using the API keys below. Your "
+"keys stay saved, and are used again if you sign out."
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
@@ -17581,6 +17675,27 @@ msgstr ""
 
 #: src/ui/mcp/activity.rs
 msgid "Sign-in refused"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Signed in"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Signed in with Alpaca."
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Signed out."
+msgstr ""
+
+#: src/service/alpaca_sign_in/loopback.rs
+msgid "Signing in with Alpaca was cancelled. You can close this tab."
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid ""
+"Signing out does not remove DegenView from your Connected Apps at Alpaca."
 msgstr ""
 
 #: src/model/drawings/tool.rs
@@ -18075,6 +18190,18 @@ msgstr ""
 #: src/pine_studio/preview/chart.rs
 msgid ""
 "Stock candles come from Alpaca. Add your keys in Settings to test on stocks."
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid ""
+"Stock data uses this sign-in. Live trading, dividends and splits still use API"
+" keys."
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid ""
+"Stock data uses this sign-in. Your saved API keys are kept, and used again if "
+"you sign out. Live trading, dividends and splits still use API keys."
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
@@ -19919,6 +20046,14 @@ msgid ""
 "control."
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "The sign-in expired. Try again."
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "The sign-in was not approved in time. Try again."
+msgstr ""
+
 #: src/ui/drawing/properties/style.rs
 msgid "The signed number of bars from start to end."
 msgstr ""
@@ -21673,6 +21808,10 @@ msgstr ""
 msgid "Use the editor's own size"
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Use your Alpaca account"
+msgstr ""
+
 #: src/ui/settings/provider_card.rs
 msgid "Use {name}"
 msgstr ""
@@ -22004,6 +22143,10 @@ msgstr ""
 
 #: src/pine_studio/ai/panel.rs
 msgid "Wait for the assistant to finish."
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Waiting for Alpaca"
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs

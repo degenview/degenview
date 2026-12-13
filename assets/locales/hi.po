@@ -24789,3 +24789,144 @@ msgstr "नया लेआउट"
 #: src/ui/kit/timeframe_picker/sidebar.rs
 msgid "Type a number, then choose a unit"
 msgstr "संख्या लिखें, फिर इकाई चुनें"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Alpaca did not accept the sign-in for market data: {reason}"
+msgstr "Alpaca ने बाज़ार डेटा के लिए साइन इन स्वीकार नहीं किया: {reason}"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Alpaca did not give DegenView access."
+msgstr "Alpaca ने DegenView को पहुँच नहीं दी।"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Alpaca refused the sign-in. Try again."
+msgstr "Alpaca ने साइन इन अस्वीकार कर दिया। फिर कोशिश करें।"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Approve DegenView in the browser window that opened."
+msgstr "खुली ब्राउज़र विंडो में DegenView को मंज़ूरी दें।"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Authorize DegenView"
+msgstr "DegenView को अधिकृत करें"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Before authorizing, learn more about DegenView."
+msgstr "अधिकृत करने से पहले DegenView के बारे में और जानें।"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid ""
+"By allowing DegenView to access your Alpaca account, you are granting "
+"DegenView access to your account information and authorization to place "
+"transactions in your account at your direction. Alpaca does not warrant or "
+"guarantee that DegenView will work as advertised or expected."
+msgstr "DegenView को अपने Alpaca खाते तक पहुँचने की अनुमति देकर, आप DegenView को अपने खाते की जानकारी तक पहुँच और अपने निर्देश पर अपने खाते में लेन-देन करने का अधिकार दे रहे हैं। Alpaca इस बात की वारंटी या गारंटी नहीं देता कि DegenView विज्ञापित या अपेक्षित रूप से काम करेगा।"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Connect with Alpaca"
+msgstr "Alpaca से कनेक्ट करें"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Continue to Alpaca"
+msgstr "Alpaca पर जारी रखें"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Could not reach DegenView's sign-in service."
+msgstr "DegenView की साइन-इन सेवा तक नहीं पहुँचा जा सका।"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Could not save the sign-in: {error}"
+msgstr "साइन इन सहेजा नहीं जा सका: {error}"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Could not sign out: {error}"
+msgstr "साइन आउट नहीं हो सका: {error}"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView could not start the sign-in on this computer."
+msgstr "DegenView इस कंप्यूटर पर साइन इन शुरू नहीं कर सका।"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView's sign-in service answered with an error ({status})."
+msgstr "DegenView की साइन-इन सेवा ने त्रुटि लौटाई ({status})।"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Open Again"
+msgstr "फिर से खोलें"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Open Alpaca Connect"
+msgstr "Alpaca Connect खोलें"
+
+#: src/service/alpaca_sign_in/loopback.rs
+msgid "Return to DegenView to finish signing in. You can close this tab."
+msgstr "साइन इन पूरा करने के लिए DegenView पर लौटें। आप यह टैब बंद कर सकते हैं।"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign Out"
+msgstr "साइन आउट"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign in with Alpaca"
+msgstr "Alpaca से साइन इन करें"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid ""
+"Sign in with your Alpaca account instead of creating an API key. DegenView "
+"never sees your Alpaca password."
+msgstr "API कुंजी बनाने के बजाय अपने Alpaca खाते से साइन इन करें। DegenView आपका Alpaca पासवर्ड कभी नहीं देखता।"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid ""
+"Sign in with your Alpaca account instead of using the API keys below. Your "
+"keys stay saved, and are used again if you sign out."
+msgstr "नीचे दी गई API कुंजियों के बजाय अपने Alpaca खाते से साइन इन करें। आपकी कुंजियाँ सहेजी रहती हैं और साइन आउट करने पर फिर से इस्तेमाल होती हैं।"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Signed in"
+msgstr "साइन इन है"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Signed in with Alpaca."
+msgstr "Alpaca से साइन इन हो गया।"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Signed out."
+msgstr "साइन आउट हो गया।"
+
+#: src/service/alpaca_sign_in/loopback.rs
+msgid "Signing in with Alpaca was cancelled. You can close this tab."
+msgstr "Alpaca से साइन इन रद्द कर दिया गया। आप यह टैब बंद कर सकते हैं।"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid ""
+"Signing out does not remove DegenView from your Connected Apps at Alpaca."
+msgstr "साइन आउट करने पर DegenView, Alpaca में आपके कनेक्टेड ऐप्स से नहीं हटता।"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid ""
+"Stock data uses this sign-in. Live trading, dividends and splits still use API"
+" keys."
+msgstr "स्टॉक डेटा इसी साइन इन का उपयोग करता है। लाइव ट्रेडिंग, लाभांश और स्प्लिट अब भी API कुंजियों का उपयोग करते हैं।"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid ""
+"Stock data uses this sign-in. Your saved API keys are kept, and used again if "
+"you sign out. Live trading, dividends and splits still use API keys."
+msgstr "स्टॉक डेटा इसी साइन इन का उपयोग करता है। आपकी सहेजी गई API कुंजियाँ बनी रहती हैं और साइन आउट करने पर फिर से इस्तेमाल होती हैं। लाइव ट्रेडिंग, लाभांश और स्प्लिट अब भी API कुंजियों का उपयोग करते हैं।"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "The sign-in expired. Try again."
+msgstr "साइन इन की अवधि समाप्त हो गई। फिर कोशिश करें।"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "The sign-in was not approved in time. Try again."
+msgstr "साइन इन समय पर मंज़ूर नहीं हुआ। फिर कोशिश करें।"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Use your Alpaca account"
+msgstr "अपना Alpaca खाता इस्तेमाल करें"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Waiting for Alpaca"
+msgstr "Alpaca की प्रतीक्षा"

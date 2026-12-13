@@ -1,4 +1,5 @@
 pub mod alert;
+pub mod alpaca_sign_in;
 pub mod annotation;
 pub mod archive;
 pub mod cache;
@@ -31,6 +32,7 @@ pub mod work_queue;
 
 use degenview_market::candles::normalize;
 use degenview_market::error::{ErrorKind, ProviderError};
+use degenview_market::ports::credentials::AlpacaAuth;
 use degenview_market::venue::Venue;
 use degenview_market::venue::candles::{CandleRequest, Span};
 use degenview_market::venue::exchange::ExchangeVenue;
@@ -100,7 +102,16 @@ pub fn is_paced(source: DataSource) -> bool {
 
 /// Settings ▸ Alpaca ▸ Test Connection, with the keys typed on the page.
 pub fn alpaca_test_connection(key_id: &str, secret_key: &str) -> Result<(), ProviderError> {
-    wiring::venues().alpaca.test_connection(key_id, secret_key)
+    wiring::venues()
+        .alpaca
+        .test_connection(&AlpacaAuth::keys(key_id, secret_key))
+}
+
+/// Settings ▸ Alpaca ▸ Test Connection, with the token Alpaca's sign-in gave.
+pub fn alpaca_test_sign_in(access_token: &str) -> Result<(), ProviderError> {
+    wiring::venues()
+        .alpaca
+        .test_connection(&AlpacaAuth::token(access_token))
 }
 
 /// Settings ▸ Oanda ▸ Test Connection, with the login typed on the page.

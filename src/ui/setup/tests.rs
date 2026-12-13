@@ -554,7 +554,7 @@ fn the_progress_header_lines_up_with_the_body_and_the_footer() {
 #[test]
 fn sections_of_a_step_page_are_a_section_apart() {
     // The how-to follows "What you get" as one Settings section follows another: not with the
-    // page's own gap added to the section's. The key form comes after the how-to.
+    // page's own gap added to the section's. The keys, folded in their row, come after the how-to.
     let mut scene = scene(Occasion::First, Page::Step(StepKey::Alpaca));
     let reason = scene.rects(words::why(StepKey::Alpaca));
     let benefits = scene.rects("What you get");
@@ -575,10 +575,10 @@ fn sections_of_a_step_page_are_a_section_apart() {
     );
     let shown = scene.words();
     let at = |text: &str| shown.iter().position(|shown| shown == text);
-    let (steps, field) = (at("Getting your keys"), at("PK…"));
+    let (steps, keys) = (at("Getting your keys"), at("API credentials"));
     assert!(
-        steps.is_some() && field.is_some() && steps < field,
-        "the how-to comes before the form: {shown:?}"
+        steps.is_some() && keys.is_some() && steps < keys,
+        "the how-to comes before the keys: {shown:?}"
     );
 }
 

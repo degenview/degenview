@@ -25,7 +25,7 @@ struct SavedKeys;
 
 impl AlpacaCredentials for SavedKeys {
     fn keys(&self) -> Option<AlpacaKeys> {
-        api_keys::alpaca_credentials().map(|(key_id, secret)| AlpacaKeys { key_id, secret })
+        api_keys::alpaca_keys().map(|(key_id, secret)| AlpacaKeys { key_id, secret })
     }
 }
 
