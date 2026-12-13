@@ -4111,6 +4111,7 @@ msgstr ""
 #: src/ui/indicator_picker/footer.rs
 #: src/ui/kit/dialog/mod.rs
 #: src/ui/paper/tables.rs
+#: src/ui/pine/settings_popover.rs
 #: src/ui/settings/data_sources/words.rs
 #: src/ui/setup/mod.rs
 #: src/ui/snapshot_studio/window/mod.rs
@@ -6359,6 +6360,10 @@ msgstr ""
 msgid "Do not tick Transfer. DegenView never moves funds and does not need it."
 msgstr ""
 
+#: src/ui/pine/settings_popover.rs
+msgid "Dock beside the charts"
+msgstr ""
+
 #: src/ui/fundamentals/financials/filings.rs
 msgid "Document"
 msgstr ""
@@ -7483,6 +7488,7 @@ msgstr ""
 #: src/model/mcp/activity.rs
 #: src/model/paper/format.rs
 #: src/ui/broker/panel.rs
+#: src/ui/chart/symbol_picker/options/rows.rs
 msgid "Expired"
 msgstr ""
 
@@ -7490,8 +7496,22 @@ msgstr ""
 msgid "Expires"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires in {count} day"
+msgid_plural "Expires in {count} days"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/ui/mcp/confirmation.rs
 msgid "Expires in {time}."
+msgstr ""
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires today"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires tomorrow"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/tabs.rs
@@ -20934,11 +20954,16 @@ msgstr ""
 
 #: src/model/alert/feed.rs
 #: src/model/mcp/activity.rs
+#: src/ui/chart/symbol_picker/options/rows.rs
 msgid "Today"
 msgstr ""
 
 #: src/pine_studio/menu_bar/edit.rs
 msgid "Toggle Comment"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Tomorrow"
 msgstr ""
 
 #: src/model/watchlist/mod.rs
@@ -21472,6 +21497,10 @@ msgstr ""
 
 #: src/ui/workspace/toolbar.rs
 msgid "Undo ({shortcut})"
+msgstr ""
+
+#: src/ui/pine/settings_popover.rs
+msgid "Undock"
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/mod.rs
@@ -23233,6 +23262,12 @@ msgstr ""
 #: src/pine_studio/editor/navigation.rs
 msgid "in {context}"
 msgstr ""
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "in {count} day"
+msgid_plural "in {count} days"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/pine_studio/debug/panel/mod.rs
 msgid "in {frame}"
@@ -26141,12 +26176,24 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/options/rows.rs
 msgctxt "option chain column"
-msgid "Ask"
+msgid "Bid × Ask"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/detail/mod.rs
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "Breakeven"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/detail/mod.rs
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "Delta"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/options/rows.rs
 msgctxt "option chain column"
-msgid "Bid"
+msgid "Distance"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/options/rows.rs
@@ -26154,6 +26201,7 @@ msgctxt "option chain column"
 msgid "IV"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/detail/mod.rs
 #: src/ui/chart/symbol_picker/options/rows.rs
 msgctxt "option chain column"
 msgid "Last"
@@ -26168,6 +26216,12 @@ msgstr ""
 #: src/ui/chart/symbol_picker/options/rows.rs
 msgctxt "option chain column"
 msgid "Strike"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/detail/mod.rs
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "Theo price"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/options/rows.rs
@@ -26454,6 +26508,11 @@ msgstr ""
 #: src/ui/replay/bar.rs
 msgctxt "replay button"
 msgid "Start"
+msgstr ""
+
+#: src/ui/pine/settings_popover.rs
+msgctxt "script inputs"
+msgid "Auto apply"
 msgstr ""
 
 #: src/ui/pine/settings_popover.rs

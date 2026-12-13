@@ -444,7 +444,10 @@ fn item_name(item: &Item) -> String {
         Item::Event(head) => head.title.clone(),
         Item::Tile(tile) => tile.title.clone(),
         Item::Underlying(result) => result.full_symbol.clone(),
-        Item::Contract(contract) => contract.result.full_symbol.clone(),
+        Item::Strike(strike) => strike
+            .active()
+            .map(|contract| contract.result.full_symbol.clone())
+            .unwrap_or_default(),
     }
 }
 
@@ -692,10 +695,21 @@ fn the_stocks_open_at_their_top_after_a_chain_scrolled_down() {
 }
 
 #[test]
-fn the_chain_switches_sides_narrows_by_strike_and_escape_leads_back_before_it_closes() {
+fn the_chain_moves_its_cursor_between_calls_and_puts_narrows_by_strike_and_escape_leads_back_before_it_closes()
+ {
     let mut rig = apple_chain();
+    assert_eq!(
+        rig.picker.highlighted().expect("a call").symbol,
+        "AAPL261218C00200000"
+    );
     rig.key(Key::ArrowRight, Modifiers::NONE);
     rig.settle();
+    // The strike stays; the cursor crosses to its put.
+    assert_eq!(
+        rig.picker.highlighted().expect("a put").symbol,
+        "AAPL261218P00200000"
+    );
+    assert_eq!(rig.names().len(), 7);
     assert!(rig.names().iter().all(|name| name.contains('P')));
     rig.type_text("19");
     assert_eq!(rig.names(), ["AAPL261218P00190000", "AAPL261218P00195000"]);
@@ -705,6 +719,73 @@ fn the_chain_switches_sides_narrows_by_strike_and_escape_leads_back_before_it_cl
     assert_eq!(rig.picker.options.underlying(), None);
     rig.key(Key::Escape, Modifiers::NONE);
     assert!(!rig.picker.is_open());
+}
+
+#[test]
+fn the_sheet_is_wide_only_on_a_chain_and_eases_between_the_two_widths() {
+    let mut rig = Rig::sized(1500.0, 760.0, "");
+    rig.picker.set_scope(Scope::Options);
+    rig.settle();
+    // The stocks to choose from fit the ordinary sheet.
+    assert_eq!(rig.picker.sheet_width, Some(SIZE.x));
+    rig.type_text("AAPL");
+    rig.settle();
+    rig.key(Key::Enter, Modifiers::NONE);
+    // One frame later it is on its way, no further than a step, and not yet there.
+    rig.frame(Vec::new());
+    let on_the_way = rig.picker.sheet_width.expect("a width");
+    assert!(
+        on_the_way > SIZE.x && on_the_way < OPTIONS_WIDTH,
+        "{on_the_way}"
+    );
+    rig.settle();
+    assert_eq!(rig.picker.sheet_width, Some(OPTIONS_WIDTH));
+    rig.key(Key::Escape, Modifiers::NONE);
+    rig.settle();
+    assert_eq!(rig.picker.sheet_width, Some(SIZE.x));
+}
+
+/// Where the put of `strike` is painted: well to the right of the strike's plate.
+fn put_of(rig: &mut Rig, strike: &str) -> egui::Pos2 {
+    rig.at_text(strike) + egui::vec2(190.0, 0.0)
+}
+
+#[test]
+fn the_pointer_moves_the_cursor_to_the_half_it_is_over_and_a_click_picks_that_contract() {
+    let mut rig = apple_chain();
+    let put = put_of(&mut rig, "205");
+    rig.frame(vec![egui::Event::PointerMoved(put)]);
+    rig.frame(vec![egui::Event::PointerMoved(put + egui::vec2(1.0, 0.0))]);
+    // The highlighted row is read at the start of the next frame.
+    rig.frame(Vec::new());
+    assert_eq!(
+        rig.picker.highlighted().expect("a put").symbol,
+        "AAPL261218P00205000"
+    );
+    let Some(Output::Replace(picked)) = rig.frame(click_at(put)) else {
+        panic!("a click on a put replaces the chart's market");
+    };
+    assert_eq!(picked.full_symbol, "AAPL261218P00205000");
+}
+
+#[test]
+fn the_share_s_price_is_a_line_between_its_strikes_and_each_side_shows_its_open_interest() {
+    let mut rig = apple_chain();
+    // 201.50: the line is over 205, whose row is under it.
+    let line = rig.at_text("AAPL 201.50");
+    let strike_200 = rig.at_text("200");
+    let strike_205 = rig.at_text("205");
+    assert!(strike_200.y < line.y && line.y < strike_205.y);
+    for caption in [
+        "Calls",
+        "Puts",
+        "Strike",
+        "Bid × Ask",
+        "Open int.",
+        "Volume",
+    ] {
+        rig.at_text(caption);
+    }
 }
 
 #[test]
@@ -1919,7 +2000,8 @@ fn comparing_offers_only_the_tabs_whose_markets_can_be_drawn_over_a_chart() {
     );
 }
 
-/// The picker as pictures. Run by hand with `DEGENVIEW_GALLERY_DIR` set.
+/// The picker as pictures. Run by hand with `DEGENVIEW_GALLERY_DIR` set (and `DEGENVIEW_GALLERY_ONLY`
+/// to draw some of them).
 #[test]
 #[ignore = "writes images for a person to look at"]
 fn gallery_of_the_symbol_picker() {
@@ -2099,7 +2181,7 @@ fn gallery_of_the_symbol_picker() {
             rig.picker.set_scope(Scope::Options);
             rig.picker.open_chain(DataSource::Alpaca, "AAPL");
         }),
-        ("symbol-picker-options-chain", 1100.0, |rig| {
+        ("symbol-picker-options-chain", 1400.0, |rig| {
             rig.picker.set_scope(Scope::Options);
             rig.picker.open_chain(DataSource::Yahoo, "AAPL");
         }),
@@ -2130,6 +2212,10 @@ fn gallery_of_the_symbol_picker() {
         ("light", theme::AppTheme::Light),
     ] {
         for (name, width, setup) in scenes {
+            // `DEGENVIEW_GALLERY_ONLY=options` draws only the pictures whose name has it.
+            if std::env::var("DEGENVIEW_GALLERY_ONLY").is_ok_and(|only| !name.contains(&only)) {
+                continue;
+            }
             let mut rig = Rig::sized(width, 760.0, "");
             theme::apply(&rig.screen.ctx, appearance);
             rig.quote = Some(bitcoin.clone());

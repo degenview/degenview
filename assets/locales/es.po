@@ -4000,6 +4000,19 @@ msgctxt "script inputs"
 msgid "Compact"
 msgstr "Compacto"
 
+#: src/ui/pine/settings_popover.rs
+msgctxt "script inputs"
+msgid "Auto apply"
+msgstr "Aplicar automáticamente"
+
+#: src/ui/pine/settings_popover.rs
+msgid "Undock"
+msgstr "Desacoplar"
+
+#: src/ui/pine/settings_popover.rs
+msgid "Dock beside the charts"
+msgstr "Acoplar junto a los gráficos"
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Compact stats"
 msgstr "Estadísticas compactas"
@@ -24432,12 +24445,20 @@ msgid "Option"
 msgstr "Opción"
 
 msgctxt "option chain column"
-msgid "Ask"
-msgstr "Ask"
+msgid "Bid × Ask"
+msgstr "Bid × Ask"
 
 msgctxt "option chain column"
-msgid "Bid"
-msgstr "Bid"
+msgid "Breakeven"
+msgstr "Equilibrio"
+
+msgctxt "option chain column"
+msgid "Delta"
+msgstr "Delta"
+
+msgctxt "option chain column"
+msgid "Distance"
+msgstr "Distancia"
 
 msgctxt "option chain column"
 msgid "IV"
@@ -24454,6 +24475,10 @@ msgstr "Int. abierto"
 msgctxt "option chain column"
 msgid "Strike"
 msgstr "Ejercicio"
+
+msgctxt "option chain column"
+msgid "Theo price"
+msgstr "Precio teórico"
 
 msgctxt "option chain column"
 msgid "Volume"
@@ -24835,3 +24860,27 @@ msgstr "Usar claves de API"
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "Your saved API keys stay, and are used again if you sign out."
 msgstr "Tus claves de API guardadas se conservan y se vuelven a usar si cierras la sesión."
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires today"
+msgstr "Vence hoy"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires tomorrow"
+msgstr "Vence mañana"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires in {count} day"
+msgid_plural "Expires in {count} days"
+msgstr[0] "Vence en {count} día"
+msgstr[1] "Vence en {count} días"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Tomorrow"
+msgstr "Mañana"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "in {count} day"
+msgid_plural "in {count} days"
+msgstr[0] "en {count} día"
+msgstr[1] "en {count} días"

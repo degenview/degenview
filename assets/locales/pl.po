@@ -26811,19 +26811,32 @@ msgstr "Świece"
 
 #: src/ui/chart/symbol_picker/options/rows.rs
 msgctxt "option chain column"
-msgid "Ask"
-msgstr "Ask"
+msgid "Bid × Ask"
+msgstr "Bid × Ask"
+
+#: src/ui/chart/symbol_picker/detail/mod.rs
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "Breakeven"
+msgstr "Próg rentowności"
+
+#: src/ui/chart/symbol_picker/detail/mod.rs
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "Delta"
+msgstr "Delta"
 
 #: src/ui/chart/symbol_picker/options/rows.rs
 msgctxt "option chain column"
-msgid "Bid"
-msgstr "Bid"
+msgid "Distance"
+msgstr "Odległość"
 
 #: src/ui/chart/symbol_picker/options/rows.rs
 msgctxt "option chain column"
 msgid "IV"
 msgstr "IV"
 
+#: src/ui/chart/symbol_picker/detail/mod.rs
 #: src/ui/chart/symbol_picker/options/rows.rs
 msgctxt "option chain column"
 msgid "Last"
@@ -26839,6 +26852,12 @@ msgstr "Otwarta liczba kontraktów"
 msgctxt "option chain column"
 msgid "Strike"
 msgstr "Cena wykonania"
+
+#: src/ui/chart/symbol_picker/detail/mod.rs
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "Theo price"
+msgstr "Cena teoret."
 
 #: src/ui/chart/symbol_picker/options/rows.rs
 msgctxt "option chain column"
@@ -27121,6 +27140,19 @@ msgstr "Rozpocznij"
 msgctxt "script inputs"
 msgid "Compact"
 msgstr "Kompakt"
+
+#: src/ui/pine/settings_popover.rs
+msgctxt "script inputs"
+msgid "Auto apply"
+msgstr "Stosuj automatycznie"
+
+#: src/ui/pine/settings_popover.rs
+msgid "Undock"
+msgstr "Odepnij panel"
+
+#: src/ui/pine/settings_popover.rs
+msgid "Dock beside the charts"
+msgstr "Zadokuj obok wykresów"
 
 #: src/pine_studio/ai/review_view.rs
 msgctxt "select changes"
@@ -27497,3 +27529,29 @@ msgstr "Użyj kluczy API"
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "Your saved API keys stay, and are used again if you sign out."
 msgstr "Zapisane klucze API zostają i będą znów używane po wylogowaniu."
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires today"
+msgstr "Wygasa dziś"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires tomorrow"
+msgstr "Wygasa jutro"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires in {count} day"
+msgid_plural "Expires in {count} days"
+msgstr[0] "Wygasa za {count} dzień"
+msgstr[1] "Wygasa za {count} dni"
+msgstr[2] "Wygasa za {count} dni"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Tomorrow"
+msgstr "Jutro"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "in {count} day"
+msgid_plural "in {count} days"
+msgstr[0] "za {count} dzień"
+msgstr[1] "za {count} dni"
+msgstr[2] "za {count} dni"

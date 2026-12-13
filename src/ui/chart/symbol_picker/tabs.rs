@@ -190,7 +190,14 @@ fn filter_button(ui: &mut Ui, area: Rect, menu: &FilterMenu, compact: bool) -> O
     let rows: Vec<(&str, Option<&str>)> = menu
         .entries
         .iter()
-        .map(|(_, label)| (label.as_str(), Some("")))
+        .enumerate()
+        .map(|(at, (_, label))| {
+            // The chosen row's check sits beyond a hint, so an empty one still leaves its room.
+            (
+                label.as_str(),
+                Some(menu.hints.get(at).map_or("", String::as_str)),
+            )
+        })
         .chain(headings.iter().flatten().map(|heading| (*heading, None)))
         .collect();
     // The categories make the list tall: it scrolls where the window has no room for it.
@@ -202,11 +209,14 @@ fn filter_button(ui: &mut Ui, area: Rect, menu: &FilterMenu, compact: bool) -> O
             .max_height(room)
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing = Vec2::ZERO;
-                for ((filter, label), heading) in menu.entries.iter().zip(&headings) {
+                for (at, ((filter, label), heading)) in
+                    menu.entries.iter().zip(&headings).enumerate()
+                {
                     if let Some(heading) = heading {
                         kit::menu_heading(ui, heading);
                     }
                     let mut row = kit::MenuRow::new(label);
+                    row.shortcut = menu.hints.get(at).map(String::as_str);
                     row.reserve_icon = false;
                     row.current = *filter == menu.current;
                     if kit::menu_row(ui, row).clicked() {
@@ -237,6 +247,8 @@ pub(super) struct FilterMenu {
     pub(super) active: bool,
     pub(super) tip: &'static str,
     pub(super) entries: Vec<(Filter, String)>,
+    /// What each entry adds at its trailing edge, in step with `entries`: none for a menu without.
+    pub(super) hints: Vec<String>,
     pub(super) current: Filter,
 }
 
@@ -265,12 +277,13 @@ impl FilterMenu {
             active: current.is_some(),
             tip: tr!("Filter by portfolio"),
             entries,
+            hints: Vec::new(),
             current: Filter::Portfolio(current),
         })
     }
 
     /// The dates an option chain expires on, with `current` chosen; `None` before they are known.
-    pub(super) fn expiries(expiries: &[i64], current: Option<i64>) -> Option<Self> {
+    pub(super) fn expiries(expiries: &[i64], current: Option<i64>, now_ms: i64) -> Option<Self> {
         let current = current?;
         if expiries.is_empty() {
             return None;
@@ -283,6 +296,10 @@ impl FilterMenu {
             entries: expiries
                 .iter()
                 .map(|&day| (Filter::Expiry(day), name(day)))
+                .collect(),
+            hints: expiries
+                .iter()
+                .map(|&day| super::options::rows::time_left(day, now_ms))
                 .collect(),
             current: Filter::Expiry(current),
         })
@@ -306,6 +323,7 @@ impl FilterMenu {
             active: chosen.is_some(),
             tip: tr!("Filter by exchange"),
             entries,
+            hints: Vec::new(),
             current: Filter::Venue(chosen),
         })
     }

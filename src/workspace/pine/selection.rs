@@ -17,7 +17,7 @@ impl ChartWorkspace {
             |popover| !matches!(kind, IndicatorKey::Script(id) if popover.is_for(chart_id, id)),
         );
         if others {
-            self.script_popover = None;
+            self.dismiss_script_popover();
         }
         self.selected_indicator = Some((chart_id, kind));
         self.focus_chart(chart_id);
