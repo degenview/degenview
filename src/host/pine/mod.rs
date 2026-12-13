@@ -884,6 +884,34 @@ mod tests {
         }
     }
 
+    /// What a request reads of the market it names is what a chart of it would: its type, its
+    /// dealer's hours and the hours its ticker names, which its ticker id keeps.
+    #[test]
+    fn a_requested_symbol_is_what_a_chart_of_it_would_read() {
+        use degenview_market_core::market::bucket::Grid;
+        let provider = KlineSecurityDataProvider::holding(SeriesHold::default());
+        let gold = provider.symbol_info("OANDA:XAU_USD");
+        assert_eq!(
+            (gold.kind.as_str(), gold.trading_day_hours),
+            ("cfd", Some(Grid::Globex))
+        );
+        assert_eq!(gold.ticker_id, "OANDA:XAU_USD");
+        let pair = provider.symbol_info("oanda:eur_usd");
+        assert_eq!(
+            (pair.kind.as_str(), pair.trading_day_hours),
+            ("forex", Some(Grid::Forex))
+        );
+        let coin = provider.symbol_info("BINANCE:BTCUSDT");
+        assert_eq!(
+            (coin.kind.as_str(), coin.trading_day_hours),
+            ("crypto", None)
+        );
+        // An unknown name is only a name.
+        let unknown = provider.symbol_info("NOWHERE:THING");
+        assert_eq!(unknown.ticker, "THING");
+        assert_eq!(unknown.grid, Grid::Utc);
+    }
+
     #[test]
     fn a_run_that_asks_for_own_data_is_marked_and_so_is_the_one_after_it() {
         let hold = SeriesHold::default();

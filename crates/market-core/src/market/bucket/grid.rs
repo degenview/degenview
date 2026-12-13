@@ -166,6 +166,11 @@ impl Grid {
                 .any(|(from, to)| (*from..*to).contains(&(t_ms - open)))
     }
 
+    /// The trading day whose session is trading at `t_ms` ([`Grid::trades_at`]).
+    pub fn trading_day_at(self, t_ms: i64) -> Option<i64> {
+        self.trades_at(t_ms).then(|| self.session_at(t_ms).0)
+    }
+
     /// Where the sessions of the trading day `day` stop trading, earliest first.
     pub(crate) fn session_stops_ms(self, day: i64) -> impl DoubleEndedIterator<Item = i64> {
         let open = forex::day_open_ms(day) + self.session_open_ms();
