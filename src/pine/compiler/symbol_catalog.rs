@@ -223,7 +223,6 @@ pub const RESERVED_CONSTANTS: &[&str] = &[
     "text.format_italic",
     "text.wrap_none",
     "text.wrap_auto",
-    "display.pine_screener",
     "plot.style_line",
     "plot.style_linebr",
     "plot.style_stepline",

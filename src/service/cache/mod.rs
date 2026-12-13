@@ -48,6 +48,15 @@ pub fn policy(listing: impl Into<Listing>, timeframe: Timeframe) -> Option<Polic
     Some(Policy { fresh })
 }
 
+/// Whether a fetch leaves what it brought in the cache.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Keep {
+    Yes,
+    /// A reader of many series (a scan): it uses a fresh held series, patches and stores nothing,
+    /// so the series the charts hold stay.
+    No,
+}
+
 struct Entry {
     fetched: Instant,
     /// The `limit` the series was fetched for: a request for more cannot be answered from it.
@@ -112,6 +121,7 @@ pub fn fetch(
     timeframe: Timeframe,
     limit: u32,
     policy: Policy,
+    keep: Keep,
     fetch: impl Fn(u32) -> Result<Vec<Kline>, ProviderError>,
 ) -> Result<Vec<Kline>, ProviderError> {
     let source = symbol.source();
@@ -150,7 +160,7 @@ pub fn fetch(
         if age < policy.fresh {
             return Ok(newest(&candles, limit));
         }
-        if age < MAX_PATCH_AGE {
+        if keep == Keep::Yes && age < MAX_PATCH_AGE {
             match fetch(TAIL_LIMIT) {
                 Ok(tail) => {
                     if let Some(merged) = patched(&candles, &tail) {
@@ -166,6 +176,9 @@ pub fn fetch(
         }
     }
     let candles = fetch(limit)?;
+    if keep == Keep::No {
+        return Ok(candles);
+    }
     Ok(store(&key, limit, candles, limit))
 }
 
@@ -278,19 +291,39 @@ mod tests {
             })
         };
         let symbol = VenueSymbol::new(DataSource::Coinbase, "patch-test");
-        let first = fetch(&symbol, Timeframe::HOUR_1, 10, LONG, provider).unwrap();
+        let first = fetch(&symbol, Timeframe::HOUR_1, 10, LONG, Keep::Yes, provider).unwrap();
         assert_eq!(first.len(), 10);
         // Served from memory.
-        fetch(&symbol, Timeframe::HOUR_1, 10, LONG, provider).unwrap();
+        fetch(&symbol, Timeframe::HOUR_1, 10, LONG, Keep::Yes, provider).unwrap();
         assert_eq!(calls.load(Ordering::SeqCst), 1);
         // No longer fresh: only the tail is asked for, and the series keeps its length.
-        let patched = fetch(&symbol, Timeframe::HOUR_1, 10, STALE, provider).unwrap();
+        let patched = fetch(&symbol, Timeframe::HOUR_1, 10, STALE, Keep::Yes, provider).unwrap();
         assert_eq!(*asked.lock().unwrap(), [10, TAIL_LIMIT]);
         assert_eq!(patched.len(), 10);
         assert_eq!(patched.last().unwrap().open_time, 110);
         // More than was held needs a whole fetch.
-        fetch(&symbol, Timeframe::HOUR_1, 50, LONG, provider).unwrap();
+        fetch(&symbol, Timeframe::HOUR_1, 50, LONG, Keep::Yes, provider).unwrap();
         assert_eq!(*asked.lock().unwrap(), [10, TAIL_LIMIT, 50]);
+    }
+
+    #[test]
+    fn a_reader_of_many_series_leaves_none_behind() {
+        let calls = AtomicUsize::new(0);
+        let provider = |_: u32| {
+            calls.fetch_add(1, Ordering::SeqCst);
+            Ok(series(0..10))
+        };
+        let symbol = VenueSymbol::new(DataSource::Coinbase, "unkept-test");
+        fetch(&symbol, Timeframe::HOUR_1, 10, LONG, Keep::No, provider).unwrap();
+        fetch(&symbol, Timeframe::HOUR_1, 10, LONG, Keep::No, provider).unwrap();
+        assert_eq!(calls.load(Ordering::SeqCst), 2, "nothing was kept");
+        // What a chart holds is used, and not patched: the scan only reads it.
+        fetch(&symbol, Timeframe::HOUR_1, 10, LONG, Keep::Yes, provider).unwrap();
+        assert_eq!(calls.load(Ordering::SeqCst), 3);
+        fetch(&symbol, Timeframe::HOUR_1, 10, LONG, Keep::No, provider).unwrap();
+        assert_eq!(calls.load(Ordering::SeqCst), 3, "a fresh series is served");
+        fetch(&symbol, Timeframe::HOUR_1, 10, STALE, Keep::No, provider).unwrap();
+        assert_eq!(calls.load(Ordering::SeqCst), 4, "a stale one is fetched whole");
     }
 
     #[test]
@@ -309,6 +342,7 @@ mod tests {
             Timeframe::DAY_1,
             10,
             STALE,
+            Keep::Yes,
             provider,
         )
         .unwrap();
@@ -317,6 +351,7 @@ mod tests {
             Timeframe::DAY_1,
             10,
             STALE,
+            Keep::Yes,
             provider,
         )
         .unwrap();
@@ -342,6 +377,7 @@ mod tests {
             Timeframe::HOUR_1,
             10,
             STALE,
+            Keep::Yes,
             provider,
         )
         .unwrap();
@@ -350,6 +386,7 @@ mod tests {
             Timeframe::HOUR_1,
             10,
             STALE,
+            Keep::Yes,
             provider,
         );
         assert_eq!(refreshed.unwrap().len(), 10);
@@ -375,6 +412,7 @@ mod tests {
             Timeframe::HOUR_1,
             10,
             STALE,
+            Keep::Yes,
             provider,
         )
         .unwrap();
@@ -383,6 +421,7 @@ mod tests {
             Timeframe::HOUR_1,
             10,
             STALE,
+            Keep::Yes,
             provider,
         );
         assert!(refreshed.unwrap_err().is_rate_limited());
@@ -397,6 +436,7 @@ mod tests {
             Timeframe::HOUR_1,
             10,
             STALE,
+            Keep::Yes,
             ok,
         )
         .unwrap();
@@ -412,6 +452,7 @@ mod tests {
                 Timeframe::HOUR_1,
                 10,
                 STALE,
+                Keep::Yes,
                 broken
             )
             .is_err()
@@ -430,6 +471,7 @@ mod tests {
                         Timeframe::HOUR_1,
                         10,
                         LONG,
+                        Keep::Yes,
                         |_| {
                             calls.fetch_add(1, Ordering::SeqCst);
                             std::thread::sleep(Duration::from_millis(60));
@@ -459,6 +501,7 @@ mod tests {
             Timeframe::DAY_1,
             10,
             LONG,
+            Keep::Yes,
             provider,
         )
         .unwrap();
@@ -469,6 +512,7 @@ mod tests {
             Timeframe::DAY_1,
             10,
             LONG,
+            Keep::Yes,
             provider,
         )
         .unwrap();

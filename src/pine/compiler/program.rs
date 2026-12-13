@@ -498,6 +498,8 @@ pub struct CompiledProgram {
     pub input_schema: InputSchema,
     /// The `input.*` calls of the schema: call-site number to the id of the input each declares.
     pub input_sites: HashMap<usize, String>,
+    /// The `plot*()` and `alertcondition()` calls, in source order, before anything runs.
+    pub output_sites: Vec<super::output_sites::OutputSite>,
     pub diagnostics: Vec<Diagnostic>,
     /// Names declared with `method`, which `value.name(…)` resolves ahead of builtins.
     pub method_names: HashSet<String>,
