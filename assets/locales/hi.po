@@ -24542,12 +24542,20 @@ msgid "Option"
 msgstr "ऑप्शन"
 
 msgctxt "option chain column"
-msgid "Ask"
-msgstr "आस्क"
+msgid "Bid × Ask"
+msgstr "बिड × आस्क"
 
 msgctxt "option chain column"
-msgid "Bid"
-msgstr "बिड"
+msgid "Breakeven"
+msgstr "ब्रेकईवन"
+
+msgctxt "option chain column"
+msgid "Delta"
+msgstr "डेल्टा"
+
+msgctxt "option chain column"
+msgid "Distance"
+msgstr "दूरी"
 
 msgctxt "option chain column"
 msgid "IV"
@@ -24564,6 +24572,10 @@ msgstr "ओपन इंट."
 msgctxt "option chain column"
 msgid "Strike"
 msgstr "स्ट्राइक"
+
+msgctxt "option chain column"
+msgid "Theo price"
+msgstr "सैद्धांतिक मूल्य"
 
 msgctxt "option chain column"
 msgid "Volume"
@@ -24802,3 +24814,27 @@ msgstr "नया लेआउट"
 #: src/ui/kit/timeframe_picker/sidebar.rs
 msgid "Type a number, then choose a unit"
 msgstr "संख्या लिखें, फिर इकाई चुनें"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires today"
+msgstr "आज समाप्त होता है"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires tomorrow"
+msgstr "कल समाप्त होता है"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires in {count} day"
+msgid_plural "Expires in {count} days"
+msgstr[0] "{count} दिन में समाप्त होता है"
+msgstr[1] "{count} दिनों में समाप्त होता है"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Tomorrow"
+msgstr "कल"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "in {count} day"
+msgid_plural "in {count} days"
+msgstr[0] "{count} दिन में"
+msgstr[1] "{count} दिनों में"

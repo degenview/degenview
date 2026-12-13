@@ -519,7 +519,9 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   orders on a delayed market fill at the late price (degenview/degenview#1067).
 - **Option contracts are ordinary markets of Yahoo and Alpaca** (`DataSource::lists_options`),
   named by their OCC symbol (`AAPL261218C00200000`). `degenview_market_core::market::option` is the
-  one reader of that spelling (`DataSource::option`). A contract is not a share: no pre or post market, fundamentals or
+  one reader of that spelling (`DataSource::option`); `option_price` beside it prices a contract
+  (Black–Scholes delta and theoretical price, the implied volatility solved from the bid/ask mid with the source's own as fallback, one assumed rate),
+  because neither source sends greeks. A contract is not a share: no pre or post market, fundamentals or
   portfolio; `syminfo.type` is `option` (New York's regular hours), volume counts contracts, prices are in cents, the logo is the underlying's
   (`multiple_of`) and quotes are taken as 15 minutes late (what Alpaca's free feed says; not
   measured on Yahoo). Paper trading counts whole

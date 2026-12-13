@@ -24449,12 +24449,20 @@ msgid "Option"
 msgstr "Opción"
 
 msgctxt "option chain column"
-msgid "Ask"
-msgstr "Ask"
+msgid "Bid × Ask"
+msgstr "Bid × Ask"
 
 msgctxt "option chain column"
-msgid "Bid"
-msgstr "Bid"
+msgid "Breakeven"
+msgstr "Equilibrio"
+
+msgctxt "option chain column"
+msgid "Delta"
+msgstr "Delta"
+
+msgctxt "option chain column"
+msgid "Distance"
+msgstr "Distancia"
 
 msgctxt "option chain column"
 msgid "IV"
@@ -24471,6 +24479,10 @@ msgstr "Int. abierto"
 msgctxt "option chain column"
 msgid "Strike"
 msgstr "Ejercicio"
+
+msgctxt "option chain column"
+msgid "Theo price"
+msgstr "Precio teórico"
 
 msgctxt "option chain column"
 msgid "Volume"
@@ -24709,3 +24721,27 @@ msgstr "Nuevo diseño"
 #: src/ui/kit/timeframe_picker/sidebar.rs
 msgid "Type a number, then choose a unit"
 msgstr "Escribe un número y elige una unidad"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires today"
+msgstr "Vence hoy"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires tomorrow"
+msgstr "Vence mañana"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires in {count} day"
+msgid_plural "Expires in {count} days"
+msgstr[0] "Vence en {count} día"
+msgstr[1] "Vence en {count} días"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Tomorrow"
+msgstr "Mañana"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "in {count} day"
+msgid_plural "in {count} days"
+msgstr[0] "en {count} día"
+msgstr[1] "en {count} días"

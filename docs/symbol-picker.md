@@ -144,16 +144,43 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     (Alpaca's need its keys), the pull-down narrows to one, and the row chosen says who lists the
     chain. Empty, it lists contracts picked lately and the well-known stocks, Yahoo's unless Alpaca
     is chosen. Return or a click on a stock opens its
-    **chain** and picks nothing (`Item::Underlying`, `Primary::OpenChain`). The chain
-    (`options/rows.rs`) has a bar (back, ticker, price, source, **Calls | Puts**), the columns Strike, Last,
-    Bid, Ask, Volume, Open int. and IV (a narrow list drops Open int., IV, then Volume), strikes in
-    the money on a faint wash, and the highlight starting at the strike nearest the share's price.
-    The pull-down at the right of the tabs is the **expiry date**. The box narrows strikes by number;
-    a letter leaves the chain and searches for another stock. Esc leads back before it closes the
-    picker, and with an empty box so does Backspace, and ← → choose calls or puts. A contract row is
-    used like any market (replace, add, compare, watchlist). The picker opened on a chart of a
-    contract starts in that contract's chain, at its strike. A chain is fetched once per date for as
-    long as the picker is open; its figures do not tick. The tab is the only way to browse; a whole
+    **chain** and picks nothing (`Item::Underlying`, `Primary::OpenChain`). The chain is laid out as
+    TradingView's: one row per strike (`Item::Strike`, `StrikeRow`), the **call at the left of the
+    strike and the put at the right**, each its own contract. The bar (`options/rows.rs`) has the
+    back button, the ticker, its price and who lists the chain; under it **Calls** and **Puts**
+    head their halves and the columns are captioned. A side shows, outermost first, Delta,
+    Breakeven, IV, Theo price, Last, Bid × Ask, Distance (the strike's gap to the share), Volume
+    (with volume over open interest under it) and Open int. (with a bar as long as its share of
+    the date's largest, green for calls and red for puts); the put side mirrors the call side with
+    Open int. next to the strike. Which of them fit is `Geometry`'s choice by need (Bid × Ask,
+    Open int., Volume, Delta, Theo price, Breakeven, Distance, IV, Last; a narrow list drops from
+    the end, never the prices) and the rest of the room is shared out in proportion. The sheet is
+    wider than on the other tabs (`OPTIONS_WIDTH`) only while a chain is open, and eases between the
+    two widths (`SymbolPicker::sheet_width`; it starts at the right one when the picker opens). The
+    preview of a contract is lower on chart and higher on figures. The bar says when the date on
+    screen ends ("Expires in 5 days", counted in New York days to the 16:00 close;
+    `option_price::days_to_expiry`). **Delta, Theo price and Breakeven are worked out
+    here**, since neither source sends greeks (`degenview_market_core::market::option_price`): the
+    Black–Scholes price and delta from the contract's implied volatility (solved from the middle of its bid and ask with this same model, `option_price::implied_volatility`; the source's own figure only when there is no usable bid and ask: none, crossed, or below what the contract is worth without volatility; the IV column and the preview show the same figure), the share's price
+    and the time to 16:00 New York on its expiry day (counted from now while the session is open, else from the last close, as TradingView does: measured on a Sunday, its figures matched this model to a cent with its own IV and three days to run), at one fixed rate (`RISK_FREE_RATE`, 4%, an
+    assumption; no source names one) and no dividends, European exercise; Breakeven is the strike
+    moved by the theoretical price. They are blank for a contract with neither a usable bid and ask nor a
+    quoted volatility, or no time left, and they will not equal TradingView's, which uses its own
+    rate and clock. A half in the money sits on a faint
+    wash, the strikes stand in a plate at the middle, and the share's price is a line across the
+    table, with its figure in a plate, over the first strike at or above it (under the last strike
+    for a price above all of them; `PriceLine`). A strike with only one side leaves the other half
+    empty. The highlight is the cursor's half of its row and starts at the strike nearest the
+    share's price. The pull-down at the right of the tabs is the **expiry date**. The box narrows
+    strikes by number; a letter leaves the chain and searches for another stock. Esc leads back
+    before it closes the picker, and with an empty box so does Backspace; ← → move the cursor
+    between the calls and the puts (`Options::set_right`), and the pointer, a click and the context
+    menu act on the half they are over. The half's contract is used like any market (replace, add,
+    watchlist; the plus at the outer edge of its side adds it and a check says it is on the tab;
+    compare is in the menu, ⌥↵ and the preview, there is no button for it in the chain). The picker opened on a chart of a
+    contract starts in that contract's chain, at its strike, on its side. A chain is fetched once per date for as
+    long as the picker is open; its figures do not tick.
+    The tab is the only way to browse; a whole
     contract symbol (`AAPL261218C00200000`) typed on All also finds it.
 - **Typed `VENUE:SYMBOL`** (`lookup.rs`, in every mode): `BINANCE:BTCUSDT`, `nasdaq: aapl`. The prefix
   is read by `degenview_market_core::market::venue`, the same parser the watchlist import uses (a provider's

@@ -26188,12 +26188,20 @@ msgid "Option"
 msgstr "Опцион"
 
 msgctxt "option chain column"
-msgid "Ask"
-msgstr "Аск"
+msgid "Bid × Ask"
+msgstr "Bid × Аск"
 
 msgctxt "option chain column"
-msgid "Bid"
-msgstr "Bid"
+msgid "Breakeven"
+msgstr "Безубыток"
+
+msgctxt "option chain column"
+msgid "Delta"
+msgstr "Дельта"
+
+msgctxt "option chain column"
+msgid "Distance"
+msgstr "Расстояние"
 
 msgctxt "option chain column"
 msgid "IV"
@@ -26210,6 +26218,10 @@ msgstr "Откр. инт."
 msgctxt "option chain column"
 msgid "Strike"
 msgstr "Страйк"
+
+msgctxt "option chain column"
+msgid "Theo price"
+msgstr "Теор. цена"
 
 msgctxt "option chain column"
 msgid "Volume"
@@ -26449,3 +26461,29 @@ msgstr "Новый макет"
 #: src/ui/kit/timeframe_picker/sidebar.rs
 msgid "Type a number, then choose a unit"
 msgstr "Введите число и выберите единицу"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires today"
+msgstr "Истекает сегодня"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires tomorrow"
+msgstr "Истекает завтра"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires in {count} day"
+msgid_plural "Expires in {count} days"
+msgstr[0] "Истекает через {count} день"
+msgstr[1] "Истекает через {count} дня"
+msgstr[2] "Истекает через {count} дней"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Tomorrow"
+msgstr "Завтра"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "in {count} day"
+msgid_plural "in {count} days"
+msgstr[0] "через {count} день"
+msgstr[1] "через {count} дня"
+msgstr[2] "через {count} дней"
