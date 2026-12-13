@@ -255,7 +255,8 @@ impl Store {
         })
     }
 
-    /// Expires every due alert with the same revision guard used by trigger claims.
+    /// Expires every due alert. The new state and revision make trigger claims and edits that
+    /// were based on the active row fail.
     pub fn expire_pine_alerts(&self, now_ms: i64) -> rusqlite::Result<usize> {
         self.in_transaction(|| {
             let mut count = 0;
@@ -283,31 +284,39 @@ impl Store {
 
     /// The claim, trigger history, and OnlyOnce completion commit before any notification or
     /// webhook. Clearing visible history leaves the once-per-bar claims intact.
+    ///
+    /// `fired` is the runner's copy of the definition, which can be one edit behind the stored
+    /// row. The trigger stands while the stored row is still active, unexpired and has the same
+    /// execution identity: a rename or a destination edit landing at a bar close must not drop
+    /// that close, which the reused controller will not emit again. The history records the
+    /// copy the message was rendered with.
     pub fn record_pine_alert_event(
         &self,
-        alert_id: u64,
-        expected_revision: u64,
+        fired: &PineAlertSubscription,
         dedupe_key: Option<&str>,
         event: &PineAlertHistoryEvent,
     ) -> rusqlite::Result<Option<u64>> {
         self.in_transaction(|| {
-            let Some(mut subscription) = self.pine_alert(alert_id)? else {
+            let Some(mut subscription) = self.pine_alert(fired.id)? else {
                 return Ok(None);
             };
             let Some(snapshot) = subscription.snapshot.as_ref() else {
                 return Ok(None);
             };
+            let identity = subscription.execution_identity();
             if !event.realtime
                 || !subscription.is_active()
-                || expected_revision != snapshot.revision
-                || event.revision != expected_revision
-                || event.alert_id != alert_id
+                || identity.is_none()
+                || identity != fired.execution_identity()
+                || Some(event.revision) != fired.snapshot.as_ref().map(|s| s.revision)
+                || event.alert_id != fired.id
                 || snapshot
                     .expires_at_ms
                     .is_some_and(|expires| expires <= event.timestamp_ms)
             {
                 return Ok(None);
             }
+            let alert_id = fired.id;
             let id = new_id();
             if let Some(key) = dedupe_key
                 && !self.insert_pine_alert_claim(id, alert_id, Some(key), event.timestamp_ms)?
@@ -339,8 +348,9 @@ impl Store {
             if matches!(snapshot.selector, PineAlertSelector::Condition(_))
                 && snapshot.frequency == PineAlertFrequency::OnlyOnce
             {
+                let revision = next_revision(snapshot.revision)?;
                 subscription.state = PineAlertState::Triggered;
-                set_revision(&mut subscription, next_revision(expected_revision)?)?;
+                set_revision(&mut subscription, revision)?;
                 self.write_pine_alert(&subscription)?;
             }
             Ok(Some(id))
@@ -404,6 +414,93 @@ impl Store {
     }
 
     pub fn finish_pine_notification(&self, event_id: u64, success: bool) -> rusqlite::Result<()> {
+        let outcome = if success {
+            AlertDeliveryState::Delivered
+        } else {
+            AlertDeliveryState::Failed
+        };
+        self.update_pine_notification(event_id, AlertDeliveryState::Pending, outcome)
+    }
+
+    /// Settles what an earlier owner of the Pine runtime recorded but did not finish delivering:
+    /// it quit or crashed between committing a trigger and sending it. Called by a new owner
+    /// before it evaluates anything, so every unfinished notification belongs to an earlier one
+    /// (an owner finishes its notifications before it lets go of the runtime).
+    ///
+    /// One transaction, so a second caller finds nothing left: every pending desktop notification
+    /// is marked failed, and those recorded at or after `redeliver_since_ms` are returned for the
+    /// caller to send now and settle with [`Self::redelivered_pine_notification`]. Pending Pine
+    /// webhook attempts are marked interrupted and never resent, because the request may have
+    /// reached the server; a request the earlier owner is still finishing records its real outcome.
+    pub fn take_interrupted_pine_deliveries(
+        &self,
+        redeliver_since_ms: i64,
+    ) -> rusqlite::Result<Vec<PineAlertHistoryEvent>> {
+        use crate::model::webhook::{WebhookDeliveryError, WebhookDeliveryState};
+        self.in_transaction(|| {
+            self.connection.execute(
+                "UPDATE webhook_delivery SET state = ?1, error = ?2
+                 WHERE source = ?3 AND state = ?4",
+                params![
+                    WebhookDeliveryState::Failed.as_str(),
+                    WebhookDeliveryError::Interrupted.as_str(),
+                    WebhookDeliverySource::Pine.as_str(),
+                    WebhookDeliveryState::Pending.as_str(),
+                ],
+            )?;
+            // The pattern only narrows the scan; each payload is decoded before it is changed.
+            let pattern = format!(
+                "%\"desktop_delivery\":{}%",
+                json(&AlertDeliveryState::Pending)?
+            );
+            let rows = {
+                let mut query = self.connection.prepare(
+                    "SELECT id, payload FROM pine_alert_history WHERE payload LIKE ?1
+                     ORDER BY timestamp, rowid",
+                )?;
+                query
+                    .query_map([pattern], |row| {
+                        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+                    })?
+                    .collect::<rusqlite::Result<Vec<_>>>()?
+            };
+            let mut owed = Vec::new();
+            for (id, payload) in rows {
+                let mut event =
+                    serde_json::from_str::<PineAlertHistoryEvent>(&payload).map_err(undecodable)?;
+                if event.desktop_delivery != AlertDeliveryState::Pending {
+                    continue;
+                }
+                event.desktop_delivery = AlertDeliveryState::Failed;
+                self.connection.execute(
+                    "UPDATE pine_alert_history SET payload = ?1 WHERE id = ?2",
+                    params![json(&event)?, id],
+                )?;
+                if event.timestamp_ms >= redeliver_since_ms {
+                    owed.push(event);
+                }
+            }
+            Ok(owed)
+        })
+    }
+
+    /// Records how sending a notification [`Self::take_interrupted_pine_deliveries`] handed out
+    /// ended. One that still fails stays failed.
+    pub fn redelivered_pine_notification(
+        &self,
+        event_id: u64,
+        outcome: AlertDeliveryState,
+    ) -> rusqlite::Result<()> {
+        self.update_pine_notification(event_id, AlertDeliveryState::Failed, outcome)
+    }
+
+    /// Moves a trigger's desktop delivery from `from` to `to`; any other state stays.
+    fn update_pine_notification(
+        &self,
+        event_id: u64,
+        from: AlertDeliveryState,
+        to: AlertDeliveryState,
+    ) -> rusqlite::Result<()> {
         self.in_transaction(|| {
             let id = event_id.to_string();
             let payload: Option<String> = self
@@ -419,12 +516,8 @@ impl Store {
             };
             let mut event =
                 serde_json::from_str::<PineAlertHistoryEvent>(&payload).map_err(undecodable)?;
-            if event.desktop_delivery == AlertDeliveryState::Pending {
-                event.desktop_delivery = if success {
-                    AlertDeliveryState::Delivered
-                } else {
-                    AlertDeliveryState::Failed
-                };
+            if event.desktop_delivery == from && from != to {
+                event.desktop_delivery = to;
                 self.connection.execute(
                     "UPDATE pine_alert_history SET payload = ?1 WHERE id = ?2",
                     params![json(&event)?, id],

@@ -144,7 +144,10 @@ struct Running {
     key: RunKey,
     /// Indices in the host's current subscriptions. Rebuilt on a store revision.
     members: Vec<usize>,
-    controller: Result<ExecutionController, Diagnostic>,
+    /// A compile error, or the runtime error of a run that panicked. A failed run stays failed,
+    /// and emits nothing, until a different execution configuration, a pause or a hand-off
+    /// replaces it: a run that panicked is not retried on every pass.
+    controller: Result<ExecutionController, ScriptFailure>,
     /// Holds requested series across a replay and detects corrections to those series.
     series: SeriesHold,
     restated: Option<u64>,
@@ -154,26 +157,32 @@ impl Running {
     fn new(key: RunKey, row: &PineAlertSubscription, snapshot: &PineAlertSnapshot) -> Self {
         let series = SeriesHold::default();
         let timeframe = key.market.timeframe;
-        let controller = ExecutionController::new(
-            &key.source,
-            row.input_values(),
-            key.symbol(),
-            None,
-            Limits::default(),
-            snapshot,
-            Some(Box::new(KlineSecurityDataProvider::for_alert(
-                series.clone(),
-            ))),
-            None,
-        )
-        .map(|controller| {
-            let controller = controller.with_alert_mode().with_timeframe(timeframe);
-            if key.construction.is_some() {
-                controller.with_bar_seconds(seconds_of(timeframe))
-            } else {
-                controller.with_settle_delay(key.market.market.source().settle_delay_ms())
+        let compiled = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            ExecutionController::new(
+                &key.source,
+                row.input_values(),
+                key.symbol(),
+                None,
+                Limits::default(),
+                snapshot,
+                Some(Box::new(KlineSecurityDataProvider::for_alert(
+                    series.clone(),
+                ))),
+                None,
+            )
+        }));
+        let controller = match compiled {
+            Ok(Ok(controller)) => {
+                let controller = controller.with_alert_mode().with_timeframe(timeframe);
+                Ok(if key.construction.is_some() {
+                    controller.with_bar_seconds(seconds_of(timeframe))
+                } else {
+                    controller.with_settle_delay(key.market.market.source().settle_delay_ms())
+                })
             }
-        });
+            Ok(Err(error)) => Err(ScriptFailure::Compile(error)),
+            Err(_) => Err(crashed(row)),
+        };
         Self {
             key,
             members: Vec::new(),
@@ -185,8 +194,33 @@ impl Running {
 
     fn failure(&self) -> Option<ScriptFailure> {
         match &self.controller {
-            Err(error) => Some(ScriptFailure::Compile(error.clone())),
+            Err(failure) => Some(failure.clone()),
             Ok(controller) => controller.error().cloned().map(ScriptFailure::Runtime),
+        }
+    }
+
+    /// [`Self::advance`], with a panic in the interpreter or a data provider contained to this
+    /// run: the controller, left mid-update, is dropped for a failure the Alerts window shows.
+    fn advance_contained(
+        &mut self,
+        market: Option<&MarketSnapshot>,
+        now_ms: i64,
+        row: &PineAlertSubscription,
+    ) -> (PineAlertDataStatus, Vec<AlertEvent>) {
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            self.advance(market, now_ms)
+        })) {
+            Ok(outcome) => outcome,
+            Err(_) => {
+                self.controller = Err(crashed(row));
+                let data = market.map_or(PineAlertDataStatus::Loading, |market| {
+                    market
+                        .error
+                        .clone()
+                        .map_or(PineAlertDataStatus::Ready, PineAlertDataStatus::Stale)
+                });
+                (data, Vec::new())
+            }
         }
     }
 
@@ -199,6 +233,8 @@ impl Running {
         market: Option<&MarketSnapshot>,
         now_ms: i64,
     ) -> (PineAlertDataStatus, Vec<AlertEvent>) {
+        #[cfg(test)]
+        tests::panic_if_marked(&self.key.source);
         let Some(market) = market else {
             return (PineAlertDataStatus::Loading, Vec::new());
         };
@@ -401,7 +437,8 @@ impl PineSubscriptionHost {
     ) -> Vec<(PineAlertSubscription, AlertEvent)> {
         let mut fired = Vec::new();
         for run in &mut self.running {
-            let (data, events) = run.advance(dataset(&run.key.market), now_ms);
+            let first = &self.subscriptions[run.members[0]];
+            let (data, events) = run.advance_contained(dataset(&run.key.market), now_ms, first);
             let status = Status {
                 data,
                 failure: run.failure(),
@@ -434,6 +471,20 @@ impl PineSubscriptionHost {
         self.prepare(now_ms);
         self.evaluate(|candidate| (candidate == &key).then_some(&snapshot), now_ms)
     }
+}
+
+/// The failure of a run whose interpreter panicked, logged once, when it happens.
+fn crashed(row: &PineAlertSubscription) -> ScriptFailure {
+    eprintln!(
+        "Pine alerts: the script of alert {} stopped unexpectedly; its run is suspended until its configuration changes",
+        row.id
+    );
+    ScriptFailure::Runtime(Diagnostic::error(
+        "PINE9999",
+        crate::pine::DiagnosticCategory::Runtime,
+        "The script stopped unexpectedly.",
+        crate::pine::SourceRange::ZERO,
+    ))
 }
 
 fn is_due(row: &PineAlertSubscription, snapshot: &PineAlertSnapshot, now_ms: i64) -> bool {

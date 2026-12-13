@@ -14,6 +14,22 @@ const CALL: &str = "//@version=6\nindicator(\"S\")\nalert(\"any\", alert.freq_al
 const MIXED: &str = "//@version=6\nindicator(\"S\")\nalertcondition(close > 100, \"Buy\", \"first\")\n\
     alertcondition(close > 100, \"Buy\", \"second\")\nalert(\"any\", alert.freq_all)";
 
+thread_local! {
+    /// Text whose scripts panic in their next runs on this test's thread.
+    static PANIC_ON: std::cell::RefCell<Option<&'static str>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Stands in for a fault in the interpreter or a data provider, which no valid script provokes.
+pub(super) fn panic_if_marked(source: &str) {
+    if PANIC_ON.with(|marker| {
+        marker
+            .borrow()
+            .is_some_and(|marker| source.contains(marker))
+    }) {
+        panic!("injected interpreter fault");
+    }
+}
+
 fn row(id: u64, source: &str) -> PineAlertSubscription {
     PineAlertSubscription {
         id,
@@ -344,4 +360,46 @@ fn stopped_script_recovers_on_a_successful_restatement_and_status_is_mirrored() 
     assert_eq!(host.failure(1), None);
     tick(&mut data);
     assert_eq!(update(&mut host, &data, NOW + 4).len(), 1);
+}
+
+/// A panic while one group runs stops that group only: its alerts show a runtime failure and
+/// stay quiet (not re-run on every pass) while every other group keeps alerting. A pause and
+/// resume starts the script afresh.
+#[test]
+fn a_panicking_script_stops_only_its_own_alerts_until_restarted() {
+    let faulty = "//@version=6\nindicator(\"Faulty\")\nalert(\"faulty\", alert.freq_all)";
+    let (store, mut host) = setup(&[row(1, faulty), row(2, CALL)]);
+    let mut data = market();
+    assert!(update(&mut host, &data, NOW).is_empty());
+    PANIC_ON.with(|marker| *marker.borrow_mut() = Some("Faulty"));
+    tick(&mut data);
+    let fired = update(&mut host, &data, NOW + 1);
+    assert_eq!(fired.iter().map(|(row, _)| row.id).collect::<Vec<_>>(), [2]);
+    let Some(ScriptFailure::Runtime(diagnostic)) = host.failure(1) else {
+        panic!("the fault is shown as the alert's failure");
+    };
+    assert_eq!(diagnostic.code, "PINE9999");
+    assert_eq!(host.failure(2), None);
+    // Not retried: the fault would recur on every pass.
+    PANIC_ON.with(|marker| *marker.borrow_mut() = None);
+    tick(&mut data);
+    let fired = update(&mut host, &data, NOW + 2);
+    assert_eq!(fired.iter().map(|(row, _)| row.id).collect::<Vec<_>>(), [2]);
+    assert!(host.failure(1).is_some());
+
+    let mut paused = row(1, faulty);
+    paused.state = PineAlertState::Paused;
+    store
+        .replace_pine_subscriptions(&[paused, row(2, CALL)])
+        .unwrap();
+    host.reload(&store);
+    assert_eq!(update(&mut host, &data, NOW + 3).len(), 0);
+    store
+        .replace_pine_subscriptions(&[row(1, faulty), row(2, CALL)])
+        .unwrap();
+    host.reload(&store);
+    assert!(update(&mut host, &data, NOW + 4).is_empty());
+    assert_eq!(host.failure(1), None);
+    tick(&mut data);
+    assert_eq!(update(&mut host, &data, NOW + 5).len(), 2);
 }

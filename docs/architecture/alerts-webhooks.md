@@ -35,7 +35,11 @@ short stall the closes of bars that ended in the last five minutes are still del
   one controller. The router filters its realtime events per member and renders overridden
   message templates using the bar context. Initial history, restatements, replaced history and
   a hand-off or restart warm up silently; a warm-up's forming-bar tick claims no once-per-bar slot.
-  Changes limited to names or destinations preserve the controller.
+  Changes limited to names or destinations preserve the controller. A panic while a group compiles
+  or runs is contained to that group: its alerts show the runtime failure `PINE9999` and stay
+  quiet until a different configuration, a pause and resume, a hand-off or a restart replaces the
+  group, so a lasting fault is not re-run on every pass. A panic elsewhere in a pass drops every
+  group's state and the worker resumes after five seconds; the thread itself never ends.
 - `ExecutionController` continues a run whenever the new snapshot continues the bars it saw:
   bars cut from the front of the window, several new bars at once, or bars that resume after a
   failed request or a repaired stream gap. Each new bar that closed is run as a realtime close,
@@ -53,9 +57,15 @@ short stall the closes of bars that ended in the last five minutes are still del
   alert worker loads and pages history, groups supported feeds by listing and base interval,
   and shares refreshes and retries. The last reader releases demand. Different base intervals
   can require separate provider subscriptions. `security_cache` serves requested series.
-- `store/pine` checks revisions on edits and claims. The transaction that records an accepted
-  trigger also completes a one-shot condition. Deleted, paused, expired and stale definitions
-  cannot claim a trigger. The bounded history carries the rendered message and revision.
+- `store/pine` checks revisions on edits. A trigger is checked against the stored row's
+  execution identity (`PineAlertSubscription::execution_identity`: source, market, timeframe and
+  session, inputs, libraries, construction, selector and frequency) rather than its revision: the
+  runner's copy can be one pass behind an edit, and a rename or a message, destination or expiry
+  edit landing at a bar close must not drop that close. The transaction that records an accepted
+  trigger also completes a one-shot condition. Deleted, paused, expired definitions and those
+  whose execution identity changed cannot claim a trigger. The bounded history carries the
+  message and revision of the copy that rendered it. Once-per-bar claims are keyed by the same
+  identity for every selector, migrated all-sites alerts included.
   Clearing history leaves frequency guards intact. MCP lists recent trigger metadata only.
 - Legacy rows without snapshots never execute directly. At startup only an unambiguous restored
   attachment can migrate automatically. A migrated definition retains all-sites behavior and a
@@ -68,7 +78,17 @@ notification support depends on the platform and packaging. Pine history records
 outcome and associates webhook attempts by event ID. A successful OS request does not guarantee
 that the user saw the notification.
 
+A trigger is committed before it is delivered. When the Pine runtime changes hands (start,
+app and login item handing over, or a pass that panicked), the new owner settles what an earlier
+owner committed but did not finish, in one store transaction so only one process acts on it: a
+desktop notification still pending is sent if it was recorded in the last five minutes and marked
+failed otherwise; an owner always finishes its notifications before it releases the runtime.
+
 Endpoint IDs refer to global webhook settings. The existing transport claims each trigger and
-endpoint pair before sending, with no automatic retries or redirects. A crash after a claim can
-leave a delivery incomplete. The Keychain secret is resolved only during request construction,
+endpoint pair before sending, with no automatic retries or redirects. Requests run on four
+workers behind a queue of 64; a request that finds the queue full is not sent and is recorded as
+failed (`queueFull`), so an unresponsive endpoint never holds up evaluation or notifications. A
+claim left pending by a process that quit is marked failed (`interrupted`) by the next owner and
+never resent, since the request may have reached the server; if the earlier process is still
+finishing it, its real outcome replaces that mark. The Keychain secret is resolved only during request construction,
 percent-encoded in URLs and raw in headers. Delivery records exclude the resolved URL and headers.

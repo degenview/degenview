@@ -15,6 +15,9 @@ use std::time::Duration;
 
 type StatusView = Arc<Mutex<PineSubscriptionHost>>;
 
+/// The wait after a pass panicked outside any script, so a lasting fault does not spin.
+const PANIC_PAUSE: Duration = Duration::from_secs(5);
+
 /// Dropping the sender stops the loop. Never join on the UI thread during shutdown.
 pub(crate) struct PineWorker {
     _lifetime: mpsc::Sender<()>,
@@ -57,32 +60,32 @@ impl PineWorker {
                             continue;
                         };
                         lease = Some(acquired);
+                        // An owner finishes its notifications before it lets go, so anything
+                        // still pending was left by one that quit or crashed.
+                        delivery.recover_interrupted(&store, notifier.as_ref(), now_ms());
                     }
-                    let now = now_ms();
-                    {
-                        let db = lock(&store);
-                        let rows = db.pine_subscriptions_cached();
-                        if rows.iter().any(|a| {
-                            matches!(a.state, PineAlertState::Active | PineAlertState::Paused)
-                                && a.snapshot
-                                    .as_ref()
-                                    .and_then(|s| s.expires_at_ms)
-                                    .is_some_and(|t| t <= now)
-                        }) {
-                            let _ = db.expire_pine_alerts(now);
-                        }
-                        let rows = db.pine_subscriptions_cached();
-                        if !seen.as_ref().is_some_and(|seen| Arc::ptr_eq(seen, &rows)) {
-                            runner.reload(&db);
-                            seen = Some(rows);
-                        }
-                    }
-                    let fired = runner.run_active(now);
-                    if let Some(view) = &view {
-                        runner.publish_status(&mut lock(view));
-                    }
-                    if !fired.is_empty() {
-                        delivery.dispatch_pine(&fired, &store, notifier.as_ref(), now_ms());
+                    // A script's own panic is contained by the runner and stops only its alerts.
+                    // Anything else drops all interpreter state and pauses before trying again,
+                    // rather than ending every script alert with this thread.
+                    let pass = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        evaluate_once(
+                            &store,
+                            &mut runner,
+                            &mut seen,
+                            view.as_ref(),
+                            &delivery,
+                            notifier.as_ref(),
+                        )
+                    }));
+                    if pass.is_err() {
+                        eprintln!("Pine alerts: evaluation stopped unexpectedly; restarting");
+                        runner.suspend();
+                        seen = None;
+                        delay = PANIC_PAUSE;
+                        // A trigger the pass recorded but did not get to send.
+                        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                            delivery.recover_interrupted(&store, notifier.as_ref(), now_ms());
+                        }));
                     }
                 }
                 runner.suspend();
@@ -90,6 +93,44 @@ impl PineWorker {
             })
             .expect("start Pine alert evaluation thread");
         Self { _lifetime: sender }
+    }
+}
+
+/// One pass: expire due alerts, pick up edits, advance every running script and deliver what
+/// fired.
+fn evaluate_once(
+    store: &SharedStore,
+    runner: &mut PineSubscriptionHost,
+    seen: &mut Option<Arc<Vec<crate::model::alert::pine::PineAlertSubscription>>>,
+    view: Option<&StatusView>,
+    delivery: &PineDelivery,
+    notifier: &dyn Notifier,
+) {
+    let now = now_ms();
+    {
+        let db = lock(store);
+        let rows = db.pine_subscriptions_cached();
+        if rows.iter().any(|a| {
+            matches!(a.state, PineAlertState::Active | PineAlertState::Paused)
+                && a.snapshot
+                    .as_ref()
+                    .and_then(|s| s.expires_at_ms)
+                    .is_some_and(|t| t <= now)
+        }) {
+            let _ = db.expire_pine_alerts(now);
+        }
+        let rows = db.pine_subscriptions_cached();
+        if !seen.as_ref().is_some_and(|seen| Arc::ptr_eq(seen, &rows)) {
+            runner.reload(&db);
+            *seen = Some(rows);
+        }
+    }
+    let fired = runner.run_active(now);
+    if let Some(view) = view {
+        runner.publish_status(&mut lock(view));
+    }
+    if !fired.is_empty() {
+        delivery.dispatch_pine(&fired, store, notifier, now_ms());
     }
 }
 

@@ -1,39 +1,55 @@
-//! Durable signal claims precede delivery. Never hold a SQLite guard while waiting on the OS.
+//! Durable signal claims precede delivery. Never hold a SQLite guard while waiting on the OS, and
+//! never let a slow webhook endpoint hold up alert evaluation.
+use crate::model::alert::AlertDeliveryState;
 use crate::model::alert::notification::{notifications_enabled, script_alert_content};
 use crate::model::alert::pine::PineAlertSubscription;
-use crate::model::webhook::WebhookDeliverySource;
+use crate::model::webhook::{WebhookDeliveryError, WebhookDeliveryResult, WebhookDeliverySource};
 use crate::pine::runtime::state::AlertEvent;
 use crate::service::alert::macos_notifications::Notifier;
 use crate::service::keychain::webhook_secrets::KeychainWebhookSecretStore;
-use crate::service::webhook::delivery::{self, Mode, UreqTransport};
+use crate::service::webhook::delivery::{self, Mode, UreqTransport, WebhookTransport};
 use crate::store::SharedStore;
 use degenview_market_core::lock::lock;
 use std::sync::{Arc, Mutex, mpsc};
 
-/// Webhook requests in flight at once, and queued behind them. A feed of `All` signals into a slow
-/// endpoint blocks the dispatching thread instead of starting a thread per request.
+/// Webhook requests in flight at once, and queued behind them. A request that finds the queue
+/// full is dropped and recorded as such: the evaluation thread never waits for an endpoint.
 const WEBHOOK_WORKERS: usize = 4;
 const WEBHOOK_QUEUE: usize = 64;
+
+/// How old an unfinished desktop notification an earlier owner left behind may be and still be
+/// sent when the runtime changes hands: the same five minutes a close may lag and still alert.
+const REDELIVERY_WINDOW_MS: i64 = 5 * 60 * 1_000;
 
 type WebhookJob = Box<dyn FnOnce() + Send>;
 
 pub(super) struct PineDelivery {
-    transport: Arc<UreqTransport>,
+    transport: Arc<dyn WebhookTransport>,
     secrets: Arc<KeychainWebhookSecretStore>,
     jobs: mpsc::SyncSender<WebhookJob>,
 }
 
 impl Default for PineDelivery {
     fn default() -> Self {
-        let (jobs, queue) = mpsc::sync_channel::<WebhookJob>(WEBHOOK_QUEUE);
-        let queue = Arc::new(Mutex::new(queue));
-        for _ in 0..WEBHOOK_WORKERS {
-            let queue = Arc::clone(&queue);
+        Self::with_pool(
+            Arc::new(UreqTransport::default()),
+            WEBHOOK_WORKERS,
+            WEBHOOK_QUEUE,
+        )
+    }
+}
+
+impl PineDelivery {
+    fn with_pool(transport: Arc<dyn WebhookTransport>, workers: usize, queue: usize) -> Self {
+        let (jobs, receiver) = mpsc::sync_channel::<WebhookJob>(queue);
+        let receiver = Arc::new(Mutex::new(receiver));
+        for _ in 0..workers {
+            let receiver = Arc::clone(&receiver);
             std::thread::spawn(move || {
                 // The sender's drop ends every worker.
                 loop {
                     // The guard ends with this statement so the others can take the next job.
-                    let next = lock(&queue).recv();
+                    let next = lock(&receiver).recv();
                     match next {
                         Ok(job) => job(),
                         Err(_) => break,
@@ -42,16 +58,14 @@ impl Default for PineDelivery {
             });
         }
         Self {
-            transport: Arc::default(),
+            transport,
             secrets: Arc::default(),
             jobs,
         }
     }
-}
 
-impl PineDelivery {
     /// Delivers fired Pine alerts: webhooks (source = Pine) to each subscription's endpoints, then
-    /// the macOS notification. Webhook delivery runs on a worker thread, like the price path.
+    /// the desktop notification. Webhook requests run on the pool, like the price path.
     pub fn dispatch_pine(
         &self,
         fired: &[(PineAlertSubscription, AlertEvent)],
@@ -91,17 +105,13 @@ impl PineDelivery {
             let desktop =
                 notifier.available() && snapshot.desktop && notifications_enabled(&settings);
             if !desktop {
-                event.desktop_delivery = crate::model::alert::AlertDeliveryState::Suppressed;
+                event.desktop_delivery = AlertDeliveryState::Suppressed;
             }
-            let recorded = lock(handle).record_pine_alert_event(
-                subscription.id,
-                snapshot.revision,
-                dedupe_key.as_deref(),
-                &event,
-            );
+            let recorded =
+                lock(handle).record_pine_alert_event(subscription, dedupe_key.as_deref(), &event);
             let event_id = match recorded {
                 Ok(Some(event_id)) => event_id,
-                // Stale revision, paused, expired or already claimed: nothing to deliver.
+                // Another execution, paused, expired or already claimed: nothing to deliver.
                 Ok(None) => continue,
                 Err(error) => {
                     eprintln!(
@@ -132,30 +142,39 @@ impl PineDelivery {
                 let message = alert.message.clone();
                 let transport = Arc::clone(&self.transport);
                 let secrets = Arc::clone(&self.secrets);
-                let handle = Arc::clone(handle);
-                let endpoint = endpoint.clone();
-                let _ = self.jobs.send(Box::new(move || {
+                let store = Arc::clone(handle);
+                let target = endpoint.clone();
+                let job: WebhookJob = Box::new(move || {
                     let result = delivery::deliver(
                         transport.as_ref(),
                         secrets.as_ref(),
                         &message,
-                        &endpoint,
+                        &target,
                         Mode::Production,
                     );
-                    if let Ok(store) = handle.lock() {
+                    if let Ok(store) = store.lock() {
                         store.finish_webhook_delivery(delivery_id, &result);
                     }
-                }));
+                });
+                if self.jobs.try_send(job).is_err() {
+                    // The claim is settled here, so it neither stays pending nor is sent later.
+                    lock(handle).finish_webhook_delivery(
+                        delivery_id,
+                        &WebhookDeliveryResult {
+                            endpoint_id: endpoint.id,
+                            timestamp_ms: now_ms,
+                            duration_secs: 0.0,
+                            status_code: None,
+                            error: Some(WebhookDeliveryError::QueueFull),
+                        },
+                    );
+                }
             }
             if desktop {
                 let mut content = script_alert_content(
                     event_id,
                     subscription.id,
-                    if snapshot.name.is_empty() {
-                        &subscription.script_name
-                    } else {
-                        &snapshot.name
-                    },
+                    &event.name,
                     &alert.message,
                     &settings,
                 );
@@ -165,8 +184,76 @@ impl PineDelivery {
             }
         }
     }
+
+    /// Settles the deliveries an earlier owner of the runtime recorded but did not finish, before
+    /// this owner evaluates anything. A recent desktop notification is sent now; older ones and
+    /// every unfinished webhook are marked failed (see `take_interrupted_pine_deliveries`).
+    pub fn recover_interrupted(&self, handle: &SharedStore, notifier: &dyn Notifier, now_ms: i64) {
+        let owed = {
+            let store = lock(handle);
+            let owed = match store.take_interrupted_pine_deliveries(now_ms - REDELIVERY_WINDOW_MS) {
+                Ok(owed) => owed,
+                Err(error) => {
+                    eprintln!("Pine alerts: unfinished deliveries not settled: {error}");
+                    return;
+                }
+            };
+            if owed.is_empty() {
+                return;
+            }
+            let settings = match store.pine_notification_settings() {
+                Ok(settings) => settings,
+                Err(error) => {
+                    eprintln!(
+                        "Pine alerts: {} interrupted notification(s) not resent, notification settings unreadable: {error}",
+                        owed.len()
+                    );
+                    return;
+                }
+            };
+            owed.into_iter()
+                .map(|event| {
+                    let sound = store
+                        .pine_alert(event.alert_id)
+                        .ok()
+                        .flatten()
+                        .and_then(|alert| alert.snapshot)
+                        .is_none_or(|snapshot| snapshot.sound);
+                    let mut content = script_alert_content(
+                        event.id,
+                        event.alert_id,
+                        &event.name,
+                        &event.message,
+                        &settings,
+                    );
+                    content.sound &= sound;
+                    (
+                        event.id,
+                        notifications_enabled(&settings).then_some(content),
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+        for (event_id, content) in owed {
+            let outcome = match content {
+                Some(content) if notifier.available() => {
+                    if notifier.deliver(&content).is_ok() {
+                        AlertDeliveryState::Delivered
+                    } else {
+                        AlertDeliveryState::Failed
+                    }
+                }
+                _ => AlertDeliveryState::Suppressed,
+            };
+            let _ = lock(handle).redelivered_pine_notification(event_id, outcome);
+        }
+    }
 }
 
+/// The once-per-bar claim of a signal, or `None` for one that is delivered on every update. The
+/// execution identity is part of the key: a rename or webhook edit must not consume another
+/// once-per-bar slot, while a different condition, market, input or program starts a separate
+/// execution history, for a migrated all-sites alert as for any other.
 fn pine_alert_dedupe_key(
     subscription: &PineAlertSubscription,
     alert: &AlertEvent,
@@ -174,48 +261,19 @@ fn pine_alert_dedupe_key(
     use crate::model::alert::pine::{PineAlertFrequency, PineAlertSelector};
     use crate::pine::builtins::alert::frequency::AlertFrequency;
     let snapshot = subscription.snapshot.as_ref()?;
-    match snapshot.selector {
-        PineAlertSelector::Condition(_)
-            if matches!(
-                snapshot.frequency,
-                PineAlertFrequency::All | PineAlertFrequency::OnlyOnce
-            ) =>
-        {
-            return None;
+    let every_update = match snapshot.selector {
+        PineAlertSelector::Condition(_) => matches!(
+            snapshot.frequency,
+            PineAlertFrequency::All | PineAlertFrequency::OnlyOnce
+        ),
+        PineAlertSelector::AnyAlertCall | PineAlertSelector::LegacyAll => {
+            alert.frequency == AlertFrequency::All
         }
-        PineAlertSelector::AnyAlertCall | PineAlertSelector::LegacyAll
-            if alert.frequency == AlertFrequency::All =>
-        {
-            return None;
-        }
-        PineAlertSelector::LegacyAll => {
-            return Some(format!(
-                "{}|{}|{}|{}",
-                subscription.id,
-                alert.site,
-                alert.time,
-                alert.frequency.pine_name()
-            ));
-        }
-        _ => {}
+    };
+    if every_update {
+        return None;
     }
-    // A rename or webhook edit must not consume another once-per-bar slot. Conversely a
-    // different condition, market, input or program starts a separate execution history.
-    let inputs = subscription
-        .inputs
-        .iter()
-        .collect::<std::collections::BTreeMap<_, _>>();
-    let identity = serde_json::to_string(&(
-        &subscription.source_hash,
-        &subscription.symbol_key,
-        &subscription.timeframe,
-        inputs,
-        snapshot.selector,
-        snapshot.frequency,
-        snapshot.construction,
-        &snapshot.libraries,
-    ))
-    .expect("serializable Pine configuration");
+    let identity = subscription.execution_identity()?;
     Some(format!(
         "{}|{}|{}|{}|{}",
         subscription.id,
@@ -234,6 +292,7 @@ mod tests {
     use crate::model::alert::pine::{
         PineAlertFrequency, PineAlertSelector, PineAlertSnapshot, PineAlertState,
     };
+    use crate::pine::builtins::alert::frequency::AlertFrequency;
     use crate::store::Store;
     use degenview_market_core::{Kline, Timeframe};
     use std::sync::Mutex;
@@ -323,5 +382,210 @@ alert("dynamic", alert.freq_all)"#;
         let (id, event) = &batch[0];
         assert_eq!(event.message, "right");
         assert!(db.pine_since(event.timestamp_ms, *id).unwrap().is_empty());
+    }
+
+    fn independent(id: u64, selector: PineAlertSelector) -> PineAlertSubscription {
+        let source = "//@version=6\nindicator(\"S\")\nalert(\"any\", alert.freq_all)";
+        PineAlertSubscription {
+            id,
+            workspace_id: None,
+            chart_id: 0,
+            instance_id: None,
+            script_id: None,
+            script_name: "S".into(),
+            source: source.into(),
+            inputs: Default::default(),
+            source_hash: crate::store::scripts::hash_source(source),
+            symbol_key: "binance:BTCUSDT".into(),
+            timeframe: "1h".into(),
+            note: String::new(),
+            state: PineAlertState::Active,
+            created_at_ms: 0,
+            webhook_endpoint_ids: vec![],
+            snapshot: Some(PineAlertSnapshot {
+                selector,
+                ..Default::default()
+            }),
+        }
+    }
+
+    fn signal(time: i64, frequency: AlertFrequency) -> AlertEvent {
+        AlertEvent {
+            id: 1,
+            site: 3,
+            kind: crate::model::alert::pine::PineAlertSignalKind::AlertCall,
+            signal_site: 40,
+            context: None,
+            bar: 4,
+            time,
+            message: "any".into(),
+            frequency,
+            is_realtime: true,
+            is_confirmed: false,
+        }
+    }
+
+    /// Holds every request until opened, like an endpoint that does not answer.
+    #[derive(Default)]
+    struct Gate {
+        open: Mutex<bool>,
+        opened: std::sync::Condvar,
+    }
+
+    impl Gate {
+        fn open(&self) {
+            *lock(&self.open) = true;
+            self.opened.notify_all();
+        }
+    }
+
+    impl WebhookTransport for Gate {
+        fn send(
+            &self,
+            _: &crate::service::webhook::delivery::TransportRequest,
+        ) -> Result<u16, crate::service::webhook::delivery::TransportError> {
+            let mut open = lock(&self.open);
+            while !*open {
+                open = self
+                    .opened
+                    .wait(open)
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+            }
+            Ok(200)
+        }
+    }
+
+    /// An every-update alert pointed at an endpoint that does not answer fills the queue. The
+    /// evaluation thread is not held up: what does not fit is dropped and recorded as such, and
+    /// no claim is left pending once the queued requests finish.
+    #[test]
+    fn a_full_webhook_queue_drops_requests_instead_of_blocking_evaluation() {
+        use crate::model::webhook::{WebhookDeliveryState, WebhookEndpoint};
+        let db = Arc::new(Mutex::new(Store::open_in_memory().unwrap()));
+        let endpoint = WebhookEndpoint::new("Silent", "https://example.com/hook", 0);
+        lock(&db)
+            .replace_webhook_endpoints(std::slice::from_ref(&endpoint))
+            .unwrap();
+        let mut alert = independent(5, PineAlertSelector::AnyAlertCall);
+        alert.webhook_endpoint_ids = vec![endpoint.id];
+        alert.snapshot.as_mut().unwrap().desktop = false;
+        lock(&db).insert_pine_alert(&alert).unwrap();
+        let alert = lock(&db).pine_alert(5).unwrap().unwrap();
+        let gate = Arc::new(Gate::default());
+        // One request in flight and one queued, at most, while the endpoint is silent.
+        let delivery = PineDelivery::with_pool(gate.clone(), 1, 1);
+        let fired: Vec<_> = (0..5)
+            .map(|_| (alert.clone(), signal(4 * 3_600_000, AlertFrequency::All)))
+            .collect();
+        delivery.dispatch_pine(&fired, &db, &Recording::default(), 4 * 3_600_000 + 1);
+
+        let attempts = || {
+            let db = lock(&db);
+            let ids: Vec<_> = db
+                .pine_alert_history()
+                .unwrap()
+                .iter()
+                .map(|event| event.id)
+                .collect();
+            assert_eq!(ids.len(), 5);
+            db.webhook_deliveries(&ids)
+                .into_values()
+                .flatten()
+                .collect::<Vec<_>>()
+        };
+        let dropped = attempts()
+            .iter()
+            .filter(|attempt| attempt.error == Some(WebhookDeliveryError::QueueFull))
+            .count();
+        assert!((3..5).contains(&dropped), "{dropped} dropped");
+        gate.open();
+        crate::service::work_queue::wait_until("queued webhooks finish", || {
+            attempts()
+                .iter()
+                .all(|attempt| attempt.state != WebhookDeliveryState::Pending)
+        });
+        let attempts = attempts();
+        assert_eq!(attempts.len(), 5);
+        for attempt in attempts {
+            if attempt.error == Some(WebhookDeliveryError::QueueFull) {
+                assert_eq!(attempt.state, WebhookDeliveryState::Failed);
+            } else {
+                assert_eq!(attempt.state, WebhookDeliveryState::Delivered);
+            }
+        }
+    }
+
+    /// The owner quit between recording a trigger and sending it. The next owner sends a recent
+    /// notification once, even if both processes look, and only marks an old one failed.
+    #[test]
+    fn an_interrupted_notification_is_sent_once_by_the_next_owner_if_recent() {
+        let db = Arc::new(Mutex::new(Store::open_in_memory().unwrap()));
+        let alert = independent(6, PineAlertSelector::AnyAlertCall);
+        lock(&db).insert_pine_alert(&alert).unwrap();
+        let alert = lock(&db).pine_alert(6).unwrap().unwrap();
+        let now = 100 * 60_000;
+        let record = |at: i64, message: &str| {
+            let mut fired = signal(at, AlertFrequency::All);
+            fired.message = message.into();
+            let event = crate::store::pine::PineAlertHistoryEvent::from_signal(&alert, &fired, at);
+            lock(&db)
+                .record_pine_alert_event(&alert, None, &event)
+                .unwrap()
+                .unwrap()
+        };
+        let old = record(now - REDELIVERY_WINDOW_MS - 1, "old");
+        let recent = record(now - 60_000, "recent");
+        let recorder = Recording::default();
+        let delivery = PineDelivery::default();
+        delivery.recover_interrupted(&db, &recorder, now);
+        delivery.recover_interrupted(&db, &recorder, now);
+        assert_eq!(lock(&recorder.0).as_slice(), ["recent"]);
+        let history = lock(&db).pine_alert_history().unwrap();
+        let state = |id| {
+            history
+                .iter()
+                .find(|event| event.id == id)
+                .unwrap()
+                .desktop_delivery
+        };
+        assert_eq!(state(recent), AlertDeliveryState::Delivered);
+        assert_eq!(state(old), AlertDeliveryState::Failed);
+    }
+
+    /// A migrated all-sites alert claims its once-per-bar slots under its execution identity,
+    /// like any other: after its market changes, a call in the same bar is not suppressed by the
+    /// old configuration's claim, while a rename keeps the claim.
+    #[test]
+    fn a_legacy_all_sites_claim_belongs_to_its_configuration() {
+        let db = Store::open_in_memory().unwrap();
+        db.insert_pine_alert(&independent(7, PineAlertSelector::LegacyAll))
+            .unwrap();
+        let before = db.pine_alert(7).unwrap().unwrap();
+        let once = signal(4 * 3_600_000, AlertFrequency::OncePerBar);
+        let claim = |db: &Store, alert: &PineAlertSubscription, at| {
+            let event = crate::store::pine::PineAlertHistoryEvent::from_signal(alert, &once, at);
+            db.record_pine_alert_event(
+                alert,
+                pine_alert_dedupe_key(alert, &once).as_deref(),
+                &event,
+            )
+            .unwrap()
+        };
+        assert!(claim(&db, &before, 1).is_some());
+        let mut renamed = before.clone();
+        renamed.snapshot.as_mut().unwrap().name = "Renamed".into();
+        assert!(db.update_pine_alert(&renamed, 1).unwrap());
+        let renamed = db.pine_alert(7).unwrap().unwrap();
+        assert_eq!(
+            pine_alert_dedupe_key(&renamed, &once),
+            pine_alert_dedupe_key(&before, &once)
+        );
+        assert!(claim(&db, &renamed, 2).is_none());
+        let mut moved = renamed.clone();
+        moved.symbol_key = "binance:ETHUSDT".into();
+        assert!(db.update_pine_alert(&moved, 2).unwrap());
+        let moved = db.pine_alert(7).unwrap().unwrap();
+        assert!(claim(&db, &moved, 3).is_some());
+        assert!(claim(&db, &moved, 4).is_none());
     }
 }

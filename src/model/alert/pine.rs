@@ -174,6 +174,29 @@ impl PineAlertSubscription {
         self.symbol_key == symbol_key && self.timeframe == timeframe
     }
 
+    /// What decides which signals this alert receives: the program, its market and the selected
+    /// signal with its frequency. A trigger and its once-per-bar claim belong to this identity, so
+    /// a rename or a change of message, destinations, sound, expiry or state leaves it unchanged,
+    /// while another condition, market, input or program starts a separate execution history.
+    /// `None` for a legacy row without a snapshot, which never runs.
+    pub fn execution_identity(&self) -> Option<String> {
+        let snapshot = self.snapshot.as_ref()?;
+        let inputs = self.inputs.iter().collect::<BTreeMap<_, _>>();
+        Some(
+            serde_json::to_string(&(
+                &self.source_hash,
+                &self.symbol_key,
+                &self.timeframe,
+                inputs,
+                snapshot.selector,
+                snapshot.frequency,
+                snapshot.construction,
+                &snapshot.libraries,
+            ))
+            .expect("serializable Pine configuration"),
+        )
+    }
+
     pub fn input_values(&self) -> HashMap<String, InputValue> {
         self.inputs
             .iter()
