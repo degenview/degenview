@@ -79,14 +79,16 @@ pub struct Market {
     /// The chart's price places: a drop lands on a price the chart can write, not on the
     /// hundred-millionth the pointer happened to be over.
     pub format: PriceFormat,
+    /// An alert here can be at zero and below.
+    pub signed: bool,
 }
 
 impl Market {
     /// `price` on the tick and on the chart's places; `None` unless an alert can have it.
     fn snap(self, price: f64) -> Option<f64> {
-        let level = dropped_level(price, self.tick)?;
+        let level = dropped_level(price, self.tick, self.signed)?;
         let written = self.format.plain(level).parse::<f64>().ok()?;
-        (written > 0.0).then_some(written)
+        (self.signed || written > 0.0).then_some(written)
     }
 }
 

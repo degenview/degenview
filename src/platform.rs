@@ -463,7 +463,7 @@ pub fn mcp_state_not_cleared() -> &'static str {
 /// Whether open and save panels exist (`service::system::file_dialog`). Where they do not, exports go to
 /// the downloads folder under a free name.
 pub const fn has_file_dialogs() -> bool {
-    cfg!(any(target_os = "macos", target_os = "linux"))
+    cfg!(any(target_os = "macos", target_os = "linux", windows))
 }
 
 /// Whether the background alert agent, Login Items and the macOS notification centre exist.

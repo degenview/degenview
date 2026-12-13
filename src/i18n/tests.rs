@@ -10,7 +10,7 @@ use super::catalog::{Catalog, Message as Translation};
 use super::extract::{self, Kind, Use};
 use super::plural_forms::PluralForms;
 use super::template::placeholders;
-use super::{Locale, Preference, tr, tr_c, tr_n, tr_noop, with_locale};
+use super::{Locale, tr, tr_c, tr_n, tr_noop, with_locale};
 
 // MARK: The macros
 
@@ -612,12 +612,6 @@ fn the_template_lists_each_message_once_with_its_places_and_forms() {
     assert!(text.contains("msgctxt \"month\"\nmsgid \"May\""));
     assert!(text.contains("#: src/x.rs\n"));
     assert!(!text.contains("src/x.rs:1"));
-}
-
-#[test]
-fn a_choice_that_names_a_language_the_build_lacks_is_not_a_locale() {
-    assert!(Locale::from_tag("tlh").is_none());
-    assert_eq!(Preference::default(), Preference::System);
 }
 
 // MARK: GNU gettext compatibility

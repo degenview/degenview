@@ -893,7 +893,7 @@ impl Engine {
             // A tick may only take the state this round answers.
             self.polled_states.remove(key);
             if let Some(quote) = outcome.quotes.get(request.symbol.as_str()) {
-                let quote = self.with_stream_reference(planned.listing, key, *quote, now);
+                let quote = self.with_stream_reference(planned.listing, key, quote.clone(), now);
                 let mut row =
                     WatchlistQuote::from_source((request.symbol.as_str(), source), &quote, now);
                 if quote.trade_time_unknown {
@@ -901,7 +901,7 @@ impl Engine {
                 }
                 updates.insert(key.clone(), row);
                 if source.polls_beside_its_stream() {
-                    self.polls.insert(key.clone(), (quote, now));
+                    self.polls.insert(key.clone(), (quote.clone(), now));
                 }
                 self.received.insert(key.clone(), now);
                 self.rejected.remove(key);

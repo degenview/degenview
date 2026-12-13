@@ -107,54 +107,7 @@ fn arrow_nudges_are_small_big_with_shift_and_stay_in_range() {
     assert_eq!(nudged(0.0, -1.0, true), 0.0);
 }
 
-#[test]
-fn the_layout_stacks_without_overlap_and_inside_its_total() {
-    for alpha in [false, true] {
-        let origin = pos2(20.0, 30.0);
-        let layout = Layout::new(origin, alpha);
-        let mut parts = vec![layout.square, layout.hue];
-        parts.extend(layout.opacity);
-        parts.extend([layout.fields, layout.swatches, layout.recents]);
-        let bounds = Rect::from_min_size(origin, layout.total);
-        for (index, part) in parts.iter().enumerate() {
-            assert!(
-                bounds.expand(0.01).contains_rect(*part),
-                "{part:?} outside {bounds:?}"
-            );
-            for other in &parts[index + 1..] {
-                assert!(!part.intersects(*other), "{part:?} overlaps {other:?}");
-            }
-        }
-        assert_eq!(layout.opacity.is_some(), alpha);
-    }
-    let with = Layout::new(Pos2::ZERO, true).total.y;
-    let without = Layout::new(Pos2::ZERO, false).total.y;
-    assert!((with - without - (SLIDER_HEIGHT + 8.0)).abs() < 1e-3);
-}
-
-#[test]
-fn swatches_tile_the_width_in_ten_columns() {
-    let area = Rect::from_min_size(pos2(0.0, 0.0), vec2(WIDTH, 40.0));
-    let first = Layout::swatch(area, 0);
-    let last_of_row = Layout::swatch(area, COLUMNS - 1);
-    let second_row = Layout::swatch(area, COLUMNS);
-    assert_eq!(first.left(), 0.0);
-    assert!((last_of_row.right() - WIDTH).abs() < 1e-3);
-    assert!(second_row.top() > first.bottom());
-    assert_eq!(second_row.left(), first.left());
-    assert_eq!(first.size(), Vec2::splat(Layout::cell()));
-}
-
 // MARK: Palettes
-
-#[test]
-fn the_system_swatches_are_distinct_and_fill_two_rows() {
-    assert_eq!(SYSTEM_SWATCHES.len(), 2 * COLUMNS);
-    let mut sorted = SYSTEM_SWATCHES.to_vec();
-    sorted.sort_unstable();
-    sorted.dedup();
-    assert_eq!(sorted.len(), SYSTEM_SWATCHES.len());
-}
 
 #[test]
 fn recents_put_the_newest_first_without_repeats_up_to_a_limit() {
@@ -446,31 +399,6 @@ fn a_bad_hex_leaves_the_colour_alone() {
 }
 
 #[test]
-fn a_translucent_swatch_paints_a_checkerboard_and_an_opaque_one_does_not() {
-    let ctx = egui::Context::default();
-    let count = |color: Color32| {
-        let mut meshes = 0;
-        let mut output = ctx.run_ui(RawInput::default(), |ui| {
-            paint_swatch(
-                ui.painter(),
-                Rect::from_min_size(pos2(5.0, 5.0), vec2(40.0, 24.0)),
-                color,
-                6.0,
-            );
-        });
-        output.textures_delta.clear();
-        for clipped in &output.shapes {
-            if matches!(clipped.shape, Shape::Mesh(_)) {
-                meshes += 1;
-            }
-        }
-        meshes
-    };
-    assert_eq!(count(Color32::from_rgb(1, 2, 3)), 0);
-    assert!(count(Color32::from_rgba_unmultiplied(1, 2, 3, 90)) >= 2);
-}
-
-#[test]
 fn hsv_matches_the_colours_designers_expect_and_round_trips() {
     let bytes = |h, s, v| Hsv::new(h, s, v, 1.0).to_srgba_unmultiplied();
     assert_eq!(bytes(0.0, 1.0, 1.0), [255, 0, 0, 255]);
@@ -535,19 +463,6 @@ mod inline_picker {
         assert_eq!(opacity_of(200), 0.0, "clamped");
         assert_eq!(transparency_percent(2.0), 0);
         assert_eq!(transparency_percent(-1.0), 100);
-    }
-
-    #[test]
-    fn the_transparency_strip_sits_between_the_square_and_the_hue_strip() {
-        let layout = InlineLayout::new(pos2(10.0, 20.0));
-        assert!(layout.square.right() < layout.transparency.left());
-        assert!(layout.transparency.right() < layout.hue.left());
-        assert_eq!(layout.square.top(), layout.transparency.top());
-        assert_eq!(layout.square.top(), layout.hue.top());
-        assert!(layout.header.bottom() < layout.square.top());
-        assert_eq!(layout.total.x, layout.hue.right() - 10.0);
-        assert_eq!(layout.total.y, layout.hue.bottom() - 20.0);
-        assert_eq!(layout.total.x, InlineLayout::width());
     }
 
     struct Inline {

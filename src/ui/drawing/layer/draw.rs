@@ -293,10 +293,16 @@ fn draw_text(
     }
 }
 
-/// A small plate with lines of text, anchored by `align` at `at`.
-fn label_card(painter: &Painter, at: Pos2, align: Align2, lines: &[String], accent: Color32) {
+/// A small plate with lines of text, anchored by `align` at `at`. Returns where it was painted.
+fn label_card(
+    painter: &Painter,
+    at: Pos2,
+    align: Align2,
+    lines: &[String],
+    accent: Color32,
+) -> Option<Rect> {
     if lines.is_empty() {
-        return;
+        return None;
     }
     let font = FontId::monospace(10.0);
     let galleys: Vec<_> = lines
@@ -319,6 +325,7 @@ fn label_card(painter: &Painter, at: Pos2, align: Align2, lines: &[String], acce
         painter.galley(Pos2::new(rect.left() + 6.0, y), galley, accent);
         y += line_height;
     }
+    Some(rect)
 }
 
 /// The arrow's statistics and price labels.
@@ -329,6 +336,7 @@ fn draw_arrow_extras(
     style: &DrawingStyle,
     proj: &Projection,
     selected: bool,
+    plates: &mut Vec<Rect>,
 ) {
     let Some((start, end)) = screen.arrow else {
         return;
@@ -350,13 +358,13 @@ fn draw_arrow_extras(
             } else {
                 Align2::RIGHT_CENTER
             };
-            label_card(
+            plates.extend(label_card(
                 painter,
                 at,
                 align,
                 &[proj.format.format(anchor.price)],
                 accent,
-            );
+            ));
         }
     }
     if style.stats.any() && (selected || style.stats.always_show) {
@@ -389,7 +397,7 @@ fn draw_arrow_extras(
         } else {
             Align2::CENTER_BOTTOM
         };
-        label_card(painter, at + offset, align, &lines, accent);
+        plates.extend(label_card(painter, at + offset, align, &lines, accent));
     }
 }
 
@@ -513,6 +521,7 @@ pub(super) fn paint(
     proj: &Projection,
     emphasis: Emphasis,
     textures: &mut Textures,
+    plates: &mut Vec<Rect>,
 ) -> Option<TextBox> {
     let style = drawing.style()?;
     let color = series::color(style.stroke.color);
@@ -792,7 +801,7 @@ pub(super) fn paint(
 
     let accent = series::color(style.stroke.color);
     if let Some(mark) = screen.angle {
-        draw_angle(painter, mark, accent, style.text.size);
+        plates.extend(draw_angle(painter, mark, accent, style.text.size));
     }
     for label in &screen.end_labels {
         let at = label.at + label.outward * 8.0;
@@ -807,30 +816,38 @@ pub(super) fn paint(
         } else {
             Align2::RIGHT_CENTER
         };
-        label_card(
+        plates.extend(label_card(
             painter,
             at,
             align,
             &[proj.format.format(label.price)],
             accent,
-        );
+        ));
     }
     if let Some(readout) = &screen.readout {
-        painter.text(
+        plates.push(painter.text(
             readout.at + vec2(-4.0, 6.0),
             Align2::RIGHT_TOP,
             &readout.text,
             FontId::proportional(11.0),
             accent,
-        );
+        ));
     }
     // The plot reaches under the chart's header, which is painted over it: a note has the room
     // below.
     let mut room = painter.clip_rect();
     room.min.y = room.min.y.max(proj.header_bottom);
-    draw_labels(painter, screen, style, emphasis.selected, room);
+    plates.extend(draw_labels(painter, screen, style, emphasis.selected, room));
     if screen.arrow.is_some() {
-        draw_arrow_extras(painter, screen, drawing, style, proj, emphasis.selected);
+        draw_arrow_extras(
+            painter,
+            screen,
+            drawing,
+            style,
+            proj,
+            emphasis.selected,
+            plates,
+        );
     }
     if style.hide_text && emphasis.text != TextMode::Invite {
         return None;
@@ -957,16 +974,16 @@ const LABEL_TRIES: usize = 5;
 /// A shape's pivot names and ratios. A chart pattern's sit on plates in its line colour, in its
 /// text colour; a wave's are the text alone with a halo. Each is laid out here, where text can be
 /// sized, and gives way along its push to the labels already placed, so a ratio never sits on a
-/// neighbour's.
+/// neighbour's. Returns where each was painted.
 fn draw_labels(
     painter: &Painter,
     screen: &Screen,
     style: &DrawingStyle,
     selected: bool,
     room: Rect,
-) {
+) -> Vec<Rect> {
     if screen.labels.is_empty() {
-        return;
+        return Vec::new();
     }
     let ppp = painter.ctx().pixels_per_point();
     let snap = |value: f32| (value * ppp).round() / ppp;
@@ -1068,6 +1085,7 @@ fn draw_labels(
             painter.galley(origin, galley, ink);
         }
     }
+    placed
 }
 
 /// The text a drawing shows: what its tool writes (a price) and then its own text.
@@ -1081,11 +1099,16 @@ fn shown_text(screen: &Screen, drawing: &Drawing) -> String {
 
 /// The trend angle's mark: a level reference line from the left end, an arc up (or down) to the
 /// line, and the angle in degrees beside it.
-fn draw_angle(painter: &Painter, mark: super::shape::AngleMark, color: Color32, size: f32) {
+fn draw_angle(
+    painter: &Painter,
+    mark: super::shape::AngleMark,
+    color: Color32,
+    size: f32,
+) -> Option<Rect> {
     let delta = mark.toward - mark.origin;
     let length = delta.length();
     if length < 12.0 {
-        return;
+        return None;
     }
     let faint = theme::with_alpha_byte(color, 150);
     // Up on screen is positive, as a rising line reads.
@@ -1109,13 +1132,13 @@ fn draw_angle(painter: &Painter, mark: super::shape::AngleMark, color: Color32, 
         .collect();
     painter.add(Shape::line(arc, Stroke::new(1.0, faint)));
     let middle = sweep / 2.0;
-    painter.text(
+    Some(painter.text(
         mark.origin + vec2(middle.cos(), middle.sin()) * (radius + 6.0),
         Align2::LEFT_CENTER,
         format!("{degrees:.1}°"),
         FontId::proportional(size.min(13.0)),
         color,
-    );
+    ))
 }
 
 /// Paints a line's tag on the axis it belongs to: its price on the price axis, its time on the

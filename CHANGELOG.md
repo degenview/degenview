@@ -4,6 +4,25 @@ What changed for people who use DegenView, release by release, newest first. `to
 each section from the fragments in `changes/` when it cuts the release, and the app shows the
 sections between your version and the one on offer before it updates.
 
+## 0.6.0-rc.51 (2026-12-11)
+
+### New
+
+- Chart your own data: add a CSV, JSON or Parquet file, a web API, a live stream, a SQLite or PostgreSQL query, or data your own programs send in Settings ▸ Data Sources and use it like any symbol.
+- Drawings are picked and moved as on TradingView: closer to their lines, on the press, with a filled shape's inside grabbing only once a rectangle, circle or ellipse is selected. Ctrl/⌘-click selects several, and Ctrl/⌘-drag moves a copy. A long or short position has its target, stop and entry handles on the left and its width handle on the right.
+- Opening an asset in a new tab now loads it into your most recently used layout, and the Layout menu adds New layout for starting fresh.
+- Show another symbol in its own pane below the chart: add the "Symbol in a Pane" indicator, or move a compared symbol there from its menu.
+- Watchlists can show only ticker symbols instead of company names. Switch between Company Name and Ticker Symbol under Symbol Display in the watchlist menu.
+
+### Fixed
+
+- Windows: importing and exporting files now opens the system's file dialogs.
+- Just after the close, an Alpaca stock's price no longer shows an after-hours trade as if it were the closing price.
+
+### Fixed in release candidates
+
+- The right-click menu of a compared market stays open, so you can use it.
+
 ## 0.6.0-rc.50 (2026-12-11)
 
 ### New

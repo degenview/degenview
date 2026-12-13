@@ -10,11 +10,15 @@ use super::diagnostics::Diagnostics;
 use super::http::{Answer, Error, Http, Pace, Request, Retry};
 use super::ledger::RequestLedger;
 use super::legs::Legs;
+use super::series::SeriesLibrary;
 use crate::catalog::registry::Registry;
 use crate::error::{ErrorKind, ProviderError};
 use crate::venue::candles::{CandleRequest, Span};
+use degenview_data_core::{MemoryStore, ObservationStore, StoreError, SymbolDefinition};
+use degenview_market_core::VenueSymbol;
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::oanda::OandaCredentials;
+use degenview_market_core::market::quote::SourceQuote;
 use degenview_market_core::{DataSource, Kline};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap, VecDeque};
@@ -278,6 +282,7 @@ pub struct Rig {
     pub diagnostics: Arc<MemoryDiagnostics>,
     pub catalogs: Arc<Registry>,
     pub legs: Arc<FakeLegs>,
+    pub series: Arc<MemorySeries>,
 }
 
 impl Default for Rig {
@@ -293,6 +298,7 @@ impl Default for Rig {
             diagnostics: Arc::default(),
             catalogs: Arc::default(),
             legs: Arc::default(),
+            series: Arc::default(),
         }
     }
 }
@@ -316,6 +322,7 @@ impl Rig {
             diagnostics: self.diagnostics.clone(),
             catalogs: self.catalogs.clone(),
             legs: self.legs.clone(),
+            series: self.series.clone(),
         }
     }
 }
@@ -453,6 +460,34 @@ impl Diagnostics for MemoryDiagnostics {
     }
 }
 
+/// The user's series in memory.
+#[derive(Default)]
+pub struct MemorySeries {
+    definitions: Mutex<Vec<SymbolDefinition>>,
+    store: Arc<MemoryStore>,
+}
+
+impl MemorySeries {
+    pub fn add(&self, definition: SymbolDefinition) {
+        lock(&self.definitions).push(definition);
+    }
+
+    /// Where their observations are, for a test to put some in.
+    pub fn store(&self) -> &MemoryStore {
+        &self.store
+    }
+}
+
+impl SeriesLibrary for MemorySeries {
+    fn definitions(&self) -> Arc<[SymbolDefinition]> {
+        lock(&self.definitions).clone().into()
+    }
+
+    fn observations(&self) -> Result<Arc<dyn ObservationStore>, StoreError> {
+        Ok(self.store.clone())
+    }
+}
+
 /// Other venues' candles as a test gives them, by the leg's `SOURCE:SYMBOL`: of what is given,
 /// the span asked for.
 #[derive(Default)]
@@ -461,9 +496,16 @@ pub struct FakeLegs {
     asked: Mutex<Vec<String>>,
     ranges_fail: Mutex<HashMap<String, ProviderError>>,
     held_from: Mutex<HashMap<String, i64>>,
+    own: Mutex<HashMap<String, Vec<SourceQuote>>>,
 }
 
 impl FakeLegs {
+    /// What the user's series `symbol` says it holds newest: each of `quotes` once, the last
+    /// from then on.
+    pub fn answer_own(&self, symbol: &str, quotes: Vec<SourceQuote>) {
+        lock(&self.own).insert(symbol.to_owned(), quotes);
+    }
+
     /// Makes every request for a time range of `key` fail; its newest candles are still served.
     pub fn fail_ranges(&self, key: &str, error: ProviderError) {
         lock(&self.ranges_fail).insert(key.to_owned(), error);
@@ -486,6 +528,18 @@ impl FakeLegs {
 }
 
 impl Legs for FakeLegs {
+    fn own_quote(&self, symbol: &VenueSymbol) -> Result<Option<SourceQuote>, ProviderError> {
+        let mut own = lock(&self.own);
+        let Some(quotes) = own.get_mut(symbol.as_str()) else {
+            return Ok(None);
+        };
+        Ok(if quotes.len() > 1 {
+            Some(quotes.remove(0))
+        } else {
+            quotes.first().cloned()
+        })
+    }
+
     fn candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
         let source = request.symbol.source();
         let key = format!("{}:{}", source.watchlist_slug(), request.symbol.as_str());

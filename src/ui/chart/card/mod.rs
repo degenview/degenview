@@ -407,6 +407,8 @@ pub struct ChartCard {
     /// Whether the market has volume at the timeframe asked for
     /// ([`DataSource::provides_volume`]), told by the fetch that asks.
     market_volume: bool,
+    /// The user's series on the chart has had nothing new for longer than it says it may.
+    stale: bool,
     /// The bars weighed for the time axis and the labels picked at the zooms seen lately.
     time_axis: std::sync::Mutex<TimeAxisCache>,
     /// The width table of the bars measured last (Volume Candles), shared by every pass that
@@ -580,6 +582,7 @@ impl Default for ChartCard {
             constructed: None,
             timeframe: None,
             market_volume: true,
+            stale: false,
             time_axis: Default::default(),
             width_cache: Default::default(),
             indicator_cache: Default::default(),
@@ -800,6 +803,15 @@ impl ChartCard {
             .filter(|_| self.series_cutoff.is_none())
     }
 
+    pub fn set_stale(&mut self, stale: bool) {
+        self.stale = stale;
+    }
+
+    /// Whether the chart says its data is old; not while a replay cuts the series.
+    pub fn shown_stale(&self) -> bool {
+        self.stale && self.series_cutoff.is_none()
+    }
+
     /// What of the extended price this chart shows: nothing while a replay cuts the series.
     pub fn shown_extended_quote(&self) -> Option<ExtendedQuote> {
         self.extended.filter(|_| self.series_cutoff.is_none())
@@ -851,6 +863,25 @@ impl ChartCard {
             self.viewport.horizontal.right_offset = 0.0;
             self.gesture = None;
             self.new_series();
+        }
+    }
+
+    /// Says whether the market is a series of values rather than of prices, which have chart types
+    /// of their own (see [`ChartStyle::follow_market`]).
+    pub fn set_market_values(&mut self, values: bool) {
+        let mut style = self.appearance.style;
+        style.follow_market(values);
+        self.appearance.style.for_values = style.for_values;
+        self.appearance.style.other_type = style.other_type;
+        self.set_chart_type(style.chart_type);
+    }
+
+    /// What the card has to know of the market it is about to draw: whether it has volume at this
+    /// timeframe, and whether it is a series of values, which have chart types of their own.
+    pub fn set_market(&mut self, source: DataSource, symbol: &str, timeframe: Timeframe) {
+        self.set_market_volume(source.provides_volume(symbol, timeframe));
+        if let Some(values) = source.series_of_values(symbol) {
+            self.set_market_values(values);
         }
     }
 

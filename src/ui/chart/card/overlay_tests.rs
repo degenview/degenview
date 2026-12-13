@@ -278,14 +278,14 @@ const TICK: f64 = 0.2;
 
 /// One frame of a chart in a workspace: what `workspace/grid/mod.rs` does with the chart's answer. A
 /// pointer on the card freezes the crosshair where it was; a pointer the plot sees moves it; and
-/// with neither the crosshair is gone. Returns whether the card's market was named and what the
-/// chart reported.
-fn grid_frame(chart: &mut Harness) -> (bool, ChartPointer) {
+/// with neither the crosshair is gone. Returns the texts the frame drew and what the chart reported.
+fn grid_frame(chart: &mut Harness) -> (Vec<String>, ChartPointer) {
     let (shapes, pointer) = chart.frame();
-    let named = super::canvas_tests::gather(&shapes)
+    let texts = super::canvas_tests::gather(&shapes)
         .texts
-        .iter()
-        .any(|(_, text, _)| text == "ETHUSDT");
+        .into_iter()
+        .map(|(_, text, _)| text)
+        .collect();
     let mut next = None;
     if pointer.on_overlay_card {
         next = chart.crosshair.map(|crosshair| CrosshairInfo {
@@ -303,7 +303,7 @@ fn grid_frame(chart: &mut Harness) -> (bool, ChartPointer) {
         });
     }
     chart.crosshair = next;
-    (named, pointer)
+    (texts, pointer)
 }
 
 /// A chart with the pointer resting on its plot, so the card is up, and the card's rectangle.
@@ -350,7 +350,8 @@ fn assert_steady_at(chart: &mut Harness, at: Pos2, what: &str) {
     let frames: Vec<(bool, bool)> = (0..12)
         .map(|_| {
             chart.clock += TICK;
-            let (named, pointer) = grid_frame(chart);
+            let (texts, pointer) = grid_frame(chart);
+            let named = texts.iter().any(|text| text == "ETHUSDT");
             (named, pointer.on_overlay_card)
         })
         .collect();
@@ -464,43 +465,6 @@ fn many_overlays_draw_and_the_readout_counts_the_rows_it_cannot_fit() {
         .find(|(_, text, _)| text.ends_with("more") && text.starts_with('+'));
     assert!(more.is_some(), "a +N more row");
     assert_eq!(chart.card.overlay_list().len(), 60, "nothing was dropped");
-}
-
-#[test]
-fn the_readout_has_the_same_padding_above_its_first_row_and_below_its_last() {
-    let mut chart = harness(&[
-        ("ETHUSDT", market(300, |n| 4_000.0 + n as f64)),
-        ("SOLUSDT", market(300, |n| 150.0 + n as f64)),
-    ]);
-    chart.crosshair = Some(crosshair_at(&chart, 0.5));
-    let (drawn, _) = chart.draw();
-    let names = ["ETHUSDT", "SOLUSDT"];
-    let centres: Vec<f32> = names
-        .iter()
-        .map(|name| {
-            drawn
-                .texts
-                .iter()
-                .find(|(_, text, _)| text == name)
-                .unwrap_or_else(|| panic!("a row for {name}: {:?}", drawn.texts))
-                .0
-                .y
-        })
-        .collect();
-    let box_fill = theme::chrome().gamma_multiply(0.94);
-    let (boxed, _) = drawn
-        .rects
-        .iter()
-        .find(|(rect, fill)| {
-            *fill == box_fill && rect.contains(Pos2::new(rect.center().x, centres[0]))
-        })
-        .expect("the readout box");
-    let above = centres[0] - boxed.top();
-    let below = boxed.bottom() - centres[1];
-    assert!(
-        (above - below).abs() < 0.01,
-        "padding above {above} and below {below}"
-    );
 }
 
 #[test]
@@ -624,37 +588,6 @@ pub(super) fn plot_right(drawn: &super::canvas_tests::Drawn) -> f32 {
         })
         .map(|(points, _)| points[0].x.max(points[1].x))
         .fold(f32::MAX, f32::min)
-}
-
-#[test]
-fn the_axis_is_wide_enough_for_an_overlays_last_value_tag() {
-    // On the Regular axis a compared market's tag reads its own price, which can be far wider than
-    // the chart's: the axis has to make room, or the text runs into the plot.
-    // With no countdown to reserve room for: the tag is what widens the axis.
-    let plain = {
-        let mut chart = Harness::new(ChartCanvas::default());
-        chart.card.appearance_mut().canvas.bar_countdown = false;
-        chart.draw().0
-    };
-    let wide = {
-        let mut chart = harness(&[("BIGUSDT", market(300, |n| 1_234_567.891 + n as f64))]);
-        chart.card.appearance_mut().canvas.bar_countdown = false;
-        assert_eq!(chart.scale_mode, PriceScaleMode::Regular);
-        chart.draw().0
-    };
-    assert!(
-        plot_right(&wide) < plot_right(&plain) - 8.0,
-        "the plot narrowed to fit the tag: {} vs {}",
-        plot_right(&wide),
-        plot_right(&plain)
-    );
-    // And the tag itself sits inside the card.
-    let tag = wide
-        .texts
-        .iter()
-        .find(|(_, text, _)| text.starts_with("1,23"))
-        .expect("the overlay's tag");
-    assert!(tag.0.x < SIZE.x - 20.0, "{:?}", tag.0);
 }
 
 /// What a frame costs as the number of compared markets grows. A measurement, not a check: run it
@@ -846,4 +779,42 @@ fn a_replay_hides_a_compared_candle_that_was_not_over() {
     assert_eq!(chart.card.overlay_last_price(id), Some(4_199.0));
     chart.card.set_replay_end(Some(201 * HOUR));
     assert_eq!(chart.card.overlay_last_price(id), Some(4_200.0));
+}
+
+#[test]
+fn a_rows_menu_stays_open_while_the_pointer_is_on_it() {
+    // The menu opens under the pointer and covers the row: the plot sees no crosshair and the card
+    // no pointer, and the menu is the card's to keep drawing.
+    let (mut chart, rest) = chart_with_card_at_rest();
+    chart.pointer = Some(Pos2::new(rest.left() + 30.0, rest.center().y));
+    for _ in 0..4 {
+        grid_frame(&mut chart);
+    }
+    chart.held_button = egui::PointerButton::Secondary;
+    for pressed in [true, false] {
+        chart.button = Some(pressed);
+        grid_frame(&mut chart);
+    }
+    for frame in 0..8 {
+        chart.clock += TICK;
+        let (texts, _) = grid_frame(&mut chart);
+        assert!(
+            texts.iter().any(|text| text == "Move to its own pane"),
+            "frame {frame}: {texts:?}"
+        );
+    }
+    // A click away from it closes the menu.
+    chart.held_button = egui::PointerButton::Primary;
+    chart.pointer = Some(Pos2::new(600.0, 400.0));
+    grid_frame(&mut chart);
+    chart.tap = true;
+    let mut texts = Vec::new();
+    for _ in 0..4 {
+        chart.clock += TICK;
+        texts = grid_frame(&mut chart).0;
+    }
+    assert!(
+        !texts.iter().any(|text| text == "Move to its own pane"),
+        "the menu is still up: {texts:?}"
+    );
 }

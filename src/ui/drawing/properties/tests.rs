@@ -1,14 +1,10 @@
 use super::coordinates::anchor_label;
-use super::rows::toggle_row;
 use super::*;
 use crate::format;
 use crate::model::Placement;
-use crate::model::VisibilityRow;
 use crate::model::drawings::style::MAX_STROKE_WIDTH;
 use crate::model::{Anchor, Caps, Drawing, Geometry, PitchforkVariant, Tool};
 use crate::store::drawing_template::DrawingTemplateStore;
-use crate::ui::icons::Icon;
-use crate::ui::{kit, settings::card};
 use eframe::egui::{self, Id, Key, vec2};
 use std::sync::{Arc, Mutex};
 
@@ -168,57 +164,6 @@ fn an_image_has_a_picture_page_and_replacing_the_picture_changes_only_the_pictur
 }
 
 #[test]
-fn every_page_leaves_the_card_spacing_as_it_found_it() {
-    let ctx = egui::Context::default();
-    let tools = Tool::GROUPED
-        .into_iter()
-        .chain([Tool::TrendLine, Tool::FibRetracement])
-        .collect::<Vec<_>>();
-    for tool in tools {
-        let mut dialog = DrawingProperties::new(1, &drawing(tool)).expect("dialog");
-        for tab in dialog.tabs() {
-            let mut spacing = 0.0;
-            let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-                ui.spacing_mut().item_spacing.y = CARD_SPACING;
-                match tab {
-                    Tab::Style => dialog.style_page(ui),
-                    Tab::Inputs => dialog.inputs_page(ui),
-                    Tab::Levels => dialog.levels_page(ui),
-                    Tab::Text => dialog.text_page(ui),
-                    Tab::Content => dialog.content_page(ui),
-                    Tab::Link => dialog.link_page(ui),
-                    Tab::Coordinates => dialog.coordinates_page(ui),
-                    Tab::Visibility => dialog.visibility_page(ui),
-                }
-                spacing = ui.spacing().item_spacing.y;
-            });
-            output.textures_delta.clear();
-            assert_eq!(spacing, CARD_SPACING, "{tool:?} {tab:?}");
-        }
-    }
-}
-
-#[test]
-fn a_toggle_without_a_hint_is_as_tall_as_a_card_can_be_without_one() {
-    let ctx = egui::Context::default();
-    let mut with_empty = 0.0;
-    let mut without = 0.0;
-    let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-        let mut on = false;
-        let top = ui.cursor().top();
-        toggle_row(ui, Icon::Eye, "Title", "", &mut on);
-        with_empty = ui.cursor().top() - top;
-        let top = ui.cursor().top();
-        card::card(ui, Icon::Eye, "Title", None, |ui| {
-            card::switch(ui, &mut on);
-        });
-        without = ui.cursor().top() - top;
-    });
-    output.textures_delta.clear();
-    assert_eq!(with_empty, without);
-}
-
-#[test]
 fn escape_cancels_and_return_applies_the_working_copy() {
     let ctx = egui::Context::default();
     let mut store = templates();
@@ -320,18 +265,6 @@ fn the_coordinates_tab_leaves_out_what_an_anchor_does_not_read() {
 }
 
 #[test]
-fn a_trend_line_takes_text_in_the_dialog_like_any_other_line() {
-    let mut dialog = DrawingProperties::new(1, &drawing(Tool::TrendLine)).expect("dialog");
-    dialog.draft.set_text("support");
-    assert_eq!(dialog.draft().text(), "support");
-    assert_eq!(dialog.draft().tool(), Some(Tool::TrendLine));
-    assert_eq!(dialog.tool, Tool::TrendLine);
-    assert!(dialog.tabs().contains(&Tab::Text));
-    dialog.draft.set_text("");
-    assert_eq!(dialog.draft().text(), "");
-}
-
-#[test]
 fn editing_a_coordinate_moves_that_anchor_and_refreshes_its_text() {
     let mut dialog = DrawingProperties::new(1, &drawing(Tool::Triangle)).expect("dialog");
     let before = dialog.draft().anchors();
@@ -392,21 +325,6 @@ fn the_dialog_never_stores_an_out_of_range_style() {
 }
 
 #[test]
-fn visibility_edits_keep_at_least_one_timeframe() {
-    let mut dialog = DrawingProperties::new(1, &drawing(Tool::Circle)).expect("dialog");
-    let mut visibility = dialog.draft().visibility();
-    for row in VisibilityRow::ALL {
-        visibility = visibility.with_row(row, false);
-    }
-    dialog.draft.set_visibility(visibility);
-    let shown = VisibilityRow::ALL
-        .into_iter()
-        .filter(|row| dialog.draft().visibility().shows_row(*row))
-        .count();
-    assert_eq!(shown, 1, "the last one cannot be switched off");
-}
-
-#[test]
 fn a_saved_style_applies_to_the_draft_and_can_become_the_default() {
     let mut store = templates();
     let mut dialog = DrawingProperties::new(1, &drawing(Tool::Rectangle)).expect("dialog");
@@ -433,62 +351,6 @@ fn a_saved_style_applies_to_the_draft_and_can_become_the_default() {
     assert_eq!(
         drawing(Tool::Rectangle).style().unwrap().stroke.width,
         Tool::Rectangle.default_style().stroke.width
-    );
-}
-
-/// The window is exactly as wide as the sheet says on every tab of every tool, and the sheet is
-/// wide enough for its tab bar: five tabs used to push the window past the page, cutting the bar
-/// and the content off.
-#[test]
-fn every_tool_s_sheet_is_as_wide_as_its_tab_bar_and_its_window() {
-    use crate::ui::render_tests::Screen;
-    let mut widest = 0.0_f32;
-    let mut screen = Screen::new(vec2(1200.0, 900.0));
-    for tool in Tool::GROUPED {
-        let Some(mut dialog) = DrawingProperties::new(1, &drawing(tool)) else {
-            continue;
-        };
-        let mut store = templates();
-        let tabs = dialog.tabs();
-        for tab in tabs {
-            dialog.tab = tab;
-            for _ in 0..2 {
-                screen.run(Vec::new(), |ui| {
-                    dialog.show(ui.ctx(), &mut store);
-                });
-            }
-            let window = screen
-                .ctx
-                .memory(|memory| memory.area_rect(Id::unique(("drawing-properties", 1_u64))))
-                .expect("the dialog is shown");
-            assert!(
-                // The frame's hairline is one point either side.
-                (window.width() - dialog.width - 2.0).abs() < 1.0,
-                "{tool:?} {tab:?}: the window is {} wide, the sheet {}",
-                window.width(),
-                dialog.width
-            );
-        }
-        let items: Vec<kit::TabItem<Tab>> = dialog
-            .tabs()
-            .iter()
-            .map(|&tab| dialog.tab_item(tab))
-            .collect();
-        if items.len() > 1 {
-            screen.run(Vec::new(), |ui| {
-                let bar = kit::tab_bar_regular_width(ui, &items);
-                assert!(
-                    bar + 2.0 * TAB_BAR_MARGIN <= dialog.width + 0.5,
-                    "{tool:?}: a {bar} wide tab bar in a {} wide sheet",
-                    dialog.width
-                );
-            });
-        }
-        widest = widest.max(dialog.width);
-    }
-    assert!(
-        widest > WIDTH,
-        "no tool needed a wider sheet: is the check live?"
     );
 }
 

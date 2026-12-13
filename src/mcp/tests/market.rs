@@ -49,6 +49,7 @@ impl QuoteProvider for OneMarket {
                         trade_time_unknown: false,
                         extended: None,
                         market_closed: false,
+                        own: Vec::new(),
                     },
                 )
             })
@@ -1028,4 +1029,47 @@ fn a_bad_section_changes_nothing_and_bad_section_arguments_are_refused() {
             "{args}"
         );
     }
+}
+
+#[test]
+fn watchlist_quotes_leave_out_formulas_of_own_data_without_permission() {
+    let writer: &[Permission] = &[
+        Permission::WatchlistsWrite,
+        Permission::WatchlistsRead,
+        Permission::DataSourcesRead,
+    ];
+    let reader: &[Permission] = &[Permission::WatchlistsRead, Permission::MarketsRead];
+    let harness = Harness::start(&[("writer", "w", writer), ("reader", "r", reader)]);
+    harness.shared.attach_quotes(feed());
+    let url = harness.url();
+    let created = call(
+        &url,
+        "w",
+        "degenview_create_watchlist",
+        json!({
+            "name": "Mixed",
+            "markets": [
+                {"source": "binance", "symbol": "BTCUSDT"},
+                {"source": "formula", "symbol": "CUSTOM:GOLD/BINANCE:BTCUSDT"},
+            ],
+        }),
+    );
+    let id = structured(&created)["watchlist"]["watchlist_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let read = call(
+        &url,
+        "r",
+        "degenview_get_watchlist",
+        json!({"watchlist_id": id, "include_quotes": true, "wait_seconds": 1}),
+    );
+    let entries = structured(&read)["entries"].as_array().unwrap().clone();
+    assert_eq!(entries.len(), 2);
+    assert_eq!(entries[0]["quote"]["last"], 64_250.5);
+    assert!(
+        entries[1].get("quote").is_none() || entries[1]["quote"].is_null(),
+        "formula made with own data must not be priced without data_sources.read: {}",
+        entries[1]
+    );
 }

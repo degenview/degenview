@@ -12,6 +12,12 @@
 //!
 //! A leg's failure is the formula's, told as the leg's venue tells it. A leg whose venue serves
 //! no time range (`TOTAL2`) has nothing older to page to, so neither has the formula.
+//!
+//! A leg that is one of the user's value series stands until its next value
+//! ([`DataSource::holds_last_value`]): it is asked from the beginning of its history, as the value
+//! standing at a bar may be far older than the bar, and where it ends does not move the others
+//! back. A price made with the user's data says which values of it it was made with
+//! ([`SourceQuote::own`]).
 
 #[cfg(test)]
 mod tests;
@@ -27,7 +33,7 @@ use crate::error::{ErrorKind, ProviderError};
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::bucket::FoldPlan;
 use degenview_market_core::market::formula::{self, Formula as Expression};
-use degenview_market_core::market::quote::SourceQuote;
+use degenview_market_core::market::quote::{OwnReading, SourceQuote};
 use degenview_market_core::{DataSource, InstrumentId, Kline, Timeframe, VenueSymbol};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -206,7 +212,13 @@ impl Formula {
         count: usize,
         series: &mut [Vec<Kline>],
     ) -> Result<(), ProviderError> {
-        let ends = series.iter().filter_map(|candles| candles.last());
+        // A standing value is as good now as when it came: it ends nowhere.
+        let ends = expression
+            .legs()
+            .iter()
+            .zip(series.iter())
+            .filter(|(leg, _)| !stands(leg))
+            .filter_map(|(_, candles)| candles.last());
         // The end of that bar: a share's hour opens on the half, and pairs with the coin's hour
         // that opens half an hour later.
         let Some(end) = ends
@@ -221,7 +233,7 @@ impl Formula {
                 continue;
             };
             // With nothing newer than `end`, a short leg is one with a short history.
-            if held >= count.div_ceil(2) || held == candles.len() {
+            if stands(leg) || held >= count.div_ceil(2) || held == candles.len() {
                 continue;
             }
             let older = Span::Between {
@@ -321,6 +333,15 @@ impl Formula {
         span: Span,
     ) -> Result<Vec<Kline>, ProviderError> {
         let symbol = leg.venue_symbol();
+        // The value standing where a range starts is from before it.
+        let span = match span {
+            Span::Between { end_ms, max, .. } if stands(leg) => Span::Between {
+                start_ms: 0,
+                end_ms,
+                max,
+            },
+            span => span,
+        };
         let answer = self.legs.candles(&CandleRequest {
             symbol: &symbol,
             timeframe,
@@ -371,6 +392,11 @@ fn combined(
     let mut candles = formula::combine(expression, series, timeframe);
     within(span, &mut candles);
     candles
+}
+
+/// Whether the value of `leg` stands until its next one.
+fn stands(leg: &InstrumentId) -> bool {
+    leg.source.holds_last_value(&leg.symbol)
 }
 
 /// Whether `candles` are as many as the venue of `leg` ever has, so older ones are not to be had.
@@ -438,6 +464,65 @@ impl SymbolSearch for Formula {
 /// common after a long weekend.
 const QUOTE_CANDLES: usize = 10;
 
+/// How often a price is made again because the user's data changed while it was being made.
+const OWN_RETRIES: usize = 2;
+
+/// The legs' daily candles by [`InstrumentId::key`], read once a round.
+type Asked = HashMap<String, Result<Vec<Kline>, ProviderError>>;
+
+impl Formula {
+    /// The daily candles a price of `expression` is made from, and the newest of the user's own
+    /// series among its legs. The two belong together: a price made from values older than the
+    /// readings beside it would pass off an import as a move. The user's candles are therefore not
+    /// kept from one formula of a round to the next.
+    fn priced(
+        &self,
+        expression: &Expression,
+        asked: &mut Asked,
+    ) -> Result<(Vec<Vec<Kline>>, Vec<OwnReading>), ProviderError> {
+        let mut own = self.readings(expression)?;
+        let mut tries = 0;
+        loop {
+            let series = expression
+                .legs()
+                .iter()
+                .map(|leg| {
+                    let read = || self.leg(leg, Timeframe::DAY_1, Span::Latest(QUOTE_CANDLES));
+                    if leg.source == DataSource::Custom {
+                        read()
+                    } else {
+                        asked.entry(leg.key()).or_insert_with(read).clone()
+                    }
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            let after = self.readings(expression)?;
+            // A feed that never pauses is read as it is: what it brings is new.
+            if after == own || tries == OWN_RETRIES {
+                return Ok((series, after));
+            }
+            own = after;
+            tries += 1;
+        }
+    }
+
+    fn readings(&self, expression: &Expression) -> Result<Vec<OwnReading>, ProviderError> {
+        let mut readings = Vec::new();
+        for leg in expression.legs() {
+            if leg.source != DataSource::Custom {
+                continue;
+            }
+            if let Some(quote) = self.legs.own_quote(&leg.venue_symbol())? {
+                readings.push(OwnReading {
+                    series: leg.symbol.clone(),
+                    known_ms: quote.timestamp_ms.unwrap_or_default(),
+                    value: quote.price,
+                });
+            }
+        }
+        Ok(readings)
+    }
+}
+
 impl QuoteSource for Formula {
     fn batch_size(&self, _: Market) -> usize {
         usize::MAX
@@ -450,27 +535,15 @@ impl QuoteSource for Formula {
             complete: true,
             ..Outcome::default()
         };
-        let mut asked: HashMap<String, Result<Vec<Kline>, ProviderError>> = HashMap::new();
+        let mut asked = Asked::new();
         for request in requests {
             let id = request.symbol.as_str().to_owned();
             let Ok(expression) = expression(&request.symbol) else {
                 outcome.rejected.insert(id);
                 continue;
             };
-            let series: Result<Vec<_>, _> = expression
-                .legs()
-                .iter()
-                .map(|leg| {
-                    asked
-                        .entry(leg.key())
-                        .or_insert_with(|| {
-                            self.leg(leg, Timeframe::DAY_1, Span::Latest(QUOTE_CANDLES))
-                        })
-                        .clone()
-                })
-                .collect();
-            match series {
-                Ok(series) => {
+            match self.priced(&expression, &mut asked) {
+                Ok((series, own)) => {
                     let candles = formula::combine(&expression, &series, Timeframe::DAY_1);
                     if let Some((newest, before)) = candles.split_last() {
                         outcome.quotes.insert(
@@ -478,6 +551,7 @@ impl QuoteSource for Formula {
                             SourceQuote {
                                 price: newest.close,
                                 previous_day_price: before.last().map(|candle| candle.close),
+                                own,
                                 ..SourceQuote::default()
                             },
                         );

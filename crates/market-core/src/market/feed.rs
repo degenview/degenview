@@ -94,6 +94,10 @@ impl DataSource {
     /// shortly after a close to the next open of the hours `shown`. Asking then as often as inside
     /// them spends the account's requests on the same answer.
     pub fn bars_are_settled(self, symbol: &str, shown: SessionMode, now_ms: i64) -> bool {
+        // The user's own data can be corrected at any hour, on whatever hours it keeps.
+        if self.restates_history(symbol) {
+            return false;
+        }
         let (held, name) = self.hours_market(symbol);
         if held != self {
             return held.bars_are_settled(&name, shown, now_ms);
@@ -167,7 +171,7 @@ impl DataSource {
     /// and biquote, which answers a request with a tick that may be minutes old. Paper trading
     /// ages such a quote from its tick, not from when it was read.
     pub fn prices_age_from_their_tick(self) -> bool {
-        self.answers_with_kept_readings() || self == Self::Biquote
+        self.answers_with_kept_readings() || matches!(self, Self::Biquote | Self::Custom)
     }
 
     /// Whether the last close of a chart of `symbol` at `timeframe` is the newest price there is
@@ -190,7 +194,7 @@ impl DataSource {
             });
         }
         !(self.answers_with_kept_readings()
-            || self == Self::Biquote
+            || matches!(self, Self::Biquote | Self::Custom)
             || self == Self::Alpaca
                 && self.option(symbol).is_none()
                 && AlpacaFeed::for_bars(timeframe, session).is_delayed())

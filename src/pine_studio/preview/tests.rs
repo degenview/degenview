@@ -1,4 +1,5 @@
 use super::*;
+use crate::model::ChartType;
 use crate::pine::syntax::token::DiagnosticSeverity;
 use crate::pine::syntax::token::{Diagnostic, DiagnosticCategory, SourcePosition, SourceRange};
 use crate::pine_studio::workspace::PreviewInput;
@@ -96,6 +97,7 @@ fn defaults_and_support() {
     assert_eq!(preview.market, PreviewMarket::default_market());
     assert_eq!(preview.timeframe, Timeframe::DAY_1);
     assert!(PreviewMarket::is_supported(DataSource::Alpaca));
+    assert!(PreviewMarket::is_supported(DataSource::Custom));
     assert!(!PreviewMarket::is_supported(DataSource::Polymarket));
     assert!(!PreviewMarket::is_supported(DataSource::CoinMarketCap));
 }
@@ -244,6 +246,34 @@ fn a_fetch_on_its_way_is_dropped_with_the_market_or_timeframe_it_was_for() {
     });
     assert!(preview.inbox.is_none());
     assert!(preview.want_fetch());
+}
+
+#[test]
+fn a_series_of_values_is_previewed_as_a_line_without_a_volume() {
+    use degenview_data_core::{DataKind, SymbolCode, SymbolDefinition};
+    let code = SymbolCode::parse("PREVIEW_VALUES").unwrap();
+    crate::service::custom::add_for_test(SymbolDefinition::new(code, "test", DataKind::Ticks));
+    let mut preview = state();
+    let ctx = egui::Context::default();
+    preview.select_market(PreviewMarket {
+        ticker: "PREVIEW_VALUES".to_owned(),
+        source: DataSource::Custom,
+    });
+    preview.fetch(&ctx);
+    assert!(!preview.card.has_volume(DataSource::Custom));
+    assert_eq!(
+        preview.card.effective_chart_type(DataSource::Custom),
+        ChartType::Line
+    );
+
+    // The next market is drawn as it was before.
+    preview.select_market(PreviewMarket::default_market());
+    preview.fetch(&ctx);
+    assert!(preview.card.has_volume(DataSource::Binance));
+    assert_eq!(
+        preview.card.effective_chart_type(DataSource::Binance),
+        ChartType::Candles
+    );
 }
 
 /// `count` daily candles, the last one opening at day `last`.
@@ -499,4 +529,30 @@ fn a_script_that_stopped_covers_only_the_bars_it_got_through() {
     let coverage = preview.coverage().expect("what ran is shown");
     assert_eq!(coverage.bars, 100);
     assert_eq!(coverage.to_ms, 9_800 * 86_400_000);
+}
+
+#[test]
+fn a_rewritten_series_of_your_own_replaces_the_history_a_long_range_kept() {
+    use crate::service::custom::changes;
+    use degenview_data_core::SymbolCode;
+    let code = SymbolCode::parse("PREVIEW_REWRITTEN").unwrap();
+    let mut preview = long_state();
+    preview.select_market(PreviewMarket {
+        ticker: code.as_str().to_owned(),
+        source: DataSource::Custom,
+    });
+    preview.note_restated();
+    preview.take_newest(days(10_000, 500));
+
+    // One that only grew keeps the older bars.
+    changes::note_for_test(&code, false);
+    preview.note_restated();
+    preview.take_newest(days(10_001, 500));
+    assert_eq!(preview.candles.len(), 501);
+
+    // A history rewritten without them does not.
+    changes::note_for_test(&code, true);
+    preview.note_restated();
+    preview.take_newest(days(10_001, 300));
+    assert_eq!(preview.candles.len(), 300);
 }

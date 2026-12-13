@@ -26,7 +26,7 @@
 //! [`Grid::Us23h`] from 21:00 (`21:00 01:00 05:00 …`). A half day's post market ends at 17:00.
 
 use super::{
-    DAY_MS, bucket_start_ms as utc_bucket_start_ms, nests_in,
+    DAY_MS, ZoneRules, bucket_start_ms as utc_bucket_start_ms, nests_in,
     next_bucket_start_ms as utc_next_bucket_start_ms,
 };
 use crate::market::session::{self, Exchanges, forex};
@@ -85,6 +85,9 @@ pub enum Grid {
     /// A CBOT grain or oilseed future: the forex trading day, whose session opens at 20:00 New
     /// York, pauses at 08:45 and 09:30 and ends at 14:20.
     Grains,
+    /// Around the clock on a time zone's own calendar: its midnight cuts the day. For a market
+    /// that says which zone its data is kept in.
+    Zoned(&'static ZoneRules),
 }
 
 impl Grid {
@@ -265,6 +268,9 @@ impl Grid {
     /// intraday bucket counts from its trading day's open, and a longer one starts at the open of
     /// its first trading day.
     pub fn bucket_start_ms(self, timeframe: Timeframe, t_ms: i64) -> i64 {
+        if let Self::Zoned(zone) = self {
+            return zone.bucket(timeframe, t_ms).0;
+        }
         if self.is_forex_day() {
             return self.forex_bucket(timeframe, t_ms).0;
         }
@@ -281,6 +287,9 @@ impl Grid {
     /// bucket of a session ends at the close, not a length after it opens, and on the forex grid the
     /// last intraday bucket of a trading day ends at its rollover.
     pub fn next_bucket_start_ms(self, timeframe: Timeframe, t_ms: i64) -> i64 {
+        if let Self::Zoned(zone) = self {
+            return zone.bucket(timeframe, t_ms).1;
+        }
         if self.is_forex_day() {
             return self.forex_bucket(timeframe, t_ms).1;
         }
@@ -299,7 +308,8 @@ impl Grid {
     /// for a week).
     pub fn session_end_ms(self, timeframe: Timeframe, start_ms: i64) -> i64 {
         let next = self.next_bucket_start_ms(timeframe, start_ms);
-        if matches!(self, Self::Utc | Self::WeekdayUtc) || timeframe.is_intraday() {
+        if matches!(self, Self::Utc | Self::WeekdayUtc | Self::Zoned(_)) || timeframe.is_intraday()
+        {
             return next;
         }
         let close = match self {
@@ -494,6 +504,7 @@ impl Grid {
     pub fn dated_ms(self, t_ms: i64) -> i64 {
         match self {
             Self::Forex | Self::Globex | Self::Grains => forex::trading_day(t_ms) * DAY_MS,
+            Self::Zoned(zone) => zone.local_ms(t_ms).div_euclid(DAY_MS) * DAY_MS,
             // Their evenings are already the next date in UTC, and a 24 hour day's night counts
             // for the date it leads into.
             Self::UsExtended | Self::Us24h | Self::Us23h => self.session_day(t_ms) * DAY_MS,

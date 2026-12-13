@@ -22,6 +22,9 @@ pub enum Operation {
     CancelOrders,
     ClosePositions,
     ControlReplay,
+    RegisterDataSymbol,
+    AddDataValues,
+    ReadDataSource,
     CreateAlert,
     ChangeAlert,
     PauseAlert,
@@ -57,6 +60,9 @@ impl Operation {
             Self::CancelOrders => "Cancel paper orders".to_owned(),
             Self::ClosePositions => "Close paper positions".to_owned(),
             Self::ControlReplay => "Control the replay".to_owned(),
+            Self::RegisterDataSymbol => "Register a symbol of your own data".to_owned(),
+            Self::AddDataValues => "Add values to your own data".to_owned(),
+            Self::ReadDataSource => "Read a data source again".to_owned(),
             Self::CreateAlert => "Create a price alert".to_owned(),
             Self::ChangeAlert => "Change a price alert".to_owned(),
             Self::PauseAlert => "Pause a price alert".to_owned(),
@@ -92,6 +98,9 @@ impl Operation {
             Self::CancelOrders => tr!("Cancel paper orders").to_owned(),
             Self::ClosePositions => tr!("Close paper positions").to_owned(),
             Self::ControlReplay => tr!("Control the replay").to_owned(),
+            Self::RegisterDataSymbol => tr!("Register a symbol of your own data").to_owned(),
+            Self::AddDataValues => tr!("Add values to your own data").to_owned(),
+            Self::ReadDataSource => tr!("Read a data source again").to_owned(),
             Self::CreateAlert => tr!("Create a price alert").to_owned(),
             Self::ChangeAlert => tr!("Change a price alert").to_owned(),
             Self::PauseAlert => tr!("Pause a price alert").to_owned(),
@@ -144,6 +153,18 @@ impl Operation {
                 )
             }
             Self::ControlReplay => tr!("Allow “{client}” to control the replay?", client = client),
+            Self::RegisterDataSymbol => tr!(
+                "Allow “{client}” to register a symbol of your own data?",
+                client = client
+            ),
+            Self::AddDataValues => tr!(
+                "Allow “{client}” to add values to your own data?",
+                client = client
+            ),
+            Self::ReadDataSource => tr!(
+                "Allow “{client}” to read a data source again?",
+                client = client
+            ),
             Self::CreateAlert => tr!("Allow “{client}” to create a price alert?", client = client),
             Self::ChangeAlert => tr!("Allow “{client}” to change a price alert?", client = client),
             Self::PauseAlert => tr!("Allow “{client}” to pause a price alert?", client = client),
@@ -194,7 +215,7 @@ mod tests {
     use super::*;
     use crate::i18n::{Locale, with_locale};
 
-    const ALL: [Operation; 27] = [
+    const ALL: [Operation; 30] = [
         Operation::DeleteAlert,
         Operation::DeleteWatchlist,
         Operation::RemoveChart,
@@ -206,6 +227,9 @@ mod tests {
         Operation::CancelOrders,
         Operation::ClosePositions,
         Operation::ControlReplay,
+        Operation::RegisterDataSymbol,
+        Operation::AddDataValues,
+        Operation::ReadDataSource,
         Operation::CreateAlert,
         Operation::ChangeAlert,
         Operation::PauseAlert,

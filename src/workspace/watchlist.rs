@@ -365,6 +365,10 @@ impl ChartWorkspace {
                         let result = store.set_shows_chart(list, shows).map(|_| ());
                         report_watchlist(&mut self.watchlist_pane.notice, result);
                     }
+                    WatchlistAction::SetSymbolDisplay { list, display } => {
+                        let result = store.set_symbol_display(list, display).map(|_| ());
+                        report_watchlist(&mut self.watchlist_pane.notice, result);
+                    }
                     WatchlistAction::SetFlag { instrument, flag } => {
                         store.set_flag(&instrument, flag);
                     }
@@ -461,6 +465,7 @@ impl ChartWorkspace {
             self.add_card(card);
             return;
         }
+        let was_empty = self.charts.is_empty();
         let outcome = self.add_chart_for(&item.instrument, ctx);
         if let Some(chart) = self
             .charts
@@ -468,6 +473,9 @@ impl ChartWorkspace {
             .find(|chart| chart.id == outcome.chart_id)
         {
             chart.apply_watchlist_metadata(item);
+        }
+        if was_empty && self.layout.active_view_id().is_some() && self.sync.symbol {
+            self.follow_symbol(outcome.chart_id, ctx);
         }
     }
 }

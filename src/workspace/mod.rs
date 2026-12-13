@@ -188,6 +188,10 @@ pub struct PersistedWorkspace {
         deserialize_with = "lenient_shared"
     )]
     pub shared: Vec<SyncedDrawing>,
+    /// The user chose "New layout" on an empty tab, so the next asset opened here stays unnamed
+    /// instead of reloading the last saved layout. Device-local.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub start_blank: bool,
 }
 
 /// A row this build cannot read costs that drawing, not the tab.
@@ -343,22 +347,15 @@ impl ChartWorkspace {
             workspace.set_baseline();
             return workspace;
         }
-        let mut workspace = Self::new_with_source(
+        let mut workspace = Self::empty(
             id,
-            &item.instrument.symbol,
-            item.instrument.source,
             Timeframe::DAY_1,
             watchlist,
             quote_book,
             quote_coordinator,
             store,
-            ctx,
         );
-        // Prediction-market and DEX symbols are opaque ids; carry the row's name and artwork so
-        // the tab title and header match the row.
-        if let Some(chart) = workspace.charts.first_mut() {
-            chart.apply_watchlist_metadata(item);
-        }
+        workspace.add_chart_from_instrument(item, ctx);
         workspace.set_baseline();
         workspace
     }
@@ -450,36 +447,6 @@ impl ChartWorkspace {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn new_with_source(
-        id: u64,
-        symbol: impl Into<String>,
-        source: DataSource,
-        timeframe: Timeframe,
-        watchlist: Arc<Mutex<WatchlistStore>>,
-        quote_book: WatchlistQuoteBook,
-        quote_coordinator: WatchlistQuoteCoordinator,
-        store: SharedStore,
-        ctx: &egui::Context,
-    ) -> Self {
-        let mut workspace = Self::blank(
-            id,
-            timeframe,
-            watchlist,
-            quote_book,
-            quote_coordinator,
-            store,
-        );
-        let chart_id = workspace.fresh_id();
-        let chart = workspace.new_chart(chart_id, symbol, source, ctx);
-        workspace.charts.push(chart);
-        let chart_ids = [chart_id];
-        workspace.columns = resolved_columns(None, &chart_ids, &mut workspace.next_id);
-        workspace.focused = Some(chart_id);
-        workspace.set_baseline();
-        workspace
-    }
-
     pub fn restored(
         saved: PersistedWorkspace,
         watchlist: Arc<Mutex<WatchlistStore>>,
@@ -503,6 +470,7 @@ impl ChartWorkspace {
             link,
             unsaved,
             shared,
+            start_blank,
         } = saved;
 
         // The layout may have been deleted (here or on another Mac) since the tab was saved.
@@ -533,6 +501,8 @@ impl ChartWorkspace {
         workspace.link = link;
         if let Some(view) = active_view {
             workspace.layout.set_active_view(view.id, view.name);
+        } else {
+            workspace.layout.set_start_blank(start_blank);
         }
         workspace.charts = charts
             .into_iter()
@@ -1240,6 +1210,7 @@ mod tests {
             link: Some(LinkColor::Orange),
             unsaved: None,
             shared: Vec::new(),
+            start_blank: false,
         };
         let encoded = serde_json::to_string(&saved).expect("serialize workspace");
         let decoded: PersistedWorkspace =

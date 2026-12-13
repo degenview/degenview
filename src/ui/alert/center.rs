@@ -290,10 +290,11 @@ pub fn secondary_text(
         return None;
     }
     let (price, target) = (live?, alert.condition.target()?);
-    if price <= 0.0 {
+    // A percentage of zero is nowhere.
+    if price == 0.0 {
         return None;
     }
-    let away = (target - price).abs() / price * 100.0;
+    let away = (target - price).abs() / price.abs() * 100.0;
     Some(if away < 10.0 {
         tr!("{away}% away", away = format!("{away:.1}"))
     } else {

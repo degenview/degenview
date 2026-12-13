@@ -209,6 +209,8 @@ pub struct Session {
     pub configured_timeframe: Option<Timeframe>,
     pub(crate) drawing_limits: drawings::DrawingLimits,
     supplied_mintick: Option<f64>,
+    /// Whether this run has said that it ignores a look ahead.
+    pub(super) lookahead_warned: bool,
     pub(crate) deadline_at: Option<Instant>,
     /// What the deadline is set and checked by: `Instant::now`, except in a test that must not
     /// depend on how fast the machine is.
@@ -323,6 +325,7 @@ impl Session {
             provider.replay_started();
         }
         self.logs.restart();
+        self.lookahead_warned = false;
         self.bar_seconds = self.known_bar_seconds().unwrap_or(0.0);
         self.last_bar_index = -1;
         self.last_bar_time = None;
@@ -405,5 +408,7 @@ pub(crate) enum IntrabarObject {
     },
 }
 
+#[cfg(test)]
+mod market_tests;
 #[cfg(test)]
 mod tests;

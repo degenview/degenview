@@ -1,6 +1,108 @@
 {
   "versions": [
     {
+      "version": "0.6.0-rc.51",
+      "date": "2026-12-11",
+      "changes": [
+        {
+          "kind": "new",
+          "rank": 8,
+          "text": {
+            "en": "Chart your own data: add a CSV, JSON or Parquet file, a web API, a live stream, a SQLite or PostgreSQL query, or data your own programs send in Settings ▸ Data Sources and use it like any symbol.",
+            "de": "Eigene Daten im Chart: Füge unter Einstellungen ▸ Datenquellen eine CSV-, JSON- oder Parquet-Datei, eine Web-API, einen Live-Stream, eine SQLite- oder PostgreSQL-Abfrage oder Daten deiner eigenen Programme hinzu und nutze sie wie jedes Symbol.",
+            "es": "Grafica tus propios datos: añade un archivo CSV, JSON o Parquet, una API web, un flujo en vivo, una consulta SQLite o PostgreSQL o datos que envíen tus programas en Ajustes ▸ Fuentes de datos y úsalos como cualquier símbolo.",
+            "ru": "Графики по своим данным: добавьте в Настройки ▸ Источники данных файл CSV, JSON или Parquet, веб-API, живой поток, запрос SQLite или PostgreSQL или данные из своих программ и используйте их как любой символ.",
+            "zh": "用图表查看自己的数据：在设置 ▸ 数据源中添加 CSV、JSON 或 Parquet 文件、网络 API、实时数据流、SQLite 或 PostgreSQL 查询，或自己程序发送的数据，像任何代码一样使用。",
+            "hi": "अपना डेटा चार्ट करें: सेटिंग्स ▸ डेटा स्रोत में CSV, JSON या Parquet फ़ाइल, वेब API, लाइव स्ट्रीम, SQLite या PostgreSQL क्वेरी, या अपने प्रोग्रामों का भेजा डेटा जोड़ें और उसे किसी भी सिंबल की तरह इस्तेमाल करें।"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "Drawings are picked and moved as on TradingView: closer to their lines, on the press, with a filled shape's inside grabbing only once a rectangle, circle or ellipse is selected. Ctrl/⌘-click selects several, and Ctrl/⌘-drag moves a copy. A long or short position has its target, stop and entry handles on the left and its width handle on the right.",
+            "de": "Zeichnungen werden wie bei TradingView gegriffen und verschoben: näher an ihren Linien, schon beim Drücken, und das Innere greift erst, wenn ein Rechteck, Kreis oder eine Ellipse ausgewählt ist. Strg/⌘-Klick wählt mehrere aus, Strg/⌘-Ziehen verschiebt eine Kopie. Eine Long- oder Short-Position hat die Griffe für Ziel, Stop und Einstieg links und den Griff für die Breite rechts.",
+            "es": "Los dibujos se seleccionan y mueven como en TradingView: más cerca de sus líneas, al pulsar, y el interior solo agarra cuando un rectángulo, círculo o elipse está seleccionado. Ctrl/⌘-clic selecciona varios y Ctrl/⌘-arrastrar mueve una copia. Una posición larga o corta tiene a la izquierda los tiradores de objetivo, stop y entrada, y a la derecha el de la anchura.",
+            "hi": "ड्रॉइंग अब TradingView की तरह चुनी और खिसकाई जाती हैं: उनकी रेखाओं के और पास, बटन दबाते ही, और अंदर से तभी पकड़ में आती हैं जब आयत, वृत्त या दीर्घवृत्त चुना हो। Ctrl/⌘-क्लिक कई चुनता है और Ctrl/⌘-ड्रैग एक प्रति खिसकाता है। लॉन्ग या शॉर्ट पोज़िशन में टारगेट, स्टॉप और एंट्री के हैंडल बाईं ओर हैं और चौड़ाई का हैंडल दाईं ओर।",
+            "ru": "Фигуры выбираются и перемещаются как в TradingView: ближе к линиям, при нажатии, а за внутреннюю часть можно тянуть только выбранный прямоугольник, круг или эллипс. Ctrl/⌘-щелчок выбирает несколько, Ctrl/⌘-перетаскивание двигает копию. У длинной и короткой позиции маркеры цели, стопа и входа находятся слева, а маркер ширины — справа.",
+            "zh": "绘图的选取和移动方式与 TradingView 一致：更贴近线条，按下即选中，只有选中后的矩形、圆形或椭圆才能从内部拖动。Ctrl/⌘ 单击可多选，Ctrl/⌘ 拖动可移动副本。多头或空头仓位的目标、止损和入场控制点在左侧，宽度控制点在右侧。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "Opening an asset in a new tab now loads it into your most recently used layout, and the Layout menu adds New layout for starting fresh.",
+            "de": "Beim Öffnen eines Assets in einem neuen Tab wird es jetzt in deinem zuletzt verwendeten Layout geladen, und das Layout-Menü bietet „Neues Layout“ für einen leeren Start.",
+            "es": "Al abrir un activo en una pestaña nueva, ahora se carga en tu último diseño usado, y el menú de diseños añade «Nuevo diseño» para empezar desde cero.",
+            "hi": "नए टैब में कोई एसेट खोलने पर वह अब आपके सबसे हाल ही में उपयोग किए गए लेआउट में लोड होता है, और नई शुरुआत के लिए लेआउट मेनू में «नया लेआउट» जोड़ा गया है।",
+            "ru": "При открытии актива в новой вкладке он теперь загружается в последний использованный макет, а в меню макетов появился пункт «Новый макет» для чистого старта.",
+            "zh": "在新标签页中打开资产时，现会自动载入最近使用的布局，同时布局菜单新增“新建布局”以便从空白开始。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "Show another symbol in its own pane below the chart: add the \"Symbol in a Pane\" indicator, or move a compared symbol there from its menu.",
+            "de": "Zeige ein weiteres Symbol in einem eigenen Bereich unter dem Chart: Füge den Indikator „Symbol im eigenen Bereich“ hinzu oder verschiebe ein Vergleichssymbol über sein Menü dorthin.",
+            "es": "Muestra otro símbolo en su propio panel bajo el gráfico: añade el indicador «Símbolo en un panel» o mueve allí un símbolo comparado desde su menú.",
+            "ru": "Другой символ на отдельной панели под графиком: добавьте индикатор «Символ на панели» или перенесите туда сравниваемый символ из его меню.",
+            "zh": "在图表下方的独立窗格中显示另一个代码：添加“窗格中的代码”指标，或从比较代码的菜单将其移过去。",
+            "hi": "चार्ट के नीचे अलग पैन में दूसरा सिंबल दिखाएँ: \"पैन में सिंबल\" इंडिकेटर जोड़ें, या तुलना वाले सिंबल को उसके मेनू से वहाँ ले जाएँ।"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "Windows: importing and exporting files now opens the system's file dialogs.",
+            "de": "Windows: Beim Importieren und Exportieren von Dateien öffnen sich jetzt die Dateidialoge des Systems.",
+            "es": "Windows: al importar y exportar archivos ahora se abren los cuadros de diálogo del sistema.",
+            "ru": "Windows: при импорте и экспорте файлов теперь открываются системные диалоги выбора файла.",
+            "zh": "Windows：导入和导出文件时现在会打开系统的文件对话框。",
+            "hi": "Windows: फ़ाइलें इम्पोर्ट और एक्सपोर्ट करते समय अब सिस्टम के फ़ाइल डायलॉग खुलते हैं।"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 4,
+          "text": {
+            "en": "The right-click menu of a compared market stays open, so you can use it.",
+            "de": "Das Rechtsklickmenü eines Vergleichsmarkts bleibt geöffnet und lässt sich benutzen.",
+            "es": "El menú contextual de un mercado comparado permanece abierto y se puede usar.",
+            "ru": "Контекстное меню сравниваемого рынка больше не закрывается, им можно пользоваться.",
+            "zh": "对比市场的右键菜单不再立即关闭，可以正常使用。",
+            "hi": "तुलना वाले बाज़ार का राइट-क्लिक मेनू खुला रहता है, इसलिए उसे इस्तेमाल किया जा सकता है।"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 4,
+          "text": {
+            "en": "Watchlists can show only ticker symbols instead of company names. Switch between Company Name and Ticker Symbol under Symbol Display in the watchlist menu.",
+            "de": "Watchlists können nur Tickersymbole statt Firmennamen anzeigen. Wechsle unter Symbolanzeige im Watchlist-Menü zwischen Firmenname und Tickersymbol.",
+            "es": "Las listas de seguimiento pueden mostrar solo los símbolos ticker en lugar de los nombres de empresa. Cambia entre Nombre de empresa y Símbolo ticker en Visualización de símbolos en el menú de la lista.",
+            "hi": "वॉचलिस्ट में कंपनी के नामों की जगह केवल टिकर सिंबल दिखाए जा सकते हैं। वॉचलिस्ट मेनू में सिंबल प्रदर्शन के अंतर्गत कंपनी का नाम और टिकर सिंबल के बीच बदलें।",
+            "ru": "В списках наблюдения можно отображать только тикеры вместо названий компаний. Переключайте «Название компании» и «Тикер» в пункте «Отображение символов» меню списка.",
+            "zh": "自选列表可以只显示股票代码而不显示公司名称。在自选列表菜单的“标的显示”中切换“公司名称”和“代码”。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Just after the close, an Alpaca stock's price no longer shows an after-hours trade as if it were the closing price.",
+            "de": "Kurz nach Börsenschluss zeigt der Kurs einer Alpaca-Aktie keinen nachbörslichen Abschluss mehr als Schlusskurs an.",
+            "es": "Justo después del cierre, el precio de una acción de Alpaca ya no muestra una operación posterior al cierre como si fuera el precio de cierre.",
+            "ru": "Сразу после закрытия цена акции от Alpaca больше не показывает сделку после закрытия как цену закрытия.",
+            "zh": "收盘后不久，Alpaca 股票的价格不再把盘后成交当作收盘价显示。",
+            "hi": "बाज़ार बंद होने के ठीक बाद, Alpaca के शेयर का भाव अब बंद के बाद हुए सौदे को बंद भाव की तरह नहीं दिखाता।"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.6.0-rc.50",
       "date": "2026-12-11",
       "changes": [

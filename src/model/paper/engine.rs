@@ -1109,6 +1109,9 @@ impl PaperTradingEngine {
         request: &PaperOrderRequest,
         account: &PaperAccount,
     ) -> Result<(), PaperTradingError> {
+        if !request.instrument.source.has_tradable_price() {
+            return Err(PaperTradingError::UnsupportedSymbol);
+        }
         account.check_currency(&request.instrument)?;
         if request.quantity < request.instrument.minimum_quantity {
             return Err(PaperTradingError::InvalidQuantity(format!(

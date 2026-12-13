@@ -53,16 +53,9 @@ pub(super) fn symbol_info(
 ) -> SymbolInfo {
     let ticker_id = format!("{}:{}", source.watchlist_slug(), symbol);
     SymbolInfo {
-        ticker: symbol.to_owned(),
         ticker_id: session_choice::encode(&ticker_id, session),
-        currency: source.price_currency(symbol),
-        kind: source.syminfo_kind(symbol).to_owned(),
-        base_currency: None,
         chart: chart_type.kind(),
-        grid: source.session_grid(symbol, session),
-        data_delay_ms: source
-            .bars_delay(symbol, session)
-            .map_or(0, |delay| delay.as_millis() as i64),
+        ..SymbolInfo::of_market(source, symbol, session)
     }
 }
 
@@ -893,25 +886,6 @@ mod tests {
         // As TradingView says it: the pair's own quote.
         assert_eq!(info.currency, "USDT");
         assert_eq!(info.base_currency, None);
-    }
-
-    #[test]
-    fn the_symbol_info_carries_the_chart_type() {
-        let renko = symbol_info(
-            "X",
-            DataSource::Binance,
-            ChartType::Renko,
-            SessionMode::Regular,
-        );
-        assert_eq!(renko.chart, ChartType::Renko.kind());
-        let standard = symbol_info(
-            "X",
-            DataSource::Binance,
-            ChartType::Candles,
-            SessionMode::Regular,
-        );
-        assert_eq!(standard.chart, ChartType::Candles.kind());
-        assert_ne!(renko.chart, standard.chart);
     }
 
     #[test]

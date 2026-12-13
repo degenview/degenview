@@ -9,6 +9,7 @@
 //! script again, or a replay that gets through, brings the alert back by itself.
 
 use crate::host::pine::KlineSecurityDataProvider;
+use crate::host::pine::security_cache::SeriesHold;
 use crate::model::alert::pine::{
     ChartKey, PineAlertState, PineAlertSubscription, RearmBlock, ScriptFailure,
 };
@@ -25,7 +26,6 @@ use crate::service::keychain::api_keys;
 use crate::store::Store;
 use crate::store::scripts::registry::LibraryRegistry;
 use degenview_market_core::DataSource;
-use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::venue;
 use degenview_market_core::{Kline, Timeframe};
 use std::collections::HashMap;
@@ -44,6 +44,8 @@ struct RunKey {
     /// chart type or of its construction starts the script over (silently), like any other change
     /// of what it runs on.
     chart: ChartRun,
+    /// [`ChartFeed::restated`]: a corrected past starts the script over, silently too.
+    restated: u64,
 }
 
 /// What the alert runtime needs from one open chart: its market, the bars its scripts run over
@@ -55,6 +57,9 @@ pub struct ChartFeed {
     pub timeframe: String,
     pub bars: Vec<Kline>,
     pub run: ChartRun,
+    /// How often the market's past had been rewritten when `bars` were read. Only the user's own
+    /// data is ever rewritten.
+    pub restated: u64,
     pub instances: Vec<PineInstance>,
 }
 
@@ -272,6 +277,8 @@ struct Running {
     /// status says so. Compiled again when the key changes or the alert is armed anew. A
     /// controller keeps the runtime error its script stopped with, until a replay gets through.
     controller: Result<ExecutionController, Diagnostic>,
+    /// The `request.*` series the run reads, to know when one of them was rewritten.
+    series: SeriesHold,
 }
 
 pub struct PineSubscriptionHost {
@@ -454,6 +461,7 @@ impl PineSubscriptionHost {
             timeframe: timeframe.to_owned(),
             bars: bars.to_vec(),
             run: ChartRun::default(),
+            restated: 0,
             instances: instances.to_vec(),
         };
         self.run_active_on(&feed, now_ms)
@@ -478,6 +486,7 @@ impl PineSubscriptionHost {
             timeframe,
             bars,
             run: chart,
+            restated,
             ..
         } = feed;
         let symbol = chart.symbol(symbol_key);
@@ -498,6 +507,7 @@ impl PineSubscriptionHost {
                 source_hash: subscription.source_hash.clone(),
                 inputs: subscription.inputs.clone(),
                 chart: chart.clone(),
+                restated: *restated,
             };
             // The run being replaced lives until the new one has run, so the new one finds the
             // `request.*` series it held.
@@ -505,8 +515,9 @@ impl PineSubscriptionHost {
             if self
                 .running
                 .get(&subscription.id)
-                .is_none_or(|running| running.key != key)
+                .is_none_or(|running| running.key != key || running.series.restated())
             {
+                let series = SeriesHold::default();
                 let controller = ExecutionController::new(
                     &subscription.source,
                     subscription.input_values(),
@@ -514,7 +525,7 @@ impl PineSubscriptionHost {
                     None,
                     Limits::default(),
                     &LibraryRegistry,
-                    Some(Box::new(KlineSecurityDataProvider::default())),
+                    Some(Box::new(KlineSecurityDataProvider::holding(series.clone()))),
                     None,
                 )
                 .map(ExecutionController::with_alert_mode)
@@ -534,9 +545,12 @@ impl PineSubscriptionHost {
                     Some(seconds) => controller.with_bar_seconds(seconds),
                     None => controller,
                 });
-                _replaced = self
-                    .running
-                    .insert(subscription.id, Running { key, controller });
+                let run = Running {
+                    key,
+                    controller,
+                    series,
+                };
+                _replaced = self.running.insert(subscription.id, run);
             }
             let Some(controller) = self
                 .running
@@ -578,20 +592,15 @@ pub fn symbol_info(symbol_key: &str) -> SymbolInfo {
         || plain.split_once(':').map_or(plain, |(_, symbol)| symbol),
         |(_, symbol)| symbol.as_str(),
     );
-    let source = resolved.as_ref().map(|(source, _)| *source);
+    let market = resolved
+        .as_ref()
+        .map_or_else(SymbolInfo::default, |(source, _)| {
+            SymbolInfo::of_market(*source, ticker, session)
+        });
     SymbolInfo {
         ticker: ticker.to_owned(),
         ticker_id: symbol_key.to_owned(),
-        currency: source.map_or_else(|| "USD".to_owned(), |source| source.price_currency(ticker)),
-        kind: source
-            .map_or("crypto", |source| source.syminfo_kind(ticker))
-            .to_owned(),
-        base_currency: None,
-        grid: source.map_or(Grid::Utc, |source| source.session_grid(ticker, session)),
-        data_delay_ms: source
-            .and_then(|source| source.bars_delay(ticker, session))
-            .map_or(0, |delay| delay.as_millis() as i64),
-        ..SymbolInfo::default()
+        ..market
     }
 }
 
@@ -599,6 +608,7 @@ pub fn symbol_info(symbol_key: &str) -> SymbolInfo {
 mod tests {
     use super::*;
     use crate::model::alert::pine::PineAlertState;
+    use degenview_market_core::market::bucket::Grid;
     use degenview_market_core::market::session::SessionMode;
 
     fn bars() -> Vec<Kline> {
@@ -660,6 +670,7 @@ mod tests {
             timeframe: "1h".into(),
             bars: bars.to_vec(),
             run: run.clone(),
+            restated: 0,
             instances: instances.to_vec(),
         }
     }
@@ -695,6 +706,26 @@ mod tests {
             host.run_active(1, "binance:BTCUSDT", "1d", &data, &applied, LIVE_NOW)
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn a_corrected_past_starts_the_alert_over_and_fires_nothing() {
+        let source = "//@version=6\nindicator(\"S\")\nalert(\"hi\", alert.freq_all)";
+        let store = Store::open_in_memory().expect("open");
+        store
+            .replace_pine_subscriptions(&[subscription(1, source)])
+            .expect("write");
+        let mut host = PineSubscriptionHost::load(&store);
+        let applied = [instance(source)];
+        let mut data = feed(&bars(), &ChartRun::default(), &applied);
+        assert!(host.run_active_on(&data, LIVE_NOW).is_empty());
+        // The newest bar read again after a correction: not a tick.
+        data.bars[4].close += 1.0;
+        data.restated = 1;
+        assert!(host.run_active_on(&data, LIVE_NOW + 1).is_empty());
+        // What arrives after it is.
+        data.bars[4].close += 1.0;
+        assert_eq!(host.run_active_on(&data, LIVE_NOW + 2).len(), 1);
     }
 
     #[test]

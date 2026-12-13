@@ -411,7 +411,9 @@ impl ChartCard {
                     Region::Plot | Region::Pane if nav.picking => Some(CursorIcon::PointingHand),
                     // A drawing or its tool chose a cursor already: it keeps it.
                     Region::Plot | Region::Pane
-                        if ui.ctx().output(|output| output.cursor_icon) == CursorIcon::Default =>
+                        if !self.layer.is_over_drawing()
+                            && ui.ctx().output(|output| output.cursor_icon)
+                                == CursorIcon::Default =>
                     {
                         plot_pointer(self.cursor.caps().pointer)
                     }

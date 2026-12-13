@@ -179,6 +179,10 @@ fn form(
     header(ui, state);
     ui.add_space(18.0);
     price_card(ui, state);
+    if let Some(note) = state.draft.freshness_note() {
+        ui.add_space(8.0);
+        hint(ui, &note, theme::text_secondary());
+    }
     ui.add_space(18.0);
 
     section_title(ui, tr!("Alert me when the price"));

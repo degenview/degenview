@@ -303,8 +303,14 @@ impl AlertHost {
                     received_at_ms: now_ms,
                     maximum_age_secs: maximum_price_age_secs((&asset.instrument.symbol, source))
                         as f64,
-                    fingerprint: source_timestamp_ms.to_string(),
+                    // A corrected value keeps its time, and still has to be looked at.
+                    fingerprint: if source.restates_history(&asset.instrument.symbol) {
+                        format!("{source_timestamp_ms}:{last}")
+                    } else {
+                        source_timestamp_ms.to_string()
+                    },
                     candle: None,
+                    own: quote.own.clone(),
                 };
                 events.extend(self.engine.process(&market, None, Some(unit)));
             }

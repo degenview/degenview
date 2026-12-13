@@ -104,8 +104,8 @@ pub fn downloads_path(name: &str) -> Result<PathBuf, ExportError> {
     })))
 }
 
-/// Where the user wants the file: the system's save panel on macOS and Linux (`None` if they
-/// cancel), the downloads folder elsewhere.
+/// Where the user wants the file: the system's save panel (`None` if they cancel), or the
+/// downloads folder on a platform without one.
 pub fn choose_destination(name: &str) -> Result<Option<PathBuf>, ExportError> {
     if crate::platform::has_file_dialogs() {
         let chosen =

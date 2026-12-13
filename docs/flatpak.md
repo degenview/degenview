@@ -182,6 +182,8 @@ filesystem permission reads or writes a file the user picks: the portal hands ba
 `/run/user/<uid>/doc/` that the app may use. `rfd` cannot tell a cancelled dialog from one that
 could not open, so both read as "chose nothing" and no error is shown.
 
+Windows uses its common dialogs, through the same `rfd` calls.
+
 `platform::has_file_dialogs()` is the one place that says which platforms have a panel; without
 one, snapshots go to the Downloads folder under a free name and the file is revealed. "Show in File
 Manager" still runs `xdg-open` on the folder, which a Flatpak routes through the OpenURI portal; it

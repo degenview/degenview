@@ -12,12 +12,17 @@
 //! measured); here they come from the legs' candles of the same length, so highs and lows there
 //! can differ.
 //!
-//! A bar exists only where every leg has one: nothing is carried forward.
+//! A bar exists only where every leg has one, so nothing is carried forward, with one exception:
+//! a leg that is a series of values of the user's own (figures, ticks, quotes:
+//! [`DataSource::holds_last_value`](crate::DataSource::holds_last_value)) stands until its next
+//! value, as it does compared on a chart. Such a leg makes no bars of its own beside legs that do;
+//! a formula of such legs alone has a bar wherever any of them has a value. Nothing is read before
+//! its time: a value is filed where it was published, and no bar comes before a leg's first one.
 
 use super::Formula;
 use crate::market::bucket::{bucket_start_ms, next_bucket_start_ms};
 use crate::{Kline, Timeframe};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 const DAY_MS: i64 = 86_400_000;
 
@@ -104,22 +109,37 @@ pub fn combine(formula: &Formula, series: &[Vec<Kline>], timeframe: Timeframe) -
                 .collect()
         })
         .collect();
-    let Some((first, others)) = by_bucket.split_first() else {
-        return Vec::new();
-    };
-    let mut row: Vec<&Kline> = Vec::with_capacity(series.len());
-    let mut values = vec![0.0; series.len()];
-    first
+    let stands: Vec<bool> = formula
+        .legs()
         .iter()
-        .filter_map(|(&key, &candle)| {
+        .map(|leg| leg.source.holds_last_value(&leg.symbol))
+        .collect();
+    // Where there can be a bar: where a leg that does not stand has one, or, with every leg
+    // standing, where any has a value.
+    let keys: BTreeSet<i64> = match stands.iter().position(|stands| !stands) {
+        Some(index) => by_bucket[index].keys().copied().collect(),
+        None => by_bucket
+            .iter()
+            .flat_map(|candles| candles.keys().copied())
+            .collect(),
+    };
+    // Each leg's candle for the bar, and whether it is an earlier one still standing.
+    let mut row: Vec<(&Kline, bool)> = Vec::with_capacity(series.len());
+    let mut values = vec![0.0; series.len()];
+    keys.into_iter()
+        .filter_map(|key| {
             row.clear();
-            row.push(candle);
-            for other in others {
-                row.push(other.get(&key).copied()?);
+            for (candles, &stands) in by_bucket.iter().zip(&stands) {
+                row.push(match candles.get(&key) {
+                    Some(&candle) => (candle, false),
+                    None if stands => (*candles.range(..key).next_back()?.1, true),
+                    None => return None,
+                });
             }
+            // A standing value is one price for the whole bar: its last.
             let mut price = |of: fn(&Kline) -> f64| {
-                for (value, candle) in values.iter_mut().zip(&row) {
-                    *value = of(candle);
+                for (value, &(candle, standing)) in values.iter_mut().zip(&row) {
+                    *value = if standing { candle.close } else { of(candle) };
                 }
                 formula.value(&values)
             };
@@ -135,9 +155,15 @@ pub fn combine(formula: &Formula, series: &[Vec<Kline>], timeframe: Timeframe) -
                 high = high.max(extreme);
                 low = low.min(extreme);
             }
-            let agreed = row.iter().all(|c| c.open_time == candle.open_time);
-            let open_time = if agreed { candle.open_time } else { key };
-            let close_time = row.iter().map(|c| c.close_time).max().unwrap_or(open_time);
+            let own = || {
+                row.iter()
+                    .filter(|(_, standing)| !standing)
+                    .map(|(c, _)| *c)
+            };
+            let first = own().next()?;
+            let agreed = own().all(|c| c.open_time == first.open_time);
+            let open_time = if agreed { first.open_time } else { key };
+            let close_time = own().map(|c| c.close_time).max().unwrap_or(open_time);
             Some(Kline {
                 open_time,
                 close_time,
@@ -145,7 +171,7 @@ pub fn combine(formula: &Formula, series: &[Vec<Kline>], timeframe: Timeframe) -
                 high,
                 low,
                 close,
-                volume: row.iter().map(|c| c.volume).sum(),
+                volume: own().map(|c| c.volume).sum(),
             })
         })
         .collect()

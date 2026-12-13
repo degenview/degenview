@@ -524,6 +524,7 @@ impl eframe::App for DegenViewApp {
         // Runs once per frame (not in `ui`, which also fires for the root viewport).
         self.tick_pine(ctx);
         self.tick_mcp(ctx);
+        crate::ingest::follow(&self.store);
         self.updates.tick(ctx);
         if self.setup.poll() {
             self.tabs.repaint_windows(ctx);

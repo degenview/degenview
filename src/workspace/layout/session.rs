@@ -6,7 +6,7 @@ use super::autosave::AutosaveState;
 use crate::model::LayoutSnapshot;
 use crate::model::drawings::market::MarketDrawings;
 use crate::store::frame_cache::ChangeStamp;
-use crate::ui::workspace::layout_prompts::NamePrompt;
+use crate::ui::workspace::layout_prompts::{NamePrompt, PendingLayout};
 use std::collections::HashMap;
 
 #[derive(Default)]
@@ -24,8 +24,11 @@ pub(in crate::workspace) struct LayoutSession {
     pub(super) prompt: Option<NamePrompt>,
     pub(super) prompt_name: String,
     pub(super) prompt_focus: bool,
-    /// A layout waiting for the "save changes?" answer before it opens.
-    pub(super) pending_open_id: Option<u64>,
+    /// A layout switch or reset waiting for the "save changes?" answer.
+    pub(super) pending: Option<PendingLayout>,
+    /// The user explicitly asked for a fresh unnamed layout ("New layout"), so picking the next
+    /// asset on an empty tab stays unnamed instead of reloading the last saved layout.
+    pub(super) start_blank: bool,
     /// Why the last layout operation failed, until the alert is dismissed.
     pub(super) error: Option<String>,
     pub(super) autosave: AutosaveState,
@@ -46,6 +49,11 @@ impl LayoutSession {
     pub(in crate::workspace) fn set_active_view(&mut self, id: u64, name: String) {
         self.active_view_id = Some(id);
         self.active_view_name = Some(name);
+    }
+
+    /// Restores the tab's persisted "New layout" choice.
+    pub(in crate::workspace) fn set_start_blank(&mut self, blank: bool) {
+        self.start_blank = blank;
     }
 
     /// Something the user did could not be saved: the alert says what.

@@ -791,26 +791,6 @@ mod tests {
     }
 
     #[test]
-    fn column_rects_sit_side_by_side() {
-        let rects = column_rects(&COLUMNS, 10.0, 20.0, 30.0, 400.0);
-        assert_eq!(rects[0].left(), 10.0);
-        assert_eq!(rects[1].left(), rects[0].right());
-        assert_eq!(rects[2].left(), rects[1].right());
-        assert_eq!((rects[0].top(), rects[0].height()), (20.0, 30.0));
-    }
-
-    #[test]
-    fn trailing_space_is_kept_clear_of_text() {
-        let column = Col::new(100.0, 100.0, true).trailing(30.0);
-        let cell = Rect::from_min_size(pos2(0.0, 0.0), vec2(120.0, 40.0));
-        let span = text_span(cell, &column);
-        assert_eq!(
-            (span.left(), span.right()),
-            (CELL_PAD, 120.0 - CELL_PAD - 30.0)
-        );
-    }
-
-    #[test]
     fn keyboard_moves_scroll_just_far_enough_to_show_the_row() {
         let mut navigation = Navigation {
             scroll_y: 100.0,

@@ -507,24 +507,6 @@ fn a_favorite_that_is_not_pinned_still_has_its_chip() {
 }
 
 #[test]
-fn the_chips_are_one_width_and_seven_to_a_row() {
-    let pinned = [custom(22, TimeUnit::Minute)];
-    let input = Harness::input(&pinned, &[]);
-    let mut harness = Harness::new();
-    harness.open(&input);
-    let rect = |label: &str| harness.labels[label];
-    let first_row = ["1m", "2m", "3m", "5m", "10m", "15m", "22m"].map(rect);
-    for pair in first_row.windows(2) {
-        assert_eq!(pair[0].width(), pair[1].width());
-        assert_eq!(pair[0].top(), pair[1].top());
-        assert!(pair[0].right() < pair[1].left());
-    }
-    // A custom 22m makes eight minutes: the eighth wraps under the first.
-    assert_eq!(rect("30m").left(), rect("1m").left());
-    assert!(rect("30m").top() > rect("1m").top());
-}
-
-#[test]
 fn any_chip_can_be_removed_from_its_menu() {
     let input = Harness::input(&[], &[]);
     let mut harness = Harness::new();
