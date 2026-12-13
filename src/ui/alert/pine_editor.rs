@@ -13,7 +13,10 @@ use crate::model::pine::script::{LocalScript, ScriptType};
 use crate::model::watchlist::new_id;
 use crate::model::webhook::WebhookEndpoint;
 use crate::pine::builtins::alert::call::{AlertCallSite, AlertCapabilities};
-use crate::pine::compiler::{self, program::InputSchema};
+use crate::pine::compiler::{
+    self,
+    program::{InputDefinition, InputSchema, InputValue},
+};
 use crate::pine::inputs::values::{self, InputEdit, InputValues};
 use crate::pine::syntax::token::{DiagnosticSeverity, Limits};
 use crate::service::work_queue::{self, Pending};
@@ -27,9 +30,13 @@ use degenview_market_core::{DataSource, InstrumentId, Timeframe};
 use eframe::egui::{self, Id, Ui};
 
 const WIDTH: f32 = 480.0;
+/// With the script's inputs beside the rest of the form.
+const WIDE: f32 = 900.0;
+/// The narrowest sheet that still has two columns of a usable width.
+const MIN_WIDE: f32 = 760.0;
+/// The room between the two columns.
+const COLUMN_GAP: f32 = 32.0;
 const GAP: f32 = 18.0;
-/// The pull-down of a slim settings row.
-const PICKER_WIDTH: f32 = 200.0;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct PineAlertMarket {
@@ -555,8 +562,11 @@ pub fn show(
 ) -> Option<PineAlertEditorOutcome> {
     state.poll(ctx);
     let market_was_open = state.market_picker.is_open();
-    let width = WIDTH.min(ctx.content_rect().width() - 24.0).max(280.0);
-    let max_height = (ctx.content_rect().height() - 216.0).clamp(120.0, 620.0);
+    let has_inputs = state.schema.inputs.iter().any(is_listed);
+    let room = ctx.content_rect().width() - 24.0;
+    let side_by_side = has_inputs && room >= MIN_WIDE;
+    let width = if side_by_side { WIDE } else { WIDTH }.min(room).max(280.0);
+    let max_height = (ctx.content_rect().height() - 216.0).clamp(120.0, 760.0);
     let title = if state.creating {
         tr!("Create Script Alert")
     } else {
@@ -573,9 +583,12 @@ pub fn show(
         sheet::window_id(ctx, Id::unique("pine-alert-editor")),
         width,
         |ui| {
-            ui.add_space(10.0);
-            sheet::inset(ui, |ui| header(ui, title, &state.draft.script_name));
-            ui.add_space(16.0);
+            ui.add_space(24.0);
+            sheet::inset(ui, |ui| {
+                // No badge: the title leads, as in the webhook sheet.
+                sheet::header_with(ui, title, &state.draft.script_name, |_| {});
+            });
+            ui.add_space(GAP);
             let can_save = state.can_save();
             let ring = kit::focus::start_on(ctx, ui.scope_id().with("pine-focus"), None);
             kit::scroll::keep_bars_visible(ui);
@@ -589,10 +602,35 @@ pub fn show(
                         if state.choosing_script {
                             script_picker(ui, state);
                         }
-                        market_fields(ui, state);
-                        signal_fields(ui, state);
-                        details(ui, state);
-                        options(ui, state, endpoints, &mut outcome, ring);
+                        if side_by_side {
+                            let column = (ui.available_width() - COLUMN_GAP) / 2.0;
+                            ui.horizontal_top(|ui| {
+                                ui.spacing_mut().item_spacing.x = COLUMN_GAP;
+                                ui.allocate_ui_with_layout(
+                                    egui::vec2(column, 0.0),
+                                    egui::Layout::top_down(egui::Align::Min),
+                                    |ui| {
+                                        ui.set_width(column);
+                                        form(ui, state, endpoints, &mut outcome, ring);
+                                    },
+                                );
+                                ui.allocate_ui_with_layout(
+                                    egui::vec2(column, 0.0),
+                                    egui::Layout::top_down(egui::Align::Min),
+                                    |ui| {
+                                        ui.set_width(column);
+                                        inputs_panel(ui, state, max_height - 40.0);
+                                    },
+                                );
+                            });
+                        } else {
+                            form(ui, state, endpoints, &mut outcome, ring);
+                            if has_inputs {
+                                ui.add_space(GAP);
+                                inputs_panel(ui, state, max_height);
+                                ui.add_space(GAP);
+                            }
+                        }
                         ui.add_space(10.0);
                         label(
                             ui,
@@ -642,41 +680,6 @@ pub fn show(
     }
 }
 
-/// The sheet's head, like the price alert's: a bare icon, the title and what the alert runs.
-fn header(ui: &mut Ui, title: &str, script: &str) {
-    let (row, _) =
-        ui.allocate_exact_size(egui::vec2(ui.available_width(), 46.0), egui::Sense::hover());
-    let icon = egui::Rect::from_center_size(
-        egui::pos2(row.left() + 20.0, row.center().y),
-        egui::Vec2::splat(40.0),
-    );
-    kit::paint_card_badge(ui, icon, Icon::Code);
-    let left = icon.right() + 14.0;
-    let width = row.right() - left;
-    let title = kit::galley(
-        ui,
-        title,
-        size::TITLE2 + 1.0,
-        SEMIBOLD,
-        theme::text_primary(),
-        width,
-    );
-    let subtitle = kit::galley(
-        ui,
-        script,
-        size::SUBHEADLINE + 1.0,
-        REGULAR,
-        theme::text_secondary(),
-        width,
-    );
-    let top = row.center().y - (title.size().y + 2.0 + subtitle.size().y) / 2.0;
-    let next = top + title.size().y + 2.0;
-    ui.painter()
-        .galley(egui::pos2(left, top), title, theme::text_primary());
-    ui.painter()
-        .galley(egui::pos2(left, next), subtitle, theme::text_secondary());
-}
-
 /// The caption over every control of the form, the same for a picker, a field and a text box.
 /// Scoped so its zero line spacing does not reach the controls after it.
 fn title(ui: &mut Ui, text: &str) {
@@ -719,7 +722,7 @@ fn script_picker(ui: &mut Ui, state: &mut PineAlertEditorState) {
                 .iter()
                 .position(|script| Some(&script.id) == state.draft.script_id.as_ref())
                 .map_or(0, |index| index + 1);
-            kit::menu_picker(ui, ui.available_width(), &labels, selected, true)
+            kit::menu_picker_field(ui, ui.available_width(), &labels, selected, true)
                 .and_then(|index| index.checked_sub(1))
         }
         None => {
@@ -745,7 +748,7 @@ fn market_fields(ui: &mut Ui, state: &mut PineAlertEditorState) {
             let width = (ui.available_width() * 0.3).clamp(78., 116.);
             let left = ui.available_width() - width - ui.spacing().item_spacing.x;
             let (rect, response) =
-                ui.allocate_exact_size(egui::vec2(left, 42.), egui::Sense::click());
+                ui.allocate_exact_size(egui::vec2(left, 58.), egui::Sense::click());
             let (symbol, source) = if let Some((instrument, _)) = &market {
                 (
                     instrument
@@ -822,11 +825,11 @@ fn market_fields(ui: &mut Ui, state: &mut PineAlertEditorState) {
                 ui.ctx().request_repaint();
             }
             ui.allocate_ui_with_layout(
-                egui::vec2(width, 42.),
+                egui::vec2(width, 58.),
                 egui::Layout::top_down(egui::Align::Min),
                 |ui| {
-                    label(ui, tr!("Timeframe"));
-                    ui.add_space(3.);
+                    ui.add_space(2.);
+                    title(ui, tr!("Timeframe"));
                     timeframe_picker(ui, state);
                 },
             );
@@ -844,7 +847,7 @@ fn market_fields(ui: &mut Ui, state: &mut PineAlertEditorState) {
                     .iter()
                     .position(|item| item == session)
                     .unwrap_or(0);
-                ui.add_space(10.);
+                ui.add_space(12.);
                 if let Some(index) = choice(ui, tr!("Session"), &labels, selected) {
                     state.draft.symbol_key =
                         session_choice::encode(&instrument.key(), sessions[index]);
@@ -856,7 +859,7 @@ fn market_fields(ui: &mut Ui, state: &mut PineAlertEditorState) {
                 tr!("Standard bars").to_owned(),
                 construction.chart_type().label().to_owned(),
             ];
-            ui.add_space(10.);
+            ui.add_space(12.);
             if let Some(index) = choice(
                 ui,
                 tr!("Chart type"),
@@ -900,17 +903,20 @@ fn timeframe_picker(ui: &mut Ui, state: &mut PineAlertEditorState) {
     let Some(current) = parsed.filter(|_| state.custom_timeframe.is_none()) else {
         let focused = ui.memory(|m| m.has_focus(id));
         let response = kit::input_frame(focused)
-            .inner_margin(egui::Margin::symmetric(7, 3))
             .show(ui, |ui| {
-                kit::plain_field(
-                    ui,
-                    id,
-                    &mut state.draft.timeframe,
-                    "15m",
-                    size::BODY,
-                    REGULAR,
-                    ui.available_width(),
-                )
+                ui.set_height(kit::FIELD_HEIGHT);
+                ui.horizontal_centered(|ui| {
+                    kit::plain_field(
+                        ui,
+                        id,
+                        &mut state.draft.timeframe,
+                        "15m",
+                        size::BODY,
+                        REGULAR,
+                        ui.available_width(),
+                    )
+                })
+                .inner
             })
             .inner;
         if kit::focus::left_by_escape(&response) {
@@ -932,7 +938,7 @@ fn timeframe_picker(ui: &mut Ui, state: &mut PineAlertEditorState) {
         });
     let mut labels: Vec<_> = choices.iter().map(|timeframe| timeframe.label()).collect();
     labels.push(tr!("Custom").to_owned());
-    if let Some(index) = kit::menu_picker(ui, ui.available_width(), &labels, selected, true) {
+    if let Some(index) = kit::menu_picker_field(ui, ui.available_width(), &labels, selected, true) {
         if let Some(timeframe) = choices.get(index) {
             state.draft.timeframe = timeframe.interval().to_owned();
         } else {
@@ -942,22 +948,10 @@ fn timeframe_picker(ui: &mut Ui, state: &mut PineAlertEditorState) {
     }
 }
 
-/// A setting most alerts leave as it is: its name at the left, its pull-down at the right, like
-/// the price alert's "How often".
+/// A caption over a pull-down as tall as the fields beside it, as in the webhook sheet.
 fn choice(ui: &mut Ui, caption: &str, labels: &[String], selected: usize) -> Option<usize> {
-    ui.horizontal(|ui| {
-        ui.label(kit::text(
-            caption,
-            size::SUBHEADLINE + 1.0,
-            REGULAR,
-            theme::text_secondary(),
-        ));
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            kit::menu_picker(ui, PICKER_WIDTH, labels, selected, true)
-        })
-        .inner
-    })
-    .inner
+    title(ui, caption);
+    kit::menu_picker_field(ui, ui.available_width(), labels, selected, true)
 }
 
 fn show_market_picker(
@@ -1090,7 +1084,7 @@ fn trigger_picker(ui: &mut Ui, state: &mut PineAlertEditorState) {
         .position(|(selector, _)| *selector == state.selected)
         .unwrap_or(0);
     title(ui, tr!("Condition"));
-    if let Some(index) = kit::menu_picker(ui, ui.available_width(), &labels, selected, true)
+    if let Some(index) = kit::menu_picker_field(ui, ui.available_width(), &labels, selected, true)
         && options[index].0 != state.selected
     {
         state.selected = options[index].0;
@@ -1188,18 +1182,28 @@ fn frequency_row(ui: &mut Ui, state: &mut PineAlertEditorState) {
 
 fn details(ui: &mut Ui, state: &mut PineAlertEditorState) {
     if matches!(state.selected, Some(PineAlertSelector::Condition(_))) {
-        frequency_row(ui, state);
-        ui.add_space(10.0);
+        ui.columns(2, |columns| {
+            frequency_row(&mut columns[0], state);
+            expiration(
+                &mut columns[1],
+                &mut state.snapshot,
+                &mut state.expires_in_days,
+            );
+        });
+    } else {
+        expiration(ui, &mut state.snapshot, &mut state.expires_in_days);
     }
-    expiration(ui, &mut state.snapshot, &mut state.expires_in_days);
     ui.add_space(GAP);
+    title(ui, tr!("Alert name"));
     let id = ui.make_persistent_id(("alert-name", state.draft.id));
     let focused = ui.memory(|m| m.has_focus(id));
-    let name = kit::field_frame(focused)
+    let name = kit::input_frame(focused)
         .show(ui, |ui| {
-            ui.horizontal(|ui| {
+            ui.set_width(ui.available_width());
+            ui.set_height(kit::FIELD_HEIGHT);
+            ui.horizontal_centered(|ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
-                crate::ui::icons::inline(ui, Icon::List, 13.0, theme::text_secondary());
+                crate::ui::icons::inline(ui, Icon::Tag, 14.0, theme::text_secondary());
                 let width = ui.available_width();
                 kit::plain_field(
                     ui,
@@ -1213,8 +1217,7 @@ fn details(ui: &mut Ui, state: &mut PineAlertEditorState) {
             })
             .inner
         })
-        .inner
-        .on_hover_text(tr!("Alert name"));
+        .inner;
     kit::focus::left_by_escape(&name);
     ui.add_space(GAP);
 }
@@ -1257,7 +1260,60 @@ fn fold(
     });
 }
 
-fn options(
+fn is_listed(input: &InputDefinition) -> bool {
+    // A colour only paints the script's plots; it cannot change when an alert fires, so the sheet
+    // neither lists it nor counts it. It keeps its value and the script still runs with it.
+    !matches!(input.default_value, InputValue::Color(_))
+}
+
+/// Everything but the script's inputs: the market, the signal, how and when it is delivered.
+fn form(
+    ui: &mut Ui,
+    state: &mut PineAlertEditorState,
+    endpoints: &[WebhookEndpoint],
+    outcome: &mut Option<PineAlertEditorOutcome>,
+    ring: bool,
+) {
+    market_fields(ui, state);
+    signal_fields(ui, state);
+    details(ui, state);
+    delivery(ui, state, endpoints, outcome, ring);
+}
+
+/// The script's own settings in a card of their own, scrolling inside it when they are many.
+fn inputs_panel(ui: &mut Ui, state: &mut PineAlertEditorState, max_height: f32) {
+    title(ui, tr!("Script inputs"));
+    kit::card_frame(false).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        egui::ScrollArea::vertical()
+            .id_salt(("pine-alert-inputs", state.draft.id))
+            .max_height(max_height.max(160.0))
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                for edit in crate::pine_studio::inputs::cards(
+                    ui,
+                    &state.schema,
+                    &state.values,
+                    true,
+                    is_listed,
+                ) {
+                    values::apply_edit(&mut state.values, &state.schema, edit);
+                }
+            });
+        ui.add_space(8.0);
+        let modified = state
+            .schema
+            .inputs
+            .iter()
+            .filter(|input| is_listed(input))
+            .any(|input| state.values.contains_key(&input.id));
+        if kit::sheet_button(ui, tr!("Reset to Defaults"), false, modified).clicked() {
+            values::apply_edit(&mut state.values, &state.schema, InputEdit::Reset);
+        }
+    });
+}
+
+fn delivery(
     ui: &mut Ui,
     state: &mut PineAlertEditorState,
     endpoints: &[WebhookEndpoint],
@@ -1270,43 +1326,6 @@ fn options(
     );
     kit::card_frame(false).inner_margin(0).show(ui, |ui| {
         ui.set_width(ui.available_width());
-        if !state.schema.inputs.is_empty() {
-            fold(
-                ui,
-                id.with("inputs"),
-                tr!("Script inputs"),
-                // A bare count says little; the row says only whether the defaults were changed.
-                &if state.values.is_empty() {
-                    Vec::new()
-                } else {
-                    vec![tr!("Modified").to_owned()]
-                },
-                ring,
-                |ui| {
-                    for edit in crate::pine_studio::inputs::cards(
-                        ui,
-                        &state.schema,
-                        &state.values,
-                        true,
-                        |_| true,
-                    ) {
-                        values::apply_edit(&mut state.values, &state.schema, edit);
-                    }
-                    ui.add_space(6.0);
-                    if kit::sheet_button(
-                        ui,
-                        tr!("Reset to Defaults"),
-                        false,
-                        !state.values.is_empty(),
-                    )
-                    .clicked()
-                    {
-                        values::apply_edit(&mut state.values, &state.schema, InputEdit::Reset);
-                    }
-                },
-            );
-            kit::divider(ui);
-        }
         let mut summary = Vec::new();
         if state.snapshot.desktop {
             summary.push(tr!("Desktop notifications"));
@@ -1519,6 +1538,8 @@ mod tests {
                 }
                 let mut screen = Screen::new(if case == "compact" {
                     egui::vec2(410., 510.)
+                } else if case == "inputs" {
+                    egui::vec2(1000., 820.)
                 } else {
                     egui::vec2(640.0, 820.0)
                 });
