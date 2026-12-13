@@ -115,9 +115,7 @@ pub(super) fn show_tab(
                     WorkspaceAction::OpenPineScripts => AppAction::OpenPine,
                     WorkspaceAction::ScriptsImported => AppAction::ScriptsImported,
                     WorkspaceAction::OpenPineSource(target) => AppAction::OpenPineSource(target),
-                    WorkspaceAction::SavePineAlert(alert) => {
-                        AppAction::SavePineAlert(Box::new(alert))
-                    }
+                    WorkspaceAction::SavePineAlert(alert) => AppAction::SavePineAlert(alert),
                     WorkspaceAction::OpenAlerts => AppAction::OpenAlerts,
                     WorkspaceAction::OpenFinancials(instrument, place) => {
                         AppAction::OpenFinancials(instrument, place)
@@ -181,9 +179,7 @@ pub(super) fn show_tab(
                         name,
                         source,
                     },
-                    PineStudioAction::SavePineAlert(alert) => {
-                        AppAction::SavePineAlert(Box::new(alert))
-                    }
+                    PineStudioAction::SavePineAlert(alert) => AppAction::SavePineAlert(alert),
                     PineStudioAction::OpenOandaSettings => AppAction::OpenOandaSettings,
                     PineStudioAction::OpenTiingoSettings => AppAction::OpenTiingoSettings,
                     PineStudioAction::OpenAlpacaSettings => AppAction::OpenAlpacaSettings,

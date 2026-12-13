@@ -101,7 +101,7 @@ pub enum WorkspaceAction {
         baseline: Option<f64>,
     },
     /// Save a Pine alert from an applied chart script.
-    SavePineAlert(crate::model::alert::pine::PineAlertSubscription),
+    SavePineAlert(Box<crate::model::alert::pine::PineAlertSubscription>),
     /// An alert sheet's "Add in Settings".
     OpenWebhookSettings,
     /// Open Settings on the SEC EDGAR page (the watchlist's "Set up SEC EDGAR").

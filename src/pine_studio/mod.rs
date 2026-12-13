@@ -59,7 +59,7 @@ pub enum PineStudioAction {
         source: String,
     },
     /// Save a Pine alert from the selected script.
-    SavePineAlert(PineAlertSubscription),
+    SavePineAlert(Box<PineAlertSubscription>),
     /// Open the market provider's credential settings.
     OpenAlpacaSettings,
     OpenOandaSettings,

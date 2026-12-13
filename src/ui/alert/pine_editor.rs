@@ -92,7 +92,7 @@ pub struct PineAlertEditorState {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum PineAlertEditorOutcome {
-    Save(PineAlertSubscription),
+    Save(Box<PineAlertSubscription>),
     Cancel,
     OpenWebhookSettings,
     OpenMarketSettings(DataSource),
@@ -492,7 +492,7 @@ impl PineAlertEditorState {
                 }),
             ..self.snapshot.clone()
         });
-        PineAlertEditorOutcome::Save(alert)
+        PineAlertEditorOutcome::Save(Box::new(alert))
     }
 }
 
@@ -1724,7 +1724,7 @@ mod tests {
         let PineAlertEditorOutcome::Save(alert) = state.save() else {
             unreachable!("a validated draft saves");
         };
-        alert
+        *alert
     }
 
     #[test]

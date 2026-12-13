@@ -41,7 +41,7 @@ fn row(id: u64, source: &str) -> PineAlertSubscription {
         source: source.into(),
         inputs: HashMap::new(),
         symbol_key: SYMBOL.into(),
-        timeframe: TF.interval().into(),
+        timeframe: TF.interval(),
         source_hash: crate::store::scripts::hash_source(source),
         note: String::new(),
         state: PineAlertState::Active,
