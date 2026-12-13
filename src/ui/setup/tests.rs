@@ -554,12 +554,13 @@ fn the_progress_header_lines_up_with_the_body_and_the_footer() {
 #[test]
 fn sections_of_a_step_page_are_a_section_apart() {
     // The how-to follows "What you get" as one Settings section follows another: not with the
-    // page's own gap added to the section's. The keys, folded in their row, come after the how-to.
+    // page's own gap added to the section's. The sign-in comes after the benefits, and the keys, folded
+    // in their row with how to get them, after the sign-in.
     let mut scene = scene(Occasion::First, Page::Step(StepKey::Alpaca));
     let reason = scene.rects(words::why(StepKey::Alpaca));
     let benefits = scene.rects("What you get");
     let last = scene.rects("Company search by name, dividends and splits");
-    let how_to = scene.rects("Getting your keys");
+    let how_to = scene.rects("Sign in with Alpaca");
     assert_eq!(reason.len(), 1, "{:?}", scene.words());
     for found in [&benefits, &last, &how_to] {
         assert_eq!(found.len(), 1, "{:?}", scene.words());
@@ -575,10 +576,10 @@ fn sections_of_a_step_page_are_a_section_apart() {
     );
     let shown = scene.words();
     let at = |text: &str| shown.iter().position(|shown| shown == text);
-    let (steps, keys) = (at("Getting your keys"), at("API credentials"));
+    let (sign_in, keys) = (at("Sign in with Alpaca"), at("API credentials"));
     assert!(
-        steps.is_some() && keys.is_some() && steps < keys,
-        "the how-to comes before the keys: {shown:?}"
+        sign_in.is_some() && keys.is_some() && sign_in < keys,
+        "the sign-in comes before the keys: {shown:?}"
     );
 }
 

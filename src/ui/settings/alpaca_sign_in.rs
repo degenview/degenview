@@ -16,7 +16,7 @@ use crate::ui::kit::dialog::{self, Dialog};
 use crate::ui::kit::loading::LoadingIndicator;
 use crate::ui::kit::{self, Tone, destructive_button};
 use crate::ui::settings::card::StatusMessage;
-use crate::ui::settings::window::{card, section, status_message};
+use crate::ui::settings::window::{card, status_message};
 use crate::ui::theme;
 use eframe::egui;
 
@@ -40,15 +40,16 @@ pub struct SignInForm {
 }
 
 impl SignInForm {
-    fn load(&mut self, store: &AlpacaSignInStore) {
+    pub(super) fn load(&mut self, store: &AlpacaSignInStore) {
         if !self.loaded {
             self.loaded = true;
             self.signed_in = store.is_configured();
         }
     }
 
-    /// What the badge in the card says.
-    fn badge(&self) -> Option<(&'static str, Tone)> {
+    /// What the page's badge says while a sign-in is waiting or saved; none otherwise, and the keys
+    /// speak.
+    pub(super) fn badge(&self) -> Option<(&'static str, Tone)> {
         if self.attempt.is_some() {
             Some((tr!("Waiting for Alpaca"), Tone::Neutral))
         } else if self.signed_in {
@@ -132,24 +133,31 @@ pub(in crate::ui) fn sign_in_section(
 ) {
     form.load(store);
     form.poll();
-    section(ui, tr!("Sign in with Alpaca"), None, |ui| {
+    // Not `section`, whose trailing gap would stack on the one before the keys row below.
+    ui.label(kit::text(
+        tr!("Sign in with Alpaca"),
+        kit::size::HEADLINE,
+        kit::BOLD,
+        theme::text_primary(),
+    ));
+    ui.add_space(10.0);
+    {
         card(ui, |ui| {
             // The title and its hint read as one block; the card's own gap is between blocks.
             ui.scope(|ui| {
-                ui.spacing_mut().item_spacing.y = 0.0;
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 10.0;
-                    ui.label(kit::text(
-                        tr!("Use your Alpaca account"),
-                        kit::size::SUBHEADLINE + 1.0,
-                        kit::MEDIUM,
-                        theme::text_primary(),
-                    ));
-                    if let Some((label, tone)) = form.badge() {
-                        kit::status_badge(ui, label, tone);
-                    }
-                });
-                kit::field_hint(ui, hint(form, keys_saved));
+                ui.spacing_mut().item_spacing.y = 3.0;
+                ui.label(kit::text(
+                    tr!("Use your Alpaca account"),
+                    kit::size::SUBHEADLINE + 1.0,
+                    kit::MEDIUM,
+                    theme::text_primary(),
+                ));
+                ui.label(kit::text(
+                    hint(form, keys_saved),
+                    kit::size::CAPTION + 0.5,
+                    kit::REGULAR,
+                    theme::text_secondary(),
+                ));
             });
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 10.0;
@@ -183,7 +191,7 @@ pub(in crate::ui) fn sign_in_section(
             ui.add_space(8.0);
             status_message(ui, &status.text(), status.is_error);
         }
-    });
+    }
     if form.asking {
         disclosure(ui.ctx(), form);
     }

@@ -351,7 +351,11 @@ pub(in crate::ui) fn badge(keys: &mut ApiKeysState, page: KeyPage) -> (&'static 
     match page {
         KeyPage::Alpaca => {
             keys.alpaca.load(AlpacaCredentialsStore::shared());
-            keys.alpaca.badge()
+            keys.alpaca_sign_in.load(AlpacaSignInStore::shared());
+            // A sign-in is what signs Alpaca while it is saved, so it is what the page says.
+            keys.alpaca_sign_in
+                .badge()
+                .unwrap_or_else(|| keys.alpaca.badge())
         }
         KeyPage::Oanda => {
             keys.oanda.load(OandaCredentialsStore::shared());
@@ -382,7 +386,6 @@ pub(in crate::ui) fn credentials(ui: &mut egui::Ui, keys: &mut ApiKeysState, pag
                 AlpacaSignInStore::shared(),
                 keys_saved,
             );
-            ui.add_space(24.0);
             alpaca_credentials(ui, &mut keys.alpaca, store)
         }
         KeyPage::Oanda => oanda_credentials(ui, &mut keys.oanda, OandaCredentialsStore::shared()),
@@ -403,8 +406,15 @@ pub(in crate::ui) fn credentials(ui: &mut egui::Ui, keys: &mut ApiKeysState, pag
 
 /// The steps to get the key or keys, with the button that opens the page they start on. Settings
 /// draws it under the credentials; the Setup Assistant draws it above them, so the person reads how
-/// to get the key before being asked for it.
+/// to get the key before being asked for it. Alpaca's are not drawn here: they fold away with its
+/// keys, under the sign-in (see `alpaca_credentials`).
 pub(in crate::ui) fn how_to(ui: &mut egui::Ui, page: KeyPage) {
+    if page != KeyPage::Alpaca {
+        how_to_steps(ui, page);
+    }
+}
+
+fn how_to_steps(ui: &mut egui::Ui, page: KeyPage) {
     match page {
         KeyPage::Alpaca => section(ui, tr!("Getting your keys"), None, |ui| {
             kit::steps(
@@ -549,7 +559,8 @@ fn alpaca_credentials(ui: &mut egui::Ui, form: &mut AlpacaForm, store: &AlpacaCr
         state.toggle(ui);
     }
     state.show_body_unindented(ui, |ui| {
-        ui.add_space(8.0);
+        ui.add_space(18.0);
+        how_to_steps(ui, KeyPage::Alpaca);
         alpaca_credentials_card(ui, form, store);
     });
     // Both keys are needed, so nothing is saved until both are there. Whether or not the row is
