@@ -364,6 +364,8 @@ mod tests {
             // What the animation costs depends on this computer's graphics.
             "newTab.animationPaused",
             "pineStudio.layout",
+            // The Screener names a script by this Mac's own id and a watchlist by its list id.
+            "screener.state",
             "pineLogs.prefs",
             "scriptDebug.state",
             // Names this user's own account and server.

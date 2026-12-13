@@ -148,7 +148,8 @@ impl Scan {
 
     /// Whether markets are still to answer.
     pub fn is_running(&self) -> bool {
-        !self.shared.cancel.load(Ordering::Acquire) && self.received < self.shared.plan.markets.len()
+        !self.shared.cancel.load(Ordering::Acquire)
+            && self.received < self.shared.plan.markets.len()
     }
 
     /// Stops the scan: what is running ends, nothing more starts, and no more answers arrive.
@@ -233,15 +234,14 @@ fn run(shared: &Arc<Shared>, index: usize, candles: Result<Vec<Kline>, ProviderE
             RowError::Candles(crate::service::provider_message::message(&error)),
         ),
         Ok(bars) if bars.is_empty() => Row::failed(&market.key, &market.label, RowError::NoCandles),
-        Ok(bars) => catch_unwind(AssertUnwindSafe(|| execute(shared, market, &bars))).unwrap_or_else(
-            |_| {
+        Ok(bars) => catch_unwind(AssertUnwindSafe(|| execute(shared, market, &bars)))
+            .unwrap_or_else(|_| {
                 Row::failed(
                     &market.key,
                     &market.label,
                     RowError::Script("the script stopped unexpectedly".to_owned()),
                 )
-            },
-        ),
+            }),
     };
     // A scan that was stopped while this ran has no use for the answer.
     if shared.cancel.load(Ordering::Acquire) {
@@ -398,7 +398,10 @@ mod tests {
         let mut done = collect(&mut scan, 2);
         done.sort_by_key(|finished| finished.index);
         // Closes end at 500 and 1499: both above 100.
-        assert!(done.iter().all(|finished| finished.row.alerts.values().all(|on| *on)));
+        assert!(
+            done.iter()
+                .all(|finished| finished.row.alerts.values().all(|on| *on))
+        );
     }
 
     #[test]
@@ -423,7 +426,11 @@ mod tests {
         let mut scan = Scan::start(plan(&refs), stub, None);
         assert_eq!(collect(&mut scan, 24).len(), 24);
         let share = work_queue::lane_of_market(DataSource::Binance, "M1").share();
-        assert!(most.load(Ordering::SeqCst) <= share, "{} > {share}", most.load(Ordering::SeqCst));
+        assert!(
+            most.load(Ordering::SeqCst) <= share,
+            "{} > {share}",
+            most.load(Ordering::SeqCst)
+        );
         assert!(most.load(Ordering::SeqCst) >= 1);
     }
 

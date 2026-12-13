@@ -18,7 +18,7 @@ cards are a separate surface: see [portfolio cards](portfolio-cards.md).
 - `ui/portfolio/history_notice.rs`: the "Incomplete" badge and the sentences about what a value
   history leaves out; `model/portfolio/gaps.rs`: the marks behind it; `service/portfolio/daily.rs`:
   an asset's daily candles and why they could not be had.
-- `ui/portfolio/holdings.rs`, `ui/portfolio/transactions.rs`, `ui/portfolio/grid.rs`: the tables.
+- `ui/portfolio/holdings.rs`, `ui/portfolio/transactions.rs`, `ui/kit/grid.rs` (shared with the Screener): the tables.
 - `ui/portfolio/empty.rs`: the pictures and introductions for a page or panel with nothing in it.
 - `ui/portfolio/gallery_tests.rs`: hand-run galleries of the pages (see "Looking at it").
 

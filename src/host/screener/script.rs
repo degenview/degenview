@@ -39,7 +39,10 @@ pub fn load(id: &str) -> Result<Loaded, Refusal> {
     let (name, source) = match id.strip_prefix(bundled::SCRIPT_ID_PREFIX) {
         Some(bundled_id) => {
             let indicator = bundled::find(bundled_id).ok_or(Refusal::Missing)?;
-            (indicator.name.text().to_owned(), indicator.source.to_owned())
+            (
+                indicator.name.text().to_owned(),
+                indicator.source.to_owned(),
+            )
         }
         None => {
             let mut store = ScriptStore::default_location().ok_or(Refusal::Missing)?;

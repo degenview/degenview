@@ -91,6 +91,8 @@ pub enum Icon {
     SportsCourt,
     CloudSun,
     Briefcase,
+    /// A results table with its header: the Screener.
+    Screener,
     PieChart,
     Layers,
     /// A folder: a group of drawings in the Object tree.
@@ -493,6 +495,17 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             );
             line(&[p(5.3, 5.0), p(5.3, 2.7), p(10.7, 2.7), p(10.7, 5.0)]);
             line(&[p(1.8, 8.3), p(6.7, 9.4), p(9.3, 9.4), p(14.2, 8.3)]);
+        }
+        Icon::Screener => {
+            painter.rect_stroke(
+                rect_of(p(1.8, 2.6), p(14.2, 13.4)),
+                round(1.8),
+                stroke,
+                StrokeKind::Middle,
+            );
+            line(&[p(1.8, 6.1), p(14.2, 6.1)]);
+            line(&[p(6.4, 6.1), p(6.4, 13.4)]);
+            line(&[p(1.8, 9.7), p(14.2, 9.7)]);
         }
         Icon::PieChart => {
             line(&arc(7.6, 8.3, 5.6, -64.0, 296.0));
@@ -2682,6 +2695,7 @@ mod tests {
         let all = [
             Folder,
             FolderPlus,
+            Screener,
             ChartLine,
             ChartLineFlat,
             ChartUptrend,

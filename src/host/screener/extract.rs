@@ -75,7 +75,10 @@ pub fn row(
         }
     }
     row.last_bar = bars.last().map(bar);
-    row.previous_bar = count.checked_sub(2).and_then(|index| bars.get(index)).map(bar);
+    row.previous_bar = count
+        .checked_sub(2)
+        .and_then(|index| bars.get(index))
+        .map(bar);
     row
 }
 

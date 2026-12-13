@@ -13,6 +13,7 @@ use crate::pine_studio::{ExitReason, PineStudio, PineStudioAction};
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::ui::icons::Icon;
 use crate::ui::portfolio::tab::PortfolioTab;
+use crate::ui::screener::{ScreenerAction, ScreenerTab};
 use crate::ui::window::tab_bar::TabView;
 use crate::workspace::{ChartWorkspace, WorkspaceAction};
 use degenview_market_core::InstrumentId;
@@ -25,6 +26,7 @@ pub(super) enum TabContent {
     Chart(Box<ChartWorkspace>),
     Portfolio(Box<PortfolioTab>),
     Pine(Box<PineStudio>),
+    Screener(Box<ScreenerTab>),
 }
 
 impl TabContent {
@@ -33,6 +35,7 @@ impl TabContent {
             Self::Chart(workspace) => workspace.id(),
             Self::Portfolio(portfolio) => portfolio.id(),
             Self::Pine(pine) => pine.id(),
+            Self::Screener(screener) => screener.id(),
         }
     }
 
@@ -41,6 +44,7 @@ impl TabContent {
             Self::Chart(workspace) => workspace.title(),
             Self::Portfolio(portfolio) => portfolio.title().to_owned(),
             Self::Pine(pine) => pine.title(),
+            Self::Screener(screener) => screener.title().to_owned(),
         }
     }
 
@@ -49,6 +53,7 @@ impl TabContent {
             Self::Chart(_) => Icon::ChartLine,
             Self::Portfolio(_) => Icon::Briefcase,
             Self::Pine(_) => Icon::AngleBrackets,
+            Self::Screener(_) => Icon::Screener,
         }
     }
 }
@@ -112,6 +117,7 @@ pub(super) fn show_tab(
             {
                 pending.extend(actions.into_iter().map(|action| match action {
                     WorkspaceAction::OpenPortfolio => AppAction::OpenPortfolio,
+                    WorkspaceAction::OpenScreener => AppAction::OpenScreener,
                     WorkspaceAction::OpenPineScripts => AppAction::OpenPine,
                     WorkspaceAction::ScriptsImported => AppAction::ScriptsImported,
                     WorkspaceAction::OpenPineSource(target) => AppAction::OpenPineSource(target),
@@ -145,6 +151,16 @@ pub(super) fn show_tab(
         TabContent::Portfolio(portfolio) => {
             if let Ok(mut host) = env.portfolio_host.lock() {
                 portfolio.ui(ui, &mut host);
+            }
+        }
+        TabContent::Screener(screener) => {
+            let actions = screener.ui(ui);
+            if !actions.is_empty()
+                && let Ok(mut pending) = env.app_actions.lock()
+            {
+                pending.extend(actions.into_iter().map(|action| match action {
+                    ScreenerAction::OpenMarket(item) => AppAction::OpenWatchlistInNewTab(item),
+                }));
             }
         }
         TabContent::Pine(pine) => {
@@ -672,6 +688,24 @@ impl DegenViewApp {
                 ctx,
             ),
         )));
+        self.tabs.register(slot, None);
+    }
+
+    pub(super) fn open_screener(&mut self, ctx: &egui::Context) {
+        if let Some(id) = self
+            .tabs
+            .find(|content| matches!(content, TabContent::Screener(_)))
+        {
+            self.tabs.show(ctx, id);
+            return;
+        }
+
+        let id = self.tabs.allocate_id();
+        let slot = TabSlot::new(TabContent::Screener(Box::new(ScreenerTab::new(
+            id,
+            self.store.clone(),
+            Arc::clone(&self.watchlist),
+        ))));
         self.tabs.register(slot, None);
     }
 

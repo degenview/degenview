@@ -50,9 +50,8 @@ fn plot_filter(
 #[test]
 fn comparisons_against_a_typed_value() {
     let row = ready("A", &[(1, Some(10.0), Some(9.0))]);
-    let keeps = |condition, value| {
-        plot_filter(condition, Target::Value, Some(value), None).keeps(&row)
-    };
+    let keeps =
+        |condition, value| plot_filter(condition, Target::Value, Some(value), None).keeps(&row);
     assert!(keeps(Condition::Above, 9.0));
     assert!(!keeps(Condition::Above, 10.0));
     assert!(keeps(Condition::AboveOrEqual, 10.0));
@@ -68,7 +67,10 @@ fn ranges_ignore_which_number_came_first() {
     let row = ready("A", &[(1, Some(10.0), None)]);
     let range = |condition, a, b| plot_filter(condition, Target::Value, Some(a), Some(b));
     assert!(range(Condition::Between, 12.0, 8.0).keeps(&row));
-    assert!(range(Condition::Between, 10.0, 12.0).keeps(&row), "ends are in");
+    assert!(
+        range(Condition::Between, 10.0, 12.0).keeps(&row),
+        "ends are in"
+    );
     assert!(!range(Condition::Outside, 8.0, 12.0).keeps(&row));
     assert!(range(Condition::Outside, 11.0, 12.0).keeps(&row));
 }
@@ -107,9 +109,8 @@ fn a_plot_is_compared_with_the_bars_prices_and_with_another_plot() {
 #[test]
 fn percent_conditions_are_of_the_target() {
     let row = with_bars(ready("A", &[(1, Some(110.0), None)]), 100.0, 100.0);
-    let by = |condition, percent| {
-        plot_filter(condition, Target::Price, Some(percent), None).keeps(&row)
-    };
+    let by =
+        |condition, percent| plot_filter(condition, Target::Price, Some(percent), None).keeps(&row);
     assert!(by(Condition::AboveByPercent, 5.0));
     assert!(!by(Condition::AboveByPercent, 10.5));
     assert!(!by(Condition::BelowByPercent, 5.0));
@@ -162,7 +163,10 @@ fn rows_are_filtered_and_sorted_with_the_blanks_last() {
         ready("C", &[(1, Some(1.0), None)]),
     ];
     let labels = |shown: Vec<usize>| -> Vec<&str> {
-        shown.into_iter().map(|index| rows[index].label.as_str()).collect()
+        shown
+            .into_iter()
+            .map(|index| rows[index].label.as_str())
+            .collect()
     };
     let sort = |key, descending| Some(Sort { key, descending });
     assert_eq!(labels(visible(&rows, &[], None)), ["B10", "B2", "A", "C"]);
@@ -204,19 +208,32 @@ fn the_first_ten_allowed_plots_are_columns() {
     let columns = Columns::of(&sites);
     assert_eq!(columns.plots.len(), 13);
     assert_eq!(columns.alerts.len(), 1);
-    let shown: Vec<usize> = columns.shown(&BTreeMap::new()).iter().map(|c| c.site).collect();
+    let shown: Vec<usize> = columns
+        .shown(&BTreeMap::new())
+        .iter()
+        .map(|c| c.site)
+        .collect();
     assert_eq!(shown, (1..=10).collect::<Vec<_>>());
     // The user's choices win both ways.
     let chosen = BTreeMap::from([(0, true), (1, false), (11, true)]);
     let shown: Vec<usize> = columns.shown(&chosen).iter().map(|c| c.site).collect();
     assert_eq!(shown, [0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
-    assert_eq!(columns.plot(3).unwrap().ordinal, 4, "the hidden plot counts");
+    assert_eq!(
+        columns.plot(3).unwrap().ordinal,
+        4,
+        "the hidden plot counts"
+    );
 }
 
 #[test]
 fn a_plot_leaves_the_screener_by_clearing_its_bit() {
     let sites = [
-        site(1, OutputKind::Plot, None, Some(DISPLAY_ALL & !DISPLAY_SCREENER)),
+        site(
+            1,
+            OutputKind::Plot,
+            None,
+            Some(DISPLAY_ALL & !DISPLAY_SCREENER),
+        ),
         site(2, OutputKind::Plot, None, Some(DISPLAY_SCREENER)),
     ];
     let columns = Columns::of(&sites);
@@ -275,7 +292,10 @@ fn a_saved_screen_reads_back_and_an_empty_one_reads_as_the_default() {
     spec.columns.insert(4, false);
     let json = serde_json::to_string(&spec).unwrap();
     assert_eq!(serde_json::from_str::<ScreenSpec>(&json).unwrap(), spec);
-    assert_eq!(serde_json::from_str::<ScreenSpec>("{}").unwrap(), ScreenSpec::default());
+    assert_eq!(
+        serde_json::from_str::<ScreenSpec>("{}").unwrap(),
+        ScreenSpec::default()
+    );
 }
 
 #[test]

@@ -1059,7 +1059,7 @@ fn portfolio_gallery_create() {
 #[test]
 #[ignore = "writes PNGs for a person to look at"]
 fn portfolio_gallery_row_menus() {
-    use crate::ui::portfolio::grid;
+    use crate::ui::kit::grid;
     if crate::ui::render_tests::gallery_dir().is_none() {
         return;
     }

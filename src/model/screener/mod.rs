@@ -12,13 +12,14 @@ mod filter;
 mod row;
 mod spec;
 mod table;
+pub mod text;
 
 #[cfg(test)]
 mod tests;
 
-pub use columns::{AlertColumn, Column, ColumnKind, Columns, MAX_ALERT_FILTERS, MAX_COLUMNS};
+pub use columns::{Column, ColumnKind, Columns};
 pub use csv::export;
 pub use filter::{Condition, Filter, FilterKind, Target};
 pub use row::{Bar, Cell, Row, RowError, RowState};
-pub use table::visible;
 pub use spec::{SCAN_BARS, ScreenSpec, Sort, SortKey, TIMEFRAMES};
+pub use table::visible;

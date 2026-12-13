@@ -24789,3 +24789,310 @@ msgid "in {count} day"
 msgid_plural "in {count} days"
 msgstr[0] "en {count} día"
 msgstr[1] "en {count} días"
+
+#: src/ui/screener/table.rs
+msgid "A library cannot be screened"
+msgstr "Una biblioteca no se puede analizar"
+
+#: src/ui/screener/picker.rs
+msgid "A library draws nothing."
+msgstr "Una biblioteca no dibuja nada."
+
+#: src/ui/screener/table.rs
+msgid "A strategy cannot be screened"
+msgstr "Una estrategia no se puede analizar"
+
+#: src/ui/screener/picker.rs
+msgid "A strategy places orders: it has nothing to screen."
+msgstr "Una estrategia envía órdenes: no tiene nada que analizar."
+
+#: src/ui/screener/filters.rs
+msgid "Above %"
+msgstr "Encima %"
+
+#: src/ui/screener/filters.rs
+msgid "Above or equal"
+msgstr "Encima o igual"
+
+#: src/ui/screener/strip.rs
+msgid "Add a filter"
+msgstr "Añadir un filtro"
+
+#: src/ui/screener/table.rs
+msgid "Add markets to it, or choose another watchlist."
+msgstr "Añade mercados a ella o elige otra lista de seguimiento."
+
+#: src/model/screener/columns.rs
+msgid "Alert {number}"
+msgstr "Alerta {number}"
+
+#: src/ui/screener/filters.rs
+msgid "Below %"
+msgstr "Debajo %"
+
+#: src/ui/screener/filters.rs
+msgid "Below or equal"
+msgstr "Debajo o igual"
+
+#: src/ui/screener/filters.rs
+msgid "Between"
+msgstr "Entre"
+
+#: src/ui/screener/table.rs
+msgid "Choose an Indicator"
+msgstr "Elegir un indicador"
+
+#: src/ui/screener/bar.rs
+msgid "Choose the indicator to screen with"
+msgstr "Elige el indicador con el que analizar"
+
+#: src/ui/screener/bar.rs
+msgid "Choose the watchlist to scan"
+msgstr "Elige la lista de seguimiento que escanear"
+
+#: src/ui/screener/table.rs
+msgid "Create a watchlist in the sidebar, then scan it here."
+msgstr "Crea una lista de seguimiento en la barra lateral y escanéala aquí."
+
+#: src/ui/screener/filters.rs
+msgid "Crosses"
+msgstr "Cruza"
+
+#: src/ui/screener/filters.rs
+msgid "Crosses down"
+msgstr "Cruza a la baja"
+
+#: src/ui/screener/filters.rs
+msgid "Crosses up"
+msgstr "Cruza al alza"
+
+#: src/ui/screener/bar.rs
+msgid "Download Results as CSV…"
+msgstr "Descargar resultados como CSV…"
+
+#: src/ui/screener/filters.rs
+msgid "Equal"
+msgstr "Igual"
+
+#: src/ui/screener/strip.rs
+msgid "Filter options"
+msgstr "Opciones de filtro"
+
+#: src/ui/screener/table.rs
+msgid "It draws nothing. Choose an indicator."
+msgstr "No dibuja nada. Elige un indicador."
+
+#: src/ui/screener/table.rs
+msgid "It places orders. Choose an indicator."
+msgstr "Envía órdenes. Elige un indicador."
+
+#: src/ui/screener/table.rs
+msgid "It was deleted, or it was saved on another computer."
+msgstr "Se eliminó o se guardó en otro ordenador."
+
+#: src/ui/screener/table.rs
+msgid "Loosen the filters to see more."
+msgstr "Afloja los filtros para ver más."
+
+#: src/ui/screener/table.rs
+msgid "No candles for this market"
+msgstr "Sin velas para este mercado"
+
+#: src/ui/screener/table.rs
+msgid "No market matches"
+msgstr "Ningún mercado coincide"
+
+#: src/ui/screener/bar.rs
+msgid "No watchlist"
+msgstr "Sin lista de seguimiento"
+
+#: src/ui/screener/table.rs
+msgid "No watchlists"
+msgstr "Sin listas de seguimiento"
+
+#: src/ui/screener/table.rs
+msgid "Not scanned"
+msgstr "Sin escanear"
+
+#: src/ui/screener/table.rs
+msgid "Nothing scanned yet"
+msgstr "Aún no se ha escaneado nada"
+
+#: src/ui/screener/table.rs
+msgid "Nothing to screen"
+msgstr "Nada que analizar"
+
+#: src/ui/screener/strip.rs
+msgid "Out of date: scan again"
+msgstr "Desactualizado: vuelve a escanear"
+
+#: src/ui/screener/filters.rs
+msgid "Outside"
+msgstr "Fuera"
+
+#: src/model/screener/columns.rs
+msgid "Plot {number}"
+msgstr "Trazo {number}"
+
+#: src/ui/screener/table.rs
+msgid "Reading the indicator…"
+msgstr "Leyendo el indicador…"
+
+#: src/ui/screener/strip.rs
+#: src/ui/screener/table.rs
+msgid "Remove All Filters"
+msgstr "Quitar todos los filtros"
+
+#: src/ui/screener/filters.rs
+msgid "Remove Filter"
+msgstr "Quitar filtro"
+
+#: src/ui/screener/strip.rs
+msgid "Remove Inactive Filters"
+msgstr "Quitar filtros inactivos"
+
+#: src/ui/screener/strip.rs
+msgid "Reset All Filters"
+msgstr "Restablecer todos los filtros"
+
+#: src/ui/screener/bar.rs
+msgid "Run the indicator over the watchlist"
+msgstr "Ejecutar el indicador sobre la lista de seguimiento"
+
+#: src/ui/screener/table.rs
+msgid "Run the indicator over the {count} market in “{list}”."
+msgid_plural "Run the indicator over the {count} markets in “{list}”."
+msgstr[0] "Ejecuta el indicador sobre {count} mercado de “{list}”."
+msgstr[1] "Ejecuta el indicador sobre los {count} mercados de “{list}”."
+
+#: src/ui/screener/bar.rs
+msgid "Save Results as Watchlist"
+msgstr "Guardar resultados como lista de seguimiento"
+
+#: src/ui/screener/bar.rs
+msgid "Saved as the watchlist “{name}”."
+msgstr "Guardado como lista de seguimiento “{name}”."
+
+#: src/ui/screener/mod.rs
+msgid "Saved the results."
+msgstr "Resultados guardados."
+
+#: src/ui/screener/bar.rs
+#: src/ui/screener/table.rs
+msgid "Scan"
+msgstr "Escanear"
+
+#: src/ui/screener/strip.rs
+#: src/ui/screener/table.rs
+msgid "Scanning {done} of {total}"
+msgstr "Escaneando {done} de {total}"
+
+#: src/ui/screener/picker.rs
+msgid "Screen with an indicator"
+msgstr "Analizar con un indicador"
+
+#: src/ui/screener/picker.rs
+msgid "Screen with this"
+msgstr "Analizar con este"
+
+#: src/native_bridge.rs
+#: src/ui/screener/mod.rs
+#: src/ui/workspace/toolbar.rs
+msgid "Screener"
+msgstr "Screener"
+
+#: src/ui/screener/bar.rs
+msgid "Stop scanning"
+msgstr "Detener escaneo"
+
+#: src/ui/screener/mod.rs
+msgid "The file could not be saved."
+msgstr "No se pudo guardar el archivo."
+
+#: src/ui/screener/table.rs
+msgid "The indicator shows no plot and no alert condition."
+msgstr "El indicador no muestra ningún trazo ni condición de alerta."
+
+#: src/host/screener/mod.rs
+msgid "The watchlists are busy."
+msgstr "Las listas de seguimiento están ocupadas."
+
+#: src/ui/screener/table.rs
+msgid "This indicator does not compile"
+msgstr "Este indicador no compila"
+
+#: src/ui/screener/table.rs
+msgid "This indicator is not here"
+msgstr "Este indicador no está aquí"
+
+#: src/ui/screener/table.rs
+msgid "This watchlist is empty"
+msgstr "Esta lista de seguimiento está vacía"
+
+#: src/ui/screener/picker.rs
+msgid "Use"
+msgstr "Usar"
+
+#: src/ui/screener/table.rs
+msgid "Values are of the last bar of the {timeframe} chart."
+msgstr "Valores de la última barra del gráfico de {timeframe}."
+
+#: src/ui/screener/table.rs
+msgid "Waiting for the first markets…"
+msgstr "Esperando los primeros mercados…"
+
+#: src/ui/screener/strip.rs
+msgid "{count} market could not be read"
+msgid_plural "{count} markets could not be read"
+msgstr[0] "No se pudo leer {count} mercado"
+msgstr[1] "No se pudieron leer {count} mercados"
+
+#: src/ui/screener/strip.rs
+msgid "{from} and {to}"
+msgstr "{from} y {to}"
+
+#: src/ui/screener/strip.rs
+msgid "{percent}% of {target}"
+msgstr "{percent}% de {target}"
+
+#: src/ui/screener/strip.rs
+msgid "{plot} {condition} {value}"
+msgstr "{plot} {condition} {value}"
+
+#: src/ui/screener/bar.rs
+msgid "{script} results"
+msgstr "Resultados de {script}"
+
+#: src/ui/screener/table.rs
+msgid "{shown} of {total}"
+msgstr "{shown} de {total}"
+
+#: src/ui/screener/filters.rs
+msgctxt "compared with"
+msgid "High"
+msgstr "Máximo"
+
+#: src/ui/screener/filters.rs
+msgctxt "compared with"
+msgid "Low"
+msgstr "Mínimo"
+
+#: src/ui/screener/filters.rs
+msgctxt "compared with"
+msgid "Open"
+msgstr "Apertura"
+
+#: src/ui/screener/filters.rs
+msgctxt "compared with"
+msgid "Price"
+msgstr "Precio"
+
+#: src/ui/screener/filters.rs
+msgctxt "filter condition"
+msgid "Above"
+msgstr "Encima"
+
+#: src/ui/screener/filters.rs
+msgctxt "filter condition"
+msgid "Below"
+msgstr "Debajo"

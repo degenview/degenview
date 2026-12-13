@@ -8,6 +8,9 @@ use crate::model::portfolio::format::{PortfolioValueFormatter, QuantitySign};
 use crate::model::portfolio::{PortfolioAsset, PortfolioTransaction, PortfolioTransactionType};
 use crate::ui::accessibility;
 use crate::ui::icons::Icon;
+use crate::ui::kit::grid::{
+    self, Col, INSET, MENU_RESERVE, Navigation, RowContext, TableSpec, put,
+};
 use crate::ui::kit::time_text::date_time_text;
 use crate::ui::kit::{
     self, MEDIUM, REGULAR, SEMIBOLD,
@@ -16,9 +19,6 @@ use crate::ui::kit::{
 use crate::ui::portfolio::blocks::lift;
 use crate::ui::portfolio::charts;
 use crate::ui::portfolio::empty;
-use crate::ui::portfolio::grid::{
-    self, Col, INSET, MENU_RESERVE, Navigation, RowContext, TableSpec, put,
-};
 use crate::ui::portfolio::statistics::activity_caption;
 use crate::ui::portfolio::table;
 use crate::ui::theme;

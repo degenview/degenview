@@ -1,0 +1,15 @@
+[
+  {
+    "kind": "new",
+    "rank": 9,
+    "text": {
+      "en": "The new Screener tab runs a Pine indicator over a watchlist and lists the values of every market's last bar. Filter by what a plot or alert condition says, sort by any column, download the results as CSV or save them as a watchlist.",
+      "de": "Der neue Screener-Tab führt einen Pine-Indikator über eine Watchlist aus und listet die Werte der letzten Kerze jedes Marktes. Filtere nach dem, was ein Plot oder eine Alarmbedingung sagt, sortiere nach jeder Spalte, lade die Ergebnisse als CSV herunter oder speichere sie als Watchlist.",
+      "es": "La nueva pestaña Screener ejecuta un indicador de Pine sobre una lista de seguimiento y muestra los valores de la última vela de cada mercado. Filtra por lo que dice un trazado o una condición de alerta, ordena por cualquier columna, descarga los resultados como CSV o guárdalos como lista de seguimiento.",
+      "ru": "Новая вкладка «Скринер» запускает индикатор Pine по списку наблюдения и показывает значения последней свечи каждого рынка. Фильтруйте по тому, что показывает график или условие оповещения, сортируйте по любому столбцу, скачивайте результаты в CSV или сохраняйте их как список наблюдения.",
+      "zh": "新的“筛选器”标签页会在自选列表上运行 Pine 指标，并列出每个市场最后一根 K 线的数值。可按绘图或警报条件的结果筛选，按任意列排序，将结果下载为 CSV 或保存为自选列表。",
+      "pl": "Nowa karta Screener uruchamia wskaźnik Pine na liście obserwowanych i pokazuje wartości ostatniej świecy każdego rynku. Filtruj według tego, co mówi wykres lub warunek alertu, sortuj według dowolnej kolumny, pobierz wyniki jako CSV albo zapisz je jako listę obserwowanych.",
+      "hi": "नया स्क्रीनर टैब वॉचलिस्ट पर Pine इंडिकेटर चलाता है और हर बाज़ार की आख़िरी कैंडल के मान दिखाता है। प्लॉट या अलर्ट शर्त के नतीजे से फ़िल्टर करें, किसी भी कॉलम से क्रमबद्ध करें, नतीजों को CSV के रूप में डाउनलोड करें या वॉचलिस्ट के रूप में सहेजें।"
+    }
+  }
+]

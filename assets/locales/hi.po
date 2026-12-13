@@ -459,6 +459,14 @@ msgstr "बाद की किसी कैंडल की रेंज पि
 msgid "A ledger of every trade"
 msgstr "हर ट्रेड का बहीखाता"
 
+#: src/ui/screener/table.rs
+msgid "A library cannot be screened"
+msgstr "लाइब्रेरी को स्क्रीन नहीं किया जा सकता"
+
+#: src/ui/screener/picker.rs
+msgid "A library draws nothing."
+msgstr "लाइब्रेरी चार्ट पर कुछ नहीं दिखाती।"
+
 #: src/pine_studio/debug/host.rs src/pine_studio/profiler/host.rs
 msgid "A library exports functions; there is nothing to run."
 msgstr "लाइब्रेरी फ़ंक्शन एक्सपोर्ट करती है; चलाने को कुछ नहीं है।"
@@ -539,6 +547,14 @@ msgstr "सीक्रेट आपके Keychain में रखा जा�
 #: src/workspace/chart/snapshot/studio/mod.rs
 msgid "A snapshot is already being made."
 msgstr "एक स्नैपशॉट पहले से बन रहा है।"
+
+#: src/ui/screener/table.rs
+msgid "A strategy cannot be screened"
+msgstr "स्ट्रैटेजी को स्क्रीन नहीं किया जा सकता"
+
+#: src/ui/screener/picker.rs
+msgid "A strategy places orders: it has nothing to screen."
+msgstr "स्ट्रैटेजी ऑर्डर देती है: इसमें स्क्रीन करने के लिए कुछ नहीं है।"
 
 #: src/ui/tradingview/choose/symbols.rs
 msgid "A symbol from an exchange DegenView doesn’t have is matched to the same pair elsewhere. Change or skip any of them."
@@ -680,9 +696,17 @@ msgstr "हर स्टेटमेंट पर लगभग {statement} औ�
 msgid "Above"
 msgstr "ऊपर"
 
+#: src/ui/screener/filters.rs
+msgid "Above %"
+msgstr "% ऊपर"
+
 #: src/pine_studio/library/prefs.rs
 msgid "Above Code"
 msgstr "कोड के ऊपर"
+
+#: src/ui/screener/filters.rs
+msgid "Above or equal"
+msgstr "ऊपर या बराबर"
 
 #: src/model/paper/format.rs
 msgid "Accepted"
@@ -836,6 +860,10 @@ msgstr "कोई फ़ाइल, वेब API, स्ट्रीम, डे�
 msgid "Add a file…"
 msgstr "फ़ाइल जोड़ें…"
 
+#: src/ui/screener/strip.rs
+msgid "Add a filter"
+msgstr "फ़िल्टर जोड़ें"
+
 #: src/ui/webhook/editor.rs
 msgid "Add a header"
 msgstr "कोई हेडर जोड़ें"
@@ -962,6 +990,10 @@ msgstr "इसे दोबारा सक्रिय करने के ल�
 #: src/ui/drawing/properties/fib_pages.rs src/ui/drawing/properties/tests.rs
 msgid "Add level"
 msgstr "लेवल जोड़ें"
+
+#: src/ui/screener/table.rs
+msgid "Add markets to it, or choose another watchlist."
+msgstr "इसमें मार्केट जोड़ें या दूसरी वॉचलिस्ट चुनें।"
 
 #: src/ui/portfolio/empty.rs
 msgid "Add one by hand, or import many at once."
@@ -1233,6 +1265,10 @@ msgstr "अलर्ट {direction} {price}"
 #: src/ui/alert/lines.rs
 msgid "Alert {direction} {price} · paused"
 msgstr "अलर्ट {direction} {price} · रोका गया"
+
+#: src/model/screener/columns.rs
+msgid "Alert {number}"
+msgstr "अलर्ट {number}"
 
 #: src/app/alert/window.rs src/pine_studio/drawer/mod.rs src/ui/alert/center.rs
 #: src/ui/alert/script_list.rs
@@ -2349,6 +2385,10 @@ msgstr "मार्केट खुलने से पहले"
 msgid "Below"
 msgstr "नीचे"
 
+#: src/ui/screener/filters.rs
+msgid "Below %"
+msgstr "% नीचे"
+
 #: src/ui/chart/settings/appearance.rs
 msgid "Below 0.001 every zero is written out. Automatic places keep three digits after them."
 msgstr "0.001 से नीचे हर शून्य पूरा लिखा जाता है। स्वचालित दशमलव स्थान उनके बाद तीन अंक रखते हैं।"
@@ -2361,6 +2401,10 @@ msgstr "0.001 से नीचे छोटी संख्या दशमल�
 msgid "Below Code"
 msgstr "कोड के नीचे"
 
+#: src/ui/screener/filters.rs
+msgid "Below or equal"
+msgstr "नीचे या बराबर"
+
 #: src/ui/portfolio/overview/summary.rs
 msgid "Best Performer"
 msgstr "सबसे अच्छा प्रदर्शन"
@@ -2372,6 +2416,10 @@ msgstr "बेहतर हो कि ऐसा उपयोगकर्ता �
 #: src/ui/portfolio/cards/top_performers.rs
 msgid "Best · {ticker}"
 msgstr "सबसे अच्छा · {ticker}"
+
+#: src/ui/screener/filters.rs
+msgid "Between"
+msgstr "के बीच"
 
 #: src/ui/market_flow/book/ladder.rs
 msgid "Bid"
@@ -3462,6 +3510,10 @@ msgstr "शुरुआत चुनें"
 msgid "Choose a transactions CSV to import"
 msgstr "इंपोर्ट करने के लिए लेन-देन की CSV चुनें"
 
+#: src/ui/screener/table.rs
+msgid "Choose an Indicator"
+msgstr "इंडिकेटर चुनें"
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Choose at least one column of numbers."
 msgstr "संख्याओं का कम से कम एक कॉलम चुनें।"
@@ -3510,6 +3562,10 @@ msgstr "समय वाला कॉलम चुनें।"
 msgid "Choose the database file."
 msgstr "डेटाबेस फ़ाइल चुनें।"
 
+#: src/ui/screener/bar.rs
+msgid "Choose the indicator to screen with"
+msgstr "स्क्रीन करने के लिए इंडिकेटर चुनें"
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Choose the length of one candle."
 msgstr "एक कैंडल की अवधि चुनें।"
@@ -3521,6 +3577,10 @@ msgstr "टेस्ट के लिए मार्केट चुनें"
 #: src/pine_studio/ai/panel.rs
 msgid "Choose the model"
 msgstr "मॉडल चुनें"
+
+#: src/ui/screener/bar.rs
+msgid "Choose the watchlist to scan"
+msgstr "स्कैन करने के लिए वॉचलिस्ट चुनें"
 
 #: src/workspace/watchlist.rs
 msgid "Choose watchlist symbols"
@@ -4869,6 +4929,10 @@ msgstr "वॉचलिस्ट बनाएँ"
 msgid "Create a watchlist from the menu above."
 msgstr "ऊपर के मेनू से वॉचलिस्ट बनाएँ।"
 
+#: src/ui/screener/table.rs
+msgid "Create a watchlist in the sidebar, then scan it here."
+msgstr "साइडबार में वॉचलिस्ट बनाएँ, फिर उसे यहाँ स्कैन करें।"
+
 #: src/ui/settings/api_keys.rs
 msgid "Create an Oanda account."
 msgstr "Oanda खाता बनाएँ।"
@@ -4933,6 +4997,10 @@ msgstr "ऊपर पार किया"
 msgid "Crossed below"
 msgstr "नीचे पार किया"
 
+#: src/ui/screener/filters.rs
+msgid "Crosses"
+msgstr "पार करे"
+
 #: src/ui/alert/center.rs
 msgid "Crosses above"
 msgstr "ऊपर पार करे"
@@ -4940,6 +5008,14 @@ msgstr "ऊपर पार करे"
 #: src/ui/alert/center.rs
 msgid "Crosses below"
 msgstr "नीचे पार करे"
+
+#: src/ui/screener/filters.rs
+msgid "Crosses down"
+msgstr "नीचे पार करे"
+
+#: src/ui/screener/filters.rs
+msgid "Crosses up"
+msgstr "ऊपर पार करे"
 
 #: src/model/drawings/tool.rs src/ui/chart/settings/canvas.rs
 msgid "Crosshair"
@@ -5855,6 +5931,10 @@ msgstr "गिरावट वाली विक"
 msgid "Download PNG"
 msgstr "PNG डाउनलोड करें"
 
+#: src/ui/screener/bar.rs
+msgid "Download Results as CSV…"
+msgstr "नतीजे CSV के रूप में डाउनलोड करें…"
+
 #: src/ui/settings/tiingo.rs
 msgid "Download history in the background"
 msgstr "बैकग्राउंड में इतिहास डाउनलोड करें"
@@ -6577,6 +6657,10 @@ msgstr "एनवायरनमेंट"
 msgid "Ephemeral"
 msgstr "अल्पकालिक"
 
+#: src/ui/screener/filters.rs
+msgid "Equal"
+msgstr "बराबर"
+
 #: src/pine_studio/drawer/figures.rs src/trading/broker/backend.rs
 #: src/trading/paper/stats.rs src/ui/pine/report.rs src/ui/trade/stats_strip.rs
 msgid "Equity"
@@ -7179,6 +7263,10 @@ msgstr "स्तर फ़िल्टर करें"
 #: src/ui/chart/object_tree/mod.rs
 msgid "Filter objects"
 msgstr "ऑब्जेक्ट फ़िल्टर करें"
+
+#: src/ui/screener/strip.rs
+msgid "Filter options"
+msgstr "फ़िल्टर विकल्प"
 
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Filter sentiment charts and portfolio views"
@@ -8737,6 +8825,10 @@ msgstr "इन्वेंटरी"
 msgid "It appears here as a control, grouped as you set."
 msgstr "वह यहाँ कंट्रोल के रूप में, आपके तय ग्रुप में दिखता है।"
 
+#: src/ui/screener/table.rs
+msgid "It draws nothing. Choose an indicator."
+msgstr "यह चार्ट पर कुछ नहीं दिखाता। कोई इंडिकेटर चुनें।"
+
 #: src/trading/broker/backend.rs
 msgid "It filled before the cancel arrived."
 msgstr "रद्द करने का अनुरोध पहुँचने से पहले यह फ़िल हो गया।"
@@ -8744,6 +8836,10 @@ msgstr "रद्द करने का अनुरोध पहुँचन�
 #: src/pine_studio/ai/agent.rs
 msgid "It kept repeating the same step."
 msgstr "वह एक ही चरण बार-बार दोहराता रहा।"
+
+#: src/ui/screener/table.rs
+msgid "It places orders. Choose an indicator."
+msgstr "यह ऑर्डर देता है। कोई इंडिकेटर चुनें।"
 
 #: src/pine_studio/profiler/ui.rs
 msgid "It runs the script on the preview chart's bars."
@@ -8760,6 +8856,10 @@ msgstr "यह इसी Mac पर रहता है। बहुत लं�
 #: src/pine_studio/ai/agent.rs
 msgid "It used all {steps} steps without finishing."
 msgstr "उसने सभी {steps} चरण इस्तेमाल कर लिए, पर काम पूरा नहीं हुआ।"
+
+#: src/ui/screener/table.rs
+msgid "It was deleted, or it was saved on another computer."
+msgstr "इसे डिलीट कर दिया गया, या यह किसी दूसरे कंप्यूटर पर सहेजा गया था।"
 
 #: src/ui/drawing/properties/text.rs
 msgid "Italic"
@@ -9881,6 +9981,10 @@ msgstr "लुकअप"
 msgid "Loose"
 msgstr "खुला"
 
+#: src/ui/screener/table.rs
+msgid "Loosen the filters to see more."
+msgstr "ज़्यादा नतीजे देखने के लिए फ़िल्टर ढीले करें।"
+
 #: src/ui/drawing/properties/forecast_pages.rs
 #: src/ui/drawing/properties/tests.rs
 msgid "Lot size"
@@ -10984,6 +11088,10 @@ msgstr "कोई ब्रेकपॉइंट नहीं"
 msgid "No call stack"
 msgstr "कोई कॉल स्टैक नहीं"
 
+#: src/ui/screener/table.rs
+msgid "No candles for this market"
+msgstr "इस मार्केट के लिए कैंडल नहीं हैं"
+
 #: src/ui/window/update_sheet/mod.rs
 msgid "No changes you would notice."
 msgstr "ऐसा कोई बदलाव नहीं जो आपको नज़र आए।"
@@ -11147,6 +11255,10 @@ msgstr "कोई लोकल नेटवर्क पता नहीं म�
 #: src/ui/trade/order_sheet/mod.rs
 msgid "No market in focus"
 msgstr "कोई मार्केट फ़ोकस में नहीं"
+
+#: src/ui/screener/table.rs
+msgid "No market matches"
+msgstr "कोई मार्केट मेल नहीं खाता"
 
 #: src/ui/chart/settings/compare.rs
 msgid "No market matches “{query}”"
@@ -11330,9 +11442,17 @@ msgstr "कोई ड्रॉइंग दिखाई नहीं दे र�
 msgid "No volume data"
 msgstr "वॉल्यूम डेटा नहीं"
 
+#: src/ui/screener/bar.rs
+msgid "No watchlist"
+msgstr "कोई वॉचलिस्ट नहीं"
+
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No watchlist markets yet"
 msgstr "अभी वॉचलिस्ट में कोई मार्केट नहीं"
+
+#: src/ui/screener/table.rs
+msgid "No watchlists"
+msgstr "कोई वॉचलिस्ट नहीं"
 
 #: src/ui/webhook/picker.rs
 msgid "No webhooks yet"
@@ -11527,6 +11647,10 @@ msgstr "अनुरोध नहीं किया"
 msgid "Not saved"
 msgstr "सहेजा नहीं गया"
 
+#: src/ui/screener/table.rs
+msgid "Not scanned"
+msgstr "स्कैन नहीं हुआ"
+
 #: src/ui/chart/settings/compare.rs
 msgid "Not shown on price-based chart types"
 msgstr "कीमत-आधारित चार्ट प्रकारों पर नहीं दिखता"
@@ -11653,6 +11777,10 @@ msgstr "अभी कुछ प्रोफ़ाइल नहीं हुआ"
 msgid "Nothing replaced"
 msgstr "कुछ नहीं बदला जाता"
 
+#: src/ui/screener/table.rs
+msgid "Nothing scanned yet"
+msgstr "अभी कुछ स्कैन नहीं हुआ"
+
 #: src/pine_studio/ai/review_view.rs src/ui/tradingview/words.rs
 msgid "Nothing selected"
 msgstr "कुछ नहीं चुना गया"
@@ -11704,6 +11832,10 @@ msgstr "हटाने के लिए कुछ नहीं"
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Nothing to reset"
 msgstr "रीसेट करने को कुछ नहीं"
+
+#: src/ui/screener/table.rs
+msgid "Nothing to screen"
+msgstr "स्क्रीन करने के लिए कुछ नहीं"
 
 #: src/ui/settings/sync.rs
 msgid "Nothing was lost: both versions were kept. Delete the copies you don't need, then dismiss these."
@@ -12352,6 +12484,10 @@ msgstr "चार्ट पर दूसरा सिंबल"
 msgid "Other uses of the name under the caret."
 msgstr "कर्सर वाले नाम के बाकी इस्तेमाल।"
 
+#: src/ui/screener/strip.rs
+msgid "Out of date: scan again"
+msgstr "पुराना: फिर से स्कैन करें"
+
 #: src/ui/chart/settings/style.rs
 msgid "Outline the bodies."
 msgstr "बॉडी की आउटलाइन बनाएँ।"
@@ -12359,6 +12495,10 @@ msgstr "बॉडी की आउटलाइन बनाएँ।"
 #: src/model/drawings/style.rs
 msgid "Outlined star"
 msgstr "रेखा वाला तारा"
+
+#: src/ui/screener/filters.rs
+msgid "Outside"
+msgstr "के बाहर"
 
 #: src/ui/pine/style_view.rs
 msgid "Outputs without a color well take their color bar by bar from the script."
@@ -12956,6 +13096,10 @@ msgstr "प्लॉट"
 #: src/pine_studio/ai/panel.rs
 msgid "Plot a marker when the signal crosses"
 msgstr "सिग्नल क्रॉस होने पर मार्कर प्लॉट करें"
+
+#: src/model/screener/columns.rs
+msgid "Plot {number}"
+msgstr "प्लॉट {number}"
 
 #: src/model/chart/kind.rs src/ui/chart/card/crosshair.rs src/ui/pine/report.rs
 msgid "Point & Figure"
@@ -13764,6 +13908,10 @@ msgstr "लाइनें {start}–{end} पढ़ी जा रही है�
 msgid "Reading price history…"
 msgstr "कीमत का इतिहास पढ़ा जा रहा है…"
 
+#: src/ui/screener/table.rs
+msgid "Reading the indicator…"
+msgstr "इंडिकेटर पढ़ा जा रहा है…"
+
 #: src/model/broker/chart.rs
 msgid "Reading the market's rules…"
 msgstr "मार्केट के नियम पढ़े जा रहे हैं…"
@@ -14004,6 +14152,11 @@ msgstr "सभी हटाएँ"
 msgid "Remove All Breakpoints"
 msgstr "सभी ब्रेकपॉइंट हटाएँ"
 
+#: src/ui/screener/strip.rs
+#: src/ui/screener/table.rs
+msgid "Remove All Filters"
+msgstr "सभी फ़िल्टर हटाएँ"
+
 #: src/pine_studio/debug/panel/lists.rs
 #: src/pine_studio/editor/gutter/breakpoints.rs
 msgid "Remove Breakpoint"
@@ -14020,6 +14173,14 @@ msgstr "क्रेडेंशियल हटाएँ"
 #: src/pine_studio/library/script_actions.rs
 msgid "Remove Favorite"
 msgstr "पसंदीदा से हटाएँ"
+
+#: src/ui/screener/filters.rs
+msgid "Remove Filter"
+msgstr "फ़िल्टर हटाएँ"
+
+#: src/ui/screener/strip.rs
+msgid "Remove Inactive Filters"
+msgstr "निष्क्रिय फ़िल्टर हटाएँ"
 
 #: src/ui/settings/ai.rs src/ui/settings/api_keys.rs
 msgid "Remove Key"
@@ -14427,6 +14588,10 @@ msgstr "खाता रीसेट करें"
 #: src/ui/paper/header.rs
 msgid "Reset Account…"
 msgstr "खाता रीसेट करें…"
+
+#: src/ui/screener/strip.rs
+msgid "Reset All Filters"
+msgstr "सभी फ़िल्टर रीसेट करें"
 
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Reset Appearance"
@@ -14926,6 +15091,16 @@ msgstr "{name} चार्ट पर चलाया गया: ऑर्डर
 msgid "Run profile"
 msgstr "प्रोफ़ाइल चलाएँ"
 
+#: src/ui/screener/bar.rs
+msgid "Run the indicator over the watchlist"
+msgstr "वॉचलिस्ट पर इंडिकेटर चलाएँ"
+
+#: src/ui/screener/table.rs
+msgid "Run the indicator over the {count} market in “{list}”."
+msgid_plural "Run the indicator over the {count} markets in “{list}”."
+msgstr[0] "“{list}” के {count} मार्केट पर इंडिकेटर चलाएँ।"
+msgstr[1] "“{list}” के {count} मार्केट पर इंडिकेटर चलाएँ।"
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Run the pattern backwards in time."
 msgstr "पैटर्न को समय में उलटा चलाएँ।"
@@ -15018,6 +15193,10 @@ msgstr "बदलाव सहेजें"
 msgid "Save Layout"
 msgstr "लेआउट सहेजें"
 
+#: src/ui/screener/bar.rs
+msgid "Save Results as Watchlist"
+msgstr "नतीजे वॉचलिस्ट के रूप में सहेजें"
+
 #: src/ui/workspace/empty_state/tabs.rs
 msgid "Save a layout from the layout menu and it will show up here."
 msgstr "लेआउट मेनू से कोई लेआउट सहेजें, वह यहाँ दिखेगा।"
@@ -15096,6 +15275,10 @@ msgstr "इस चार्ट का लुक सहेजें, या इ�
 msgid "Saved"
 msgstr "सहेजा गया"
 
+#: src/ui/screener/bar.rs
+msgid "Saved as the watchlist “{name}”."
+msgstr "वॉचलिस्ट “{name}” के रूप में सहेजा गया।"
+
 #: src/host/settings/forms.rs
 msgid "Saved conversations cleared."
 msgstr "सहेजी गई बातचीत साफ़ कर दी गई।"
@@ -15139,6 +15322,10 @@ msgstr "सहेजे गए टेम्पलेट पढ़े नही�
 #: src/ui/drawing/properties/templates.rs
 msgid "Saved templates could not be read, so none are changed."
 msgstr "सहेजे गए टेम्पलेट पढ़े नहीं जा सके, इसलिए किसी में बदलाव नहीं किया गया।"
+
+#: src/ui/screener/mod.rs
+msgid "Saved the results."
+msgstr "नतीजे सहेज दिए गए।"
 
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Saved the template “{name}”."
@@ -15213,6 +15400,16 @@ msgstr "स्केल टेक्स्ट"
 msgid "Scales"
 msgstr "स्केल"
 
+#: src/ui/screener/bar.rs
+#: src/ui/screener/table.rs
+msgid "Scan"
+msgstr "स्कैन"
+
+#: src/ui/screener/strip.rs
+#: src/ui/screener/table.rs
+msgid "Scanning {done} of {total}"
+msgstr "{total} में से {done} स्कैन हुए"
+
 #: src/model/drawings/mod.rs
 msgid "Schiff"
 msgstr "Schiff"
@@ -15220,6 +15417,20 @@ msgstr "Schiff"
 #: src/model/drawings/tool.rs
 msgid "Schiff pitchfork"
 msgstr "शिफ़ पिचफ़ोर्क"
+
+#: src/ui/screener/picker.rs
+msgid "Screen with an indicator"
+msgstr "इंडिकेटर से स्क्रीन करें"
+
+#: src/ui/screener/picker.rs
+msgid "Screen with this"
+msgstr "इससे स्क्रीन करें"
+
+#: src/native_bridge.rs
+#: src/ui/screener/mod.rs
+#: src/ui/workspace/toolbar.rs
+msgid "Screener"
+msgstr "स्क्रीनर"
 
 #: src/model/chart/object_tree/mod.rs src/ui/chart/card/table.rs
 #: src/ui/chart/object_tree/mod.rs src/ui/pine/settings_popover.rs
@@ -16808,6 +17019,10 @@ msgstr "स्टॉप कीमत"
 msgid "Stop reached"
 msgstr "स्टॉप हिट"
 
+#: src/ui/screener/bar.rs
+msgid "Stop scanning"
+msgstr "स्कैन रोकें"
+
 #: src/pine_studio/debug/mod.rs
 msgid "Stop the script at a breakpoint to evaluate expressions."
 msgstr "एक्सप्रेशन का मान निकालने के लिए स्क्रिप्ट को किसी ब्रेकपॉइंट पर रोकें।"
@@ -17860,6 +18075,10 @@ msgstr "एडिटर का बैकग्राउंड।"
 msgid "The exchange rate for this alert is not available yet."
 msgstr "इस अलर्ट के लिए विनिमय दर अभी उपलब्ध नहीं है।"
 
+#: src/ui/screener/mod.rs
+msgid "The file could not be saved."
+msgstr "फ़ाइल सहेजी नहीं जा सकी।"
+
 #: src/pine_studio/debug/panel/lists.rs
 msgid "The expression of a request.security() runs on its own bars, in its own state."
 msgstr "request.security() का एक्सप्रेशन अपने अलग बार पर, अपनी अलग स्थिति में चलता है।"
@@ -17928,6 +18147,10 @@ msgstr "इमेज अपलोड करने के लिए बहुत 
 #: src/host/tradingview/mod.rs
 msgid "The import stopped unexpectedly. Some of it may already have been added."
 msgstr "इंपोर्ट अचानक रुक गया। हो सकता है कि उसका कुछ हिस्सा पहले ही जोड़ा जा चुका हो।"
+
+#: src/ui/screener/table.rs
+msgid "The indicator shows no plot and no alert condition."
+msgstr "इंडिकेटर में न कोई प्लॉट है और न कोई अलर्ट शर्त।"
 
 #: src/model/alert/pine.rs
 msgid "The indicator's script hasn't loaded yet. Try again in a moment."
@@ -18517,6 +18740,10 @@ msgstr "प्लेटफ़ॉर्म इस ऑर्डर को अस�
 msgid "The vertical guides at each indent level."
 msgstr "हर इंडेंट स्तर पर खड़ी गाइड रेखाएँ।"
 
+#: src/host/screener/mod.rs
+msgid "The watchlists are busy."
+msgstr "वॉचलिस्ट अभी व्यस्त हैं।"
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "The volume of each bar is spread over its high to low: an approximation, not tick data."
 msgstr "हर बार का वॉल्यूम उसके हाई से लो तक बाँटा जाता है: यह अनुमान है, टिक डेटा नहीं।"
@@ -18802,9 +19029,17 @@ msgstr "यह इमेज बनाने के लिए बहुत बड
 msgid "This indicator already has an active alert on this chart."
 msgstr "इस इंडिकेटर का इस चार्ट पर पहले से एक सक्रिय अलर्ट है।"
 
+#: src/ui/screener/table.rs
+msgid "This indicator does not compile"
+msgstr "यह इंडिकेटर कंपाइल नहीं होता"
+
 #: src/model/alert/pine.rs
 msgid "This indicator is no longer applied to the chart."
 msgstr "यह इंडिकेटर अब चार्ट पर लागू नहीं है।"
+
+#: src/ui/screener/table.rs
+msgid "This indicator is not here"
+msgstr "यह इंडिकेटर यहाँ नहीं है"
 
 #: src/model/broker/chart.rs
 msgid "This is not a market the broker can trade."
@@ -18982,6 +19217,10 @@ msgstr "इस प्रकार का ऑर्डर संपादित �
 #: src/ui/settings/snapshots.rs
 msgid "This version does not know the selected host"
 msgstr "यह वर्शन चुने गए होस्ट को नहीं पहचानता"
+
+#: src/ui/screener/table.rs
+msgid "This watchlist is empty"
+msgstr "यह वॉचलिस्ट खाली है"
 
 #: src/ui/webhook/editor.rs
 msgid "This webhook couldn't be saved"
@@ -19866,6 +20105,10 @@ msgstr "ऊपरी विचलन"
 msgid "Upper line"
 msgstr "ऊपरी लाइन"
 
+#: src/ui/screener/picker.rs
+msgid "Use"
+msgstr "उपयोग करें"
+
 #: src/pine_studio/ai/panel.rs
 msgid "Use \"{model}\""
 msgstr "\"{model}\" इस्तेमाल करें"
@@ -20103,6 +20346,10 @@ msgstr "वैल्यू, मुनाफ़ा और एलोकेशन �
 msgid "Value, profit and allocation follow the market."
 msgstr "वैल्यू, मुनाफ़ा और एलोकेशन मार्केट के साथ बदलते हैं।"
 
+#: src/ui/screener/table.rs
+msgid "Values are of the last bar of the {timeframe} chart."
+msgstr "वैल्यू {timeframe} चार्ट की आख़िरी कैंडल की हैं।"
+
 #: src/ui/portfolio/charts.rs
 msgid "Values hidden"
 msgstr "वैल्यू छिपी हैं"
@@ -20316,6 +20563,10 @@ msgstr "चार्ट की प्रतीक्षा"
 #: src/pine_studio/profiler/ui.rs
 msgid "Waiting for the chart…"
 msgstr "चार्ट की प्रतीक्षा है…"
+
+#: src/ui/screener/table.rs
+msgid "Waiting for the first markets…"
+msgstr "पहले मार्केट का इंतज़ार…"
 
 #: src/ui/settings/sync.rs
 msgid "Waiting for the network"
@@ -22098,6 +22349,12 @@ msgid_plural "{count} markets"
 msgstr[0] "{count} मार्केट"
 msgstr[1] "{count} मार्केट"
 
+#: src/ui/screener/strip.rs
+msgid "{count} market could not be read"
+msgid_plural "{count} markets could not be read"
+msgstr[0] "{count} मार्केट पढ़ा नहीं जा सका"
+msgstr[1] "{count} मार्केट पढ़े नहीं जा सके"
+
 #: src/ui/chart/settings/compare.rs
 msgid "{count} market · {hidden} hidden"
 msgid_plural "{count} markets · {hidden} hidden"
@@ -22671,6 +22928,10 @@ msgstr "{folder} में लिखा नहीं जा सकता। Dege
 msgid "{form} filed {date}"
 msgstr "{form}, {date} को फ़ाइल हुआ"
 
+#: src/ui/screener/strip.rs
+msgid "{from} and {to}"
+msgstr "{from} और {to}"
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "{from} to {to}"
 msgstr "{from} से {to} तक"
@@ -23083,9 +23344,17 @@ msgstr "{path} {size} KB का है, जो माँगी गई चीज�
 msgid "{percent}% of the way up"
 msgstr "रेंज में {percent}% ऊपर"
 
+#: src/ui/screener/strip.rs
+msgid "{percent}% of {target}"
+msgstr "{target} का {percent}%"
+
 #: src/ui/drawing/render.rs
 msgid "{periods} periods"
 msgstr "{periods} अवधि"
+
+#: src/ui/screener/strip.rs
+msgid "{plot} {condition} {value}"
+msgstr "{plot} {condition} {value}"
 
 #: src/ui/chart/settings/indicators.rs
 msgid "{period}-period average with bands {multiplier} standard deviations either side — wide when volatile, tight when calm."
@@ -23197,6 +23466,10 @@ msgstr[1] "{scope} · {count} एसेट"
 msgid "{script} on {chart}"
 msgstr "{chart} पर {script}"
 
+#: src/ui/screener/bar.rs
+msgid "{script} results"
+msgstr "{script} के नतीजे"
+
 #: src/ui/chart/card/table.rs
 msgid "{script}: plot {number}"
 msgstr "{script}: प्लॉट {number}"
@@ -23260,6 +23533,10 @@ msgid "{shown} of {count} transaction"
 msgid_plural "{shown} of {count} transactions"
 msgstr[0] "{count} में से {shown} लेन-देन"
 msgstr[1] "{count} में से {shown} लेन-देन"
+
+#: src/ui/screener/table.rs
+msgid "{shown} of {total}"
+msgstr "{total} में से {shown}"
 
 #: src/ui/broker/chart_trading.rs
 msgid "{side}  {price}"
@@ -23860,6 +24137,26 @@ msgstr "बदलाव"
 msgctxt "chart type"
 msgid "Line"
 msgstr "लाइन"
+
+#: src/ui/screener/filters.rs
+msgctxt "compared with"
+msgid "High"
+msgstr "हाई"
+
+#: src/ui/screener/filters.rs
+msgctxt "compared with"
+msgid "Low"
+msgstr "लो"
+
+#: src/ui/screener/filters.rs
+msgctxt "compared with"
+msgid "Open"
+msgstr "ओपन"
+
+#: src/ui/screener/filters.rs
+msgctxt "compared with"
+msgid "Price"
+msgstr "कीमत"
 
 #: src/pine_studio/editor/completion.rs
 msgctxt "completion kind"
@@ -24882,3 +25179,13 @@ msgid "in {count} day"
 msgid_plural "in {count} days"
 msgstr[0] "{count} दिन में"
 msgstr[1] "{count} दिनों में"
+
+#: src/ui/screener/filters.rs
+msgctxt "filter condition"
+msgid "Above"
+msgstr "ऊपर"
+
+#: src/ui/screener/filters.rs
+msgctxt "filter condition"
+msgid "Below"
+msgstr "नीचे"

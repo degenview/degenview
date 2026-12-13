@@ -1,6 +1,7 @@
 //! The columns and alert filters a script offers, read from its source before anything runs, so
 //! the table has its columns while no scan has yet (as on TradingView).
 
+use crate::i18n::tr;
 use crate::pine::compiler::output_sites::{OutputKind, OutputSite};
 use crate::pine::outputs::DISPLAY_SCREENER;
 use std::collections::BTreeMap;
@@ -32,6 +33,26 @@ pub struct Column {
     pub ordinal: usize,
     /// Whether the script lets the plot into the Screener (`display`).
     pub allowed: bool,
+}
+
+impl Column {
+    /// What the table calls it: the script's title, else "Plot 3".
+    pub fn name(&self) -> String {
+        match &self.title {
+            Some(title) if !title.trim().is_empty() => title.clone(),
+            _ => tr!("Plot {number}", number = self.ordinal),
+        }
+    }
+}
+
+impl AlertColumn {
+    /// What a filter pill calls it: the condition's title, else "Alert 2".
+    pub fn name(&self) -> String {
+        match &self.title {
+            Some(title) if !title.trim().is_empty() => title.clone(),
+            _ => tr!("Alert {number}", number = self.ordinal),
+        }
+    }
 }
 
 /// An `alertcondition()`, which a filter can ask to be on.

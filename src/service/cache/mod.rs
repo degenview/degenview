@@ -323,7 +323,11 @@ mod tests {
         fetch(&symbol, Timeframe::HOUR_1, 10, LONG, Keep::No, provider).unwrap();
         assert_eq!(calls.load(Ordering::SeqCst), 3, "a fresh series is served");
         fetch(&symbol, Timeframe::HOUR_1, 10, STALE, Keep::No, provider).unwrap();
-        assert_eq!(calls.load(Ordering::SeqCst), 4, "a stale one is fetched whole");
+        assert_eq!(
+            calls.load(Ordering::SeqCst),
+            4,
+            "a stale one is fetched whole"
+        );
     }
 
     #[test]

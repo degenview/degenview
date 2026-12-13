@@ -50,6 +50,7 @@ use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordin
 use crate::store::SharedStore;
 use crate::store::watchlist::WatchlistStore;
 use crate::ui::portfolio::tab::PortfolioTab;
+use crate::ui::screener::ScreenerTab;
 use crate::workspace::ChartWorkspace;
 use degenview_market_core::Timeframe;
 use degenview_market_core::lock::lock;
@@ -76,6 +77,7 @@ enum AppAction {
         proceed: bool,
     },
     OpenPortfolio,
+    OpenScreener,
     OpenPine,
     /// Open the Pine Studio on the source of a Pine logs message.
     OpenPineSource(crate::model::pine::logs_view::SourceTarget),
@@ -393,6 +395,7 @@ impl DegenViewApp {
         } else {
             let mut has_portfolio = false;
             let mut has_pine = false;
+            let mut has_screener = false;
             let tabs = saved_tabs
                 .into_iter()
                 .filter_map(|saved| match saved {
@@ -425,6 +428,15 @@ impl DegenViewApp {
                             store.clone(),
                             editor_themes.clone(),
                         )))))
+                    }
+                    PersistedTab::Special(PersistedSpecialTab {
+                        id,
+                        kind: PersistedSpecialTabKind::Screener,
+                    }) if !has_screener => {
+                        has_screener = true;
+                        Some(TabSlot::new(TabContent::Screener(Box::new(
+                            ScreenerTab::new(id, store.clone(), Arc::clone(&watchlist)),
+                        ))))
                     }
                     PersistedTab::Special(_) | PersistedTab::Unknown(_) => None,
                 })

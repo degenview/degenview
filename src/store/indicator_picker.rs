@@ -24,6 +24,8 @@ const RECENTS_MAX: usize = 24;
 pub enum PickerPlace {
     Chart,
     Editor,
+    /// Choosing the script a Screener tab runs.
+    Screener,
 }
 
 impl PickerPlace {
@@ -32,6 +34,7 @@ impl PickerPlace {
         match self {
             Self::Chart => "indicatorPicker.chartSection",
             Self::Editor => "indicatorPicker.editorSection",
+            Self::Screener => "indicatorPicker.screenerSection",
         }
     }
 }

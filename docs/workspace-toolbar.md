@@ -5,7 +5,7 @@ measuring, `arrange`, painting and `show`, generic over a click action `A` and a
 button with `with_menu(key)` gets that key handed to the caller's `popup` callback once it is
 drawn, only while enabled). `kit::bar::HEIGHT` (44) is the height of every tab's bar, on
 `theme::chrome()`; the chart's toolbar, the Portfolio's (`ui/portfolio/tab/bar.rs`, see
-[Portfolio page](portfolio-page.md)) and the Pine Studio's (`pine_studio/bar.rs`) differ only in
+[Portfolio page](portfolio-page.md)), the Screener's (`ui/screener/bar.rs`, see [Pine Screener](pine-screener.md)) and the Pine Studio's (`pine_studio/bar.rs`) differ only in
 their items, so switching tabs never changes the window's chrome. `show_column` lays the same items
 out down a narrow rail instead (below). Button ids are scoped by the
 panel's `ui.id()`. Do not draw a tab's top controls with anything else.
@@ -45,8 +45,8 @@ checked, the list scrolling when long) and ends in "Configure Themes…", which 
 Pine Studio page. It is how every right-click menu of the studio is reached without a right-click: see
 [Pine and Pine Studio](agent-guides/pine.md#editor).
 
-**View menu (macOS).** Between Edit and Window: Pine Studio and Portfolio
-(`NativeCommand::OpenPineStudio` / `OpenPortfolio`), each opening its one tab or showing the open
+**View menu (macOS).** Between Edit and Window: Pine Studio, Portfolio and Screener
+(`NativeCommand::OpenPineStudio` / `OpenPortfolio` / `OpenScreener`), each opening its one tab or showing the open
 one, like the chart toolbar's two buttons, which stay. Windows and Linux have no menu bar; the
 buttons are their entry.
 
@@ -69,7 +69,7 @@ Left to right: symbol (the focused chart's market, opens the [symbol picker](sym
 ⊕ beside it that compares another market (the same picker in Compare mode as the chart settings'
 Compare page, `open_compare_picker`; disabled where a chart cannot take one) |
 timeframe controls (as TradingView lays them out: with no favorites one button, the current timeframe and a chevron that
-turns up while the picker is open; with favorites one button per favorite, the current timeframe lit, and a bare chevron after them) | Indicators | chart type | Replay, Alert | Undo, Redo. Right end, from the edge inwards: watchlist toggle, Object tree toggle (Alt+O), Market flow toggle | Pine Studio, Portfolio |
+turns up while the picker is open; with favorites one button per favorite, the current timeframe lit, and a bare chevron after them) | Indicators | chart type | Replay, Alert | Undo, Redo. Right end, from the edge inwards: watchlist toggle, Object tree toggle (Alt+O), Market flow toggle | Pine Studio, Screener, Portfolio |
 snapshot menu, chart settings, chart grid, layout menu.
 
 - Every button is a `Button` (id, glyph, label, tooltip, enabled, lit, action). `measure` lays the

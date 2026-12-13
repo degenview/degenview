@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 pub(super) enum PersistedSpecialTabKind {
     Portfolio,
     Pine,
+    Screener,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -186,6 +187,10 @@ fn persisted_session(tabs: &TabState) -> Result<PersistedSession, String> {
                     id: pine.id(),
                     kind: PersistedSpecialTabKind::Pine,
                 }),
+                TabContent::Screener(screener) => PersistedTab::Special(PersistedSpecialTab {
+                    id: screener.id(),
+                    kind: PersistedSpecialTabKind::Screener,
+                }),
             })
         })
         .collect::<Result<Vec<_>, String>>()?;
@@ -246,6 +251,13 @@ mod tests {
         assert_eq!(
             decode(json!({ "id": 9, "kind": "portfolio" })),
             portfolio(9)
+        );
+        assert_eq!(
+            decode(json!({ "id": 6, "kind": "screener" })),
+            PersistedTab::Special(PersistedSpecialTab {
+                id: 6,
+                kind: PersistedSpecialTabKind::Screener,
+            })
         );
         assert_eq!(
             decode(json!({ "id": 3, "kind": "pine" })),
