@@ -604,9 +604,13 @@ pub fn show(
                         }
                         if side_by_side {
                             let column = (ui.available_width() - COLUMN_GAP) / 2.0;
+                            // The card of inputs takes the form's height from the frame before.
+                            let height_id =
+                                ui.id().with(("pine-alert-form-height", state.draft.id));
+                            let fill = ui.data(|data| data.get_temp::<f32>(height_id));
                             ui.horizontal_top(|ui| {
                                 ui.spacing_mut().item_spacing.x = COLUMN_GAP;
-                                ui.allocate_ui_with_layout(
+                                let left = ui.allocate_ui_with_layout(
                                     egui::vec2(column, 0.0),
                                     egui::Layout::top_down(egui::Align::Min),
                                     |ui| {
@@ -614,12 +618,17 @@ pub fn show(
                                         form(ui, state, endpoints, &mut outcome, ring);
                                     },
                                 );
+                                let height = left.response.rect.height();
+                                if fill.is_none_or(|before| (before - height).abs() > 0.5) {
+                                    ui.data_mut(|data| data.insert_temp(height_id, height));
+                                    ui.ctx().request_repaint();
+                                }
                                 ui.allocate_ui_with_layout(
                                     egui::vec2(column, 0.0),
                                     egui::Layout::top_down(egui::Align::Min),
                                     |ui| {
                                         ui.set_width(column);
-                                        inputs_panel(ui, state, max_height - 40.0);
+                                        inputs_panel(ui, state, fill, max_height);
                                     },
                                 );
                             });
@@ -627,7 +636,7 @@ pub fn show(
                             form(ui, state, endpoints, &mut outcome, ring);
                             if has_inputs {
                                 ui.add_space(GAP);
-                                inputs_panel(ui, state, max_height);
+                                inputs_panel(ui, state, None, max_height);
                                 ui.add_space(GAP);
                             }
                         }
@@ -1280,15 +1289,25 @@ fn form(
     delivery(ui, state, endpoints, outcome, ring);
 }
 
-/// The script's own settings in a card of their own, scrolling inside it when they are many.
-fn inputs_panel(ui: &mut Ui, state: &mut PineAlertEditorState, max_height: f32) {
-    title(ui, tr!("Script inputs"));
+/// The script's own settings in a card of their own, its top level with the market card beside
+/// it. `fill` is the height of the column beside it, when there is one, so the card runs the whole
+/// height of the sheet; the inputs scroll inside it when they are more than fit.
+fn inputs_panel(ui: &mut Ui, state: &mut PineAlertEditorState, fill: Option<f32>, max_height: f32) {
+    // The card's own margin and hairline, the caption over the list and the button under it.
+    const CARD_CHROME: f32 = 26.0;
+    const CAPTION: f32 = 26.0;
+    const RESET: f32 = 31.0;
+    let list_height = fill
+        .map_or(max_height, |height| height - CARD_CHROME - CAPTION - RESET)
+        .max(120.0);
     kit::card_frame(false).show(ui, |ui| {
         ui.set_width(ui.available_width());
+        title(ui, tr!("Script inputs"));
         egui::ScrollArea::vertical()
             .id_salt(("pine-alert-inputs", state.draft.id))
-            .max_height(max_height.max(160.0))
-            .auto_shrink([false, true])
+            .min_scrolled_height(list_height)
+            .max_height(list_height)
+            .auto_shrink([false, fill.is_none()])
             .show(ui, |ui| {
                 for edit in crate::pine_studio::inputs::cards(
                     ui,
