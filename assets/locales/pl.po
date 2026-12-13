@@ -1256,10 +1256,6 @@ msgstr "Dodaj wartości do własnych danych"
 msgid "Add vertex here"
 msgstr "Dodaj wierzchołek tutaj"
 
-#: src/service/provider_message.rs
-msgid "Add your Alpaca API key in Settings to see stock quotes"
-msgstr "Dodaj swój klucz API Alpaca w Ustawieniach, aby zobaczyć ceny akcji."
-
 #: src/service/snapshot/providers/imgbb.rs
 msgid "Add your ImgBB API key in Settings ▸ Snapshots to share."
 msgstr "Dodaj swój klucz API ImgBB w Ustawieniach ▸ Zrzuty, aby udostępniać."
@@ -1296,11 +1292,6 @@ msgstr ""
 #: src/pine_studio/ai/host.rs
 msgid "Add your {provider} API key to start"
 msgstr "Dodaj swój {provider} klucz API, aby rozpocząć"
-
-#: src/ui/portfolio/history_notice.rs
-msgid "Add your {venue} key in Settings to price {assets}."
-msgstr ""
-"Dodaj swój {venue} klucz w Ustawieniach, aby uzyskać ceny dla {assets}."
 
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Add {count} choice"
@@ -1722,10 +1713,6 @@ msgstr "Alpaca nie wykazuje żadnej dywidendy dla tego papieru wartościowego."
 #: src/ui/settings/api_keys.rs
 msgid "Alpaca only shows the secret once."
 msgstr "Alpaca pokazuje sekret tylko raz."
-
-#: src/service/provider_message.rs
-msgid "Alpaca refused your API key. Check it in Settings"
-msgstr "Alpaca odrzuciła Twój klucz API. Sprawdź go w Ustawieniach"
 
 #: src/model/alert/pine.rs
 msgid "Already armed"
@@ -12757,10 +12744,6 @@ msgstr "Nieistotne"
 msgid "Not now"
 msgstr "Nie teraz"
 
-#: src/ui/tradingview/words.rs
-msgid "Not on Yahoo Finance; try an Alpaca key"
-msgstr "Nie dostępne w Yahoo Finance; spróbuj z kluczem Alpaca"
-
 #: src/ui/chart/session_stats_view/result.rs
 msgid "Not on this timeframe"
 msgstr "Nie dostępne dla tego interwału"
@@ -17414,10 +17397,6 @@ msgid "Set up this provider's API key in Settings first."
 msgstr "Skonfiguruj klucz API tego dostawcy w Ustawieniach jako pierwszy."
 
 #: src/service/provider_message.rs
-msgid "Set up your Alpaca API key before using stock charts."
-msgstr "Skonfiguruj swój klucz API Alpaca przed użyciem wykresów akcji."
-
-#: src/service/provider_message.rs
 msgid "Set up your Oanda account in Settings before using Oanda charts."
 msgstr ""
 "Skonfiguruj swoje konto Oanda w Ustawieniach przed użyciem wykresów Oanda."
@@ -18329,14 +18308,6 @@ msgid "Stocks & forex"
 msgstr "Akcje i waluty"
 
 #: src/ui/chart/symbol_picker/notice.rs
-msgid ""
-"Stocks already work through Yahoo Finance. Free Alpaca API keys add years of "
-"intraday history and an official data feed."
-msgstr ""
-"Akcje już działają przez Yahoo Finance. Bezpłatne klucze API Alpaca dodają "
-"lata historii intraday i oficjalny strumień danych."
-
-#: src/ui/chart/symbol_picker/notice.rs
 msgid "Stocks could not be searched"
 msgstr "Nie można wyszukać akcji"
 
@@ -18588,10 +18559,6 @@ msgstr "Przełącz konto demonstracyjne"
 #: src/ui/chart/symbol_picker/footer.rs
 msgid "Switch tab"
 msgstr "Przełącz zakładkę"
-
-#: src/ui/chart/session_menu.rs
-msgid "Switches this chart to Alpaca, which needs a free API key."
-msgstr "Przełącza ten wykres na Alpaca, co wymaga bezpłatnego klucza API."
 
 #: src/pine_studio/ai/panel.rs
 msgid "Switches to Edit mode and asks for these changes."
@@ -27498,12 +27465,6 @@ msgstr "DegenView nigdy nie widzi Twojego hasła do Alpaca."
 msgid "Sign in on Alpaca's website instead of copying API keys."
 msgstr "Zaloguj się na stronie Alpaca zamiast kopiować klucze API."
 
-#: src/ui/setup/words.rs
-msgid ""
-"US stock data comes from Alpaca. A free account is enough: sign in with it, or"
-" use API keys. Without one, stock charts use Yahoo Finance."
-msgstr "Dane o amerykańskich akcjach pochodzą z Alpaca. Wystarczy darmowe konto: zaloguj się nim albo użyj kluczy API. Bez nich wykresy akcji korzystają z Yahoo Finance."
-
 #: src/ui/settings/api_keys.rs
 msgid "Use API keys"
 msgstr "Użyj kluczy API"
@@ -27582,15 +27543,50 @@ msgstr[0] "za {count} dzień"
 msgstr[1] "za {count} dni"
 msgstr[2] "za {count} dni"
 
-#: src/ui/fundamentals/message.rs
-msgid ""
-"Sign in with {provider} or add your keys in Settings to load corporate events."
-msgstr "Zaloguj się w {provider} lub dodaj swoje klucze w Ustawieniach, aby wczytać zdarzenia korporacyjne."
-
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "Stock data, dividends and splits use this sign-in."
 msgstr "Dane giełdowe, dywidendy i splity korzystają z tego logowania."
 
+#: src/service/provider_message.rs
+msgid "Alpaca refused your login. Check it in Settings"
+msgstr "Alpaca odrzucił Twoje logowanie. Sprawdź je w Ustawieniach"
+
+#: src/service/provider_message.rs
+msgid "Connect Alpaca in Settings to see stock quotes"
+msgstr "Połącz Alpaca w Ustawieniach, aby zobaczyć notowania akcji"
+
+#: src/service/provider_message.rs
+msgid "Connect Alpaca in Settings to use stock charts."
+msgstr "Połącz Alpaca w Ustawieniach, aby korzystać z wykresów akcji."
+
 #: src/ui/fundamentals/message.rs
-msgid "{provider} did not accept the saved sign-in or keys."
-msgstr "{provider} nie zaakceptował zapisanego logowania ani kluczy."
+msgid "Connect {provider} in Settings to load corporate events."
+msgstr "Połącz {provider} w Ustawieniach, aby wczytać zdarzenia korporacyjne."
+
+#: src/ui/portfolio/history_notice.rs
+msgid "Connect {venue} in Settings to price {assets}."
+msgstr "Połącz {venue} w Ustawieniach, aby wycenić {assets}."
+
+#: src/ui/tradingview/words.rs
+msgid "Not on Yahoo Finance; try Alpaca"
+msgstr "Brak w Yahoo Finance; spróbuj Alpaca"
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid ""
+"Stocks already work through Yahoo Finance. A free Alpaca account adds years of"
+" intraday history and an official data feed."
+msgstr "Akcje już działają przez Yahoo Finance. Darmowe konto Alpaca dodaje lata historii śróddziennej i oficjalny strumień danych."
+
+#: src/ui/chart/session_menu.rs
+msgid "Switches this chart to Alpaca, which needs a free account."
+msgstr "Przełącza ten wykres na Alpaca, które wymaga darmowego konta."
+
+#: src/ui/setup/words.rs
+msgid ""
+"US stock data comes from Alpaca. A free account is enough: connect it here. "
+"Without one, stock charts use Yahoo Finance."
+msgstr "Dane o amerykańskich akcjach pochodzą z Alpaca. Wystarczy darmowe konto: połącz je tutaj. Bez niego wykresy akcji korzystają z Yahoo Finance."
+
+#: src/ui/fundamentals/message.rs
+msgid "{provider} did not accept the saved login."
+msgstr "{provider} nie zaakceptował zapisanego logowania."

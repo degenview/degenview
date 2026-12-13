@@ -1275,10 +1275,6 @@ msgstr "向你自己的数据添加数值"
 msgid "Add vertex here"
 msgstr "在此添加顶点"
 
-#: src/service/provider_message.rs
-msgid "Add your Alpaca API key in Settings to see stock quotes"
-msgstr "在设置中添加 Alpaca API 密钥后即可查看股票报价"
-
 #: src/service/snapshot/providers/imgbb.rs
 msgid "Add your ImgBB API key in Settings ▸ Snapshots to share."
 msgstr "在设置 ▸ 快照中添加 ImgBB API 密钥后即可分享。"
@@ -1290,10 +1286,6 @@ msgstr "在设置中添加 Oanda 凭据，即可查看 Oanda 报价"
 #: src/ui/chart/symbol_picker/notice.rs
 msgid "Add your Oanda credentials to search forex, metals and index CFDs."
 msgstr "添加 Oanda 凭据，即可搜索外汇、金属和指数差价合约。"
-
-#: src/ui/chart/symbol_picker/notice.rs
-msgid "Stocks already work through Yahoo Finance. Free Alpaca API keys add years of intraday history and an official data feed."
-msgstr "股票已可通过 Yahoo Finance 使用。免费的 Alpaca API 密钥可提供数年的日内历史数据和官方数据源。"
 
 #: src/pine_studio/ai/host.rs
 msgid "Add your {provider} API key to start"
@@ -1664,10 +1656,6 @@ msgstr "允许"
 #: src/pine_studio/preview/chart.rs
 msgid "Alpaca isn't set up"
 msgstr "尚未设置 Alpaca"
-
-#: src/service/provider_message.rs
-msgid "Alpaca refused your API key. Check it in Settings"
-msgstr "Alpaca 拒绝了你的 API 密钥。到设置中检查一下"
 
 #: src/model/alert/pine.rs
 msgid "Already armed"
@@ -14642,10 +14630,6 @@ msgid "Set up this provider's API key in Settings first."
 msgstr "先在设置中配置此服务商的 API 密钥。"
 
 #: src/service/provider_message.rs
-msgid "Set up your Alpaca API key before using stock charts."
-msgstr "使用股票图表前，先设置你的 Alpaca API 密钥。"
-
-#: src/service/provider_message.rs
 msgid "Set up your Oanda account in Settings before using Oanda charts."
 msgstr "使用 Oanda 图表前，先在设置中配置 Oanda 账户。"
 
@@ -15743,10 +15727,6 @@ msgstr "切换模拟账户"
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Switch tab"
 msgstr "切换分类"
-
-#: src/ui/chart/session_menu.rs
-msgid "Switches this chart to Alpaca, which needs a free API key."
-msgstr "将此图表切换到 Alpaca，需要免费的 API 密钥。"
 
 #: src/pine_studio/ai/panel.rs
 msgid "Switches to Edit mode and asks for these changes."
@@ -22491,9 +22471,6 @@ msgstr "其中没有任何图表匹配到市场，因此不导入"
 msgid "Not found on any exchange"
 msgstr "所有交易所均未找到"
 
-msgid "Not on Yahoo Finance; try an Alpaca key"
-msgstr "Yahoo Finance 上没有；试试 Alpaca 密钥"
-
 msgid "Nothing Was Added"
 msgstr "未添加任何内容"
 
@@ -22773,9 +22750,6 @@ msgstr "请点击上方的价格图表"
 
 msgid "Incomplete"
 msgstr "不完整"
-
-msgid "Add your {venue} key in Settings to price {assets}."
-msgstr "在设置中添加你的 {venue} 密钥，以获取 {assets} 的价格。"
 
 msgid "History Unavailable"
 msgstr "历史不可用"
@@ -24615,12 +24589,6 @@ msgstr "DegenView 永远看不到你的 Alpaca 密码。"
 msgid "Sign in on Alpaca's website instead of copying API keys."
 msgstr "在 Alpaca 网站登录，无需复制 API 密钥。"
 
-#: src/ui/setup/words.rs
-msgid ""
-"US stock data comes from Alpaca. A free account is enough: sign in with it, or"
-" use API keys. Without one, stock charts use Yahoo Finance."
-msgstr "美股数据来自 Alpaca。免费账户即可：用它登录，或使用 API 密钥。没有的话，股票图表会使用 Yahoo Finance。"
-
 #: src/ui/settings/api_keys.rs
 msgid "Use API keys"
 msgstr "使用 API 密钥"
@@ -24695,15 +24663,50 @@ msgid "in {count} day"
 msgid_plural "in {count} days"
 msgstr[0] "{count} 天后"
 
-#: src/ui/fundamentals/message.rs
-msgid ""
-"Sign in with {provider} or add your keys in Settings to load corporate events."
-msgstr "登录 {provider} 或在“设置”中添加密钥，以加载公司事件。"
-
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "Stock data, dividends and splits use this sign-in."
 msgstr "股票数据、股息和拆股使用此登录。"
 
+#: src/service/provider_message.rs
+msgid "Alpaca refused your login. Check it in Settings"
+msgstr "Alpaca 拒绝了你的登录。请在“设置”中检查"
+
+#: src/service/provider_message.rs
+msgid "Connect Alpaca in Settings to see stock quotes"
+msgstr "在“设置”中连接 Alpaca，即可查看股票报价"
+
+#: src/service/provider_message.rs
+msgid "Connect Alpaca in Settings to use stock charts."
+msgstr "在“设置”中连接 Alpaca，即可使用股票图表。"
+
 #: src/ui/fundamentals/message.rs
-msgid "{provider} did not accept the saved sign-in or keys."
-msgstr "{provider} 未接受已保存的登录或密钥。"
+msgid "Connect {provider} in Settings to load corporate events."
+msgstr "在“设置”中连接 {provider}，即可加载公司事件。"
+
+#: src/ui/portfolio/history_notice.rs
+msgid "Connect {venue} in Settings to price {assets}."
+msgstr "在“设置”中连接 {venue}，即可为 {assets} 定价。"
+
+#: src/ui/tradingview/words.rs
+msgid "Not on Yahoo Finance; try Alpaca"
+msgstr "Yahoo Finance 上没有；试试 Alpaca"
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid ""
+"Stocks already work through Yahoo Finance. A free Alpaca account adds years of"
+" intraday history and an official data feed."
+msgstr "股票已可通过 Yahoo Finance 使用。免费的 Alpaca 账户可增加多年的日内历史数据和官方数据源。"
+
+#: src/ui/chart/session_menu.rs
+msgid "Switches this chart to Alpaca, which needs a free account."
+msgstr "将此图表切换到 Alpaca，需要免费账户。"
+
+#: src/ui/setup/words.rs
+msgid ""
+"US stock data comes from Alpaca. A free account is enough: connect it here. "
+"Without one, stock charts use Yahoo Finance."
+msgstr "美股数据来自 Alpaca。免费账户即可：在此连接。没有的话，股票图表会使用 Yahoo Finance。"
+
+#: src/ui/fundamentals/message.rs
+msgid "{provider} did not accept the saved login."
+msgstr "{provider} 未接受已保存的登录。"

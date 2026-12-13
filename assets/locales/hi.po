@@ -1078,10 +1078,6 @@ msgstr "अपने डेटा में मान जोड़ें"
 msgid "Add vertex here"
 msgstr "यहाँ वर्टेक्स जोड़ें"
 
-#: src/service/provider_message.rs
-msgid "Add your Alpaca API key in Settings to see stock quotes"
-msgstr "स्टॉक के भाव देखने के लिए सेटिंग में अपनी Alpaca API कुंजी जोड़ें"
-
 #: src/service/snapshot/providers/imgbb.rs
 msgid "Add your ImgBB API key in Settings ▸ Snapshots to share."
 msgstr "शेयर करने के लिए सेटिंग ▸ स्नैपशॉट में अपनी ImgBB API कुंजी जोड़ें।"
@@ -1109,10 +1105,6 @@ msgstr "फ़ॉरेक्स, मेटल और इंडेक्स CFD 
 #: src/pine_studio/ai/host.rs
 msgid "Add your {provider} API key to start"
 msgstr "शुरू करने के लिए अपनी {provider} API कुंजी जोड़ें"
-
-#: src/ui/portfolio/history_notice.rs
-msgid "Add your {venue} key in Settings to price {assets}."
-msgstr "{assets} की कीमत पाने के लिए सेटिंग में अपनी {venue} कुंजी जोड़ें।"
 
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Add {count} choice"
@@ -1506,10 +1498,6 @@ msgstr "Alpaca में इस सिक्योरिटी का कोई 
 #: src/ui/settings/api_keys.rs
 msgid "Alpaca only shows the secret once."
 msgstr "Alpaca सीक्रेट सिर्फ़ एक बार दिखाता है।"
-
-#: src/service/provider_message.rs
-msgid "Alpaca refused your API key. Check it in Settings"
-msgstr "Alpaca ने आपकी API कुंजी अस्वीकार कर दी। उसे सेटिंग में जाँचें"
 
 #: src/model/alert/pine.rs
 msgid "Already armed"
@@ -11479,10 +11467,6 @@ msgstr "अर्थपूर्ण नहीं"
 msgid "Not now"
 msgstr "अभी नहीं"
 
-#: src/ui/tradingview/words.rs
-msgid "Not on Yahoo Finance; try an Alpaca key"
-msgstr "Yahoo Finance पर नहीं है; Alpaca कुंजी आज़माएँ"
-
 #: src/ui/chart/session_stats_view/result.rs
 msgid "Not on this timeframe"
 msgstr "इस टाइमफ़्रेम पर नहीं"
@@ -15773,10 +15757,6 @@ msgid "Set up this provider's API key in Settings first."
 msgstr "पहले सेटिंग में इस प्रदाता की API कुंजी सेट अप करें।"
 
 #: src/service/provider_message.rs
-msgid "Set up your Alpaca API key before using stock charts."
-msgstr "स्टॉक चार्ट इस्तेमाल करने से पहले अपनी Alpaca API कुंजी सेट अप करें।"
-
-#: src/service/provider_message.rs
 msgid "Set up your Oanda account in Settings before using Oanda charts."
 msgstr "Oanda चार्ट इस्तेमाल करने से पहले सेटिंग में अपना Oanda खाता सेट अप करें।"
 
@@ -16754,10 +16734,6 @@ msgid "Stocks & forex"
 msgstr "स्टॉक और फ़ॉरेक्स"
 
 #: src/ui/chart/symbol_picker/notice.rs
-msgid "Stocks already work through Yahoo Finance. Free Alpaca API keys add years of intraday history and an official data feed."
-msgstr "स्टॉक पहले से Yahoo Finance के ज़रिए काम करते हैं। मुफ़्त Alpaca API कुंजियों से कई साल का इंट्राडे इतिहास और आधिकारिक डेटा फ़ीड मिलता है।"
-
-#: src/ui/chart/symbol_picker/notice.rs
 msgid "Stocks could not be searched"
 msgstr "स्टॉक खोजे नहीं जा सके"
 
@@ -17003,10 +16979,6 @@ msgstr "पेपर खाता बदलें"
 #: src/ui/chart/symbol_picker/footer.rs
 msgid "Switch tab"
 msgstr "टैब बदलें"
-
-#: src/ui/chart/session_menu.rs
-msgid "Switches this chart to Alpaca, which needs a free API key."
-msgstr "यह चार्ट को Alpaca पर ले जाता है, जिसके लिए एक मुफ़्त API कुंजी चाहिए।"
 
 #: src/pine_studio/ai/panel.rs
 msgid "Switches to Edit mode and asks for these changes."
@@ -24924,12 +24896,6 @@ msgstr "DegenView आपका Alpaca पासवर्ड कभी नही�
 msgid "Sign in on Alpaca's website instead of copying API keys."
 msgstr "API कुंजियाँ कॉपी करने के बजाय Alpaca की वेबसाइट पर साइन इन करें।"
 
-#: src/ui/setup/words.rs
-msgid ""
-"US stock data comes from Alpaca. A free account is enough: sign in with it, or"
-" use API keys. Without one, stock charts use Yahoo Finance."
-msgstr "अमेरिकी स्टॉक डेटा Alpaca से आता है। एक मुफ़्त खाता काफ़ी है: उससे साइन इन करें या API कुंजियाँ इस्तेमाल करें। इनके बिना स्टॉक चार्ट Yahoo Finance का उपयोग करते हैं।"
-
 #: src/ui/settings/api_keys.rs
 msgid "Use API keys"
 msgstr "API कुंजियाँ इस्तेमाल करें"
@@ -25006,15 +24972,50 @@ msgid_plural "in {count} days"
 msgstr[0] "{count} दिन में"
 msgstr[1] "{count} दिनों में"
 
-#: src/ui/fundamentals/message.rs
-msgid ""
-"Sign in with {provider} or add your keys in Settings to load corporate events."
-msgstr "कॉर्पोरेट इवेंट लोड करने के लिए {provider} में साइन इन करें या सेटिंग्स में अपनी कुंजियाँ जोड़ें।"
-
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "Stock data, dividends and splits use this sign-in."
 msgstr "स्टॉक डेटा, लाभांश और स्प्लिट इसी साइन इन का उपयोग करते हैं।"
 
+#: src/service/provider_message.rs
+msgid "Alpaca refused your login. Check it in Settings"
+msgstr "Alpaca ने आपका लॉगिन अस्वीकार कर दिया। इसे सेटिंग्स में जाँचें"
+
+#: src/service/provider_message.rs
+msgid "Connect Alpaca in Settings to see stock quotes"
+msgstr "स्टॉक कोट देखने के लिए सेटिंग्स में Alpaca कनेक्ट करें"
+
+#: src/service/provider_message.rs
+msgid "Connect Alpaca in Settings to use stock charts."
+msgstr "स्टॉक चार्ट इस्तेमाल करने के लिए सेटिंग्स में Alpaca कनेक्ट करें।"
+
 #: src/ui/fundamentals/message.rs
-msgid "{provider} did not accept the saved sign-in or keys."
-msgstr "{provider} ने सहेजा गया साइन इन या कुंजियाँ स्वीकार नहीं कीं।"
+msgid "Connect {provider} in Settings to load corporate events."
+msgstr "कॉर्पोरेट इवेंट लोड करने के लिए सेटिंग्स में {provider} कनेक्ट करें।"
+
+#: src/ui/portfolio/history_notice.rs
+msgid "Connect {venue} in Settings to price {assets}."
+msgstr "{assets} का मूल्य निकालने के लिए सेटिंग्स में {venue} कनेक्ट करें।"
+
+#: src/ui/tradingview/words.rs
+msgid "Not on Yahoo Finance; try Alpaca"
+msgstr "Yahoo Finance पर नहीं है; Alpaca आज़माएँ"
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid ""
+"Stocks already work through Yahoo Finance. A free Alpaca account adds years of"
+" intraday history and an official data feed."
+msgstr "स्टॉक पहले से Yahoo Finance से चलते हैं। एक मुफ़्त Alpaca खाता वर्षों का इंट्राडे इतिहास और आधिकारिक डेटा फ़ीड जोड़ता है।"
+
+#: src/ui/chart/session_menu.rs
+msgid "Switches this chart to Alpaca, which needs a free account."
+msgstr "इस चार्ट को Alpaca पर ले जाता है, जिसके लिए एक मुफ़्त खाता चाहिए।"
+
+#: src/ui/setup/words.rs
+msgid ""
+"US stock data comes from Alpaca. A free account is enough: connect it here. "
+"Without one, stock charts use Yahoo Finance."
+msgstr "अमेरिकी स्टॉक डेटा Alpaca से आता है। एक मुफ़्त खाता काफ़ी है: उसे यहीं कनेक्ट करें। इसके बिना स्टॉक चार्ट Yahoo Finance का उपयोग करते हैं।"
+
+#: src/ui/fundamentals/message.rs
+msgid "{provider} did not accept the saved login."
+msgstr "{provider} ने सहेजा गया लॉगिन स्वीकार नहीं किया।"
