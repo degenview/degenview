@@ -81,6 +81,7 @@ impl AlertMarket {
                 .entry(key.clone())
                 .or_insert_with(|| Series::new(&key, self.backend.pages_back(&key)));
         }
+        let now_ms = crate::clock::now_ms();
         for (key, series) in &mut self.series {
             if let Some(snapshot) = series.chart.chart(now) {
                 series.use_chart(key, snapshot);
@@ -89,21 +90,23 @@ impl AlertMarket {
                 series.receive(key, now);
             }
         }
-        self.sync_streams(now, notify.clone());
-        self.schedule(now, crate::clock::now_ms(), notify);
+        self.sync_streams(now, now_ms, notify.clone());
+        self.schedule(now, now_ms, notify);
     }
 
+    /// What the alerts of `key` may read. A history still too short for a script's warm-up is held
+    /// back, error or not: scripts would start on fewer bars than they will have.
     pub(crate) fn snapshot(&self, key: &MarketKey) -> Option<MarketSnapshot> {
         self.series.get(key).map(|series| {
             let mut snapshot = series.snapshot.clone();
-            if !series.warmed && snapshot.error.is_none() {
+            if !series.warmed {
                 snapshot.bars = Arc::default();
             }
             snapshot
         })
     }
 
-    fn sync_streams(&mut self, now: Instant, notify: Option<Notify>) {
+    fn sync_streams(&mut self, now: Instant, now_ms: i64, notify: Option<Notify>) {
         let mut wanted = HashMap::<_, Vec<_>>::new();
         let mut loading = HashSet::new();
         for (key, series) in &self.series {
@@ -175,7 +178,7 @@ impl AlertMarket {
                         && key.stream() == Some((listing, base))
                         && listing.source.same_id(key.market.as_str(), &symbol)
                     {
-                        series.apply_live(key, base, &candle, feed.partial, now);
+                        series.apply_live(key, base, &candle, feed.partial, now, now_ms);
                     }
                 }
             }
@@ -217,6 +220,7 @@ impl AlertMarket {
                     version,
                     request,
                     now,
+                    now_ms,
                     notify: notify.clone(),
                 },
                 self.backend.clone(),
@@ -237,10 +241,11 @@ struct Series {
     snapshot: MarketSnapshot,
     pending: Option<Pending>,
     last_fetch: Option<Instant>,
+    /// Wall-clock time (ms) the latest fetch out was begun: its answer is current as of then.
+    fetch_began_ms: i64,
     retry_at: Option<Instant>,
     version: Version,
     live: Option<LiveMark>,
-    needs_repair: bool,
     fold: LiveFold,
     older: history::OlderHistory,
     can_page: bool,
@@ -265,6 +270,7 @@ struct Work<'a> {
     version: Version,
     request: Request,
     now: Instant,
+    now_ms: i64,
     notify: Option<Notify>,
 }
 
@@ -276,10 +282,10 @@ impl Series {
             snapshot: MarketSnapshot::default(),
             pending: None,
             last_fetch: None,
+            fetch_began_ms: 0,
             retry_at: None,
             version: Version::default(),
             live: None,
-            needs_repair: false,
             fold: LiveFold::default(),
             older: history::OlderHistory::default(),
             can_page,
@@ -295,7 +301,6 @@ impl Series {
             self.last_fetch = None;
             self.retry_at = None;
             self.live = None;
-            self.needs_repair = false;
             self.fold.reset();
         }
         let changed = self
@@ -325,6 +330,7 @@ impl Series {
         }
         self.warmed |= chart.warmed && !self.snapshot.bars.is_empty();
         self.snapshot.error = snapshot.error;
+        self.snapshot.freshness = snapshot.freshness;
     }
 
     fn replace(&mut self, key: &MarketKey, candles: Vec<Kline>, restated: bool) {
@@ -398,6 +404,7 @@ impl Series {
             version,
             request,
             now,
+            now_ms,
             notify,
         } = work;
         let count = history::refresh_count(
@@ -430,6 +437,7 @@ impl Series {
             Request::Latest => {
                 self.version = version;
                 self.last_fetch = Some(now);
+                self.fetch_began_ms = now_ms;
             }
             Request::Before(_) => self.older.started(),
         }
@@ -487,7 +495,13 @@ impl Series {
                 self.replace(key, merged, restated);
                 self.snapshot.restated = self.version.restated;
                 self.snapshot.error = None;
-                self.needs_repair = false;
+                // The answer accounts for whatever a broken stream missed, as of when it was asked.
+                self.snapshot.freshness.gap = false;
+                self.snapshot.freshness.as_of_ms = self
+                    .snapshot
+                    .freshness
+                    .as_of_ms
+                    .max(Some(self.fetch_began_ms));
                 self.retry_at = None;
                 self.update_warmup();
             }
@@ -544,7 +558,7 @@ impl Series {
 
     fn note_gap(&mut self, key: &MarketKey) {
         self.live = None;
-        self.needs_repair = true;
+        self.snapshot.freshness.gap = true;
         if self.snapshot.error.is_none() {
             self.snapshot.error = Some(ProviderError::interrupted(key.market.source()));
         }
@@ -557,21 +571,26 @@ impl Series {
         candle: &Kline,
         partial: bool,
         now: Instant,
+        now_ms: i64,
     ) {
         let grid = key.market.grid();
         let bars = Arc::make_mut(&mut self.snapshot.bars);
-        if partial {
-            if live::extend_live(grid, key.timeframe, bars, candle).is_some() && !self.needs_repair
-            {
-                self.snapshot.error = None;
-            }
+        let applied = if partial {
+            live::extend_live(grid, key.timeframe, bars, candle).is_some()
         } else if let Some(open_time) =
             self.fold
                 .apply(grid, key.timeframe, base, bars, candle.clone())
         {
             self.live = Some(LiveMark::new(open_time, now));
             history::bound(bars, history::SCRIPT_DEPTH);
-            if !self.needs_repair {
+            true
+        } else {
+            false
+        };
+        if applied {
+            let freshness = &mut self.snapshot.freshness;
+            freshness.as_of_ms = freshness.as_of_ms.max(Some(now_ms));
+            if !freshness.gap {
                 self.snapshot.error = None;
             }
         }

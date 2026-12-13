@@ -18,7 +18,8 @@ twice. Trigger history survives edits and deletion.
 The desktop app monitors alerts independently of its open charts. The bundled macOS login item
 takes over while the app is closed if background monitoring is enabled. Other platforms require
 the app to be running. This is local monitoring. A sleeping or offline machine can miss triggers.
-Loading old candles and repairing a data gap do not deliver historical notifications.
+Loading old candles and repairing a data gap do not deliver historical notifications. After a
+short stall the closes of bars that ended in the last five minutes are still delivered.
 
 ## Ownership and execution
 
@@ -32,8 +33,21 @@ Loading old candles and repairing a data gap do not deliver historical notificat
   The VM keeps its own per-call ledger for dynamic calls. Strategies expose dynamic calls only.
 - `host/pine/subscription` groups equivalent execution configurations. Each group advances
   one controller. The router filters its realtime events per member and renders overridden
-  message templates using the bar context. Initial history, corrections and recovery warm up
-  silently. Changes limited to names or destinations preserve the controller.
+  message templates using the bar context. Initial history, restatements, replaced history and
+  a hand-off or restart warm up silently; a warm-up's forming-bar tick claims no once-per-bar slot.
+  Changes limited to names or destinations preserve the controller.
+- `ExecutionController` continues a run whenever the new snapshot continues the bars it saw:
+  bars cut from the front of the window, several new bars at once, or bars that resume after a
+  failed request or a repaired stream gap. Each new bar that closed is run as a realtime close,
+  and its close signals are delivered once, if the run was following the feed when it closed
+  (updates no more than five minutes apart since before the close) and it closed at most five
+  minutes ago beyond its feed's settling time; otherwise it is caught up as history. A cut window
+  is then re-based by a silent warm-up.
+- A bar closes by the clock only when the data covers its close: the series' `Freshness` says
+  when its bars were last current (fetch begun, live candle arrived), and the settle delay is
+  counted from then, not from the wall clock. A failed request leaves bars that are only older
+  and keeps them running; a stream gap (`Freshness::gap`) stops evaluation until a fetch repairs
+  it.
 - `host/pine/alert_market` holds one series per canonical venue symbol, session and timeframe.
   Matching chart publishers supply unconstructed candles. Without a current publisher, the
   alert worker loads and pages history, groups supported feeds by listing and base interval,

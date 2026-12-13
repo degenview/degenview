@@ -42,6 +42,20 @@ pub(crate) struct Snapshot {
     pub bars: Arc<Vec<Kline>>,
     pub restated: u64,
     pub error: Option<ProviderError>,
+    pub freshness: Freshness,
+}
+
+/// How far the bars are known to follow the source. An error says an answer failed; this says
+/// what the bars held are still worth: up to when they are current, and whether any may be missing.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) struct Freshness {
+    /// The wall-clock time (ms) the bars are known to be current as of: when the last answer that
+    /// reached them was asked for, or the last live candle arrived. `None`: not known, the clock
+    /// is trusted.
+    pub as_of_ms: Option<i64>,
+    /// A live stream broke since the last full answer: candles may be missing or incomplete until
+    /// a fetch repairs them.
+    pub gap: bool,
 }
 
 struct Fetched {
@@ -126,6 +140,7 @@ impl ChartPublisher {
         bars: &[Kline],
         restated: u64,
         error: Option<&ProviderError>,
+        freshness: Freshness,
         warmed: bool,
     ) {
         let mut publication = lock(&self.publication);
@@ -139,6 +154,7 @@ impl ChartPublisher {
         }
         snapshot.restated = restated;
         snapshot.error = error.cloned();
+        snapshot.freshness = freshness;
     }
 }
 

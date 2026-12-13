@@ -72,6 +72,7 @@ fn market() -> MarketSnapshot {
         ),
         restated: 0,
         error: None,
+        freshness: Default::default(),
     }
 }
 
@@ -82,6 +83,16 @@ fn update(
 ) -> Vec<(PineAlertSubscription, AlertEvent)> {
     host.prepare(time);
     host.evaluate(|_| Some(data), time)
+}
+
+/// Passes every minute from `from` up to `until`, as the worker keeps polling, with nothing new:
+/// a run that is not updated for a while has not followed the feed.
+fn follow(host: &mut PineSubscriptionHost, data: &MarketSnapshot, from: i64, until: i64) {
+    let mut time = from;
+    while time < until {
+        assert!(update(host, data, time).is_empty(), "at {time}");
+        time += 60_000;
+    }
 }
 
 fn tick(data: &mut MarketSnapshot) {
@@ -107,6 +118,7 @@ fn group_fans_out_selected_calls_and_conditions_without_replaying_history() {
             .collect::<Vec<_>>(),
         [(2, "second"), (3, "any")]
     );
+    follow(&mut host, &data, NOW + 2, 5 * HOUR);
     let fired = update(&mut host, &data, 5 * HOUR + 30_000);
     let (_, close) = fired
         .iter()
@@ -186,7 +198,7 @@ fn expiration_stops_dispatch_and_owner_handoff_warms_up_again() {
 }
 
 #[test]
-fn restatement_and_reconnection_rebuild_silently() {
+fn restatement_rebuilds_silently_and_a_broken_stream_waits_for_its_repair() {
     let (_, mut host) = setup(&[row(1, CALL)]);
     let mut data = market();
     assert!(update(&mut host, &data, NOW).is_empty());
@@ -197,13 +209,73 @@ fn restatement_and_reconnection_rebuild_silently() {
     assert_eq!(update(&mut host, &data, NOW + 2).len(), 1);
     let error = ProviderError::new(DataSource::Binance, ErrorKind::Interrupted);
     data.error = Some(error.clone());
+    data.freshness.gap = true;
     tick(&mut data);
     assert!(update(&mut host, &data, NOW + 3).is_empty());
     assert_eq!(host.data_status(1), Some(PineAlertDataStatus::Stale(error)));
+    // Repaired: the bars still continue the ones seen, so the forming bar just ticks on.
     data.error = None;
-    assert!(update(&mut host, &data, NOW + 4).is_empty());
+    data.freshness.gap = false;
+    assert_eq!(update(&mut host, &data, NOW + 4).len(), 1);
     tick(&mut data);
     assert_eq!(update(&mut host, &data, NOW + 5).len(), 1);
+}
+
+/// One failed request (a 429 on a paced source) leaves the bars as they were, only older, while a
+/// stream may keep them moving: the script keeps running on them, and nothing is replayed.
+#[test]
+fn a_failed_request_keeps_running_continuous_bars_and_loses_no_close() {
+    let close = "//@version=6\nindicator(\"S\")\nalert(\"tick\", alert.freq_all)\n\
+        alert(\"close\", alert.freq_once_per_bar_close)";
+    let (_, mut host) = setup(&[row(1, close)]);
+    let mut data = market();
+    assert!(update(&mut host, &data, NOW).is_empty());
+    let error = ProviderError::new(DataSource::Binance, ErrorKind::RateLimited);
+    data.error = Some(error.clone());
+    tick(&mut data);
+    let fired = update(&mut host, &data, NOW + 1);
+    assert_eq!(fired.len(), 1);
+    assert_eq!(host.data_status(1), Some(PineAlertDataStatus::Stale(error)));
+    // The bar closes while the request is still failing.
+    follow(&mut host, &data, NOW + 2, 5 * HOUR);
+    let fired = update(&mut host, &data, 5 * HOUR + 31_000);
+    let messages: Vec<_> = fired
+        .iter()
+        .map(|(_, event)| event.message.as_str())
+        .collect();
+    assert_eq!(messages, ["tick", "close"]);
+    data.error = None;
+    assert!(update(&mut host, &data, 5 * HOUR + 32_000).is_empty());
+}
+
+/// A slow poll: the data stops moving shortly before the forming bar closes, and the next answer
+/// brings two bars more. The bar that closed within the catch-up reach is delivered, once; the
+/// one whose close is reported an hour late is caught up silently, and nothing is replayed.
+#[test]
+fn a_late_answer_delivers_the_recent_close_it_skipped_once() {
+    let close = "//@version=6\nindicator(\"S\")\nalert(\"close\", alert.freq_once_per_bar_close)";
+    let (_, mut host) = setup(&[row(1, close)]);
+    let mut data = market();
+    let stalled = 5 * HOUR - 60_000;
+    data.freshness.as_of_ms = Some(stalled);
+    let mut now = stalled;
+    while now < 6 * HOUR + 60_000 {
+        assert!(update(&mut host, &data, now).is_empty(), "at {now}");
+        now += 60_000;
+    }
+    let bars = Arc::make_mut(&mut data.bars);
+    for index in 5..7 {
+        bars.push(Kline {
+            open_time: index * HOUR,
+            close_time: (index + 1) * HOUR,
+            ..bars[4]
+        });
+    }
+    data.freshness.as_of_ms = Some(now);
+    let fired = update(&mut host, &data, now);
+    let times: Vec<_> = fired.iter().map(|(_, event)| event.time).collect();
+    assert_eq!(times, [5 * HOUR]);
+    assert!(update(&mut host, &data, now + 1_000).is_empty());
 }
 
 #[test]

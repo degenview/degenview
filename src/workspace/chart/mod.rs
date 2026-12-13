@@ -113,6 +113,12 @@ pub(super) struct Chart {
     /// Wall-clock time (epoch ms) the candles last arrived from the provider or its live feed.
     /// Paper trading stamps its quotes with this, never with the time they are read.
     pub(super) last_data_ms: Option<i64>,
+    /// Wall-clock time (epoch ms) the candles are known to be current as of: when the last fetch
+    /// that reached them was begun, or the last live candle arrived. Alerts close a bar by the
+    /// clock only once the data covers its close.
+    data_as_of_ms: Option<i64>,
+    /// Wall-clock time (epoch ms) the fetch out was begun.
+    fetch_began_ms: i64,
     /// The timeframe the candles held were fetched for. A timeframe chosen since is not theirs
     /// until its answer arrives, and nothing counts down a bar of a length the candles are not.
     data_timeframe: Option<Timeframe>,
@@ -225,6 +231,8 @@ impl Chart {
             drawings: ChartDrawings::default(),
             last_paper_quote: None,
             last_data_ms: None,
+            data_as_of_ms: None,
+            fetch_began_ms: 0,
             data_timeframe: None,
             series_publisher: None,
             series_gap: false,
@@ -389,6 +397,7 @@ impl Chart {
         self.candles.clear();
         self.series_publisher = None;
         self.series_gap = false;
+        self.data_as_of_ms = None;
         self.error = None;
         self.inbox = None;
         self.loading = false;
@@ -508,6 +517,7 @@ impl Chart {
         self.inbox = Some(receiver);
         self.loading = true;
         self.last_fetch = Instant::now();
+        self.fetch_began_ms = crate::clock::now_ms();
     }
 
     /// Makes the chart's unconstructed bars available to alerts of the same live dataset.
@@ -547,6 +557,10 @@ impl Chart {
                 &bars[start..],
                 self.candles_restated,
                 self.error.as_ref().or(stream_gap.as_ref()),
+                service::chart_series::Freshness {
+                    as_of_ms: self.data_as_of_ms,
+                    gap: self.series_gap,
+                },
                 warmed,
             );
         }
@@ -582,6 +596,12 @@ impl Chart {
         self.chart.set_timeframe(timeframe);
         self.last_data_ms = Some(now_ms);
         self.data_timeframe = Some(timeframe);
+    }
+
+    /// A live candle arrived at `now_ms`: the candles are current as of then.
+    pub(super) fn note_live_arrival(&mut self, timeframe: Timeframe, now_ms: i64) {
+        self.data_as_of_ms = self.data_as_of_ms.max(Some(now_ms));
+        self.note_arrival(timeframe, now_ms);
     }
 
     /// How often the source is asked for candles while it answers.
@@ -851,6 +871,7 @@ impl Chart {
                 self.error = None;
                 // The latest REST snapshot can account for the candles a reconnect missed.
                 self.series_gap = false;
+                self.data_as_of_ms = self.data_as_of_ms.max(Some(self.fetch_began_ms));
                 self.note_arrival(timeframe, crate::clock::now_ms());
             }
             Err(error) => {

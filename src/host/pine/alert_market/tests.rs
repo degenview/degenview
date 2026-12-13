@@ -150,6 +150,7 @@ fn an_open_chart_owns_the_fetch_and_the_last_chart_snapshot_survives_closing() {
         &[candle(0, 3.0), candle(3_600_000, 4.0)],
         0,
         None,
+        Default::default(),
         true,
     );
     market.sync([key.clone()], now, None);
@@ -266,7 +267,7 @@ fn a_chart_socket_stops_before_an_unpainted_charts_alert_connects() {
     let (link, worker) = crate::service::live::LiveLink::test_worker();
     chart.set_feed(Arc::downgrade(&link));
     market.sync([key.clone()], now, None);
-    chart.publish(now, &[candle(0, 3.0)], 0, None, true);
+    chart.publish(now, &[candle(0, 3.0)], 0, None, Default::default(), true);
     market.sync([key.clone()], now, None);
 
     let later = now + Duration::from_secs(3);
@@ -313,16 +314,46 @@ fn a_reconnected_socket_keeps_the_gap_until_rest_repairs_the_candles() {
     market.sync([key.clone()], now, None);
     backend.complete();
     market.sync([key.clone()], now, None);
+    let fetched_as_of = market.snapshot(&key).unwrap().freshness.as_of_ms;
+    assert!(
+        fetched_as_of.is_some(),
+        "an answer is current as of its request"
+    );
     let series = market.series.get_mut(&key).unwrap();
     series.note_gap(&key);
-    series.apply_live(&key, key.timeframe, &candle(0, 9.0), false, now);
-    assert_eq!(
-        market.snapshot(&key).unwrap().error.unwrap().kind,
-        ErrorKind::Interrupted
-    );
+    let pushed_at = fetched_as_of.unwrap() + 1_000;
+    series.apply_live(&key, key.timeframe, &candle(0, 9.0), false, now, pushed_at);
+    let broken = market.snapshot(&key).unwrap();
+    assert_eq!(broken.error.unwrap().kind, ErrorKind::Interrupted);
+    assert!(broken.freshness.gap);
+    assert_eq!(broken.freshness.as_of_ms, Some(pushed_at));
 
     market.sync([key.clone()], now + POLL, None);
     backend.complete();
     market.sync([key.clone()], now + POLL, None);
-    assert!(market.snapshot(&key).unwrap().error.is_none());
+    let repaired = market.snapshot(&key).unwrap();
+    assert!(repaired.error.is_none());
+    assert!(!repaired.freshness.gap);
+}
+
+/// A failed request leaves the bars as they were and says how old they are; it is no gap.
+#[test]
+fn a_failed_refresh_keeps_the_bars_and_their_age() {
+    let key = bitcoin();
+    let backend = Arc::new(Fake::default());
+    let mut market = AlertMarket::with_backend(backend.clone());
+    let now = Instant::now();
+    market.sync([key.clone()], now, None);
+    backend.complete();
+    market.sync([key.clone()], now, None);
+    let before = market.snapshot(&key).unwrap();
+    *lock(&backend.failure) = Some(ErrorKind::RateLimited);
+    market.sync([key.clone()], now + POLL, None);
+    backend.complete();
+    market.sync([key.clone()], now + POLL, None);
+    let after = market.snapshot(&key).unwrap();
+    assert_eq!(after.error.unwrap().kind, ErrorKind::RateLimited);
+    assert!(Arc::ptr_eq(&before.bars, &after.bars));
+    assert_eq!(after.freshness, before.freshness);
+    assert!(!after.freshness.gap);
 }

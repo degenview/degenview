@@ -188,7 +188,7 @@ impl ChartWorkspace {
             let timeframe = chart.timeframe_in(shared);
             let grid = chart.grid();
             if market::live::extend_live(grid, timeframe, &mut chart.candles, seen).is_some() {
-                chart.note_arrival(timeframe, crate::clock::now_ms());
+                chart.note_live_arrival(timeframe, crate::clock::now_ms());
             }
         }
     }
@@ -212,7 +212,7 @@ impl ChartWorkspace {
                 kline.clone(),
             ) {
                 chart.live = Some(LiveMark::new(open_time, now));
-                chart.note_arrival(timeframe, crate::clock::now_ms());
+                chart.note_live_arrival(timeframe, crate::clock::now_ms());
             }
         }
     }

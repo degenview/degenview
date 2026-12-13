@@ -148,7 +148,6 @@ struct Running {
     /// Holds requested series across a replay and detects corrections to those series.
     series: SeriesHold,
     restated: Option<u64>,
-    missed_data: bool,
 }
 
 impl Running {
@@ -181,7 +180,6 @@ impl Running {
             controller,
             series,
             restated: None,
-            missed_data: false,
         }
     }
 
@@ -192,34 +190,38 @@ impl Running {
         }
     }
 
+    /// Runs the script on what the market holds now. Bars stay worth running while a request
+    /// fails: they are only older. Bars that may be missing candles (a broken stream not yet
+    /// repaired) are not run at all; once repaired the controller tells a continuation from
+    /// another history by the bars themselves, and catches up what closed meanwhile.
     fn advance(
         &mut self,
         market: Option<&MarketSnapshot>,
         now_ms: i64,
     ) -> (PineAlertDataStatus, Vec<AlertEvent>) {
         let Some(market) = market else {
-            self.missed_data |= self.restated.is_some();
             return (PineAlertDataStatus::Loading, Vec::new());
         };
-        if let Some(error) = &market.error {
-            self.missed_data = true;
-            let data = if market.bars.is_empty() {
-                PineAlertDataStatus::Unavailable(Some(error.clone()))
-            } else {
-                PineAlertDataStatus::Stale(error.clone())
-            };
+        if market.bars.is_empty() {
+            let data = market
+                .error
+                .clone()
+                .map_or(PineAlertDataStatus::Loading, |error| {
+                    PineAlertDataStatus::Unavailable(Some(error))
+                });
             return (data, Vec::new());
         }
-        if market.bars.is_empty() {
-            self.missed_data |= self.restated.is_some();
-            return (PineAlertDataStatus::Loading, Vec::new());
+        let data = market
+            .error
+            .clone()
+            .map_or(PineAlertDataStatus::Ready, PineAlertDataStatus::Stale);
+        if market.freshness.gap {
+            return (data, Vec::new());
         }
         let Ok(controller) = &mut self.controller else {
-            return (PineAlertDataStatus::Ready, Vec::new());
+            return (data, Vec::new());
         };
-        let replay =
-            self.missed_data || self.restated != Some(market.restated) || self.series.restated();
-        self.missed_data = false;
+        let replay = self.restated != Some(market.restated) || self.series.restated();
         self.restated = Some(market.restated);
         let constructed;
         let bars = if let Some(construction) = self.key.construction {
@@ -233,8 +235,8 @@ impl Running {
         } else {
             &market.bars
         };
-        let alerts = controller.update_alerts(bars, now_ms, replay);
-        (PineAlertDataStatus::Ready, alerts)
+        let alerts = controller.update_alerts(bars, now_ms, market.freshness.as_of_ms, replay);
+        (data, alerts)
     }
 }
 
@@ -427,6 +429,7 @@ impl PineSubscriptionHost {
             bars: std::sync::Arc::new(bars.to_vec()),
             restated: 0,
             error: None,
+            freshness: Default::default(),
         };
         self.prepare(now_ms);
         self.evaluate(|candidate| (candidate == &key).then_some(&snapshot), now_ms)
