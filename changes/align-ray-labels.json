@@ -3,12 +3,13 @@
     "kind": "fixed",
     "rank": 4,
     "text": {
-      "en": "Horizontal ray, trend line and horizontal line labels with \"Align right\" now keep a constant distance from the price scale regardless of text length",
-      "de": "Beschriftungen von Horizontalstrahl, Trendlinie und Horizontale Linie mit \"Rechts ausrichten\" halten jetzt einen konstanten Abstand zur Preisskala, unabhängig von der Textlänge",
-      "es": "Las etiquetas de rayo horizontal, línea de tendencia y línea horizontal con \"Alinear a la derecha\" ahora mantienen una distancia constante de la escala de precios sin importar la longitud del texto",
-      "ru": "Подписи горизонтального луча, трендовой линии и горизонтальной строки с \"Выравнивание по правому краю\" теперь сохраняют постоянное расстояние от шкалы цен независимо от длины текста",
-      "zh": "水平射线、趋势线和水平线的标签若设为「右对齐」，现在会与价格轴保持固定距离，不再随文本长度变化",
-      "hi": "क्षैतिज किरण, प्रवृत्ति रेखा और क्षैतिज रेखा के लेबल \"दाएँ संरेखित करें\" के साथ अब टेक्स्ट की लंबाई की परवाह किए बिना मूल्य पैमाने से एक स्थिर दूरी बनाए रखते हैं"
+      "en": "Right-aligned labels on horizontal rays, horizontal lines and trend lines now end at the same distance from the line's end, whatever the text's length.",
+      "de": "Rechtsbündige Beschriftungen an Horizontalstrahlen, Horizontalen Linien und Trendlinien enden jetzt immer im gleichen Abstand vom Linienende, egal wie lang der Text ist.",
+      "es": "Las etiquetas alineadas a la derecha en rayos horizontales, líneas horizontales y líneas de tendencia ahora terminan a la misma distancia del extremo de la línea, sea cual sea la longitud del texto.",
+      "ru": "Подписи с выравниванием по правому краю у горизонтальных лучей, горизонтальных линий и линий тренда теперь заканчиваются на одном расстоянии от конца линии, независимо от длины текста.",
+      "zh": "水平射线、水平线和趋势线上右对齐的标签，现在无论文字多长，都与线的末端保持相同距离。",
+      "pl": "Etykiety wyrównane do prawej na promieniach poziomych, liniach poziomych i liniach trendu kończą się teraz w tej samej odległości od końca linii, niezależnie od długości tekstu.",
+      "hi": "हॉरिज़ॉन्टल रे, हॉरिज़ॉन्टल लाइन और ट्रेंड लाइन पर दाएँ संरेखित लेबल अब टेक्स्ट की लंबाई चाहे जो हो, लाइन के सिरे से एक ही दूरी पर खत्म होते हैं।"
     }
   }
 ]

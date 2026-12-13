@@ -2,10 +2,11 @@
 //! hand: 100 px per bar (bar `i` is centred on x = 50 + 100 i), and prices 80 to 120 down a
 //! 400 px plot (y = (120 − price) × 10).
 
+use super::draw::TEXT_PAD;
 use super::shape::{Screen, Tag, TextPlace};
 use super::*;
 use crate::model::chart::kind::PriceSource;
-use crate::model::drawings::style::HorizontalAlign;
+use crate::model::drawings::style::{HorizontalAlign, TextOrientation};
 use crate::model::{DrawingStyle, PitchforkVariant};
 use degenview_market_core::Kline;
 use eframe::egui::{Rect, Vec2, pos2};
@@ -228,54 +229,85 @@ fn a_texted_line_puts_its_text_along_the_visible_stretch() {
     assert!(near(from, pos2(150.0, 200.0)) && near(to, pos2(350.0, 100.0)));
 }
 
-/// Right-aligned text on a horizontal ray should have its right edge at a fixed distance from
-/// the plot's right edge, regardless of the text length. This regresses a bug where the layout
-/// job's horizontal alignment caused the galley's rect.min.x to be non-zero, which
-/// `paint_turned` didn't account for.
+/// Where `text` is painted when the layer paints `drawing`, culling and clipping as it does on a
+/// chart: `None` if it paints no such text.
+pub(super) fn painted(drawing: Drawing, proj: &Projection, text: &str) -> Option<Rect> {
+    let ctx = egui::Context::default();
+    let drawings = [drawing];
+    let mut layer = DrawingLayer::default();
+    let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+        let frame = DrawingFrame::new(&drawings, Tool::Cursor, None, 2);
+        layer.paint(&ui.painter().clone(), proj, &frame);
+    });
+    output.textures_delta.clear();
+    output
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(shape) if shape.galley.job.text == text => {
+                let rect = shape.galley.rect.translate(shape.pos.to_vec2());
+                clipped.clip_rect.contains_rect(rect).then_some(rect)
+            }
+            _ => None,
+        })
+}
+
+/// Right-aligned text on a horizontal ray, trend line or horizontal line ends at the same
+/// distance from the plot's right edge whatever its length. egui lays a right-aligned galley out
+/// to the left of its anchor (`rect.min.x = -width`), so painting it at `centre - size / 2` pushed
+/// it left by its own width.
 #[test]
-fn horizontal_ray_right_aligned_text_has_constant_right_edge() {
+fn right_aligned_line_text_ends_at_a_constant_distance_from_the_right_edge() {
     let data = bars(&[100.0; 10]);
     let scale = scale(false);
     let proj = projection(&data, &scale);
-
-    // Test with short text
-    let mut short_style = Tool::HorizontalRay.default_style();
-    short_style.text.align = HorizontalAlign::Right;
-    let mut short = Drawing::build(Tool::HorizontalRay, 1, &[at(3, 100.0)], short_style).unwrap();
-    short.set_text("1");
-    let screen_short = shape::build(&short, &proj).unwrap();
-
-    // Test with long text
-    let mut long_style = Tool::HorizontalRay.default_style();
-    long_style.text.align = HorizontalAlign::Right;
-    let mut long = Drawing::build(Tool::HorizontalRay, 2, &[at(3, 100.0)], long_style).unwrap();
-    long.set_text("11111111111");
-    let screen_long = shape::build(&long, &proj).unwrap();
-
-    // Both should have TextPlace::Line ending at plot.right() (1000.0)
-    let Some(TextPlace::Line {
-        from: from_s,
-        to: to_s,
-    }) = screen_short.text
-    else {
-        panic!("short: text along the line");
+    let edge = |tool: Tool, align: HorizontalAlign, text: &str| {
+        let mut style = tool.default_style();
+        style.text.align = align;
+        let mut drawing = Drawing::build(tool, 1, &[at(3, 100.0)], style).expect("built");
+        drawing.set_text(text);
+        painted(drawing, &proj, text).expect("painted").right()
     };
-    let Some(TextPlace::Line {
-        from: from_l,
-        to: to_l,
-    }) = screen_long.text
-    else {
-        panic!("long: text along the line");
-    };
-    assert!(near(to_s, pos2(1000.0, 200.0)), "short: to = {to_s:?}");
-    assert!(near(to_l, pos2(1000.0, 200.0)), "long: to = {to_l:?}");
+    for tool in [Tool::HorizontalRay, Tool::HorizontalLine] {
+        let short = edge(tool, HorizontalAlign::Right, "1");
+        let long = edge(tool, HorizontalAlign::Right, "11111111111");
+        // Pixel snapping of the centre moves an edge by at most half a pixel.
+        assert!((short - long).abs() <= 1.0, "{tool:?}: {short} vs {long}");
+        assert!(
+            (short - (PLOT.right() - TEXT_PAD)).abs() <= 1.0,
+            "{tool:?}: ends at {short}"
+        );
+    }
+    // Left-aligned text keeps its left edge, so the two cases differ at the right edge only by
+    // the text's length.
+    let short = edge(Tool::HorizontalRay, HorizontalAlign::Left, "1");
+    let long = edge(Tool::HorizontalRay, HorizontalAlign::Left, "11111111111");
+    assert!(long - short > 20.0, "left-aligned: {short} vs {long}");
+}
 
-    // The text boxes should have their right edges at the same position (plot.right() - TEXT_PAD)
-    // Since we can't easily access the painted position without a painter, we verify the text
-    // place is correct. The actual rendering fix is in paint_turned using galley.rect.center().
-    // This test ensures the TextPlace::Line is set up correctly for both.
-    assert!(near(from_s, pos2(350.0, 200.0)), "short: from = {from_s:?}");
-    assert!(near(from_l, pos2(350.0, 200.0)), "long: from = {from_l:?}");
+/// A trend line carries its text to the line's own right end, not the plot's.
+#[test]
+fn right_aligned_text_on_a_trend_line_ends_at_its_right_end() {
+    let data = bars(&[100.0; 10]);
+    let scale = scale(false);
+    let proj = projection(&data, &scale);
+    let edge = |text: &str| {
+        let mut style = Tool::TrendLine.default_style();
+        style.text.align = HorizontalAlign::Right;
+        style.text.orientation = TextOrientation::Horizontal;
+        let anchors = [at(1, 100.0), at(8, 100.0)];
+        let mut drawing = Drawing::build(Tool::TrendLine, 1, &anchors, style).expect("built");
+        drawing.set_text(text);
+        painted(drawing, &proj, text).expect("painted").right()
+    };
+    // Bar 8 is centred on x = 850.
+    for text in ["1", "11111111111"] {
+        let right = edge(text);
+        assert!(
+            (right - (850.0 - TEXT_PAD)).abs() <= 1.0,
+            "{text}: ends at {right}"
+        );
+    }
 }
 
 // MARK: Channels
