@@ -4,6 +4,21 @@ What changed for people who use DegenView, release by release, newest first. `to
 each section from the fragments in `changes/` when it cuts the release, and the app shows the
 sections between your version and the one on offer before it updates.
 
+## 0.6.0-rc.52 (2026-12-14)
+
+### New
+
+- Trade live on Binance spot from a chart. Connect an API key in Settings ▸ Brokers; orders, balances and fills update as Binance reports them.
+- Sign in with your Alpaca account instead of pasting API keys. Keys you already saved stay as they are, and come back if you sign out.
+- Option chains list calls and puts side by side, as on TradingView, with Delta, theoretical price, breakeven and the time left to expiry.
+- DegenView is now available in Polish.
+- A script's settings can apply as you change them (Auto apply), be dragged away from the chart by their title, and be pinned beside the charts, where they follow the script you open.
+- The timeframe picker has a Customize panel: add any timeframe, remove the ones you never use and star favorites for the toolbar, including a typed one in a single click.
+
+### Fixed
+
+- Right-aligned labels on horizontal rays, horizontal lines and trend lines now end at the same distance from the line's end, whatever the text's length.
+
 ## 0.6.0-rc.51 (2026-12-11)
 
 ### New
