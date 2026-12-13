@@ -288,6 +288,10 @@ msgstr ""
 msgid "5th percentile"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "64 letters and digits"
+msgstr ""
+
 #: src/model/portfolio/statistics.rs
 msgid "7 days"
 msgstr ""
@@ -723,6 +727,10 @@ msgstr ""
 
 #: src/ui/settings/api_keys.rs
 msgid "API credentials"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "API key"
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
@@ -4852,6 +4860,10 @@ msgstr ""
 msgid "Copy style"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key and the secret key (shown once) into the fields below."
+msgstr ""
+
 #: src/ui/settings/api_keys.rs
 msgid "Copy the API key from the developer dashboard."
 msgstr ""
@@ -5332,6 +5344,12 @@ msgstr ""
 
 #: src/ui/watchlist/sidebar/mod.rs
 msgid "Create a watchlist from the menu above."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Create an API key and choose System generated (HMAC). Other key types are not "
+"supported."
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
@@ -6350,6 +6368,12 @@ msgstr ""
 
 #: src/ui/fundamentals/labels.rs
 msgid "Dividends per share"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Do not tick Enable Withdrawals or any transfer permission. DegenView never "
+"moves funds and does not need them."
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -15062,6 +15086,12 @@ msgstr ""
 msgid "Reading from line {start}"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Reading lets DegenView read balances and orders. Spot & Margin Trading lets it"
+" place and cancel spot orders. Withdrawals and transfers are never needed."
+msgstr ""
+
 #: src/pine_studio/ai/tools.rs
 msgid "Reading lines {start}–{end}"
 msgstr ""
@@ -16878,6 +16908,10 @@ msgstr ""
 msgid "Secret can't be in the host"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "Secret key"
+msgstr ""
+
 #: src/platform.rs
 msgid "Secret not found in Windows Credential Manager"
 msgstr ""
@@ -17603,6 +17637,10 @@ msgstr ""
 msgid "Shown once the bars say whether the price reached the target in time."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "Shown once, when the key is created"
+msgstr ""
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Shown when the market has any."
 msgstr ""
@@ -17655,6 +17693,10 @@ msgstr ""
 
 #: src/service/snapshot/providers/imgbb.rs
 msgid "Sign in to ImgBB, or create a free account."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to binance.com and open Account > API Management."
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -20776,6 +20818,12 @@ msgid "Three quarters by"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
+msgid ""
+"Tick Enable Reading, and Enable Spot & Margin Trading only if you want to "
+"place orders from DegenView."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
 msgid "Tick View, and Trade only if you want to place orders from DegenView."
 msgstr ""
 
@@ -21486,6 +21534,12 @@ msgstr ""
 
 #: src/pine_studio/debug/panel/mod.rs
 msgid "Unconfirmed"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Under IP access restrictions, restrict the key to this computer's public IP "
+"address. Binance then refuses the key anywhere else."
 msgstr ""
 
 #: src/pine_studio/menu_bar/edit.rs
