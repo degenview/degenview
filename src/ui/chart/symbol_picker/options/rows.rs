@@ -16,7 +16,8 @@ use degenview_market::venue::options::OptionQuote;
 use degenview_market_core::DataSource;
 use degenview_market_core::market::option::{Right, strike_text};
 use degenview_market_core::market::option_price::{
-    Priced, RISK_FREE_RATE, black_scholes, days_to_expiry, quoted_at_ms, years_to_expiry,
+    Priced, RISK_FREE_RATE, black_scholes, days_to_expiry, implied_volatility, mid_price,
+    quoted_at_ms, years_to_expiry,
 };
 use eframe::egui::{self, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
 
@@ -258,6 +259,27 @@ struct Measure {
     now_ms: i64,
 }
 
+/// The volatility the contract's figures are worked out with: the one its bid and ask imply at
+/// the model's time and rate, which is what the price on screen says, else the one its source
+/// quotes (none before the open, and few from Alpaca). The share's price is needed for the first.
+fn volatility(row: &ContractRow, right: Right, measure: Measure) -> Option<f64> {
+    let quote = &row.quote;
+    let implied = measure
+        .price
+        .zip(mid_price(quote.bid, quote.ask))
+        .and_then(|(spot, mid)| {
+            implied_volatility(
+                right,
+                spot,
+                quote.strike,
+                years_to_expiry(row.expiry, quoted_at_ms(measure.now_ms)),
+                mid,
+                RISK_FREE_RATE,
+            )
+        });
+    implied.or(quote.implied_volatility)
+}
+
 /// The model's price and delta of a contract, when its volatility and the share's price allow.
 fn priced(row: &ContractRow, right: Right, measure: Measure) -> Option<Priced> {
     black_scholes(
@@ -265,7 +287,7 @@ fn priced(row: &ContractRow, right: Right, measure: Measure) -> Option<Priced> {
         measure.price?,
         row.quote.strike,
         years_to_expiry(row.expiry, quoted_at_ms(measure.now_ms)),
-        row.quote.implied_volatility?,
+        volatility(row, right, measure)?,
         RISK_FREE_RATE,
     )
 }
@@ -277,6 +299,25 @@ fn breakeven(right: Right, strike: f64, priced: Priced) -> f64 {
         Right::Call => strike + priced.theoretical,
         Right::Put => strike - priced.theoretical,
     }
+}
+
+fn volatility_text(volatility: f64) -> String {
+    format!("{:.1}%", volatility * 100.0)
+}
+
+/// A contract's implied volatility as the chain writes it, for the preview.
+pub fn volatility_of(
+    row: &ContractRow,
+    right: Right,
+    price: Option<f64>,
+    now_ms: i64,
+) -> Option<String> {
+    let measure = Measure {
+        price,
+        peak: 0,
+        now_ms,
+    };
+    volatility(row, right, measure).map(volatility_text)
 }
 
 /// The model's figures for a contract, written as the chain writes them.
@@ -322,11 +363,7 @@ fn cell(column: Column, row: &ContractRow, right: Right, measure: Measure) -> Ce
         Column::Breakeven => {
             Cell::of(model().map(|model| premium(breakeven(right, quote.strike, model))))
         }
-        Column::Volatility => Cell::of(
-            quote
-                .implied_volatility
-                .map(|value| format!("{:.1}%", value * 100.0)),
-        ),
+        Column::Volatility => Cell::of(volatility(row, right, measure).map(volatility_text)),
         Column::Theoretical => Cell::of(model().map(|model| premium(model.theoretical))),
         Column::Last => Cell::of(quote.last.map(premium)),
         Column::BidAsk => Cell::of(bid_ask(quote)),
@@ -940,6 +977,59 @@ mod tests {
                 late
             )
             .is_none()
+        );
+    }
+
+    /// A contract of the test chain with a bid and an ask.
+    fn quoted(right: Right, volatility: Option<f64>, bid: f64, ask: f64) -> ContractRow {
+        let mut row = contract(right, volatility);
+        row.quote.bid = Some(bid);
+        row.quote.ask = Some(ask);
+        row
+    }
+
+    #[test]
+    fn the_volatility_is_what_the_bid_and_ask_imply_else_what_the_source_quotes() {
+        use degenview_market_core::market::option_price::{black_scholes, expiry_close_ms};
+        let expiry = contract(Right::Call, None).expiry;
+        // Mid-session a month out, so the model's clock is now.
+        let now = expiry_close_ms(expiry) - 30 * 86_400_000;
+        let now = now - (now.rem_euclid(86_400_000)) + 15 * 3_600_000;
+        let years = (expiry_close_ms(expiry)
+            - degenview_market_core::market::option_price::quoted_at_ms(now))
+            as f64
+            / (365.0 * 86_400_000.0);
+        let worth = black_scholes(Right::Call, 200.0, 200.0, years, 0.30, 0.04)
+            .expect("priced")
+            .theoretical;
+        let at = |row: &ContractRow| volatility_of(row, Right::Call, Some(200.0), now);
+        // A bid and ask around a price made with 30% say 30%, whatever the source quoted.
+        let quoted_around = quoted(Right::Call, Some(0.55), worth - 0.05, worth + 0.05);
+        assert_eq!(at(&quoted_around).as_deref(), Some("30.0%"));
+        // The model's figures follow it: the mid is the theoretical price.
+        let figures = modelled(&quoted_around, Right::Call, Some(200.0), now).expect("figures");
+        assert_eq!(figures.theoretical, premium(worth));
+        // No bid and ask, or a crossed pair: the source's figure.
+        assert_eq!(
+            at(&contract(Right::Call, Some(0.55))).as_deref(),
+            Some("55.0%")
+        );
+        let crossed = quoted(Right::Call, Some(0.55), worth + 0.05, worth - 0.05);
+        assert_eq!(at(&crossed).as_deref(), Some("55.0%"));
+        // A mid below what the contract is worth without volatility, and no figure from the source.
+        let impossible = quoted(Right::Call, None, 0.01, 0.03);
+        let deep = ContractRow {
+            quote: OptionQuote {
+                strike: 150.0,
+                ..impossible.quote.clone()
+            },
+            ..impossible
+        };
+        assert_eq!(at(&deep), None);
+        // Without the share's price a source's figure still shows.
+        assert_eq!(
+            volatility_of(&contract(Right::Call, Some(0.55)), Right::Call, None, now).as_deref(),
+            Some("55.0%")
         );
     }
 

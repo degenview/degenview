@@ -74,6 +74,49 @@ pub fn black_scholes(
     Some(Priced { theoretical, delta })
 }
 
+/// The volatility at which [`black_scholes`] prices the contract at `price`: the implied volatility,
+/// as a fraction. `None` when no volatility between 0.1% and 500% gives that price: it is not above
+/// what the contract is worth at none, or not below what it is worth at the most, or there is
+/// nothing to price.
+pub fn implied_volatility(
+    right: Right,
+    spot: f64,
+    strike: f64,
+    years: f64,
+    price: f64,
+    rate: f64,
+) -> Option<f64> {
+    const LOWEST: f64 = 0.001;
+    const HIGHEST: f64 = 5.0;
+    if !(price.is_finite() && price > 0.0) {
+        return None;
+    }
+    let worth = |volatility: f64| {
+        black_scholes(right, spot, strike, years, volatility, rate).map(|priced| priced.theoretical)
+    };
+    // The price rises with the volatility, so the answer is bracketed and halved to a millionth.
+    let (mut low, mut high) = (LOWEST, HIGHEST);
+    if price <= worth(low)? || price >= worth(high)? {
+        return None;
+    }
+    while high - low > 1e-7 {
+        let middle = (low + high) / 2.0;
+        if worth(middle)? < price {
+            low = middle;
+        } else {
+            high = middle;
+        }
+    }
+    Some((low + high) / 2.0)
+}
+
+/// The middle of a quote's bid and ask. `None` unless both stand and the bid is above nothing and
+/// not above the ask: a crossed quote is a stale one.
+pub fn mid_price(bid: Option<f64>, ask: Option<f64>) -> Option<f64> {
+    let (bid, ask) = (bid?, ask?);
+    (bid.is_finite() && ask.is_finite() && bid > 0.0 && ask >= bid).then(|| (bid + ask) / 2.0)
+}
+
 /// When the contracts that expire on `expiry_day` (days since 1970-01-01) stop trading: 16:00 in
 /// New York.
 pub fn expiry_close_ms(expiry_day: i64) -> i64 {
@@ -170,6 +213,57 @@ mod tests {
         assert!(call(100.0, 100.0, 0.0, 0.2).is_none());
         assert!(call(0.0, 100.0, 1.0, 0.2).is_none());
         assert!(call(100.0, 100.0, 1.0, f64::NAN).is_none());
+    }
+
+    #[test]
+    fn the_volatility_comes_back_from_the_price_it_made() {
+        for right in [Right::Call, Right::Put] {
+            for (strike, volatility) in [(180.0, 0.45), (200.0, 0.25), (210.0, 0.12), (250.0, 0.9)]
+            {
+                let years = 30.0 / 365.0;
+                let price = black_scholes(right, 200.0, strike, years, volatility, 0.04)
+                    .expect("priced")
+                    .theoretical;
+                let solved = implied_volatility(right, 200.0, strike, years, price, 0.04);
+                // A price that rounds to nothing pins the volatility down only so far.
+                if price > 0.01 {
+                    let solved = solved.expect("a volatility");
+                    assert!(
+                        (solved - volatility).abs() < 1e-4,
+                        "{right:?} {strike}: {solved}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn no_volatility_makes_a_price_the_model_cannot_reach() {
+        let call = |price: f64, years: f64| {
+            implied_volatility(Right::Call, 200.0, 190.0, years, price, 0.04)
+        };
+        let years = 30.0 / 365.0;
+        // Below what the call is worth without any volatility (10 and a little interest).
+        assert_eq!(call(9.0, years), None);
+        assert_eq!(call(1_000.0, years), None);
+        assert_eq!(call(0.0, years), None);
+        assert_eq!(call(f64::NAN, years), None);
+        assert_eq!(call(12.0, 0.0), None);
+        assert_eq!(
+            implied_volatility(Right::Put, 200.0, 190.0, years, 0.05, 0.04).map(|v| v < 0.2),
+            Some(true)
+        );
+    }
+
+    #[test]
+    fn a_quote_has_a_middle_only_when_it_is_whole_and_uncrossed() {
+        assert!((mid_price(Some(2.85), Some(2.95)).expect("a middle") - 2.9).abs() < 1e-9);
+        assert!((mid_price(Some(1.63), Some(1.63)).expect("a middle") - 1.63).abs() < 1e-9);
+        assert_eq!(mid_price(None, Some(1.0)), None);
+        assert_eq!(mid_price(Some(1.0), None), None);
+        assert_eq!(mid_price(Some(0.0), Some(0.05)), None);
+        assert_eq!(mid_price(Some(0.85), Some(0.80)), None);
+        assert_eq!(mid_price(Some(f64::NAN), Some(1.0)), None);
     }
 
     #[test]

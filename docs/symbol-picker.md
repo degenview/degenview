@@ -161,11 +161,11 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     screen ends ("Expires in 5 days", counted in New York days to the 16:00 close;
     `option_price::days_to_expiry`). **Delta, Theo price and Breakeven are worked out
     here**, since neither source sends greeks (`degenview_market_core::market::option_price`): the
-    Black–Scholes price and delta from the contract's quoted implied volatility, the share's price
+    Black–Scholes price and delta from the contract's implied volatility (solved from the middle of its bid and ask with this same model, `option_price::implied_volatility`; the source's own figure only when there is no usable bid and ask: none, crossed, or below what the contract is worth without volatility; the IV column and the preview show the same figure), the share's price
     and the time to 16:00 New York on its expiry day (counted from now while the session is open, else from the last close, as TradingView does: measured on a Sunday, its figures matched this model to a cent with its own IV and three days to run), at one fixed rate (`RISK_FREE_RATE`, 4%, an
     assumption; no source names one) and no dividends, European exercise; Breakeven is the strike
-    moved by the theoretical price. They are blank for a contract with no implied volatility (none
-    before the open) or no time left, and they will not equal TradingView's, which uses its own
+    moved by the theoretical price. They are blank for a contract with neither a usable bid and ask nor a
+    quoted volatility, or no time left, and they will not equal TradingView's, which uses its own
     rate and clock. A half in the money sits on a faint
     wash, the strikes stand in a plate at the middle, and the share's price is a line across the
     table, with its figure in a plate, over the first strike at or above it (under the last strike

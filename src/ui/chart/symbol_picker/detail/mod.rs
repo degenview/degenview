@@ -10,7 +10,10 @@ mod related;
 
 use super::dashboards::{Tile, TilePick};
 use super::describe;
-use super::options::{ContractRow, StrikeRow, rows::modelled};
+use super::options::{
+    ContractRow, StrikeRow,
+    rows::{modelled, volatility_of},
+};
 use super::search::{hit_kind, trading_kind};
 use super::{Item, PickKind, predictions};
 use crate::format;
@@ -228,11 +231,13 @@ fn contract_rows(row: &ContractRow, strike: &StrikeRow) -> Vec<(&'static str, St
             format!("{} / {}", side(quote.bid), side(quote.ask)),
         ));
     }
-    if let Some(volatility) = quote.implied_volatility {
-        rows.push((
-            tr!("Implied volatility"),
-            format!("{:.1}%", volatility * 100.0),
-        ));
+    if let Some(volatility) = volatility_of(
+        row,
+        strike.active_side(),
+        strike.underlying_price,
+        crate::clock::now_ms(),
+    ) {
+        rows.push((tr!("Implied volatility"), volatility));
     }
     if let Some(last) = quote.last {
         rows.push((tr_c!("option chain column", "Last"), format!("{last:.2}")));
