@@ -79,6 +79,8 @@ pub struct PineAlertEditorState {
     updating: bool,
     current_script_error: Option<String>,
     update_error: Option<String>,
+    /// The updated script has no alert to fire: the sheet says so in its footer.
+    update_lacks_alerts: bool,
     library: Option<Vec<LocalScript>>,
     library_load: Option<Pending<Result<Vec<LocalScript>, String>>>,
     library_error: Option<String>,
@@ -229,6 +231,7 @@ impl PineAlertEditorState {
             updating: false,
             current_script_error: None,
             update_error: None,
+            update_lacks_alerts: false,
             library: None,
             library_load: None,
             library_error: None,
@@ -295,11 +298,7 @@ impl PineAlertEditorState {
                     {
                         self.accept(description, true);
                     }
-                    Ok(_) => {
-                        self.update_error = Some(
-                            tr!("The script has no alert() or alertcondition() calls.").to_owned(),
-                        )
-                    }
+                    Ok(_) => self.update_lacks_alerts = true,
                     Err(error) => self.update_error = Some(error),
                 }
             } else {
@@ -315,6 +314,7 @@ impl PineAlertEditorState {
                 return;
             };
             self.update_error = None;
+            self.update_lacks_alerts = false;
             self.updating = true;
             self.compile = Some(work_queue::SCRIPTS.start(Some(ctx.into()), move || {
                 let script = ScriptStore::default_location()
@@ -381,6 +381,21 @@ impl PineAlertEditorState {
         let (slug, symbol) = key.split_once(':')?;
         let source = DataSource::from_watchlist_slug(slug)?;
         (!symbol.is_empty()).then(|| (InstrumentId::new(source, symbol), session))
+    }
+
+    /// Whether the script, once checked, has nothing an alert can fire on: no `alert()` call, no
+    /// `alertcondition()` and no legacy "all alerts" to keep. The footer says so in red and the
+    /// form leaves out the condition.
+    fn lacks_alerts(&self) -> bool {
+        self.update_lacks_alerts
+            || !self.needs_compile
+                && self.compile.is_none()
+                && self.current_script_error.is_none()
+                && !self.draft.source.is_empty()
+                && !self.capabilities.has_alert_calls
+                && self.capabilities.conditions.is_empty()
+                && !(self.selected == Some(PineAlertSelector::LegacyAll)
+                    && self.capabilities.supports(PineAlertSelector::LegacyAll))
     }
 
     fn selector_is_valid(&self) -> bool {
@@ -631,7 +646,7 @@ pub fn show(
                                     egui::Layout::top_down(egui::Align::Min),
                                     |ui| {
                                         ui.set_width(column);
-                                        inputs_panel(ui, state, fill, max_height);
+                                        inputs_panel(ui, state, fill);
                                     },
                                 );
                             });
@@ -639,7 +654,7 @@ pub fn show(
                             form(ui, state, endpoints, &mut outcome, ring);
                             if has_inputs {
                                 ui.add_space(GAP);
-                                inputs_panel(ui, state, None, max_height);
+                                inputs_panel(ui, state, None);
                                 ui.add_space(GAP);
                             }
                         }
@@ -665,7 +680,20 @@ pub fn show(
                     area.inner_rect.height(),
                 ),
             );
-            let repeats = can_save && state.save_error.is_none() && state.subscriptions_repeat();
+            // One note at a time, the script's own problem first.
+            let footer_note = if state.lacks_alerts() {
+                Some((
+                    kit::RED,
+                    tr!("The script has no alert() or alertcondition() calls."),
+                ))
+            } else if can_save && state.save_error.is_none() && state.subscriptions_repeat() {
+                Some((
+                    kit::ORANGE,
+                    tr!("An active alert already uses these settings."),
+                ))
+            } else {
+                None
+            };
             // What the two buttons and the gaps around them take, so the note keeps to the rest.
             let buttons = kit::sheet_button_width(ui, submit, true)
                 + kit::sheet_button_width(ui, tr!("Cancel"), false)
@@ -673,7 +701,7 @@ pub fn show(
             sheet::footer_split(
                 ui,
                 |ui| {
-                    if repeats {
+                    if let Some((tint, words)) = footer_note {
                         let room = (ui.available_width() - buttons).max(0.0);
                         ui.allocate_ui_with_layout(
                             egui::vec2(room, kit::SHEET_BUTTON_HEIGHT),
@@ -681,8 +709,8 @@ pub fn show(
                             |ui| {
                                 ui.set_max_width(room);
                                 ui.spacing_mut().item_spacing.x = 8.0;
-                                crate::ui::icons::inline(ui, Icon::TriangleFill, 13.0, kit::ORANGE);
-                                label(ui, tr!("An active alert already uses these settings."));
+                                crate::ui::icons::inline(ui, Icon::TriangleFill, 13.0, tint);
+                                label(ui, words);
                             },
                         );
                     }
@@ -1032,6 +1060,23 @@ fn show_market_picker(
 }
 
 fn signal_fields(ui: &mut Ui, state: &mut PineAlertEditorState) {
+    if state.lacks_alerts() {
+        // The footer says why there is no condition to pick; only other notes stay here.
+        let notes = [
+            state
+                .capabilities
+                .strategy_order_fills_unavailable
+                .then(|| tr!("Strategy order fills are unavailable as alert conditions.")),
+            state.update_error.as_deref(),
+        ];
+        if notes.iter().any(Option::is_some) {
+            for note in notes.into_iter().flatten() {
+                label(ui, note);
+            }
+            ui.add_space(GAP);
+        }
+        return;
+    }
     if !state.selector_is_valid()
         && state.capabilities.conditions.is_empty()
         && !state.capabilities.has_alert_calls
@@ -1044,15 +1089,6 @@ fn signal_fields(ui: &mut Ui, state: &mut PineAlertEditorState) {
         label(ui, error);
     } else if state.draft.source.is_empty() {
         label(ui, tr!("Choose a script to see its alert conditions."));
-    } else if !state.capabilities.has_alert_calls
-        && state.capabilities.conditions.is_empty()
-        && !(state.selected == Some(PineAlertSelector::LegacyAll)
-            && state.capabilities.supports(PineAlertSelector::LegacyAll))
-    {
-        label(
-            ui,
-            tr!("The script has no alert() or alertcondition() calls."),
-        );
     } else {
         trigger_picker(ui, state);
     }
@@ -1309,46 +1345,249 @@ fn form(
 }
 
 /// The script's own settings in a card of their own, its top level with the market card beside
-/// it. `fill` is the height of the column beside it, when there is one, so the card runs the whole
-/// height of the sheet; the inputs scroll inside it when they are more than fit.
-fn inputs_panel(ui: &mut Ui, state: &mut PineAlertEditorState, fill: Option<f32>, max_height: f32) {
-    // The card's own margin and hairline, the caption over the list and the button under it.
-    const CARD_CHROME: f32 = 26.0;
-    const CAPTION: f32 = 26.0;
-    const RESET: f32 = 31.0;
-    let list_height = fill
-        .map_or(max_height, |height| height - CARD_CHROME - CAPTION - RESET)
-        .max(120.0);
-    kit::card_frame(false).show(ui, |ui| {
+/// it, and "Reset to Defaults" under the card. `fill` is the height of the column beside it, when
+/// there is one: the card and the button then run its whole height and the inputs scroll inside
+/// the card when they are more than fit. Alone in the sheet, the card is as tall as its inputs and
+/// the sheet scrolls.
+fn inputs_panel(ui: &mut Ui, state: &mut PineAlertEditorState, fill: Option<f32>) {
+    ui.scope(|ui| inputs_card(ui, state, fill));
+}
+
+/// [`inputs_panel`] in a scope of its own, so its spacing stays with it.
+fn inputs_card(ui: &mut Ui, state: &mut PineAlertEditorState, fill: Option<f32>) {
+    // What the card and the button take besides the list: the card's hairline above and below,
+    // its caption, the line under the caption, the space after the last row and the button with
+    // the gap over it.
+    const CHROME: f32 =
+        2.0 + INPUTS_HEADER + 1.0 + INPUTS_BOTTOM + RESET_GAP + kit::SHEET_BUTTON_HEIGHT;
+    ui.spacing_mut().item_spacing.y = 0.0;
+    kit::card_frame(false).inner_margin(0).show(ui, |ui| {
         ui.set_width(ui.available_width());
-        title(ui, tr!("Script inputs"));
-        egui::ScrollArea::vertical()
-            .id_salt(("pine-alert-inputs", state.draft.id))
-            .min_scrolled_height(list_height)
-            .max_height(list_height)
-            .auto_shrink([false, fill.is_none()])
-            .show(ui, |ui| {
-                for edit in crate::pine_studio::inputs::cards(
-                    ui,
-                    &state.schema,
-                    &state.values,
-                    true,
-                    is_listed,
-                ) {
-                    values::apply_edit(&mut state.values, &state.schema, edit);
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let header = egui::vec2(ui.available_width(), INPUTS_HEADER);
+        ui.allocate_ui_with_layout(
+            header,
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| {
+                ui.set_min_size(header);
+                ui.add_space(INPUTS_INSET);
+                ui.label(kit::text(
+                    tr!("Script inputs"),
+                    size::SUBHEADLINE + 1.0,
+                    kit::MEDIUM,
+                    theme::text_primary(),
+                ));
+            },
+        );
+        kit::divider(ui);
+        match fill {
+            Some(height) => {
+                let list = (height - CHROME).max(INPUTS_ROW * 3.0);
+                // Whether the list overflowed the frame before: its bar then takes the room the
+                // rows keep at the right, so the controls stay level with the card's other edge.
+                let overflow_id = ui
+                    .scope_id()
+                    .with(("pine-alert-inputs-overflow", state.draft.id));
+                let overflows = ui.data(|data| data.get_temp::<bool>(overflow_id)) == Some(true);
+                let bars = &mut ui.spacing_mut().scroll;
+                bars.bar_inner_margin = 4.0;
+                bars.bar_outer_margin = INPUTS_INSET - 4.0 - bars.bar_width;
+                let area = egui::ScrollArea::vertical()
+                    .id_salt(("pine-alert-inputs", state.draft.id))
+                    .min_scrolled_height(list)
+                    .max_height(list)
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        let right = if overflows { 0.0 } else { INPUTS_INSET };
+                        input_rows(ui, state, right);
+                    });
+                let overflowing = area.content_size.y > area.inner_rect.height() + 0.5;
+                if overflowing != overflows {
+                    ui.data_mut(|data| data.insert_temp(overflow_id, overflowing));
+                    ui.ctx().request_repaint();
                 }
-            });
-        ui.add_space(8.0);
-        let modified = state
-            .schema
-            .inputs
-            .iter()
-            .filter(|input| is_listed(input))
-            .any(|input| state.values.contains_key(&input.id));
-        if kit::sheet_button(ui, tr!("Reset to Defaults"), false, modified).clicked() {
-            values::apply_edit(&mut state.values, &state.schema, InputEdit::Reset);
+                kit::scroll::fade_edges(
+                    ui.painter(),
+                    area.inner_rect,
+                    theme::card_fill(false),
+                    kit::scroll::Beyond::of(
+                        area.state.clamped_offset().y,
+                        area.content_size.y,
+                        area.inner_rect.height(),
+                    ),
+                );
+            }
+            None => input_rows(ui, state, INPUTS_INSET),
         }
+        ui.add_space(INPUTS_BOTTOM);
     });
+    ui.add_space(RESET_GAP);
+    let modified = state
+        .schema
+        .inputs
+        .iter()
+        .filter(|input| is_listed(input))
+        .any(|input| state.values.contains_key(&input.id));
+    if kit::sheet_button(ui, tr!("Reset to Defaults"), false, modified).clicked() {
+        values::apply_edit(&mut state.values, &state.schema, InputEdit::Reset);
+    }
+}
+
+/// The inset of the inputs card's words and controls from its edges.
+const INPUTS_INSET: f32 = 14.0;
+/// The inputs card's caption strip, one row of the list, and the space under the last row.
+const INPUTS_HEADER: f32 = 40.0;
+const INPUTS_ROW: f32 = 36.0;
+const INPUTS_BOTTOM: f32 = 6.0;
+/// The space between the inputs card and the button under it.
+const RESET_GAP: f32 = 12.0;
+/// The info icon after the title of an input with a tooltip, and the space before it.
+const INFO_SIZE: f32 = 13.0;
+const INFO_GAP: f32 = 5.0;
+
+/// The listed inputs as a settings list: each group under its caption, one row per input, and
+/// the inputs that share an `inline` on one row, as the script lays them out. `right` is the room
+/// kept at the right of the controls.
+fn input_rows(ui: &mut Ui, state: &mut PineAlertEditorState, right: f32) {
+    let mut edits = Vec::new();
+    egui::Frame::new()
+        .inner_margin(egui::Margin {
+            left: INPUTS_INSET as i8,
+            right: right as i8,
+            top: 0,
+            bottom: 0,
+        })
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = 0.0;
+            for (group, inputs) in crate::pine_studio::inputs::groups(&state.schema) {
+                let inputs: Vec<&InputDefinition> = inputs
+                    .into_iter()
+                    .filter(|input| is_listed(input))
+                    .collect();
+                if inputs.is_empty() {
+                    continue;
+                }
+                match group {
+                    Some(group) => {
+                        ui.add_space(14.0);
+                        ui.label(kit::text(
+                            group,
+                            size::CAPTION + 1.0,
+                            kit::MEDIUM,
+                            theme::text_secondary(),
+                        ));
+                        ui.add_space(2.0);
+                    }
+                    None => ui.add_space(2.0),
+                }
+                for (index, row) in inline_rows(&inputs).into_iter().enumerate() {
+                    if index > 0 {
+                        kit::divider(ui);
+                    }
+                    input_row(ui, &state.schema, &state.values, row, &mut edits);
+                }
+            }
+        });
+    for (id, value) in edits {
+        values::apply_edit(&mut state.values, &state.schema, InputEdit::Set(id, value));
+    }
+}
+
+/// `inputs` split into rows: a run of inputs that share an `inline` is one row, any other input a
+/// row of its own.
+fn inline_rows<'a>(inputs: &[&'a InputDefinition]) -> Vec<Vec<&'a InputDefinition>> {
+    let mut rows: Vec<Vec<&InputDefinition>> = Vec::new();
+    for &input in inputs {
+        let inline = input.inline.as_deref().filter(|inline| !inline.is_empty());
+        match rows.last_mut() {
+            Some(row)
+                if inline.is_some()
+                    && row[0].inline.as_deref().filter(|inline| !inline.is_empty()) == inline =>
+            {
+                row.push(input)
+            }
+            _ => rows.push(vec![input]),
+        }
+    }
+    rows
+}
+
+/// One row of the list: the first input's title at the left, every control at the right in the
+/// order the script declares them, each after its own title when it is not the first. An input
+/// the script greys out (its `active`) shows its value but cannot be changed.
+fn input_row(
+    ui: &mut Ui,
+    schema: &InputSchema,
+    values: &InputValues,
+    row: Vec<&InputDefinition>,
+    edits: &mut Vec<(String, InputValue)>,
+) {
+    let size = egui::vec2(ui.available_width(), INPUTS_ROW);
+    ui.allocate_ui_with_layout(
+        size,
+        egui::Layout::right_to_left(egui::Align::Center),
+        |ui| {
+            ui.set_min_size(size);
+            ui.spacing_mut().item_spacing.x = 8.0;
+            for (index, &input) in row.iter().enumerate().rev() {
+                let current = values.get(&input.id).unwrap_or(&input.default_value);
+                let title = input.label();
+                ui.add_enabled_ui(schema.is_active(input, values), |ui| {
+                    // The control keeps its own spacing: a number's field and stepper sit close.
+                    let changed = ui
+                        .scope(|ui| crate::pine_studio::inputs::control(ui, input, title, current))
+                        .inner;
+                    if let Some(value) = changed {
+                        edits.push((input.id.clone(), value));
+                    }
+                    if index > 0 && !title.is_empty() {
+                        ui.label(kit::text(
+                            title,
+                            size::BODY,
+                            REGULAR,
+                            theme::text_secondary(),
+                        ));
+                    }
+                });
+            }
+            let first = row[0];
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                ui.add_enabled_ui(schema.is_active(first, values), |ui| {
+                    ui.spacing_mut().item_spacing.x = INFO_GAP;
+                    let hint = first.tooltip.as_deref();
+                    // The title gives way to the controls, keeping a gap and its info icon.
+                    let room =
+                        ui.available_width() - 12.0 - hint.map_or(0.0, |_| INFO_SIZE + INFO_GAP);
+                    let words = ui
+                        .scope(|ui| {
+                            ui.set_max_width(room.max(0.0));
+                            ui.add(
+                                egui::Label::new(kit::text(
+                                    first.label(),
+                                    size::BODY,
+                                    REGULAR,
+                                    theme::text_primary(),
+                                ))
+                                .truncate(),
+                            )
+                        })
+                        .inner;
+                    if let Some(hint) = hint {
+                        let info = crate::ui::icons::inline(
+                            ui,
+                            Icon::InfoCircle,
+                            INFO_SIZE,
+                            theme::text_secondary(),
+                        );
+                        for part in [words, info] {
+                            part.on_hover_text(hint).on_disabled_hover_text(hint);
+                        }
+                    }
+                });
+            });
+        },
+    );
 }
 
 fn delivery(
@@ -1544,6 +1783,33 @@ mod tests {
         assert!(!state.can_save());
     }
 
+    /// A script with a few inputs: one of them greyed out by a switch.
+    const FEW_INPUTS: &str = r#"len = input.int(20, "Length", minval = 1)
+src = input.source(close, "Source")
+trigger = input.string("Cross", "Trigger", options = ["Cross", "Touch", "Close beyond"])
+useBand = input.bool(false, "Band filter")
+band = input.float(1.5, "Band width", step = 0.1, active = useBand)
+alertcondition(close > open, "Rise", "Price moved up")"#;
+
+    /// More inputs than fit: groups, inline rows of controls with no title of their own, colours
+    /// the sheet leaves out and switches greying out what depends on them.
+    const MANY_INPUTS: &str = r#"ma1 = input.bool(true, "MA 1", inline = "ma1", group = "Moving Averages")
+len1 = input.int(20, "", inline = "ma1", group = "Moving Averages", active = ma1)
+src1 = input.source(close, "", inline = "ma1", group = "Moving Averages", active = ma1)
+ma2 = input.bool(false, "MA 2", inline = "ma2", group = "Moving Averages")
+len2 = input.int(50, "", inline = "ma2", group = "Moving Averages", active = ma2)
+src2 = input.source(close, "", inline = "ma2", group = "Moving Averages", active = ma2)
+kind = input.string("EMA", "Type", options = ["SMA", "EMA", "WMA"], group = "Moving Averages")
+paint = input.color(color.red, "Colour", group = "Moving Averages")
+anchor = input.string("Session", "Anchor period", options = ["Session", "Week", "Month"], group = "Anchor")
+width = input.float(1.5, "Band width", step = 0.1, group = "Anchor")
+tf = input.timeframe("", "Timeframe", group = "Anchor")
+useVol = input.bool(false, "Volume filter", group = "Filters")
+volLen = input.int(14, "Volume length", group = "Filters", active = useVol)
+sess = input.session("0930-1600", "Session", group = "Filters")
+tag = input.string("", "Label", group = "Filters")
+alertcondition(close > open, "Rise", "Price moved up")"#;
+
     #[test]
     #[ignore = "renders sample sheets for visual inspection"]
     fn gallery_of_the_script_alert_sheets() {
@@ -1561,14 +1827,14 @@ mod tests {
                 ("dynamic", r#"alert("tick")"#),
                 ("delivery", r#"alert("tick")"#),
                 ("repeat", r#"alert("tick")"#),
-                (
-                    "inputs",
-                    "n = input.int(10, \"Period\")\nalertcondition(close > open, \"Rise\", \"Price moved up\")",
-                ),
+                ("inputs", FEW_INPUTS),
+                ("inputs-many", MANY_INPUTS),
                 (
                     "compact",
                     r#"alertcondition(close > open, "Rise", "Price moved up")"#,
                 ),
+                ("compact-inputs", FEW_INPUTS),
+                ("no-alert", "plot(close)"),
             ] {
                 let mut state = editor(source);
                 if case == "repeat" {
@@ -1581,20 +1847,22 @@ mod tests {
                         .unwrap();
                     state.draft.id = saved.id.wrapping_add(1);
                 }
-                if case == "inputs" || case == "compact" {
+                if case != "named" && case != "dynamic" && case != "delivery" && case != "repeat" {
                     state.construction = None;
                     state.snapshot.construction = None;
                 }
                 let mut screen = Screen::new(if case == "compact" {
                     egui::vec2(410., 510.)
-                } else if case == "inputs" {
+                } else if case == "compact-inputs" {
+                    egui::vec2(560., 1300.)
+                } else if case.starts_with("inputs") {
                     egui::vec2(1000., 820.)
                 } else {
                     egui::vec2(640.0, 820.0)
                 });
                 egui_extras::install_image_loaders(&screen.ctx);
                 crate::ui::theme::apply(&screen.ctx, theme);
-                if case == "inputs" {
+                if case.starts_with("inputs") {
                     let id = sheet::window_id(
                         &screen.ctx,
                         Id::unique("pine-alert-options").with(state.draft.id),

@@ -288,7 +288,9 @@ fn card(
     .inner
 }
 
-fn control(
+/// The control that edits `input`, laid out right to left; returns the new value when it changed.
+/// The alert sheet lists inputs with it in rows of its own.
+pub fn control(
     ui: &mut Ui,
     input: &InputDefinition,
     title: &str,

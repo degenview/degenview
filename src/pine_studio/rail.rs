@@ -146,7 +146,7 @@ fn items(state: &RailState) -> Vec<RailItem> {
         Item::Separator,
         Item::Button(
             RailButton::new("create-alert", tr!("Create Alert"))
-                .icon(Icon::Bell)
+                .icon(Icon::BellPlus)
                 .enabled(state.alert_script.is_some())
                 .on_click(RailAction::CreateAlert),
         ),
