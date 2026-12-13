@@ -257,6 +257,26 @@ pub fn marks(ui: &mut Ui, rect: Rect, result: &SearchResult, state: RowState, ou
         pos2(rect.right() - END - MARK / 2.0, rect.center().y),
         Vec2::splat(MARK),
     );
+    marks_at(
+        ui,
+        mark,
+        mark.translate(vec2(-MARK - 2.0, 0.0)),
+        result,
+        state,
+        out,
+    );
+}
+
+/// [`marks`] with the plus (and the check) in `mark` and the compare button in `compare_mark`:
+/// for a row that has them anywhere but at its right edge.
+pub fn marks_at(
+    ui: &mut Ui,
+    mark: Rect,
+    compare_mark: Rect,
+    result: &SearchResult,
+    state: RowState,
+    out: &mut RowOutput,
+) {
     // A stock of the Options tab leads on to its chain: nothing to add, compare or tick off.
     if state.offer.primary == Primary::OpenChain {
         icons::paint(
@@ -267,8 +287,7 @@ pub fn marks(ui: &mut Ui, rect: Rect, result: &SearchResult, state: RowState, ou
         );
         return;
     }
-    // The compare button sits left of the plus, a target of its own over the row's.
-    let compare_mark = mark.translate(vec2(-MARK - 2.0, 0.0));
+    // The compare button is a target of its own over the row's.
     if state.highlighted && state.offers_overlay() {
         let compare = ui.interact(compare_mark, row_id(ui, result, "compare"), Sense::click());
         let compare = compare

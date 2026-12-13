@@ -9,7 +9,7 @@ use crate::ui::kit;
 use crate::ui::window::tab_bar;
 use eframe::egui::{
     self, Align2, Area, Color32, Context, Frame, Id, Margin, Order, Pos2, Rect, Shadow, Shape,
-    Stroke, Ui, pos2, vec2,
+    Stroke, Ui, Vec2, pos2, vec2,
 };
 
 /// The pointed edge: how wide its base is and how far it stands out of the panel.
@@ -108,18 +108,53 @@ pub fn show_placed(
     consume_escape: bool,
     body: impl FnOnce(&mut Ui),
 ) -> bool {
+    show_moved(
+        ctx,
+        id,
+        anchor,
+        placement,
+        width,
+        padding,
+        consume_escape,
+        Vec2::ZERO,
+        body,
+    )
+    .0
+}
+
+/// [`show_placed`] for a panel the user can move: `offset` is how far from where its anchor puts it
+/// it has been dragged (the body reads the drag; this draws it). Moved, it no longer points at
+/// its anchor and a press outside no longer dismisses it, so it can sit beside what it edits;
+/// only Esc does. Returns whether it was dismissed and the offset kept inside the window, the
+/// whole panel in it when it fits.
+#[allow(clippy::too_many_arguments)]
+pub fn show_moved(
+    ctx: &Context,
+    id: Id,
+    anchor: Rect,
+    placement: Placement,
+    width: f32,
+    padding: i8,
+    consume_escape: bool,
+    offset: Vec2,
+    body: impl FnOnce(&mut Ui),
+) -> (bool, Vec2) {
+    let moved = offset != Vec2::ZERO;
     let frame = ctx.cumulative_frame_nr();
     let key = shown_key(ctx);
     ctx.data_mut(|data| data.insert_temp(key, frame));
     // A menu or colour picker opened from inside is not "outside": its clicks and its Esc are its
     // own.
     let nested_open = egui::Popup::is_any_open(ctx);
-    let rect = panel(ctx, id, anchor, placement, width, padding, true, body);
+    let (rect, offset) = panel(
+        ctx, id, anchor, placement, width, padding, true, offset, body,
+    );
     // A press was aimed at the panel as it was on screen, which what it pressed may have reshaped
     // already.
     let seen = seen_before(ctx, id, frame, rect);
 
     let pressed_outside = !nested_open
+        && !moved
         && ctx.input(|input| {
             input.pointer.any_pressed()
                 && input.pointer.interact_pos().is_some_and(|pos| {
@@ -132,7 +167,7 @@ pub fn show_placed(
         } else {
             ctx.input(|input| input.key_pressed(egui::Key::Escape))
         };
-    pressed_outside || escaped
+    (pressed_outside || escaped, offset)
 }
 
 /// Records where the panel is in this frame and returns where it was in the one before, or nowhere
@@ -175,6 +210,7 @@ pub fn preview(
         width,
         padding,
         false,
+        Vec2::ZERO,
         body,
     );
 }
@@ -189,8 +225,9 @@ fn panel(
     width: f32,
     padding: i8,
     interactable: bool,
+    offset: Vec2,
     body: impl FnOnce(&mut Ui),
-) -> Rect {
+) -> (Rect, Vec2) {
     let window = ctx.content_rect();
     let frame = ctx.cumulative_frame_nr();
     // Only what this opening measured and decided counts, not what an earlier one left behind.
@@ -216,13 +253,49 @@ fn panel(
     if side == Side::Window && measured.is_some() {
         ctx.data_mut(|data| data.insert_temp(left_key, frame));
     }
-    let arrow = side.arrow_height();
+    let moved = offset != Vec2::ZERO;
+    // Moved, the panel no longer points at its anchor.
+    let arrow = if moved { 0.0 } else { side.arrow_height() };
     let left = panel_left(window, anchor, width, placement);
-    let (pivot, y) = match side {
+    let (mut pivot, mut y) = match side {
         Side::Below => (Align2::LEFT_TOP, anchor.bottom() + GAP),
         Side::Above => (Align2::LEFT_BOTTOM, anchor.top() - GAP),
         Side::Window => (Align2::LEFT_TOP, window.top() + TOP),
     };
+    let (mut left, mut offset) = (left, offset);
+    // Where the panel's top-left is with its arrow, kept while unmoved so that a panel moved later
+    // is measured from one place, whatever its height does after.
+    let home_key = id.with("home");
+    let home = if moved {
+        ctx.data(|data| data.get_temp::<Pos2>(home_key))
+    } else {
+        None
+    }
+    .unwrap_or_else(|| {
+        let height = measured.unwrap_or(320.0);
+        let top = match side {
+            Side::Below => y + ARROW_HEIGHT,
+            Side::Above => y - ARROW_HEIGHT - height,
+            Side::Window => y,
+        };
+        pos2(left, top)
+    });
+    if !moved {
+        ctx.data_mut(|data| data.insert_temp(home_key, home));
+    } else {
+        // Moved: the panel's top-left is its home plus the offset, kept in the window.
+        let lowest = pos2(window.left() + EDGE, window.top() + TOP);
+        let highest = pos2(
+            (window.right() - EDGE - width).max(lowest.x),
+            (window.bottom() - EDGE - measured.unwrap_or(320.0)).max(lowest.y),
+        );
+        let at = pos2(
+            (home.x + offset.x).clamp(lowest.x, highest.x),
+            (home.y + offset.y).clamp(lowest.y, highest.y),
+        );
+        offset = at - home;
+        (left, y, pivot) = (at.x, at.y, Align2::LEFT_TOP);
+    }
     let arrow_x = anchor
         .center()
         .x
@@ -240,7 +313,7 @@ fn panel(
         .show(ctx, |ui| {
             ui.set_width(width);
             ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-            if side == Side::Below {
+            if side == Side::Below && !moved {
                 ui.add_space(arrow);
             }
             let panel = Frame::new()
@@ -258,17 +331,19 @@ fn panel(
                     ui.set_width(width - 2.0 * f32::from(padding) - 2.0);
                     body(ui);
                 });
-            if side == Side::Above {
+            if side == Side::Above && !moved {
                 ui.add_space(arrow);
             }
-            paint_arrow(ui, panel.response.rect, side, arrow_x, fill, border);
+            if !moved {
+                paint_arrow(ui, panel.response.rect, side, arrow_x, fill, border);
+            }
         });
 
     let rect = output.response.rect;
     ctx.data_mut(|data| {
         data.insert_temp(height_key, (frame, rect.height() - arrow));
     });
-    rect
+    (rect, offset)
 }
 
 /// Below the anchor when the panel fits there, else above it, else off the anchor.
@@ -398,6 +473,56 @@ mod tests {
             panel_left(window(), anchor(900.0), 360.0, Placement::Start),
             1000.0 - EDGE - 360.0
         );
+    }
+
+    #[test]
+    fn a_moved_panel_keeps_to_the_window_and_ignores_presses_outside() {
+        let ctx = Context::default();
+        let anchor = Rect::from_min_size(pos2(500.0, 100.0), vec2(60.0, 20.0));
+        let mut seen = Vec2::ZERO;
+        let mut dismissed = true;
+        // A press far from the panel, which a moved one lets be.
+        let screen = Some(window());
+        let press = egui::RawInput {
+            screen_rect: screen,
+            events: vec![egui::Event::PointerButton {
+                pos: pos2(5.0, 690.0),
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: egui::Modifiers::NONE,
+            }],
+            ..Default::default()
+        };
+        for frame in 0..3 {
+            let input = if frame == 2 {
+                press.clone()
+            } else {
+                egui::RawInput {
+                    screen_rect: screen,
+                    ..Default::default()
+                }
+            };
+            let mut output = ctx.run_ui(input, |ui| {
+                (dismissed, seen) = show_moved(
+                    ui.ctx(),
+                    Id::unique("moved-popover"),
+                    anchor,
+                    Placement::Centered,
+                    300.0,
+                    16,
+                    true,
+                    // Far past the window's edge.
+                    vec2(5000.0, 5000.0),
+                    |ui| {
+                        ui.label("Hello");
+                    },
+                );
+            });
+            output.textures_delta.clear();
+        }
+        assert!(!dismissed, "a moved panel stays until closed");
+        // Its offset was kept where its title can still be grabbed.
+        assert!(seen.x < 5000.0 && seen.y < 5000.0, "{seen:?}");
     }
 
     #[test]

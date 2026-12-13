@@ -6,7 +6,10 @@ use super::list::{self, RowState};
 use super::lookup::{self, Lookup};
 use super::notice::{NOTICE_HEIGHT, Pressed, SettingsPage, show_notice};
 use super::offer::{self, Offer, Primary};
-use super::options::{self, rows::Pressed as ChainPressed};
+use super::options::{
+    self, StrikeRow,
+    rows::{Geometry, Sides},
+};
 use super::search::{Listing, Scope};
 use super::{Env, Item, PADDING, Pick, PickKind, PickMode, SymbolPicker, predictions};
 use crate::i18n::tr;
@@ -17,7 +20,7 @@ use crate::ui::kit::scroll::Beyond;
 use crate::ui::kit::{self, MEDIUM, REGULAR, SEMIBOLD};
 use crate::ui::theme;
 use degenview_market::venue::search::SearchResult;
-use degenview_market_core::DataSource;
+use degenview_market_core::{DataSource, InstrumentId};
 use eframe::egui::{self, Rect, Sense, Ui, Vec2, pos2, vec2};
 
 impl SymbolPicker {
@@ -70,9 +73,9 @@ impl SymbolPicker {
             columns::venue_text_width(&body),
             env.can_overlay && self.mode != PickMode::Watchlist,
         );
-        let strikes = options::rows::columns(width);
+        let strikes = Geometry::new(width);
         if self.in_chain() {
-            options::rows::header(&mut body, width, &strikes);
+            options::rows::header(&mut body, &strikes);
         } else if self.shows_header() && !rows.items.is_empty() {
             column_header(&mut body, &columns, width);
         }
@@ -90,6 +93,7 @@ impl SymbolPicker {
                         section_heading(ui, head);
                     }
                     let state = self.row_state(index, item, env);
+                    let mut side = None;
                     let (response, out) = match item {
                         Item::Market(result) => {
                             let names = self.caches.names.of(result);
@@ -110,8 +114,12 @@ impl SymbolPicker {
                             let names = self.caches.names.of(result);
                             list::row(ui, result, &names, state, replacing, &columns)
                         }
-                        Item::Contract(contract) => {
-                            options::rows::row(ui, contract, state, replacing, &strikes)
+                        Item::Strike(strike) => {
+                            let sides = self.chain_sides(strike, state, env);
+                            let (response, out, chosen) =
+                                options::rows::row(ui, strike, &sides, replacing, &strikes);
+                            side = Some(chosen);
+                            (response, out)
                         }
                     };
                     // A hairline between neighbours, none against the highlighted box or a
@@ -129,8 +137,12 @@ impl SymbolPicker {
                     } else if reveal && state.highlighted {
                         response.scroll_to_me(None);
                     }
-                    if (out.hovered && pointer_moved) || out.opened_menu {
+                    if (out.hovered && pointer_moved) || out.opened_menu || out.pick {
                         self.highlight = index;
+                        // The cursor goes to the half of the strike the pointer is on.
+                        if let Some(side) = side {
+                            self.options.set_right(side);
+                        }
                     }
                     if out.tick {
                         self.tick(item);
@@ -146,7 +158,13 @@ impl SymbolPicker {
                         Some(self.add_kind())
                     } else if out.pick {
                         // A click on a market already drawn here, while comparing, does nothing.
-                        (!(state.offer.primary == Primary::Compare && state.overlaid))
+                        let overlaid = match (item, side) {
+                            (Item::Strike(strike), Some(side)) => strike
+                                .contract(side)
+                                .is_some_and(|contract| offer::overlaid(env, &contract.result)),
+                            _ => state.overlaid,
+                        };
+                        (!(state.offer.primary == Primary::Compare && overlaid))
                             .then(|| self.default_kind())
                     } else {
                         None
@@ -158,9 +176,9 @@ impl SymbolPicker {
                                 Some((Pick::Market(result.clone()), kind))
                             }
                             Item::Tile(tile) => Some((Self::tile_pick(tile), kind)),
-                            Item::Contract(contract) => {
-                                Some((Pick::Market(contract.result.clone()), kind))
-                            }
+                            Item::Strike(strike) => side
+                                .and_then(|side| strike.contract(side))
+                                .map(|contract| (Pick::Market(contract.result.clone()), kind)),
                             Item::Event(_) | Item::Underlying(_) => None,
                         };
                     }
@@ -202,17 +220,40 @@ impl SymbolPicker {
             return;
         };
         let width = ui.available_width() - ui.spacing().scroll.allocated_width();
-        match options::rows::bar(
-            ui,
-            width,
-            self.options.source().unwrap_or(options::DEFAULT_SOURCE),
-            &underlying,
-            self.options.underlying_price(),
-            self.options.right(),
-        ) {
-            Some(ChainPressed::Back) => self.leave_chain(),
-            Some(ChainPressed::Side(right)) => self.set_right(right),
-            None => {}
+        let bar = options::rows::Bar {
+            source: self.options.source().unwrap_or(options::DEFAULT_SOURCE),
+            underlying: &underlying,
+            price: self.options.underlying_price(),
+            expires: self
+                .options
+                .expiry()
+                .map(|day| options::rows::expires(day, crate::clock::now_ms())),
+        };
+        if options::rows::bar(ui, width, &bar) {
+            self.leave_chain();
+        }
+    }
+
+    /// How each half of a strike's row stands: held by the tab, drawn over the chart. The
+    /// highlight is the row's, and goes to the half the cursor is on.
+    fn chain_sides<'a>(&'a self, strike: &StrikeRow, state: RowState, env: &Env) -> Sides<'a> {
+        let of = |contract: Option<&options::ContractRow>| {
+            let Some(contract) = contract else {
+                return state;
+            };
+            let market = InstrumentId::new(contract.result.source, &contract.result.full_symbol);
+            RowState {
+                on_chart: offer::holds_market(self.mode, &market, env),
+                overlaid: offer::overlaid(env, &contract.result),
+                ..state
+            }
+        };
+        Sides {
+            call: of(strike.call.as_ref()),
+            put: of(strike.put.as_ref()),
+            underlying: self.options.underlying().unwrap_or_default(),
+            price: self.options.underlying_price(),
+            now_ms: crate::clock::now_ms(),
         }
     }
 

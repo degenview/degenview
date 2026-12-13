@@ -3976,6 +3976,19 @@ msgctxt "script inputs"
 msgid "Compact"
 msgstr "紧凑"
 
+#: src/ui/pine/settings_popover.rs
+msgctxt "script inputs"
+msgid "Auto apply"
+msgstr "自动应用"
+
+#: src/ui/pine/settings_popover.rs
+msgid "Undock"
+msgstr "取消停靠"
+
+#: src/ui/pine/settings_popover.rs
+msgid "Dock beside the charts"
+msgstr "停靠在图表旁"
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Compact stats"
 msgstr "精简统计"
@@ -24221,12 +24234,20 @@ msgid "Option"
 msgstr "期权"
 
 msgctxt "option chain column"
-msgid "Ask"
-msgstr "卖价"
+msgid "Bid × Ask"
+msgstr "买价 × 卖价"
 
 msgctxt "option chain column"
-msgid "Bid"
-msgstr "买价"
+msgid "Breakeven"
+msgstr "盈亏平衡"
+
+msgctxt "option chain column"
+msgid "Delta"
+msgstr "Delta"
+
+msgctxt "option chain column"
+msgid "Distance"
+msgstr "距离"
 
 msgctxt "option chain column"
 msgid "IV"
@@ -24243,6 +24264,10 @@ msgstr "持仓量"
 msgctxt "option chain column"
 msgid "Strike"
 msgstr "行权价"
+
+msgctxt "option chain column"
+msgid "Theo price"
+msgstr "理论价"
 
 msgctxt "option chain column"
 msgid "Volume"
@@ -24524,3 +24549,25 @@ msgstr "64 个字母和数字"
 #: src/ui/settings/broker_words.rs
 msgid "Shown once, when the key is created"
 msgstr "只显示一次，在创建密钥时"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires today"
+msgstr "今日到期"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires tomorrow"
+msgstr "明日到期"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires in {count} day"
+msgid_plural "Expires in {count} days"
+msgstr[0] "{count} 天后到期"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Tomorrow"
+msgstr "明天"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "in {count} day"
+msgid_plural "in {count} days"
+msgstr[0] "{count} 天后"

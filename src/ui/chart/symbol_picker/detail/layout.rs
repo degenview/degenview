@@ -15,6 +15,8 @@ const BUTTON_FOOT: f32 = 16.0;
 const BUTTON_GAP: f32 = 10.0;
 const CHART_MAX: f32 = 112.0;
 const CHART_MIN: f32 = 48.0;
+/// An option contract's chart is shorter: the room is for its figures.
+const CONTRACT_CHART_MAX: f32 = 64.0;
 /// Below this height the panel tightens up.
 const COMPACT_BELOW: f32 = 360.0;
 /// The name and what it trades, beside the artwork.
@@ -52,6 +54,15 @@ pub struct Market {
 
 /// Shares `panel` out for a market with or without a button and other markets to list.
 pub fn market(panel: Rect, has_button: bool, has_related: bool) -> Market {
+    parts(panel, has_button, has_related, CHART_MAX)
+}
+
+/// [`market`] for an option contract, whose figures take what a short chart leaves.
+pub fn contract(panel: Rect, has_button: bool) -> Market {
+    parts(panel, has_button, true, CONTRACT_CHART_MAX)
+}
+
+fn parts(panel: Rect, has_button: bool, has_related: bool, chart_max: f32) -> Market {
     let compact = panel.height() < COMPACT_BELOW;
     let (pad, price, gap) = if compact {
         (14.0, 36.0, 8.0)
@@ -77,10 +88,10 @@ pub fn market(panel: Rect, has_button: bool, has_related: bool) -> Market {
     let status = take(STATUS, gap);
     let free = bottom - status.bottom() - gap;
     let (chart, related) = if has_related && free >= CHART_MIN + 16.0 + RELATED_MIN {
-        let chart = (free - RELATED_MIN).min(CHART_MAX);
+        let chart = (free - RELATED_MIN).min(chart_max);
         (chart, Some(free - chart))
     } else {
-        (free.clamp(CHART_MIN, CHART_MAX), None)
+        (free.clamp(CHART_MIN, chart_max), None)
     };
     let chart = take(chart, 0.0);
     let related = related.map(|height| take(height, 0.0));

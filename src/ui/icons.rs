@@ -43,6 +43,8 @@ pub enum Icon {
     TriangleFill,
     XmarkCircleFill,
     Xmark,
+    /// A thumbtack: keeps a panel where it is.
+    Pin,
     Sliders,
     Filter,
     CircleDashed,
@@ -787,6 +789,17 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
         Icon::Xmark => {
             line(&[p(3.5, 3.5), p(12.5, 12.5)]);
             line(&[p(12.5, 3.5), p(3.5, 12.5)]);
+        }
+        Icon::Pin => {
+            closed(&[
+                p(5.6, 2.2),
+                p(10.4, 2.2),
+                p(10.4, 6.4),
+                p(12.2, 8.4),
+                p(3.8, 8.4),
+                p(5.6, 6.4),
+            ]);
+            line(&[p(8.0, 8.4), p(8.0, 13.8)]);
         }
         Icon::Sliders => {
             for (y, x) in [(3.5, 10.0), (8.0, 5.5), (12.5, 9.5)] {

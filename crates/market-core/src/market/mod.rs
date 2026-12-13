@@ -22,6 +22,7 @@ pub mod live;
 pub mod natives;
 pub mod oanda;
 pub mod option;
+pub mod option_price;
 pub(crate) mod pm_series;
 pub mod quote;
 pub mod samples;

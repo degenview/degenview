@@ -4004,6 +4004,19 @@ msgctxt "script inputs"
 msgid "Compact"
 msgstr "Compacto"
 
+#: src/ui/pine/settings_popover.rs
+msgctxt "script inputs"
+msgid "Auto apply"
+msgstr "Aplicar automáticamente"
+
+#: src/ui/pine/settings_popover.rs
+msgid "Undock"
+msgstr "Desacoplar"
+
+#: src/ui/pine/settings_popover.rs
+msgid "Dock beside the charts"
+msgstr "Acoplar junto a los gráficos"
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Compact stats"
 msgstr "Estadísticas compactas"
@@ -24436,12 +24449,20 @@ msgid "Option"
 msgstr "Opción"
 
 msgctxt "option chain column"
-msgid "Ask"
-msgstr "Ask"
+msgid "Bid × Ask"
+msgstr "Bid × Ask"
 
 msgctxt "option chain column"
-msgid "Bid"
-msgstr "Bid"
+msgid "Breakeven"
+msgstr "Equilibrio"
+
+msgctxt "option chain column"
+msgid "Delta"
+msgstr "Delta"
+
+msgctxt "option chain column"
+msgid "Distance"
+msgstr "Distancia"
 
 msgctxt "option chain column"
 msgid "IV"
@@ -24458,6 +24479,10 @@ msgstr "Int. abierto"
 msgctxt "option chain column"
 msgid "Strike"
 msgstr "Ejercicio"
+
+msgctxt "option chain column"
+msgid "Theo price"
+msgstr "Precio teórico"
 
 msgctxt "option chain column"
 msgid "Volume"
@@ -24740,3 +24765,27 @@ msgstr "64 letras y dígitos"
 #: src/ui/settings/broker_words.rs
 msgid "Shown once, when the key is created"
 msgstr "Se muestra una sola vez, al crear la clave"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires today"
+msgstr "Vence hoy"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires tomorrow"
+msgstr "Vence mañana"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires in {count} day"
+msgid_plural "Expires in {count} days"
+msgstr[0] "Vence en {count} día"
+msgstr[1] "Vence en {count} días"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Tomorrow"
+msgstr "Mañana"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "in {count} day"
+msgid_plural "in {count} days"
+msgstr[0] "en {count} día"
+msgstr[1] "en {count} días"
