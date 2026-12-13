@@ -24785,3 +24785,13 @@ msgid "Expires in {count} day"
 msgid_plural "Expires in {count} days"
 msgstr[0] "Läuft in {count} Tag ab"
 msgstr[1] "Läuft in {count} Tagen ab"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Tomorrow"
+msgstr "Morgen"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "in {count} day"
+msgid_plural "in {count} days"
+msgstr[0] "in {count} Tag"
+msgstr[1] "in {count} Tagen"

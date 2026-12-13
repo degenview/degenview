@@ -356,6 +356,16 @@ pub fn expires(expiry_day: i64, now_ms: i64) -> String {
     }
 }
 
+/// How long a date has left, short enough for a pull-down's rows: "in 5 days".
+pub fn time_left(expiry_day: i64, now_ms: i64) -> String {
+    match days_to_expiry(expiry_day, now_ms) {
+        None => tr!("Expired").to_owned(),
+        Some(0) => tr!("Today").to_owned(),
+        Some(1) => tr!("Tomorrow").to_owned(),
+        Some(days) => tr_n!(days.unsigned_abs(), "in {count} day", "in {count} days"),
+    }
+}
+
 /// What the bar above the strikes names: the chain's stock, its price, the date on screen and who
 /// lists it.
 pub struct Bar<'a> {
@@ -942,6 +952,9 @@ mod tests {
         assert_eq!(expires(day, close - 17 * 3_600_000), "Expires tomorrow");
         assert_eq!(expires(day, close - 30 * 86_400_000), "Expires in 30 days");
         assert_eq!(expires(day, close), "Expired");
+        assert_eq!(time_left(day, close - 1), "Today");
+        assert_eq!(time_left(day, close - 17 * 3_600_000), "Tomorrow");
+        assert_eq!(time_left(day, close - 30 * 86_400_000), "in 30 days");
     }
 
     #[test]

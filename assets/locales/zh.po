@@ -24505,3 +24505,12 @@ msgstr "明日到期"
 msgid "Expires in {count} day"
 msgid_plural "Expires in {count} days"
 msgstr[0] "{count} 天后到期"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Tomorrow"
+msgstr "明天"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "in {count} day"
+msgid_plural "in {count} days"
+msgstr[0] "{count} 天后"

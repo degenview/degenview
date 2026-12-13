@@ -24815,3 +24815,13 @@ msgid "Expires in {count} day"
 msgid_plural "Expires in {count} days"
 msgstr[0] "{count} दिन में समाप्त होता है"
 msgstr[1] "{count} दिनों में समाप्त होता है"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Tomorrow"
+msgstr "कल"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "in {count} day"
+msgid_plural "in {count} days"
+msgstr[0] "{count} दिन में"
+msgstr[1] "{count} दिनों में"

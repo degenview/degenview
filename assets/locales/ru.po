@@ -26463,3 +26463,14 @@ msgid_plural "Expires in {count} days"
 msgstr[0] "Истекает через {count} день"
 msgstr[1] "Истекает через {count} дня"
 msgstr[2] "Истекает через {count} дней"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Tomorrow"
+msgstr "Завтра"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "in {count} day"
+msgid_plural "in {count} days"
+msgstr[0] "через {count} день"
+msgstr[1] "через {count} дня"
+msgstr[2] "через {count} дней"

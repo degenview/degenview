@@ -20822,11 +20822,16 @@ msgstr ""
 
 #: src/model/alert/feed.rs
 #: src/model/mcp/activity.rs
+#: src/ui/chart/symbol_picker/options/rows.rs
 msgid "Today"
 msgstr ""
 
 #: src/pine_studio/menu_bar/edit.rs
 msgid "Toggle Comment"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Tomorrow"
 msgstr ""
 
 #: src/model/watchlist/mod.rs
@@ -23109,6 +23114,12 @@ msgstr ""
 #: src/pine_studio/editor/navigation.rs
 msgid "in {context}"
 msgstr ""
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "in {count} day"
+msgid_plural "in {count} days"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/pine_studio/debug/panel/mod.rs
 msgid "in {frame}"

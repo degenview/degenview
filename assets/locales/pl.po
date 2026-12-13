@@ -27397,3 +27397,14 @@ msgid_plural "Expires in {count} days"
 msgstr[0] "Wygasa za {count} dzień"
 msgstr[1] "Wygasa za {count} dni"
 msgstr[2] "Wygasa za {count} dni"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Tomorrow"
+msgstr "Jutro"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "in {count} day"
+msgid_plural "in {count} days"
+msgstr[0] "za {count} dzień"
+msgstr[1] "za {count} dni"
+msgstr[2] "za {count} dni"

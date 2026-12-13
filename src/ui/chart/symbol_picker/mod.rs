@@ -1283,7 +1283,11 @@ impl SymbolPicker {
     fn filter_menu(&self) -> Option<FilterMenu> {
         if self.in_chain() {
             // The chain's source was chosen with its stock, so what is left to choose is the date.
-            FilterMenu::expiries(self.options.expiries(), self.options.expiry())
+            FilterMenu::expiries(
+                self.options.expiries(),
+                self.options.expiry(),
+                crate::clock::now_ms(),
+            )
         } else if self.scope == Scope::Dashboards {
             FilterMenu::portfolios(&self.portfolios, self.card_scope_in_use())
         } else {

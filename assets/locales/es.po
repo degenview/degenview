@@ -24722,3 +24722,13 @@ msgid "Expires in {count} day"
 msgid_plural "Expires in {count} days"
 msgstr[0] "Vence en {count} día"
 msgstr[1] "Vence en {count} días"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Tomorrow"
+msgstr "Mañana"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "in {count} day"
+msgid_plural "in {count} days"
+msgstr[0] "en {count} día"
+msgstr[1] "en {count} días"
