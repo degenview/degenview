@@ -12,7 +12,7 @@
   `AlertEngine::set_muted`): defined, not polled or evaluated, so one Mac notifies. Keep runtime
   fields out of `sync::record::project`'s alert projection.
 - Unseen count comes from `alerts.lastSeenAt`, never an event flag (snapshot replacement rewrites
-  events). `ui::alert::banner` shows over every workspace.
+  events). `ui::alert::banner` shows over every workspace: the state is one shared `SharedAlertBanner` and each tab window paints it (an egui area stays in the viewport that drew it, and the root viewport is hidden, so painting from `update` shows nothing).
 - `PineSubscriptionHost::failure` exposes runtime-only `ScriptFailure` (compile error or stopped
   script). The Scripts tab shows it and `degenview_list_pine_alerts` reports `cannot_run`. A build
   that compiles the script again needs no re-arm. Runtime errors stop the run until a history
