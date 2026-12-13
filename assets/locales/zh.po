@@ -24571,3 +24571,43 @@ msgstr "明天"
 msgid "in {count} day"
 msgid_plural "in {count} days"
 msgstr[0] "{count} 天后"
+
+#: src/ui/alert/editor.rs
+msgid "Sound alert"
+msgstr "声音提醒"
+
+#: src/ui/alert/editor.rs
+msgid "Play a sound when this alert triggers."
+msgstr "此提醒触发时播放提示音。"
+
+#: src/model/alert/mod.rs
+msgid "Chime"
+msgstr "铃声"
+
+#: src/model/alert/mod.rs
+msgid "Bell"
+msgstr "钟声"
+
+#: src/model/alert/mod.rs
+msgid "Tick"
+msgstr "滴答"
+
+#: src/model/alert/mod.rs
+msgid "1 time"
+msgstr "1 次"
+
+#: src/model/alert/mod.rs
+msgid "2 times"
+msgstr "2 次"
+
+#: src/model/alert/mod.rs
+msgid "3 times"
+msgstr "3 次"
+
+#: src/model/alert/mod.rs
+msgid "5 times"
+msgstr "5 次"
+
+#: src/ui/alert/editor.rs
+msgid "Repeat"
+msgstr "重复"

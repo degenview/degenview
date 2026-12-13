@@ -71,6 +71,21 @@ fn editing_an_alert_definition_changes_the_projection() {
 }
 
 #[test]
+fn an_alerts_sound_is_part_of_its_definition() {
+    let mut changed = alert("Active", true, 1.0, 1);
+    changed["sound_enabled"] = json!(true);
+    changed["sound"] = json!("Bell");
+    changed["sound_repeat"] = json!("Twice");
+    let before = project_row("price_alert", "5", &row(alert("Active", true, 1.0, 1)));
+    let after = project_row("price_alert", "5", &row(changed));
+    assert_ne!(before[0].hash, after[0].hash);
+    let body: Value = serde_json::from_slice(&after[0].payload).unwrap();
+    assert_eq!(body["sound_enabled"], true);
+    assert_eq!(body["sound"], "Bell");
+    assert_eq!(body["sound_repeat"], "Twice");
+}
+
+#[test]
 fn runtime_fields_never_appear_in_the_alert_payload() {
     let projected = project_row("price_alert", "5", &row(alert("Active", true, 1.0, 1)));
     let body: Value = serde_json::from_slice(&projected[0].payload).unwrap();

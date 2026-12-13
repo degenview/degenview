@@ -40,6 +40,61 @@ pub enum AlertState {
     Unsupported,
 }
 
+/// The sound an alert plays when it fires. Each name is also the message a person reads, so the
+/// choice follows the app's language.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+pub enum AlertSound {
+    #[default]
+    Chime,
+    Bell,
+    Tick,
+}
+
+impl AlertSound {
+    pub const ALL: [Self; 3] = [Self::Chime, Self::Bell, Self::Tick];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Chime => crate::i18n::tr!("Chime"),
+            Self::Bell => crate::i18n::tr!("Bell"),
+            Self::Tick => crate::i18n::tr!("Tick"),
+        }
+    }
+}
+
+/// How many times an alert's sound is played, one after another.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+pub enum AlertSoundRepeat {
+    #[default]
+    Once,
+    Twice,
+    ThreeTimes,
+    FiveTimes,
+}
+
+impl AlertSoundRepeat {
+    pub const ALL: [Self; 4] = [Self::Once, Self::Twice, Self::ThreeTimes, Self::FiveTimes];
+
+    /// The play count this choice asks for.
+    pub fn count(self) -> u8 {
+        match self {
+            Self::Once => 1,
+            Self::Twice => 2,
+            Self::ThreeTimes => 3,
+            Self::FiveTimes => 5,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Once => crate::i18n::tr!("1 time"),
+            Self::Twice => crate::i18n::tr!("2 times"),
+            Self::ThreeTimes => crate::i18n::tr!("3 times"),
+            Self::FiveTimes => crate::i18n::tr!("5 times"),
+        }
+    }
+}
+
 /// What an alert watches for. `RisesBy`/`FallsBy` carry the reference price and the
 /// target derived from it when the alert was made, so only `target` is evaluated.
 #[derive(Clone, Debug, PartialEq)]
@@ -393,6 +448,13 @@ pub struct PriceAlert {
     /// The webhook body with `{{placeholders}}`; `None` sends the default template.
     #[serde(default)]
     pub webhook_message: Option<String>,
+    /// Whether firing plays a sound. Off by default, as alerts used to be silent.
+    #[serde(default)]
+    pub sound_enabled: bool,
+    #[serde(default)]
+    pub sound: AlertSound,
+    #[serde(default)]
+    pub sound_repeat: AlertSoundRepeat,
 }
 
 fn yes() -> bool {
@@ -418,6 +480,9 @@ impl PriceAlert {
             updated_at_ms: now_ms,
             webhook_endpoint_ids: Vec::new(),
             webhook_message: None,
+            sound_enabled: false,
+            sound: AlertSound::default(),
+            sound_repeat: AlertSoundRepeat::default(),
         }
     }
 
@@ -427,9 +492,9 @@ impl PriceAlert {
     }
 
     /// Whether `other` is this alert as far as a planned edit is concerned: the same market,
-    /// condition, currency, frequency, state, note and webhook settings. What the runtime keeps
-    /// moving on its own (armed flag, last price, fingerprint, timestamps) is not compared, so
-    /// a quote tick does not invalidate a plan.
+    /// condition, currency, frequency, state, note, webhook settings and sound. What the runtime
+    /// keeps moving on its own (armed flag, last price, fingerprint, timestamps) is not compared,
+    /// so a quote tick does not invalidate a plan.
     pub fn same_definition(&self, other: &Self) -> bool {
         self.id == other.id
             && self.asset.key() == other.asset.key()
@@ -440,6 +505,9 @@ impl PriceAlert {
             && self.note == other.note
             && self.webhook_endpoint_ids == other.webhook_endpoint_ids
             && self.webhook_message == other.webhook_message
+            && self.sound_enabled == other.sound_enabled
+            && self.sound == other.sound
+            && self.sound_repeat == other.sound_repeat
     }
 }
 
@@ -826,6 +894,26 @@ mod tests {
         assert_eq!(alert.unit, PriceUnit::Quote);
         assert!(alert.webhook_endpoint_ids.is_empty());
         assert_eq!(alert.webhook_message, None);
+        assert!(!alert.sound_enabled, "a missing switch keeps it silent");
+        assert_eq!(alert.sound, AlertSound::Chime);
+        assert_eq!(alert.sound_repeat, AlertSoundRepeat::Once);
+    }
+
+    #[test]
+    fn a_changed_sound_is_a_changed_definition() {
+        let alert = PriceAlert::new(asset(), AlertCondition::CrossesAbove { target: 1.0 }, 5);
+        assert!(alert.same_definition(&alert.clone()));
+        let mut toggled = alert.clone();
+        toggled.sound_enabled = true;
+        assert!(!alert.same_definition(&toggled));
+        let mut other_sound = alert.clone();
+        other_sound.sound_enabled = true;
+        other_sound.sound = AlertSound::Bell;
+        assert!(!alert.same_definition(&other_sound));
+        let mut other_repeat = alert.clone();
+        other_repeat.sound_enabled = true;
+        other_repeat.sound_repeat = AlertSoundRepeat::FiveTimes;
+        assert!(!alert.same_definition(&other_repeat));
     }
 
     #[test]

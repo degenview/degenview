@@ -18,6 +18,10 @@ finish-args:
   - --share=ipc
   - --socket=wayland
   - --socket=fallback-x11
+  # Price alerts play their own sound through the platform's player (pw-play or paplay), which
+  # reaches the sound server over PulseAudio's socket: without it the sandbox has the players and
+  # no audio.
+  - --socket=pulseaudio
   # Chart rendering (wgpu / GL).
   - --device=dri
 

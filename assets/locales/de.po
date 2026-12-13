@@ -24852,3 +24852,43 @@ msgid "in {count} day"
 msgid_plural "in {count} days"
 msgstr[0] "in {count} Tag"
 msgstr[1] "in {count} Tagen"
+
+#: src/ui/alert/editor.rs
+msgid "Sound alert"
+msgstr "Tonalarm"
+
+#: src/ui/alert/editor.rs
+msgid "Play a sound when this alert triggers."
+msgstr "Ein Tonsignal abspielen, wenn dieser Alarm auslöst."
+
+#: src/model/alert/mod.rs
+msgid "Chime"
+msgstr "Klang"
+
+#: src/model/alert/mod.rs
+msgid "Bell"
+msgstr "Glocke"
+
+#: src/model/alert/mod.rs
+msgid "Tick"
+msgstr "Ticken"
+
+#: src/model/alert/mod.rs
+msgid "1 time"
+msgstr "1-mal"
+
+#: src/model/alert/mod.rs
+msgid "2 times"
+msgstr "2-mal"
+
+#: src/model/alert/mod.rs
+msgid "3 times"
+msgstr "3-mal"
+
+#: src/model/alert/mod.rs
+msgid "5 times"
+msgstr "5-mal"
+
+#: src/ui/alert/editor.rs
+msgid "Repeat"
+msgstr "Wiederholungen"

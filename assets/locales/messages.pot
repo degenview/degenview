@@ -217,6 +217,10 @@ msgstr ""
 msgid "1 of {waiting} waiting. Expires in {time}."
 msgstr ""
 
+#: src/model/alert/mod.rs
+msgid "1 time"
+msgstr ""
+
 #: src/service/snapshot/providers/imgbb.rs
 msgid "1 week"
 msgstr ""
@@ -235,6 +239,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "2  Columns"
+msgstr ""
+
+#: src/model/alert/mod.rs
+msgid "2 times"
 msgstr ""
 
 #: src/pine_studio/preview/history.rs
@@ -262,6 +270,10 @@ msgstr ""
 msgid "3  Symbols"
 msgstr ""
 
+#: src/model/alert/mod.rs
+msgid "3 times"
+msgstr ""
+
 #: src/model/portfolio/statistics.rs
 #: src/service/snapshot/providers/imgbb.rs
 msgid "30 days"
@@ -274,6 +286,10 @@ msgstr ""
 #: src/ui/market_flow/flow.rs
 #: src/ui/market_flow/mod.rs
 msgid "5 minutes"
+msgstr ""
+
+#: src/model/alert/mod.rs
+msgid "5 times"
 msgstr ""
 
 #: src/pine_studio/preview/history.rs
@@ -2566,6 +2582,10 @@ msgstr ""
 msgid "Before market open"
 msgstr ""
 
+#: src/model/alert/mod.rs
+msgid "Bell"
+msgstr ""
+
 #: src/model/alert/draft/mod.rs
 msgid "Below"
 msgstr ""
@@ -3717,6 +3737,10 @@ msgstr ""
 
 #: src/model/watchlist/mod.rs
 msgid "Chg%"
+msgstr ""
+
+#: src/model/alert/mod.rs
+msgid "Chime"
 msgstr ""
 
 #: src/ui/tradingview/choose/mod.rs
@@ -14153,6 +14177,10 @@ msgstr ""
 msgid "Play a sound when a paper order is filled."
 msgstr ""
 
+#: src/ui/alert/editor.rs
+msgid "Play a sound when this alert triggers."
+msgstr ""
+
 #: src/ui/settings/window.rs
 msgid "Play an alert sound when a notification is delivered."
 msgstr ""
@@ -15586,6 +15614,10 @@ msgstr ""
 #: src/model/chart/kind.rs
 #: src/ui/pine/report.rs
 msgid "Renko"
+msgstr ""
+
+#: src/ui/alert/editor.rs
+msgid "Repeat"
 msgstr ""
 
 #: src/ui/drawing/content/sheet.rs
@@ -17779,8 +17811,13 @@ msgstr ""
 msgid "Sort By"
 msgstr ""
 
+#: src/ui/alert/editor.rs
 #: src/ui/settings/window.rs
 msgid "Sound"
+msgstr ""
+
+#: src/ui/alert/editor.rs
+msgid "Sound alert"
 msgstr ""
 
 #: src/ui/chart/settings/style.rs
@@ -20649,6 +20686,10 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "Three quarters by"
+msgstr ""
+
+#: src/model/alert/mod.rs
+msgid "Tick"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs

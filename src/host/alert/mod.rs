@@ -8,13 +8,13 @@ use crate::model::alert::engine::AlertEngine;
 use crate::model::alert::feed::UnseenAlerts;
 use crate::model::alert::message::render_for_event;
 use crate::model::alert::notification::{
-    begin_attempt, delivered, failed, notifications_enabled, pending_deliveries,
-    price_alert_content, script_alert_content, suppressed,
+    alert_plays_its_own_sound, begin_attempt, delivered, failed, notifications_enabled,
+    pending_deliveries, price_alert_content, script_alert_content, suppressed,
 };
 use crate::model::alert::pine::PineAlertSubscription;
 use crate::model::alert::{
     AlertNotificationSettings, AlertPersistenceSnapshot, AlertRuntimeHealth, AlertTriggerEvent,
-    FxRates, MarketQuote, PriceUnit,
+    FxRates, MarketQuote, PriceAlert, PriceUnit,
 };
 use crate::model::watchlist::quote::maximum_price_age_secs;
 use crate::model::webhook::WebhookDeliverySource;
@@ -22,6 +22,7 @@ use crate::model::webhook::policy::price_event_is_sendable;
 use crate::pine::runtime::state::AlertEvent;
 use crate::service::alert::macos_notifications::Notifier;
 use crate::service::keychain::webhook_secrets::KeychainWebhookSecretStore;
+use crate::service::sound::Sounder;
 use crate::service::watchlist_quotes::WatchlistQuoteBook;
 use crate::service::webhook::delivery::{self, Mode, UreqTransport};
 use crate::store::{SharedStore, Store};
@@ -340,7 +341,8 @@ impl AlertHost {
             let pending = pending_deliveries(&self.engine.snapshot().history, now_ms);
             let mut updates = Vec::new();
             for event in pending {
-                let content = price_alert_content(event, self.settings());
+                let content =
+                    price_alert_content(event, self.settings(), self.plays_its_own_sound(event));
                 let attempted = begin_attempt(&event.delivery, now_ms);
                 let record = match notifier.deliver(&content) {
                     Ok(()) => delivered(&attempted),
@@ -353,6 +355,34 @@ impl AlertHost {
         for (event_id, record) in updates {
             self.engine.mark_delivery(event_id, record);
             self.dirty = true;
+        }
+    }
+
+    /// The alert behind a trigger, if this Mac still has it.
+    fn alert_for(&self, event: &AlertTriggerEvent) -> Option<&PriceAlert> {
+        self.engine
+            .snapshot()
+            .alerts
+            .iter()
+            .find(|alert| alert.id == event.alert_id)
+    }
+
+    /// Whether the alert behind `event` plays the sound it chose, under the master sound switch.
+    fn plays_its_own_sound(&self, event: &AlertTriggerEvent) -> bool {
+        self.alert_for(event)
+            .is_some_and(|alert| alert_plays_its_own_sound(alert, self.settings()))
+    }
+
+    /// Plays the sound each alert that just fired asked for, so an alert sounds the same whether
+    /// this app or the login-item agent evaluates it. An alert with its own sound off, one the
+    /// master switch silences, and an event whose alert is gone all play nothing.
+    pub fn play_alert_sounds(&self, events: &[AlertTriggerEvent], sounder: &dyn Sounder) {
+        for event in events {
+            if let Some(alert) = self.alert_for(event)
+                && alert_plays_its_own_sound(alert, self.settings())
+            {
+                sounder.play_alert(alert.sound, alert.sound_repeat);
+            }
         }
     }
 
@@ -653,5 +683,148 @@ mod tests {
         assert!(!fires_on("GC=F", 661));
         assert!(fires_on("EURUSD=X", 40));
         assert!(!fires_on("EURUSD=X", 605));
+    }
+
+    mod sound_and_notification {
+        use super::*;
+        use crate::model::alert::notification::NotificationContent;
+        use crate::model::alert::{
+            AlertAsset, AlertCondition, AlertSound, AlertSoundRepeat, PriceAlert,
+        };
+        use crate::model::watchlist::quote::WatchlistQuote;
+        use crate::service::sound::Sound;
+        use degenview_market_core::{DataSource, InstrumentId};
+        use std::collections::HashMap;
+        use std::sync::Mutex;
+
+        /// What the host asked the notifier and the sounder for, so the two can be compared.
+        #[derive(Default)]
+        struct Recording {
+            chimes: Mutex<Vec<bool>>,
+            played: Mutex<Vec<(AlertSound, AlertSoundRepeat)>>,
+        }
+
+        impl Recording {
+            fn chimes(&self) -> Vec<bool> {
+                self.chimes.lock().unwrap().clone()
+            }
+
+            fn played(&self) -> Vec<(AlertSound, AlertSoundRepeat)> {
+                self.played.lock().unwrap().clone()
+            }
+        }
+
+        impl Notifier for Recording {
+            fn deliver(&self, content: &NotificationContent) -> Result<(), String> {
+                self.chimes.lock().unwrap().push(content.sound);
+                Ok(())
+            }
+        }
+
+        impl Sounder for Recording {
+            fn play(&self, _: Sound) {
+                panic!("a price alert never plays a paper-fill sound");
+            }
+
+            fn play_alert(&self, sound: AlertSound, repeat: AlertSoundRepeat) {
+                self.played.lock().unwrap().push((sound, repeat));
+            }
+        }
+
+        /// An alert at 100 crossed by a price of 110, fired now, with the sound state and the
+        /// master switches given.
+        fn fire(
+            sound_on: bool,
+            settings: AlertNotificationSettings,
+            now_ms: i64,
+        ) -> (AlertHost, Vec<AlertTriggerEvent>) {
+            let store = Store::open_in_memory().expect("open");
+            let instrument = InstrumentId::new(DataSource::Binance, "BTCUSDT");
+            let mut alert = PriceAlert::new(
+                AlertAsset::new(instrument.clone(), "BTC", "Bitcoin"),
+                AlertCondition::CrossesAbove { target: 100.0 },
+                now_ms,
+            );
+            alert.sound_enabled = sound_on;
+            alert.sound = AlertSound::Bell;
+            alert.sound_repeat = AlertSoundRepeat::Twice;
+            store
+                .enqueue_alert_command(&AlertRuntimeCommand::new(
+                    AlertRuntimeCommandPayload::Save {
+                        alert: Box::new(alert),
+                        baseline: Some(90.0),
+                    },
+                    now_ms,
+                ))
+                .expect("queue");
+            store
+                .enqueue_alert_command(&AlertRuntimeCommand::new(
+                    AlertRuntimeCommandPayload::UpdateSettings(settings),
+                    now_ms,
+                ))
+                .expect("queue");
+            let mut host = AlertHost::load(&store, now_ms);
+            host.drain_commands(&store, now_ms);
+            let book = WatchlistQuoteBook::default();
+            book.apply(HashMap::from([(
+                instrument.key(),
+                WatchlistQuote {
+                    last: Some(110.0),
+                    timestamp_ms: Some(now_ms),
+                    ..WatchlistQuote::default()
+                },
+            )]));
+            let events = host.evaluate_from_book_with_rates(&book, &Default::default(), now_ms);
+            assert_eq!(events.len(), 1, "the alert fires");
+            (host, events)
+        }
+
+        /// The three combinations a person can set: one sound, never two.
+        #[test]
+        fn the_alert_sound_and_the_notification_chime_are_never_heard_together() {
+            // Sound on globally and on the alert: its own WAV plays and the notification is silent.
+            let recorded = Recording::default();
+            let (mut host, events) = fire(true, AlertNotificationSettings::default(), 1_000);
+            host.dispatch_notifications(&recorded, 2_000);
+            host.play_alert_sounds(&events, &recorded);
+            assert_eq!(recorded.chimes(), vec![false]);
+            assert_eq!(
+                recorded.played(),
+                vec![(AlertSound::Bell, AlertSoundRepeat::Twice)]
+            );
+
+            // The alert's own sound off: the notification keeps its chime.
+            let recorded = Recording::default();
+            let (mut host, events) = fire(false, AlertNotificationSettings::default(), 1_000);
+            host.dispatch_notifications(&recorded, 2_000);
+            host.play_alert_sounds(&events, &recorded);
+            assert_eq!(recorded.chimes(), vec![true]);
+            assert_eq!(recorded.played(), Vec::new());
+
+            // The master switch off: neither the WAV nor the chime.
+            let recorded = Recording::default();
+            let settings = AlertNotificationSettings {
+                sound_enabled: false,
+                ..Default::default()
+            };
+            let (mut host, events) = fire(true, settings, 1_000);
+            host.dispatch_notifications(&recorded, 2_000);
+            host.play_alert_sounds(&events, &recorded);
+            assert_eq!(recorded.chimes(), vec![false]);
+            assert_eq!(
+                recorded.played(),
+                Vec::new(),
+                "the master switch is the master"
+            );
+        }
+
+        #[test]
+        fn an_event_whose_alert_is_gone_plays_nothing() {
+            let recorded = Recording::default();
+            let (host, mut events) = fire(true, AlertNotificationSettings::default(), 1_000);
+            events[0].alert_id = 999;
+            host.play_alert_sounds(&events, &recorded);
+            assert_eq!(recorded.played(), Vec::new());
+        }
     }
 }

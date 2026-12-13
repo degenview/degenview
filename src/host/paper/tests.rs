@@ -490,6 +490,14 @@ mod fill_sound {
             assert_eq!(sound, Sound::OrderFilled);
             self.0.fetch_add(1, Ordering::SeqCst);
         }
+
+        fn play_alert(
+            &self,
+            _: crate::model::alert::AlertSound,
+            _: crate::model::alert::AlertSoundRepeat,
+        ) {
+            panic!("a paper fill never plays a price-alert sound");
+        }
     }
 
     fn quote(last: f64, offset: i64) -> PaperQuote {

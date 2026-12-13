@@ -6,11 +6,14 @@
 
 use crate::i18n::tr;
 use crate::model::alert::draft::{Direction, HintTone, PriceAlertDraft};
-use crate::model::alert::{AlertAsset, AlertFrequency, FxRates, PriceAlert, PriceUnit};
+use crate::model::alert::{
+    AlertAsset, AlertFrequency, AlertSound, AlertSoundRepeat, FxRates, PriceAlert, PriceUnit,
+};
 use crate::model::webhook::WebhookEndpoint;
 use crate::service::watchlist_quotes::WatchlistQuoteBook;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, SEMIBOLD, size};
+use crate::ui::paper::form::{dropdown_field, field_label};
 use crate::ui::{theme, webhook::picker};
 use eframe::egui::{self, Color32, Id, Pos2, Rect, Sense, Stroke, Vec2};
 
@@ -261,6 +264,9 @@ fn form(
     });
     ui.add_space(18.0);
 
+    sound_section(ui, &mut state.draft);
+    ui.add_space(18.0);
+
     let context = state.draft.example_context(now_ms);
     let mut message = std::mem::take(&mut state.draft.webhook_message);
     let open_settings = picker::send_section(
@@ -285,6 +291,53 @@ fn form(
         );
     }
     open_settings
+}
+
+/// The sound this alert plays: a switch, and, once on, the sound and how often.
+fn sound_section(ui: &mut egui::Ui, draft: &mut PriceAlertDraft) {
+    kit::toggle_card(
+        ui,
+        Id::unique("price-alert-sound"),
+        Icon::Waveform,
+        tr!("Sound alert"),
+        tr!("Play a sound when this alert triggers."),
+        false,
+        &mut draft.sound_enabled,
+    );
+    if !draft.sound_enabled {
+        return;
+    }
+    ui.add_space(12.0);
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.x = 10.0;
+        ui.columns(2, |columns| {
+            let sounds: Vec<String> = AlertSound::ALL
+                .iter()
+                .map(|sound| sound.label().to_owned())
+                .collect();
+            let chosen = AlertSound::ALL
+                .iter()
+                .position(|sound| *sound == draft.sound)
+                .unwrap_or_default();
+            field_label(&mut columns[0], tr!("Sound"));
+            if let Some(index) = dropdown_field(&mut columns[0], &sounds, chosen, true) {
+                draft.sound = AlertSound::ALL[index];
+            }
+
+            let repeats: Vec<String> = AlertSoundRepeat::ALL
+                .iter()
+                .map(|repeat| repeat.label().to_owned())
+                .collect();
+            let chosen = AlertSoundRepeat::ALL
+                .iter()
+                .position(|repeat| *repeat == draft.sound_repeat)
+                .unwrap_or_default();
+            field_label(&mut columns[1], tr!("Repeat"));
+            if let Some(index) = dropdown_field(&mut columns[1], &repeats, chosen, true) {
+                draft.sound_repeat = AlertSoundRepeat::ALL[index];
+            }
+        });
+    });
 }
 
 fn header(ui: &mut egui::Ui, state: &PriceAlertEditorState) {

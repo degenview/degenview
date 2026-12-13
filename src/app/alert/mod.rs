@@ -21,6 +21,7 @@ use crate::pine::runtime::state::AlertEvent;
 use crate::service::alert::background_service::BackgroundAlertService;
 use crate::service::alert::macos_notifications::Notifier;
 use crate::service::fx::FxRateService;
+use crate::service::sound::SystemSounder;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::{SharedStore, Store};
 use crate::ui::alert::banner::{self, AlertBannerState};
@@ -163,6 +164,7 @@ impl AlertCoordinator {
                 quote_book,
                 quote_coordinator,
                 self.registration.notifier().as_ref(),
+                &SystemSounder,
                 self.fx.rates(),
                 runtime_state,
                 now,

@@ -62,7 +62,9 @@ pub use button::{
     neutral_button_width, open_button, push_button, push_button_width, sheet_button,
     sheet_button_focusable, sheet_button_width, tinted_button,
 };
-pub use card::{CARD_RADIUS, card_frame, divider, paint_card_badge, paint_well, panel_divider};
+pub use card::{
+    CARD_RADIUS, card_frame, divider, paint_card_badge, paint_well, panel_divider, toggle_card,
+};
 pub use confirm::{Alert, Confirm, ConfirmOutcome, Notice, alert, confirm, notice, notice_with};
 pub use field::{
     FIELD_HEIGHT, field, field_frame, field_hint, field_title, input_frame, plain_field,

@@ -26531,3 +26531,43 @@ msgid_plural "in {count} days"
 msgstr[0] "через {count} день"
 msgstr[1] "через {count} дня"
 msgstr[2] "через {count} дней"
+
+#: src/ui/alert/editor.rs
+msgid "Sound alert"
+msgstr "Звуковое оповещение"
+
+#: src/ui/alert/editor.rs
+msgid "Play a sound when this alert triggers."
+msgstr "Воспроизводить звук при срабатывании оповещения."
+
+#: src/model/alert/mod.rs
+msgid "Chime"
+msgstr "Перезвон"
+
+#: src/model/alert/mod.rs
+msgid "Bell"
+msgstr "Колокол"
+
+#: src/model/alert/mod.rs
+msgid "Tick"
+msgstr "Тик"
+
+#: src/model/alert/mod.rs
+msgid "1 time"
+msgstr "1 раз"
+
+#: src/model/alert/mod.rs
+msgid "2 times"
+msgstr "2 раза"
+
+#: src/model/alert/mod.rs
+msgid "3 times"
+msgstr "3 раза"
+
+#: src/model/alert/mod.rs
+msgid "5 times"
+msgstr "5 раз"
+
+#: src/ui/alert/editor.rs
+msgid "Repeat"
+msgstr "Повторения"

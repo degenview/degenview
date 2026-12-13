@@ -24882,3 +24882,43 @@ msgid "in {count} day"
 msgid_plural "in {count} days"
 msgstr[0] "{count} दिन में"
 msgstr[1] "{count} दिनों में"
+
+#: src/ui/alert/editor.rs
+msgid "Sound alert"
+msgstr "ध्वनि अलर्ट"
+
+#: src/ui/alert/editor.rs
+msgid "Play a sound when this alert triggers."
+msgstr "यह अलर्ट सक्रिय होने पर ध्वनि बजाएँ।"
+
+#: src/model/alert/mod.rs
+msgid "Chime"
+msgstr "झंकार"
+
+#: src/model/alert/mod.rs
+msgid "Bell"
+msgstr "घंटी"
+
+#: src/model/alert/mod.rs
+msgid "Tick"
+msgstr "टिक"
+
+#: src/model/alert/mod.rs
+msgid "1 time"
+msgstr "1 बार"
+
+#: src/model/alert/mod.rs
+msgid "2 times"
+msgstr "2 बार"
+
+#: src/model/alert/mod.rs
+msgid "3 times"
+msgstr "3 बार"
+
+#: src/model/alert/mod.rs
+msgid "5 times"
+msgstr "5 बार"
+
+#: src/ui/alert/editor.rs
+msgid "Repeat"
+msgstr "दोहराव"
