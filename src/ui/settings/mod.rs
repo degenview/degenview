@@ -2,6 +2,7 @@
 
 pub mod about;
 pub mod ai;
+pub mod alpaca_sign_in;
 pub mod api_keys;
 pub(in crate::ui) mod appearance;
 pub mod art;

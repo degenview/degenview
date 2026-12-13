@@ -288,6 +288,10 @@ msgstr ""
 msgid "5th percentile"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "64 letters and digits"
+msgstr ""
+
 #: src/model/portfolio/statistics.rs
 msgid "7 days"
 msgstr ""
@@ -723,6 +727,10 @@ msgstr ""
 
 #: src/ui/settings/api_keys.rs
 msgid "API credentials"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "API key"
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
@@ -1656,6 +1664,14 @@ msgstr ""
 msgid "Allowed"
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Alpaca did not accept the sign-in for market data: {reason}"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Alpaca did not give DegenView access."
+msgstr ""
+
 #: src/pine_studio/preview/chart.rs
 msgid "Alpaca isn't set up"
 msgstr ""
@@ -1667,6 +1683,10 @@ msgstr ""
 
 #: src/ui/settings/api_keys.rs
 msgid "Alpaca only shows the secret once."
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Alpaca refused the sign-in. Try again."
 msgstr ""
 
 #: src/service/provider_message.rs
@@ -2042,6 +2062,10 @@ msgstr ""
 msgid "Apply {selected} of {total} anyway"
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Approve DegenView in the browser window that opened."
+msgstr ""
+
 #: src/pine_studio/ai/panel.rs
 msgid "Approve and implement"
 msgstr ""
@@ -2253,6 +2277,10 @@ msgstr ""
 
 #: src/ui/settings/mcp/security.rs
 msgid "Authentication"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Authorize DegenView"
 msgstr ""
 
 #: src/ui/settings/window.rs
@@ -2560,6 +2588,10 @@ msgstr ""
 
 #: src/ui/chart/card/values_tooltip.rs
 msgid "Bearish flip"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Before authorizing, learn more about DegenView."
 msgstr ""
 
 #: src/ui/fundamentals/event_popover.rs
@@ -2997,6 +3029,14 @@ msgstr ""
 msgid "By Type"
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid ""
+"By allowing DegenView to access your Alpaca account, you are granting "
+"DegenView access to your account information and authorization to place "
+"transactions in your account at your direction. Alpaca does not warrant or "
+"guarantee that DegenView will work as advertised or expected."
+msgstr ""
+
 #: src/ui/chart/session_stats_view/result.rs
 msgid "By year"
 msgstr ""
@@ -3132,6 +3172,7 @@ msgstr ""
 #: src/ui/portfolio/transaction_editor.rs
 #: src/ui/replay/bar.rs
 #: src/ui/replay/date_sheet.rs
+#: src/ui/settings/alpaca_sign_in.rs
 #: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/settings/mcp/mod.rs
@@ -4539,6 +4580,10 @@ msgstr ""
 msgid "Connect to the internet to delete."
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Connect with Alpaca"
+msgstr ""
+
 #: src/ui/settings/brokers.rs
 #: src/ui/settings/data_sources/words.rs
 #: src/ui/trade/venue_pill.rs
@@ -4609,6 +4654,10 @@ msgstr ""
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/setup/mod.rs
 msgid "Continue"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Continue to Alpaca"
 msgstr ""
 
 #: src/ui/portfolio/cmc_import.rs
@@ -4815,6 +4864,10 @@ msgstr ""
 msgid "Copy style"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key and the secret key (shown once) into the fields below."
+msgstr ""
+
 #: src/ui/settings/api_keys.rs
 msgid "Copy the API key from the developer dashboard."
 msgstr ""
@@ -4941,6 +4994,10 @@ msgstr ""
 msgid "Could not open the file dialog: {error}"
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Could not reach DegenView's sign-in service."
+msgstr ""
+
 #: src/host/custom/mod.rs
 msgid "Could not reach the server: {error}"
 msgstr ""
@@ -5029,6 +5086,10 @@ msgstr ""
 msgid "Could not save the settings: {error}"
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Could not save the sign-in: {error}"
+msgstr ""
+
 #: src/host/snapshot/mod.rs
 msgid "Could not save the snapshot settings: {error}"
 msgstr ""
@@ -5059,6 +5120,10 @@ msgstr ""
 
 #: src/host/sync/mod.rs
 msgid "Could not set up this Mac for iCloud Sync: {error}"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Could not sign out: {error}"
 msgstr ""
 
 #: src/pine_studio/ai/mod.rs
@@ -5283,6 +5348,12 @@ msgstr ""
 
 #: src/ui/watchlist/sidebar/mod.rs
 msgid "Create a watchlist from the menu above."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Create an API key and choose System generated (HMAC). Other key types are not "
+"supported."
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
@@ -5762,6 +5833,10 @@ msgid ""
 "launches."
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView could not start the sign-in on this computer."
+msgstr ""
+
 #: src/app/window.rs
 msgid ""
 "DegenView couldn’t save which tabs are open, so they may not reopen after a "
@@ -5788,6 +5863,10 @@ msgstr ""
 
 #: src/ui/snapshot_studio/window/toolbar.rs
 msgid "DegenView mark"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView never sees your Alpaca password."
 msgstr ""
 
 #: src/native_bridge.rs
@@ -5844,6 +5923,10 @@ msgstr ""
 
 #: src/ui/settings/sync.rs
 msgid "DegenView's data was deleted from iCloud"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView's sign-in service answered with an error ({status})."
 msgstr ""
 
 #: src/ui/drawing/properties/levels.rs
@@ -6289,6 +6372,12 @@ msgstr ""
 
 #: src/ui/fundamentals/labels.rs
 msgid "Dividends per share"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Do not tick Enable Withdrawals or any transfer permission. DegenView never "
+"moves funds and does not need them."
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -10564,6 +10653,10 @@ msgstr ""
 msgid "Live trading requests still use your system's DNS."
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Live trading, dividends and splits still use API keys."
+msgstr ""
+
 #: src/ui/broker/chart_trading.rs
 msgid "Live {side} at {broker}"
 msgstr ""
@@ -12685,6 +12778,7 @@ msgstr ""
 msgid "Nothing held yet."
 msgstr ""
 
+#: src/service/alpaca_sign_in/loopback.rs
 #: src/ui/indicator_picker/sections.rs
 msgid "Nothing here."
 msgstr ""
@@ -13213,6 +13307,14 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/detail/mod.rs
 msgid "Open 24/7"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Open Again"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Open Alpaca Connect"
 msgstr ""
 
 #: src/ui/watchlist/sidebar/modals.rs
@@ -14992,6 +15094,12 @@ msgstr ""
 msgid "Reading from line {start}"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Reading lets DegenView read balances and orders. Spot & Margin Trading lets it"
+" place and cancel spot orders. Withdrawals and transfers are never needed."
+msgstr ""
+
 #: src/pine_studio/ai/tools.rs
 msgid "Reading lines {start}–{end}"
 msgstr ""
@@ -15998,6 +16106,10 @@ msgstr ""
 msgid "Return on equity"
 msgstr ""
 
+#: src/service/alpaca_sign_in/loopback.rs
+msgid "Return to DegenView to finish signing in. You can close this tab."
+msgstr ""
+
 #: src/ui/replay/bar.rs
 msgid "Return to live market"
 msgstr ""
@@ -16804,6 +16916,10 @@ msgstr ""
 msgid "Secret can't be in the host"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "Secret key"
+msgstr ""
+
 #: src/platform.rs
 msgid "Secret not found in Windows Credential Manager"
 msgstr ""
@@ -17529,6 +17645,10 @@ msgstr ""
 msgid "Shown once the bars say whether the price reached the target in time."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "Shown once, when the key is created"
+msgstr ""
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Shown when the market has any."
 msgstr ""
@@ -17567,12 +17687,24 @@ msgstr ""
 msgid "Side"
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign Out"
+msgstr ""
+
 #: src/ui/settings/network/mod.rs
 msgid "Sign in"
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign in on Alpaca's website instead of copying API keys."
+msgstr ""
+
 #: src/service/snapshot/providers/imgbb.rs
 msgid "Sign in to ImgBB, or create a free account."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to binance.com and open Account > API Management."
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -17581,6 +17713,10 @@ msgstr ""
 
 #: src/ui/settings/sync.rs
 msgid "Sign in to iCloud to sync"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign in with Alpaca"
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/database.rs
@@ -17601,6 +17737,27 @@ msgstr ""
 
 #: src/ui/mcp/activity.rs
 msgid "Sign-in refused"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Signed in"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Signed in with Alpaca."
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Signed out."
+msgstr ""
+
+#: src/service/alpaca_sign_in/loopback.rs
+msgid "Signing in with Alpaca was cancelled. You can close this tab."
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid ""
+"Signing out does not remove DegenView from your Connected Apps at Alpaca."
 msgstr ""
 
 #: src/model/drawings/tool.rs
@@ -18095,6 +18252,10 @@ msgstr ""
 #: src/pine_studio/preview/chart.rs
 msgid ""
 "Stock candles come from Alpaca. Add your keys in Settings to test on stocks."
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Stock data uses this sign-in."
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
@@ -19939,6 +20100,14 @@ msgid ""
 "control."
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "The sign-in expired. Try again."
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "The sign-in was not approved in time. Try again."
+msgstr ""
+
 #: src/ui/drawing/properties/style.rs
 msgid "The signed number of bars from start to end."
 msgstr ""
@@ -20652,6 +20821,12 @@ msgid "Three quarters by"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
+msgid ""
+"Tick Enable Reading, and Enable Spot & Margin Trading only if you want to "
+"place orders from DegenView."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
 msgid "Tick View, and Trade only if you want to place orders from DegenView."
 msgstr ""
 
@@ -21331,8 +21506,8 @@ msgstr ""
 
 #: src/ui/setup/words.rs
 msgid ""
-"US stock data comes from Alpaca, which asks every app for an API key. A free "
-"account is enough. Without one, stock charts use Yahoo Finance."
+"US stock data comes from Alpaca. A free account is enough: sign in with it, or"
+" use API keys. Without one, stock charts use Yahoo Finance."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -21362,6 +21537,12 @@ msgstr ""
 
 #: src/pine_studio/debug/panel/mod.rs
 msgid "Unconfirmed"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Under IP access restrictions, restrict the key to this computer's public IP "
+"address. Binance then refuses the key anywhere else."
 msgstr ""
 
 #: src/pine_studio/menu_bar/edit.rs
@@ -21590,6 +21771,10 @@ msgstr ""
 
 #: src/pine_studio/ai/panel.rs
 msgid "Use \"{model}\""
+msgstr ""
+
+#: src/ui/settings/api_keys.rs
+msgid "Use API keys"
 msgstr ""
 
 #: src/ui/portfolio/tab/import.rs
@@ -22033,6 +22218,10 @@ msgstr ""
 
 #: src/pine_studio/ai/panel.rs
 msgid "Wait for the assistant to finish."
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Waiting for Alpaca"
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
@@ -22802,6 +22991,10 @@ msgstr ""
 msgid "Your portfolio at a glance"
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Your saved API keys stay, and are used again if you sign out."
+msgstr ""
+
 #: src/model/indicators/catalog.rs
 msgid "Your saved Pine indicator."
 msgstr ""
@@ -23273,6 +23466,7 @@ msgid "open"
 msgstr ""
 
 #: src/ui/replay/bar.rs
+#: src/ui/settings/api_keys.rs
 msgid "or"
 msgstr ""
 
@@ -26565,48 +26759,4 @@ msgstr ""
 #: src/ui/window/chrome.rs
 msgctxt "window button"
 msgid "Minimize"
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Sign in to binance.com and open Account > API Management."
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Create an API key and choose System generated (HMAC). Other key types are not supported."
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Tick Enable Reading, and Enable Spot & Margin Trading only if you want to place orders from DegenView."
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Do not tick Enable Withdrawals or any transfer permission. DegenView never moves funds and does not need them."
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Under IP access restrictions, restrict the key to this computer's public IP address. Binance then refuses the key anywhere else."
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Copy the API key and the secret key (shown once) into the fields below."
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Reading lets DegenView read balances and orders. Spot & Margin Trading lets it place and cancel spot orders. Withdrawals and transfers are never needed."
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "API key"
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Secret key"
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "64 letters and digits"
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Shown once, when the key is created"
 msgstr ""

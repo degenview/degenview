@@ -1124,6 +1124,42 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
 - In replay the quote stays live; the ticket's reference follows the replay slice. Unresolved: should
   replay block paper orders?
 
+## Alpaca sign-in
+
+Alpaca is signed in to by **key id and secret** (Settings ▸ Alpaca ▸ API credentials) or by **Sign in with
+Alpaca** (an OAuth token). The Settings page is two peer cards, `option_card` (sign-in open; "Use API keys" a `kit::disclosure::row` card,
+closed by default, holding the steps, fields, Test, Remove and their status), with an "or" between them.
+Code: `service::alpaca_sign_in` (the flow), `service::keychain::api_keys`
+(`AlpacaSignInStore`, `alpaca_credentials_with`), `ui::settings::alpaca_sign_in` (the card).
+
+- **The port** (`degenview_market::ports::credentials`): `Credentials::alpaca()` returns an
+  `AlpacaAuth`, never a key pair. `AlpacaAuth::headers()` is what every Alpaca request sends
+  (`APCA-API-KEY-ID` and `APCA-API-SECRET-KEY`, or `Authorization: Bearer`). A new Alpaca request calls
+  `self.auth()?` and `.headers(&auth.headers())`; it never names a header.
+- **Which one signs**: the sign-in while one is saved, else the keys, else the environment
+  (`DEGENVIEW_ALPACA_KEY_ID`/`_SECRET_KEY`). The keys are never touched by a sign-in and come back when
+  it is removed. The two items are separate in the Keychain (`credentials-v1`, `sign-in-v1` of
+  `es.nico.degenview.alpaca`). `key_stamp(Alpaca)` combines both stores, so what waits for an Alpaca
+  login (search, quotes, the stock shortcuts' source) sees either arrive or go.
+- **What a token does not cover**: the fundamentals service (`degenview-fundamentals`) and live
+  trading (`degenview-brokers`) take a key pair, so they keep reading the saved keys
+  (`api_keys::alpaca_keys`) whatever the sign-in. A user who only signed in has no dividends or splits
+  and no Alpaca live trading until they add keys. Lifting that is a change in those crates.
+- **The flow**: the app listens on `127.0.0.1:<port>`, opens `auth.degenview.app/alpaca/login/` with a
+  PKCE-style challenge, takes the grant from `/callback?grant=&state=`, posts it with the verifier to
+  `/alpaca/token/` and gets the token. The auth service is the `degenview/auth` repository: it holds the
+  client secret, stores nothing and is the only part that knows it. `DEGENVIEW_AUTH_URL` points a
+  development build at another copy.
+- **Checked before saved**: the token is used for one bar of AAPL (`alpaca_test_sign_in`) first. A
+  token Alpaca refuses on its market data API is reported and never replaces the keys.
+- **Alpaca documents no refresh token, lifetime or revocation endpoint.** A token that stops working
+  answers 401 like bad keys do (`ErrorKind::Unauthorized`, the "key is refused" message); the user signs
+  out and in again. Revoking DegenView at Alpaca is the user's, in Alpaca Connect.
+- **The disclosure** Alpaca Connect requires at the moment of connecting is shown in a dialog before the
+  browser opens (`disclosure`). Its wording is Alpaca's: a test pins it.
+- **Unverified**: that Alpaca's market data REST API (`data.alpaca.markets`) accepts the bearer token.
+  Its docs say it does ("Authentication"), and the check above is what finds out for a given account.
+
 ## Network
 
 Every HTTP agent is built by `service::net::agent` (`for_url`, or a `FollowingAgent` used through `get_for(url)`), and every WebSocket opens through `net::ws::connect` and passes its `Route` to `ws::Health::new`, so the user's proxy and DNS settings apply and a feed reconnects when they change. Never build a `ureq` agent or open a `TcpStream` anywhere else: a layout test fails. See [Network proxy](../network-proxy.md).

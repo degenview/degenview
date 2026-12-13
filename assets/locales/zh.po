@@ -288,10 +288,6 @@ msgid "Tiingo's free plan covers forex pairs, metals and index CFDs. DegenView k
 msgstr "Tiingo 的免费套餐涵盖货币对、金属和指数差价合约。DegenView 会把下载的历史数据保存在这台电脑上，因此不会超出套餐的限额。"
 
 #: src/ui/setup/words.rs
-msgid "US stock data comes from Alpaca, which asks every app for an API key. A free account is enough. Without one, stock charts use Yahoo Finance."
-msgstr "美股数据来自 Alpaca，它要求每个应用提供 API 密钥。免费账户即可。没有密钥时，股票图表会使用 Yahoo Finance。"
-
-#: src/ui/setup/words.rs
 msgid "US stocks and ETFs"
 msgstr "美股和 ETF"
 
@@ -24505,6 +24501,149 @@ msgstr "新建布局"
 #: src/ui/kit/timeframe_picker/sidebar.rs
 msgid "Type a number, then choose a unit"
 msgstr "输入数值，然后选择单位"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Alpaca did not accept the sign-in for market data: {reason}"
+msgstr "Alpaca 不接受用于行情数据的登录：{reason}"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Alpaca did not give DegenView access."
+msgstr "Alpaca 未授予 DegenView 访问权限。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Alpaca refused the sign-in. Try again."
+msgstr "Alpaca 拒绝了登录。请重试。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Approve DegenView in the browser window that opened."
+msgstr "请在打开的浏览器窗口中批准 DegenView。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Authorize DegenView"
+msgstr "授权 DegenView"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Before authorizing, learn more about DegenView."
+msgstr "授权前，请先了解更多关于 DegenView 的信息。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid ""
+"By allowing DegenView to access your Alpaca account, you are granting "
+"DegenView access to your account information and authorization to place "
+"transactions in your account at your direction. Alpaca does not warrant or "
+"guarantee that DegenView will work as advertised or expected."
+msgstr "允许 DegenView 访问你的 Alpaca 账户，即表示你授予 DegenView 访问你的账户信息的权限，以及按照你的指示在你的账户中进行交易的授权。Alpaca 不保证 DegenView 会按宣传或预期的方式运行。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Connect with Alpaca"
+msgstr "连接 Alpaca"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Continue to Alpaca"
+msgstr "继续前往 Alpaca"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Could not reach DegenView's sign-in service."
+msgstr "无法连接到 DegenView 的登录服务。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Could not save the sign-in: {error}"
+msgstr "无法保存登录信息：{error}"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Could not sign out: {error}"
+msgstr "无法退出登录：{error}"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView could not start the sign-in on this computer."
+msgstr "DegenView 无法在此电脑上开始登录。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView's sign-in service answered with an error ({status})."
+msgstr "DegenView 的登录服务返回了错误（{status}）。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Open Again"
+msgstr "重新打开"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Open Alpaca Connect"
+msgstr "打开 Alpaca Connect"
+
+#: src/service/alpaca_sign_in/loopback.rs
+msgid "Return to DegenView to finish signing in. You can close this tab."
+msgstr "请返回 DegenView 完成登录。你可以关闭此标签页。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign Out"
+msgstr "退出登录"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign in with Alpaca"
+msgstr "使用 Alpaca 登录"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Signed in"
+msgstr "已登录"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Signed in with Alpaca."
+msgstr "已通过 Alpaca 登录。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Signed out."
+msgstr "已退出登录。"
+
+#: src/service/alpaca_sign_in/loopback.rs
+msgid "Signing in with Alpaca was cancelled. You can close this tab."
+msgstr "已取消使用 Alpaca 登录。你可以关闭此标签页。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid ""
+"Signing out does not remove DegenView from your Connected Apps at Alpaca."
+msgstr "退出登录不会将 DegenView 从 Alpaca 的已连接应用中移除。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "The sign-in expired. Try again."
+msgstr "登录已过期。请重试。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "The sign-in was not approved in time. Try again."
+msgstr "登录未在规定时间内获得批准。请重试。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Waiting for Alpaca"
+msgstr "等待 Alpaca"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView never sees your Alpaca password."
+msgstr "DegenView 永远看不到你的 Alpaca 密码。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Live trading, dividends and splits still use API keys."
+msgstr "实盘交易、股息和拆股仍使用 API 密钥。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign in on Alpaca's website instead of copying API keys."
+msgstr "在 Alpaca 网站登录，无需复制 API 密钥。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Stock data uses this sign-in."
+msgstr "股票数据使用此登录。"
+
+#: src/ui/setup/words.rs
+msgid ""
+"US stock data comes from Alpaca. A free account is enough: sign in with it, or"
+" use API keys. Without one, stock charts use Yahoo Finance."
+msgstr "美股数据来自 Alpaca。免费账户即可：用它登录，或使用 API 密钥。没有的话，股票图表会使用 Yahoo Finance。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Use API keys"
+msgstr "使用 API 密钥"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Your saved API keys stay, and are used again if you sign out."
+msgstr "已保存的 API 密钥会保留，退出登录后重新使用。"
 
 #: src/ui/settings/broker_words.rs
 msgid "Sign in to binance.com and open Account > API Management."

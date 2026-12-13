@@ -5,6 +5,7 @@ use super::funds::is_fund;
 use super::wire::ACCOUNT_STATUSES;
 use crate::catalog::search::WIDE_HITS;
 use crate::error::ProviderError;
+use crate::ports::credentials::AlpacaAuth;
 use crate::ports::http::Request;
 use crate::venue::search::{Cut, Found, SearchResult, StockListing, SymbolSearch};
 use degenview_market_core::DataSource;
@@ -16,7 +17,7 @@ use serde_json::Value;
 impl SymbolSearch for Alpaca {
     fn search_tickers(&self, query: &str) -> Result<Found, ProviderError> {
         // Credentials first: with none saved, a cached list must not make search seem available.
-        let (key, secret) = self.keys()?;
+        let auth = self.auth()?;
         let needle = query.trim().to_uppercase();
         // A contract typed whole is one market, in no list of assets.
         if let Some(contract) = option::parse(&needle) {
@@ -28,7 +29,7 @@ impl SymbolSearch for Alpaca {
             let result = SearchResult::new(DataSource::Alpaca, label, needle.clone());
             return Ok(Found::ranked(vec![result], needle, Cut::First(1)));
         }
-        let assets = self.catalog.get(|| self.download_assets(&key, &secret))?;
+        let assets = self.catalog.get(|| self.download_assets(&auth))?;
         let funds = self.funds();
 
         let results: Vec<SearchResult> = assets
@@ -80,8 +81,8 @@ impl Alpaca {
     /// What Alpaca lists `ticker` as, from the asset list searches use (downloaded at most once a
     /// day). `None` for a ticker it does not list.
     pub fn stock_listing(&self, ticker: &str) -> Result<Option<StockListing>, ProviderError> {
-        let (key, secret) = self.keys()?;
-        let assets = self.catalog.get(|| self.download_assets(&key, &secret))?;
+        let auth = self.auth()?;
+        let assets = self.catalog.get(|| self.download_assets(&auth))?;
         Ok(assets
             .iter()
             .find(|asset| asset.symbol.eq_ignore_ascii_case(ticker.trim()))
@@ -95,12 +96,12 @@ impl Alpaca {
             }))
     }
 
-    fn download_assets(&self, key: &str, secret: &str) -> Result<Vec<Asset>, ProviderError> {
+    fn download_assets(&self, auth: &AlpacaAuth) -> Result<Vec<Asset>, ProviderError> {
         let url = "https://paper-api.alpaca.markets/v2/assets?status=active&asset_class=us_equity";
         let body = self.http.fetch(
             DataSource::Alpaca,
             &Request::get(url)
-                .headers(&[("APCA-API-KEY-ID", key), ("APCA-API-SECRET-KEY", secret)])
+                .headers(&auth.headers())
                 .max_body_bytes(32 * 1024 * 1024)
                 .statuses(ACCOUNT_STATUSES),
         )?;
