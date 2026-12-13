@@ -37,6 +37,8 @@ const MIN_WIDE: f32 = 760.0;
 /// The room between the two columns.
 const COLUMN_GAP: f32 = 32.0;
 const GAP: f32 = 18.0;
+/// The space `sheet::footer_split` leaves between the footer's items.
+const FOOTER_GAP: f32 = 12.0;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct PineAlertMarket {
@@ -605,8 +607,9 @@ pub fn show(
                         if side_by_side {
                             let column = (ui.available_width() - COLUMN_GAP) / 2.0;
                             // The card of inputs takes the form's height from the frame before.
-                            let height_id =
-                                ui.id().with(("pine-alert-form-height", state.draft.id));
+                            let height_id = ui
+                                .scope_id()
+                                .with(("pine-alert-form-height", state.draft.id));
                             let fill = ui.data(|data| data.get_temp::<f32>(height_id));
                             ui.horizontal_top(|ui| {
                                 ui.spacing_mut().item_spacing.x = COLUMN_GAP;
@@ -648,13 +651,6 @@ pub fn show(
                         if let Some(error) = state.save_error.as_deref() {
                             ui.add_space(GAP);
                             note(ui, kit::RED, error);
-                        } else if can_save && state.subscriptions_repeat() {
-                            ui.add_space(GAP);
-                            note(
-                                ui,
-                                kit::ORANGE,
-                                tr!("An active alert already uses these settings."),
-                            );
                         }
                         ui.add_space(18.0);
                     });
@@ -669,15 +665,38 @@ pub fn show(
                     area.inner_rect.height(),
                 ),
             );
-            sheet::footer(ui, |ui| {
-                if kit::sheet_button(ui, submit, true, can_save).clicked() {
-                    state.save_error = None;
-                    outcome = Some(state.save());
-                }
-                if kit::sheet_button(ui, tr!("Cancel"), false, true).clicked() {
-                    outcome = Some(PineAlertEditorOutcome::Cancel);
-                }
-            });
+            let repeats = can_save && state.save_error.is_none() && state.subscriptions_repeat();
+            // What the two buttons and the gaps around them take, so the note keeps to the rest.
+            let buttons = kit::sheet_button_width(ui, submit, true)
+                + kit::sheet_button_width(ui, tr!("Cancel"), false)
+                + 2.0 * FOOTER_GAP;
+            sheet::footer_split(
+                ui,
+                |ui| {
+                    if repeats {
+                        let room = (ui.available_width() - buttons).max(0.0);
+                        ui.allocate_ui_with_layout(
+                            egui::vec2(room, kit::SHEET_BUTTON_HEIGHT),
+                            egui::Layout::left_to_right(egui::Align::Center),
+                            |ui| {
+                                ui.set_max_width(room);
+                                ui.spacing_mut().item_spacing.x = 8.0;
+                                crate::ui::icons::inline(ui, Icon::TriangleFill, 13.0, kit::ORANGE);
+                                label(ui, tr!("An active alert already uses these settings."));
+                            },
+                        );
+                    }
+                },
+                |ui| {
+                    if kit::sheet_button(ui, submit, true, can_save).clicked() {
+                        state.save_error = None;
+                        outcome = Some(state.save());
+                    }
+                    if kit::sheet_button(ui, tr!("Cancel"), false, true).clicked() {
+                        outcome = Some(PineAlertEditorOutcome::Cancel);
+                    }
+                },
+            );
         },
     );
     if market_was_open || state.market_picker.is_open() {
@@ -1541,6 +1560,7 @@ mod tests {
                 ),
                 ("dynamic", r#"alert("tick")"#),
                 ("delivery", r#"alert("tick")"#),
+                ("repeat", r#"alert("tick")"#),
                 (
                     "inputs",
                     "n = input.int(10, \"Period\")\nalertcondition(close > open, \"Rise\", \"Price moved up\")",
@@ -1551,6 +1571,16 @@ mod tests {
                 ),
             ] {
                 let mut state = editor(source);
+                if case == "repeat" {
+                    // A copy of an alert that is already running says so in the footer.
+                    let PineAlertEditorOutcome::Save(saved) = state.save() else {
+                        panic!("the sheet saves");
+                    };
+                    degenview_market_core::lock::lock(&state.store)
+                        .insert_pine_alert(&saved)
+                        .unwrap();
+                    state.draft.id = saved.id.wrapping_add(1);
+                }
                 if case == "inputs" || case == "compact" {
                     state.construction = None;
                     state.snapshot.construction = None;

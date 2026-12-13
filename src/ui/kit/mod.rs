@@ -57,10 +57,10 @@ pub mod window_text;
 
 pub use autosave::Autosave;
 pub use button::{
-    FooterButton, child_button_id, cta_button, destructive_button, destructive_sheet_button,
-    footer_button, hover_button, large_button, large_prominent_button, neutral_button,
-    neutral_button_width, open_button, push_button, push_button_width, sheet_button,
-    sheet_button_focusable, sheet_button_width, tinted_button,
+    FooterButton, SHEET_BUTTON_HEIGHT, child_button_id, cta_button, destructive_button,
+    destructive_sheet_button, footer_button, hover_button, large_button, large_prominent_button,
+    neutral_button, neutral_button_width, open_button, push_button, push_button_width,
+    sheet_button, sheet_button_focusable, sheet_button_width, tinted_button,
 };
 pub use card::{CARD_RADIUS, card_frame, divider, paint_card_badge, paint_well, panel_divider};
 pub use confirm::{Alert, Confirm, ConfirmOutcome, Notice, alert, confirm, notice, notice_with};
