@@ -56,6 +56,15 @@ impl Grid {
         &self.sections
     }
 
+    /// The most chips one section lists.
+    pub(super) fn widest_row(&self) -> usize {
+        self.sections
+            .iter()
+            .map(|(_, timeframes)| timeframes.len())
+            .max()
+            .unwrap_or(0)
+    }
+
     pub(super) fn all(&self) -> impl Iterator<Item = Timeframe> + '_ {
         self.sections
             .iter()

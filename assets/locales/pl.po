@@ -27353,10 +27353,6 @@ msgid "Restore removed defaults"
 msgstr "Przywróć usunięte ustawienia domyślne"
 
 #: src/ui/kit/timeframe_picker/mod.rs
-msgid "Selected: {timeframe}"
-msgstr "Wybrane: {timeframe}"
-
-#: src/ui/kit/timeframe_picker/mod.rs
 msgid "Star one to put it on the toolbar"
 msgstr "Oznacz gwiazdką, aby dodać do paska narzędzi"
 
@@ -27372,6 +27368,3 @@ msgstr "Tygodnie"
 msgid "chart and add"
 msgstr "pokaż i dodaj"
 
-#: src/ui/kit/timeframe_picker/mod.rs
-msgid "current timeframe"
-msgstr "bieżący interwał"

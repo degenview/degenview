@@ -95,7 +95,7 @@ the controls both bars show: the picker button, then a compact `optional` button
 current one lit; a click charts it). The picker button is first and stays the same widget whatever is
 starred, because its popover hangs from it (while there are favorites it has a minimum width, so
 they hold still when the current timeframe's name changes). The button opens a popover under it
-(`kit::menu_frame`; seven chips wide, or what the footer needs; chip width comes from the widest
+(`kit::menu_frame`; as wide as the fullest section, at least five chips and at most seven, or what the footer's keys need; chip width comes from the widest
 label, never a literal) and reports a `TimeframePick`; the caller applies it. The timeframe stays
 one per tab: `Chart` is `ToolbarAction::SetTimeframe` (`reload_for_timeframe`, then Tab Linking's
 `announce_timeframe` when it changed). Changes to the lists are one `TimeframeEdit`
@@ -112,7 +112,7 @@ one per tab: `Chart` is `ToolbarAction::SetTimeframe` (`reload_for_timeframe`, t
 - **Favorites**: every chip has a star (`kit::star_button` / `kit::paint_star`), a target of its
   own: it stars or unstars without charting or closing the picker, and keyboard focus and screen
   readers reach it on its own. It is drawn on a favorite, and on a chip under the pointer or the
-  keyboard. The footer's "Selected: 1h ☆" stars the current timeframe. Starring a timeframe that is
+  keyboard. Starring a timeframe that is
   not listed (a custom one, a removed preset) lists it. Favorites are the `timeframePicker.favorites`
   setting; a favorite that arrives without being listed (the lists sync apart) still gets a chip.
 - **Chips** by section (`Timeframe::section`), one row each: SECONDS `1s 5s 10s 15s 30s 45s`, MINUTES
@@ -123,7 +123,7 @@ one per tab: `Chart` is `ToolbarAction::SetTimeframe` (`reload_for_timeframe`, t
 - **Customize** (`sidebar.rs`, `chips.rs`): every chip, presets too, gets a cross at its left end that
   removes it (and its star); a removed preset stays in the grid, dimmed with a plus, until it is
   brought back. The sidebar lists the custom timeframes (star, bin; a click charts one), and a form:
-  a number, a unit (`s m h D W M`), "Add to favorites" and Add timeframe. Return in the number
+  a number, a unit (`s m h D W M`, a control as wide as the field above it), "Add to favorites" and Add timeframe. Return in the number
   field adds. A custom timeframe has no name. "Restore removed defaults" brings every removed preset
   back. A right-click on a chip offers its star and Remove (`chip_menu.rs`).
 - **Keys**: Return charts the highlighted timeframe, ⇧Return charts it and adds it (a preset or an
@@ -144,7 +144,7 @@ one per tab: `Chart` is `ToolbarAction::SetTimeframe` (`reload_for_timeframe`, t
   (`frame_cache`, so no parse per frame), one list for every tab and Pine Studio. Portable, last
   writer wins (`sync::record::policy`). A label that does not parse is dropped on read; removing a
   custom timeframe forgets it.
-- The footer is `kit::hints::hint_row`, also the symbol picker's; the field is `kit::search_box`.
+- The footer is `kit::hints::hint_row`, also the symbol picker's, as wide as the chips' column so it stays put while the sidebar is open; the field is `kit::search_box`.
   `Icon::Shift` draws ⇧ because its glyph is missing from some Linux fonts.
 - `gallery_of_the_timeframe_picker` (in the toolbar tests; ignored, set `DEGENVIEW_GALLERY_DIR`) writes
   the picker in both themes: closed, open, starred, typed, error, pinned, warning, customize.

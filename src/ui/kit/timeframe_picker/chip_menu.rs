@@ -11,6 +11,7 @@ use super::super::{
 };
 use crate::i18n::tr;
 use crate::store::timeframe_picker::TimeframeEdit;
+use crate::ui::icons::Icon;
 use degenview_market_core::Timeframe;
 use eframe::egui::{self, Pos2, Response, Ui};
 
@@ -33,10 +34,10 @@ pub(super) fn menu(
         tr!("Add to favorites")
     };
     let rows = [
-        (star, TimeframeEdit::ToggleFavorite(timeframe)),
-        (tr!("Remove"), TimeframeEdit::Remove(timeframe)),
+        (star, Icon::Star, TimeframeEdit::ToggleFavorite(timeframe)),
+        (tr!("Remove"), Icon::Trash, TimeframeEdit::Remove(timeframe)),
     ];
-    let width = menu_width_for_rows(ui, &rows.map(|(label, _)| (label, None)), 0.0);
+    let width = menu_width_for_rows(ui, &rows.map(|(label, _, _)| (label, None)), 0.0);
     let mut open = true;
     let mut chosen = None;
     egui::Popup::menu(chip)
@@ -49,9 +50,9 @@ pub(super) fn menu(
         .show(|ui| {
             menu_scope(ui, 0.0);
             ui.set_width(width - MENU_FRAME_MARGIN);
-            for (label, edit) in rows {
+            for (label, icon, edit) in rows {
                 let row = MenuRow {
-                    reserve_icon: false,
+                    icon: Some(icon),
                     ..MenuRow::new(label)
                 };
                 if menu_row(ui, row).clicked() {

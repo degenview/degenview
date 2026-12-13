@@ -24729,10 +24729,6 @@ msgid "Restore removed defaults"
 msgstr "Entfernte Standardwerte wiederherstellen"
 
 #: src/ui/kit/timeframe_picker/mod.rs
-msgid "Selected: {timeframe}"
-msgstr "Ausgewählt: {timeframe}"
-
-#: src/ui/kit/timeframe_picker/mod.rs
 msgid "Star one to put it on the toolbar"
 msgstr "Mit dem Stern in die Symbolleiste übernehmen"
 
@@ -24747,10 +24743,6 @@ msgstr "Wochen"
 #: src/ui/kit/timeframe_picker/mod.rs
 msgid "chart and add"
 msgstr "anzeigen und hinzufügen"
-
-#: src/ui/kit/timeframe_picker/mod.rs
-msgid "current timeframe"
-msgstr "aktuelle Zeiteinheit"
 
 #: src/model/alert/draft/mod.rs
 msgid "A percentage alert has nothing to count from while the value is zero."

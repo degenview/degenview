@@ -16913,10 +16913,6 @@ msgstr ""
 msgid "Selected text. Translucent colors let the text show through."
 msgstr ""
 
-#: src/ui/kit/timeframe_picker/header.rs
-msgid "Selected: {timeframe}"
-msgstr ""
-
 #: src/model/editor_theme/roles.rs
 msgid "Selection"
 msgstr ""
@@ -22971,10 +22967,6 @@ msgstr ""
 
 #: src/service/update/archive.rs
 msgid "could not measure it ({error})"
-msgstr ""
-
-#: src/ui/kit/timeframe_picker/header.rs
-msgid "current timeframe"
 msgstr ""
 
 #: src/ui/portfolio/sheets.rs

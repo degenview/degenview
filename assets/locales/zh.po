@@ -24450,10 +24450,6 @@ msgid "Restore removed defaults"
 msgstr "恢复已移除的默认项"
 
 #: src/ui/kit/timeframe_picker/mod.rs
-msgid "Selected: {timeframe}"
-msgstr "已选择：{timeframe}"
-
-#: src/ui/kit/timeframe_picker/mod.rs
 msgid "Star one to put it on the toolbar"
 msgstr "点星标可将其放到工具栏"
 
@@ -24468,10 +24464,6 @@ msgstr "周"
 #: src/ui/kit/timeframe_picker/mod.rs
 msgid "chart and add"
 msgstr "应用并添加"
-
-#: src/ui/kit/timeframe_picker/mod.rs
-msgid "current timeframe"
-msgstr "当前周期"
 
 #: src/model/alert/draft/mod.rs
 msgid "A percentage alert has nothing to count from while the value is zero."

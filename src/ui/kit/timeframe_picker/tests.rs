@@ -593,3 +593,34 @@ fn the_form_adds_a_favorite_with_return_and_charts_nothing() {
     );
     assert!(harness.is_open());
 }
+
+#[test]
+fn removing_timeframes_narrows_the_picker_but_not_below_a_minimum() {
+    let right_edge = |hidden: &[Timeframe]| {
+        let input = TimeframePickerInput {
+            hidden,
+            ..Harness::input(&[], &[])
+        };
+        let mut harness = Harness::new();
+        harness.open(&input);
+        harness.labels["Customize"].right()
+    };
+    let full = right_edge(&[]);
+    let most: Vec<Timeframe> = Timeframe::PRESETS
+        .into_iter()
+        .filter(|timeframe| ![Timeframe::MINUTE_1, Timeframe::HOUR_1].contains(timeframe))
+        .collect();
+    let few = right_edge(&most);
+    let some: Vec<Timeframe> = Timeframe::PRESETS[..3].to_vec();
+    assert!(few < full, "{few} against {full}");
+    assert_eq!(
+        few,
+        right_edge(&most[..most.len() - 1]),
+        "a floor, not a fit"
+    );
+    assert_eq!(
+        right_edge(&some),
+        full,
+        "the fullest section still has seven"
+    );
+}

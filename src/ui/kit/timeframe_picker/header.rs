@@ -1,22 +1,16 @@
 //! The picker's header (what it is, and the button that opens the sidebar) and its footer (the
-//! current timeframe with its star, and the keys that work).
+//! keys that work).
 
-use super::TimeframePick;
 use crate::i18n::tr;
-use crate::store::timeframe_picker::TimeframeEdit;
 use crate::ui::icons::Icon;
 use crate::ui::kit::hints::{Hint, hint_row, hints_width};
 use crate::ui::kit::{self, HEADING_INSET, REGULAR, SEMIBOLD, galley, size};
 use crate::ui::theme;
-use degenview_market_core::Timeframe;
-use eframe::egui::{self, Rect, Sense, Ui, Vec2, pos2, vec2};
+use eframe::egui::{self, Sense, Ui, pos2, vec2};
 
 const HEADER_HEIGHT: f32 = 46.0;
 const FOOTER_HEIGHT: f32 = 32.0;
 const FOOTER_TEXT: f32 = size::SUBHEADLINE;
-const STAR_TARGET: f32 = 22.0;
-/// Between the footer's current timeframe and its key hints.
-const FOOTER_GAP: f32 = 24.0;
 
 /// Whether the Customize button was clicked.
 pub(super) fn header(ui: &mut Ui, customize: bool) -> bool {
@@ -68,61 +62,14 @@ fn hints() -> Vec<Hint<'static>> {
     ]
 }
 
-fn current_text(current: Timeframe) -> String {
-    tr!("Selected: {timeframe}", timeframe = current)
+/// What the footer's key hints need.
+pub(super) fn footer_width(ui: &Ui) -> f32 {
+    2.0 * HEADING_INSET + hints_width(ui, &hints(), FOOTER_TEXT)
 }
 
-/// What the footer needs side by side.
-pub(super) fn footer_width(ui: &Ui, current: Timeframe) -> f32 {
-    let text = galley(
-        ui,
-        &current_text(current),
-        FOOTER_TEXT,
-        SEMIBOLD,
-        theme::text_primary(),
-        f32::INFINITY,
-    );
-    2.0 * HEADING_INSET
-        + text.size().x
-        + STAR_TARGET
-        + FOOTER_GAP
-        + hints_width(ui, &hints(), FOOTER_TEXT)
-}
-
-/// The current timeframe and its star, then the keys at the right.
-pub(super) fn footer(ui: &mut Ui, current: Timeframe, favorite: bool) -> Option<TimeframePick> {
-    let (rect, response) =
-        ui.allocate_exact_size(vec2(ui.available_width(), FOOTER_HEIGHT), Sense::hover());
-    let text = galley(
-        ui,
-        &current_text(current),
-        FOOTER_TEXT,
-        SEMIBOLD,
-        theme::text_primary(),
-        f32::INFINITY,
-    );
-    let left = rect.left() + HEADING_INSET;
-    let after = left + text.size().x + 4.0;
-    ui.painter().galley(
-        pos2(left, rect.center().y - text.size().y / 2.0),
-        text,
-        theme::text_primary(),
-    );
-    let target = Rect::from_center_size(
-        pos2(after + STAR_TARGET / 2.0, rect.center().y),
-        Vec2::splat(STAR_TARGET),
-    );
-    let star = kit::star_button(
-        ui,
-        target,
-        response.id.with("current-star"),
-        tr!("current timeframe"),
-        favorite,
-    );
-    kit::paint_star(ui, &star, favorite, true, None, 13.0);
-    let keys = hints_width(ui, &hints(), FOOTER_TEXT);
-    let row = rect.with_min_x((rect.right() - HEADING_INSET - keys).max(target.right() + 8.0));
+/// The keys that work, `width` wide: the footer keeps its place when the sidebar opens beside it.
+pub(super) fn footer(ui: &mut Ui, width: f32) {
+    let (rect, _) = ui.allocate_exact_size(vec2(width, FOOTER_HEIGHT), Sense::hover());
+    let row = rect.with_min_x(rect.left() + HEADING_INSET);
     hint_row(ui, row, hints(), FOOTER_TEXT, &[tr!("move")]);
-    star.clicked()
-        .then_some(TimeframePick::Edit(TimeframeEdit::ToggleFavorite(current)))
 }

@@ -175,7 +175,7 @@ fn new_timeframe(
         Segment::new(TimeUnit::Week, "W").tooltip(tr!("Weeks")),
         Segment::new(TimeUnit::Month, "M").tooltip(tr!("Months")),
     ];
-    if let Some(unit) = kit::segments(ui, picker.with("unit"), &units, form.unit, true) {
+    if let Some(unit) = kit::segments_filling(ui, picker.with("unit"), &units, form.unit, INNER) {
         form.unit = unit;
     }
     let typed = form.timeframe();

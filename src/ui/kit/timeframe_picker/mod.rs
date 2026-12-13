@@ -38,6 +38,8 @@ use state::{State, Typed};
 const CHIP_HEIGHT: f32 = 28.0;
 /// The narrowest chip: room for the customize mark, the label and the star.
 const CHIP_MIN_WIDTH: f32 = 64.0;
+/// The fewest chips the picker is wide for, however many are left in a section.
+const MIN_COLUMNS: usize = 5;
 /// Space either side of a chip's label.
 const CHIP_PADDING: f32 = 20.0;
 /// Between two chips, across and down.
@@ -91,8 +93,11 @@ pub fn show(ui: &Ui, button: &Response, input: &TimeframePickerInput) -> Option<
     let grid = Grid::new(input.pinned, input.favorites, hidden);
     // Sized from every chip there could be, so Customize does not resize them.
     let chip = chip_size(ui, &Grid::new(input.pinned, input.favorites, &[]));
-    let row = chip.x * COLUMNS as f32 + CHIP_GAP * (COLUMNS - 1) as f32 + 2.0 * HEADING_INSET;
-    let main = row.max(header::footer_width(ui, input.current)).ceil();
+    // As many chips across as the fullest section has (never fewer than a few), so removing
+    // timeframes narrows the picker, but not past what its header and keys need.
+    let columns = grid.widest_row().clamp(MIN_COLUMNS, COLUMNS);
+    let row = chip.x * columns as f32 + CHIP_GAP * (columns - 1) as f32 + 2.0 * HEADING_INSET;
+    let main = row.max(header::footer_width(ui)).ceil();
     let content = if state.customize {
         main + sidebar::WIDTH
     } else {
@@ -191,7 +196,7 @@ impl Body<'_> {
             }
         });
         menu_separator(ui);
-        pick = header::footer(ui, current, self.input.favorites.contains(&current)).or(pick);
+        header::footer(ui, self.main);
 
         if let Some(timeframe) = state.highlighted(current) {
             if keys.keep {

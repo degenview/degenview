@@ -26406,10 +26406,6 @@ msgid "Restore removed defaults"
 msgstr "Вернуть удалённые стандартные"
 
 #: src/ui/kit/timeframe_picker/mod.rs
-msgid "Selected: {timeframe}"
-msgstr "Выбрано: {timeframe}"
-
-#: src/ui/kit/timeframe_picker/mod.rs
 msgid "Star one to put it on the toolbar"
 msgstr "Отметьте звёздочкой, чтобы вынести на панель"
 
@@ -26424,10 +26420,6 @@ msgstr "Недели"
 #: src/ui/kit/timeframe_picker/mod.rs
 msgid "chart and add"
 msgstr "открыть и добавить"
-
-#: src/ui/kit/timeframe_picker/mod.rs
-msgid "current timeframe"
-msgstr "текущий таймфрейм"
 
 #: src/model/alert/draft/mod.rs
 msgid "A percentage alert has nothing to count from while the value is zero."

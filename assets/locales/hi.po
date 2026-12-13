@@ -24759,10 +24759,6 @@ msgid "Restore removed defaults"
 msgstr "हटाए गए डिफ़ॉल्ट बहाल करें"
 
 #: src/ui/kit/timeframe_picker/mod.rs
-msgid "Selected: {timeframe}"
-msgstr "चुना गया: {timeframe}"
-
-#: src/ui/kit/timeframe_picker/mod.rs
 msgid "Star one to put it on the toolbar"
 msgstr "टूलबार पर रखने के लिए तारे पर क्लिक करें"
 
@@ -24777,10 +24773,6 @@ msgstr "सप्ताह"
 #: src/ui/kit/timeframe_picker/mod.rs
 msgid "chart and add"
 msgstr "चार्ट करें और जोड़ें"
-
-#: src/ui/kit/timeframe_picker/mod.rs
-msgid "current timeframe"
-msgstr "मौजूदा टाइमफ़्रेम"
 
 #: src/model/alert/draft/mod.rs
 msgid "A percentage alert has nothing to count from while the value is zero."
