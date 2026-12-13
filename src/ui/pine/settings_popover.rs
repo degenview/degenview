@@ -100,6 +100,9 @@ pub struct PineSettingsPopover {
     offset: Vec2,
     /// A drag of the title this frame, taken in by the next.
     drag: Vec2,
+    /// The panel was undocked this frame, after it was drawn: the popover that takes its place
+    /// waits for the next frame, as one widget never lives in two layers within a frame.
+    undocked_now: bool,
 }
 
 impl PineSettingsPopover {
@@ -132,6 +135,7 @@ impl PineSettingsPopover {
             docked: false,
             offset: Vec2::ZERO,
             drag: Vec2::ZERO,
+            undocked_now: false,
         }
     }
 
@@ -198,6 +202,10 @@ impl PineSettingsPopover {
 
     /// Draws the popover on its chip, or where the title dragged it. Not for a docked one.
     pub fn show(&mut self, ctx: &Context) -> Outcome {
+        if std::mem::take(&mut self.undocked_now) {
+            ctx.request_repaint();
+            return Outcome::Open;
+        }
         let id = self.id();
         let mut outcome = Outcome::Open;
         let content_width = WIDTH - 2.0 * f32::from(PADDING) - 2.0;
@@ -363,6 +371,7 @@ impl PineSettingsPopover {
             self.docked = !self.docked;
             self.offset = Vec2::ZERO;
             self.drag = Vec2::ZERO;
+            self.undocked_now = !self.docked;
         }
         let title = Rect::from_min_max(row.min, egui::pos2(left - 8.0, row.bottom()));
         // One line: a wrapped title would push the footer out of a full-height popover.
@@ -655,6 +664,47 @@ mod tests {
             Some(&InputValue::Float(101.5)),
             "the edit stays on the page"
         );
+    }
+
+    /// The panel and the popover that takes its place are both drawn in the frame of the press:
+    /// that press must undock for good, and no widget may be in both.
+    #[test]
+    fn the_pin_undocks_a_docked_panel_for_good() {
+        let ctx = Context::default();
+        let mut popover = with_level_edited(PRICE);
+        popover.set_docked(true);
+        let size = vec2(760.0, 520.0);
+        let mut frame = |events: Vec<egui::Event>, popover: &mut PineSettingsPopover| {
+            let raw = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), size)),
+                events,
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(raw, |ui| {
+                if popover.is_docked() {
+                    egui::Panel::right("test-dock")
+                        .exact_size(DOCK_WIDTH)
+                        .frame(egui::Frame::new().inner_margin(egui::Margin::same(DOCK_PADDING)))
+                        .show(ui, |ui| popover.show_docked(ui));
+                }
+                if !popover.is_docked() {
+                    popover.show(ui.ctx());
+                }
+            });
+            output.textures_delta.clear();
+        };
+        for _ in 0..3 {
+            frame(Vec::new(), &mut popover);
+        }
+        // The pin is the second button from the right edge, on the title's row.
+        let pin = pos2(size.x - f32::from(DOCK_PADDING) - 1.0 - 36.0, 28.0);
+        frame(vec![egui::Event::PointerMoved(pin)], &mut popover);
+        frame(vec![button(pin, true), button(pin, false)], &mut popover);
+        assert!(!popover.is_docked(), "the press on the pin undocks");
+        for _ in 0..3 {
+            frame(Vec::new(), &mut popover);
+        }
+        assert!(!popover.is_docked(), "and it stays undocked");
     }
 
     #[test]
