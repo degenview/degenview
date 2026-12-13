@@ -21239,6 +21239,10 @@ msgstr ""
 msgid "Type a message; until then the breakpoint stops as usual."
 msgstr ""
 
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Type a number, then choose a unit"
+msgstr ""
+
 #: src/ui/chart/symbol_picker/results.rs
 msgid "Type a ticker, a company or a pair: BTC, AAPL, ETHUSDT."
 msgstr ""

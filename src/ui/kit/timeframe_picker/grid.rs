@@ -4,7 +4,7 @@ use crate::i18n::tr;
 use degenview_market_core::{Section, Timeframe};
 
 /// Chips in one row.
-pub(super) const COLUMNS: usize = 7;
+pub(super) const COLUMNS: usize = 8;
 
 /// An arrow key's way across the chips.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

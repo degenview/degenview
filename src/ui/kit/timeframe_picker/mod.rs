@@ -19,8 +19,8 @@ mod warning;
 
 use super::search_box::compact_search_box;
 use super::{
-    HEADING_INSET, MEDIUM, MENU_FRAME_MARGIN, REGULAR, galley, menu_frame, menu_scope,
-    menu_separator, paint_star, size, star_button, tile_chip_text_width,
+    HEADING_INSET, MEDIUM, MENU_FRAME_MARGIN, REGULAR, galley, menu_frame, menu_scope, paint_star,
+    size, star_button, tile_chip_text_width,
 };
 use crate::i18n::tr;
 use crate::model::labels;
@@ -190,12 +190,12 @@ impl Body<'_> {
                 });
                 ui.painter().vline(
                     top.x + self.main,
-                    top.y..=ui.min_rect().bottom(),
+                    top.y + 10.0..=ui.min_rect().bottom() - 4.0,
                     Stroke::new(1.0, theme::separator()),
                 );
             }
         });
-        menu_separator(ui);
+        header::separator(ui);
         header::footer(ui, self.main);
 
         if let Some(timeframe) = state.highlighted(current) {
@@ -221,15 +221,25 @@ impl Body<'_> {
         if header::header(ui, state.customize) {
             state.customize = !state.customize;
         }
-        let field = compact_search_box(
-            ui,
-            Icon::Clock,
-            &mut state.query,
-            false,
-            tr!("Type any timeframe: 22m, 3h, 2D"),
-            id.with("field"),
-            !state.focused_once,
-        );
+        // Level with the chips: the field and the lines under it keep the same margins.
+        let field = ui
+            .horizontal(|ui| {
+                ui.add_space(HEADING_INSET);
+                ui.vertical(|ui| {
+                    ui.set_width(self.main - 2.0 * HEADING_INSET);
+                    compact_search_box(
+                        ui,
+                        Icon::Clock,
+                        &mut state.query,
+                        false,
+                        tr!("Type any timeframe: 22m, 3h, 2D"),
+                        id.with("field"),
+                        !state.focused_once,
+                    )
+                })
+                .inner
+            })
+            .inner;
         state.focused_once = true;
         if field.cleared {
             state.query.clear();
@@ -237,7 +247,7 @@ impl Body<'_> {
         if field.changed || field.cleared {
             state.moved = None;
         }
-        menu_separator(ui);
+        header::separator(ui);
 
         let typed = Typed::read(&state.query);
         let highlighted = state.highlighted(self.input.current);

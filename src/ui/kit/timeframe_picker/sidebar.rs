@@ -2,53 +2,133 @@
 //! new one, and the way back to the presets that were removed.
 
 use super::TimeframePick;
+use super::chips::heading;
 use super::state::Form;
 use crate::i18n::tr;
 use crate::model::labels;
 use crate::store::timeframe_picker::TimeframeEdit;
 use crate::ui::icons::{self, Icon};
-use crate::ui::kit::{
-    self, HEADING_INSET, REGULAR, SEMIBOLD, Segment, galley, menu_separator, size,
-};
+use crate::ui::kit::{self, HEADING_INSET, REGULAR, SEMIBOLD, Segment, galley, galley_rows, size};
 use crate::ui::theme;
 use degenview_market_core::{TimeUnit, Timeframe};
-use eframe::egui::{self, Id, Key, Rect, Sense, Ui, Vec2, pos2, vec2};
+use eframe::egui::{self, Color32, Id, Key, Rect, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
 
 /// The sidebar's width.
 pub(super) const WIDTH: f32 = 264.0;
 const INNER: f32 = WIDTH - 2.0 * HEADING_INSET;
 const ROW_HEIGHT: f32 = 30.0;
+/// Where the first heading sits: level with the picker's title.
+const HEADER_TOP: f32 = 13.0;
 const LIST_HEIGHT: f32 = 4.0 * ROW_HEIGHT;
 const LABEL_WIDTH: f32 = 44.0;
 const BUTTON: f32 = 24.0;
 const ICON: f32 = 13.0;
-const NOTE_HEIGHT: f32 = 22.0;
+const NOTE_HEIGHT: f32 = 34.0;
+const EMPTY_HEIGHT: f32 = 44.0;
+const BUTTON_HEIGHT: f32 = 30.0;
 
 /// The identity of the form's number field, which keeps Return while it has the keyboard.
 pub(super) fn count_id(picker: Id) -> Id {
     picker.with("count")
 }
 
-fn heading(ui: &mut Ui, text: &str) {
-    ui.label(kit::text(text, size::BODY, SEMIBOLD, theme::text_primary()));
-    ui.add_space(6.0);
+/// Up to two lines of caption text under a control.
+fn note(ui: &mut Ui, message: &str, color: Color32) {
+    let (rect, _) = ui.allocate_exact_size(vec2(INNER, NOTE_HEIGHT), Sense::hover());
+    let line = galley_rows(ui, message, size::CAPTION, REGULAR, color, INNER, 2);
+    ui.painter()
+        .galley(pos2(rect.left(), rect.top() + 2.0), line, color);
 }
 
-fn note(ui: &mut Ui, message: &str) {
-    let (rect, _) = ui.allocate_exact_size(vec2(INNER, NOTE_HEIGHT), Sense::hover());
-    let line = galley(
+/// What the list says while it is empty.
+fn empty(ui: &mut Ui) {
+    let (rect, _) = ui.allocate_exact_size(vec2(INNER, EMPTY_HEIGHT), Sense::hover());
+    ui.painter().rect_filled(rect, 6.0, theme::card_fill(false));
+    ui.painter().rect_stroke(
+        rect,
+        6.0,
+        Stroke::new(1.0, theme::card_border(false)),
+        StrokeKind::Inside,
+    );
+    let line = galley_rows(
         ui,
-        message,
+        tr!("None yet. Add one below."),
         size::CAPTION,
+        REGULAR,
+        theme::text_tertiary(),
+        INNER - 16.0,
+        2,
+    );
+    ui.painter().galley(
+        rect.center() - line.size() / 2.0,
+        line,
+        theme::text_tertiary(),
+    );
+}
+
+/// A button as wide as the sidebar's content.
+fn wide_button(ui: &mut Ui, label: &str, enabled: bool) -> egui::Response {
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
+    let (rect, response) = ui.allocate_exact_size(vec2(INNER, BUTTON_HEIGHT), sense);
+    let response = crate::ui::accessibility::label(response, label);
+    let hovered = response.hovered() && enabled;
+    let fill = kit::primary(if !enabled {
+        0.06
+    } else if response.is_pointer_button_down_on() {
+        0.26
+    } else if hovered {
+        0.2
+    } else {
+        0.14
+    });
+    let ink = if enabled {
+        theme::text_primary()
+    } else {
+        theme::text_tertiary()
+    };
+    ui.painter().rect_filled(rect, 7.0, fill);
+    let text = galley(ui, label, size::BODY, kit::MEDIUM, ink, INNER - 16.0);
+    ui.painter()
+        .galley(rect.center() - text.size() / 2.0, text, ink);
+    if enabled {
+        response.on_hover_cursor(egui::CursorIcon::PointingHand)
+    } else {
+        response
+    }
+}
+
+/// An action that reads as text: gray, underlined under the pointer.
+fn text_action(ui: &mut Ui, label: &str) -> egui::Response {
+    let text = galley(
+        ui,
+        label,
+        size::SUBHEADLINE,
         REGULAR,
         theme::text_secondary(),
         INNER,
     );
-    ui.painter().galley(
-        pos2(rect.left(), rect.center().y - line.size().y / 2.0),
-        line,
-        theme::text_secondary(),
-    );
+    let (rect, response) = ui.allocate_exact_size(vec2(INNER, text.size().y + 8.0), Sense::click());
+    let response = crate::ui::accessibility::label(response, label)
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    let ink = if response.hovered() {
+        theme::text_primary()
+    } else {
+        theme::text_secondary()
+    };
+    let at = pos2(rect.left(), rect.center().y - text.size().y / 2.0);
+    if response.hovered() {
+        ui.painter().hline(
+            at.x..=at.x + text.size().x,
+            at.y + text.size().y,
+            Stroke::new(1.0, ink),
+        );
+    }
+    ui.painter().galley(at, text, ink);
+    response
 }
 
 /// One custom timeframe: its label and length, its star and the bin. A click on the rest of the
@@ -137,12 +217,12 @@ fn new_timeframe(
     favorites: &[Timeframe],
     picker: Id,
 ) -> Option<TimeframePick> {
-    heading(ui, tr!("New timeframe"));
+    heading(ui, Icon::Plus, tr!("New timeframe"), 0.0);
     let id = count_id(picker);
     let focused = ui.memory(|memory| memory.has_focus(id));
     let field = kit::input_frame(focused)
         .show(ui, |ui| {
-            ui.set_height(kit::FIELD_HEIGHT);
+            ui.set_height(crate::ui::kit::search_box::COMPACT_HEIGHT - 2.0);
             ui.horizontal_centered(|ui| {
                 kit::plain_field(
                     ui,
@@ -180,14 +260,22 @@ fn new_timeframe(
     }
     let typed = form.timeframe();
     match &typed {
-        Some(Ok(timeframe)) => note(ui, &labels::timeframe_description(*timeframe)),
-        Some(Err(error)) => note(ui, &error.to_string()),
-        None => note(ui, ""),
+        Some(Ok(timeframe)) => note(
+            ui,
+            &labels::timeframe_description(*timeframe),
+            theme::text_secondary(),
+        ),
+        Some(Err(error)) => note(ui, &error.to_string(), theme::text_secondary()),
+        None => note(
+            ui,
+            tr!("Type a number, then choose a unit"),
+            theme::text_tertiary(),
+        ),
     }
     kit::switch_row(ui, tr!("Add to favorites"), &mut form.favorite);
     ui.add_space(6.0);
     let valid = typed.and_then(Result::ok);
-    let button = kit::sheet_button(ui, tr!("Add timeframe"), true, valid.is_some());
+    let button = wide_button(ui, tr!("Add timeframe"), valid.is_some());
     let entered = field.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter));
     let timeframe = valid.filter(|_| button.clicked() || entered)?;
     form.count.clear();
@@ -209,15 +297,15 @@ pub(super) fn show(
     picker: Id,
 ) -> Option<TimeframePick> {
     let mut pick = None;
-    ui.add_space(8.0);
+    ui.add_space(HEADER_TOP);
     ui.horizontal(|ui| {
         ui.add_space(HEADING_INSET);
         ui.vertical(|ui| {
             ui.set_width(INNER);
             ui.spacing_mut().item_spacing.y = 0.0;
-            heading(ui, tr!("Custom timeframes"));
+            heading(ui, Icon::List, tr!("Custom timeframes"), 0.0);
             if custom.is_empty() {
-                note(ui, tr!("None yet. Add one below."));
+                empty(ui);
             } else {
                 kit::scroll::keep_bars_visible(ui);
                 egui::ScrollArea::vertical()
@@ -230,16 +318,30 @@ pub(super) fn show(
                         }
                     });
             }
-            menu_separator(ui);
+            ui.add_space(6.0);
+            ui.scope(|ui| {
+                ui.add_space(0.0);
+                separator_in(ui);
+            });
             pick = new_timeframe(ui, form, favorites, picker).or(pick);
             if removed_presets {
-                ui.add_space(8.0);
-                if kit::push_button(ui, None, tr!("Restore removed defaults"), true).clicked() {
+                ui.add_space(4.0);
+                if text_action(ui, tr!("Restore removed defaults")).clicked() {
                     pick = Some(TimeframePick::Edit(TimeframeEdit::RestoreDefaults));
                 }
             }
-            ui.add_space(8.0);
+            ui.add_space(12.0);
         });
     });
     pick
+}
+
+/// A hairline across the sidebar's content.
+fn separator_in(ui: &mut Ui) {
+    let (rect, _) = ui.allocate_exact_size(vec2(INNER, 13.0), Sense::hover());
+    ui.painter().hline(
+        rect.x_range(),
+        rect.center().y,
+        Stroke::new(1.0, kit::hairline()),
+    );
 }

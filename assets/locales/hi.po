@@ -24793,3 +24793,7 @@ msgstr "टिकर सिंबल"
 #: src/ui/workspace/toolbar.rs
 msgid "New layout"
 msgstr "नया लेआउट"
+
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Type a number, then choose a unit"
+msgstr "संख्या लिखें, फिर इकाई चुनें"

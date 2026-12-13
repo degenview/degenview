@@ -8,7 +8,7 @@ use crate::ui::kit::{self, HEADING_INSET, REGULAR, SEMIBOLD, galley, size};
 use crate::ui::theme;
 use eframe::egui::{self, Sense, Ui, pos2, vec2};
 
-const HEADER_HEIGHT: f32 = 46.0;
+const HEADER_HEIGHT: f32 = 52.0;
 const FOOTER_HEIGHT: f32 = 32.0;
 const FOOTER_TEXT: f32 = size::SUBHEADLINE;
 
@@ -72,4 +72,14 @@ pub(super) fn footer(ui: &mut Ui, width: f32) {
     let (rect, _) = ui.allocate_exact_size(vec2(width, FOOTER_HEIGHT), Sense::hover());
     let row = rect.with_min_x(rect.left() + HEADING_INSET);
     hint_row(ui, row, hints(), FOOTER_TEXT, &[tr!("move")]);
+}
+
+/// A hairline across the picker, as far in as the chips are.
+pub(super) fn separator(ui: &mut Ui) {
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 13.0), Sense::hover());
+    ui.painter().hline(
+        rect.shrink2(vec2(HEADING_INSET, 0.0)).x_range(),
+        rect.center().y,
+        egui::Stroke::new(1.0, kit::hairline()),
+    );
 }

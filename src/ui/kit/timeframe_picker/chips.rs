@@ -26,10 +26,12 @@ fn icon(section: Section) -> Icon {
     }
 }
 
-fn heading(ui: &mut Ui, section: Section) {
+/// A heading over a group: its bare icon, then its title in quiet type.
+/// `inset` is how far in from the left edge of `ui` it starts.
+pub(super) fn heading(ui: &mut Ui, icon: Icon, text: &str, inset: f32) {
     let (rect, _) =
         ui.allocate_exact_size(vec2(ui.available_width(), HEADING_HEIGHT), Sense::hover());
-    let left = rect.left() + HEADING_INSET;
+    let left = rect.left() + inset;
     let middle = rect.center().y;
     icons::paint(
         ui.painter(),
@@ -37,16 +39,16 @@ fn heading(ui: &mut Ui, section: Section) {
             pos2(left + HEADING_ICON / 2.0, middle),
             Vec2::splat(HEADING_ICON),
         ),
-        icon(section),
+        icon,
         theme::text_secondary(),
     );
     let label = galley(
         ui,
-        title(section),
+        text,
         size::SUBHEADLINE,
         SEMIBOLD,
         theme::text_secondary(),
-        f32::INFINITY,
+        rect.right() - left - HEADING_ICON - 7.0 - inset,
     );
     ui.painter().galley(
         pos2(left + HEADING_ICON + 7.0, middle - label.size().y / 2.0),
@@ -67,7 +69,7 @@ impl Body<'_> {
         // Each chip that still has its menu open puts it back.
         let menu_at = state.menu.take();
         for (section, timeframes) in self.grid.sections() {
-            heading(ui, *section);
+            heading(ui, icon(*section), title(*section), HEADING_INSET);
             for row in timeframes.chunks(COLUMNS) {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = CHIP_GAP;

@@ -27368,3 +27368,6 @@ msgstr "Tygodnie"
 msgid "chart and add"
 msgstr "pokaż i dodaj"
 
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Type a number, then choose a unit"
+msgstr "Wpisz liczbę i wybierz jednostkę"

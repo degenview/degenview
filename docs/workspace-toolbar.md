@@ -95,7 +95,7 @@ the controls both bars show: the picker button, then a compact `optional` button
 current one lit; a click charts it). The picker button is first and stays the same widget whatever is
 starred, because its popover hangs from it (while there are favorites it has a minimum width, so
 they hold still when the current timeframe's name changes). The button opens a popover under it
-(`kit::menu_frame`; as wide as the fullest section, at least five chips and at most seven, or what the footer's keys need; chip width comes from the widest
+(`kit::menu_frame`; as wide as the fullest section, at least five chips and at most eight, or what the footer's keys need; chip width comes from the widest
 label, never a literal) and reports a `TimeframePick`; the caller applies it. The timeframe stays
 one per tab: `Chart` is `ToolbarAction::SetTimeframe` (`reload_for_timeframe`, then Tab Linking's
 `announce_timeframe` when it changed). Changes to the lists are one `TimeframeEdit`
@@ -118,7 +118,7 @@ one per tab: `Chart` is `ToolbarAction::SetTimeframe` (`reload_for_timeframe`, t
 - **Chips** by section (`Timeframe::section`), one row each: SECONDS `1s 5s 10s 15s 30s 45s`, MINUTES
   `1m 2m 3m 5m 10m 15m 30m`, HOURS `1h 2h 3h 4h 6h 8h 12h`, DAYS AND UP `1D 2D 3D 1W 1M 3M 1Y`
   (`Timeframe::PRESETS`; a chip a chart's source cannot serve only warns). Custom timeframes join
-  their section, sorted by duration; an eighth chip wraps. A section with no chips is not drawn. The
+  their section, sorted by duration; a ninth chip wraps. A section with no chips is not drawn. The
   current one is lit and semibold.
 - **Customize** (`sidebar.rs`, `chips.rs`): every chip, presets too, gets a cross at its left end that
   removes it (and its star); a removed preset stays in the grid, dimmed with a plus, until it is
