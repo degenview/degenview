@@ -24871,10 +24871,6 @@ msgid "{provider} could not be reached. Trying again shortly."
 msgstr "Не удалось связаться с {provider}. Скоро будет повторная попытка."
 
 #: src/ui/fundamentals/message.rs
-msgid "{provider} did not accept the saved keys."
-msgstr "{provider} не принял сохранённые ключи."
-
-#: src/ui/fundamentals/message.rs
 msgid "{provider} is limiting requests. Trying again shortly."
 msgstr "{provider} ограничивает запросы. Скоро будет повторная попытка."
 
@@ -24974,10 +24970,6 @@ msgstr "{shares} акций на акцию"
 #: src/ui/fundamentals/message.rs
 msgid "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
 msgstr "Укажите свой email в разделе Настройки ▸ SEC EDGAR, чтобы загружать отчётности и документы."
-
-#: src/ui/fundamentals/message.rs
-msgid "Add your {provider} keys in Settings to load corporate events."
-msgstr "Добавьте ключи {provider} в настройках, чтобы загружать корпоративные события."
 
 #: src/ui/settings/sec_edgar.rs
 msgid "Address saved"
@@ -26576,16 +26568,8 @@ msgid "DegenView never sees your Alpaca password."
 msgstr "DegenView никогда не видит ваш пароль Alpaca."
 
 #: src/ui/settings/alpaca_sign_in.rs
-msgid "Live trading, dividends and splits still use API keys."
-msgstr "Реальная торговля, дивиденды и сплиты по-прежнему используют API-ключи."
-
-#: src/ui/settings/alpaca_sign_in.rs
 msgid "Sign in on Alpaca's website instead of copying API keys."
 msgstr "Войдите на сайте Alpaca вместо копирования API-ключей."
-
-#: src/ui/settings/alpaca_sign_in.rs
-msgid "Stock data uses this sign-in."
-msgstr "Данные по акциям используют этот вход."
 
 #: src/ui/setup/words.rs
 msgid ""
@@ -26626,3 +26610,16 @@ msgid_plural "in {count} days"
 msgstr[0] "через {count} день"
 msgstr[1] "через {count} дня"
 msgstr[2] "через {count} дней"
+
+#: src/ui/fundamentals/message.rs
+msgid ""
+"Sign in with {provider} or add your keys in Settings to load corporate events."
+msgstr "Войдите в {provider} или добавьте ключи в настройках, чтобы загрузить корпоративные события."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Stock data, dividends and splits use this sign-in."
+msgstr "Данные по акциям, дивиденды и сплиты используют этот вход."
+
+#: src/ui/fundamentals/message.rs
+msgid "{provider} did not accept the saved sign-in or keys."
+msgstr "{provider} не принял сохранённый вход или ключи."

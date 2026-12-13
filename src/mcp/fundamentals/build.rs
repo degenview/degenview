@@ -105,7 +105,7 @@ fn reason_of(error: &Error) -> UnavailableReason {
 fn advice(reason: UnavailableReason) -> &'static str {
     match reason {
         UnavailableReason::AlpacaKeysMissing => {
-            "Add Alpaca API keys in DegenView Settings > API Keys."
+            "Sign in with Alpaca or add Alpaca API keys in DegenView Settings > API Keys."
         }
         UnavailableReason::SecContactMissing => {
             "Save an email address under DegenView Settings > SEC EDGAR: the SEC requires one."

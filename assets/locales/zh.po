@@ -22927,10 +22927,6 @@ msgid "{provider} could not be reached. Trying again shortly."
 msgstr "无法连接 {provider}。稍后重试。"
 
 #: src/ui/fundamentals/message.rs
-msgid "{provider} did not accept the saved keys."
-msgstr "{provider} 不接受已保存的密钥。"
-
-#: src/ui/fundamentals/message.rs
 msgid "{provider} is limiting requests. Trying again shortly."
 msgstr "{provider} 正在限制请求频率。稍后重试。"
 
@@ -23028,10 +23024,6 @@ msgstr "每股送 {shares} 股"
 #: src/ui/fundamentals/message.rs
 msgid "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
 msgstr "请在设置 ▸ SEC EDGAR 中填写邮箱以加载财报和申报文件。"
-
-#: src/ui/fundamentals/message.rs
-msgid "Add your {provider} keys in Settings to load corporate events."
-msgstr "请在设置中添加 {provider} 密钥以加载公司事件。"
 
 #: src/ui/settings/sec_edgar.rs
 msgid "Address saved"
@@ -24620,16 +24612,8 @@ msgid "DegenView never sees your Alpaca password."
 msgstr "DegenView 永远看不到你的 Alpaca 密码。"
 
 #: src/ui/settings/alpaca_sign_in.rs
-msgid "Live trading, dividends and splits still use API keys."
-msgstr "实盘交易、股息和拆股仍使用 API 密钥。"
-
-#: src/ui/settings/alpaca_sign_in.rs
 msgid "Sign in on Alpaca's website instead of copying API keys."
 msgstr "在 Alpaca 网站登录，无需复制 API 密钥。"
-
-#: src/ui/settings/alpaca_sign_in.rs
-msgid "Stock data uses this sign-in."
-msgstr "股票数据使用此登录。"
 
 #: src/ui/setup/words.rs
 msgid ""
@@ -24666,3 +24650,16 @@ msgstr "明天"
 msgid "in {count} day"
 msgid_plural "in {count} days"
 msgstr[0] "{count} 天后"
+
+#: src/ui/fundamentals/message.rs
+msgid ""
+"Sign in with {provider} or add your keys in Settings to load corporate events."
+msgstr "登录 {provider} 或在“设置”中添加密钥，以加载公司事件。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Stock data, dividends and splits use this sign-in."
+msgstr "股票数据、股息和拆股使用此登录。"
+
+#: src/ui/fundamentals/message.rs
+msgid "{provider} did not accept the saved sign-in or keys."
+msgstr "{provider} 未接受已保存的登录或密钥。"

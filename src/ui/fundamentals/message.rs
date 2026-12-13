@@ -27,7 +27,7 @@ pub fn behind(facts: &CompanyFacts, filings: &CompanyFilings) -> Option<String> 
 pub fn error(error: &Error) -> String {
     match error {
         Error::MissingCredentials(provider) => tr!(
-            "Add your {provider} keys in Settings to load corporate events.",
+            "Sign in with {provider} or add your keys in Settings to load corporate events.",
             provider = provider
         ),
         Error::MissingContact => {
@@ -36,7 +36,7 @@ pub fn error(error: &Error) -> String {
         }
         Error::NoCompany(reason) => no_company(*reason).to_owned(),
         Error::Unauthorized(provider) => tr!(
-            "{provider} did not accept the saved keys.",
+            "{provider} did not accept the saved sign-in or keys.",
             provider = provider
         ),
         Error::Forbidden(provider) => tr!(

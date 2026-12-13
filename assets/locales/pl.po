@@ -1297,12 +1297,6 @@ msgstr ""
 msgid "Add your {provider} API key to start"
 msgstr "Dodaj swój {provider} klucz API, aby rozpocząć"
 
-#: src/ui/fundamentals/message.rs
-msgid "Add your {provider} keys in Settings to load corporate events."
-msgstr ""
-"Dodaj swoje {provider} klucze w Ustawieniach, aby ładować wydarzenia "
-"korporacyjne."
-
 #: src/ui/portfolio/history_notice.rs
 msgid "Add your {venue} key in Settings to price {assets}."
 msgstr ""
@@ -25812,10 +25806,6 @@ msgstr "{provider} nie może dostarczyć zakresu świec czasowych"
 msgid "{provider} could not be reached. Trying again shortly."
 msgstr "{provider} nie mógł zostać osiągnięty. Spróbujemy ponownie za chwilę."
 
-#: src/ui/fundamentals/message.rs
-msgid "{provider} did not accept the saved keys."
-msgstr "{provider} nie zaakceptował zapisanych kluczy."
-
 #: src/service/provider_message.rs
 msgid "{provider} does not list this market"
 msgstr "{provider} nie udostępnia tego rynku"
@@ -27505,16 +27495,8 @@ msgid "DegenView never sees your Alpaca password."
 msgstr "DegenView nigdy nie widzi Twojego hasła do Alpaca."
 
 #: src/ui/settings/alpaca_sign_in.rs
-msgid "Live trading, dividends and splits still use API keys."
-msgstr "Handel na żywo, dywidendy i splity nadal korzystają z kluczy API."
-
-#: src/ui/settings/alpaca_sign_in.rs
 msgid "Sign in on Alpaca's website instead of copying API keys."
 msgstr "Zaloguj się na stronie Alpaca zamiast kopiować klucze API."
-
-#: src/ui/settings/alpaca_sign_in.rs
-msgid "Stock data uses this sign-in."
-msgstr "Dane giełdowe korzystają z tego logowania."
 
 #: src/ui/setup/words.rs
 msgid ""
@@ -27555,3 +27537,16 @@ msgid_plural "in {count} days"
 msgstr[0] "za {count} dzień"
 msgstr[1] "za {count} dni"
 msgstr[2] "za {count} dni"
+
+#: src/ui/fundamentals/message.rs
+msgid ""
+"Sign in with {provider} or add your keys in Settings to load corporate events."
+msgstr "Zaloguj się w {provider} lub dodaj swoje klucze w Ustawieniach, aby wczytać zdarzenia korporacyjne."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Stock data, dividends and splits use this sign-in."
+msgstr "Dane giełdowe, dywidendy i splity korzystają z tego logowania."
+
+#: src/ui/fundamentals/message.rs
+msgid "{provider} did not accept the saved sign-in or keys."
+msgstr "{provider} nie zaakceptował zapisanego logowania ani kluczy."

@@ -1239,10 +1239,6 @@ msgstr ""
 msgid "Add your {provider} API key to start"
 msgstr ""
 
-#: src/ui/fundamentals/message.rs
-msgid "Add your {provider} keys in Settings to load corporate events."
-msgstr ""
-
 #: src/ui/portfolio/history_notice.rs
 msgid "Add your {venue} key in Settings to price {assets}."
 msgstr ""
@@ -10629,10 +10625,6 @@ msgstr ""
 msgid "Live trading requests still use your system's DNS."
 msgstr ""
 
-#: src/ui/settings/alpaca_sign_in.rs
-msgid "Live trading, dividends and splits still use API keys."
-msgstr ""
-
 #: src/ui/broker/chart_trading.rs
 msgid "Live {side} at {broker}"
 msgstr ""
@@ -17681,6 +17673,11 @@ msgstr ""
 msgid "Sign in with a password"
 msgstr ""
 
+#: src/ui/fundamentals/message.rs
+msgid ""
+"Sign in with {provider} or add your keys in Settings to load corporate events."
+msgstr ""
+
 #: src/ui/settings/api_keys.rs
 msgid "Sign up for the free Basic plan."
 msgstr ""
@@ -18213,7 +18210,7 @@ msgid ""
 msgstr ""
 
 #: src/ui/settings/alpaca_sign_in.rs
-msgid "Stock data uses this sign-in."
+msgid "Stock data, dividends and splits use this sign-in."
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
@@ -25230,7 +25227,7 @@ msgid "{provider} could not be reached. Trying again shortly."
 msgstr ""
 
 #: src/ui/fundamentals/message.rs
-msgid "{provider} did not accept the saved keys."
+msgid "{provider} did not accept the saved sign-in or keys."
 msgstr ""
 
 #: src/service/provider_message.rs

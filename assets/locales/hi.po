@@ -1110,10 +1110,6 @@ msgstr "फ़ॉरेक्स, मेटल और इंडेक्स CFD 
 msgid "Add your {provider} API key to start"
 msgstr "शुरू करने के लिए अपनी {provider} API कुंजी जोड़ें"
 
-#: src/ui/fundamentals/message.rs
-msgid "Add your {provider} keys in Settings to load corporate events."
-msgstr "कॉर्पोरेट इवेंट लोड करने के लिए सेटिंग में अपनी {provider} कुंजियाँ जोड़ें।"
-
 #: src/ui/portfolio/history_notice.rs
 msgid "Add your {venue} key in Settings to price {assets}."
 msgstr "{assets} की कीमत पाने के लिए सेटिंग में अपनी {venue} कुंजी जोड़ें।"
@@ -23111,10 +23107,6 @@ msgstr "{provider} किसी समय रेंज की कैंडल �
 msgid "{provider} could not be reached. Trying again shortly."
 msgstr "{provider} से संपर्क नहीं हो सका। थोड़ी देर में फिर कोशिश होगी।"
 
-#: src/ui/fundamentals/message.rs
-msgid "{provider} did not accept the saved keys."
-msgstr "{provider} ने सहेजी गई कुंजियाँ स्वीकार नहीं कीं।"
-
 #: src/service/provider_message.rs
 msgid "{provider} does not list this market"
 msgstr "{provider} पर यह मार्केट सूचीबद्ध नहीं है"
@@ -24929,16 +24921,8 @@ msgid "DegenView never sees your Alpaca password."
 msgstr "DegenView आपका Alpaca पासवर्ड कभी नहीं देखता।"
 
 #: src/ui/settings/alpaca_sign_in.rs
-msgid "Live trading, dividends and splits still use API keys."
-msgstr "लाइव ट्रेडिंग, लाभांश और स्प्लिट अब भी API कुंजियों का उपयोग करते हैं।"
-
-#: src/ui/settings/alpaca_sign_in.rs
 msgid "Sign in on Alpaca's website instead of copying API keys."
 msgstr "API कुंजियाँ कॉपी करने के बजाय Alpaca की वेबसाइट पर साइन इन करें।"
-
-#: src/ui/settings/alpaca_sign_in.rs
-msgid "Stock data uses this sign-in."
-msgstr "स्टॉक डेटा इसी साइन इन का उपयोग करता है।"
 
 #: src/ui/setup/words.rs
 msgid ""
@@ -24977,3 +24961,16 @@ msgid "in {count} day"
 msgid_plural "in {count} days"
 msgstr[0] "{count} दिन में"
 msgstr[1] "{count} दिनों में"
+
+#: src/ui/fundamentals/message.rs
+msgid ""
+"Sign in with {provider} or add your keys in Settings to load corporate events."
+msgstr "कॉर्पोरेट इवेंट लोड करने के लिए {provider} में साइन इन करें या सेटिंग्स में अपनी कुंजियाँ जोड़ें।"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Stock data, dividends and splits use this sign-in."
+msgstr "स्टॉक डेटा, लाभांश और स्प्लिट इसी साइन इन का उपयोग करते हैं।"
+
+#: src/ui/fundamentals/message.rs
+msgid "{provider} did not accept the saved sign-in or keys."
+msgstr "{provider} ने सहेजा गया साइन इन या कुंजियाँ स्वीकार नहीं कीं।"

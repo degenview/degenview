@@ -1,5 +1,5 @@
 //! The fundamentals service the app runs: `degenview_fundamentals` over the app's transport
-//! (which follows the proxy setting) and the saved Alpaca keys. One per process, so that clearing
+//! (which follows the proxy setting) and the saved Alpaca login (a sign-in, else keys). One per process, so that clearing
 //! the cache and saving keys reach it from wherever they happen.
 
 #[cfg(test)]
@@ -8,8 +8,9 @@ mod transport;
 
 use crate::service::keychain::api_keys;
 use degenview_fundamentals::{
-    AlpacaCredentials, AlpacaKeys, Config, Fundamentals, SecContact, SystemClock,
+    AlpacaAuth, AlpacaCredentials, AlpacaKeys, Config, Fundamentals, SecContact, SystemClock,
 };
+use degenview_market::ports::credentials::AlpacaAuth as SavedAuth;
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock, RwLock};
 
@@ -21,11 +22,28 @@ const CONTACT_ENV: &str = "DEGENVIEW_SEC_CONTACT";
 static RUNNING: OnceLock<Fundamentals> = OnceLock::new();
 static CONTACT: RwLock<String> = RwLock::new(String::new());
 
+/// The user's Alpaca login: the sign-in while one is saved, else the keys (see
+/// `api_keys::alpaca_credentials`).
 struct SavedKeys;
 
 impl AlpacaCredentials for SavedKeys {
     fn keys(&self) -> Option<AlpacaKeys> {
         api_keys::alpaca_keys().map(|(key_id, secret)| AlpacaKeys { key_id, secret })
+    }
+
+    fn auth(&self) -> Option<AlpacaAuth> {
+        api_keys::alpaca_credentials().map(login_of)
+    }
+}
+
+/// The fundamentals crate's form of what signs a request to Alpaca.
+fn login_of(saved: SavedAuth) -> AlpacaAuth {
+    match saved {
+        SavedAuth::Keys { key_id, secret } => AlpacaAuth::Keys(AlpacaKeys { key_id, secret }),
+        // The market crate keeps the whole header value; the fundamentals crate adds `Bearer`.
+        SavedAuth::Token { bearer } => {
+            AlpacaAuth::Token(bearer.strip_prefix("Bearer ").unwrap_or(&bearer).to_owned())
+        }
     }
 }
 
@@ -77,7 +95,8 @@ pub fn start(directory: PathBuf, on_change: Arc<dyn Fn() + Send + Sync>) -> Fund
         .clone()
 }
 
-/// The saved keys changed: what failed for want of good ones may be asked again.
+/// The saved Alpaca keys or sign-in changed: what failed for want of a good login may be asked
+/// again.
 pub fn keys_changed() {
     if let Some(service) = RUNNING.get() {
         service.retry();

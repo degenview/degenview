@@ -23137,10 +23137,6 @@ msgid "{provider} could not be reached. Trying again shortly."
 msgstr "No se pudo contactar con {provider}. Se volverá a intentar en breve."
 
 #: src/ui/fundamentals/message.rs
-msgid "{provider} did not accept the saved keys."
-msgstr "{provider} no aceptó las claves guardadas."
-
-#: src/ui/fundamentals/message.rs
 msgid "{provider} is limiting requests. Trying again shortly."
 msgstr "{provider} está limitando las solicitudes. Se volverá a intentar en breve."
 
@@ -23239,10 +23235,6 @@ msgstr "{shares} acciones por acción"
 #: src/ui/fundamentals/message.rs
 msgid "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
 msgstr "Añade tu correo en Ajustes ▸ SEC EDGAR para cargar resultados y documentos presentados."
-
-#: src/ui/fundamentals/message.rs
-msgid "Add your {provider} keys in Settings to load corporate events."
-msgstr "Añade tus claves de {provider} en Ajustes para cargar los eventos corporativos."
 
 #: src/ui/settings/sec_edgar.rs
 msgid "Address saved"
@@ -24836,16 +24828,8 @@ msgid "DegenView never sees your Alpaca password."
 msgstr "DegenView nunca ve tu contraseña de Alpaca."
 
 #: src/ui/settings/alpaca_sign_in.rs
-msgid "Live trading, dividends and splits still use API keys."
-msgstr "El trading en real, los dividendos y los desdoblamientos siguen usando claves de API."
-
-#: src/ui/settings/alpaca_sign_in.rs
 msgid "Sign in on Alpaca's website instead of copying API keys."
 msgstr "Inicia sesión en el sitio web de Alpaca en lugar de copiar claves de API."
-
-#: src/ui/settings/alpaca_sign_in.rs
-msgid "Stock data uses this sign-in."
-msgstr "Los datos de acciones usan este inicio de sesión."
 
 #: src/ui/setup/words.rs
 msgid ""
@@ -24884,3 +24868,16 @@ msgid "in {count} day"
 msgid_plural "in {count} days"
 msgstr[0] "en {count} día"
 msgstr[1] "en {count} días"
+
+#: src/ui/fundamentals/message.rs
+msgid ""
+"Sign in with {provider} or add your keys in Settings to load corporate events."
+msgstr "Inicia sesión en {provider} o añade tus claves en Ajustes para cargar los eventos corporativos."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Stock data, dividends and splits use this sign-in."
+msgstr "Los datos de acciones, los dividendos y los desdoblamientos usan este inicio de sesión."
+
+#: src/ui/fundamentals/message.rs
+msgid "{provider} did not accept the saved sign-in or keys."
+msgstr "{provider} no aceptó el inicio de sesión ni las claves guardadas."

@@ -1141,10 +1141,15 @@ Code: `service::alpaca_sign_in` (the flow), `service::keychain::api_keys`
   it is removed. The two items are separate in the Keychain (`credentials-v1`, `sign-in-v1` of
   `es.nico.degenview.alpaca`). `key_stamp(Alpaca)` combines both stores, so what waits for an Alpaca
   login (search, quotes, the stock shortcuts' source) sees either arrive or go.
-- **What a token does not cover**: the fundamentals service (`degenview-fundamentals`) and live
-  trading (`degenview-brokers`) take a key pair, so they keep reading the saved keys
-  (`api_keys::alpaca_keys`) whatever the sign-in. A user who only signed in has no dividends or splits
-  and no Alpaca live trading until they add keys. Lifting that is a change in those crates.
+- **Dividends and splits** (`degenview-fundamentals`, ≥ 0.1.2) take the same login: `SavedKeys::auth`
+  (`service::fundamentals`) hands over `api_keys::alpaca_credentials()`, so the sign-in is used while
+  one is saved, else the keys. Signing in or out calls `fundamentals::keys_changed`, so a card that
+  failed for want of a login asks again. The crate sends the token to `data.alpaca.markets/v1/corporate-actions`
+  (bearer on that endpoint is **not yet checked with a real token**) and to `/v2/assets` of the trading
+  API, which confirms a security's company for filings (whether a data-scope token is allowed there is also
+  unchecked: if not, filings still need keys).
+- **Live trading** is not offered for Alpaca at all (`degenview-brokers` has Coinbase only). A token
+  with trading scopes would be a change to the auth service's `scope` and Alpaca's disclosure.
 - **The flow**: the app listens on `127.0.0.1:<port>`, opens `auth.degenview.app/alpaca/login/` with a
   PKCE-style challenge, takes the grant from `/callback?grant=&state=`, posts it with the verifier to
   `/alpaca/token/` and gets the token. The auth service is the `degenview/auth` repository: it holds the
