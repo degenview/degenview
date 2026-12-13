@@ -24533,6 +24533,14 @@ msgid "Bid × Ask"
 msgstr "बिड × आस्क"
 
 msgctxt "option chain column"
+msgid "Breakeven"
+msgstr "ब्रेकईवन"
+
+msgctxt "option chain column"
+msgid "Delta"
+msgstr "डेल्टा"
+
+msgctxt "option chain column"
 msgid "Distance"
 msgstr "दूरी"
 
@@ -24551,6 +24559,10 @@ msgstr "ओपन इंट."
 msgctxt "option chain column"
 msgid "Strike"
 msgstr "स्ट्राइक"
+
+msgctxt "option chain column"
+msgid "Theo price"
+msgstr "सैद्धांतिक मूल्य"
 
 msgctxt "option chain column"
 msgid "Volume"

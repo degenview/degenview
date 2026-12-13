@@ -15,6 +15,9 @@ use crate::ui::theme;
 use degenview_market::venue::options::OptionQuote;
 use degenview_market_core::DataSource;
 use degenview_market_core::market::option::{Right, strike_text};
+use degenview_market_core::market::option_price::{
+    Priced, RISK_FREE_RATE, black_scholes, years_to_expiry,
+};
 use eframe::egui::{self, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
 
 pub const ROW_HEIGHT: f32 = 44.0;
@@ -29,7 +32,7 @@ const STRIKE_PILL: Vec2 = vec2(62.0, 26.0);
 /// From a row's outer edge to the mark (the plus or the check) of its side.
 const EDGE: f32 = 4.0;
 /// From a column's edge to its figures.
-const CELL_PAD: f32 = 8.0;
+const CELL_PAD: f32 = 6.0;
 const FIGURE: f32 = 13.5;
 const SUB: f32 = 11.5;
 const CAPTION: f32 = 12.0;
@@ -38,7 +41,10 @@ const BAR_THICKNESS: f32 = 3.0;
 /// What a side shows of its contracts.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Column {
+    Delta,
+    Breakeven,
     Volatility,
+    Theoretical,
     Last,
     BidAsk,
     Distance,
@@ -47,9 +53,13 @@ pub enum Column {
 }
 
 impl Column {
-    /// The columns of a side, outermost first. The put side reads them the other way round.
-    const OUTWARD_IN: [Self; 6] = [
+    /// The columns of a side, outermost first, as TradingView orders them. The put side reads them
+    /// the other way round.
+    const OUTWARD_IN: [Self; 9] = [
+        Self::Delta,
+        Self::Breakeven,
         Self::Volatility,
+        Self::Theoretical,
         Self::Last,
         Self::BidAsk,
         Self::Distance,
@@ -58,18 +68,24 @@ impl Column {
     ];
 
     /// The order a narrowing list keeps them in: the first is the last to go.
-    const BY_NEED: [Self; 6] = [
+    const BY_NEED: [Self; 9] = [
         Self::BidAsk,
         Self::OpenInterest,
         Self::Volume,
+        Self::Delta,
+        Self::Theoretical,
+        Self::Breakeven,
         Self::Distance,
-        Self::Last,
         Self::Volatility,
+        Self::Last,
     ];
 
-    fn caption(self) -> &'static str {
+    pub fn caption(self) -> &'static str {
         match self {
+            Self::Delta => tr_c!("option chain column", "Delta"),
+            Self::Breakeven => tr_c!("option chain column", "Breakeven"),
             Self::Volatility => tr_c!("option chain column", "IV"),
+            Self::Theoretical => tr_c!("option chain column", "Theo price"),
             Self::Last => tr_c!("option chain column", "Last"),
             Self::BidAsk => tr_c!("option chain column", "Bid × Ask"),
             Self::Distance => tr_c!("option chain column", "Distance"),
@@ -81,11 +97,13 @@ impl Column {
     /// The room its figures need.
     fn width(self) -> f32 {
         match self {
-            Self::Volatility | Self::Last => 56.0,
-            Self::BidAsk => 100.0,
-            Self::Distance => 60.0,
-            Self::Volume => 62.0,
-            Self::OpenInterest => 68.0,
+            Self::Delta => 54.0,
+            Self::Volatility | Self::Last => 58.0,
+            Self::Theoretical | Self::Breakeven => 66.0,
+            Self::Distance => 62.0,
+            Self::Volume => 64.0,
+            Self::OpenInterest => 70.0,
+            Self::BidAsk => 104.0,
         }
     }
 }
@@ -230,23 +248,95 @@ fn distance(strike: f64, price: Option<f64>) -> Option<String> {
     price.map(|price| premium((strike - price).abs()))
 }
 
-fn cell(column: Column, row: &ContractRow, peak: u64, price: Option<f64>) -> Cell {
+/// What a chain's contracts are measured against.
+#[derive(Clone, Copy, Debug)]
+struct Measure {
+    /// The share's price.
+    price: Option<f64>,
+    /// The largest open interest of the date.
+    peak: u64,
+    now_ms: i64,
+}
+
+/// The model's price and delta of a contract, when its volatility and the share's price allow.
+fn priced(row: &ContractRow, right: Right, measure: Measure) -> Option<Priced> {
+    black_scholes(
+        right,
+        measure.price?,
+        row.quote.strike,
+        years_to_expiry(row.expiry, measure.now_ms),
+        row.quote.implied_volatility?,
+        RISK_FREE_RATE,
+    )
+}
+
+/// The share's price at which the contract, bought at its theoretical price, pays for itself at
+/// expiry.
+fn breakeven(right: Right, strike: f64, priced: Priced) -> f64 {
+    match right {
+        Right::Call => strike + priced.theoretical,
+        Right::Put => strike - priced.theoretical,
+    }
+}
+
+/// The model's figures for a contract, written as the chain writes them.
+pub struct Modelled {
+    pub delta: String,
+    pub theoretical: String,
+    pub breakeven: String,
+}
+
+pub fn modelled(
+    row: &ContractRow,
+    right: Right,
+    price: Option<f64>,
+    now_ms: i64,
+) -> Option<Modelled> {
+    let measure = Measure {
+        price,
+        peak: 0,
+        now_ms,
+    };
+    let model = priced(row, right, measure)?;
+    Some(Modelled {
+        delta: delta_text(model.delta),
+        theoretical: premium(model.theoretical),
+        breakeven: premium(breakeven(right, row.quote.strike, model)),
+    })
+}
+
+/// `0.41` or `−0.59`, with the true minus sign; a delta that rounds to nothing has no sign.
+fn delta_text(delta: f64) -> String {
+    let text = format!("{delta:.2}");
+    if text == "-0.00" {
+        return "0.00".to_owned();
+    }
+    text.replace('-', "−")
+}
+
+fn cell(column: Column, row: &ContractRow, right: Right, measure: Measure) -> Cell {
     let quote = &row.quote;
+    let model = || priced(row, right, measure);
     match column {
+        Column::Delta => Cell::of(model().map(|model| delta_text(model.delta))),
+        Column::Breakeven => {
+            Cell::of(model().map(|model| premium(breakeven(right, quote.strike, model))))
+        }
         Column::Volatility => Cell::of(
             quote
                 .implied_volatility
                 .map(|value| format!("{:.1}%", value * 100.0)),
         ),
+        Column::Theoretical => Cell::of(model().map(|model| premium(model.theoretical))),
         Column::Last => Cell::of(quote.last.map(premium)),
         Column::BidAsk => Cell::of(bid_ask(quote)),
-        Column::Distance => Cell::of(distance(quote.strike, price)),
+        Column::Distance => Cell::of(distance(quote.strike, measure.price)),
         Column::Volume => Cell {
             sub: quote.volume.and_then(|_| volume_to_open_interest(quote)),
             ..Cell::of(quote.volume.map(count))
         },
         Column::OpenInterest => Cell {
-            bar: open_interest_bar(quote, peak),
+            bar: open_interest_bar(quote, measure.peak),
             ..Cell::of(quote.open_interest.map(count))
         },
     }
@@ -423,6 +513,8 @@ pub struct Sides<'a> {
     pub put: RowState,
     pub underlying: &'a str,
     pub price: Option<f64>,
+    /// The time the chain is read at, which the model counts the time to expiry from.
+    pub now_ms: i64,
 }
 
 impl Sides<'_> {
@@ -456,6 +548,11 @@ pub fn row(
     };
     let active = strike.active_side();
     let visible = ui.is_rect_visible(full);
+    let measure = Measure {
+        price: sides.price,
+        peak: strike.peak_open_interest,
+        now_ms: sides.now_ms,
+    };
     let mut out = RowOutput::default();
     let mut side = active;
     for half_side in [Right::Call, Right::Put] {
@@ -511,7 +608,7 @@ pub fn row(
             for (column, left, right) in geometry.cells(half_side) {
                 paint_cell(
                     ui,
-                    &cell(column, contract, strike.peak_open_interest, sides.price),
+                    &cell(column, contract, half_side, measure),
                     column,
                     half_side,
                     (rect.left() + left, rect.left() + right),
@@ -719,6 +816,79 @@ mod tests {
                 .is_some_and(|c| c.2 <= 620.0 - MARK - EDGE + 0.01)
         );
         assert!(calls.first().is_some_and(|c| c.1 >= MARK + EDGE - 0.01));
+    }
+
+    fn contract(right: Right, volatility: Option<f64>) -> ContractRow {
+        let symbol = match right {
+            Right::Call => "AAPL261218C00200000",
+            Right::Put => "AAPL261218P00200000",
+        };
+        ContractRow {
+            result: degenview_market::venue::search::SearchResult::new(
+                DataSource::Yahoo,
+                symbol.to_owned(),
+                symbol,
+            ),
+            quote: OptionQuote {
+                symbol: symbol.into(),
+                implied_volatility: volatility,
+                ..quote(None, None)
+            },
+            expiry: degenview_market_core::market::option::parse(symbol)
+                .expect("contract")
+                .expiry_day,
+        }
+    }
+
+    #[test]
+    fn the_model_prices_a_contract_from_its_volatility_and_leaves_one_without_it_blank() {
+        let expiry = contract(Right::Call, Some(0.25)).expiry;
+        // A month before the close, on a share at the strike.
+        let now =
+            degenview_market_core::market::option_price::expiry_close_ms(expiry) - 30 * 86_400_000;
+        let call = modelled(
+            &contract(Right::Call, Some(0.25)),
+            Right::Call,
+            Some(200.0),
+            now,
+        )
+        .expect("a call");
+        let put = modelled(
+            &contract(Right::Put, Some(0.25)),
+            Right::Put,
+            Some(200.0),
+            now,
+        )
+        .expect("a put");
+        // At the money a call's delta is a little over a half and a put's a little under minus a half.
+        assert!(call.delta.starts_with("0.5"), "{}", call.delta);
+        assert!(
+            put.delta.starts_with('−') && put.delta.contains("0.4"),
+            "{}",
+            put.delta
+        );
+        // The breakeven is the strike moved by the price, up for a call and down for a put.
+        let (call_price, put_price): (f64, f64) = (
+            call.theoretical.parse().expect("a number"),
+            put.theoretical.parse().expect("a number"),
+        );
+        assert_eq!(call.breakeven, premium(200.0 + call_price));
+        assert_eq!(put.breakeven, premium(200.0 - put_price));
+        assert!(modelled(&contract(Right::Call, None), Right::Call, Some(200.0), now).is_none());
+        assert!(modelled(&contract(Right::Call, Some(0.25)), Right::Call, None, now).is_none());
+        assert_eq!(delta_text(-0.0004), "0.00");
+        assert_eq!(delta_text(-0.594), "−0.59");
+        // Past the close nothing is left to price.
+        let late = degenview_market_core::market::option_price::expiry_close_ms(expiry) + 1;
+        assert!(
+            modelled(
+                &contract(Right::Call, Some(0.25)),
+                Right::Call,
+                Some(200.0),
+                late
+            )
+            .is_none()
+        );
     }
 
     #[test]

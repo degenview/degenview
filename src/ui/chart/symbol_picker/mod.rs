@@ -58,6 +58,8 @@ use tabs::{Filter, FilterMenu};
 use watchlists::WatchlistGroup;
 
 const SIZE: Vec2 = vec2(1000.0, 660.0);
+/// The sheet's width on the Options tab: a chain's two sides and their figures need the room.
+const OPTIONS_WIDTH: f32 = 1320.0;
 /// The narrowest the picker gets: still wide enough for every tab plus the pull-down's icon.
 const MIN_WIDTH: f32 = 560.0;
 const PADDING: f32 = 20.0;
@@ -458,7 +460,7 @@ impl SymbolPicker {
 
         let screen = ctx.content_rect().size();
         let size = vec2(
-            SIZE.x.min(screen.x - 48.0).max(MIN_WIDTH),
+            self.width().min(screen.x - 48.0).max(MIN_WIDTH),
             SIZE.y.min(screen.y - 48.0).max(400.0),
         );
         let related = self
@@ -773,6 +775,15 @@ impl SymbolPicker {
         let popular = options::popular_underlyings(source).into_iter();
         rows.items.extend(popular.map(Item::Underlying));
         rows
+    }
+
+    /// How wide the sheet likes to be.
+    fn width(&self) -> f32 {
+        if self.scope == Scope::Options {
+            OPTIONS_WIDTH
+        } else {
+            SIZE.x
+        }
     }
 
     /// Whether an option chain is on screen.

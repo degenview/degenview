@@ -250,6 +250,7 @@ impl SymbolPicker {
             put: of(strike.put.as_ref()),
             underlying: self.options.underlying().unwrap_or_default(),
             price: self.options.underlying_price(),
+            now_ms: crate::clock::now_ms(),
         }
     }
 

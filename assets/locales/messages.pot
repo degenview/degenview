@@ -26004,6 +26004,18 @@ msgctxt "option chain column"
 msgid "Bid × Ask"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/detail/mod.rs
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "Breakeven"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/detail/mod.rs
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "Delta"
+msgstr ""
+
 #: src/ui/chart/symbol_picker/options/rows.rs
 msgctxt "option chain column"
 msgid "Distance"
@@ -26029,6 +26041,12 @@ msgstr ""
 #: src/ui/chart/symbol_picker/options/rows.rs
 msgctxt "option chain column"
 msgid "Strike"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/detail/mod.rs
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "Theo price"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/options/rows.rs

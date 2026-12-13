@@ -67,6 +67,8 @@ pub struct StrikeRow {
     /// The side the cursor is on.
     pub side: Right,
     pub price_line: Option<PriceLine>,
+    /// The share's price, which a strike's distance and the model's figures are measured from.
+    pub underlying_price: Option<f64>,
     /// The most open interest of any contract of the date: what a full bar stands for.
     pub peak_open_interest: u64,
 }
@@ -288,6 +290,7 @@ impl Options {
                 put,
                 side,
                 price_line: None,
+                underlying_price: chain.underlying_price,
                 peak_open_interest: peak,
             })
             .collect();

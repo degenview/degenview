@@ -148,12 +148,22 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     TradingView's: one row per strike (`Item::Strike`, `StrikeRow`), the **call at the left of the
     strike and the put at the right**, each its own contract. The bar (`options/rows.rs`) has the
     back button, the ticker, its price and who lists the chain; under it **Calls** and **Puts**
-    head their halves and the columns are captioned. A side shows Bid × Ask, Open int. (with a bar
-    as long as its share of the date's largest, green for calls and red for puts), Volume (with
-    volume over open interest under it), then as the list widens Distance (the strike's gap to the
-    share), Last and IV; the put side mirrors the call side with Open int. next to the strike
-    (`Geometry`: a narrow list drops IV, Last, Distance, Volume and then Open int., never the
-    prices; the rest of the room is shared out in proportion). A half in the money sits on a faint
+    head their halves and the columns are captioned. A side shows, outermost first, Delta,
+    Breakeven, IV, Theo price, Last, Bid × Ask, Distance (the strike's gap to the share), Volume
+    (with volume over open interest under it) and Open int. (with a bar as long as its share of
+    the date's largest, green for calls and red for puts); the put side mirrors the call side with
+    Open int. next to the strike. Which of them fit is `Geometry`'s choice by need (Bid × Ask,
+    Open int., Volume, Delta, Theo price, Breakeven, Distance, IV, Last; a narrow list drops from
+    the end, never the prices) and the rest of the room is shared out in proportion. The Options
+    tab's sheet is wider than the others (`OPTIONS_WIDTH`) for this, and the preview of a contract
+    is lower on chart and higher on figures. **Delta, Theo price and Breakeven are worked out
+    here**, since neither source sends greeks (`degenview_market_core::market::option_price`): the
+    Black–Scholes price and delta from the contract's quoted implied volatility, the share's price
+    and the time to 16:00 New York on its expiry day, at one fixed rate (`RISK_FREE_RATE`, 4%, an
+    assumption; no source names one) and no dividends, European exercise; Breakeven is the strike
+    moved by the theoretical price. They are blank for a contract with no implied volatility (none
+    before the open) or no time left, and they will not equal TradingView's, which uses its own
+    rate and clock. A half in the money sits on a faint
     wash, the strikes stand in a plate at the middle, and the share's price is a line across the
     table, with its figure in a plate, over the first strike at or above it (under the last strike
     for a price above all of them; `PriceLine`). A strike with only one side leaves the other half
@@ -166,8 +176,7 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     watchlist; the plus at the outer edge of its side adds it and a check says it is on the tab;
     compare is in the menu, ⌥↵ and the preview, there is no button for it in the chain). The picker opened on a chart of a
     contract starts in that contract's chain, at its strike, on its side. A chain is fetched once per date for as
-    long as the picker is open; its figures do not tick. Delta, theoretical price and breakeven are
-    not shown: no source sends greeks and a model of our own would need a rate and a dividend.
+    long as the picker is open; its figures do not tick.
     The tab is the only way to browse; a whole
     contract symbol (`AAPL261218C00200000`) typed on All also finds it.
 - **Typed `VENUE:SYMBOL`** (`lookup.rs`, in every mode): `BINANCE:BTCUSDT`, `nasdaq: aapl`. The prefix

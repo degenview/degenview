@@ -26179,6 +26179,14 @@ msgid "Bid × Ask"
 msgstr "Bid × Аск"
 
 msgctxt "option chain column"
+msgid "Breakeven"
+msgstr "Безубыток"
+
+msgctxt "option chain column"
+msgid "Delta"
+msgstr "Дельта"
+
+msgctxt "option chain column"
 msgid "Distance"
 msgstr "Расстояние"
 
@@ -26197,6 +26205,10 @@ msgstr "Откр. инт."
 msgctxt "option chain column"
 msgid "Strike"
 msgstr "Страйк"
+
+msgctxt "option chain column"
+msgid "Theo price"
+msgstr "Теор. цена"
 
 msgctxt "option chain column"
 msgid "Volume"

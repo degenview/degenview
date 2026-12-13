@@ -26823,6 +26823,18 @@ msgctxt "option chain column"
 msgid "Bid × Ask"
 msgstr "Bid × Ask"
 
+#: src/ui/chart/symbol_picker/detail/mod.rs
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "Breakeven"
+msgstr "Próg rentowności"
+
+#: src/ui/chart/symbol_picker/detail/mod.rs
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "Delta"
+msgstr "Delta"
+
 #: src/ui/chart/symbol_picker/options/rows.rs
 msgctxt "option chain column"
 msgid "Distance"
@@ -26849,6 +26861,12 @@ msgstr "Otwarta liczba kontraktów"
 msgctxt "option chain column"
 msgid "Strike"
 msgstr "Cena wykonania"
+
+#: src/ui/chart/symbol_picker/detail/mod.rs
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "Theo price"
+msgstr "Cena teoret."
 
 #: src/ui/chart/symbol_picker/options/rows.rs
 msgctxt "option chain column"

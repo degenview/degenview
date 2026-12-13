@@ -24225,6 +24225,14 @@ msgid "Bid × Ask"
 msgstr "买价 × 卖价"
 
 msgctxt "option chain column"
+msgid "Breakeven"
+msgstr "盈亏平衡"
+
+msgctxt "option chain column"
+msgid "Delta"
+msgstr "Delta"
+
+msgctxt "option chain column"
 msgid "Distance"
 msgstr "距离"
 
@@ -24243,6 +24251,10 @@ msgstr "持仓量"
 msgctxt "option chain column"
 msgid "Strike"
 msgstr "行权价"
+
+msgctxt "option chain column"
+msgid "Theo price"
+msgstr "理论价"
 
 msgctxt "option chain column"
 msgid "Volume"

@@ -1976,7 +1976,8 @@ fn comparing_offers_only_the_tabs_whose_markets_can_be_drawn_over_a_chart() {
     );
 }
 
-/// The picker as pictures. Run by hand with `DEGENVIEW_GALLERY_DIR` set.
+/// The picker as pictures. Run by hand with `DEGENVIEW_GALLERY_DIR` set (and `DEGENVIEW_GALLERY_ONLY`
+/// to draw some of them).
 #[test]
 #[ignore = "writes images for a person to look at"]
 fn gallery_of_the_symbol_picker() {
@@ -2156,7 +2157,7 @@ fn gallery_of_the_symbol_picker() {
             rig.picker.set_scope(Scope::Options);
             rig.picker.open_chain(DataSource::Alpaca, "AAPL");
         }),
-        ("symbol-picker-options-chain", 1100.0, |rig| {
+        ("symbol-picker-options-chain", 1400.0, |rig| {
             rig.picker.set_scope(Scope::Options);
             rig.picker.open_chain(DataSource::Yahoo, "AAPL");
         }),
@@ -2187,6 +2188,10 @@ fn gallery_of_the_symbol_picker() {
         ("light", theme::AppTheme::Light),
     ] {
         for (name, width, setup) in scenes {
+            // `DEGENVIEW_GALLERY_ONLY=options` draws only the pictures whose name has it.
+            if std::env::var("DEGENVIEW_GALLERY_ONLY").is_ok_and(|only| !name.contains(&only)) {
+                continue;
+            }
             let mut rig = Rig::sized(width, 760.0, "");
             theme::apply(&rig.screen.ctx, appearance);
             rig.quote = Some(bitcoin.clone());

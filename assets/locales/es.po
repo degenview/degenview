@@ -24440,6 +24440,14 @@ msgid "Bid × Ask"
 msgstr "Bid × Ask"
 
 msgctxt "option chain column"
+msgid "Breakeven"
+msgstr "Equilibrio"
+
+msgctxt "option chain column"
+msgid "Delta"
+msgstr "Delta"
+
+msgctxt "option chain column"
 msgid "Distance"
 msgstr "Distancia"
 
@@ -24458,6 +24466,10 @@ msgstr "Int. abierto"
 msgctxt "option chain column"
 msgid "Strike"
 msgstr "Ejercicio"
+
+msgctxt "option chain column"
+msgid "Theo price"
+msgstr "Precio teórico"
 
 msgctxt "option chain column"
 msgid "Volume"
