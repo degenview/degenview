@@ -1125,8 +1125,9 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
 ## Alpaca sign-in
 
 Alpaca is signed in to by **key id and secret** (Settings ▸ Alpaca ▸ API credentials) or by **Sign in with
-Alpaca** (an OAuth token). The Settings page shows the sign-in card first and the keys behind a folded, closed-by-default
-`API credentials` row (`kit::disclosure::row`; it says "Keys saved" at its right edge). Code: `service::alpaca_sign_in` (the flow), `service::keychain::api_keys`
+Alpaca** (an OAuth token). The Settings page is two peer cards, `option_card` (sign-in open; "Use API keys" a `kit::disclosure::row` card,
+closed by default, holding the steps, fields, Test, Remove and their status), with an "or" between them.
+Code: `service::alpaca_sign_in` (the flow), `service::keychain::api_keys`
 (`AlpacaSignInStore`, `alpaca_credentials_with`), `ui::settings::alpaca_sign_in` (the card).
 
 - **The port** (`degenview_market::ports::credentials`): `Credentials::alpaca()` returns an
