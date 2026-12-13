@@ -70,7 +70,7 @@ pub use field::{
 };
 pub use form::{
     Segment, StepDirection, color_well, paint_switch, segmented, segmented_filling, segments,
-    segments_width, stepper, stepper_arrows, switch, switch_row,
+    segments_filling, segments_width, stepper, stepper_arrows, switch, switch_row,
 };
 pub use menu::{
     HEADING_INSET, MenuRow, context_popup, fitted_context_menu, fitted_context_menu_min,
@@ -84,7 +84,7 @@ pub(crate) use menu::{
 pub use page::{empty_state, footer_bar, footer_bar_with, notice_card};
 pub use palette::{ACCENT, GREEN, ORANGE, RED, Tone, hairline, primary, window};
 pub use pill::{
-    StarredChip, chip_size, delay_badge, delay_badge_size, paint_chip, paint_count,
+    ChipMark, StarredChip, chip_size, delay_badge, delay_badge_size, paint_chip, paint_count,
     paint_delay_badge, paint_status_badge, status_badge, status_badge_size, tile_chip_starred,
     tile_chip_text_width, value_chip,
 };

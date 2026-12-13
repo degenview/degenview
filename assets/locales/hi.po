@@ -19704,10 +19704,6 @@ msgstr "बिना नाम का क्लाइंट"
 msgid "Unpacking and checking it…"
 msgstr "अनपैक और जाँच हो रही है…"
 
-#: src/ui/kit/timeframe_picker/unpin.rs
-msgid "Unpin"
-msgstr "अनपिन करें"
-
 #: src/ui/paper/tables.rs src/ui/portfolio/statistics/hero.rs
 msgid "Unrealized"
 msgstr "अनरियलाइज़्ड"
@@ -21094,10 +21090,6 @@ msgid "chance of {symbol} · {count} choice"
 msgid_plural "chance of {symbol} · {count} choices"
 msgstr[0] "{symbol} की संभावना · {count} विकल्प"
 msgstr[1] "{symbol} की संभावना · {count} विकल्प"
-
-#: src/ui/kit/timeframe_picker/mod.rs
-msgid "chart and pin"
-msgstr "चार्ट और पिन करें"
 
 #: src/pine_studio/debug/panel/mod.rs
 msgid "chart bar {bar}"
@@ -24718,6 +24710,62 @@ msgstr "अलर्ट का स्तर शून्य से ऊपर ह
 msgid "A percentage alert needs a price above zero."
 msgstr "प्रतिशत अलर्ट के लिए कीमत शून्य से ऊपर होनी चाहिए।"
 
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Add timeframe"
+msgstr "टाइमफ़्रेम जोड़ें"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Add {name}"
+msgstr "{name} जोड़ें"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Customize"
+msgstr "अनुकूलित करें"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Days"
+msgstr "दिन"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Months"
+msgstr "महीने"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "New timeframe"
+msgstr "नया टाइमफ़्रेम"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Number of the timeframe"
+msgstr "टाइमफ़्रेम की संख्या"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Number and unit, such as 22m"
+msgstr "संख्या और इकाई, जैसे 22m"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Remove {name}"
+msgstr "{name} हटाएँ"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Restore removed defaults"
+msgstr "हटाए गए डिफ़ॉल्ट बहाल करें"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Star one to put it on the toolbar"
+msgstr "टूलबार पर रखने के लिए तारे पर क्लिक करें"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Timeframes"
+msgstr "टाइमफ़्रेम"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Weeks"
+msgstr "सप्ताह"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "chart and add"
+msgstr "चार्ट करें और जोड़ें"
+
 #: src/model/alert/draft/mod.rs
 msgid "A percentage alert has nothing to count from while the value is zero."
 msgstr "मान शून्य रहने तक प्रतिशत अलर्ट के पास गिनती शुरू करने का कोई आधार नहीं होता।"
@@ -24737,3 +24785,7 @@ msgstr "टिकर सिंबल"
 #: src/ui/workspace/toolbar.rs
 msgid "New layout"
 msgstr "नया लेआउट"
+
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Type a number, then choose a unit"
+msgstr "संख्या लिखें, फिर इकाई चुनें"

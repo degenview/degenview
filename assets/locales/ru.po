@@ -19562,10 +19562,6 @@ msgstr "Безымянный клиент"
 msgid "Unpacking and checking it…"
 msgstr "Распаковка и проверка…"
 
-#: src/ui/kit/timeframe_picker/unpin.rs
-msgid "Unpin"
-msgstr "Открепить"
-
 #: src/ui/paper/tables.rs src/ui/portfolio/statistics/hero.rs
 msgid "Unrealized"
 msgstr "Нереализованный"
@@ -20974,10 +20970,6 @@ msgid_plural "chance of {symbol} · {count} choices"
 msgstr[0] "вероятность {symbol} · {count} вариант"
 msgstr[1] "вероятность {symbol} · {count} варианта"
 msgstr[2] "вероятность {symbol} · {count} вариантов"
-
-#: src/ui/kit/timeframe_picker/mod.rs
-msgid "chart and pin"
-msgstr "закрепить"
 
 #: src/pine_studio/debug/panel/mod.rs
 msgid "chart bar {bar}"
@@ -26365,6 +26357,62 @@ msgstr "Уровень оповещения должен быть больше �
 msgid "A percentage alert needs a price above zero."
 msgstr "Процентному оповещению нужна цена больше нуля."
 
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Add timeframe"
+msgstr "Добавить таймфрейм"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Add {name}"
+msgstr "Добавить {name}"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Customize"
+msgstr "Настроить"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Days"
+msgstr "Дни"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Months"
+msgstr "Месяцы"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "New timeframe"
+msgstr "Новый таймфрейм"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Number of the timeframe"
+msgstr "Число для таймфрейма"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Number and unit, such as 22m"
+msgstr "Число и единица, например 22m"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Remove {name}"
+msgstr "Удалить {name}"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Restore removed defaults"
+msgstr "Вернуть удалённые стандартные"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Star one to put it on the toolbar"
+msgstr "Отметьте звёздочкой, чтобы вынести на панель"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Timeframes"
+msgstr "Таймфреймы"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Weeks"
+msgstr "Недели"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "chart and add"
+msgstr "открыть и добавить"
+
 #: src/model/alert/draft/mod.rs
 msgid "A percentage alert has nothing to count from while the value is zero."
 msgstr "Пока значение равно нулю, процентному оповещению не от чего считать."
@@ -26384,3 +26432,7 @@ msgstr "Тикер"
 #: src/ui/workspace/toolbar.rs
 msgid "New layout"
 msgstr "Новый макет"
+
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Type a number, then choose a unit"
+msgstr "Введите число и выберите единицу"

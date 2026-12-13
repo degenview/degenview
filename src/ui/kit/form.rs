@@ -128,6 +128,17 @@ pub fn segments<T: Copy + PartialEq>(
     segments_with(ui, id, options, selected, enabled, None)
 }
 
+/// [`segments`] stretched to `width`, as a field above it is wide.
+pub fn segments_filling<T: Copy + PartialEq>(
+    ui: &mut Ui,
+    id: Id,
+    options: &[Segment<'_, T>],
+    selected: T,
+    width: f32,
+) -> Option<T> {
+    segments_with(ui, id, options, selected, true, Some(width))
+}
+
 /// The room [`segments`] takes for `options`, whichever one is chosen.
 pub fn segments_width<T>(ui: &Ui, options: &[Segment<'_, T>]) -> f32 {
     track_width(&segment_widths(ui, options, None))

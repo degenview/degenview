@@ -18226,10 +18226,6 @@ msgstr "未命名的客户端"
 msgid "Unpacking and checking it…"
 msgstr "正在解压并检查…"
 
-#: src/ui/kit/timeframe_picker/unpin.rs
-msgid "Unpin"
-msgstr "取消固定"
-
 #: src/ui/paper/tables.rs src/ui/portfolio/statistics/hero.rs
 msgid "Unrealized"
 msgstr "未实现"
@@ -19522,10 +19518,6 @@ msgstr "{symbol} 的概率"
 msgid "chance of {symbol} · {count} choice"
 msgid_plural "chance of {symbol} · {count} choices"
 msgstr[0] "{symbol} 的概率 · {count} 个选项"
-
-#: src/ui/kit/timeframe_picker/mod.rs
-msgid "chart and pin"
-msgstr "应用并固定"
 
 #: src/pine_studio/debug/panel/mod.rs
 msgid "chart bar {bar}"
@@ -24409,6 +24401,62 @@ msgstr "提醒价位必须大于零。"
 msgid "A percentage alert needs a price above zero."
 msgstr "百分比提醒需要大于零的价格。"
 
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Add timeframe"
+msgstr "添加周期"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Add {name}"
+msgstr "添加 {name}"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Customize"
+msgstr "自定义"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Days"
+msgstr "天"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Months"
+msgstr "月"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "New timeframe"
+msgstr "新建周期"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Number of the timeframe"
+msgstr "周期数值"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Number and unit, such as 22m"
+msgstr "数值和单位，例如 22m"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Remove {name}"
+msgstr "移除 {name}"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Restore removed defaults"
+msgstr "恢复已移除的默认项"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Star one to put it on the toolbar"
+msgstr "点星标可将其放到工具栏"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Timeframes"
+msgstr "周期"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Weeks"
+msgstr "周"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "chart and add"
+msgstr "应用并添加"
+
 #: src/model/alert/draft/mod.rs
 msgid "A percentage alert has nothing to count from while the value is zero."
 msgstr "当数值为零时，百分比提醒没有可计算的基准。"
@@ -24428,3 +24476,7 @@ msgstr "代码"
 #: src/ui/workspace/toolbar.rs
 msgid "New layout"
 msgstr "新建布局"
+
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Type a number, then choose a unit"
+msgstr "输入数值，然后选择单位"

@@ -21880,10 +21880,6 @@ msgstr "Nienazwany klient"
 msgid "Unpacking and checking it…"
 msgstr "Rozpakowanie i sprawdzenie..."
 
-#: src/ui/kit/timeframe_picker/unpin.rs
-msgid "Unpin"
-msgstr "Odpiąć"
-
 #: src/ui/paper/tables.rs src/ui/portfolio/statistics/hero.rs
 msgid "Unrealized"
 msgstr "Nierealizowany"
@@ -23465,10 +23461,6 @@ msgid_plural "chance of {symbol} · {count} choices"
 msgstr[0] "szansa na {symbol} · {count} opcja"
 msgstr[1] "szansa na {symbol} · {count} opcje"
 msgstr[2] "szansa na {symbol} · {count} opcji"
-
-#: src/ui/kit/timeframe_picker/mod.rs
-msgid "chart and pin"
-msgstr "wykres i przypięcie"
 
 #: src/pine_studio/debug/panel/mod.rs
 msgid "chart bar {bar}"
@@ -27311,3 +27303,63 @@ msgstr "Obszar"
 msgctxt "window button"
 msgid "Minimize"
 msgstr "Zminimalizuj"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Add timeframe"
+msgstr "Dodaj interwał"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Add {name}"
+msgstr "Dodaj {name}"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Customize"
+msgstr "Dostosuj"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Days"
+msgstr "Dni"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Months"
+msgstr "Miesiące"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "New timeframe"
+msgstr "Nowy interwał"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Number of the timeframe"
+msgstr "Liczba interwału"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Number and unit, such as 22m"
+msgstr "Liczba i jednostka, np. 22m"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Remove {name}"
+msgstr "Usuń {name}"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Restore removed defaults"
+msgstr "Przywróć usunięte ustawienia domyślne"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Star one to put it on the toolbar"
+msgstr "Oznacz gwiazdką, aby dodać do paska narzędzi"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Timeframes"
+msgstr "Interwały"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Weeks"
+msgstr "Tygodnie"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "chart and add"
+msgstr "pokaż i dodaj"
+
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Type a number, then choose a unit"
+msgstr "Wpisz liczbę i wybierz jednostkę"

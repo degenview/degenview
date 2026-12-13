@@ -1137,6 +1137,10 @@ msgstr ""
 msgid "Add this script to the focused chart before creating an alert."
 msgstr ""
 
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Add timeframe"
+msgstr ""
+
 #: src/pine_studio/library/script_actions.rs
 msgid "Add to Chart"
 msgstr ""
@@ -1160,6 +1164,8 @@ msgstr ""
 
 #: src/ui/indicator_picker/card.rs
 #: src/ui/kit/star.rs
+#: src/ui/kit/timeframe_picker/chip_menu.rs
+#: src/ui/kit/timeframe_picker/sidebar.rs
 msgid "Add to favorites"
 msgstr ""
 
@@ -1253,6 +1259,10 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/footer.rs
 msgid "Add {market} to {list}"
+msgstr ""
+
+#: src/ui/kit/pill.rs
+msgid "Add {name}"
 msgstr ""
 
 #: src/ui/webhook/picker.rs
@@ -5513,6 +5523,10 @@ msgid_plural "Custom · {count} changes"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/kit/timeframe_picker/header.rs
+msgid "Customize"
+msgstr ""
+
 #: src/native_bridge.rs
 #: src/pine_studio/editor/navigation.rs
 #: src/pine_studio/menu_bar/edit.rs
@@ -5652,6 +5666,10 @@ msgstr ""
 
 #: src/ui/chart/settings/appearance.rs
 msgid "Day of week on labels"
+msgstr ""
+
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Days"
 msgstr ""
 
 #: src/ui/kit/timeframe_picker/grid.rs
@@ -6307,6 +6325,7 @@ msgstr ""
 #: src/ui/chart/settings/mod.rs
 #: src/ui/chart/settings/templates/mod.rs
 #: src/ui/indicator_picker/footer.rs
+#: src/ui/kit/timeframe_picker/header.rs
 #: src/ui/mcp/activity.rs
 #: src/ui/portfolio/asset_detail.rs
 #: src/ui/portfolio/sheets.rs
@@ -8955,6 +8974,7 @@ msgid "Hourly candles"
 msgstr ""
 
 #: src/ui/kit/timeframe_picker/grid.rs
+#: src/ui/kit/timeframe_picker/sidebar.rs
 msgid "Hours"
 msgstr ""
 
@@ -11227,6 +11247,7 @@ msgid "Minute"
 msgstr ""
 
 #: src/ui/kit/timeframe_picker/grid.rs
+#: src/ui/kit/timeframe_picker/sidebar.rs
 msgid "Minutes"
 msgstr ""
 
@@ -11291,6 +11312,10 @@ msgstr ""
 #: src/model/drawings/style.rs
 #: src/model/labels.rs
 msgid "Monthly candles"
+msgstr ""
+
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Months"
 msgstr ""
 
 #: src/ui/chart/legend/mod.rs
@@ -11773,6 +11798,10 @@ msgstr ""
 #: src/ui/window/tab_bar/mod.rs
 #: src/workspace/mod.rs
 msgid "New tab"
+msgstr ""
+
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "New timeframe"
 msgstr ""
 
 #: src/ui/settings/data_sources/mod.rs
@@ -12812,12 +12841,20 @@ msgstr ""
 msgid "Now {price}"
 msgstr ""
 
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Number and unit, such as 22m"
+msgstr ""
+
 #: src/ui/chart/settings/style.rs
 msgid "Number of lines"
 msgstr ""
 
 #: src/model/forecast/style.rs
 msgid "Number of rows"
+msgstr ""
+
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Number of the timeframe"
 msgstr ""
 
 #: src/model/editor_theme/roles.rs
@@ -15186,6 +15223,7 @@ msgstr ""
 #: src/ui/chart/legend/mod.rs
 #: src/ui/chart/settings/compare.rs
 #: src/ui/chart/settings/overlay_popover.rs
+#: src/ui/kit/timeframe_picker/chip_menu.rs
 #: src/ui/settings/data_sources/mod.rs
 #: src/workspace/chart/collection.rs
 #: src/workspace/grid/preset.rs
@@ -15307,6 +15345,7 @@ msgstr ""
 
 #: src/ui/indicator_picker/card.rs
 #: src/ui/kit/star.rs
+#: src/ui/kit/timeframe_picker/chip_menu.rs
 msgid "Remove from favorites"
 msgstr ""
 
@@ -15392,6 +15431,10 @@ msgid "Remove {count} indicator"
 msgid_plural "Remove {count} indicators"
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/ui/kit/pill.rs
+msgid "Remove {name}"
+msgstr ""
 
 #: src/ui/chart/settings/scripts/rows.rs
 msgid "Remove {name} from this chart"
@@ -15845,6 +15888,10 @@ msgstr ""
 
 #: src/ui/chart/buttons.rs
 msgid "Restore pane"
+msgstr ""
+
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Restore removed defaults"
 msgstr ""
 
 #: src/ui/portfolio/cmc_import.rs
@@ -16721,6 +16768,7 @@ msgid "Second wave X"
 msgstr ""
 
 #: src/ui/kit/timeframe_picker/grid.rs
+#: src/ui/kit/timeframe_picker/sidebar.rs
 msgid "Seconds"
 msgstr ""
 
@@ -17831,6 +17879,10 @@ msgstr ""
 
 #: src/ui/workspace/empty_state/tabs.rs
 msgid "Star a market in the watchlist and it will show up here."
+msgstr ""
+
+#: src/ui/kit/timeframe_picker/header.rs
+msgid "Star one to put it on the toolbar"
 msgstr ""
 
 #: src/ui/drawing/properties/coordinates.rs
@@ -20709,6 +20761,10 @@ msgstr ""
 msgid "Timeframe: {timeframe}. Choose another"
 msgstr ""
 
+#: src/ui/kit/timeframe_picker/header.rs
+msgid "Timeframes"
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Times are when candles closed"
 msgstr ""
@@ -21173,6 +21229,10 @@ msgstr ""
 msgid "Type a message; until then the breakpoint stops as usual."
 msgstr ""
 
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Type a number, then choose a unit"
+msgstr ""
+
 #: src/ui/chart/symbol_picker/results.rs
 msgid "Type a ticker, a company or a pair: BTC, AAPL, ETHUSDT."
 msgstr ""
@@ -21344,10 +21404,6 @@ msgstr ""
 
 #: src/service/update/install/mod.rs
 msgid "Unpacking and checking it…"
-msgstr ""
-
-#: src/ui/kit/timeframe_picker/unpin.rs
-msgid "Unpin"
 msgstr ""
 
 #: src/ui/paper/tables.rs
@@ -22199,6 +22255,10 @@ msgstr ""
 msgid "Weekly candles"
 msgstr ""
 
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Weeks"
+msgstr ""
+
 #: src/model/pine/bundled/mod.rs
 msgid ""
 "Weights each bar's volume by where it closed inside its range and sums over N "
@@ -22867,15 +22927,15 @@ msgid_plural "chance of {symbol} · {count} choices"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/kit/timeframe_picker/mod.rs
-msgid "chart and pin"
+#: src/ui/kit/timeframe_picker/header.rs
+msgid "chart and add"
 msgstr ""
 
 #: src/pine_studio/debug/panel/mod.rs
 msgid "chart bar {bar}"
 msgstr ""
 
-#: src/ui/kit/timeframe_picker/mod.rs
+#: src/ui/kit/timeframe_picker/header.rs
 msgid "chart it"
 msgstr ""
 
@@ -23101,7 +23161,7 @@ msgstr ""
 msgid "min"
 msgstr ""
 
-#: src/ui/kit/timeframe_picker/mod.rs
+#: src/ui/kit/timeframe_picker/header.rs
 msgid "move"
 msgstr ""
 
