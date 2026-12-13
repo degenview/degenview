@@ -674,7 +674,7 @@ mod tests {
         let mut popover = with_level_edited(PRICE);
         popover.set_docked(true);
         let size = vec2(760.0, 520.0);
-        let mut frame = |events: Vec<egui::Event>, popover: &mut PineSettingsPopover| {
+        let frame = |events: Vec<egui::Event>, popover: &mut PineSettingsPopover| {
             let raw = egui::RawInput {
                 screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), size)),
                 events,
