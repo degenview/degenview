@@ -45,7 +45,6 @@ pub enum Column {
     Delta,
     Breakeven,
     Volatility,
-    Theoretical,
     Last,
     BidAsk,
     Distance,
@@ -56,11 +55,10 @@ pub enum Column {
 impl Column {
     /// The columns of a side, outermost first, as TradingView orders them. The put side reads them
     /// the other way round.
-    const OUTWARD_IN: [Self; 9] = [
+    const OUTWARD_IN: [Self; 8] = [
         Self::Delta,
         Self::Breakeven,
         Self::Volatility,
-        Self::Theoretical,
         Self::Last,
         Self::BidAsk,
         Self::Distance,
@@ -69,12 +67,11 @@ impl Column {
     ];
 
     /// The order a narrowing list keeps them in: the first is the last to go.
-    const BY_NEED: [Self; 9] = [
+    const BY_NEED: [Self; 8] = [
         Self::BidAsk,
         Self::OpenInterest,
         Self::Volume,
         Self::Delta,
-        Self::Theoretical,
         Self::Breakeven,
         Self::Distance,
         Self::Volatility,
@@ -86,7 +83,6 @@ impl Column {
             Self::Delta => tr_c!("option chain column", "Delta"),
             Self::Breakeven => tr_c!("option chain column", "Breakeven"),
             Self::Volatility => tr_c!("option chain column", "IV"),
-            Self::Theoretical => tr_c!("option chain column", "Theo price"),
             Self::Last => tr_c!("option chain column", "Last"),
             Self::BidAsk => tr_c!("option chain column", "Bid × Ask"),
             Self::Distance => tr_c!("option chain column", "Distance"),
@@ -100,7 +96,7 @@ impl Column {
         match self {
             Self::Delta => 54.0,
             Self::Volatility | Self::Last => 58.0,
-            Self::Theoretical | Self::Breakeven => 66.0,
+            Self::Breakeven => 66.0,
             Self::Distance => 62.0,
             Self::Volume => 64.0,
             Self::OpenInterest => 70.0,
@@ -364,7 +360,6 @@ fn cell(column: Column, row: &ContractRow, right: Right, measure: Measure) -> Ce
             Cell::of(model().map(|model| premium(breakeven(right, quote.strike, model))))
         }
         Column::Volatility => Cell::of(volatility(row, right, measure).map(volatility_text)),
-        Column::Theoretical => Cell::of(model().map(|model| premium(model.theoretical))),
         Column::Last => Cell::of(quote.last.map(premium)),
         Column::BidAsk => Cell::of(bid_ask(quote)),
         Column::Distance => Cell::of(distance(quote.strike, measure.price)),
