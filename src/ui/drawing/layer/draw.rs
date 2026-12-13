@@ -160,7 +160,9 @@ fn paint_turned(
     } else {
         center
     };
-    let shape = TextShape::new(center - size / 2.0, galley, color)
+    // The rotation anchor is the galley rectangle's centre, which an aligned galley keeps off
+    // `size / 2` (a right-aligned one starts at `-width`): put that centre on `center`.
+    let shape = TextShape::new(center - galley.rect.center().to_vec2(), galley, color)
         .with_angle_and_anchor(angle, Align2::CENTER_CENTER);
     painter.add(shape);
     TextBox {

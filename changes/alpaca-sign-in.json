@@ -1,0 +1,15 @@
+[
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "Sign in with your Alpaca account instead of pasting API keys. Keys you already saved stay as they are, and come back if you sign out.",
+      "de": "Melde dich mit deinem Alpaca-Konto an, statt API-Schlüssel einzufügen. Bereits gespeicherte Schlüssel bleiben erhalten und gelten wieder, sobald du dich abmeldest.",
+      "es": "Inicia sesión con tu cuenta de Alpaca en lugar de pegar claves de API. Las claves que ya guardaste se mantienen y vuelven a usarse si cierras la sesión.",
+      "ru": "Войдите через аккаунт Alpaca вместо вставки API-ключей. Уже сохранённые ключи остаются и снова используются, если вы выйдете.",
+      "zh": "可以直接用 Alpaca 账户登录，无需粘贴 API 密钥。已保存的密钥保持不变，退出登录后会重新使用。",
+      "hi": "API कुंजियाँ चिपकाने के बजाय अपने Alpaca खाते से साइन इन करें। पहले से सहेजी गई कुंजियाँ वैसी ही रहती हैं और साइन आउट करने पर फिर से इस्तेमाल होती हैं।",
+      "pl": "Zaloguj się kontem Alpaca zamiast wklejać klucze API. Zapisane już klucze zostają bez zmian i znów działają po wylogowaniu."
+    }
+  }
+]

@@ -95,7 +95,7 @@ fn sentence(members: &[&UnpricedAsset]) -> String {
     let date = first.since.map(date_text).unwrap_or_default();
     match gap {
         HistoryGap::NoKey => tr!(
-            "Add your {venue} key in Settings to price {assets}.",
+            "Connect {venue} in Settings to price {assets}.",
             venue = venue,
             assets = assets
         ),
@@ -269,7 +269,7 @@ mod tests {
         assert_eq!(
             lines(&found),
             [
-                "Add your Alpaca (IEX) key in Settings to price AAPL.",
+                "Connect Alpaca (IEX) in Settings to price AAPL.",
                 "Prices for BTC and ETH could not be loaded, so this history leaves them out. DegenView tries again later.",
                 "Binance has no daily prices for OLD. Remap it in Holdings.",
             ]

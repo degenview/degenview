@@ -409,6 +409,7 @@ fn gallery_of_live_trading() {
             if open {
                 page_state.open_for_test("coinbase");
                 page_state.open_for_test("coinbase-sandbox");
+                page_state.open_for_test("binance");
             }
             let mut page = Screen::new(Vec2::new(width, height));
             page.ctx.set_theme(theme_pref);
@@ -804,7 +805,7 @@ fn the_live_pills_can_be_pressed_and_the_star_stays_by_the_title() {
 }
 
 /// The sandbox connects from the Settings page with no key at all, shows its canned account, and
-/// is a broker of its own beside the real one.
+/// is a broker of its own beside the real ones.
 #[test]
 fn the_sandbox_connects_without_a_key_and_is_listed_beside_coinbase() {
     use degenview_brokers::coinbase::SANDBOX_ID;
@@ -816,7 +817,7 @@ fn the_sandbox_connects_without_a_key_and_is_listed_beside_coinbase() {
         .iter()
         .map(|b| b.descriptor().id)
         .collect();
-    assert_eq!(ids, vec![ID, SANDBOX_ID]);
+    assert_eq!(ids, vec![ID, SANDBOX_ID, degenview_brokers::binance::ID]);
     let sandbox = degenview_brokers::registry::by_id(SANDBOX_ID).expect("the sandbox");
     assert!(sandbox.descriptor().credential_fields.is_empty());
 
@@ -930,6 +931,7 @@ const PANEL_DATA: &[&str] = &["Coinbase", "Default portfolio", "BTC-USD"];
 /// descriptors are not ours to put through `tr!`), and it is the one English paragraph left.
 const PAGE_DATA: &[&str] = &[
     "Coinbase",
+    "Binance",
     "Default portfolio",
     "Its answers are fixed examples",
     "Use it to try the order ticket",
@@ -971,7 +973,7 @@ fn the_brokers_page_and_the_panel_draw_in_the_pseudo_locale() {
             let mut page_state = brokers::BrokersState::default();
             page_state.open_for_test("coinbase");
             page_state.open_for_test("coinbase-sandbox");
-            let mut page = Screen::new(Vec2::new(620.0, 1_100.0));
+            let mut page = Screen::new(Vec2::new(620.0, 1_500.0));
             page.ctx.set_theme(theme_pref);
             let output = frames(&mut page, 3, |ui| {
                 egui::CentralPanel::default().show(ui, |ui| {

@@ -8,6 +8,7 @@ use super::PineStudio;
 use super::commands::Cmd;
 use super::preview::{self, BacktestRange};
 use crate::i18n::tr;
+use crate::store::timeframe_picker::TimeframeEdit;
 use crate::ui::icons::Icon;
 use crate::ui::kit::bar::{self, Button, Item};
 use crate::ui::kit::timeframe_picker::{self, TimeframePick};
@@ -42,6 +43,7 @@ struct BarState {
     market: preview::Summary,
     /// The custom timeframes pinned in the picker.
     pinned: Vec<Timeframe>,
+    hidden: Vec<Timeframe>,
     /// The favorite timeframes, shown as buttons.
     favorites: Vec<Timeframe>,
 }
@@ -112,12 +114,13 @@ fn range_menu(ui: &Ui, response: &Response, current: BacktestRange) -> Option<Ba
 
 impl PineStudio {
     pub(super) fn show_bar(&mut self, ui: &mut Ui) {
-        let (pinned, favorites) = self
+        let (pinned, hidden, favorites) = self
             .shared
             .lock()
             .map(|store| {
                 (
                     store.pinned_timeframes_cached().to_vec(),
+                    store.hidden_timeframes_cached().to_vec(),
                     store.favorite_timeframes_cached().to_vec(),
                 )
             })
@@ -128,6 +131,7 @@ impl PineStudio {
             chart_visible: self.prefs.chart_visible,
             market: self.preview.summary(),
             pinned,
+            hidden,
             favorites,
         };
         let (left, right) = items(&state);
@@ -142,6 +146,7 @@ impl PineStudio {
                     let input = timeframe_picker::TimeframePickerInput {
                         current: state.market.timeframe,
                         pinned: &state.pinned,
+                        hidden: &state.hidden,
                         favorites: &state.favorites,
                         sources: &[state.market.listing],
                     };
@@ -163,16 +168,11 @@ impl PineStudio {
                 BarAction::Timeframe(TimeframePick::Chart(timeframe)) => {
                     self.preview.select_timeframe(timeframe);
                 }
-                BarAction::Timeframe(TimeframePick::ChartAndPin(timeframe)) => {
-                    self.change_timeframe_lists(|store| store.pin_timeframe(timeframe));
+                BarAction::Timeframe(TimeframePick::ChartAndKeep(timeframe)) => {
+                    self.edit_timeframes(TimeframeEdit::Keep(timeframe));
                     self.preview.select_timeframe(timeframe);
                 }
-                BarAction::Timeframe(TimeframePick::Unpin(timeframe)) => {
-                    self.change_timeframe_lists(|store| store.unpin_timeframe(timeframe));
-                }
-                BarAction::Timeframe(TimeframePick::ToggleFavorite(timeframe)) => {
-                    self.change_timeframe_lists(|store| store.toggle_favorite_timeframe(timeframe));
-                }
+                BarAction::Timeframe(TimeframePick::Edit(edit)) => self.edit_timeframes(edit),
             }
         }
     }
@@ -181,12 +181,9 @@ impl PineStudio {
 impl PineStudio {
     /// Changes the timeframe picker's lists, shared with the chart tabs. A preference: a write
     /// that fails leaves them as they were.
-    fn change_timeframe_lists(
-        &self,
-        change: impl FnOnce(&crate::store::Store) -> rusqlite::Result<()>,
-    ) {
+    fn edit_timeframes(&self, edit: TimeframeEdit) {
         if let Ok(store) = self.shared.lock() {
-            let _ = change(&store);
+            let _ = store.edit_timeframes(edit);
         }
     }
 }
@@ -214,6 +211,7 @@ mod tests {
                 range: BacktestRange::default(),
             },
             pinned: Vec::new(),
+            hidden: Vec::new(),
             favorites: Vec::new(),
         }
     }

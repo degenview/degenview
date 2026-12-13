@@ -288,6 +288,10 @@ msgstr ""
 msgid "5th percentile"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "64 letters and digits"
+msgstr ""
+
 #: src/model/portfolio/statistics.rs
 msgid "7 days"
 msgstr ""
@@ -725,6 +729,10 @@ msgstr ""
 msgid "API credentials"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "API key"
+msgstr ""
+
 #: src/ui/settings/api_keys.rs
 msgid "API key configured"
 msgstr ""
@@ -1128,6 +1136,10 @@ msgstr ""
 msgid "Add this provider's API key in Settings to see its quotes"
 msgstr ""
 
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Add timeframe"
+msgstr ""
+
 #: src/pine_studio/library/script_actions.rs
 msgid "Add to Chart"
 msgstr ""
@@ -1151,6 +1163,8 @@ msgstr ""
 
 #: src/ui/indicator_picker/card.rs
 #: src/ui/kit/star.rs
+#: src/ui/kit/timeframe_picker/chip_menu.rs
+#: src/ui/kit/timeframe_picker/sidebar.rs
 msgid "Add to favorites"
 msgstr ""
 
@@ -1190,10 +1204,6 @@ msgstr ""
 msgid "Add vertex here"
 msgstr ""
 
-#: src/service/provider_message.rs
-msgid "Add your Alpaca API key in Settings to see stock quotes"
-msgstr ""
-
 #: src/service/snapshot/providers/imgbb.rs
 msgid "Add your ImgBB API key in Settings ▸ Snapshots to share."
 msgstr ""
@@ -1224,14 +1234,6 @@ msgstr ""
 msgid "Add your {provider} API key to start"
 msgstr ""
 
-#: src/ui/fundamentals/message.rs
-msgid "Add your {provider} keys in Settings to load corporate events."
-msgstr ""
-
-#: src/ui/portfolio/history_notice.rs
-msgid "Add your {venue} key in Settings to price {assets}."
-msgstr ""
-
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Add {count} choice"
 msgid_plural "Add {count} choices"
@@ -1244,6 +1246,10 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/footer.rs
 msgid "Add {market} to {list}"
+msgstr ""
+
+#: src/ui/kit/pill.rs
+msgid "Add {name}"
 msgstr ""
 
 #: src/ui/webhook/picker.rs
@@ -1641,6 +1647,14 @@ msgstr ""
 msgid "Allowed"
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Alpaca did not accept the sign-in for market data: {reason}"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Alpaca did not give DegenView access."
+msgstr ""
+
 #: src/pine_studio/preview/chart.rs
 msgid "Alpaca isn't set up"
 msgstr ""
@@ -1654,8 +1668,12 @@ msgstr ""
 msgid "Alpaca only shows the secret once."
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Alpaca refused the sign-in. Try again."
+msgstr ""
+
 #: src/service/provider_message.rs
-msgid "Alpaca refused your API key. Check it in Settings"
+msgid "Alpaca refused your login. Check it in Settings"
 msgstr ""
 
 #: src/model/watchlist/mod.rs
@@ -2024,6 +2042,10 @@ msgstr ""
 msgid "Apply {selected} of {total} anyway"
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Approve DegenView in the browser window that opened."
+msgstr ""
+
 #: src/pine_studio/ai/panel.rs
 msgid "Approve and implement"
 msgstr ""
@@ -2235,6 +2257,10 @@ msgstr ""
 
 #: src/ui/settings/mcp/security.rs
 msgid "Authentication"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Authorize DegenView"
 msgstr ""
 
 #: src/ui/settings/window.rs
@@ -2550,6 +2576,10 @@ msgstr ""
 
 #: src/ui/chart/card/values_tooltip.rs
 msgid "Bearish flip"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Before authorizing, learn more about DegenView."
 msgstr ""
 
 #: src/ui/fundamentals/event_popover.rs
@@ -2987,6 +3017,14 @@ msgstr ""
 msgid "By Type"
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid ""
+"By allowing DegenView to access your Alpaca account, you are granting "
+"DegenView access to your account information and authorization to place "
+"transactions in your account at your direction. Alpaca does not warrant or "
+"guarantee that DegenView will work as advertised or expected."
+msgstr ""
+
 #: src/ui/chart/session_stats_view/result.rs
 msgid "By year"
 msgstr ""
@@ -3118,6 +3156,7 @@ msgstr ""
 #: src/ui/portfolio/transaction_editor.rs
 #: src/ui/replay/bar.rs
 #: src/ui/replay/date_sheet.rs
+#: src/ui/settings/alpaca_sign_in.rs
 #: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/settings/mcp/mod.rs
@@ -3559,6 +3598,7 @@ msgstr ""
 msgid "Chart time zone"
 msgstr ""
 
+#: src/ui/alert/pine_editor.rs
 #: src/ui/chart/settings/style.rs
 msgid "Chart type"
 msgstr ""
@@ -4079,6 +4119,7 @@ msgstr ""
 #: src/ui/indicator_picker/footer.rs
 #: src/ui/kit/dialog/mod.rs
 #: src/ui/paper/tables.rs
+#: src/ui/pine/settings_popover.rs
 #: src/ui/settings/data_sources/words.rs
 #: src/ui/setup/mod.rs
 #: src/ui/snapshot_studio/window/mod.rs
@@ -4509,6 +4550,14 @@ msgstr ""
 msgid "Connect"
 msgstr ""
 
+#: src/service/provider_message.rs
+msgid "Connect Alpaca in Settings to see stock quotes"
+msgstr ""
+
+#: src/service/provider_message.rs
+msgid "Connect Alpaca in Settings to use stock charts."
+msgstr ""
+
 #: src/ui/settings/window.rs
 msgid "Connect Alpaca to chart US stocks and ETFs in DegenView."
 msgstr ""
@@ -4539,6 +4588,18 @@ msgstr ""
 
 #: src/ui/settings/sync.rs
 msgid "Connect to the internet to delete."
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Connect with Alpaca"
+msgstr ""
+
+#: src/ui/fundamentals/message.rs
+msgid "Connect {provider} in Settings to load corporate events."
+msgstr ""
+
+#: src/ui/portfolio/history_notice.rs
+msgid "Connect {venue} in Settings to price {assets}."
 msgstr ""
 
 #: src/ui/settings/brokers.rs
@@ -4611,6 +4672,10 @@ msgstr ""
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/setup/mod.rs
 msgid "Continue"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Continue to Alpaca"
 msgstr ""
 
 #: src/ui/portfolio/cmc_import.rs
@@ -4817,6 +4882,10 @@ msgstr ""
 msgid "Copy style"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key and the secret key (shown once) into the fields below."
+msgstr ""
+
 #: src/ui/settings/api_keys.rs
 msgid "Copy the API key from the developer dashboard."
 msgstr ""
@@ -4943,6 +5012,10 @@ msgstr ""
 msgid "Could not open the file dialog: {error}"
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Could not reach DegenView's sign-in service."
+msgstr ""
+
 #: src/host/custom/mod.rs
 msgid "Could not reach the server: {error}"
 msgstr ""
@@ -5035,6 +5108,10 @@ msgstr ""
 msgid "Could not save the settings: {error}"
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Could not save the sign-in: {error}"
+msgstr ""
+
 #: src/host/snapshot/mod.rs
 msgid "Could not save the snapshot settings: {error}"
 msgstr ""
@@ -5065,6 +5142,10 @@ msgstr ""
 
 #: src/host/sync/mod.rs
 msgid "Could not set up this Mac for iCloud Sync: {error}"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Could not sign out: {error}"
 msgstr ""
 
 #: src/pine_studio/ai/mod.rs
@@ -5199,6 +5280,7 @@ msgstr ""
 
 #: src/model/chart/context/mod.rs
 #: src/pine_studio/library/script_actions.rs
+#: src/pine_studio/rail.rs
 #: src/ui/alert/editor.rs
 msgid "Create Alert"
 msgstr ""
@@ -5291,6 +5373,12 @@ msgstr ""
 
 #: src/ui/watchlist/sidebar/mod.rs
 msgid "Create a watchlist from the menu above."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Create an API key and choose System generated (HMAC). Other key types are not "
+"supported."
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
@@ -5512,6 +5600,7 @@ msgstr ""
 msgid "Curve"
 msgstr ""
 
+#: src/ui/alert/pine_editor.rs
 #: src/ui/chart/settings/overlay.rs
 #: src/ui/settings/network/dns.rs
 #: src/ui/settings/pine_studio/mod.rs
@@ -5531,6 +5620,10 @@ msgid "Custom · {count} change"
 msgid_plural "Custom · {count} changes"
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/ui/kit/timeframe_picker/header.rs
+msgid "Customize"
+msgstr ""
 
 #: src/native_bridge.rs
 #: src/pine_studio/editor/navigation.rs
@@ -5673,6 +5766,10 @@ msgstr ""
 msgid "Day of week on labels"
 msgstr ""
 
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Days"
+msgstr ""
+
 #: src/ui/kit/timeframe_picker/grid.rs
 msgid "Days and up"
 msgstr ""
@@ -5762,6 +5859,10 @@ msgid ""
 "launches."
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView could not start the sign-in on this computer."
+msgstr ""
+
 #: src/app/window.rs
 msgid ""
 "DegenView couldn’t save which tabs are open, so they may not reopen after a "
@@ -5788,6 +5889,10 @@ msgstr ""
 
 #: src/ui/snapshot_studio/window/toolbar.rs
 msgid "DegenView mark"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView never sees your Alpaca password."
 msgstr ""
 
 #: src/native_bridge.rs
@@ -5844,6 +5949,10 @@ msgstr ""
 
 #: src/ui/settings/sync.rs
 msgid "DegenView's data was deleted from iCloud"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView's sign-in service answered with an error ({status})."
 msgstr ""
 
 #: src/ui/drawing/properties/levels.rs
@@ -6309,7 +6418,17 @@ msgid "Dividends per share"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
+msgid ""
+"Do not tick Enable Withdrawals or any transfer permission. DegenView never "
+"moves funds and does not need them."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
 msgid "Do not tick Transfer. DegenView never moves funds and does not need it."
+msgstr ""
+
+#: src/ui/pine/settings_popover.rs
+msgid "Dock beside the charts"
 msgstr ""
 
 #: src/ui/fundamentals/financials/filings.rs
@@ -6343,6 +6462,7 @@ msgstr ""
 #: src/ui/chart/settings/mod.rs
 #: src/ui/chart/settings/templates/mod.rs
 #: src/ui/indicator_picker/footer.rs
+#: src/ui/kit/timeframe_picker/header.rs
 #: src/ui/mcp/activity.rs
 #: src/ui/portfolio/asset_detail.rs
 #: src/ui/portfolio/sheets.rs
@@ -7451,6 +7571,7 @@ msgstr ""
 #: src/model/paper/format.rs
 #: src/ui/alert/script_list.rs
 #: src/ui/broker/panel.rs
+#: src/ui/chart/symbol_picker/options/rows.rs
 msgid "Expired"
 msgstr ""
 
@@ -7458,8 +7579,22 @@ msgstr ""
 msgid "Expires"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires in {count} day"
+msgid_plural "Expires in {count} days"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/ui/mcp/confirmation.rs
 msgid "Expires in {time}."
+msgstr ""
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires today"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires tomorrow"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/tabs.rs
@@ -8998,6 +9133,7 @@ msgid "Hourly candles"
 msgstr ""
 
 #: src/ui/kit/timeframe_picker/grid.rs
+#: src/ui/kit/timeframe_picker/sidebar.rs
 msgid "Hours"
 msgstr ""
 
@@ -11264,6 +11400,7 @@ msgid "Minute"
 msgstr ""
 
 #: src/ui/kit/timeframe_picker/grid.rs
+#: src/ui/kit/timeframe_picker/sidebar.rs
 msgid "Minutes"
 msgstr ""
 
@@ -11328,6 +11465,10 @@ msgstr ""
 #: src/model/drawings/style.rs
 #: src/model/labels.rs
 msgid "Monthly candles"
+msgstr ""
+
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Months"
 msgstr ""
 
 #: src/ui/chart/legend/mod.rs
@@ -11810,6 +11951,10 @@ msgstr ""
 #: src/ui/window/tab_bar/mod.rs
 #: src/workspace/mod.rs
 msgid "New tab"
+msgstr ""
+
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "New timeframe"
 msgstr ""
 
 #: src/ui/settings/data_sources/mod.rs
@@ -12549,7 +12694,7 @@ msgid "Not now"
 msgstr ""
 
 #: src/ui/tradingview/words.rs
-msgid "Not on Yahoo Finance; try an Alpaca key"
+msgid "Not on Yahoo Finance; try Alpaca"
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
@@ -12671,6 +12816,7 @@ msgstr ""
 msgid "Nothing held yet."
 msgstr ""
 
+#: src/service/alpaca_sign_in/loopback.rs
 #: src/ui/indicator_picker/sections.rs
 msgid "Nothing here."
 msgstr ""
@@ -12844,12 +12990,20 @@ msgstr ""
 msgid "Now {price}"
 msgstr ""
 
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Number and unit, such as 22m"
+msgstr ""
+
 #: src/ui/chart/settings/style.rs
 msgid "Number of lines"
 msgstr ""
 
 #: src/model/forecast/style.rs
 msgid "Number of rows"
+msgstr ""
+
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Number of the timeframe"
 msgstr ""
 
 #: src/model/editor_theme/roles.rs
@@ -12913,6 +13067,7 @@ msgstr ""
 msgid "Of the newest close."
 msgstr ""
 
+#: src/ui/alert/pine_editor.rs
 #: src/ui/chart/settings/scripts/rows.rs
 #: src/ui/replay/bar.rs
 #: src/ui/settings/data_sources/words.rs
@@ -13194,6 +13349,14 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/detail/mod.rs
 msgid "Open 24/7"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Open Again"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Open Alpaca Connect"
 msgstr ""
 
 #: src/ui/alert/script_list.rs
@@ -14390,7 +14553,6 @@ msgid "Preset"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
-#: src/ui/alert/pine_editor.rs
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Presets"
 msgstr ""
@@ -14969,6 +15131,12 @@ msgstr ""
 msgid "Reading from line {start}"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Reading lets DegenView read balances and orders. Spot & Margin Trading lets it"
+" place and cancel spot orders. Withdrawals and transfers are never needed."
+msgstr ""
+
 #: src/pine_studio/ai/tools.rs
 msgid "Reading lines {start}–{end}"
 msgstr ""
@@ -15215,6 +15383,7 @@ msgstr ""
 #: src/ui/chart/legend/mod.rs
 #: src/ui/chart/settings/compare.rs
 #: src/ui/chart/settings/overlay_popover.rs
+#: src/ui/kit/timeframe_picker/chip_menu.rs
 #: src/ui/settings/data_sources/mod.rs
 #: src/workspace/chart/collection.rs
 #: src/workspace/grid/preset.rs
@@ -15336,6 +15505,7 @@ msgstr ""
 
 #: src/ui/indicator_picker/card.rs
 #: src/ui/kit/star.rs
+#: src/ui/kit/timeframe_picker/chip_menu.rs
 msgid "Remove from favorites"
 msgstr ""
 
@@ -15421,6 +15591,10 @@ msgid "Remove {count} indicator"
 msgid_plural "Remove {count} indicators"
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/ui/kit/pill.rs
+msgid "Remove {name}"
+msgstr ""
 
 #: src/ui/chart/settings/scripts/rows.rs
 msgid "Remove {name} from this chart"
@@ -15877,6 +16051,10 @@ msgstr ""
 msgid "Restore pane"
 msgstr ""
 
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Restore removed defaults"
+msgstr ""
+
 #: src/ui/portfolio/cmc_import.rs
 msgid "Restore {count} individually skipped transaction"
 msgid_plural "Restore {count} individually skipped transactions"
@@ -15960,6 +16138,10 @@ msgstr ""
 
 #: src/ui/fundamentals/labels.rs
 msgid "Return on equity"
+msgstr ""
+
+#: src/service/alpaca_sign_in/loopback.rs
+msgid "Return to DegenView to finish signing in. You can close this tab."
 msgstr ""
 
 #: src/ui/replay/bar.rs
@@ -16760,6 +16942,7 @@ msgid "Second wave X"
 msgstr ""
 
 #: src/ui/kit/timeframe_picker/grid.rs
+#: src/ui/kit/timeframe_picker/sidebar.rs
 msgid "Seconds"
 msgstr ""
 
@@ -16773,6 +16956,10 @@ msgstr ""
 
 #: src/ui/webhook/settings.rs
 msgid "Secret can't be in the host"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Secret key"
 msgstr ""
 
 #: src/platform.rs
@@ -16829,6 +17016,8 @@ msgstr ""
 msgid "Seen late: the price crossed while DegenView was not watching."
 msgstr ""
 
+#: src/ui/chart/symbol_picker/detail/action.rs
+#: src/ui/chart/symbol_picker/footer.rs
 #: src/ui/replay/bar.rs
 msgid "Select"
 msgstr ""
@@ -17086,6 +17275,7 @@ msgstr ""
 msgid "Services"
 msgstr ""
 
+#: src/ui/alert/pine_editor.rs
 #: src/ui/chart/session_menu.rs
 msgid "Session"
 msgstr ""
@@ -17146,10 +17336,6 @@ msgstr ""
 
 #: src/service/provider_message.rs
 msgid "Set up this provider's API key in Settings first."
-msgstr ""
-
-#: src/service/provider_message.rs
-msgid "Set up your Alpaca API key before using stock charts."
 msgstr ""
 
 #: src/service/provider_message.rs
@@ -17496,6 +17682,10 @@ msgstr ""
 msgid "Shown once the bars say whether the price reached the target in time."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "Shown once, when the key is created"
+msgstr ""
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Shown when the market has any."
 msgstr ""
@@ -17534,12 +17724,24 @@ msgstr ""
 msgid "Side"
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign Out"
+msgstr ""
+
 #: src/ui/settings/network/mod.rs
 msgid "Sign in"
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign in on Alpaca's website instead of copying API keys."
+msgstr ""
+
 #: src/service/snapshot/providers/imgbb.rs
 msgid "Sign in to ImgBB, or create a free account."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to binance.com and open Account > API Management."
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -17548,6 +17750,10 @@ msgstr ""
 
 #: src/ui/settings/sync.rs
 msgid "Sign in to iCloud to sync"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign in with Alpaca"
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/database.rs
@@ -17568,6 +17774,27 @@ msgstr ""
 
 #: src/ui/mcp/activity.rs
 msgid "Sign-in refused"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Signed in"
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Signed in with Alpaca."
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Signed out."
+msgstr ""
+
+#: src/service/alpaca_sign_in/loopback.rs
+msgid "Signing in with Alpaca was cancelled. You can close this tab."
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid ""
+"Signing out does not remove DegenView from your Connected Apps at Alpaca."
 msgstr ""
 
 #: src/model/drawings/tool.rs
@@ -17746,6 +17973,7 @@ msgstr ""
 msgid "Sort By"
 msgstr ""
 
+#: src/ui/alert/pine_editor.rs
 #: src/ui/settings/window.rs
 msgid "Sound"
 msgstr ""
@@ -17871,6 +18099,10 @@ msgstr ""
 
 #: src/ui/workspace/empty_state/tabs.rs
 msgid "Star a market in the watchlist and it will show up here."
+msgstr ""
+
+#: src/ui/kit/timeframe_picker/header.rs
+msgid "Star one to put it on the toolbar"
 msgstr ""
 
 #: src/ui/drawing/properties/coordinates.rs
@@ -18065,6 +18297,10 @@ msgid ""
 "Stock candles come from Alpaca. Add your keys in Settings to test on stocks."
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Stock data, dividends and splits use this sign-in."
+msgstr ""
+
 #: src/ui/fundamentals/labels.rs
 msgid "Stock dividend"
 msgstr ""
@@ -18081,8 +18317,8 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/notice.rs
 msgid ""
-"Stocks already work through Yahoo Finance. Free Alpaca API keys add years of "
-"intraday history and an official data feed."
+"Stocks already work through Yahoo Finance. A free Alpaca account adds years of"
+" intraday history and an official data feed."
 msgstr ""
 
 #: src/ui/chart/symbol_picker/notice.rs
@@ -18341,7 +18577,7 @@ msgid "Switch tab"
 msgstr ""
 
 #: src/ui/chart/session_menu.rs
-msgid "Switches this chart to Alpaca, which needs a free API key."
+msgid "Switches this chart to Alpaca, which needs a free account."
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
@@ -19910,6 +20146,14 @@ msgid ""
 "control."
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "The sign-in expired. Try again."
+msgstr ""
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "The sign-in was not approved in time. Try again."
+msgstr ""
+
 #: src/ui/drawing/properties/style.rs
 msgid "The signed number of bars from start to end."
 msgstr ""
@@ -20617,6 +20861,12 @@ msgid "Three quarters by"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
+msgid ""
+"Tick Enable Reading, and Enable Spot & Margin Trading only if you want to "
+"place orders from DegenView."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
 msgid "Tick View, and Trade only if you want to place orders from DegenView."
 msgstr ""
 
@@ -20747,6 +20997,10 @@ msgstr ""
 msgid "Timeframe: {timeframe}. Choose another"
 msgstr ""
 
+#: src/ui/kit/timeframe_picker/header.rs
+msgid "Timeframes"
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Times are when candles closed"
 msgstr ""
@@ -20789,11 +21043,16 @@ msgstr ""
 
 #: src/model/alert/feed.rs
 #: src/model/mcp/activity.rs
+#: src/ui/chart/symbol_picker/options/rows.rs
 msgid "Today"
 msgstr ""
 
 #: src/pine_studio/menu_bar/edit.rs
 msgid "Toggle Comment"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Tomorrow"
 msgstr ""
 
 #: src/model/watchlist/mod.rs
@@ -21212,6 +21471,10 @@ msgstr ""
 msgid "Type a message; until then the breakpoint stops as usual."
 msgstr ""
 
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Type a number, then choose a unit"
+msgstr ""
+
 #: src/ui/chart/symbol_picker/results.rs
 msgid "Type a ticker, a company or a pair: BTC, AAPL, ETHUSDT."
 msgstr ""
@@ -21285,8 +21548,8 @@ msgstr ""
 
 #: src/ui/setup/words.rs
 msgid ""
-"US stock data comes from Alpaca, which asks every app for an API key. A free "
-"account is enough. Without one, stock charts use Yahoo Finance."
+"US stock data comes from Alpaca. A free account is enough: connect it here. "
+"Without one, stock charts use Yahoo Finance."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -21318,12 +21581,22 @@ msgstr ""
 msgid "Unconfirmed"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Under IP access restrictions, restrict the key to this computer's public IP "
+"address. Binance then refuses the key anywhere else."
+msgstr ""
+
 #: src/pine_studio/menu_bar/edit.rs
 msgid "Undo"
 msgstr ""
 
 #: src/ui/workspace/toolbar.rs
 msgid "Undo ({shortcut})"
+msgstr ""
+
+#: src/ui/pine/settings_popover.rs
+msgid "Undock"
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/mod.rs
@@ -21383,10 +21656,6 @@ msgstr ""
 
 #: src/service/update/install/mod.rs
 msgid "Unpacking and checking it…"
-msgstr ""
-
-#: src/ui/kit/timeframe_picker/unpin.rs
-msgid "Unpin"
 msgstr ""
 
 #: src/ui/paper/tables.rs
@@ -21548,6 +21817,10 @@ msgstr ""
 
 #: src/pine_studio/ai/panel.rs
 msgid "Use \"{model}\""
+msgstr ""
+
+#: src/ui/settings/api_keys.rs
+msgid "Use API keys"
 msgstr ""
 
 #: src/ui/portfolio/tab/import.rs
@@ -21993,6 +22266,10 @@ msgstr ""
 msgid "Wait for the assistant to finish."
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Waiting for Alpaca"
+msgstr ""
+
 #: src/ui/chart/session_stats_view/result.rs
 msgid "Waiting for bars"
 msgstr ""
@@ -22226,6 +22503,7 @@ msgstr ""
 msgid "Webhook not found"
 msgstr ""
 
+#: src/ui/alert/pine_editor.rs
 #: src/ui/settings/window.rs
 msgid "Webhooks"
 msgstr ""
@@ -22237,6 +22515,10 @@ msgstr ""
 #: src/model/drawings/style.rs
 #: src/model/labels.rs
 msgid "Weekly candles"
+msgstr ""
+
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Weeks"
 msgstr ""
 
 #: src/model/pine/bundled/mod.rs
@@ -22749,6 +23031,10 @@ msgstr ""
 msgid "Your portfolio at a glance"
 msgstr ""
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Your saved API keys stay, and are used again if you sign out."
+msgstr ""
+
 #: src/model/indicators/catalog.rs
 msgid "Your saved Pine indicator."
 msgstr ""
@@ -22903,15 +23189,15 @@ msgid_plural "chance of {symbol} · {count} choices"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/kit/timeframe_picker/mod.rs
-msgid "chart and pin"
+#: src/ui/kit/timeframe_picker/header.rs
+msgid "chart and add"
 msgstr ""
 
 #: src/pine_studio/debug/panel/mod.rs
 msgid "chart bar {bar}"
 msgstr ""
 
-#: src/ui/kit/timeframe_picker/mod.rs
+#: src/ui/kit/timeframe_picker/header.rs
 msgid "chart it"
 msgstr ""
 
@@ -23071,6 +23357,12 @@ msgstr ""
 msgid "in {context}"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "in {count} day"
+msgid_plural "in {count} days"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/pine_studio/debug/panel/mod.rs
 msgid "in {frame}"
 msgstr ""
@@ -23137,7 +23429,7 @@ msgstr ""
 msgid "min"
 msgstr ""
 
-#: src/ui/kit/timeframe_picker/mod.rs
+#: src/ui/kit/timeframe_picker/header.rs
 msgid "move"
 msgstr ""
 
@@ -23214,6 +23506,7 @@ msgid "open"
 msgstr ""
 
 #: src/ui/replay/bar.rs
+#: src/ui/settings/api_keys.rs
 msgid "or"
 msgstr ""
 
@@ -25035,7 +25328,7 @@ msgid "{provider} could not be reached. Trying again shortly."
 msgstr ""
 
 #: src/ui/fundamentals/message.rs
-msgid "{provider} did not accept the saved keys."
+msgid "{provider} did not accept the saved login."
 msgstr ""
 
 #: src/service/provider_message.rs
@@ -25268,6 +25561,7 @@ msgstr ""
 msgid "{source} can't chart {timeframe}"
 msgstr ""
 
+#: src/ui/alert/pine_editor.rs
 #: src/ui/tradingview/words.rs
 msgid "{source} has no {interval} candles"
 msgstr ""
@@ -25981,12 +26275,24 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/options/rows.rs
 msgctxt "option chain column"
-msgid "Ask"
+msgid "Bid × Ask"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/detail/mod.rs
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "Breakeven"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/detail/mod.rs
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "Delta"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/options/rows.rs
 msgctxt "option chain column"
-msgid "Bid"
+msgid "Distance"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/options/rows.rs
@@ -25994,6 +26300,7 @@ msgctxt "option chain column"
 msgid "IV"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/detail/mod.rs
 #: src/ui/chart/symbol_picker/options/rows.rs
 msgctxt "option chain column"
 msgid "Last"
@@ -26008,6 +26315,12 @@ msgstr ""
 #: src/ui/chart/symbol_picker/options/rows.rs
 msgctxt "option chain column"
 msgid "Strike"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/detail/mod.rs
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "Theo price"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/options/rows.rs
@@ -26294,6 +26607,11 @@ msgstr ""
 #: src/ui/replay/bar.rs
 msgctxt "replay button"
 msgid "Start"
+msgstr ""
+
+#: src/ui/pine/settings_popover.rs
+msgctxt "script inputs"
+msgid "Auto apply"
 msgstr ""
 
 #: src/ui/pine/settings_popover.rs

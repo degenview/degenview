@@ -6,11 +6,12 @@ use super::{ChartWorkspace, WorkspaceAction};
 use crate::host::tradingview::Start;
 use crate::i18n::tr;
 use crate::model::ChartType;
+use crate::store::timeframe_picker::TimeframeEdit;
 use crate::ui::chart::settings::ChartSettingsState;
 use crate::ui::workspace::grid::menu::{GridMenu, Linking};
 use crate::ui::workspace::layout_prompts::NamePrompt;
 use crate::ui::workspace::toolbar::{self, ToolbarAction};
-use degenview_market_core::{DataSource, InstrumentId, Listing, Timeframe};
+use degenview_market_core::{DataSource, InstrumentId, Listing};
 use eframe::egui;
 
 impl ChartWorkspace {
@@ -44,12 +45,13 @@ impl ChartWorkspace {
         };
         let snapshot_shortcut =
             |action| crate::ui::shortcut::snapshot(action).map(|shortcut| shortcut.label());
-        let (pinned, favorites) = self
+        let (pinned, hidden, favorites) = self
             .store
             .lock()
             .map(|store| {
                 (
                     store.pinned_timeframes_cached(),
+                    store.hidden_timeframes_cached(),
                     store.favorite_timeframes_cached(),
                 )
             })
@@ -62,6 +64,7 @@ impl ChartWorkspace {
             timeframe: self.timeframe(),
             can_pick_timeframe: self.can_pick_timeframe(),
             pinned: &pinned,
+            hidden: &hidden,
             favorites: &favorites,
             sources: &sources,
             layout_name: self.layout.active_view_name().unwrap_or(tr!("Unnamed")),
@@ -124,14 +127,11 @@ impl ChartWorkspace {
         for action in toolbar::show(ui, &input) {
             match action {
                 ToolbarAction::SetTimeframe(timeframe) => self.pick_timeframe(timeframe, ctx),
-                ToolbarAction::PinTimeframe(timeframe) => {
-                    self.pin_timeframe(timeframe);
+                ToolbarAction::KeepAndSetTimeframe(timeframe) => {
+                    self.edit_timeframes(TimeframeEdit::Keep(timeframe));
                     self.pick_timeframe(timeframe, ctx);
                 }
-                ToolbarAction::UnpinTimeframe(timeframe) => self.unpin_timeframe(timeframe),
-                ToolbarAction::ToggleFavoriteTimeframe(timeframe) => {
-                    self.toggle_favorite_timeframe(timeframe);
-                }
+                ToolbarAction::EditTimeframes(edit) => self.edit_timeframes(edit),
                 ToolbarAction::OpenSymbolSearch => self.open_symbol_picker(),
                 ToolbarAction::SaveLayout => save_clicked = true,
                 ToolbarAction::NewLayout => new_clicked = true,
@@ -201,21 +201,10 @@ impl ChartWorkspace {
 
     /// Keeps a custom timeframe among the picker's chips (a preset or a pinned one changes
     /// nothing). A preference: a write that fails leaves the chip out.
-    fn pin_timeframe(&self, timeframe: Timeframe) {
+    /// A preference: a write that fails leaves the picker's lists as they were.
+    fn edit_timeframes(&self, edit: TimeframeEdit) {
         if let Ok(store) = self.store.lock() {
-            let _ = store.pin_timeframe(timeframe);
-        }
-    }
-
-    fn unpin_timeframe(&self, timeframe: Timeframe) {
-        if let Ok(store) = self.store.lock() {
-            let _ = store.unpin_timeframe(timeframe);
-        }
-    }
-
-    fn toggle_favorite_timeframe(&self, timeframe: Timeframe) {
-        if let Ok(store) = self.store.lock() {
-            let _ = store.toggle_favorite_timeframe(timeframe);
+            let _ = store.edit_timeframes(edit);
         }
     }
 
@@ -275,31 +264,17 @@ mod tests {
     }
 
     #[test]
-    fn pinning_and_unpinning_change_the_shared_list_and_presets_never_join_it() {
+    fn the_picker_edits_the_shared_lists() {
+        use crate::store::timeframe_picker::TimeframeEdit;
         use degenview_market_core::{TimeUnit, Timeframe};
         let workspace = empty_workspace(1);
-        let pinned = |workspace: &super::ChartWorkspace| {
-            workspace.store.lock().unwrap().pinned_timeframes_cached()
-        };
         let custom = Timeframe::new(22, TimeUnit::Minute).unwrap();
-        workspace.pin_timeframe(custom);
-        workspace.pin_timeframe(Timeframe::HOUR_4);
-        assert_eq!(*pinned(&workspace), [custom]);
-        workspace.unpin_timeframe(custom);
-        assert!(pinned(&workspace).is_empty());
-    }
-
-    #[test]
-    fn starring_changes_the_shared_favorites() {
-        use degenview_market_core::Timeframe;
-        let workspace = empty_workspace(1);
-        let favorites = |workspace: &super::ChartWorkspace| {
-            workspace.store.lock().unwrap().favorite_timeframes_cached()
-        };
-        workspace.toggle_favorite_timeframe(Timeframe::HOUR_4);
-        assert_eq!(*favorites(&workspace), [Timeframe::HOUR_4]);
-        workspace.toggle_favorite_timeframe(Timeframe::HOUR_4);
-        assert!(favorites(&workspace).is_empty());
+        workspace.edit_timeframes(TimeframeEdit::ToggleFavorite(custom));
+        workspace.edit_timeframes(TimeframeEdit::Remove(Timeframe::HOUR_4));
+        let store = workspace.store.lock().unwrap();
+        assert_eq!(*store.pinned_timeframes_cached(), [custom]);
+        assert_eq!(*store.favorite_timeframes_cached(), [custom]);
+        assert_eq!(*store.hidden_timeframes_cached(), [Timeframe::HOUR_4]);
     }
 
     #[test]

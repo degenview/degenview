@@ -288,10 +288,6 @@ msgid "Tiingo's free plan covers forex pairs, metals and index CFDs. DegenView k
 msgstr "Der kostenlose Tarif von Tiingo deckt Devisenpaare, Metalle und Index-CFDs ab. DegenView speichert den heruntergeladenen Verlauf auf diesem Computer und bleibt so innerhalb der Limits des Tarifs."
 
 #: src/ui/setup/words.rs
-msgid "US stock data comes from Alpaca, which asks every app for an API key. A free account is enough. Without one, stock charts use Yahoo Finance."
-msgstr "Die Daten für US-Aktien kommen von Alpaca, das von jeder App einen API-Schlüssel verlangt. Ein kostenloses Konto genügt. Ohne Schlüssel nutzen Aktiencharts Yahoo Finance."
-
-#: src/ui/setup/words.rs
 msgid "US stocks and ETFs"
 msgstr "US-Aktien und ETFs"
 
@@ -1274,10 +1270,6 @@ msgstr "Werte zu eigenen Daten hinzufügen"
 msgid "Add vertex here"
 msgstr "Hier Eckpunkt hinzufügen"
 
-#: src/service/provider_message.rs
-msgid "Add your Alpaca API key in Settings to see stock quotes"
-msgstr "Hinterlege deinen Alpaca-API-Schlüssel in den Einstellungen, um Aktienkurse zu sehen"
-
 #: src/service/snapshot/providers/imgbb.rs
 msgid "Add your ImgBB API key in Settings ▸ Snapshots to share."
 msgstr "Hinterlege zum Teilen deinen ImgBB-API-Schlüssel unter Einstellungen ▸ Snapshots."
@@ -1289,10 +1281,6 @@ msgstr "Trage deine Oanda-Zugangsdaten in den Einstellungen ein, um Oanda-Kurse 
 #: src/ui/chart/symbol_picker/notice.rs
 msgid "Add your Oanda credentials to search forex, metals and index CFDs."
 msgstr "Trage deine Oanda-Zugangsdaten ein, um Devisen, Metalle und Index-CFDs zu suchen."
-
-#: src/ui/chart/symbol_picker/notice.rs
-msgid "Stocks already work through Yahoo Finance. Free Alpaca API keys add years of intraday history and an official data feed."
-msgstr "Aktien funktionieren bereits über Yahoo Finance. Kostenlose Alpaca-API-Schlüssel bieten jahrelange Intraday-Historie und einen offiziellen Datenfeed."
 
 #: src/pine_studio/ai/host.rs
 msgid "Add your {provider} API key to start"
@@ -1661,10 +1649,6 @@ msgstr "Erlaubt"
 #: src/pine_studio/preview/chart.rs
 msgid "Alpaca isn't set up"
 msgstr "Alpaca ist nicht eingerichtet"
-
-#: src/service/provider_message.rs
-msgid "Alpaca refused your API key. Check it in Settings"
-msgstr "Alpaca hat deinen API-Schlüssel abgelehnt. Prüfe ihn in den Einstellungen"
 
 #: src/model/watchlist/mod.rs
 msgid "Already in Watchlist"
@@ -3967,6 +3951,19 @@ msgstr "Kompakt"
 msgctxt "script inputs"
 msgid "Compact"
 msgstr "Kompakt"
+
+#: src/ui/pine/settings_popover.rs
+msgctxt "script inputs"
+msgid "Auto apply"
+msgstr "Automatisch anwenden"
+
+#: src/ui/pine/settings_popover.rs
+msgid "Undock"
+msgstr "Andocken aufheben"
+
+#: src/ui/pine/settings_popover.rs
+msgid "Dock beside the charts"
+msgstr "Neben den Charts andocken"
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Compact stats"
@@ -13745,7 +13742,6 @@ msgstr "Gedrehtes Rechteck"
 msgid "Row offset"
 msgstr "Zeilenversatz"
 
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Row size"
 msgstr "Zeilengröße"
@@ -14576,10 +14572,6 @@ msgstr "Oanda für die Devisensuche einrichten"
 #: src/service/provider_message.rs
 msgid "Set up this provider's API key in Settings first."
 msgstr "Trage zuerst den API-Schlüssel dieses Anbieters in den Einstellungen ein."
-
-#: src/service/provider_message.rs
-msgid "Set up your Alpaca API key before using stock charts."
-msgstr "Richte deinen Alpaca-API-Schlüssel ein, bevor du Aktien-Charts verwendest."
 
 #: src/service/provider_message.rs
 msgid "Set up your Oanda account in Settings before using Oanda charts."
@@ -15679,10 +15671,6 @@ msgstr "Paper-Konto wechseln"
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Switch tab"
 msgstr "Tab wechseln"
-
-#: src/ui/chart/session_menu.rs
-msgid "Switches this chart to Alpaca, which needs a free API key."
-msgstr "Stellt dieses Chart auf Alpaca um; dafür ist ein kostenloser API-Schlüssel nötig."
 
 #: src/pine_studio/ai/panel.rs
 msgid "Switches to Edit mode and asks for these changes."
@@ -17446,6 +17434,12 @@ msgstr "Dieses Skript wurde nicht aus einem gespeicherten Skript hinzugefügt, d
 msgid "This sends a real order to {name}. Check every line."
 msgstr "Damit wird eine echte Order an {name} gesendet. Prüfe jede Zeile."
 
+#: src/model/alert/draft/mod.rs
+msgid "This series has no update schedule, so only a value from the last {count} minute can set off an alert. Set “New data expected every” in Settings ▸ Data Sources."
+msgid_plural ""
+msgstr[0] "Diese Datenreihe hat keinen Aktualisierungsplan, daher kann nur ein Wert aus der letzten {count} Minute einen Alarm auslösen. Lege unter Einstellungen ▸ Datenquellen „Neue Daten erwartet alle“ fest."
+msgstr[1] "Diese Datenreihe hat keinen Aktualisierungsplan, daher kann nur ein Wert aus den letzten {count} Minuten einen Alarm auslösen. Lege unter Einstellungen ▸ Datenquellen „Neue Daten erwartet alle“ fest."
+
 #: src/pine_studio/ai/mod.rs
 msgid "This server does not accept tools, so the assistant answered without them."
 msgstr "Dieser Server akzeptiert keine Tools, daher hat der Assistent ohne sie geantwortet."
@@ -18140,10 +18134,6 @@ msgstr "Unbenannter Client"
 #: src/service/update/install/mod.rs
 msgid "Unpacking and checking it…"
 msgstr "Wird entpackt und geprüft …"
-
-#: src/ui/kit/timeframe_picker/unpin.rs
-msgid "Unpin"
-msgstr "Lösen"
 
 #: src/ui/paper/tables.rs src/ui/portfolio/statistics/hero.rs
 msgid "Unrealized"
@@ -19434,10 +19424,6 @@ msgid "chance of {symbol} · {count} choice"
 msgid_plural "chance of {symbol} · {count} choices"
 msgstr[0] "Chance für {symbol} · {count} Option"
 msgstr[1] "Chance für {symbol} · {count} Optionen"
-
-#: src/ui/kit/timeframe_picker/mod.rs
-msgid "chart and pin"
-msgstr "anzeigen + anheften"
 
 #: src/pine_studio/debug/panel/mod.rs
 msgid "chart bar {bar}"
@@ -22549,10 +22535,6 @@ msgstr "Keinem der Charts ist ein Markt zugeordnet, daher wird das Layout nicht 
 msgid "Not found on any exchange"
 msgstr "An keiner Börse gefunden"
 
-#: src/ui/tradingview/words.rs
-msgid "Not on Yahoo Finance; try an Alpaca key"
-msgstr "Nicht bei Yahoo; Alpaca probieren"
-
 #: src/ui/tradingview/result.rs
 msgid "Nothing Was Added"
 msgstr "Nichts hinzugefügt"
@@ -22891,9 +22873,6 @@ msgstr "Oben in den Preischart klicken"
 msgid "Incomplete"
 msgstr "Unvollständig"
 
-msgid "Add your {venue} key in Settings to price {assets}."
-msgstr "Füge deinen {venue}-Schlüssel in den Einstellungen hinzu, um Kurse für {assets} zu laden."
-
 msgid "History Unavailable"
 msgstr "Verlauf nicht verfügbar"
 
@@ -23049,10 +23028,6 @@ msgid "{provider} could not be reached. Trying again shortly."
 msgstr "{provider} ist nicht erreichbar. Neuer Versuch in Kürze."
 
 #: src/ui/fundamentals/message.rs
-msgid "{provider} did not accept the saved keys."
-msgstr "{provider} hat die gespeicherten Schlüssel nicht akzeptiert."
-
-#: src/ui/fundamentals/message.rs
 msgid "{provider} is limiting requests. Trying again shortly."
 msgstr "{provider} begrenzt die Anfragen. Neuer Versuch in Kürze."
 
@@ -23151,10 +23126,6 @@ msgstr "{shares} Aktien je Aktie"
 #: src/ui/fundamentals/message.rs
 msgid "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
 msgstr "Geben Sie unter Einstellungen ▸ SEC EDGAR Ihre E-Mail-Adresse an, um Quartalszahlen und Meldungen zu laden."
-
-#: src/ui/fundamentals/message.rs
-msgid "Add your {provider} keys in Settings to load corporate events."
-msgstr "Hinterlegen Sie Ihre {provider}-Schlüssel in den Einstellungen, um Unternehmensereignisse zu laden."
 
 #: src/ui/settings/sec_edgar.rs
 msgid "Address saved"
@@ -24358,12 +24329,20 @@ msgid "Option"
 msgstr "Option"
 
 msgctxt "option chain column"
-msgid "Ask"
-msgstr "Ask"
+msgid "Bid × Ask"
+msgstr "Bid × Ask"
 
 msgctxt "option chain column"
-msgid "Bid"
-msgstr "Bid"
+msgid "Breakeven"
+msgstr "Break-even"
+
+msgctxt "option chain column"
+msgid "Delta"
+msgstr "Delta"
+
+msgctxt "option chain column"
+msgid "Distance"
+msgstr "Abstand"
 
 msgctxt "option chain column"
 msgid "IV"
@@ -24380,6 +24359,10 @@ msgstr "Open Int."
 msgctxt "option chain column"
 msgid "Strike"
 msgstr "Basispreis"
+
+msgctxt "option chain column"
+msgid "Theo price"
+msgstr "Theor. Preis"
 
 msgctxt "option chain column"
 msgid "Volume"
@@ -24536,6 +24519,62 @@ msgstr "Eine Alarmmarke muss über null liegen."
 msgid "A percentage alert needs a price above zero."
 msgstr "Ein Prozentalarm braucht einen Kurs über null."
 
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Add timeframe"
+msgstr "Zeiteinheit hinzufügen"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Add {name}"
+msgstr "{name} hinzufügen"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Customize"
+msgstr "Anpassen"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Days"
+msgstr "Tage"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Months"
+msgstr "Monate"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "New timeframe"
+msgstr "Neue Zeiteinheit"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Number of the timeframe"
+msgstr "Zahl der Zeiteinheit"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Number and unit, such as 22m"
+msgstr "Zahl und Einheit, z. B. 22m"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Remove {name}"
+msgstr "{name} entfernen"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Restore removed defaults"
+msgstr "Entfernte Standardwerte wiederherstellen"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Star one to put it on the toolbar"
+msgstr "Mit dem Stern in die Symbolleiste übernehmen"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Timeframes"
+msgstr "Zeiteinheiten"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Weeks"
+msgstr "Wochen"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "chart and add"
+msgstr "anzeigen und hinzufügen"
+
 #: src/model/alert/draft/mod.rs
 msgid "A percentage alert has nothing to count from while the value is zero."
 msgstr "Solange der Wert null ist, hat ein Prozentalarm nichts, wovon er rechnen kann."
@@ -24556,11 +24595,254 @@ msgstr "Tickersymbol"
 msgid "New layout"
 msgstr "Neues Layout"
 
-#: src/model/alert/draft/mod.rs
-msgid "This series has no update schedule, so only a value from the last {count} minute can set off an alert. Set “New data expected every” in Settings ▸ Data Sources."
-msgid_plural "This series has no update schedule, so only a value from the last {count} minutes can set off an alert. Set “New data expected every” in Settings ▸ Data Sources."
-msgstr[0] "Diese Datenreihe hat keinen Aktualisierungsplan, daher kann nur ein Wert aus der letzten {count} Minute einen Alarm auslösen. Lege unter Einstellungen ▸ Datenquellen „Neue Daten erwartet alle“ fest."
-msgstr[1] "Diese Datenreihe hat keinen Aktualisierungsplan, daher kann nur ein Wert aus den letzten {count} Minuten einen Alarm auslösen. Lege unter Einstellungen ▸ Datenquellen „Neue Daten erwartet alle“ fest."
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Type a number, then choose a unit"
+msgstr "Zahl eingeben, dann Einheit wählen"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Alpaca did not accept the sign-in for market data: {reason}"
+msgstr "Alpaca hat die Anmeldung für Marktdaten nicht akzeptiert: {reason}"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Alpaca did not give DegenView access."
+msgstr "Alpaca hat DegenView keinen Zugriff gewährt."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Alpaca refused the sign-in. Try again."
+msgstr "Alpaca hat die Anmeldung abgelehnt. Versuche es erneut."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Approve DegenView in the browser window that opened."
+msgstr "Bestätige DegenView im geöffneten Browserfenster."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Authorize DegenView"
+msgstr "DegenView autorisieren"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Before authorizing, learn more about DegenView."
+msgstr "Informiere dich vor der Autorisierung näher über DegenView."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid ""
+"By allowing DegenView to access your Alpaca account, you are granting "
+"DegenView access to your account information and authorization to place "
+"transactions in your account at your direction. Alpaca does not warrant or "
+"guarantee that DegenView will work as advertised or expected."
+msgstr "Indem du DegenView den Zugriff auf dein Alpaca-Konto erlaubst, gewährst du DegenView Zugriff auf deine Kontoinformationen und die Berechtigung, nach deiner Anweisung Transaktionen in deinem Konto auszuführen. Alpaca übernimmt keine Gewähr dafür, dass DegenView wie beworben oder erwartet funktioniert."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Connect with Alpaca"
+msgstr "Mit Alpaca verbinden"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Continue to Alpaca"
+msgstr "Weiter zu Alpaca"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Could not reach DegenView's sign-in service."
+msgstr "Der Anmeldedienst von DegenView ist nicht erreichbar."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Could not save the sign-in: {error}"
+msgstr "Anmeldung konnte nicht gespeichert werden: {error}"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Could not sign out: {error}"
+msgstr "Abmelden nicht möglich: {error}"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView could not start the sign-in on this computer."
+msgstr "DegenView konnte die Anmeldung auf diesem Computer nicht starten."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView's sign-in service answered with an error ({status})."
+msgstr "Der Anmeldedienst von DegenView hat mit einem Fehler geantwortet ({status})."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Open Again"
+msgstr "Erneut öffnen"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Open Alpaca Connect"
+msgstr "Alpaca Connect öffnen"
+
+#: src/service/alpaca_sign_in/loopback.rs
+msgid "Return to DegenView to finish signing in. You can close this tab."
+msgstr "Kehre zu DegenView zurück, um die Anmeldung abzuschließen. Du kannst diesen Tab schließen."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign Out"
+msgstr "Abmelden"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign in with Alpaca"
+msgstr "Mit Alpaca anmelden"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Signed in"
+msgstr "Angemeldet"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Signed in with Alpaca."
+msgstr "Mit Alpaca angemeldet."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Signed out."
+msgstr "Abgemeldet."
+
+#: src/service/alpaca_sign_in/loopback.rs
+msgid "Signing in with Alpaca was cancelled. You can close this tab."
+msgstr "Die Anmeldung mit Alpaca wurde abgebrochen. Du kannst diesen Tab schließen."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid ""
+"Signing out does not remove DegenView from your Connected Apps at Alpaca."
+msgstr "Beim Abmelden bleibt DegenView in deinen verbundenen Apps bei Alpaca aufgeführt."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "The sign-in expired. Try again."
+msgstr "Die Anmeldung ist abgelaufen. Versuche es erneut."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "The sign-in was not approved in time. Try again."
+msgstr "Die Anmeldung wurde nicht rechtzeitig bestätigt. Versuche es erneut."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Waiting for Alpaca"
+msgstr "Warte auf Alpaca"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView never sees your Alpaca password."
+msgstr "DegenView sieht dein Alpaca-Passwort nie."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign in on Alpaca's website instead of copying API keys."
+msgstr "Melde dich auf der Alpaca-Website an, statt API-Schlüssel zu kopieren."
+
+#: src/ui/settings/api_keys.rs
+msgid "Use API keys"
+msgstr "API-Schlüssel verwenden"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Your saved API keys stay, and are used again if you sign out."
+msgstr "Deine gespeicherten API-Schlüssel bleiben erhalten und gelten wieder, wenn du dich abmeldest."
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to binance.com and open Account > API Management."
+msgstr "Melde dich auf binance.com an und öffne Konto > API-Management."
+
+#: src/ui/settings/broker_words.rs
+msgid "Create an API key and choose System generated (HMAC). Other key types are not supported."
+msgstr "Erstelle einen API-Schlüssel und wähle „System generated (HMAC)“. Andere Schlüsseltypen werden nicht unterstützt."
+
+#: src/ui/settings/broker_words.rs
+msgid "Tick Enable Reading, and Enable Spot & Margin Trading only if you want to place orders from DegenView."
+msgstr "Setze den Haken bei „Enable Reading“ und bei „Enable Spot & Margin Trading“ nur, wenn du Orders aus DegenView aufgeben willst."
+
+#: src/ui/settings/broker_words.rs
+msgid "Do not tick Enable Withdrawals or any transfer permission. DegenView never moves funds and does not need them."
+msgstr "Setze keinen Haken bei „Enable Withdrawals“ oder einer Transfer-Berechtigung. DegenView bewegt niemals Geld und braucht sie nicht."
+
+#: src/ui/settings/broker_words.rs
+msgid "Under IP access restrictions, restrict the key to this computer's public IP address. Binance then refuses the key anywhere else."
+msgstr "Beschränke den Schlüssel unter „IP access restrictions“ auf die öffentliche IP-Adresse dieses Computers. Binance lehnt den Schlüssel dann überall sonst ab."
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key and the secret key (shown once) into the fields below."
+msgstr "Kopiere den API-Schlüssel und den geheimen Schlüssel (wird nur einmal angezeigt) in die Felder unten."
+
+#: src/ui/settings/broker_words.rs
+msgid "Reading lets DegenView read balances and orders. Spot & Margin Trading lets it place and cancel spot orders. Withdrawals and transfers are never needed."
+msgstr "„Reading“ erlaubt DegenView, Guthaben und Orders zu lesen. „Spot & Margin Trading“ erlaubt, Spot-Orders aufzugeben und zu stornieren. Abhebungen und Überweisungen werden nie gebraucht."
+
+#: src/ui/settings/broker_words.rs
+msgid "API key"
+msgstr "API-Schlüssel"
+
+#: src/ui/settings/broker_words.rs
+msgid "Secret key"
+msgstr "Geheimer Schlüssel"
+
+#: src/ui/settings/broker_words.rs
+msgid "64 letters and digits"
+msgstr "64 Buchstaben und Ziffern"
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown once, when the key is created"
+msgstr "Wird nur einmal angezeigt, beim Erstellen des Schlüssels"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires today"
+msgstr "Läuft heute ab"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires tomorrow"
+msgstr "Läuft morgen ab"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires in {count} day"
+msgid_plural "Expires in {count} days"
+msgstr[0] "Läuft in {count} Tag ab"
+msgstr[1] "Läuft in {count} Tagen ab"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Tomorrow"
+msgstr "Morgen"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "in {count} day"
+msgid_plural "in {count} days"
+msgstr[0] "in {count} Tag"
+msgstr[1] "in {count} Tagen"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Stock data, dividends and splits use this sign-in."
+msgstr "Aktiendaten, Dividenden und Splits nutzen diese Anmeldung."
+
+#: src/service/provider_message.rs
+msgid "Alpaca refused your login. Check it in Settings"
+msgstr "Alpaca hat deine Anmeldung abgelehnt. Prüfe sie in den Einstellungen"
+
+#: src/service/provider_message.rs
+msgid "Connect Alpaca in Settings to see stock quotes"
+msgstr "Verbinde Alpaca in den Einstellungen, um Aktienkurse zu sehen"
+
+#: src/service/provider_message.rs
+msgid "Connect Alpaca in Settings to use stock charts."
+msgstr "Verbinde Alpaca in den Einstellungen, um Aktiencharts zu nutzen."
+
+#: src/ui/fundamentals/message.rs
+msgid "Connect {provider} in Settings to load corporate events."
+msgstr "Verbinde {provider} in den Einstellungen, um Unternehmensereignisse zu laden."
+
+#: src/ui/portfolio/history_notice.rs
+msgid "Connect {venue} in Settings to price {assets}."
+msgstr "Verbinde {venue} in den Einstellungen, um {assets} zu bewerten."
+
+#: src/ui/tradingview/words.rs
+msgid "Not on Yahoo Finance; try Alpaca"
+msgstr "Nicht bei Yahoo Finance; versuche Alpaca"
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid ""
+"Stocks already work through Yahoo Finance. A free Alpaca account adds years of"
+" intraday history and an official data feed."
+msgstr "Aktien funktionieren bereits über Yahoo Finance. Ein kostenloses Alpaca-Konto bringt Jahre an Intraday-Historie und einen offiziellen Datenfeed dazu."
+
+#: src/ui/chart/session_menu.rs
+msgid "Switches this chart to Alpaca, which needs a free account."
+msgstr "Wechselt dieses Chart zu Alpaca, das ein kostenloses Konto braucht."
+
+#: src/ui/setup/words.rs
+msgid ""
+"US stock data comes from Alpaca. A free account is enough: connect it here. "
+"Without one, stock charts use Yahoo Finance."
+msgstr "US-Aktiendaten kommen von Alpaca. Ein kostenloses Konto genügt: Verbinde es hier. Ohne eines verwenden Aktiencharts Yahoo Finance."
+
+#: src/ui/fundamentals/message.rs
+msgid "{provider} did not accept the saved login."
+msgstr "{provider} hat die gespeicherte Anmeldung nicht akzeptiert."
 
 #: src/ui/alert/center.rs
 msgid "Alert action failed"

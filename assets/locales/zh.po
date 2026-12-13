@@ -288,10 +288,6 @@ msgid "Tiingo's free plan covers forex pairs, metals and index CFDs. DegenView k
 msgstr "Tiingo 的免费套餐涵盖货币对、金属和指数差价合约。DegenView 会把下载的历史数据保存在这台电脑上，因此不会超出套餐的限额。"
 
 #: src/ui/setup/words.rs
-msgid "US stock data comes from Alpaca, which asks every app for an API key. A free account is enough. Without one, stock charts use Yahoo Finance."
-msgstr "美股数据来自 Alpaca，它要求每个应用提供 API 密钥。免费账户即可。没有密钥时，股票图表会使用 Yahoo Finance。"
-
-#: src/ui/setup/words.rs
 msgid "US stocks and ETFs"
 msgstr "美股和 ETF"
 
@@ -1271,10 +1267,6 @@ msgstr "向你自己的数据添加数值"
 msgid "Add vertex here"
 msgstr "在此添加顶点"
 
-#: src/service/provider_message.rs
-msgid "Add your Alpaca API key in Settings to see stock quotes"
-msgstr "在设置中添加 Alpaca API 密钥后即可查看股票报价"
-
 #: src/service/snapshot/providers/imgbb.rs
 msgid "Add your ImgBB API key in Settings ▸ Snapshots to share."
 msgstr "在设置 ▸ 快照中添加 ImgBB API 密钥后即可分享。"
@@ -1286,10 +1278,6 @@ msgstr "在设置中添加 Oanda 凭据，即可查看 Oanda 报价"
 #: src/ui/chart/symbol_picker/notice.rs
 msgid "Add your Oanda credentials to search forex, metals and index CFDs."
 msgstr "添加 Oanda 凭据，即可搜索外汇、金属和指数差价合约。"
-
-#: src/ui/chart/symbol_picker/notice.rs
-msgid "Stocks already work through Yahoo Finance. Free Alpaca API keys add years of intraday history and an official data feed."
-msgstr "股票已可通过 Yahoo Finance 使用。免费的 Alpaca API 密钥可提供数年的日内历史数据和官方数据源。"
 
 #: src/pine_studio/ai/host.rs
 msgid "Add your {provider} API key to start"
@@ -1652,10 +1640,6 @@ msgstr "允许"
 #: src/pine_studio/preview/chart.rs
 msgid "Alpaca isn't set up"
 msgstr "尚未设置 Alpaca"
-
-#: src/service/provider_message.rs
-msgid "Alpaca refused your API key. Check it in Settings"
-msgstr "Alpaca 拒绝了你的 API 密钥。到设置中检查一下"
 
 #: src/model/watchlist/mod.rs
 msgid "Already in Watchlist"
@@ -3939,6 +3923,19 @@ msgstr "紧凑"
 msgctxt "script inputs"
 msgid "Compact"
 msgstr "紧凑"
+
+#: src/ui/pine/settings_popover.rs
+msgctxt "script inputs"
+msgid "Auto apply"
+msgstr "自动应用"
+
+#: src/ui/pine/settings_popover.rs
+msgid "Undock"
+msgstr "取消停靠"
+
+#: src/ui/pine/settings_popover.rs
+msgid "Dock beside the charts"
+msgstr "停靠在图表旁"
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Compact stats"
@@ -14524,10 +14521,6 @@ msgid "Set up this provider's API key in Settings first."
 msgstr "先在设置中配置此服务商的 API 密钥。"
 
 #: src/service/provider_message.rs
-msgid "Set up your Alpaca API key before using stock charts."
-msgstr "使用股票图表前，先设置你的 Alpaca API 密钥。"
-
-#: src/service/provider_message.rs
 msgid "Set up your Oanda account in Settings before using Oanda charts."
 msgstr "使用 Oanda 图表前，先在设置中配置 Oanda 账户。"
 
@@ -15621,10 +15614,6 @@ msgstr "切换模拟账户"
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Switch tab"
 msgstr "切换分类"
-
-#: src/ui/chart/session_menu.rs
-msgid "Switches this chart to Alpaca, which needs a free API key."
-msgstr "将此图表切换到 Alpaca，需要免费的 API 密钥。"
 
 #: src/pine_studio/ai/panel.rs
 msgid "Switches to Edit mode and asks for these changes."
@@ -18093,10 +18082,6 @@ msgstr "未命名的客户端"
 msgid "Unpacking and checking it…"
 msgstr "正在解压并检查…"
 
-#: src/ui/kit/timeframe_picker/unpin.rs
-msgid "Unpin"
-msgstr "取消固定"
-
 #: src/ui/paper/tables.rs src/ui/portfolio/statistics/hero.rs
 msgid "Unrealized"
 msgstr "未实现"
@@ -19377,10 +19362,6 @@ msgstr "{symbol} 的概率"
 msgid "chance of {symbol} · {count} choice"
 msgid_plural "chance of {symbol} · {count} choices"
 msgstr[0] "{symbol} 的概率 · {count} 个选项"
-
-#: src/ui/kit/timeframe_picker/mod.rs
-msgid "chart and pin"
-msgstr "应用并固定"
 
 #: src/pine_studio/debug/panel/mod.rs
 msgid "chart bar {bar}"
@@ -22345,9 +22326,6 @@ msgstr "其中没有任何图表匹配到市场，因此不导入"
 msgid "Not found on any exchange"
 msgstr "所有交易所均未找到"
 
-msgid "Not on Yahoo Finance; try an Alpaca key"
-msgstr "Yahoo Finance 上没有；试试 Alpaca 密钥"
-
 msgid "Nothing Was Added"
 msgstr "未添加任何内容"
 
@@ -22628,9 +22606,6 @@ msgstr "请点击上方的价格图表"
 msgid "Incomplete"
 msgstr "不完整"
 
-msgid "Add your {venue} key in Settings to price {assets}."
-msgstr "在设置中添加你的 {venue} 密钥，以获取 {assets} 的价格。"
-
 msgid "History Unavailable"
 msgstr "历史不可用"
 
@@ -22781,10 +22756,6 @@ msgid "{provider} could not be reached. Trying again shortly."
 msgstr "无法连接 {provider}。稍后重试。"
 
 #: src/ui/fundamentals/message.rs
-msgid "{provider} did not accept the saved keys."
-msgstr "{provider} 不接受已保存的密钥。"
-
-#: src/ui/fundamentals/message.rs
 msgid "{provider} is limiting requests. Trying again shortly."
 msgstr "{provider} 正在限制请求频率。稍后重试。"
 
@@ -22882,10 +22853,6 @@ msgstr "每股送 {shares} 股"
 #: src/ui/fundamentals/message.rs
 msgid "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
 msgstr "请在设置 ▸ SEC EDGAR 中填写邮箱以加载财报和申报文件。"
-
-#: src/ui/fundamentals/message.rs
-msgid "Add your {provider} keys in Settings to load corporate events."
-msgstr "请在设置中添加 {provider} 密钥以加载公司事件。"
 
 #: src/ui/settings/sec_edgar.rs
 msgid "Address saved"
@@ -24085,12 +24052,20 @@ msgid "Option"
 msgstr "期权"
 
 msgctxt "option chain column"
-msgid "Ask"
-msgstr "卖价"
+msgid "Bid × Ask"
+msgstr "买价 × 卖价"
 
 msgctxt "option chain column"
-msgid "Bid"
-msgstr "买价"
+msgid "Breakeven"
+msgstr "盈亏平衡"
+
+msgctxt "option chain column"
+msgid "Delta"
+msgstr "Delta"
+
+msgctxt "option chain column"
+msgid "Distance"
+msgstr "距离"
 
 msgctxt "option chain column"
 msgid "IV"
@@ -24107,6 +24082,10 @@ msgstr "持仓量"
 msgctxt "option chain column"
 msgid "Strike"
 msgstr "行权价"
+
+msgctxt "option chain column"
+msgid "Theo price"
+msgstr "理论价"
 
 msgctxt "option chain column"
 msgid "Volume"
@@ -24262,6 +24241,62 @@ msgstr "提醒价位必须大于零。"
 msgid "A percentage alert needs a price above zero."
 msgstr "百分比提醒需要大于零的价格。"
 
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Add timeframe"
+msgstr "添加周期"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Add {name}"
+msgstr "添加 {name}"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Customize"
+msgstr "自定义"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Days"
+msgstr "天"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Months"
+msgstr "月"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "New timeframe"
+msgstr "新建周期"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Number of the timeframe"
+msgstr "周期数值"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Number and unit, such as 22m"
+msgstr "数值和单位，例如 22m"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Remove {name}"
+msgstr "移除 {name}"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Restore removed defaults"
+msgstr "恢复已移除的默认项"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Star one to put it on the toolbar"
+msgstr "点星标可将其放到工具栏"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Timeframes"
+msgstr "周期"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "Weeks"
+msgstr "周"
+
+#: src/ui/kit/timeframe_picker/mod.rs
+msgid "chart and add"
+msgstr "应用并添加"
+
 #: src/model/alert/draft/mod.rs
 msgid "A percentage alert has nothing to count from while the value is zero."
 msgstr "当数值为零时，百分比提醒没有可计算的基准。"
@@ -24281,6 +24316,253 @@ msgstr "代码"
 #: src/ui/workspace/toolbar.rs
 msgid "New layout"
 msgstr "新建布局"
+
+#: src/ui/kit/timeframe_picker/sidebar.rs
+msgid "Type a number, then choose a unit"
+msgstr "输入数值，然后选择单位"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Alpaca did not accept the sign-in for market data: {reason}"
+msgstr "Alpaca 不接受用于行情数据的登录：{reason}"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Alpaca did not give DegenView access."
+msgstr "Alpaca 未授予 DegenView 访问权限。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Alpaca refused the sign-in. Try again."
+msgstr "Alpaca 拒绝了登录。请重试。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Approve DegenView in the browser window that opened."
+msgstr "请在打开的浏览器窗口中批准 DegenView。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Authorize DegenView"
+msgstr "授权 DegenView"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Before authorizing, learn more about DegenView."
+msgstr "授权前，请先了解更多关于 DegenView 的信息。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid ""
+"By allowing DegenView to access your Alpaca account, you are granting "
+"DegenView access to your account information and authorization to place "
+"transactions in your account at your direction. Alpaca does not warrant or "
+"guarantee that DegenView will work as advertised or expected."
+msgstr "允许 DegenView 访问你的 Alpaca 账户，即表示你授予 DegenView 访问你的账户信息的权限，以及按照你的指示在你的账户中进行交易的授权。Alpaca 不保证 DegenView 会按宣传或预期的方式运行。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Connect with Alpaca"
+msgstr "连接 Alpaca"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Continue to Alpaca"
+msgstr "继续前往 Alpaca"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Could not reach DegenView's sign-in service."
+msgstr "无法连接到 DegenView 的登录服务。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Could not save the sign-in: {error}"
+msgstr "无法保存登录信息：{error}"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Could not sign out: {error}"
+msgstr "无法退出登录：{error}"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView could not start the sign-in on this computer."
+msgstr "DegenView 无法在此电脑上开始登录。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView's sign-in service answered with an error ({status})."
+msgstr "DegenView 的登录服务返回了错误（{status}）。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Open Again"
+msgstr "重新打开"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Open Alpaca Connect"
+msgstr "打开 Alpaca Connect"
+
+#: src/service/alpaca_sign_in/loopback.rs
+msgid "Return to DegenView to finish signing in. You can close this tab."
+msgstr "请返回 DegenView 完成登录。你可以关闭此标签页。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign Out"
+msgstr "退出登录"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign in with Alpaca"
+msgstr "使用 Alpaca 登录"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Signed in"
+msgstr "已登录"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Signed in with Alpaca."
+msgstr "已通过 Alpaca 登录。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Signed out."
+msgstr "已退出登录。"
+
+#: src/service/alpaca_sign_in/loopback.rs
+msgid "Signing in with Alpaca was cancelled. You can close this tab."
+msgstr "已取消使用 Alpaca 登录。你可以关闭此标签页。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid ""
+"Signing out does not remove DegenView from your Connected Apps at Alpaca."
+msgstr "退出登录不会将 DegenView 从 Alpaca 的已连接应用中移除。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "The sign-in expired. Try again."
+msgstr "登录已过期。请重试。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "The sign-in was not approved in time. Try again."
+msgstr "登录未在规定时间内获得批准。请重试。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Waiting for Alpaca"
+msgstr "等待 Alpaca"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView never sees your Alpaca password."
+msgstr "DegenView 永远看不到你的 Alpaca 密码。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign in on Alpaca's website instead of copying API keys."
+msgstr "在 Alpaca 网站登录，无需复制 API 密钥。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Use API keys"
+msgstr "使用 API 密钥"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Your saved API keys stay, and are used again if you sign out."
+msgstr "已保存的 API 密钥会保留，退出登录后重新使用。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to binance.com and open Account > API Management."
+msgstr "登录 binance.com，打开“账户”> API Management。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Create an API key and choose System generated (HMAC). Other key types are not supported."
+msgstr "创建 API 密钥并选择 System generated (HMAC)。不支持其他类型的密钥。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Tick Enable Reading, and Enable Spot & Margin Trading only if you want to place orders from DegenView."
+msgstr "勾选 Enable Reading；只有想从 DegenView 下单时，才勾选 Enable Spot & Margin Trading。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Do not tick Enable Withdrawals or any transfer permission. DegenView never moves funds and does not need them."
+msgstr "不要勾选 Enable Withdrawals 或任何划转权限。DegenView 从不转移资金，也不需要这些权限。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Under IP access restrictions, restrict the key to this computer's public IP address. Binance then refuses the key anywhere else."
+msgstr "在 IP access restrictions 中，把密钥限制为这台电脑的公网 IP 地址。这样 Binance 会拒绝其他任何地方使用该密钥。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key and the secret key (shown once) into the fields below."
+msgstr "把 API 密钥和Secret Key（只显示一次）复制到下面的字段中。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Reading lets DegenView read balances and orders. Spot & Margin Trading lets it place and cancel spot orders. Withdrawals and transfers are never needed."
+msgstr "Reading 允许 DegenView 读取余额和订单。Spot & Margin Trading 允许它下现货订单和撤单。从不需要提现和划转权限。"
+
+#: src/ui/settings/broker_words.rs
+msgid "API key"
+msgstr "API 密钥"
+
+#: src/ui/settings/broker_words.rs
+msgid "Secret key"
+msgstr "Secret Key"
+
+#: src/ui/settings/broker_words.rs
+msgid "64 letters and digits"
+msgstr "64 个字母和数字"
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown once, when the key is created"
+msgstr "只显示一次，在创建密钥时"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires today"
+msgstr "今日到期"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires tomorrow"
+msgstr "明日到期"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires in {count} day"
+msgid_plural "Expires in {count} days"
+msgstr[0] "{count} 天后到期"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Tomorrow"
+msgstr "明天"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "in {count} day"
+msgid_plural "in {count} days"
+msgstr[0] "{count} 天后"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Stock data, dividends and splits use this sign-in."
+msgstr "股票数据、股息和拆股使用此登录。"
+
+#: src/service/provider_message.rs
+msgid "Alpaca refused your login. Check it in Settings"
+msgstr "Alpaca 拒绝了你的登录。请在“设置”中检查"
+
+#: src/service/provider_message.rs
+msgid "Connect Alpaca in Settings to see stock quotes"
+msgstr "在“设置”中连接 Alpaca，即可查看股票报价"
+
+#: src/service/provider_message.rs
+msgid "Connect Alpaca in Settings to use stock charts."
+msgstr "在“设置”中连接 Alpaca，即可使用股票图表。"
+
+#: src/ui/fundamentals/message.rs
+msgid "Connect {provider} in Settings to load corporate events."
+msgstr "在“设置”中连接 {provider}，即可加载公司事件。"
+
+#: src/ui/portfolio/history_notice.rs
+msgid "Connect {venue} in Settings to price {assets}."
+msgstr "在“设置”中连接 {venue}，即可为 {assets} 定价。"
+
+#: src/ui/tradingview/words.rs
+msgid "Not on Yahoo Finance; try Alpaca"
+msgstr "Yahoo Finance 上没有；试试 Alpaca"
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid ""
+"Stocks already work through Yahoo Finance. A free Alpaca account adds years of"
+" intraday history and an official data feed."
+msgstr "股票已可通过 Yahoo Finance 使用。免费的 Alpaca 账户可增加多年的日内历史数据和官方数据源。"
+
+#: src/ui/chart/session_menu.rs
+msgid "Switches this chart to Alpaca, which needs a free account."
+msgstr "将此图表切换到 Alpaca，需要免费账户。"
+
+#: src/ui/setup/words.rs
+msgid ""
+"US stock data comes from Alpaca. A free account is enough: connect it here. "
+"Without one, stock charts use Yahoo Finance."
+msgstr "美股数据来自 Alpaca。免费账户即可：在此连接。没有的话，股票图表会使用 Yahoo Finance。"
+
+#: src/ui/fundamentals/message.rs
+msgid "{provider} did not accept the saved login."
+msgstr "{provider} 未接受已保存的登录。"
 
 #: src/ui/alert/center.rs
 msgid "Alert action failed"

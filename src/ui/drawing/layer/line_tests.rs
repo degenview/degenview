@@ -2,9 +2,11 @@
 //! hand: 100 px per bar (bar `i` is centred on x = 50 + 100 i), and prices 80 to 120 down a
 //! 400 px plot (y = (120 − price) × 10).
 
+use super::draw::TEXT_PAD;
 use super::shape::{Screen, Tag, TextPlace};
 use super::*;
 use crate::model::chart::kind::PriceSource;
+use crate::model::drawings::style::{HorizontalAlign, TextOrientation};
 use crate::model::{DrawingStyle, PitchforkVariant};
 use degenview_market_core::Kline;
 use eframe::egui::{Rect, Vec2, pos2};
@@ -225,6 +227,87 @@ fn a_texted_line_puts_its_text_along_the_visible_stretch() {
         panic!("text along the line");
     };
     assert!(near(from, pos2(150.0, 200.0)) && near(to, pos2(350.0, 100.0)));
+}
+
+/// Where `text` is painted when the layer paints `drawing`, culling and clipping as it does on a
+/// chart: `None` if it paints no such text.
+pub(super) fn painted(drawing: Drawing, proj: &Projection, text: &str) -> Option<Rect> {
+    let ctx = egui::Context::default();
+    let drawings = [drawing];
+    let mut layer = DrawingLayer::default();
+    let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+        let frame = DrawingFrame::new(&drawings, Tool::Cursor, None, 2);
+        layer.paint(&ui.painter().clone(), proj, &frame);
+    });
+    output.textures_delta.clear();
+    output
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(shape) if shape.galley.job.text == text => {
+                let rect = shape.galley.rect.translate(shape.pos.to_vec2());
+                clipped.clip_rect.contains_rect(rect).then_some(rect)
+            }
+            _ => None,
+        })
+}
+
+/// Right-aligned text on a horizontal ray, trend line or horizontal line ends at the same
+/// distance from the plot's right edge whatever its length. egui lays a right-aligned galley out
+/// to the left of its anchor (`rect.min.x = -width`), so painting it at `centre - size / 2` pushed
+/// it left by its own width.
+#[test]
+fn right_aligned_line_text_ends_at_a_constant_distance_from_the_right_edge() {
+    let data = bars(&[100.0; 10]);
+    let scale = scale(false);
+    let proj = projection(&data, &scale);
+    let edge = |tool: Tool, align: HorizontalAlign, text: &str| {
+        let mut style = tool.default_style();
+        style.text.align = align;
+        let mut drawing = Drawing::build(tool, 1, &[at(3, 100.0)], style).expect("built");
+        drawing.set_text(text);
+        painted(drawing, &proj, text).expect("painted").right()
+    };
+    for tool in [Tool::HorizontalRay, Tool::HorizontalLine] {
+        let short = edge(tool, HorizontalAlign::Right, "1");
+        let long = edge(tool, HorizontalAlign::Right, "11111111111");
+        // Pixel snapping of the centre moves an edge by at most half a pixel.
+        assert!((short - long).abs() <= 1.0, "{tool:?}: {short} vs {long}");
+        assert!(
+            (short - (PLOT.right() - TEXT_PAD)).abs() <= 1.0,
+            "{tool:?}: ends at {short}"
+        );
+    }
+    // Left-aligned text keeps its left edge, so the two cases differ at the right edge only by
+    // the text's length.
+    let short = edge(Tool::HorizontalRay, HorizontalAlign::Left, "1");
+    let long = edge(Tool::HorizontalRay, HorizontalAlign::Left, "11111111111");
+    assert!(long - short > 20.0, "left-aligned: {short} vs {long}");
+}
+
+/// A trend line carries its text to the line's own right end, not the plot's.
+#[test]
+fn right_aligned_text_on_a_trend_line_ends_at_its_right_end() {
+    let data = bars(&[100.0; 10]);
+    let scale = scale(false);
+    let proj = projection(&data, &scale);
+    let edge = |text: &str| {
+        let mut style = Tool::TrendLine.default_style();
+        style.text.align = HorizontalAlign::Right;
+        style.text.orientation = TextOrientation::Horizontal;
+        let anchors = [at(1, 100.0), at(8, 100.0)];
+        let mut drawing = Drawing::build(Tool::TrendLine, 1, &anchors, style).expect("built");
+        drawing.set_text(text);
+        painted(drawing, &proj, text).expect("painted").right()
+    };
+    // Bar 8 is centred on x = 850.
+    for text in ["1", "11111111111"] {
+        let right = edge(text);
+        assert!(
+            (right - (850.0 - TEXT_PAD)).abs() <= 1.0,
+            "{text}: ends at {right}"
+        );
+    }
 }
 
 // MARK: Channels

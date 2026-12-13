@@ -88,37 +88,56 @@ impl Timeframe {
     pub const SECOND_30: Self = Self::preset(30, TimeUnit::Second);
     pub const SECOND_45: Self = Self::preset(45, TimeUnit::Second);
     pub const MINUTE_1: Self = Self::preset(1, TimeUnit::Minute);
+    pub const MINUTE_2: Self = Self::preset(2, TimeUnit::Minute);
+    pub const MINUTE_3: Self = Self::preset(3, TimeUnit::Minute);
     pub const MINUTE_5: Self = Self::preset(5, TimeUnit::Minute);
+    pub const MINUTE_10: Self = Self::preset(10, TimeUnit::Minute);
     pub const MINUTE_15: Self = Self::preset(15, TimeUnit::Minute);
     pub const MINUTE_30: Self = Self::preset(30, TimeUnit::Minute);
     pub const HOUR_1: Self = Self::preset(1, TimeUnit::Hour);
+    pub const HOUR_2: Self = Self::preset(2, TimeUnit::Hour);
+    pub const HOUR_3: Self = Self::preset(3, TimeUnit::Hour);
     pub const HOUR_4: Self = Self::preset(4, TimeUnit::Hour);
+    pub const HOUR_6: Self = Self::preset(6, TimeUnit::Hour);
     pub const HOUR_8: Self = Self::preset(8, TimeUnit::Hour);
     pub const HOUR_12: Self = Self::preset(12, TimeUnit::Hour);
     pub const DAY_1: Self = Self::preset(1, TimeUnit::Day);
+    pub const DAY_2: Self = Self::preset(2, TimeUnit::Day);
+    pub const DAY_3: Self = Self::preset(3, TimeUnit::Day);
     pub const WEEK_1: Self = Self::preset(1, TimeUnit::Week);
     pub const MONTH_1: Self = Self::preset(1, TimeUnit::Month);
     pub const MONTH_3: Self = Self::preset(3, TimeUnit::Month);
     pub const YEAR_1: Self = Self::preset(12, TimeUnit::Month);
 
-    /// The chips the timeframe picker offers, shortest first: four to each section's row. `5s` and `10s`
-    /// are typed or pinned, like `3M`.
-    pub const PRESETS: [Self; 16] = [
+    /// The chips the timeframe picker offers until the person removes some, shortest first: at
+    /// most seven to a section, one row each.
+    pub const PRESETS: [Self; 27] = [
         Self::SECOND_1,
+        Self::SECOND_5,
+        Self::SECOND_10,
         Self::SECOND_15,
         Self::SECOND_30,
         Self::SECOND_45,
         Self::MINUTE_1,
+        Self::MINUTE_2,
+        Self::MINUTE_3,
         Self::MINUTE_5,
+        Self::MINUTE_10,
         Self::MINUTE_15,
         Self::MINUTE_30,
         Self::HOUR_1,
+        Self::HOUR_2,
+        Self::HOUR_3,
         Self::HOUR_4,
+        Self::HOUR_6,
         Self::HOUR_8,
         Self::HOUR_12,
         Self::DAY_1,
+        Self::DAY_2,
+        Self::DAY_3,
         Self::WEEK_1,
         Self::MONTH_1,
+        Self::MONTH_3,
         Self::YEAR_1,
     ];
 

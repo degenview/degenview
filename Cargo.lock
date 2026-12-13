@@ -1254,9 +1254,9 @@ dependencies = [
 
 [[package]]
 name = "degenview-brokers"
-version = "0.4.0"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6c2f6bd7d6b170218adac8edb4ee7a850b62ebbf60d0868db7da1a866cdd3b8b"
+checksum = "e2d4b8679e578353339da83648b72da92cf4aeb93aaadb87bf73a6ccf9f68c5f"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.4.3",
@@ -1354,9 +1354,9 @@ dependencies = [
 
 [[package]]
 name = "degenview-fundamentals"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4f71bf983ed032e061dae0f35d67fbffc5b71d8fe5e84cec5ff68fc2891de7cc"
+checksum = "ddad8c3e49c08a3c0d320bc88d8df97630586607c0960ef119366cd79fa490e4"
 dependencies = [
  "rusqlite",
  "serde",

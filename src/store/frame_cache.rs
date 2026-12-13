@@ -109,6 +109,8 @@ pub(crate) struct FrameCaches {
     webhook_summaries: ChangeCachedMap<u64, Option<(usize, usize)>>,
     /// The timeframe picker's pinned list, which every chart toolbar and Pine Studio bar shows.
     pinned_timeframes: ChangeCached<Vec<Timeframe>>,
+    /// The presets the person removed from the timeframe picker.
+    hidden_timeframes: ChangeCached<Vec<Timeframe>>,
     /// The favorite timeframes, which every chart toolbar and Pine Studio bar shows as buttons.
     favorite_timeframes: ChangeCached<Vec<Timeframe>>,
     /// The starred built-in and bundled indicators, which an open indicator picker shows.
@@ -183,6 +185,13 @@ impl Store {
         self.frame_caches
             .pinned_timeframes
             .get(self.change_stamp(), || self.pinned_timeframes())
+    }
+
+    /// `hidden_timeframes`, read again only after a write.
+    pub fn hidden_timeframes_cached(&self) -> Arc<Vec<Timeframe>> {
+        self.frame_caches
+            .hidden_timeframes
+            .get(self.change_stamp(), || self.hidden_timeframes())
     }
 
     /// `favorite_timeframes`, read again only after a write.
