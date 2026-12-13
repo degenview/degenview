@@ -4867,6 +4867,10 @@ msgid "Crossed below"
 msgstr "已下穿"
 
 #: src/ui/alert/center.rs
+msgid "Crosses a level"
+msgstr "穿越水平"
+
+#: src/ui/alert/center.rs
 msgid "Crosses above"
 msgstr "上穿"
 
@@ -4877,6 +4881,10 @@ msgstr "下穿"
 #: src/model/drawings/tool.rs src/ui/chart/settings/canvas.rs
 msgid "Crosshair"
 msgstr "十字光标"
+
+#: src/model/alert/draft/mod.rs
+msgid "Crossing"
+msgstr "穿越"
 
 #: src/model/drawings/tool.rs
 msgid "Crossline"
@@ -10969,6 +10977,10 @@ msgstr "通知已关闭"
 #: src/model/alert/draft/mod.rs
 msgid "Notify me when the price climbs by a percentage from now."
 msgstr "价格较当前上涨一定百分比时通知我。"
+
+#: src/model/alert/draft/mod.rs
+msgid "Notify me when the price crosses a level in either direction."
+msgstr "价格向上或向下穿越某一水平时通知我。"
 
 #: src/model/alert/draft/mod.rs
 msgid "Notify me when the price crosses above a level."
@@ -21453,6 +21465,10 @@ msgstr "{symbol} 提醒 {price}"
 msgid "{symbol} alert: {condition} {target}, {status}"
 msgstr "{symbol} 提醒：{condition} {target}，{status}"
 
+#: src/host/mcp/confirmation.rs
+msgid "{symbol} crosses {price}"
+msgstr "{symbol} 穿越 {price}"
+
 #: src/host/mcp/confirmation.rs src/mcp/alert/mod.rs
 msgid "{symbol} crosses above {price}"
 msgstr "{symbol} 上穿 {price}"
@@ -21500,6 +21516,10 @@ msgstr "{theme} 主题"
 #: src/ui/portfolio/asset_detail.rs
 msgid "{ticker} Transactions"
 msgstr "{ticker} 交易记录"
+
+#: src/model/alert/draft/mod.rs
+msgid "{ticker} crosses {price}"
+msgstr "{ticker} 穿越 {price}"
 
 #: src/model/alert/draft/mod.rs
 msgid "{ticker} crosses above {price}"

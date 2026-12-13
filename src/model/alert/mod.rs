@@ -50,6 +50,10 @@ pub enum AlertCondition {
     CrossesBelow {
         target: f64,
     },
+    /// Crosses `target` in either direction: up through it or down through it.
+    Crosses {
+        target: f64,
+    },
     RisesBy {
         percent: f64,
         reference: f64,
@@ -87,20 +91,46 @@ impl AlertCondition {
         match self {
             Self::CrossesAbove { target }
             | Self::CrossesBelow { target }
+            | Self::Crosses { target }
             | Self::RisesBy { target, .. }
             | Self::FallsBy { target, .. } => Some(*target),
             Self::Unsupported { .. } => None,
         }
     }
 
-    /// Whether the price has to climb to the target (rather than fall to it).
+    /// Whether the price has to climb to the target (rather than fall to it). A condition that
+    /// crosses in either direction is not one of them: see [`Self::crossing`].
     pub fn crosses_above(&self) -> bool {
         matches!(self, Self::CrossesAbove { .. } | Self::RisesBy { .. })
     }
 
+    /// Whether the condition fires whichever way the price goes through the target.
+    pub fn crossing(&self) -> bool {
+        matches!(self, Self::Crosses { .. })
+    }
+
+    /// Whether `current` went through the target from `previous`, for this condition's
+    /// direction. Standing exactly on the level counts as reached, so touching it fires.
+    pub fn crossed(&self, previous: f64, current: f64) -> bool {
+        let Some(target) = self.target() else {
+            return false;
+        };
+        if self.crossing() {
+            (previous < target && current >= target) || (previous > target && current <= target)
+        } else if self.crosses_above() {
+            previous < target && current >= target
+        } else {
+            previous > target && current <= target
+        }
+    }
+
     /// Whether a price standing at `price` is on the side of `target` the alert has yet
-    /// to cross from — i.e. the alert is armed.
+    /// to cross from — i.e. the alert is armed. A crossing is always armed: it has no side to
+    /// wait on, so it is ready whatever the price.
     pub fn is_armed_at(&self, price: f64) -> Option<bool> {
+        if self.crossing() {
+            return Some(true);
+        }
         let target = self.target()?;
         Some(if self.crosses_above() {
             price < target
@@ -140,6 +170,7 @@ impl Serialize for AlertCondition {
         match self {
             Self::CrossesAbove { target } => raw("crossesAbove", Some(*target), None, None),
             Self::CrossesBelow { target } => raw("crossesBelow", Some(*target), None, None),
+            Self::Crosses { target } => raw("crosses", Some(*target), None, None),
             Self::RisesBy {
                 percent,
                 reference,
@@ -163,6 +194,7 @@ impl<'de> Deserialize<'de> for AlertCondition {
         let known = match raw.tag.as_str() {
             "crossesAbove" => raw.target.map(|target| Self::CrossesAbove { target }),
             "crossesBelow" => raw.target.map(|target| Self::CrossesBelow { target }),
+            "crosses" => raw.target.map(|target| Self::Crosses { target }),
             "risesBy" => match (raw.percent, raw.reference, raw.target) {
                 (Some(percent), Some(reference), Some(target)) => Some(Self::RisesBy {
                     percent,
@@ -747,6 +779,7 @@ mod tests {
         let conditions = [
             AlertCondition::CrossesAbove { target: 100.0 },
             AlertCondition::CrossesBelow { target: 90.5 },
+            AlertCondition::Crosses { target: 100.0 },
             // Binary-exact targets: serde_json's default float parse can be an ulp off.
             AlertCondition::rises_by(50.0, 100.0),
             AlertCondition::falls_by(25.0, 200.0),
@@ -781,6 +814,72 @@ mod tests {
                 tag: "risesBy".into()
             }
         );
+    }
+
+    #[test]
+    fn a_crossing_condition_round_trips_through_its_own_tag() {
+        let condition = AlertCondition::Crosses { target: 100.0 };
+        assert_eq!(
+            serde_json::to_string(&condition).unwrap(),
+            r#"{"tag":"crosses","target":100.0}"#
+        );
+        assert_eq!(
+            serde_json::from_str::<AlertCondition>(r#"{"tag":"crosses","target":100.0}"#).unwrap(),
+            condition
+        );
+        // Rows written before the direction existed still decode as they did.
+        for (json, expected) in [
+            (
+                r#"{"tag":"crossesAbove","target":100.0}"#,
+                AlertCondition::CrossesAbove { target: 100.0 },
+            ),
+            (
+                r#"{"tag":"crossesBelow","target":100.0}"#,
+                AlertCondition::CrossesBelow { target: 100.0 },
+            ),
+        ] {
+            assert_eq!(
+                serde_json::from_str::<AlertCondition>(json).unwrap(),
+                expected
+            );
+        }
+    }
+
+    #[test]
+    fn a_crossing_fires_whichever_way_the_price_goes() {
+        let crossing = AlertCondition::Crosses { target: 100.0 };
+        assert!(crossing.crossing());
+        assert!(!crossing.crosses_above(), "neither side is its own");
+        assert_eq!(crossing.target(), Some(100.0));
+        assert_eq!(crossing.is_armed_at(150.0), Some(true));
+        assert_eq!(crossing.is_armed_at(50.0), Some(true));
+        assert_eq!(crossing.is_armed_at(100.0), Some(true));
+        // Up through the level, down through it, and a price that merely sits on it.
+        assert!(crossing.crossed(99.0, 101.0));
+        assert!(crossing.crossed(101.0, 99.0));
+        assert!(crossing.crossed(99.0, 100.0), "touching the level counts");
+        assert!(crossing.crossed(101.0, 100.0));
+        assert!(crossing.crossed(99.0, 100.5));
+        assert!(crossing.crossed(101.0, 99.5));
+        assert!(!crossing.crossed(100.0, 101.0), "already at the level");
+        assert!(!crossing.crossed(99.0, 98.0));
+
+        // The four existing directions keep their one side.
+        let above = AlertCondition::CrossesAbove { target: 100.0 };
+        assert!(above.crossed(99.0, 100.0));
+        assert!(!above.crossed(101.0, 99.0));
+        assert!(!above.crossing());
+        let below = AlertCondition::CrossesBelow { target: 100.0 };
+        assert!(below.crossed(101.0, 100.0));
+        assert!(!below.crossed(99.0, 101.0));
+        assert!(!below.crossing());
+        let rises = AlertCondition::rises_by(10.0, 100.0);
+        assert!(rises.crossed(109.0, 111.0));
+        assert!(!rises.crossed(112.0, 109.0));
+        let falls = AlertCondition::falls_by(10.0, 100.0);
+        assert!(falls.crossed(91.0, 90.0));
+        assert!(!falls.crossed(89.0, 91.0));
+        assert!(!AlertCondition::Unsupported { tag: "x".into() }.crossed(1.0, 2.0));
     }
 
     #[test]

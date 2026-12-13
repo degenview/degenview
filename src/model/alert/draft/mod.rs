@@ -16,6 +16,7 @@ use degenview_market_core::market::custom;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Direction {
+    Crossing,
     Above,
     Below,
     Rises,
@@ -23,10 +24,17 @@ pub enum Direction {
 }
 
 impl Direction {
-    pub const ALL: [Self; 4] = [Self::Above, Self::Below, Self::Rises, Self::Falls];
+    pub const ALL: [Self; 5] = [
+        Self::Crossing,
+        Self::Above,
+        Self::Below,
+        Self::Rises,
+        Self::Falls,
+    ];
 
     pub fn title(self) -> &'static str {
         match self {
+            Self::Crossing => tr!("Crossing"),
             Self::Above => tr!("Above"),
             Self::Below => tr!("Below"),
             Self::Rises => tr!("Rises"),
@@ -40,6 +48,7 @@ impl Direction {
 
     pub fn blurb(self) -> &'static str {
         match self {
+            Self::Crossing => tr!("Notify me when the price crosses a level in either direction."),
             Self::Above => tr!("Notify me when the price crosses above a level."),
             Self::Below => tr!("Notify me when the price crosses below a level."),
             Self::Rises => tr!("Notify me when the price climbs by a percentage from now."),
@@ -123,6 +132,10 @@ impl PriceAlertDraft {
                 AlertCondition::CrossesAbove { target } => state.target = plain(*target),
                 AlertCondition::CrossesBelow { target } => {
                     state.direction = Direction::Below;
+                    state.target = plain(*target);
+                }
+                AlertCondition::Crosses { target } => {
+                    state.direction = Direction::Crossing;
                     state.target = plain(*target);
                 }
                 AlertCondition::RisesBy {
@@ -300,6 +313,9 @@ impl PriceAlertDraft {
     /// The rule being built, or `None` while the sheet is not complete.
     pub fn condition(&self) -> Option<AlertCondition> {
         match self.direction {
+            Direction::Crossing => self
+                .parsed_target()
+                .map(|target| AlertCondition::Crosses { target }),
             Direction::Above => self
                 .parsed_target()
                 .map(|target| AlertCondition::CrossesAbove { target }),
@@ -323,12 +339,14 @@ impl PriceAlertDraft {
 
     /// Why the sheet cannot be saved yet.
     pub fn missing(&self) -> &'static str {
-        let level_typed = matches!(self.direction, Direction::Above | Direction::Below)
-            && self
-                .target
-                .trim()
-                .parse::<f64>()
-                .is_ok_and(|level| level.is_finite() && !self.asset.accepts_level(level));
+        let level_typed = matches!(
+            self.direction,
+            Direction::Crossing | Direction::Above | Direction::Below
+        ) && self
+            .target
+            .trim()
+            .parse::<f64>()
+            .is_ok_and(|level| level.is_finite() && !self.asset.accepts_level(level));
         if level_typed {
             labels::alert_level_above_zero()
         } else {
@@ -366,6 +384,11 @@ impl PriceAlertDraft {
             ),
             AlertCondition::CrossesBelow { target } => tr!(
                 "{ticker} crosses below {price}",
+                ticker = ticker,
+                price = price(*target)
+            ),
+            AlertCondition::Crosses { target } => tr!(
+                "{ticker} crosses {price}",
                 ticker = ticker,
                 price = price(*target)
             ),

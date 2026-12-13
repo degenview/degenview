@@ -465,6 +465,51 @@ fn editing_changes_only_the_given_settings_and_keeps_the_alert() {
 }
 
 #[test]
+fn a_crossing_alert_keeps_its_direction_and_refuses_a_side_edit() {
+    let (store, mut host) = alert_host();
+    let asset = AlertAsset::new(
+        InstrumentId::new(DataSource::Binance, "BTCUSDT"),
+        "BTC",
+        "Bitcoin",
+    );
+    let alert = PriceAlert::new(asset, AlertCondition::Crosses { target: 70_000.0 }, NOW);
+    let id = alert.id;
+    command(
+        &store,
+        &mut host,
+        AlertRuntimeCommandPayload::Save {
+            alert: Box::new(alert),
+            baseline: None,
+        },
+    );
+    let book = WatchlistQuoteBook::default();
+    // The tool surface names the either-direction condition for what it is.
+    assert_eq!(
+        alert_info(&host.snapshot().alerts[0], None).condition,
+        AlertConditionKind::Crosses
+    );
+    // Moving the level must not turn the two-way alert into a one-sided one.
+    let mut edit = update(id);
+    edit.target_text = Some("72500".into());
+    apply_update(&store, &mut host, &book, &edit).unwrap();
+    assert_eq!(
+        host.snapshot().alerts[0].condition,
+        AlertCondition::Crosses { target: 72_500.0 }
+    );
+    // The tool cannot express "either direction", so it says so instead of guessing a side.
+    let mut side = update(id);
+    side.crosses_above = Some(true);
+    assert!(matches!(
+        plan_update_alert(&host, &book, &HashMap::new(), &side, NOW),
+        Err(McpError::Unsupported(_))
+    ));
+    assert_eq!(
+        host.snapshot().alerts[0].condition,
+        AlertCondition::Crosses { target: 72_500.0 }
+    );
+}
+
+#[test]
 fn an_edit_that_changes_nothing_queues_nothing() {
     let (_store, host, id) = seeded();
     let book = WatchlistQuoteBook::default();

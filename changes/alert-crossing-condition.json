@@ -1,0 +1,15 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "Price alerts can watch for a crossing in either direction: one alert fires when the price passes its level going up and when it passes going down.",
+      "de": "Preisalarme können eine Marke in beide Richtungen überwachen: Ein Alarm wird ausgelöst, wenn der Preis die Marke nach oben oder nach unten durchquert.",
+      "es": "Las alertas de precio pueden vigilar un cruce en cualquier dirección: una alerta se activa cuando el precio pasa su nivel tanto al alza como a la baja.",
+      "ru": "Ценовые оповещения могут следить за пересечением уровня в любом направлении: одно оповещение срабатывает, когда цена проходит уровень вверх и когда вниз.",
+      "zh": "价格提醒可以监视任一方向的穿越：一个提醒在价格向上或向下穿越其水平时都会触发。",
+      "hi": "मूल्य अलर्ट किसी भी दिशा में स्तर पार होने पर नज़र रख सकते हैं: एक ही अलर्ट कीमत के ऊपर या नीचे जाने पर स्तर पार होते ही चालू होता है।",
+      "pl": "Alerty cenowe mogą obserwować przecięcie poziomu w dowolnym kierunku: jeden alert zadziała, gdy cena przejdzie przez poziom w górę i w dół."
+    }
+  }
+]

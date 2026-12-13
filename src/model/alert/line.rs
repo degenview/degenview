@@ -18,6 +18,8 @@ pub struct AlertLine {
     pub paused: bool,
     /// Whether the alert fires when the price rises to the level.
     pub above: bool,
+    /// Whether it fires either way through the level, which shows a two-way arrow.
+    pub crossing: bool,
     /// Whether the level follows from a percentage (rises or falls by) rather than being a
     /// price that is crossed: the pill shows a slanted arrow for it.
     pub percent: bool,
@@ -60,13 +62,16 @@ pub fn lines_for(alerts: &[PriceAlert], market: &InstrumentId, rates: &FxRates) 
                 price: level / rate,
                 paused: alert.state == AlertState::Paused,
                 above: alert.condition.crosses_above(),
+                crossing: alert.condition.crossing(),
                 percent: matches!(
                     alert.condition,
                     AlertCondition::RisesBy { .. } | AlertCondition::FallsBy { .. }
                 ),
                 editable: matches!(
                     alert.condition,
-                    AlertCondition::CrossesAbove { .. } | AlertCondition::CrossesBelow { .. }
+                    AlertCondition::CrossesAbove { .. }
+                        | AlertCondition::CrossesBelow { .. }
+                        | AlertCondition::Crosses { .. }
                 ),
             })
         })
@@ -128,6 +133,7 @@ mod tests {
                     price: 110.0,
                     paused: false,
                     above: true,
+                    crossing: false,
                     percent: false,
                     editable: true
                 },
@@ -136,6 +142,7 @@ mod tests {
                     price: 90.0,
                     paused: true,
                     above: false,
+                    crossing: false,
                     percent: false,
                     editable: true
                 },
@@ -179,6 +186,18 @@ mod tests {
             AlertCondition::CrossesAbove { target: f64::NAN },
         )];
         assert!(lines_for(&alerts, &market("BTCUSDT"), &HashMap::new()).is_empty());
+    }
+
+    #[test]
+    fn a_crossing_alert_is_drawn_and_dragged_as_one() {
+        let alerts = [
+            alert(1, "BTCUSDT", AlertCondition::Crosses { target: 105.0 }),
+            alert(2, "BTCUSDT", AlertCondition::CrossesBelow { target: 90.0 }),
+        ];
+        let lines = lines_for(&alerts, &market("BTCUSDT"), &HashMap::new());
+        assert_eq!((lines[0].crossing, lines[0].above), (true, false));
+        assert!(lines[0].editable);
+        assert_eq!((lines[1].crossing, lines[1].above), (false, false));
     }
 
     #[test]

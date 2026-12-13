@@ -274,7 +274,7 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_update_price_alert",
-        description = "Edit an existing price alert: its direction, trigger price, currency, frequency or note (only the settings you give change; the market cannot). A paused alert stays paused. Webhook settings are untouched. Percentage alerts only take a new frequency or note.",
+        description = "Edit an existing price alert: its direction, trigger price, currency, frequency or note (only the settings you give change; the market cannot). A crossing alert's direction cannot be changed here: `condition` only accepts `crosses_above` or `crosses_below`, so leave it out and edit that alert's level, currency, frequency or note instead. A paused alert stays paused. Webhook settings are untouched. Percentage alerts only take a new frequency or note.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,

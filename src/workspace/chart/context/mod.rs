@@ -1156,6 +1156,8 @@ impl ChartWorkspace {
             .parse()
             .unwrap_or(moved.price * rate);
         let condition = match alert.condition {
+            // A crossing alert has no side to switch: the level moves, the rule stays.
+            AlertCondition::Crosses { .. } => AlertCondition::Crosses { target },
             AlertCondition::CrossesAbove { .. } | AlertCondition::CrossesBelow { .. } => {
                 if above {
                     AlertCondition::CrossesAbove { target }

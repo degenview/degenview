@@ -602,6 +602,7 @@ fn with_account(harness: &mut Harness) {
             price: 230.0,
             paused: false,
             above: true,
+            crossing: false,
             percent: false,
             editable: true,
         }]);

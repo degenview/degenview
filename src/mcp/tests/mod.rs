@@ -2496,6 +2496,25 @@ fn bad_alert_edits_never_reach_the_app() {
 }
 
 #[test]
+fn the_edit_tool_says_a_crossing_direction_cannot_be_changed_there() {
+    // `degenview_list_price_alerts` reports a crossing as `condition: "crosses"`, which this
+    // tool's write enum cannot take, so the description must send a client back to DegenView
+    // rather than implying that any direction can be restated here.
+    let harness = Harness::start(&[("read", "tok", READ)]);
+    let url = harness.url();
+    let tools = listed_tools(&url, "tok");
+    let edit = tools
+        .iter()
+        .find(|tool| tool["name"] == "degenview_update_price_alert")
+        .expect("the edit tool is listed");
+    let description = edit["description"].as_str().unwrap();
+    assert!(
+        description.contains("A crossing alert's direction cannot be changed here"),
+        "{description}"
+    );
+}
+
+#[test]
 fn editing_is_not_implied_by_create_pause_or_delete() {
     let harness = Harness::start(&[(
         "c1",

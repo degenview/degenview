@@ -5474,6 +5474,10 @@ msgid "Crossed below"
 msgstr "Przecięte poniżej"
 
 #: src/ui/alert/center.rs
+msgid "Crosses a level"
+msgstr "Przekracza poziom"
+
+#: src/ui/alert/center.rs
 msgid "Crosses above"
 msgstr "Przekracza od dołu"
 
@@ -5484,6 +5488,10 @@ msgstr "Przekracza od góry"
 #: src/model/drawings/tool.rs src/ui/chart/settings/canvas.rs
 msgid "Crosshair"
 msgstr "Przekreślenie"
+
+#: src/model/alert/draft/mod.rs
+msgid "Crossing"
+msgstr "Przekroczenie"
 
 #: src/model/drawings/tool.rs
 msgid "Crossline"
@@ -13057,6 +13065,10 @@ msgstr "Powiadomienia są wyłączone"
 #: src/model/alert/draft/mod.rs
 msgid "Notify me when the price climbs by a percentage from now."
 msgstr "Powiadom mnie, gdy cena wzrośnie o określony procent od teraz."
+
+#: src/model/alert/draft/mod.rs
+msgid "Notify me when the price crosses a level in either direction."
+msgstr "Powiadom mnie, gdy cena przekroczy poziom w dowolnym kierunku."
 
 #: src/model/alert/draft/mod.rs
 msgid "Notify me when the price crosses above a level."
@@ -26115,6 +26127,10 @@ msgstr "{symbol} powiadomienie {price}"
 msgid "{symbol} alert: {condition} {target}, {status}"
 msgstr "{symbol} alert: {condition} {target}, {status}"
 
+#: src/host/mcp/confirmation.rs
+msgid "{symbol} crosses {price}"
+msgstr "{symbol} przekracza {price}"
+
 #: src/host/mcp/confirmation.rs src/mcp/alert/mod.rs
 msgid "{symbol} crosses above {price}"
 msgstr "{symbol} przekracza powyżej {price}"
@@ -26178,6 +26194,10 @@ msgstr "Motyw „{theme}“"
 #: src/ui/portfolio/asset_detail.rs
 msgid "{ticker} Transactions"
 msgstr "{ticker} Transakcje"
+
+#: src/model/alert/draft/mod.rs
+msgid "{ticker} crosses {price}"
+msgstr "{ticker} przekracza {price}"
 
 #: src/model/alert/draft/mod.rs
 msgid "{ticker} crosses above {price}"

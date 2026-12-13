@@ -91,7 +91,9 @@ pub use pill::{
 pub use promise::promises;
 pub use star::{paint_star, star_button};
 pub use steps::{Opens, Step, steps};
-pub use tab_bar::{TabItem, tab_bar, tab_bar_regular, tab_bar_regular_width, tab_bar_slim};
+pub use tab_bar::{
+    TabItem, tab_bar, tab_bar_regular, tab_bar_regular_width, tab_bar_slim, tab_bar_tight,
+};
 pub use text::{
     BOLD, MEDIUM, REGULAR, SEMIBOLD, centered_paragraph, digits, galley, galley_fitted, galley_on,
     galley_rows, galley_words, paragraph, size, text,

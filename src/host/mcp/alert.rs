@@ -245,6 +245,7 @@ pub fn alert_info(alert: &PriceAlert, last_triggered_ms: Option<i64>) -> AlertIn
     let (condition, percent, reference) = match &alert.condition {
         AlertCondition::CrossesAbove { .. } => (AlertConditionKind::CrossesAbove, None, None),
         AlertCondition::CrossesBelow { .. } => (AlertConditionKind::CrossesBelow, None, None),
+        AlertCondition::Crosses { .. } => (AlertConditionKind::Crosses, None, None),
         AlertCondition::RisesBy {
             percent, reference, ..
         } => (
@@ -443,6 +444,11 @@ pub fn plan_update_alert(
     if existing.condition.target().is_none() {
         return Err(McpError::Unsupported(
             "This alert uses a condition this version of DegenView does not support".into(),
+        ));
+    }
+    if existing.condition.crossing() && request.crosses_above.is_some() {
+        return Err(McpError::Unsupported(
+            "This alert fires on a crossing in either direction; change its level here or its direction in DegenView".into(),
         ));
     }
     if percentage
