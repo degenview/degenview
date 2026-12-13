@@ -24708,3 +24708,17 @@ msgstr "Nuevo diseño"
 #: src/ui/kit/timeframe_picker/sidebar.rs
 msgid "Type a number, then choose a unit"
 msgstr "Escribe un número y elige una unidad"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires today"
+msgstr "Vence hoy"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires tomorrow"
+msgstr "Vence mañana"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires in {count} day"
+msgid_plural "Expires in {count} days"
+msgstr[0] "Vence en {count} día"
+msgstr[1] "Vence en {count} días"

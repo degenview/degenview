@@ -26448,3 +26448,18 @@ msgstr "Новый макет"
 #: src/ui/kit/timeframe_picker/sidebar.rs
 msgid "Type a number, then choose a unit"
 msgstr "Введите число и выберите единицу"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires today"
+msgstr "Истекает сегодня"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires tomorrow"
+msgstr "Истекает завтра"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires in {count} day"
+msgid_plural "Expires in {count} days"
+msgstr[0] "Истекает через {count} день"
+msgstr[1] "Истекает через {count} дня"
+msgstr[2] "Истекает через {count} дней"

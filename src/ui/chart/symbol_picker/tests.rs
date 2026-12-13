@@ -721,6 +721,30 @@ fn the_chain_moves_its_cursor_between_calls_and_puts_narrows_by_strike_and_escap
     assert!(!rig.picker.is_open());
 }
 
+#[test]
+fn the_sheet_is_wide_only_on_a_chain_and_eases_between_the_two_widths() {
+    let mut rig = Rig::sized(1500.0, 760.0, "");
+    rig.picker.set_scope(Scope::Options);
+    rig.settle();
+    // The stocks to choose from fit the ordinary sheet.
+    assert_eq!(rig.picker.sheet_width, Some(SIZE.x));
+    rig.type_text("AAPL");
+    rig.settle();
+    rig.key(Key::Enter, Modifiers::NONE);
+    // One frame later it is on its way, no further than a step, and not yet there.
+    rig.frame(Vec::new());
+    let on_the_way = rig.picker.sheet_width.expect("a width");
+    assert!(
+        on_the_way > SIZE.x && on_the_way < OPTIONS_WIDTH,
+        "{on_the_way}"
+    );
+    rig.settle();
+    assert_eq!(rig.picker.sheet_width, Some(OPTIONS_WIDTH));
+    rig.key(Key::Escape, Modifiers::NONE);
+    rig.settle();
+    assert_eq!(rig.picker.sheet_width, Some(SIZE.x));
+}
+
 /// Where the put of `strike` is painted: well to the right of the strike's plate.
 fn put_of(rig: &mut Rig, strike: &str) -> egui::Pos2 {
     rig.at_text(strike) + egui::vec2(190.0, 0.0)

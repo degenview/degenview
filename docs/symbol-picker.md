@@ -154,9 +154,12 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     the date's largest, green for calls and red for puts); the put side mirrors the call side with
     Open int. next to the strike. Which of them fit is `Geometry`'s choice by need (Bid × Ask,
     Open int., Volume, Delta, Theo price, Breakeven, Distance, IV, Last; a narrow list drops from
-    the end, never the prices) and the rest of the room is shared out in proportion. The Options
-    tab's sheet is wider than the others (`OPTIONS_WIDTH`) for this, and the preview of a contract
-    is lower on chart and higher on figures. **Delta, Theo price and Breakeven are worked out
+    the end, never the prices) and the rest of the room is shared out in proportion. The sheet is
+    wider than on the other tabs (`OPTIONS_WIDTH`) only while a chain is open, and eases between the
+    two widths (`SymbolPicker::sheet_width`; it starts at the right one when the picker opens). The
+    preview of a contract is lower on chart and higher on figures. The bar says when the date on
+    screen ends ("Expires in 5 days", counted in New York days to the 16:00 close;
+    `option_price::days_to_expiry`). **Delta, Theo price and Breakeven are worked out
     here**, since neither source sends greeks (`degenview_market_core::market::option_price`): the
     Black–Scholes price and delta from the contract's quoted implied volatility, the share's price
     and the time to 16:00 New York on its expiry day, at one fixed rate (`RISK_FREE_RATE`, 4%, an

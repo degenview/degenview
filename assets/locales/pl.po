@@ -27382,3 +27382,18 @@ msgstr "pokaż i dodaj"
 #: src/ui/kit/timeframe_picker/sidebar.rs
 msgid "Type a number, then choose a unit"
 msgstr "Wpisz liczbę i wybierz jednostkę"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires today"
+msgstr "Wygasa dziś"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires tomorrow"
+msgstr "Wygasa jutro"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires in {count} day"
+msgid_plural "Expires in {count} days"
+msgstr[0] "Wygasa za {count} dzień"
+msgstr[1] "Wygasa za {count} dni"
+msgstr[2] "Wygasa za {count} dni"

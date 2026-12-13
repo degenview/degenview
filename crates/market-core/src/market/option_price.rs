@@ -82,6 +82,16 @@ pub fn expiry_close_ms(expiry_day: i64) -> i64 {
     local - session::eastern_offset_ms(local + 5 * HOUR_MS)
 }
 
+/// The New York calendar days from `now_ms` to `expiry_day`: 0 on the day itself. `None` once the
+/// close has passed, whatever the date.
+pub fn days_to_expiry(expiry_day: i64, now_ms: i64) -> Option<i64> {
+    if now_ms >= expiry_close_ms(expiry_day) {
+        return None;
+    }
+    let today = (now_ms + session::eastern_offset_ms(now_ms)).div_euclid(DAY_MS);
+    Some((expiry_day - today).max(0))
+}
+
 /// The years from `now_ms` to the close of `expiry_day`, on a 365-day year; 0 once it has passed.
 pub fn years_to_expiry(expiry_day: i64, now_ms: i64) -> f64 {
     (expiry_close_ms(expiry_day) - now_ms).max(0) as f64 / YEAR_MS
@@ -141,6 +151,17 @@ mod tests {
         assert!(call(100.0, 100.0, 0.0, 0.2).is_none());
         assert!(call(0.0, 100.0, 1.0, 0.2).is_none());
         assert!(call(100.0, 100.0, 1.0, f64::NAN).is_none());
+    }
+
+    #[test]
+    fn days_to_expiry_counts_new_york_days_and_ends_at_the_close() {
+        let day = days_from_civil(2026, 12, 18);
+        let close = expiry_close_ms(day);
+        assert_eq!(days_to_expiry(day, close - 1), Some(0));
+        assert_eq!(days_to_expiry(day, close), None);
+        assert_eq!(days_to_expiry(day, close - 5 * DAY_MS), Some(5));
+        // Late on the evening before, in New York, is already the day before the close.
+        assert_eq!(days_to_expiry(day, close - 17 * HOUR_MS), Some(1));
     }
 
     #[test]

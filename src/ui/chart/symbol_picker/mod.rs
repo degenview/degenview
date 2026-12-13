@@ -42,7 +42,9 @@ use degenview_market_core::market::option::Right;
 use degenview_market_core::{DataSource, InstrumentId};
 use detail::PreviewChart;
 use detail::action::Actions;
-use eframe::egui::{self, Color32, Id, Key, Modifiers, Rect, Stroke, Ui, Vec2, pos2, vec2};
+use eframe::egui::{
+    self, Color32, Context, Id, Key, Modifiers, Rect, Stroke, Ui, Vec2, pos2, vec2,
+};
 use footer::Footer;
 #[cfg(test)]
 use footer::market_label;
@@ -58,8 +60,11 @@ use tabs::{Filter, FilterMenu};
 use watchlists::WatchlistGroup;
 
 const SIZE: Vec2 = vec2(1000.0, 660.0);
-/// The sheet's width on the Options tab: a chain's two sides and their figures need the room.
+/// The sheet's width on a chain: its two sides and their figures need the room.
 const OPTIONS_WIDTH: f32 = 1320.0;
+/// How fast the sheet's width eases to its goal: the share of the way left, per second, is
+/// `e^-SHEET_EASE`.
+const SHEET_EASE: f32 = 16.0;
 /// The narrowest the picker gets: still wide enough for every tab plus the pull-down's icon.
 const MIN_WIDTH: f32 = 560.0;
 const PADDING: f32 = 20.0;
@@ -220,6 +225,8 @@ pub struct SymbolPicker {
     trending: predictions::Trending,
     /// The option chain the Options tab has open.
     options: Options,
+    /// The sheet's width on the last frame, which it eases from; unset until the first.
+    sheet_width: Option<f32>,
     portfolios: Vec<Portfolio>,
     /// The user's own series, `None` until the workspace has handed them over.
     own_series: Option<Vec<SearchResult>>,
@@ -298,6 +305,7 @@ impl SymbolPicker {
             ticked: None,
             trending: predictions::Trending::new(backend.trending),
             options: Options::new(backend.chain),
+            sheet_width: None,
             portfolios: Vec::new(),
             own_series: None,
             added: None,
@@ -459,8 +467,9 @@ impl SymbolPicker {
         }
 
         let screen = ctx.content_rect().size();
+        let wanted = self.width().min(screen.x - 48.0).max(MIN_WIDTH);
         let size = vec2(
-            self.width().min(screen.x - 48.0).max(MIN_WIDTH),
+            self.sheet_width(ctx, wanted),
             SIZE.y.min(screen.y - 48.0).max(400.0),
         );
         let related = self
@@ -777,9 +786,24 @@ impl SymbolPicker {
         rows
     }
 
+    /// The sheet's width this frame: it eases to `wanted` when a chain opens or closes, and starts
+    /// there when the picker opens.
+    fn sheet_width(&mut self, ctx: &Context, wanted: f32) -> f32 {
+        let now = self.sheet_width.unwrap_or(wanted);
+        let step = 1.0 - (-ctx.input(|input| input.stable_dt).min(0.1) * SHEET_EASE).exp();
+        let next = if (wanted - now).abs() < 0.5 {
+            wanted
+        } else {
+            ctx.request_repaint();
+            now + (wanted - now) * step
+        };
+        self.sheet_width = Some(next);
+        next
+    }
+
     /// How wide the sheet likes to be.
     fn width(&self) -> f32 {
-        if self.scope == Scope::Options {
+        if self.in_chain() {
             OPTIONS_WIDTH
         } else {
             SIZE.x

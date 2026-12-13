@@ -24801,3 +24801,17 @@ msgstr "नया लेआउट"
 #: src/ui/kit/timeframe_picker/sidebar.rs
 msgid "Type a number, then choose a unit"
 msgstr "संख्या लिखें, फिर इकाई चुनें"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires today"
+msgstr "आज समाप्त होता है"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires tomorrow"
+msgstr "कल समाप्त होता है"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires in {count} day"
+msgid_plural "Expires in {count} days"
+msgstr[0] "{count} दिन में समाप्त होता है"
+msgstr[1] "{count} दिनों में समाप्त होता है"

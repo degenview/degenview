@@ -220,13 +220,16 @@ impl SymbolPicker {
             return;
         };
         let width = ui.available_width() - ui.spacing().scroll.allocated_width();
-        if options::rows::bar(
-            ui,
-            width,
-            self.options.source().unwrap_or(options::DEFAULT_SOURCE),
-            &underlying,
-            self.options.underlying_price(),
-        ) {
+        let bar = options::rows::Bar {
+            source: self.options.source().unwrap_or(options::DEFAULT_SOURCE),
+            underlying: &underlying,
+            price: self.options.underlying_price(),
+            expires: self
+                .options
+                .expiry()
+                .map(|day| options::rows::expires(day, crate::clock::now_ms())),
+        };
+        if options::rows::bar(ui, width, &bar) {
             self.leave_chain();
         }
     }

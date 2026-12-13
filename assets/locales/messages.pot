@@ -7418,6 +7418,7 @@ msgstr ""
 #: src/model/mcp/activity.rs
 #: src/model/paper/format.rs
 #: src/ui/broker/panel.rs
+#: src/ui/chart/symbol_picker/options/rows.rs
 msgid "Expired"
 msgstr ""
 
@@ -7425,8 +7426,22 @@ msgstr ""
 msgid "Expires"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires in {count} day"
+msgid_plural "Expires in {count} days"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/ui/mcp/confirmation.rs
 msgid "Expires in {time}."
+msgstr ""
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires today"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgid "Expires tomorrow"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/tabs.rs

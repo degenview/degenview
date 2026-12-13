@@ -8,7 +8,7 @@ use super::super::list::{self, RowOutput, RowState};
 use super::super::offer::{Offer, Overlay};
 use super::{ContractRow, StrikeRow};
 use crate::format;
-use crate::i18n::{tr, tr_c};
+use crate::i18n::{tr, tr_c, tr_n};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, MEDIUM, REGULAR, SEMIBOLD};
 use crate::ui::theme;
@@ -16,7 +16,7 @@ use degenview_market::venue::options::OptionQuote;
 use degenview_market_core::DataSource;
 use degenview_market_core::market::option::{Right, strike_text};
 use degenview_market_core::market::option_price::{
-    Priced, RISK_FREE_RATE, black_scholes, years_to_expiry,
+    Priced, RISK_FREE_RATE, black_scholes, days_to_expiry, years_to_expiry,
 };
 use eframe::egui::{self, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
 
@@ -342,15 +342,40 @@ fn cell(column: Column, row: &ContractRow, right: Right, measure: Measure) -> Ce
     }
 }
 
-/// The bar above the strikes: back to the stocks, what the chain is on, its price and who lists
-/// it. True when back was pressed.
-pub fn bar(
-    ui: &mut Ui,
-    width: f32,
-    source: DataSource,
-    underlying: &str,
-    price: Option<f64>,
-) -> bool {
+/// When the date on screen ends, in words: "Expires in 5 days".
+pub fn expires(expiry_day: i64, now_ms: i64) -> String {
+    match days_to_expiry(expiry_day, now_ms) {
+        None => tr!("Expired").to_owned(),
+        Some(0) => tr!("Expires today").to_owned(),
+        Some(1) => tr!("Expires tomorrow").to_owned(),
+        Some(days) => tr_n!(
+            days.unsigned_abs(),
+            "Expires in {count} day",
+            "Expires in {count} days"
+        ),
+    }
+}
+
+/// What the bar above the strikes names: the chain's stock, its price, the date on screen and who
+/// lists it.
+pub struct Bar<'a> {
+    pub source: DataSource,
+    pub underlying: &'a str,
+    pub price: Option<f64>,
+    /// When the date shown ends.
+    pub expires: Option<String>,
+}
+
+/// The bar above the strikes: back to the stocks, what the chain is on, its price, when it expires
+/// and who lists it. True when back was pressed.
+pub fn bar(ui: &mut Ui, width: f32, chain: &Bar) -> bool {
+    let Bar {
+        source,
+        underlying,
+        price,
+        expires,
+    } = chain;
+    let (source, price) = (*source, *price);
     let (rect, _) = ui.allocate_exact_size(vec2(width, BAR_HEIGHT), Sense::hover());
     let back = Rect::from_center_size(pos2(rect.left() + 18.0, rect.center().y), Vec2::splat(28.0));
     let response = ui
@@ -387,6 +412,23 @@ pub fn bar(
         theme::text_secondary(),
     );
 
+    let mut right = by_left;
+    if let Some(text) = expires {
+        let galley = kit::galley(
+            ui,
+            text,
+            12.5,
+            REGULAR,
+            theme::text_secondary(),
+            (width * 0.4).max(40.0),
+        );
+        right = by_left - 20.0 - galley.size().x;
+        ui.painter().galley(
+            pos2(right, rect.center().y - galley.size().y / 2.0),
+            galley,
+            theme::text_secondary(),
+        );
+    }
     let mut x = back.right() + 8.0;
     let name = kit::galley(
         ui,
@@ -394,7 +436,7 @@ pub fn bar(
         16.0,
         SEMIBOLD,
         theme::text_primary(),
-        (by_left - x - 16.0).max(40.0),
+        (right - x - 16.0).max(40.0),
     );
     let name_width = name.size().x;
     ui.painter().galley(
@@ -410,7 +452,7 @@ pub fn bar(
             14.0,
             MEDIUM,
             theme::text_secondary(),
-            (by_left - x - 12.0).max(0.0),
+            (right - x - 12.0).max(0.0),
         );
         ui.painter().galley(
             pos2(x, rect.center().y - galley.size().y / 2.0),
@@ -889,6 +931,17 @@ mod tests {
             )
             .is_none()
         );
+    }
+
+    #[test]
+    fn the_bar_says_how_long_the_date_has_left() {
+        use degenview_market_core::market::option_price::expiry_close_ms;
+        let day = contract(Right::Call, None).expiry;
+        let close = expiry_close_ms(day);
+        assert_eq!(expires(day, close - 1), "Expires today");
+        assert_eq!(expires(day, close - 17 * 3_600_000), "Expires tomorrow");
+        assert_eq!(expires(day, close - 30 * 86_400_000), "Expires in 30 days");
+        assert_eq!(expires(day, close), "Expired");
     }
 
     #[test]
