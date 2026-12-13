@@ -26148,9 +26148,15 @@ msgctxt "market kind"
 msgid "Option"
 msgstr "Опцион"
 
+#: src/ui/chart/symbol_picker/options/rows.rs
 msgctxt "option chain column"
-msgid "Bid × Ask"
-msgstr "Bid × Аск"
+msgid "Ask"
+msgstr "Аск"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "Bid"
+msgstr "Bid"
 
 msgctxt "option chain column"
 msgid "Breakeven"
