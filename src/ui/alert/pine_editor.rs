@@ -603,7 +603,7 @@ pub fn show(
             ui.add_space(24.0);
             sheet::inset(ui, |ui| {
                 // No badge: the title leads, as in the webhook sheet.
-                sheet::header_with(ui, title, &state.draft.script_name, |_| {});
+                sheet::header_with(ui, title, "", |_| {});
             });
             ui.add_space(GAP);
             let can_save = state.can_save();
