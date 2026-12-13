@@ -258,54 +258,6 @@ fn a_hundred_alerts_share_the_chart_script_warmup_depth() {
 }
 
 #[test]
-fn a_chart_socket_stops_before_an_unpainted_charts_alert_connects() {
-    let key = MarketKey::new("BINANCE:SHAREDSOCKETUSDT", Timeframe::HOUR_1).unwrap();
-    let backend = Arc::new(Fake::default());
-    let mut market = AlertMarket::with_backend(backend.clone());
-    let now = Instant::now();
-    let chart = ChartPublisher::new(key.market.clone(), key.timeframe, now);
-    let (link, worker) = crate::service::live::LiveLink::test_worker();
-    chart.set_feed(Arc::downgrade(&link));
-    market.sync([key.clone()], now, None);
-    chart.publish(now, &[candle(0, 3.0)], 0, None, Default::default(), true);
-    market.sync([key.clone()], now, None);
-
-    let later = now + Duration::from_secs(3);
-    market.sync([key.clone()], later, None);
-    assert!(link.is_stopped());
-    assert_eq!(
-        lock(&backend.jobs).len(),
-        1,
-        "REST can repair while the socket ends"
-    );
-    assert!(lock(&backend.subscriptions).is_empty());
-    drop(worker);
-    market.sync([key], later, None);
-    assert_eq!(lock(&backend.subscriptions).len(), 1);
-}
-
-#[test]
-fn arming_after_a_chart_went_idle_stops_its_socket_before_starting_a_new_one() {
-    let key = MarketKey::new("BINANCE:IDLESOCKETUSDT", Timeframe::HOUR_1).unwrap();
-    let backend = Arc::new(Fake::default());
-    let mut market = AlertMarket::with_backend(backend.clone());
-    let now = Instant::now();
-    let chart = ChartPublisher::new(key.market.clone(), key.timeframe, now);
-    let (link, worker) = crate::service::live::LiveLink::test_worker();
-    chart.set_feed(Arc::downgrade(&link));
-
-    let later = now + Duration::from_secs(3);
-    market.sync([key.clone()], later, None);
-    backend.complete();
-    market.sync([key.clone()], later, None);
-    assert!(link.is_stopped());
-    assert!(lock(&backend.subscriptions).is_empty());
-    drop(worker);
-    market.sync([key], later, None);
-    assert_eq!(lock(&backend.subscriptions).len(), 1);
-}
-
-#[test]
 fn a_reconnected_socket_keeps_the_gap_until_rest_repairs_the_candles() {
     let key = bitcoin();
     let backend = Arc::new(Fake::default());

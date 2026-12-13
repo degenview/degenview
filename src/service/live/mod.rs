@@ -1,6 +1,9 @@
-//! The forming candle of a chart's markets, from the sockets of a venue that streams candles
-//! (`degenview_market::venue::streams`): an engine on the venues, which keeps one feed per workspace
-//! and source and leaves what it receives in an inbox for the workspace to apply.
+//! The forming candle of a market, from the sockets of a venue that streams candles
+//! (`degenview_market::venue::streams`): an engine on the venues. A reader (a chart's workspace,
+//! the Pine alerts) opens a [`LiveFeed`] and applies what it finds in its inbox; the sockets
+//! behind it are shared by every reader of the same markets (`hub`).
+
+pub(crate) mod hub;
 
 use crate::service::net::ws;
 use crate::service::notify::Notify;
@@ -8,8 +11,7 @@ use degenview_market::venue::streams::{CandleSockets, CandleStream};
 use degenview_market_core::lock::lock;
 use degenview_market_core::{Kline, Listing, Timeframe, VenueSymbol};
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex};
 
 /// The most bars the inbox keeps. A feed nobody reads for days (a background tab, a hidden
 /// window) still sees one new bar per symbol per interval, so this is only a backstop.
@@ -44,59 +46,22 @@ impl LiveInbox {
     }
 }
 
-/// A kline feed for one workspace's charts of one source: background threads (one per connection:
-/// an exchange that caps the topics of a connection gets several) that reconnect with backoff and
-/// put `(symbol, kline)` updates in the inbox.
+/// A reader's kline feed of some markets at a base interval: what the venue's sockets deliver for
+/// them lands in the inbox. The sockets are shared with every other reader of the same markets
+/// (see [`hub`]): one connection per market, whoever asks, and it ends with its last reader.
 pub struct LiveFeed {
     pub inbox: Arc<LiveInbox>,
     /// Whether its klines hold only what the socket saw of a bar ([`CandleStream::partial`]).
     pub partial: bool,
     signature: (Vec<VenueSymbol>, Timeframe),
-    link: Arc<LiveLink>,
-}
-
-/// Shared lifetime and gap state for the connections that comprise a candle feed.
-pub(crate) struct LiveLink {
-    stopped: AtomicBool,
-    workers: AtomicUsize,
-    disconnects: AtomicUsize,
-}
-
-impl LiveLink {
-    pub(crate) fn stop(&self) {
-        self.stopped.store(true, Ordering::Release);
-    }
-
-    pub(crate) fn is_stopped(&self) -> bool {
-        self.stopped.load(Ordering::Acquire)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn test_worker() -> (Arc<Self>, impl Drop) {
-        let link = Arc::new(Self {
-            stopped: AtomicBool::new(false),
-            workers: AtomicUsize::new(1),
-            disconnects: AtomicUsize::new(0),
-        });
-        (link.clone(), WorkerLink(link))
-    }
-
-    pub(crate) fn is_running(&self) -> bool {
-        self.workers.load(Ordering::Acquire) > 0
-    }
-}
-
-struct WorkerLink(Arc<LiveLink>);
-
-impl Drop for WorkerLink {
-    fn drop(&mut self) {
-        self.0.workers.fetch_sub(1, Ordering::AcqRel);
-    }
+    subscription: Arc<hub::Subscription>,
+    listing: Listing,
 }
 
 impl LiveFeed {
     /// Opens the stream of `base` candles for `symbols` of `listing`; `None` when the venue's
-    /// socket cannot carry that candle length.
+    /// socket cannot carry that candle length. A market another reader already streams is not
+    /// opened again.
     pub fn connect(
         stream: &dyn CandleStream,
         listing: Listing,
@@ -104,61 +69,22 @@ impl LiveFeed {
         base: Timeframe,
         notify: Notify,
     ) -> Option<Self> {
-        let CandleSockets { sessions, parse } = stream.open(listing, &symbols, base)?;
-        let inbox = Arc::new(LiveInbox::default());
-        let link = Arc::new(LiveLink {
-            stopped: AtomicBool::new(false),
-            workers: AtomicUsize::new(sessions.len()),
-            disconnects: AtomicUsize::new(0),
-        });
-        for session in sessions {
-            let worker = WorkerLink(link.clone());
-            let thread_inbox = Arc::clone(&inbox);
-            let parse = Arc::clone(&parse);
-            let notify = notify.clone();
-            std::thread::spawn(move || {
-                ws::run_linked(
-                    &session,
-                    &worker.0.stopped,
-                    |connected| {
-                        if !connected && !worker.0.stopped.load(Ordering::Acquire) {
-                            worker.0.disconnects.fetch_add(1, Ordering::AcqRel);
-                            notify.notify();
-                        }
-                    },
-                    |frame| {
-                        let updates = parse(frame);
-                        if !updates.is_empty() {
-                            for (symbol, kline) in updates {
-                                thread_inbox.push(symbol, kline);
-                            }
-                            notify.notify();
-                        }
-                        true
-                    },
-                );
-                drop(worker);
-            });
-        }
+        let subscription =
+            hub::hub().subscribe(listing, base, &symbols, notify, &|uncovered, sink| {
+                open_sockets(stream, listing, uncovered, base, sink)
+            })?;
         Some(Self {
-            inbox,
+            inbox: Arc::clone(&subscription.inbox),
             partial: stream.partial(),
             signature: (symbols, base),
-            link,
+            subscription,
+            listing,
         })
     }
 
     /// A disconnected market needs a REST refresh before missing candles can be attributed to it.
     pub(crate) fn took_gap(&self) -> bool {
-        self.link.disconnects.swap(0, Ordering::AcqRel) > 0
-    }
-
-    pub(crate) fn link(&self) -> Weak<LiveLink> {
-        Arc::downgrade(&self.link)
-    }
-
-    pub(crate) fn is_stopped(&self) -> bool {
-        self.link.is_stopped()
+        self.subscription.took_gap()
     }
 
     /// The symbols and candle length this feed was opened for, so the owner can tell when a
@@ -170,8 +96,46 @@ impl LiveFeed {
 
 impl Drop for LiveFeed {
     fn drop(&mut self) {
-        self.link.stop();
+        hub::hub().unsubscribe(self.listing, self.signature.1, &self.subscription);
     }
+}
+
+/// Starts the threads of one connection for `symbols`: one per session of the venue's sockets
+/// (an exchange that caps the topics of a connection gets several), which reconnect with backoff
+/// and report to `sink`. `false` when the venue cannot carry them.
+fn open_sockets(
+    stream: &dyn CandleStream,
+    listing: Listing,
+    symbols: &[VenueSymbol],
+    base: Timeframe,
+    sink: &Arc<hub::Sink>,
+) -> bool {
+    let Some(CandleSockets { sessions, parse }) = stream.open(listing, symbols, base) else {
+        return false;
+    };
+    for session in sessions {
+        let sink = Arc::clone(sink);
+        let parse = Arc::clone(&parse);
+        std::thread::spawn(move || {
+            ws::run_linked(
+                &session,
+                sink.link.stopped(),
+                |connected| {
+                    if !connected {
+                        sink.disconnected();
+                    }
+                },
+                |frame| {
+                    let updates = parse(frame);
+                    if !updates.is_empty() {
+                        sink.deliver(updates);
+                    }
+                    true
+                },
+            );
+        });
+    }
+    true
 }
 
 #[cfg(test)]
@@ -193,6 +157,56 @@ mod tests {
             .map(|symbol| VenueSymbol::new(listing.source, symbol))
             .collect();
         LiveFeed::connect(stream, listing, symbols, base, notify)
+    }
+
+    /// A stream that counts the connections it is asked to open and runs no thread.
+    #[derive(Default)]
+    struct Counting(std::sync::atomic::AtomicUsize);
+
+    impl CandleStream for Counting {
+        fn listings(&self) -> &'static [Listing] {
+            &[]
+        }
+
+        fn open(&self, _: Listing, _: &[VenueSymbol], _: Timeframe) -> Option<CandleSockets> {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Some(CandleSockets::text(Vec::new(), |_| None))
+        }
+    }
+
+    /// A 1-minute chart and a 22-minute alert on one market read the same 1-minute stream: the
+    /// second feed opens no socket, and the socket outlives the first feed.
+    #[test]
+    fn two_feeds_of_one_market_open_one_socket_between_them() {
+        let (stream, listing) = (Counting::default(), Listing::from(DataSource::Kraken));
+        let symbols = vec![VenueSymbol::new(listing.source, "XBTUSD")];
+        let open = |notify| {
+            LiveFeed::connect(
+                &stream,
+                listing,
+                symbols.clone(),
+                Timeframe::MINUTE_1,
+                notify,
+            )
+            .expect("a feed")
+        };
+        let chart = open(Notify::new(|| {}));
+        let alert = open(Notify::new(|| {}));
+        assert_eq!(stream.0.load(std::sync::atomic::Ordering::SeqCst), 1);
+        assert!(
+            !Arc::ptr_eq(&chart.inbox, &alert.inbox),
+            "each has its own inbox"
+        );
+        drop(chart);
+        let _third = open(Notify::new(|| {}));
+        assert_eq!(
+            stream.0.load(std::sync::atomic::Ordering::SeqCst),
+            1,
+            "the alert still held the socket"
+        );
+        drop((alert, _third));
+        let _again = open(Notify::new(|| {}));
+        assert_eq!(stream.0.load(std::sync::atomic::Ordering::SeqCst), 2);
     }
 
     fn kline(open_time: i64, close: f64) -> Kline {

@@ -110,7 +110,7 @@ impl AlertMarket {
         let mut wanted = HashMap::<_, Vec<_>>::new();
         let mut loading = HashSet::new();
         for (key, series) in &self.series {
-            if series.from_chart.is_some() || series.chart.socket_draining() {
+            if series.from_chart.is_some() {
                 continue;
             }
             let Some(stream) = key.stream() else {

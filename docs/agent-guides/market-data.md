@@ -959,8 +959,11 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   cache; a currency's flag is its code's first two letters, `eu` being filed as `european_union`
   (the set's `eu.svg` is a link). A new index goes in `emblem::INDICES`. A forex source's other
   markets (grains, bonds) are never looked up as coins.
-- Use one `service::live::LiveFeed` per workspace and streamed source. Protocols live with the
-  venues and return sessions to the shared transport.
+- Use one `service::live::LiveFeed` per reader (a workspace, the alert market) and streamed source.
+  The sockets are shared (`service/live/hub/mod.rs`): one connection per market and base interval,
+  whoever asks, so a reader that asks for more markets opens connections for those alone and leaves
+  the others' sockets, and their gap state, untouched; ask for the new feed before dropping the old.
+  Protocols live with the venues and return sessions to the shared transport.
   - MEXC spot uses binary protobuf (`mexc/protobuf.rs`, no dependency), with
     `spot@public.kline.v3.api.pb@<SYMBOL>@Min1`, 30 markets per connection, one topic per
     subscription and JSON `PING`. Gate.io `spot.candlesticks` and `spot.tickers` subscribe per
