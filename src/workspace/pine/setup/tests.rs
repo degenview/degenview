@@ -451,6 +451,28 @@ fn with_auto_apply_an_edit_reaches_the_script_once_and_the_popover_stays_open() 
 }
 
 #[test]
+fn a_docked_panel_outlasts_what_puts_a_popover_away() {
+    let (mut workspace, chart, _ctx) = workspace();
+    let source = "//@version=6\nindicator(\"Len\")\nlen = input.int(14, \"Length\")\nplot(close)";
+    workspace.add_script(chart, NewScript::new(None, "Len", source));
+    let id = scripts(&workspace)[0].id;
+    let anchor = egui::Rect::from_min_size(egui::Pos2::new(100.0, 60.0), egui::vec2(40.0, 20.0));
+    let other = crate::model::IndicatorKey::BuiltIn(crate::model::BuiltIn::Ema);
+
+    // On its chip, selecting something else (or the sheet closing) puts it away.
+    workspace.toggle_script_popover(chart, id, anchor);
+    workspace.select_indicator(chart, other);
+    assert!(workspace.script_popover.is_none());
+
+    // Docked, it stays until its own close button.
+    workspace.toggle_script_popover(chart, id, anchor);
+    workspace.script_popover.as_mut().unwrap().set_docked(true);
+    workspace.select_indicator(chart, other);
+    workspace.dismiss_script_popover();
+    assert!(workspace.script_popover.as_ref().unwrap().is_docked());
+}
+
+#[test]
 fn the_confirm_sheet_shuts_a_scripts_settings_popover() {
     let (mut workspace, chart, ctx) = workspace();
     let source = "//@version=6\nindicator(\"Len\")\nlen = input.int(14, \"Length\")\nplot(close)";

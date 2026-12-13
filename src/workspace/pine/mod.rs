@@ -513,6 +513,18 @@ impl ChartWorkspace {
             .collect()
     }
 
+    /// Puts the script settings away because something else took the chart's attention, except a
+    /// docked panel: that one stays until its own close button, since it points at nothing.
+    pub(in crate::workspace) fn dismiss_script_popover(&mut self) {
+        if !self
+            .script_popover
+            .as_ref()
+            .is_some_and(PineSettingsPopover::is_docked)
+        {
+            self.script_popover = None;
+        }
+    }
+
     /// Opens an applied script's Inputs and Style popover beside `anchor`, or puts it away when it
     /// is already up for that script.
     pub(super) fn toggle_script_popover(
