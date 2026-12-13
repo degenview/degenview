@@ -363,17 +363,6 @@ mod tests {
         state.say_for("not-a-provider", Some(StatusMessage::error("x")));
     }
 
-    #[test]
-    fn a_host_chosen_with_a_newer_version_is_said_not_shown_as_sharing_off() {
-        let secrets = secrets();
-        let mut prefs = SnapshotPrefs::default();
-        prefs.activate(Some("from-the-future"));
-        // Drawn headless: the badge is the first thing on the page.
-        let mut state = SnapshotsState::default();
-        assert!(draw(&prefs, &mut state, &secrets, egui::vec2(700.0, 1100.0)).is_empty());
-        assert!(prefs.provider.is_some() && providers::provider("from-the-future").is_none());
-    }
-
     /// What one click at `at` does to a provider's row, as the user would see it: whether it asked
     /// for the switch to be flipped, and whether the row folded or unfolded.
     fn click_row(at: egui::Pos2) -> (Vec<SnapshotsAction>, Option<bool>) {

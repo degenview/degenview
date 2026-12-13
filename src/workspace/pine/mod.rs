@@ -145,6 +145,29 @@ impl ChartWorkspace {
         )
     }
 
+    /// Whether anything a chart shows is the user's own data: its market, a market compared on
+    /// it, or a series one of its scripts asked for. False for a chart that does not exist.
+    pub fn shows_own_data(&self, chart_id: u64) -> bool {
+        self.charts
+            .iter()
+            .find(|chart| chart.id == chart_id)
+            .is_some_and(|chart| {
+                chart.source.reads_own_data(&chart.symbol)
+                    || chart.overlays.iter().any(|overlay| {
+                        let instrument = &overlay.instrument;
+                        instrument.source.reads_own_data(&instrument.symbol)
+                    })
+                    || chart.chart.pine_reads_own_data()
+            })
+    }
+
+    /// Whether any chart here [shows own data](Self::shows_own_data).
+    pub fn shows_any_own_data(&self) -> bool {
+        self.charts
+            .iter()
+            .any(|chart| self.shows_own_data(chart.id))
+    }
+
     /// Applies a built-in indicator to a chart, as the chart's indicator menu does: it is drawn
     /// (shown again if its eye was off), and an EMA takes `ema_period`. Each indicator exists
     /// once per chart, so applying one again only updates it. Returns the chart's resulting
@@ -381,6 +404,7 @@ impl ChartWorkspace {
                 self.apply_overlay_command(chart_id, *command);
                 true
             }
+            Action::OverlayToPane(id) => self.move_overlay_to_pane(chart_id, *id),
         }
     }
 
@@ -480,6 +504,7 @@ impl ChartWorkspace {
                         .to_owned(),
                     bars,
                     run,
+                    restated: chart.candles_restated(),
                     instances: chart.chart.pine_instances().to_vec(),
                 }
             })
@@ -1271,5 +1296,24 @@ mod tests {
         assert_eq!(order(&workspace), [first, second]);
         workspace.undo(&ctx);
         assert!(workspace.charts[0].chart.pine_instances()[0].visible);
+    }
+
+    #[test]
+    fn a_chart_shows_own_data_through_its_market_or_a_compared_one() {
+        let mut workspace = empty_workspace(1);
+        let ctx = eframe::egui::Context::default();
+        let bitcoin = InstrumentId::new(DataSource::Binance, "BTCUSDT");
+        let sales = InstrumentId::new(DataSource::Custom, "SALES");
+        let chart = workspace.add_chart_for(&bitcoin, &ctx).chart_id;
+        let own = workspace.add_chart_for(&sales, &ctx).chart_id;
+
+        assert!(!workspace.shows_own_data(chart));
+        assert!(workspace.shows_own_data(own));
+        assert!(!workspace.shows_own_data(99));
+        let formula = InstrumentId::new(DataSource::Formula, "CUSTOM:SALES/BINANCE:BTCUSDT");
+        let ratio = workspace.add_chart_for(&formula, &ctx).chart_id;
+        assert!(workspace.shows_own_data(ratio));
+        workspace.add_overlay(chart, sales, None).expect("compared");
+        assert!(workspace.shows_own_data(chart));
     }
 }

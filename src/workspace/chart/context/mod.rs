@@ -131,6 +131,7 @@ impl ChartWorkspace {
         let context = ChartContext {
             chart_id,
             symbol: chart.symbol.clone(),
+            title: chart.display_title(),
             source: chart.source,
             time_ms: request.time_ms,
             price: request.price,
@@ -232,7 +233,7 @@ impl ChartWorkspace {
     /// Whether the chart can trade on paper at all. Having no account yet does not count against
     /// it: choosing an order entry creates the default account, as opening the paper panel does.
     fn paper_access(chart: &Chart) -> PaperAccess {
-        if !chart.is_market() || !Self::supports_paper_trading(chart.source) {
+        if !chart.is_market() || !chart.source.has_tradable_price() {
             PaperAccess::Unsupported
         } else {
             PaperAccess::Available
@@ -1060,9 +1061,16 @@ impl ChartWorkspace {
                 let last = displayed_candles(&chart.candles, cut)
                     .last()
                     .map(|candle| candle.close);
-                chart
-                    .chart
-                    .set_alert_market(last, Self::paper_instrument(chart).tick_size);
+                // A series of the user's own has the step it says it has.
+                let tick = chart
+                    .source
+                    .min_tick(&chart.symbol)
+                    .unwrap_or_else(|| Self::paper_instrument(chart).tick_size);
+                chart.chart.set_alert_market(
+                    last,
+                    tick,
+                    chart.source.takes_alert_levels_below_zero(),
+                );
             }
             chart.chart.set_alert_lines(lines);
         }
@@ -1178,7 +1186,7 @@ impl ChartWorkspace {
         };
         let chart = &self.charts[index];
         let timeframe = chart.timeframe_in(self.shared_timeframe);
-        let title = format!("{} {}", chart.symbol, timeframe.label());
+        let title = format!("{} {}", chart.display_title(), timeframe.label());
         let price = chart.chart.price_format();
         let feed = chart.chart.table_feed();
         let action = table_view::show(ui, &mut self.context.table, &title, feed.as_deref(), price);
@@ -1197,7 +1205,11 @@ impl ChartWorkspace {
             return;
         };
         let timeframe = self.charts[index].timeframe_in(self.shared_timeframe);
-        let title = format!("{} {}", self.charts[index].symbol, timeframe.label());
+        let title = format!(
+            "{} {}",
+            self.charts[index].display_title(),
+            timeframe.label()
+        );
         let hours = session_stats::MarketHours::for_market(
             self.charts[index].source,
             &self.charts[index].symbol,
@@ -1232,9 +1244,10 @@ impl ChartWorkspace {
         };
         let chart = &self.charts[index];
         let venue = chart.source.name_beside(&chart.symbol);
-        let title = format!("{} · {venue}", chart.symbol);
+        let name = chart.display_title();
+        let title = format!("{name} · {venue}");
         let inputs = chart::object_tree::Inputs {
-            title: &chart.symbol,
+            title: &name,
             source: venue,
             indicators: &chart.indicators,
             scripts: chart.chart.pine_instances(),

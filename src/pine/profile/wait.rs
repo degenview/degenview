@@ -72,4 +72,8 @@ impl SecurityDataProvider for WaitMeter {
     fn data_delay_ms(&self, symbol: &str) -> i64 {
         self.inner.data_delay_ms(symbol)
     }
+
+    fn point_in_time(&self, symbol: &str) -> bool {
+        self.inner.point_in_time(symbol)
+    }
 }

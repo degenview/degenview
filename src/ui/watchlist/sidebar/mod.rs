@@ -12,7 +12,7 @@ use crate::model::watchlist::quote::WatchlistQuote;
 use crate::model::watchlist::text::ImportReport;
 use crate::model::watchlist::{
     EntryId, Watchlist, WatchlistColumn, WatchlistDisplaySettings, WatchlistError, WatchlistFlag,
-    WatchlistInstrument, WatchlistNotice, WatchlistSort,
+    WatchlistInstrument, WatchlistNotice, WatchlistSort, WatchlistSymbolDisplay,
 };
 use crate::service::work_queue::Pending;
 use crate::ui::fundamentals::financials::Place;
@@ -131,6 +131,10 @@ pub enum WatchlistAction {
     SetShowsChart {
         list: EntryId,
         shows: bool,
+    },
+    SetSymbolDisplay {
+        list: EntryId,
+        display: WatchlistSymbolDisplay,
     },
     SetFlag {
         instrument: InstrumentId,

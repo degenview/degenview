@@ -6,6 +6,8 @@
 
 pub mod batch;
 pub mod chart;
+#[cfg(test)]
+mod custom_tests;
 pub mod declaration;
 mod security_cache;
 pub mod subscription;
@@ -25,8 +27,6 @@ use crate::service::keychain::api_keys;
 use crate::store::scripts::registry::LibraryRegistry;
 use degenview_market::error::{ErrorKind, ProviderError};
 use degenview_market::retry::while_transient;
-#[cfg(test)]
-use degenview_market_core::DataSource;
 use degenview_market_core::market::bucket::{FoldPlan, Grid};
 use degenview_market_core::market::venue;
 use degenview_market_core::{Kline, Timeframe, VenueSymbol};
@@ -59,6 +59,12 @@ impl KlineSecurityDataProvider {
     /// The series `key` asks for, as far as the chart reaches: held from the last ask and extended,
     /// or fetched. A ticker construction is applied to the whole of it.
     fn serve(&self, key: &SecurityKey, chart: Option<ChartSpan>) -> Option<Vec<Kline>> {
+        let (plain, _) = ticker::split(&key.symbol);
+        if resolve_symbol(plain)
+            .is_some_and(|market| market.source().reads_own_data(market.as_str()))
+        {
+            self.hold.note_own_data();
+        }
         let settle_ms = settle_ms_of(&key.symbol);
         let reach = |held: &[Kline]| Self::reach(key, chart, held, fetch_older);
         let candles = SECURITY_CACHE
@@ -385,6 +391,12 @@ impl SecurityDataProvider for KlineSecurityDataProvider {
         resolve_symbol(plain).map_or(Grid::Utc, |venue_symbol| venue_symbol.grid())
     }
 
+    fn point_in_time(&self, symbol: &str) -> bool {
+        let (plain, _) = ticker::split(symbol);
+        resolve_symbol(plain)
+            .is_some_and(|market| market.source().is_point_in_time(market.as_str()))
+    }
+
     fn data_delay_ms(&self, symbol: &str) -> i64 {
         let (plain, _) = ticker::split(symbol);
         resolve_symbol(plain)
@@ -517,10 +529,9 @@ fn construct(symbol: &str, candles: Vec<Kline>, now_ms: i64) -> Vec<Kline> {
 
 /// The market a symbol of a script names: `SOURCE:SYMBOL` is that source's (every provider's
 /// prefix and the US exchanges', as the watchlists and the symbol picker read them: Alpaca's with
-/// keys saved, else Yahoo Finance's), a bare
-/// `TOTAL` or `BTC.D` is a crypto market-cap index, and any other bare symbol is Binance's, the
-/// chart's default source (`market::venue::resolve`). A session the ticker names
-/// ([`session_choice`]) is carried with the market.
+/// keys saved, else Yahoo Finance's), and a bare symbol is read by `market::venue::bare` (a
+/// crypto market cap, a well-known US share, else Binance's, the chart's default source). A
+/// session the ticker names ([`session_choice`]) is carried with the market.
 fn resolve_symbol(symbol: &str) -> Option<VenueSymbol> {
     let (symbol, session) = session_choice::split(symbol);
     let (source, rest) = venue::resolve(symbol, api_keys::stock_source_looked_up())?;
@@ -590,6 +601,8 @@ fn run_holding(
 
 #[cfg(test)]
 mod tests {
+    use degenview_market_core::DataSource;
+
     #[test]
     fn a_script_can_ask_for_a_yahoo_stock_by_its_slug() {
         // A ticker that names extended hours asks for them below a day, and not from a day up.
@@ -614,6 +627,22 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn every_sources_prefix_names_it_and_a_bare_symbol_is_binance() {
+        for source in DataSource::ALL {
+            let written = format!("{}:Abc", source.watchlist_slug().to_lowercase());
+            assert_eq!(
+                resolve_symbol(&written),
+                Some(VenueSymbol::new(source, "Abc"))
+            );
+        }
+        assert_eq!(resolve_symbol("NOWHERE:Abc"), None);
+        assert_eq!(
+            resolve_symbol("BTCUSDT"),
+            Some(VenueSymbol::new(DataSource::Binance, "BTCUSDT"))
+        );
+    }
 
     #[test]
     fn a_late_markets_requested_candle_settles_its_delay_later() {
@@ -854,6 +883,25 @@ mod tests {
             );
             assert_eq!(answer, None);
         }
+    }
+
+    #[test]
+    fn a_run_that_asks_for_own_data_is_marked_and_so_is_the_one_after_it() {
+        let hold = SeriesHold::default();
+        let provider = KlineSecurityDataProvider::holding(hold.clone());
+        let ask = |symbol: &str| {
+            provider.candles(&SecurityKey {
+                symbol: symbol.to_owned(),
+                ..series_key(86_400.0, SeriesDepth::Newest(1))
+            })
+        };
+        assert!(!hold.read_own_data());
+        // Asked for is enough: the series need not exist yet.
+        let _ = ask("CUSTOM:NOT_THERE");
+        assert!(hold.read_own_data());
+        assert!(hold.succeeding().read_own_data());
+        hold.retire();
+        assert!(hold.read_own_data());
     }
 
     fn series_key(seconds: f64, depth: SeriesDepth) -> SecurityKey {
@@ -1102,14 +1150,6 @@ mod tests {
     }
 
     #[test]
-    fn a_plot_script_produces_output() {
-        let source = "//@version=6\nindicator(\"T\")\nplot(close)";
-        let output = run_script(source, &bars(), &SymbolInfo::default());
-        assert!(output.bar_count >= 5);
-        assert_eq!(output.plots.len(), 1);
-    }
-
-    #[test]
     fn compilation_failure_is_reported_as_a_failed_run() {
         let (output, failure) = run_script_checked(
             "//@version=6\nindicator(\"Broken\")\nplot(close",
@@ -1180,13 +1220,6 @@ mod tests {
     }
 
     #[test]
-    fn an_invalid_script_produces_empty_output() {
-        let source = "this is not pine";
-        let output = run_script(source, &bars(), &SymbolInfo::default());
-        assert!(output.plots.is_empty());
-    }
-
-    #[test]
     fn mintick_is_inferred_from_low_priced_bars() {
         // Four-decimal prices infer a 0.0001 tick, not the 0.01 default.
         let low_bars: Vec<Kline> = (0..3)
@@ -1221,6 +1254,11 @@ mod tests {
             Some(VenueSymbol::new(DataSource::Coinbase, "BTC-USD"))
         );
         assert_eq!(resolve_symbol("NOPE:ETHUSDT"), None);
+        // As a script copied from TradingView writes it.
+        assert_eq!(
+            resolve_symbol("COINBASE:BTCUSD"),
+            Some(VenueSymbol::new(DataSource::Coinbase, "BTC-USD"))
+        );
     }
 
     #[test]

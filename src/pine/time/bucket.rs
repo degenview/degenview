@@ -121,7 +121,9 @@ pub fn close_time(grid: Grid, open_time: i64, seconds: f64) -> i64 {
     let whole_months = seconds >= month && (seconds / month).fract() == 0.0;
     let several_weeks = grid == Grid::Utc
         && timeframe_of(seconds).is_some_and(|tf| tf.unit() == TimeUnit::Week && tf.count() > 1);
-    if whole_months || several_weeks {
+    // A day in a zone that changes its clock is 23 or 25 hours long once or twice a year.
+    let zoned_days = matches!(grid, Grid::Zoned(_)) && seconds >= DAY as f64;
+    if whole_months || several_weeks || zoned_days {
         bar_end(grid, open_time, seconds)
     } else {
         open_time + (seconds * 1_000.0) as i64
@@ -153,6 +155,24 @@ pub fn nests(coarser: f64, finer: f64) -> bool {
 mod tests {
     use super::*;
     use crate::pine::time::calendar;
+
+    #[test]
+    fn a_day_in_a_zone_that_changes_its_clock_closes_where_it_ends() {
+        const HOUR: i64 = 3_600_000;
+        // Berlin, an hour ahead until 29 March 2026 01:00 UTC and two after.
+        static BERLIN: degenview_market_core::market::bucket::ZoneRules =
+            degenview_market_core::market::bucket::ZoneRules {
+                name: "Europe/Berlin",
+                first_offset_ms: HOUR,
+                changes: &[(1_774_746_000_000, 2 * HOUR)],
+            };
+        // Midnight in Berlin on the 29th, a day of 23 hours.
+        let open = 1_774_738_800_000;
+        let close = super::close_time(Grid::Zoned(&BERLIN), open, 86_400.0);
+        assert_eq!(close - open, 23 * HOUR);
+        let hourly = super::close_time(Grid::Zoned(&BERLIN), open, 3_600.0);
+        assert_eq!(hourly - open, HOUR);
+    }
 
     // The UTC grid, which most of these cases are about.
     fn start(open_time: i64, seconds: f64) -> i64 {

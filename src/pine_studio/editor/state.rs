@@ -272,14 +272,6 @@ impl EditorState {
         edit.store(ctx, self.id);
     }
 
-    /// Where the caret is, as a character index, if the text has been laid out.
-    #[cfg(test)]
-    pub fn caret_index(&self, ctx: &egui::Context) -> Option<usize> {
-        TextEditState::load(ctx, self.id)
-            .and_then(|edit| edit.cursor.char_range())
-            .map(|range| range.primary.index.0)
-    }
-
     /// Moves the caret to a diagnostic's start and flashes it, next frame.
     pub fn reveal(&mut self, diagnostic: &Diagnostic) {
         self.jump_to = Some(diagnostic.range.start.offset);

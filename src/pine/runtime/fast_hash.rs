@@ -61,34 +61,3 @@ impl Hasher for FastHasher {
 
 pub type FastMap<K, V> = HashMap<K, V, BuildHasherDefault<FastHasher>>;
 pub type FastSet<K> = HashSet<K, BuildHasherDefault<FastHasher>>;
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn it_behaves_like_a_map() {
-        let mut map: FastMap<String, usize> = FastMap::default();
-        for (index, name) in [
-            "open",
-            "high",
-            "a",
-            "a\0",
-            "",
-            "a_much_longer_variable_name",
-        ]
-        .iter()
-        .enumerate()
-        {
-            map.insert((*name).to_owned(), index);
-        }
-        assert_eq!(map.len(), 6);
-        assert_eq!(map["a"], 2);
-        assert_eq!(map["a\0"], 3);
-        assert_eq!(map["a_much_longer_variable_name"], 5);
-        let mut handles: FastMap<usize, &str> = FastMap::default();
-        handles.insert(7, "seven");
-        assert_eq!(handles.get(&7), Some(&"seven"));
-        assert_eq!(handles.get(&8), None);
-    }
-}

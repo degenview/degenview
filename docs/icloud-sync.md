@@ -221,6 +221,7 @@ stays safe. (Read from the code; it has not been tried between two real builds.)
 | A new kind of paper journal note (`order_retired`, `position_retired`: [currency checks](architecture/runtime.md)) | The paper account holding it does not decode there, so the record is kept in the inbox as `invalid` and the mirror stays as it was until the app is updated. A downgrade on the same Mac cannot read paper trading at all. |
 | A market on a venue the older build lacks, in a watchlist, price alert, portfolio or paper account | The record from iCloud is kept in the inbox as `invalid` and applied after an update. A **downgrade on the same Mac** cannot read that whole table (`documents_strict`): for watchlists, none of the lists, and nothing is overwritten. Every venue added has this effect. |
 | A currency the older build lacks (`cad`) on a portfolio or a transaction | The same as a venue it lacks: the record is kept in the inbox as `invalid`, and a downgrade on the same Mac cannot read portfolios. |
+| A market of the user's own data (`CUSTOM:CODE`, [custom data](custom-data.md)) | As for any venue it lacks, above. A current build on another Mac reads it and says "No series of this name is set up on this computer": data sources and their observations never sync, so one code can name different data on two Macs. |
 | A new record kind (as pictures were), or a higher `SCHEMA_VERSION` | Kept in the inbox, applied by the first launch that reads it (see above). |
 | A new tool, magnet or cursor value in `drawing.prefs` (and the values-tooltip switch) | That one option falls back to its default; the others are kept. (A save writes only the options changed, so what this build cannot read stays stored.) An older build that re-saves the setting leaves out the `cursor` it does not know, and that copy syncs back. |
 | A default style (`drawing.defaults`) or a template for a new tool | **Not read at all**: both are read whole, so one entry for a tool this build lacks leaves them unreadable. The build then refuses to change defaults or templates ("Default styles could not be read ...") and leaves them as written. Drawings are unaffected. Every new tool has this effect, once a default or a template is saved for it. |
@@ -252,6 +253,10 @@ A watchlist's extended hours column and its sort are not entries of `display.col
 `display.shows_extended_hours` and `display.extended_hours_ascending`, written only while in use; an
 older build skips them and turns the column off when it re-saves that list. A new watchlist column or
 sort key has to be stored the same way.
+
+A watchlist's symbol display choice (company name vs. ticker symbol) lives in its own synced setting
+(`watchlist.symbolDisplay`, under Watchlists with `ThreeWay` merge), not in the `watchlist` table's
+JSON, so an older build that re-saves watchlists on launch never strips it.
 
 A chart's own timeframe (`timeframe` in a chart row, `sync.timeframe` false) is also dropped by an
 older build. The newer build that wrote it restores it, in what the app reads, from its local

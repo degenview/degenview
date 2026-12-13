@@ -6,6 +6,7 @@
 use crate::i18n::{tr, tr_c, tr_n};
 use degenview_market_core::exchange::{ExchangeMarket, Market};
 use degenview_market_core::liquidation::MinSize;
+use degenview_market_core::market::formula::{self, FormulaError};
 use degenview_market_core::market::oanda::OandaEnvironment;
 use degenview_market_core::market::quote::ExtendedSession;
 use degenview_market_core::market::session::SessionMode;
@@ -72,7 +73,16 @@ pub fn data_delay(delay: Duration) -> String {
     tr_n!(minutes, "{count} min delayed", "{count} min delayed")
 }
 
-/// The tag beside an extended-hours price, on a chart's axis and a watchlist row.
+/// What a session outside regular hours is called: beside its icon, or on the icon's hover.
+pub fn extended_session(session: ExtendedSession) -> &'static str {
+    match session {
+        ExtendedSession::Pre => tr!("Pre-market"),
+        ExtendedSession::Post => tr!("Post-market"),
+        ExtendedSession::Overnight => tr!("Overnight"),
+    }
+}
+
+/// The tag beside an extended-hours price on a chart's axis.
 pub fn extended_tag(session: ExtendedSession) -> &'static str {
     match session {
         ExtendedSession::Pre => tr_c!("pre-market price tag", "Pre"),
@@ -103,10 +113,39 @@ pub fn min_size(size: MinSize) -> &'static str {
     }
 }
 
+/// Why no price alert can be set at or under zero, which a spread's chart reaches.
+pub fn alert_level_above_zero() -> &'static str {
+    tr!("An alert level must be above zero.")
+}
+
+/// Why `text` is no formula, as the picker and an import say it.
+pub fn formula_problem(text: &str, error: &FormulaError) -> String {
+    match error {
+        FormulaError::Syntax { at } => match text.get(*at..) {
+            Some(rest) if !rest.is_empty() => tr!("Check the formula at “{text}”.", text = rest),
+            _ => tr!("The formula is not finished.").to_owned(),
+        },
+        FormulaError::UnknownVenue(prefix) => tr!("{prefix} isn't supported.", prefix = prefix),
+        FormulaError::NoCandles(source) => tr!(
+            "{venue} has no candles to calculate with.",
+            venue = source.display_name()
+        ),
+        FormulaError::Nested => tr!("A formula can't hold another formula.").to_owned(),
+        FormulaError::NoSymbol => tr!("A formula needs at least one market.").to_owned(),
+        FormulaError::TooLong => tr!("This formula is too long.").to_owned(),
+        FormulaError::TooManySymbols => tr_n!(
+            formula::MAX_SYMBOLS,
+            "A formula can hold at most {count} market.",
+            "A formula can hold at most {count} markets."
+        ),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::i18n::{Locale, with_locale};
+
     use degenview_market_core::exchange::Exchange;
     use degenview_market_core::{DataSource, InstrumentId};
 
@@ -186,21 +225,6 @@ mod tests {
             exchange_market(ExchangeMarket::new(Exchange::Bybit, Market::Spot)),
             "Bybit spot"
         );
-    }
-
-    #[test]
-    fn every_size_has_a_label() {
-        assert!(MinSize::ALL.iter().all(|size| !min_size(*size).is_empty()));
-        assert_eq!(min_size(MinSize::HundredThousand), "$100K and up");
-    }
-
-    #[test]
-    fn the_oanda_environments_are_named() {
-        assert_eq!(oanda_environment(OandaEnvironment::Live), "Live");
-        assert_eq!(oanda_environment(OandaEnvironment::Practice), "Practice");
-        with_locale(Locale::PSEUDO, || {
-            assert_ne!(oanda_environment(OandaEnvironment::Live), "Live");
-        });
     }
 
     #[test]

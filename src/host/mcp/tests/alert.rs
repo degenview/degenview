@@ -706,3 +706,26 @@ fn an_alert_is_in_the_markets_quote_unless_a_currency_is_named() {
         Err(McpError::InvalidArgument(_))
     ));
 }
+
+#[test]
+fn only_a_symbol_of_the_users_own_data_takes_a_level_of_zero_or_less() {
+    let (store, mut host) = alert_host();
+    let book = WatchlistQuoteBook::default();
+    for target in ["0", "-5"] {
+        assert!(matches!(
+            create(&store, &mut host, &book, &request(true, target)),
+            Err(McpError::InvalidArgument(_))
+        ));
+        let own = NewAlert {
+            instrument: InstrumentId::new(DataSource::Custom, "SPREAD"),
+            ..request(true, target)
+        };
+        assert!(
+            matches!(
+                create(&store, &mut host, &book, &own),
+                Ok(CreatePlan::New { .. })
+            ),
+            "{target}"
+        );
+    }
+}

@@ -64,6 +64,7 @@ impl ApplyScope {
             // The price axis' decimals follow the market (a satoshi price needs eight), not the
             // look, so they always stay the chart's own, and so does how a tiny price reads.
             Self::AppearanceAndCanvas => ChartAppearance {
+                style: target.style.typed_by(&template.style),
                 axis_decimals: target.axis_decimals,
                 axis_small_prices: target.axis_small_prices,
                 ..*template
@@ -72,6 +73,8 @@ impl ApplyScope {
                 let (own, theirs) = (&target.style, &template.style);
                 let mut style = *theirs;
                 style.chart_type = own.chart_type;
+                style.for_values = own.for_values;
+                style.other_type = own.other_type;
                 // What the price-based bars are built from stays the target's.
                 style.renko.size = own.renko.size;
                 style.renko.source = own.renko.source;

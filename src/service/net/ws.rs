@@ -35,14 +35,21 @@ pub fn connect(
     host: &str,
     port: u16,
 ) -> Result<(WebSocket<MaybeTlsStream<TcpStream>>, Route), String> {
-    // Refreshed and read first: a change while dialling then counts as a change after.
-    current::refresh_if_stale();
-    let route = Route(current::generation());
-    let stream = proxy::dial(host, port, CONNECT_TIMEOUT).map_err(|error| error.to_string())?;
+    let (stream, route) = dial(host, port)?;
     let (mut socket, _) =
         tungstenite::client_tls(url, stream).map_err(|error| error.to_string())?;
     configure(&mut socket).map_err(|error| error.to_string())?;
     Ok((socket, route))
+}
+
+/// A connection to `host`, and the route it was made by, for a caller that does the handshake
+/// itself.
+pub fn dial(host: &str, port: u16) -> Result<(TcpStream, Route), String> {
+    // Refreshed and read first: a change while dialling then counts as a change after.
+    current::refresh_if_stale();
+    let route = Route(current::generation());
+    let stream = proxy::dial(host, port, CONNECT_TIMEOUT).map_err(|error| error.to_string())?;
+    Ok((stream, route))
 }
 
 pub fn configure(socket: &mut WebSocket<MaybeTlsStream<TcpStream>>) -> io::Result<()> {
@@ -50,7 +57,7 @@ pub fn configure(socket: &mut WebSocket<MaybeTlsStream<TcpStream>>) -> io::Resul
     tcp(socket)?.set_write_timeout(Some(READ_TIMEOUT))
 }
 
-fn set_read_timeout(
+pub fn set_read_timeout(
     socket: &mut WebSocket<MaybeTlsStream<TcpStream>>,
     timeout: Duration,
 ) -> io::Result<()> {

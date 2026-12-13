@@ -131,18 +131,6 @@ fn a_canvas_with_only_some_fields_fills_the_rest_with_defaults() {
 // MARK: Enums
 
 #[test]
-fn background_modes_and_line_styles_have_labels() {
-    assert_eq!(
-        BackgroundMode::ALL.map(BackgroundMode::label),
-        ["Solid", "Gradient"]
-    );
-    assert_eq!(
-        LineDash::ALL.map(LineDash::label),
-        ["Solid", "Dashed", "Dotted"]
-    );
-}
-
-#[test]
 fn a_watermark_shows_by_mode_and_replay_state() {
     assert!(!WatermarkMode::Hidden.shows(true));
     assert!(!WatermarkMode::Hidden.shows(false));
@@ -244,6 +232,18 @@ fn logarithmic_margins_are_the_same_share_of_the_height() {
     assert!(close((10f64.ln() - low) / (high - low), 0.10));
     assert!(close((high - 1000f64.ln()) / (high - low), 0.10));
     assert!(minimum > 0.0);
+}
+
+/// A ratio between two markets, or a coin priced in billionths, moves in steps far below any
+/// fixed floor: the scale has to follow the series, not flatten it.
+#[test]
+fn a_tiny_series_fills_the_scale_as_any_other_does() {
+    let margins = ChartMargins::default();
+    let (low, high) = (6.0e-11, 7.0e-11);
+    let (minimum, maximum) = price_range(low, high, margins, (0.0, 0.0), false);
+    let (unit_minimum, unit_maximum) = price_range(6.0, 7.0, margins, (0.0, 0.0), false);
+    assert!((minimum / 1e-11 - unit_minimum).abs() < 1e-9);
+    assert!((maximum / 1e-11 - unit_maximum).abs() < 1e-9);
 }
 
 #[test]

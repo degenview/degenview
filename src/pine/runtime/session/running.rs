@@ -9,7 +9,7 @@ use crate::pine::runtime::state::AlertEvent;
 #[cfg(test)]
 use crate::pine::runtime::support::RuntimeResult;
 use crate::pine::runtime::types::{BarFlags, RuntimeContext};
-use crate::pine::{Diagnostic, DiagnosticCategory};
+use crate::pine::{Diagnostic, DiagnosticCategory, SourceRange};
 use degenview_market_core::Kline;
 
 impl Session {
@@ -35,6 +35,9 @@ impl Session {
         live: Option<&Kline>,
         seed: Option<f64>,
     ) -> Result<Vec<BarFlags>, RunError> {
+        if let Some(refusal) = self.refusal() {
+            return Err(RunError::Script(refusal));
+        }
         let live_open = live.map(|bar| bar.open_time);
         let precedes_live_bar = live_open.is_some();
         self.reset(None);
@@ -196,6 +199,24 @@ impl Session {
         }
     }
 
+    /// Why the script may not run on this market at all: a strategy, whose orders are filled at
+    /// the series' values, on a series whose values are no price.
+    fn refusal(&self) -> Option<Diagnostic> {
+        (self.program.declaration.strategy.is_some() && !self.symbol.simulates_orders).then(|| {
+            Diagnostic::error(
+                "PINE4045",
+                DiagnosticCategory::Runtime,
+                format!(
+                    "A strategy cannot run on {}: its values are not prices. Run it on a price \
+                     series and read this one with request.security(), or set what the series \
+                     measures to Price in Settings ▸ Data Sources.",
+                    self.symbol.ticker_id
+                ),
+                SourceRange::default(),
+            )
+        })
+    }
+
     /// Whether the script failed and stays stopped until the session is reset.
     pub fn is_halted(&self) -> bool {
         self.halted.is_some()
@@ -211,6 +232,9 @@ impl Session {
         // A script that failed stays stopped: later bars do not run it (TradingView halts it too).
         if let Some(error) = &self.halted {
             return Err(RunError::Script(error.clone()));
+        }
+        if let Some(refusal) = self.refusal() {
+            return Err(RunError::Script(refusal));
         }
         let owns_deadline = self.deadline_at.is_none();
         if owns_deadline {

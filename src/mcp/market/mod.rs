@@ -104,6 +104,8 @@ pub fn source_id(source: DataSource) -> &'static str {
         DataSource::Polymarket => "polymarket",
         DataSource::Kalshi => "kalshi",
         DataSource::CoinMarketCap => "coinmarketcap",
+        DataSource::Formula => "formula",
+        DataSource::Custom => "custom",
     }
 }
 
@@ -506,6 +508,7 @@ mod tests {
             freshness: Freshness::MarketClosed,
             note: None,
             extended: None,
+            own: Vec::new(),
         };
         let info = quote_info(&id, Some(&quote));
         assert_eq!(info.status, "market_closed");

@@ -95,6 +95,49 @@ pub enum PineCommand {
     },
 }
 
+impl PineCommand {
+    /// See `McpCommand::shown_chart`.
+    pub fn shown_chart(&self) -> Option<(u64, u64)> {
+        match self {
+            Self::ListInstances {
+                workspace_id,
+                chart_id,
+            }
+            | Self::GetInstance {
+                workspace_id,
+                chart_id,
+                ..
+            }
+            | Self::GetStyles {
+                workspace_id,
+                chart_id,
+                ..
+            }
+            | Self::GetReport {
+                workspace_id,
+                chart_id,
+                ..
+            }
+            | Self::AddInstance {
+                workspace_id,
+                chart_id,
+                ..
+            }
+            | Self::UpdateInstance {
+                workspace_id,
+                chart_id,
+                ..
+            }
+            | Self::RemoveInstance {
+                workspace_id,
+                chart_id,
+                ..
+            } => Some((*workspace_id, *chart_id)),
+            Self::ListAlerts | Self::EditScript { .. } => None,
+        }
+    }
+}
+
 impl Confirm for PineCommand {
     fn gate(&self) -> Gate {
         match self {

@@ -54,10 +54,15 @@ pub enum Permission {
     PaperOrdersCancel,
     PaperPositionsClose,
     PortfolioRead,
+    /// The user's own data (`CUSTOM:` symbols): its sources, symbols and values.
+    DataSourcesRead,
+    DataSourcesSymbolsWrite,
+    DataSourcesIngest,
+    DataSourcesSync,
 }
 
 impl Permission {
-    pub const GROUPS: [&'static str; 8] = [
+    pub const GROUPS: [&'static str; 9] = [
         "Charts",
         "Drawings",
         "Price Alerts",
@@ -66,9 +71,10 @@ impl Permission {
         "Watchlists",
         "Paper Trading",
         "Portfolio",
+        "Data Sources",
     ];
 
-    pub const ALL: [Permission; 35] = [
+    pub const ALL: [Permission; 39] = [
         Permission::ChartsRead,
         Permission::ChartsCreate,
         Permission::ChartsIndicatorsWrite,
@@ -104,6 +110,10 @@ impl Permission {
         Permission::PaperOrdersCancel,
         Permission::PaperPositionsClose,
         Permission::PortfolioRead,
+        Permission::DataSourcesRead,
+        Permission::DataSourcesSymbolsWrite,
+        Permission::DataSourcesIngest,
+        Permission::DataSourcesSync,
     ];
 
     /// The stable wire/storage identifier, e.g. `charts.read`.
@@ -144,6 +154,10 @@ impl Permission {
             Self::PaperOrdersCancel => "paper.orders.cancel",
             Self::PaperPositionsClose => "paper.positions.close",
             Self::PortfolioRead => "portfolio.read",
+            Self::DataSourcesRead => "data_sources.read",
+            Self::DataSourcesSymbolsWrite => "data_sources.symbols.write",
+            Self::DataSourcesIngest => "data_sources.ingest",
+            Self::DataSourcesSync => "data_sources.sync",
         }
     }
 
@@ -190,6 +204,10 @@ impl Permission {
             Self::PaperOrdersCancel => "Cancel paper orders",
             Self::PaperPositionsClose => "Close paper positions",
             Self::PortfolioRead => "Read portfolios",
+            Self::DataSourcesRead => "Read your own data",
+            Self::DataSourcesSymbolsWrite => "Add and remove your own symbols",
+            Self::DataSourcesIngest => "Add values to your own symbols",
+            Self::DataSourcesSync => "Make a data source read again",
         }
     }
 
@@ -279,6 +297,18 @@ impl Permission {
             Self::PortfolioRead => {
                 "Read portfolios, what they hold and what it is worth, and their transactions. Nothing can be changed."
             }
+            Self::DataSourcesRead => {
+                "List your data sources and read their symbols, values and problems. Without it no tool returns a value of your own data, on a chart or anywhere else. Passwords and tokens are never returned."
+            }
+            Self::DataSourcesSymbolsWrite => {
+                "Register, change and remove symbols of data sources that receive values from programs. It cannot create or change a connection."
+            }
+            Self::DataSourcesIngest => {
+                "Add, correct and delete values of data sources that receive values from programs."
+            }
+            Self::DataSourcesSync => {
+                "Ask a data source to read its file, web address or database again."
+            }
         }
     }
 
@@ -316,6 +346,10 @@ impl Permission {
             | Self::PaperOrdersCancel
             | Self::PaperPositionsClose => "Paper Trading",
             Self::PortfolioRead => "Portfolio",
+            Self::DataSourcesRead
+            | Self::DataSourcesSymbolsWrite
+            | Self::DataSourcesIngest
+            | Self::DataSourcesSync => "Data Sources",
         }
     }
 
@@ -337,6 +371,7 @@ impl Permission {
             | Self::MarketsRead
             | Self::PaperRead
             | Self::PortfolioRead
+            | Self::DataSourcesRead
             | Self::WatchlistsRead => false,
             Self::ChartsCreate
             | Self::ChartsIndicatorsWrite
@@ -356,6 +391,9 @@ impl Permission {
             | Self::PineScriptsSave
             | Self::WatchlistsWrite
             | Self::WatchlistsDelete
+            | Self::DataSourcesSymbolsWrite
+            | Self::DataSourcesIngest
+            | Self::DataSourcesSync
             | Self::AlertsDelete => true,
         }
     }

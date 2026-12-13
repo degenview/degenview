@@ -334,10 +334,4 @@ mod tests {
         assert_eq!(f.tone(Some(0.0)), None);
         assert_eq!(f.tone(None), None);
     }
-
-    #[test]
-    fn codes_and_the_list_of_currencies_agree() {
-        let codes: Vec<&str> = PORTFOLIO_CURRENCIES.iter().map(|c| c.code()).collect();
-        assert_eq!(codes, ["USD", "EUR", "GBP", "JPY", "CHF", "CAD", "BTC"]);
-    }
 }

@@ -218,6 +218,12 @@ pub fn table_policy(table: &str) -> TablePolicy {
         "mcp_audit" => TablePolicy::Local(
             "what agents did on this Mac; another device must not inherit or rewrite that",
         ),
+        "data_series" => {
+            TablePolicy::Local("describes data held only on this computer, which does not travel")
+        }
+        "data_source" => TablePolicy::Local(
+            "names files and servers this computer reaches, which others may not",
+        ),
         _ => TablePolicy::Local("unclassified"),
     }
 }
@@ -241,7 +247,7 @@ pub fn merge_of(kind: EntityKind, sync_id: &str) -> Merge {
 
 fn setting_category(key: &str) -> Option<Category> {
     match key {
-        "watchlist.flags" => Some(Category::Watchlists),
+        "watchlist.flags" | "watchlist.symbolDisplay" => Some(Category::Watchlists),
         _ => None,
     }
 }
@@ -273,7 +279,7 @@ pub fn setting_policy(key: &str) -> SettingPolicy {
         | "timeframePicker.pinned"
         | "timeframePicker.favorites"
         | "chart.defaultTemplate" => SettingPolicy::Portable(Merge::LastWriterWins),
-        "watchlist.flags" => SettingPolicy::Portable(Merge::ThreeWay),
+        "watchlist.flags" | "watchlist.symbolDisplay" => SettingPolicy::Portable(Merge::ThreeWay),
         _ => SettingPolicy::Local,
     }
 }
@@ -343,6 +349,8 @@ mod tests {
             "mcp.settings",
             "mcp.permissions",
             "mcp.seal",
+            // The port programs on this computer send data to.
+            "data.pushPort",
             "alert.health",
             "alert.revision",
             "alert.processedCommandIDs",

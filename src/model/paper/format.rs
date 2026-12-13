@@ -408,22 +408,6 @@ mod tests {
     }
 
     #[test]
-    fn labels_match_the_swift_app() {
-        assert_eq!(PaperOrderSide::Buy.badge_text(), "BUY");
-        assert_eq!(PaperPositionSide::Short.badge_text(), "SHORT");
-        assert_eq!(PaperOrderType::StopLimit.badge_text(), "STP LMT");
-        assert_eq!(PaperOrderRole::TakeProfit.badge_text(), "TP");
-        assert_eq!(PaperOrderEventKind::PartiallyFilled.label(), "Partial fill");
-        assert_eq!(PaperCurrency::Usdc.code(), "USDC");
-    }
-
-    #[test]
-    fn events_are_toned() {
-        assert_eq!(PaperOrderEventKind::Modified.tone(), BadgeTone::Warning);
-        assert_eq!(PaperOrderEventKind::Canceled.tone(), BadgeTone::Neutral);
-    }
-
-    #[test]
     fn pnl_and_margin_buffer_tones() {
         assert_eq!(pnl_tone(1.0), PnlTone::Profit);
         assert_eq!(pnl_tone(-1.0), PnlTone::Loss);

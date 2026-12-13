@@ -11,7 +11,9 @@ use super::cmc::CoinMarketCap;
 use super::coinbase::Coinbase;
 use super::coingecko::CoinGecko;
 use super::crypto_cap::CryptoCap;
+use super::custom::Custom;
 use super::dexscreener::DexScreener;
+use super::formula::Formula;
 use super::gateio::Gate;
 use super::hyperliquid::Hyperliquid;
 use super::kalshi::Kalshi;
@@ -41,7 +43,9 @@ pub struct Venues {
     pub coinbase: Coinbase,
     pub coingecko: CoinGecko,
     pub crypto_cap: CryptoCap,
+    pub custom: Custom,
     pub dexscreener: DexScreener,
+    pub formula: Formula,
     pub gate: Gate,
     pub hyperliquid: Hyperliquid,
     pub kalshi: Kalshi,
@@ -71,7 +75,9 @@ impl Venues {
             coinbase: Coinbase::new(context),
             coingecko: CoinGecko::new(context),
             crypto_cap: CryptoCap::new(context),
+            custom: Custom::new(context),
             dexscreener: DexScreener::new(context),
+            formula: Formula::new(context),
             gate: Gate::new(context),
             hyperliquid: Hyperliquid::new(context),
             kalshi: Kalshi::new(context),
@@ -114,7 +120,9 @@ impl Venues {
             DataSource::CoinMarketCap => &self.cmc,
             DataSource::CryptoCap => &self.crypto_cap,
             DataSource::Coinbase => &self.coinbase,
+            DataSource::Custom => &self.custom,
             DataSource::DexScreener => &self.dexscreener,
+            DataSource::Formula => &self.formula,
             DataSource::Gate => &self.gate,
             DataSource::Hyperliquid => &self.hyperliquid,
             DataSource::Kalshi => &self.kalshi,

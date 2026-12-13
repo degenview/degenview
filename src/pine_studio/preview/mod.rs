@@ -44,7 +44,7 @@ const REFRESH_INTERVAL: Duration = Duration::from_secs(5);
 /// range wants before them is paged in.
 const CANDLE_LIMIT: u32 = 500;
 
-/// A market the preview can chart: crypto and stock sources only.
+/// A market the preview can chart: a crypto or stock one, or a series of the user's own.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct PreviewMarket {
     /// The symbol as the chart takes it (a search result's `full_symbol`).
@@ -60,7 +60,7 @@ impl PreviewMarket {
         }
     }
 
-    /// Exchanges, aggregators, DEX pairs, stocks and the crypto market caps; not prediction
+    /// Exchanges, aggregators, DEX pairs, stocks, the crypto market caps and the user's own series; not prediction
     /// markets (no candles a script runs on) or the CoinMarketCap indices.
     pub fn is_supported(source: DataSource) -> bool {
         matches!(
@@ -82,6 +82,7 @@ impl PreviewMarket {
                 | DataSource::Alpaca
                 | DataSource::Yahoo
                 | DataSource::CryptoCap
+                | DataSource::Custom
         )
     }
 
@@ -154,6 +155,10 @@ pub struct PreviewState {
     error: Option<ProviderError>,
     inbox: Option<Pending<Result<Vec<Kline>, ProviderError>>>,
     last_fetch: Option<Instant>,
+    /// How often the user's series had been rewritten when the last fetch was asked, and when the
+    /// candles held were taken.
+    asked_restated: u64,
+    candles_restated: u64,
     /// What the candles on screen were fetched for.
     fetched_for: Option<(PreviewMarket, Timeframe)>,
     range: BacktestRange,

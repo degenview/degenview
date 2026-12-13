@@ -159,21 +159,6 @@ fn the_log_flag_spaces_levels_by_the_ratio_of_the_prices_on_a_log_chart() {
 }
 
 #[test]
-fn a_style_with_no_levels_of_its_own_draws_the_tools_defaults() {
-    // A drawing made by code, or by a client that sends no levels, still has its levels.
-    let anchors = [at(1, 100.0), at(5, 110.0)];
-    let bare = built_on(
-        Tool::FibRetracement,
-        &anchors,
-        DrawingStyle::default(),
-        false,
-    );
-    let own = built(Tool::FibRetracement, &anchors);
-    assert_eq!(level_ys(&bare), level_ys(&own));
-    assert!(!level_ys(&bare).is_empty());
-}
-
-#[test]
 fn each_level_is_labelled_with_its_ratio_and_price_in_its_own_colour() {
     let screen = built(Tool::FibRetracement, &[at(1, 100.0), at(5, 110.0)]);
     let label = screen

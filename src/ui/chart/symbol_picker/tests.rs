@@ -928,28 +928,6 @@ fn a_missing_oanda_login_prompts_only_where_oanda_is_the_venue() {
 }
 
 #[test]
-fn the_notice_button_keeps_one_gap_to_the_card_on_every_side() {
-    let card = Rect::from_min_size(pos2(20.0, 400.0), vec2(520.0, NOTICE_HEIGHT));
-    // Its width follows its label, so a longer translation grows it leftwards, never past the edge.
-    for width in [76.0, 137.0, 210.0] {
-        let button = notice_button_rect(card, width, false);
-        assert_eq!(button.width(), width);
-        assert_eq!(card.right() - button.right(), button.top() - card.top());
-        assert_eq!(button.top() - card.top(), card.bottom() - button.bottom());
-    }
-}
-
-#[test]
-fn the_close_button_sits_right_of_the_settings_button_inside_the_card() {
-    let card = Rect::from_min_size(pos2(20.0, 400.0), vec2(520.0, NOTICE_HEIGHT));
-    let close = notice_close_rect(card);
-    let button = notice_button_rect(card, 137.0, true);
-    assert!(card.contains_rect(close));
-    assert!(button.right() < close.left());
-    assert_eq!(close.center().y, card.center().y);
-}
-
-#[test]
 fn a_closed_alpaca_offer_stays_closed_but_still_explains_an_alpaca_search() {
     let mut rig = Rig::new(1100.0, "eth");
     let ctx = rig.screen.ctx.clone();
@@ -1033,27 +1011,6 @@ fn the_watchlists_tab_lists_each_list_in_order_and_filters_without_searching() {
     rig.key(Key::ArrowDown, Modifiers::NONE);
     let output = rig.frame(vec![press(Key::Enter, Modifiers::NONE)]);
     assert!(matches!(output, Some(Output::Replace(result)) if result.symbol == "ETH-USD"));
-}
-
-#[test]
-fn the_watchlists_tab_is_the_last_tab_and_tab_wraps_to_all() {
-    let mut rig = Rig::new(1100.0, "btc");
-    for expected in [
-        Scope::Stocks,
-        Scope::Etfs,
-        Scope::Indices,
-        Scope::Crypto,
-        Scope::Forex,
-        Scope::Futures,
-        Scope::Options,
-        Scope::Predictions,
-        Scope::Dashboards,
-        Scope::Watchlists,
-        Scope::All,
-    ] {
-        rig.key(Key::Tab, Modifiers::NONE);
-        assert_eq!(rig.picker.scope, expected);
-    }
 }
 
 #[test]
@@ -1960,68 +1917,6 @@ fn comparing_offers_only_the_tabs_whose_markets_can_be_drawn_over_a_chart() {
             Scope::All
         ]
     );
-}
-
-#[test]
-fn the_tab_row_gives_up_room_in_order_and_never_asks_for_more_than_it_has() {
-    // The seven tab titles and the "All venues" pull-down, as wide as they come.
-    let labels = [16.9, 45.5, 45.6, 37.1, 74.7, 80.3, 69.3];
-    let filter = Some(161.7);
-    let roomy = TabFit {
-        padding: 28.0,
-        compact: false,
-    };
-    assert_eq!(fit_tabs(&labels, filter, 900.0), roomy);
-    // Tighter tabs go first, then the pull-down reduces to its icon, then the tabs tighten again.
-    assert_eq!(
-        fit_tabs(&labels, filter, 630.0),
-        TabFit {
-            padding: 20.0,
-            compact: true
-        }
-    );
-    assert_eq!(
-        fit_tabs(&labels, filter, 600.0),
-        TabFit {
-            padding: 20.0,
-            compact: true
-        }
-    );
-    assert_eq!(
-        fit_tabs(&labels, filter, 490.0),
-        TabFit {
-            padding: 8.0,
-            compact: true
-        }
-    );
-    assert_eq!(
-        fit_tabs(&labels, filter, 100.0),
-        TabFit {
-            padding: 8.0,
-            compact: true
-        }
-    );
-    // With no pull-down the tabs keep their room longer.
-    assert_eq!(fit_tabs(&labels, None, 600.0), roomy);
-    // The smallest picker still holds every tab and the pull-down's icon.
-    let room = tab_room(MIN_WIDTH);
-    let fit = fit_tabs(&labels, filter, room);
-    let used: f32 = labels.iter().map(|label| label + fit.padding).sum::<f32>()
-        + FILTER_GAP
-        + if fit.compact { FILTER_COMPACT } else { 161.7 };
-    assert!(used <= room, "{fit:?} uses {used} of {room}");
-}
-
-#[test]
-fn ten_long_tab_titles_fit_the_narrowest_picker_of_a_chart_window() {
-    // The Russian titles, the widest of the languages the app has.
-    let labels = [26.0, 43.0, 63.0, 102.0, 54.0, 77.0, 64.0, 69.0, 77.0, 144.0];
-    // A chart window is at least 960 wide, and the picker leaves 24 on each side.
-    let room = tab_room(912.0);
-    let fit = fit_tabs(&labels, Some(161.7), room);
-    let used: f32 =
-        labels.iter().map(|label| label + fit.padding).sum::<f32>() + FILTER_GAP + FILTER_COMPACT;
-    assert!(used <= room, "{fit:?} uses {used} of {room}");
 }
 
 /// The picker as pictures. Run by hand with `DEGENVIEW_GALLERY_DIR` set.

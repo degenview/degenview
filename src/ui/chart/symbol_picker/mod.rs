@@ -44,6 +44,8 @@ use detail::PreviewChart;
 use detail::action::Actions;
 use eframe::egui::{self, Color32, Id, Key, Modifiers, Rect, Stroke, Ui, Vec2, pos2, vec2};
 use footer::Footer;
+#[cfg(test)]
+use footer::market_label;
 use lookup::Lookup;
 use names::Names;
 use notice::{Notice, SettingsPage};
@@ -54,12 +56,6 @@ use results::Rows;
 use search::{Backend, Listing, Scope, SymbolSearch};
 use tabs::{Filter, FilterMenu};
 use watchlists::WatchlistGroup;
-#[cfg(test)]
-use {
-    footer::market_label,
-    notice::{NOTICE_HEIGHT, notice_button_rect, notice_close_rect},
-    tabs::{FILTER_COMPACT, FILTER_GAP, TabFit, fit_tabs, tab_room},
-};
 
 const SIZE: Vec2 = vec2(1000.0, 660.0);
 /// The narrowest the picker gets: still wide enough for every tab plus the pull-down's icon.
@@ -223,6 +219,8 @@ pub struct SymbolPicker {
     /// The option chain the Options tab has open.
     options: Options,
     portfolios: Vec<Portfolio>,
+    /// The user's own series, `None` until the workspace has handed them over.
+    own_series: Option<Vec<SearchResult>>,
     /// What the last pick added to a watchlist, for the footer to acknowledge.
     added: Option<String>,
     recents: Vec<RecentMarket>,
@@ -299,6 +297,7 @@ impl SymbolPicker {
             trending: predictions::Trending::new(backend.trending),
             options: Options::new(backend.chain),
             portfolios: Vec::new(),
+            own_series: None,
             added: None,
             recents: Vec::new(),
             highlight: 0,
@@ -366,6 +365,7 @@ impl SymbolPicker {
         self.focus_frames = FOCUS_FRAMES;
         self.mode = mode;
         self.open = true;
+        self.own_series = None;
     }
 
     /// The workspace should hand over the user's watchlists (see [`Self::set_watchlists`]).
@@ -388,6 +388,23 @@ impl SymbolPicker {
         if self.portfolios != portfolios {
             self.portfolios = portfolios;
         }
+    }
+
+    /// The workspace should hand over the user's own series (see [`Self::set_own_series`]).
+    pub fn wants_own_series(&self) -> bool {
+        self.open && self.own_series.is_none()
+    }
+
+    /// Every series of the user's own, asked for once each time the picker opens.
+    pub fn set_own_series(&mut self, series: Vec<SearchResult>) {
+        self.search.set_has_own(!series.is_empty());
+        self.own_series = Some(series);
+    }
+
+    /// Whether the user's own series are among what the tab on screen lists.
+    fn offers_own_series(&self) -> bool {
+        self.scope.includes(DataSource::Custom)
+            && self.own_series.as_ref().is_some_and(|own| !own.is_empty())
     }
 
     /// What the search box holds.
@@ -670,6 +687,11 @@ impl SymbolPicker {
                 )
             });
             return Rows::of(listing.results.clone(), head.as_deref());
+        }
+        // Narrowed to the user's own series, all of them are listed: they are known here.
+        if lookup.venue == Some(DataSource::Custom) {
+            let own = self.own_series.iter().flatten().cloned();
+            return Rows::of(own.filter(in_scope).collect(), Some(tr!("Your data")));
         }
         // The indices are few and all known: their tab lists them, not only the recent ones.
         if self.scope == Scope::Indices {
@@ -1230,7 +1252,9 @@ impl SymbolPicker {
         } else {
             // A venue typed as a prefix wins over the pull-down, so the pull-down says what is
             // searched.
-            FilterMenu::venues(&self.scope.venues(), self.lookup().venue)
+            let mut venues = self.scope.venues();
+            venues.extend(self.offers_own_series().then_some(DataSource::Custom));
+            FilterMenu::venues(&venues, self.lookup().venue)
         }
     }
 }

@@ -1088,6 +1088,17 @@ fn the_tags_of_a_replayed_chart_are_not_draggable() {
 }
 
 #[test]
+fn a_menu_names_a_market_as_its_chart_does() {
+    let mut rig = Rig::new();
+    let formula = InstrumentId::new(DataSource::Formula, "BINANCE:ETHUSDT/BINANCE:BTCUSDT");
+    let chart = rig.workspace.add_chart_for(&formula, &rig.ctx).chart_id;
+    rig.chart_mut(chart).candles = (0..10).map(|index| kline(index, 0.03)).collect();
+    let context = rig.open(chart, 0.03);
+    assert_eq!(context.symbol, formula.symbol);
+    assert_eq!(context.title, "ETHUSDT/BTCUSDT");
+}
+
+#[test]
 fn the_menu_built_for_a_snapshot_matches_its_chart() {
     let mut rig = Rig::new().with_account();
     let chart = rig.chart("BTCUSDT", 100.0);

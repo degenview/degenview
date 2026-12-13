@@ -140,7 +140,7 @@ pub fn overlay_of(mode: PickMode, item: &Item, env: &Env) -> Overlay {
         Some(market)
             if env.can_overlay
                 && mode != PickMode::Watchlist
-                && search::PROVIDERS.contains(&market.source) =>
+                && search::opens_as_market(market.source) =>
         {
             if overlaid(env, market) {
                 Overlay::Drawn

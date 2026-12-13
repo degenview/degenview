@@ -347,7 +347,9 @@ impl SymbolPicker {
             | Scope::Options
             | Scope::Predictions => {}
         }
-        if let Some(venue) = lookup.outside(self.scope) {
+        if let Some(reason) = lookup.formula_error() {
+            widgets::no_results(ui, tr!("Not a formula yet"), &reason);
+        } else if let Some(venue) = lookup.outside(self.scope) {
             widgets::no_results(
                 ui,
                 tr!("No results"),
@@ -356,6 +358,12 @@ impl SymbolPicker {
                     venue = lookup::short_name(venue),
                     tab = self.scope.title()
                 ),
+            );
+        } else if empty_query && lookup.venue == Some(DataSource::Custom) {
+            widgets::no_results(
+                ui,
+                tr!("No data series yet"),
+                tr!("Your own data appears here as CUSTOM:NAME once you add a data source."),
             );
         } else if empty_query && self.scope == Scope::Indices {
             // Reached with a venue that has no list of its own to show before it is asked.
@@ -393,9 +401,12 @@ impl SymbolPicker {
                 &provider_message::message(error),
             );
         } else {
+            let own =
+                (lookup.venue.is_none() && self.offers_own_series()).then_some(DataSource::Custom);
             let searched = lookup
                 .searched(self.scope)
                 .into_iter()
+                .chain(own)
                 .map(lookup::short_name)
                 .collect::<Vec<_>>();
             let searched = crate::i18n::join_list(&searched);

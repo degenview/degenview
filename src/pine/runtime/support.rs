@@ -97,6 +97,15 @@ pub trait SecurityDataProvider: Send {
         0
     }
 
+    /// Whether a value of `symbol` can have been published after the time it describes, as
+    /// [`SymbolInfo::point_in_time`] says of the chart's own. Not unless said.
+    ///
+    /// [`SymbolInfo::point_in_time`]: crate::pine::compiler::program::SymbolInfo::point_in_time
+    fn point_in_time(&self, symbol: &str) -> bool {
+        let _ = symbol;
+        false
+    }
+
     /// Where `symbol`'s market cuts its buckets, so a higher timeframe of it closes where its
     /// candles do (a stock's day at the close, not at midnight). The UTC grid unless said.
     fn grid(&self, symbol: &str) -> Grid {

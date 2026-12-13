@@ -1,6 +1,306 @@
 {
   "versions": [
     {
+      "version": "0.6.0-rc.51",
+      "date": "2026-12-11",
+      "changes": [
+        {
+          "kind": "new",
+          "rank": 8,
+          "text": {
+            "en": "Chart your own data: add a CSV, JSON or Parquet file, a web API, a live stream, a SQLite or PostgreSQL query, or data your own programs send in Settings ▸ Data Sources and use it like any symbol.",
+            "de": "Eigene Daten im Chart: Füge unter Einstellungen ▸ Datenquellen eine CSV-, JSON- oder Parquet-Datei, eine Web-API, einen Live-Stream, eine SQLite- oder PostgreSQL-Abfrage oder Daten deiner eigenen Programme hinzu und nutze sie wie jedes Symbol.",
+            "es": "Grafica tus propios datos: añade un archivo CSV, JSON o Parquet, una API web, un flujo en vivo, una consulta SQLite o PostgreSQL o datos que envíen tus programas en Ajustes ▸ Fuentes de datos y úsalos como cualquier símbolo.",
+            "ru": "Графики по своим данным: добавьте в Настройки ▸ Источники данных файл CSV, JSON или Parquet, веб-API, живой поток, запрос SQLite или PostgreSQL или данные из своих программ и используйте их как любой символ.",
+            "zh": "用图表查看自己的数据：在设置 ▸ 数据源中添加 CSV、JSON 或 Parquet 文件、网络 API、实时数据流、SQLite 或 PostgreSQL 查询，或自己程序发送的数据，像任何代码一样使用。",
+            "hi": "अपना डेटा चार्ट करें: सेटिंग्स ▸ डेटा स्रोत में CSV, JSON या Parquet फ़ाइल, वेब API, लाइव स्ट्रीम, SQLite या PostgreSQL क्वेरी, या अपने प्रोग्रामों का भेजा डेटा जोड़ें और उसे किसी भी सिंबल की तरह इस्तेमाल करें।"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "Drawings are picked and moved as on TradingView: closer to their lines, on the press, with a filled shape's inside grabbing only once a rectangle, circle or ellipse is selected. Ctrl/⌘-click selects several, and Ctrl/⌘-drag moves a copy. A long or short position has its target, stop and entry handles on the left and its width handle on the right.",
+            "de": "Zeichnungen werden wie bei TradingView gegriffen und verschoben: näher an ihren Linien, schon beim Drücken, und das Innere greift erst, wenn ein Rechteck, Kreis oder eine Ellipse ausgewählt ist. Strg/⌘-Klick wählt mehrere aus, Strg/⌘-Ziehen verschiebt eine Kopie. Eine Long- oder Short-Position hat die Griffe für Ziel, Stop und Einstieg links und den Griff für die Breite rechts.",
+            "es": "Los dibujos se seleccionan y mueven como en TradingView: más cerca de sus líneas, al pulsar, y el interior solo agarra cuando un rectángulo, círculo o elipse está seleccionado. Ctrl/⌘-clic selecciona varios y Ctrl/⌘-arrastrar mueve una copia. Una posición larga o corta tiene a la izquierda los tiradores de objetivo, stop y entrada, y a la derecha el de la anchura.",
+            "hi": "ड्रॉइंग अब TradingView की तरह चुनी और खिसकाई जाती हैं: उनकी रेखाओं के और पास, बटन दबाते ही, और अंदर से तभी पकड़ में आती हैं जब आयत, वृत्त या दीर्घवृत्त चुना हो। Ctrl/⌘-क्लिक कई चुनता है और Ctrl/⌘-ड्रैग एक प्रति खिसकाता है। लॉन्ग या शॉर्ट पोज़िशन में टारगेट, स्टॉप और एंट्री के हैंडल बाईं ओर हैं और चौड़ाई का हैंडल दाईं ओर।",
+            "ru": "Фигуры выбираются и перемещаются как в TradingView: ближе к линиям, при нажатии, а за внутреннюю часть можно тянуть только выбранный прямоугольник, круг или эллипс. Ctrl/⌘-щелчок выбирает несколько, Ctrl/⌘-перетаскивание двигает копию. У длинной и короткой позиции маркеры цели, стопа и входа находятся слева, а маркер ширины — справа.",
+            "zh": "绘图的选取和移动方式与 TradingView 一致：更贴近线条，按下即选中，只有选中后的矩形、圆形或椭圆才能从内部拖动。Ctrl/⌘ 单击可多选，Ctrl/⌘ 拖动可移动副本。多头或空头仓位的目标、止损和入场控制点在左侧，宽度控制点在右侧。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "Opening an asset in a new tab now loads it into your most recently used layout, and the Layout menu adds New layout for starting fresh.",
+            "de": "Beim Öffnen eines Assets in einem neuen Tab wird es jetzt in deinem zuletzt verwendeten Layout geladen, und das Layout-Menü bietet „Neues Layout“ für einen leeren Start.",
+            "es": "Al abrir un activo en una pestaña nueva, ahora se carga en tu último diseño usado, y el menú de diseños añade «Nuevo diseño» para empezar desde cero.",
+            "hi": "नए टैब में कोई एसेट खोलने पर वह अब आपके सबसे हाल ही में उपयोग किए गए लेआउट में लोड होता है, और नई शुरुआत के लिए लेआउट मेनू में «नया लेआउट» जोड़ा गया है।",
+            "ru": "При открытии актива в новой вкладке он теперь загружается в последний использованный макет, а в меню макетов появился пункт «Новый макет» для чистого старта.",
+            "zh": "在新标签页中打开资产时，现会自动载入最近使用的布局，同时布局菜单新增“新建布局”以便从空白开始。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "Show another symbol in its own pane below the chart: add the \"Symbol in a Pane\" indicator, or move a compared symbol there from its menu.",
+            "de": "Zeige ein weiteres Symbol in einem eigenen Bereich unter dem Chart: Füge den Indikator „Symbol im eigenen Bereich“ hinzu oder verschiebe ein Vergleichssymbol über sein Menü dorthin.",
+            "es": "Muestra otro símbolo en su propio panel bajo el gráfico: añade el indicador «Símbolo en un panel» o mueve allí un símbolo comparado desde su menú.",
+            "ru": "Другой символ на отдельной панели под графиком: добавьте индикатор «Символ на панели» или перенесите туда сравниваемый символ из его меню.",
+            "zh": "在图表下方的独立窗格中显示另一个代码：添加“窗格中的代码”指标，或从比较代码的菜单将其移过去。",
+            "hi": "चार्ट के नीचे अलग पैन में दूसरा सिंबल दिखाएँ: \"पैन में सिंबल\" इंडिकेटर जोड़ें, या तुलना वाले सिंबल को उसके मेनू से वहाँ ले जाएँ।"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "Windows: importing and exporting files now opens the system's file dialogs.",
+            "de": "Windows: Beim Importieren und Exportieren von Dateien öffnen sich jetzt die Dateidialoge des Systems.",
+            "es": "Windows: al importar y exportar archivos ahora se abren los cuadros de diálogo del sistema.",
+            "ru": "Windows: при импорте и экспорте файлов теперь открываются системные диалоги выбора файла.",
+            "zh": "Windows：导入和导出文件时现在会打开系统的文件对话框。",
+            "hi": "Windows: फ़ाइलें इम्पोर्ट और एक्सपोर्ट करते समय अब सिस्टम के फ़ाइल डायलॉग खुलते हैं।"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 4,
+          "text": {
+            "en": "The right-click menu of a compared market stays open, so you can use it.",
+            "de": "Das Rechtsklickmenü eines Vergleichsmarkts bleibt geöffnet und lässt sich benutzen.",
+            "es": "El menú contextual de un mercado comparado permanece abierto y se puede usar.",
+            "ru": "Контекстное меню сравниваемого рынка больше не закрывается, им можно пользоваться.",
+            "zh": "对比市场的右键菜单不再立即关闭，可以正常使用。",
+            "hi": "तुलना वाले बाज़ार का राइट-क्लिक मेनू खुला रहता है, इसलिए उसे इस्तेमाल किया जा सकता है।"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 4,
+          "text": {
+            "en": "Watchlists can show only ticker symbols instead of company names. Switch between Company Name and Ticker Symbol under Symbol Display in the watchlist menu.",
+            "de": "Watchlists können nur Tickersymbole statt Firmennamen anzeigen. Wechsle unter Symbolanzeige im Watchlist-Menü zwischen Firmenname und Tickersymbol.",
+            "es": "Las listas de seguimiento pueden mostrar solo los símbolos ticker en lugar de los nombres de empresa. Cambia entre Nombre de empresa y Símbolo ticker en Visualización de símbolos en el menú de la lista.",
+            "hi": "वॉचलिस्ट में कंपनी के नामों की जगह केवल टिकर सिंबल दिखाए जा सकते हैं। वॉचलिस्ट मेनू में सिंबल प्रदर्शन के अंतर्गत कंपनी का नाम और टिकर सिंबल के बीच बदलें।",
+            "ru": "В списках наблюдения можно отображать только тикеры вместо названий компаний. Переключайте «Название компании» и «Тикер» в пункте «Отображение символов» меню списка.",
+            "zh": "自选列表可以只显示股票代码而不显示公司名称。在自选列表菜单的“标的显示”中切换“公司名称”和“代码”。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Just after the close, an Alpaca stock's price no longer shows an after-hours trade as if it were the closing price.",
+            "de": "Kurz nach Börsenschluss zeigt der Kurs einer Alpaca-Aktie keinen nachbörslichen Abschluss mehr als Schlusskurs an.",
+            "es": "Justo después del cierre, el precio de una acción de Alpaca ya no muestra una operación posterior al cierre como si fuera el precio de cierre.",
+            "ru": "Сразу после закрытия цена акции от Alpaca больше не показывает сделку после закрытия как цену закрытия.",
+            "zh": "收盘后不久，Alpaca 股票的价格不再把盘后成交当作收盘价显示。",
+            "hi": "बाज़ार बंद होने के ठीक बाद, Alpaca के शेयर का भाव अब बंद के बाद हुए सौदे को बंद भाव की तरह नहीं दिखाता।"
+          }
+        }
+      ]
+    },
+    {
+      "version": "0.6.0-rc.50",
+      "date": "2026-12-11",
+      "changes": [
+        {
+          "kind": "new",
+          "rank": 8,
+          "text": {
+            "en": "Chart a formula of markets, such as BTCUSDT/ETHUSDT or (BTC/ETH)-TOTAL2: type it into the symbol search, then chart it, compare it or add it to a watchlist.",
+            "de": "Eine Formel aus Märkten als Chart, etwa BTCUSDT/ETHUSDT oder (BTC/ETH)-TOTAL2: in die Symbolsuche tippen und dann als Chart öffnen, vergleichen oder zu einer Watchlist hinzufügen.",
+            "es": "Grafica una fórmula de mercados, como BTCUSDT/ETHUSDT o (BTC/ETH)-TOTAL2: escríbela en la búsqueda de símbolos y ábrela en un gráfico, compárala o añádela a una lista de seguimiento.",
+            "hi": "मार्केट के फ़ॉर्मूले का चार्ट बनाएँ, जैसे BTCUSDT/ETHUSDT या (BTC/ETH)-TOTAL2: इसे सिंबल खोज में टाइप करें, फिर चार्ट खोलें, तुलना करें या वॉचलिस्ट में जोड़ें।",
+            "ru": "Графики формул из нескольких рынков, например BTCUSDT/ETHUSDT или (BTC/ETH)-TOTAL2: введите формулу в поиске символов, затем откройте график, сравните или добавьте в список наблюдения.",
+            "zh": "可以绘制由多个市场组成的公式图表，例如 BTCUSDT/ETHUSDT 或 (BTC/ETH)-TOTAL2：在代码搜索中输入公式，即可打开图表、进行比较或添加到自选列表。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 7,
+          "text": {
+            "en": "Canadian stocks and ETFs on the TSX and TSX Venture (such as RY.TO) can be searched, charted and watched through Yahoo Finance, with no key.",
+            "de": "Kanadische Aktien und ETFs an der TSX und TSX Venture (etwa RY.TO) lassen sich über Yahoo Finance suchen, als Chart anzeigen und beobachten, ohne API-Schlüssel.",
+            "es": "Las acciones y los ETF canadienses de la TSX y la TSX Venture (como RY.TO) se pueden buscar, ver en gráficos y seguir con Yahoo Finance, sin clave.",
+            "hi": "TSX और TSX Venture के कनाडाई स्टॉक और ETF (जैसे RY.TO) अब Yahoo Finance से खोजे, चार्ट पर देखे और वॉच किए जा सकते हैं, बिना किसी कुंजी के।",
+            "ru": "Канадские акции и ETF бирж TSX и TSX Venture (например, RY.TO) можно искать, строить по ним графики и следить за ними через Yahoo Finance без ключа.",
+            "zh": "TSX 和 TSX Venture 的加拿大股票与 ETF（如 RY.TO）现在可以通过 Yahoo Finance 搜索、查看图表和关注，无需密钥。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "Portfolios can hold stocks and ETFs priced in Canadian dollars, such as RY.TO, and can report in Canadian dollars.",
+            "de": "Portfolios können in kanadischen Dollar notierte Aktien und ETFs halten, etwa RY.TO, und in kanadischen Dollar ausgewiesen werden.",
+            "es": "Las carteras pueden incluir acciones y ETF cotizados en dólares canadienses, como RY.TO, y mostrarse en dólares canadienses.",
+            "hi": "पोर्टफ़ोलियो में अब कनाडाई डॉलर में भाव वाले स्टॉक और ETF (जैसे RY.TO) रखे जा सकते हैं, और पोर्टफ़ोलियो को कनाडाई डॉलर में दिखाया जा सकता है।",
+            "ru": "В портфелях можно хранить акции и ETF с ценой в канадских долларах, например RY.TO, и показывать портфель в канадских долларах.",
+            "zh": "投资组合现在可以持有以加元计价的股票和 ETF（如 RY.TO），也可以用加元显示。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "A watchlist row now shows a US stock's pre-market, after-hours or overnight price under the last price, with its move under the change column. An Ext column (Columns ▸ Extended hours) lines the moves up and can be sorted by.",
+            "de": "Eine Watchlist-Zeile zeigt jetzt unter dem letzten Kurs den vorbörslichen, nachbörslichen oder nächtlichen Kurs einer US-Aktie, und seine Bewegung unter der Änderungsspalte. Eine Spalte „Erw.“ (Spalten ▸ Erweiterte Handelszeiten) stellt die Bewegungen untereinander und lässt sich sortieren.",
+            "es": "Una fila de la lista de seguimiento muestra ahora, bajo el último precio, el precio de una acción estadounidense antes de la apertura, tras el cierre o en la sesión nocturna, y su movimiento bajo la columna de cambio. Una columna «Ampl.» (Columnas ▸ Horario ampliado) alinea los movimientos y permite ordenar por ellos.",
+            "hi": "वॉचलिस्ट की पंक्ति अब आखिरी भाव के नीचे अमेरिकी शेयर का प्री-मार्केट, आफ्टर-आवर्स या ओवरनाइट भाव दिखाती है, और उसका बदलाव बदलाव वाले कॉलम के नीचे। “विस्ता.” कॉलम (कॉलम ▸ विस्तारित घंटे) इन बदलावों को एक साथ दिखाता है और उसी से क्रमबद्ध किया जा सकता है।",
+            "ru": "Строка списка наблюдения теперь показывает под последней ценой цену американской акции на премаркете, постмаркете или в ночную сессию, а её изменение — под колонкой изменения. Столбец «Расш.» («Столбцы» ▸ «Расширенные торги») выстраивает изменения в колонку и позволяет сортировать по ним.",
+            "zh": "自选列表的行现在会在最新价下方显示美股的盘前、盘后或夜盘价格，其涨跌显示在涨跌列下方。“盘外”列（列 ▸ 盘前盘后）将涨跌幅排成一列，并可按它排序。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "DegenView can look up host names through an encrypted DNS server (DNS over HTTPS): Cloudflare, Google, OpenDNS or your own, in Settings → Network.",
+            "de": "DegenView kann Hostnamen über einen verschlüsselten DNS-Server auflösen (DNS über HTTPS): Cloudflare, Google, OpenDNS oder einen eigenen, in Einstellungen → Netzwerk.",
+            "es": "DegenView puede resolver los nombres de host mediante un servidor DNS cifrado (DNS sobre HTTPS): Cloudflare, Google, OpenDNS o el tuyo, en Ajustes → Red.",
+            "hi": "DegenView होस्ट नाम एन्क्रिप्टेड DNS सर्वर (HTTPS पर DNS) से खोज सकता है: Cloudflare, Google, OpenDNS या आपका अपना, सेटिंग्स → नेटवर्क में।",
+            "ru": "DegenView может определять имена хостов через зашифрованный DNS-сервер (DNS по HTTPS): Cloudflare, Google, OpenDNS или свой, в «Настройки → Сеть».",
+            "zh": "DegenView 可通过加密的 DNS 服务器（HTTPS DNS）解析主机名：Cloudflare、Google、OpenDNS 或自定义服务器，在“设置 → 网络”中设置。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "The floating favorites toolbar for drawing tools and cursors can now be rearranged by dragging its buttons.",
+            "de": "Die schwebende Favoritenleiste für Zeichenwerkzeuge und Cursor lässt sich jetzt durch Ziehen der Buttons neu anordnen.",
+            "es": "La barra flotante de favoritos para herramientas de dibujo y cursores ahora se puede reorganizar arrastrando sus botones.",
+            "ru": "Плавающую панель избранного для инструментов рисования и курсоров теперь можно переупорядочить, перетаскивая её кнопки.",
+            "zh": "绘图工具和光标的浮动收藏工具栏现在可以通过拖动其按钮来重新排序。",
+            "hi": "ड्राइंग टूल्स और कर्सर के लिए फ्लोटिंग फेवरेट टूलबार को अब इसके बटनों को खींचकर पुनर्व्यवस्थित किया जा सकता है।"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 4,
+          "text": {
+            "en": "Bybit's inverse (coin-margined) perpetuals, such as BTCUSD.P, can be found in search and imported from TradingView, with live candles, watchlist prices and an order book.",
+            "de": "Die inversen (Coin-besicherten) Perpetuals von Bybit, etwa BTCUSD.P, sind in der Suche zu finden und lassen sich aus TradingView importieren, mit Live-Kerzen, Watchlist-Kursen und Orderbuch.",
+            "es": "Los perpetuos inversos (con margen en la moneda) de Bybit, como BTCUSD.P, aparecen en la búsqueda y se pueden importar desde TradingView, con velas en vivo, precios en la lista de seguimiento y libro de órdenes.",
+            "hi": "Bybit के इनवर्स (कॉइन-मार्जिन वाले) पर्पेचुअल, जैसे BTCUSD.P, अब खोज में मिलते हैं और TradingView से इंपोर्ट किए जा सकते हैं, लाइव कैंडल, वॉचलिस्ट भाव और ऑर्डर बुक के साथ।",
+            "ru": "Инверсные (с обеспечением в монете) бессрочные контракты Bybit, например BTCUSD.P, находятся в поиске и импортируются из TradingView, с живыми свечами, ценами в списке наблюдения и стаканом.",
+            "zh": "Bybit 的反向（币本位）永续合约（如 BTCUSD.P）现在可以搜索到，也可从 TradingView 导入，支持实时 K 线、自选列表价格和订单簿。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "A script that names a pair the way TradingView does, such as COINBASE:BTCUSD, KRAKEN:XBTUSD or OANDA:EURUSD, now gets that market instead of an error.",
+            "de": "Ein Skript, das ein Paar wie TradingView schreibt, etwa COINBASE:BTCUSD, KRAKEN:XBTUSD oder OANDA:EURUSD, bekommt jetzt diesen Markt statt eines Fehlers.",
+            "es": "Un script que nombra un par como lo hace TradingView, por ejemplo COINBASE:BTCUSD, KRAKEN:XBTUSD u OANDA:EURUSD, ahora recibe ese mercado en lugar de un error.",
+            "hi": "जो स्क्रिप्ट किसी जोड़ी को TradingView की तरह लिखती है, जैसे COINBASE:BTCUSD, KRAKEN:XBTUSD या OANDA:EURUSD, उसे अब त्रुटि के बजाय वही बाज़ार मिलता है।",
+            "ru": "Скрипт, записывающий пару так же, как TradingView, например COINBASE:BTCUSD, KRAKEN:XBTUSD или OANDA:EURUSD, теперь получает этот рынок вместо ошибки.",
+            "zh": "脚本按 TradingView 的写法指定交易对（如 COINBASE:BTCUSD、KRAKEN:XBTUSD 或 OANDA:EURUSD）时，现在会得到该市场，而不是报错。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 4,
+          "text": {
+            "en": "A Yahoo Finance stock with a share class (such as BRK-B) is no longer cut off at the hyphen, which could show another company's logo or name it by half its ticker.",
+            "de": "Eine Aktie von Yahoo Finance mit Aktiengattung (etwa BRK-B) wird nicht mehr am Bindestrich abgeschnitten, wodurch das Logo eines anderen Unternehmens oder nur der halbe Ticker erscheinen konnte.",
+            "es": "Una acción de Yahoo Finance con clase (como BRK-B) ya no se corta en el guion, lo que podía mostrar el logotipo de otra empresa o solo la mitad del símbolo.",
+            "hi": "शेयर क्लास वाला Yahoo Finance स्टॉक (जैसे BRK-B) अब हाइफ़न पर नहीं कटता, जिससे पहले किसी दूसरी कंपनी का लोगो या आधा टिकर दिख सकता था।",
+            "ru": "Акция Yahoo Finance с классом (например, BRK-B) больше не обрезается по дефису, из-за чего мог показываться логотип другой компании или половина тикера.",
+            "zh": "Yahoo Finance 上带股份类别的股票（如 BRK-B）不再在连字符处被截断，此前这可能导致显示其他公司的标志或只显示一半代码。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 4,
+          "text": {
+            "en": "European ETFs from Yahoo Finance (such as DCAM.PA) are no longer refused as “Not a US stock ticker” when a watchlist is imported or when an AI app asks for them.",
+            "de": "Europäische ETFs von Yahoo Finance (etwa DCAM.PA) werden beim Importieren einer Watchlist oder bei Anfragen einer KI-App nicht mehr als „Not a US stock ticker“ abgelehnt.",
+            "es": "Los ETF europeos de Yahoo Finance (como DCAM.PA) ya no se rechazan con «Not a US stock ticker» al importar una lista de seguimiento o cuando los pide una app de IA.",
+            "hi": "Yahoo Finance के यूरोपीय ETF (जैसे DCAM.PA) अब वॉचलिस्ट इम्पोर्ट करते समय या किसी AI ऐप के माँगने पर “Not a US stock ticker” कहकर अस्वीकार नहीं होते।",
+            "ru": "Европейские ETF из Yahoo Finance (например, DCAM.PA) больше не отклоняются с сообщением «Not a US stock ticker» при импорте списка наблюдения или по запросу ИИ-приложения.",
+            "zh": "导入自选列表或 AI 应用请求时，Yahoo Finance 的欧洲 ETF（如 DCAM.PA）不再以“Not a US stock ticker”为由被拒绝。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "A script that asks for a well-known US stock or fund by its ticker alone, such as AAPL or SPY, now gets that stock, as on TradingView, instead of looking for it on Binance.",
+            "de": "Ein Skript, das eine bekannte US-Aktie oder einen bekannten Fonds nur mit dem Kürzel anfragt, etwa AAPL oder SPY, bekommt jetzt wie bei TradingView diese Aktie, statt sie auf Binance zu suchen.",
+            "es": "Un script que pide una acción o un fondo estadounidense conocido solo por su símbolo, como AAPL o SPY, ahora recibe esa acción, como en TradingView, en lugar de buscarla en Binance.",
+            "hi": "जो स्क्रिप्ट किसी जाने-माने अमेरिकी स्टॉक या फ़ंड को सिर्फ़ उसके टिकर से माँगती है, जैसे AAPL या SPY, उसे अब TradingView की तरह वही स्टॉक मिलता है, Binance पर खोजने के बजाय।",
+            "ru": "Скрипт, запрашивающий известную американскую акцию или фонд только по тикеру, например AAPL или SPY, теперь получает именно эту акцию, как в TradingView, а не ищет её на Binance.",
+            "zh": "脚本仅用代码（如 AAPL 或 SPY）请求知名美股或基金时，现在会像 TradingView 一样得到该股票，而不是到币安上查找。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Bitvavo's weekly and monthly charts no longer miss or cut off candles when older history loads, and they now update live.",
+            "de": "Bei Bitvavo fehlen in Wochen- und Monatscharts beim Nachladen älterer Daten keine Kerzen mehr und keine wird abgeschnitten; zudem werden sie jetzt live aktualisiert.",
+            "es": "Los gráficos semanales y mensuales de Bitvavo ya no pierden ni recortan velas al cargar el historial anterior, y ahora se actualizan en vivo.",
+            "hi": "पुराना इतिहास लोड होने पर Bitvavo के साप्ताहिक और मासिक चार्ट में अब कैंडल न गायब होती हैं, न अधूरी रहती हैं, और ये अब लाइव अपडेट होते हैं।",
+            "ru": "На недельных и месячных графиках Bitvavo при загрузке старой истории свечи больше не пропадают и не обрезаются, а сами графики теперь обновляются в реальном времени.",
+            "zh": "加载更早的历史数据时，Bitvavo 的周线和月线图表不再缺失或截断 K 线，并且现在实时更新。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 3,
+          "text": {
+            "en": "A script's settings have a Compact switch that lists inputs in smaller rows without their descriptions, which show on hover.",
+            "de": "Die Einstellungen eines Skripts haben einen Schalter „Kompakt“, der die Eingaben in kleineren Zeilen ohne Beschreibungen zeigt; diese erscheinen beim Überfahren mit der Maus.",
+            "es": "Los ajustes de un script tienen un interruptor «Compacto» que muestra las entradas en filas más pequeñas sin sus descripciones, que aparecen al pasar el cursor.",
+            "hi": "स्क्रिप्ट की सेटिंग में अब “कॉम्पैक्ट” स्विच है, जो इनपुट को विवरण के बिना छोटी पंक्तियों में दिखाता है; विवरण कर्सर ऊपर ले जाने पर दिखता है।",
+            "ru": "В настройках скрипта появился переключатель «Компактно»: входные параметры показываются в узких строках без описаний, а описания видны при наведении курсора.",
+            "zh": "脚本设置中新增“紧凑”开关，以更小的行列出输入项并隐藏说明，鼠标悬停时显示说明。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Hyperliquid charts no longer lose days from before 2023 when older history loads.",
+            "de": "Bei Hyperliquid gehen beim Nachladen älterer Daten keine Tage mehr verloren, die vor 2023 liegen.",
+            "es": "Los gráficos de Hyperliquid ya no pierden días anteriores a 2023 al cargar el historial anterior.",
+            "hi": "पुराना इतिहास लोड होने पर Hyperliquid के चार्ट से 2023 से पहले के दिन अब गायब नहीं होते।",
+            "ru": "На графиках Hyperliquid при загрузке старой истории больше не пропадают дни до 2023 года.",
+            "zh": "加载更早的历史数据时，Hyperliquid 图表不再丢失 2023 年之前的日期。"
+          }
+        },
+        {
+          "kind": "fixed-rc",
+          "rank": 3,
+          "text": {
+            "en": "The symbol search preview now draws a stock's chart as soon as its market opens, instead of saying there is none for the first 15 minutes.",
+            "de": "Die Vorschau der Symbolsuche zeichnet den Chart einer Aktie jetzt sofort nach Börsenöffnung, statt in den ersten 15 Minuten zu melden, es gebe keinen.",
+            "es": "La vista previa de la búsqueda de símbolos ahora dibuja el gráfico de una acción en cuanto abre su mercado, en lugar de decir durante los primeros 15 minutos que no hay ninguno.",
+            "hi": "सिंबल खोज का पूर्वावलोकन अब बाज़ार खुलते ही शेयर का चार्ट दिखाता है, पहले 15 मिनट तक यह कहने के बजाय कि कोई चार्ट नहीं है।",
+            "ru": "Предпросмотр в поиске символов теперь показывает график акции сразу после открытия торгов, а не сообщает первые 15 минут, что графика нет.",
+            "zh": "股票市场一开盘，代码搜索的预览现在就会绘制图表，而不是在前 15 分钟内提示没有图表。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Charts of very small values, such as a coin priced in billionths, are no longer drawn as a flat line.",
+            "de": "Charts sehr kleiner Werte, etwa eines Coins im Milliardstelbereich, werden nicht mehr als flache Linie gezeichnet.",
+            "es": "Los gráficos de valores muy pequeños, como una moneda que cuesta milmillonésimas, ya no se dibujan como una línea plana.",
+            "hi": "बहुत छोटे मानों वाले चार्ट, जैसे अरबवें हिस्से में कीमत वाला कॉइन, अब सपाट रेखा के रूप में नहीं दिखते।",
+            "ru": "Графики очень малых значений, например монеты ценой в миллиардные доли, больше не рисуются прямой линией.",
+            "zh": "极小数值的图表（例如价格为十亿分之几的代币）不再显示为一条直线。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.6.0-rc.49",
       "date": "2026-12-09",
       "changes": [

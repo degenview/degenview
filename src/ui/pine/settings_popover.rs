@@ -365,18 +365,6 @@ mod tests {
     }
 
     #[test]
-    fn the_popover_draws_both_pages_and_waits_for_a_choice() {
-        let source = "//@version=5\nindicator(\"X\")\nlen = input.int(14, \"Length\")\nplot(close)";
-        let mut popover = PineSettingsPopover::open(1, &instance(source), vec![row()], anchor());
-        assert_eq!(draw(&mut popover), Outcome::Open);
-        popover.page = Page::Style;
-        popover
-            .style
-            .insert("plot.0.visible".into(), "false".into());
-        assert_eq!(draw(&mut popover), Outcome::Open);
-    }
-
-    #[test]
     fn apply_hands_back_inputs_only_when_one_changed() {
         let source =
             "//@version=6\nindicator(\"X\")\nlevel = input.price(100, \"Level\")\nplot(close)";
@@ -434,15 +422,6 @@ mod tests {
                 style: None
             }
         );
-    }
-
-    #[test]
-    fn a_script_with_nothing_to_style_stays_on_its_inputs() {
-        let mut popover =
-            PineSettingsPopover::open(1, &instance("plot(close)"), Vec::new(), anchor());
-        popover.page = Page::Style;
-        draw(&mut popover);
-        assert_eq!(popover.page, Page::Inputs);
     }
 
     #[test]

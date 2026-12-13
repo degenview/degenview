@@ -5,6 +5,8 @@
 - `AlertHost` owns in-app price alerts: loads persistence, drains `alert_command`, exposes the
   evaluated snapshot. The embedded login-item alert agent (`host/alert/runtime.rs`) runs the same
   host while the app is closed; exactly one process owns evaluation (a file lock).
+- Alerts on the user's own data behave differently (what counts as current, corrections, negative
+  levels, reading while the app is closed): [Custom data](../custom-data.md#alerts).
 - iCloud Sync: only an alert's definition syncs; remote changes arrive as `alert_command`s, never
   table writes. An alert synced from another Mac is *muted* here (`price_alert_local`,
   `AlertEngine::set_muted`): defined, not polled or evaluated, so one Mac notifies. Keep runtime

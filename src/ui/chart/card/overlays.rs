@@ -21,7 +21,7 @@ use crate::model::chart;
 use crate::model::chart::kind::{ChartType, PriceSource};
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::editor_theme::Rgba;
-use crate::model::overlay::align::{Aligned, align};
+use crate::model::overlay::align::{Aligned, align, align_standing};
 use crate::model::overlay::feed::{OverlayFeed, OverlayStatus};
 use crate::model::overlay::scale::{Mapping, legend_value, mappings};
 use crate::model::overlay::{ChartOverlay, OverlayId, OverlayList};
@@ -152,8 +152,9 @@ pub(super) struct OverlayFrame<'a> {
 }
 
 impl OverlayFrame<'_> {
-    /// The prices the main axis has to reach for the main-scale lines to be seen.
-    pub(super) fn extent(&self) -> Option<(f64, f64)> {
+    /// The prices the main axis has to reach for the main-scale lines to be seen. A logarithmic
+    /// axis cannot reach zero or below, so with one those are left off the chart.
+    pub(super) fn extent(&self, logarithmic: bool) -> Option<(f64, f64)> {
         let mut range: Option<(f64, f64)> = None;
         for line in self.lines.iter().filter(|line| line.drawn()) {
             if !matches!(line.mapping, Mapping::Main { .. }) {
@@ -165,7 +166,7 @@ impl OverlayFrame<'_> {
                 .flatten()
                 .filter_map(|v| line.mapping.rebased(*v))
             {
-                if price.is_finite() {
+                if price.is_finite() && (price > 0.0 || !logarithmic) {
                     range = Some(range.map_or((price, price), |(low, high)| {
                         (low.min(price), high.max(price))
                     }));
@@ -248,7 +249,8 @@ impl ChartCard {
             .rev()
             .find_map(|candle| {
                 let value = overlay.source.value(candle);
-                (value.is_finite() && value > 0.0).then_some(value)
+                let below_zero = overlay.instrument.source.takes_values_below_zero();
+                (value.is_finite() && (value > 0.0 || below_zero)).then_some(value)
             })
     }
 
@@ -315,6 +317,12 @@ impl ChartCard {
                 match memo.get(&overlay.id) {
                     Some(held) if held.key == key => held.values.clone(),
                     _ => {
+                        let instrument = &overlay.instrument;
+                        let align = if instrument.source.holds_last_value(&instrument.symbol) {
+                            align_standing
+                        } else {
+                            align
+                        };
                         let values = Arc::new(align(
                             bars,
                             start..end,
@@ -322,6 +330,7 @@ impl ChartCard {
                             candles,
                             bar_ms,
                             overlay.source,
+                            overlay.instrument.source.takes_values_below_zero(),
                         ));
                         memo.insert(
                             overlay.id,

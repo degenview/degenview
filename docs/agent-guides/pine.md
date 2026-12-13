@@ -816,10 +816,14 @@ workers that fetch candles.
 ### Symbols a script names
 
 `request.security("<symbol>", …)` and a script alert's key read their symbol with
-`degenview_market_core::market::venue::resolve`, the reading the watchlist import and the symbol
-picker use, so a script can name every market they list: `BINANCE:ETHUSDT`, `NASDAQ:AAPL` (the US
-exchanges are Alpaca's with keys saved, else Yahoo Finance's, which needs none), `CRYPTOCAP:TOTAL3`, and bare `TOTAL` or `BTC.D` for the crypto market caps. Any other
-bare symbol is Binance's, as written; a prefix nothing serves resolves to nothing and the script gets
+`degenview_market_core::market::venue::resolve`, whose prefixes are the ones the watchlist import
+and the symbol picker read, so a script can name every market they list: `BINANCE:ETHUSDT`, a pair
+joined as TradingView writes it where the venue writes it apart (`COINBASE:BTCUSD`,
+`venue::pair_from_tradingview`), `NASDAQ:AAPL` (the US
+exchanges are Alpaca's with keys saved, else Yahoo Finance's, which needs none), `CRYPTOCAP:TOTAL3`, and bare symbols as `venue::bare` reads them, the same inside a formula:
+`TOTAL` or `BTC.D` for the crypto market caps, a `^` index on Yahoo, a well-known US share or fund
+(`market::well_known`: `AAPL`, `SPY`, as TradingView reads them, `DIA` the fund and not the coin),
+and any other is Binance's, as written; a prefix nothing serves resolves to nothing and the script gets
 PINE4022 (`unserved_symbol_message`). There is no table of prefixes of Pine's own: add a provider's
 slug in `DataSource::watchlist_slug` and scripts have it.
 
@@ -1077,11 +1081,10 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
 - Width before height: `chrome::wide` (520pt) puts parts in `chrome::columns`;
   `pine_logs_view::intro` puts a picture beside its steps. Nothing outside a scroll area may exceed
   the drawer (minimum 90pt): bodies `chrome::scroll`, empty states `centered` (scrolls), scroll areas
-  `min_scrolled_height(0.0)` (egui's default 64 overflows a short drawer). `drawer_tabs_tests` asserts
-  fit at five sizes; `DEGENVIEW_GALLERY_DIR` for pictures.
+  `min_scrolled_height(0.0)` (egui's default 64 overflows a short drawer). Check fit
+  in pictures (`DEGENVIEW_GALLERY_DIR`).
 - Empty tabs: `centered` + `pine_logs_view::intro` (picture, three steps, example; see
-  `drawer_intro`), never a bare text placeholder. Inputs too (`drawer_intro::inputs`,
-  `drawer_tabs_tests::inputs_fit_the_drawer` at five sizes).
+  `drawer_intro`), never a bare text placeholder. Inputs too (`drawer_intro::inputs`).
 - Pine Studio with no scripts (`pine_studio::library::empty_library`): detail area `centered` +
   `intro`, the two ways to begin as footer; the script picker's list a short form with the same
   picture (`empty_library::short`). A search that finds nothing says so in one line. Pictures: `cargo test --lib empty_library -- --ignored`

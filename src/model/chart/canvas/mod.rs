@@ -541,8 +541,11 @@ pub fn price_range(
 
 fn spread(low: f64, high: f64, top: f64, bottom: f64, usable: f64) -> (f64, f64) {
     let middle = (low + high) / 2.0;
-    // A flat series still needs a span, or it would have no scale at all.
-    let floor = (middle.abs() * 1e-4).max(1e-9);
+    // A flat series still needs a span, or it would have no scale at all. The span is a share of
+    // the series' own level: a fixed one would draw a price of 1e-11 as a flat line. Only a series
+    // of zeros has no level to take it from.
+    let level = low.abs().max(high.abs());
+    let floor = if level > 0.0 { level * 1e-4 } else { 1e-9 };
     let span = (high - low).max(floor);
     // Positive: sanitized margins leave a fifth, and marker room takes only a share of that.
     let total = span / usable;

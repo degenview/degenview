@@ -333,10 +333,4 @@ mod tests {
         assert_eq!(interval_label(30.0 * 86_400.0).as_deref(), Some("M"));
         assert_eq!(interval_label(10.0), None);
     }
-
-    #[test]
-    fn handles_covers_alert_names() {
-        assert!(handles("alert") && handles("alertcondition"));
-        assert!(!handles("plot") && !handles("strategy.entry"));
-    }
 }

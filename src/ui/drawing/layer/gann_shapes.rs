@@ -39,14 +39,13 @@ pub(super) fn project(
         return None;
     }
     let fib = fib_style(kind.tool(), style);
-    let mut screen = match kind {
+    let screen = match kind {
         GannKind::Fan => fan(style, &fib, proj, &anchors),
         GannKind::Box => gann_box(style, &fib, proj, points, &anchors),
         GannKind::Square | GannKind::SquareFixed => {
             square(style, &fib, proj, *kind, points, &anchors)
         }
     };
-    screen.backdrop = true;
     screen.finish(style.stroke.width / 2.0 + 8.0)
 }
 

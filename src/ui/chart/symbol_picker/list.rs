@@ -142,10 +142,10 @@ pub fn row(
     let venue = result.source.name_beside(&result.full_symbol);
     venue_block(ui, rect, columns, (result.source, venue), hit_kind(result));
 
-    // A prediction market's name is a sentence: it takes the description's column too, and its
-    // chance stands before the exchange.
+    // A prediction market's name is a sentence and a formula's is as long as its markets: each
+    // takes the description's column too, and a chance stands before the exchange.
     let text_left = rect.left() + columns.symbol + state.indent;
-    if result.source.is_prediction_market() {
+    if result.source.is_prediction_market() || result.source == DataSource::Formula {
         let mut right = rect.left() + columns.title_width() + columns.symbol;
         if let Some(chance) = result.price {
             right = chance_label(ui, rect, right, chance) - 16.0;

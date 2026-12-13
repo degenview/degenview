@@ -386,6 +386,21 @@ impl SizeMethod {
     }
 }
 
+/// The most boxes of a percentage size the series' whole range may hold. The size is taken of one
+/// close, and a series can stand arbitrarily near zero while its history is far from it (a spread
+/// between two markets): without this bound a builder would make millions of bars of one move.
+const MAX_PERCENT_BOXES: f64 = 10_000.0;
+
+/// From the series' lowest low to its highest high.
+fn span(bars: &[Kline]) -> f64 {
+    let low = bars.iter().map(|bar| bar.low).fold(f64::INFINITY, f64::min);
+    let high = bars
+        .iter()
+        .map(|bar| bar.high)
+        .fold(f64::NEG_INFINITY, f64::max);
+    (high - low).max(0.0)
+}
+
 /// A brick/reversal/range size: the method plus the value each method reads.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(default)]
@@ -395,7 +410,8 @@ pub struct SizeRule {
     pub amount: f64,
     /// `Atr`: the averaging length.
     pub atr_length: u32,
-    /// `Percent`: the size as a percentage of the newest close.
+    /// `Percent`: the size as a percentage of the newest close, never finer than
+    /// [`MAX_PERCENT_BOXES`] across the series.
     pub percent: f64,
 }
 
@@ -422,7 +438,9 @@ impl SizeRule {
         let size = match self.method {
             SizeMethod::Traditional => self.amount,
             SizeMethod::Atr => average_true_range(bars, self.atr_length.max(1) as usize),
-            SizeMethod::Percent => last.close.abs() * self.percent / 100.0,
+            SizeMethod::Percent => {
+                (last.close.abs() * self.percent / 100.0).max(span(bars) / MAX_PERCENT_BOXES)
+            }
         };
         (size.is_finite() && size > 0.0).then_some(size)
     }
@@ -800,6 +818,13 @@ impl Default for RangeSettings {
 #[serde(default)]
 pub struct ChartStyle {
     pub chart_type: ChartType,
+    /// `chart_type` is the one for a series of values, not of prices: a number for each moment has
+    /// no body to draw, so such a series opens as a line.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub for_values: bool,
+    /// The type the chart had on the other kind of market, to give it back.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub other_type: Option<ChartType>,
     pub candles: CandleSettings,
     pub hollow: CandleSettings,
     pub bars: BarSettings,
@@ -821,6 +846,38 @@ pub struct ChartStyle {
 }
 
 impl ChartStyle {
+    /// Takes the chart type that goes with the kind of market now on the chart. Prices and values
+    /// each keep the type last chosen for them.
+    pub fn follow_market(&mut self, values: bool) {
+        if self.for_values == values {
+            return;
+        }
+        let unchosen = if values {
+            ChartType::Line
+        } else {
+            ChartType::Candles
+        };
+        let next = self.other_type.unwrap_or(unchosen);
+        self.other_type = Some(self.chart_type);
+        self.chart_type = next;
+        self.for_values = values;
+    }
+
+    /// `look` with the type this chart's kind of market goes by: a look made on the other kind
+    /// does not choose the type.
+    pub fn typed_by(&self, look: &Self) -> Self {
+        Self {
+            chart_type: if look.for_values == self.for_values {
+                look.chart_type
+            } else {
+                self.chart_type
+            },
+            for_values: self.for_values,
+            other_type: self.other_type,
+            ..*look
+        }
+    }
+
     /// The candle settings of the selected type, for the types that draw candle bodies.
     pub fn candle_settings(&self) -> Option<&CandleSettings> {
         Some(match self.chart_type {
@@ -1262,6 +1319,23 @@ mod tests {
         assert_eq!(SizeRule::default().resolve(&[]), None);
     }
 
+    /// A spread between two markets can stand at 0.4 after swinging through tens of thousands;
+    /// one percent of that close would make tens of millions of bricks.
+    #[test]
+    fn a_percentage_size_stays_usable_when_the_newest_close_is_near_zero() {
+        let bars = vec![
+            bar(-20_000.0, -20_000.0, -20_000.0, -20_000.0),
+            bar(30_000.0, 30_000.0, 30_000.0, 30_000.0),
+            bar(0.4, 0.4, 0.4, 0.4),
+        ];
+        let percent = SizeRule {
+            method: SizeMethod::Percent,
+            percent: 1.0,
+            ..SizeRule::default()
+        };
+        assert_eq!(percent.resolve(&bars), Some(5.0));
+    }
+
     #[test]
     fn sanitizing_pulls_stale_values_into_range() {
         let mut style = ChartStyle::default();
@@ -1274,5 +1348,29 @@ mod tests {
         assert_eq!(healed.line.width, 4);
         assert_eq!(healed.baseline.level_percent, 100.0);
         assert_eq!(healed.line_break.lines, 1);
+    }
+
+    #[test]
+    fn prices_and_values_each_keep_their_chart_type() {
+        let mut style = ChartStyle {
+            chart_type: ChartType::HollowCandles,
+            ..Default::default()
+        };
+        style.follow_market(false);
+        assert_eq!(style.chart_type, ChartType::HollowCandles);
+        // A series of values opens as a line, and keeps what is then chosen for values.
+        style.follow_market(true);
+        assert_eq!(style.chart_type, ChartType::Line);
+        style.chart_type = ChartType::Columns;
+        style.follow_market(false);
+        assert_eq!(style.chart_type, ChartType::HollowCandles);
+        style.follow_market(true);
+        assert_eq!(style.chart_type, ChartType::Columns);
+    }
+
+    #[test]
+    fn a_price_chart_is_saved_as_before() {
+        let saved = serde_json::to_value(ChartStyle::default()).unwrap();
+        assert!(saved.get("for_values").is_none() && saved.get("other_type").is_none());
     }
 }

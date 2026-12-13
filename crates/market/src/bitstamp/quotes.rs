@@ -72,7 +72,7 @@ fn parse(
         .iter()
         .filter_map(|request| {
             let quote = tickers.get(request.symbol.as_str())?;
-            Some((request.symbol.as_str().to_owned(), *quote))
+            Some((request.symbol.as_str().to_owned(), quote.clone()))
         })
         .collect())
 }

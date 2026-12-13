@@ -4,13 +4,16 @@
 
 use crate::model::watchlist::layout::Flags;
 use crate::model::watchlist::quote::{Freshness, WatchlistQuote};
-use crate::model::watchlist::{Watchlist, WatchlistColumn, WatchlistInstrument};
+use crate::model::watchlist::{
+    Watchlist, WatchlistColumn, WatchlistInstrument, WatchlistSymbolDisplay,
+};
 use crate::ui::render_tests::Screen;
 use crate::ui::theme;
 use crate::ui::watchlist::sidebar::{self, WatchlistSidebarInput, WatchlistSidebarState};
 use crate::ui::watchlist::style;
 use degenview_market_core::DataSource;
 use degenview_market_core::InstrumentId;
+use degenview_market_core::market::quote::{ExtendedQuote, ExtendedSession};
 use degenview_market_core::market::trend::Trend;
 use eframe::egui::{self, Vec2};
 use std::collections::HashMap;
@@ -122,11 +125,30 @@ fn quote(last: f64, change: f64, volume: f64) -> WatchlistQuote {
     }
 }
 
+/// The stocks trading outside regular hours, one in each session, so each mark is pictured.
+fn extended(symbol: &str, last: f64, change: f64) -> Option<ExtendedQuote> {
+    let session = match symbol {
+        "NVDA" => ExtendedSession::Pre,
+        "AAPL" => ExtendedSession::Post,
+        "TSLA" => ExtendedSession::Overnight,
+        _ => return None,
+    };
+    Some(ExtendedQuote {
+        session,
+        price: last * 1.004,
+        timestamp_ms: 0,
+        regular_close: last,
+        previous_close: Some(last - change),
+        regular_close_ms: 0,
+    })
+}
+
 struct Case {
     name: &'static str,
     columns: &'static [WatchlistColumn],
     shows_chart: bool,
     shows_description: bool,
+    symbol_display: WatchlistSymbolDisplay,
     /// Extra width over the list's minimum.
     extra: f32,
     /// Trends known: false shows every chart still loading.
@@ -143,6 +165,16 @@ fn gallery_of_the_sidebar() {
             columns: &DEFAULT_COLUMNS,
             shows_chart: true,
             shows_description: true,
+            symbol_display: WatchlistSymbolDisplay::CompanyName,
+            extra: 0.0,
+            loaded: true,
+        },
+        Case {
+            name: "ticker-only",
+            columns: &DEFAULT_COLUMNS,
+            shows_chart: true,
+            shows_description: true,
+            symbol_display: WatchlistSymbolDisplay::Ticker,
             extra: 0.0,
             loaded: true,
         },
@@ -151,6 +183,7 @@ fn gallery_of_the_sidebar() {
             columns: &PRICE_COLUMNS,
             shows_chart: true,
             shows_description: true,
+            symbol_display: WatchlistSymbolDisplay::CompanyName,
             extra: 60.0,
             loaded: true,
         },
@@ -159,6 +192,7 @@ fn gallery_of_the_sidebar() {
             columns: &DEFAULT_COLUMNS,
             shows_chart: false,
             shows_description: true,
+            symbol_display: WatchlistSymbolDisplay::CompanyName,
             extra: 0.0,
             loaded: true,
         },
@@ -167,6 +201,7 @@ fn gallery_of_the_sidebar() {
             columns: &DEFAULT_COLUMNS,
             shows_chart: true,
             shows_description: false,
+            symbol_display: WatchlistSymbolDisplay::CompanyName,
             extra: 0.0,
             loaded: true,
         },
@@ -175,6 +210,7 @@ fn gallery_of_the_sidebar() {
             columns: &DEFAULT_COLUMNS,
             shows_chart: true,
             shows_description: true,
+            symbol_display: WatchlistSymbolDisplay::CompanyName,
             extra: 0.0,
             loaded: false,
         },
@@ -185,7 +221,12 @@ fn gallery_of_the_sidebar() {
     let mut trends = HashMap::new();
     for (index, (source, symbol, id, last, change, volume, drift)) in MARKETS.iter().enumerate() {
         let item = WatchlistInstrument::from_market(*source, symbol, id);
-        quotes.insert(item.instrument.key(), quote(*last, *change, *volume));
+        let extended = extended(id, *last, *change);
+        let quote = WatchlistQuote {
+            extended,
+            ..quote(*last, *change, *volume)
+        };
+        quotes.insert(item.instrument.key(), quote);
         trends.insert(item.instrument.key(), Trend::Ready(month(index, *drift)));
         list.add(item, None).expect("added");
     }
@@ -199,6 +240,7 @@ fn gallery_of_the_sidebar() {
         list.display.columns = case.columns.to_vec();
         list.display.shows_chart = case.shows_chart;
         list.display.shows_description = case.shows_description;
+        list.display.symbol_display = case.symbol_display;
         let width = style::minimum_panel_width(&list.display) + case.extra;
         let lists = vec![list];
         for light in [false, true] {

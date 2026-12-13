@@ -1,5 +1,4 @@
-//! Bitvavo's `candles` channel: the forming candle of `1m` to `1d` (it has no weekly or monthly
-//! one). A request that names a market Bitvavo does not know is refused whole, so each market is
+//! Bitvavo's `candles` channel: the forming candle of `1m` to `1d`. A request that names a market Bitvavo does not know is refused whole, so each market is
 //! its own request. The socket is kept alive with protocol pings, which the server answers.
 
 use super::klines::{interval, parse_row};
@@ -12,7 +11,7 @@ use std::time::Duration;
 
 /// `None` when the channel has no candle of `base`.
 fn session(symbols: &[VenueSymbol], base: Timeframe) -> Option<Session> {
-    let interval = interval(base).filter(|_| base.nominal_ms() <= Timeframe::DAY_1.nominal_ms())?;
+    let interval = interval(base)?;
     let subscribe = symbols
         .iter()
         .map(|symbol| {

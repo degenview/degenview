@@ -36,7 +36,9 @@ impl Session {
         rename_locals(&mut program, rename::Program::Script, &mut 0);
         crate::pine::runtime::call_binding::hoist::lazy_history(&mut program);
         crate::pine::runtime::call_binding::bind(&mut program);
-        let supplied_mintick = mintick.filter(|m| *m > 0.0 && m.is_finite());
+        let supplied_mintick = mintick
+            .or(symbol.min_tick)
+            .filter(|m| *m > 0.0 && m.is_finite());
         let drawing_limits = drawings::DrawingLimits {
             max_lines: program.declaration.max_lines_count,
             max_labels: program.declaration.max_labels_count,
@@ -245,6 +247,7 @@ impl Session {
             configured_timeframe: None,
             drawing_limits,
             supplied_mintick,
+            lookahead_warned: false,
             deadline_at: None,
             clock: Instant::now,
             cancellation: None,

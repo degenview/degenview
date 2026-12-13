@@ -305,6 +305,12 @@ key is no card.
 The key is checked only when a stock is picked, never per frame. `Backend` lets tests replace the
 providers.
 
+## Formulas
+
+Text that is a formula (`BTCUSDT/ETHUSDT`; [Formula symbols](formula-symbols.md)) asks no provider:
+the list holds the one market it names, or says why it cannot be read ("Not a formula yet"). Read on
+the tabs that list markets, not on Watchlists, Options, Predictions or Dashboards.
+
 ## Verified and not
 
 Unit tests cover the names and their fallbacks, the columns and the preview's layout, the ranking, the search state, the keyboard (arrows, Return, ⇧Return, Tab, Esc),

@@ -2,7 +2,9 @@
 //! synced layouts are filed by must not change when the rules move. The values are in `pinned`.
 
 use super::of;
-use super::pinned::{EXPECTED, FACETS, PAIRS, RE_READ, SPELLINGS, STORED_KEYS, UNTRIMMED};
+use super::pinned::{
+    EXPECTED, FACETS, PAIRS, RE_BASED, RE_READ, SPELLINGS, STORED_KEYS, UNTRIMMED,
+};
 use crate::{DataSource, InstrumentId, VenueSymbol};
 
 fn spellings() -> Vec<(DataSource, &'static str)> {
@@ -39,7 +41,11 @@ fn every_venue_names_its_markets_as_it_always_has() {
             *display,
             "display of {context}"
         );
-        assert_eq!(source.base_asset(typed), *base, "base of {context}");
+        let re_based = RE_BASED
+            .iter()
+            .find(|row| (row.0, row.1) == (*source, *typed));
+        let base = re_based.map_or(*base, |row| row.3);
+        assert_eq!(source.base_asset(typed), base, "base of {context}");
         assert_eq!(
             source.quote_asset(typed).as_deref(),
             *quote,
@@ -91,6 +97,20 @@ fn a_market_that_was_re_read_is_pinned_as_it_was_and_as_it_is() {
             (facets.2, facets.3),
             (*was_market, *was_short_name),
             "{source:?} {typed:?}: FACETS keeps what the old code read"
+        );
+    }
+}
+
+#[test]
+fn a_market_whose_asset_changed_is_pinned_as_it_was() {
+    for (source, typed, was, _) in RE_BASED {
+        let row = EXPECTED
+            .iter()
+            .find(|row| (row.0, row.1) == (*source, *typed))
+            .expect("a re-based spelling is one of the pinned spellings");
+        assert_eq!(
+            row.4, *was,
+            "{source:?} {typed:?}: EXPECTED keeps what the old code read"
         );
     }
 }

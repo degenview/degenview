@@ -263,6 +263,7 @@ impl Harness {
                             .find(|client| client.id == client_id)
                             .map(|client| client.name)
                             .unwrap_or_default();
+                        let data = shared.data();
                         request.run(&shared, move |command, origin| {
                             // The same gate the app runs, with a stand-in description.
                             crate::host::mcp::confirmation::gate_command(
@@ -284,6 +285,9 @@ impl Harness {
                                     ))
                                 },
                             )?;
+                            if let McpCommand::Data(command) = command {
+                                return data_app(command, data);
+                            }
                             stub_app(command, &added, &indicators, &stub, &root)
                         });
                     }
@@ -390,6 +394,22 @@ fn instance_changed(status: InstanceStatus, instance_id: &str) -> McpReply {
     }))
 }
 
+/// The data tools' changes run as the app runs them, on the world the test gave the server.
+fn data_app(
+    command: crate::mcp::data::DataCommand,
+    world: Arc<dyn crate::mcp::data::DataWorld>,
+) -> Result<McpReply, McpError> {
+    mcp::data::run(
+        command,
+        world.as_ref(),
+        |_, definition| {
+            world.keep_for_test(definition);
+            Ok(())
+        },
+        1_800_000_000_000,
+    )
+}
+
 fn stub_app(
     command: McpCommand,
     added: &Mutex<Vec<(u64, InstrumentId)>>,
@@ -398,6 +418,7 @@ fn stub_app(
     scripts_root: &std::path::Path,
 ) -> Result<McpReply, McpError> {
     match command {
+        McpCommand::Data(_) => unreachable!("run by `data_app`"),
         McpCommand::Chart(ChartCommand::ListWorkspaces) => {
             Ok(McpReply::Workspaces(vec![WorkspaceInfo {
                 workspace_id: "1".into(),
@@ -897,6 +918,7 @@ fn stub_app(
                 let planned = crate::mcp::chart::data::plan_add(
                     &chart.drawings,
                     &chart.candles,
+                    false,
                     chart.next_id,
                     &drawings,
                 )?;
@@ -916,8 +938,12 @@ fn stub_app(
             stub_chart_known(workspace_id, chart_id)?;
             let changed = {
                 let mut chart = stub.chart.lock().unwrap();
-                let command =
-                    crate::mcp::chart::data::plan_edit(&chart.drawings, &chart.candles, &edit)?;
+                let command = crate::mcp::chart::data::plan_edit(
+                    &chart.drawings,
+                    &chart.candles,
+                    false,
+                    &edit,
+                )?;
                 if let Some(crate::model::DrawingCommand::Replace { id, drawing }) = command {
                     if let Some(slot) = chart.drawings.iter_mut().find(|d| d.id() == id) {
                         *slot = drawing;
@@ -1600,8 +1626,9 @@ fn every_routed_tool_has_a_permission_and_an_unmapped_name_is_not_run() {
 #[test]
 fn the_tool_list_and_its_permissions_are_pinned() {
     use crate::mcp::tools::{DegenViewMcp, required_permission};
-    const TOOLS: [(&str, &str); 59] = [
+    const TOOLS: [(&str, &str); 66] = [
         ("degenview_add_chart", "charts.create"),
+        ("degenview_add_data_observations", "data_sources.ingest"),
         ("degenview_add_drawings", "drawings.write"),
         ("degenview_add_indicator", "charts.indicators.write"),
         (
@@ -1619,6 +1646,8 @@ fn the_tool_list_and_its_permissions_are_pinned() {
         ("degenview_delete_watchlist", "watchlists.delete"),
         ("degenview_get_candles", "charts.candles.read"),
         ("degenview_get_chart_snapshot", "charts.snapshot.read"),
+        ("degenview_get_data_diagnostics", "data_sources.read"),
+        ("degenview_get_data_observations", "data_sources.read"),
         ("degenview_get_fundamentals", "markets.read"),
         ("degenview_get_indicator_values", "charts.candles.read"),
         ("degenview_get_market_candles", "markets.read"),
@@ -1635,6 +1664,8 @@ fn the_tool_list_and_its_permissions_are_pinned() {
         ("degenview_get_watchlist", "watchlists.read"),
         ("degenview_list_chart_pine_instances", "pine.scripts.list"),
         ("degenview_list_charts", "charts.read"),
+        ("degenview_list_data_sources", "data_sources.read"),
+        ("degenview_list_data_symbols", "data_sources.read"),
         ("degenview_list_drawings", "drawings.read"),
         ("degenview_list_indicators", "charts.read"),
         ("degenview_list_paper_accounts", "paper.read"),
@@ -1650,6 +1681,11 @@ fn the_tool_list_and_its_permissions_are_pinned() {
         ("degenview_modify_paper_order", "paper.orders.place"),
         ("degenview_pause_price_alert", "alerts.pause"),
         ("degenview_place_paper_order", "paper.orders.place"),
+        ("degenview_read_data_source", "data_sources.sync"),
+        (
+            "degenview_register_data_symbol",
+            "data_sources.symbols.write",
+        ),
         ("degenview_remove_chart", "charts.delete"),
         ("degenview_remove_indicator", "charts.indicators.write"),
         (
@@ -2329,9 +2365,9 @@ fn bad_alert_arguments_never_reach_the_app() {
 }
 
 #[test]
-fn clean_price_text_accepts_only_plain_positive_decimals() {
+fn clean_price_text_accepts_only_plain_decimals() {
     use crate::mcp::alert::tools::clean_price_text;
-    for good in ["70000", " 0.00000278 ", "1", "123456.789"] {
+    for good in ["70000", " 0.00000278 ", "1", "123456.789", "0", "-2.5"] {
         assert_eq!(
             clean_price_text(good).as_deref(),
             Some(good.trim()),
@@ -2339,7 +2375,7 @@ fn clean_price_text_accepts_only_plain_positive_decimals() {
         );
     }
     for bad in [
-        "", " ", "0", "0.0", "-1", "+1", "1e5", "1E5", "inf", "NaN", ".5", "5.", "1.2.3", "1,000",
+        "", " ", "-", "--1", "-.5", "+1", "1e5", "1E5", "inf", "NaN", ".5", "5.", "1.2.3", "1,000",
         "$5", "0x10",
     ] {
         assert_eq!(clean_price_text(bad), None, "{bad}");
@@ -3735,14 +3771,6 @@ fn bad_candle_and_drawing_arguments_never_reach_the_app() {
         ),
         (
             "degenview_add_drawings",
-            add(line(json!({"a": {"time": time_of_day(2), "price": 0}}))),
-        ),
-        (
-            "degenview_add_drawings",
-            add(line(json!({"a": {"time": time_of_day(2), "price": -4}}))),
-        ),
-        (
-            "degenview_add_drawings",
             add(line(
                 json!({"a": {"time": time_of_day(2), "price": 1, "price_from": "low"}}),
             )),
@@ -4017,9 +4045,31 @@ fn tool_schemas_use_only_standard_formats() {
     assert!(reply.body.contains("\"minimum\":0"), "{}", reply.body);
 }
 
+/// A formula is a symbol, so a client must not be told to cut one off short of what is read.
+#[test]
+fn a_symbol_may_be_as_long_as_a_formula() {
+    let harness = Harness::start(&[("c1", "tok", ALL)]);
+    let reply = rpc(&harness.url(), Some("tok"), "tools/list", json!({}));
+    let tools = reply.json()["result"]["tools"].clone();
+    let tools = tools.as_array().expect("tools");
+    for name in [
+        "degenview_add_chart",
+        "degenview_create_price_alert",
+        "degenview_get_market_candles",
+    ] {
+        let tool = tools.iter().find(|tool| tool["name"] == name).expect(name);
+        assert_eq!(
+            tool["inputSchema"]["properties"]["symbol"]["maxLength"],
+            degenview_market_core::market::formula::MAX_BYTES,
+            "{name}"
+        );
+    }
+}
+
 mod audit;
 mod chart_control;
 mod confirmation;
+mod data;
 mod drawing_tools;
 mod fundamentals;
 mod hardening;

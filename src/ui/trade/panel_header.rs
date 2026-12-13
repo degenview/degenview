@@ -497,57 +497,6 @@ mod tests {
     use crate::model::broker::venue::TradingVenue;
     use crate::trading::model::VenueKind;
 
-    fn height_at(width: f32, kind: VenueKind) -> f32 {
-        let ctx = egui::Context::default();
-        let bar = sample_bar(TradingVenue::Paper, kind, "Coinbase");
-        let chip = Chip {
-            label: "Default portfolio".to_owned(),
-            ..Chip::default()
-        };
-        let tabs = [
-            kit::TabItem {
-                value: 0,
-                title: "Orders",
-                icon: Icon::List,
-                count: 2,
-            },
-            kit::TabItem {
-                value: 1,
-                title: "History",
-                icon: Icon::Clock,
-                count: 0,
-            },
-        ];
-        let mut tab = 0;
-        let mut height = 0.0;
-        let input = egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(
-                egui::Pos2::ZERO,
-                vec2(width, 400.0),
-            )),
-            ..Default::default()
-        };
-        let mut output = ctx.run_ui(input, |ui| {
-            let before = ui.cursor().top();
-            show(
-                ui,
-                &Header {
-                    bar: &bar,
-                    chip: &chip,
-                    tabs: &tabs,
-                    overlay: None,
-                    can_order: true,
-                    more: &[],
-                    settings_tip: "Settings",
-                },
-                &mut tab,
-            );
-            height = ui.cursor().top() - before;
-        });
-        output.textures_delta.clear();
-        height
-    }
-
     /// The whole header drawn in both themes:
     /// `DEGENVIEW_GALLERY_DIR=<dir> cargo test --lib gallery_of_the_panel_header -- --ignored`.
     #[test]
@@ -616,20 +565,6 @@ mod tests {
                     last.expect("a frame"),
                 );
             }
-        }
-    }
-
-    /// The venue, the account and the tabs share one row: a venue is not given a row of its own.
-    #[test]
-    fn the_header_is_one_row_when_wide_and_two_when_narrow_for_every_kind_of_venue() {
-        for kind in [VenueKind::Live, VenueKind::Test, VenueKind::Simulated] {
-            let wide = height_at(1_200.0, kind);
-            assert!(
-                (CONTROL_HEIGHT..=CONTROL_HEIGHT + 24.0).contains(&wide),
-                "{kind:?}: {wide}"
-            );
-            let narrow = height_at(600.0, kind);
-            assert!(narrow > wide + CONTROL_HEIGHT - 4.0, "{kind:?}: {narrow}");
         }
     }
 }

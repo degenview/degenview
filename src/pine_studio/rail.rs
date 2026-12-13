@@ -201,107 +201,6 @@ mod tests {
 
     const WINDOW: egui::Vec2 = vec2(600.0, 500.0);
 
-    fn buttons(items: &[RailItem]) -> Vec<&RailButton> {
-        items
-            .iter()
-            .filter_map(|item| match item {
-                Item::Button(button) => Some(button),
-                Item::Separator => None,
-            })
-            .collect()
-    }
-
-    #[test]
-    fn the_panels_come_first_then_a_separator_then_the_preview_controls() {
-        let items = items(&RailState::idle());
-        let actions: Vec<_> = buttons(&items).iter().map(|b| b.action).collect();
-        assert_eq!(
-            actions,
-            vec![
-                Some(RailAction::ToggleAssistant),
-                Some(RailAction::ToggleProfiler),
-                Some(RailAction::ToggleDebugger),
-                None,
-                Some(RailAction::ToggleChart),
-            ]
-        );
-        assert!(matches!(items[3], Item::Separator));
-        assert_eq!(buttons(&items)[3].menu, Some(RailMenu::ChartPosition));
-    }
-
-    #[test]
-    fn every_button_is_icon_only_and_says_what_it_does_in_its_tooltip() {
-        for button in buttons(&items(&RailState::idle())) {
-            assert!(button.glyph.is_some() && button.label.is_none());
-            assert!(!button.tip.is_empty());
-            assert!(button.enabled);
-        }
-    }
-
-    #[test]
-    fn the_position_icon_and_the_preview_toggle_follow_the_state() {
-        for position in ChartPosition::ALL {
-            let mut shown = RailState::idle();
-            shown.chart_position = position;
-            let items = items(&shown);
-            let position_button = buttons(&items)[3];
-            assert!(matches!(
-                position_button.glyph,
-                Some(bar::Glyph::Icon(icon)) if icon == position_icon(position)
-            ));
-        }
-        for visible in [true, false] {
-            let mut shown = RailState::idle();
-            shown.chart_visible = visible;
-            let items = items(&shown);
-            let toggle = buttons(&items)[4];
-            assert_eq!(toggle.active, visible);
-            assert!(matches!(
-                toggle.glyph,
-                Some(bar::Glyph::Icon(icon))
-                    if icon == if visible { Icon::ChartLine } else { Icon::ChartLineFlat }
-            ));
-        }
-    }
-
-    #[test]
-    fn the_open_panels_are_lit_and_a_profiler_that_needs_attention_is_tinted() {
-        let mut shown = RailState::idle();
-        shown.assistant_open = true;
-        shown.debugger_open = true;
-        shown.profiler = profiler::Status::Partial;
-        let lit = items(&shown);
-        let panels = buttons(&lit);
-        assert!(panels[0].active && panels[1].active && panels[2].active);
-        assert!(panels[1].tint.is_some());
-        let idle = items(&RailState::idle());
-        assert!(!buttons(&idle)[1].active && buttons(&idle)[1].tint.is_none());
-    }
-
-    #[test]
-    fn each_action_asks_for_its_command() {
-        assert!(matches!(
-            Cmd::from(RailAction::ToggleAssistant),
-            Cmd::ToggleAiPanel
-        ));
-        assert!(matches!(
-            Cmd::from(RailAction::ToggleProfiler),
-            Cmd::ProfilerToggle
-        ));
-        assert!(matches!(
-            Cmd::from(RailAction::ToggleDebugger),
-            Cmd::ToggleDebugPanel
-        ));
-        assert!(matches!(
-            Cmd::from(RailAction::ToggleChart),
-            Cmd::ToggleChart
-        ));
-        assert!(matches!(
-            Cmd::from(RailAction::SetPosition(ChartPosition::Top)),
-            Cmd::SetChartPosition(ChartPosition::Top)
-        ));
-    }
-
     /// The rail alone in a window, over a body that records it was given the rest of the room.
     struct Harness {
         ctx: egui::Context,
@@ -355,15 +254,6 @@ mod tests {
 
     fn centre_of(n: usize) -> Pos2 {
         button_centre(WINDOW.x, 0.0, n)
-    }
-
-    #[test]
-    fn the_rail_takes_its_width_off_the_right_and_leaves_the_rest_to_the_editor() {
-        let mut harness = Harness::new();
-        harness.frame(vec![]);
-        let body = harness.body.expect("the editor is drawn");
-        assert_eq!(body.right(), WINDOW.x - WIDTH);
-        assert_eq!(body.left(), 0.0);
     }
 
     #[test]

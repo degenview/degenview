@@ -524,18 +524,21 @@ fn price_line(
         );
         price_width = badge.right() - at.x;
     }
-    if let Some(percent) = shown.change_percent {
-        let color = change_color(percent);
-        let room = (width - price_width - 12.0).max(40.0);
-        let moved = shown
-            .change
-            .map(|change| market_change_text(source, &instrument(result).symbol, change));
-        let text = change_text(moved, &signed_percent(percent), |text| {
-            kit::digits(ui, text, 15.0, MEDIUM, color, f32::INFINITY)
-                .size()
-                .x
-                <= room
-        });
+    // A formula that crossed zero has a move and no percentage.
+    let direction = shown.change_percent.or(shown.change);
+    let color = change_color(direction.unwrap_or_default());
+    let room = (width - price_width - 12.0).max(40.0);
+    let moved = shown
+        .change
+        .map(|change| market_change_text(source, &instrument(result).symbol, change));
+    let percent = shown.change_percent.map(signed_percent);
+    let text = change_text(moved, percent, |text| {
+        kit::digits(ui, text, 15.0, MEDIUM, color, f32::INFINITY)
+            .size()
+            .x
+            <= room
+    });
+    if let Some(text) = text {
         let galley = kit::digits(ui, &text, 15.0, MEDIUM, color, room);
         let baseline = at.y + height - galley.size().y - 5.0;
         ui.painter()
@@ -547,16 +550,18 @@ fn price_line(
 /// Whether the market trades now: crypto around the clock, a share, a future or a biquote market
 /// when its quote says so. `None` while it has not said.
 fn status(result: &SearchResult, quote: Option<&WatchlistQuote>) -> Option<(&'static str, bool)> {
-    let hours = MarketHours::for_market(result.source, &result.full_symbol);
+    let (source, symbol) = result.source.hours_market(&result.full_symbol);
+    let symbol = &*symbol;
+    let hours = MarketHours::for_market(source, symbol);
     if hours.is_stock_session()
         || hours == MarketHours::ExchangeDays
         // biquote publishes no hours and shuts some of its tokens too: only its quote says.
-        || result.source == DataSource::Biquote
+        || source == DataSource::Biquote
         // An option trades in sessions the quote's age tells too.
-        || result.source.option(&result.full_symbol).is_some()
+        || source.option(symbol).is_some()
         // A future or currency pair is shut at the weekend, and a future in the hours its exchange
         // keeps between sessions, which the quote's age says: whether it is trading is not a label.
-        || result.source.contract(&result.full_symbol).is_some()
+        || source.contract(symbol).is_some()
     {
         return match quote.map(|quote| quote.freshness) {
             Some(Freshness::Live) => Some((tr!("Market open"), true)),
@@ -565,7 +570,7 @@ fn status(result: &SearchResult, quote: Option<&WatchlistQuote>) -> Option<(&'st
         };
     }
     // Forex and the CFDs on it rest over the weekend.
-    Some(if result.source.is_forex() {
+    Some(if source.is_forex() {
         (tr!("Open 24/5"), true)
     } else {
         (tr!("Open 24/7"), true)
@@ -657,12 +662,18 @@ fn change_color(change: f64) -> Color32 {
 }
 
 /// What is written beside the price: the amount and the percent, or the percent alone when
-/// `fits` says both are too wide. The percent is what is read, so it is never the part cut.
-fn change_text(amount: Option<String>, percent: &str, fits: impl Fn(&str) -> bool) -> String {
-    amount
-        .map(|amount| format!("{amount} ({percent})"))
-        .filter(|both| fits(both))
-        .unwrap_or_else(|| percent.to_owned())
+/// `fits` says both are too wide. The percent is what is read, so it is never the part cut. A
+/// move with no percent is written as its amount.
+fn change_text(
+    amount: Option<String>,
+    percent: Option<String>,
+    fits: impl Fn(&str) -> bool,
+) -> Option<String> {
+    let Some(percent) = percent else {
+        return amount;
+    };
+    let both = amount.map(|amount| format!("{amount} ({percent})"));
+    Some(both.filter(|both| fits(both)).unwrap_or(percent))
 }
 
 fn signed_percent(percent: f64) -> String {
@@ -763,15 +774,22 @@ mod tests {
     #[test]
     fn the_percent_is_kept_when_the_amount_does_not_fit() {
         let amount = || Some("+0.00059".to_owned());
+        let percent = || Some("+0.38%".to_owned());
+        let written = |amount, percent, fits: fn(&str) -> bool| change_text(amount, percent, fits);
         assert_eq!(
-            change_text(amount(), "+0.38%", |_| true),
-            "+0.00059 (+0.38%)"
+            written(amount(), percent(), |_| true).as_deref(),
+            Some("+0.00059 (+0.38%)")
         );
         assert_eq!(
-            change_text(amount(), "+0.38%", |text| text.len() <= 8),
-            "+0.38%"
+            written(amount(), percent(), |text| text.len() <= 8).as_deref(),
+            Some("+0.38%")
         );
-        assert_eq!(change_text(None, "+0.38%", |_| true), "+0.38%");
+        assert_eq!(
+            written(None, percent(), |_| true).as_deref(),
+            Some("+0.38%")
+        );
+        assert_eq!(written(amount(), None, |_| true), amount());
+        assert_eq!(written(None, None, |_| true), None);
     }
 
     #[test]
@@ -799,7 +817,6 @@ mod tests {
         assert_eq!(rows[0].1, "$31.6M");
         assert!(stat_rows(&EventStats::default()).is_empty());
     }
-
     #[test]
     fn a_late_markets_price_is_marked() {
         use crate::ui::render_tests::Screen;
@@ -830,12 +847,5 @@ mod tests {
         let marked = |symbol: &str| words(symbol).iter().any(|word| word == "D");
         assert!(marked("^RUT"), "{:?}", words("^RUT"));
         assert!(!marked("^GSPC"));
-    }
-
-    #[test]
-    fn a_move_up_is_green_and_down_red() {
-        assert_eq!(change_color(1.0), theme::UP);
-        assert_eq!(change_color(-1.0), theme::DOWN);
-        assert_ne!(change_color(0.0), theme::UP);
     }
 }

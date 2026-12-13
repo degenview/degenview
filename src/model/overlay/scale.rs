@@ -25,12 +25,14 @@ pub fn baseline(visible: &[Option<f64>]) -> Option<f64> {
         .iter()
         .flatten()
         .copied()
-        .find(|value| value.is_finite() && *value > 0.0)
+        .find(|value| value.is_finite() && *value != 0.0)
 }
 
 /// `value` rebased so `baseline` sits at `reference` (the main series' reference price).
 pub fn rebase(value: f64, baseline: f64, reference: f64) -> f64 {
-    reference * value / baseline
+    // The change is measured against the size of each starting value, so up stays up when
+    // either series is below zero.
+    reference + reference.abs() * ((value - baseline) / baseline.abs())
 }
 
 /// What the legend and crosshair read for a main-scale overlay: its change in the chart's mode
@@ -70,7 +72,7 @@ impl OwnFit {
         if !(low.is_finite() && high.is_finite()) {
             return None;
         }
-        if high - low <= f64::EPSILON * high.abs().max(1.0) {
+        if high - low <= f64::EPSILON * high.abs().max(low.abs()) {
             let pad = (high.abs() * 0.01).max(f64::MIN_POSITIVE);
             return Some(Self {
                 low: low - pad,
@@ -152,11 +154,26 @@ mod tests {
     use super::*;
 
     #[test]
+    fn up_stays_up_when_either_series_is_below_zero() {
+        // A tenth up from the baseline is a tenth above the reference, whatever the signs.
+        for (value, baseline) in [(110.0, 100.0), (-90.0, -100.0)] {
+            for (reference, expected) in [(50.0, 55.0), (-50.0, -45.0)] {
+                let drawn = rebase(value, baseline, reference);
+                assert!(
+                    (drawn - expected).abs() < 1e-9,
+                    "{value} {reference}: {drawn}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn the_baseline_is_the_first_usable_visible_value() {
         assert_eq!(baseline(&[None, Some(4.0), Some(5.0)]), Some(4.0));
+        // Nothing divides by zero; a spread's value below it is a start like any other.
         assert_eq!(
             baseline(&[None, Some(f64::NAN), Some(0.0), Some(-1.0)]),
-            None
+            Some(-1.0)
         );
         assert_eq!(baseline(&[]), None);
     }

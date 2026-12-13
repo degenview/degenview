@@ -67,9 +67,13 @@ pub fn message(error: &ProviderError) -> String {
             }
             _ => tr!("Set up this provider's API key in Settings first.").to_owned(),
         },
-        ErrorKind::UnknownSymbol => {
-            tr!("{provider} does not list this market", provider = provider)
-        }
+        ErrorKind::UnknownSymbol => match error.venue.source {
+            // A layout or watchlist from another computer names series that only that one has.
+            DataSource::Custom => {
+                tr!("No series of this name is set up on this computer").to_owned()
+            }
+            _ => tr!("{provider} does not list this market", provider = provider),
+        },
         ErrorKind::Unsupported { timeframe } => {
             tr!(
                 "{provider} has no {timeframe} history",
@@ -160,6 +164,10 @@ mod tests {
         assert_eq!(
             said(DataSource::Gate, ErrorKind::UnknownSymbol),
             "Gate.io does not list this market"
+        );
+        assert_eq!(
+            said(DataSource::Custom, ErrorKind::UnknownSymbol),
+            "No series of this name is set up on this computer"
         );
         assert_eq!(
             said(

@@ -17,7 +17,7 @@ The pieces are the standard ones, so a translator's tools and a new engineer's e
 shared date helpers (`ui::kit::time_text`, `i18n::datetime`, Settings ▸ Appearance) are translated.
 **Spanish (Spain)** (`assets/locales/es.po`, tag `es`) was the first translation, **Simplified
 Chinese** (`assets/locales/zh.po`, tag `zh`) the second and **German** (`assets/locales/de.po`, tag
-`de`) the third, followed by **Russian** (`ru`) and **Hindi** (`assets/locales/hi.po`, tag `hi`), so the language card shows in release builds too; it hides itself whenever only one
+`de`) the third, followed by **Russian** (`ru`) and **Hindi** (`assets/locales/hi.po`, tag `hi`) and **Polish** (`assets/locales/pl.po`, tag `pl`), so the language card shows in release builds too; it hides itself whenever only one
 language is offered. The rest of the
 interface is still English literals; moving it over, directory by directory, is the next step.
 
@@ -231,7 +231,7 @@ verification are in [Translation](agent-guides/translation.md). The steps for th
 
 ### Packaging that names languages
 
-Spanish, Simplified Chinese, German, Russian and Hindi are listed in each of these (the macOS bundle, the Windows installer,
+Spanish, Simplified Chinese, German, Russian, Hindi and Polish are listed in each of these (the macOS bundle, the Windows installer,
 the Flatpak metainfo and desktop entry); a language added later is added to each, as follows:
 
 - **macOS bundle** (`tools/bundle.sh` writes both `Info.plist` files). Add `CFBundleDevelopmentRegion`
@@ -335,6 +335,15 @@ consonants), which egui does with `harfrust`; `devanagari_is_shaped_not_set_lett
 The font is the bundled Noto Sans Devanagari (`assets/fonts`), in every interface language, so a name
 typed in Hindi draws too. Text cut to a length by `char` may end inside a syllable. Hindi input methods
 are unchecked.
+
+### Polish
+
+`assets/locales/pl.po` is standard Polish, tagged `pl` (`pl-PL` reaches it). It was first drafted with a local
+language model (Bielik 11B) by a contributor and then corrected by hand: entries the draft left half in
+English were rewritten. It keeps tickers, provider names and product names
+such as Pine in English. Plural forms follow CLDR (`plural=(n==1 ? 0 : n%10>=2 &&
+n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2)`). Holdings is *Aktywa* everywhere (*Pozycje* is reserved for Positions), and Buy and Sell are the nouns *Kupno* and *Sprzedaż* in both the order form and the transaction lists. The Windows installer uses Inno Setup's own Polish file.
+It has had no native speaker's review and no pass over screens.
 
 ## Not done yet
 
