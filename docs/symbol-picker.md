@@ -149,11 +149,11 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     strike and the put at the right**, each its own contract. The bar (`options/rows.rs`) has the
     back button, the ticker, its price and who lists the chain; under it **Calls** and **Puts**
     head their halves and the columns are captioned. A side shows, outermost first, Delta,
-    Breakeven, IV, Last, Bid × Ask, Distance (the strike's gap to the share), Volume
+    Breakeven, IV, Last, Bid, Ask, Distance (the strike's gap to the share), Volume
     (with volume over open interest under it) and Open int. (with a bar as long as its share of
     the date's largest, green for calls and red for puts); the put side mirrors the call side with
-    Open int. next to the strike. Which of them fit is `Geometry`'s choice by need (Bid × Ask,
-    Open int., Volume, Delta, Breakeven, Distance, IV, Last; a narrow list drops from
+    Open int. next to the strike (the bid still comes before the ask, `Geometry::put_order`). Which of them fit is `Geometry`'s choice by need (Bid, Ask,
+    Open int., Volume, Delta, IV, Breakeven, Distance, Last; a narrow list drops from
     the end, never the prices) and the rest of the room is shared out in proportion. The sheet is
     wider than on the other tabs (`OPTIONS_WIDTH`) only while a chain is open, and eases between the
     two widths (`SymbolPicker::sheet_width`; it starts at the right one when the picker opens). The

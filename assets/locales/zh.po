@@ -24195,9 +24195,15 @@ msgctxt "market kind"
 msgid "Option"
 msgstr "期权"
 
+#: src/ui/chart/symbol_picker/options/rows.rs
 msgctxt "option chain column"
-msgid "Bid × Ask"
-msgstr "买价 × 卖价"
+msgid "Ask"
+msgstr "卖价"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "Bid"
+msgstr "买价"
 
 msgctxt "option chain column"
 msgid "Breakeven"

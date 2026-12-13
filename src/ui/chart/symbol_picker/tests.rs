@@ -780,7 +780,8 @@ fn the_share_s_price_is_a_line_between_its_strikes_and_each_side_shows_its_open_
         "Calls",
         "Puts",
         "Strike",
-        "Bid × Ask",
+        "Bid",
+        "Ask",
         "Open int.",
         "Volume",
     ] {
