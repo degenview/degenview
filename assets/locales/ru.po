@@ -26675,3 +26675,153 @@ msgstr "Данные по акциям США поступают от Alpaca. Д
 #: src/ui/fundamentals/message.rs
 msgid "{provider} did not accept the saved login."
 msgstr "{provider} не принял сохранённый вход."
+
+msgid "Portable backup"
+msgstr "Переносимая резервная копия"
+
+msgid "Working on the backup…"
+msgstr "Обработка резервной копии…"
+
+msgid "Encrypted backup saved."
+msgstr "Зашифрованная резервная копия сохранена."
+
+msgid "Transfer watchlists, layouts, tabs, drawings, Pine scripts and preferences between desktop installations in one encrypted file."
+msgstr "Переносите списки наблюдения, макеты, вкладки, рисунки, скрипты Pine и настройки между настольными установками в одном зашифрованном файле."
+
+msgid "Restoring replaces this installation’s portable settings and content, including collections that are empty in the backup."
+msgstr "Восстановление заменяет переносимые настройки и содержимое этой установки, включая коллекции, которые в копии пусты."
+
+msgid "Export backup…"
+msgstr "Экспортировать резервную копию…"
+
+msgid "Restore backup…"
+msgstr "Восстановить резервную копию…"
+
+msgid "Credentials, broker connections, webhook endpoints, permissions, proxy settings, iCloud Sync state, portfolios, paper accounts, orders, alerts, window positions and caches stay on this computer."
+msgstr "Учётные данные, подключения к брокерам, адреса вебхуков, разрешения, настройки прокси, состояние синхронизации iCloud, портфели, учебные счета, заявки, оповещения, положение окон и кэш остаются на этом компьютере."
+
+msgid "Choose a unique passphrase with at least 16 characters. The passphrase cannot be recovered. Script source and drafts may contain private information."
+msgstr "Выберите уникальную парольную фразу из 16 или более символов. Восстановить её невозможно. Исходный код и черновики скриптов могут содержать личные данные."
+
+msgid "Passphrase"
+msgstr "Парольная фраза"
+
+msgid "Repeat passphrase"
+msgstr "Повторите парольную фразу"
+
+msgid "Choose where to save…"
+msgstr "Выбрать место сохранения…"
+
+msgid "Review backup"
+msgstr "Проверить резервную копию"
+
+msgid "Created {date} with DegenView {version}"
+msgstr "Создано {date} в DegenView {version}"
+
+msgid "Open tabs"
+msgstr "Открытые вкладки"
+
+msgid "Chart templates"
+msgstr "Шаблоны графиков"
+
+msgid "Drawing templates"
+msgstr "Шаблоны рисунков"
+
+msgid "Editor themes"
+msgstr "Темы редактора"
+
+msgid "Shared drawings"
+msgstr "Общие рисунки"
+
+msgid "Chart drawings"
+msgstr "Рисунки на графиках"
+
+msgid "Script drafts"
+msgstr "Черновики скриптов"
+
+msgid "Script revisions"
+msgstr "Версии скриптов"
+
+msgid "Collection"
+msgstr "Коллекция"
+
+msgid "On this device"
+msgstr "На этом устройстве"
+
+msgid "In the backup"
+msgstr "В резервной копии"
+
+msgid "Provider credentials are missing for {providers}. Their markets will stay in place."
+msgstr "Отсутствуют учётные данные для {providers}. Их рынки останутся на месте."
+
+msgid "DegenView will save an encrypted copy of the current settings before replacing them. Restore that file with the same passphrase to undo this change."
+msgstr "DegenView сохранит зашифрованную копию текущих настроек перед заменой. Чтобы отменить изменение, восстановите этот файл с той же парольной фразой."
+
+msgid "Replace and restart"
+msgstr "Заменить и перезапустить"
+
+msgid "The passphrase is incorrect or the backup is damaged."
+msgstr "Неверная парольная фраза или резервная копия повреждена."
+
+msgid "This backup was made with an unsupported format version."
+msgstr "Версия формата этой резервной копии не поддерживается."
+
+msgid "The backup exceeds the supported size limits."
+msgstr "Размер резервной копии превышает допустимый предел."
+
+msgid "This file is not a DegenView backup."
+msgstr "Этот файл не является резервной копией DegenView."
+
+msgid "The backup or profile contains incomplete or invalid data."
+msgstr "Резервная копия или профиль содержит неполные или недопустимые данные."
+
+msgid "DegenView could not read or write the backup or profile. Check the file, permissions and available space."
+msgstr "DegenView не удалось прочитать или записать резервную копию либо профиль. Проверьте файл, разрешения и свободное место."
+
+msgid "Turn off iCloud Sync and finish any pending uploads before restoring."
+msgstr "Перед восстановлением завершите ожидающие отправки и выключите синхронизацию iCloud."
+
+msgid "DegenView could not get exclusive access to this profile. Close other instances or retry after the background alert service finishes its current check."
+msgstr "DegenView не удалось получить исключительный доступ к профилю. Закройте другие экземпляры или повторите попытку после текущей проверки фоновой службы оповещений."
+
+msgid "Pine alert {id} depends on a chart or script that would change. Review that alert before restoring."
+msgstr "Оповещение Pine {id} зависит от графика или скрипта, который изменится. Проверьте это оповещение перед восстановлением."
+
+msgid "A card for all portfolios depends on a different set of active portfolios on this computer."
+msgstr "Карточка всех портфелей зависит от другого набора активных портфелей, чем на этом компьютере."
+
+msgid "A portfolio card depends on portfolio {id}, which does not match this computer’s ledger."
+msgstr "Карточка портфеля зависит от портфеля {id}, который не соответствует журналу на этом компьютере."
+
+msgid "The profile or script library changed during backup. Review it again before continuing."
+msgstr "Профиль или библиотека скриптов изменились во время резервного копирования. Проверьте копию ещё раз перед продолжением."
+
+msgid "A script name, file or backup destination is unsafe or conflicts with an existing file."
+msgstr "Имя скрипта, файл или путь назначения копии небезопасны либо конфликтуют с существующим файлом."
+
+msgid "DegenView could not get the randomness needed to encrypt the backup."
+msgstr "DegenView не удалось получить случайные данные для шифрования резервной копии."
+
+msgid "DegenView must recover this profile before opening it again. The recovery files are in {path}."
+msgstr "DegenView должен восстановить профиль перед повторным открытием. Файлы восстановления находятся в {path}."
+
+msgid "Export or restore an encrypted copy of your settings and workspace."
+msgstr "Экспортируйте или восстановите зашифрованную копию настроек и рабочего пространства."
+
+msgid "Open backup tools…"
+msgstr "Открыть инструменты резервного копирования…"
+
+msgid "DegenView backup"
+msgstr "Резервная копия DegenView"
+
+msgid "Choose a backup"
+msgstr "Выберите резервную копию"
+
+msgid "Save encrypted backup"
+msgstr "Сохранить зашифрованную резервную копию"
+
+msgid "Another operation is using this profile. Try again shortly."
+msgstr "Этот профиль занят другой операцией. Повторите попытку чуть позже."
+
+msgid "Custom data sources and their observations stay on this computer."
+msgstr "Пользовательские источники данных и их наблюдения остаются на этом компьютере."

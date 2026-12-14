@@ -24934,3 +24934,153 @@ msgstr "Los datos de acciones de EE. UU. vienen de Alpaca. Basta con una cuenta 
 #: src/ui/fundamentals/message.rs
 msgid "{provider} did not accept the saved login."
 msgstr "{provider} no aceptó el inicio de sesión guardado."
+
+msgid "Portable backup"
+msgstr "Copia de seguridad portátil"
+
+msgid "Working on the backup…"
+msgstr "Procesando la copia de seguridad…"
+
+msgid "Encrypted backup saved."
+msgstr "Se guardó la copia de seguridad cifrada."
+
+msgid "Transfer watchlists, layouts, tabs, drawings, Pine scripts and preferences between desktop installations in one encrypted file."
+msgstr "Transfiere listas de seguimiento, diseños, pestañas, dibujos, scripts de Pine y preferencias entre instalaciones de escritorio en un solo archivo cifrado."
+
+msgid "Restoring replaces this installation’s portable settings and content, including collections that are empty in the backup."
+msgstr "La restauración reemplaza los ajustes y contenidos portátiles de esta instalación, incluidas las colecciones vacías en la copia."
+
+msgid "Export backup…"
+msgstr "Exportar copia de seguridad…"
+
+msgid "Restore backup…"
+msgstr "Restaurar copia de seguridad…"
+
+msgid "Credentials, broker connections, webhook endpoints, permissions, proxy settings, iCloud Sync state, portfolios, paper accounts, orders, alerts, window positions and caches stay on this computer."
+msgstr "Las credenciales, las conexiones con brókeres, los destinos de webhooks, los permisos, el proxy, el estado de sincronización con iCloud, las carteras, las cuentas de simulación, las órdenes, las alertas, las posiciones de las ventanas y las cachés se quedan en este equipo."
+
+msgid "Choose a unique passphrase with at least 16 characters. The passphrase cannot be recovered. Script source and drafts may contain private information."
+msgstr "Elige una frase de contraseña única de al menos 16 caracteres. No se puede recuperar. El código de los scripts y sus borradores pueden contener información privada."
+
+msgid "Passphrase"
+msgstr "Frase de contraseña"
+
+msgid "Repeat passphrase"
+msgstr "Repite la frase de contraseña"
+
+msgid "Choose where to save…"
+msgstr "Elegir dónde guardar…"
+
+msgid "Review backup"
+msgstr "Revisar copia de seguridad"
+
+msgid "Created {date} with DegenView {version}"
+msgstr "Creada el {date} con DegenView {version}"
+
+msgid "Open tabs"
+msgstr "Pestañas abiertas"
+
+msgid "Chart templates"
+msgstr "Plantillas de gráficos"
+
+msgid "Drawing templates"
+msgstr "Plantillas de dibujo"
+
+msgid "Editor themes"
+msgstr "Temas del editor"
+
+msgid "Shared drawings"
+msgstr "Dibujos compartidos"
+
+msgid "Chart drawings"
+msgstr "Dibujos en gráficos"
+
+msgid "Script drafts"
+msgstr "Borradores de scripts"
+
+msgid "Script revisions"
+msgstr "Revisiones de scripts"
+
+msgid "Collection"
+msgstr "Colección"
+
+msgid "On this device"
+msgstr "En este dispositivo"
+
+msgid "In the backup"
+msgstr "En la copia de seguridad"
+
+msgid "Provider credentials are missing for {providers}. Their markets will stay in place."
+msgstr "Faltan las credenciales de {providers}. Sus mercados permanecerán en su sitio."
+
+msgid "DegenView will save an encrypted copy of the current settings before replacing them. Restore that file with the same passphrase to undo this change."
+msgstr "DegenView guardará una copia cifrada de los ajustes actuales antes de reemplazarlos. Restaura ese archivo con la misma frase de contraseña para deshacer el cambio."
+
+msgid "Replace and restart"
+msgstr "Reemplazar y reiniciar"
+
+msgid "The passphrase is incorrect or the backup is damaged."
+msgstr "La frase de contraseña es incorrecta o la copia de seguridad está dañada."
+
+msgid "This backup was made with an unsupported format version."
+msgstr "Esta copia se creó con una versión de formato no compatible."
+
+msgid "The backup exceeds the supported size limits."
+msgstr "La copia de seguridad supera los límites de tamaño admitidos."
+
+msgid "This file is not a DegenView backup."
+msgstr "Este archivo no es una copia de seguridad de DegenView."
+
+msgid "The backup or profile contains incomplete or invalid data."
+msgstr "La copia de seguridad o el perfil contiene datos incompletos o no válidos."
+
+msgid "DegenView could not read or write the backup or profile. Check the file, permissions and available space."
+msgstr "DegenView no pudo leer o escribir la copia de seguridad o el perfil. Comprueba el archivo, los permisos y el espacio disponible."
+
+msgid "Turn off iCloud Sync and finish any pending uploads before restoring."
+msgstr "Completa las subidas pendientes y desactiva la sincronización con iCloud antes de restaurar."
+
+msgid "DegenView could not get exclusive access to this profile. Close other instances or retry after the background alert service finishes its current check."
+msgstr "DegenView no pudo obtener acceso exclusivo al perfil. Cierra las demás instancias o vuelve a intentarlo cuando el servicio de alertas en segundo plano termine la comprobación actual."
+
+msgid "Pine alert {id} depends on a chart or script that would change. Review that alert before restoring."
+msgstr "La alerta de Pine {id} depende de un gráfico o script que cambiaría. Revisa esa alerta antes de restaurar."
+
+msgid "A card for all portfolios depends on a different set of active portfolios on this computer."
+msgstr "Una tarjeta de todas las carteras depende de un conjunto distinto de carteras activas en este equipo."
+
+msgid "A portfolio card depends on portfolio {id}, which does not match this computer’s ledger."
+msgstr "Una tarjeta depende de la cartera {id}, que no coincide con el registro de este equipo."
+
+msgid "The profile or script library changed during backup. Review it again before continuing."
+msgstr "El perfil o la biblioteca de scripts cambió durante la copia de seguridad. Vuelve a revisarla antes de continuar."
+
+msgid "A script name, file or backup destination is unsafe or conflicts with an existing file."
+msgstr "El nombre de un script, un archivo o el destino de la copia no es seguro o entra en conflicto con un archivo existente."
+
+msgid "DegenView could not get the randomness needed to encrypt the backup."
+msgstr "DegenView no pudo obtener los datos aleatorios necesarios para cifrar la copia de seguridad."
+
+msgid "DegenView must recover this profile before opening it again. The recovery files are in {path}."
+msgstr "DegenView debe recuperar este perfil antes de volver a abrirlo. Los archivos de recuperación están en {path}."
+
+msgid "Export or restore an encrypted copy of your settings and workspace."
+msgstr "Exporta o restaura una copia cifrada de tus ajustes y espacio de trabajo."
+
+msgid "Open backup tools…"
+msgstr "Abrir herramientas de copia de seguridad…"
+
+msgid "DegenView backup"
+msgstr "Copia de seguridad de DegenView"
+
+msgid "Choose a backup"
+msgstr "Elige una copia de seguridad"
+
+msgid "Save encrypted backup"
+msgstr "Guardar copia de seguridad cifrada"
+
+msgid "Another operation is using this profile. Try again shortly."
+msgstr "Otra operación está usando este perfil. Vuelve a intentarlo en unos instantes."
+
+msgid "Custom data sources and their observations stay on this computer."
+msgstr "Las fuentes de datos personalizadas y sus observaciones se quedan en este equipo."

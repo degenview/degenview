@@ -86,6 +86,12 @@ impl Store {
     }
 }
 
+impl crate::store::Document for StoredAsset {
+    fn document_id(&self) -> String {
+        self.id.clone()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -121,7 +127,7 @@ mod tests {
         assert_eq!(store.asset_ids().unwrap(), std::slice::from_ref(&kept.id));
         assert!(store.asset("0".repeat(64).as_str()).unwrap().is_none());
         assert!(!store.has_asset("nothing").unwrap());
-        assert!(ingest::verified_bytes(&kept).is_some());
+        assert!(crate::model::annotation::asset::verified_bytes(&kept).is_some());
     }
 
     #[test]

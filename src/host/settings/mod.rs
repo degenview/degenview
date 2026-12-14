@@ -40,6 +40,7 @@ use std::time::Duration;
 
 /// Something the Settings window asked for that only the caller can do.
 pub enum SettingsHostAction {
+    OpenBackup,
     UpdateNotifications(AlertNotificationSettings),
     RetryRegistration,
     OpenLoginItems,
@@ -331,6 +332,7 @@ impl SettingsHost {
                     self.apply_webhook(action, store, &endpoints, now_ms, &mut out);
                 }
                 SettingsAction::Storage(action) => self.apply_storage(action, ctx),
+                SettingsAction::OpenBackup => out.push(SettingsHostAction::OpenBackup),
                 SettingsAction::Tiingo(action) => self.apply_tiingo(action, store, ctx),
                 SettingsAction::DataSources(action) => {
                     self.data_sources

@@ -218,6 +218,15 @@ pub fn run_alert_agent() -> Result<(), Box<dyn std::error::Error>> {
         }
         std::thread::sleep(Duration::from_millis(250));
     };
+    let startup = loop {
+        match store::backup::agent_lease(&directory) {
+            Ok(lease) => break lease,
+            Err(crate::store::backup::Error::Busy | crate::store::backup::Error::Recovery(_)) => {
+                wait_for_callbacks();
+            }
+            Err(error) => return Err(error.into()),
+        }
+    };
     let store = store::open_default()?;
     // This process is separate from the app: it reads the proxy setting when it starts and
     // follows what the app saves after (`net::follow`, in the loop).
@@ -240,16 +249,35 @@ pub fn run_alert_agent() -> Result<(), Box<dyn std::error::Error>> {
         AlertHost::load(&store, now_ms())
     };
     let mut runner = AlertRuntimeRunner::new(AlertRuntimeOwner::Agent);
+    let mut committed = store::backup::commit_marker(&lock(&store))?;
+    drop(startup);
 
     loop {
-        crate::service::net::follow(&lock(&store));
-        language.follow(&lock(&store));
         let now = now_ms();
-        data.follow(&directory, &store, &host.active_instruments(), now);
         if now.saturating_sub(rates_refreshed_at) >= 3_600_000 {
             rates = refresh_rates(&fx);
             rates_refreshed_at = now;
         }
+        let lease = match store::backup::agent_lease(&directory) {
+            Ok(lease) => lease,
+            Err(crate::store::backup::Error::Busy | crate::store::backup::Error::Recovery(_)) => {
+                wait_for_callbacks();
+                continue;
+            }
+            Err(error) => return Err(error.into()),
+        };
+        {
+            let store = lock(&store);
+            let restored = store::backup::commit_marker(&store)?;
+            if restored != committed {
+                host = AlertHost::load(&store, now);
+                runner.invalidate_quotes();
+                committed = restored;
+            }
+            crate::service::net::follow(&store);
+            language.follow(&store);
+        }
+        data.follow(&directory, &store, &host.active_instruments(), now);
         runner.tick(
             &mut host,
             &store,
@@ -260,6 +288,7 @@ pub fn run_alert_agent() -> Result<(), Box<dyn std::error::Error>> {
             AlertServiceState::Enabled,
             now,
         );
+        drop(lease);
         wait_for_callbacks();
     }
 }

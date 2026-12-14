@@ -68,6 +68,15 @@ pub fn surroundings(targets: &Targets) -> (Taken, ChartAppearance) {
 
 /// Plans `order` against the names in use now, and writes it.
 pub fn commit(order: &Order, targets: &Targets) -> Summary {
+    let lease = degenview_market_core::lock::lock(&targets.store).backup_writer_lease();
+    let Ok(_lease) = lease else {
+        return Summary {
+            failures: vec![
+                tr!("Another operation is using this profile. Try again shortly.").into(),
+            ],
+            ..Summary::default()
+        };
+    };
     let (taken, base) = surroundings(targets);
     let plan = plan::plan(
         &order.library,

@@ -613,7 +613,7 @@ impl PineStudio {
             .shared
             .lock()
             .ok()
-            .and_then(|s| s.setting(library::demo::SEEDED_KEY))
+            .and_then(|s| s.setting(crate::store::scripts::DEMOS_SEEDED_KEY))
             .unwrap_or(false);
         if !seeded
             && self
@@ -634,7 +634,7 @@ impl PineStudio {
                 .is_some()
             && let Ok(shared) = self.shared.lock()
         {
-            let _ = shared.set_setting(library::demo::SEEDED_KEY, &true);
+            let _ = shared.set_setting(crate::store::scripts::DEMOS_SEEDED_KEY, &true);
         }
         self.refresh();
         self.import_swift_inputs();

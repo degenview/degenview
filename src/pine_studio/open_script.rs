@@ -169,7 +169,7 @@ impl PineStudio {
 
     /// Writes the pending draft now (switching scripts or closing).
     pub(super) fn flush_draft(&mut self) {
-        let Some(open) = self.open.as_mut() else {
+        let Some(open) = self.open.as_ref() else {
             return;
         };
         if open.editor.has_pending_draft() && open.editor.is_dirty() {
@@ -181,6 +181,31 @@ impl PineStudio {
             };
             self.with_store(|store| store.save_draft(&draft));
         }
+    }
+
+    pub(crate) fn flush_backup_draft(
+        &mut self,
+    ) -> Result<(), crate::store::scripts::ScriptStoreError> {
+        let Some(open) = self.open.as_ref().filter(|open| open.editor.is_dirty()) else {
+            return Ok(());
+        };
+        let draft = ScriptDraft {
+            script_id: open.id.clone(),
+            source: open.editor.source.clone(),
+            modified_at_ms: now_ms(),
+            based_on_revision_id: None,
+        };
+        let store = self
+            .script_store
+            .as_mut()
+            .ok_or(crate::store::scripts::ScriptStoreError::MissingScript)?;
+        if store
+            .draft(&draft.script_id)?
+            .is_some_and(|saved| saved.source == draft.source)
+        {
+            return Ok(());
+        }
+        store.save_draft(&draft)
     }
 
     /// The text in the editor if `id` is the open script: what the person sees, which can be ahead

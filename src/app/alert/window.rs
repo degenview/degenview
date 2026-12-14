@@ -87,6 +87,7 @@ impl AlertsWindow {
 
 /// What the Alerts window's callback reads and changes; cloned into it each frame.
 pub(super) struct AlertsWindowEnv {
+    pub(super) backup_frozen: Arc<AtomicBool>,
     pub(super) window: AlertsWindow,
     pub(super) alert_host: Arc<Mutex<AlertHost>>,
     pub(super) registration: AlertRegistration,
@@ -117,6 +118,10 @@ pub(super) fn sync_viewport(ctx: &egui::Context, env: AlertsWindowEnv) {
 /// Lock order: the store, then the window's state, then the alert host, the Pine host, the
 /// Settings host or the registration's locks, one at a time.
 fn show(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
+    if env.backup_frozen.load(Ordering::Acquire) {
+        crate::ui::settings::backup::paused(ui);
+        return;
+    }
     if ui.input(|input| input.viewport().close_requested()) {
         env.window.open.store(false, Ordering::Release);
         if let Ok(store) = env.store.lock()

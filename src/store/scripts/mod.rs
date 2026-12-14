@@ -7,6 +7,7 @@
 //! renames and moves) and falls back to `index.json` (id → file name) for editors whose atomic
 //! saves drop extended attributes.
 
+pub(crate) mod backup;
 pub mod registry;
 
 use crate::clock::now_ms;
@@ -24,6 +25,9 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+
+/// The first Pine Studio launch has populated the library, or the library was restored whole.
+pub(crate) const DEMOS_SEEDED_KEY: &str = "scripts.demosSeeded";
 
 pub const COMPILER_VERSION: &str = "pine-local-12";
 #[cfg(target_os = "macos")]
@@ -138,6 +142,15 @@ impl ScriptStore {
     pub fn default_location() -> Option<Self> {
         let base = crate::paths::data_dir()?;
         Some(Self::new(base.join("Scripts"), base.join("ScriptMetadata")))
+    }
+
+    pub(crate) fn background_lease(
+        &self,
+    ) -> std::result::Result<Option<fs::File>, crate::store::backup::Error> {
+        match self.scripts_dir.parent() {
+            Some(directory) => crate::store::backup::writer_lease(directory),
+            None => Ok(None),
+        }
     }
 
     /// Always rescans the folder, so files added, edited or renamed outside the app show up.
@@ -872,11 +885,14 @@ fn system_time_ms(time: std::time::SystemTime) -> i64 {
 
 /// UTF-8, falling back to ISO Latin-1.
 fn read_source(path: &Path) -> Option<String> {
-    let data = fs::read(path).ok()?;
-    Some(match String::from_utf8(data) {
+    Some(decode_source(fs::read(path).ok()?))
+}
+
+fn decode_source(data: Vec<u8>) -> String {
+    match String::from_utf8(data) {
         Ok(text) => text,
         Err(error) => error.into_bytes().iter().map(|&b| b as char).collect(),
-    })
+    }
 }
 
 fn read_json<T: DeserializeOwned>(path: &Path) -> Option<T> {

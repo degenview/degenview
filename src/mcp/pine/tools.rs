@@ -831,6 +831,9 @@ impl DegenViewMcp {
             let mut store = shared.script_store().ok_or_else(|| {
                 McpError::AppUnavailable("The script library is unavailable".into())
             })?;
+            let _lease = store.background_lease().map_err(|_| {
+                McpError::AppUnavailable("The script library is unavailable".into())
+            })?;
             job(&mut store)
         });
         // If this call is dropped (the client went away), a job still waiting for a thread is

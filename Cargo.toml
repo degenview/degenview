@@ -152,6 +152,10 @@ hyper = { version = "1.12.0", features = ["http1", "server"] }
 hyper-util = { version = "0.1.21", features = ["tokio"] }
 schemars = "1.2.2"
 getrandom = "0.4.3"
+aes-gcm = { version = "=0.10.3", default-features = false, features = ["aes", "zeroize"] }
+pbkdf2 = { version = "=0.13.0", default-features = false, features = ["sha2"] }
+tempfile = "=3.27.0"
+zeroize = "=1.9.1"
 subtle = "2.6.1"
 http = "1.5.0"
 tokio-util = "0.7.20"
@@ -184,6 +188,7 @@ rustls-native-certs = "0.8"
 
 # Secret storage on Linux (docs/flatpak.md): the Secret Service, or the Secret portal in a Flatpak.
 [target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
 oo7 = "0.7"
 # The XDG file chooser portal, which a Flatpak has no other way to reach a file through. No GTK:
 # `rfd` talks to the portal itself and loads libdbus when a dialog opens.
@@ -203,7 +208,7 @@ tar.workspace = true
 # The system's own open and save panels (`service::system::file_dialog`).
 rfd = { version = "0.18", default-features = false }
 zip.workspace = true
-windows-sys = { version = "0.61.2", default-features = false, features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_Security_Credentials", "Win32_Security_Cryptography", "Win32_System_Registry", "Win32_System_Time", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61.2", default-features = false, features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_Security_Credentials", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_Registry", "Win32_System_Time", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"

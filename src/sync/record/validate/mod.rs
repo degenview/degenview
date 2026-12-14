@@ -6,7 +6,6 @@
 use super::policy::EntityKind;
 use super::{FAVORITES_ID, MAX_RAW_PAYLOAD_BYTES, SCHEMA_VERSION, SyncRecord};
 use crate::model::annotation::asset::StoredAsset;
-use crate::service::annotation::ingest;
 use serde_json::Value;
 
 /// Same bound the Pine lexer enforces on a source (`Limits::source_characters`).
@@ -125,7 +124,7 @@ fn check(record: &SyncRecord, value: &Value) -> Result<(), String> {
             if asset.id != id {
                 return Err("a picture's id is not its record's".into());
             }
-            ingest::verified_bytes(&asset)
+            crate::model::annotation::asset::verified_bytes(&asset)
                 .map(|_| ())
                 .ok_or_else(|| "a picture is not what its name says".into())
         }

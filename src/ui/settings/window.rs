@@ -166,6 +166,7 @@ pub enum SettingsAction {
     Webhook(WebhookSettingsAction),
     /// A request from the Storage page: read the cache sizes, or clear the cache.
     Storage(StorageAction),
+    OpenBackup,
     /// A request from the Tiingo page about the history kept on this computer.
     Tiingo(TiingoAction),
     /// The Data Sources page asked for something.
@@ -684,7 +685,19 @@ pub fn show(
                 &mut page,
                 section,
                 tr!("Logos and lookups saved on this computer so they appear instantly."),
-                |ui| storage::body(ui, &mut state.storage, &mut storage_actions),
+                |ui| {
+                    card(ui, |ui| {
+                        ui.strong(tr!("Portable backup"));
+                        ui.label(tr!(
+                            "Export or restore an encrypted copy of your settings and workspace."
+                        ));
+                        if ui.button(tr!("Open backup tools…")).clicked() {
+                            actions.push(SettingsAction::OpenBackup);
+                        }
+                    });
+                    ui.add_space(12.0);
+                    storage::body(ui, &mut state.storage, &mut storage_actions);
+                },
             );
             actions.extend(storage_actions.into_iter().map(SettingsAction::Storage));
         }
