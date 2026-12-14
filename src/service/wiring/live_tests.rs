@@ -2125,3 +2125,30 @@ fn live_crypto_cap_serves_every_index_at_five_minutes_one_hour_and_one_day() {
         "TOTAL {total} is not within 1 % of the top 125's {top_125}"
     );
 }
+
+/// Polymarket's price history moved from the CLOB (retired, `410 Gone`) to the data API's
+/// `/v2/prices-history`: the busiest live market still draws a line at a minute, an hour and a day.
+#[test]
+#[ignore = "needs the network"]
+fn live_polymarket_serves_a_price_line_from_the_data_api() {
+    use degenview_market::venue::search::Trending;
+    let polymarket = &venues().polymarket;
+    let token = polymarket
+        .fetch_trending(5)
+        .expect("trending")
+        .into_iter()
+        .map(|hit| hit.full_symbol)
+        .next()
+        .expect("a live market");
+    for timeframe in [Timeframe::MINUTE_1, Timeframe::HOUR_1, Timeframe::DAY_1] {
+        let line = fetch_klines(DataSource::Polymarket, &token, timeframe, 300)
+            .unwrap_or_else(|error| panic!("{timeframe} of {token}: {error:?}"));
+        // A market under a day old has one daily point: the newest.
+        let wanted = if timeframe == Timeframe::DAY_1 { 1 } else { 2 };
+        assert!(line.len() >= wanted, "{timeframe}: {} points", line.len());
+        assert!(
+            line.iter().all(|point| (0.0..=1.0).contains(&point.close)),
+            "{timeframe}"
+        );
+    }
+}
