@@ -140,7 +140,7 @@ fn a_chart_takes_its_forming_candle_from_a_socket_on_thirteen_venues_and_sevente
 }
 
 #[test]
-fn watchlist_prices_come_from_a_ticker_socket_on_twelve_venues() {
+fn watchlist_prices_come_from_a_ticker_socket_on_thirteen_venues() {
     assert_eq!(
         having(|venue| venue.quote_stream().is_some()),
         [
@@ -154,6 +154,7 @@ fn watchlist_prices_come_from_a_ticker_socket_on_twelve_venues() {
             Bitvavo,
             Bitstamp,
             Hyperliquid,
+            Alpaca,
             Tiingo,
             Biquote
         ]

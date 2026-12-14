@@ -24,6 +24,7 @@ pub use provider::Supply;
 
 use crate::clock::now_ms;
 use crate::model::alert::AlertProviderHealth;
+use crate::service::keychain::api_keys;
 use crate::service::venues;
 use degenview_market::venue::streams::{QuoteStream, StreamTick};
 use degenview_market_core::{DataSource, InstrumentId};
@@ -36,9 +37,10 @@ use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-/// How often the loop drains the tick channel: a busy feed becomes a few updates
-/// a second per product.
-const TICK: Duration = Duration::from_millis(250);
+/// How often the loop drains the tick channel: a busy feed becomes up to twenty book and repaint
+/// updates a second, so a stock's trades show as they come. The 5 s round beside it keeps its own
+/// pace.
+const TICK: Duration = Duration::from_millis(50);
 
 #[derive(Clone)]
 pub struct WatchlistQuoteCoordinator {
@@ -97,6 +99,12 @@ impl WatchlistQuoteCoordinator {
         lock(&self.inner.engine).update_leased(owner, instruments, visible, now_ms());
     }
 
+    /// The market `owner`'s sidebar has selected: the only one a socket that follows the focused
+    /// row streams (Alpaca's), and `None` for no selection.
+    pub fn set_sidebar_focus(&self, owner: u64, focus: Option<InstrumentId>) {
+        lock(&self.inner.engine).set_focus(owner, focus, now_ms());
+    }
+
     /// Drops a window's demand when it closes.
     pub fn release(&self, owner: u64) {
         lock(&self.inner.engine).release(owner, now_ms());
@@ -131,11 +139,22 @@ fn run(
         .filter_map(|venue| Some((venue.info().id, venue.quote_stream()?)))
         .collect();
     let mut last_round = i64::MIN / 2;
+    // Saving or removing Alpaca's keys opens or closes its socket without a restart, so its stamp
+    // is read every tick: an atomic, never the Keychain.
+    let mut keys = api_keys::key_stamp(DataSource::Alpaca);
     let mut seen_revision = book.revision();
 
     while !shutdown.load(Ordering::Acquire) {
         std::thread::sleep(TICK);
         let now = now_ms();
+        let stamp = api_keys::key_stamp(DataSource::Alpaca);
+        if stamp != keys {
+            keys = stamp;
+            lock(engine).refresh_supplies(provider.as_ref(), now);
+            // A replaced key is used by a new connection; removing the open one makes the next
+            // pass open it with the keys now saved.
+            sockets.remove(&DataSource::Alpaca);
+        }
         let (streams, interval, active, renew) = {
             let mut guard = lock(engine);
             guard.expire_leases(now);

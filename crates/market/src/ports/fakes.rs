@@ -223,6 +223,11 @@ impl Credentials for FakeCredentials {
         lock(&self.alpaca).clone()
     }
 
+    /// No counter: this is a cheap question the engine asks when it starts, not a secret read.
+    fn alpaca_configured(&self) -> bool {
+        lock(&self.alpaca).is_some()
+    }
+
     fn oanda(&self) -> Option<OandaCredentials> {
         self.oanda_lookups.fetch_add(1, Ordering::SeqCst);
         lock(&self.oanda).clone()

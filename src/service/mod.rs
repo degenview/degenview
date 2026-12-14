@@ -92,6 +92,12 @@ pub fn streams_candles(listing: Listing) -> bool {
         .is_some_and(|stream| stream.listings().contains(&listing))
 }
 
+/// Whether a chart of `source` may extend its forming candle from the watchlist's prices: its
+/// venue has a ticker socket for watchlists (a chart's own candle stream, where it has one, wins).
+pub fn streams_quotes(source: DataSource) -> bool {
+    for_source(source).quote_stream().is_some()
+}
+
 /// Whether the host of `source`'s provider keeps a schedule of its own for requests (one every few
 /// seconds), so its charts are asked for less often.
 pub fn is_paced(source: DataSource) -> bool {

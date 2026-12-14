@@ -112,6 +112,9 @@ struct Consumer {
     leased: bool,
     /// When the consumer last asked.
     seen_ms: i64,
+    /// The market it has selected, by instrument key: the only one of a source whose socket
+    /// (`QuoteStream::focused_only`) follows one row.
+    focus: Option<String>,
 }
 
 #[derive(Clone)]
@@ -174,6 +177,9 @@ pub struct Engine {
     last_prune_ms: i64,
     /// How the provider the engine runs on gets each source's prices.
     supplies: HashMap<Listing, Supply>,
+    /// Per source: whether its socket follows only the focused row, not every visible market
+    /// (`QuoteStream::focused_only`).
+    focused_only: HashMap<DataSource, bool>,
     /// What a crypto market's change is measured against (Settings ▸ Appearance). `known` holds
     /// the exchange's own figures whatever this is; the book gets them measured as it says.
     daily_change: DailyChange,
@@ -221,11 +227,28 @@ impl Engine {
                 })
                 .map(|listing| (listing, provider.supply(listing)))
                 .collect(),
+            focused_only: DataSource::ALL
+                .into_iter()
+                .map(|source| (source, provider.focused_only(source)))
+                .collect(),
         }
     }
 
     fn supply(&self, listing: Listing) -> Supply {
         self.supplies[&listing]
+    }
+
+    /// Reads the provider's supplies and socket shapes again, for a key saved or removed since the
+    /// engine started: an Alpaca socket opens when its keys arrive and closes when they go.
+    pub fn refresh_supplies(&mut self, provider: &dyn QuoteProvider, now: i64) {
+        for listing in self.supplies.keys().copied().collect::<Vec<_>>() {
+            self.supplies.insert(listing, provider.supply(listing));
+        }
+        for source in DataSource::ALL {
+            let focused = provider.focused_only(source);
+            self.focused_only.insert(source, focused);
+        }
+        self.reconcile(now);
     }
 
     pub fn poll_interval_ms(&self) -> i64 {
@@ -279,6 +302,13 @@ impl Engine {
             held.seen_ms = now;
             return;
         }
+        // A consumer that is re-inserted keeps the row it had selected, unless that row is no
+        // longer one of its own: a filtered-out row is no focus of its socket.
+        let focus = self
+            .consumers
+            .get(&consumer)
+            .and_then(|held| held.focus.clone())
+            .filter(|focus| instruments.contains_key(focus));
         self.consumers.insert(
             consumer,
             Consumer {
@@ -286,9 +316,34 @@ impl Engine {
                 active,
                 leased,
                 seen_ms: now,
+                focus,
             },
         );
         self.reconcile(now);
+    }
+
+    /// The market `consumer`'s sidebar has selected, by instrument key. A source whose socket
+    /// follows only the focused row (`QuoteStream::focused_only`) streams this one and nothing
+    /// else; `None` leaves it unstreamed.
+    pub fn set_focus(&mut self, consumer: u64, focus: Option<InstrumentId>, now: i64) {
+        let Some(held) = self.consumers.get_mut(&consumer) else {
+            return;
+        };
+        let focus = focus.map(|instrument| instrument.key());
+        if held.focus == focus {
+            return;
+        }
+        held.focus = focus;
+        self.reconcile(now);
+    }
+
+    /// The markets the focused icons of active sidebars have selected, by instrument key.
+    fn focus_keys(&self) -> HashSet<String> {
+        self.consumers
+            .values()
+            .filter(|consumer| consumer.active)
+            .filter_map(|consumer| consumer.focus.clone())
+            .collect()
     }
 
     /// Silences leased consumers that stopped asking; true when any did. They keep their
@@ -488,15 +543,31 @@ impl Engine {
     }
 
     fn sync_streams(&mut self, wanted: &BTreeMap<String, InstrumentId>, now: i64) {
+        let focused = self.focus_keys();
         let mut streams: HashMap<DataSource, HashMap<VenueSymbol, String>> = HashMap::new();
         for (key, instrument) in wanted {
-            if self.supply(instrument.listing()) == Supply::Streamed {
-                streams
-                    .entry(instrument.source)
-                    .or_default()
-                    .insert(instrument.venue_symbol(), key.clone());
-                self.stream_subscribed_at.entry(key.clone()).or_insert(now);
+            if self.supply(instrument.listing()) != Supply::Streamed {
+                continue;
             }
+            // The fallback poll starts from when the market was first asked for, whether or not
+            // the socket carries it this moment.
+            self.stream_subscribed_at.entry(key.clone()).or_insert(now);
+            // Option contracts are another stream, which no watchlist quote socket carries.
+            if instrument.source.option(&instrument.symbol).is_some() {
+                continue;
+            }
+            let focused_only = self
+                .focused_only
+                .get(&instrument.source)
+                .copied()
+                .unwrap_or(false);
+            if focused_only && !focused.contains(key) {
+                continue;
+            }
+            streams
+                .entry(instrument.source)
+                .or_default()
+                .insert(instrument.venue_symbol(), key.clone());
         }
         self.stream_products = streams;
     }
@@ -979,6 +1050,9 @@ impl Engine {
             tick.previous_day_price = poll.previous_day_price;
             tick.volume_24h = poll.volume_24h;
             tick.volume_kind = poll.volume_kind;
+            // A trade is no word on the extended hours: keep the poll's price for them, or the
+            // row would drop the price it was showing after hours.
+            tick.extended = poll.extended;
         }
         Some(tick)
     }
@@ -1373,8 +1447,14 @@ mod tests {
 
     impl FakeProvider {
         fn new() -> Self {
+            Self::over(&Rig::new())
+        }
+
+        /// A provider whose venues run on `rig`: what the rig holds (Alpaca's keys, for one)
+        /// decides how each source is priced, and may change under it afterwards.
+        fn over(rig: &Rig) -> Self {
             Self {
-                venues: Venues::new(&Rig::new().context()),
+                venues: Venues::new(&rig.context()),
                 prices: Mutex::default(),
                 reject: Mutex::default(),
                 failure: Mutex::default(),
@@ -1410,6 +1490,13 @@ mod tests {
     impl QuoteProvider for FakeProvider {
         fn supply(&self, listing: Listing) -> Supply {
             Supply::of(self.venues.venue(listing.source), listing.market)
+        }
+
+        fn focused_only(&self, source: DataSource) -> bool {
+            self.venues
+                .venue(source)
+                .quote_stream()
+                .is_some_and(|stream| stream.focused_only())
         }
 
         fn quotes(
@@ -1543,6 +1630,21 @@ mod tests {
     fn setup() -> (Arc<Mutex<Engine>>, WatchlistQuoteBook, Arc<FakeProvider>) {
         let book = WatchlistQuoteBook::default();
         let provider = Arc::new(FakeProvider::new());
+        let engine = Arc::new(Mutex::new(Engine::new(
+            book.clone(),
+            Config::default(),
+            provider.as_ref(),
+        )));
+        (engine, book, provider)
+    }
+
+    /// Like [`setup`], with Alpaca's keys saved: its socket is then usable, and follows only the
+    /// row each sidebar has selected.
+    fn keyed_setup() -> (Arc<Mutex<Engine>>, WatchlistQuoteBook, Arc<FakeProvider>) {
+        let rig = Rig::new();
+        rig.credentials.save_alpaca("key-id", "secret");
+        let book = WatchlistQuoteBook::default();
+        let provider = Arc::new(FakeProvider::over(&rig));
         let engine = Arc::new(Mutex::new(Engine::new(
             book.clone(),
             Config::default(),
@@ -3078,6 +3180,107 @@ mod tests {
         assert_eq!(
             lock(&engine).stream_products(DataSource::Coinbase),
             vec![VenueSymbol::new(DataSource::Coinbase, "ETH-USD")]
+        );
+    }
+
+    #[test]
+    fn a_socket_that_follows_the_focused_row_streams_that_one_market_and_nothing_without_it() {
+        let (engine, _book, provider) = keyed_setup();
+        let aapl = id(DataSource::Alpaca, "AAPL");
+        let msft = id(DataSource::Alpaca, "MSFT");
+        lock(&engine).update(1, vec![aapl.clone(), msft.clone()], true, T0);
+        assert!(
+            lock(&engine).stream_products(DataSource::Alpaca).is_empty(),
+            "no row is selected, so no connection carries anything"
+        );
+
+        lock(&engine).set_focus(1, Some(aapl.clone()), T0 + 1);
+        assert_eq!(
+            lock(&engine).stream_products(DataSource::Alpaca),
+            vec![VenueSymbol::new(DataSource::Alpaca, "AAPL")],
+            "the selected row alone, not the visible one beside it"
+        );
+        lock(&engine).set_focus(1, Some(msft.clone()), T0 + 2);
+        assert_eq!(
+            lock(&engine).stream_products(DataSource::Alpaca),
+            vec![VenueSymbol::new(DataSource::Alpaca, "MSFT")],
+            "a new selection moves the one subscription"
+        );
+        lock(&engine).set_focus(1, None, T0 + 3);
+        assert!(
+            lock(&engine).stream_products(DataSource::Alpaca).is_empty(),
+            "deselecting closes the socket's set"
+        );
+
+        // The 5s round still asks for every visible row of the source, as for every source polled
+        // beside its socket: only the socket is focused.
+        lock(&engine).set_focus(1, Some(aapl), T0 + 4);
+        round(&engine, &provider, T0 + 4);
+        assert!(
+            provider
+                .calls()
+                .iter()
+                .any(|(source, symbols)| *source == DataSource::Alpaca
+                    && symbols.iter().any(|symbol| symbol == "AAPL")),
+            "a tick is no previous close, volume or extended price: {:?}",
+            provider.calls()
+        );
+    }
+
+    #[test]
+    fn a_focus_survives_a_republish_and_is_dropped_with_the_row_it_names() {
+        let (engine, _book, _provider) = keyed_setup();
+        let aapl = id(DataSource::Alpaca, "AAPL");
+        let msft = id(DataSource::Alpaca, "MSFT");
+        let tsla = id(DataSource::Alpaca, "TSLA");
+        lock(&engine).update(1, vec![aapl.clone(), msft.clone()], true, T0);
+        lock(&engine).set_focus(1, Some(aapl.clone()), T0 + 1);
+        // A new row joins: the sidebar publishes its list again, and AAPL keeps the socket.
+        lock(&engine).update(1, vec![aapl.clone(), msft.clone(), tsla], true, T0 + 2);
+        assert_eq!(
+            lock(&engine).stream_products(DataSource::Alpaca),
+            vec![VenueSymbol::new(DataSource::Alpaca, "AAPL")]
+        );
+        // A filter hides the selected row: it is no focus of a list that does not show it.
+        lock(&engine).update(1, vec![msft], true, T0 + 3);
+        assert!(lock(&engine).stream_products(DataSource::Alpaca).is_empty());
+    }
+
+    #[test]
+    fn an_option_contract_is_never_subscribed_to_the_stock_socket() {
+        let (engine, _book, _provider) = keyed_setup();
+        let contract = id(DataSource::Alpaca, "AAPL261218C00200000");
+        lock(&engine).update(1, vec![contract.clone()], true, T0);
+        lock(&engine).set_focus(1, Some(contract), T0 + 1);
+        assert!(
+            lock(&engine).stream_products(DataSource::Alpaca).is_empty(),
+            "options are their own stream, which no stock socket carries"
+        );
+    }
+
+    #[test]
+    fn saving_the_alpaca_keys_starts_the_socket_without_a_restart() {
+        let rig = Rig::new();
+        let provider = FakeProvider::over(&rig);
+        let engine = Mutex::new(Engine::new(
+            WatchlistQuoteBook::default(),
+            Config::default(),
+            &provider,
+        ));
+        let aapl = id(DataSource::Alpaca, "AAPL");
+        lock(&engine).update(1, vec![aapl.clone()], true, T0);
+        lock(&engine).set_focus(1, Some(aapl), T0 + 1);
+        assert!(
+            lock(&engine).stream_products(DataSource::Alpaca).is_empty(),
+            "no keys, no socket: the row is polled"
+        );
+
+        // The keys arrive while the app runs: the next look at the supplies opens the socket.
+        rig.credentials.save_alpaca("key-id", "secret");
+        lock(&engine).refresh_supplies(&provider, T0 + 2);
+        assert_eq!(
+            lock(&engine).stream_products(DataSource::Alpaca),
+            vec![VenueSymbol::new(DataSource::Alpaca, "AAPL")]
         );
     }
 

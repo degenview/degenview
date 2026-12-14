@@ -24,13 +24,14 @@ pub enum Supply {
 }
 
 impl Supply {
-    /// How the prices of `venue`'s `market` are had, by what the venue can do.
+    /// How the prices of `venue`'s `market` are had, by what the venue can do. A socket the venue
+    /// cannot open (a missing key) is no supply of its own: the source is polled.
     pub fn of(venue: &dyn Venue, market: Market) -> Self {
         if venue.quotes().is_none() {
             Self::None
         } else if venue
             .quote_stream()
-            .is_some_and(|stream| stream.carries(market))
+            .is_some_and(|stream| stream.carries(market) && stream.available())
         {
             Self::Streamed
         } else if venue.pool_chains().is_some() {
@@ -55,6 +56,12 @@ pub trait QuoteProvider: Send + Sync {
 
     /// The network of a pair of `source` saved without one, from its address.
     fn resolve_chain(&self, source: DataSource, address: &str) -> Option<String>;
+
+    /// Whether `source`'s socket follows only the focused row, not every visible market of the
+    /// source (Alpaca's free plan carries one connection and a small symbol allowance).
+    fn focused_only(&self, _source: DataSource) -> bool {
+        false
+    }
 
     /// The previous daily close of `instrument` as of `now_ms` (of its market's day: the UTC day
     /// for crypto, the 17:00 New York trading day for forex), the price its change since the
@@ -134,6 +141,13 @@ impl QuoteProvider for LiveProvider<'_> {
             .venue(source)
             .pool_chains()?
             .resolve_chain(address)
+    }
+
+    fn focused_only(&self, source: DataSource) -> bool {
+        self.venues
+            .venue(source)
+            .quote_stream()
+            .is_some_and(|stream| stream.focused_only())
     }
 
     fn day_reference(

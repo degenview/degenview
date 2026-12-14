@@ -60,6 +60,13 @@ pub trait Credentials: Send + Sync {
     /// What signs a request to Alpaca: the saved sign-in, else the saved keys.
     fn alpaca(&self) -> Option<AlpacaAuth>;
 
+    /// Whether Alpaca's keys are saved, as far as the app knows without reading the secret. The
+    /// app answers from an atomic, because a quote engine asks this when it starts; a credential
+    /// store with nothing to hide may answer from [`Self::alpaca`].
+    fn alpaca_configured(&self) -> bool {
+        self.alpaca().is_some()
+    }
+
     /// Oanda's account, access token and the environment they belong to.
     fn oanda(&self) -> Option<OandaCredentials>;
 

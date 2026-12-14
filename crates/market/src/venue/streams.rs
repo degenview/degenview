@@ -123,6 +123,19 @@ pub trait QuoteStream: Send + Sync {
     /// The ticker of `products` and how to read it.
     fn open(&self, products: &[VenueSymbol]) -> (Session, TickParser);
 
+    /// Whether the socket can be opened at all (its venue has the keys it needs). A source that
+    /// cannot is polled like any other.
+    fn available(&self) -> bool {
+        true
+    }
+
+    /// Whether the socket follows only the focused row, not every visible market of the source.
+    /// Alpaca's free plan allows one connection and a small symbol allowance, so it streams the
+    /// stock each sidebar has selected alone; the others are polled.
+    fn focused_only(&self) -> bool {
+        false
+    }
+
     /// The messages that make an open socket carrying `from` carry `to`, for a venue whose
     /// subscriptions change on a connection. `None` (the default) opens a new one.
     fn change(&self, _from: &[VenueSymbol], _to: &[VenueSymbol]) -> Option<Vec<String>> {

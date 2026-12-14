@@ -612,6 +612,29 @@ fn a_filter_with_no_matches_leaves_nothing_selected() {
     assert_eq!(state.selected_entry, None);
 }
 
+#[test]
+fn a_selected_row_names_the_market_a_focused_socket_follows() {
+    let (list, [btc, eth, _], _) = sample_list();
+    let lists = vec![list.clone()];
+    let ctx = egui::Context::default();
+    let mut state = primed(&ctx, &lists, btc);
+    assert_eq!(
+        state.selected_instrument(&list),
+        Some(InstrumentId::new(DataSource::Binance, "BTCUSDT"))
+    );
+    state.select_entry(eth);
+    assert_eq!(
+        state.selected_instrument(&list),
+        Some(InstrumentId::new(DataSource::Binance, "ETHUSDT"))
+    );
+
+    // A filter that hides the selected row reconciles the selection away, and no market is
+    // followed: a socket must not stream a row the person cannot see.
+    state.filter.text = "nothing".to_owned();
+    show_frame(&ctx, &mut state, &lists, Vec::new());
+    assert_eq!(state.selected_entry, None);
+    assert_eq!(state.selected_instrument(&list), None);
+}
 /// The words the sidebar paints with `symbol` of `source` highlighted and fundamentals on offer
 /// for stocks only.
 fn words_with_highlight(source: DataSource, symbol: &str) -> Vec<String> {
