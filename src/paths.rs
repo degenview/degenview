@@ -39,27 +39,36 @@ pub fn data_dir() -> Option<PathBuf> {
 /// a test) has no app to ask and answers `None`, as every platform does without its folder.
 #[cfg(target_os = "android")]
 fn android_dir() -> Option<PathBuf> {
-    APP.with(|slot| slot.borrow().clone())?.internal_data_path()
+    android_app()?.internal_data_path()
 }
 
+/// The running activity, for every thread that needs its folders.
+///
+/// A `static`, not a `thread_local`: `AndroidApp` is only ever created on the main thread, and a
+/// thread-local answers `None` everywhere else. The MCP server's tools run on tokio's blocking pool
+/// (`mcp::pine::tools` calls `spawn_blocking`), so a thread-local made the script library look
+/// missing — `ScriptStore::default_location` asks `data_dir`, which asked here, on a worker thread
+/// that had never been told about the activity.
 #[cfg(target_os = "android")]
-thread_local! {
-    static APP: std::cell::RefCell<Option<android_activity::AndroidApp>> =
-        const { std::cell::RefCell::new(None) };
-}
+static APP: std::sync::Mutex<Option<android_activity::AndroidApp>> = std::sync::Mutex::new(None);
 
 /// Remembers the running `AndroidApp` so [`data_dir`] can find the app's files folder.
 #[cfg(target_os = "android")]
 pub fn set_android_app(app: android_activity::AndroidApp) {
-    APP.with(|slot| *slot.borrow_mut() = Some(app));
+    if let Ok(mut slot) = APP.lock() {
+        *slot = Some(app);
+    }
 }
 
 /// The running `AndroidApp`, for the other things only Android can answer: the window's content
-/// rectangle (`safe_area`) and its size. `None` before `android_main` stored it, and gone with the
-/// activity once it is destroyed.
+/// rectangle (`safe_area`), the size of the surface, and the phone's clipboard.
+///
+/// `None` before `android_main` stored it, and gone with the activity once it is destroyed. A
+/// poisoned lock answers `None` rather than panicking: the caller treats it as the app not being
+/// there yet, which is the same thing it does on the first frames.
 #[cfg(target_os = "android")]
 pub fn android_app() -> Option<android_activity::AndroidApp> {
-    APP.with(|slot| slot.borrow().clone())
+    APP.lock().ok().and_then(|slot| slot.clone())
 }
 
 /// Overrides `cache_dir` (dev runs and manual verification against a scratch directory).
