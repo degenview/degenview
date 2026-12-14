@@ -26463,6 +26463,37 @@ msgstr[0] "через {count} день"
 msgstr[1] "через {count} дня"
 msgstr[2] "через {count} дней"
 
+#: src/ui/alert/editor.rs
+msgid "Sound alert"
+msgstr "Звуковое оповещение"
+
+#: src/ui/alert/editor.rs
+msgid "Play a sound when this alert triggers."
+msgstr "Воспроизводить звук при срабатывании оповещения."
+
+#: src/model/alert/mod.rs
+msgid "Chime"
+msgstr "Перезвон"
+
+#: src/model/alert/mod.rs
+msgid "Bell"
+msgstr "Колокол"
+
+#: src/model/alert/mod.rs
+msgid "Tick"
+msgstr "Тик"
+
+#: src/model/alert/mod.rs
+msgid "{count} time"
+msgid_plural "{count} times"
+msgstr[0] "{count} раз"
+msgstr[1] "{count} раза"
+msgstr[2] "{count} раз"
+
+#: src/ui/alert/editor.rs
+msgid "Repeat"
+msgstr "Повторения"
+
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "Stock data, dividends and splits use this sign-in."
 msgstr "Данные по акциям, дивиденды и сплиты используют этот вход."

@@ -24518,6 +24518,35 @@ msgid "in {count} day"
 msgid_plural "in {count} days"
 msgstr[0] "{count} 天后"
 
+#: src/ui/alert/editor.rs
+msgid "Sound alert"
+msgstr "声音提醒"
+
+#: src/ui/alert/editor.rs
+msgid "Play a sound when this alert triggers."
+msgstr "此提醒触发时播放提示音。"
+
+#: src/model/alert/mod.rs
+msgid "Chime"
+msgstr "铃声"
+
+#: src/model/alert/mod.rs
+msgid "Bell"
+msgstr "钟声"
+
+#: src/model/alert/mod.rs
+msgid "Tick"
+msgstr "滴答"
+
+#: src/model/alert/mod.rs
+msgid "{count} time"
+msgid_plural "{count} times"
+msgstr[0] "{count} 次"
+
+#: src/ui/alert/editor.rs
+msgid "Repeat"
+msgstr "重复"
+
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "Stock data, dividends and splits use this sign-in."
 msgstr "股票数据、股息和拆股使用此登录。"

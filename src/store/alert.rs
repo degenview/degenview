@@ -180,6 +180,7 @@ mod tests {
             quote_fingerprint: "fp".into(),
             origin: AlertEventOrigin::Live,
             delivery: Default::default(),
+            sound: None,
             candle: None,
         }];
         snapshot.settings.macos_notifications_enabled = false;

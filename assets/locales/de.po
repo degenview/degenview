@@ -24798,6 +24798,36 @@ msgid_plural "in {count} days"
 msgstr[0] "in {count} Tag"
 msgstr[1] "in {count} Tagen"
 
+#: src/ui/alert/editor.rs
+msgid "Sound alert"
+msgstr "Tonalarm"
+
+#: src/ui/alert/editor.rs
+msgid "Play a sound when this alert triggers."
+msgstr "Ein Tonsignal abspielen, wenn dieser Alarm auslöst."
+
+#: src/model/alert/mod.rs
+msgid "Chime"
+msgstr "Klang"
+
+#: src/model/alert/mod.rs
+msgid "Bell"
+msgstr "Glocke"
+
+#: src/model/alert/mod.rs
+msgid "Tick"
+msgstr "Ticken"
+
+#: src/model/alert/mod.rs
+msgid "{count} time"
+msgid_plural "{count} times"
+msgstr[0] "{count}-mal"
+msgstr[1] "{count}-mal"
+
+#: src/ui/alert/editor.rs
+msgid "Repeat"
+msgstr "Wiederholungen"
+
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "Stock data, dividends and splits use this sign-in."
 msgstr "Aktiendaten, Dividenden und Splits nutzen diese Anmeldung."

@@ -361,16 +361,7 @@ fn show(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
                 });
                 if let Some(original) = original {
                     let now = now_ms();
-                    let mut copy = crate::model::alert::PriceAlert::new(
-                        original.asset.clone(),
-                        original.condition.clone(),
-                        now,
-                    );
-                    copy.unit = original.unit;
-                    copy.frequency = original.frequency;
-                    copy.note = original.note.clone();
-                    copy.webhook_endpoint_ids = original.webhook_endpoint_ids.clone();
-                    copy.webhook_message = original.webhook_message.clone();
+                    let copy = original.duplicate(now);
                     let rate = env
                         .fx
                         .with(|rates| original.unit.rate(&original.asset, rates))

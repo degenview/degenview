@@ -27371,6 +27371,37 @@ msgstr[0] "za {count} dzień"
 msgstr[1] "za {count} dni"
 msgstr[2] "za {count} dni"
 
+#: src/ui/alert/editor.rs
+msgid "Sound alert"
+msgstr "Alert dźwiękowy"
+
+#: src/ui/alert/editor.rs
+msgid "Play a sound when this alert triggers."
+msgstr "Odtwarzaj dźwięk przy uruchomieniu tego alertu."
+
+#: src/model/alert/mod.rs
+msgid "Chime"
+msgstr "Dzwonek"
+
+#: src/model/alert/mod.rs
+msgid "Bell"
+msgstr "Dzwon"
+
+#: src/model/alert/mod.rs
+msgid "Tick"
+msgstr "Tyk"
+
+#: src/model/alert/mod.rs
+msgid "{count} time"
+msgid_plural "{count} times"
+msgstr[0] "{count} raz"
+msgstr[1] "{count} razy"
+msgstr[2] "{count} razy"
+
+#: src/ui/alert/editor.rs
+msgid "Repeat"
+msgstr "Powtórzenia"
+
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "Stock data, dividends and splits use this sign-in."
 msgstr "Dane giełdowe, dywidendy i splity korzystają z tego logowania."

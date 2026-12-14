@@ -2590,6 +2590,10 @@ msgstr ""
 msgid "Before market open"
 msgstr ""
 
+#: src/model/alert/mod.rs
+msgid "Bell"
+msgstr ""
+
 #: src/model/alert/draft/mod.rs
 msgid "Below"
 msgstr ""
@@ -3742,6 +3746,10 @@ msgstr ""
 
 #: src/model/watchlist/mod.rs
 msgid "Chg%"
+msgstr ""
+
+#: src/model/alert/mod.rs
+msgid "Chime"
 msgstr ""
 
 #: src/ui/tradingview/choose/mod.rs
@@ -14295,6 +14303,7 @@ msgstr ""
 msgid "Plate"
 msgstr ""
 
+#: src/ui/alert/editor.rs
 #: src/ui/replay/bar.rs
 msgid "Play"
 msgstr ""
@@ -14309,6 +14318,10 @@ msgstr ""
 
 #: src/ui/settings/window.rs
 msgid "Play a sound when a paper order is filled."
+msgstr ""
+
+#: src/ui/alert/editor.rs
+msgid "Play a sound when this alert triggers."
 msgstr ""
 
 #: src/ui/settings/window.rs
@@ -15759,6 +15772,10 @@ msgstr ""
 #: src/model/chart/kind.rs
 #: src/ui/pine/report.rs
 msgid "Renko"
+msgstr ""
+
+#: src/ui/alert/editor.rs
+msgid "Repeat"
 msgstr ""
 
 #: src/ui/drawing/content/sheet.rs
@@ -18016,9 +18033,14 @@ msgstr ""
 msgid "Sort By"
 msgstr ""
 
+#: src/ui/alert/editor.rs
 #: src/ui/alert/pine_editor.rs
 #: src/ui/settings/window.rs
 msgid "Sound"
+msgstr ""
+
+#: src/ui/alert/editor.rs
+msgid "Sound alert"
 msgstr ""
 
 #: src/ui/chart/settings/style.rs
@@ -20901,6 +20923,10 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "Three quarters by"
+msgstr ""
+
+#: src/model/alert/mod.rs
+msgid "Tick"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -24639,6 +24665,12 @@ msgstr[1] ""
 #: src/ui/settings/sync.rs
 msgid "{count} template"
 msgid_plural "{count} templates"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/model/alert/mod.rs
+msgid "{count} time"
+msgid_plural "{count} times"
 msgstr[0] ""
 msgstr[1] ""
 

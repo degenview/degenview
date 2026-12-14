@@ -40,6 +40,66 @@ pub enum AlertState {
     Unsupported,
 }
 
+/// The sound an alert plays when it fires. Each name is also the message a person reads, so the
+/// choice follows the app's language.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+pub enum AlertSound {
+    #[default]
+    Chime,
+    Bell,
+    Tick,
+}
+
+impl AlertSound {
+    pub const ALL: [Self; 3] = [Self::Chime, Self::Bell, Self::Tick];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Chime => crate::i18n::tr!("Chime"),
+            Self::Bell => crate::i18n::tr!("Bell"),
+            Self::Tick => crate::i18n::tr!("Tick"),
+        }
+    }
+}
+
+/// How many times an alert's sound is played, one after another.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+pub enum AlertSoundRepeat {
+    #[default]
+    Once,
+    Twice,
+    ThreeTimes,
+    FiveTimes,
+}
+
+impl AlertSoundRepeat {
+    pub const ALL: [Self; 4] = [Self::Once, Self::Twice, Self::ThreeTimes, Self::FiveTimes];
+
+    /// The play count this choice asks for.
+    pub fn count(self) -> u8 {
+        match self {
+            Self::Once => 1,
+            Self::Twice => 2,
+            Self::ThreeTimes => 3,
+            Self::FiveTimes => 5,
+        }
+    }
+
+    /// "1 time", "2 times": a counted message, so each language gets its own plural forms.
+    pub fn label(self) -> String {
+        crate::i18n::tr_n!(self.count(), "{count} time", "{count} times")
+    }
+}
+
+/// The sound an alert plays when it fires: which one and how often. An alert holds one as
+/// `Some`, or none to stay silent, so "on" and "what it plays" never disagree.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(default)]
+pub struct AlertSoundChoice {
+    pub sound: AlertSound,
+    pub repeat: AlertSoundRepeat,
+}
+
 /// What an alert watches for. `RisesBy`/`FallsBy` carry the reference price and the
 /// target derived from it when the alert was made, so only `target` is evaluated.
 #[derive(Clone, Debug, PartialEq)]
@@ -393,6 +453,11 @@ pub struct PriceAlert {
     /// The webhook body with `{{placeholders}}`; `None` sends the default template.
     #[serde(default)]
     pub webhook_message: Option<String>,
+    /// The sound firing plays; `None` is silent, as alerts used to be. Not named `sound`: a row
+    /// saved by a development build that kept the choice in `sound_enabled`, `sound` and
+    /// `sound_repeat` still opens, silent, instead of failing to decode.
+    #[serde(default)]
+    pub sound_choice: Option<AlertSoundChoice>,
 }
 
 fn yes() -> bool {
@@ -418,7 +483,22 @@ impl PriceAlert {
             updated_at_ms: now_ms,
             webhook_endpoint_ids: Vec::new(),
             webhook_message: None,
+            sound_choice: None,
         }
+    }
+
+    /// A new, active alert with this one's definition: the same rule, note, webhooks and sound,
+    /// under a new id and none of this alert's runtime progress. Every field `same_definition`
+    /// compares is carried over, so a new setting is copied in one place.
+    pub fn duplicate(&self, now_ms: i64) -> Self {
+        let mut copy = Self::new(self.asset.clone(), self.condition.clone(), now_ms);
+        copy.unit = self.unit;
+        copy.frequency = self.frequency;
+        copy.note = self.note.clone();
+        copy.webhook_endpoint_ids = self.webhook_endpoint_ids.clone();
+        copy.webhook_message = self.webhook_message.clone();
+        copy.sound_choice = self.sound_choice;
+        copy
     }
 
     /// `value` as this alert states a price.
@@ -427,9 +507,9 @@ impl PriceAlert {
     }
 
     /// Whether `other` is this alert as far as a planned edit is concerned: the same market,
-    /// condition, currency, frequency, state, note and webhook settings. What the runtime keeps
-    /// moving on its own (armed flag, last price, fingerprint, timestamps) is not compared, so
-    /// a quote tick does not invalidate a plan.
+    /// condition, currency, frequency, state, note, webhook settings and sound. What the runtime
+    /// keeps moving on its own (armed flag, last price, fingerprint, timestamps) is not compared,
+    /// so a quote tick does not invalidate a plan.
     pub fn same_definition(&self, other: &Self) -> bool {
         self.id == other.id
             && self.asset.key() == other.asset.key()
@@ -440,6 +520,7 @@ impl PriceAlert {
             && self.note == other.note
             && self.webhook_endpoint_ids == other.webhook_endpoint_ids
             && self.webhook_message == other.webhook_message
+            && self.sound_choice == other.sound_choice
     }
 }
 
@@ -506,6 +587,11 @@ pub struct AlertTriggerEvent {
     /// The candle the quote came from; `None` for catch-up events.
     #[serde(default)]
     pub candle: Option<AlertCandleSnapshot>,
+    /// The sound this trigger plays, decided when it fired: the alert's own choice, unless the
+    /// master sound switch was off. The chime on the notification is silenced by this alone, so
+    /// the two are never heard together whatever happens to the alert or the switch afterwards.
+    #[serde(default)]
+    pub sound: Option<AlertSoundChoice>,
 }
 
 impl AlertTriggerEvent {
@@ -836,6 +922,70 @@ mod tests {
         assert_eq!(alert.unit, PriceUnit::Quote);
         assert!(alert.webhook_endpoint_ids.is_empty());
         assert_eq!(alert.webhook_message, None);
+        assert_eq!(alert.sound_choice, None, "a missing sound keeps it silent");
+    }
+
+    /// A development build kept the choice in three fields, `sound` among them as a bare name.
+    /// Such a row must still open (silent), not fail to decode: an alert that cannot be read stops
+    /// the whole alert host from loading.
+    #[test]
+    fn a_row_saved_with_the_first_sound_fields_still_decodes_silent() {
+        let json = r#"{
+            "id": 7,
+            "asset": {"instrument":{"source":"binance","symbol":"BTCUSDT"},"symbol":"BTC","name":"Bitcoin"},
+            "condition": {"tag":"crossesAbove","target":70000},
+            "sound_enabled": true, "sound": "Bell", "sound_repeat": "Twice"
+        }"#;
+        let alert: PriceAlert = serde_json::from_str(json).unwrap();
+        assert_eq!(alert.sound_choice, None);
+    }
+
+    /// A copy carries everything `same_definition` compares: made equal in id, it is the same
+    /// alert. A setting added to the alert and missed by `duplicate` fails here.
+    #[test]
+    fn a_duplicate_keeps_the_whole_definition_under_a_new_id() {
+        let mut original =
+            PriceAlert::new(asset(), AlertCondition::CrossesAbove { target: 1.0 }, 5);
+        original.unit = PriceUnit::Converted(AlertCurrency::Eur);
+        original.frequency = AlertFrequency::EveryTime;
+        original.note = "swing".into();
+        original.webhook_endpoint_ids = vec![3, 4];
+        original.webhook_message = Some("{{ticker}} up".into());
+        original.sound_choice = Some(AlertSoundChoice {
+            sound: AlertSound::Bell,
+            repeat: AlertSoundRepeat::FiveTimes,
+        });
+        original.armed = false;
+        original.previous_value = Some(0.5);
+
+        let mut copy = original.duplicate(99);
+        assert_ne!(copy.id, original.id);
+        assert_eq!(copy.created_at_ms, 99);
+        assert!(copy.armed, "runtime progress is not copied");
+        assert_eq!(copy.previous_value, None);
+        copy.id = original.id;
+        assert!(copy.same_definition(&original));
+    }
+
+    #[test]
+    fn a_changed_sound_is_a_changed_definition() {
+        let alert = PriceAlert::new(asset(), AlertCondition::CrossesAbove { target: 1.0 }, 5);
+        assert!(alert.same_definition(&alert.clone()));
+        let mut toggled = alert.clone();
+        toggled.sound_choice = Some(AlertSoundChoice::default());
+        assert!(!alert.same_definition(&toggled));
+        let mut other_sound = toggled.clone();
+        other_sound.sound_choice = Some(AlertSoundChoice {
+            sound: AlertSound::Bell,
+            ..Default::default()
+        });
+        assert!(!toggled.same_definition(&other_sound));
+        let mut other_repeat = toggled.clone();
+        other_repeat.sound_choice = Some(AlertSoundChoice {
+            repeat: AlertSoundRepeat::FiveTimes,
+            ..Default::default()
+        });
+        assert!(!toggled.same_definition(&other_repeat));
     }
 
     #[test]
