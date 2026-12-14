@@ -583,3 +583,572 @@ fn live_alpaca_one_connection_serves_a_row_and_a_chart_and_a_second_is_refused()
         Some(StreamRefusal::ConnectionLimit)
     );
 }
+
+// ---------------------------------------------------------------------------------------------
+// The real socket and the real hub against a fake Alpaca on this machine: one connection allowed
+// (a second answers 406), JSON auth, subscribe and unsubscribe messages, trades for what is
+// subscribed.
+// ---------------------------------------------------------------------------------------------
+mod fake_alpaca {
+    use super::*;
+    use std::collections::{HashMap, HashSet};
+    use std::net::TcpListener;
+    use std::sync::mpsc::{Sender, channel};
+    use std::time::Instant;
+    use tungstenite::Message;
+
+    #[derive(Default)]
+    pub struct State {
+        pub accepted: AtomicUsize,
+        pub authed_now: AtomicUsize,
+        pub most_authed: AtomicUsize,
+        pub refused_406: AtomicUsize,
+        pub auths: AtomicUsize,
+        pub log: Mutex<Vec<(usize, String)>>,
+        pub subs: Mutex<HashMap<usize, HashSet<String>>>,
+        pub outs: Mutex<Vec<(usize, Sender<String>)>>,
+        pub cut_up_to: AtomicUsize,
+    }
+
+    impl State {
+        pub fn subscribed(&self) -> Vec<String> {
+            let mut all: Vec<String> = lock(&self.subs)
+                .values()
+                .flatten()
+                .cloned()
+                .collect::<HashSet<_>>()
+                .into_iter()
+                .collect();
+            all.sort();
+            all
+        }
+
+        pub fn emit(&self, symbol: &str, price: f64, ms: i64) {
+            let text =
+                format!(r#"[{{"T":"t","S":"{symbol}","p":{price},"ms":{ms},"c":["@"],"z":"C"}}]"#);
+            for (_, out) in lock(&self.outs).iter() {
+                let _ = out.send(text.clone());
+            }
+        }
+
+        pub fn cut_everything(&self) {
+            self.cut_up_to
+                .store(self.accepted.load(Ordering::SeqCst), Ordering::SeqCst);
+        }
+    }
+
+    pub fn start() -> (u16, Arc<State>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let state = Arc::new(State::default());
+        let shared = Arc::clone(&state);
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(stream) = stream else { continue };
+                let no = shared.accepted.fetch_add(1, Ordering::SeqCst) + 1;
+                let state = Arc::clone(&shared);
+                std::thread::spawn(move || serve(stream, &state, no));
+            }
+        });
+        (port, state)
+    }
+
+    fn serve(stream: std::net::TcpStream, state: &State, no: usize) {
+        let Ok(mut ws) = tungstenite::accept(stream) else {
+            return;
+        };
+        let _ = ws
+            .get_mut()
+            .set_read_timeout(Some(Duration::from_millis(20)));
+        let (tx, rx) = channel::<String>();
+        lock(&state.outs).push((no, tx));
+        let say = |ws: &mut tungstenite::WebSocket<std::net::TcpStream>, text: &str| {
+            ws.send(Message::Text(text.into())).is_ok()
+        };
+        let mut authed = false;
+        say(&mut ws, r#"[{"T":"success","msg":"connected"}]"#);
+        loop {
+            if no <= state.cut_up_to.load(Ordering::SeqCst) {
+                break;
+            }
+            while let Ok(text) = rx.try_recv() {
+                let mine = lock(&state.subs).get(&no).cloned().unwrap_or_default();
+                let value: serde_json::Value = serde_json::from_str(&text).unwrap();
+                let symbol = value[0]["S"].as_str().unwrap().to_owned();
+                if authed && mine.contains(&symbol) {
+                    let ms = value[0]["ms"].as_i64().unwrap();
+                    let price = value[0]["p"].as_f64().unwrap();
+                    let at = degenview_market_core::calendar::iso8601(ms);
+                    let out = format!(
+                        r#"[{{"T":"t","S":"{symbol}","p":{price},"s":10,"t":"{at}","c":["@"],"z":"C"}}]"#
+                    );
+                    say(&mut ws, &out);
+                }
+            }
+            match ws.read() {
+                Ok(Message::Text(text)) => {
+                    lock(&state.log).push((no, text.to_string()));
+                    let value: serde_json::Value = serde_json::from_str(&text).unwrap();
+                    match value["action"].as_str() {
+                        Some("auth") => {
+                            if state.authed_now.load(Ordering::SeqCst) >= 1 {
+                                state.refused_406.fetch_add(1, Ordering::SeqCst);
+                                say(
+                                    &mut ws,
+                                    r#"[{"T":"error","code":406,"msg":"connection limit exceeded"}]"#,
+                                );
+                                break;
+                            }
+                            authed = true;
+                            state.auths.fetch_add(1, Ordering::SeqCst);
+                            let now = state.authed_now.fetch_add(1, Ordering::SeqCst) + 1;
+                            state.most_authed.fetch_max(now, Ordering::SeqCst);
+                            say(&mut ws, r#"[{"T":"success","msg":"authenticated"}]"#);
+                        }
+                        Some(action @ ("subscribe" | "unsubscribe")) if authed => {
+                            let names: Vec<String> = value["trades"]
+                                .as_array()
+                                .unwrap()
+                                .iter()
+                                .map(|name| name.as_str().unwrap().to_owned())
+                                .collect();
+                            let mut subs = lock(&state.subs);
+                            let mine = subs.entry(no).or_default();
+                            for name in names {
+                                if action == "subscribe" {
+                                    mine.insert(name);
+                                } else {
+                                    mine.remove(&name);
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                Ok(Message::Close(_)) => break,
+                Ok(_) => {}
+                Err(tungstenite::Error::Io(error))
+                    if matches!(
+                        error.kind(),
+                        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                    ) => {}
+                Err(_) => break,
+            }
+        }
+        if authed {
+            state.authed_now.fetch_sub(1, Ordering::SeqCst);
+        }
+        lock(&state.subs).remove(&no);
+        lock(&state.outs).retain(|(other, _)| *other != no);
+    }
+
+    /// The venue: Alpaca's messages, pointed at the fake.
+    pub struct Venue {
+        port: u16,
+        pub stamp: AtomicU64,
+        allowance: usize,
+    }
+
+    fn parse(text: &str) -> Vec<StreamTick> {
+        let Ok(value) = serde_json::from_str::<serde_json::Value>(text) else {
+            return Vec::new();
+        };
+        value
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|message| message["T"] == "t")
+            .filter_map(|message| {
+                Some(StreamTick {
+                    source: SOURCE,
+                    product_id: message["S"].as_str()?.to_owned(),
+                    quote: SourceQuote {
+                        price: message["p"].as_f64()?,
+                        timestamp_ms: message["t"]
+                            .as_str()
+                            .and_then(degenview_market_core::calendar::parse_iso8601),
+                        ..SourceQuote::default()
+                    },
+                })
+            })
+            .collect()
+    }
+
+    fn refusals(text: &str) -> Option<StreamRefusal> {
+        let value = serde_json::from_str::<serde_json::Value>(text).ok()?;
+        value.as_array()?.iter().find_map(|message| {
+            if message.get("T")?.as_str()? != "error" {
+                return None;
+            }
+            Some(match message.get("code")?.as_u64()? {
+                406 => StreamRefusal::ConnectionLimit,
+                405 => StreamRefusal::SymbolLimit,
+                401 | 402 | 404 => StreamRefusal::Login,
+                409 => StreamRefusal::NotSubscribed,
+                other => StreamRefusal::Other(other as u16),
+            })
+        })
+    }
+
+    impl QuoteStream for Venue {
+        fn open(&self, products: &[VenueSymbol]) -> (Session, TickParser) {
+            let names: Vec<&str> = products.iter().map(VenueSymbol::as_str).collect();
+            let session = Session {
+                url: format!("ws://127.0.0.1:{}", self.port),
+                host: "127.0.0.1".to_owned(),
+                port: self.port,
+                subscribe: vec![
+                    r#"{"action":"auth","key":"k","secret":"s"}"#.to_owned(),
+                    serde_json::json!({"action": "subscribe", "trades": names}).to_string(),
+                ],
+                max_data_silence: Duration::from_secs(60),
+                keepalive: Keepalive::Frame,
+            };
+            (session, parse)
+        }
+        fn login_stamp(&self) -> u64 {
+            self.stamp.load(Ordering::SeqCst)
+        }
+        fn named_only(&self) -> bool {
+            true
+        }
+        fn symbol_allowance(&self) -> Option<usize> {
+            Some(self.allowance)
+        }
+        fn refusals(&self) -> Option<degenview_market::venue::streams::RefusalParser> {
+            Some(refusals)
+        }
+        fn change(&self, from: &[VenueSymbol], to: &[VenueSymbol]) -> Option<Vec<String>> {
+            let from: Vec<&str> = from.iter().map(VenueSymbol::as_str).collect();
+            let to: Vec<&str> = to.iter().map(VenueSymbol::as_str).collect();
+            let added: Vec<&str> = to.iter().copied().filter(|s| !from.contains(s)).collect();
+            let removed: Vec<&str> = from.iter().copied().filter(|s| !to.contains(s)).collect();
+            let mut messages = Vec::new();
+            if !removed.is_empty() {
+                messages.push(
+                    serde_json::json!({"action": "unsubscribe", "trades": removed}).to_string(),
+                );
+            }
+            if !added.is_empty() {
+                messages
+                    .push(serde_json::json!({"action": "subscribe", "trades": added}).to_string());
+            }
+            Some(messages)
+        }
+    }
+
+    pub struct World {
+        pub hub: &'static TradeHub,
+        pub venue: &'static Venue,
+        pub server: Arc<State>,
+        pub port: u16,
+    }
+
+    impl World {
+        pub fn new(allowance: usize) -> Self {
+            let (port, server) = start();
+            let venue: &'static Venue = Box::leak(Box::new(Venue {
+                port,
+                stamp: AtomicU64::new(1),
+                allowance,
+            }));
+            Self {
+                hub: Box::leak(Box::default()),
+                venue,
+                server,
+                port,
+            }
+        }
+
+        pub fn reader(&self) -> TradeFeed {
+            self.hub
+                .feed(SOURCE, self.venue, wire(self.venue), Notify::new(|| {}))
+        }
+
+        /// Syncs the hub until `done`, for at most `secs`.
+        pub fn settle(&self, secs: u64, done: impl Fn() -> bool) -> bool {
+            let deadline = Instant::now() + Duration::from_secs(secs);
+            while Instant::now() < deadline {
+                self.hub.sync();
+                if done() {
+                    return true;
+                }
+                std::thread::sleep(Duration::from_millis(40));
+            }
+            false
+        }
+
+        pub fn hears(&self, feed: &TradeFeed, symbol: &str, ms: i64, secs: u64) -> Vec<StreamTick> {
+            let mut got = Vec::new();
+            let deadline = Instant::now() + Duration::from_secs(secs);
+            while Instant::now() < deadline {
+                self.hub.sync();
+                self.server.emit(symbol, 100.0, ms);
+                std::thread::sleep(Duration::from_millis(60));
+                got.extend(feed.drain());
+                if !got.is_empty() {
+                    break;
+                }
+            }
+            got
+        }
+    }
+}
+
+use fake_alpaca::World;
+
+#[test]
+fn fake_alpaca_a_row_and_a_chart_share_one_connection_and_each_hears_only_its_market() {
+    let world = World::new(30);
+    let row = world.reader();
+    let chart = world.reader();
+    row.want(wants(Want::Row, &["SPY"]));
+    chart.want(wants(Want::FocusedChart, &["AAPL"]));
+    assert!(
+        world.settle(10, || world.server.subscribed() == ["AAPL", "SPY"]),
+        "subscribed: {:?}",
+        world.server.subscribed()
+    );
+    assert_eq!(world.server.auths.load(Ordering::SeqCst), 1);
+    assert_eq!(world.server.refused_406.load(Ordering::SeqCst), 0);
+
+    let spy = world.hears(&row, "SPY", 1_800_000_000_000, 10);
+    let aapl = world.hears(&chart, "AAPL", 1_800_000_000_001, 10);
+    assert!(spy.iter().all(|t| t.product_id == "SPY") && !spy.is_empty());
+    assert!(aapl.iter().all(|t| t.product_id == "AAPL") && !aapl.is_empty());
+    assert!(row.drain().iter().all(|t| t.product_id == "SPY"));
+    assert!(chart.drain().iter().all(|t| t.product_id == "AAPL"));
+
+    // A third market joins: in place, no new auth, no new connection.
+    chart.want(wants(Want::FocusedChart, &["AAPL", "MSFT"]));
+    assert!(world.settle(10, || world.server.subscribed() == ["AAPL", "MSFT", "SPY"]));
+    assert_eq!(world.server.auths.load(Ordering::SeqCst), 1, "no reconnect");
+    assert_eq!(world.server.accepted.load(Ordering::SeqCst), 1);
+    let msft = world.hears(&chart, "MSFT", 1_800_000_000_002, 10);
+    assert!(!msft.is_empty());
+
+    // One leaves: unsubscribed in place.
+    chart.want(wants(Want::FocusedChart, &["AAPL"]));
+    assert!(world.settle(10, || world.server.subscribed() == ["AAPL", "SPY"]));
+    assert_eq!(world.server.accepted.load(Ordering::SeqCst), 1);
+    assert_eq!(world.hub.status(SOURCE).refusal, None);
+}
+
+#[test]
+fn fake_alpaca_a_changed_login_never_meets_a_406_even_ten_times_over() {
+    let world = World::new(30);
+    let chart = world.reader();
+    chart.want(wants(Want::FocusedChart, &["AAPL"]));
+    assert!(world.settle(10, || world.server.subscribed() == ["AAPL"]));
+    for round in 2..=11u64 {
+        world.venue.stamp.store(round, Ordering::SeqCst);
+        assert!(
+            world.settle(15, || world.server.auths.load(Ordering::SeqCst)
+                == round as usize
+                && world.server.subscribed() == ["AAPL"]),
+            "round {round}: auths {}, subscribed {:?}, 406s {}",
+            world.server.auths.load(Ordering::SeqCst),
+            world.server.subscribed(),
+            world.server.refused_406.load(Ordering::SeqCst)
+        );
+    }
+    assert_eq!(
+        world.server.refused_406.load(Ordering::SeqCst),
+        0,
+        "a 406 was seen"
+    );
+    assert_eq!(world.server.most_authed.load(Ordering::SeqCst), 1);
+    assert_eq!(world.hub.status(SOURCE).refusal, None);
+}
+
+#[test]
+fn fake_alpaca_a_cut_connection_reconnects_resubscribes_and_names_the_gap() {
+    let world = World::new(30);
+    let row = world.reader();
+    let chart = world.reader();
+    row.want(wants(Want::Row, &["SPY"]));
+    chart.want(wants(Want::FocusedChart, &["AAPL"]));
+    assert!(world.settle(10, || world.server.subscribed() == ["AAPL", "SPY"]));
+
+    world.server.cut_everything();
+    // The client reconnects by itself (backoff), signs in again and asks for both.
+    assert!(
+        world.settle(40, || world.server.auths.load(Ordering::SeqCst) == 2
+            && world.server.subscribed() == ["AAPL", "SPY"]),
+        "auths {} subscribed {:?}",
+        world.server.auths.load(Ordering::SeqCst),
+        world.server.subscribed()
+    );
+    assert_eq!(world.server.most_authed.load(Ordering::SeqCst), 1);
+    assert_eq!(world.server.refused_406.load(Ordering::SeqCst), 0);
+    let gaps = chart.take_gaps();
+    assert!(gaps.contains("aapl"), "gaps: {gaps:?}");
+    assert!(row.take_gaps().contains("spy"));
+    // And trades flow again.
+    assert!(
+        !world
+            .hears(&chart, "AAPL", 1_800_000_000_100, 10)
+            .is_empty()
+    );
+}
+
+#[test]
+fn fake_alpaca_another_tool_holding_the_connection_is_a_typed_refusal_and_it_heals() {
+    let world = World::new(30);
+    // Another tool of the account signs in first and holds the connection.
+    let url = format!("ws://127.0.0.1:{}", world.port);
+    let (mut other, _) = tungstenite::connect(url).unwrap();
+    other
+        .send(tungstenite::Message::Text(
+            r#"{"action":"auth","key":"k","secret":"s"}"#.into(),
+        ))
+        .unwrap();
+    assert!(world.settle(5, || world.server.authed_now.load(Ordering::SeqCst) == 1));
+
+    let row = world.reader();
+    row.want(wants(Want::Row, &["SPY"]));
+    assert!(
+        world.settle(15, || world.hub.status(SOURCE).refusal
+            == Some(StreamRefusal::ConnectionLimit)),
+        "no typed 406: {:?}",
+        world.hub.status(SOURCE).refusal
+    );
+    assert!(world.server.refused_406.load(Ordering::SeqCst) >= 1);
+
+    // The other tool lets go: the hub's retry gets in, subscribes, and a trade clears the refusal.
+    drop(other);
+    let began = std::time::Instant::now();
+    assert!(
+        world.settle(90, || world.server.subscribed() == ["SPY"]),
+        "never got in after the holder left"
+    );
+    println!("got in {:?} after the holder left", began.elapsed());
+    assert!(!world.hears(&row, "SPY", 1_800_000_000_200, 10).is_empty());
+    assert_eq!(world.hub.status(SOURCE).refusal, None);
+}
+
+#[test]
+fn fake_alpaca_the_last_reader_leaving_ends_the_connection() {
+    let world = World::new(30);
+    let chart = world.reader();
+    chart.want(wants(Want::FocusedChart, &["AAPL"]));
+    assert!(world.settle(10, || world.server.authed_now.load(Ordering::SeqCst) == 1));
+    drop(chart);
+    assert!(
+        world.settle(15, || world.server.authed_now.load(Ordering::SeqCst) == 0),
+        "the server still sees the connection"
+    );
+    // A reader that comes back later opens a fresh one without a 406.
+    let again = world.reader();
+    again.want(wants(Want::FocusedChart, &["AAPL"]));
+    assert!(world.settle(15, || world.server.subscribed() == ["AAPL"]));
+    assert_eq!(world.server.refused_406.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn fake_alpaca_the_allowance_keeps_rows_then_focused_chart_and_never_over_subscribes() {
+    let world = World::new(3);
+    let row = world.reader();
+    let focused = world.reader();
+    let others = world.reader();
+    row.want(wants(Want::Row, &["SPY"]));
+    focused.want(wants(Want::FocusedChart, &["AAPL"]));
+    others.want(wants(Want::Chart, &["ZZZ", "MSFT", "NVDA"]));
+    assert!(world.settle(10, || world.server.subscribed().len() == 3));
+    let carried = world.server.subscribed();
+    assert!(
+        carried.contains(&"SPY".to_owned()) && carried.contains(&"AAPL".to_owned()),
+        "{carried:?}"
+    );
+    assert_eq!(world.hub.status(SOURCE).beyond_allowance, 2);
+}
+
+#[test]
+fn fake_alpaca_stress_churn_of_wants_and_logins_from_four_threads_never_makes_a_second_connection()
+{
+    let world = Arc::new(World::new(30));
+    let stop = Arc::new(AtomicBool::new(false));
+    let pool = ["AAPL", "MSFT", "NVDA", "SPY", "QQQ", "TSLA", "AMD", "META"];
+    // The hub's own thread, as the app has.
+    let syncer = {
+        let world = Arc::clone(&world);
+        let stop = Arc::clone(&stop);
+        std::thread::spawn(move || {
+            while !stop.load(Ordering::SeqCst) {
+                world.hub.sync();
+                std::thread::sleep(Duration::from_millis(100));
+            }
+        })
+    };
+    let workers: Vec<_> = (0..4u64)
+        .map(|index| {
+            let world = Arc::clone(&world);
+            let stop = Arc::clone(&stop);
+            std::thread::spawn(move || {
+                let mut seed = 0x9E37_79B9_7F4A_7C15u64.wrapping_mul(index + 1);
+                let mut next = move || {
+                    seed ^= seed << 13;
+                    seed ^= seed >> 7;
+                    seed ^= seed << 17;
+                    seed
+                };
+                let mut feed = Some(world.reader());
+                while !stop.load(Ordering::SeqCst) {
+                    match next() % 6 {
+                        0 => feed = None,
+                        1 if feed.is_none() => feed = Some(world.reader()),
+                        2 if index == 0 => {
+                            world.venue.stamp.fetch_add(1, Ordering::SeqCst);
+                        }
+                        _ => {
+                            if let Some(feed) = &feed {
+                                let n = (next() % 4) as usize;
+                                let picks: Vec<&str> =
+                                    (0..n).map(|_| pool[(next() % 8) as usize]).collect();
+                                let mut picks = picks;
+                                picks.sort_unstable();
+                                picks.dedup();
+                                feed.want(wants(Want::Chart, &picks));
+                                for name in &picks {
+                                    world.server.emit(
+                                        name,
+                                        50.0,
+                                        1_800_000_001_000 + (next() % 1000) as i64,
+                                    );
+                                }
+                                feed.drain();
+                            }
+                        }
+                    }
+                    std::thread::sleep(Duration::from_millis(30 + next() % 120));
+                }
+            })
+        })
+        .collect();
+    std::thread::sleep(Duration::from_secs(8));
+    stop.store(true, Ordering::SeqCst);
+    for worker in workers {
+        worker.join().unwrap();
+    }
+    syncer.join().unwrap();
+    let held = world.reader();
+    drop(held);
+    // Everyone left: the connection must end.
+    assert!(
+        world.settle(20, || world.server.authed_now.load(Ordering::SeqCst) == 0),
+        "still connected after every reader left"
+    );
+    println!(
+        "accepted {} auths {} 406s {} most at once {}",
+        world.server.accepted.load(Ordering::SeqCst),
+        world.server.auths.load(Ordering::SeqCst),
+        world.server.refused_406.load(Ordering::SeqCst),
+        world.server.most_authed.load(Ordering::SeqCst)
+    );
+    assert_eq!(world.server.most_authed.load(Ordering::SeqCst), 1);
+    assert_eq!(
+        world.server.refused_406.load(Ordering::SeqCst),
+        0,
+        "overlap: a 406 was seen"
+    );
+}
