@@ -3,13 +3,13 @@
     "kind": "new",
     "rank": 4,
     "text": {
-      "en": "1h, 2h and 4h charts of Yahoo Finance futures and currency pairs now reach back about two years instead of two months.",
-      "de": "1h-, 2h- und 4h-Charts von Yahoo-Finance-Futures und Währungspaaren reichen jetzt etwa zwei Jahre statt zwei Monate zurück.",
-      "es": "Los gráficos de 1h, 2h y 4h de los futuros y pares de divisas de Yahoo Finance ahora llegan unos dos años atrás en lugar de dos meses.",
-      "hi": "Yahoo Finance के फ्यूचर्स और करेंसी पेयर के 1h, 2h और 4h चार्ट अब दो महीने की जगह लगभग दो साल पीछे तक जाते हैं।",
-      "pl": "Wykresy 1h, 2h i 4h kontraktów futures i par walutowych z Yahoo Finance sięgają teraz około dwóch lat wstecz zamiast dwóch miesięcy.",
-      "ru": "Графики 1h, 2h и 4h фьючерсов и валютных пар из Yahoo Finance теперь уходят примерно на два года назад вместо двух месяцев.",
-      "zh": "Yahoo Finance 期货和货币对的 1h、2h 和 4h 图表现在可回溯约两年，而不是两个月。"
+      "en": "1h, 2h and 4h charts of Yahoo Finance stocks, futures and currency pairs now reach back about two years instead of two months. Extended-hours charts of stocks still reach two months.",
+      "de": "1h-, 2h- und 4h-Charts von Yahoo-Finance-Aktien, -Futures und -Währungspaaren reichen jetzt etwa zwei Jahre statt zwei Monate zurück. Charts von Aktien mit erweiterten Handelszeiten reichen weiterhin zwei Monate zurück.",
+      "es": "Los gráficos de 1h, 2h y 4h de las acciones, los futuros y los pares de divisas de Yahoo Finance ahora llegan unos dos años atrás en lugar de dos meses. Los gráficos de acciones con horario extendido siguen llegando dos meses atrás.",
+      "hi": "Yahoo Finance के शेयरों, फ्यूचर्स और करेंसी पेयर के 1h, 2h और 4h चार्ट अब दो महीने की जगह लगभग दो साल पीछे तक जाते हैं। एक्सटेंडेड-आवर्स वाले शेयर चार्ट अब भी दो महीने पीछे तक जाते हैं।",
+      "pl": "Wykresy 1h, 2h i 4h akcji, kontraktów futures i par walutowych z Yahoo Finance sięgają teraz około dwóch lat wstecz zamiast dwóch miesięcy. Wykresy akcji z handlem w godzinach rozszerzonych nadal sięgają dwóch miesięcy.",
+      "ru": "Графики 1h, 2h и 4h акций, фьючерсов и валютных пар из Yahoo Finance теперь уходят примерно на два года назад вместо двух месяцев. Графики акций с расширенными часами торгов по-прежнему уходят на два месяца.",
+      "zh": "Yahoo Finance 股票、期货和货币对的 1h、2h 和 4h 图表现在可回溯约两年，而不是两个月。包含盘前盘后时段的股票图表仍可回溯两个月。"
     }
   }
 ]

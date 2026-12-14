@@ -426,36 +426,80 @@ fn a_future_or_pair_on_an_all_day_grid_folds_its_hours_from_yahoos_hour() {
     }
 }
 
-/// The hour is Yahoo's for a market whose hours it cuts on the whole hour. A share's session starts
-/// at 09:30 and the grains' shut at quarter hours: their hours and 4h stay folded from half hours.
+/// The hour is Yahoo's for a share on the regular session (its hours run from 09:30, as the
+/// session grid cuts them, measured 2026-12-14) and for a future or pair (the whole hour). The
+/// grains' shut at quarter hours: their hours and 4h stay folded from half hours.
 #[test]
-fn a_share_and_a_grain_keep_folding_their_hours_from_half_hours() {
+fn a_share_on_the_regular_session_folds_its_hours_from_yahoos_hour() {
+    use crate::VenueSymbol;
+    for text in ["AAPL", "SPY", "BRK-B", "GLDM"] {
+        let symbol = VenueSymbol::new(DataSource::Yahoo, text);
+        for length in ["1h", "2h", "3h", "4h"] {
+            let plan = symbol.plan(tf(length)).unwrap();
+            assert_eq!(plan.base(), tf("1h"), "{text} {length}");
+            assert_eq!(plan.grid(), Grid::UsEquities, "{text}");
+        }
+        // What no hour nests in, and the minutes, come from the half hours and themselves.
+        assert_eq!(symbol.plan(tf("90m")).unwrap().base(), tf("30m"), "{text}");
+        assert_eq!(symbol.plan(tf("30m")).unwrap().base(), tf("30m"), "{text}");
+        assert_eq!(symbol.plan(tf("1D")).unwrap().base(), tf("1D"), "{text}");
+    }
+}
+
+/// Every market whose hours Yahoo cuts otherwise, or was not measured, keeps folding them from
+/// half hours: the extended hours (its hour is the clock's before the open and after the close, and
+/// the 09:30 one between), the grains, an index, a Toronto or European listing and a contract.
+#[test]
+fn every_other_hour_still_folds_from_half_hours() {
     use crate::VenueSymbol;
     use crate::market::session::SessionMode;
-    for text in ["AAPL", "ZC=F", "ZS=F", "ZW=F"] {
+    for text in [
+        "ZC=F", "ZS=F", "ZW=F", "^GSPC", "^VIX", "RY.TO", "VWCE.DE", "IWDA.AS",
+    ] {
         let symbol = VenueSymbol::new(DataSource::Yahoo, text);
         for length in ["1h", "4h"] {
-            assert_eq!(
-                symbol.plan(tf(length)).unwrap().base(),
-                tf("30m"),
-                "{text} {length}"
-            );
+            let base = symbol.plan(tf(length)).unwrap().base();
+            assert!(base < tf("1h"), "{text} {length}: {base}");
         }
     }
     // A share's extended hours (04:00 to 20:00) put a whole hour on the grid, but Yahoo's own
-    // hours of a share are cut from 09:30: they are never its base, whatever the session.
+    // hour there is not that grid's: Yahoo has none of the night, so the sessions it lacks show
+    // the regular grid and the extended one folds.
     for mode in [
         SessionMode::Regular,
         SessionMode::Extended,
         SessionMode::Hours24,
         SessionMode::Hours23,
     ] {
-        let grid = DataSource::Yahoo.session_grid("AAPL", mode);
-        for length in ["1h", "2h", "4h"] {
-            let plan = FoldPlan::in_grid(grid, tf(length), DataSource::Yahoo.natives()).unwrap();
-            assert_eq!(plan.base(), tf("30m"), "{mode:?} {length}");
-        }
+        let symbol = VenueSymbol::new(DataSource::Yahoo, "AAPL").in_session(mode);
+        let plan = symbol.plan(tf("4h")).unwrap();
+        let wanted = if symbol.grid() == Grid::UsEquities {
+            tf("1h")
+        } else {
+            tf("30m")
+        };
+        assert_eq!(plan.base(), wanted, "{mode:?} {:?}", symbol.grid());
     }
+    assert_eq!(
+        VenueSymbol::new(DataSource::Yahoo, "AAPL")
+            .in_session(SessionMode::Extended)
+            .plan(tf("1h"))
+            .unwrap()
+            .base(),
+        tf("30m")
+    );
+    // Alpaca's hour is cut on the clock, which is not where the regular session's hours are
+    // (09:30): they fold from its half hours. Its extended grids open on the hour, so it nests there.
+    let regular = VenueSymbol::new(DataSource::Alpaca, "AAPL");
+    for length in ["1h", "4h"] {
+        assert_eq!(
+            regular.plan(tf(length)).unwrap().base(),
+            tf("30m"),
+            "{length}"
+        );
+    }
+    let extended = regular.in_session(SessionMode::Extended);
+    assert_eq!(extended.plan(tf("4h")).unwrap().base(), tf("1h"));
     // An option contract has no hour either.
     let option = VenueSymbol::new(DataSource::Yahoo, "AAPL261218C00200000");
     assert_eq!(option.plan(tf("4h")).unwrap().base(), tf("1m"));

@@ -220,13 +220,180 @@ fn live_yahoo_serves_hours_of_futures_and_pairs_natively() {
             Err(error) => println!("{text} 4h x5000: {error:?}"),
         }
     }
-    for text in ["ZC=F", "AAPL"] {
+    for text in ["ZC=F", "^GSPC", "RY.TO"] {
         let hours = fetch_klines(DataSource::Yahoo, text, Timeframe::HOUR_1, 5_000).expect("1h");
         println!(
             "{text} 1h folded: {} bars, {} days back",
             hours.len(),
             (now - hours[0].open_time) / DAY
         );
+        assert!(now - hours[0].open_time < 62 * DAY, "{text}");
+    }
+}
+
+/// A share's hours are Yahoo's own on the regular session (measured 2026-12-14): cut from 09:30 as
+/// the session grid cuts them, two years deep, equal in price to the half hours that make each
+/// (a half day's last hour too, which Yahoo stamps at the close), and in volume, but for the
+/// hours from 18:30 UTC where Yahoo's 1h volume is under its own 30m bars'.
+#[test]
+#[ignore = "needs the network"]
+fn live_yahoo_serves_hours_of_shares_natively() {
+    use degenview_market_core::market::bucket::Grid;
+    const HOUR: i64 = 3_600_000;
+    const DAY: i64 = 86_400_000;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("clock")
+        .as_millis() as i64;
+    let grid = Grid::UsEquities;
+    for text in ["AAPL", "SPY", "BRK-B", "GLDM", "TSLA"] {
+        let hours = fetch_klines(DataSource::Yahoo, text, Timeframe::HOUR_1, 5_000)
+            .unwrap_or_else(|error| panic!("{text} 1h: {error:?}"));
+        let first = hours[0].open_time;
+        println!(
+            "{text} 1h: {} bars, {} days back",
+            hours.len(),
+            (now - first) / DAY
+        );
+        assert!(
+            now - first > 400 * DAY,
+            "{text}: {} days",
+            (now - first) / DAY
+        );
+        for bar in &hours {
+            assert_eq!(
+                grid.bucket_start_ms(Timeframe::HOUR_1, bar.open_time),
+                bar.open_time
+            );
+            assert!(
+                grid.is_traded(Timeframe::HOUR_1, bar.open_time),
+                "{text} {}",
+                bar.open_time
+            );
+        }
+        let fours = fetch_klines(DataSource::Yahoo, text, Timeframe::HOUR_4, 1_500)
+            .unwrap_or_else(|error| panic!("{text} 4h: {error:?}"));
+        println!(
+            "{text} 4h: {} bars, {} days back",
+            fours.len(),
+            (now - fours[0].open_time) / DAY
+        );
+        assert!(now - fours[0].open_time > 400 * DAY, "{text} 4h");
+        for bar in &fours {
+            assert_eq!(
+                grid.bucket_start_ms(Timeframe::HOUR_4, bar.open_time),
+                bar.open_time
+            );
+        }
+        // The same hours from the half hours that make them, over the half hours' own reach.
+        let halves = fetch_klines(DataSource::Yahoo, text, Timeframe::MINUTE_30, 1_500)
+            .unwrap_or_else(|error| panic!("{text} 30m: {error:?}"));
+        let (mut compared, mut short) = (0, 0);
+        for hour in hours
+            .iter()
+            .filter(|hour| hour.open_time > halves[0].open_time + DAY)
+        {
+            // A half day's last hour in the half hours' reach is made from them, so equal too.
+            let parts: Vec<&Kline> = halves
+                .iter()
+                .filter(|bar| {
+                    bar.open_time >= hour.open_time && bar.open_time < hour.open_time + HOUR
+                })
+                .collect();
+            if parts.is_empty() {
+                continue;
+            }
+            compared += 1;
+            let high = parts.iter().map(|bar| bar.high).fold(f64::MIN, f64::max);
+            let low = parts.iter().map(|bar| bar.low).fold(f64::MAX, f64::min);
+            assert!(
+                (hour.open - parts[0].open).abs() < 1e-9
+                    && (hour.high - high).abs() < 1e-9
+                    && (hour.low - low).abs() < 1e-9
+                    && (hour.close - parts.last().unwrap().close).abs() < 1e-9,
+                "{text} {}: prices differ",
+                hour.open_time
+            );
+            let volume: f64 = parts
+                .iter()
+                .filter(|bar| grid.is_traded(Timeframe::MINUTE_30, bar.open_time))
+                .map(|bar| bar.volume)
+                .sum();
+            // Never above the half hours' volume, and equal but for Yahoo's own disagreement with
+            // itself, measured 2026-12-14: in the hour from 18:30 UTC (`SPY` 2026-12-04 and 11-19,
+            // `AAPL` 2026-10-23, 13:30 or 14:30 in New York) its 1h volume is 7 to 14 % under its 30m bars' sum, which is
+            // under its 1m bars' sum, for the same trades. An hour with no volume is put back.
+            assert!(
+                hour.volume <= volume + 1.0,
+                "{text} {}: volume {} above {volume}",
+                hour.open_time,
+                hour.volume
+            );
+            if hour.volume + 1.0 < volume {
+                println!(
+                    "{text} {}: hour volume {} of {volume} in 30m bars",
+                    hour.open_time, hour.volume
+                );
+                assert_eq!(
+                    hour.open_time.rem_euclid(DAY),
+                    (18 * 60 + 30) * 60_000,
+                    "{text}: short outside 18:30 UTC"
+                );
+                assert!(hour.volume > volume * 0.85, "{text} {}", hour.open_time);
+                short += 1;
+            }
+        }
+        println!("{text}: {compared} hours compared, {short} short of volume");
+        assert!(compared > 200, "{text}");
+        // 2h and 4h of the hours are what the half hours fold to, a half day included (27
+        // November 2026 is in reach until 25 January): its last candle ends at the 13:00 close.
+        for length in [Timeframe::parse("2h").unwrap(), Timeframe::HOUR_4] {
+            let longer = fetch_klines(DataSource::Yahoo, text, length, 1_500)
+                .unwrap_or_else(|error| panic!("{text} {length}: {error:?}"));
+            let folded = grid.fold(&halves, length, true);
+            let mut matched = 0;
+            for bar in longer
+                .iter()
+                .filter(|bar| bar.open_time > halves[0].open_time + 2 * DAY)
+            {
+                let Some(other) = folded.iter().find(|other| other.open_time == bar.open_time)
+                else {
+                    panic!("{text} {length}: no fold at {}", bar.open_time);
+                };
+                assert_eq!(bar.close_time, other.close_time, "{text} {length}");
+                assert!(
+                    (bar.open - other.open).abs() < 1e-9
+                        && (bar.high - other.high).abs() < 1e-9
+                        && (bar.low - other.low).abs() < 1e-9
+                        && (bar.close - other.close).abs() < 1e-9,
+                    "{text} {length} {}: {bar:?} against {other:?}",
+                    bar.open_time
+                );
+                matched += 1;
+            }
+            assert!(matched > 50, "{text} {length}");
+        }
+        // Half days too old for the half hours (2025-11-28, 2025-12-24, 2025-07-03): the session's
+        // last hour opens at 12:30 and ends at the 13:00 close, and no bar is stamped 13:00.
+        for (month, date) in [(7, 3), (11, 28), (12, 24)] {
+            let day = degenview_market_core::calendar::days_from_civil(2025, month, date);
+            let at = |hour: i64, minute: i64| {
+                degenview_market_core::market::session::local_instant(
+                    day,
+                    (hour * 60 + minute) * 60_000,
+                )
+            };
+            let last = hours
+                .iter()
+                .find(|bar| bar.open_time == at(12, 30))
+                .unwrap_or_else(|| panic!("{text} 2025-{month}-{date}: no 12:30 hour"));
+            assert_eq!(last.close_time + 1, at(13, 0), "{text}");
+            assert!(hours.iter().all(|bar| bar.open_time != at(13, 0)), "{text}");
+        }
+    }
+    // The other listings and the extended hours still fold from half hours: 59 days.
+    for text in ["RY.TO", "^GSPC"] {
+        let hours = fetch_klines(DataSource::Yahoo, text, Timeframe::HOUR_4, 5_000).expect("4h");
         assert!(now - hours[0].open_time < 62 * DAY, "{text}");
     }
 }
