@@ -84,6 +84,7 @@ Behavior, what is verified against TradingView and what is decided here, per fea
   [patterns, Elliott waves and cycles](pattern-tools.md), [forecast, volume and measurement](forecast-tools.md),
   [Fibonacci and Gann](fibonacci-gann-tools.md), [session statistics](session-stats.md).
 - **Portfolio:** [portfolio cards](portfolio-cards.md), [Portfolio page](portfolio-page.md).
+- **Screener:** [Pine Screener](pine-screener.md).
 - **Pine:** [indicator catalog](indicator-picker.md), [user-defined methods](pine-user-methods.md),
   [volume footprints](pine-footprint.md), [Pine Logs](pine-logs.md), [debugger](pine-debugger.md),
   [profiler](pine-profiler.md), [colour picker](pine-color-picker.md), [editor themes](editor-themes.md),

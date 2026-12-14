@@ -382,29 +382,52 @@ impl Lanes {
         }
     }
 
-    /// The workers that suit requests to `source`'s provider: a lane of their own where its host
-    /// keeps a schedule (the lane of that schedule), else the general workers.
-    fn of(&self, source: DataSource) -> &WorkQueue {
+    /// The lane that suits requests to `source`'s provider: one of its own where its host keeps a
+    /// schedule (the lane of that schedule), else the general workers.
+    fn lane_of(source: DataSource) -> Lane {
         if source == DataSource::Formula {
-            return &self.formula;
+            return Lane::Formula;
         }
         match crate::service::for_source(source).info().pace {
-            Some(Pace::CoinGecko) => &self.coingecko,
-            Some(Pace::GeckoTerminal) => &self.geckoterminal,
-            Some(Pace::Kraken) => &self.kraken,
-            Some(Pace::Tiingo) => &self.tiingo,
-            Some(Pace::CryptoCap) => &self.crypto_cap,
-            Some(Pace::Alpaca { .. }) => &self.alpaca,
-            None => &self.general,
+            Some(Pace::CoinGecko) => Lane::CoinGecko,
+            Some(Pace::GeckoTerminal) => Lane::GeckoTerminal,
+            Some(Pace::Kraken) => Lane::Kraken,
+            Some(Pace::Tiingo) => Lane::Tiingo,
+            Some(Pace::CryptoCap) => Lane::CryptoCap,
+            Some(Pace::Alpaca { .. }) => Lane::Alpaca,
+            None => Lane::General,
         }
+    }
+
+    fn lane_of_market(source: DataSource, symbol: &str) -> Lane {
+        if source == DataSource::Formula && is_paced_formula(symbol) {
+            return Lane::PacedFormula;
+        }
+        Self::lane_of(source)
+    }
+
+    fn queue(&self, lane: Lane) -> &WorkQueue {
+        match lane {
+            Lane::General => &self.general,
+            Lane::CoinGecko => &self.coingecko,
+            Lane::GeckoTerminal => &self.geckoterminal,
+            Lane::Kraken => &self.kraken,
+            Lane::Tiingo => &self.tiingo,
+            Lane::CryptoCap => &self.crypto_cap,
+            Lane::Alpaca => &self.alpaca,
+            Lane::Formula => &self.formula,
+            Lane::PacedFormula => &self.paced_formula,
+        }
+    }
+
+    /// The workers that suit requests to `source`'s provider.
+    fn of(&self, source: DataSource) -> &WorkQueue {
+        self.queue(Self::lane_of(source))
     }
 
     /// [`Self::of`] for the candles or price of the market `symbol` names on `source`.
     fn of_market(&self, source: DataSource, symbol: &str) -> &WorkQueue {
-        if source == DataSource::Formula && is_paced_formula(symbol) {
-            return &self.paced_formula;
-        }
-        self.of(source)
+        self.queue(Self::lane_of_market(source, symbol))
     }
 
     /// The workers that suit a search of `source`'s provider: its lane where its host spaces
@@ -419,6 +442,43 @@ impl Lanes {
 }
 
 static LANES: Lanes = Lanes::new();
+
+/// A set of workers requests to a market's provider run on. A caller with many requests for one
+/// provider (a scan) keeps only a few in flight per lane, so a long list never queues in front of
+/// a chart's candles.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub enum Lane {
+    General,
+    CoinGecko,
+    GeckoTerminal,
+    Kraken,
+    Tiingo,
+    CryptoCap,
+    Alpaca,
+    Formula,
+    PacedFormula,
+}
+
+impl Lane {
+    /// How many requests a long list may have in flight on the lane: two where the lane has
+    /// several workers (the general lane is shared with every chart, which keeps the rest), one
+    /// where it has a single worker.
+    pub fn share(self) -> usize {
+        match self {
+            Self::General | Self::Alpaca | Self::Formula | Self::PacedFormula => 2,
+            Self::CoinGecko
+            | Self::GeckoTerminal
+            | Self::Kraken
+            | Self::Tiingo
+            | Self::CryptoCap => 1,
+        }
+    }
+}
+
+/// The lane requests for the market `symbol` names on `source` run on.
+pub fn lane_of_market(source: DataSource, symbol: &str) -> Lane {
+    Lanes::lane_of_market(source, symbol)
+}
 
 /// Whether the formula `symbol` has a market whose host spaces its requests.
 pub fn is_paced_formula(symbol: &str) -> bool {

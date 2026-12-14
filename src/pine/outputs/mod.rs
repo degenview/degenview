@@ -14,8 +14,13 @@ pub const DISPLAY_PANE: u32 = 1;
 pub const DISPLAY_DATA_WINDOW: u32 = 2;
 pub const DISPLAY_PRICE_SCALE: u32 = 4;
 pub const DISPLAY_STATUS_LINE: u32 = 8;
-pub const DISPLAY_ALL: u32 =
-    DISPLAY_PANE | DISPLAY_DATA_WINDOW | DISPLAY_PRICE_SCALE | DISPLAY_STATUS_LINE;
+/// `display.pine_screener`: the plot is a column of the Screener tab.
+pub const DISPLAY_SCREENER: u32 = 16;
+pub const DISPLAY_ALL: u32 = DISPLAY_PANE
+    | DISPLAY_DATA_WINDOW
+    | DISPLAY_PRICE_SCALE
+    | DISPLAY_STATUS_LINE
+    | DISPLAY_SCREENER;
 
 /// Drawings can be made with `na` coordinates and given real ones later. A missing x (bar index or
 /// time) is `MISSING_INDEX`, a missing price NaN.

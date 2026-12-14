@@ -1,4 +1,4 @@
-//! Painter-drawn table primitives for the portfolio tabs: proportional column widths, the
+//! Painter-drawn table primitives for the portfolio and screener tabs: proportional column widths, the
 //! rounded container, a sortable header cell and aligned cell text. Rows are painted at
 //! measured positions, so columns line up with their headers whatever the content.
 

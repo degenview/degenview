@@ -3,7 +3,7 @@
 ## Ownership
 
 - Each tab owns one `ChartWorkspace`, never app-global. The app's `TabState` owns `TabSlot`s holding
-  a workspace, portfolio tab, or Pine Studio; window callbacks reach them through `SharedTabs`.
+  a workspace, portfolio tab, Screener, or Pine Studio; window callbacks reach them through `SharedTabs`.
 - Live feeds/refreshes follow the workspace window's visibility/occlusion; hidden tabs suspend,
   except a tab with an armed script alert, which the app keeps current from its own loop
   (`ChartWorkspace::update_market_data`). Fetching never belongs in `ui` alone.
@@ -69,7 +69,7 @@
 
 ## Windows and tabs
 
-- Every tab kind's top bar is the shared `ui::kit::bar` (44 pt, `theme::chrome()`); see [Workspace toolbar](../workspace-toolbar.md). macOS's View menu (between Edit and Window) opens the Pine Studio and Portfolio tabs.
+- Every tab kind's top bar is the shared `ui::kit::bar` (44 pt, `theme::chrome()`); see [Workspace toolbar](../workspace-toolbar.md). macOS's View menu (between Edit and Window) opens the Pine Studio, Portfolio and Screener tabs. The Screener is a singleton like the Portfolio (`TabContent::Screener`, saved as the special kind `screener`; see [Pine Screener](../pine-screener.md)).
 - Tabs are app-owned on every OS; native automatic tabbing off. Each deferred viewport renders one
   `TabWindow` with `ui::window::tab_bar` as title bar. The coordinator window stays hidden: the
   root is built hidden and the `degenview-eframe` crate (eframe plus window fixes, see its README)

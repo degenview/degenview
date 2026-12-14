@@ -16,6 +16,7 @@ pub mod portfolio;
 #[cfg(test)]
 pub(crate) mod render_tests;
 pub mod replay;
+pub mod screener;
 pub mod settings;
 pub mod setup;
 pub mod shortcut;

@@ -677,6 +677,14 @@ msgstr "之后某根K线的区间触及前收盘价。只统计出现缺口的�
 msgid "A ledger of every trade"
 msgstr "每笔交易的完整记录"
 
+#: src/ui/screener/table.rs
+msgid "A library cannot be screened"
+msgstr "库无法用于筛选"
+
+#: src/ui/screener/picker.rs
+msgid "A library draws nothing."
+msgstr "库不会绘制任何内容。"
+
 #: src/pine_studio/debug/host.rs src/pine_studio/profiler/host.rs
 msgid "A library exports functions; there is nothing to run."
 msgstr "库只导出函数，没有可运行的内容。"
@@ -757,6 +765,14 @@ msgstr "密钥保存在你的钥匙串中，并会添加到你指定位置的 UR
 #: src/workspace/chart/snapshot/studio/mod.rs
 msgid "A snapshot is already being made."
 msgstr "正在生成快照。"
+
+#: src/ui/screener/table.rs
+msgid "A strategy cannot be screened"
+msgstr "策略无法用于筛选"
+
+#: src/ui/screener/picker.rs
+msgid "A strategy places orders: it has nothing to screen."
+msgstr "策略会下单，没有可供筛选的内容。"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "A symbol is up to 32 letters, digits and underscores."
@@ -882,9 +898,17 @@ msgstr "每条语句约 {statement}，每次函数调用约 {call}，大部分�
 msgid "Above"
 msgstr "上穿"
 
+#: src/ui/screener/filters.rs
+msgid "Above %"
+msgstr "高于 %"
+
 #: src/pine_studio/library/prefs.rs
 msgid "Above Code"
 msgstr "代码上方"
+
+#: src/ui/screener/filters.rs
+msgid "Above or equal"
+msgstr "大于或等于"
 
 #: src/model/paper/format.rs
 msgid "Accepted"
@@ -1034,6 +1058,10 @@ msgstr "添加文件、网络 API、数据流、数据库或您自己的程序�
 msgid "Add a file…"
 msgstr "添加文件…"
 
+#: src/ui/screener/strip.rs
+msgid "Add a filter"
+msgstr "添加筛选条件"
+
 #: src/ui/webhook/editor.rs
 msgid "Add a header"
 msgstr "添加请求头"
@@ -1158,6 +1186,10 @@ msgstr "将其脚本添加到图表即可重新激活"
 #: src/ui/drawing/properties/fib_pages.rs src/ui/drawing/properties/tests.rs
 msgid "Add level"
 msgstr "添加级别"
+
+#: src/ui/screener/table.rs
+msgid "Add markets to it, or choose another watchlist."
+msgstr "向其中添加市场，或选择其他自选列表。"
 
 #: src/ui/portfolio/empty.rs
 msgid "Add one by hand, or import many at once."
@@ -1390,6 +1422,10 @@ msgstr "提醒 {direction} {price}"
 #: src/ui/alert/lines.rs
 msgid "Alert {direction} {price} · paused"
 msgstr "提醒 {direction} {price} · 已暂停"
+
+#: src/model/screener/columns.rs
+msgid "Alert {number}"
+msgstr "提醒 {number}"
 
 #: src/app/alert/window.rs src/pine_studio/drawer/mod.rs src/ui/alert/center.rs
 #: src/ui/alert/script_list.rs
@@ -2416,6 +2452,10 @@ msgstr "转空"
 msgid "Below"
 msgstr "下穿"
 
+#: src/ui/screener/filters.rs
+msgid "Below %"
+msgstr "低于 %"
+
 #: src/ui/chart/settings/appearance.rs
 msgid "Below 0.001 every zero is written out. Automatic places keep three digits after them."
 msgstr "低于 0.001 时，每个零都会写出来。自动位数会在其后保留三位数字。"
@@ -2428,6 +2468,10 @@ msgstr "低于 0.001 时，用下标小数字表示小数点后零的个数：0.
 msgid "Below Code"
 msgstr "代码下方"
 
+#: src/ui/screener/filters.rs
+msgid "Below or equal"
+msgstr "小于或等于"
+
 #: src/ui/portfolio/overview/summary.rs
 msgid "Best Performer"
 msgstr "表现最佳"
@@ -2439,6 +2483,10 @@ msgstr "最好使用只有读取权限的用户。"
 #: src/ui/portfolio/cards/top_performers.rs
 msgid "Best · {ticker}"
 msgstr "最佳 · {ticker}"
+
+#: src/ui/screener/filters.rs
+msgid "Between"
+msgstr "介于"
 
 #: src/ui/market_flow/book/ladder.rs
 msgid "Bid"
@@ -3447,6 +3495,10 @@ msgstr "选择起点"
 msgid "Choose a transactions CSV to import"
 msgstr "选择要导入的交易记录 CSV 文件"
 
+#: src/ui/screener/table.rs
+msgid "Choose an Indicator"
+msgstr "选择指标"
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Choose at least one column of numbers."
 msgstr "请至少选择一个数值列。"
@@ -3495,6 +3547,10 @@ msgstr "请选择时间列。"
 msgid "Choose the database file."
 msgstr "请选择数据库文件。"
 
+#: src/ui/screener/bar.rs
+msgid "Choose the indicator to screen with"
+msgstr "选择用于筛选的指标"
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Choose the length of one candle."
 msgstr "请选择单根 K 线的周期。"
@@ -3506,6 +3562,10 @@ msgstr "选择用于测试的市场"
 #: src/pine_studio/ai/panel.rs
 msgid "Choose the model"
 msgstr "选择模型"
+
+#: src/ui/screener/bar.rs
+msgid "Choose the watchlist to scan"
+msgstr "选择要扫描的自选列表"
 
 #: src/workspace/watchlist.rs
 msgid "Choose watchlist symbols"
@@ -4783,6 +4843,10 @@ msgstr "创建自选列表"
 msgid "Create a watchlist from the menu above."
 msgstr "从上方菜单创建一个自选列表。"
 
+#: src/ui/screener/table.rs
+msgid "Create a watchlist in the sidebar, then scan it here."
+msgstr "先在侧边栏创建自选列表，再到这里扫描。"
+
 #: src/ui/settings/api_keys.rs
 msgid "Create an Oanda account."
 msgstr "创建 Oanda 账户。"
@@ -4850,6 +4914,10 @@ msgstr "已上穿"
 msgid "Crossed below"
 msgstr "已下穿"
 
+#: src/ui/screener/filters.rs
+msgid "Crosses"
+msgstr "交叉"
+
 #: src/ui/alert/center.rs
 msgid "Crosses above"
 msgstr "上穿"
@@ -4857,6 +4925,14 @@ msgstr "上穿"
 #: src/ui/alert/center.rs
 msgid "Crosses below"
 msgstr "下穿"
+
+#: src/ui/screener/filters.rs
+msgid "Crosses down"
+msgstr "向下交叉"
+
+#: src/ui/screener/filters.rs
+msgid "Crosses up"
+msgstr "向上交叉"
 
 #: src/model/drawings/tool.rs src/ui/chart/settings/canvas.rs
 msgid "Crosshair"
@@ -5652,6 +5728,10 @@ msgstr "下跌影线"
 msgid "Download PNG"
 msgstr "下载 PNG"
 
+#: src/ui/screener/bar.rs
+msgid "Download Results as CSV…"
+msgstr "将结果下载为 CSV…"
+
 #: src/model/chart/snapshot/mod.rs
 msgid "Download image"
 msgstr "下载图片"
@@ -6284,6 +6364,10 @@ msgstr "环境"
 msgid "Ephemeral"
 msgstr "临时"
 
+#: src/ui/screener/filters.rs
+msgid "Equal"
+msgstr "等于"
+
 #: src/pine_studio/drawer/figures.rs src/trading/broker/backend.rs
 #: src/trading/paper/stats.rs src/ui/pine/report.rs src/ui/trade/stats_strip.rs
 msgid "Equity"
@@ -6815,6 +6899,10 @@ msgstr "筛选级别"
 #: src/ui/chart/object_tree/mod.rs
 msgid "Filter objects"
 msgstr "筛选对象"
+
+#: src/ui/screener/strip.rs
+msgid "Filter options"
+msgstr "筛选选项"
 
 #: src/ui/watchlist/sidebar/header.rs
 msgid "Filter symbols"
@@ -8135,6 +8223,10 @@ msgstr "请求头无效"
 msgid "It appears here as a control, grouped as you set."
 msgstr "它会作为控件显示在这里，并按你的设置分组。"
 
+#: src/ui/screener/table.rs
+msgid "It draws nothing. Choose an indicator."
+msgstr "它不绘制任何内容。请选择一个指标。"
+
 #: src/trading/broker/backend.rs
 msgid "It filled before the cancel arrived."
 msgstr "取消指令送达前订单已成交。"
@@ -8142,6 +8234,10 @@ msgstr "取消指令送达前订单已成交。"
 #: src/pine_studio/ai/agent.rs
 msgid "It kept repeating the same step."
 msgstr "它一直在重复同一个步骤。"
+
+#: src/ui/screener/table.rs
+msgid "It places orders. Choose an indicator."
+msgstr "它会下单。请选择一个指标。"
 
 #: src/pine_studio/profiler/ui.rs
 msgid "It runs the script on the preview chart's bars."
@@ -8158,6 +8254,10 @@ msgstr "它保留在本机。缩短过长的 Pine 脚本或过长的交易历史
 #: src/pine_studio/ai/agent.rs
 msgid "It used all {steps} steps without finishing."
 msgstr "用完全部 {steps} 个步骤仍未完成。"
+
+#: src/ui/screener/table.rs
+msgid "It was deleted, or it was saved on another computer."
+msgstr "它已被删除，或保存在另一台电脑上。"
 
 #: src/ui/drawing/properties/text.rs
 msgid "Italic"
@@ -9199,6 +9299,10 @@ msgstr "查询结果"
 msgid "Loose"
 msgstr "宽松"
 
+#: src/ui/screener/table.rs
+msgid "Loosen the filters to see more."
+msgstr "放宽筛选条件可查看更多结果。"
+
 #: src/ui/drawing/properties/forecast_pages.rs
 #: src/ui/drawing/properties/tests.rs
 msgid "Lot size"
@@ -10228,6 +10332,10 @@ msgstr "没有断点"
 msgid "No call stack"
 msgstr "没有调用栈"
 
+#: src/ui/screener/table.rs
+msgid "No candles for this market"
+msgstr "此市场没有K线数据"
+
 #: src/ui/chart/symbol_picker/detail/chart.rs
 msgid "No chart for this market"
 msgstr "该市场暂无图表"
@@ -10371,6 +10479,10 @@ msgstr "未找到局域网地址，输入要监听的地址"
 #: src/ui/trade/order_sheet/mod.rs
 msgid "No market in focus"
 msgstr "未选中市场"
+
+#: src/ui/screener/table.rs
+msgid "No market matches"
+msgstr "没有符合条件的市场"
 
 #: src/ui/chart/settings/compare.rs
 msgid "No market matches “{query}”"
@@ -10632,9 +10744,17 @@ msgstr "没有可见的绘图"
 msgid "No volume data"
 msgstr "无成交量数据"
 
+#: src/ui/screener/bar.rs
+msgid "No watchlist"
+msgstr "无自选列表"
+
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "No watchlist markets yet"
 msgstr "自选列表中还没有市场"
+
+#: src/ui/screener/table.rs
+msgid "No watchlists"
+msgstr "没有自选列表"
 
 #: src/ui/webhook/picker.rs
 msgid "No webhooks yet"
@@ -10765,6 +10885,10 @@ msgstr "未请求"
 msgid "Not saved"
 msgstr "未保存"
 
+#: src/ui/screener/table.rs
+msgid "Not scanned"
+msgstr "未扫描"
+
 #: src/ui/chart/settings/compare.rs
 msgid "Not shown on price-based chart types"
 msgstr "基于价格的图表类型不显示"
@@ -10878,6 +11002,10 @@ msgstr "尚无分析结果"
 msgid "Nothing replaced"
 msgstr "不替换任何内容"
 
+#: src/ui/screener/table.rs
+msgid "Nothing scanned yet"
+msgstr "尚未扫描"
+
 #: src/pine_studio/ai/review_view.rs
 msgid "Nothing selected"
 msgstr "未选择任何内容"
@@ -10925,6 +11053,10 @@ msgstr "没有可移除的内容"
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Nothing to reset"
 msgstr "无需重置"
+
+#: src/ui/screener/table.rs
+msgid "Nothing to screen"
+msgstr "没有可筛选的内容"
 
 #: src/ui/settings/sync.rs
 msgid "Nothing was lost: both versions were kept. Delete the copies you don't need, then dismiss these."
@@ -11494,6 +11626,10 @@ msgstr "图表上是其他标的"
 msgid "Other uses of the name under the caret."
 msgstr "文本光标所在名称的其他出现位置。"
 
+#: src/ui/screener/strip.rs
+msgid "Out of date: scan again"
+msgstr "已过期：请重新扫描"
+
 #: src/ui/chart/settings/style.rs
 msgid "Outline the bodies."
 msgstr "为实体描边。"
@@ -11501,6 +11637,10 @@ msgstr "为实体描边。"
 #: src/model/drawings/style.rs
 msgid "Outlined star"
 msgstr "空心星"
+
+#: src/ui/screener/filters.rs
+msgid "Outside"
+msgstr "区间之外"
 
 #: src/ui/pine/style_view.rs
 msgid "Outputs without a color well take their color bar by bar from the script."
@@ -12040,6 +12180,10 @@ msgstr "数据线"
 #: src/pine_studio/ai/panel.rs
 msgid "Plot a marker when the signal crosses"
 msgstr "信号交叉时绘制标记"
+
+#: src/model/screener/columns.rs
+msgid "Plot {number}"
+msgstr "数据线 {number}"
 
 #: src/model/chart/kind.rs src/ui/chart/card/crosshair.rs src/ui/pine/report.rs
 msgid "Point & Figure"
@@ -12763,6 +12907,10 @@ msgstr "正在读取第 {start}–{end} 行"
 msgid "Reading price history…"
 msgstr "正在读取价格历史…"
 
+#: src/ui/screener/table.rs
+msgid "Reading the indicator…"
+msgstr "正在读取指标…"
+
 #: src/model/broker/chart.rs
 msgid "Reading the market's rules…"
 msgstr "正在读取市场规则…"
@@ -12978,6 +13126,11 @@ msgstr "全部移除"
 msgid "Remove All Breakpoints"
 msgstr "移除所有断点"
 
+#: src/ui/screener/strip.rs
+#: src/ui/screener/table.rs
+msgid "Remove All Filters"
+msgstr "移除所有筛选条件"
+
 #: src/pine_studio/debug/panel/lists.rs
 #: src/pine_studio/editor/gutter/breakpoints.rs
 msgid "Remove Breakpoint"
@@ -12995,6 +13148,14 @@ msgstr "移除凭据"
 #: src/pine_studio/library/script_actions.rs
 msgid "Remove Favorite"
 msgstr "取消收藏"
+
+#: src/ui/screener/filters.rs
+msgid "Remove Filter"
+msgstr "移除筛选条件"
+
+#: src/ui/screener/strip.rs
+msgid "Remove Inactive Filters"
+msgstr "移除未启用的筛选条件"
 
 #: src/ui/settings/ai.rs src/ui/settings/api_keys.rs
 msgid "Remove Key"
@@ -13385,6 +13546,10 @@ msgstr "重置账户"
 #: src/ui/paper/header.rs
 msgid "Reset Account…"
 msgstr "重置账户…"
+
+#: src/ui/screener/strip.rs
+msgid "Reset All Filters"
+msgstr "重置所有筛选条件"
 
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Reset Appearance"
@@ -13782,7 +13947,6 @@ msgstr "旋转矩形"
 msgid "Row offset"
 msgstr "行偏移量"
 
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Row size"
 msgstr "行大小"
@@ -13830,6 +13994,15 @@ msgstr "在 {name} 图表上运行：订单按其合成价格成交，而非市�
 #: src/pine_studio/profiler/ui.rs
 msgid "Run profile"
 msgstr "运行分析"
+
+#: src/ui/screener/bar.rs
+msgid "Run the indicator over the watchlist"
+msgstr "对自选列表运行指标"
+
+#: src/ui/screener/table.rs
+msgid "Run the indicator over the {count} market in “{list}”."
+msgid_plural "Run the indicator over the {count} markets in “{list}”."
+msgstr[0] "对“{list}”中的 {count} 个市场运行指标。"
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Run the pattern backwards in time."
@@ -13919,6 +14092,10 @@ msgstr "保存更改"
 msgid "Save Layout"
 msgstr "保存布局"
 
+#: src/ui/screener/bar.rs
+msgid "Save Results as Watchlist"
+msgstr "将结果存为自选列表"
+
 #: src/ui/workspace/empty_state/tabs.rs
 msgid "Save a layout from the layout menu and it will show up here."
 msgstr "在布局菜单中保存布局后，会显示在这里。"
@@ -13996,6 +14173,10 @@ msgstr "保存此图表的外观，或换用另一种外观。"
 msgid "Saved"
 msgstr "已保存"
 
+#: src/ui/screener/bar.rs
+msgid "Saved as the watchlist “{name}”."
+msgstr "已存为自选列表“{name}”。"
+
 #: src/host/settings/mod.rs
 msgid "Saved conversations cleared."
 msgstr "已清除保存的对话。"
@@ -14035,6 +14216,10 @@ msgstr "无法读取已保存的模板（{error}）。它们保持原样，预�
 #: src/ui/drawing/properties/templates.rs
 msgid "Saved templates could not be read, so none are changed."
 msgstr "无法读取已保存的模板，因此未做任何更改。"
+
+#: src/ui/screener/mod.rs
+msgid "Saved the results."
+msgstr "已保存结果。"
 
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Saved the template “{name}”."
@@ -14109,6 +14294,16 @@ msgstr "刻度文字"
 msgid "Scales"
 msgstr "刻度"
 
+#: src/ui/screener/bar.rs
+#: src/ui/screener/table.rs
+msgid "Scan"
+msgstr "扫描"
+
+#: src/ui/screener/strip.rs
+#: src/ui/screener/table.rs
+msgid "Scanning {done} of {total}"
+msgstr "正在扫描 {done}/{total}"
+
 #: src/model/drawings/mod.rs
 msgid "Schiff"
 msgstr "谢夫"
@@ -14116,6 +14311,20 @@ msgstr "谢夫"
 #: src/model/drawings/tool.rs
 msgid "Schiff pitchfork"
 msgstr "谢夫叉子线"
+
+#: src/ui/screener/picker.rs
+msgid "Screen with an indicator"
+msgstr "用指标筛选"
+
+#: src/ui/screener/picker.rs
+msgid "Screen with this"
+msgstr "用它筛选"
+
+#: src/native_bridge.rs
+#: src/ui/screener/mod.rs
+#: src/ui/workspace/toolbar.rs
+msgid "Screener"
+msgstr "筛选器"
 
 #: src/model/chart/object_tree.rs src/ui/chart/card/table.rs
 #: src/ui/chart/object_tree/mod.rs src/ui/pine/settings_popover.rs
@@ -15534,6 +15743,10 @@ msgstr "止损价"
 msgid "Stop reached"
 msgstr "触及止损"
 
+#: src/ui/screener/bar.rs
+msgid "Stop scanning"
+msgstr "停止扫描"
+
 #: src/pine_studio/debug/mod.rs
 msgid "Stop the script at a breakpoint to evaluate expressions."
 msgstr "先让脚本停在断点处，才能计算表达式。"
@@ -16517,6 +16730,10 @@ msgstr "编辑器的背景。"
 msgid "The exchange rate for this alert is not available yet."
 msgstr "此提醒的汇率暂不可用。"
 
+#: src/ui/screener/mod.rs
+msgid "The file could not be saved."
+msgstr "无法保存该文件。"
+
 #: src/pine_studio/debug/panel/lists.rs
 msgid "The expression of a request.security() runs on its own bars, in its own state."
 msgstr "request.security() 的表达式在它自己的K线上运行，状态也是独立的。"
@@ -16573,6 +16790,10 @@ msgstr "图片太大，无法上传。"
 #: src/host/tradingview/mod.rs
 msgid "The import stopped unexpectedly. Some of it may already have been added."
 msgstr "导入意外中止。其中部分内容可能已经添加。"
+
+#: src/ui/screener/table.rs
+msgid "The indicator shows no plot and no alert condition."
+msgstr "该指标没有数据线，也没有提醒条件。"
 
 #: src/model/alert/pine.rs
 msgid "The indicator's script hasn't loaded yet. Try again in a moment."
@@ -17133,6 +17354,10 @@ msgstr "交易平台会拒绝此订单。"
 msgid "The vertical guides at each indent level."
 msgstr "每个缩进层级的竖向参考线。"
 
+#: src/host/screener/mod.rs
+msgid "The watchlists are busy."
+msgstr "自选列表正忙。"
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "The volume of each bar is spread over its high to low: an approximation, not tick data."
 msgstr "每根K线的成交量按其最高价到最低价分摊：这是近似值，并非逐笔数据。"
@@ -17378,9 +17603,17 @@ msgstr "图片太大，无法绘制。试试其他尺寸或背景。"
 msgid "This indicator already has an active alert on this chart."
 msgstr "此指标在该图表上已有一个生效的提醒。"
 
+#: src/ui/screener/table.rs
+msgid "This indicator does not compile"
+msgstr "此指标无法编译"
+
 #: src/model/alert/pine.rs
 msgid "This indicator is no longer applied to the chart."
 msgstr "此指标已不再应用于该图表。"
+
+#: src/ui/screener/table.rs
+msgid "This indicator is not here"
+msgstr "找不到此指标"
 
 #: src/model/broker/chart.rs
 msgid "This is not a market the broker can trade."
@@ -17548,6 +17781,10 @@ msgstr "此类订单无法编辑。"
 #: src/ui/settings/snapshots.rs
 msgid "This version does not know the selected host"
 msgstr "此版本不认识所选的主机"
+
+#: src/ui/screener/table.rs
+msgid "This watchlist is empty"
+msgstr "此自选列表为空"
 
 #: src/ui/webhook/editor.rs
 msgid "This webhook couldn't be saved"
@@ -18360,6 +18597,10 @@ msgstr "上偏差"
 msgid "Upper line"
 msgstr "上轨"
 
+#: src/ui/screener/picker.rs
+msgid "Use"
+msgstr "使用"
+
 #: src/pine_studio/ai/panel.rs
 msgid "Use \"{model}\""
 msgstr "使用“{model}”"
@@ -18583,6 +18824,10 @@ msgstr "价值、盈利和资产配置会显示在此页。"
 msgid "Value, profit and allocation follow the market."
 msgstr "价值、盈利和资产配置随市场变动。"
 
+#: src/ui/screener/table.rs
+msgid "Values are of the last bar of the {timeframe} chart."
+msgstr "数值取自 {timeframe} 图表的最后一根K线。"
+
 #: src/ui/portfolio/charts.rs
 msgid "Values hidden"
 msgstr "数值已隐藏"
@@ -18795,6 +19040,10 @@ msgstr "等待图表"
 #: src/pine_studio/profiler/ui.rs
 msgid "Waiting for the chart…"
 msgstr "正在等待图表…"
+
+#: src/ui/screener/table.rs
+msgid "Waiting for the first markets…"
+msgstr "正在等待首批市场…"
 
 #: src/ui/settings/sync.rs
 msgid "Waiting for the network"
@@ -20340,6 +20589,11 @@ msgid "{count} market"
 msgid_plural "{count} markets"
 msgstr[0] "{count} 个市场"
 
+#: src/ui/screener/strip.rs
+msgid "{count} market could not be read"
+msgid_plural "{count} markets could not be read"
+msgstr[0] "有 {count} 个市场无法读取"
+
 #: src/ui/chart/settings/compare.rs
 msgid "{count} market · {hidden} hidden"
 msgid_plural "{count} markets · {hidden} hidden"
@@ -21162,9 +21416,17 @@ msgstr "{path} 为 {size} KB，对于所需文件来说太大（上限为 {limit
 msgid "{percent}% of the way up"
 msgstr "位于区间 {percent}%"
 
+#: src/ui/screener/strip.rs
+msgid "{percent}% of {target}"
+msgstr "{target} 的 {percent}%"
+
 #: src/ui/drawing/render.rs
 msgid "{periods} periods"
 msgstr "{periods} 个周期"
+
+#: src/ui/screener/strip.rs
+msgid "{plot} {condition} {value}"
+msgstr "{plot} {condition} {value}"
 
 #: src/ui/chart/settings/indicators.rs
 msgid "{period}-period average with bands {multiplier} standard deviations either side — wide when volatile, tight when calm."
@@ -21255,6 +21517,10 @@ msgstr[0] "{scope} · {count} 个资产"
 msgid "{script} on {chart}"
 msgstr "{chart} 上的 {script}"
 
+#: src/ui/screener/bar.rs
+msgid "{script} results"
+msgstr "{script} 的结果"
+
 #: src/ui/chart/card/table.rs
 msgid "{script}: plot {number}"
 msgstr "{script}：数据线 {number}"
@@ -21312,6 +21578,10 @@ msgstr[0] "显示 {shown} / {count} 个资产"
 msgid "{shown} of {count} transaction"
 msgid_plural "{shown} of {count} transactions"
 msgstr[0] "显示 {shown} / {count} 条交易记录"
+
+#: src/ui/screener/table.rs
+msgid "{shown} of {total}"
+msgstr "{shown}/{total}"
 
 #: src/ui/broker/chart_trading.rs
 msgid "{side}  {price}"
@@ -21858,6 +22128,26 @@ msgstr "更改"
 msgctxt "chart type"
 msgid "Line"
 msgstr "折线图"
+
+#: src/ui/screener/filters.rs
+msgctxt "compared with"
+msgid "High"
+msgstr "最高价"
+
+#: src/ui/screener/filters.rs
+msgctxt "compared with"
+msgid "Low"
+msgstr "最低价"
+
+#: src/ui/screener/filters.rs
+msgctxt "compared with"
+msgid "Open"
+msgstr "开盘价"
+
+#: src/ui/screener/filters.rs
+msgctxt "compared with"
+msgid "Price"
+msgstr "价格"
 
 #: src/pine_studio/editor/completion.rs
 msgctxt "completion kind"
@@ -23393,6 +23683,10 @@ msgstr "由其他数据计算"
 msgid "{form} filed {date}"
 msgstr "{form} 申报于 {date}"
 
+#: src/ui/screener/strip.rs
+msgid "{from} and {to}"
+msgstr "{from} 和 {to}"
+
 #: src/app/financials/mod.rs
 msgid "{symbol} financials"
 msgstr "{symbol} 财务数据"
@@ -24668,6 +24962,16 @@ msgstr "明天"
 msgid "in {count} day"
 msgid_plural "in {count} days"
 msgstr[0] "{count} 天后"
+
+#: src/ui/screener/filters.rs
+msgctxt "filter condition"
+msgid "Above"
+msgstr "大于"
+
+#: src/ui/screener/filters.rs
+msgctxt "filter condition"
+msgid "Below"
+msgstr "小于"
 
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "Stock data, dividends and splits use this sign-in."

@@ -127,7 +127,7 @@ const COLORS: [&str; 19] = [
     "color.rgb",
 ];
 
-const CONSTANTS: [&str; 26] = [
+const CONSTANTS: [&str; 27] = [
     "plot.style_line",
     "plot.style_histogram",
     "plot.style_columns",
@@ -152,6 +152,7 @@ const CONSTANTS: [&str; 26] = [
     "size.huge",
     "display.none",
     "display.all",
+    "display.pine_screener",
     "session.regular",
     "session.extended",
 ];

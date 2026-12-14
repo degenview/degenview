@@ -70,6 +70,7 @@ impl DegenViewApp {
                 NativeCommand::OpenSettings => self.open_settings(ctx),
                 NativeCommand::OpenPineStudio => self.open_pine(ctx),
                 NativeCommand::OpenPortfolio => self.open_portfolio(ctx),
+                NativeCommand::OpenScreener => self.open_screener(ctx),
                 NativeCommand::ImportTradingView => self.import_tradingview(Start::Welcome, ctx),
                 NativeCommand::OpenSetupAssistant => self.open_setup_assistant(ctx),
                 NativeCommand::OpenDocs => {
@@ -127,6 +128,7 @@ impl DegenViewApp {
                     }
                 }
                 AppAction::OpenPortfolio => self.open_portfolio(ctx),
+                AppAction::OpenScreener => self.open_screener(ctx),
                 AppAction::OpenPine => self.open_pine(ctx),
                 AppAction::ScriptsImported => self.sync.note_scripts_changed(),
                 AppAction::ChooseTradingViewImport => self.import_tradingview(Start::Choose, ctx),

@@ -525,6 +525,14 @@ msgstr ""
 msgid "A ledger of every trade"
 msgstr ""
 
+#: src/ui/screener/table.rs
+msgid "A library cannot be screened"
+msgstr ""
+
+#: src/ui/screener/picker.rs
+msgid "A library draws nothing."
+msgstr ""
+
 #: src/pine_studio/debug/host.rs
 #: src/pine_studio/profiler/host.rs
 msgid "A library exports functions; there is nothing to run."
@@ -627,6 +635,14 @@ msgstr ""
 #: src/workspace/chart/snapshot/select.rs
 #: src/workspace/chart/snapshot/studio/mod.rs
 msgid "A snapshot is already being made."
+msgstr ""
+
+#: src/ui/screener/table.rs
+msgid "A strategy cannot be screened"
+msgstr ""
+
+#: src/ui/screener/picker.rs
+msgid "A strategy places orders: it has nothing to screen."
 msgstr ""
 
 #: src/ui/tradingview/choose/symbols.rs
@@ -783,8 +799,16 @@ msgstr ""
 msgid "Above"
 msgstr ""
 
+#: src/ui/screener/filters.rs
+msgid "Above %"
+msgstr ""
+
 #: src/pine_studio/library/prefs.rs
 msgid "Above Code"
+msgstr ""
+
+#: src/ui/screener/filters.rs
+msgid "Above or equal"
 msgstr ""
 
 #: src/model/paper/format.rs
@@ -956,6 +980,10 @@ msgstr ""
 msgid "Add a file…"
 msgstr ""
 
+#: src/ui/screener/strip.rs
+msgid "Add a filter"
+msgstr ""
+
 #: src/ui/webhook/editor.rs
 msgid "Add a header"
 msgstr ""
@@ -1084,6 +1112,10 @@ msgstr ""
 #: src/ui/drawing/properties/fib_pages.rs
 #: src/ui/drawing/properties/tests.rs
 msgid "Add level"
+msgstr ""
+
+#: src/ui/screener/table.rs
+msgid "Add markets to it, or choose another watchlist."
 msgstr ""
 
 #: src/ui/portfolio/empty.rs
@@ -1354,6 +1386,7 @@ msgid "Airdrop"
 msgstr ""
 
 #: src/model/alert/notification.rs
+#: src/ui/screener/strip.rs
 msgid "Alert"
 msgstr ""
 
@@ -1371,6 +1404,10 @@ msgstr ""
 
 #: src/ui/alert/lines.rs
 msgid "Alert {direction} {price} · paused"
+msgstr ""
+
+#: src/model/screener/columns.rs
+msgid "Alert {number}"
 msgstr ""
 
 #: src/app/alert/window.rs
@@ -1462,6 +1499,7 @@ msgstr ""
 
 #: src/ui/chart/indicator_host.rs
 #: src/ui/indicator_picker/sections.rs
+#: src/ui/screener/picker.rs
 msgid "All indicators"
 msgstr ""
 
@@ -2590,6 +2628,10 @@ msgstr ""
 msgid "Below"
 msgstr ""
 
+#: src/ui/screener/filters.rs
+msgid "Below %"
+msgstr ""
+
 #: src/ui/chart/settings/appearance.rs
 msgid ""
 "Below 0.001 every zero is written out. Automatic places keep three digits "
@@ -2606,6 +2648,10 @@ msgstr ""
 msgid "Below Code"
 msgstr ""
 
+#: src/ui/screener/filters.rs
+msgid "Below or equal"
+msgstr ""
+
 #: src/ui/portfolio/overview/summary.rs
 msgid "Best Performer"
 msgstr ""
@@ -2616,6 +2662,10 @@ msgstr ""
 
 #: src/ui/portfolio/cards/top_performers.rs
 msgid "Best · {ticker}"
+msgstr ""
+
+#: src/ui/screener/filters.rs
+msgid "Between"
 msgstr ""
 
 #: src/ui/market_flow/book/ladder.rs
@@ -3821,6 +3871,10 @@ msgstr ""
 msgid "Choose a transactions CSV to import"
 msgstr ""
 
+#: src/ui/screener/table.rs
+msgid "Choose an Indicator"
+msgstr ""
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Choose at least one column of numbers."
 msgstr ""
@@ -3872,6 +3926,10 @@ msgstr ""
 msgid "Choose the database file."
 msgstr ""
 
+#: src/ui/screener/bar.rs
+msgid "Choose the indicator to screen with"
+msgstr ""
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Choose the length of one candle."
 msgstr ""
@@ -3882,6 +3940,10 @@ msgstr ""
 
 #: src/pine_studio/ai/panel.rs
 msgid "Choose the model"
+msgstr ""
+
+#: src/ui/screener/bar.rs
+msgid "Choose the watchlist to scan"
 msgstr ""
 
 #: src/workspace/watchlist.rs
@@ -4788,6 +4850,7 @@ msgstr ""
 msgid "Copy Qualified Symbol"
 msgstr ""
 
+#: src/ui/screener/table.rs
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Copy Symbol"
 msgstr ""
@@ -5354,6 +5417,10 @@ msgstr ""
 msgid "Create a watchlist from the menu above."
 msgstr ""
 
+#: src/ui/screener/table.rs
+msgid "Create a watchlist in the sidebar, then scan it here."
+msgstr ""
+
 #: src/ui/settings/broker_words.rs
 msgid ""
 "Create an API key and choose System generated (HMAC). Other key types are not "
@@ -5432,12 +5499,24 @@ msgstr ""
 msgid "Crossed below"
 msgstr ""
 
+#: src/ui/screener/filters.rs
+msgid "Crosses"
+msgstr ""
+
 #: src/ui/alert/center.rs
 msgid "Crosses above"
 msgstr ""
 
 #: src/ui/alert/center.rs
 msgid "Crosses below"
+msgstr ""
+
+#: src/ui/screener/filters.rs
+msgid "Crosses down"
+msgstr ""
+
+#: src/ui/screener/filters.rs
+msgid "Crosses up"
 msgstr ""
 
 #: src/model/drawings/tool.rs
@@ -6496,6 +6575,10 @@ msgstr ""
 msgid "Download PNG"
 msgstr ""
 
+#: src/ui/screener/bar.rs
+msgid "Download Results as CSV…"
+msgstr ""
+
 #: src/ui/settings/tiingo.rs
 msgid "Download history in the background"
 msgstr ""
@@ -7285,6 +7368,10 @@ msgstr ""
 msgid "Ephemeral"
 msgstr ""
 
+#: src/ui/screener/filters.rs
+msgid "Equal"
+msgstr ""
+
 #: src/pine_studio/drawer/figures.rs
 #: src/trading/broker/backend.rs
 #: src/trading/paper/stats.rs
@@ -7560,6 +7647,7 @@ msgstr ""
 
 #: src/host/portfolio/import_flow.rs
 #: src/ui/paper/panel/mod.rs
+#: src/ui/screener/bar.rs
 msgid "Export"
 msgstr ""
 
@@ -7688,6 +7776,7 @@ msgstr ""
 
 #: src/pine_studio/library/picker.rs
 #: src/ui/chart/indicator_host.rs
+#: src/ui/screener/picker.rs
 msgid "Families"
 msgstr ""
 
@@ -7964,6 +8053,10 @@ msgstr ""
 
 #: src/ui/chart/object_tree/mod.rs
 msgid "Filter objects"
+msgstr ""
+
+#: src/ui/screener/strip.rs
+msgid "Filter options"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
@@ -8356,6 +8449,7 @@ msgid "Frequency"
 msgstr ""
 
 #: src/ui/mcp/activity.rs
+#: src/ui/screener/filters.rs
 msgid "From"
 msgstr ""
 
@@ -9453,6 +9547,7 @@ msgstr ""
 msgid "In the watchlist sidebar"
 msgstr ""
 
+#: src/ui/screener/picker.rs
 #: src/ui/settings/graphics.rs
 msgid "In use"
 msgstr ""
@@ -9526,6 +9621,7 @@ msgstr ""
 
 #: src/model/chart/context/mod.rs
 #: src/ui/chart/settings/status_line.rs
+#: src/ui/screener/bar.rs
 msgid "Indicator inputs"
 msgstr ""
 
@@ -9674,12 +9770,20 @@ msgstr ""
 msgid "It appears here as a control, grouped as you set."
 msgstr ""
 
+#: src/ui/screener/table.rs
+msgid "It draws nothing. Choose an indicator."
+msgstr ""
+
 #: src/trading/broker/backend.rs
 msgid "It filled before the cancel arrived."
 msgstr ""
 
 #: src/pine_studio/ai/agent.rs
 msgid "It kept repeating the same step."
+msgstr ""
+
+#: src/ui/screener/table.rs
+msgid "It places orders. Choose an indicator."
 msgstr ""
 
 #: src/pine_studio/profiler/ui.rs
@@ -9698,6 +9802,10 @@ msgstr ""
 
 #: src/pine_studio/ai/agent.rs
 msgid "It used all {steps} steps without finishing."
+msgstr ""
+
+#: src/ui/screener/table.rs
+msgid "It was deleted, or it was saved on another computer."
 msgstr ""
 
 #: src/ui/drawing/properties/text.rs
@@ -10338,6 +10446,7 @@ msgstr ""
 #: src/model/pine/script.rs
 #: src/pine_studio/library/picker.rs
 #: src/ui/chart/indicator_host.rs
+#: src/ui/screener/picker.rs
 msgid "Library"
 msgstr ""
 
@@ -10924,6 +11033,10 @@ msgstr ""
 
 #: src/model/editor_theme/typography.rs
 msgid "Loose"
+msgstr ""
+
+#: src/ui/screener/table.rs
+msgid "Loosen the filters to see more."
 msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -12111,6 +12224,10 @@ msgstr ""
 msgid "No call stack"
 msgstr ""
 
+#: src/ui/screener/table.rs
+msgid "No candles for this market"
+msgstr ""
+
 #: src/ui/window/update_sheet/mod.rs
 msgid "No changes you would notice."
 msgstr ""
@@ -12239,6 +12356,7 @@ msgid "No index or portfolio view matches “{query}”."
 msgstr ""
 
 #: src/ui/chart/indicator_host.rs
+#: src/ui/screener/picker.rs
 msgid "No indicators match “{query}”."
 msgstr ""
 
@@ -12282,6 +12400,10 @@ msgstr ""
 
 #: src/ui/trade/order_sheet/mod.rs
 msgid "No market in focus"
+msgstr ""
+
+#: src/ui/screener/table.rs
+msgid "No market matches"
 msgstr ""
 
 #: src/ui/chart/settings/compare.rs
@@ -12484,8 +12606,16 @@ msgstr ""
 msgid "No volume data"
 msgstr ""
 
+#: src/ui/screener/bar.rs
+msgid "No watchlist"
+msgstr ""
+
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No watchlist markets yet"
+msgstr ""
+
+#: src/ui/screener/table.rs
+msgid "No watchlists"
 msgstr ""
 
 #: src/ui/webhook/picker.rs
@@ -12699,6 +12829,10 @@ msgstr ""
 msgid "Not saved"
 msgstr ""
 
+#: src/ui/screener/table.rs
+msgid "Not scanned"
+msgstr ""
+
 #: src/ui/chart/settings/compare.rs
 msgid "Not shown on price-based chart types"
 msgstr ""
@@ -12845,6 +12979,10 @@ msgstr ""
 msgid "Nothing replaced"
 msgstr ""
 
+#: src/ui/screener/table.rs
+msgid "Nothing scanned yet"
+msgstr ""
+
 #: src/pine_studio/ai/review_view.rs
 #: src/ui/tradingview/words.rs
 msgid "Nothing selected"
@@ -12899,6 +13037,10 @@ msgstr ""
 
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Nothing to reset"
+msgstr ""
+
+#: src/ui/screener/table.rs
+msgid "Nothing to screen"
 msgstr ""
 
 #: src/ui/indicator_picker/sections.rs
@@ -13393,6 +13535,7 @@ msgstr ""
 msgid "Open in Focused Chart"
 msgstr ""
 
+#: src/ui/screener/table.rs
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Open in New Tab"
 msgstr ""
@@ -13650,6 +13793,10 @@ msgstr ""
 msgid "Other uses of the name under the caret."
 msgstr ""
 
+#: src/ui/screener/strip.rs
+msgid "Out of date: scan again"
+msgstr ""
+
 #: src/ui/chart/settings/style.rs
 msgid "Outline the bodies."
 msgstr ""
@@ -13661,6 +13808,10 @@ msgstr ""
 #: src/ui/pine/style_view.rs
 msgid ""
 "Outputs without a color well take their color bar by bar from the script."
+msgstr ""
+
+#: src/ui/screener/filters.rs
+msgid "Outside"
 msgstr ""
 
 #: src/ui/portfolio/cards/top_performers.rs
@@ -14049,6 +14200,7 @@ msgstr ""
 #: src/model/chart/price_scale.rs
 #: src/ui/chart/settings/compare.rs
 #: src/ui/paper/account_sheet.rs
+#: src/ui/screener/filters.rs
 msgid "Percent"
 msgstr ""
 
@@ -14272,11 +14424,17 @@ msgid "Playing"
 msgstr ""
 
 #: src/ui/chart/card/values_tooltip.rs
+#: src/ui/screener/filters.rs
+#: src/ui/screener/strip.rs
 msgid "Plot"
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
 msgid "Plot a marker when the signal crosses"
+msgstr ""
+
+#: src/model/screener/columns.rs
+msgid "Plot {number}"
 msgstr ""
 
 #: src/model/chart/kind.rs
@@ -15108,6 +15266,10 @@ msgstr ""
 msgid "Reading price history…"
 msgstr ""
 
+#: src/ui/screener/table.rs
+msgid "Reading the indicator…"
+msgstr ""
+
 #: src/model/broker/chart.rs
 msgid "Reading the market's rules…"
 msgstr ""
@@ -15369,6 +15531,11 @@ msgstr ""
 msgid "Remove All Breakpoints"
 msgstr ""
 
+#: src/ui/screener/strip.rs
+#: src/ui/screener/table.rs
+msgid "Remove All Filters"
+msgstr ""
+
 #: src/pine_studio/debug/panel/lists.rs
 #: src/pine_studio/editor/gutter/breakpoints.rs
 msgid "Remove Breakpoint"
@@ -15385,6 +15552,14 @@ msgstr ""
 
 #: src/pine_studio/library/script_actions.rs
 msgid "Remove Favorite"
+msgstr ""
+
+#: src/ui/screener/filters.rs
+msgid "Remove Filter"
+msgstr ""
+
+#: src/ui/screener/strip.rs
+msgid "Remove Inactive Filters"
 msgstr ""
 
 #: src/ui/settings/ai.rs
@@ -15825,6 +16000,10 @@ msgstr ""
 msgid "Reset Account…"
 msgstr ""
 
+#: src/ui/screener/strip.rs
+msgid "Reset All Filters"
+msgstr ""
+
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Reset Appearance"
 msgstr ""
@@ -15911,6 +16090,7 @@ msgid "Reset this theme?"
 msgstr ""
 
 #: src/pine_studio/inputs.rs
+#: src/ui/screener/bar.rs
 msgid "Reset to Defaults"
 msgstr ""
 
@@ -16049,6 +16229,7 @@ msgid "Result: {result} ({code})"
 msgstr ""
 
 #: src/ui/indicator_picker/sections.rs
+#: src/ui/screener/bar.rs
 msgid "Results"
 msgstr ""
 
@@ -16354,6 +16535,16 @@ msgstr ""
 msgid "Run profile"
 msgstr ""
 
+#: src/ui/screener/bar.rs
+msgid "Run the indicator over the watchlist"
+msgstr ""
+
+#: src/ui/screener/table.rs
+msgid "Run the indicator over the {count} market in “{list}”."
+msgid_plural "Run the indicator over the {count} markets in “{list}”."
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Run the pattern backwards in time."
 msgstr ""
@@ -16455,6 +16646,10 @@ msgstr ""
 msgid "Save Layout"
 msgstr ""
 
+#: src/ui/screener/bar.rs
+msgid "Save Results as Watchlist"
+msgstr ""
+
 #: src/ui/workspace/empty_state/tabs.rs
 msgid "Save a layout from the layout menu and it will show up here."
 msgstr ""
@@ -16538,6 +16733,10 @@ msgstr ""
 msgid "Saved"
 msgstr ""
 
+#: src/ui/screener/bar.rs
+msgid "Saved as the watchlist “{name}”."
+msgstr ""
+
 #: src/host/settings/forms.rs
 msgid "Saved conversations cleared."
 msgstr ""
@@ -16584,6 +16783,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/templates.rs
 msgid "Saved templates could not be read, so none are changed."
+msgstr ""
+
+#: src/ui/screener/mod.rs
+msgid "Saved the results."
 msgstr ""
 
 #: src/ui/chart/settings/templates/mod.rs
@@ -16670,12 +16873,36 @@ msgstr ""
 msgid "Scales"
 msgstr ""
 
+#: src/ui/screener/bar.rs
+#: src/ui/screener/table.rs
+msgid "Scan"
+msgstr ""
+
+#: src/ui/screener/strip.rs
+#: src/ui/screener/table.rs
+msgid "Scanning {done} of {total}"
+msgstr ""
+
 #: src/model/drawings/mod.rs
 msgid "Schiff"
 msgstr ""
 
 #: src/model/drawings/tool.rs
 msgid "Schiff pitchfork"
+msgstr ""
+
+#: src/ui/screener/picker.rs
+msgid "Screen with an indicator"
+msgstr ""
+
+#: src/ui/screener/picker.rs
+msgid "Screen with this"
+msgstr ""
+
+#: src/native_bridge.rs
+#: src/ui/screener/mod.rs
+#: src/ui/workspace/toolbar.rs
+msgid "Screener"
 msgstr ""
 
 #: src/model/chart/object_tree/mod.rs
@@ -16870,6 +17097,7 @@ msgid "Search tool, id or error code"
 msgstr ""
 
 #: src/ui/chart/indicator_host.rs
+#: src/ui/screener/picker.rs
 msgid "Search {total} indicators, concepts or aliases"
 msgstr ""
 
@@ -18281,6 +18509,7 @@ msgstr ""
 #: src/ui/drawing/layer/forecast_shapes.rs
 #: src/ui/drawing/properties/coordinates.rs
 #: src/ui/drawing/properties/forecast_pages.rs
+#: src/ui/screener/bar.rs
 msgid "Stop"
 msgstr ""
 
@@ -18320,6 +18549,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Stop reached"
+msgstr ""
+
+#: src/ui/screener/bar.rs
+msgid "Stop scanning"
 msgstr ""
 
 #: src/pine_studio/debug/mod.rs
@@ -18541,12 +18774,14 @@ msgstr ""
 msgid "Swords"
 msgstr ""
 
+#: src/host/screener/mod.rs
 #: src/model/chart/canvas/mod.rs
 #: src/model/chart/object_tree/mod.rs
 #: src/model/watchlist/mod.rs
 #: src/ui/chart/object_tree/mod.rs
 #: src/ui/chart/symbol_picker/results.rs
 #: src/ui/paper/tables.rs
+#: src/ui/screener/table.rs
 #: src/ui/settings/data_sources/detail.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/watchlist/rows.rs
@@ -19467,6 +19702,10 @@ msgid ""
 "The expression of a request.security() runs on its own bars, in its own state."
 msgstr ""
 
+#: src/ui/screener/mod.rs
+msgid "The file could not be saved."
+msgstr ""
+
 #: src/service/system/file_dialog.rs
 msgid "The file dialog failed: {message}"
 msgstr ""
@@ -19538,6 +19777,10 @@ msgstr ""
 
 #: src/host/tradingview/mod.rs
 msgid "The import stopped unexpectedly. Some of it may already have been added."
+msgstr ""
+
+#: src/ui/screener/table.rs
+msgid "The indicator shows no plot and no alert condition."
 msgstr ""
 
 #: src/model/alert/pine.rs
@@ -20225,6 +20468,10 @@ msgid ""
 "tick data."
 msgstr ""
 
+#: src/host/screener/mod.rs
+msgid "The watchlists are busy."
+msgstr ""
+
 #: src/model/chart/snapshot/studio.rs
 msgid "The whole chart that has the focus"
 msgstr ""
@@ -20540,8 +20787,16 @@ msgstr ""
 msgid "This indicator already has an active alert on this chart."
 msgstr ""
 
+#: src/ui/screener/table.rs
+msgid "This indicator does not compile"
+msgstr ""
+
 #: src/model/alert/pine.rs
 msgid "This indicator is no longer applied to the chart."
+msgstr ""
+
+#: src/ui/screener/table.rs
+msgid "This indicator is not here"
 msgstr ""
 
 #: src/model/broker/chart.rs
@@ -20790,6 +21045,10 @@ msgstr ""
 msgid "This version does not know the selected host"
 msgstr ""
 
+#: src/ui/screener/table.rs
+msgid "This watchlist is empty"
+msgstr ""
+
 #: src/ui/webhook/editor.rs
 msgid "This webhook couldn't be saved"
 msgstr ""
@@ -20945,6 +21204,7 @@ msgid "Timed out"
 msgstr ""
 
 #: src/ui/kit/timeframe_picker/buttons.rs
+#: src/ui/screener/bar.rs
 msgid "Timeframe"
 msgstr ""
 
@@ -20977,6 +21237,7 @@ msgid "Tiny"
 msgstr ""
 
 #: src/ui/mcp/activity.rs
+#: src/ui/screener/filters.rs
 msgid "To"
 msgstr ""
 
@@ -21765,6 +22026,10 @@ msgstr ""
 msgid "Upper line"
 msgstr ""
 
+#: src/ui/screener/picker.rs
+msgid "Use"
+msgstr ""
+
 #: src/pine_studio/ai/panel.rs
 msgid "Use \"{model}\""
 msgstr ""
@@ -21985,6 +22250,7 @@ msgstr ""
 
 #: src/ui/portfolio/holdings.rs
 #: src/ui/portfolio/transaction_editor.rs
+#: src/ui/screener/filters.rs
 #: src/ui/settings/data_sources/sheet/request.rs
 #: src/ui/webhook/editor.rs
 msgid "Value"
@@ -22020,6 +22286,10 @@ msgstr ""
 
 #: src/ui/portfolio/empty.rs
 msgid "Value, profit and allocation follow the market."
+msgstr ""
+
+#: src/ui/screener/table.rs
+msgid "Values are of the last bar of the {timeframe} chart."
 msgstr ""
 
 #: src/ui/portfolio/charts.rs
@@ -22248,6 +22518,10 @@ msgstr ""
 
 #: src/pine_studio/profiler/ui.rs
 msgid "Waiting for the chart…"
+msgstr ""
+
+#: src/ui/screener/table.rs
+msgid "Waiting for the first markets…"
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -23033,6 +23307,7 @@ msgstr ""
 
 #: src/pine_studio/library/picker.rs
 #: src/ui/chart/indicator_host.rs
+#: src/ui/screener/picker.rs
 msgid "Yours"
 msgstr ""
 
@@ -24224,6 +24499,12 @@ msgid_plural "{count} markets"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/screener/strip.rs
+msgid "{count} market could not be read"
+msgid_plural "{count} markets could not be read"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/ui/chart/settings/compare.rs
 msgid "{count} market · {hidden} hidden"
 msgid_plural "{count} markets · {hidden} hidden"
@@ -24817,6 +25098,10 @@ msgstr ""
 msgid "{form} filed {date}"
 msgstr ""
 
+#: src/ui/screener/strip.rs
+msgid "{from} and {to}"
+msgstr ""
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "{from} to {to}"
 msgstr ""
@@ -25241,6 +25526,10 @@ msgstr ""
 msgid "{percent}% of the way up"
 msgstr ""
 
+#: src/ui/screener/strip.rs
+msgid "{percent}% of {target}"
+msgstr ""
+
 #: src/ui/drawing/render.rs
 msgid "{periods} periods"
 msgstr ""
@@ -25249,6 +25538,10 @@ msgstr ""
 msgid ""
 "{period}-period average with bands {multiplier} standard deviations either "
 "side — wide when volatile, tight when calm."
+msgstr ""
+
+#: src/ui/screener/strip.rs
+msgid "{plot} {condition} {value}"
 msgstr ""
 
 #: src/pine_studio/editor/diff_view.rs
@@ -25367,6 +25660,10 @@ msgstr[1] ""
 msgid "{script} on {chart}"
 msgstr ""
 
+#: src/ui/screener/bar.rs
+msgid "{script} results"
+msgstr ""
+
 #: src/ui/chart/card/table.rs
 msgid "{script}: plot {number}"
 msgstr ""
@@ -25432,6 +25729,10 @@ msgid "{shown} of {count} transaction"
 msgid_plural "{shown} of {count} transactions"
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/ui/screener/table.rs
+msgid "{shown} of {total}"
+msgstr ""
 
 #: src/ui/broker/chart_trading.rs
 msgid "{side}  {price}"
@@ -26065,6 +26366,26 @@ msgctxt "chart type"
 msgid "Line"
 msgstr ""
 
+#: src/ui/screener/filters.rs
+msgctxt "compared with"
+msgid "High"
+msgstr ""
+
+#: src/ui/screener/filters.rs
+msgctxt "compared with"
+msgid "Low"
+msgstr ""
+
+#: src/ui/screener/filters.rs
+msgctxt "compared with"
+msgid "Open"
+msgstr ""
+
+#: src/ui/screener/filters.rs
+msgctxt "compared with"
+msgid "Price"
+msgstr ""
+
 #: src/pine_studio/editor/completion.rs
 msgctxt "completion kind"
 msgid "built-in function"
@@ -26113,6 +26434,16 @@ msgstr ""
 #: src/ui/portfolio/transaction_editor.rs
 msgctxt "fill with the market price"
 msgid "Market"
+msgstr ""
+
+#: src/ui/screener/filters.rs
+msgctxt "filter condition"
+msgid "Above"
+msgstr ""
+
+#: src/ui/screener/filters.rs
+msgctxt "filter condition"
+msgid "Below"
 msgstr ""
 
 #: src/pine_studio/debug/panel/lists.rs

@@ -741,6 +741,14 @@ msgstr ""
 msgid "A ledger of every trade"
 msgstr "Журнал каждой сделки"
 
+#: src/ui/screener/table.rs
+msgid "A library cannot be screened"
+msgstr "Библиотека не подходит для скринера"
+
+#: src/ui/screener/picker.rs
+msgid "A library draws nothing."
+msgstr "Библиотека ничего не рисует."
+
 #: src/pine_studio/debug/host.rs src/pine_studio/profiler/host.rs
 msgid "A library exports functions; there is nothing to run."
 msgstr "Библиотека экспортирует функции; запускать нечего."
@@ -849,6 +857,14 @@ msgstr ""
 #: src/workspace/chart/snapshot/studio/mod.rs
 msgid "A snapshot is already being made."
 msgstr "Снимок уже создаётся."
+
+#: src/ui/screener/table.rs
+msgid "A strategy cannot be screened"
+msgstr "Стратегия не подходит для скринера"
+
+#: src/ui/screener/picker.rs
+msgid "A strategy places orders: it has nothing to screen."
+msgstr "Стратегия выставляет ордера: скринить в ней нечего."
 
 #: src/ui/settings/data_sources/words.rs
 msgid "A symbol is up to 32 letters, digits and underscores."
@@ -986,9 +1002,17 @@ msgstr ""
 msgid "Above"
 msgstr "Выше"
 
+#: src/ui/screener/filters.rs
+msgid "Above %"
+msgstr "Выше на %"
+
 #: src/pine_studio/library/prefs.rs
 msgid "Above Code"
 msgstr "Над кодом"
+
+#: src/ui/screener/filters.rs
+msgid "Above or equal"
+msgstr "Выше или равно"
 
 #: src/model/paper/format.rs
 msgid "Accepted"
@@ -1141,6 +1165,10 @@ msgstr "Добавьте файл, веб-API, поток, базу данных
 msgid "Add a file…"
 msgstr "Добавить файл…"
 
+#: src/ui/screener/strip.rs
+msgid "Add a filter"
+msgstr "Добавить фильтр"
+
 #: src/ui/webhook/editor.rs
 msgid "Add a header"
 msgstr "Добавить заголовок"
@@ -1262,6 +1290,10 @@ msgstr "Добавить в Настройках"
 #: src/ui/drawing/properties/fib_pages.rs src/ui/drawing/properties/tests.rs
 msgid "Add level"
 msgstr "Добавить уровень"
+
+#: src/ui/screener/table.rs
+msgid "Add markets to it, or choose another watchlist."
+msgstr "Добавьте в него рынки или выберите другой список наблюдения."
 
 #: src/ui/portfolio/empty.rs
 msgid "Add one by hand, or import many at once."
@@ -1512,6 +1544,10 @@ msgstr "Оповещение {direction} {price}"
 #: src/ui/alert/lines.rs
 msgid "Alert {direction} {price} · paused"
 msgstr "Оповещение {direction} {price} · на паузе"
+
+#: src/model/screener/columns.rs
+msgid "Alert {number}"
+msgstr "Оповещение {number}"
 
 #: src/app/alert/window.rs src/pine_studio/drawer/mod.rs src/ui/alert/center.rs
 #: src/ui/alert/script_list.rs
@@ -2607,6 +2643,10 @@ msgstr "Медвежий разворот"
 msgid "Below"
 msgstr "Ниже"
 
+#: src/ui/screener/filters.rs
+msgid "Below %"
+msgstr "Ниже на %"
+
 #: src/ui/chart/settings/appearance.rs
 msgid ""
 "Below 0.001 every zero is written out. Automatic places keep three digits "
@@ -2627,6 +2667,10 @@ msgstr ""
 msgid "Below Code"
 msgstr "Под кодом"
 
+#: src/ui/screener/filters.rs
+msgid "Below or equal"
+msgstr "Ниже или равно"
+
 #: src/ui/portfolio/overview/summary.rs
 msgid "Best Performer"
 msgstr "Лучший актив"
@@ -2638,6 +2682,10 @@ msgstr "Лучше тот, у кого есть только право чтен
 #: src/ui/portfolio/cards/top_performers.rs
 msgid "Best · {ticker}"
 msgstr "Лучший · {ticker}"
+
+#: src/ui/screener/filters.rs
+msgid "Between"
+msgstr "Между"
 
 #: src/ui/market_flow/book/ladder.rs
 msgid "Bid"
@@ -3720,6 +3768,10 @@ msgstr "Выберите точку старта"
 msgid "Choose a transactions CSV to import"
 msgstr "Выберите CSV-файл транзакций для импорта"
 
+#: src/ui/screener/table.rs
+msgid "Choose an Indicator"
+msgstr "Выбрать индикатор"
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Choose at least one column of numbers."
 msgstr "Выберите хотя бы один числовой столбец."
@@ -3769,6 +3821,10 @@ msgstr "Выберите столбец со временем."
 msgid "Choose the database file."
 msgstr "Выберите файл базы данных."
 
+#: src/ui/screener/bar.rs
+msgid "Choose the indicator to screen with"
+msgstr "Выберите индикатор для скрининга"
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Choose the length of one candle."
 msgstr "Выберите длительность одной свечи."
@@ -3780,6 +3836,10 @@ msgstr "Выберите рынок для тестирования"
 #: src/pine_studio/ai/panel.rs
 msgid "Choose the model"
 msgstr "Выберите модель"
+
+#: src/ui/screener/bar.rs
+msgid "Choose the watchlist to scan"
+msgstr "Выберите список наблюдения для сканирования"
 
 #: src/workspace/watchlist.rs
 msgid "Choose watchlist symbols"
@@ -5128,6 +5188,10 @@ msgstr "Создать список наблюдения"
 msgid "Create a watchlist from the menu above."
 msgstr "Создайте список наблюдения через меню выше."
 
+#: src/ui/screener/table.rs
+msgid "Create a watchlist in the sidebar, then scan it here."
+msgstr "Создайте список наблюдения на боковой панели и просканируйте его здесь."
+
 #: src/ui/settings/api_keys.rs
 msgid "Create an Oanda account."
 msgstr "Создайте аккаунт Oanda."
@@ -5201,6 +5265,10 @@ msgstr "Пересёк снизу вверх"
 msgid "Crossed below"
 msgstr "Пересёк сверху вниз"
 
+#: src/ui/screener/filters.rs
+msgid "Crosses"
+msgstr "Пересекает"
+
 #: src/ui/alert/center.rs
 msgid "Crosses above"
 msgstr "Пересекает снизу вверх"
@@ -5208,6 +5276,14 @@ msgstr "Пересекает снизу вверх"
 #: src/ui/alert/center.rs
 msgid "Crosses below"
 msgstr "Пересекает сверху вниз"
+
+#: src/ui/screener/filters.rs
+msgid "Crosses down"
+msgstr "Пересекает вниз"
+
+#: src/ui/screener/filters.rs
+msgid "Crosses up"
+msgstr "Пересекает вверх"
 
 #: src/model/drawings/tool.rs src/ui/chart/settings/canvas.rs
 msgid "Crosshair"
@@ -6055,6 +6131,10 @@ msgstr "Падающий фитиль"
 msgid "Download PNG"
 msgstr "Скачать PNG"
 
+#: src/ui/screener/bar.rs
+msgid "Download Results as CSV…"
+msgstr "Скачать результаты в CSV…"
+
 #: src/model/chart/snapshot/mod.rs
 msgid "Download image"
 msgstr "Скачать изображение"
@@ -6738,6 +6818,10 @@ msgstr "Среда"
 msgid "Ephemeral"
 msgstr "Эфемерный"
 
+#: src/ui/screener/filters.rs
+msgid "Equal"
+msgstr "Равно"
+
 #: src/pine_studio/drawer/figures.rs src/trading/broker/backend.rs
 #: src/trading/paper/stats.rs src/ui/pine/report.rs src/ui/trade/stats_strip.rs
 msgid "Equity"
@@ -7298,6 +7382,10 @@ msgstr "Фильтр уровней"
 #: src/ui/chart/object_tree/mod.rs
 msgid "Filter objects"
 msgstr "Фильтр объектов"
+
+#: src/ui/screener/strip.rs
+msgid "Filter options"
+msgstr "Параметры фильтров"
 
 #: src/ui/watchlist/sidebar/header.rs
 msgid "Filter symbols"
@@ -8735,6 +8823,10 @@ msgstr "Недопустимый заголовок"
 msgid "It appears here as a control, grouped as you set."
 msgstr "Отображается здесь как элемент управления с заданной группировкой."
 
+#: src/ui/screener/table.rs
+msgid "It draws nothing. Choose an indicator."
+msgstr "Скрипт ничего не рисует. Выберите индикатор."
+
 #: src/trading/broker/backend.rs
 msgid "It filled before the cancel arrived."
 msgstr "Ордер исполнился до получения отмены."
@@ -8742,6 +8834,10 @@ msgstr "Ордер исполнился до получения отмены."
 #: src/pine_studio/ai/agent.rs
 msgid "It kept repeating the same step."
 msgstr "Выполнение зациклилось на одном шаге."
+
+#: src/ui/screener/table.rs
+msgid "It places orders. Choose an indicator."
+msgstr "Скрипт выставляет ордера. Выберите индикатор."
 
 #: src/pine_studio/profiler/ui.rs
 msgid "It runs the script on the preview chart's bars."
@@ -8762,6 +8858,10 @@ msgstr ""
 #: src/pine_studio/ai/agent.rs
 msgid "It used all {steps} steps without finishing."
 msgstr "Использованы все {steps} шагов без завершения."
+
+#: src/ui/screener/table.rs
+msgid "It was deleted, or it was saved on another computer."
+msgstr "Он удалён или сохранён на другом компьютере."
 
 #: src/ui/drawing/properties/text.rs
 msgid "Italic"
@@ -9870,6 +9970,10 @@ msgstr "Поисковые данные"
 msgid "Loose"
 msgstr "Просторная"
 
+#: src/ui/screener/table.rs
+msgid "Loosen the filters to see more."
+msgstr "Смягчите фильтры, чтобы увидеть больше."
+
 #: src/ui/drawing/properties/forecast_pages.rs
 #: src/ui/drawing/properties/tests.rs
 msgid "Lot size"
@@ -10950,6 +11054,10 @@ msgstr "Нет точек останова"
 msgid "No call stack"
 msgstr "Нет стека вызовов"
 
+#: src/ui/screener/table.rs
+msgid "No candles for this market"
+msgstr "Нет свечей для этого рынка"
+
 #: src/ui/chart/symbol_picker/detail/chart.rs
 msgid "No chart for this market"
 msgstr "Для этого рынка нет графика"
@@ -11101,6 +11209,10 @@ msgstr "Адрес локальной сети не найден. Введите
 #: src/ui/trade/order_sheet/mod.rs
 msgid "No market in focus"
 msgstr "Нет активного рынка"
+
+#: src/ui/screener/table.rs
+msgid "No market matches"
+msgstr "Нет подходящих рынков"
 
 #: src/ui/chart/settings/compare.rs
 msgid "No market matches “{query}”"
@@ -11381,9 +11493,17 @@ msgstr "Нет видимых рисунков"
 msgid "No volume data"
 msgstr "Нет данных об объёме"
 
+#: src/ui/screener/bar.rs
+msgid "No watchlist"
+msgstr "Нет списка"
+
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "No watchlist markets yet"
 msgstr "В списке наблюдения пока нет рынков"
+
+#: src/ui/screener/table.rs
+msgid "No watchlists"
+msgstr "Нет списков наблюдения"
 
 #: src/ui/webhook/picker.rs
 msgid "No webhooks yet"
@@ -11525,6 +11645,10 @@ msgstr "Не запрашивалось"
 msgid "Not saved"
 msgstr "Не сохранено"
 
+#: src/ui/screener/table.rs
+msgid "Not scanned"
+msgstr "Не сканировался"
+
 #: src/ui/chart/settings/compare.rs
 msgid "Not shown on price-based chart types"
 msgstr "Не отображается на графиках на основе цены"
@@ -11658,6 +11782,10 @@ msgstr "Пока ничего не профилировалось"
 msgid "Nothing replaced"
 msgstr "Ничего не заменяется"
 
+#: src/ui/screener/table.rs
+msgid "Nothing scanned yet"
+msgstr "Пока ничего не просканировано"
+
 #: src/pine_studio/ai/review_view.rs
 msgid "Nothing selected"
 msgstr "Ничего не выбрано"
@@ -11709,6 +11837,10 @@ msgstr "Нечего удалять"
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Nothing to reset"
 msgstr "Нечего сбрасывать"
+
+#: src/ui/screener/table.rs
+msgid "Nothing to screen"
+msgstr "Скринить нечего"
 
 #: src/ui/settings/sync.rs
 msgid ""
@@ -12335,6 +12467,10 @@ msgstr "Другой символ на графике"
 msgid "Other uses of the name under the caret."
 msgstr "Другие использования имени под курсором."
 
+#: src/ui/screener/strip.rs
+msgid "Out of date: scan again"
+msgstr "Устарело: просканируйте снова"
+
 #: src/ui/chart/settings/style.rs
 msgid "Outline the bodies."
 msgstr "Отображать границы свечей."
@@ -12347,6 +12483,10 @@ msgstr "Контурная звезда"
 msgid ""
 "Outputs without a color well take their color bar by bar from the script."
 msgstr "Выходы без ячейки цвета берут цвет побарно из скрипта."
+
+#: src/ui/screener/filters.rs
+msgid "Outside"
+msgstr "Вне"
 
 #: src/ui/portfolio/cards/top_performers.rs
 msgid "Over {period}"
@@ -12888,6 +13028,10 @@ msgstr "Построение"
 #: src/pine_studio/ai/panel.rs
 msgid "Plot a marker when the signal crosses"
 msgstr "Отображать маркер при пересечении сигнала"
+
+#: src/model/screener/columns.rs
+msgid "Plot {number}"
+msgstr "Построение {number}"
 
 #: src/model/chart/kind.rs src/ui/chart/card/crosshair.rs src/ui/pine/report.rs
 msgid "Point & Figure"
@@ -13652,6 +13796,10 @@ msgstr "Чтение строк {start}–{end}"
 msgid "Reading price history…"
 msgstr "Загрузка истории цен…"
 
+#: src/ui/screener/table.rs
+msgid "Reading the indicator…"
+msgstr "Чтение индикатора…"
+
 #: src/model/broker/chart.rs
 msgid "Reading the market's rules…"
 msgstr "Загрузка правил рынка…"
@@ -13869,6 +14017,11 @@ msgstr "Удалить всё"
 msgid "Remove All Breakpoints"
 msgstr "Удалить все точки останова"
 
+#: src/ui/screener/strip.rs
+#: src/ui/screener/table.rs
+msgid "Remove All Filters"
+msgstr "Удалить все фильтры"
+
 #: src/pine_studio/debug/panel/lists.rs
 #: src/pine_studio/editor/gutter/breakpoints.rs
 msgid "Remove Breakpoint"
@@ -13886,6 +14039,14 @@ msgstr "Удалить учётные данные"
 #: src/pine_studio/library/script_actions.rs
 msgid "Remove Favorite"
 msgstr "Удалить из избранного"
+
+#: src/ui/screener/filters.rs
+msgid "Remove Filter"
+msgstr "Удалить фильтр"
+
+#: src/ui/screener/strip.rs
+msgid "Remove Inactive Filters"
+msgstr "Удалить неактивные фильтры"
 
 #: src/ui/settings/ai.rs src/ui/settings/api_keys.rs
 msgid "Remove Key"
@@ -14294,6 +14455,10 @@ msgstr "Сбросить счёт"
 msgid "Reset Account…"
 msgstr "Сбросить счёт…"
 
+#: src/ui/screener/strip.rs
+msgid "Reset All Filters"
+msgstr "Сбросить все фильтры"
+
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Reset Appearance"
 msgstr "Сбросить оформление"
@@ -14698,7 +14863,6 @@ msgstr "Повёрнутый прямоугольник"
 msgid "Row offset"
 msgstr "Смещение строк"
 
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Row size"
 msgstr "Размер строки"
@@ -14758,6 +14922,17 @@ msgstr ""
 #: src/pine_studio/profiler/ui.rs
 msgid "Run profile"
 msgstr "Запустить профиль"
+
+#: src/ui/screener/bar.rs
+msgid "Run the indicator over the watchlist"
+msgstr "Запустить индикатор по списку наблюдения"
+
+#: src/ui/screener/table.rs
+msgid "Run the indicator over the {count} market in “{list}”."
+msgid_plural "Run the indicator over the {count} markets in “{list}”."
+msgstr[0] "Запустить индикатор по {count} рынку в «{list}»."
+msgstr[1] "Запустить индикатор по {count} рынкам в «{list}»."
+msgstr[2] "Запустить индикатор по {count} рынкам в «{list}»."
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Run the pattern backwards in time."
@@ -14850,6 +15025,10 @@ msgstr "Сохранить изменения"
 msgid "Save Layout"
 msgstr "Сохранить макет"
 
+#: src/ui/screener/bar.rs
+msgid "Save Results as Watchlist"
+msgstr "Сохранить результаты как список наблюдения"
+
 #: src/ui/workspace/empty_state/tabs.rs
 msgid "Save a layout from the layout menu and it will show up here."
 msgstr "Сохраните макет через меню макетов, и он появится здесь."
@@ -14940,6 +15119,10 @@ msgstr "Сохраните оформление этого графика или
 msgid "Saved"
 msgstr "Сохранено"
 
+#: src/ui/screener/bar.rs
+msgid "Saved as the watchlist “{name}”."
+msgstr "Сохранено как список наблюдения «{name}»."
+
 #: src/host/settings/mod.rs
 msgid "Saved conversations cleared."
 msgstr "Сохранённые диалоги очищены."
@@ -14988,6 +15171,10 @@ msgstr ""
 #: src/ui/drawing/properties/templates.rs
 msgid "Saved templates could not be read, so none are changed."
 msgstr "Не удалось прочитать сохранённые шаблоны, поэтому ничего не изменено."
+
+#: src/ui/screener/mod.rs
+msgid "Saved the results."
+msgstr "Результаты сохранены."
 
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Saved the template “{name}”."
@@ -15077,6 +15264,16 @@ msgstr "Шрифт шкал"
 msgid "Scales"
 msgstr "Шкалы"
 
+#: src/ui/screener/bar.rs
+#: src/ui/screener/table.rs
+msgid "Scan"
+msgstr "Сканировать"
+
+#: src/ui/screener/strip.rs
+#: src/ui/screener/table.rs
+msgid "Scanning {done} of {total}"
+msgstr "Сканирование: {done} из {total}"
+
 #: src/model/drawings/mod.rs
 msgid "Schiff"
 msgstr "Шифф"
@@ -15084,6 +15281,20 @@ msgstr "Шифф"
 #: src/model/drawings/tool.rs
 msgid "Schiff pitchfork"
 msgstr "Вилы Шиффа"
+
+#: src/ui/screener/picker.rs
+msgid "Screen with an indicator"
+msgstr "Скрининг по индикатору"
+
+#: src/ui/screener/picker.rs
+msgid "Screen with this"
+msgstr "Скрининг по этому"
+
+#: src/native_bridge.rs
+#: src/ui/screener/mod.rs
+#: src/ui/workspace/toolbar.rs
+msgid "Screener"
+msgstr "Скринер"
 
 #: src/model/chart/object_tree.rs src/ui/chart/card/table.rs
 #: src/ui/chart/object_tree/mod.rs src/ui/pine/settings_popover.rs
@@ -16562,6 +16773,10 @@ msgstr "Стоп-цена"
 msgid "Stop reached"
 msgstr "Стоп достигнут"
 
+#: src/ui/screener/bar.rs
+msgid "Stop scanning"
+msgstr "Остановить сканирование"
+
 #: src/pine_studio/debug/mod.rs
 msgid "Stop the script at a breakpoint to evaluate expressions."
 msgstr "Остановите скрипт на точке останова для вычисления выражений."
@@ -17649,6 +17864,10 @@ msgstr ""
 "Выражение request.security() выполняется на собственных барах и в "
 "собственном состоянии."
 
+#: src/ui/screener/mod.rs
+msgid "The file could not be saved."
+msgstr "Не удалось сохранить файл."
+
 #: src/service/system/file_dialog.rs
 msgid "The file dialog failed: {message}"
 msgstr "Ошибка диалога выбора файла: {message}"
@@ -17703,6 +17922,10 @@ msgstr "Изображение слишком велико для загрузк
 #: src/host/tradingview/mod.rs
 msgid "The import stopped unexpectedly. Some of it may already have been added."
 msgstr "Импорт неожиданно прервался. Часть данных, возможно, уже добавлена."
+
+#: src/ui/screener/table.rs
+msgid "The indicator shows no plot and no alert condition."
+msgstr "Индикатор не выводит ни построений, ни условий оповещения."
 
 #: src/model/alert/pine.rs
 msgid "The indicator's script hasn't loaded yet. Try again in a moment."
@@ -18336,6 +18559,10 @@ msgstr ""
 "Объём каждого бара распределяется от максимума до минимума: это приближение, "
 "а не тиковые данные."
 
+#: src/host/screener/mod.rs
+msgid "The watchlists are busy."
+msgstr "Списки наблюдения заняты."
+
 #: src/model/chart/snapshot/studio.rs
 msgid "The whole chart that has the focus"
 msgstr "Весь график, находящийся в фокусе"
@@ -18619,9 +18846,17 @@ msgstr ""
 msgid "This indicator already has an active alert on this chart."
 msgstr "У этого индикатора уже есть активный алерт на данном графике."
 
+#: src/ui/screener/table.rs
+msgid "This indicator does not compile"
+msgstr "Индикатор не компилируется"
+
 #: src/model/alert/pine.rs
 msgid "This indicator is no longer applied to the chart."
 msgstr "Этот индикатор больше не добавлен на график."
+
+#: src/ui/screener/table.rs
+msgid "This indicator is not here"
+msgstr "Индикатора здесь нет"
 
 #: src/model/broker/chart.rs
 msgid "This is not a market the broker can trade."
@@ -18856,6 +19091,10 @@ msgstr "Этот тип ордера нельзя редактировать."
 #: src/ui/settings/snapshots.rs
 msgid "This version does not know the selected host"
 msgstr "Эта версия не знает выбранный хост"
+
+#: src/ui/screener/table.rs
+msgid "This watchlist is empty"
+msgstr "Этот список наблюдения пуст"
 
 #: src/ui/webhook/editor.rs
 msgid "This webhook couldn't be saved"
@@ -19697,6 +19936,10 @@ msgstr "Верхнее отклонение"
 msgid "Upper line"
 msgstr "Верхняя линия"
 
+#: src/ui/screener/picker.rs
+msgid "Use"
+msgstr "Выбрать"
+
 #: src/pine_studio/ai/panel.rs
 msgid "Use \"{model}\""
 msgstr "Использовать «{model}»"
@@ -19937,6 +20180,10 @@ msgstr "Ценность, прибыль и распределение запо�
 msgid "Value, profit and allocation follow the market."
 msgstr "Стоимость, прибыль и распределение обновляются по рынку"
 
+#: src/ui/screener/table.rs
+msgid "Values are of the last bar of the {timeframe} chart."
+msgstr "Значения взяты с последнего бара графика {timeframe}."
+
 #: src/ui/portfolio/charts.rs
 msgid "Values hidden"
 msgstr "Значения скрыты"
@@ -20162,6 +20409,10 @@ msgstr "Ожидание графика"
 #: src/pine_studio/profiler/ui.rs
 msgid "Waiting for the chart…"
 msgstr "Ожидание графика…"
+
+#: src/ui/screener/table.rs
+msgid "Waiting for the first markets…"
+msgstr "Ожидание первых рынков…"
 
 #: src/ui/settings/sync.rs
 msgid "Waiting for the network"
@@ -21966,6 +22217,13 @@ msgstr[0] "{count} рынок"
 msgstr[1] "{count} рынка"
 msgstr[2] "{count} рынков"
 
+#: src/ui/screener/strip.rs
+msgid "{count} market could not be read"
+msgid_plural "{count} markets could not be read"
+msgstr[0] "Не удалось прочитать {count} рынок"
+msgstr[1] "Не удалось прочитать {count} рынка"
+msgstr[2] "Не удалось прочитать {count} рынков"
+
 #: src/ui/chart/settings/compare.rs
 msgid "{count} market · {hidden} hidden"
 msgid_plural "{count} markets · {hidden} hidden"
@@ -22929,6 +23187,10 @@ msgstr ""
 msgid "{percent}% of the way up"
 msgstr "{percent}% пути вверх"
 
+#: src/ui/screener/strip.rs
+msgid "{percent}% of {target}"
+msgstr "{percent}% от «{target}»"
+
 #: src/ui/drawing/render.rs
 msgid "{periods} periods"
 msgstr "{periods} периодов"
@@ -22941,6 +23203,10 @@ msgstr ""
 "Скользящая средняя за {period} периодов с полосами на {multiplier} "
 "стандартных отклонения по обе стороны — широкими при волатильности, узкими "
 "при затишье."
+
+#: src/ui/screener/strip.rs
+msgid "{plot} {condition} {value}"
+msgstr "{plot} {condition} {value}"
 
 #: src/pine_studio/editor/diff_view.rs
 msgid "{position} of {total}"
@@ -23034,6 +23300,10 @@ msgstr[2] "{scope} · {count} активов"
 msgid "{script} on {chart}"
 msgstr "{script} на {chart}"
 
+#: src/ui/screener/bar.rs
+msgid "{script} results"
+msgstr "Результаты: {script}"
+
 #: src/ui/chart/card/table.rs
 msgid "{script}: plot {number}"
 msgstr "{script}: график {number}"
@@ -23099,6 +23369,10 @@ msgid_plural "{shown} of {count} transactions"
 msgstr[0] "Показана {shown} из {count} транзакции"
 msgstr[1] "Показано {shown} из {count} транзакций"
 msgstr[2] "Показано {shown} из {count} транзакций"
+
+#: src/ui/screener/table.rs
+msgid "{shown} of {total}"
+msgstr "{shown} из {total}"
 
 #: src/ui/broker/chart_trading.rs
 msgid "{side}  {price}"
@@ -23673,6 +23947,26 @@ msgstr "Изменение"
 msgctxt "chart type"
 msgid "Line"
 msgstr "Линия"
+
+#: src/ui/screener/filters.rs
+msgctxt "compared with"
+msgid "High"
+msgstr "Макс"
+
+#: src/ui/screener/filters.rs
+msgctxt "compared with"
+msgid "Low"
+msgstr "Мин"
+
+#: src/ui/screener/filters.rs
+msgctxt "compared with"
+msgid "Open"
+msgstr "Открытие"
+
+#: src/ui/screener/filters.rs
+msgctxt "compared with"
+msgid "Price"
+msgstr "Цена"
 
 #: src/pine_studio/editor/completion.rs
 msgctxt "completion kind"
@@ -25338,6 +25632,10 @@ msgstr "Рассчитано из других показателей"
 msgid "{form} filed {date}"
 msgstr "{form} подан {date}"
 
+#: src/ui/screener/strip.rs
+msgid "{from} and {to}"
+msgstr "{from} и {to}"
+
 #: src/app/financials/mod.rs
 msgid "{symbol} financials"
 msgstr "Финансы {symbol}"
@@ -26627,6 +26925,16 @@ msgid_plural "in {count} days"
 msgstr[0] "через {count} день"
 msgstr[1] "через {count} дня"
 msgstr[2] "через {count} дней"
+
+#: src/ui/screener/filters.rs
+msgctxt "filter condition"
+msgid "Above"
+msgstr "Выше"
+
+#: src/ui/screener/filters.rs
+msgctxt "filter condition"
+msgid "Below"
+msgstr "Ниже"
 
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "Stock data, dividends and splits use this sign-in."

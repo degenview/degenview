@@ -12,6 +12,7 @@ pub mod memo;
 pub mod paper;
 pub mod pine;
 pub mod portfolio;
+pub mod screener;
 pub mod settings;
 pub mod setup;
 pub mod snapshot;

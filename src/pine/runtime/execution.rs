@@ -12,11 +12,37 @@ use super::session::{RunError, Session};
 use super::state::AlertEvent;
 use super::support::SecurityDataProvider;
 use crate::pine::compiler::program::{
-    BarEvent, BarPhase, InputValue, ScriptType, SymbolInfo, VisualOutput,
+    BarEvent, BarPhase, CompiledProgram, InputValue, ScriptType, SymbolInfo, VisualOutput,
 };
 use crate::pine::compiler::{self, LibraryResolver};
 use crate::pine::logs::LogBatch;
 use crate::pine::{Diagnostic, DiagnosticCategory, DiagnosticSeverity, Limits, SourceRange};
+
+/// `source` compiled, or the first error that stops it from running: the check every controller
+/// starts with.
+pub fn compile_runnable(
+    source: &str,
+    limits: Limits,
+    libraries: &dyn LibraryResolver,
+) -> Result<CompiledProgram, Diagnostic> {
+    let program = compiler::compile(source, limits, libraries);
+    if !program.is_valid() || program.statements.is_empty() {
+        return Err(program
+            .diagnostics
+            .iter()
+            .find(|diagnostic| diagnostic.severity == DiagnosticSeverity::Error)
+            .cloned()
+            .unwrap_or_else(|| {
+                Diagnostic::error(
+                    "PINE3001",
+                    DiagnosticCategory::Semantic,
+                    "A script must contain an executable declaration.",
+                    SourceRange::ZERO,
+                )
+            }));
+    }
+    Ok(program)
+}
 
 #[derive(Clone, Debug)]
 pub struct ExecutionUpdate {
@@ -56,22 +82,29 @@ impl ExecutionController {
         security_data: Option<Box<dyn SecurityDataProvider>>,
         cancellation: Option<Arc<AtomicBool>>,
     ) -> Result<Self, Diagnostic> {
-        let program = compiler::compile(source, limits, libraries);
-        if !program.is_valid() || program.statements.is_empty() {
-            return Err(program
-                .diagnostics
-                .iter()
-                .find(|diagnostic| diagnostic.severity == DiagnosticSeverity::Error)
-                .cloned()
-                .unwrap_or_else(|| {
-                    Diagnostic::error(
-                        "PINE3001",
-                        DiagnosticCategory::Semantic,
-                        "A script must contain an executable declaration.",
-                        SourceRange::ZERO,
-                    )
-                }));
-        }
+        let program = compile_runnable(source, limits, libraries)?;
+        Ok(Self::from_program(
+            program,
+            inputs,
+            symbol,
+            visible_range,
+            limits,
+            security_data,
+            cancellation,
+        ))
+    }
+
+    /// A controller for a script compiled already by [`compile_runnable`], which a caller that
+    /// runs one script over many markets compiles once and clones.
+    pub fn from_program(
+        program: CompiledProgram,
+        inputs: HashMap<String, InputValue>,
+        symbol: SymbolInfo,
+        visible_range: Option<(i64, i64)>,
+        limits: Limits,
+        security_data: Option<Box<dyn SecurityDataProvider>>,
+        cancellation: Option<Arc<AtomicBool>>,
+    ) -> Self {
         let mut session = Session::new(
             program,
             inputs,
@@ -84,14 +117,14 @@ impl ExecutionController {
         if let Some(cancellation) = cancellation {
             session.set_cancellation(cancellation);
         }
-        Ok(Self {
+        Self {
             session,
             bars: Vec::new(),
             visible_range,
             live_open_time: None,
             settle_delay_ms: Some(0),
             last_error: None,
-        })
+        }
     }
 
     /// Runs the script against a chart with this foreground and background colour.

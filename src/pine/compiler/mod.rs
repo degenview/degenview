@@ -2,6 +2,7 @@
 //! inputs, then run the structural and type checks. Ported from `PineCompiler*.swift` +
 //! `PineLibraryLinker.swift`.
 
+pub mod output_sites;
 pub mod program;
 pub mod registry;
 pub mod signatures;
@@ -122,6 +123,7 @@ fn compile_internal(
         ..
     } = collector;
 
+    let output_sites = output_sites::collect(&statements, &environment);
     let method_names = super::syntax::ast::method_names(&statements);
     diagnostics.extend(structure_validate(&statements, &method_names, &normalized));
     diagnostics.extend(super::check::declaration_rules::validate(
@@ -183,6 +185,7 @@ fn compile_internal(
         declaration: metadata,
         input_schema: schema,
         input_sites,
+        output_sites,
         diagnostics,
         method_names,
         resolutions,

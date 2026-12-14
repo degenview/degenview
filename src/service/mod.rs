@@ -165,6 +165,28 @@ pub fn month_trends() -> &'static discovery::trend::TrendLoader {
 /// cannot reach it, never a nearby one. A source whose API takes no time range
 /// (`Candles::Newest`) answers `ErrorKind::NoTimeRange` to any span but the newest.
 pub fn fetch_candles(request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
+    fetch_candles_keeping(request, cache::Keep::Yes)
+}
+
+/// The newest `limit` candles of a market for a reader of many markets (a scan): a series the cache
+/// holds fresh is used, but what is fetched is not kept, so it never pushes a chart's series out of
+/// the cache (`cache::MAX_ENTRIES`).
+pub fn fetch_klines_unkept(
+    source: DataSource,
+    symbol: &str,
+    timeframe: Timeframe,
+    limit: u32,
+) -> Result<Vec<Kline>, ProviderError> {
+    fetch_candles_keeping(
+        &CandleRequest::latest(&VenueSymbol::new(source, symbol), timeframe, limit as usize),
+        cache::Keep::No,
+    )
+}
+
+fn fetch_candles_keeping(
+    request: &CandleRequest<'_>,
+    keep: cache::Keep,
+) -> Result<Vec<Kline>, ProviderError> {
     let source = request.symbol.source();
     let venue = for_source(source);
     // The user's own series are built whole from checked values, and may reach back before 1970,
@@ -188,7 +210,7 @@ pub fn fetch_candles(request: &CandleRequest<'_>) -> Result<Vec<Kline>, Provider
     let policy = cache::policy(symbol.listing(), timeframe)
         .filter(|_| !source.restates_history(symbol.as_str()));
     match policy {
-        Some(policy) => cache::fetch(symbol, timeframe, limit as u32, policy, tail),
+        Some(policy) => cache::fetch(symbol, timeframe, limit as u32, policy, keep, tail),
         None => tail(limit as u32),
     }
 }

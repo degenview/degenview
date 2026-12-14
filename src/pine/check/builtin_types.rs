@@ -73,6 +73,7 @@ const INT_CONSTANTS: &[&str] = &[
     "display.data_window",
     "display.price_scale",
     "display.status_line",
+    "display.pine_screener",
     "display.all",
     "dayofweek.sunday",
     "dayofweek.monday",

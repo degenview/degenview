@@ -51,7 +51,7 @@ pub fn family_sections() -> impl Iterator<Item = Section> {
 fn first_section(place: PickerPlace) -> Section {
     match place {
         PickerPlace::Chart => Section::Discover,
-        PickerPlace::Editor => Section::MyScripts,
+        PickerPlace::Editor | PickerPlace::Screener => Section::MyScripts,
     }
 }
 

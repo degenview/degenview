@@ -22,6 +22,7 @@ mod field;
 pub mod fit;
 pub mod focus;
 mod form;
+pub mod grid;
 pub mod header_controls;
 pub mod hints;
 pub mod icon_tabs;

@@ -83,7 +83,7 @@ fn string_literal(argument: Option<&Argument>) -> Option<String> {
 }
 
 /// The argument bound to `parameter`: by name, or by `position` among those passed without one.
-fn argument<'a>(
+pub(crate) fn argument<'a>(
     parameter: &str,
     position: usize,
     arguments: &'a [Argument],
