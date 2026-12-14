@@ -586,12 +586,12 @@ pub fn window_size(state: &PineAlertEditorState) -> [f32; 2] {
     if state.schema.inputs.iter().any(is_listed) {
         [WIDE, 720.0]
     } else {
-        [WIDTH, 640.0]
+        [symbol_picker::MIN_HOST_SIZE[0].max(WIDTH), 700.0]
     }
 }
 
-/// The smallest the window may be made: the form's width, and enough height for its footer.
-pub const MIN_WINDOW: [f32; 2] = [WIDTH, 420.0];
+/// The smallest the window may be made: the market picker is a sheet over it and needs its room.
+pub const MIN_WINDOW: [f32; 2] = symbol_picker::MIN_HOST_SIZE;
 
 /// The editor as a sheet over the window it is drawn in (Pine Studio).
 pub fn show_sheet(
@@ -2114,6 +2114,24 @@ alertcondition(close > open, "Rise", "Price moved up")"#;
 
     /// An `inline` row of a toggle, a timeframe, a length and a pull-down is wider than a narrow
     /// card: its controls wrap under the title, and nothing leaves the card's edges.
+    /// The market picker opens as a sheet inside the editor's window: no size the window can
+    /// be made to, or opens at, may be smaller than the picker.
+    #[test]
+    fn the_editor_window_always_holds_the_market_picker() {
+        let picker = symbol_picker::MIN_HOST_SIZE;
+        for state in [
+            editor("alertcondition(close > open, \"Rise\")"),
+            editor(MANY_INPUTS),
+        ] {
+            let [width, height] = window_size(&state);
+            assert!(
+                width >= picker[0] && height >= picker[1],
+                "{width}x{height}"
+            );
+        }
+        assert!(MIN_WINDOW[0] >= picker[0] && MIN_WINDOW[1] >= picker[1]);
+    }
+
     #[test]
     fn a_row_of_many_controls_stays_inside_a_narrow_card() {
         use crate::ui::render_tests::Screen;

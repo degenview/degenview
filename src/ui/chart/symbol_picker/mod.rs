@@ -67,6 +67,9 @@ const OPTIONS_WIDTH: f32 = 1320.0;
 const SHEET_EASE: f32 = 16.0;
 /// The narrowest the picker gets: still wide enough for every tab plus the pull-down's icon.
 const MIN_WIDTH: f32 = 560.0;
+/// The smallest window the picker's sheet fits whole: its narrowest width and least height, with
+/// the 24 a side it keeps from the window's edges. A window that hosts the picker is no smaller.
+pub const MIN_HOST_SIZE: [f32; 2] = [MIN_WIDTH + 48.0, 400.0 + 48.0];
 const PADDING: f32 = 20.0;
 const TABS: f32 = 52.0;
 const FOOTER: f32 = 52.0;
