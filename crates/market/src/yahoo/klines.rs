@@ -4,8 +4,9 @@
 //!
 //! Yahoo serves a window, not a count, and bounds it by how fine the bars are: 1 minute reaches back
 //! 30 days and is answered 8 days at a time, 5 to 30 minutes reach back 60 days and the hour about
-//! two years (only a future's and a currency pair's are asked for: a stock's hours fold from its half
-//! hours, `DataSource::own_natives`). Always asked with a
+//! two years (asked for a future, a currency pair and a share on its regular session; a share's
+//! extended hours, the grains and the other listings fold from half hours,
+//! `DataSource::own_natives`). Always asked with a
 //! `period1` and `period2`: `range=max` is silently coarsened by Yahoo. Prices are split-adjusted
 //! only (the `quote` arrays, never `adjclose`), as TradingView shows a stock and as Alpaca's bars are
 //! asked for.
@@ -253,7 +254,7 @@ impl Yahoo {
         let excess = bars.len().saturating_sub(limit);
         bars.drain(..excess);
         if bar == Timeframe::HOUR_1 {
-            self.replace_missing_volume(symbol, &mut bars, now);
+            self.replace_missing_volume(symbol, plan.grid(), &mut bars, now);
         }
         // Whole from where it was asked, not from where a window of it was.
         let whole_from = dropped_to.map_or(asked.start, |end: i64| end.max(asked.start));
@@ -296,48 +297,59 @@ impl Yahoo {
         }
     }
 
-    /// Yahoo's hour of a future that follows the daily break, 18:00 New York from Monday to
-    /// Thursday, has no volume although its half hours do (measured 2026-12-14 on `NQ=F`, `ES=F`,
-    /// `GC=F` and `CL=F`: 22 of 27 such hours in a month, `NQ=F` 3,105 and 4,754 contracts in the
-    /// half hours of one that says 0; its prices equal the half hours', the Sunday reopening and
-    /// every other hour are whole). An hour that says 0 is given the volume of its half hours,
-    /// which Yahoo serves for 59 days: an older one stays as it came, so a longer candle that
-    /// opens at the reopening is short of volume there. Where the request fails they all stay. A
+    /// Yahoo's hour can say less volume than its half hours hold, or none. A future's hour after
+    /// the daily break, 18:00 New York from Monday to Thursday, has none (measured 2026-12-14 on
+    /// `NQ=F`, `ES=F`, `GC=F` and `CL=F`: 22 of 27 such hours in a month, `NQ=F` 3,105 and 4,754
+    /// contracts in the half hours of one that says 0; its prices equal the half hours', the
+    /// Sunday reopening and every other hour are whole). A thinly traded share's hour is short of
+    /// them now and then, at 0 in most of those: `NEN` (a few hundred shares a day) in 11 of 59
+    /// hours, `ESP` in 9 of 182, `RMCF` in 5 of 165, where the half hours add up closer to the
+    /// day's own volume; a half day's last hour, which Yahoo stamps at the close, has none. A
+    /// share that trades in thousands has none of this (`AAPL`, `SPY`, `BRK-B`, `GLDM`, `TSLA`,
+    /// `PLUG`: equal to the unit, bar a few per cent on two hours of `SPY`).
+    ///
+    /// An hour that says 0 starts the repair: the hours from the first of them to the last are
+    /// given the volume of their half hours where it is greater, which Yahoo serves for 59 days.
+    /// An older hour stays as it came, so a longer candle there is short of volume; a share whose
+    /// hours all have volume costs no second request. Where the request fails they all stay. A
     /// pair has no volume to put back.
-    fn replace_missing_volume(&self, symbol: &str, hours: &mut [Kline], now: i64) {
-        if !DataSource::Yahoo
+    fn replace_missing_volume(&self, symbol: &str, grid: Grid, hours: &mut [Kline], now: i64) {
+        let is_future = DataSource::Yahoo
             .contract(symbol)
-            .is_some_and(|contract| contract.kind == ContractKind::Future)
+            .is_some_and(|contract| contract.kind == ContractKind::Future);
+        if !is_future && !(grid == Grid::UsEquities && DataSource::Yahoo.has_extended_hours(symbol))
         {
             return;
         }
         let half_hour = Timeframe::MINUTE_30;
         // The answer's first half hour is not to be trusted, so the request starts a lead before.
         let reach = earliest_start_ms(half_hour, now) + lead_ms(half_hour);
-        let missing: Vec<usize> = (0..hours.len())
-            .filter(|&i| hours[i].volume == 0.0 && hours[i].open_time >= reach)
-            .collect();
-        let (Some(&first), Some(&last)) = (missing.first(), missing.last()) else {
+        let missing = |hour: &Kline| hour.volume == 0.0 && hour.open_time >= reach;
+        let (Some(first), Some(last)) = (
+            hours.iter().position(missing),
+            hours.iter().rposition(missing),
+        ) else {
             return;
         };
         let (from, to) = (
             hours[first].open_time - lead_ms(half_hour),
             hours[last].close_time + 1,
         );
-        let grid = DataSource::Yahoo.market_grid(symbol);
         let Ok(halves) = self.ask(symbol, half_hour, grid, from..to, to) else {
             return;
         };
-        for i in missing {
-            let hour = &mut hours[i];
+        for hour in &mut hours[first..=last] {
+            // What the grid keeps of them: the close's own print (a half day's 13:00) is none.
             let traded: f64 = halves
                 .iter()
                 .filter(|half| {
-                    half.open_time >= hour.open_time && half.open_time <= hour.close_time
+                    half.open_time >= hour.open_time
+                        && half.open_time <= hour.close_time
+                        && grid.is_traded(half_hour, half.open_time)
                 })
                 .map(|half| half.volume)
                 .sum();
-            if traded > 0.0 {
+            if traded > hour.volume {
                 hour.volume = traded;
             }
         }
@@ -499,9 +511,22 @@ struct Bars {
     whole_from: i64,
 }
 
-/// Where a bar of `timeframe` that opens at `open_ms` ends: a millisecond before the next opens.
-fn close_ms(timeframe: Timeframe, open_ms: i64) -> i64 {
-    open_ms + timeframe.nominal_ms() - 1
+/// Where a bar of `timeframe` that opens at `open_ms` ends: a millisecond before the next opens. On
+/// a share's session the last hour is cut at the close (16:00, or 13:00 on a half day), as the grid
+/// cuts the buckets of the folds.
+fn close_ms(timeframe: Timeframe, grid: Grid, open_ms: i64) -> i64 {
+    let nominal = open_ms + timeframe.nominal_ms() - 1;
+    if timeframe.is_intraday() && grid == Grid::UsEquities {
+        // A moment outside the session (the price Yahoo appends after the close) has no cut.
+        let cut = grid.next_bucket_start_ms(timeframe, open_ms) - 1;
+        if cut >= open_ms {
+            cut.min(nominal)
+        } else {
+            nominal
+        }
+    } else {
+        nominal
+    }
 }
 
 /// Where Yahoo's bar stamped `stamp_ms` opens here: an intraday bar where it is stamped, a day's at
@@ -513,7 +538,14 @@ fn close_ms(timeframe: Timeframe, open_ms: i64) -> i64 {
 /// it was read (not on a bar's boundary) with no volume. It is the forming bar's only figure, so it
 /// is put in the bar it falls in, and the next answer's finished bar takes its place.
 fn open_ms(timeframe: Timeframe, grid: Grid, symbol: &str, stamp_ms: i64) -> i64 {
-    if timeframe.is_intraday() {
+    if timeframe.is_intraday() && grid == Grid::UsEquities {
+        // A share's hour runs from 09:30 and its last is a half hour, so Yahoo's stamps are put
+        // in the bucket the session grid says (flooring 10:30 to the hour would be 10:00). On a
+        // half day Yahoo stamps the last hour at the close, 13:00, though it holds the half hour
+        // from 12:30: that is the bucket the close's own moment falls in (measured 2026-12-14,
+        // five half days in two years of `AAPL` and `SPY`).
+        grid.bucket_start_ms(timeframe, stamp_ms)
+    } else if timeframe.is_intraday() {
         stamp_ms - stamp_ms.rem_euclid(timeframe.nominal_ms())
     } else if grid == Grid::WeekdayUtc {
         degenview_market_core::market::yahoo_listing::day_open_ms(symbol, stamp_ms)
@@ -623,7 +655,7 @@ fn parse_bars(body: &str, length: Timeframe, until: i64) -> Result<Vec<Kline>, P
         }
         out.push(Kline {
             open_time: opened,
-            close_time: close_ms(length, opened),
+            close_time: close_ms(length, grid, opened),
             open: price(symbol, o),
             high: price(symbol, h),
             low: price(symbol, l),
@@ -943,9 +975,9 @@ mod tests {
         }
     }
 
-    /// A future's or a currency pair's hours are Yahoo's own, which reach back two years where its
-    /// half hours reach 59 days; a grain's (shut at quarter hours) and a share's fold from half
-    /// hours. Days and weeks come from Yahoo's days, which no fold of shorter bars could make for
+    /// A future's, a currency pair's and a share's hours are Yahoo's own, which reach back two
+    /// years where its half hours reach 59 days; a grain's (shut at quarter hours) and an index's
+    /// fold from half hours. Days and weeks come from Yahoo's days, which no fold of shorter bars could make for
     /// more than two months.
     #[test]
     fn hours_are_asked_for_as_hours_where_they_nest_and_days_and_weeks_as_days() {
@@ -980,7 +1012,7 @@ mod tests {
         }
         for (ticker, kind, currency, path) in [
             ("ZC=F", "FUTURE", "USX", "ZC%3DF"),
-            ("AAPL", "EQUITY", "USD", "AAPL"),
+            ("^GSPC", "INDEX", "USD", "%5EGSPC"),
         ] {
             for timeframe in [Timeframe::HOUR_1, Timeframe::HOUR_4] {
                 let rig = Rig::new();
@@ -1121,7 +1153,7 @@ mod tests {
             close: 1.5,
             volume: 0.0,
         }];
-        venue(&rig).replace_missing_volume("NQ=F", &mut hours, now);
+        venue(&rig).replace_missing_volume("NQ=F", Grid::Globex, &mut hours, now);
         assert!(rig.http.urls().is_empty());
         assert_eq!(hours[0].volume, 0.0);
 
@@ -1138,7 +1170,7 @@ mod tests {
         }];
         rig.http
             .fail("interval=30m", crate::ports::http::Error::Status(500));
-        venue(&rig).replace_missing_volume("NQ=F", &mut hours, now);
+        venue(&rig).replace_missing_volume("NQ=F", Grid::Globex, &mut hours, now);
         assert_eq!(hours[0].volume, 0.0);
     }
 
@@ -1211,10 +1243,10 @@ mod tests {
     }
 
     /// Yahoo cuts half hours on the clock, which `^VIX`'s day (from 03:15) does not: its lengths
-    /// fold from quarter hours, where a share's hours fold from half hours.
+    /// fold from quarter hours, where a share's hours are Yahoo's own.
     #[test]
     fn vix_hours_are_asked_for_as_quarter_hours() {
-        for (ticker, interval) in [("^VIX", "interval=15m&"), ("AAPL", "interval=30m&")] {
+        for (ticker, interval) in [("^VIX", "interval=15m&"), ("AAPL", "interval=1h&")] {
             let rig = Rig::new();
             rig.http.on("/v8/finance/chart/", MINUTES);
             let _ = venue(&rig).fetch_candles(&CandleRequest::latest(
@@ -1536,21 +1568,22 @@ mod tests {
         }
     }
 
-    /// The half hour dropped at the end of Yahoo's reach takes its hour with it.
+    /// The half hour dropped at the end of Yahoo's reach takes its hour with it, where hours are
+    /// folded from half hours (the extended hours: a share's regular ones are Yahoo's own).
     #[test]
     fn an_hour_that_lost_its_first_half_at_the_end_of_the_reach_is_not_shown() {
+        use degenview_market_core::market::session::SessionMode;
         let half = Timeframe::MINUTE_30.nominal_ms();
-        // 15:30 UTC, where an hour of the US session opens, is 59 days after another.
-        let now = Rig::NOON + 3 * 3_600_000 + half;
+        // 15:00 UTC, where an hour of the extended hours opens, is 59 days after another.
+        let now = Rig::NOON + 3 * 3_600_000;
         let earliest = now - 59 * DAY_MS;
         let rig = Rig::new();
-        rig.clock
-            .advance(std::time::Duration::from_secs(3 * 3_600 + 1_800));
+        rig.clock.advance(std::time::Duration::from_secs(3 * 3_600));
         let rows: Vec<(i64, u32)> = (0..4).map(|row| (earliest + row * half, 100)).collect();
         rig.http.on("/v8/finance/chart/AAPL?", &shares(&rows));
         let bars = venue(&rig)
             .fetch_candles(&CandleRequest::between(
-                &symbol("AAPL"),
+                &symbol("AAPL").in_session(SessionMode::Extended),
                 Timeframe::HOUR_1,
                 0,
                 earliest + 4 * half,
@@ -1876,5 +1909,274 @@ mod tests {
                 venue(&rig).fetch_candles(&CandleRequest::latest(&market, Timeframe::MINUTE_5, 2));
             assert!(rig.http.urls()[0].ends_with(asked), "{session:?}");
         }
+    }
+
+    /// 12 and 13 November 2026, New York (EST) from 09:30 on the hour and half hour, as Yahoo
+    /// stamps a share's bars, then 27 November, a half day.
+    const HOURS_12: [i64; 7] = [
+        1_794_493_800,
+        1_794_497_400,
+        1_794_501_000,
+        1_794_504_600,
+        1_794_508_200,
+        1_794_511_800,
+        1_794_515_400,
+    ];
+
+    /// A share's answer (`AAPL`) with a volume per row.
+    fn share_body(rows: &[(i64, u32)]) -> String {
+        rows_body("AAPL", rows)
+            .replace("\"exchangeName\":\"CME\"", "\"exchangeName\":\"NMS\"")
+            .replace("\"FUTURE\"", "\"EQUITY\"")
+    }
+
+    /// A share's hour is Yahoo's own on the regular session: asked as `1h`, kept where it opens
+    /// (10:30, not 10:00), folded to 2h and 4h from the 09:30 open as the grid cuts them, and its
+    /// reach is two years. The extended hours (which Yahoo's hour does not follow) and the other
+    /// listings still ask for half hours.
+    #[test]
+    fn a_shares_hours_are_asked_for_as_hours_and_kept_where_they_open() {
+        // A bar before the window, as its lead brings, then the session.
+        let rows: Vec<(i64, u32)> = std::iter::once(HOURS_12[0] - 20 * 86_400)
+            .chain(HOURS_12)
+            .map(|stamp| (stamp, 100))
+            .collect();
+        let rig = Rig::new();
+        rig.http.on("interval=1h", &share_body(&rows));
+        let hours = venue(&rig)
+            .fetch_candles(&CandleRequest::latest(
+                &symbol("AAPL"),
+                Timeframe::HOUR_1,
+                7,
+            ))
+            .expect("hours");
+        let urls = rig.http.urls();
+        assert!(
+            urls[0].contains("/chart/AAPL?interval=1h&")
+                && urls[0].ends_with("includePrePost=false"),
+            "{urls:?}"
+        );
+        assert_eq!(urls.len(), 1, "{urls:?}");
+        let opens: Vec<i64> = hours.iter().map(|bar| bar.open_time / 1000).collect();
+        assert_eq!(opens, HOURS_12);
+        // The last is the session's last half hour, cut at the close.
+        assert_eq!(hours[6].close_time + 1, 1_794_517_200_000);
+
+        let rig = Rig::new();
+        rig.http.on("interval=1h", &share_body(&rows));
+        let fours = venue(&rig)
+            .fetch_candles(&CandleRequest::latest(
+                &symbol("AAPL"),
+                Timeframe::HOUR_4,
+                2,
+            ))
+            .expect("4h");
+        let opens: Vec<i64> = fours.iter().map(|bar| bar.open_time / 1000).collect();
+        // 09:30 and 13:30; the second is 2.5 hours long, to the close at 16:00.
+        assert_eq!(opens, [HOURS_12[0], HOURS_12[4]]);
+        assert_eq!(fours[1].close_time + 1, 1_794_517_200_000);
+        assert_eq!(fours[0].volume, 400.0);
+
+        // Two years of them, no further.
+        let rig = Rig::new();
+        rig.http.on("interval=1h", &share_body(&rows));
+        let now = rig.clock.now_ms();
+        let _ = venue(&rig).fetch_candles(&CandleRequest::latest(
+            &symbol("AAPL"),
+            Timeframe::HOUR_4,
+            5_000,
+        ));
+        let urls = rig.http.urls();
+        let start: i64 = urls[0]
+            .split("period1=")
+            .nth(1)
+            .unwrap()
+            .split('&')
+            .next()
+            .unwrap()
+            .parse()
+            .unwrap();
+        assert!(start >= (now - 720 * DAY_MS) / 1000, "{urls:?}");
+        assert!(start < (now - 600 * DAY_MS) / 1000, "{urls:?}");
+    }
+
+    /// Yahoo's hour is not the extended grid's (the clock hour before the open and after the
+    /// close, the 09:30 one between), nor a Toronto, European or index market's: half hours.
+    #[test]
+    fn hours_outside_the_regular_session_of_a_share_are_asked_for_as_half_hours() {
+        use degenview_market_core::market::session::SessionMode;
+        for (text, kind, session, asked) in [
+            (
+                "AAPL",
+                "EQUITY",
+                SessionMode::Extended,
+                "includePrePost=true",
+            ),
+            (
+                "AAPL",
+                "EQUITY",
+                SessionMode::Hours24,
+                "includePrePost=true",
+            ),
+            (
+                "RY.TO",
+                "EQUITY",
+                SessionMode::Regular,
+                "includePrePost=false",
+            ),
+            (
+                "^GSPC",
+                "INDEX",
+                SessionMode::Regular,
+                "includePrePost=false",
+            ),
+        ] {
+            for timeframe in [Timeframe::HOUR_1, Timeframe::HOUR_4] {
+                let rig = Rig::new();
+                rig.http.on(
+                    "/v8/finance/chart/",
+                    &market_body(text, kind, "USD", &[1_794_891_600]),
+                );
+                let market = symbol(text).in_session(session);
+                let _ = venue(&rig).fetch_candles(&CandleRequest::latest(&market, timeframe, 3));
+                let urls = rig.http.urls();
+                assert!(
+                    urls[0].contains("interval=30m&") && urls[0].ends_with(asked),
+                    "{text} {session:?} {timeframe:?}: {urls:?}"
+                );
+            }
+        }
+    }
+
+    /// On a half day (27 November 2026, closing at 13:00) Yahoo stamps the last hour at the close,
+    /// 13:00, though it holds the half hour from 12:30 (volume 0: the same prices as the half hours
+    /// 12:30 and 13:00 make). It is the bar that opens at 12:30; the bar of another day's 16:00
+    /// print, and the answer's appended price, fall in the bucket they belong to.
+    #[test]
+    fn a_half_days_last_hour_is_stamped_at_the_close_and_opens_at_12_30() {
+        let day = |h: i64, m: i64| 1_795_789_800 + (h * 60 + m - 570) * 60;
+        let body = share_body(&[
+            (day(9, 30), 10),
+            (day(10, 30), 20),
+            (day(11, 30), 30),
+            (day(13, 0), 0),
+        ]);
+        let bars = parse_bars(&body, Timeframe::HOUR_1, i64::MAX).expect("bars");
+        let opens: Vec<i64> = bars.iter().map(|bar| bar.open_time / 1000).collect();
+        assert_eq!(opens, [day(9, 30), day(10, 30), day(11, 30), day(12, 30)]);
+        // It closes at the close, not at 13:30.
+        assert_eq!(bars[3].close_time + 1, day(13, 0) * 1000);
+        // A regular day's 16:00 print too: it is not a bar of its own.
+        let body = share_body(&[(HOURS_12[6], 5), (1_794_517_200, 0)]);
+        let bars = parse_bars(&body, Timeframe::HOUR_1, i64::MAX).expect("bars");
+        assert_eq!(
+            bars.iter()
+                .map(|bar| bar.open_time / 1000)
+                .collect::<Vec<_>>(),
+            [HOURS_12[6], HOURS_12[6]]
+        );
+        // Other lengths are where Yahoo stamps them, and the extended grid's too: on the clock.
+        let half_hour = parse_bars(&body, Timeframe::MINUTE_30, i64::MAX).expect("bars");
+        assert_eq!(half_hour[1].open_time / 1000, 1_794_517_200);
+    }
+
+    /// The fetch of that half day end to end: the stamp at 13:00 is the session's last hour with
+    /// the volume of its half hours (12:30's; the 13:00 one is the close's own print), and Yahoo's
+    /// price now after the close adds no bar.
+    #[test]
+    fn a_half_days_last_hour_is_a_bar_of_the_session_with_its_volume() {
+        let rig = Rig::new();
+        let day = |h: i64, m: i64| 1_795_789_800 + (h * 60 + m - 570) * 60;
+        let hours = share_body(&[
+            (day(9, 30) - 20 * 86_400, 1),
+            (day(9, 30), 10),
+            (day(10, 30), 20),
+            (day(11, 30), 30),
+            (day(13, 0), 0),
+            (day(13, 41), 0),
+        ]);
+        let halves = share_body(&[(day(12, 30), 300), (day(13, 0), 77)]);
+        rig.http
+            .on("interval=1h", &hours)
+            .on("interval=30m", &halves);
+        let bars = venue(&rig)
+            .fetch_candles(&CandleRequest::latest(
+                &symbol("AAPL"),
+                Timeframe::HOUR_1,
+                4,
+            ))
+            .expect("hours");
+        let got: Vec<(i64, f64)> = bars
+            .iter()
+            .map(|bar| (bar.open_time / 1000, bar.volume))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                (day(9, 30), 10.0),
+                (day(10, 30), 20.0),
+                (day(11, 30), 30.0),
+                (day(12, 30), 300.0)
+            ]
+        );
+        // Its close is the session's, 13:00.
+        assert_eq!(bars[3].close_time + 1, day(13, 0) * 1000);
+    }
+
+    /// A thinly traded share's hour says less volume than its half hours, or none: the hours from
+    /// the first that says 0 to the last are given the half hours' where that is greater. A share
+    /// whose hours all have volume costs no second request.
+    #[test]
+    fn a_shares_hour_short_of_its_half_hours_takes_their_volume() {
+        let hours: Vec<(i64, u32)> = vec![
+            (HOURS_12[0] - 20 * 86_400, 100),
+            (HOURS_12[0], 100),
+            (HOURS_12[1], 0),
+            (HOURS_12[2], 117),
+            (HOURS_12[3], 0),
+            (HOURS_12[4], 90),
+        ];
+        let halves = share_body(&[
+            (HOURS_12[0], 60),
+            (HOURS_12[0] + 1800, 60),
+            (HOURS_12[1], 40),
+            (HOURS_12[1] + 1800, 30),
+            (HOURS_12[2], 500),
+            (HOURS_12[2] + 1800, 508),
+            (HOURS_12[3], 0),
+            (HOURS_12[3] + 1800, 0),
+            (HOURS_12[4], 45),
+            (HOURS_12[4] + 1800, 45),
+        ]);
+        let rig = Rig::new();
+        rig.http
+            .on("interval=1h", &share_body(&hours))
+            .on("interval=30m", &halves);
+        let bars = venue(&rig)
+            .fetch_candles(&CandleRequest::latest(
+                &symbol("AAPL"),
+                Timeframe::HOUR_1,
+                5,
+            ))
+            .expect("hours");
+        let volumes: Vec<f64> = bars.iter().map(|bar| bar.volume).collect();
+        // The first is before the first that says 0, so as it came; the last is as it came.
+        assert_eq!(volumes, [100.0, 70.0, 1008.0, 0.0, 90.0]);
+        let urls = rig.http.urls();
+        assert_eq!(urls.len(), 2, "{urls:?}");
+        assert!(urls[1].contains("/chart/AAPL?interval=30m&") && urls[1].ends_with("false"));
+
+        let rig = Rig::new();
+        let whole: Vec<(i64, u32)> = std::iter::once(HOURS_12[0] - 20 * 86_400)
+            .chain(HOURS_12)
+            .map(|stamp| (stamp, 100))
+            .collect();
+        rig.http.on("interval=1h", &share_body(&whole));
+        let _ = venue(&rig).fetch_candles(&CandleRequest::latest(
+            &symbol("AAPL"),
+            Timeframe::HOUR_1,
+            7,
+        ));
+        assert_eq!(rig.http.urls().len(), 1);
     }
 }

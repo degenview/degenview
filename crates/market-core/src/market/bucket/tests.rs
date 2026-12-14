@@ -1859,3 +1859,40 @@ fn a_toronto_session_keeps_its_own_half_days() {
         at(11, 27, 15, 30)
     );
 }
+
+/// A source that cuts its hours from the session's open, as Yahoo cuts a share's, has them as a base
+/// where the clock-cut hour of another source (Alpaca's) is not: the open's offset (09:30) is not
+/// a whole hour. The claim is the source's, so the same natives without it fold from half hours.
+#[test]
+fn a_native_cut_from_the_open_nests_where_a_clock_cut_one_does_not() {
+    let natives = [Timeframe::MINUTE_30, Timeframe::HOUR_1, Timeframe::DAY_1];
+    let cut = [Timeframe::HOUR_1];
+    let grid = Grid::UsEquities;
+    for target in ["1h", "2h", "3h", "4h"] {
+        let target = Timeframe::parse(target).unwrap();
+        assert_eq!(grid.fold_base(target, &natives), Some(Timeframe::MINUTE_30));
+        assert_eq!(
+            grid.fold_base_cut(target, &natives, &cut),
+            Some(Timeframe::HOUR_1),
+            "{target}"
+        );
+    }
+    // Only what divides the hour is a base: 90m is not whole hours.
+    let ninety = Timeframe::parse("90m").unwrap();
+    assert_eq!(
+        grid.fold_base_cut(ninety, &natives, &cut),
+        Some(Timeframe::MINUTE_30)
+    );
+    // Not on a grid whose hours are cut on the clock: only a session grid has an open to count from.
+    for target in [Timeframe::HOUR_1, Timeframe::HOUR_4] {
+        assert_eq!(
+            Grid::Utc.fold_base_cut(target, &natives, &cut),
+            Grid::Utc.fold_base(target, &natives)
+        );
+    }
+    // A length the source did not list as cut from the open stays on `aligns`.
+    assert_eq!(
+        grid.fold_base_cut(Timeframe::HOUR_4, &natives, &[Timeframe::MINUTE_30]),
+        Some(Timeframe::MINUTE_30)
+    );
+}
