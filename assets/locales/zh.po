@@ -288,10 +288,6 @@ msgid "Tiingo's free plan covers forex pairs, metals and index CFDs. DegenView k
 msgstr "Tiingo 的免费套餐涵盖货币对、金属和指数差价合约。DegenView 会把下载的历史数据保存在这台电脑上，因此不会超出套餐的限额。"
 
 #: src/ui/setup/words.rs
-msgid "US stock data comes from Alpaca, which asks every app for an API key. A free account is enough. Without one, stock charts use Yahoo Finance."
-msgstr "美股数据来自 Alpaca，它要求每个应用提供 API 密钥。免费账户即可。没有密钥时，股票图表会使用 Yahoo Finance。"
-
-#: src/ui/setup/words.rs
 msgid "US stocks and ETFs"
 msgstr "美股和 ETF"
 
@@ -1155,10 +1151,6 @@ msgstr "添加图片"
 msgid "Add in Settings"
 msgstr "在设置中添加"
 
-#: src/model/alert/pine.rs
-msgid "Add its script to the chart to re-arm it"
-msgstr "将其脚本添加到图表即可重新激活"
-
 #: src/ui/drawing/properties/fib_pages.rs src/ui/drawing/properties/tests.rs
 msgid "Add level"
 msgstr "添加级别"
@@ -1215,10 +1207,6 @@ msgstr "添加 {token} 所代表的密钥值。"
 #: src/service/provider_message.rs
 msgid "Add this provider's API key in Settings to see its quotes"
 msgstr "在设置中添加此服务商的 API 密钥，即可查看其报价"
-
-#: src/pine_studio/commands.rs
-msgid "Add this script to the focused chart before creating an alert."
-msgstr "创建提醒前，先把这个脚本添加到当前图表。"
 
 #: src/pine_studio/library/script_actions.rs
 msgid "Add to Chart"
@@ -1279,10 +1267,6 @@ msgstr "向你自己的数据添加数值"
 msgid "Add vertex here"
 msgstr "在此添加顶点"
 
-#: src/service/provider_message.rs
-msgid "Add your Alpaca API key in Settings to see stock quotes"
-msgstr "在设置中添加 Alpaca API 密钥后即可查看股票报价"
-
 #: src/service/snapshot/providers/imgbb.rs
 msgid "Add your ImgBB API key in Settings ▸ Snapshots to share."
 msgstr "在设置 ▸ 快照中添加 ImgBB API 密钥后即可分享。"
@@ -1294,10 +1278,6 @@ msgstr "在设置中添加 Oanda 凭据，即可查看 Oanda 报价"
 #: src/ui/chart/symbol_picker/notice.rs
 msgid "Add your Oanda credentials to search forex, metals and index CFDs."
 msgstr "添加 Oanda 凭据，即可搜索外汇、金属和指数差价合约。"
-
-#: src/ui/chart/symbol_picker/notice.rs
-msgid "Stocks already work through Yahoo Finance. Free Alpaca API keys add years of intraday history and an official data feed."
-msgstr "股票已可通过 Yahoo Finance 使用。免费的 Alpaca API 密钥可提供数年的日内历史数据和官方数据源。"
 
 #: src/pine_studio/ai/host.rs
 msgid "Add your {provider} API key to start"
@@ -1387,10 +1367,6 @@ msgstr "空投"
 msgid "Alert"
 msgstr "提醒"
 
-#: src/ui/alert/pine_editor.rs
-msgid "Alert Webhooks"
-msgstr "提醒 Webhook"
-
 #: src/ui/alert/editor.rs
 msgid "Alert me when the price"
 msgstr "当价格"
@@ -1419,10 +1395,6 @@ msgstr "此图表无法使用提醒。"
 #: src/ui/alert/center.rs
 msgid "Alerts are only checked while DegenView is open."
 msgstr "仅在 DegenView 打开时检查提醒。"
-
-#: src/ui/alert/pine_editor.rs
-msgid "Alerts in this script"
-msgstr "此脚本中的提醒"
 
 #: src/ui/alert/center.rs
 msgid "Alerts keep being checked when DegenView is closed."
@@ -1669,14 +1641,6 @@ msgstr "允许"
 msgid "Alpaca isn't set up"
 msgstr "尚未设置 Alpaca"
 
-#: src/service/provider_message.rs
-msgid "Alpaca refused your API key. Check it in Settings"
-msgstr "Alpaca 拒绝了你的 API 密钥。到设置中检查一下"
-
-#: src/model/alert/pine.rs
-msgid "Already armed"
-msgstr "已启用"
-
 #: src/model/watchlist/mod.rs
 msgid "Already in Watchlist"
 msgstr "已在自选列表中"
@@ -1855,10 +1819,6 @@ msgid "Applied automatically · {count} change (+{added} −{removed}). Undo bri
 msgid_plural "Applied automatically · {count} changes (+{added} −{removed}). Undo brings the old script back."
 msgstr[0] "已自动应用 · {count} 项更改（+{added} −{removed}）。撤销可恢复旧脚本。"
 
-#: src/ui/alert/pine_editor.rs
-msgid "Applied on {chart} · {timeframe}"
-msgstr "应用于 {chart} · {timeframe}"
-
 #: src/model/chart/template/mod.rs
 msgid "Applied the appearance to {count} chart."
 msgid_plural "Applied the appearance to {count} charts."
@@ -1919,10 +1879,6 @@ msgstr "应用"
 #: src/model/mcp/operation.rs
 msgid "Apply a script to a chart"
 msgstr "将脚本应用到图表"
-
-#: src/ui/alert/script_list.rs
-msgid "Apply a script with alert() calls, then create an alert from it."
-msgstr "应用一个包含 alert() 调用的脚本，然后从中创建提醒。"
 
 #: src/pine_studio/drawer/intro.rs
 msgid "Apply a strategy to the preview chart."
@@ -2897,10 +2853,6 @@ msgstr "可更改 DegenView"
 msgid "Can place orders"
 msgstr "可下单"
 
-#: src/ui/alert/pine_editor.rs
-msgid "Can't arm"
-msgstr "无法激活"
-
 #: src/model/portfolio/editor.rs src/ui/paper/account_sheet.rs
 msgid "Can't be negative."
 msgstr "不能为负数。"
@@ -3271,10 +3223,6 @@ msgstr "图表基本样式"
 #: src/ui/chart/symbol_picker/predictions/rows.rs
 msgid "Chart every choice together"
 msgstr "将所有选项绘制在同一图表"
-
-#: src/ui/alert/script_list.rs
-msgid "Chart not open"
-msgstr "图表未打开"
 
 #: src/model/drawings/tool.rs
 msgid "Chart patterns"
@@ -6912,17 +6860,9 @@ msgstr "在 {price} 触发"
 msgid "Fires on each crossing, re-arming in between."
 msgstr "每次穿越都会触发，期间自动重置。"
 
-#: src/ui/alert/pine_editor.rs
-msgid "Fires on live bars of {chart} · {timeframe}"
-msgstr "在 {chart} · {timeframe} 的实时K线上触发"
-
 #: src/ui/alert/editor.rs
 msgid "Fires once, then waits until you turn it back on."
 msgstr "触发一次后暂停，直到你重新开启。"
-
-#: src/ui/alert/pine_editor.rs
-msgid "Fires only while this chart shows this symbol and timeframe and its live feed is running. Taking the indicator off the chart stops the alert until you add its script again and re-arm it."
-msgstr "仅当此图表显示该标的和周期，且实时数据正在运行时才会触发。从图表中移除指标后，提醒会停止，直到你重新添加其脚本并重新激活。"
 
 #: src/ui/settings/data_sources/detail.rs
 msgid "First"
@@ -8042,10 +7982,6 @@ msgstr "以 100 为基准"
 msgid "Indicator"
 msgstr "指标"
 
-#: src/model/alert/pine.rs
-msgid "Indicator removed"
-msgstr "指标已移除"
-
 #: src/model/chart/object_tree.rs src/pine_studio/library/picker.rs
 #: src/ui/chart/indicator_picker/mod.rs src/ui/chart/indicator_strip.rs
 #: src/ui/chart/settings/indicators.rs src/ui/chart/settings/mod.rs
@@ -8214,10 +8150,6 @@ msgstr "填充的浓淡由其不透明度决定。"
 #: src/ui/chart/card/overlay_card.rs src/ui/chart/settings/overlay.rs
 msgid "Its own scale"
 msgstr "独立刻度"
-
-#: src/model/alert/pine.rs
-msgid "Its script is on the chart more than once. Remove the extra copies to re-arm it."
-msgstr "图表上有多个其脚本的副本。移除多余的副本即可重新激活。"
 
 #: src/ui/settings/data_sources/mod.rs
 msgid "Its symbols and everything imported are removed. Charts, scripts and alerts that use them stop getting data. The file itself is not touched."
@@ -9199,10 +9131,6 @@ msgstr "到交易平台查询此订单；仅在不存在时才重新发送"
 msgid "Looking for installed fonts…"
 msgstr "正在查找已安装的字体…"
 
-#: src/ui/alert/pine_editor.rs
-msgid "Looking for its alert calls."
-msgstr "正在查找其中的 alert 调用。"
-
 #: src/ui/broker/panel.rs
 msgid "Looking the order up at the broker…"
 msgstr "正在向券商查询订单…"
@@ -9536,10 +9464,6 @@ msgstr "合并会保留两边的所有内容。使用 iCloud 的数据会替换�
 #: src/ui/webhook/picker.rs
 msgid "Message"
 msgstr "消息"
-
-#: src/model/alert/pine.rs
-msgid "Message set by the script"
-msgstr "消息由脚本设定"
 
 #: src/ui/pine/logs_view/mod.rs
 msgid "Messages the script writes in realtime are not kept while logging is off."
@@ -10216,10 +10140,6 @@ msgstr "无权限"
 msgid "No account"
 msgstr "无账户"
 
-#: src/model/alert/pine.rs
-msgid "No alerts in this script"
-msgstr "此脚本没有提醒"
-
 #: src/ui/broker/panel.rs
 msgid "No balances"
 msgstr "没有余额"
@@ -10472,10 +10392,6 @@ msgstr "尚未获取预览。在卡片工具栏中选择“预览”即可获取
 #: src/ui/portfolio/statistics/win_rate.rs
 msgid "No price"
 msgstr "无价格"
-
-#: src/ui/alert/center.rs
-msgid "No price alerts yet"
-msgstr "还没有价格提醒"
 
 #: src/model/chart/context/mod.rs
 msgid "No price at this point"
@@ -10902,10 +10818,6 @@ msgstr "未选择任何内容"
 msgid "Nothing this size yet"
 msgstr "暂无这个规模的爆仓"
 
-#: src/ui/alert/pine_editor.rs
-msgid "Nothing to arm yet."
-msgstr "还没有可激活的内容。"
-
 #: src/pine_studio/preview/chart.rs
 msgid "Nothing to chart"
 msgstr "没有可绘制的内容"
@@ -11291,10 +11203,6 @@ msgstr "打开设置"
 msgid "Open a Script"
 msgstr "打开脚本"
 
-#: src/pine_studio/commands.rs
-msgid "Open a chart first: a script alert watches one chart's market and timeframe."
-msgstr "先打开一个图表：脚本提醒监控的是某个图表的市场和周期。"
-
 #: src/ui/chart/indicator_picker/mod.rs
 msgid "Open a chart to add indicators to it."
 msgstr "打开一个图表后才能添加指标。"
@@ -11326,10 +11234,6 @@ msgstr "在新标签页中打开"
 #: src/ui/chart/symbol_picker/detail.rs
 msgid "Open interest"
 msgstr "持仓量"
-
-#: src/model/alert/pine.rs
-msgid "Open its chart on the same market to re-arm it"
-msgstr "在同一市场上打开它的图表即可重新激活"
 
 #: src/ui/drawing/layer/menu.rs src/ui/drawing/properties/content.rs
 msgid "Open link"
@@ -11501,10 +11405,6 @@ msgstr "其他（{count}）"
 #: src/ui/settings/mcp/security.rs
 msgid "Other computers connect over TLS, with a credential that has remote access (set on that client)."
 msgstr "其他电脑通过 TLS 连接，需使用具有远程访问权限的凭据（在该客户端上设置）。"
-
-#: src/ui/alert/script_list.rs
-msgid "Other symbol on chart"
-msgstr "图表上是其他标的"
 
 #: src/model/editor_theme/roles.rs
 msgid "Other uses of the name under the caret."
@@ -12710,10 +12610,6 @@ msgstr "比率"
 msgid "Ray"
 msgstr "射线"
 
-#: src/ui/alert/script_list.rs
-msgid "Re-arm"
-msgstr "重新激活"
-
 #: src/ui/alert/center.rs
 msgid "Re-arming"
 msgstr "重置中"
@@ -12790,10 +12686,6 @@ msgstr "正在读取图片…"
 #: src/pine_studio/ai/tools.rs
 msgid "Reading the script"
 msgstr "正在读取脚本"
-
-#: src/ui/alert/pine_editor.rs
-msgid "Reading the script…"
-msgstr "正在读取脚本…"
 
 #: src/ui/settings/brokers.rs
 msgid "Reading your account…"
@@ -13798,7 +13690,6 @@ msgstr "旋转矩形"
 msgid "Row offset"
 msgstr "行偏移量"
 
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Row size"
 msgstr "行大小"
@@ -14138,14 +14029,6 @@ msgstr "谢夫叉子线"
 msgid "Script"
 msgstr "脚本"
 
-#: src/ui/alert/script_list.rs
-msgid "Script alerts are created from alert() calls in your scripts."
-msgstr "脚本提醒由你脚本中的 alert() 调用创建。"
-
-#: src/ui/alert/script_list.rs
-msgid "Script changed — re-arm"
-msgstr "脚本已更改，需重新激活"
-
 #: src/model/alert/pine.rs
 #: src/ui/alert/script_list.rs
 msgid "Script deleted"
@@ -14162,10 +14045,6 @@ msgstr "脚本因错误停止"
 #: src/pine_studio/sheets.rs
 msgid "Script name"
 msgstr "脚本名称"
-
-#: src/model/alert/pine.rs
-msgid "Script not loaded"
-msgstr "脚本未加载"
 
 #: src/pine_studio/bar.rs src/ui/alert/center.rs
 #: src/ui/chart/indicator_strip.rs src/ui/chart/settings/mod.rs
@@ -14616,10 +14495,6 @@ msgstr "设置旗标"
 msgid "Set a level to create the alert."
 msgstr "设置价位以创建提醒。"
 
-#: src/model/alert/pine.rs
-msgid "Set by script"
-msgstr "由脚本设定"
-
 #: src/ui/setup/progress.rs
 msgid "New in DegenView"
 msgstr "DegenView 新增"
@@ -14644,10 +14519,6 @@ msgstr "配置 Oanda 以搜索外汇"
 #: src/service/provider_message.rs
 msgid "Set up this provider's API key in Settings first."
 msgstr "先在设置中配置此服务商的 API 密钥。"
-
-#: src/service/provider_message.rs
-msgid "Set up your Alpaca API key before using stock charts."
-msgstr "使用股票图表前，先设置你的 Alpaca API 密钥。"
 
 #: src/service/provider_message.rs
 msgid "Set up your Oanda account in Settings before using Oanda charts."
@@ -15736,10 +15607,6 @@ msgstr "瑞士法郎"
 msgid "Switch a script on to run it on this chart."
 msgstr "打开脚本开关即可在此图表上运行。"
 
-#: src/model/alert/pine.rs
-msgid "Switch its chart to the {session} session to re-arm it"
-msgstr "将它的图表切换到“{session}”交易时段即可重新激活"
-
 #: src/ui/paper/header.rs
 msgid "Switch paper account"
 msgstr "切换模拟账户"
@@ -15747,10 +15614,6 @@ msgstr "切换模拟账户"
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Switch tab"
 msgstr "切换分类"
-
-#: src/ui/chart/session_menu.rs
-msgid "Switches this chart to Alpaca, which needs a free API key."
-msgstr "将此图表切换到 Alpaca，需要免费的 API 密钥。"
 
 #: src/pine_studio/ai/panel.rs
 msgid "Switches to Edit mode and asks for these changes."
@@ -16216,10 +16079,6 @@ msgstr "设置订单后账户发生了变化。订单未发送。重新检查订
 msgid "The account orders go to"
 msgstr "订单发往的账户"
 
-#: src/ui/alert/pine_editor.rs
-msgid "The alert's message is posted as is. Frequency and re-arming work exactly as they do for notifications."
-msgstr "提醒消息会原样发送。触发频率和重新激活的方式与通知完全相同。"
-
 #: src/host/custom/mod.rs
 msgid "The answer holds no CSV, JSON or JSON Lines rows: {error}"
 msgstr "响应中没有 CSV、JSON 或 JSON Lines 数据行：{error}"
@@ -16597,10 +16456,6 @@ msgstr "图片太大，无法上传。"
 #: src/host/tradingview/mod.rs
 msgid "The import stopped unexpectedly. Some of it may already have been added."
 msgstr "导入意外中止。其中部分内容可能已经添加。"
-
-#: src/model/alert/pine.rs
-msgid "The indicator's script hasn't loaded yet. Try again in a moment."
-msgstr "该指标的脚本尚未加载，稍后再试。"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "The interval must be a whole number of minutes."
@@ -17398,14 +17253,6 @@ msgstr "无法读取此图片"
 msgid "This image is too large to draw. Try a different size or background."
 msgstr "图片太大，无法绘制。试试其他尺寸或背景。"
 
-#: src/model/alert/pine.rs
-msgid "This indicator already has an active alert on this chart."
-msgstr "此指标在该图表上已有一个生效的提醒。"
-
-#: src/model/alert/pine.rs
-msgid "This indicator is no longer applied to the chart."
-msgstr "此指标已不再应用于该图表。"
-
 #: src/model/broker/chart.rs
 msgid "This is not a market the broker can trade."
 msgstr "这不是该券商可交易的市场。"
@@ -17515,10 +17362,6 @@ msgstr "此脚本没有输入参数或样式选项。"
 #: src/pine_studio/drawer/intro.rs
 msgid "This script has no inputs yet."
 msgstr "这个脚本还没有输入。"
-
-#: src/pine_studio/commands.rs
-msgid "This script is applied more than once. Remove the duplicate instance or arm it from the chart instance you want to watch."
-msgstr "这个脚本被重复应用了多次。移除多余的实例，或从你想监控的图表实例上启用提醒。"
 
 #: src/pine_studio/ai/host.rs
 msgid "This script is too long to send to the assistant."
@@ -18250,10 +18093,6 @@ msgstr "未实现盈亏"
 #: src/ui/alert/center.rs
 msgid "Unsupported"
 msgstr "不支持"
-
-#: src/ui/alert/pine_editor.rs
-msgid "Untitled script"
-msgstr "未命名脚本"
 
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Up"
@@ -19016,10 +18855,6 @@ msgstr "Webhook"
 msgid "Webhooks {delivered}/{total} delivered"
 msgstr "Webhook 已送达 {delivered}/{total}"
 
-#: src/ui/alert/script_list.rs
-msgid "Webhooks…"
-msgstr "Webhook…"
-
 #: src/model/drawings/style.rs src/model/market/timeframe/mod.rs
 msgid "Weekly candles"
 msgstr "周K线"
@@ -19214,10 +19049,6 @@ msgstr "自动换行"
 #: src/model/mcp/operation.rs
 msgid "Write a script draft"
 msgstr "写入脚本草稿"
-
-#: src/ui/alert/script_list.rs
-msgid "Write and manage the scripts whose alert() calls appear here"
-msgstr "编写和管理在此显示 alert() 调用的脚本"
 
 #: src/ui/workspace/toolbar.rs
 msgid "Write changes to this layout a moment after you make them."
@@ -22495,9 +22326,6 @@ msgstr "其中没有任何图表匹配到市场，因此不导入"
 msgid "Not found on any exchange"
 msgstr "所有交易所均未找到"
 
-msgid "Not on Yahoo Finance; try an Alpaca key"
-msgstr "Yahoo Finance 上没有；试试 Alpaca 密钥"
-
 msgid "Nothing Was Added"
 msgstr "未添加任何内容"
 
@@ -22778,9 +22606,6 @@ msgstr "请点击上方的价格图表"
 msgid "Incomplete"
 msgstr "不完整"
 
-msgid "Add your {venue} key in Settings to price {assets}."
-msgstr "在设置中添加你的 {venue} 密钥，以获取 {assets} 的价格。"
-
 msgid "History Unavailable"
 msgstr "历史不可用"
 
@@ -22931,10 +22756,6 @@ msgid "{provider} could not be reached. Trying again shortly."
 msgstr "无法连接 {provider}。稍后重试。"
 
 #: src/ui/fundamentals/message.rs
-msgid "{provider} did not accept the saved keys."
-msgstr "{provider} 不接受已保存的密钥。"
-
-#: src/ui/fundamentals/message.rs
 msgid "{provider} is limiting requests. Trying again shortly."
 msgstr "{provider} 正在限制请求频率。稍后重试。"
 
@@ -23032,10 +22853,6 @@ msgstr "每股送 {shares} 股"
 #: src/ui/fundamentals/message.rs
 msgid "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
 msgstr "请在设置 ▸ SEC EDGAR 中填写邮箱以加载财报和申报文件。"
-
-#: src/ui/fundamentals/message.rs
-msgid "Add your {provider} keys in Settings to load corporate events."
-msgstr "请在设置中添加 {provider} 密钥以加载公司事件。"
 
 #: src/ui/settings/sec_edgar.rs
 msgid "Address saved"
@@ -23822,6 +23639,7 @@ msgstr "输入 DNS 服务器 URL。"
 #: src/ui/settings/network/mod.rs
 msgid "The DNS server URL must use HTTPS and have no credentials or query string."
 msgstr "DNS 服务器 URL 必须使用 HTTPS，且不能包含凭据或查询字符串。"
+
 #: src/model/labels.rs
 msgid "{count} min delayed"
 msgid_plural "{count} min delayed"
@@ -24233,9 +24051,15 @@ msgctxt "market kind"
 msgid "Option"
 msgstr "期权"
 
+#: src/ui/chart/symbol_picker/options/rows.rs
 msgctxt "option chain column"
-msgid "Bid × Ask"
-msgstr "买价 × 卖价"
+msgid "Ask"
+msgstr "卖价"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "Bid"
+msgstr "买价"
 
 msgctxt "option chain column"
 msgid "Breakeven"
@@ -24288,9 +24112,6 @@ msgstr "这些 K 线混合了盘前和常规时段的成交。请显示常规时
 
 msgid "Not with these hours"
 msgstr "当前交易时段不支持"
-
-msgid "Other session on chart"
-msgstr "图表上是其他交易时段"
 
 #: src/model/watchlist/text.rs
 msgid "Crypto market caps are written TOTAL, TOTAL2, TOTAL3, BTC.D, ETH.D or USDT.D"
@@ -24506,6 +24327,135 @@ msgstr "新建布局"
 msgid "Type a number, then choose a unit"
 msgstr "输入数值，然后选择单位"
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Alpaca did not accept the sign-in for market data: {reason}"
+msgstr "Alpaca 不接受用于行情数据的登录：{reason}"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Alpaca did not give DegenView access."
+msgstr "Alpaca 未授予 DegenView 访问权限。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Alpaca refused the sign-in. Try again."
+msgstr "Alpaca 拒绝了登录。请重试。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Approve DegenView in the browser window that opened."
+msgstr "请在打开的浏览器窗口中批准 DegenView。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Authorize DegenView"
+msgstr "授权 DegenView"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Before authorizing, learn more about DegenView."
+msgstr "授权前，请先了解更多关于 DegenView 的信息。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid ""
+"By allowing DegenView to access your Alpaca account, you are granting "
+"DegenView access to your account information and authorization to place "
+"transactions in your account at your direction. Alpaca does not warrant or "
+"guarantee that DegenView will work as advertised or expected."
+msgstr "允许 DegenView 访问你的 Alpaca 账户，即表示你授予 DegenView 访问你的账户信息的权限，以及按照你的指示在你的账户中进行交易的授权。Alpaca 不保证 DegenView 会按宣传或预期的方式运行。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Connect with Alpaca"
+msgstr "连接 Alpaca"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Continue to Alpaca"
+msgstr "继续前往 Alpaca"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Could not reach DegenView's sign-in service."
+msgstr "无法连接到 DegenView 的登录服务。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Could not save the sign-in: {error}"
+msgstr "无法保存登录信息：{error}"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Could not sign out: {error}"
+msgstr "无法退出登录：{error}"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView could not start the sign-in on this computer."
+msgstr "DegenView 无法在此电脑上开始登录。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView's sign-in service answered with an error ({status})."
+msgstr "DegenView 的登录服务返回了错误（{status}）。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Open Again"
+msgstr "重新打开"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Open Alpaca Connect"
+msgstr "打开 Alpaca Connect"
+
+#: src/service/alpaca_sign_in/loopback.rs
+msgid "Return to DegenView to finish signing in. You can close this tab."
+msgstr "请返回 DegenView 完成登录。你可以关闭此标签页。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign Out"
+msgstr "退出登录"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign in with Alpaca"
+msgstr "使用 Alpaca 登录"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Signed in"
+msgstr "已登录"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Signed in with Alpaca."
+msgstr "已通过 Alpaca 登录。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Signed out."
+msgstr "已退出登录。"
+
+#: src/service/alpaca_sign_in/loopback.rs
+msgid "Signing in with Alpaca was cancelled. You can close this tab."
+msgstr "已取消使用 Alpaca 登录。你可以关闭此标签页。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid ""
+"Signing out does not remove DegenView from your Connected Apps at Alpaca."
+msgstr "退出登录不会将 DegenView 从 Alpaca 的已连接应用中移除。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "The sign-in expired. Try again."
+msgstr "登录已过期。请重试。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "The sign-in was not approved in time. Try again."
+msgstr "登录未在规定时间内获得批准。请重试。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Waiting for Alpaca"
+msgstr "等待 Alpaca"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView never sees your Alpaca password."
+msgstr "DegenView 永远看不到你的 Alpaca 密码。"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign in on Alpaca's website instead of copying API keys."
+msgstr "在 Alpaca 网站登录，无需复制 API 密钥。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Use API keys"
+msgstr "使用 API 密钥"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Your saved API keys stay, and are used again if you sign out."
+msgstr "已保存的 API 密钥会保留，退出登录后重新使用。"
+
 #: src/ui/settings/broker_words.rs
 msgid "Sign in to binance.com and open Account > API Management."
 msgstr "登录 binance.com，打开“账户”> API Management。"
@@ -24611,3 +24561,274 @@ msgstr "5 次"
 #: src/ui/alert/editor.rs
 msgid "Repeat"
 msgstr "重复"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Stock data, dividends and splits use this sign-in."
+msgstr "股票数据、股息和拆股使用此登录。"
+
+#: src/service/provider_message.rs
+msgid "Alpaca refused your login. Check it in Settings"
+msgstr "Alpaca 拒绝了你的登录。请在“设置”中检查"
+
+#: src/service/provider_message.rs
+msgid "Connect Alpaca in Settings to see stock quotes"
+msgstr "在“设置”中连接 Alpaca，即可查看股票报价"
+
+#: src/service/provider_message.rs
+msgid "Connect Alpaca in Settings to use stock charts."
+msgstr "在“设置”中连接 Alpaca，即可使用股票图表。"
+
+#: src/ui/fundamentals/message.rs
+msgid "Connect {provider} in Settings to load corporate events."
+msgstr "在“设置”中连接 {provider}，即可加载公司事件。"
+
+#: src/ui/portfolio/history_notice.rs
+msgid "Connect {venue} in Settings to price {assets}."
+msgstr "在“设置”中连接 {venue}，即可为 {assets} 定价。"
+
+#: src/ui/tradingview/words.rs
+msgid "Not on Yahoo Finance; try Alpaca"
+msgstr "Yahoo Finance 上没有；试试 Alpaca"
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid ""
+"Stocks already work through Yahoo Finance. A free Alpaca account adds years of"
+" intraday history and an official data feed."
+msgstr "股票已可通过 Yahoo Finance 使用。免费的 Alpaca 账户可增加多年的日内历史数据和官方数据源。"
+
+#: src/ui/chart/session_menu.rs
+msgid "Switches this chart to Alpaca, which needs a free account."
+msgstr "将此图表切换到 Alpaca，需要免费账户。"
+
+#: src/ui/setup/words.rs
+msgid ""
+"US stock data comes from Alpaca. A free account is enough: connect it here. "
+"Without one, stock charts use Yahoo Finance."
+msgstr "美股数据来自 Alpaca。免费账户即可：在此连接。没有的话，股票图表会使用 Yahoo Finance。"
+
+#: src/ui/fundamentals/message.rs
+msgid "{provider} did not accept the saved login."
+msgstr "{provider} 未接受已保存的登录。"
+
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to kraken.com and open the API settings of your account (Settings, then API)."
+msgstr "登录 kraken.com，打开账户的 API 设置（Settings，然后 API）。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Create an API key. Tick Query Funds, Query open orders & trades and Query closed orders & trades: DegenView reads balances, orders and fills with them."
+msgstr "创建一个 API 密钥。勾选 Query Funds、Query open orders & trades 和 Query closed orders & trades：DegenView 用它们读取余额、订单和成交。"
+
+#: src/ui/settings/broker_words.rs
+msgid "To place orders from DegenView also tick Create & modify orders and Cancel & close orders, and under WebSocket interface choose On. Without WebSocket interface DegenView cannot follow an order live, so it does not trade with the key."
+msgstr "若要从 DegenView 下单，还要勾选 Create & modify orders 和 Cancel & close orders，并在 WebSocket interface 下选择 On。没有 WebSocket interface，DegenView 无法实时跟踪订单，因此不会用该密钥交易。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Do not tick Deposit funds, Withdraw funds or Earn funds, or any permission to add or change withdrawal addresses. DegenView never moves funds and does not need them."
+msgstr "不要勾选 Deposit funds、Withdraw funds 或 Earn funds，也不要勾选任何添加或更改提现地址的权限。DegenView 从不转移资金，也不需要这些权限。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Under IP address restriction, enter this computer's public IP address. Kraken then refuses the key anywhere else. Give the key an expiry date if you can."
+msgstr "在 IP address restriction 中填入这台电脑的公网 IP 地址。这样 Kraken 会拒绝其他任何地方使用该密钥。如果可以，请给密钥设置过期日期。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key and the private key (shown once) into the fields below."
+msgstr "把 API 密钥和私钥（只显示一次）复制到下面的字段中。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Query Funds, Query open orders & trades and Query closed orders & trades let DegenView read balances, orders and fills. Create & modify orders and Cancel & close orders let it place, change and cancel spot orders, and WebSocket interface lets it follow them live. Deposit, Withdraw and Earn are never needed."
+msgstr "Query Funds、Query open orders & trades 和 Query closed orders & trades 允许 DegenView 读取余额、订单和成交。Create & modify orders 和 Cancel & close orders 允许它下现货订单、改单和撤单，WebSocket interface 允许它实时跟踪订单。从不需要 Deposit、Withdraw 和 Earn。"
+
+#: src/ui/settings/broker_words.rs
+msgid "56 characters, ending in a letter or digit"
+msgstr "56 个字符，以字母或数字结尾"
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown once, when the key is created: 88 characters ending in =="
+msgstr "只显示一次，在创建密钥时：88 个字符，以 == 结尾"
+
+#: src/trading/broker/backend.rs
+msgid "Experimental: real orders on your {broker} account. Not yet checked with a real key."
+msgstr "实验性：你的 {broker} 账户上的真实订单。尚未用真实密钥验证。"
+
+#: src/ui/settings/brokers.rs
+msgctxt "badge on a broker not yet checked with a real key"
+msgid "Experimental"
+msgstr "实验性"
+
+#: src/ui/alert/center.rs
+msgid "Alert action failed"
+msgstr "提醒操作失败"
+
+#: src/ui/alert/script_list.rs
+msgid "All script alerts (legacy)"
+msgstr "所有脚本提醒（旧版）"
+
+#: src/ui/alert/script_list.rs
+msgid "Any alert() function call"
+msgstr "任意 alert() 函数调用"
+
+#: src/ui/alert/center.rs
+msgid "Background monitoring available"
+msgstr "可在后台监控"
+
+#: src/ui/alert/script_list.rs
+msgid "Market data unavailable"
+msgstr "行情数据不可用"
+
+#: src/ui/alert/center.rs
+msgid "No alerts yet"
+msgstr "暂无提醒"
+
+#: src/ui/alert/script_list.rs
+msgid "Open Chart"
+msgstr "打开图表"
+
+#: src/ui/alert/script_list.rs
+msgid "Review required"
+msgstr "待确认"
+
+#: src/ui/alert/script_list.rs
+msgid "Review the saved configuration before monitoring this alert."
+msgstr "请确认已保存的设置，再开始监控此提醒。"
+
+#: src/ui/alert/script_list.rs
+msgid "Review…"
+msgstr "确认设置…"
+
+#: src/app/alert/window.rs
+msgid "This alert changed or was removed. Reopen it and try again."
+msgstr "此提醒已更改或删除。请重新打开并重试。"
+
+#: src/ui/alert/script_list.rs
+msgid "Update Script…"
+msgstr "更新脚本…"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Alert name"
+msgstr "提醒名称"
+
+#: src/ui/alert/pine_editor.rs
+msgid "An active alert already uses these settings."
+msgstr "已有启用的提醒使用这些设置。"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Available placeholders: {placeholders}"
+msgstr "可用占位符：{placeholders}"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Choose a condition…"
+msgstr "选择条件…"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Choose a market…"
+msgstr "选择市场…"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Choose a script to see its alert conditions."
+msgstr "选择脚本以查看其提醒条件。"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Choose a script…"
+msgstr "选择脚本…"
+
+#: src/app/alert/mod.rs
+msgid "Could not save alert. {error}"
+msgstr "无法保存提醒。{error}"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Desktop notifications"
+msgstr "桌面通知"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Edit Script Alert"
+msgstr "编辑脚本提醒"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Enter a timeframe such as 15m, 1h or 1D."
+msgstr "请输入周期，例如 15m、1h 或 1D。"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Expiration"
+msgstr "到期时间"
+
+#: src/ui/alert/pine_editor.rs
+msgid "No expiration"
+msgstr "永不过期"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Only once"
+msgstr "仅一次"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Open Pine Studio to create a script first."
+msgstr "请先打开 Pine Studio 创建脚本。"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Play sound"
+msgstr "播放声音"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Preview: {message}"
+msgstr "预览：{message}"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Script alerts are unavailable for this market."
+msgstr "此市场暂不支持脚本提醒。"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Script inputs"
+msgstr "脚本输入参数"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Standard bars"
+msgstr "标准 K 线"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Strategy order fills are unavailable as alert conditions."
+msgstr "策略订单成交不可用作提醒条件。"
+
+#: src/ui/alert/pine_editor.rs
+msgid "The saved script is unavailable."
+msgstr "已保存的脚本不可用。"
+
+#: src/ui/alert/pine_editor.rs
+msgid "The script could not be compiled."
+msgstr "无法编译脚本。"
+
+#: src/ui/alert/pine_editor.rs
+msgid "The script sets the message and frequency."
+msgstr "消息和触发频率由脚本决定。"
+
+#: src/ui/alert/pine_editor.rs
+msgid "This alert keeps running if you close or change the chart."
+msgstr "关闭或更改图表后，此提醒仍会运行。"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Untitled condition"
+msgstr "未命名条件"
+
+#: src/ui/alert/pine_editor.rs
+msgid "{name} · line {line}:{column}"
+msgstr "{name} · 第 {line} 行第 {column} 列"
+
+#: src/ui/alert/center.rs
+msgid "Desktop notification delivered"
+msgstr "桌面通知已送达"
+
+#: src/ui/alert/center.rs
+msgid "Desktop notification not sent"
+msgstr "未发送桌面通知"
+
+#: src/ui/alert/center.rs
+msgid "Desktop notification pending"
+msgstr "桌面通知待发送"
+
+#: src/app/alert/window.rs
+msgid "Choose a new expiration before resuming the alert."
+msgstr "请先设置新的到期时间，再恢复此提醒。"
+
+#: src/ui/alert/pine_editor.rs
+msgid "In {count} day"
+msgid_plural "In {count} days"
+msgstr[0] "{count} 天后"

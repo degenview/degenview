@@ -29,6 +29,7 @@ pub mod ticker;
 
 use crate::model::chart::kind::{ChartStyle, ChartType, ConstructionSource, SizeRule};
 use degenview_market_core::Kline;
+use serde::{Deserialize, Serialize};
 
 /// Open time and close time of a bar that can still change: far enough ahead that a script's
 /// runtime treats it as the forming bar.
@@ -124,7 +125,8 @@ impl SyntheticSeries {
 /// What a price-based chart type builds its bars from: the type and the settings that change the
 /// bars it makes. Colours and visibility are not part of it, so restyling a chart never rebuilds
 /// its bars (or the scripts running over them).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Construction {
     HeikinAshi,
     Renko {

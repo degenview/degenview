@@ -323,6 +323,10 @@ pub static LINKS: WorkQueue = WorkQueue::new(1);
 /// minutes and must never hold one of the general workers that fetch candles and alert quotes.
 pub static UPDATES: WorkQueue = WorkQueue::new(1);
 
+/// A sign-in waits on the user at the broker's site for up to ten minutes, so it has a worker of
+/// its own and never holds one of the others.
+pub static SIGN_IN: WorkQueue = WorkQueue::new(1);
+
 /// Chart snapshots, file dialogs and tests that read a saved key wait on things that take as long
 /// as the user or the network does (a save panel, a Keychain prompt, an upload), so they never
 /// borrow a general worker.

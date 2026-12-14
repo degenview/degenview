@@ -118,6 +118,29 @@ pub fn send_section(
     if !*is_on {
         return false;
     }
+    endpoint_body(ui, id, selection, endpoints, message)
+}
+
+/// Compact switch for a delivery group that already supplies its own card.
+pub(crate) fn endpoint_options(
+    ui: &mut Ui,
+    id: Id,
+    is_on: &mut bool,
+    selection: &mut Vec<EndpointId>,
+    endpoints: &[WebhookEndpoint],
+) -> bool {
+    kit::switch_row(ui, tr!("Send to webhooks"), is_on);
+    *is_on && endpoint_body(ui, id, selection, endpoints, None)
+}
+
+fn endpoint_body(
+    ui: &mut Ui,
+    id: Id,
+    selection: &mut Vec<EndpointId>,
+    endpoints: &[WebhookEndpoint],
+    message: Option<(&mut String, &AlertMessageContext)>,
+) -> bool {
+    let picked = summary(selection, endpoints);
     let mut open_settings = false;
     ui.add_space(12.0);
     if endpoints.is_empty() {
@@ -216,21 +239,6 @@ fn empty_state(ui: &mut Ui) -> bool {
             .layout(egui::Layout::right_to_left(egui::Align::Center)),
     );
     kit::push_button(&mut row, None, tr!("Add in Settings"), true).clicked()
-}
-
-/// The endpoint cards alone, or the empty card when there are none, for a sheet that only chooses
-/// endpoints. Returns whether "Add in Settings" was clicked.
-pub fn endpoint_picker(
-    ui: &mut Ui,
-    id: Id,
-    selection: &mut Vec<EndpointId>,
-    endpoints: &[WebhookEndpoint],
-) -> bool {
-    if endpoints.is_empty() {
-        return empty_state(ui);
-    }
-    endpoint_list(ui, id, selection, endpoints);
-    false
 }
 
 fn endpoint_list(

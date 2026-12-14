@@ -1,7 +1,7 @@
 //! Polymarket candles: a market's price history as a line, ending on the executable ask.
 
 use super::wire::probability;
-use super::{CLOB_BASE, Polymarket};
+use super::{CLOB_BASE, DATA_BASE, Polymarket};
 use crate::candles::downsample;
 use crate::error::{ErrorKind, ProviderError};
 use crate::ports::http::Request;
@@ -11,9 +11,10 @@ use degenview_market_core::market::line;
 use degenview_market_core::{DataSource, Kline, Timeframe, VenueSymbol};
 use serde_json::Value;
 
-/// The history windows the CLOB `/prices-history` endpoint takes, shortest first: its token, the
-/// minutes it covers and the finest `fidelity` (minutes between points) it allows. `max` is the
-/// whole history, but only for a fidelity of twelve hours or more; finer, it is the last month.
+/// The history windows the data API's `/v2/prices-history` endpoint takes, shortest first: its
+/// `interval` token, the minutes it covers and the finest `fidelity` (minutes between points, sent
+/// as `bucketSeconds`) it allows. `max` is the whole history, but only for a fidelity of twelve
+/// hours or more; finer, it is the last month.
 const WINDOWS: [(&str, i64, i64); 6] = [
     ("1h", 60, 1),
     ("6h", 360, 1),
@@ -60,10 +61,10 @@ impl NewestCandles for Polymarket {
         let limit = count as u32;
         let window = pm_window(timeframe);
         let url = format!(
-            "{CLOB_BASE}/prices-history?market={}&interval={}&fidelity={}",
+            "{DATA_BASE}/v2/prices-history?tokenId={}&interval={}&bucketSeconds={}",
             symbol.as_str(),
             window.token,
-            window.fidelity
+            window.fidelity * 60
         );
         let body = self
             .http
@@ -72,14 +73,14 @@ impl NewestCandles for Polymarket {
             .map_err(|error| ProviderError::malformed(DataSource::Polymarket, error))?;
 
         let mut points: Vec<(i64, f64)> = value
-            .get("history")
+            .get("data")
             .and_then(Value::as_array)
             .map(Vec::as_slice)
             .unwrap_or_default()
             .iter()
             .filter_map(|point| {
-                let t = point.get("t").and_then(Value::as_f64)?;
-                let p = point.get("p").and_then(Value::as_f64)?;
+                let t = point.get("timestamp").and_then(Value::as_f64)?;
+                let p = point.get("price").and_then(Value::as_f64)?;
                 Some(((t * 1_000.0) as i64, p))
             })
             .collect();
@@ -154,7 +155,7 @@ mod tests {
         rig.http.on(
             "/prices-history?",
             &format!(
-                r#"{{"history":[{{"t":{before_the_span},"p":0.10}},{{"t":{},"p":0.50}},{{"t":{},"p":0.55}}]}}"#,
+                r#"{{"data":[{{"timestamp":{before_the_span},"price":0.10,"resolution_seconds":3600}},{{"timestamp":{},"price":0.50,"resolution_seconds":3600}},{{"timestamp":{},"price":0.55,"resolution_seconds":0}}]}}"#,
                 now - 1_200,
                 now - 600
             ),
@@ -170,8 +171,9 @@ mod tests {
                 .collect::<Vec<_>>(),
             [
                 format!(
-                    "https://clob.polymarket.com/prices-history?market=123&interval={}&fidelity={}",
-                    window.token, window.fidelity
+                    "https://data-api.polymarket.com/v2/prices-history?tokenId=123&interval={}&bucketSeconds={}",
+                    window.token,
+                    window.fidelity * 60
                 ),
                 "https://clob.polymarket.com/price?token_id=123&side=SELL".to_owned(),
             ]
@@ -184,7 +186,7 @@ mod tests {
     #[test]
     fn a_market_with_no_history_is_no_data_and_a_failure_is_its_kind() {
         let rig = Rig::new();
-        rig.http.on("/prices-history?", r#"{"history":[]}"#);
+        rig.http.on("/prices-history?", r#"{"data":[]}"#);
         assert_eq!(
             venue(&rig)
                 .fetch_newest(&symbol("123"), Timeframe::HOUR_1, 100)
@@ -200,6 +202,31 @@ mod tests {
                 .unwrap_err()
                 .kind,
             ErrorKind::RateLimited
+        );
+    }
+
+    #[test]
+    fn the_retired_clob_history_endpoint_is_not_called() {
+        let rig = Rig::new();
+        rig.http.on(
+            "/v2/prices-history?",
+            &format!(
+                r#"{{"data":[{{"timestamp":{},"price":0.5,"resolution_seconds":3600}}]}}"#,
+                Rig::NOON / 1_000 - 600
+            ),
+        );
+        rig.http.fail(
+            "clob.polymarket.com/prices-history",
+            http::Error::Status(410),
+        );
+        venue(&rig)
+            .fetch_newest(&symbol("123"), Timeframe::HOUR_1, 100)
+            .expect("a line");
+        assert!(
+            rig.http
+                .urls()
+                .iter()
+                .all(|url| !url.contains("clob.polymarket.com/prices-history"))
         );
     }
 

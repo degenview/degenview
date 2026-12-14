@@ -7,7 +7,7 @@ use crate::i18n::{Locale, with_locale};
 use crate::model::ChartType;
 use crate::model::alert::AlertCurrency;
 use crate::model::alert::draft::Direction;
-use crate::model::alert::pine::{ArmingFacts, blocker, frequency_name};
+use crate::model::alert::pine::frequency_name;
 use crate::model::broker::chart::Unavailable as BrokerUnavailable;
 use crate::model::broker::ticket::status_label;
 use crate::model::chart::context::{in_replay, remove_drawings_label, remove_indicators_label};
@@ -67,17 +67,6 @@ fn alert_wording_follows_the_language() {
         frequency_name(crate::pine::builtins::alert::frequency::AlertFrequency::All).to_owned()
     });
     follows_the_language(|| AlertCurrency::Eur.display_name().to_owned());
-    follows_the_language(|| {
-        blocker(ArmingFacts {
-            loaded: true,
-            instance_exists: false,
-            source_loaded: false,
-            call_sites: 0,
-            duplicate_exists: false,
-        })
-        .map(|blocker| blocker.title.to_owned())
-        .unwrap_or_default()
-    });
 }
 
 #[test]

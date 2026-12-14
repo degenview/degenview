@@ -625,19 +625,29 @@ impl MarketQuote {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AlertDomainEvent {
     /// A price alert fired: the id of its `AlertTriggerEvent`.
-    PriceAlertTriggered { event_id: u64, at_ms: i64 },
+    PriceAlertTriggered {
+        event_id: u64,
+        at_ms: i64,
+    },
+    ScriptAlertTriggered {
+        event_id: u64,
+        at_ms: i64,
+    },
 }
 
 impl AlertDomainEvent {
     pub fn event_id(&self) -> u64 {
         match self {
-            Self::PriceAlertTriggered { event_id, .. } => *event_id,
+            Self::PriceAlertTriggered { event_id, .. }
+            | Self::ScriptAlertTriggered { event_id, .. } => *event_id,
         }
     }
 
     pub fn occurred_at_ms(&self) -> i64 {
         match self {
-            Self::PriceAlertTriggered { at_ms, .. } => *at_ms,
+            Self::PriceAlertTriggered { at_ms, .. } | Self::ScriptAlertTriggered { at_ms, .. } => {
+                *at_ms
+            }
         }
     }
 }

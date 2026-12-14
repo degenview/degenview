@@ -3,8 +3,8 @@
 # `default-members` is every one of them, so a plain `cargo build` or `cargo test` at the root covers
 # the whole workspace and not only the app package.
 [workspace]
-members = [".", "crates/market-core", "crates/market", "crates/chart-core", "crates/data-core", "crates/data-sqlite", "crates/data"]
-default-members = [".", "crates/market-core", "crates/market", "crates/chart-core", "crates/data-core", "crates/data-sqlite", "crates/data"]
+members = [".", "crates/market-core", "crates/market", "crates/chart-core", "crates/data-core", "crates/data-sqlite", "crates/data", "crates/alert-core"]
+default-members = [".", "crates/market-core", "crates/market", "crates/chart-core", "crates/data-core", "crates/data-sqlite", "crates/data", "crates/alert-core"]
 
 [workspace.package]
 edition = "2024"
@@ -31,6 +31,8 @@ degenview-market-core = { path = "crates/market-core", version = "0.0.0" }
 degenview-market = { path = "crates/market", version = "0.0.0" }
 # The chart axes: which times and prices a chart labels and which labels are bold (docs/chart-canvas.md).
 degenview-chart-core = { path = "crates/chart-core", version = "0.0.0" }
+# Pure alert selection and delivery policies.
+degenview-alert-core = { path = "crates/alert-core", version = "0.0.0" }
 # Custom data sources: what a user's own series is and how it is read (docs/custom-data.md).
 degenview-data = { path = "crates/data", version = "0.0.0" }
 degenview-data-core = { path = "crates/data-core", version = "0.0.0" }
@@ -47,7 +49,7 @@ tar = { version = "0.4.46", default-features = false }
 
 [package]
 name = "degenview"
-version = "0.6.0-rc.51"
+version = "0.6.0-rc.52"
 edition.workspace = true
 rust-version.workspace = true
 description = "A native macOS market dashboard, rewritten in Rust"
@@ -165,7 +167,7 @@ rustls-webpki = { version = "0.103", default-features = false, features = ["ring
 # account in sync, in their own repository (degenview/brokers) and published to crates.io. Pinned to
 # one exact version; no UI, database or async runtime lives in it. DegenView supplies the secret
 # store, the pending-order journal and everything on screen. docs/broker-trading.md.
-degenview-brokers = { version = "=0.4.1", features = ["coinbase", "binance"] }
+degenview-brokers = { version = "=0.5.0", features = ["coinbase", "binance", "kraken"] }
 # The market's own crates: its pure types, and the venues that serve them behind ports the app
 # implements (the network, the clock, the credentials, the cache).
 degenview-data = { workspace = true, features = ["parquet"] }
@@ -174,10 +176,11 @@ degenview-data-sqlite.workspace = true
 degenview-market-core.workspace = true
 degenview-market.workspace = true
 degenview-chart-core.workspace = true
+degenview-alert-core.workspace = true
 # Dividends, splits and company filings, in their own repository (degenview/fundamentals) and
 # published to crates.io. Its own HTTP client is off: requests go through `service::net`, which
 # follows the proxy setting.
-degenview-fundamentals = { version = "=0.1.1", default-features = false }
+degenview-fundamentals = { version = "=0.1.2", default-features = false }
 tokio-postgres = { version = "0.7.18", default-features = false }
 futures-util = { version = "0.3.34", default-features = false }
 rustls-native-certs = "0.8"
@@ -287,6 +290,6 @@ syn = { version = "3", features = ["full", "visit"] }
 proc-macro2 = { version = "1", features = ["span-locations"] }
 icu_plurals = "2.4.0"
 # The crate's loopback mock exchange, for tests of the live-trading host.
-degenview-brokers = { version = "=0.4.1", features = ["testing"] }
-degenview-fundamentals = { version = "=0.1.1", default-features = false, features = ["testing"] }
+degenview-brokers = { version = "=0.5.0", features = ["testing"] }
+degenview-fundamentals = { version = "=0.1.2", default-features = false, features = ["testing"] }
 parquet = { version = "60.2.0", default-features = false }

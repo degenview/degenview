@@ -126,11 +126,11 @@ impl Alpaca {
         retry: Retry,
         waits: bool,
     ) -> Result<Value, ProviderError> {
-        let (key, secret) = self.keys()?;
+        let auth = self.auth()?;
         let body = self.http.fetch(
             DataSource::Alpaca,
             &Request::get(url)
-                .headers(&[("APCA-API-KEY-ID", &key), ("APCA-API-SECRET-KEY", &secret)])
+                .headers(&auth.headers())
                 .max_body_bytes(32 * 1024 * 1024)
                 .statuses(statuses)
                 .retry(retry)
@@ -142,7 +142,7 @@ impl Alpaca {
     /// Every contract on `underlying` that has not expired.
     fn contracts(&self, underlying: &str) -> Result<Arc<Vec<Listed>>, ProviderError> {
         // With no keys saved, a held list must not make the chain seem available.
-        self.keys()?;
+        self.auth()?;
         let now = self.clock.now_ms();
         if let Some((asked, held)) = lock(&self.contracts).get(underlying)
             && (0..LIST_HOLD_MS).contains(&(now - asked))

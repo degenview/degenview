@@ -1,5 +1,5 @@
 //! Exclusive ownership and the shared price-alert runtime loop used by both the GUI fallback and
-//! the embedded login item. Pine alerts deliberately stay in the GUI.
+//! the embedded login item. Pine uses a separate lease so it can share the GUI market data.
 
 use crate::clock::now_ms;
 use crate::host::alert::AlertHost;
@@ -33,13 +33,17 @@ pub struct AlertRuntimeLease {
 
 impl AlertRuntimeLease {
     pub fn try_acquire(directory: &Path) -> io::Result<Option<Self>> {
+        Self::try_acquire_named(directory, "alert_runtime.lock")
+    }
+
+    pub(super) fn try_acquire_named(directory: &Path, name: &str) -> io::Result<Option<Self>> {
         std::fs::create_dir_all(directory)?;
         let file = OpenOptions::new()
             .create(true)
             .truncate(false)
             .read(true)
             .write(true)
-            .open(directory.join("alert_runtime.lock"))?;
+            .open(directory.join(name))?;
         match file.try_lock() {
             Ok(()) => Ok(Some(Self { file })),
             Err(std::fs::TryLockError::WouldBlock) => Ok(None),
@@ -208,8 +212,24 @@ impl OwnData {
             .iter()
             .flat_map(|instrument| instrument.source.own_series(&instrument.symbol))
             .collect();
-        self.reader
-            .follow(away::app_is_open(directory), sources, &series, &symbols);
+        let open = away::app_is_open(directory);
+        let mut symbols = symbols;
+        if !open {
+            for alert in lock(store)
+                .pine_subscriptions_cached()
+                .iter()
+                .filter(|a| a.is_active() && a.snapshot.is_some())
+            {
+                let key = crate::model::chart::session_choice::split(&alert.symbol_key).0;
+                if let Some((source, symbol)) = degenview_market_core::market::venue::resolve(
+                    key,
+                    degenview_market_core::DataSource::Alpaca,
+                ) {
+                    symbols.extend(source.own_series(&symbol));
+                }
+            }
+        }
+        self.reader.follow(open, sources, &series, &symbols);
     }
 }
 
@@ -237,6 +257,7 @@ pub fn run_alert_agent() -> Result<(), Box<dyn std::error::Error>> {
     // The agent plays an alert's own sound too, which is the case that matters when DegenView is
     // quit: the app is not there to play it.
     let sounder = crate::service::sound::SystemSounder;
+    let _pine = super::pine_worker::PineWorker::start(store.clone(), notifier.clone(), None);
     let fx = FxRateService::live(
         crate::service::cache::disk::global().directory(crate::service::cache::disk::Kind::Fx),
     );

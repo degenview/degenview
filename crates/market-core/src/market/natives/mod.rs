@@ -289,7 +289,8 @@ const ALPACA: [Timeframe; 8] = [
 /// lengths that nest in a stock's session are native here, and the rest fold: its hours and
 /// multi-minute bars fold from the 30 minute ones (so their cut is this app's, not Yahoo's), and
 /// weeks, months, quarters and years from days, whose stamps (09:30 New York) are put on the trading
-/// day's UTC midnight when read. The 1m bars reach back 30 days, 5m to 30m 60 days.
+/// day's UTC midnight when read. The 1m bars reach back 30 days, 5m to 30m 60 days. A future's, a
+/// currency pair's and a share's hours are native too ([`YAHOO_HOURLY`]).
 const YAHOO: [Timeframe; 5] = [
     minutes(1),
     minutes(5),
@@ -297,6 +298,24 @@ const YAHOO: [Timeframe; 5] = [
     minutes(30),
     Timeframe::DAY_1,
 ];
+
+/// What Yahoo has of a future on the Globex grid, of a currency pair and of a share on the regular
+/// session: [`YAHOO`]'s and its `1h`, which reaches back about two years where its 30 minute
+/// candles reach 59 days. Yahoo stamps a future's and a pair's hours on the whole hour, which
+/// nests in the hours of both grids, and a share's from 09:30, where the session grid cuts them
+/// ([`YAHOO_SESSION_CUT`]). The grains' shut at quarter hours: they stay on [`YAHOO`].
+const YAHOO_HOURLY: [Timeframe; 6] = [
+    minutes(1),
+    minutes(5),
+    minutes(15),
+    minutes(30),
+    hours(1),
+    Timeframe::DAY_1,
+];
+
+/// What of [`YAHOO_HOURLY`] a share's regular session cuts as its grid does: the hour, from the
+/// open at 09:30, which is not the clock hour Alpaca's is.
+const YAHOO_SESSION_CUT: [Timeframe; 1] = [hours(1)];
 
 /// What Yahoo has of an option contract: it answers its 5 to 60 minute candles with no row at all,
 /// so everything intraday folds from the minute (measured 2026-12-08).
@@ -398,11 +417,46 @@ impl DataSource {
         }
     }
 
-    /// The candle lengths of the market `symbol` names that are fewer than its listing's
-    /// ([`Self::natives`]); `None` where the listing's are the market's.
-    pub(crate) fn own_natives(self, symbol: &str) -> Option<&'static [Timeframe]> {
+    /// The candle lengths of the market `symbol` names where they are not its listing's
+    /// ([`Self::natives`]), as shown on `grid`: an option contract has fewer, a future or currency
+    /// pair on an around-the-clock grid has the hour besides, and so does a share on the regular
+    /// session. `None` where the listing's are the market's.
+    pub(crate) fn own_natives(self, symbol: &str, grid: Grid) -> Option<&'static [Timeframe]> {
+        if self != Self::Yahoo {
+            return None;
+        }
         // Alpaca serves a contract every length it serves a share.
-        (self == Self::Yahoo && self.option(symbol).is_some()).then_some(YAHOO_OPTION.as_slice())
+        if self.option(symbol).is_some() {
+            return Some(YAHOO_OPTION.as_slice());
+        }
+        if self.has_session_cut_hours(symbol, grid) {
+            return Some(YAHOO_HOURLY.as_slice());
+        }
+        self.contract(symbol)
+            .filter(|contract| matches!(contract.grid, Grid::Forex | Grid::Globex))
+            .map(|_| YAHOO_HOURLY.as_slice())
+    }
+
+    /// The natives of the market `symbol` names on `grid` that the source cuts from the session's
+    /// open, as the grid does ([`Grid::fold_base_cut`]).
+    pub(crate) fn session_cut_natives(self, symbol: &str, grid: Grid) -> &'static [Timeframe] {
+        if self.has_session_cut_hours(symbol, grid) {
+            &YAHOO_SESSION_CUT
+        } else {
+            &[]
+        }
+    }
+
+    /// Whether Yahoo's own `1h` of the market `symbol` names is cut as `grid` cuts its hours: a
+    /// share or ETF on the regular session, whose hours run from 09:30 (measured 2026-12-14,
+    /// `AAPL`, `SPY`, `BRK-B`, `GLDM`, `TSLA`, `PLUG`: the last, from 15:30, is a half hour, and its
+    /// prices equal the half hours'). Not the extended hours: Yahoo's hour there is the clock
+    /// hour before the open and after the close but the 09:30 one in between (09:00 is a half
+    /// hour, 09:30 to 15:30 the session's), which no grid cuts, and its pre and post market prices
+    /// are not those of the half hours. Not an index, a Toronto or European listing (not
+    /// measured, or their first hour has no volume), nor a contract.
+    fn has_session_cut_hours(self, symbol: &str, grid: Grid) -> bool {
+        self == Self::Yahoo && grid == Grid::UsEquities && self.has_extended_hours(symbol)
     }
 
     /// The most candles of one length the source has at all; `None` where older ones can be paged

@@ -1,6 +1,103 @@
 {
   "versions": [
     {
+      "version": "0.6.0-rc.52",
+      "date": "2026-12-14",
+      "changes": [
+        {
+          "kind": "new",
+          "rank": 8,
+          "text": {
+            "en": "Trade live on Binance spot from a chart. Connect an API key in Settings ▸ Brokers; orders, balances and fills update as Binance reports them.",
+            "de": "Live auf Binance Spot direkt vom Chart handeln. Verbinde in Einstellungen ▸ Broker einen API-Schlüssel; Orders, Guthaben und Ausführungen aktualisieren sich, sobald Binance sie meldet.",
+            "es": "Opera en vivo en Binance spot desde un gráfico. Conecta una clave API en Ajustes ▸ Brokers; las órdenes, los saldos y las ejecuciones se actualizan según los informa Binance.",
+            "ru": "Торгуйте на споте Binance прямо с графика. Подключите API-ключ в Настройки ▸ Брокеры; ордера, балансы и исполнения обновляются по данным Binance.",
+            "zh": "直接在图表上交易币安现货。在“设置 ▸ 券商”中连接 API 密钥；订单、余额和成交会按币安的报告实时更新。",
+            "pl": "Handluj na żywo na rynku spot Binance prosto z wykresu. Połącz klucz API w Ustawienia ▸ Brokerzy; zlecenia, salda i realizacje aktualizują się według danych z Binance.",
+            "hi": "चार्ट से सीधे Binance स्पॉट पर लाइव ट्रेड करें। सेटिंग्स ▸ ब्रोकर में API कुंजी जोड़ें; ऑर्डर, बैलेंस और फ़िल Binance की रिपोर्ट के अनुसार अपडेट होते हैं।"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "Sign in with your Alpaca account instead of pasting API keys. Keys you already saved stay as they are, and come back if you sign out.",
+            "de": "Melde dich mit deinem Alpaca-Konto an, statt API-Schlüssel einzufügen. Bereits gespeicherte Schlüssel bleiben erhalten und gelten wieder, sobald du dich abmeldest.",
+            "es": "Inicia sesión con tu cuenta de Alpaca en lugar de pegar claves de API. Las claves que ya guardaste se mantienen y vuelven a usarse si cierras la sesión.",
+            "ru": "Войдите через аккаунт Alpaca вместо вставки API-ключей. Уже сохранённые ключи остаются и снова используются, если вы выйдете.",
+            "zh": "可以直接用 Alpaca 账户登录，无需粘贴 API 密钥。已保存的密钥保持不变，退出登录后会重新使用。",
+            "hi": "API कुंजियाँ चिपकाने के बजाय अपने Alpaca खाते से साइन इन करें। पहले से सहेजी गई कुंजियाँ वैसी ही रहती हैं और साइन आउट करने पर फिर से इस्तेमाल होती हैं।",
+            "pl": "Zaloguj się kontem Alpaca zamiast wklejać klucze API. Zapisane już klucze zostają bez zmian i znów działają po wylogowaniu."
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "Option chains list calls and puts side by side, as on TradingView, with Delta, theoretical price, breakeven and the time left to expiry.",
+            "de": "Optionsketten zeigen Calls und Puts nebeneinander, wie bei TradingView, mit Delta, theoretischem Preis, Break-even und der Restlaufzeit.",
+            "es": "Las cadenas de opciones muestran calls y puts lado a lado, como en TradingView, con delta, precio teórico, punto de equilibrio y el tiempo que queda hasta el vencimiento.",
+            "hi": "ऑप्शन चेन में कॉल और पुट अब TradingView की तरह अगल-बगल दिखते हैं, साथ में डेल्टा, सैद्धांतिक मूल्य, ब्रेकईवन और समाप्ति तक बचा समय।",
+            "pl": "Łańcuchy opcji pokazują calle i puty obok siebie, jak w TradingView, wraz z deltą, ceną teoretyczną, progiem rentowności i czasem do wygaśnięcia.",
+            "ru": "Цепочки опционов показывают коллы и путы рядом, как в TradingView, с дельтой, теоретической ценой, безубытком и временем до экспирации.",
+            "zh": "期权链现在像 TradingView 一样并排显示看涨和看跌期权，并给出 Delta、理论价、盈亏平衡价和距到期的剩余时间。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "DegenView is now available in Polish.",
+            "de": "DegenView gibt es jetzt auch auf Polnisch.",
+            "es": "DegenView ya está disponible en polaco.",
+            "ru": "DegenView теперь доступен на польском языке.",
+            "zh": "DegenView 现已支持波兰语。",
+            "hi": "DegenView अब पोलिश भाषा में उपलब्ध है।",
+            "pl": "DegenView jest teraz dostępny po polsku."
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "A script's settings can apply as you change them (Auto apply), be dragged away from the chart by their title, and be pinned beside the charts, where they follow the script you open.",
+            "de": "Die Einstellungen eines Skripts lassen sich sofort beim Ändern anwenden (Automatisch anwenden), am Titel vom Chart wegziehen und neben den Charts andocken, wo sie dem jeweils geöffneten Skript folgen.",
+            "es": "Los ajustes de un script pueden aplicarse a medida que los cambias (Aplicar automáticamente), arrastrarse desde el título lejos del gráfico y acoplarse junto a los gráficos, donde siguen al script que abras.",
+            "hi": "स्क्रिप्ट की सेटिंग बदलते ही लागू हो सकती हैं (अपने-आप लागू करें), शीर्षक पकड़कर चार्ट से हटाई जा सकती हैं और चार्ट के बगल में डॉक की जा सकती हैं, जहाँ वे आपके खोले गए स्क्रिप्ट के साथ बदलती रहती हैं।",
+            "pl": "Ustawienia skryptu mogą stosować się na bieżąco (Stosuj automatycznie), dają się przeciągnąć za tytuł z dala od wykresu i zadokować obok wykresów, gdzie podążają za otwieranym skryptem.",
+            "ru": "Настройки скрипта могут применяться сразу при изменении (Применять сразу), их можно оттащить за заголовок от графика и закрепить рядом с графиками, где они следуют за открытым скриптом.",
+            "zh": "脚本设置可以随修改立即生效（自动应用），可拖动标题移离图表，也可停靠在图表旁，并跟随你打开的脚本切换。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "The timeframe picker has a Customize panel: add any timeframe, remove the ones you never use and star favorites for the toolbar, including a typed one in a single click.",
+            "de": "Die Zeiteinheiten-Auswahl hat ein Anpassen-Fenster: beliebige Zeiteinheiten hinzufügen, ungenutzte entfernen und Favoriten für die Symbolleiste mit einem Stern markieren, auch eine eingetippte mit einem Klick.",
+            "es": "El selector de marcos temporales tiene un panel Personalizar: añade cualquier marco temporal, quita los que no usas y marca favoritos con la estrella para la barra de herramientas, también uno escrito a mano con un solo clic.",
+            "hi": "टाइमफ़्रेम चुनने वाले में अब अनुकूलित करें पैनल है: कोई भी टाइमफ़्रेम जोड़ें, जो काम नहीं आते उन्हें हटाएँ और टूलबार के लिए तारे से पसंदीदा चुनें, टाइप किया हुआ भी एक क्लिक में।",
+            "pl": "Wybór interwału ma panel Dostosuj: dodawaj dowolne interwały, usuwaj te, których nie używasz, i oznaczaj gwiazdką ulubione na pasku narzędzi, także wpisany ręcznie, jednym kliknięciem.",
+            "ru": "В выборе таймфрейма появилась панель «Настроить»: добавляйте любые таймфреймы, убирайте ненужные и отмечайте звёздочкой избранные для панели инструментов, в том числе введённый вручную, одним щелчком.",
+            "zh": "周期选择器新增“自定义”面板：可添加任意周期、移除不用的周期，并用星标把周期放到工具栏，手动输入的周期也只需一次点击。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "Right-aligned labels on horizontal rays, horizontal lines and trend lines now end at the same distance from the line's end, whatever the text's length.",
+            "de": "Rechtsbündige Beschriftungen an Horizontalstrahlen, Horizontalen Linien und Trendlinien enden jetzt immer im gleichen Abstand vom Linienende, egal wie lang der Text ist.",
+            "es": "Las etiquetas alineadas a la derecha en rayos horizontales, líneas horizontales y líneas de tendencia ahora terminan a la misma distancia del extremo de la línea, sea cual sea la longitud del texto.",
+            "ru": "Подписи с выравниванием по правому краю у горизонтальных лучей, горизонтальных линий и линий тренда теперь заканчиваются на одном расстоянии от конца линии, независимо от длины текста.",
+            "zh": "水平射线、水平线和趋势线上右对齐的标签，现在无论文字多长，都与线的末端保持相同距离。",
+            "pl": "Etykiety wyrównane do prawej na promieniach poziomych, liniach poziomych i liniach trendu kończą się teraz w tej samej odległości od końca linii, niezależnie od długości tekstu.",
+            "hi": "हॉरिज़ॉन्टल रे, हॉरिज़ॉन्टल लाइन और ट्रेंड लाइन पर दाएँ संरेखित लेबल अब टेक्स्ट की लंबाई चाहे जो हो, लाइन के सिरे से एक ही दूरी पर खत्म होते हैं।"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.6.0-rc.51",
       "date": "2026-12-11",
       "changes": [

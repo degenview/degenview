@@ -3,13 +3,14 @@
 
 use super::{Alpaca, BARS_URL};
 use crate::error::{ErrorKind, ProviderError, Statuses};
+use crate::ports::credentials::AlpacaAuth;
 use crate::ports::http::{Request, Retry};
 use degenview_market_core::DataSource;
 use degenview_market_core::market::feed::AlpacaFeed;
 
 impl Alpaca {
-    /// The saved key id and secret.
-    pub(super) fn keys(&self) -> Result<(String, String), ProviderError> {
+    /// What signs a request: the saved sign-in, else the saved keys.
+    pub(super) fn auth(&self) -> Result<AlpacaAuth, ProviderError> {
         self.credentials.alpaca().ok_or(ProviderError::new(
             DataSource::Alpaca,
             ErrorKind::MissingKey,
@@ -49,18 +50,16 @@ pub(super) const ACCOUNT_STATUSES: Statuses = &[
 ];
 
 impl Alpaca {
-    /// Settings ▸ Alpaca ▸ Test Connection: one bar of one stock, asked for with the given keys
-    /// (the ones typed in the fields, saved or not), which is what stock charts need the keys for.
-    pub fn test_connection(&self, key_id: &str, secret_key: &str) -> Result<(), ProviderError> {
+    /// Settings ▸ Alpaca ▸ Test Connection: one bar of one stock, asked for with the given login
+    /// (the keys typed in the fields, saved or not, or the sign-in), which is what stock charts
+    /// need it for.
+    pub fn test_connection(&self, auth: &AlpacaAuth) -> Result<(), ProviderError> {
         let url = format!("{BARS_URL}/AAPL/bars?timeframe=1Day&limit=1&feed=iex");
         self.http
             .fetch(
                 DataSource::Alpaca,
                 &Request::get(&url)
-                    .headers(&[
-                        ("APCA-API-KEY-ID", key_id.trim()),
-                        ("APCA-API-SECRET-KEY", secret_key.trim()),
-                    ])
+                    .headers(&auth.headers())
                     .retry(Retry::Never)
                     .statuses(ACCOUNT_STATUSES),
             )
@@ -81,7 +80,7 @@ mod tests {
         let rig = Rig::new();
         rig.http.on("/AAPL/bars?", DAYS);
         Alpaca::new(&rig.context())
-            .test_connection(" key-id ", " secret\n")
+            .test_connection(&AlpacaAuth::keys(" key-id ", " secret\n"))
             .expect("a connection");
         let sent = rig.http.sent();
         assert_eq!(sent.len(), 1);
@@ -92,6 +91,37 @@ mod tests {
         assert_eq!(headers_of(&sent[0]), KEY_HEADERS);
         assert_eq!(sent[0].retry, http::Retry::Never);
         assert_eq!(rig.credentials.alpaca_lookups(), 0);
+    }
+
+    #[test]
+    fn a_connection_test_with_a_sign_in_sends_the_token_alone() {
+        let rig = Rig::new();
+        rig.http.on("/AAPL/bars?", DAYS);
+        Alpaca::new(&rig.context())
+            .test_connection(&AlpacaAuth::token(" the-token\n"))
+            .expect("a connection");
+        assert_eq!(
+            headers_of(&rig.http.sent()[0]),
+            [("Authorization", "Bearer the-token")]
+        );
+    }
+
+    #[test]
+    fn the_headers_of_a_login_are_its_keys_or_its_token_and_never_printed() {
+        let keys = AlpacaAuth::keys("id", "secret");
+        assert_eq!(
+            keys.headers(),
+            [("APCA-API-KEY-ID", "id"), ("APCA-API-SECRET-KEY", "secret")]
+        );
+        let token = AlpacaAuth::token("abc");
+        assert_eq!(token.headers(), [("Authorization", "Bearer abc")]);
+        for login in [keys, token] {
+            let printed = format!("{login:?}");
+            assert!(
+                !printed.contains("secret") && !printed.contains("abc"),
+                "{printed}"
+            );
+        }
     }
 
     fn status_means(statuses: Statuses, code: u16) -> ErrorKind {

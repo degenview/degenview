@@ -2441,12 +2441,12 @@ mod tests {
         assert_eq!(quote.freshness, Freshness::Unsupported);
         assert_eq!(
             quote.note.as_deref(),
-            Some("Add your Alpaca API key in Settings to see stock quotes"),
+            Some("Connect Alpaca in Settings to see stock quotes"),
             "a row says what the key is for, not what a chart needs"
         );
         assert_eq!(
             lock(&engine).provider_health()[0].last_error.as_deref(),
-            Some("Add your Alpaca API key in Settings to see stock quotes")
+            Some("Connect Alpaca in Settings to see stock quotes")
         );
         round(&engine, &provider, T0 + 30_000);
         assert_eq!(provider.calls().len(), 1);

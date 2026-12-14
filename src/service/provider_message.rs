@@ -37,9 +37,7 @@ pub fn message(error: &ProviderError) -> String {
             provider = provider
         ),
         ErrorKind::Unauthorized => match error.venue.source {
-            DataSource::Alpaca => {
-                tr!("Alpaca refused your API key. Check it in Settings").to_owned()
-            }
+            DataSource::Alpaca => tr!("Alpaca refused your login. Check it in Settings").to_owned(),
             DataSource::Oanda => {
                 tr!("Oanda refused your access token. Check it in Settings").to_owned()
             }
@@ -56,9 +54,7 @@ pub fn message(error: &ProviderError) -> String {
             ),
         },
         ErrorKind::MissingKey => match error.venue.source {
-            DataSource::Alpaca => {
-                tr!("Set up your Alpaca API key before using stock charts.").to_owned()
-            }
+            DataSource::Alpaca => tr!("Connect Alpaca in Settings to use stock charts.").to_owned(),
             DataSource::Oanda => {
                 tr!("Set up your Oanda account in Settings before using Oanda charts.").to_owned()
             }
@@ -130,7 +126,7 @@ pub fn message(error: &ProviderError) -> String {
 pub fn quote_message(error: &ProviderError) -> String {
     match (&error.kind, error.venue.source) {
         (ErrorKind::MissingKey, DataSource::Alpaca) => {
-            tr!("Add your Alpaca API key in Settings to see stock quotes").to_owned()
+            tr!("Connect Alpaca in Settings to see stock quotes").to_owned()
         }
         (ErrorKind::MissingKey, DataSource::Oanda) => {
             tr!("Add your Oanda credentials in Settings to see Oanda quotes").to_owned()
@@ -195,7 +191,7 @@ mod tests {
     fn a_missing_a_refused_and_a_plan_refused_key_each_name_what_it_is() {
         assert_eq!(
             said(DataSource::Alpaca, ErrorKind::MissingKey),
-            "Set up your Alpaca API key before using stock charts."
+            "Connect Alpaca in Settings to use stock charts."
         );
         assert_eq!(
             said(DataSource::Oanda, ErrorKind::MissingKey),
@@ -207,7 +203,7 @@ mod tests {
         );
         assert_eq!(
             said(DataSource::Alpaca, ErrorKind::Unauthorized),
-            "Alpaca refused your API key. Check it in Settings"
+            "Alpaca refused your login. Check it in Settings"
         );
         assert_eq!(
             said(DataSource::CoinMarketCap, ErrorKind::Unauthorized),
@@ -228,7 +224,7 @@ mod tests {
         let missing = |source| quote_message(&ProviderError::new(source, ErrorKind::MissingKey));
         assert_eq!(
             missing(DataSource::Alpaca),
-            "Add your Alpaca API key in Settings to see stock quotes"
+            "Connect Alpaca in Settings to see stock quotes"
         );
         assert_eq!(
             missing(DataSource::Oanda),

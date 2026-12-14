@@ -1,7 +1,9 @@
 pub mod alert;
+pub mod alpaca_sign_in;
 pub mod annotation;
 pub mod archive;
 pub mod cache;
+pub(crate) mod chart_series;
 pub mod custom;
 pub mod depth;
 pub mod discovery;
@@ -31,6 +33,7 @@ pub mod work_queue;
 
 use degenview_market::candles::normalize;
 use degenview_market::error::{ErrorKind, ProviderError};
+use degenview_market::ports::credentials::AlpacaAuth;
 use degenview_market::venue::Venue;
 use degenview_market::venue::candles::{CandleRequest, Span};
 use degenview_market::venue::exchange::ExchangeVenue;
@@ -100,7 +103,16 @@ pub fn is_paced(source: DataSource) -> bool {
 
 /// Settings ▸ Alpaca ▸ Test Connection, with the keys typed on the page.
 pub fn alpaca_test_connection(key_id: &str, secret_key: &str) -> Result<(), ProviderError> {
-    wiring::venues().alpaca.test_connection(key_id, secret_key)
+    wiring::venues()
+        .alpaca
+        .test_connection(&AlpacaAuth::keys(key_id, secret_key))
+}
+
+/// Settings ▸ Alpaca ▸ Test Connection, with the token Alpaca's sign-in gave.
+pub fn alpaca_test_sign_in(access_token: &str) -> Result<(), ProviderError> {
+    wiring::venues()
+        .alpaca
+        .test_connection(&AlpacaAuth::token(access_token))
 }
 
 /// Settings ▸ Oanda ▸ Test Connection, with the login typed on the page.
@@ -247,21 +259,23 @@ pub fn fetch_klines_live(
     timeframe: Timeframe,
     limit: u32,
 ) -> Result<LiveCandles, ProviderError> {
-    let candles = fetch_candles(&CandleRequest::latest(symbol, timeframe, limit as usize))?;
-    let bars = symbol
-        .plan(timeframe)
-        .filter(|plan| !plan.is_native() && streams_candles(symbol.listing()))
-        .and_then(|plan| {
-            let base = fetch_candles(&CandleRequest::latest(
-                symbol,
-                plan.base(),
-                plan.per_target(),
-            ))
-            .ok()?;
-            Some(plan.newest_bucket(&base))
-        })
-        .unwrap_or_default();
-    Ok(LiveCandles { candles, bars })
+    chart_series::fetch(symbol, timeframe, limit, || {
+        let candles = fetch_candles(&CandleRequest::latest(symbol, timeframe, limit as usize))?;
+        let bars = symbol
+            .plan(timeframe)
+            .filter(|plan| !plan.is_native() && streams_candles(symbol.listing()))
+            .and_then(|plan| {
+                let base = fetch_candles(&CandleRequest::latest(
+                    symbol,
+                    plan.base(),
+                    plan.per_target(),
+                ))
+                .ok()?;
+                Some(plan.newest_bucket(&base))
+            })
+            .unwrap_or_default();
+        Ok(LiveCandles { candles, bars })
+    })
 }
 
 /// How many choices of an event are fetched at once.

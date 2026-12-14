@@ -260,7 +260,7 @@ fn missing_keys_or_contact_are_reported_per_section_with_what_to_do() {
         found["dividends"]["note"]
             .as_str()
             .unwrap()
-            .contains("API Keys")
+            .contains("Settings > Alpaca")
     );
     assert_eq!(found["filings"]["status"], "unavailable");
     assert_eq!(found["filings"]["reason"], "sec_contact_missing");
