@@ -486,6 +486,22 @@ impl PriceAlert {
         }
     }
 
+    /// A new, active alert with this one's definition: the same rule, note, webhooks and sound,
+    /// under a new id and none of this alert's runtime progress. Every field `same_definition`
+    /// compares is carried over, so a new setting is copied in one place.
+    pub fn duplicate(&self, now_ms: i64) -> Self {
+        let mut copy = Self::new(self.asset.clone(), self.condition.clone(), now_ms);
+        copy.unit = self.unit;
+        copy.frequency = self.frequency;
+        copy.note = self.note.clone();
+        copy.webhook_endpoint_ids = self.webhook_endpoint_ids.clone();
+        copy.webhook_message = self.webhook_message.clone();
+        copy.sound_enabled = self.sound_enabled;
+        copy.sound = self.sound;
+        copy.sound_repeat = self.sound_repeat;
+        copy
+    }
+
     /// `value` as this alert states a price.
     pub fn format_price(&self, value: f64) -> String {
         self.unit.format_price(&self.asset, value)
@@ -897,6 +913,32 @@ mod tests {
         assert!(!alert.sound_enabled, "a missing switch keeps it silent");
         assert_eq!(alert.sound, AlertSound::Chime);
         assert_eq!(alert.sound_repeat, AlertSoundRepeat::Once);
+    }
+
+    /// A copy carries everything `same_definition` compares: made equal in id, it is the same
+    /// alert. A setting added to the alert and missed by `duplicate` fails here.
+    #[test]
+    fn a_duplicate_keeps_the_whole_definition_under_a_new_id() {
+        let mut original =
+            PriceAlert::new(asset(), AlertCondition::CrossesAbove { target: 1.0 }, 5);
+        original.unit = PriceUnit::Converted(AlertCurrency::Eur);
+        original.frequency = AlertFrequency::EveryTime;
+        original.note = "swing".into();
+        original.webhook_endpoint_ids = vec![3, 4];
+        original.webhook_message = Some("{{ticker}} up".into());
+        original.sound_enabled = true;
+        original.sound = AlertSound::Bell;
+        original.sound_repeat = AlertSoundRepeat::FiveTimes;
+        original.armed = false;
+        original.previous_value = Some(0.5);
+
+        let mut copy = original.duplicate(99);
+        assert_ne!(copy.id, original.id);
+        assert_eq!(copy.created_at_ms, 99);
+        assert!(copy.armed, "runtime progress is not copied");
+        assert_eq!(copy.previous_value, None);
+        copy.id = original.id;
+        assert!(copy.same_definition(&original));
     }
 
     #[test]
