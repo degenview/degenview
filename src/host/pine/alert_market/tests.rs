@@ -13,6 +13,8 @@ struct Fake {
     failure: Mutex<Option<ErrorKind>>,
     can_page: bool,
     pages: Mutex<Vec<i64>>,
+    /// `connect` opens a feed on a stream with no socket, held in `feeds`.
+    live: bool,
 }
 
 impl Fake {
@@ -56,8 +58,18 @@ impl Backend for Fake {
         symbols: Vec<VenueSymbol>,
         _: Option<Notify>,
     ) -> Option<LiveFeed> {
-        lock(&self.subscriptions).push((listing, base, symbols));
-        None
+        lock(&self.subscriptions).push((listing, base, symbols.clone()));
+        self.live
+            .then(|| {
+                LiveFeed::connect(
+                    crate::service::live::idle_stream(),
+                    listing,
+                    symbols,
+                    base,
+                    Notify::new(|| {}),
+                )
+            })
+            .flatten()
     }
 }
 
@@ -258,54 +270,6 @@ fn a_hundred_alerts_share_the_chart_script_warmup_depth() {
 }
 
 #[test]
-fn a_chart_socket_stops_before_an_unpainted_charts_alert_connects() {
-    let key = MarketKey::new("BINANCE:SHAREDSOCKETUSDT", Timeframe::HOUR_1).unwrap();
-    let backend = Arc::new(Fake::default());
-    let mut market = AlertMarket::with_backend(backend.clone());
-    let now = Instant::now();
-    let chart = ChartPublisher::new(key.market.clone(), key.timeframe, now);
-    let (link, worker) = crate::service::live::LiveLink::test_worker();
-    chart.set_feed(Arc::downgrade(&link));
-    market.sync([key.clone()], now, None);
-    chart.publish(now, &[candle(0, 3.0)], 0, None, Default::default(), true);
-    market.sync([key.clone()], now, None);
-
-    let later = now + Duration::from_secs(3);
-    market.sync([key.clone()], later, None);
-    assert!(link.is_stopped());
-    assert_eq!(
-        lock(&backend.jobs).len(),
-        1,
-        "REST can repair while the socket ends"
-    );
-    assert!(lock(&backend.subscriptions).is_empty());
-    drop(worker);
-    market.sync([key], later, None);
-    assert_eq!(lock(&backend.subscriptions).len(), 1);
-}
-
-#[test]
-fn arming_after_a_chart_went_idle_stops_its_socket_before_starting_a_new_one() {
-    let key = MarketKey::new("BINANCE:IDLESOCKETUSDT", Timeframe::HOUR_1).unwrap();
-    let backend = Arc::new(Fake::default());
-    let mut market = AlertMarket::with_backend(backend.clone());
-    let now = Instant::now();
-    let chart = ChartPublisher::new(key.market.clone(), key.timeframe, now);
-    let (link, worker) = crate::service::live::LiveLink::test_worker();
-    chart.set_feed(Arc::downgrade(&link));
-
-    let later = now + Duration::from_secs(3);
-    market.sync([key.clone()], later, None);
-    backend.complete();
-    market.sync([key.clone()], later, None);
-    assert!(link.is_stopped());
-    assert!(lock(&backend.subscriptions).is_empty());
-    drop(worker);
-    market.sync([key], later, None);
-    assert_eq!(lock(&backend.subscriptions).len(), 1);
-}
-
-#[test]
 fn a_reconnected_socket_keeps_the_gap_until_rest_repairs_the_candles() {
     let key = bitcoin();
     let backend = Arc::new(Fake::default());
@@ -336,6 +300,35 @@ fn a_reconnected_socket_keeps_the_gap_until_rest_repairs_the_candles() {
     let repaired = market.snapshot(&key).unwrap();
     assert!(repaired.error.is_none());
     assert!(!repaired.freshness.gap);
+}
+
+/// A feed with two markets on separate sockets: the break of one is a gap for that market, and
+/// the other's candles keep being evaluated.
+#[test]
+fn a_broken_socket_gaps_only_its_own_market() {
+    let (bitcoin, ether) = (
+        bitcoin(),
+        MarketKey::new("BINANCE:ETHUSDT", Timeframe::HOUR_1).unwrap(),
+    );
+    let backend = Arc::new(Fake {
+        live: true,
+        ..Fake::default()
+    });
+    let mut market = AlertMarket::with_backend(backend.clone());
+    let now = Instant::now();
+    let keys = || [bitcoin.clone(), ether.clone()];
+    market.sync(keys(), now, None);
+    backend.complete();
+    market.sync(keys(), now, None);
+    let feed = market
+        .streams
+        .values()
+        .find_map(|socket| socket.feed.as_ref())
+        .expect("both markets are streamed");
+    feed.break_connection_for_test(&["ETHUSDT"]);
+    market.sync(keys(), now, None);
+    assert!(!market.snapshot(&bitcoin).unwrap().freshness.gap);
+    assert!(market.snapshot(&ether).unwrap().freshness.gap);
 }
 
 /// A request begun before the stream broke can still be answered afterwards with candles that

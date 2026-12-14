@@ -35,22 +35,6 @@ impl ChartWorkspace {
         for chart in &mut self.charts {
             let timeframe = chart.timeframe_in(shared);
             chart.publish_series(timeframe, now);
-            if let Some(publisher) = &chart.series_publisher {
-                let market = chart.venue_symbol();
-                let listing = market.listing();
-                let feed = listing
-                    .plan(timeframe)
-                    .and_then(|plan| self.live_feeds.get(&(listing, plan.base())))
-                    .filter(|feed| {
-                        feed.signature()
-                            .0
-                            .iter()
-                            .any(|symbol| listing.source.same_id(market.as_str(), symbol.as_str()))
-                    })
-                    .map(LiveFeed::link)
-                    .unwrap_or_default();
-                publisher.set_feed(feed);
-            }
         }
     }
 
@@ -73,29 +57,36 @@ impl ChartWorkspace {
             let current = self
                 .live_feeds
                 .get(&key)
-                .is_some_and(|feed| !feed.is_stopped() && feed.signature().0 == symbols);
+                .is_some_and(|feed| feed.signature().0 == symbols);
             if !current {
-                self.live_feeds.remove(&key);
+                // The new feed is asked for before the old one is dropped: the markets they
+                // share keep their sockets, so they see no gap.
                 let feed = service::for_source(listing.source)
                     .candle_stream()
                     .and_then(|stream| {
                         LiveFeed::connect(stream, listing, symbols, base, ctx.into())
                     });
-                if let Some(feed) = feed {
-                    self.live_feeds.insert(key, feed);
+                match feed {
+                    Some(feed) => {
+                        self.live_feeds.insert(key, feed);
+                    }
+                    None => {
+                        self.live_feeds.remove(&key);
+                    }
                 }
             }
 
-            let (updates, partial, took_gap) = self
+            let (updates, partial, gaps) = self
                 .live_feeds
                 .get(&key)
-                .map(|feed| (feed.inbox.drain(), feed.partial, feed.took_gap()))
+                .map(|feed| (feed.inbox.drain(), feed.partial, feed.take_gaps()))
                 .unwrap_or_default();
-            if took_gap {
+            if !gaps.is_empty() {
                 let shared = self.shared_timeframe;
                 for chart in &mut self.charts {
                     if chart.source == listing.source
                         && chart.venue_symbol().listing() == listing
+                        && gaps.contains(&listing.source.id_key(chart.venue_symbol().as_str()))
                         && listing
                             .plan(chart.timeframe_in(shared))
                             .is_some_and(|plan| plan.base() == base)

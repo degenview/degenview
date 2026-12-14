@@ -3,7 +3,6 @@
 
 use crate::service::LiveCandles;
 use crate::service::custom::changes;
-use crate::service::live::LiveLink;
 use degenview_market::error::ProviderError;
 use degenview_market::venue::candles::CandleRequest;
 use degenview_market_core::lock::lock;
@@ -26,7 +25,6 @@ type Publication = Mutex<Published>;
 struct Published {
     at: Instant,
     chart: ChartSnapshot,
-    feed: Weak<LiveLink>,
 }
 
 pub(crate) const INITIAL_CANDLES: u32 = 500;
@@ -109,7 +107,6 @@ impl ChartPublisher {
         let publication = Arc::new(Mutex::new(Published {
             at: now,
             chart: ChartSnapshot::default(),
-            feed: Weak::new(),
         }));
         let mut charts = lock(&shared.charts);
         charts.retain(|chart| chart.strong_count() > 0);
@@ -128,10 +125,6 @@ impl ChartPublisher {
 
     pub(crate) fn has_readers(&self) -> bool {
         self.shared.readers.load(Ordering::Acquire) > 0
-    }
-
-    pub(crate) fn set_feed(&self, feed: Weak<LiveLink>) {
-        lock(&self.publication).feed = feed;
     }
 
     pub(crate) fn publish(
@@ -160,41 +153,24 @@ impl ChartPublisher {
 
 pub(crate) struct Reader {
     shared: Arc<Shared>,
-    /// A chart publication can disappear before its pane's old socket workers have stopped.
-    feeds: Vec<Weak<LiveLink>>,
 }
 
 impl Reader {
     pub(crate) fn new(market: &VenueSymbol, timeframe: Timeframe) -> Self {
         let shared = find(market, timeframe);
         shared.readers.fetch_add(1, Ordering::AcqRel);
-        Self {
-            shared,
-            feeds: Vec::new(),
-        }
+        Self { shared }
     }
 
     /// Among charts of the same dataset, prefer an available answer, then the longest history.
     pub(crate) fn chart(&mut self, now: Instant) -> Option<ChartSnapshot> {
-        let mut current_feeds = Vec::new();
-        let mut old_feeds = std::mem::take(&mut self.feeds);
-        let chart = lock(&self.shared.charts)
+        lock(&self.shared.charts)
             .iter()
             .filter_map(Weak::upgrade)
             .filter_map(|publication| {
                 let publication = lock(&publication);
-                if now.saturating_duration_since(publication.at) >= CHART_LEASE {
-                    if publication.feed.strong_count() > 0
-                        && !old_feeds.iter().any(|old| old.ptr_eq(&publication.feed))
-                    {
-                        old_feeds.push(publication.feed.clone());
-                    }
-                    return None;
-                }
-                if publication.feed.strong_count() > 0 {
-                    current_feeds.push(publication.feed.clone());
-                }
-                Some(publication.chart.clone())
+                (now.saturating_duration_since(publication.at) < CHART_LEASE)
+                    .then(|| publication.chart.clone())
             })
             .max_by_key(|chart| {
                 let snapshot = &chart.snapshot;
@@ -204,29 +180,7 @@ impl Reader {
                     snapshot.bars.last().map(|bar| bar.open_time),
                     snapshot.bars.len(),
                 )
-            });
-        if chart.is_some() {
-            self.feeds = current_feeds;
-        } else {
-            // Every owner of these feeds ceased servicing the dataset. Stop their old sockets
-            // before the standalone reader opens its replacement.
-            old_feeds.retain(|feed| {
-                let Some(feed) = feed.upgrade() else {
-                    return false;
-                };
-                feed.stop();
-                feed.is_running()
-            });
-            self.feeds = old_feeds;
-        }
-        chart
-    }
-
-    pub(crate) fn socket_draining(&self) -> bool {
-        self.feeds
-            .iter()
-            .filter_map(Weak::upgrade)
-            .any(|feed| feed.is_running())
+            })
     }
 }
 

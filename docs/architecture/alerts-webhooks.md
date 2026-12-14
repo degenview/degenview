@@ -58,8 +58,16 @@ short stall the closes of bars that ended in the last five minutes are still del
 - `host/pine/alert_market` holds one series per canonical venue symbol, session and timeframe.
   Matching chart publishers supply unconstructed candles. Without a current publisher, the
   alert worker loads and pages history, groups supported feeds by listing and base interval,
-  and shares refreshes and retries. The last reader releases demand. Different base intervals
-  can require separate provider subscriptions. `security_cache` serves requested series.
+  and shares refreshes and retries. The last reader releases demand. Candle sockets are shared
+  with the charts: every `LiveFeed` subscribes to the hub in `service/live/hub/mod.rs`, which keeps
+  one connection set per venue and base interval for the union of the markets anyone asked for
+  (a 1m chart and a 22m alert both read the venue's 1m stream) and gives each reader its own inbox.
+  The set is rebuilt when the union changes, so the venue splits markets over connections as its
+  limits allow and a market nobody wants cannot keep the rest failing; the old set serves until the
+  new one is up, so a rebuild is no gap. A break is a gap for the markets of that connection only
+  (`CandleSockets::markets`), named by `LiveFeed::take_gaps`, so an alert on another market keeps
+  evaluating. The last reader ends the set. Different base intervals use separate sets.
+  `security_cache` serves requested series.
 - `store/pine` checks revisions on edits. A trigger is checked against the stored row's
   execution identity (`PineAlertSubscription::execution_identity`: source, market, timeframe and
   session, inputs, libraries, construction, selector and frequency) rather than its revision: the
