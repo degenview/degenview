@@ -289,12 +289,27 @@ const ALPACA: [Timeframe; 8] = [
 /// lengths that nest in a stock's session are native here, and the rest fold: its hours and
 /// multi-minute bars fold from the 30 minute ones (so their cut is this app's, not Yahoo's), and
 /// weeks, months, quarters and years from days, whose stamps (09:30 New York) are put on the trading
-/// day's UTC midnight when read. The 1m bars reach back 30 days, 5m to 30m 60 days.
+/// day's UTC midnight when read. The 1m bars reach back 30 days, 5m to 30m 60 days. A future's and
+/// a currency pair's hours are native too ([`YAHOO_HOURLY`]).
 const YAHOO: [Timeframe; 5] = [
     minutes(1),
     minutes(5),
     minutes(15),
     minutes(30),
+    Timeframe::DAY_1,
+];
+
+/// What Yahoo has of a future on the Globex grid and of a currency pair: [`YAHOO`]'s and its `1h`,
+/// which reaches back about two years where its 30 minute candles reach 59 days. Yahoo stamps
+/// those hours on the whole hour, which nests in the hours of both grids (a stock's, cut from
+/// 09:30, does not, and neither do the grains', which shut at quarter hours: they stay on
+/// [`YAHOO`]).
+const YAHOO_HOURLY: [Timeframe; 6] = [
+    minutes(1),
+    minutes(5),
+    minutes(15),
+    minutes(30),
+    hours(1),
     Timeframe::DAY_1,
 ];
 
@@ -398,11 +413,20 @@ impl DataSource {
         }
     }
 
-    /// The candle lengths of the market `symbol` names that are fewer than its listing's
-    /// ([`Self::natives`]); `None` where the listing's are the market's.
+    /// The candle lengths of the market `symbol` names where they are not its listing's
+    /// ([`Self::natives`]): an option contract has fewer, a future or currency pair on an
+    /// around-the-clock grid has the hour besides. `None` where the listing's are the market's.
     pub(crate) fn own_natives(self, symbol: &str) -> Option<&'static [Timeframe]> {
+        if self != Self::Yahoo {
+            return None;
+        }
         // Alpaca serves a contract every length it serves a share.
-        (self == Self::Yahoo && self.option(symbol).is_some()).then_some(YAHOO_OPTION.as_slice())
+        if self.option(symbol).is_some() {
+            return Some(YAHOO_OPTION.as_slice());
+        }
+        self.contract(symbol)
+            .filter(|contract| matches!(contract.grid, Grid::Forex | Grid::Globex))
+            .map(|_| YAHOO_HOURLY.as_slice())
     }
 
     /// The most candles of one length the source has at all; `None` where older ones can be paged
