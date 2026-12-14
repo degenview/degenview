@@ -407,11 +407,19 @@ fn header(
     } else {
         kit::paint_status_badge(ui, right, rect.center().y, &label, tone).left()
     };
-    // A test environment wears a chip, so it is not taken for the real account.
-    let chip = (!descriptor.real_money).then(|| {
+    // A test environment wears a chip, so it is not taken for the real account; so does a broker
+    // that has not yet been checked with a real key.
+    let chip_text = if !descriptor.real_money {
+        Some(tr_c!("test environment badge", "Test"))
+    } else if descriptor.experimental {
+        Some(tr_c!("badge on a broker not yet checked with a real key", "Experimental"))
+    } else {
+        None
+    };
+    let chip = chip_text.map(|text| {
         kit::galley(
             ui,
-            tr_c!("test environment badge", "Test"),
+            text,
             kit::size::CAPTION,
             kit::SEMIBOLD,
             theme::text_secondary(),
@@ -1119,6 +1127,7 @@ mod tests {
             market_source: "acme",
             account_model: degenview_brokers::AccountModel::Flat,
             real_money: true,
+            experimental: false,
             min_request_gap_ms: 100,
         }
     }

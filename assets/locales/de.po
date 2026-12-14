@@ -24996,3 +24996,49 @@ msgstr "US-Aktiendaten kommen von Alpaca. Ein kostenloses Konto genügt: Verbind
 #: src/ui/fundamentals/message.rs
 msgid "{provider} did not accept the saved login."
 msgstr "{provider} hat die gespeicherte Anmeldung nicht akzeptiert."
+
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to kraken.com and open the API settings of your account (Settings, then API)."
+msgstr "Melde dich auf kraken.com an und öffne die API-Einstellungen deines Kontos (Einstellungen, dann API)."
+
+#: src/ui/settings/broker_words.rs
+msgid "Create an API key. Tick Query Funds, Query open orders & trades and Query closed orders & trades: DegenView reads balances, orders and fills with them."
+msgstr "Erstelle einen API-Schlüssel. Setze die Haken bei „Query Funds“, „Query open orders & trades“ und „Query closed orders & trades“: Damit liest DegenView Guthaben, Orders und Ausführungen."
+
+#: src/ui/settings/broker_words.rs
+msgid "To place orders from DegenView also tick Create & modify orders and Cancel & close orders, and under WebSocket interface choose On. Without WebSocket interface DegenView cannot follow an order live, so it does not trade with the key."
+msgstr "Um Orders aus DegenView aufzugeben, setze auch die Haken bei „Create & modify orders“ und „Cancel & close orders“ und wähle unter „WebSocket interface“ die Option „On“. Ohne „WebSocket interface“ kann DegenView eine Order nicht live verfolgen und handelt deshalb nicht mit dem Schlüssel."
+
+#: src/ui/settings/broker_words.rs
+msgid "Do not tick Deposit funds, Withdraw funds or Earn funds, or any permission to add or change withdrawal addresses. DegenView never moves funds and does not need them."
+msgstr "Setze keine Haken bei „Deposit funds“, „Withdraw funds“ oder „Earn funds“ und bei keiner Berechtigung, Auszahlungsadressen hinzuzufügen oder zu ändern. DegenView bewegt niemals Geld und braucht sie nicht."
+
+#: src/ui/settings/broker_words.rs
+msgid "Under IP address restriction, enter this computer's public IP address. Kraken then refuses the key anywhere else. Give the key an expiry date if you can."
+msgstr "Gib unter „IP address restriction“ die öffentliche IP-Adresse dieses Computers ein. Kraken lehnt den Schlüssel dann überall sonst ab. Gib dem Schlüssel nach Möglichkeit ein Ablaufdatum."
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key and the private key (shown once) into the fields below."
+msgstr "Kopiere den API-Schlüssel und den privaten Schlüssel (wird nur einmal angezeigt) in die Felder unten."
+
+#: src/ui/settings/broker_words.rs
+msgid "Query Funds, Query open orders & trades and Query closed orders & trades let DegenView read balances, orders and fills. Create & modify orders and Cancel & close orders let it place, change and cancel spot orders, and WebSocket interface lets it follow them live. Deposit, Withdraw and Earn are never needed."
+msgstr "„Query Funds“, „Query open orders & trades“ und „Query closed orders & trades“ erlauben DegenView, Guthaben, Orders und Ausführungen zu lesen. „Create & modify orders“ und „Cancel & close orders“ erlauben, Spot-Orders aufzugeben, zu ändern und zu stornieren, und „WebSocket interface“ erlaubt, sie live zu verfolgen. „Deposit“, „Withdraw“ und „Earn“ werden nie gebraucht."
+
+#: src/ui/settings/broker_words.rs
+msgid "56 characters, ending in a letter or digit"
+msgstr "56 Zeichen, die auf einen Buchstaben oder eine Ziffer enden"
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown once, when the key is created: 88 characters ending in =="
+msgstr "Wird nur einmal angezeigt, beim Erstellen des Schlüssels: 88 Zeichen, die auf == enden"
+
+#: src/trading/broker/backend.rs
+msgid "Experimental: real orders on your {broker} account. Not yet checked with a real key."
+msgstr "Experimentell: echte Orders auf deinem {broker}-Konto. Noch nicht mit einem echten Schlüssel geprüft."
+
+#: src/ui/settings/brokers.rs
+msgctxt "badge on a broker not yet checked with a real key"
+msgid "Experimental"
+msgstr "Experimentell"

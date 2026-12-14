@@ -284,6 +284,10 @@ msgstr ""
 msgid "500 bars"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "56 characters, ending in a letter or digit"
+msgstr ""
+
 #: src/pine_studio/drawer/simulation.rs
 msgid "5th percentile"
 msgstr ""
@@ -4869,6 +4873,10 @@ msgid "Copy style"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
+msgid "Copy the API key and the private key (shown once) into the fields below."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
 msgid "Copy the API key and the secret key (shown once) into the fields below."
 msgstr ""
 
@@ -5358,6 +5366,12 @@ msgstr ""
 msgid ""
 "Create an API key and choose System generated (HMAC). Other key types are not "
 "supported."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Create an API key. Tick Query Funds, Query open orders & trades and Query "
+"closed orders & trades: DegenView reads balances, orders and fills with them."
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
@@ -6376,6 +6390,13 @@ msgstr ""
 
 #: src/ui/fundamentals/labels.rs
 msgid "Dividends per share"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Do not tick Deposit funds, Withdraw funds or Earn funds, or any permission to "
+"add or change withdrawal addresses. DegenView never moves funds and does not "
+"need them."
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -7510,6 +7531,12 @@ msgstr ""
 
 #: src/ui/watchlist/rows.rs
 msgid "Expand section"
+msgstr ""
+
+#: src/trading/broker/backend.rs
+msgid ""
+"Experimental: real orders on your {broker} account. Not yet checked with a "
+"real key."
 msgstr ""
 
 #: src/model/broker/ticket.rs
@@ -14937,6 +14964,15 @@ msgstr ""
 msgid "Query"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Query Funds, Query open orders & trades and Query closed orders & trades let "
+"DegenView read balances, orders and fills. Create & modify orders and Cancel &"
+" close orders let it place, change and cancel spot orders, and WebSocket "
+"interface lets it follow them live. Deposit, Withdraw and Earn are never "
+"needed."
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Query parameter"
 msgstr ""
@@ -17645,6 +17681,10 @@ msgstr ""
 msgid "Shown once, when the key is created"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "Shown once, when the key is created: 88 characters ending in =="
+msgstr ""
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Shown when the market has any."
 msgstr ""
@@ -17709,6 +17749,12 @@ msgstr ""
 
 #: src/ui/settings/sync.rs
 msgid "Sign in to iCloud to sync"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Sign in to kraken.com and open the API settings of your account (Settings, "
+"then API)."
 msgstr ""
 
 #: src/ui/settings/alpaca_sign_in.rs
@@ -20984,6 +21030,14 @@ msgstr ""
 msgid "To add a symbol and send it a value:"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"To place orders from DegenView also tick Create & modify orders and Cancel & "
+"close orders, and under WebSocket interface choose On. Without WebSocket "
+"interface DegenView cannot follow an order live, so it does not trade with the"
+" key."
+msgstr ""
+
 #: src/workspace/chart/snapshot/mod.rs
 msgid "To share this chart, DegenView uploads its image to {destination}."
 msgstr ""
@@ -21539,6 +21593,12 @@ msgstr ""
 msgid ""
 "Under IP access restrictions, restrict the key to this computer's public IP "
 "address. Binance then refuses the key anywhere else."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Under IP address restriction, enter this computer's public IP address. Kraken "
+"then refuses the key anywhere else. Give the key an expiry date if you can."
 msgstr ""
 
 #: src/pine_studio/menu_bar/edit.rs
@@ -26043,6 +26103,11 @@ msgstr ""
 #: src/model/labels.rs
 msgctxt "badge beside a delayed price"
 msgid "D"
+msgstr ""
+
+#: src/ui/settings/brokers.rs
+msgctxt "badge on a broker not yet checked with a real key"
+msgid "Experimental"
 msgstr ""
 
 #: src/pine_studio/debug/panel/bar_break.rs

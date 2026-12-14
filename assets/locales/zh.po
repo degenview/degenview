@@ -24716,3 +24716,49 @@ msgstr "美股数据来自 Alpaca。免费账户即可：在此连接。没有�
 #: src/ui/fundamentals/message.rs
 msgid "{provider} did not accept the saved login."
 msgstr "{provider} 未接受已保存的登录。"
+
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to kraken.com and open the API settings of your account (Settings, then API)."
+msgstr "登录 kraken.com，打开账户的 API 设置（Settings，然后 API）。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Create an API key. Tick Query Funds, Query open orders & trades and Query closed orders & trades: DegenView reads balances, orders and fills with them."
+msgstr "创建一个 API 密钥。勾选 Query Funds、Query open orders & trades 和 Query closed orders & trades：DegenView 用它们读取余额、订单和成交。"
+
+#: src/ui/settings/broker_words.rs
+msgid "To place orders from DegenView also tick Create & modify orders and Cancel & close orders, and under WebSocket interface choose On. Without WebSocket interface DegenView cannot follow an order live, so it does not trade with the key."
+msgstr "若要从 DegenView 下单，还要勾选 Create & modify orders 和 Cancel & close orders，并在 WebSocket interface 下选择 On。没有 WebSocket interface，DegenView 无法实时跟踪订单，因此不会用该密钥交易。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Do not tick Deposit funds, Withdraw funds or Earn funds, or any permission to add or change withdrawal addresses. DegenView never moves funds and does not need them."
+msgstr "不要勾选 Deposit funds、Withdraw funds 或 Earn funds，也不要勾选任何添加或更改提现地址的权限。DegenView 从不转移资金，也不需要这些权限。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Under IP address restriction, enter this computer's public IP address. Kraken then refuses the key anywhere else. Give the key an expiry date if you can."
+msgstr "在 IP address restriction 中填入这台电脑的公网 IP 地址。这样 Kraken 会拒绝其他任何地方使用该密钥。如果可以，请给密钥设置过期日期。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key and the private key (shown once) into the fields below."
+msgstr "把 API 密钥和私钥（只显示一次）复制到下面的字段中。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Query Funds, Query open orders & trades and Query closed orders & trades let DegenView read balances, orders and fills. Create & modify orders and Cancel & close orders let it place, change and cancel spot orders, and WebSocket interface lets it follow them live. Deposit, Withdraw and Earn are never needed."
+msgstr "Query Funds、Query open orders & trades 和 Query closed orders & trades 允许 DegenView 读取余额、订单和成交。Create & modify orders 和 Cancel & close orders 允许它下现货订单、改单和撤单，WebSocket interface 允许它实时跟踪订单。从不需要 Deposit、Withdraw 和 Earn。"
+
+#: src/ui/settings/broker_words.rs
+msgid "56 characters, ending in a letter or digit"
+msgstr "56 个字符，以字母或数字结尾"
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown once, when the key is created: 88 characters ending in =="
+msgstr "只显示一次，在创建密钥时：88 个字符，以 == 结尾"
+
+#: src/trading/broker/backend.rs
+msgid "Experimental: real orders on your {broker} account. Not yet checked with a real key."
+msgstr "实验性：你的 {broker} 账户上的真实订单。尚未用真实密钥验证。"
+
+#: src/ui/settings/brokers.rs
+msgctxt "badge on a broker not yet checked with a real key"
+msgid "Experimental"
+msgstr "实验性"
