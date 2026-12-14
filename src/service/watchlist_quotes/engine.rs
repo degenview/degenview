@@ -1051,8 +1051,10 @@ impl Engine {
             tick.volume_24h = poll.volume_24h;
             tick.volume_kind = poll.volume_kind;
             // A trade is no word on the extended hours: keep the poll's price for them, or the
-            // row would drop the price it was showing after hours.
-            tick.extended = poll.extended;
+            // row would drop the price it was showing after hours — but only while it still
+            // holds. The first regular trade of a new session must drop yesterday's, or the row
+            // would keep showing yesterday's close as its own after the open.
+            tick.extended = poll.extended.filter(|extended| extended.holds_at(now));
         }
         Some(tick)
     }
@@ -1414,6 +1416,8 @@ mod tests {
     use degenview_market::ports::fakes::Rig;
     use degenview_market::ports::http;
     use degenview_market::venues::Venues;
+    use degenview_market_core::calendar::parse_iso8601;
+    use degenview_market_core::market::quote::{ExtendedQuote, ExtendedSession};
     use std::sync::Arc;
 
     /// Answers from a table and records every call. What a source can do, and how many markets
@@ -2745,6 +2749,17 @@ mod tests {
 
     /// Polls `engine`'s one Bitstamp market as its ticker answers: at `at`, with no trade's time.
     fn bitstamp_poll(engine: &Mutex<Engine>, price: f64, at: i64) {
+        bitstamp_poll_holding(engine, price, at, None);
+    }
+
+    /// A round that also holds an extended-hours price beside the market's own, as a stock's poll
+    /// does outside its regular session.
+    fn bitstamp_poll_holding(
+        engine: &Mutex<Engine>,
+        price: f64,
+        at: i64,
+        extended: Option<ExtendedQuote>,
+    ) {
         let planned = lock(engine).plan(at).remove(0);
         let quote = SourceQuote {
             price,
@@ -2752,6 +2767,7 @@ mod tests {
             volume_24h: Some(7.0),
             timestamp_ms: Some(at),
             trade_time_unknown: true,
+            extended,
             ..SourceQuote::default()
         };
         let outcome = Outcome::from_quotes([("BTCUSD".to_owned(), quote)].into());
@@ -2813,6 +2829,57 @@ mod tests {
             (row.last, row.change, row.volume),
             (Some(130.0), None, None)
         );
+    }
+
+    /// The extended price beside a row belongs to the session it was quoted in: a trade of the
+    /// next session must drop it, or the row would keep showing yesterday's close as its own
+    /// after the open.
+    #[test]
+    fn a_tick_keeps_the_extended_price_only_while_it_still_holds() {
+        let (engine, book, _provider) = setup();
+        let btc = id(DataSource::Bitstamp, "BTCUSD");
+        lock(&engine).update(1, vec![btc.clone()], true, T0);
+
+        // Tuesday 14 November 2023's close in New York, the Wednesday's open, and its close.
+        let yesterday_close = parse_iso8601("2023-11-14T21:00:00Z").unwrap();
+        let open = parse_iso8601("2023-11-15T14:30:00Z").unwrap();
+        let today_close = parse_iso8601("2023-11-15T21:00:00Z").unwrap();
+        let pre = ExtendedQuote {
+            session: ExtendedSession::Pre,
+            price: 352.455,
+            timestamp_ms: open - 30 * 60_000,
+            regular_close: 354.0,
+            previous_close: Some(358.54),
+            regular_close_ms: yesterday_close,
+        };
+        let post = ExtendedQuote {
+            session: ExtendedSession::Post,
+            price: 352.9,
+            timestamp_ms: today_close + 5 * 60_000,
+            regular_close: 354.0,
+            previous_close: Some(358.54),
+            regular_close_ms: today_close,
+        };
+
+        // Before the open the pre-market price is still the session's own.
+        bitstamp_poll_holding(&engine, 354.0, open - 60_000, Some(pre));
+        bitstamp_trade(&engine, 354.5, open - 59_000, open - 58_000);
+        assert_eq!(book.get(&btc).and_then(|row| row.extended), Some(pre));
+
+        // At the open it no longer holds: the first regular trade of the day drops it, so the row
+        // shows its own price instead of yesterday's close beside a price it has moved past.
+        bitstamp_poll_holding(&engine, 354.0, open - 5_000, Some(pre));
+        bitstamp_trade(&engine, 355.0, open + 100, open + 50);
+        let row = book.get(&btc).expect("a row");
+        assert_eq!(row.last, Some(355.0));
+        assert_eq!(row.extended, None, "the session has opened");
+
+        // After the close a late regular trade keeps the post price the poll held: it still holds
+        // until the next open.
+        let poll_at = today_close + 5 * 60_000;
+        bitstamp_poll_holding(&engine, 354.0, poll_at, Some(post));
+        bitstamp_trade(&engine, 353.5, poll_at + 1_000, poll_at + 2_000);
+        assert_eq!(book.get(&btc).and_then(|row| row.extended), Some(post));
     }
 
     #[test]
