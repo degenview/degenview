@@ -16,7 +16,6 @@ use crate::ui::kit::{click, loading};
 use crate::ui::paper::chart_trading::{MarkerMenu, PaperOverlayAction};
 use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::cmc::LatestReading;
-use std::time::Duration;
 
 /// What one call to [`ChartCard::body`] draws and reports on.
 pub(super) struct BodyArgs<'a> {
@@ -29,10 +28,6 @@ pub(super) struct BodyArgs<'a> {
     pub crosshair: Option<&'a CrosshairInfo>,
     pub chart_id: u64,
 }
-
-/// How long the first candles may take before the chart says it is loading: most markets answer
-/// sooner, and a change of timeframe must not flash an indicator each time.
-const LOADING_SHOWN_AFTER: Duration = Duration::from_millis(400);
 
 /// What the live overlays collected while painting, for the card to apply once the paint is over.
 pub(super) struct OverlayResults {
@@ -104,7 +99,8 @@ impl ChartCard {
     }
 
     /// What stands in for the chart when there is nothing to plot: the error, what is being waited
-    /// for, nothing (the market has no candles), or the CMC gauge. `true` when it did, and the frame ends there.
+    /// for, nothing (the market has no candles), or the CMC gauge. `true` when it did, and the
+    /// frame ends there.
     pub(super) fn paint_placeholder(
         &self,
         ui: &egui::Ui,
@@ -144,7 +140,7 @@ impl ChartCard {
                     theme::text_secondary(),
                 );
             } else if let Some(since) = self.loading_since {
-                let wait = LOADING_SHOWN_AFTER.saturating_sub(since.elapsed());
+                let wait = loading::SHOWN_AFTER.saturating_sub(since.elapsed());
                 if wait.is_zero() {
                     loading::message(ui, self.below_header(rect), tr!("Loading market data…"));
                 } else {
