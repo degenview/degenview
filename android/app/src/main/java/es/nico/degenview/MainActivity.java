@@ -76,31 +76,6 @@ public class MainActivity extends GameActivity {
         }
     }
 
-    /// What the phone's clipboard holds as text, or `null` when it holds nothing or no text.
-    ///
-    /// A clipboard holding an image, a URI or no clip at all answers `null`: the library pastes only
-    /// text, and an empty answer leaves the field as it was.
-    public static synchronized String getClipboardText() {
-        MainActivity activity = CURRENT;
-        if (activity == null) {
-            return null;
-        }
-        try {
-            ClipboardManager manager = activity.clipboard();
-            if (manager == null || !manager.hasPrimaryClip()) {
-                return null;
-            }
-            ClipData clip = manager.getPrimaryClip();
-            if (clip == null || clip.getItemCount() == 0) {
-                return null;
-            }
-            CharSequence text = clip.getItemAt(0).coerceToText(activity);
-            return text == null ? null : text.toString();
-        } catch (RuntimeException refused) {
-            return null;
-        }
-    }
-
     /// The insets last measured, in physical pixels.
     private static int insetLeft = 0;
     private static int insetTop = 0;
