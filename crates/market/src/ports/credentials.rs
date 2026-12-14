@@ -67,6 +67,13 @@ pub trait Credentials: Send + Sync {
         self.alpaca().is_some()
     }
 
+    /// A number that changes when the saved Alpaca login is saved, replaced or removed (see
+    /// `QuoteStream::login_stamp`). Atomics only. A credential store that never changes under the
+    /// app keeps the default.
+    fn alpaca_login_stamp(&self) -> u64 {
+        0
+    }
+
     /// Oanda's account, access token and the environment they belong to.
     fn oanda(&self) -> Option<OandaCredentials>;
 

@@ -65,6 +65,19 @@ impl Credentials for KeychainCredentials<'_> {
         saved || (env(api_keys::ALPACA_KEY_ID_ENV) && env(api_keys::ALPACA_SECRET_KEY_ENV))
     }
 
+    fn alpaca_login_stamp(&self) -> u64 {
+        // Atomics only. `revision` counts saves and removals; `configured` is what the first look
+        // at the Keychain found (it is unknown until something has looked).
+        api_keys::key_stamp(degenview_market_core::DataSource::Alpaca).map_or(0, |stamp| {
+            let looked = match stamp.configured {
+                None => 0,
+                Some(false) => 1,
+                Some(true) => 2,
+            };
+            stamp.revision.wrapping_mul(3).wrapping_add(looked)
+        })
+    }
+
     fn oanda(&self) -> Option<OandaCredentials> {
         api_keys::oanda_credentials_with(self.oanda, &self.env)
     }

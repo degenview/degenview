@@ -129,6 +129,14 @@ pub trait QuoteStream: Send + Sync {
         true
     }
 
+    /// A number that changes whenever what the socket signs in with does (a key saved, replaced or
+    /// removed), and is the same otherwise: the app opens the socket again, and asks `available`
+    /// again, when it changes. Read every tick of the quote loop, so it must be an atomic read,
+    /// never a Keychain lookup. A socket that needs no login keeps the default.
+    fn login_stamp(&self) -> u64 {
+        0
+    }
+
     /// Whether the socket follows only the focused row, not every visible market of the source.
     /// Alpaca's free plan allows one connection and a small symbol allowance, so it streams the
     /// stock each sidebar has selected alone; the others are polled.

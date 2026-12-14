@@ -134,11 +134,9 @@ pub(super) struct Chart {
     /// The live klines of the bucket forming, when the timeframe is folded from finer ones.
     pub(super) live_fold: LiveFold,
     /// The time of the newest watchlist trade drawn into the candles (`apply_quote_ticks`): a
-    /// trade already drawn is not drawn again, and one older than the fetch now out is left to
-    /// its answer.
+    /// trade already drawn is not drawn again, and one older than the fetch now out
+    /// (`fetch_began_ms`) is left to its answer.
     pub(super) last_quote_tick_ms: Option<i64>,
-    /// When the fetch now out was begun, as epoch ms: a REST answer holds every trade before it.
-    pub(super) last_fetch_ms: i64,
     /// Prediction markets: the choices charted together as lines, when there are several.
     pub(super) pm_series: Vec<PmSeries>,
     /// Markets compared on this chart, in visual order. Configuration only: their candles live in
@@ -248,7 +246,6 @@ impl Chart {
             live: None,
             live_fold: LiveFold::default(),
             last_quote_tick_ms: None,
-            last_fetch_ms: 0,
             pm_series: Vec::new(),
             overlays: OverlayList::new(),
             image_url: None,
@@ -535,7 +532,53 @@ impl Chart {
         self.inbox = Some(receiver);
         self.loading = true;
         self.last_fetch = Instant::now();
-        self.last_fetch_ms = crate::clock::now_ms();
+        self.fetch_began_ms = crate::clock::now_ms();
+    }
+
+    /// Makes the chart's unconstructed bars available to alerts of the same live dataset.
+    pub(super) fn publish_series(&mut self, timeframe: Timeframe, now: Instant) {
+        // A multi-choice chart can substitute another outcome's bars for its base symbol.
+        if !self.is_market() || !self.pm_series.is_empty() {
+            self.series_publisher = None;
+            return;
+        }
+        let market = self.venue_symbol();
+        if self
+            .series_publisher
+            .as_ref()
+            .is_none_or(|publisher| !publisher.matches(&market, timeframe))
+        {
+            self.series_publisher = Some(service::chart_series::ChartPublisher::new(
+                market, timeframe, now,
+            ));
+        }
+        let bars = if self.data_timeframe == Some(timeframe) {
+            self.candles.as_slice()
+        } else {
+            &[]
+        };
+        if let Some(publisher) = &self.series_publisher {
+            let warmed = bars.len() >= market::history::SCRIPT_DEPTH
+                || self.older.is_exhausted()
+                || !service::pages_back(self.source, timeframe);
+            let start = bars
+                .len()
+                .saturating_sub(market::history::SCRIPT_DEPTH + market::history::PAGE);
+            let stream_gap = self
+                .series_gap_since_ms
+                .map(|_| ProviderError::interrupted(self.source));
+            publisher.publish(
+                now,
+                &bars[start..],
+                self.candles_restated,
+                self.error.as_ref().or(stream_gap.as_ref()),
+                service::chart_series::Freshness {
+                    as_of_ms: self.data_as_of_ms,
+                    gap: self.series_gap_since_ms.is_some(),
+                },
+                warmed,
+            );
+        }
     }
 
     /// How long after a fetch began the next one is due at `now_ms`.

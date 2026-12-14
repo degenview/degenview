@@ -33,6 +33,11 @@ impl ChartWorkspace {
         self.tick_overlays(ctx);
         self.update_live_feeds(ctx);
         self.apply_quote_ticks();
+        let now = Instant::now();
+        for chart in &mut self.charts {
+            let timeframe = chart.timeframe_in(shared);
+            chart.publish_series(timeframe, now);
+        }
     }
 
     fn update_live_feeds(&mut self, ctx: &egui::Context) {
@@ -247,7 +252,7 @@ impl ChartWorkspace {
             // A trade already drawn, or one the fetch now out was begun after: its answer holds
             // the trade, and a figure from before it would roll the candle back.
             if chart.last_quote_tick_ms.is_some_and(|seen| at_ms <= seen)
-                || at_ms <= chart.last_fetch_ms
+                || at_ms <= chart.fetch_began_ms
             {
                 continue;
             }
@@ -789,10 +794,17 @@ mod tests {
         )
     }
 
+    /// A moment inside a regular session (Monday 14 December 2026, 11:00:30 in New York), so what
+    /// a test of a stock chart finds does not depend on the hour it runs at: a trade outside the
+    /// session is never drawn.
+    fn session_now() -> i64 {
+        degenview_market_core::calendar::parse_iso8601("2026-12-14T16:00:30Z").unwrap()
+    }
+
     /// A stock chart holding one candle of the bar the clock is in.
     fn stock_chart(workspace: &mut ChartWorkspace, symbol: &str, timeframe: Timeframe) -> i64 {
         workspace.shared_timeframe = timeframe;
-        let now = crate::clock::now_ms();
+        let now = session_now();
         let open = degenview_market_core::market::bucket::bucket_start_ms(timeframe, now);
         let mut held = candle(open, 100.0);
         held.open = 99.0;
@@ -850,7 +862,7 @@ mod tests {
         let mut workspace = empty_workspace(1);
         let now = stock_chart(&mut workspace, "AAPL", Timeframe::MINUTE_1);
         let held = workspace.charts[0].candles.clone();
-        workspace.charts[0].last_fetch_ms = now;
+        workspace.charts[0].fetch_began_ms = now;
         let aapl = InstrumentId::new(DataSource::Alpaca, "AAPL");
         workspace
             .quote_book
@@ -884,7 +896,7 @@ mod tests {
     fn a_chart_of_a_source_with_no_stock_socket_is_untouched() {
         let mut workspace = empty_workspace(1);
         workspace.shared_timeframe = Timeframe::MINUTE_1;
-        let now = crate::clock::now_ms();
+        let now = session_now();
         let open = degenview_market_core::market::bucket::bucket_start_ms(Timeframe::MINUTE_1, now);
         let mut chart = Chart::blank(1, "AAPL", DataSource::Yahoo);
         chart.candles = vec![candle(open, 100.0)];
@@ -924,10 +936,35 @@ mod tests {
     }
 
     #[test]
+    fn a_trade_after_the_close_does_not_move_the_last_candle_of_an_hour_chart() {
+        use degenview_market_core::calendar::parse_iso8601;
+        let mut workspace = empty_workspace(1);
+        workspace.shared_timeframe = Timeframe::HOUR_1;
+        // The 15:30 to 16:00 candle of Monday 14 December 2026; the trade is 16:20 in New York.
+        let open = parse_iso8601("2026-12-14T20:30:00Z").unwrap();
+        let after_close = parse_iso8601("2026-12-14T21:20:00Z").unwrap();
+        let mut chart = Chart::blank(1, "AAPL", DataSource::Alpaca);
+        chart.candles = vec![candle(open, 100.0)];
+        workspace.charts.push(chart);
+        let held = workspace.charts[0].candles.clone();
+        let aapl = InstrumentId::new(DataSource::Alpaca, "AAPL");
+        workspace
+            .quote_book
+            .apply(HashMap::from([live_tick(aapl, 120.0, after_close)]));
+
+        workspace.apply_quote_ticks();
+
+        assert_eq!(
+            workspace.charts[0].candles, held,
+            "the session grid counts the hour after the close into the last bucket"
+        );
+    }
+
+    #[test]
     fn a_crypto_chart_is_left_to_its_poll() {
         let mut workspace = empty_workspace(1);
         workspace.shared_timeframe = Timeframe::MINUTE_1;
-        let now = crate::clock::now_ms();
+        let now = session_now();
         let open = degenview_market_core::market::bucket::bucket_start_ms(Timeframe::MINUTE_1, now);
         let mut chart = Chart::blank(1, "BTC-USD", DataSource::Coinbase);
         chart.candles = vec![candle(open, 100.0)];

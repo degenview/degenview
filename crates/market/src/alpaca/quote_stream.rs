@@ -22,9 +22,12 @@ use std::time::Duration;
 const STREAM_URL: &str = "wss://stream.data.alpaca.markets/v2/iex";
 const STREAM_HOST: &str = "stream.data.alpaca.markets";
 
-/// How long a quiet socket is believed before it is reopened. A thin stock may not trade for
-/// minutes; the poll beside the stream keeps its row priced in the meantime.
-const MAX_SILENCE: Duration = Duration::from_secs(600);
+/// How long a socket that sends no data is believed before it is reopened. Silence is not a dead
+/// connection here: a thin stock goes minutes without a trade and a shut market sends nothing for
+/// hours, and a reopened socket authenticates and subscribes again for nothing. A connection that
+/// has really gone is the ping's to find (`Keepalive::Frame`); the poll beside the stream keeps
+/// the row priced meanwhile.
+const MAX_SILENCE: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// The symbols its trades are followed for: option contracts are another stream, and none of
 /// this app's stock feed carries them.
@@ -83,8 +86,33 @@ fn parse_ticks(text: &str) -> Vec<StreamTick> {
         .collect()
 }
 
+/// Whether a trade with these conditions on this tape can be the last price. Alpaca's own bars
+/// leave out every trade with one of these conditions (the market data FAQ, "How are bars
+/// aggregated?": the minute bar's open, high, low and close), and the strictest condition of a
+/// trade decides. B, G and W count only on the tapes the table names; a trade with one of them
+/// and no tape cannot be told, and is left out.
+fn sets_the_price(conditions: &[&str], tape: Option<&str>) -> bool {
+    conditions.iter().all(|condition| match *condition {
+        "C" | "H" | "I" | "M" | "N" | "P" | "Q" | "R" | "U" | "V" | "Z" | "4" | "7" | "9" => false,
+        "B" => !matches!(tape, Some("A" | "B") | None),
+        "G" => !matches!(tape, Some("C") | None),
+        "W" => !matches!(tape, Some("C" | "O") | None),
+        _ => true,
+    })
+}
+
 fn tick(message: &Value) -> Option<StreamTick> {
     if message.get("T")?.as_str()? != "t" {
+        return None;
+    }
+    let conditions: Vec<&str> = message
+        .get("c")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    if !sets_the_price(&conditions, message.get("z").and_then(Value::as_str)) {
         return None;
     }
     let symbol = message.get("S")?.as_str()?;
@@ -111,6 +139,10 @@ impl QuoteStream for Alpaca {
 
     fn available(&self) -> bool {
         self.credentials.alpaca_configured()
+    }
+
+    fn login_stamp(&self) -> u64 {
+        self.credentials.alpaca_login_stamp()
     }
 
     fn focused_only(&self) -> bool {
@@ -162,7 +194,7 @@ mod tests {
         assert_eq!(session.url, "wss://stream.data.alpaca.markets/v2/iex");
         assert_eq!(session.host, "stream.data.alpaca.markets");
         assert_eq!(session.port, 443);
-        assert_eq!(session.max_data_silence, Duration::from_secs(600));
+        assert_eq!(session.max_data_silence, MAX_SILENCE);
 
         let auth: Value = serde_json::from_str(&session.subscribe[0]).unwrap();
         assert_eq!(
@@ -197,6 +229,41 @@ mod tests {
             parse_iso8601("2024-01-16T15:00:00.123456789Z")
         );
         assert_eq!(tick.quote.previous_day_price, None);
+    }
+
+    #[test]
+    fn a_trade_that_sets_no_price_in_alpacas_bars_is_no_last_price() {
+        let trade = |conditions: &str, tape: &str| {
+            parse_ticks(&format!(
+                r#"[{{"T":"t","S":"AAPL","p":190.5,"t":"2024-01-16T15:00:00Z","c":{conditions},"z":"{tape}"}}]"#
+            ))
+            .len()
+        };
+        assert_eq!(trade(r#"["@"]"#, "C"), 1, "a regular trade");
+        assert_eq!(
+            trade(r#"["@","T"]"#, "C"),
+            1,
+            "extended hours still set the price"
+        );
+        assert_eq!(trade("[]", "C"), 1, "no condition");
+        for excluded in ["I", "Z", "4", "7", "9", "V", "H"] {
+            assert_eq!(
+                trade(&format!(r#"["@","{excluded}"]"#), "C"),
+                0,
+                "{excluded}"
+            );
+        }
+        // Three of them depend on the tape.
+        assert_eq!(trade(r#"["B"]"#, "A"), 0);
+        assert_eq!(trade(r#"["B"]"#, "C"), 1);
+        assert_eq!(trade(r#"["G"]"#, "C"), 0);
+        assert_eq!(trade(r#"["G"]"#, "A"), 1);
+        assert_eq!(trade(r#"["W"]"#, "C"), 0);
+        assert_eq!(trade(r#"["W"]"#, "B"), 1);
+        // Without a tape those cannot be told.
+        let bare =
+            parse_ticks(r#"[{"T":"t","S":"AAPL","p":190.5,"t":"2024-01-16T15:00:00Z","c":["B"]}]"#);
+        assert!(bare.is_empty());
     }
 
     #[test]
