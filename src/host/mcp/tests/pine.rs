@@ -642,7 +642,10 @@ fn the_alert_list_carries_the_newest_fifty_trigger_events_and_no_message() {
             .expect("record")
             .expect("recorded");
     }
-    let mut result = pine_alerts(&[alert.clone()], &PineSubscriptionHost::load(&store));
+    let mut result = pine_alerts(
+        std::slice::from_ref(&alert),
+        &PineSubscriptionHost::load(&store),
+    );
     attach_recent_events(&mut result, &store);
     assert!(result.event_history_available);
     assert_eq!(result.recent_events.len(), 50);
