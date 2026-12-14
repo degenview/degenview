@@ -12,7 +12,7 @@
 use std::sync::Arc;
 
 use crate::i18n::{tr, tr_n};
-use crate::pine::compiler::normalize_line_endings;
+use crate::pine::compiler::normalize_source;
 use crate::pine::profile::{Completeness, Interruption, LineStats, ProfileReport, RegionKind};
 
 /// A line shows a mark only when it took at least this share of the script's time. Below it the
@@ -165,7 +165,7 @@ impl ProfileMarks {
                 }
             })
             .collect();
-        let text = normalize_line_endings(source);
+        let text = normalize_source(source);
         let rows = report
             .hottest_lines(10)
             .into_iter()

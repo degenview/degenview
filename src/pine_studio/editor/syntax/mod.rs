@@ -58,11 +58,14 @@ pub fn utf16_to_char_index(source: &str, utf16: usize) -> usize {
 
 /// [`utf16_to_char_index`] for an offset into the text as the compiler reads it. The compiler
 /// folds each CRLF into one line feed first, so its offsets are one short for every CRLF before
-/// them; the text in the editor keeps both characters.
+/// them, and it drops a leading byte order mark; the text in the editor keeps all of these.
 pub fn compiled_utf16_to_char_index(source: &str, utf16: usize) -> usize {
     let mut units = 0;
     let mut chars = source.chars().enumerate().peekable();
     while let Some((index, character)) = chars.next() {
+        if index == 0 && character == '\u{feff}' {
+            continue;
+        }
         if units >= utf16 {
             return index;
         }
