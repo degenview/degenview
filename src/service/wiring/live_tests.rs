@@ -1288,6 +1288,136 @@ fn live_hyperliquid_serves_perpetuals_spot_pairs_search_and_prices() {
     }
 }
 
+/// The shared sockets on the real venue: a market Hyperliquid does not list closes the socket it
+/// is on; once nobody wants it the hub rebuilds the set and the others' candles flow again, and
+/// adding a market to a running feed does not interrupt the candles it already had.
+#[test]
+#[ignore = "needs the network"]
+fn live_hyperliquid_hub_drops_an_unlisted_market_and_rebuilds_without_a_gap() {
+    use crate::service::live::LiveFeed;
+    use crate::service::notify::Notify;
+    use degenview_market::venue::Venue;
+    use degenview_market_core::Listing;
+    use degenview_market_core::exchange::Market;
+    use std::time::{Duration, Instant};
+
+    let stream = venues()
+        .hyperliquid
+        .candle_stream()
+        .expect("a candle stream");
+    let listing = Listing::new(DataSource::Hyperliquid, Market::Perpetual);
+    let names = |names: &[&str]| -> Vec<VenueSymbol> {
+        names
+            .iter()
+            .map(|name| symbol(DataSource::Hyperliquid, name))
+            .collect()
+    };
+    let hears = |feed: &LiveFeed, market: &str, within: u64| {
+        let deadline = Instant::now() + Duration::from_secs(within);
+        while Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(250));
+            if feed.inbox.drain().iter().any(|(name, _)| name == market) {
+                return true;
+            }
+        }
+        false
+    };
+    let connect = |markets: &[&str]| {
+        LiveFeed::connect(
+            stream,
+            listing,
+            names(markets),
+            Timeframe::MINUTE_1,
+            Notify::new(|| {}),
+        )
+        .expect("a feed")
+    };
+
+    let btc = connect(&["BTC"]);
+    assert!(hears(&btc, "BTC", 60), "BTC streams alone");
+    // Another reader adds a market: the set is rebuilt for both, BTC's candles keep coming and
+    // no gap is reported.
+    let eth = connect(&["ETH"]);
+    assert!(hears(&eth, "ETH", 60), "ETH streams on the rebuilt set");
+    assert!(
+        hears(&btc, "BTC", 60),
+        "BTC kept streaming across the rebuild"
+    );
+    assert!(btc.take_gaps().is_empty(), "a rebuild is no gap");
+    // A market Hyperliquid does not list closes the socket: nobody hears anything while it is
+    // asked for, and BTC is back once it is not.
+    let bogus = connect(&["NOTAMARKET"]);
+    btc.inbox.drain();
+    std::thread::sleep(Duration::from_secs(8));
+    let during = btc
+        .inbox
+        .drain()
+        .iter()
+        .filter(|(name, _)| name == "BTC")
+        .count();
+    println!("BTC candles while the unlisted market was asked for: {during}");
+    drop(bogus);
+    btc.inbox.drain();
+    assert!(
+        hears(&btc, "BTC", 90),
+        "BTC streams again once the unlisted market is dropped"
+    );
+    assert!(hears(&eth, "ETH", 60));
+}
+
+/// A connection that breaks is a gap for its markets, and the feed hears candles again once it
+/// reconnects. Run with a proxy that cuts its tunnels now and then listening on 127.0.0.1:18089
+/// (a CONNECT proxy that closes every tunnel each 20 s); the test points the app's proxy at it.
+#[test]
+#[ignore = "needs the network and a proxy that cuts connections"]
+fn live_binance_hub_reports_a_gap_when_the_connection_is_cut_and_recovers() {
+    use crate::service::live::LiveFeed;
+    use crate::service::notify::Notify;
+    use degenview_market::venue::Venue;
+    use degenview_market_core::Listing;
+    use std::time::{Duration, Instant};
+
+    use crate::service::net::proxy::{ProxyConfig, ProxyMode};
+
+    crate::service::net::apply_proxy_for_test(
+        ProxyConfig {
+            mode: ProxyMode::Manual,
+            host: "127.0.0.1".to_owned(),
+            port: Some(18089),
+            ..ProxyConfig::default()
+        },
+        None,
+    );
+    let stream = venues().binance.candle_stream().expect("a candle stream");
+    let listing = Listing::spot(DataSource::Binance);
+    let markets = ["BTCUSDT", "ETHUSDT"].map(|name| symbol(DataSource::Binance, name));
+    let feed = LiveFeed::connect(
+        stream,
+        listing,
+        markets.to_vec(),
+        Timeframe::MINUTE_1,
+        Notify::new(|| {}),
+    )
+    .expect("a feed");
+    let (mut gaps, mut heard_after_gap) = (0, 0);
+    let end = Instant::now() + Duration::from_secs(75);
+    while Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(250));
+        let broken = feed.take_gaps();
+        if !broken.is_empty() {
+            gaps += 1;
+            println!("gap for {broken:?}");
+            assert!(broken.contains("btcusdt") && broken.contains("ethusdt"));
+        }
+        if !feed.inbox.drain().is_empty() && gaps > 0 {
+            heard_after_gap += 1;
+        }
+    }
+    println!("{gaps} gaps, {heard_after_gap} reads after the first");
+    assert!(gaps >= 2, "the proxy cut the tunnel three times: {gaps}");
+    assert!(heard_after_gap > 20, "candles flow after reconnects");
+}
+
 /// Both markets' candle sockets take their subscriptions, and the forming candle arrives.
 #[test]
 #[ignore = "needs the network"]
