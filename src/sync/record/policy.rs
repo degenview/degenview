@@ -266,22 +266,32 @@ pub fn setting_is_portable(key: &str) -> bool {
     matches!(setting_policy(key), SettingPolicy::Portable(_))
 }
 
+/// The settings shared by iCloud Sync and portable backups. Each new key needs its
+/// typed, privacy-reviewed projection in the backup preferences.
+pub const PORTABLE_SETTINGS: &[&str] = &[
+    "appTheme",
+    "drawing.defaults",
+    "drawing.prefs",
+    "drawing.favorites",
+    "snapshot.prefs",
+    "editor.prefs",
+    "indicatorPicker.favorites",
+    "timeframePicker.pinned",
+    "timeframePicker.favorites",
+    "timeframePicker.hidden",
+    "chart.defaultTemplate",
+    "watchlist.flags",
+    "watchlist.symbolDisplay",
+];
+
 /// Classifies a `setting` key. Unknown keys are local.
 pub fn setting_policy(key: &str) -> SettingPolicy {
-    match key {
-        "appTheme"
-        | "drawing.defaults"
-        | "drawing.prefs"
-        | "drawing.favorites"
-        | "snapshot.prefs"
-        | "editor.prefs"
-        | "indicatorPicker.favorites"
-        | "timeframePicker.pinned"
-        | "timeframePicker.favorites"
-        | "timeframePicker.hidden"
-        | "chart.defaultTemplate" => SettingPolicy::Portable(Merge::LastWriterWins),
-        "watchlist.flags" | "watchlist.symbolDisplay" => SettingPolicy::Portable(Merge::ThreeWay),
-        _ => SettingPolicy::Local,
+    if matches!(key, "watchlist.flags" | "watchlist.symbolDisplay") {
+        SettingPolicy::Portable(Merge::ThreeWay)
+    } else if PORTABLE_SETTINGS.contains(&key) {
+        SettingPolicy::Portable(Merge::LastWriterWins)
+    } else {
+        SettingPolicy::Local
     }
 }
 

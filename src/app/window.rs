@@ -64,6 +64,7 @@ pub(super) fn set_window_title(ctx: &egui::Context, title: String) {
 /// What every window callback needs; cloned into each deferred viewport.
 #[derive(Clone)]
 pub(super) struct WindowEnv {
+    pub(super) backup_frozen: Arc<std::sync::atomic::AtomicBool>,
     pub(super) tabs: SharedTabs,
     pub(super) portfolio_host: Arc<Mutex<PortfolioHost>>,
     pub(super) card_env: PortfolioCardEnv,
@@ -92,6 +93,10 @@ fn show_window(
     window_id: WindowId,
     chart_info: Option<crate::pine_studio::ChartInfo>,
 ) {
+    if env.backup_frozen.load(std::sync::atomic::Ordering::Acquire) {
+        crate::ui::settings::backup::paused(ui);
+        return;
+    }
     let ctx = ui.ctx().clone();
     crate::graphics::observe_frame(&ctx);
     if ui.input(|input| input.viewport().close_requested()) {
@@ -370,6 +375,7 @@ impl DegenViewApp {
                 instances: target.instances,
             });
         let env = WindowEnv {
+            backup_frozen: self.backup.freeze_flag(),
             tabs: self.tabs.shared().clone(),
             portfolio_host: Arc::clone(&self.portfolio),
             card_env: self.card_env.clone(),
@@ -442,6 +448,8 @@ impl DegenViewApp {
             return;
         }
         let host = Arc::clone(&self.settings_host);
+        let backup_view = self.backup.view.clone();
+        let backup_frozen = self.backup.freeze_flag();
         let mcp_host = Arc::clone(self.mcp.host());
         let alert_host = Arc::clone(self.alerts.host());
         let pine_host = Arc::clone(&self.pine_host);
@@ -459,6 +467,10 @@ impl DegenViewApp {
                 .with_min_inner_size(window::MIN_SIZE),
         );
         ctx.show_viewport_deferred(settings_viewport_id(), builder, move |ui, _class| {
+            if backup_frozen.load(std::sync::atomic::Ordering::Acquire) {
+                crate::ui::settings::backup::paused(ui);
+                return;
+            }
             if ui.input(|input| input.viewport().close_requested()) {
                 if let Ok(mut host) = host.lock() {
                     host.set_open(false);
@@ -549,6 +561,11 @@ impl DegenViewApp {
                 }
                 for action in actions {
                     match action {
+                        SettingsHostAction::OpenBackup => {
+                            lock(&backup_view).open = true;
+                            ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
+                            raise_viewport(ui.ctx(), super::backup::viewport());
+                        }
                         SettingsHostAction::Mcp(action) => {
                             if let Ok(mut mcp) = mcp_host.lock() {
                                 mcp.queue(action);

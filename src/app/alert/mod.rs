@@ -208,6 +208,7 @@ impl DegenViewApp {
         window::sync_viewport(
             ctx,
             AlertsWindowEnv {
+                backup_frozen: self.backup.freeze_flag(),
                 window: alerts.window.clone(),
                 alert_host: Arc::clone(&alerts.host),
                 registration: alerts.registration.clone(),

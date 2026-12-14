@@ -380,6 +380,12 @@ msgid ""
 "of the chart's last 20 bars."
 msgstr ""
 
+#: src/ui/settings/backup/mod.rs
+msgid ""
+"A card for all portfolios depends on a different set of active portfolios on "
+"this computer."
+msgstr ""
+
 #: src/ui/tradingview/words.rs
 msgid "A chart type DegenView doesn’t draw: your usual one is used"
 msgstr ""
@@ -569,6 +575,12 @@ msgstr ""
 msgid "A percentage alert needs a price above zero."
 msgstr ""
 
+#: src/ui/settings/backup/mod.rs
+msgid ""
+"A portfolio card depends on portfolio {id}, which does not match this "
+"computer’s ledger."
+msgstr ""
+
 #: src/ui/portfolio/sheets.rs
 msgid "A portfolio with this name already exists."
 msgstr ""
@@ -599,6 +611,12 @@ msgstr ""
 
 #: src/model/portfolio/csv.rs
 msgid "A row is too long or has too many columns. Is a quote left open?"
+msgstr ""
+
+#: src/ui/settings/backup/mod.rs
+msgid ""
+"A script name, file or backup destination is unsafe or conflicts with an "
+"existing file."
 msgstr ""
 
 #: src/ui/drawing/properties/fib_pages.rs
@@ -1850,6 +1868,10 @@ msgstr ""
 
 #: src/model/pine/bundled/mod.rs
 msgid "Another market or your own series, below the chart with its own scale."
+msgstr ""
+
+#: src/host/tradingview/apply.rs
+msgid "Another operation is using this profile. Try again shortly."
 msgstr ""
 
 #: src/ui/portfolio/sheets.rs
@@ -3161,6 +3183,7 @@ msgstr ""
 #: src/ui/replay/bar.rs
 #: src/ui/replay/date_sheet.rs
 #: src/ui/settings/alpaca_sign_in.rs
+#: src/ui/settings/backup/mod.rs
 #: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/settings/mcp/mod.rs
@@ -3573,6 +3596,10 @@ msgstr ""
 msgid "Chart basic styles"
 msgstr ""
 
+#: src/ui/settings/backup/mod.rs
+msgid "Chart drawings"
+msgstr ""
+
 #: src/ui/chart/symbol_picker/predictions/rows.rs
 msgid "Chart every choice together"
 msgstr ""
@@ -3600,6 +3627,10 @@ msgstr ""
 
 #: src/model/chart/context/mod.rs
 msgid "Chart template"
+msgstr ""
+
+#: src/ui/settings/backup/mod.rs
+msgid "Chart templates"
 msgstr ""
 
 #: src/ui/settings/appearance.rs
@@ -3773,6 +3804,10 @@ msgstr ""
 msgid "Choose a CoinMarketCap transactions export"
 msgstr ""
 
+#: src/host/backup.rs
+msgid "Choose a backup"
+msgstr ""
+
 #: src/workspace/trade/broker.rs
 msgid "Choose a broker in the trading panel first."
 msgstr ""
@@ -3819,6 +3854,12 @@ msgstr ""
 
 #: src/host/portfolio/import_flow.rs
 msgid "Choose a transactions CSV to import"
+msgstr ""
+
+#: src/ui/settings/backup/mod.rs
+msgid ""
+"Choose a unique passphrase with at least 16 characters. The passphrase cannot "
+"be recovered. Script source and drafts may contain private information."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -3894,6 +3935,10 @@ msgstr ""
 
 #: src/ui/webhook/picker.rs
 msgid "Choose where to post."
+msgstr ""
+
+#: src/ui/settings/backup/mod.rs
+msgid "Choose where to save…"
 msgstr ""
 
 #: src/ui/trade/connect_list.rs
@@ -4292,6 +4337,10 @@ msgstr ""
 
 #: src/ui/watchlist/rows.rs
 msgid "Collapse section"
+msgstr ""
+
+#: src/ui/settings/backup/mod.rs
+msgid "Collection"
 msgstr ""
 
 #: src/ui/drawing/properties/style.rs
@@ -5386,6 +5435,10 @@ msgstr ""
 msgid "Created {created} · never used"
 msgstr ""
 
+#: src/ui/settings/backup/mod.rs
+msgid "Created {date} with DegenView {version}"
+msgstr ""
+
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Created {time}"
 msgstr ""
@@ -5418,6 +5471,13 @@ msgstr ""
 
 #: src/ui/settings/api_keys.rs
 msgid "Credentials saved"
+msgstr ""
+
+#: src/ui/settings/backup/mod.rs
+msgid ""
+"Credentials, broker connections, webhook endpoints, permissions, proxy "
+"settings, iCloud Sync state, portfolios, paper accounts, orders, alerts, "
+"window positions and caches stay on this computer."
 msgstr ""
 
 #: src/model/cursor/mod.rs
@@ -5583,6 +5643,10 @@ msgstr ""
 #: src/ui/settings/network/dns.rs
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Custom"
+msgstr ""
+
+#: src/ui/settings/backup/mod.rs
+msgid "Custom data sources and their observations stay on this computer."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -5831,10 +5895,31 @@ msgid ""
 "own."
 msgstr ""
 
+#: src/service/system/file_dialog.rs
+msgid "DegenView backup"
+msgstr ""
+
 #: src/ui/settings/storage.rs
 msgid ""
 "DegenView could not find a folder to cache in, so nothing is saved between "
 "launches."
+msgstr ""
+
+#: src/ui/settings/backup/mod.rs
+msgid ""
+"DegenView could not get exclusive access to this profile. Close other "
+"instances or retry after the background alert service finishes its current "
+"check."
+msgstr ""
+
+#: src/ui/settings/backup/mod.rs
+msgid "DegenView could not get the randomness needed to encrypt the backup."
+msgstr ""
+
+#: src/ui/settings/backup/mod.rs
+msgid ""
+"DegenView could not read or write the backup or profile. Check the file, "
+"permissions and available space."
 msgstr ""
 
 #: src/ui/settings/alpaca_sign_in.rs
@@ -5869,6 +5954,12 @@ msgstr ""
 msgid "DegenView mark"
 msgstr ""
 
+#: src/ui/settings/backup/mod.rs
+msgid ""
+"DegenView must recover this profile before opening it again. The recovery "
+"files are in {path}."
+msgstr ""
+
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "DegenView never sees your Alpaca password."
 msgstr ""
@@ -5891,6 +5982,12 @@ msgstr ""
 
 #: src/ui/settings/window.rs
 msgid "DegenView will close and reopen."
+msgstr ""
+
+#: src/ui/settings/backup/mod.rs
+msgid ""
+"DegenView will save an encrypted copy of the current settings before replacing"
+" them. Restore that file with the same passphrase to undo this change."
 msgstr ""
 
 #: src/ui/settings/about.rs
@@ -6600,6 +6697,10 @@ msgstr ""
 msgid "Drawing properties"
 msgstr ""
 
+#: src/ui/settings/backup/mod.rs
+msgid "Drawing templates"
+msgstr ""
+
 #: src/ui/snapshot_studio/window/preview.rs
 msgid "Drawing the image…"
 msgstr ""
@@ -6986,6 +7087,10 @@ msgstr ""
 msgid "Editor Theme"
 msgstr ""
 
+#: src/ui/settings/backup/mod.rs
+msgid "Editor themes"
+msgstr ""
+
 #: src/ui/alert/center.rs
 #: src/ui/settings/data_sources/mod.rs
 #: src/ui/settings/mcp/security.rs
@@ -7082,6 +7187,10 @@ msgstr ""
 #: src/ui/settings/data_sources/mod.rs
 #: src/ui/webhook/editor.rs
 msgid "Enabled"
+msgstr ""
+
+#: src/ui/settings/backup/mod.rs
+msgid "Encrypted backup saved."
 msgstr ""
 
 #: src/ui/drawing/properties/coordinates.rs
@@ -7581,6 +7690,14 @@ msgstr ""
 
 #: src/ui/portfolio/tab/mod.rs
 msgid "Export Transactions…"
+msgstr ""
+
+#: src/ui/settings/backup/mod.rs
+msgid "Export backup…"
+msgstr ""
+
+#: src/ui/settings/window.rs
+msgid "Export or restore an encrypted copy of your settings and workspace."
 msgstr ""
 
 #: src/ui/settings/data_sources/mod.rs
@@ -9272,6 +9389,7 @@ msgstr ""
 msgid "Image unavailable (waiting to sync)"
 msgstr ""
 
+#: src/ui/settings/backup/mod.rs
 #: src/ui/settings/snapshots.rs
 msgid "Images"
 msgstr ""
@@ -9438,6 +9556,10 @@ msgstr ""
 
 #: src/ui/portfolio/statistics/win_rate.rs
 msgid "In profit"
+msgstr ""
+
+#: src/ui/settings/backup/mod.rs
+msgid "In the backup"
 msgstr ""
 
 #: src/ui/chart/settings/compare.rs
@@ -13142,6 +13264,11 @@ msgstr ""
 msgid "On this chart"
 msgstr ""
 
+#: src/ui/settings/backup/mod.rs
+#: src/ui/settings/backup/tests.rs
+msgid "On this device"
+msgstr ""
+
 #: src/model/pine/bundled/mod.rs
 msgid "On-Balance Volume: a running total of signed volume."
 msgstr ""
@@ -13389,6 +13516,10 @@ msgstr ""
 msgid "Open and close ticks"
 msgstr ""
 
+#: src/ui/settings/window.rs
+msgid "Open backup tools…"
+msgstr ""
+
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Open in Focused Chart"
 msgstr ""
@@ -13417,6 +13548,10 @@ msgstr ""
 #: src/trading/broker/backend.rs
 #: src/ui/trade/order_sheet/open_orders.rs
 msgid "Open orders"
+msgstr ""
+
+#: src/ui/settings/backup/mod.rs
+msgid "Open tabs"
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
@@ -13856,6 +13991,10 @@ msgstr ""
 msgid "Partial: the script ran out of time during bar {bars}."
 msgstr ""
 
+#: src/ui/settings/backup/mod.rs
+msgid "Passphrase"
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/data_sources/sheet/request.rs
 #: src/ui/settings/network/mod.rs
@@ -14151,11 +14290,18 @@ msgstr ""
 msgid "Pine Studio"
 msgstr ""
 
+#: src/ui/settings/backup/mod.rs
+msgid ""
+"Pine alert {id} depends on a chart or script that would change. Review that "
+"alert before restoring."
+msgstr ""
+
 #: src/model/chart/context/mod.rs
 #: src/ui/pine/logs_view/mod.rs
 msgid "Pine logs"
 msgstr ""
 
+#: src/ui/settings/backup/mod.rs
 #: src/ui/tradingview/choose/cards.rs
 #: src/ui/tradingview/done.rs
 #: src/ui/tradingview/preview/mod.rs
@@ -14348,6 +14494,12 @@ msgstr ""
 
 #: src/host/custom/push.rs
 msgid "Port {port} could not be opened: {error}"
+msgstr ""
+
+#: src/app/backup.rs
+#: src/ui/settings/backup/mod.rs
+#: src/ui/settings/window.rs
+msgid "Portable backup"
 msgstr ""
 
 #: src/native_bridge.rs
@@ -14842,6 +14994,12 @@ msgstr ""
 #: src/pine_studio/ai/panel.rs
 #: src/ui/settings/ai.rs
 msgid "Provider"
+msgstr ""
+
+#: src/ui/settings/backup/mod.rs
+msgid ""
+"Provider credentials are missing for {providers}. Their markets will stay in "
+"place."
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
@@ -15696,6 +15854,10 @@ msgstr ""
 msgid "Renko"
 msgstr ""
 
+#: src/ui/settings/backup/mod.rs
+msgid "Repeat passphrase"
+msgstr ""
+
 #: src/ui/drawing/content/sheet.rs
 #: src/ui/drawing/layer/menu.rs
 msgid "Replace"
@@ -15704,6 +15866,10 @@ msgstr ""
 #: src/ui/settings/ai.rs
 #: src/ui/settings/api_keys.rs
 msgid "Replace API Key"
+msgstr ""
+
+#: src/ui/settings/backup/mod.rs
+msgid "Replace and restart"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/detail/action.rs
@@ -15969,6 +16135,7 @@ msgid "Restart DegenView to use the new graphics API."
 msgstr ""
 
 #: src/app/window.rs
+#: src/ui/settings/backup/mod.rs
 #: src/ui/settings/window.rs
 msgid "Restart Now"
 msgstr ""
@@ -16005,6 +16172,10 @@ msgstr ""
 msgid "Restore Lines"
 msgstr ""
 
+#: src/ui/settings/backup/mod.rs
+msgid "Restore backup…"
+msgstr ""
+
 #: src/ui/settings/appearance.rs
 msgid "Restore default"
 msgstr ""
@@ -16030,6 +16201,12 @@ msgstr[1] ""
 
 #: src/pine_studio/editor/diff_view.rs
 msgid "Restoring puts these lines back where they were deleted."
+msgstr ""
+
+#: src/ui/settings/backup/mod.rs
+msgid ""
+"Restoring replaces this installation’s portable settings and content, "
+"including collections that are empty in the backup."
 msgstr ""
 
 #: src/trading/confirm.rs
@@ -16174,6 +16351,10 @@ msgstr ""
 
 #: src/pine_studio/editor/diff_view.rs
 msgid "Reverting replaces the current lines with the saved ones."
+msgstr ""
+
+#: src/ui/settings/backup/mod.rs
+msgid "Review backup"
 msgstr ""
 
 #: src/ui/broker/panel.rs
@@ -16497,6 +16678,10 @@ msgstr ""
 msgid "Save current settings as template…"
 msgstr ""
 
+#: src/host/backup.rs
+msgid "Save encrypted backup"
+msgstr ""
+
 #: src/platform.rs
 msgid ""
 "Save it as the secret so it is kept in Windows Credential Manager instead of "
@@ -16547,6 +16732,7 @@ msgid "Saved in your system's secure storage. Type a new one to replace it."
 msgstr ""
 
 #: src/host/tradingview/apply.rs
+#: src/ui/settings/backup/mod.rs
 msgid "Saved layouts"
 msgstr ""
 
@@ -16702,12 +16888,20 @@ msgstr ""
 msgid "Script doesn't compile"
 msgstr ""
 
+#: src/ui/settings/backup/mod.rs
+msgid "Script drafts"
+msgstr ""
+
 #: src/pine_studio/sheets.rs
 msgid "Script name"
 msgstr ""
 
 #: src/model/alert/pine.rs
 msgid "Script not loaded"
+msgstr ""
+
+#: src/ui/settings/backup/mod.rs
+msgid "Script revisions"
 msgstr ""
 
 #: src/ui/alert/script_list.rs
@@ -17361,6 +17555,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/push.rs
 msgid "Shared by all push sources."
+msgstr ""
+
+#: src/ui/settings/backup/mod.rs
+msgid "Shared drawings"
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
@@ -19142,6 +19340,14 @@ msgstr ""
 msgid "The background of the suggestion list."
 msgstr ""
 
+#: src/ui/settings/backup/mod.rs
+msgid "The backup exceeds the supported size limits."
+msgstr ""
+
+#: src/ui/settings/backup/mod.rs
+msgid "The backup or profile contains incomplete or invalid data."
+msgstr ""
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "The balance the risk and the size are worked from."
 msgstr ""
@@ -19767,6 +19973,10 @@ msgstr ""
 msgid "The paper account could not be read from this computer's database."
 msgstr ""
 
+#: src/ui/settings/backup/mod.rs
+msgid "The passphrase is incorrect or the backup is damaged."
+msgstr ""
+
 #: src/host/settings/mod.rs
 msgid ""
 "The password could not be saved for later ({error}). It works until you quit "
@@ -19868,6 +20078,12 @@ msgstr ""
 
 #: src/ui/drawing/properties/levels.rs
 msgid "The price the line is fitted to."
+msgstr ""
+
+#: src/ui/settings/backup/mod.rs
+msgid ""
+"The profile or script library changed during backup. Review it again before "
+"continuing."
 msgstr ""
 
 #: src/service/watchlist_quotes/engine.rs
@@ -20426,6 +20642,10 @@ msgstr ""
 msgid "This asset has no transactions in this portfolio."
 msgstr ""
 
+#: src/ui/settings/backup/mod.rs
+msgid "This backup was made with an unsupported format version."
+msgstr ""
+
 #: src/model/broker/chart.rs
 msgid "This broker does not offer this market, so it cannot be traded here."
 msgstr ""
@@ -20514,6 +20734,10 @@ msgstr ""
 
 #: src/host/custom/mod.rs
 msgid "This does not look like a CSV, JSON, JSON Lines or Parquet file: {error}"
+msgstr ""
+
+#: src/ui/settings/backup/mod.rs
+msgid "This file is not a DegenView backup."
 msgstr ""
 
 #: src/service/tradingview/mod.rs
@@ -21240,6 +21464,12 @@ msgstr ""
 msgid "Transfer Out"
 msgstr ""
 
+#: src/ui/settings/backup/mod.rs
+msgid ""
+"Transfer watchlists, layouts, tabs, drawings, Pine scripts and preferences "
+"between desktop installations in one encrypted file."
+msgstr ""
+
 #: src/ui/kit/color_picker/inline.rs
 msgid "Transparency"
 msgstr ""
@@ -21351,6 +21581,10 @@ msgstr ""
 
 #: src/ui/settings/mcp/security.rs
 msgid "Turn off approvals?"
+msgstr ""
+
+#: src/ui/settings/backup/mod.rs
+msgid "Turn off iCloud Sync and finish any pending uploads before restoring."
 msgstr ""
 
 #: src/model/chart/context/mod.rs
@@ -22341,6 +22575,7 @@ msgid "Watchlist: {title}"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
+#: src/ui/settings/backup/mod.rs
 #: src/ui/setup/words.rs
 #: src/ui/tradingview/choose/cards.rs
 #: src/ui/tradingview/done.rs
@@ -22735,6 +22970,10 @@ msgstr ""
 
 #: src/ui/fundamentals/financials/grid.rs
 msgid "Worked out from other figures"
+msgstr ""
+
+#: src/ui/settings/backup/mod.rs
+msgid "Working on the backup…"
 msgstr ""
 
 #: src/ui/trade/order_sheet/open_orders.rs

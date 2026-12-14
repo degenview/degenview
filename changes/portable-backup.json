@@ -1,0 +1,15 @@
+[
+  {
+    "kind": "new",
+    "rank": 7,
+    "text": {
+      "en": "Export and restore encrypted backups of your settings, workspaces, watchlists and Pine scripts.",
+      "de": "Exportiere verschlüsselte Sicherungen deiner Einstellungen, Arbeitsbereiche, Watchlists und Pine-Skripte und stelle sie wieder her.",
+      "es": "Exporta y restaura copias cifradas de tus ajustes, espacios de trabajo, listas de seguimiento y scripts de Pine.",
+      "hi": "अपनी सेटिंग, वर्कस्पेस, वॉचलिस्ट और Pine स्क्रिप्ट के एन्क्रिप्ट किए गए बैकअप निर्यात करें और बहाल करें।",
+      "pl": "Eksportuj i przywracaj zaszyfrowane kopie zapasowe ustawień, obszarów roboczych, list obserwowanych i skryptów Pine.",
+      "ru": "Экспортируйте и восстанавливайте зашифрованные резервные копии настроек, рабочих пространств, списков наблюдения и скриптов Pine.",
+      "zh": "导出和恢复设置、工作区、自选列表及 Pine 脚本的加密备份。"
+    }
+  }
+]

@@ -10,18 +10,9 @@ mod text_fields;
 #[cfg(test)]
 pub(crate) use coverage::covers;
 
+pub use crate::model::app_theme::AppTheme;
 use degenview_market_core::market::quote::ExtendedSession;
 use eframe::egui::{self, Color32};
-use serde::{Deserialize, Serialize};
-
-/// The app theme, as Settings ▸ Appearance stores it under [`THEME_KEY`] (Swift's `appTheme`).
-#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
-pub enum AppTheme {
-    System,
-    Light,
-    #[default]
-    Dark,
-}
 
 impl AppTheme {
     pub const ALL: [Self; 3] = [Self::System, Self::Light, Self::Dark];

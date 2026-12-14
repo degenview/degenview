@@ -25025,3 +25025,153 @@ msgstr "अमेरिकी स्टॉक डेटा Alpaca से आत�
 #: src/ui/fundamentals/message.rs
 msgid "{provider} did not accept the saved login."
 msgstr "{provider} ने सहेजा गया लॉगिन स्वीकार नहीं किया।"
+
+msgid "Portable backup"
+msgstr "पोर्टेबल बैकअप"
+
+msgid "Working on the backup…"
+msgstr "बैकअप पर काम हो रहा है…"
+
+msgid "Encrypted backup saved."
+msgstr "एन्क्रिप्ट किया गया बैकअप सहेजा गया।"
+
+msgid "Transfer watchlists, layouts, tabs, drawings, Pine scripts and preferences between desktop installations in one encrypted file."
+msgstr "वॉचलिस्ट, लेआउट, टैब, ड्रॉइंग, Pine स्क्रिप्ट और प्राथमिकताएँ एक एन्क्रिप्ट की गई फ़ाइल में एक डेस्कटॉप इंस्टॉलेशन से दूसरे में ले जाएँ।"
+
+msgid "Restoring replaces this installation’s portable settings and content, including collections that are empty in the backup."
+msgstr "बहाल करने पर इस इंस्टॉलेशन की पोर्टेबल सेटिंग और सामग्री बदल जाएँगी। इसमें वे संग्रह भी शामिल हैं जो बैकअप में खाली हैं।"
+
+msgid "Export backup…"
+msgstr "बैकअप निर्यात करें…"
+
+msgid "Restore backup…"
+msgstr "बैकअप बहाल करें…"
+
+msgid "Credentials, broker connections, webhook endpoints, permissions, proxy settings, iCloud Sync state, portfolios, paper accounts, orders, alerts, window positions and caches stay on this computer."
+msgstr "क्रेडेंशियल, ब्रोकर कनेक्शन, वेबहुक एंडपॉइंट, अनुमतियाँ, प्रॉक्सी सेटिंग, iCloud सिंक की स्थिति, पोर्टफ़ोलियो, पेपर खाते, ऑर्डर, अलर्ट, विंडो की जगह और कैश इसी कंप्यूटर पर रहते हैं।"
+
+msgid "Choose a unique passphrase with at least 16 characters. The passphrase cannot be recovered. Script source and drafts may contain private information."
+msgstr "कम से कम 16 वर्णों वाला एक अलग पासफ़्रेज़ चुनें। इसे वापस नहीं पाया जा सकता। स्क्रिप्ट के सोर्स और ड्राफ़्ट में निजी जानकारी हो सकती है।"
+
+msgid "Passphrase"
+msgstr "पासफ़्रेज़"
+
+msgid "Repeat passphrase"
+msgstr "पासफ़्रेज़ दोहराएँ"
+
+msgid "Choose where to save…"
+msgstr "सहेजने की जगह चुनें…"
+
+msgid "Review backup"
+msgstr "बैकअप की समीक्षा करें"
+
+msgid "Created {date} with DegenView {version}"
+msgstr "{date} को DegenView {version} में बनाया गया"
+
+msgid "Open tabs"
+msgstr "खुले टैब"
+
+msgid "Chart templates"
+msgstr "चार्ट टेम्पलेट"
+
+msgid "Drawing templates"
+msgstr "ड्रॉइंग टेम्पलेट"
+
+msgid "Editor themes"
+msgstr "एडिटर थीम"
+
+msgid "Shared drawings"
+msgstr "साझा ड्रॉइंग"
+
+msgid "Chart drawings"
+msgstr "चार्ट की ड्रॉइंग"
+
+msgid "Script drafts"
+msgstr "स्क्रिप्ट ड्राफ़्ट"
+
+msgid "Script revisions"
+msgstr "स्क्रिप्ट के संस्करण"
+
+msgid "Collection"
+msgstr "संग्रह"
+
+msgid "On this device"
+msgstr "इस डिवाइस पर"
+
+msgid "In the backup"
+msgstr "बैकअप में"
+
+msgid "Provider credentials are missing for {providers}. Their markets will stay in place."
+msgstr "{providers} के लिए क्रेडेंशियल नहीं हैं। उनके बाज़ार अपनी जगह पर बने रहेंगे।"
+
+msgid "DegenView will save an encrypted copy of the current settings before replacing them. Restore that file with the same passphrase to undo this change."
+msgstr "DegenView मौजूदा सेटिंग बदलने से पहले उनकी एक एन्क्रिप्ट की गई कॉपी सहेजेगा। यह बदलाव वापस लेने के लिए उसी पासफ़्रेज़ से उस फ़ाइल को बहाल करें।"
+
+msgid "Replace and restart"
+msgstr "बदलें और फिर शुरू करें"
+
+msgid "The passphrase is incorrect or the backup is damaged."
+msgstr "पासफ़्रेज़ गलत है या बैकअप क्षतिग्रस्त है।"
+
+msgid "This backup was made with an unsupported format version."
+msgstr "यह बैकअप ऐसे फ़ॉर्मैट संस्करण में बनाया गया है जो समर्थित नहीं है।"
+
+msgid "The backup exceeds the supported size limits."
+msgstr "बैकअप समर्थित आकार सीमा से बड़ा है।"
+
+msgid "This file is not a DegenView backup."
+msgstr "यह फ़ाइल DegenView का बैकअप नहीं है।"
+
+msgid "The backup or profile contains incomplete or invalid data."
+msgstr "बैकअप या प्रोफ़ाइल में अधूरा या अमान्य डेटा है।"
+
+msgid "DegenView could not read or write the backup or profile. Check the file, permissions and available space."
+msgstr "DegenView बैकअप या प्रोफ़ाइल को पढ़ या लिख नहीं सका। फ़ाइल, अनुमतियाँ और खाली जगह जाँचें।"
+
+msgid "Turn off iCloud Sync and finish any pending uploads before restoring."
+msgstr "बहाल करने से पहले लंबित अपलोड पूरे करें और iCloud सिंक बंद करें।"
+
+msgid "DegenView could not get exclusive access to this profile. Close other instances or retry after the background alert service finishes its current check."
+msgstr "DegenView को इस प्रोफ़ाइल का विशेष ऐक्सेस नहीं मिला। दूसरे इंस्टेंस बंद करें या बैकग्राउंड अलर्ट सेवा की मौजूदा जाँच पूरी होने पर फिर कोशिश करें।"
+
+msgid "Pine alert {id} depends on a chart or script that would change. Review that alert before restoring."
+msgstr "Pine अलर्ट {id} ऐसे चार्ट या स्क्रिप्ट पर निर्भर है जो बदल जाएगा। बहाल करने से पहले उस अलर्ट की समीक्षा करें।"
+
+msgid "A card for all portfolios depends on a different set of active portfolios on this computer."
+msgstr "सभी पोर्टफ़ोलियो का एक कार्ड सक्रिय पोर्टफ़ोलियो के ऐसे समूह पर निर्भर है जो इस कंप्यूटर के समूह से अलग है।"
+
+msgid "A portfolio card depends on portfolio {id}, which does not match this computer’s ledger."
+msgstr "एक पोर्टफ़ोलियो कार्ड पोर्टफ़ोलियो {id} पर निर्भर है, जो इस कंप्यूटर के खाते से मेल नहीं खाता।"
+
+msgid "The profile or script library changed during backup. Review it again before continuing."
+msgstr "बैकअप के दौरान प्रोफ़ाइल या स्क्रिप्ट लाइब्रेरी बदल गई। आगे बढ़ने से पहले फिर समीक्षा करें।"
+
+msgid "A script name, file or backup destination is unsafe or conflicts with an existing file."
+msgstr "स्क्रिप्ट का नाम, फ़ाइल या बैकअप की जगह असुरक्षित है या किसी मौजूदा फ़ाइल से टकराती है।"
+
+msgid "DegenView could not get the randomness needed to encrypt the backup."
+msgstr "DegenView को बैकअप एन्क्रिप्ट करने के लिए ज़रूरी रैंडम डेटा नहीं मिला।"
+
+msgid "DegenView must recover this profile before opening it again. The recovery files are in {path}."
+msgstr "DegenView को दोबारा खोलने से पहले इस प्रोफ़ाइल को रिकवर करना होगा। रिकवरी की फ़ाइलें {path} में हैं।"
+
+msgid "Export or restore an encrypted copy of your settings and workspace."
+msgstr "अपनी सेटिंग और वर्कस्पेस की एन्क्रिप्ट की गई कॉपी निर्यात या बहाल करें।"
+
+msgid "Open backup tools…"
+msgstr "बैकअप टूल खोलें…"
+
+msgid "DegenView backup"
+msgstr "DegenView बैकअप"
+
+msgid "Choose a backup"
+msgstr "बैकअप चुनें"
+
+msgid "Save encrypted backup"
+msgstr "एन्क्रिप्ट किया गया बैकअप सहेजें"
+
+msgid "Another operation is using this profile. Try again shortly."
+msgstr "इस प्रोफ़ाइल का इस्तेमाल एक दूसरी कार्रवाई कर रही है। थोड़ी देर में फिर कोशिश करें।"
+
+msgid "Custom data sources and their observations stay on this computer."
+msgstr "कस्टम डेटा स्रोत और उनके अवलोकन इसी कंप्यूटर पर रहते हैं।"

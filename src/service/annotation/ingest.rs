@@ -10,8 +10,8 @@
 //! the same picture is one asset however many drawings show it.
 
 use crate::i18n::tr;
-use crate::model::annotation::asset::StoredAsset;
-use crate::model::encoding::{base64_decode, base64_encode, sha256_hex};
+use crate::model::annotation::asset::{MAX_STORED_BYTES, StoredAsset, sniff};
+use crate::model::encoding::{base64_encode, sha256_hex};
 use image::{
     DynamicImage, ImageEncoder, ImageFormat, ImageReader, Limits, RgbaImage, imageops::FilterType,
 };
@@ -24,12 +24,6 @@ pub const MAX_INPUT_SIDE: u32 = 8_192;
 pub const MAX_INPUT_PIXELS: u64 = 32 * 1024 * 1024;
 /// The side a picture is scaled down to when it is larger (TradingView's own limit).
 pub const MAX_SIDE: u32 = 2_000;
-/// The most a kept picture may be, in bytes. Base64 in a synced record makes it a third larger,
-/// which must still fit the 900 kB a record may carry.
-pub const MAX_STORED_BYTES: usize = 600_000;
-/// The most side a stored picture may have: what ingest makes is far below it, and a record from
-/// another Mac is held to it too.
-pub const MAX_STORED_SIDE: u32 = 4_096;
 /// The smallest a picture is squeezed to before it is given up on.
 const MIN_SIDE: u32 = 48;
 /// What decoding may allocate, in bytes.
@@ -85,22 +79,6 @@ impl IngestError {
             Self::TooManyPixels => tr!("That picture is too large (over 8192 pixels a side)."),
             Self::CannotFit => tr!("That picture could not be made small enough to keep."),
         }
-    }
-}
-
-/// The hash a kept picture is named by.
-pub fn hash(bytes: &[u8]) -> String {
-    sha256_hex(bytes)
-}
-
-/// The format a picture's first bytes say it is, if it is one this accepts.
-pub fn sniff(bytes: &[u8]) -> Option<ImageFormat> {
-    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
-        Some(ImageFormat::Png)
-    } else if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
-        Some(ImageFormat::Jpeg)
-    } else {
-        None
     }
 }
 
@@ -220,7 +198,7 @@ pub fn ingest(input: &[u8]) -> Result<Ingested, IngestError> {
             .ok_or(IngestError::Corrupt)?;
             if bytes.len() <= MAX_STORED_BYTES {
                 return Ok(Ingested {
-                    id: hash(&bytes),
+                    id: sha256_hex(&bytes),
                     mime: if transparent {
                         "image/png"
                     } else {
@@ -265,48 +243,10 @@ pub fn pixels(bytes: &[u8]) -> Option<eframe::egui::ColorImage> {
     ))
 }
 
-/// What a kept picture is, read from its bytes: its type and its size. `None` when the bytes are
-/// not a PNG or a JPEG.
-pub fn describe(bytes: &[u8]) -> Option<(&'static str, u32, u32)> {
-    let format = sniff(bytes)?;
-    let (width, height) = reader(bytes, format).into_dimensions().ok()?;
-    let mime = match format {
-        ImageFormat::Png => "image/png",
-        _ => "image/jpeg",
-    };
-    Some((mime, width, height))
-}
-
-/// A stored picture's bytes, only when they are what it says: a PNG or a JPEG of the type and size
-/// it declares, within the limits, and hashing to its own name. Anything else (damage, a record
-/// from a stranger) gives `None`.
-pub fn verified_bytes(asset: &StoredAsset) -> Option<Vec<u8>> {
-    if asset.id.len() != 64
-        || !asset
-            .id
-            .bytes()
-            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
-    {
-        return None;
-    }
-    if asset.data.len() > MAX_STORED_BYTES.div_ceil(3) * 4 + 8 {
-        return None;
-    }
-    let bytes = base64_decode(&asset.data)?;
-    if bytes.is_empty() || bytes.len() > MAX_STORED_BYTES {
-        return None;
-    }
-    if hash(&bytes) != asset.id {
-        return None;
-    }
-    let (mime, width, height) = describe(&bytes)?;
-    let sane = (1..=MAX_STORED_SIDE).contains(&width) && (1..=MAX_STORED_SIDE).contains(&height);
-    (mime == asset.mime && width == asset.width && height == asset.height && sane).then_some(bytes)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::annotation::asset::{describe, verified_bytes};
 
     fn png(width: u32, height: u32, alpha: u8) -> Vec<u8> {
         let image = RgbaImage::from_fn(width, height, |x, y| {
@@ -334,7 +274,7 @@ mod tests {
         assert_eq!((kept.width, kept.height), (120, 80));
         assert_eq!(kept.mime, "image/jpeg");
         assert_eq!(sniff(&kept.bytes), Some(ImageFormat::Jpeg));
-        assert_eq!(kept.id, hash(&kept.bytes));
+        assert_eq!(kept.id, sha256_hex(&kept.bytes));
         assert_eq!(kept.id.len(), 64);
         let jpeg = ingest(&jpeg(64, 64)).unwrap();
         assert_eq!(jpeg.mime, "image/jpeg");

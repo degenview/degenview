@@ -262,6 +262,67 @@ pub fn write_text(path: &std::path::Path, text: &str) -> Result<(), String> {
     })
 }
 
+pub(crate) fn choose_backup(prompt: &str) -> Option<PathBuf> {
+    #[cfg(target_os = "macos")]
+    {
+        choose_database(prompt).ok().flatten()
+    }
+    #[cfg(any(target_os = "linux", windows))]
+    {
+        panel::open(prompt, tr!("DegenView backup"), &["dgvbackup"])
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
+    {
+        let _ = prompt;
+        None
+    }
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos", windows))]
+pub(crate) fn save_backup(prompt: &str, filename: &str) -> Option<PathBuf> {
+    #[cfg(target_os = "linux")]
+    if crate::service::system::sandbox::is_flatpak() {
+        // A directory grant allows the atomic export to create a private sibling temporary file.
+        let directory = choose_folder(prompt).ok().flatten()?;
+        let stem = filename.strip_suffix(".dgvbackup").unwrap_or(filename);
+        return (1..=999)
+            .map(|number| {
+                if number == 1 {
+                    directory.join(filename)
+                } else {
+                    directory.join(format!("{stem} ({number}).dgvbackup"))
+                }
+            })
+            .find(|path| path.try_exists().is_ok_and(|exists| !exists));
+    }
+
+    #[cfg(target_os = "macos")]
+    let path = choose_save_path(prompt, filename).ok().flatten()?;
+    #[cfg(any(target_os = "linux", windows))]
+    let path = rfd::FileDialog::new()
+        .set_title(prompt)
+        .set_file_name(filename)
+        .add_filter(tr!("DegenView backup"), &["dgvbackup"])
+        .save_file()?;
+    Some(
+        if path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("dgvbackup"))
+        {
+            path
+        } else {
+            let mut name = path.into_os_string();
+            name.push(".dgvbackup");
+            PathBuf::from(name)
+        },
+    )
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
+pub(crate) fn save_backup(_: &str, _: &str) -> Option<PathBuf> {
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

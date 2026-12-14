@@ -24716,3 +24716,153 @@ msgstr "美股数据来自 Alpaca。免费账户即可：在此连接。没有�
 #: src/ui/fundamentals/message.rs
 msgid "{provider} did not accept the saved login."
 msgstr "{provider} 未接受已保存的登录。"
+
+msgid "Portable backup"
+msgstr "便携备份"
+
+msgid "Working on the backup…"
+msgstr "正在处理备份…"
+
+msgid "Encrypted backup saved."
+msgstr "已保存加密备份。"
+
+msgid "Transfer watchlists, layouts, tabs, drawings, Pine scripts and preferences between desktop installations in one encrypted file."
+msgstr "将自选列表、布局、标签页、绘图、Pine 脚本和偏好设置放在一个加密文件中，在不同的桌面安装之间传输。"
+
+msgid "Restoring replaces this installation’s portable settings and content, including collections that are empty in the backup."
+msgstr "恢复会替换此安装中的便携设置和内容，包括备份中为空的集合。"
+
+msgid "Export backup…"
+msgstr "导出备份…"
+
+msgid "Restore backup…"
+msgstr "恢复备份…"
+
+msgid "Credentials, broker connections, webhook endpoints, permissions, proxy settings, iCloud Sync state, portfolios, paper accounts, orders, alerts, window positions and caches stay on this computer."
+msgstr "凭据、券商连接、Webhook 端点、权限、代理设置、iCloud 同步状态、投资组合、模拟账户、订单、提醒、窗口位置和缓存将保留在此电脑上。"
+
+msgid "Choose a unique passphrase with at least 16 characters. The passphrase cannot be recovered. Script source and drafts may contain private information."
+msgstr "请选择至少 16 个字符的专用密码短语。密码短语无法找回。脚本源代码和草稿可能包含私人信息。"
+
+msgid "Passphrase"
+msgstr "密码短语"
+
+msgid "Repeat passphrase"
+msgstr "再次输入密码短语"
+
+msgid "Choose where to save…"
+msgstr "选择保存位置…"
+
+msgid "Review backup"
+msgstr "检查备份"
+
+msgid "Created {date} with DegenView {version}"
+msgstr "于 {date} 使用 DegenView {version} 创建"
+
+msgid "Open tabs"
+msgstr "打开的标签页"
+
+msgid "Chart templates"
+msgstr "图表模板"
+
+msgid "Drawing templates"
+msgstr "绘图模板"
+
+msgid "Editor themes"
+msgstr "编辑器主题"
+
+msgid "Shared drawings"
+msgstr "共享绘图"
+
+msgid "Chart drawings"
+msgstr "图表绘图"
+
+msgid "Script drafts"
+msgstr "脚本草稿"
+
+msgid "Script revisions"
+msgstr "脚本修订记录"
+
+msgid "Collection"
+msgstr "集合"
+
+msgid "On this device"
+msgstr "在此设备上"
+
+msgid "In the backup"
+msgstr "在备份中"
+
+msgid "Provider credentials are missing for {providers}. Their markets will stay in place."
+msgstr "缺少 {providers} 的凭据。这些提供商的市场仍会保留。"
+
+msgid "DegenView will save an encrypted copy of the current settings before replacing them. Restore that file with the same passphrase to undo this change."
+msgstr "DegenView 会先保存当前设置的加密副本，再进行替换。使用同一密码短语恢复该文件即可撤销此更改。"
+
+msgid "Replace and restart"
+msgstr "替换并重启"
+
+msgid "The passphrase is incorrect or the backup is damaged."
+msgstr "密码短语错误或备份已损坏。"
+
+msgid "This backup was made with an unsupported format version."
+msgstr "此备份使用了不受支持的格式版本。"
+
+msgid "The backup exceeds the supported size limits."
+msgstr "备份超出大小限制。"
+
+msgid "This file is not a DegenView backup."
+msgstr "此文件不是 DegenView 备份。"
+
+msgid "The backup or profile contains incomplete or invalid data."
+msgstr "备份或个人资料包含不完整或无效的数据。"
+
+msgid "DegenView could not read or write the backup or profile. Check the file, permissions and available space."
+msgstr "DegenView 无法读取或写入备份或个人资料。请检查文件、权限和可用空间。"
+
+msgid "Turn off iCloud Sync and finish any pending uploads before restoring."
+msgstr "请在恢复前完成待上传项目并关闭 iCloud 同步。"
+
+msgid "DegenView could not get exclusive access to this profile. Close other instances or retry after the background alert service finishes its current check."
+msgstr "DegenView 无法独占访问此个人资料。请关闭其他实例，或等后台提醒服务完成当前检查后重试。"
+
+msgid "Pine alert {id} depends on a chart or script that would change. Review that alert before restoring."
+msgstr "Pine 提醒 {id} 依赖的图表或脚本将发生变化。请在恢复前检查该提醒。"
+
+msgid "A card for all portfolios depends on a different set of active portfolios on this computer."
+msgstr "一张汇总所有投资组合的卡片所依赖的活跃投资组合，与此电脑上的组合不同。"
+
+msgid "A portfolio card depends on portfolio {id}, which does not match this computer’s ledger."
+msgstr "一张投资组合卡片依赖投资组合 {id}，它与此电脑上的账本不一致。"
+
+msgid "The profile or script library changed during backup. Review it again before continuing."
+msgstr "备份期间个人资料或脚本库发生了变化。请再次检查后继续。"
+
+msgid "A script name, file or backup destination is unsafe or conflicts with an existing file."
+msgstr "脚本名称、文件或备份目标不安全，或与现有文件冲突。"
+
+msgid "DegenView could not get the randomness needed to encrypt the backup."
+msgstr "DegenView 无法获取加密备份所需的随机数据。"
+
+msgid "DegenView must recover this profile before opening it again. The recovery files are in {path}."
+msgstr "DegenView 必须先恢复此个人资料，才能重新打开它。恢复文件位于 {path}。"
+
+msgid "Export or restore an encrypted copy of your settings and workspace."
+msgstr "导出或恢复设置和工作区的加密副本。"
+
+msgid "Open backup tools…"
+msgstr "打开备份工具…"
+
+msgid "DegenView backup"
+msgstr "DegenView 备份"
+
+msgid "Choose a backup"
+msgstr "选择备份"
+
+msgid "Save encrypted backup"
+msgstr "保存加密备份"
+
+msgid "Another operation is using this profile. Try again shortly."
+msgstr "另一项操作正在使用此个人资料。请稍后重试。"
+
+msgid "Custom data sources and their observations stay on this computer."
+msgstr "自定义数据源及其观测记录将保留在此电脑上。"

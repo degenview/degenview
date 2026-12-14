@@ -496,7 +496,13 @@ impl EditorThemeHost {
 
     /// Saves anything not saved yet. The app calls it as it quits.
     pub fn flush(&self, store: &Store) {
-        self.lock().flush(store);
+        lock(&self.inner).flush(store);
+    }
+
+    pub(crate) fn flush_for_backup(&self, store: &Store) -> bool {
+        let mut inner = lock(&self.inner);
+        inner.flush(store);
+        !inner.themes_dirty && !inner.prefs_dirty
     }
 
     pub fn view(&self) -> View {
