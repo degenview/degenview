@@ -415,6 +415,15 @@ impl UpdateHost {
         if cfg!(test) {
             return;
         }
+        // Nothing to install: `platform_suffix` names the desktop archive this build would replace
+        // itself with, and an APK is neither — Android installs a signed package through the system
+        // installer, not by writing a file next to a running executable. Without this the check
+        // still ran, found no asset for a phone, and left an Update button on a screen where
+        // pressing it could only fail.
+        if cfg!(target_os = "android") {
+            self.lock().checking = false;
+            return;
+        }
         let host = self.clone();
         let ctx = ctx.clone();
         work_queue::UPDATES.submit(move || {
