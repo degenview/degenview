@@ -559,6 +559,11 @@ impl eframe::App for DegenViewApp {
         if let Some(insets) = crate::safe_area::insets_cached() {
             raw_input.safe_area_insets = Some(insets);
         }
+        // The text a paste or a keystroke brings in is not read here: it arrives through the IME's
+        // own `TextInputState`, which the soft keyboard writes to and `input::typed_events` turns
+        // into events. egui-winit's `Event::Paste` only ever comes from a Ctrl+V, and a phone has no
+        // Ctrl — so there is no empty one to look for and fill in.
+        //
         // A phone has no physical keys: what the soft keyboard composed is read from the shell and
         // pushed as the IME events egui's fields take. A desktop adds nothing here.
         raw_input.events.extend(input::typed_events());

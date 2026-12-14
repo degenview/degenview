@@ -280,7 +280,7 @@ fn copy_button(ui: &mut Ui, state: &mut StatsViewState, title: &str, stats: &Sta
         (Icon::CopyDoc, tr!("Copy the answer"))
     };
     if icons::button(ui, icon, 26.0, theme::text_secondary(), tip).clicked() {
-        ui.ctx().copy_text(text::summary(title, stats, bar_ms));
+        crate::clipboard::copy(ui.ctx(), text::summary(title, stats, bar_ms));
         state.copied_at = Some(now);
     }
 }

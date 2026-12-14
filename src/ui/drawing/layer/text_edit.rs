@@ -409,7 +409,7 @@ impl DrawingLayer {
                 self.replace_table(frame, id, |table| table.set_cell(row, column, ""));
             }
             Some(Step::Copy { cut }) => {
-                ui.ctx().copy_text(table.cell(row, column).to_owned());
+                crate::clipboard::copy(ui.ctx(), table.cell(row, column).to_owned());
                 if cut {
                     self.replace_table(frame, id, |table| table.set_cell(row, column, ""));
                 }

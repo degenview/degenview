@@ -177,7 +177,7 @@ fn buttons(ui: &mut Ui, notice: &ErrorNotice<'_>) -> Option<ErrorEvent> {
             (Icon::CopyDoc, tr!("Copy details"))
         };
         if kit::push_button(ui, Some(icon), label, !copied).clicked() {
-            ui.ctx().copy_text(notice.report.copy_text());
+            crate::clipboard::copy(ui.ctx(), notice.report.copy_text());
             ui.ctx()
                 .data_mut(|data| data.insert_temp(notice.id, Instant::now()));
             ui.ctx().request_repaint_after(COPIED);
