@@ -10721,10 +10721,6 @@ msgstr ""
 msgid "Live trading"
 msgstr ""
 
-#: src/ui/settings/network/dns.rs
-msgid "Live trading requests still use your system's DNS."
-msgstr ""
-
 #: src/ui/broker/chart_trading.rs
 msgid "Live {side} at {broker}"
 msgstr ""

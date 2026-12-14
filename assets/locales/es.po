@@ -14997,10 +14997,6 @@ msgid "Checking the server…"
 msgstr "Comprobando el servidor…"
 
 #: src/ui/settings/network/dns.rs
-msgid "Live trading requests still use your system's DNS."
-msgstr "Las solicitudes de trading en real siguen usando el DNS de tu sistema."
-
-#: src/ui/settings/network/dns.rs
 msgid ""
 "Looks up host names through an encrypted DNS server instead of your system's."
 msgstr "Resuelve los nombres de host mediante un servidor DNS cifrado en lugar del de tu sistema."

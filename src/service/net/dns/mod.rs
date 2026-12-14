@@ -33,15 +33,39 @@ pub(in crate::service::net) fn resolve(
     port: u16,
     timeout: Duration,
 ) -> io::Result<Vec<SocketAddr>> {
-    let host = host.trim_start_matches('[').trim_end_matches(']');
-    match over_https(host, timeout) {
-        Some(answer) => Ok(answer
-            .map_err(io::Error::other)?
-            .into_iter()
-            .map(|address| SocketAddr::new(address, port))
-            .collect()),
-        None => Ok((host, port).to_socket_addrs()?.collect()),
+    match over_https_addresses(host, port, timeout) {
+        Some(answer) => answer,
+        None => {
+            let host = host.trim_start_matches('[').trim_end_matches(']');
+            Ok((host, port).to_socket_addrs()?.collect())
+        }
     }
+}
+
+/// The DNS server's addresses for `host`, for a socket to `port`; `None` when the system is to be
+/// asked (DNS over HTTPS is off, or the name is one the server never answers for). A failure is an
+/// error and is never turned into a question to the system.
+pub(in crate::service::net) fn over_https_addresses(
+    host: &str,
+    port: u16,
+    timeout: Duration,
+) -> Option<io::Result<Vec<SocketAddr>>> {
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    let answer = over_https(host, timeout)?;
+    Some(
+        answer
+            .map(|addresses| {
+                addresses
+                    .into_iter()
+                    .map(|address| SocketAddr::new(address, port))
+                    .collect()
+            })
+            .map_err(|error| match error {
+                DnsError::NotFound => io::Error::new(io::ErrorKind::NotFound, error),
+                DnsError::TimedOut => io::Error::new(io::ErrorKind::TimedOut, error),
+                error => io::Error::other(error),
+            }),
+    )
 }
 
 /// The DNS server's answer for `host`; `None` when the system is to be asked, or nobody.
