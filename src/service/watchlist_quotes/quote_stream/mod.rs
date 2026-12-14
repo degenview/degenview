@@ -7,6 +7,7 @@ use degenview_market_core::VenueSymbol;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
+use std::time::{Duration, Instant};
 
 /// Who hears a socket: its ticks, what its venue refuses, and when it is up or down.
 pub trait Listener: Send + Sync + 'static {
@@ -26,9 +27,20 @@ impl Listener for Sender<StreamTick> {
     }
 }
 
+/// Marks a socket's thread as ended when it is dropped, a panic included.
+struct Ended(Arc<AtomicBool>);
+
+impl Drop for Ended {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Release);
+    }
+}
+
 /// A live connection; dropping it closes the socket.
 pub struct QuoteSocket {
     shutdown: Arc<AtomicBool>,
+    /// Set when the socket's thread has ended, however it did.
+    ended: Arc<AtomicBool>,
     products: Vec<VenueSymbol>,
     changes: Arc<ws::Changes>,
 }
@@ -57,7 +69,10 @@ impl QuoteSocket {
         let thread_changes = Arc::clone(&changes);
         let in_place = stream.change(&products, &products).is_some();
         let refusals = stream.refusals();
+        let ended = Arc::new(AtomicBool::new(false));
+        let thread_ended = Arc::clone(&ended);
         std::thread::spawn(move || {
+            let _ended = Ended(thread_ended);
             let on_text = |text: &str| {
                 if let Some(refusal) = refusals.and_then(|read| read(text)) {
                     listener.refused(refusal);
@@ -88,8 +103,20 @@ impl QuoteSocket {
         });
         Self {
             shutdown,
+            ended,
             products,
             changes,
+        }
+    }
+
+    /// Stops the socket and waits, up to `within`, until its thread has ended and the connection
+    /// is closed: a venue that allows one connection refuses the next while this one is open. A
+    /// thread that has not ended by then is left to notice by itself.
+    pub fn close(self, within: Duration) {
+        self.shutdown.store(true, Ordering::Release);
+        let deadline = Instant::now() + within;
+        while !self.ended.load(Ordering::Acquire) && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
         }
     }
 
@@ -177,6 +204,36 @@ mod tests {
         assert!(socket.retarget(&venue, &[product("ETH")]));
         assert_eq!(hears.recv_timeout(wait).unwrap(), "+ETH");
         assert_eq!(socket.products(), [product("ETH")]);
+    }
+
+    #[test]
+    fn closing_a_socket_waits_until_its_thread_has_ended() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let (heard, hears) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut socket = tungstenite::accept(stream).unwrap();
+            while let Ok(message) = socket.read() {
+                if let tungstenite::Message::Text(text) = message {
+                    let _ = heard.send(text.to_string());
+                }
+            }
+        });
+        let (sender, _receiver) = std::sync::mpsc::channel();
+        let socket = QuoteSocket::connect(
+            &Local(port),
+            vec![VenueSymbol::new(DataSource::Hyperliquid, "BTC")],
+            sender,
+        );
+        hears.recv_timeout(Duration::from_secs(10)).unwrap();
+        let ended = Arc::clone(&socket.ended);
+        assert!(!ended.load(Ordering::Acquire), "it is connected");
+        socket.close(Duration::from_secs(10));
+        assert!(
+            ended.load(Ordering::Acquire),
+            "close returns when the thread is gone, not when it was told to stop"
+        );
     }
 
     /// Run with `cargo test --lib quote_stream::tests::live_bitvavo -- --ignored --nocapture`.

@@ -53,7 +53,16 @@ pub type Wants = Vec<(Want, VenueSymbol)>;
 pub(super) trait Line: Send {
     /// Moves the open connection to `symbols` without reconnecting; `false` when it cannot.
     fn retarget(&mut self, symbols: &[VenueSymbol]) -> bool;
+
+    /// Closes the connection and waits, up to `within`, until it is gone. The venue refuses a
+    /// second connection while the first is open, so a new one is dialled only after this.
+    fn close(self: Box<Self>, _within: Duration) {}
 }
+
+/// How long the hub waits for a closed connection to end before it dials the next one: a socket
+/// notices it was told to stop within a read timeout or a backoff step, and a thread that is
+/// stuck must not hold the hub for ever.
+const CLOSE_WITHIN: Duration = Duration::from_secs(6);
 
 /// What opens a connection for `symbols`, reporting to the listener.
 pub(super) type Dial =
@@ -68,6 +77,10 @@ struct Wire {
 impl Line for Wire {
     fn retarget(&mut self, symbols: &[VenueSymbol]) -> bool {
         self.socket.retarget(self.stream, symbols)
+    }
+
+    fn close(self: Box<Self>, within: Duration) {
+        self.socket.close(within);
     }
 }
 
@@ -111,7 +124,6 @@ struct Source {
 
 struct Open {
     line: Box<dyn Line>,
-    symbols: Vec<VenueSymbol>,
 }
 
 impl Source {
@@ -143,17 +155,45 @@ impl Source {
     }
 }
 
-/// What the hub knows of a source's connection, for the readers that want to say why a market is
-/// not streaming.
-#[allow(dead_code)]
+/// What the hub knows of a source's connection, as a test reads it.
+#[cfg(test)]
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct TradeStatus {
-    /// The markets the connection carries, most wanted first.
-    pub carried: Vec<VenueSymbol>,
+pub(super) struct TradeStatus {
+    /// The markets the connection carries (by id key, lower case), sorted.
+    pub carried: Vec<String>,
     /// How many wanted markets the plan's allowance cut off: they are polled.
     pub beyond_allowance: usize,
     /// What the venue last refused, until a trade arrives or the connection is opened again.
     pub refusal: Option<StreamRefusal>,
+}
+
+/// Says something about a source's connection on the app's diagnostic stream (stderr, as the
+/// app's other background workers do): the readers keep polling whatever happens here, so the
+/// person sees prices either way, and this is how a developer learns why they are not ticking.
+fn report(source: DataSource, what: &str) {
+    eprintln!("DegenView: {} trade stream: {what}", source.display_name());
+}
+
+/// What a refusal means, in words for [`report`].
+fn describe(refusal: StreamRefusal) -> String {
+    match refusal {
+        StreamRefusal::ConnectionLimit => {
+            "the account's one connection is in use elsewhere; rows and charts keep polling"
+                .to_owned()
+        }
+        StreamRefusal::SymbolLimit => {
+            "more markets than the plan carries; rows and charts keep polling".to_owned()
+        }
+        StreamRefusal::Login => {
+            "the login was not accepted; rows and charts keep polling".to_owned()
+        }
+        StreamRefusal::NotSubscribed => {
+            "the plan does not include this feed; rows and charts keep polling".to_owned()
+        }
+        StreamRefusal::Other(code) => {
+            format!("refused with error {code}; rows and charts keep polling")
+        }
+    }
 }
 
 #[derive(Default)]
@@ -211,12 +251,6 @@ pub(crate) fn inject(source: DataSource, tick: StreamTick) {
     hub().deliver(source, tick);
 }
 
-/// What the hub knows of `source`'s connection: no screen shows it yet, so only tests read it.
-#[allow(dead_code)]
-pub fn status(source: DataSource) -> TradeStatus {
-    hub().status(source)
-}
-
 impl TradeHub {
     /// A new reader of `source`, wanting nothing yet.
     pub(super) fn feed(
@@ -255,18 +289,16 @@ impl TradeHub {
         }
     }
 
-    #[allow(dead_code)]
+    #[cfg(test)]
     pub(super) fn status(&self, source: DataSource) -> TradeStatus {
         let sources = lock(&self.sources);
         let Some(held) = sources.get(&source) else {
             return TradeStatus::default();
         };
+        let mut carried: Vec<String> = held.carried.iter().cloned().collect();
+        carried.sort();
         TradeStatus {
-            carried: held
-                .open
-                .as_ref()
-                .map(|open| open.symbols.clone())
-                .unwrap_or_default(),
+            carried,
             beyond_allowance: held.cut,
             refusal: held.refusal,
         }
@@ -285,7 +317,7 @@ impl TradeHub {
     }
 
     fn sync_source(&'static self, source: DataSource) {
-        let (dial, target, held, link) = {
+        let (dial, target, old, replace, link) = {
             let mut sources = lock(&self.sources);
             let Some(held) = sources.get_mut(&source) else {
                 return;
@@ -293,6 +325,14 @@ impl TradeHub {
             let stamp = held.stream.login_stamp();
             let login_changed = stamp != held.login;
             let (union, cut) = held.union();
+            if cut != held.cut && cut > 0 {
+                report(
+                    source,
+                    &format!(
+                        "{cut} wanted market(s) are beyond the plan's allowance and keep polling"
+                    ),
+                );
+            }
             held.cut = cut;
             // No keys, no connection: the readers are polled.
             let target = if held.stream.available() {
@@ -310,39 +350,37 @@ impl TradeHub {
             held.login = stamp;
             // A new login opens a new connection with its keys, so what the old one was refused
             // is no news.
-            let open = held.open.take();
             if login_changed {
                 held.refusal = None;
             }
-            let kept = open.filter(|_| !login_changed);
             (
                 Arc::clone(&held.dial),
                 target,
-                kept,
+                held.open.take(),
+                login_changed,
                 Arc::new(Link { hub: self, source }),
             )
         };
-        // Outside the lock: dialling reads the keys and starts a thread.
+        // Outside the lock: closing waits for a thread, dialling reads the keys and starts one.
         let mut dialled = false;
+        let mut kept = None;
+        if let Some(mut old) = old {
+            if !replace && !target.is_empty() && old.line.retarget(&target) {
+                kept = Some(old);
+            } else {
+                // The venue refuses a second connection while this one is open: it is gone
+                // before the next is dialled.
+                old.line.close(CLOSE_WITHIN);
+            }
+        }
         let open = if target.is_empty() {
             None
+        } else if kept.is_some() {
+            kept
         } else {
-            let moved = held.and_then(|mut open| {
-                let moved = open.line.retarget(&target);
-                moved.then_some(open)
-            });
-            Some(match moved {
-                Some(mut open) => {
-                    open.symbols = target.clone();
-                    open
-                }
-                None => {
-                    dialled = true;
-                    Open {
-                        line: dial(&target, link),
-                        symbols: target.clone(),
-                    }
-                }
+            dialled = true;
+            Some(Open {
+                line: dial(&target, link),
             })
         };
         let mut sources = lock(&self.sources);
@@ -390,8 +428,12 @@ impl TradeHub {
     }
 
     fn refused(&self, source: DataSource, refusal: StreamRefusal) {
-        if let Some(held) = lock(&self.sources).get_mut(&source) {
-            held.refusal = Some(refusal);
+        let news = lock(&self.sources)
+            .get_mut(&source)
+            .is_some_and(|held| held.refusal.replace(refusal) != Some(refusal));
+        // The venue repeats a refusal on every retry: said once, until something else happens.
+        if news {
+            report(source, &describe(refusal));
         }
     }
 
@@ -500,23 +542,14 @@ impl TradeFeed {
 }
 
 impl Drop for TradeFeed {
+    /// Removes this reader's wants from the union. A connection nobody wants is closed at the
+    /// hub's next `sync`, which waits for it to end: a reader that comes straight back finds it
+    /// still open instead of dialling a second one.
     fn drop(&mut self) {
-        let closing = {
-            let mut sources = lock(&self.hub.sources);
-            let Some(held) = sources.get_mut(&self.source) else {
-                return;
-            };
+        if let Some(held) = lock(&self.hub.sources).get_mut(&self.source) {
             held.readers
                 .retain(|other| !Arc::ptr_eq(other, &self.reader));
-            if held.readers.is_empty() {
-                held.carried.clear();
-                held.open.take()
-            } else {
-                None
-            }
-        };
-        // Closing a connection is dropping its thread's flag: outside the lock all the same.
-        drop(closing);
+        }
     }
 }
 

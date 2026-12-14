@@ -297,9 +297,11 @@ impl ChartWorkspace {
                     {
                         continue;
                     }
-                    // A trade already drawn, or one the fetch now out was begun after: its answer
-                    // holds the trade, and a figure from before it would roll the candle back.
-                    if chart.last_trade_ms.is_some_and(|drawn| at_ms <= drawn)
+                    // A trade older than the newest drawn would roll the candle back, and so would
+                    // one the fetch now out was begun after: its answer holds the trade. A trade
+                    // of the same millisecond as the last is another trade (IEX stamps are cut
+                    // to the millisecond, and each trade is handed over once), so it counts.
+                    if chart.last_trade_ms.is_some_and(|drawn| at_ms < drawn)
                         || at_ms <= chart.fetch_began_ms
                     {
                         continue;
@@ -958,15 +960,32 @@ mod tests {
     }
 
     #[test]
-    fn the_same_trade_is_not_drawn_twice() {
+    fn a_trade_older_than_the_newest_one_drawn_is_not_drawn() {
         let mut workspace = empty_workspace(1);
         let now = stock_chart(&mut workspace, "TRDE", Timeframe::MINUTE_1);
         trades_arrive(&mut workspace, trade("TRDE", 105.0, now));
         assert_eq!(workspace.charts[0].candles[0].close, 105.0);
 
-        // A later read of the same trade (another price cannot be of it) leaves the bar as it is.
-        trades_arrive(&mut workspace, trade("TRDE", 106.0, now));
+        // A trade that was stamped earlier but arrived later must not roll the close back.
+        trades_arrive(&mut workspace, trade("TRDE", 103.0, now - 5));
         assert_eq!(workspace.charts[0].candles[0].close, 105.0);
+    }
+
+    #[test]
+    fn two_trades_of_one_millisecond_both_count() {
+        let mut workspace = empty_workspace(1);
+        let now = stock_chart(&mut workspace, "TRDM", Timeframe::MINUTE_1);
+        workspace.update_trade_feeds(&egui::Context::default());
+        trades::inject(DataSource::Alpaca, trade("TRDM", 104.0, now));
+        trades::inject(DataSource::Alpaca, trade("TRDM", 112.0, now));
+        workspace.apply_trades();
+
+        let last = &workspace.charts[0].candles[0];
+        assert_eq!(
+            (last.high, last.close),
+            (112.0, 112.0),
+            "the second trade of the millisecond set a new high"
+        );
     }
 
     #[test]

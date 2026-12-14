@@ -75,6 +75,8 @@ impl QuoteStream for Plan {
 #[derive(Default)]
 struct Venue {
     dials: Mutex<Vec<Vec<String>>>,
+    /// How many connections had finished closing when each dial was made.
+    closed_at_dial: Mutex<Vec<usize>>,
     retargets: Mutex<Vec<Vec<String>>>,
     listeners: Mutex<Vec<Arc<dyn Listener>>>,
     open_now: AtomicUsize,
@@ -109,6 +111,11 @@ impl Line for Connection {
         lock(&self.0.retargets).push(names(symbols));
         true
     }
+
+    /// A connection takes a moment to end, as a socket's thread does.
+    fn close(self: Box<Self>, within: Duration) {
+        std::thread::sleep(Duration::from_millis(50).min(within));
+    }
 }
 
 impl Drop for Connection {
@@ -132,6 +139,7 @@ impl Rig {
         let dialling = Arc::clone(&venue);
         let dial: Dial = Arc::new(move |symbols, listener| {
             lock(&dialling.dials).push(names(symbols));
+            lock(&dialling.closed_at_dial).push(dialling.closed());
             lock(&dialling.listeners).push(listener);
             let open = dialling.open_now.fetch_add(1, Ordering::SeqCst) + 1;
             dialling.most_open.fetch_max(open, Ordering::SeqCst);
@@ -166,7 +174,9 @@ impl Rig {
     }
 
     fn carried(&self) -> Vec<String> {
-        names(&self.hub.status(SOURCE).carried)
+        // The hub keys markets by `id_key`, which is lower case.
+        let carried = self.hub.status(SOURCE).carried;
+        carried.iter().map(|key| key.to_uppercase()).collect()
     }
 }
 
@@ -191,6 +201,7 @@ fn two_charts_and_a_row_on_one_symbol_are_one_subscription_and_the_last_reader_c
     assert_eq!(rig.carried(), ["AAPL"]);
 
     drop(other_chart);
+    rig.sync();
     assert_eq!(
         rig.venue.closed(),
         1,
@@ -461,6 +472,40 @@ fn a_refusal_is_reported_until_a_trade_arrives_or_the_connection_is_opened_again
     );
 }
 
+#[test]
+fn a_connection_is_gone_before_the_next_is_dialled() {
+    let rig = Rig::new(Some(30));
+    let chart = rig.reader();
+    chart.want(wants(Want::FocusedChart, &["AAPL"]));
+    rig.sync();
+
+    // A new login: the venue refuses a second connection while the first is open, so the first
+    // must have finished closing when the second is dialled.
+    rig.plan.stamp.store(2, Ordering::SeqCst);
+    rig.sync();
+    assert_eq!(*lock(&rig.venue.closed_at_dial), [0, 1]);
+
+    // The same when a connection that cannot change in place is replaced.
+    rig.venue.in_place.store(false, Ordering::SeqCst);
+    chart.want(wants(Want::FocusedChart, &["MSFT"]));
+    rig.sync();
+    assert_eq!(*lock(&rig.venue.closed_at_dial), [0, 1, 2]);
+}
+
+#[test]
+fn a_reader_that_returns_at_once_finds_the_connection_still_open() {
+    let rig = Rig::new(Some(30));
+    let first = rig.reader();
+    first.want(wants(Want::Row, &["AAPL"]));
+    rig.sync();
+    drop(first);
+    let second = rig.reader();
+    second.want(wants(Want::Row, &["AAPL"]));
+    rig.sync();
+    assert_eq!(rig.venue.dialled(), 1, "no second connection");
+    assert_eq!(rig.venue.closed(), 0);
+}
+
 /// The venue's own connection on `hub`, signed in with the developer's keys; `None` without them.
 fn live_reader(hub: &'static TradeHub) -> Option<(TradeFeed, &'static dyn QuoteStream)> {
     use degenview_market::ports::fakes::Rig;
@@ -522,7 +567,7 @@ fn live_alpaca_one_connection_serves_a_row_and_a_chart_and_a_second_is_refused()
     // Another stock joins: the same connection is changed in place and carries all three.
     chart.want(wants(Want::FocusedChart, &["AAPL", "MSFT"]));
     assert!(heard(&chart, "MSFT", 60), "no MSFT trade in 60 s");
-    assert_eq!(names(&hub.status(SOURCE).carried), ["AAPL", "MSFT", "SPY"]);
+    assert_eq!(hub.status(SOURCE).carried, ["aapl", "msft", "spy"]);
 
     // The account has one connection: a second hub's is refused, and says so.
     let second: &'static TradeHub = Box::leak(Box::default());

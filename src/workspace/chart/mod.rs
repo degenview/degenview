@@ -133,8 +133,8 @@ pub(super) struct Chart {
     pub(super) live: Option<LiveMark>,
     /// The live klines of the bucket forming, when the timeframe is folded from finer ones.
     pub(super) live_fold: LiveFold,
-    /// The time of the newest trade drawn into the candles (`apply_trades`): a trade already drawn
-    /// is not drawn again, and one older than the fetch now out (`fetch_began_ms`) is left to its
+    /// The time of the newest trade drawn into the candles (`apply_trades`): an older one is not
+    /// drawn, nor one older than the fetch now out (`fetch_began_ms`), which is left to its
     /// answer.
     pub(super) last_trade_ms: Option<i64>,
     /// Prediction markets: the choices charted together as lines, when there are several.
