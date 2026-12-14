@@ -412,7 +412,10 @@ fn header(
     let chip_text = if !descriptor.real_money {
         Some(tr_c!("test environment badge", "Test"))
     } else if descriptor.experimental {
-        Some(tr_c!("badge on a broker not yet checked with a real key", "Experimental"))
+        Some(tr_c!(
+            "badge on a broker not yet checked with a real key",
+            "Experimental"
+        ))
     } else {
         None
     };
