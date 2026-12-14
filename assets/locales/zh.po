@@ -91,6 +91,14 @@ msgstr "Tiingo 品种的写法如 EURUSD 或 XAUUSD"
 msgid "biquote markets are written like EURUSD, US500 or AAPL"
 msgstr "biquote 市场的写法如 EURUSD、US500 或 AAPL"
 
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Vietnam indices"
+msgstr "越南指数"
+
+#: src/model/watchlist/text.rs
+msgid "VCI markets are written like FPT or VNINDEX"
+msgstr "VCI 市场的写法如 FPT 或 VNINDEX"
+
 #: src/ui/setup/words.rs
 msgid "A few free keys unlock more markets and features. Every step is optional."
 msgstr "几个免费密钥即可解锁更多市场和功能。每一步都是可选的。"

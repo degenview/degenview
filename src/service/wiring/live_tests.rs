@@ -2327,6 +2327,57 @@ fn live_biquote_searches_charts_and_quotes_every_kind_of_market() {
 
 #[test]
 #[ignore = "needs the network"]
+fn live_vci_serves_candles_search_and_quotes() {
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::exchange::Market;
+    let vci = &venues().vci;
+    for (typed, id) in [("fpt", "FPT"), ("vnindex", "VNINDEX")] {
+        let hits = search(vci, typed).expect(typed);
+        assert!(
+            hits.iter().any(|hit| hit.full_symbol == id),
+            "{typed}: {hits:?}"
+        );
+        let market = symbol(DataSource::Vci, id);
+        for length in ["1m", "30m", "1h", "4h", "1d", "1W"] {
+            let candles = vci
+                .fetch_candles(&CandleRequest::latest(
+                    &market,
+                    Timeframe::parse(length).unwrap(),
+                    100,
+                ))
+                .expect(length);
+            assert!(!candles.is_empty(), "{id} {length}");
+            assert!(
+                candles
+                    .windows(2)
+                    .all(|pair| pair[0].open_time < pair[1].open_time),
+                "{id} {length}"
+            );
+        }
+    }
+    let asked: Vec<_> = ["FPT", "VNINDEX", "NOSUCHMARKET"]
+        .map(|id| QuoteRequest::plain(DataSource::Vci, id))
+        .into();
+    let fetched = vci.fetch_quotes(Market::Spot, &asked).expect("quotes");
+    assert_eq!(fetched.outcome.quotes.len(), 2);
+    assert!(fetched.outcome.rejected.contains("NOSUCHMARKET"));
+    assert!(fetched.outcome.quotes["FPT"].previous_day_price.is_some());
+    // A window before the listing answers empty, not an error.
+    let market = symbol(DataSource::Vci, "FPT");
+    let old = vci
+        .fetch_candles(&CandleRequest::between(
+            &market,
+            Timeframe::DAY_1,
+            0,
+            946_684_800_000,
+            10,
+        ))
+        .expect("old range");
+    assert!(old.is_empty());
+}
+
+#[test]
+#[ignore = "needs the network"]
 fn live_bitstamp_serves_candles_pairs_quotes_and_every_native() {
     use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
 

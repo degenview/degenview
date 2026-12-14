@@ -163,6 +163,7 @@ pub enum McpSource {
     Yahoo,
     Oanda,
     Biquote,
+    Vci,
     Cryptocap,
     Formula,
     /// The user's own data. Needs the data_sources.read permission as well.
@@ -190,6 +191,7 @@ impl McpSource {
             Self::Yahoo => DataSource::Yahoo,
             Self::Oanda => DataSource::Oanda,
             Self::Biquote => DataSource::Biquote,
+            Self::Vci => DataSource::Vci,
             Self::Cryptocap => DataSource::CryptoCap,
             Self::Formula => DataSource::Formula,
             Self::Custom => DataSource::Custom,

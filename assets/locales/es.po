@@ -91,6 +91,14 @@ msgstr "Los instrumentos de Tiingo se escriben como EURUSD o XAUUSD"
 msgid "biquote markets are written like EURUSD, US500 or AAPL"
 msgstr "Los mercados de biquote se escriben como EURUSD, US500 o AAPL"
 
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Vietnam indices"
+msgstr "Índices de Vietnam"
+
+#: src/model/watchlist/text.rs
+msgid "VCI markets are written like FPT or VNINDEX"
+msgstr "Los mercados de VCI se escriben como FPT o VNINDEX"
+
 #: src/ui/setup/words.rs
 msgid "A few free keys unlock more markets and features. Every step is optional."
 msgstr "Unas pocas claves gratuitas desbloquean más mercados y funciones. Todos los pasos son opcionales."

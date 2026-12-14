@@ -731,6 +731,15 @@ impl SymbolPicker {
                     .push((rows.items.len(), tr!("Crypto market cap").to_owned()));
                 rows.items.extend(caps.into_iter().map(Item::Market));
             }
+            let vietnam: Vec<SearchResult> = search::vietnam_indices()
+                .into_iter()
+                .filter(in_scope)
+                .collect();
+            if !vietnam.is_empty() {
+                rows.heads
+                    .push((rows.items.len(), tr!("Vietnam indices").to_owned()));
+                rows.items.extend(vietnam.into_iter().map(Item::Market));
+            }
             return rows;
         }
         let recent: Vec<SearchResult> = self

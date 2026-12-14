@@ -768,7 +768,7 @@ impl ChartCard {
     /// market's own symbol.
     fn header_name(&self, symbol: &str, source: DataSource) -> String {
         match (&self.title, &self.listing) {
-            (None, Some(listing)) if source.trades_us_session() => listing.company.clone(),
+            (None, Some(listing)) if source.lists_stocks() => listing.company.clone(),
             _ => self.display_title(symbol, source),
         }
     }
