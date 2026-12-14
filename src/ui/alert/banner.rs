@@ -1,13 +1,18 @@
 //! The in-app alert banner: a capsule at the top of the window when a price alert fires, gone
 //! after six seconds or on ✕. One slot, so a newer alert replaces an older one rather than
 //! stacking.
+//!
+//! The state is shared (`SharedAlertBanner`) and every workspace window paints it: egui keeps an
+//! area in the viewport that drew it, and the app's own root viewport is never on screen.
 
 use crate::i18n::tr;
 use crate::model::alert::notification::banners_enabled;
 use crate::model::alert::{AlertNotificationSettings, AlertTriggerEvent};
 use crate::ui::icons::{self, Icon};
 use crate::ui::{kit, theme};
+use degenview_market_core::lock::lock;
 use eframe::egui::{self, Align2, Color32, Id, Vec2};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// How long a banner stays up on its own.
@@ -29,6 +34,31 @@ impl Banner {
 #[derive(Default)]
 pub struct AlertBannerState {
     price: Option<Banner>,
+}
+
+/// The one banner slot, shared by the app and every window that paints it.
+#[derive(Clone, Default)]
+pub struct SharedAlertBanner(Arc<Mutex<AlertBannerState>>);
+
+impl SharedAlertBanner {
+    /// Shows a price alert unless banners are switched off. Returns whether it was shown.
+    pub fn show_price(
+        &self,
+        event: &AlertTriggerEvent,
+        settings: &AlertNotificationSettings,
+        now_ms: i64,
+    ) -> bool {
+        lock(&self.0).show_price(event, settings, now_ms)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        lock(&self.0).is_empty()
+    }
+
+    /// Paints the banner into the window `ctx` belongs to, if one is up.
+    pub fn show(&self, ctx: &egui::Context, now_ms: i64) {
+        show(ctx, &mut lock(&self.0), now_ms);
+    }
 }
 
 /// "BTC reached $70,000.00".
@@ -240,6 +270,34 @@ mod tests {
             ..Default::default()
         };
         assert!(state.show_price(&event(1), &no_macos, 0));
+    }
+
+    #[test]
+    fn a_shared_banner_is_painted_by_every_window() {
+        // Each window is its own egui viewport, with its own context here; a banner drawn only
+        // into the app's root viewport (hidden) is never seen.
+        let banner = SharedAlertBanner::default();
+        let windows: Vec<egui::Context> = (0..2).map(|_| egui::Context::default()).collect();
+        let painted = |ctx: &egui::Context, now: i64| {
+            let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+                banner.show(ui.ctx(), now);
+            });
+            output.textures_delta.clear();
+            !output.shapes.is_empty()
+        };
+        assert!(windows.iter().all(|ctx| !painted(ctx, 1_000)));
+        assert!(banner.show_price(&event(1), &AlertNotificationSettings::default(), 1_000));
+        assert!(
+            windows.iter().all(|ctx| painted(ctx, 1_500)),
+            "every window paints the one banner"
+        );
+        assert!(
+            windows
+                .iter()
+                .all(|ctx| !painted(ctx, 1_000 + AUTO_DISMISS_MS)),
+            "and every window drops it when it expires"
+        );
+        assert!(banner.is_empty());
     }
 
     #[test]

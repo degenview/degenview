@@ -23,7 +23,7 @@ use crate::service::alert::macos_notifications::Notifier;
 use crate::service::fx::FxRateService;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::{SharedStore, Store};
-use crate::ui::alert::banner::{self, AlertBannerState};
+use crate::ui::alert::banner::SharedAlertBanner;
 use degenview_market_core::lock::lock;
 use eframe::egui;
 use fx::AlertFxFeed;
@@ -40,7 +40,7 @@ pub(super) struct AlertCoordinator {
     registration: AlertRegistration,
     fx: AlertFxFeed,
     window: AlertsWindow,
-    banner: AlertBannerState,
+    banner: SharedAlertBanner,
 }
 
 impl AlertCoordinator {
@@ -66,7 +66,7 @@ impl AlertCoordinator {
             registration: AlertRegistration::new(notifier, service, control),
             fx: AlertFxFeed::new(fx_rates),
             window: AlertsWindow::default(),
-            banner: AlertBannerState::default(),
+            banner: SharedAlertBanner::default(),
         }
     }
 
@@ -110,10 +110,9 @@ impl AlertCoordinator {
         }
     }
 
-    /// Takes the banner's expired messages away and draws the rest.
-    pub(super) fn show_banner(&mut self, ctx: &egui::Context, now: i64) {
-        self.banner.expire(now);
-        banner::show(ctx, &mut self.banner, now);
+    /// The banner slot every workspace window paints.
+    pub(super) fn banner(&self) -> &SharedAlertBanner {
+        &self.banner
     }
 
     /// An active alert is converted from its market's quote.
@@ -183,7 +182,7 @@ impl AlertCoordinator {
 }
 
 impl DegenViewApp {
-    pub(super) fn tick_alerts(&mut self) {
+    pub(super) fn tick_alerts(&mut self, ctx: &egui::Context) {
         let tabs = &self.tabs;
         self.alerts.tick(
             &self.store,
@@ -197,6 +196,11 @@ impl DegenViewApp {
                 })
             },
         );
+        // The banner is painted by the tab windows, which have nothing else to wake them: keep
+        // them drawing while it is up, so it appears, expires and is dismissed in all of them.
+        if !self.alerts.banner().is_empty() {
+            self.tabs.repaint_windows(ctx);
+        }
     }
 
     /// Shows the Alerts window while it is open.
