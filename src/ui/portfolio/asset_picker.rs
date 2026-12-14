@@ -38,7 +38,8 @@ pub const CRYPTO_SOURCES: [DataSource; 14] = [
     DataSource::CoinGecko,
     DataSource::DexScreener,
 ];
-pub const STOCK_SOURCES: [DataSource; 3] = [DataSource::Alpaca, DataSource::Yahoo, DataSource::Vci];
+/// Vietcap is not among them: its shares are priced in dong, which a portfolio cannot hold.
+pub const STOCK_SOURCES: [DataSource; 2] = [DataSource::Alpaca, DataSource::Yahoo];
 
 /// A provider's ticker search: results, or why there are none.
 pub type SearchFn =
@@ -781,13 +782,12 @@ mod tests {
             asked,
             vec![
                 (DataSource::Alpaca, "aapl".to_owned()),
-                (DataSource::Vci, "aapl".to_owned()),
                 (DataSource::Yahoo, "aapl".to_owned())
             ]
         );
         state.select_tab(PickerTab::Stocks);
         assert!(
-            state.results().len() == 3,
+            state.results().len() == 2,
             "re-selecting the same tab changes nothing"
         );
         assert_eq!(state.sources(), STOCK_SOURCES);

@@ -353,3 +353,77 @@ fn a_daily_range_ending_on_a_bar_open_keeps_the_days_before_it() {
     assert_eq!(body["to"], end / 1_000 - 1);
     assert_eq!(body["countBack"], 3, "one further than the two wanted");
 }
+
+const INDEX_DAYS: &str = r#"[{"t":["1796947200","1797206400"],"o":["1658.92","1669.75"],"h":["1670","1672"],"l":["1650","1660"],"c":["1658.92","1664.3"],"v":["1","1"]}]"#;
+
+#[test]
+fn an_index_is_priced_from_its_last_two_days_not_from_the_board() {
+    // The board answers an index with zeros and no reference price; the chart has its closes.
+    let rig = Rig::new();
+    rig.http.on("/getList", QUOTES);
+    rig.http.on("/gap-chart", INDEX_DAYS);
+    let asked = [
+        QuoteRequest::plain(DataSource::Vci, "FPT"),
+        QuoteRequest::plain(DataSource::Vci, "VNINDEX"),
+    ];
+    let fetched = venue(&rig)
+        .fetch_quotes(Market::Spot, &asked)
+        .expect("quotes");
+    let index = &fetched.outcome.quotes["VNINDEX"];
+    assert_eq!(index.price, 1664.3);
+    assert_eq!(index.previous_day_price, Some(1658.92));
+    assert_eq!(fetched.outcome.quotes["FPT"].price, 47700.0);
+    assert!(fetched.outcome.rejected.is_empty());
+    let sent = rig.http.sent();
+    let board: serde_json::Value =
+        serde_json::from_str(&sent[0].body.clone().expect("a body")).expect("json body");
+    assert_eq!(
+        board["symbols"],
+        serde_json::json!(["FPT"]),
+        "no index on the board"
+    );
+    let chart: serde_json::Value =
+        serde_json::from_str(&sent[1].body.clone().expect("a body")).expect("json body");
+    assert_eq!(chart["symbols"], serde_json::json!(["VNINDEX"]));
+    assert_eq!(chart["timeFrame"], "ONE_DAY");
+    assert_eq!(chart["countBack"], 2);
+}
+
+#[test]
+fn an_index_with_no_days_is_rejected_and_a_failed_chart_is_reported() {
+    let rig = Rig::new();
+    rig.http.on("/gap-chart", "[]");
+    let asked = [QuoteRequest::plain(DataSource::Vci, "VN30")];
+    let fetched = venue(&rig)
+        .fetch_quotes(Market::Spot, &asked)
+        .expect("quotes");
+    assert!(fetched.outcome.rejected.contains("VN30"));
+
+    let rig = Rig::new();
+    rig.http.on_raw("/gap-chart", 429, "busy", &[]);
+    let asked = [QuoteRequest::plain(DataSource::Vci, "VN30")];
+    let fetched = venue(&rig)
+        .fetch_quotes(Market::Spot, &asked)
+        .expect("quotes");
+    assert!(fetched.outcome.quotes.is_empty());
+    assert_eq!(fetched.outcome.failed.len(), 1);
+    assert_eq!(fetched.outcome.failed[0].1.kind, ErrorKind::RateLimited);
+}
+
+#[test]
+fn a_failed_board_fails_its_shares_and_not_the_indices() {
+    let rig = Rig::new();
+    rig.http.on_raw("/getList", 500, "broken", &[]);
+    rig.http.on("/gap-chart", INDEX_DAYS);
+    let asked = [
+        QuoteRequest::plain(DataSource::Vci, "FPT"),
+        QuoteRequest::plain(DataSource::Vci, "VNINDEX"),
+    ];
+    let fetched = venue(&rig)
+        .fetch_quotes(Market::Spot, &asked)
+        .expect("quotes");
+    assert_eq!(fetched.outcome.quotes["VNINDEX"].price, 1664.3);
+    assert_eq!(fetched.outcome.failed.len(), 1);
+    assert_eq!(fetched.outcome.failed[0].0, ["FPT"]);
+    assert!(fetched.outcome.failed[0].1.is_transient());
+}

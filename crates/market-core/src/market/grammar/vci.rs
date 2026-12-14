@@ -39,7 +39,7 @@ pub const HEADLINE_INDICES: [(&str, &str); 6] = [
 ];
 
 /// Whether `id` names one of the indices.
-pub(crate) fn is_index(id: &str) -> bool {
+pub fn is_index(id: &str) -> bool {
     INDICES
         .iter()
         .any(|index| index.eq_ignore_ascii_case(id.trim()))

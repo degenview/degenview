@@ -78,6 +78,16 @@ impl KlineEndpoint for Klines<'_> {
     }
 }
 
+/// The newest `count` daily bars of `id`, oldest first.
+pub(super) fn recent_days(
+    http: &dyn Http,
+    clock: &dyn Clock,
+    id: &str,
+    count: usize,
+) -> Result<Vec<Kline>, ProviderError> {
+    Klines { http, clock }.page(id, Timeframe::DAY_1, count, None)
+}
+
 impl CandleSource for Vci {
     fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
         kline_endpoint::candles(

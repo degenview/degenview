@@ -373,7 +373,7 @@ impl DataSource {
     }
 
     /// Whether `symbol` is one of Vietcap's index boards.
-    fn is_vci_index(self, symbol: &str) -> bool {
+    pub fn is_vci_index(self, symbol: &str) -> bool {
         self == Self::Vci && grammar::vci::is_index(symbol)
     }
 
