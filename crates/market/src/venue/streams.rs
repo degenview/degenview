@@ -110,8 +110,26 @@ pub struct StreamTick {
 /// message that is not a price, several where a venue puts many markets in one.
 pub type TickParser = fn(&str) -> Vec<StreamTick>;
 
+/// Turns one text message of a venue's ticker socket into what it refuses, if it is a refusal.
+pub type RefusalParser = fn(&str) -> Option<StreamRefusal>;
+
 /// What a venue adds to a tick its parser read, from what only the venue holds.
 pub type TickFinisher = Arc<dyn Fn(&mut StreamTick) + Send + Sync>;
+
+/// Why a ticker socket's venue turned a connection or subscription down.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StreamRefusal {
+    /// The account already has the connections its plan allows (Alpaca: error 406).
+    ConnectionLimit,
+    /// More symbols than the plan carries (Alpaca: 405).
+    SymbolLimit,
+    /// The login was not accepted or not given in time (Alpaca: 401, 402, 404).
+    Login,
+    /// The plan does not include this feed (Alpaca: 409).
+    NotSubscribed,
+    /// Any other error code of the venue.
+    Other(u16),
+}
 
 /// A venue whose watchlist prices come from one shared ticker socket, REST filling in.
 pub trait QuoteStream: Send + Sync {
@@ -137,11 +155,24 @@ pub trait QuoteStream: Send + Sync {
         0
     }
 
-    /// Whether the socket follows only the focused row, not every visible market of the source.
-    /// Alpaca's free plan allows one connection and a small symbol allowance, so it streams the
-    /// stock each sidebar has selected alone; the others are polled.
-    fn focused_only(&self) -> bool {
+    /// Whether the socket carries only the markets some reader names (a watchlist's selected
+    /// row, an open chart), not every visible market of the source. Alpaca's free plan allows one
+    /// connection and a small symbol allowance, so the app opens one for the union of what is
+    /// asked (`service::live::trades`), and everything else is polled.
+    fn named_only(&self) -> bool {
         false
+    }
+
+    /// The most markets one connection of this socket may carry, where the plan caps it
+    /// (`named_only` sockets): the app keeps the union within it, most wanted first.
+    fn symbol_allowance(&self) -> Option<usize> {
+        None
+    }
+
+    /// How to read a text message of the socket that refuses: the connection or the symbols were
+    /// not accepted. The tick parser skips such a message, so it is read here.
+    fn refusals(&self) -> Option<RefusalParser> {
+        None
     }
 
     /// The messages that make an open socket carrying `from` carry `to`, for a venue whose

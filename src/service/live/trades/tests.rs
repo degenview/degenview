@@ -1,0 +1,540 @@
+use super::*;
+use crate::service::notify::counting::counter;
+use degenview_market::venue::socket::{Keepalive, Session};
+use degenview_market::venue::streams::TickParser;
+use degenview_market_core::market::quote::SourceQuote;
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+
+const SOURCE: DataSource = DataSource::Alpaca;
+
+fn symbol(name: &str) -> VenueSymbol {
+    VenueSymbol::new(SOURCE, name)
+}
+
+fn wants(want: Want, names: &[&str]) -> Wants {
+    names.iter().map(|name| (want, symbol(name))).collect()
+}
+
+fn names(symbols: &[VenueSymbol]) -> Vec<String> {
+    let mut names: Vec<String> = symbols.iter().map(|s| s.as_str().to_owned()).collect();
+    names.sort();
+    names
+}
+
+fn trade(name: &str, price: f64) -> StreamTick {
+    StreamTick {
+        source: SOURCE,
+        product_id: name.to_owned(),
+        quote: SourceQuote {
+            price,
+            timestamp_ms: Some(1_000),
+            ..SourceQuote::default()
+        },
+    }
+}
+
+/// The plan's side of the stand-in venue: whether its login is there, which login it is, and how
+/// many symbols a connection carries.
+struct Plan {
+    available: AtomicBool,
+    stamp: AtomicU64,
+    allowance: Option<usize>,
+}
+
+impl QuoteStream for Plan {
+    fn open(&self, _: &[VenueSymbol]) -> (Session, TickParser) {
+        let session = Session {
+            url: "ws://127.0.0.1:1".to_owned(),
+            host: "127.0.0.1".to_owned(),
+            port: 1,
+            subscribe: Vec::new(),
+            max_data_silence: Duration::from_secs(60),
+            keepalive: Keepalive::Frame,
+        };
+        (session, |_| Vec::new())
+    }
+
+    fn available(&self) -> bool {
+        self.available.load(Ordering::SeqCst)
+    }
+
+    fn login_stamp(&self) -> u64 {
+        self.stamp.load(Ordering::SeqCst)
+    }
+
+    fn named_only(&self) -> bool {
+        true
+    }
+
+    fn symbol_allowance(&self) -> Option<usize> {
+        self.allowance
+    }
+}
+
+/// The connections the stand-in venue was asked for.
+#[derive(Default)]
+struct Venue {
+    dials: Mutex<Vec<Vec<String>>>,
+    retargets: Mutex<Vec<Vec<String>>>,
+    listeners: Mutex<Vec<Arc<dyn Listener>>>,
+    open_now: AtomicUsize,
+    most_open: AtomicUsize,
+    closed: AtomicUsize,
+    /// Whether a connection changes its subscriptions without reconnecting.
+    in_place: AtomicBool,
+}
+
+impl Venue {
+    fn dialled(&self) -> usize {
+        lock(&self.dials).len()
+    }
+
+    fn closed(&self) -> usize {
+        self.closed.load(Ordering::SeqCst)
+    }
+
+    /// What the newest connection reports to.
+    fn listener(&self) -> Arc<dyn Listener> {
+        lock(&self.listeners).last().cloned().expect("a connection")
+    }
+}
+
+struct Connection(Arc<Venue>);
+
+impl Line for Connection {
+    fn retarget(&mut self, symbols: &[VenueSymbol]) -> bool {
+        if !self.0.in_place.load(Ordering::SeqCst) {
+            return false;
+        }
+        lock(&self.0.retargets).push(names(symbols));
+        true
+    }
+}
+
+impl Drop for Connection {
+    fn drop(&mut self) {
+        self.0.open_now.fetch_sub(1, Ordering::SeqCst);
+        self.0.closed.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
+struct Rig {
+    hub: &'static TradeHub,
+    plan: &'static Plan,
+    venue: Arc<Venue>,
+    dial: Dial,
+}
+
+impl Rig {
+    fn new(allowance: Option<usize>) -> Self {
+        let venue = Arc::new(Venue::default());
+        venue.in_place.store(true, Ordering::SeqCst);
+        let dialling = Arc::clone(&venue);
+        let dial: Dial = Arc::new(move |symbols, listener| {
+            lock(&dialling.dials).push(names(symbols));
+            lock(&dialling.listeners).push(listener);
+            let open = dialling.open_now.fetch_add(1, Ordering::SeqCst) + 1;
+            dialling.most_open.fetch_max(open, Ordering::SeqCst);
+            Box::new(Connection(Arc::clone(&dialling)))
+        });
+        Self {
+            hub: Box::leak(Box::default()),
+            plan: Box::leak(Box::new(Plan {
+                available: AtomicBool::new(true),
+                stamp: AtomicU64::new(1),
+                allowance,
+            })),
+            venue,
+            dial,
+        }
+    }
+
+    fn reader(&self) -> TradeFeed {
+        self.counted().0
+    }
+
+    fn counted(&self) -> (TradeFeed, Arc<AtomicUsize>) {
+        let (notify, calls) = counter();
+        let feed = self
+            .hub
+            .feed(SOURCE, self.plan, Arc::clone(&self.dial), notify);
+        (feed, calls)
+    }
+
+    fn sync(&self) {
+        self.hub.sync();
+    }
+
+    fn carried(&self) -> Vec<String> {
+        names(&self.hub.status(SOURCE).carried)
+    }
+}
+
+#[test]
+fn two_charts_and_a_row_on_one_symbol_are_one_subscription_and_the_last_reader_closes_it() {
+    let rig = Rig::new(Some(30));
+    let (row, chart, other_chart) = (rig.reader(), rig.reader(), rig.reader());
+    row.want(wants(Want::Row, &["AAPL"]));
+    chart.want(wants(Want::FocusedChart, &["AAPL"]));
+    other_chart.want(wants(Want::Chart, &["AAPL"]));
+    rig.sync();
+    assert_eq!(*lock(&rig.venue.dials), [["AAPL"]], "one connection, once");
+    assert_eq!(rig.carried(), ["AAPL"]);
+
+    // Two of the three leave: the market is still wanted, and nothing on the wire changes.
+    drop(row);
+    drop(chart);
+    rig.sync();
+    assert_eq!(rig.venue.dialled(), 1);
+    assert!(lock(&rig.venue.retargets).is_empty());
+    assert_eq!(rig.venue.closed(), 0, "the last chart still wants it");
+    assert_eq!(rig.carried(), ["AAPL"]);
+
+    drop(other_chart);
+    assert_eq!(
+        rig.venue.closed(),
+        1,
+        "the last reader closes the connection"
+    );
+    assert!(rig.carried().is_empty());
+    rig.sync();
+    assert_eq!(rig.venue.dialled(), 1, "and nothing opens it again");
+}
+
+#[test]
+fn a_change_of_what_is_wanted_is_made_on_the_open_connection() {
+    let rig = Rig::new(Some(30));
+    let (row, chart) = (rig.reader(), rig.reader());
+    row.want(wants(Want::Row, &["AAPL"]));
+    rig.sync();
+
+    // Selecting another row moves the one subscription.
+    row.want(wants(Want::Row, &["MSFT"]));
+    rig.sync();
+    assert_eq!(*lock(&rig.venue.retargets), [["MSFT"]]);
+
+    // A chart of a stock no watchlist shows joins the union.
+    chart.want(wants(Want::FocusedChart, &["TSLA"]));
+    rig.sync();
+    assert_eq!(lock(&rig.venue.retargets)[1], ["MSFT", "TSLA"]);
+
+    // Nothing changed: nothing is sent.
+    rig.sync();
+    assert_eq!(lock(&rig.venue.retargets).len(), 2);
+    assert_eq!(rig.venue.dialled(), 1, "never a second connection");
+    assert_eq!(rig.venue.closed(), 0);
+    assert_eq!(rig.venue.most_open.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn a_connection_that_cannot_change_in_place_is_replaced_never_joined_by_another() {
+    let rig = Rig::new(Some(30));
+    rig.venue.in_place.store(false, Ordering::SeqCst);
+    let row = rig.reader();
+    row.want(wants(Want::Row, &["AAPL"]));
+    rig.sync();
+    row.want(wants(Want::Row, &["MSFT"]));
+    rig.sync();
+
+    assert_eq!(*lock(&rig.venue.dials), [["AAPL"], ["MSFT"]]);
+    assert_eq!(rig.venue.closed(), 1);
+    assert_eq!(rig.venue.most_open.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn a_changed_login_reopens_the_one_connection_and_a_removed_one_closes_it() {
+    let rig = Rig::new(Some(30));
+    let chart = rig.reader();
+    chart.want(wants(Want::FocusedChart, &["AAPL"]));
+    rig.sync();
+    assert_eq!(rig.venue.dialled(), 1);
+
+    // Keys replaced: the connection signs in again, and is never two at once.
+    rig.plan.stamp.store(2, Ordering::SeqCst);
+    rig.sync();
+    assert_eq!(rig.venue.dialled(), 2);
+    assert_eq!(rig.venue.closed(), 1);
+    assert_eq!(rig.venue.most_open.load(Ordering::SeqCst), 1);
+    assert_eq!(rig.carried(), ["AAPL"]);
+
+    // Keys removed: no connection, the chart is polled, and it still wants its market.
+    rig.plan.available.store(false, Ordering::SeqCst);
+    rig.plan.stamp.store(3, Ordering::SeqCst);
+    rig.sync();
+    assert_eq!(rig.venue.closed(), 2);
+    assert!(rig.carried().is_empty());
+    assert!(chart.wants_any());
+
+    // Keys saved again: it opens with them.
+    rig.plan.available.store(true, Ordering::SeqCst);
+    rig.plan.stamp.store(4, Ordering::SeqCst);
+    rig.sync();
+    assert_eq!(rig.venue.dialled(), 3);
+    assert_eq!(rig.carried(), ["AAPL"]);
+}
+
+#[test]
+fn a_reader_that_wants_before_the_keys_exist_is_served_once_they_do() {
+    let rig = Rig::new(Some(30));
+    rig.plan.available.store(false, Ordering::SeqCst);
+    let chart = rig.reader();
+    chart.want(wants(Want::FocusedChart, &["AAPL"]));
+    rig.sync();
+    assert_eq!(rig.venue.dialled(), 0, "no keys, nothing to connect with");
+
+    rig.plan.available.store(true, Ordering::SeqCst);
+    rig.plan.stamp.store(2, Ordering::SeqCst);
+    rig.sync();
+    assert_eq!(rig.carried(), ["AAPL"]);
+}
+
+#[test]
+fn the_allowance_keeps_the_selected_rows_then_the_focused_chart_and_says_what_it_cut() {
+    let rig = Rig::new(Some(3));
+    let (rows, focused, charts) = (rig.reader(), rig.reader(), rig.reader());
+    rows.want(wants(Want::Row, &["ROWB"]));
+    focused.want(wants(Want::FocusedChart, &["FOCUS"]));
+    charts.want(wants(Want::Chart, &["AAA", "BBB", "CCC"]));
+    rig.sync();
+    assert_eq!(rig.carried(), ["AAA", "FOCUS", "ROWB"]);
+    let status = rig.hub.status(SOURCE);
+    assert_eq!(status.beyond_allowance, 2);
+
+    // A second selected row takes a chart's place, and the focused chart keeps its own.
+    rows.want(wants(Want::Row, &["ROWB", "ROWA"]));
+    rig.sync();
+    assert_eq!(rig.carried(), ["FOCUS", "ROWA", "ROWB"]);
+    assert_eq!(rig.hub.status(SOURCE).beyond_allowance, 3);
+}
+
+#[test]
+fn a_market_wanted_twice_takes_the_stronger_want() {
+    let rig = Rig::new(Some(1));
+    let (chart, row) = (rig.reader(), rig.reader());
+    chart.want(wants(Want::Chart, &["AAPL", "MSFT"]));
+    row.want(wants(Want::Row, &["MSFT"]));
+    rig.sync();
+    assert_eq!(
+        rig.carried(),
+        ["MSFT"],
+        "the row that wants it ranks it first"
+    );
+}
+
+#[test]
+fn a_trade_reaches_every_reader_of_its_market_and_no_other_and_wakes_each_once() {
+    let rig = Rig::new(Some(30));
+    let ((row, row_wakes), (chart, chart_wakes), (other, other_wakes)) =
+        (rig.counted(), rig.counted(), rig.counted());
+    row.want(wants(Want::Row, &["AAPL"]));
+    // A stock no watchlist has: only this chart wants it.
+    chart.want(wants(Want::FocusedChart, &["AAPL", "NOLIST"]));
+    other.want(wants(Want::Chart, &["MSFT"]));
+    rig.sync();
+    let line = rig.venue.listener();
+
+    assert!(line.tick(trade("AAPL", 190.0)));
+    assert!(line.tick(trade("AAPL", 190.5)));
+    assert!(line.tick(trade("NOLIST", 12.0)));
+
+    let heard = |feed: &TradeFeed| -> Vec<(String, f64)> {
+        feed.drain()
+            .into_iter()
+            .map(|tick| (tick.product_id, tick.quote.price))
+            .collect()
+    };
+    assert_eq!(
+        heard(&row),
+        [("AAPL".to_owned(), 190.0), ("AAPL".to_owned(), 190.5)],
+        "the row and the chart consume the same trades"
+    );
+    assert_eq!(
+        heard(&chart),
+        [
+            ("AAPL".to_owned(), 190.0),
+            ("AAPL".to_owned(), 190.5),
+            ("NOLIST".to_owned(), 12.0)
+        ]
+    );
+    assert!(heard(&other).is_empty(), "MSFT traded nothing");
+    assert_eq!(row_wakes.load(Ordering::SeqCst), 1, "a burst is one wake");
+    assert_eq!(chart_wakes.load(Ordering::SeqCst), 1);
+    assert_eq!(other_wakes.load(Ordering::SeqCst), 0);
+    assert!(row.drain().is_empty(), "a trade is handed over once");
+
+    // Drained, the next trade wakes it again.
+    line.tick(trade("AAPL", 191.0));
+    assert_eq!(row_wakes.load(Ordering::SeqCst), 2);
+}
+
+#[test]
+fn a_trade_of_a_market_nobody_wants_any_more_is_not_kept() {
+    let rig = Rig::new(Some(30));
+    let row = rig.reader();
+    row.want(wants(Want::Row, &["AAPL"]));
+    rig.sync();
+    let line = rig.venue.listener();
+    row.want(wants(Want::Row, &["MSFT"]));
+    // The unsubscribe has not reached the venue yet: a late trade of the old market is not handed on.
+    line.tick(trade("AAPL", 190.0));
+    assert!(row.drain().is_empty());
+}
+
+#[test]
+fn a_reader_nobody_drains_keeps_the_newest_trades_only() {
+    let rig = Rig::new(Some(30));
+    let row = rig.reader();
+    row.want(wants(Want::Row, &["AAPL"]));
+    rig.sync();
+    let line = rig.venue.listener();
+    for n in 0..(INBOX_CAPACITY + 10) {
+        line.tick(trade("AAPL", n as f64 + 1.0));
+    }
+    let held = row.drain();
+    assert_eq!(held.len(), INBOX_CAPACITY);
+    assert_eq!(
+        held.last().unwrap().quote.price,
+        (INBOX_CAPACITY + 10) as f64
+    );
+}
+
+#[test]
+fn a_break_is_a_gap_for_the_markets_the_connection_carried_that_a_reader_wants() {
+    let rig = Rig::new(Some(1));
+    let (chart, other, bystander) = (rig.reader(), rig.reader(), rig.reader());
+    chart.want(wants(Want::FocusedChart, &["AAPL", "MSFT"]));
+    other.want(wants(Want::Chart, &["AAPL"]));
+    bystander.want(wants(Want::Chart, &["MSFT"]));
+    rig.sync();
+    assert_eq!(rig.carried(), ["AAPL"], "the allowance carries one");
+    let line = rig.venue.listener();
+
+    line.link(true);
+    assert!(chart.take_gaps().is_empty(), "up is no gap");
+    line.link(false);
+
+    let aapl = SOURCE.id_key("AAPL");
+    assert_eq!(chart.take_gaps(), HashSet::from([aapl.clone()]));
+    assert_eq!(other.take_gaps(), HashSet::from([aapl]));
+    assert!(
+        bystander.take_gaps().is_empty(),
+        "a market the connection did not carry lost nothing"
+    );
+    assert!(chart.take_gaps().is_empty(), "named once");
+}
+
+#[test]
+fn a_refusal_is_reported_until_a_trade_arrives_or_the_connection_is_opened_again() {
+    let rig = Rig::new(Some(30));
+    let row = rig.reader();
+    row.want(wants(Want::Row, &["AAPL"]));
+    rig.sync();
+    assert_eq!(rig.hub.status(SOURCE).refusal, None);
+    let line = rig.venue.listener();
+
+    // Another tool of the account holds the one connection.
+    line.refused(StreamRefusal::ConnectionLimit);
+    assert_eq!(
+        rig.hub.status(SOURCE).refusal,
+        Some(StreamRefusal::ConnectionLimit)
+    );
+    assert_eq!(
+        rig.carried(),
+        ["AAPL"],
+        "the hub keeps trying, and the readers keep polling"
+    );
+
+    line.tick(trade("AAPL", 190.0));
+    assert_eq!(
+        rig.hub.status(SOURCE).refusal,
+        None,
+        "a trade says it works"
+    );
+
+    line.refused(StreamRefusal::SymbolLimit);
+    rig.plan.stamp.store(2, Ordering::SeqCst);
+    rig.sync();
+    assert_eq!(
+        rig.hub.status(SOURCE).refusal,
+        None,
+        "a new login is a new try"
+    );
+}
+
+/// The venue's own connection on `hub`, signed in with the developer's keys; `None` without them.
+fn live_reader(hub: &'static TradeHub) -> Option<(TradeFeed, &'static dyn QuoteStream)> {
+    use degenview_market::ports::fakes::Rig;
+    use degenview_market::venues::Venues;
+    let (Some(key), Some(secret)) = (
+        std::env::var("DEGENVIEW_ALPACA_KEY_ID").ok(),
+        std::env::var("DEGENVIEW_ALPACA_SECRET_KEY").ok(),
+    ) else {
+        println!("skipped: set DEGENVIEW_ALPACA_KEY_ID and DEGENVIEW_ALPACA_SECRET_KEY");
+        return None;
+    };
+    let rig = Rig::new();
+    rig.credentials.save_alpaca(&key, &secret);
+    let venues: &'static Venues = Box::leak(Box::new(Venues::new(&rig.context())));
+    let stream = venues.venue(SOURCE).quote_stream().expect("a stock socket");
+    Some((
+        hub.feed(SOURCE, stream, wire(stream), Notify::new(|| {})),
+        stream,
+    ))
+}
+
+/// Run with `DEGENVIEW_ALPACA_KEY_ID=… DEGENVIEW_ALPACA_SECRET_KEY=… cargo test --lib
+/// trades::tests::live_alpaca -- --ignored --nocapture` during the US regular session (09:30 to
+/// 16:00 in New York on a weekday): a row and a chart of two different stocks share the one
+/// connection, which then moves to a third in place, and a second hub that wants its own
+/// connection is refused with the typed 406.
+#[test]
+#[ignore = "needs the network and a US trading session"]
+fn live_alpaca_one_connection_serves_a_row_and_a_chart_and_a_second_is_refused() {
+    use std::time::Instant;
+    let hub: &'static TradeHub = Box::leak(Box::default());
+    let Some((row, stream)) = live_reader(hub) else {
+        return;
+    };
+    let chart = hub.feed(SOURCE, stream, wire(stream), Notify::new(|| {}));
+    row.want(wants(Want::Row, &["SPY"]));
+    chart.want(wants(Want::FocusedChart, &["AAPL"]));
+    let heard = |feed: &TradeFeed, name: &str, secs: u64| {
+        let deadline = Instant::now() + Duration::from_secs(secs);
+        while Instant::now() < deadline {
+            hub.sync();
+            if let Some(tick) = feed
+                .drain()
+                .into_iter()
+                .find(|tick| tick.product_id == name)
+            {
+                println!("{tick:?}");
+                assert!(tick.quote.price > 0.0 && tick.quote.timestamp_ms.is_some());
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        false
+    };
+    assert!(heard(&row, "SPY", 60), "no SPY trade in 60 s");
+    assert!(heard(&chart, "AAPL", 60), "no AAPL trade in 60 s");
+    assert_eq!(hub.status(SOURCE).refusal, None);
+
+    // Another stock joins: the same connection is changed in place and carries all three.
+    chart.want(wants(Want::FocusedChart, &["AAPL", "MSFT"]));
+    assert!(heard(&chart, "MSFT", 60), "no MSFT trade in 60 s");
+    assert_eq!(names(&hub.status(SOURCE).carried), ["AAPL", "MSFT", "SPY"]);
+
+    // The account has one connection: a second hub's is refused, and says so.
+    let second: &'static TradeHub = Box::leak(Box::default());
+    let (other, _) = live_reader(second).expect("keys");
+    other.want(wants(Want::Row, &["SPY"]));
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while Instant::now() < deadline && second.status(SOURCE).refusal.is_none() {
+        second.sync();
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    assert_eq!(
+        second.status(SOURCE).refusal,
+        Some(StreamRefusal::ConnectionLimit)
+    );
+}

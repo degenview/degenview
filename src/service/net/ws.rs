@@ -246,19 +246,17 @@ pub fn run_linked(
 
 /// Like [`run`], for a socket whose subscriptions change while it is open: what `changes` is
 /// handed goes out on the connection there is, and a reconnect asks for the latest set.
+/// `on_link` hears the socket come up and go down, as for [`run_linked`].
 pub fn run_changing(
     session: &Session,
     changes: &Changes,
     shutdown: &AtomicBool,
+    on_link: impl FnMut(bool),
     mut on_text: impl FnMut(&str) -> bool,
 ) {
-    run_session(
-        session,
-        Some(changes),
-        shutdown,
-        |_| {},
-        |frame| frame.text().is_none_or(&mut on_text),
-    );
+    run_session(session, Some(changes), shutdown, on_link, |frame| {
+        frame.text().is_none_or(&mut on_text)
+    });
 }
 
 /// The subscriptions of an open socket, changed by its owner and sent by its thread.
@@ -446,12 +444,18 @@ mod tests {
             keepalive: Keepalive::Frame,
         };
         let changes = Changes::default();
-        run_changing(&session, &changes, &AtomicBool::new(false), |text| {
-            if text == "up" {
-                changes.change(vec!["latest".to_owned()], vec!["join".to_owned()]);
-            }
-            text != "again"
-        });
+        run_changing(
+            &session,
+            &changes,
+            &AtomicBool::new(false),
+            |_| {},
+            |text| {
+                if text == "up" {
+                    changes.change(vec!["latest".to_owned()], vec!["join".to_owned()]);
+                }
+                text != "again"
+            },
+        );
         assert_eq!(server.join().unwrap(), ["first", "join", "latest"]);
     }
 

@@ -2,11 +2,29 @@
 //! it. The ticker carries the last trade plus the 24h open and volume, which is all a row needs.
 
 use crate::service::net::ws;
-use degenview_market::venue::streams::{QuoteStream, StreamTick};
+use degenview_market::venue::streams::{QuoteStream, StreamRefusal, StreamTick};
 use degenview_market_core::VenueSymbol;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
+
+/// Who hears a socket: its ticks, what its venue refuses, and when it is up or down.
+pub trait Listener: Send + Sync + 'static {
+    /// A tick arrived; `false` when nobody listens any more.
+    fn tick(&self, tick: StreamTick) -> bool;
+
+    /// The venue turned the connection or a subscription down.
+    fn refused(&self, _refusal: StreamRefusal) {}
+
+    /// The socket is up (`true`, connected and subscribed) or down again (`false`).
+    fn link(&self, _up: bool) {}
+}
+
+impl Listener for Sender<StreamTick> {
+    fn tick(&self, tick: StreamTick) -> bool {
+        self.send(tick).is_ok()
+    }
+}
 
 /// A live connection; dropping it closes the socket.
 pub struct QuoteSocket {
@@ -16,11 +34,20 @@ pub struct QuoteSocket {
 }
 
 impl QuoteSocket {
-    /// Opens the ticker of `products` on `stream`.
+    /// Opens the ticker of `products` on `stream`, its ticks sent to `sender`.
     pub fn connect(
         stream: &dyn QuoteStream,
         products: Vec<VenueSymbol>,
         sender: Sender<StreamTick>,
+    ) -> Self {
+        Self::listened(stream, products, Arc::new(sender))
+    }
+
+    /// Opens the ticker of `products` on `stream`, reporting to `listener`.
+    pub fn listened(
+        stream: &dyn QuoteStream,
+        products: Vec<VenueSymbol>,
+        listener: Arc<dyn Listener>,
     ) -> Self {
         let (session, parse) = stream.open(&products);
         let finish = stream.finisher();
@@ -29,17 +56,32 @@ impl QuoteSocket {
         let changes = Arc::new(ws::Changes::default());
         let thread_changes = Arc::clone(&changes);
         let in_place = stream.change(&products, &products).is_some();
+        let refusals = stream.refusals();
         std::thread::spawn(move || {
             let on_text = |text: &str| {
+                if let Some(refusal) = refusals.and_then(|read| read(text)) {
+                    listener.refused(refusal);
+                }
                 parse(text).into_iter().all(|mut tick| {
                     if let Some(finish) = &finish {
                         finish(&mut tick);
                     }
-                    sender.send(tick).is_ok()
+                    listener.tick(tick)
                 })
             };
             if in_place {
-                ws::run_changing(&session, &thread_changes, &thread_shutdown, on_text);
+                ws::run_changing(
+                    &session,
+                    &thread_changes,
+                    &thread_shutdown,
+                    |up| {
+                        // A socket that was told to stop is no break.
+                        if up || !thread_shutdown.load(Ordering::Acquire) {
+                            listener.link(up);
+                        }
+                    },
+                    on_text,
+                );
             } else {
                 ws::run(&session, &thread_shutdown, on_text);
             }

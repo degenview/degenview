@@ -113,7 +113,7 @@ struct Consumer {
     /// When the consumer last asked.
     seen_ms: i64,
     /// The market it has selected, by instrument key: the only one of a source whose socket
-    /// (`QuoteStream::focused_only`) follows one row.
+    /// (`QuoteStream::named_only`) streams for the watchlist.
     focus: Option<String>,
 }
 
@@ -177,9 +177,9 @@ pub struct Engine {
     last_prune_ms: i64,
     /// How the provider the engine runs on gets each source's prices.
     supplies: HashMap<Listing, Supply>,
-    /// Per source: whether its socket follows only the focused row, not every visible market
-    /// (`QuoteStream::focused_only`).
-    focused_only: HashMap<DataSource, bool>,
+    /// Per source: whether its trades come from the shared trade socket, for the selected row
+    /// only, not every visible market (`QuoteStream::named_only`).
+    named_only: HashMap<DataSource, bool>,
     /// What a crypto market's change is measured against (Settings ▸ Appearance). `known` holds
     /// the exchange's own figures whatever this is; the book gets them measured as it says.
     daily_change: DailyChange,
@@ -227,9 +227,9 @@ impl Engine {
                 })
                 .map(|listing| (listing, provider.supply(listing)))
                 .collect(),
-            focused_only: DataSource::ALL
+            named_only: DataSource::ALL
                 .into_iter()
-                .map(|source| (source, provider.focused_only(source)))
+                .map(|source| (source, provider.named_only(source)))
                 .collect(),
         }
     }
@@ -245,8 +245,8 @@ impl Engine {
             self.supplies.insert(listing, provider.supply(listing));
         }
         for source in DataSource::ALL {
-            let focused = provider.focused_only(source);
-            self.focused_only.insert(source, focused);
+            let focused = provider.named_only(source);
+            self.named_only.insert(source, focused);
         }
         self.reconcile(now);
     }
@@ -323,7 +323,7 @@ impl Engine {
     }
 
     /// The market `consumer`'s sidebar has selected, by instrument key. A source whose socket
-    /// follows only the focused row (`QuoteStream::focused_only`) streams this one and nothing
+    /// is on the shared trade socket (`QuoteStream::named_only`) streams this one and nothing
     /// else; `None` leaves it unstreamed.
     pub fn set_focus(&mut self, consumer: u64, focus: Option<InstrumentId>, now: i64) {
         let Some(held) = self.consumers.get_mut(&consumer) else {
@@ -556,12 +556,12 @@ impl Engine {
             if instrument.source.option(&instrument.symbol).is_some() {
                 continue;
             }
-            let focused_only = self
-                .focused_only
+            let named_only = self
+                .named_only
                 .get(&instrument.source)
                 .copied()
                 .unwrap_or(false);
-            if focused_only && !focused.contains(key) {
+            if named_only && !focused.contains(key) {
                 continue;
             }
             streams
@@ -1496,11 +1496,11 @@ mod tests {
             Supply::of(self.venues.venue(listing.source), listing.market)
         }
 
-        fn focused_only(&self, source: DataSource) -> bool {
+        fn named_only(&self, source: DataSource) -> bool {
             self.venues
                 .venue(source)
                 .quote_stream()
-                .is_some_and(|stream| stream.focused_only())
+                .is_some_and(|stream| stream.named_only())
         }
 
         fn quotes(
@@ -1642,8 +1642,8 @@ mod tests {
         (engine, book, provider)
     }
 
-    /// Like [`setup`], with Alpaca's keys saved: its socket is then usable, and follows only the
-    /// row each sidebar has selected.
+    /// Like [`setup`], with Alpaca's keys saved: its socket is then usable, and the watchlist
+    /// streams only the row each sidebar has selected.
     fn keyed_setup() -> (Arc<Mutex<Engine>>, WatchlistQuoteBook, Arc<FakeProvider>) {
         let rig = Rig::new();
         rig.credentials.save_alpaca("key-id", "secret");

@@ -133,10 +133,10 @@ pub(super) struct Chart {
     pub(super) live: Option<LiveMark>,
     /// The live klines of the bucket forming, when the timeframe is folded from finer ones.
     pub(super) live_fold: LiveFold,
-    /// The time of the newest watchlist trade drawn into the candles (`apply_quote_ticks`): a
-    /// trade already drawn is not drawn again, and one older than the fetch now out
-    /// (`fetch_began_ms`) is left to its answer.
-    pub(super) last_quote_tick_ms: Option<i64>,
+    /// The time of the newest trade drawn into the candles (`apply_trades`): a trade already drawn
+    /// is not drawn again, and one older than the fetch now out (`fetch_began_ms`) is left to its
+    /// answer.
+    pub(super) last_trade_ms: Option<i64>,
     /// Prediction markets: the choices charted together as lines, when there are several.
     pub(super) pm_series: Vec<PmSeries>,
     /// Markets compared on this chart, in visual order. Configuration only: their candles live in
@@ -245,7 +245,7 @@ impl Chart {
             said_open: false,
             live: None,
             live_fold: LiveFold::default(),
-            last_quote_tick_ms: None,
+            last_trade_ms: None,
             pm_series: Vec::new(),
             overlays: OverlayList::new(),
             image_url: None,
@@ -658,7 +658,7 @@ impl Chart {
     pub(super) fn forget_live(&mut self) {
         self.live = None;
         self.live_fold.reset();
-        self.last_quote_tick_ms = None;
+        self.last_trade_ms = None;
     }
 
     /// Whether the refresh loop should fetch again: a request is not out, the time is up, and the

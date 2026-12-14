@@ -57,9 +57,10 @@ pub trait QuoteProvider: Send + Sync {
     /// The network of a pair of `source` saved without one, from its address.
     fn resolve_chain(&self, source: DataSource, address: &str) -> Option<String>;
 
-    /// Whether `source`'s socket follows only the focused row, not every visible market of the
-    /// source (Alpaca's free plan carries one connection and a small symbol allowance).
-    fn focused_only(&self, _source: DataSource) -> bool {
+    /// Whether `source`'s trades come from the shared trade socket for the selected row alone, not
+    /// every visible market of the source (Alpaca's free plan carries one connection and a small
+    /// symbol allowance).
+    fn named_only(&self, _source: DataSource) -> bool {
         false
     }
 
@@ -143,11 +144,11 @@ impl QuoteProvider for LiveProvider<'_> {
             .resolve_chain(address)
     }
 
-    fn focused_only(&self, source: DataSource) -> bool {
+    fn named_only(&self, source: DataSource) -> bool {
         self.venues
             .venue(source)
             .quote_stream()
-            .is_some_and(|stream| stream.focused_only())
+            .is_some_and(|stream| stream.named_only())
     }
 
     fn day_reference(

@@ -1,7 +1,7 @@
 //! Alpaca's stock ticker socket: `wss://stream.data.alpaca.markets/v2/iex`, trades of the IEX
 //! feed, which is the real-time feed on every plan. One connection and one signed subscription;
-//! the free plan carries 30 symbols, and only the focused row is subscribed (see
-//! [`QuoteStream::focused_only`]).
+//! the free plan carries 30 symbols, so the app subscribes the union of what its readers name (see
+//! [`QuoteStream::named_only`]).
 //!
 //! Authentication is a message sent on the open connection, not a header (`Session::subscribe`),
 //! so the same messages go out again after every reconnect. The stock feed is JSON whatever the
@@ -10,7 +10,7 @@
 use super::Alpaca;
 use crate::ports::credentials::AlpacaAuth;
 use crate::venue::socket::{Keepalive, Session};
-use crate::venue::streams::{QuoteStream, StreamTick, TickParser};
+use crate::venue::streams::{QuoteStream, RefusalParser, StreamRefusal, StreamTick, TickParser};
 use crate::venue::ticker::number;
 use degenview_market_core::calendar::parse_iso8601;
 use degenview_market_core::market::option;
@@ -28,6 +28,10 @@ const STREAM_HOST: &str = "stream.data.alpaca.markets";
 /// has really gone is the ping's to find (`Keepalive::Frame`); the poll beside the stream keeps
 /// the row priced meanwhile.
 const MAX_SILENCE: Duration = Duration::from_secs(24 * 60 * 60);
+
+/// How many symbols one connection carries on the free plan (the market data docs: 30 symbols on
+/// the Basic plan's websocket).
+const SYMBOL_ALLOWANCE: usize = 30;
 
 /// The symbols its trades are followed for: option contracts are another stream, and none of
 /// this app's stock feed carries them.
@@ -84,6 +88,25 @@ fn parse_ticks(text: &str) -> Vec<StreamTick> {
         .flatten()
         .filter_map(tick)
         .collect()
+}
+
+/// The errors a message of the stock stream carries (`{"T":"error","code":406,"msg":…}`), read
+/// as what they refuse. The codes are the market data docs' list for the websocket.
+fn refusals(text: &str) -> Option<StreamRefusal> {
+    let value = serde_json::from_str::<Value>(text).ok()?;
+    value.as_array()?.iter().find_map(|message| {
+        if message.get("T")?.as_str()? != "error" {
+            return None;
+        }
+        let code = u16::try_from(message.get("code")?.as_u64()?).ok()?;
+        Some(match code {
+            406 => StreamRefusal::ConnectionLimit,
+            405 => StreamRefusal::SymbolLimit,
+            401 | 402 | 404 => StreamRefusal::Login,
+            409 => StreamRefusal::NotSubscribed,
+            other => StreamRefusal::Other(other),
+        })
+    })
 }
 
 /// Whether a trade with these conditions on this tape can be the last price. Alpaca's own bars
@@ -145,8 +168,16 @@ impl QuoteStream for Alpaca {
         self.credentials.alpaca_login_stamp()
     }
 
-    fn focused_only(&self) -> bool {
+    fn named_only(&self) -> bool {
         true
+    }
+
+    fn symbol_allowance(&self) -> Option<usize> {
+        Some(SYMBOL_ALLOWANCE)
+    }
+
+    fn refusals(&self) -> Option<RefusalParser> {
+        Some(refusals)
     }
 
     fn change(&self, from: &[VenueSymbol], to: &[VenueSymbol]) -> Option<Vec<String>> {
@@ -279,6 +310,32 @@ mod tests {
     }
 
     #[test]
+    fn the_errors_of_the_stream_are_typed_refusals_beside_the_trades_they_ride_with() {
+        let alpaca = venue(&Rig::new());
+        let read = alpaca.refusals().expect("a venue that reads its errors");
+        let refused = |text: &str| read(text);
+        assert_eq!(
+            refused(r#"[{"T":"error","code":406,"msg":"connection limit exceeded"}]"#),
+            Some(StreamRefusal::ConnectionLimit)
+        );
+        assert_eq!(
+            refused(r#"[{"T":"error","code":405,"msg":"symbol limit exceeded"}]"#),
+            Some(StreamRefusal::SymbolLimit)
+        );
+        assert_eq!(
+            refused(r#"[{"T":"error","code":402,"msg":"auth failed"}]"#),
+            Some(StreamRefusal::Login)
+        );
+        assert_eq!(
+            refused(r#"[{"T":"error","code":500,"msg":"internal error"}]"#),
+            Some(StreamRefusal::Other(500))
+        );
+        assert_eq!(refused(r#"[{"T":"success","msg":"authenticated"}]"#), None);
+        assert_eq!(refused("not json"), None);
+        assert_eq!(alpaca.symbol_allowance(), Some(30));
+    }
+
+    #[test]
     fn changing_the_focused_stock_subscribes_and_unsubscribes_in_place() {
         let alpaca = venue(&Rig::new());
         let messages = alpaca
@@ -318,14 +375,14 @@ mod tests {
     }
 
     #[test]
-    fn only_a_venue_with_a_login_has_a_usable_socket_and_only_the_focused_row_streams() {
+    fn only_a_venue_with_a_login_has_a_usable_socket_and_it_carries_the_markets_readers_name() {
         let bare = Alpaca::new(&Rig::new().context());
         assert!(!bare.available());
-        assert!(bare.focused_only());
+        assert!(bare.named_only());
 
         let rig = Rig::new();
         let alpaca = venue(&rig);
         assert!(alpaca.available());
-        assert!(alpaca.focused_only());
+        assert!(alpaca.named_only());
     }
 }
