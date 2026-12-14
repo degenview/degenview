@@ -1,0 +1,15 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "The alert banner at the top of the window shows again when a price alert fires.",
+      "de": "Das Alarm-Banner oben im Fenster erscheint wieder, wenn ein Preisalarm auslöst.",
+      "es": "El aviso de alerta en la parte superior de la ventana vuelve a aparecer cuando salta una alerta de precio.",
+      "ru": "Баннер оповещения вверху окна снова появляется, когда срабатывает ценовое оповещение.",
+      "zh": "价格提醒触发时，窗口顶部的提醒横幅再次显示。",
+      "pl": "Baner alertu u góry okna znów pojawia się, gdy zadziała alert cenowy.",
+      "hi": "प्राइस अलर्ट ट्रिगर होने पर विंडो के ऊपर अलर्ट बैनर फिर से दिखता है।"
+    }
+  }
+]

@@ -525,7 +525,7 @@ impl eframe::App for DegenViewApp {
                     coordinator: self.quote_coordinator.clone(),
                 }),
         );
-        self.tick_alerts();
+        self.tick_alerts(ctx);
         // Runs once per frame (not in `ui`, which also fires for the root viewport).
         self.migrate_pine_alerts();
         self.tick_mcp(ctx);
@@ -558,7 +558,6 @@ impl eframe::App for DegenViewApp {
         if self.session.is_due() {
             self.save_session();
         }
-        self.alerts.show_banner(ctx, now_ms());
         ctx.request_repaint_after(Duration::from_millis(250));
     }
 
@@ -568,8 +567,7 @@ impl eframe::App for DegenViewApp {
         self.sync_viewports(&ctx);
         self.sync_settings_viewport(&ctx);
         self.sync_alerts_viewport(&ctx);
-        self.tick_alerts();
-        self.alerts.show_banner(&ctx, now_ms());
+        self.tick_alerts(&ctx);
     }
 
     /// The app is going: start the new version if "Restart Now" was chosen for an update and the quit

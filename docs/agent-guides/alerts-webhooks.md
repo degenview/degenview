@@ -12,7 +12,7 @@
   `AlertEngine::set_muted`): defined, not polled or evaluated, so one Mac notifies. Keep runtime
   fields out of `sync::record::project`'s alert projection.
 - Unseen count comes from `alerts.lastSeenAt`, never an event flag (snapshot replacement rewrites
-  events). `ui::alert::banner` shows over every workspace.
+  events). `ui::alert::banner` shows over every workspace: the state is one shared `SharedAlertBanner` and each tab window paints it (an egui area stays in the viewport that drew it, and the root viewport is hidden, so painting from `update` shows nothing).
 - Pine snapshots are local. Only the worker holding the Pine lease evaluates them. Use
   `PineSubscriptionHost::failure` and `data_status` on its status mirror for diagnostics.
   A stopped run retries on replay, restart or a new execution configuration. The chart and

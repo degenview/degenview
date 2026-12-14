@@ -24356,9 +24356,15 @@ msgctxt "market kind"
 msgid "Option"
 msgstr "ऑप्शन"
 
+#: src/ui/chart/symbol_picker/options/rows.rs
 msgctxt "option chain column"
-msgid "Bid × Ask"
-msgstr "बिड × आस्क"
+msgid "Ask"
+msgstr "आस्क"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "Bid"
+msgstr "बिड"
 
 msgctxt "option chain column"
 msgid "Breakeven"

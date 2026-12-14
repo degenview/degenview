@@ -56,7 +56,7 @@ fn compile_internal(
     libraries: &dyn LibraryResolver,
     import_stack: &[String],
 ) -> CompiledProgram {
-    let normalized = normalize_line_endings(source);
+    let normalized = normalize_source(source);
     let mut diagnostics = Vec::new();
     let version = declared_version(&normalized, &mut diagnostics);
 
@@ -195,9 +195,12 @@ fn compile_internal(
     }
 }
 
-/// Text copied from browsers can contain CR-only or Unicode line separators.
-pub fn normalize_line_endings(source: &str) -> String {
+/// Text copied from browsers can contain CR-only or Unicode line separators, and a file saved by
+/// Windows editors starts with a byte order mark: an encoding marker, not part of the script.
+pub fn normalize_source(source: &str) -> String {
     source
+        .strip_prefix('\u{feff}')
+        .unwrap_or(source)
         .replace("\r\n", "\n")
         .replace(['\r', '\u{2028}', '\u{2029}'], "\n")
 }

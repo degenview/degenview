@@ -149,18 +149,18 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     strike and the put at the right**, each its own contract. The bar (`options/rows.rs`) has the
     back button, the ticker, its price and who lists the chain; under it **Calls** and **Puts**
     head their halves and the columns are captioned. A side shows, outermost first, Delta,
-    Breakeven, IV, Theo price, Last, Bid × Ask, Distance (the strike's gap to the share), Volume
+    Breakeven, IV, Last, Bid, Ask, Distance (the strike's gap to the share), Volume
     (with volume over open interest under it) and Open int. (with a bar as long as its share of
     the date's largest, green for calls and red for puts); the put side mirrors the call side with
-    Open int. next to the strike. Which of them fit is `Geometry`'s choice by need (Bid × Ask,
-    Open int., Volume, Delta, Theo price, Breakeven, Distance, IV, Last; a narrow list drops from
+    Open int. next to the strike (the bid still comes before the ask, `Geometry::put_order`). Which of them fit is `Geometry`'s choice by need (Bid, Ask,
+    Open int., Volume, Delta, IV, Breakeven, Distance, Last; a narrow list drops from
     the end, never the prices) and the rest of the room is shared out in proportion. The sheet is
     wider than on the other tabs (`OPTIONS_WIDTH`) only while a chain is open, and eases between the
     two widths (`SymbolPicker::sheet_width`; it starts at the right one when the picker opens). The
     preview of a contract is lower on chart and higher on figures. The bar says when the date on
     screen ends ("Expires in 5 days", counted in New York days to the 16:00 close;
-    `option_price::days_to_expiry`). **Delta, Theo price and Breakeven are worked out
-    here**, since neither source sends greeks (`degenview_market_core::market::option_price`): the
+    `option_price::days_to_expiry`). **Delta, Breakeven and the preview's Theo price are
+    worked out here**, since neither source sends greeks (`degenview_market_core::market::option_price`): the
     Black–Scholes price and delta from the contract's implied volatility (solved from the middle of its bid and ask with this same model, `option_price::implied_volatility`; the source's own figure only when there is no usable bid and ask: none, crossed, or below what the contract is worth without volatility; the IV column and the preview show the same figure), the share's price
     and the time to 16:00 New York on its expiry day (counted from now while the session is open, else from the last close, as TradingView does: measured on a Sunday, its figures matched this model to a cent with its own IV and three days to run), at one fixed rate (`RISK_FREE_RATE`, 4%, an
     assumption; no source names one) and no dividends, European exercise; Breakeven is the strike
