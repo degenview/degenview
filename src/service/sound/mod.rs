@@ -3,10 +3,13 @@
 //!
 //! [`SystemSounder::play`] and [`SystemSounder::play_alert`] return at once; the sound is started
 //! off the calling thread (or asynchronously by the system), so a frame never waits on an audio
-//! device. A platform with no way to play one, or a sound that fails to start, is silent: a missing
+//! device. Alert sounds go through one player thread ([`queue`]) and never overlap. A platform with no way to play one, or a sound that fails to start, is silent: a missing
 //! chime is never an error the user has to read.
 
+mod queue;
+
 use crate::model::alert::{AlertSound, AlertSoundChoice};
+use std::sync::OnceLock;
 
 /// The WAV each choice plays. See `assets/sounds/README.md` for where they come from.
 const CHIME_WAV: &[u8] = include_bytes!("../../../assets/sounds/chime.wav");
@@ -49,8 +52,19 @@ impl Sounder for SystemSounder {
     }
 
     fn play_alert(&self, choice: AlertSoundChoice) {
-        platform::play_alert(choice.sound, choice.repeat.count());
+        alert_queue().enqueue(queue::Request {
+            sound: choice.sound,
+            count: choice.repeat.count(),
+        });
     }
+}
+
+/// The one line the alert sounds wait in, started by the first of them.
+fn alert_queue() -> &'static queue::Queue {
+    static QUEUE: OnceLock<queue::Queue> = OnceLock::new();
+    QUEUE.get_or_init(|| {
+        queue::Queue::start(|request| platform::play_alert(request.sound, request.count))
+    })
 }
 
 /// A temporary copy of a WAV for the players that take a path (`afplay`, `pw-play`, `paplay`,
@@ -120,22 +134,21 @@ mod platform {
         });
     }
 
+    /// Plays `count` repeats and returns when the last ends: it runs on the alert sounds' own
+    /// thread (`queue`), so waiting here holds up only the next alert sound.
     pub fn play_alert(sound: super::AlertSound, count: u8) {
-        let bytes = super::alert_sound_bytes(sound);
-        std::thread::spawn(move || {
-            let Some(temp) = super::TempWav::write(bytes) else {
-                return;
-            };
-            // `afplay` decodes any WAV and is on every Mac; nothing has to be installed.
-            for i in 0..count {
-                if let Ok(mut child) = std::process::Command::new("afplay").arg(&temp.0).spawn() {
-                    let _ = child.wait();
-                }
-                if i + 1 < count {
-                    std::thread::sleep(super::REPEAT_GAP);
-                }
+        let Some(temp) = super::TempWav::write(super::alert_sound_bytes(sound)) else {
+            return;
+        };
+        // `afplay` decodes any WAV and is on every Mac; nothing has to be installed.
+        for i in 0..count {
+            if let Ok(mut child) = std::process::Command::new("afplay").arg(&temp.0).spawn() {
+                let _ = child.wait();
             }
-        });
+            if i + 1 < count {
+                std::thread::sleep(super::REPEAT_GAP);
+            }
+        }
     }
 }
 
@@ -164,25 +177,24 @@ mod platform {
         }
     }
 
+    /// Plays `count` repeats and returns when the last ends: it runs on the alert sounds' own
+    /// thread (`queue`), so the frame never waits and two alert sounds never stop each other.
     pub fn play_alert(sound: super::AlertSound, count: u8) {
         use windows_sys::Win32::Media::Audio::{PlaySoundW, SND_MEMORY, SND_NODEFAULT, SND_SYNC};
         let bytes = super::alert_sound_bytes(sound);
-        std::thread::spawn(move || {
-            for i in 0..count {
-                // SAFETY: `bytes` is `'static` WAV data in memory and outlives the synchronous
-                // call, which is why this runs on its own thread: the frame never waits.
-                unsafe {
-                    PlaySoundW(
-                        bytes.as_ptr().cast(),
-                        std::ptr::null_mut(),
-                        SND_MEMORY | SND_SYNC | SND_NODEFAULT,
-                    );
-                }
-                if i + 1 < count {
-                    std::thread::sleep(super::REPEAT_GAP);
-                }
+        for i in 0..count {
+            // SAFETY: `bytes` is `'static` WAV data in memory and outlives the synchronous call.
+            unsafe {
+                PlaySoundW(
+                    bytes.as_ptr().cast(),
+                    std::ptr::null_mut(),
+                    SND_MEMORY | SND_SYNC | SND_NODEFAULT,
+                );
             }
-        });
+            if i + 1 < count {
+                std::thread::sleep(super::REPEAT_GAP);
+            }
+        }
     }
 }
 
@@ -249,22 +261,21 @@ mod platform {
 
     /// The sound, with a desktop that may have none of the players or one that cannot reach the
     /// sound server: the alert then stays silent, like the fill sound above.
+    ///
+    /// Plays `count` repeats and returns when the last ends: it runs on the alert sounds' own
+    /// thread (`queue`), so waiting here holds up only the next alert sound.
     pub fn play_alert(sound: super::AlertSound, count: u8) {
-        let bytes = super::alert_sound_bytes(sound);
-        std::thread::spawn(move || {
-            let Some(temp) = super::TempWav::write(bytes) else {
-                return;
-            };
-            // Finding the player plays the first repeat, so the rest follow from the one that
-            // worked.
-            let Some((program, args)) = working_player(&temp.0) else {
-                return;
-            };
-            for _ in 1..count {
-                std::thread::sleep(super::REPEAT_GAP);
-                let _ = run_player(program, args, &temp.0);
-            }
-        });
+        let Some(temp) = super::TempWav::write(super::alert_sound_bytes(sound)) else {
+            return;
+        };
+        // Finding the player plays the first repeat, so the rest follow from the one that worked.
+        let Some((program, args)) = working_player(&temp.0) else {
+            return;
+        };
+        for _ in 1..count {
+            std::thread::sleep(super::REPEAT_GAP);
+            let _ = run_player(program, args, &temp.0);
+        }
     }
 }
 

@@ -16,7 +16,8 @@
   when the master sound switch of Settings ▸ Notifications is off. `host::alert::play_alert_sounds`
   plays what the triggers carry, in whichever process owns the runtime (the app or the login-item
   agent, so it is heard with the app quit), and `price_alert_content` silences the notification's
-  chime for a trigger that carries one. Never ask the alert again at delivery time: it may have
+  chime for a trigger that carries one. `service::sound` plays them one at a time on its own
+  thread, so alerts firing together never cut each other off. Never ask the alert again at delivery time: it may have
   been edited or deleted since. The sound plays whether or not notifications are on (it is for the
   moment the notification centre is quiet). A new alert setting goes into `PriceAlert::duplicate`
   and `same_definition`, and a synced one into `sync::record::project::ALERT_DEFINITION_FIELDS`,
