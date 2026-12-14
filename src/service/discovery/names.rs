@@ -20,7 +20,7 @@ static STOCK_COMPANIES: std::sync::LazyLock<std::sync::Mutex<HashMap<String, Str
 /// Keeps the company of every stock among `hits`.
 pub fn remember_stock_companies(hits: &[SearchResult]) {
     let mut held = degenview_market_core::lock::lock(&STOCK_COMPANIES);
-    for hit in hits.iter().filter(|hit| hit.source.trades_us_session()) {
+    for hit in hits.iter().filter(|hit| hit.source.lists_stocks()) {
         if let Some(company) = hit.company() {
             held.insert(hit.ticker().to_uppercase(), company.to_owned());
         }
@@ -102,7 +102,7 @@ impl Directory {
             },
             // A pool's tokens name themselves; a ticker would name a different token.
             DataSource::DexScreener => own,
-            DataSource::Alpaca | DataSource::Yahoo => AssetNames {
+            DataSource::Alpaca | DataSource::Yahoo | DataSource::Vci => AssetNames {
                 base: result
                     .company()
                     .map(company_name)

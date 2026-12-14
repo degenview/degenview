@@ -55,7 +55,7 @@ const QUOTE_POLL: Duration = Duration::from_millis(100);
 const DEFAULT_ENTRY_PAGE: usize = 100;
 
 /// Providers searched when the caller names none: every one a market can be charted from.
-const ALL_SOURCES: [McpSource; 18] = [
+const ALL_SOURCES: [McpSource; 19] = [
     McpSource::Binance,
     McpSource::Coinbase,
     McpSource::Okx,
@@ -73,6 +73,7 @@ const ALL_SOURCES: [McpSource; 18] = [
     McpSource::Yahoo,
     McpSource::Oanda,
     McpSource::Biquote,
+    McpSource::Vci,
     McpSource::Cryptocap,
 ];
 
@@ -84,7 +85,7 @@ pub struct MarketRef {
     /// The provider's own symbol, as `degenview_search_symbols` returns it: `BTCUSDT` (binance;
     /// `BTCUSDT.P` is its USDⓈ-M perpetual, which has no 1s candles),
     /// `BTC-USD` (coinbase), `BTC-USDT` (okx), `BTC/USD` (kraken), `BTCUSDT` (bybit; `BTCUSDT.P` is its linear perpetual, `BTCUSD.P` its inverse one), `BTCUSDT` (bitget; `BTCUSDT.P` is its USDT perpetual), `BTC_USDT` (gateio), `BTCUSDT` (mexc), `BTC-EUR` (bitvavo), `BTCUSD` (bitstamp), `bitcoin` (coingecko), `chain/address` (dexscreener), `AAPL`
-    /// (alpaca), `TOTAL` or `BTC.D` (cryptocap).
+    /// (alpaca), `FPT` or `VNINDEX` (vci), `TOTAL` or `BTC.D` (cryptocap).
     #[schemars(length(min = 1, max = degenview_market_core::market::formula::MAX_BYTES))]
     pub symbol: String,
 }

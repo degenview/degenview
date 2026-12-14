@@ -22152,6 +22152,14 @@ msgstr ""
 msgid "Using {server} from this page"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Vietnam indices"
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "VCI markets are written like FPT or VNINDEX"
+msgstr ""
+
 #: src/ui/settings/graphics.rs
 msgid "VSync"
 msgstr ""

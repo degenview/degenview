@@ -321,6 +321,10 @@ const YAHOO_SESSION_CUT: [Timeframe; 1] = [hours(1)];
 /// so everything intraday folds from the minute (measured 2026-12-08).
 const YAHOO_OPTION: [Timeframe; 2] = [minutes(1), Timeframe::DAY_1];
 
+/// Vietcap's chart API native lengths. Its intraday bars are cut on the Ho Chi Minh clock, so
+/// they fold on [`Grid::Zoned`] (a whole-hour offset with no clock changes to model).
+const VCI: [Timeframe; 3] = [minutes(1), hours(1), Timeframe::DAY_1];
+
 /// Oanda's granularities: S5, S10, S15, S30, M1, M2, M4, M5, M10, M15, M30, H1, H2, H4, H6, H8,
 /// H12, D and W. Every request asks Oanda for UTC alignment (`alignmentTimezone=UTC`,
 /// `dailyAlignment=0`, `weeklyAlignment=Monday`), so these bars open on the UTC grid like every
@@ -402,6 +406,7 @@ impl DataSource {
             Self::Hyperliquid => &HYPERLIQUID,
             Self::Alpaca => &ALPACA,
             Self::Yahoo => &YAHOO,
+            Self::Vci => &VCI,
             Self::Oanda => &OANDA,
             Self::Tiingo => &TIINGO,
             Self::Biquote => &BIQUOTE,
@@ -649,6 +654,7 @@ impl DataSource {
             | Self::Oanda
             | Self::Tiingo
             | Self::Biquote
+            | Self::Vci
             | Self::CryptoCap
             | Self::Polymarket
             | Self::Kalshi
@@ -664,6 +670,7 @@ impl DataSource {
     pub(crate) const fn grid(self) -> Grid {
         match self {
             Self::Alpaca | Self::Yahoo => Grid::UsEquities,
+            Self::Vci => Grid::Zoned(&crate::market::bucket::VIETNAM_ZONE),
             Self::Tiingo => Grid::Forex,
             _ => Grid::Utc,
         }
@@ -837,6 +844,7 @@ impl DataSource {
             | Self::Hyperliquid
             | Self::Alpaca
             | Self::Yahoo
+            | Self::Vci
             | Self::Oanda
             | Self::Tiingo
             | Self::Biquote

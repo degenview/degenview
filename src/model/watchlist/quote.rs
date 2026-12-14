@@ -46,6 +46,7 @@ impl ChangeBasis {
             // Its price is the newest day's close against the one before it.
             DataSource::Alpaca
             | DataSource::Yahoo
+            | DataSource::Vci
             | DataSource::Biquote
             | DataSource::Formula
             | DataSource::Custom => Self::PreviousClose,
@@ -278,6 +279,7 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
         | DataSource::Oanda
         | DataSource::Tiingo
         | DataSource::Biquote
+        | DataSource::Vci
         // Read from this computer.
         | DataSource::Custom => 5,
         // Every ticker is one request, which weighs 25 of Bitvavo's 1,000 a minute.
@@ -337,7 +339,8 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         | DataSource::Yahoo
         | DataSource::Oanda
         | DataSource::Tiingo
-        | DataSource::Biquote => 45,
+        | DataSource::Biquote
+        | DataSource::Vci => 45,
         DataSource::DexScreener | DataSource::Hyperliquid | DataSource::Formula => 60,
         // Coinbase is refreshed from REST every 30 seconds when the socket has been quiet.
         DataSource::Coinbase => 90,

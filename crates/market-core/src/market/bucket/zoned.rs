@@ -72,6 +72,14 @@ impl ZoneRules {
     }
 }
 
+/// Vietnam: UTC+7 all year, permanent since the 1970s — no clock changes to list, which is all
+/// the data Vietcap serves needs.
+pub static VIETNAM_ZONE: ZoneRules = ZoneRules {
+    name: "Asia/Ho_Chi_Minh",
+    first_offset_ms: 7 * 60 * 60_000,
+    changes: &[],
+};
+
 #[cfg(test)]
 mod tests {
     use super::super::Grid;

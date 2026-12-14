@@ -40,6 +40,7 @@ pub mod ports;
 pub mod retry;
 pub mod tiingo;
 pub mod url;
+mod vci;
 pub mod venue;
 pub mod venues;
 mod yahoo;

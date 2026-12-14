@@ -408,6 +408,15 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
             }
             Ok(item(source, &rest, &rest, &rest))
         }
+        DataSource::Vci => {
+            let symbol = source.display_symbol(&rest);
+            if !(3..=20).contains(&symbol.len())
+                || !symbol.chars().all(|c| c.is_ascii_alphanumeric())
+            {
+                return Err(tr!("VCI markets are written like FPT or VNINDEX").to_owned());
+            }
+            Ok(item(source, &symbol, &symbol, &symbol))
+        }
         DataSource::Yahoo if rest.starts_with('^') => stock_index(&rest),
         DataSource::Yahoo if rest.contains('=') => yahoo_contract(&rest),
         DataSource::Alpaca | DataSource::Yahoo => stock(source, &rest),
