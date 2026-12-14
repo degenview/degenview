@@ -233,7 +233,8 @@ fn live_yahoo_serves_hours_of_futures_and_pairs_natively() {
 
 /// A share's hours are Yahoo's own on the regular session (measured 2026-12-14): cut from 09:30 as
 /// the session grid cuts them, two years deep, equal in price to the half hours that make each
-/// (a half day's last hour too, which Yahoo stamps at the close), and never short of their volume.
+/// (a half day's last hour too, which Yahoo stamps at the close), and in volume, but for the
+/// hours from 18:30 UTC where Yahoo's 1h volume is under its own 30m bars'.
 #[test]
 #[ignore = "needs the network"]
 fn live_yahoo_serves_hours_of_shares_natively() {
@@ -318,18 +319,32 @@ fn live_yahoo_serves_hours_of_shares_natively() {
                 .filter(|bar| grid.is_traded(Timeframe::MINUTE_30, bar.open_time))
                 .map(|bar| bar.volume)
                 .sum();
-            // An hour with no volume is put back from the half hours; one 8 to 14 % short of them
-            // (all at 13:30: `SPY` 2 of 186, `AAPL` 1 of 269) is not, and is rare.
-            if hour.volume + 1.0 < volume * 0.99 {
+            // Never above the half hours' volume, and equal but for Yahoo's own disagreement with
+            // itself, measured 2026-12-14: in the hour from 18:30 UTC (`SPY` 2026-12-04 and 11-19,
+            // `AAPL` 2026-10-23, 13:30 or 14:30 in New York) its 1h volume is 7 to 14 % under its 30m bars' sum, which is
+            // under its 1m bars' sum, for the same trades. An hour with no volume is put back.
+            assert!(
+                hour.volume <= volume + 1.0,
+                "{text} {}: volume {} above {volume}",
+                hour.open_time,
+                hour.volume
+            );
+            if hour.volume + 1.0 < volume {
+                println!(
+                    "{text} {}: hour volume {} of {volume} in 30m bars",
+                    hour.open_time, hour.volume
+                );
+                assert_eq!(
+                    hour.open_time.rem_euclid(DAY),
+                    (18 * 60 + 30) * 60_000,
+                    "{text}: short outside 18:30 UTC"
+                );
+                assert!(hour.volume > volume * 0.85, "{text} {}", hour.open_time);
                 short += 1;
             }
         }
         println!("{text}: {compared} hours compared, {short} short of volume");
         assert!(compared > 200, "{text}");
-        assert!(
-            short * 50 <= compared,
-            "{text}: {short} short of {compared}"
-        );
         // 2h and 4h of the hours are what the half hours fold to, a half day included (27
         // November 2026 is in reach until 25 January): its last candle ends at the 13:00 close.
         for length in [Timeframe::parse("2h").unwrap(), Timeframe::HOUR_4] {

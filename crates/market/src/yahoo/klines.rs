@@ -304,9 +304,10 @@ impl Yahoo {
     /// 2026-12-14; a regular day's last hour is trimmed at 16:00 and whole). It is no hour of the
     /// session, so each one in Yahoo's half hours' reach is made from the half hours the grid
     /// keeps, as a fold would: open, high, low, close and volume. Older ones stay as Yahoo gave
-    /// them (the open and, bar what traded after the close, the rest), as does one whose request
-    /// fails: Yahoo serves no half hour for them, and an hour left out would leave a longer
-    /// candle short of its last half hour with nothing to say so.
+    /// them, as does one whose request fails: the open is right and the rest carries what traded
+    /// after the close (`SPY` close +2.3, high +1.5; `MSFT` +1.1), so a 2h, 3h or 4h candle that
+    /// holds it does too. Nothing in Yahoo's answers separates the two, and an hour left out
+    /// would leave a longer candle short of its last half hour with nothing to say so.
     fn rebuild_early_close_hours(&self, symbol: &str, grid: Grid, hours: &mut [Kline], now: i64) {
         if !is_session_share(symbol, grid) {
             return;
@@ -2208,6 +2209,42 @@ mod tests {
             false,
         );
         assert_eq!(&folded[0], last);
+    }
+
+    /// The 2h and 4h of a half day end at the close with the price of the last half hour, not
+    /// with the prints after 13:00 that Yahoo's last hour (stamped 13:00) holds: `SPY` on
+    /// 2026-11-27 closed its 4h at 728.255 against its last half hour's 725.92.
+    #[test]
+    fn a_half_days_longer_candles_close_at_the_last_half_hours_price() {
+        let day = |h: i64, m: i64| 1_795_789_800 + (h * 60 + m - 570) * 60;
+        let flat = [10.0; 4];
+        let hours = priced(&[
+            (day(9, 30) - 20 * 86_400, flat, 1),
+            (day(9, 30), flat, 10),
+            (day(10, 30), flat, 20),
+            (day(11, 30), flat, 30),
+            // After the close: 13:00 prints at 360, far from the 12:30 half's 358.70.
+            (day(13, 0), [358.02, 360.50, 357.46, 360.0], 0),
+        ]);
+        let halves = priced(&[
+            (day(12, 30), [358.02, 359.0, 357.46, 358.70], 300),
+            (day(13, 0), [358.77, 360.50, 358.30, 360.0], 0),
+        ]);
+        for (length, hours_in_bar) in [(Timeframe::parse("2h").unwrap(), 2), (Timeframe::HOUR_4, 4)]
+        {
+            let rig = Rig::new();
+            rig.http
+                .on("interval=1h", &hours)
+                .on("interval=30m", &halves);
+            let bars = venue(&rig)
+                .fetch_candles(&CandleRequest::latest(&symbol("AAPL"), length, 1))
+                .expect("longer candles");
+            let last = bars.last().expect("a candle");
+            assert_eq!(last.close, 358.70, "{length}: {last:?}");
+            assert_eq!(last.high, 359.0, "{length}: {last:?}");
+            assert_eq!(last.close_time + 1, day(13, 0) * 1000, "{length}");
+            assert_eq!(hours_in_bar > 2, last.open_time == day(9, 30) * 1000);
+        }
     }
 
     /// A regular day's last hour, trimmed at 16:00 by Yahoo, is whole: none is made from half hours
