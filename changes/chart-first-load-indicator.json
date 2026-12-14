@@ -1,0 +1,15 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "A chart that is slow to load now shows that it is loading instead of staying blank.",
+      "de": "Ein Chart, der langsam lädt, zeigt jetzt an, dass er lädt, statt leer zu bleiben.",
+      "es": "Un gráfico que tarda en cargar ahora indica que se está cargando en lugar de quedarse en blanco.",
+      "hi": "धीरे लोड होने वाला चार्ट अब खाली रहने के बजाय दिखाता है कि वह लोड हो रहा है।",
+      "pl": "Wykres, który wolno się ładuje, pokazuje teraz, że trwa ładowanie, zamiast pozostawać pusty.",
+      "ru": "График, который долго загружается, теперь показывает, что идёт загрузка, а не остаётся пустым.",
+      "zh": "加载较慢的图表现在会显示正在加载，而不再是一片空白。"
+    }
+  }
+]

@@ -10826,6 +10826,7 @@ msgid "Loading image…"
 msgstr ""
 
 #: src/ui/alert/script_list.rs
+#: src/ui/chart/card/body.rs
 #: src/ui/portfolio/cards/allocation.rs
 #: src/ui/portfolio/cards/top_performers.rs
 #: src/ui/portfolio/cards/value.rs

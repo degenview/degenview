@@ -731,7 +731,7 @@ fn a_compared_chart_draws_in_the_pseudo_locale() {
                         ui,
                         "BTCUSDT",
                         &candles,
-                        false,
+                        None,
                         error,
                         PriceScaleMode::Regular,
                         DataSource::Binance,

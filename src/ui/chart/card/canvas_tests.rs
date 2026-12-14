@@ -104,6 +104,8 @@ pub(super) struct Harness {
     pub(super) ctx: egui::Context,
     pub(super) card: ChartCard,
     pub(super) candles: Vec<Kline>,
+    /// How long the first answer for the market has been on its way.
+    pub(super) waited: Option<std::time::Duration>,
     pub(super) replay_active: bool,
     /// A pick of bars is under way (replay start, Pine Logs range).
     pub(super) picking: bool,
@@ -147,6 +149,7 @@ impl Harness {
             ctx: egui::Context::default(),
             card,
             candles: series(300),
+            waited: None,
             replay_active: false,
             picking: false,
             pointer: None,
@@ -227,6 +230,7 @@ impl Harness {
         let source = self.source;
         let symbol = self.symbol;
         let picking = self.picking;
+        let waited = self.waited;
         let (card, candles, replay_active, crosshair, error, scale_mode) = (
             &mut self.card,
             &self.candles,
@@ -253,7 +257,7 @@ impl Harness {
                 ui,
                 symbol,
                 candles,
-                false,
+                waited,
                 error,
                 scale_mode,
                 source,
@@ -2712,6 +2716,38 @@ fn no_candles_and_no_error_draws_an_empty_chart_without_panicking() {
     assert!(drawn.texts.is_empty() && drawn.segments.is_empty());
     assert!(pointer.rect.is_some());
     assert!(pointer.hover_level.is_none() && pointer.hover_anchor.is_none());
+}
+
+#[test]
+fn a_chart_still_waiting_for_its_first_candles_says_so_once_it_takes_long() {
+    use std::time::Duration;
+    let texts = |harness: &mut Harness| -> Vec<String> {
+        let (drawn, _) = harness.draw();
+        drawn.texts.into_iter().map(|(_, text, _)| text).collect()
+    };
+    let mut harness = Harness::new(ChartCanvas::default());
+    let candles = std::mem::take(&mut harness.candles);
+
+    // A short wait shows nothing yet, and the long one the message.
+    harness.waited = Some(Duration::ZERO);
+    assert!(texts(&mut harness).is_empty());
+    harness.waited = Some(crate::ui::kit::loading::SHOWN_AFTER);
+    assert_eq!(texts(&mut harness), ["Loading market data…"]);
+
+    // The answer is that there are no candles: nothing is being waited for.
+    harness.waited = None;
+    assert!(texts(&mut harness).is_empty());
+
+    // An error, or candles to draw, say more than the wait does.
+    harness.waited = Some(Duration::from_secs(2));
+    harness.error = Some(ProviderError::refused(
+        degenview_market_core::DataSource::Binance,
+        "down",
+    ));
+    assert_eq!(texts(&mut harness), ["Binance error: down"]);
+    harness.error = None;
+    harness.candles = candles;
+    assert!(!texts(&mut harness).contains(&"Loading market data…".to_owned()));
 }
 
 #[test]
