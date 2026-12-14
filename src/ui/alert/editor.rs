@@ -14,7 +14,6 @@ use crate::service::sound::{Sounder, SystemSounder};
 use crate::service::watchlist_quotes::WatchlistQuoteBook;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, SEMIBOLD, size};
-use crate::ui::paper::form::field_label;
 use crate::ui::{theme, webhook::picker};
 use eframe::egui::{self, Color32, Id, Pos2, Rect, Sense, Stroke, Vec2};
 
@@ -27,6 +26,8 @@ pub struct PriceAlertEditorState {
     /// Set by the host when an identical alert already exists.
     pub identical: bool,
     focus_value: bool,
+    /// Whether the sound card shows its options.
+    sound_open: bool,
 }
 
 impl PriceAlertEditorState {
@@ -35,6 +36,7 @@ impl PriceAlertEditorState {
             draft: PriceAlertDraft::new(asset, existing),
             identical: false,
             focus_value: true,
+            sound_open: false,
         }
     }
 
@@ -265,7 +267,7 @@ fn form(
     });
     ui.add_space(18.0);
 
-    sound_section(ui, &mut state.draft);
+    sound_section(ui, &mut state.draft, &mut state.sound_open);
     ui.add_space(18.0);
 
     let context = state.draft.example_context(now_ms);
@@ -294,56 +296,79 @@ fn form(
     open_settings
 }
 
-/// The sound this alert plays: a switch, and, once on, the sound (with a button to hear it) and
-/// how often.
-fn sound_section(ui: &mut egui::Ui, draft: &mut PriceAlertDraft) {
-    kit::toggle_card(
+/// The sound this alert plays: a card with a switch, which folds the sound, a button to hear it
+/// and how often it repeats. Folded, it says what is chosen.
+fn sound_section(ui: &mut egui::Ui, draft: &mut PriceAlertDraft, open: &mut bool) {
+    let detail = if draft.sound_enabled {
+        tr!(
+            "{sound} · {repeat}",
+            sound = draft.picked_sound.sound.label(),
+            repeat = draft.picked_sound.repeat.label()
+        )
+    } else {
+        tr!("Play a sound when this alert triggers.").to_string()
+    };
+    let mut picked = draft.picked_sound;
+    kit::folding_toggle_card(
         ui,
         Id::unique("price-alert-sound"),
         Icon::Waveform,
         tr!("Sound alert"),
-        tr!("Play a sound when this alert triggers."),
-        false,
+        &detail,
         &mut draft.sound_enabled,
+        open,
+        |ui| {
+            option_row(ui, tr!("Sound"), |ui| {
+                // Right to left: the button first, so it ends up after the choices.
+                // Hearing it needs no alert to fire; the master switch is for alerts, not for this.
+                if kit::sheet_button_beside_segments(ui, tr!("Play")).clicked() {
+                    SystemSounder.play_alert(picked);
+                }
+                ui.add_space(6.0);
+                let sounds: Vec<(AlertSound, &str)> = AlertSound::ALL
+                    .iter()
+                    .map(|sound| (*sound, sound.label()))
+                    .collect();
+                kit::segmented(
+                    ui,
+                    Id::unique("price-alert-sound-pick"),
+                    &sounds,
+                    &mut picked.sound,
+                );
+            });
+            ui.add_space(10.0);
+            option_row(ui, tr!("Repeat"), |ui| {
+                let repeats: Vec<(AlertSoundRepeat, String)> = AlertSoundRepeat::ALL
+                    .iter()
+                    .map(|repeat| (*repeat, repeat.label()))
+                    .collect();
+                let repeats: Vec<(AlertSoundRepeat, &str)> = repeats
+                    .iter()
+                    .map(|(repeat, label)| (*repeat, label.as_str()))
+                    .collect();
+                kit::segmented(
+                    ui,
+                    Id::unique("price-alert-sound-repeat"),
+                    &repeats,
+                    &mut picked.repeat,
+                );
+            });
+        },
     );
-    if !draft.sound_enabled {
-        return;
-    }
-    ui.add_space(12.0);
-    field_label(ui, tr!("Sound"));
+    draft.picked_sound = picked;
+}
+
+/// A slim row: the option's name at the left and its control at the right, as "How often".
+fn option_row(ui: &mut egui::Ui, label: &str, control: impl FnOnce(&mut egui::Ui)) {
     ui.horizontal(|ui| {
-        let sounds: Vec<(AlertSound, &str)> = AlertSound::ALL
-            .iter()
-            .map(|sound| (*sound, sound.label()))
-            .collect();
-        kit::segmented(
-            ui,
-            Id::unique("price-alert-sound-pick"),
-            &sounds,
-            &mut draft.picked_sound.sound,
-        );
-        ui.add_space(6.0);
-        // Hearing it needs no alert to fire; the master switch is for alerts, not for this.
-        if kit::sheet_button(ui, tr!("Play"), false, true).clicked() {
-            SystemSounder.play_alert(draft.picked_sound);
-        }
+        ui.label(kit::text(
+            label,
+            size::SUBHEADLINE + 1.0,
+            kit::REGULAR,
+            theme::text_secondary(),
+        ));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), control);
     });
-    ui.add_space(12.0);
-    field_label(ui, tr!("Repeat"));
-    let repeats: Vec<(AlertSoundRepeat, String)> = AlertSoundRepeat::ALL
-        .iter()
-        .map(|repeat| (*repeat, repeat.label()))
-        .collect();
-    let repeats: Vec<(AlertSoundRepeat, &str)> = repeats
-        .iter()
-        .map(|(repeat, label)| (*repeat, label.as_str()))
-        .collect();
-    kit::segmented(
-        ui,
-        Id::unique("price-alert-sound-repeat"),
-        &repeats,
-        &mut draft.picked_sound.repeat,
-    );
 }
 
 fn header(ui: &mut egui::Ui, state: &PriceAlertEditorState) {
@@ -695,6 +720,65 @@ fn footer(
 mod tests {
     use super::*;
 
+    /// The sound card is one place: a click on its header turns it on and opens it, the next folds
+    /// it down to what is chosen, and the one after opens it again.
+    #[test]
+    fn the_sound_card_opens_folds_and_says_what_is_chosen() {
+        use crate::model::alert::{AlertSoundChoice, AlertSoundRepeat};
+        use crate::ui::render_tests::Clicker;
+        let mut draft = PriceAlertDraft::new(
+            AlertAsset::new(
+                degenview_market_core::InstrumentId::new(
+                    degenview_market_core::DataSource::Binance,
+                    "BTCUSDT",
+                ),
+                "BTC",
+                "Bitcoin",
+            ),
+            None,
+        );
+        draft.picked_sound = AlertSoundChoice {
+            sound: AlertSound::Bell,
+            repeat: AlertSoundRepeat::Twice,
+        };
+        let mut open = false;
+        let mut screen = Clicker::new(egui::vec2(480.0, 400.0));
+        let frame = |screen: &mut Clicker, draft: &mut PriceAlertDraft, open: &mut bool| {
+            screen.frame(Vec::new(), &mut |ui| sound_section(ui, draft, open));
+            screen.words()
+        };
+        let words = frame(&mut screen, &mut draft, &mut open);
+        assert!(words.contains(&"Play a sound when this alert triggers.".to_owned()));
+        assert!(!words.contains(&"Play".to_owned()), "off: no options");
+
+        screen.click_text("Sound alert", &mut |ui| {
+            sound_section(ui, &mut draft, &mut open)
+        });
+        assert!(
+            draft.sound_enabled && open,
+            "a click turns it on and opens it"
+        );
+        let words = frame(&mut screen, &mut draft, &mut open);
+        assert!(words.contains(&"Play".to_owned()));
+        assert!(words.contains(&"Repeat".to_owned()));
+
+        screen.click_text("Sound alert", &mut |ui| {
+            sound_section(ui, &mut draft, &mut open)
+        });
+        assert!(draft.sound_enabled && !open, "the next click only folds it");
+        let words = frame(&mut screen, &mut draft, &mut open);
+        assert!(!words.contains(&"Play".to_owned()));
+        assert!(
+            words.contains(&"Bell · 2 times".to_owned()),
+            "folded, it says what is chosen: {words:?}"
+        );
+
+        screen.click_text("Sound alert", &mut |ui| {
+            sound_section(ui, &mut draft, &mut open)
+        });
+        assert!(draft.sound_enabled && open, "and the one after opens it");
+    }
+
     #[test]
     fn a_late_price_is_not_called_live() {
         let late = Some(std::time::Duration::from_secs(900));
@@ -719,9 +803,10 @@ mod tests {
             "Bitcoin",
         );
         for (name, theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
-            for case in ["off", "on"] {
+            for case in ["off", "folded", "open"] {
                 let mut state = PriceAlertEditorState::new(asset.clone(), None);
-                state.draft.sound_enabled = case == "on";
+                state.draft.sound_enabled = case != "off";
+                state.sound_open = case == "open";
                 state.draft.picked_sound = AlertSoundChoice {
                     sound: AlertSound::Bell,
                     repeat: AlertSoundRepeat::Twice,

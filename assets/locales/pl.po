@@ -27399,6 +27399,10 @@ msgstr[1] "{count} razy"
 msgstr[2] "{count} razy"
 
 #: src/ui/alert/editor.rs
+msgid "{sound} · {repeat}"
+msgstr "{sound} · {repeat}"
+
+#: src/ui/alert/editor.rs
 msgid "Repeat"
 msgstr "Powtórzenia"
 

@@ -24763,6 +24763,10 @@ msgstr[0] "{count} vez"
 msgstr[1] "{count} veces"
 
 #: src/ui/alert/editor.rs
+msgid "{sound} · {repeat}"
+msgstr "{sound} · {repeat}"
+
+#: src/ui/alert/editor.rs
 msgid "Repeat"
 msgstr "Repeticiones"
 

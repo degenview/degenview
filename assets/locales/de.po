@@ -24825,6 +24825,10 @@ msgstr[0] "{count}-mal"
 msgstr[1] "{count}-mal"
 
 #: src/ui/alert/editor.rs
+msgid "{sound} · {repeat}"
+msgstr "{sound} · {repeat}"
+
+#: src/ui/alert/editor.rs
 msgid "Repeat"
 msgstr "Wiederholungen"
 

@@ -24853,6 +24853,10 @@ msgstr[0] "{count} बार"
 msgstr[1] "{count} बार"
 
 #: src/ui/alert/editor.rs
+msgid "{sound} · {repeat}"
+msgstr "{sound} · {repeat}"
+
+#: src/ui/alert/editor.rs
 msgid "Repeat"
 msgstr "दोहराव"
 

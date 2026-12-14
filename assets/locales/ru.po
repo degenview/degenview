@@ -26491,6 +26491,10 @@ msgstr[1] "{count} раза"
 msgstr[2] "{count} раз"
 
 #: src/ui/alert/editor.rs
+msgid "{sound} · {repeat}"
+msgstr "{sound} · {repeat}"
+
+#: src/ui/alert/editor.rs
 msgid "Repeat"
 msgstr "Повторения"
 
