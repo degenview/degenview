@@ -184,6 +184,13 @@ mod tests {
         }
     }
 
+    impl DohOn {
+        /// Turns DNS over HTTPS off again when dropped, for a test that set it up itself.
+        fn reset() -> Self {
+            Self
+        }
+    }
+
     impl Drop for DohOn {
         fn drop(&mut self) {
             apply_doh(DohConfig::default());
@@ -215,6 +222,32 @@ mod tests {
                 BrokerNetwork.resolve(local, 4000, wait).is_none(),
                 "{local}"
             );
+        }
+    }
+
+    /// Run with `cargo test -p degenview --lib service::net::proxy::broker -- --ignored`.
+    #[test]
+    #[ignore = "talks to the public DNS servers"]
+    fn a_real_dns_server_answers_for_a_brokers_host() {
+        let _applied = AppliedProxy::new(ProxyConfig {
+            mode: ProxyMode::Off,
+            ..ProxyConfig::default()
+        });
+        apply_doh(DohConfig {
+            enabled: true,
+            ..DohConfig::default()
+        });
+        let _off = DohOn::reset();
+        for host in ["www.okx.com", "api.kraken.com"] {
+            let found = BrokerNetwork
+                .resolve(host, 443, Duration::from_secs(10))
+                .expect("the DNS server is asked")
+                .unwrap_or_else(|error| panic!("{host}: {error}"));
+            assert!(
+                !found.is_empty() && found.iter().all(|a| a.port() == 443),
+                "{host}"
+            );
+            println!("{host}: {found:?}");
         }
     }
 
