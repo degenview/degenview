@@ -292,8 +292,7 @@ fn live_yahoo_serves_hours_of_shares_natively() {
             .iter()
             .filter(|hour| hour.open_time > halves[0].open_time + DAY)
         {
-            // A half day's last hour holds the close's own print (13:00), which the fold of half
-            // hours leaves out: its open is checked, its extremes are not comparable.
+            // A half day's last hour in the half hours' reach is made from them, so equal too.
             let parts: Vec<&Kline> = halves
                 .iter()
                 .filter(|bar| {
@@ -306,11 +305,11 @@ fn live_yahoo_serves_hours_of_shares_natively() {
             compared += 1;
             let high = parts.iter().map(|bar| bar.high).fold(f64::MIN, f64::max);
             let low = parts.iter().map(|bar| bar.low).fold(f64::MAX, f64::min);
-            let cut_at_close = hour.close_time + 1 < hour.open_time + HOUR;
             assert!(
                 (hour.open - parts[0].open).abs() < 1e-9
-                    && (cut_at_close
-                        || (hour.high - high).abs() < 1e-9 && (hour.low - low).abs() < 1e-9),
+                    && (hour.high - high).abs() < 1e-9
+                    && (hour.low - low).abs() < 1e-9
+                    && (hour.close - parts.last().unwrap().close).abs() < 1e-9,
                 "{text} {}: prices differ",
                 hour.open_time
             );
@@ -331,6 +330,51 @@ fn live_yahoo_serves_hours_of_shares_natively() {
             short * 50 <= compared,
             "{text}: {short} short of {compared}"
         );
+        // 2h and 4h of the hours are what the half hours fold to, a half day included (27
+        // November 2026 is in reach until 25 January): its last candle ends at the 13:00 close.
+        for length in [Timeframe::parse("2h").unwrap(), Timeframe::HOUR_4] {
+            let longer = fetch_klines(DataSource::Yahoo, text, length, 1_500)
+                .unwrap_or_else(|error| panic!("{text} {length}: {error:?}"));
+            let folded = grid.fold(&halves, length, true);
+            let mut matched = 0;
+            for bar in longer
+                .iter()
+                .filter(|bar| bar.open_time > halves[0].open_time + 2 * DAY)
+            {
+                let Some(other) = folded.iter().find(|other| other.open_time == bar.open_time)
+                else {
+                    panic!("{text} {length}: no fold at {}", bar.open_time);
+                };
+                assert_eq!(bar.close_time, other.close_time, "{text} {length}");
+                assert!(
+                    (bar.open - other.open).abs() < 1e-9
+                        && (bar.high - other.high).abs() < 1e-9
+                        && (bar.low - other.low).abs() < 1e-9
+                        && (bar.close - other.close).abs() < 1e-9,
+                    "{text} {length} {}: {bar:?} against {other:?}",
+                    bar.open_time
+                );
+                matched += 1;
+            }
+            assert!(matched > 50, "{text} {length}");
+        }
+        // Half days too old for the half hours (2025-11-28, 2025-12-24, 2025-07-03): the session's
+        // last hour opens at 12:30 and ends at the 13:00 close, and no bar is stamped 13:00.
+        for (month, date) in [(7, 3), (11, 28), (12, 24)] {
+            let day = degenview_market_core::calendar::days_from_civil(2025, month, date);
+            let at = |hour: i64, minute: i64| {
+                degenview_market_core::market::session::local_instant(
+                    day,
+                    (hour * 60 + minute) * 60_000,
+                )
+            };
+            let last = hours
+                .iter()
+                .find(|bar| bar.open_time == at(12, 30))
+                .unwrap_or_else(|| panic!("{text} 2025-{month}-{date}: no 12:30 hour"));
+            assert_eq!(last.close_time + 1, at(13, 0), "{text}");
+            assert!(hours.iter().all(|bar| bar.open_time != at(13, 0)), "{text}");
+        }
     }
     // The other listings and the extended hours still fold from half hours: 59 days.
     for text in ["RY.TO", "^GSPC"] {

@@ -254,6 +254,7 @@ impl Yahoo {
         let excess = bars.len().saturating_sub(limit);
         bars.drain(..excess);
         if bar == Timeframe::HOUR_1 {
+            self.rebuild_early_close_hours(symbol, plan.grid(), &mut bars, now);
             self.replace_missing_volume(symbol, plan.grid(), &mut bars, now);
         }
         // Whole from where it was asked, not from where a window of it was.
@@ -297,6 +298,59 @@ impl Yahoo {
         }
     }
 
+    /// A half day's last hour is Yahoo's hour from 12:30 to 13:30 stamped at the close, and holds
+    /// the trading after it: `SPY` of 2026-11-27 has a high of 728.66 and a close of 728.255 where
+    /// the half hour from 12:30 has 727.19 and 725.92, `AAPL` and `MSFT` likewise (measured
+    /// 2026-12-14; a regular day's last hour is trimmed at 16:00 and whole). It is no hour of the
+    /// session, so each one in Yahoo's half hours' reach is made from the half hours the grid
+    /// keeps, as a fold would: open, high, low, close and volume. Older ones stay as Yahoo gave
+    /// them (the open and, bar what traded after the close, the rest), as does one whose request
+    /// fails: Yahoo serves no half hour for them, and an hour left out would leave a longer
+    /// candle short of its last half hour with nothing to say so.
+    fn rebuild_early_close_hours(&self, symbol: &str, grid: Grid, hours: &mut [Kline], now: i64) {
+        if !is_session_share(symbol, grid) {
+            return;
+        }
+        let half_hour = Timeframe::MINUTE_30;
+        let reach = earliest_start_ms(half_hour, now) + lead_ms(half_hour);
+        let cut_at_close = |hour: &Kline| {
+            hour.open_time >= reach
+                && hour.close_time + 1 < hour.open_time + Timeframe::HOUR_1.nominal_ms()
+                && session::is_early_close(session::local_day(hour.open_time))
+        };
+        let (Some(first), Some(last)) = (
+            hours.iter().position(cut_at_close),
+            hours.iter().rposition(cut_at_close),
+        ) else {
+            return;
+        };
+        let (from, to) = (
+            hours[first].open_time - lead_ms(half_hour),
+            hours[last].close_time + 1,
+        );
+        let Ok(halves) = self.ask(symbol, half_hour, grid, from..to, to) else {
+            return;
+        };
+        for hour in hours.iter_mut().filter(|hour| cut_at_close(hour)) {
+            let parts: Vec<&Kline> = halves
+                .iter()
+                .filter(|half| {
+                    half.open_time >= hour.open_time
+                        && half.open_time <= hour.close_time
+                        && grid.is_traded(half_hour, half.open_time)
+                })
+                .collect();
+            let (Some(first), Some(last)) = (parts.first(), parts.last()) else {
+                continue;
+            };
+            hour.open = first.open;
+            hour.close = last.close;
+            hour.high = parts.iter().map(|half| half.high).fold(f64::MIN, f64::max);
+            hour.low = parts.iter().map(|half| half.low).fold(f64::MAX, f64::min);
+            hour.volume = parts.iter().map(|half| half.volume).sum();
+        }
+    }
+
     /// Yahoo's hour can say less volume than its half hours hold, or none. A future's hour after
     /// the daily break, 18:00 New York from Monday to Thursday, has none (measured 2026-12-14 on
     /// `NQ=F`, `ES=F`, `GC=F` and `CL=F`: 22 of 27 such hours in a month, `NQ=F` 3,105 and 4,754
@@ -317,8 +371,7 @@ impl Yahoo {
         let is_future = DataSource::Yahoo
             .contract(symbol)
             .is_some_and(|contract| contract.kind == ContractKind::Future);
-        if !is_future && !(grid == Grid::UsEquities && DataSource::Yahoo.has_extended_hours(symbol))
-        {
+        if !is_future && !is_session_share(symbol, grid) {
             return;
         }
         let half_hour = Timeframe::MINUTE_30;
@@ -496,6 +549,12 @@ impl Yahoo {
         }
         parse_bars(&answer.body, bar, until)
     }
+}
+
+/// Whether `symbol` is a share or ETF shown on its regular session, whose hours are Yahoo's own
+/// (`DataSource::own_natives`).
+fn is_session_share(symbol: &str, grid: Grid) -> bool {
+    grid == Grid::UsEquities && DataSource::Yahoo.has_extended_hours(symbol)
 }
 
 /// Whether nothing traded in `bar` and its price did not move: a quiet minute, or one Yahoo made up.
@@ -2080,22 +2139,48 @@ mod tests {
         assert_eq!(half_hour[1].open_time / 1000, 1_794_517_200);
     }
 
-    /// The fetch of that half day end to end: the stamp at 13:00 is the session's last hour with
-    /// the volume of its half hours (12:30's; the 13:00 one is the close's own print), and Yahoo's
-    /// price now after the close adds no bar.
+    /// A row of `AAPL`: stamp, open, high, low and close, volume.
+    type PricedRow = (i64, [f64; 4], u32);
+
+    fn priced(rows: &[PricedRow]) -> String {
+        let column = |value: &dyn Fn(&PricedRow) -> String| {
+            rows.iter().map(value).collect::<Vec<_>>().join(",")
+        };
+        format!(
+            r#"{{"chart":{{"result":[{{"meta":{{"symbol":"AAPL","currency":"USD",
+            "exchangeName":"NMS","instrumentType":"EQUITY"}},"timestamp":[{}],
+            "indicators":{{"quote":[{{"open":[{}],"high":[{}],"low":[{}],"close":[{}],
+            "volume":[{}]}}]}}}}],"error":null}}}}"#,
+            column(&|row| row.0.to_string()),
+            column(&|row| row.1[0].to_string()),
+            column(&|row| row.1[1].to_string()),
+            column(&|row| row.1[2].to_string()),
+            column(&|row| row.1[3].to_string()),
+            column(&|row| row.2.to_string()),
+        )
+    }
+
+    /// A half day's last hour (measured on `AAPL`, 2026-11-27) is stamped at the close with no
+    /// volume and holds the trading after it: its high and close are those of the half hour at
+    /// 13:00, a print after the close. Within the half hours' reach it is made from the half hours
+    /// the session keeps, as a fold does (here 12:30 alone), prices and volume.
     #[test]
-    fn a_half_days_last_hour_is_a_bar_of_the_session_with_its_volume() {
+    fn a_half_days_last_hour_is_made_from_the_half_hours_the_session_keeps() {
         let rig = Rig::new();
         let day = |h: i64, m: i64| 1_795_789_800 + (h * 60 + m - 570) * 60;
-        let hours = share_body(&[
-            (day(9, 30) - 20 * 86_400, 1),
-            (day(9, 30), 10),
-            (day(10, 30), 20),
-            (day(11, 30), 30),
-            (day(13, 0), 0),
-            (day(13, 41), 0),
+        let flat = [10.0; 4];
+        let hours = priced(&[
+            (day(9, 30) - 20 * 86_400, flat, 1),
+            (day(9, 30), flat, 10),
+            (day(10, 30), flat, 20),
+            (day(11, 30), flat, 30),
+            (day(13, 0), [358.02, 359.07, 357.46, 358.75], 0),
+            (day(13, 41), flat, 0),
         ]);
-        let halves = share_body(&[(day(12, 30), 300), (day(13, 0), 77)]);
+        let halves = priced(&[
+            (day(12, 30), [358.02, 359.0, 357.46, 358.70], 300),
+            (day(13, 0), [358.77, 359.07, 358.30, 358.75], 0),
+        ]);
         rig.http
             .on("interval=1h", &hours)
             .on("interval=30m", &halves);
@@ -2106,21 +2191,70 @@ mod tests {
                 4,
             ))
             .expect("hours");
-        let got: Vec<(i64, f64)> = bars
-            .iter()
-            .map(|bar| (bar.open_time / 1000, bar.volume))
-            .collect();
+        let opens: Vec<i64> = bars.iter().map(|bar| bar.open_time / 1000).collect();
+        assert_eq!(opens, [day(9, 30), day(10, 30), day(11, 30), day(12, 30)]);
+        let last = &bars[3];
         assert_eq!(
-            got,
-            [
-                (day(9, 30), 10.0),
-                (day(10, 30), 20.0),
-                (day(11, 30), 30.0),
-                (day(12, 30), 300.0)
-            ]
+            (last.open, last.high, last.low, last.close, last.volume),
+            (358.02, 359.0, 357.46, 358.70, 300.0)
         );
-        // Its close is the session's, 13:00.
-        assert_eq!(bars[3].close_time + 1, day(13, 0) * 1000);
+        // Its close is the session's, 13:00; the hours before it are as they came.
+        assert_eq!(last.close_time + 1, day(13, 0) * 1000);
+        assert_eq!(bars[0].volume, 10.0);
+        // The same hour a fold of the half hours makes.
+        let folded = Grid::UsEquities.fold(
+            &parse_bars(&halves, Timeframe::MINUTE_30, i64::MAX).expect("halves"),
+            Timeframe::HOUR_1,
+            false,
+        );
+        assert_eq!(&folded[0], last);
+    }
+
+    /// A regular day's last hour, trimmed at 16:00 by Yahoo, is whole: none is made from half hours
+    /// and nothing more is asked. Nor is a half day's older than the half hours reach: they stay as
+    /// Yahoo gave them, opening at 12:30, with no request for what is not served.
+    #[test]
+    fn only_a_half_day_within_the_half_hours_reach_is_made_from_them() {
+        // Friday 2026-11-13, a regular day: the hours 09:30 to 15:30.
+        let rig = Rig::new();
+        let rows: Vec<PricedRow> = std::iter::once(HOURS_12[0] - 20 * 86_400)
+            .chain(HOURS_12)
+            .map(|stamp| (stamp, [10.0, 12.0, 9.0, 11.0], 100))
+            .collect();
+        rig.http.on("interval=1h", &priced(&rows));
+        let _ = venue(&rig).fetch_candles(&CandleRequest::latest(
+            &symbol("AAPL"),
+            Timeframe::HOUR_1,
+            7,
+        ));
+        assert_eq!(rig.http.urls().len(), 1);
+
+        // Friday 2025-11-28, a half day 353 days before the clock: 09:30, 10:30, 11:30 and 13:00.
+        let rig = Rig::new();
+        let now = rig.clock.now_ms();
+        let stamps = [1_764_340_200, 1_764_343_800, 1_764_347_400, 1_764_352_800];
+        let rows: Vec<PricedRow> = std::iter::once(stamps[0] - 20 * 86_400)
+            .chain(stamps)
+            .map(|stamp| (stamp, [10.0, 12.0, 9.0, 11.0], 100))
+            .collect();
+        rig.http.on("interval=1h", &priced(&rows));
+        let bars = venue(&rig)
+            .fetch_candles(&CandleRequest::between(
+                &symbol("AAPL"),
+                Timeframe::HOUR_1,
+                stamps[0] * 1000,
+                now,
+                10,
+            ))
+            .expect("hours");
+        let opens: Vec<i64> = bars.iter().map(|bar| bar.open_time / 1000).collect();
+        assert_eq!(opens, [stamps[0], stamps[1], stamps[2], stamps[2] + 3_600]);
+        assert_eq!(bars[3].close_time + 1, stamps[3] * 1000);
+        let urls = rig.http.urls();
+        assert!(
+            urls.iter().all(|url| url.contains("interval=1h")),
+            "{urls:?}"
+        );
     }
 
     /// A thinly traded share's hour says less volume than its half hours, or none: the hours from
