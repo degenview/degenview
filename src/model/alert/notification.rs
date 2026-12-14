@@ -6,7 +6,7 @@
 use crate::i18n::tr;
 use crate::model::alert::{
     AlertDeliveryRecord, AlertDeliveryState, AlertEventOrigin, AlertNotificationSettings,
-    AlertTriggerEvent, PriceAlert,
+    AlertTriggerEvent,
 };
 
 /// A notification attempt is abandoned after this many failures.
@@ -52,24 +52,18 @@ pub fn price_alert_body(event: &AlertTriggerEvent) -> String {
     tr!("Reached {price}", price = event.format_price(event.target))
 }
 
-/// Whether an alert plays the sound it chose when it fires: its own switch, under the master
-/// sound switch, which stays the master. Off here means the notification's own chime, if any.
-pub fn alert_plays_its_own_sound(alert: &PriceAlert, settings: &AlertNotificationSettings) -> bool {
-    settings.sound_enabled && alert.sound_enabled
-}
-
-/// The price alert's notification. `alert_plays_its_own_sound` silences the notification's chime:
-/// the WAV the alert plays and the system sound would otherwise be heard together.
+/// The price alert's notification. A trigger that plays its own sound (`event.sound`, decided when
+/// it fired, under the master switch) silences the notification's chime: the WAV and the system
+/// sound would otherwise be heard together.
 pub fn price_alert_content(
     event: &AlertTriggerEvent,
     settings: &AlertNotificationSettings,
-    alert_plays_its_own_sound: bool,
 ) -> NotificationContent {
     NotificationContent {
         title: price_alert_title(event),
         body: price_alert_body(event),
         identifier: event.id.to_string(),
-        sound: settings.sound_enabled && !alert_plays_its_own_sound,
+        sound: settings.sound_enabled && event.sound.is_none(),
         user_info: vec![
             ("alertID".to_owned(), event.alert_id.to_string()),
             ("eventID".to_owned(), event.id.to_string()),
@@ -176,7 +170,7 @@ pub fn failed(attempted: &AlertDeliveryRecord, error: &str, now_ms: i64) -> Aler
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::alert::{AlertAsset, AlertCondition, PriceAlert, PriceUnit};
+    use crate::model::alert::{AlertAsset, AlertSoundChoice, PriceUnit};
     use degenview_market_core::{DataSource, InstrumentId};
 
     fn event(origin: AlertEventOrigin) -> AlertTriggerEvent {
@@ -195,6 +189,7 @@ mod tests {
             quote_fingerprint: "f".into(),
             origin,
             delivery: AlertDeliveryRecord::default(),
+            sound: None,
             candle: None,
         }
     }
@@ -202,7 +197,7 @@ mod tests {
     #[test]
     fn a_price_alert_says_what_fired_and_at_what_level() {
         let settings = AlertNotificationSettings::default();
-        let content = price_alert_content(&event(AlertEventOrigin::Live), &settings, false);
+        let content = price_alert_content(&event(AlertEventOrigin::Live), &settings);
         assert_eq!(content.title, "BTC price alert");
         assert_eq!(
             content.body, "Reached $70,000.00",
@@ -224,66 +219,33 @@ mod tests {
         let content = price_alert_content(
             &event(AlertEventOrigin::CatchUp),
             &AlertNotificationSettings::default(),
-            false,
         );
         assert_eq!(content.title, "Delayed BTC price alert");
     }
 
-    /// The three combinations: the alert's own WAV wins over the notification's chime, the master
-    /// switch wins over both, and an alert with no sound of its own keeps the chime.
+    /// A trigger that carries its own sound replaces the notification's chime; one without keeps
+    /// it; the master switch silences the chime either way (and keeps the trigger from carrying a
+    /// sound at all, see the engine).
     #[test]
-    fn an_alerts_own_sound_replaces_the_notification_chime() {
+    fn a_triggers_own_sound_replaces_the_notification_chime() {
         let on = AlertNotificationSettings::default();
-        assert!(
-            !price_alert_content(&event(AlertEventOrigin::Live), &on, true).sound,
-            "the alert's own WAV plays instead of the chime"
-        );
-        assert!(
-            price_alert_content(&event(AlertEventOrigin::Live), &on, false).sound,
-            "an alert with its own sound off keeps the notification chime"
-        );
         let quiet = AlertNotificationSettings {
             sound_enabled: false,
             ..Default::default()
         };
+        let mut with_sound = event(AlertEventOrigin::Live);
+        with_sound.sound = Some(AlertSoundChoice::default());
+        let without = event(AlertEventOrigin::Live);
         assert!(
-            !price_alert_content(&event(AlertEventOrigin::Live), &quiet, false).sound,
-            "the master switch silences the chime"
+            !price_alert_content(&with_sound, &on).sound,
+            "the trigger's own WAV plays instead of the chime"
         );
         assert!(
-            !price_alert_content(&event(AlertEventOrigin::Live), &quiet, true).sound,
-            "and the alert's own sound with it"
+            price_alert_content(&without, &on).sound,
+            "a trigger with no sound of its own keeps the notification chime"
         );
-    }
-
-    #[test]
-    fn the_master_sound_switch_silences_an_alerts_own_sound() {
-        fn alert() -> PriceAlert {
-            let mut alert = PriceAlert::new(
-                AlertAsset::new(
-                    InstrumentId::new(DataSource::Binance, "BTCUSDT"),
-                    "BTC",
-                    "Bitcoin",
-                ),
-                AlertCondition::CrossesAbove { target: 70_000.0 },
-                1_000,
-            );
-            alert.sound_enabled = true;
-            alert
-        }
-        let on = AlertNotificationSettings::default();
-        assert!(alert_plays_its_own_sound(&alert(), &on));
-        let quiet = AlertNotificationSettings {
-            sound_enabled: false,
-            ..Default::default()
-        };
-        assert!(
-            !alert_plays_its_own_sound(&alert(), &quiet),
-            "the global switch is the master"
-        );
-        let mut silent_alert = alert();
-        silent_alert.sound_enabled = false;
-        assert!(!alert_plays_its_own_sound(&silent_alert, &on));
+        assert!(!price_alert_content(&without, &quiet).sound);
+        assert!(!price_alert_content(&with_sound, &quiet).sound);
     }
 
     #[test]
@@ -292,7 +254,7 @@ mod tests {
             sound_enabled: false,
             ..Default::default()
         };
-        assert!(!price_alert_content(&event(AlertEventOrigin::Live), &quiet, false).sound);
+        assert!(!price_alert_content(&event(AlertEventOrigin::Live), &quiet).sound);
         assert!(!script_alert_content(1, 2, "t", "m", &quiet).sound);
     }
 

@@ -491,11 +491,7 @@ mod fill_sound {
             self.0.fetch_add(1, Ordering::SeqCst);
         }
 
-        fn play_alert(
-            &self,
-            _: crate::model::alert::AlertSound,
-            _: crate::model::alert::AlertSoundRepeat,
-        ) {
+        fn play_alert(&self, _: crate::model::alert::AlertSoundChoice) {
             panic!("a paper fill never plays a price-alert sound");
         }
     }

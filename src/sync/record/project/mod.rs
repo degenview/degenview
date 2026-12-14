@@ -43,7 +43,7 @@ const LAYOUT_LOCAL_FIELDS: [&str; 2] = ["last_opened_at_ms", "autosave"];
 /// The alert definition. Everything else on a stored alert is runtime state the engine rewrites
 /// on every quote or heartbeat, and must never sync. `apply::alert` lays this same list over a
 /// remote definition, so a field is added here once and travels both ways.
-pub(crate) const ALERT_DEFINITION_FIELDS: [&str; 12] = [
+pub(crate) const ALERT_DEFINITION_FIELDS: [&str; 10] = [
     "id",
     "asset",
     "condition",
@@ -53,9 +53,7 @@ pub(crate) const ALERT_DEFINITION_FIELDS: [&str; 12] = [
     "created_at_ms",
     "webhook_endpoint_ids",
     "webhook_message",
-    "sound_enabled",
     "sound",
-    "sound_repeat",
 ];
 
 /// The database tag the tests project with.

@@ -217,10 +217,6 @@ msgstr ""
 msgid "1 of {waiting} waiting. Expires in {time}."
 msgstr ""
 
-#: src/model/alert/mod.rs
-msgid "1 time"
-msgstr ""
-
 #: src/service/snapshot/providers/imgbb.rs
 msgid "1 week"
 msgstr ""
@@ -239,10 +235,6 @@ msgstr ""
 
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "2  Columns"
-msgstr ""
-
-#: src/model/alert/mod.rs
-msgid "2 times"
 msgstr ""
 
 #: src/pine_studio/preview/history.rs
@@ -270,10 +262,6 @@ msgstr ""
 msgid "3  Symbols"
 msgstr ""
 
-#: src/model/alert/mod.rs
-msgid "3 times"
-msgstr ""
-
 #: src/model/portfolio/statistics.rs
 #: src/service/snapshot/providers/imgbb.rs
 msgid "30 days"
@@ -286,10 +274,6 @@ msgstr ""
 #: src/ui/market_flow/flow.rs
 #: src/ui/market_flow/mod.rs
 msgid "5 minutes"
-msgstr ""
-
-#: src/model/alert/mod.rs
-msgid "5 times"
 msgstr ""
 
 #: src/pine_studio/preview/history.rs
@@ -14322,6 +14306,7 @@ msgstr ""
 msgid "Plate"
 msgstr ""
 
+#: src/ui/alert/editor.rs
 #: src/ui/replay/bar.rs
 msgid "Play"
 msgstr ""
@@ -24683,6 +24668,12 @@ msgstr[1] ""
 #: src/ui/settings/sync.rs
 msgid "{count} template"
 msgid_plural "{count} templates"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/model/alert/mod.rs
+msgid "{count} time"
+msgid_plural "{count} times"
 msgstr[0] ""
 msgstr[1] ""
 

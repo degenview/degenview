@@ -11,6 +11,16 @@
   table writes. An alert synced from another Mac is *muted* here (`price_alert_local`,
   `AlertEngine::set_muted`): defined, not polled or evaluated, so one Mac notifies. Keep runtime
   fields out of `sync::record::project`'s alert projection.
+- **An alert's sound is decided once, when it fires.** `PriceAlert::sound` (`Option<AlertSoundChoice>`,
+  `None` is silent) is copied by the engine onto the trigger (`AlertTriggerEvent::sound`), `None`
+  when the master sound switch of Settings ▸ Notifications is off. `host::alert::play_alert_sounds`
+  plays what the triggers carry, in whichever process owns the runtime (the app or the login-item
+  agent, so it is heard with the app quit), and `price_alert_content` silences the notification's
+  chime for a trigger that carries one. Never ask the alert again at delivery time: it may have
+  been edited or deleted since. The sound plays whether or not notifications are on (it is for the
+  moment the notification centre is quiet). A new alert setting goes into `PriceAlert::duplicate`
+  and `same_definition`, and a synced one into `sync::record::project::ALERT_DEFINITION_FIELDS`,
+  the only list (apply reads it too).
 - Unseen count comes from `alerts.lastSeenAt`, never an event flag (snapshot replacement rewrites
   events). `ui::alert::banner` shows over every workspace: the state is one shared `SharedAlertBanner` and each tab window paints it (an egui area stays in the viewport that drew it, and the root viewport is hidden, so painting from `update` shows nothing).
 - Pine snapshots are local. Only the worker holding the Pine lease evaluates them. Use

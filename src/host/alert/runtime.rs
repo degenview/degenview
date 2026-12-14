@@ -159,7 +159,7 @@ impl AlertRuntimeRunner {
             host.receive_events(&events, &store, now_ms);
         }
         // Sound belongs to whoever owns the runtime, so an alert is heard with the app closed too.
-        host.play_alert_sounds(&events, sounder);
+        super::play_alert_sounds(&events, sounder);
         host.dispatch_notifications(notifier, now_ms);
         host.update_health(AlertRuntimeHealth {
             owner: self.owner,
@@ -334,7 +334,7 @@ mod tests {
     use crate::model::alert::{
         AlertAsset, AlertCondition, AlertNotificationPermission, AlertNotificationSettings,
         AlertRuntimeCommand, AlertRuntimeCommandPayload, AlertRuntimeOwner, AlertSound,
-        AlertSoundRepeat, PriceAlert,
+        AlertSoundChoice, AlertSoundRepeat, PriceAlert,
     };
     use crate::model::watchlist::new_id;
     use crate::model::watchlist::quote::{Freshness, WatchlistQuote};
@@ -389,10 +389,10 @@ mod tests {
 
     /// What the agent asked a player to play, in order.
     #[derive(Default)]
-    struct RecordingSounder(Mutex<Vec<(AlertSound, AlertSoundRepeat)>>);
+    struct RecordingSounder(Mutex<Vec<AlertSoundChoice>>);
 
     impl RecordingSounder {
-        fn played(&self) -> Vec<(AlertSound, AlertSoundRepeat)> {
+        fn played(&self) -> Vec<AlertSoundChoice> {
             self.0.lock().unwrap().clone()
         }
     }
@@ -402,10 +402,15 @@ mod tests {
             panic!("a price alert never plays a paper-fill sound");
         }
 
-        fn play_alert(&self, sound: AlertSound, repeat: AlertSoundRepeat) {
-            self.0.lock().unwrap().push((sound, repeat));
+        fn play_alert(&self, choice: AlertSoundChoice) {
+            self.0.lock().unwrap().push(choice);
         }
     }
+
+    const BELL_THREE_TIMES: AlertSoundChoice = AlertSoundChoice {
+        sound: AlertSound::Bell,
+        repeat: AlertSoundRepeat::ThreeTimes,
+    };
 
     /// The agent's state over one alert at 100 crossed by a quote of 110: its alert and notification
     /// settings queued for the owner, the shared store, and the quote book that fires it.
@@ -420,9 +425,7 @@ mod tests {
             AlertCondition::CrossesAbove { target: 100.0 },
             T0,
         );
-        alert.sound_enabled = true;
-        alert.sound = AlertSound::Bell;
-        alert.sound_repeat = AlertSoundRepeat::ThreeTimes;
+        alert.sound = Some(BELL_THREE_TIMES);
         {
             let store = store.lock().unwrap();
             store
@@ -538,7 +541,7 @@ mod tests {
         assert_eq!(first.len(), 1);
         assert_eq!(
             sounder.played(),
-            vec![(AlertSound::Bell, AlertSoundRepeat::ThreeTimes)],
+            vec![BELL_THREE_TIMES],
             "the agent plays the alert's own sound with the app closed"
         );
         runner.tick(

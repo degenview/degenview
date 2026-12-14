@@ -368,6 +368,7 @@ impl AlertEngine {
                             origin: AlertEventOrigin::Live,
                             delivery: AlertDeliveryRecord::default(),
                             candle: quote.candle.clone(),
+                            sound: alert.sound.filter(|_| self.snapshot.settings.sound_enabled),
                         };
                         self.snapshot.history.push(event.clone());
                         events.push(event);
@@ -488,6 +489,57 @@ mod tests {
         assert!(
             engine.active_assets().is_empty(),
             "a spent alert is no longer polled"
+        );
+    }
+
+    /// The sound a trigger plays is fixed when it fires: the alert's own choice, unless the master
+    /// switch is off then. Changing either afterwards does not change the trigger.
+    #[test]
+    fn a_trigger_records_the_sound_decided_when_it_fired() {
+        use crate::model::alert::{AlertSound, AlertSoundChoice, AlertSoundRepeat};
+        let bell = AlertSoundChoice {
+            sound: AlertSound::Bell,
+            repeat: AlertSoundRepeat::Twice,
+        };
+        let fire = |sound: Option<AlertSoundChoice>, master: bool| {
+            let mut alert = PriceAlert::new(
+                asset("BTCUSDT"),
+                AlertCondition::CrossesAbove { target: 100.0 },
+                T0,
+            );
+            alert.sound = sound;
+            let mut engine = AlertEngine::new(None);
+            engine.update_settings(AlertNotificationSettings {
+                sound_enabled: master,
+                ..Default::default()
+            });
+            engine.save_alert(alert, Some(90.0), T0);
+            let events = engine.process(&quote("BTCUSDT", 101.0, T0 + 1_000, "q"), None, None);
+            assert_eq!(events.len(), 1);
+            (engine, events[0].sound)
+        };
+        assert_eq!(fire(Some(bell), true).1, Some(bell));
+        assert_eq!(
+            fire(None, true).1,
+            None,
+            "an alert with no sound plays none"
+        );
+        assert_eq!(
+            fire(Some(bell), false).1,
+            None,
+            "the master switch is the master"
+        );
+
+        let (mut engine, sound) = fire(Some(bell), true);
+        assert_eq!(sound, Some(bell));
+        engine.update_settings(AlertNotificationSettings {
+            sound_enabled: false,
+            ..Default::default()
+        });
+        assert_eq!(
+            engine.snapshot().history[0].sound,
+            Some(bell),
+            "a switch flipped later does not rewrite what already fired"
         );
     }
 

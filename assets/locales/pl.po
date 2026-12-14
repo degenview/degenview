@@ -27396,20 +27396,11 @@ msgid "Tick"
 msgstr "Tyk"
 
 #: src/model/alert/mod.rs
-msgid "1 time"
-msgstr "1 raz"
-
-#: src/model/alert/mod.rs
-msgid "2 times"
-msgstr "2 razy"
-
-#: src/model/alert/mod.rs
-msgid "3 times"
-msgstr "3 razy"
-
-#: src/model/alert/mod.rs
-msgid "5 times"
-msgstr "5 razy"
+msgid "{count} time"
+msgid_plural "{count} times"
+msgstr[0] "{count} raz"
+msgstr[1] "{count} razy"
+msgstr[2] "{count} razy"
 
 #: src/ui/alert/editor.rs
 msgid "Repeat"

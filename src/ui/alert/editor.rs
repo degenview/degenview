@@ -10,10 +10,11 @@ use crate::model::alert::{
     AlertAsset, AlertFrequency, AlertSound, AlertSoundRepeat, FxRates, PriceAlert, PriceUnit,
 };
 use crate::model::webhook::WebhookEndpoint;
+use crate::service::sound::{Sounder, SystemSounder};
 use crate::service::watchlist_quotes::WatchlistQuoteBook;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, SEMIBOLD, size};
-use crate::ui::paper::form::{dropdown_field, field_label};
+use crate::ui::paper::form::field_label;
 use crate::ui::{theme, webhook::picker};
 use eframe::egui::{self, Color32, Id, Pos2, Rect, Sense, Stroke, Vec2};
 
@@ -293,7 +294,8 @@ fn form(
     open_settings
 }
 
-/// The sound this alert plays: a switch, and, once on, the sound and how often.
+/// The sound this alert plays: a switch, and, once on, the sound (with a button to hear it) and
+/// how often.
 fn sound_section(ui: &mut egui::Ui, draft: &mut PriceAlertDraft) {
     kit::toggle_card(
         ui,
@@ -308,36 +310,40 @@ fn sound_section(ui: &mut egui::Ui, draft: &mut PriceAlertDraft) {
         return;
     }
     ui.add_space(12.0);
-    ui.scope(|ui| {
-        ui.spacing_mut().item_spacing.x = 10.0;
-        ui.columns(2, |columns| {
-            let sounds: Vec<String> = AlertSound::ALL
-                .iter()
-                .map(|sound| sound.label().to_owned())
-                .collect();
-            let chosen = AlertSound::ALL
-                .iter()
-                .position(|sound| *sound == draft.sound)
-                .unwrap_or_default();
-            field_label(&mut columns[0], tr!("Sound"));
-            if let Some(index) = dropdown_field(&mut columns[0], &sounds, chosen, true) {
-                draft.sound = AlertSound::ALL[index];
-            }
-
-            let repeats: Vec<String> = AlertSoundRepeat::ALL
-                .iter()
-                .map(|repeat| repeat.label().to_owned())
-                .collect();
-            let chosen = AlertSoundRepeat::ALL
-                .iter()
-                .position(|repeat| *repeat == draft.sound_repeat)
-                .unwrap_or_default();
-            field_label(&mut columns[1], tr!("Repeat"));
-            if let Some(index) = dropdown_field(&mut columns[1], &repeats, chosen, true) {
-                draft.sound_repeat = AlertSoundRepeat::ALL[index];
-            }
-        });
+    field_label(ui, tr!("Sound"));
+    ui.horizontal(|ui| {
+        let sounds: Vec<(AlertSound, &str)> = AlertSound::ALL
+            .iter()
+            .map(|sound| (*sound, sound.label()))
+            .collect();
+        kit::segmented(
+            ui,
+            Id::unique("price-alert-sound-pick"),
+            &sounds,
+            &mut draft.sound_choice.sound,
+        );
+        ui.add_space(6.0);
+        // Hearing it needs no alert to fire; the master switch is for alerts, not for this.
+        if kit::sheet_button(ui, tr!("Play"), false, true).clicked() {
+            SystemSounder.play_alert(draft.sound_choice);
+        }
     });
+    ui.add_space(12.0);
+    field_label(ui, tr!("Repeat"));
+    let repeats: Vec<(AlertSoundRepeat, String)> = AlertSoundRepeat::ALL
+        .iter()
+        .map(|repeat| (*repeat, repeat.label()))
+        .collect();
+    let repeats: Vec<(AlertSoundRepeat, &str)> = repeats
+        .iter()
+        .map(|(repeat, label)| (*repeat, label.as_str()))
+        .collect();
+    kit::segmented(
+        ui,
+        Id::unique("price-alert-sound-repeat"),
+        &repeats,
+        &mut draft.sound_choice.repeat,
+    );
 }
 
 fn header(ui: &mut egui::Ui, state: &PriceAlertEditorState) {
@@ -695,5 +701,43 @@ mod tests {
         assert_eq!(price_badge(true, late).0, "15 min delayed");
         assert_eq!(price_badge(true, None).0, "Live");
         assert_eq!(price_badge(false, late).0, "No price yet");
+    }
+
+    #[test]
+    #[ignore = "renders sample sheets for visual inspection"]
+    fn gallery_of_the_price_alert_sound() {
+        use crate::model::alert::{AlertSoundChoice, AlertSoundRepeat};
+        use crate::ui::render_tests::{Screen, gallery_dir};
+        use crate::ui::theme::AppTheme;
+        use degenview_market_core::{DataSource, InstrumentId};
+        if gallery_dir().is_none() {
+            return;
+        }
+        let asset = AlertAsset::new(
+            InstrumentId::new(DataSource::Binance, "BTCUSDT"),
+            "BTC",
+            "Bitcoin",
+        );
+        for (name, theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
+            for case in ["off", "on"] {
+                let mut state = PriceAlertEditorState::new(asset.clone(), None);
+                state.draft.sound_enabled = case == "on";
+                state.draft.sound_choice = AlertSoundChoice {
+                    sound: AlertSound::Bell,
+                    repeat: AlertSoundRepeat::Twice,
+                };
+                let mut screen = Screen::new(egui::vec2(640.0, 900.0));
+                egui_extras::install_image_loaders(&screen.ctx);
+                crate::ui::theme::apply(&screen.ctx, theme);
+                let mut last = None;
+                for _ in 0..9 {
+                    crate::ui::theme::sync(&screen.ctx);
+                    last = Some(screen.run(Vec::new(), |ui| {
+                        let _ = show(ui.ctx(), &mut state, &[], 1_000);
+                    }));
+                }
+                screen.save(&format!("price-alert-sound-{case}-{name}"), last.unwrap());
+            }
+        }
     }
 }

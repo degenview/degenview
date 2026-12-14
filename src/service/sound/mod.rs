@@ -6,7 +6,7 @@
 //! device. A platform with no way to play one, or a sound that fails to start, is silent: a missing
 //! chime is never an error the user has to read.
 
-use crate::model::alert::{AlertSound, AlertSoundRepeat};
+use crate::model::alert::{AlertSound, AlertSoundChoice};
 
 /// The WAV each choice plays. See `assets/sounds/README.md` for where they come from.
 const CHIME_WAV: &[u8] = include_bytes!("../../../assets/sounds/chime.wav");
@@ -37,7 +37,7 @@ pub trait Sounder: Send + Sync {
 
     /// Plays a price alert's chosen sound `repeat.count()` times, one after another. An alert
     /// with sound off never gets here.
-    fn play_alert(&self, sound: AlertSound, repeat: AlertSoundRepeat);
+    fn play_alert(&self, choice: AlertSoundChoice);
 }
 
 /// The platform's own sound facility.
@@ -48,8 +48,8 @@ impl Sounder for SystemSounder {
         platform::play(sound);
     }
 
-    fn play_alert(&self, sound: AlertSound, repeat: AlertSoundRepeat) {
-        platform::play_alert(sound, repeat.count());
+    fn play_alert(&self, choice: AlertSoundChoice) {
+        platform::play_alert(choice.sound, choice.repeat.count());
     }
 }
 
@@ -280,6 +280,7 @@ mod platform {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::alert::AlertSoundRepeat;
 
     /// The unsigned little-endian field a RIFF header keeps at `at`.
     fn le(bytes: &[u8], at: usize, width: usize) -> u32 {

@@ -1,6 +1,6 @@
 use super::*;
-use crate::model::alert::AlertCurrency;
 use crate::model::alert::message::{DEFAULT_PRICE_ALERT_TEMPLATE, render};
+use crate::model::alert::{AlertCurrency, AlertSound, AlertSoundChoice, AlertSoundRepeat};
 use degenview_market_core::{DataSource, InstrumentId};
 use std::collections::HashMap;
 
@@ -98,9 +98,11 @@ fn a_saved_alert_reopens_exactly_as_it_was_made() {
     saved.note = "swing".into();
     saved.webhook_endpoint_ids = vec![3, 4];
     saved.webhook_message = Some("{{ticker}} up".into());
-    saved.sound_enabled = true;
-    saved.sound = AlertSound::Bell;
-    saved.sound_repeat = AlertSoundRepeat::ThreeTimes;
+    let bell = AlertSoundChoice {
+        sound: AlertSound::Bell,
+        repeat: AlertSoundRepeat::ThreeTimes,
+    };
+    saved.sound = Some(bell);
     let state = PriceAlertDraft::new(asset(), Some(saved.clone()));
     assert!(!state.is_new());
     assert_eq!(state.direction, Direction::Rises);
@@ -114,16 +116,13 @@ fn a_saved_alert_reopens_exactly_as_it_was_made() {
     assert!(state.sends_to_webhooks);
     assert_eq!(state.webhook_ids, vec![3, 4]);
     assert!(state.sound_enabled);
-    assert_eq!(state.sound, AlertSound::Bell);
-    assert_eq!(state.sound_repeat, AlertSoundRepeat::ThreeTimes);
+    assert_eq!(state.sound_choice, bell);
     let result = state.result(99).unwrap();
     assert_eq!(result.id, saved.id);
     assert_eq!(result.created_at_ms, 7, "editing keeps the creation time");
     assert_eq!(result.condition, saved.condition);
     assert_eq!(result.note, "swing");
-    assert!(result.sound_enabled);
-    assert_eq!(result.sound, AlertSound::Bell);
-    assert_eq!(result.sound_repeat, AlertSoundRepeat::ThreeTimes);
+    assert_eq!(result.sound, Some(bell));
     assert_eq!(
         result.state,
         AlertState::Active,
@@ -393,4 +392,27 @@ fn a_spread_below_zero_has_a_price_and_takes_levels_above_zero() {
     );
     state.set_current_price(Some(10.0));
     assert_eq!(state.percentage_blocker(), None);
+}
+
+/// The switch off saves a silent alert; the choice stays in the sheet, so switching back on does
+/// not lose what was picked.
+#[test]
+fn a_sound_switched_off_saves_none_and_keeps_the_choice_in_the_sheet() {
+    let mut state = PriceAlertDraft::new(asset(), None);
+    state.target = "100".into();
+    assert_eq!(
+        state.result(1).unwrap().sound,
+        None,
+        "new alerts are silent"
+    );
+    let tick = AlertSoundChoice {
+        sound: AlertSound::Tick,
+        repeat: AlertSoundRepeat::Twice,
+    };
+    state.sound_choice = tick;
+    state.sound_enabled = true;
+    assert_eq!(state.result(1).unwrap().sound, Some(tick));
+    state.sound_enabled = false;
+    assert_eq!(state.result(1).unwrap().sound, None);
+    assert_eq!(state.sound_choice, tick);
 }

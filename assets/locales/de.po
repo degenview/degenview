@@ -24823,20 +24823,10 @@ msgid "Tick"
 msgstr "Ticken"
 
 #: src/model/alert/mod.rs
-msgid "1 time"
-msgstr "1-mal"
-
-#: src/model/alert/mod.rs
-msgid "2 times"
-msgstr "2-mal"
-
-#: src/model/alert/mod.rs
-msgid "3 times"
-msgstr "3-mal"
-
-#: src/model/alert/mod.rs
-msgid "5 times"
-msgstr "5-mal"
+msgid "{count} time"
+msgid_plural "{count} times"
+msgstr[0] "{count}-mal"
+msgstr[1] "{count}-mal"
 
 #: src/ui/alert/editor.rs
 msgid "Repeat"

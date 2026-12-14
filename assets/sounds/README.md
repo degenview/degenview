@@ -20,13 +20,11 @@ tools/make-alert-sounds.py --check  # fail if the committed files differ
 Changing the sound changes what every trigger sounds like, so keep this only as wide as it needs
 to be (new files for new choices, not retuned ones). The player is in `src/service/sound/mod.rs`.
 
-## The sound is part of the alert's definition
+## Where the sound is chosen and played
 
-An alert's three sound fields (`sound_enabled`, `sound` and `sound_repeat`) sync between Macs like
-its condition and note, and an alert that arrives from another Mac keeps them.
-
-An older build of DegenView knows none of the three. It reads such an alert as one with no sound
-set, and its next upload of that alert carries no such fields — the apply here then removes them,
-because a definition is what the cloud holds. The practical consequence: downgrading one machine
-and editing any alert there turns the sound off on **every** Mac that syncs, until an upgraded
-build saves that alert again. Upgrading all machines is the fix; nothing else is lost.
+A price alert holds its choice as `PriceAlert::sound` (`None` is silent; otherwise a sound and a
+repeat count). The engine copies the choice onto each trigger when it fires, under the master
+sound switch of Settings ▸ Notifications, and that record alone decides what is heard: the WAV
+plays and the notification's own chime stays silent, or the other way round, never both. See
+[Alerts and webhooks](../../docs/agent-guides/alerts-webhooks.md) and, for what an older build
+does with the field, [iCloud Sync](../../docs/icloud-sync.md#alerts).

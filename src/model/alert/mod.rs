@@ -85,14 +85,19 @@ impl AlertSoundRepeat {
         }
     }
 
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Once => crate::i18n::tr!("1 time"),
-            Self::Twice => crate::i18n::tr!("2 times"),
-            Self::ThreeTimes => crate::i18n::tr!("3 times"),
-            Self::FiveTimes => crate::i18n::tr!("5 times"),
-        }
+    /// "1 time", "2 times": a counted message, so each language gets its own plural forms.
+    pub fn label(self) -> String {
+        crate::i18n::tr_n!(self.count(), "{count} time", "{count} times")
     }
+}
+
+/// The sound an alert plays when it fires: which one and how often. An alert holds one as
+/// `Some`, or none to stay silent, so "on" and "what it plays" never disagree.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(default)]
+pub struct AlertSoundChoice {
+    pub sound: AlertSound,
+    pub repeat: AlertSoundRepeat,
 }
 
 /// What an alert watches for. `RisesBy`/`FallsBy` carry the reference price and the
@@ -448,13 +453,9 @@ pub struct PriceAlert {
     /// The webhook body with `{{placeholders}}`; `None` sends the default template.
     #[serde(default)]
     pub webhook_message: Option<String>,
-    /// Whether firing plays a sound. Off by default, as alerts used to be silent.
+    /// The sound firing plays; `None` is silent, as alerts used to be.
     #[serde(default)]
-    pub sound_enabled: bool,
-    #[serde(default)]
-    pub sound: AlertSound,
-    #[serde(default)]
-    pub sound_repeat: AlertSoundRepeat,
+    pub sound: Option<AlertSoundChoice>,
 }
 
 fn yes() -> bool {
@@ -480,9 +481,7 @@ impl PriceAlert {
             updated_at_ms: now_ms,
             webhook_endpoint_ids: Vec::new(),
             webhook_message: None,
-            sound_enabled: false,
-            sound: AlertSound::default(),
-            sound_repeat: AlertSoundRepeat::default(),
+            sound: None,
         }
     }
 
@@ -496,9 +495,7 @@ impl PriceAlert {
         copy.note = self.note.clone();
         copy.webhook_endpoint_ids = self.webhook_endpoint_ids.clone();
         copy.webhook_message = self.webhook_message.clone();
-        copy.sound_enabled = self.sound_enabled;
         copy.sound = self.sound;
-        copy.sound_repeat = self.sound_repeat;
         copy
     }
 
@@ -521,9 +518,7 @@ impl PriceAlert {
             && self.note == other.note
             && self.webhook_endpoint_ids == other.webhook_endpoint_ids
             && self.webhook_message == other.webhook_message
-            && self.sound_enabled == other.sound_enabled
             && self.sound == other.sound
-            && self.sound_repeat == other.sound_repeat
     }
 }
 
@@ -590,6 +585,11 @@ pub struct AlertTriggerEvent {
     /// The candle the quote came from; `None` for catch-up events.
     #[serde(default)]
     pub candle: Option<AlertCandleSnapshot>,
+    /// The sound this trigger plays, decided when it fired: the alert's own choice, unless the
+    /// master sound switch was off. The chime on the notification is silenced by this alone, so
+    /// the two are never heard together whatever happens to the alert or the switch afterwards.
+    #[serde(default)]
+    pub sound: Option<AlertSoundChoice>,
 }
 
 impl AlertTriggerEvent {
@@ -920,9 +920,7 @@ mod tests {
         assert_eq!(alert.unit, PriceUnit::Quote);
         assert!(alert.webhook_endpoint_ids.is_empty());
         assert_eq!(alert.webhook_message, None);
-        assert!(!alert.sound_enabled, "a missing switch keeps it silent");
-        assert_eq!(alert.sound, AlertSound::Chime);
-        assert_eq!(alert.sound_repeat, AlertSoundRepeat::Once);
+        assert_eq!(alert.sound, None, "a missing sound keeps it silent");
     }
 
     /// A copy carries everything `same_definition` compares: made equal in id, it is the same
@@ -936,9 +934,10 @@ mod tests {
         original.note = "swing".into();
         original.webhook_endpoint_ids = vec![3, 4];
         original.webhook_message = Some("{{ticker}} up".into());
-        original.sound_enabled = true;
-        original.sound = AlertSound::Bell;
-        original.sound_repeat = AlertSoundRepeat::FiveTimes;
+        original.sound = Some(AlertSoundChoice {
+            sound: AlertSound::Bell,
+            repeat: AlertSoundRepeat::FiveTimes,
+        });
         original.armed = false;
         original.previous_value = Some(0.5);
 
@@ -956,16 +955,20 @@ mod tests {
         let alert = PriceAlert::new(asset(), AlertCondition::CrossesAbove { target: 1.0 }, 5);
         assert!(alert.same_definition(&alert.clone()));
         let mut toggled = alert.clone();
-        toggled.sound_enabled = true;
+        toggled.sound = Some(AlertSoundChoice::default());
         assert!(!alert.same_definition(&toggled));
-        let mut other_sound = alert.clone();
-        other_sound.sound_enabled = true;
-        other_sound.sound = AlertSound::Bell;
-        assert!(!alert.same_definition(&other_sound));
-        let mut other_repeat = alert.clone();
-        other_repeat.sound_enabled = true;
-        other_repeat.sound_repeat = AlertSoundRepeat::FiveTimes;
-        assert!(!alert.same_definition(&other_repeat));
+        let mut other_sound = toggled.clone();
+        other_sound.sound = Some(AlertSoundChoice {
+            sound: AlertSound::Bell,
+            ..Default::default()
+        });
+        assert!(!toggled.same_definition(&other_sound));
+        let mut other_repeat = toggled.clone();
+        other_repeat.sound = Some(AlertSoundChoice {
+            repeat: AlertSoundRepeat::FiveTimes,
+            ..Default::default()
+        });
+        assert!(!toggled.same_definition(&other_repeat));
     }
 
     #[test]

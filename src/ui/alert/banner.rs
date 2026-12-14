@@ -228,6 +228,7 @@ mod tests {
             quote_fingerprint: "f".into(),
             origin: AlertEventOrigin::Live,
             delivery: AlertDeliveryRecord::default(),
+            sound: None,
             candle: None,
         }
     }

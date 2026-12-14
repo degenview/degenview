@@ -24851,20 +24851,10 @@ msgid "Tick"
 msgstr "टिक"
 
 #: src/model/alert/mod.rs
-msgid "1 time"
-msgstr "1 बार"
-
-#: src/model/alert/mod.rs
-msgid "2 times"
-msgstr "2 बार"
-
-#: src/model/alert/mod.rs
-msgid "3 times"
-msgstr "3 बार"
-
-#: src/model/alert/mod.rs
-msgid "5 times"
-msgstr "5 बार"
+msgid "{count} time"
+msgid_plural "{count} times"
+msgstr[0] "{count} बार"
+msgstr[1] "{count} बार"
 
 #: src/ui/alert/editor.rs
 msgid "Repeat"

@@ -1984,7 +1984,7 @@ fn an_eraser_sweep_that_removes_several_drawings_arrives_whole_and_the_rest_stay
 use crate::model::alert::engine::AlertEngine;
 use crate::model::alert::{
     AlertAsset, AlertCondition, AlertRuntimeCommand, AlertRuntimeCommandPayload, AlertSound,
-    AlertSoundRepeat, AlertState, MarketQuote, PriceAlert,
+    AlertSoundChoice, AlertSoundRepeat, AlertState, MarketQuote, PriceAlert,
 };
 
 const T0: i64 = 1_700_000_000_000;
@@ -2116,9 +2116,11 @@ fn an_alerts_sound_crosses_to_the_other_mac() {
     a.core.start();
     b.core.start();
     let mut alert = PriceAlert::new(btc(), AlertCondition::CrossesAbove { target: 100.0 }, T0);
-    alert.sound_enabled = true;
-    alert.sound = AlertSound::Bell;
-    alert.sound_repeat = AlertSoundRepeat::ThreeTimes;
+    let bell = AlertSoundChoice {
+        sound: AlertSound::Bell,
+        repeat: AlertSoundRepeat::ThreeTimes,
+    };
+    alert.sound = Some(bell);
     send_command(
         &a,
         AlertRuntimeCommandPayload::Save {
@@ -2131,9 +2133,7 @@ fn an_alerts_sound_crosses_to_the_other_mac() {
 
     let on_b = alerts_on(&b);
     assert_eq!(on_b.len(), 1);
-    assert!(on_b[0].sound_enabled, "the receiving Mac keeps it on");
-    assert_eq!(on_b[0].sound, AlertSound::Bell);
-    assert_eq!(on_b[0].sound_repeat, AlertSoundRepeat::ThreeTimes);
+    assert_eq!(on_b[0].sound, Some(bell), "the receiving Mac keeps it");
 }
 
 #[test]
