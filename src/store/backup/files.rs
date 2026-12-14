@@ -134,6 +134,8 @@ pub(crate) fn lock(path: &Path, shared: bool) -> Result<File, Error> {
 }
 
 pub(crate) fn private_directory(path: &Path) -> io::Result<()> {
+    // Only the unix branch below calls a &mut self method on the builder.
+    #[cfg_attr(not(unix), allow(unused_mut))]
     let mut builder = std::fs::DirBuilder::new();
     #[cfg(unix)]
     {
