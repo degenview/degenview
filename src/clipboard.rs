@@ -3,12 +3,16 @@
 //! `egui-winit` compiles its `arboard` backend out on Android and iOS — `clipboard.rs` guards every
 //! use with `not(any(target_os = "android", target_os = "ios"))` — and falls back to a `String`
 //! inside the process. The app then copies and pastes to itself: text copied from the MCP page never
-//! reaches another app, and text copied in another app can never be pasted in.
+//! reached another app, and text copied in another app could not be pasted in.
 //!
-//! Android has a real one, `ClipboardManager`, and only Java can reach it. The shell writes and reads
-//! it (`MainActivity.setClipboardText` / `getClipboardText`), and this is the pair the app calls:
-//! [`copy`] puts text on the phone's clipboard as well as egui's, and [`paste`] answers what the
-//! phone holds so a field can be given it.
+//! Android has a real one, `ClipboardManager`, and only Java can reach it. The shell writes it
+//! (`MainActivity.setClipboardText`) and this is what the app calls: [`copy`] puts text on the
+//! phone's clipboard as well as egui's.
+//!
+//! Pasting in needs nothing here. The keyboard hands its text over through the IME's own
+//! `TextInputState` (`app::input`), which is the same path typing takes, and a long-press Paste is
+//! that IME committing text. What the IME was missing was a field it could read; `app::input`
+//! writes its state back so it has one.
 //!
 //! Every other platform keeps what its integration does. A desktop's `arboard` is a real clipboard
 //! already, so its `copy` is egui's own.
@@ -21,31 +25,11 @@ pub fn copy(ctx: &eframe::egui::Context, text: impl Into<String>) {
     let text = text.into();
     #[cfg(target_os = "android")]
     {
-        // The shell answers whether the text reached the phone's clipboard. A copy that did not is
-        // still made inside egui, which is where it would have gone before this existed.
-        if !set_in_shell(&text) {
-            log::debug!(
-                "the phone's clipboard refused {len} characters",
-                len = text.chars().count()
-            );
-        }
+        // The phone's clipboard, when it takes the text. A refusal needs no report: the egui copy
+        // below is made either way, which is where it would have gone before this existed.
+        let _ = set_in_shell(&text);
     }
     ctx.copy_text(text);
-}
-
-/// What the phone's clipboard holds, for a paste egui's integration could not read.
-///
-/// `None` on every platform but Android, where [`copy`] is what puts text there in the first place
-/// and a desktop's integration already reads its own.
-#[cfg(target_os = "android")]
-pub fn paste() -> Option<String> {
-    read_from_shell()
-}
-
-/// Nothing to read: a desktop's integration reads its own clipboard.
-#[cfg(not(target_os = "android"))]
-pub fn paste() -> Option<String> {
-    None
 }
 
 /// The activity the shell's statics live on, as a JNI environment sees it.
@@ -85,22 +69,3 @@ fn set_in_shell(text: &str) -> bool {
     .unwrap_or(false)
 }
 
-/// What the phone's clipboard holds as text; `None` when it holds none.
-#[cfg(target_os = "android")]
-fn read_from_shell() -> Option<String> {
-    with_shell(|env, class| {
-        let value = env.call_static_method(
-            class,
-            jni::jni_str!("getClipboardText"),
-            jni::jni_sig!("()Ljava/lang/String;"),
-            &[],
-        )?;
-        let object = value.l()?;
-        if object.as_raw().is_null() {
-            return Ok(None);
-        }
-        let text = unsafe { jni::objects::JString::from_raw(env, object.into_raw()) };
-        Ok(Some(text.try_to_string(env)?))
-    })
-    .flatten()
-}
