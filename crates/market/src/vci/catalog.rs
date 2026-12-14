@@ -7,7 +7,9 @@ use super::{LISTING_URL, Vci};
 use crate::catalog::search::HITS;
 use crate::error::ProviderError;
 use crate::ports::http::Request;
-use crate::venue::search::{Cut, Found, NAME_SEPARATOR, NamedAssets, SearchResult, SymbolSearch};
+use crate::venue::search::{
+    Cut, Found, NAME_SEPARATOR, NamedAssets, SearchResult, StockListing, SymbolSearch,
+};
 use degenview_market_core::DataSource;
 use degenview_market_core::market::grammar;
 use degenview_market_core::market::grammar::vci;
@@ -144,6 +146,23 @@ impl NamedAssets for Vci {
 }
 
 impl Vci {
+    /// What Vietcap lists `ticker` as, for a chart's header and a watchlist row saved by its
+    /// ticker alone: the company, from the same list the search reads. The listing names no
+    /// exchange. `None` for a ticker it does not list; a list that cannot be had is an error, so
+    /// the lookup is asked again.
+    pub fn stock_listing(&self, ticker: &str) -> Result<Option<StockListing>, ProviderError> {
+        let ticker = ticker.trim();
+        let listed = self.catalog.get(|| self.download_instruments())?;
+        Ok(listed
+            .iter()
+            .find(|instrument| instrument.ticker.eq_ignore_ascii_case(ticker))
+            .filter(|instrument| !instrument.name.is_empty())
+            .map(|instrument| StockListing {
+                company: instrument.name.clone(),
+                exchange: None,
+            }))
+    }
+
     fn download_instruments(&self) -> Result<Vec<Instrument>, ProviderError> {
         let request = Request::get(LISTING_URL).headers(&[("User-Agent", USER_AGENT)]);
         let body = self.http.fetch(DataSource::Vci, &request)?;

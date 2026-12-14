@@ -427,3 +427,29 @@ fn a_failed_board_fails_its_shares_and_not_the_indices() {
     assert_eq!(fetched.outcome.failed[0].0, ["FPT"]);
     assert!(fetched.outcome.failed[0].1.is_transient());
 }
+
+#[test]
+fn a_ticker_is_listed_as_its_company_from_the_search_list() {
+    let rig = Rig::new();
+    rig.http.on("/get_all_tickers", LISTING);
+    let vci = venue(&rig);
+    let listing = vci.stock_listing("fpt").expect("listing").expect("listed");
+    assert_eq!(listing.company, "Công ty Cổ phần FPT");
+    assert_eq!(listing.exchange, None);
+    assert_eq!(vci.stock_listing("NOSUCH").expect("listing"), None);
+    // An index is named by its own table row, not left unnamed.
+    let index = vci
+        .stock_listing("hnxindex")
+        .expect("listing")
+        .expect("listed");
+    assert_eq!(index.company, "HNX-Index");
+    assert_eq!(rig.http.sent().len(), 1, "one list for every lookup");
+}
+
+#[test]
+fn a_list_that_cannot_be_had_is_an_error_not_an_unlisted_ticker() {
+    let rig = Rig::new();
+    rig.http.on_raw("/get_all_tickers", 500, "broken", &[]);
+    let error = venue(&rig).stock_listing("FPT").expect_err("no list");
+    assert!(error.is_transient(), "{error:?}");
+}
