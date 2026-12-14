@@ -1,0 +1,15 @@
+[
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "With Alpaca keys, the stock you select in a watchlist updates tick by tick, in the list and on its intraday chart.",
+      "de": "Mit Alpaca-Schlüsseln aktualisiert sich die Aktie, die du in einer Watchlist auswählst, mit jedem Trade: in der Liste und im Intraday-Chart.",
+      "es": "Con claves de Alpaca, la acción que seleccionas en una lista de seguimiento se actualiza con cada operación: en la lista y en su gráfico intradía.",
+      "hi": "Alpaca कुंजियों के साथ, वॉचलिस्ट में चुना गया स्टॉक हर ट्रेड पर अपडेट होता है: सूची में और उसके इंट्राडे चार्ट पर।",
+      "pl": "Z kluczami Alpaca akcja wybrana na liście obserwowanych aktualizuje się z każdą transakcją: na liście i na wykresie śróddziennym.",
+      "ru": "С ключами Alpaca выбранная в списке наблюдения акция обновляется с каждой сделкой: в списке и на внутридневном графике.",
+      "zh": "配置 Alpaca 密钥后，自选列表中选中的股票会随每笔成交实时更新，列表中与其日内图表上都是如此。"
+    }
+  }
+]

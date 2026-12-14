@@ -123,6 +123,27 @@ pub trait QuoteStream: Send + Sync {
     /// The ticker of `products` and how to read it.
     fn open(&self, products: &[VenueSymbol]) -> (Session, TickParser);
 
+    /// Whether the socket can be opened at all (its venue has the keys it needs). A source that
+    /// cannot is polled like any other.
+    fn available(&self) -> bool {
+        true
+    }
+
+    /// A number that changes whenever what the socket signs in with does (a key saved, replaced or
+    /// removed), and is the same otherwise: the app opens the socket again, and asks `available`
+    /// again, when it changes. Read every tick of the quote loop, so it must be an atomic read,
+    /// never a Keychain lookup. A socket that needs no login keeps the default.
+    fn login_stamp(&self) -> u64 {
+        0
+    }
+
+    /// Whether the socket follows only the focused row, not every visible market of the source.
+    /// Alpaca's free plan allows one connection and a small symbol allowance, so it streams the
+    /// stock each sidebar has selected alone; the others are polled.
+    fn focused_only(&self) -> bool {
+        false
+    }
+
     /// The messages that make an open socket carrying `from` carry `to`, for a venue whose
     /// subscriptions change on a connection. `None` (the default) opens a new one.
     fn change(&self, _from: &[VenueSymbol], _to: &[VenueSymbol]) -> Option<Vec<String>> {

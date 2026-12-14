@@ -60,6 +60,20 @@ pub trait Credentials: Send + Sync {
     /// What signs a request to Alpaca: the saved sign-in, else the saved keys.
     fn alpaca(&self) -> Option<AlpacaAuth>;
 
+    /// Whether Alpaca's keys are saved, as far as the app knows without reading the secret. The
+    /// app answers from an atomic, because a quote engine asks this when it starts; a credential
+    /// store with nothing to hide may answer from [`Self::alpaca`].
+    fn alpaca_configured(&self) -> bool {
+        self.alpaca().is_some()
+    }
+
+    /// A number that changes when the saved Alpaca login is saved, replaced or removed (see
+    /// `QuoteStream::login_stamp`). Atomics only. A credential store that never changes under the
+    /// app keeps the default.
+    fn alpaca_login_stamp(&self) -> u64 {
+        0
+    }
+
     /// Oanda's account, access token and the environment they belong to.
     fn oanda(&self) -> Option<OandaCredentials>;
 

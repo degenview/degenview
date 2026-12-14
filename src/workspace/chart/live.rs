@@ -1,6 +1,7 @@
 //! Keeping the charts' candles current: fetches, and the live candle feeds, one per streamed
 //! source on the workspace, folding its candles into the charts.
 
+use crate::model::watchlist::quote::Freshness;
 use crate::service;
 use crate::service::live::LiveFeed;
 use crate::workspace::ChartWorkspace;
@@ -31,6 +32,7 @@ impl ChartWorkspace {
         self.tick_link_probation(ctx);
         self.tick_overlays(ctx);
         self.update_live_feeds(ctx);
+        self.apply_quote_ticks();
         let now = Instant::now();
         for chart in &mut self.charts {
             let timeframe = chart.timeframe_in(shared);
@@ -207,15 +209,81 @@ impl ChartWorkspace {
             }
         }
     }
+
+    /// Extends a chart's forming candle from the watchlist's newest trade of its market, where the
+    /// bar is one the venue gives in real time: a stock's IEX bar inside its regular session, never
+    /// Alpaca's days, extended hours or options, whose SIP bars are delayed on a Basic account and
+    /// stay with the 5 s poll. A source with a candle socket sends a better bar than a price can.
+    fn apply_quote_ticks(&mut self) {
+        let shared = self.shared_timeframe;
+        let now_ms = crate::clock::now_ms();
+        for chart in &mut self.charts {
+            // Stocks only: an option's bars count as real time whatever the length (its own quotes
+            // carry the delay), and a crypto source with a ticker socket is no stock trade.
+            if !chart.is_market() || chart.is_unlisted() || !chart.source.is_stock(&chart.symbol) {
+                continue;
+            }
+            let timeframe = chart.timeframe_in(shared);
+            if !timeframe.is_intraday()
+                || !chart
+                    .source
+                    .bars_are_real_time(&chart.symbol, timeframe, chart.shown_session)
+            {
+                continue;
+            }
+            let instrument = InstrumentId::new(chart.source, chart.symbol.as_str());
+            if service::streams_candles(instrument.listing())
+                || !service::streams_quotes(chart.source)
+            {
+                continue;
+            }
+            let Some(quote) = self.quote_book.get(&instrument) else {
+                continue;
+            };
+            if quote.freshness != Freshness::Live {
+                continue;
+            }
+            let Some(price) = quote.last.filter(|price| price.is_finite() && *price > 0.0) else {
+                continue;
+            };
+            let Some(at_ms) = quote.timestamp_ms else {
+                continue;
+            };
+            // A trade already drawn, or one the fetch now out was begun after: its answer holds
+            // the trade, and a figure from before it would roll the candle back.
+            if chart.last_quote_tick_ms.is_some_and(|seen| at_ms <= seen)
+                || at_ms <= chart.fetch_began_ms
+            {
+                continue;
+            }
+            chart.last_quote_tick_ms = Some(at_ms);
+            let seen = Kline {
+                open_time: at_ms,
+                close_time: at_ms,
+                open: price,
+                high: price,
+                low: price,
+                close: price,
+                volume: 0.0,
+            };
+            if market::live::extend_live(chart.grid(), timeframe, &mut chart.candles, &seen)
+                .is_some()
+            {
+                chart.note_arrival(timeframe, now_ms);
+            }
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::watchlist::quote::{Freshness, WatchlistQuote};
     use crate::workspace::chart::Chart;
     use crate::workspace::test_support::{candle, empty_workspace};
     use degenview_market::error::{ErrorKind, ProviderError};
     use degenview_market_core::DataSource;
+    use std::collections::HashMap;
 
     /// A tab that is not on screen is never drawn; its data must arrive all the same.
     #[test]
@@ -710,6 +778,209 @@ mod tests {
         assert_eq!(
             workspace.charts[0].candles[0].volume, 14.0,
             "three minutes of 2 and the socket's 8"
+        );
+    }
+
+    /// A live `WatchlistQuote` of `instrument`, as the coordinator's sockets publish it.
+    fn live_tick(instrument: InstrumentId, price: f64, at_ms: i64) -> (String, WatchlistQuote) {
+        (
+            instrument.key(),
+            WatchlistQuote {
+                last: Some(price),
+                timestamp_ms: Some(at_ms),
+                freshness: Freshness::Live,
+                ..WatchlistQuote::default()
+            },
+        )
+    }
+
+    /// A moment inside a regular session (Monday 14 December 2026, 11:00:30 in New York), so what
+    /// a test of a stock chart finds does not depend on the hour it runs at: a trade outside the
+    /// session is never drawn.
+    fn session_now() -> i64 {
+        degenview_market_core::calendar::parse_iso8601("2026-12-14T16:00:30Z").unwrap()
+    }
+
+    /// A stock chart holding one candle of the bar the clock is in.
+    fn stock_chart(workspace: &mut ChartWorkspace, symbol: &str, timeframe: Timeframe) -> i64 {
+        workspace.shared_timeframe = timeframe;
+        let now = session_now();
+        let open = degenview_market_core::market::bucket::bucket_start_ms(timeframe, now);
+        let mut held = candle(open, 100.0);
+        held.open = 99.0;
+        held.high = 101.0;
+        held.low = 98.0;
+        held.volume = 1_234.0;
+        let mut chart = Chart::blank(1, symbol, DataSource::Alpaca);
+        chart.candles = vec![held];
+        workspace.charts.push(chart);
+        now
+    }
+
+    #[test]
+    fn a_stock_trade_extends_the_forming_minute_without_touching_its_open_or_volume() {
+        let mut workspace = empty_workspace(1);
+        let now = stock_chart(&mut workspace, "AAPL", Timeframe::MINUTE_1);
+        let aapl = InstrumentId::new(DataSource::Alpaca, "AAPL");
+        workspace
+            .quote_book
+            .apply(HashMap::from([live_tick(aapl, 105.0, now)]));
+
+        workspace.update_market_data(&egui::Context::default());
+
+        let chart = &workspace.charts[0];
+        assert_eq!(chart.candles.len(), 1, "the trade is in the bar held");
+        let last = &chart.candles[0];
+        assert_eq!(
+            (last.open, last.high, last.low, last.close, last.volume),
+            (99.0, 105.0, 98.0, 105.0, 1_234.0),
+            "the trade moves the range and the close; REST keeps the open and the volume"
+        );
+        assert!(chart.last_data_ms.is_some_and(|at| at >= now));
+    }
+
+    #[test]
+    fn a_daily_stock_chart_is_left_to_its_delayed_poll() {
+        let mut workspace = empty_workspace(1);
+        let now = stock_chart(&mut workspace, "AAPL", Timeframe::DAY_1);
+        let held = workspace.charts[0].candles.clone();
+        let aapl = InstrumentId::new(DataSource::Alpaca, "AAPL");
+        workspace
+            .quote_book
+            .apply(HashMap::from([live_tick(aapl, 105.0, now)]));
+
+        workspace.apply_quote_ticks();
+
+        assert_eq!(
+            workspace.charts[0].candles, held,
+            "Alpaca's daily bars are SIP, delayed on Basic, beside an IEX trade"
+        );
+    }
+
+    #[test]
+    fn a_trade_the_fetch_already_asked_for_is_not_drawn() {
+        let mut workspace = empty_workspace(1);
+        let now = stock_chart(&mut workspace, "AAPL", Timeframe::MINUTE_1);
+        let held = workspace.charts[0].candles.clone();
+        workspace.charts[0].fetch_began_ms = now;
+        let aapl = InstrumentId::new(DataSource::Alpaca, "AAPL");
+        workspace
+            .quote_book
+            .apply(HashMap::from([live_tick(aapl, 105.0, now - 1_000)]));
+
+        workspace.apply_quote_ticks();
+
+        assert_eq!(workspace.charts[0].candles, held);
+    }
+
+    #[test]
+    fn the_same_trade_is_not_drawn_twice() {
+        let mut workspace = empty_workspace(1);
+        let now = stock_chart(&mut workspace, "AAPL", Timeframe::MINUTE_1);
+        let aapl = InstrumentId::new(DataSource::Alpaca, "AAPL");
+        workspace
+            .quote_book
+            .apply(HashMap::from([live_tick(aapl.clone(), 105.0, now)]));
+        workspace.apply_quote_ticks();
+        assert_eq!(workspace.charts[0].candles[0].close, 105.0);
+
+        // A later read of the same trade (another price cannot be of it) leaves the bar as it is.
+        workspace
+            .quote_book
+            .apply(HashMap::from([live_tick(aapl, 106.0, now)]));
+        workspace.apply_quote_ticks();
+        assert_eq!(workspace.charts[0].candles[0].close, 105.0);
+    }
+
+    #[test]
+    fn a_chart_of_a_source_with_no_stock_socket_is_untouched() {
+        let mut workspace = empty_workspace(1);
+        workspace.shared_timeframe = Timeframe::MINUTE_1;
+        let now = session_now();
+        let open = degenview_market_core::market::bucket::bucket_start_ms(Timeframe::MINUTE_1, now);
+        let mut chart = Chart::blank(1, "AAPL", DataSource::Yahoo);
+        chart.candles = vec![candle(open, 100.0)];
+        workspace.charts.push(chart);
+        let held = workspace.charts[0].candles.clone();
+        workspace.quote_book.apply(HashMap::from([live_tick(
+            InstrumentId::new(DataSource::Yahoo, "AAPL"),
+            105.0,
+            now,
+        )]));
+
+        workspace.apply_quote_ticks();
+
+        assert_eq!(
+            workspace.charts[0].candles, held,
+            "Yahoo has no ticker socket"
+        );
+    }
+
+    #[test]
+    fn an_option_chart_is_not_extended_by_a_quote_of_its_contract() {
+        let mut workspace = empty_workspace(1);
+        let symbol = "AAPL261218C00200000";
+        let now = stock_chart(&mut workspace, symbol, Timeframe::MINUTE_1);
+        let held = workspace.charts[0].candles.clone();
+        let contract = InstrumentId::new(DataSource::Alpaca, symbol);
+        workspace
+            .quote_book
+            .apply(HashMap::from([live_tick(contract, 3.25, now)]));
+
+        workspace.apply_quote_ticks();
+
+        assert_eq!(
+            workspace.charts[0].candles, held,
+            "no options are streamed, and a delayed option quote is no stock trade"
+        );
+    }
+
+    #[test]
+    fn a_trade_after_the_close_does_not_move_the_last_candle_of_an_hour_chart() {
+        use degenview_market_core::calendar::parse_iso8601;
+        let mut workspace = empty_workspace(1);
+        workspace.shared_timeframe = Timeframe::HOUR_1;
+        // The 15:30 to 16:00 candle of Monday 14 December 2026; the trade is 16:20 in New York.
+        let open = parse_iso8601("2026-12-14T20:30:00Z").unwrap();
+        let after_close = parse_iso8601("2026-12-14T21:20:00Z").unwrap();
+        let mut chart = Chart::blank(1, "AAPL", DataSource::Alpaca);
+        chart.candles = vec![candle(open, 100.0)];
+        workspace.charts.push(chart);
+        let held = workspace.charts[0].candles.clone();
+        let aapl = InstrumentId::new(DataSource::Alpaca, "AAPL");
+        workspace
+            .quote_book
+            .apply(HashMap::from([live_tick(aapl, 120.0, after_close)]));
+
+        workspace.apply_quote_ticks();
+
+        assert_eq!(
+            workspace.charts[0].candles, held,
+            "the session grid counts the hour after the close into the last bucket"
+        );
+    }
+
+    #[test]
+    fn a_crypto_chart_is_left_to_its_poll() {
+        let mut workspace = empty_workspace(1);
+        workspace.shared_timeframe = Timeframe::MINUTE_1;
+        let now = session_now();
+        let open = degenview_market_core::market::bucket::bucket_start_ms(Timeframe::MINUTE_1, now);
+        let mut chart = Chart::blank(1, "BTC-USD", DataSource::Coinbase);
+        chart.candles = vec![candle(open, 100.0)];
+        workspace.charts.push(chart);
+        let held = workspace.charts[0].candles.clone();
+        workspace.quote_book.apply(HashMap::from([live_tick(
+            InstrumentId::new(DataSource::Coinbase, "BTC-USD"),
+            105.0,
+            now,
+        )]));
+
+        workspace.apply_quote_ticks();
+
+        assert_eq!(
+            workspace.charts[0].candles, held,
+            "only a stock chart takes a watchlist trade"
         );
     }
 }

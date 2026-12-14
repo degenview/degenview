@@ -173,6 +173,7 @@ pub struct FakeCredentials {
     cmc: Mutex<Option<String>>,
     tiingo: Mutex<Option<String>>,
     alpaca_lookups: AtomicUsize,
+    alpaca_changes: AtomicUsize,
     oanda_lookups: AtomicUsize,
     cmc_lookups: AtomicUsize,
 }
@@ -180,16 +181,19 @@ pub struct FakeCredentials {
 impl FakeCredentials {
     pub fn save_alpaca(&self, key_id: &str, secret_key: &str) {
         *lock(&self.alpaca) = Some(AlpacaAuth::keys(key_id, secret_key));
+        self.alpaca_changes.fetch_add(1, Ordering::SeqCst);
     }
 
     /// The user signed in with Alpaca instead of saving keys.
     pub fn save_alpaca_token(&self, access_token: &str) {
         *lock(&self.alpaca) = Some(AlpacaAuth::token(access_token));
+        self.alpaca_changes.fetch_add(1, Ordering::SeqCst);
     }
 
     /// The user removed the keys or signed out.
     pub fn forget_alpaca(&self) {
         *lock(&self.alpaca) = None;
+        self.alpaca_changes.fetch_add(1, Ordering::SeqCst);
     }
 
     pub fn save_oanda(&self, login: OandaCredentials) {
@@ -221,6 +225,15 @@ impl Credentials for FakeCredentials {
     fn alpaca(&self) -> Option<AlpacaAuth> {
         self.alpaca_lookups.fetch_add(1, Ordering::SeqCst);
         lock(&self.alpaca).clone()
+    }
+
+    /// No counter: this is a cheap question the engine asks when it starts, not a secret read.
+    fn alpaca_configured(&self) -> bool {
+        lock(&self.alpaca).is_some()
+    }
+
+    fn alpaca_login_stamp(&self) -> u64 {
+        self.alpaca_changes.load(Ordering::SeqCst) as u64
     }
 
     fn oanda(&self) -> Option<OandaCredentials> {

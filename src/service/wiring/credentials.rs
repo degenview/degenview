@@ -55,6 +55,29 @@ impl Credentials for KeychainCredentials<'_> {
         api_keys::alpaca_credentials_with(self.alpaca, self.alpaca_sign_in, &self.env)
     }
 
+    fn alpaca_configured(&self) -> bool {
+        // An atomic, never the Keychain: the quote engine asks this as it starts, on the frame
+        // that builds the app. The environment's keys are what [`Self::alpaca`] would answer
+        // with when no saved key is known.
+        let saved = api_keys::key_stamp(degenview_market_core::DataSource::Alpaca)
+            .is_some_and(|stamp| stamp.configured == Some(true));
+        let env = |name: &str| (self.env)(name).is_some_and(|value| !value.trim().is_empty());
+        saved || (env(api_keys::ALPACA_KEY_ID_ENV) && env(api_keys::ALPACA_SECRET_KEY_ENV))
+    }
+
+    fn alpaca_login_stamp(&self) -> u64 {
+        // Atomics only. `revision` counts saves and removals; `configured` is what the first look
+        // at the Keychain found (it is unknown until something has looked).
+        api_keys::key_stamp(degenview_market_core::DataSource::Alpaca).map_or(0, |stamp| {
+            let looked = match stamp.configured {
+                None => 0,
+                Some(false) => 1,
+                Some(true) => 2,
+            };
+            stamp.revision.wrapping_mul(3).wrapping_add(looked)
+        })
+    }
+
     fn oanda(&self) -> Option<OandaCredentials> {
         api_keys::oanda_credentials_with(self.oanda, &self.env)
     }
