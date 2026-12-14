@@ -10,7 +10,9 @@
 use super::Alpaca;
 use crate::ports::credentials::AlpacaAuth;
 use crate::venue::socket::{Keepalive, Session};
-use crate::venue::streams::{QuoteStream, RefusalParser, StreamRefusal, StreamTick, TickParser};
+use crate::venue::streams::{
+    AcknowledgementParser, QuoteStream, RefusalParser, StreamRefusal, StreamTick, TickParser,
+};
 use crate::venue::ticker::number;
 use degenview_market_core::calendar::parse_iso8601;
 use degenview_market_core::market::option;
@@ -109,6 +111,26 @@ fn refusals(text: &str) -> Option<StreamRefusal> {
     })
 }
 
+/// The subscription message (`{"T":"subscription","trades":["AAPL"],…}`) Alpaca sends after every
+/// subscribe and unsubscribe: the trade symbols the connection carries now, all of them. A
+/// subscription it refused (error 405) is not in the list.
+fn acknowledgements(text: &str) -> Option<Vec<String>> {
+    let value = serde_json::from_str::<Value>(text).ok()?;
+    value.as_array()?.iter().find_map(|message| {
+        if message.get("T")?.as_str()? != "subscription" {
+            return None;
+        }
+        Some(
+            message
+                .get("trades")?
+                .as_array()?
+                .iter()
+                .filter_map(|symbol| symbol.as_str().map(str::to_owned))
+                .collect(),
+        )
+    })
+}
+
 /// Whether a trade with these conditions on this tape can be the last price. Alpaca's own bars
 /// leave out every trade with one of these conditions (the market data FAQ, "How are bars
 /// aggregated?": the minute bar's open, high, low and close), and the strictest condition of a
@@ -178,6 +200,10 @@ impl QuoteStream for Alpaca {
 
     fn refusals(&self) -> Option<RefusalParser> {
         Some(refusals)
+    }
+
+    fn acknowledgements(&self) -> Option<AcknowledgementParser> {
+        Some(acknowledgements)
     }
 
     fn change(&self, from: &[VenueSymbol], to: &[VenueSymbol]) -> Option<Vec<String>> {
@@ -306,6 +332,31 @@ mod tests {
             "",
         ] {
             assert!(parse_ticks(text).is_empty(), "{text}");
+        }
+    }
+
+    #[test]
+    fn the_subscription_message_is_the_complete_set_the_connection_carries() {
+        let alpaca = venue(&Rig::new());
+        let read = alpaca
+            .acknowledgements()
+            .expect("a venue that says what it carries");
+        assert_eq!(
+            read(r#"[{"T":"subscription","trades":["AAPL","SPY"],"quotes":[],"bars":[]}]"#),
+            Some(vec!["AAPL".to_owned(), "SPY".to_owned()])
+        );
+        assert_eq!(
+            read(r#"[{"T":"subscription","trades":[],"quotes":[]}]"#),
+            Some(Vec::new()),
+            "an empty set is an answer too"
+        );
+        for text in [
+            r#"[{"T":"success","msg":"authenticated"}]"#,
+            r#"[{"T":"error","code":405,"msg":"symbol limit exceeded"}]"#,
+            r#"[{"T":"t","S":"AAPL","p":1.0}]"#,
+            "not json",
+        ] {
+            assert_eq!(read(text), None, "{text}");
         }
     }
 

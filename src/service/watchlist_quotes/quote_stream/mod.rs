@@ -7,7 +7,6 @@ use degenview_market_core::VenueSymbol;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
-use std::time::{Duration, Instant};
 
 /// Who hears a socket: its ticks, what its venue refuses, and when it is up or down.
 pub trait Listener: Send + Sync + 'static {
@@ -17,8 +16,13 @@ pub trait Listener: Send + Sync + 'static {
     /// The venue turned the connection or a subscription down.
     fn refused(&self, _refusal: StreamRefusal) {}
 
-    /// The socket is up (`true`, connected and subscribed) or down again (`false`).
+    /// The socket is up (`true`, connected and subscription sent: the venue has not necessarily
+    /// accepted either) or down again (`false`).
     fn link(&self, _up: bool) {}
+
+    /// The venue says which markets the connection carries now, all of them
+    /// (`QuoteStream::acknowledgements`).
+    fn acknowledged(&self, _markets: Vec<String>) {}
 }
 
 impl Listener for Sender<StreamTick> {
@@ -69,6 +73,7 @@ impl QuoteSocket {
         let thread_changes = Arc::clone(&changes);
         let in_place = stream.change(&products, &products).is_some();
         let refusals = stream.refusals();
+        let acknowledgements = stream.acknowledgements();
         let ended = Arc::new(AtomicBool::new(false));
         let thread_ended = Arc::clone(&ended);
         std::thread::spawn(move || {
@@ -76,6 +81,9 @@ impl QuoteSocket {
             let on_text = |text: &str| {
                 if let Some(refusal) = refusals.and_then(|read| read(text)) {
                     listener.refused(refusal);
+                }
+                if let Some(markets) = acknowledgements.and_then(|read| read(text)) {
+                    listener.acknowledged(markets);
                 }
                 parse(text).into_iter().all(|mut tick| {
                     if let Some(finish) = &finish {
@@ -109,15 +117,27 @@ impl QuoteSocket {
         }
     }
 
-    /// Stops the socket and waits, up to `within`, until its thread has ended and the connection
-    /// is closed: a venue that allows one connection refuses the next while this one is open. A
-    /// thread that has not ended by then is left to notice by itself.
-    pub fn close(self, within: Duration) {
+    /// Tells the socket to stop; it ends at its next read timeout or backoff step, not at once
+    /// ([`Self::ended`] says when). Never blocks.
+    pub fn begin_close(&self) {
         self.shutdown.store(true, Ordering::Release);
-        let deadline = Instant::now() + within;
-        while !self.ended.load(Ordering::Acquire) && Instant::now() < deadline {
-            std::thread::sleep(Duration::from_millis(10));
-        }
+    }
+
+    /// Whether the socket's thread has ended and its connection is closed: a venue that allows one
+    /// connection refuses the next while this one is open.
+    pub fn ended(&self) -> bool {
+        self.ended.load(Ordering::Acquire)
+    }
+
+    /// Asks the open connection for `products` again, without changing what a new one asks for: a
+    /// subscription the venue did not acknowledge. `false` for a venue that cannot say it in
+    /// place.
+    pub fn resubscribe(&self, stream: &dyn QuoteStream, products: &[VenueSymbol]) -> bool {
+        let Some(messages) = stream.change(&[], products) else {
+            return false;
+        };
+        self.changes.send(messages);
+        true
     }
 
     /// Moves the open socket to `products`; `false` for a venue that has to open another.
@@ -148,6 +168,7 @@ mod tests {
     use degenview_market::venue::socket::{Keepalive, Session};
     use degenview_market::venue::streams::TickParser;
     use degenview_market_core::DataSource;
+    use std::time::{Duration, Instant};
 
     fn connect(source: DataSource, products: &[&str], sender: Sender<StreamTick>) -> QuoteSocket {
         let stream = crate::service::for_source(source)
@@ -207,7 +228,7 @@ mod tests {
     }
 
     #[test]
-    fn closing_a_socket_waits_until_its_thread_has_ended() {
+    fn a_socket_told_to_stop_says_when_its_thread_has_ended() {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         let (heard, hears) = std::sync::mpsc::channel();
@@ -227,13 +248,13 @@ mod tests {
             sender,
         );
         hears.recv_timeout(Duration::from_secs(10)).unwrap();
-        let ended = Arc::clone(&socket.ended);
-        assert!(!ended.load(Ordering::Acquire), "it is connected");
-        socket.close(Duration::from_secs(10));
-        assert!(
-            ended.load(Ordering::Acquire),
-            "close returns when the thread is gone, not when it was told to stop"
-        );
+        assert!(!socket.ended(), "it is connected");
+        socket.begin_close();
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !socket.ended() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(socket.ended(), "the thread ends once it was told to stop");
     }
 
     /// Run with `cargo test --lib quote_stream::tests::live_bitvavo -- --ignored --nocapture`.

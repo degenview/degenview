@@ -7,17 +7,25 @@
 //! connection is never opened, because the venue refuses it (Alpaca: error 406, "connection limit
 //! exceeded"), so a change of the union is made on the open connection (`Line::retarget`, which
 //! subscribes and unsubscribes in place) and only a connection that cannot do that, or whose login
-//! changed, is closed and opened again. The last reader leaving closes it.
+//! changed, is closed and opened again. The last reader leaving closes it. A connection that was
+//! told to stop is kept in a list until it has really ended (`Line::ended`), and nothing is dialled
+//! while one is in it.
 //!
 //! The union is cut to what the plan carries (`QuoteStream::symbol_allowance`, 30 on Alpaca's free
-//! plan), most wanted first: the watchlist's selected rows, then the focused chart, then the other
-//! charts, each by name. A market cut off is not streamed and stays with its poll; the status says
-//! how many.
+//! plan), most wanted first: the watchlist's selected rows, then the focused chart of a workspace
+//! that is shown, then its other charts, then the charts of workspaces that are not shown, each by
+//! name. A market cut off is not streamed and stays with its poll; the status says how many.
+//!
+//! What the hub asked for is not what the venue accepted. A connection is *up* once it sent its
+//! subscription; the markets it carries are those the venue *acknowledged*
+//! (`QuoteStream::acknowledgements`, the complete set each time). A break is a gap only for markets
+//! that were acknowledged, a refused connection (406) never carried any, and a market the venue
+//! leaves out of its acknowledgement is asked for again, with a growing pause.
 //!
 //! Dialling reads the saved keys, which may be a Keychain lookup, so it is never done on a frame:
 //! `want` only records, and the hub's own thread ([`TradeHub::sync`], every [`SYNC_EVERY`]) opens,
 //! changes and closes the connection. What the venue refuses (`StreamRefusal`) is kept per source
-//! and reported by [`status`]; the readers keep polling meanwhile.
+//! and reported on stderr; the readers keep polling meanwhile.
 
 use crate::service::notify::Notify;
 use crate::service::watchlist_quotes::quote_stream::{Listener, QuoteSocket};
@@ -26,7 +34,7 @@ use degenview_market_core::lock::lock;
 use degenview_market_core::{DataSource, VenueSymbol};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, LazyLock, Mutex, Once};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// How often the hub's thread looks for a changed union or login.
 const SYNC_EVERY: Duration = Duration::from_millis(100);
@@ -40,10 +48,15 @@ const INBOX_CAPACITY: usize = 4096;
 pub enum Want {
     /// The row a watchlist has selected.
     Row,
-    /// The chart a workspace has focused.
+    /// The chart a shown workspace has focused.
     FocusedChart,
-    /// Any other open chart.
+    /// Any other chart of a shown workspace.
     Chart,
+    /// A chart of a workspace that is not shown (another tab): it may stay subscribed while the
+    /// plan has room, and gives way to everything the person is looking at. A reader does not ask
+    /// for this: a chart's wants are renewed every frame it is drawn (`TradeFeed::want`), and the
+    /// hub ranks the chart wants of a reader that has stopped renewing them here.
+    Background,
 }
 
 /// The markets a reader wants and what for.
@@ -54,15 +67,46 @@ pub(super) trait Line: Send {
     /// Moves the open connection to `symbols` without reconnecting; `false` when it cannot.
     fn retarget(&mut self, symbols: &[VenueSymbol]) -> bool;
 
-    /// Closes the connection and waits, up to `within`, until it is gone. The venue refuses a
-    /// second connection while the first is open, so a new one is dialled only after this.
-    fn close(self: Box<Self>, _within: Duration) {}
+    /// Asks the open connection for `symbols` again, because the venue did not acknowledge them.
+    fn resubscribe(&mut self, _symbols: &[VenueSymbol]) {}
+
+    /// Tells the connection to stop. Never blocks: the connection ends in a moment, and
+    /// [`Line::ended`] says when.
+    fn begin_close(&mut self) {}
+
+    /// Whether the connection is gone. The venue refuses a second connection while the first is
+    /// open, so a new one is dialled only when this is `true` of every one told to stop.
+    fn ended(&self) -> bool {
+        true
+    }
 }
 
-/// How long the hub waits for a closed connection to end before it dials the next one: a socket
-/// notices it was told to stop within a read timeout or a backoff step, and a thread that is
-/// stuck must not hold the hub for ever.
-const CLOSE_WITHIN: Duration = Duration::from_secs(6);
+/// How the pauses and caps of the hub go, so a test need not wait for the real ones.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Policy {
+    /// How long a market the venue has not acknowledged waits before it is asked for again; each
+    /// further ask waits twice as long, up to `resubscribe_cap`.
+    pub resubscribe_first: Duration,
+    pub resubscribe_cap: Duration,
+    /// How long a connection that was told to stop may take to end before the hub stops waiting
+    /// for it and dials the next one (said once on stderr). Longer than a connect times out.
+    pub closing_cap: Duration,
+    /// How long a reader's chart wants count as shown after it last renewed them. A workspace
+    /// renews its wants on every frame it draws (at least four a second), so a tab that is not on
+    /// screen, in this window or another, stops doing so.
+    pub shown_within: Duration,
+}
+
+impl Default for Policy {
+    fn default() -> Self {
+        Self {
+            resubscribe_first: Duration::from_secs(30),
+            resubscribe_cap: Duration::from_secs(10 * 60),
+            closing_cap: Duration::from_secs(30),
+            shown_within: Duration::from_secs(3),
+        }
+    }
+}
 
 /// What opens a connection for `symbols`, reporting to the listener.
 pub(super) type Dial =
@@ -79,8 +123,16 @@ impl Line for Wire {
         self.socket.retarget(self.stream, symbols)
     }
 
-    fn close(self: Box<Self>, within: Duration) {
-        self.socket.close(within);
+    fn resubscribe(&mut self, symbols: &[VenueSymbol]) {
+        self.socket.resubscribe(self.stream, symbols);
+    }
+
+    fn begin_close(&mut self) {
+        self.socket.begin_close();
+    }
+
+    fn ended(&self) -> bool {
+        self.socket.ended()
     }
 }
 
@@ -101,6 +153,8 @@ struct Reader {
     inbox: Mutex<Vec<StreamTick>>,
     /// The markets (by id key) whose connection broke since the last call of `take_gaps`.
     gaps: Mutex<HashSet<String>>,
+    /// When the reader last said what it wants, even if it was the same as before.
+    renewed: Mutex<Instant>,
     notify: Notify,
 }
 
@@ -110,11 +164,25 @@ struct Source {
     stream: &'static dyn QuoteStream,
     dial: Dial,
     readers: Vec<Arc<Reader>>,
-    /// The open connection and what it carries; `None` while none is open, and while `sync` has
-    /// it in hand to change it.
+    /// The open connection; `None` while none is open, and while `sync` has it in hand to change
+    /// it.
     open: Option<Open>,
-    /// What the connection carries (by id key), kept apart so a break can name its markets.
+    /// Connections told to stop that have not ended yet.
+    closing: Vec<Closing>,
+    /// What the connection was asked for (by id key), kept apart so what it carries can be told
+    /// from what it should.
     carried: HashSet<String>,
+    /// The same, as the symbols that were handed to the connection.
+    symbols: Vec<VenueSymbol>,
+    /// The markets the venue said the connection carries (by id key): its last acknowledgement.
+    acked: HashSet<String>,
+    /// Whether the connection is up: connected, with its subscription sent.
+    up: bool,
+    /// When a market the venue has not acknowledged is asked for again.
+    pending: HashMap<String, Resend>,
+    /// Which connection the events a listener reports belong to; one that was told to stop is no
+    /// longer heard.
+    epoch: u64,
     /// The login the connection was opened with (`QuoteStream::login_stamp`).
     login: u64,
     refusal: Option<StreamRefusal>,
@@ -126,18 +194,36 @@ struct Open {
     line: Box<dyn Line>,
 }
 
+struct Closing {
+    line: Box<dyn Line>,
+    since: Instant,
+}
+
+struct Resend {
+    at: Instant,
+    wait: Duration,
+}
+
 impl Source {
     /// What the readers want now: each market once, most wanted first, cut to the allowance. The
     /// second is how many were cut.
-    fn union(&self) -> (Vec<VenueSymbol>, usize) {
+    fn union(&self, policy: &Policy, now: Instant) -> (Vec<VenueSymbol>, usize) {
         let source = self.source;
         let mut union: HashMap<String, (Want, VenueSymbol)> = HashMap::new();
         for reader in &self.readers {
+            // A reader that has stopped renewing its wants is a tab nobody is looking at: its
+            // charts rank after every chart that is.
+            let shown = now.duration_since(*lock(&reader.renewed)) <= policy.shown_within;
             for (want, symbol) in lock(&reader.wants).iter() {
+                let want = if shown || *want == Want::Row {
+                    *want
+                } else {
+                    Want::Background
+                };
                 union
                     .entry(source.id_key(symbol.as_str()))
-                    .and_modify(|held| held.0 = held.0.min(*want))
-                    .or_insert_with(|| (*want, symbol.clone()));
+                    .and_modify(|held| held.0 = held.0.min(want))
+                    .or_insert_with(|| (want, symbol.clone()));
             }
         }
         let mut ranked: Vec<(Want, String, VenueSymbol)> = union
@@ -153,18 +239,126 @@ impl Source {
             cut,
         )
     }
+
+    /// The markets the connection really carries (by id key): what the venue acknowledged, or,
+    /// for a venue that says nothing, what an up connection was asked for.
+    fn confirmed(&self) -> HashSet<String> {
+        if self.stream.acknowledgements().is_some() {
+            self.acked.clone()
+        } else if self.up {
+            self.carried.clone()
+        } else {
+            HashSet::new()
+        }
+    }
+
+    /// Forgets the connection's state: it carries nothing and nothing is owed to it.
+    fn forget_connection(&mut self) {
+        self.up = false;
+        self.acked.clear();
+        self.pending.clear();
+    }
+
+    /// Drops the connections told to stop that have ended, and those that have not for too long.
+    /// Whether any is still ending.
+    fn settle_closing(&mut self, policy: &Policy, now: Instant) -> bool {
+        let source = self.source;
+        self.closing.retain(|closing| {
+            if closing.line.ended() {
+                return false;
+            }
+            if now.duration_since(closing.since) >= policy.closing_cap {
+                report(
+                    source,
+                    &format!(
+                        "an old connection has not ended {} s after it was told to stop; \
+                         opening the next one anyway",
+                        policy.closing_cap.as_secs()
+                    ),
+                );
+                return false;
+            }
+            true
+        });
+        !self.closing.is_empty()
+    }
+
+    /// Nothing changed in what is wanted: what the venue said about it may have. A refusal is
+    /// over once the venue carries everything asked for, and a market it has left out is asked
+    /// for again, after a pause that grows while it keeps leaving it out.
+    fn reconcile(&mut self, policy: &Policy, now: Instant) {
+        if self.carried.is_empty() || self.open.is_none() {
+            self.pending.clear();
+            return;
+        }
+        let confirmed = self.confirmed();
+        let missing: Vec<&String> = self
+            .carried
+            .iter()
+            .filter(|key| !confirmed.contains(*key))
+            .collect();
+        if missing.is_empty() {
+            self.refusal = None;
+            self.pending.clear();
+            return;
+        }
+        // Only a venue that answers can be asked again, and only a connection that is up.
+        if self.stream.acknowledgements().is_none() || !self.up {
+            self.pending.clear();
+            return;
+        }
+        let missing: HashSet<String> = missing.into_iter().cloned().collect();
+        self.pending.retain(|key, _| missing.contains(key));
+        let mut due = HashSet::new();
+        for key in &missing {
+            match self.pending.get_mut(key) {
+                None => {
+                    self.pending.insert(
+                        key.clone(),
+                        Resend {
+                            at: now + policy.resubscribe_first,
+                            wait: policy.resubscribe_first,
+                        },
+                    );
+                }
+                Some(resend) if resend.at <= now => {
+                    due.insert(key.clone());
+                    resend.wait = (resend.wait * 2).min(policy.resubscribe_cap);
+                    resend.at = now + resend.wait;
+                }
+                Some(_) => {}
+            }
+        }
+        if due.is_empty() {
+            return;
+        }
+        let symbols: Vec<VenueSymbol> = self
+            .symbols
+            .iter()
+            .filter(|symbol| due.contains(&self.source.id_key(symbol.as_str())))
+            .cloned()
+            .collect();
+        if let Some(open) = &mut self.open {
+            open.line.resubscribe(&symbols);
+        }
+    }
 }
 
 /// What the hub knows of a source's connection, as a test reads it.
 #[cfg(test)]
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct TradeStatus {
-    /// The markets the connection carries (by id key, lower case), sorted.
+    /// The markets the connection was asked for (by id key, lower case), sorted.
     pub carried: Vec<String>,
+    /// The markets the venue said it carries, sorted.
+    pub acked: Vec<String>,
     /// How many wanted markets the plan's allowance cut off: they are polled.
     pub beyond_allowance: usize,
-    /// What the venue last refused, until a trade arrives or the connection is opened again.
+    /// What the venue last refused, until it carries everything asked for or the connection is
+    /// opened again.
     pub refusal: Option<StreamRefusal>,
+    /// How many connections were told to stop and have not ended.
+    pub closing: usize,
 }
 
 /// Says something about a source's connection on the app's diagnostic stream (stderr, as the
@@ -201,6 +395,7 @@ pub struct TradeHub {
     sources: Mutex<HashMap<DataSource, Source>>,
     /// One `sync` at a time: it works on a source outside the lock.
     gate: Mutex<()>,
+    policy: Policy,
 }
 
 static HUB: LazyLock<TradeHub> = LazyLock::new(TradeHub::default);
@@ -265,6 +460,7 @@ impl TradeHub {
             keys: Mutex::default(),
             inbox: Mutex::default(),
             gaps: Mutex::default(),
+            renewed: Mutex::new(Instant::now()),
             notify,
         });
         lock(&self.sources)
@@ -275,7 +471,13 @@ impl TradeHub {
                 dial,
                 readers: Vec::new(),
                 open: None,
+                closing: Vec::new(),
                 carried: HashSet::new(),
+                symbols: Vec::new(),
+                acked: HashSet::new(),
+                up: false,
+                pending: HashMap::new(),
+                epoch: 0,
                 login: stream.login_stamp(),
                 refusal: None,
                 cut: 0,
@@ -295,12 +497,17 @@ impl TradeHub {
         let Some(held) = sources.get(&source) else {
             return TradeStatus::default();
         };
-        let mut carried: Vec<String> = held.carried.iter().cloned().collect();
-        carried.sort();
+        let sorted = |keys: &HashSet<String>| {
+            let mut keys: Vec<String> = keys.iter().cloned().collect();
+            keys.sort();
+            keys
+        };
         TradeStatus {
-            carried,
+            carried: sorted(&held.carried),
+            acked: sorted(&held.acked),
             beyond_allowance: held.cut,
             refusal: held.refusal,
+            closing: held.closing.len(),
         }
     }
 
@@ -317,14 +524,16 @@ impl TradeHub {
     }
 
     fn sync_source(&'static self, source: DataSource) {
-        let (dial, target, old, replace, link) = {
+        let now = Instant::now();
+        let (target, old, replace) = {
             let mut sources = lock(&self.sources);
             let Some(held) = sources.get_mut(&source) else {
                 return;
             };
+            let still_closing = held.settle_closing(&self.policy, now);
             let stamp = held.stream.login_stamp();
             let login_changed = stamp != held.login;
-            let (union, cut) = held.union();
+            let (union, cut) = held.union(&self.policy, now);
             if cut != held.cut && cut > 0 {
                 report(
                     source,
@@ -345,6 +554,12 @@ impl TradeHub {
                 .map(|symbol| source.id_key(symbol.as_str()))
                 .collect();
             if !login_changed && held.carried == wanted {
+                held.reconcile(&self.policy, now);
+                return;
+            }
+            // An old connection is still ending, and the venue would refuse a new one while it is
+            // open: nothing is changed, and the next sync looks again.
+            if held.open.is_none() && !target.is_empty() && still_closing {
                 return;
             }
             held.login = stamp;
@@ -353,60 +568,85 @@ impl TradeHub {
             if login_changed {
                 held.refusal = None;
             }
-            (
-                Arc::clone(&held.dial),
-                target,
-                held.open.take(),
-                login_changed,
-                Arc::new(Link { hub: self, source }),
-            )
+            (target, held.open.take(), login_changed)
         };
-        // Outside the lock: closing waits for a thread, dialling reads the keys and starts one.
-        let mut dialled = false;
+        // Outside the lock: changing a connection reads the keys.
         let mut kept = None;
+        let mut closing = None;
         if let Some(mut old) = old {
             if !replace && !target.is_empty() && old.line.retarget(&target) {
                 kept = Some(old);
             } else {
-                // The venue refuses a second connection while this one is open: it is gone
-                // before the next is dialled.
-                old.line.close(CLOSE_WITHIN);
+                // The venue refuses a second connection while this one is open: it is told to
+                // stop, and nothing is dialled until it has ended.
+                old.line.begin_close();
+                closing = Some(old.line);
             }
         }
-        let open = if target.is_empty() {
-            None
-        } else if kept.is_some() {
-            kept
-        } else {
-            dialled = true;
-            Some(Open {
-                line: dial(&target, link),
-            })
-        };
-        let mut sources = lock(&self.sources);
-        if let Some(held) = sources.get_mut(&source) {
-            if dialled || open.is_none() {
-                // A new connection has refused nothing yet, and none has nothing to refuse.
-                held.refusal = None;
-            }
-            held.carried = target
-                .iter()
-                .map(|symbol| source.id_key(symbol.as_str()))
-                .collect();
-            held.open = open;
-        }
-    }
-
-    /// Hands a trade to the readers that want its market, waking each once.
-    fn deliver(&self, source: DataSource, tick: StreamTick) {
-        let key = source.id_key(&tick.product_id);
-        let mut wake = Vec::new();
-        {
+        let keys: HashSet<String> = target
+            .iter()
+            .map(|symbol| source.id_key(symbol.as_str()))
+            .collect();
+        let link = {
             let mut sources = lock(&self.sources);
             let Some(held) = sources.get_mut(&source) else {
                 return;
             };
+            if let Some(line) = closing {
+                held.closing.push(Closing { line, since: now });
+                // Nothing the old connection still says is heard.
+                held.epoch += 1;
+                held.forget_connection();
+            }
+            if let Some(open) = kept {
+                held.carried = keys;
+                held.symbols = target;
+                held.open = Some(open);
+                return;
+            }
+            held.carried.clear();
+            held.symbols.clear();
+            held.open = None;
+            if target.is_empty() || !held.closing.is_empty() {
+                // Nothing to carry, or an old connection still ending: the next sync dials.
+                held.refusal = None;
+                return;
+            }
+            // A new connection has refused nothing yet. What it asks for and which one it is are
+            // set before it is dialled: its first message may beat the dial's return.
             held.refusal = None;
+            held.carried = keys;
+            held.symbols = target.clone();
+            held.epoch += 1;
+            Arc::new(Link {
+                hub: self,
+                source,
+                epoch: held.epoch,
+            })
+        };
+        // Dialling reads the keys and starts a thread.
+        let dial = lock(&self.sources)
+            .get(&source)
+            .map(|held| Arc::clone(&held.dial));
+        let Some(dial) = dial else {
+            return;
+        };
+        let line = dial(&target, link);
+        if let Some(held) = lock(&self.sources).get_mut(&source) {
+            held.open = Some(Open { line });
+        }
+    }
+
+    /// Hands a trade to the readers that want its market, waking each once. A trade is handed on
+    /// whichever connection it came by: it happened.
+    fn deliver(&self, source: DataSource, tick: StreamTick) {
+        let key = source.id_key(&tick.product_id);
+        let mut wake = Vec::new();
+        {
+            let sources = lock(&self.sources);
+            let Some(held) = sources.get(&source) else {
+                return;
+            };
             for reader in &held.readers {
                 if !lock(&reader.keys).contains(&key) {
                     continue;
@@ -427,9 +667,17 @@ impl TradeHub {
         }
     }
 
-    fn refused(&self, source: DataSource, refusal: StreamRefusal) {
-        let news = lock(&self.sources)
-            .get_mut(&source)
+    /// The source's state, unless `epoch` is a connection that was told to stop.
+    fn current(
+        sources: &mut HashMap<DataSource, Source>,
+        source: DataSource,
+        epoch: u64,
+    ) -> Option<&mut Source> {
+        sources.get_mut(&source).filter(|held| held.epoch == epoch)
+    }
+
+    fn refused(&self, source: DataSource, epoch: u64, refusal: StreamRefusal) {
+        let news = Self::current(&mut lock(&self.sources), source, epoch)
             .is_some_and(|held| held.refusal.replace(refusal) != Some(refusal));
         // The venue repeats a refusal on every retry: said once, until something else happens.
         if news {
@@ -437,20 +685,37 @@ impl TradeHub {
         }
     }
 
-    /// The connection went down (not because it was closed): trades of the markets it carried may
-    /// be missing, for the readers that want them.
-    fn broke(&self, source: DataSource) {
+    /// The venue says which markets the connection carries now.
+    fn acknowledged(&self, source: DataSource, epoch: u64, markets: Vec<String>) {
+        if let Some(held) = Self::current(&mut lock(&self.sources), source, epoch) {
+            held.acked = markets.iter().map(|market| source.id_key(market)).collect();
+        }
+    }
+
+    /// The connection is up: it has sent its subscription, and the venue has acknowledged nothing
+    /// of this connection yet.
+    fn came_up(&self, source: DataSource, epoch: u64) {
+        if let Some(held) = Self::current(&mut lock(&self.sources), source, epoch) {
+            held.up = true;
+            held.acked.clear();
+        }
+    }
+
+    /// The connection went down (not because it was told to stop): trades of the markets it
+    /// carried may be missing, for the readers that want them. A market it was only asked for is
+    /// not one: a connection the venue refused (406) carried nothing, and loses nothing.
+    fn broke(&self, source: DataSource, epoch: u64) {
         let mut wake = Vec::new();
         {
-            let sources = lock(&self.sources);
-            let Some(held) = sources.get(&source) else {
+            let mut sources = lock(&self.sources);
+            let Some(held) = Self::current(&mut sources, source, epoch) else {
                 return;
             };
+            let carried = held.confirmed();
+            held.forget_connection();
             for reader in &held.readers {
-                let broken: Vec<String> = lock(&reader.keys)
-                    .intersection(&held.carried)
-                    .cloned()
-                    .collect();
+                let broken: Vec<String> =
+                    lock(&reader.keys).intersection(&carried).cloned().collect();
                 if !broken.is_empty() {
                     lock(&reader.gaps).extend(broken);
                     wake.push(reader.notify.clone());
@@ -463,10 +728,11 @@ impl TradeHub {
     }
 }
 
-/// What a connection reports to: the hub, for one source.
+/// What a connection reports to: the hub, for one source and one connection of it.
 struct Link {
     hub: &'static TradeHub,
     source: DataSource,
+    epoch: u64,
 }
 
 impl Listener for Link {
@@ -476,12 +742,18 @@ impl Listener for Link {
     }
 
     fn refused(&self, refusal: StreamRefusal) {
-        self.hub.refused(self.source, refusal);
+        self.hub.refused(self.source, self.epoch, refusal);
+    }
+
+    fn acknowledged(&self, markets: Vec<String>) {
+        self.hub.acknowledged(self.source, self.epoch, markets);
     }
 
     fn link(&self, up: bool) {
-        if !up {
-            self.hub.broke(self.source);
+        if up {
+            self.hub.came_up(self.source, self.epoch);
+        } else {
+            self.hub.broke(self.source, self.epoch);
         }
     }
 }
@@ -496,8 +768,10 @@ pub struct TradeFeed {
 
 impl TradeFeed {
     /// What this reader wants now, replacing what it wanted. The connection follows at the hub's
-    /// next `sync`; an unchanged list costs a comparison.
+    /// next `sync`; an unchanged list costs a comparison. A reader that is drawn says it every
+    /// frame: it is how the hub knows its charts are on screen.
     pub fn want(&self, wants: Wants) {
+        *lock(&self.reader.renewed) = Instant::now();
         if *lock(&self.reader.wants) == wants {
             return;
         }

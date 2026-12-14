@@ -4,6 +4,7 @@ use degenview_market::venue::socket::{Keepalive, Session};
 use degenview_market::venue::streams::TickParser;
 use degenview_market_core::market::quote::SourceQuote;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::time::Instant;
 
 const SOURCE: DataSource = DataSource::Alpaca;
 
@@ -39,6 +40,9 @@ struct Plan {
     available: AtomicBool,
     stamp: AtomicU64,
     allowance: Option<usize>,
+    /// Whether the venue says which markets it carries (Alpaca does); a venue that does not is
+    /// taken to carry what an up connection was asked for.
+    acknowledges: AtomicBool,
 }
 
 impl QuoteStream for Plan {
@@ -69,6 +73,10 @@ impl QuoteStream for Plan {
     fn symbol_allowance(&self) -> Option<usize> {
         self.allowance
     }
+
+    fn acknowledgements(&self) -> Option<degenview_market::venue::streams::AcknowledgementParser> {
+        self.acknowledges.load(Ordering::SeqCst).then_some(|_| None)
+    }
 }
 
 /// The connections the stand-in venue was asked for.
@@ -78,12 +86,18 @@ struct Venue {
     /// How many connections had finished closing when each dial was made.
     closed_at_dial: Mutex<Vec<usize>>,
     retargets: Mutex<Vec<Vec<String>>>,
+    /// What the hub asked a connection for again, and when.
+    resubscribes: Mutex<Vec<(Instant, Vec<String>)>>,
     listeners: Mutex<Vec<Arc<dyn Listener>>>,
     open_now: AtomicUsize,
     most_open: AtomicUsize,
     closed: AtomicUsize,
     /// Whether a connection changes its subscriptions without reconnecting.
     in_place: AtomicBool,
+    /// How long a connection takes to end once it was told to stop, in milliseconds.
+    ends_after_ms: AtomicU64,
+    /// Whether a connection never ends, as a thread stuck in a handshake does not.
+    never_ends: AtomicBool,
 }
 
 impl Venue {
@@ -101,7 +115,7 @@ impl Venue {
     }
 }
 
-struct Connection(Arc<Venue>);
+struct Connection(Arc<Venue>, Option<Instant>);
 
 impl Line for Connection {
     fn retarget(&mut self, symbols: &[VenueSymbol]) -> bool {
@@ -112,9 +126,19 @@ impl Line for Connection {
         true
     }
 
+    fn resubscribe(&mut self, symbols: &[VenueSymbol]) {
+        lock(&self.0.resubscribes).push((Instant::now(), names(symbols)));
+    }
+
+    fn begin_close(&mut self) {
+        self.1.get_or_insert_with(Instant::now);
+    }
+
     /// A connection takes a moment to end, as a socket's thread does.
-    fn close(self: Box<Self>, within: Duration) {
-        std::thread::sleep(Duration::from_millis(50).min(within));
+    fn ended(&self) -> bool {
+        let took = Duration::from_millis(self.0.ends_after_ms.load(Ordering::SeqCst));
+        !self.0.never_ends.load(Ordering::SeqCst)
+            && self.1.is_some_and(|told| told.elapsed() >= took)
     }
 }
 
@@ -134,8 +158,21 @@ struct Rig {
 
 impl Rig {
     fn new(allowance: Option<usize>) -> Self {
+        Self::with_policy(
+            allowance,
+            Policy {
+                resubscribe_first: Duration::from_millis(100),
+                resubscribe_cap: Duration::from_millis(400),
+                closing_cap: Duration::from_secs(5),
+                shown_within: Duration::from_secs(3600),
+            },
+        )
+    }
+
+    fn with_policy(allowance: Option<usize>, policy: Policy) -> Self {
         let venue = Arc::new(Venue::default());
         venue.in_place.store(true, Ordering::SeqCst);
+        venue.ends_after_ms.store(50, Ordering::SeqCst);
         let dialling = Arc::clone(&venue);
         let dial: Dial = Arc::new(move |symbols, listener| {
             lock(&dialling.dials).push(names(symbols));
@@ -143,14 +180,18 @@ impl Rig {
             lock(&dialling.listeners).push(listener);
             let open = dialling.open_now.fetch_add(1, Ordering::SeqCst) + 1;
             dialling.most_open.fetch_max(open, Ordering::SeqCst);
-            Box::new(Connection(Arc::clone(&dialling)))
+            Box::new(Connection(Arc::clone(&dialling), None))
         });
         Self {
-            hub: Box::leak(Box::default()),
+            hub: Box::leak(Box::new(TradeHub {
+                policy,
+                ..TradeHub::default()
+            })),
             plan: Box::leak(Box::new(Plan {
                 available: AtomicBool::new(true),
                 stamp: AtomicU64::new(1),
                 allowance,
+                acknowledges: AtomicBool::new(true),
             })),
             venue,
             dial,
@@ -169,8 +210,17 @@ impl Rig {
         (feed, calls)
     }
 
+    /// Syncs until no connection is left ending: one that was told to stop is waited for, and
+    /// the connection that replaces it is dialled in a later sync.
     fn sync(&self) {
-        self.hub.sync();
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            self.hub.sync();
+            if self.hub.status(SOURCE).closing == 0 || Instant::now() > deadline {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
     }
 
     fn carried(&self) -> Vec<String> {
@@ -422,6 +472,7 @@ fn a_break_is_a_gap_for_the_markets_the_connection_carried_that_a_reader_wants()
 
     line.link(true);
     assert!(chart.take_gaps().is_empty(), "up is no gap");
+    line.acknowledged(vec!["AAPL".to_owned()]);
     line.link(false);
 
     let aapl = SOURCE.id_key("AAPL");
@@ -435,41 +486,316 @@ fn a_break_is_a_gap_for_the_markets_the_connection_carried_that_a_reader_wants()
 }
 
 #[test]
-fn a_refusal_is_reported_until_a_trade_arrives_or_the_connection_is_opened_again() {
+fn a_refusal_stays_until_the_venue_carries_everything_asked_for_or_the_connection_is_new() {
     let rig = Rig::new(Some(30));
     let row = rig.reader();
-    row.want(wants(Want::Row, &["AAPL"]));
+    row.want(wants(Want::Row, &["AAPL", "MSFT"]));
     rig.sync();
     assert_eq!(rig.hub.status(SOURCE).refusal, None);
     let line = rig.venue.listener();
+    line.link(true);
 
-    // Another tool of the account holds the one connection.
-    line.refused(StreamRefusal::ConnectionLimit);
-    assert_eq!(
-        rig.hub.status(SOURCE).refusal,
-        Some(StreamRefusal::ConnectionLimit)
-    );
-    assert_eq!(
-        rig.carried(),
-        ["AAPL"],
-        "the hub keeps trying, and the readers keep polling"
-    );
-
-    line.tick(trade("AAPL", 190.0));
-    assert_eq!(
-        rig.hub.status(SOURCE).refusal,
-        None,
-        "a trade says it works"
-    );
-
+    // The venue rejects a market and leaves it out of what it says it carries.
     line.refused(StreamRefusal::SymbolLimit);
-    rig.plan.stamp.store(2, Ordering::SeqCst);
+    line.acknowledged(vec!["AAPL".to_owned()]);
     rig.sync();
     assert_eq!(
         rig.hub.status(SOURCE).refusal,
-        None,
-        "a new login is a new try"
+        Some(StreamRefusal::SymbolLimit)
     );
+    assert_eq!(
+        rig.carried(),
+        ["AAPL", "MSFT"],
+        "the hub keeps asking, and the readers keep polling"
+    );
+
+    // A trade of the market that works says nothing about the one that was refused.
+    line.tick(trade("AAPL", 190.0));
+    rig.sync();
+    assert_eq!(
+        rig.hub.status(SOURCE).refusal,
+        Some(StreamRefusal::SymbolLimit),
+        "a trade of another symbol hides nothing"
+    );
+
+    // The venue carries both: the refusal is over.
+    line.acknowledged(vec!["AAPL".to_owned(), "MSFT".to_owned()]);
+    rig.sync();
+    assert_eq!(rig.hub.status(SOURCE).refusal, None);
+
+    // A new login is a new try, whatever the old one was refused.
+    line.refused(StreamRefusal::Login);
+    rig.plan.stamp.store(2, Ordering::SeqCst);
+    rig.sync();
+    assert_eq!(rig.hub.status(SOURCE).refusal, None);
+}
+
+#[test]
+fn a_venue_that_does_not_acknowledge_is_taken_to_carry_what_an_up_connection_was_asked() {
+    let rig = Rig::new(Some(30));
+    rig.plan.acknowledges.store(false, Ordering::SeqCst);
+    let chart = rig.reader();
+    chart.want(wants(Want::FocusedChart, &["AAPL"]));
+    rig.sync();
+    let line = rig.venue.listener();
+
+    line.link(false);
+    assert!(
+        chart.take_gaps().is_empty(),
+        "a connection never up lost nothing"
+    );
+    line.link(true);
+    line.link(false);
+    assert_eq!(chart.take_gaps(), HashSet::from([SOURCE.id_key("AAPL")]));
+}
+
+#[test]
+fn a_refused_connection_never_makes_a_gap_and_an_acknowledged_one_that_drops_does_once() {
+    let rig = Rig::new(Some(30));
+    let chart = rig.reader();
+    chart.want(wants(Want::FocusedChart, &["AAPL"]));
+    rig.sync();
+    let line = rig.venue.listener();
+
+    // The venue answers 406 to every try: the socket is "up" for the moment between sending its
+    // subscription and being refused, and carries nothing.
+    for _ in 0..5 {
+        line.link(true);
+        line.refused(StreamRefusal::ConnectionLimit);
+        line.link(false);
+        assert!(
+            chart.take_gaps().is_empty(),
+            "nothing was lost, nothing was carried"
+        );
+    }
+
+    // Accepted this time, and then cut.
+    line.link(true);
+    line.acknowledged(vec!["AAPL".to_owned()]);
+    line.link(false);
+    assert_eq!(chart.take_gaps(), HashSet::from([SOURCE.id_key("AAPL")]));
+
+    // The next try is refused again: no new gap.
+    line.link(true);
+    line.link(false);
+    assert!(chart.take_gaps().is_empty());
+}
+
+#[test]
+fn a_market_the_venue_leaves_out_is_asked_for_again_with_growing_pauses_until_it_is_carried() {
+    let rig = Rig::new(Some(30));
+    let chart = rig.reader();
+    chart.want(wants(Want::FocusedChart, &["AAPL", "MSFT"]));
+    rig.sync();
+    let line = rig.venue.listener();
+    line.link(true);
+    line.acknowledged(vec!["AAPL".to_owned()]);
+    let began = Instant::now();
+
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while lock(&rig.venue.resubscribes).len() < 3 && Instant::now() < deadline {
+        rig.hub.sync();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let asked = lock(&rig.venue.resubscribes).clone();
+    assert!(asked.len() >= 3, "{asked:?}");
+    assert!(
+        asked.iter().all(|(_, names)| names == &["MSFT"]),
+        "only the market that is not carried: {asked:?}"
+    );
+    let first = asked[0].0 - began;
+    let second = asked[1].0 - asked[0].0;
+    let third = asked[2].0 - asked[1].0;
+    assert!(first >= Duration::from_millis(90), "{first:?}");
+    assert!(
+        second >= Duration::from_millis(180),
+        "pauses double: {second:?}"
+    );
+    assert!(third >= Duration::from_millis(350), "{third:?}");
+
+    // Carried at last: nothing more is asked.
+    line.acknowledged(vec!["AAPL".to_owned(), "MSFT".to_owned()]);
+    rig.sync();
+    let count = lock(&rig.venue.resubscribes).len();
+    std::thread::sleep(Duration::from_millis(600));
+    rig.sync();
+    assert_eq!(lock(&rig.venue.resubscribes).len(), count);
+    assert_eq!(
+        rig.venue.dialled(),
+        1,
+        "asked on the open connection, never a new one"
+    );
+}
+
+#[test]
+fn nothing_is_asked_again_while_the_connection_is_down() {
+    let rig = Rig::new(Some(30));
+    let chart = rig.reader();
+    chart.want(wants(Want::FocusedChart, &["AAPL"]));
+    rig.sync();
+    let line = rig.venue.listener();
+    // A refused connection is up for a moment and then down, over and over.
+    for _ in 0..8 {
+        line.link(true);
+        rig.hub.sync();
+        line.link(false);
+        std::thread::sleep(Duration::from_millis(40));
+        rig.hub.sync();
+    }
+    assert!(lock(&rig.venue.resubscribes).is_empty());
+}
+
+#[test]
+fn the_chart_of_the_workspace_that_is_shown_beats_one_that_is_not_at_the_cap() {
+    let rig = Rig::with_policy(
+        Some(2),
+        Policy {
+            shown_within: Duration::from_millis(300),
+            ..Policy::default()
+        },
+    );
+    let (row, left, right) = (rig.reader(), rig.reader(), rig.reader());
+    row.want(wants(Want::Row, &["ROW"]));
+    // Both tabs have a focused chart; the names would give the plan to AAA.
+    let renew = |feed: &TradeFeed, name: &str| feed.want(wants(Want::FocusedChart, &[name]));
+    let keep_showing = |shown: &TradeFeed, name: &str, shown_for: u64| {
+        let until = Instant::now() + Duration::from_millis(shown_for);
+        while Instant::now() < until {
+            renew(shown, name);
+            rig.hub.sync();
+            std::thread::sleep(Duration::from_millis(40));
+        }
+    };
+    renew(&left, "AAA");
+    renew(&right, "ZZZ");
+    rig.hub.sync();
+    assert_eq!(
+        rig.carried(),
+        ["AAA", "ROW"],
+        "both shown: the name decides"
+    );
+
+    // The right tab is the one on screen: the left one stops renewing.
+    keep_showing(&right, "ZZZ", 700);
+    assert_eq!(rig.carried(), ["ROW", "ZZZ"]);
+    assert_eq!(rig.hub.status(SOURCE).beyond_allowance, 1);
+
+    // The left tab is brought back and the right one hidden: its wants win again.
+    keep_showing(&left, "AAA", 700);
+    assert_eq!(rig.carried(), ["AAA", "ROW"]);
+
+    // Both on screen (two windows): the name decides again.
+    let until = Instant::now() + Duration::from_millis(300);
+    while Instant::now() < until {
+        renew(&left, "AAA");
+        renew(&right, "ZZZ");
+        rig.hub.sync();
+        std::thread::sleep(Duration::from_millis(40));
+    }
+    assert_eq!(rig.carried(), ["AAA", "ROW"]);
+}
+
+#[test]
+fn a_hidden_workspaces_markets_stay_subscribed_while_there_is_room() {
+    let rig = Rig::with_policy(
+        Some(3),
+        Policy {
+            shown_within: Duration::from_millis(200),
+            ..Policy::default()
+        },
+    );
+    let (hidden, shown) = (rig.reader(), rig.reader());
+    hidden.want(wants(Want::FocusedChart, &["HID"]));
+    shown.want(wants(Want::FocusedChart, &["SHOWN"]));
+    std::thread::sleep(Duration::from_millis(400));
+    shown.want(wants(Want::FocusedChart, &["SHOWN"]));
+    rig.sync();
+    assert_eq!(rig.carried(), ["HID", "SHOWN"]);
+    assert_eq!(rig.venue.dialled(), 1);
+}
+
+#[test]
+fn a_connection_that_ends_late_is_waited_for_and_never_overlapped_by_the_next() {
+    let rig = Rig::new(Some(30));
+    rig.venue.ends_after_ms.store(700, Ordering::SeqCst);
+    let chart = rig.reader();
+    chart.want(wants(Want::FocusedChart, &["AAPL"]));
+    rig.sync();
+    let told = Instant::now();
+
+    rig.plan.stamp.store(2, Ordering::SeqCst);
+    rig.hub.sync();
+    assert_eq!(rig.venue.dialled(), 1, "the old connection is still ending");
+    assert_eq!(rig.hub.status(SOURCE).closing, 1);
+    assert!(rig.carried().is_empty());
+    std::thread::sleep(Duration::from_millis(300));
+    rig.hub.sync();
+    assert_eq!(rig.venue.dialled(), 1, "still ending 300 ms later");
+
+    rig.sync();
+    assert!(told.elapsed() >= Duration::from_millis(700));
+    assert_eq!(rig.venue.dialled(), 2);
+    assert_eq!(*lock(&rig.venue.closed_at_dial), [0, 1]);
+    assert_eq!(rig.venue.most_open.load(Ordering::SeqCst), 1);
+    assert_eq!(rig.carried(), ["AAPL"]);
+}
+
+#[test]
+fn a_connection_that_never_ends_is_given_up_after_the_cap_and_the_next_is_dialled() {
+    let rig = Rig::with_policy(
+        Some(30),
+        Policy {
+            closing_cap: Duration::from_millis(400),
+            ..Policy::default()
+        },
+    );
+    rig.venue.never_ends.store(true, Ordering::SeqCst);
+    let chart = rig.reader();
+    chart.want(wants(Want::FocusedChart, &["AAPL"]));
+    rig.sync();
+    let told = Instant::now();
+
+    rig.plan.stamp.store(2, Ordering::SeqCst);
+    rig.hub.sync();
+    assert_eq!(rig.venue.dialled(), 1);
+    rig.sync();
+    assert!(
+        told.elapsed() >= Duration::from_millis(400),
+        "not before the cap"
+    );
+    assert_eq!(rig.venue.dialled(), 2);
+    assert_eq!(rig.hub.status(SOURCE).closing, 0);
+    assert_eq!(rig.carried(), ["AAPL"]);
+}
+
+#[test]
+fn what_a_connection_told_to_stop_still_says_is_not_heard() {
+    let rig = Rig::new(Some(30));
+    let chart = rig.reader();
+    chart.want(wants(Want::FocusedChart, &["AAPL"]));
+    rig.sync();
+    let old = rig.venue.listener();
+    old.link(true);
+    old.acknowledged(vec!["AAPL".to_owned()]);
+
+    rig.plan.stamp.store(2, Ordering::SeqCst);
+    rig.sync();
+    assert_eq!(rig.venue.dialled(), 2);
+    let new = rig.venue.listener();
+    new.link(true);
+    new.acknowledged(vec!["AAPL".to_owned()]);
+
+    // The old connection's last words reach nobody.
+    old.refused(StreamRefusal::ConnectionLimit);
+    old.acknowledged(Vec::new());
+    old.link(false);
+    assert_eq!(rig.hub.status(SOURCE).refusal, None);
+    assert_eq!(rig.hub.status(SOURCE).acked, ["aapl"]);
+    assert!(chart.take_gaps().is_empty());
+
+    // The new one is heard.
+    new.link(false);
+    assert_eq!(chart.take_gaps(), HashSet::from([SOURCE.id_key("AAPL")]));
 }
 
 #[test]
@@ -608,6 +934,17 @@ mod fake_alpaca {
         pub subs: Mutex<HashMap<usize, HashSet<String>>>,
         pub outs: Mutex<Vec<(usize, Sender<String>)>>,
         pub cut_up_to: AtomicUsize,
+        /// Answers every sign-in with 406, as another tool holding the connection would.
+        pub always_406: AtomicBool,
+        /// Symbols a subscribe is answered with 405 for, and which the connection never carries.
+        pub rejected: Mutex<HashSet<String>>,
+        /// The first `slow_first` connections complete their handshake `handshake_ms` late.
+        pub slow_first: AtomicUsize,
+        pub handshake_ms: AtomicU64,
+        /// Every subscribe message of every connection, in order: `(connection, symbols)`.
+        pub subscribes: Mutex<Vec<(usize, Vec<String>)>>,
+        /// How many connections signed in, as the one that signed in.
+        pub signed_in: Mutex<Vec<usize>>,
     }
 
     impl State {
@@ -654,6 +991,11 @@ mod fake_alpaca {
     }
 
     fn serve(stream: std::net::TcpStream, state: &State, no: usize) {
+        if no <= state.slow_first.load(Ordering::SeqCst) {
+            std::thread::sleep(Duration::from_millis(
+                state.handshake_ms.load(Ordering::SeqCst),
+            ));
+        }
         let Ok(mut ws) = tungstenite::accept(stream) else {
             return;
         };
@@ -691,7 +1033,9 @@ mod fake_alpaca {
                     let value: serde_json::Value = serde_json::from_str(&text).unwrap();
                     match value["action"].as_str() {
                         Some("auth") => {
-                            if state.authed_now.load(Ordering::SeqCst) >= 1 {
+                            if state.always_406.load(Ordering::SeqCst)
+                                || state.authed_now.load(Ordering::SeqCst) >= 1
+                            {
                                 state.refused_406.fetch_add(1, Ordering::SeqCst);
                                 say(
                                     &mut ws,
@@ -700,6 +1044,7 @@ mod fake_alpaca {
                                 break;
                             }
                             authed = true;
+                            lock(&state.signed_in).push(no);
                             state.auths.fetch_add(1, Ordering::SeqCst);
                             let now = state.authed_now.fetch_add(1, Ordering::SeqCst) + 1;
                             state.most_authed.fetch_max(now, Ordering::SeqCst);
@@ -712,15 +1057,40 @@ mod fake_alpaca {
                                 .iter()
                                 .map(|name| name.as_str().unwrap().to_owned())
                                 .collect();
-                            let mut subs = lock(&state.subs);
-                            let mine = subs.entry(no).or_default();
-                            for name in names {
-                                if action == "subscribe" {
-                                    mine.insert(name);
-                                } else {
-                                    mine.remove(&name);
-                                }
+                            if action == "subscribe" {
+                                lock(&state.subscribes).push((no, names.clone()));
                             }
+                            let mut refused = false;
+                            let carried: Vec<String> = {
+                                let mut subs = lock(&state.subs);
+                                let mine = subs.entry(no).or_default();
+                                for name in names {
+                                    if action == "subscribe" {
+                                        if lock(&state.rejected).contains(&name) {
+                                            refused = true;
+                                        } else {
+                                            mine.insert(name);
+                                        }
+                                    } else {
+                                        mine.remove(&name);
+                                    }
+                                }
+                                let mut carried: Vec<String> = mine.iter().cloned().collect();
+                                carried.sort();
+                                carried
+                            };
+                            if refused {
+                                say(
+                                    &mut ws,
+                                    r#"[{"T":"error","code":405,"msg":"symbol limit exceeded"}]"#,
+                                );
+                            }
+                            // Alpaca answers every change with the complete set it carries.
+                            say(
+                                &mut ws,
+                                &serde_json::json!([{"T": "subscription", "trades": carried}])
+                                    .to_string(),
+                            );
                         }
                         _ => {}
                     }
@@ -774,6 +1144,23 @@ mod fake_alpaca {
             .collect()
     }
 
+    fn acknowledgements(text: &str) -> Option<Vec<String>> {
+        let value = serde_json::from_str::<serde_json::Value>(text).ok()?;
+        value.as_array()?.iter().find_map(|message| {
+            if message.get("T")?.as_str()? != "subscription" {
+                return None;
+            }
+            Some(
+                message
+                    .get("trades")?
+                    .as_array()?
+                    .iter()
+                    .filter_map(|symbol| symbol.as_str().map(str::to_owned))
+                    .collect(),
+            )
+        })
+    }
+
     fn refusals(text: &str) -> Option<StreamRefusal> {
         let value = serde_json::from_str::<serde_json::Value>(text).ok()?;
         value.as_array()?.iter().find_map(|message| {
@@ -818,6 +1205,11 @@ mod fake_alpaca {
         fn refusals(&self) -> Option<degenview_market::venue::streams::RefusalParser> {
             Some(refusals)
         }
+        fn acknowledgements(
+            &self,
+        ) -> Option<degenview_market::venue::streams::AcknowledgementParser> {
+            Some(acknowledgements)
+        }
         fn change(&self, from: &[VenueSymbol], to: &[VenueSymbol]) -> Option<Vec<String>> {
             let from: Vec<&str> = from.iter().map(VenueSymbol::as_str).collect();
             let to: Vec<&str> = to.iter().map(VenueSymbol::as_str).collect();
@@ -846,6 +1238,17 @@ mod fake_alpaca {
 
     impl World {
         pub fn new(allowance: usize) -> Self {
+            Self::with_policy(
+                allowance,
+                Policy {
+                    // A test is never long enough for a reader to look hidden.
+                    shown_within: Duration::from_secs(3600),
+                    ..Policy::default()
+                },
+            )
+        }
+
+        pub fn with_policy(allowance: usize, policy: Policy) -> Self {
             let (port, server) = start();
             let venue: &'static Venue = Box::leak(Box::new(Venue {
                 port,
@@ -853,7 +1256,10 @@ mod fake_alpaca {
                 allowance,
             }));
             Self {
-                hub: Box::leak(Box::default()),
+                hub: Box::leak(Box::new(TradeHub {
+                    policy,
+                    ..TradeHub::default()
+                })),
                 venue,
                 server,
                 port,
@@ -866,7 +1272,7 @@ mod fake_alpaca {
         }
 
         /// Syncs the hub until `done`, for at most `secs`.
-        pub fn settle(&self, secs: u64, done: impl Fn() -> bool) -> bool {
+        pub fn settle(&self, secs: u64, mut done: impl FnMut() -> bool) -> bool {
             let deadline = Instant::now() + Duration::from_secs(secs);
             while Instant::now() < deadline {
                 self.hub.sync();
@@ -968,7 +1374,11 @@ fn fake_alpaca_a_cut_connection_reconnects_resubscribes_and_names_the_gap() {
     let chart = world.reader();
     row.want(wants(Want::Row, &["SPY"]));
     chart.want(wants(Want::FocusedChart, &["AAPL"]));
-    assert!(world.settle(10, || world.server.subscribed() == ["AAPL", "SPY"]));
+    // Subscribed on the server's side, and acknowledged on ours: only what was carried is lost.
+    assert!(
+        world.settle(10, || world.server.subscribed() == ["AAPL", "SPY"]
+            && world.hub.status(SOURCE).acked == ["aapl", "spy"])
+    );
 
     world.server.cut_everything();
     // The client reconnects by itself (backoff), signs in again and asks for both.
@@ -1151,4 +1561,165 @@ fn fake_alpaca_stress_churn_of_wants_and_logins_from_four_threads_never_makes_a_
         0,
         "overlap: a 406 was seen"
     );
+}
+
+#[test]
+fn fake_alpaca_a_server_that_always_answers_406_leaves_no_gap_and_a_cut_connection_does() {
+    let world = World::new(30);
+    world.server.always_406.store(true, Ordering::SeqCst);
+    let row = world.reader();
+    let chart = world.reader();
+    row.want(wants(Want::Row, &["SPY"]));
+    chart.want(wants(Want::FocusedChart, &["AAPL"]));
+
+    // Every try signs in, is told 406 and goes down; none of them carried anything.
+    let mut gaps = HashSet::new();
+    assert!(
+        world.settle(30, || {
+            gaps.extend(chart.take_gaps());
+            gaps.extend(row.take_gaps());
+            world.server.refused_406.load(Ordering::SeqCst) >= 4
+        }),
+        "406s: {}",
+        world.server.refused_406.load(Ordering::SeqCst)
+    );
+    assert!(gaps.is_empty(), "a refused connection made gaps: {gaps:?}");
+    assert_eq!(
+        world.hub.status(SOURCE).refusal,
+        Some(StreamRefusal::ConnectionLimit)
+    );
+    assert_eq!(world.server.auths.load(Ordering::SeqCst), 0);
+
+    // The other tool lets go: this one gets in, and the refusal is over once the venue says it
+    // carries both markets.
+    world.server.always_406.store(false, Ordering::SeqCst);
+    assert!(
+        world.settle(30, || world.hub.status(SOURCE).acked == ["aapl", "spy"]
+            && world.hub.status(SOURCE).refusal.is_none()),
+        "{:?}",
+        world.hub.status(SOURCE)
+    );
+    gaps.extend(chart.take_gaps());
+    assert!(gaps.is_empty(), "getting in is no gap: {gaps:?}");
+
+    // Now it was carried, and a cut loses trades: the gap is named.
+    world.server.cut_everything();
+    assert!(
+        world.settle(30, || {
+            gaps.extend(chart.take_gaps());
+            gaps.contains("aapl")
+        }),
+        "no gap after a cut connection"
+    );
+}
+
+#[test]
+fn fake_alpaca_a_symbol_the_server_rejects_is_asked_for_again_and_a_trade_of_another_hides_nothing()
+{
+    let world = World::with_policy(
+        30,
+        Policy {
+            resubscribe_first: Duration::from_millis(300),
+            resubscribe_cap: Duration::from_millis(1200),
+            shown_within: Duration::from_secs(3600),
+            ..Policy::default()
+        },
+    );
+    world
+        .server
+        .rejected
+        .lock()
+        .unwrap()
+        .insert("MSFT".to_owned());
+    let chart = world.reader();
+    chart.want(wants(Want::FocusedChart, &["AAPL", "MSFT"]));
+    assert!(
+        world.settle(10, || world.server.subscribed() == ["AAPL"]
+            && world.hub.status(SOURCE).refusal
+                == Some(StreamRefusal::SymbolLimit)),
+        "{:?} {:?}",
+        world.server.subscribed(),
+        world.hub.status(SOURCE)
+    );
+
+    // A trade of the market that works must not hide that the other was refused.
+    assert!(
+        !world
+            .hears(&chart, "AAPL", 1_800_000_000_300, 10)
+            .is_empty()
+    );
+    world.hub.sync();
+    assert_eq!(
+        world.hub.status(SOURCE).refusal,
+        Some(StreamRefusal::SymbolLimit),
+        "a trade of AAPL says nothing of MSFT"
+    );
+
+    // The hub asks for MSFT again, with growing pauses, on the connection it has.
+    let asks = || {
+        lock(&world.server.subscribes)
+            .iter()
+            .filter(|(_, names)| names.iter().any(|name| name == "MSFT"))
+            .count()
+    };
+    assert!(world.settle(15, || asks() >= 3), "asked {} times", asks());
+    assert_eq!(world.server.accepted.load(Ordering::SeqCst), 1);
+    assert_eq!(
+        world.server.auths.load(Ordering::SeqCst),
+        1,
+        "never a new connection"
+    );
+
+    // The server allows it at last: the next ask is carried and the refusal is over.
+    world.server.rejected.lock().unwrap().clear();
+    assert!(
+        world.settle(15, || world.server.subscribed() == ["AAPL", "MSFT"]
+            && world.hub.status(SOURCE).refusal.is_none()),
+        "{:?} {:?}",
+        world.server.subscribed(),
+        world.hub.status(SOURCE)
+    );
+    assert!(
+        !world
+            .hears(&chart, "MSFT", 1_800_000_000_301, 10)
+            .is_empty()
+    );
+}
+
+#[test]
+fn fake_alpaca_a_handshake_slower_than_the_old_wait_never_overlaps_the_replacement() {
+    let world = World::new(30);
+    // The first connection's handshake completes seven seconds late, longer than the hub ever
+    // waited for a connection to end in its first form (six).
+    world.server.slow_first.store(1, Ordering::SeqCst);
+    world.server.handshake_ms.store(7_000, Ordering::SeqCst);
+    let chart = world.reader();
+    chart.want(wants(Want::FocusedChart, &["AAPL"]));
+    assert!(world.settle(5, || world.server.accepted.load(Ordering::SeqCst) == 1));
+
+    // The keys change while the first is still in its handshake.
+    world.venue.stamp.store(2, Ordering::SeqCst);
+    let told = std::time::Instant::now();
+    assert!(!world.settle(3, || world.server.accepted.load(Ordering::SeqCst) > 1));
+    assert_eq!(
+        world.server.accepted.load(Ordering::SeqCst),
+        1,
+        "the replacement was dialled while the old connection was still in its handshake"
+    );
+
+    // Once the old one has ended, the replacement signs in, and nothing else ever did.
+    assert!(
+        world.settle(30, || world.server.subscribed() == ["AAPL"]),
+        "subscribed: {:?}",
+        world.server.subscribed()
+    );
+    assert!(told.elapsed() >= Duration::from_secs(6));
+    assert_eq!(world.server.accepted.load(Ordering::SeqCst), 2);
+    assert_eq!(
+        *lock(&world.server.signed_in),
+        [2],
+        "the first connection signed in after it was told to stop"
+    );
+    assert_eq!(world.server.most_authed.load(Ordering::SeqCst), 1);
+    assert_eq!(world.server.refused_406.load(Ordering::SeqCst), 0);
 }

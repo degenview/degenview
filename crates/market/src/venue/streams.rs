@@ -113,6 +113,11 @@ pub type TickParser = fn(&str) -> Vec<StreamTick>;
 /// Turns one text message of a venue's ticker socket into what it refuses, if it is a refusal.
 pub type RefusalParser = fn(&str) -> Option<StreamRefusal>;
 
+/// Turns one text message of a venue's ticker socket into the markets the venue says the
+/// connection is subscribed to, if it is such an acknowledgement. The list is the complete set
+/// the connection carries now (not what changed), in the venue's own spelling.
+pub type AcknowledgementParser = fn(&str) -> Option<Vec<String>>;
+
 /// What a venue adds to a tick its parser read, from what only the venue holds.
 pub type TickFinisher = Arc<dyn Fn(&mut StreamTick) + Send + Sync>;
 
@@ -172,6 +177,15 @@ pub trait QuoteStream: Send + Sync {
     /// How to read a text message of the socket that refuses: the connection or the symbols were
     /// not accepted. The tick parser skips such a message, so it is read here.
     fn refusals(&self) -> Option<RefusalParser> {
+        None
+    }
+
+    /// How to read a text message of the socket that says which markets it is now subscribed to
+    /// (`named_only` sockets). A connection that was sent a subscription is not yet one that was
+    /// given it: the venue may refuse it, or the connection itself, and only this message says
+    /// what really is carried. `None` (the default): the venue says nothing, and a connection that
+    /// is up is taken to carry what it was asked for.
+    fn acknowledgements(&self) -> Option<AcknowledgementParser> {
         None
     }
 

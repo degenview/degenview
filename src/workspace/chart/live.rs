@@ -215,7 +215,9 @@ impl ChartWorkspace {
     /// Says which markets the charts want trades of: each source's shared trade socket
     /// (`service::live::trades`) carries the union of every open chart's and every watchlist's, and
     /// ends with its last reader. The focused chart is wanted before the others, as a plan that
-    /// carries few symbols cuts the last first.
+    /// carries few symbols cuts the last first. Called on every frame the workspace is drawn, and
+    /// only then: `TradeFeed::want` notes each call, and a workspace that stops calling it (a tab
+    /// that is not shown) has its charts ranked after those of the tabs that are.
     fn update_trade_feeds(&mut self, ctx: &egui::Context) {
         let shared = self.shared_timeframe;
         let focused = self.resolved_focused_id();
