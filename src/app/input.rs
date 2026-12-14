@@ -72,7 +72,14 @@ fn last() -> &'static std::sync::Mutex<Option<Last>> {
 #[cfg(target_os = "android")]
 fn typed_since_last_frame() -> Option<(String, usize)> {
     let app = crate::paths::android_app()?;
-    let now: Vec<char> = app.text_input_state().text.chars().collect();
+    let state = app.text_input_state();
+    let now: Vec<char> = state.text.chars().collect();
+    // Give the IME back what it just told us, at the caret it reported. That is what makes a
+    // long-press Paste work: the IME reads `getTextBeforeCursor` out of the state it was handed, and
+    // with the field's own text there it pastes into the right place instead of deciding there is
+    // nothing to paste into. Written here rather than from egui because egui keeps a `TextEdit`'s
+    // text on the widget, not somewhere a frame can read it from the outside.
+    publish_ime_text(&state.text, state.selection.end);
     let focused = egui_has_focus();
     let mut guard = last().lock().ok()?;
 
@@ -116,6 +123,51 @@ fn egui_has_focus() -> bool {
 /// `raw_input_hook` (`app/mod.rs`) from the context it is handed.
 #[cfg(target_os = "android")]
 pub static FOCUSED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// What the IME should treat as the text being edited, kept in step from what it reports.
+///
+/// The IME reads the text around the caret out of its own `Editable` (`getTextBeforeCursor`,
+/// `getTextAfterCursor`) before it pastes: with nothing there it decides there is no field to paste
+/// into and does nothing, which is why a long-press Paste in a field never inserted anything even
+/// once typing worked. `GameActivity` fills that `Editable` from the `TextInputState` the app writes
+/// back, so what the IME has told us is written straight back: the field it is editing holds exactly
+/// what the IME last committed, and egui applies the same text to the widget.
+///
+/// Written only when it differs from the last push — the state sits behind a lock in
+/// `android-activity` and an unchanged write would still cross JNI every frame.
+#[cfg(target_os = "android")]
+static PUSHED: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Writes `text` back as the IME's editing state, so it can paste into the field.
+///
+/// `caret` is where the caret sits in `text`, in characters: the IME counts characters, and egui
+/// counts bytes, so a Chinese character would otherwise put the caret three times too far along and
+/// a paste would land in the middle of one.
+#[cfg(target_os = "android")]
+pub fn publish_ime_text(text: &str, caret: usize) {
+    let Some(app) = crate::paths::android_app() else {
+        return;
+    };
+    let Ok(mut pushed) = PUSHED.lock() else {
+        return;
+    };
+    let caret = caret.min(text.chars().count());
+    let key = text.to_owned();
+    if pushed.as_deref() == Some(key.as_str()) {
+        return;
+    }
+    *pushed = Some(key);
+    drop(pushed);
+    app.set_text_input_state(android_activity::input::TextInputState {
+        text: text.to_owned(),
+        selection: android_activity::input::TextSpan { start: caret, end: caret },
+        compose_region: None,
+    });
+}
+
+/// Nothing to publish: a desktop's integration talks to the platform's IME itself.
+#[cfg(not(target_os = "android"))]
+pub fn publish_ime_text(_text: &str, _caret: usize) {}
 
 /// Nothing to report: a desktop keyboard writes into egui directly.
 #[cfg(not(target_os = "android"))]

@@ -523,7 +523,7 @@ impl ChartWorkspace {
                 match context.price() {
                     Some(price) => {
                         let text = format.plain(price);
-                        ctx.copy_text(text.clone());
+                        crate::clipboard::copy(ctx, text.clone());
                         self.say(tr!("Copied {text}", text = text), false);
                     }
                     None => self.say(tr!("There is no price at that point."), true),
@@ -866,7 +866,7 @@ impl ChartWorkspace {
                 return;
             }
         };
-        ctx.copy_text(text);
+        crate::clipboard::copy(ctx, text);
         ctx.data_mut(|data| data.insert_temp(clip_id(), clip));
         self.say(
             tr_n!(count, "Copied {count} drawing.", "Copied {count} drawings."),

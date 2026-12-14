@@ -351,7 +351,7 @@ pub fn problems(
             };
             let color = theme::text_secondary();
             if icons::button(ui, icon, BUTTON, color, tip).clicked() && !just_copied {
-                ui.ctx().copy_text(copy_text(diagnostics));
+                crate::clipboard::copy(ui.ctx(), copy_text(diagnostics));
                 *copied_at = Some(Instant::now());
             }
             if just_copied {
@@ -389,11 +389,11 @@ fn problem_menu(ui: &Ui, response: &egui::Response, diagnostic: &Diagnostic) {
         &[(tr!("Copy problem"), None), (tr!("Copy message"), None)],
         |ui| {
             if kit::menu_item(ui, Icon::CopyDoc, tr!("Copy problem"), true, false) {
-                ui.ctx().copy_text(problem_line(diagnostic));
+                crate::clipboard::copy(ui.ctx(), problem_line(diagnostic));
                 ui.close();
             }
             if kit::menu_item(ui, Icon::CopyDoc, tr!("Copy message"), true, false) {
-                ui.ctx().copy_text(diagnostic.message.clone());
+                crate::clipboard::copy(ui.ctx(), diagnostic.message.clone());
                 ui.close();
             }
         },

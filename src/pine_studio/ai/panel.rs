@@ -593,7 +593,7 @@ fn reply_actions(ui: &mut Ui, id: Id, text: &str) -> bool {
             (Icon::CopyDoc, tr!("Copy reply"), theme::text_tertiary())
         };
         if icons::button(ui, icon, 22.0, color, tip).clicked() {
-            ui.ctx().copy_text(text.to_owned());
+            crate::clipboard::copy(ui.ctx(), text.to_owned());
             ui.data_mut(|data| data.insert_temp(copied_id, Instant::now()));
             ui.ctx().request_repaint_after(COPIED_FOR);
         }

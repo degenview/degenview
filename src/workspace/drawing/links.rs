@@ -203,7 +203,7 @@ impl ChartWorkspace {
         match request {
             LinkRequest::Open => ctx.open_url(egui::OpenUrl::new_tab(card.link.url())),
             LinkRequest::Copy => {
-                ctx.copy_text(card.link.url());
+                crate::clipboard::copy(ctx, card.link.url());
                 self.say(tr!("Copied the link."), false);
             }
             LinkRequest::Replace => {

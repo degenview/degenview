@@ -108,7 +108,7 @@ impl DrawingProperties {
                 ui.ctx().open_url(egui::OpenUrl::new_tab(url.clone()));
             }
             if kit::push_button(ui, Some(Icon::CopyDoc), tr!("Copy link"), true).clicked() {
-                ui.ctx().copy_text(url.clone());
+                crate::clipboard::copy(ui.ctx(), url.clone());
             }
         });
 

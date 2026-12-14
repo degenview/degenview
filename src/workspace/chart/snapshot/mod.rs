@@ -466,7 +466,7 @@ impl ChartWorkspace {
             }
             Outcome::Hosted { action, shared } => match action {
                 SnapshotAction::CopyLink => {
-                    ctx.copy_text(shared.url);
+                    crate::clipboard::copy(ctx, shared.url);
                     self.say("Link copied", false);
                 }
                 SnapshotAction::OpenInTab => {
