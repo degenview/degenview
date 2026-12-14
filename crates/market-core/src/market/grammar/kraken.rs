@@ -10,6 +10,10 @@ const TOKENS_READING_AS_PAIRS: [&str; 6] = ["AIXBT", "APXUSD", "CMETH", "LSSOL",
 
 const LEGACY: [(&str, &str); 2] = [("XBT", "BTC"), ("XDG", "DOGE")];
 
+/// The assets Kraken lists under a name of its own: Nano is `NANO` there and `XNO` on the other
+/// venues, and Kraken does not know `XNO`.
+const OWN_NAMES: [(&str, &str); 1] = [("XNO", "NANO")];
+
 /// What Kraken prices pairs in besides the shared quotes (checked against its listing on
 /// 2026-12-08), without the two of [`LOOKALIKE_PAIRS`].
 const QUOTES: [&str; 13] = [
@@ -22,11 +26,13 @@ const QUOTES: [&str; 13] = [
 const LOOKALIKE_PAIRS: [(&str, &str); 3] = [("XBT", "AUSD"), ("BTC", "AUSD"), ("XRP", "RLUSD")];
 
 /// Kraken's own spelling of an asset is the legacy one (`XBT`, `XDG`) in some places; its APIs take
-/// the common ticker (`BTC`, `DOGE`) and refuse the legacy one.
+/// the common ticker (`BTC`, `DOGE`) and refuse the legacy one. An asset it lists under a name of its
+/// own (`NANO`) is asked for by that name, however the other venues write it (`XNO`).
 fn common_ticker(asset: &str) -> String {
     let upper = asset.to_uppercase();
     LEGACY
         .iter()
+        .chain(&OWN_NAMES)
         .find(|(legacy, _)| *legacy == upper)
         .map_or(upper, |(_, common)| (*common).to_owned())
 }
@@ -43,6 +49,7 @@ impl SymbolGrammar for Grammar {
     fn listed_as(&self, needle: &str) -> String {
         LEGACY
             .iter()
+            .chain(&OWN_NAMES)
             .fold(needle.to_owned(), |text, (legacy, common)| {
                 text.replace(legacy, common)
             })
