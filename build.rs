@@ -2,8 +2,12 @@ fn main() {
     build_id();
     build_time();
     // Embed the app icon in the Windows executable (Explorer, taskbar, shortcuts).
-    #[cfg(windows)]
-    {
+    //
+    // The target, not the host: a build script's `#[cfg(windows)]` asks what machine is compiling,
+    // so cross-compiling to Android from a Windows machine ran this and `winresource` refused with
+    // "Can only compile resource file when target_env is gnu or msvc" — before the app was built at
+    // all. `CARGO_CFG_TARGET_OS` is what the build is for.
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         println!("cargo:rerun-if-changed=assets/brand/DegenView.ico");
         winresource::WindowsResource::new()
             .set_icon("assets/brand/DegenView.ico")
