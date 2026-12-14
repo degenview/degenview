@@ -9,7 +9,7 @@
 
 use crate::i18n::tr;
 use degenview_brokers::{CredentialField, Descriptor};
-use degenview_brokers::{binance, coinbase, kraken};
+use degenview_brokers::{binance, coinbase, kraken, okx};
 
 /// How to create a credential, one entry per step.
 pub fn setup_steps(descriptor: &Descriptor) -> Vec<String> {
@@ -58,6 +58,23 @@ pub fn setup_steps(descriptor: &Descriptor) -> Vec<String> {
             ),
             tr!("Copy the API key and the private key (shown once) into the fields below."),
         ]
+    } else if descriptor.id == okx::ID {
+        vec![
+            tr!(
+                "Sign in to okx.com and open Profile > API (Trading > API). Only accounts registered on the global okx.com work; accounts registered in the US or the EEA use other servers and are not supported."
+            ),
+            tr!(
+                "Create an API key for trading (not a demo key). Choose a passphrase and keep it: OKX asks for it with every request and cannot show it again."
+            ),
+            tr!("Tick Read. Tick Trade only if you want to place orders from DegenView."),
+            tr!("Do not tick Withdraw. DegenView never moves funds and does not need it."),
+            tr!(
+                "Under IP access, link the key to this computer's public IP address. OKX then refuses the key anywhere else; OKX may also delete a key that has no IP address after a period of not being used."
+            ),
+            tr!(
+                "Copy the API key, the secret key (shown once) and the passphrase into the fields below."
+            ),
+        ]
     } else if descriptor.id == coinbase::SANDBOX_ID {
         vec![
             tr!("There is nothing to create: Coinbase's sandbox needs no API key."),
@@ -87,6 +104,10 @@ pub fn permission_note(descriptor: &Descriptor) -> &'static str {
     } else if descriptor.id == kraken::ID {
         tr!(
             "Query Funds, Query open orders & trades and Query closed orders & trades let DegenView read balances, orders and fills. Create & modify orders and Cancel & close orders let it place, change and cancel spot orders, and WebSocket interface lets it follow them live. Deposit, Withdraw and Earn are never needed."
+        )
+    } else if descriptor.id == okx::ID {
+        tr!(
+            "Read lets DegenView read balances and orders. Trade lets it place, change and cancel spot orders. Withdraw is never needed."
         )
     } else if descriptor.id == coinbase::SANDBOX_ID {
         tr!("No key is used, so there is nothing to grant. Press Connect.")
@@ -118,6 +139,14 @@ pub fn field_label(descriptor: &Descriptor, field: &CredentialField) -> &'static
             _ => {}
         }
     }
+    if descriptor.id == okx::ID {
+        match field.key {
+            okx::FIELD_API_KEY => return tr!("API key"),
+            okx::FIELD_SECRET_KEY => return tr!("Secret key"),
+            okx::FIELD_PASSPHRASE => return tr!("Passphrase"),
+            _ => {}
+        }
+    }
     field.label
 }
 
@@ -143,6 +172,14 @@ pub fn field_hint(descriptor: &Descriptor, field: &CredentialField) -> &'static 
             _ => {}
         }
     }
+    if descriptor.id == okx::ID {
+        match field.key {
+            okx::FIELD_API_KEY => return tr!("A UUID, 36 characters with dashes"),
+            okx::FIELD_SECRET_KEY => return tr!("Shown once, when the key is created"),
+            okx::FIELD_PASSPHRASE => return tr!("The one you chose when you created the key"),
+            _ => {}
+        }
+    }
     field.hint
 }
 
@@ -151,12 +188,13 @@ mod tests {
     use super::*;
     use crate::i18n::{Locale, with_locale};
 
-    fn known() -> [&'static Descriptor; 4] {
+    fn known() -> [&'static Descriptor; 5] {
         [
             &coinbase::DESCRIPTOR,
             &coinbase::SANDBOX_DESCRIPTOR,
             &binance::DESCRIPTOR,
             &kraken::DESCRIPTOR,
+            &okx::DESCRIPTOR,
         ]
     }
 

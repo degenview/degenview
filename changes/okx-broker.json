@@ -1,0 +1,15 @@
+[
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "OKX spot accounts can be connected for live trading in Settings ▸ Brokers. It is marked experimental: it has not been tried with a real key yet. Only accounts registered on the global okx.com are supported.",
+      "de": "OKX-Spot-Konten lassen sich unter Einstellungen ▸ Broker für den Live-Handel verbinden. Es ist als experimentell markiert: Mit einem echten Schlüssel wurde es noch nicht ausprobiert. Unterstützt werden nur Konten, die auf dem globalen okx.com registriert sind.",
+      "es": "Las cuentas spot de OKX se pueden conectar para operar en vivo en Ajustes ▸ Brókers. Está marcado como experimental: todavía no se ha probado con una clave real. Solo se admiten cuentas registradas en el okx.com global.",
+      "hi": "OKX स्पॉट खातों को लाइव ट्रेडिंग के लिए सेटिंग ▸ ब्रोकर में जोड़ा जा सकता है। यह प्रायोगिक है: इसे अभी असली कुंजी से आज़माया नहीं गया है। केवल वैश्विक okx.com पर पंजीकृत खाते समर्थित हैं।",
+      "pl": "Konta spot OKX można połączyć do handlu na żywo w Ustawienia ▸ Brokerzy. Jest oznaczony jako eksperymentalny: nie był jeszcze sprawdzany z prawdziwym kluczem. Obsługiwane są tylko konta zarejestrowane w globalnym okx.com.",
+      "ru": "Спотовые счета OKX можно подключить для живой торговли в Настройки ▸ Брокеры. Функция помечена как экспериментальная: её ещё не проверяли с реальным ключом. Поддерживаются только аккаунты, зарегистрированные на глобальном okx.com.",
+      "zh": "现在可以在“设置 ▸ 券商”中连接 OKX 现货账户进行实盘交易。它被标记为实验性：尚未用真实密钥试过。仅支持在全球站 okx.com 注册的账户。"
+    }
+  }
+]
