@@ -1418,6 +1418,70 @@ fn live_binance_hub_reports_a_gap_when_the_connection_is_cut_and_recovers() {
     assert!(heard_after_gap > 20, "candles flow after reconnects");
 }
 
+/// MEXC carries 30 markets a connection, so 35 are on two. When only one connection is cut,
+/// the gap names the markets of that connection (30 or 5) and not all 35, and the others keep
+/// their candles. Run with a proxy on 127.0.0.1:18089 that cuts only its newest tunnel every
+/// 20 s (`ONE=1`).
+#[test]
+#[ignore = "needs the network and a proxy that cuts one connection"]
+fn live_mexc_hub_gaps_only_the_markets_of_the_cut_connection() {
+    use crate::service::live::LiveFeed;
+    use crate::service::notify::Notify;
+    use degenview_market::venue::Venue;
+    use degenview_market_core::Listing;
+    use std::time::{Duration, Instant};
+
+    crate::service::net::apply_proxy_for_test(
+        crate::service::net::proxy::ProxyConfig {
+            mode: crate::service::net::proxy::ProxyMode::Manual,
+            host: "127.0.0.1".to_owned(),
+            port: Some(18089),
+            ..Default::default()
+        },
+        None,
+    );
+    let stream = venues().mexc.candle_stream().expect("a candle stream");
+    let names: Vec<String> = [
+        "BTC", "ETH", "SOL", "XRP", "DOGE", "ADA", "AVAX", "LINK", "DOT", "LTC", "BCH", "TRX",
+        "ATOM", "UNI", "ETC", "XLM", "NEAR", "APT", "ARB", "OP", "FIL", "INJ", "SUI", "SEI", "TIA",
+        "PEPE", "SHIB", "AAVE", "MKR", "RUNE", "FTM", "ALGO", "EOS", "XMR", "ICP",
+    ]
+    .iter()
+    .map(|coin| format!("{coin}USDT"))
+    .collect();
+    let symbols: Vec<VenueSymbol> = names
+        .iter()
+        .map(|name| symbol(DataSource::Mexc, name))
+        .collect();
+    let feed = LiveFeed::connect(
+        stream,
+        Listing::spot(DataSource::Mexc),
+        symbols,
+        Timeframe::MINUTE_1,
+        Notify::new(|| {}),
+    )
+    .expect("a feed");
+    let mut sizes = Vec::new();
+    let mut heard = std::collections::BTreeSet::new();
+    let end = Instant::now() + Duration::from_secs(80);
+    while Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(250));
+        let broken = feed.take_gaps();
+        if !broken.is_empty() {
+            println!("gap for {} markets", broken.len());
+            sizes.push(broken.len());
+        }
+        heard.extend(feed.inbox.drain().into_iter().map(|(name, _)| name));
+    }
+    println!("{} markets heard; gap sizes {sizes:?}", heard.len());
+    assert!(sizes.len() >= 2, "cut at least twice: {sizes:?}");
+    assert!(
+        sizes.iter().all(|size| *size == 30 || *size == 5),
+        "a gap is one connection's markets, never all 35: {sizes:?}"
+    );
+    assert!(heard.len() > 20, "candles flow: {}", heard.len());
+}
+
 /// Both markets' candle sockets take their subscriptions, and the forming candle arrives.
 #[test]
 #[ignore = "needs the network"]
