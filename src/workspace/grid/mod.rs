@@ -363,6 +363,7 @@ impl ChartWorkspace {
                     if let Some(countdown) = countdown {
                         ui.ctx().request_repaint_after(countdown.next_repaint());
                     }
+                    let loading = chart.awaits_first_answer();
                     let candles = displayed_candles(&chart.candles, replay_ms);
                     if linked {
                         chart.chart.follow_sync(
@@ -477,7 +478,7 @@ impl ChartWorkspace {
                             ui,
                             &chart.symbol,
                             candles,
-                            chart.loading,
+                            loading,
                             chart.error.as_ref(),
                             chart.scale_mode,
                             chart.source,

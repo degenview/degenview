@@ -403,16 +403,22 @@ impl Chart {
         self.error = None;
         self.inbox = None;
         self.loading = false;
+        self.last_data_ms = None;
+        self.data_timeframe = None;
         self.forget_live();
         self.reset_history();
+    }
+
+    /// Whether the chart is still waiting for the first answer to what it shows now. A refresh is
+    /// not: a market that answered with no candles has answered, however often it is asked again.
+    pub(super) fn awaits_first_answer(&self) -> bool {
+        self.loading && self.last_data_ms.is_none()
     }
 
     fn clear_market_data(&mut self) {
         self.chart.set_series(Vec::new());
         self.pm_series.clear();
         self.last_paper_quote = None;
-        self.last_data_ms = None;
-        self.data_timeframe = None;
         self.forget_candles();
     }
 
@@ -1384,6 +1390,40 @@ mod tests {
         assert_eq!(chart.error, None);
         assert!(!chart.is_unlisted(), "the new market is streamed at once");
         assert!(chart.inbox.is_none() && !chart.loading);
+    }
+
+    /// A request is out, and `answer` is what came back for it.
+    fn answer_fetch(chart: &mut Chart, answer: Result<Vec<Kline>, ProviderError>) {
+        let (sender, receiver) = mpsc::channel();
+        let fetched = answer.map(|candles| Fetched {
+            candles,
+            bars: Default::default(),
+            series: Vec::new(),
+        });
+        sender.send(fetched).expect("the chart holds the receiver");
+        chart.inbox = Some(receiver);
+        chart.loading = true;
+        chart.receive_fetch(Timeframe::MINUTE_1);
+    }
+
+    #[test]
+    fn a_chart_awaits_its_first_answer_once_for_each_series_it_is_put_on() {
+        let mut chart = Chart::blank(1, "BTCUSDT", DataSource::Kraken);
+        assert!(!chart.awaits_first_answer(), "nothing is asked yet");
+        chart.loading = true;
+        assert!(chart.awaits_first_answer());
+
+        // The market has no candles: that is an answer, and asking again is only a refresh.
+        answer_fetch(&mut chart, Ok(Vec::new()));
+        assert!(!chart.awaits_first_answer());
+        chart.loading = true;
+        assert!(chart.candles.is_empty() && !chart.awaits_first_answer());
+
+        // Another timeframe or session drops the candles, and what arrived with them.
+        answer_fetch(&mut chart, Ok(vec![candle(1, 1.0)]));
+        chart.forget_candles();
+        chart.loading = true;
+        assert!(chart.awaits_first_answer());
     }
 
     #[test]

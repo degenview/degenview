@@ -57,6 +57,15 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
   clock.
 - `axis_decimals` (0–12) and `axis_small_prices` stay chart-local across template application.
 
+## A chart with no candles
+
+`ChartCard::paint_placeholder` draws what stands there instead, in this order: the provider's error,
+the replay's gap, "Loading market data…", nothing (the market answered with no candles). Loading is
+`Chart::awaits_first_answer`, not `Chart::loading`: that one is also up for every refresh, and an
+empty market would flash the indicator at each. It shows after 400 ms (`LOADING_SHOWN_AFTER`), so a
+quick change of timeframe shows none. `forget_candles` is the one place that drops candles together
+with what is known of their arrival. Pine Studio's preview goes through the same card.
+
 ## The header over the plot
 
 - Plot reaches the card's top edge; the header (logo, symbol, timeframe, change) is drawn over it

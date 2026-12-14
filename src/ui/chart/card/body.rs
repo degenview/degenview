@@ -12,10 +12,11 @@ use crate::model::chart::sync::TimeAxis;
 use crate::pine::time::bucket::seconds_of;
 use crate::service::provider_message;
 use crate::ui::chart::time_tag;
-use crate::ui::kit::click;
+use crate::ui::kit::{click, loading};
 use crate::ui::paper::chart_trading::{MarkerMenu, PaperOverlayAction};
 use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::cmc::LatestReading;
+use std::time::Duration;
 
 /// What one call to [`ChartCard::body`] draws and reports on.
 pub(super) struct BodyArgs<'a> {
@@ -28,6 +29,10 @@ pub(super) struct BodyArgs<'a> {
     pub crosshair: Option<&'a CrosshairInfo>,
     pub chart_id: u64,
 }
+
+/// How long the first candles may take before the chart says it is loading: most markets answer
+/// sooner, and a change of timeframe must not flash an indicator each time.
+const LOADING_SHOWN_AFTER: Duration = Duration::from_millis(400);
 
 /// What the live overlays collected while painting, for the card to apply once the paint is over.
 pub(super) struct OverlayResults {
@@ -98,8 +103,8 @@ impl ChartCard {
         crate::ui::chart::cmc_gauge::paint(ui, painter, self.below_header(plot), symbol, reading)
     }
 
-    /// What stands in for the chart when there is nothing to plot: the error, nothing, or the CMC
-    /// gauge. `true` when it did, and the frame ends there.
+    /// What stands in for the chart when there is nothing to plot: the error, what is being waited
+    /// for, nothing (the market has no candles), or the CMC gauge. `true` when it did, and the frame ends there.
     pub(super) fn paint_placeholder(
         &self,
         ui: &egui::Ui,
@@ -138,6 +143,13 @@ impl ChartCard {
                     FontId::proportional(13.0),
                     theme::text_secondary(),
                 );
+            } else if let Some(since) = self.loading_since {
+                let wait = LOADING_SHOWN_AFTER.saturating_sub(since.elapsed());
+                if wait.is_zero() {
+                    loading::message(ui, self.below_header(rect), tr!("Loading market data…"));
+                } else {
+                    ui.ctx().request_repaint_after(wait);
+                }
             }
             return true;
         }
@@ -476,7 +488,8 @@ impl ChartCard {
     /// Plot body. Reports the pointer (click + hover) back to the workspace.
     #[allow(clippy::too_many_arguments)]
     /// The chart; when a refresh failed but there is data to show, the last result stays up with
-    /// a small warning along the bottom.
+    /// a small warning along the bottom. `loading`: the first answer for this market and timeframe
+    /// is still on its way (a refresh is not), which a chart with no candles says.
     pub fn body(
         &mut self,
         ui: &mut egui::Ui,
@@ -503,7 +516,7 @@ impl ChartCard {
             crosshair,
             chart_id,
         };
-        let _ = loading;
+        self.loading_since = loading.then(|| self.loading_since.unwrap_or_else(Instant::now));
         self.quoted_decimals = source.quoted_decimals(symbol);
         self.quoted_in_units = source.quoted_in_units(symbol);
         let pointer = self.body_inner(ui, &args, drawing, replay);
