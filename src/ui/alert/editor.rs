@@ -318,57 +318,58 @@ fn sound_section(ui: &mut egui::Ui, draft: &mut PriceAlertDraft, open: &mut bool
         &mut draft.sound_enabled,
         open,
         |ui| {
-            option_row(ui, tr!("Sound"), |ui| {
-                // Right to left: the button first, so it ends up after the choices.
-                // Hearing it needs no alert to fire; the master switch is for alerts, not for this.
-                if kit::sheet_button_beside_segments(ui, tr!("Play")).clicked() {
-                    SystemSounder.play_alert(picked);
-                }
-                ui.add_space(6.0);
+            option_label(ui, tr!("Sound"));
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 8.0;
+                // The choices take what the button leaves, so both rows span the card.
+                let play = kit::sheet_button_width(ui, tr!("Play"), false);
                 let sounds: Vec<(AlertSound, &str)> = AlertSound::ALL
                     .iter()
                     .map(|sound| (*sound, sound.label()))
                     .collect();
-                kit::segmented(
+                kit::segmented_filling(
                     ui,
                     Id::unique("price-alert-sound-pick"),
                     &sounds,
                     &mut picked.sound,
+                    ui.available_width() - play - 8.0,
                 );
+                // Hearing it needs no alert to fire; the master switch is for alerts, not for this.
+                if kit::sheet_button_beside_segments(ui, tr!("Play")).clicked() {
+                    SystemSounder.play_alert(picked);
+                }
             });
-            ui.add_space(10.0);
-            option_row(ui, tr!("Repeat"), |ui| {
-                let repeats: Vec<(AlertSoundRepeat, String)> = AlertSoundRepeat::ALL
-                    .iter()
-                    .map(|repeat| (*repeat, repeat.label()))
-                    .collect();
-                let repeats: Vec<(AlertSoundRepeat, &str)> = repeats
-                    .iter()
-                    .map(|(repeat, label)| (*repeat, label.as_str()))
-                    .collect();
-                kit::segmented(
-                    ui,
-                    Id::unique("price-alert-sound-repeat"),
-                    &repeats,
-                    &mut picked.repeat,
-                );
-            });
+            ui.add_space(14.0);
+            option_label(ui, tr!("Repeat"));
+            let repeats: Vec<(AlertSoundRepeat, String)> = AlertSoundRepeat::ALL
+                .iter()
+                .map(|repeat| (*repeat, repeat.label()))
+                .collect();
+            let repeats: Vec<(AlertSoundRepeat, &str)> = repeats
+                .iter()
+                .map(|(repeat, label)| (*repeat, label.as_str()))
+                .collect();
+            kit::segmented_filling(
+                ui,
+                Id::unique("price-alert-sound-repeat"),
+                &repeats,
+                &mut picked.repeat,
+                ui.available_width(),
+            );
         },
     );
     draft.picked_sound = picked;
 }
 
-/// A slim row: the option's name at the left and its control at the right, as "How often".
-fn option_row(ui: &mut egui::Ui, label: &str, control: impl FnOnce(&mut egui::Ui)) {
-    ui.horizontal(|ui| {
-        ui.label(kit::text(
-            label,
-            size::SUBHEADLINE + 1.0,
-            kit::REGULAR,
-            theme::text_secondary(),
-        ));
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), control);
-    });
+/// The name of an option, above its control.
+fn option_label(ui: &mut egui::Ui, label: &str) {
+    ui.label(kit::text(
+        label,
+        size::SUBHEADLINE,
+        kit::REGULAR,
+        theme::text_secondary(),
+    ));
+    ui.add_space(4.0);
 }
 
 fn header(ui: &mut egui::Ui, state: &PriceAlertEditorState) {
@@ -823,6 +824,26 @@ mod tests {
                 }
                 screen.save(&format!("price-alert-sound-{case}-{name}"), last.unwrap());
             }
+            // The card by itself, whole, as the documentation shows it.
+            let mut draft = PriceAlertDraft::new(asset.clone(), None);
+            draft.sound_enabled = true;
+            draft.picked_sound = AlertSoundChoice {
+                sound: AlertSound::Bell,
+                repeat: AlertSoundRepeat::Twice,
+            };
+            let mut open = true;
+            let mut screen = Screen::new(egui::vec2(480.0, 250.0));
+            crate::ui::theme::apply(&screen.ctx, theme);
+            let mut last = None;
+            for _ in 0..9 {
+                crate::ui::theme::sync(&screen.ctx);
+                last = Some(screen.run(Vec::new(), |ui| {
+                    egui::CentralPanel::default()
+                        .frame(egui::Frame::new().inner_margin(egui::Margin::same(8)))
+                        .show(ui, |ui| sound_section(ui, &mut draft, &mut open));
+                }));
+            }
+            screen.save(&format!("price-alert-sound-card-{name}"), last.unwrap());
         }
     }
 }

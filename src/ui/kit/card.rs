@@ -109,16 +109,31 @@ pub fn toggle_card(
     }
 }
 
-/// The header row of a [`folding_toggle_card`].
-const FOLDING_HEADER_HEIGHT: f32 = 40.0;
+/// The header row of a [`folding_toggle_card`]: as tall as a [`toggle_card`], so the two stack.
+const FOLDING_HEADER_HEIGHT: f32 = 50.0;
+/// Between the edge of a [`folding_toggle_card`] and its icon, its options and its switch.
+const FOLDING_EDGE: f32 = 12.0;
+/// Above and below the options of a [`folding_toggle_card`], inside the card.
+const FOLDING_BODY_PAD: f32 = 14.0;
 
-/// A settings-style card with a switch and a body that folds: the header is a bare icon, a title, a
-/// line of detail, the switch and a chevron, as a broker's card in Settings; under a hairline come
-/// the options `body` draws, only while the switch is on and the card is `open`.
+/// The frame of a [`folding_toggle_card`]: the fill and hairline of a [`toggle_card`], brighter
+/// while the header is hovered, so a folding card and a plain one stack as a pair.
+fn folding_frame(hovered: bool) -> egui::Frame {
+    egui::Frame::new()
+        .fill(theme::quaternary(if hovered { 0.45 } else { 0.3 }))
+        .stroke(Stroke::new(1.0, hairline()))
+        .corner_radius(12.0)
+        .inner_margin(egui::Margin::symmetric(FOLDING_EDGE as i8, 0))
+}
+
+/// A card with a switch and a body that folds: the header is a [`toggle_card`] (a bare icon, a
+/// title, a line of detail and the switch) with a chevron after the switch, as a broker's card in
+/// Settings has; under a hairline come the options `body` draws, only while the switch is on and the
+/// card is `open`.
 ///
 /// A click on the header folds or unfolds it, and on a card that is off turns it on and unfolds it
 /// (there is nothing to fold while it is off). Flipping the switch on unfolds the card too, so the
-/// options it has just made available are in sight. `highlight` brightens the detail.
+/// options it has just made available are in sight.
 #[allow(clippy::too_many_arguments)]
 pub fn folding_toggle_card(
     ui: &mut Ui,
@@ -131,9 +146,9 @@ pub fn folding_toggle_card(
     body: impl FnOnce(&mut Ui),
 ) {
     let width = ui.available_width();
-    let mut prepared = card_frame(false).begin(ui);
+    let mut prepared = folding_frame(false).begin(ui);
     let inner = &mut prepared.content_ui;
-    inner.set_width(width - 28.0 - 2.0);
+    inner.set_width(width - 2.0 * FOLDING_EDGE - 2.0);
     let (rect, _) = inner.allocate_exact_size(
         vec2(inner.available_width(), FOLDING_HEADER_HEIGHT),
         Sense::hover(),
@@ -183,7 +198,8 @@ pub fn folding_toggle_card(
         egui::pos2(chevron.left() - 12.0 - 32.0, rect.center().y - 9.0),
         vec2(32.0, 18.0),
     );
-    let left = badge.right() + 9.0;
+    // The frame's hairline sits outside the content here and inside a `toggle_card`'s rect.
+    let left = badge.right() + 11.0;
     let title_galley = super::galley(
         inner,
         title,
@@ -223,12 +239,12 @@ pub fn folding_toggle_card(
         }
     }
     if *is_on && *open {
-        inner.add_space(12.0);
         divider(inner);
-        inner.add_space(12.0);
+        inner.add_space(FOLDING_BODY_PAD);
         body(inner);
+        inner.add_space(FOLDING_BODY_PAD);
     }
-    prepared.frame = card_frame(head.hovered());
+    prepared.frame = folding_frame(head.hovered());
     prepared.end(ui);
 }
 
