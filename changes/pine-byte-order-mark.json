@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "A Pine script saved with a byte order mark (common from Windows editors) no longer fails with \"Missing //@version=6\", and a hidden character in a script is now named by its code point in the error.",
+      "de": "Ein mit Byte-Order-Mark gespeichertes Pine-Skript (häufig bei Windows-Editoren) scheitert nicht mehr mit „Missing //@version=6“, und ein verstecktes Zeichen im Skript wird in der Fehlermeldung jetzt mit seinem Codepunkt benannt.",
+      "es": "Un script Pine guardado con marca de orden de bytes (habitual en editores de Windows) ya no falla con «Missing //@version=6», y un carácter oculto en un script se nombra ahora por su punto de código en el error.",
+      "ru": "Скрипт Pine, сохранённый с меткой порядка байтов (часто в редакторах Windows), больше не падает с ошибкой «Missing //@version=6», а скрытый символ в скрипте теперь назван в ошибке по кодовой позиции.",
+      "zh": "带字节顺序标记（Windows 编辑器常见）保存的 Pine 脚本不再因 “Missing //@version=6” 而失败，脚本中的隐藏字符现在会在错误信息中以码位标出。"
+    }
+  }
+]
