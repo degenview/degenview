@@ -223,6 +223,40 @@ mod tests {
         }
     }
 
+    /// A venue that splits markets over connections says which markets each carries, so the hub
+    /// can name a break's markets: every market is on exactly one connection, in step with the
+    /// sessions, and the venues that cap a connection really split.
+    #[test]
+    fn a_venue_that_splits_markets_says_where_each_one_went() {
+        let mut splitting = 0;
+        for listing in crate::service::candle_stream_listings() {
+            let Some(stream) = crate::service::for_source(listing.source).candle_stream() else {
+                continue;
+            };
+            let symbols: Vec<VenueSymbol> = (0..2_001)
+                .map(|n| VenueSymbol::new(listing.source, &format!("COIN{n}USDT")))
+                .collect();
+            let Some(sockets) = stream.open(listing, &symbols, Timeframe::MINUTE_1) else {
+                continue;
+            };
+            assert!(!sockets.sessions.is_empty(), "{listing:?}");
+            let Some(markets) = &sockets.markets else {
+                continue;
+            };
+            splitting += 1;
+            assert_eq!(markets.len(), sockets.sessions.len(), "{listing:?}");
+            let mut seen: Vec<&VenueSymbol> = markets.iter().flatten().collect();
+            seen.sort_by_key(|symbol| symbol.as_str());
+            seen.dedup();
+            assert_eq!(seen.len(), symbols.len(), "{listing:?}: each market once");
+            assert!(markets.len() > 1, "{listing:?} splits 2,001 markets");
+        }
+        assert!(
+            splitting >= 3,
+            "MEXC, KuCoin and Hyperliquid split: {splitting}"
+        );
+    }
+
     /// A 1-minute chart and a 22-minute alert on one market read the same 1-minute stream: the
     /// second feed opens no socket, and the socket outlives the first feed.
     #[test]

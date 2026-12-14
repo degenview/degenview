@@ -307,3 +307,107 @@ fn a_refused_set_leaves_no_reader_and_the_old_set_serving() {
     assert!(venue.subscribe(&hub, &["ETHUSDT"]).is_none());
     assert!(!hub.connected(listing(), Timeframe::MINUTE_1));
 }
+
+/// With the split a real venue reports (MEXC: 30 markets a connection), the break of the second
+/// connection is a gap for its markets only: the first connection's markets keep being trusted.
+#[test]
+fn a_real_venues_split_decides_which_markets_a_break_gaps() {
+    let source = DataSource::Mexc;
+    let listing = Listing::spot(source);
+    let stream = crate::service::for_source(source)
+        .candle_stream()
+        .expect("MEXC streams candles");
+    let symbols: Vec<VenueSymbol> = (0..65)
+        .map(|n| VenueSymbol::new(source, &format!("COIN{n:02}USDT")))
+        .collect();
+    let sockets = stream
+        .open(listing, &symbols, Timeframe::MINUTE_1)
+        .expect("a 1m stream");
+    let markets = sockets.markets.expect("MEXC says how it split them");
+    assert_eq!(
+        markets.iter().map(Vec::len).collect::<Vec<_>>(),
+        [30, 30, 5]
+    );
+
+    let hub = Hub::default();
+    let (notify, _) = counter();
+    let reader = hub
+        .subscribe(
+            listing,
+            Timeframe::MINUTE_1,
+            &symbols,
+            notify,
+            Arc::new(|_, wiring| {
+                wiring.expect(0);
+                true
+            }),
+        )
+        .unwrap();
+    let wiring = lock(&hub.groups)
+        .get(&(listing, Timeframe::MINUTE_1))
+        .and_then(|group| group.current.clone())
+        .unwrap();
+    wiring.session(Some(&markets[1])).disconnected();
+    let gapped = reader.take_gaps();
+    assert_eq!(gapped.len(), 30);
+    for symbol in &markets[1] {
+        assert!(gapped.contains(&source.id_key(symbol.as_str())));
+    }
+    for symbol in markets[0].iter().chain(&markets[2]) {
+        assert!(!gapped.contains(&source.id_key(symbol.as_str())));
+    }
+}
+
+/// Readers coming and going from several threads, sockets coming up and breaking meanwhile (as
+/// the socket threads do): no deadlock or panic, and nothing keeps running once all are gone.
+#[test]
+fn readers_and_sockets_racing_leave_nothing_running() {
+    let (hub, venue) = (Arc::new(Hub::default()), Venue::new(3));
+    let names: Vec<String> = (0..8).map(|n| format!("COIN{n}USDT")).collect();
+    let workers: Vec<_> = (0..6_usize)
+        .map(|worker| {
+            let (hub, venue, names) = (hub.clone(), venue.clone(), names.clone());
+            std::thread::spawn(move || {
+                let mut readers = Vec::new();
+                for step in 0..400_usize {
+                    match (step * 7 + worker * 3) % 5 {
+                        0 | 1 => {
+                            let count = 1 + (step + worker) % names.len();
+                            let from = (step * 3 + worker) % names.len();
+                            let wanted: Vec<&str> = (0..count)
+                                .map(|k| names[(from + k) % names.len()].as_str())
+                                .collect();
+                            readers.extend(venue.subscribe(&hub, &wanted));
+                        }
+                        2 if !readers.is_empty() => {
+                            let (reader, _) = readers.swap_remove(step % readers.len());
+                            unsubscribe(&hub, &reader);
+                        }
+                        3 => {
+                            let sets = venue.sets();
+                            if sets > 0 {
+                                venue.set((step + worker) % sets).up();
+                            }
+                        }
+                        _ => {
+                            let sets = venue.sets();
+                            if sets > 0 {
+                                let set = venue.set((step * 5 + worker) % sets);
+                                set.sinks[0].disconnected();
+                                set.deliver(&names[step % names.len()]);
+                            }
+                        }
+                    }
+                }
+                for (reader, _) in readers {
+                    unsubscribe(&hub, &reader);
+                }
+            })
+        })
+        .collect();
+    for worker in workers {
+        worker.join().expect("no panic");
+    }
+    assert_eq!(venue.running(), 0, "every set ended with its last reader");
+    assert!(!hub.connected(listing(), Timeframe::MINUTE_1));
+}
