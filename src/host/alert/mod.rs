@@ -649,7 +649,7 @@ mod tests {
                 AlertCondition::CrossesAbove { target: 100.0 },
                 now_ms,
             );
-            alert.sound = sound_on.then_some(BELL_TWICE);
+            alert.sound_choice = sound_on.then_some(BELL_TWICE);
             store
                 .enqueue_alert_command(&AlertRuntimeCommand::new(
                     AlertRuntimeCommandPayload::Save {

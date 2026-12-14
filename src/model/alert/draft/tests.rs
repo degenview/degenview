@@ -102,7 +102,7 @@ fn a_saved_alert_reopens_exactly_as_it_was_made() {
         sound: AlertSound::Bell,
         repeat: AlertSoundRepeat::ThreeTimes,
     };
-    saved.sound = Some(bell);
+    saved.sound_choice = Some(bell);
     let state = PriceAlertDraft::new(asset(), Some(saved.clone()));
     assert!(!state.is_new());
     assert_eq!(state.direction, Direction::Rises);
@@ -116,13 +116,13 @@ fn a_saved_alert_reopens_exactly_as_it_was_made() {
     assert!(state.sends_to_webhooks);
     assert_eq!(state.webhook_ids, vec![3, 4]);
     assert!(state.sound_enabled);
-    assert_eq!(state.sound_choice, bell);
+    assert_eq!(state.picked_sound, bell);
     let result = state.result(99).unwrap();
     assert_eq!(result.id, saved.id);
     assert_eq!(result.created_at_ms, 7, "editing keeps the creation time");
     assert_eq!(result.condition, saved.condition);
     assert_eq!(result.note, "swing");
-    assert_eq!(result.sound, Some(bell));
+    assert_eq!(result.sound_choice, Some(bell));
     assert_eq!(
         result.state,
         AlertState::Active,
@@ -401,7 +401,7 @@ fn a_sound_switched_off_saves_none_and_keeps_the_choice_in_the_sheet() {
     let mut state = PriceAlertDraft::new(asset(), None);
     state.target = "100".into();
     assert_eq!(
-        state.result(1).unwrap().sound,
+        state.result(1).unwrap().sound_choice,
         None,
         "new alerts are silent"
     );
@@ -409,10 +409,10 @@ fn a_sound_switched_off_saves_none_and_keeps_the_choice_in_the_sheet() {
         sound: AlertSound::Tick,
         repeat: AlertSoundRepeat::Twice,
     };
-    state.sound_choice = tick;
+    state.picked_sound = tick;
     state.sound_enabled = true;
-    assert_eq!(state.result(1).unwrap().sound, Some(tick));
+    assert_eq!(state.result(1).unwrap().sound_choice, Some(tick));
     state.sound_enabled = false;
-    assert_eq!(state.result(1).unwrap().sound, None);
-    assert_eq!(state.sound_choice, tick);
+    assert_eq!(state.result(1).unwrap().sound_choice, None);
+    assert_eq!(state.picked_sound, tick);
 }

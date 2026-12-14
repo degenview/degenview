@@ -11,7 +11,7 @@
   table writes. An alert synced from another Mac is *muted* here (`price_alert_local`,
   `AlertEngine::set_muted`): defined, not polled or evaluated, so one Mac notifies. Keep runtime
   fields out of `sync::record::project`'s alert projection.
-- **An alert's sound is decided once, when it fires.** `PriceAlert::sound` (`Option<AlertSoundChoice>`,
+- **An alert's sound is decided once, when it fires.** `PriceAlert::sound_choice` (`Option<AlertSoundChoice>`,
   `None` is silent) is copied by the engine onto the trigger (`AlertTriggerEvent::sound`), `None`
   when the master sound switch of Settings ▸ Notifications is off. `host::alert::play_alert_sounds`
   plays what the triggers carry, in whichever process owns the runtime (the app or the login-item

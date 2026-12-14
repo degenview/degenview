@@ -453,9 +453,11 @@ pub struct PriceAlert {
     /// The webhook body with `{{placeholders}}`; `None` sends the default template.
     #[serde(default)]
     pub webhook_message: Option<String>,
-    /// The sound firing plays; `None` is silent, as alerts used to be.
+    /// The sound firing plays; `None` is silent, as alerts used to be. Not named `sound`: a row
+    /// saved by a development build that kept the choice in `sound_enabled`, `sound` and
+    /// `sound_repeat` still opens, silent, instead of failing to decode.
     #[serde(default)]
-    pub sound: Option<AlertSoundChoice>,
+    pub sound_choice: Option<AlertSoundChoice>,
 }
 
 fn yes() -> bool {
@@ -481,7 +483,7 @@ impl PriceAlert {
             updated_at_ms: now_ms,
             webhook_endpoint_ids: Vec::new(),
             webhook_message: None,
-            sound: None,
+            sound_choice: None,
         }
     }
 
@@ -495,7 +497,7 @@ impl PriceAlert {
         copy.note = self.note.clone();
         copy.webhook_endpoint_ids = self.webhook_endpoint_ids.clone();
         copy.webhook_message = self.webhook_message.clone();
-        copy.sound = self.sound;
+        copy.sound_choice = self.sound_choice;
         copy
     }
 
@@ -518,7 +520,7 @@ impl PriceAlert {
             && self.note == other.note
             && self.webhook_endpoint_ids == other.webhook_endpoint_ids
             && self.webhook_message == other.webhook_message
-            && self.sound == other.sound
+            && self.sound_choice == other.sound_choice
     }
 }
 
@@ -920,7 +922,22 @@ mod tests {
         assert_eq!(alert.unit, PriceUnit::Quote);
         assert!(alert.webhook_endpoint_ids.is_empty());
         assert_eq!(alert.webhook_message, None);
-        assert_eq!(alert.sound, None, "a missing sound keeps it silent");
+        assert_eq!(alert.sound_choice, None, "a missing sound keeps it silent");
+    }
+
+    /// A development build kept the choice in three fields, `sound` among them as a bare name.
+    /// Such a row must still open (silent), not fail to decode: an alert that cannot be read stops
+    /// the whole alert host from loading.
+    #[test]
+    fn a_row_saved_with_the_first_sound_fields_still_decodes_silent() {
+        let json = r#"{
+            "id": 7,
+            "asset": {"instrument":{"source":"binance","symbol":"BTCUSDT"},"symbol":"BTC","name":"Bitcoin"},
+            "condition": {"tag":"crossesAbove","target":70000},
+            "sound_enabled": true, "sound": "Bell", "sound_repeat": "Twice"
+        }"#;
+        let alert: PriceAlert = serde_json::from_str(json).unwrap();
+        assert_eq!(alert.sound_choice, None);
     }
 
     /// A copy carries everything `same_definition` compares: made equal in id, it is the same
@@ -934,7 +951,7 @@ mod tests {
         original.note = "swing".into();
         original.webhook_endpoint_ids = vec![3, 4];
         original.webhook_message = Some("{{ticker}} up".into());
-        original.sound = Some(AlertSoundChoice {
+        original.sound_choice = Some(AlertSoundChoice {
             sound: AlertSound::Bell,
             repeat: AlertSoundRepeat::FiveTimes,
         });
@@ -955,16 +972,16 @@ mod tests {
         let alert = PriceAlert::new(asset(), AlertCondition::CrossesAbove { target: 1.0 }, 5);
         assert!(alert.same_definition(&alert.clone()));
         let mut toggled = alert.clone();
-        toggled.sound = Some(AlertSoundChoice::default());
+        toggled.sound_choice = Some(AlertSoundChoice::default());
         assert!(!alert.same_definition(&toggled));
         let mut other_sound = toggled.clone();
-        other_sound.sound = Some(AlertSoundChoice {
+        other_sound.sound_choice = Some(AlertSoundChoice {
             sound: AlertSound::Bell,
             ..Default::default()
         });
         assert!(!toggled.same_definition(&other_sound));
         let mut other_repeat = toggled.clone();
-        other_repeat.sound = Some(AlertSoundChoice {
+        other_repeat.sound_choice = Some(AlertSoundChoice {
             repeat: AlertSoundRepeat::FiveTimes,
             ..Default::default()
         });

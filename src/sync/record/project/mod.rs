@@ -53,7 +53,7 @@ pub(crate) const ALERT_DEFINITION_FIELDS: [&str; 10] = [
     "created_at_ms",
     "webhook_endpoint_ids",
     "webhook_message",
-    "sound",
+    "sound_choice",
 ];
 
 /// The database tag the tests project with.

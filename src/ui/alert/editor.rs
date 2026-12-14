@@ -320,12 +320,12 @@ fn sound_section(ui: &mut egui::Ui, draft: &mut PriceAlertDraft) {
             ui,
             Id::unique("price-alert-sound-pick"),
             &sounds,
-            &mut draft.sound_choice.sound,
+            &mut draft.picked_sound.sound,
         );
         ui.add_space(6.0);
         // Hearing it needs no alert to fire; the master switch is for alerts, not for this.
         if kit::sheet_button(ui, tr!("Play"), false, true).clicked() {
-            SystemSounder.play_alert(draft.sound_choice);
+            SystemSounder.play_alert(draft.picked_sound);
         }
     });
     ui.add_space(12.0);
@@ -342,7 +342,7 @@ fn sound_section(ui: &mut egui::Ui, draft: &mut PriceAlertDraft) {
         ui,
         Id::unique("price-alert-sound-repeat"),
         &repeats,
-        &mut draft.sound_choice.repeat,
+        &mut draft.picked_sound.repeat,
     );
 }
 
@@ -722,7 +722,7 @@ mod tests {
             for case in ["off", "on"] {
                 let mut state = PriceAlertEditorState::new(asset.clone(), None);
                 state.draft.sound_enabled = case == "on";
-                state.draft.sound_choice = AlertSoundChoice {
+                state.draft.picked_sound = AlertSoundChoice {
                     sound: AlertSound::Bell,
                     repeat: AlertSoundRepeat::Twice,
                 };

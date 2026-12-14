@@ -22,7 +22,7 @@ to be (new files for new choices, not retuned ones). The player is in `src/servi
 
 ## Where the sound is chosen and played
 
-A price alert holds its choice as `PriceAlert::sound` (`None` is silent; otherwise a sound and a
+A price alert holds its choice as `PriceAlert::sound_choice` (`None` is silent; otherwise a sound and a
 repeat count). The engine copies the choice onto each trigger when it fires, under the master
 sound switch of Settings ▸ Notifications, and that record alone decides what is heard: the WAV
 plays and the notification's own chime stays silent, or the other way round, never both. See

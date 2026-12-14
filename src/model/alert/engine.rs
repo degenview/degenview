@@ -368,7 +368,9 @@ impl AlertEngine {
                             origin: AlertEventOrigin::Live,
                             delivery: AlertDeliveryRecord::default(),
                             candle: quote.candle.clone(),
-                            sound: alert.sound.filter(|_| self.snapshot.settings.sound_enabled),
+                            sound: alert
+                                .sound_choice
+                                .filter(|_| self.snapshot.settings.sound_enabled),
                         };
                         self.snapshot.history.push(event.clone());
                         events.push(event);
@@ -507,7 +509,7 @@ mod tests {
                 AlertCondition::CrossesAbove { target: 100.0 },
                 T0,
             );
-            alert.sound = sound;
+            alert.sound_choice = sound;
             let mut engine = AlertEngine::new(None);
             engine.update_settings(AlertNotificationSettings {
                 sound_enabled: master,

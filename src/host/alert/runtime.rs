@@ -425,7 +425,7 @@ mod tests {
             AlertCondition::CrossesAbove { target: 100.0 },
             T0,
         );
-        alert.sound = Some(BELL_THREE_TIMES);
+        alert.sound_choice = Some(BELL_THREE_TIMES);
         {
             let store = store.lock().unwrap();
             store

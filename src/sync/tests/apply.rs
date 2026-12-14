@@ -2120,7 +2120,7 @@ fn an_alerts_sound_crosses_to_the_other_mac() {
         sound: AlertSound::Bell,
         repeat: AlertSoundRepeat::ThreeTimes,
     };
-    alert.sound = Some(bell);
+    alert.sound_choice = Some(bell);
     send_command(
         &a,
         AlertRuntimeCommandPayload::Save {
@@ -2133,7 +2133,11 @@ fn an_alerts_sound_crosses_to_the_other_mac() {
 
     let on_b = alerts_on(&b);
     assert_eq!(on_b.len(), 1);
-    assert_eq!(on_b[0].sound, Some(bell), "the receiving Mac keeps it");
+    assert_eq!(
+        on_b[0].sound_choice,
+        Some(bell),
+        "the receiving Mac keeps it"
+    );
 }
 
 #[test]

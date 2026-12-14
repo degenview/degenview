@@ -91,7 +91,7 @@ pub struct PriceAlertDraft {
     /// Whether the alert plays a sound; the choice below is kept while it is off, so turning the
     /// switch back on finds what was picked.
     pub sound_enabled: bool,
-    pub sound_choice: AlertSoundChoice,
+    pub picked_sound: AlertSoundChoice,
     /// The price a percentage alert counts from; fixed when the sheet opens (or kept from
     /// the saved alert).
     reference: Option<f64>,
@@ -114,7 +114,7 @@ impl PriceAlertDraft {
             webhook_ids: Vec::new(),
             webhook_message: String::new(),
             sound_enabled: false,
-            sound_choice: AlertSoundChoice::default(),
+            picked_sound: AlertSoundChoice::default(),
             reference: None,
             current_price: None,
             existing: None,
@@ -126,8 +126,8 @@ impl PriceAlertDraft {
             state.sends_to_webhooks = !alert.webhook_endpoint_ids.is_empty();
             state.webhook_ids = alert.webhook_endpoint_ids.clone();
             state.webhook_message = alert.webhook_message.clone().unwrap_or_default();
-            state.sound_enabled = alert.sound.is_some();
-            state.sound_choice = alert.sound.unwrap_or_default();
+            state.sound_enabled = alert.sound_choice.is_some();
+            state.picked_sound = alert.sound_choice.unwrap_or_default();
             match &alert.condition {
                 AlertCondition::CrossesAbove { target } => state.target = plain(*target),
                 AlertCondition::CrossesBelow { target } => {
@@ -426,7 +426,7 @@ impl PriceAlertDraft {
         };
         let message = self.webhook_message.trim();
         alert.webhook_message = (!message.is_empty()).then(|| self.webhook_message.clone());
-        alert.sound = self.sound_enabled.then_some(self.sound_choice);
+        alert.sound_choice = self.sound_enabled.then_some(self.picked_sound);
         alert.state = AlertState::Active;
         Some(alert)
     }
