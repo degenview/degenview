@@ -136,6 +136,101 @@ fn live_yahoo_serves_stock_candles_search_and_prices_through_its_cookie_and_crum
     assert_eq!(unknown.kind, ErrorKind::UnknownSymbol);
 }
 
+/// A future's and a currency pair's hours are Yahoo's own: on the whole hour, from as far back as
+/// two years (its half hours reach 59 days), and the same prices and volume as two half hours.
+/// A grain's and a share's stay folded from half hours.
+#[test]
+#[ignore = "needs the network"]
+fn live_yahoo_serves_hours_of_futures_and_pairs_natively() {
+    const HOUR: i64 = 3_600_000;
+    const DAY: i64 = 86_400_000;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("clock")
+        .as_millis() as i64;
+    for text in ["NQ=F", "ES=F", "GC=F", "CL=F", "EURUSD=X", "GBPJPY=X"] {
+        let hours = fetch_klines(DataSource::Yahoo, text, Timeframe::HOUR_1, 5_000)
+            .unwrap_or_else(|error| panic!("{text} 1h: {error:?}"));
+        let first = hours[0].open_time;
+        println!(
+            "{text} 1h: {} bars, {} days back",
+            hours.len(),
+            (now - first) / DAY
+        );
+        assert!(hours.iter().all(|bar| bar.open_time % HOUR == 0), "{text}");
+        assert!(
+            now - first > 100 * DAY,
+            "{text}: only {} days",
+            (now - first) / DAY
+        );
+        let fours = fetch_klines(DataSource::Yahoo, text, Timeframe::HOUR_4, 1_500)
+            .unwrap_or_else(|error| panic!("{text} 4h: {error:?}"));
+        println!(
+            "{text} 4h: {} bars, {} days back",
+            fours.len(),
+            (now - fours[0].open_time) / DAY
+        );
+        assert!(now - fours[0].open_time > 100 * DAY, "{text} 4h");
+        // The same hour from the half hours that make it, a few sessions back.
+        let halves = fetch_klines(DataSource::Yahoo, text, Timeframe::MINUTE_30, 1_500)
+            .unwrap_or_else(|error| panic!("{text} 30m: {error:?}"));
+        let mut compared = 0;
+        let mut off: std::collections::BTreeMap<i64, (usize, usize)> = Default::default();
+        for hour in hours.iter().rev().skip(30).take(600) {
+            let parts: Vec<&Kline> = halves
+                .iter()
+                .filter(|bar| {
+                    bar.open_time >= hour.open_time && bar.open_time < hour.open_time + HOUR
+                })
+                .collect();
+            if parts.len() != 2 {
+                continue;
+            }
+            compared += 1;
+            let volume: f64 = parts.iter().map(|bar| bar.volume).sum();
+            let high = parts.iter().map(|bar| bar.high).fold(f64::MIN, f64::max);
+            let low = parts.iter().map(|bar| bar.low).fold(f64::MAX, f64::min);
+            assert!(
+                (hour.high - high).abs() < 1e-9 && (hour.low - low).abs() < 1e-9,
+                "{text} {}: prices differ",
+                hour.open_time
+            );
+            let slot = off.entry((hour.open_time / HOUR) % 24).or_default();
+            slot.0 += 1;
+            if (hour.volume - volume).abs() > 0.005 * volume.max(1.0) {
+                slot.1 += 1;
+            }
+        }
+        println!("{text}: {compared} hours compared; (UTC hour: compared, volume differs) {off:?}");
+        assert!(compared > 20, "{text}");
+        // Yahoo's hour after a future's daily break says 0 volume; the half hours' are put back.
+        assert!(
+            off.values().all(|(_, differ)| *differ == 0),
+            "{text}: {off:?}"
+        );
+    }
+    for text in ["NQ=F", "EURUSD=X"] {
+        let fours = fetch_klines(DataSource::Yahoo, text, Timeframe::HOUR_4, 5_000);
+        match fours {
+            Ok(bars) => println!(
+                "{text} 4h x5000: {} bars, {} days back",
+                bars.len(),
+                (now - bars[0].open_time) / DAY
+            ),
+            Err(error) => println!("{text} 4h x5000: {error:?}"),
+        }
+    }
+    for text in ["ZC=F", "AAPL"] {
+        let hours = fetch_klines(DataSource::Yahoo, text, Timeframe::HOUR_1, 5_000).expect("1h");
+        println!(
+            "{text} 1h folded: {} bars, {} days back",
+            hours.len(),
+            (now - hours[0].open_time) / DAY
+        );
+        assert!(now - hours[0].open_time < 62 * DAY, "{text}");
+    }
+}
+
 #[test]
 #[ignore = "needs the network"]
 fn live_yahoo_serves_toronto_listings() {

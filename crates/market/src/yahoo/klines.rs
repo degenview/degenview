@@ -3,7 +3,9 @@
 //! has no trade. Adapted from yfinance-rs (MIT), see `NOTICE.md`.
 //!
 //! Yahoo serves a window, not a count, and bounds it by how fine the bars are: 1 minute reaches back
-//! 30 days and is answered 8 days at a time, 5 to 30 minutes reach back 60 days. Always asked with a
+//! 30 days and is answered 8 days at a time, 5 to 30 minutes reach back 60 days and the hour about
+//! two years (only a future's and a currency pair's are asked for: a stock's hours fold from its half
+//! hours, `DataSource::own_natives`). Always asked with a
 //! `period1` and `period2`: `range=max` is silently coarsened by Yahoo. Prices are split-adjusted
 //! only (the `quote` arrays, never `adjclose`), as TradingView shows a stock and as Alpaca's bars are
 //! asked for.
@@ -42,6 +44,7 @@ use crate::candles::market_plan;
 use crate::error::{ErrorKind, ProviderError};
 use crate::venue::candles::{CandleRequest, CandleSource, Span};
 use degenview_market_core::market::bucket::{FoldPlan, Grid};
+use degenview_market_core::market::contract::ContractKind;
 use degenview_market_core::market::session::{self, forex};
 use degenview_market_core::{DataSource, Kline, TimeUnit, Timeframe};
 use serde_json::Value;
@@ -55,18 +58,20 @@ const MAX_BARS: usize = 20_000;
 fn token(timeframe: Timeframe) -> String {
     match timeframe.unit() {
         TimeUnit::Minute => format!("{}m", timeframe.count()),
+        TimeUnit::Hour => format!("{}h", timeframe.count()),
         TimeUnit::Day => format!("{}d", timeframe.count()),
         unit => unreachable!("Yahoo's natives hold no {unit:?} bars"),
     }
 }
 
 /// How far back from now Yahoo serves bars of this length (it answers an error for a `period1`
-/// older). A little under its documented 30 and 60 days, which are counted from a moment of its
-/// own. Days go back to the start of trading.
+/// older). A little under its documented 30, 60 and 730 days, which are counted from a moment of
+/// its own. Days go back to the start of trading.
 fn reach_ms(timeframe: Timeframe) -> Option<i64> {
     match (timeframe.unit(), timeframe.count()) {
         (TimeUnit::Minute, 1) => Some(29 * DAY_MS),
         (TimeUnit::Minute, _) => Some(59 * DAY_MS),
+        (TimeUnit::Hour, _) => Some(720 * DAY_MS),
         _ => None,
     }
 }
@@ -247,6 +252,9 @@ impl Yahoo {
         }
         let excess = bars.len().saturating_sub(limit);
         bars.drain(..excess);
+        if bar == Timeframe::HOUR_1 {
+            self.replace_missing_volume(symbol, &mut bars, now);
+        }
         // Whole from where it was asked, not from where a window of it was.
         let whole_from = dropped_to.map_or(asked.start, |end: i64| end.max(asked.start));
         Ok(Bars { bars, whole_from })
@@ -284,6 +292,53 @@ impl Yahoo {
                 .sum();
             if traded > 0.0 {
                 days[i].volume = traded;
+            }
+        }
+    }
+
+    /// Yahoo's hour of a future that follows the daily break, 18:00 New York from Monday to
+    /// Thursday, has no volume although its half hours do (measured 2026-12-14 on `NQ=F`, `ES=F`,
+    /// `GC=F` and `CL=F`: 22 of 27 such hours in a month, `NQ=F` 3,105 and 4,754 contracts in the
+    /// half hours of one that says 0; its prices equal the half hours', the Sunday reopening and
+    /// every other hour are whole). An hour that says 0 is given the volume of its half hours,
+    /// which Yahoo serves for 59 days: an older one stays as it came, so a longer candle that
+    /// opens at the reopening is short of volume there. Where the request fails they all stay. A
+    /// pair has no volume to put back.
+    fn replace_missing_volume(&self, symbol: &str, hours: &mut [Kline], now: i64) {
+        if !DataSource::Yahoo
+            .contract(symbol)
+            .is_some_and(|contract| contract.kind == ContractKind::Future)
+        {
+            return;
+        }
+        let half_hour = Timeframe::MINUTE_30;
+        // The answer's first half hour is not to be trusted, so the request starts a lead before.
+        let reach = earliest_start_ms(half_hour, now) + lead_ms(half_hour);
+        let missing: Vec<usize> = (0..hours.len())
+            .filter(|&i| hours[i].volume == 0.0 && hours[i].open_time >= reach)
+            .collect();
+        let (Some(&first), Some(&last)) = (missing.first(), missing.last()) else {
+            return;
+        };
+        let (from, to) = (
+            hours[first].open_time - lead_ms(half_hour),
+            hours[last].close_time + 1,
+        );
+        let grid = DataSource::Yahoo.market_grid(symbol);
+        let Ok(halves) = self.ask(symbol, half_hour, grid, from..to, to) else {
+            return;
+        };
+        for i in missing {
+            let hour = &mut hours[i];
+            let traded: f64 = halves
+                .iter()
+                .filter(|half| {
+                    half.open_time >= hour.open_time && half.open_time <= hour.close_time
+                })
+                .map(|half| half.volume)
+                .sum();
+            if traded > 0.0 {
+                hour.volume = traded;
             }
         }
     }
@@ -585,6 +640,7 @@ fn parse_bars(body: &str, length: Timeframe, until: i64) -> Result<Vec<Kline>, P
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ports::clock::Clock;
     use crate::ports::fakes::Rig;
     use crate::venue::candles::CandleRequest;
     use crate::yahoo::tests::{DAYS, MINUTES, venue};
@@ -887,19 +943,22 @@ mod tests {
         }
     }
 
-    /// A future's or a currency pair's hours fold from half hours on the forex day, its days from
-    /// Yahoo's days, which no fold of shorter bars could make for more than two months.
+    /// A future's or a currency pair's hours are Yahoo's own, which reach back two years where its
+    /// half hours reach 59 days; a grain's (shut at quarter hours) and a share's fold from half
+    /// hours. Days and weeks come from Yahoo's days, which no fold of shorter bars could make for
+    /// more than two months.
     #[test]
-    fn hours_are_asked_for_as_half_hours_and_days_and_weeks_as_days() {
+    fn hours_are_asked_for_as_hours_where_they_nest_and_days_and_weeks_as_days() {
         for (timeframe, interval) in [
-            (Timeframe::HOUR_1, "interval=30m&"),
-            (Timeframe::HOUR_4, "interval=30m&"),
+            (Timeframe::HOUR_1, "interval=1h&"),
+            (Timeframe::HOUR_4, "interval=1h&"),
             (Timeframe::DAY_1, "interval=1d&"),
             (Timeframe::WEEK_1, "interval=1d&"),
             (Timeframe::MONTH_1, "interval=1d&"),
         ] {
             for (ticker, kind, currency, path) in [
                 ("GC=F", "FUTURE", "USD", "GC%3DF"),
+                ("NQ=F", "FUTURE", "USD", "NQ%3DF"),
                 ("EURUSD=X", "CURRENCY", "USD", "EURUSD%3DX"),
             ] {
                 let rig = Rig::new();
@@ -918,6 +977,213 @@ mod tests {
                     "{ticker} {timeframe:?}: {urls:?}"
                 );
             }
+        }
+        for (ticker, kind, currency, path) in [
+            ("ZC=F", "FUTURE", "USX", "ZC%3DF"),
+            ("AAPL", "EQUITY", "USD", "AAPL"),
+        ] {
+            for timeframe in [Timeframe::HOUR_1, Timeframe::HOUR_4] {
+                let rig = Rig::new();
+                rig.http.on(
+                    "/v8/finance/chart/",
+                    &market_body(ticker, kind, currency, &[1_794_891_600]),
+                );
+                let _ = venue(&rig).fetch_candles(&CandleRequest::latest(
+                    &symbol(ticker),
+                    timeframe,
+                    3,
+                ));
+                let urls = rig.http.urls();
+                assert!(
+                    urls[0].contains(&format!("/chart/{path}?interval=30m&")),
+                    "{ticker} {timeframe:?}: {urls:?}"
+                );
+            }
+        }
+    }
+
+    /// An hour of Yahoo's as a chart answer's row: stamp, and a volume.
+    fn hour_row(stamp_s: i64, volume: u32) -> (i64, u32) {
+        (stamp_s, volume)
+    }
+
+    fn rows_body(symbol: &str, rows: &[(i64, u32)]) -> String {
+        let column =
+            |f: &dyn Fn(&(i64, u32)) -> String| rows.iter().map(f).collect::<Vec<_>>().join(",");
+        format!(
+            r#"{{"chart":{{"result":[{{"meta":{{"symbol":"{symbol}","currency":"USD",
+            "exchangeName":"CME","instrumentType":"FUTURE"}},"timestamp":[{}],
+            "indicators":{{"quote":[{{"open":[{}],"high":[{}],"low":[{}],"close":[{}],
+            "volume":[{}]}}]}}}}],"error":null}}}}"#,
+            column(&|row| row.0.to_string()),
+            column(&|_| "10".into()),
+            column(&|_| "12".into()),
+            column(&|_| "9".into()),
+            column(&|_| "11".into()),
+            column(&|row| row.1.to_string()),
+        )
+    }
+
+    /// The hour after a future's daily break says 0 where its half hours hold volume: Yahoo's
+    /// volume of an hour that opens at 18:00 New York on a Monday to Thursday (measured on `NQ=F`).
+    #[test]
+    fn an_hour_with_no_volume_is_given_that_of_its_half_hours() {
+        let rig = Rig::new();
+        let now = rig.clock.now_ms();
+        let hour = |ago: i64| (now - now.rem_euclid(3_600_000) - ago * 3_600_000) / 1000;
+        // Over a week back (the lead, dropped), then the three hours asked for.
+        let hours = rows_body(
+            "NQ=F",
+            &[
+                hour_row(hour(200), 50),
+                hour_row(hour(3), 0),
+                hour_row(hour(2), 60),
+                hour_row(hour(1), 70),
+            ],
+        );
+        let halves = rows_body("NQ=F", &[hour_row(hour(3), 7), hour_row(hour(3) + 1800, 9)]);
+        rig.http
+            .on("interval=1h", &hours)
+            .on("interval=30m", &halves);
+        let bars = venue(&rig)
+            .fetch_candles(&CandleRequest::latest(
+                &symbol("NQ=F"),
+                Timeframe::HOUR_1,
+                3,
+            ))
+            .expect("hours");
+        let volumes: Vec<f64> = bars.iter().map(|bar| bar.volume).collect();
+        assert_eq!(volumes, [16.0, 60.0, 70.0]);
+        let urls = rig.http.urls();
+        assert_eq!(urls.len(), 2, "{urls:?}");
+        // From the half hours' own reach, never before it.
+        let from: i64 = urls[1]
+            .split("period1=")
+            .nth(1)
+            .unwrap()
+            .split('&')
+            .next()
+            .unwrap()
+            .parse()
+            .unwrap();
+        assert!(from >= (now - 59 * DAY_MS) / 1000, "{urls:?}");
+    }
+
+    /// Nothing to put back: no second request where every hour has its volume, for a pair (it has
+    /// none), for an hour older than the half hours reach, and where that request fails.
+    #[test]
+    fn hours_whose_volume_cannot_be_put_back_are_left_as_they_came() {
+        let hour = |now: i64, ago: i64| (now - now.rem_euclid(3_600_000) - ago * 3_600_000) / 1000;
+        let rig = Rig::new();
+        let now = rig.clock.now_ms();
+        let whole = rows_body(
+            "NQ=F",
+            &[
+                hour_row(hour(now, 200), 50),
+                hour_row(hour(now, 2), 60),
+                hour_row(hour(now, 1), 70),
+            ],
+        );
+        rig.http.on("interval=1h", &whole);
+        let _ = venue(&rig).fetch_candles(&CandleRequest::latest(
+            &symbol("NQ=F"),
+            Timeframe::HOUR_1,
+            2,
+        ));
+        assert_eq!(rig.http.urls().len(), 1);
+
+        let rig = Rig::new();
+        let none = rows_body(
+            "EURUSD=X",
+            &[
+                hour_row(hour(now, 200), 0),
+                hour_row(hour(now, 2), 0),
+                hour_row(hour(now, 1), 0),
+            ],
+        )
+        .replace("\"FUTURE\"", "\"CURRENCY\"");
+        rig.http.on("interval=1h", &none);
+        let _ = venue(&rig).fetch_candles(&CandleRequest::latest(
+            &symbol("EURUSD=X"),
+            Timeframe::HOUR_1,
+            2,
+        ));
+        assert_eq!(rig.http.urls().len(), 1);
+
+        // Older than the half hours reach: the volume stays 0 and no request is made for it.
+        let rig = Rig::new();
+        let mut hours = vec![Kline {
+            open_time: now - 100 * DAY_MS,
+            close_time: now - 100 * DAY_MS + 3_599_999,
+            open: 1.0,
+            high: 2.0,
+            low: 0.5,
+            close: 1.5,
+            volume: 0.0,
+        }];
+        venue(&rig).replace_missing_volume("NQ=F", &mut hours, now);
+        assert!(rig.http.urls().is_empty());
+        assert_eq!(hours[0].volume, 0.0);
+
+        // A failed request leaves the hour as it came.
+        let rig = Rig::new();
+        let mut hours = vec![Kline {
+            open_time: now - 2 * DAY_MS,
+            close_time: now - 2 * DAY_MS + 3_599_999,
+            open: 1.0,
+            high: 2.0,
+            low: 0.5,
+            close: 1.5,
+            volume: 0.0,
+        }];
+        rig.http
+            .fail("interval=30m", crate::ports::http::Error::Status(500));
+        venue(&rig).replace_missing_volume("NQ=F", &mut hours, now);
+        assert_eq!(hours[0].volume, 0.0);
+    }
+
+    /// A 4h chart of a future reaches as far as Yahoo's hours do, not as far as its half hours: a
+    /// request for more than they hold starts at the end of that reach, so it is not refused, and
+    /// none starts before it.
+    #[test]
+    fn hourly_history_reaches_back_two_years_and_no_further() {
+        for ticker in ["NQ=F", "EURUSD=X"] {
+            let rig = Rig::new();
+            rig.http.on(
+                "/v8/finance/chart/",
+                &market_body(ticker, "FUTURE", "USD", &[1_794_891_600]),
+            );
+            let now = rig.clock.now_ms();
+            let _ = venue(&rig).fetch_candles(&CandleRequest::latest(
+                &symbol(ticker),
+                Timeframe::HOUR_4,
+                5_000,
+            ));
+            let reach = (now - 720 * DAY_MS).div_euclid(1000);
+            let urls = rig.http.urls();
+            let starts: Vec<i64> = urls
+                .iter()
+                .filter_map(|url| {
+                    url.split("period1=")
+                        .nth(1)?
+                        .split('&')
+                        .next()?
+                        .parse()
+                        .ok()
+                })
+                .collect();
+            assert!(!starts.is_empty(), "{ticker}: {urls:?}");
+            assert!(
+                starts.iter().all(|start| *start >= reach),
+                "{ticker}: {urls:?}"
+            );
+            // Far beyond 59 days: the reach is the hours', not the half hours'.
+            assert!(
+                starts
+                    .iter()
+                    .any(|start| *start < (now - 100 * DAY_MS).div_euclid(1000)),
+                "{ticker}: {urls:?}"
+            );
         }
     }
 
