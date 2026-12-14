@@ -16,6 +16,7 @@ use crate::ui::kit::{click, loading};
 use crate::ui::paper::chart_trading::{MarkerMenu, PaperOverlayAction};
 use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::cmc::LatestReading;
+use std::time::Duration;
 
 /// What one call to [`ChartCard::body`] draws and reports on.
 pub(super) struct BodyArgs<'a> {
@@ -27,6 +28,8 @@ pub(super) struct BodyArgs<'a> {
     pub indicators: &'a IndicatorConfig,
     pub crosshair: Option<&'a CrosshairInfo>,
     pub chart_id: u64,
+    /// How long the first candles have been awaited, `None` when they are not.
+    pub waited: Option<Duration>,
 }
 
 /// What the live overlays collected while painting, for the card to apply once the paint is over.
@@ -139,12 +142,12 @@ impl ChartCard {
                     FontId::proportional(13.0),
                     theme::text_secondary(),
                 );
-            } else if let Some(since) = self.loading_since {
-                let wait = loading::SHOWN_AFTER.saturating_sub(since.elapsed());
-                if wait.is_zero() {
+            } else if let Some(waited) = args.waited {
+                let left = loading::SHOWN_AFTER.saturating_sub(waited);
+                if left.is_zero() {
                     loading::message(ui, self.below_header(rect), tr!("Loading market data…"));
                 } else {
-                    ui.ctx().request_repaint_after(wait);
+                    ui.ctx().request_repaint_after(left);
                 }
             }
             return true;
@@ -484,14 +487,15 @@ impl ChartCard {
     /// Plot body. Reports the pointer (click + hover) back to the workspace.
     #[allow(clippy::too_many_arguments)]
     /// The chart; when a refresh failed but there is data to show, the last result stays up with
-    /// a small warning along the bottom. `loading`: the first answer for this market and timeframe
-    /// is still on its way (a refresh is not), which a chart with no candles says.
+    /// a small warning along the bottom. `waited`: how long the first answer for this market and
+    /// timeframe has been on its way (`None` for a refresh, which is no wait), which a chart with no
+    /// candles says once it has been long.
     pub fn body(
         &mut self,
         ui: &mut egui::Ui,
         symbol: &str,
         candles: &[Kline],
-        loading: bool,
+        waited: Option<Duration>,
         error: Option<&ProviderError>,
         scale_mode: PriceScaleMode,
         source: DataSource,
@@ -511,8 +515,8 @@ impl ChartCard {
             indicators,
             crosshair,
             chart_id,
+            waited,
         };
-        self.loading_since = loading.then(|| self.loading_since.unwrap_or_else(Instant::now));
         self.quoted_decimals = source.quoted_decimals(symbol);
         self.quoted_in_units = source.quoted_in_units(symbol);
         let pointer = self.body_inner(ui, &args, drawing, replay);

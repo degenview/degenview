@@ -326,8 +326,6 @@ pub struct ChartCard {
     /// The change the header names beside the title, set by the live frame alone: a snapshot
     /// paints through the same painter and must leave it be.
     bar_change: Option<BarChange>,
-    /// Since when the chart has waited for the first candles of what it shows.
-    loading_since: Option<Instant>,
     /// How much of the plot's top the header covers: the price scale starts below it, and what
     /// anchors to the plot's top (readouts, tags) sits under it. A snapshot has no header.
     top_inset: f32,
@@ -548,7 +546,6 @@ impl Default for ChartCard {
             body_rect: Rect::ZERO,
             axis_width: 0.0,
             bar_change: Default::default(),
-            loading_since: Default::default(),
             top_inset: 0.0,
             closable: false,
             header_wraps: Default::default(),

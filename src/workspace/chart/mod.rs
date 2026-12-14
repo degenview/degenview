@@ -409,10 +409,12 @@ impl Chart {
         self.reset_history();
     }
 
-    /// Whether the chart is still waiting for the first answer to what it shows now. A refresh is
-    /// not: a market that answered with no candles has answered, however often it is asked again.
-    pub(super) fn awaits_first_answer(&self) -> bool {
-        self.loading && self.last_data_ms.is_none()
+    /// How long the chart has waited for the first answer to what it shows now, `None` when it is
+    /// not waiting. A refresh is no wait: a market that answered with no candles has answered,
+    /// however often it is asked again. Each request begins a wait of its own, so a change of
+    /// market or timeframe starts afresh.
+    pub(super) fn awaited_for(&self) -> Option<Duration> {
+        (self.loading && self.last_data_ms.is_none()).then(|| self.last_fetch.elapsed())
     }
 
     fn clear_market_data(&mut self) {
@@ -1409,21 +1411,24 @@ mod tests {
     #[test]
     fn a_chart_awaits_its_first_answer_once_for_each_series_it_is_put_on() {
         let mut chart = Chart::blank(1, "BTCUSDT", DataSource::Kraken);
-        assert!(!chart.awaits_first_answer(), "nothing is asked yet");
+        assert!(chart.awaited_for().is_none(), "nothing is asked yet");
         chart.loading = true;
-        assert!(chart.awaits_first_answer());
+        chart.last_fetch = Instant::now() - Duration::from_secs(5);
+        assert!(chart.awaited_for().is_some_and(|wait| wait.as_secs() >= 5));
 
         // The market has no candles: that is an answer, and asking again is only a refresh.
         answer_fetch(&mut chart, Ok(Vec::new()));
-        assert!(!chart.awaits_first_answer());
+        assert!(chart.awaited_for().is_none());
         chart.loading = true;
-        assert!(chart.candles.is_empty() && !chart.awaits_first_answer());
+        assert!(chart.candles.is_empty() && chart.awaited_for().is_none());
 
-        // Another timeframe or session drops the candles, and what arrived with them.
+        // Another timeframe or session drops the candles, and what arrived with them. The request
+        // for the new one begins a wait of its own, not a continuation of the last.
         answer_fetch(&mut chart, Ok(vec![candle(1, 1.0)]));
         chart.forget_candles();
         chart.loading = true;
-        assert!(chart.awaits_first_answer());
+        chart.last_fetch = Instant::now();
+        assert!(chart.awaited_for().is_some_and(|wait| wait.as_secs() < 5));
     }
 
     #[test]

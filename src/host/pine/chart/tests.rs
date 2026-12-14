@@ -1,6 +1,7 @@
 use super::*;
 use crate::host::pine::security_cache::SeriesCache;
 use crate::service::work_queue::wait_until;
+use std::time::Duration;
 
 fn candle(open: f64, close: f64) -> Kline {
     Kline {
