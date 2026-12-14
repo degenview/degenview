@@ -24552,6 +24552,10 @@ msgid_plural "{count} times"
 msgstr[0] "{count} 次"
 
 #: src/ui/alert/editor.rs
+msgid "{sound} · {repeat}"
+msgstr "{sound} · {repeat}"
+
+#: src/ui/alert/editor.rs
 msgid "Repeat"
 msgstr "重复"
 

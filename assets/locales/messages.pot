@@ -25346,11 +25346,13 @@ msgstr ""
 msgid "{name}() · {calls} calls"
 msgstr ""
 
+#: src/ui/kit/card.rs
 #: src/ui/kit/disclosure.rs
 #: src/ui/settings/brokers.rs
 msgid "{name}, collapsed"
 msgstr ""
 
+#: src/ui/kit/card.rs
 #: src/ui/kit/disclosure.rs
 #: src/ui/settings/brokers.rs
 msgid "{name}, expanded"
@@ -25704,6 +25706,10 @@ msgstr ""
 
 #: src/model/watchlist/text.rs
 msgid "{skipped} skipped"
+msgstr ""
+
+#: src/ui/alert/editor.rs
+msgid "{sound} · {repeat}"
 msgstr ""
 
 #: src/ui/kit/timeframe_picker/warning.rs
