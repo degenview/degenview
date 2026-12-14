@@ -57,6 +57,17 @@ pub enum PickerTab {
 impl PickerTab {
     const ALL: [Self; 3] = [Self::Crypto, Self::Stocks, Self::Predictions];
 
+    /// The section whose search covers `source`: the one a recent market of it belongs to.
+    fn searching(source: DataSource) -> Option<Self> {
+        if STOCK_SOURCES.contains(&source) {
+            Some(Self::Stocks)
+        } else if CRYPTO_SOURCES.contains(&source) {
+            Some(Self::Crypto)
+        } else {
+            None
+        }
+    }
+
     pub fn title(self) -> &'static str {
         match self {
             Self::Crypto => tr!("Crypto"),
@@ -225,13 +236,12 @@ impl AssetPickerState {
         }
     }
 
-    /// Selects a recent market on the section that owns its source, switching to it.
+    /// Selects a recent market on the section that searches its source, switching to it. A source
+    /// no section searches leaves the section as it is.
     fn pick_recent(&mut self, result: SearchResult) {
-        self.select_tab(if result.source.lists_stocks() {
-            PickerTab::Stocks
-        } else {
-            PickerTab::Crypto
-        });
+        if let Some(tab) = PickerTab::searching(result.source) {
+            self.select_tab(tab);
+        }
         self.selected = Some(result);
     }
 
@@ -969,6 +979,18 @@ mod tests {
         state.pick_recent(hit(DataSource::Binance, "BTC/USDT", "BTCUSDT"));
         assert_eq!(state.tab, PickerTab::Crypto);
         assert!(state.selected.is_some());
+    }
+
+    #[test]
+    fn a_recent_from_a_source_no_section_searches_leaves_the_section_alone() {
+        let mut state = AssetPickerState::new("Add Asset", "", "Continue");
+        state.select_tab(PickerTab::Stocks);
+        // Vietcap lists stocks but is not searched here: dong shares are not holdable.
+        state.pick_recent(hit(DataSource::Vci, "FPT", "FPT"));
+        assert_eq!(state.tab, PickerTab::Stocks);
+        state.select_tab(PickerTab::Crypto);
+        state.pick_recent(hit(DataSource::Vci, "FPT", "FPT"));
+        assert_eq!(state.tab, PickerTab::Crypto);
     }
 
     #[test]
