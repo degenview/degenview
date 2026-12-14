@@ -78,24 +78,7 @@ pub fn run(
                 &*alert_runs.lock().map_err(|_| alerts_unavailable())?,
             );
             let db = store.lock().map_err(|_| alerts_unavailable())?;
-            if let Ok(history) = db.pine_alert_history() {
-                result.event_history_available = true;
-                // Keep the existing string array wire format. Do not expose message bodies,
-                // delivery configuration or webhook destinations to a read-only client.
-                result.recent_events = history
-                    .into_iter()
-                    .take(50)
-                    .map(|event| {
-                        format!(
-                            "{} · {} · {} · {}",
-                            degenview_market_core::calendar::iso8601(event.timestamp_ms),
-                            event.alert_id,
-                            event.symbol_key,
-                            event.timeframe
-                        )
-                    })
-                    .collect();
-            }
+            attach_recent_events(&mut result, &db);
             Ok(McpReply::PineAlerts(result))
         }
         P::AddInstance {
@@ -766,6 +749,32 @@ pub(super) fn report_of(
         ..unavailable("")
     }
 }
+
+/// The newest trigger events of every alert, up to [`RECENT_EVENTS`], as the one-line strings
+/// the wire format keeps (time, alert, market, timeframe). A message body, a delivery setting or a
+/// webhook destination is never part of them: the client only reads. A store that cannot answer
+/// leaves `event_history_available` false rather than returning an empty history.
+pub(super) fn attach_recent_events(result: &mut PineAlertsResult, store: &crate::store::Store) {
+    let Ok(history) = store.pine_alert_history() else {
+        return;
+    };
+    result.event_history_available = true;
+    result.recent_events = history
+        .into_iter()
+        .take(RECENT_EVENTS)
+        .map(|event| {
+            format!(
+                "{} · {} · {} · {}",
+                degenview_market_core::calendar::iso8601(event.timestamp_ms),
+                event.alert_id,
+                event.symbol_key,
+                event.timeframe
+            )
+        })
+        .collect();
+}
+
+const RECENT_EVENTS: usize = 50;
 
 /// Read-only projection. The caller attaches recent history from storage.
 pub fn pine_alerts(

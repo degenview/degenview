@@ -580,6 +580,89 @@ fn script_alert_subscriptions_are_listed_without_webhooks_or_invented_history() 
     );
 }
 
+/// What the list reads back from the store: the newest 50 events, newest first, as one line each,
+/// with nothing of the message or the webhooks, and "available" only when the store answered.
+#[test]
+fn the_alert_list_carries_the_newest_fifty_trigger_events_and_no_message() {
+    use crate::model::alert::pine::PineAlertSignalKind;
+    use crate::pine::builtins::alert::frequency::AlertFrequency;
+    use crate::pine::runtime::state::AlertEvent;
+    use crate::store::pine::PineAlertHistoryEvent;
+
+    let store = Store::open_in_memory().expect("open");
+    let alert = PineAlertSubscription {
+        id: 1_791_000_000_000_000_007,
+        workspace_id: None,
+        chart_id: 0,
+        instance_id: None,
+        script_id: Some("script-1".into()),
+        script_name: "Strat".into(),
+        source: STRATEGY_SOURCE.into(),
+        inputs: Default::default(),
+        symbol_key: "binance:BTCUSDT".into(),
+        timeframe: "1h".into(),
+        source_hash: crate::store::scripts::hash_source(STRATEGY_SOURCE),
+        note: String::new(),
+        state: PineAlertState::Active,
+        created_at_ms: NOW,
+        webhook_endpoint_ids: Vec::new(),
+        snapshot: Some(PineAlertSnapshot::default()),
+    };
+    store.insert_pine_alert(&alert).expect("insert");
+    // As the runner holds it: the stored row, revision and all.
+    let alert = store.pine_alert(alert.id).expect("read").expect("stored");
+    let event = |at: i64| {
+        PineAlertHistoryEvent::from_signal(
+            &alert,
+            &AlertEvent {
+                id: at as usize,
+                site: 9,
+                signal_site: 15,
+                kind: PineAlertSignalKind::Condition,
+                context: None,
+                bar: at as usize,
+                time: at,
+                message: "SECRET-BODY".into(),
+                frequency: AlertFrequency::All,
+                is_realtime: true,
+                close_time: 0,
+                is_confirmed: true,
+            },
+            at,
+        )
+    };
+    let mut empty = pine_alerts(&[], &PineSubscriptionHost::load(&store));
+    attach_recent_events(&mut empty, &store);
+    assert!(empty.event_history_available && empty.recent_events.is_empty());
+
+    for at in 1..=60 {
+        let key = format!("bar-{at}");
+        store
+            .record_pine_alert_event(&alert, Some(&key), &event(NOW + at * 1_000))
+            .expect("record")
+            .expect("recorded");
+    }
+    let mut result = pine_alerts(&[alert.clone()], &PineSubscriptionHost::load(&store));
+    attach_recent_events(&mut result, &store);
+    assert!(result.event_history_available);
+    assert_eq!(result.recent_events.len(), 50);
+    let newest = degenview_market_core::calendar::iso8601(NOW + 60_000);
+    let oldest_kept = degenview_market_core::calendar::iso8601(NOW + 11_000);
+    assert!(
+        result.recent_events[0].starts_with(&newest),
+        "{:?}",
+        result.recent_events[0]
+    );
+    assert!(result.recent_events[49].starts_with(&oldest_kept));
+    assert!(
+        result.recent_events[0].ends_with(&format!("{} · binance:BTCUSDT · 1h", alert.id)),
+        "{:?}",
+        result.recent_events[0]
+    );
+    let json = serde_json::to_string(&result).unwrap();
+    assert!(!json.contains("SECRET-BODY"), "{json}");
+}
+
 #[test]
 fn an_active_script_alert_that_cannot_run_is_listed_with_why() {
     let alert = |id: u64, source: &str| PineAlertSubscription {
