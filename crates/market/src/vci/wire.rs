@@ -8,6 +8,7 @@ use crate::ports::http::Error as HttpError;
 use crate::ports::http::Http;
 use crate::ports::http::Request;
 use crate::venue::ticker::json;
+use degenview_market_core::market::bucket::VIETNAM_ZONE;
 use degenview_market_core::{DataSource, Kline, Timeframe};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -100,12 +101,13 @@ pub(super) fn parse_chart(body: &str, base: Timeframe) -> Result<Vec<Kline>, Pro
         let Some(open_ms) = (t as i64).checked_mul(1_000) else {
             continue;
         };
-        let open_time = open_ms
-            - if base == Timeframe::DAY_1 {
-                7 * 3_600_000
-            } else {
-                0
-            };
+        // A day is stamped with its trading date as if the clock were UTC: it opens at that
+        // date's midnight on the Ho Chi Minh clock.
+        let open_time = if base == Timeframe::DAY_1 {
+            VIETNAM_ZONE.utc_ms(open_ms)
+        } else {
+            open_ms
+        };
         candles.push(Kline {
             open_time,
             close_time: open_time + base.nominal_ms() - 1,

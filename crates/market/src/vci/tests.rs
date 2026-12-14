@@ -93,7 +93,7 @@ fn the_newest_page_asks_countback_from_now_and_reads_oldest_first() {
 }
 
 #[test]
-fn a_range_ending_on_a_bar_open_asks_for_the_second_before_it_and_one_further() {
+fn a_range_ending_on_a_bar_open_asks_for_the_second_before_it() {
     let rig = Rig::new();
     rig.http.on("/gap-chart", BARS);
     let symbol = VenueSymbol::new(DataSource::Vci, "FPT");
@@ -111,7 +111,7 @@ fn a_range_ending_on_a_bar_open_asks_for_the_second_before_it_and_one_further() 
     assert_eq!(candles[1].open_time, 1_796_975_040_000);
     let body = sent_body(&rig);
     assert_eq!(body["to"], 1_796_975_099);
-    assert_eq!(body["countBack"], 3, "one further than the two wanted");
+    assert_eq!(body["countBack"], 2, "as many as wanted");
 }
 
 #[test]
@@ -317,10 +317,7 @@ fn a_folded_length_pages_past_one_request_within_one_call() {
     );
     let second: serde_json::Value =
         serde_json::from_str(&rig.http.sent()[1].body.clone().expect("a body")).expect("json body");
-    assert_eq!(
-        second["countBack"], 1_031,
-        "the rest of the fold, one further"
-    );
+    assert_eq!(second["countBack"], 1_030, "the rest of the fold");
 }
 
 const DAYS: &str = r#"[{"t":["1796774400","1796860800","1796947200"],"o":["47000","47100","47000"],"h":["48300","48300","48300"],"l":["46900","46900","46900"],"c":["47600","47600","47600"],"v":["1","1","1"]}]"#;
@@ -351,7 +348,7 @@ fn a_daily_range_ending_on_a_bar_open_keeps_the_days_before_it() {
     );
     let body = sent_body(&rig);
     assert_eq!(body["to"], end / 1_000 - 1);
-    assert_eq!(body["countBack"], 3, "one further than the two wanted");
+    assert_eq!(body["countBack"], 2, "as many as wanted");
 }
 
 const INDEX_DAYS: &str = r#"[{"t":["1796947200","1797206400"],"o":["1658.92","1669.75"],"h":["1670","1672"],"l":["1650","1660"],"c":["1658.92","1664.3"],"v":["1","1"]}]"#;

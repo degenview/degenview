@@ -473,7 +473,6 @@ impl DataSource {
     /// future, a currency pair or an option of the same source is none.
     pub fn is_stock(self, symbol: &str) -> bool {
         self.lists_stocks()
-            && self.index(symbol).is_none()
             && !self.is_index(symbol)
             && self.contract(symbol).is_none()
             && self.option(symbol).is_none()

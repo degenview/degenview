@@ -44,17 +44,12 @@ impl KlineEndpoint for Klines<'_> {
         before: Option<i64>,
     ) -> Result<Vec<Kline>, ProviderError> {
         // `to` is whole seconds and inclusive (live-verified 2026-12-14: the bar opening at
-        // `to` comes back). A cursor therefore asks for the second before it, and one bar
-        // further than needed, leaving the retain below to drop the cursor's own bar.
+        // `to` comes back), so a cursor asks for the second before it and gets nothing of its
+        // own bar. The retain below is only a guard against the venue answering it anyway.
         let to = before.map_or_else(
             || self.clock.now_ms().div_euclid(1_000),
             |before| before.saturating_sub(1).div_euclid(1_000),
         );
-        let asked = if before.is_some() {
-            (limit + 1).min(MAX_PER_REQUEST)
-        } else {
-            limit
-        };
         // The venue ignores `from` (live-verified 2026-12-14: a daily window asked with a
         // 10-day `from` still answers 10 bars), so `countBack` alone bounds the window; send 0.
         let body = serde_json::json!({
@@ -62,7 +57,7 @@ impl KlineEndpoint for Klines<'_> {
             "from": 0,
             "to": to,
             "timeFrame": granularity(base),
-            "countBack": asked,
+            "countBack": limit,
         })
         .to_string();
         let url = format!("{BASE_URL}/api/chart/OHLCChart/gap-chart");

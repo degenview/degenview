@@ -42,7 +42,7 @@ impl Vci {
         Self {
             http: context.http.clone(),
             clock: context.clock.clone(),
-            catalog: Catalog::new(Listing::spot(DataSource::Vci), "catalog_vci_v3", context),
+            catalog: Catalog::new(Listing::spot(DataSource::Vci), "catalog_vci", context),
         }
     }
 }

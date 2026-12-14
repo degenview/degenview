@@ -17,26 +17,18 @@ use degenview_market_core::market::search_text::normalize;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-/// One listed market: all the search needs of it, with its ticker and name pre-folded for
-/// matching (see [`fold`]) so a keystroke does not redo the work per instrument.
+/// One listed market: all the search needs of it.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub(super) struct Instrument {
     ticker: String,
     name: String,
-    #[serde(default)]
-    ticker_norm: String,
-    #[serde(default)]
-    name_norm: String,
 }
 
 impl Instrument {
     fn new(ticker: impl Into<String>, name: impl Into<String>) -> Self {
-        let (ticker, name) = (ticker.into(), name.into());
         Self {
-            ticker_norm: fold(&normalize(&ticker)),
-            name_norm: fold(&normalize(&name)),
-            ticker,
-            name,
+            ticker: ticker.into(),
+            name: name.into(),
         }
     }
 
@@ -49,37 +41,16 @@ impl Instrument {
         SearchResult::new(DataSource::Vci, symbol, &self.ticker)
     }
 
+    /// Whether `needle` (as [`needle`] writes a query) is inside the ticker or the name, both
+    /// normalized as the query is, so an unaccented query finds an accented name.
     fn matches(&self, needle: &str) -> bool {
-        self.ticker_norm.contains(needle) || self.name_norm.contains(needle)
+        normalize(&self.ticker).contains(needle) || normalize(&self.name).contains(needle)
     }
 }
 
-/// Vietnamese letters folded to their ASCII base (the text is already upper-cased by
-/// [`normalize`]): an unaccented "cong ty" finds "Công ty …".
-fn fold(text: &str) -> String {
-    text.chars()
-        .map(|c| match c {
-            'À' | 'Á' | 'Ả' | 'Ã' | 'Ạ' | 'Ă' | 'Ằ' | 'Ắ' | 'Ẳ' | 'Ẵ' | 'Ặ' | 'Â' | 'Ầ' | 'Ấ'
-            | 'Ẩ' | 'Ẫ' | 'Ậ' => 'A',
-            'È' | 'É' | 'Ẻ' | 'Ẽ' | 'Ẹ' | 'Ê' | 'Ề' | 'Ế' | 'Ể' | 'Ễ' | 'Ệ' => {
-                'E'
-            }
-            'Ì' | 'Í' | 'Ỉ' | 'Ĩ' | 'Ị' => 'I',
-            'Ò' | 'Ó' | 'Ỏ' | 'Õ' | 'Ọ' | 'Ô' | 'Ồ' | 'Ố' | 'Ổ' | 'Ỗ' | 'Ộ' | 'Ơ' | 'Ờ' | 'Ớ'
-            | 'Ở' | 'Ỡ' | 'Ợ' => 'O',
-            'Ù' | 'Ú' | 'Ủ' | 'Ũ' | 'Ụ' | 'Ư' | 'Ừ' | 'Ứ' | 'Ử' | 'Ữ' | 'Ự' => {
-                'U'
-            }
-            'Ỳ' | 'Ý' | 'Ỷ' | 'Ỹ' | 'Ỵ' => 'Y',
-            'Đ' => 'D',
-            _ => c,
-        })
-        .collect()
-}
-
-/// A query as [`Instrument::matches`] compares it: normalized, in the venue's spelling, folded.
+/// A query as [`Instrument::matches`] compares it: normalized, in the venue's spelling.
 fn needle(query: &str) -> String {
-    fold(&grammar::of(DataSource::Vci).listed_as(&normalize(query)))
+    grammar::of(DataSource::Vci).listed_as(&normalize(query))
 }
 
 /// The headline indices, which the listing does not carry.

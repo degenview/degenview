@@ -589,6 +589,8 @@ fn status(result: &SearchResult, quote: Option<&WatchlistQuote>) -> Option<(&'st
         || hours == MarketHours::ExchangeDays
         // biquote publishes no hours and shuts some of its tokens too: only its quote says.
         || source == DataSource::Biquote
+        // Vietnam's exchanges keep hours of their own: the quote says whether they are on.
+        || source == DataSource::Vci
         // An option trades in sessions the quote's age tells too.
         || source.option(symbol).is_some()
         // A future or currency pair is shut at the weekend, and a future in the hours its exchange
