@@ -345,7 +345,7 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_save_pine_script",
-        description = "Save a Pine script's current draft over its saved source, as the editor's Save does (records a revision, keeps history). Needs expected_revision to match the draft you reviewed, and the draft must compile without errors (COMPILATION_FAILED otherwise; the draft is kept). Charts keep running the source they were applied with; alert subscriptions to this script will show 'script changed'. Saving cannot be undone from here (revision history stays in the Pine Studio). Asks the user to approve it in DegenView first: the first call answers CONFIRMATION_REQUIRED with a confirmation_id and changes nothing; once the user has approved, repeat the exact same call (any change to the arguments is a new question). If the user declines you get CONFIRMATION_DENIED: do not retry it.",
+        description = "Save a Pine script's current draft over its saved source, as the editor's Save does (records a revision, keeps history). Needs expected_revision to match the draft you reviewed, and the draft must compile without errors (COMPILATION_FAILED otherwise; the draft is kept). Charts keep running the source they were applied with; independent alerts keep the snapshot they were created with. Saving cannot be undone from here (revision history stays in the Pine Studio). Asks the user to approve it in DegenView first: the first call answers CONFIRMATION_REQUIRED with a confirmation_id and changes nothing; once the user has approved, repeat the exact same call (any change to the arguments is a new question). If the user declines you get CONFIRMATION_DENIED: do not retry it.",
         annotations(
             read_only_hint = false,
             destructive_hint = true,
@@ -643,7 +643,7 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_list_pine_alerts",
-        description = "List the alert subscriptions of Pine scripts: script, market, timeframe, state (active, paused, script_changed, script_deleted) and note. cannot_run is set on an active alert that does not fire because its script does not compile or stopped with a runtime error, with the diagnostic; it is known only once the alert's chart has been open since DegenView started. DegenView keeps no log of fired script alerts, so no history is returned (event_history_available is false); reading never runs a script or sends anything.",
+        description = "List independent Pine alerts, saved execution context, states, script diagnostics and up to 50 recent trigger timestamps with alert ids and markets. The chart fields are provenance only. No script is run and no message or webhook contents are returned.",
         annotations(
             read_only_hint = true,
             destructive_hint = false,
@@ -720,7 +720,7 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_update_pine_instance",
-        description = "Change a script applied to a chart: set or reset input overrides (null resets an input) and/or show or hide it. Inputs are checked against the source the instance was applied with. Give inputs, visible, or both. Refused with CONFLICT while a script alert is armed on the instance and the inputs would change (the alert follows the instance's inputs); showing or hiding is always allowed. To run a newer saved version of the script, remove the instance and apply it again.",
+        description = "Change a script applied to a chart: set or reset input overrides (null resets an input) and/or show or hide it. Inputs are checked against the source the instance was applied with. Give inputs, visible, or both. Independent alerts keep their captured inputs. A legacy alert awaiting migration can block input changes. To run a newer saved version of the script, remove the instance and apply it again.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,
@@ -764,7 +764,7 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_remove_pine_instance",
-        description = "Take a script off a chart. The saved script is left alone, and the user can undo the removal in the app. Refused with CONFLICT while a script alert is armed on the instance, because removing it would silence that alert. Asks the user to approve it in DegenView first: the first call answers CONFIRMATION_REQUIRED with a confirmation_id and changes nothing; once the user has approved, repeat the exact same call (any change to the arguments is a new question). If the user declines you get CONFIRMATION_DENIED: do not retry it.",
+        description = "Take a script off a chart. The saved script is left alone, and the user can undo the removal in the app. Independent alerts continue running. A legacy alert awaiting migration can block removal. Asks the user to approve it in DegenView first: the first call answers CONFIRMATION_REQUIRED with a confirmation_id and changes nothing; once the user has approved, repeat the exact same call (any change to the arguments is a new question). If the user declines you get CONFIRMATION_DENIED: do not retry it.",
         annotations(
             read_only_hint = false,
             destructive_hint = true,

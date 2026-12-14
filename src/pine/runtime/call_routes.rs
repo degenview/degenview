@@ -190,7 +190,11 @@ impl Session {
         if let Some(event) = alert::call(
             name,
             &args,
-            key,
+            alert::CallOrigin {
+                site: key,
+                range,
+                from_library: context.scope.is_some(),
+            },
             &mut self.working,
             &context.flags,
             &mut self.once_per_bar_ledger,
@@ -198,7 +202,6 @@ impl Session {
             self.mintick,
             self.bar_seconds,
             &context.bar,
-            range,
         )? {
             self.emit(event);
         }

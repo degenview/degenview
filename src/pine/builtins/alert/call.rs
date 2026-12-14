@@ -4,6 +4,7 @@ use super::frequency::AlertFrequency;
 use crate::pine::syntax::ast::{Argument, Expression, Literal, Statement};
 use crate::pine::syntax::traversal::for_each_call_with_args;
 use crate::pine::{Diagnostic, DiagnosticCategory, SourceRange};
+use degenview_alert_core::{PineAlertSelector, PineAlertSignalKind};
 
 /// One `alert()` or `alertcondition()` call in a script's source.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -12,11 +13,46 @@ pub struct AlertCallSite {
     pub frequency: Option<AlertFrequency>,
     /// `alertcondition()` rather than `alert()`.
     pub is_condition: bool,
+    /// The call's UTF-16 source offset, stable within this compiled source version.
+    pub site: usize,
     pub range: SourceRange,
     /// An `alertcondition()` title, when it is a plain string literal.
     pub title: Option<String>,
     /// The message, when it is a plain string literal.
     pub message: Option<String>,
+}
+
+impl AlertCallSite {
+    pub fn kind(&self) -> PineAlertSignalKind {
+        if self.is_condition {
+            PineAlertSignalKind::Condition
+        } else {
+            PineAlertSignalKind::AlertCall
+        }
+    }
+}
+
+/// Signals available to create an alert on this program.
+#[derive(Clone, Debug, Default)]
+pub struct AlertCapabilities {
+    pub has_alert_calls: bool,
+    pub conditions: Vec<AlertCallSite>,
+    pub strategy_order_fills_unavailable: bool,
+    /// A legacy alert may also match a condition that cannot be chosen individually.
+    pub(crate) has_legacy_signals: bool,
+}
+
+impl AlertCapabilities {
+    pub fn supports(&self, selector: PineAlertSelector) -> bool {
+        match selector {
+            PineAlertSelector::AnyAlertCall => self.has_alert_calls,
+            PineAlertSelector::Condition(site) => self
+                .conditions
+                .iter()
+                .any(|condition| condition.site == site),
+            PineAlertSelector::LegacyAll => self.has_legacy_signals,
+        }
+    }
 }
 
 const ALERT_PARAMETERS: [&str; 2] = ["message", "freq"];
@@ -43,6 +79,7 @@ pub fn call_sites(statements: &[Statement]) -> Vec<AlertCallSite> {
             sites.push(AlertCallSite {
                 frequency,
                 is_condition: false,
+                site: range.start.offset,
                 range,
                 title: None,
                 message: string_literal(argument("message", 0, arguments)),
@@ -51,12 +88,14 @@ pub fn call_sites(statements: &[Statement]) -> Vec<AlertCallSite> {
         "alertcondition" => sites.push(AlertCallSite {
             frequency: Some(AlertFrequency::All),
             is_condition: true,
+            site: range.start.offset,
             range,
             title: string_literal(argument("title", 1, arguments)),
             message: string_literal(argument("message", 2, arguments)),
         }),
         _ => {}
     });
+    sites.sort_by_key(|site| site.site);
     sites
 }
 

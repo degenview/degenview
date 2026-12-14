@@ -218,6 +218,9 @@ pub fn footer_button(
     }
 }
 
+/// How tall a sheet button is.
+pub const SHEET_BUTTON_HEIGHT: f32 = 28.0;
+
 /// A large sheet button: the prominent one is accent-filled, the other a quiet fill.
 pub fn sheet_button(ui: &mut Ui, label: &str, prominent: bool, enabled: bool) -> egui::Response {
     sheet_button_in(ui, None, label, prominent, enabled)
@@ -284,10 +287,11 @@ fn sheet_button_in(
     };
     let (rect, response) = match focusable {
         Some(Focusable { id, .. }) => {
-            let (rect, _) = ui.allocate_exact_size(vec2(width, 28.0), Sense::hover());
+            let (rect, _) =
+                ui.allocate_exact_size(vec2(width, SHEET_BUTTON_HEIGHT), Sense::hover());
             (rect, ui.interact(rect, id, sense))
         }
-        None => ui.allocate_exact_size(vec2(width, 28.0), sense),
+        None => ui.allocate_exact_size(vec2(width, SHEET_BUTTON_HEIGHT), sense),
     };
     let response = crate::ui::accessibility::label(response, label);
     let pressed = response.is_pointer_button_down_on();

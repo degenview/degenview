@@ -1151,10 +1151,6 @@ msgstr "添加图片"
 msgid "Add in Settings"
 msgstr "在设置中添加"
 
-#: src/model/alert/pine.rs
-msgid "Add its script to the chart to re-arm it"
-msgstr "将其脚本添加到图表即可重新激活"
-
 #: src/ui/drawing/properties/fib_pages.rs src/ui/drawing/properties/tests.rs
 msgid "Add level"
 msgstr "添加级别"
@@ -1211,10 +1207,6 @@ msgstr "添加 {token} 所代表的密钥值。"
 #: src/service/provider_message.rs
 msgid "Add this provider's API key in Settings to see its quotes"
 msgstr "在设置中添加此服务商的 API 密钥，即可查看其报价"
-
-#: src/pine_studio/commands.rs
-msgid "Add this script to the focused chart before creating an alert."
-msgstr "创建提醒前，先把这个脚本添加到当前图表。"
 
 #: src/pine_studio/library/script_actions.rs
 msgid "Add to Chart"
@@ -1375,10 +1367,6 @@ msgstr "空投"
 msgid "Alert"
 msgstr "提醒"
 
-#: src/ui/alert/pine_editor.rs
-msgid "Alert Webhooks"
-msgstr "提醒 Webhook"
-
 #: src/ui/alert/editor.rs
 msgid "Alert me when the price"
 msgstr "当价格"
@@ -1407,10 +1395,6 @@ msgstr "此图表无法使用提醒。"
 #: src/ui/alert/center.rs
 msgid "Alerts are only checked while DegenView is open."
 msgstr "仅在 DegenView 打开时检查提醒。"
-
-#: src/ui/alert/pine_editor.rs
-msgid "Alerts in this script"
-msgstr "此脚本中的提醒"
 
 #: src/ui/alert/center.rs
 msgid "Alerts keep being checked when DegenView is closed."
@@ -1657,10 +1641,6 @@ msgstr "允许"
 msgid "Alpaca isn't set up"
 msgstr "尚未设置 Alpaca"
 
-#: src/model/alert/pine.rs
-msgid "Already armed"
-msgstr "已启用"
-
 #: src/model/watchlist/mod.rs
 msgid "Already in Watchlist"
 msgstr "已在自选列表中"
@@ -1839,10 +1819,6 @@ msgid "Applied automatically · {count} change (+{added} −{removed}). Undo bri
 msgid_plural "Applied automatically · {count} changes (+{added} −{removed}). Undo brings the old script back."
 msgstr[0] "已自动应用 · {count} 项更改（+{added} −{removed}）。撤销可恢复旧脚本。"
 
-#: src/ui/alert/pine_editor.rs
-msgid "Applied on {chart} · {timeframe}"
-msgstr "应用于 {chart} · {timeframe}"
-
 #: src/model/chart/template/mod.rs
 msgid "Applied the appearance to {count} chart."
 msgid_plural "Applied the appearance to {count} charts."
@@ -1903,10 +1879,6 @@ msgstr "应用"
 #: src/model/mcp/operation.rs
 msgid "Apply a script to a chart"
 msgstr "将脚本应用到图表"
-
-#: src/ui/alert/script_list.rs
-msgid "Apply a script with alert() calls, then create an alert from it."
-msgstr "应用一个包含 alert() 调用的脚本，然后从中创建提醒。"
 
 #: src/pine_studio/drawer/intro.rs
 msgid "Apply a strategy to the preview chart."
@@ -2881,10 +2853,6 @@ msgstr "可更改 DegenView"
 msgid "Can place orders"
 msgstr "可下单"
 
-#: src/ui/alert/pine_editor.rs
-msgid "Can't arm"
-msgstr "无法激活"
-
 #: src/model/portfolio/editor.rs src/ui/paper/account_sheet.rs
 msgid "Can't be negative."
 msgstr "不能为负数。"
@@ -3255,10 +3223,6 @@ msgstr "图表基本样式"
 #: src/ui/chart/symbol_picker/predictions/rows.rs
 msgid "Chart every choice together"
 msgstr "将所有选项绘制在同一图表"
-
-#: src/ui/alert/script_list.rs
-msgid "Chart not open"
-msgstr "图表未打开"
 
 #: src/model/drawings/tool.rs
 msgid "Chart patterns"
@@ -6896,17 +6860,9 @@ msgstr "在 {price} 触发"
 msgid "Fires on each crossing, re-arming in between."
 msgstr "每次穿越都会触发，期间自动重置。"
 
-#: src/ui/alert/pine_editor.rs
-msgid "Fires on live bars of {chart} · {timeframe}"
-msgstr "在 {chart} · {timeframe} 的实时K线上触发"
-
 #: src/ui/alert/editor.rs
 msgid "Fires once, then waits until you turn it back on."
 msgstr "触发一次后暂停，直到你重新开启。"
-
-#: src/ui/alert/pine_editor.rs
-msgid "Fires only while this chart shows this symbol and timeframe and its live feed is running. Taking the indicator off the chart stops the alert until you add its script again and re-arm it."
-msgstr "仅当此图表显示该标的和周期，且实时数据正在运行时才会触发。从图表中移除指标后，提醒会停止，直到你重新添加其脚本并重新激活。"
 
 #: src/ui/settings/data_sources/detail.rs
 msgid "First"
@@ -8026,10 +7982,6 @@ msgstr "以 100 为基准"
 msgid "Indicator"
 msgstr "指标"
 
-#: src/model/alert/pine.rs
-msgid "Indicator removed"
-msgstr "指标已移除"
-
 #: src/model/chart/object_tree.rs src/pine_studio/library/picker.rs
 #: src/ui/chart/indicator_picker/mod.rs src/ui/chart/indicator_strip.rs
 #: src/ui/chart/settings/indicators.rs src/ui/chart/settings/mod.rs
@@ -8198,10 +8150,6 @@ msgstr "填充的浓淡由其不透明度决定。"
 #: src/ui/chart/card/overlay_card.rs src/ui/chart/settings/overlay.rs
 msgid "Its own scale"
 msgstr "独立刻度"
-
-#: src/model/alert/pine.rs
-msgid "Its script is on the chart more than once. Remove the extra copies to re-arm it."
-msgstr "图表上有多个其脚本的副本。移除多余的副本即可重新激活。"
 
 #: src/ui/settings/data_sources/mod.rs
 msgid "Its symbols and everything imported are removed. Charts, scripts and alerts that use them stop getting data. The file itself is not touched."
@@ -9183,10 +9131,6 @@ msgstr "到交易平台查询此订单；仅在不存在时才重新发送"
 msgid "Looking for installed fonts…"
 msgstr "正在查找已安装的字体…"
 
-#: src/ui/alert/pine_editor.rs
-msgid "Looking for its alert calls."
-msgstr "正在查找其中的 alert 调用。"
-
 #: src/ui/broker/panel.rs
 msgid "Looking the order up at the broker…"
 msgstr "正在向券商查询订单…"
@@ -9520,10 +9464,6 @@ msgstr "合并会保留两边的所有内容。使用 iCloud 的数据会替换�
 #: src/ui/webhook/picker.rs
 msgid "Message"
 msgstr "消息"
-
-#: src/model/alert/pine.rs
-msgid "Message set by the script"
-msgstr "消息由脚本设定"
 
 #: src/ui/pine/logs_view/mod.rs
 msgid "Messages the script writes in realtime are not kept while logging is off."
@@ -10200,10 +10140,6 @@ msgstr "无权限"
 msgid "No account"
 msgstr "无账户"
 
-#: src/model/alert/pine.rs
-msgid "No alerts in this script"
-msgstr "此脚本没有提醒"
-
 #: src/ui/broker/panel.rs
 msgid "No balances"
 msgstr "没有余额"
@@ -10456,10 +10392,6 @@ msgstr "尚未获取预览。在卡片工具栏中选择“预览”即可获取
 #: src/ui/portfolio/statistics/win_rate.rs
 msgid "No price"
 msgstr "无价格"
-
-#: src/ui/alert/center.rs
-msgid "No price alerts yet"
-msgstr "还没有价格提醒"
 
 #: src/model/chart/context/mod.rs
 msgid "No price at this point"
@@ -10886,10 +10818,6 @@ msgstr "未选择任何内容"
 msgid "Nothing this size yet"
 msgstr "暂无这个规模的爆仓"
 
-#: src/ui/alert/pine_editor.rs
-msgid "Nothing to arm yet."
-msgstr "还没有可激活的内容。"
-
 #: src/pine_studio/preview/chart.rs
 msgid "Nothing to chart"
 msgstr "没有可绘制的内容"
@@ -11275,10 +11203,6 @@ msgstr "打开设置"
 msgid "Open a Script"
 msgstr "打开脚本"
 
-#: src/pine_studio/commands.rs
-msgid "Open a chart first: a script alert watches one chart's market and timeframe."
-msgstr "先打开一个图表：脚本提醒监控的是某个图表的市场和周期。"
-
 #: src/ui/chart/indicator_picker/mod.rs
 msgid "Open a chart to add indicators to it."
 msgstr "打开一个图表后才能添加指标。"
@@ -11310,10 +11234,6 @@ msgstr "在新标签页中打开"
 #: src/ui/chart/symbol_picker/detail.rs
 msgid "Open interest"
 msgstr "持仓量"
-
-#: src/model/alert/pine.rs
-msgid "Open its chart on the same market to re-arm it"
-msgstr "在同一市场上打开它的图表即可重新激活"
 
 #: src/ui/drawing/layer/menu.rs src/ui/drawing/properties/content.rs
 msgid "Open link"
@@ -11485,10 +11405,6 @@ msgstr "其他（{count}）"
 #: src/ui/settings/mcp/security.rs
 msgid "Other computers connect over TLS, with a credential that has remote access (set on that client)."
 msgstr "其他电脑通过 TLS 连接，需使用具有远程访问权限的凭据（在该客户端上设置）。"
-
-#: src/ui/alert/script_list.rs
-msgid "Other symbol on chart"
-msgstr "图表上是其他标的"
 
 #: src/model/editor_theme/roles.rs
 msgid "Other uses of the name under the caret."
@@ -12694,10 +12610,6 @@ msgstr "比率"
 msgid "Ray"
 msgstr "射线"
 
-#: src/ui/alert/script_list.rs
-msgid "Re-arm"
-msgstr "重新激活"
-
 #: src/ui/alert/center.rs
 msgid "Re-arming"
 msgstr "重置中"
@@ -12774,10 +12686,6 @@ msgstr "正在读取图片…"
 #: src/pine_studio/ai/tools.rs
 msgid "Reading the script"
 msgstr "正在读取脚本"
-
-#: src/ui/alert/pine_editor.rs
-msgid "Reading the script…"
-msgstr "正在读取脚本…"
 
 #: src/ui/settings/brokers.rs
 msgid "Reading your account…"
@@ -13782,7 +13690,6 @@ msgstr "旋转矩形"
 msgid "Row offset"
 msgstr "行偏移量"
 
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Row size"
 msgstr "行大小"
@@ -14122,14 +14029,6 @@ msgstr "谢夫叉子线"
 msgid "Script"
 msgstr "脚本"
 
-#: src/ui/alert/script_list.rs
-msgid "Script alerts are created from alert() calls in your scripts."
-msgstr "脚本提醒由你脚本中的 alert() 调用创建。"
-
-#: src/ui/alert/script_list.rs
-msgid "Script changed — re-arm"
-msgstr "脚本已更改，需重新激活"
-
 #: src/model/alert/pine.rs
 #: src/ui/alert/script_list.rs
 msgid "Script deleted"
@@ -14146,10 +14045,6 @@ msgstr "脚本因错误停止"
 #: src/pine_studio/sheets.rs
 msgid "Script name"
 msgstr "脚本名称"
-
-#: src/model/alert/pine.rs
-msgid "Script not loaded"
-msgstr "脚本未加载"
 
 #: src/pine_studio/bar.rs src/ui/alert/center.rs
 #: src/ui/chart/indicator_strip.rs src/ui/chart/settings/mod.rs
@@ -14599,10 +14494,6 @@ msgstr "设置旗标"
 #: src/ui/alert/editor.rs
 msgid "Set a level to create the alert."
 msgstr "设置价位以创建提醒。"
-
-#: src/model/alert/pine.rs
-msgid "Set by script"
-msgstr "由脚本设定"
 
 #: src/ui/setup/progress.rs
 msgid "New in DegenView"
@@ -15716,10 +15607,6 @@ msgstr "瑞士法郎"
 msgid "Switch a script on to run it on this chart."
 msgstr "打开脚本开关即可在此图表上运行。"
 
-#: src/model/alert/pine.rs
-msgid "Switch its chart to the {session} session to re-arm it"
-msgstr "将它的图表切换到“{session}”交易时段即可重新激活"
-
 #: src/ui/paper/header.rs
 msgid "Switch paper account"
 msgstr "切换模拟账户"
@@ -16192,10 +16079,6 @@ msgstr "设置订单后账户发生了变化。订单未发送。重新检查订
 msgid "The account orders go to"
 msgstr "订单发往的账户"
 
-#: src/ui/alert/pine_editor.rs
-msgid "The alert's message is posted as is. Frequency and re-arming work exactly as they do for notifications."
-msgstr "提醒消息会原样发送。触发频率和重新激活的方式与通知完全相同。"
-
 #: src/host/custom/mod.rs
 msgid "The answer holds no CSV, JSON or JSON Lines rows: {error}"
 msgstr "响应中没有 CSV、JSON 或 JSON Lines 数据行：{error}"
@@ -16573,10 +16456,6 @@ msgstr "图片太大，无法上传。"
 #: src/host/tradingview/mod.rs
 msgid "The import stopped unexpectedly. Some of it may already have been added."
 msgstr "导入意外中止。其中部分内容可能已经添加。"
-
-#: src/model/alert/pine.rs
-msgid "The indicator's script hasn't loaded yet. Try again in a moment."
-msgstr "该指标的脚本尚未加载，稍后再试。"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "The interval must be a whole number of minutes."
@@ -17374,14 +17253,6 @@ msgstr "无法读取此图片"
 msgid "This image is too large to draw. Try a different size or background."
 msgstr "图片太大，无法绘制。试试其他尺寸或背景。"
 
-#: src/model/alert/pine.rs
-msgid "This indicator already has an active alert on this chart."
-msgstr "此指标在该图表上已有一个生效的提醒。"
-
-#: src/model/alert/pine.rs
-msgid "This indicator is no longer applied to the chart."
-msgstr "此指标已不再应用于该图表。"
-
 #: src/model/broker/chart.rs
 msgid "This is not a market the broker can trade."
 msgstr "这不是该券商可交易的市场。"
@@ -17491,10 +17362,6 @@ msgstr "此脚本没有输入参数或样式选项。"
 #: src/pine_studio/drawer/intro.rs
 msgid "This script has no inputs yet."
 msgstr "这个脚本还没有输入。"
-
-#: src/pine_studio/commands.rs
-msgid "This script is applied more than once. Remove the duplicate instance or arm it from the chart instance you want to watch."
-msgstr "这个脚本被重复应用了多次。移除多余的实例，或从你想监控的图表实例上启用提醒。"
 
 #: src/pine_studio/ai/host.rs
 msgid "This script is too long to send to the assistant."
@@ -18226,10 +18093,6 @@ msgstr "未实现盈亏"
 #: src/ui/alert/center.rs
 msgid "Unsupported"
 msgstr "不支持"
-
-#: src/ui/alert/pine_editor.rs
-msgid "Untitled script"
-msgstr "未命名脚本"
 
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Up"
@@ -18992,10 +18855,6 @@ msgstr "Webhook"
 msgid "Webhooks {delivered}/{total} delivered"
 msgstr "Webhook 已送达 {delivered}/{total}"
 
-#: src/ui/alert/script_list.rs
-msgid "Webhooks…"
-msgstr "Webhook…"
-
 #: src/model/drawings/style.rs src/model/market/timeframe/mod.rs
 msgid "Weekly candles"
 msgstr "周K线"
@@ -19190,10 +19049,6 @@ msgstr "自动换行"
 #: src/model/mcp/operation.rs
 msgid "Write a script draft"
 msgstr "写入脚本草稿"
-
-#: src/ui/alert/script_list.rs
-msgid "Write and manage the scripts whose alert() calls appear here"
-msgstr "编写和管理在此显示 alert() 调用的脚本"
 
 #: src/ui/workspace/toolbar.rs
 msgid "Write changes to this layout a moment after you make them."
@@ -23784,6 +23639,7 @@ msgstr "输入 DNS 服务器 URL。"
 #: src/ui/settings/network/mod.rs
 msgid "The DNS server URL must use HTTPS and have no credentials or query string."
 msgstr "DNS 服务器 URL 必须使用 HTTPS，且不能包含凭据或查询字符串。"
+
 #: src/model/labels.rs
 msgid "{count} min delayed"
 msgid_plural "{count} min delayed"
@@ -24257,9 +24113,6 @@ msgstr "这些 K 线混合了盘前和常规时段的成交。请显示常规时
 msgid "Not with these hours"
 msgstr "当前交易时段不支持"
 
-msgid "Other session on chart"
-msgstr "图表上是其他交易时段"
-
 #: src/model/watchlist/text.rs
 msgid "Crypto market caps are written TOTAL, TOTAL2, TOTAL3, BTC.D, ETH.D or USDT.D"
 msgstr "加密市值写作 TOTAL、TOTAL2、TOTAL3、BTC.D、ETH.D 或 USDT.D"
@@ -24716,3 +24569,180 @@ msgstr "美股数据来自 Alpaca。免费账户即可：在此连接。没有�
 #: src/ui/fundamentals/message.rs
 msgid "{provider} did not accept the saved login."
 msgstr "{provider} 未接受已保存的登录。"
+
+#: src/ui/alert/center.rs
+msgid "Alert action failed"
+msgstr "提醒操作失败"
+
+#: src/ui/alert/script_list.rs
+msgid "All script alerts (legacy)"
+msgstr "所有脚本提醒（旧版）"
+
+#: src/ui/alert/script_list.rs
+msgid "Any alert() function call"
+msgstr "任意 alert() 函数调用"
+
+#: src/ui/alert/center.rs
+msgid "Background monitoring available"
+msgstr "可在后台监控"
+
+#: src/ui/alert/script_list.rs
+msgid "Market data unavailable"
+msgstr "行情数据不可用"
+
+#: src/ui/alert/center.rs
+msgid "No alerts yet"
+msgstr "暂无提醒"
+
+#: src/ui/alert/script_list.rs
+msgid "Open Chart"
+msgstr "打开图表"
+
+#: src/ui/alert/script_list.rs
+msgid "Review required"
+msgstr "待确认"
+
+#: src/ui/alert/script_list.rs
+msgid "Review the saved configuration before monitoring this alert."
+msgstr "请确认已保存的设置，再开始监控此提醒。"
+
+#: src/ui/alert/script_list.rs
+msgid "Review…"
+msgstr "确认设置…"
+
+#: src/app/alert/window.rs
+msgid "This alert changed or was removed. Reopen it and try again."
+msgstr "此提醒已更改或删除。请重新打开并重试。"
+
+#: src/ui/alert/script_list.rs
+msgid "Update Script…"
+msgstr "更新脚本…"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Alert name"
+msgstr "提醒名称"
+
+#: src/ui/alert/pine_editor.rs
+msgid "An active alert already uses these settings."
+msgstr "已有启用的提醒使用这些设置。"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Available placeholders: {placeholders}"
+msgstr "可用占位符：{placeholders}"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Choose a condition…"
+msgstr "选择条件…"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Choose a market…"
+msgstr "选择市场…"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Choose a script to see its alert conditions."
+msgstr "选择脚本以查看其提醒条件。"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Choose a script…"
+msgstr "选择脚本…"
+
+#: src/app/alert/mod.rs
+msgid "Could not save alert. {error}"
+msgstr "无法保存提醒。{error}"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Desktop notifications"
+msgstr "桌面通知"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Edit Script Alert"
+msgstr "编辑脚本提醒"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Enter a timeframe such as 15m, 1h or 1D."
+msgstr "请输入周期，例如 15m、1h 或 1D。"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Expiration"
+msgstr "到期时间"
+
+#: src/ui/alert/pine_editor.rs
+msgid "No expiration"
+msgstr "永不过期"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Only once"
+msgstr "仅一次"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Open Pine Studio to create a script first."
+msgstr "请先打开 Pine Studio 创建脚本。"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Play sound"
+msgstr "播放声音"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Preview: {message}"
+msgstr "预览：{message}"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Script alerts are unavailable for this market."
+msgstr "此市场暂不支持脚本提醒。"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Script inputs"
+msgstr "脚本输入参数"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Standard bars"
+msgstr "标准 K 线"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Strategy order fills are unavailable as alert conditions."
+msgstr "策略订单成交不可用作提醒条件。"
+
+#: src/ui/alert/pine_editor.rs
+msgid "The saved script is unavailable."
+msgstr "已保存的脚本不可用。"
+
+#: src/ui/alert/pine_editor.rs
+msgid "The script could not be compiled."
+msgstr "无法编译脚本。"
+
+#: src/ui/alert/pine_editor.rs
+msgid "The script sets the message and frequency."
+msgstr "消息和触发频率由脚本决定。"
+
+#: src/ui/alert/pine_editor.rs
+msgid "This alert keeps running if you close or change the chart."
+msgstr "关闭或更改图表后，此提醒仍会运行。"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Untitled condition"
+msgstr "未命名条件"
+
+#: src/ui/alert/pine_editor.rs
+msgid "{name} · line {line}:{column}"
+msgstr "{name} · 第 {line} 行第 {column} 列"
+
+#: src/ui/alert/center.rs
+msgid "Desktop notification delivered"
+msgstr "桌面通知已送达"
+
+#: src/ui/alert/center.rs
+msgid "Desktop notification not sent"
+msgstr "未发送桌面通知"
+
+#: src/ui/alert/center.rs
+msgid "Desktop notification pending"
+msgstr "桌面通知待发送"
+
+#: src/app/alert/window.rs
+msgid "Choose a new expiration before resuming the alert."
+msgstr "请先设置新的到期时间，再恢复此提醒。"
+
+#: src/ui/alert/pine_editor.rs
+msgid "In {count} day"
+msgid_plural "In {count} days"
+msgstr[0] "{count} 天后"

@@ -5,15 +5,15 @@ use super::tabs::TabContent;
 use crate::host::settings::SettingsHost;
 use crate::host::tab::window::TabRequest;
 use crate::host::tradingview::Start;
-use crate::model::alert::pine::{PineAlertState, PineAlertSubscription};
+
 use crate::model::alert::{AlertRuntimeCommand, AlertRuntimeCommandPayload};
 use crate::model::pine::command::NewScript;
 use crate::model::tab::windows::WindowClose;
-use crate::model::watchlist::new_id;
+
 use crate::native_bridge::{self, NativeCommand};
 use crate::pine_studio::ExitReason;
 use crate::pine_studio::editor::EditAction;
-use crate::store::scripts::hash_source;
+
 use crate::ui::window::tab_bar;
 use crate::workspace::AddOutcome;
 use eframe::egui;
@@ -227,45 +227,20 @@ impl DegenViewApp {
                         self.tabs.show(ctx, tab);
                     }
                 }
-                AppAction::CreatePineAlert {
-                    on,
-                    instance_id,
-                    script_id,
-                    script_name,
-                    source,
-                    inputs,
+                AppAction::OpenPineAlertChart {
                     symbol_key,
                     timeframe,
-                    note,
-                    webhook_endpoint_ids,
-                } => {
-                    let source_hash = hash_source(&source);
-                    let subscription = PineAlertSubscription {
-                        id: new_id(),
-                        workspace_id: Some(on.workspace_id),
-                        chart_id: on.chart_id,
-                        instance_id: Some(instance_id),
-                        script_id,
-                        script_name,
-                        source,
-                        inputs,
-                        symbol_key,
-                        timeframe,
-                        source_hash,
-                        note,
-                        state: PineAlertState::Active,
-                        created_at_ms: now_ms(),
-                        webhook_endpoint_ids,
-                    };
-                    if let Ok(store) = self.store.lock() {
-                        let mut subscriptions = store.pine_subscriptions();
-                        subscriptions.push(subscription);
-                        let _ = store.replace_pine_subscriptions(&subscriptions);
-                        // The runtime host reads its own copy; without this a new alert
-                        // would stay silent until the next launch.
-                        if let Ok(mut host) = self.pine_host.lock() {
-                            host.reload(&store);
-                        }
+                } => self.open_alert_chart(&symbol_key, &timeframe, ctx),
+                AppAction::SavePineAlert(subscription) => {
+                    let result = degenview_market_core::lock::lock(&self.store)
+                        .insert_pine_alert(&subscription);
+                    if let Err(error) = result {
+                        self.alerts.show_save_error(ctx, error);
+                    } else {
+                        self.alerts.registration().enable_monitoring(
+                            &degenview_market_core::lock::lock(&self.store),
+                            now_ms(),
+                        );
                     }
                 }
             }

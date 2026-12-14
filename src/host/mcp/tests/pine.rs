@@ -5,7 +5,7 @@ use crate::mcp::types::PineAlertFailureStage;
 use crate::model::pine::command::NewScript;
 use degenview_market_core::Kline;
 
-use crate::model::alert::pine::{PineAlertState, PineAlertSubscription};
+use crate::model::alert::pine::{PineAlertSnapshot, PineAlertState, PineAlertSubscription};
 use crate::model::pine::instance::{PineInstance, StoredInput};
 use crate::pine::outputs::style_overrides::{StyleKind, StyleRow};
 use crate::pine::strategy::{OpenTrade, StrategyReport, StrategySettings, Trade};
@@ -424,7 +424,7 @@ fn a_workspace_lists_its_applied_scripts_and_says_when_they_have_not_run() {
 }
 
 #[test]
-fn a_script_with_an_armed_alert_keeps_its_inputs_and_stays_on_the_chart() {
+fn legacy_alerts_guard_chart_edits_but_independent_snapshots_allow_them() {
     const SOURCE: &str =
         "//@version=6\nindicator(\"I\")\nlen = input.int(20, \"L\", minval=1)\nplot(close)\n";
     let ctx = eframe::egui::Context::default();
@@ -460,6 +460,7 @@ fn a_script_with_an_armed_alert_keeps_its_inputs_and_stays_on_the_chart() {
         state,
         created_at_ms: NOW,
         webhook_endpoint_ids: Vec::new(),
+        snapshot: None,
     };
     let armed = [alert(PineAlertState::Active, id, chart_id)];
     let set: InputArgs = serde_json::from_value(serde_json::json!({"len": 5})).unwrap();
@@ -518,7 +519,22 @@ fn a_script_with_an_armed_alert_keeps_its_inputs_and_stays_on_the_chart() {
             "{other:?}"
         );
     }
-    assert!(remove_pine_instance(&mut workspace, chart_id, id, &[]).is_ok());
+    let snapshot = PineAlertSubscription {
+        snapshot: Some(PineAlertSnapshot::default()),
+        ..alert(PineAlertState::Active, id, chart_id)
+    };
+    assert!(
+        update_pine_instance(
+            &mut workspace,
+            chart_id,
+            id,
+            Some(&set),
+            None,
+            std::slice::from_ref(&snapshot)
+        )
+        .is_ok()
+    );
+    assert!(remove_pine_instance(&mut workspace, chart_id, id, &[snapshot]).is_ok());
 }
 
 #[test]
@@ -539,6 +555,7 @@ fn script_alert_subscriptions_are_listed_without_webhooks_or_invented_history() 
         state: PineAlertState::ScriptChanged,
         created_at_ms: NOW,
         webhook_endpoint_ids: vec![424_242],
+        snapshot: None,
     };
     let store = Store::open_in_memory().expect("open");
     let result = pine_alerts(&[subscription], &PineSubscriptionHost::load(&store));
@@ -563,6 +580,92 @@ fn script_alert_subscriptions_are_listed_without_webhooks_or_invented_history() 
     );
 }
 
+/// What the list reads back from the store: the newest 50 events, newest first, as one line each,
+/// with nothing of the message or the webhooks, and "available" only when the store answered.
+#[test]
+fn the_alert_list_carries_the_newest_fifty_trigger_events_and_no_message() {
+    use crate::model::alert::pine::PineAlertSignalKind;
+    use crate::pine::builtins::alert::frequency::AlertFrequency;
+    use crate::pine::runtime::state::AlertEvent;
+    use crate::store::pine::PineAlertHistoryEvent;
+
+    let store = Store::open_in_memory().expect("open");
+    let alert = PineAlertSubscription {
+        id: 1_791_000_000_000_000_007,
+        workspace_id: None,
+        chart_id: 0,
+        instance_id: None,
+        script_id: Some("script-1".into()),
+        script_name: "Strat".into(),
+        source: STRATEGY_SOURCE.into(),
+        inputs: Default::default(),
+        symbol_key: "binance:BTCUSDT".into(),
+        timeframe: "1h".into(),
+        source_hash: crate::store::scripts::hash_source(STRATEGY_SOURCE),
+        note: String::new(),
+        state: PineAlertState::Active,
+        created_at_ms: NOW,
+        webhook_endpoint_ids: Vec::new(),
+        snapshot: Some(PineAlertSnapshot::default()),
+    };
+    store.insert_pine_alert(&alert).expect("insert");
+    // As the runner holds it: the stored row, revision and all.
+    let alert = store.pine_alert(alert.id).expect("read").expect("stored");
+    let event = |at: i64| {
+        PineAlertHistoryEvent::from_signal(
+            &alert,
+            &AlertEvent {
+                id: at as usize,
+                site: 9,
+                signal_site: 15,
+                kind: PineAlertSignalKind::Condition,
+                context: None,
+                bar: at as usize,
+                time: at,
+                message: "SECRET-BODY".into(),
+                frequency: AlertFrequency::All,
+                is_realtime: true,
+                close_time: 0,
+                is_confirmed: true,
+            },
+            at,
+        )
+    };
+    let mut empty = pine_alerts(&[], &PineSubscriptionHost::load(&store));
+    attach_recent_events(&mut empty, &store);
+    assert!(empty.event_history_available && empty.recent_events.is_empty());
+
+    for at in 1..=60 {
+        let key = format!("bar-{at}");
+        store
+            .record_pine_alert_event(&alert, Some(&key), &event(NOW + at * 1_000))
+            .expect("record")
+            .expect("recorded");
+    }
+    let mut result = pine_alerts(
+        std::slice::from_ref(&alert),
+        &PineSubscriptionHost::load(&store),
+    );
+    attach_recent_events(&mut result, &store);
+    assert!(result.event_history_available);
+    assert_eq!(result.recent_events.len(), 50);
+    let newest = degenview_market_core::calendar::iso8601(NOW + 60_000);
+    let oldest_kept = degenview_market_core::calendar::iso8601(NOW + 11_000);
+    assert!(
+        result.recent_events[0].starts_with(&newest),
+        "{:?}",
+        result.recent_events[0]
+    );
+    assert!(result.recent_events[49].starts_with(&oldest_kept));
+    assert!(
+        result.recent_events[0].ends_with(&format!("{} · binance:BTCUSDT · 1h", alert.id)),
+        "{:?}",
+        result.recent_events[0]
+    );
+    let json = serde_json::to_string(&result).unwrap();
+    assert!(!json.contains("SECRET-BODY"), "{json}");
+}
+
 #[test]
 fn an_active_script_alert_that_cannot_run_is_listed_with_why() {
     let alert = |id: u64, source: &str| PineAlertSubscription {
@@ -581,6 +684,7 @@ fn an_active_script_alert_that_cannot_run_is_listed_with_why() {
         state: PineAlertState::Active,
         created_at_ms: NOW,
         webhook_endpoint_ids: Vec::new(),
+        snapshot: Some(PineAlertSnapshot::default()),
     };
     let uncompilable = "//@version=6\nindicator(\"S\")\nplot(nope)";
     let stops = "//@version=6\nindicator(\"S\")\nruntime.error(\"early\")";
@@ -599,20 +703,12 @@ fn an_active_script_alert_that_cannot_run_is_listed_with_why() {
         close: 1.0,
         volume: 1.0,
     }];
-    let applied = [
-        PineInstance::new(10, None, "S", uncompilable),
-        PineInstance::new(10, None, "S", stops),
-    ];
-    for instance in &applied {
-        alert_runs.run_active(
-            1,
-            "binance:BTCUSDT",
-            "1h",
-            &bars,
-            std::slice::from_ref(instance),
-            NOW,
-        );
-    }
+    alert_runs.run_with_test_bars(
+        "binance:BTCUSDT",
+        degenview_market_core::Timeframe::HOUR_1,
+        &bars,
+        NOW,
+    );
 
     let listed = pine_alerts(&subscriptions, &alert_runs);
     let why: Vec<_> = listed

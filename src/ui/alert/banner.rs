@@ -1,4 +1,4 @@
-//! The in-app alert banner: a capsule at the top of the window when a price alert fires, gone
+//! The in-app alert banner: a capsule at the top of the window when an alert fires, gone
 //! after six seconds or on ✕. One slot, so a newer alert replaces an older one rather than
 //! stacking.
 //!
@@ -51,6 +51,11 @@ impl SharedAlertBanner {
         lock(&self.0).show_price(event, settings, now_ms)
     }
 
+    /// Shows a script alert's name and first message line.
+    pub fn show_script(&self, id: u64, name: &str, message: &str, at: i64) {
+        lock(&self.0).show_script(id, name, message, at);
+    }
+
     pub fn is_empty(&self) -> bool {
         lock(&self.0).is_empty()
     }
@@ -96,6 +101,20 @@ impl AlertBannerState {
             shown_at_ms: now_ms,
         });
         true
+    }
+
+    pub fn show_script(&mut self, id: u64, name: &str, message: &str, at: i64) {
+        let detail = message.lines().next().unwrap_or_default();
+        let text = if detail.is_empty() {
+            name.to_owned()
+        } else {
+            format!("{name} · {detail}")
+        };
+        self.price = Some(Banner {
+            id,
+            text: text.chars().take(120).collect(),
+            shown_at_ms: at,
+        });
     }
 
     pub fn dismiss_price(&mut self) {

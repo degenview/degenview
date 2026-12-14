@@ -127,6 +127,11 @@ impl AlertRegistration {
             AlertRuntimeCommand::new(AlertRuntimeCommandPayload::Save { alert, baseline }, now);
         save.precondition = precondition;
         store.enqueue_alert_command(&save)?;
+        self.enable_monitoring(store, now);
+        Ok(save.id)
+    }
+
+    pub(in crate::app) fn enable_monitoring(&self, store: &Store, now: i64) {
         // Best effort from here: the alert itself is safely queued.
         let _ = store.enqueue_alert_command(&AlertRuntimeCommand::new(
             AlertRuntimeCommandPayload::RequestNotificationAuthorization,
@@ -144,7 +149,6 @@ impl AlertRegistration {
         if let Ok(mut control) = self.runtime_control.lock() {
             control.retrying(service_state, now);
         }
-        Ok(save.id)
     }
 
     /// Settings ▸ Alerts' Retry: registers the background service again.
@@ -201,7 +205,6 @@ impl AlertRegistration {
         }
     }
 
-    #[cfg(test)]
     pub(super) fn service_state(&self) -> AlertServiceState {
         lock(&self.runtime_control).service_state
     }

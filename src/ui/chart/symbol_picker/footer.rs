@@ -138,6 +138,7 @@ pub(super) fn return_hint(
             Some(current) => tr!("Compare with {market}", market = current),
             None => tr!("Compare").to_owned(),
         },
+        Primary::Select => tr!("Select").to_owned(),
         Primary::AddChart => tr!("Add chart").to_owned(),
         Primary::AddCard => tr!("Add card").to_owned(),
         Primary::OpenChain => tr!("Show options").to_owned(),

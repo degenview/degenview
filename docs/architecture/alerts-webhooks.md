@@ -1,42 +1,99 @@
 # Alerts and webhooks
 
-Price and Pine alerts have separate trigger pipelines but share global endpoint configuration and
-one transport.
+## Create and manage a Pine alert
 
-```text
-Price: AlertEngine → AlertHost ─────────────┐
-Pine: Session → PineSubscriptionHost ──────┼→ claim(trigger, endpoint)
-                                           └→ webhook_delivery → result row
+Choose **Create Script Alert** on an applied indicator or in Pine Studio, or choose a saved
+script from the Alerts window. Select the named condition to monitor. A single compatible
+condition is selected automatically. Named indicator conditions support an editable message
+and a delivery frequency. **Any alert() function call** uses the message and frequency of each
+call in the script. Neither option subscribes to the other kind of signal.
 
-Settings → webhook_endpoint (SQLite templates)
-         → keychain::webhook_secrets (one Keychain secret)
-```
+The Alerts window manages both price and script alerts. A script alert keeps its own copy of the
+source, resolved imports, input overrides, market, timeframe, session and bar construction. Editing
+a chart, changing layouts or deleting the original script leaves the snapshot intact. Edit an
+alert to change its inputs or market. **Update Script** explicitly picks up saved source changes.
+Verify the selected condition when updating a script, especially if a title has changed or appears
+twice. Trigger history survives edits and deletion.
 
-A script alert watches one applied instance on one chart. Chart ids start over in every tab, so a
-subscription names the tab and the chart (`ChartKey`), and `PineSubscriptionHost::reconcile` reads
-every open chart at once. When the alert's tab is not open (closed, or a row saved before alerts
-named their tab), it moves only to a chart of the same id that runs the same script source on the
-same market, which is what opening its saved layout in another tab gives; otherwise it waits. An
-active one also waits while another active alert watches that instance there, so no signal is sent
-twice (`PineAlertSubscription::arms`, shared with the creation sheet and Re-arm).
+The desktop app monitors alerts independently of its open charts. The bundled macOS login item
+takes over while the app is closed if background monitoring is enabled. Other platforms require
+the app to be running. This is local monitoring. A sleeping or offline machine can miss triggers.
+Loading old candles and repairing a data gap do not deliver historical notifications. After a
+short stall the closes of bars that ended in the last five minutes are still delivered.
 
-An instance keeps the source it was applied with, so editing a script changes no alert; taking the
-indicator off the chart switches the alert to "script changed". Re-arm rebinds it
-(`PineAlertSubscription::rearm_on`: instance, source, inputs, name) to the instance it was armed on
-if that is still there, else to the one copy of the same saved script on its chart. The host decides
-this in `reconcile`; `rearm_block` says why it cannot (no copy, several, already watched by another
-active alert, chart not open on its market), and the menu shows that as the tooltip. A change of an
-alert's source drops its run, with any compile or runtime failure it held.
+## Ownership and execution
 
-`AlertHost` is the in-app price-alert owner: it loads the snapshot, drains `alert_command`, evaluates
-crossings using caller-supplied time, and publishes triggers/unseen state. There is no separate
-login-item agent yet.
+- Price rules use `AlertHost`, `alert_command` and the price runtime lease. Pine's separate
+  `pine_runtime.lock` lets the GUI own Pine while the login item owns price evaluation.
+  `host/alert/pine_worker.rs` observes the app-open lock and releases the agent's market
+  subscriptions before relinquishing its Pine lease. The GUI reads a status mirror. Pine
+  evaluation runs on a dedicated thread outside the UI and storage locks.
+- `crates/alert-core` defines pure selector and frequency policies. Compiler metadata and
+  emitted events use a UTF-16 source offset for an individual condition in a frozen script.
+  The VM keeps its own per-call ledger for dynamic calls. Strategies expose dynamic calls only.
+- `host/pine/subscription` groups equivalent execution configurations. Each group advances
+  one controller. The router filters its realtime events per member and renders overridden
+  message templates using the bar context. Initial history, restatements, replaced history and
+  a hand-off or restart warm up silently; a warm-up's forming-bar tick claims no once-per-bar slot.
+  Changes limited to names or destinations preserve the controller. A panic while a group compiles
+  or runs is contained to that group: its alerts show the runtime failure `PINE9999` and stay
+  quiet until a different configuration, a pause and resume, a hand-off or a restart replaces the
+  group, so a lasting fault is not re-run on every pass. A panic elsewhere in a pass drops every
+  group's state and the worker resumes after five seconds; the thread itself never ends.
+- `ExecutionController` continues a run whenever the new snapshot continues the bars it saw:
+  bars cut from the front of the window, several new bars at once, or bars that resume after a
+  failed request or a repaired stream gap. Each new bar that closed is run as a realtime close,
+  and its close signals are delivered once, if the run was following the feed when it closed
+  (updates no more than five minutes apart since before the close) and it closed at most five
+  minutes ago beyond its feed's settling time; otherwise it is caught up as history. A cut window
+  is then re-based by a silent warm-up. Alerts of one execution share a run, but a close is
+  routed only to those that were running when the bar closed (`PineSubscriptionHost` keeps when
+  each became active; `AlertEvent::close_time`), however late the run reports it.
+- A bar closes by the clock only when the data covers its close: the series' `Freshness` says
+  when its bars were last current (fetch begun, live candle arrived), and the settle delay is
+  counted from then, not from the wall clock. A failed request leaves bars that are only older
+  and keeps them running; a stream gap (`Freshness::gap`) stops evaluation until a fetch repairs
+  it, and only a fetch asked for after the stream broke does: an older request's answer can end
+  short of the break.
+- `host/pine/alert_market` holds one series per canonical venue symbol, session and timeframe.
+  Matching chart publishers supply unconstructed candles. Without a current publisher, the
+  alert worker loads and pages history, groups supported feeds by listing and base interval,
+  and shares refreshes and retries. The last reader releases demand. Different base intervals
+  can require separate provider subscriptions. `security_cache` serves requested series.
+- `store/pine` checks revisions on edits. A trigger is checked against the stored row's
+  execution identity (`PineAlertSubscription::execution_identity`: source, market, timeframe and
+  session, inputs, libraries, construction, selector and frequency) rather than its revision: the
+  runner's copy can be one pass behind an edit, and a rename or a message, destination or expiry
+  edit landing at a bar close must not drop that close. The transaction that records an accepted
+  trigger also completes a one-shot condition. Deleted, paused, expired definitions and those
+  whose execution identity changed cannot claim a trigger. The bounded history carries the
+  message and revision of the copy that rendered it. Once-per-bar claims are keyed by the same
+  identity for every selector, migrated all-sites alerts included.
+  The trigger goes where the stored row says when it is claimed (webhook endpoints, desktop
+  notification and sound), not where the runner's copy says. A claim an earlier build wrote
+  without the identity still holds its bar. Clearing history leaves frequency guards intact. MCP lists recent trigger metadata only.
+- Legacy rows without snapshots never execute directly. At startup only an unambiguous restored
+  attachment can migrate automatically. A migrated definition retains all-sites behavior and a
+  backup of the original payload. Review other rows in the Alerts window.
 
-Webhook endpoints are opt-in reusable ids. `webhook_policy` validates/redacts URL and header
-templates. `webhook_delivery` claims one row per trigger/endpoint before sending, giving once-only
-delivery across processes. It performs no retries or redirects and currently uses osascript-backed
-HTTP.
+## Delivery
 
-The single Keychain secret replaces `{{secret}}` only while building a request: percent-encoded in
-the URL and raw in headers. Stored results contain status, duration, and typed error—never resolved
-URL, headers, or body.
+The GUI shares the unseen bell and banner preferences across both rule types. Native desktop
+notification support depends on the platform and packaging. Pine history records the notification
+outcome and associates webhook attempts by event ID. A successful OS request does not guarantee
+that the user saw the notification.
+
+A trigger is committed before it is delivered. When the Pine runtime changes hands (start,
+app and login item handing over, or a pass that panicked), the new owner settles what an earlier
+owner committed but did not finish, in one store transaction so only one process acts on it: a
+desktop notification still pending is sent if it was recorded in the last five minutes and marked
+failed otherwise; an owner always finishes its notifications before it releases the runtime.
+
+Endpoint IDs refer to global webhook settings. The existing transport claims each trigger and
+endpoint pair before sending, with no automatic retries or redirects. Requests run on four
+workers behind a queue of 64; a request that finds the queue full is not sent and is recorded as
+failed (`queueFull`), so an unresponsive endpoint never holds up evaluation or notifications. A
+claim left pending by a process that quit is marked failed (`interrupted`) by the next owner and
+never resent, since the request may have reached the server; if the earlier process is still
+finishing it, its real outcome replaces that mark. The Keychain secret is resolved only during request construction,
+percent-encoded in URLs and raw in headers. Delivery records exclude the resolved URL and headers.

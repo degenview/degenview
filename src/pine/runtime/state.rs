@@ -11,6 +11,8 @@ use super::containers::{Map, Matrix, Object};
 use super::reclaim::Schedule;
 use super::site_value::SiteValue;
 use super::value::RuntimeValue;
+use crate::model::alert::message::AlertMessageContext;
+use crate::model::alert::pine::PineAlertSignalKind;
 use crate::pine::builtins::alert::frequency::AlertFrequency;
 use crate::pine::builtins::ta;
 use crate::pine::outputs::{
@@ -39,8 +41,15 @@ pub struct AlertEvent {
     pub id: usize,
     /// Call-site key, so `alert.freq_once_per_bar` can fire once per bar per call.
     pub site: usize,
+    pub kind: PineAlertSignalKind,
+    /// The UTF-16 source offset of the signal, or `usize::MAX` for one from an import.
+    pub signal_site: usize,
+    /// The bar values available for a condition's customized message.
+    pub context: Option<AlertMessageContext>,
     pub bar: usize,
     pub time: i64,
+    /// When the bar closes, in the feed's own time (the same clock as `time`).
+    pub close_time: i64,
     pub message: String,
     pub frequency: AlertFrequency,
     /// Whether the execution ran on a realtime bar. Historical executions never notify.

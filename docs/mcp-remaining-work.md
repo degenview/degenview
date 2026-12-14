@@ -138,9 +138,8 @@ Reading candles and drawing are done (phase 7, widened by the drawing-tools PR).
 
 ## 5. Script alert subscriptions and a log of what they fired
 
-- DegenView stores no history of fired script alerts (`pine_alert_event` keeps only a dedupe key), so
-  `degenview_list_pine_alerts` returns subscriptions only. Persisting fired events (script, time,
-  message, delivery state) is an app feature first; then expose it read-only.
+- `degenview_list_pine_alerts` includes the most recent 50 trigger summaries. Message bodies
+  and webhook destinations remain private.
 - Creating, pausing or deleting subscriptions over MCP has no tool yet; add them behind the
   confirmation step (item 3).
 
@@ -227,7 +226,7 @@ cancellation on disconnect (see [architecture/mcp.md](architecture/mcp.md)). Lef
   Studio opens.
 - Creating a price alert goes through the sheet's Save path, which may prompt for notification
   permission.
-- Alerts, script alerts and strategies run only while DegenView does.
+- Price and Pine alerts can also run in the macOS login item. Strategies on charts require the app.
 - A debug build is far too slow to use (about 5x the CPU of release); use `--release` for manual checks.
 
 ## 12. Cleanup
