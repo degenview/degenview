@@ -149,7 +149,7 @@ impl Linked {
                         ui,
                         "BTCUSDT",
                         &member.candles,
-                        false,
+                        None,
                         None,
                         PriceScaleMode::Regular,
                         member.source,

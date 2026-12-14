@@ -300,7 +300,7 @@ fn gallery_of_event_markers() {
                             ui,
                             "AAPL",
                             candles,
-                            false,
+                            None,
                             None,
                             PriceScaleMode::Regular,
                             source,

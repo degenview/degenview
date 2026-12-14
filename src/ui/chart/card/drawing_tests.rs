@@ -106,7 +106,7 @@ impl Chart {
                 ui,
                 "BTCUSDT",
                 candles,
-                false,
+                None,
                 None,
                 scale_mode,
                 DataSource::Binance,

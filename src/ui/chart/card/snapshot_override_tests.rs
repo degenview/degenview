@@ -142,7 +142,7 @@ fn marked(harness: &mut Harness, symbol: &str) -> (bool, bool) {
                 ui,
                 symbol,
                 &candles,
-                false,
+                None,
                 None,
                 PriceScaleMode::Regular,
                 DataSource::Yahoo,
