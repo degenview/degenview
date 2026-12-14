@@ -28,7 +28,11 @@
   dollar, EUR, GBP, JPY or CHF. Take rates from `PriceUnit::rate(asset, rates)` for every value
   that crosses between chart prices and alert prices (evaluation, sheet, lines, drag, baselines);
   format with `PriceAlert::format_price`. Stored and synced as `unit`.
-- Use `ui::alert::pine_editor` from the indicator menu, Pine Studio and the Alerts manager.
+- Use `ui::alert::pine_editor` from the indicator menu, Pine Studio and the Alerts manager: a sheet (`show_sheet`) over a chart
+  or Pine Studio, but a window of its own (`show_window`, opened by `app::alert::window` centred
+  over the Alerts window) from the Alerts manager, whose small window cannot hold the script's
+  inputs beside the form. A row of inputs that does not fit beside its title stacks (title, then
+  its controls wrapping): measure, never guess a width.
   Persist through the revision-checked row APIs in `store::pine`. Preserve the saved library
   resolver during ordinary edits. Update source explicitly and validate the selector again.
   The shared webhook picker returns an action for Settings and keeps the editor open.

@@ -32,9 +32,19 @@ pub(in crate::app) fn alerts_viewport_id() -> egui::ViewportId {
     egui::ViewportId::from_hash_of("degenview-alerts")
 }
 
+/// The script alert editor's window.
+pub(in crate::app) fn script_editor_viewport_id() -> egui::ViewportId {
+    egui::ViewportId::from_hash_of("degenview-script-alert-editor")
+}
+
 /// What the Alerts window keeps across frames.
 #[derive(Default)]
 struct AlertsWindowState {
+    /// Where the editor's window opened: centred on the Alerts window, and kept from then on so
+    /// it does not follow it around.
+    editor_position: Option<egui::Pos2>,
+    /// Whether the Alerts window had the focus the frame before.
+    was_focused: bool,
     /// The centre's tab, search and dialogs.
     center: AlertCenterState,
     /// The price-alert editor its Edit opened.
@@ -87,6 +97,7 @@ impl AlertsWindow {
 }
 
 /// What the Alerts window's callback reads and changes; cloned into it each frame.
+#[derive(Clone)]
 pub(super) struct AlertsWindowEnv {
     pub(super) window: AlertsWindow,
     pub(super) alert_host: Arc<Mutex<AlertHost>>,
@@ -109,9 +120,62 @@ pub(super) fn sync_viewport(ctx: &egui::Context, env: AlertsWindowEnv) {
             .with_inner_size([880.0, 600.0])
             .with_min_inner_size([760.0, 480.0]),
     );
+    let editor = script_editor_window(ctx, &env.window);
+    let for_editor = env.clone();
     ctx.show_viewport_deferred(alerts_viewport_id(), builder, move |ui, _class| {
         show(ui, &env);
     });
+    // The script alert editor is a window of its own over the Alerts window: its two columns
+    // need more room than a small Alerts window has.
+    if let Some(builder) = editor {
+        ctx.show_viewport_deferred(script_editor_viewport_id(), builder, move |ui, _class| {
+            show_script_editor_window(ui, &for_editor);
+        });
+    }
+}
+
+/// The builder of the editor's window while an editor is open, centred over the Alerts window
+/// the first time.
+fn script_editor_window(
+    ctx: &egui::Context,
+    window: &AlertsWindow,
+) -> Option<egui::ViewportBuilder> {
+    let mut state = lock(&window.state);
+    let Some(editor) = &state.script_editor else {
+        state.editor_position = None;
+        return None;
+    };
+    let [width, height] = pine_editor::window_size(&editor.state);
+    let title = pine_editor::window_title(&editor.state);
+    if state.editor_position.is_none() {
+        state.editor_position = ctx
+            .input_for(alerts_viewport_id(), |input| input.viewport().outer_rect)
+            .map(|alerts| alerts.center() - egui::vec2(width, height) / 2.0);
+    }
+    let mut builder = crate::ui::window::chrome::branded(
+        egui::ViewportBuilder::default()
+            .with_title(title)
+            .with_inner_size([width, height])
+            .with_min_inner_size(pine_editor::MIN_WINDOW),
+    );
+    if let Some(position) = state.editor_position {
+        builder = builder.with_position(position);
+    }
+    Some(builder)
+}
+
+/// One frame of the script alert editor's window.
+fn show_script_editor_window(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
+    let mut window = lock(&env.window.state);
+    if ui.input(|input| input.viewport().close_requested()) {
+        window.script_editor = None;
+    } else {
+        show_script_editor(ui, &mut window, env);
+    }
+    if window.script_editor.is_none() {
+        // The app stops asking for this window on its next frame.
+        ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
+    }
 }
 
 /// One frame of the Alerts window.
@@ -135,6 +199,14 @@ fn show(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
     }
     let mut window = lock(&env.window.state);
     let window = &mut *window;
+    // With the editor open this window waits for it, as it did when the editor was a sheet over
+    // it: coming back to this window brings the editor to the front again.
+    let editor_open = window.script_editor.is_some();
+    let focused = ui.input(|input| input.viewport().focused.unwrap_or(false));
+    if editor_open && focused && !window.was_focused {
+        raise_viewport(ui.ctx(), script_editor_viewport_id());
+    }
+    window.was_focused = focused;
     let script_alerts: Vec<ScriptAlertRow> = {
         let pine = lock(&env.pine_host);
         store
@@ -177,7 +249,10 @@ fn show(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
             now_ms: now_ms(),
             utc_offset_secs: crate::service::system::timezone::local_utc_offset_secs(now_ms()),
         };
-        center::show(ui, &mut window.center, &input)
+        ui.add_enabled_ui(!editor_open, |ui| {
+            center::show(ui, &mut window.center, &input)
+        })
+        .inner
     } else {
         Vec::new()
     };
@@ -317,7 +392,6 @@ fn show(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
             }
         }
     }
-    show_script_editor(ui, window, env);
     // Price-alert editor window.
     let slot = &mut window.editor;
     let mut finished = false;
@@ -432,12 +506,12 @@ fn apply_script_action(
     Ok(())
 }
 
-fn show_script_editor(ui: &egui::Ui, window: &mut AlertsWindowState, env: &AlertsWindowEnv) {
+fn show_script_editor(ui: &mut egui::Ui, window: &mut AlertsWindowState, env: &AlertsWindowEnv) {
     let Some(editor) = window.script_editor.as_mut() else {
         return;
     };
     let endpoints = lock(&env.store).webhook_endpoints_cached();
-    match pine_editor::show(ui.ctx(), &mut editor.state, &endpoints) {
+    match pine_editor::show_window(ui, &mut editor.state, &endpoints) {
         Some(PineAlertEditorOutcome::Save(mut alert)) => {
             let now = now_ms();
             if editor.resume_on_save {

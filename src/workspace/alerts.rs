@@ -198,7 +198,7 @@ impl ChartWorkspace {
     ) -> Option<WorkspaceAction> {
         let state = self.alerts.pine_editor.as_mut()?;
         let endpoints = degenview_market_core::lock::lock(&self.store).webhook_endpoints_cached();
-        match pine_editor::show(ctx, state, &endpoints)? {
+        match pine_editor::show_sheet(ctx, state, &endpoints)? {
             PineAlertEditorOutcome::Save(alert) => {
                 self.alerts.pine_editor = None;
                 Some(WorkspaceAction::SavePineAlert(alert))
