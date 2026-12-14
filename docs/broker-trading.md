@@ -238,6 +238,19 @@ request descriptions for the checklist.
   order preview is an estimate. Nothing that needs a key has run against OKX; the crate's
   `docs/okx.md` lists what is verified and what is inferred. Its demo trading mode (a header and a
   `wspap` host) is not offered. Its settings words are translated in `ui/settings/broker_words.rs`.
+* **Alpaca** (the crate's `alpaca` feature) is two venues on one adapter: **Alpaca** (US stocks and ETFs, real
+  money) and **Alpaca Paper** (the same account type with simulated money, `real_money: false`, so it
+  wears the `TEST` pill and is the way to try the adapter with a free key). Both are experimental
+  like Kraken. A key is a key ID and a secret; Alpaca's keys **cannot be limited to reading**, which
+  the setup steps and the permission note say plainly. Orders last the day (`TimeInForce::Day`) or
+  until cancelled; a fractional order, or one sized in dollars, is day only. Changing an order is
+  Alpaca's replace: the order gets a new id and the old one ends as "replaced" (no cancelled notice).
+  The balances are the account's cash and its long positions (shorts are not shown or traded);
+  Alpaca has no preview endpoint, so the preview is an estimate that also says when the market is
+  shut and when buying power is short. Prices come from the IEX feed on a free account. The crate's
+  `docs/alpaca.md` lists what is verified (only keyless refusals) and what is inferred. Its words
+  are translated in `ui/settings/broker_words.rs`. Sign-in with Alpaca (OAuth) is for market data
+  only and does not trade.
 * Two Coinbase portfolios have not been tried together against the real service. The account id is
   the key's `portfolio_uuid`; a key without one is the account `default`, which two such keys would
   share. The two-account behaviour is tested against two fake exchanges sharing one journal.

@@ -25556,3 +25556,55 @@ msgstr "截取图表图片"
 #: src/model/mcp/mod.rs
 msgid "Turn built-in indicators on a chart and set their period."
 msgstr "在图表上开启内置指标并设置其周期。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to app.alpaca.markets and switch to your live account (Alpaca's trading API for a funded brokerage account; US stocks and ETFs only)."
+msgstr "登录 app.alpaca.markets，切换到您的实盘账户（Alpaca 面向已入金经纪账户的交易 API；仅限美股和 ETF）。"
+
+#: src/ui/settings/broker_words.rs
+msgid "On the home page, open API Keys and generate a new key."
+msgstr "在首页打开 API Keys，生成一个新密钥。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Alpaca keys cannot be limited to reading: anyone who holds this key and its secret can place and cancel orders in the account. Keep them private, and if they ever leak, regenerate the key at once."
+msgstr "Alpaca 密钥无法限制为只读：任何持有此密钥及其 Secret 的人都能在账户中下单和撤单。请妥善保密；一旦泄露，请立即重新生成密钥。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the key ID and the secret now. Alpaca shows the secret only once."
+msgstr "现在就复制密钥 ID 和 Secret。Alpaca 只会显示一次 Secret。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste both into the fields below."
+msgstr "将两者粘贴到下面的字段中。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to app.alpaca.markets (a free account is enough) and switch to your paper account."
+msgstr "登录 app.alpaca.markets（免费账户即可），切换到您的模拟（paper）账户。"
+
+#: src/ui/settings/broker_words.rs
+msgid "On the home page, open API Keys and generate a new key. A paper key works only for the paper account; a live key is refused here."
+msgstr "在首页打开 API Keys，生成一个新密钥。模拟密钥只适用于模拟账户；这里会拒绝实盘密钥。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste both into the fields below. Orders placed here use simulated money: nothing real is bought or sold."
+msgstr "将两者粘贴到下面的字段中。在这里下的订单使用模拟资金：不会真正买入或卖出任何东西。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Alpaca's keys all read and trade; none can be restricted, and none can move funds. DegenView only places orders you review and confirm."
+msgstr "Alpaca 的所有密钥都可读取和交易；无法限制，也不能转移资金。DegenView 只会提交您审核并确认过的订单。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Paper keys read and trade the paper account only. No real money is involved."
+msgstr "模拟密钥只能读取和交易模拟账户，不涉及真实资金。"
+
+#: src/ui/settings/broker_words.rs
+msgid "API key ID"
+msgstr "API 密钥 ID"
+
+#: src/ui/settings/broker_words.rs
+msgid "Starts with AK for a live account, PK for a paper account"
+msgstr "实盘账户以 AK 开头，模拟账户以 PK 开头"
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown once, when the key is generated"
+msgstr "仅在生成密钥时显示一次"

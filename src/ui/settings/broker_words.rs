@@ -9,7 +9,7 @@
 
 use crate::i18n::tr;
 use degenview_brokers::{CredentialField, Descriptor, FieldChoice};
-use degenview_brokers::{binance, coinbase, kraken, okx};
+use degenview_brokers::{alpaca, binance, coinbase, kraken, okx};
 
 /// How to create a credential, one entry per step.
 pub fn setup_steps(descriptor: &Descriptor) -> Vec<String> {
@@ -75,6 +75,31 @@ pub fn setup_steps(descriptor: &Descriptor) -> Vec<String> {
                 "Copy the API key, the secret key (shown once) and the passphrase into the fields below."
             ),
         ]
+    } else if descriptor.id == alpaca::ID {
+        vec![
+            tr!(
+                "Sign in to app.alpaca.markets and switch to your live account (Alpaca's trading API for a funded brokerage account; US stocks and ETFs only)."
+            ),
+            tr!("On the home page, open API Keys and generate a new key."),
+            tr!(
+                "Alpaca keys cannot be limited to reading: anyone who holds this key and its secret can place and cancel orders in the account. Keep them private, and if they ever leak, regenerate the key at once."
+            ),
+            tr!("Copy the key ID and the secret now. Alpaca shows the secret only once."),
+            tr!("Paste both into the fields below."),
+        ]
+    } else if descriptor.id == alpaca::PAPER_ID {
+        vec![
+            tr!(
+                "Sign in to app.alpaca.markets (a free account is enough) and switch to your paper account."
+            ),
+            tr!(
+                "On the home page, open API Keys and generate a new key. A paper key works only for the paper account; a live key is refused here."
+            ),
+            tr!("Copy the key ID and the secret now. Alpaca shows the secret only once."),
+            tr!(
+                "Paste both into the fields below. Orders placed here use simulated money: nothing real is bought or sold."
+            ),
+        ]
     } else if descriptor.id == coinbase::SANDBOX_ID {
         vec![
             tr!("There is nothing to create: Coinbase's sandbox needs no API key."),
@@ -109,6 +134,12 @@ pub fn permission_note(descriptor: &Descriptor) -> &'static str {
         tr!(
             "Read lets DegenView read balances and orders. Trade lets it place, change and cancel spot orders. Withdraw is never needed."
         )
+    } else if descriptor.id == alpaca::ID {
+        tr!(
+            "Alpaca's keys all read and trade; none can be restricted, and none can move funds. DegenView only places orders you review and confirm."
+        )
+    } else if descriptor.id == alpaca::PAPER_ID {
+        tr!("Paper keys read and trade the paper account only. No real money is involved.")
     } else if descriptor.id == coinbase::SANDBOX_ID {
         tr!("No key is used, so there is nothing to grant. Press Connect.")
     } else {
@@ -148,6 +179,13 @@ pub fn field_label(descriptor: &Descriptor, field: &CredentialField) -> &'static
             _ => {}
         }
     }
+    if descriptor.id == alpaca::ID || descriptor.id == alpaca::PAPER_ID {
+        match field.key {
+            alpaca::FIELD_KEY_ID => return tr!("API key ID"),
+            alpaca::FIELD_SECRET_KEY => return tr!("Secret key"),
+            _ => {}
+        }
+    }
     field.label
 }
 
@@ -182,6 +220,15 @@ pub fn field_hint(descriptor: &Descriptor, field: &CredentialField) -> &'static 
             _ => {}
         }
     }
+    if descriptor.id == alpaca::ID || descriptor.id == alpaca::PAPER_ID {
+        match field.key {
+            alpaca::FIELD_KEY_ID => {
+                return tr!("Starts with AK for a live account, PK for a paper account");
+            }
+            alpaca::FIELD_SECRET_KEY => return tr!("Shown once, when the key is generated"),
+            _ => {}
+        }
+    }
     field.hint
 }
 
@@ -209,13 +256,15 @@ mod tests {
     use crate::i18n::{Locale, with_locale};
     use degenview_brokers::FieldKind;
 
-    fn known() -> [&'static Descriptor; 5] {
+    fn known() -> [&'static Descriptor; 7] {
         [
             &coinbase::DESCRIPTOR,
             &coinbase::SANDBOX_DESCRIPTOR,
             &binance::DESCRIPTOR,
             &kraken::DESCRIPTOR,
             &okx::DESCRIPTOR,
+            &alpaca::DESCRIPTOR,
+            &alpaca::PAPER_DESCRIPTOR,
         ]
     }
 

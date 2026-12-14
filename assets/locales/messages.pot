@@ -766,6 +766,10 @@ msgstr ""
 msgid "API key"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "API key ID"
+msgstr ""
+
 #: src/ui/settings/api_keys.rs
 msgid "API key configured"
 msgstr ""
@@ -1720,6 +1724,13 @@ msgstr ""
 msgid "Alpaca isn't set up"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Alpaca keys cannot be limited to reading: anyone who holds this key and its "
+"secret can place and cancel orders in the account. Keep them private, and if "
+"they ever leak, regenerate the key at once."
+msgstr ""
+
 #: src/ui/fundamentals/financials/dividends.rs
 #: src/ui/fundamentals/summary/mod.rs
 msgid "Alpaca lists no dividend for this security."
@@ -1735,6 +1746,12 @@ msgstr ""
 
 #: src/service/provider_message.rs
 msgid "Alpaca refused your login. Check it in Settings"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Alpaca's keys all read and trade; none can be restricted, and none can move "
+"funds. DegenView only places orders you review and confirm."
 msgstr ""
 
 #: src/model/watchlist/mod.rs
@@ -3232,10 +3249,6 @@ msgstr ""
 
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Can't trade this market here"
-msgstr ""
-
-#: src/model/portfolio/mod.rs
-msgid "Vietnamese Dong"
 msgstr ""
 
 #: src/model/portfolio/mod.rs
@@ -5063,6 +5076,10 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Copy the answer"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the key ID and the secret now. Alpaca shows the secret only once."
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -13605,6 +13622,16 @@ msgstr ""
 msgid "On the hit number"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "On the home page, open API Keys and generate a new key."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"On the home page, open API Keys and generate a new key. A paper key works only"
+" for the paper account; a live key is refused here."
+msgstr ""
+
 #: src/ui/chart/settings/scripts/mod.rs
 msgid "On this chart"
 msgstr ""
@@ -14258,6 +14285,11 @@ msgstr ""
 msgid "Paper account not found."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Paper keys read and trade the paper account only. No real money is involved."
+msgstr ""
+
 #: src/model/paper/mod.rs
 msgid "Paper order not found."
 msgstr ""
@@ -14353,6 +14385,16 @@ msgstr ""
 
 #: src/model/annotation/link_card.rs
 msgid "Paste a link."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste both into the fields below."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Paste both into the fields below. Orders placed here use simulated money: "
+"nothing real is bought or sold."
 msgstr ""
 
 #: src/ui/drawing/content/sheet.rs
@@ -18346,6 +18388,10 @@ msgstr ""
 msgid "Shown once, when the key is created: 88 characters ending in =="
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "Shown once, when the key is generated"
+msgstr ""
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Shown when the market has any."
 msgstr ""
@@ -18406,6 +18452,18 @@ msgid ""
 "app.okx.com for the US and Australia, or my.okx.com for the EEA) and open "
 "Profile > API (Trading > API). Choose the same region below: OKX runs a "
 "separate service for each, and a key works only on its own."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Sign in to app.alpaca.markets (a free account is enough) and switch to your "
+"paper account."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Sign in to app.alpaca.markets and switch to your live account (Alpaca's "
+"trading API for a funded brokerage account; US stocks and ETFs only)."
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -18887,6 +18945,10 @@ msgstr ""
 msgid ""
 "Starts where the chart does. Use the Percent or Indexed axis to read it as a "
 "change."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Starts with AK for a live account, PK for a paper account"
 msgstr ""
 
 #: src/ui/fundamentals/financials/mod.rs
@@ -22988,6 +23050,10 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Vietnam indices"
+msgstr ""
+
+#: src/model/portfolio/mod.rs
+msgid "Vietnamese Dong"
 msgstr ""
 
 #: src/pine_studio/menu_bar/mod.rs

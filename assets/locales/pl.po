@@ -28417,3 +28417,55 @@ msgstr "Zrzuty ekranu wykresów"
 #: src/model/mcp/mod.rs
 msgid "Turn built-in indicators on a chart and set their period."
 msgstr "Włącza wbudowane wskaźniki na wykresie i ustawia ich okres."
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to app.alpaca.markets and switch to your live account (Alpaca's trading API for a funded brokerage account; US stocks and ETFs only)."
+msgstr "Zaloguj się na app.alpaca.markets i przełącz na konto rzeczywiste (API handlowe Alpaca dla zasilonego konta maklerskiego; tylko amerykańskie akcje i ETF-y)."
+
+#: src/ui/settings/broker_words.rs
+msgid "On the home page, open API Keys and generate a new key."
+msgstr "Na stronie głównej otwórz API Keys i wygeneruj nowy klucz."
+
+#: src/ui/settings/broker_words.rs
+msgid "Alpaca keys cannot be limited to reading: anyone who holds this key and its secret can place and cancel orders in the account. Keep them private, and if they ever leak, regenerate the key at once."
+msgstr "Kluczy Alpaca nie da się ograniczyć do odczytu: kto ma ten klucz i jego sekret, może składać i anulować zlecenia na koncie. Zachowaj je w tajemnicy, a jeśli kiedykolwiek wyciekną, natychmiast wygeneruj klucz ponownie."
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the key ID and the secret now. Alpaca shows the secret only once."
+msgstr "Skopiuj teraz identyfikator klucza i sekret. Alpaca pokazuje sekret tylko raz."
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste both into the fields below."
+msgstr "Wklej oba do pól poniżej."
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to app.alpaca.markets (a free account is enough) and switch to your paper account."
+msgstr "Zaloguj się na app.alpaca.markets (wystarczy darmowe konto) i przełącz na konto paper."
+
+#: src/ui/settings/broker_words.rs
+msgid "On the home page, open API Keys and generate a new key. A paper key works only for the paper account; a live key is refused here."
+msgstr "Na stronie głównej otwórz API Keys i wygeneruj nowy klucz. Klucz paper działa tylko dla konta paper; klucz rzeczywisty jest tu odrzucany."
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste both into the fields below. Orders placed here use simulated money: nothing real is bought or sold."
+msgstr "Wklej oba do pól poniżej. Zlecenia składane tutaj używają symulowanych pieniędzy: nic prawdziwego nie jest kupowane ani sprzedawane."
+
+#: src/ui/settings/broker_words.rs
+msgid "Alpaca's keys all read and trade; none can be restricted, and none can move funds. DegenView only places orders you review and confirm."
+msgstr "Wszystkie klucze Alpaca odczytują i handlują; żadnego nie da się ograniczyć i żaden nie może przenosić środków. DegenView składa tylko zlecenia, które sprawdzisz i potwierdzisz."
+
+#: src/ui/settings/broker_words.rs
+msgid "Paper keys read and trade the paper account only. No real money is involved."
+msgstr "Klucze paper odczytują i handlują tylko na koncie paper. Nie biorą w tym udziału prawdziwe pieniądze."
+
+#: src/ui/settings/broker_words.rs
+msgid "API key ID"
+msgstr "Identyfikator klucza API"
+
+#: src/ui/settings/broker_words.rs
+msgid "Starts with AK for a live account, PK for a paper account"
+msgstr "Zaczyna się od AK dla konta rzeczywistego, od PK dla konta paper"
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown once, when the key is generated"
+msgstr "Pokazywany tylko raz, przy generowaniu klucza"
