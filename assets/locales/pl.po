@@ -10676,10 +10676,6 @@ msgstr ""
 msgid "Live trading"
 msgstr "Handel na żywo"
 
-#: src/ui/settings/network/dns.rs
-msgid "Live trading requests still use your system's DNS."
-msgstr "Zapytania o handel na żywo nadal korzystają z DNS Twojego systemu."
-
 #: src/ui/broker/chart_trading.rs
 msgid "Live {side} at {broker}"
 msgstr "Handel na żywo na {side} u {broker}"

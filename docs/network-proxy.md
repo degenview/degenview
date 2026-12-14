@@ -84,9 +84,10 @@ nothing left is not kept. Unknown names are kept 30 s, a failing server 3 s. Con
 one name share one question. A change of any network setting empties the cache. Addresses alternate
 between the families, IPv4 first. The page's server check is such a lookup and needs an address.
 
-**Not covered:** live trading's REST requests (`degenview-brokers` builds its own agent and asks the
-system; its account stream does use this setting, through `dial`), the page says so; CloudKit and
-anything else the operating system does itself.
+Live trading follows it too: `proxy::BrokerNetwork` answers the crate's `Network::resolve` with
+`dns::over_https_addresses` (REST requests), and its account stream dials with `dial` (which
+resolves with `dns::resolve`). A server that fails fails the request; the system is never asked
+after it. **Not covered:** CloudKit and anything else the operating system does itself.
 
 ## Where the OS proxy comes from
 
@@ -159,7 +160,10 @@ registry call (`os/registry.rs`) is `cfg(windows)`.
   `agent::for_url` makes) mapped by the pure `to_broker_route`. Its account stream opens the
   socket with `dial` (the live-feed tunnel, so the same HTTP `CONNECT` and SOCKS5 limits: no SOCKS4
   or `https://` proxy for the stream, whose error says so) and checks the route about once a
-  second, reconnecting after a change. The crate never reads `*_PROXY` variables itself. A
+  second, reconnecting after a change. Its REST requests look names up through `Network::resolve`,
+  which `BrokerNetwork` answers from the DNS-over-HTTPS setting (`None`, the system's lookup,
+  when it is off or the name is one the server is not asked about); over a proxy the crate asks
+  for the proxy's host, not the broker's. The crate never reads `*_PROXY` variables itself. A
   `dev-mock-broker` loopback exchange is local, so it stays direct. Tested against in-process fake
   proxies in the crate and for the mapping and the routing decisions here; **not exercised**
   against a real exchange through a real proxy.

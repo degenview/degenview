@@ -16123,10 +16123,6 @@ msgid "Checking the server…"
 msgstr "सर्वर जाँचा जा रहा है…"
 
 #: src/ui/settings/network/dns.rs
-msgid "Live trading requests still use your system's DNS."
-msgstr "लाइव ट्रेडिंग के अनुरोध अब भी आपके सिस्टम का DNS इस्तेमाल करते हैं।"
-
-#: src/ui/settings/network/dns.rs
 msgid ""
 "Looks up host names through an encrypted DNS server instead of your system's."
 msgstr "होस्ट नाम आपके सिस्टम के DNS सर्वर के बजाय एन्क्रिप्टेड DNS सर्वर से खोजे जाते हैं।"

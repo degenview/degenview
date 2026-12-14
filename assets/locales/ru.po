@@ -15943,10 +15943,6 @@ msgid "Checking the server…"
 msgstr "Проверка сервера…"
 
 #: src/ui/settings/network/dns.rs
-msgid "Live trading requests still use your system's DNS."
-msgstr "Запросы реальной торговли по-прежнему используют DNS вашей системы."
-
-#: src/ui/settings/network/dns.rs
 msgid ""
 "Looks up host names through an encrypted DNS server instead of your system's."
 msgstr "Имена хостов определяются через зашифрованный DNS-сервер вместо системного."

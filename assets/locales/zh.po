@@ -14943,10 +14943,6 @@ msgid "Checking the server…"
 msgstr "正在检查服务器…"
 
 #: src/ui/settings/network/dns.rs
-msgid "Live trading requests still use your system's DNS."
-msgstr "实盘交易请求仍使用系统的 DNS。"
-
-#: src/ui/settings/network/dns.rs
 msgid ""
 "Looks up host names through an encrypted DNS server instead of your system's."
 msgstr "通过加密的 DNS 服务器解析主机名，而不是使用系统的 DNS 服务器。"
