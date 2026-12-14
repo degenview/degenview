@@ -25013,3 +25013,43 @@ msgstr "Actualizar script…"
 #: src/ui/alert/pine_editor.rs
 msgid "{name} · line {line}:{column}"
 msgstr "{name} · línea {line}:{column}"
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to okx.com and open Profile > API (Trading > API). Only accounts registered on the global okx.com work; accounts registered in the US or the EEA use other servers and are not supported."
+msgstr "Inicia sesión en okx.com y abre Perfil > API (Trading > API). Solo funcionan las cuentas registradas en el okx.com global; las registradas en EE. UU. o en el EEE usan otros servidores y no son compatibles."
+
+#: src/ui/settings/broker_words.rs
+msgid "Create an API key for trading (not a demo key). Choose a passphrase and keep it: OKX asks for it with every request and cannot show it again."
+msgstr "Crea una clave API para operar (no una clave de demo). Elige una frase de contraseña y guárdala: OKX la pide en cada solicitud y no puede volver a mostrarla."
+
+#: src/ui/settings/broker_words.rs
+msgid "Tick Read. Tick Trade only if you want to place orders from DegenView."
+msgstr "Marca Read. Marca Trade solo si quieres enviar órdenes desde DegenView."
+
+#: src/ui/settings/broker_words.rs
+msgid "Do not tick Withdraw. DegenView never moves funds and does not need it."
+msgstr "No marques Withdraw. DegenView nunca mueve fondos y no lo necesita."
+
+#: src/ui/settings/broker_words.rs
+msgid "Under IP access, link the key to this computer's public IP address. OKX then refuses the key anywhere else; OKX may also delete a key that has no IP address after a period of not being used."
+msgstr "En IP access, vincula la clave a la dirección IP pública de este ordenador. OKX rechazará entonces la clave desde cualquier otro sitio; además, OKX puede borrar una clave sin dirección IP tras un tiempo sin usarla."
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key, the secret key (shown once) and the passphrase into the fields below."
+msgstr "Copia la clave API, la clave secreta (solo se muestra una vez) y la frase de contraseña en los campos de abajo."
+
+#: src/ui/settings/broker_words.rs
+msgid "Read lets DegenView read balances and orders. Trade lets it place, change and cancel spot orders. Withdraw is never needed."
+msgstr "Read permite a DegenView leer saldos y órdenes. Trade le permite enviar, cambiar y cancelar órdenes spot. Nunca hace falta Withdraw."
+
+#: src/ui/settings/broker_words.rs
+msgid "Passphrase"
+msgstr "Frase de contraseña"
+
+#: src/ui/settings/broker_words.rs
+msgid "A UUID, 36 characters with dashes"
+msgstr "Un UUID, 36 caracteres con guiones"
+
+#: src/ui/settings/broker_words.rs
+msgid "The one you chose when you created the key"
+msgstr "La que elegiste al crear la clave"

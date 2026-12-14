@@ -366,6 +366,10 @@ msgstr ""
 msgid "A SOCKS5 proxy; it looks up host names itself."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "A UUID, 36 characters with dashes"
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "A WebSocket that sends JSON messages. Each is stored as it arrives."
 msgstr ""
@@ -4898,6 +4902,12 @@ msgstr ""
 msgid "Copy the API key from the developer dashboard."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Copy the API key, the secret key (shown once) and the passphrase into the "
+"fields below."
+msgstr ""
+
 #: src/ui/settings/api_keys.rs
 msgid "Copy the account ID and the token here."
 msgstr ""
@@ -5387,6 +5397,12 @@ msgstr ""
 msgid ""
 "Create an API key and choose System generated (HMAC). Other key types are not "
 "supported."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Create an API key for trading (not a demo key). Choose a passphrase and keep "
+"it: OKX asks for it with every request and cannot show it again."
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -6446,6 +6462,10 @@ msgstr ""
 
 #: src/ui/settings/broker_words.rs
 msgid "Do not tick Transfer. DegenView never moves funds and does not need it."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Do not tick Withdraw. DegenView never moves funds and does not need it."
 msgstr ""
 
 #: src/ui/pine/settings_popover.rs
@@ -13916,6 +13936,10 @@ msgstr ""
 msgid "Partial: the script ran out of time during bar {bars}."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "Passphrase"
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/data_sources/sheet/request.rs
 #: src/ui/settings/network/mod.rs
@@ -15118,6 +15142,12 @@ msgstr ""
 
 #: src/model/mcp/operation.rs
 msgid "Read a data source again"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Read lets DegenView read balances and orders. Trade lets it place, change and "
+"cancel spot orders. Withdraw is never needed."
 msgstr ""
 
 #: src/pine_studio/ai/tools.rs
@@ -17799,6 +17829,13 @@ msgid ""
 "then API)."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Sign in to okx.com and open Profile > API (Trading > API). Only accounts "
+"registered on the global okx.com work; accounts registered in the US or the "
+"EEA use other servers and are not supported."
+msgstr ""
+
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "Sign in with Alpaca"
 msgstr ""
@@ -19797,6 +19834,10 @@ msgstr ""
 msgid "The number of the line the caret is on."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "The one you chose when you created the key"
+msgstr ""
+
 #: src/ui/chart/settings/appearance.rs
 msgid "The order and the separators of a date."
 msgstr ""
@@ -20914,6 +20955,10 @@ msgid ""
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
+msgid "Tick Read. Tick Trade only if you want to place orders from DegenView."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
 msgid "Tick View, and Trade only if you want to place orders from DegenView."
 msgstr ""
 
@@ -21640,6 +21685,13 @@ msgstr ""
 msgid ""
 "Under IP access restrictions, restrict the key to this computer's public IP "
 "address. Binance then refuses the key anywhere else."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Under IP access, link the key to this computer's public IP address. OKX then "
+"refuses the key anywhere else; OKX may also delete a key that has no IP "
+"address after a period of not being used."
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
