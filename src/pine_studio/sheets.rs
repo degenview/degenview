@@ -1,11 +1,10 @@
 //! The modal sheets: New Script, Rename, the delete confirmation and the error alert. Ported from
 //! `ScriptNameSheet` and the `PineStudioView` dialogs.
 
-use super::{AlertSheet, PineStudio, PineStudioAction, Sheet, library::unsaved};
+use super::{PineStudio, PineStudioAction, Sheet, library::unsaved};
 use crate::i18n::tr;
-use crate::model::alert::pine::ArmingFacts;
 use crate::model::pine::script::ScriptId;
-use crate::ui::alert::pine_editor::{self, PineAlertEditorInput, PineAlertEditorOutcome};
+use crate::ui::alert::pine_editor::{self, PineAlertEditorOutcome, PineAlertEditorState};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::sheet;
 use crate::ui::kit::{self, Confirm, ConfirmOutcome};
@@ -167,50 +166,34 @@ impl PineStudio {
         }
     }
 
-    /// The Create Script Alert sheet: arms the script's `alert()` calls on the focused chart.
-    fn alert_sheet(&mut self, ctx: &egui::Context, mut sheet: Box<AlertSheet>) -> Option<Sheet> {
-        let chart = sheet.chart.clone();
-        let facts = ArmingFacts {
-            loaded: true,
-            instance_exists: true,
-            source_loaded: true,
-            call_sites: sheet.call_sites.len(),
-            duplicate_exists: sheet.duplicate_exists,
-        };
-        let input = PineAlertEditorInput {
-            chart_title: &chart.title,
-            source_name: &chart.source_name,
-            timeframe: &chart.timeframe,
-            script_name: &sheet.name,
-            facts,
-            call_sites: &sheet.call_sites,
-            endpoints: &sheet.endpoints,
-        };
-        match pine_editor::show(ctx, &mut sheet.state, &input) {
-            Some(PineAlertEditorOutcome::Create {
-                note,
-                webhook_endpoint_ids,
-            }) => {
-                self.actions.push(PineStudioAction::CreateAlert {
-                    on: chart.on,
-                    instance_id: sheet.instance.id,
-                    script_id: sheet.instance.script_id.clone(),
-                    script_name: sheet.name.clone(),
-                    source: sheet.source.clone(),
-                    inputs: sheet.instance.inputs.clone(),
-                    symbol_key: chart.symbol_key.clone(),
-                    timeframe: chart.timeframe.clone(),
-                    note,
-                    webhook_endpoint_ids,
-                });
+    fn alert_sheet(
+        &mut self,
+        ctx: &egui::Context,
+        mut state: Box<PineAlertEditorState>,
+    ) -> Option<Sheet> {
+        let endpoints = degenview_market_core::lock::lock(&self.shared).webhook_endpoints_cached();
+        match pine_editor::show_sheet(ctx, &mut state, &endpoints) {
+            Some(PineAlertEditorOutcome::Save(alert)) => {
+                self.actions.push(PineStudioAction::SavePineAlert(alert));
                 None
             }
             Some(PineAlertEditorOutcome::Cancel) => None,
             Some(PineAlertEditorOutcome::OpenWebhookSettings) => {
                 self.actions.push(PineStudioAction::OpenWebhookSettings);
-                Some(Sheet::Alert(sheet))
+                Some(Sheet::Alert(state))
             }
-            None => Some(Sheet::Alert(sheet)),
+            Some(PineAlertEditorOutcome::OpenMarketSettings(source)) => {
+                use degenview_market_core::DataSource;
+                let action = match source {
+                    DataSource::Alpaca => Some(PineStudioAction::OpenAlpacaSettings),
+                    DataSource::Oanda => Some(PineStudioAction::OpenOandaSettings),
+                    DataSource::Tiingo => Some(PineStudioAction::OpenTiingoSettings),
+                    _ => None,
+                };
+                self.actions.extend(action);
+                Some(Sheet::Alert(state))
+            }
+            None => Some(Sheet::Alert(state)),
         }
     }
 

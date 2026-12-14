@@ -1131,10 +1131,6 @@ msgstr "Dodaj obraz"
 msgid "Add in Settings"
 msgstr "Dodaj w Ustawieniach"
 
-#: src/model/alert/pine.rs
-msgid "Add its script to the chart to re-arm it"
-msgstr "Dodaj jego skrypt do wykresu, aby go ponownie uzbroić"
-
 #: src/ui/drawing/properties/fib_pages.rs src/ui/drawing/properties/tests.rs
 msgid "Add level"
 msgstr "Dodaj poziom"
@@ -1193,10 +1189,6 @@ msgstr "Dodaj tajną wartość, którą {token} reprezentuje."
 #: src/service/provider_message.rs
 msgid "Add this provider's API key in Settings to see its quotes"
 msgstr "Dodaj klucz API tego dostawcy w Ustawieniach, aby zobaczyć jego ceny."
-
-#: src/pine_studio/commands.rs
-msgid "Add this script to the focused chart before creating an alert."
-msgstr "Dodaj ten skrypt do skupionego wykresu przed tworzeniem powiadomienia."
 
 #: src/pine_studio/library/script_actions.rs
 msgid "Add to Chart"
@@ -1411,10 +1403,6 @@ msgstr "Airdrop"
 msgid "Alert"
 msgstr "Alerty"
 
-#: src/ui/alert/pine_editor.rs
-msgid "Alert Webhooks"
-msgstr "Webhooki powiadomień"
-
 #: src/ui/alert/editor.rs
 msgid "Alert me when the price"
 msgstr "Powiadom mnie, gdy cena"
@@ -1443,10 +1431,6 @@ msgstr "Alarmy nie są dostępne dla tego wykresu."
 #: src/ui/alert/center.rs
 msgid "Alerts are only checked while DegenView is open."
 msgstr "Powiadomienia są sprawdzane tylko wtedy, gdy DegenView jest otwarte."
-
-#: src/ui/alert/pine_editor.rs
-msgid "Alerts in this script"
-msgstr "Powiadomienia w tym skrypcie"
 
 #: src/ui/alert/center.rs
 msgid "Alerts keep being checked when DegenView is closed."
@@ -1714,10 +1698,6 @@ msgstr "Alpaca nie wykazuje żadnej dywidendy dla tego papieru wartościowego."
 msgid "Alpaca only shows the secret once."
 msgstr "Alpaca pokazuje sekret tylko raz."
 
-#: src/model/alert/pine.rs
-msgid "Already armed"
-msgstr "Już uzbrojony"
-
 #: src/model/watchlist/mod.rs
 msgid "Already in Watchlist"
 msgstr "Już na liście obserwowanych"
@@ -1966,10 +1946,6 @@ msgstr[2] ""
 "Zastosowano automatycznie · {count} zmian (+{added} −{removed}). Cofnięcie "
 "przywraca stary skrypt."
 
-#: src/ui/alert/pine_editor.rs
-msgid "Applied on {chart} · {timeframe}"
-msgstr "Zastosowano na {chart} · {timeframe}"
-
 #: src/model/chart/template/mod.rs
 msgid "Applied the appearance to {count} chart."
 msgid_plural "Applied the appearance to {count} charts."
@@ -2048,11 +2024,6 @@ msgstr "Zastosuj"
 #: src/model/mcp/operation.rs
 msgid "Apply a script to a chart"
 msgstr "Zastosuj skrypt do wykresu"
-
-#: src/ui/alert/script_list.rs
-msgid "Apply a script with alert() calls, then create an alert from it."
-msgstr ""
-"Zastosuj skrypt z wywołaniami alert(), a następnie utwórz z niego alert."
 
 #: src/pine_studio/drawer/intro.rs
 msgid "Apply a strategy to the preview chart."
@@ -3162,10 +3133,6 @@ msgstr ""
 msgid "Can place orders"
 msgstr "Można składać zlecenia"
 
-#: src/ui/alert/pine_editor.rs
-msgid "Can't arm"
-msgstr "Nie można uzbroić"
-
 #: src/model/portfolio/editor.rs src/ui/paper/account_sheet.rs
 msgid "Can't be negative."
 msgstr "Nie może być ujemne"
@@ -3629,10 +3596,6 @@ msgstr "Wyświetl wszystkie opcje razem na wykresie"
 #: src/ui/workspace/toolbar.rs
 msgid "Chart grid"
 msgstr "Siatka wykresu"
-
-#: src/ui/alert/script_list.rs
-msgid "Chart not open"
-msgstr "Wykres nie jest otwarty"
 
 #: src/model/drawings/tool.rs
 msgid "Chart patterns"
@@ -8103,26 +8066,11 @@ msgid "Fires on each crossing, re-arming in between."
 msgstr ""
 "Wystrzeliwuje się przy każdym przecięciu, rozbrajając się pomiędzy nimi."
 
-#: src/ui/alert/pine_editor.rs
-msgid "Fires on live bars of {chart} · {timeframe}"
-msgstr "Wystrzeliwuje się na żywych świecach {chart} · {timeframe}"
-
 #: src/ui/alert/editor.rs
 msgid "Fires once, then waits until you turn it back on."
 msgstr ""
 "Wystrzeliwuje się raz, a następnie czeka na ponowne włączenie przez "
 "użytkownika."
-
-#: src/ui/alert/pine_editor.rs
-msgid ""
-"Fires only while this chart shows this symbol and timeframe and its live "
-"feed is running. Taking the indicator off the chart stops the alert until "
-"you add its script again and re-arm it."
-msgstr ""
-"Wyzwalany tylko wtedy, gdy ten wykres wyświetla ten symbol i interwał oraz "
-"jego żywy strumień danych jest włączony. Usuwając wskaźnik z wykresu, alert "
-"zostaje zatrzymany, dopóki nie dodasz ponownie jego skryptu i nie aktywujesz "
-"go."
 
 #: src/ui/settings/data_sources/detail.rs
 msgid "First"
@@ -9603,10 +9551,6 @@ msgstr "Wskaźnik"
 msgid "Indicator inputs"
 msgstr "Ustawienia wskaźnika"
 
-#: src/model/alert/pine.rs
-msgid "Indicator removed"
-msgstr "Wskaźnik usunięty"
-
 #: src/model/chart/context/mod.rs src/ui/chart/settings/status_line.rs
 msgid "Indicator titles"
 msgstr "Tytuły wskaźników"
@@ -9816,14 +9760,6 @@ msgstr "Jej przezroczystość określa, jak intensywne jest wypełnienie."
 #: src/ui/chart/card/overlay_card.rs src/ui/chart/settings/overlay.rs
 msgid "Its own scale"
 msgstr "Własna skala"
-
-#: src/model/alert/pine.rs
-msgid ""
-"Its script is on the chart more than once. Remove the extra copies to re-arm "
-"it."
-msgstr ""
-"Jego skrypt jest na wykresie więcej niż raz. Usuń dodatkowe kopie, aby "
-"ponownie go uzbroić."
 
 #: src/ui/settings/data_sources/mod.rs
 msgid ""
@@ -10981,10 +10917,6 @@ msgstr ""
 msgid "Looking for installed fonts…"
 msgstr "Szukanie zainstalowanych czcionek..."
 
-#: src/ui/alert/pine_editor.rs
-msgid "Looking for its alert calls."
-msgstr "Szukanie wywołań alertów"
-
 #: src/ui/broker/panel.rs
 msgid "Looking the order up at the broker…"
 msgstr "Pobieranie informacji o zleceniu u brokera…"
@@ -11390,10 +11322,6 @@ msgstr ""
 #: src/ui/webhook/picker.rs
 msgid "Message"
 msgstr "Wiadomość"
-
-#: src/model/alert/pine.rs
-msgid "Message set by the script"
-msgstr "Wiadomość ustawiona przez skrypt"
 
 #: src/ui/pine/logs_view/mod.rs
 msgid ""
@@ -12155,10 +12083,6 @@ msgstr "Brak dostępu"
 msgid "No account"
 msgstr "Brak konta"
 
-#: src/model/alert/pine.rs
-msgid "No alerts in this script"
-msgstr "Brak powiadomień w tym skrypcie"
-
 #: src/ui/broker/panel.rs
 msgid "No balances"
 msgstr "Brak sald"
@@ -12460,10 +12384,6 @@ msgstr "Brak podglądu. Wybierz Podgląd na pasku narzędzi karty, aby go pobra�
 #: src/ui/fundamentals/labels.rs src/ui/portfolio/statistics/win_rate.rs
 msgid "No price"
 msgstr "Brak ceny"
-
-#: src/ui/alert/center.rs
-msgid "No price alerts yet"
-msgstr "Brak powiadomień o cenie"
 
 #: src/model/chart/context/mod.rs
 msgid "No price at this point"
@@ -12954,10 +12874,6 @@ msgstr "Nic jeszcze tego rozmiaru"
 #: src/ui/tradingview/result.rs
 msgid "Nothing to Import Yet"
 msgstr "Nic do zaimportowania jeszcze"
-
-#: src/ui/alert/pine_editor.rs
-msgid "Nothing to arm yet."
-msgstr "Nic jeszcze do uzbrojenia."
 
 #: src/pine_studio/preview/chart.rs
 msgid "Nothing to chart"
@@ -13466,13 +13382,6 @@ msgstr "Otwórz stronę API Tiingo"
 msgid "Open a Script"
 msgstr "Otwórz skrypt"
 
-#: src/pine_studio/commands.rs
-msgid ""
-"Open a chart first: a script alert watches one chart's market and timeframe."
-msgstr ""
-"Otwórz wykres jako pierwszy: alert skryptu monitoruje rynek i interwał "
-"jednego wykresu."
-
 #: src/ui/chart/indicator_host.rs
 msgid "Open a chart to add indicators to it."
 msgstr "Otwórz wykres, aby dodać do niego wskaźniki."
@@ -13508,10 +13417,6 @@ msgstr "Otwórz w nowej karcie"
 #: src/ui/chart/symbol_picker/detail/mod.rs
 msgid "Open interest"
 msgstr "Otwarte pozycje"
-
-#: src/model/alert/pine.rs
-msgid "Open its chart on the same market to re-arm it"
-msgstr "Otwórz wykres tego samego rynku, aby ponownie aktywować powiadomienie"
 
 #: src/ui/drawing/layer/menu.rs src/ui/drawing/properties/content.rs
 msgid "Open link"
@@ -13747,14 +13652,6 @@ msgstr "Inne liczby"
 #: src/ui/tradingview/choose/symbols.rs
 msgid "Other provider"
 msgstr "Inny dostawca"
-
-#: src/ui/alert/script_list.rs
-msgid "Other session on chart"
-msgstr "Inna sesja na wykresie"
-
-#: src/ui/alert/script_list.rs
-msgid "Other symbol on chart"
-msgstr "Inny symbol na wykresie"
 
 #: src/model/editor_theme/roles.rs
 msgid "Other uses of the name under the caret."
@@ -15130,10 +15027,6 @@ msgstr "Wskaźniki"
 msgid "Ray"
 msgstr "Promień"
 
-#: src/ui/alert/script_list.rs
-msgid "Re-arm"
-msgstr "Ponowne uzbrojenie"
-
 #: src/ui/alert/center.rs
 msgid "Re-arming"
 msgstr "Przeładowanie"
@@ -15220,10 +15113,6 @@ msgstr "Odczytywanie obrazu…"
 #: src/pine_studio/ai/tools.rs
 msgid "Reading the script"
 msgstr "Odczytywanie skryptu"
-
-#: src/ui/alert/pine_editor.rs
-msgid "Reading the script…"
-msgstr "Odczytywanie skryptu…"
 
 #: src/ui/settings/brokers.rs
 msgid "Reading your account…"
@@ -16778,14 +16667,6 @@ msgstr "Widły Schiffa"
 msgid "Script"
 msgstr "Skrypt"
 
-#: src/ui/alert/script_list.rs
-msgid "Script alerts are created from alert() calls in your scripts."
-msgstr "Alerty skryptu są tworzone z wywołań alert() w Twoich skryptach."
-
-#: src/ui/alert/script_list.rs
-msgid "Script changed — re-arm"
-msgstr "Skrypt został zmieniony - ponownie uzbrojony"
-
 #: src/model/alert/pine.rs src/ui/alert/script_list.rs
 msgid "Script deleted"
 msgstr "Skrypt został usunięty"
@@ -16797,10 +16678,6 @@ msgstr "Skrypt nie kompiluje się"
 #: src/pine_studio/sheets.rs
 msgid "Script name"
 msgstr "Nazwa skryptu"
-
-#: src/model/alert/pine.rs
-msgid "Script not loaded"
-msgstr "Skrypt nie został załadowany"
 
 #: src/ui/alert/script_list.rs
 msgid "Script stopped with an error"
@@ -17355,10 +17232,6 @@ msgstr "Skonfiguruj później"
 #: src/model/alert/draft/mod.rs
 msgid "Set a level to create the alert."
 msgstr "Ustaw poziom, aby utworzyć powiadomienie."
-
-#: src/model/alert/pine.rs
-msgid "Set by script"
-msgstr "Ustawione przez skrypt"
 
 #: src/workspace/pine/setup/mod.rs
 msgid "Set the “{name}” price for “{script}”"
@@ -18548,10 +18421,6 @@ msgstr "Frank szwajcarski"
 msgid "Switch a script on to run it on this chart."
 msgstr "..."
 
-#: src/model/alert/pine.rs
-msgid "Switch its chart to the {session} session to re-arm it"
-msgstr "Przełącz jego wykres na sesję „{session}”, aby go ponownie uzbroić"
-
 #: src/ui/paper/header.rs
 msgid "Switch paper account"
 msgstr "Przełącz konto demonstracyjne"
@@ -19151,14 +19020,6 @@ msgstr ""
 msgid "The account orders go to"
 msgstr "Zamówienia konta są kierowane do"
 
-#: src/ui/alert/pine_editor.rs
-msgid ""
-"The alert's message is posted as is. Frequency and re-arming work exactly as "
-"they do for notifications."
-msgstr ""
-"Wiadomość alertu jest wysyłana bez zmian. Częstotliwość i ponowne uzbrojenie "
-"działają dokładnie tak samo jak w przypadku powiadomień."
-
 #: src/host/custom/mod.rs
 msgid "The answer holds no CSV, JSON or JSON Lines rows: {error}"
 msgstr ""
@@ -19651,11 +19512,6 @@ msgid ""
 "The import stopped unexpectedly. Some of it may already have been added."
 msgstr ""
 "Import został niespodziewanie przerwany. Część mogła już zostać dodana."
-
-#: src/model/alert/pine.rs
-msgid "The indicator's script hasn't loaded yet. Try again in a moment."
-msgstr ""
-"Skrypt wskaźnika jeszcze się nie załadował. Spróbuj ponownie za chwilę."
 
 #: src/ui/settings/data_sources/words.rs
 msgid "The interval must be a whole number of minutes."
@@ -20740,14 +20596,6 @@ msgid "This image is too large to draw. Try a different size or background."
 msgstr ""
 "Ten obraz jest zbyt duży, aby go narysować. Spróbuj innego rozmiaru lub tła."
 
-#: src/model/alert/pine.rs
-msgid "This indicator already has an active alert on this chart."
-msgstr "Ten wskaźnik już ma aktywne powiadomienie na tym wykresie."
-
-#: src/model/alert/pine.rs
-msgid "This indicator is no longer applied to the chart."
-msgstr "Ten wskaźnik nie jest już stosowany do tego wykresu."
-
 #: src/model/broker/chart.rs
 msgid "This is not a market the broker can trade."
 msgstr "To nie jest rynek, na którym broker może handlować."
@@ -20931,14 +20779,6 @@ msgstr "Ten skrypt nie ma żadnych wejść ani opcji stylizacji."
 #: src/pine_studio/drawer/intro.rs
 msgid "This script has no inputs yet."
 msgstr "Ten skrypt nie ma jeszcze żadnych wejść."
-
-#: src/pine_studio/commands.rs
-msgid ""
-"This script is applied more than once. Remove the duplicate instance or arm "
-"it from the chart instance you want to watch."
-msgstr ""
-"Ten skrypt jest zastosowany więcej niż raz. Usuń duplikat lub wyłącz go z "
-"wykresu, który chcesz obserwować."
 
 #: src/pine_studio/ai/host.rs
 msgid "This script is too long to send to the assistant."
@@ -21844,10 +21684,6 @@ msgstr "Nierealizowany P&L"
 msgid "Unsupported"
 msgstr "Nieobsługiwany"
 
-#: src/ui/alert/pine_editor.rs
-msgid "Untitled script"
-msgstr "Nieprzypisany skrypt Pine"
-
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Up"
 msgstr "W górę"
@@ -22679,10 +22515,6 @@ msgstr "Webhooki"
 msgid "Webhooks {delivered}/{total} delivered"
 msgstr "Webhooks {delivered}/{total} dostarczone"
 
-#: src/ui/alert/script_list.rs
-msgid "Webhooks…"
-msgstr "Webhooks…"
-
 #: src/model/drawings/style.rs src/model/labels.rs
 msgid "Weekly candles"
 msgstr "Świece tygodniowe"
@@ -23016,11 +22848,6 @@ msgstr "Owinięcie tekstu"
 #: src/model/mcp/operation.rs
 msgid "Write a script draft"
 msgstr "Napisz szkic skryptu"
-
-#: src/ui/alert/script_list.rs
-msgid "Write and manage the scripts whose alert() calls appear here"
-msgstr ""
-"Napisz i zarządzaj skryptami, których wywołania alert() pojawiają się tutaj"
 
 #: src/ui/workspace/toolbar.rs
 msgid "Write changes to this layout a moment after you make them."
@@ -27641,3 +27468,184 @@ msgstr "Eksperymentalne: prawdziwe zlecenia na Twoim koncie {broker}. Jeszcze ni
 msgctxt "badge on a broker not yet checked with a real key"
 msgid "Experimental"
 msgstr "Eksperymentalne"
+
+#: src/ui/alert/center.rs
+msgid "Alert action failed"
+msgstr "Akcja alertu nie powiodła się"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Alert name"
+msgstr "Nazwa alertu"
+
+#: src/ui/alert/pine_editor.rs
+#: src/ui/alert/script_list.rs
+msgid "All script alerts (legacy)"
+msgstr "Wszystkie alerty skryptu (tryb dawny)"
+
+#: src/ui/alert/pine_editor.rs
+msgid "An active alert already uses these settings."
+msgstr "Aktywny alert używa już tych ustawień."
+
+#: src/ui/alert/pine_editor.rs
+#: src/ui/alert/script_list.rs
+msgid "Any alert() function call"
+msgstr "Dowolne wywołanie funkcji alert()"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Available placeholders: {placeholders}"
+msgstr "Dostępne symbole zastępcze: {placeholders}"
+
+#: src/ui/alert/center.rs
+msgid "Background monitoring available"
+msgstr "Monitorowanie w tle dostępne"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Choose a condition…"
+msgstr "Wybierz warunek…"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Choose a market…"
+msgstr "Wybierz rynek…"
+
+#: src/app/alert/window.rs
+msgid "Choose a new expiration before resuming the alert."
+msgstr "Wybierz nowy termin ważności, zanim wznowisz alert."
+
+#: src/ui/alert/pine_editor.rs
+msgid "Choose a script to see its alert conditions."
+msgstr "Wybierz skrypt, aby zobaczyć jego warunki alertu."
+
+#: src/ui/alert/pine_editor.rs
+msgid "Choose a script…"
+msgstr "Wybierz skrypt…"
+
+#: src/app/alert/mod.rs
+msgid "Could not save alert. {error}"
+msgstr "Nie udało się zapisać alertu. {error}"
+
+#: src/ui/alert/center.rs
+msgid "Desktop notification delivered"
+msgstr "Powiadomienie na pulpicie dostarczone"
+
+#: src/ui/alert/center.rs
+msgid "Desktop notification not sent"
+msgstr "Powiadomienie na pulpicie nie zostało wysłane"
+
+#: src/ui/alert/center.rs
+msgid "Desktop notification pending"
+msgstr "Powiadomienie na pulpicie oczekuje"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Desktop notifications"
+msgstr "Powiadomienia na pulpicie"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Edit Script Alert"
+msgstr "Edytuj alert skryptu"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Enter a timeframe such as 15m, 1h or 1D."
+msgstr "Wpisz interwał, na przykład 15m, 1h lub 1D."
+
+#: src/ui/alert/pine_editor.rs
+msgid "Expiration"
+msgstr "Ważność"
+
+#: src/ui/alert/pine_editor.rs
+msgid "In {count} day"
+msgid_plural "In {count} days"
+msgstr[0] "Za {count} dzień"
+msgstr[1] "Za {count} dni"
+msgstr[2] "Za {count} dni"
+
+#: src/ui/alert/script_list.rs
+msgid "Market data unavailable"
+msgstr "Dane rynkowe niedostępne"
+
+#: src/ui/alert/center.rs
+msgid "No alerts yet"
+msgstr "Brak alertów"
+
+#: src/ui/alert/pine_editor.rs
+msgid "No expiration"
+msgstr "Bez terminu ważności"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Only once"
+msgstr "Tylko raz"
+
+#: src/ui/alert/script_list.rs
+msgid "Open Chart"
+msgstr "Otwórz wykres"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Open Pine Studio to create a script first."
+msgstr "Najpierw otwórz Pine Studio, aby utworzyć skrypt."
+
+#: src/ui/alert/pine_editor.rs
+msgid "Play sound"
+msgstr "Odtwórz dźwięk"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Preview: {message}"
+msgstr "Podgląd: {message}"
+
+#: src/ui/alert/script_list.rs
+msgid "Review required"
+msgstr "Wymagane sprawdzenie"
+
+#: src/ui/alert/script_list.rs
+msgid "Review the saved configuration before monitoring this alert."
+msgstr "Sprawdź zapisaną konfigurację, zanim zaczniesz monitorować ten alert."
+
+#: src/ui/alert/script_list.rs
+msgid "Review…"
+msgstr "Sprawdź…"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Script alerts are unavailable for this market."
+msgstr "Alerty skryptów są niedostępne dla tego rynku."
+
+#: src/ui/alert/pine_editor.rs
+msgid "Script inputs"
+msgstr "Dane wejściowe skryptu"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Standard bars"
+msgstr "Standardowe świece"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Strategy order fills are unavailable as alert conditions."
+msgstr "Realizacje zleceń strategii nie są dostępne jako warunki alertu."
+
+#: src/ui/alert/pine_editor.rs
+msgid "The saved script is unavailable."
+msgstr "Zapisany skrypt jest niedostępny."
+
+#: src/ui/alert/pine_editor.rs
+msgid "The script could not be compiled."
+msgstr "Nie udało się skompilować skryptu."
+
+#: src/ui/alert/pine_editor.rs
+msgid "The script sets the message and frequency."
+msgstr "Skrypt ustawia wiadomość i częstotliwość."
+
+#: src/app/alert/window.rs
+msgid "This alert changed or was removed. Reopen it and try again."
+msgstr "Ten alert został zmieniony lub usunięty. Otwórz go ponownie i spróbuj jeszcze raz."
+
+#: src/ui/alert/pine_editor.rs
+msgid "This alert keeps running if you close or change the chart."
+msgstr "Ten alert działa dalej, jeśli zamkniesz lub zmienisz wykres."
+
+#: src/ui/alert/pine_editor.rs
+msgid "Untitled condition"
+msgstr "Warunek bez nazwy"
+
+#: src/ui/alert/script_list.rs
+msgid "Update Script…"
+msgstr "Zaktualizuj skrypt…"
+
+#: src/ui/alert/pine_editor.rs
+msgid "{name} · line {line}:{column}"
+msgstr "{name} · wiersz {line}:{column}"

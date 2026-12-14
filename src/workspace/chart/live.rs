@@ -31,6 +31,27 @@ impl ChartWorkspace {
         self.tick_link_probation(ctx);
         self.tick_overlays(ctx);
         self.update_live_feeds(ctx);
+        let now = Instant::now();
+        for chart in &mut self.charts {
+            let timeframe = chart.timeframe_in(shared);
+            chart.publish_series(timeframe, now);
+            if let Some(publisher) = &chart.series_publisher {
+                let market = chart.venue_symbol();
+                let listing = market.listing();
+                let feed = listing
+                    .plan(timeframe)
+                    .and_then(|plan| self.live_feeds.get(&(listing, plan.base())))
+                    .filter(|feed| {
+                        feed.signature()
+                            .0
+                            .iter()
+                            .any(|symbol| listing.source.same_id(market.as_str(), symbol.as_str()))
+                    })
+                    .map(LiveFeed::link)
+                    .unwrap_or_default();
+                publisher.set_feed(feed);
+            }
+        }
     }
 
     fn update_live_feeds(&mut self, ctx: &egui::Context) {
@@ -52,7 +73,7 @@ impl ChartWorkspace {
             let current = self
                 .live_feeds
                 .get(&key)
-                .is_some_and(|feed| feed.signature().0 == symbols);
+                .is_some_and(|feed| !feed.is_stopped() && feed.signature().0 == symbols);
             if !current {
                 self.live_feeds.remove(&key);
                 let feed = service::for_source(listing.source)
@@ -65,11 +86,24 @@ impl ChartWorkspace {
                 }
             }
 
-            let (updates, partial) = self
+            let (updates, partial, took_gap) = self
                 .live_feeds
                 .get(&key)
-                .map(|feed| (feed.inbox.drain(), feed.partial))
+                .map(|feed| (feed.inbox.drain(), feed.partial, feed.took_gap()))
                 .unwrap_or_default();
+            if took_gap {
+                let shared = self.shared_timeframe;
+                for chart in &mut self.charts {
+                    if chart.source == listing.source
+                        && chart.venue_symbol().listing() == listing
+                        && listing
+                            .plan(chart.timeframe_in(shared))
+                            .is_some_and(|plan| plan.base() == base)
+                    {
+                        chart.series_gap_since_ms = Some(crate::clock::now_ms());
+                    }
+                }
+            }
             let now = Instant::now();
             for (symbol, kline) in updates {
                 if partial {
@@ -154,7 +188,7 @@ impl ChartWorkspace {
             let timeframe = chart.timeframe_in(shared);
             let grid = chart.grid();
             if market::live::extend_live(grid, timeframe, &mut chart.candles, seen).is_some() {
-                chart.note_arrival(timeframe, crate::clock::now_ms());
+                chart.note_live_arrival(timeframe, crate::clock::now_ms());
             }
         }
     }
@@ -178,7 +212,7 @@ impl ChartWorkspace {
                 kline.clone(),
             ) {
                 chart.live = Some(LiveMark::new(open_time, now));
-                chart.note_arrival(timeframe, crate::clock::now_ms());
+                chart.note_live_arrival(timeframe, crate::clock::now_ms());
             }
         }
     }

@@ -418,11 +418,15 @@ mod tests {
         let alert = |bar| AlertEvent {
             id: 0,
             site: 0,
+            kind: degenview_alert_core::PineAlertSignalKind::AlertCall,
+            signal_site: 0,
+            context: None,
             bar,
             time: 0,
             message: String::new(),
             frequency: AlertFrequency::OncePerBar,
             is_realtime: false,
+            close_time: 0,
             is_confirmed: true,
         };
         let run = VisualOutput {

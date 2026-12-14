@@ -754,8 +754,7 @@ mod tests {
         let summaries = workspace.chart_summaries();
         assert_eq!(summaries.len(), 1);
         assert_eq!(summaries[0].id, btc.chart_id);
-        assert_eq!(workspace.pine_datasets().len(), 1);
-        assert_eq!(workspace.charts_candles().len(), 1);
+        assert_eq!(workspace.legacy_alert_charts().len(), 1);
         let card_chart = workspace
             .charts
             .iter()

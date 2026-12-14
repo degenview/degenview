@@ -121,8 +121,11 @@ entry and `McpCommand::domain` arm), its arms in the app's `run_mcp_command` and
   a precondition (moves on every quote and delivery). An unqueueable save is an error, never "queued".
 - Read saved scripts through `mcp::pine` with `ScriptStore` and compiler on a worker. Read
   chart-private state via `ChartWorkspace::pine_instance_views` on the app thread.
-  `degenview_list_pine_alerts` shows stored `state` and runtime `cannot_run` when an active
-  script failed. Absence can mean it hasn't run. Reports and alert history require real results.
+  `degenview_list_pine_alerts` shows stored `state` (`active`, `paused`, `triggered`, `expired`,
+  `needs_review`) and runtime `cannot_run` when an active script failed. It also lists the 50
+  newest trigger events as `recent_events` (one line each: time, alert id, market, interval; never
+  the message) when the history table can be read. Absence can mean it hasn't run. Reports and
+  alert history require real results.
 - Apply validated saved scripts and inputs via `ChartWorkspace::{insert_script,
   edit_script}` for undo, never `add_script` (it asks a person for `confirm` inputs). Drafts stay in the editor.
 - Run revision-checked `mcp::pine::{update_draft, save_script}` on the app thread via
