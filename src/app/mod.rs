@@ -630,8 +630,9 @@ impl eframe::App for DegenViewApp {
             // The root viewport is the app here, so the page is drawn in it rather than asked for
             // as a window of its own.
             self.ui_phone(ui);
-            self.tick_alerts();
-            self.alerts.show_banner(&ctx, now_ms());
+            // The same one call the desktop path makes: the banner is drawn from inside it now, so
+            // there is no second `show_banner` to make here.
+            self.tick_alerts(&ctx);
             return;
         }
         self.sync_viewports(&ctx);
