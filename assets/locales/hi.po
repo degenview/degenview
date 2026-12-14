@@ -24878,6 +24878,52 @@ msgstr "अमेरिकी स्टॉक डेटा Alpaca से आत�
 msgid "{provider} did not accept the saved login."
 msgstr "{provider} ने सहेजा गया लॉगिन स्वीकार नहीं किया।"
 
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to kraken.com and open the API settings of your account (Settings, then API)."
+msgstr "kraken.com में साइन इन करें और अपने खाते की API सेटिंग खोलें (Settings, फिर API)।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Create an API key. Tick Query Funds, Query open orders & trades and Query closed orders & trades: DegenView reads balances, orders and fills with them."
+msgstr "एक API कुंजी बनाएँ। Query Funds, Query open orders & trades और Query closed orders & trades पर टिक करें: इनसे DegenView बैलेंस, ऑर्डर और फ़िल पढ़ता है।"
+
+#: src/ui/settings/broker_words.rs
+msgid "To place orders from DegenView also tick Create & modify orders and Cancel & close orders, and under WebSocket interface choose On. Without WebSocket interface DegenView cannot follow an order live, so it does not trade with the key."
+msgstr "DegenView से ऑर्डर लगाने के लिए Create & modify orders और Cancel & close orders पर भी टिक करें, और WebSocket interface के तहत On चुनें। WebSocket interface के बिना DegenView किसी ऑर्डर को लाइव नहीं देख सकता, इसलिए वह इस कुंजी से ट्रेड नहीं करता।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Do not tick Deposit funds, Withdraw funds or Earn funds, or any permission to add or change withdrawal addresses. DegenView never moves funds and does not need them."
+msgstr "Deposit funds, Withdraw funds या Earn funds पर टिक न करें, और निकासी के पते जोड़ने या बदलने की किसी भी अनुमति पर भी नहीं। DegenView कभी फ़ंड नहीं भेजता और उसे इनकी ज़रूरत नहीं है।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Under IP address restriction, enter this computer's public IP address. Kraken then refuses the key anywhere else. Give the key an expiry date if you can."
+msgstr "IP address restriction में इस कंप्यूटर का सार्वजनिक IP पता डालें। तब Kraken इस कुंजी को किसी और जगह से स्वीकार नहीं करेगा। हो सके तो कुंजी की समाप्ति तिथि तय करें।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key and the private key (shown once) into the fields below."
+msgstr "API कुंजी और निजी कुंजी (एक ही बार दिखाई जाती है) को नीचे दिए फ़ील्ड में कॉपी करें।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Query Funds, Query open orders & trades and Query closed orders & trades let DegenView read balances, orders and fills. Create & modify orders and Cancel & close orders let it place, change and cancel spot orders, and WebSocket interface lets it follow them live. Deposit, Withdraw and Earn are never needed."
+msgstr "Query Funds, Query open orders & trades और Query closed orders & trades से DegenView बैलेंस, ऑर्डर और फ़िल पढ़ सकता है। Create & modify orders और Cancel & close orders से वह स्पॉट ऑर्डर लगा, बदल और रद्द कर सकता है, और WebSocket interface से उन्हें लाइव देख सकता है। Deposit, Withdraw और Earn की कभी ज़रूरत नहीं होती।"
+
+#: src/ui/settings/broker_words.rs
+msgid "56 characters, ending in a letter or digit"
+msgstr "56 अक्षर, जो किसी अक्षर या अंक पर समाप्त होते हैं"
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown once, when the key is created: 88 characters ending in =="
+msgstr "एक ही बार दिखाई जाती है, कुंजी बनाते समय: 88 अक्षर, जो == पर समाप्त होते हैं"
+
+#: src/trading/broker/backend.rs
+msgid "Experimental: real orders on your {broker} account. Not yet checked with a real key."
+msgstr "प्रायोगिक: आपके {broker} खाते पर असली ऑर्डर। अभी असली कुंजी से जाँचा नहीं गया है।"
+
+#: src/ui/settings/brokers.rs
+msgctxt "badge on a broker not yet checked with a real key"
+msgid "Experimental"
+msgstr "प्रायोगिक"
+
 #: src/ui/alert/center.rs
 msgid "Alert action failed"
 msgstr "अलर्ट की कार्रवाई विफल रही"

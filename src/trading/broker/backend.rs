@@ -618,7 +618,12 @@ impl TradingBackend for BrokerBackend {
             venue: TradingVenue::Broker(descriptor.id),
             name: descriptor.display_name.to_owned(),
             kind,
-            summary: if descriptor.real_money {
+            summary: if descriptor.real_money && descriptor.experimental {
+                tr!(
+                    "Experimental: real orders on your {broker} account. Not yet checked with a real key.",
+                    broker = descriptor.display_name
+                )
+            } else if descriptor.real_money {
                 tr!(
                     "Real orders on your {broker} account.",
                     broker = descriptor.display_name

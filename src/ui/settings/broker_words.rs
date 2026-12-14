@@ -9,7 +9,7 @@
 
 use crate::i18n::tr;
 use degenview_brokers::{CredentialField, Descriptor};
-use degenview_brokers::{binance, coinbase};
+use degenview_brokers::{binance, coinbase, kraken};
 
 /// How to create a credential, one entry per step.
 pub fn setup_steps(descriptor: &Descriptor) -> Vec<String> {
@@ -39,6 +39,25 @@ pub fn setup_steps(descriptor: &Descriptor) -> Vec<String> {
             ),
             tr!("Copy the API key and the secret key (shown once) into the fields below."),
         ]
+    } else if descriptor.id == kraken::ID {
+        vec![
+            tr!(
+                "Sign in to kraken.com and open the API settings of your account (Settings, then API)."
+            ),
+            tr!(
+                "Create an API key. Tick Query Funds, Query open orders & trades and Query closed orders & trades: DegenView reads balances, orders and fills with them."
+            ),
+            tr!(
+                "To place orders from DegenView also tick Create & modify orders and Cancel & close orders, and under WebSocket interface choose On. Without WebSocket interface DegenView cannot follow an order live, so it does not trade with the key."
+            ),
+            tr!(
+                "Do not tick Deposit funds, Withdraw funds or Earn funds, or any permission to add or change withdrawal addresses. DegenView never moves funds and does not need them."
+            ),
+            tr!(
+                "Under IP address restriction, enter this computer's public IP address. Kraken then refuses the key anywhere else. Give the key an expiry date if you can."
+            ),
+            tr!("Copy the API key and the private key (shown once) into the fields below."),
+        ]
     } else if descriptor.id == coinbase::SANDBOX_ID {
         vec![
             tr!("There is nothing to create: Coinbase's sandbox needs no API key."),
@@ -65,6 +84,10 @@ pub fn permission_note(descriptor: &Descriptor) -> &'static str {
         tr!(
             "Reading lets DegenView read balances and orders. Spot & Margin Trading lets it place and cancel spot orders. Withdrawals and transfers are never needed."
         )
+    } else if descriptor.id == kraken::ID {
+        tr!(
+            "Query Funds, Query open orders & trades and Query closed orders & trades let DegenView read balances, orders and fills. Create & modify orders and Cancel & close orders let it place, change and cancel spot orders, and WebSocket interface lets it follow them live. Deposit, Withdraw and Earn are never needed."
+        )
     } else if descriptor.id == coinbase::SANDBOX_ID {
         tr!("No key is used, so there is nothing to grant. Press Connect.")
     } else {
@@ -88,6 +111,13 @@ pub fn field_label(descriptor: &Descriptor, field: &CredentialField) -> &'static
             _ => {}
         }
     }
+    if descriptor.id == kraken::ID {
+        match field.key {
+            kraken::FIELD_API_KEY => return tr!("API key"),
+            kraken::FIELD_PRIVATE_KEY => return tr!("Private key"),
+            _ => {}
+        }
+    }
     field.label
 }
 
@@ -104,6 +134,15 @@ pub fn field_hint(descriptor: &Descriptor, field: &CredentialField) -> &'static 
             _ => {}
         }
     }
+    if descriptor.id == kraken::ID {
+        match field.key {
+            kraken::FIELD_API_KEY => return tr!("56 characters, ending in a letter or digit"),
+            kraken::FIELD_PRIVATE_KEY => {
+                return tr!("Shown once, when the key is created: 88 characters ending in ==");
+            }
+            _ => {}
+        }
+    }
     field.hint
 }
 
@@ -112,11 +151,12 @@ mod tests {
     use super::*;
     use crate::i18n::{Locale, with_locale};
 
-    fn known() -> [&'static Descriptor; 3] {
+    fn known() -> [&'static Descriptor; 4] {
         [
             &coinbase::DESCRIPTOR,
             &coinbase::SANDBOX_DESCRIPTOR,
             &binance::DESCRIPTOR,
+            &kraken::DESCRIPTOR,
         ]
     }
 
