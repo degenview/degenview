@@ -429,6 +429,10 @@ msgstr ""
 msgid "A day is the trading day, from 17:00 to 17:00 in New York."
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
+msgid "A demo account works."
+msgstr ""
+
 #: src/service/update/install/portable_binary.rs
 msgid "A development build does not update itself."
 msgstr ""
@@ -909,6 +913,10 @@ msgstr ""
 
 #: src/pine_studio/editor/gutter/breakpoints.rs
 msgid "Add Logpoint…"
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add MetaTrader 5…"
 msgstr ""
 
 #: src/ui/watchlist/sidebar/header.rs
@@ -4582,6 +4590,10 @@ msgstr ""
 msgid "Connect Alpaca to chart US stocks and ETFs in DegenView."
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Connect MetaTrader 5"
+msgstr ""
+
 #: src/ui/settings/window.rs
 msgid "Connect Oanda to chart forex, metals and index CFDs in DegenView."
 msgstr ""
@@ -6596,12 +6608,20 @@ msgstr ""
 msgid "Download PNG"
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Download and open the DegenView MT5 Bridge"
+msgstr ""
+
 #: src/ui/settings/tiingo.rs
 msgid "Download history in the background"
 msgstr ""
 
 #: src/model/chart/snapshot/mod.rs
 msgid "Download image"
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Download the bridge"
 msgstr ""
 
 #: src/ui/settings/storage.rs
@@ -10932,6 +10952,10 @@ msgstr ""
 msgid "Log a message instead of stopping"
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Log in to your account in MetaTrader 5"
+msgstr ""
+
 #: src/model/chart/price_scale.rs
 msgid "Logarithmic"
 msgstr ""
@@ -11087,6 +11111,10 @@ msgstr ""
 msgid ""
 "MCP credentials cannot be protected against edits to the database on this "
 "computer ({error})"
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "MOEX markets are written like SBER or GAZP"
 msgstr ""
 
 #: src/ui/settings/mcp/security.rs
@@ -13292,6 +13320,12 @@ msgid_plural "{count} earlier events. Zoom in to separate them."
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/settings/data_sources/push.rs
+msgid ""
+"One file, nothing to install. It runs on Windows, on the computer that runs "
+"MetaTrader 5 and DegenView."
+msgstr ""
+
 #: src/trading/broker/commands.rs
 msgid "One order could not be found (it may already be finished)."
 msgstr ""
@@ -14015,6 +14049,10 @@ msgstr ""
 
 #: src/ui/drawing/content/sheet.rs
 msgid "Paste the link of another post on X."
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Paste this token into the bridge and press Start"
 msgstr ""
 
 #: src/workspace/chart/context/mod.rs
@@ -15312,6 +15350,10 @@ msgstr ""
 
 #: src/ui/fundamentals/labels.rs
 msgid "Receivables"
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Receiving"
 msgstr ""
 
 #: src/pine_studio/preview/market_picker.rs
@@ -19338,6 +19380,12 @@ msgstr ""
 msgid "The book is shown again as soon as it is back."
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
+msgid ""
+"The bridge asks for your broker's clock. If you are unsure, leave it on Detect"
+" automatically and start it while the market is open."
+msgstr ""
+
 #: src/ui/broker/panel.rs
 msgid ""
 "The broker could not preview this change ({error}). It cannot be sent without "
@@ -21728,6 +21776,10 @@ msgstr ""
 msgid "Unconfirmed"
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
+msgid "In the bridge, set the DegenView address to http://127.0.0.1:{port}."
+msgstr ""
+
 #: src/ui/settings/broker_words.rs
 msgid ""
 "Under IP access restrictions, restrict the key to this computer's public IP "
@@ -22185,10 +22237,6 @@ msgstr ""
 msgid "VCI markets are written like FPT or VNINDEX"
 msgstr ""
 
-#: src/model/watchlist/text.rs
-msgid "MOEX markets are written like SBER or GAZP"
-msgstr ""
-
 #: src/ui/settings/graphics.rs
 msgid "VSync"
 msgstr ""
@@ -22463,6 +22511,10 @@ msgstr ""
 
 #: src/ui/market_flow/mod.rs
 msgid "Waiting for liquidations"
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Waiting for the bridge to connect…"
 msgstr ""
 
 #: src/model/broker/chart.rs
@@ -25799,10 +25851,6 @@ msgid "{symbol} alert: {condition} {target}, {status}"
 msgstr ""
 
 #: src/host/mcp/confirmation.rs
-msgid "{symbol} crosses {price}"
-msgstr ""
-
-#: src/host/mcp/confirmation.rs
 #: src/mcp/alert/mod.rs
 msgid "{symbol} crosses above {price}"
 msgstr ""
@@ -25810,6 +25858,11 @@ msgstr ""
 #: src/host/mcp/confirmation.rs
 #: src/mcp/alert/mod.rs
 msgid "{symbol} crosses below {price}"
+msgstr ""
+
+#: src/host/mcp/confirmation.rs
+#: src/mcp/alert/mod.rs
+msgid "{symbol} crosses {price}"
 msgstr ""
 
 #: src/host/mcp/confirmation.rs
@@ -25865,15 +25918,15 @@ msgid "{ticker} Transactions"
 msgstr ""
 
 #: src/model/alert/draft/mod.rs
-msgid "{ticker} crosses {price}"
-msgstr ""
-
-#: src/model/alert/draft/mod.rs
 msgid "{ticker} crosses above {price}"
 msgstr ""
 
 #: src/model/alert/draft/mod.rs
 msgid "{ticker} crosses below {price}"
+msgstr ""
+
+#: src/model/alert/draft/mod.rs
+msgid "{ticker} crosses {price}"
 msgstr ""
 
 #: src/model/alert/draft/mod.rs

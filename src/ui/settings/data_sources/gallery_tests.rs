@@ -84,6 +84,17 @@ fn token_sheet() -> PushSheet {
     }
 }
 
+/// The sheet of a source just made for the MetaTrader 5 bridge, which names `push_row()`'s source.
+fn metatrader_sheet(port: &str) -> PushSheet {
+    PushSheet {
+        name: "MetaTrader 5".to_owned(),
+        port: port.to_owned(),
+        preset: Some(Preset::MetaTrader5),
+        created: Some(push_row().source.id),
+        ..token_sheet()
+    }
+}
+
 fn rows() -> Vec<SourceRow> {
     vec![
         row("fund-nav.csv", ConnectionState::Connected, None, 0),
@@ -322,6 +333,22 @@ fn views() -> Vec<(&'static str, State, Input)> {
             },
             input(Vec::new()),
         ),
+        (
+            "metatrader-waiting",
+            State {
+                push: Some(metatrader_sheet("8766")),
+                ..State::default()
+            },
+            input(Vec::new()),
+        ),
+        (
+            "metatrader-receiving",
+            State {
+                push: Some(metatrader_sheet("9000")),
+                ..State::default()
+            },
+            input(vec![push_row()]),
+        ),
     ]
 }
 
@@ -333,6 +360,50 @@ fn every_view_draws_without_asking_for_anything() {
         assert_eq!(actions, [], "{name}");
         assert!(!Screen::words(&output).is_empty(), "{name}");
     }
+}
+
+#[test]
+fn the_metatrader_sheet_says_what_to_do_and_what_has_arrived() {
+    let words = |name: &str| {
+        let (_, mut state, input) = views()
+            .into_iter()
+            .find(|(view, ..)| *view == name)
+            .expect("a view");
+        let mut screen = Screen::new(egui::vec2(616.0, 700.0));
+        Screen::words(&draw(&mut screen, &mut state, &input).1).join("\n")
+    };
+    let waiting = words("metatrader-waiting");
+    assert!(waiting.contains("Connect MetaTrader 5"), "{waiting}");
+    assert!(waiting.contains("Download the bridge"), "{waiting}");
+    assert!(
+        waiting.contains("Waiting for the bridge to connect"),
+        "{waiting}"
+    );
+    // The bridge sends to port 8766 unless told: only another port is worth a line.
+    assert!(!waiting.contains("127.0.0.1"), "{waiting}");
+
+    let receiving = words("metatrader-receiving");
+    assert!(receiving.contains("Receiving"), "{receiving}");
+    assert!(!receiving.contains("Waiting for the bridge"), "{receiving}");
+    assert!(receiving.contains("http://127.0.0.1:9000"), "{receiving}");
+}
+
+#[test]
+fn the_metatrader_sheet_fits_in_a_longer_language() {
+    crate::i18n::with_locale(crate::i18n::Locale::PSEUDO, || {
+        for (name, mut state, input) in views()
+            .into_iter()
+            .filter(|(name, ..)| name.starts_with("metatrader"))
+        {
+            let mut screen = Screen::new(egui::vec2(616.0, 900.0));
+            let (_, output) = draw(&mut screen, &mut state, &input);
+            assert_eq!(
+                Screen::truncated_text(&output),
+                Vec::<String>::new(),
+                "{name}"
+            );
+        }
+    });
 }
 
 /// Pictures for a person to look at. Run by hand:

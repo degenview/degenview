@@ -384,6 +384,14 @@ Adding a database takes them too, with the file or server and the query in place
 A push source has a sheet of its own: a name, the port and what programs may do. Its token and the
 commands to send with it are shown once.
 
+**Add MetaTrader 5…** skips the form: `host::custom::push::metatrader` adds a push source named
+"MetaTrader 5" (adds symbols, removes none) and opens the sheet with the steps for the
+[DegenView MT5 Bridge](https://github.com/degenview/mt5-bridge) beside the token. The sheet looks the
+source up in the page's rows while it is open: **Waiting for the bridge to connect…** until the bridge
+has registered a symbol, then **Receiving** with the symbols and what arrived. A source is not marked
+as made for the bridge (`PushSheet::preset` lives only in the sheet), so **New token…** later shows
+the general sheet. The bridge sends to port 8766 unless told; another port adds a line saying so.
+
 Each source shows its state, symbols, file, how much it holds and which days, and rows refused.
 It can be switched off, read now, edited, duplicated, cleared or removed. Removing takes its
 symbols and their data; the file is never touched.

@@ -222,6 +222,7 @@ impl DataSourcesHost {
                 state.push = Some(push::blank(store));
                 Ok(())
             }
+            Action::AddMetaTrader => push::metatrader(store).map(|sheet| state.push = Some(sheet)),
             Action::EditPush(id) => {
                 state.push = push::of(store, &id);
                 Ok(())

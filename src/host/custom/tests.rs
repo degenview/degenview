@@ -1,5 +1,6 @@
 use super::*;
 use crate::service::custom::tests::Scratch;
+use crate::ui::settings::data_sources::Preset;
 
 #[test]
 fn a_file_is_looked_at_whole_or_in_part() {
@@ -199,4 +200,32 @@ fn what_a_thousand_series_cost() {
     each("a frame asks one market's facts", 100_000, &mut || {
         std::hint::black_box(DataSource::Custom.market_grid("MANY_500"));
     });
+}
+
+#[test]
+fn the_metatrader_source_is_added_at_once_with_what_the_bridge_needs() {
+    let store = Store::open_in_memory().unwrap();
+    let sheet = push::metatrader(&store).unwrap();
+    assert_eq!(sheet.preset, Some(Preset::MetaTrader5));
+    let id = sheet.created.expect("the source made");
+    let token = sheet.token.expect("its token, shown once");
+    assert!(token.0.starts_with("dvpush_"));
+
+    let (source, series) = held(&store, &id).expect("kept");
+    assert_eq!(source.name, "MetaTrader 5");
+    assert!(source.enabled);
+    assert!(series.is_empty());
+    // The bridge adds and describes symbols, and never removes any.
+    let Connector::Push {
+        register, delete, ..
+    } = source.connector
+    else {
+        panic!("a push source");
+    };
+    assert!(register && !delete);
+
+    // Another is another source with a token of its own.
+    let second = push::metatrader(&store).unwrap();
+    assert_ne!(second.created, Some(id));
+    assert_ne!(second.token.map(|token| token.0), Some(token.0));
 }

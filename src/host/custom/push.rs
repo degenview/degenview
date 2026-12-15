@@ -6,7 +6,7 @@ use crate::ingest::{self, ListenState};
 use crate::model::custom::Secret;
 use crate::service::custom::catalog;
 use crate::store::Store;
-use crate::ui::settings::data_sources::{PushRow, PushSheet};
+use crate::ui::settings::data_sources::{Preset, PushRow, PushSheet};
 use degenview_data::mapping::Mapping;
 use degenview_data::source::{Connector, SourceDefinition};
 use degenview_data_core::SourceStatus;
@@ -37,12 +37,31 @@ pub(super) fn of(store: &Store, id: &str) -> Option<PushSheet> {
     })
 }
 
+/// A source for the MetaTrader 5 bridge, added at once: the name and the permissions are what
+/// the bridge needs (it adds symbols and never removes any), so there is nothing to fill in.
+/// Returns the sheet that shows its token.
+pub(super) fn metatrader(store: &Store) -> Result<PushSheet, String> {
+    let sheet = PushSheet {
+        // The product's name: not interface text.
+        name: "MetaTrader 5".to_owned(),
+        preset: Some(Preset::MetaTrader5),
+        ..blank(store)
+    };
+    let kept = keep(store, &sheet)?;
+    Ok(PushSheet {
+        token: kept.token,
+        created: Some(kept.id),
+        ..sheet
+    })
+}
+
 /// Keeps what the sheet says. What stays open: nothing after a change, the token after adding,
 /// and the form with the reason when it could not be kept.
 pub(super) fn save(store: &Store, mut sheet: PushSheet) -> Option<PushSheet> {
     match keep(store, &sheet) {
-        Ok(token) => token.map(|token| PushSheet {
+        Ok(kept) => kept.token.map(|token| PushSheet {
             token: Some(token),
+            created: Some(kept.id),
             problem: None,
             ..sheet
         }),
@@ -53,8 +72,14 @@ pub(super) fn save(store: &Store, mut sheet: PushSheet) -> Option<PushSheet> {
     }
 }
 
-/// The token of a source just added.
-fn keep(store: &Store, sheet: &PushSheet) -> Result<Option<Secret>, String> {
+/// A source that was kept: which, and its token when it was just added.
+struct Kept {
+    id: String,
+    token: Option<Secret>,
+}
+
+/// Saves the source the sheet describes. The token is that of a source just added.
+fn keep(store: &Store, sheet: &PushSheet) -> Result<Kept, String> {
     let port = sheet
         .port_number()
         .ok_or_else(|| tr!("The port is a number from 1024 to 65535.").to_owned())?;
@@ -96,10 +121,11 @@ fn keep(store: &Store, sheet: &PushSheet) -> Result<Option<Secret>, String> {
             .map_err(|error| error.to_string())?;
         ingest::restart();
     }
+    let id = source.id.clone();
     catalog::save(store, source, series)
         .and_then(catalog::Changed::activate)
         .map_err(|error| error.to_string())?;
-    Ok(token)
+    Ok(Kept { id, token })
 }
 
 /// Replaces a source's token and opens the sheet that shows it.

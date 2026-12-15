@@ -1,16 +1,30 @@
 //! The sheet of a push source: its name and what programs may do, and, once, the token they
 //! send with and how.
 
-use super::{Action, State};
+use super::{Action, Input, SourceRow, State};
 use crate::i18n::tr;
 use crate::model::custom::Secret;
 use crate::ui::icons::Icon;
-use crate::ui::kit::{self, REGULAR, SEMIBOLD, sheet, size};
+use crate::ui::kit::loading::LoadingIndicator;
+use crate::ui::kit::{self, REGULAR, SEMIBOLD, Step, sheet, size, steps};
 use crate::ui::settings::window::{card, status_message};
 use crate::ui::theme;
 use eframe::egui::{self, Id, Vec2};
 
 const WIDTH: f32 = 560.0;
+
+/// Where the MetaTrader 5 bridge is downloaded.
+const METATRADER_BRIDGE_URL: &str = "https://github.com/degenview/mt5-bridge/releases/latest";
+
+/// The port the bridge sends to unless told otherwise, which is the port push sources start on.
+const DEFAULT_PORT: u16 = 8766;
+
+/// A push source made for a program DegenView knows, so that its sheet can say how to connect it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Preset {
+    /// The DegenView MT5 Bridge, which sends a MetaTrader 5 terminal's candles.
+    MetaTrader5,
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct PushSheet {
@@ -23,6 +37,10 @@ pub struct PushSheet {
     pub delete: bool,
     /// A token just made. While there is one the sheet shows it, this one time.
     pub token: Option<Secret>,
+    /// The program the source was made for, which the sheet that shows the token explains.
+    pub preset: Option<Preset>,
+    /// The source just added, whose card says what arrives while the sheet is open.
+    pub created: Option<String>,
     pub problem: Option<String>,
 }
 
@@ -35,6 +53,8 @@ impl Default for PushSheet {
             register: true,
             delete: false,
             token: None,
+            preset: None,
+            created: None,
             problem: None,
         }
     }
@@ -47,7 +67,12 @@ impl PushSheet {
     }
 }
 
-pub(super) fn show(ctx: &egui::Context, state: &mut State, actions: &mut Vec<Action>) {
+pub(super) fn show(
+    ctx: &egui::Context,
+    state: &mut State,
+    input: &Input,
+    actions: &mut Vec<Action>,
+) {
     let Some(open) = state.push.as_mut() else {
         return;
     };
@@ -58,6 +83,9 @@ pub(super) fn show(ctx: &egui::Context, state: &mut State, actions: &mut Vec<Act
             sheet::inset(ui, |ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(8.0, 8.0);
                 let title = match (&open.token, &open.editing) {
+                    (Some(_), _) if open.preset == Some(Preset::MetaTrader5) => {
+                        tr!("Connect MetaTrader 5")
+                    }
                     (Some(_), _) => tr!("Send data to DegenView"),
                     (None, Some(_)) => tr!("Edit the data source"),
                     (None, None) => tr!("Add a push source"),
@@ -68,9 +96,12 @@ pub(super) fn show(ctx: &egui::Context, state: &mut State, actions: &mut Vec<Act
                     SEMIBOLD,
                     theme::text_primary(),
                 ));
-                match open.token.clone() {
-                    Some(token) => how_to_send(ui, open, &token.0),
-                    None => form(ui, open),
+                match (open.token.clone(), open.preset) {
+                    (Some(token), Some(Preset::MetaTrader5)) => {
+                        connect_metatrader(ui, open, &token.0, input);
+                    }
+                    (Some(token), None) => how_to_send(ui, open, &token.0),
+                    (None, _) => form(ui, open),
                 }
                 if let Some(problem) = &open.problem {
                     status_message(ui, problem, true);
@@ -186,6 +217,86 @@ fn how_to_send(ui: &mut egui::Ui, open: &PushSheet, token: &str) {
     // Copied with the token, which is already shown above, so that they run as pasted.
     if kit::push_button(ui, Some(Icon::CopyDoc), tr!("Copy commands"), true).clicked() {
         ui.ctx().copy_text(format!("TOKEN={token}\n{commands}"));
+    }
+}
+
+/// What to do with the token of a source made for the MetaTrader 5 bridge, and, once the bridge
+/// sends, what has arrived.
+fn connect_metatrader(ui: &mut egui::Ui, open: &PushSheet, token: &str, input: &Input) {
+    let port_detail = match open.port_number() {
+        Some(port) if port != DEFAULT_PORT => Some(tr!(
+            "In the bridge, set the DegenView address to http://127.0.0.1:{port}.",
+            port = port
+        )),
+        _ => None,
+    };
+    let mut paste = Step::new(tr!("Paste this token into the bridge and press Start"));
+    if let Some(detail) = &port_detail {
+        paste = paste.detail(detail);
+    }
+    steps(
+        ui,
+        &[
+            Step::new(tr!("Download and open the DegenView MT5 Bridge")).detail(tr!(
+                "One file, nothing to install. It runs on Windows, on the computer that runs MetaTrader 5 and DegenView."
+            )),
+            Step::new(tr!("Log in to your account in MetaTrader 5"))
+                .detail(tr!("A demo account works.")),
+            paste,
+        ],
+        None,
+    );
+    note(
+        ui,
+        tr!("Copy the token now. DegenView does not keep it and cannot show it again."),
+    );
+    code(ui, token);
+    // The two buttons are steps 1 and 3.
+    ui.horizontal(|ui| {
+        if kit::push_button(ui, Some(Icon::CopyDoc), tr!("Copy token"), true).clicked() {
+            ui.ctx().copy_text(token.to_owned());
+        }
+        if kit::push_button(ui, Some(Icon::Download), tr!("Download the bridge"), true)
+            .on_hover_text(METATRADER_BRIDGE_URL)
+            .clicked()
+        {
+            ui.ctx()
+                .open_url(egui::OpenUrl::new_tab(METATRADER_BRIDGE_URL));
+        }
+    });
+    ui.add_space(4.0);
+    note(
+        ui,
+        tr!(
+            "The bridge asks for your broker's clock. If you are unsure, leave it on Detect automatically and start it while the market is open."
+        ),
+    );
+    let row = open
+        .created
+        .as_ref()
+        .and_then(|id| input.rows.iter().find(|row| &row.source.id == id));
+    arrival(ui, row, input.now_ms);
+}
+
+/// Whether the bridge has sent anything yet. The page is redrawn each second while it waits.
+fn arrival(ui: &mut egui::Ui, row: Option<&SourceRow>, now_ms: i64) {
+    ui.add_space(4.0);
+    match row.filter(|row| !row.series.is_empty()) {
+        Some(row) => {
+            ui.horizontal(|ui| {
+                kit::status_badge(ui, tr!("Receiving"), kit::Tone::Good);
+                super::quiet(ui, &super::symbols(&row.series));
+            });
+            super::quiet(ui, &super::coverage(row, now_ms));
+        }
+        None => {
+            ui.horizontal(|ui| {
+                ui.add(LoadingIndicator::new().size(14.0));
+                super::quiet(ui, tr!("Waiting for the bridge to connect…"));
+            });
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_secs(1));
+        }
     }
 }
 

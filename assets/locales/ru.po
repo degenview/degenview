@@ -26857,3 +26857,51 @@ msgstr "UUID, 36 символов с дефисами"
 #: src/ui/settings/broker_words.rs
 msgid "The one you chose when you created the key"
 msgstr "Та, которую вы выбрали при создании ключа"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "A demo account works."
+msgstr "Подойдёт и демо-счёт."
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add MetaTrader 5…"
+msgstr "Добавить MetaTrader 5…"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Connect MetaTrader 5"
+msgstr "Подключение MetaTrader 5"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Download and open the DegenView MT5 Bridge"
+msgstr "Скачайте и откройте DegenView MT5 Bridge"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Download the bridge"
+msgstr "Скачать Bridge"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Log in to your account in MetaTrader 5"
+msgstr "Войдите в свой счёт в MetaTrader 5"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "In the bridge, set the DegenView address to http://127.0.0.1:{port}."
+msgstr "В Bridge укажите адрес DegenView: http://127.0.0.1:{port}."
+
+#: src/ui/settings/data_sources/push.rs
+msgid "One file, nothing to install. It runs on Windows, on the computer that runs MetaTrader 5 and DegenView."
+msgstr "Один файл, ничего устанавливать не нужно. Работает в Windows, на том же компьютере, где запущены MetaTrader 5 и DegenView."
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Paste this token into the bridge and press Start"
+msgstr "Вставьте этот токен в Bridge и нажмите Start"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Receiving"
+msgstr "Получает данные"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "The bridge asks for your broker's clock. If you are unsure, leave it on Detect automatically and start it while the market is open."
+msgstr "Bridge спросит часы вашего брокера. Если не уверены, оставьте Detect automatically и запустите его, когда рынок открыт."
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Waiting for the bridge to connect…"
+msgstr "Ожидание подключения Bridge…"

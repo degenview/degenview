@@ -10,7 +10,7 @@ pub mod words;
 mod gallery_tests;
 
 pub use detail::LISTED;
-pub use push::PushSheet;
+pub use push::{Preset, PushSheet};
 pub use sheet::{From, Sheet, Step};
 
 use crate::i18n::{tr, tr_n};
@@ -119,6 +119,8 @@ pub enum Action {
     SavePush(Box<PushSheet>),
     /// Open the sheet that adds a push source.
     AddPush,
+    /// Add a push source for the MetaTrader 5 bridge and open the sheet that connects it.
+    AddMetaTrader,
     EditPush(String),
     /// Replace a push source's token with a new one.
     NewToken(String),
@@ -172,7 +174,7 @@ pub fn body(ui: &mut egui::Ui, state: &mut State, input: &Input, actions: &mut V
     }
     confirm(ui.ctx(), state, input, actions);
     sheet::show(ui.ctx(), state, actions);
-    push::show(ui.ctx(), state, actions);
+    push::show(ui.ctx(), state, input, actions);
 }
 
 fn add_button(ui: &mut egui::Ui, state: &mut State, actions: &mut Vec<Action>) -> f32 {
@@ -183,9 +185,10 @@ fn add_button(ui: &mut egui::Ui, state: &mut State, actions: &mut Vec<Action>) -
         tr!("Add a stream…"),
         tr!("Add a database…"),
         tr!("Add a push source…"),
+        tr!("Add MetaTrader 5…"),
     ];
     kit::fitted_menu(ui, &button, egui::RectAlign::BOTTOM_START, &labels, |ui| {
-        let [file, web, stream, database, push] = labels;
+        let [file, web, stream, database, push, metatrader] = labels;
         if kit::menu_item(ui, Icon::DocText, file, true, false) {
             state.sheet = Some(Sheet::default());
             ui.close();
@@ -204,6 +207,10 @@ fn add_button(ui: &mut egui::Ui, state: &mut State, actions: &mut Vec<Action>) -
         }
         if kit::menu_item(ui, Icon::Download, push, true, false) {
             actions.push(Action::AddPush);
+            ui.close();
+        }
+        if kit::menu_item(ui, Icon::BarChart, metatrader, true, false) {
+            actions.push(Action::AddMetaTrader);
             ui.close();
         }
     });
