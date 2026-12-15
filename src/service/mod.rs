@@ -92,10 +92,13 @@ pub fn streams_candles(listing: Listing) -> bool {
         .is_some_and(|stream| stream.listings().contains(&listing))
 }
 
-/// Whether a chart of `source` may extend its forming candle from the watchlist's prices: its
-/// venue has a ticker socket for watchlists (a chart's own candle stream, where it has one, wins).
-pub fn streams_quotes(source: DataSource) -> bool {
-    for_source(source).quote_stream().is_some()
+/// Whether `source`'s trades come from one connection shared by everything that wants them
+/// (`live::trades`): a chart of one of its stocks extends its forming candle from them. A chart's
+/// own candle stream, where it has one, wins.
+pub fn streams_trades(source: DataSource) -> bool {
+    for_source(source)
+        .quote_stream()
+        .is_some_and(|stream| stream.named_only())
 }
 
 /// Whether the host of `source`'s provider keeps a schedule of its own for requests (one every few

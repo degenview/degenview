@@ -12,6 +12,7 @@ use crate::model::tab::title::{MAX_CUSTOM_TITLE_CHARS, TabChart};
 use crate::model::watchlist::WatchlistInstrument;
 use crate::model::{ChartSyncSettings, Drawing, DrawingCommand, LayoutSnapshot};
 use crate::service::live::LiveFeed;
+use crate::service::live::trades::TradeFeed;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::SharedStore;
 use crate::store::indicator_picker::PickerPlace;
@@ -255,6 +256,9 @@ pub struct ChartWorkspace {
     card_env: Option<PortfolioCardEnv>,
     /// The live candle streams, by listing and the candle length streamed.
     live_feeds: HashMap<(Listing, Timeframe), LiveFeed>,
+    /// The charts' hold on each source's shared trade socket (`service::live::trades`): the
+    /// markets of the stock charts that follow its trades.
+    trade_feeds: HashMap<DataSource, TradeFeed>,
     /// The candles of every overlay market on this workspace's charts, fetched once per market.
     overlay_hub: overlay::OverlayHub,
     settings_chart: Option<u64>,
@@ -409,6 +413,7 @@ impl ChartWorkspace {
             symbol_picker: SymbolPicker::new(store.clone()),
             card_env: None,
             live_feeds: HashMap::new(),
+            trade_feeds: HashMap::new(),
             overlay_hub: overlay::OverlayHub::new(),
             settings_chart: None,
             script_popover: None,

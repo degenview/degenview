@@ -5,7 +5,7 @@
 //! requests are worth making), `catalog` (the asset list and the search over it), `funds` (which
 //! of its assets are ETFs, from the US listing directories), `wire` (the
 //! saved keys and what the statuses of each kind of request mean), `options` (chains), `quotes`
-//! (watchlist prices) and `quote_stream` (the focused row's prices, tick by tick).
+//! (watchlist prices) and `quote_stream` (the trades of the stocks readers name, tick by tick).
 
 mod catalog;
 mod funds;

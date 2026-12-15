@@ -246,19 +246,17 @@ pub fn run_linked(
 
 /// Like [`run`], for a socket whose subscriptions change while it is open: what `changes` is
 /// handed goes out on the connection there is, and a reconnect asks for the latest set.
+/// `on_link` hears the socket come up and go down, as for [`run_linked`].
 pub fn run_changing(
     session: &Session,
     changes: &Changes,
     shutdown: &AtomicBool,
+    on_link: impl FnMut(bool),
     mut on_text: impl FnMut(&str) -> bool,
 ) {
-    run_session(
-        session,
-        Some(changes),
-        shutdown,
-        |_| {},
-        |frame| frame.text().is_none_or(&mut on_text),
-    );
+    run_session(session, Some(changes), shutdown, on_link, |frame| {
+        frame.text().is_none_or(&mut on_text)
+    });
 }
 
 /// The subscriptions of an open socket, changed by its owner and sent by its thread.
@@ -280,6 +278,12 @@ impl Changes {
         let mut wanted = lock(&self.0);
         wanted.subscribe = Some(subscribe);
         wanted.unsent.extend(messages);
+    }
+
+    /// Sends `messages` on the open connection without changing what a new one asks for: a
+    /// subscription the venue has not acknowledged, asked for again.
+    pub fn send(&self, messages: Vec<String>) {
+        lock(&self.0).unsent.extend(messages);
     }
 
     /// What a new connection sends. It covers every change so far.
@@ -313,6 +317,11 @@ fn run_session(
     let mut backoff = Backoff::new();
     while !shutdown.load(Ordering::Acquire) {
         if let Ok((mut socket, route)) = connect(&session.url, &session.host, session.port) {
+            // Told to stop while the handshake was under way: signing in now would hold a venue's
+            // one connection against whoever replaces this socket.
+            if shutdown.load(Ordering::Acquire) {
+                return;
+            }
             let subscribed = match changes {
                 Some(changes) => {
                     // A quiet socket must still send a change soon.
@@ -446,13 +455,53 @@ mod tests {
             keepalive: Keepalive::Frame,
         };
         let changes = Changes::default();
-        run_changing(&session, &changes, &AtomicBool::new(false), |text| {
-            if text == "up" {
-                changes.change(vec!["latest".to_owned()], vec!["join".to_owned()]);
-            }
-            text != "again"
-        });
+        run_changing(
+            &session,
+            &changes,
+            &AtomicBool::new(false),
+            |_| {},
+            |text| {
+                if text == "up" {
+                    changes.change(vec!["latest".to_owned()], vec!["join".to_owned()]);
+                }
+                text != "again"
+            },
+        );
         assert_eq!(server.join().unwrap(), ["first", "join", "latest"]);
+    }
+
+    #[test]
+    fn a_socket_told_to_stop_during_its_handshake_never_signs_in() {
+        use std::sync::Arc;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        // The server completes the handshake late, and then waits for a first message.
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            std::thread::sleep(Duration::from_millis(600));
+            let mut socket = tungstenite::accept(stream).unwrap();
+            let _ = socket
+                .get_mut()
+                .set_read_timeout(Some(Duration::from_millis(900)));
+            matches!(socket.read(), Ok(Message::Text(_)))
+        });
+        let session = Session {
+            url: format!("ws://127.0.0.1:{port}"),
+            host: "127.0.0.1".to_owned(),
+            port,
+            subscribe: vec!["auth".to_owned()],
+            max_data_silence: Duration::from_secs(60),
+            keepalive: Keepalive::Frame,
+        };
+        let shutdown = Arc::new(AtomicBool::new(false));
+        let worker = {
+            let shutdown = Arc::clone(&shutdown);
+            std::thread::spawn(move || run(&session, &shutdown, |_| true))
+        };
+        std::thread::sleep(Duration::from_millis(150));
+        shutdown.store(true, Ordering::Release);
+        worker.join().unwrap();
+        assert!(!server.join().unwrap(), "it signed in after it was stopped");
     }
 
     #[test]

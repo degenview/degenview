@@ -1,9 +1,11 @@
 //! The forming candle of a market, from the sockets of a venue that streams candles
 //! (`degenview_market::venue::streams`): an engine on the venues. A reader (a chart's workspace,
 //! the Pine alerts) opens a [`LiveFeed`] and applies what it finds in its inbox; the sockets
-//! behind it are shared by every reader of the same markets (`hub`).
+//! behind it are shared by every reader of the same markets (`hub`). A venue whose account allows
+//! one connection and a few symbols (Alpaca's stock trades) has its own hub, `trades`.
 
 pub(crate) mod hub;
+pub(crate) mod trades;
 
 use crate::service::net::ws;
 use crate::service::notify::Notify;
