@@ -100,6 +100,14 @@ pub struct AlertSoundChoice {
     pub repeat: AlertSoundRepeat,
 }
 
+/// Which way through its level an alert fires: up through it, down through it, or either.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Way {
+    Up,
+    Down,
+    Both,
+}
+
 /// What an alert watches for. `RisesBy`/`FallsBy` carry the reference price and the
 /// target derived from it when the alert was made, so only `target` is evaluated.
 #[derive(Clone, Debug, PartialEq)]
@@ -170,44 +178,40 @@ impl AlertCondition {
         }
     }
 
-    /// Whether the price has to climb to the target (rather than fall to it). A condition that
-    /// crosses in either direction is not one of them: see [`Self::crossing`].
-    pub fn crosses_above(&self) -> bool {
-        matches!(self, Self::CrossesAbove { .. } | Self::RisesBy { .. })
+    /// The way through its level this condition fires; `None` for one this build does not know.
+    pub fn way(&self) -> Option<Way> {
+        match self {
+            Self::CrossesAbove { .. } | Self::RisesBy { .. } => Some(Way::Up),
+            Self::CrossesBelow { .. } | Self::FallsBy { .. } => Some(Way::Down),
+            Self::Crosses { .. } => Some(Way::Both),
+            Self::Unsupported { .. } => None,
+        }
     }
 
-    /// Whether the condition fires whichever way the price goes through the target.
-    pub fn crossing(&self) -> bool {
-        matches!(self, Self::Crosses { .. })
-    }
-
-    /// Whether `current` went through the target from `previous`, for this condition's
-    /// direction. Standing exactly on the level counts as reached, so touching it fires.
+    /// Whether `current` went through the target from `previous`, in the way this condition
+    /// watches. Standing exactly on the level counts as reached, so touching it fires.
     pub fn crossed(&self, previous: f64, current: f64) -> bool {
-        let Some(target) = self.target() else {
+        let (Some(target), Some(way)) = (self.target(), self.way()) else {
             return false;
         };
-        if self.crossing() {
-            (previous < target && current >= target) || (previous > target && current <= target)
-        } else if self.crosses_above() {
-            previous < target && current >= target
-        } else {
-            previous > target && current <= target
+        let up = previous < target && current >= target;
+        let down = previous > target && current <= target;
+        match way {
+            Way::Up => up,
+            Way::Down => down,
+            Way::Both => up || down,
         }
     }
 
     /// Whether a price standing at `price` is on the side of `target` the alert has yet
-    /// to cross from — i.e. the alert is armed. A crossing is always armed: it has no side to
-    /// wait on, so it is ready whatever the price.
+    /// to cross from, i.e. the alert is armed. An alert that watches both ways has no such side:
+    /// it is ready whatever the price.
     pub fn is_armed_at(&self, price: f64) -> Option<bool> {
-        if self.crossing() {
-            return Some(true);
-        }
         let target = self.target()?;
-        Some(if self.crosses_above() {
-            price < target
-        } else {
-            price > target
+        Some(match self.way()? {
+            Way::Up => price < target,
+            Way::Down => price > target,
+            Way::Both => true,
         })
     }
 }
@@ -976,8 +980,7 @@ mod tests {
     #[test]
     fn a_crossing_fires_whichever_way_the_price_goes() {
         let crossing = AlertCondition::Crosses { target: 100.0 };
-        assert!(crossing.crossing());
-        assert!(!crossing.crosses_above(), "neither side is its own");
+        assert_eq!(crossing.way(), Some(Way::Both));
         assert_eq!(crossing.target(), Some(100.0));
         assert_eq!(crossing.is_armed_at(150.0), Some(true));
         assert_eq!(crossing.is_armed_at(50.0), Some(true));
@@ -996,11 +999,11 @@ mod tests {
         let above = AlertCondition::CrossesAbove { target: 100.0 };
         assert!(above.crossed(99.0, 100.0));
         assert!(!above.crossed(101.0, 99.0));
-        assert!(!above.crossing());
+        assert_eq!(above.way(), Some(Way::Up));
         let below = AlertCondition::CrossesBelow { target: 100.0 };
         assert!(below.crossed(101.0, 100.0));
         assert!(!below.crossed(99.0, 101.0));
-        assert!(!below.crossing());
+        assert_eq!(below.way(), Some(Way::Down));
         let rises = AlertCondition::rises_by(10.0, 100.0);
         assert!(rises.crossed(109.0, 111.0));
         assert!(!rises.crossed(112.0, 109.0));
@@ -1008,16 +1011,17 @@ mod tests {
         assert!(falls.crossed(91.0, 90.0));
         assert!(!falls.crossed(89.0, 91.0));
         assert!(!AlertCondition::unsupported("x").crossed(1.0, 2.0));
+        assert_eq!(AlertCondition::unsupported("x").way(), None);
     }
 
     #[test]
     fn percent_conditions_derive_their_target() {
         let up = AlertCondition::rises_by(10.0, 100.0);
         assert!((up.target().unwrap() - 110.0).abs() < 1e-9);
-        assert!(up.crosses_above());
+        assert_eq!(up.way(), Some(Way::Up));
         let down = AlertCondition::falls_by(25.0, 80.0);
         assert!((down.target().unwrap() - 60.0).abs() < 1e-9);
-        assert!(!down.crosses_above());
+        assert_eq!(down.way(), Some(Way::Down));
     }
 
     #[test]

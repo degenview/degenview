@@ -344,16 +344,12 @@ impl AlertEngine {
                 || rewritten(&alert.previous_own, quote);
             match alert.previous_value.filter(|_| !restated) {
                 Some(previous) => {
-                    // The condition decides what a crossing is; a crossing alert is ready
-                    // again as soon as it fires, so either way through counts as a new one.
+                    // The condition decides what a crossing is and where it is ready again: an
+                    // alert that watches one way waits for the price to be back on its own side,
+                    // one that watches both ways is ready at once.
                     let crossed = alert.condition.crossed(previous, current);
-                    let opposite = alert.condition.crossing()
-                        || if alert.condition.crosses_above() {
-                            current < target
-                        } else {
-                            current > target
-                        };
-                    if !alert.armed && opposite {
+                    let ready = alert.condition.is_armed_at(current).unwrap_or(false);
+                    if !alert.armed && ready {
                         alert.armed = true;
                     }
                     if alert.armed && crossed {
@@ -378,11 +374,10 @@ impl AlertEngine {
                         if alert.frequency == AlertFrequency::Once {
                             alert.state = AlertState::Triggered;
                         }
-                        // A crossing has no side to wait on, so `armed` is meaningless for it and
-                        // must not be recorded as false: a fired every-time crossing is ready
-                        // again on the very next quote. An above/below alert does disarm and waits
-                        // to go back across.
-                        alert.armed = alert.condition.crossing();
+                        // Armed again only where the price already stands on the alert's own
+                        // side: never for one that watches one way, always for one that
+                        // watches both.
+                        alert.armed = ready;
                     }
                 }
                 // The first quote, and a correction, only say which side the price is on.

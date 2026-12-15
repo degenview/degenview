@@ -11,7 +11,7 @@
 
 use crate::i18n::{tr, tr_n};
 use crate::model::Anchor;
-use crate::model::alert::AlertCondition;
+use crate::model::alert::{AlertCondition, Way};
 use crate::model::chart;
 use crate::model::chart::clipboard::{DrawingClip, Origin};
 use crate::model::chart::context::IndicatorFacts;
@@ -1147,25 +1147,25 @@ impl ChartWorkspace {
             );
             return None;
         };
-        let above = crate::model::alert::line::above_after_drag(
-            alert.condition.crosses_above(),
-            moved.price,
-            last,
-        );
+        let way = alert
+            .condition
+            .way()
+            .map(|way| crate::model::alert::line::way_after_drag(way, moved.price, last))?;
         // The rate leaves float noise (`90.00000000000001`) the alert would show.
         let target: f64 = format!("{:.9e}", moved.price * rate)
             .parse()
             .unwrap_or(moved.price * rate);
-        let condition = match alert.condition {
-            // A crossing alert has no side to switch: the level moves, the rule stays.
-            AlertCondition::Crosses { .. } => AlertCondition::Crosses { target },
-            AlertCondition::CrossesAbove { .. } | AlertCondition::CrossesBelow { .. } => {
-                if above {
-                    AlertCondition::CrossesAbove { target }
-                } else {
-                    AlertCondition::CrossesBelow { target }
-                }
-            }
+        let condition = match (&alert.condition, way) {
+            // An alert that watches both ways keeps doing so wherever it is dropped.
+            (AlertCondition::Crosses { .. }, _) => AlertCondition::Crosses { target },
+            (
+                AlertCondition::CrossesAbove { .. } | AlertCondition::CrossesBelow { .. },
+                Way::Up,
+            ) => AlertCondition::CrossesAbove { target },
+            (
+                AlertCondition::CrossesAbove { .. } | AlertCondition::CrossesBelow { .. },
+                Way::Down,
+            ) => AlertCondition::CrossesBelow { target },
             // A percentage alert has no level of its own to move.
             _ => return None,
         };

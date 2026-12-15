@@ -39,11 +39,12 @@
   dollar, EUR, GBP, JPY or CHF. Take rates from `PriceUnit::rate(asset, rates)` for every value
   that crosses between chart prices and alert prices (evaluation, sheet, lines, drag, baselines);
   format with `PriceAlert::format_price`. Stored and synced as `unit`.
-- **What a crossing is lives in `AlertCondition::crossed`**, for all five conditions; the engine
-  never inlines the comparison. `Crosses` fires either way through its level, has no side to wait
-  on (`is_armed_at` is always true) and stays armed after firing, so a rebound fires at once.
-  `crosses_above()` names a side only for the one-sided conditions: check `crossing()` first
-  anywhere a direction is shown or edited.
+- **What a crossing is lives in `AlertCondition::crossed`**, for all five conditions, and the
+  way an alert fires is `AlertCondition::way()` (`Way::{Up, Down, Both}`, `None` for an unknown
+  condition): match on it wherever a direction is shown, dragged or edited, never on a bool.
+  `Way::Both` (`Crosses`) has no side to wait on (`is_armed_at` is always true) and is armed
+  again as it fires, so a rebound fires at once; the engine re-arms any alert from
+  `is_armed_at` and nothing else.
 - A condition tag a build does not know decodes as `Unsupported` and keeps every field it came
   with (`rest`), so an older build that saves or syncs the alert back does not strip its level.
   A new condition is still a format change: ship it in a release candidate first.

@@ -601,8 +601,7 @@ fn with_account(harness: &mut Harness) {
             id: 7,
             price: 230.0,
             paused: false,
-            above: true,
-            crossing: false,
+            way: crate::model::alert::Way::Up,
             percent: false,
             editable: true,
         }]);

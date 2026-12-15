@@ -371,11 +371,7 @@ pub fn plan_create_alert(
     };
     let mut draft = PriceAlertDraft::new(asset, None);
     draft.set_unit(unit);
-    draft.direction = if request.crosses_above {
-        Direction::Above
-    } else {
-        Direction::Below
-    };
+    draft.direction = Direction::watching(request.way);
     draft.target = request.target_text.clone();
     draft.frequency = request.frequency;
     draft.note = request.note.clone();
@@ -446,15 +442,8 @@ pub fn plan_update_alert(
             "This alert uses a condition this version of DegenView does not support".into(),
         ));
     }
-    if existing.condition.crossing() && request.crosses_above.is_some() {
-        return Err(McpError::Unsupported(
-            "This alert fires on a crossing in either direction; change its level here or its direction in DegenView".into(),
-        ));
-    }
     if percentage
-        && (request.crosses_above.is_some()
-            || request.target_text.is_some()
-            || request.currency.is_some())
+        && (request.way.is_some() || request.target_text.is_some() || request.currency.is_some())
     {
         return Err(McpError::Unsupported(
             "A percentage alert can only have its frequency and note changed".into(),
@@ -464,12 +453,8 @@ pub fn plan_update_alert(
     if let Some(currency) = request.currency {
         draft.set_unit(unit_for(currency, &existing.asset)?);
     }
-    if let Some(above) = request.crosses_above {
-        draft.direction = if above {
-            Direction::Above
-        } else {
-            Direction::Below
-        };
+    if let Some(way) = request.way {
+        draft.direction = Direction::watching(way);
     }
     if let Some(target) = &request.target_text {
         draft.target = target.clone();

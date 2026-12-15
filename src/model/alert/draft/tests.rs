@@ -124,14 +124,21 @@ fn editing_a_crossing_target_keeps_it_crossing() {
 }
 
 #[test]
-fn crossing_suggests_levels_above_and_warns_about_neither_side() {
+fn crossing_suggests_levels_on_both_sides_and_warns_about_neither() {
     let mut state = state();
     state.direction = Direction::Crossing;
     state.set_current_price(Some(1_000.0));
     let offsets = state.offset_options();
     assert_eq!(
         offsets.iter().map(TargetOffset::label).collect::<Vec<_>>(),
-        ["+1%", "+2%", "+5%", "+10%"]
+        ["−5%", "−1%", "+1%", "+5%"]
+    );
+    assert_eq!(
+        offsets
+            .iter()
+            .map(|offset| offset.target_text.as_str())
+            .collect::<Vec<_>>(),
+        ["950.00", "990.00", "1010.00", "1050.00"]
     );
     for level in ["900", "1000", "1100"] {
         state.target = level.into();

@@ -12,8 +12,8 @@
 
 use crate::i18n::tr;
 use crate::model::PriceFormat;
-use crate::model::alert::AlertId;
-use crate::model::alert::line::{AlertLine, above_after_drag, dropped_level};
+use crate::model::alert::line::{AlertLine, dropped_level, way_after_drag};
+use crate::model::alert::{AlertId, Way};
 use crate::ui::chart::card::PriceScale;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::RED;
@@ -97,7 +97,7 @@ impl Market {
 #[derive(Clone, Copy, Debug)]
 struct Hold {
     price: f64,
-    above: bool,
+    way: Way,
     from: f64,
     until: f64,
 }
@@ -106,15 +106,12 @@ struct Hold {
 /// The pill itself shows a bell and the level, never the word.
 fn caption(line: &AlertLine, format: PriceFormat) -> String {
     let price = format.format(line.price);
-    let direction = if line.crossing {
-        "↕"
-    } else {
-        match (line.percent, line.above) {
-            (false, true) => "↗",
-            (false, false) => "↘",
-            (true, true) => "↑",
-            (true, false) => "↓",
-        }
+    let direction = match (line.way, line.percent) {
+        (Way::Both, _) => "↕",
+        (Way::Up, false) => "↗",
+        (Way::Down, false) => "↘",
+        (Way::Up, true) => "↑",
+        (Way::Down, true) => "↓",
     };
     if line.paused {
         tr!(
@@ -134,14 +131,12 @@ fn caption(line: &AlertLine, format: PriceFormat) -> String {
 /// The arrow of what the alert waits for: slanted for a price that is crossed above or below,
 /// straight up or down for a rise or fall by a percentage.
 fn direction_icon(line: &AlertLine) -> Icon {
-    if line.crossing {
-        return Icon::ArrowUpDown;
-    }
-    match (line.percent, line.above) {
-        (false, true) => Icon::ArrowUpRight,
-        (false, false) => Icon::ArrowDownRight,
-        (true, true) => Icon::ArrowUp,
-        (true, false) => Icon::ArrowDown,
+    match (line.way, line.percent) {
+        (Way::Both, _) => Icon::ArrowUpDown,
+        (Way::Up, false) => Icon::ArrowUpRight,
+        (Way::Down, false) => Icon::ArrowDownRight,
+        (Way::Up, true) => Icon::ArrowUp,
+        (Way::Down, true) => Icon::ArrowDown,
     }
 }
 
@@ -407,7 +402,7 @@ fn landed(
     let price = market.snap(scale.price(clamped_y(plot, y)))?;
     Some(AlertLine {
         price,
-        above: above_after_drag(line.above, price, market.last),
+        way: way_after_drag(line.way, price, market.last),
         ..line.clone()
     })
 }
@@ -448,7 +443,7 @@ pub(in crate::ui) fn show(
             (None, Some(hold)) => (
                 AlertLine {
                     price: hold.price,
-                    above: hold.above,
+                    way: hold.way,
                     ..line.clone()
                 },
                 scale.y(hold.price),
@@ -603,7 +598,7 @@ fn follow_drag(
                 hold_key,
                 Hold {
                     price: drop.price,
-                    above: drop.above,
+                    way: drop.way,
                     from: line.price,
                     until: now + HOLD_SECONDS,
                 },
@@ -626,8 +621,7 @@ mod tests {
             id: 1,
             price: 110.0,
             paused: false,
-            above,
-            crossing: false,
+            way: if above { Way::Up } else { Way::Down },
             percent: false,
             editable: true,
         }
@@ -648,19 +642,18 @@ mod tests {
             id: 1,
             price: 118_150.99,
             paused: false,
-            above: true,
-            crossing: false,
+            way: Way::Up,
             percent: false,
             editable: true,
         };
         assert_eq!(caption(&line, PriceFormat::AUTO), "Alert ↗ 118,151");
-        line.above = false;
+        line.way = Way::Down;
         line.paused = true;
         assert_eq!(
             caption(&line, PriceFormat::AUTO),
             "Alert ↘ 118,151 · paused"
         );
-        line.crossing = true;
+        line.way = Way::Both;
         line.paused = false;
         assert_eq!(caption(&line, PriceFormat::AUTO), "Alert ↕ 118,151");
     }
@@ -669,7 +662,6 @@ mod tests {
     fn the_pill_arrow_is_one_of_four_by_side_and_by_percent() {
         let of = |above, percent| {
             direction_icon(&AlertLine {
-                above,
                 percent,
                 ..line(above)
             })
@@ -680,7 +672,7 @@ mod tests {
         assert_eq!(of(false, true), Icon::ArrowDown);
         assert_eq!(
             direction_icon(&AlertLine {
-                crossing: true,
+                way: Way::Both,
                 ..line(true)
             }),
             Icon::ArrowUpDown
@@ -697,7 +689,7 @@ mod tests {
         // 100pt from the top is 110 (120 - 100/10).
         let up = landed(&line(false), &scale(), plot(), 100.0, market).unwrap();
         assert_eq!(up.price, 110.0);
-        assert!(up.above, "above the market it waits for a rise");
+        assert_eq!(up.way, Way::Up, "above the market it waits for a rise");
         // 37pt down is 116.3, which the 0.5 tick takes to 116.5.
         let near = landed(&line(false), &scale(), plot(), 37.0, market).unwrap();
         assert_eq!(near.price, 116.5);
@@ -713,17 +705,27 @@ mod tests {
         // 300pt from the top is 90.
         let below = landed(&line(true), &scale(), plot(), 300.0, market).unwrap();
         assert_eq!(below.price, 90.0);
-        assert!(!below.above);
+        assert_eq!(below.way, Way::Down);
         // Nothing known of the market: the side it had stays.
         let unknown = Market {
             last: None,
             tick: 0.01,
             ..Market::default()
         };
-        assert!(
+        assert_eq!(
             landed(&line(true), &scale(), plot(), 300.0, unknown)
                 .unwrap()
-                .above
+                .way,
+            Way::Up
+        );
+        // An alert that watches both ways does so wherever it is dropped.
+        let both = AlertLine {
+            way: Way::Both,
+            ..line(true)
+        };
+        assert_eq!(
+            landed(&both, &scale(), plot(), 300.0, market).unwrap().way,
+            Way::Both
         );
     }
 
@@ -1161,8 +1163,7 @@ mod tests {
             id,
             price,
             paused,
-            above,
-            crossing: false,
+            way: if above { Way::Up } else { Way::Down },
             percent,
             editable: true,
         })

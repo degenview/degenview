@@ -1,6 +1,6 @@
 use super::*;
 
-use crate::model::alert::{AlertAsset, AlertRuntimeCommand, AlertRuntimeCommandPayload};
+use crate::model::alert::{AlertAsset, AlertRuntimeCommand, AlertRuntimeCommandPayload, Way};
 use crate::model::watchlist::quote::{Freshness, WatchlistQuote};
 use std::collections::HashMap;
 
@@ -20,9 +20,13 @@ pub(super) fn command(store: &Store, host: &mut AlertHost, payload: AlertRuntime
 }
 
 pub(super) fn request(crosses_above: bool, target: &str) -> NewAlert {
+    request_way(if crosses_above { Way::Up } else { Way::Down }, target)
+}
+
+pub(super) fn request_way(way: Way, target: &str) -> NewAlert {
     NewAlert {
         instrument: InstrumentId::new(DataSource::Binance, "BTCUSDT"),
-        crosses_above,
+        way,
         target_text: target.to_owned(),
         currency: None,
         frequency: AlertFrequency::Once,
@@ -374,7 +378,7 @@ fn percent_conditions_report_their_reference() {
 pub(super) fn update(id: AlertId) -> AlertUpdate {
     AlertUpdate {
         alert_id: id,
-        crosses_above: None,
+        way: None,
         target_text: None,
         currency: None,
         frequency: None,
@@ -443,7 +447,7 @@ fn editing_changes_only_the_given_settings_and_keeps_the_alert() {
     assert_eq!(alert.frequency, AlertFrequency::Once);
 
     let mut edit = update(id);
-    edit.crosses_above = Some(false);
+    edit.way = Some(Way::Down);
     edit.currency = Some(AlertCurrency::Eur);
     edit.frequency = Some(AlertFrequency::EveryTime);
     apply_update(&store, &mut host, &book, &edit).unwrap();
@@ -494,17 +498,36 @@ fn a_crossing_alert_keeps_its_direction_and_refuses_a_side_edit() {
         host.snapshot().alerts[0].condition,
         AlertCondition::Crosses { target: 72_500.0 }
     );
-    // The tool cannot express "either direction", so it says so instead of guessing a side.
+    // The tool can name the way too: one side, then either again, the level kept throughout.
     let mut side = update(id);
-    side.crosses_above = Some(true);
-    assert!(matches!(
-        plan_update_alert(&host, &book, &HashMap::new(), &side, NOW),
-        Err(McpError::Unsupported(_))
-    ));
+    side.way = Some(Way::Up);
+    apply_update(&store, &mut host, &book, &side).unwrap();
+    assert_eq!(
+        host.snapshot().alerts[0].condition,
+        AlertCondition::CrossesAbove { target: 72_500.0 }
+    );
+    let mut both = update(id);
+    both.way = Some(Way::Both);
+    apply_update(&store, &mut host, &book, &both).unwrap();
     assert_eq!(
         host.snapshot().alerts[0].condition,
         AlertCondition::Crosses { target: 72_500.0 }
     );
+}
+
+#[test]
+fn an_alert_can_be_created_to_cross_either_way() {
+    let (store, mut host) = alert_host();
+    // The price is already past the level, and a crossing is armed all the same.
+    let book = book_with_price(80_000.0);
+    let plan = create(&store, &mut host, &book, &request_way(Way::Both, "72000")).unwrap();
+    assert!(matches!(plan, CreatePlan::New { .. }));
+    let alert = &host.snapshot().alerts[0];
+    assert_eq!(
+        alert.condition,
+        AlertCondition::Crosses { target: 72_000.0 }
+    );
+    assert!(alert.armed);
 }
 
 #[test]
@@ -513,7 +536,7 @@ fn an_edit_that_changes_nothing_queues_nothing() {
     let book = WatchlistQuoteBook::default();
     let mut same = update(id);
     same.target_text = Some("70000".into());
-    same.crosses_above = Some(true);
+    same.way = Some(Way::Up);
     same.frequency = Some(AlertFrequency::Once);
     same.note = Some(String::new());
     assert!(matches!(
