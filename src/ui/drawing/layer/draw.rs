@@ -77,6 +77,9 @@ fn stroke_path(painter: &Painter, points: &[Pos2], closed: bool, stroke: Stroke,
     }
 }
 
+/// The shortest piece of a line that is stroked once the text on it has cut it (px).
+const MIN_PIECE: f32 = 3.0;
+
 /// `points` as [`stroke_path`] draws them, but not through any of `rooms` (the text sitting on
 /// the line): each piece left is stroked on its own, so a dashed line starts its pattern afresh
 /// after the gap.
@@ -91,7 +94,15 @@ fn stroke_around(
         return stroke_path(painter, points, false, stroke, dash);
     }
     for piece in lines::cut_out(points, rooms) {
-        stroke_path(painter, &piece, false, stroke, dash);
+        // What is left between a line's end and the text beside it, a few pixels, reads as a stray
+        // dot, not as a line.
+        let length: f32 = piece
+            .windows(2)
+            .map(|pair| (pair[1] - pair[0]).length())
+            .sum();
+        if length >= MIN_PIECE {
+            stroke_path(painter, &piece, false, stroke, dash);
+        }
     }
 }
 
@@ -151,6 +162,33 @@ impl TextBox {
             angle: self.angle,
         }
         .grown(margin)
+    }
+}
+
+/// Where the text of a vertical line sits, in the column `top` to `bottom` along the line at `x`:
+/// read up the line or across it, and on the line, left of it or right of it.
+fn column_text_box(size: Vec2, x: f32, top: f32, bottom: f32, style: &TextStyle) -> TextBox {
+    let turned = style.orientation != TextOrientation::Horizontal;
+    // The text's extent down the line and across it.
+    let (down, across) = if turned {
+        (size.x, size.y)
+    } else {
+        (size.y, size.x)
+    };
+    let y = match style.valign {
+        VerticalAlign::Top => top + TEXT_PAD + down / 2.0,
+        VerticalAlign::Middle => (top + bottom) / 2.0,
+        VerticalAlign::Bottom => bottom - TEXT_PAD - down / 2.0,
+    };
+    let center_x = match style.align {
+        HorizontalAlign::Left => x - TEXT_GAP - across / 2.0,
+        HorizontalAlign::Center => x,
+        HorizontalAlign::Right => x + TEXT_GAP + across / 2.0,
+    };
+    TextBox {
+        center: pos2(center_x, y),
+        size,
+        angle: if turned { -FRAC_PI_2 } else { 0.0 },
     }
 }
 
@@ -305,32 +343,8 @@ fn draw_text(
         }
         TextPlace::Column { x, top, bottom } => {
             let galley = text_galley(painter, text, style, 320.0);
-            let size = galley.size();
-            let turned = style.orientation != TextOrientation::Horizontal;
-            // The text's extent down the line and across it.
-            let (down, across) = if turned {
-                (size.x, size.y)
-            } else {
-                (size.y, size.x)
-            };
-            let y = match style.valign {
-                VerticalAlign::Top => top + TEXT_PAD + down / 2.0,
-                VerticalAlign::Middle => (top + bottom) / 2.0,
-                VerticalAlign::Bottom => bottom - TEXT_PAD - down / 2.0,
-            };
-            let center_x = match style.align {
-                HorizontalAlign::Left => x - TEXT_GAP - across / 2.0,
-                HorizontalAlign::Center => x,
-                HorizontalAlign::Right => x + TEXT_GAP + across / 2.0,
-            };
-            let angle = if turned { -FRAC_PI_2 } else { 0.0 };
-            Some(paint_turned(
-                painter,
-                galley,
-                pos2(center_x, y),
-                angle,
-                color,
-            ))
+            let at = column_text_box(galley.size(), x, top, bottom, style);
+            Some(paint_turned(painter, galley, at.center, at.angle, color))
         }
     }
 }
@@ -985,22 +999,27 @@ fn shown_in_place(
 }
 
 impl Shown {
-    /// The room the text takes on its line, which the line is stroked around: only text set on
-    /// the line (vertical alignment Middle), only the drawing's own words, and only on a text
-    /// place that is a line. The text's size comes through egui's galley cache, so asking for it
-    /// again where the text is painted is a lookup.
+    /// The room the text takes on its line, which the line is stroked around: only the
+    /// drawing's own words, and only text set on the line (a line's with vertical alignment
+    /// Middle, a vertical line's centred across it). The text's size comes through egui's galley
+    /// cache, so asking for it again where the text is painted is a lookup.
     fn room_on_line(&self, painter: &Painter, screen: &Screen) -> Option<lines::Turned> {
-        let TextPlace::Line { from, to } = self.place else {
+        if self.faint || self.words.trim().is_empty() || screen.popup.is_some() {
             return None;
+        }
+        let galley = |style: &TextStyle| text_galley(painter, &self.words, style, 320.0);
+        let at = match self.place {
+            // Set on the line when the vertical alignment is Middle.
+            TextPlace::Line { from, to } if self.style.valign == VerticalAlign::Middle => {
+                line_text_box(galley(&self.style).size(), from, to, &self.style)
+            }
+            // A vertical line's text runs along it: on the line when centred across it.
+            TextPlace::Column { x, top, bottom } if self.style.align == HorizontalAlign::Center => {
+                column_text_box(galley(&self.style).size(), x, top, bottom, &self.style)
+            }
+            _ => return None,
         };
-        if self.faint || self.style.valign != VerticalAlign::Middle || screen.popup.is_some() {
-            return None;
-        }
-        if self.words.trim().is_empty() {
-            return None;
-        }
-        let galley = text_galley(painter, &self.words, &self.style, 320.0);
-        Some(line_text_box(galley.size(), from, to, &self.style).room(TEXT_GAP))
+        Some(at.room(TEXT_GAP))
     }
 }
 

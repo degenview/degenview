@@ -6,6 +6,7 @@
 use super::line_tests::{at, bars, projection, scale};
 use super::*;
 use crate::model::drawings::style::{HorizontalAlign, TextOrientation, VerticalAlign};
+use crate::model::drawings::tool::{Caps, Placement, ToolGroup};
 use crate::model::fib::style::FibStyle;
 use eframe::egui::{self, Shape, Vec2, vec2};
 
@@ -161,6 +162,11 @@ fn text_left_or_right_on_the_line_clears_it_too() {
         });
         let painted = paint_drawing(drawing, None);
         assert!(painted.struck(WORDS, 1.0) < 0.01, "{align:?}");
+        // No stray dot where the text starts a few pixels from the line's end.
+        for stroke in &painted.strokes {
+            let length: f32 = stroke.windows(2).map(|p| (p[1] - p[0]).length()).sum();
+            assert!(length >= 3.0, "{align:?}: a piece {length} px long");
+        }
     }
 }
 
@@ -312,4 +318,260 @@ fn a_ring_label_set_on_its_curve_has_the_curve_cut_behind_it() {
             );
         }
     }
+}
+
+// MARK: Every tool
+
+/// A drawing of `tool` on the plot: as many of seven anchors as it takes, none on another's bar
+/// or price.
+fn built_for(tool: Tool, style: DrawingStyle) -> Drawing {
+    let anchors = [
+        at(1, 90.0),
+        at(5, 110.0),
+        at(3, 95.0),
+        at(6, 105.0),
+        at(2, 100.0),
+        at(4, 92.0),
+        at(7, 108.0),
+    ];
+    let count = match tool.spec().placement {
+        Placement::Points(count) => usize::from(count),
+        Placement::Single => 1,
+        _ => 3,
+    };
+    Drawing::sample(tool, 1, &anchors[..count], style).expect("builds")
+}
+
+const ALIGNS: [HorizontalAlign; 3] = [
+    HorizontalAlign::Left,
+    HorizontalAlign::Center,
+    HorizontalAlign::Right,
+];
+const VALIGNS: [VerticalAlign; 3] = [
+    VerticalAlign::Top,
+    VerticalAlign::Middle,
+    VerticalAlign::Bottom,
+];
+
+#[test]
+fn every_label_names_lines_the_shape_has_whatever_its_placement() {
+    let data = bars(&[100.0; 10]);
+    let scale = scale(false);
+    let proj = projection(&data, &scale);
+    for tool in Tool::GROUPED {
+        let Some(fib) = FibStyle::for_tool(tool) else {
+            continue;
+        };
+        for (horizontal, vertical) in ALIGNS
+            .into_iter()
+            .flat_map(|h| VALIGNS.into_iter().map(move |v| (h, v)))
+        {
+            let mut style = tool.default_style();
+            style.fib = Some(FibStyle {
+                label_h: horizontal,
+                label_v: vertical,
+                ..fib
+            });
+            let drawing = built_for(tool, style);
+            let screen = shape::build(&drawing, &proj).expect("projected");
+            for label in &screen.labels {
+                assert!(
+                    label.on_lines.start <= label.on_lines.end
+                        && label.on_lines.end <= screen.styled.len(),
+                    "{tool:?} {horizontal:?} {vertical:?}: {:?} of {} lines",
+                    label.on_lines,
+                    screen.styled.len()
+                );
+            }
+            // And it paints, with its labels cut behind them, without a panic.
+            paint_drawing(drawing, None);
+        }
+    }
+}
+
+#[test]
+fn text_on_any_line_tool_clears_the_line_at_every_alignment() {
+    for tool in Tool::GROUPED {
+        // The trend angle draws its angle mark (a reference line and an arc) at the left end,
+        // which is not the line and may cross text set there.
+        let group = tool.spec().group;
+        if !matches!(group, ToolGroup::TrendLines | ToolGroup::Channels)
+            || !tool.caps().has(Caps::INLINE_TEXT)
+            || tool == Tool::TrendAngle
+        {
+            continue;
+        }
+        for (horizontal, orientation) in ALIGNS.into_iter().flat_map(|h| {
+            [
+                TextOrientation::Along,
+                TextOrientation::Horizontal,
+                TextOrientation::Vertical,
+            ]
+            .into_iter()
+            .map(move |o| (h, o))
+        }) {
+            let mut style = tool.default_style();
+            style.text.align = horizontal;
+            style.text.valign = VerticalAlign::Middle;
+            style.text.orientation = orientation;
+            let mut drawing = built_for(tool, style);
+            drawing.set_text(WORDS);
+            let painted = paint_drawing(drawing, None);
+            // A vertical line reads up the line, not along a text place of its own.
+            if painted.texts.iter().all(|(text, ..)| text != WORDS) {
+                continue;
+            }
+            let struck = painted.struck(WORDS, 1.0);
+            assert!(
+                struck < 0.01,
+                "{tool:?} {horizontal:?} {orientation:?}: {struck} px struck"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_time_line_label_set_on_its_vertical_line_has_the_line_cut_behind_it() {
+    // A time zone's labels sit on the line itself when centred, at the middle of the plot.
+    let tool = Tool::FibTimeZone;
+    let anchors = [at(1, 100.0), at(2, 100.0)];
+    let painted = with_labels(
+        tool,
+        &anchors,
+        HorizontalAlign::Center,
+        VerticalAlign::Middle,
+    );
+    assert!(painted.texts.len() >= 4);
+    for (text, center, ..) in &painted.texts {
+        let struck = painted.struck(text, 1.0);
+        assert!(struck < 0.01, "{text:?} at {center:?}: {struck} px struck");
+    }
+    // Beside the line (the default is right of it) leaves every line whole.
+    let beside = with_labels(
+        tool,
+        &anchors,
+        HorizontalAlign::Right,
+        VerticalAlign::Middle,
+    );
+    for (text, ..) in &beside.texts {
+        assert!(beside.struck(text, 1.0) < 0.01, "{text:?}");
+    }
+}
+
+// MARK: Gallery
+
+/// Writes `drawings` as `name`.png in the gallery folder (`DEGENVIEW_GALLERY_DIR`), painted by the
+/// layer on a plot of 1000 x 400 at 2x with the app's own rasterizer, to look at the way a person
+/// would. Writes nothing without the variable.
+fn gallery(name: &str, drawings: &[Drawing], selected: Option<u64>) {
+    use crate::ui::render_tests::{Screen, gallery_dir};
+    if gallery_dir().is_none() {
+        return;
+    }
+    let data = bars(&[100.0; 10]);
+    let scale = scale(false);
+    let proj = projection(&data, &scale);
+    let mut screen = Screen::new(vec2(1000.0, 400.0));
+    let mut layer = DrawingLayer::default();
+    // Twice: the first frame only sends the fonts' textures.
+    let mut output = None;
+    for _ in 0..2 {
+        output = Some(screen.run(Vec::new(), |ui| {
+            let frame = DrawingFrame::new(drawings, Tool::Cursor, selected, 100);
+            layer.paint(&ui.painter().clone(), &proj, &frame);
+        }));
+    }
+    screen.save(name, output.expect("ran"));
+}
+
+fn worded(tool: Tool, id: u64, anchors: &[Anchor], look: impl Fn(&mut DrawingStyle)) -> Drawing {
+    let mut style = tool.default_style();
+    style.text.align = HorizontalAlign::Center;
+    style.text.valign = VerticalAlign::Middle;
+    look(&mut style);
+    let mut drawing = Drawing::build(tool, id, anchors, style).expect("built");
+    drawing.set_text(WORDS);
+    drawing
+}
+
+/// The pictures of the line-around-text change: `DEGENVIEW_GALLERY_DIR=<folder> cargo test -p
+/// degenview --lib text_gap_gallery -- --ignored`.
+#[test]
+#[ignore = "writes pictures to DEGENVIEW_GALLERY_DIR, to be looked at"]
+fn text_gap_gallery() {
+    let along = |_: &mut DrawingStyle| {};
+    let lines = [
+        worded(Tool::TrendLine, 1, &[at(0, 90.0), at(4, 90.0)], along),
+        worded(Tool::TrendLine, 2, &[at(0, 94.0), at(4, 104.0)], along),
+        worded(Tool::TrendLine, 3, &[at(5, 85.0), at(6, 115.0)], along),
+        worded(Tool::TrendLine, 4, &[at(7, 85.0), at(9, 115.0)], |style| {
+            style.text.orientation = TextOrientation::Horizontal;
+        }),
+        worded(Tool::HorizontalLine, 5, &[at(2, 110.0)], along),
+        worded(Tool::VerticalLine, 6, &[at(8, 100.0)], along),
+        worded(Tool::TrendLine, 7, &[at(0, 112.0), at(4, 112.0)], |style| {
+            style.text.align = HorizontalAlign::Left;
+            style.stroke.dash = crate::model::chart::kind::LineDash::Dashed;
+        }),
+    ];
+    gallery("lines", &lines, None);
+    gallery("lines-selected", &lines[..2], Some(2));
+    let channel = worded(
+        Tool::ParallelChannel,
+        1,
+        &[at(1, 90.0), at(7, 100.0), at(1, 106.0)],
+        |_| {},
+    );
+    gallery("channel", &[channel], None);
+    let fib = |tool: Tool, id: u64, anchors: &[Anchor], h: HorizontalAlign, v: VerticalAlign| {
+        let mut style = tool.default_style();
+        let mut fib = style
+            .fib
+            .unwrap_or_else(|| FibStyle::for_tool(tool).unwrap());
+        fib.label_h = h;
+        fib.label_v = v;
+        style.fib = Some(fib);
+        Drawing::build(tool, id, anchors, style).expect("built")
+    };
+    let wide = [at(1, 85.0), at(8, 115.0)];
+    for (name, h) in [
+        ("fib-left", HorizontalAlign::Left),
+        ("fib-center", HorizontalAlign::Center),
+        ("fib-right", HorizontalAlign::Right),
+    ] {
+        let drawing = fib(Tool::FibRetracement, 1, &wide, h, VerticalAlign::Middle);
+        gallery(name, &[drawing], None);
+    }
+    let below = fib(
+        Tool::FibRetracement,
+        1,
+        &wide,
+        HorizontalAlign::Center,
+        VerticalAlign::Bottom,
+    );
+    gallery("fib-below", &[below], None);
+    let channel = Drawing::build(
+        Tool::FibChannel,
+        1,
+        &[at(1, 100.0), at(8, 106.0), at(1, 116.0)],
+        Tool::FibChannel.default_style(),
+    )
+    .expect("built");
+    gallery("fib-channel", &[channel], None);
+    let circles = Drawing::build(
+        Tool::FibCircles,
+        1,
+        &[at(1, 82.0), at(7, 118.0)],
+        Tool::FibCircles.default_style(),
+    )
+    .expect("built");
+    gallery("fib-circles", &[circles], None);
+    let zone = fib(
+        Tool::FibTimeZone,
+        1,
+        &[at(0, 100.0), at(1, 100.0)],
+        HorizontalAlign::Center,
+        VerticalAlign::Middle,
+    );
+    gallery("fib-time-zone", &[zone], None);
 }
