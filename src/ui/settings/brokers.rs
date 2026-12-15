@@ -1284,3 +1284,108 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod region_field_tests {
+    use super::*;
+    use crate::i18n::{Locale, with_locale};
+    use crate::ui::render_tests::{Clicker, Screen, gallery_dir};
+    use crate::ui::settings::window::{SIDEBAR_WIDTH, WINDOW_SIZE};
+    use degenview_brokers::okx;
+
+    /// The room a settings page gives a field: the window less the sidebar and the page's margins.
+    fn page_size() -> egui::Vec2 {
+        vec2(WINDOW_SIZE.x - SIDEBAR_WIDTH, 160.0)
+    }
+
+    fn region_field() -> (
+        &'static Descriptor,
+        &'static CredentialField,
+        &'static [FieldChoice],
+    ) {
+        let descriptor = &okx::DESCRIPTOR;
+        let field = descriptor
+            .credential_fields
+            .iter()
+            .find(|field| field.key == okx::FIELD_REGION)
+            .expect("OKX asks for the region of the account");
+        let FieldKind::Choice(choices) = field.kind else {
+            panic!("the region is a choice");
+        };
+        (descriptor, field, choices)
+    }
+
+    fn draw(ui: &mut egui::Ui, value: &mut String) {
+        let (descriptor, field, choices) = region_field();
+        ui.set_max_width(page_size().x - 48.0);
+        ui.add_space(12.0);
+        ui.horizontal(|ui| {
+            ui.add_space(24.0);
+            ui.vertical(|ui| choice_field(ui, descriptor, field, choices, value));
+        });
+    }
+
+    /// Every region, in English and in the pseudo-locale (40% longer): the field shows the chosen
+    /// one whole. With `DEGENVIEW_GALLERY_DIR` set the pictures are written out to look at.
+    #[test]
+    fn the_region_field_shows_every_choice_whole_in_both_languages() {
+        let (_, _, choices) = region_field();
+        for (name, locale) in [("en", Locale::ENGLISH), ("pseudo", Locale::PSEUDO)] {
+            with_locale(locale, || {
+                for choice in choices {
+                    let mut screen = Screen::new(page_size());
+                    let mut value = choice.value.to_owned();
+                    let mut last = None;
+                    for _ in 0..3 {
+                        last = Some(screen.run(Vec::new(), |ui| draw(ui, &mut value)));
+                    }
+                    let last = last.expect("drawn");
+                    assert!(
+                        Screen::truncated_text(&last).is_empty(),
+                        "{name} {}: {:?}",
+                        choice.value,
+                        Screen::truncated_text(&last)
+                    );
+                    assert_eq!(value, choice.value, "drawing picks nothing");
+                    if gallery_dir().is_some() {
+                        screen.save(&format!("okx-region-{name}-{}", choice.value), last);
+                    }
+                }
+            });
+        }
+    }
+
+    /// Nothing picked shows the first choice (what the crate reads from an empty value); opening
+    /// the menu lists every region, and picking one stores its value, not its words.
+    #[test]
+    fn the_menu_lists_every_region_and_a_pick_stores_its_value() {
+        let (descriptor, field, choices) = region_field();
+        let label = |choice: &FieldChoice| broker_words::choice_label(descriptor, field, choice);
+        let mut value = String::new();
+        let mut clicker = Clicker::new(page_size());
+        let mut body = |ui: &mut egui::Ui| draw(ui, &mut value);
+        for _ in 0..3 {
+            clicker.frame(Vec::new(), &mut body);
+        }
+        assert!(
+            clicker.words().iter().any(|w| w == label(&choices[0])),
+            "the default is shown: {:?}",
+            clicker.words()
+        );
+        clicker.click_text(label(&choices[0]), &mut body);
+        assert!(clicker.popup_open(), "the menu opens");
+        for choice in choices {
+            assert!(
+                clicker.words().iter().any(|w| w == label(choice)),
+                "{} is listed: {:?}",
+                choice.value,
+                clicker.words()
+            );
+        }
+        let last = &choices[choices.len() - 1];
+        clicker.click_text(label(last), &mut body);
+        drop(body);
+        assert_eq!(value, last.value);
+        assert!(!clicker.popup_open(), "picking closes the menu");
+    }
+}
