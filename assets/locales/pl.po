@@ -5419,7 +5419,7 @@ msgstr "Przecięte poniżej"
 
 #: src/ui/alert/center.rs
 msgid "Crosses a level"
-msgstr "Przekracza poziom"
+msgstr "Przecina poziom"
 
 #: src/ui/alert/center.rs
 msgid "Crosses above"
@@ -5435,7 +5435,7 @@ msgstr "Przekreślenie"
 
 #: src/model/alert/draft/mod.rs
 msgid "Crossing"
-msgstr "Przekroczenie"
+msgstr "Przecięcie"
 
 #: src/model/drawings/tool.rs
 msgid "Crossline"
@@ -12957,7 +12957,7 @@ msgstr "Powiadom mnie, gdy cena wzrośnie o określony procent od teraz."
 
 #: src/model/alert/draft/mod.rs
 msgid "Notify me when the price crosses a level in either direction."
-msgstr "Powiadom mnie, gdy cena przekroczy poziom w dowolnym kierunku."
+msgstr "Powiadom mnie, gdy cena przetnie poziom w dowolnym kierunku."
 
 #: src/model/alert/draft/mod.rs
 msgid "Notify me when the price crosses above a level."
@@ -25908,7 +25908,7 @@ msgstr "{symbol} alert: {condition} {target}, {status}"
 
 #: src/host/mcp/confirmation.rs
 msgid "{symbol} crosses {price}"
-msgstr "{symbol} przekracza {price}"
+msgstr "{symbol} przecina {price}"
 
 #: src/host/mcp/confirmation.rs src/mcp/alert/mod.rs
 msgid "{symbol} crosses above {price}"
@@ -25976,7 +25976,7 @@ msgstr "{ticker} Transakcje"
 
 #: src/model/alert/draft/mod.rs
 msgid "{ticker} crosses {price}"
-msgstr "{ticker} przekracza {price}"
+msgstr "{ticker} przecina {price}"
 
 #: src/model/alert/draft/mod.rs
 msgid "{ticker} crosses above {price}"

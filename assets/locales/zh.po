@@ -4824,7 +4824,7 @@ msgstr "已下穿"
 
 #: src/ui/alert/center.rs
 msgid "Crosses a level"
-msgstr "穿越水平"
+msgstr "穿越价位"
 
 #: src/ui/alert/center.rs
 msgid "Crosses above"
@@ -10900,7 +10900,7 @@ msgstr "价格较当前上涨一定百分比时通知我。"
 
 #: src/model/alert/draft/mod.rs
 msgid "Notify me when the price crosses a level in either direction."
-msgstr "价格向上或向下穿越某一水平时通知我。"
+msgstr "价格向上或向下穿越某个价位时通知我。"
 
 #: src/model/alert/draft/mod.rs
 msgid "Notify me when the price crosses above a level."

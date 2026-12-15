@@ -1029,7 +1029,10 @@ Return useful information:
 }
 ```
 
-Use actual alert-domain enums and values.
+Use actual alert-domain enums and values. `condition` is `crosses_above`, `crosses_below`,
+`crosses` (either direction), `rises_by`, `falls_by` or `unsupported`. A `crosses` alert is listed
+and its level, currency, frequency and note can be edited; its direction cannot (the write enum
+has no value for it), and create does not offer it yet.
 
 Preserve precise numeric representations where required.
 

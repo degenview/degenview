@@ -772,11 +772,7 @@ mod tests {
     #[test]
     fn unsupported_conditions_are_parked() {
         let mut engine = AlertEngine::new(None);
-        let alert = PriceAlert::new(
-            asset("BTCUSDT"),
-            AlertCondition::Unsupported { tag: "x".into() },
-            T0,
-        );
+        let alert = PriceAlert::new(asset("BTCUSDT"), AlertCondition::unsupported("x"), T0);
         engine.save_alert(alert, Some(1.0), T0);
         let saved = &engine.snapshot().alerts[0];
         assert_eq!(saved.state, AlertState::Unsupported);

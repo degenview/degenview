@@ -124,13 +124,25 @@ pub enum AlertCondition {
         reference: f64,
         target: f64,
     },
-    /// A condition written by a newer version; kept so the row survives a round trip.
+    /// A condition written by a newer version. Every field it came with is kept in `rest`, so the
+    /// row survives a round trip whole: an older build that saves the alert again, or syncs it
+    /// back to the Mac that wrote it, must not strip the level from it.
     Unsupported {
         tag: String,
+        rest: serde_json::Map<String, serde_json::Value>,
     },
 }
 
 impl AlertCondition {
+    /// A condition this build does not know, with nothing but its tag.
+    #[cfg(test)]
+    pub fn unsupported(tag: impl Into<String>) -> Self {
+        Self::Unsupported {
+            tag: tag.into(),
+            rest: serde_json::Map::new(),
+        }
+    }
+
     pub fn rises_by(percent: f64, reference: f64) -> Self {
         Self::RisesBy {
             percent,
@@ -217,6 +229,9 @@ struct RawCondition {
     percent: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     reference: Option<f64>,
+    /// What a newer version wrote beside the fields above.
+    #[serde(flatten)]
+    rest: serde_json::Map<String, serde_json::Value>,
 }
 
 impl Serialize for AlertCondition {
@@ -226,6 +241,7 @@ impl Serialize for AlertCondition {
             target,
             percent,
             reference,
+            rest: serde_json::Map::new(),
         };
         match self {
             Self::CrossesAbove { target } => raw("crossesAbove", Some(*target), None, None),
@@ -241,7 +257,11 @@ impl Serialize for AlertCondition {
                 reference,
                 target,
             } => raw("fallsBy", Some(*target), Some(*percent), Some(*reference)),
-            Self::Unsupported { tag } => raw(tag, None, None, None),
+            Self::Unsupported { tag, rest } => {
+                let mut fields = rest.clone();
+                fields.insert("tag".into(), tag.clone().into());
+                return fields.serialize(serializer);
+            }
         }
         .serialize(serializer)
     }
@@ -273,7 +293,20 @@ impl<'de> Deserialize<'de> for AlertCondition {
             },
             _ => None,
         };
-        Ok(known.unwrap_or(Self::Unsupported { tag: raw.tag }))
+        Ok(known.unwrap_or_else(|| {
+            // Keep everything the row said, the named fields included, for the way back out.
+            let mut rest = raw.rest;
+            for (name, value) in [
+                ("target", raw.target),
+                ("percent", raw.percent),
+                ("reference", raw.reference),
+            ] {
+                if let Some(value) = value {
+                    rest.insert(name.into(), value.into());
+                }
+            }
+            Self::Unsupported { tag: raw.tag, rest }
+        }))
     }
 }
 
@@ -889,26 +922,25 @@ mod tests {
         }
         let future: AlertCondition =
             serde_json::from_str(r#"{"tag":"touchesVwap","target":1}"#).unwrap();
-        assert_eq!(
-            future,
-            AlertCondition::Unsupported {
-                tag: "touchesVwap".into()
-            }
-        );
+        assert!(matches!(&future, AlertCondition::Unsupported { tag, .. } if tag == "touchesVwap"));
         assert_eq!(future.target(), None);
-        // The tag is preserved on the way back out.
+        // Everything the row said is preserved on the way back out, the level included: an older
+        // build that saves the alert again must not strip it.
+        let wide: AlertCondition =
+            serde_json::from_str(r#"{"tag":"touchesVwap","target":1.5,"band":{"k":2}}"#).unwrap();
         assert_eq!(
-            serde_json::to_string(&future).unwrap(),
-            r#"{"tag":"touchesVwap"}"#
+            serde_json::from_str::<serde_json::Value>(&serde_json::to_string(&wide).unwrap())
+                .unwrap(),
+            serde_json::json!({"tag":"touchesVwap","target":1.5,"band":{"k":2}})
         );
         // A known tag missing its fields is unusable, not a decode failure.
         let broken: AlertCondition =
             serde_json::from_str(r#"{"tag":"risesBy","target":1}"#).unwrap();
+        assert!(matches!(&broken, AlertCondition::Unsupported { tag, .. } if tag == "risesBy"));
         assert_eq!(
-            broken,
-            AlertCondition::Unsupported {
-                tag: "risesBy".into()
-            }
+            serde_json::from_str::<serde_json::Value>(&serde_json::to_string(&broken).unwrap())
+                .unwrap(),
+            serde_json::json!({"tag":"risesBy","target":1.0})
         );
     }
 
@@ -975,7 +1007,7 @@ mod tests {
         let falls = AlertCondition::falls_by(10.0, 100.0);
         assert!(falls.crossed(91.0, 90.0));
         assert!(!falls.crossed(89.0, 91.0));
-        assert!(!AlertCondition::Unsupported { tag: "x".into() }.crossed(1.0, 2.0));
+        assert!(!AlertCondition::unsupported("x").crossed(1.0, 2.0));
     }
 
     #[test]
@@ -1000,10 +1032,7 @@ mod tests {
         let below = AlertCondition::CrossesBelow { target: 100.0 };
         assert_eq!(below.is_armed_at(101.0), Some(true));
         assert_eq!(below.is_armed_at(100.0), Some(false));
-        assert_eq!(
-            AlertCondition::Unsupported { tag: "x".into() }.is_armed_at(1.0),
-            None
-        );
+        assert_eq!(AlertCondition::unsupported("x").is_armed_at(1.0), None);
     }
 
     #[test]

@@ -39,6 +39,14 @@
   dollar, EUR, GBP, JPY or CHF. Take rates from `PriceUnit::rate(asset, rates)` for every value
   that crosses between chart prices and alert prices (evaluation, sheet, lines, drag, baselines);
   format with `PriceAlert::format_price`. Stored and synced as `unit`.
+- **What a crossing is lives in `AlertCondition::crossed`**, for all five conditions; the engine
+  never inlines the comparison. `Crosses` fires either way through its level, has no side to wait
+  on (`is_armed_at` is always true) and stays armed after firing, so a rebound fires at once.
+  `crosses_above()` names a side only for the one-sided conditions: check `crossing()` first
+  anywhere a direction is shown or edited.
+- A condition tag a build does not know decodes as `Unsupported` and keeps every field it came
+  with (`rest`), so an older build that saves or syncs the alert back does not strip its level.
+  A new condition is still a format change: ship it in a release candidate first.
 - Use `ui::alert::pine_editor` from the indicator menu, Pine Studio and the Alerts manager: a sheet (`show_sheet`) over a chart
   or Pine Studio, but a window of its own (`show_window`, opened by `app::alert::window` centred
   over the Alerts window) from the Alerts manager, whose small window cannot hold the script's

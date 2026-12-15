@@ -72,7 +72,7 @@ const MAX_FORM_HEIGHT: f32 = 620.0;
 
 fn direction_icon(direction: Direction) -> Icon {
     match direction {
-        Direction::Crossing => Icon::ArrowLeftRight,
+        Direction::Crossing => Icon::ArrowUpDown,
         Direction::Above => Icon::ArrowUpRight,
         Direction::Below => Icon::ArrowDownRight,
         Direction::Rises => Icon::ArrowUp,

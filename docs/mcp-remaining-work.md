@@ -162,6 +162,10 @@ bounded wait (demand the quote, wait, create, release the demand), or require th
 explicit reference price. Existing percentage alerts are already listed and accept note and
 frequency edits.
 
+A `crosses` alert (either direction, made in DegenView) is listed and takes level, currency,
+frequency and note edits. Create still takes only `crosses_above` / `crosses_below`; offering
+`crosses` there is a small addition (a third value of the write enum and its description).
+
 ## 8. MCP resources
 
 Read-only resources mirroring the read tools (`degenview://workspaces`, `.../charts`,

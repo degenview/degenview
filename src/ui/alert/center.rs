@@ -870,7 +870,7 @@ fn condition_chip_parts(chip: &(&'static str, String, Option<bool>)) -> (Icon, C
         "↘" => Icon::ArrowDownRight,
         "↑" => Icon::ArrowUp,
         "↓" => Icon::ArrowDown,
-        "↕" => Icon::ArrowLeftRight,
+        "↕" => Icon::ArrowUpDown,
         _ => Icon::CircleDashed,
     };
     let tint = match chip.2 {
@@ -1959,10 +1959,7 @@ mod tests {
             condition_chip(&AlertCondition::falls_by(2.5, 100.0)).1,
             "Falls 2.5%"
         );
-        assert_eq!(
-            condition_chip(&AlertCondition::Unsupported { tag: "x".into() }).2,
-            None
-        );
+        assert_eq!(condition_chip(&AlertCondition::unsupported("x")).2, None);
         assert_eq!(crossed_chip(101.0, 100.0).1, "Crossed above");
         assert_eq!(crossed_chip(100.0, 100.0).1, "Crossed above");
         assert_eq!(crossed_chip(99.0, 100.0).1, "Crossed below");

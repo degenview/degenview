@@ -149,6 +149,7 @@ pub enum Icon {
     CircleLeftHalfFill,
     Ruler,
     ArrowLeftRight,
+    ArrowUpDown,
     SpeakerWave,
     MacWindow,
     InfoCircle,
@@ -2366,6 +2367,13 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             line(&[p(14.0, 10.8), p(2.5, 10.8)]);
             line(&[p(5.4, 8.0), p(2.5, 10.8), p(5.4, 13.6)]);
         }
+        // The same two arrows turned: a price goes up and down through a level.
+        Icon::ArrowUpDown => {
+            line(&[p(5.2, 2.0), p(5.2, 13.5)]);
+            line(&[p(2.4, 10.6), p(5.2, 13.5), p(8.0, 10.6)]);
+            line(&[p(10.8, 14.0), p(10.8, 2.5)]);
+            line(&[p(8.0, 5.4), p(10.8, 2.5), p(13.6, 5.4)]);
+        }
         Icon::SpeakerWave => {
             fill_poly(vec![
                 p(1.8, 6.0),
@@ -2801,6 +2809,7 @@ mod tests {
             CircleLeftHalfFill,
             Ruler,
             ArrowLeftRight,
+            ArrowUpDown,
             SpeakerWave,
             MacWindow,
             InfoCircle,
@@ -2985,6 +2994,7 @@ mod tests {
             Icon::CoinMarketCapMark,
             Icon::SecEdgarMark,
             Icon::ArrowLeftRight,
+            Icon::ArrowUpDown,
         ];
         let mut screen = Screen::new(egui::vec2(12.0 + icons.len() as f32 * 86.0, 220.0));
         let mut last = None;
