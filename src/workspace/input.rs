@@ -48,6 +48,14 @@ impl ChartWorkspace {
         {
             chart.chart.reset_view_for_user();
         }
+        // Alt+Shift+→ scrolls the focused chart to its most recent bar.
+        if reach
+            && ui.input_mut(|input| shortcut::SCROLL_TO_LATEST.consume(input))
+            && let Some(chart_id) = self.resolved_focused_id()
+            && let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id)
+        {
+            chart.chart.scroll_to_latest_for_user();
+        }
         // Alt (Option) and a letter arm a line tool, like the strip's tile does.
         if reach {
             for tool in Tool::GROUPED {

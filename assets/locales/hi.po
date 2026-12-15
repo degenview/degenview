@@ -15166,6 +15166,10 @@ msgid "Scroll to the left"
 msgstr "बाईं ओर स्क्रोल करें"
 
 #: src/ui/chart/buttons.rs
+msgid "Scroll to the most recent bar"
+msgstr "सबसे नए बार पर स्क्रोल करें"
+
+#: src/ui/chart/buttons.rs
 msgid "Scroll to the right"
 msgstr "दाईं ओर स्क्रोल करें"
 

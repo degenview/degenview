@@ -14095,6 +14095,10 @@ msgid "Scroll to the left"
 msgstr "向左滚动"
 
 #: src/ui/chart/buttons.rs
+msgid "Scroll to the most recent bar"
+msgstr "滚动到最新K线"
+
+#: src/ui/chart/buttons.rs
 msgid "Scroll to the right"
 msgstr "向右滚动"
 

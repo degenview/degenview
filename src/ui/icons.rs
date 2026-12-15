@@ -30,6 +30,8 @@ pub enum Icon {
     ChevronUp,
     ChevronRight,
     ChevronLeft,
+    /// Two chevrons pointing right: to the newest bar.
+    ChevronsRight,
     Maximize,
     Restore,
     ChevronUpDown,
@@ -715,6 +717,10 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
         Icon::ChevronUp => line(&[p(3.5, 10.0), p(8.0, 5.5), p(12.5, 10.0)]),
         Icon::ChevronRight => line(&[p(6.0, 3.5), p(10.5, 8.0), p(6.0, 12.5)]),
         Icon::ChevronLeft => line(&[p(10.0, 3.5), p(5.5, 8.0), p(10.0, 12.5)]),
+        Icon::ChevronsRight => {
+            line(&[p(2.5, 3.5), p(7.0, 8.0), p(2.5, 12.5)]);
+            line(&[p(8.0, 3.5), p(12.5, 8.0), p(8.0, 12.5)]);
+        }
         // Four corners pointing out, and in.
         Icon::Maximize => {
             line(&[p(2.5, 6.0), p(2.5, 2.5), p(6.0, 2.5)]);
@@ -2712,6 +2718,7 @@ mod tests {
             ChevronUp,
             ChevronRight,
             ChevronLeft,
+            ChevronsRight,
             Maximize,
             Restore,
             ChevronUpDown,

@@ -15048,6 +15048,10 @@ msgid "Scroll to the left"
 msgstr "Прокрутить влево"
 
 #: src/ui/chart/buttons.rs
+msgid "Scroll to the most recent bar"
+msgstr "Прокрутить к самому новому бару"
+
+#: src/ui/chart/buttons.rs
 msgid "Scroll to the right"
 msgstr "Прокрутить вправо"
 

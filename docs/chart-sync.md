@@ -297,8 +297,8 @@ and CPU in the running app, hundreds of drawings or several Pine overlays togeth
   physical mouse, and the keyboard focus ring of the switches was not looked at on screen.
 - Trackpad pinch does not zoom a chart in this app (only the wheel and a vertical swipe do), so
   there is nothing to link; it would work once added, as it would edit the same viewport.
-- The one keyboard shortcut that navigates a chart is Reset chart view (Alt+R / ⌥R). It links as
-  the Reset button does.
+- The keyboard shortcuts that navigate a chart are Reset chart view (Alt+R / ⌥R) and Scroll to the
+  most recent bar (Alt+Shift+→ / ⌥⇧→). Both link as their buttons do.
 - Position-only linking of charts with different timeframes aligns the **right edge**. With
   different zoom the left edges differ by design.
 - Combined mode matches the time range at a **zoom**; a later pan moves the right edge and keeps

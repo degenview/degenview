@@ -236,6 +236,18 @@ impl Overlays for LiveOverlays<'_> {
         {
             self.navigation = Some(action);
         }
+        if !self.replay.selecting
+            && let Some(action) = buttons::latest(
+                self.ui,
+                egui::Id::unique(("latest-button", self.chart_id)),
+                plot.with_max_y(plot.bottom() - events::strip_height(markers)),
+                written.tables,
+                &layout.style,
+                self.card.latest_is_away(),
+            )
+        {
+            self.navigation = Some(action);
+        }
         // After the other plot widgets: a marker is the smallest target, so it wins the pointer.
         if !markers.is_empty() {
             let releases = self.card.releases(data);
