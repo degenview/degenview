@@ -268,6 +268,10 @@ pub(super) struct Screen {
     pub readout: Option<Readout>,
     /// Names and ratios pinned to points of the shape.
     pub labels: Vec<PivotLabel>,
+    /// Which [`PivotLabel`] belongs to which [`Styled`] line, as `(styled, label)` indexes: the
+    /// line is not stroked behind its label, so a level's ratio set on its line is not struck
+    /// through. A label not on its line (above, below, beside) leaves it whole.
+    pub level_labels: Vec<(usize, usize)>,
     /// Solid rectangles in their own colours (see [`ColorBox`]).
     pub boxes: Vec<ColorBox>,
     /// Candles and bars (see [`Candle`]).
@@ -336,6 +340,12 @@ pub(super) struct Screen {
 }
 
 impl Screen {
+    /// Pins `label` to the line `styled` of this shape (by its index).
+    pub(super) fn label_line(&mut self, styled: usize, label: PivotLabel) {
+        self.level_labels.push((styled, self.labels.len()));
+        self.labels.push(label);
+    }
+
     pub(super) fn empty() -> Self {
         Self {
             lines: Vec::new(),
@@ -347,6 +357,7 @@ impl Screen {
             angle: None,
             readout: None,
             labels: Vec::new(),
+            level_labels: Vec::new(),
             boxes: Vec::new(),
             candles: Vec::new(),
             shades: Vec::new(),

@@ -116,6 +116,12 @@ moves. Nothing derived is stored: a drawing holds its anchors and its style.
 - **Text** along a line is turned to follow it (never upside down) by `TextShape`; its
   horizontal alignment places it along the visible stretch and its vertical alignment above, on or
   below. A vertical line's text reads up the line or across it (`TextOrientation`).
+  Text set **on** the line (vertical alignment Middle) is not struck through: the line is stroked
+  around the text's turned box plus `TEXT_GAP` (`draw::line_text_room`, `geometry::line::cut_out`),
+  every line it crosses (a channel's other edge is cut only where the box reaches it). Text above
+  or below, hidden, being edited, or only the "Add text" invitation leaves the line whole. The
+  box is the one `line_text_box` places the text by, so the gap cannot drift from the text.
+  Dashes start afresh after the gap. TradingView's gap is not measured (**inferred**).
 
 ### Text on lines, edited in place
 

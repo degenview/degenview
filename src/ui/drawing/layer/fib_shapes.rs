@@ -281,17 +281,21 @@ fn horizontal_levels(
         let color = look(&row.level, style);
         let near_plot =
             row.y >= proj.plot.top() - OFF_PLOT && row.y <= proj.plot.bottom() + OFF_PLOT;
-        if near_plot && span.0 < span.1 {
+        let line = (near_plot && span.0 < span.1).then(|| {
             screen.styled.push(styled(
                 vec![pos2(span.0, row.y), pos2(span.1, row.y)],
                 &row.level,
                 color,
             ));
-        }
+            screen.styled.len() - 1
+        });
         let text = |_: f32| label_text(proj, fib, f64::from(row.ratio), Some(row.price));
         let ends = (pos2(span.0, row.y), pos2(span.1, row.y));
         if let Some(label) = segment_label(text, color, ends, push, fib, proj.plot) {
-            screen.labels.push(label);
+            match line {
+                Some(line) => screen.label_line(line, label),
+                None => screen.labels.push(label),
+            }
         }
     }
 }
@@ -398,10 +402,11 @@ fn channel(style: &DrawingStyle, fib: &FibStyle, proj: &Projection, anchors: &[P
         };
         let color = look(level, style);
         screen.styled.push(styled(vec![from, to], level, color));
+        let line = screen.styled.len() - 1;
         let text =
             |y: f32| label_text(proj, fib, f64::from(level.ratio), Some(proj.scale.price(y)));
         if let Some(label) = segment_label(text, color, (from, to), push, fib, plot) {
-            screen.labels.push(label);
+            screen.label_line(line, label);
         }
     }
     screen
@@ -473,6 +478,7 @@ fn time_tool(
             &level,
             color,
         ));
+        let line = screen.styled.len() - 1;
         if fib.show_labels
             && let Some(label) = vertical_label(
                 fib::level_label(f64::from(level.ratio), false),
@@ -482,7 +488,7 @@ fn time_tool(
                 plot,
             )
         {
-            screen.labels.push(label);
+            screen.label_line(line, label);
         }
     }
     screen
