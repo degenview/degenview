@@ -1008,9 +1008,14 @@ mod fake_alpaca {
             ws.send(Message::Text(text.into())).is_ok()
         };
         let mut authed = false;
+        // After a 406 the real server keeps reading for a moment, and answers what the socket
+        // sent right behind its auth message (the subscription) with 401 "not authenticated".
+        let mut refused_at: Option<std::time::Instant> = None;
         say(&mut ws, r#"[{"T":"success","msg":"connected"}]"#);
         loop {
-            if no <= state.cut_up_to.load(Ordering::SeqCst) {
+            if no <= state.cut_up_to.load(Ordering::SeqCst)
+                || refused_at.is_some_and(|at| at.elapsed() > Duration::from_millis(150))
+            {
                 break;
             }
             while let Ok(text) = rx.try_recv() {
@@ -1041,7 +1046,8 @@ mod fake_alpaca {
                                     &mut ws,
                                     r#"[{"T":"error","code":406,"msg":"connection limit exceeded"}]"#,
                                 );
-                                break;
+                                refused_at = Some(std::time::Instant::now());
+                                continue;
                             }
                             authed = true;
                             lock(&state.signed_in).push(no);
@@ -1090,6 +1096,12 @@ mod fake_alpaca {
                                 &mut ws,
                                 &serde_json::json!([{"T": "subscription", "trades": carried}])
                                     .to_string(),
+                            );
+                        }
+                        Some("subscribe" | "unsubscribe") => {
+                            say(
+                                &mut ws,
+                                r#"[{"T":"error","code":401,"msg":"not authenticated"}]"#,
                             );
                         }
                         _ => {}
@@ -1170,7 +1182,8 @@ mod fake_alpaca {
             Some(match message.get("code")?.as_u64()? {
                 406 => StreamRefusal::ConnectionLimit,
                 405 => StreamRefusal::SymbolLimit,
-                401 | 402 | 404 => StreamRefusal::Login,
+                402 | 404 => StreamRefusal::Login,
+                401 => return None,
                 409 => StreamRefusal::NotSubscribed,
                 other => StreamRefusal::Other(other as u16),
             })
@@ -1574,10 +1587,12 @@ fn fake_alpaca_a_server_that_always_answers_406_leaves_no_gap_and_a_cut_connecti
 
     // Every try signs in, is told 406 and goes down; none of them carried anything.
     let mut gaps = HashSet::new();
+    let mut refusals = Vec::new();
     assert!(
         world.settle(30, || {
             gaps.extend(chart.take_gaps());
             gaps.extend(row.take_gaps());
+            refusals.push(world.hub.status(SOURCE).refusal);
             world.server.refused_406.load(Ordering::SeqCst) >= 4
         }),
         "406s: {}",
@@ -1587,6 +1602,14 @@ fn fake_alpaca_a_server_that_always_answers_406_leaves_no_gap_and_a_cut_connecti
     assert_eq!(
         world.hub.status(SOURCE).refusal,
         Some(StreamRefusal::ConnectionLimit)
+    );
+    // The server answers the subscription behind the refused auth with 401 "not authenticated";
+    // that is no "login refused" and the refusal never flips to one.
+    assert!(
+        refusals
+            .iter()
+            .all(|refusal| matches!(refusal, None | Some(StreamRefusal::ConnectionLimit))),
+        "the refusal flipped: {refusals:?}"
     );
     assert_eq!(world.server.auths.load(Ordering::SeqCst), 0);
 

@@ -104,7 +104,13 @@ fn refusals(text: &str) -> Option<StreamRefusal> {
         Some(match code {
             406 => StreamRefusal::ConnectionLimit,
             405 => StreamRefusal::SymbolLimit,
-            401 | 402 | 404 => StreamRefusal::Login,
+            // The login itself: auth failed (402) or never came in time (404).
+            402 | 404 => StreamRefusal::Login,
+            // "not authenticated": the answer to a subscription sent while no login stands. The
+            // socket sends it right behind its auth message, so it follows whatever refused that
+            // (a 406 above all, which Alpaca answers to the next message too: measured
+            // 2026-12-15). It says nothing the refusal before it did not.
+            401 => return None,
             409 => StreamRefusal::NotSubscribed,
             other => StreamRefusal::Other(other),
         })
@@ -376,6 +382,15 @@ mod tests {
         assert_eq!(
             refused(r#"[{"T":"error","code":402,"msg":"auth failed"}]"#),
             Some(StreamRefusal::Login)
+        );
+        assert_eq!(
+            refused(r#"[{"T":"error","code":404,"msg":"auth timeout"}]"#),
+            Some(StreamRefusal::Login)
+        );
+        assert_eq!(
+            refused(r#"[{"T":"error","code":401,"msg":"not authenticated"}]"#),
+            None,
+            "the follow-on of a refused login is not a refusal of its own"
         );
         assert_eq!(
             refused(r#"[{"T":"error","code":500,"msg":"internal error"}]"#),
