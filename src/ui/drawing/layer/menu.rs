@@ -6,9 +6,12 @@ use super::edit::{self, Part};
 use super::{DrawingFrame, DrawingLayer, Projection};
 use crate::i18n::{tr, tr_c};
 use crate::model::chart::kind::LineDash;
+use crate::model::chart::template::TemplateId;
 use crate::model::drawings::style::DrawingStyle;
 use crate::model::drawings::synced::Reach;
+use crate::model::drawings::template::{DrawingTemplate, style_for};
 use crate::model::{Caps, Drawing, DrawingCommand, Geometry, MagnetMode, Tool};
+use crate::ui::chart::context_menu::{heading_into, submenu_origin};
 use crate::ui::drawing::geometry as geo;
 use crate::ui::drawing::sync;
 use crate::ui::icons::{self, Icon};
@@ -31,6 +34,18 @@ const WIDTHS: [f32; 9] = [1.0, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 20.0, 40.0];
 pub(super) struct MenuState {
     at: Pos2,
     target: Target,
+    template_open: bool,
+    sub_rect: Option<Rect>,
+    last_pointer: Option<Pos2>,
+}
+
+struct MenuOutcome {
+    chosen: Option<Action>,
+    template_tool: Option<Tool>,
+    template_row: Option<Rect>,
+    template_hovered: bool,
+    template_clicked: bool,
+    can_template: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -80,6 +95,8 @@ pub(super) enum Action {
     Duplicate,
     CopyStyle,
     PasteStyle,
+    ApplyTemplate(TemplateId),
+    ResetDefaultStyle,
     ToggleLock,
     Hide,
     /// How far to share it.
@@ -123,6 +140,9 @@ impl DrawingLayer {
                 part: hit.part,
                 point,
             },
+            template_open: false,
+            sub_rect: None,
+            last_pointer: None,
         });
     }
 
@@ -489,18 +509,20 @@ impl DrawingLayer {
     // MARK: Menu
 
     fn show_menu(&mut self, ui: &Ui, proj: &Projection, frame: &mut DrawingFrame) {
-        let Some(state) = self.menu.take() else {
+        let Some(mut state) = self.menu.take() else {
             return;
         };
         let ctx = ui.ctx();
-        let (escape, pressed) = ctx.input(|input| {
+        let (escape, moved, pressed, pointer) = ctx.input(|input| {
             (
                 input.key_pressed(egui::Key::Escape),
+                input.pointer.delta() != egui::Vec2::ZERO,
                 input
                     .pointer
                     .any_pressed()
                     .then(|| input.pointer.interact_pos())
                     .flatten(),
+                input.pointer.hover_pos(),
             )
         });
         let id = state.target.id;
@@ -513,7 +535,7 @@ impl DrawingLayer {
         if !frame.drawings.iter().any(|drawing| drawing.id() == id) {
             return;
         }
-        let mut chosen: Option<Action> = None;
+        let mut outcome: Option<MenuOutcome> = None;
         // The rows' widest, as the last frame drew them: a language with long words widens the
         // menu, which never starts narrower than `MENU_WIDTH`.
         let widest_id = Id::unique("drawing-menu-widest-row");
@@ -527,13 +549,72 @@ impl DrawingLayer {
                 kit::menu_frame().show(ui, |ui| {
                     ui.set_width(MENU_WIDTH.max(remembered.unwrap_or(0.0)));
                     ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-                    chosen = self.menu_items(ui, state.target, &ids, frame, &mut widest);
+                    outcome = Some(self.menu_items(
+                        ui,
+                        state.target,
+                        &ids,
+                        frame,
+                        state.template_open,
+                        &mut widest,
+                    ));
                 });
             });
         ctx.data_mut(|data| data.insert_temp(widest_id, widest));
-        let outside = pressed.is_some_and(|point| !area.response.rect.contains(point));
+        let outcome = outcome.expect("menu body ran");
+        let mut chosen = outcome.chosen;
+
+        if outcome.can_template && (outcome.template_hovered || outcome.template_clicked) {
+            state.template_open = true;
+        } else if state.template_open
+            && moved
+            && pointer.is_some_and(|point| area.response.rect.contains(point))
+            && !outcome
+                .template_row
+                .is_some_and(|row| pointer.is_some_and(|point| row.contains(point)))
+        {
+            let heading = match (state.sub_rect, state.last_pointer, pointer) {
+                (Some(sub), Some(from), Some(point)) => heading_into(
+                    from,
+                    point,
+                    sub,
+                    sub.center().x > area.response.rect.center().x,
+                ),
+                _ => false,
+            };
+            if !heading {
+                state.template_open = false;
+                state.sub_rect = None;
+            }
+        }
+
+        if state.template_open
+            && outcome.can_template
+            && let (Some(tool), Some(row_rect)) = (outcome.template_tool, outcome.template_row)
+        {
+            let (sub_chosen, sub_rect) =
+                show_template_submenu(ui, area.response.rect, row_rect, tool, frame);
+            state.sub_rect = Some(sub_rect);
+            if sub_chosen.is_some() {
+                chosen = sub_chosen;
+            }
+        } else {
+            state.template_open = false;
+            state.sub_rect = None;
+        }
+        state.last_pointer = pointer;
+
+        let outside = pressed.is_some_and(|point| {
+            !area.response.rect.contains(point)
+                && !state.sub_rect.is_some_and(|rect| rect.contains(point))
+        });
         if escape {
             frame.escape_consumed = true;
+            if state.template_open {
+                state.template_open = false;
+                state.sub_rect = None;
+                self.menu = Some(state);
+                return;
+            }
         }
         match chosen {
             Some(action) => {
@@ -545,16 +626,23 @@ impl DrawingLayer {
         }
     }
 
-    /// The menu rows for `target`; returns the one picked.
+    /// The menu rows for `target`; returns the one picked and Template submenu state.
     fn menu_items(
         &mut self,
         ui: &mut Ui,
         target: Target,
         ids: &[u64],
         frame: &DrawingFrame,
+        template_open: bool,
         widest: &mut f32,
-    ) -> Option<Action> {
+    ) -> MenuOutcome {
         let mut chosen = None;
+        let template_tool;
+        let mut template_widest = 0.0_f32;
+        let mut template_row = None;
+        let mut template_hovered = false;
+        let mut template_clicked = false;
+        let mut can_template = false;
         let mut item = |ui: &mut Ui,
                         icon: Icon,
                         label: &str,
@@ -797,6 +885,41 @@ impl DrawingLayer {
                 false,
                 Action::PasteStyle,
             );
+            template_tool = first.and_then(|d| d.tool()).filter(|tool| {
+                drawings
+                    .iter()
+                    .all(|d| d.tool() == Some(*tool) && d.style().is_some())
+            });
+            if template_tool.is_some() {
+                can_template = editable;
+                let label = tr!("Template");
+                let row = kit::galley(
+                    ui,
+                    label,
+                    kit::size::BODY,
+                    kit::REGULAR,
+                    Color32::PLACEHOLDER,
+                    f32::INFINITY,
+                )
+                .size()
+                .x + 32.0
+                    + 22.0
+                    + 14.0;
+                template_widest = template_widest.max(row);
+                let response = kit::menu_row(
+                    ui,
+                    kit::MenuRow {
+                        icon: Some(Icon::Layers),
+                        enabled: can_template,
+                        chevron: true,
+                        focused: can_template && template_open,
+                        ..kit::MenuRow::new(label)
+                    },
+                );
+                template_row = Some(response.rect);
+                template_hovered = can_template && response.hovered();
+                template_clicked = can_template && response.clicked();
+            }
             kit::menu_separator(ui);
             let (lock_icon, lock_label) = if all_locked {
                 (Icon::LockOpen, tr!("Unlock"))
@@ -919,7 +1042,15 @@ impl DrawingLayer {
                 Action::Delete,
             );
         }
-        chosen
+        *widest = widest.max(template_widest);
+        MenuOutcome {
+            chosen,
+            template_tool,
+            template_row,
+            template_hovered,
+            template_clicked,
+            can_template,
+        }
     }
 
     // MARK: Actions
@@ -1025,6 +1156,38 @@ impl DrawingLayer {
                     }
                 }
             }
+            Action::ApplyTemplate(template_id) => {
+                if let Some(template) = frame.templates.iter().find(|t| t.id == template_id) {
+                    for drawing in targets
+                        .iter()
+                        .filter(|d| !d.locked() && d.tool() == Some(template.tool))
+                    {
+                        let mut changed = drawing.clone();
+                        changed.set_style(template.style);
+                        frame.commands.push(DrawingCommand::Style {
+                            id: changed.id(),
+                            drawing: changed,
+                        });
+                    }
+                }
+            }
+            Action::ResetDefaultStyle => {
+                for drawing in targets.iter().filter(|d| !d.locked()) {
+                    let Some(tool) = drawing.tool() else {
+                        continue;
+                    };
+                    let style = frame.defaults.map_or_else(
+                        || tool.default_style(),
+                        |defaults| style_for(tool, defaults),
+                    );
+                    let mut changed = drawing.clone();
+                    changed.set_style(style);
+                    frame.commands.push(DrawingCommand::Style {
+                        id: changed.id(),
+                        drawing: changed,
+                    });
+                }
+            }
             Action::ToggleLock => {
                 let lock = !targets.iter().all(Drawing::locked);
                 for drawing in targets.iter().filter(|d| d.locked() != lock) {
@@ -1091,6 +1254,84 @@ impl DrawingLayer {
             }
         }
     }
+}
+
+/// Draws the Template submenu beside `parent_rect` for `tool`, fitted to its longest row.
+fn show_template_submenu(
+    ui: &Ui,
+    parent_rect: Rect,
+    row_rect: Rect,
+    tool: Tool,
+    frame: &DrawingFrame,
+) -> (Option<Action>, Rect) {
+    let saved: Vec<&DrawingTemplate> = frame
+        .templates
+        .iter()
+        .filter(|template| template.tool == tool)
+        .collect();
+    let empty_label = tr!("No saved templates yet");
+    let reset_label = tr!("Reset to the default style");
+    let mut labels: Vec<&str> = if saved.is_empty() {
+        vec![empty_label]
+    } else {
+        saved
+            .iter()
+            .map(|template| template.name.as_str())
+            .collect()
+    };
+    labels.push(reset_label);
+    let sub_width = kit::menu_width_for(ui, &labels, 0.0) - kit::MENU_FRAME_MARGIN;
+    let row_count = saved.len().max(1);
+    let raw_height = kit::MENU_FRAME_MARGIN
+        + row_count as f32 * kit::MENU_ROW_HEIGHT
+        + 9.0
+        + kit::MENU_ROW_HEIGHT;
+    let sub_height = raw_height.min(kit::MENU_MAX_HEIGHT + kit::MENU_FRAME_MARGIN);
+    let ctx = ui.ctx();
+    let origin = submenu_origin(
+        parent_rect,
+        row_rect,
+        vec2(sub_width + kit::MENU_FRAME_MARGIN, sub_height),
+        ctx.content_rect(),
+    );
+    let mut chosen = None;
+    let sub_area = egui::Area::new(Id::unique("drawing-template-submenu"))
+        .order(Order::Foreground)
+        .fixed_pos(origin)
+        .constrain(true)
+        .show(ctx, |ui| {
+            kit::menu_frame().show(ui, |ui| {
+                ui.set_width(sub_width);
+                ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+                let mut body = |ui: &mut Ui| {
+                    if saved.is_empty() {
+                        kit::menu_item(ui, Icon::Layers, empty_label, false, false);
+                    } else {
+                        for template in &saved {
+                            if kit::menu_item(ui, Icon::Layers, &template.name, true, false) {
+                                chosen = Some(Action::ApplyTemplate(template.id));
+                            }
+                        }
+                    }
+                    kit::menu_separator(ui);
+                    if kit::menu_item(ui, Icon::Undo, reset_label, true, false) {
+                        chosen = Some(Action::ResetDefaultStyle);
+                    }
+                };
+                if raw_height > kit::MENU_MAX_HEIGHT + kit::MENU_FRAME_MARGIN {
+                    egui::ScrollArea::vertical()
+                        .max_height(kit::MENU_MAX_HEIGHT)
+                        .show(ui, |ui| {
+                            ui.set_width(sub_width);
+                            ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+                            body(ui);
+                        });
+                } else {
+                    body(ui);
+                }
+            });
+        });
+    (chosen, sub_area.response.rect)
 }
 
 /// The vertex limits of a path or polyline: its minimum and its current count.

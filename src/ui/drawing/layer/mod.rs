@@ -45,6 +45,7 @@ use crate::model::chart::viewport::BarWidths;
 use crate::model::chart::viewport::zoom::Slots;
 use crate::model::drawings::style::DrawingStyle;
 use crate::model::drawings::synced::{FIRST_ID, Reach, SyncedDrawing};
+use crate::model::drawings::template::DrawingTemplate;
 use crate::model::{
     Anchor, Caps, CursorMode, Drawing, DrawingCommand, Geometry, MAX_POINTS, MagnetMode, Placement,
     PriceFormat, Tool,
@@ -96,6 +97,8 @@ pub struct DrawingFrame<'a> {
     pub keep_drawing: bool,
     /// Per-tool styles that replace the built-in defaults.
     pub defaults: Option<&'a HashMap<Tool, DrawingStyle>>,
+    /// Saved drawing templates, for the drawing menu's Template submenu.
+    pub templates: &'a [DrawingTemplate],
     /// The style the user copied, for the menu's Paste style.
     pub style_clipboard: Option<(Tool, DrawingStyle)>,
     /// A dialog or sheet has the keyboard: Return, Delete and the duplicate shortcut are its.
@@ -198,6 +201,7 @@ impl<'a> DrawingFrame<'a> {
             hide_all: false,
             keep_drawing: true,
             defaults: None,
+            templates: &[],
             style_clipboard: None,
             keys_blocked: false,
             preview: None,
@@ -265,6 +269,11 @@ impl<'a> DrawingFrame<'a> {
 
     pub fn with_defaults(mut self, defaults: &'a HashMap<Tool, DrawingStyle>) -> Self {
         self.defaults = Some(defaults);
+        self
+    }
+
+    pub fn with_templates(mut self, templates: &'a [DrawingTemplate]) -> Self {
+        self.templates = templates;
         self
     }
 

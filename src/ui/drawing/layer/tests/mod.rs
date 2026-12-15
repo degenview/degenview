@@ -672,6 +672,10 @@ struct Rig {
     icon: egui::CursorIcon,
     /// A floating panel over the chart, like a tool menu.
     cover: Option<Rect>,
+    /// Saved drawing templates passed into `DrawingFrame`.
+    templates: Vec<crate::model::drawings::template::DrawingTemplate>,
+    /// Custom per-tool defaults passed into `DrawingFrame`.
+    defaults: HashMap<Tool, DrawingStyle>,
 }
 
 /// A picture to place, as the Image tool would have it once one is chosen.
@@ -733,6 +737,8 @@ impl Rig {
             replace: None,
             icon: egui::CursorIcon::Default,
             cover: None,
+            templates: Vec::new(),
+            defaults: HashMap::new(),
         };
         // egui hit-tests against the previous frame's widgets.
         rig.settle();
@@ -775,6 +781,8 @@ impl Rig {
             .with_selection(self.selected.clone())
             .with_view(self.timeframe, self.hide_all)
             .with_behavior(self.magnet, self.keep_drawing)
+            .with_defaults(&self.defaults)
+            .with_templates(&self.templates)
             .with_style_clipboard(self.style_clipboard)
             .with_pending_content(self.pending.clone())
             .with_picture_work(std::mem::take(&mut self.place_now), self.replace.take())
@@ -2101,6 +2109,8 @@ impl Rig {
     fn run(&mut self, action: Action, ids: &[u64]) {
         let mut frame = DrawingFrame::new(&self.drawings, self.tool, None, self.next_id)
             .with_selection(self.selected.clone())
+            .with_defaults(&self.defaults)
+            .with_templates(&self.templates)
             .with_style_clipboard(self.style_clipboard);
         let proj = projection(&self.data, &self.scale);
         self.layer.run(action, ids, None, &mut frame, &proj);
@@ -2312,6 +2322,106 @@ fn style_can_be_copied_and_pasted_onto_the_same_tool_only() {
     rig.drawings[1] = other;
     rig.run(Action::PasteStyle, &[b]);
     assert_eq!(rig.drawings[1].style().unwrap().stroke.width, 3.0);
+}
+
+#[test]
+fn the_menu_template_submenu_lists_only_that_tools_templates_and_applies_them() {
+    use crate::model::drawings::template::DrawingTemplate;
+    let mut rig = Rig::new();
+    let rect_id = rig.rect_with(0.0);
+    let mut rect_style = Tool::Rectangle.default_style();
+    rect_style.stroke.width = 7.0;
+    rect_style.fill.color = [10, 200, 120, 60];
+    let mut line_style = Tool::TrendLine.default_style();
+    line_style.stroke.width = 5.0;
+    rig.templates = vec![
+        DrawingTemplate {
+            id: 101,
+            name: "Bullish FVG".into(),
+            tool: Tool::Rectangle,
+            style: rect_style,
+            created_at: 0,
+            updated_at: 0,
+        },
+        DrawingTemplate {
+            id: 102,
+            name: "Trendline only".into(),
+            tool: Tool::TrendLine,
+            style: line_style,
+            created_at: 0,
+            updated_at: 0,
+        },
+    ];
+    let mut default_rect = Tool::Rectangle.default_style();
+    default_rect.stroke.width = 3.0;
+    rig.defaults.insert(Tool::Rectangle, default_rect);
+
+    let at = rig.body(rect_id);
+    rig.right_click(at);
+    assert!(rig.layer.menu.is_some());
+
+    // Hover and click "Template" inside the main drawing menu.
+    let menu_id = egui::Id::unique("drawing-menu");
+    let submenu_id = egui::Id::unique("drawing-template-submenu");
+    let menu_rect = rig
+        .ctx
+        .memory(|memory| memory.area_rect(menu_id))
+        .expect("drawing menu drawn");
+    let template_pos = {
+        let mut found = None;
+        let step = 4.0;
+        let mut y = menu_rect.top() + 8.0;
+        while y < menu_rect.bottom() && found.is_none() {
+            let p = pos2(menu_rect.center().x, y);
+            rig.move_to(p);
+            if rig
+                .ctx
+                .memory(|memory| memory.area_rect(submenu_id))
+                .is_some()
+            {
+                found = Some(p);
+            }
+            y += step;
+        }
+        found.expect("hovering Template opens its submenu")
+    };
+    let sub_rect = rig
+        .ctx
+        .memory(|memory| memory.area_rect(submenu_id))
+        .expect("submenu area");
+
+    // First Escape closes the submenu and leaves the main menu open.
+    rig.escape_consumed = false;
+    rig.key(Key::Escape);
+    assert!(rig.escape_consumed);
+    assert!(rig.layer.menu.is_some());
+
+    // Clicking Template opens the submenu again; clicking its first row applies "Bullish FVG".
+    rig.click(template_pos);
+    let sub_rect_again = rig
+        .ctx
+        .memory(|memory| memory.area_rect(submenu_id))
+        .unwrap_or(sub_rect);
+    assert!(
+        sub_rect_again.left() >= menu_rect.right() - 4.0
+            || sub_rect_again.right() <= menu_rect.left() + 4.0
+    );
+    let first_item = pos2(sub_rect_again.center().x, sub_rect_again.top() + 17.0);
+    let steps = rig.undo_steps;
+    rig.click(first_item);
+    assert_eq!(rig.undo_steps, steps + 1);
+    assert!(rig.layer.menu.is_none());
+    assert_eq!(rig.drawings[0].style().unwrap().stroke.width, 7.0);
+    assert_eq!(
+        rig.drawings[0].style().unwrap().fill.color,
+        [10, 200, 120, 60]
+    );
+
+    // TrendLine template must not affect a Rectangle, and Reset restores `rig.defaults`.
+    rig.run(Action::ApplyTemplate(102), &[rect_id]);
+    assert_eq!(rig.drawings[0].style().unwrap().stroke.width, 7.0);
+    rig.run(Action::ResetDefaultStyle, &[rect_id]);
+    assert_eq!(rig.drawings[0].style().unwrap().stroke.width, 3.0);
 }
 
 #[test]
