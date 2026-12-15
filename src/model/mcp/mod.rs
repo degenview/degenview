@@ -277,7 +277,7 @@ impl Permission {
             Self::PineReportsRead => "Read strategy backtest reports.",
             Self::PineAlertsRead => "List script alert subscriptions.",
             Self::MarketsRead => {
-                "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
+                "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, read the Crypto Fear & Greed Index, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
             }
             Self::WatchlistsRead => "List watchlists and the markets in them.",
             Self::WatchlistsWrite => "Create watchlists, rename them, and add or remove markets.",

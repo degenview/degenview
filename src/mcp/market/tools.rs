@@ -8,9 +8,10 @@
 use crate::mcp::bridge::{McpError, McpReply, REQUEST_TIMEOUT};
 use crate::mcp::chart::control::parse_timeframe;
 use crate::mcp::market::{
-    MAX_EDIT_MARKETS, MAX_ENTRY_PAGE, MAX_QUOTE_MARKETS, QuoteInfo, QuotesResult,
-    SearchSourceError, SymbolSearchResult, WatchlistChangeResult, WatchlistCommand,
-    WatchlistDetail, WatchlistsResult, quote_info, source_id, symbol_hit,
+    DEFAULT_FEAR_GREED_DAYS, FearGreedResult, MAX_EDIT_MARKETS, MAX_ENTRY_PAGE,
+    MAX_FEAR_GREED_DAYS, MAX_QUOTE_MARKETS, QuoteInfo, QuotesResult, SearchSourceError,
+    SymbolSearchResult, WatchlistChangeResult, WatchlistCommand, WatchlistDetail, WatchlistsResult,
+    quote_info, source_id, symbol_hit,
 };
 use crate::mcp::state::ClientIdentity;
 use crate::mcp::tools::{
@@ -35,6 +36,7 @@ use std::time::{Duration, Instant};
 pub const SEARCH_SYMBOLS: &str = "degenview_search_symbols";
 pub const GET_QUOTES: &str = "degenview_get_quotes";
 pub const GET_MARKET_CANDLES: &str = "degenview_get_market_candles";
+pub const GET_FEAR_GREED: &str = "degenview_get_fear_greed";
 pub const LIST_WATCHLISTS: &str = "degenview_list_watchlists";
 pub const GET_WATCHLIST: &str = "degenview_get_watchlist";
 pub const CREATE_WATCHLIST: &str = "degenview_create_watchlist";
@@ -134,6 +136,15 @@ pub struct MarketCandlesParams {
 
 /// Longest a provider fetch is waited for.
 const CANDLE_DEADLINE: Duration = Duration::from_secs(30);
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FearGreedParams {
+    /// Days of daily readings to return, 0 to 365. Default 30. 0 returns the current reading
+    /// and its comparisons only.
+    #[schemars(range(min = 0, max = 365))]
+    pub days: Option<u32>,
+}
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -736,6 +747,60 @@ impl DegenViewMcp {
             bars: result.bars,
             notes,
         }))
+    }
+
+    #[tool(
+        name = "degenview_get_fear_greed",
+        description = "Read CoinMarketCap's Crypto Fear & Greed Index, the same figure as the app's CoinMarketCap gauge: the current value (0 extreme fear to 100 extreme greed), its classification (`extreme_fear`, `fear`, `neutral`, `greed`, `extreme_greed`), when it was taken, the readings a day, a week and a month earlier, and the daily readings of the last `days` days (default 30, max 365; 0 for none) oldest first as rows under `columns` (time, value) with their low, high and average. The index updates about once a day and responses are kept for an hour. Works without a CoinMarketCap API key at lower rate limits; a key saved in DegenView Settings is used when present. Not a price: it does not belong to any market, so pass no symbol.",
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = true
+        )
+    )]
+    async fn get_fear_greed(
+        &self,
+        Caller(client): Caller,
+        Parameters(params): Parameters<FearGreedParams>,
+    ) -> Result<Json<FearGreedResult>, CallToolResult> {
+        let days = params.days.unwrap_or(DEFAULT_FEAR_GREED_DAYS);
+        if days > MAX_FEAR_GREED_DAYS {
+            return Err(invalid(format!(
+                "days must be between 0 and {MAX_FEAR_GREED_DAYS}"
+            )));
+        }
+        let Some(permit) = self.shared.try_candle_job() else {
+            return Err(failure(&McpError::ResourceLimit(
+                "Too many provider requests are running; try again shortly".into(),
+            )));
+        };
+        let fetch = self.shared.fear_greed_fetch();
+        let (sender, receiver) = tokio::sync::oneshot::channel();
+        // CoinMarketCap's own lane, so a rate-limited answer queues as it does for a chart.
+        crate::service::work_queue::submit_for(DataSource::CoinMarketCap, move || {
+            let _permit = permit;
+            let _ = sender.send(fetch(true));
+        });
+        let reading = match tokio::time::timeout(CANDLE_DEADLINE, receiver).await {
+            Ok(Ok(Ok(found))) => found,
+            Ok(Ok(Err(error))) => {
+                return Err(failure(&McpError::AppUnavailable(
+                    provider_message::message(&error)
+                        .chars()
+                        .take(300)
+                        .collect::<String>(),
+                )));
+            }
+            Ok(Err(_)) => {
+                return Err(failure(&McpError::AppUnavailable(
+                    "The request was interrupted".into(),
+                )));
+            }
+            Err(_) => return Err(failure(&McpError::Timeout)),
+        };
+        self.still_allowed(&client, Permission::MarketsRead)?;
+        Ok(Json(crate::mcp::market::fear_greed_result(&reading, days)))
     }
 
     #[tool(
