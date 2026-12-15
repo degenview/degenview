@@ -97,33 +97,77 @@ impl InputsStore {
 
 // MARK: Layout
 
-/// Inputs sectioned by their `group`, in the order each group first appears.
-pub fn groups(schema: &InputSchema) -> Vec<(Option<String>, Vec<&InputDefinition>)> {
-    let mut groups: Vec<(Option<String>, Vec<&InputDefinition>)> = Vec::new();
-    for input in &schema.inputs {
-        match groups.iter_mut().find(|g| g.0 == input.group) {
-            Some(group) => group.1.push(input),
-            None => groups.push((input.group.clone(), vec![input])),
-        }
-    }
-    groups
+/// A block of the Inputs tab: a group's heading (none for the inputs above every group) and its
+/// rows.
+pub struct Section<'a> {
+    pub title: Option<&'a str>,
+    pub rows: Vec<Vec<&'a InputDefinition>>,
 }
 
-/// Inputs of one group gathered into rows: those sharing a non-empty `inline` key join the row
-/// of the first input that named it, in declaration order; others take a row of their own.
-fn rows<'a>(inputs: Vec<&'a InputDefinition>) -> Vec<Vec<&'a InputDefinition>> {
-    let mut rows: Vec<(Option<&'a str>, Vec<&'a InputDefinition>)> = Vec::new();
-    for input in inputs {
-        let key = input.inline.as_deref().filter(|key| !key.is_empty());
-        if let Some(key) = key
-            && let Some((_, row)) = rows.iter_mut().find(|(row_key, _)| *row_key == Some(key))
-        {
-            row.push(input);
-            continue;
-        }
-        rows.push((key, vec![input]));
+/// The inputs as TradingView lays them out (measured 2026-12-15, `docs/interactive-inputs.md`).
+///
+/// Inputs sharing a non-empty `inline` key and the same declared `group` are one row, wherever
+/// they are declared: a later one joins the row of the first. Groups are sections in the order
+/// each first appears, and a group met again adds to its section. An input with no `group` belongs
+/// to the group most recently *started* (a group met again does not count), after that group's
+/// own inputs; those declared before any group stay at the top with no heading.
+pub fn sections<'a>(inputs: impl IntoIterator<Item = &'a InputDefinition>) -> Vec<Section<'a>> {
+    type Row<'a> = Vec<&'a InputDefinition>;
+    /// What inputs must share to be one row: their declared group and `inline` key.
+    type Key<'a> = (Option<&'a str>, &'a str);
+    struct Block<'a> {
+        title: Option<&'a str>,
+        own: Vec<Row<'a>>,
+        taken_in: Vec<Row<'a>>,
     }
-    rows.into_iter().map(|(_, row)| row).collect()
+    // Rows in the order of their first input, each knowing the key that others join it by.
+    let mut rows: Vec<(Option<Key<'a>>, Row<'a>)> = Vec::new();
+    for input in inputs {
+        let key = input
+            .inline
+            .as_deref()
+            .filter(|key| !key.is_empty())
+            .map(|key| (input.group.as_deref(), key));
+        match key.and_then(|key| rows.iter_mut().find(|(row_key, _)| *row_key == Some(key))) {
+            Some((_, row)) => row.push(input),
+            None => rows.push((key, vec![input])),
+        }
+    }
+    let mut blocks = vec![Block {
+        title: None,
+        own: Vec::new(),
+        taken_in: Vec::new(),
+    }];
+    let mut current = 0;
+    for (_, row) in rows {
+        match row[0].group.as_deref() {
+            Some(title) => {
+                let index = match blocks.iter().position(|block| block.title == Some(title)) {
+                    Some(found) => found,
+                    None => {
+                        blocks.push(Block {
+                            title: Some(title),
+                            own: Vec::new(),
+                            taken_in: Vec::new(),
+                        });
+                        // Only a group not seen before becomes the one ungrouped inputs join.
+                        current = blocks.len() - 1;
+                        current
+                    }
+                };
+                blocks[index].own.push(row);
+            }
+            None => blocks[current].taken_in.push(row),
+        }
+    }
+    blocks
+        .into_iter()
+        .map(|block| Section {
+            title: block.title,
+            rows: block.own.into_iter().chain(block.taken_in).collect(),
+        })
+        .filter(|section| !section.rows.is_empty())
+        .collect()
 }
 
 /// An options input's choices: the stored value and the title the menu shows for it.
@@ -248,13 +292,9 @@ pub fn cards(
 ) -> Vec<InputEdit> {
     let mut edits = Vec::new();
     ui.spacing_mut().item_spacing.y = if compact { 4.0 } else { 12.0 };
-    for (title, inputs) in groups(schema) {
-        let inputs: Vec<&InputDefinition> =
-            inputs.into_iter().filter(|input| shown(input)).collect();
-        if inputs.is_empty() {
-            continue;
-        }
-        if let Some(title) = title {
+    let shown: Vec<&InputDefinition> = schema.inputs.iter().filter(|input| shown(input)).collect();
+    for section in sections(shown) {
+        if let Some(title) = section.title {
             ui.add_space(if compact { 4.0 } else { 6.0 });
             ui.label(crate::ui::kit::text(
                 title,
@@ -263,7 +303,7 @@ pub fn cards(
                 theme::text_secondary(),
             ));
         }
-        for row in rows(inputs) {
+        for row in section.rows {
             match row.as_slice() {
                 [input] => {
                     let active = schema.is_active(input, values);
@@ -1171,18 +1211,20 @@ mod tests {
     }
 
     #[test]
-    fn groups_keep_first_appearance_order() {
-        let schema = InputSchema {
-            inputs: vec![
-                def("a", ValueType::Int, InputValue::Int(1), Some("B")),
-                def("b", ValueType::Int, InputValue::Int(1), None),
-                def("c", ValueType::Int, InputValue::Int(1), Some("B")),
-                def("d", ValueType::Int, InputValue::Int(1), Some("A")),
-            ],
-        };
-        let titles: Vec<Option<String>> = groups(&schema).into_iter().map(|g| g.0).collect();
-        assert_eq!(titles, [Some("B".into()), None, Some("A".into())]);
-        assert_eq!(groups(&schema)[0].1.len(), 2);
+    fn sections_keep_first_appearance_order_and_an_ungrouped_input_joins_the_latest_group() {
+        let inputs = [
+            def("a", ValueType::Int, InputValue::Int(1), Some("B")),
+            def("b", ValueType::Int, InputValue::Int(1), None),
+            def("c", ValueType::Int, InputValue::Int(1), Some("B")),
+            def("d", ValueType::Int, InputValue::Int(1), Some("A")),
+        ];
+        assert_eq!(
+            layout(&inputs),
+            vec![
+                (Some("B"), vec![vec!["a"], vec!["c"], vec!["b"]]),
+                (Some("A"), vec![vec!["d"]]),
+            ]
+        );
     }
 
     #[test]
@@ -1683,26 +1725,124 @@ mod tests {
                 ),
             ],
         };
-        let grouped = groups(&schema);
-        assert_eq!(grouped.len(), 2);
-        let first_group_rows: Vec<Vec<&str>> = rows(grouped[0].1.clone())
-            .into_iter()
-            .map(|row| row.into_iter().map(|i| i.id.as_str()).collect())
-            .collect();
         assert_eq!(
-            first_group_rows,
+            layout(&schema.inputs),
             vec![
-                vec!["show", "len", "col"],
-                vec!["other"],
-                vec!["blank_a"],
-                vec!["blank_b"],
+                (
+                    Some("G"),
+                    vec![
+                        vec!["show", "len", "col"],
+                        vec!["other"],
+                        vec!["blank_a"],
+                        vec!["blank_b"],
+                    ]
+                ),
+                (Some("H"), vec![vec!["other_group"]]),
             ]
         );
-        let second_group_rows: Vec<Vec<&str>> = rows(grouped[1].1.clone())
+    }
+
+    /// What `sections` makes of `inputs`: each block's heading and the ids of its rows.
+    fn layout(inputs: &[InputDefinition]) -> Vec<(Option<&str>, Vec<Vec<&str>>)> {
+        sections(inputs)
             .into_iter()
-            .map(|row| row.into_iter().map(|i| i.id.as_str()).collect())
-            .collect();
-        assert_eq!(second_group_rows, vec![vec!["other_group"]]);
+            .map(|section| {
+                let rows = section
+                    .rows
+                    .into_iter()
+                    .map(|row| row.into_iter().map(|input| input.id.as_str()).collect())
+                    .collect();
+                (section.title, rows)
+            })
+            .collect()
+    }
+
+    /// An int input of the given id, `group` and `inline` key.
+    fn int_in(id: &str, group: Option<&str>, inline: Option<&str>) -> InputDefinition {
+        inline_def(
+            id,
+            Some(id),
+            ValueType::Int,
+            InputValue::Int(0),
+            group,
+            inline,
+        )
+    }
+
+    // The three scripts below were probed on TradingView on 2026-12-15 (its Inputs tab, ids as
+    // the inputs' titles); the expected layouts are what it showed.
+
+    #[test]
+    fn inline_keys_join_rows_across_inputs_between_them_and_only_within_a_declared_group() {
+        let g1 = Some("G1");
+        let inputs = [
+            int_in("a1", g1, Some("x")),
+            int_in("b1", g1, None),
+            int_in("c1", g1, Some("x")),
+            int_in("d1", g1, Some("y")),
+            int_in("e1", g1, Some("z")),
+            int_in("f1", g1, Some("y")),
+            int_in("a2", Some("G2"), Some("x")),
+            int_in("b2", None, Some("x")),
+            int_in("c2", None, Some("x")),
+            int_in("e2", None, Some("")),
+            int_in("f2", None, Some("")),
+        ];
+        assert_eq!(
+            layout(&inputs),
+            vec![
+                (
+                    Some("G1"),
+                    vec![vec!["a1", "c1"], vec!["b1"], vec!["d1", "f1"], vec!["e1"]]
+                ),
+                (
+                    Some("G2"),
+                    vec![vec!["a2"], vec!["b2", "c2"], vec!["e2"], vec!["f2"]]
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_group_met_again_joins_its_section_and_an_ungrouped_key_joins_across_sections() {
+        let inputs = [
+            int_in("u1", None, Some("x")),
+            int_in("a1", Some("G1"), None),
+            int_in("g2a", Some("G2"), None),
+            int_in("a2", Some("G1"), None),
+            int_in("u2", None, Some("x")),
+            int_in("u3", None, None),
+        ];
+        assert_eq!(
+            layout(&inputs),
+            vec![
+                (None, vec![vec!["u1", "u2"]]),
+                (Some("G1"), vec![vec!["a1"], vec!["a2"]]),
+                (Some("G2"), vec![vec!["g2a"], vec!["u3"]]),
+            ]
+        );
+    }
+
+    #[test]
+    fn ungrouped_inputs_after_a_group_join_the_group_most_recently_started() {
+        let inputs = [
+            int_in("t0", None, None),
+            int_in("a1", Some("G1"), None),
+            int_in("u1", None, None),
+            int_in("g2a", Some("G2"), None),
+            int_in("u2", None, None),
+            int_in("a2", Some("G1"), None),
+            int_in("u3", None, Some("k")),
+            int_in("u4", None, Some("k")),
+        ];
+        assert_eq!(
+            layout(&inputs),
+            vec![
+                (None, vec![vec!["t0"]]),
+                (Some("G1"), vec![vec!["a1"], vec!["a2"], vec!["u1"]]),
+                (Some("G2"), vec![vec!["g2a"], vec!["u2"], vec!["u3", "u4"]]),
+            ]
+        );
     }
 
     #[test]
