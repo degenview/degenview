@@ -8,7 +8,7 @@
 //! of the old text.
 
 use crate::i18n::tr;
-use degenview_brokers::{CredentialField, Descriptor};
+use degenview_brokers::{CredentialField, Descriptor, FieldChoice};
 use degenview_brokers::{binance, coinbase, kraken, okx};
 
 /// How to create a credential, one entry per step.
@@ -61,7 +61,7 @@ pub fn setup_steps(descriptor: &Descriptor) -> Vec<String> {
     } else if descriptor.id == okx::ID {
         vec![
             tr!(
-                "Sign in to okx.com and open Profile > API (Trading > API). Only accounts registered on the global okx.com work; accounts registered in the US or the EEA use other servers and are not supported."
+                "Sign in to OKX on the site your account was registered with (okx.com, app.okx.com for the US and Australia, or my.okx.com for the EEA) and open Profile > API (Trading > API). Choose the same region below: OKX runs a separate service for each, and a key works only on its own."
             ),
             tr!(
                 "Create an API key for trading (not a demo key). Choose a passphrase and keep it: OKX asks for it with every request and cannot show it again."
@@ -144,6 +144,7 @@ pub fn field_label(descriptor: &Descriptor, field: &CredentialField) -> &'static
             okx::FIELD_API_KEY => return tr!("API key"),
             okx::FIELD_SECRET_KEY => return tr!("Secret key"),
             okx::FIELD_PASSPHRASE => return tr!("Passphrase"),
+            okx::FIELD_REGION => return tr!("Account region"),
             _ => {}
         }
     }
@@ -177,16 +178,36 @@ pub fn field_hint(descriptor: &Descriptor, field: &CredentialField) -> &'static 
             okx::FIELD_API_KEY => return tr!("A UUID, 36 characters with dashes"),
             okx::FIELD_SECRET_KEY => return tr!("Shown once, when the key is created"),
             okx::FIELD_PASSPHRASE => return tr!("The one you chose when you created the key"),
+            okx::FIELD_REGION => return tr!("Where the account was registered"),
             _ => {}
         }
     }
     field.hint
 }
 
+/// What one entry of a choice field is called. A choice of a broker this file does not know shows
+/// the crate's own English.
+pub fn choice_label(
+    descriptor: &Descriptor,
+    field: &CredentialField,
+    choice: &FieldChoice,
+) -> &'static str {
+    if descriptor.id == okx::ID && field.key == okx::FIELD_REGION {
+        match choice.value {
+            "global" => return tr!("Global (okx.com)"),
+            "us" => return tr!("United States and Australia (app.okx.com)"),
+            "eea" => return tr!("European Economic Area (my.okx.com)"),
+            _ => {}
+        }
+    }
+    choice.label
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::i18n::{Locale, with_locale};
+    use degenview_brokers::FieldKind;
 
     fn known() -> [&'static Descriptor; 5] {
         [
@@ -222,6 +243,34 @@ mod tests {
                 for field in descriptor.credential_fields {
                     assert_eq!(field_label(descriptor, field), field.label);
                     assert_eq!(field_hint(descriptor, field), field.hint);
+                    if let FieldKind::Choice(choices) = field.kind {
+                        for choice in choices {
+                            assert_eq!(choice_label(descriptor, field, choice), choice.label);
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    /// A choice the crate adds is never shown as its stored value or left untranslated by mistake:
+    /// every entry of every known broker has its words here.
+    #[test]
+    fn every_choice_of_a_known_broker_is_translated() {
+        with_locale(Locale::PSEUDO, || {
+            for descriptor in known() {
+                for field in descriptor.credential_fields {
+                    if let FieldKind::Choice(choices) = field.kind {
+                        for choice in choices {
+                            assert_ne!(
+                                choice_label(descriptor, field, choice),
+                                choice.label,
+                                "{} {}",
+                                descriptor.id,
+                                choice.value
+                            );
+                        }
+                    }
                 }
             }
         });
