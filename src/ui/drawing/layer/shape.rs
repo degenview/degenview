@@ -213,6 +213,25 @@ pub(super) struct PivotLabel {
     pub on_lines: std::ops::Range<usize>,
 }
 
+impl PivotLabel {
+    /// Sets the label on the [`Styled`] line `line`, a level that runs across the plot, when it
+    /// sits vertically on it (`edge.y` 0); above or below the line it leaves it whole. Hanging
+    /// off either end or centred along it, it is on the line all the same.
+    pub fn set_on_row(&mut self, line: usize) {
+        if self.edge.y == 0.0 {
+            self.on_lines = line..line + 1;
+        }
+    }
+
+    /// As [`set_on_row`](Self::set_on_row) for a vertical level: on it when centred across it
+    /// (`edge.x` 0), left or right of it it leaves it whole.
+    pub fn set_on_column(&mut self, line: usize) {
+        if self.edge.x == 0.0 {
+            self.on_lines = line..line + 1;
+        }
+    }
+}
+
 /// A line of text a shape prints at a point (Pearson's R).
 #[derive(Clone, Debug)]
 pub(super) struct Readout {

@@ -239,6 +239,11 @@ fn line_text_box(size: Vec2, from: Pos2, to: Pos2, style: &TextStyle) -> TextBox
 
 /// Space (px) between text and the line or edge it sits against.
 pub(super) const TEXT_GAP: f32 = 4.0;
+
+/// Space (px) left clear on each side of text set on a line, where the line is not stroked.
+/// TradingView leaves about 7 px from the glyphs (measured 2026-12-15 on a trend line and on a
+/// Fibonacci level, 14 and 12 px type); the laid-out box has about a pixel of bearing each side.
+pub(super) const CUT_MARGIN: f32 = 6.0;
 /// Space (px) kept between text and the end of the line it sits on.
 pub(super) const TEXT_PAD: f32 = 5.0;
 
@@ -1019,7 +1024,7 @@ impl Shown {
             }
             _ => return None,
         };
-        Some(at.room(TEXT_GAP))
+        Some(at.room(CUT_MARGIN))
     }
 }
 
@@ -1117,7 +1122,7 @@ impl PlacedLabel {
             half: self.rect.size() / 2.0,
             angle: 0.0,
         }
-        .grown(LABEL_CLEARANCE)
+        .grown(CUT_MARGIN)
     }
 }
 

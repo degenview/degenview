@@ -148,7 +148,7 @@ fn the_gap_is_the_text_and_a_little_room_not_more() {
     assert_eq!(row.len(), 2, "{row:?}");
     let gap = row[1].0 - row[0].1;
     assert!(
-        gap >= size.x && gap <= size.x + 2.0 * (draw::TEXT_GAP + 1.0),
+        gap >= size.x && gap <= size.x + 2.0 * (draw::CUT_MARGIN + 1.0),
         "gap {gap} for text {}",
         size.x
     );

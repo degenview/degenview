@@ -295,7 +295,7 @@ fn horizontal_levels(
         let ends = (pos2(span.0, row.y), pos2(span.1, row.y));
         if let Some(mut label) = segment_label(text, color, ends, push, fib, proj.plot) {
             if let Some(line) = line {
-                label.on_lines = line..line + 1;
+                label.set_on_row(line);
             }
             screen.labels.push(label);
         }
@@ -408,7 +408,7 @@ fn channel(style: &DrawingStyle, fib: &FibStyle, proj: &Projection, anchors: &[P
         let text =
             |y: f32| label_text(proj, fib, f64::from(level.ratio), Some(proj.scale.price(y)));
         if let Some(mut label) = segment_label(text, color, (from, to), push, fib, plot) {
-            label.on_lines = line..line + 1;
+            label.set_on_row(line);
             screen.labels.push(label);
         }
     }
@@ -491,7 +491,7 @@ fn time_tool(
                 plot,
             )
         {
-            label.on_lines = line..line + 1;
+            label.set_on_column(line);
             screen.labels.push(label);
         }
     }
