@@ -8,7 +8,8 @@
       "es": "El texto en líneas de tendencia, rayos, líneas horizontales y niveles de Fibonacci ya no se tacha cuando la alineación es central — la línea ahora tiene un hueco donde está el texto.",
       "ru": "Текст на трендовых линиях, лучах, горизонтальных линиях и уровнях Фибоначчи больше не перечеркивается при выравнивании по центру — линия теперь имеет зазор там, где находится текст.",
       "zh": "趋势线、射线、水平线和斐波那契水平上的文本在设置为居中对齐时不再被划线穿过 — 线条现在在文本位置留有空隙。",
-      "hi": "रुझान रेखाओं, किरणों, क्षैतिज रेखाओं और फाइबोनैचि स्तरों पर टेक्स्ट अब मध्य संरेखण पर सेट होने पर काटा नहीं जाता — रेखा अब वहाँ खाली जगह छोड़ती है जहाँ टेक्स्ट है।"
+      "hi": "रुझान रेखाओं, किरणों, क्षैतिज रेखाओं और फाइबोनैचि स्तरों पर टेक्स्ट अब मध्य संरेखण पर सेट होने पर काटा नहीं जाता — रेखा अब वहाँ खाली जगह छोड़ती है जहाँ टेक्स्ट है।",
+      "pl": "Tekst na liniach trendu, promieniach, liniach poziomych i poziomach Fibonacciego nie jest już przekreślany, gdy wyrównanie jest ustawione na środek — linia ma teraz przerwę w miejscu, w którym znajduje się tekst."
     }
   }
 ]
