@@ -428,6 +428,14 @@ msgstr ""
 "środkowoeuropejskim."
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid ""
+"A day is a UTC date: the Saudi Exchange trades from 10:00 to 15:00 in "
+"Riyadh."
+msgstr ""
+"Dzień to data UTC: giełda saudyjska handluje od 10:00 do 15:00 czasu "
+"w Rijadzie."
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid "A day is a UTC date: this market trades round the clock."
 msgstr "Dzień to data UTC: ten rynek działa 24 godziny na dobę."
 
@@ -7484,6 +7492,10 @@ msgstr "Giełda"
 #: src/model/session_stats/mod.rs
 msgid "Exchange days"
 msgstr "Dni sesyjne"
+
+#: src/model/session_stats/mod.rs
+msgid "Saudi exchange days"
+msgstr "Dni sesyjne giełdy saudyjskiej"
 
 #: src/service/portfolio/quotes.rs
 msgid "Exchange rate from {from} to {to} is unavailable."

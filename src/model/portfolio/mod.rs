@@ -486,6 +486,13 @@ mod tests {
         assert!(!holdable(DataSource::Moex, "SBER"));
     }
 
+    /// Riyals are no `PortfolioCurrency` either: a share of the Saudi Exchange would be valued as
+    /// dollars (26 USD for an Aramco share that costs 26 riyals, about 7 dollars).
+    #[test]
+    fn a_saudi_share_is_not_an_asset_a_portfolio_holds() {
+        assert!(!holdable(DataSource::Yahoo, "2222.SR"));
+    }
+
     #[test]
     fn an_option_is_not_an_asset_a_portfolio_holds() {
         assert!(holdable(DataSource::Yahoo, "AAPL"));

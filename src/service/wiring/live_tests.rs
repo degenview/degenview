@@ -2740,3 +2740,85 @@ fn live_polymarket_serves_a_price_line_from_the_data_api() {
         );
     }
 }
+
+/// Tadawul through Yahoo (`2222.SR`): measured 2026-12-15, exchange `SAU`, riyals, Sunday to
+/// Thursday from 10:00 to 15:00 in Riyadh, a flat zero-volume row stamped at the close.
+#[test]
+#[ignore = "needs the network"]
+fn live_yahoo_serves_saudi_listings() {
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::exchange::Market;
+    const HOUR: i64 = 3_600_000;
+    const DAY: i64 = 86_400_000;
+    let yahoo = &venues().yahoo;
+    for (query, wanted) in [
+        ("2222", "2222.SR"),
+        ("aramco", "2222.SR"),
+        ("Al Rajhi", "1120.SR"),
+    ] {
+        let hits = search(yahoo, query).expect("search");
+        assert!(
+            hits.iter().any(|hit| hit.full_symbol == wanted),
+            "{query}: {hits:?}"
+        );
+    }
+    let listing = crate::service::stock_listing(DataSource::Yahoo, "2222.SR")
+        .expect("search")
+        .expect("listed");
+    assert_eq!(listing.exchange.as_deref(), Some("TADAWUL"), "{listing:?}");
+    // The Riyadh clock: the day, its weekday counted from Monday, and the time into it.
+    let local = |time: i64| time + 3 * HOUR;
+    let weekday = |time: i64| (local(time).div_euclid(DAY) + 3).rem_euclid(7);
+    for native in DataSource::Yahoo.natives() {
+        let candles = fetch_klines(DataSource::Yahoo, "2222.SR", *native, 200).expect("candles");
+        assert!(!candles.is_empty(), "{native}");
+        assert!(
+            candles
+                .iter()
+                .all(|bar| !matches!(weekday(bar.open_time), 4 | 5)),
+            "{native}: a Friday or Saturday bar"
+        );
+        if native.is_intraday() {
+            assert!(
+                candles
+                    .iter()
+                    .all(|bar| (10 * HOUR..15 * HOUR)
+                        .contains(&local(bar.open_time).rem_euclid(DAY))),
+                "{native}: a bar outside 10:00 to 15:00"
+            );
+        }
+    }
+    let days = fetch_klines(DataSource::Yahoo, "2222.SR", Timeframe::DAY_1, 30).expect("1D");
+    assert!(
+        days.iter()
+            .all(|bar| local(bar.open_time).rem_euclid(DAY) == 0),
+        "days open at midnight in Riyadh"
+    );
+    let hours = fetch_klines(DataSource::Yahoo, "2222.SR", Timeframe::HOUR_1, 100).expect("1h");
+    assert!(
+        hours
+            .iter()
+            .all(|bar| local(bar.open_time).rem_euclid(HOUR) == 0)
+    );
+    let weeks = fetch_klines(DataSource::Yahoo, "2222.SR", Timeframe::WEEK_1, 10).expect("1W");
+    assert!(
+        weeks.iter().all(|bar| weekday(bar.open_time) == 6),
+        "weeks open on Sunday"
+    );
+    // A week is the sum of its days: TradingView's weekly volume of the week of 2026-12-13 is
+    // Sunday's, Monday's and Tuesday's.
+    let week = weeks.last().expect("a week");
+    let sum: f64 = days
+        .iter()
+        .filter(|bar| bar.open_time >= week.open_time)
+        .map(|bar| bar.volume)
+        .sum();
+    assert_eq!(week.volume, sum);
+    let requests: Vec<_> = ["2222.SR", "1120.SR"]
+        .iter()
+        .map(|text| QuoteRequest::plain(DataSource::Yahoo, text))
+        .collect();
+    let quotes = yahoo.fetch_quotes(Market::Spot, &requests).expect("quotes");
+    println!("{:?}", quotes.outcome.quotes);
+    assert_eq!(quotes.outcome.quotes.len(), 2);
+}

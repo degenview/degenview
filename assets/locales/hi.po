@@ -364,6 +364,12 @@ msgid ""
 msgstr "एक दिन एक UTC तारीख है: यह एक्सचेंज मध्य यूरोपीय समय में 09:00 से 17:30 तक कारोबार करता है।"
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid ""
+"A day is a UTC date: the Saudi Exchange trades from 10:00 to 15:00 in "
+"Riyadh."
+msgstr "एक दिन एक UTC तारीख है: सऊदी एक्सचेंज रियाद के समय में 10:00 से 15:00 तक कारोबार करता है।"
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid "A day is a UTC date: this market trades round the clock."
 msgstr "एक दिन यानी एक UTC तारीख: इस मार्केट में चौबीसों घंटे ट्रेडिंग होती है।"
 
@@ -19475,6 +19481,10 @@ msgstr "अमेरिकी स्टॉक और ETF"
 #: src/model/session_stats/mod.rs
 msgid "Exchange days"
 msgstr "एक्सचेंज के दिन"
+
+#: src/model/session_stats/mod.rs
+msgid "Saudi exchange days"
+msgstr "सऊदी एक्सचेंज के दिन"
 
 #: src/model/session_stats/mod.rs
 msgid "UTC days"

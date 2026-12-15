@@ -46,7 +46,9 @@ use crate::error::{ErrorKind, ProviderError};
 use crate::venue::candles::{CandleRequest, CandleSource, Span};
 use degenview_market_core::market::bucket::{FoldPlan, Grid};
 use degenview_market_core::market::contract::ContractKind;
+use degenview_market_core::market::saudi_hours;
 use degenview_market_core::market::session::{self, forex};
+use degenview_market_core::market::yahoo_listing;
 use degenview_market_core::{DataSource, Kline, TimeUnit, Timeframe};
 use serde_json::Value;
 use std::ops::Range;
@@ -141,7 +143,9 @@ fn lookback_start_ms(timeframe: Timeframe, grid: Grid, requested: i64, now_ms: i
 /// currency pair do, from Sunday evening: its window is asked for as it is, and an answer that
 /// holds no bar is an empty range.
 fn skip_weekend(grid: Grid, start_ms: i64) -> i64 {
-    if grid.is_forex_day() {
+    // A forex week opens on Sunday evening, and a Saudi one on Sunday: such a window is asked for
+    // as it is, and an answer that holds no bar is an empty range.
+    if grid.is_forex_day() || matches!(grid, Grid::Zoned(zone) if zone.week_starts_sunday) {
         return start_ms;
     }
     let mut day = start_ms.div_euclid(DAY_MS);
@@ -591,7 +595,8 @@ fn close_ms(timeframe: Timeframe, grid: Grid, open_ms: i64) -> i64 {
 
 /// Where Yahoo's bar stamped `stamp_ms` opens here: an intraday bar where it is stamped, a day's at
 /// the UTC midnight of its trading date. Yahoo stamps a US stock's day at the session's open, 09:30
-/// New York; a European listing's at its local midnight; a future's at midnight New York of the
+/// New York; a Saudi share's at its open, 10:00 in Riyadh, which is its zone's day; a European
+/// listing's at its local midnight; a future's at midnight New York of the
 /// date, 09:30 on a short day; and a currency pair's at midnight UTC, which is its trading date.
 ///
 /// While a session trades, Yahoo ends an intraday answer with the price now, stamped at the moment
@@ -610,6 +615,9 @@ fn open_ms(timeframe: Timeframe, grid: Grid, symbol: &str, stamp_ms: i64) -> i64
     } else if grid == Grid::WeekdayUtc {
         degenview_market_core::market::yahoo_listing::day_open_ms(symbol, stamp_ms)
             .unwrap_or(stamp_ms)
+    } else if matches!(grid, Grid::Zoned(_)) {
+        // Stamped at the session's open (10:00 in Riyadh); the bucket is the zone's own day.
+        grid.bucket_start_ms(timeframe, stamp_ms)
     } else if grid.is_forex_day() {
         grid.dated_ms(stamp_ms)
     } else {
@@ -635,6 +643,27 @@ fn take_closing_print(bars: &mut Vec<Kline>, length: Timeframe, grid: Grid) {
         } else if let Some(last) = kept
             .last_mut()
             .filter(|last| last.open_time == close - length.nominal_ms())
+        {
+            last.high = last.high.max(bar.high);
+            last.low = last.low.min(bar.low);
+            last.close = bar.close;
+        }
+    }
+    *bars = kept;
+}
+
+/// Yahoo stamps one more price at the moment a Saudi session shuts, 15:00 in Riyadh, with no
+/// volume (measured 2026-12-15, `2222.SR`: 1m, 5m and 30m answers all end with one, a flat bar
+/// holding the closing price its daily bar closes at). No candle opens there, so it closes the
+/// session's last one, as for `^VIX`; where the answer holds no such candle it is left out.
+fn take_saudi_closing_print(bars: &mut Vec<Kline>, length: Timeframe) {
+    let mut kept: Vec<Kline> = Vec::with_capacity(bars.len());
+    for bar in bars.drain(..) {
+        if !saudi_hours::is_close(bar.open_time) {
+            kept.push(bar);
+        } else if let Some(last) = kept
+            .last_mut()
+            .filter(|last| last.open_time == bar.open_time - length.nominal_ms())
         {
             last.high = last.high.max(bar.high);
             last.low = last.low.min(bar.low);
@@ -725,6 +754,9 @@ fn parse_bars(body: &str, length: Timeframe, until: i64) -> Result<Vec<Kline>, P
     }
     if length.is_intraday() {
         take_closing_print(&mut out, length, grid);
+        if yahoo_listing::is_saudi(symbol) {
+            take_saudi_closing_print(&mut out, length);
+        }
     }
     Ok(out)
 }
@@ -790,6 +822,69 @@ mod tests {
         let bars = parse_bars(body, Timeframe::DAY_1, i64::MAX).expect("bars");
         assert_eq!(bars.len(), 1);
         assert_eq!(bars[0].open_time, 1_767_571_200_000);
+    }
+
+    /// `2222.SR` as Yahoo answered on 2026-12-15 (prices of its 12-14 and 12-15 sessions): days are
+    /// stamped at the session's open, 10:00 in Riyadh, and belong to the zone's own day.
+    #[test]
+    fn a_saudi_days_bar_opens_at_midnight_in_riyadh() {
+        let body = r#"{"chart":{"result":[{"meta":{"symbol":"2222.SR","currency":"SAR",
+        "exchangeName":"SAU","instrumentType":"EQUITY","dataGranularity":"1d"},
+        "timestamp":[1797231600,1797318000],"indicators":{"quote":[{"open":[26.54,26.32],
+        "high":[26.62,26.4],"low":[26.32,26.0],"close":[26.44,26.1],
+        "volume":[3930861,8952668]}]}}],"error":null}}"#;
+        let bars = parse_bars(body, Timeframe::DAY_1, i64::MAX).expect("bars");
+        // Monday 14 and Tuesday 15 December at 00:00 in Riyadh, 21:00 UTC the evening before.
+        assert_eq!(bars[0].open_time, 1_797_206_400_000 - 3 * 3_600_000);
+        assert_eq!(bars[1].open_time, bars[0].open_time + DAY_MS);
+        assert_eq!(bars[0].close_time, bars[1].open_time - 1);
+        assert_eq!(bars[1].close, 26.1);
+        assert_eq!(bars[1].volume, 8_952_668.0);
+    }
+
+    /// The last rows of `2222.SR`'s 30 minute answer: the session's last half hour from 11:30 UTC,
+    /// and a flat row with no volume stamped at 12:00 UTC, 15:00 in Riyadh, where the session shuts.
+    fn saudi_half_hours(print: f64) -> String {
+        format!(
+            r#"{{"chart":{{"result":[{{"meta":{{"symbol":"2222.SR","currency":"SAR",
+            "exchangeName":"SAU","instrumentType":"EQUITY","dataGranularity":"30m"}},
+            "timestamp":[1797332400,1797334200,1797336000],"indicators":{{"quote":[{{
+            "open":[26.08,26.04,{print}],"high":[26.1,26.1,{print}],"low":[26.0,26.02,{print}],
+            "close":[26.1,26.1,{print}],"volume":[1040329,549570,0]}}]}}}}],"error":null}}}}"#
+        )
+    }
+
+    #[test]
+    fn the_price_stamped_at_a_saudi_close_ends_the_last_candle_of_the_session() {
+        let bars =
+            parse_bars(&saudi_half_hours(26.12), Timeframe::MINUTE_30, i64::MAX).expect("bars");
+        assert_eq!(bars.len(), 2, "no candle opens at the close");
+        let last = &bars[1];
+        assert_eq!(last.open_time, 1_797_334_200_000);
+        assert_eq!(
+            (last.open, last.high, last.low, last.close),
+            (26.04, 26.12, 26.02, 26.12)
+        );
+        assert_eq!(last.volume, 549_570.0);
+        // As measured, the print equals the last price: nothing moves.
+        let bars =
+            parse_bars(&saudi_half_hours(26.1), Timeframe::MINUTE_30, i64::MAX).expect("bars");
+        assert_eq!((bars[1].high, bars[1].close), (26.1, 26.1));
+    }
+
+    #[test]
+    fn a_saudi_closing_print_with_no_candle_before_it_is_left_out() {
+        let mut bars = vec![Kline {
+            open_time: 1_797_336_000_000,
+            close_time: 1_797_336_000_000 + 1_800_000 - 1,
+            open: 26.1,
+            high: 26.1,
+            low: 26.1,
+            close: 26.1,
+            volume: 0.0,
+        }];
+        take_saudi_closing_print(&mut bars, Timeframe::MINUTE_30);
+        assert!(bars.is_empty());
     }
 
     #[test]

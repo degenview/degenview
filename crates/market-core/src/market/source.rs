@@ -927,6 +927,15 @@ mod tests {
         assert_eq!(yahoo.market_grid("RY.TO"), Grid::Toronto);
         assert_eq!(yahoo.price_currency("RY.TO"), "CAD");
         assert!(yahoo.sessions("RY.TO").is_empty());
+        // A Saudi share is a stock in riyals on the Riyadh clock, with no US company data and no
+        // pre or post market.
+        assert!(yahoo.is_stock("2222.SR") && !yahoo.is_us_stock("2222.SR"));
+        assert_eq!(
+            yahoo.market_grid("2222.SR"),
+            Grid::Zoned(&crate::market::bucket::RIYADH_ZONE)
+        );
+        assert_eq!(yahoo.price_currency("2222.SR"), "SAR");
+        assert!(!yahoo.has_extended_hours("2222.SR") && yahoo.sessions("2222.SR").is_empty());
         // The suffix is Yahoo's way of writing it, nothing to another provider.
         assert_eq!(DataSource::Alpaca.market_grid("RY.TO"), Grid::UsEquities);
         assert!(!yahoo.has_extended_hours("DCAM.PA"));

@@ -479,6 +479,7 @@ mod tests {
             name: "Europe/Berlin",
             first_offset_ms: 3_600_000,
             changes: &[],
+            week_starts_sunday: false,
         };
         let zoned = of(Grid::Zoned(&BERLIN), "custom");
         assert_eq!(zoned.zone(), "Europe/Berlin");

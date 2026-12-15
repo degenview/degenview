@@ -27,6 +27,7 @@ pub mod option_price;
 pub(crate) mod pm_series;
 pub mod quote;
 pub mod samples;
+pub mod saudi_hours;
 pub mod search_text;
 pub mod session;
 pub(crate) mod source;

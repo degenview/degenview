@@ -9,7 +9,6 @@
 //! ([`SessionMode`]) takes all of its bars from SIP, which has the exchanges' night too. The
 //! off-exchange night (Blue Ocean) is a feed of its own, which the 24 hour session adds.
 
-use crate::market::bucket::Grid;
 use crate::market::moex_hours;
 use crate::market::session::SessionMode;
 use crate::market::vietnam_hours;
@@ -105,8 +104,8 @@ impl DataSource {
             return held.bars_are_settled(&name, shown, now_ms);
         }
         let grid = self.session_grid(symbol, shown);
-        if grid == Grid::WeekdayUtc {
-            // A European fund: the exchange's hours, not New York's.
+        if self == Self::Yahoo && yahoo_listing::keeps_hours(symbol) {
+            // A European fund or a Saudi share: the exchange's hours, not New York's.
             return !(yahoo_listing::is_open(symbol, now_ms)
                 || yahoo_listing::is_open(symbol, now_ms - SETTLING_MS));
         }

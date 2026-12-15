@@ -414,6 +414,12 @@ msgid ""
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid ""
+"A day is a UTC date: the Saudi Exchange trades from 10:00 to 15:00 in "
+"Riyadh."
+msgstr ""
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid "A day is a UTC date: this market trades round the clock."
 msgstr ""
 
@@ -7580,6 +7586,10 @@ msgstr ""
 
 #: src/model/session_stats/mod.rs
 msgid "Exchange days"
+msgstr ""
+
+#: src/model/session_stats/mod.rs
+msgid "Saudi exchange days"
 msgstr ""
 
 #: src/service/portfolio/quotes.rs
