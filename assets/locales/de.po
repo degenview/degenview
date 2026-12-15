@@ -25240,3 +25240,7 @@ msgstr "Die Bridge fragt nach der Uhr deines Brokers. Wenn du unsicher bist, las
 #: src/ui/settings/data_sources/push.rs
 msgid "Waiting for the bridge to connect…"
 msgstr "Warte darauf, dass sich die Bridge verbindet…"
+
+#: src/host/custom/mod.rs
+msgid "MetaTrader 5 is already set up. To connect it again, use More ▸ New token… on its card."
+msgstr "MetaTrader 5 ist schon eingerichtet. Um es erneut zu verbinden, wähle auf seiner Karte Mehr ▸ Neues Token…."

@@ -24956,3 +24956,7 @@ msgstr "Bridge 会询问你的经纪商的时钟。如果不确定，请保持 D
 #: src/ui/settings/data_sources/push.rs
 msgid "Waiting for the bridge to connect…"
 msgstr "正在等待 Bridge 连接…"
+
+#: src/host/custom/mod.rs
+msgid "MetaTrader 5 is already set up. To connect it again, use More ▸ New token… on its card."
+msgstr "MetaTrader 5 已设置好。要重新连接，请在其卡片上选择“更多 ▸ 新令牌…”。"

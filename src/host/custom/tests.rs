@@ -1,6 +1,6 @@
 use super::*;
 use crate::service::custom::tests::Scratch;
-use crate::ui::settings::data_sources::Preset;
+use crate::ui::settings::data_sources::{Preset, PushSheet};
 
 #[test]
 fn a_file_is_looked_at_whole_or_in_part() {
@@ -202,10 +202,18 @@ fn what_a_thousand_series_cost() {
     });
 }
 
+/// The sheet a click on "Add MetaTrader 5…" opens.
+fn metatrader_sheet(store: &Store) -> PushSheet {
+    match push::metatrader(store).unwrap() {
+        push::MetaTrader::Sheet(sheet) => sheet,
+        push::MetaTrader::InUse => panic!("a sheet was expected"),
+    }
+}
+
 #[test]
 fn the_metatrader_source_is_added_at_once_with_what_the_bridge_needs() {
     let store = Store::open_in_memory().unwrap();
-    let sheet = push::metatrader(&store).unwrap();
+    let sheet = metatrader_sheet(&store);
     assert_eq!(sheet.preset, Some(Preset::MetaTrader5));
     let id = sheet.created.expect("the source made");
     let token = sheet.token.expect("its token, shown once");
@@ -223,9 +231,63 @@ fn the_metatrader_source_is_added_at_once_with_what_the_bridge_needs() {
         panic!("a push source");
     };
     assert!(register && !delete);
+}
 
-    // Another is another source with a token of its own.
-    let second = push::metatrader(&store).unwrap();
-    assert_ne!(second.created, Some(id));
-    assert_ne!(second.token.map(|token| token.0), Some(token.0));
+#[test]
+fn a_second_click_uses_the_source_nothing_has_sent_to() {
+    let store = Store::open_in_memory().unwrap();
+    let first = metatrader_sheet(&store);
+    let second = metatrader_sheet(&store);
+
+    // The first sheet was closed with its token unread: the same source gets a token that is
+    // shown, and no second source is left beside it.
+    assert_eq!(second.created, first.created);
+    assert_eq!(second.preset, Some(Preset::MetaTrader5));
+    assert_ne!(
+        second.token.map(|token| token.0),
+        first.token.map(|token| token.0)
+    );
+    let named = store
+        .data_sources()
+        .into_iter()
+        .filter(|source| source.name == "MetaTrader 5")
+        .count();
+    assert_eq!(named, 1);
+}
+
+#[test]
+fn a_source_the_bridge_sends_to_keeps_its_token_on_a_second_click() {
+    let store = Store::open_in_memory().unwrap();
+    let id = metatrader_sheet(&store).created.expect("the source made");
+    let (source, _) = held(&store, &id).expect("kept");
+    let Connector::Push {
+        token_sha256: before,
+        ..
+    } = source.connector.clone()
+    else {
+        panic!("a push source");
+    };
+    // The bridge registered a symbol.
+    let mut definition = SymbolDefinition::new(
+        SymbolCode::parse("MT5_EURUSD").unwrap(),
+        "EURUSD",
+        degenview_data_core::DataKind::Candles,
+    );
+    definition.resolution = Some(degenview_market_core::Timeframe::DAY_1);
+    let series = vec![definition];
+    let _ = catalog::save(&store, source, series).unwrap();
+
+    assert!(matches!(
+        push::metatrader(&store).unwrap(),
+        push::MetaTrader::InUse
+    ));
+    let (source, _) = held(&store, &id).expect("kept");
+    let Connector::Push { token_sha256, .. } = source.connector else {
+        panic!("a push source");
+    };
+    assert_eq!(
+        token_sha256, before,
+        "the token the bridge uses is untouched"
+    );
+    assert_eq!(store.data_sources().len(), 1);
 }

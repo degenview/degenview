@@ -390,7 +390,10 @@ commands to send with it are shown once.
 source up in the page's rows while it is open: **Waiting for the bridge to connect…** until the bridge
 has registered a symbol, then **Receiving** with the symbols and what arrived. A source is not marked
 as made for the bridge (`PushSheet::preset` lives only in the sheet), so **New token…** later shows
-the general sheet. The bridge sends to port 8766 unless told; another port adds a line saying so.
+the general sheet. Choosing **Add MetaTrader 5…** again does not add a second source: a source of that
+name that holds no symbols (nothing ever sent to it) gets a new token and its sheet; one that holds
+symbols is left alone, because replacing its token would cut off a running bridge, and a line says
+where to make a new one (`push::metatrader`, `MetaTrader::InUse`). The bridge sends to port 8766 unless told; another port adds a line saying so.
 
 Each source shows its state, symbols, file, how much it holds and which days, and rows refused.
 It can be switched off, read now, edited, duplicated, cleared or removed. Removing takes its

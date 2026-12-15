@@ -13,7 +13,7 @@ use crate::service::custom::{
 use crate::service::keychain::data_secrets::DataSecrets;
 use crate::service::system::file_dialog;
 use crate::store::Store;
-use crate::ui::settings::card::StatusMessage;
+use crate::ui::settings::card::{StatusMessage, Words};
 use crate::ui::settings::data_sources::{
     Action, DetailView, From, Input, Sheet, SourceRow, State, Step, words,
 };
@@ -28,6 +28,7 @@ use degenview_market::ports::series::SeriesLibrary;
 use eframe::egui;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::time::{Duration, Instant};
 
@@ -222,7 +223,17 @@ impl DataSourcesHost {
                 state.push = Some(push::blank(store));
                 Ok(())
             }
-            Action::AddMetaTrader => push::metatrader(store).map(|sheet| state.push = Some(sheet)),
+            Action::AddMetaTrader => push::metatrader(store).map(|opened| match opened {
+                push::MetaTrader::Sheet(sheet) => state.push = Some(sheet),
+                push::MetaTrader::InUse => {
+                    state.message = Some(StatusMessage::ok(Words::Written(Arc::new(|| {
+                        tr!(
+                            "MetaTrader 5 is already set up. To connect it again, use More ▸ New token… on its card."
+                        )
+                        .to_owned()
+                    }))));
+                }
+            }),
             Action::EditPush(id) => {
                 state.push = push::of(store, &id);
                 Ok(())
