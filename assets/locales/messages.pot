@@ -830,6 +830,10 @@ msgstr ""
 msgid "Account name"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "Account region"
+msgstr ""
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Account size"
 msgstr ""
@@ -5492,6 +5496,10 @@ msgid "Crossed below"
 msgstr ""
 
 #: src/ui/alert/center.rs
+msgid "Crosses a level"
+msgstr ""
+
+#: src/ui/alert/center.rs
 msgid "Crosses above"
 msgstr ""
 
@@ -5502,6 +5510,10 @@ msgstr ""
 #: src/model/drawings/tool.rs
 #: src/ui/chart/settings/canvas.rs
 msgid "Crosshair"
+msgstr ""
+
+#: src/model/alert/draft/mod.rs
+msgid "Crossing"
 msgstr ""
 
 #: src/model/drawings/tool.rs
@@ -7421,6 +7433,10 @@ msgstr ""
 msgid "Euro"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "European Economic Area (my.okx.com)"
+msgstr ""
+
 #: src/pine_studio/debug/panel/lists.rs
 msgid "Evaluate Pine expressions"
 msgstr ""
@@ -8650,6 +8666,10 @@ msgid ""
 "Gives every chart in this workspace this chart's type, colors and canvas. "
 "Symbols, timeframes, indicators, scripts, alerts and drawings stay as they "
 "are."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Global (okx.com)"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -13020,6 +13040,10 @@ msgstr ""
 
 #: src/model/alert/draft/mod.rs
 msgid "Notify me when the price climbs by a percentage from now."
+msgstr ""
+
+#: src/model/alert/draft/mod.rs
+msgid "Notify me when the price crosses a level in either direction."
 msgstr ""
 
 #: src/model/alert/draft/mod.rs
@@ -17825,6 +17849,14 @@ msgid "Sign in to ImgBB, or create a free account."
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
+msgid ""
+"Sign in to OKX on the site your account was registered with (okx.com, "
+"app.okx.com for the US and Australia, or my.okx.com for the EEA) and open "
+"Profile > API (Trading > API). Choose the same region below: OKX runs a "
+"separate service for each, and a key works only on its own."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
 msgid "Sign in to binance.com and open Account > API Management."
 msgstr ""
 
@@ -17840,13 +17872,6 @@ msgstr ""
 msgid ""
 "Sign in to kraken.com and open the API settings of your account (Settings, "
 "then API)."
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid ""
-"Sign in to okx.com and open Profile > API (Trading > API). Only accounts "
-"registered on the global okx.com work; accounts registered in the US or the "
-"EEA use other servers and are not supported."
 msgstr ""
 
 #: src/ui/settings/alpaca_sign_in.rs
@@ -21738,6 +21763,10 @@ msgstr ""
 msgid "Unit"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "United States and Australia (app.okx.com)"
+msgstr ""
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Unix microseconds"
 msgstr ""
@@ -22152,12 +22181,12 @@ msgstr ""
 msgid "Using {server} from this page"
 msgstr ""
 
-#: src/ui/chart/symbol_picker/mod.rs
-msgid "Vietnam indices"
+#: src/model/watchlist/text.rs
+msgid "VCI markets are written like FPT or VNINDEX"
 msgstr ""
 
 #: src/model/watchlist/text.rs
-msgid "VCI markets are written like FPT or VNINDEX"
+msgid "MOEX markets are written like SBER or GAZP"
 msgstr ""
 
 #: src/ui/settings/graphics.rs
@@ -22284,6 +22313,10 @@ msgstr ""
 
 #: src/ui/workspace/link_charts.rs
 msgid "Vertical scales remain independent."
+msgstr ""
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Vietnam indices"
 msgstr ""
 
 #: src/pine_studio/menu_bar/mod.rs
@@ -22793,6 +22826,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Where a message holds its sequence number"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Where the account was registered"
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
@@ -25346,11 +25383,13 @@ msgstr ""
 msgid "{name}() · {calls} calls"
 msgstr ""
 
+#: src/ui/kit/card.rs
 #: src/ui/kit/disclosure.rs
 #: src/ui/settings/brokers.rs
 msgid "{name}, collapsed"
 msgstr ""
 
+#: src/ui/kit/card.rs
 #: src/ui/kit/disclosure.rs
 #: src/ui/settings/brokers.rs
 msgid "{name}, expanded"
@@ -25706,6 +25745,10 @@ msgstr ""
 msgid "{skipped} skipped"
 msgstr ""
 
+#: src/ui/alert/editor.rs
+msgid "{sound} · {repeat}"
+msgstr ""
+
 #: src/ui/kit/timeframe_picker/warning.rs
 msgid "{source} can't chart {timeframe}"
 msgstr ""
@@ -25753,6 +25796,10 @@ msgstr ""
 
 #: src/ui/alert/center.rs
 msgid "{symbol} alert: {condition} {target}, {status}"
+msgstr ""
+
+#: src/host/mcp/confirmation.rs
+msgid "{symbol} crosses {price}"
 msgstr ""
 
 #: src/host/mcp/confirmation.rs
@@ -25815,6 +25862,10 @@ msgstr ""
 
 #: src/ui/portfolio/asset_detail.rs
 msgid "{ticker} Transactions"
+msgstr ""
+
+#: src/model/alert/draft/mod.rs
+msgid "{ticker} crosses {price}"
 msgstr ""
 
 #: src/model/alert/draft/mod.rs

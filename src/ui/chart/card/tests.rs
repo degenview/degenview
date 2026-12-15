@@ -1029,6 +1029,7 @@ fn a_cmc_gauge_stays_clear_of_the_header() {
     use degenview_market_core::market::cmc::{self, Classification, LatestReading};
     let reading = LatestReading {
         value: 56.0,
+        taken_ms: 90 * 86_400_000,
         classification: Classification::Greed,
         yearly_high: Some((68.0, "2026-12-03".to_owned())),
         yearly_low: Some((14.0, "2025-12-19".to_owned())),

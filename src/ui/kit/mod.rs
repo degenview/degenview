@@ -60,10 +60,12 @@ pub use button::{
     FooterButton, SHEET_BUTTON_HEIGHT, child_button_id, cta_button, destructive_button,
     destructive_sheet_button, footer_button, hover_button, large_button, large_prominent_button,
     neutral_button, neutral_button_width, open_button, push_button, push_button_width,
-    sheet_button, sheet_button_focusable, sheet_button_width, tinted_button,
+    sheet_button, sheet_button_beside_segments, sheet_button_focusable, sheet_button_width,
+    tinted_button,
 };
 pub use card::{
-    CARD_RADIUS, card_frame, divider, paint_card_badge, paint_well, panel_divider, toggle_card,
+    CARD_RADIUS, card_frame, divider, folding_toggle_card, paint_card_badge, paint_well,
+    panel_divider, toggle_card,
 };
 pub use confirm::{Alert, Confirm, ConfirmOutcome, Notice, alert, confirm, notice, notice_with};
 pub use field::{
@@ -94,7 +96,9 @@ pub use pill::{
 pub use promise::promises;
 pub use star::{paint_star, star_button};
 pub use steps::{Opens, Step, steps, steps_bare};
-pub use tab_bar::{TabItem, tab_bar, tab_bar_regular, tab_bar_regular_width, tab_bar_slim};
+pub use tab_bar::{
+    TabItem, tab_bar, tab_bar_regular, tab_bar_regular_width, tab_bar_slim, tab_bar_tight,
+};
 pub use text::{
     BOLD, MEDIUM, REGULAR, SEMIBOLD, centered_paragraph, digits, galley, galley_fitted, galley_on,
     galley_rows, galley_words, paragraph, size, text,

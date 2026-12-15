@@ -137,6 +137,20 @@ registry call (`os/registry.rs`) is `cfg(windows)`.
   segments removed, fragment dropped; `agent::resolve_location`), and send the caller's headers only
   to the host the request started at. The webhook, snapshot, AI, link-preview and update agents refuse redirects
   (update's own checked chain stays on its allow-list).
+- **One host is trusted with a root of its own** (`net::trust`). The Moscow Exchange's ISS service
+  (`iss.moex.com`) is certified by the Russian Trusted Root CA, which no operating system lists, so
+  an agent with the system's roots refuses it ("self-signed certificate in certificate chain").
+  `net::http` asks that one host with a second `FollowingAgent` whose only root is
+  `assets/certs/russian_trusted_root_ca.der`; no other host is asked with it, and a redirect leaves
+  it by the same agent, so a certificate that CA issued for another name is refused as anywhere. The
+  file is the root from the Ministry of Digital Development's own download
+  (`gu-st.ru/content/lending/russian_trusted_root_ca_pem.crt`), the same one `iss.moex.com` sends at
+  the end of its chain (SHA-256 `D2:6D:2D:02:31:B7:C3:9F:92:CC:73:85:12:BA:54:10:35:19:E4:40:5D:68:B5:BD:70:3E:97:88:CA:8E:CF:31`,
+  checked 2026-12-15; a test holds the bytes to it). It is valid until 2032-02-27: renew the file
+  and the test's fingerprint together (`openssl s_client -showcerts -connect iss.moex.com:443`,
+  the last self-signed certificate, `openssl x509 -outform der`). Anyone who holds a key that CA
+  certifies could answer as that host, which is why the root is trusted for it alone and the
+  venue's answers are only prices.
 - **WebSockets** (a venue describes one as a `Session`, `market::venue::socket`; `net::ws::run` and `connect` run it) open their TCP stream with `proxy::dial`, which tunnels
   through the proxy unless it skips the host (a direct socket resolves with `dns::resolve`), and then speak TLS over the tunnel
   (`tunnel/mod.rs`): HTTP `CONNECT` with Basic auth, SOCKS5 no-auth and user/password (the host

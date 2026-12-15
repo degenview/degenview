@@ -99,6 +99,10 @@ msgstr "Vietnam-Indizes"
 msgid "VCI markets are written like FPT or VNINDEX"
 msgstr "VCI-Märkte werden zum Beispiel als FPT oder VNINDEX geschrieben"
 
+#: src/model/watchlist/text.rs
+msgid "MOEX markets are written like SBER or GAZP"
+msgstr "MOEX-Märkte werden zum Beispiel als SBER oder GAZP geschrieben"
+
 #: src/ui/setup/words.rs
 msgid "A few free keys unlock more markets and features. Every step is optional."
 msgstr "Ein paar kostenlose Schlüssel schalten weitere Märkte und Funktionen frei. Jeder Schritt ist optional."
@@ -4854,6 +4858,10 @@ msgid "Crossed below"
 msgstr "Unterschritten"
 
 #: src/ui/alert/center.rs
+msgid "Crosses a level"
+msgstr "Kreuzt ein Niveau"
+
+#: src/ui/alert/center.rs
 msgid "Crosses above"
 msgstr "Überschreitet"
 
@@ -4864,6 +4872,10 @@ msgstr "Unterschreitet"
 #: src/model/drawings/tool.rs src/ui/chart/settings/canvas.rs
 msgid "Crosshair"
 msgstr "Fadenkreuz"
+
+#: src/model/alert/draft/mod.rs
+msgid "Crossing"
+msgstr "Kreuzt"
 
 #: src/model/drawings/tool.rs
 msgid "Crossline"
@@ -10931,6 +10943,10 @@ msgstr "Mitteilungen sind deaktiviert"
 #: src/model/alert/draft/mod.rs
 msgid "Notify me when the price climbs by a percentage from now."
 msgstr "Benachrichtige mich, wenn der Preis ab jetzt um einen Prozentsatz steigt."
+
+#: src/model/alert/draft/mod.rs
+msgid "Notify me when the price crosses a level in either direction."
+msgstr "Benachrichtige mich, wenn der Preis ein Niveau in eine der beiden Richtungen kreuzt."
 
 #: src/model/alert/draft/mod.rs
 msgid "Notify me when the price crosses above a level."
@@ -21463,6 +21479,10 @@ msgstr "{symbol}-Alarm {price}"
 msgid "{symbol} alert: {condition} {target}, {status}"
 msgstr "{symbol}-Alarm: {condition} {target}, {status}"
 
+#: src/host/mcp/confirmation.rs
+msgid "{symbol} crosses {price}"
+msgstr "{symbol} kreuzt {price}"
+
 #: src/host/mcp/confirmation.rs src/mcp/alert/mod.rs
 msgid "{symbol} crosses above {price}"
 msgstr "{symbol} kreuzt {price} nach oben"
@@ -21510,6 +21530,10 @@ msgstr "Theme „{theme}“"
 #: src/ui/portfolio/asset_detail.rs
 msgid "{ticker} Transactions"
 msgstr "{ticker}-Transaktionen"
+
+#: src/model/alert/draft/mod.rs
+msgid "{ticker} crosses {price}"
+msgstr "{ticker} kreuzt {price}"
 
 #: src/model/alert/draft/mod.rs
 msgid "{ticker} crosses above {price}"
@@ -24833,6 +24857,10 @@ msgstr[0] "{count}-mal"
 msgstr[1] "{count}-mal"
 
 #: src/ui/alert/editor.rs
+msgid "{sound} · {repeat}"
+msgstr "{sound} · {repeat}"
+
+#: src/ui/alert/editor.rs
 msgid "Repeat"
 msgstr "Wiederholungen"
 
@@ -25111,8 +25139,23 @@ msgid "{name} · line {line}:{column}"
 msgstr "{name} · Zeile {line}:{column}"
 
 #: src/ui/settings/broker_words.rs
-msgid "Sign in to okx.com and open Profile > API (Trading > API). Only accounts registered on the global okx.com work; accounts registered in the US or the EEA use other servers and are not supported."
-msgstr "Melde dich auf okx.com an und öffne Profil > API (Handel > API). Nur Konten, die auf dem globalen okx.com registriert sind, funktionieren; in den USA oder im EWR registrierte Konten nutzen andere Server und werden nicht unterstützt."
+msgid "Sign in to OKX on the site your account was registered with (okx.com, app.okx.com for the US and Australia, or my.okx.com for the EEA) and open Profile > API (Trading > API). Choose the same region below: OKX runs a separate service for each, and a key works only on its own."
+msgstr "Melde dich bei OKX auf der Seite an, bei der dein Konto registriert wurde (okx.com, app.okx.com für die USA und Australien oder my.okx.com für den EWR), und öffne Profil > API (Handel > API). Wähle unten dieselbe Region: OKX betreibt für jede einen eigenen Dienst, und ein Schlüssel funktioniert nur in seinem eigenen."
+
+msgid "Account region"
+msgstr "Kontoregion"
+
+msgid "Where the account was registered"
+msgstr "Wo das Konto registriert wurde"
+
+msgid "Global (okx.com)"
+msgstr "Global (okx.com)"
+
+msgid "United States and Australia (app.okx.com)"
+msgstr "USA und Australien (app.okx.com)"
+
+msgid "European Economic Area (my.okx.com)"
+msgstr "Europäischer Wirtschaftsraum (my.okx.com)"
 
 #: src/ui/settings/broker_words.rs
 msgid "Create an API key for trading (not a demo key). Choose a passphrase and keep it: OKX asks for it with every request and cannot show it again."

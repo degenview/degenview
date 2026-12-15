@@ -543,9 +543,14 @@ fn drive_search(picker: &mut Picker, ctx: &egui::Context) {
     let sources: Vec<DataSource> = match picker.asset {
         AssetType::Crypto => CRYPTO_SOURCES.to_vec(),
         AssetType::Stock if alpaca_configured() => {
-            vec![DataSource::Alpaca, DataSource::Yahoo, DataSource::Vci]
+            vec![
+                DataSource::Alpaca,
+                DataSource::Yahoo,
+                DataSource::Vci,
+                DataSource::Moex,
+            ]
         }
-        AssetType::Stock => vec![DataSource::Yahoo, DataSource::Vci],
+        AssetType::Stock => vec![DataSource::Yahoo, DataSource::Vci, DataSource::Moex],
         AssetType::Own => return,
     };
     let searches = sources.into_iter().map(|source| {

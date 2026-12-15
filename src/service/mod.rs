@@ -150,6 +150,12 @@ pub fn cmc_latest_reading(symbol: &str) -> Option<LatestReading> {
     wiring::venues().cmc.latest_reading(symbol)
 }
 
+/// CoinMarketCap's Fear & Greed Index now, with its daily history (oldest first) when asked for.
+/// Blocks. Shares the venue's hour-long response cache with the chart.
+pub fn cmc_fear_greed(with_history: bool) -> Result<LatestReading, ProviderError> {
+    wiring::venues().cmc.fear_greed(with_history)
+}
+
 /// The names the venues that publish them call the assets they list, from their day-long market
 /// lists. Blocks.
 pub fn listed_asset_names() -> std::sync::Arc<discovery::names::Listed> {
@@ -333,7 +339,7 @@ pub fn known_matches(source: DataSource, query: &str) -> Vec<SearchResult> {
 
 /// What a stock source lists a stock as, company and exchange, for a chart's header. Alpaca's
 /// reads the asset list searches use, so it may download it; Yahoo's is a search and Vietcap's
-/// reads the list its search uses. Never from a frame.
+/// and the Moscow Exchange's read the list their search uses. Never from a frame.
 pub fn stock_listing(
     source: DataSource,
     ticker: &str,
@@ -342,6 +348,7 @@ pub fn stock_listing(
         DataSource::Alpaca => wiring::venues().alpaca.stock_listing(ticker),
         DataSource::Yahoo => wiring::venues().yahoo.stock_listing(ticker),
         DataSource::Vci => wiring::venues().vci.stock_listing(ticker),
+        DataSource::Moex => wiring::venues().moex.stock_listing(ticker),
         // No other source lists stocks: nothing is listed under its tickers.
         _ => Ok(None),
     }

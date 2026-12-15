@@ -7,7 +7,7 @@ use crate::i18n::tr;
 use crate::mcp::bridge::McpError;
 use crate::mcp::confirm::{Confirm, Gate, Operation};
 use crate::mcp::tools::{CREATE_ALERT, DELETE_ALERT, PAUSE_ALERT, RESUME_ALERT, UPDATE_ALERT};
-use crate::model::alert::{AlertCurrency, AlertFrequency, AlertId, AlertRejectReason};
+use crate::model::alert::{AlertCurrency, AlertFrequency, AlertId, AlertRejectReason, Way};
 use degenview_market_core::InstrumentId;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -50,18 +50,22 @@ impl Confirm for AlertCommand {
         Some(match self {
             Self::Create(alert) => (
                 Operation::CreateAlert,
-                if alert.crosses_above {
-                    tr!(
+                match alert.way {
+                    Way::Up => tr!(
                         "{symbol} crosses above {price}",
                         symbol = alert.instrument.symbol,
                         price = alert.target_text
-                    )
-                } else {
-                    tr!(
+                    ),
+                    Way::Down => tr!(
                         "{symbol} crosses below {price}",
                         symbol = alert.instrument.symbol,
                         price = alert.target_text
-                    )
+                    ),
+                    Way::Both => tr!(
+                        "{symbol} crosses {price}",
+                        symbol = alert.instrument.symbol,
+                        price = alert.target_text
+                    ),
                 },
             ),
             Self::Update(update) => (
@@ -86,7 +90,7 @@ impl Confirm for AlertCommand {
 #[derive(Debug, Clone, PartialEq)]
 pub struct NewAlert {
     pub instrument: InstrumentId,
-    pub crosses_above: bool,
+    pub way: Way,
     pub target_text: String,
     /// `None` is the market's own quote.
     pub currency: Option<AlertCurrency>,
@@ -99,7 +103,7 @@ pub struct NewAlert {
 #[derive(Debug, Clone, PartialEq)]
 pub struct AlertUpdate {
     pub alert_id: AlertId,
-    pub crosses_above: Option<bool>,
+    pub way: Option<Way>,
     pub target_text: Option<String>,
     pub currency: Option<AlertCurrency>,
     pub frequency: Option<AlertFrequency>,

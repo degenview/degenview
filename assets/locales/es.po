@@ -99,6 +99,10 @@ msgstr "Índices de Vietnam"
 msgid "VCI markets are written like FPT or VNINDEX"
 msgstr "Los mercados de VCI se escriben como FPT o VNINDEX"
 
+#: src/model/watchlist/text.rs
+msgid "MOEX markets are written like SBER or GAZP"
+msgstr "Los mercados de MOEX se escriben como SBER o GAZP"
+
 #: src/ui/setup/words.rs
 msgid "A few free keys unlock more markets and features. Every step is optional."
 msgstr "Unas pocas claves gratuitas desbloquean más mercados y funciones. Todos los pasos son opcionales."
@@ -4854,6 +4858,10 @@ msgid "Crossed below"
 msgstr "Cruzó por debajo"
 
 #: src/ui/alert/center.rs
+msgid "Crosses a level"
+msgstr "Cruza un nivel"
+
+#: src/ui/alert/center.rs
 msgid "Crosses above"
 msgstr "Cruza por encima"
 
@@ -4864,6 +4872,10 @@ msgstr "Cruza por debajo"
 #: src/model/drawings/tool.rs src/ui/chart/settings/canvas.rs
 msgid "Crosshair"
 msgstr "Cruz"
+
+#: src/model/alert/draft/mod.rs
+msgid "Crossing"
+msgstr "Cruce"
 
 #: src/model/drawings/tool.rs
 msgid "Crossline"
@@ -10931,6 +10943,10 @@ msgstr "Las notificaciones están desactivadas"
 #: src/model/alert/draft/mod.rs
 msgid "Notify me when the price climbs by a percentage from now."
 msgstr "Avísame cuando el precio suba un porcentaje desde ahora."
+
+#: src/model/alert/draft/mod.rs
+msgid "Notify me when the price crosses a level in either direction."
+msgstr "Avisarme cuando el precio cruce un nivel en cualquier dirección."
 
 #: src/model/alert/draft/mod.rs
 msgid "Notify me when the price crosses above a level."
@@ -21467,6 +21483,10 @@ msgstr "alerta de {symbol} en {price}"
 msgid "{symbol} alert: {condition} {target}, {status}"
 msgstr "Alerta de {symbol}: {condition} {target}, {status}"
 
+#: src/host/mcp/confirmation.rs
+msgid "{symbol} crosses {price}"
+msgstr "{symbol} cruza {price}"
+
 #: src/host/mcp/confirmation.rs src/mcp/alert/mod.rs
 msgid "{symbol} crosses above {price}"
 msgstr "{symbol} cruza por encima de {price}"
@@ -21514,6 +21534,10 @@ msgstr "Tema {theme}"
 #: src/ui/portfolio/asset_detail.rs
 msgid "{ticker} Transactions"
 msgstr "Transacciones de {ticker}"
+
+#: src/model/alert/draft/mod.rs
+msgid "{ticker} crosses {price}"
+msgstr "{ticker} cruza {price}"
 
 #: src/model/alert/draft/mod.rs
 msgid "{ticker} crosses above {price}"
@@ -24771,6 +24795,10 @@ msgstr[0] "{count} vez"
 msgstr[1] "{count} veces"
 
 #: src/ui/alert/editor.rs
+msgid "{sound} · {repeat}"
+msgstr "{sound} · {repeat}"
+
+#: src/ui/alert/editor.rs
 msgid "Repeat"
 msgstr "Repeticiones"
 
@@ -25049,8 +25077,23 @@ msgid "{name} · line {line}:{column}"
 msgstr "{name} · línea {line}:{column}"
 
 #: src/ui/settings/broker_words.rs
-msgid "Sign in to okx.com and open Profile > API (Trading > API). Only accounts registered on the global okx.com work; accounts registered in the US or the EEA use other servers and are not supported."
-msgstr "Inicia sesión en okx.com y abre Perfil > API (Trading > API). Solo funcionan las cuentas registradas en el okx.com global; las registradas en EE. UU. o en el EEE usan otros servidores y no son compatibles."
+msgid "Sign in to OKX on the site your account was registered with (okx.com, app.okx.com for the US and Australia, or my.okx.com for the EEA) and open Profile > API (Trading > API). Choose the same region below: OKX runs a separate service for each, and a key works only on its own."
+msgstr "Inicia sesión en OKX en el sitio donde se registró tu cuenta (okx.com, app.okx.com para EE. UU. y Australia, o my.okx.com para el EEE) y abre Perfil > API (Trading > API). Elige abajo la misma región: OKX tiene un servicio distinto para cada una y una clave solo funciona en el suyo."
+
+msgid "Account region"
+msgstr "Región de la cuenta"
+
+msgid "Where the account was registered"
+msgstr "Dónde se registró la cuenta"
+
+msgid "Global (okx.com)"
+msgstr "Global (okx.com)"
+
+msgid "United States and Australia (app.okx.com)"
+msgstr "EE. UU. y Australia (app.okx.com)"
+
+msgid "European Economic Area (my.okx.com)"
+msgstr "Espacio Económico Europeo (my.okx.com)"
 
 #: src/ui/settings/broker_words.rs
 msgid "Create an API key for trading (not a demo key). Choose a passphrase and keep it: OKX asks for it with every request and cannot show it again."

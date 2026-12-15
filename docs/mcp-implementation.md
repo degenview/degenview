@@ -1029,7 +1029,9 @@ Return useful information:
 }
 ```
 
-Use actual alert-domain enums and values.
+Use actual alert-domain enums and values. `condition` is `crosses_above`, `crosses_below`,
+`crosses` (either direction), `rises_by`, `falls_by` or `unsupported`. Create and edit take
+`crosses_above`, `crosses_below` or `crosses`; a percentage alert keeps its condition.
 
 Preserve precise numeric representations where required.
 

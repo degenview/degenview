@@ -99,6 +99,10 @@ msgstr "越南指数"
 msgid "VCI markets are written like FPT or VNINDEX"
 msgstr "VCI 市场的写法如 FPT 或 VNINDEX"
 
+#: src/model/watchlist/text.rs
+msgid "MOEX markets are written like SBER or GAZP"
+msgstr "MOEX 市场的写法如 SBER 或 GAZP"
+
 #: src/ui/setup/words.rs
 msgid "A few free keys unlock more markets and features. Every step is optional."
 msgstr "几个免费密钥即可解锁更多市场和功能。每一步都是可选的。"
@@ -4823,6 +4827,10 @@ msgid "Crossed below"
 msgstr "已下穿"
 
 #: src/ui/alert/center.rs
+msgid "Crosses a level"
+msgstr "穿越价位"
+
+#: src/ui/alert/center.rs
 msgid "Crosses above"
 msgstr "上穿"
 
@@ -4833,6 +4841,10 @@ msgstr "下穿"
 #: src/model/drawings/tool.rs src/ui/chart/settings/canvas.rs
 msgid "Crosshair"
 msgstr "十字光标"
+
+#: src/model/alert/draft/mod.rs
+msgid "Crossing"
+msgstr "穿越"
 
 #: src/model/drawings/tool.rs
 msgid "Crossline"
@@ -10889,6 +10901,10 @@ msgstr "通知已关闭"
 #: src/model/alert/draft/mod.rs
 msgid "Notify me when the price climbs by a percentage from now."
 msgstr "价格较当前上涨一定百分比时通知我。"
+
+#: src/model/alert/draft/mod.rs
+msgid "Notify me when the price crosses a level in either direction."
+msgstr "价格向上或向下穿越某个价位时通知我。"
 
 #: src/model/alert/draft/mod.rs
 msgid "Notify me when the price crosses above a level."
@@ -21288,6 +21304,10 @@ msgstr "{symbol} 提醒 {price}"
 msgid "{symbol} alert: {condition} {target}, {status}"
 msgstr "{symbol} 提醒：{condition} {target}，{status}"
 
+#: src/host/mcp/confirmation.rs
+msgid "{symbol} crosses {price}"
+msgstr "{symbol} 穿越 {price}"
+
 #: src/host/mcp/confirmation.rs src/mcp/alert/mod.rs
 msgid "{symbol} crosses above {price}"
 msgstr "{symbol} 上穿 {price}"
@@ -21335,6 +21355,10 @@ msgstr "{theme} 主题"
 #: src/ui/portfolio/asset_detail.rs
 msgid "{ticker} Transactions"
 msgstr "{ticker} 交易记录"
+
+#: src/model/alert/draft/mod.rs
+msgid "{ticker} crosses {price}"
+msgstr "{ticker} 穿越 {price}"
 
 #: src/model/alert/draft/mod.rs
 msgid "{ticker} crosses above {price}"
@@ -24552,6 +24576,10 @@ msgid_plural "{count} times"
 msgstr[0] "{count} 次"
 
 #: src/ui/alert/editor.rs
+msgid "{sound} · {repeat}"
+msgstr "{sound} · {repeat}"
+
+#: src/ui/alert/editor.rs
 msgid "Repeat"
 msgstr "重复"
 
@@ -24827,8 +24855,23 @@ msgid_plural "In {count} days"
 msgstr[0] "{count} 天后"
 
 #: src/ui/settings/broker_words.rs
-msgid "Sign in to okx.com and open Profile > API (Trading > API). Only accounts registered on the global okx.com work; accounts registered in the US or the EEA use other servers and are not supported."
-msgstr "登录 okx.com，打开“Profile > API”（Trading > API）。仅支持在全球站 okx.com 注册的账户；在美国或欧洲经济区注册的账户使用其他服务器，不受支持。"
+msgid "Sign in to OKX on the site your account was registered with (okx.com, app.okx.com for the US and Australia, or my.okx.com for the EEA) and open Profile > API (Trading > API). Choose the same region below: OKX runs a separate service for each, and a key works only on its own."
+msgstr "在账户注册所在的 OKX 站点登录（okx.com；美国和澳大利亚为 app.okx.com；欧洲经济区为 my.okx.com），然后打开“Profile > API”（Trading > API）。请在下方选择相同的区域：OKX 为每个区域运行独立的服务，密钥只能在其所属的服务上使用。"
+
+msgid "Account region"
+msgstr "账户区域"
+
+msgid "Where the account was registered"
+msgstr "账户注册所在的区域"
+
+msgid "Global (okx.com)"
+msgstr "全球站（okx.com）"
+
+msgid "United States and Australia (app.okx.com)"
+msgstr "美国和澳大利亚（app.okx.com）"
+
+msgid "European Economic Area (my.okx.com)"
+msgstr "欧洲经济区（my.okx.com）"
 
 #: src/ui/settings/broker_words.rs
 msgid "Create an API key for trading (not a demo key). Choose a passphrase and keep it: OKX asks for it with every request and cannot show it again."

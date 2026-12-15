@@ -1,0 +1,15 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 2,
+    "text": {
+      "en": "Kraken's Nano market, which Kraken lists as NANO, is now found when you search Kraken for XNO or when a TradingView Nano pair is looked up on Kraken.",
+      "de": "Krakens Nano-Markt, den Kraken als NANO führt, wird jetzt gefunden, wenn Sie auf Kraken nach XNO suchen oder ein Nano-Paar aus TradingView auf Kraken gesucht wird.",
+      "es": "El mercado de Nano en Kraken, que Kraken lista como NANO, ahora se encuentra al buscar XNO en Kraken o cuando se busca en Kraken un par de Nano de TradingView.",
+      "hi": "Kraken का Nano बाज़ार, जिसे Kraken NANO नाम से सूचीबद्ध करता है, अब Kraken पर XNO खोजने पर या TradingView की Nano जोड़ी को Kraken पर खोजने पर मिल जाता है।",
+      "pl": "Rynek Nano na Kraken, który Kraken oznacza jako NANO, jest teraz znajdowany przy wyszukiwaniu XNO na Kraken oraz gdy para Nano z TradingView jest szukana na Kraken.",
+      "ru": "Рынок Nano на Kraken, который Kraken называет NANO, теперь находится при поиске XNO на Kraken и когда пара Nano из TradingView ищется на Kraken.",
+      "zh": "现在在 Kraken 上搜索 XNO，或在 Kraken 上查找 TradingView 的 Nano 交易对时，可以找到 Kraken 以 NANO 列出的 Nano 市场。"
+    }
+  }
+]

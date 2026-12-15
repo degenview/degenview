@@ -150,6 +150,7 @@ fn the_new_tools_are_listed_only_for_the_permissions_that_unlock_them() {
     assert_eq!(
         tool_names(&url, "m-tok"),
         [
+            "degenview_get_fear_greed",
             "degenview_get_fundamentals",
             "degenview_get_market_candles",
             "degenview_get_quotes",
@@ -859,6 +860,169 @@ fn bad_candle_requests_never_reach_the_provider() {
         tool,
         json!({"source": "binance", "symbol": "BTCUSDT", "timeframe": "1D"}),
     );
+    assert_eq!(error_code(&denied), "PERMISSION_DENIED");
+}
+
+/// The index as CoinMarketCap serves it: taken on 2026-11-15, with a daily history that ends the
+/// day before (it has no point for today yet), `days` points of it, 10 on the first day and 1 more
+/// each day after.
+fn fear_greed_reading(days: i64) -> degenview_market_core::market::cmc::LatestReading {
+    use degenview_market_core::market::cmc::{Classification, LatestReading};
+    const DAY: i64 = 86_400_000;
+    let today = 1_794_700_800_000;
+    LatestReading {
+        value: 56.0,
+        taken_ms: today + 8 * 3_600_000,
+        classification: Classification::Greed,
+        yearly_high: None,
+        yearly_low: None,
+        altcoin_market_cap: None,
+        history: (0..days)
+            .map(|day| (today - (days - day) * DAY, 10.0 + day as f64))
+            .collect(),
+    }
+}
+
+#[test]
+fn the_fear_and_greed_index_comes_with_its_comparisons_and_the_days_asked_for() {
+    let harness = Harness::start(&[("c", "tok", SEARCH)]);
+    let asked = Arc::new(std::sync::Mutex::new(Vec::new()));
+    {
+        let asked = asked.clone();
+        harness
+            .shared
+            .set_fear_greed_fetch(Arc::new(move |with_history| {
+                asked.lock().unwrap().push(with_history);
+                Ok(fear_greed_reading(60))
+            }));
+    }
+    let result = call(
+        &harness.url(),
+        "tok",
+        "degenview_get_fear_greed",
+        json!({"days": 7}),
+    );
+    assert_eq!(result["isError"], json!(false), "{result}");
+    let out = structured(&result);
+    assert_eq!(*asked.lock().unwrap(), [true]);
+    assert_eq!(out["source"], "coinmarketcap");
+    assert_eq!(out["value"], 56.0);
+    assert_eq!(out["classification"], "greed");
+    assert_eq!(out["classification_label"], Value::Null);
+    assert_eq!(out["updated"], "2026-11-15T08:00:00Z");
+    // Taken on 15 November, the history ends on the 14th (69): yesterday is that point, a week is
+    // the 8th (63) and a month the 16th of October (40), as CoinMarketCap's own page counts.
+    assert_eq!(
+        out["yesterday"],
+        json!({"time": "2026-11-14T00:00:00Z", "value": 69.0})
+    );
+    assert_eq!(
+        out["last_week"],
+        json!({"time": "2026-11-08T00:00:00Z", "value": 63.0})
+    );
+    assert_eq!(
+        out["last_month"],
+        json!({"time": "2026-10-16T00:00:00Z", "value": 40.0})
+    );
+    assert_eq!(out["columns"], json!(["time", "value"]));
+    // Seven days before the 15th: the 8th to the 14th, oldest first.
+    assert_eq!(out["count"], 7);
+    assert_eq!(out["history"][0], json!(["2026-11-08T00:00:00Z", 63.0]));
+    assert_eq!(out["history"][6], json!(["2026-11-14T00:00:00Z", 69.0]));
+    assert_eq!(
+        out["summary"],
+        json!({"low": 63.0, "high": 69.0, "average": 66.0})
+    );
+    assert_eq!(out["notes"], json!([]));
+}
+
+#[test]
+fn fear_and_greed_defaults_to_thirty_days_and_zero_days_is_the_reading_alone() {
+    let harness = Harness::start(&[("c", "tok", SEARCH)]);
+    harness
+        .shared
+        .set_fear_greed_fetch(Arc::new(|_| Ok(fear_greed_reading(60))));
+    let url = harness.url();
+    let by_default = call(&url, "tok", "degenview_get_fear_greed", json!({}));
+    assert_eq!(structured(&by_default)["count"], 30);
+    let none = call(&url, "tok", "degenview_get_fear_greed", json!({"days": 0}));
+    let out = structured(&none);
+    assert_eq!(out["count"], 0);
+    assert_eq!(out["history"], json!([]));
+    assert_eq!(out["summary"], Value::Null);
+    assert_eq!(out["value"], 56.0, "the reading is there without the rows");
+    assert_eq!(out["yesterday"]["value"], 69.0);
+}
+
+#[test]
+fn a_short_history_is_returned_whole_and_says_so() {
+    let harness = Harness::start(&[("c", "tok", SEARCH)]);
+    harness
+        .shared
+        .set_fear_greed_fetch(Arc::new(|_| Ok(fear_greed_reading(10))));
+    let result = call(
+        &harness.url(),
+        "tok",
+        "degenview_get_fear_greed",
+        json!({"days": 30}),
+    );
+    let out = structured(&result);
+    assert_eq!(out["count"], 10);
+    assert_eq!(out["last_month"], Value::Null);
+    assert!(out["notes"].to_string().contains("fewer than 30 days"));
+}
+
+#[test]
+fn a_word_coinmarketcap_added_is_passed_on_as_other_with_its_label() {
+    use degenview_market_core::market::cmc::Classification;
+    let harness = Harness::start(&[("c", "tok", SEARCH)]);
+    harness.shared.set_fear_greed_fetch(Arc::new(|_| {
+        let mut reading = fear_greed_reading(3);
+        reading.classification = Classification::Unlisted("Panic".to_owned());
+        Ok(reading)
+    }));
+    let result = call(&harness.url(), "tok", "degenview_get_fear_greed", json!({}));
+    let out = structured(&result);
+    assert_eq!(out["classification"], "other");
+    assert_eq!(out["classification_label"], "Panic");
+}
+
+#[test]
+fn a_fear_and_greed_failure_is_reported_and_bad_requests_never_reach_the_provider() {
+    let harness = Harness::start(&[
+        ("c", "tok", SEARCH),
+        ("n", "n-tok", &[Permission::ChartsRead]),
+    ]);
+    let url = harness.url();
+    harness.shared.set_fear_greed_fetch(Arc::new(|_| {
+        Err(ProviderError::refused(
+            DataSource::CoinMarketCap,
+            "CoinMarketCap is down",
+        ))
+    }));
+    let failed = call(&url, "tok", "degenview_get_fear_greed", json!({}));
+    assert_eq!(error_code(&failed), "APP_UNAVAILABLE");
+    assert!(
+        failed["structuredContent"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("CoinMarketCap is down")
+    );
+    harness
+        .shared
+        .set_fear_greed_fetch(Arc::new(|_| panic!("a refused request must not fetch")));
+    for arguments in [
+        json!({"days": 366}),
+        json!({"days": -1}),
+        json!({"days": "7"}),
+        json!({"symbol": "cmc.fear_and_greed_latest"}),
+    ] {
+        assert!(
+            rejected(&url, "tok", "degenview_get_fear_greed", arguments.clone()),
+            "{arguments}"
+        );
+    }
+    let denied = call(&url, "n-tok", "degenview_get_fear_greed", json!({}));
     assert_eq!(error_code(&denied), "PERMISSION_DENIED");
 }
 

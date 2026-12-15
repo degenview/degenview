@@ -1,9 +1,12 @@
 //! Price-alert evaluation: a state machine over `AlertPersistenceSnapshot`, free of
 //! storage, threads and clocks (callers pass `now_ms`) so every rule is testable.
 //!
-//! An alert fires when the price *crosses* its target — from the far side to the near
-//! side — not when it merely sits past it. After firing, an every-time alert re-arms
-//! only once the price has gone back across; a once alert is spent. A quote is judged
+//! An alert fires when the price *crosses* its target, not when it merely sits past it:
+//! an above/below (or percent) alert waits for its own side, while a crossing alert fires
+//! whichever way the price goes through the level. After firing, an every-time alert
+//! re-arms: an above/below alert once the price has gone back across, while a crossing alert
+//! is ready again on the next quote whatever the price, so a rebound through the level fires
+//! at once. A once alert is spent. A quote is judged
 //! once per alert (by fingerprint), so a poll that returns the same candle twice is not
 //! two chances to fire.
 
@@ -341,18 +344,12 @@ impl AlertEngine {
                 || rewritten(&alert.previous_own, quote);
             match alert.previous_value.filter(|_| !restated) {
                 Some(previous) => {
-                    let above = alert.condition.crosses_above();
-                    let crossed = if above {
-                        previous < target && current >= target
-                    } else {
-                        previous > target && current <= target
-                    };
-                    let opposite = if above {
-                        current < target
-                    } else {
-                        current > target
-                    };
-                    if !alert.armed && opposite {
+                    // The condition decides what a crossing is and where it is ready again: an
+                    // alert that watches one way waits for the price to be back on its own side,
+                    // one that watches both ways is ready at once.
+                    let crossed = alert.condition.crossed(previous, current);
+                    let ready = alert.condition.is_armed_at(current).unwrap_or(false);
+                    if !alert.armed && ready {
                         alert.armed = true;
                     }
                     if alert.armed && crossed {
@@ -377,7 +374,10 @@ impl AlertEngine {
                         if alert.frequency == AlertFrequency::Once {
                             alert.state = AlertState::Triggered;
                         }
-                        alert.armed = false;
+                        // Armed again only where the price already stands on the alert's own
+                        // side: never for one that watches one way, always for one that
+                        // watches both.
+                        alert.armed = ready;
                     }
                 }
                 // The first quote, and a correction, only say which side the price is on.
@@ -594,6 +594,79 @@ mod tests {
     }
 
     #[test]
+    fn a_crossing_alert_fires_each_way_through_the_level() {
+        let (mut engine, _) = engine_with(
+            AlertCondition::Crosses { target: 100.0 },
+            AlertFrequency::EveryTime,
+        );
+        assert_eq!(
+            feed(&mut engine, &[90.0, 101.0, 103.0, 99.0, 97.0, 101.0]),
+            vec![1, 3, 5],
+            "once per straddle, up or down, never twice for one pass"
+        );
+        assert_eq!(engine.snapshot().alerts[0].state, AlertState::Active);
+        assert!(
+            engine.snapshot().alerts[0].armed,
+            "a fired every-time crossing stays armed: there is no side to wait on"
+        );
+        assert_eq!(engine.snapshot().history.len(), 3);
+    }
+
+    #[test]
+    fn a_crossing_alert_is_ready_on_the_next_quote_so_a_rebound_fires_at_once() {
+        let (mut engine, _) = engine_with(
+            AlertCondition::Crosses { target: 100.0 },
+            AlertFrequency::EveryTime,
+        );
+        // Down through 100, up through it again on the very next quote: both are crossings.
+        assert_eq!(feed(&mut engine, &[110.0, 99.0, 100.0]), vec![1, 2]);
+        assert_eq!(engine.snapshot().history.len(), 2);
+        assert_eq!(engine.snapshot().alerts[0].state, AlertState::Active);
+    }
+
+    #[test]
+    fn a_crossing_alert_made_above_the_level_fires_on_the_first_drop() {
+        // The first quote only says where the price is; the alert is ready from then on.
+        let (mut engine, _) = engine_with(
+            AlertCondition::Crosses { target: 100.0 },
+            AlertFrequency::Once,
+        );
+        assert_eq!(feed(&mut engine, &[150.0, 160.0, 99.0]), vec![2]);
+        assert_eq!(engine.snapshot().alerts[0].state, AlertState::Triggered);
+        assert!(
+            engine.snapshot().alerts[0].armed,
+            "a crossing has no side to wait on, fired or not"
+        );
+    }
+
+    #[test]
+    fn a_crossing_alert_counts_touching_the_level_either_way() {
+        for prices in [[90.0, 100.0], [110.0, 100.0]] {
+            let (mut engine, _) = engine_with(
+                AlertCondition::Crosses { target: 100.0 },
+                AlertFrequency::Once,
+            );
+            assert_eq!(feed(&mut engine, &prices), vec![1], "{prices:?}");
+        }
+    }
+
+    #[test]
+    fn a_crossing_alert_switched_back_on_judges_the_price_afresh() {
+        let (mut engine, id) = engine_with(
+            AlertCondition::Crosses { target: 100.0 },
+            AlertFrequency::Once,
+        );
+        assert_eq!(feed(&mut engine, &[90.0, 101.0]), vec![1]);
+        engine.set_state(id, AlertState::Active, Some(120.0), T0 + 3);
+        assert!(engine.snapshot().alerts[0].armed);
+        assert_eq!(
+            feed(&mut engine, &[99.0]),
+            vec![0],
+            "a crossing alert need not go back over first"
+        );
+    }
+
+    #[test]
     fn percent_conditions_fire_at_their_derived_target() {
         let (mut engine, _) =
             engine_with(AlertCondition::rises_by(50.0, 100.0), AlertFrequency::Once);
@@ -694,11 +767,7 @@ mod tests {
     #[test]
     fn unsupported_conditions_are_parked() {
         let mut engine = AlertEngine::new(None);
-        let alert = PriceAlert::new(
-            asset("BTCUSDT"),
-            AlertCondition::Unsupported { tag: "x".into() },
-            T0,
-        );
+        let alert = PriceAlert::new(asset("BTCUSDT"), AlertCondition::unsupported("x"), T0);
         engine.save_alert(alert, Some(1.0), T0);
         let saved = &engine.snapshot().alerts[0];
         assert_eq!(saved.state, AlertState::Unsupported);

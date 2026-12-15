@@ -5418,6 +5418,10 @@ msgid "Crossed below"
 msgstr "Przecięte poniżej"
 
 #: src/ui/alert/center.rs
+msgid "Crosses a level"
+msgstr "Przecina poziom"
+
+#: src/ui/alert/center.rs
 msgid "Crosses above"
 msgstr "Przekracza od dołu"
 
@@ -5428,6 +5432,10 @@ msgstr "Przekracza od góry"
 #: src/model/drawings/tool.rs src/ui/chart/settings/canvas.rs
 msgid "Crosshair"
 msgstr "Przekreślenie"
+
+#: src/model/alert/draft/mod.rs
+msgid "Crossing"
+msgstr "Przecięcie"
 
 #: src/model/drawings/tool.rs
 msgid "Crossline"
@@ -12946,6 +12954,10 @@ msgstr "Powiadomienia są wyłączone"
 #: src/model/alert/draft/mod.rs
 msgid "Notify me when the price climbs by a percentage from now."
 msgstr "Powiadom mnie, gdy cena wzrośnie o określony procent od teraz."
+
+#: src/model/alert/draft/mod.rs
+msgid "Notify me when the price crosses a level in either direction."
+msgstr "Powiadom mnie, gdy cena przetnie poziom w dowolnym kierunku."
 
 #: src/model/alert/draft/mod.rs
 msgid "Notify me when the price crosses above a level."
@@ -23222,6 +23234,10 @@ msgstr "Indeksy Wietnamu"
 msgid "VCI markets are written like FPT or VNINDEX"
 msgstr "Rynki VCI pisze się jak FPT lub VNINDEX"
 
+#: src/model/watchlist/text.rs
+msgid "MOEX markets are written like SBER or GAZP"
+msgstr "Rynki MOEX pisze się jak SBER lub GAZP"
+
 #: src/ui/chart/settings/appearance.rs
 msgid "bullish"
 msgstr "byczy"
@@ -25894,6 +25910,10 @@ msgstr "{symbol} powiadomienie {price}"
 msgid "{symbol} alert: {condition} {target}, {status}"
 msgstr "{symbol} alert: {condition} {target}, {status}"
 
+#: src/host/mcp/confirmation.rs
+msgid "{symbol} crosses {price}"
+msgstr "{symbol} przecina {price}"
+
 #: src/host/mcp/confirmation.rs src/mcp/alert/mod.rs
 msgid "{symbol} crosses above {price}"
 msgstr "{symbol} przekracza powyżej {price}"
@@ -25957,6 +25977,10 @@ msgstr "Motyw „{theme}“"
 #: src/ui/portfolio/asset_detail.rs
 msgid "{ticker} Transactions"
 msgstr "{ticker} Transakcje"
+
+#: src/model/alert/draft/mod.rs
+msgid "{ticker} crosses {price}"
+msgstr "{ticker} przecina {price}"
 
 #: src/model/alert/draft/mod.rs
 msgid "{ticker} crosses above {price}"
@@ -27407,6 +27431,10 @@ msgstr[1] "{count} razy"
 msgstr[2] "{count} razy"
 
 #: src/ui/alert/editor.rs
+msgid "{sound} · {repeat}"
+msgstr "{sound} · {repeat}"
+
+#: src/ui/alert/editor.rs
 msgid "Repeat"
 msgstr "Powtórzenia"
 
@@ -27686,8 +27714,23 @@ msgid "{name} · line {line}:{column}"
 msgstr "{name} · wiersz {line}:{column}"
 
 #: src/ui/settings/broker_words.rs
-msgid "Sign in to okx.com and open Profile > API (Trading > API). Only accounts registered on the global okx.com work; accounts registered in the US or the EEA use other servers and are not supported."
-msgstr "Zaloguj się na okx.com i otwórz Profile > API (Trading > API). Działają tylko konta zarejestrowane w globalnym okx.com; konta zarejestrowane w USA lub EOG korzystają z innych serwerów i nie są obsługiwane."
+msgid "Sign in to OKX on the site your account was registered with (okx.com, app.okx.com for the US and Australia, or my.okx.com for the EEA) and open Profile > API (Trading > API). Choose the same region below: OKX runs a separate service for each, and a key works only on its own."
+msgstr "Zaloguj się w OKX na stronie, na której zarejestrowano Twoje konto (okx.com, app.okx.com dla USA i Australii albo my.okx.com dla EOG), i otwórz Profile > API (Trading > API). Wybierz poniżej ten sam region: OKX prowadzi osobną usługę dla każdego z nich, a klucz działa tylko w swojej."
+
+msgid "Account region"
+msgstr "Region konta"
+
+msgid "Where the account was registered"
+msgstr "Gdzie zarejestrowano konto"
+
+msgid "Global (okx.com)"
+msgstr "Globalny (okx.com)"
+
+msgid "United States and Australia (app.okx.com)"
+msgstr "USA i Australia (app.okx.com)"
+
+msgid "European Economic Area (my.okx.com)"
+msgstr "Europejski Obszar Gospodarczy (my.okx.com)"
 
 #: src/ui/settings/broker_words.rs
 msgid "Create an API key for trading (not a demo key). Choose a passphrase and keep it: OKX asks for it with every request and cannot show it again."

@@ -45,6 +45,13 @@ pub type CandleFetch = Arc<
         + Sync,
 >;
 
+/// Reads the Fear & Greed Index: `(with_history)`. Replaceable so tests never reach the network.
+pub type FearGreedFetch = Arc<
+    dyn Fn(bool) -> Result<degenview_market_core::market::cmc::LatestReading, ProviderError>
+        + Send
+        + Sync,
+>;
+
 /// Script reads and compiles running at once.
 const PINE_JOBS: usize = 2;
 /// Provider searches running at once. Each is a blocking network call.
@@ -161,6 +168,7 @@ pub struct McpShared {
     fundamentals_jobs: Arc<tokio::sync::Semaphore>,
     candle_jobs: Arc<tokio::sync::Semaphore>,
     candle_fetch: RwLock<CandleFetch>,
+    fear_greed_fetch: RwLock<FearGreedFetch>,
     market_search: RwLock<MarketSearch>,
     data: RwLock<Arc<dyn DataWorld>>,
     quotes: RwLock<Option<QuoteAccess>>,
@@ -189,6 +197,7 @@ impl McpShared {
             fundamentals_jobs: Arc::new(tokio::sync::Semaphore::new(FUNDAMENTALS_JOBS)),
             candle_jobs: Arc::new(tokio::sync::Semaphore::new(CANDLE_JOBS)),
             candle_fetch: RwLock::new(Arc::new(crate::service::fetch_klines)),
+            fear_greed_fetch: RwLock::new(Arc::new(crate::service::cmc_fear_greed)),
             market_search: RwLock::new(Arc::new(|source, query| {
                 crate::service::search(source, query)
             })),
@@ -429,6 +438,16 @@ impl McpShared {
     #[cfg(test)]
     pub fn set_candle_fetch(&self, fetch: CandleFetch) {
         *write(&self.candle_fetch) = fetch;
+    }
+
+    pub fn fear_greed_fetch(&self) -> FearGreedFetch {
+        read(&self.fear_greed_fetch).clone()
+    }
+
+    /// Points Fear & Greed reads somewhere else (tests serve canned readings).
+    #[cfg(test)]
+    pub fn set_fear_greed_fetch(&self, fetch: FearGreedFetch) {
+        *write(&self.fear_greed_fetch) = fetch;
     }
 
     pub fn market_search(&self) -> MarketSearch {

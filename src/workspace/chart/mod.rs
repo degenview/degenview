@@ -320,6 +320,7 @@ impl Chart {
             | DataSource::Tiingo
             | DataSource::Biquote
             | DataSource::Vci
+            | DataSource::Moex
             | DataSource::CryptoCap
             | DataSource::Custom => self.source.display_symbol(&self.symbol),
             DataSource::Hyperliquid if !self.source.is_opaque(&self.symbol) => {

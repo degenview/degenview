@@ -10,7 +10,7 @@ use crate::mcp::types::{
     AlertChangeResult, AlertChangeStatus, AlertInfo, AlertStatus, AlertsResult, CreateAlertResult,
     CreateAlertStatus, UpdateAlertResult, UpdateAlertStatus,
 };
-use crate::model::alert::{AlertCurrency, AlertFrequency};
+use crate::model::alert::{AlertCurrency, AlertFrequency, Way};
 use crate::model::mcp::Permission;
 use crate::model::watchlist::text::validate_market;
 use rmcp::handler::server::wrapper::{Json, Parameters};
@@ -25,8 +25,20 @@ use std::time::Duration;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum McpCondition {
+    /// Fires when the price goes through the level in either direction.
+    Crosses,
     CrossesAbove,
     CrossesBelow,
+}
+
+impl McpCondition {
+    fn way(self) -> Way {
+        match self {
+            Self::Crosses => Way::Both,
+            Self::CrossesAbove => Way::Up,
+            Self::CrossesBelow => Way::Down,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
@@ -197,7 +209,7 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_create_price_alert",
-        description = "Create a price alert that fires when a market crosses a price. Uses the same rules as the app's alert sheet; an identical existing alert is returned instead of a duplicate. The alert only evaluates while DegenView is running. Creating one may ask the user to allow notifications.",
+        description = "Create a price alert that fires when a market crosses a price: `crosses_above`, `crosses_below`, or `crosses` for either direction. Uses the same rules as the app's alert sheet; an identical existing alert is returned instead of a duplicate. The alert only evaluates while DegenView is running. Creating one may ask the user to allow notifications.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,
@@ -225,7 +237,7 @@ impl DegenViewMcp {
         let note = clean_note(&params.note.unwrap_or_default())?;
         let request = NewAlert {
             instrument,
-            crosses_above: params.condition == McpCondition::CrossesAbove,
+            way: params.condition.way(),
             target_text,
             currency: params.currency.map(McpCurrency::alert_currency),
             frequency: match params.frequency {
@@ -310,7 +322,7 @@ impl DegenViewMcp {
         };
         let request = AlertUpdate {
             alert_id,
-            crosses_above: params.condition.map(|c| c == McpCondition::CrossesAbove),
+            way: params.condition.map(McpCondition::way),
             target_text,
             currency: params.currency.map(McpCurrency::alert_currency),
             frequency: params.frequency.map(|f| match f {
