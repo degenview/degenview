@@ -19,6 +19,7 @@ pub(crate) mod kline;
 pub mod line;
 pub(crate) mod listing;
 pub mod live;
+pub mod moex_hours;
 pub mod natives;
 pub mod oanda;
 pub mod option;

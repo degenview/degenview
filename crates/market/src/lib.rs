@@ -32,6 +32,7 @@ mod kline_endpoint;
 mod kraken;
 mod kucoin;
 mod mexc;
+mod moex;
 mod oanda;
 mod okx;
 mod paging;

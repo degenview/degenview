@@ -2376,6 +2376,87 @@ fn live_vci_serves_candles_search_and_quotes() {
     assert!(old.is_empty());
 }
 
+/// The Moscow Exchange's ISS service is certified by the Russian root (`service::net::trust`), so
+/// this goes through the app's transport, which trusts it for that host.
+#[test]
+#[ignore = "needs the network"]
+fn live_moex_serves_candles_search_and_quotes() {
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::exchange::Market;
+    let moex = &venues().moex;
+    for typed in ["sber", "сбербанк", "gazprom"] {
+        let hits = search(moex, typed).expect(typed);
+        assert!(!hits.is_empty(), "{typed}");
+    }
+    let hits = search(moex, "sber").expect("sber");
+    assert!(hits.iter().any(|hit| hit.full_symbol == "SBER"), "{hits:?}");
+    let etfs = search(moex, "tmos").expect("tmos");
+    assert!(
+        etfs.iter().any(|hit| hit.full_symbol == "TMOS" && hit.etf),
+        "{etfs:?}"
+    );
+    let market = symbol(DataSource::Moex, "SBER");
+    for length in ["1m", "10m", "30m", "1h", "4h", "1d", "1W", "1M", "3M"] {
+        let candles = moex
+            .fetch_candles(&CandleRequest::latest(
+                &market,
+                Timeframe::parse(length).unwrap(),
+                100,
+            ))
+            .expect(length);
+        assert!(candles.len() >= 50, "{length}: {}", candles.len());
+        assert!(
+            candles
+                .windows(2)
+                .all(|pair| pair[0].open_time < pair[1].open_time),
+            "{length}"
+        );
+    }
+    // Older pages: a cursor three weeks back, in minutes.
+    let cursor = crate::clock::now_ms() - 21 * 86_400_000;
+    let older = moex
+        .fetch_candles(&CandleRequest::between(
+            &market,
+            Timeframe::MINUTE_1,
+            0,
+            cursor,
+            300,
+        ))
+        .expect("older minutes");
+    assert_eq!(older.len(), 300);
+    assert!(older.iter().all(|candle| candle.open_time < cursor));
+    // A window before the listing answers empty, not an error.
+    let old = moex
+        .fetch_candles(&CandleRequest::between(
+            &market,
+            Timeframe::DAY_1,
+            0,
+            946_684_800_000,
+            10,
+        ))
+        .expect("old range");
+    assert!(old.is_empty());
+    let unknown = symbol(DataSource::Moex, "NOSUCHSHARE");
+    let error = moex
+        .fetch_candles(&CandleRequest::latest(&unknown, Timeframe::HOUR_1, 10))
+        .expect_err("unknown");
+    assert_eq!(
+        error.kind,
+        degenview_market::error::ErrorKind::UnknownSymbol
+    );
+    let asked: Vec<_> = ["SBER", "GAZP", "NOSUCHSHARE"]
+        .map(|id| QuoteRequest::plain(DataSource::Moex, id))
+        .into();
+    let fetched = moex.fetch_quotes(Market::Spot, &asked).expect("quotes");
+    assert_eq!(fetched.outcome.quotes.len(), 2);
+    assert!(fetched.outcome.rejected.contains("NOSUCHSHARE"));
+    assert!(fetched.outcome.quotes["SBER"].previous_day_price.is_some());
+    assert!(
+        moex.stock_listing("SBER").expect("listing").is_some(),
+        "the listing names SBER"
+    );
+}
+
 #[test]
 #[ignore = "needs the network"]
 fn live_bitstamp_serves_candles_pairs_quotes_and_every_native() {

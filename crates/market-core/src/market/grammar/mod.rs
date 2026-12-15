@@ -28,6 +28,7 @@ pub mod kalshi;
 mod kraken;
 mod kucoin;
 mod mexc;
+mod moex;
 mod oanda;
 mod okx;
 pub mod perpetual;
@@ -168,6 +169,7 @@ pub fn of(source: DataSource) -> &'static dyn SymbolGrammar {
         DataSource::Kraken => &kraken::Grammar,
         DataSource::KuCoin => &kucoin::Grammar,
         DataSource::Mexc => &mexc::Grammar,
+        DataSource::Moex => &moex::Grammar,
         DataSource::Oanda => &oanda::Grammar,
         DataSource::Yahoo => &yahoo::Grammar,
         DataSource::Okx => &okx::Grammar,

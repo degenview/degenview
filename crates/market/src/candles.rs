@@ -163,6 +163,7 @@ mod tests {
             DataSource::Alpaca,
             DataSource::Yahoo,
             DataSource::Vci,
+            DataSource::Moex,
             DataSource::Oanda,
             DataSource::DexScreener,
         ] {

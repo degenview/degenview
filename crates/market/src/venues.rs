@@ -20,6 +20,7 @@ use super::kalshi::Kalshi;
 use super::kraken::Kraken;
 use super::kucoin::KuCoin;
 use super::mexc::Mexc;
+use super::moex::Moex;
 use super::oanda::Oanda;
 use super::okx::Okx;
 use super::polymarket::Polymarket;
@@ -53,6 +54,7 @@ pub struct Venues {
     pub kraken: Kraken,
     pub kucoin: KuCoin,
     pub mexc: Mexc,
+    pub moex: Moex,
     pub oanda: Oanda,
     pub tiingo: Tiingo,
     pub vci: Vci,
@@ -86,6 +88,7 @@ impl Venues {
             kraken: Kraken::new(context),
             kucoin: KuCoin::new(context),
             mexc: Mexc::new(context),
+            moex: Moex::new(context),
             oanda: Oanda::new(context),
             tiingo: Tiingo::new(context),
             vci: Vci::new(context),
@@ -132,6 +135,7 @@ impl Venues {
             DataSource::Kraken => &self.kraken,
             DataSource::KuCoin => &self.kucoin,
             DataSource::Mexc => &self.mexc,
+            DataSource::Moex => &self.moex,
             DataSource::Oanda => &self.oanda,
             DataSource::Tiingo => &self.tiingo,
             DataSource::Vci => &self.vci,

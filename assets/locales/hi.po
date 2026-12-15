@@ -20917,6 +20917,10 @@ msgstr "वियतनाम सूचकांक"
 msgid "VCI markets are written like FPT or VNINDEX"
 msgstr "VCI बाज़ार FPT या VNINDEX की तरह लिखे जाते हैं"
 
+#: src/model/watchlist/text.rs
+msgid "MOEX markets are written like SBER or GAZP"
+msgstr "MOEX बाज़ार SBER या GAZP की तरह लिखे जाते हैं"
+
 #: src/ui/chart/settings/appearance.rs
 msgid "bullish"
 msgstr "तेज़ी"

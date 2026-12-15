@@ -212,6 +212,7 @@ mod tests {
             ("KUCOIN", DataSource::KuCoin),
             ("GATEIO", DataSource::Gate),
             ("MEXC", DataSource::Mexc),
+            ("MOEX", DataSource::Moex),
             ("BITSTAMP", DataSource::Bitstamp),
             ("HYPERLIQUID", DataSource::Hyperliquid),
             ("COINGECKO", DataSource::CoinGecko),

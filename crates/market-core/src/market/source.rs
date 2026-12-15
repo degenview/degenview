@@ -46,6 +46,8 @@ pub enum DataSource {
     Biquote,
     /// Vietcap (VCI): HOSE, HNX and UPCOM listings and the Vietnamese indices, in dong.
     Vci,
+    /// The Moscow Exchange (MOEX): shares and funds of its main board, in roubles.
+    Moex,
     /// TradingView's `CRYPTOCAP`: the whole crypto market's cap and its dominances.
     CryptoCap,
     Polymarket,
@@ -81,6 +83,7 @@ impl DataSource {
             Self::Tiingo => "Tiingo",
             Self::Biquote => "biquote",
             Self::Vci => "Vietcap",
+            Self::Moex => "Moscow Exchange",
             Self::CryptoCap => "CRYPTOCAP",
             Self::Polymarket => "Polymarket",
             Self::Kalshi => "Kalshi",
@@ -113,6 +116,7 @@ impl DataSource {
             Self::Tiingo => "TIINGO",
             Self::Biquote => "BIQUOTE",
             Self::Vci => "VCI",
+            Self::Moex => "MOEX",
             Self::CryptoCap => "CRYPTOCAP",
             Self::Polymarket => "POLYMARKET",
             Self::Kalshi => "KALSHI",
@@ -123,7 +127,7 @@ impl DataSource {
     }
 
     /// Every source, in the order the pickers list them.
-    pub const ALL: [DataSource; 26] = [
+    pub const ALL: [DataSource; 27] = [
         DataSource::Binance,
         DataSource::Coinbase,
         DataSource::Okx,
@@ -144,6 +148,7 @@ impl DataSource {
         DataSource::Tiingo,
         DataSource::Biquote,
         DataSource::Vci,
+        DataSource::Moex,
         DataSource::CryptoCap,
         DataSource::Polymarket,
         DataSource::Kalshi,
@@ -188,6 +193,7 @@ impl DataSource {
             Self::Alpaca
             | Self::Yahoo
             | Self::Vci
+            | Self::Moex
             | Self::Oanda
             | Self::Tiingo
             | Self::Biquote
@@ -446,6 +452,7 @@ impl DataSource {
                 | Self::Alpaca
                 | Self::Yahoo
                 | Self::Vci
+                | Self::Moex
                 | Self::Oanda
                 | Self::Biquote
                 | Self::Formula
@@ -460,12 +467,12 @@ impl DataSource {
         matches!(self, Self::Alpaca | Self::Yahoo)
     }
 
-    /// Whether this source lists shares (Alpaca, Yahoo and Vietcap): what has a company behind
+    /// Whether this source lists shares (Alpaca, Yahoo, Vietcap and the Moscow Exchange): what has a company behind
     /// it, wherever it trades. Unlike [`Self::trades_us_session`], which also carries the US
     /// session's meaning (options, extended hours, the US listings book), this carries only
     /// the kind of market.
     pub fn lists_stocks(self) -> bool {
-        matches!(self, Self::Alpaca | Self::Yahoo | Self::Vci)
+        matches!(self, Self::Alpaca | Self::Yahoo | Self::Vci | Self::Moex)
     }
 
     /// Whether `symbol` is a share or fund listing: what has a company behind it, a logo,
@@ -581,6 +588,7 @@ impl DataSource {
             | Self::Alpaca
             | Self::Yahoo
             | Self::Vci
+            | Self::Moex
             | Self::Oanda
             | Self::Tiingo
             | Self::Biquote
@@ -660,6 +668,9 @@ impl DataSource {
         }
         if self == Self::Vci {
             return "VND".to_owned();
+        }
+        if self == Self::Moex {
+            return "RUB".to_owned();
         }
         self.quote_asset(symbol).unwrap_or_else(|| "USD".to_owned())
     }
@@ -1033,6 +1044,17 @@ mod tests {
     }
 
     #[test]
+    fn the_moscow_exchange_lists_shares_in_roubles() {
+        let moex = DataSource::Moex;
+        assert_eq!(moex.price_currency("SBER"), "RUB");
+        assert_eq!(moex.written_currency("SBER").as_deref(), Some("RUB"));
+        assert_eq!(moex.syminfo_kind("sber"), "stock");
+        assert!(moex.is_stock("SBER"));
+        assert!(moex.lists_stocks());
+        assert!(!moex.trades_us_session());
+    }
+
+    #[test]
     fn the_stock_sources_are_alpaca_and_yahoo() {
         let stocks: Vec<_> = DataSource::ALL
             .into_iter()
@@ -1046,7 +1068,12 @@ mod tests {
             .collect();
         assert_eq!(
             listed,
-            [DataSource::Alpaca, DataSource::Yahoo, DataSource::Vci]
+            [
+                DataSource::Alpaca,
+                DataSource::Yahoo,
+                DataSource::Vci,
+                DataSource::Moex
+            ]
         );
         // Their markets share the US session, which is what makes a source a stock's.
         assert!(

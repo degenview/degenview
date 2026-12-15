@@ -102,22 +102,24 @@ impl Directory {
             },
             // A pool's tokens name themselves; a ticker would name a different token.
             DataSource::DexScreener => own,
-            DataSource::Alpaca | DataSource::Yahoo | DataSource::Vci => AssetNames {
-                base: result
-                    .company()
-                    .map(company_name)
-                    .or_else(|| well_known::company(result.ticker()).map(str::to_owned))
-                    .or_else(|| {
-                        let index = result.source.index(&result.full_symbol)?;
-                        Some(index.name.to_owned())
-                    })
-                    .or_else(|| {
-                        let contract = result.source.contract(&result.full_symbol)?;
-                        Some(contract.name.to_owned())
-                    })
-                    .or_else(|| Some(result.source.option(&result.full_symbol)?.name())),
-                quote: None,
-            },
+            DataSource::Alpaca | DataSource::Yahoo | DataSource::Vci | DataSource::Moex => {
+                AssetNames {
+                    base: result
+                        .company()
+                        .map(company_name)
+                        .or_else(|| well_known::company(result.ticker()).map(str::to_owned))
+                        .or_else(|| {
+                            let index = result.source.index(&result.full_symbol)?;
+                            Some(index.name.to_owned())
+                        })
+                        .or_else(|| {
+                            let contract = result.source.contract(&result.full_symbol)?;
+                            Some(contract.name.to_owned())
+                        })
+                        .or_else(|| Some(result.source.option(&result.full_symbol)?.name())),
+                    quote: None,
+                }
+            }
             // The forex sources' own names describe the whole instrument ("Germany 30", "Gold").
             DataSource::Oanda | DataSource::Tiingo | DataSource::Biquote if own.base.is_some() => {
                 own
