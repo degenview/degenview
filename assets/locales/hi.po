@@ -4882,6 +4882,10 @@ msgid "Crossed below"
 msgstr "नीचे पार किया"
 
 #: src/ui/alert/center.rs
+msgid "Crosses a level"
+msgstr "किसी स्तर को पार करता है"
+
+#: src/ui/alert/center.rs
 msgid "Crosses above"
 msgstr "ऊपर पार करे"
 
@@ -4892,6 +4896,10 @@ msgstr "नीचे पार करे"
 #: src/model/drawings/tool.rs src/ui/chart/settings/canvas.rs
 msgid "Crosshair"
 msgstr "क्रॉसहेयर"
+
+#: src/model/alert/draft/mod.rs
+msgid "Crossing"
+msgstr "क्रॉसिंग"
 
 #: src/model/drawings/tool.rs
 msgid "Crossline"
@@ -11640,6 +11648,10 @@ msgstr "सूचनाएँ बंद हैं"
 #: src/model/alert/draft/mod.rs
 msgid "Notify me when the price climbs by a percentage from now."
 msgstr "जब कीमत अभी से एक तय प्रतिशत चढ़े, तो मुझे सूचित करें।"
+
+#: src/model/alert/draft/mod.rs
+msgid "Notify me when the price crosses a level in either direction."
+msgstr "जब कीमत किसी स्तर को किसी भी दिशा में पार करे तो मुझे सूचित करें।"
 
 #: src/model/alert/draft/mod.rs
 msgid "Notify me when the price crosses above a level."
@@ -23200,6 +23212,10 @@ msgstr "{symbol} अलर्ट {price}"
 msgid "{symbol} alert: {condition} {target}, {status}"
 msgstr "{symbol} अलर्ट: {condition} {target}, {status}"
 
+#: src/host/mcp/confirmation.rs
+msgid "{symbol} crosses {price}"
+msgstr "{symbol} {price} को पार करता है"
+
 #: src/host/mcp/confirmation.rs src/mcp/alert/mod.rs
 msgid "{symbol} crosses above {price}"
 msgstr "{symbol} {price} को ऊपर की ओर पार करे"
@@ -23255,6 +23271,10 @@ msgstr "{theme} थीम"
 #: src/ui/portfolio/asset_detail.rs
 msgid "{ticker} Transactions"
 msgstr "{ticker} के लेन-देन"
+
+#: src/model/alert/draft/mod.rs
+msgid "{ticker} crosses {price}"
+msgstr "{ticker} {price} को पार करता है"
 
 #: src/model/alert/draft/mod.rs
 msgid "{ticker} crosses above {price}"

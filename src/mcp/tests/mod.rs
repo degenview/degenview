@@ -675,11 +675,7 @@ fn stub_app(
         McpCommand::Alert(AlertCommand::Create(request)) => {
             stub.alert_calls.lock().unwrap().push("create".into());
             let mut alerts = stub.alerts.lock().unwrap();
-            let condition = if request.crosses_above {
-                AlertConditionKind::CrossesAbove
-            } else {
-                AlertConditionKind::CrossesBelow
-            };
+            let condition = kind_of(request.way);
             if let Some(existing) = alerts.iter().find(|alert| {
                 alert.instrument == request.instrument.key()
                     && alert.condition == condition
@@ -1005,12 +1001,8 @@ fn stub_app(
                 .find(|alert| alert.alert_id == request.alert_id.to_string())
                 .ok_or_else(|| McpError::NotFound("No such alert".into()))?;
             let before = alert.clone();
-            if let Some(above) = request.crosses_above {
-                alert.condition = if above {
-                    AlertConditionKind::CrossesAbove
-                } else {
-                    AlertConditionKind::CrossesBelow
-                };
+            if let Some(way) = request.way {
+                alert.condition = kind_of(way);
             }
             if let Some(target) = &request.target_text {
                 alert.target_price = Some(target.clone());
@@ -2128,6 +2120,16 @@ const ALERT_ALL: &[Permission] = &[
     Permission::AlertsDelete,
 ];
 
+/// The kind the stub reports for the way a request names.
+fn kind_of(way: crate::model::alert::Way) -> AlertConditionKind {
+    use crate::model::alert::Way;
+    match way {
+        Way::Up => AlertConditionKind::CrossesAbove,
+        Way::Down => AlertConditionKind::CrossesBelow,
+        Way::Both => AlertConditionKind::Crosses,
+    }
+}
+
 fn create_args(target: &str) -> Value {
     json!({"source": "binance", "symbol": "btcusdt", "condition": "crosses_above", "target_price": target})
 }
@@ -2494,6 +2496,53 @@ fn bad_alert_edits_never_reach_the_app() {
         assert!(rejected, "accepted {arguments}: {}", reply.body);
     }
     assert!(harness.stub.alert_calls.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_crossing_is_created_and_named_through_the_tools() {
+    let harness = Harness::start(&[("c1", "tok", ALERT_ALL)]);
+    let url = harness.url();
+    // Both tools offer `crosses` beside the two one-sided conditions.
+    for name in [
+        "degenview_create_price_alert",
+        "degenview_update_price_alert",
+    ] {
+        let tools = listed_tools(&url, "tok");
+        let tool = tools.iter().find(|tool| tool["name"] == name).unwrap();
+        let schema = tool["inputSchema"].to_string();
+        for condition in ["crosses", "crosses_above", "crosses_below"] {
+            assert!(
+                schema.contains(&format!("\"{condition}\"")),
+                "{name}: {schema}"
+            );
+        }
+    }
+    let created = call(
+        &url,
+        "tok",
+        "degenview_create_price_alert",
+        json!({"source": "binance", "symbol": "btcusdt", "condition": "crosses", "target_price": "70000"}),
+    );
+    assert_eq!(created["isError"], json!(false), "{created}");
+    assert_eq!(
+        created["structuredContent"]["alert"]["condition"],
+        "crosses"
+    );
+    let id = created["structuredContent"]["alert"]["alert_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    // Its direction can be changed, and back.
+    let one_sided = call(
+        &url,
+        "tok",
+        "degenview_update_price_alert",
+        json!({"alert_id": id, "condition": "crosses_below"}),
+    );
+    assert_eq!(
+        one_sided["structuredContent"]["alert"]["condition"],
+        "crosses_below"
+    );
 }
 
 #[test]

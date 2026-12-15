@@ -72,6 +72,7 @@ const MAX_FORM_HEIGHT: f32 = 620.0;
 
 fn direction_icon(direction: Direction) -> Icon {
     match direction {
+        Direction::Crossing => Icon::ArrowUpDown,
         Direction::Above => Icon::ArrowUpRight,
         Direction::Below => Icon::ArrowDownRight,
         Direction::Rises => Icon::ArrowUp,
@@ -203,7 +204,7 @@ fn form(
         })
         .collect();
     let before = state.draft.direction;
-    kit::tab_bar(
+    kit::tab_bar_tight(
         ui,
         Id::unique("price-alert-direction"),
         &items,
@@ -720,6 +721,9 @@ fn footer(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::i18n::Locale;
+    use crate::ui::render_tests::Screen;
+    use degenview_market_core::{DataSource, InstrumentId};
 
     /// The sound card is one place: a click on its header turns it on and opens it, the next folds
     /// it down to what is chosen, and the one after opens it again.
@@ -786,6 +790,90 @@ mod tests {
         assert_eq!(price_badge(true, late).0, "15 min delayed");
         assert_eq!(price_badge(true, None).0, "Live");
         assert_eq!(price_badge(false, late).0, "No price yet");
+    }
+
+    fn asset() -> AlertAsset {
+        AlertAsset::new(
+            InstrumentId::new(DataSource::Binance, "BTCUSDT"),
+            "BTC",
+            "Bitcoin",
+        )
+    }
+
+    /// How much of the sheet must come out unbounded in a locale. The pseudo-locale is longer
+    /// than any real language; a row of five titles may then ellipsize, but the segments must
+    /// still stay in the sheet.
+    #[derive(Clone, Copy)]
+    enum Cuts {
+        Nothing,
+        NotInTheRow,
+        RowMayCut,
+    }
+
+    /// Draws the sheet in `locale` and checks its condition row: every type on screen, the last
+    /// segment inside the sheet, and the titles whole where the language has a real length.
+    fn the_row_fits(locale: Locale, cuts: Cuts) {
+        crate::i18n::with_locale(locale, || {
+            let mut screen = Screen::new(egui::vec2(560.0, 1000.0));
+            let mut state = PriceAlertEditorState::new(asset(), None);
+            let mut output = None;
+            for _ in 0..4 {
+                output = Some(screen.run(Vec::new(), |ui| {
+                    show(ui.ctx(), &mut state, &[], 0);
+                }));
+            }
+            let output = output.expect("the sheet drew");
+            let words = Screen::words(&output);
+            let titles: Vec<&str> = Direction::ALL
+                .iter()
+                .map(|direction| direction.title())
+                .collect();
+            for title in &titles {
+                assert!(
+                    words.iter().any(|word| word == title),
+                    "{locale:?}: {title:?} is not on screen"
+                );
+            }
+            // The modal is centred in the 560 pt screen, so it starts at 40 pt. The title's own
+            // right edge is what may hang past the sheet: its left edge alone would pass even
+            // with the title painted 24 pt out into the backdrop.
+            let sheet_right = (560.0 - WIDTH) / 2.0 + WIDTH;
+            let form_right = sheet_right - INSET;
+            let last = Screen::rect_of(&output, titles[4]).expect("the fifth title drew");
+            assert!(
+                last.right() <= form_right + 0.5,
+                "{locale:?}: the fifth title ends at {}, past the sheet's {form_right}",
+                last.right()
+            );
+            let truncated = Screen::truncated_text(&output);
+            match cuts {
+                Cuts::Nothing => assert!(truncated.is_empty(), "{locale:?} cut {truncated:?}"),
+                Cuts::NotInTheRow => {
+                    for title in &titles {
+                        assert!(
+                            !truncated.iter().any(|text| text == title),
+                            "{locale:?} cut the condition {title:?}: {truncated:?}"
+                        );
+                    }
+                }
+                Cuts::RowMayCut => {}
+            }
+        });
+    }
+
+    #[test]
+    fn all_five_condition_types_fit_one_row() {
+        the_row_fits(Locale::ENGLISH, Cuts::Nothing);
+        // Polish is the measured worst case (252 pt of titles against a 432 pt form), and any
+        // longer pl/de/zh/hi translation must fail here rather than start to ellipsize.
+        for locale in Locale::all().filter(|locale| locale.is_natural()) {
+            the_row_fits(locale, Cuts::NotInTheRow);
+        }
+    }
+
+    #[test]
+    fn the_condition_row_stays_inside_the_sheet_in_the_pseudo_locale() {
+        the_row_fits(Locale::PSEUDO, Cuts::RowMayCut);
     }
 
     #[test]

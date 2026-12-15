@@ -277,6 +277,9 @@ pub fn delete_alert(host: &AlertHost, id: AlertId) -> Result<Summary, McpError> 
                 price = level
             )
         }
+        AlertConditionKind::Crosses => {
+            tr!("{symbol} crosses {price}", symbol = symbol, price = level)
+        }
         AlertConditionKind::RisesBy => {
             tr!("{symbol} rises by {price}", symbol = symbol, price = level)
         }

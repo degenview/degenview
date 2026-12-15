@@ -62,6 +62,8 @@ fn broker_and_order_wording_follows_the_language() {
 #[test]
 fn alert_wording_follows_the_language() {
     follows_the_language(|| Direction::Above.title().to_owned());
+    follows_the_language(|| Direction::Crossing.title().to_owned());
+    follows_the_language(|| Direction::Crossing.blurb().to_owned());
     follows_the_language(|| Direction::Rises.blurb().to_owned());
     follows_the_language(|| {
         frequency_name(crate::pine::builtins::alert::frequency::AlertFrequency::All).to_owned()

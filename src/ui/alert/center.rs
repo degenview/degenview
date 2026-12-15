@@ -339,6 +339,7 @@ pub fn condition_chip(condition: &AlertCondition) -> (&'static str, String, Opti
     match condition {
         AlertCondition::CrossesAbove { .. } => ("↗", tr!("Crosses above").to_owned(), Some(true)),
         AlertCondition::CrossesBelow { .. } => ("↘", tr!("Crosses below").to_owned(), Some(false)),
+        AlertCondition::Crosses { .. } => ("↕", tr!("Crosses a level").to_owned(), None),
         AlertCondition::RisesBy { percent: p, .. } => (
             "↑",
             tr!("Rises {percent}", percent = percent(*p)),
@@ -869,6 +870,7 @@ fn condition_chip_parts(chip: &(&'static str, String, Option<bool>)) -> (Icon, C
         "↘" => Icon::ArrowDownRight,
         "↑" => Icon::ArrowUp,
         "↓" => Icon::ArrowDown,
+        "↕" => Icon::ArrowUpDown,
         _ => Icon::CircleDashed,
     };
     let tint = match chip.2 {
@@ -1946,6 +1948,10 @@ mod tests {
             Some(false)
         );
         assert_eq!(
+            condition_chip(&AlertCondition::Crosses { target: 1.0 }),
+            ("↕", "Crosses a level".to_owned(), None)
+        );
+        assert_eq!(
             condition_chip(&AlertCondition::rises_by(5.0, 100.0)).1,
             "Rises 5%"
         );
@@ -1953,10 +1959,7 @@ mod tests {
             condition_chip(&AlertCondition::falls_by(2.5, 100.0)).1,
             "Falls 2.5%"
         );
-        assert_eq!(
-            condition_chip(&AlertCondition::Unsupported { tag: "x".into() }).2,
-            None
-        );
+        assert_eq!(condition_chip(&AlertCondition::unsupported("x")).2, None);
         assert_eq!(crossed_chip(101.0, 100.0).1, "Crossed above");
         assert_eq!(crossed_chip(100.0, 100.0).1, "Crossed above");
         assert_eq!(crossed_chip(99.0, 100.0).1, "Crossed below");

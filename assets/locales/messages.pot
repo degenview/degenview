@@ -5492,6 +5492,10 @@ msgid "Crossed below"
 msgstr ""
 
 #: src/ui/alert/center.rs
+msgid "Crosses a level"
+msgstr ""
+
+#: src/ui/alert/center.rs
 msgid "Crosses above"
 msgstr ""
 
@@ -5502,6 +5506,10 @@ msgstr ""
 #: src/model/drawings/tool.rs
 #: src/ui/chart/settings/canvas.rs
 msgid "Crosshair"
+msgstr ""
+
+#: src/model/alert/draft/mod.rs
+msgid "Crossing"
 msgstr ""
 
 #: src/model/drawings/tool.rs
@@ -13020,6 +13028,10 @@ msgstr ""
 
 #: src/model/alert/draft/mod.rs
 msgid "Notify me when the price climbs by a percentage from now."
+msgstr ""
+
+#: src/model/alert/draft/mod.rs
+msgid "Notify me when the price crosses a level in either direction."
 msgstr ""
 
 #: src/model/alert/draft/mod.rs
@@ -25762,6 +25774,10 @@ msgid "{symbol} alert: {condition} {target}, {status}"
 msgstr ""
 
 #: src/host/mcp/confirmation.rs
+msgid "{symbol} crosses {price}"
+msgstr ""
+
+#: src/host/mcp/confirmation.rs
 #: src/mcp/alert/mod.rs
 msgid "{symbol} crosses above {price}"
 msgstr ""
@@ -25821,6 +25837,10 @@ msgstr ""
 
 #: src/ui/portfolio/asset_detail.rs
 msgid "{ticker} Transactions"
+msgstr ""
+
+#: src/model/alert/draft/mod.rs
+msgid "{ticker} crosses {price}"
 msgstr ""
 
 #: src/model/alert/draft/mod.rs
