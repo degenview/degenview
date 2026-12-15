@@ -269,17 +269,7 @@ impl NewestCandles for CoinMarketCap {
             }
             FEAR_GREED_HISTORICAL => to_klines(self.fear_greed_series(key.as_deref())?, limit),
             ALTCOIN_LATEST | FEAR_GREED_LATEST => {
-                let path = if symbol == ALTCOIN_LATEST {
-                    "/v1/altcoin-season-index/latest"
-                } else {
-                    "/v3/fear-and-greed/latest"
-                };
-                let (time, mut reading) = parse_latest(
-                    symbol,
-                    &self.get(path, key.as_deref(), LATEST_TTL)?,
-                    self.clock.now_ms(),
-                )
-                .ok_or_else(|| ProviderError::new(DataSource::CoinMarketCap, ErrorKind::NoData))?;
+                let (time, mut reading) = self.latest(symbol, key.as_deref())?;
                 if symbol == FEAR_GREED_LATEST {
                     // The history only decorates the gauge, so a failure here is not an error.
                     // On a failure the previous history stays rather than the gauge losing it.
@@ -374,6 +364,37 @@ impl CoinMarketCap {
         points.sort_by_key(|(time, _)| *time);
         points.dedup_by_key(|(time, _)| *time);
         Ok(points)
+    }
+
+    /// The reading of a "Latest" chart and when it was taken, with no history.
+    fn latest(
+        &self,
+        symbol: &str,
+        key: Option<&str>,
+    ) -> Result<(i64, LatestReading), ProviderError> {
+        let path = if symbol == ALTCOIN_LATEST {
+            "/v1/altcoin-season-index/latest"
+        } else {
+            "/v3/fear-and-greed/latest"
+        };
+        parse_latest(
+            symbol,
+            &self.get(path, key, LATEST_TTL)?,
+            self.clock.now_ms(),
+        )
+        .ok_or_else(|| ProviderError::new(DataSource::CoinMarketCap, ErrorKind::NoData))
+    }
+
+    /// The Fear & Greed Index now and when it was taken. With `with_history` the reading's
+    /// `history` holds every daily reading CMC will page out (oldest first), and a history that
+    /// cannot be read fails the call rather than going missing. Without it `history` is empty.
+    pub fn fear_greed(&self, with_history: bool) -> Result<(i64, LatestReading), ProviderError> {
+        let key = self.api_key();
+        let (time, mut reading) = self.latest(FEAR_GREED_LATEST, key.as_deref())?;
+        if with_history {
+            reading.history = self.fear_greed_series(key.as_deref())?;
+        }
+        Ok((time, reading))
     }
 
     /// The most recent 90 daily readings, oldest first, for the gauge.
@@ -508,6 +529,43 @@ mod tests {
             [40.0, 50.0]
         );
         assert_eq!(rig.credentials.cmc_lookups(), 1);
+    }
+
+    #[test]
+    fn fear_greed_is_the_reading_and_only_asks_for_history_when_told_to() {
+        let rig = Rig::new();
+        rig.http.on("/v3/fear-and-greed/latest", LATEST_FEAR);
+        rig.http.on("/v3/fear-and-greed/historical", FEAR_HISTORY);
+        let cmc = venue(&rig);
+        let (time, reading) = cmc.fear_greed(false).expect("a reading");
+        assert_eq!(time, 1_794_729_600_000);
+        assert_eq!(reading.value, 56.0);
+        assert_eq!(reading.classification, Classification::Neutral);
+        assert!(reading.history.is_empty());
+        assert_eq!(rig.http.sent().len(), 1, "no history was asked for");
+
+        let (_, reading) = cmc.fear_greed(true).expect("a reading with history");
+        assert_eq!(
+            reading.history.iter().map(|(_, v)| *v).collect::<Vec<_>>(),
+            [40.0, 50.0],
+            "oldest first, the whole series rather than the gauge's 90"
+        );
+        // Reading the index is not a chart's fetch: the gauge's kept reading is left alone.
+        assert_eq!(cmc.latest_reading(FEAR_GREED_LATEST), None);
+    }
+
+    #[test]
+    fn fear_greed_with_history_fails_when_the_history_cannot_be_read() {
+        let rig = Rig::new();
+        rig.http.on("/v3/fear-and-greed/latest", LATEST_FEAR);
+        rig.http
+            .fail("/v3/fear-and-greed/historical", http::Error::Status(500));
+        let cmc = venue(&rig);
+        assert!(cmc.fear_greed(true).is_err());
+        assert!(
+            cmc.fear_greed(false).is_ok(),
+            "the reading alone does not need it"
+        );
     }
 
     #[test]

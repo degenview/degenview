@@ -147,6 +147,12 @@ pub fn cmc_latest_reading(symbol: &str) -> Option<LatestReading> {
     wiring::venues().cmc.latest_reading(symbol)
 }
 
+/// CoinMarketCap's Fear & Greed Index now and when it was taken, with its daily history (oldest
+/// first) when asked for. Blocks. Shares the venue's hour-long response cache with the chart.
+pub fn cmc_fear_greed(with_history: bool) -> Result<(i64, LatestReading), ProviderError> {
+    wiring::venues().cmc.fear_greed(with_history)
+}
+
 /// The names the venues that publish them call the assets they list, from their day-long market
 /// lists. Blocks.
 pub fn listed_asset_names() -> std::sync::Arc<discovery::names::Listed> {

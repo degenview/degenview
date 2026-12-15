@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "AI agents connected over MCP can now read CoinMarketCap's Crypto Fear & Greed Index: the current value, how it compares with yesterday, last week and last month, and up to a year of daily readings.",
+      "de": "KI-Agenten, die über MCP verbunden sind, können jetzt den Crypto Fear & Greed Index von CoinMarketCap lesen: den aktuellen Wert, den Vergleich mit gestern, der letzten Woche und dem letzten Monat sowie bis zu einem Jahr tägliche Werte.",
+      "es": "Los agentes de IA conectados por MCP ahora pueden leer el índice Crypto Fear & Greed de CoinMarketCap: el valor actual, cómo se compara con ayer, la semana pasada y el mes pasado, y hasta un año de lecturas diarias.",
+      "ru": "ИИ-агенты, подключённые по MCP, теперь могут читать индекс страха и жадности криптовалют CoinMarketCap: текущее значение, сравнение со вчерашним днём, прошлой неделей и прошлым месяцем, а также ежедневные значения за год.",
+      "zh": "通过 MCP 连接的 AI 代理现在可以读取 CoinMarketCap 的加密货币恐惧与贪婪指数：当前数值、与昨天、上周和上月的对比，以及最长一年的每日读数。"
+    }
+  }
+]

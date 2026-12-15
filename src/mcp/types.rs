@@ -43,6 +43,8 @@ wire_words! {
     DrawingSync { NoSync, Layout, Global }
     /// Whether a chart's candles have arrived.
     ChartStatus { Loading, Ready, Error }
+    /// What CoinMarketCap calls a Fear & Greed reading; `other` is a word this version does not know.
+    FearGreedClass { ExtremeFear, Fear, Neutral, Greed, ExtremeGreed, Other }
     /// Whether a chart was added or the workspace already charted the market.
     AddChartStatus { Created, AlreadyPresent }
     /// Where a built-in indicator draws.

@@ -153,6 +153,8 @@ entry and `McpCommand::domain` arm), its arms in the app's `run_mcp_command` and
   (the service re-asks on its own schedule; asking again after an error repeats it), and re-check the
   grant afterwards. Advice for a missing key or SEC contact is written in `build`, not taken from
   `degenview_fundamentals::Error`. A figure not reported is `null`, never zero.
+- `degenview_get_fear_greed` (CoinMarketCap's index) is no market: no `McpSource`, no bridge. It reads
+  through `McpShared::fear_greed_fetch` on CoinMarketCap's lane and fails whole when its history fails.
 - Live trading is unreachable: nothing under `src/mcp/` may mention `degenview_brokers` or
   `host::broker` (`host::broker::tests` fails the build). A tool reaching a real broker needs its
   own design, permission and confirmation, not a new arm here. See [Live trading](../broker-trading.md).
