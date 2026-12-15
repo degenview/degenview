@@ -168,13 +168,84 @@ fn each_level_is_labelled_with_its_ratio_and_price_in_its_own_colour() {
         .expect("a 0.618 label");
     // 110 − 0.618 × 10 = 103.82, written as the chart writes prices.
     assert_eq!(label.text, "0.618 (103.82)");
-    // The teal of the 0.618 level, hung off the line's left end, above the line.
+    // The teal of the 0.618 level, left of the line's start (x 150), its right edge 8 px from it,
+    // and above the line.
     assert_eq!(label.look, LabelLook::Ink([8, 153, 129, 255]));
     assert!(
-        close(label.at.x, 153.0) && close(label.at.y, 161.8 - 3.0),
+        close(label.at.x, 150.0 - 8.0) && close(label.at.y, 161.8 - 3.0),
         "{label:?}"
     );
-    assert_eq!((label.edge.x, label.edge.y), (-1.0, 1.0));
+    assert_eq!((label.edge.x, label.edge.y), (1.0, 1.0));
+}
+
+/// The label of the 0.5 level of a retracement from bar 1 to bar 5 (x 150 to 550) set as given.
+fn half_label(
+    horizontal: crate::model::drawings::style::HorizontalAlign,
+    extend: (bool, bool),
+    anchors: [Anchor; 2],
+) -> Option<super::shape::PivotLabel> {
+    let mut style = Tool::FibRetracement.default_style();
+    style.extend_left = extend.0;
+    style.extend_right = extend.1;
+    if let Some(fib) = style.fib.as_mut() {
+        fib.label_h = horizontal;
+        fib.label_v = crate::model::drawings::style::VerticalAlign::Middle;
+    }
+    built_on(Tool::FibRetracement, &anchors, style, false)
+        .labels
+        .into_iter()
+        .find(|label| label.text.starts_with("0.5 "))
+}
+
+#[test]
+fn left_and_right_labels_sit_outside_the_levels_ends_as_on_tradingview() {
+    use crate::model::drawings::style::HorizontalAlign::{Center, Left, Right};
+    let anchors = [at(1, 100.0), at(5, 110.0)];
+    // Left of the start (150), right of the end (550), on the line's height (105), 8 px clear.
+    let left = half_label(Left, (false, false), anchors).expect("a left label");
+    assert!(
+        close(left.at.x, 142.0) && close(left.at.y, 150.0),
+        "{left:?}"
+    );
+    assert_eq!((left.edge.x, left.edge.y), (1.0, 0.0));
+    let right = half_label(Right, (false, false), anchors).expect("a right label");
+    assert!(
+        close(right.at.x, 558.0) && close(right.at.y, 150.0),
+        "{right:?}"
+    );
+    assert_eq!((right.edge.x, right.edge.y), (-1.0, 0.0));
+    // Centre stays on the middle of the line.
+    let centre = half_label(Center, (false, false), anchors).expect("a centre label");
+    assert!(close(centre.at.x, 350.0), "{centre:?}");
+    // Extending one side does not move the label of the other.
+    let left = half_label(Left, (false, true), anchors).expect("a left label");
+    assert!(close(left.at.x, 142.0), "{left:?}");
+}
+
+#[test]
+fn a_side_that_runs_on_to_the_plots_edge_keeps_its_label_at_the_edge_on_the_line() {
+    use crate::model::drawings::style::HorizontalAlign::{Left, Right};
+    let anchors = [at(1, 100.0), at(5, 110.0)];
+    // No end to hang off: the label is at the plot's edge, the line running on from it.
+    let left = half_label(Left, (true, false), anchors).expect("a left label");
+    assert!(close(left.at.x, PLOT.left() + 8.0), "{left:?}");
+    assert_eq!((left.edge.x, left.edge.y), (-1.0, 0.0));
+    let right = half_label(Right, (false, true), anchors).expect("a right label");
+    assert!(close(right.at.x, PLOT.right() - 8.0), "{right:?}");
+    assert_eq!((right.edge.x, right.edge.y), (1.0, 0.0));
+}
+
+#[test]
+fn a_label_outside_an_end_past_the_plot_is_not_moved_back_in() {
+    use crate::model::drawings::style::HorizontalAlign::{Left, Right};
+    // The start is off the plot to the left: its Left label is too, as on TradingView.
+    let off_left = [at(-5, 100.0), at(5, 110.0)];
+    assert!(half_label(Left, (false, false), off_left).is_none());
+    // Unless the line runs on to the edge, where the label sits.
+    assert!(half_label(Left, (true, false), off_left).is_some());
+    let off_right = [at(1, 100.0), at(15, 110.0)];
+    assert!(half_label(Right, (false, false), off_right).is_none());
+    assert!(half_label(Right, (false, true), off_right).is_some());
 }
 
 #[test]
@@ -419,7 +490,8 @@ fn a_fib_channels_levels_are_parallel_and_spaced_by_the_third_anchors_offset() {
     for line in &screen.styled {
         assert!((slope(line) + 0.25).abs() < 1e-4, "{:?}", line.path);
     }
-    // Each line is found by its label, which sits on it (the label is middle aligned).
+    // Each line is found by its label, which hangs off the line's start: 8 px left of it, at its
+    // height (the label is middle aligned).
     let find = |ratio: f64| {
         let text = format!("{} ", crate::model::fib::level_label(ratio, false));
         let label = screen
@@ -430,7 +502,7 @@ fn a_fib_channels_levels_are_parallel_and_spaced_by_the_third_anchors_offset() {
         screen
             .styled
             .iter()
-            .find(|line| (height_at(line, label.at.x) - label.at.y).abs() < 0.1)
+            .find(|line| near(line.path[0], pos2(label.at.x + 8.0, label.at.y)))
             .unwrap_or_else(|| panic!("a line for {ratio}"))
     };
     // Level 0 is the base line (y 150 at x 350); level 1 passes through the third anchor
@@ -490,15 +562,45 @@ fn a_channels_labels_carry_the_price_where_they_sit() {
         Tool::FibChannel,
         &[at(1, 100.0), at(5, 110.0), at(3, 108.0)],
     );
-    // Level 0 starts at (150, 200) = 100 and its label hangs off the left end at x = 153, where
-    // the line is 0.75 px higher: 100.075, written as the chart writes prices.
+    // Level 0 starts at (150, 200) = 100 and its label sits left of that end, at the end's own
+    // height: 100.00, written as the chart writes prices.
     let label = screen
         .labels
         .iter()
         .find(|label| label.text.starts_with("0 "))
         .unwrap();
-    assert_eq!(label.text, "0 (100.08)");
-    assert_eq!((label.edge.x, label.edge.y), (-1.0, 0.0), "middle aligned");
+    assert_eq!(label.text, "0 (100.00)");
+    assert!(close(label.at.x, 142.0), "{label:?}");
+    assert_eq!((label.edge.x, label.edge.y), (1.0, 0.0), "middle aligned");
+}
+
+#[test]
+fn a_channels_labels_stay_at_the_anchors_ends_when_the_lines_run_on() {
+    use crate::model::drawings::style::HorizontalAlign::{Left, Right};
+    let anchors = [at(1, 100.0), at(5, 110.0), at(3, 108.0)];
+    let label_of = |h, extend: (bool, bool)| {
+        let mut style = Tool::FibChannel.default_style();
+        let mut fib = style.fib.unwrap();
+        fib.label_h = h;
+        style.fib = Some(fib);
+        style.extend_left = extend.0;
+        style.extend_right = extend.1;
+        built_on(Tool::FibChannel, &anchors, style, false)
+            .labels
+            .into_iter()
+            .find(|label| label.text.starts_with("0 "))
+            .expect("a level 0 label")
+    };
+    // Left of the start (150) and right of the end (550), at the end's own height, whether or
+    // not the line goes on past it.
+    for extend in [(false, false), (true, true)] {
+        let left = label_of(Left, extend);
+        assert!(close(left.at.x, 142.0), "{extend:?} {left:?}");
+        assert_eq!((left.edge.x, left.edge.y), (1.0, 0.0));
+        let right = label_of(Right, extend);
+        assert!(close(right.at.x, 558.0), "{extend:?} {right:?}");
+        assert!(close(right.at.y, 100.0), "{right:?}");
+    }
 }
 
 // MARK: Time zone and trend-based time
@@ -1122,5 +1224,60 @@ fn every_fib_and_gann_drawing_moves_as_one_with_its_anchors() {
         }
         // And what it draws is the same shape, moved, not a different one.
         assert_eq!(moved.style(), drawing.style(), "{tool:?}");
+    }
+}
+
+// MARK: Pictures
+
+/// Draws `drawings` through the layer on a plot of 1000 x 400 at 2x with the app's own
+/// rasterizer, to look at the way a person would. Writes nothing without the variable.
+fn picture(name: &str, drawings: &[Drawing]) {
+    use crate::ui::render_tests::{Screen as Canvas, gallery_dir};
+    if gallery_dir().is_none() {
+        return;
+    }
+    let data = bars(&[100.0; 10]);
+    let scale = scale(false);
+    let proj = projection(&data, &scale);
+    let mut canvas = Canvas::new(vec2(1000.0, 400.0));
+    let mut layer = DrawingLayer::default();
+    // Twice: the first frame only sends the fonts' textures.
+    let mut output = None;
+    for _ in 0..2 {
+        output = Some(canvas.run(Vec::new(), |ui| {
+            let frame = DrawingFrame::new(drawings, Tool::Cursor, None, 100);
+            layer.paint(&ui.painter().clone(), &proj, &frame);
+        }));
+    }
+    canvas.save(name, output.expect("ran"));
+}
+
+/// The pictures of where a level's label sits: `DEGENVIEW_GALLERY_DIR=<folder> cargo test -p
+/// degenview --lib fib_label_pictures -- --ignored`.
+#[test]
+#[ignore = "writes pictures to DEGENVIEW_GALLERY_DIR, to be looked at"]
+fn fib_label_pictures() {
+    use crate::model::drawings::style::HorizontalAlign::{Center, Left, Right};
+    let made = |tool: Tool, anchors: &[Anchor], h, extend: (bool, bool)| {
+        let mut style = tool.default_style();
+        let mut fib = style.fib.unwrap();
+        fib.label_h = h;
+        fib.label_v = crate::model::drawings::style::VerticalAlign::Middle;
+        style.fib = Some(fib);
+        style.extend_left = extend.0;
+        style.extend_right = extend.1;
+        Drawing::build(tool, 1, anchors, style).expect("built")
+    };
+    let wide = [at(2, 85.0), at(7, 115.0)];
+    for (name, h) in [("left", Left), ("center", Center), ("right", Right)] {
+        let closed = made(Tool::FibRetracement, &wide, h, (false, false));
+        picture(&format!("fib-label-{name}"), &[closed]);
+        let open = made(Tool::FibRetracement, &wide, h, (true, true));
+        picture(&format!("fib-label-{name}-extended"), &[open]);
+    }
+    let channel = [at(2, 90.0), at(7, 100.0), at(2, 106.0)];
+    for (name, h) in [("left", Left), ("right", Right)] {
+        let closed = made(Tool::FibChannel, &channel, h, (false, false));
+        picture(&format!("fib-channel-label-{name}"), &[closed]);
     }
 }

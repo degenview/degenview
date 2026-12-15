@@ -23,6 +23,22 @@ use eframe::egui::{Pos2, Rect, Vec2, pos2, vec2};
 pub(super) const OFF_PLOT: f32 = 12.0;
 /// The space (px) between a level's line and its label, and between the label and the line's end.
 pub(super) const LABEL_GAP: f32 = 3.0;
+/// The space (px) between a Left or Right label and the end of the line it hangs off (measured on
+/// TradingView 2026-12-15: about 9 px from the glyphs).
+const END_GAP: f32 = 8.0;
+/// The space (px) between a label at the plot's edge, where its line runs on past it, and that
+/// edge (about 9 px from the glyphs on TradingView).
+const EDGE_GAP: f32 = 8.0;
+
+/// A level line's two ends: where it starts and stops, and which of them it runs on from past the
+/// plot's edge (an extended side, or the clipped end of a line that goes on).
+#[derive(Clone, Copy)]
+struct Ends {
+    from: Pos2,
+    to: Pos2,
+    from_open: bool,
+    to_open: bool,
+}
 
 /// The style a `kind` drawing is drawn with: its own, or the tool's defaults for a style that
 /// carries none (a drawing made by code, or by a client that sends no levels).
@@ -107,36 +123,62 @@ fn label_text(proj: &Projection, fib: &FibStyle, ratio: f64, price: Option<f64>)
     }
 }
 
-/// The label of a level line from `from` to `to`, placed by the style's alignment against the
-/// part of the line that is on the plot: its left end, middle or right end, and above it (bottom
-/// aligned: the label's bottom edge on the line), on it or under it (top aligned). `text` is
-/// given the height the label sits at, for the price there. A label that meets another gives way
-/// along `push`, which is the way the levels' ratios grow on screen, so the labels keep their order.
+/// The label of a level line from `from` to `to`, placed by the style's alignment: Left and Right
+/// put it **outside** the line's own ends, against the point where the line starts or stops, as
+/// TradingView does (measured 2026-12-15: about 8 px from the line, the same height as the end,
+/// not moved back into the plot, so an end off the plot leaves its label off it). A side the line
+/// runs on to the plot's edge (`open`) has no end to hang the label off: it sits at the plot's
+/// edge, on the line. Centre sits on the middle of the part of the line that is on the plot.
+/// Vertically it is above the line (bottom aligned: the label's bottom edge on the line), on it or
+/// under it (top aligned). `text` is given the height the label sits at, for the price there. A
+/// label that meets another gives way along `push`, which is the way the levels' ratios grow on
+/// screen, so the labels keep their order. `line` is the level's drawn line (its index in
+/// `Screen::styled`): a label set on it, in the middle of the line or at an edge the line runs on
+/// to, has the line cut behind it, one outside an end or above or below the line does not.
 fn segment_label(
     text: impl FnOnce(f32) -> Option<String>,
     color: Rgba,
-    (from, to): (Pos2, Pos2),
+    ends: Ends,
+    line: Option<usize>,
     push: Vec2,
     fib: &FibStyle,
     plot: Rect,
 ) -> Option<PivotLabel> {
-    let (from, to) = if from.x <= to.x {
-        (from, to)
+    let Ends {
+        from,
+        to,
+        from_open,
+        to_open,
+    } = ends;
+    let ((from, left_open), (to, right_open)) = if from.x <= to.x {
+        ((from, from_open), (to, to_open))
     } else {
-        (to, from)
+        ((to, to_open), (from, from_open))
     };
     let (low, high) = (from.x.max(plot.left()), to.x.min(plot.right()));
     if low > high {
         return None;
     }
-    let (x, edge_x) = match fib.label_h {
-        HorizontalAlign::Left => (low + LABEL_GAP, -1.0),
-        HorizontalAlign::Center => ((low + high) / 2.0, 0.0),
-        HorizontalAlign::Right => (high - LABEL_GAP, 1.0),
+    // Where the label is set and the x the line's height is read at.
+    let (x, edge_x, at_x) = match fib.label_h {
+        HorizontalAlign::Left if left_open => (low + EDGE_GAP, -1.0, low + EDGE_GAP),
+        HorizontalAlign::Left => (from.x - END_GAP, 1.0, from.x),
+        HorizontalAlign::Center => ((low + high) / 2.0, 0.0, (low + high) / 2.0),
+        HorizontalAlign::Right if right_open => (high - EDGE_GAP, 1.0, high - EDGE_GAP),
+        HorizontalAlign::Right => (to.x + END_GAP, -1.0, to.x),
     };
+    // A label outside an end that lies wholly past the plot's edge is not on the chart at all.
+    let off_plot = match fib.label_h {
+        HorizontalAlign::Left => !left_open && x <= plot.left(),
+        HorizontalAlign::Right => !right_open && x >= plot.right(),
+        HorizontalAlign::Center => false,
+    };
+    if off_plot {
+        return None;
+    }
     let run = to.x - from.x;
     let y = if run.abs() > 1e-3 {
-        from.y + (to.y - from.y) * (x - from.x) / run
+        from.y + (to.y - from.y) * (at_x - from.x) / run
     } else {
         from.y
     };
@@ -148,7 +190,7 @@ fn segment_label(
         VerticalAlign::Middle => (0.0, 0.0),
         VerticalAlign::Top => (LABEL_GAP, -1.0),
     };
-    Some(PivotLabel {
+    let mut label = PivotLabel {
         at: pos2(x, y + dy),
         text: text(y)?,
         look: LabelLook::Ink(color),
@@ -157,7 +199,17 @@ fn segment_label(
         edge: vec2(edge_x, edge_y),
         on_select: false,
         on_lines: 0..0,
-    })
+    };
+    // On the line along it unless the label hangs outside an end.
+    let along = match fib.label_h {
+        HorizontalAlign::Center => true,
+        HorizontalAlign::Left => left_open,
+        HorizontalAlign::Right => right_open,
+    };
+    if let (Some(line), true) = (line, along) {
+        label.set_on_row(line);
+    }
+    Some(label)
 }
 
 /// The label of a vertical line at `x`: beside it (the side the style's horizontal alignment
@@ -292,11 +344,13 @@ fn horizontal_levels(
             screen.styled.len() - 1
         });
         let text = |_: f32| label_text(proj, fib, f64::from(row.ratio), Some(row.price));
-        let ends = (pos2(span.0, row.y), pos2(span.1, row.y));
-        if let Some(mut label) = segment_label(text, color, ends, push, fib, proj.plot) {
-            if let Some(line) = line {
-                label.set_on_row(line);
-            }
+        let ends = Ends {
+            from: pos2(span.0, row.y),
+            to: pos2(span.1, row.y),
+            from_open: style.extend_left,
+            to_open: style.extend_right,
+        };
+        if let Some(label) = segment_label(text, color, ends, line, push, fib, proj.plot) {
             screen.labels.push(label);
         }
     }
@@ -407,8 +461,15 @@ fn channel(style: &DrawingStyle, fib: &FibStyle, proj: &Projection, anchors: &[P
         let line = screen.styled.len() - 1;
         let text =
             |y: f32| label_text(proj, fib, f64::from(level.ratio), Some(proj.scale.price(y)));
-        if let Some(mut label) = segment_label(text, color, (from, to), push, fib, plot) {
-            label.set_on_row(line);
+        // A channel's labels hang off the anchors' ends however far the lines run on (measured on
+        // TradingView 2026-12-15, left and right extended), not off the plot's edge.
+        let ends = Ends {
+            from: pa + offset * level.ratio,
+            to: pb + offset * level.ratio,
+            from_open: false,
+            to_open: false,
+        };
+        if let Some(label) = segment_label(text, color, ends, Some(line), push, fib, plot) {
             screen.labels.push(label);
         }
     }

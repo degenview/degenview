@@ -1,0 +1,15 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Fibonacci level labels set to Left or Right now sit outside the levels, beside their start or end, as on TradingView, instead of on top of the line.",
+      "de": "Fibonacci-Beschriftungen mit der Ausrichtung Links oder Rechts stehen jetzt wie bei TradingView außerhalb der Niveaus, neben deren Anfang oder Ende, statt auf der Linie.",
+      "es": "Las etiquetas de los niveles de Fibonacci alineadas a la izquierda o a la derecha ahora quedan fuera de los niveles, junto a su inicio o su final, como en TradingView, en lugar de encima de la línea.",
+      "ru": "Подписи уровней Фибоначчи с выравниванием по левому или правому краю теперь стоят снаружи уровней, рядом с их началом или концом, как в TradingView, а не поверх линии.",
+      "zh": "对齐方式为左或右的斐波那契水平线标签，现在与 TradingView 一样位于水平线之外、紧挨起点或终点，而不再压在线上。",
+      "hi": "बाएँ या दाएँ संरेखित फ़िबोनाची स्तर लेबल अब TradingView की तरह स्तरों के बाहर, उनकी शुरुआत या अंत के पास दिखते हैं, रेखा के ऊपर नहीं।",
+      "pl": "Etykiety poziomów Fibonacciego ustawione z lewej lub z prawej stoją teraz poza poziomami, obok ich początku lub końca, jak w TradingView, a nie na linii."
+    }
+  }
+]
