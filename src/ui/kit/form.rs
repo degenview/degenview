@@ -314,11 +314,14 @@ pub fn stepper(
     .filter(|next| *next != value)
 }
 
+/// The size of [`stepper_arrows`]' capsule.
+pub const STEPPER_SIZE: egui::Vec2 = vec2(16.0, 22.0);
+
 /// The stepper's capsule alone: reports which chevron was clicked and leaves the arithmetic to
 /// the caller, for values that are not whole numbers.
 pub fn stepper_arrows(ui: &mut Ui, id: Id) -> Option<StepDirection> {
     use StepDirection as Direction;
-    let (rect, _) = ui.allocate_exact_size(vec2(16.0, 22.0), Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(STEPPER_SIZE, Sense::hover());
     ui.painter().rect_filled(rect, 5.0, theme::control_fill());
     ui.painter().rect_stroke(
         rect,
