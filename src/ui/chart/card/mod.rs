@@ -451,6 +451,7 @@ pub struct ChartCard {
     /// The bars the wheel or a pinch asked to show, before rounding to whole bars, so slow smooth
     /// scrolling adds up. Meaningful only while it rounds to what the viewport shows.
     zoom_exact: f64,
+    wheel_zoom: Option<navigation::WheelZoom>,
     /// The workspace's Select portion mode is on: the pointer is the selection's, not the
     /// chart's. View state, never saved.
     snapshot_select: bool,
@@ -602,6 +603,7 @@ impl Default for ChartCard {
             scroll_from: None,
             zoom: zoom_rect::ZoomTool::default(),
             zoom_exact: 0.0,
+            wheel_zoom: None,
             snapshot_select: false,
             cursor: crate::model::CursorMode::default(),
             dot_shown: false,

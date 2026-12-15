@@ -232,17 +232,12 @@ impl ChartCard {
         layout: &FrameLayout,
         drawing: &mut DrawingFrame,
         replay: &mut ReplayChartFrame,
-    ) -> navigation::Regions {
+    ) -> (navigation::Regions, Option<View>) {
         let (bars, plot) = (data.bars, layout.plot);
         replay.picked_ms = None;
         replay.picked_range = None;
-        let view = self.view(
-            self.framing(),
-            bars,
-            (plot, layout.top_inset),
-            data.scale_mode,
-            data.chart_type,
-        );
+        let before = self.viewport;
+        let view = self.live_view(data, layout);
         let regions = navigation::Regions {
             plot,
             main: layout.rect,
@@ -360,7 +355,9 @@ impl ChartCard {
                 .as_ref()
                 .map(|view| PriceRange::new(view.scale.minimum, view.scale.maximum)),
             total: bars.len(),
-            slot_width: self.slot_width(self.framing(), plot),
+            slot_width: view
+                .as_ref()
+                .map_or_else(|| self.slot_width(self.framing(), plot), |v| v.slot_width),
             widths: self.weigh(bars, data.chart_type),
             reserved: self.framing().reserved,
             scale_height: view
@@ -383,7 +380,12 @@ impl ChartCard {
         drawing.escape_consumed |= self.handle_input(ui, &navigation);
         self.set_marker_cursor(ui.ctx());
         self.handle_axis_double_click(response, &regions);
-        regions
+        let view = if self.viewport == before {
+            view
+        } else {
+            self.live_view(data, layout)
+        };
+        (regions, view)
     }
 
     /// What the pointer is to the indicators this frame: the source it lifts to the front, and
@@ -666,7 +668,7 @@ impl ChartCard {
             extended: self.shown_extended_quote(),
             delay: self.shown_delay(args.symbol, args.source),
         };
-        let layout = self.frame_layout(
+        let mut layout = self.frame_layout(
             &data,
             self.framing(),
             full_rect,
@@ -674,21 +676,20 @@ impl ChartCard {
             &painter,
             &style,
         );
+        self.advance_wheel_zoom(ui, &response, bars.len(), &mut layout);
         self.keep_panes_in_step(&layout);
         self.handle_pane_dividers(ui, chart_id, &layout, replay.selecting);
         let plot = layout.plot;
         self.axis_width = full_rect.max.x - plot.max.x;
         let pane_rects = &layout.pane_rects;
         let chart_hovered = ui.rect_contains_pointer(full_rect);
-        let regions = self.handle_frame_input(ui, &response, &data, &layout, drawing, replay);
+        let (regions, view) =
+            self.handle_frame_input(ui, &response, &data, &layout, drawing, replay);
 
-        let Some(view) = self.view(
-            self.framing(),
-            bars,
-            (plot, layout.top_inset),
-            scale_mode,
-            chart_type,
-        ) else {
+        if self.wheel_zoom_moving() {
+            ui.ctx().request_repaint();
+        }
+        let Some(view) = view else {
             return pointer;
         };
         self.near_oldest = view.start <= self.viewport.horizontal.visible * NEAR_OLDEST_SCREENS;
@@ -700,6 +701,7 @@ impl ChartCard {
                 start: view.start,
                 lead: view.lead,
                 slot_width: view.slot_width,
+                reference: view.scale.reference,
                 minimum: view.scale.minimum,
                 maximum: view.scale.maximum,
             });

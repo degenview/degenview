@@ -1,0 +1,15 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "When you zoom in or out with the mouse wheel, candles, indicators and the price scale now move smoothly together.",
+      "de": "Beim Vergrößern und Verkleinern mit dem Mausrad bewegen sich Kerzen, Indikatoren und die Preisskala jetzt fließend zusammen.",
+      "es": "Al acercar o alejar el gráfico con la rueda del ratón, las velas, los indicadores y la escala de precios ahora se mueven juntos con suavidad.",
+      "hi": "माउस व्हील से ज़ूम इन या आउट करने पर अब कैंडल, इंडिकेटर और प्राइस स्केल एक साथ सहजता से बदलते हैं।",
+      "pl": "Gdy przybliżasz lub oddalasz wykres kółkiem myszy, świece, wskaźniki i skala cen poruszają się teraz płynnie i jednocześnie.",
+      "ru": "При увеличении и уменьшении масштаба колёсиком мыши свечи, индикаторы и ценовая шкала теперь плавно движутся вместе.",
+      "zh": "用鼠标滚轮放大或缩小图表时，K 线、指标和价格刻度现在会同步平滑变化。"
+    }
+  }
+]

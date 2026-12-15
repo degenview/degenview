@@ -6,7 +6,10 @@
 //! the price axis stretches the price range, the time axis stretches the bars, and a script pane
 //! pans through time with the main chart.
 
+mod motion;
 mod wheel;
+
+pub(super) use motion::WheelZoom;
 
 use std::sync::Arc;
 
@@ -159,6 +162,7 @@ impl ChartCard {
             && !nav.drawing_claims
             && let Some(origin) = ui.input(|input| input.pointer.press_origin())
         {
+            self.interrupt_wheel_zoom(nav.bar_axis());
             self.begin_gesture(nav, nav.regions.of(origin));
         }
 
@@ -245,8 +249,9 @@ impl ChartCard {
                 nav.bar_axis(),
             );
         }
-        // Each wheel event is a step of its own, applied at once: egui's smoothed delta would
-        // spread a notch over several frames and lose where one ends and the next begins.
+        // Keep raw notches separate for the speed and clamp rules. Only the transition to
+        // their combined destination is smoothed.
+        let before = self.viewport.horizontal;
         for step in wheel {
             match pointer.filter(|_| on_price_axis) {
                 Some(point) => {
@@ -265,8 +270,12 @@ impl ChartCard {
                 }
             }
         }
+        if self.viewport.horizontal != before && ui.style().animation_time > 0.0 {
+            self.start_wheel_zoom(ui, nav, before);
+        }
         // A pinch spreading the fingers (above 1) shows fewer bars.
         if pinch.is_finite() && pinch > 0.0 && pinch != 1.0 {
+            self.wheel_zoom = None;
             let factor = f64::from((1.0 / pinch).clamp(0.5, 2.0));
             if on_price_axis {
                 self.stretch_prices(factor, nav);

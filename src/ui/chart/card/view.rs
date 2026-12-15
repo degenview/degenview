@@ -16,6 +16,7 @@ pub(super) struct Probe {
     pub(super) start: usize,
     pub(super) lead: f32,
     pub(super) slot_width: f32,
+    pub(super) reference: Option<f64>,
     pub(super) minimum: f64,
     pub(super) maximum: f64,
 }

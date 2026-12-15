@@ -4,7 +4,7 @@
 
 `model::chart::viewport::ChartViewport` is the only description of what part of a chart is on screen. It
 lives in `ChartCard::viewport`; every gesture edits it and every painter reads what it resolves to.
-Nothing else keeps an offset, a bar count or a price range.
+Only the viewport is saved and shared. A wheel transition briefly retains the geometry it started from.
 
 | State | Meaning |
 | --- | --- |
@@ -119,6 +119,20 @@ lines settings 0 to "one screen": no correction for the scale), and Firefox on F
 132 pixels a notch, a full step). Not compared: trackpads on Windows and Linux, X11, Chromium on
 Linux, the pinch, and the sideways swipe (TradingView scrolls 80 points per 100 pixels; here it is
 100). Bars are whole here, so a single slow macOS notch may only show with the next one.
+
+## Wheel transition
+
+Each wheel event still contributes its full step to the viewport immediately. The live chart
+eases toward that destination over 180 ms. A new step starts from the current on-screen
+geometry, even on a reversal. The curve is a local choice, unverified against TradingView.
+
+Spacing and the automatic price bounds share one cubic ease-out. Logarithmic bounds move in
+log space. The visible window can span fractional slots during the transition, including
+uneven slots. Candles, overlays, drawings, hit tests and the time axis of every script pane
+use that same projection. Linked navigation, saved layouts and Pine range queries see the
+destination directly. Pressing the chart holds the painted view until release. A drag takes
+over at the nearest whole bar count. Shortening replay history cancels the transition.
+A pinch, price-axis stretch and drag remain direct.
 
 ## Zoom In
 

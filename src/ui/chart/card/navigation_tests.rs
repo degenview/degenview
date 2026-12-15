@@ -714,6 +714,11 @@ impl Rig {
     }
 
     fn wheel(&mut self, delta: Vec2, modifiers: Modifiers) {
+        self.wheel_frame(delta, modifiers);
+        self.frames(&[]);
+    }
+
+    fn wheel_frame(&mut self, delta: Vec2, modifiers: Modifiers) {
         self.frame(vec![egui::Event::MouseWheel {
             unit: egui::MouseWheelUnit::Point,
             delta,
@@ -721,7 +726,6 @@ impl Rig {
             modifiers,
             source: egui::MouseWheelSource::Unknown,
         }]);
-        self.frames(&[]);
     }
 }
 
@@ -874,6 +878,143 @@ fn a_wheel_notch_changes_the_bar_spacing_by_at_most_a_tenth() {
         rig.wheel(Vec2::new(0.0, delta), Modifiers::NONE);
         assert_eq!(rig.card.viewport.horizontal.visible, visible, "{delta}");
     }
+}
+
+#[test]
+fn a_wheel_notch_eases_spacing_and_auto_fit_together_both_ways() {
+    let (mut rig, _) = rig_pointing_at(0.5);
+    // The low leaves the window on zoom in and returns on zoom out.
+    let first = rig.probe().start;
+    rig.candles[first + 2].low = 10.0;
+    rig.frames(&[]);
+    for delta in [100.0, -100.0] {
+        let before = rig.probe();
+        rig.wheel(Vec2::new(0.0, delta), Modifiers::NONE);
+        let middle = rig.probe();
+        let destination = rig.card.viewport;
+        rig.time += 0.3;
+        rig.frame(Vec::new());
+        let after = rig.probe();
+        assert!(rig.card.wheel_zoom.is_none());
+        assert_eq!(rig.card.viewport, destination);
+        assert!(destination.vertical.is_auto());
+        let spacing = |p: Probe| p.slot_width / p.plot.width();
+        let horizontal = (spacing(middle) - spacing(before)) / (spacing(after) - spacing(before));
+        let vertical = (middle.minimum - before.minimum) / (after.minimum - before.minimum);
+        assert!(horizontal > 0.0 && horizontal < 1.0);
+        assert!((f64::from(horizontal) - vertical).abs() < 0.001);
+    }
+}
+
+#[test]
+fn reversing_the_wheel_retargets_the_moving_view_and_reset_cancels_it() {
+    let (mut rig, at) = rig_pointing_at(0.3);
+    let anchor = rig.bar_at(at.x);
+    let start = rig.slot_width();
+    command_wheel(&mut rig);
+    let moving = rig.slot_width();
+    assert!(moving > start);
+    rig.wheel(Vec2::new(0.0, -100.0), Modifiers::COMMAND);
+    assert!(rig.slot_width() < moving);
+    assert!((rig.bar_at(at.x) - anchor).abs() < 0.05);
+    rig.card.reset_view();
+    rig.frame(Vec::new());
+    assert!(rig.card.wheel_zoom.is_none());
+    assert_eq!(rig.card.viewport, ChartViewport::default());
+}
+
+#[test]
+fn wheel_zoom_keeps_manual_prices_and_leaves_a_pinch_direct() {
+    let (mut rig, _) = rig_pointing_at(0.5);
+    rig.card.place_prices_for_test(100.0, 300.0);
+    rig.frames(&[]);
+    wheel_in(&mut rig);
+    assert_eq!((rig.probe().minimum, rig.probe().maximum), (100.0, 300.0));
+    assert!(rig.card.wheel_zoom.is_some());
+    pinch(&mut rig);
+    assert!(rig.card.wheel_zoom.is_none());
+}
+
+#[test]
+fn shortening_replay_during_a_zoom_discards_the_old_window() {
+    let mut rig = Rig::new();
+    rig.candles = series(1000);
+    // Let the card account for the arriving bars before scrolling back.
+    rig.frames(&[]);
+    rig.card.viewport.horizontal.visible = 450;
+    rig.card.viewport.horizontal.right_offset = 450.0;
+    rig.frames(&[]);
+    let plot = rig.probe().plot;
+    let at = Pos2::new(plot.left() + plot.width() * 0.1, plot.center().y);
+    rig.frames(&[egui::Event::PointerMoved(at)]);
+    rig.wheel_frame(Vec2::new(0.0, -100.0), Modifiers::COMMAND);
+    assert!(rig.card.wheel_zoom.is_some());
+    // The destination still contains bars, but the moving window ends before bar zero.
+    assert!(rig.offset() <= 405.1, "offset {}", rig.offset());
+    rig.candles.truncate(425);
+    rig.frame(Vec::new());
+    assert!(rig.card.wheel_zoom.is_none());
+    assert!(rig.probe().start < rig.candles.len());
+}
+
+#[test]
+fn a_chart_press_holds_the_painted_projection_until_release() {
+    let (mut rig, at) = rig_pointing_at(0.5);
+    wheel_in(&mut rig);
+    let shown = rig.probe();
+    rig.frame(vec![rig.button(at, true)]);
+    rig.time += 0.3;
+    rig.frame(Vec::new());
+    assert_eq!(rig.slot_width(), shown.slot_width);
+    assert_eq!(rig.probe().minimum, shown.minimum);
+    rig.release(at);
+    rig.time += 0.3;
+    rig.frame(Vec::new());
+    assert!(rig.slot_width() > shown.slot_width);
+    assert!(rig.card.wheel_zoom.is_none());
+}
+
+#[test]
+fn relative_scales_follow_the_first_visible_volume_candle_during_zoom() {
+    for mode in [PriceScaleMode::Percent, PriceScaleMode::IndexedTo100] {
+        let (mut rig, _) = rig_pointing_at(0.5);
+        rig.scale_mode = mode;
+        rig.card.set_chart_type(ChartType::VolumeCandles);
+        rig.card.set_market_volume(true);
+        rig.frames(&[]);
+        let start = rig.probe().start;
+        wheel_in(&mut rig);
+        let shown = rig.probe();
+        assert!(rig.card.wheel_zoom.is_some());
+        assert!(shown.start > start);
+        assert_eq!(shown.reference, Some(rig.candles[shown.start].close));
+    }
+}
+
+#[test]
+fn wheel_zoom_switches_the_log_fallback_with_its_window() {
+    let (mut rig, _) = rig_pointing_at(0.5);
+    rig.scale_mode = PriceScaleMode::Logarithmic;
+    let zero = rig.probe().start + 2;
+    rig.candles[zero].low = 0.0;
+    rig.frames(&[]);
+    assert!(!rig.card.drawn.as_ref().unwrap().logarithmic);
+    wheel_in(&mut rig);
+    assert!(rig.probe().start > zero);
+    assert!(rig.card.drawn.as_ref().unwrap().logarithmic);
+    assert!(rig.card.wheel_zoom.is_none());
+    wheel_out(&mut rig);
+    assert!(rig.probe().start <= zero);
+    assert!(!rig.card.drawn.as_ref().unwrap().logarithmic);
+    assert!(rig.card.wheel_zoom.is_none());
+}
+
+#[test]
+fn logarithmic_zoom_moves_both_bounds_by_ratio() {
+    let from = PriceRange::new(1.0, 100.0);
+    let middle = from.interpolate(PriceRange::new(4.0, 900.0), 0.5, true);
+    assert!((middle.minimum - 2.0).abs() < 1e-9);
+    assert!((middle.maximum - 300.0).abs() < 1e-9);
 }
 
 #[test]

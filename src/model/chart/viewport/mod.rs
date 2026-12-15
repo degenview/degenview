@@ -69,6 +69,21 @@ impl PriceRange {
         range.is_valid(logarithmic).then_some(range)
     }
 
+    /// Ease both bounds in the same coordinates the price axis draws in.
+    pub fn interpolate(self, to: Self, progress: f64, logarithmic: bool) -> Self {
+        if self == to || !self.is_valid(logarithmic) || !to.is_valid(logarithmic) {
+            return to;
+        }
+        let (low, high) = self.in_scale_space(logarithmic);
+        let (end_low, end_high) = to.in_scale_space(logarithmic);
+        Self::from_scale_space(
+            low + (end_low - low) * progress,
+            high + (end_high - high) * progress,
+            logarithmic,
+        )
+        .unwrap_or(to)
+    }
+
     /// The range moved by `fraction` of its own height (positive moves toward higher prices), in
     /// the scale's space. `None` where the result could not be drawn.
     pub fn shifted(&self, fraction: f64, logarithmic: bool) -> Option<Self> {
