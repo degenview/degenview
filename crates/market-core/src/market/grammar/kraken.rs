@@ -1,5 +1,6 @@
 //! Kraken writes `BASE/QUOTE` in the common tickers, never the legacy `XBT` and `XDG` its own
-//! answers use in places; a bare asset is quoted in USD.
+//! answers use in places, and an asset it lists under a name of its own (Nano's `NANO`, `XNO`
+//! elsewhere) by that name; a bare asset is quoted in USD.
 
 use super::{SymbolGrammar, joined, split_at_longest_quote};
 
@@ -33,8 +34,8 @@ fn common_ticker(asset: &str) -> String {
     LEGACY
         .iter()
         .chain(&OWN_NAMES)
-        .find(|(legacy, _)| *legacy == upper)
-        .map_or(upper, |(_, common)| (*common).to_owned())
+        .find(|(other, _)| *other == upper)
+        .map_or(upper, |(_, listed)| (*listed).to_owned())
 }
 
 impl SymbolGrammar for Grammar {
@@ -50,8 +51,8 @@ impl SymbolGrammar for Grammar {
         LEGACY
             .iter()
             .chain(&OWN_NAMES)
-            .fold(needle.to_owned(), |text, (legacy, common)| {
-                text.replace(legacy, common)
+            .fold(needle.to_owned(), |text, (other, listed)| {
+                text.replace(other, listed)
             })
     }
 
