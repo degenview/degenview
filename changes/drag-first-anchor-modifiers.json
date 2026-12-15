@@ -1,0 +1,15 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Holding Ctrl or Cmd while drag-drawing a shape or line now snaps (or suppresses) its first point instead of only the second.",
+      "de": "Beim Ziehen einer Form oder Linie mit gedrückter Strg- bzw. Cmd-Taste rastet der Magnet nun auch am ersten Punkt ein (oder wird unterdrückt), nicht nur am zweiten.",
+      "es": "Mantener pulsado Ctrl o Cmd al arrastrar para dibujar una forma o línea ahora ajusta (o desactiva) también su primer punto, no solo el segundo.",
+      "hi": "कोई आकृति या रेखा खींचकर बनाते समय Ctrl या Cmd दबाए रखने पर अब केवल दूसरे बिंदु के बजाय पहला बिंदु भी स्नैप (या अनस्नैप) होता है।",
+      "pl": "Przytrzymanie klawisza Ctrl lub Cmd podczas rysowania kształtu albo linii przeciągnięciem przyciąga (lub wyłącza przyciąganie) także dla pierwszego punktu, a nie tylko drugiego.",
+      "ru": "Удержание Ctrl или Cmd при рисовании фигуры или линии перетаскиванием теперь привязывает (или отключает привязку) и первую точку, а не только вторую.",
+      "zh": "按住 Ctrl 或 Cmd 拖拽绘制形状或线条时，现在也会对第一个锚点启用（或关闭）磁铁吸附，而不再只作用于第二个锚点。"
+    }
+  }
+]

@@ -1868,6 +1868,29 @@ fn the_magnet_snaps_placed_anchors_but_not_brush_samples() {
     let free = inverted.last().anchors();
     assert!(free[0].price != 110.0 && free[0].price != 105.0);
 
+    // Drag-drawing obeys the invert key on both the first and second corners.
+    let mut dragged_on = Rig::with_tool(Tool::Rectangle);
+    dragged_on.magnet = MagnetMode::Off;
+    dragged_on.modifiers = Modifiers::COMMAND;
+    dragged_on.drag(
+        pos2(255.0, dragged_on.scale.y(109.0)),
+        pos2(555.0, dragged_on.scale.y(91.0)),
+    );
+    let snapped = dragged_on.last().anchors();
+    assert_eq!((snapped[0].time_ms, snapped[0].price), (120_000, 110.0));
+    assert_eq!((snapped[1].time_ms, snapped[1].price), (300_000, 90.0));
+
+    let mut dragged_off = Rig::with_tool(Tool::Rectangle);
+    dragged_off.magnet = MagnetMode::Strong;
+    dragged_off.modifiers = Modifiers::COMMAND;
+    dragged_off.drag(
+        pos2(255.0, dragged_off.scale.y(109.0)),
+        pos2(555.0, dragged_off.scale.y(91.0)),
+    );
+    let drag_free = dragged_off.last().anchors();
+    assert!(drag_free[0].price != 110.0 && drag_free[0].price != 105.0);
+    assert!(drag_free[1].price != 90.0 && drag_free[1].price != 95.0);
+
     // A freehand stroke takes no price from the magnet.
     let mut brush = Rig::with_tool(Tool::Brush);
     brush.magnet = MagnetMode::Strong;
