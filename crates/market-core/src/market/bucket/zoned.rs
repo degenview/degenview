@@ -80,6 +80,26 @@ pub static VIETNAM_ZONE: ZoneRules = ZoneRules {
     changes: &[],
 };
 
+/// Moscow: UTC+3 since 26 October 2014. From 27 March 2011 to then it kept UTC+4 all year, and the
+/// years before it (back to 2007, where the Moscow Exchange's candles begin) changed clocks on the
+/// last Sundays of March and October, as Europe's do now.
+pub static MOSCOW_ZONE: ZoneRules = ZoneRules {
+    name: "Europe/Moscow",
+    first_offset_ms: 3 * 3_600_000,
+    changes: &[
+        (1_174_777_200_000, 4 * 3_600_000), // 2007-03-25 02:00 MSK
+        (1_193_526_000_000, 3 * 3_600_000), // 2007-10-28 03:00 MSD
+        (1_206_831_600_000, 4 * 3_600_000), // 2008-03-30
+        (1_224_975_600_000, 3 * 3_600_000), // 2008-10-26
+        (1_238_281_200_000, 4 * 3_600_000), // 2009-03-29
+        (1_256_425_200_000, 3 * 3_600_000), // 2009-10-25
+        (1_269_730_800_000, 4 * 3_600_000), // 2010-03-28
+        (1_288_479_600_000, 3 * 3_600_000), // 2010-10-31
+        (1_301_180_400_000, 4 * 3_600_000), // 2011-03-27: summer time for good
+        (1_414_274_400_000, 3 * 3_600_000), // 2014-10-26: winter time for good
+    ],
+};
+
 #[cfg(test)]
 mod tests {
     use super::super::Grid;
@@ -103,6 +123,41 @@ mod tests {
             first_offset_ms: HOUR_MS,
             changes,
         }))
+    }
+
+    #[test]
+    fn moscow_follows_its_clock_changes() {
+        let at = |year, month, day, hour| utc(year, month, day, hour);
+        assert_eq!(MOSCOW_ZONE.offset_ms(at(2006, 7, 1, 0)), 3 * HOUR_MS);
+        // The 2007 to 2010 changes land on the last Sundays of March and October.
+        for (year, march, october) in [
+            (2007, 25, 28),
+            (2008, 30, 26),
+            (2009, 29, 25),
+            (2010, 28, 31),
+        ] {
+            assert_eq!(
+                MOSCOW_ZONE.offset_ms(at(year, 3, march - 1, 12)),
+                3 * HOUR_MS
+            );
+            assert_eq!(MOSCOW_ZONE.offset_ms(at(year, 3, march, 12)), 4 * HOUR_MS);
+            assert_eq!(
+                MOSCOW_ZONE.offset_ms(at(year, 10, october - 1, 12)),
+                4 * HOUR_MS
+            );
+            assert_eq!(
+                MOSCOW_ZONE.offset_ms(at(year, 10, october, 12)),
+                3 * HOUR_MS
+            );
+        }
+        // Permanent summer time, then permanent winter time.
+        assert_eq!(MOSCOW_ZONE.offset_ms(at(2011, 12, 15, 0)), 4 * HOUR_MS);
+        assert_eq!(MOSCOW_ZONE.offset_ms(at(2014, 10, 25, 21)), 4 * HOUR_MS);
+        assert_eq!(MOSCOW_ZONE.offset_ms(at(2014, 10, 25, 22)), 3 * HOUR_MS);
+        assert_eq!(MOSCOW_ZONE.offset_ms(at(2026, 12, 15, 0)), 3 * HOUR_MS);
+        // The instants are the changes' own: 02:00 and 03:00 on the clock the zone leaves.
+        assert_eq!(MOSCOW_ZONE.changes[0].0, at(2007, 3, 24, 23));
+        assert_eq!(MOSCOW_ZONE.changes[9].0, at(2014, 10, 25, 22));
     }
 
     #[test]

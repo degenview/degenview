@@ -12,7 +12,7 @@ use crate::ports::http::Pace;
 use crate::venues::Venues;
 use DataSource::{
     Alpaca, Binance, Biquote, Bitget, Bitstamp, Bitvavo, Bybit, CoinGecko, CoinMarketCap, Coinbase,
-    CryptoCap, Custom, DexScreener, Formula, Gate, Hyperliquid, Kalshi, Kraken, KuCoin, Mexc,
+    CryptoCap, Custom, DexScreener, Formula, Gate, Hyperliquid, Kalshi, Kraken, KuCoin, Mexc, Moex,
     Oanda, Okx, Polymarket, Tiingo, Vci, Yahoo,
 };
 use degenview_market_core::exchange::{Exchange, ExchangeMarket, Market};
@@ -65,6 +65,7 @@ fn a_time_range_of_candles_is_asked_of_twenty_one_venues() {
             Tiingo,
             Biquote,
             Vci,
+            Moex,
             Formula,
             Custom
         ]
@@ -202,6 +203,7 @@ fn each_venue_carries_as_many_markets_a_request_as_its_api_takes() {
         (Tiingo, Some(100)),
         (Biquote, Some(50)),
         (Vci, Some(500)),
+        (Moex, Some(100)),
         (CryptoCap, Some(usize::MAX)),
         (Polymarket, Some(100)),
         (Kalshi, Some(100)),
@@ -238,10 +240,10 @@ fn only_coingecko_ranks_coins_by_market_cap() {
 }
 
 #[test]
-fn kucoin_gate_mexc_bitvavo_biquote_and_vci_name_the_assets_they_list() {
+fn kucoin_gate_mexc_bitvavo_biquote_vci_and_moex_name_the_assets_they_list() {
     assert_eq!(
         having(|venue| venue.asset_names().is_some()),
-        [KuCoin, Gate, Mexc, Bitvavo, Biquote, Vci]
+        [KuCoin, Gate, Mexc, Bitvavo, Biquote, Vci, Moex]
     );
 }
 

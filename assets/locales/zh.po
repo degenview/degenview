@@ -99,6 +99,10 @@ msgstr "越南指数"
 msgid "VCI markets are written like FPT or VNINDEX"
 msgstr "VCI 市场的写法如 FPT 或 VNINDEX"
 
+#: src/model/watchlist/text.rs
+msgid "MOEX markets are written like SBER or GAZP"
+msgstr "MOEX 市场的写法如 SBER 或 GAZP"
+
 #: src/ui/setup/words.rs
 msgid "A few free keys unlock more markets and features. Every step is optional."
 msgstr "几个免费密钥即可解锁更多市场和功能。每一步都是可选的。"

@@ -479,6 +479,13 @@ mod tests {
         }
     }
 
+    /// Roubles are no `PortfolioCurrency` either: a share of the Moscow Exchange would be valued as
+    /// dollars (276 USD for one SBER share).
+    #[test]
+    fn a_moscow_exchange_share_is_not_an_asset_a_portfolio_holds() {
+        assert!(!holdable(DataSource::Moex, "SBER"));
+    }
+
     #[test]
     fn an_option_is_not_an_asset_a_portfolio_holds() {
         assert!(holdable(DataSource::Yahoo, "AAPL"));

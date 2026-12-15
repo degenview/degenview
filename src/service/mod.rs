@@ -336,7 +336,7 @@ pub fn known_matches(source: DataSource, query: &str) -> Vec<SearchResult> {
 
 /// What a stock source lists a stock as, company and exchange, for a chart's header. Alpaca's
 /// reads the asset list searches use, so it may download it; Yahoo's is a search and Vietcap's
-/// reads the list its search uses. Never from a frame.
+/// and the Moscow Exchange's read the list their search uses. Never from a frame.
 pub fn stock_listing(
     source: DataSource,
     ticker: &str,
@@ -345,6 +345,7 @@ pub fn stock_listing(
         DataSource::Alpaca => wiring::venues().alpaca.stock_listing(ticker),
         DataSource::Yahoo => wiring::venues().yahoo.stock_listing(ticker),
         DataSource::Vci => wiring::venues().vci.stock_listing(ticker),
+        DataSource::Moex => wiring::venues().moex.stock_listing(ticker),
         // No other source lists stocks: nothing is listed under its tickers.
         _ => Ok(None),
     }

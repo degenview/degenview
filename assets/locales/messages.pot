@@ -22185,6 +22185,10 @@ msgstr ""
 msgid "VCI markets are written like FPT or VNINDEX"
 msgstr ""
 
+#: src/model/watchlist/text.rs
+msgid "MOEX markets are written like SBER or GAZP"
+msgstr ""
+
 #: src/ui/settings/graphics.rs
 msgid "VSync"
 msgstr ""

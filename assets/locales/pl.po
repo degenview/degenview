@@ -23234,6 +23234,10 @@ msgstr "Indeksy Wietnamu"
 msgid "VCI markets are written like FPT or VNINDEX"
 msgstr "Rynki VCI pisze się jak FPT lub VNINDEX"
 
+#: src/model/watchlist/text.rs
+msgid "MOEX markets are written like SBER or GAZP"
+msgstr "Rynki MOEX pisze się jak SBER lub GAZP"
+
 #: src/ui/chart/settings/appearance.rs
 msgid "bullish"
 msgstr "byczy"

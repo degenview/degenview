@@ -41,7 +41,7 @@ const RELATED_LIMIT: usize = 6;
 
 /// The markets the picker lists, in the order the providers are asked (and so the order exchanges
 /// that list the same market appear in).
-pub const PROVIDERS: [DataSource; 21] = [
+pub const PROVIDERS: [DataSource; 22] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -63,6 +63,7 @@ pub const PROVIDERS: [DataSource; 21] = [
     DataSource::Alpaca,
     DataSource::Yahoo,
     DataSource::Vci,
+    DataSource::Moex,
     // Tiingo's free plan serves every country; Oanda only the ones it opens accounts in.
     DataSource::Tiingo,
     DataSource::Oanda,
@@ -363,7 +364,9 @@ pub fn popular() -> Vec<SearchResult> {
 /// What kind of market a provider lists, as the list's right-hand column says it.
 pub fn market_kind(source: DataSource) -> &'static str {
     match source {
-        DataSource::Alpaca | DataSource::Yahoo | DataSource::Vci => tr!("Stock"),
+        DataSource::Alpaca | DataSource::Yahoo | DataSource::Vci | DataSource::Moex => {
+            tr!("Stock")
+        }
         DataSource::Oanda | DataSource::Tiingo | DataSource::Biquote => tr!("Forex"),
         DataSource::Polymarket | DataSource::Kalshi => tr!("Prediction"),
         DataSource::CoinMarketCap | DataSource::CryptoCap => tr!("Index"),
@@ -439,6 +442,7 @@ pub fn venue_group(source: DataSource) -> &'static str {
         DataSource::Alpaca
         | DataSource::Yahoo
         | DataSource::Vci
+        | DataSource::Moex
         | DataSource::Oanda
         | DataSource::Tiingo
         | DataSource::Biquote => {
@@ -480,7 +484,9 @@ pub fn trading_kind(result: &SearchResult) -> &'static str {
         | DataSource::Hyperliquid => tr!("Spot"),
         DataSource::DexScreener => tr!("DEX"),
         DataSource::CoinGecko => tr!("Aggregate"),
-        DataSource::Alpaca | DataSource::Yahoo | DataSource::Vci => tr!("Stock"),
+        DataSource::Alpaca | DataSource::Yahoo | DataSource::Vci | DataSource::Moex => {
+            tr!("Stock")
+        }
         DataSource::Biquote
             if result.source.biquote_class(&result.full_symbol) == Some(Class::Stock) =>
         {
@@ -941,6 +947,7 @@ mod tests {
                 DataSource::Alpaca,
                 DataSource::Yahoo,
                 DataSource::Vci,
+                DataSource::Moex,
                 DataSource::Biquote
             ]
         );
@@ -956,6 +963,7 @@ mod tests {
         assert!(!Scope::Crypto.venues().contains(&DataSource::Alpaca));
         assert!(!Scope::Crypto.venues().contains(&DataSource::Oanda));
         assert!(!Scope::Crypto.venues().contains(&DataSource::Vci));
+        assert!(!Scope::Crypto.venues().contains(&DataSource::Moex));
         // The market caps are listed with the crypto market, in All and in Indices.
         assert!(Scope::Crypto.venues().contains(&DataSource::CryptoCap));
         assert!(Scope::All.venues().contains(&DataSource::CryptoCap));
@@ -1035,6 +1043,7 @@ mod tests {
             DataSource::CoinGecko,
             DataSource::Yahoo,
             DataSource::Vci,
+            DataSource::Moex,
             DataSource::Oanda,
             DataSource::Tiingo,
             DataSource::Biquote,

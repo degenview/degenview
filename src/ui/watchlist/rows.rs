@@ -96,7 +96,7 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
         DataSource::Alpaca | DataSource::Yahoo | DataSource::CryptoCap | DataSource::Custom => {
             symbol.to_uppercase()
         }
-        source @ DataSource::Vci => source.display_symbol(symbol),
+        source @ (DataSource::Vci | DataSource::Moex) => source.display_symbol(symbol),
         DataSource::CoinMarketCap => "CMC".to_owned(),
         source @ DataSource::Formula => source.display_symbol(symbol),
     }

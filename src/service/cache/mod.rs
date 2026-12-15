@@ -501,6 +501,7 @@ mod tests {
             (DataSource::Tiingo, Some(1)),
             (DataSource::Biquote, None),
             (DataSource::Vci, Some(0)),
+            (DataSource::Moex, Some(0)),
             (DataSource::CryptoCap, None),
             (DataSource::Polymarket, None),
             (DataSource::Kalshi, None),

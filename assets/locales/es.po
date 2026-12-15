@@ -99,6 +99,10 @@ msgstr "Índices de Vietnam"
 msgid "VCI markets are written like FPT or VNINDEX"
 msgstr "Los mercados de VCI se escriben como FPT o VNINDEX"
 
+#: src/model/watchlist/text.rs
+msgid "MOEX markets are written like SBER or GAZP"
+msgstr "Los mercados de MOEX se escriben como SBER o GAZP"
+
 #: src/ui/setup/words.rs
 msgid "A few free keys unlock more markets and features. Every step is optional."
 msgstr "Unas pocas claves gratuitas desbloquean más mercados y funciones. Todos los pasos son opcionales."
