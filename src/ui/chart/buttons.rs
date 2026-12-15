@@ -813,8 +813,16 @@ mod tests {
     fn the_latest_button_reports_a_click_only_while_it_is_up() {
         use crate::model::chart::canvas::ChartCanvas;
         for (visibility, away, expected) in [
-            (ButtonVisibility::Always, true, Some(NavAction::ScrollToLatest)),
-            (ButtonVisibility::OnHover, true, Some(NavAction::ScrollToLatest)),
+            (
+                ButtonVisibility::Always,
+                true,
+                Some(NavAction::ScrollToLatest),
+            ),
+            (
+                ButtonVisibility::OnHover,
+                true,
+                Some(NavAction::ScrollToLatest),
+            ),
             (ButtonVisibility::Always, false, None),
             (ButtonVisibility::Never, true, None),
         ] {

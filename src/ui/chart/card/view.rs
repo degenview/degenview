@@ -513,10 +513,7 @@ impl ChartCard {
 
     /// Whether the newest bar is out of view, so a way back to it is worth showing.
     pub(super) fn latest_is_away(&self) -> bool {
-        !self
-            .viewport
-            .horizontal
-            .shows_newest(self.reserved_slots())
+        !self.viewport.horizontal.shows_newest(self.reserved_slots())
     }
 
     /// Drops a drawing being placed or moved, and the Demonstration marks: their anchors belong
