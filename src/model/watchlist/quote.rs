@@ -5,7 +5,6 @@ use crate::format::{COUNT_UNITS, in_currency};
 use crate::i18n::{tr, tr_c};
 use crate::model::PriceFormat;
 use degenview_market_core::DataSource;
-use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::crypto_cap;
 use degenview_market_core::market::custom;
 use degenview_market_core::market::moex_hours;
