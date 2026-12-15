@@ -374,6 +374,9 @@ pub enum MarketHours {
     /// A European fund: the trading date of its exchange, which for a session from 09:00 to 17:30
     /// Central European time is the UTC date.
     ExchangeDays,
+    /// A Saudi Exchange listing: the trading date on the Riyadh clock, which for a session from
+    /// 10:00 to 15:00 (07:00 to 12:00 UTC) is the UTC date.
+    SaudiDays,
 }
 
 impl MarketHours {
@@ -400,6 +403,7 @@ impl MarketHours {
             match listing.region {
                 Region::Europe => Self::ExchangeDays,
                 Region::Canada => Self::TorontoStock,
+                Region::Saudi => Self::SaudiDays,
             }
         } else {
             Self::for_source(source)
@@ -415,6 +419,7 @@ impl MarketHours {
             Self::TorontoStock => "Toronto regular hours",
             Self::TradingDay => "trading days",
             Self::ExchangeDays => "exchange days",
+            Self::SaudiDays => "Saudi exchange days",
         }
     }
 
@@ -431,6 +436,7 @@ impl MarketHours {
             Self::TorontoStock => tr!("Toronto regular hours"),
             Self::TradingDay => tr!("Trading days"),
             Self::ExchangeDays => tr!("Exchange days"),
+            Self::SaudiDays => tr!("Saudi exchange days"),
         }
     }
 }

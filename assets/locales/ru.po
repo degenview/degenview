@@ -636,6 +636,12 @@ msgid ""
 msgstr "День — это дата UTC: эта биржа торгует с 09:00 до 17:30 по центральноевропейскому времени."
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid ""
+"A day is a UTC date: the Saudi Exchange trades from 10:00 to 15:00 in "
+"Riyadh."
+msgstr "День — это дата UTC: Саудовская биржа торгует с 10:00 до 15:00 по времени Эр-Рияда."
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid "A day is a UTC date: this market trades round the clock."
 msgstr "День определяется по дате UTC: этот рынок торгуется круглосуточно."
 
@@ -19343,6 +19349,10 @@ msgstr "Тикер акции США или название компании (�
 #: src/model/session_stats/mod.rs
 msgid "Exchange days"
 msgstr "Биржевые дни"
+
+#: src/model/session_stats/mod.rs
+msgid "Saudi exchange days"
+msgstr "Биржевые дни Саудовской Аравии"
 
 #: src/model/session_stats/mod.rs
 msgid "UTC days"

@@ -156,7 +156,7 @@ watchlists.
   still answers and lists the funds as shares until the next search finds them. Biquote's shares carry no
   flag, so it has no ETFs. A recent pick keeps the flag (`RecentMarket::etf`).
 - `VENUE:SYMBOL` text (`BINANCE:BTCUSDT`, `NASDAQ:AAPL`) is read only by `degenview_market_core::market::venue`
-  (watchlist slugs plus `US_EXCHANGES`, and `TSX`/`TSXV`, which are Yahoo's `.TO`/`.V`); the watchlist import, the picker and Pine scripts all use
+  (watchlist slugs plus `US_EXCHANGES`, and `TSX`/`TSXV`/`TADAWUL`, which are Yahoo's `.TO`/`.V`/`.SR`); the watchlist import, the picker and Pine scripts all use
   it. An exchange names a listing, not a provider: each caller passes who serves US stocks
   (`api_keys::stock_source`, or `stock_source_looked_up` where it may wait: Alpaca with keys saved,
   else Yahoo Finance, whose share classes take a hyphen, `venue::us_ticker`). The TradingView import
@@ -348,8 +348,8 @@ prints the whole number), a dominance a percent with two decimals (`written_curr
 ## Prices carry the market's currency
 
 Never write `$` in front of a market's price or turnover. Ask `DataSource::price_currency(symbol)`
-(the pair's `quote_asset`, else the listing's own for a European ETF or a Toronto listing on Yahoo
-(`yahoo_listing::currency`: euros, Swiss francs, Canadian dollars), else US dollars: stocks, CoinGecko coins, DEX pools
+(the pair's `quote_asset`, else the listing's own for a European ETF, a Toronto or a Saudi listing on Yahoo
+(`yahoo_listing::currency`: euros, Swiss francs, Canadian dollars, riyals), else US dollars: stocks, CoinGecko coins, DEX pools
 and prediction markets; a portfolio asset takes it too, `asset_from_search_result`) and write the sum with `crate::format::headline` or `in_currency`: `$` for a dollar or a
 coin pegged to one (`market::currency::is_dollar_quote`), `€`, `£`, otherwise the code after the
 number (`152.345 JPY`). A DEX search hit's own quote (`WETH`) names the pool, not what its prices
@@ -931,6 +931,28 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   `-U` units (`DLR-U.TO`). No pre or post market, no fundamentals, events or options
   (`DataSource::is_us_stock`). A portfolio holds them in Canadian dollars
   ([Currencies](../portfolio-page.md#currencies)). Cboe Canada (`.NE`) is not offered.
+- **Saudi Exchange listings** (Yahoo Finance only: `.SR`, shown as `TADAWUL`, `yahoo_listing::Region::Saudi`)
+  are shares and funds priced in riyals on `Grid::Zoned(&RIYADH_ZONE)`, the Riyadh clock (UTC+3 all
+  year, like Vietnam's and Moscow's). Measured 2026-12-15 on `2222.SR` and `1120.SR`: Yahoo says
+  exchange `SAU`, `EQUITY`, `SAR`, regular session 10:00 to 15:00, no pre or post market; days are
+  stamped 10:00 Riyadh and equal TradingView's daily bars to the share (`TADAWUL:2222`, volume
+  8,952,668 on 2026-12-15); 1m, 5m and 30m exist, no bar outside 10:00 to 15:00. Four rules follow.
+  (1) **The week is Sunday to Thursday**: `ZoneRules::week_starts_sunday`, so weeks open on Sunday,
+  as TradingView's weekly bars do (the week of 2026-12-13 holds Sunday to Tuesday; Yahoo's own `1wk`
+  opens on Monday and is not used: weeks fold from days). Friday and Saturday hold no bar.
+  (2) **A day is the zone's midnight**, not the UTC date: `open_ms` takes the grid's bucket for a
+  Zoned day. (3) **A flat, volumeless row is stamped at 15:00**, the close, in every intraday answer:
+  `take_saudi_closing_print` ends the session's last candle with it (its high, low and close; a daily
+  close is the closing auction's, equal here to the last trade) and drops it where no candle precedes
+  it. (4) **Hours** (`saudi_hours`) say when a quote is current, as a European fund's do; holidays
+  (Eid, National and Founding Day) are not modelled and read as ordinary days. Search keeps
+  `EQUITY`/`ETF` whose suffix is `.SR` and, once a `v7` quote says so, whose currency is `SAR`
+  (`2222`, `aramco` and `Al Rajhi` find `2222.SR`, `2223.SR`, `1120.SR`). `TADAWUL:2222` reads as
+  `2222.SR` (`venue::listed_ticker`). **Not done**: a portfolio cannot hold them (riyals are no
+  `PortfolioCurrency`, as for Vietcap and Moscow: they would be valued as dollars), and 2h, 3h and 4h
+  candles are cut from the Riyadh midnight (4h opens 08:00 and 12:00), not from the 10:00 open, which
+  TradingView's intraday intervals (locked on the free plan for this delayed symbol, so unmeasured)
+  may do. Live check: `cargo test -p degenview --lib service::wiring::live_tests::live_yahoo_serves_saudi_listings -- --ignored --nocapture`.
 - Prediction-market lines: `degenview_market_core::market::line::window(timeframe)` (span and point spacing), read by
   `polymarket::pm_window` and `kalshi::kalshi_window`; the table above has the rules.
 

@@ -606,6 +606,12 @@ msgid ""
 msgstr "一天即一个 UTC 日期：该交易所在中欧时间 09:00 至 17:30 交易。"
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid ""
+"A day is a UTC date: the Saudi Exchange trades from 10:00 to 15:00 in "
+"Riyadh."
+msgstr "一天即一个 UTC 日期：沙特交易所在利雅得时间 10:00 至 15:00 交易。"
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid "A day is a UTC date: this market trades round the clock."
 msgstr "一天按 UTC 日期计算：该市场全天候交易。"
 
@@ -18021,6 +18027,10 @@ msgstr "美股代码或公司名称（例如 AAPL）"
 #: src/model/session_stats/mod.rs
 msgid "Exchange days"
 msgstr "交易所交易日"
+
+#: src/model/session_stats/mod.rs
+msgid "Saudi exchange days"
+msgstr "沙特交易所交易日"
 
 #: src/model/session_stats/mod.rs
 msgid "UTC days"

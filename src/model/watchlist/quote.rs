@@ -431,8 +431,10 @@ pub fn evaluate_freshness(
         Some(_) => !source.trades_at(symbol, market_ms),
         None => kept && !forex::is_open(now_ms),
     };
-    // A European ETF trades on its own exchange's hours.
-    let exchange_shut = grid == Grid::WeekdayUtc && !yahoo_listing::is_open(symbol, market_ms);
+    // A European ETF or a Saudi share trades on its own exchange's hours.
+    let exchange_shut = source == DataSource::Yahoo
+        && yahoo_listing::keeps_hours(symbol)
+        && !yahoo_listing::is_open(symbol, market_ms);
     // Vietnam's exchanges keep their own hours, with a lunch break.
     let vietnam_shut = source == DataSource::Vci && !vietnam_hours::is_open(now_ms);
     // The Moscow Exchange's shares trade mornings, days, evenings and weekends, on its own hours.

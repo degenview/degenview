@@ -560,7 +560,10 @@ impl DataSource {
     /// weekends and between sessions, outside an exchange's day.
     fn closing_rank(self, symbol: &str) -> u8 {
         let grid = self.market_grid(symbol);
-        if grid.is_us_session() || grid == Grid::WeekdayUtc {
+        if grid.is_us_session()
+            || grid == Grid::WeekdayUtc
+            || (self == Self::Yahoo && crate::market::yahoo_listing::is_saudi(symbol))
+        {
             3
         } else if self.contract(symbol).is_some() {
             2
@@ -588,6 +591,7 @@ impl DataSource {
             return match listing.region {
                 Region::Europe => Grid::WeekdayUtc,
                 Region::Canada => Grid::Toronto,
+                Region::Saudi => Grid::Zoned(&crate::market::bucket::RIYADH_ZONE),
             };
         }
         if let Some(contract) = self.contract(symbol) {

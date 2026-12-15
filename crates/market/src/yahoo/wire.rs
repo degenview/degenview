@@ -63,7 +63,7 @@ pub(super) fn is_listed_abroad(symbol: &str, kind: Option<&str>, currency: Optio
     yahoo_listing::find(symbol).is_some_and(|listing| {
         let charted = match listing.region {
             Region::Europe => kind == Some("ETF"),
-            Region::Canada => matches!(kind, Some("EQUITY" | "ETF")),
+            Region::Canada | Region::Saudi => matches!(kind, Some("EQUITY" | "ETF")),
         };
         charted && currency.is_none_or(|reported| reported.eq_ignore_ascii_case(listing.currency))
     })

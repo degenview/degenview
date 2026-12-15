@@ -3,7 +3,7 @@
 //! its market when typed and a script can ask for it.
 //!
 //! A prefix is a provider's watchlist slug ([`DataSource::watchlist_slug`]), a US stock exchange
-//! or a Toronto one (`TSX`, `TSXV`, which only Yahoo Finance lists). A US exchange names a
+//! or a Toronto one (`TSX`, `TSXV`) or the Saudi Exchange (`TADAWUL`), which only Yahoo Finance lists. A US exchange names a
 //! listing, not a provider: the caller says who the user's US stocks come from (`us_stocks`:
 //! Alpaca once its keys are saved, else Yahoo Finance, which needs none).
 //! Anything else (POLONIEX, BITFINEX, HKEX) names a venue no provider
@@ -62,10 +62,10 @@ pub fn us_ticker(source: DataSource, ticker: &str) -> String {
     }
 }
 
-/// A Toronto exchange's ticker as Yahoo Finance writes it: a hyphen before a class or unit
-/// (`BBD-B.TO`) and the exchange's `suffix` after a dot. Empty stays empty, and a ticker already
+/// The ticker of an exchange Yahoo Finance names by suffix, as it writes it: a hyphen before a
+/// class or unit (`BBD-B.TO`) and the exchange's `suffix` after a dot (`2222.SR`). Empty stays empty, and a ticker already
 /// written with the suffix keeps one.
-fn toronto_ticker(suffix: &str, ticker: &str) -> String {
+fn suffixed_ticker(suffix: &str, ticker: &str) -> String {
     if ticker.is_empty() {
         return String::new();
     }
@@ -82,7 +82,7 @@ pub fn listed_ticker(prefix: &str, source: DataSource, ticker: &str) -> String {
     if is_us_exchange(prefix) {
         us_ticker(source, ticker)
     } else if let Some(suffix) = yahoo_listing::suffix_of(prefix) {
-        toronto_ticker(suffix, ticker)
+        suffixed_ticker(suffix, ticker)
     } else {
         ticker.to_owned()
     }
@@ -181,6 +181,8 @@ mod tests {
             ("TSX:BBD.B", "BBD-B.TO"),
             ("TSXV:DEF", "DEF.V"),
             ("TSX:", ""),
+            ("TADAWUL:2222", "2222.SR"),
+            ("tadawul: 1120.SR", "1120.SR"),
         ] {
             let query = parse(text).expect(text);
             assert_eq!(query.source, Some(DataSource::Yahoo), "{text}");

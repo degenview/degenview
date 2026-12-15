@@ -609,6 +609,12 @@ msgid ""
 msgstr "Ein Tag ist ein UTC-Datum: Diese Börse handelt von 09:00 bis 17:30 Uhr mitteleuropäischer Zeit."
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid ""
+"A day is a UTC date: the Saudi Exchange trades from 10:00 to 15:00 in "
+"Riyadh."
+msgstr "Ein Tag ist ein UTC-Datum: Die Saudi-Börse handelt von 10:00 bis 15:00 Uhr Ortszeit in Riad."
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid "A day is a UTC date: this market trades round the clock."
 msgstr "Ein Tag ist ein UTC-Datum: Dieser Markt handelt rund um die Uhr."
 
@@ -18074,6 +18080,10 @@ msgstr "US-Aktiensymbol oder Firmenname (z. B. AAPL)"
 #: src/model/session_stats/mod.rs
 msgid "Exchange days"
 msgstr "Börsentage"
+
+#: src/model/session_stats/mod.rs
+msgid "Saudi exchange days"
+msgstr "Saudische Börsentage"
 
 #: src/model/session_stats/mod.rs
 msgid "UTC days"
