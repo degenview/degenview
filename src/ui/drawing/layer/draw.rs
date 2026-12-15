@@ -761,14 +761,19 @@ pub(super) fn paint(
     // Text and level labels are laid out before any line is stroked: a line is kept out of the
     // room of the text that sits on it, which only the laid-out text knows.
     let placed = layout_labels(painter, screen, style, emphasis.selected, room);
-    let on_line = line_text_room(painter, screen, drawing, style, emphasis);
+    let shown = shown_in_place(screen, drawing, style, emphasis);
+    let on_line = shown
+        .as_ref()
+        .and_then(|shown| shown.room_on_line(painter, screen));
     for (index, styled) in screen.styled.iter().enumerate() {
         let rooms: Vec<lines::Turned> = on_line
             .into_iter()
-            .chain(screen.level_labels.iter().filter_map(|&(line, label)| {
-                let label = placed.iter().find(|placed| placed.index == label);
-                label.filter(|_| line == index).map(|placed| placed.room())
-            }))
+            .chain(
+                placed
+                    .iter()
+                    .filter(|placed| screen.labels[placed.index].on_lines.contains(&index))
+                    .map(PlacedLabel::room),
+            )
             .collect();
         stroke_around(
             painter,
@@ -903,15 +908,7 @@ pub(super) fn paint(
             plates,
         );
     }
-    if style.hide_text && emphasis.text != TextMode::Invite {
-        return None;
-    }
-    // A note that opens from a marker has nothing to show while it is shut.
-    if screen.popup.is_some() && !emphasis.open {
-        return None;
-    }
-    let place = screen.text?;
-    let words = shown_text(screen, drawing);
+    let shown = shown?;
     // A note that opens from a marker is cut to its box, which is held on the plot.
     let clipped;
     let painter = match &screen.popup {
@@ -921,28 +918,89 @@ pub(super) fn paint(
         }
         None => painter,
     };
+    draw_text(
+        painter,
+        shown.place,
+        &shown.words,
+        &shown.style,
+        style.middle_line.enabled,
+    )
+}
+
+/// The text a drawing paints at its text place this frame, and how. Everything that depends on
+/// whether the text is on the chart (painting it, keeping its line out of its way) asks this
+/// once, so they cannot disagree.
+struct Shown {
+    place: TextPlace,
+    words: String,
+    style: TextStyle,
+    /// The faint invitation to click, not the drawing's text.
+    faint: bool,
+}
+
+/// What the drawing's text place shows, or `None` when nothing is painted there: its text is
+/// hidden, being edited, or belongs to a note that is shut.
+fn shown_in_place(
+    screen: &Screen,
+    drawing: &Drawing,
+    style: &DrawingStyle,
+    emphasis: Emphasis,
+) -> Option<Shown> {
+    if style.hide_text && emphasis.text != TextMode::Invite {
+        return None;
+    }
+    // A note that opens from a marker has nothing to show while it is shut.
+    if screen.popup.is_some() && !emphasis.open {
+        return None;
+    }
+    let place = screen.text?;
+    let own = drawing.text();
     match emphasis.text {
         TextMode::Editing => None,
         // The same place and look as the text will have, faint, so the click lands on it: the
         // invitation where there is no text, and the text itself where it is hidden.
-        TextMode::Invite if drawing.text().trim().is_empty() || style.hide_text => {
+        TextMode::Invite if own.trim().is_empty() || style.hide_text => {
             let mut faint = style.text;
             faint.color[3] = (u16::from(faint.color[3]) * 45 / 100) as u8;
             faint.italic = true;
-            let words = if drawing.text().trim().is_empty() {
-                tr!("Add text")
+            let words = if own.trim().is_empty() {
+                tr!("Add text").to_string()
             } else {
-                drawing.text()
+                own.to_owned()
             };
-            draw_text(painter, place, words, &faint, false)
+            Some(Shown {
+                place,
+                words,
+                style: faint,
+                faint: true,
+            })
         }
-        _ => draw_text(
-            painter,
+        _ => Some(Shown {
             place,
-            &words,
-            &style.text,
-            style.middle_line.enabled,
-        ),
+            words: shown_text(screen, drawing),
+            style: style.text,
+            faint: false,
+        }),
+    }
+}
+
+impl Shown {
+    /// The room the text takes on its line, which the line is stroked around: only text set on
+    /// the line (vertical alignment Middle), only the drawing's own words, and only on a text
+    /// place that is a line. The text's size comes through egui's galley cache, so asking for it
+    /// again where the text is painted is a lookup.
+    fn room_on_line(&self, painter: &Painter, screen: &Screen) -> Option<lines::Turned> {
+        let TextPlace::Line { from, to } = self.place else {
+            return None;
+        };
+        if self.faint || self.style.valign != VerticalAlign::Middle || screen.popup.is_some() {
+            return None;
+        }
+        if self.words.trim().is_empty() {
+            return None;
+        }
+        let galley = text_galley(painter, &self.words, &self.style, 320.0);
+        Some(line_text_box(galley.size(), from, to, &self.style).room(TEXT_GAP))
     }
 }
 
@@ -1183,34 +1241,6 @@ fn draw_labels(
         }
     }
     placed.iter().map(|placed| placed.rect).collect()
-}
-
-/// The room the drawing's own text takes on its line, when it is painted there and sits on the
-/// line (vertical alignment Middle), so the line is stroked around it. `None` when there is
-/// no text to show: none typed, hidden, being edited, or only the faint "Add text" invitation.
-fn line_text_room(
-    painter: &Painter,
-    screen: &Screen,
-    drawing: &Drawing,
-    style: &DrawingStyle,
-    emphasis: Emphasis,
-) -> Option<lines::Turned> {
-    let TextPlace::Line { from, to } = screen.text? else {
-        return None;
-    };
-    if style.hide_text
-        || emphasis.text == TextMode::Editing
-        || style.text.valign != VerticalAlign::Middle
-        || screen.popup.is_some()
-    {
-        return None;
-    }
-    let words = shown_text(screen, drawing);
-    if words.trim().is_empty() {
-        return None;
-    }
-    let galley = text_galley(painter, &words, &style.text, 320.0);
-    Some(line_text_box(galley.size(), from, to, &style.text).room(TEXT_GAP))
 }
 
 /// The text a drawing shows: what its tool writes (a price) and then its own text.

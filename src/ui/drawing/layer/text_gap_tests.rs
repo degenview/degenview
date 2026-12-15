@@ -287,3 +287,29 @@ fn the_fib_channel_made_with_a_label_on_the_line_is_cut_behind_it() {
     // The levels are 19 px apart or more and nearly level, so no other line meets a label.
     assert!(struck < 0.01, "{struck} px struck");
 }
+
+#[test]
+fn a_ring_label_set_on_its_curve_has_the_curve_cut_behind_it() {
+    // The circles, speed arcs and wedge print a ratio on their curve. Big rings, so the labels
+    // are never moved aside and no other ring comes near one.
+    for tool in [Tool::FibCircles, Tool::FibSpeedArcs, Tool::FibWedge] {
+        let anchors = [at(1, 82.0), at(7, 118.0), at(4, 115.0)];
+        let count = if tool == Tool::FibWedge { 3 } else { 2 };
+        let mut style = tool.default_style();
+        // The line between the anchors is another line, which may cross a label.
+        style.fib = style.fib.map(|fib| FibStyle {
+            trend_line: false,
+            ..fib
+        });
+        let drawing = Drawing::build(tool, 1, &anchors[..count], style).expect("built");
+        let painted = paint_drawing(drawing, None);
+        assert!(!painted.texts.is_empty(), "{tool:?}");
+        for (text, center, ..) in &painted.texts {
+            let struck = painted.struck(text, 1.0);
+            assert!(
+                struck < 0.01,
+                "{tool:?} {text:?} at {center:?}: {struck} px struck"
+            );
+        }
+    }
+}

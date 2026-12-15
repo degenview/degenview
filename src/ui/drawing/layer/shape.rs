@@ -207,6 +207,10 @@ pub(super) struct PivotLabel {
     /// Shown only while the drawing is selected (a position's stats, unless it is set to always
     /// show them).
     pub on_select: bool,
+    /// The [`Styled`] lines (by index) this label is set on: they are not stroked behind its
+    /// laid-out box. Empty for a label that is not on a line of its own; a label that sits
+    /// above, below or beside its line cuts nothing, whatever it lists.
+    pub on_lines: std::ops::Range<usize>,
 }
 
 /// A line of text a shape prints at a point (Pearson's R).
@@ -268,10 +272,6 @@ pub(super) struct Screen {
     pub readout: Option<Readout>,
     /// Names and ratios pinned to points of the shape.
     pub labels: Vec<PivotLabel>,
-    /// Which [`PivotLabel`] belongs to which [`Styled`] line, as `(styled, label)` indexes: the
-    /// line is not stroked behind its label, so a level's ratio set on its line is not struck
-    /// through. A label not on its line (above, below, beside) leaves it whole.
-    pub level_labels: Vec<(usize, usize)>,
     /// Solid rectangles in their own colours (see [`ColorBox`]).
     pub boxes: Vec<ColorBox>,
     /// Candles and bars (see [`Candle`]).
@@ -340,12 +340,6 @@ pub(super) struct Screen {
 }
 
 impl Screen {
-    /// Pins `label` to the line `styled` of this shape (by its index).
-    pub(super) fn label_line(&mut self, styled: usize, label: PivotLabel) {
-        self.level_labels.push((styled, self.labels.len()));
-        self.labels.push(label);
-    }
-
     pub(super) fn empty() -> Self {
         Self {
             lines: Vec::new(),
@@ -357,7 +351,6 @@ impl Screen {
             angle: None,
             readout: None,
             labels: Vec::new(),
-            level_labels: Vec::new(),
             boxes: Vec::new(),
             candles: Vec::new(),
             shades: Vec::new(),
