@@ -830,6 +830,10 @@ msgstr ""
 msgid "Account name"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "Account region"
+msgstr ""
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Account size"
 msgstr ""
@@ -7421,6 +7425,10 @@ msgstr ""
 msgid "Euro"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "European Economic Area (my.okx.com)"
+msgstr ""
+
 #: src/pine_studio/debug/panel/lists.rs
 msgid "Evaluate Pine expressions"
 msgstr ""
@@ -8650,6 +8658,10 @@ msgid ""
 "Gives every chart in this workspace this chart's type, colors and canvas. "
 "Symbols, timeframes, indicators, scripts, alerts and drawings stay as they "
 "are."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Global (okx.com)"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -17825,6 +17837,14 @@ msgid "Sign in to ImgBB, or create a free account."
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
+msgid ""
+"Sign in to OKX on the site your account was registered with (okx.com, "
+"app.okx.com for the US and Australia, or my.okx.com for the EEA) and open "
+"Profile > API (Trading > API). Choose the same region below: OKX runs a "
+"separate service for each, and a key works only on its own."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
 msgid "Sign in to binance.com and open Account > API Management."
 msgstr ""
 
@@ -17840,13 +17860,6 @@ msgstr ""
 msgid ""
 "Sign in to kraken.com and open the API settings of your account (Settings, "
 "then API)."
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid ""
-"Sign in to okx.com and open Profile > API (Trading > API). Only accounts "
-"registered on the global okx.com work; accounts registered in the US or the "
-"EEA use other servers and are not supported."
 msgstr ""
 
 #: src/ui/settings/alpaca_sign_in.rs
@@ -21738,6 +21751,10 @@ msgstr ""
 msgid "Unit"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "United States and Australia (app.okx.com)"
+msgstr ""
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Unix microseconds"
 msgstr ""
@@ -22152,10 +22169,6 @@ msgstr ""
 msgid "Using {server} from this page"
 msgstr ""
 
-#: src/ui/chart/symbol_picker/mod.rs
-msgid "Vietnam indices"
-msgstr ""
-
 #: src/model/watchlist/text.rs
 msgid "VCI markets are written like FPT or VNINDEX"
 msgstr ""
@@ -22284,6 +22297,10 @@ msgstr ""
 
 #: src/ui/workspace/link_charts.rs
 msgid "Vertical scales remain independent."
+msgstr ""
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Vietnam indices"
 msgstr ""
 
 #: src/pine_studio/menu_bar/mod.rs
@@ -22793,6 +22810,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Where a message holds its sequence number"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Where the account was registered"
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs

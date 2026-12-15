@@ -25143,8 +25143,23 @@ msgid "{name} · line {line}:{column}"
 msgstr "{name} · पंक्ति {line}:{column}"
 
 #: src/ui/settings/broker_words.rs
-msgid "Sign in to okx.com and open Profile > API (Trading > API). Only accounts registered on the global okx.com work; accounts registered in the US or the EEA use other servers and are not supported."
-msgstr "okx.com में साइन इन करें और Profile > API (Trading > API) खोलें। केवल वैश्विक okx.com पर पंजीकृत खाते काम करते हैं; अमेरिका या EEA में पंजीकृत खाते दूसरे सर्वरों का उपयोग करते हैं और समर्थित नहीं हैं।"
+msgid "Sign in to OKX on the site your account was registered with (okx.com, app.okx.com for the US and Australia, or my.okx.com for the EEA) and open Profile > API (Trading > API). Choose the same region below: OKX runs a separate service for each, and a key works only on its own."
+msgstr "OKX में उसी साइट पर साइन इन करें जहाँ आपका खाता पंजीकृत है (okx.com, अमेरिका और ऑस्ट्रेलिया के लिए app.okx.com, या EEA के लिए my.okx.com) और Profile > API (Trading > API) खोलें। नीचे वही क्षेत्र चुनें: OKX हर क्षेत्र के लिए अलग सेवा चलाता है, और कुंजी केवल अपनी सेवा पर काम करती है।"
+
+msgid "Account region"
+msgstr "खाते का क्षेत्र"
+
+msgid "Where the account was registered"
+msgstr "जहाँ खाता पंजीकृत किया गया"
+
+msgid "Global (okx.com)"
+msgstr "वैश्विक (okx.com)"
+
+msgid "United States and Australia (app.okx.com)"
+msgstr "अमेरिका और ऑस्ट्रेलिया (app.okx.com)"
+
+msgid "European Economic Area (my.okx.com)"
+msgstr "यूरोपीय आर्थिक क्षेत्र (my.okx.com)"
 
 #: src/ui/settings/broker_words.rs
 msgid "Create an API key for trading (not a demo key). Choose a passphrase and keep it: OKX asks for it with every request and cannot show it again."

@@ -18,8 +18,8 @@ use crate::ui::kit::loading::LoadingIndicator;
 use std::collections::{BTreeMap, HashMap};
 
 use degenview_brokers::{
-    Broker, BrokerError, BrokerSnapshot, Credentials, Descriptor, FieldKind, Permissions, Session,
-    Status,
+    Broker, BrokerError, BrokerSnapshot, CredentialField, Credentials, Descriptor, FieldChoice,
+    FieldKind, Permissions, Session, Status,
 };
 use eframe::egui::{self, vec2};
 
@@ -652,6 +652,9 @@ fn setup_body(
         let value = form.values.entry(credential.key.to_owned()).or_default();
         // Scoped: a field squeezes the spacing it is drawn in.
         ui.scope(|ui| match credential.kind {
+            FieldKind::Choice(choices) => {
+                choice_field(ui, descriptor, credential, choices, value);
+            }
             FieldKind::Pem => secret_block(
                 ui,
                 secret_block_id(descriptor.id, credential.key),
@@ -701,6 +704,44 @@ fn setup_body(
             });
         }
     });
+}
+
+/// A pull-down of the credential's fixed choices under its title, such as the region an account
+/// was registered in. Nothing picked is the first choice, which is also what the crate reads from
+/// an empty value, so the form shows what will be used. The pick is kept in `value`.
+fn choice_field(
+    ui: &mut egui::Ui,
+    descriptor: &Descriptor,
+    credential: &CredentialField,
+    choices: &'static [FieldChoice],
+    value: &mut String,
+) {
+    ui.spacing_mut().item_spacing.y = 0.0;
+    ui.label(kit::text(
+        broker_words::field_label(descriptor, credential),
+        kit::size::SUBHEADLINE + 1.0,
+        kit::MEDIUM,
+        theme::text_primary(),
+    ));
+    ui.add_space(6.0);
+    let labels: Vec<String> = choices
+        .iter()
+        .map(|choice| broker_words::choice_label(descriptor, credential, choice).to_owned())
+        .collect();
+    let selected = choices
+        .iter()
+        .position(|choice| choice.value == value.trim())
+        .unwrap_or(0);
+    if let Some(index) = crate::ui::paper::form::dropdown_field(ui, &labels, selected, true) {
+        *value = choices[index].value.to_owned();
+    }
+    ui.add_space(6.0);
+    ui.label(kit::text(
+        broker_words::field_hint(descriptor, credential),
+        kit::size::CAPTION + 0.5,
+        kit::REGULAR,
+        theme::text_secondary(),
+    ));
 }
 
 // ---- Rows ----------------------------------------------------------------------------------------
