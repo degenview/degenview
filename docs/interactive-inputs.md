@@ -37,6 +37,26 @@ Probed live on TradingView; "manual" marks what comes from the Pine manual alone
   the axes. A separate-pane script's are in its own pane. A double click on the name opens the
   settings; a click on empty chart lets go.
 
+## Inline rows, as measured (2026-12-15)
+
+Probed live on TradingView's Inputs tab with three scripts (`pine_studio::inputs::rows` follows
+them):
+
+- Inputs with the same non-empty `inline` key **and the same declared `group`** share one row, in
+  declaration order, **whether or not they are adjacent**: a later one moves up to the row of the
+  first, past any inputs between. The row sits where its first input is.
+- The same key in another group, or with no group, is another row. `inline = ""` is no key: each
+  such input has a row of its own.
+- A row reads `Title [field]  Title [field]`, left to right; an input alone on its row has its field
+  at the right edge. TradingView warns (`CW10026`) when more than one input of a row has a title,
+  as the fields then do not line up: title the first and leave the rest empty.
+- **Not matched**: an input with no `group` declared after a grouped one is shown under the group
+  most recently *started* (a group met again does not count), after that group's own inputs, in
+  declaration order: `a(G1) u(none) g(G2) b(G1) v(none)` reads G1: a, b, u; G2: g, v. Only the
+  ungrouped ones before any group stay at the top. `groups` keeps them in one headerless section
+  where the first of them is. Their `inline` keys still join across that split (two ungrouped
+  inputs with one key share a row, wherever each would sit).
+
 ## Decided, not measured
 
 - The empty pane of a script being added says "Click the price chart above": its own addition,
