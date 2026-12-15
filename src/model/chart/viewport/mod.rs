@@ -221,6 +221,11 @@ impl HorizontalViewport {
         self.right_offset.abs() < 1e-6
     }
 
+    /// Puts the newest bar where the right margin puts it, keeping the zoom.
+    pub fn follow_latest(&mut self) {
+        self.right_offset = 0.0;
+    }
+
     /// Whether the newest bar's centre is inside the plot, with `reserved` free slots past it.
     /// Scrolled back far enough and it leaves on the right; the left edge is only crossed by an
     /// offset [`offset_limits`](Self::offset_limits) would not allow.

@@ -14142,6 +14142,10 @@ msgid "Scroll to the left"
 msgstr "Nach links scrollen"
 
 #: src/ui/chart/buttons.rs
+msgid "Scroll to the most recent bar"
+msgstr "Zum neuesten Balken scrollen"
+
+#: src/ui/chart/buttons.rs
 msgid "Scroll to the right"
 msgstr "Nach rechts scrollen"
 

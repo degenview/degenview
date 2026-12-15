@@ -57,6 +57,7 @@ measurement](drawing-tools.md) leaves the axes and panes to be dragged.
 | Reset button | Both of the above. |
 | Alt+R (⌥R), the plot or time-axis menu's Reset chart view | The same, on the focused chart (the menu: the clicked one). Linked charts follow all three. A text field keeps the key. |
 | Scroll / zoom buttons | As before; the scroll buttons stop at the newest bar, only a drag goes on into empty space. |
+| Scroll to the most recent bar button, Alt+Shift+→ (⌥⇧→) | `right_offset = 0` (`HorizontalViewport::follow_latest`): the newest bar goes back to where the right margin puts it, the zoom and the price range stay. The shortcut acts on the focused chart, linked charts follow, a text field keeps the key. See [the button](#scroll-to-the-most-recent-bar-button). |
 | Wheel | Zoom the bars about the right edge, as the time-axis drag and the zoom buttons do (`HorizontalViewport::zoom_at` with the anchor at 1, which is `set_visible`). |
 | Ctrl/⌘ + wheel, trackpad pinch | Zoom the bars about the pointer: the bar under it stays under it (`zoom_at`; `f` is the pointer's fraction of the plot's width, `right_offset += (1 − f)(S − S′)` for `S` slots before and `S′` after, the offset moved before it is clamped). Ctrl/⌘ + wheel steps as the plain wheel does; a pinch is egui's zoom factor (spreading shows fewer bars). A pointer off the plot zooms about the right edge. |
 | Wheel, Ctrl/⌘ + wheel or pinch over the price axis | Stretches the price range (`VerticalViewport::stretch`, applied to the current range for each event; wheeling up makes the candles taller like dragging up). Autoscale stays on; a manual range scales about its centre. The time is left alone. |
@@ -73,6 +74,30 @@ A drag ends with the button: if egui reports the button up (released outside the
 focus) the gesture is dropped, so there is no stuck drag.
 
 Linking the charts of a workspace is built on this viewport: see [linked charts](chart-sync.md).
+
+## Scroll to the most recent bar button
+
+`buttons::latest` draws a 24 pt plate at the right end of the navigation group's row (bottom-right
+of the plot, `INSET` in, above the event markers, sliding left of a script table in that corner),
+with the double-chevron `Icon::ChevronsRight`. The tooltip is "Scroll to the most recent bar" and the
+key, as the Reset button's is. A click is `NavAction::ScrollToLatest`, applied by
+`ChartCard::scroll_to_latest` on the one viewport.
+
+It is part of the navigation buttons, so the canvas Buttons ▸ Navigation setting governs it, and it
+shows only while the newest bar is out of view (`!HorizontalViewport::shows_newest`: its centre
+outside the plot, scrolled back past the right margin or dragged into the empty space until it
+left on the other side). "Visible on mouse over" means the pointer is in the plate's corner
+(`LATEST_ZONE`: 160 × 105 pt at the plot's bottom-right), not anywhere on the chart.
+
+**Observed on tradingview.com** (BTCUSDT 1h, web, 2026-12-15): the `»` plate sits in the row of
+the navigation group at the right end of the plot; with the setting on mouse over it came up with
+the pointer about 110 px left of it or 60 px above it and not at 150 and 75; Always visible shows
+it without the pointer and Always invisible never; it is absent while the newest bar is on screen,
+even a few bars back (11 and 18 bars back had none) and appears once the newest bar has left;
+a click and Alt+Shift+→ both return to the view the chart opened with (the margin on the right,
+zoom unchanged). **Not copied:** TradingView eases the scroll over about a second; here it is one
+jump, as every other scroll button here. **Not checked:** whether the price range is touched
+(here it is not), and the dragged-into-the-empty-space side.
 
 ## Wheel speed
 

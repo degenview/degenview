@@ -497,6 +497,28 @@ impl ChartCard {
         self.reset_view();
     }
 
+    /// Scrolls to the newest bar and keeps the zoom and the price range, as TradingView's
+    /// "Scroll to the most recent bar" does.
+    pub(super) fn scroll_to_latest(&mut self) {
+        self.viewport.horizontal.follow_latest();
+        self.gesture = None;
+    }
+
+    /// [`Self::scroll_to_latest`] as the user asks for it outside the chart's own draw (the
+    /// shortcut): linked charts follow it, as they follow [`Self::reset_view_for_user`].
+    pub fn scroll_to_latest_for_user(&mut self) {
+        self.scroll_from.get_or_insert(self.viewport.horizontal);
+        self.scroll_to_latest();
+    }
+
+    /// Whether the newest bar is out of view, so a way back to it is worth showing.
+    pub(super) fn latest_is_away(&self) -> bool {
+        !self
+            .viewport
+            .horizontal
+            .shows_newest(self.reserved_slots())
+    }
+
     /// Drops a drawing being placed or moved, and the Demonstration marks: their anchors belong
     /// to the market that was shown.
     pub fn abort_drawing(&mut self) {

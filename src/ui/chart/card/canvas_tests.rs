@@ -1677,6 +1677,44 @@ fn navigation_buttons_drive_the_one_viewport() {
 }
 
 #[test]
+fn scrolling_to_the_latest_bar_keeps_the_zoom_and_the_price_range() {
+    let mut card = ChartCard::default();
+    let total = 500;
+    assert!(!card.latest_is_away(), "a fresh chart is on its newest bar");
+    card.apply_navigation(NavAction::ZoomIn, total);
+    for _ in 0..3 {
+        card.apply_navigation(NavAction::ScrollLeft, total);
+    }
+    card.viewport.vertical.zoom = 3.0;
+    let zoom = card.viewport.horizontal.visible;
+    assert!(card.latest_is_away());
+    card.apply_navigation(NavAction::ScrollToLatest, total);
+    assert_eq!(
+        (
+            card.viewport.horizontal.visible,
+            card.viewport.horizontal.right_offset,
+            card.viewport.vertical.zoom
+        ),
+        (zoom, 0.0, 3.0)
+    );
+    assert!(!card.latest_is_away());
+}
+
+#[test]
+fn the_latest_button_comes_up_when_the_newest_bar_leaves_the_plot() {
+    let mut card = ChartCard::default();
+    let reserved = card.reserved_slots() as f64;
+    // The rule is the newest bar's centre being in the plot: a view a few bars back still shows it.
+    card.viewport.horizontal.right_offset = reserved;
+    assert!(!card.latest_is_away());
+    card.viewport.horizontal.right_offset = reserved + 1.0;
+    assert!(card.latest_is_away());
+    // Dragged into the empty space until the newest bar left on the other side.
+    card.viewport.horizontal.right_offset = -(card.viewport.horizontal.visible as f64);
+    assert!(card.latest_is_away());
+}
+
+#[test]
 fn navigation_stays_inside_the_data_and_the_zoom_limits() {
     let mut card = ChartCard::default();
     for _ in 0..40 {

@@ -765,6 +765,29 @@ fn a_reset_asked_for_outside_the_draw_is_followed_like_the_button() {
 }
 
 #[test]
+fn a_scroll_to_the_latest_bar_asked_for_outside_the_draw_is_followed() {
+    let mut linked = Linked::pair(BOTH);
+    linked.set_view(0, 40, 30.0);
+    linked.set_view(1, 40, 30.0);
+    linked.frames(2);
+
+    // What Alt+Shift+→ does.
+    linked.members[0].card.scroll_to_latest_for_user();
+    linked.frames(4);
+    assert_eq!(
+        linked.view(0),
+        HorizontalViewport {
+            visible: 40,
+            right_offset: 0.0
+        },
+        "the zoom stays"
+    );
+    let (a, b) = (linked.range(0), linked.range(1));
+    assert_eq!(a.right, b.right, "the follower followed the scroll");
+    assert!(near(a.left, b.left, HOUR as f64));
+}
+
+#[test]
 fn a_reset_is_newer_than_a_linked_pan_the_chart_has_not_heard_yet() {
     // After one step of the drag the first chart is still where it started, so the reset changes
     // nothing there is to publish; after six it has been following and the reset moves it back.
