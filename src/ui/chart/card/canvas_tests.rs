@@ -10,7 +10,7 @@ use crate::model::chart::canvas::{
 use crate::model::chart::kind::LineDash;
 use crate::model::chart::sync::BarPeriod;
 use crate::model::chart::viewport::MIN_VISIBLE as MIN_VISIBLE_CANDLES;
-use crate::model::{ChartCanvas, IndicatorConfig, MomentFormat, SmallPrices};
+use crate::model::{ChartCanvas, IndicatorConfig, MagnetMode, MomentFormat, SmallPrices};
 use crate::service::work_queue::wait_until;
 use crate::ui::chart::buttons::NavAction;
 use crate::ui::replay::overlay::ReplayChartFrame;
@@ -136,6 +136,10 @@ pub(super) struct Harness {
     pub(super) cursor: egui::CursorIcon,
     /// The drawing tool the workspace has armed.
     pub(super) tool: crate::model::Tool,
+    /// The magnet mode active on the drawing toolbar.
+    pub(super) magnet: MagnetMode,
+    /// Keyboard modifiers held during this frame.
+    pub(super) modifiers: egui::Modifiers,
     /// What the drawing layer asked of the store, over all frames.
     pub(super) commands: Vec<crate::model::drawings::DrawingCommand>,
 }
@@ -169,6 +173,8 @@ impl Harness {
             size: SIZE,
             cursor: egui::CursorIcon::Default,
             tool: crate::model::Tool::Cursor,
+            magnet: MagnetMode::Off,
+            modifiers: egui::Modifiers::NONE,
             commands: Vec::new(),
             selected: Vec::new(),
         }
@@ -186,17 +192,18 @@ impl Harness {
         let input = egui::RawInput {
             time: Some(self.clock),
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.size)),
-            events: self
-                .pointer
-                .filter(|at| self.sent != Some(*at))
-                .map(egui::Event::PointerMoved)
-                .into_iter()
+            events: std::iter::once(egui::Event::ModifiersChanged(self.modifiers))
+                .chain(
+                    self.pointer
+                        .filter(|at| self.sent != Some(*at))
+                        .map(egui::Event::PointerMoved),
+                )
                 .chain(self.button.take().zip(self.pointer).map(|(pressed, pos)| {
                     egui::Event::PointerButton {
                         pos,
                         button: self.held_button,
                         pressed,
-                        modifiers: egui::Modifiers::NONE,
+                        modifiers: self.modifiers,
                     }
                 }))
                 .chain(
@@ -209,7 +216,7 @@ impl Harness {
                                 pos,
                                 button: self.held_button,
                                 pressed,
-                                modifiers: egui::Modifiers::NONE,
+                                modifiers: self.modifiers,
                             })
                         }),
                 )
@@ -241,11 +248,13 @@ impl Harness {
         );
         let (indicators, drawings) = (&self.indicators, &self.drawings);
         let tool = self.tool;
+        let magnet = self.magnet;
         let selected = self.selected.clone();
         let commands = &mut self.commands;
         let mut output = self.ctx.run_ui(input, |ui| {
             let mut drawing = DrawingFrame::new(drawings, tool, None, 1)
                 .with_selection(selected.clone())
+                .with_behavior(magnet, false)
                 .with_view(Timeframe::HOUR_1, false);
             let mut replay = ReplayChartFrame {
                 selecting: picking,
@@ -875,6 +884,48 @@ fn a_place_past_the_newest_bar_is_the_same_time_to_the_axis_the_sync_and_a_drawi
     );
     let anchor = pointer.hover_anchor.expect("a place for a drawing");
     assert_eq!(anchor.time_ms, monday);
+}
+
+#[test]
+fn hover_crosshair_snaps_to_candles_when_drawing_with_magnet_or_command() {
+    let mut harness = zoomed(100, 0.0);
+    harness.draw();
+    let view = harness.card.drawn.clone().expect("drawn view");
+    let scale = view.scale();
+    let plot_top = view.plot.top() + view.top_inset;
+    let slot = (view.start..view.end)
+        .find(|&i| scale.y(harness.candles[i].high) - 8.0 > plot_top + 4.0)
+        .expect("visible bar with room above its high");
+    let bar_high = harness.candles[slot].high;
+    let x = view.slots().centre(slot as f64);
+    // 8 px above the bar's high (within WEAK_RADIUS = 20 px, strictly above all OHLC prices).
+    let y_above_high = scale.y(bar_high) - 8.0;
+    let raw_price = scale.price(y_above_high);
+    assert!(raw_price > bar_high);
+    harness.pointer = Some(Pos2::new(x, y_above_high));
+
+    // Resting Cursor + Ctrl held: crosshair stays at the raw pointer price.
+    harness.tool = crate::model::Tool::Cursor;
+    harness.modifiers = egui::Modifiers::COMMAND;
+    let (_, pointer) = harness.draw();
+    assert_eq!(pointer.hover_level, Some(HoverLevel::Price(raw_price)));
+
+    // Armed Rectangle + Ctrl held (Magnet Off -> Weak): crosshair snaps to the bar's high before clicking.
+    harness.tool = crate::model::Tool::Rectangle;
+    let (_, pointer) = harness.draw();
+    assert_eq!(pointer.hover_level, Some(HoverLevel::Price(bar_high)));
+    assert_eq!(pointer.hover_anchor.map(|a| a.price), Some(bar_high));
+
+    // Armed Rectangle + Strong Magnet + Ctrl held: Ctrl turns it off back to raw pointer price.
+    harness.magnet = MagnetMode::Strong;
+    let (_, pointer) = harness.draw();
+    assert_eq!(pointer.hover_level, Some(HoverLevel::Price(raw_price)));
+
+    // Armed Freehand Brush + Strong Magnet: never snaps.
+    harness.modifiers = egui::Modifiers::NONE;
+    harness.tool = crate::model::Tool::Brush;
+    let (_, pointer) = harness.draw();
+    assert_eq!(pointer.hover_level, Some(HoverLevel::Price(raw_price)));
 }
 
 #[test]

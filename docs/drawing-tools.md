@@ -405,8 +405,9 @@ measured:** pictures, and whether the 5 steps change with another `smooth` value
 
 The strip's magnet cycles Off → Weak → Strong. Strong snaps an anchor to the open, high, low or
 close of the nearest bar; Weak only within 20 px. Holding ⌘/Ctrl turns it on when it is off and off
-when it is on (**doc**). It acts on placement and on handle drags, never on freehand samples or on
-moving a whole drawing, and it reads the constructed bars the chart draws (Renko bricks…) cut at
+when it is on (**doc**). It acts on the hover crosshair while a non-freehand tool or handle drag is
+active, on placement and on handle drags, never on freehand samples or on moving a whole drawing, and
+it reads the constructed bars the chart draws (Renko bricks…) cut at
 the replay cursor, so it cannot reach a bar replay has not shown.
 
 Keep drawing (off by default, as TradingView's "Stay in drawing mode" is) stays on the tool after

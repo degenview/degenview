@@ -1,0 +1,15 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Holding Ctrl or Cmd (or using the Magnet tool) now snaps the hover crosshair onto a candle's OHLC price before clicking while a drawing tool or handle drag is active.",
+      "de": "Bei aktivem Zeichenwerkzeug oder beim Ziehen eines Griffs springt das Fadenkreuz beim Halten von Strg bzw. Cmd (oder aktiviertem Magneten) schon vor dem Klick auf den OHLC-Kurs der Kerze.",
+      "es": "Mantener Ctrl o Cmd (o usar el imán) ahora ajusta la cruz al precio OHLC de la vela antes de hacer clic mientras hay una herramienta de dibujo o un tirador activo.",
+      "hi": "जब कोई ड्रॉइंग टूल या हैंडल ड्रैग सक्रिय हो, तो Ctrl या Cmd दबाए रखने (या मैग्नेट चालू होने) पर क्लिक करने से पहले ही क्रॉसहेयर कैंडल के OHLC मूल्य पर स्नैप होता है।",
+      "pl": "Przytrzymanie Ctrl lub Cmd (albo włączenie magnesu) przy aktywnym narzędziu rysowania lub przeciąganiu uchwytu przyciąga teraz krzyżyk do ceny OHLC świecy jeszcze przed kliknięciem.",
+      "ru": "При активном инструменте рисования или перетаскивании маркера удержание Ctrl или Cmd (либо включённый магнит) теперь привязывает перекрестие к цене OHLC свечи ещё до клика.",
+      "zh": "在启用绘图工具或拖拽控制点时，按住 Ctrl 或 Cmd（或开启磁铁）现在会在点击前就把十字准星吸附到 K 线的开高低收价格上。"
+    }
+  }
+]

@@ -1119,6 +1119,31 @@ impl DrawingLayer {
         self.claims_drag()
     }
 
+    /// Effective magnet mode for hover preview and crosshair snapping: active when picking a script
+    /// point, when a non-freehand drawing tool is armed, or while dragging a drawing handle; off
+    /// while the resting cursor is idle so Ctrl/Cmd never jerks the resting crosshair.
+    pub(in crate::ui) fn hover_magnet(
+        &self,
+        tool: Tool,
+        magnet: MagnetMode,
+        picking_point: bool,
+        modifiers: egui::Modifiers,
+    ) -> MagnetMode {
+        if picking_point || tool == Tool::Ruler {
+            return magnet.inverted(modifiers.command);
+        }
+        let editing_handle = matches!(
+            &self.gesture,
+            Some(Gesture::Edit(edit)) if edit.part != Part::Body
+        );
+        let armed = tool != Tool::Cursor && tool.spec().placement != Placement::Freehand;
+        if (armed || editing_handle) && !modifiers.shift {
+            magnet.inverted(modifiers.command)
+        } else {
+            MagnetMode::Off
+        }
+    }
+
     /// The anchor a placed or dragged point lands on: on the bar under the pointer, its price
     /// snapped by the magnet (inverted while the invert key is held; Shift holds it off, and a
     /// freehand stroke never takes it).
