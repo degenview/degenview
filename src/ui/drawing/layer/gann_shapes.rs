@@ -84,6 +84,7 @@ fn ray_label(text: String, color: Rgba, end: Pos2, area: Rect) -> Option<PivotLa
         push: vec2(0.0, -1.0),
         edge,
         on_select: false,
+        on_lines: 0..0,
     })
 }
 
@@ -441,6 +442,7 @@ fn readout(
         push: vec2(0.0, 1.0),
         edge,
         on_select: false,
+        on_lines: 0..0,
     };
     let center = boxed.center();
     let mut labels = vec![

@@ -156,6 +156,7 @@ fn segment_label(
         push,
         edge: vec2(edge_x, edge_y),
         on_select: false,
+        on_lines: 0..0,
     })
 }
 
@@ -189,6 +190,7 @@ fn vertical_label(
         push: vec2(0.0, if edge_y > 0.0 { -1.0 } else { 1.0 }),
         edge: vec2(edge_x, edge_y),
         on_select: false,
+        on_lines: 0..0,
     })
 }
 
@@ -281,16 +283,20 @@ fn horizontal_levels(
         let color = look(&row.level, style);
         let near_plot =
             row.y >= proj.plot.top() - OFF_PLOT && row.y <= proj.plot.bottom() + OFF_PLOT;
-        if near_plot && span.0 < span.1 {
+        let line = (near_plot && span.0 < span.1).then(|| {
             screen.styled.push(styled(
                 vec![pos2(span.0, row.y), pos2(span.1, row.y)],
                 &row.level,
                 color,
             ));
-        }
+            screen.styled.len() - 1
+        });
         let text = |_: f32| label_text(proj, fib, f64::from(row.ratio), Some(row.price));
         let ends = (pos2(span.0, row.y), pos2(span.1, row.y));
-        if let Some(label) = segment_label(text, color, ends, push, fib, proj.plot) {
+        if let Some(mut label) = segment_label(text, color, ends, push, fib, proj.plot) {
+            if let Some(line) = line {
+                label.set_on_row(line);
+            }
             screen.labels.push(label);
         }
     }
@@ -398,9 +404,11 @@ fn channel(style: &DrawingStyle, fib: &FibStyle, proj: &Projection, anchors: &[P
         };
         let color = look(level, style);
         screen.styled.push(styled(vec![from, to], level, color));
+        let line = screen.styled.len() - 1;
         let text =
             |y: f32| label_text(proj, fib, f64::from(level.ratio), Some(proj.scale.price(y)));
-        if let Some(label) = segment_label(text, color, (from, to), push, fib, plot) {
+        if let Some(mut label) = segment_label(text, color, (from, to), push, fib, plot) {
+            label.set_on_row(line);
             screen.labels.push(label);
         }
     }
@@ -473,8 +481,9 @@ fn time_tool(
             &level,
             color,
         ));
+        let line = screen.styled.len() - 1;
         if fib.show_labels
-            && let Some(label) = vertical_label(
+            && let Some(mut label) = vertical_label(
                 fib::level_label(f64::from(level.ratio), false),
                 color,
                 x,
@@ -482,6 +491,7 @@ fn time_tool(
                 plot,
             )
         {
+            label.set_on_column(line);
             screen.labels.push(label);
         }
     }
@@ -531,11 +541,15 @@ fn rings(
     for (index, level) in levels.iter().enumerate() {
         let ring = ring_of(level.ratio);
         let color = look(level, style);
+        // The curve may be in several runs (it leaves the plot and comes back): the label is
+        // set on all of them.
+        let first_run = screen.styled.len();
         if let Some(runs) = fib_geometry::arc(ring.center, ring.rx, ring.ry, ring.range, plot) {
             for run in runs.into_iter().filter(|run| run.len() >= 2) {
                 screen.styled.push(styled(run, level, color));
             }
         }
+        let runs = first_run..screen.styled.len();
         let disc = fib_geometry::disc(ring.center, ring.rx, ring.ry, ring.range, ring.apex, plot);
         if index > 0 {
             let polygon = fib_geometry::annulus(&disc, &inner);
@@ -556,6 +570,7 @@ fn rings(
                 push: vec2(0.0, -1.0),
                 edge: vec2(0.0, 0.0),
                 on_select: false,
+                on_lines: runs,
             });
         }
     }
@@ -825,6 +840,7 @@ pub(super) fn fan_labels(
                 push: vec2(0.0, -1.0),
                 edge,
                 on_select: false,
+                on_lines: 0..0,
             });
         }
     }

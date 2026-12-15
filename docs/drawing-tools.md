@@ -116,6 +116,21 @@ moves. Nothing derived is stored: a drawing holds its anchors and its style.
 - **Text** along a line is turned to follow it (never upside down) by `TextShape`; its
   horizontal alignment places it along the visible stretch and its vertical alignment above, on or
   below. A vertical line's text reads up the line or across it (`TextOrientation`).
+  Text set **on** the line is not struck through: a line's with vertical alignment Middle, a
+  vertical line's centred across it (`TextPlace::Column`). The line is stroked around the text's
+  turned box plus `CUT_MARGIN` (`Shown::room_on_line`, `geometry::line::cut_out`), every line it
+  crosses (a channel's other edge is cut only where the box reaches it). Text above or below,
+  hidden, being edited, or only the "Add text" invitation leaves the line whole. The box is the
+  one `line_text_box` / `column_text_box` places the text by, so the gap cannot drift from the
+  text. Pieces of line under 3 px left beside the text are not stroked (a stray dot). Dashes
+  start afresh after the gap. **Measured on TradingView 2026-12-15** (built-in browser, canvas
+  pixels): the line is cut on sloped, vertical and left-aligned text and behind a Fibonacci level's
+  centred label, with about 7 px between glyphs and line each side (14 and 12 px type), hence
+  `CUT_MARGIN` 6 from the laid-out box. A line sloped 32° left 6.5 px along the line each side of
+  the glyphs, the same as a level one. The text and
+  level labels are laid out before any line is stroked (`layout_labels`, `shown_in_place`).
+  `text_gap_tests.rs` sweeps every tool and alignment; its ignored `text_gap_gallery` writes
+  pictures (`DEGENVIEW_GALLERY_DIR=<dir>`).
 
 ### Text on lines, edited in place
 

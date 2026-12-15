@@ -35,6 +35,8 @@ mod table_shapes;
 mod tests;
 mod text;
 mod text_edit;
+#[cfg(test)]
+mod text_gap_tests;
 mod volume_shapes;
 
 use super::geometry as geo;
