@@ -67,6 +67,9 @@ const OPTIONS_WIDTH: f32 = 1320.0;
 const SHEET_EASE: f32 = 16.0;
 /// The narrowest the picker gets: still wide enough for every tab plus the pull-down's icon.
 const MIN_WIDTH: f32 = 560.0;
+/// The smallest window the picker's sheet fits whole: its narrowest width and least height, with
+/// the 24 a side it keeps from the window's edges. A window that hosts the picker is no smaller.
+pub const MIN_HOST_SIZE: [f32; 2] = [MIN_WIDTH + 48.0, 400.0 + 48.0];
 const PADDING: f32 = 20.0;
 const TABS: f32 = 52.0;
 const FOOTER: f32 = 52.0;
@@ -115,6 +118,8 @@ pub enum PickMode {
     Add,
     /// Compare markets on the focused chart (the Compare button): a pick draws it over the chart.
     Compare,
+    /// Select a market for an independent script alert.
+    Alert,
     /// Add markets to a watchlist (its plus): a pick follows the market, and the picker stays open
     /// for the next. [`SymbolPicker::open_for_watchlist`] names the list.
     Watchlist,
@@ -127,6 +132,10 @@ pub enum PickKind {
     Add,
     Overlay,
     Watchlist,
+}
+
+pub(crate) fn supports_script_alert_market(source: DataSource) -> bool {
+    !source.is_prediction_market() && source != DataSource::CoinMarketCap
 }
 
 /// What a pick picks: a market, or a view of the user's portfolios.
@@ -331,6 +340,11 @@ impl SymbolPicker {
     /// text selected so typing replaces it. `source` is that chart's, `None` with no chart.
     pub fn open(&mut self, current: &str, source: Option<DataSource>) {
         self.open_for(current, source, PickMode::Chart);
+    }
+
+    /// Opens the picker to choose which market an alert evaluates.
+    pub(crate) fn open_for_alert(&mut self, current: &str, source: Option<DataSource>) {
+        self.open_for(current, source, PickMode::Alert);
     }
 
     /// Opens the picker to add a chart: nothing is searched for at first (recent and popular
@@ -717,6 +731,15 @@ impl SymbolPicker {
                     .push((rows.items.len(), tr!("Crypto market cap").to_owned()));
                 rows.items.extend(caps.into_iter().map(Item::Market));
             }
+            let vietnam: Vec<SearchResult> = search::vietnam_indices()
+                .into_iter()
+                .filter(in_scope)
+                .collect();
+            if !vietnam.is_empty() {
+                rows.heads
+                    .push((rows.items.len(), tr!("Vietnam indices").to_owned()));
+                rows.items.extend(vietnam.into_iter().map(Item::Market));
+            }
             return rows;
         }
         let recent: Vec<SearchResult> = self
@@ -927,7 +950,7 @@ impl SymbolPicker {
     /// What a pick in this mode does by default (a click, Return).
     fn default_kind(&self) -> PickKind {
         match self.mode {
-            PickMode::Chart => PickKind::Replace,
+            PickMode::Chart | PickMode::Alert => PickKind::Replace,
             PickMode::Add => PickKind::Add,
             PickMode::Compare => PickKind::Overlay,
             PickMode::Watchlist => PickKind::Watchlist,
@@ -938,6 +961,7 @@ impl SymbolPicker {
     fn add_kind(&self) -> PickKind {
         match self.mode {
             PickMode::Watchlist => PickKind::Watchlist,
+            PickMode::Alert => PickKind::Replace,
             _ => PickKind::Add,
         }
     }
@@ -950,10 +974,10 @@ impl SymbolPicker {
     /// What Return, ⇧Return or ⌥Return does on `item`: fold an event, or use what the row stands
     /// for.
     fn use_item(&mut self, item: &Item, keys: &Keys, env: &Env) -> Option<Output> {
-        if self.open_row(item) {
+        let offer = Offer::of(self.mode, Some(item), env);
+        if (self.mode == PickMode::Alert && !offer.enabled) || self.open_row(item) {
             return None;
         }
-        let offer = Offer::of(self.mode, Some(item), env);
         let kind = if keys.add {
             self.add_kind()
         } else if keys.overlay && offer.overlay != Overlay::Unavailable {
@@ -1047,6 +1071,11 @@ impl SymbolPicker {
     fn commit(&mut self, pick: Pick, kind: PickKind, env: &Env) -> Option<Output> {
         if kind == PickKind::Watchlist && offer::holds_market(self.mode, &pick.instrument(), env) {
             self.added = None;
+            return None;
+        }
+        if self.mode == PickMode::Alert
+            && !matches!(&pick, Pick::Market(result) if supports_script_alert_market(result.source))
+        {
             return None;
         }
         self.pick_needs_credentials = None;

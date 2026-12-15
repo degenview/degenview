@@ -360,7 +360,7 @@ impl<'source> Lexer<'source> {
             state.diagnostics.push(Diagnostic::error(
                 "PINE1001",
                 DiagnosticCategory::Lexical,
-                format!("Unexpected character '{character}'."),
+                unexpected_character_message(character),
                 line.range(start, start + 1),
             ));
         }
@@ -510,6 +510,30 @@ fn join_multiline_strings<'a>(lines: &[&'a str]) -> Vec<(std::borrow::Cow<'a, st
         }
     }
     joined
+}
+
+/// Names an unexpected character; one that draws nothing (a zero-width space, a no-break space,
+/// a byte order mark) is given by code point, since the message would show an empty pair of quotes.
+fn unexpected_character_message(character: char) -> String {
+    let invisible = character.is_whitespace()
+        || character.is_control()
+        || matches!(
+            character,
+            '\u{ad}'
+                | '\u{200b}'..='\u{200f}'
+                | '\u{202a}'..='\u{202e}'
+                | '\u{2060}'..='\u{2064}'
+                | '\u{2066}'..='\u{2069}'
+                | '\u{feff}'
+        );
+    if invisible {
+        format!(
+            "Unexpected invisible character U+{:04X}; delete it or retype the line.",
+            u32::from(character)
+        )
+    } else {
+        format!("Unexpected character '{character}'.")
+    }
 }
 
 /// The quote still open at the end of `line` when it starts with `open` already open.
@@ -803,6 +827,20 @@ mod tests {
             })
             .collect();
         assert_eq!(strings, ["line\nnext", "it's", "open"]);
+    }
+
+    #[test]
+    fn names_invisible_characters_by_code_point() {
+        let result = lex("x = 1\u{200b}\u{a0}");
+        let messages: Vec<&str> = result
+            .diagnostics
+            .iter()
+            .map(|diagnostic| diagnostic.message.as_str())
+            .collect();
+        assert_eq!(messages.len(), 2);
+        assert!(messages[0].contains("U+200B"), "{messages:?}");
+        assert!(messages[1].contains("U+00A0"), "{messages:?}");
+        assert!(lex("@").diagnostics[0].message.contains("'@'"));
     }
 
     #[test]

@@ -32,8 +32,10 @@ pub(super) struct LiveOverlays<'a> {
     pub scale_pick: Option<ScalePick>,
     pub session: Option<SessionMode>,
     pub overlay_action: Option<indicator_action::Action>,
-    /// The indicator a middle click asked to take off.
-    pub indicator_removal: Option<indicator_action::Action>,
+    /// What a click on an indicator asked for: to select it, or to take it off.
+    pub indicator_clicked: Option<indicator_action::Action>,
+    /// The source lifted to the front under the pointer.
+    pub raised: Option<Source>,
     pub on_overlay_card: bool,
     pub events: events::PointerOutcome,
     /// Whether a press on an event marker is the marker's this frame.
@@ -97,14 +99,29 @@ impl Overlays for LiveOverlays<'_> {
         self.response.hover_pos()
     }
 
-    fn removal_click(&self) -> Option<Pos2> {
+    fn selected_indicator(&self) -> Option<IndicatorKey> {
+        self.card.selected_indicator()
+    }
+
+    fn raised(&mut self, stack: &Stack, painter: &egui::Painter, plot: Rect) -> Option<Source> {
+        self.raised = match self.card.raising {
+            Raising::Off => None,
+            Raising::Held => self.card.raised,
+            Raising::At(at) if plot.contains(at) => stack.under(painter, at, self.card.raised),
+            Raising::At(_) => None,
+        };
+        self.raised
+    }
+
+    fn indicator_click(&self) -> Option<(Pos2, Click)> {
         self.card.indicator_click
     }
 
-    fn remove_indicator(&mut self, key: IndicatorKey) {
-        self.indicator_removal = Some(match key {
-            IndicatorKey::BuiltIn(kind) => indicator_action::Action::Remove(kind),
-            IndicatorKey::Script(id) => indicator_action::Action::RemoveScript(id),
+    fn clicked_indicator(&mut self, key: IndicatorKey, click: Click) {
+        self.indicator_clicked = Some(match (click, key) {
+            (Click::Select, key) => indicator_action::Action::Select(key),
+            (Click::Remove, IndicatorKey::BuiltIn(kind)) => indicator_action::Action::Remove(kind),
+            (Click::Remove, IndicatorKey::Script(id)) => indicator_action::Action::RemoveScript(id),
         });
     }
 

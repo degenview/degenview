@@ -11,6 +11,7 @@
 
 use crate::market::bucket::Grid;
 use crate::market::session::SessionMode;
+use crate::market::vietnam_hours;
 use crate::market::yahoo_listing;
 use crate::{DataSource, Timeframe};
 use std::time::Duration;
@@ -108,6 +109,11 @@ impl DataSource {
             return !(yahoo_listing::is_open(symbol, now_ms)
                 || yahoo_listing::is_open(symbol, now_ms - SETTLING_MS));
         }
+        if self == Self::Vci {
+            // Vietnam's exchanges: their own hours, not New York's.
+            return !(vietnam_hours::is_open(now_ms)
+                || vietnam_hours::is_open(now_ms - SETTLING_MS));
+        }
         if !grid.is_us_session() {
             return false;
         }
@@ -148,17 +154,22 @@ impl DataSource {
 
     /// Whether a watchlist polls this source's quotes although its socket carries its prices:
     /// Tiingo's poll is what downloads the history it keeps, biquote's socket says neither
-    /// whether a market is open nor what its day's change is measured from, and Bitstamp's and
-    /// KuCoin's carry the last price alone.
+    /// whether a market is open nor what its day's change is measured from, Bitstamp's and
+    /// KuCoin's carry the last price alone, and Alpaca's trades say nothing of the previous close,
+    /// the volume or the extended hours' price.
     pub fn polls_beside_its_stream(self) -> bool {
         self.answers_from_kept_prices()
-            || matches!(self, Self::Biquote | Self::Bitstamp | Self::KuCoin)
+            || matches!(
+                self,
+                Self::Biquote | Self::Bitstamp | Self::KuCoin | Self::Alpaca
+            )
     }
 
     /// Whether a tick of this source's socket is the last trade's price and nothing else: the
-    /// day's figures beside it are the last poll's.
+    /// day's figures beside it are the last poll's. True of the crypto exchanges whose sockets
+    /// send prices, and of Alpaca's trades.
     pub fn ticks_are_bare_trades(self) -> bool {
-        matches!(self, Self::Bitstamp | Self::KuCoin)
+        matches!(self, Self::Bitstamp | Self::KuCoin | Self::Alpaca)
     }
 
     /// Whether a tick of this source's socket does not say whether its market is open, so only
@@ -205,6 +216,25 @@ impl DataSource {
 mod tests {
     use super::*;
     use crate::calendar::parse_iso8601;
+
+    #[test]
+    fn a_vietnamese_shares_bars_settle_after_its_own_close_not_new_yorks() {
+        let settled = |text: &str| {
+            DataSource::Vci.bars_are_settled(
+                "FPT",
+                SessionMode::Regular,
+                parse_iso8601(text).unwrap(),
+            )
+        };
+        // Monday 2026-12-14 on the Ho Chi Minh clock: 10:00 trades, 14:55 is the settling
+        // minutes after the close, 15:10 is settled, and so is the evening.
+        assert!(!settled("2026-12-14T03:00:00Z"));
+        assert!(!settled("2026-12-14T07:55:00Z"));
+        assert!(settled("2026-12-14T08:10:00Z"));
+        assert!(settled("2026-12-14T14:00:00Z"));
+        // Saturday.
+        assert!(settled("2026-12-12T03:00:00Z"));
+    }
 
     #[test]
     fn a_stocks_bars_are_settled_outside_the_session_and_its_late_data() {
@@ -378,7 +408,12 @@ mod tests {
             );
             assert_eq!(
                 source.polls_beside_its_stream(),
-                matches!(source, Tiingo | Biquote | Bitstamp | KuCoin),
+                matches!(source, Tiingo | Biquote | Bitstamp | KuCoin | Alpaca),
+                "{source:?}"
+            );
+            assert_eq!(
+                source.ticks_are_bare_trades(),
+                matches!(source, Bitstamp | KuCoin | Alpaca),
                 "{source:?}"
             );
         }

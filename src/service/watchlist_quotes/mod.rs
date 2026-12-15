@@ -10,6 +10,7 @@ mod book;
 mod engine;
 #[cfg(test)]
 mod live_tests;
+mod login;
 pub(in crate::service) mod provider;
 mod quote_stream;
 
@@ -28,6 +29,7 @@ use crate::service::venues;
 use degenview_market::venue::streams::{QuoteStream, StreamTick};
 use degenview_market_core::{DataSource, InstrumentId};
 use engine::Engine;
+use login::LoginWatch;
 use provider::LiveProvider;
 use quote_stream::QuoteSocket;
 use std::collections::HashMap;
@@ -36,9 +38,14 @@ use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-/// How often the loop drains the tick channel: a busy feed becomes a few updates
-/// a second per product.
+/// How often the loop drains the tick channel: a busy feed becomes a few updates a second per
+/// product.
 const TICK: Duration = Duration::from_millis(250);
+
+/// How often it does while a socket that follows one row (`QuoteStream::focused_only`) is open: one
+/// stock's trades show as they come, up to twenty book and repaint updates a second. Every other
+/// feed keeps the slower pace, so a watchlist of coins costs no more than it did.
+const FOCUSED_TICK: Duration = Duration::from_millis(50);
 
 #[derive(Clone)]
 pub struct WatchlistQuoteCoordinator {
@@ -97,6 +104,12 @@ impl WatchlistQuoteCoordinator {
         lock(&self.inner.engine).update_leased(owner, instruments, visible, now_ms());
     }
 
+    /// The market `owner`'s sidebar has selected: the only one a socket that follows the focused
+    /// row streams (Alpaca's), and `None` for no selection.
+    pub fn set_sidebar_focus(&self, owner: u64, focus: Option<InstrumentId>) {
+        lock(&self.inner.engine).set_focus(owner, focus, now_ms());
+    }
+
     /// Drops a window's demand when it closes.
     pub fn release(&self, owner: u64) {
         lock(&self.inner.engine).release(owner, now_ms());
@@ -131,11 +144,26 @@ fn run(
         .filter_map(|venue| Some((venue.info().id, venue.quote_stream()?)))
         .collect();
     let mut last_round = i64::MIN / 2;
+    // A key saved, replaced or removed opens, reopens or closes the socket that signs in with it
+    // without a restart, so each socket's login stamp is read every tick (an atomic).
+    let mut logins = LoginWatch::new(&streamed);
     let mut seen_revision = book.revision();
 
     while !shutdown.load(Ordering::Acquire) {
-        std::thread::sleep(TICK);
+        let focused_open = streamed
+            .iter()
+            .any(|&(source, stream)| stream.focused_only() && sockets.contains_key(&source));
+        std::thread::sleep(if focused_open { FOCUSED_TICK } else { TICK });
         let now = now_ms();
+        let changed = logins.changed(&streamed);
+        if !changed.is_empty() {
+            lock(engine).refresh_supplies(provider.as_ref(), now);
+            // A replaced key is used by a new connection; removing the open one makes the next
+            // pass open it with the keys now saved.
+            for source in changed {
+                sockets.remove(&source);
+            }
+        }
         let (streams, interval, active, renew) = {
             let mut guard = lock(engine);
             guard.expire_leases(now);

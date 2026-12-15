@@ -14,6 +14,35 @@ use std::collections::HashMap;
 use std::time::Instant;
 
 impl PreviewState {
+    pub(in crate::pine_studio) fn alert_market(
+        &self,
+    ) -> crate::ui::alert::pine_editor::PineAlertMarket {
+        crate::ui::alert::pine_editor::PineAlertMarket {
+            symbol_key: degenview_market_core::InstrumentId::new(
+                self.market.source,
+                &self.market.ticker,
+            )
+            .key(),
+            timeframe: self.timeframe.interval().to_owned(),
+            construction: self.card.construction(self.market.source),
+        }
+    }
+
+    pub(in crate::pine_studio) fn alert_inputs(
+        &self,
+        script_id: &str,
+    ) -> HashMap<String, crate::model::pine::instance::StoredInput> {
+        let values = if self.script_id.as_deref() == Some(script_id) {
+            self.input_values.clone()
+        } else {
+            self.inputs_store.inputs(script_id)
+        };
+        values
+            .iter()
+            .map(|(key, value)| (key.clone(), value.into()))
+            .collect()
+    }
+
     pub(super) fn source_changed(&mut self, input: &PreviewInput) {
         self.script_type = Some(input.script_type);
         self.script_title = Some(input.name.clone());

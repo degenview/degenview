@@ -89,7 +89,9 @@ fn a_new_profile_has_no_venue_enabled_and_lists_every_one_to_choose_from() {
             TradingVenue::Paper,
             TradingVenue::Broker(COINBASE),
             TradingVenue::Broker(SANDBOX),
-            TradingVenue::Broker(degenview_brokers::binance::ID)
+            TradingVenue::Broker(degenview_brokers::binance::ID),
+            TradingVenue::Broker(degenview_brokers::kraken::ID),
+            TradingVenue::Broker(degenview_brokers::okx::ID)
         ]
     );
     let kinds: Vec<VenueKind> = hub.infos().iter().map(|info| info.kind).collect();
@@ -99,6 +101,8 @@ fn a_new_profile_has_no_venue_enabled_and_lists_every_one_to_choose_from() {
             VenueKind::Simulated,
             VenueKind::Live,
             VenueKind::Test,
+            VenueKind::Live,
+            VenueKind::Live,
             VenueKind::Live
         ],
         "the sandbox is not real money"

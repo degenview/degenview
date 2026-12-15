@@ -149,18 +149,18 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     strike and the put at the right**, each its own contract. The bar (`options/rows.rs`) has the
     back button, the ticker, its price and who lists the chain; under it **Calls** and **Puts**
     head their halves and the columns are captioned. A side shows, outermost first, Delta,
-    Breakeven, IV, Theo price, Last, Bid × Ask, Distance (the strike's gap to the share), Volume
+    Breakeven, IV, Last, Bid, Ask, Distance (the strike's gap to the share), Volume
     (with volume over open interest under it) and Open int. (with a bar as long as its share of
     the date's largest, green for calls and red for puts); the put side mirrors the call side with
-    Open int. next to the strike. Which of them fit is `Geometry`'s choice by need (Bid × Ask,
-    Open int., Volume, Delta, Theo price, Breakeven, Distance, IV, Last; a narrow list drops from
+    Open int. next to the strike (the bid still comes before the ask, `Geometry::put_order`). Which of them fit is `Geometry`'s choice by need (Bid, Ask,
+    Open int., Volume, Delta, IV, Breakeven, Distance, Last; a narrow list drops from
     the end, never the prices) and the rest of the room is shared out in proportion. The sheet is
     wider than on the other tabs (`OPTIONS_WIDTH`) only while a chain is open, and eases between the
     two widths (`SymbolPicker::sheet_width`; it starts at the right one when the picker opens). The
     preview of a contract is lower on chart and higher on figures. The bar says when the date on
     screen ends ("Expires in 5 days", counted in New York days to the 16:00 close;
-    `option_price::days_to_expiry`). **Delta, Theo price and Breakeven are worked out
-    here**, since neither source sends greeks (`degenview_market_core::market::option_price`): the
+    `option_price::days_to_expiry`). **Delta, Breakeven and the preview's Theo price are
+    worked out here**, since neither source sends greeks (`degenview_market_core::market::option_price`): the
     Black–Scholes price and delta from the contract's implied volatility (solved from the middle of its bid and ask with this same model, `option_price::implied_volatility`; the source's own figure only when there is no usable bid and ask: none, crossed, or below what the contract is worth without volatility; the IV column and the preview show the same figure), the share's price
     and the time to 16:00 New York on its expiry day (counted from now while the session is open, else from the last close, as TradingView does: measured on a Sunday, its figures matched this model to a cent with its own IV and three days to run), at one fixed rate (`RISK_FREE_RATE`, 4%, an
     assumption; no source names one) and no dividends, European exercise; Breakeven is the strike
@@ -196,7 +196,7 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     symbol is searched on every venue of the tab (a venue picked in the pull-down does not narrow it,
     as the prefix overrides it) and listed under "POLONIEX isn't supported · matches from
     other venues", and with no match the card reads "POLONIEX isn't supported. Searched: Binance,
-    Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Oanda." A plain miss reads
+    Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Vietcap, Tiingo, Oanda, and biquote." A plain miss reads
     "Nothing matches “zzz”. Searched:
     …" with the venues asked (the pull-down's one, or the tab's). Return on no result does nothing.
   - **A builder's dex is not a venue.** Hyperliquid writes the markets of a third party's dex
@@ -303,7 +303,7 @@ is read as `BTC`, so `xbtusd` finds its `BTC/USD` and ranks it as `btcusd` does)
 5. the rest.
 
 A prediction market has no pair to rank: the Predictions tab keeps each provider's own order,
-Polymarket first. Inside a tier: provider order (Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Tiingo, Oanda, biquote), then quote (the
+Polymarket first. Inside a tier: provider order (Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid, CRYPTOCAP, DEXScreener, CoinGecko, Alpaca, Yahoo Finance, Vietcap, Tiingo, Oanda, biquote), then quote (the
 exchange's main quote first: EUR on Bitvavo, USDT on Binance, OKX, Bybit, Bitget, KuCoin, Gate.io and MEXC, USD on Coinbase, Kraken and Bitstamp, USDC on Hyperliquid, whose perpetuals name no quote and count as that; then USD, USDT, USDC...), then
 a pair before its perpetual (Binance, Bybit and Bitget list `BTCUSDT`, then `BTCUSDT.P`, labelled "Perpetual"), then
 the provider's own order. A coin or a share has no quote and counts as dollars. Each provider still

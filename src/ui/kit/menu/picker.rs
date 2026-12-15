@@ -71,6 +71,38 @@ pub fn menu_picker_hinted(
     enabled: bool,
     hint: &str,
 ) -> Option<usize> {
+    menu_picker_of_height(ui, width, outline::HEIGHT, labels, selected, enabled, hint)
+}
+
+/// `menu_picker` as tall as a text field (`kit::FIELD_HEIGHT`), for a form whose pull-downs sit
+/// among fields of that height, such as the webhook and script alert sheets.
+pub fn menu_picker_field(
+    ui: &mut Ui,
+    width: f32,
+    labels: &[String],
+    selected: usize,
+    enabled: bool,
+) -> Option<usize> {
+    menu_picker_of_height(
+        ui,
+        width,
+        crate::ui::kit::FIELD_HEIGHT,
+        labels,
+        selected,
+        enabled,
+        "",
+    )
+}
+
+fn menu_picker_of_height(
+    ui: &mut Ui,
+    width: f32,
+    height: f32,
+    labels: &[String],
+    selected: usize,
+    enabled: bool,
+    hint: &str,
+) -> Option<usize> {
     let chosen_label = labels.get(selected).map(String::as_str);
     let color = if enabled && chosen_label.is_some() {
         theme::text_primary()
@@ -95,7 +127,7 @@ pub fn menu_picker_hinted(
     } else {
         Sense::hover()
     };
-    let (rect, response) = ui.allocate_exact_size(vec2(width, outline::HEIGHT), sense);
+    let (rect, response) = ui.allocate_exact_size(vec2(width, height), sense);
     let response = crate::ui::accessibility::label(response, current);
     let response = if truncated && !current.is_empty() {
         response.on_hover_text(current)

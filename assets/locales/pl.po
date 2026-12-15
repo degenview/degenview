@@ -1131,10 +1131,6 @@ msgstr "Dodaj obraz"
 msgid "Add in Settings"
 msgstr "Dodaj w Ustawieniach"
 
-#: src/model/alert/pine.rs
-msgid "Add its script to the chart to re-arm it"
-msgstr "Dodaj jego skrypt do wykresu, aby go ponownie uzbroić"
-
 #: src/ui/drawing/properties/fib_pages.rs src/ui/drawing/properties/tests.rs
 msgid "Add level"
 msgstr "Dodaj poziom"
@@ -1194,10 +1190,6 @@ msgstr "Dodaj tajną wartość, którą {token} reprezentuje."
 msgid "Add this provider's API key in Settings to see its quotes"
 msgstr "Dodaj klucz API tego dostawcy w Ustawieniach, aby zobaczyć jego ceny."
 
-#: src/pine_studio/commands.rs
-msgid "Add this script to the focused chart before creating an alert."
-msgstr "Dodaj ten skrypt do skupionego wykresu przed tworzeniem powiadomienia."
-
 #: src/pine_studio/library/script_actions.rs
 msgid "Add to Chart"
 msgstr "Dodaj do wykresu"
@@ -1256,10 +1248,6 @@ msgstr "Dodaj wartości do własnych danych"
 msgid "Add vertex here"
 msgstr "Dodaj wierzchołek tutaj"
 
-#: src/service/provider_message.rs
-msgid "Add your Alpaca API key in Settings to see stock quotes"
-msgstr "Dodaj swój klucz API Alpaca w Ustawieniach, aby zobaczyć ceny akcji."
-
 #: src/service/snapshot/providers/imgbb.rs
 msgid "Add your ImgBB API key in Settings ▸ Snapshots to share."
 msgstr "Dodaj swój klucz API ImgBB w Ustawieniach ▸ Zrzuty, aby udostępniać."
@@ -1296,17 +1284,6 @@ msgstr ""
 #: src/pine_studio/ai/host.rs
 msgid "Add your {provider} API key to start"
 msgstr "Dodaj swój {provider} klucz API, aby rozpocząć"
-
-#: src/ui/fundamentals/message.rs
-msgid "Add your {provider} keys in Settings to load corporate events."
-msgstr ""
-"Dodaj swoje {provider} klucze w Ustawieniach, aby ładować wydarzenia "
-"korporacyjne."
-
-#: src/ui/portfolio/history_notice.rs
-msgid "Add your {venue} key in Settings to price {assets}."
-msgstr ""
-"Dodaj swój {venue} klucz w Ustawieniach, aby uzyskać ceny dla {assets}."
 
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Add {count} choice"
@@ -1426,10 +1403,6 @@ msgstr "Airdrop"
 msgid "Alert"
 msgstr "Alerty"
 
-#: src/ui/alert/pine_editor.rs
-msgid "Alert Webhooks"
-msgstr "Webhooki powiadomień"
-
 #: src/ui/alert/editor.rs
 msgid "Alert me when the price"
 msgstr "Powiadom mnie, gdy cena"
@@ -1458,10 +1431,6 @@ msgstr "Alarmy nie są dostępne dla tego wykresu."
 #: src/ui/alert/center.rs
 msgid "Alerts are only checked while DegenView is open."
 msgstr "Powiadomienia są sprawdzane tylko wtedy, gdy DegenView jest otwarte."
-
-#: src/ui/alert/pine_editor.rs
-msgid "Alerts in this script"
-msgstr "Powiadomienia w tym skrypcie"
 
 #: src/ui/alert/center.rs
 msgid "Alerts keep being checked when DegenView is closed."
@@ -1729,14 +1698,6 @@ msgstr "Alpaca nie wykazuje żadnej dywidendy dla tego papieru wartościowego."
 msgid "Alpaca only shows the secret once."
 msgstr "Alpaca pokazuje sekret tylko raz."
 
-#: src/service/provider_message.rs
-msgid "Alpaca refused your API key. Check it in Settings"
-msgstr "Alpaca odrzuciła Twój klucz API. Sprawdź go w Ustawieniach"
-
-#: src/model/alert/pine.rs
-msgid "Already armed"
-msgstr "Już uzbrojony"
-
 #: src/model/watchlist/mod.rs
 msgid "Already in Watchlist"
 msgstr "Już na liście obserwowanych"
@@ -1985,10 +1946,6 @@ msgstr[2] ""
 "Zastosowano automatycznie · {count} zmian (+{added} −{removed}). Cofnięcie "
 "przywraca stary skrypt."
 
-#: src/ui/alert/pine_editor.rs
-msgid "Applied on {chart} · {timeframe}"
-msgstr "Zastosowano na {chart} · {timeframe}"
-
 #: src/model/chart/template/mod.rs
 msgid "Applied the appearance to {count} chart."
 msgid_plural "Applied the appearance to {count} charts."
@@ -2067,11 +2024,6 @@ msgstr "Zastosuj"
 #: src/model/mcp/operation.rs
 msgid "Apply a script to a chart"
 msgstr "Zastosuj skrypt do wykresu"
-
-#: src/ui/alert/script_list.rs
-msgid "Apply a script with alert() calls, then create an alert from it."
-msgstr ""
-"Zastosuj skrypt z wywołaniami alert(), a następnie utwórz z niego alert."
 
 #: src/pine_studio/drawer/intro.rs
 msgid "Apply a strategy to the preview chart."
@@ -3181,10 +3133,6 @@ msgstr ""
 msgid "Can place orders"
 msgstr "Można składać zlecenia"
 
-#: src/ui/alert/pine_editor.rs
-msgid "Can't arm"
-msgstr "Nie można uzbroić"
-
 #: src/model/portfolio/editor.rs src/ui/paper/account_sheet.rs
 msgid "Can't be negative."
 msgstr "Nie może być ujemne"
@@ -3648,10 +3596,6 @@ msgstr "Wyświetl wszystkie opcje razem na wykresie"
 #: src/ui/workspace/toolbar.rs
 msgid "Chart grid"
 msgstr "Siatka wykresu"
-
-#: src/ui/alert/script_list.rs
-msgid "Chart not open"
-msgstr "Wykres nie jest otwarty"
 
 #: src/model/drawings/tool.rs
 msgid "Chart patterns"
@@ -8130,26 +8074,11 @@ msgid "Fires on each crossing, re-arming in between."
 msgstr ""
 "Wystrzeliwuje się przy każdym przecięciu, rozbrajając się pomiędzy nimi."
 
-#: src/ui/alert/pine_editor.rs
-msgid "Fires on live bars of {chart} · {timeframe}"
-msgstr "Wystrzeliwuje się na żywych świecach {chart} · {timeframe}"
-
 #: src/ui/alert/editor.rs
 msgid "Fires once, then waits until you turn it back on."
 msgstr ""
 "Wystrzeliwuje się raz, a następnie czeka na ponowne włączenie przez "
 "użytkownika."
-
-#: src/ui/alert/pine_editor.rs
-msgid ""
-"Fires only while this chart shows this symbol and timeframe and its live "
-"feed is running. Taking the indicator off the chart stops the alert until "
-"you add its script again and re-arm it."
-msgstr ""
-"Wyzwalany tylko wtedy, gdy ten wykres wyświetla ten symbol i interwał oraz "
-"jego żywy strumień danych jest włączony. Usuwając wskaźnik z wykresu, alert "
-"zostaje zatrzymany, dopóki nie dodasz ponownie jego skryptu i nie aktywujesz "
-"go."
 
 #: src/ui/settings/data_sources/detail.rs
 msgid "First"
@@ -9630,10 +9559,6 @@ msgstr "Wskaźnik"
 msgid "Indicator inputs"
 msgstr "Ustawienia wskaźnika"
 
-#: src/model/alert/pine.rs
-msgid "Indicator removed"
-msgstr "Wskaźnik usunięty"
-
 #: src/model/chart/context/mod.rs src/ui/chart/settings/status_line.rs
 msgid "Indicator titles"
 msgstr "Tytuły wskaźników"
@@ -9843,14 +9768,6 @@ msgstr "Jej przezroczystość określa, jak intensywne jest wypełnienie."
 #: src/ui/chart/card/overlay_card.rs src/ui/chart/settings/overlay.rs
 msgid "Its own scale"
 msgstr "Własna skala"
-
-#: src/model/alert/pine.rs
-msgid ""
-"Its script is on the chart more than once. Remove the extra copies to re-arm "
-"it."
-msgstr ""
-"Jego skrypt jest na wykresie więcej niż raz. Usuń dodatkowe kopie, aby "
-"ponownie go uzbroić."
 
 #: src/ui/settings/data_sources/mod.rs
 msgid ""
@@ -10767,10 +10684,6 @@ msgstr ""
 msgid "Live trading"
 msgstr "Handel na żywo"
 
-#: src/ui/settings/network/dns.rs
-msgid "Live trading requests still use your system's DNS."
-msgstr "Zapytania o handel na żywo nadal korzystają z DNS Twojego systemu."
-
 #: src/ui/broker/chart_trading.rs
 msgid "Live {side} at {broker}"
 msgstr "Handel na żywo na {side} u {broker}"
@@ -11007,10 +10920,6 @@ msgstr ""
 #: src/ui/settings/pine_studio/font_picker/mod.rs
 msgid "Looking for installed fonts…"
 msgstr "Szukanie zainstalowanych czcionek..."
-
-#: src/ui/alert/pine_editor.rs
-msgid "Looking for its alert calls."
-msgstr "Szukanie wywołań alertów"
 
 #: src/ui/broker/panel.rs
 msgid "Looking the order up at the broker…"
@@ -11417,10 +11326,6 @@ msgstr ""
 #: src/ui/webhook/picker.rs
 msgid "Message"
 msgstr "Wiadomość"
-
-#: src/model/alert/pine.rs
-msgid "Message set by the script"
-msgstr "Wiadomość ustawiona przez skrypt"
 
 #: src/ui/pine/logs_view/mod.rs
 msgid ""
@@ -12182,10 +12087,6 @@ msgstr "Brak dostępu"
 msgid "No account"
 msgstr "Brak konta"
 
-#: src/model/alert/pine.rs
-msgid "No alerts in this script"
-msgstr "Brak powiadomień w tym skrypcie"
-
 #: src/ui/broker/panel.rs
 msgid "No balances"
 msgstr "Brak sald"
@@ -12488,10 +12389,6 @@ msgstr "Brak podglądu. Wybierz Podgląd na pasku narzędzi karty, aby go pobra�
 msgid "No price"
 msgstr "Brak ceny"
 
-#: src/ui/alert/center.rs
-msgid "No price alerts yet"
-msgstr "Brak powiadomień o cenie"
-
 #: src/model/chart/context/mod.rs
 msgid "No price at this point"
 msgstr "Brak ceny w tym punkcie"
@@ -12771,10 +12668,6 @@ msgstr "Nieistotne"
 msgid "Not now"
 msgstr "Nie teraz"
 
-#: src/ui/tradingview/words.rs
-msgid "Not on Yahoo Finance; try an Alpaca key"
-msgstr "Nie dostępne w Yahoo Finance; spróbuj z kluczem Alpaca"
-
 #: src/ui/chart/session_stats_view/result.rs
 msgid "Not on this timeframe"
 msgstr "Nie dostępne dla tego interwału"
@@ -12985,10 +12878,6 @@ msgstr "Nic jeszcze tego rozmiaru"
 #: src/ui/tradingview/result.rs
 msgid "Nothing to Import Yet"
 msgstr "Nic do zaimportowania jeszcze"
-
-#: src/ui/alert/pine_editor.rs
-msgid "Nothing to arm yet."
-msgstr "Nic jeszcze do uzbrojenia."
 
 #: src/pine_studio/preview/chart.rs
 msgid "Nothing to chart"
@@ -13501,13 +13390,6 @@ msgstr "Otwórz stronę API Tiingo"
 msgid "Open a Script"
 msgstr "Otwórz skrypt"
 
-#: src/pine_studio/commands.rs
-msgid ""
-"Open a chart first: a script alert watches one chart's market and timeframe."
-msgstr ""
-"Otwórz wykres jako pierwszy: alert skryptu monitoruje rynek i interwał "
-"jednego wykresu."
-
 #: src/ui/chart/indicator_host.rs
 msgid "Open a chart to add indicators to it."
 msgstr "Otwórz wykres, aby dodać do niego wskaźniki."
@@ -13543,10 +13425,6 @@ msgstr "Otwórz w nowej karcie"
 #: src/ui/chart/symbol_picker/detail/mod.rs
 msgid "Open interest"
 msgstr "Otwarte pozycje"
-
-#: src/model/alert/pine.rs
-msgid "Open its chart on the same market to re-arm it"
-msgstr "Otwórz wykres tego samego rynku, aby ponownie aktywować powiadomienie"
 
 #: src/ui/drawing/layer/menu.rs src/ui/drawing/properties/content.rs
 msgid "Open link"
@@ -13782,14 +13660,6 @@ msgstr "Inne liczby"
 #: src/ui/tradingview/choose/symbols.rs
 msgid "Other provider"
 msgstr "Inny dostawca"
-
-#: src/ui/alert/script_list.rs
-msgid "Other session on chart"
-msgstr "Inna sesja na wykresie"
-
-#: src/ui/alert/script_list.rs
-msgid "Other symbol on chart"
-msgstr "Inny symbol na wykresie"
 
 #: src/model/editor_theme/roles.rs
 msgid "Other uses of the name under the caret."
@@ -15165,10 +15035,6 @@ msgstr "Wskaźniki"
 msgid "Ray"
 msgstr "Promień"
 
-#: src/ui/alert/script_list.rs
-msgid "Re-arm"
-msgstr "Ponowne uzbrojenie"
-
 #: src/ui/alert/center.rs
 msgid "Re-arming"
 msgstr "Przeładowanie"
@@ -15255,10 +15121,6 @@ msgstr "Odczytywanie obrazu…"
 #: src/pine_studio/ai/tools.rs
 msgid "Reading the script"
 msgstr "Odczytywanie skryptu"
-
-#: src/ui/alert/pine_editor.rs
-msgid "Reading the script…"
-msgstr "Odczytywanie skryptu…"
 
 #: src/ui/settings/brokers.rs
 msgid "Reading your account…"
@@ -16813,14 +16675,6 @@ msgstr "Widły Schiffa"
 msgid "Script"
 msgstr "Skrypt"
 
-#: src/ui/alert/script_list.rs
-msgid "Script alerts are created from alert() calls in your scripts."
-msgstr "Alerty skryptu są tworzone z wywołań alert() w Twoich skryptach."
-
-#: src/ui/alert/script_list.rs
-msgid "Script changed — re-arm"
-msgstr "Skrypt został zmieniony - ponownie uzbrojony"
-
 #: src/model/alert/pine.rs src/ui/alert/script_list.rs
 msgid "Script deleted"
 msgstr "Skrypt został usunięty"
@@ -16832,10 +16686,6 @@ msgstr "Skrypt nie kompiluje się"
 #: src/pine_studio/sheets.rs
 msgid "Script name"
 msgstr "Nazwa skryptu"
-
-#: src/model/alert/pine.rs
-msgid "Script not loaded"
-msgstr "Skrypt nie został załadowany"
 
 #: src/ui/alert/script_list.rs
 msgid "Script stopped with an error"
@@ -17391,10 +17241,6 @@ msgstr "Skonfiguruj później"
 msgid "Set a level to create the alert."
 msgstr "Ustaw poziom, aby utworzyć powiadomienie."
 
-#: src/model/alert/pine.rs
-msgid "Set by script"
-msgstr "Ustawione przez skrypt"
-
 #: src/workspace/pine/setup/mod.rs
 msgid "Set the “{name}” price for “{script}”"
 msgstr "Ustaw cenę „{name}” dla „{script}”"
@@ -17430,10 +17276,6 @@ msgstr "Skonfiguruj Tiingo do wyszukiwania walut"
 #: src/service/provider_message.rs
 msgid "Set up this provider's API key in Settings first."
 msgstr "Skonfiguruj klucz API tego dostawcy w Ustawieniach jako pierwszy."
-
-#: src/service/provider_message.rs
-msgid "Set up your Alpaca API key before using stock charts."
-msgstr "Skonfiguruj swój klucz API Alpaca przed użyciem wykresów akcji."
 
 #: src/service/provider_message.rs
 msgid "Set up your Oanda account in Settings before using Oanda charts."
@@ -18347,14 +18189,6 @@ msgid "Stocks & forex"
 msgstr "Akcje i waluty"
 
 #: src/ui/chart/symbol_picker/notice.rs
-msgid ""
-"Stocks already work through Yahoo Finance. Free Alpaca API keys add years of "
-"intraday history and an official data feed."
-msgstr ""
-"Akcje już działają przez Yahoo Finance. Bezpłatne klucze API Alpaca dodają "
-"lata historii intraday i oficjalny strumień danych."
-
-#: src/ui/chart/symbol_picker/notice.rs
 msgid "Stocks could not be searched"
 msgstr "Nie można wyszukać akcji"
 
@@ -18595,10 +18429,6 @@ msgstr "Frank szwajcarski"
 msgid "Switch a script on to run it on this chart."
 msgstr "..."
 
-#: src/model/alert/pine.rs
-msgid "Switch its chart to the {session} session to re-arm it"
-msgstr "Przełącz jego wykres na sesję „{session}”, aby go ponownie uzbroić"
-
 #: src/ui/paper/header.rs
 msgid "Switch paper account"
 msgstr "Przełącz konto demonstracyjne"
@@ -18606,10 +18436,6 @@ msgstr "Przełącz konto demonstracyjne"
 #: src/ui/chart/symbol_picker/footer.rs
 msgid "Switch tab"
 msgstr "Przełącz zakładkę"
-
-#: src/ui/chart/session_menu.rs
-msgid "Switches this chart to Alpaca, which needs a free API key."
-msgstr "Przełącza ten wykres na Alpaca, co wymaga bezpłatnego klucza API."
 
 #: src/pine_studio/ai/panel.rs
 msgid "Switches to Edit mode and asks for these changes."
@@ -19202,14 +19028,6 @@ msgstr ""
 msgid "The account orders go to"
 msgstr "Zamówienia konta są kierowane do"
 
-#: src/ui/alert/pine_editor.rs
-msgid ""
-"The alert's message is posted as is. Frequency and re-arming work exactly as "
-"they do for notifications."
-msgstr ""
-"Wiadomość alertu jest wysyłana bez zmian. Częstotliwość i ponowne uzbrojenie "
-"działają dokładnie tak samo jak w przypadku powiadomień."
-
 #: src/host/custom/mod.rs
 msgid "The answer holds no CSV, JSON or JSON Lines rows: {error}"
 msgstr ""
@@ -19702,11 +19520,6 @@ msgid ""
 "The import stopped unexpectedly. Some of it may already have been added."
 msgstr ""
 "Import został niespodziewanie przerwany. Część mogła już zostać dodana."
-
-#: src/model/alert/pine.rs
-msgid "The indicator's script hasn't loaded yet. Try again in a moment."
-msgstr ""
-"Skrypt wskaźnika jeszcze się nie załadował. Spróbuj ponownie za chwilę."
 
 #: src/ui/settings/data_sources/words.rs
 msgid "The interval must be a whole number of minutes."
@@ -20791,14 +20604,6 @@ msgid "This image is too large to draw. Try a different size or background."
 msgstr ""
 "Ten obraz jest zbyt duży, aby go narysować. Spróbuj innego rozmiaru lub tła."
 
-#: src/model/alert/pine.rs
-msgid "This indicator already has an active alert on this chart."
-msgstr "Ten wskaźnik już ma aktywne powiadomienie na tym wykresie."
-
-#: src/model/alert/pine.rs
-msgid "This indicator is no longer applied to the chart."
-msgstr "Ten wskaźnik nie jest już stosowany do tego wykresu."
-
 #: src/model/broker/chart.rs
 msgid "This is not a market the broker can trade."
 msgstr "To nie jest rynek, na którym broker może handlować."
@@ -20982,14 +20787,6 @@ msgstr "Ten skrypt nie ma żadnych wejść ani opcji stylizacji."
 #: src/pine_studio/drawer/intro.rs
 msgid "This script has no inputs yet."
 msgstr "Ten skrypt nie ma jeszcze żadnych wejść."
-
-#: src/pine_studio/commands.rs
-msgid ""
-"This script is applied more than once. Remove the duplicate instance or arm "
-"it from the chart instance you want to watch."
-msgstr ""
-"Ten skrypt jest zastosowany więcej niż raz. Usuń duplikat lub wyłącz go z "
-"wykresu, który chcesz obserwować."
 
 #: src/pine_studio/ai/host.rs
 msgid "This script is too long to send to the assistant."
@@ -21791,15 +21588,6 @@ msgstr "Indeksy USA"
 msgid "US regular hours"
 msgstr "Godziny handlu USA"
 
-#: src/ui/setup/words.rs
-msgid ""
-"US stock data comes from Alpaca, which asks every app for an API key. A free "
-"account is enough. Without one, stock charts use Yahoo Finance."
-msgstr ""
-"Dane dotyczące amerykańskich akcji pochodzą od Alpaca, która żąda klucza API "
-"od każdej aplikacji. Wystarczy bezpłatne konto. Bez niego wykresy akcji "
-"korzystają z Yahoo Finance."
-
 #: src/ui/settings/data_sources/words.rs
 msgid "US stock sessions"
 msgstr "Sesje giełdowe USA"
@@ -21903,10 +21691,6 @@ msgstr "Nierealizowany P&L"
 #: src/ui/alert/center.rs
 msgid "Unsupported"
 msgstr "Nieobsługiwany"
-
-#: src/ui/alert/pine_editor.rs
-msgid "Untitled script"
-msgstr "Nieprzypisany skrypt Pine"
 
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Up"
@@ -22739,10 +22523,6 @@ msgstr "Webhooki"
 msgid "Webhooks {delivered}/{total} delivered"
 msgstr "Webhooks {delivered}/{total} dostarczone"
 
-#: src/ui/alert/script_list.rs
-msgid "Webhooks…"
-msgstr "Webhooks…"
-
 #: src/model/drawings/style.rs src/model/labels.rs
 msgid "Weekly candles"
 msgstr "Świece tygodniowe"
@@ -23076,11 +22856,6 @@ msgstr "Owinięcie tekstu"
 #: src/model/mcp/operation.rs
 msgid "Write a script draft"
 msgstr "Napisz szkic skryptu"
-
-#: src/ui/alert/script_list.rs
-msgid "Write and manage the scripts whose alert() calls appear here"
-msgstr ""
-"Napisz i zarządzaj skryptami, których wywołania alert() pojawiają się tutaj"
 
 #: src/ui/workspace/toolbar.rs
 msgid "Write changes to this layout a moment after you make them."
@@ -23450,6 +23225,14 @@ msgstr "niedźwiedzi"
 #: src/model/watchlist/text.rs
 msgid "biquote markets are written like EURUSD, US500 or AAPL"
 msgstr "Rynki biquote są zapisywane jako EURUSD, US500 lub AAPL"
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Vietnam indices"
+msgstr "Indeksy Wietnamu"
+
+#: src/model/watchlist/text.rs
+msgid "VCI markets are written like FPT or VNINDEX"
+msgstr "Rynki VCI pisze się jak FPT lub VNINDEX"
 
 #: src/ui/chart/settings/appearance.rs
 msgid "bullish"
@@ -25833,10 +25616,6 @@ msgstr "{provider} nie może dostarczyć zakresu świec czasowych"
 msgid "{provider} could not be reached. Trying again shortly."
 msgstr "{provider} nie mógł zostać osiągnięty. Spróbujemy ponownie za chwilę."
 
-#: src/ui/fundamentals/message.rs
-msgid "{provider} did not accept the saved keys."
-msgstr "{provider} nie zaakceptował zapisanych kluczy."
-
 #: src/service/provider_message.rs
 msgid "{provider} does not list this market"
 msgstr "{provider} nie udostępnia tego rynku"
@@ -26840,8 +26619,13 @@ msgstr "Świece"
 
 #: src/ui/chart/symbol_picker/options/rows.rs
 msgctxt "option chain column"
-msgid "Bid × Ask"
-msgstr "Bid × Ask"
+msgid "Ask"
+msgstr "Ask"
+
+#: src/ui/chart/symbol_picker/options/rows.rs
+msgctxt "option chain column"
+msgid "Bid"
+msgstr "Bid"
 
 #: src/ui/chart/symbol_picker/detail/mod.rs
 #: src/ui/chart/symbol_picker/options/rows.rs
@@ -27416,6 +27200,135 @@ msgstr "pokaż i dodaj"
 msgid "Type a number, then choose a unit"
 msgstr "Wpisz liczbę i wybierz jednostkę"
 
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Alpaca did not accept the sign-in for market data: {reason}"
+msgstr "Alpaca nie zaakceptowała logowania dla danych rynkowych: {reason}"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Alpaca did not give DegenView access."
+msgstr "Alpaca nie przyznała DegenView dostępu."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Alpaca refused the sign-in. Try again."
+msgstr "Alpaca odrzuciła logowanie. Spróbuj ponownie."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Approve DegenView in the browser window that opened."
+msgstr "Zatwierdź DegenView w otwartym oknie przeglądarki."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Authorize DegenView"
+msgstr "Autoryzuj DegenView"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Before authorizing, learn more about DegenView."
+msgstr "Zanim autoryzujesz, dowiedz się więcej o DegenView."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid ""
+"By allowing DegenView to access your Alpaca account, you are granting "
+"DegenView access to your account information and authorization to place "
+"transactions in your account at your direction. Alpaca does not warrant or "
+"guarantee that DegenView will work as advertised or expected."
+msgstr "Zezwalając DegenView na dostęp do swojego konta Alpaca, udzielasz DegenView dostępu do informacji o koncie oraz uprawnienia do składania transakcji na Twoim koncie na Twoje polecenie. Alpaca nie gwarantuje, że DegenView będzie działać zgodnie z opisem lub oczekiwaniami."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Connect with Alpaca"
+msgstr "Połącz z Alpaca"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Continue to Alpaca"
+msgstr "Przejdź do Alpaca"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Could not reach DegenView's sign-in service."
+msgstr "Nie można połączyć się z usługą logowania DegenView."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Could not save the sign-in: {error}"
+msgstr "Nie udało się zapisać logowania: {error}"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Could not sign out: {error}"
+msgstr "Nie udało się wylogować: {error}"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView could not start the sign-in on this computer."
+msgstr "DegenView nie mógł rozpocząć logowania na tym komputerze."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView's sign-in service answered with an error ({status})."
+msgstr "Usługa logowania DegenView odpowiedziała błędem ({status})."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Open Again"
+msgstr "Otwórz ponownie"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Open Alpaca Connect"
+msgstr "Otwórz Alpaca Connect"
+
+#: src/service/alpaca_sign_in/loopback.rs
+msgid "Return to DegenView to finish signing in. You can close this tab."
+msgstr "Wróć do DegenView, aby dokończyć logowanie. Możesz zamknąć tę kartę."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign Out"
+msgstr "Wyloguj"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign in with Alpaca"
+msgstr "Zaloguj się przez Alpaca"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Signed in"
+msgstr "Zalogowano"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Signed in with Alpaca."
+msgstr "Zalogowano przez Alpaca."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Signed out."
+msgstr "Wylogowano."
+
+#: src/service/alpaca_sign_in/loopback.rs
+msgid "Signing in with Alpaca was cancelled. You can close this tab."
+msgstr "Logowanie przez Alpaca zostało anulowane. Możesz zamknąć tę kartę."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid ""
+"Signing out does not remove DegenView from your Connected Apps at Alpaca."
+msgstr "Wylogowanie nie usuwa DegenView z połączonych aplikacji w Alpaca."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "The sign-in expired. Try again."
+msgstr "Logowanie wygasło. Spróbuj ponownie."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "The sign-in was not approved in time. Try again."
+msgstr "Logowanie nie zostało zatwierdzone na czas. Spróbuj ponownie."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Waiting for Alpaca"
+msgstr "Czekam na Alpaca"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "DegenView never sees your Alpaca password."
+msgstr "DegenView nigdy nie widzi Twojego hasła do Alpaca."
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Sign in on Alpaca's website instead of copying API keys."
+msgstr "Zaloguj się na stronie Alpaca zamiast kopiować klucze API."
+
+#: src/ui/settings/api_keys.rs
+msgid "Use API keys"
+msgstr "Użyj kluczy API"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Your saved API keys stay, and are used again if you sign out."
+msgstr "Zapisane klucze API zostają i będą znów używane po wylogowaniu."
+
 #: src/ui/settings/broker_words.rs
 msgid "Sign in to binance.com and open Account > API Management."
 msgstr "Zaloguj się na binance.com i otwórz Konto > API Management."
@@ -27485,3 +27398,353 @@ msgid_plural "in {count} days"
 msgstr[0] "za {count} dzień"
 msgstr[1] "za {count} dni"
 msgstr[2] "za {count} dni"
+
+#: src/ui/alert/editor.rs
+msgid "Sound alert"
+msgstr "Alert dźwiękowy"
+
+#: src/ui/alert/editor.rs
+msgid "Play a sound when this alert triggers."
+msgstr "Odtwarzaj dźwięk przy uruchomieniu tego alertu."
+
+#: src/model/alert/mod.rs
+msgid "Chime"
+msgstr "Dzwonek"
+
+#: src/model/alert/mod.rs
+msgid "Bell"
+msgstr "Dzwon"
+
+#: src/model/alert/mod.rs
+msgid "Tick"
+msgstr "Tyk"
+
+#: src/model/alert/mod.rs
+msgid "{count} time"
+msgid_plural "{count} times"
+msgstr[0] "{count} raz"
+msgstr[1] "{count} razy"
+msgstr[2] "{count} razy"
+
+#: src/ui/alert/editor.rs
+msgid "{sound} · {repeat}"
+msgstr "{sound} · {repeat}"
+
+#: src/ui/alert/editor.rs
+msgid "Repeat"
+msgstr "Powtórzenia"
+
+#: src/ui/settings/alpaca_sign_in.rs
+msgid "Stock data, dividends and splits use this sign-in."
+msgstr "Dane giełdowe, dywidendy i splity korzystają z tego logowania."
+
+#: src/service/provider_message.rs
+msgid "Alpaca refused your login. Check it in Settings"
+msgstr "Alpaca odrzucił Twoje logowanie. Sprawdź je w Ustawieniach"
+
+#: src/service/provider_message.rs
+msgid "Connect Alpaca in Settings to see stock quotes"
+msgstr "Połącz Alpaca w Ustawieniach, aby zobaczyć notowania akcji"
+
+#: src/service/provider_message.rs
+msgid "Connect Alpaca in Settings to use stock charts."
+msgstr "Połącz Alpaca w Ustawieniach, aby korzystać z wykresów akcji."
+
+#: src/ui/fundamentals/message.rs
+msgid "Connect {provider} in Settings to load corporate events."
+msgstr "Połącz {provider} w Ustawieniach, aby wczytać zdarzenia korporacyjne."
+
+#: src/ui/portfolio/history_notice.rs
+msgid "Connect {venue} in Settings to price {assets}."
+msgstr "Połącz {venue} w Ustawieniach, aby wycenić {assets}."
+
+#: src/ui/tradingview/words.rs
+msgid "Not on Yahoo Finance; try Alpaca"
+msgstr "Brak w Yahoo Finance; spróbuj Alpaca"
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid ""
+"Stocks already work through Yahoo Finance. A free Alpaca account adds years of"
+" intraday history and an official data feed."
+msgstr "Akcje już działają przez Yahoo Finance. Darmowe konto Alpaca dodaje lata historii śróddziennej i oficjalny strumień danych."
+
+#: src/ui/chart/session_menu.rs
+msgid "Switches this chart to Alpaca, which needs a free account."
+msgstr "Przełącza ten wykres na Alpaca, które wymaga darmowego konta."
+
+#: src/ui/setup/words.rs
+msgid ""
+"US stock data comes from Alpaca. A free account is enough: connect it here. "
+"Without one, stock charts use Yahoo Finance."
+msgstr "Dane o amerykańskich akcjach pochodzą z Alpaca. Wystarczy darmowe konto: połącz je tutaj. Bez niego wykresy akcji korzystają z Yahoo Finance."
+
+#: src/ui/fundamentals/message.rs
+msgid "{provider} did not accept the saved login."
+msgstr "{provider} nie zaakceptował zapisanego logowania."
+
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to kraken.com and open the API settings of your account (Settings, then API)."
+msgstr "Zaloguj się na kraken.com i otwórz ustawienia API swojego konta (Settings, potem API)."
+
+#: src/ui/settings/broker_words.rs
+msgid "Create an API key. Tick Query Funds, Query open orders & trades and Query closed orders & trades: DegenView reads balances, orders and fills with them."
+msgstr "Utwórz klucz API. Zaznacz Query Funds, Query open orders & trades i Query closed orders & trades: dzięki nim DegenView odczytuje salda, zlecenia i realizacje."
+
+#: src/ui/settings/broker_words.rs
+msgid "To place orders from DegenView also tick Create & modify orders and Cancel & close orders, and under WebSocket interface choose On. Without WebSocket interface DegenView cannot follow an order live, so it does not trade with the key."
+msgstr "Aby składać zlecenia z DegenView, zaznacz też Create & modify orders i Cancel & close orders, a w WebSocket interface wybierz On. Bez WebSocket interface DegenView nie może śledzić zlecenia na żywo, więc nie handluje tym kluczem."
+
+#: src/ui/settings/broker_words.rs
+msgid "Do not tick Deposit funds, Withdraw funds or Earn funds, or any permission to add or change withdrawal addresses. DegenView never moves funds and does not need them."
+msgstr "Nie zaznaczaj Deposit funds, Withdraw funds ani Earn funds, ani żadnego uprawnienia do dodawania lub zmiany adresów wypłat. DegenView nigdy nie przenosi środków i ich nie potrzebuje."
+
+#: src/ui/settings/broker_words.rs
+msgid "Under IP address restriction, enter this computer's public IP address. Kraken then refuses the key anywhere else. Give the key an expiry date if you can."
+msgstr "W IP address restriction wpisz publiczny adres IP tego komputera. Kraken odrzuci wtedy ten klucz z każdego innego miejsca. Jeśli możesz, ustaw kluczowi datę wygaśnięcia."
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key and the private key (shown once) into the fields below."
+msgstr "Skopiuj klucz API i klucz prywatny (pokazywany tylko raz) do pól poniżej."
+
+#: src/ui/settings/broker_words.rs
+msgid "Query Funds, Query open orders & trades and Query closed orders & trades let DegenView read balances, orders and fills. Create & modify orders and Cancel & close orders let it place, change and cancel spot orders, and WebSocket interface lets it follow them live. Deposit, Withdraw and Earn are never needed."
+msgstr "Query Funds, Query open orders & trades i Query closed orders & trades pozwalają DegenView odczytywać salda, zlecenia i realizacje. Create & modify orders i Cancel & close orders pozwalają składać, zmieniać i anulować zlecenia spot, a WebSocket interface pozwala śledzić je na żywo. Deposit, Withdraw i Earn nie są nigdy potrzebne."
+
+#: src/ui/settings/broker_words.rs
+msgid "56 characters, ending in a letter or digit"
+msgstr "56 znaków, kończących się literą lub cyfrą"
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown once, when the key is created: 88 characters ending in =="
+msgstr "Pokazywany tylko raz, przy tworzeniu klucza: 88 znaków kończących się na =="
+
+#: src/trading/broker/backend.rs
+msgid "Experimental: real orders on your {broker} account. Not yet checked with a real key."
+msgstr "Eksperymentalne: prawdziwe zlecenia na Twoim koncie {broker}. Jeszcze niesprawdzone z prawdziwym kluczem."
+
+#: src/ui/settings/brokers.rs
+msgctxt "badge on a broker not yet checked with a real key"
+msgid "Experimental"
+msgstr "Eksperymentalne"
+
+#: src/ui/alert/center.rs
+msgid "Alert action failed"
+msgstr "Akcja alertu nie powiodła się"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Alert name"
+msgstr "Nazwa alertu"
+
+#: src/ui/alert/pine_editor.rs
+#: src/ui/alert/script_list.rs
+msgid "All script alerts (legacy)"
+msgstr "Wszystkie alerty skryptu (tryb dawny)"
+
+#: src/ui/alert/pine_editor.rs
+msgid "An active alert already uses these settings."
+msgstr "Aktywny alert używa już tych ustawień."
+
+#: src/ui/alert/pine_editor.rs
+#: src/ui/alert/script_list.rs
+msgid "Any alert() function call"
+msgstr "Dowolne wywołanie funkcji alert()"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Available placeholders: {placeholders}"
+msgstr "Dostępne symbole zastępcze: {placeholders}"
+
+#: src/ui/alert/center.rs
+msgid "Background monitoring available"
+msgstr "Monitorowanie w tle dostępne"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Choose a condition…"
+msgstr "Wybierz warunek…"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Choose a market…"
+msgstr "Wybierz rynek…"
+
+#: src/app/alert/window.rs
+msgid "Choose a new expiration before resuming the alert."
+msgstr "Wybierz nowy termin ważności, zanim wznowisz alert."
+
+#: src/ui/alert/pine_editor.rs
+msgid "Choose a script to see its alert conditions."
+msgstr "Wybierz skrypt, aby zobaczyć jego warunki alertu."
+
+#: src/ui/alert/pine_editor.rs
+msgid "Choose a script…"
+msgstr "Wybierz skrypt…"
+
+#: src/app/alert/mod.rs
+msgid "Could not save alert. {error}"
+msgstr "Nie udało się zapisać alertu. {error}"
+
+#: src/ui/alert/center.rs
+msgid "Desktop notification delivered"
+msgstr "Powiadomienie na pulpicie dostarczone"
+
+#: src/ui/alert/center.rs
+msgid "Desktop notification not sent"
+msgstr "Powiadomienie na pulpicie nie zostało wysłane"
+
+#: src/ui/alert/center.rs
+msgid "Desktop notification pending"
+msgstr "Powiadomienie na pulpicie oczekuje"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Desktop notifications"
+msgstr "Powiadomienia na pulpicie"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Edit Script Alert"
+msgstr "Edytuj alert skryptu"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Enter a timeframe such as 15m, 1h or 1D."
+msgstr "Wpisz interwał, na przykład 15m, 1h lub 1D."
+
+#: src/ui/alert/pine_editor.rs
+msgid "Expiration"
+msgstr "Ważność"
+
+#: src/ui/alert/pine_editor.rs
+msgid "In {count} day"
+msgid_plural "In {count} days"
+msgstr[0] "Za {count} dzień"
+msgstr[1] "Za {count} dni"
+msgstr[2] "Za {count} dni"
+
+#: src/ui/alert/script_list.rs
+msgid "Market data unavailable"
+msgstr "Dane rynkowe niedostępne"
+
+#: src/ui/alert/center.rs
+msgid "No alerts yet"
+msgstr "Brak alertów"
+
+#: src/ui/alert/pine_editor.rs
+msgid "No expiration"
+msgstr "Bez terminu ważności"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Only once"
+msgstr "Tylko raz"
+
+#: src/ui/alert/script_list.rs
+msgid "Open Chart"
+msgstr "Otwórz wykres"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Open Pine Studio to create a script first."
+msgstr "Najpierw otwórz Pine Studio, aby utworzyć skrypt."
+
+#: src/ui/alert/pine_editor.rs
+msgid "Play sound"
+msgstr "Odtwórz dźwięk"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Preview: {message}"
+msgstr "Podgląd: {message}"
+
+#: src/ui/alert/script_list.rs
+msgid "Review required"
+msgstr "Wymagane sprawdzenie"
+
+#: src/ui/alert/script_list.rs
+msgid "Review the saved configuration before monitoring this alert."
+msgstr "Sprawdź zapisaną konfigurację, zanim zaczniesz monitorować ten alert."
+
+#: src/ui/alert/script_list.rs
+msgid "Review…"
+msgstr "Sprawdź…"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Script alerts are unavailable for this market."
+msgstr "Alerty skryptów są niedostępne dla tego rynku."
+
+#: src/ui/alert/pine_editor.rs
+msgid "Script inputs"
+msgstr "Dane wejściowe skryptu"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Standard bars"
+msgstr "Standardowe świece"
+
+#: src/ui/alert/pine_editor.rs
+msgid "Strategy order fills are unavailable as alert conditions."
+msgstr "Realizacje zleceń strategii nie są dostępne jako warunki alertu."
+
+#: src/ui/alert/pine_editor.rs
+msgid "The saved script is unavailable."
+msgstr "Zapisany skrypt jest niedostępny."
+
+#: src/ui/alert/pine_editor.rs
+msgid "The script could not be compiled."
+msgstr "Nie udało się skompilować skryptu."
+
+#: src/ui/alert/pine_editor.rs
+msgid "The script sets the message and frequency."
+msgstr "Skrypt ustawia wiadomość i częstotliwość."
+
+#: src/app/alert/window.rs
+msgid "This alert changed or was removed. Reopen it and try again."
+msgstr "Ten alert został zmieniony lub usunięty. Otwórz go ponownie i spróbuj jeszcze raz."
+
+#: src/ui/alert/pine_editor.rs
+msgid "This alert keeps running if you close or change the chart."
+msgstr "Ten alert działa dalej, jeśli zamkniesz lub zmienisz wykres."
+
+#: src/ui/alert/pine_editor.rs
+msgid "Untitled condition"
+msgstr "Warunek bez nazwy"
+
+#: src/ui/alert/script_list.rs
+msgid "Update Script…"
+msgstr "Zaktualizuj skrypt…"
+
+#: src/ui/alert/pine_editor.rs
+msgid "{name} · line {line}:{column}"
+msgstr "{name} · wiersz {line}:{column}"
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to okx.com and open Profile > API (Trading > API). Only accounts registered on the global okx.com work; accounts registered in the US or the EEA use other servers and are not supported."
+msgstr "Zaloguj się na okx.com i otwórz Profile > API (Trading > API). Działają tylko konta zarejestrowane w globalnym okx.com; konta zarejestrowane w USA lub EOG korzystają z innych serwerów i nie są obsługiwane."
+
+#: src/ui/settings/broker_words.rs
+msgid "Create an API key for trading (not a demo key). Choose a passphrase and keep it: OKX asks for it with every request and cannot show it again."
+msgstr "Utwórz klucz API do handlu (nie klucz demo). Wybierz hasło dostępu (passphrase) i zachowaj je: OKX wymaga go przy każdym żądaniu i nie pokaże go ponownie."
+
+#: src/ui/settings/broker_words.rs
+msgid "Tick Read. Tick Trade only if you want to place orders from DegenView."
+msgstr "Zaznacz Read. Zaznacz Trade tylko wtedy, gdy chcesz składać zlecenia z DegenView."
+
+#: src/ui/settings/broker_words.rs
+msgid "Do not tick Withdraw. DegenView never moves funds and does not need it."
+msgstr "Nie zaznaczaj Withdraw. DegenView nigdy nie przenosi środków i tego nie potrzebuje."
+
+#: src/ui/settings/broker_words.rs
+msgid "Under IP access, link the key to this computer's public IP address. OKX then refuses the key anywhere else; OKX may also delete a key that has no IP address after a period of not being used."
+msgstr "W IP access powiąż klucz z publicznym adresem IP tego komputera. OKX odrzuci wtedy klucz z każdego innego miejsca; OKX może też usunąć klucz bez adresu IP po dłuższym okresie nieużywania."
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key, the secret key (shown once) and the passphrase into the fields below."
+msgstr "Skopiuj klucz API, klucz tajny (pokazywany raz) i hasło dostępu do pól poniżej."
+
+#: src/ui/settings/broker_words.rs
+msgid "Read lets DegenView read balances and orders. Trade lets it place, change and cancel spot orders. Withdraw is never needed."
+msgstr "Read pozwala DegenView odczytywać salda i zlecenia. Trade pozwala składać, zmieniać i anulować zlecenia spot. Withdraw nigdy nie jest potrzebne."
+
+#: src/ui/settings/broker_words.rs
+msgid "Passphrase"
+msgstr "Hasło dostępu"
+
+#: src/ui/settings/broker_words.rs
+msgid "A UUID, 36 characters with dashes"
+msgstr "UUID, 36 znaków z myślnikami"
+
+#: src/ui/settings/broker_words.rs
+msgid "The one you chose when you created the key"
+msgstr "To, które wybrano przy tworzeniu klucza"

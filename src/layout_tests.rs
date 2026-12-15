@@ -989,6 +989,7 @@ const MARKET_CRATES_NEVER_NAME: &[(&[&str], &str)] = &[
 /// `Cargo.toml`: plain data formats and error derives, and for the venues the pure types. A network, async, drawing
 /// or i18n crate is added to the app, behind a port, never here.
 const MARKET_CRATE_DEPENDENCIES: &[(&str, &[&str])] = &[
+    ("alert-core", &["serde"]),
     // The chart's axes and grid: pure arithmetic over a calendar, which the core already has,
     // and the saved form of the grid.
     (
@@ -1050,7 +1051,7 @@ const MARKET_CRATE_DEPENDENCIES: &[(&str, &[&str])] = &[
 
 /// The crates written to run anywhere, a browser included, and what they may not name besides:
 /// threads do not start there and `Instant::now` panics. The host runs the work and says the time.
-const PORTABLE_CRATES: &[&str] = &["data", "data-core"];
+const PORTABLE_CRATES: &[&str] = &["alert-core", "data", "data-core"];
 /// The crates that keep files, and so may name the file system. None opens a socket.
 const FILE_CRATES: &[&str] = &["data-sqlite"];
 const PORTABLE_CRATES_NEVER_NAME: &[(&[&str], &str)] = &[

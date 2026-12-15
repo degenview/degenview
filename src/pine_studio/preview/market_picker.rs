@@ -56,7 +56,7 @@ impl AssetType {
     fn of(source: DataSource) -> Self {
         match source {
             DataSource::Custom => Self::Own,
-            source if source.trades_us_session() => Self::Stock,
+            source if source.lists_stocks() => Self::Stock,
             _ => Self::Crypto,
         }
     }
@@ -542,8 +542,10 @@ fn drive_search(picker: &mut Picker, ctx: &egui::Context) {
     }
     let sources: Vec<DataSource> = match picker.asset {
         AssetType::Crypto => CRYPTO_SOURCES.to_vec(),
-        AssetType::Stock if alpaca_configured() => vec![DataSource::Alpaca, DataSource::Yahoo],
-        AssetType::Stock => vec![DataSource::Yahoo],
+        AssetType::Stock if alpaca_configured() => {
+            vec![DataSource::Alpaca, DataSource::Yahoo, DataSource::Vci]
+        }
+        AssetType::Stock => vec![DataSource::Yahoo, DataSource::Vci],
         AssetType::Own => return,
     };
     let searches = sources.into_iter().map(|source| {

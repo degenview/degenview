@@ -99,7 +99,7 @@ fn frame(
             ui,
             "BTCUSDT",
             candles,
-            false,
+            None,
             None,
             PriceScaleMode::Regular,
             DataSource::Binance,

@@ -16,12 +16,13 @@ use crate::pine::logs::LogHistory;
 use crate::pine::outputs::rebase::BarMap;
 use crate::pine::outputs::style_overrides::{StyleOverrides, StyleRow, style_rows};
 use crate::pine::syntax::token::Diagnostic;
+use crate::ui::kit::loading::SHOWN_AFTER;
 use degenview_market_core::{Kline, Timeframe};
 use eframe::egui;
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 use worker::{PineWorker, WorkerConfig, WorkerRequest};
 
 /// Whether a script asks where the chart is scrolled (`chart.left_visible_bar_time` and its
@@ -87,13 +88,9 @@ fn same_bars(a: &[Kline], b: &[Kline]) -> bool {
         })
 }
 
-/// How long a run has to take before the chart says so. Live ticks run a script again on every
-/// update, and a quick one must not flash an indicator each time.
-const PINE_BUSY_AFTER: Duration = Duration::from_millis(400);
-
 /// Whether a run requested at `since` is slow enough, at `now`, to show as busy.
 fn is_slow(since: Option<Instant>, now: Instant) -> bool {
-    since.is_some_and(|since| now.saturating_duration_since(since) >= PINE_BUSY_AFTER)
+    since.is_some_and(|since| now.saturating_duration_since(since) >= SHOWN_AFTER)
 }
 
 /// What the bars a run goes over are: the market, and how the chart draws it. Two runs of one
@@ -543,7 +540,7 @@ impl ChartRuns {
             }
             if let Some(since) = run.busy_since {
                 // The chip shows the indicator from the first frame past the threshold.
-                if let Some(left) = PINE_BUSY_AFTER.checked_sub(since.elapsed()) {
+                if let Some(left) = SHOWN_AFTER.checked_sub(since.elapsed()) {
                     repaint.request_repaint_after(left);
                 }
             }

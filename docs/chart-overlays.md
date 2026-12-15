@@ -80,7 +80,8 @@ one undo step. The pane is an ordinary script pane: its own axis, resizing, coll
 reads through `request.security` at the chart's timeframe, so a series with coarser candles than the
 chart needs its timeframe chosen in the indicator's settings. The overlay's colour does not follow.
 
-**Drawing.** Under the main series, over the grid and the Pine visuals behind the chart, clipped to the
+**Drawing.** Under the main series (hovered, over it:
+[draw order](chart-canvas.md#the-price-charts-sources)), over the grid and the indicators behind the chart, clipped to the
 plot, one line per run of bars (lines break at gaps); a single isolated bar is a dot. Order is the list's
 order. Last value: a tag on the axis for a chart-scale line (it reads as the axis does), a pill in the
 plot's right edge for an own-scale line; neighbours are pushed apart. The price range grows to fit

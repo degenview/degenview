@@ -32,5 +32,6 @@ pub(crate) mod source;
 pub(crate) mod timeframe;
 pub mod trend;
 pub mod venue;
+pub mod vietnam_hours;
 pub mod well_known;
 pub mod yahoo_listing;

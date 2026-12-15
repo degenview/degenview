@@ -344,4 +344,46 @@ mod tests {
         assert_eq!(tick.product_id, "BTC_USDT");
         assert!(tick.quote.price > 0.0 && tick.quote.previous_day_price.is_some());
     }
+
+    /// Run with `DEGENVIEW_ALPACA_KEY_ID=… DEGENVIEW_ALPACA_SECRET_KEY=… cargo test --lib
+    /// quote_stream::tests::live_alpaca -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "needs the network"]
+    fn live_alpaca_ticks_the_focused_share() {
+        use degenview_market::ports::fakes::Rig;
+        use degenview_market::venues::Venues;
+        use std::time::{Duration, Instant};
+        // A share trades only in its session, so this is no build's test: the keys are the
+        // developer's, and without them there is nothing to connect with.
+        let (Some(key), Some(secret)) = (
+            std::env::var("DEGENVIEW_ALPACA_KEY_ID").ok(),
+            std::env::var("DEGENVIEW_ALPACA_SECRET_KEY").ok(),
+        ) else {
+            println!("skipped: set DEGENVIEW_ALPACA_KEY_ID and DEGENVIEW_ALPACA_SECRET_KEY");
+            return;
+        };
+        let rig = Rig::new();
+        rig.credentials.save_alpaca(&key, &secret);
+        let venues = Venues::new(&rig.context());
+        let stream = venues
+            .venue(DataSource::Alpaca)
+            .quote_stream()
+            .expect("a stock socket");
+        assert!(stream.available(), "the keys just saved");
+        let products = [VenueSymbol::new(DataSource::Alpaca, "AAPL")];
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let _socket = QuoteSocket::connect(stream, products.to_vec(), sender);
+        let deadline = Instant::now() + Duration::from_secs(60);
+        while Instant::now() < deadline {
+            if let Ok(tick) = receiver.recv_timeout(Duration::from_secs(1)) {
+                println!("{tick:?}");
+                assert_eq!(tick.source, DataSource::Alpaca);
+                assert_eq!(tick.product_id, "AAPL");
+                assert!(tick.quote.price > 0.0, "{tick:?}");
+                assert!(tick.quote.timestamp_ms.is_some(), "{tick:?}");
+                return;
+            }
+        }
+        panic!("no AAPL trade in 60 s");
+    }
 }

@@ -7,6 +7,7 @@ use super::{
     merge, sha256_hex,
 };
 use crate::sync::engine::SyncError;
+use crate::sync::record::project::ALERT_DEFINITION_FIELDS;
 use serde_json::{Map, Value};
 
 impl Work<'_> {
@@ -151,20 +152,6 @@ impl Work<'_> {
     }
 }
 
-/// The alert definition fields that sync; everything else on a stored alert is this Mac's
-/// runtime progress.
-const ALERT_DEFINITION: [&str; 9] = [
-    "id",
-    "asset",
-    "condition",
-    "unit",
-    "frequency",
-    "note",
-    "created_at_ms",
-    "webhook_endpoint_ids",
-    "webhook_message",
-];
-
 /// A full alert for the runtime to save: the synced definition laid over this Mac's own runtime
 /// fields. A paused alert stays paused; a spent one-shot alert stays spent unless it was edited.
 fn compose_alert(target: &Value, existing: Option<&Value>, now_ms: i64) -> Option<Value> {
@@ -181,11 +168,11 @@ fn compose_alert(target: &Value, existing: Option<&Value>, now_ms: i64) -> Optio
         }
     };
     let definition_unchanged = existing.is_some_and(|existing| {
-        ALERT_DEFINITION
+        ALERT_DEFINITION_FIELDS
             .iter()
             .all(|field| existing.get(*field) == definition.get(*field))
     });
-    for field in ALERT_DEFINITION {
+    for field in ALERT_DEFINITION_FIELDS {
         match definition.get(field) {
             Some(value) => {
                 alert.insert(field.into(), value.clone());

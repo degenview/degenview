@@ -1,6 +1,278 @@
 {
   "versions": [
     {
+      "version": "0.6.0-rc.53",
+      "date": "2026-12-14",
+      "changes": [
+        {
+          "kind": "new",
+          "rank": 8,
+          "text": {
+            "en": "Choose a Pine script condition and manage the alert in the Alerts window. It keeps running when you close the chart or remove the indicator.",
+            "de": "Wähle eine Bedingung im Pine-Skript und verwalte den Alarm im Alarmfenster. Er bleibt aktiv, wenn du den Chart schließt oder den Indikator entfernst.",
+            "es": "Elige una condición de un script de Pine y gestiona la alerta en la ventana de alertas. Seguirá activa aunque cierres el gráfico o quites el indicador.",
+            "hi": "Pine स्क्रिप्ट की कोई शर्त चुनें और अलर्ट विंडो में अलर्ट मैनेज करें। चार्ट बंद करने या इंडिकेटर हटाने पर भी अलर्ट चलता रहेगा।",
+            "ru": "Выберите условие в скрипте Pine и управляйте оповещением в окне оповещений. Оно продолжит работать, даже если закрыть график или удалить индикатор.",
+            "zh": "选择 Pine 脚本中的条件，在提醒窗口中管理提醒。关闭图表或移除指标后，提醒仍会继续运行。",
+            "pl": "Wybierz warunek ze skryptu Pine i zarządzaj alertem w oknie alertów. Działa dalej, gdy zamkniesz wykres lub usuniesz wskaźnik."
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 8,
+          "text": {
+            "en": "Polymarket charts load again.",
+            "de": "Polymarket-Charts laden wieder.",
+            "es": "Los gráficos de Polymarket vuelven a cargar.",
+            "hi": "Polymarket चार्ट फिर से लोड होते हैं।",
+            "pl": "Wykresy Polymarket znów się wczytują.",
+            "ru": "Графики Polymarket снова загружаются.",
+            "zh": "Polymarket 图表可以重新加载了。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "With Alpaca keys, the stock you select in a watchlist updates tick by tick, in the list and on its intraday chart.",
+            "de": "Mit Alpaca-Schlüsseln aktualisiert sich die Aktie, die du in einer Watchlist auswählst, mit jedem Trade: in der Liste und im Intraday-Chart.",
+            "es": "Con claves de Alpaca, la acción que seleccionas en una lista de seguimiento se actualiza con cada operación: en la lista y en su gráfico intradía.",
+            "hi": "Alpaca कुंजियों के साथ, वॉचलिस्ट में चुना गया स्टॉक हर ट्रेड पर अपडेट होता है: सूची में और उसके इंट्राडे चार्ट पर।",
+            "pl": "Z kluczami Alpaca akcja wybrana na liście obserwowanych aktualizuje się z każdą transakcją: na liście i na wykresie śróddziennym.",
+            "ru": "С ключами Alpaca выбранная в списке наблюдения акция обновляется с каждой сделкой: в списке и на внутридневном графике.",
+            "zh": "配置 Alpaca 密钥后，自选列表中选中的股票会随每笔成交实时更新，列表中与其日内图表上都是如此。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "Indicators and script lines are now drawn behind the candles, as on TradingView. Point at one to bring it to the front, or click it to keep it there.",
+            "de": "Indikatoren und Skriptlinien werden jetzt wie bei TradingView hinter den Kerzen gezeichnet. Zeigen Sie darauf, um sie nach vorn zu holen, oder klicken Sie darauf, damit sie vorn bleiben.",
+            "es": "Los indicadores y las líneas de scripts se dibujan ahora detrás de las velas, como en TradingView. Apunta a uno para traerlo al frente o haz clic para dejarlo ahí.",
+            "ru": "Индикаторы и линии скриптов теперь рисуются позади свечей, как в TradingView. Наведите указатель, чтобы вывести индикатор на передний план, или щёлкните, чтобы оставить его там.",
+            "zh": "指标和脚本线条现在像 TradingView 一样绘制在K线后面。将指针移到某个指标上可将其置于前方，点击则让它保持在前方。",
+            "hi": "इंडिकेटर और स्क्रिप्ट की लाइनें अब TradingView की तरह कैंडल के पीछे बनती हैं। किसी को आगे लाने के लिए उस पर पॉइंटर ले जाएँ, या उसे आगे बनाए रखने के लिए क्लिक करें।",
+            "pl": "Wskaźniki i linie skryptów są teraz rysowane za świecami, tak jak w TradingView. Najedź na jeden z nich, aby wysunąć go na wierzch, albo kliknij, aby tam został."
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "Kraken spot accounts can be connected for live trading in Settings ▸ Brokers. It is marked experimental: it has not been tried with a real key yet.",
+            "de": "Kraken-Spot-Konten lassen sich unter Einstellungen ▸ Broker für den Live-Handel verbinden. Es ist als experimentell markiert: Mit einem echten Schlüssel wurde es noch nicht ausprobiert.",
+            "es": "Las cuentas spot de Kraken se pueden conectar para operar en vivo en Ajustes ▸ Brókers. Está marcado como experimental: todavía no se ha probado con una clave real.",
+            "hi": "Kraken स्पॉट खातों को लाइव ट्रेडिंग के लिए सेटिंग ▸ ब्रोकर में जोड़ा जा सकता है। यह प्रायोगिक है: इसे अभी असली कुंजी से आज़माया नहीं गया है।",
+            "pl": "Konta spot Kraken można połączyć do handlu na żywo w Ustawienia ▸ Brokerzy. Jest oznaczony jako eksperymentalny: nie był jeszcze sprawdzany z prawdziwym kluczem.",
+            "ru": "Спотовые счета Kraken можно подключить для живой торговли в Настройки ▸ Брокеры. Функция помечена как экспериментальная: её ещё не проверяли с реальным ключом.",
+            "zh": "现在可以在“设置 ▸ 券商”中连接 Kraken 现货账户进行实盘交易。它被标记为实验性：尚未用真实密钥试过。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "OKX spot accounts can be connected for live trading in Settings ▸ Brokers. It is marked experimental: it has not been tried with a real key yet. Only accounts registered on the global okx.com are supported.",
+            "de": "OKX-Spot-Konten lassen sich unter Einstellungen ▸ Broker für den Live-Handel verbinden. Es ist als experimentell markiert: Mit einem echten Schlüssel wurde es noch nicht ausprobiert. Unterstützt werden nur Konten, die auf dem globalen okx.com registriert sind.",
+            "es": "Las cuentas spot de OKX se pueden conectar para operar en vivo en Ajustes ▸ Brókers. Está marcado como experimental: todavía no se ha probado con una clave real. Solo se admiten cuentas registradas en el okx.com global.",
+            "hi": "OKX स्पॉट खातों को लाइव ट्रेडिंग के लिए सेटिंग ▸ ब्रोकर में जोड़ा जा सकता है। यह प्रायोगिक है: इसे अभी असली कुंजी से आज़माया नहीं गया है। केवल वैश्विक okx.com पर पंजीकृत खाते समर्थित हैं।",
+            "pl": "Konta spot OKX można połączyć do handlu na żywo w Ustawienia ▸ Brokerzy. Jest oznaczony jako eksperymentalny: nie był jeszcze sprawdzany z prawdziwym kluczem. Obsługiwane są tylko konta zarejestrowane w globalnym okx.com.",
+            "ru": "Спотовые счета OKX можно подключить для живой торговли в Настройки ▸ Брокеры. Функция помечена как экспериментальная: её ещё не проверяли с реальным ключом. Поддерживаются только аккаунты, зарегистрированные на глобальном okx.com.",
+            "zh": "现在可以在“设置 ▸ 券商”中连接 OKX 现货账户进行实盘交易。它被标记为实验性：尚未用真实密钥试过。仅支持在全球站 okx.com 注册的账户。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "Vietnamese stocks and the VN indices can now be charted from Vietcap (VCI), with search by ticker or company name and live watchlist prices.",
+            "de": "Vietnamesische Aktien und die VN-Indizes lassen sich jetzt über Vietcap (VCI) charten, mit Suche nach Ticker oder Firmenname und Live-Preisen in der Watchlist.",
+            "es": "Las acciones vietnamitas y los índices VN ya se pueden graficar desde Vietcap (VCI), con búsqueda por ticker o nombre de empresa y precios en vivo en la lista de seguimiento.",
+            "hi": "वियतनामी शेयर और VN सूचकांक अब Vietcap (VCI) से चार्ट किए जा सकते हैं, टिकर या कंपनी के नाम से खोज और वॉचलिस्ट में लाइव कीमतों के साथ।",
+            "pl": "Wietnamskie akcje i indeksy VN można teraz wyświetlać na wykresach z Vietcap (VCI), z wyszukiwaniem po tickerze lub nazwie firmy i cenami na żywo na liście obserwowanych.",
+            "ru": "Вьетнамские акции и индексы VN теперь можно строить на графиках через Vietcap (VCI) с поиском по тикеру или названию компании и живыми ценами в списке наблюдения.",
+            "zh": "现在可以通过 Vietcap (VCI) 绘制越南股票和 VN 指数图，并可按代码或公司名称搜索，观察列表价格实时更新。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "The alert banner at the top of the window shows again when a price alert fires.",
+            "de": "Das Alarm-Banner oben im Fenster erscheint wieder, wenn ein Preisalarm auslöst.",
+            "es": "El aviso de alerta en la parte superior de la ventana vuelve a aparecer cuando salta una alerta de precio.",
+            "ru": "Баннер оповещения вверху окна снова появляется, когда срабатывает ценовое оповещение.",
+            "zh": "价格提醒触发时，窗口顶部的提醒横幅再次显示。",
+            "pl": "Baner alertu u góry okna znów pojawia się, gdy zadziała alert cenowy.",
+            "hi": "प्राइस अलर्ट ट्रिगर होने पर विंडो के ऊपर अलर्ट बैनर फिर से दिखता है।"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 4,
+          "text": {
+            "en": "Price alerts can play a sound when they fire: a chime, a bell or a tick, once, twice, three or five times. Turn on Sound alert in the alert's editor; until then alerts stay silent.",
+            "de": "Preisalarme können beim Auslösen einen Ton abspielen: Klang, Glocke oder Ticken, ein-, zwei-, drei- oder fünfmal. Im Alarm-Editor „Tonalarm“ einschalten; bis dahin bleiben Alarme stumm.",
+            "es": "Las alertas de precio pueden reproducir un sonido al activarse: campanilla, campana o tictac, una, dos, tres o cinco veces. Actívalo con «Alerta sonora» en el editor de la alerta; hasta entonces la alerta sigue en silencio.",
+            "ru": "Оповещения о цене теперь могут воспроизводить звук при срабатывании: перезвон, колокол или тик — один, два, три или пять раз. Включите «Звуковое оповещение» в редакторе оповещения; без этого оно молчит.",
+            "zh": "价格提醒触发时可以播放声音：铃声、钟声或滴答，可播放一、二、三或五次。在提醒编辑器中打开“声音提醒”；未打开时提醒保持静音。",
+            "hi": "कीमत अलर्ट के सक्रिय होने पर अब ध्वनि बज सकती है: झंकार, घंटी या टिक, एक से पाँच बार तक। अलर्ट संपादक में “ध्वनि अलर्ट” चालू करें; तब तक अलर्ट शांत रहता है।",
+            "pl": "Alerty cenowe mogą odtwarzać dźwięk przy uruchomieniu: dzwonek, dzwon lub tyk, raz, dwa, trzy albo pięć razy. Włącz „Alert dźwiękowy” w edytorze alertu; do tego czasu alert pozostaje cichy."
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "A chart that is slow to load now shows that it is loading instead of staying blank.",
+            "de": "Ein Chart, der langsam lädt, zeigt jetzt an, dass er lädt, statt leer zu bleiben.",
+            "es": "Un gráfico que tarda en cargar ahora indica que se está cargando en lugar de quedarse en blanco.",
+            "hi": "धीरे लोड होने वाला चार्ट अब खाली रहने के बजाय दिखाता है कि वह लोड हो रहा है।",
+            "pl": "Wykres, który wolno się ładuje, pokazuje teraz, że trwa ładowanie, zamiast pozostawać pusty.",
+            "ru": "График, который долго загружается, теперь показывает, что идёт загрузка, а не остаётся пустым.",
+            "zh": "加载较慢的图表现在会显示正在加载，而不再是一片空白。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 4,
+          "text": {
+            "en": "1h, 2h and 4h charts of Yahoo Finance stocks, futures and currency pairs now reach back about two years instead of two months. Extended-hours charts of stocks still reach two months.",
+            "de": "1h-, 2h- und 4h-Charts von Yahoo-Finance-Aktien, -Futures und -Währungspaaren reichen jetzt etwa zwei Jahre statt zwei Monate zurück. Charts von Aktien mit erweiterten Handelszeiten reichen weiterhin zwei Monate zurück.",
+            "es": "Los gráficos de 1h, 2h y 4h de las acciones, los futuros y los pares de divisas de Yahoo Finance ahora llegan unos dos años atrás en lugar de dos meses. Los gráficos de acciones con horario extendido siguen llegando dos meses atrás.",
+            "hi": "Yahoo Finance के शेयरों, फ्यूचर्स और करेंसी पेयर के 1h, 2h और 4h चार्ट अब दो महीने की जगह लगभग दो साल पीछे तक जाते हैं। एक्सटेंडेड-आवर्स वाले शेयर चार्ट अब भी दो महीने पीछे तक जाते हैं।",
+            "pl": "Wykresy 1h, 2h i 4h akcji, kontraktów futures i par walutowych z Yahoo Finance sięgają teraz około dwóch lat wstecz zamiast dwóch miesięcy. Wykresy akcji z handlem w godzinach rozszerzonych nadal sięgają dwóch miesięcy.",
+            "ru": "Графики 1h, 2h и 4h акций, фьючерсов и валютных пар из Yahoo Finance теперь уходят примерно на два года назад вместо двух месяцев. Графики акций с расширенными часами торгов по-прежнему уходят на два месяца.",
+            "zh": "Yahoo Finance 股票、期货和货币对的 1h、2h 和 4h 图表现在可回溯约两年，而不是两个月。包含盘前盘后时段的股票图表仍可回溯两个月。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "Live trading requests now use your DNS over HTTPS setting. Before, they asked your system's DNS even when you had turned it on.",
+            "de": "Live-Handelsanfragen verwenden jetzt Ihre Einstellung für DNS über HTTPS. Zuvor fragten sie das DNS Ihres Systems, auch wenn Sie es eingeschaltet hatten.",
+            "es": "Las solicitudes de operativa en vivo ahora usan tu ajuste de DNS sobre HTTPS. Antes consultaban el DNS del sistema aunque lo hubieras activado.",
+            "hi": "लाइव ट्रेडिंग के अनुरोध अब आपकी DNS over HTTPS सेटिंग का उपयोग करते हैं। पहले वे इसे चालू करने के बाद भी आपके सिस्टम के DNS से पूछते थे।",
+            "pl": "Zapytania handlu na żywo korzystają teraz z ustawienia DNS przez HTTPS. Wcześniej pytały DNS systemu, nawet gdy było włączone.",
+            "ru": "Запросы живой торговли теперь используют вашу настройку DNS через HTTPS. Раньше они обращались к DNS системы, даже если вы её включили.",
+            "zh": "实盘交易请求现在会使用您的 DNS over HTTPS 设置。以前即使您已开启，它们仍会向系统 DNS 查询。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 3,
+          "text": {
+            "en": "A Pine script saved with a byte order mark (common from Windows editors) no longer fails with \"Missing //@version=6\", and a hidden character in a script is now named by its code point in the error.",
+            "de": "Ein mit Byte-Order-Mark gespeichertes Pine-Skript (häufig bei Windows-Editoren) scheitert nicht mehr mit „Missing //@version=6“, und ein verstecktes Zeichen im Skript wird in der Fehlermeldung jetzt mit seinem Codepunkt benannt.",
+            "es": "Un script Pine guardado con marca de orden de bytes (habitual en editores de Windows) ya no falla con «Missing //@version=6», y un carácter oculto en un script se nombra ahora por su punto de código en el error.",
+            "ru": "Скрипт Pine, сохранённый с меткой порядка байтов (часто в редакторах Windows), больше не падает с ошибкой «Missing //@version=6», а скрытый символ в скрипте теперь назван в ошибке по кодовой позиции.",
+            "zh": "带字节顺序标记（Windows 编辑器常见）保存的 Pine 脚本不再因 “Missing //@version=6” 而失败，脚本中的隐藏字符现在会在错误信息中以码位标出。",
+            "hi": "बाइट ऑर्डर मार्क के साथ सहेजी गई Pine स्क्रिप्ट (Windows एडिटरों में आम) अब \"Missing //@version=6\" के साथ विफल नहीं होती, और स्क्रिप्ट में छिपा हुआ अक्षर अब त्रुटि में अपने कोड पॉइंट से बताया जाता है।",
+            "pl": "Skrypt Pine zapisany ze znacznikiem kolejności bajtów (częste w edytorach Windows) nie kończy się już błędem „Missing //@version=6”, a ukryty znak w skrypcie jest teraz w błędzie nazwany swoim punktem kodowym."
+          }
+        }
+      ]
+    },
+    {
+      "version": "0.6.0-rc.52",
+      "date": "2026-12-14",
+      "changes": [
+        {
+          "kind": "new",
+          "rank": 8,
+          "text": {
+            "en": "Trade live on Binance spot from a chart. Connect an API key in Settings ▸ Brokers; orders, balances and fills update as Binance reports them.",
+            "de": "Live auf Binance Spot direkt vom Chart handeln. Verbinde in Einstellungen ▸ Broker einen API-Schlüssel; Orders, Guthaben und Ausführungen aktualisieren sich, sobald Binance sie meldet.",
+            "es": "Opera en vivo en Binance spot desde un gráfico. Conecta una clave API en Ajustes ▸ Brokers; las órdenes, los saldos y las ejecuciones se actualizan según los informa Binance.",
+            "ru": "Торгуйте на споте Binance прямо с графика. Подключите API-ключ в Настройки ▸ Брокеры; ордера, балансы и исполнения обновляются по данным Binance.",
+            "zh": "直接在图表上交易币安现货。在“设置 ▸ 券商”中连接 API 密钥；订单、余额和成交会按币安的报告实时更新。",
+            "pl": "Handluj na żywo na rynku spot Binance prosto z wykresu. Połącz klucz API w Ustawienia ▸ Brokerzy; zlecenia, salda i realizacje aktualizują się według danych z Binance.",
+            "hi": "चार्ट से सीधे Binance स्पॉट पर लाइव ट्रेड करें। सेटिंग्स ▸ ब्रोकर में API कुंजी जोड़ें; ऑर्डर, बैलेंस और फ़िल Binance की रिपोर्ट के अनुसार अपडेट होते हैं।"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "Sign in with your Alpaca account instead of pasting API keys. Keys you already saved stay as they are, and come back if you sign out.",
+            "de": "Melde dich mit deinem Alpaca-Konto an, statt API-Schlüssel einzufügen. Bereits gespeicherte Schlüssel bleiben erhalten und gelten wieder, sobald du dich abmeldest.",
+            "es": "Inicia sesión con tu cuenta de Alpaca en lugar de pegar claves de API. Las claves que ya guardaste se mantienen y vuelven a usarse si cierras la sesión.",
+            "ru": "Войдите через аккаунт Alpaca вместо вставки API-ключей. Уже сохранённые ключи остаются и снова используются, если вы выйдете.",
+            "zh": "可以直接用 Alpaca 账户登录，无需粘贴 API 密钥。已保存的密钥保持不变，退出登录后会重新使用。",
+            "hi": "API कुंजियाँ चिपकाने के बजाय अपने Alpaca खाते से साइन इन करें। पहले से सहेजी गई कुंजियाँ वैसी ही रहती हैं और साइन आउट करने पर फिर से इस्तेमाल होती हैं।",
+            "pl": "Zaloguj się kontem Alpaca zamiast wklejać klucze API. Zapisane już klucze zostają bez zmian i znów działają po wylogowaniu."
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "Option chains list calls and puts side by side, as on TradingView, with Delta, theoretical price, breakeven and the time left to expiry.",
+            "de": "Optionsketten zeigen Calls und Puts nebeneinander, wie bei TradingView, mit Delta, theoretischem Preis, Break-even und der Restlaufzeit.",
+            "es": "Las cadenas de opciones muestran calls y puts lado a lado, como en TradingView, con delta, precio teórico, punto de equilibrio y el tiempo que queda hasta el vencimiento.",
+            "hi": "ऑप्शन चेन में कॉल और पुट अब TradingView की तरह अगल-बगल दिखते हैं, साथ में डेल्टा, सैद्धांतिक मूल्य, ब्रेकईवन और समाप्ति तक बचा समय।",
+            "pl": "Łańcuchy opcji pokazują calle i puty obok siebie, jak w TradingView, wraz z deltą, ceną teoretyczną, progiem rentowności i czasem do wygaśnięcia.",
+            "ru": "Цепочки опционов показывают коллы и путы рядом, как в TradingView, с дельтой, теоретической ценой, безубытком и временем до экспирации.",
+            "zh": "期权链现在像 TradingView 一样并排显示看涨和看跌期权，并给出 Delta、理论价、盈亏平衡价和距到期的剩余时间。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "DegenView is now available in Polish.",
+            "de": "DegenView gibt es jetzt auch auf Polnisch.",
+            "es": "DegenView ya está disponible en polaco.",
+            "ru": "DegenView теперь доступен на польском языке.",
+            "zh": "DegenView 现已支持波兰语。",
+            "hi": "DegenView अब पोलिश भाषा में उपलब्ध है।",
+            "pl": "DegenView jest teraz dostępny po polsku."
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "A script's settings can apply as you change them (Auto apply), be dragged away from the chart by their title, and be pinned beside the charts, where they follow the script you open.",
+            "de": "Die Einstellungen eines Skripts lassen sich sofort beim Ändern anwenden (Automatisch anwenden), am Titel vom Chart wegziehen und neben den Charts andocken, wo sie dem jeweils geöffneten Skript folgen.",
+            "es": "Los ajustes de un script pueden aplicarse a medida que los cambias (Aplicar automáticamente), arrastrarse desde el título lejos del gráfico y acoplarse junto a los gráficos, donde siguen al script que abras.",
+            "hi": "स्क्रिप्ट की सेटिंग बदलते ही लागू हो सकती हैं (अपने-आप लागू करें), शीर्षक पकड़कर चार्ट से हटाई जा सकती हैं और चार्ट के बगल में डॉक की जा सकती हैं, जहाँ वे आपके खोले गए स्क्रिप्ट के साथ बदलती रहती हैं।",
+            "pl": "Ustawienia skryptu mogą stosować się na bieżąco (Stosuj automatycznie), dają się przeciągnąć za tytuł z dala od wykresu i zadokować obok wykresów, gdzie podążają za otwieranym skryptem.",
+            "ru": "Настройки скрипта могут применяться сразу при изменении (Применять сразу), их можно оттащить за заголовок от графика и закрепить рядом с графиками, где они следуют за открытым скриптом.",
+            "zh": "脚本设置可以随修改立即生效（自动应用），可拖动标题移离图表，也可停靠在图表旁，并跟随你打开的脚本切换。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "The timeframe picker has a Customize panel: add any timeframe, remove the ones you never use and star favorites for the toolbar, including a typed one in a single click.",
+            "de": "Die Zeiteinheiten-Auswahl hat ein Anpassen-Fenster: beliebige Zeiteinheiten hinzufügen, ungenutzte entfernen und Favoriten für die Symbolleiste mit einem Stern markieren, auch eine eingetippte mit einem Klick.",
+            "es": "El selector de marcos temporales tiene un panel Personalizar: añade cualquier marco temporal, quita los que no usas y marca favoritos con la estrella para la barra de herramientas, también uno escrito a mano con un solo clic.",
+            "hi": "टाइमफ़्रेम चुनने वाले में अब अनुकूलित करें पैनल है: कोई भी टाइमफ़्रेम जोड़ें, जो काम नहीं आते उन्हें हटाएँ और टूलबार के लिए तारे से पसंदीदा चुनें, टाइप किया हुआ भी एक क्लिक में।",
+            "pl": "Wybór interwału ma panel Dostosuj: dodawaj dowolne interwały, usuwaj te, których nie używasz, i oznaczaj gwiazdką ulubione na pasku narzędzi, także wpisany ręcznie, jednym kliknięciem.",
+            "ru": "В выборе таймфрейма появилась панель «Настроить»: добавляйте любые таймфреймы, убирайте ненужные и отмечайте звёздочкой избранные для панели инструментов, в том числе введённый вручную, одним щелчком.",
+            "zh": "周期选择器新增“自定义”面板：可添加任意周期、移除不用的周期，并用星标把周期放到工具栏，手动输入的周期也只需一次点击。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "Right-aligned labels on horizontal rays, horizontal lines and trend lines now end at the same distance from the line's end, whatever the text's length.",
+            "de": "Rechtsbündige Beschriftungen an Horizontalstrahlen, Horizontalen Linien und Trendlinien enden jetzt immer im gleichen Abstand vom Linienende, egal wie lang der Text ist.",
+            "es": "Las etiquetas alineadas a la derecha en rayos horizontales, líneas horizontales y líneas de tendencia ahora terminan a la misma distancia del extremo de la línea, sea cual sea la longitud del texto.",
+            "ru": "Подписи с выравниванием по правому краю у горизонтальных лучей, горизонтальных линий и линий тренда теперь заканчиваются на одном расстоянии от конца линии, независимо от длины текста.",
+            "zh": "水平射线、水平线和趋势线上右对齐的标签，现在无论文字多长，都与线的末端保持相同距离。",
+            "pl": "Etykiety wyrównane do prawej na promieniach poziomych, liniach poziomych i liniach trendu kończą się teraz w tej samej odległości od końca linii, niezależnie od długości tekstu.",
+            "hi": "हॉरिज़ॉन्टल रे, हॉरिज़ॉन्टल लाइन और ट्रेंड लाइन पर दाएँ संरेखित लेबल अब टेक्स्ट की लंबाई चाहे जो हो, लाइन के सिरे से एक ही दूरी पर खत्म होते हैं।"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.6.0-rc.51",
       "date": "2026-12-11",
       "changes": [

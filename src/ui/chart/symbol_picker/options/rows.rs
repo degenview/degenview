@@ -45,9 +45,9 @@ pub enum Column {
     Delta,
     Breakeven,
     Volatility,
-    Theoretical,
     Last,
-    BidAsk,
+    Bid,
+    Ask,
     Distance,
     Volume,
     OpenInterest,
@@ -60,9 +60,9 @@ impl Column {
         Self::Delta,
         Self::Breakeven,
         Self::Volatility,
-        Self::Theoretical,
         Self::Last,
-        Self::BidAsk,
+        Self::Bid,
+        Self::Ask,
         Self::Distance,
         Self::Volume,
         Self::OpenInterest,
@@ -70,14 +70,14 @@ impl Column {
 
     /// The order a narrowing list keeps them in: the first is the last to go.
     const BY_NEED: [Self; 9] = [
-        Self::BidAsk,
+        Self::Bid,
+        Self::Ask,
         Self::OpenInterest,
         Self::Volume,
         Self::Delta,
-        Self::Theoretical,
+        Self::Volatility,
         Self::Breakeven,
         Self::Distance,
-        Self::Volatility,
         Self::Last,
     ];
 
@@ -86,9 +86,9 @@ impl Column {
             Self::Delta => tr_c!("option chain column", "Delta"),
             Self::Breakeven => tr_c!("option chain column", "Breakeven"),
             Self::Volatility => tr_c!("option chain column", "IV"),
-            Self::Theoretical => tr_c!("option chain column", "Theo price"),
             Self::Last => tr_c!("option chain column", "Last"),
-            Self::BidAsk => tr_c!("option chain column", "Bid × Ask"),
+            Self::Bid => tr_c!("option chain column", "Bid"),
+            Self::Ask => tr_c!("option chain column", "Ask"),
             Self::Distance => tr_c!("option chain column", "Distance"),
             Self::Volume => tr_c!("option chain column", "Volume"),
             Self::OpenInterest => tr_c!("option chain column", "Open int."),
@@ -100,11 +100,11 @@ impl Column {
         match self {
             Self::Delta => 54.0,
             Self::Volatility | Self::Last => 58.0,
-            Self::Theoretical | Self::Breakeven => 66.0,
+            Self::Breakeven => 66.0,
             Self::Distance => 62.0,
             Self::Volume => 64.0,
             Self::OpenInterest => 70.0,
-            Self::BidAsk => 104.0,
+            Self::Bid | Self::Ask => 56.0,
         }
     }
 }
@@ -130,8 +130,8 @@ impl Geometry {
         }
         // The least the narrowest picker leaves still holds the prices.
         if kept.is_empty() {
-            kept.push(Column::BidAsk);
-            used = Column::BidAsk.width();
+            kept.extend([Column::Bid, Column::Ask]);
+            used = Column::Bid.width() + Column::Ask.width();
         }
         // What the columns do not need is shared out in proportion to what they do.
         let share = room.max(used) / used;
@@ -161,6 +161,17 @@ impl Geometry {
         self.strike_left() + STRIKE_WIDTH / 2.0
     }
 
+    /// The call side's columns from the strike outward, for the puts: the sides mirror each other
+    /// but the bid still comes before the ask, as it does on the calls.
+    fn put_order(&self) -> Vec<(Column, f32)> {
+        let mut order: Vec<(Column, f32)> = self.columns.iter().rev().copied().collect();
+        let at = |order: &[(Column, f32)], column| order.iter().position(|(c, _)| *c == column);
+        if let (Some(ask), Some(bid)) = (at(&order, Column::Ask), at(&order, Column::Bid)) {
+            order.swap(ask, bid);
+        }
+        order
+    }
+
     /// The columns of `side` as `(column, left, right)` offsets from the row's left edge.
     fn cells(&self, side: Right) -> Vec<(Column, f32, f32)> {
         let mut cells = Vec::with_capacity(self.columns.len());
@@ -174,8 +185,8 @@ impl Geometry {
             }
             Right::Put => {
                 let mut x = self.strike_left() + STRIKE_WIDTH;
-                for (column, width) in self.columns.iter().rev() {
-                    cells.push((*column, x, x + width));
+                for (column, width) in self.put_order() {
+                    cells.push((column, x, x + width));
                     x += width;
                 }
             }
@@ -220,15 +231,6 @@ fn premium(value: f64) -> String {
 
 fn count(value: u64) -> String {
     format::group_thousands(&value.to_string())
-}
-
-/// `4.30 × 4.40`; a side nobody is on reads `—`, and a contract nobody quotes says one.
-fn bid_ask(quote: &OptionQuote) -> Option<String> {
-    if quote.bid.is_none() && quote.ask.is_none() {
-        return None;
-    }
-    let side = |value: Option<f64>| value.map_or_else(|| MISSING.to_owned(), premium);
-    Some(format!("{} × {}", side(quote.bid), side(quote.ask)))
 }
 
 /// How many times the open interest the day's volume is: a contract traded more than held is
@@ -364,9 +366,9 @@ fn cell(column: Column, row: &ContractRow, right: Right, measure: Measure) -> Ce
             Cell::of(model().map(|model| premium(breakeven(right, quote.strike, model))))
         }
         Column::Volatility => Cell::of(volatility(row, right, measure).map(volatility_text)),
-        Column::Theoretical => Cell::of(model().map(|model| premium(model.theoretical))),
         Column::Last => Cell::of(quote.last.map(premium)),
-        Column::BidAsk => Cell::of(bid_ask(quote)),
+        Column::Bid => Cell::of(quote.bid.map(premium)),
+        Column::Ask => Cell::of(quote.ask.map(premium)),
         Column::Distance => Cell::of(distance(quote.strike, measure.price)),
         Column::Volume => Cell {
             sub: quote.volume.and_then(|_| volume_to_open_interest(quote)),
@@ -736,7 +738,7 @@ fn paint_cell(ui: &Ui, cell: &Cell, column: Column, side: Right, span: (f32, f32
     } else {
         theme::text_primary()
     };
-    let weight = if column == Column::BidAsk {
+    let weight = if matches!(column, Column::Bid | Column::Ask) {
         MEDIUM
     } else {
         REGULAR
@@ -875,14 +877,35 @@ mod tests {
     #[test]
     fn the_prices_are_the_last_to_go_when_the_list_narrows() {
         let wide = Geometry::new(620.0);
-        assert_eq!(
-            wide.columns().collect::<Vec<_>>(),
-            [Column::BidAsk, Column::Volume, Column::OpenInterest]
+        let kept: Vec<_> = wide.columns().collect();
+        assert!(
+            kept.contains(&Column::Bid) && kept.contains(&Column::Ask),
+            "{kept:?}"
         );
+        assert!(kept.contains(&Column::OpenInterest), "{kept:?}");
         let widest = Geometry::new(760.0);
-        assert!(widest.columns().count() > 3);
+        assert!(widest.columns().count() > kept.len());
         let narrow = Geometry::new(380.0);
-        assert_eq!(narrow.columns().collect::<Vec<_>>(), [Column::BidAsk]);
+        assert_eq!(
+            narrow.columns().collect::<Vec<_>>(),
+            [Column::Bid, Column::Ask]
+        );
+    }
+
+    #[test]
+    fn the_bid_comes_before_the_ask_on_both_sides_and_the_iv_outlasts_the_breakeven() {
+        let geometry = Geometry::new(1000.0);
+        for side in [Right::Call, Right::Put] {
+            let order: Vec<_> = geometry.cells(side).iter().map(|c| c.0).collect();
+            let at = |column| order.iter().position(|c| *c == column).expect("kept");
+            assert_eq!(at(Column::Ask), at(Column::Bid) + 1, "{side:?} {order:?}");
+        }
+        // The columns left after the prices go in the order of need: IV before the breakeven.
+        let left: Vec<_> = Geometry::new(740.0).columns().collect();
+        assert!(
+            !left.contains(&Column::Breakeven) || left.contains(&Column::Volatility),
+            "{left:?}"
+        );
     }
 
     #[test]
@@ -1049,15 +1072,22 @@ mod tests {
 
     #[test]
     fn the_figures_say_what_the_venue_did_not() {
-        assert_eq!(
-            bid_ask(&quote(Some(4.3), Some(4.4))).as_deref(),
-            Some("4.30 × 4.40")
-        );
-        assert_eq!(
-            bid_ask(&quote(None, Some(4.4))).as_deref(),
-            Some("— × 4.40")
-        );
-        assert_eq!(bid_ask(&quote(None, None)), None);
+        let measure = Measure {
+            price: None,
+            peak: 0,
+            now_ms: 0,
+        };
+        let row = contract(Right::Call, None);
+        let cell_of = |column, bid, ask| {
+            let mut row = row.clone();
+            row.quote.bid = bid;
+            row.quote.ask = ask;
+            cell(column, &row, Right::Call, measure).main
+        };
+        assert_eq!(cell_of(Column::Bid, Some(4.3), Some(4.4)), "4.30");
+        assert_eq!(cell_of(Column::Ask, Some(4.3), Some(4.4)), "4.40");
+        assert_eq!(cell_of(Column::Bid, None, Some(4.4)), MISSING);
+        assert_eq!(cell_of(Column::Ask, None, None), MISSING);
         assert_eq!(
             volume_to_open_interest(&quote(None, None)).as_deref(),
             Some("0.30")

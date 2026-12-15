@@ -225,6 +225,19 @@ request descriptions for the checklist.
   It has no in-place edit (`can_edit` is false for its orders, so only cancel is offered), no paged history, and
   shows fees paid in BNB as 0. Its settings words (`ui/settings/broker_words.rs`) are translated here
   like Coinbase's.
+* **Kraken spot** (the crate's `kraken` feature) is marked **experimental**: the descriptor's
+  `experimental` flag puts an "Experimental" chip on its card in Settings ▸ Brokers and says so in
+  the connect list. Nothing that needs a key has run against Kraken; the mock is built from its
+  documentation and the recorded traffic of other clients. The crate's `docs/kraken.md` lists what
+  is verified and what is inferred. The flag goes in the crate once a read-only key has been run
+  through it. Its settings words are translated in `ui/settings/broker_words.rs` like the others.
+* **OKX spot** (the crate's `okx` feature) is experimental like Kraken: same chip, same wording. The
+  key has three secrets (API key, secret key and a passphrase the user chose), so its card has three
+  fields. Only the global `www.okx.com` works; accounts registered in the US or the EEA live on other
+  servers and are not supported (the setup steps say so). OKX has no test-order endpoint, so the
+  order preview is an estimate. Nothing that needs a key has run against OKX; the crate's
+  `docs/okx.md` lists what is verified and what is inferred. Its demo trading mode (a header and a
+  `wspap` host) is not offered. Its settings words are translated in `ui/settings/broker_words.rs`.
 * Two Coinbase portfolios have not been tried together against the real service. The account id is
   the key's `portfolio_uuid`; a key without one is the account `default`, which two such keys would
   share. The two-account behaviour is tested against two fake exchanges sharing one journal.

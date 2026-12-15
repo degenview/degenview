@@ -499,8 +499,11 @@ pub struct ChartCard {
     legend_toggle: Option<Rect>,
     /// The menu a row asked for: an indicator's, or the status line's.
     indicator_menu: Option<(Option<IndicatorKey>, Pos2)>,
-    /// This frame's middle click that no drawing was under: it removes the indicator under it.
-    indicator_click: Option<Pos2>,
+    /// This frame's click that no drawing was under: it selects or removes the indicator there.
+    indicator_click: Option<(Pos2, Click)>,
+    /// Whether the pointer lifts a source to the front this frame, and the one lifted last.
+    raising: Raising,
+    raised: Option<Source>,
     configuring: Option<u64>,
     /// The highest instance id this card has given out.
     last_instance_id: u64,
@@ -625,6 +628,8 @@ impl Default for ChartCard {
             legend_toggle: None,
             indicator_menu: None,
             indicator_click: None,
+            raising: Raising::default(),
+            raised: None,
             configuring: None,
             last_instance_id: 0,
             selected_indicator: None,
@@ -763,7 +768,7 @@ impl ChartCard {
     /// market's own symbol.
     fn header_name(&self, symbol: &str, source: DataSource) -> String {
         match (&self.title, &self.listing) {
-            (None, Some(listing)) if source.trades_us_session() => listing.company.clone(),
+            (None, Some(listing)) if source.lists_stocks() => listing.company.clone(),
             _ => self.display_title(symbol, source),
         }
     }
@@ -1146,6 +1151,10 @@ mod scripts;
 mod session_shade;
 mod snapshot;
 mod snapshot_select;
+mod source_order;
+#[cfg(test)]
+mod source_order_tests;
+use source_order::{Click, Raising, Source, Stack};
 mod sync;
 mod table;
 mod values_line;
