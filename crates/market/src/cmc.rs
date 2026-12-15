@@ -21,8 +21,9 @@ use std::time::{Duration, Instant};
 
 const BASE: &str = "https://pro-api.coinmarketcap.com";
 
-/// The reading in a "latest" answer and when it was taken, `now_ms` for one that says nothing of it.
-fn parse_latest(symbol: &str, value: &Value, now_ms: i64) -> Option<(i64, LatestReading)> {
+/// The reading in a "latest" answer, stamped with when it was taken: `now_ms` for one that says
+/// nothing of it.
+fn parse_latest(symbol: &str, value: &Value, now_ms: i64) -> Option<LatestReading> {
     let data = value.get("data")?;
     let text = |key: &str| data.get(key).and_then(Value::as_str).map(str::to_owned);
     if symbol == ALTCOIN_LATEST {
@@ -31,32 +32,28 @@ fn parse_latest(symbol: &str, value: &Value, now_ms: i64) -> Option<(i64, Latest
             Some((data.get(value)?.as_f64()?, text(date).unwrap_or_default()))
         };
         let time = text("snapshot_time").and_then(|time| parse_date(&time));
-        Some((
-            time.unwrap_or(now_ms),
-            LatestReading {
-                value: index,
-                classification: Classification::of_season_index(index),
-                yearly_high: extreme("yearly_high", "yearly_high_date"),
-                yearly_low: extreme("yearly_low", "yearly_low_date"),
-                altcoin_market_cap: data.get("altcoin_marketcap").and_then(Value::as_f64),
-                history: Vec::new(),
-            },
-        ))
+        Some(LatestReading {
+            value: index,
+            taken_ms: time.unwrap_or(now_ms),
+            classification: Classification::of_season_index(index),
+            yearly_high: extreme("yearly_high", "yearly_high_date"),
+            yearly_low: extreme("yearly_low", "yearly_low_date"),
+            altcoin_market_cap: data.get("altcoin_marketcap").and_then(Value::as_f64),
+            history: Vec::new(),
+        })
     } else {
         let time = text("update_time").and_then(|time| parse_date(&time));
-        Some((
-            time.unwrap_or(now_ms),
-            LatestReading {
-                value: data.get("value")?.as_f64()?,
-                classification: Classification::from_fear_greed(
-                    &text("value_classification").unwrap_or_default(),
-                ),
-                yearly_high: None,
-                yearly_low: None,
-                altcoin_market_cap: None,
-                history: Vec::new(),
-            },
-        ))
+        Some(LatestReading {
+            value: data.get("value")?.as_f64()?,
+            taken_ms: time.unwrap_or(now_ms),
+            classification: Classification::from_fear_greed(
+                &text("value_classification").unwrap_or_default(),
+            ),
+            yearly_high: None,
+            yearly_low: None,
+            altcoin_market_cap: None,
+            history: Vec::new(),
+        })
     }
 }
 
@@ -269,7 +266,7 @@ impl NewestCandles for CoinMarketCap {
             }
             FEAR_GREED_HISTORICAL => to_klines(self.fear_greed_series(key.as_deref())?, limit),
             ALTCOIN_LATEST | FEAR_GREED_LATEST => {
-                let (time, mut reading) = self.latest(symbol, key.as_deref())?;
+                let mut reading = self.latest(symbol, key.as_deref())?;
                 if symbol == FEAR_GREED_LATEST {
                     // The history only decorates the gauge, so a failure here is not an error.
                     // On a failure the previous history stays rather than the gauge losing it.
@@ -279,7 +276,7 @@ impl NewestCandles for CoinMarketCap {
                         .or_else(|| self.latest_reading(symbol).map(|previous| previous.history))
                         .unwrap_or_default();
                 }
-                let value = reading.value;
+                let (time, value) = (reading.taken_ms, reading.value);
                 if let Ok(mut latest) = self.latest.lock() {
                     latest.insert(symbol.to_owned(), reading);
                 }
@@ -366,12 +363,8 @@ impl CoinMarketCap {
         Ok(points)
     }
 
-    /// The reading of a "Latest" chart and when it was taken, with no history.
-    fn latest(
-        &self,
-        symbol: &str,
-        key: Option<&str>,
-    ) -> Result<(i64, LatestReading), ProviderError> {
+    /// The reading of a "Latest" chart, with no history.
+    fn latest(&self, symbol: &str, key: Option<&str>) -> Result<LatestReading, ProviderError> {
         let path = if symbol == ALTCOIN_LATEST {
             "/v1/altcoin-season-index/latest"
         } else {
@@ -385,16 +378,16 @@ impl CoinMarketCap {
         .ok_or_else(|| ProviderError::new(DataSource::CoinMarketCap, ErrorKind::NoData))
     }
 
-    /// The Fear & Greed Index now and when it was taken. With `with_history` the reading's
-    /// `history` holds every daily reading CMC will page out (oldest first), and a history that
-    /// cannot be read fails the call rather than going missing. Without it `history` is empty.
-    pub fn fear_greed(&self, with_history: bool) -> Result<(i64, LatestReading), ProviderError> {
+    /// The Fear & Greed Index now. With `with_history` the reading's `history` holds every daily
+    /// reading CMC will page out (oldest first), and a history that cannot be read fails the call
+    /// rather than going missing. Without it `history` is empty.
+    pub fn fear_greed(&self, with_history: bool) -> Result<LatestReading, ProviderError> {
         let key = self.api_key();
-        let (time, mut reading) = self.latest(FEAR_GREED_LATEST, key.as_deref())?;
+        let mut reading = self.latest(FEAR_GREED_LATEST, key.as_deref())?;
         if with_history {
             reading.history = self.fear_greed_series(key.as_deref())?;
         }
-        Ok((time, reading))
+        Ok(reading)
     }
 
     /// The most recent 90 daily readings, oldest first, for the gauge.
@@ -537,14 +530,14 @@ mod tests {
         rig.http.on("/v3/fear-and-greed/latest", LATEST_FEAR);
         rig.http.on("/v3/fear-and-greed/historical", FEAR_HISTORY);
         let cmc = venue(&rig);
-        let (time, reading) = cmc.fear_greed(false).expect("a reading");
-        assert_eq!(time, 1_794_729_600_000);
+        let reading = cmc.fear_greed(false).expect("a reading");
+        assert_eq!(reading.taken_ms, 1_794_729_600_000);
         assert_eq!(reading.value, 56.0);
         assert_eq!(reading.classification, Classification::Neutral);
         assert!(reading.history.is_empty());
         assert_eq!(rig.http.sent().len(), 1, "no history was asked for");
 
-        let (_, reading) = cmc.fear_greed(true).expect("a reading with history");
+        let reading = cmc.fear_greed(true).expect("a reading with history");
         assert_eq!(
             reading.history.iter().map(|(_, v)| *v).collect::<Vec<_>>(),
             [40.0, 50.0],
@@ -660,7 +653,7 @@ mod tests {
             r#"{"data":{"altcoin_index":60,"altcoin_marketcap":1.5e12,"snapshot_time":"2026-10-11T00:00:00.000Z","yearly_high":64,"yearly_high_date":"2026-09-27","yearly_low":14,"yearly_low_date":"2025-12-19"}}"#,
         )
         .unwrap();
-        let (_, reading) = parse_latest(ALTCOIN_LATEST, &altcoin, 1_000).unwrap();
+        let reading = parse_latest(ALTCOIN_LATEST, &altcoin, 1_000).unwrap();
         assert_eq!(reading.value, 60.0);
         assert_eq!(reading.classification, Classification::Neutral);
         assert_eq!(reading.yearly_high, Some((64.0, "2026-09-27".to_owned())));
@@ -671,8 +664,11 @@ mod tests {
             r#"{"data":{"value":56,"update_time":"2026-10-11T08:00:00.000Z","value_classification":"Neutral"}}"#,
         )
         .unwrap();
-        let (time, reading) = parse_latest(FEAR_GREED_LATEST, &fear, 1_000).unwrap();
-        assert!(time > 0);
+        let reading = parse_latest(FEAR_GREED_LATEST, &fear, 1_000).unwrap();
+        assert!(
+            reading.taken_ms > 1_000,
+            "the answer's own time, not the clock's"
+        );
         assert_eq!(reading.value, 56.0);
         assert_eq!(reading.classification, Classification::Neutral);
         assert_eq!(reading.yearly_high, None);

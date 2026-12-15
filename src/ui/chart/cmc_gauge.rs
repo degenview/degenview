@@ -773,6 +773,7 @@ mod tests {
     fn reading(history: usize) -> LatestReading {
         LatestReading {
             value: 56.0,
+            taken_ms: history as i64 * 86_400_000,
             classification: Classification::Greed,
             yearly_high: None,
             yearly_low: None,

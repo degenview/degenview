@@ -863,24 +863,24 @@ fn bad_candle_requests_never_reach_the_provider() {
     assert_eq!(error_code(&denied), "PERMISSION_DENIED");
 }
 
-fn fear_greed_reading(days: i64) -> (i64, degenview_market_core::market::cmc::LatestReading) {
+/// The index as CoinMarketCap serves it: taken on 2026-11-15, with a daily history that ends the
+/// day before (it has no point for today yet), `days` points of it, 10 on the first day and 1 more
+/// each day after.
+fn fear_greed_reading(days: i64) -> degenview_market_core::market::cmc::LatestReading {
     use degenview_market_core::market::cmc::{Classification, LatestReading};
     const DAY: i64 = 86_400_000;
-    let newest = 1_794_700_800_000;
-    (
-        newest + 8 * 3_600_000,
-        LatestReading {
-            value: 56.0,
-            classification: Classification::Greed,
-            yearly_high: None,
-            yearly_low: None,
-            altcoin_market_cap: None,
-            // One reading a day, oldest first, 10 on the first day and 1 more each day after.
-            history: (0..days)
-                .map(|day| (newest - (days - 1 - day) * DAY, 10.0 + day as f64))
-                .collect(),
-        },
-    )
+    let today = 1_794_700_800_000;
+    LatestReading {
+        value: 56.0,
+        taken_ms: today + 8 * 3_600_000,
+        classification: Classification::Greed,
+        yearly_high: None,
+        yearly_low: None,
+        altcoin_market_cap: None,
+        history: (0..days)
+            .map(|day| (today - (days - day) * DAY, 10.0 + day as f64))
+            .collect(),
+    }
 }
 
 #[test]
@@ -910,18 +910,28 @@ fn the_fear_and_greed_index_comes_with_its_comparisons_and_the_days_asked_for() 
     assert_eq!(out["classification"], "greed");
     assert_eq!(out["classification_label"], Value::Null);
     assert_eq!(out["updated"], "2026-11-15T08:00:00Z");
-    // The newest reading is 69 (day 59); a day back is 68, a week 62, a month 39.
-    assert_eq!(out["yesterday"]["value"], 68.0);
-    assert_eq!(out["last_week"]["value"], 62.0);
-    assert_eq!(out["last_month"]["value"], 39.0);
+    // Taken on 15 November, the history ends on the 14th (69): yesterday is that point, a week is
+    // the 8th (63) and a month the 16th of October (40), as CoinMarketCap's own page counts.
+    assert_eq!(
+        out["yesterday"],
+        json!({"time": "2026-11-14T00:00:00Z", "value": 69.0})
+    );
+    assert_eq!(
+        out["last_week"],
+        json!({"time": "2026-11-08T00:00:00Z", "value": 63.0})
+    );
+    assert_eq!(
+        out["last_month"],
+        json!({"time": "2026-10-16T00:00:00Z", "value": 40.0})
+    );
     assert_eq!(out["columns"], json!(["time", "value"]));
-    // Seven days back from the newest reading, both ends included, oldest first.
-    assert_eq!(out["count"], 8);
-    assert_eq!(out["history"][0], json!(["2026-11-08T00:00:00Z", 62.0]));
-    assert_eq!(out["history"][7], json!(["2026-11-15T00:00:00Z", 69.0]));
+    // Seven days before the 15th: the 8th to the 14th, oldest first.
+    assert_eq!(out["count"], 7);
+    assert_eq!(out["history"][0], json!(["2026-11-08T00:00:00Z", 63.0]));
+    assert_eq!(out["history"][6], json!(["2026-11-14T00:00:00Z", 69.0]));
     assert_eq!(
         out["summary"],
-        json!({"low": 62.0, "high": 69.0, "average": 65.5})
+        json!({"low": 63.0, "high": 69.0, "average": 66.0})
     );
     assert_eq!(out["notes"], json!([]));
 }
@@ -934,14 +944,14 @@ fn fear_and_greed_defaults_to_thirty_days_and_zero_days_is_the_reading_alone() {
         .set_fear_greed_fetch(Arc::new(|_| Ok(fear_greed_reading(60))));
     let url = harness.url();
     let by_default = call(&url, "tok", "degenview_get_fear_greed", json!({}));
-    assert_eq!(structured(&by_default)["count"], 31);
+    assert_eq!(structured(&by_default)["count"], 30);
     let none = call(&url, "tok", "degenview_get_fear_greed", json!({"days": 0}));
     let out = structured(&none);
     assert_eq!(out["count"], 0);
     assert_eq!(out["history"], json!([]));
     assert_eq!(out["summary"], Value::Null);
     assert_eq!(out["value"], 56.0, "the reading is there without the rows");
-    assert_eq!(out["yesterday"]["value"], 68.0);
+    assert_eq!(out["yesterday"]["value"], 69.0);
 }
 
 #[test]
@@ -967,9 +977,9 @@ fn a_word_coinmarketcap_added_is_passed_on_as_other_with_its_label() {
     use degenview_market_core::market::cmc::Classification;
     let harness = Harness::start(&[("c", "tok", SEARCH)]);
     harness.shared.set_fear_greed_fetch(Arc::new(|_| {
-        let (time, mut reading) = fear_greed_reading(3);
+        let mut reading = fear_greed_reading(3);
         reading.classification = Classification::Unlisted("Panic".to_owned());
-        Ok((time, reading))
+        Ok(reading)
     }));
     let result = call(&harness.url(), "tok", "degenview_get_fear_greed", json!({}));
     let out = structured(&result);

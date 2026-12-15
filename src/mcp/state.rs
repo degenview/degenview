@@ -47,7 +47,7 @@ pub type CandleFetch = Arc<
 
 /// Reads the Fear & Greed Index: `(with_history)`. Replaceable so tests never reach the network.
 pub type FearGreedFetch = Arc<
-    dyn Fn(bool) -> Result<(i64, degenview_market_core::market::cmc::LatestReading), ProviderError>
+    dyn Fn(bool) -> Result<degenview_market_core::market::cmc::LatestReading, ProviderError>
         + Send
         + Sync,
 >;

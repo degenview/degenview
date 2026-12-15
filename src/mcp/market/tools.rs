@@ -782,7 +782,7 @@ impl DegenViewMcp {
             let _permit = permit;
             let _ = sender.send(fetch(true));
         });
-        let (time_ms, reading) = match tokio::time::timeout(CANDLE_DEADLINE, receiver).await {
+        let reading = match tokio::time::timeout(CANDLE_DEADLINE, receiver).await {
             Ok(Ok(Ok(found))) => found,
             Ok(Ok(Err(error))) => {
                 return Err(failure(&McpError::AppUnavailable(
@@ -800,9 +800,7 @@ impl DegenViewMcp {
             Err(_) => return Err(failure(&McpError::Timeout)),
         };
         self.still_allowed(&client, Permission::MarketsRead)?;
-        Ok(Json(crate::mcp::market::fear_greed_result(
-            time_ms, &reading, days,
-        )))
+        Ok(Json(crate::mcp::market::fear_greed_result(&reading, days)))
     }
 
     #[tool(

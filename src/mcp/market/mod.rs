@@ -217,23 +217,25 @@ pub struct FearGreedResult {
     pub classification_label: Option<String>,
     /// When CoinMarketCap took the reading (ISO-8601 UTC).
     pub updated: String,
-    /// The daily reading a day, a week and a month before the newest one, as the app's gauge
-    /// shows them. Null when CoinMarketCap holds none that far back.
+    /// The daily reading of the day before `updated`, the week before it and the month before it,
+    /// as CoinMarketCap and the app's gauge show them. Null when CoinMarketCap holds none that
+    /// far back.
     pub yesterday: Option<FearGreedPoint>,
     pub last_week: Option<FearGreedPoint>,
     pub last_month: Option<FearGreedPoint>,
     /// The meaning of each position in a `history` row.
     pub columns: Vec<String>,
-    /// Daily readings of the last `days` days, oldest first. Empty for `days` 0.
+    /// The `days` daily readings before `updated`'s day, oldest first (today's, once CoinMarketCap
+    /// has added it, comes on top). Empty for `days` 0.
     pub history: Vec<FearGreedRow>,
     pub count: usize,
     pub summary: Option<FearGreedSummary>,
     pub notes: Vec<String>,
 }
 
-/// The result of reading the index at `time_ms`, with the readings of the last `days` days in
-/// `reading.history` (oldest first, every one CoinMarketCap gave).
-pub fn fear_greed_result(time_ms: i64, reading: &LatestReading, days: u32) -> FearGreedResult {
+/// The result of reading the index: `reading.history` is every daily reading CoinMarketCap gave
+/// (oldest first), of which the last `days` days are returned.
+pub fn fear_greed_result(reading: &LatestReading, days: u32) -> FearGreedResult {
     let (classification, classification_label) = match &reading.classification {
         Classification::ExtremeFear => (FearGreedClass::ExtremeFear, None),
         Classification::Fear => (FearGreedClass::Fear, None),
@@ -252,15 +254,10 @@ pub fn fear_greed_result(time_ms: i64, reading: &LatestReading, days: u32) -> Fe
             value,
         })
     };
-    let newest = reading.history.last().map(|(time, _)| *time);
-    let kept: Vec<(i64, f64)> = match newest {
-        Some(newest) if days > 0 => reading
-            .history
-            .iter()
-            .filter(|(time, _)| *time >= newest - i64::from(days) * DAY_MS)
-            .copied()
-            .collect(),
-        _ => Vec::new(),
+    let kept: Vec<(i64, f64)> = if days == 0 {
+        Vec::new()
+    } else {
+        reading.window(i64::from(days)).to_vec()
     };
     let summary = (!kept.is_empty()).then(|| FearGreedSummary {
         low: kept
@@ -273,12 +270,11 @@ pub fn fear_greed_result(time_ms: i64, reading: &LatestReading, days: u32) -> Fe
             .fold(f64::MIN, f64::max),
         average: kept.iter().map(|(_, value)| *value).sum::<f64>() / kept.len() as f64,
     });
+    let today = reading.taken_ms.div_euclid(DAY_MS) * DAY_MS;
     let mut notes = Vec::new();
     if reading.history.is_empty() {
         notes.push("CoinMarketCap returned no daily history.".to_owned());
-    } else if let Some(oldest) = reading.history.first().map(|(time, _)| *time)
-        && newest.is_some_and(|newest| newest - oldest < i64::from(days) * DAY_MS)
-    {
+    } else if kept.iter().filter(|(time, _)| *time < today).count() < days as usize {
         notes.push(format!(
             "CoinMarketCap holds fewer than {days} days of readings; all of them are returned."
         ));
@@ -288,7 +284,7 @@ pub fn fear_greed_result(time_ms: i64, reading: &LatestReading, days: u32) -> Fe
         value: reading.value,
         classification,
         classification_label,
-        updated: iso(time_ms),
+        updated: iso(reading.taken_ms),
         yesterday: point(reading.days_ago(1)),
         last_week: point(reading.days_ago(7)),
         last_month: point(reading.days_ago(30)),

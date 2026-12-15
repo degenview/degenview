@@ -292,10 +292,12 @@ Delete and saved-source writes require their own grants.
   answers at lower limits; a saved key is used) and no symbol: the index belongs to no market, so it
   is not a `McpSource` and `degenview_get_market_candles` does not serve it. The result is the
   reading, its classification (`FearGreedClass`; a word CoinMarketCap adds is `other` plus
-  `classification_label`), the readings a day, a week and a month before the newest one, and the
-  daily rows of the last `days` days (0 to 365, default 30; the provider's history is read whole,
-  so a failed history fails the call instead of coming back empty). Built by
-  `mcp::market::fear_greed_result`.
+  `classification_label`), the readings of the day, week and month before the reading's date, and the
+  `days` daily rows before it (0 to 365, default 30; the provider's history is read whole, so a failed
+  history fails the call instead of coming back empty). Built by `mcp::market::fear_greed_result`.
+  Every "days ago" counts from `LatestReading::taken_ms`, never from the newest history point: the
+  history trails the reading by a day (checked against coinmarketcap.com on 2026-12-15, where Last
+  Month was 13, the history point of 15 November, not the 14th's 14).
 - Watchlist reads and writes run on the app thread against the shared `WatchlistStore`, the same
   path the sidebar uses (so iCloud Sync queues the write in the same transaction).
   `update_watchlist` is `WatchlistStore::edit_list(id, ListChanges)`: rename, new sections, renamed
