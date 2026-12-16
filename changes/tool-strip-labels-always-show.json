@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "The labels of the left toolbar's buttons now always appear when you rest the pointer on them, even after another menu was opened or left open elsewhere.",
+      "de": "Die Beschriftungen der Schaltflächen in der linken Werkzeugleiste erscheinen jetzt immer, wenn du den Zeiger darauf ruhen lässt, auch nachdem anderswo ein Menü geöffnet wurde oder offen blieb.",
+      "es": "Las etiquetas de los botones de la barra de herramientas izquierda ahora aparecen siempre al dejar el puntero sobre ellos, incluso después de abrir otro menú o de que quedara abierto en otro lugar.",
+      "ru": "Подписи кнопок левой панели инструментов теперь всегда появляются, когда вы задерживаете на них указатель, даже если где-то ещё было открыто или осталось открытым другое меню.",
+      "zh": "将指针停在左侧工具栏的按钮上时，其提示标签现在总会出现，即使其他位置打开过菜单或菜单仍保持打开。"
+    }
+  }
+]
