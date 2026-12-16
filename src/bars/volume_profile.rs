@@ -12,7 +12,7 @@
 //!
 //! Pure: no egui types, nothing read but the slice of bars it is given.
 
-use crate::model::chart::kind::PriceSource;
+use crate::bars::kind::PriceSource;
 use degenview_market_core::Kline;
 use serde::{Deserialize, Serialize};
 

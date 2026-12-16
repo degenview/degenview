@@ -10,7 +10,7 @@ use crate::pine::Diagnostic;
 use crate::pine::builtins::alert::frequency::AlertFrequency;
 use crate::pine::compiler::LibraryResolver;
 use crate::pine::compiler::program::InputValue;
-pub use degenview_alert_core::{PineAlertFrequency, PineAlertSelector, PineAlertSignalKind};
+pub use degenview_alert_core::{PineAlertFrequency, PineAlertSelector};
 use degenview_market_core::InstrumentId;
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::{BTreeMap, HashMap};

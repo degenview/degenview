@@ -13,7 +13,7 @@
 //! unconfirmed.
 
 use super::{BarShape, SyntheticBar, price_path};
-use crate::model::chart::kind::ConstructionSource;
+use crate::bars::kind::ConstructionSource;
 use degenview_market_core::Kline;
 
 struct Column {

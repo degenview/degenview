@@ -27,7 +27,7 @@ mod range;
 mod renko;
 pub mod ticker;
 
-use crate::model::chart::kind::{ChartStyle, ChartType, ConstructionSource, SizeRule};
+use crate::bars::kind::{ChartStyle, ChartType, ConstructionSource, SizeRule};
 use degenview_market_core::Kline;
 use serde::{Deserialize, Serialize};
 

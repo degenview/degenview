@@ -438,7 +438,7 @@ mod tests {
                 open_trades: vec![open(1), open(3)],
                 equity: Vec::new(),
                 open_profit: 0.0,
-                chart: crate::model::ChartKind::Standard,
+                chart: crate::bars::ChartKind::Standard,
             }),
             ..VisualOutput::default()
         };

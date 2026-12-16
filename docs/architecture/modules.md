@@ -68,6 +68,7 @@ part. The children are grouped by domain, like `model/` and `ui/`:
 | Directory | Contents |
 | --- | --- |
 | `model/` | Alerts, charts/canvas/types, drawings, indicators, instruments, layouts, paper/portfolio engines, replay, tabs, watchlists, and webhooks |
+| `bars/` | `ChartKind` and its construction rules (`kind`), the constructed bars (`synthetic`: Heikin Ashi, Renko, Kagi, Line Break, Point & Figure, Range, and the ticker modifiers), the volume profile (`volume_profile`), the `{{placeholder}}` alert text (`alert_message`) and the trading-session choice (`session_choice`). Pure; `model/` re-exports each module at its old path |
 | `pine/` | Lexer → parser → compiler → session, builtins, strategies, alerts, drawings, libraries, `request.*`, and corpus tests |
 | `pine_studio/` | The script library (script picker, demos), editor operations/diff/completion/symbols/multi-cursor, preview, inputs, reports, preferences, and demos |
 | `host/` | The stateful seams: one host per feature, bridging engines, stores, workers, and views (one directory per domain, see below) |

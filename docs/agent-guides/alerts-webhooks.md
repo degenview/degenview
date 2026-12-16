@@ -86,7 +86,7 @@
   fired, not when the price traded. A script alert's bar settles that much later; `timenow` is not
   shifted.
 
-- A script alert stores its session in `symbol_key` via `model::chart::session_choice`.
+- A script alert stores its session in `symbol_key` via `bars::session_choice`.
   Preserve session and timeframe when sharing market demand. Chart IDs are local to a tab.
   During legacy migration use `ChartKey` and require a unique match.
 

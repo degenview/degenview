@@ -4,8 +4,8 @@
 
 use super::number_format;
 use super::strings;
-use crate::model::chart::session_choice;
-use crate::model::chart::synthetic::ticker;
+use crate::bars::session_choice;
+use crate::bars::synthetic::ticker;
 use crate::pine::logs::LogLevel;
 use crate::pine::runtime::session::Session;
 use crate::pine::runtime::types::RuntimeContext;
@@ -208,8 +208,8 @@ impl Session {
         arguments: &[Argument],
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        use crate::model::chart::kind::{ConstructionSource, SizeRule};
-        use crate::model::chart::synthetic::ticker::TickerModifier;
+        use crate::bars::kind::{ConstructionSource, SizeRule};
+        use crate::bars::synthetic::ticker::TickerModifier;
 
         let symbol = match self.arg_value(arguments, 0, Some("symbol"), context)? {
             RuntimeValue::String(symbol) => symbol,

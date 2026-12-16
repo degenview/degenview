@@ -14,7 +14,8 @@ architecture index; use the topic documents for detail.
 | `sync/`, `native/swift/` | iCloud Sync: pure policy, merge and outbox logic, and the CloudKit bridge |
 | `trading/` | Order entry for every venue (paper and brokers) behind one trait; brokers come from the `degenview-brokers` crate |
 | `ui/` | Immediate-mode egui rendering |
-| `pine/` | Pure Pine compiler, interpreter, strategy broker, debugger, profiler, and outputs |
+| `bars/` | Chart kinds, the bars they construct, volume profiles, alert placeholder text and the trading-session choice; under both `model/` and `pine/` |
+| `pine/` | Pure Pine compiler, interpreter, strategy broker, debugger, profiler, and outputs; imports `bars/` and never `model/` |
 | `pine_studio/` | Script library, editor, preview, assistant, debugger and profiler panels |
 | `mcp/`, `host/mcp/` | Local MCP transport and app-thread bridge |
 | `ingest/` | The push API: local programs send their own data series ([push-api.md](push-api.md)) |

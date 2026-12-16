@@ -584,10 +584,10 @@ fn script_alert_subscriptions_are_listed_without_webhooks_or_invented_history() 
 /// with nothing of the message or the webhooks, and "available" only when the store answered.
 #[test]
 fn the_alert_list_carries_the_newest_fifty_trigger_events_and_no_message() {
-    use crate::model::alert::pine::PineAlertSignalKind;
     use crate::pine::builtins::alert::frequency::AlertFrequency;
     use crate::pine::runtime::state::AlertEvent;
     use crate::store::pine::PineAlertHistoryEvent;
+    use degenview_alert_core::PineAlertSignalKind;
 
     let store = Store::open_in_memory().expect("open");
     let alert = PineAlertSubscription {
