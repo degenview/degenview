@@ -13380,10 +13380,6 @@ msgstr "重置图表视图"
 msgid "Reset colors"
 msgstr "重置颜色"
 
-#: src/model/chart/context/mod.rs
-msgid "Reset price scale"
-msgstr "重置价格刻度"
-
 #: src/ui/drawing/layer/menu.rs
 msgid "Reset shape"
 msgstr "重置形状"
@@ -24201,6 +24197,18 @@ msgstr "下跌成交量"
 
 msgid "Invert scale"
 msgstr "反转刻度"
+
+msgid "Auto (fits data to screen)"
+msgstr "自动（数据适应屏幕）"
+
+msgid "Scale price chart only"
+msgstr "仅缩放价格图表"
+
+msgid "The price range fits the candles and compared markets; indicators far from the price are drawn off the scale."
+msgstr "价格范围适应K线和对比市场；远离价格的指标绘制在刻度之外。"
+
+msgid "The price range fits the candles, compared markets and every indicator on the price scale."
+msgstr "价格范围适应K线、对比市场以及价格刻度上的所有指标。"
 
 msgid "Prices grow downward instead of upward."
 msgstr "价格向下增长而不是向上。"

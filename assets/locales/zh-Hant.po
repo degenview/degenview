@@ -15022,10 +15022,6 @@ msgstr "重設顏色"
 msgid "Reset points…"
 msgstr "重設點位…"
 
-#: src/model/chart/context/mod.rs
-msgid "Reset price scale"
-msgstr "重設價格刻度"
-
 #: src/ui/drawing/layer/menu.rs
 msgid "Reset shape"
 msgstr "重設形狀"
@@ -25706,3 +25702,15 @@ msgstr "拍攝圖表圖片"
 #: src/model/mcp/mod.rs
 msgid "Turn built-in indicators on a chart and set their period."
 msgstr "在圖表上開啟內建指標並設定其週期。"
+
+msgid "Auto (fits data to screen)"
+msgstr "自動（資料適應螢幕）"
+
+msgid "Scale price chart only"
+msgstr "僅縮放價格圖表"
+
+msgid "The price range fits the candles and compared markets; indicators far from the price are drawn off the scale."
+msgstr "價格範圍適應 K 線和比較市場；遠離價格的指標會繪製在刻度之外。"
+
+msgid "The price range fits the candles, compared markets and every indicator on the price scale."
+msgstr "價格範圍適應 K 線、比較市場，以及價格刻度上的所有指標。"

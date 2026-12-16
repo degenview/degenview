@@ -135,6 +135,85 @@ fn slots_an_overlay_script_reserves_past_the_last_bar_narrow_every_slot_and_exte
 }
 
 #[test]
+fn scale_price_chart_only_fits_the_candles_and_leaves_a_script_off_the_scale() {
+    let mut card = ChartCard::default();
+    card.set_visible_candles(100);
+    card.appearance_mut().canvas.margins.right = 0;
+    let candles: Vec<Kline> = (0..100).map(|i| point(i, 1.0 + i as f64 * 0.01)).collect();
+    let plot = Rect::from_min_size(Pos2::ZERO, Vec2::new(550.0, 200.0));
+    let view = |card: &ChartCard| {
+        card.view(
+            card.framing(),
+            &candles,
+            (plot, 0.0),
+            PriceScaleMode::Regular,
+            ChartType::Candles,
+        )
+        .expect("view")
+    };
+    let bare = view(&card);
+    // A script drawn at ten times the price, with a marker that wants room above it.
+    card.script_extent = OverlayExtent {
+        future_bars: 10,
+        values: vec![10.0],
+        markers: vec![crate::ui::pine::geometry::ShownMarker {
+            location: crate::pine::outputs::MarkerLocation::AboveBar,
+            shape: crate::pine::outputs::MarkerShape::Square,
+            size: crate::pine::outputs::Size::Huge,
+            character: false,
+            lines: 0,
+        }],
+        ..OverlayExtent::default()
+    };
+    let stretched = view(&card);
+    assert!(stretched.scale.maximum > 10.0, "off, the script is fitted");
+
+    card.appearance_mut().canvas.scale_chart_only = true;
+    let only = view(&card);
+    // The candles alone decide the range: the same one a chart with no script has, to the price.
+    let alone = {
+        let mut other = ChartCard::default();
+        other.set_visible_candles(100);
+        other.appearance_mut().canvas.margins.right = 0;
+        view(&other).scale
+    };
+    assert_eq!(
+        (only.scale.minimum, only.scale.maximum),
+        (alone.minimum, alone.maximum)
+    );
+    assert!(only.scale.maximum < bare.scale.maximum + 1e-9);
+    // The slots the script keeps free past the last bar are about time, not price.
+    assert_eq!(only.slot_width, 5.0, "550 px over 100 + 10 slots");
+}
+
+#[test]
+fn scale_price_chart_only_still_fits_a_line_drawn_on_the_price_scale() {
+    let mut card = ChartCard::default();
+    card.appearance_mut().canvas.scale_chart_only = true;
+    let candles: Vec<Kline> = (0..50).map(|i| point(i, 1.0 + i as f64 * 0.01)).collect();
+    let plot = Rect::from_min_size(Pos2::ZERO, Vec2::new(500.0, 400.0));
+    let view = |card: &ChartCard| {
+        card.view(
+            card.framing(),
+            &candles,
+            (plot, 0.0),
+            PriceScaleMode::Regular,
+            ChartType::Candles,
+        )
+        .expect("view")
+    };
+    let before = view(&card).scale.maximum;
+    // TradingView counts every series on the scale, the main one's companions included: only
+    // studies are left out.
+    card.set_series(SeriesLine::build(
+        &[choice("a", "A")],
+        vec![("a".into(), (0..50).map(|i| point(i, 20.0)).collect())],
+    ));
+    let after = view(&card).scale.maximum;
+    assert!(after > 20.0 && before < 2.0, "{before} then {after}");
+}
+
+#[test]
 fn room_for_markers_is_added_over_the_highest_price_by_its_share_of_the_plot() {
     let mut card = ChartCard::default();
     let candles: Vec<Kline> = (0..50).map(|i| point(i, 1.0 + i as f64 * 0.01)).collect();

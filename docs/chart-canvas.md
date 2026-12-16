@@ -121,6 +121,11 @@ opacity. Every row writes straight into the chart, which repaints at once.
   crosshair itself does not depend on it. A pane maximized over the price chart hides it. Snapshots
   contain it, naming the last bar. TradingView measures: 24px row, 13px text, a half-transparent
   patch of the chart's background (probed 2026-12-04).
+- **Scale price chart only.** What the automatic price range fits: off, everything drawn on the price
+  scale including overlay scripts; on, the candles and compared markets alone, scripts far from the
+  price being drawn off the scale (`scale_chart_only`; [what the range fits](price-scale.md#what-the-automatic-range-fits)).
+  Per chart, in the Scales section of this page and in the price axis' right-click menu. Off by
+  default; written only when set.
 - **Countdown to bar close.** On/off for the time the forming bar has left, a second row inside the
   main series' last-price tag on the price axis ([the countdown](#countdown-to-bar-close) below).
   Per chart, in the Scales section of this page and in the price axis' right-click menu. On by
