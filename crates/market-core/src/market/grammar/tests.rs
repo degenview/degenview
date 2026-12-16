@@ -192,3 +192,19 @@ fn kraken_is_asked_for_nano_by_its_own_name() {
     // Elsewhere `XNO` is Nano's name and stays.
     assert_eq!(of(DataSource::Binance).listed_as("XNOUSDT"), "XNOUSDT");
 }
+
+#[test]
+fn krakens_nano_market_wears_the_coin_the_other_venues_call_xno() {
+    // The coin lists know Nano as `XNO`: its name and artwork are looked up by that, not `NANO`.
+    let kraken = DataSource::Kraken;
+    assert_eq!(kraken.multiple_of("NANO/USD").as_deref(), Some("XNO"));
+    assert_eq!(kraken.multiple_of("nano/eur").as_deref(), Some("XNO"));
+    assert_eq!(kraken.multiple_of("NANO").as_deref(), Some("XNO"));
+    // The market keeps its own name.
+    assert_eq!(kraken.base_asset("NANO/USD"), "NANO");
+    for own in ["BTC/USD", "ETH/BTC", "NANOX/USD", "USD/NANO", ""] {
+        assert_eq!(kraken.multiple_of(own), None, "{own}");
+    }
+    assert_eq!(DataSource::Binance.multiple_of("XNOUSDT"), None);
+    assert_eq!(DataSource::Binance.multiple_of("NANOUSDT"), None);
+}

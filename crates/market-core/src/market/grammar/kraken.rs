@@ -87,4 +87,14 @@ impl SymbolGrammar for Grammar {
     fn pair_symbol(&self, base: &str, quote: &str) -> Option<String> {
         Some(format!("{}/{quote}", common_ticker(base)))
     }
+
+    /// A market of an asset Kraken lists under a name of its own wears the coin's name and artwork
+    /// as the other venues and the coin lists know it: `NANO/USD` is Nano's, `XNO`.
+    fn multiple_of(&self, id: &str) -> Option<String> {
+        let base = self.base_asset(id);
+        OWN_NAMES
+            .iter()
+            .find(|(_, listed)| *listed == base)
+            .map(|(other, _)| (*other).to_owned())
+    }
 }
