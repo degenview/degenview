@@ -11908,11 +11908,9 @@ msgstr "हर पंक्ति में एक सिंबल, SOURCE:SYMBO
 
 #: src/ui/settings/appearance.rs
 msgid ""
-"One window per tab on a desktop, or one page and three tabs on a phone. A "
-"change takes effect the next time DegenView starts."
-msgstr ""
-"डेस्कटॉप पर प्रति टैब एक विंडो, या फ़ोन पर एक पेज और तीन टैब। बदलाव अगली बार "
-"DegenView शुरू होने पर लागू होगा।"
+"One window per tab on a desktop, or one page with a Watchlist and a Chart tab on a "
+"phone. A change takes effect the next time DegenView starts."
+msgstr "डेस्कटॉप पर प्रति टैब एक विंडो, या फ़ोन पर वॉचलिस्ट और चार्ट टैब वाला एक पेज। बदलाव अगली बार DegenView शुरू होने पर लागू होगा।"
 
 #: src/model/labels.rs
 msgid "One-hour candles"

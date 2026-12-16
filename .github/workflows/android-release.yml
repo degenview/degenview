@@ -1,4 +1,4 @@
-name: Android release # Builds the APK on every push to the phone branch and publishes it.
+name: Android release # Builds the APK on every push to main and publishes it.
 
 # The desktop releases are cut from signed tags by `release.yml`, and that stays the only way a
 # desktop build ships: it verifies the tag against the maintainer's signature and asserts an exact

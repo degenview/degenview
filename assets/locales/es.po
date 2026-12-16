@@ -65,11 +65,9 @@ msgstr "No hay ninguna lista de seguimiento abierta"
 
 #: src/ui/settings/appearance.rs
 msgid ""
-"One window per tab on a desktop, or one page and three tabs on a phone. A "
-"change takes effect the next time DegenView starts."
-msgstr ""
-"Una ventana por pestaña en un escritorio, o una página y tres pestañas en un "
-"teléfono. El cambio se aplica la próxima vez que se inicie DegenView."
+"One window per tab on a desktop, or one page with a Watchlist and a Chart tab on a "
+"phone. A change takes effect the next time DegenView starts."
+msgstr "Una ventana por pestaña en un escritorio, o una página con las pestañas Lista de seguimiento y Gráfico en un teléfono. El cambio se aplica la próxima vez que se inicie DegenView."
 
 #: src/app/mobile.rs
 msgid "Open a chart to see its watchlist"

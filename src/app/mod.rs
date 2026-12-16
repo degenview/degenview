@@ -195,7 +195,7 @@ pub struct DegenViewApp {
     session: SessionState,
     /// Present / backend prefs from Settings ▸ Graphics; applied to the surface each logic frame.
     graphics_prefs: crate::graphics::prefs::GraphicsPrefs,
-    /// Which layout this launch draws, resolved at startup: the phone's one page and three tabs, or
+    /// Which layout this launch draws, resolved at startup: the phone's one page and two tabs, or
     /// the desktop's window per tab. A change reaches it at the next start, since the two need
     /// opposite root viewports.
     ui_mode: crate::model::ui_mode::UiMode,

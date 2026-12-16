@@ -1,6 +1,6 @@
 name: Android # Builds the phone layout's APK.
 #
-# The app draws two layouts: one native window per tab on a desktop, and one page over three tabs
+# The app draws two layouts: one native window per tab on a desktop, and one page over two tabs
 # on a phone (src/app/mobile.rs). The second one needs a surface Android owns, which is what
 # `android-game-activity` gives eframe, and an APK around the library cargo produces.
 #

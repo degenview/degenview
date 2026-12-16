@@ -47,10 +47,6 @@ msgstr "Загружать историю в фоне"
 msgid "Each pair's half-hour candles are downloaded once and kept in {path}. Charts from 30 minutes to a month are built from them, and the socket keeps them current. The free plan allows 50 requests an hour."
 msgstr "Получасовые свечи каждой пары загружаются один раз и сохраняются в {path}. Из них строятся графики от 30 минут до месяца, а подключение в реальном времени поддерживает их актуальными. Бесплатный тариф допускает 50 запросов в час."
 
-#: src/ui/alert/pine_editor.rs
-msgid "Fires only while this chart shows this symbol and timeframe and its live feed is running. Taking the indicator off the chart stops the alert until you add its script again and re-arm it."
-msgstr "Срабатывает только пока на этом графике открыты этот символ и таймфрейм с активным потоком данных. Если убрать индикатор с графика, оповещение остановится, пока вы снова не добавите его скрипт и не включите оповещение."
-
 #: src/model/ui_mode.rs
 msgid "Follow the device"
 msgstr "Как на устройстве"
@@ -73,11 +69,9 @@ msgstr "Нет открытого списка наблюдения"
 
 #: src/ui/settings/appearance.rs
 msgid ""
-"One window per tab on a desktop, or one page and three tabs on a phone. A "
-"change takes effect the next time DegenView starts."
-msgstr ""
-"Одно окно на вкладку на компьютере или одна страница и три вкладки на "
-"телефоне. Изменение вступит в силу при следующем запуске DegenView."
+"One window per tab on a desktop, or one page with a Watchlist and a Chart tab on a "
+"phone. A change takes effect the next time DegenView starts."
+msgstr "Одно окно на вкладку на компьютере или одна страница с вкладками «Список наблюдения» и «График» на телефоне. Изменение вступит в силу при следующем запуске DegenView."
 
 #: src/app/mobile.rs
 msgid "Open a chart to see its watchlist"

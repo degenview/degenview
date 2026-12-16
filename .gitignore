@@ -5,6 +5,3 @@
 *.profraw
 /.pine-corpus
 /.idea
-_l.txt
-_*.txt
-signing/

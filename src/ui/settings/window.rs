@@ -482,7 +482,7 @@ pub fn show(
     actions
 }
 
-/// The same pages, filling the whole area: the phone's Settings tab. There is no room for a
+/// The same pages, filling the whole area: the phone's Settings sheet. There is no room for a
 /// 224-point sidebar, so the sections are picked from a menu above the page instead, and the page
 /// gets every point the screen has.
 pub fn show_page(
@@ -512,13 +512,9 @@ pub fn show_page(
         .iter()
         .position(|section| *section == state.section)
         .unwrap_or(0);
-    if let Some(index) = kit::menu_picker_fitted(
-        &mut top,
-        PAGE_PICKER_MIN_WIDTH,
-        &labels,
-        selected,
-        true,
-    ) {
+    if let Some(index) =
+        kit::menu_picker_fitted(&mut top, PAGE_PICKER_MIN_WIDTH, &labels, selected, true)
+    {
         if let Some(chosen) = sections.get(index) {
             state.section = *chosen;
         }

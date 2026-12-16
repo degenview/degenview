@@ -167,7 +167,11 @@ impl DegenViewApp {
             );
             let selected = self.phone_page == page;
             let response = child
-                .interact(cell, egui::Id::unique(("phone-tab", index)), egui::Sense::click())
+                .interact(
+                    cell,
+                    egui::Id::unique(("phone-tab", index)),
+                    egui::Sense::click(),
+                )
                 .on_hover_cursor(egui::CursorIcon::PointingHand);
             let response =
                 crate::ui::accessibility::label_as(response, egui::Role::RadioButton, page.label());
@@ -190,7 +194,13 @@ impl DegenViewApp {
         self.tabs
             .windows()
             .focused_window()
-            .or_else(|| self.tabs.windows().snapshot().first().map(|(window, _)| window.id))
+            .or_else(|| {
+                self.tabs
+                    .windows()
+                    .snapshot()
+                    .first()
+                    .map(|(window, _)| window.id)
+            })
             .and_then(|id| self.tabs.windows().window(id))
     }
 
@@ -237,21 +247,23 @@ impl DegenViewApp {
             empty_page(ui, tr!("No chart open"));
             return;
         };
-        let chart_info = self.focused_pine_target().map(|target| crate::pine_studio::ChartInfo {
-            on: target.on,
-            title: target
-                .instrument
-                .source
-                .display_symbol(&target.instrument.symbol),
-            source_name: target
-                .instrument
-                .source
-                .name_beside(&target.instrument.symbol)
-                .to_owned(),
-            timeframe: target.timeframe.interval().to_owned(),
-            symbol_key: target.symbol_key,
-            instances: target.instances,
-        });
+        let chart_info = self
+            .focused_pine_target()
+            .map(|target| crate::pine_studio::ChartInfo {
+                on: target.on,
+                title: target
+                    .instrument
+                    .source
+                    .display_symbol(&target.instrument.symbol),
+                source_name: target
+                    .instrument
+                    .source
+                    .name_beside(&target.instrument.symbol)
+                    .to_owned(),
+                timeframe: target.timeframe.interval().to_owned(),
+                symbol_key: target.symbol_key,
+                instances: target.instances,
+            });
         ui.push_id(window.active, |ui| {
             show_tab(ui, &env, window.active, &content, chart_info);
         });
@@ -270,7 +282,11 @@ impl DegenViewApp {
         window: &crate::model::tab::windows::TabWindow,
     ) {
         use crate::ui::window::tab_bar::{self, TabBar, TabView, WindowChoice};
-        let views: Vec<TabView> = window.tabs.iter().filter_map(|id| env.tabs.view(*id)).collect();
+        let views: Vec<TabView> = window
+            .tabs
+            .iter()
+            .filter_map(|id| env.tabs.view(*id))
+            .collect();
         let others: Vec<WindowChoice> = env
             .tabs
             .windows()

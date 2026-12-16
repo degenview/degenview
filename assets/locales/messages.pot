@@ -13346,8 +13346,8 @@ msgstr ""
 
 #: src/ui/settings/appearance.rs
 msgid ""
-"One window per tab on a desktop, or one page and three tabs on a phone. A "
-"change takes effect the next time DegenView starts."
+"One window per tab on a desktop, or one page with a Watchlist and a Chart tab on a "
+"phone. A change takes effect the next time DegenView starts."
 msgstr ""
 
 #: src/model/labels.rs

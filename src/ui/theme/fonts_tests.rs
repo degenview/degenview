@@ -101,7 +101,8 @@ fn the_android_ui_font_is_the_file_the_readme_describes() {
 }
 
 #[test]
-fn the_devanagari_font_is_the_file_the_readme_describes() {    let line = FONTS_README
+fn the_devanagari_font_is_the_file_the_readme_describes() {
+    let line = FONTS_README
         .lines()
         .find(|line| line.starts_with("sha256 ") && line.contains("NotoSansDevanagari"))
         .expect("the README states the file's hash");

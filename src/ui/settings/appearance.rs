@@ -227,10 +227,13 @@ pub fn daily_change(ui: &mut egui::Ui, current: DailyChange) -> Option<DailyChan
     picked.filter(|choice| *choice != current)
 }
 
-/// The window layout card: one native window per tab, or the phone's one page and three tabs.
+/// The window layout card: one native window per tab, or the phone's one page and two tabs.
 /// Returns the choice made this frame. A change applies at the next start, since the two layouts
 /// need opposite root viewports.
-pub fn layout(ui: &mut egui::Ui, current: crate::model::ui_mode::UiMode) -> Option<crate::model::ui_mode::UiMode> {
+pub fn layout(
+    ui: &mut egui::Ui,
+    current: crate::model::ui_mode::UiMode,
+) -> Option<crate::model::ui_mode::UiMode> {
     use crate::model::ui_mode::UiMode;
     ui.add_space(22.0);
     let labels: Vec<String> = UiMode::ALL
@@ -248,7 +251,7 @@ pub fn layout(ui: &mut egui::Ui, current: crate::model::ui_mode::UiMode) -> Opti
             Icon::AngleBrackets,
             tr!("Layout"),
             Some(tr!(
-                "One window per tab on a desktop, or one page and three tabs on a phone. A change takes effect the next time DegenView starts."
+                "One window per tab on a desktop, or one page with a Watchlist and a Chart tab on a phone. A change takes effect the next time DegenView starts."
             )),
             LAYOUT_PICKER_WIDTH,
             |ui| {

@@ -16,7 +16,7 @@ pub enum UiMode {
     Auto,
     /// One native window per tab, the tab strip along its top.
     Desktop,
-    /// One full-screen page over three tabs at the bottom.
+    /// One full-screen page over two tabs at the bottom: Watchlist and Chart.
     Phone,
 }
 

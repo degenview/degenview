@@ -46,7 +46,8 @@ fn with_shell<T>(
     vm.attach_current_thread(|env| -> jni::errors::Result<T> {
         // The activity *is* `MainActivity`, so its own class is the one the statics are on. A raw
         // reference has to name the `Env` it came from.
-        let activity = unsafe { jni::objects::JObject::from_raw(env, app.activity_as_ptr().cast()) };
+        let activity =
+            unsafe { jni::objects::JObject::from_raw(env, app.activity_as_ptr().cast()) };
         let class = env.get_object_class(&activity)?;
         body(env, &class)
     })
@@ -68,4 +69,3 @@ fn set_in_shell(text: &str) -> bool {
     })
     .unwrap_or(false)
 }
-

@@ -1,6 +1,6 @@
 # Phone layout
 
-One page with three tabs under it, for a screen with no room for a window per tab: the phone build,
+One page with two tabs under it, for a screen with no room for a window per tab: the phone build,
 and a desktop window narrow enough to want the same. It is a second way to draw the same app, not a
 second app.
 
@@ -39,9 +39,10 @@ that applies is the one saved at the last start.
   (`show_watchlist_page`), because a phone has no edge to dock a panel to.
 - The settings page drops the window's 224 pt sidebar for the same reason. The sections the sidebar
   lists become one pull-down above the page (`show_page`), so every page stays reachable.
-- `ui_phone` is a `TopBottomPanel::bottom` holding the three tabs and a `CentralPanel` holding the
-  page, both with `Margin::ZERO`; `TAB_BAR_HEIGHT` (52) plus `SAFE_AREA_BOTTOM` (24) keeps the bar
-  clear of the gesture bar.
+- `ui_phone` draws the page and the tab bar as child `Ui`s over the root's `Rect`: the page from
+  the status bar's inset down to the bar, and a `TAB_BAR_HEIGHT` (52) strip at the bottom, lifted
+  above the gesture bar's own inset. The two bands the system bars cover are painted in
+  `theme::chrome()` so the bars read as part of the strip.
 
 `DegenViewApp::logic` branches on `is_phone()`: the phone runs `sync_phone_viewports` (which syncs
 nothing, since the root is the only viewport) instead of `sync_viewports`, `sync_settings_viewport`

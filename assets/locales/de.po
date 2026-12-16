@@ -65,11 +65,9 @@ msgstr "Keine Watchlist geöffnet"
 
 #: src/ui/settings/appearance.rs
 msgid ""
-"One window per tab on a desktop, or one page and three tabs on a phone. A "
-"change takes effect the next time DegenView starts."
-msgstr ""
-"Ein Fenster pro Tab auf einem Desktop oder eine Seite und drei Tabs auf einem "
-"Telefon. Eine Änderung wirkt sich beim nächsten Start von DegenView aus."
+"One window per tab on a desktop, or one page with a Watchlist and a Chart tab on a "
+"phone. A change takes effect the next time DegenView starts."
+msgstr "Ein Fenster pro Tab auf einem Desktop oder eine Seite mit den Tabs Watchlist und Chart auf einem Telefon. Eine Änderung wirkt sich beim nächsten Start von DegenView aus."
 
 #: src/app/mobile.rs
 msgid "Open a chart to see its watchlist"

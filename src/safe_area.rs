@@ -35,12 +35,14 @@ fn insets_from(
     if left <= 0.5 && top <= 0.5 && right <= 0.5 && bottom <= 0.5 {
         return None;
     }
-    Some(eframe::egui::SafeAreaInsets(eframe::egui::epaint::MarginF32 {
-        left,
-        right,
-        top,
-        bottom,
-    }))
+    Some(eframe::egui::SafeAreaInsets(
+        eframe::egui::epaint::MarginF32 {
+            left,
+            right,
+            top,
+            bottom,
+        },
+    ))
 }
 
 /// The insets, read from the shell at most once a frame.
@@ -115,19 +117,44 @@ fn read_from_shell() -> Option<(i32, i32, i32, i32, f32)> {
         // One getter per number: an `int[]` would need the array unwrapped through a raw reference
         // for no gain, and `i32` is what JNI's `int` already is.
         let left = env
-            .call_static_method(&class, jni::jni_str!("getInsetLeft"), jni::jni_sig!("()I"), &[])?
+            .call_static_method(
+                &class,
+                jni::jni_str!("getInsetLeft"),
+                jni::jni_sig!("()I"),
+                &[],
+            )?
             .i()?;
         let top = env
-            .call_static_method(&class, jni::jni_str!("getInsetTop"), jni::jni_sig!("()I"), &[])?
+            .call_static_method(
+                &class,
+                jni::jni_str!("getInsetTop"),
+                jni::jni_sig!("()I"),
+                &[],
+            )?
             .i()?;
         let right = env
-            .call_static_method(&class, jni::jni_str!("getInsetRight"), jni::jni_sig!("()I"), &[])?
+            .call_static_method(
+                &class,
+                jni::jni_str!("getInsetRight"),
+                jni::jni_sig!("()I"),
+                &[],
+            )?
             .i()?;
         let bottom = env
-            .call_static_method(&class, jni::jni_str!("getInsetBottom"), jni::jni_sig!("()I"), &[])?
+            .call_static_method(
+                &class,
+                jni::jni_str!("getInsetBottom"),
+                jni::jni_sig!("()I"),
+                &[],
+            )?
             .i()?;
         let density = env
-            .call_static_method(&class, jni::jni_str!("getDensity"), jni::jni_sig!("()F"), &[])?
+            .call_static_method(
+                &class,
+                jni::jni_str!("getDensity"),
+                jni::jni_sig!("()F"),
+                &[],
+            )?
             .f()?;
 
         Ok((left, top, right, bottom, density))

@@ -32,7 +32,9 @@ pub fn typed_events() -> Vec<eframe::egui::Event> {
         });
     }
     if !typed.is_empty() {
-        events.push(eframe::egui::Event::Ime(eframe::egui::ImeEvent::Commit(typed)));
+        events.push(eframe::egui::Event::Ime(eframe::egui::ImeEvent::Commit(
+            typed,
+        )));
     }
     events
 }
@@ -90,21 +92,33 @@ fn typed_since_last_frame() -> Option<(String, usize)> {
             if now.len() >= previous.text.len() && now.starts_with(&previous.text) {
                 let tail: String = now[previous.text.len()..].iter().collect();
                 let deleted = 0;
-                *guard = Some(Last { text: now, was_focused: focused });
+                *guard = Some(Last {
+                    text: now,
+                    was_focused: focused,
+                });
                 return Some((tail, deleted));
             }
             if now.len() < previous.text.len() && previous.text.starts_with(&now) {
                 let deleted = previous.text.len() - now.len();
-                *guard = Some(Last { text: now, was_focused: focused });
+                *guard = Some(Last {
+                    text: now,
+                    was_focused: focused,
+                });
                 return Some((String::new(), deleted));
             }
             // Changed somewhere other than the end: remember it, report nothing.
-            *guard = Some(Last { text: now, was_focused: focused });
+            *guard = Some(Last {
+                text: now,
+                was_focused: focused,
+            });
             return Some((String::new(), 0));
         }
         _ => String::new(),
     };
-    *guard = Some(Last { text: now, was_focused: focused });
+    *guard = Some(Last {
+        text: now,
+        was_focused: focused,
+    });
     Some((typed, 0))
 }
 
@@ -160,7 +174,10 @@ pub fn publish_ime_text(text: &str, caret: usize) {
     drop(pushed);
     app.set_text_input_state(android_activity::input::TextInputState {
         text: text.to_owned(),
-        selection: android_activity::input::TextSpan { start: caret, end: caret },
+        selection: android_activity::input::TextSpan {
+            start: caret,
+            end: caret,
+        },
         compose_region: None,
     });
 }
