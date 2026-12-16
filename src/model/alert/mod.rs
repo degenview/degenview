@@ -800,6 +800,11 @@ pub struct AlertRuntimeHealth {
     pub notification_permission: AlertNotificationPermission,
     pub providers: Vec<AlertProviderHealth>,
     pub unreconciled_gaps: Vec<String>,
+    /// `build_info::BUILD_ID` of the process that wrote this. The login-item agent outlives an
+    /// update of the app (it is a separate process, still running from the bundle that was
+    /// replaced), so the app compares it with its own to see an agent it must restart. Empty
+    /// for health written before this field existed.
+    pub build: String,
 }
 
 /// Everything the alert runtime persists, written whole with a rising revision.

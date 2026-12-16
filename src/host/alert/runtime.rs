@@ -72,6 +72,21 @@ pub fn agent_heartbeat_is_fresh(health: &AlertRuntimeHealth, now_ms: i64) -> boo
             .is_some_and(|heartbeat| now_ms.saturating_sub(heartbeat) <= HEARTBEAT_FRESH_MS)
 }
 
+/// The login item is running, and from another build than this app: it is what an update (or a
+/// bundle dragged over the old one) left behind. It still reads its old bundle, which has moved
+/// or is gone, so it cannot reach the shared Keychain access group or post notifications. Health
+/// from before the agent reported its build (empty) counts as another build.
+pub fn agent_is_stale(
+    service_state: AlertServiceState,
+    health: &AlertRuntimeHealth,
+    now_ms: i64,
+    own_build: &str,
+) -> bool {
+    service_state == AlertServiceState::Enabled
+        && agent_heartbeat_is_fresh(health, now_ms)
+        && health.build != own_build
+}
+
 pub fn gui_runtime_decision(
     service_state: AlertServiceState,
     health: &AlertRuntimeHealth,
@@ -168,6 +183,7 @@ impl AlertRuntimeRunner {
             notification_permission: notifier.permission(),
             providers: quote_coordinator.provider_health(),
             unreconciled_gaps: Vec::new(),
+            build: crate::build_info::BUILD_ID.to_owned(),
         });
         let store = lock(store_handle);
         host.save_if_dirty(&store);
@@ -482,6 +498,19 @@ mod tests {
         );
         let _ = std::fs::remove_file(directory.join("alert_runtime.lock"));
         let _ = std::fs::remove_dir(directory);
+    }
+
+    #[test]
+    fn health_saved_before_the_build_field_reads_as_an_unknown_build() {
+        let health: AlertRuntimeHealth =
+            serde_json::from_str(r#"{"owner":"Agent","heartbeat_ms":5}"#).unwrap();
+        assert_eq!(health.build, "");
+        assert!(agent_is_stale(
+            AlertServiceState::Enabled,
+            &health,
+            6,
+            "abc"
+        ));
     }
 
     #[test]
