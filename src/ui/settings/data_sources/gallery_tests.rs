@@ -406,6 +406,77 @@ fn the_metatrader_sheet_fits_in_a_longer_language() {
     });
 }
 
+#[test]
+fn the_empty_page_offers_every_kind_of_source_at_once() {
+    let (_, mut state, input) = views()
+        .into_iter()
+        .find(|(view, ..)| *view == "empty")
+        .expect("a view");
+    let mut screen = Screen::new(egui::vec2(616.0, 600.0));
+    let words = Screen::words(&draw(&mut screen, &mut state, &input).1);
+    for title in [
+        "File",
+        "Web API",
+        "Stream",
+        "Database",
+        "Push source",
+        "MetaTrader 5",
+    ] {
+        assert!(words.iter().any(|word| word == title), "{title}: {words:?}");
+    }
+    // Nothing to open first: the menu belongs to a page that has sources.
+    assert!(
+        !words.iter().any(|word| word == "Add a source"),
+        "{words:?}"
+    );
+}
+
+#[test]
+fn pressing_a_card_starts_that_kind_of_source() {
+    use crate::ui::render_tests::Clicker;
+    for (title, expected) in [
+        ("File", None),
+        ("Web API", None),
+        ("Stream", None),
+        ("Database", None),
+        ("Push source", Some(Action::AddPush)),
+        ("MetaTrader 5", Some(Action::AddMetaTrader)),
+    ] {
+        let mut state = State::default();
+        let input = Input::default();
+        let mut actions = Vec::new();
+        let mut clicker = Clicker::new(egui::vec2(616.0, 600.0));
+        let mut body = |ui: &mut egui::Ui| body(ui, &mut state, &input, &mut actions);
+        clicker.frame(Vec::new(), &mut body);
+        clicker.frame(Vec::new(), &mut body);
+        clicker.click(title, &mut body);
+        drop(body);
+        match expected {
+            Some(action) => assert_eq!(actions, [action], "{title}"),
+            None => {
+                assert_eq!(actions, [], "{title}");
+                assert!(state.sheet.is_some(), "{title} opens its sheet");
+            }
+        }
+    }
+}
+
+#[test]
+fn the_cards_fit_in_a_longer_language_and_a_narrow_window() {
+    crate::i18n::with_locale(crate::i18n::Locale::PSEUDO, || {
+        for width in [616.0, 420.0] {
+            let mut state = State::default();
+            let mut screen = Screen::new(egui::vec2(width, 900.0));
+            let (_, output) = draw(&mut screen, &mut state, &Input::default());
+            assert_eq!(
+                Screen::truncated_text(&output),
+                Vec::<String>::new(),
+                "{width}"
+            );
+        }
+    });
+}
+
 /// Pictures for a person to look at. Run by hand:
 /// `DEGENVIEW_GALLERY_DIR=… cargo test --lib data_sources -- --ignored`.
 #[test]

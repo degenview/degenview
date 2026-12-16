@@ -829,10 +829,6 @@ msgid "Add a database…"
 msgstr "डेटाबेस जोड़ें…"
 
 #: src/ui/settings/data_sources/mod.rs
-msgid "Add a file, a web API, a stream, a database or data your own programs send, and chart it like any market."
-msgstr "कोई फ़ाइल, वेब API, स्ट्रीम, डेटाबेस या अपने प्रोग्रामों का भेजा डेटा जोड़ें और उसका चार्ट किसी भी बाज़ार की तरह देखें।"
-
-#: src/ui/settings/data_sources/mod.rs
 msgid "Add a file…"
 msgstr "फ़ाइल जोड़ें…"
 
@@ -10963,10 +10959,6 @@ msgstr "Alpaca के मुफ़्त {feed} फ़ीड पर {symbol} क
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No data series yet"
 msgstr "अभी कोई डेटा सीरीज़ नहीं है"
-
-#: src/ui/settings/data_sources/mod.rs
-msgid "No data sources yet"
-msgstr "अभी कोई डेटा स्रोत नहीं"
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "No day in these bars can answer this question."
@@ -25272,3 +25264,47 @@ msgstr "ब्रिज के कनेक्ट होने की प्र�
 #: src/host/custom/mod.rs
 msgid "MetaTrader 5 is already set up. To connect it again, use More ▸ New token… on its card."
 msgstr "MetaTrader 5 पहले से सेट है। इसे फिर से कनेक्ट करने के लिए उसके कार्ड पर और ▸ नया टोकन… चुनें।"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Web API"
+msgstr "वेब API"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Stream"
+msgstr "स्ट्रीम"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Push source"
+msgstr "पुश स्रोत"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "MetaTrader 5"
+msgstr "MetaTrader 5"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "CSV, JSON, JSON Lines or Parquet, read where it is."
+msgstr "CSV, JSON, JSON Lines या Parquet, जहाँ है वहीं से पढ़ी जाती है।"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "An address that answers with JSON, JSON Lines or CSV, asked again and again."
+msgstr "एक पता जो JSON, JSON Lines या CSV में जवाब देता है और बार-बार पूछा जाता है।"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "A WebSocket that sends JSON messages as things happen."
+msgstr "एक WebSocket जो घटनाएँ होते ही JSON संदेश भेजता है।"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "A SQLite file or a PostgreSQL server, read with a query."
+msgstr "एक SQLite फ़ाइल या PostgreSQL सर्वर, क्वेरी से पढ़ा जाता है।"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Data your own programs send to DegenView."
+msgstr "वह डेटा जो आपके अपने प्रोग्राम DegenView को भेजते हैं।"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Live prices from your MetaTrader 5 account, through a small bridge app."
+msgstr "आपके MetaTrader 5 खाते की लाइव कीमतें, एक छोटे ब्रिज ऐप के ज़रिए।"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Pick where the data comes from."
+msgstr "चुनें कि डेटा कहाँ से आता है।"

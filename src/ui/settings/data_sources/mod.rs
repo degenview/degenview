@@ -2,6 +2,7 @@
 //! A pure view: it draws [`Input`] and returns [`Action`]s for `host::custom`.
 
 mod detail;
+mod kinds;
 mod push;
 mod sheet;
 pub mod words;
@@ -26,6 +27,7 @@ use degenview_data_core::{
     ConnectionState, Inspection, Observation, SourceStatus, SymbolDefinition,
 };
 use eframe::egui::{self, Id};
+use kinds::Kind;
 
 /// One source as the page shows it.
 #[derive(Clone, Debug)]
@@ -159,7 +161,7 @@ pub fn body(ui: &mut egui::Ui, state: &mut State, input: &Input, actions: &mut V
     {
         detail::body(ui, state, shown);
     } else if input.rows.is_empty() {
-        empty(ui, state, actions);
+        kinds::choices(ui, state, actions);
     } else {
         for row in &input.rows {
             source_card(ui, state, row, input.now_ms, actions);
@@ -179,78 +181,16 @@ pub fn body(ui: &mut egui::Ui, state: &mut State, input: &Input, actions: &mut V
 
 fn add_button(ui: &mut egui::Ui, state: &mut State, actions: &mut Vec<Action>) -> f32 {
     let button = kit::push_button(ui, Some(Icon::Plus), tr!("Add a source"), true);
-    let labels = [
-        tr!("Add a file…"),
-        tr!("Add a web API…"),
-        tr!("Add a stream…"),
-        tr!("Add a database…"),
-        tr!("Add a push source…"),
-        tr!("Add MetaTrader 5…"),
-    ];
+    let labels = Kind::ALL.map(Kind::menu_label);
     kit::fitted_menu(ui, &button, egui::RectAlign::BOTTOM_START, &labels, |ui| {
-        let [file, web, stream, database, push, metatrader] = labels;
-        if kit::menu_item(ui, Icon::DocText, file, true, false) {
-            state.sheet = Some(Sheet::default());
-            ui.close();
-        }
-        if kit::menu_item(ui, Icon::Globe, web, true, false) {
-            state.sheet = Some(Sheet::web());
-            ui.close();
-        }
-        if kit::menu_item(ui, Icon::Waveform, stream, true, false) {
-            state.sheet = Some(Sheet::stream());
-            ui.close();
-        }
-        if kit::menu_item(ui, Icon::TableTool, database, true, false) {
-            state.sheet = Some(Sheet::database());
-            ui.close();
-        }
-        if kit::menu_item(ui, Icon::Download, push, true, false) {
-            actions.push(Action::AddPush);
-            ui.close();
-        }
-        if kit::menu_item(ui, Icon::BarChart, metatrader, true, false) {
-            actions.push(Action::AddMetaTrader);
-            ui.close();
+        for kind in Kind::ALL {
+            if kit::menu_item(ui, kind.icon(), kind.menu_label(), true, false) {
+                kind.start(state, actions);
+                ui.close();
+            }
         }
     });
     button.rect.width()
-}
-
-fn empty(ui: &mut egui::Ui, state: &mut State, actions: &mut Vec<Action>) {
-    card(ui, |ui| {
-        ui.spacing_mut().item_spacing.y = 8.0;
-        ui.add_space(8.0);
-        ui.vertical_centered(|ui| {
-            ui.label(kit::text(
-                tr!("No data sources yet"),
-                size::HEADLINE,
-                SEMIBOLD,
-                theme::text_primary(),
-            ));
-            ui.add(
-                egui::Label::new(kit::text(
-                    tr!(
-                        "Add a file, a web API, a stream, a database or data your own programs send, and chart it like any market."
-                    ),
-                    size::BODY,
-                    REGULAR,
-                    theme::text_secondary(),
-                ))
-                .wrap(),
-            );
-            ui.add_space(4.0);
-            // A button inside a centred column starts at its left edge: centre it by its width.
-            let id = ui.scope_id().with("add-button");
-            let width: f32 = ui.data(|data| data.get_temp(id)).unwrap_or(0.0);
-            ui.horizontal(|ui| {
-                ui.add_space(((ui.available_width() - width) / 2.0).max(0.0));
-                let drawn = add_button(ui, state, actions);
-                ui.data_mut(|data| data.insert_temp(id, drawn));
-            });
-        });
-        ui.add_space(8.0);
-    });
 }
 
 fn symbols(series: &[SymbolDefinition]) -> String {

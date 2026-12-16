@@ -375,6 +375,13 @@ the sample rows read as, so a wrong column or format shows at once) and the symb
 proposed from the file; for a plain candle or price file a person only presses Continue and Add.
 A file with a column naming its series becomes one symbol per name found in the first rows.
 
+With no source yet the page shows one card per kind (`data_sources/kinds.rs`: File, Web API, Stream,
+Database, Push source, MetaTrader 5), so nothing has to be opened to see what can be added; once there
+is a source, **Add a source** opens a menu of the same kinds. Both are built from `Kind::ALL`: a new
+kind is added there once, with its icon, titles, one-line detail and what starts it. The cards are two
+columns, one below 430 points, all as tall as the tallest in the language in use; a detail longer than
+three lines is cut.
+
 Adding a web API takes the same steps with a request in place of the file: the address, the sign-in
 and "Test request", which sends it once. Continue is offered only for the request as tested.
 

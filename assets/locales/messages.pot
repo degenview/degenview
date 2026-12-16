@@ -366,8 +366,16 @@ msgstr ""
 msgid "A SOCKS5 proxy; it looks up host names itself."
 msgstr ""
 
+#: src/ui/settings/data_sources/kinds.rs
+msgid "A SQLite file or a PostgreSQL server, read with a query."
+msgstr ""
+
 #: src/ui/settings/broker_words.rs
 msgid "A UUID, 36 characters with dashes"
+msgstr ""
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "A WebSocket that sends JSON messages as things happen."
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
@@ -915,7 +923,7 @@ msgstr ""
 msgid "Add Logpoint…"
 msgstr ""
 
-#: src/ui/settings/data_sources/mod.rs
+#: src/ui/settings/data_sources/kinds.rs
 msgid "Add MetaTrader 5…"
 msgstr ""
 
@@ -962,17 +970,11 @@ msgstr ""
 msgid "Add a data source"
 msgstr ""
 
-#: src/ui/settings/data_sources/mod.rs
+#: src/ui/settings/data_sources/kinds.rs
 msgid "Add a database…"
 msgstr ""
 
-#: src/ui/settings/data_sources/mod.rs
-msgid ""
-"Add a file, a web API, a stream, a database or data your own programs send, "
-"and chart it like any market."
-msgstr ""
-
-#: src/ui/settings/data_sources/mod.rs
+#: src/ui/settings/data_sources/kinds.rs
 msgid "Add a file…"
 msgstr ""
 
@@ -989,7 +991,7 @@ msgstr ""
 msgid "Add a push source"
 msgstr ""
 
-#: src/ui/settings/data_sources/mod.rs
+#: src/ui/settings/data_sources/kinds.rs
 msgid "Add a push source…"
 msgstr ""
 
@@ -1001,7 +1003,7 @@ msgstr ""
 msgid "Add a stock, crypto, or prediction-market item to follow it here."
 msgstr ""
 
-#: src/ui/settings/data_sources/mod.rs
+#: src/ui/settings/data_sources/kinds.rs
 msgid "Add a stream…"
 msgstr ""
 
@@ -1017,7 +1019,7 @@ msgstr ""
 msgid "Add a transaction to see what it is worth."
 msgstr ""
 
-#: src/ui/settings/data_sources/mod.rs
+#: src/ui/settings/data_sources/kinds.rs
 msgid "Add a web API…"
 msgstr ""
 
@@ -1784,6 +1786,11 @@ msgstr ""
 msgid ""
 "An address or a range, like 192.168.1.20 or 10.0.0.0/8. A request from "
 "anywhere else is refused as if the token were wrong."
+msgstr ""
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid ""
+"An address that answers with JSON, JSON Lines or CSV, asked again and again."
 msgstr ""
 
 #: src/model/labels.rs
@@ -3081,6 +3088,10 @@ msgstr ""
 msgid ""
 "CSV, JSON, JSON Lines and Parquet files. The file stays where it is and is "
 "only read."
+msgstr ""
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "CSV, JSON, JSON Lines or Parquet, read where it is."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -5768,6 +5779,11 @@ msgstr ""
 msgid "Data is delayed"
 msgstr ""
 
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Data your own programs send to DegenView."
+msgstr ""
+
+#: src/ui/settings/data_sources/kinds.rs
 #: src/ui/settings/data_sources/sheet/database.rs
 msgid "Database"
 msgstr ""
@@ -7990,6 +8006,7 @@ msgid "Figures in {currency}"
 msgstr ""
 
 #: src/pine_studio/menu_bar/mod.rs
+#: src/ui/settings/data_sources/kinds.rs
 msgid "File"
 msgstr ""
 
@@ -10783,6 +10800,10 @@ msgstr ""
 msgid "Live market value"
 msgstr ""
 
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Live prices from your MetaTrader 5 account, through a small bridge app."
+msgstr ""
+
 #: src/ui/setup/words.rs
 msgid ""
 "Live quotes and candles for US stocks and ETFs from an official feed, with "
@@ -11449,6 +11470,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Messages to send once connected, one a line"
+msgstr ""
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "MetaTrader 5"
 msgstr ""
 
 #: src/host/custom/mod.rs
@@ -12313,10 +12338,6 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No data series yet"
-msgstr ""
-
-#: src/ui/settings/data_sources/mod.rs
-msgid "No data sources yet"
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
@@ -14274,6 +14295,10 @@ msgstr ""
 msgid "Pick the moment the chart rewinds to."
 msgstr ""
 
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Pick where the data comes from."
+msgstr ""
+
 #: src/model/drawings/style.rs
 msgid "Pickaxe"
 msgstr ""
@@ -15062,6 +15087,10 @@ msgstr ""
 #: src/model/tab/link/mod.rs
 #: src/model/watchlist/mod.rs
 msgid "Purple"
+msgstr ""
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Push source"
 msgstr ""
 
 #: src/ui/webhook/editor.rs
@@ -18647,6 +18676,10 @@ msgid "Strategy · {count} trade"
 msgid_plural "Strategy · {count} trades"
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Stream"
+msgstr ""
 
 #: src/ui/chart/settings/appearance.rs
 msgid "Stretches where the price falls."
@@ -22723,6 +22756,10 @@ msgstr ""
 
 #: src/ui/chart/picker_kit/suggestions.rs
 msgid "Weather"
+msgstr ""
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Web API"
 msgstr ""
 
 #: src/ui/webhook/editor.rs

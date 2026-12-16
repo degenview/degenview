@@ -1134,10 +1134,6 @@ msgid "Add a database…"
 msgstr "Добавить базу данных…"
 
 #: src/ui/settings/data_sources/mod.rs
-msgid "Add a file, a web API, a stream, a database or data your own programs send, and chart it like any market."
-msgstr "Добавьте файл, веб-API, поток, базу данных или данные от ваших программ и стройте по ним график, как по любому рынку."
-
-#: src/ui/settings/data_sources/mod.rs
 msgid "Add a file…"
 msgstr "Добавить файл…"
 
@@ -10951,10 +10947,6 @@ msgstr "Нет данных по {symbol} в бесплатной ленте {fe
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No data series yet"
 msgstr "Пока нет рядов данных"
-
-#: src/ui/settings/data_sources/mod.rs
-msgid "No data sources yet"
-msgstr "Источников данных пока нет"
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "No day in these bars can answer this question."
@@ -26909,3 +26901,47 @@ msgstr "Ожидание подключения Bridge…"
 #: src/host/custom/mod.rs
 msgid "MetaTrader 5 is already set up. To connect it again, use More ▸ New token… on its card."
 msgstr "MetaTrader 5 уже настроен. Чтобы подключить его снова, выберите на его карточке Ещё ▸ Новый токен…."
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Web API"
+msgstr "Веб-API"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Stream"
+msgstr "Поток"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Push source"
+msgstr "Push-источник"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "MetaTrader 5"
+msgstr "MetaTrader 5"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "CSV, JSON, JSON Lines or Parquet, read where it is."
+msgstr "Файл CSV, JSON, JSON Lines или Parquet, читается на месте."
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "An address that answers with JSON, JSON Lines or CSV, asked again and again."
+msgstr "Адрес, который отвечает в JSON, JSON Lines или CSV и опрашивается снова и снова."
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "A WebSocket that sends JSON messages as things happen."
+msgstr "WebSocket, который присылает сообщения JSON по мере событий."
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "A SQLite file or a PostgreSQL server, read with a query."
+msgstr "Файл SQLite или сервер PostgreSQL, читается запросом."
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Data your own programs send to DegenView."
+msgstr "Данные, которые ваши собственные программы отправляют в DegenView."
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Live prices from your MetaTrader 5 account, through a small bridge app."
+msgstr "Живые цены с вашего счёта MetaTrader 5 через небольшое приложение-мост."
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Pick where the data comes from."
+msgstr "Выберите, откуда берутся данные."
