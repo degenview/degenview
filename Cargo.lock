@@ -1254,9 +1254,9 @@ dependencies = [
 
 [[package]]
 name = "degenview-brokers"
-version = "0.7.0"
+version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c54a26b15ccda64a2a39e9b433e42c1b1f239713c3a677bfd697c04c490091d4"
+checksum = "8b31e8454dd71013007a21e43b34934c5957c75415fe2a23100fdbfbac8a04f5"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.4.3",
