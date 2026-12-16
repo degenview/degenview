@@ -38,16 +38,19 @@ on:
   pull_request:
     paths:
       - "src/app/mobile.rs"
+      - "src/app/input.rs"
+      - "src/safe_area.rs"
+      - "src/clipboard.rs"
       - "src/model/ui_mode.rs"
       - "src/paths.rs"
       - "Cargo.toml"
       - "Cargo.lock"
       - "android/**"
       - ".github/workflows/android.yml"
-  # A fork that never opens a pull request still needs a way to see the compiler's answer, and a
-  # branch pushed to it is the only trigger left.
+  # Every push to `main`, so a change that reaches the shipping branch gets an APK without anyone
+  # cutting a tag by hand; other branches are reached through their pull requests above.
   push:
-    branches: ["**"]
+    branches: ["main"]
   workflow_dispatch:
 
 permissions:

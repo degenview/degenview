@@ -6,7 +6,7 @@ name: Android release # Builds the APK on every push to the phone branch and pub
 # the maintainer's, and the asset set is different — so the phone gets a release of its own rather
 # than a loosened copy of that one.
 #
-# What this does, on every push to `android-rebased` (or by hand, for any ref):
+# What this does, on every push to `main` (or by hand, for any ref):
 #   1. builds and signs the APK (the `android.yml` workflow, so there is one build to keep right),
 #   2. tags the commit `v<app version>-android.<date>.<run>`, which sorts and never repeats,
 #   3. publishes a GitHub release carrying the APK, its signer and its checksum.
@@ -14,7 +14,7 @@ name: Android release # Builds the APK on every push to the phone branch and pub
 # A commit that only touches docs, this workflow's own file or the changelog does not publish.
 on:
   push:
-    branches: ["android-rebased"]
+    branches: ["main"]
   workflow_dispatch:
     inputs:
       ref:

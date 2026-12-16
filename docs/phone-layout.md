@@ -82,7 +82,7 @@ function carries them out in both layouts.
 ## Building and publishing an APK
 
 `.github/workflows/android.yml` checks the library for `aarch64-linux-android` and assembles a signed
-APK; `android-release.yml` runs it on every push to the phone branch and publishes the result.
+APK; `android-release.yml` runs it on every push to `main` and publishes the result.
 
 ### One signing key, or updates cannot install
 
