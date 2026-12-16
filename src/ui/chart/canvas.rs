@@ -835,6 +835,55 @@ mod tests {
     }
 
     #[test]
+    fn clipped_dashes_match_the_whole_line_for_random_paths() {
+        // A fixed-seed generator, so a failure repeats.
+        let mut state = 0x2545_F491_4F6C_DD1D_u64;
+        let mut next = move |low: f32, high: f32| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            low + (state >> 40) as f32 / (1u64 << 24) as f32 * (high - low)
+        };
+        let everything = Rect::from_min_max(Pos2::new(-1.0e6, -1.0e6), Pos2::new(1.0e6, 1.0e6));
+        let stroke = Stroke::new(1.0, Color32::WHITE);
+        for case in 0..300 {
+            let points = 2 + (next(0.0, 6.0) as usize);
+            let path: Vec<Pos2> = (0..points)
+                .map(|_| Pos2::new(next(-3_000.0, 3_000.0), next(-3_000.0, 3_000.0)))
+                .collect();
+            let (dash, gap) = (next(1.0, 12.0), next(1.0, 8.0));
+            let left = next(-1_000.0, 500.0);
+            let top = next(-1_000.0, 500.0);
+            let clip = Rect::from_min_size(
+                Pos2::new(left, top),
+                Vec2::new(next(20.0, 800.0), next(20.0, 600.0)),
+            );
+            let whole = dash_ends(dashed(&path, everything, stroke, dash, gap));
+            let clipped = dash_ends(dashed(&path, clip, stroke, dash, gap));
+            // Every dash that touches the clip must be the whole line's, and none may be missing.
+            // egui adds the dash lengths up in f32 along the whole line, so far from its start it
+            // drifts by a tenth of a pixel: that is the tolerance.
+            let inside = clip.shrink(1.0);
+            let touches = |d: &[Pos2; 2]| inside.intersects(Rect::from_two_pos(d[0], d[1]));
+            let same = |a: &[Pos2; 2], b: &[Pos2; 2]| {
+                (a[0] - b[0]).length() < 0.5 && (a[1] - b[1]).length() < 0.5
+            };
+            for dash in whole.iter().filter(|d| touches(d)) {
+                assert!(
+                    clipped.iter().any(|d| same(d, dash)),
+                    "case {case}: the line has {dash:?} but the clipped one lacks it: {path:?} {dash:?} {clip:?}"
+                );
+            }
+            for dash in clipped.iter().filter(|d| touches(d)) {
+                assert!(
+                    whole.iter().any(|d| same(d, dash)),
+                    "case {case}: the clipped line has {dash:?} but the whole one lacks it"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn dashed_lines_break_into_several_pieces_within_their_extent() {
         let style = LineStyle {
             stroke: Stroke::new(1.0, Color32::WHITE),
