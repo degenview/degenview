@@ -97,6 +97,12 @@ impl InputsStore {
 
 // MARK: Layout
 
+/// The group an input names: none for no `group` and for an empty one, which TradingView treats
+/// alike.
+fn declared_group(input: &InputDefinition) -> Option<&str> {
+    input.group.as_deref().filter(|group| !group.is_empty())
+}
+
 /// A block of the Inputs tab: a group's heading (none for the inputs above every group) and its
 /// rows.
 pub struct Section<'a> {
@@ -133,7 +139,7 @@ pub fn sections<'a>(
             .inline
             .as_deref()
             .filter(|key| !key.is_empty())
-            .map(|key| (input.group.as_deref(), key));
+            .map(|key| (declared_group(input), key));
         match key.and_then(|key| rows.iter_mut().find(|(row_key, _)| *row_key == Some(key))) {
             Some((_, row)) => row.push(input),
             None => rows.push((key, vec![input])),
@@ -146,7 +152,7 @@ pub fn sections<'a>(
     }];
     let mut current = 0;
     for (_, row) in rows {
-        match row[0].group.as_deref() {
+        match declared_group(row[0]) {
             Some(title) => {
                 let index = match blocks.iter().position(|block| block.title == Some(title)) {
                     Some(found) => found,
@@ -1817,6 +1823,30 @@ mod tests {
                 (None, vec![vec!["u1", "u2"]]),
                 (Some("G1"), vec![vec!["a1"], vec!["a2"]]),
                 (Some("G2"), vec![vec!["g2a"], vec!["u3"]]),
+            ]
+        );
+    }
+
+    #[test]
+    fn titles_and_keys_match_exactly_and_an_empty_group_is_no_group() {
+        // Probed on TradingView on 2026-12-16: `G1` and `g1` are two sections, `X`, `x` and `x `
+        // three keys, and `group = ""` is no group: C and D sit under `g1` with no heading of
+        // their own.
+        let inputs = [
+            int_in("a", Some("G1"), None),
+            int_in("b", Some("g1"), None),
+            int_in("c", Some(""), None),
+            int_in("d", None, None),
+            int_in("e", Some("H"), Some("X")),
+            int_in("f", Some("H"), Some("x")),
+            int_in("g", Some("H"), Some("x ")),
+        ];
+        assert_eq!(
+            layout(&inputs),
+            vec![
+                (Some("G1"), vec![vec!["a"]]),
+                (Some("g1"), vec![vec!["b"], vec!["c"], vec!["d"]]),
+                (Some("H"), vec![vec!["e"], vec!["f"], vec!["g"]]),
             ]
         );
     }
