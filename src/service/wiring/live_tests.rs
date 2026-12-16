@@ -43,6 +43,28 @@ fn live_yahoo_serves_an_index_before_1970() {
     assert!(first < -1_325_000_000_000, "{first}");
 }
 
+/// The start of history is 1900 for every Yahoo market, so a listing newer than that (a share, a
+/// future, a pair) must answer its own first day, not an error.
+#[test]
+#[ignore = "needs the network"]
+fn live_yahoo_serves_the_start_of_history_of_any_market() {
+    for (text, timeframe) in [
+        ("AAPL", Timeframe::DAY_1),
+        ("RDDT", Timeframe::DAY_1),
+        ("^VIX", Timeframe::DAY_1),
+        ("GC=F", Timeframe::DAY_1),
+        ("EURUSD=X", Timeframe::DAY_1),
+        ("AAPL", Timeframe::MINUTE_30),
+    ] {
+        let market = symbol(DataSource::Yahoo, text);
+        let end = degenview_market_core::calendar::days_from_civil(2026, 12, 1) * 86_400_000;
+        let page = fetch_candles(&CandleRequest::between(&market, timeframe, 0, end, 20_000))
+            .unwrap_or_else(|error| panic!("{text} {timeframe}: {error:?}"));
+        assert!(!page.is_empty(), "{text} {timeframe}");
+        println!("{text} {timeframe}: {} bars from {}", page.len(), page[0].open_time);
+    }
+}
+
 #[test]
 #[ignore = "needs the network"]
 fn live_okx_serves_candles_pairs_and_a_chart_of_every_native() {
