@@ -25322,3 +25322,539 @@ msgstr "आपके MetaTrader 5 खाते की लाइव कीमत�
 #: src/ui/settings/data_sources/kinds.rs
 msgid "Pick where the data comes from."
 msgstr "चुनें कि डेटा कहाँ से आता है।"
+
+#: src/model/mcp/mod.rs
+msgid "A broadcast address cannot be listened on"
+msgstr "ब्रॉडकास्ट पते पर सुना नहीं जा सकता"
+
+#: src/model/mcp/mod.rs
+msgid "A multicast address cannot be listened on"
+msgstr "मल्टीकास्ट पते पर सुना नहीं जा सकता"
+
+#: src/mcp/transport/tls.rs
+msgid "Another DegenView has held {path} for {count} second; try again in a moment"
+msgid_plural "Another DegenView has held {path} for {count} seconds; try again in a moment"
+msgstr[0] "दूसरा DegenView {path} को {count} सेकंड से रोके हुए है; थोड़ी देर में फिर कोशिश करें"
+msgstr[1] "दूसरा DegenView {path} को {count} सेकंड से रोके हुए है; थोड़ी देर में फिर कोशिश करें"
+
+#: src/host/mcp/mod.rs
+msgid "At most {count} client is supported"
+msgid_plural "At most {count} clients are supported"
+msgstr[0] "अधिकतम {count} क्लाइंट समर्थित है"
+msgstr[1] "अधिकतम {count} क्लाइंट समर्थित हैं"
+
+#: src/host/mcp/mod.rs
+msgid "Choose a port between 1024 and 65535"
+msgstr "1024 से 65535 के बीच का पोर्ट चुनें"
+
+#: src/host/mcp/mod.rs
+msgid "Could not clear the activity log"
+msgstr "गतिविधि लॉग साफ़ नहीं किया जा सका"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not clear {path}: {error}"
+msgstr "{path} साफ़ नहीं किया जा सका: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not configure TLS: {error}"
+msgstr "TLS कॉन्फ़िगर नहीं किया जा सका: {error}"
+
+#: src/mcp/mod.rs
+msgid "Could not configure the listener: {error}"
+msgstr "लिसनर कॉन्फ़िगर नहीं किया जा सका: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not create {path}: {error}"
+msgstr "{path} नहीं बनाया जा सका: {error}"
+
+#: src/mcp/mod.rs
+msgid "Could not listen on port {port}: {error}"
+msgstr "पोर्ट {port} पर सुना नहीं जा सका: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not lock {path}: {error}"
+msgstr "{path} लॉक नहीं किया जा सका: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not make a certificate: {error}"
+msgstr "सर्टिफ़िकेट नहीं बनाया जा सका: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not make a key: {error}"
+msgstr "कुंजी नहीं बनाई जा सकी: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not open {path}: {error}"
+msgstr "{path} खोला नहीं जा सका: {error}"
+
+#: src/mcp/mod.rs
+msgid "Could not read the listening address: {error}"
+msgstr "सुनने का पता पढ़ा नहीं जा सका: {error}"
+
+#: src/host/mcp/mod.rs
+msgid "Could not save the MCP clients"
+msgstr "MCP क्लाइंट सहेजे नहीं जा सके"
+
+#: src/host/mcp/mod.rs
+msgid "Could not save the MCP permissions"
+msgstr "MCP की अनुमतियाँ सहेजी नहीं जा सकीं"
+
+#: src/host/mcp/mod.rs
+msgid "Could not save the MCP settings"
+msgstr "MCP की सेटिंग सहेजी नहीं जा सकी"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not save {path}: {error}"
+msgstr "{path} सहेजा नहीं जा सका: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not sign the certificate: {error}"
+msgstr "सर्टिफ़िकेट पर हस्ताक्षर नहीं किए जा सके: {error}"
+
+#: src/mcp/mod.rs
+msgid "Could not start the runtime: {error}"
+msgstr "रनटाइम शुरू नहीं किया जा सका: {error}"
+
+#: src/mcp/mod.rs
+msgid "Could not start the server thread: {error}"
+msgstr "सर्वर थ्रेड शुरू नहीं किया जा सका: {error}"
+
+#: src/host/mcp/mod.rs
+msgid "Give the client a short name"
+msgstr "क्लाइंट को एक छोटा नाम दें"
+
+#: src/model/mcp/mod.rs
+msgid "IPv6 link-local addresses are not supported"
+msgstr "IPv6 लिंक-लोकल पते समर्थित नहीं हैं"
+
+#: src/mcp/mod.rs
+msgid "Listening on a network interface needs a TLS certificate; refusing to serve bearer tokens over plain HTTP"
+msgstr "नेटवर्क इंटरफ़ेस पर सुनने के लिए TLS सर्टिफ़िकेट चाहिए; सादे HTTP पर बियरर टोकन परोसने से मना किया जा रहा है"
+
+#: src/host/mcp/mod.rs
+msgid "MCP access was reset: every credential is revoked and the server is off"
+msgstr "MCP ऐक्सेस रीसेट हो गया: हर क्रेडेंशियल रद्द है और सर्वर बंद है"
+
+#: src/host/mcp/mod.rs
+msgid "MCP settings are unreadable; nothing can be changed"
+msgstr "MCP की सेटिंग पढ़ी नहीं जा सकतीं; कुछ भी बदला नहीं जा सकता"
+
+#: src/model/mcp/mod.rs
+msgid "Pick one interface address, not 0.0.0.0 or ::"
+msgstr "0.0.0.0 या :: नहीं, कोई एक इंटरफ़ेस पता चुनें"
+
+#: src/mcp/mod.rs
+msgid "Port {port} is already in use"
+msgstr "पोर्ट {port} पहले से उपयोग में है"
+
+#: src/host/mcp/mod.rs
+msgid "Saved MCP settings could not be read, so the server stays off ({error})"
+msgstr "सहेजी हुई MCP सेटिंग पढ़ी नहीं जा सकीं, इसलिए सर्वर बंद रहेगा ({error})"
+
+#: src/mcp/mod.rs
+msgid "Server stopped"
+msgstr "सर्वर बंद हो गया"
+
+#: src/host/mcp/mod.rs
+msgid "The MCP credentials could not be sealed, so the server stays off ({error})"
+msgstr "MCP क्रेडेंशियल सील नहीं किए जा सके, इसलिए सर्वर बंद रहेगा ({error})"
+
+#: src/mcp/mod.rs
+msgid "The MCP server did not start"
+msgstr "MCP सर्वर शुरू नहीं हुआ"
+
+#: src/mcp/mod.rs
+msgid "The MCP server stopped unexpectedly"
+msgstr "MCP सर्वर अचानक रुक गया"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate does not fit its key: {error}"
+msgstr "TLS सर्टिफ़िकेट अपनी कुंजी से मेल नहीं खाता: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate does not name {address}"
+msgstr "TLS सर्टिफ़िकेट में {address} का नाम नहीं है"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate is not usable: {error}"
+msgstr "TLS सर्टिफ़िकेट इस्तेमाल करने लायक नहीं है: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate is unreadable: {error}"
+msgstr "TLS सर्टिफ़िकेट पढ़ा नहीं जा सकता: {error}"
+
+#: src/mcp/mod.rs
+msgid "The TLS certificate was made for {made_for}, not {ip}"
+msgstr "TLS सर्टिफ़िकेट {ip} के लिए नहीं, {made_for} के लिए बनाया गया था"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file cannot be decrypted by this Windows user (error {code}); it was made by another account or machine, or is damaged"
+msgstr "इस Windows उपयोगकर्ता से TLS फ़ाइल डिक्रिप्ट नहीं हो सकती (त्रुटि {code}); उसे किसी दूसरे खाते या मशीन ने बनाया था, या वह खराब है"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no address line"
+msgstr "TLS फ़ाइल में पते की पंक्ति नहीं है"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no certificate"
+msgstr "TLS फ़ाइल में सर्टिफ़िकेट नहीं है"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no directory"
+msgstr "TLS फ़ाइल की कोई डायरेक्टरी नहीं है"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no key"
+msgstr "TLS फ़ाइल में कुंजी नहीं है"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file is not protected for this Windows user, so it was not used"
+msgstr "TLS फ़ाइल इस Windows उपयोगकर्ता के लिए सुरक्षित नहीं है, इसलिए इसका उपयोग नहीं किया गया"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file is not text"
+msgstr "TLS फ़ाइल टेक्स्ट नहीं है"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file is too large"
+msgstr "TLS फ़ाइल बहुत बड़ी है"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS key is unreadable: {error}"
+msgstr "TLS कुंजी पढ़ी नहीं जा सकती: {error}"
+
+#: src/host/mcp/mod.rs
+msgid "There is no folder to keep the TLS certificate in"
+msgstr "TLS सर्टिफ़िकेट रखने के लिए कोई फ़ोल्डर नहीं है"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "Windows could not protect the TLS key (error {code})"
+msgstr "Windows TLS कुंजी को सुरक्षित नहीं कर सका (त्रुटि {code})"
+
+#: src/mcp/transport/auth.rs
+msgid "no secure random source: {error}"
+msgstr "कोई सुरक्षित रैंडम स्रोत नहीं: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "{error} ({path})"
+msgstr "{error} ({path})"
+
+#: src/mcp/mod.rs
+msgid "{ip} is this machine's own address: use loopback"
+msgstr "{ip} इसी मशीन का अपना पता है: लूपबैक इस्तेमाल करें"
+
+#: src/mcp/transport/tls.rs
+msgid "{path} can be read by others and could not be made private: {error}"
+msgstr "{path} दूसरे पढ़ सकते हैं और उसे निजी नहीं बनाया जा सका: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "{path} is not a regular file, so it was not used"
+msgstr "{path} सामान्य फ़ाइल नहीं है, इसलिए इसका उपयोग नहीं किया गया"
+
+#: src/model/mcp/mod.rs
+msgid "Price Alerts"
+msgstr "कीमत अलर्ट"
+
+#: src/model/mcp/mod.rs
+msgid "Pine Scripts"
+msgstr "Pine स्क्रिप्ट"
+
+#: src/model/mcp/mod.rs
+msgid "Markets"
+msgstr "मार्केट"
+
+#: src/model/mcp/mod.rs
+msgid "Add and configure indicators"
+msgstr "इंडिकेटर जोड़ें और कॉन्फ़िगर करें"
+
+#: src/model/mcp/mod.rs
+msgid "Add and remove your own symbols"
+msgstr "अपने सिंबल जोड़ें और हटाएँ"
+
+#: src/model/mcp/mod.rs
+msgid "Add charts to a workspace"
+msgstr "वर्कस्पेस में चार्ट जोड़ें"
+
+#: src/model/mcp/mod.rs
+msgid "Add charts to a workspace."
+msgstr "वर्कस्पेस में चार्ट जोड़ें।"
+
+#: src/model/mcp/mod.rs
+msgid "Add values to your own symbols"
+msgstr "अपने सिंबल में मान जोड़ें"
+
+#: src/model/mcp/mod.rs
+msgid "Add, correct and delete values of data sources that receive values from programs."
+msgstr "उन डेटा स्रोतों के मान जोड़ें, सुधारें और डिलीट करें जो प्रोग्राम से मान पाते हैं।"
+
+#: src/model/mcp/mod.rs
+msgid "Apply a saved script to a chart, change its inputs or visibility, and remove it."
+msgstr "सहेजी हुई स्क्रिप्ट को चार्ट पर लागू करें, उसके इनपुट या दृश्यता बदलें, और उसे हटाएँ।"
+
+#: src/model/mcp/mod.rs
+msgid "Apply and configure scripts on charts"
+msgstr "चार्ट पर स्क्रिप्ट लागू और कॉन्फ़िगर करें"
+
+#: src/model/mcp/mod.rs
+msgid "Ask a data source to read its file, web address or database again."
+msgstr "किसी डेटा स्रोत से उसकी फ़ाइल, वेब पता या डेटाबेस फिर से पढ़वाएँ।"
+
+#: src/model/mcp/mod.rs
+msgid "Cancel working paper orders."
+msgstr "सक्रिय पेपर ऑर्डर रद्द करें।"
+
+#: src/model/mcp/mod.rs
+msgid "Change a script's unsaved draft."
+msgstr "स्क्रिप्ट का बिना सहेजा ड्राफ़्ट बदलें।"
+
+#: src/model/mcp/mod.rs
+msgid "Change an alert's price, direction, currency, frequency or note."
+msgstr "अलर्ट की कीमत, दिशा, मुद्रा, आवृत्ति या नोट बदलें।"
+
+#: src/model/mcp/mod.rs
+msgid "Change timeframe and chart type"
+msgstr "टाइमफ़्रेम और चार्ट प्रकार बदलें"
+
+#: src/model/mcp/mod.rs
+msgid "Close paper positions at the market, one or all of an account's."
+msgstr "पेपर पोज़िशन मार्केट भाव पर क्लोज़ करें, किसी खाते की एक या सभी।"
+
+#: src/model/mcp/mod.rs
+msgid "Compile scripts and read diagnostics"
+msgstr "स्क्रिप्ट कंपाइल करें और डायग्नोस्टिक पढ़ें"
+
+#: src/model/mcp/mod.rs
+msgid "Compile scripts and read errors and warnings."
+msgstr "स्क्रिप्ट कंपाइल करें और एरर व चेतावनियाँ पढ़ें।"
+
+#: src/model/mcp/mod.rs
+msgid "Control chart replay"
+msgstr "चार्ट रीप्ले नियंत्रित करें"
+
+#: src/model/mcp/mod.rs
+msgid "Create and edit watchlists"
+msgstr "वॉचलिस्ट बनाएँ और संपादित करें"
+
+#: src/model/mcp/mod.rs
+msgid "Create price alerts"
+msgstr "कीमत अलर्ट बनाएँ"
+
+#: src/model/mcp/mod.rs
+msgid "Create price alerts."
+msgstr "कीमत अलर्ट बनाएँ।"
+
+#: src/model/mcp/mod.rs
+msgid "Create watchlists, rename them, and add or remove markets."
+msgstr "वॉचलिस्ट बनाएँ, उनका नाम बदलें, और मार्केट जोड़ें या हटाएँ।"
+
+#: src/model/mcp/mod.rs
+msgid "Delete chart drawings"
+msgstr "चार्ट की ड्रॉइंग डिलीट करें"
+
+#: src/model/mcp/mod.rs
+msgid "Delete price alerts"
+msgstr "कीमत अलर्ट डिलीट करें"
+
+#: src/model/mcp/mod.rs
+msgid "Delete watchlists"
+msgstr "वॉचलिस्ट डिलीट करें"
+
+#: src/model/mcp/mod.rs
+msgid "Draw on charts and edit drawings"
+msgstr "चार्ट पर ड्रॉ करें और ड्रॉइंग संपादित करें"
+
+#: src/model/mcp/mod.rs
+msgid "Draw trend lines, rectangles, rays, arrows, levels, Fibonacci retracements and text, and move, restyle or hide the ones that are not locked."
+msgstr "ट्रेंड लाइन, आयत, रे, तीर, लेवल, फ़िबोनाची रिट्रेसमेंट और टेक्स्ट ड्रॉ करें, और जो लॉक नहीं हैं उन्हें हिलाएँ, उनकी शैली बदलें या छिपाएँ।"
+
+#: src/model/mcp/mod.rs
+msgid "Edit price alerts"
+msgstr "कीमत अलर्ट संपादित करें"
+
+#: src/model/mcp/mod.rs
+msgid "Edit script drafts"
+msgstr "स्क्रिप्ट ड्राफ़्ट संपादित करें"
+
+#: src/model/mcp/mod.rs
+msgid "List price alerts."
+msgstr "कीमत अलर्ट की सूची देखें।"
+
+#: src/model/mcp/mod.rs
+msgid "List script alert subscriptions."
+msgstr "स्क्रिप्ट अलर्ट सब्सक्रिप्शन की सूची देखें।"
+
+#: src/model/mcp/mod.rs
+msgid "List scripts and chart-applied scripts"
+msgstr "स्क्रिप्ट और चार्ट पर लागू स्क्रिप्ट की सूची देखें"
+
+#: src/model/mcp/mod.rs
+msgid "List scripts and the scripts applied to charts."
+msgstr "स्क्रिप्ट और चार्ट पर लागू स्क्रिप्ट की सूची देखें।"
+
+#: src/model/mcp/mod.rs
+msgid "List the trend lines, rectangles and other drawings on a chart."
+msgstr "चार्ट पर बनी ट्रेंड लाइन, आयत और बाकी ड्रॉइंग की सूची देखें।"
+
+#: src/model/mcp/mod.rs
+msgid "List watchlists and the markets in them."
+msgstr "वॉचलिस्ट और उनमें मौजूद मार्केट की सूची देखें।"
+
+#: src/model/mcp/mod.rs
+msgid "List your data sources and read their symbols, values and problems. Without it no tool returns a value of your own data, on a chart or anywhere else. Passwords and tokens are never returned."
+msgstr "अपने डेटा स्रोतों की सूची देखें और उनके सिंबल, मान और समस्याएँ पढ़ें। इसके बिना कोई भी टूल आपके अपने डेटा का मान नहीं लौटाता, न चार्ट पर, न कहीं और। पासवर्ड और टोकन कभी नहीं लौटाए जाते।"
+
+#: src/model/mcp/mod.rs
+msgid "Make a data source read again"
+msgstr "डेटा स्रोत से दोबारा पढ़वाएँ"
+
+#: src/model/mcp/mod.rs
+msgid "Overwrite a script's saved source with its draft."
+msgstr "स्क्रिप्ट के सहेजे हुए सोर्स को उसके ड्राफ़्ट से ओवरराइट करें।"
+
+#: src/model/mcp/mod.rs
+msgid "Pause and resume price alerts"
+msgstr "कीमत अलर्ट रोकें और फिर शुरू करें"
+
+#: src/model/mcp/mod.rs
+msgid "Pause and resume price alerts."
+msgstr "कीमत अलर्ट रोकें और फिर शुरू करें।"
+
+#: src/model/mcp/mod.rs
+msgid "Permanently remove drawings that are not locked."
+msgstr "जो ड्रॉइंग लॉक नहीं हैं उन्हें हमेशा के लिए हटाएँ।"
+
+#: src/model/mcp/mod.rs
+msgid "Permanently remove price alerts."
+msgstr "कीमत अलर्ट हमेशा के लिए हटाएँ।"
+
+#: src/model/mcp/mod.rs
+msgid "Permanently remove watchlists (Favorites cannot be removed)."
+msgstr "वॉचलिस्ट हमेशा के लिए हटाएँ (पसंदीदा हटाई नहीं जा सकती)।"
+
+#: src/model/mcp/mod.rs
+msgid "Place and change paper orders"
+msgstr "पेपर ऑर्डर लगाएँ और बदलें"
+
+#: src/model/mcp/mod.rs
+msgid "Place simulated orders (market, limit, stop, stop-limit, with take-profit and stop-loss) and change a working order's price or size. Simulated money only; nothing reaches a broker."
+msgstr "सिमुलेटेड ऑर्डर लगाएँ (मार्केट, लिमिट, स्टॉप, स्टॉप-लिमिट, टेक प्रॉफ़िट और स्टॉप लॉस के साथ) और सक्रिय ऑर्डर की कीमत या मात्रा बदलें। सिर्फ़ नकली पैसा; ब्रोकर तक कुछ नहीं पहुँचता।"
+
+#: src/model/mcp/mod.rs
+msgid "Read chart candles"
+msgstr "चार्ट की कैंडल पढ़ें"
+
+#: src/model/mcp/mod.rs
+msgid "Read chart drawings"
+msgstr "चार्ट की ड्रॉइंग पढ़ें"
+
+#: src/model/mcp/mod.rs
+msgid "Read input definitions and applied-script settings."
+msgstr "इनपुट की परिभाषाएँ और लागू स्क्रिप्ट की सेटिंग पढ़ें।"
+
+#: src/model/mcp/mod.rs
+msgid "Read paper trading"
+msgstr "पेपर ट्रेडिंग पढ़ें"
+
+#: src/model/mcp/mod.rs
+msgid "Read paper-trading accounts, positions, orders, fills and closed trades."
+msgstr "पेपर ट्रेडिंग खाते, पोज़िशन, ऑर्डर, फ़िल और बंद ट्रेड पढ़ें।"
+
+#: src/model/mcp/mod.rs
+msgid "Read plot and style options of applied scripts."
+msgstr "लागू स्क्रिप्ट के प्लॉट और स्टाइल विकल्प पढ़ें।"
+
+#: src/model/mcp/mod.rs
+msgid "Read portfolios"
+msgstr "पोर्टफ़ोलियो पढ़ें"
+
+#: src/model/mcp/mod.rs
+msgid "Read portfolios, what they hold and what it is worth, and their transactions. Nothing can be changed."
+msgstr "पोर्टफ़ोलियो, उनमें मौजूद होल्डिंग, उनकी कीमत और उनके लेन-देन पढ़ें। कुछ भी बदला नहीं जा सकता।"
+
+#: src/model/mcp/mod.rs
+msgid "Read price alerts"
+msgstr "कीमत अलर्ट पढ़ें"
+
+#: src/model/mcp/mod.rs
+msgid "Read script alerts"
+msgstr "स्क्रिप्ट अलर्ट पढ़ें"
+
+#: src/model/mcp/mod.rs
+msgid "Read script inputs"
+msgstr "स्क्रिप्ट इनपुट पढ़ें"
+
+#: src/model/mcp/mod.rs
+msgid "Read script source"
+msgstr "स्क्रिप्ट सोर्स पढ़ें"
+
+#: src/model/mcp/mod.rs
+msgid "Read script source code."
+msgstr "स्क्रिप्ट का सोर्स कोड पढ़ें।"
+
+#: src/model/mcp/mod.rs
+msgid "Read script style options"
+msgstr "स्क्रिप्ट स्टाइल विकल्प पढ़ें"
+
+#: src/model/mcp/mod.rs
+msgid "Read strategy backtest reports."
+msgstr "स्ट्रैटेजी बैकटेस्ट रिपोर्ट पढ़ें।"
+
+#: src/model/mcp/mod.rs
+msgid "Read strategy reports"
+msgstr "स्ट्रैटेजी रिपोर्ट पढ़ें"
+
+#: src/model/mcp/mod.rs
+msgid "Read the price candles a chart has loaded: open, high, low, close and volume."
+msgstr "चार्ट पर लोड हुई प्राइस कैंडल पढ़ें: ओपन, हाई, लो, क्लोज़ और वॉल्यूम।"
+
+#: src/model/mcp/mod.rs
+msgid "Read watchlists"
+msgstr "वॉचलिस्ट पढ़ें"
+
+#: src/model/mcp/mod.rs
+msgid "Read workspaces and charts"
+msgstr "वर्कस्पेस और चार्ट पढ़ें"
+
+#: src/model/mcp/mod.rs
+msgid "Read your own data"
+msgstr "अपना डेटा पढ़ें"
+
+#: src/model/mcp/mod.rs
+msgid "Register, change and remove symbols of data sources that receive values from programs. It cannot create or change a connection."
+msgstr "उन डेटा स्रोतों के सिंबल रजिस्टर करें, बदलें और हटाएँ जो प्रोग्राम से मान पाते हैं। यह कोई कनेक्शन नहीं बना या बदल सकता।"
+
+#: src/model/mcp/mod.rs
+msgid "Remove a chart from a workspace, together with the drawings on it."
+msgstr "वर्कस्पेस से चार्ट हटाएँ, उस पर बनी ड्रॉइंग समेत।"
+
+#: src/model/mcp/mod.rs
+msgid "Remove charts"
+msgstr "चार्ट हटाएँ"
+
+#: src/model/mcp/mod.rs
+msgid "Save scripts over their saved source"
+msgstr "स्क्रिप्ट को उसके सहेजे सोर्स पर सहेजें"
+
+#: src/model/mcp/mod.rs
+msgid "See workspaces, charts and the indicators on them."
+msgstr "वर्कस्पेस, चार्ट और उन पर लगे इंडिकेटर देखें।"
+
+#: src/model/mcp/mod.rs
+msgid "Start, step, seek and stop a workspace's replay. While it runs every chart in the workspace shows the past, and the candle tools read it."
+msgstr "वर्कस्पेस का रीप्ले शुरू करें, एक-एक कदम बढ़ाएँ, किसी बिंदु पर ले जाएँ और रोकें। चलते समय वर्कस्पेस का हर चार्ट अतीत दिखाता है, और कैंडल टूल वही पढ़ते हैं।"
+
+#: src/model/mcp/mod.rs
+msgid "Switch a workspace to another timeframe and a chart to another chart type."
+msgstr "वर्कस्पेस को दूसरे टाइमफ़्रेम पर और चार्ट को दूसरे चार्ट प्रकार पर ले जाएँ।"
+
+#: src/model/mcp/mod.rs
+msgid "Take a picture (PNG) of a chart as it is drawn: candles, indicators, scripts and drawings, and orders and positions only if Settings includes them in snapshots. Nothing is saved or shared."
+msgstr "चार्ट की PNG तस्वीर लें, जैसा वह बना दिखता है: कैंडल, इंडिकेटर, स्क्रिप्ट और ड्रॉइंग, और ऑर्डर व पोज़िशन तभी जब सेटिंग उन्हें स्नैपशॉट में शामिल करती हो। कुछ भी सहेजा या शेयर नहीं किया जाता।"
+
+#: src/model/mcp/mod.rs
+msgid "Take chart pictures"
+msgstr "चार्ट की तस्वीरें लें"
+
+#: src/model/mcp/mod.rs
+msgid "Turn built-in indicators on a chart and set their period."
+msgstr "चार्ट पर बिल्ट-इन इंडिकेटर चालू करें और उनकी अवधि तय करें।"

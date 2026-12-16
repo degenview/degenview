@@ -25168,3 +25168,537 @@ msgstr "範圍"
 msgctxt "window button"
 msgid "Minimize"
 msgstr "最小化"
+
+#: src/model/mcp/mod.rs
+msgid "A broadcast address cannot be listened on"
+msgstr "無法在廣播位址上監聽"
+
+#: src/model/mcp/mod.rs
+msgid "A multicast address cannot be listened on"
+msgstr "無法在多點傳送位址上監聽"
+
+#: src/mcp/transport/tls.rs
+msgid "Another DegenView has held {path} for {count} second; try again in a moment"
+msgid_plural "Another DegenView has held {path} for {count} seconds; try again in a moment"
+msgstr[0] "另一個 DegenView 已佔用 {path} 達 {count} 秒，請稍後再試"
+
+#: src/host/mcp/mod.rs
+msgid "At most {count} client is supported"
+msgid_plural "At most {count} clients are supported"
+msgstr[0] "最多支援 {count} 個用戶端"
+
+#: src/host/mcp/mod.rs
+msgid "Choose a port between 1024 and 65535"
+msgstr "請選擇 1024 到 65535 之間的連接埠"
+
+#: src/host/mcp/mod.rs
+msgid "Could not clear the activity log"
+msgstr "無法清除活動記錄"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not clear {path}: {error}"
+msgstr "無法清除 {path}：{error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not configure TLS: {error}"
+msgstr "無法設定 TLS：{error}"
+
+#: src/mcp/mod.rs
+msgid "Could not configure the listener: {error}"
+msgstr "無法設定監聽器：{error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not create {path}: {error}"
+msgstr "無法建立 {path}：{error}"
+
+#: src/mcp/mod.rs
+msgid "Could not listen on port {port}: {error}"
+msgstr "無法在連接埠 {port} 上監聽：{error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not lock {path}: {error}"
+msgstr "無法鎖定 {path}：{error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not make a certificate: {error}"
+msgstr "無法產生憑證：{error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not make a key: {error}"
+msgstr "無法產生金鑰：{error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not open {path}: {error}"
+msgstr "無法開啟 {path}：{error}"
+
+#: src/mcp/mod.rs
+msgid "Could not read the listening address: {error}"
+msgstr "無法讀取監聽位址：{error}"
+
+#: src/host/mcp/mod.rs
+msgid "Could not save the MCP clients"
+msgstr "無法儲存 MCP 用戶端"
+
+#: src/host/mcp/mod.rs
+msgid "Could not save the MCP permissions"
+msgstr "無法儲存 MCP 權限"
+
+#: src/host/mcp/mod.rs
+msgid "Could not save the MCP settings"
+msgstr "無法儲存 MCP 設定"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not save {path}: {error}"
+msgstr "無法儲存 {path}：{error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not sign the certificate: {error}"
+msgstr "無法簽署憑證：{error}"
+
+#: src/mcp/mod.rs
+msgid "Could not start the runtime: {error}"
+msgstr "無法啟動執行環境：{error}"
+
+#: src/mcp/mod.rs
+msgid "Could not start the server thread: {error}"
+msgstr "無法啟動伺服器執行緒：{error}"
+
+#: src/host/mcp/mod.rs
+msgid "Give the client a short name"
+msgstr "請為用戶端取一個簡短的名稱"
+
+#: src/model/mcp/mod.rs
+msgid "IPv6 link-local addresses are not supported"
+msgstr "不支援 IPv6 連結本機位址"
+
+#: src/mcp/mod.rs
+msgid "Listening on a network interface needs a TLS certificate; refusing to serve bearer tokens over plain HTTP"
+msgstr "在網路介面上監聽需要 TLS 憑證；不會透過純 HTTP 提供 Bearer 權杖"
+
+#: src/host/mcp/mod.rs
+msgid "MCP access was reset: every credential is revoked and the server is off"
+msgstr "MCP 存取已重設：所有憑證均已撤銷，伺服器已關閉"
+
+#: src/host/mcp/mod.rs
+msgid "MCP settings are unreadable; nothing can be changed"
+msgstr "無法讀取 MCP 設定，因此無法變更任何內容"
+
+#: src/model/mcp/mod.rs
+msgid "Pick one interface address, not 0.0.0.0 or ::"
+msgstr "請指定單一介面位址，而不是 0.0.0.0 或 ::"
+
+#: src/mcp/mod.rs
+msgid "Port {port} is already in use"
+msgstr "連接埠 {port} 已被使用"
+
+#: src/host/mcp/mod.rs
+msgid "Saved MCP settings could not be read, so the server stays off ({error})"
+msgstr "無法讀取已儲存的 MCP 設定，因此伺服器維持關閉（{error}）"
+
+#: src/mcp/mod.rs
+msgid "Server stopped"
+msgstr "伺服器已停止"
+
+#: src/host/mcp/mod.rs
+msgid "The MCP credentials could not be sealed, so the server stays off ({error})"
+msgstr "無法為 MCP 憑證建立校驗標記，因此伺服器維持關閉（{error}）"
+
+#: src/mcp/mod.rs
+msgid "The MCP server did not start"
+msgstr "MCP 伺服器未能啟動"
+
+#: src/mcp/mod.rs
+msgid "The MCP server stopped unexpectedly"
+msgstr "MCP 伺服器意外停止"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate does not fit its key: {error}"
+msgstr "TLS 憑證與其金鑰不相符：{error}"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate does not name {address}"
+msgstr "TLS 憑證未列出 {address}"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate is not usable: {error}"
+msgstr "TLS 憑證無法使用：{error}"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate is unreadable: {error}"
+msgstr "無法讀取 TLS 憑證：{error}"
+
+#: src/mcp/mod.rs
+msgid "The TLS certificate was made for {made_for}, not {ip}"
+msgstr "此 TLS 憑證是為 {made_for} 產生的，而不是 {ip}"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file cannot be decrypted by this Windows user (error {code}); it was made by another account or machine, or is damaged"
+msgstr "此 Windows 使用者無法解密 TLS 檔案（錯誤 {code}）；它由其他帳號或電腦產生，或已損毀"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no address line"
+msgstr "TLS 檔案中沒有位址行"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no certificate"
+msgstr "TLS 檔案中沒有憑證"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no directory"
+msgstr "TLS 檔案沒有所屬資料夾"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no key"
+msgstr "TLS 檔案中沒有金鑰"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file is not protected for this Windows user, so it was not used"
+msgstr "TLS 檔案未針對此 Windows 使用者加以保護，因此未使用"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file is not text"
+msgstr "TLS 檔案不是文字"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file is too large"
+msgstr "TLS 檔案太大"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS key is unreadable: {error}"
+msgstr "無法讀取 TLS 金鑰：{error}"
+
+#: src/host/mcp/mod.rs
+msgid "There is no folder to keep the TLS certificate in"
+msgstr "沒有可存放 TLS 憑證的資料夾"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "Windows could not protect the TLS key (error {code})"
+msgstr "Windows 無法保護 TLS 金鑰（錯誤 {code}）"
+
+#: src/mcp/transport/auth.rs
+msgid "no secure random source: {error}"
+msgstr "沒有安全的亂數來源：{error}"
+
+#: src/mcp/transport/tls.rs
+msgid "{error} ({path})"
+msgstr "{error}（{path}）"
+
+#: src/mcp/mod.rs
+msgid "{ip} is this machine's own address: use loopback"
+msgstr "{ip} 是這台電腦本身的位址：請使用 loopback"
+
+#: src/mcp/transport/tls.rs
+msgid "{path} can be read by others and could not be made private: {error}"
+msgstr "其他人可讀取 {path}，且無法將其設為私人：{error}"
+
+#: src/mcp/transport/tls.rs
+msgid "{path} is not a regular file, so it was not used"
+msgstr "{path} 不是一般檔案，因此未使用"
+
+#: src/model/mcp/mod.rs
+msgid "Price Alerts"
+msgstr "價格提醒"
+
+#: src/model/mcp/mod.rs
+msgid "Pine Scripts"
+msgstr "Pine 腳本"
+
+#: src/model/mcp/mod.rs
+msgid "Markets"
+msgstr "市場"
+
+#: src/model/mcp/mod.rs
+msgid "Add and configure indicators"
+msgstr "新增並設定指標"
+
+#: src/model/mcp/mod.rs
+msgid "Add and remove your own symbols"
+msgstr "新增和移除你自己的標的"
+
+#: src/model/mcp/mod.rs
+msgid "Add charts to a workspace"
+msgstr "將圖表新增到工作區"
+
+#: src/model/mcp/mod.rs
+msgid "Add charts to a workspace."
+msgstr "將圖表新增到工作區。"
+
+#: src/model/mcp/mod.rs
+msgid "Add values to your own symbols"
+msgstr "為你自己的標的新增數值"
+
+#: src/model/mcp/mod.rs
+msgid "Add, correct and delete values of data sources that receive values from programs."
+msgstr "新增、更正和刪除接收程式所傳送數值的資料來源的數值。"
+
+#: src/model/mcp/mod.rs
+msgid "Apply a saved script to a chart, change its inputs or visibility, and remove it."
+msgstr "將已儲存的腳本套用到圖表、變更其輸入或可見性，以及將其移除。"
+
+#: src/model/mcp/mod.rs
+msgid "Apply and configure scripts on charts"
+msgstr "在圖表上套用並設定腳本"
+
+#: src/model/mcp/mod.rs
+msgid "Ask a data source to read its file, web address or database again."
+msgstr "要求資料來源重新讀取其檔案、網址或資料庫。"
+
+#: src/model/mcp/mod.rs
+msgid "Cancel working paper orders."
+msgstr "取消進行中的模擬委託單。"
+
+#: src/model/mcp/mod.rs
+msgid "Change a script's unsaved draft."
+msgstr "變更腳本尚未儲存的草稿。"
+
+#: src/model/mcp/mod.rs
+msgid "Change an alert's price, direction, currency, frequency or note."
+msgstr "變更提醒的價格、方向、幣別、頻率或備註。"
+
+#: src/model/mcp/mod.rs
+msgid "Change timeframe and chart type"
+msgstr "變更週期和圖表類型"
+
+#: src/model/mcp/mod.rs
+msgid "Close paper positions at the market, one or all of an account's."
+msgstr "以市價平掉模擬部位，可平掉單一部位或帳戶的全部部位。"
+
+#: src/model/mcp/mod.rs
+msgid "Compile scripts and read diagnostics"
+msgstr "編譯腳本並讀取診斷資訊"
+
+#: src/model/mcp/mod.rs
+msgid "Compile scripts and read errors and warnings."
+msgstr "編譯腳本並讀取錯誤和警告。"
+
+#: src/model/mcp/mod.rs
+msgid "Control chart replay"
+msgstr "控制圖表回放"
+
+#: src/model/mcp/mod.rs
+msgid "Create and edit watchlists"
+msgstr "建立和編輯自選清單"
+
+#: src/model/mcp/mod.rs
+msgid "Create price alerts"
+msgstr "建立價格提醒"
+
+#: src/model/mcp/mod.rs
+msgid "Create price alerts."
+msgstr "建立價格提醒。"
+
+#: src/model/mcp/mod.rs
+msgid "Create watchlists, rename them, and add or remove markets."
+msgstr "建立自選清單、重新命名，以及新增或移除市場。"
+
+#: src/model/mcp/mod.rs
+msgid "Delete chart drawings"
+msgstr "刪除圖表上的繪圖"
+
+#: src/model/mcp/mod.rs
+msgid "Delete price alerts"
+msgstr "刪除價格提醒"
+
+#: src/model/mcp/mod.rs
+msgid "Delete watchlists"
+msgstr "刪除自選清單"
+
+#: src/model/mcp/mod.rs
+msgid "Draw on charts and edit drawings"
+msgstr "在圖表上繪圖並編輯繪圖"
+
+#: src/model/mcp/mod.rs
+msgid "Draw trend lines, rectangles, rays, arrows, levels, Fibonacci retracements and text, and move, restyle or hide the ones that are not locked."
+msgstr "繪製趨勢線、矩形、射線、箭頭、價位、費波那契回檔和文字，並移動、變更樣式或隱藏未鎖定的繪圖。"
+
+#: src/model/mcp/mod.rs
+msgid "Edit price alerts"
+msgstr "編輯價格提醒"
+
+#: src/model/mcp/mod.rs
+msgid "Edit script drafts"
+msgstr "編輯腳本草稿"
+
+#: src/model/mcp/mod.rs
+msgid "List price alerts."
+msgstr "列出價格提醒。"
+
+#: src/model/mcp/mod.rs
+msgid "List script alert subscriptions."
+msgstr "列出腳本提醒的訂閱。"
+
+#: src/model/mcp/mod.rs
+msgid "List scripts and chart-applied scripts"
+msgstr "列出腳本和已套用到圖表的腳本"
+
+#: src/model/mcp/mod.rs
+msgid "List scripts and the scripts applied to charts."
+msgstr "列出腳本，以及已套用到圖表的腳本。"
+
+#: src/model/mcp/mod.rs
+msgid "List the trend lines, rectangles and other drawings on a chart."
+msgstr "列出圖表上的趨勢線、矩形和其他繪圖。"
+
+#: src/model/mcp/mod.rs
+msgid "List watchlists and the markets in them."
+msgstr "列出自選清單及其中的市場。"
+
+#: src/model/mcp/mod.rs
+msgid "List your data sources and read their symbols, values and problems. Without it no tool returns a value of your own data, on a chart or anywhere else. Passwords and tokens are never returned."
+msgstr "列出你的資料來源，並讀取其標的、數值和問題。沒有此權限，任何工具都不會傳回你自己資料的數值，無論是在圖表上還是其他地方。密碼和權杖絕不會傳回。"
+
+#: src/model/mcp/mod.rs
+msgid "Make a data source read again"
+msgstr "讓資料來源重新讀取"
+
+#: src/model/mcp/mod.rs
+msgid "Overwrite a script's saved source with its draft."
+msgstr "以草稿覆寫腳本已儲存的原始碼。"
+
+#: src/model/mcp/mod.rs
+msgid "Pause and resume price alerts"
+msgstr "暫停和恢復價格提醒"
+
+#: src/model/mcp/mod.rs
+msgid "Pause and resume price alerts."
+msgstr "暫停和恢復價格提醒。"
+
+#: src/model/mcp/mod.rs
+msgid "Permanently remove drawings that are not locked."
+msgstr "永久移除未鎖定的繪圖。"
+
+#: src/model/mcp/mod.rs
+msgid "Permanently remove price alerts."
+msgstr "永久移除價格提醒。"
+
+#: src/model/mcp/mod.rs
+msgid "Permanently remove watchlists (Favorites cannot be removed)."
+msgstr "永久移除自選清單（我的最愛無法移除）。"
+
+#: src/model/mcp/mod.rs
+msgid "Place and change paper orders"
+msgstr "下達和修改模擬委託單"
+
+#: src/model/mcp/mod.rs
+msgid "Place simulated orders (market, limit, stop, stop-limit, with take-profit and stop-loss) and change a working order's price or size. Simulated money only; nothing reaches a broker."
+msgstr "下達模擬委託單（市價、限價、停損、停損限價，可附停利和停損），並修改進行中委託單的價格或數量。僅使用模擬資金，不會送到任何券商。"
+
+#: src/model/mcp/mod.rs
+msgid "Read chart candles"
+msgstr "讀取圖表 K 線"
+
+#: src/model/mcp/mod.rs
+msgid "Read chart drawings"
+msgstr "讀取圖表上的繪圖"
+
+#: src/model/mcp/mod.rs
+msgid "Read input definitions and applied-script settings."
+msgstr "讀取輸入參數的定義和已套用腳本的設定。"
+
+#: src/model/mcp/mod.rs
+msgid "Read paper trading"
+msgstr "讀取模擬交易"
+
+#: src/model/mcp/mod.rs
+msgid "Read paper-trading accounts, positions, orders, fills and closed trades."
+msgstr "讀取模擬交易帳戶、部位、委託單、成交和已平倉交易。"
+
+#: src/model/mcp/mod.rs
+msgid "Read plot and style options of applied scripts."
+msgstr "讀取已套用腳本的圖線和樣式選項。"
+
+#: src/model/mcp/mod.rs
+msgid "Read portfolios"
+msgstr "讀取投資組合"
+
+#: src/model/mcp/mod.rs
+msgid "Read portfolios, what they hold and what it is worth, and their transactions. Nothing can be changed."
+msgstr "讀取投資組合、其持有的內容和價值，以及交易紀錄。無法進行任何變更。"
+
+#: src/model/mcp/mod.rs
+msgid "Read price alerts"
+msgstr "讀取價格提醒"
+
+#: src/model/mcp/mod.rs
+msgid "Read script alerts"
+msgstr "讀取腳本提醒"
+
+#: src/model/mcp/mod.rs
+msgid "Read script inputs"
+msgstr "讀取腳本輸入參數"
+
+#: src/model/mcp/mod.rs
+msgid "Read script source"
+msgstr "讀取腳本原始碼"
+
+#: src/model/mcp/mod.rs
+msgid "Read script source code."
+msgstr "讀取腳本原始碼。"
+
+#: src/model/mcp/mod.rs
+msgid "Read script style options"
+msgstr "讀取腳本樣式選項"
+
+#: src/model/mcp/mod.rs
+msgid "Read strategy backtest reports."
+msgstr "讀取策略回測報告。"
+
+#: src/model/mcp/mod.rs
+msgid "Read strategy reports"
+msgstr "讀取策略報告"
+
+#: src/model/mcp/mod.rs
+msgid "Read the price candles a chart has loaded: open, high, low, close and volume."
+msgstr "讀取圖表已載入的價格 K 線：開盤價、最高價、最低價、收盤價和成交量。"
+
+#: src/model/mcp/mod.rs
+msgid "Read watchlists"
+msgstr "讀取自選清單"
+
+#: src/model/mcp/mod.rs
+msgid "Read workspaces and charts"
+msgstr "讀取工作區和圖表"
+
+#: src/model/mcp/mod.rs
+msgid "Read your own data"
+msgstr "讀取你自己的資料"
+
+#: src/model/mcp/mod.rs
+msgid "Register, change and remove symbols of data sources that receive values from programs. It cannot create or change a connection."
+msgstr "註冊、變更和移除接收程式所傳送數值的資料來源的標的。無法建立或變更連線。"
+
+#: src/model/mcp/mod.rs
+msgid "Remove a chart from a workspace, together with the drawings on it."
+msgstr "將圖表連同其上的繪圖從工作區中移除。"
+
+#: src/model/mcp/mod.rs
+msgid "Remove charts"
+msgstr "移除圖表"
+
+#: src/model/mcp/mod.rs
+msgid "Save scripts over their saved source"
+msgstr "覆寫腳本已儲存的原始碼"
+
+#: src/model/mcp/mod.rs
+msgid "See workspaces, charts and the indicators on them."
+msgstr "查看工作區、圖表及其上的指標。"
+
+#: src/model/mcp/mod.rs
+msgid "Start, step, seek and stop a workspace's replay. While it runs every chart in the workspace shows the past, and the candle tools read it."
+msgstr "開始、單步、跳轉和停止工作區的回放。回放進行時，工作區中的每張圖表都會顯示過去的行情，K 線工具讀取的也是這段行情。"
+
+#: src/model/mcp/mod.rs
+msgid "Switch a workspace to another timeframe and a chart to another chart type."
+msgstr "將工作區切換到其他週期，並將圖表切換到其他圖表類型。"
+
+#: src/model/mcp/mod.rs
+msgid "Take a picture (PNG) of a chart as it is drawn: candles, indicators, scripts and drawings, and orders and positions only if Settings includes them in snapshots. Nothing is saved or shared."
+msgstr "為圖表目前的繪製結果拍攝圖片（PNG）：包含 K 線、指標、腳本和繪圖；只有在設定中把委託單和部位納入快照時，才會包含它們。不會儲存或分享任何內容。"
+
+#: src/model/mcp/mod.rs
+msgid "Take chart pictures"
+msgstr "拍攝圖表圖片"
+
+#: src/model/mcp/mod.rs
+msgid "Turn built-in indicators on a chart and set their period."
+msgstr "在圖表上開啟內建指標並設定其週期。"
