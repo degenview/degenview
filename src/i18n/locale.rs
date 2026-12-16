@@ -334,7 +334,14 @@ mod tests {
     fn traditional_chinese_answers_the_regions_and_scripts_that_write_it_and_simplified_the_rest() {
         let offered: Vec<Locale> = Locale::all().filter(|locale| locale.is_natural()).collect();
         let tag = |requested: &str| Locale::negotiate(&[requested], &offered).tag();
-        for requested in ["zh-TW", "zh-HK", "zh-MO", "zh-Hant", "zh-Hant-TW", "zh_Hant_HK"] {
+        for requested in [
+            "zh-TW",
+            "zh-HK",
+            "zh-MO",
+            "zh-Hant",
+            "zh-Hant-TW",
+            "zh_Hant_HK",
+        ] {
             assert_eq!(tag(requested), "zh-Hant", "{requested}");
         }
         for requested in ["zh", "zh-CN", "zh-SG", "zh-Hans", "zh-Hans-HK"] {
