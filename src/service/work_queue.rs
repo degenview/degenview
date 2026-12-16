@@ -402,7 +402,8 @@ impl Lanes {
             Some(Pace::CryptoCap) => &self.crypto_cap,
             Some(Pace::Deriv | Pace::DerivHistory) => &self.deriv,
             Some(Pace::Alpaca { .. }) => &self.alpaca,
-            None => &self.general,
+            // Binance's budget is charged per request, on whichever thread asks.
+            Some(Pace::Binance { .. }) | None => &self.general,
         }
     }
 

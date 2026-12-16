@@ -81,7 +81,11 @@ impl Binance {
             target.pair,
             plan.base().interval()
         );
-        let body = self.get(target.listing, &url)?;
+        let body = self.get(
+            target.listing,
+            &url,
+            super::kline_weight(target.listing, requested),
+        )?;
         Ok(plan.shape(parse_klines(target.listing, &body)?, requested, limit))
     }
 
@@ -120,7 +124,14 @@ impl Binance {
                                 target.endpoints.klines_url,
                                 target.pair
                             );
-                            parse_klines(target.listing, &self.get(target.listing, &url)?)
+                            parse_klines(
+                                target.listing,
+                                &self.get(
+                                    target.listing,
+                                    &url,
+                                    super::kline_weight(target.listing, PAGE),
+                                )?,
+                            )
                         })
                     })
                     .collect();
@@ -246,6 +257,20 @@ mod tests {
             ]
         );
         assert!(sent.iter().all(|sent| sent.retry == Retry::Transient));
+        // Each on its host's budget, charged what Binance charges for it.
+        assert_eq!(
+            sent.iter().map(|sent| sent.pace).collect::<Vec<_>>(),
+            [
+                Some(http::Pace::Binance {
+                    futures: false,
+                    weight: 2
+                }),
+                Some(http::Pace::Binance {
+                    futures: true,
+                    weight: 1
+                }),
+            ]
+        );
         assert_eq!((spot.len(), perpetual.len()), (3, 2));
         assert_eq!(spot[0].open_time, NOON - 3 * MINUTE);
     }
@@ -339,10 +364,37 @@ mod tests {
         let limited = error_of("BTCUSDT.P", Err(http::Error::Status(429)));
         assert_eq!(limited.kind, ErrorKind::RateLimited);
         assert_eq!(limited.venue, Listing::BINANCE_PERPETUAL);
+        // A 418 is the ban of an address that went on asking after a 429.
+        assert_eq!(
+            error_of("BTCUSDT.P", Err(http::Error::Status(418))).kind,
+            ErrorKind::RateLimited
+        );
         assert_eq!(
             error_of("BTCUSDT", Ok(r#"{"code":-1121,"msg":"Invalid symbol."}"#)).kind,
             ErrorKind::Malformed("expected a candle array".to_owned())
         );
+    }
+
+    #[test]
+    fn a_klines_request_weighs_what_binance_charges_for_it() {
+        let futures = Listing::BINANCE_PERPETUAL;
+        let spot = Listing::spot(DataSource::Binance);
+        for (limit, weight) in [
+            (1, 1),
+            (99, 1),
+            (100, 2),
+            (499, 2),
+            (500, 5),
+            (1_000, 5),
+            (1_500, 10),
+        ] {
+            assert_eq!(
+                super::super::kline_weight(futures, limit),
+                weight,
+                "{limit}"
+            );
+            assert_eq!(super::super::kline_weight(spot, limit), 2, "{limit}");
+        }
     }
 
     #[test]

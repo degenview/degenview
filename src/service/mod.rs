@@ -20,6 +20,7 @@ pub mod net;
 pub mod notify;
 pub mod portfolio;
 pub mod provider_message;
+pub mod rate_wait;
 pub mod snapshot;
 pub mod sound;
 pub mod stream;

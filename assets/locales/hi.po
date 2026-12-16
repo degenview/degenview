@@ -13607,6 +13607,10 @@ msgid "Rate limited"
 msgstr "दर सीमित"
 
 #: src/service/provider_message.rs
+msgid "{provider} is limiting requests from this computer: wait {seconds} s before asking again"
+msgstr "{provider} इस कंप्यूटर से अनुरोध सीमित कर रहा है: फिर से पूछने से पहले {seconds} सेकंड प्रतीक्षा करें"
+
+#: src/service/provider_message.rs
 msgid "Rate limited by the provider"
 msgstr "प्रदाता ने अनुरोधों पर सीमा लगा दी है"
 

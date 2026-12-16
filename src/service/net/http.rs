@@ -4,6 +4,7 @@
 use super::agent::FollowingAgent;
 use super::trust;
 use crate::i18n::tr;
+use std::cell::Cell;
 use std::sync::LazyLock;
 use std::time::Duration;
 use ureq::http::Response;
@@ -228,13 +229,36 @@ fn raw_answer(
     })
 }
 
-fn retry_delay(retry_after: Option<&str>, attempt: usize, random: u32) -> Duration {
-    if let Some(seconds) = retry_after.and_then(|value| value.trim().parse::<u64>().ok()) {
-        return Duration::from_secs(seconds.min(5));
+/// The longest a request waits here to be asked again. A host that asks for longer is not asked
+/// again at all: sooner than it said would only be refused (and Binance bans an address that does).
+const MOST_RETRY_WAIT: Duration = Duration::from_secs(5);
+
+thread_local! {
+    /// The `Retry-After` of the last refusal (HTTP 418 or 429) a request on this thread got.
+    static REFUSAL_WAIT: Cell<Option<Duration>> = const { Cell::new(None) };
+}
+
+/// How long the host of the last request this thread made asked it to wait, when that request was
+/// refused for asking too often (HTTP 418 or 429) with a `Retry-After` in seconds; taken, so it is
+/// told once.
+pub fn take_refusal_wait() -> Option<Duration> {
+    REFUSAL_WAIT.take()
+}
+
+fn retry_after_of(value: Option<&str>) -> Option<Duration> {
+    value
+        .and_then(|value| value.trim().parse::<u64>().ok())
+        .map(Duration::from_secs)
+}
+
+/// How long to wait before asking again, or `None` when the host asked for more than this waits.
+fn retry_delay(retry_after: Option<&str>, attempt: usize, random: u32) -> Option<Duration> {
+    if let Some(wait) = retry_after_of(retry_after) {
+        return (wait <= MOST_RETRY_WAIT).then_some(wait);
     }
     let base_ms = 250_u64.saturating_mul(1_u64 << attempt.min(4));
     let jitter = 75 + u64::from(random % 51); // 75–125% of the base delay.
-    Duration::from_millis(base_ms * jitter / 100)
+    Some(Duration::from_millis(base_ms * jitter / 100))
 }
 
 fn jitter_seed() -> u32 {
@@ -279,6 +303,7 @@ fn fetch<T>(
     read: impl Fn(&mut ureq::Body) -> Result<T, ureq::Error>,
 ) -> Result<T, Error> {
     let attempts = if retry == Retry::Transient { 2 } else { 1 };
+    REFUSAL_WAIT.set(None);
     for attempt in 0..attempts {
         let (result, retry_after) = match agent.get_url(url, headers) {
             Ok(mut response) => {
@@ -289,6 +314,9 @@ fn fetch<T>(
                         .get("retry-after")
                         .and_then(|value| value.to_str().ok())
                         .map(str::to_owned);
+                    if matches!(status, 418 | 429) {
+                        REFUSAL_WAIT.set(retry_after_of(retry_after.as_deref()));
+                    }
                     (Err(Error::Status(status)), retry_after)
                 } else {
                     let body = read(response.body_mut()).map_err(|error| match error {
@@ -305,7 +333,10 @@ fn fetch<T>(
         if attempt + 1 == attempts || !should_retry {
             return result;
         }
-        sleep(retry_delay(retry_after.as_deref(), attempt, jitter_seed()));
+        match retry_delay(retry_after.as_deref(), attempt, jitter_seed()) {
+            Some(delay) => sleep(delay),
+            None => return result,
+        }
     }
     unreachable!("at least one attempt")
 }
@@ -504,8 +535,57 @@ mod tests {
 
     #[test]
     fn jitter_and_retry_after_are_bounded() {
-        assert_eq!(retry_delay(Some("999"), 0, 0), Duration::from_secs(5));
-        assert_eq!(retry_delay(None, 0, 0), Duration::from_millis(187));
-        assert_eq!(retry_delay(None, 0, 50), Duration::from_millis(312));
+        assert_eq!(retry_delay(Some("5"), 0, 0), Some(Duration::from_secs(5)));
+        assert_eq!(
+            retry_delay(Some("999"), 0, 0),
+            None,
+            "too long to wait here"
+        );
+        assert_eq!(retry_delay(None, 0, 0), Some(Duration::from_millis(187)));
+        assert_eq!(retry_delay(None, 0, 50), Some(Duration::from_millis(312)));
+    }
+
+    #[test]
+    fn a_host_that_asks_for_a_long_wait_is_not_asked_again_and_its_wait_is_told() {
+        let (url, count, thread) = serve(&[(429, "Retry-After: 60\r\n")]);
+        let agent = ureq::Agent::new_with_config(
+            ureq::Agent::config_builder()
+                .http_status_as_error(false)
+                .build(),
+        );
+        let delays = Mutex::new(Vec::new());
+        assert!(matches!(
+            get_with(
+                &agent,
+                &url,
+                &[],
+                Retry::Transient,
+                MAX_BODY_BYTES,
+                |delay| { delays.lock().unwrap().push(delay) }
+            ),
+            Err(Error::Status(429))
+        ));
+        assert_eq!(take_refusal_wait(), Some(Duration::from_secs(60)));
+        assert_eq!(take_refusal_wait(), None, "told once");
+        assert_eq!(count.load(Ordering::SeqCst), 1, "not asked again");
+        assert!(delays.lock().unwrap().is_empty());
+        thread.join().unwrap();
+    }
+
+    #[test]
+    fn a_ban_is_not_asked_again_and_its_wait_is_told() {
+        let (url, count, thread) = serve(&[(418, "Retry-After: 120\r\n")]);
+        let agent = ureq::Agent::new_with_config(
+            ureq::Agent::config_builder()
+                .http_status_as_error(false)
+                .build(),
+        );
+        assert!(matches!(
+            get_with(&agent, &url, &[], Retry::Transient, MAX_BODY_BYTES, |_| {}),
+            Err(Error::Status(418))
+        ));
+        thread.join().unwrap();
+        assert_eq!(count.load(Ordering::SeqCst), 1);
+        assert_eq!(take_refusal_wait(), Some(Duration::from_secs(120)));
     }
 }

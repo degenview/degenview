@@ -15045,6 +15045,10 @@ msgid "Rate limited"
 msgstr "Ograniczenie częstotliwości"
 
 #: src/service/provider_message.rs
+msgid "{provider} is limiting requests from this computer: wait {seconds} s before asking again"
+msgstr "{provider} ogranicza zapytania z tego komputera: odczekaj {seconds} s, zanim zapytasz ponownie"
+
+#: src/service/provider_message.rs
 msgid "Rate limited by the provider"
 msgstr "Limit szybkości przekroczony przez dostawcę"
 

@@ -1,7 +1,7 @@
 //! Binance's prices for a watchlist: the 24-hour ticker of a market. Spot takes a list of names
 //! and answers those; the futures API takes one name, or none and answers every market.
 
-use super::{Binance, MARKET_STATUSES, endpoints};
+use super::{Binance, MARKET_STATUSES, RATE_STATUSES, endpoints, pace};
 use crate::error::{ProviderError, Scope, Statuses};
 use crate::ports::http::{Request, Retry};
 use crate::url::encode_component;
@@ -30,7 +30,8 @@ impl QuoteSource for Binance {
         // The caller owns backoff: a refused round is not asked again.
         let request = Request::get(&url)
             .retry(Retry::Never)
-            .statuses(statuses(market, requests));
+            .statuses(statuses(market, requests))
+            .paced(pace(listing, ticker_weight(market, requests.len())));
         match self.http.fetch(listing, &request) {
             Ok(body) => outcome(market, &body, requests),
             Err(failure) => refusal(market, requests, failure),
@@ -47,7 +48,19 @@ fn statuses(market: Market, requests: &[QuoteRequest]) -> Statuses {
     if endpoints(market).ticker_batch.is_some() || requests.len() == 1 {
         MARKET_STATUSES
     } else {
-        &[]
+        RATE_STATUSES
+    }
+}
+
+/// What Binance charges for a 24-hour ticker of `count` markets: spot by how many it names, the
+/// futures API one by name or all of them.
+fn ticker_weight(market: Market, count: usize) -> u16 {
+    match (endpoints(market).ticker_batch, count) {
+        (None, 1) => 1,
+        (None, _) => 40,
+        (Some(_), 0..=20) => 2,
+        (Some(_), 21..=100) => 40,
+        (Some(_), _) => 80,
     }
 }
 
@@ -321,7 +334,11 @@ mod tests {
                 headers: Vec::new(),
                 retry: Retry::Never,
                 max_body_bytes: None,
-                pace: None, body: None,
+                pace: Some(crate::ports::http::Pace::Binance {
+                    futures: false,
+                    weight: 2
+                }),
+                body: None,
 }]
         );
     }

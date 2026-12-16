@@ -59,13 +59,21 @@ pub enum Pace {
     Alpaca {
         waits: bool,
     },
+    /// Binance's budget of request weight a minute, one per host: `futures` is fapi (USDⓈ-M
+    /// perpetuals), else the spot API. `weight` is what Binance charges for this request. Every
+    /// request waits while the budget is spent, and none is sent while the host has refused this
+    /// address (HTTP 418 or 429) and asked to wait.
+    Binance {
+        futures: bool,
+        weight: u16,
+    },
 }
 
 impl Pace {
     /// Whether the host takes one request at a time with a gap between, so that it is asked less
     /// often and from one worker. A budget a minute is neither.
     pub fn spaces_requests(self) -> bool {
-        !matches!(self, Self::Alpaca { .. })
+        !matches!(self, Self::Alpaca { .. } | Self::Binance { .. })
     }
 }
 
