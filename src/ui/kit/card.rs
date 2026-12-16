@@ -149,6 +149,34 @@ pub fn folding_toggle_card(
     let mut prepared = folding_frame(false).begin(ui);
     let inner = &mut prepared.content_ui;
     inner.set_width(width - 2.0 * FOLDING_EDGE - 2.0);
+
+    // Compute the header rect up-front so we can position the switch child UI before any
+    // allocation advances the inner cursor. This ensures the switch remains clickable
+    // (matches the approach in `toggle_card`).
+    let header_rect = Rect::from_min_size(
+        inner.min_rect().min,
+        vec2(inner.available_width(), FOLDING_HEADER_HEIGHT),
+    );
+
+    let badge = Rect::from_min_size(
+        egui::pos2(header_rect.left(), header_rect.center().y - 15.0),
+        Vec2::splat(30.0),
+    );
+    let chevron = Rect::from_center_size(
+        egui::pos2(header_rect.right() - 8.0, header_rect.center().y),
+        Vec2::splat(16.0),
+    );
+    let switch = Rect::from_min_size(
+        egui::pos2(chevron.left() - 12.0 - 32.0, header_rect.center().y - 9.0),
+        vec2(32.0, 18.0),
+    );
+
+    // Create the switch child UI *before* allocating the header, so its max_rect is
+    // honoured regardless of inner's cursor position.
+    let mut switch_child = inner.new_child(egui::UiBuilder::new().max_rect(switch));
+    let flipped = super::switch(&mut switch_child, is_on, title).clicked();
+
+    // Now allocate the header for the head interaction and painting.
     let (rect, _) = inner.allocate_exact_size(
         vec2(inner.available_width(), FOLDING_HEADER_HEIGHT),
         Sense::hover(),
@@ -166,10 +194,6 @@ pub fn folding_toggle_card(
         },
     );
 
-    let badge = Rect::from_min_size(
-        egui::pos2(rect.left(), rect.center().y - 15.0),
-        Vec2::splat(30.0),
-    );
     icons::paint(
         inner.painter(),
         Rect::from_center_size(badge.center(), Vec2::splat(18.0)),
@@ -180,10 +204,6 @@ pub fn folding_toggle_card(
             theme::text_secondary()
         },
     );
-    let chevron = Rect::from_center_size(
-        egui::pos2(rect.right() - 8.0, rect.center().y),
-        Vec2::splat(16.0),
-    );
     icons::paint(
         inner.painter(),
         chevron,
@@ -193,10 +213,6 @@ pub fn folding_toggle_card(
             Icon::ChevronRight
         },
         theme::text_secondary(),
-    );
-    let switch = Rect::from_min_size(
-        egui::pos2(chevron.left() - 12.0 - 32.0, rect.center().y - 9.0),
-        vec2(32.0, 18.0),
     );
     // The frame's hairline sits outside the content here and inside a `toggle_card`'s rect.
     let left = badge.right() + 11.0;
@@ -226,8 +242,7 @@ pub fn folding_toggle_card(
         detail_galley,
         theme::text_secondary(),
     );
-    let mut child = inner.new_child(egui::UiBuilder::new().max_rect(switch));
-    let flipped = super::switch(&mut child, is_on, title).clicked();
+
     if flipped {
         *open = *is_on;
     } else if head.clicked() {
