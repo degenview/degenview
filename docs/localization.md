@@ -224,7 +224,9 @@ verification are in [Translation](agent-guides/translation.md). The steps for th
 4. **Fonts.** egui draws from the fonts it is given and has no system fallback. Latin, Cyrillic and
    Greek are in the macOS system font and egui's own; Chinese, Japanese, Korean, Thai, Arabic, Hebrew
    and Indic scripts need a font added to `ui::theme::base_fonts` (a system font on macOS, a bundled
-   or found one elsewhere; Han characters need the font order set per language).
+   or found one elsewhere; Han characters need the font order set per language). Han, kana and Hangul
+   typed into any interface already draw through `ui::theme::han_fallback`; only a catalog in one of
+   them needs its font installed at start.
 5. Draw Settings and a chart screen in the language and in the pseudo-locale at the smallest window
    size, in both themes, and look at the pictures.
 6. Add the language to the packaging that names languages (below) once those carry translations.
@@ -295,6 +297,26 @@ Fedora (Noto Sans CJK) and Kali (Droid Sans Fallback only)). A machine with none
 missing-glyph box for every Han character; no font for the catalog is bundled because one with its
 characters is megabytes.
 
+**Han, kana and Hangul under any interface language.** A watchlist or script name, a label, a note
+or a Japanese or Korean market is written in whatever language its author used, so these characters
+draw whatever the interface is. `ui::theme::han_fallback` is an egui `FontProvider`, installed with
+the fonts: egui asks it once for each character no installed font has, and it takes the first face
+that has the character from the machine's fonts (`cjk::faces_for`), reads that file once for the
+whole run and appends it to the fallback chain, on Inter's baseline like the Chinese interface's
+font. Nothing is read until such a character is drawn; the first one costs a read of the file (20 MB
+and more) and, on Linux, a run of `fc-match`. Which regional form draws a Han character is the
+system's: the first of the system's languages (`service::system::language`) that is Chinese,
+Japanese or Korean (Traditional for `zh-Hant`, `zh-TW`, `zh-HK`, `zh-MO` and Cantonese; Simplified
+when none is). Kana ask for the Japanese faces first and Hangul for the Korean ones. The faces are
+Hiragino Sans GB, Heiti TC, Hiragino Sans (Kaku Gothic) and Apple SD Gothic Neo with Arial Unicode
+as the last resort on macOS; Microsoft YaHei, JhengHei, Yu Gothic and Malgun Gothic on Windows;
+fontconfig's pick for `zh-cn`, `zh-tw`, `ja` and `ko` on Linux. A face serves only the characters it
+has, so a missing Korean font does not leave Hangul in a Chinese font's boxes. Checked on macOS
+only (a test draws Han, kana and Hangul through egui); the Windows file names and the Linux
+fontconfig path are not yet looked at on a real machine. A string that mixes scripts takes each
+character from the first face found for it, so which regional form its Han characters take can
+depend on which script was drawn first.
+
 The language picker lists each language by its own name whatever language is in use, so `简体中文` must
 draw in an English interface, which reads no Chinese font. Its four characters are bundled as a 4 KB
 subset of Noto Sans SC (`assets/fonts`), after the system's font in the chain. A test draws every
@@ -304,7 +326,7 @@ egui centres each font's line box in the line and a Chinese font's line gap is l
 characters sit about 0.23 em above Inter's; the font is shifted by the difference of the two
 fonts' own `ascent - height / 2` (read from their tables, `cjk::baseline_offset`), whichever Chinese
 font the machine has. Han characters a person types or a provider sends (a watchlist name, a
-Chinese market) are drawn only when the interface is Chinese, apart from the four of the picker.
+Chinese market) draw in any interface language through the fallback above.
 
 ### German
 
@@ -353,7 +375,8 @@ It has had no native speaker's review and no pass over screens.
 - **IME.** Pinyin composition on macOS works in the symbol search (a plain `TextEdit`) and in the Pine
   editor: the preedit is drawn underlined and the committed text arrives. Windows, Linux and the other
   input methods (Japanese, Korean) are unchecked.
-- **Traditional Chinese** (`zh-Hant`), and Han text under an English interface (see "Simplified Chinese").
+- **Traditional Chinese** (`zh-Hant`) as an interface language. Traditional Han text already draws in
+  any interface language (see "Simplified Chinese").
 - **Numbers.** Prices and chart axes keep one format (`format.rs`, `model/chart/price_format.rs`);
   decimal and thousands separators (`icu_decimal`) are a decision to make with the first language that
   differs.
