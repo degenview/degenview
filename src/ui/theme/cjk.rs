@@ -1,13 +1,16 @@
 //! The fonts that draw Han characters.
 //!
-//! egui draws from the fonts it is given and has no system fallback, and neither Inter nor egui's own
-//! fonts have a Han character. Two things need one, whatever the other does:
+//! egui draws from the fonts it is given and neither Inter nor egui's own fonts have a Han, kana or
+//! Hangul character. Three things need one, whatever the others do:
 //!
 //! * A Chinese interface. Its font is a file of the system, never bundled (a font with the
 //!   characters a catalog needs is megabytes), and is read only when the language in use needs it:
 //!   the files are 20 MB and more.
 //! * The language picker, which lists every language by its own name in every language. A bundled
 //!   subset holding just the Han characters of those names serves it ([`language_names_font`]).
+//! * Text a person or a provider wrote, in any interface language: a watchlist or script name, a
+//!   label, a Japanese or Korean market. That is `han_fallback`, which asks for a face here only
+//!   when a character shows up that nothing has.
 //!
 //! `zh` is Simplified Chinese (CLDR's default script for the language; Traditional is `zh-Hant`).
 //!
@@ -20,44 +23,131 @@ use eframe::egui;
 use std::path::PathBuf;
 
 /// A face of a font file: a font collection (`.ttc`) holds several, one per regional form.
-struct Face {
-    path: PathBuf,
-    index: u32,
+#[derive(Clone)]
+pub(super) struct Face {
+    pub(super) path: PathBuf,
+    pub(super) index: u32,
 }
 
-/// Simplified Chinese fonts macOS ships: Hiragino Sans GB, then STHeiti.
-const SIMPLIFIED_MACOS: &[(&str, u32)] = &[
-    ("/System/Library/Fonts/Hiragino Sans GB.ttc", 0),
-    ("/System/Library/Fonts/STHeiti Light.ttc", 0),
+/// The regional form of Han characters a face draws. One character is shaped differently in each,
+/// and a language names the form it wants, not only a file.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub(super) enum Region {
+    /// Mainland China, Singapore: Chinese's default script in CLDR.
+    Simplified,
+    /// Taiwan, Hong Kong, Macau.
+    Traditional,
+    Japanese,
+    Korean,
+}
+
+impl Region {
+    /// Every region, as the order the fonts of one that has none are looked for in.
+    pub(super) const ALL: [Region; 4] = [
+        Region::Simplified,
+        Region::Traditional,
+        Region::Japanese,
+        Region::Korean,
+    ];
+}
+
+/// The faces macOS ships for each region, a file and the face in it. Hiragino Sans GB covers kana
+/// too; only Apple SD Gothic Neo has Hangul.
+const MACOS: [(Region, &[(&str, u32)]); 4] = [
+    (
+        Region::Simplified,
+        &[
+            ("/System/Library/Fonts/Hiragino Sans GB.ttc", 0),
+            ("/System/Library/Fonts/STHeiti Light.ttc", 0),
+        ],
+    ),
+    // `STHeiti Light.ttc` holds Heiti TC at 0 and Heiti SC at 1.
+    (
+        Region::Traditional,
+        &[("/System/Library/Fonts/STHeiti Light.ttc", 0)],
+    ),
+    (
+        Region::Japanese,
+        &[
+            ("/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc", 0),
+            ("/System/Library/Fonts/ヒラギノ丸ゴ ProN W4.ttc", 0),
+        ],
+    ),
+    (
+        Region::Korean,
+        &[
+            ("/System/Library/Fonts/AppleSDGothicNeo.ttc", 0),
+            ("/System/Library/Fonts/Supplemental/AppleGothic.ttf", 0),
+        ],
+    ),
 ];
 
-/// Microsoft YaHei, Windows's Simplified Chinese UI font, and the older ones, in the system's font
-/// folder.
-const SIMPLIFIED_WINDOWS: &[(&str, u32)] = &[("msyh.ttc", 0), ("simsun.ttc", 0), ("simhei.ttf", 0)];
+/// Arial Unicode, which macOS ships and which draws Han, kana and Hangul alike: the last resort of
+/// every region, in the glyph forms of none in particular.
+const MACOS_UNIVERSAL: (&str, u32) = ("/System/Library/Fonts/Supplemental/Arial Unicode.ttf", 0);
+
+/// The faces Windows ships, in the system's font folder: Microsoft YaHei and the older Simplified
+/// ones, JhengHei and MingLiU, Yu Gothic, Meiryo and MS Gothic, Malgun Gothic and Gulim.
+const WINDOWS: [(Region, &[(&str, u32)]); 4] = [
+    (
+        Region::Simplified,
+        &[("msyh.ttc", 0), ("simsun.ttc", 0), ("simhei.ttf", 0)],
+    ),
+    (Region::Traditional, &[("msjh.ttc", 0), ("mingliu.ttc", 0)]),
+    (
+        Region::Japanese,
+        &[("YuGothR.ttc", 0), ("meiryo.ttc", 0), ("msgothic.ttc", 0)],
+    ),
+    (Region::Korean, &[("malgun.ttf", 0), ("gulim.ttc", 0)]),
+];
+
+/// The languages fontconfig is asked for, per region. Simplified takes the other Chinese ones as a
+/// second choice: a machine with only Droid Sans Fallback declares `zh-tw` and not `zh-cn`.
+fn fontconfig_languages(region: Region) -> &'static [&'static str] {
+    match region {
+        Region::Simplified => &["zh-cn", "zh-sg", "cmn", "zh-tw", "zh-hk"],
+        Region::Traditional => &["zh-tw", "zh-hk", "zh-mo"],
+        Region::Japanese => &["ja"],
+        Region::Korean => &["ko"],
+    }
+}
+
+/// The faces that draw `region`, best first: fontconfig's pick on Linux, then the ones macOS and
+/// Windows ship (every platform's list is tried; the files that are not there are skipped when read).
+pub(super) fn faces_for(region: Region) -> Vec<Face> {
+    let table = |all: &'static [(Region, &[(&str, u32)])]| {
+        all.iter()
+            .find(|(candidate, _)| *candidate == region)
+            .map_or(&[][..], |(_, faces)| *faces)
+    };
+    let macos = table(&MACOS)
+        .iter()
+        .copied()
+        .chain(Some(MACOS_UNIVERSAL))
+        .map(|(path, index)| Face {
+            path: PathBuf::from(path),
+            index,
+        });
+    let windows = std::env::var_os("WINDIR")
+        .map(|root| PathBuf::from(root).join("Fonts"))
+        .into_iter()
+        .flat_map(|folder| {
+            table(&WINDOWS).iter().map(move |(name, index)| Face {
+                path: folder.join(name),
+                index: *index,
+            })
+        });
+    fontconfig(fontconfig_languages(region))
+        .into_iter()
+        .chain(macos)
+        .chain(windows)
+        .collect()
+}
 
 /// The faces `locale` can be drawn with, best first. Empty for a language Inter covers.
 fn faces(locale: Locale) -> Vec<Face> {
     match locale.tag() {
-        "zh" => {
-            let windows = std::env::var_os("WINDIR")
-                .map(|root| PathBuf::from(root).join("Fonts"))
-                .into_iter()
-                .flat_map(|folder| {
-                    SIMPLIFIED_WINDOWS.iter().map(move |(name, index)| Face {
-                        path: folder.join(name),
-                        index: *index,
-                    })
-                });
-            let macos = SIMPLIFIED_MACOS.iter().map(|(path, index)| Face {
-                path: PathBuf::from(path),
-                index: *index,
-            });
-            fontconfig(&["zh-cn", "zh-sg", "cmn", "zh-tw", "zh-hk"])
-                .into_iter()
-                .chain(macos)
-                .chain(windows)
-                .collect()
-        }
+        "zh" => faces_for(Region::Simplified),
         _ => Vec::new(),
     }
 }
@@ -121,12 +211,19 @@ fn parse_fontconfig_ranking(output: &str, languages: &[&str]) -> Option<Face> {
 /// interface's text is set in (Inter): the Han font is shifted to share its baseline.
 pub(super) fn system_font(locale: Locale, reference: &[u8]) -> Option<egui::FontData> {
     faces(locale).into_iter().find_map(|face| {
-        let bytes = std::fs::read(&face.path).ok()?;
-        let offset = baseline_offset(&bytes, face.index, reference)?;
-        let mut data = shifted(egui::FontData::from_owned(bytes), offset);
-        data.index = face.index;
-        Some(data)
+        let bytes = std::sync::Arc::new(std::fs::read(&face.path).ok()?);
+        font_data(bytes, face.index, reference)
     })
+}
+
+/// The face at `index` of the font file `bytes`, moved onto the baseline of `reference`.
+pub(super) fn font_data(
+    bytes: std::sync::Arc<Vec<u8>>,
+    index: u32,
+    reference: &[u8],
+) -> Option<egui::FontData> {
+    let offset = baseline_offset(&bytes, index, reference)?;
+    Some(shifted(egui::FontData::from_blob(bytes, index), offset))
 }
 
 /// Noto Sans SC cut down to the Han characters of the languages' own names (`assets/fonts`, SIL OFL
