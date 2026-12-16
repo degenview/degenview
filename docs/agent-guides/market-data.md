@@ -487,7 +487,10 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   are calculated over the regular stock session (probed 2026-12-04), so they sit on
   `Grid::UsEquities`. Others Yahoo lists have other hours (`^VIX9D` to 16:15, `^VXN` daily only,
   `^TNX` 08:20-15:00, `DX-Y.NYB` nearly round the clock) and need hours of their own; a `^` symbol
-  outside the list is unknown. Search is the list
+  outside the list is unknown. **Days reach back before 1970** (`^GSPC` from 1927-12-30): an older page is
+  asked "from 0", which Yahoo reads as the start of its history (`EARLIEST_MS`, 1900, `period1` is negative
+  seconds), and `candles::normalize` drops only an open time of exactly 0, not an earlier one. Measured
+  2026-12-16: `^GSPC` days from 1927-12-30 (10,496 before 1970, Saturdays included: `live_yahoo_serves_an_index_before_1970`). Search is the list
   itself, with the tickers people type (`SPX`, `DJI`, `US100`): Yahoo's own search does not answer
   `SPX` with `^GSPC`, and the list answers even when Yahoo's search is refused. Volume depends on
   the bar length (`index::IndexVolume`, measured 2026-12-04): `^GSPC`, `^IXIC` and `^DJI` have it
@@ -915,7 +918,7 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   answered from memory however old the fetch. Candles opening at or after the chart's end are never
   given.
 - `service::fetch_candles` (and `fetch_klines`, the newest candles of a market held as text) runs every provider through `service::normalize` (ascending, one candle per
-  open time, finite prices, range holds open and close). GeckoTerminal lists only traded intervals;
+  open time other than 0, so a time before 1970 stays; finite prices, range holds open and close). GeckoTerminal lists only traded intervals;
   `bucket::fill_gaps` adds flat zero-volume candles for even spacing. Volume units differ (base asset,
   shares, USD); CoinGecko has none.
 - GeckoTerminal charts a pool's base token, the contract sorting first on chain, so a pool can read

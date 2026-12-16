@@ -128,8 +128,9 @@ fn min_lookback_ms(_: Timeframe) -> i64 {
     7 * DAY_MS
 }
 
-/// 1970-01-01: Yahoo's days begin well after it, and an earlier `period1` costs it nothing.
-const EARLIEST_MS: i64 = 0;
+/// 1900-01-01: before any history Yahoo serves (an index's days begin in 1927, `^GSPC`), and an
+/// earlier `period1` costs it nothing. A `period1` before 1970 is negative seconds, which it takes.
+const EARLIEST_MS: i64 = -2_208_988_800_000;
 
 fn lookback_start_ms(timeframe: Timeframe, grid: Grid, requested: i64, now_ms: i64) -> i64 {
     let span = (timeframe.nominal_ms() as f64
@@ -192,7 +193,13 @@ impl CandleSource for Yahoo {
                 end_ms,
                 max,
             } => {
-                let start = start_ms.max(earliest);
+                // Callers ask older pages "from 0", the start of history, which for an index is
+                // before 1970.
+                let start = if start_ms <= 0 {
+                    earliest
+                } else {
+                    start_ms.max(earliest)
+                };
                 if start >= end_ms {
                     return Ok(Vec::new());
                 }
@@ -1610,6 +1617,42 @@ mod tests {
         assert_eq!(
             bars,
             [(earliest + FIVE, 585.0), (earliest + 2 * FIVE, 833.0)]
+        );
+    }
+
+    /// An index's history begins in 1927 (`^GSPC`): an older page asked "from 0", the start of
+    /// history, reaches before 1970, and the days it holds are kept on their own dates.
+    #[test]
+    fn an_older_page_of_an_index_reaches_before_1970() {
+        const FRIDAY_1927_12_30: i64 = -1_325_635_200_000;
+        // 14:30 UTC, the open in New York: Friday the 30th, Saturday the 31st and Tuesday 3 Jan.
+        let stamps = [-1_325_583_000_000, -1_325_496_600_000, -1_325_237_400_000];
+        let rows: Vec<(i64, f64, u32)> = stamps.iter().map(|&at| (at, 17.66, 0)).collect();
+        let rig = Rig::new();
+        rig.http.on(
+            "/v8/finance/chart/%5EGSPC?",
+            &answered("^GSPC", "SNP", "INDEX", &rows),
+        );
+        let end = FRIDAY_1927_12_30 + 7 * DAY_MS;
+        let bars = venue(&rig)
+            .fetch_candles(&CandleRequest::between(
+                &symbol("^GSPC"),
+                Timeframe::DAY_1,
+                0,
+                end,
+                1_000,
+            ))
+            .expect("bars");
+        let from = format!("period1={}&", EARLIEST_MS / 1000);
+        let urls = rig.http.urls();
+        assert!(urls[0].contains(&from), "{from}: {urls:?}");
+        assert_eq!(
+            bars.iter().map(|bar| bar.open_time).collect::<Vec<_>>(),
+            [
+                FRIDAY_1927_12_30,
+                FRIDAY_1927_12_30 + DAY_MS,
+                FRIDAY_1927_12_30 + 4 * DAY_MS
+            ]
         );
     }
 

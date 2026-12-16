@@ -20,6 +20,29 @@ fn search(venue: &dyn SymbolSearch, query: &str) -> Result<Vec<SearchResult>, Pr
     Ok(settle(venue.search_tickers(query)?))
 }
 
+/// An index's days begin before 1970: an older page asked "from 0" reaches them (`^GSPC` from
+/// 1927-12-30, a day Yahoo serves).
+#[test]
+#[ignore = "needs the network"]
+fn live_yahoo_serves_an_index_before_1970() {
+    let market = symbol(DataSource::Yahoo, "^GSPC");
+    let end = 0;
+    let page = fetch_candles(&CandleRequest::between(
+        &market,
+        Timeframe::DAY_1,
+        0,
+        end,
+        20_000,
+    ))
+    .expect("page");
+    assert!(!page.is_empty());
+    assert!(page.iter().all(|candle| candle.open_time < end));
+    let first = page[0].open_time;
+    println!("first day {first}, {} days before 1970", page.len());
+    // 1928-01-01: the first day is the 1927-12-30 one, and no other index history is older.
+    assert!(first < -1_325_000_000_000, "{first}");
+}
+
 #[test]
 #[ignore = "needs the network"]
 fn live_okx_serves_candles_pairs_and_a_chart_of_every_native() {

@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Daily charts of Yahoo indices now scroll back past 1970 instead of stopping there, for example the S&P 500 from 1927.",
+      "de": "Tagescharts von Yahoo-Indizes lassen sich jetzt über 1970 hinaus zurückscrollen, statt dort zu enden, zum Beispiel der S&P 500 ab 1927.",
+      "es": "Los gráficos diarios de los índices de Yahoo ahora se desplazan hacia atrás más allá de 1970 en lugar de detenerse ahí, por ejemplo el S&P 500 desde 1927.",
+      "hi": "Yahoo सूचकांकों के दैनिक चार्ट अब 1970 पर रुकने के बजाय उससे पहले तक पीछे स्क्रोल होते हैं, जैसे S&P 500 1927 से।",
+      "pl": "Dzienne wykresy indeksów Yahoo można teraz przewijać wstecz poza rok 1970, zamiast urywać się na nim, na przykład S&P 500 od 1927.",
+      "ru": "Дневные графики индексов Yahoo теперь прокручиваются назад за 1970 год, а не обрываются на нём, например S&P 500 с 1927 года.",
+      "zh": "Yahoo 指数的日线图现在可以向前滚动到 1970 年之前，而不是停在那里，例如标普 500 可回溯到 1927 年。",
+      "zh-Hant": "Yahoo 指數的日線圖現在可以向前捲動到 1970 年之前，而不是停在那裡，例如標普 500 可回溯到 1927 年。"
+    }
+  }
+]
