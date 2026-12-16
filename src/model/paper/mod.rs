@@ -32,6 +32,7 @@ pub enum PaperCurrency {
     Eur,
     Gbp,
     Jpy,
+    Vnd,
     Usdt,
     Usdc,
 }

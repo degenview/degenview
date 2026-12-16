@@ -2972,6 +2972,10 @@ msgstr "無法在此交易該市場"
 msgid "Canadian Dollar"
 msgstr "加幣"
 
+#: src/model/portfolio/mod.rs
+msgid "Vietnamese Dong"
+msgstr "越南盾"
+
 #: src/pine_studio/profiler/ui.rs src/pine_studio/sheets.rs
 #: src/ui/alert/editor.rs src/ui/alert/pine_editor.rs src/ui/broker/panel.rs
 #: src/ui/chart/settings/compare.rs src/ui/chart/settings/templates/mod.rs

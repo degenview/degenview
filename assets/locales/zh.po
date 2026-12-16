@@ -2876,6 +2876,10 @@ msgid "Can't trade this market here"
 msgstr "无法在此交易该市场"
 
 #: src/model/portfolio/mod.rs
+msgid "Vietnamese Dong"
+msgstr "越南盾"
+
+#: src/model/portfolio/mod.rs
 msgid "Canadian Dollar"
 msgstr "加元"
 
