@@ -27,8 +27,11 @@ degenview-market-core.workspace = true
 # The time zone database, pure Rust and built in: `time::timezone` resolves IANA zones with it.
 jiff.workspace = true
 serde.workspace = true
-serde_json.workspace = true
 thiserror.workspace = true
+
+# The corpus and a few round-trip tests read and write JSON; the engine itself does not.
+[dev-dependencies]
+serde_json.workspace = true
 
 [lib]
 doctest = false
