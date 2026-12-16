@@ -462,6 +462,46 @@ fn pressing_a_card_starts_that_kind_of_source() {
 }
 
 #[test]
+fn tab_reaches_the_cards_and_return_presses_one() {
+    use crate::ui::render_tests::Clicker;
+    let mut state = State::default();
+    let input = Input::default();
+    let mut actions = Vec::new();
+    let mut clicker = Clicker::new(egui::vec2(616.0, 600.0));
+    let ctx = clicker.context();
+    let mut body = |ui: &mut egui::Ui| body(ui, &mut state, &input, &mut actions);
+    clicker.frame(Vec::new(), &mut body);
+    let key = |key, pressed| egui::Event::Key {
+        key,
+        physical_key: Some(key),
+        pressed,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    };
+    for _ in 0..5 {
+        clicker.frame(
+            vec![key(egui::Key::Tab, true), key(egui::Key::Tab, false)],
+            &mut body,
+        );
+        clicker.frame(Vec::new(), &mut body);
+    }
+    assert!(
+        ctx.memory(|memory| memory.focused()).is_some(),
+        "Tab focuses something"
+    );
+    clicker.frame(
+        vec![key(egui::Key::Enter, true), key(egui::Key::Enter, false)],
+        &mut body,
+    );
+    clicker.frame(Vec::new(), &mut body);
+    drop(body);
+    assert!(
+        state.sheet.is_some() || !actions.is_empty(),
+        "Return pressed the focused card"
+    );
+}
+
+#[test]
 fn the_cards_fit_in_a_longer_language_and_a_narrow_window() {
     crate::i18n::with_locale(crate::i18n::Locale::PSEUDO, || {
         for width in [616.0, 420.0] {
