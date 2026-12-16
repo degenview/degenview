@@ -3693,6 +3693,7 @@ msgstr ""
 msgid "Chart's scale"
 msgstr ""
 
+#: src/model/mcp/mod.rs
 #: src/ui/tradingview/preview/mod.rs
 msgid "Charts"
 msgstr ""
@@ -5875,6 +5876,7 @@ msgstr ""
 msgid "Dashed"
 msgstr ""
 
+#: src/model/mcp/mod.rs
 #: src/ui/settings/window.rs
 msgid "Data Sources"
 msgstr ""
@@ -6846,6 +6848,7 @@ msgstr ""
 
 #: src/host/tradingview/apply.rs
 #: src/model/chart/object_tree/mod.rs
+#: src/model/mcp/mod.rs
 #: src/ui/snapshot_studio/window/toolbar.rs
 #: src/ui/tradingview/preview/mod.rs
 msgid "Drawings"
@@ -11433,6 +11436,10 @@ msgstr ""
 msgid "Market value unavailable · {error}"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Markets"
+msgstr ""
+
 #: src/ui/chart/settings/compare.rs
 msgid ""
 "Markets on the chart's scale are drawn from where the chart starts, so their "
@@ -14075,6 +14082,7 @@ msgstr ""
 msgid "Panning one chart moves the others to the same point in time."
 msgstr ""
 
+#: src/model/mcp/mod.rs
 #: src/ui/workspace/tool_sidebar.rs
 msgid "Paper Trading"
 msgstr ""
@@ -14461,6 +14469,10 @@ msgstr ""
 msgid "Pine Script documentation"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Pine Scripts"
+msgstr ""
+
 #: src/native_bridge.rs
 #: src/ui/settings/window.rs
 msgid "Pine Studio"
@@ -14678,6 +14690,7 @@ msgstr ""
 msgid "Port {port} is already in use"
 msgstr ""
 
+#: src/model/mcp/mod.rs
 #: src/native_bridge.rs
 #: src/ui/chart/symbol_picker/dashboards.rs
 #: src/ui/portfolio/tab/mod.rs
@@ -14924,6 +14937,10 @@ msgstr ""
 
 #: src/ui/settings/window.rs
 msgid "Price Alert Delivery"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Price Alerts"
 msgstr ""
 
 #: src/ui/chart/settings/appearance.rs
@@ -22883,6 +22900,7 @@ msgstr ""
 msgid "Watchlist: {title}"
 msgstr ""
 
+#: src/model/mcp/mod.rs
 #: src/ui/chart/symbol_picker/search.rs
 #: src/ui/setup/words.rs
 #: src/ui/tradingview/choose/cards.rs

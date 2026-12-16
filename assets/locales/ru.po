@@ -27191,3 +27191,15 @@ msgstr "{path} могут прочитать другие пользовател
 msgid "{path} is not a regular file, so it was not used"
 
 msgstr "{path} не является обычным файлом, поэтому не был использован"
+
+#: src/model/mcp/mod.rs
+msgid "Price Alerts"
+msgstr "Ценовые оповещения"
+
+#: src/model/mcp/mod.rs
+msgid "Pine Scripts"
+msgstr "Скрипты Pine"
+
+#: src/model/mcp/mod.rs
+msgid "Markets"
+msgstr "Рынки"

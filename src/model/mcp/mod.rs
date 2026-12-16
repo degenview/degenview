@@ -74,6 +74,23 @@ impl Permission {
         "Data Sources",
     ];
 
+    /// What a heading of [`Permission::GROUPS`] reads as in the language in use. The group itself
+    /// stays the English name: it is what `group()` and `group_access()` compare.
+    pub fn group_label(group: &str) -> &'static str {
+        match group {
+            "Charts" => tr!("Charts"),
+            "Drawings" => tr!("Drawings"),
+            "Price Alerts" => tr!("Price Alerts"),
+            "Pine Scripts" => tr!("Pine Scripts"),
+            "Markets" => tr!("Markets"),
+            "Watchlists" => tr!("Watchlists"),
+            "Paper Trading" => tr!("Paper Trading"),
+            "Portfolio" => tr!("Portfolio"),
+            "Data Sources" => tr!("Data Sources"),
+            other => unreachable!("`{other}` is not one of Permission::GROUPS"),
+        }
+    }
+
     pub const ALL: [Permission; 39] = [
         Permission::ChartsRead,
         Permission::ChartsCreate,
@@ -1454,6 +1471,17 @@ mod tests {
             PermissionSet::everything().iter().count(),
             Permission::ALL.len()
         );
+
+        for group in Permission::GROUPS {
+            assert!(!Permission::group_label(group).is_empty());
+            assert_ne!(
+                crate::i18n::with_locale(crate::i18n::Locale::PSEUDO, || {
+                    Permission::group_label(group).to_owned()
+                }),
+                group,
+                "{group} is not worded through tr!"
+            );
+        }
 
         let set = PermissionSet::of([
             Permission::ChartsRead,

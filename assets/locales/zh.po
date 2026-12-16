@@ -25236,3 +25236,15 @@ msgstr "其他人可以读取 {path}，且无法将其设为私有：{error}"
 #: src/mcp/transport/tls.rs
 msgid "{path} is not a regular file, so it was not used"
 msgstr "{path} 不是普通文件，因此未被使用"
+
+#: src/model/mcp/mod.rs
+msgid "Price Alerts"
+msgstr "价格提醒"
+
+#: src/model/mcp/mod.rs
+msgid "Pine Scripts"
+msgstr "Pine 脚本"
+
+#: src/model/mcp/mod.rs
+msgid "Markets"
+msgstr "市场"

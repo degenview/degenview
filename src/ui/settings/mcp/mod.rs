@@ -151,7 +151,7 @@ fn named(areas: &[&str]) -> String {
     let mut shown: Vec<String> = areas
         .iter()
         .take(NAMED_AREAS)
-        .map(|area| (*area).to_owned())
+        .map(|area| Permission::group_label(area).to_owned())
         .collect();
     let more = areas.len().saturating_sub(NAMED_AREAS);
     if more > 0 {

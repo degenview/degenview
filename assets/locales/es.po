@@ -25460,3 +25460,15 @@ msgstr "{path} puede ser leído por otros y no se ha podido hacer privado: {erro
 #: src/mcp/transport/tls.rs
 msgid "{path} is not a regular file, so it was not used"
 msgstr "{path} no es un archivo normal, así que no se ha usado"
+
+#: src/model/mcp/mod.rs
+msgid "Price Alerts"
+msgstr "Alertas de precio"
+
+#: src/model/mcp/mod.rs
+msgid "Pine Scripts"
+msgstr "Scripts de Pine"
+
+#: src/model/mcp/mod.rs
+msgid "Markets"
+msgstr "Mercados"
