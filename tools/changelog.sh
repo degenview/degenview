@@ -69,6 +69,7 @@ native_name() {
         pl) echo "Polski" ;;
         ru) echo "Русский" ;;
         zh) echo "简体中文" ;;
+        zh-Hant) echo "繁體中文" ;;
         *) echo "error: tools/changelog.sh has no name for the language '$1'; add it to native_name" >&2; exit 1 ;;
     esac
 }
