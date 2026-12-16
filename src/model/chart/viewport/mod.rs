@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 pub mod axis;
 pub mod bar_widths;
+pub mod ease;
 pub use axis::BarAxis;
 pub use bar_widths::BarWidths;
 

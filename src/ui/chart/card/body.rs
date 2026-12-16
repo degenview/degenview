@@ -237,7 +237,7 @@ impl ChartCard {
         replay.picked_ms = None;
         replay.picked_range = None;
         let before = self.viewport;
-        let view = self.live_view(data, layout);
+        let mut view = self.live_view(data, layout);
         let regions = navigation::Regions {
             plot,
             main: layout.rect,
@@ -349,6 +349,23 @@ impl ChartCard {
         } else {
             self.hold = Default::default();
         }
+        // Drawing's claims on the press decide whether a drag is ours; a drag that is takes the
+        // view over from a zoom in motion before anything reads its geometry.
+        let drawing_claims = moving
+            || on_marker
+            || self.layer.claims_drag()
+            || self.demonstration_claims_drag()
+            || self.values_hold_claims_drag()
+            || self.zoom_claims_drag()
+            || self.snapshot_select
+            || (replay.selecting && self.pick_kind == overlay::PickKind::LogsRange);
+        if response.drag_started_by(egui::PointerButton::Primary) && !drawing_claims {
+            let widths = self.weigh(bars, data.chart_type);
+            let axis = BarAxis::new(bars.len(), self.framing().reserved, widths.as_deref());
+            if self.interrupt_wheel_zoom(axis) {
+                view = self.live_view(data, layout);
+            }
+        }
         let navigation = navigation::Navigation {
             regions,
             shown: view
@@ -366,14 +383,7 @@ impl ChartCard {
             logarithmic: view.as_ref().is_some_and(|view| view.scale.logarithmic),
             inverted: view.as_ref().is_some_and(|view| view.scale.inverted),
             // Dragging over bars for the logs pane is not a pan.
-            drawing_claims: moving
-                || on_marker
-                || self.layer.claims_drag()
-                || self.demonstration_claims_drag()
-                || self.values_hold_claims_drag()
-                || self.zoom_claims_drag()
-                || self.snapshot_select
-                || (replay.selecting && self.pick_kind == overlay::PickKind::LogsRange),
+            drawing_claims,
             picking,
             response,
         };
@@ -668,15 +678,18 @@ impl ChartCard {
             extended: self.shown_extended_quote(),
             delay: self.shown_delay(args.symbol, args.source),
         };
-        let mut layout = self.frame_layout(
+        self.advance_wheel_zoom(ui, &response, bars.len());
+        let layout = self.frame_layout(
             &data,
-            self.framing(),
+            view::Framing {
+                eased: self.live_eased(&data),
+                ..self.framing()
+            },
             full_rect,
             self.top_inset,
             &painter,
             &style,
         );
-        self.advance_wheel_zoom(ui, &response, bars.len(), &mut layout);
         self.keep_panes_in_step(&layout);
         self.handle_pane_dividers(ui, chart_id, &layout, replay.selecting);
         let plot = layout.plot;

@@ -162,7 +162,6 @@ impl ChartCard {
             && !nav.drawing_claims
             && let Some(origin) = ui.input(|input| input.pointer.press_origin())
         {
-            self.interrupt_wheel_zoom(nav.bar_axis());
             self.begin_gesture(nav, nav.regions.of(origin));
         }
 
@@ -206,6 +205,9 @@ impl ChartCard {
                 self.arrivals += arrived as u64;
                 if !self.viewport.horizontal.shows_newest(self.reserved_slots()) {
                     self.viewport.horizontal.right_offset += arrived;
+                    if let Some(zoom) = self.wheel_zoom.as_mut() {
+                        zoom.arrived(arrived);
+                    }
                     if let Some(active) = self.gesture.as_mut() {
                         active.arrived(arrived);
                     }

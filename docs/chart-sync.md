@@ -104,7 +104,10 @@ and back, so a viewport *is* a time range.
 - **Zoom** is how many bars span the range. The wheel, the time-axis drag and the zoom buttons keep the right
   edge, so they never move the position. Ctrl/⌘ with the wheel and a pinch zoom about the pointer
   ([chart navigation](chart-navigation.md)): the right edge moves with them, so such a zoom is a
-  pan as well, and `HorizontalChange` records both (`moved` and `zoom`).
+  pan as well, and `HorizontalChange` records both (`moved` and `zoom`). A wheel zoom's leader
+  publishes the destination at once and eases what it draws; its followers set the destination at
+  once too and ease from the view they last drew (`SyncHub::publish_eased`, `eased_for`), so the
+  charts agree again when the 180 ms are over. An axis drag or a pan is not eased anywhere.
 
 `TimeAxis` interpolates between a bar's open and the next open: a weekend inside a stock chart is
 one slot wide, so the map is continuous and strictly increasing and a chart never oscillates

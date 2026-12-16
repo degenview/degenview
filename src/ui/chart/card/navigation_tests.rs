@@ -5,6 +5,7 @@ use super::*;
 use crate::model::chart::viewport::{DEFAULT_VISIBLE, MIN_BARS_AHEAD, MIN_VISIBLE};
 use crate::model::{Anchor, Drawing, IndicatorConfig, Tool};
 use crate::service::work_queue::wait_until;
+use crate::ui::chart::card::view::Eased;
 use crate::ui::replay::overlay::{PickKind, ReplayChartFrame};
 use eframe::egui::Modifiers;
 
@@ -1007,6 +1008,78 @@ fn wheel_zoom_switches_the_log_fallback_with_its_window() {
     assert!(rig.probe().start <= zero);
     assert!(!rig.card.drawn.as_ref().unwrap().logarithmic);
     assert!(rig.card.wheel_zoom.is_none());
+}
+
+#[test]
+fn a_drag_during_a_zoom_takes_over_at_a_whole_bar_count_and_pans_at_that_scale() {
+    let (mut rig, at) = rig_pointing_at(0.5);
+    wheel_in(&mut rig);
+    assert!(rig.card.wheel_zoom.is_some());
+    rig.press(at);
+    assert!(
+        rig.card.wheel_zoom.is_some(),
+        "a press alone only holds the view"
+    );
+    rig.drag_to(at, at + Vec2::new(40.0, 0.0));
+    assert!(rig.card.wheel_zoom.is_none());
+    let horizontal = rig.card.viewport.horizontal;
+    let slots = (horizontal.visible + rig.card.reserved_slots()) as f32;
+    let probe = rig.probe();
+    assert!((probe.slot_width - probe.plot.width() / slots).abs() < 1e-3);
+    // The pan moved by the pointer's distance in that scale, not in the moving view's.
+    let panned = rig.offset() - 120.0;
+    assert!(
+        (panned - f64::from(40.0 / probe.slot_width)).abs() < 0.2,
+        "{panned} bars for 40 points of {}",
+        probe.slot_width
+    );
+    rig.release(at + Vec2::new(40.0, 0.0));
+}
+
+#[test]
+fn a_wheel_during_a_press_keeps_the_painted_view_until_release() {
+    let (mut rig, at) = rig_pointing_at(0.5);
+    let shown = rig.probe();
+    rig.press(at);
+    rig.wheel_frame(Vec2::new(0.0, 60.0), Modifiers::NONE);
+    assert!(rig.card.wheel_zoom.is_some());
+    rig.time += 0.3;
+    rig.frame(Vec::new());
+    assert_eq!(rig.slot_width(), shown.slot_width);
+    rig.release(at);
+    rig.time += 0.3;
+    rig.frame(Vec::new());
+    assert!(rig.slot_width() > shown.slot_width);
+}
+
+#[test]
+fn bars_arriving_during_a_zoom_move_its_ends_instead_of_ending_it() {
+    let (mut rig, at) = rig_pointing_at(0.5);
+    let anchor = rig.bar_at(at.x);
+    command_wheel(&mut rig);
+    let offset = rig.offset();
+    rig.candles.push(kline_at(400));
+    rig.frame(Vec::new());
+    assert_eq!(rig.offset(), offset + 1.0, "the view holds on to its bars");
+    assert!(rig.card.wheel_zoom.is_some(), "the zoom goes on");
+    assert!((rig.bar_at(at.x) - anchor).abs() < 0.5);
+    rig.time += 0.3;
+    rig.frame(Vec::new());
+    assert!(rig.card.wheel_zoom.is_none());
+}
+
+#[test]
+fn the_axis_column_eases_and_a_narrow_card_takes_its_final_width() {
+    let eased = Eased {
+        span: 100.0,
+        right_offset: 0.0,
+        from_prices: PriceRange::new(1.0, 2.0),
+        from_logarithmic: false,
+        from_axis_width: 50.0,
+        progress: 0.5,
+    };
+    assert_eq!(eased.axis_width(70.0, 400.0), 60.0);
+    assert_eq!(eased.axis_width(70.0, 55.0), 70.0);
 }
 
 #[test]
