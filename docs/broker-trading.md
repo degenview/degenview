@@ -240,6 +240,18 @@ request descriptions for the checklist.
   order preview is an estimate. Nothing that needs a key has run against OKX; the crate's
   `docs/okx.md` lists what is verified and what is inferred. Its demo trading mode (a header and a
   `wspap` host) is not offered. Its settings words are translated in `ui/settings/broker_words.rs`.
+* **Bitvavo** (the crate's `bitvavo` feature; euro and USDC spot markets such as `BTC-EUR`) is
+  experimental like Kraken: same chip, same wording. A key is an API key and its secret; the setup
+  steps ask for View and Trade and say to leave **Withdraw digital assets** off, because Bitvavo's
+  API withdrawals need no second factor. Nothing that needs a key has run against Bitvavo (it has no
+  sandbox for REST; its UAT environment is for FIX clients and needs credentials from Bitvavo); the
+  crate's `docs/bitvavo.md` lists what is verified (only keyless calls) and what is inferred. Bitvavo
+  needs an `operatorId` on every order request: the crate sends the constant `1`, so these orders
+  look the same as the account's own. Orders, history and fills are listed per market, so a full
+  list reads at most the eight markets seen with the account (recent orders and holdings), and a
+  finished order placed elsewhere is found by its id only when the market is known. Changing an
+  order is Bitvavo's own in-place update. Its words are translated in
+  `ui/settings/broker_words.rs`.
 * **Alpaca** (the crate's `alpaca` feature) is two venues on one adapter: **Alpaca** (US stocks and ETFs, real
   money) and **Alpaca Paper** (the same account type with simulated money, `real_money: false`, so it
   wears the `TEST` pill and is the way to try the adapter with a free key). Both are experimental
@@ -253,18 +265,6 @@ request descriptions for the checklist.
   `docs/alpaca.md` lists what is verified (only keyless refusals) and what is inferred. Its words
   are translated in `ui/settings/broker_words.rs`. Sign-in with Alpaca (OAuth) is for market data
   only and does not trade.
-* **Bitvavo** (the crate's `bitvavo` feature; euro and USDC spot markets such as `BTC-EUR`) is
-  experimental like Kraken: same chip, same wording. A key is an API key and its secret; the setup
-  steps ask for View and Trade and say to leave **Withdraw digital assets** off, because Bitvavo's
-  API withdrawals need no second factor. Nothing that needs a key has run against Bitvavo (it has no
-  sandbox for REST; its UAT environment is for FIX clients and needs credentials from Bitvavo); the
-  crate's `docs/bitvavo.md` lists what is verified (only keyless calls) and what is inferred. Bitvavo
-  needs an `operatorId` on every order request: the crate sends the constant `1`, so these orders
-  look the same as the account's own. Orders, history and fills are listed per market, so a full
-  list reads at most the eight markets seen with the account (recent orders and holdings), and a
-  finished order placed elsewhere is found by its id only when the market is known. Changing an
-  order is Bitvavo's own in-place update. Its words are translated in
-  `ui/settings/broker_words.rs`.
 * Two Coinbase portfolios have not been tried together against the real service. The account id is
   the key's `portfolio_uuid`; a key without one is the account `default`, which two such keys would
   share. The two-account behaviour is tested against two fake exchanges sharing one journal.
