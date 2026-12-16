@@ -19,6 +19,7 @@ fn source_roots() -> Vec<PathBuf> {
         manifest.join("src"),
         manifest.join("crates/market-core/src"),
         manifest.join("crates/market/src"),
+        manifest.join("crates/bars/src"),
     ]
 }
 
@@ -116,8 +117,8 @@ const FORBIDDEN_IMPORTS: &[(&str, &[&str])] = &[
             "workspace",
         ],
     ),
-    // The engine reads chart kinds, bars and alert text from `bars`, never from `model`, which
-    // builds on it (script instances, alerts, logs): the two would otherwise be one crate.
+    // The engine reads chart kinds, bars and alert text from `degenview-bars`, never from `model`,
+    // which builds on it (script instances, alerts, logs): the two would otherwise be one crate.
     (
         "pine",
         &[
@@ -127,33 +128,6 @@ const FORBIDDEN_IMPORTS: &[(&str, &[&str])] = &[
             "model",
             "native_bridge",
             "pine_studio",
-            "service",
-            "store",
-            "sync",
-            "trading",
-            "ui",
-            "workspace",
-        ],
-    ),
-    // Under both `model` and `pine`: chart kinds, the bars they construct and alert text. Pure: it
-    // reads the market crate and nothing of the app, not even `i18n` (the names are `model::labels`).
-    (
-        "bars",
-        &[
-            "app",
-            "build_info",
-            "clock",
-            "crash_report",
-            "format",
-            "host",
-            "i18n",
-            "mcp",
-            "model",
-            "native_bridge",
-            "paths",
-            "pine",
-            "pine_studio",
-            "platform",
             "service",
             "store",
             "sync",
@@ -245,7 +219,6 @@ const FORBIDDEN_IMPORTS: &[(&str, &[&str])] = &[
 /// Every top-level module, for the leaves that may import none of them.
 const EVERY_MODULE: &[&str] = &[
     "app",
-    "bars",
     "build_info",
     "clock",
     "crash_report",
@@ -1021,6 +994,8 @@ const MARKET_CRATES_NEVER_NAME: &[(&[&str], &str)] = &[
 /// or i18n crate is added to the app, behind a port, never here.
 const MARKET_CRATE_DEPENDENCIES: &[(&str, &[&str])] = &[
     ("alert-core", &["serde"]),
+    // Chart kinds, the bars they construct and alert text: pure arithmetic over the market types.
+    ("bars", &["degenview-market-core", "serde", "serde_json"]),
     // The chart's axes and grid: pure arithmetic over a calendar, which the core already has,
     // and the saved form of the grid.
     (

@@ -2,7 +2,7 @@
 //!
 //! The chart type is a presentation choice kept apart from the market data: the provider's candles
 //! stay canonical, and the types that construct their own bars (Heikin Ashi, Renko, Kagi, Line
-//! Break, Point & Figure, Range) derive them in [`crate::bars::synthetic`]. [`ChartStyle`] rides inside
+//! Break, Point & Figure, Range) derive them in [`crate::synthetic`]. [`ChartStyle`] rides inside
 //! [`ChartAppearance`](super::ChartAppearance), so it is saved with the chart, the saved layouts
 //! and the layout fingerprint without a second persistence path. Every type keeps its own
 //! settings: switching away and back finds them as they were left.

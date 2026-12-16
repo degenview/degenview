@@ -4,4 +4,4 @@ pub mod ghost;
 pub mod measure;
 pub mod position;
 pub mod style;
-pub use crate::bars::volume_profile;
+pub use degenview_bars::volume_profile;

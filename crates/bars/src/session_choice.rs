@@ -2,7 +2,7 @@
 //! ticker id that carries it. TradingView's `syminfo.tickerid` on a chart of the extended hours is
 //! not the plain symbol, which is how `request.security(syminfo.tickerid, …)` reads the chart's own
 //! hours. Here the session is appended (`ALPACA:AAPL@extended`), in front of any chart construction
-//! ([`crate::bars::synthetic::ticker`]); a plain ticker is the regular one.
+//! ([`crate::synthetic::ticker`]); a plain ticker is the regular one.
 
 use degenview_market_core::market::session::SessionMode;
 

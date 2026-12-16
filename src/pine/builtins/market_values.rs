@@ -4,13 +4,13 @@
 //! resolver. The `strategy.*` reads live in `strategy::builtins::strategy_value`.
 
 use super::ta;
-use crate::bars::ChartKind;
 use crate::clock::now_ms;
 use crate::pine::compiler::program::SymbolInfo;
 use crate::pine::runtime::state::RuntimeState;
 use crate::pine::runtime::value::RuntimeValue;
 use crate::pine::time;
 use crate::pine::time::trading_session::MarketSessions;
+use degenview_bars::ChartKind;
 use degenview_market_core::Kline;
 use degenview_market_core::market::bucket::Grid;
 

@@ -3,10 +3,10 @@
 //! as the crate that owns them has no interface language; what a person reads about them is written
 //! here, and every caller asks for it by function.
 
-use crate::bars::kind::{
+use crate::i18n::{tr, tr_c, tr_n};
+use degenview_bars::kind::{
     ChartGroup, ChartType, ConstructionSource, LineDash, PriceSource, SizeMethod, Unsupported,
 };
-use crate::i18n::{tr, tr_c, tr_n};
 use degenview_market_core::exchange::{ExchangeMarket, Market};
 use degenview_market_core::liquidation::MinSize;
 use degenview_market_core::market::formula::{self, FormulaError};
@@ -144,7 +144,7 @@ pub fn formula_problem(text: &str, error: &FormulaError) -> String {
     }
 }
 
-// MARK: Chart kinds and sessions (`crate::bars`)
+// MARK: Chart kinds and sessions (`degenview_bars`)
 
 /// A group in the chart-type menu.
 pub fn chart_group(group: ChartGroup) -> &'static str {

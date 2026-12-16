@@ -18,13 +18,13 @@ use super::state::{LoggedBar, RuntimeState, SecuritySite};
 use super::support::{ChartSpan, MAX_SERIES_CANDLES, SecurityKey, SeriesDepth};
 use super::types::{BarFlags, RuntimeContext};
 use super::value::{RefKind, RuntimeValue};
-use crate::bars::session_choice;
-use crate::bars::synthetic::ticker;
 use crate::pine::builtins::array;
 use crate::pine::logs::{LogLevel, LogRequest};
 use crate::pine::syntax::ast::{Argument, Expression, Statement};
 use crate::pine::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
 use crate::pine::time;
+use degenview_bars::session_choice;
+use degenview_bars::synthetic::ticker;
 use degenview_market_core::Kline;
 use degenview_market_core::market::bucket::Grid;
 

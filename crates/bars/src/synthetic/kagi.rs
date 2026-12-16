@@ -15,7 +15,7 @@
 //! Only the last segment can still grow, so it is the one left unconfirmed.
 
 use super::{BarShape, SyntheticBar, price_path, tolerance};
-use crate::bars::kind::ConstructionSource;
+use crate::kind::ConstructionSource;
 use degenview_market_core::Kline;
 
 struct Segment {

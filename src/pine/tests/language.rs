@@ -4493,7 +4493,7 @@ fn a_time_on_a_price_based_stock_chart_is_on_its_own_bar() {
     let symbol = SymbolInfo {
         kind: "stock".to_owned(),
         grid: degenview_market_core::market::bucket::Grid::UsEquities,
-        chart: crate::bars::ChartKind::Renko,
+        chart: degenview_bars::ChartKind::Renko,
         ..SymbolInfo::default()
     };
     // Three bricks out of Wednesday 2 December 2026's candle.

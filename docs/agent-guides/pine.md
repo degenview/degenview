@@ -566,7 +566,7 @@ workers that fetch candles.
 - `session.regular` / `session.extended` are `"regular"` / `"extended"`, as `syminfo.session` is;
   read on TradingView 2026-12-04. On a stock chart (`SymbolInfo::grid`) `syminfo.session` is
   `"extended"`, `"24h"` or `"23h"` for those candles, and `syminfo.tickerid` carries the
-  session (`ALPACA:AAPL@extended`, `bars::session_choice`), so
+  session (`ALPACA:AAPL@extended`, `degenview_bars::session_choice`), so
   `request.security(syminfo.tickerid, …)` reads the chart's hours and a plain symbol the regular
   ones. `ticker.new`/`modify`/`inherit`/`standard` set that suffix; `adjustment` is dropped.
   `ticker.new` without a session takes an extended intraday chart's, and no other. A request of a
