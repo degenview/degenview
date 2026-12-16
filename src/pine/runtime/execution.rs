@@ -760,7 +760,7 @@ mod tests {
         let mut controller = controller("//@version=6\nindicator(\"T\")\nplot(close)");
         let mut bars = history(4);
         for forming in &mut bars[2..] {
-            forming.close_time = crate::model::chart::synthetic::UNCONFIRMED_CLOSE_TIME;
+            forming.close_time = crate::bars::synthetic::UNCONFIRMED_CLOSE_TIME;
         }
         controller.update(&bars, None, 200_000);
         bars[2].close = 5.0;

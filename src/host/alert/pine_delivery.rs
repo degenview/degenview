@@ -412,7 +412,7 @@ alert("dynamic", alert.freq_all)"#;
         AlertEvent {
             id: 1,
             site: 3,
-            kind: crate::model::alert::pine::PineAlertSignalKind::AlertCall,
+            kind: degenview_alert_core::PineAlertSignalKind::AlertCall,
             signal_site: 40,
             context: None,
             bar: 4,

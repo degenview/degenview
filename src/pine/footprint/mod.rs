@@ -13,7 +13,7 @@ pub mod call;
 #[cfg(test)]
 pub(in crate::pine) mod integration_tests;
 
-use crate::model::forecast::volume_profile::point_of_control_and_value_area;
+use crate::bars::volume_profile::point_of_control_and_value_area;
 use degenview_market_core::Kline;
 
 /// The most rows one footprint may have. A bar whose range holds more (a wide bar and a tiny row

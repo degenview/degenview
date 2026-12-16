@@ -208,7 +208,7 @@ pub struct SymbolInfo {
     pub base_currency: Option<String>,
     /// How the chart the script runs on is drawn: `chart.is_*` reads this, and a script on a
     /// price-based chart is fed that chart's constructed bars.
-    pub chart: crate::model::ChartKind,
+    pub chart: crate::bars::ChartKind,
     /// Where the market cuts its buckets: a stock's intraday candles follow its session, so a
     /// higher timeframe of it closes where the session does.
     pub grid: degenview_market_core::market::bucket::Grid,
@@ -270,7 +270,7 @@ impl Default for SymbolInfo {
             currency: "USD".to_owned(),
             kind: "crypto".to_owned(),
             base_currency: None,
-            chart: crate::model::ChartKind::Standard,
+            chart: crate::bars::ChartKind::Standard,
             grid: degenview_market_core::market::bucket::Grid::Utc,
             data_delay_ms: 0,
             min_tick: None,

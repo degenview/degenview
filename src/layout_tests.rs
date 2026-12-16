@@ -116,14 +116,43 @@ const FORBIDDEN_IMPORTS: &[(&str, &[&str])] = &[
             "workspace",
         ],
     ),
+    // The engine reads chart kinds, bars and alert text from `bars`, never from `model`, which
+    // builds on it (script instances, alerts, logs): the two would otherwise be one crate.
     (
         "pine",
         &[
             "app",
             "host",
             "mcp",
+            "model",
             "native_bridge",
             "pine_studio",
+            "service",
+            "store",
+            "sync",
+            "trading",
+            "ui",
+            "workspace",
+        ],
+    ),
+    // Under both `model` and `pine`: chart kinds, the bars they construct and alert text. Pure: it
+    // reads the calendar and the market crate, and `i18n` for the kinds' names.
+    (
+        "bars",
+        &[
+            "app",
+            "build_info",
+            "clock",
+            "crash_report",
+            "format",
+            "host",
+            "mcp",
+            "model",
+            "native_bridge",
+            "paths",
+            "pine",
+            "pine_studio",
+            "platform",
             "service",
             "store",
             "sync",
@@ -215,6 +244,7 @@ const FORBIDDEN_IMPORTS: &[(&str, &[&str])] = &[
 /// Every top-level module, for the leaves that may import none of them.
 const EVERY_MODULE: &[&str] = &[
     "app",
+    "bars",
     "build_info",
     "clock",
     "crash_report",
