@@ -722,13 +722,20 @@ pub(super) fn apply_settings_host_actions(
                     .iter()
                     .any(|subscription| subscription.webhook_endpoint_ids.contains(&id))
                 {
-                    let mut next = env.subscriptions.to_vec();
-                    for subscription in &mut next {
-                        subscription
-                            .webhook_endpoint_ids
-                            .retain(|endpoint| *endpoint != id);
+                    // Each row is rewritten against the revision the snapshot was read at, the
+                    // same way upstream does: `replace_pine_subscriptions` is `#[cfg(test)]` and
+                    // does not exist in a release build.
+                    for mut subscription in env.store.pine_subscriptions() {
+                        if subscription.webhook_endpoint_ids.contains(&id)
+                            && let Some(revision) =
+                                subscription.snapshot.as_ref().map(|s| s.revision)
+                        {
+                            subscription
+                                .webhook_endpoint_ids
+                                .retain(|endpoint| *endpoint != id);
+                            let _ = env.store.update_pine_alert(&subscription, revision);
+                        }
                     }
-                    let _ = env.store.replace_pine_subscriptions(&next);
                     if let Ok(mut pine) = env.pine_host.lock() {
                         pine.reload(env.store);
                     }

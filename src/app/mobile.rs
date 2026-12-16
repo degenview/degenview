@@ -251,6 +251,7 @@ impl DegenViewApp {
             .focused_pine_target()
             .map(|target| crate::pine_studio::ChartInfo {
                 on: target.on,
+                construction: target.construction,
                 title: target
                     .instrument
                     .source
