@@ -6,13 +6,13 @@ use degenview_brokers::Decimal;
 /// `1,234.56` with the currency's mark: `$` and `€` and `£` lead, anything else follows as a code.
 /// Yen and dong have no fraction.
 pub fn money(value: Decimal, currency: &str) -> String {
-    let (places, mark) = match currency {
-        "USD" => (2, "$"),
-        "EUR" => (2, "€"),
-        "GBP" => (2, "£"),
-        "JPY" => (0, "¥"),
-        "VND" => (0, "₫"),
-        code => (2, code),
+    let (places, mark, leads) = match currency {
+        "USD" => (2, "$", true),
+        "EUR" => (2, "€", true),
+        "GBP" => (2, "£", true),
+        "JPY" => (0, "¥", true),
+        "VND" => (0, "₫", true),
+        code => (2, code, false),
     };
     let rounded = value.round_dp(places);
     let width = places as usize;
@@ -30,7 +30,7 @@ pub fn money(value: Decimal, currency: &str) -> String {
     } else {
         ""
     };
-    if matches!(currency, "USD" | "EUR" | "GBP" | "JPY" | "VND") {
+    if leads {
         match fraction {
             "" => format!("{sign}{mark}{grouped}"),
             fraction => format!("{sign}{mark}{grouped}.{fraction}"),
@@ -60,6 +60,8 @@ mod tests {
         assert_eq!(money(d("-12.3"), "GBP"), "-£12.30");
         assert_eq!(money(d("1000"), "USDC"), "1,000.00 USDC");
         assert_eq!(money(d("47700"), "VND"), "₫47,700");
+        assert_eq!(money(d("1234.5"), "JPY"), "¥1,234");
+        assert_eq!(money(d("-0.4"), "JPY"), "¥0");
         assert_eq!(money(d("-0.001"), "USD"), "$0.00");
     }
 
