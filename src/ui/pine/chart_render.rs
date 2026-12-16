@@ -200,7 +200,13 @@ fn stroke_path(painter: &Painter, points: &[Pos2], stroke: Stroke, dashes: &[f32
         return;
     }
     if let [dash, gap] = dashes {
-        painter.extend(canvas::dashed(points, stroke, *dash, *gap));
+        painter.extend(canvas::dashed(
+            points,
+            painter.clip_rect(),
+            stroke,
+            *dash,
+            *gap,
+        ));
     } else {
         painter.add(Shape::line(points.to_vec(), stroke));
     }

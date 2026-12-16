@@ -275,16 +275,123 @@ pub fn dash_pattern(dash: LineDash, width: f32) -> Option<(f32, f32)> {
     }
 }
 
-/// `path` broken into dashes. Each one is a path of its own, not egui's `LineSegment`: egui
-/// snaps a level or upright segment to pixel centres after pulling its ends in, which shrinks a
-/// dash of one physical pixel (a dot on a 1× display) to nothing.
-pub fn dashed(path: &[Pos2], stroke: Stroke, dash: f32, gap: f32) -> impl Iterator<Item = Shape> {
-    Shape::dashed_line(path, stroke, dash, gap)
-        .into_iter()
-        .map(|piece| match piece {
-            Shape::LineSegment { points, stroke } => Shape::line(points.to_vec(), stroke),
-            other => other,
-        })
+/// `path` broken into dashes, as far as `clip` shows them. Each one is a path of its own, not
+/// egui's `LineSegment`: egui snaps a level or upright segment to pixel centres after pulling its
+/// ends in, which shrinks a dash of one physical pixel (a dot on a 1× display) to nothing.
+///
+/// Only what lies within a dash and a gap of `clip` is broken up. A line may run far from the
+/// plot (a script's line at a price the scale does not fit, see "Scale price chart only"), and
+/// dashing its whole length would make a shape for every dash of it: millions, and gigabytes.
+/// Each piece is started on a whole period of the pattern, so the dashes that are shown are the
+/// ones the unclipped line would have, and panning does not move them.
+pub fn dashed(
+    path: &[Pos2],
+    clip: Rect,
+    stroke: Stroke,
+    dash: f32,
+    gap: f32,
+) -> impl Iterator<Item = Shape> {
+    let period = dash + gap;
+    let region = clip.expand(stroke.width + period);
+    let mut shapes = Vec::new();
+    if path.len() >= 2
+        && period > 0.0
+        && path.iter().all(|point| point.is_finite())
+        && region.is_finite()
+    {
+        let mut along = Vec::with_capacity(path.len());
+        along.push(0.0_f32);
+        for pair in path.windows(2) {
+            along.push(along[along.len() - 1] + (pair[1] - pair[0]).length());
+        }
+        for (from, to) in shown_runs(path, &along, region) {
+            // From the start of the pattern period the run begins in, so its dashes are the line's.
+            let from = (from / period).floor() * period;
+            let piece = path_between(path, &along, from, to);
+            shapes.extend(Shape::dashed_line(&piece, stroke, dash, gap));
+        }
+    }
+    shapes.into_iter().map(|piece| match piece {
+        Shape::LineSegment { points, stroke } => Shape::line(points.to_vec(), stroke),
+        other => other,
+    })
+}
+
+/// The stretches of `path`, as distances along it, that lie within `region`. `along` holds the
+/// distance of each vertex.
+fn shown_runs(path: &[Pos2], along: &[f32], region: Rect) -> Vec<(f32, f32)> {
+    let mut runs: Vec<(f32, f32)> = Vec::new();
+    // Whether the last stretch ran to the end of its segment, so the next one can join it.
+    let mut open = false;
+    for (index, pair) in path.windows(2).enumerate() {
+        let Some((enter, leave)) = clip_segment(pair[0], pair[1], region) else {
+            open = false;
+            continue;
+        };
+        let length = along[index + 1] - along[index];
+        let (start, end) = (along[index] + enter * length, along[index] + leave * length);
+        match runs.last_mut() {
+            Some(last) if open && enter == 0.0 => last.1 = end,
+            _ => runs.push((start, end)),
+        }
+        open = leave == 1.0;
+    }
+    runs
+}
+
+/// The share of `from → to`, from `enter` to `leave` (each 0 to 1), that is inside `rect`
+/// (Liang–Barsky), or `None` when none of it is.
+fn clip_segment(from: Pos2, to: Pos2, rect: Rect) -> Option<(f32, f32)> {
+    let (mut enter, mut leave) = (0.0_f32, 1.0_f32);
+    let delta = to - from;
+    for (direction, distance) in [
+        (-delta.x, from.x - rect.min.x),
+        (delta.x, rect.max.x - from.x),
+        (-delta.y, from.y - rect.min.y),
+        (delta.y, rect.max.y - from.y),
+    ] {
+        if direction == 0.0 {
+            if distance < 0.0 {
+                return None;
+            }
+            continue;
+        }
+        let share = distance / direction;
+        if direction < 0.0 {
+            enter = enter.max(share);
+        } else {
+            leave = leave.min(share);
+        }
+        if enter > leave {
+            return None;
+        }
+    }
+    Some((enter, leave))
+}
+
+/// The part of `path` between the distances `from` and `to` along it.
+fn path_between(path: &[Pos2], along: &[f32], from: f32, to: f32) -> Vec<Pos2> {
+    let at = |distance: f32| {
+        let index = along
+            .partition_point(|&reached| reached <= distance)
+            .clamp(1, path.len() - 1);
+        let span = along[index] - along[index - 1];
+        if span <= 0.0 {
+            path[index]
+        } else {
+            let share = ((distance - along[index - 1]) / span).clamp(0.0, 1.0);
+            path[index - 1] + (path[index] - path[index - 1]) * share
+        }
+    };
+    let mut piece = vec![at(from)];
+    piece.extend(
+        path.iter()
+            .zip(along)
+            .filter(|&(_, &reached)| reached > from && reached < to)
+            .map(|(point, _)| *point),
+    );
+    piece.push(at(to));
+    piece
 }
 
 /// Draws `from → to` in `style`.
@@ -297,7 +404,13 @@ pub fn stroke_segment(painter: &Painter, from: Pos2, to: Pos2, style: LineStyle)
             painter.line_segment([from, to], style.stroke);
         }
         Some((dash, gap)) => {
-            painter.extend(dashed(&[from, to], style.stroke, dash, gap));
+            painter.extend(dashed(
+                &[from, to],
+                painter.clip_rect(),
+                style.stroke,
+                dash,
+                gap,
+            ));
         }
     }
 }
@@ -661,6 +774,64 @@ mod tests {
         assert_eq!(segments[0][0].y, 33.5);
         assert_eq!(segments[1][0].x, 12.5);
         assert_eq!((segments[1][0].y, segments[1][1].y), (5.0, 50.0));
+    }
+
+    fn dash_ends(shapes: impl Iterator<Item = Shape>) -> Vec<[Pos2; 2]> {
+        shapes
+            .map(|shape| match shape {
+                Shape::Path(path) => [path.points[0], path.points[1]],
+                other => panic!("a dash is a path, not {other:?}"),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_dashed_line_far_off_the_plot_makes_only_the_dashes_that_could_show() {
+        let clip = Rect::from_min_size(Pos2::ZERO, Vec2::new(500.0, 300.0));
+        let stroke = Stroke::new(1.0, Color32::WHITE);
+        // A script's line at a price the scale does not fit: ten million points up, crossing the
+        // plot on its way. Dashing all of it would be a million shapes.
+        let tall = [Pos2::new(250.0, 1.0e7), Pos2::new(250.0, -1.0e7)];
+        let shapes: Vec<_> = dashed(&tall, clip, stroke, 7.0, 4.0).collect();
+        assert!(shapes.len() < 100, "{} dashes", shapes.len());
+        // One entirely beside the plot makes none.
+        let beside = [Pos2::new(5_000.0, 1.0e7), Pos2::new(5_000.0, -1.0e7)];
+        assert_eq!(dashed(&beside, clip, stroke, 7.0, 4.0).count(), 0);
+        // A line that is not finite makes none either, and does not hang.
+        let broken = [Pos2::new(0.0, f32::NAN), Pos2::new(1.0, 1.0)];
+        assert_eq!(dashed(&broken, clip, stroke, 7.0, 4.0).count(), 0);
+    }
+
+    #[test]
+    fn clipping_leaves_the_dashes_where_the_whole_line_has_them() {
+        let clip = Rect::from_min_max(Pos2::new(2_000.0, -10.0), Pos2::new(2_100.0, 10.0));
+        let stroke = Stroke::new(1.0, Color32::WHITE);
+        // Bent twice, so the pattern has to run on round the corners: the line goes out of the
+        // clip and back in.
+        let path = [
+            Pos2::new(0.0, 0.0),
+            Pos2::new(2_050.0, 0.0),
+            Pos2::new(2_050.0, 300.0),
+            Pos2::new(2_300.0, 300.0),
+            Pos2::new(2_300.0, 0.0),
+            Pos2::new(4_000.0, 0.0),
+        ];
+        let everything = Rect::from_min_max(
+            Pos2::new(-50_000.0, -50_000.0),
+            Pos2::new(50_000.0, 50_000.0),
+        );
+        let whole = dash_ends(dashed(&path, everything, stroke, 7.0, 4.0));
+        let near = |a: Pos2, b: Pos2| (a - b).length() < 0.01;
+        let shown = |dash: &[Pos2; 2]| clip.intersects(Rect::from_two_pos(dash[0], dash[1]));
+        let clipped = dash_ends(dashed(&path, clip, stroke, 7.0, 4.0));
+        let expected: Vec<_> = whole.iter().filter(|dash| shown(dash)).collect();
+        let got: Vec<_> = clipped.iter().filter(|dash| shown(dash)).collect();
+        assert!(!expected.is_empty());
+        assert_eq!(expected.len(), got.len());
+        for (a, b) in expected.iter().zip(&got) {
+            assert!(near(a[0], b[0]) && near(a[1], b[1]), "{a:?} against {b:?}");
+        }
+        assert!(clipped.len() < whole.len());
     }
 
     #[test]
