@@ -10,7 +10,6 @@
 //! Pure: no egui types. Colours are `[r, g, b, a]` bytes; `None` follows the chart's up/down
 //! palette (and, for borders and wicks, the body colour).
 
-use crate::i18n::{tr, tr_c};
 use degenview_market_core::{DataSource, Kline};
 use serde::{Deserialize, Serialize};
 
@@ -52,14 +51,6 @@ pub enum ChartGroup {
 
 impl ChartGroup {
     pub const ALL: [Self; 3] = [Self::Standard, Self::LinesAndAreas, Self::PriceBased];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Standard => tr!("Standard"),
-            Self::LinesAndAreas => tr!("Lines & Areas"),
-            Self::PriceBased => tr!("Price-Based"),
-        }
-    }
 }
 
 /// Which series a chart type reads, and so what a script on it sees.
@@ -121,29 +112,6 @@ impl ChartType {
         Self::PointAndFigure,
         Self::Range,
     ];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Candles => tr!("Candles"),
-            Self::HollowCandles => tr!("Hollow Candles"),
-            Self::Bars => tr!("Bars"),
-            Self::HighLowBars => tr!("High-Low Bars"),
-            Self::VolumeCandles => tr!("Volume Candles"),
-            Self::HeikinAshi => tr!("Heikin Ashi"),
-            Self::Renko => tr!("Renko"),
-            Self::Kagi => tr!("Kagi"),
-            Self::LineBreak => tr!("Line Break"),
-            Self::PointAndFigure => tr!("Point & Figure"),
-            Self::Range => tr!("Range"),
-            Self::Line => tr_c!("chart type", "Line"),
-            Self::LineWithMarkers => tr!("Line with Markers"),
-            Self::StepLine => tr!("Step Line"),
-            Self::Area => tr!("Area"),
-            Self::HlcArea => tr!("HLC Area"),
-            Self::Baseline => tr!("Baseline"),
-            Self::Columns => tr!("Columns"),
-        }
-    }
 
     /// The name this type goes by in saved rows and over MCP.
     pub const fn slug(self) -> &'static str {
@@ -241,7 +209,7 @@ impl ChartType {
     /// low or volume to build any of these from, so they keep their own line.
     ///
     /// The reason is English in every language: it goes to MCP clients. The menu shows
-    /// [`Self::unsupported_reason_text`].
+    /// `model::labels::unsupported_reason`, which names the same [`Unsupported`] in the language in use.
     pub fn unsupported_reason(self, source: DataSource, has_volume: bool) -> Option<&'static str> {
         self.unsupported(source, has_volume).map(|why| match why {
             Unsupported::DrawnAsLine => "This market is drawn as a line",
@@ -250,20 +218,7 @@ impl ChartType {
         })
     }
 
-    /// [`Self::unsupported_reason`] in the language in use, for a screen.
-    pub fn unsupported_reason_text(
-        self,
-        source: DataSource,
-        has_volume: bool,
-    ) -> Option<&'static str> {
-        self.unsupported(source, has_volume).map(|why| match why {
-            Unsupported::DrawnAsLine => tr!("This market is drawn as a line"),
-            Unsupported::NoVolume => tr!("This source reports no volume"),
-            Unsupported::NoVolumeHere => tr!("This market has no volume at this timeframe"),
-        })
-    }
-
-    fn unsupported(self, source: DataSource, has_volume: bool) -> Option<Unsupported> {
+    pub fn unsupported(self, source: DataSource, has_volume: bool) -> Option<Unsupported> {
         if source.is_line_chart() {
             return Some(Unsupported::DrawnAsLine);
         }
@@ -282,7 +237,8 @@ impl ChartType {
 }
 
 /// Why a source cannot show a chart type.
-enum Unsupported {
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Unsupported {
     DrawnAsLine,
     NoVolume,
     /// The source reports volume, but none for this market in bars of this length.
@@ -314,19 +270,6 @@ impl PriceSource {
         Self::Ohlc4,
     ];
 
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Open => tr_c!("price", "Open"),
-            Self::High => tr!("High"),
-            Self::Low => tr!("Low"),
-            Self::Close => tr_c!("price", "Close"),
-            // Pine's own names for the series, the same in every language.
-            Self::Hl2 => "HL2",
-            Self::Hlc3 => "HLC3",
-            Self::Ohlc4 => "OHLC4",
-        }
-    }
-
     pub fn value(self, bar: &Kline) -> f64 {
         match self {
             Self::Open => bar.open,
@@ -351,14 +294,6 @@ pub enum LineDash {
 
 impl LineDash {
     pub const ALL: [Self; 3] = [Self::Solid, Self::Dashed, Self::Dotted];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Solid => tr!("Solid"),
-            Self::Dashed => tr!("Dashed"),
-            Self::Dotted => tr!("Dotted"),
-        }
-    }
 }
 
 /// How a brick, reversal or range size is chosen.
@@ -376,14 +311,6 @@ pub enum SizeMethod {
 
 impl SizeMethod {
     pub const ALL: [Self; 3] = [Self::Traditional, Self::Atr, Self::Percent];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Traditional => tr!("Traditional"),
-            Self::Atr => "ATR",
-            Self::Percent => tr!("Percent of price"),
-        }
-    }
 }
 
 /// The most boxes of a percentage size the series' whole range may hold. The size is taken of one
@@ -685,13 +612,6 @@ pub enum ConstructionSource {
 
 impl ConstructionSource {
     pub const ALL: [Self; 2] = [Self::Close, Self::HighLow];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Close => tr_c!("price", "Close"),
-            Self::HighLow => tr!("High/Low"),
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]

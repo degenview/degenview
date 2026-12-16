@@ -4,8 +4,8 @@
 //!
 //! The Pine engine reads these and nothing else of `model`, so the two no longer import each
 //! other. `model` re-exports every module here at its old path, so the rest of the app is
-//! unchanged. Pure logic: no I/O, and nothing of the app's own but `i18n` (the chart kinds' names).
-//! Bars, timeframes, buckets and sources are in `degenview-market-core`.
+//! unchanged. Pure logic: no I/O, no drawing and no words for a person (their names are in
+//! `model::labels`). Bars, timeframes, buckets and sources are in `degenview-market-core`.
 
 pub mod alert_message;
 pub mod kind;

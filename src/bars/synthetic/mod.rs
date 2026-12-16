@@ -434,7 +434,7 @@ mod tests {
             }
             println!(
                 "{:>16}: {:>6} bars from {} candles, {:?} per rebuild",
-                kind.label(),
+                kind.slug(),
                 bars,
                 candles.len(),
                 started.elapsed() / runs

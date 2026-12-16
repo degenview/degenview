@@ -294,7 +294,10 @@ fn left_items(input: &ToolbarInput) -> Vec<Item> {
         .map_or(ChartType::Candles, |chart| chart.chart_type);
     let mut type_button = Button::new(
         "chart-type",
-        tr!("Chart type: {chart_type}", chart_type = chart_type.label()),
+        tr!(
+            "Chart type: {chart_type}",
+            chart_type = crate::model::labels::chart_type(chart_type)
+        ),
     )
     .enabled(input.chart.is_some_and(|chart| chart.chart_types));
     type_button.glyph = Some(Glyph::Custom(Arc::new(move |painter, rect, color| {

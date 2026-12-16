@@ -136,7 +136,7 @@ const FORBIDDEN_IMPORTS: &[(&str, &[&str])] = &[
         ],
     ),
     // Under both `model` and `pine`: chart kinds, the bars they construct and alert text. Pure: it
-    // reads the calendar and the market crate, and `i18n` for the kinds' names.
+    // reads the market crate and nothing of the app, not even `i18n` (the names are `model::labels`).
     (
         "bars",
         &[
@@ -146,6 +146,7 @@ const FORBIDDEN_IMPORTS: &[(&str, &[&str])] = &[
             "crash_report",
             "format",
             "host",
+            "i18n",
             "mcp",
             "model",
             "native_bridge",

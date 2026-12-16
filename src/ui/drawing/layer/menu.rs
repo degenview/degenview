@@ -1332,7 +1332,7 @@ fn style_controls(ui: &mut Ui, drawing: &Drawing) -> Option<Drawing> {
     if caps.has(Caps::DASH) {
         let labels: Vec<String> = LineDash::ALL
             .iter()
-            .map(|dash| dash.label().to_owned())
+            .map(|dash| crate::model::labels::line_dash(*dash).to_owned())
             .collect();
         let selected = LineDash::ALL
             .iter()
@@ -1379,7 +1379,7 @@ fn style_controls(ui: &mut Ui, drawing: &Drawing) -> Option<Drawing> {
         use crate::model::chart::kind::PriceSource;
         let labels: Vec<String> = PriceSource::ALL
             .iter()
-            .map(|source| source.label().to_owned())
+            .map(|source| crate::model::labels::price_source(*source).to_owned())
             .collect();
         let selected = PriceSource::ALL
             .iter()
