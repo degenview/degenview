@@ -8,7 +8,8 @@
       "es": "DegenView puede mostrar un diseño de teléfono: una página con las pestañas Lista de seguimiento y Gráfico debajo, y Ajustes como una hoja que se cierra al tocar fuera. Se elige en Ajustes, en Apariencia.",
       "hi": "DegenView फ़ोन लेआउट दिखा सकता है: नीचे वॉचलिस्ट और चार्ट टैब वाला एक पेज, और सेटिंग एक शीट के रूप में जो बाहर टैप करने पर बंद होती है। सेटिंग के दिखावट में चुना जाता है।",
       "ru": "DegenView может рисовать телефонную раскладку: одна страница с вкладками «Список наблюдения» и «График» под ней, а «Настройки» — листом, который закрывается по нажатию вне него. Выбирается в «Настройки», в разделе «Вид».",
-      "zh": "DegenView 可以画出手机布局：一页内容，下面带自选列表和图表两个标签，设置以浮层打开、点空白处关闭，在设置的「外观」里选择。"
+      "zh": "DegenView 可以画出手机布局：一页内容，下面带自选列表和图表两个标签，设置以浮层打开、点空白处关闭，在设置的「外观」里选择。",
+      "pl": "DegenView może rysować układ telefonu: jedna strona z zakładkami Lista obserwowanych i Wykres na dole, a Ustawienia jako arkusz zamykany dotknięciem poza nim. Wybierane w Ustawieniach w sekcji Wygląd."
     }
   }
 ]

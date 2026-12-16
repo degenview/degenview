@@ -182,10 +182,6 @@ pub fn publish_ime_text(text: &str, caret: usize) {
     });
 }
 
-/// Nothing to publish: a desktop's integration talks to the platform's IME itself.
-#[cfg(not(target_os = "android"))]
-pub fn publish_ime_text(_text: &str, _caret: usize) {}
-
 /// Nothing to report: a desktop keyboard writes into egui directly.
 #[cfg(not(target_os = "android"))]
 pub fn typed_events() -> Vec<eframe::egui::Event> {
