@@ -128,7 +128,7 @@ jobs:
         with:
           key: android-apk
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4
+      - uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
         with:
           distribution: temurin
           java-version: "21"
@@ -233,9 +233,12 @@ jobs:
         env:
           SIGNER: ${{ steps.signer.outputs.sha256 }}
           RELEASE_KEY: ${{ steps.key.outputs.release }}
+          # Through the environment, never expanded into the script: the prefix is a workflow
+          # input, and an input that reaches `run:` verbatim is a way to type shell.
+          PREFIX: ${{ inputs.bundle-prefix || 'DegenView-android' }}
         run: |
           mkdir -p dist
-          prefix="${{ inputs.bundle-prefix || 'DegenView-android' }}"
+          prefix="$PREFIX"
           cp android/app/build/outputs/apk/release/app-release.apk \
             "dist/${prefix}-arm64-v8a.apk"
           # Beside the APK: the key that signed it, and whether that key is the repository's

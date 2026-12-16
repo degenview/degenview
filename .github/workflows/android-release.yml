@@ -92,9 +92,13 @@ jobs:
     with:
       ref: ${{ inputs.ref }}
       bundle-prefix: DegenView-android
-    # The signing key reaches the reusable workflow this way, so it is named once, in the workflow
-    # that actually signs. A repository without the secret still builds, with a throwaway key.
-    secrets: inherit
+    # Only the four the build signs with, named here rather than inheriting every secret the
+    # repository has: the called workflow declares exactly these in its `workflow_call` block.
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
   release:
     name: Publish
@@ -109,7 +113,7 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v6
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
           name: DegenView-android
           path: dist
