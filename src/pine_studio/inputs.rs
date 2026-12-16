@@ -1922,6 +1922,40 @@ mod tests {
         );
     }
 
+    // Probed on TradingView on 2026-12-16 (its Inputs tab): one key used in two groups and with no
+    // group, and ungrouped inputs between and after them. It showed G1: [A1 A2], I1; G2: B1, G2,
+    // C0, D0, [F0 H0]. The ungrouped `k` did not join either group's `k` row.
+    #[test]
+    fn one_inline_key_in_two_groups_and_none_makes_three_rows() {
+        let inputs = [
+            int_in("a1", Some("G1"), Some("k")),
+            int_in("b1", Some("G2"), Some("k")),
+            int_in("c0", None, Some("k")),
+            int_in("d0", None, None),
+            int_in("a2", Some("G1"), Some("k")),
+            int_in("f0", None, Some("m")),
+            int_in("g2", Some("G2"), None),
+            int_in("h0", None, Some("m")),
+            int_in("i1", Some("G1"), None),
+        ];
+        assert_eq!(
+            layout(&inputs),
+            vec![
+                (Some("G1"), vec![vec!["a1", "a2"], vec!["i1"]]),
+                (
+                    Some("G2"),
+                    vec![
+                        vec!["b1"],
+                        vec!["g2"],
+                        vec!["c0"],
+                        vec!["d0"],
+                        vec!["f0", "h0"]
+                    ]
+                ),
+            ]
+        );
+    }
+
     #[test]
     fn wrap_inline_items_packs_lines_without_exceeding_width() {
         assert_eq!(
