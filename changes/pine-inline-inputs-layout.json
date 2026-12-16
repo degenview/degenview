@@ -9,7 +9,8 @@
       "hi": "इनलाइन के रूप में चिह्नित Pine स्क्रिप्ट इनपुट अब स्क्रिप्ट सेटिंग्स और Pine Studio में एक ही पंक्ति में एक साथ दिखाई देते हैं।",
       "ru": "Встроенные (inline) параметры скриптов Pine теперь отображаются вместе в одной строке в настройках скрипта и в Pine Studio.",
       "zh": "标记为内联（inline）的 Pine 脚本输入参数现在会在脚本设置和 Pine Studio 中并排显示在同一行。",
-      "pl": "Parametry skryptów Pine oznaczone jako inline są teraz wyświetlane razem w jednym wierszu w ustawieniach skryptu i w Pine Studio."
+      "pl": "Parametry skryptów Pine oznaczone jako inline są teraz wyświetlane razem w jednym wierszu w ustawieniach skryptu i w Pine Studio.",
+      "zh-Hant": "標記為內嵌（inline）的 Pine 腳本輸入參數，現在會在腳本設定和 Pine Studio 中並排顯示在同一列。"
     }
   },
   {
@@ -22,7 +23,8 @@
       "hi": "बिना समूह वाले Pine स्क्रिप्ट इनपुट अब TradingView की तरह उससे पहले घोषित समूह के नीचे दिखते हैं, सभी ऊपर नहीं।",
       "ru": "Параметры скриптов Pine без группы теперь отображаются под ранее объявленной группой, как в TradingView, а не все вверху.",
       "zh": "没有分组的 Pine 脚本输入参数现在会像 TradingView 一样显示在前面声明的分组下方，而不是全部排在最上面。",
-      "pl": "Parametry skryptów Pine bez grupy pojawiają się teraz pod wcześniej zadeklarowaną grupą, tak jak w TradingView, zamiast wszystkie na górze."
+      "pl": "Parametry skryptów Pine bez grupy pojawiają się teraz pod wcześniej zadeklarowaną grupą, tak jak w TradingView, zamiast wszystkie na górze.",
+      "zh-Hant": "沒有分組的 Pine 腳本輸入參數，現在會像 TradingView 一樣顯示在前面宣告的分組下方，而不是全部排在最上面。"
     }
   }
 ]
