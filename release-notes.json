@@ -1,6 +1,222 @@
 {
   "versions": [
     {
+      "version": "0.6.0-rc.55",
+      "date": "2026-12-16",
+      "changes": [
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "Alpaca can be connected for live stock and ETF trading in Settings ▸ Brokers, and Alpaca Paper for trying it with simulated money. Both are marked experimental: they have not been tried with a real key yet. Alpaca keys cannot be limited to reading, so keep them private.",
+            "de": "Alpaca lässt sich unter Einstellungen ▸ Broker für den Live-Handel mit Aktien und ETFs verbinden, Alpaca Paper zum Ausprobieren mit Spielgeld. Beide sind als experimentell markiert: Mit einem echten Schlüssel wurden sie noch nicht ausprobiert. Alpaca-Schlüssel lassen sich nicht auf Lesen beschränken, halte sie daher geheim.",
+            "es": "Alpaca se puede conectar para operar acciones y ETF en vivo en Ajustes ▸ Brókers, y Alpaca Paper para probarlo con dinero simulado. Ambos están marcados como experimentales: todavía no se han probado con una clave real. Las claves de Alpaca no se pueden limitar a lectura, así que mantenlas en privado.",
+            "hi": "Alpaca को सेटिंग ▸ ब्रोकर में शेयर और ETF की लाइव ट्रेडिंग के लिए जोड़ा जा सकता है, और Alpaca Paper को नकली धन से आज़माने के लिए। दोनों प्रायोगिक हैं: इन्हें अभी असली कुंजी से आज़माया नहीं गया है। Alpaca की कुंजियों को केवल पढ़ने तक सीमित नहीं किया जा सकता, इसलिए उन्हें निजी रखें।",
+            "pl": "Alpaca można połączyć do handlu akcjami i ETF-ami na żywo w Ustawienia ▸ Brokerzy, a Alpaca Paper do wypróbowania na symulowanych pieniądzach. Oba są oznaczone jako eksperymentalne: nie były jeszcze sprawdzane z prawdziwym kluczem. Kluczy Alpaca nie da się ograniczyć do odczytu, więc zachowaj je w tajemnicy.",
+            "ru": "Alpaca можно подключить для живой торговли акциями и ETF в Настройки ▸ Брокеры, а Alpaca Paper — чтобы попробовать на виртуальные деньги. Обе функции помечены как экспериментальные: их ещё не проверяли с реальным ключом. Ключи Alpaca нельзя ограничить только чтением, поэтому храните их в тайне.",
+            "zh": "现在可以在“设置 ▸ 券商”中连接 Alpaca 进行股票和 ETF 实盘交易，也可以连接 Alpaca Paper，用模拟资金试用。两者都被标记为实验性：尚未用真实密钥试过。Alpaca 密钥无法限制为只读，请妥善保密。",
+            "zh-Hant": "現在可以在「設定 ▸ 券商」中連接 Alpaca 進行股票和 ETF 實盤交易，也可以連接 Alpaca Paper，用模擬資金試用。兩者都被標記為實驗性：尚未用真實金鑰試過。Alpaca 金鑰無法限制為唯讀，請妥善保密。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "Bitvavo can be connected for live trading of its euro and USDC markets in Settings ▸ Brokers. It is marked experimental: it has not been tried with a real key yet. Leave the Withdraw digital assets permission off when you create the key.",
+            "de": "Bitvavo lässt sich unter Einstellungen ▸ Broker für den Live-Handel in seinen Euro- und USDC-Märkten verbinden. Es ist als experimentell markiert: Mit einem echten Schlüssel wurde es noch nicht ausprobiert. Lass die Berechtigung „Withdraw“ aus, wenn du den Schlüssel erstellst.",
+            "es": "Bitvavo se puede conectar para operar en vivo sus mercados en euros y USDC en Ajustes ▸ Brókers. Está marcado como experimental: todavía no se ha probado con una clave real. Deja desactivado el permiso Withdraw al crear la clave.",
+            "hi": "Bitvavo को सेटिंग ▸ ब्रोकर में उसके यूरो और USDC बाज़ारों की लाइव ट्रेडिंग के लिए जोड़ा जा सकता है। यह प्रायोगिक है: इसे अभी असली कुंजी से आज़माया नहीं गया है। कुंजी बनाते समय Withdraw की अनुमति बंद रखें।",
+            "pl": "Bitvavo można połączyć do handlu na żywo na jego rynkach w euro i USDC w Ustawienia ▸ Brokerzy. Jest oznaczony jako eksperymentalny: nie był jeszcze sprawdzany z prawdziwym kluczem. Przy tworzeniu klucza zostaw wyłączone uprawnienie Withdraw.",
+            "ru": "Bitvavo можно подключить для живой торговли на его рынках в евро и USDC в Настройки ▸ Брокеры. Функция помечена как экспериментальная: её ещё не проверяли с реальным ключом. При создании ключа не включайте разрешение Withdraw.",
+            "zh": "现在可以在“设置 ▸ 券商”中连接 Bitvavo，对其欧元和 USDC 市场进行实盘交易。该功能被标记为实验性：尚未用真实密钥试过。创建密钥时请不要开启Withdraw 权限。",
+            "zh-Hant": "現在可以在「設定 ▸ 券商」中連接 Bitvavo，對其歐元和 USDC 市場進行實盤交易。此功能被標記為實驗性：尚未用真實金鑰試過。建立金鑰時請不要開啟Withdraw 權限。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 6,
+          "text": {
+            "en": "After an update, alerts that run in the background now restart with the new version, so webhooks that use your secret and alert notifications keep working without a restart or logging out.",
+            "de": "Nach einem Update starten die im Hintergrund laufenden Alarme jetzt mit der neuen Version neu, sodass Webhooks mit deinem Geheimnis und Alarm-Benachrichtigungen ohne Neustart oder Abmelden weiter funktionieren.",
+            "es": "Tras una actualización, las alertas que se ejecutan en segundo plano ahora se reinician con la nueva versión, así que los webhooks que usan tu secreto y las notificaciones de alertas siguen funcionando sin reiniciar ni cerrar sesión.",
+            "hi": "अपडेट के बाद बैकग्राउंड में चलने वाले अलर्ट अब नए संस्करण के साथ फिर से शुरू होते हैं, इसलिए आपके सीक्रेट वाले वेबहुक और अलर्ट सूचनाएँ बिना रीस्टार्ट या लॉग आउट किए काम करती रहती हैं।",
+            "pl": "Po aktualizacji alerty działające w tle uruchamiają się teraz ponownie w nowej wersji, więc webhooki używające Twojego sekretu i powiadomienia o alertach nadal działają bez restartu i wylogowania.",
+            "ru": "После обновления оповещения, работающие в фоне, теперь перезапускаются в новой версии, поэтому вебхуки с вашим секретом и уведомления об оповещениях продолжают работать без перезагрузки и выхода из системы.",
+            "zh": "更新后，在后台运行的提醒现在会以新版本重新启动，因此使用你的密钥的 Webhook 和提醒通知无需重启或注销即可继续正常工作。",
+            "zh-Hant": "更新後，在背景執行的提醒現在會以新版本重新啟動，因此使用你的金鑰的 Webhook 和提醒通知無需重新啟動或登出即可繼續正常運作。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 6,
+          "text": {
+            "en": "DegenView is now available in Traditional Chinese.",
+            "de": "DegenView gibt es jetzt auch auf Traditionell Chinesisch.",
+            "es": "DegenView ya está disponible en chino tradicional.",
+            "hi": "DegenView अब पारंपरिक चीनी भाषा में उपलब्ध है।",
+            "pl": "DegenView jest teraz dostępny po chińsku tradycyjnym.",
+            "ru": "DegenView теперь доступен на традиционном китайском языке.",
+            "zh": "DegenView 现已支持繁体中文。",
+            "zh-Hant": "DegenView 現已支援繁體中文。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "Chinese, Japanese and Korean text, such as a watchlist or script name, now draws in every interface language instead of as empty boxes.",
+            "de": "Chinesischer, japanischer und koreanischer Text, etwa in einem Watchlist- oder Skriptnamen, wird jetzt in jeder Oberflächensprache dargestellt statt als leere Kästchen.",
+            "es": "El texto en chino, japonés y coreano, por ejemplo en el nombre de una lista de seguimiento o de un script, ahora se muestra en cualquier idioma de la interfaz y no como recuadros vacíos.",
+            "hi": "चीनी, जापानी और कोरियाई टेक्स्ट, जैसे वॉचलिस्ट या स्क्रिप्ट का नाम, अब हर इंटरफ़ेस भाषा में खाली डिब्बों की जगह सही दिखता है।",
+            "pl": "Tekst chiński, japoński i koreański, na przykład w nazwie listy obserwowanych lub skryptu, jest teraz wyświetlany w każdym języku interfejsu zamiast pustych kwadratów.",
+            "ru": "Китайский, японский и корейский текст, например в названии списка наблюдения или скрипта, теперь отображается в любом языке интерфейса, а не пустыми квадратами.",
+            "zh": "中文、日文和韩文文字（例如自选列表或脚本的名称）现在可在任何界面语言下正常显示，不再是空白方框。",
+            "zh-Hant": "中文、日文和韓文文字（例如自選清單或腳本的名稱）現在可在任何介面語言下正常顯示，不再是空白方框。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "Settings ▸ Data Sources can set up MetaTrader 5 in one click: it makes the source, shows the token and says when prices start to arrive.",
+            "de": "Unter Einstellungen ▸ Datenquellen lässt sich MetaTrader 5 mit einem Klick einrichten: Die Quelle wird angelegt, das Token angezeigt und gemeldet, sobald Kurse eintreffen.",
+            "es": "En Ajustes ▸ Fuentes de datos se puede configurar MetaTrader 5 con un clic: crea la fuente, muestra el token y avisa cuando empiezan a llegar precios.",
+            "hi": "सेटिंग ▸ डेटा स्रोत में MetaTrader 5 एक क्लिक में सेट हो जाता है: यह स्रोत बनाता है, टोकन दिखाता है और बताता है कि कीमतें कब आना शुरू हुईं।",
+            "pl": "W Ustawieniach ▸ Źródła danych MetaTrader 5 można skonfigurować jednym kliknięciem: powstaje źródło, pojawia się token i widać, kiedy zaczynają napływać ceny.",
+            "ru": "В Настройки ▸ Источники данных MetaTrader 5 подключается в один клик: создаётся источник, показывается токен и видно, когда начали приходить цены.",
+            "zh": "在“设置 ▸ 数据源”中，一键即可设置 MetaTrader 5：自动创建数据源、显示令牌，并在价格开始到达时提示。",
+            "zh-Hant": "在「設定 ▸ 資料來源」中，一鍵即可設定 MetaTrader 5：自動建立資料來源、顯示權杖，並在價格開始到達時提示。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "The price axis menu has TradingView's \"Scale price chart only\", so an indicator far from the price no longer squeezes the candles, and an \"Auto (fits data to screen)\" check that pins the range or fits it again.",
+            "de": "Das Preisachsen-Menü hat TradingViews „Nur Preischart skalieren“, damit ein Indikator weit vom Preis die Kerzen nicht mehr zusammendrückt, sowie ein Häkchen „Auto (Daten an Bildschirm anpassen)“, das den Bereich festhält oder wieder anpasst.",
+            "es": "El menú del eje de precios tiene «Escalar solo el gráfico de precios» de TradingView, para que un indicador lejos del precio ya no comprima las velas, y una marca «Auto (ajustar datos a la pantalla)» que fija el rango o lo vuelve a ajustar.",
+            "hi": "कीमत अक्ष के मेनू में TradingView का \"केवल कीमत चार्ट को स्केल करें\" आ गया है, ताकि कीमत से दूर का इंडिकेटर कैंडल को न दबाए, और \"ऑटो (डेटा को स्क्रीन में फ़िट करें)\" का चेक है जो रेंज को रोकता है या फिर से फ़िट करता है।",
+            "pl": "Menu osi cen ma „Skaluj tylko wykres ceny” z TradingView, dzięki czemu wskaźnik daleko od ceny nie ściska już świec, oraz pole „Auto (dopasuj dane do ekranu)”, które zatrzymuje zakres albo dopasowuje go ponownie.",
+            "ru": "В меню шкалы цен появился пункт «Масштабировать только график цены», как в TradingView: индикатор, далёкий от цены, больше не сжимает свечи, а флажок «Авто (подгонять данные под экран)» фиксирует диапазон или подгоняет его снова.",
+            "zh": "价格轴菜单新增 TradingView 的“仅缩放价格图表”，远离价格的指标不再把K线压扁；还有“自动（数据适应屏幕）”勾选项，可锁定价格范围或重新适应。",
+            "zh-Hant": "價格軸選單新增 TradingView 的「僅縮放價格圖表」，讓遠離價格的指標不再壓縮 K 線；另有「自動（資料適應螢幕）」勾選項，可固定範圍或重新適應。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 5,
+          "text": {
+            "en": "Vietnamese dong is now a paper-trading and portfolio currency, so Vietcap shares can be traded on paper and held in portfolios.",
+            "de": "Vietnamesischer Dong ist jetzt eine Währung für simuliertes Handeln und Portfolios, sodass Vietcap-Aktien simuliert gehandelt und in Portfolios gehalten werden können.",
+            "es": "El dong vietnamita es ahora una moneda de operaciones simuladas y de cartera, para que las acciones de Vietcap puedan operarse en simulado y mantenerse en carteras.",
+            "hi": "वियतनामी डोंग अब पेपर ट्रेडिंग और पोर्टफोलियो मुद्रा है, ताकि Vietcap शेयरों का पेपर ट्रेड और पोर्टफोलियो में रखा जा सके।",
+            "pl": "Dong wietnamski jest teraz walutą handlu papierowego i portfela, dzięki czemu akcje Vietcap można handlować papierowo i trzymać w portfelach.",
+            "ru": "Вьетнамский донг теперь валюта бумажной торговли и портфелей, поэтому акциями Vietcap можно торговать на бумаге и держать их в портфелях.",
+            "zh": "越南盾现在是模拟交易和投资组合货币，Vietcap 股票可以模拟交易并加入投资组合。",
+            "zh-Hant": "越南盾現在是模擬交易和投資組合的貨幣，Vietcap 股票可以模擬交易並加入投資組合。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 5,
+          "text": {
+            "en": "Importing a long list of symbols into a watchlist no longer pushes the Import button out of view: the paste box now scrolls.",
+            "de": "Beim Import einer langen Symbolliste in eine Watchlist verschwindet die Schaltfläche „Importieren“ nicht mehr: Das Eingabefeld scrollt jetzt.",
+            "es": "Importar una lista larga de símbolos en una lista de seguimiento ya no deja el botón Importar fuera de la vista: el cuadro de texto ahora se desplaza.",
+            "ru": "При импорте длинного списка символов в список наблюдения кнопка «Импорт» больше не пропадает из виду: поле вставки теперь прокручивается.",
+            "zh": "向自选列表导入很长的品种列表时，“导入”按钮不再被挤出视野：粘贴框现在可以滚动。",
+            "hi": "वॉचलिस्ट में सिंबल की लंबी सूची इंपोर्ट करने पर अब इंपोर्ट बटन दिखना बंद नहीं होता: पेस्ट बॉक्स अब स्क्रॉल होता है।",
+            "pl": "Import długiej listy symboli do listy obserwowanych nie wypycha już przycisku Importuj poza widok: pole wklejania można teraz przewijać.",
+            "zh-Hant": "將很長的商品清單匯入自選清單時，「匯入」按鈕不再被擠出畫面：貼上框現在可以捲動。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 4,
+          "text": {
+            "en": "In the live trading panel, History now lists orders as they fill, are cancelled or expire. It used to stay as it was when you first opened it until you changed its filter.",
+            "de": "Im Live-Handelsfenster listet der Verlauf Orders jetzt, sobald sie ausgeführt, storniert werden oder ablaufen. Bisher blieb er so, wie er beim ersten Öffnen war, bis du den Filter geändert hast.",
+            "es": "En el panel de trading en vivo, el Historial ahora muestra las órdenes en cuanto se ejecutan, se cancelan o caducan. Antes se quedaba como estaba al abrirlo por primera vez hasta que cambiabas el filtro.",
+            "hi": "लाइव ट्रेडिंग पैनल में इतिहास अब ऑर्डर के भरने, रद्द होने या समाप्त होने पर उन्हें सूची में दिखाता है। पहले वह पहली बार खोलने पर जैसा था वैसा ही रहता था, जब तक आप फ़िल्टर न बदलें।",
+            "pl": "W panelu handlu na żywo Historia pokazuje teraz zlecenia od razu, gdy zostaną zrealizowane, anulowane lub wygasną. Wcześniej zostawała taka, jaka była przy pierwszym otwarciu, dopóki nie zmieniłeś filtra.",
+            "ru": "В панели живой торговли история теперь показывает ордера сразу, когда они исполнены, отменены или истекли. Раньше она оставалась такой, какой была при первом открытии, пока вы не меняли фильтр.",
+            "zh": "在实盘交易面板中，历史记录现在会在订单成交、被撤销或过期时立即列出。以前它会一直保持首次打开时的样子，直到您更改筛选条件。",
+            "zh-Hant": "在實盤交易面板中，歷史記錄現在會在委託單成交、被撤銷或過期時立即列出。以前它會一直保持首次開啟時的樣子，直到你更改篩選條件。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 4,
+          "text": {
+            "en": "Pine script inputs marked as inline now sit together on one row in script settings and Pine Studio.",
+            "de": "Als inline markierte Pine-Skript-Eingaben stehen jetzt in den Skripteinstellungen und im Pine Studio nebeneinander in einer Zeile.",
+            "es": "Las entradas de scripts de Pine marcadas como en línea ahora se muestran juntas en una sola fila en los ajustes del script y en Pine Studio.",
+            "hi": "इनलाइन के रूप में चिह्नित Pine स्क्रिप्ट इनपुट अब स्क्रिप्ट सेटिंग्स और Pine Studio में एक ही पंक्ति में एक साथ दिखाई देते हैं।",
+            "ru": "Встроенные (inline) параметры скриптов Pine теперь отображаются вместе в одной строке в настройках скрипта и в Pine Studio.",
+            "zh": "标记为内联（inline）的 Pine 脚本输入参数现在会在脚本设置和 Pine Studio 中并排显示在同一行。",
+            "pl": "Parametry skryptów Pine oznaczone jako inline są teraz wyświetlane razem w jednym wierszu w ustawieniach skryptu i w Pine Studio.",
+            "zh-Hant": "標記為內嵌（inline）的 Pine 腳本輸入參數，現在會在腳本設定和 Pine Studio 中並排顯示在同一列。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 4,
+          "text": {
+            "en": "When you zoom in or out with the mouse wheel, candles, indicators and the price scale now move smoothly together.",
+            "de": "Beim Vergrößern und Verkleinern mit dem Mausrad bewegen sich Kerzen, Indikatoren und die Preisskala jetzt fließend zusammen.",
+            "es": "Al acercar o alejar el gráfico con la rueda del ratón, las velas, los indicadores y la escala de precios ahora se mueven juntos con suavidad.",
+            "hi": "माउस व्हील से ज़ूम इन या आउट करने पर अब कैंडल, इंडिकेटर और प्राइस स्केल एक साथ सहजता से बदलते हैं।",
+            "pl": "Gdy przybliżasz lub oddalasz wykres kółkiem myszy, świece, wskaźniki i skala cen poruszają się teraz płynnie i jednocześnie.",
+            "ru": "При увеличении и уменьшении масштаба колёсиком мыши свечи, индикаторы и ценовая шкала теперь плавно движутся вместе.",
+            "zh": "用鼠标滚轮放大或缩小图表时，K 线、指标和价格刻度现在会同步平滑变化。",
+            "zh-Hant": "用滑鼠滾輪放大或縮小圖表時，K 線、指標和價格刻度現在會同步平滑變化。"
+          }
+        },
+        {
+          "kind": "new",
+          "rank": 3,
+          "text": {
+            "en": "Saving a drawing template under a name that is already taken now asks whether to replace it, instead of making you delete it first.",
+            "de": "Wer eine Zeichenvorlage unter einem bereits vergebenen Namen speichert, wird jetzt gefragt, ob sie ersetzt werden soll – ohne sie vorher löschen zu müssen.",
+            "es": "Al guardar una plantilla de dibujo con un nombre ya usado, ahora se pregunta si quieres sustituirla, sin tener que borrarla antes.",
+            "hi": "ड्रॉइंग टेम्पलेट को पहले से लिए गए नाम से सहेजने पर अब पूछा जाता है कि उसे बदलना है या नहीं; पहले उसे मिटाने की ज़रूरत नहीं।",
+            "pl": "Zapisanie szablonu rysunku pod nazwą, która już istnieje, pyta teraz, czy go zastąpić, zamiast wymagać najpierw jego usunięcia.",
+            "ru": "При сохранении шаблона рисунка под уже занятым именем теперь спрашивается, заменить ли его, и удалять шаблон заранее не нужно.",
+            "zh": "用已有的名称保存绘图模板时，现在会询问是否替换，无需先删除原模板。",
+            "zh-Hant": "用已有的名稱儲存繪圖範本時，現在會詢問是否取代，無須先刪除原範本。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 2,
+          "text": {
+            "en": "Holding Command (Ctrl on Windows and Linux) while dragging out a drawing now flips the magnet for its first point too, not only for the rest.",
+            "de": "Wenn du beim Aufziehen einer Zeichnung Befehl (Strg unter Windows und Linux) hältst, kehrt das auch für den ersten Punkt den Magneten um, nicht nur für die übrigen.",
+            "es": "Al arrastrar un dibujo, mantener Comando (Ctrl en Windows y Linux) ahora invierte el imán también en su primer punto, no solo en los demás.",
+            "hi": "ड्रॉइंग को खींचते समय Command (Windows और Linux पर Ctrl) दबाए रखने से अब मैग्नेट पहले बिंदु पर भी उलट जाता है, केवल बाकी बिंदुओं पर नहीं।",
+            "ru": "Если при протягивании рисунка удерживать Command (Ctrl в Windows и Linux), магнит теперь инвертируется и для первой точки, а не только для остальных.",
+            "zh": "拖动绘制图形时按住 Command（Windows 和 Linux 上为 Ctrl），现在也会对第一个点反转磁吸，而不再只作用于其余的点。",
+            "pl": "Przytrzymanie Command (Ctrl w systemach Windows i Linux) podczas rysowania przeciąganiem odwraca teraz działanie magnesu także dla pierwszego punktu, a nie tylko dla pozostałych.",
+            "zh-Hant": "拖曳繪製圖形時按住 Command（Windows 和 Linux 上為 Ctrl），現在也會對第一個點反轉磁吸，而不再只作用於其餘的點。"
+          }
+        },
+        {
+          "kind": "fixed",
+          "rank": 2,
+          "text": {
+            "en": "Pine script inputs without a group now appear under the group declared before them, as on TradingView, instead of all at the top.",
+            "de": "Pine-Skript-Eingaben ohne Gruppe erscheinen jetzt wie bei TradingView unter der zuvor deklarierten Gruppe, statt alle oben.",
+            "es": "Las entradas de scripts de Pine sin grupo ahora aparecen bajo el grupo declarado antes, como en TradingView, en lugar de todas arriba.",
+            "hi": "बिना समूह वाले Pine स्क्रिप्ट इनपुट अब TradingView की तरह उससे पहले घोषित समूह के नीचे दिखते हैं, सभी ऊपर नहीं।",
+            "ru": "Параметры скриптов Pine без группы теперь отображаются под ранее объявленной группой, как в TradingView, а не все вверху.",
+            "zh": "没有分组的 Pine 脚本输入参数现在会像 TradingView 一样显示在前面声明的分组下方，而不是全部排在最上面。",
+            "pl": "Parametry skryptów Pine bez grupy pojawiają się teraz pod wcześniej zadeklarowaną grupą, tak jak w TradingView, zamiast wszystkie na górze.",
+            "zh-Hant": "沒有分組的 Pine 腳本輸入參數，現在會像 TradingView 一樣顯示在前面宣告的分組下方，而不是全部排在最上面。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.6.0-rc.54",
       "date": "2026-12-15",
       "changes": [
