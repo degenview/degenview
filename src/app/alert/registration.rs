@@ -2,13 +2,15 @@
 //! agent), the background service that runs it while the app is closed, and committing a saved
 //! price alert to its queue.
 
-use crate::host::alert::runtime::{AlertRuntimeLease, GuiRuntimeDecision, gui_runtime_decision};
+use crate::host::alert::runtime::{
+    AlertRuntimeLease, GuiRuntimeDecision, agent_is_stale, gui_runtime_decision,
+};
 use crate::host::mcp::alert::SaveAlert;
 use crate::model::alert::{
     AlertPrecondition, AlertRuntimeCommand, AlertRuntimeCommandPayload, AlertRuntimeHealth,
     AlertServiceState, PriceAlert,
 };
-use crate::service::alert::background_service::BackgroundAlertService;
+use crate::service::alert::background_service::{BackgroundAlertService, NativeServiceStatus};
 use crate::service::alert::macos_notifications::Notifier;
 use crate::store::Store;
 use degenview_market_core::lock::lock;
@@ -22,6 +24,11 @@ pub(super) struct AlertRuntimeControl {
     last_status_check_ms: i64,
     /// A status query running off the UI thread; its answer replaces `service_state`.
     pub(super) status_probe: Option<mpsc::Receiver<AlertServiceState>>,
+    /// A restart of the login item running off the UI thread; its outcome is a registration.
+    pub(super) restart: Option<mpsc::Receiver<NativeServiceStatus>>,
+    /// This run has already restarted a stale agent. A second try would loop on an agent that
+    /// stays up (the system refused to stop it): Settings ▸ Alerts' Retry is the way from there.
+    pub(super) agent_restarted: bool,
 }
 
 impl AlertRuntimeControl {
@@ -32,6 +39,8 @@ impl AlertRuntimeControl {
             service_state,
             last_status_check_ms: i64::MIN / 2,
             status_probe: None,
+            restart: None,
+            agent_restarted: false,
         }
     }
 
@@ -42,6 +51,21 @@ impl AlertRuntimeControl {
         self.last_status_check_ms = now_ms;
         // A query started before this registration would report the state from before it.
         self.status_probe = None;
+    }
+
+    /// Whether the agent that owns the runtime is from another build than `own_build` and has not
+    /// been restarted yet. True once per run: it records the request.
+    pub(super) fn takes_restart_of_stale_agent(
+        &mut self,
+        health: &AlertRuntimeHealth,
+        now_ms: i64,
+        own_build: &str,
+    ) -> bool {
+        let stale = self.restart.is_none()
+            && !self.agent_restarted
+            && agent_is_stale(self.service_state, health, now_ms, own_build);
+        self.agent_restarted |= stale;
+        stale
     }
 
     /// Takes the answer of a finished status query, if there is one.
@@ -78,7 +102,7 @@ pub(super) struct RuntimeTurn {
 pub(in crate::app) struct AlertRegistration {
     notifier: Arc<dyn Notifier>,
     background_service: Arc<Mutex<BackgroundAlertService>>,
-    runtime_control: Arc<Mutex<AlertRuntimeControl>>,
+    pub(super) runtime_control: Arc<Mutex<AlertRuntimeControl>>,
 }
 
 impl AlertRegistration {
@@ -165,7 +189,17 @@ impl AlertRegistration {
     /// Who runs the alert runtime this frame: takes a finished service status query's answer,
     /// starts the next query once a second, and takes or gives up the runtime lease.
     pub(super) fn decide(&self, health: &AlertRuntimeHealth, now: i64) -> RuntimeTurn {
+        self.decide_for_build(health, now, crate::build_info::BUILD_ID)
+    }
+
+    pub(super) fn decide_for_build(
+        &self,
+        health: &AlertRuntimeHealth,
+        now: i64,
+        own_build: &str,
+    ) -> RuntimeTurn {
         let mut control = lock(&self.runtime_control);
+        self.poll_restart(&mut control, now);
         control.poll_service_status();
         if control.status_probe.is_none()
             && now.saturating_sub(control.last_status_check_ms) >= 1_000
@@ -191,6 +225,11 @@ impl AlertRegistration {
             now,
             control.registration_attempted_at_ms,
         );
+        if decision == GuiRuntimeDecision::Agent
+            && control.takes_restart_of_stale_agent(health, now, own_build)
+        {
+            self.restart_agent(&mut control);
+        }
         if decision != GuiRuntimeDecision::Foreground {
             control.lease = None;
         } else if control.lease.is_none()
@@ -202,6 +241,36 @@ impl AlertRegistration {
             decision,
             owns_lease: control.lease.is_some(),
             service_state: control.service_state,
+        }
+    }
+
+    /// Stops the login item that an update left running from the replaced bundle and registers it
+    /// again from this one. The system call blocks, so it runs on its own thread; `poll_restart`
+    /// takes the outcome. The lease goes at once so the new agent can take over.
+    fn restart_agent(&self, control: &mut AlertRuntimeControl) {
+        let restart = lock(&self.background_service).restart_task();
+        let (sender, receiver) = mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = sender.send(restart());
+        });
+        control.restart = Some(receiver);
+        control.lease = None;
+    }
+
+    /// Takes the outcome of a finished restart as a registration, which also gives the new agent
+    /// its start-up grace before this app runs the alerts itself.
+    fn poll_restart(&self, control: &mut AlertRuntimeControl, now: i64) {
+        let Some(receiver) = &control.restart else {
+            return;
+        };
+        match receiver.try_recv() {
+            Ok(status) => {
+                let state = lock(&self.background_service).record_registration(status);
+                control.restart = None;
+                control.retrying(state, now);
+            }
+            Err(mpsc::TryRecvError::Disconnected) => control.restart = None,
+            Err(mpsc::TryRecvError::Empty) => {}
         }
     }
 
