@@ -170,7 +170,7 @@ rustls-webpki = { version = "0.103", default-features = false, features = ["ring
 # account in sync, in their own repository (degenview/brokers) and published to crates.io. Pinned to
 # one exact version; no UI, database or async runtime lives in it. DegenView supplies the secret
 # store, the pending-order journal and everything on screen. docs/broker-trading.md.
-degenview-brokers = { version = "=0.8.0", features = ["coinbase", "binance", "kraken", "okx", "alpaca"] }
+degenview-brokers = { version = "=0.8.0", features = ["coinbase", "binance", "kraken", "okx", "alpaca", "bitvavo"] }
 # The market's own crates: its pure types, and the venues that serve them behind ports the app
 # implements (the network, the clock, the credentials, the cache).
 degenview-data = { workspace = true, features = ["parquet"] }

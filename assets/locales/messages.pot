@@ -293,6 +293,10 @@ msgid "5th percentile"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
+msgid "64 characters, from Bitvavo's API settings"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
 msgid "64 letters and digits"
 msgstr ""
 
@@ -790,6 +794,10 @@ msgstr ""
 
 #: src/ui/setup/words.rs
 msgid "API keys are never synced"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "API secret"
 msgstr ""
 
 #: src/ui/webhook/editor.rs
@@ -2189,7 +2197,7 @@ msgstr ""
 msgid "Arcs background"
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 msgid "Area"
 msgstr ""
 
@@ -2618,7 +2626,7 @@ msgstr ""
 msgid "Bar {time}"
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 #: src/model/pattern/bars.rs
 #: src/ui/chart/card/crosshair.rs
 #: src/ui/chart/settings/style.rs
@@ -2677,7 +2685,7 @@ msgstr[1] ""
 msgid "Based on: {current}"
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 msgid "Baseline"
 msgstr ""
 
@@ -3444,7 +3452,7 @@ msgstr ""
 msgid "Cancelling…"
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 #: src/model/pattern/bars.rs
 #: src/ui/chart/card/crosshair.rs
 #: src/ui/chart/settings/style.rs
@@ -4524,7 +4532,7 @@ msgstr ""
 msgid "Column naming the series"
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 msgid "Columns"
 msgstr ""
 
@@ -5056,6 +5064,11 @@ msgstr ""
 
 #: src/ui/drawing/layer/menu.rs
 msgid "Copy style"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Copy the API key and the API secret now. Bitvavo shows the secret only once."
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -5598,6 +5611,13 @@ msgstr ""
 msgid "Create a group of drawings"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Create a new API key. Tick View and Trade digital assets. Do not tick Withdraw"
+" digital assets: DegenView never moves funds, and a key that cannot withdraw "
+"cannot be used to empty the account."
+msgstr ""
+
 #: src/pine_studio/library/picker.rs
 msgid "Create a new script"
 msgstr ""
@@ -5992,7 +6012,7 @@ msgstr ""
 msgid "Dashboards"
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "Dashed"
 msgstr ""
@@ -6812,7 +6832,7 @@ msgstr ""
 msgid "Dot"
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "Dotted"
 msgstr ""
@@ -9078,7 +9098,7 @@ msgstr ""
 msgid "Gutter separator"
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 msgid "HLC Area"
 msgstr ""
 
@@ -9144,7 +9164,7 @@ msgstr ""
 msgid "Height"
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 #: src/ui/chart/card/crosshair.rs
 #: src/ui/pine/report.rs
 msgid "Heikin Ashi"
@@ -9303,7 +9323,7 @@ msgid ""
 "keyboard still work."
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 #: src/model/chart/table.rs
 #: src/ui/portfolio/statistics/range.rs
 #: src/ui/settings/data_sources/words.rs
@@ -9322,11 +9342,11 @@ msgstr ""
 msgid "High · {date}"
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 msgid "High-Low Bars"
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 msgid "High/Low"
 msgstr ""
 
@@ -9434,7 +9454,7 @@ msgid ""
 "Holdings, cost basis, P&L, allocation, and later history will be recalculated."
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 msgid "Hollow Candles"
 msgstr ""
 
@@ -9681,6 +9701,12 @@ msgstr ""
 
 #: src/ui/settings/window.rs
 msgid "If the mouse feels sticky inside DegenView, try turning VSync off."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"If you restrict the key to certain IP addresses, add the address of this "
+"computer, or Bitvavo refuses every request."
 msgstr ""
 
 #: src/model/drawings/tool.rs
@@ -10210,7 +10236,7 @@ msgstr ""
 msgid "Journal"
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 #: src/ui/chart/card/crosshair.rs
 #: src/ui/pine/report.rs
 msgid "Kagi"
@@ -10823,7 +10849,7 @@ msgstr ""
 msgid "Line - Open"
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 #: src/ui/pine/report.rs
 msgid "Line Break"
 msgstr ""
@@ -10879,7 +10905,7 @@ msgstr ""
 msgid "Line width"
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 msgid "Line with Markers"
 msgstr ""
 
@@ -10985,7 +11011,7 @@ msgstr ""
 msgid "Lines"
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 msgid "Lines & Areas"
 msgstr ""
 
@@ -11393,7 +11419,7 @@ msgstr ""
 msgid "Lot size"
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 #: src/model/chart/table.rs
 #: src/ui/portfolio/statistics/range.rs
 #: src/ui/settings/data_sources/words.rs
@@ -14595,7 +14621,7 @@ msgstr ""
 msgid "Percent change"
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 #: src/ui/chart/settings/style.rs
 msgid "Percent of price"
 msgstr ""
@@ -14861,7 +14887,7 @@ msgstr ""
 msgid "Plot a marker when the signal crosses"
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 #: src/ui/chart/card/crosshair.rs
 #: src/ui/pine/report.rs
 msgid "Point & Figure"
@@ -15265,7 +15291,7 @@ msgstr ""
 msgid "Price {price}"
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 msgid "Price-Based"
 msgstr ""
 
@@ -15586,7 +15612,7 @@ msgstr ""
 msgid "Random"
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 #: src/ui/chart/settings/style.rs
 #: src/ui/pine/report.rs
 msgid "Range"
@@ -16398,7 +16424,7 @@ msgstr ""
 msgid "Rename…"
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 #: src/ui/pine/report.rs
 msgid "Renko"
 msgstr ""
@@ -18485,6 +18511,12 @@ msgstr ""
 msgid "Sign in to binance.com and open Account > API Management."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Sign in to bitvavo.com and open Settings, then API "
+"(account.bitvavo.com/user/api)."
+msgstr ""
+
 #: src/ui/settings/sync.rs
 msgid "Sign in to iCloud to delete."
 msgstr ""
@@ -18683,7 +18715,7 @@ msgstr ""
 msgid "Snowman"
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 msgid "Solid"
 msgstr ""
 
@@ -18821,7 +18853,7 @@ msgstr ""
 msgid "Stale"
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 msgid "Standard"
 msgstr ""
 
@@ -19010,7 +19042,7 @@ msgstr ""
 msgid "Step Forward (Shift–Right Arrow)"
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 msgid "Step Line"
 msgstr ""
 
@@ -21511,12 +21543,12 @@ msgstr ""
 msgid "This market can't be held in a portfolio."
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 #: src/ui/chart/settings/indicators.rs
 msgid "This market has no volume at this timeframe"
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 msgid "This market is drawn as a line"
 msgstr ""
 
@@ -21693,7 +21725,7 @@ msgid ""
 "Settings ▸ Snapshots."
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 msgid "This source reports no volume"
 msgstr ""
 
@@ -22142,7 +22174,7 @@ msgstr ""
 msgid "TradingView’s data couldn’t be read: {error}"
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 msgid "Traditional"
 msgstr ""
 
@@ -23105,6 +23137,13 @@ msgstr ""
 msgid "View Transactions"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"View and Trade digital assets are needed (Bitvavo shows orders and trades only"
+" to a key that can trade). Never tick Withdraw digital assets: DegenView does "
+"not use it."
+msgstr ""
+
 #: src/ui/settings/brokers.rs
 msgid "View balances and orders"
 msgstr ""
@@ -23174,7 +23213,7 @@ msgstr ""
 msgid "Volume Bars"
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 msgid "Volume Candles"
 msgstr ""
 
@@ -27100,7 +27139,7 @@ msgctxt "changed lines of the script"
 msgid "Change"
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 msgctxt "chart type"
 msgid "Line"
 msgstr ""
@@ -27497,13 +27536,13 @@ msgctxt "pre-market price tag"
 msgid "Pre"
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 #: src/model/chart/table.rs
 msgctxt "price"
 msgid "Close"
 msgstr ""
 
-#: src/model/chart/kind.rs
+#: src/bars/kind.rs
 #: src/model/chart/table.rs
 msgctxt "price"
 msgid "Open"
@@ -27624,22 +27663,22 @@ msgctxt "select changes"
 msgid "None"
 msgstr ""
 
-#: src/model/chart/session_choice.rs
+#: src/bars/session_choice.rs
 msgctxt "session button"
 msgid "23h"
 msgstr ""
 
-#: src/model/chart/session_choice.rs
+#: src/bars/session_choice.rs
 msgctxt "session button"
 msgid "24h"
 msgstr ""
 
-#: src/model/chart/session_choice.rs
+#: src/bars/session_choice.rs
 msgctxt "session button: extended trading hours"
 msgid "ETH"
 msgstr ""
 
-#: src/model/chart/session_choice.rs
+#: src/bars/session_choice.rs
 msgctxt "session button: regular trading hours"
 msgid "RTH"
 msgstr ""
@@ -27705,22 +27744,22 @@ msgctxt "text or image size"
 msgid "Size"
 msgstr ""
 
-#: src/model/chart/session_choice.rs
+#: src/bars/session_choice.rs
 msgctxt "trading session"
 msgid "23 hours"
 msgstr ""
 
-#: src/model/chart/session_choice.rs
+#: src/bars/session_choice.rs
 msgctxt "trading session"
 msgid "24 hours"
 msgstr ""
 
-#: src/model/chart/session_choice.rs
+#: src/bars/session_choice.rs
 msgctxt "trading session"
 msgid "Extended"
 msgstr ""
 
-#: src/model/chart/session_choice.rs
+#: src/bars/session_choice.rs
 msgctxt "trading session"
 msgid "Regular"
 msgstr ""
