@@ -25620,3 +25620,31 @@ msgstr "已存在同名模板。替换后，它会采用此绘图的样式。已
 #: src/ui/drawing/properties/templates.rs
 msgid "Replaced “{name}”"
 msgstr "已替换“{name}”"
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to bitvavo.com and open Settings, then API (account.bitvavo.com/user/api)."
+msgstr "登录 bitvavo.com，打开“设置”，然后进入 API（account.bitvavo.com/user/api）。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Create a new API key. Tick View and Trade digital assets. Do not tick Withdraw digital assets: DegenView never moves funds, and a key that cannot withdraw cannot be used to empty the account."
+msgstr "创建新的 API 密钥。勾选 View 和 Trade digital assets。不要勾选 Withdraw digital assets：DegenView 从不转移资金，无法提现的密钥也不能被用来清空账户。"
+
+#: src/ui/settings/broker_words.rs
+msgid "If you restrict the key to certain IP addresses, add the address of this computer, or Bitvavo refuses every request."
+msgstr "如果将密钥限制在某些 IP 地址，请添加这台电脑的地址，否则 Bitvavo 会拒绝每个请求。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key and the API secret now. Bitvavo shows the secret only once."
+msgstr "现在复制 API 密钥和 API Secret。Bitvavo 只显示一次 Secret。"
+
+#: src/ui/settings/broker_words.rs
+msgid "View and Trade digital assets are needed (Bitvavo shows orders and trades only to a key that can trade). Never tick Withdraw digital assets: DegenView does not use it."
+msgstr "需要 View 和 Trade digital assets（Bitvavo 只向能够交易的密钥显示订单和成交）。切勿勾选 Withdraw digital assets：DegenView 不会使用它。"
+
+#: src/ui/settings/broker_words.rs
+msgid "API secret"
+msgstr "API Secret"
+
+#: src/ui/settings/broker_words.rs
+msgid "64 characters, from Bitvavo's API settings"
+msgstr "64 个字符，来自 Bitvavo 的 API 设置"
