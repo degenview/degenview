@@ -13,7 +13,6 @@ use crate::model::alert::{AlertId, AlertState};
 use crate::model::broker::chart::Unavailable as LiveUnavailable;
 use crate::model::chart::canvas::{ChartCanvas, StatusItem};
 use crate::model::chart::price_scale::PriceScaleMode;
-use crate::model::chart::session_choice;
 use crate::model::labels;
 use crate::model::paper::{PaperOrderSide, PaperOrderType};
 use crate::model::pine::instance::VisualOrder;
@@ -1096,7 +1095,7 @@ fn session_submenu(facts: &Facts) -> Option<Item> {
         .sessions
         .iter()
         .map(|&session| {
-            let label = session_choice::label(session);
+            let label = labels::session_name(session);
             let label = if facts.own_sessions.contains(&session) {
                 label.to_owned()
             } else {

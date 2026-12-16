@@ -300,7 +300,7 @@ impl ChartCard {
             for output in pine
                 .candles
                 .iter()
-                .filter(|output| output.display & crate::pine::outputs::DISPLAY_PANE != 0)
+                .filter(|output| output.display & degenview_pine::outputs::DISPLAY_PANE != 0)
             {
                 let Some(bar) = crate::ui::pine::geometry::series_index(
                     output.bars.len(),

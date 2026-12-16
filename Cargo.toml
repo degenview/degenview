@@ -3,8 +3,8 @@
 # `default-members` is every one of them, so a plain `cargo build` or `cargo test` at the root covers
 # the whole workspace and not only the app package.
 [workspace]
-members = [".", "crates/market-core", "crates/market", "crates/chart-core", "crates/data-core", "crates/data-sqlite", "crates/data", "crates/alert-core"]
-default-members = [".", "crates/market-core", "crates/market", "crates/chart-core", "crates/data-core", "crates/data-sqlite", "crates/data", "crates/alert-core"]
+members = [".", "crates/market-core", "crates/market", "crates/chart-core", "crates/data-core", "crates/data-sqlite", "crates/data", "crates/alert-core", "crates/bars", "crates/pine"]
+default-members = [".", "crates/market-core", "crates/market", "crates/chart-core", "crates/data-core", "crates/data-sqlite", "crates/data", "crates/alert-core", "crates/bars", "crates/pine"]
 
 [workspace.package]
 edition = "2024"
@@ -33,6 +33,10 @@ degenview-market = { path = "crates/market", version = "0.0.0" }
 degenview-chart-core = { path = "crates/chart-core", version = "0.0.0" }
 # Pure alert selection and delivery policies.
 degenview-alert-core = { path = "crates/alert-core", version = "0.0.0" }
+# Chart kinds, the bars they construct, volume profiles and alert placeholder text; under `model` and `pine`.
+degenview-bars = { path = "crates/bars", version = "0.0.0" }
+# The Pine engine (docs/architecture/pine.md).
+degenview-pine = { path = "crates/pine", version = "0.0.0" }
 # Custom data sources: what a user's own series is and how it is read (docs/custom-data.md).
 degenview-data = { path = "crates/data", version = "0.0.0" }
 degenview-data-core = { path = "crates/data-core", version = "0.0.0" }
@@ -56,13 +60,12 @@ description = "A native macOS market dashboard, rewritten in Rust"
 license.workspace = true
 
 [features]
-# `corpus` pulls in the slow community-Pine corpus test (src/pine/corpus_tests.rs). Off by
-# default so `cargo test` stays fast; run the full suite with `cargo test --features corpus`.
-default = []
-corpus = []
-# `alloc-count` installs a counting global allocator in the lib test binary so the Pine benchmarks
-# (src/pine/bench_tests.rs, tools/pine-bench.sh) can report allocations and peak memory.
-alloc-count = []
+# `corpus` runs the slow community-Pine corpus test of `degenview-pine` (crates/pine/src/tests/corpus.rs).
+# Off by default so `cargo test` stays fast; run the full suite with `cargo test --features corpus`.
+corpus = ["degenview-pine/corpus"]
+# `alloc-count` installs a counting global allocator in the Pine crate's test binary so the Pine
+# benchmarks (crates/pine/src/tests/bench.rs, tools/pine-bench.sh) can report allocations and peak memory.
+alloc-count = ["degenview-pine/alloc-count"]
 # `icloud` compiles the Swift CloudKit bridge (macOS only; see build.rs) and enables iCloud Sync UI.
 # Off by default so developers without the entitlements or a Swift toolchain are unaffected.
 icloud = []
@@ -167,7 +170,7 @@ rustls-webpki = { version = "0.103", default-features = false, features = ["ring
 # account in sync, in their own repository (degenview/brokers) and published to crates.io. Pinned to
 # one exact version; no UI, database or async runtime lives in it. DegenView supplies the secret
 # store, the pending-order journal and everything on screen. docs/broker-trading.md.
-degenview-brokers = { version = "=0.8.0", features = ["coinbase", "binance", "kraken", "okx", "alpaca"] }
+degenview-brokers = { version = "=0.9.0", features = ["coinbase", "binance", "kraken", "okx", "alpaca", "bitvavo"] }
 # The market's own crates: its pure types, and the venues that serve them behind ports the app
 # implements (the network, the clock, the credentials, the cache).
 degenview-data = { workspace = true, features = ["parquet"] }
@@ -177,6 +180,8 @@ degenview-market-core.workspace = true
 degenview-market.workspace = true
 degenview-chart-core.workspace = true
 degenview-alert-core.workspace = true
+degenview-bars.workspace = true
+degenview-pine.workspace = true
 # Dividends, splits and company filings, in their own repository (degenview/fundamentals) and
 # published to crates.io. Its own HTTP client is off: requests go through `service::net`, which
 # follows the proxy setting.
@@ -277,6 +282,8 @@ lto = "thin"
 strip = true
 
 [dev-dependencies]
+# The Pine engine's test helpers (`degenview-pine`'s `test-support` feature), for the tests that run scripts.
+degenview-pine = { workspace = true, features = ["test-support"] }
 # The update unpackers' tests run on every platform (see `[workspace.dependencies]`).
 tar.workspace = true
 zip.workspace = true
@@ -290,6 +297,6 @@ syn = { version = "3", features = ["full", "visit"] }
 proc-macro2 = { version = "1", features = ["span-locations"] }
 icu_plurals = "2.4.0"
 # The crate's loopback mock exchange, for tests of the live-trading host.
-degenview-brokers = { version = "=0.8.0", features = ["testing"] }
+degenview-brokers = { version = "=0.9.0", features = ["testing"] }
 degenview-fundamentals = { version = "=0.1.2", default-features = false, features = ["testing"] }
 parquet = { version = "60.2.0", default-features = false }

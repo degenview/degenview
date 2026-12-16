@@ -346,6 +346,12 @@ impl DrawingTemplateStore {
         self.mutate(|book| book.save(new_user_id(), name, tool, style, now_ms()))
     }
 
+    /// Saves over the template `id`: it keeps its name and takes `style`.
+    pub fn restyle(&mut self, id: TemplateId, style: &DrawingStyle) -> Result<(), String> {
+        let style = *style;
+        self.mutate(|book| book.restyle(id, style, now_ms()))
+    }
+
     pub fn rename(&mut self, id: TemplateId, name: &str) -> Result<(), String> {
         self.mutate(|book| book.rename(id, name, now_ms()))
     }
@@ -544,6 +550,21 @@ mod tests {
         assert_eq!(saved[0].style.stroke.width, 5.0);
         assert_eq!(saved[1].name, "Halo");
         assert!(restarted.load_error().is_none());
+    }
+
+    #[test]
+    fn a_replaced_template_is_read_back_with_its_new_style() {
+        let shared = shared();
+        let mut first = DrawingTemplateStore::new(shared.clone());
+        let id = first.save("Zone", Tool::Rectangle, &style(2.0)).unwrap();
+        first.restyle(id, &style(7.0)).unwrap();
+        let second = DrawingTemplateStore::new(shared);
+        let template = second.book().get(id).expect("saved");
+        assert_eq!(
+            (template.name.as_str(), template.style.stroke.width),
+            ("Zone", 7.0)
+        );
+        assert!(first.restyle(id + 1, &style(1.0)).is_err());
     }
 
     #[test]

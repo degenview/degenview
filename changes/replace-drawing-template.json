@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 3,
+    "text": {
+      "en": "Saving a drawing template under a name that is already taken now asks whether to replace it, instead of making you delete it first.",
+      "de": "Wer eine Zeichenvorlage unter einem bereits vergebenen Namen speichert, wird jetzt gefragt, ob sie ersetzt werden soll – ohne sie vorher löschen zu müssen.",
+      "es": "Al guardar una plantilla de dibujo con un nombre ya usado, ahora se pregunta si quieres sustituirla, sin tener que borrarla antes.",
+      "hi": "ड्रॉइंग टेम्पलेट को पहले से लिए गए नाम से सहेजने पर अब पूछा जाता है कि उसे बदलना है या नहीं; पहले उसे मिटाने की ज़रूरत नहीं।",
+      "pl": "Zapisanie szablonu rysunku pod nazwą, która już istnieje, pyta teraz, czy go zastąpić, zamiast wymagać najpierw jego usunięcia.",
+      "ru": "При сохранении шаблона рисунка под уже занятым именем теперь спрашивается, заменить ли его, и удалять шаблон заранее не нужно.",
+      "zh": "用已有的名称保存绘图模板时，现在会询问是否替换，无需先删除原模板。",
+      "zh-Hant": "用已有的名稱儲存繪圖範本時，現在會詢問是否取代，無須先刪除原範本。"
+    }
+  }
+]

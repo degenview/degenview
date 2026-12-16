@@ -4,12 +4,12 @@ use crate::model::alert::AlertDeliveryState;
 use crate::model::alert::notification::{notifications_enabled, script_alert_content};
 use crate::model::alert::pine::PineAlertSubscription;
 use crate::model::webhook::{WebhookDeliveryError, WebhookDeliveryResult, WebhookDeliverySource};
-use crate::pine::runtime::state::AlertEvent;
 use crate::service::alert::macos_notifications::Notifier;
 use crate::service::keychain::webhook_secrets::KeychainWebhookSecretStore;
 use crate::service::webhook::delivery::{self, Mode, UreqTransport, WebhookTransport};
 use crate::store::SharedStore;
 use degenview_market_core::lock::lock;
+use degenview_pine::runtime::state::AlertEvent;
 use std::sync::{Arc, Mutex, mpsc};
 
 /// Webhook requests in flight at once, and queued behind them. A request that finds the queue
@@ -259,7 +259,7 @@ fn pine_alert_dedupe_key(
     alert: &AlertEvent,
 ) -> Option<String> {
     use crate::model::alert::pine::{PineAlertFrequency, PineAlertSelector};
-    use crate::pine::builtins::alert::frequency::AlertFrequency;
+    use degenview_pine::builtins::alert::frequency::AlertFrequency;
     let snapshot = subscription.snapshot.as_ref()?;
     let every_update = match snapshot.selector {
         PineAlertSelector::Condition(_) => matches!(
@@ -291,9 +291,9 @@ mod tests {
     use crate::model::alert::pine::{
         PineAlertFrequency, PineAlertSelector, PineAlertSnapshot, PineAlertState,
     };
-    use crate::pine::builtins::alert::frequency::AlertFrequency;
     use crate::store::Store;
     use degenview_market_core::{Kline, Timeframe};
+    use degenview_pine::builtins::alert::frequency::AlertFrequency;
     use std::sync::Mutex;
 
     #[derive(Default)]

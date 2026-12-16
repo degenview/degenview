@@ -9,13 +9,13 @@ use crate::i18n::tr;
 use crate::model::MagnetMode;
 use crate::model::chart::session_choice;
 use crate::model::chart::sync::TimeAxis;
-use crate::pine::time::bucket::seconds_of;
 use crate::service::provider_message;
 use crate::ui::chart::time_tag;
 use crate::ui::kit::{click, loading};
 use crate::ui::paper::chart_trading::{MarkerMenu, PaperOverlayAction};
 use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::cmc::LatestReading;
+use degenview_pine::time::bucket::seconds_of;
 use std::time::Duration;
 
 /// What one call to [`ChartCard::body`] draws and reports on.

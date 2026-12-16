@@ -10,12 +10,12 @@
 //! holder.
 
 use crate::model::chart::synthetic::ticker;
-use crate::pine::runtime::support::{ChartSpan, SecurityKey};
 use crate::service::custom::changes::{self, Version};
 #[cfg(doc)]
 use degenview_market_core::DataSource;
 use degenview_market_core::Kline;
 use degenview_market_core::lock::lock;
+use degenview_pine::runtime::support::{ChartSpan, SecurityKey};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
@@ -342,7 +342,7 @@ impl SeriesCache {
         let key = SecurityKey {
             symbol: symbol.to_owned(),
             interval: 60.0,
-            depth: crate::pine::runtime::support::SeriesDepth::Chart,
+            depth: degenview_pine::runtime::support::SeriesDepth::Chart,
         };
         let candle = Kline {
             open_time: 0,
@@ -521,7 +521,7 @@ fn splice(mut held: Vec<Kline>, newer: Vec<Kline>, from: i64) -> Option<Vec<Klin
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pine::runtime::support::SeriesDepth;
+    use degenview_pine::runtime::support::SeriesDepth;
     use std::cell::Cell;
 
     /// How long the source here may correct a candle.

@@ -2,12 +2,12 @@
 //! bars on the work queue, latest request first.
 
 use super::super::{KlineSecurityDataProvider, SeriesHold};
-use crate::pine::compiler::program::{ChartTheme, InputValue, SymbolInfo, VisualOutput};
-use crate::pine::logs::LogBatch;
-use crate::pine::runtime::execution::ExecutionController;
-use crate::pine::syntax::token::{Diagnostic, Limits};
 use crate::store::scripts::registry::LibraryRegistry;
 use degenview_market_core::{Kline, Timeframe, lock::lock};
+use degenview_pine::compiler::program::{ChartTheme, InputValue, SymbolInfo, VisualOutput};
+use degenview_pine::logs::LogBatch;
+use degenview_pine::runtime::execution::ExecutionController;
+use degenview_pine::syntax::token::{Diagnostic, Limits};
 use eframe::egui;
 use std::collections::HashMap;
 use std::sync::{
@@ -21,10 +21,10 @@ use std::sync::{
 /// (lex/parse/check/rename) each time bought nothing. A library edit moves the
 /// revision and naturally misses; the cache is cleared whole past 32 entries.
 static PROGRAM_CACHE: std::sync::LazyLock<
-    Mutex<HashMap<(String, u64), Arc<crate::pine::compiler::program::CompiledProgram>>>,
+    Mutex<HashMap<(String, u64), Arc<degenview_pine::compiler::program::CompiledProgram>>>,
 > = std::sync::LazyLock::new(|| Mutex::new(HashMap::new()));
 
-fn cached_program(source: &str) -> crate::pine::compiler::program::CompiledProgram {
+fn cached_program(source: &str) -> degenview_pine::compiler::program::CompiledProgram {
     let key = (
         crate::store::scripts::hash_source(source),
         LibraryRegistry::revision(),
@@ -36,7 +36,7 @@ fn cached_program(source: &str) -> crate::pine::compiler::program::CompiledProgr
     if cache.len() >= 32 {
         cache.clear();
     }
-    let program = crate::pine::compiler::compile(source, Limits::default(), &LibraryRegistry);
+    let program = degenview_pine::compiler::compile(source, Limits::default(), &LibraryRegistry);
     cache.insert(key, Arc::new(program.clone()));
     program
 }

@@ -1,7 +1,4 @@
-#[cfg(test)]
-mod alloc_count;
 mod app;
-mod bars;
 mod build_info;
 mod clock;
 mod crash_report;
@@ -17,7 +14,6 @@ mod mcp;
 mod model;
 mod native_bridge;
 mod paths;
-mod pine;
 mod pine_studio;
 mod platform;
 mod service;

@@ -37,7 +37,7 @@ pub(crate) enum Cmd {
     Save,
     /// An item of an Edit menu, run by the editor on its next frame.
     Edit(editor::EditAction),
-    Reveal(crate::pine::syntax::token::Diagnostic),
+    Reveal(degenview_pine::syntax::token::Diagnostic),
     ToggleChart,
     SetChartPosition(ChartPosition),
     SetDrawerTab(DrawerTab),
@@ -45,7 +45,7 @@ pub(crate) enum Cmd {
     /// Something chosen in the Logs tab.
     Logs(crate::ui::pine::logs_view::LogsAction),
     /// A debugger command from the toolbar or the keyboard.
-    Debug(crate::pine::debug::DebugCommand),
+    Debug(degenview_pine::debug::DebugCommand),
     /// Something the debug panel asked for.
     DebugPanel(debug::PanelAction),
     /// A click or menu choice in the editor's breakpoint column.

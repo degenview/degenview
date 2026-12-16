@@ -6,16 +6,16 @@ use std::time::Instant;
 
 use eframe::egui::{Ui, vec2};
 
-use crate::pine::builtins::alert::frequency::AlertFrequency;
-use crate::pine::compiler::program::VisualOutput;
-use crate::pine::runtime::state::AlertEvent;
-use crate::pine::strategy::{StrategyReport, Trade};
-use crate::pine::syntax::token::{
-    Diagnostic, DiagnosticCategory, DiagnosticSeverity, SourcePosition, SourceRange,
-};
 use crate::pine_studio::drawer;
 use crate::pine_studio::profiler::Status;
 use crate::ui::render_tests::{Screen, gallery_dir};
+use degenview_pine::builtins::alert::frequency::AlertFrequency;
+use degenview_pine::compiler::program::VisualOutput;
+use degenview_pine::runtime::state::AlertEvent;
+use degenview_pine::strategy::{StrategyReport, Trade};
+use degenview_pine::syntax::token::{
+    Diagnostic, DiagnosticCategory, DiagnosticSeverity, SourcePosition, SourceRange,
+};
 
 const SIZES: [(f32, f32); 5] = [
     (320.0, 90.0),
@@ -168,7 +168,7 @@ fn strategy_of(profits: impl Iterator<Item = f64>) -> StrategyReport {
         })
         .collect();
     StrategyReport {
-        settings: crate::pine::strategy::StrategySettings {
+        settings: degenview_pine::strategy::StrategySettings {
             initial_capital: capital,
             ..Default::default()
         },
@@ -183,9 +183,9 @@ fn strategy_of(profits: impl Iterator<Item = f64>) -> StrategyReport {
 /// The painted figures reach the accessibility tree: a screen reader finds each one by name.
 #[test]
 fn the_report_figures_are_named_for_a_screen_reader() {
-    use crate::pine::strategy::monte_carlo::MonteCarlo;
     use crate::ui::accessibility::AccessNodes;
     use crate::ui::pine::report::PineReportFormat;
+    use degenview_pine::strategy::monte_carlo::MonteCarlo;
     use eframe::egui::{Context, Pos2, RawInput, Rect};
 
     let report = strategy(24);
@@ -427,7 +427,7 @@ fn finished_profile() -> crate::pine_studio::profiler::Profile {
     let body =
         "sq(x) =>\n    x * x\ntotal = 0.0\nfor i = 1 to 20\n    total += sq(i)\nplot(total)\n";
     let source = format!("//@version=6\nindicator(\"T\")\n{body}");
-    let report = crate::pine::profile::support::report(body, 40, 1_000);
+    let report = degenview_pine::profile::support::report(body, 40, 1_000);
     Profile::new(
         ProfileKey::new("demo", &source, RunIdentity::for_test()),
         "BTCUSDT \u{b7} 1H".to_owned(),

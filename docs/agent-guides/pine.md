@@ -21,8 +21,10 @@ workers that fetch candles.
 
 ## Runtime
 
-- Pine engine stays under `src/pine/`; it and Pine domain types in `model/` are pure (no egui
-  types). Alerts and subscriptions compile the same modules.
+- Pine engine stays in the `degenview-pine` crate (`crates/pine/src/`); it and Pine domain types in
+  `model/` are pure (no egui types). The app's tests reach its fixtures and test-only accessors through
+  the crate's `test-support` feature (`fixtures`, `profile::support`), never by a `cfg(test)` item the app
+  cannot see. Alerts and subscriptions compile the same modules.
 - Unsupported behavior is never silent: stand-ins emit `ignored_features` warnings
   (`PINE7001`–`PINE7006`) and live in `misc_builtins`; object results or feeds without one stay
   `PINE9003` errors.
@@ -119,7 +121,7 @@ workers that fetch candles.
   call are the same, any value before the pivot may tie it, and the warm-up counts chart bars.
   `ta.cross` compares with the last time the two series differed; `ta.crossover`/`crossunder` with
   the last time both had a value. To check a rule, extend
-  `src/pine/tests/data/ta-conditional-rules.pine`: it must give 0 in the engine **and** inside
+  `crates/pine/src/tests/data/ta-conditional-rules.pine`: it must give 0 in the engine **and** inside
   TradingView, on sources with ties and holes. `ta.sar` reads chart bars through `State::evaluation_on` and seeds on bar 1 only.
 - `ta.vwap`: an argument left out is not one passed as `na`. Without an anchor it restarts each day;
   with one it is `na` until the first `true`; a passed `na` source poisons the sums until the next
@@ -566,7 +568,7 @@ workers that fetch candles.
 - `session.regular` / `session.extended` are `"regular"` / `"extended"`, as `syminfo.session` is;
   read on TradingView 2026-12-04. On a stock chart (`SymbolInfo::grid`) `syminfo.session` is
   `"extended"`, `"24h"` or `"23h"` for those candles, and `syminfo.tickerid` carries the
-  session (`ALPACA:AAPL@extended`, `bars::session_choice`), so
+  session (`ALPACA:AAPL@extended`, `degenview_bars::session_choice`), so
   `request.security(syminfo.tickerid, …)` reads the chart's hours and a plain symbol the regular
   ones. `ticker.new`/`modify`/`inherit`/`standard` set that suffix; `adjustment` is dropped.
   `ticker.new` without a session takes an extended intraday chart's, and no other. A request of a
@@ -1236,7 +1238,7 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   stay deleted. Names = filenames, no “Demo” prefix. Examples: original GPL-compatible work, zero
   diagnostics including warnings.
 
-`src/pine/tests/corpus.rs` uses the optional cached community corpus in `tools/pine-corpus/`. Reduce
+`crates/pine/src/tests/corpus.rs` uses the optional cached community corpus in `tools/pine-corpus/`. Reduce
 failures with original code; never copy corpus scripts into the repository.
 
 ## iCloud Sync

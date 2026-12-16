@@ -1,10 +1,10 @@
 //! The editor paints what its theme says, and a theme change touches nothing but paint.
 
 use super::*;
-use crate::pine::syntax::token::DiagnosticSeverity;
-use crate::pine::syntax::token::{DiagnosticCategory, SourcePosition, SourceRange};
 use crate::ui::editor_appearance::RestorePublished;
 use crate::ui::theme::{self, AppTheme, RestoreDefaultTheme};
+use degenview_pine::syntax::token::DiagnosticSeverity;
+use degenview_pine::syntax::token::{DiagnosticCategory, SourcePosition, SourceRange};
 use eframe::egui::Color32;
 use eframe::egui::epaint::ClippedShape;
 

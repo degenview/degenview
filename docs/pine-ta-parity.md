@@ -11,7 +11,7 @@ before fixing a difference below.
 ## What the engine does
 
 - One definition of the true range: `ta::true_range_checked(bar, previous_close, handle_na)`
-  (`src/pine/builtins/ta/mod.rs`). `na` on a bar with no previous close unless `handle_na`.
+  (`crates/pine/src/builtins/ta/mod.rs`). `na` on a bar with no previous close unless `handle_na`.
   `ta.tr`, `ta.tr(handle_na)`, `ta.kc`, `ta.kcw` and `ta.dmi` seed from the `na` form; `ta.atr` and
   `ta.supertrend` use `high - low` on bar 0 (TradingView's reference code calls `ta.tr(true)`).
 - The previous close is the chart's `close[1]` (`market_values::previous_close`), never a per-call-site
@@ -28,8 +28,8 @@ test needs no network.
 | Test | Fixture | Covers |
 | --- | --- | --- |
 | `the_true_range_family_matches_tradingview_on_its_first_bars` | inline | bars 0-8, short lengths: `tr`, `tr(true/false)`, `atr(3)`, `supertrend(2, 3)`, `kc(3)`, `kcw`, `dmi(3, 3)` |
-| `the_true_range_family_matches_tradingview_over_eighty_bars` | `src/pine/tests/data/tradingview-true-range-family.log` | default lengths over 80 bars, and the same calls under `if bar_index % 3 == 1` (conditional `atr`, `kc`, `dmi` match; conditional `supertrend` is skipped, see below) |
-| `the_true_range_family_matches_tradingview_with_other_inputs_and_deeper_history` | `src/pine/tests/data/tradingview-true-range-inputs.log` | 200 bars: `kc(.., false)` and its `kcw`, `dmi(7, 20)`, the defaults out to bar 199 |
+| `the_true_range_family_matches_tradingview_over_eighty_bars` | `crates/pine/src/tests/data/tradingview-true-range-family.log` | default lengths over 80 bars, and the same calls under `if bar_index % 3 == 1` (conditional `atr`, `kc`, `dmi` match; conditional `supertrend` is skipped, see below) |
+| `the_true_range_family_matches_tradingview_with_other_inputs_and_deeper_history` | `crates/pine/src/tests/data/tradingview-true-range-inputs.log` | 200 bars: `kc(.., false)` and its `kcw`, `dmi(7, 20)`, the defaults out to bar 199 |
 
 Also checked, against the Pine reference code written in the same script rather than TradingView:
 a live bar at its four stages (`the_true_range_family_follows_a_live_bar_like_its_reference_code`),
@@ -83,7 +83,7 @@ The built-in browser is signed in to TradingView (free plan: no custom intervals
    the DOM into a `Map` keyed by `A<n>` / `C<n>` until none is missing. A fetch or image beacon to
    `localhost` is blocked by the page's content-security policy, so the data has to come out through the
    tool result (check it with a rolling checksum on both sides).
-4. Save the bars and results as a fixture under `src/pine/tests/data/`, load it with `include_str!`, run
+4. Save the bars and results as a fixture under `crates/pine/src/tests/data/`, load it with `include_str!`, run
    the script over the bars with `run_script`, and compare with the print precision (eight decimals).
 
 ## A missing source bar
@@ -91,7 +91,7 @@ The built-in browser is signed in to TradingView (free plan: no custom intervals
 What a `na` source value does differs by function. All of it is measured on TradingView, and every
 logged value matches:
 
-| Test | Fixture (`src/pine/tests/data/`) | Data |
+| Test | Fixture (`crates/pine/src/tests/data/`) | Data |
 | --- | --- | --- |
 | `a_missing_source_bar_gives_what_tradingview_gives` | `tradingview-missing-bars.log` | BINANCE:BTCUSDT 5m, 120 bars from 2026-11-02, `src = bar_index % 37 == 0 ? na : close`, 42 columns |
 | `a_run_of_missing_bars_gives_what_tradingview_gives` | `tradingview-missing-bar-runs.log` | the same bars, four holes in a row, 18 columns |
@@ -146,7 +146,7 @@ without an anchor restarts each UTC day and has a value from the first bar.
 A call under an `if` sees two kinds of window, and which one depends on the function. Measured on
 TradingView.
 
-| Test | Fixture (`src/pine/tests/data/`) | Calls |
+| Test | Fixture (`crates/pine/src/tests/data/`) | Calls |
 | --- | --- | --- |
 | `calls_made_on_some_bars_only_match_tradingview` | `tradingview-conditional-windows.log` | BINANCE:BTCUSDT 1h, 80 bars: every third bar, the same over a gappy source, and irregular bars; 17 functions |
 | `calls_that_look_back_match_tradingview_on_some_bars_only` | `tradingview-conditional-lookbacks.log` | the same bars and patterns, and the gappy source on every bar; 22 columns |
@@ -220,7 +220,7 @@ time the two differed. Leaving a tie is a `ta.crossover` or `ta.crossunder` but 
 
 ## Windows where the price does not move
 
-Test `flat_windows_give_what_tradingview_gives`, log `src/pine/tests/data/tradingview-flat-windows.log`
+Test `flat_windows_give_what_tradingview_gives`, log `crates/pine/src/tests/data/tradingview-flat-windows.log`
 (BINANCE:BTCUSDT 5m, the first 130 bars from 2026-11-02 00:00, checksum-verified): a source that stands
 still on bars 40 to 79 and 100 to 105 (`flat`, 1000) and is the close elsewhere. 20 columns match on all
 130 bars:

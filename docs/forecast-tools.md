@@ -192,7 +192,7 @@ the anchored tools, above the histogram for a range that starts before the loade
 
 ## Volume profiles
 
-`bars/volume_profile.rs`, and one engine for both tools: they differ only in which bars they cover (two
+`crates/bars/src/volume_profile.rs`, and one engine for both tools: they differ only in which bars they cover (two
 anchors, or an anchor to the latest bar).
 
 - The rows span the lowest low to the highest high of the bars, as a number of rows (default 24, at

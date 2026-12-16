@@ -66,7 +66,7 @@ fn alert_wording_follows_the_language() {
     follows_the_language(|| Direction::Crossing.blurb().to_owned());
     follows_the_language(|| Direction::Rises.blurb().to_owned());
     follows_the_language(|| {
-        frequency_name(crate::pine::builtins::alert::frequency::AlertFrequency::All).to_owned()
+        frequency_name(degenview_pine::builtins::alert::frequency::AlertFrequency::All).to_owned()
     });
     follows_the_language(|| AlertCurrency::Eur.display_name().to_owned());
 }
@@ -79,9 +79,9 @@ fn alert_values_and_codes_stay_as_they_are() {
 
 #[test]
 fn chart_wording_follows_the_language() {
-    follows_the_language(|| ChartType::HollowCandles.label().to_owned());
-    follows_the_language(|| ChartGroup::PriceBased.label().to_owned());
-    follows_the_language(|| LineDash::Dashed.label().to_owned());
+    follows_the_language(|| labels::chart_type(ChartType::HollowCandles).to_owned());
+    follows_the_language(|| labels::chart_group(ChartGroup::PriceBased).to_owned());
+    follows_the_language(|| labels::line_dash(LineDash::Dashed).to_owned());
     follows_the_language(|| remove_drawings_label(3));
     follows_the_language(|| remove_indicators_label(0));
     follows_the_language(|| in_replay().to_owned());
@@ -99,7 +99,8 @@ fn chart_wording_follows_the_language() {
     follows_the_language(|| UploadError::Timeout.message("ImgBB"));
     follows_the_language(|| {
         ChartType::VolumeCandles
-            .unsupported_reason_text(DataSource::CoinGecko, true)
+            .unsupported(DataSource::CoinGecko, true)
+            .map(labels::unsupported_reason)
             .unwrap_or_default()
             .to_owned()
     });
@@ -115,7 +116,7 @@ fn the_names_a_chart_type_goes_by_to_tools_stay_english() {
             .to_owned()
     });
     // Pine's own series names are the same in every language.
-    stays_english(|| PriceSource::Hlc3.label().to_owned());
+    stays_english(|| labels::price_source(PriceSource::Hlc3).to_owned());
 }
 
 #[test]

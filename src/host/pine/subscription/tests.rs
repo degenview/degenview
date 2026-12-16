@@ -1,9 +1,9 @@
 use super::*;
 use crate::model::alert::pine::PineAlertState;
-use crate::pine::builtins::alert::call::call_sites;
-use crate::pine::compiler::{self, NoLibraries};
 use degenview_market::error::ErrorKind;
 use degenview_market_core::{DataSource, Kline};
+use degenview_pine::builtins::alert::call::call_sites;
+use degenview_pine::compiler::{self, NoLibraries};
 use std::sync::Arc;
 
 const SYMBOL: &str = "BINANCE:BTCUSDT";

@@ -622,7 +622,7 @@ pub fn set_chart_type(
         Err(ChartTypeError::Unsupported(reason)) => {
             return Err(McpError::Unsupported(format!(
                 "{} is not available on this chart: {reason}",
-                chart_type.label()
+                crate::model::labels::chart_type(chart_type)
             )));
         }
     };

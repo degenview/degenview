@@ -25766,3 +25766,43 @@ msgstr "實盤帳戶以 AK 開頭，模擬帳戶以 PK 開頭"
 #: src/ui/settings/broker_words.rs
 msgid "Shown once, when the key is generated"
 msgstr "僅在產生金鑰時顯示一次"
+
+#: src/ui/drawing/properties/templates.rs
+msgid "Replace “{name}”?"
+msgstr "取代「{name}」？"
+
+#: src/ui/drawing/properties/templates.rs
+msgid "A template with that name already exists. Replacing it gives it this drawing's style. Drawings that already use it keep theirs."
+msgstr "已存在同名範本。取代後，它會採用此繪圖的樣式。已使用該範本的繪圖保持各自的樣式。"
+
+#: src/ui/drawing/properties/templates.rs
+msgid "Replaced “{name}”"
+msgstr "已取代「{name}」"
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to bitvavo.com and open Settings, then API (account.bitvavo.com/user/api)."
+msgstr "登入 bitvavo.com，開啟「設定」，然後進入 API（account.bitvavo.com/user/api）。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Create a new API key. Tick View and Trade digital assets. Do not tick Withdraw digital assets: DegenView never moves funds, and a key that cannot withdraw cannot be used to empty the account."
+msgstr "建立新的 API 金鑰。勾選 View 和 Trade digital assets。不要勾選 Withdraw digital assets：DegenView 絕不會轉移資金，無法提款的金鑰也不能被用來清空帳戶。"
+
+#: src/ui/settings/broker_words.rs
+msgid "If you restrict the key to certain IP addresses, add the address of this computer, or Bitvavo refuses every request."
+msgstr "如果將金鑰限制在某些 IP 位址，請加入這台電腦的位址，否則 Bitvavo 會拒絕每個請求。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key and the API secret now. Bitvavo shows the secret only once."
+msgstr "現在複製 API 金鑰和 API Secret。Bitvavo 只顯示一次 Secret。"
+
+#: src/ui/settings/broker_words.rs
+msgid "View and Trade digital assets are needed (Bitvavo shows orders and trades only to a key that can trade). Never tick Withdraw digital assets: DegenView does not use it."
+msgstr "需要 View 和 Trade digital assets（Bitvavo 只向能夠交易的金鑰顯示訂單和成交）。切勿勾選 Withdraw digital assets：DegenView 不會使用它。"
+
+#: src/ui/settings/broker_words.rs
+msgid "API secret"
+msgstr "API Secret"
+
+#: src/ui/settings/broker_words.rs
+msgid "64 characters, from Bitvavo's API settings"
+msgstr "64 個字元，來自 Bitvavo 的 API 設定"

@@ -35,13 +35,13 @@
 //! chart hands over the bars it draws.
 
 use crate::i18n::tr;
-use crate::pine::time::calendar;
-use crate::pine::time::trading_session::MarketSessions;
 use degenview_market_core::Kline;
 use degenview_market_core::calendar::days_from_civil;
 use degenview_market_core::market::session;
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::market::yahoo_listing::Region;
+use degenview_pine::time::calendar;
+use degenview_pine::time::trading_session::MarketSessions;
 
 /// A half needs this many days before the older-versus-newer comparison is shown.
 pub const MIN_HALF_SAMPLE: usize = 10;
@@ -662,7 +662,8 @@ fn sessions(bars: &[Kline], hours: MarketHours, intraday: bool) -> Vec<Day> {
             if !(exchange.is_regular(bar.open_time) || exchange.is_regular(last)) {
                 continue;
             }
-            let offset = crate::pine::time::zone_offset_secs(Some(exchange.zone()), bar.open_time);
+            let offset =
+                degenview_pine::time::zone_offset_secs(Some(exchange.zone()), bar.open_time);
             let c = calendar::components(bar.open_time + offset * 1_000);
             (c.year, c.month, c.day)
         } else if hours == MarketHours::TradingDay {

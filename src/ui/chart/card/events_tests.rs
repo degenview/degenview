@@ -611,7 +611,7 @@ fn a_press_on_a_marker_while_a_point_is_asked_picks_the_point() {
         pending: Vec::new(),
         pick: Some(PickView {
             script: 7,
-            axes: crate::pine::inputs::points::PointAxes::Price("p".into()),
+            axes: degenview_pine::inputs::points::PointAxes::Price("p".into()),
             pane: None,
             picked: Vec::new(),
             prompt: None,
