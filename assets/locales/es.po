@@ -25232,3 +25232,231 @@ msgstr "Precios en vivo de su cuenta de MetaTrader 5, mediante una pequeña apli
 #: src/ui/settings/data_sources/kinds.rs
 msgid "Pick where the data comes from."
 msgstr "Elija de dónde vienen los datos."
+
+#: src/model/mcp/mod.rs
+msgid "A broadcast address cannot be listened on"
+msgstr "No se puede escuchar en una dirección de difusión"
+
+#: src/model/mcp/mod.rs
+msgid "A multicast address cannot be listened on"
+msgstr "No se puede escuchar en una dirección multicast"
+
+#: src/mcp/transport/tls.rs
+msgid "Another DegenView has held {path} for {count} second; try again in a moment"
+msgid_plural "Another DegenView has held {path} for {count} seconds; try again in a moment"
+msgstr[0] "Otra instancia de DegenView lleva {count} segundo usando {path}; inténtalo de nuevo en un momento"
+msgstr[1] "Otra instancia de DegenView lleva {count} segundos usando {path}; inténtalo de nuevo en un momento"
+
+#: src/host/mcp/mod.rs
+msgid "At most {count} client is supported"
+msgid_plural "At most {count} clients are supported"
+msgstr[0] "Se admite como máximo {count} cliente"
+msgstr[1] "Se admiten como máximo {count} clientes"
+
+#: src/host/mcp/mod.rs
+msgid "Choose a port between 1024 and 65535"
+msgstr "Elige un puerto entre 1024 y 65535"
+
+#: src/host/mcp/mod.rs
+msgid "Could not clear the activity log"
+msgstr "No se ha podido borrar el registro de actividad"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not clear {path}: {error}"
+msgstr "No se ha podido borrar {path}: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not configure TLS: {error}"
+msgstr "No se ha podido configurar TLS: {error}"
+
+#: src/mcp/mod.rs
+msgid "Could not configure the listener: {error}"
+msgstr "No se ha podido configurar el receptor: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not create {path}: {error}"
+msgstr "No se ha podido crear {path}: {error}"
+
+#: src/mcp/mod.rs
+msgid "Could not listen on port {port}: {error}"
+msgstr "No se ha podido escuchar en el puerto {port}: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not lock {path}: {error}"
+msgstr "No se ha podido bloquear {path}: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not make a certificate: {error}"
+msgstr "No se ha podido crear un certificado: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not make a key: {error}"
+msgstr "No se ha podido crear una clave: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not open {path}: {error}"
+msgstr "No se ha podido abrir {path}: {error}"
+
+#: src/mcp/mod.rs
+msgid "Could not read the listening address: {error}"
+msgstr "No se ha podido leer la dirección de escucha: {error}"
+
+#: src/host/mcp/mod.rs
+msgid "Could not save the MCP clients"
+msgstr "No se han podido guardar los clientes MCP"
+
+#: src/host/mcp/mod.rs
+msgid "Could not save the MCP permissions"
+msgstr "No se han podido guardar los permisos de MCP"
+
+#: src/host/mcp/mod.rs
+msgid "Could not save the MCP settings"
+msgstr "No se han podido guardar los ajustes de MCP"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not save {path}: {error}"
+msgstr "No se ha podido guardar {path}: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not sign the certificate: {error}"
+msgstr "No se ha podido firmar el certificado: {error}"
+
+#: src/mcp/mod.rs
+msgid "Could not start the runtime: {error}"
+msgstr "No se ha podido iniciar el entorno de ejecución: {error}"
+
+#: src/mcp/mod.rs
+msgid "Could not start the server thread: {error}"
+msgstr "No se ha podido iniciar el hilo del servidor: {error}"
+
+#: src/host/mcp/mod.rs
+msgid "Give the client a short name"
+msgstr "Ponle un nombre corto al cliente"
+
+#: src/model/mcp/mod.rs
+msgid "IPv6 link-local addresses are not supported"
+msgstr "Las direcciones IPv6 de enlace local no se admiten"
+
+#: src/mcp/mod.rs
+msgid "Listening on a network interface needs a TLS certificate; refusing to serve bearer tokens over plain HTTP"
+msgstr "Escuchar en una interfaz de red requiere un certificado TLS; no se servirán tokens de portador por HTTP sin cifrar"
+
+#: src/host/mcp/mod.rs
+msgid "MCP access was reset: every credential is revoked and the server is off"
+msgstr "Se ha restablecido el acceso MCP: todas las credenciales están revocadas y el servidor está apagado"
+
+#: src/host/mcp/mod.rs
+msgid "MCP settings are unreadable; nothing can be changed"
+msgstr "Los ajustes de MCP no se pueden leer; no se puede cambiar nada"
+
+#: src/model/mcp/mod.rs
+msgid "Pick one interface address, not 0.0.0.0 or ::"
+msgstr "Elige una dirección de interfaz concreta, no 0.0.0.0 ni ::"
+
+#: src/mcp/mod.rs
+msgid "Port {port} is already in use"
+msgstr "El puerto {port} ya está en uso"
+
+#: src/host/mcp/mod.rs
+msgid "Saved MCP settings could not be read, so the server stays off ({error})"
+msgstr "No se han podido leer los ajustes de MCP guardados, así que el servidor sigue apagado ({error})"
+
+#: src/mcp/mod.rs
+msgid "Server stopped"
+msgstr "Servidor detenido"
+
+#: src/host/mcp/mod.rs
+msgid "The MCP credentials could not be sealed, so the server stays off ({error})"
+msgstr "No se han podido proteger las credenciales de MCP, así que el servidor sigue apagado ({error})"
+
+#: src/mcp/mod.rs
+msgid "The MCP server did not start"
+msgstr "El servidor MCP no se ha iniciado"
+
+#: src/mcp/mod.rs
+msgid "The MCP server stopped unexpectedly"
+msgstr "El servidor MCP se ha detenido de forma inesperada"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate does not fit its key: {error}"
+msgstr "El certificado TLS no corresponde a su clave: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate does not name {address}"
+msgstr "El certificado TLS no incluye {address}"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate is not usable: {error}"
+msgstr "El certificado TLS no se puede usar: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate is unreadable: {error}"
+msgstr "El certificado TLS no se puede leer: {error}"
+
+#: src/mcp/mod.rs
+msgid "The TLS certificate was made for {made_for}, not {ip}"
+msgstr "El certificado TLS se creó para {made_for}, no para {ip}"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file cannot be decrypted by this Windows user (error {code}); it was made by another account or machine, or is damaged"
+msgstr "Este usuario de Windows no puede descifrar el archivo TLS (error {code}); lo creó otra cuenta u otro equipo, o está dañado"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no address line"
+msgstr "El archivo TLS no tiene línea de dirección"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no certificate"
+msgstr "El archivo TLS no contiene ningún certificado"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no directory"
+msgstr "El archivo TLS no tiene directorio"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no key"
+msgstr "El archivo TLS no contiene ninguna clave"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file is not protected for this Windows user, so it was not used"
+msgstr "El archivo TLS no está protegido para este usuario de Windows, así que no se ha usado"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file is not text"
+msgstr "El archivo TLS no es de texto"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file is too large"
+msgstr "El archivo TLS es demasiado grande"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS key is unreadable: {error}"
+msgstr "La clave TLS no se puede leer: {error}"
+
+#: src/host/mcp/mod.rs
+msgid "There is no folder to keep the TLS certificate in"
+msgstr "No hay ninguna carpeta donde guardar el certificado TLS"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "Windows could not protect the TLS key (error {code})"
+msgstr "Windows no ha podido proteger la clave TLS (error {code})"
+
+#: src/mcp/transport/auth.rs
+msgid "no secure random source: {error}"
+msgstr "sin fuente aleatoria segura: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "{error} ({path})"
+msgstr "{error} ({path})"
+
+#: src/mcp/mod.rs
+msgid "{ip} is this machine's own address: use loopback"
+msgstr "{ip} es la dirección propia de este equipo: usa loopback"
+
+#: src/mcp/transport/tls.rs
+msgid "{path} can be read by others and could not be made private: {error}"
+msgstr "{path} puede ser leído por otros y no se ha podido hacer privado: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "{path} is not a regular file, so it was not used"
+msgstr "{path} no es un archivo normal, así que no se ha usado"

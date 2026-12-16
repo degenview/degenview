@@ -26959,3 +26959,235 @@ msgstr "Живые цены с вашего счёта MetaTrader 5 через �
 #: src/ui/settings/data_sources/kinds.rs
 msgid "Pick where the data comes from."
 msgstr "Выберите, откуда берутся данные."
+
+
+#: src/model/mcp/mod.rs
+msgid "A broadcast address cannot be listened on"
+msgstr "Широковещательный адрес нельзя прослушивать"
+
+#: src/model/mcp/mod.rs
+msgid "A multicast address cannot be listened on"
+msgstr "Многоадресный адрес нельзя прослушивать"
+
+#: src/mcp/transport/tls.rs
+msgid "Another DegenView has held {path} for {count} second; try again in a moment"
+msgid_plural "Another DegenView has held {path} for {count} seconds; try again in a moment"
+msgstr[0] "Другой экземпляр DegenView удерживает {path} уже {count} секунду; повторите попытку чуть позже"
+msgstr[1] "Другой экземпляр DegenView удерживает {path} уже {count} секунды; повторите попытку чуть позже"
+msgstr[2] "Другой экземпляр DegenView удерживает {path} уже {count} секунд; повторите попытку чуть позже"
+
+#: src/host/mcp/mod.rs
+msgid "At most {count} client is supported"
+msgid_plural "At most {count} clients are supported"
+msgstr[0] "Поддерживается не более {count} клиента"
+msgstr[1] "Поддерживается не более {count} клиентов"
+msgstr[2] "Поддерживается не более {count} клиентов"
+
+#: src/host/mcp/mod.rs
+msgid "Choose a port between 1024 and 65535"
+msgstr "Выберите порт от 1024 до 65535"
+
+#: src/host/mcp/mod.rs
+msgid "Could not clear the activity log"
+msgstr "Не удалось очистить журнал активности"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not clear {path}: {error}"
+msgstr "Не удалось очистить {path}: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not configure TLS: {error}"
+msgstr "Не удалось настроить TLS: {error}"
+
+#: src/mcp/mod.rs
+msgid "Could not configure the listener: {error}"
+msgstr "Не удалось настроить прослушивание: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not create {path}: {error}"
+msgstr "Не удалось создать {path}: {error}"
+
+#: src/mcp/mod.rs
+msgid "Could not listen on port {port}: {error}"
+msgstr "Не удалось начать прослушивание порта {port}: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not lock {path}: {error}"
+msgstr "Не удалось заблокировать {path}: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not make a certificate: {error}"
+msgstr "Не удалось создать сертификат: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not make a key: {error}"
+msgstr "Не удалось создать ключ: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not open {path}: {error}"
+msgstr "Не удалось открыть {path}: {error}"
+
+#: src/mcp/mod.rs
+msgid "Could not read the listening address: {error}"
+msgstr "Не удалось определить адрес прослушивания: {error}"
+
+#: src/host/mcp/mod.rs
+msgid "Could not save the MCP clients"
+msgstr "Не удалось сохранить клиентов MCP"
+
+#: src/host/mcp/mod.rs
+msgid "Could not save the MCP permissions"
+msgstr "Не удалось сохранить разрешения MCP"
+
+#: src/host/mcp/mod.rs
+msgid "Could not save the MCP settings"
+msgstr "Не удалось сохранить настройки MCP"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not save {path}: {error}"
+msgstr "Не удалось сохранить {path}: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not sign the certificate: {error}"
+msgstr "Не удалось подписать сертификат: {error}"
+
+#: src/mcp/mod.rs
+msgid "Could not start the runtime: {error}"
+msgstr "Не удалось запустить среду выполнения: {error}"
+
+#: src/mcp/mod.rs
+msgid "Could not start the server thread: {error}"
+msgstr "Не удалось запустить поток сервера: {error}"
+
+#: src/host/mcp/mod.rs
+msgid "Give the client a short name"
+msgstr "Дайте клиенту короткое имя"
+
+#: src/model/mcp/mod.rs
+msgid "IPv6 link-local addresses are not supported"
+msgstr "Адреса IPv6 link-local не поддерживаются"
+
+#: src/mcp/mod.rs
+msgid "Listening on a network interface needs a TLS certificate; refusing to serve bearer tokens over plain HTTP"
+msgstr "Для прослушивания сетевого интерфейса нужен сертификат TLS; Bearer-токены по обычному HTTP не передаются"
+
+#: src/host/mcp/mod.rs
+msgid "MCP access was reset: every credential is revoked and the server is off"
+msgstr "Доступ MCP сброшен: все учётные данные отозваны, сервер выключен"
+
+#: src/host/mcp/mod.rs
+msgid "MCP settings are unreadable; nothing can be changed"
+msgstr "Настройки MCP не удаётся прочитать; изменить ничего нельзя"
+
+#: src/model/mcp/mod.rs
+msgid "Pick one interface address, not 0.0.0.0 or ::"
+msgstr "Выберите один адрес интерфейса, а не 0.0.0.0 или ::"
+
+#: src/mcp/mod.rs
+msgid "Port {port} is already in use"
+msgstr "Порт {port} уже занят"
+
+#: src/host/mcp/mod.rs
+msgid "Saved MCP settings could not be read, so the server stays off ({error})"
+msgstr "Не удалось прочитать сохранённые настройки MCP, поэтому сервер остаётся выключенным ({error})"
+
+#: src/mcp/mod.rs
+msgid "Server stopped"
+msgstr "Сервер остановлен"
+
+#: src/host/mcp/mod.rs
+msgid "The MCP credentials could not be sealed, so the server stays off ({error})"
+msgstr "Не удалось зашифровать учётные данные MCP, поэтому сервер остаётся выключенным ({error})"
+
+#: src/mcp/mod.rs
+msgid "The MCP server did not start"
+msgstr "MCP-сервер не запустился"
+
+#: src/mcp/mod.rs
+msgid "The MCP server stopped unexpectedly"
+msgstr "MCP-сервер неожиданно остановился"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate does not fit its key: {error}"
+msgstr "Сертификат TLS не подходит к своему ключу: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate does not name {address}"
+msgstr "В сертификате TLS не указан адрес {address}"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate is not usable: {error}"
+msgstr "Сертификат TLS нельзя использовать: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate is unreadable: {error}"
+msgstr "Не удаётся прочитать сертификат TLS: {error}"
+
+#: src/mcp/mod.rs
+msgid "The TLS certificate was made for {made_for}, not {ip}"
+msgstr "Сертификат TLS создан для {made_for}, а не для {ip}"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file cannot be decrypted by this Windows user (error {code}); it was made by another account or machine, or is damaged"
+msgstr "Этот пользователь Windows не может расшифровать файл TLS (ошибка {code}): он создан другой учётной записью или на другом компьютере либо повреждён"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no address line"
+msgstr "В файле TLS нет строки с адресом"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no certificate"
+msgstr "В файле TLS нет сертификата"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no directory"
+msgstr "У файла TLS нет родительской папки"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no key"
+msgstr "В файле TLS нет ключа"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file is not protected for this Windows user, so it was not used"
+msgstr "Файл TLS не защищён для этого пользователя Windows, поэтому не был использован"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file is not text"
+msgstr "Файл TLS не является текстовым"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file is too large"
+msgstr "Файл TLS слишком большой"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS key is unreadable: {error}"
+msgstr "Не удаётся прочитать ключ TLS: {error}"
+
+#: src/host/mcp/mod.rs
+msgid "There is no folder to keep the TLS certificate in"
+msgstr "Нет папки для хранения сертификата TLS"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "Windows could not protect the TLS key (error {code})"
+msgstr "Windows не удалось защитить ключ TLS (ошибка {code})"
+
+#: src/mcp/transport/auth.rs
+msgid "no secure random source: {error}"
+msgstr "нет надёжного источника случайных чисел: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "{error} ({path})"
+msgstr "{error} ({path})"
+
+#: src/mcp/mod.rs
+msgid "{ip} is this machine's own address: use loopback"
+msgstr "{ip} — собственный адрес этого компьютера: используйте loopback"
+
+#: src/mcp/transport/tls.rs
+msgid "{path} can be read by others and could not be made private: {error}"
+msgstr "{path} могут прочитать другие пользователи, а сделать файл закрытым не удалось: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "{path} is not a regular file, so it was not used"
+
+msgstr "{path} не является обычным файлом, поэтому не был использован"

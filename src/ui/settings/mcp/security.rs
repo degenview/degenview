@@ -92,7 +92,7 @@ pub fn parse_interface(text: &str) -> Result<BindMode, String> {
     match BindMode::interface(address) {
         Ok(BindMode::Loopback) => Err(crate::platform::mcp_address_is_loopback().into()),
         Ok(bind) => Ok(bind),
-        Err(error) => Err(error.to_string()),
+        Err(error) => Err(error.message()),
     }
 }
 

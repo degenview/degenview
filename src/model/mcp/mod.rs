@@ -570,6 +570,20 @@ pub enum BindError {
     LinkLocalV6,
 }
 
+impl BindError {
+    /// What the person who typed the address reads, in the language in use. The `#[error]` text is
+    /// English for logs and tests.
+    pub fn message(&self) -> String {
+        match self {
+            Self::Unspecified => tr!("Pick one interface address, not 0.0.0.0 or ::"),
+            Self::Multicast => tr!("A multicast address cannot be listened on"),
+            Self::Broadcast => tr!("A broadcast address cannot be listened on"),
+            Self::LinkLocalV6 => tr!("IPv6 link-local addresses are not supported"),
+        }
+        .to_owned()
+    }
+}
+
 impl BindMode {
     /// The mode for listening on `ip`. A loopback address is [`BindMode::Loopback`], so there is
     /// one way to say it.

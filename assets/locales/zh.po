@@ -25010,3 +25010,229 @@ msgstr "来自你的 MetaTrader 5 账户的实时价格，通过一个小型桥�
 #: src/ui/settings/data_sources/kinds.rs
 msgid "Pick where the data comes from."
 msgstr "选择数据的来源。"
+
+#: src/model/mcp/mod.rs
+msgid "A broadcast address cannot be listened on"
+msgstr "无法监听广播地址"
+
+#: src/model/mcp/mod.rs
+msgid "A multicast address cannot be listened on"
+msgstr "无法监听组播地址"
+
+#: src/mcp/transport/tls.rs
+msgid "Another DegenView has held {path} for {count} second; try again in a moment"
+msgid_plural "Another DegenView has held {path} for {count} seconds; try again in a moment"
+msgstr[0] "另一个 DegenView 已占用 {path} {count} 秒，请稍后重试"
+
+#: src/host/mcp/mod.rs
+msgid "At most {count} client is supported"
+msgid_plural "At most {count} clients are supported"
+msgstr[0] "最多支持 {count} 个客户端"
+
+#: src/host/mcp/mod.rs
+msgid "Choose a port between 1024 and 65535"
+msgstr "请选择 1024 到 65535 之间的端口"
+
+#: src/host/mcp/mod.rs
+msgid "Could not clear the activity log"
+msgstr "无法清除活动日志"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not clear {path}: {error}"
+msgstr "无法清除 {path}：{error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not configure TLS: {error}"
+msgstr "无法配置 TLS：{error}"
+
+#: src/mcp/mod.rs
+msgid "Could not configure the listener: {error}"
+msgstr "无法配置监听器：{error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not create {path}: {error}"
+msgstr "无法创建 {path}：{error}"
+
+#: src/mcp/mod.rs
+msgid "Could not listen on port {port}: {error}"
+msgstr "无法监听端口 {port}：{error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not lock {path}: {error}"
+msgstr "无法锁定 {path}：{error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not make a certificate: {error}"
+msgstr "无法生成证书：{error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not make a key: {error}"
+msgstr "无法生成密钥：{error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not open {path}: {error}"
+msgstr "无法打开 {path}：{error}"
+
+#: src/mcp/mod.rs
+msgid "Could not read the listening address: {error}"
+msgstr "无法读取监听地址：{error}"
+
+#: src/host/mcp/mod.rs
+msgid "Could not save the MCP clients"
+msgstr "无法保存 MCP 客户端"
+
+#: src/host/mcp/mod.rs
+msgid "Could not save the MCP permissions"
+msgstr "无法保存 MCP 权限"
+
+#: src/host/mcp/mod.rs
+msgid "Could not save the MCP settings"
+msgstr "无法保存 MCP 设置"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not save {path}: {error}"
+msgstr "无法保存 {path}：{error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not sign the certificate: {error}"
+msgstr "无法为证书签名：{error}"
+
+#: src/mcp/mod.rs
+msgid "Could not start the runtime: {error}"
+msgstr "无法启动运行时：{error}"
+
+#: src/mcp/mod.rs
+msgid "Could not start the server thread: {error}"
+msgstr "无法启动服务器线程：{error}"
+
+#: src/host/mcp/mod.rs
+msgid "Give the client a short name"
+msgstr "请为客户端起一个简短的名称"
+
+#: src/model/mcp/mod.rs
+msgid "IPv6 link-local addresses are not supported"
+msgstr "不支持 IPv6 链路本地地址"
+
+#: src/mcp/mod.rs
+msgid "Listening on a network interface needs a TLS certificate; refusing to serve bearer tokens over plain HTTP"
+msgstr "在网络接口上监听需要 TLS 证书；拒绝通过普通 HTTP 提供 Bearer 令牌服务"
+
+#: src/host/mcp/mod.rs
+msgid "MCP access was reset: every credential is revoked and the server is off"
+msgstr "MCP 访问已重置：所有凭据均已撤销，服务器已关闭"
+
+#: src/host/mcp/mod.rs
+msgid "MCP settings are unreadable; nothing can be changed"
+msgstr "无法读取 MCP 设置，因此无法更改任何内容"
+
+#: src/model/mcp/mod.rs
+msgid "Pick one interface address, not 0.0.0.0 or ::"
+msgstr "请选择一个具体的接口地址，而不是 0.0.0.0 或 ::"
+
+#: src/mcp/mod.rs
+msgid "Port {port} is already in use"
+msgstr "端口 {port} 已被占用"
+
+#: src/host/mcp/mod.rs
+msgid "Saved MCP settings could not be read, so the server stays off ({error})"
+msgstr "无法读取已保存的 MCP 设置，因此服务器保持关闭（{error}）"
+
+#: src/mcp/mod.rs
+msgid "Server stopped"
+msgstr "服务器已停止"
+
+#: src/host/mcp/mod.rs
+msgid "The MCP credentials could not be sealed, so the server stays off ({error})"
+msgstr "无法为 MCP 凭据生成校验标记，因此服务器保持关闭（{error}）"
+
+#: src/mcp/mod.rs
+msgid "The MCP server did not start"
+msgstr "MCP 服务器未能启动"
+
+#: src/mcp/mod.rs
+msgid "The MCP server stopped unexpectedly"
+msgstr "MCP 服务器意外停止"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate does not fit its key: {error}"
+msgstr "TLS 证书与其密钥不匹配：{error}"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate does not name {address}"
+msgstr "TLS 证书中不包含 {address}"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate is not usable: {error}"
+msgstr "TLS 证书无法使用：{error}"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate is unreadable: {error}"
+msgstr "无法读取 TLS 证书：{error}"
+
+#: src/mcp/mod.rs
+msgid "The TLS certificate was made for {made_for}, not {ip}"
+msgstr "此 TLS 证书是为 {made_for} 生成的，而不是 {ip}"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file cannot be decrypted by this Windows user (error {code}); it was made by another account or machine, or is damaged"
+msgstr "此 Windows 用户无法解密该 TLS 文件（错误 {code}）；它由其他账户或其他电脑生成，或已损坏"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no address line"
+msgstr "TLS 文件中没有地址行"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no certificate"
+msgstr "TLS 文件中没有证书"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no directory"
+msgstr "TLS 文件没有所在目录"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no key"
+msgstr "TLS 文件中没有密钥"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file is not protected for this Windows user, so it was not used"
+msgstr "该 TLS 文件未针对此 Windows 用户加以保护，因此未被使用"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file is not text"
+msgstr "TLS 文件不是文本"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file is too large"
+msgstr "TLS 文件过大"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS key is unreadable: {error}"
+msgstr "无法读取 TLS 密钥：{error}"
+
+#: src/host/mcp/mod.rs
+msgid "There is no folder to keep the TLS certificate in"
+msgstr "没有可用于保存 TLS 证书的文件夹"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "Windows could not protect the TLS key (error {code})"
+msgstr "Windows 无法保护 TLS 密钥（错误 {code}）"
+
+#: src/mcp/transport/auth.rs
+msgid "no secure random source: {error}"
+msgstr "没有安全的随机数来源：{error}"
+
+#: src/mcp/transport/tls.rs
+msgid "{error} ({path})"
+msgstr "{error}（{path}）"
+
+#: src/mcp/mod.rs
+msgid "{ip} is this machine's own address: use loopback"
+msgstr "{ip} 是本机自身的地址，请使用回环地址"
+
+#: src/mcp/transport/tls.rs
+msgid "{path} can be read by others and could not be made private: {error}"
+msgstr "其他人可以读取 {path}，且无法将其设为私有：{error}"
+
+#: src/mcp/transport/tls.rs
+msgid "{path} is not a regular file, so it was not used"
+msgstr "{path} 不是普通文件，因此未被使用"
