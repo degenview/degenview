@@ -118,7 +118,7 @@ fn import_sheet_height(text: String) -> f32 {
     }
     ctx.memory(|memory| {
         memory
-            .area_rect(Id::new("watchlist-import"))
+            .area_rect(Id::unique("watchlist-import"))
             .map_or(0.0, |rect| rect.height())
     })
 }
@@ -181,7 +181,7 @@ fn the_import_box_takes_a_click_below_its_text_and_typing() {
         frame(&mut state, Vec::new());
     }
     let sheet = ctx
-        .memory(|memory| memory.area_rect(Id::new("watchlist-import")))
+        .memory(|memory| memory.area_rect(Id::unique("watchlist-import")))
         .unwrap();
     // Well under the one line of text, inside the 155 pt box (it spans about 140 to 280).
     let at = Pos2::new(sheet.center().x, sheet.top() + 250.0);
