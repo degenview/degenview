@@ -1,0 +1,30 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "Pine script inputs marked as inline now sit together on one row in script settings and Pine Studio.",
+      "de": "Als inline markierte Pine-Skript-Eingaben stehen jetzt in den Skripteinstellungen und im Pine Studio nebeneinander in einer Zeile.",
+      "es": "Las entradas de scripts de Pine marcadas como en línea ahora se muestran juntas en una sola fila en los ajustes del script y en Pine Studio.",
+      "hi": "इनलाइन के रूप में चिह्नित Pine स्क्रिप्ट इनपुट अब स्क्रिप्ट सेटिंग्स और Pine Studio में एक ही पंक्ति में एक साथ दिखाई देते हैं।",
+      "ru": "Встроенные (inline) параметры скриптов Pine теперь отображаются вместе в одной строке в настройках скрипта и в Pine Studio.",
+      "zh": "标记为内联（inline）的 Pine 脚本输入参数现在会在脚本设置和 Pine Studio 中并排显示在同一行。",
+      "pl": "Parametry skryptów Pine oznaczone jako inline są teraz wyświetlane razem w jednym wierszu w ustawieniach skryptu i w Pine Studio.",
+      "zh-Hant": "標記為內嵌（inline）的 Pine 腳本輸入參數，現在會在腳本設定和 Pine Studio 中並排顯示在同一列。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 2,
+    "text": {
+      "en": "Pine script inputs without a group now appear under the group declared before them, as on TradingView, instead of all at the top.",
+      "de": "Pine-Skript-Eingaben ohne Gruppe erscheinen jetzt wie bei TradingView unter der zuvor deklarierten Gruppe, statt alle oben.",
+      "es": "Las entradas de scripts de Pine sin grupo ahora aparecen bajo el grupo declarado antes, como en TradingView, en lugar de todas arriba.",
+      "hi": "बिना समूह वाले Pine स्क्रिप्ट इनपुट अब TradingView की तरह उससे पहले घोषित समूह के नीचे दिखते हैं, सभी ऊपर नहीं।",
+      "ru": "Параметры скриптов Pine без группы теперь отображаются под ранее объявленной группой, как в TradingView, а не все вверху.",
+      "zh": "没有分组的 Pine 脚本输入参数现在会像 TradingView 一样显示在前面声明的分组下方，而不是全部排在最上面。",
+      "pl": "Parametry skryptów Pine bez grupy pojawiają się teraz pod wcześniej zadeklarowaną grupą, tak jak w TradingView, zamiast wszystkie na górze.",
+      "zh-Hant": "沒有分組的 Pine 腳本輸入參數，現在會像 TradingView 一樣顯示在前面宣告的分組下方，而不是全部排在最上面。"
+    }
+  }
+]

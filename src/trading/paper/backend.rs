@@ -65,6 +65,7 @@ fn code(currency: PaperCurrency) -> &'static str {
         PaperCurrency::Eur => "EUR",
         PaperCurrency::Gbp => "GBP",
         PaperCurrency::Jpy => "JPY",
+        PaperCurrency::Vnd => "VND",
         PaperCurrency::Usdt => "USDT",
         PaperCurrency::Usdc => "USDC",
     }

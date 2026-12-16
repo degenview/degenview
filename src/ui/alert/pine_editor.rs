@@ -1584,15 +1584,8 @@ fn input_rows(ui: &mut Ui, state: &mut PineAlertEditorState, right: f32) {
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.spacing_mut().item_spacing.y = 0.0;
-            for (group, inputs) in crate::pine_studio::inputs::groups(&state.schema) {
-                let inputs: Vec<&InputDefinition> = inputs
-                    .into_iter()
-                    .filter(|input| is_listed(input))
-                    .collect();
-                if inputs.is_empty() {
-                    continue;
-                }
-                match group {
+            for section in crate::pine_studio::inputs::sections(&state.schema.inputs, is_listed) {
+                match section.title {
                     Some(group) => {
                         ui.add_space(14.0);
                         ui.label(kit::text(
@@ -1605,7 +1598,7 @@ fn input_rows(ui: &mut Ui, state: &mut PineAlertEditorState, right: f32) {
                     }
                     None => ui.add_space(2.0),
                 }
-                for (index, row) in inline_rows(&inputs).into_iter().enumerate() {
+                for (index, row) in section.rows.into_iter().enumerate() {
                     if index > 0 {
                         kit::divider(ui);
                     }
@@ -1616,25 +1609,6 @@ fn input_rows(ui: &mut Ui, state: &mut PineAlertEditorState, right: f32) {
     for (id, value) in edits {
         values::apply_edit(&mut state.values, &state.schema, InputEdit::Set(id, value));
     }
-}
-
-/// `inputs` split into rows: a run of inputs that share an `inline` is one row, any other input a
-/// row of its own.
-fn inline_rows<'a>(inputs: &[&'a InputDefinition]) -> Vec<Vec<&'a InputDefinition>> {
-    let mut rows: Vec<Vec<&InputDefinition>> = Vec::new();
-    for &input in inputs {
-        let inline = input.inline.as_deref().filter(|inline| !inline.is_empty());
-        match rows.last_mut() {
-            Some(row)
-                if inline.is_some()
-                    && row[0].inline.as_deref().filter(|inline| !inline.is_empty()) == inline =>
-            {
-                row.push(input)
-            }
-            _ => rows.push(vec![input]),
-        }
-    }
-    rows
 }
 
 /// The least room the first input's title keeps beside its row's controls. A row whose controls
