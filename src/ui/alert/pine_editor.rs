@@ -1584,13 +1584,7 @@ fn input_rows(ui: &mut Ui, state: &mut PineAlertEditorState, right: f32) {
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.spacing_mut().item_spacing.y = 0.0;
-            let listed: Vec<&InputDefinition> = state
-                .schema
-                .inputs
-                .iter()
-                .filter(|input| is_listed(input))
-                .collect();
-            for section in crate::pine_studio::inputs::sections(listed) {
+            for section in crate::pine_studio::inputs::sections(&state.schema.inputs, is_listed) {
                 match section.title {
                     Some(group) => {
                         ui.add_space(14.0);

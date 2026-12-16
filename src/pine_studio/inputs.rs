@@ -111,7 +111,13 @@ pub struct Section<'a> {
 /// each first appears, and a group met again adds to its section. An input with no `group` belongs
 /// to the group most recently *started* (a group met again does not count), after that group's
 /// own inputs; those declared before any group stay at the top with no heading.
-pub fn sections<'a>(inputs: impl IntoIterator<Item = &'a InputDefinition>) -> Vec<Section<'a>> {
+///
+/// Only the inputs `keep` says yes to are listed, but the layout is made from all of them: a
+/// group none of whose inputs is kept still decides where the ungrouped ones after it go.
+pub fn sections<'a>(
+    inputs: impl IntoIterator<Item = &'a InputDefinition>,
+    keep: impl Fn(&InputDefinition) -> bool,
+) -> Vec<Section<'a>> {
     type Row<'a> = Vec<&'a InputDefinition>;
     /// What inputs must share to be one row: their declared group and `inline` key.
     type Key<'a> = (Option<&'a str>, &'a str);
@@ -164,7 +170,17 @@ pub fn sections<'a>(inputs: impl IntoIterator<Item = &'a InputDefinition>) -> Ve
         .into_iter()
         .map(|block| Section {
             title: block.title,
-            rows: block.own.into_iter().chain(block.taken_in).collect(),
+            rows: block
+                .own
+                .into_iter()
+                .chain(block.taken_in)
+                .map(|row| {
+                    row.into_iter()
+                        .filter(|input| keep(input))
+                        .collect::<Vec<_>>()
+                })
+                .filter(|row| !row.is_empty())
+                .collect(),
         })
         .filter(|section| !section.rows.is_empty())
         .collect()
@@ -292,8 +308,7 @@ pub fn cards(
 ) -> Vec<InputEdit> {
     let mut edits = Vec::new();
     ui.spacing_mut().item_spacing.y = if compact { 4.0 } else { 12.0 };
-    let shown: Vec<&InputDefinition> = schema.inputs.iter().filter(|input| shown(input)).collect();
-    for section in sections(shown) {
+    for section in sections(&schema.inputs, shown) {
         if let Some(title) = section.title {
             ui.add_space(if compact { 4.0 } else { 6.0 });
             ui.label(crate::ui::kit::text(
@@ -1727,7 +1742,7 @@ mod tests {
 
     /// What `sections` makes of `inputs`: each block's heading and the ids of its rows.
     fn layout(inputs: &[InputDefinition]) -> Vec<(Option<&str>, Vec<Vec<&str>>)> {
-        sections(inputs)
+        sections(inputs, |_| true)
             .into_iter()
             .map(|section| {
                 let rows = section
@@ -1804,6 +1819,33 @@ mod tests {
                 (Some("G2"), vec![vec!["g2a"], vec!["u3"]]),
             ]
         );
+    }
+
+    #[test]
+    fn what_is_left_out_does_not_move_the_inputs_that_stay() {
+        // As the Confirm Inputs sheet lists only `confirm` inputs: the group that has none still
+        // holds the ungrouped one after it.
+        let mut confirmed = int_in("keep", None, None);
+        confirmed.confirm = true;
+        let inputs = [
+            int_in("t0", None, None),
+            int_in("a1", Some("G1"), None),
+            confirmed,
+            int_in("g2a", Some("G2"), None),
+        ];
+        let kept: Vec<_> = sections(&inputs, |input| input.confirm)
+            .into_iter()
+            .map(|section| {
+                let rows: Vec<Vec<&str>> = section
+                    .rows
+                    .iter()
+                    .map(|row| row.iter().map(|input| input.id.as_str()).collect())
+                    .collect();
+                (section.title, rows)
+            })
+            .collect();
+        // Not at the top, where leaving G1 out would have put it.
+        assert_eq!(kept, vec![(Some("G1"), vec![vec!["keep"]])]);
     }
 
     #[test]
