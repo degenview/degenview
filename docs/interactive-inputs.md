@@ -69,9 +69,9 @@ settings dialog (510 px of content):
   second, `Another` alone on the third. Declaration order is kept; nothing is balanced.
 - Fields keep one fixed width (100 px; a string longer than that is clipped, not squeezed), so no
   control ever overflows or shrinks to make room.
-- A wrapped line starts 12 px in from the first line (the gap before each item is kept). Lines have
-  no extra space between them. We do not copy the indent: wrapped lines start at the card's left
-  edge.
+- A wrapped line starts 12 px in from the first line (the gap before each item is kept), so it has
+  12 px less room. Lines are 8 px apart between their fields. We copy the indent
+  (`INLINE_HANG`); we do not copy the 100 px text field, which also serves single inputs.
 
 ## Decided, not measured
 

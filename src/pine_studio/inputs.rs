@@ -344,6 +344,8 @@ pub fn cards(
 const INLINE_LABEL_GAP: f32 = 6.0;
 const INLINE_ITEM_GAP: f32 = 12.0;
 const INLINE_LINE_GAP: f32 = 8.0;
+/// How far a wrapped line starts in from the first, as in TradingView's settings dialog.
+const INLINE_HANG: f32 = 12.0;
 /// The room an item is measured in: more than any row will have.
 const UNBOUNDED: f32 = 10_000.0;
 
@@ -385,21 +387,29 @@ fn card(
 }
 
 /// Splits items of known `widths` into horizontal lines that fit within `max_width`, keeping each
-/// item whole (never splitting a label from its control).
-fn wrap_inline_items(widths: &[f32], max_width: f32, gap: f32) -> Vec<std::ops::Range<usize>> {
+/// item whole (never splitting a label from its control). Every line after the first starts `hang`
+/// in from the left edge, so it has that much less room.
+fn wrap_inline_items(
+    widths: &[f32],
+    max_width: f32,
+    gap: f32,
+    hang: f32,
+) -> Vec<std::ops::Range<usize>> {
     let mut lines = Vec::new();
     if widths.is_empty() {
         return lines;
     }
     let mut start = 0;
     let mut used = widths[0];
+    let mut limit = max_width;
     for (index, &width) in widths.iter().enumerate().skip(1) {
-        if used + gap + width <= max_width {
+        if used + gap + width <= limit {
             used += gap + width;
         } else {
             lines.push(start..index);
             start = index;
             used = width;
+            limit = max_width - hang;
         }
     }
     lines.push(start..widths.len());
@@ -447,11 +457,13 @@ fn inline_card(
     // One line of items: each one's title and control, with its width noted.
     let draw_line = |ui: &mut Ui,
                      range: std::ops::Range<usize>,
+                     indent: f32,
                      widths: &mut [f32],
                      edits: &mut Vec<InputEdit>| {
         ui.horizontal(|ui| {
             ui.set_min_height(line_height);
             ui.spacing_mut().item_spacing.x = INLINE_ITEM_GAP;
+            ui.add_space(indent);
             for index in range {
                 let (input, current) = (inputs[index], currents[index]);
                 let title = input.label();
@@ -492,8 +504,12 @@ fn inline_card(
         ui.spacing_mut().item_spacing.y = INLINE_LINE_GAP;
         match &known {
             Some(known) => {
-                for range in wrap_inline_items(known, room, INLINE_ITEM_GAP) {
-                    draw_line(ui, range, &mut widths, &mut edits);
+                for (line, range) in wrap_inline_items(known, room, INLINE_ITEM_GAP, INLINE_HANG)
+                    .into_iter()
+                    .enumerate()
+                {
+                    let indent = if line == 0 { 0.0 } else { INLINE_HANG };
+                    draw_line(ui, range, indent, &mut widths, &mut edits);
                 }
             }
             None => {
@@ -506,7 +522,13 @@ fn inline_card(
                         .invisible()
                         .max_rect(egui::Rect::from_min_size(at, vec2(UNBOUNDED, line_height))),
                 );
-                draw_line(&mut unseen, 0..inputs.len(), &mut widths, &mut Vec::new());
+                draw_line(
+                    &mut unseen,
+                    0..inputs.len(),
+                    0.0,
+                    &mut widths,
+                    &mut Vec::new(),
+                );
                 ui.allocate_space(vec2(0.0, line_height));
             }
         }
@@ -1903,21 +1925,36 @@ mod tests {
     #[test]
     fn wrap_inline_items_packs_lines_without_exceeding_width() {
         assert_eq!(
-            wrap_inline_items(&[], 300.0, 12.0),
+            wrap_inline_items(&[], 300.0, 12.0, 0.0),
             Vec::<std::ops::Range<usize>>::new()
         );
         assert_eq!(
-            wrap_inline_items(&[80.0, 90.0, 44.0], 300.0, 12.0),
+            wrap_inline_items(&[80.0, 90.0, 44.0], 300.0, 12.0, 0.0),
             vec![0..3]
         );
         assert_eq!(
-            wrap_inline_items(&[150.0, 150.0, 80.0], 300.0, 12.0),
+            wrap_inline_items(&[150.0, 150.0, 80.0], 300.0, 12.0, 0.0),
             vec![0..1, 1..3]
         );
         // Even an item wider than the row gets its own line without looping or panicking.
         assert_eq!(
-            wrap_inline_items(&[400.0, 50.0], 200.0, 12.0),
+            wrap_inline_items(&[400.0, 50.0], 200.0, 12.0, 0.0),
             vec![0..1, 1..2]
+        );
+        // TradingView's measured row: 510 wide, wrapped lines hang 12 in.
+        let measured = [77.0, 161.0, 93.0, 143.0, 144.0, 161.0, 133.0, 167.0];
+        assert_eq!(
+            wrap_inline_items(&measured, 510.0, 12.0, 12.0),
+            vec![0..4, 4..7, 7..8]
+        );
+        // A wrapped line has `hang` less room: 100 + 12 + 100 fits 212, not 211.
+        assert_eq!(
+            wrap_inline_items(&[300.0, 100.0, 100.0], 300.0, 12.0, 12.0),
+            vec![0..1, 1..3]
+        );
+        assert_eq!(
+            wrap_inline_items(&[300.0, 100.0, 100.0], 211.0, 12.0, 12.0),
+            vec![0..1, 1..2, 2..3]
         );
     }
 
