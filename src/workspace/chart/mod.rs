@@ -646,6 +646,7 @@ impl Chart {
             source: self.source,
             symbol: &self.symbol,
             timeframe,
+            session: self.shown_session,
             newest: self.candles.last(),
             now_ms,
             data_age_ms: self.last_data_ms.map(|at| now_ms - at),

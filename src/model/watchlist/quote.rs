@@ -427,7 +427,7 @@ pub fn evaluate_freshness(
     // A currency market rests over the weekend, and a future also in the hours its exchange keeps
     // between sessions.
     let shut = match source.contract(symbol) {
-        Some(_) => !source.trades_at(symbol, market_ms),
+        Some(_) => !source.trades_at(symbol, SessionMode::Regular, market_ms),
         None => kept && !forex::is_open(now_ms),
     };
     // A European ETF or a Saudi share trades on its own exchange's hours.
