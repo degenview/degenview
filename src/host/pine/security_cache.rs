@@ -18,11 +18,14 @@ use degenview_market_core::Kline;
 use degenview_market_core::lock::lock;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Weak};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// How long an answer is given again without asking the source, so scripts that read the same
 /// series do not each fetch it.
 const TTL_MS: i64 = 30_000;
+
+/// Avoid repeat calls from independent runs that use the same temporarily unavailable market.
+const ALERT_RETRY: Duration = Duration::from_secs(5);
 
 /// One series as one chart reads it: where the chart starts decides how far back it reaches, and its
 /// bar length whether the series is of intrabars.
@@ -251,6 +254,7 @@ pub(super) struct SeriesCache {
     /// The slots somebody is asking the source for. Only the same ask is waited for: a chart that
     /// reads another reach of the series is never behind it.
     asks: Mutex<HashMap<Slot, Arc<Ask>>>,
+    failures: Mutex<HashMap<Slot, Instant>>,
 }
 
 /// Makes a series that starts elsewhere out of the candles held for it.
@@ -262,6 +266,7 @@ pub(super) struct Reader<'a> {
     hold: &'a SeriesHold,
     reach: Reaching<'a>,
     folded: bool,
+    backs_off: bool,
 }
 
 impl SeriesCache {
@@ -273,6 +278,7 @@ impl SeriesCache {
             hold,
             reach: &|_| Reach::Whole,
             folded: false,
+            backs_off: false,
         }
     }
 
@@ -353,6 +359,10 @@ impl SeriesCache {
 }
 
 impl<'a> Reader<'a> {
+    pub(super) fn backing_off(self, backs_off: bool) -> Self {
+        Self { backs_off, ..self }
+    }
+
     /// The series' candles are folded from finer ones, so the chart's end decides what the one it
     /// falls inside of holds. A venue's own candle is whole wherever the chart ends.
     pub(super) fn folded(self, folded: bool) -> Self {
@@ -418,12 +428,23 @@ impl<'a> Reader<'a> {
         let ask = self.cache.ask(&slot);
         let mut failed = lock(&ask);
         // The one it waited for was not answered: nor is this, yet.
-        if failed.is_some_and(|at| at >= came) {
+        if failed.is_some_and(|at| at >= came)
+            || self.backs_off
+                && lock(&self.cache.failures)
+                    .get(&slot)
+                    .is_some_and(|at| at.elapsed() < ALERT_RETRY)
+        {
             return None;
         }
         let answer = self.ask_source(&slot, end_ms, settle_ms, now_ms, all, since);
+        let mut failures = lock(&self.cache.failures);
+        failures.retain(|_, at| at.elapsed() < ALERT_RETRY);
         if answer.is_none() {
-            *failed = Some(Instant::now());
+            let now = Instant::now();
+            *failed = Some(now);
+            failures.insert(slot, now);
+        } else {
+            failures.remove(&slot);
         }
         answer
     }
@@ -1147,5 +1168,56 @@ mod tests {
             no_tail,
         );
         assert_eq!(later, Some(candles(&[0], 1.0)));
+    }
+
+    #[test]
+    fn one_hundred_alert_runs_and_a_chart_share_requested_candles() {
+        let cache = SeriesCache::default();
+        let chart_hold = SeriesHold::default();
+        let alert_holds: Vec<_> = (0..100).map(|_| SeriesHold::default()).collect();
+        let calls = Cell::new(0);
+        for (index, hold) in std::iter::once(&chart_hold).chain(&alert_holds).enumerate() {
+            let answer = cache.held_by(hold).backing_off(index > 0).candles(
+                &key(),
+                chart(180),
+                SETTLE,
+                SEEDED,
+                || {
+                    calls.set(calls.get() + 1);
+                    Some(candles(&[0, 60, 120], 1.0))
+                },
+                no_tail,
+            );
+            assert_eq!(answer.unwrap().len(), 3);
+        }
+        assert_eq!(calls.get(), 1);
+        drop(chart_hold);
+        assert_eq!(cache.live(), 1);
+        drop(alert_holds);
+        assert_eq!(cache.live(), 0);
+    }
+
+    #[test]
+    fn sequential_alert_runs_share_the_requested_series_failure_backoff() {
+        let cache = SeriesCache::default();
+        let calls = Cell::new(0);
+        for _ in 0..100 {
+            let answer = cache
+                .held_by(&SeriesHold::default())
+                .backing_off(true)
+                .candles(
+                    &key(),
+                    chart(180),
+                    SETTLE,
+                    SEEDED,
+                    || {
+                        calls.set(calls.get() + 1);
+                        None
+                    },
+                    no_tail,
+                );
+            assert!(answer.is_none());
+        }
+        assert_eq!(calls.get(), 1);
     }
 }

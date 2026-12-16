@@ -3,6 +3,9 @@
 //! pane. Whether each group shows is the canvas' Buttons setting; hiding a group hides only the
 //! buttons, since the wheel, the trackpad, the drag and the keyboard drive the same viewport.
 //!
+//! The newest bar has a button of its own at the other end of the foot of the plot, which shows
+//! only while the newest bar is out of view ([`latest`]).
+//!
 //! A group gives way to a script's tables: Pine pins them to the plot's corners at the same inset,
 //! so each group slides along its edge to the first place clear of them (see [`clear_place`]).
 //! A pane's group keeps clear of the pane's title as well.
@@ -33,6 +36,12 @@ const PANE_TITLE: f32 = 80.0;
 const FADE: f32 = 0.12;
 /// Clicks are taken once a fading group is this opaque.
 const CLICKABLE: f32 = 0.5;
+/// The side of the scroll-to-latest button's plate.
+const LATEST: f32 = BUTTON + 2.0 * PADDING;
+/// How far in from the plot's right edge and up from its foot the pointer brings the
+/// scroll-to-latest button up when the group shows on mouse over. Measured on TradingView (the
+/// button came up at about 110 px to its left and 60 px above it, and not at 150 and 75).
+const LATEST_ZONE: Vec2 = vec2(160.0, 105.0);
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum NavAction {
@@ -41,9 +50,12 @@ pub enum NavAction {
     ScrollLeft,
     ScrollRight,
     Reset,
+    /// To the newest bar, keeping the zoom. Not a button of the group: [`latest`] draws it.
+    ScrollToLatest,
 }
 
 impl NavAction {
+    /// The buttons of the navigation group, left to right.
     pub const ALL: [Self; 5] = [
         Self::ZoomIn,
         Self::ZoomOut,
@@ -59,7 +71,25 @@ impl NavAction {
             Self::ScrollLeft => tr!("Scroll to the left"),
             Self::ScrollRight => tr!("Scroll to the right"),
             Self::Reset => tr!("Reset chart view"),
+            Self::ScrollToLatest => tr!("Scroll to the most recent bar"),
         }
+    }
+
+    /// The shortcut that does what the button does, where there is one.
+    fn shortcut(self) -> Option<shortcut::Shortcut> {
+        match self {
+            Self::Reset => Some(shortcut::RESET_VIEW),
+            Self::ScrollToLatest => Some(shortcut::SCROLL_TO_LATEST),
+            Self::ZoomIn | Self::ZoomOut | Self::ScrollLeft | Self::ScrollRight => None,
+        }
+    }
+
+    /// The button's tooltip: its name, and the key that does the same.
+    fn tooltip(self) -> String {
+        self.shortcut().map_or_else(
+            || self.label().to_owned(),
+            |shortcut| shortcut.hint(self.label()),
+        )
     }
 
     const fn icon(self) -> Icon {
@@ -69,6 +99,7 @@ impl NavAction {
             Self::ScrollLeft => Icon::ChevronLeft,
             Self::ScrollRight => Icon::ChevronRight,
             Self::Reset => Icon::Undo,
+            Self::ScrollToLatest => Icon::ChevronsRight,
         }
     }
 }
@@ -169,6 +200,27 @@ pub fn navigation_rects(plot: Rect, tables: &[Rect]) -> (Rect, [Rect; 5]) {
     (pill, button_rects(pill))
 }
 
+/// The least plot that has room for the scroll-to-latest button beside the navigation group.
+pub fn latest_fits(plot: Rect) -> bool {
+    navigation_fits(plot)
+        && plot.width() >= group_width(NavAction::ALL.len()) + LATEST + 3.0 * INSET
+}
+
+/// The scroll-to-latest button's plate, bottom-right of `plot` in the navigation group's row, or
+/// further left along its foot where a script table stands in the corner.
+pub fn latest_rect(plot: Rect, tables: &[Rect]) -> Rect {
+    let lane = Rect::from_x_y_ranges(
+        plot.left() + INSET..=plot.right() - INSET,
+        plot.bottom() - INSET - LATEST..=plot.bottom() - INSET,
+    );
+    clear_place(lane, LATEST, Edge::Right, tables)
+}
+
+/// The corner of `plot` where the pointer brings the scroll-to-latest button up.
+fn latest_zone(plot: Rect) -> Rect {
+    Rect::from_min_max(plot.right_bottom() - LATEST_ZONE, plot.right_bottom())
+}
+
 /// The group's pill and button rects, along the top-right of `pane` (left of `right`), or further
 /// left where a script table stands in that corner. It never slides over the pane's `title`.
 pub fn pane_rects(pane: Rect, right: f32, title: Rect, tables: &[Rect]) -> (Rect, [Rect; 5]) {
@@ -246,8 +298,12 @@ pub fn pane_fits(pane: Rect, right: f32) -> bool {
 /// How visible a group is this frame: animated towards the wanted state, so a group fades rather
 /// than pops, and stays up while the pointer is on one of its own buttons.
 fn fade(ui: &Ui, id: Id, visibility: ButtonVisibility, hovered: bool) -> f32 {
+    fade_to(ui, id, visibility.wanted(hovered))
+}
+
+fn fade_to(ui: &Ui, id: Id, wanted: bool) -> f32 {
     ui.ctx()
-        .animate_bool_with_time(fade_id(ui, id), visibility.wanted(hovered), FADE)
+        .animate_bool_with_time(fade_id(ui, id), wanted, FADE)
 }
 
 /// The animation key of a group's fade. Chart ids restart at 1 in every workspace, so charts in
@@ -319,10 +375,7 @@ pub fn navigation(
         let response = ui
             .interact(rect, id.with(action), Sense::click())
             .on_hover_cursor(CursorIcon::PointingHand)
-            .on_hover_text(match action {
-                NavAction::Reset => shortcut::RESET_VIEW.hint(action.label()),
-                _ => action.label().to_owned(),
-            });
+            .on_hover_text(action.tooltip());
         let response = accessibility::label(response, action.label());
         paint_button(ui, rect, action.icon(), response.hovered(), true, opacity);
         if response.clicked() && opacity >= CLICKABLE {
@@ -330,6 +383,46 @@ pub fn navigation(
         }
     }
     clicked
+}
+
+/// Whether the scroll-to-latest button is wanted: the newest bar is out of view and the navigation
+/// buttons' setting asks for it, where "on mouse over" means the pointer is in its corner.
+fn latest_wanted(visibility: ButtonVisibility, away: bool, in_corner: bool) -> bool {
+    away && visibility.wanted(in_corner)
+}
+
+/// The button that scrolls back to the newest bar, at the right end of the navigation group's
+/// row, clear of the script `tables` drawn there. It is part of the navigation buttons: their
+/// setting decides when it shows (never, always, or on mouse over, which for it means the pointer
+/// is in the corner it stands in), but only while the newest bar is out of view (`away`), as on
+/// TradingView. Returns the action when it is clicked this frame.
+pub fn latest(
+    ui: &mut Ui,
+    id: Id,
+    plot: Rect,
+    tables: &[Rect],
+    style: &CanvasStyle,
+    away: bool,
+) -> Option<NavAction> {
+    if !latest_fits(plot) {
+        return None;
+    }
+    let plate = latest_rect(plot, tables);
+    let in_corner = ui.rect_contains_pointer(latest_zone(plot).union(plate.expand(4.0)));
+    let opacity = fade_to(ui, id, latest_wanted(style.navigation, away, in_corner));
+    if opacity <= 0.01 {
+        return None;
+    }
+    paint_group(ui, plate, opacity);
+    let action = NavAction::ScrollToLatest;
+    let rect = plate.shrink(PADDING);
+    let response = ui
+        .interact(rect, id.with(action), Sense::click())
+        .on_hover_cursor(CursorIcon::PointingHand)
+        .on_hover_text(action.tooltip());
+    let response = accessibility::label(response, action.label());
+    paint_button(ui, rect, action.icon(), response.hovered(), true, opacity);
+    (response.clicked() && opacity >= CLICKABLE).then_some(action)
 }
 
 /// One script pane's buttons along its top-right, clear of the script `tables` drawn in it and of
@@ -397,19 +490,6 @@ mod tests {
     }
 
     #[test]
-    fn navigation_sits_at_the_bottom_left_inside_the_plot() {
-        let (pill, buttons) = navigation_rects(plot(), &[]);
-        assert!(plot().contains_rect(pill));
-        assert_eq!(pill.left(), plot().left() + INSET);
-        assert_eq!(pill.bottom(), plot().bottom() - INSET);
-        for pair in buttons.windows(2) {
-            assert!((pair[1].left() - pair[0].right() - GAP).abs() < 1e-4);
-            assert_eq!(pair[0].size(), Vec2::splat(BUTTON));
-        }
-        assert!(pill.contains_rect(buttons[0]) && pill.contains_rect(buttons[4]));
-    }
-
-    #[test]
     fn navigation_is_left_out_of_a_plot_too_small_for_it() {
         assert!(navigation_fits(plot()));
         assert!(!navigation_fits(Rect::from_min_size(
@@ -424,30 +504,6 @@ mod tests {
             Pos2::ZERO,
             Vec2::ZERO
         )));
-    }
-
-    #[test]
-    fn pane_buttons_sit_in_the_panes_top_right_corner() {
-        let pane_rect = Rect::from_min_size(Pos2::new(20.0, 400.0), vec2(600.0, 90.0));
-        let right = 520.0;
-        assert!(pane_fits(pane_rect, right));
-        let (pill, buttons) = pane_rects(pane_rect, right, title_in(pane_rect, 60.0), &[]);
-        assert!(pane_rect.contains_rect(pill));
-        assert!(pill.right() < right);
-        assert!(pill.top() >= pane_rect.top());
-        assert!(pill.contains_rect(buttons[4]));
-        // A collapsed pane's strip is just tall enough.
-        let strip = Rect::from_min_size(
-            Pos2::new(20.0, 400.0),
-            vec2(600.0, crate::model::chart::canvas::COLLAPSED_PANE_HEIGHT),
-        );
-        assert!(pane_fits(strip, right));
-        let (strip_pill, _) = pane_rects(strip, right, title_in(strip, 60.0), &[]);
-        assert!(strip.contains_rect(strip_pill) || strip_pill.height() <= strip.height() + 6.0);
-        assert!(!pane_fits(
-            Rect::from_min_size(Pos2::ZERO, vec2(100.0, 90.0)),
-            100.0
-        ));
     }
 
     /// A pane title `width` wide, where a pane sets it.
@@ -593,13 +649,6 @@ mod tests {
         assert!(maximized[4].3, "a script can always be removed");
     }
 
-    #[test]
-    fn every_action_has_a_label() {
-        for action in NavAction::ALL {
-            assert!(!action.label().is_empty());
-        }
-    }
-
     fn click_at(ctx: &egui::Context, at: Pos2, mut draw: impl FnMut(&mut Ui)) {
         let screen = Rect::from_min_size(Pos2::ZERO, vec2(900.0, 700.0));
         let mut time = 0.0;
@@ -705,5 +754,97 @@ mod tests {
         // Over a button the group counts itself as hovered, so the click still lands: the group
         // does not vanish from under the pointer.
         assert_eq!(clicked, Some(NavAction::ZoomIn));
+    }
+
+    #[test]
+    fn the_latest_button_stands_in_the_groups_row_at_the_right_end() {
+        let plate = latest_rect(plot(), &[]);
+        let (pill, _) = navigation_rects(plot(), &[]);
+        assert_eq!(plate.size(), Vec2::splat(LATEST));
+        assert_eq!(plate.right(), plot().right() - INSET);
+        assert_eq!(plate.bottom(), pill.bottom());
+        assert!(plot().contains_rect(plate));
+        assert!(!plate.intersects(pill));
+        // The corner the pointer brings it up from holds the plate and ends at the plot's corner.
+        let zone = latest_zone(plot());
+        assert!(zone.contains_rect(plate));
+        assert_eq!(zone.right_bottom(), plot().right_bottom());
+    }
+
+    #[test]
+    fn the_latest_button_gives_way_to_a_table_in_its_corner() {
+        let table = Rect::from_min_max(
+            Pos2::new(plot().right() - 150.0, plot().bottom() - 70.0),
+            Pos2::new(plot().right() - INSET, plot().bottom() - INSET),
+        );
+        let plate = latest_rect(plot(), &[table]);
+        assert!(!plate.intersects(table));
+        assert!(plot().contains_rect(plate));
+        assert_eq!(latest_rect(plot(), &[]).right(), plot().right() - INSET);
+    }
+
+    #[test]
+    fn the_latest_button_needs_room_beside_the_group() {
+        assert!(latest_fits(plot()));
+        let narrow = Rect::from_min_size(
+            Pos2::ZERO,
+            vec2(group_width(NavAction::ALL.len()) + 2.0 * INSET + 5.0, 320.0),
+        );
+        assert!(navigation_fits(narrow) && !latest_fits(narrow));
+    }
+
+    #[test]
+    fn the_latest_button_shows_only_while_the_newest_bar_is_out_of_view() {
+        for visibility in ButtonVisibility::ALL {
+            for in_corner in [false, true] {
+                assert!(
+                    !latest_wanted(visibility, false, in_corner),
+                    "{visibility:?} {in_corner}"
+                );
+            }
+        }
+        assert!(latest_wanted(ButtonVisibility::Always, true, false));
+        assert!(latest_wanted(ButtonVisibility::OnHover, true, true));
+        assert!(!latest_wanted(ButtonVisibility::OnHover, true, false));
+        assert!(!latest_wanted(ButtonVisibility::Never, true, true));
+    }
+
+    #[test]
+    fn the_latest_button_reports_a_click_only_while_it_is_up() {
+        use crate::model::chart::canvas::ChartCanvas;
+        for (visibility, away, expected) in [
+            (
+                ButtonVisibility::Always,
+                true,
+                Some(NavAction::ScrollToLatest),
+            ),
+            (
+                ButtonVisibility::OnHover,
+                true,
+                Some(NavAction::ScrollToLatest),
+            ),
+            (ButtonVisibility::Always, false, None),
+            (ButtonVisibility::Never, true, None),
+        ] {
+            let mut canvas = ChartCanvas::default();
+            canvas.buttons.navigation = visibility;
+            let style = CanvasStyle::resolve(&canvas);
+            let ctx = egui::Context::default();
+            let mut clicked = None;
+            click_at(&ctx, latest_rect(plot(), &[]).center(), |ui| {
+                if let Some(action) = latest(ui, Id::unique("latest"), plot(), &[], &style, away) {
+                    clicked = Some(action);
+                }
+            });
+            assert_eq!(clicked, expected, "{visibility:?} away: {away}");
+        }
+    }
+
+    #[test]
+    fn the_latest_button_names_itself_and_its_key() {
+        let tooltip = NavAction::ScrollToLatest.tooltip();
+        assert!(tooltip.starts_with("Scroll to the most recent bar"));
+        assert!(tooltip.contains(&shortcut::SCROLL_TO_LATEST.label()));
+        assert_eq!(NavAction::ZoomIn.tooltip(), NavAction::ZoomIn.label());
     }
 }

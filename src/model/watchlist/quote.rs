@@ -5,12 +5,13 @@ use crate::format::{COUNT_UNITS, in_currency};
 use crate::i18n::{tr, tr_c};
 use crate::model::PriceFormat;
 use degenview_market_core::DataSource;
-use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::crypto_cap;
 use degenview_market_core::market::custom;
+use degenview_market_core::market::moex_hours;
 use degenview_market_core::market::quote::{ExtendedQuote, OwnReading, SourceQuote, VolumeKind};
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::market::session::forex;
+use degenview_market_core::market::vietnam_hours;
 use degenview_market_core::market::yahoo_listing;
 
 /// Text for a value the provider did not supply.
@@ -46,6 +47,8 @@ impl ChangeBasis {
             // Its price is the newest day's close against the one before it.
             DataSource::Alpaca
             | DataSource::Yahoo
+            | DataSource::Vci
+            | DataSource::Moex
             | DataSource::Biquote
             | DataSource::Formula
             | DataSource::Custom => Self::PreviousClose,
@@ -278,12 +281,16 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
         | DataSource::Oanda
         | DataSource::Tiingo
         | DataSource::Biquote
+        | DataSource::Vci
         // Read from this computer.
         | DataSource::Custom => 5,
         // Every ticker is one request, which weighs 25 of Bitvavo's 1,000 a minute.
         // Hyperliquid's quotes are one query per dex, each weighing 20 of 1,200 a minute.
         // KuCoin's socket brings its prices; the poll beside it is every ticker, half a megabyte.
+        // The Moscow Exchange's are a quarter hour late whatever the pace, and its service states no
+        // limit.
         DataSource::KuCoin
+        | DataSource::Moex
         | DataSource::Bitvavo
         | DataSource::Bitstamp
         | DataSource::DexScreener
@@ -337,7 +344,9 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         | DataSource::Yahoo
         | DataSource::Oanda
         | DataSource::Tiingo
-        | DataSource::Biquote => 45,
+        | DataSource::Biquote
+        | DataSource::Vci
+        | DataSource::Moex => 45,
         DataSource::DexScreener | DataSource::Hyperliquid | DataSource::Formula => 60,
         // Coinbase is refreshed from REST every 30 seconds when the socket has been quiet.
         DataSource::Coinbase => 90,
@@ -421,9 +430,20 @@ pub fn evaluate_freshness(
         Some(_) => !source.trades_at(symbol, market_ms),
         None => kept && !forex::is_open(now_ms),
     };
-    // A European ETF trades on its own exchange's hours.
-    let exchange_shut = grid == Grid::WeekdayUtc && !yahoo_listing::is_open(symbol, market_ms);
-    if (grid.is_us_session() && !grid.is_open(market_ms)) || shut || exchange_shut {
+    // A European ETF or a Saudi share trades on its own exchange's hours.
+    let exchange_shut = source == DataSource::Yahoo
+        && yahoo_listing::keeps_hours(symbol)
+        && !yahoo_listing::is_open(symbol, market_ms);
+    // Vietnam's exchanges keep their own hours, with a lunch break.
+    let vietnam_shut = source == DataSource::Vci && !vietnam_hours::is_open(now_ms);
+    // The Moscow Exchange's shares trade mornings, days, evenings and weekends, on its own hours.
+    let moscow_shut = source == DataSource::Moex && !moex_hours::is_open(now_ms);
+    if (grid.is_us_session() && !grid.is_open(market_ms))
+        || shut
+        || exchange_shut
+        || vietnam_shut
+        || moscow_shut
+    {
         return Freshness::MarketClosed;
     }
     Freshness::Live
@@ -937,6 +957,21 @@ mod tests {
         let closed = evaluate_freshness(("X", DataSource::Alpaca), sunday, sunday);
         assert_eq!(closed, Freshness::MarketClosed);
         assert!(closed.is_current());
+    }
+
+    #[test]
+    fn a_vietnamese_share_is_shut_outside_its_exchange_hours() {
+        // Monday 2026-12-14 at 10:00 and 12:00 (lunch) and 21:00 on the Ho Chi Minh clock.
+        let at = |hour: i64| 1_797_206_400_000 - 7 * 3_600_000 + hour * 3_600_000;
+        let vci = ("FPT", DataSource::Vci);
+        assert_eq!(evaluate_freshness(vci, at(10), at(10)), Freshness::Live);
+        assert_eq!(
+            evaluate_freshness(vci, at(12), at(12)),
+            Freshness::MarketClosed
+        );
+        let night = evaluate_freshness(vci, at(21), at(21));
+        assert_eq!(night, Freshness::MarketClosed);
+        assert!(night.is_current(), "a closed price is current");
     }
 
     #[test]

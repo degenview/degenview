@@ -43,6 +43,8 @@ wire_words! {
     DrawingSync { NoSync, Layout, Global }
     /// Whether a chart's candles have arrived.
     ChartStatus { Loading, Ready, Error }
+    /// What CoinMarketCap calls a Fear & Greed reading; `other` is a word this version does not know.
+    FearGreedClass { ExtremeFear, Fear, Neutral, Greed, ExtremeGreed, Other }
     /// Whether a chart was added or the workspace already charted the market.
     AddChartStatus { Created, AlreadyPresent }
     /// Where a built-in indicator draws.
@@ -50,7 +52,7 @@ wire_words! {
     /// What a change did to a built-in indicator.
     IndicatorStatus { Added, Updated, AlreadyApplied, Removed, NotApplied }
     /// When a price alert fires.
-    AlertConditionKind { CrossesAbove, CrossesBelow, RisesBy, FallsBy, Unsupported }
+    AlertConditionKind { CrossesAbove, CrossesBelow, Crosses, RisesBy, FallsBy, Unsupported }
     /// Whether a price alert fires once or every time.
     AlertFrequencyKind { Once, EveryTime }
     /// Where a price alert stands.
@@ -87,7 +89,7 @@ wire_words! {
     /// Which way a trade went.
     TradeDirection { Long, Short }
     /// Where a script alert subscription stands.
-    ScriptAlertState { Active, Paused, ScriptChanged, ScriptDeleted }
+    ScriptAlertState { Active, Paused, ScriptChanged, ScriptDeleted, Triggered, Expired, NeedsReview }
     /// Where an active script alert's script fails.
     PineAlertFailureStage { Compile, Runtime }
     /// Which edit a script edit was.
@@ -236,7 +238,8 @@ pub struct AlertInfo {
     pub instrument: String,
     pub source: String,
     pub symbol: String,
-    /// `crosses_above`, `crosses_below`, `rises_by`, `falls_by`, or `unsupported`.
+    /// `crosses` (either direction), `crosses_above`, `crosses_below`, `rises_by`, `falls_by`,
+    /// or `unsupported`.
     pub condition: AlertConditionKind,
     /// The price that triggers it, as a decimal string in `currency`.
     pub target_price: Option<String>,
@@ -629,18 +632,17 @@ pub struct PineAlertInfo {
     /// Source-qualified market the script watches, e.g. `binance:BTCUSDT`.
     pub instrument: String,
     pub timeframe: String,
-    /// The hours of a US stock's day it watches: `regular`, `extended`, `24h` or `23h`. It does
-    /// not run while its chart shows others.
+    /// The session captured when the alert was saved.
     pub session: String,
-    /// `active`, `paused`, `script_changed` or `script_deleted`.
     pub state: ScriptAlertState,
-    /// Set when an `active` alert's script cannot run, so the alert does not fire. Known only for
-    /// alerts the app has run since it started: absent says nothing about one whose chart has not
-    /// been open.
+    pub name: String,
+    pub revision: Option<u64>,
+    /// None for a legacy definition awaiting review.
+    pub selector: Option<String>,
+    /// A compiler or execution failure reported by the monitoring process.
     pub cannot_run: Option<PineAlertFailureInfo>,
     pub note: String,
-    /// The tab holding the chart; with `chart_id` it names the chart. Null for an alert saved
-    /// before alerts named their tab, until its chart is open.
+    /// Origin only. Independent alerts do not need this chart to be open.
     pub workspace_id: Option<String>,
     pub chart_id: String,
     pub instance_id: Option<String>,
@@ -654,7 +656,7 @@ pub struct PineAlertInfo {
 pub struct PineAlertsResult {
     pub subscriptions: Vec<PineAlertInfo>,
     pub total: usize,
-    /// DegenView does not keep a log of fired script alerts, so none can be returned.
+    /// Whether this read included a successful history query.
     pub event_history_available: bool,
     pub recent_events: Vec<String>,
 }

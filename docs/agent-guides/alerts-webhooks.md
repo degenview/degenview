@@ -11,13 +11,23 @@
   table writes. An alert synced from another Mac is *muted* here (`price_alert_local`,
   `AlertEngine::set_muted`): defined, not polled or evaluated, so one Mac notifies. Keep runtime
   fields out of `sync::record::project`'s alert projection.
+- **An alert's sound is decided once, when it fires.** `PriceAlert::sound_choice` (`Option<AlertSoundChoice>`,
+  `None` is silent) is copied by the engine onto the trigger (`AlertTriggerEvent::sound`), `None`
+  when the master sound switch of Settings ▸ Notifications is off. `host::alert::play_alert_sounds`
+  plays what the triggers carry, in whichever process owns the runtime (the app or the login-item
+  agent, so it is heard with the app quit), and `price_alert_content` silences the notification's
+  chime for a trigger that carries one. `service::sound` plays them one at a time on its own
+  thread, so alerts firing together never cut each other off. Never ask the alert again at delivery time: it may have
+  been edited or deleted since. The sound plays whether or not notifications are on (it is for the
+  moment the notification centre is quiet). A new alert setting goes into `PriceAlert::duplicate`
+  and `same_definition`, and a synced one into `sync::record::project::ALERT_DEFINITION_FIELDS`,
+  the only list (apply reads it too).
 - Unseen count comes from `alerts.lastSeenAt`, never an event flag (snapshot replacement rewrites
-  events). `ui::alert::banner` shows over every workspace.
-- `PineSubscriptionHost::failure` exposes runtime-only `ScriptFailure` (compile error or stopped
-  script). The Scripts tab shows it and `degenview_list_pine_alerts` reports `cannot_run`. A build
-  that compiles the script again needs no re-arm. Runtime errors stop the run until a history
-  replay (older bars, input changes, restart or Pause then Re-arm); success clears the error.
-  Finishing or adding current bars never replays history.
+  events). `ui::alert::banner` shows over every workspace: the state is one shared `SharedAlertBanner` and each tab window paints it (an egui area stays in the viewport that drew it, and the root viewport is hidden, so painting from `update` shows nothing).
+- Pine snapshots are local. Only the worker holding the Pine lease evaluates them. Use
+  `PineSubscriptionHost::failure` and `data_status` on its status mirror for diagnostics.
+  A stopped run retries on replay, restart or a new execution configuration. The chart and
+  library identifiers are provenance. Never use them to rebind an independent alert.
 
 - New-alert sheets opened from charts/watchlists belong to the requesting `ChartWorkspace` and send
   save/webhook actions back as `WorkspaceAction`s; only Alerts-window edits host the sheet there.
@@ -29,12 +39,23 @@
   dollar, EUR, GBP, JPY or CHF. Take rates from `PriceUnit::rate(asset, rates)` for every value
   that crosses between chart prices and alert prices (evaluation, sheet, lines, drag, baselines);
   format with `PriceAlert::format_price`. Stored and synced as `unit`.
-- The Create Script Alert and script alert webhooks sheets (`ui::alert::pine_editor`) follow the
-  price alert sheet's layout: header, armed-item card, row cards, `webhook_picker` for endpoints
-  (`send_section` without message for a script alert, `endpoint_picker` alone), hairline,
-  summary + Cancel/Create footer. Neutral controls only (`kit::sheet_button`, gray badges). "Add in
-  Settings" is an outcome (`OpenWebhookSettings`) the host acts on; the sheet stays open. Pictures:
-  `cargo test --lib gallery_of_the_script_alert -- --ignored` with `DEGENVIEW_GALLERY_DIR` set.
+- **What a crossing is lives in `AlertCondition::crossed`**, for all five conditions, and the
+  way an alert fires is `AlertCondition::way()` (`Way::{Up, Down, Both}`, `None` for an unknown
+  condition): match on it wherever a direction is shown, dragged or edited, never on a bool.
+  `Way::Both` (`Crosses`) has no side to wait on (`is_armed_at` is always true) and is armed
+  again as it fires, so a rebound fires at once; the engine re-arms any alert from
+  `is_armed_at` and nothing else.
+- A condition tag a build does not know decodes as `Unsupported` and keeps every field it came
+  with (`rest`), so an older build that saves or syncs the alert back does not strip its level.
+  A new condition is still a format change: ship it in a release candidate first.
+- Use `ui::alert::pine_editor` from the indicator menu, Pine Studio and the Alerts manager: a sheet (`show_sheet`) over a chart
+  or Pine Studio, but a window of its own (`show_window`, opened by `app::alert::window` centred
+  over the Alerts window) from the Alerts manager, whose small window cannot hold the script's
+  inputs beside the form. A row of inputs that does not fit beside its title stacks (title, then
+  its controls wrapping): measure, never guess a width.
+  Persist through the revision-checked row APIs in `store::pine`. Preserve the saved library
+  resolver during ordinary edits. Update source explicitly and validate the selector again.
+  The shared webhook picker returns an action for Settings and keeps the editor open.
 
 - Script alerts close time-based bars when the next arrives or after the feed's
   `DataSource::settle_delay_ms` (30 s for streamed exchanges, minutes for late feeds, never
@@ -57,16 +78,9 @@
   fired, not when the price traded. A script alert's bar settles that much later; `timenow` is not
   shifted.
 
-- A script alert remembers the hours its chart showed: its `symbol_key` carries the session
-  (`model::chart::session_choice`). A chart switched to other hours reads "Other session on
-  chart" in the alert list and is not run, as a chart switched to another timeframe is not.
-
-- A chart id alone names no chart (every tab starts at 1): anything keyed by a chart across tabs
-  takes `model::alert::pine::ChartKey`.
-- A tab never hands out a chart id twice, so an alert of a removed chart cannot land on a new one:
-  the counter is saved in the tab row (`PersistedWorkspace::next_id`) and only moves up
-  (`ChartWorkspace::reserve_ids`), also when a saved layout is opened. A layout brings its own ids
-  with it: the same id in the layout is the same chart.
+- A script alert stores its session in `symbol_key` via `model::chart::session_choice`.
+  Preserve session and timeframe when sharing market demand. Chart IDs are local to a tab.
+  During legacy migration use `ChartKey` and require a unique match.
 
 ## Webhooks
 

@@ -472,6 +472,7 @@ impl ChartCard {
                 }
             }
             NavAction::Reset => self.reset_view(),
+            NavAction::ScrollToLatest => self.scroll_to_latest(),
         }
         self.viewport.horizontal.clamp(axis);
     }

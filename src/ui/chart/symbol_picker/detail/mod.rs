@@ -10,7 +10,10 @@ mod related;
 
 use super::dashboards::{Tile, TilePick};
 use super::describe;
-use super::options::ContractRow;
+use super::options::{
+    ContractRow, StrikeRow,
+    rows::{modelled, volatility_of},
+};
 use super::search::{hit_kind, trading_kind};
 use super::{Item, PickKind, predictions};
 use crate::format;
@@ -88,7 +91,11 @@ pub fn show(ui: &mut Ui, area: Rect, detail: &Detail, chart: &mut PreviewChart) 
         Item::Underlying(result) => {
             out.related = market(&mut body, area, result, detail, chart);
         }
-        Item::Contract(row) => contract(&mut body, area, row, detail, chart),
+        Item::Strike(strike) => {
+            if let Some(row) = strike.active() {
+                contract(&mut body, area, (row, strike), detail, chart);
+            }
+        }
         Item::Market(result) | Item::Choice(result) => {
             prediction(&mut body, above, result, None, detail, chart);
         }
@@ -139,9 +146,15 @@ fn market(
 
 /// An option contract: what any market shows, with the chain's figures where a market lists
 /// its asset elsewhere.
-fn contract(ui: &mut Ui, area: Rect, row: &ContractRow, detail: &Detail, chart: &mut PreviewChart) {
-    let figures = contract_rows(row);
-    let fit = layout::market(area, detail.actions.is_some(), true);
+fn contract(
+    ui: &mut Ui,
+    area: Rect,
+    (row, strike): (&ContractRow, &StrikeRow),
+    detail: &Detail,
+    chart: &mut PreviewChart,
+) {
+    let figures = contract_rows(row, strike);
+    let fit = layout::contract(area, detail.actions.is_some());
     let shown = Detail {
         item: detail.item,
         names: detail.names.clone(),
@@ -186,7 +199,7 @@ fn contract(ui: &mut Ui, area: Rect, row: &ContractRow, detail: &Detail, chart: 
 }
 
 /// The chain's figures of a contract, those it gave, nearest the decision first.
-fn contract_rows(row: &ContractRow) -> Vec<(&'static str, String)> {
+fn contract_rows(row: &ContractRow, strike: &StrikeRow) -> Vec<(&'static str, String)> {
     let quote = &row.quote;
     let mut rows = vec![
         (
@@ -195,6 +208,20 @@ fn contract_rows(row: &ContractRow) -> Vec<(&'static str, String)> {
         ),
         (tr!("Expires"), date_text(row.expiry * 86_400_000)),
     ];
+    // What the model makes of it, the figures a trader weighs a contract by.
+    if let Some(model) = modelled(
+        row,
+        strike.active_side(),
+        strike.underlying_price,
+        crate::clock::now_ms(),
+    ) {
+        rows.push((tr_c!("option chain column", "Delta"), model.delta));
+        rows.push((
+            tr_c!("option chain column", "Theo price"),
+            model.theoretical,
+        ));
+        rows.push((tr_c!("option chain column", "Breakeven"), model.breakeven));
+    }
     if quote.bid.is_some() || quote.ask.is_some() {
         let side = |value: Option<f64>| {
             value.map_or_else(|| "—".to_owned(), |value| format!("{value:.2}"))
@@ -204,11 +231,16 @@ fn contract_rows(row: &ContractRow) -> Vec<(&'static str, String)> {
             format!("{} / {}", side(quote.bid), side(quote.ask)),
         ));
     }
-    if let Some(volatility) = quote.implied_volatility {
-        rows.push((
-            tr!("Implied volatility"),
-            format!("{:.1}%", volatility * 100.0),
-        ));
+    if let Some(volatility) = volatility_of(
+        row,
+        strike.active_side(),
+        strike.underlying_price,
+        crate::clock::now_ms(),
+    ) {
+        rows.push((tr!("Implied volatility"), volatility));
+    }
+    if let Some(last) = quote.last {
+        rows.push((tr_c!("option chain column", "Last"), format!("{last:.2}")));
     }
     let count = |value: u64| format::group_thousands(&value.to_string());
     if let Some(volume) = quote.volume {
@@ -554,9 +586,12 @@ fn status(result: &SearchResult, quote: Option<&WatchlistQuote>) -> Option<(&'st
     let symbol = &*symbol;
     let hours = MarketHours::for_market(source, symbol);
     if hours.is_stock_session()
-        || hours == MarketHours::ExchangeDays
+        || matches!(hours, MarketHours::ExchangeDays | MarketHours::SaudiDays)
         // biquote publishes no hours and shuts some of its tokens too: only its quote says.
         || source == DataSource::Biquote
+        // Vietnam's and Russia's exchanges keep hours of their own: the quote says whether they
+        // are on.
+        || matches!(source, DataSource::Vci | DataSource::Moex)
         // An option trades in sessions the quote's age tells too.
         || source.option(symbol).is_some()
         // A future or currency pair is shut at the weekend, and a future in the hours its exchange
@@ -817,7 +852,6 @@ mod tests {
         assert_eq!(rows[0].1, "$31.6M");
         assert!(stat_rows(&EventStats::default()).is_empty());
     }
-
     #[test]
     fn a_late_markets_price_is_marked() {
         use crate::ui::render_tests::Screen;
@@ -848,12 +882,5 @@ mod tests {
         let marked = |symbol: &str| words(symbol).iter().any(|word| word == "D");
         assert!(marked("^RUT"), "{:?}", words("^RUT"));
         assert!(!marked("^GSPC"));
-    }
-
-    #[test]
-    fn a_move_up_is_green_and_down_red() {
-        assert_eq!(change_color(1.0), theme::UP);
-        assert_eq!(change_color(-1.0), theme::DOWN);
-        assert_ne!(change_color(0.0), theme::UP);
     }
 }

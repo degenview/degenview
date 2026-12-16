@@ -46,7 +46,9 @@ container tag in `flatpak.yml`. The `rust-stable` extension must ship rustc at l
 
 ## Sandbox
 
-`--share=network`, `--share=ipc`, `--socket=wayland`, `--socket=fallback-x11` and `--device=dri`.
+`--share=network`, `--share=ipc`, `--socket=wayland`, `--socket=fallback-x11`, `--socket=pulseaudio`
+and `--device=dri`. The PulseAudio socket is what an alert's sound needs: the runtime ships
+`pw-play` and `paplay`, which reach the sound server through it and are otherwise silent.
 No filesystem access. The data and cache directories follow `XDG_DATA_HOME` and `XDG_CACHE_HOME`
 (`paths::data_dir`, `cache_dir`), which Flatpak points at the app's own folders. The MCP server
 listens on `127.0.0.1`; `--share=network` uses the host network, so clients on the host reach it.

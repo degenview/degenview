@@ -333,6 +333,29 @@ mod tests {
         assert_eq!(confirmed.len(), 2);
     }
 
+    /// As Yahoo answered `2222.SR`, `aramco` and its quote on 2026-12-15: exchange `SAU`, riyals.
+    #[test]
+    fn saudi_shares_are_hits_with_their_exchange_when_their_currency_agrees() {
+        let body = r#"{"quotes":[
+            {"symbol":"2222.SR","longname":"Saudi Arabian Oil Company","shortname":"Saudi Arabian Oil Co.","quoteType":"EQUITY","exchange":"SAU"},
+            {"symbol":"2223.SR","shortname":"LUBEREF","quoteType":"EQUITY","exchange":"SAU"},
+            {"symbol":"2222.SR.X","shortname":"Not a listing","quoteType":"EQUITY","exchange":"SAU"}]}"#;
+        let hits = parse_hits(body).expect("hits");
+        let symbols: Vec<_> = hits.iter().map(|hit| hit.full_symbol.as_str()).collect();
+        assert_eq!(symbols, ["2222.SR", "2223.SR"]);
+        let listing = parse_listing(body, "2222.SR")
+            .expect("answer")
+            .expect("listed");
+        assert_eq!(listing.company, "Saudi Arabian Oil Company");
+        assert_eq!(listing.exchange.as_deref(), Some("TADAWUL"));
+        assert!(is_foreign_listing("2222.SR"));
+        let quotes = r#"{"quoteResponse":{"result":[
+            {"symbol":"2222.SR","exchange":"SAU","quoteType":"EQUITY","currency":"SAR"},
+            {"symbol":"2223.SR","exchange":"SAU","quoteType":"EQUITY","currency":"USD"}]}}"#;
+        let confirmed = confirmed_symbols(quotes).expect("quotes");
+        assert!(confirmed.contains("2222.SR") && !confirmed.contains("2223.SR"));
+    }
+
     #[test]
     fn a_stock_is_a_hit_whichever_code_yahoo_gives_its_exchange() {
         // As some of Yahoo's servers answer: Nasdaq as `NAS`, the NYSE as `NYSE`.

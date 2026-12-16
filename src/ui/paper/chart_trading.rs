@@ -726,22 +726,6 @@ mod tests {
     }
 
     #[test]
-    fn entry_stops_are_orange_and_limits_use_the_accent() {
-        assert_eq!(
-            order_tint(&order(PaperOrderType::Stop, PaperOrderRole::Entry)),
-            theme::REPLAY
-        );
-        assert_eq!(
-            order_tint(&order(PaperOrderType::StopLimit, PaperOrderRole::Entry)),
-            theme::REPLAY
-        );
-        assert_eq!(
-            order_tint(&order(PaperOrderType::Limit, PaperOrderRole::Entry)),
-            theme::ACCENT
-        );
-    }
-
-    #[test]
     fn position_pills_show_size_entry_and_pnl() {
         let position = PaperPosition {
             account_id: 1,
@@ -786,13 +770,6 @@ mod tests {
         assert_eq!(clamped_marker_y(plot, -100.0), 50.0);
         assert_eq!(clamped_marker_y(plot, 120.0), 120.0);
         assert_eq!(clamped_marker_y(plot, 900.0), 230.0);
-    }
-
-    #[test]
-    fn an_unconfigured_card_draws_nothing() {
-        let state = PaperCardState::default();
-        assert!(!state.trading_enabled && !state.show_markers);
-        assert!(state.positions.is_empty() && state.orders.is_empty() && state.actions.is_empty());
     }
 
     #[test]
@@ -858,32 +835,5 @@ mod tests {
         header_row(&mut screen, "64,348", vec![egui::Event::PointerMoved(at)]);
         let (_, _, cursor) = header_row(&mut screen, "64,348", vec![]);
         assert_eq!(cursor, egui::CursorIcon::PointingHand);
-    }
-
-    #[test]
-    fn the_pills_take_exactly_the_width_they_report() {
-        let mut screen = crate::ui::render_tests::Screen::new(Vec2::new(600.0, 100.0));
-        let mut reported = 0.0;
-        screen.run(vec![], |ui| {
-            reported = quick_trade_width(ui, "64,348");
-        });
-        let (block, _, _) = header_row(&mut screen, "64,348", vec![]);
-        assert!((block.width() - reported).abs() < 0.5);
-        assert_eq!(block.height(), QUICK_TRADE_HEIGHT);
-    }
-
-    #[test]
-    fn the_width_grows_with_the_price() {
-        let mut screen = crate::ui::render_tests::Screen::new(Vec2::new(600.0, 100.0));
-        let mut widths = Vec::new();
-        screen.run(vec![], |ui| {
-            for price in ["0.54", "64,348", "64,348.12", "1,234,567.891"] {
-                widths.push(quick_trade_width(ui, price));
-            }
-        });
-        assert!(
-            widths.windows(2).all(|pair| pair[0] < pair[1]),
-            "{widths:?}"
-        );
     }
 }

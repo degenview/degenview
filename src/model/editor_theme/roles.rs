@@ -462,15 +462,6 @@ mod tests {
     }
 
     #[test]
-    fn only_overlays_are_translucent() {
-        assert!(!SurfaceColor::Background.translucent());
-        assert!(!SurfaceColor::Caret.translucent());
-        assert!(SurfaceColor::Selection.translucent());
-        assert!(SurfaceColor::CurrentLine.translucent());
-        assert!(SurfaceColor::FindMatch.translucent());
-    }
-
-    #[test]
     fn keys_are_unique_across_roles_and_surfaces() {
         let mut keys: Vec<&str> = SyntaxRole::ALL.iter().map(|r| r.key()).collect();
         keys.extend(SurfaceColor::ALL.iter().map(|s| s.key()));

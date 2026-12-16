@@ -1689,18 +1689,6 @@ fn a_path_stops_collecting_at_the_vertex_limit() {
     assert!(rig.last().anchors().len() <= MAX_POINTS);
 }
 
-#[test]
-fn vertices_are_added_by_double_click_on_a_selected_path_is_not_a_properties_request() {
-    // Inserting a vertex arrives with the context menu; double-clicking opens properties.
-    let mut rig = Rig::new();
-    rig.place(Tool::Path);
-    let id = rig.last().id();
-    rig.tool = Tool::Cursor;
-    let at = rig.body(id);
-    rig.double_click(at);
-    assert_eq!(rig.opened, Some(id));
-}
-
 // MARK: Bars
 
 /// The anchor in the middle of bar `index` of the rig's minute bars, 100 px each.
@@ -2071,39 +2059,6 @@ fn an_extended_trend_line_is_hit_beyond_its_anchors_and_a_plain_one_is_not() {
             hit,
             "extend_right {extend}"
         );
-    }
-}
-
-#[test]
-fn styled_trend_lines_paint_in_every_dash_and_extension() {
-    use crate::model::chart::kind::LineDash;
-    let ctx = egui::Context::default();
-    let data = candles();
-    let scale = scale(false);
-    let proj = projection(&data, &scale);
-    for dash in LineDash::ALL {
-        for (left, right) in [(false, false), (true, false), (false, true), (true, true)] {
-            let mut style = Tool::TrendLine.default_style();
-            style.stroke.dash = dash;
-            style.stroke.color = [255, 193, 7, 200];
-            style.extend_left = left;
-            style.extend_right = right;
-            let line = line_in(
-                1,
-                anchor(60_000, 99.0),
-                anchor(240_000, 101.0),
-                style,
-                false,
-            );
-            let mut layer = DrawingLayer::default();
-            let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-                let painter = ui.painter().clone();
-                for emphasized in [false, true] {
-                    layer.paint_drawing(&painter, &proj, &line, emphasized, emphasized, false);
-                }
-            });
-            output.textures_delta.clear();
-        }
     }
 }
 

@@ -2,16 +2,13 @@
 //! renaming, duplicating, exporting and deleting scripts, saving, the panels and the sheets.
 
 use super::library::prefs::{ChartPosition, DrawerTab};
-use super::{AlertSheet, PineStudio, PineStudioAction, Sheet, ai, debug, editor, library};
+use super::{PineStudio, PineStudioAction, Sheet, ai, debug, editor, library};
 use crate::i18n::tr;
 use crate::model::editor_theme::ThemeSelection;
 use crate::model::pine::bundled::BundledIndicator;
 use crate::model::pine::script::{ScriptId, ScriptType};
-use crate::pine::compiler;
-use crate::pine::syntax::token::Limits;
 use crate::service::work_queue;
-use crate::store::scripts::hash_source;
-use crate::store::scripts::registry::LibraryRegistry;
+use crate::ui::alert::pine_editor::{PineAlertEditorState, PineAlertMarket};
 use eframe::egui;
 use std::path::PathBuf;
 
@@ -228,69 +225,43 @@ impl PineStudio {
         Some(created.id)
     }
 
-    /// Opens the Create Script Alert sheet for a script, against the focused chart's market.
+    /// Captures the editor's current text and inputs, preferring the focused chart's market.
     fn open_alert_sheet(&mut self, id: &str) {
-        let Some(script) = self.script_named(id).cloned() else {
+        let Some(script) = self.script_named(id) else {
             return;
         };
-        let Some(chart) = self.chart.clone() else {
-            self.error = Some(
-                tr!("Open a chart first: a script alert watches one chart's market and timeframe.")
-                    .to_owned(),
-            );
-            return;
-        };
-        let matching: Vec<_> = chart
-            .instances
+        let source = self
+            .open
+            .as_ref()
+            .filter(|open| open.id == id)
+            .map_or_else(|| script.source.clone(), |open| open.editor.source.clone());
+        let mut matching = self
+            .chart
             .iter()
-            .filter(|instance| instance.script_id.as_deref() == Some(id))
-            .cloned()
-            .collect();
-        let instance = match matching.as_slice() {
-            [] => {
-                self.error = Some(
-                    tr!("Add this script to the focused chart before creating an alert.")
-                        .to_owned(),
-                );
-                return;
-            }
-            [instance] => instance.clone(),
-            _ => {
-                self.error = Some(
-                    tr!("This script is applied more than once. Remove the duplicate instance or arm it from the chart instance you want to watch.")
-                        .to_owned(),
-                );
-                return;
-            }
-        };
-        let program = compiler::compile(&instance.source, Limits::default(), &LibraryRegistry);
-        let call_sites = if program.is_valid() {
-            crate::pine::builtins::alert::call::call_sites(&program.statements)
-        } else {
-            Vec::new()
-        };
-        let hash = hash_source(&instance.source);
-        let (endpoints, duplicate_exists) = self
-            .shared
-            .lock()
-            .map(|store| {
-                let duplicate = store.pine_subscriptions().iter().any(|s| {
-                    s.source_hash == hash
-                        && s.arms(chart.on, instance.id, &chart.symbol_key, &chart.timeframe)
-                });
-                (store.webhook_endpoints(), duplicate)
-            })
-            .unwrap_or_default();
-        self.sheet = Some(Sheet::Alert(Box::new(AlertSheet {
-            chart,
-            instance,
-            name: script.name,
-            source: program.source,
-            state: Default::default(),
-            call_sites,
-            endpoints,
-            duplicate_exists,
-        })));
+            .flat_map(|chart| &chart.instances)
+            .filter(|instance| instance.script_id.as_deref() == Some(id));
+        let instance = matching.next().filter(|_| matching.next().is_none());
+        let inputs = instance.map_or_else(
+            || self.preview.alert_inputs(id),
+            |instance| instance.inputs.clone(),
+        );
+        let market = self.chart.as_ref().map_or_else(
+            || self.preview.alert_market(),
+            |chart| PineAlertMarket {
+                symbol_key: chart.symbol_key.clone(),
+                timeframe: chart.timeframe.clone(),
+                construction: chart.construction,
+            },
+        );
+        let state = PineAlertEditorState::from_script(
+            self.shared.clone(),
+            Some(script.id.clone()),
+            script.name.clone(),
+            source,
+            inputs,
+            Some(market),
+        );
+        self.sheet = Some(Sheet::Alert(Box::new(state)));
     }
 
     /// Gives the script a new name; the message is what the Rename sheet says when it cannot.

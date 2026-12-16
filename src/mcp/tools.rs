@@ -17,8 +17,8 @@ use crate::mcp::data::tools::{
 use crate::mcp::fundamentals::tools::GET_FUNDAMENTALS;
 use crate::mcp::indicator::tools::{GET_INDICATOR_VALUES, REMOVE_INDICATOR};
 use crate::mcp::market::tools::{
-    CREATE_WATCHLIST, DELETE_WATCHLIST, GET_MARKET_CANDLES, GET_QUOTES, GET_WATCHLIST,
-    LIST_WATCHLISTS, SEARCH_SYMBOLS, UPDATE_WATCHLIST,
+    CREATE_WATCHLIST, DELETE_WATCHLIST, GET_FEAR_GREED, GET_MARKET_CANDLES, GET_QUOTES,
+    GET_WATCHLIST, LIST_WATCHLISTS, SEARCH_SYMBOLS, UPDATE_WATCHLIST,
 };
 use crate::mcp::paper::tools::{
     CANCEL_PAPER_ORDERS, CLOSE_PAPER_POSITIONS, GET_PAPER_ACCOUNT, LIST_PAPER_ACCOUNTS,
@@ -123,7 +123,7 @@ pub fn required_permission(tool: &str) -> Option<Permission> {
         LIST_PORTFOLIOS | GET_PORTFOLIO_HOLDINGS | LIST_PORTFOLIO_TRANSACTIONS => {
             Some(Permission::PortfolioRead)
         }
-        SEARCH_SYMBOLS | GET_QUOTES | GET_MARKET_CANDLES | GET_FUNDAMENTALS => {
+        SEARCH_SYMBOLS | GET_QUOTES | GET_MARKET_CANDLES | GET_FUNDAMENTALS | GET_FEAR_GREED => {
             Some(Permission::MarketsRead)
         }
         LIST_WATCHLISTS | GET_WATCHLIST => Some(Permission::WatchlistsRead),
@@ -163,6 +163,8 @@ pub enum McpSource {
     Yahoo,
     Oanda,
     Biquote,
+    Vci,
+    Moex,
     Cryptocap,
     Formula,
     /// The user's own data. Needs the data_sources.read permission as well.
@@ -190,6 +192,8 @@ impl McpSource {
             Self::Yahoo => DataSource::Yahoo,
             Self::Oanda => DataSource::Oanda,
             Self::Biquote => DataSource::Biquote,
+            Self::Vci => DataSource::Vci,
+            Self::Moex => DataSource::Moex,
             Self::Cryptocap => DataSource::CryptoCap,
             Self::Formula => DataSource::Formula,
             Self::Custom => DataSource::Custom,

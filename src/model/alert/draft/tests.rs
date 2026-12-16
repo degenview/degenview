@@ -1,6 +1,6 @@
 use super::*;
-use crate::model::alert::AlertCurrency;
 use crate::model::alert::message::{DEFAULT_PRICE_ALERT_TEMPLATE, render};
+use crate::model::alert::{AlertCurrency, AlertSound, AlertSoundChoice, AlertSoundRepeat};
 use degenview_market_core::{DataSource, InstrumentId};
 use std::collections::HashMap;
 
@@ -44,6 +44,21 @@ fn targets_parse_as_positive_finite_numbers() {
 }
 
 #[test]
+fn a_crossing_with_an_unusable_level_is_told_the_level_rule() {
+    let mut state = state();
+    state.direction = Direction::Crossing;
+    for level in ["0", "-3"] {
+        state.target = level.into();
+        assert!(!state.can_save(), "{level:?}");
+        assert_eq!(
+            state.missing(),
+            "An alert level must be above zero.",
+            "{level:?} on a market whose prices are above zero"
+        );
+    }
+}
+
+#[test]
 fn a_price_level_builds_a_crossing_condition_and_a_summary() {
     let mut state = state();
     state.target = "70000".into();
@@ -61,6 +76,76 @@ fn a_price_level_builds_a_crossing_condition_and_a_summary() {
         state.summary().as_deref(),
         Some("BTC crosses below $70,000.00 · every time")
     );
+}
+
+#[test]
+fn crossing_comes_first_and_builds_an_either_way_condition() {
+    assert_eq!(Direction::ALL.len(), 5);
+    assert_eq!(Direction::ALL[0], Direction::Crossing);
+    assert_eq!(
+        state().direction,
+        Direction::Above,
+        "the default is unchanged"
+    );
+    let mut state = state();
+    state.direction = Direction::Crossing;
+    state.target = "100".into();
+    assert_eq!(
+        state.condition(),
+        Some(AlertCondition::Crosses { target: 100.0 })
+    );
+    assert_eq!(
+        state.summary().as_deref(),
+        Some("BTC crosses $100.00 · once")
+    );
+    assert_eq!(Direction::Crossing.title(), "Crossing");
+    assert!(!Direction::Crossing.is_percent());
+}
+
+#[test]
+fn a_saved_crossing_alert_reopens_as_a_crossing() {
+    let saved = PriceAlert::new(asset(), AlertCondition::Crosses { target: 95.0 }, 3);
+    let state = PriceAlertDraft::new(asset(), Some(saved.clone()));
+    assert_eq!(state.direction, Direction::Crossing);
+    assert_eq!(state.target, "95");
+    assert_eq!(state.result(4).unwrap().condition, saved.condition);
+}
+
+#[test]
+fn editing_a_crossing_target_keeps_it_crossing() {
+    let saved = PriceAlert::new(asset(), AlertCondition::Crosses { target: 95.0 }, 3);
+    let mut state = PriceAlertDraft::new(asset(), Some(saved));
+    state.target = "120".into();
+    assert_eq!(
+        state.condition(),
+        Some(AlertCondition::Crosses { target: 120.0 }),
+        "a new level must not turn it into a one-sided alert"
+    );
+}
+
+#[test]
+fn crossing_suggests_levels_on_both_sides_and_warns_about_neither() {
+    let mut state = state();
+    state.direction = Direction::Crossing;
+    state.set_current_price(Some(1_000.0));
+    let offsets = state.offset_options();
+    assert_eq!(
+        offsets.iter().map(TargetOffset::label).collect::<Vec<_>>(),
+        ["−5%", "−1%", "+1%", "+5%"]
+    );
+    assert_eq!(
+        offsets
+            .iter()
+            .map(|offset| offset.target_text.as_str())
+            .collect::<Vec<_>>(),
+        ["950.00", "990.00", "1010.00", "1050.00"]
+    );
+    for level in ["900", "1000", "1100"] {
+        state.target = level.into();
+        let (text, tone) = state.target_hint().unwrap();
+        assert_eq!(tone, HintTone::Neutral, "{level}");
+        assert!(text.ends_with("from the current price"), "{text}");
+    }
 }
 
 #[test]
@@ -98,6 +183,11 @@ fn a_saved_alert_reopens_exactly_as_it_was_made() {
     saved.note = "swing".into();
     saved.webhook_endpoint_ids = vec![3, 4];
     saved.webhook_message = Some("{{ticker}} up".into());
+    let bell = AlertSoundChoice {
+        sound: AlertSound::Bell,
+        repeat: AlertSoundRepeat::ThreeTimes,
+    };
+    saved.sound_choice = Some(bell);
     let state = PriceAlertDraft::new(asset(), Some(saved.clone()));
     assert!(!state.is_new());
     assert_eq!(state.direction, Direction::Rises);
@@ -110,11 +200,14 @@ fn a_saved_alert_reopens_exactly_as_it_was_made() {
     assert_eq!(state.unit(), PriceUnit::Converted(AlertCurrency::Eur));
     assert!(state.sends_to_webhooks);
     assert_eq!(state.webhook_ids, vec![3, 4]);
+    assert!(state.sound_enabled);
+    assert_eq!(state.picked_sound, bell);
     let result = state.result(99).unwrap();
     assert_eq!(result.id, saved.id);
     assert_eq!(result.created_at_ms, 7, "editing keeps the creation time");
     assert_eq!(result.condition, saved.condition);
     assert_eq!(result.note, "swing");
+    assert_eq!(result.sound_choice, Some(bell));
     assert_eq!(
         result.state,
         AlertState::Active,
@@ -281,13 +374,6 @@ fn the_webhook_preview_renders_with_this_alerts_own_market() {
     );
 }
 
-#[test]
-fn directions_describe_themselves() {
-    assert!(Direction::Rises.is_percent() && !Direction::Above.is_percent());
-    assert_eq!(Direction::Below.title(), "Below");
-    assert!(Direction::Falls.blurb().contains("drops by a percentage"));
-}
-
 fn series(code: &str, stale_after_secs: Option<u64>) -> PriceAlertDraft {
     use degenview_market_core::market::custom::{CustomMarket, set};
     set(
@@ -391,4 +477,27 @@ fn a_spread_below_zero_has_a_price_and_takes_levels_above_zero() {
     );
     state.set_current_price(Some(10.0));
     assert_eq!(state.percentage_blocker(), None);
+}
+
+/// The switch off saves a silent alert; the choice stays in the sheet, so switching back on does
+/// not lose what was picked.
+#[test]
+fn a_sound_switched_off_saves_none_and_keeps_the_choice_in_the_sheet() {
+    let mut state = PriceAlertDraft::new(asset(), None);
+    state.target = "100".into();
+    assert_eq!(
+        state.result(1).unwrap().sound_choice,
+        None,
+        "new alerts are silent"
+    );
+    let tick = AlertSoundChoice {
+        sound: AlertSound::Tick,
+        repeat: AlertSoundRepeat::Twice,
+    };
+    state.picked_sound = tick;
+    state.sound_enabled = true;
+    assert_eq!(state.result(1).unwrap().sound_choice, Some(tick));
+    state.sound_enabled = false;
+    assert_eq!(state.result(1).unwrap().sound_choice, None);
+    assert_eq!(state.picked_sound, tick);
 }

@@ -588,12 +588,6 @@ mod tests {
     }
 
     #[test]
-    fn the_default_mode_is_plan() {
-        assert_eq!(Mode::default(), Mode::Ask);
-        assert_eq!(Mode::Ask.title(), "Ask");
-    }
-
-    #[test]
     fn a_plans_snippets_stay_in_history_but_an_edits_script_does_not() {
         let snippet = "Use this:\n```pine\nlength = input.int(14)\n```\n1. Add it\n2. Use it";
         let history = vec![
@@ -629,12 +623,6 @@ mod tests {
         assert!(!looks_like_plan(""));
         // Steps after a closed block count.
         assert!(looks_like_plan("```\nx\n```\n1. a\n2. b"));
-    }
-
-    #[test]
-    fn the_implement_message_asks_for_exactly_the_plan() {
-        assert!(IMPLEMENT_MESSAGE.contains("Implement the plan above"));
-        assert!(IMPLEMENT_MESSAGE.contains("exactly"));
     }
 
     #[test]

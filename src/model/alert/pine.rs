@@ -1,22 +1,19 @@
-//! A user's request to be notified when one chart's applied Pine script raises `alert()` events,
-//! and the rules for when such a request may be created. A port of `PineAlertSubscription` and
-//! the blocker logic of `PineAlertEditor`.
+//! Pine alert definitions and the rules for creating them.
 //!
-//! A subscription is bound to the chart (its tab and its id there), symbol, timeframe and the
-//! exact source that was applied, so a different script or a chart showing another market never
-//! fires it by accident.
+//! Independent alerts run a frozen script, inputs, dependencies and market configuration.
+//! A chart and a saved script can supply the original settings and remain as provenance.
 
 use crate::i18n::tr;
-use crate::model::chart::session_choice;
-use crate::model::pine::instance::{PineInstance, StoredInput};
+use crate::model::chart::synthetic::Construction;
+use crate::model::pine::instance::StoredInput;
 use crate::pine::Diagnostic;
-use crate::pine::builtins::alert::call::AlertCallSite;
 use crate::pine::builtins::alert::frequency::AlertFrequency;
+use crate::pine::compiler::LibraryResolver;
 use crate::pine::compiler::program::InputValue;
+pub use degenview_alert_core::{PineAlertFrequency, PineAlertSelector, PineAlertSignalKind};
 use degenview_market_core::InstrumentId;
-use degenview_market_core::market::session::SessionMode;
 use serde::{Deserialize, Deserializer, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 /// Where a subscription stands.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
@@ -29,8 +26,12 @@ pub enum PineAlertState {
     /// The chart no longer has the indicator, with the source, it was armed on. Silent until
     /// the user re-arms it on the script as the chart has it then.
     ScriptChanged,
-    /// The saved script it was created from no longer exists.
+    /// A legacy alert's saved script no longer exists.
     ScriptDeleted,
+    /// A one-time alert has already fired.
+    Triggered,
+    /// The configured end time has passed.
+    Expired,
 }
 
 /// Why an armed subscription's script cannot run, so its alert cannot fire. Found by running the
@@ -52,50 +53,6 @@ impl ScriptFailure {
     }
 }
 
-/// Why a switched-off alert cannot be re-armed right now.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum RearmBlock {
-    ScriptDeleted,
-    ChartNotOpen,
-    /// Its chart shows another market or timeframe.
-    OtherMarket,
-    /// Its chart shows its market and timeframe over other hours than these, the alert's.
-    OtherSession(SessionMode),
-    /// Its chart has no copy of its script.
-    ScriptNotApplied,
-    /// Its chart has several copies of its script, none of them the one it was armed on, so
-    /// which to watch is unknown.
-    AppliedMoreThanOnce,
-    /// Another active alert already watches the indicator it would take.
-    AlreadyArmed,
-}
-
-impl RearmBlock {
-    /// What the user has to do, or why nothing helps.
-    pub fn explanation(self) -> String {
-        let fixed = match self {
-            Self::OtherSession(session) => {
-                return tr!(
-                    "Switch its chart to the {session} session to re-arm it",
-                    session = session_choice::label(session)
-                );
-            }
-            Self::ScriptDeleted => tr!("Script deleted"),
-            Self::ChartNotOpen | Self::OtherMarket => {
-                tr!("Open its chart on the same market to re-arm it")
-            }
-            Self::ScriptNotApplied => tr!("Add its script to the chart to re-arm it"),
-            Self::AppliedMoreThanOnce => tr!(
-                "Its script is on the chart more than once. Remove the extra copies to re-arm it."
-            ),
-            Self::AlreadyArmed => {
-                tr!("This indicator already has an active alert on this chart.")
-            }
-        };
-        fixed.to_owned()
-    }
-}
-
 /// One chart on one tab. Chart ids start over in every tab, so only the pair names a chart.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct ChartKey {
@@ -109,16 +66,61 @@ fn symbol_key_now<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, 
     Ok(InstrumentId::current_key(&key).unwrap_or(key))
 }
 
+/// Settings that distinguish an independent alert from a legacy, chart-bound row.
+/// Its executable source and input overrides live in the enclosing subscription.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct PineAlertSnapshot {
+    pub selector: PineAlertSelector,
+    /// The condition's title as declared in the frozen script, for display.
+    pub condition_title: Option<String>,
+    pub frequency: PineAlertFrequency,
+    /// The settings that affect synthetic series, if the market uses one.
+    pub construction: Option<Construction>,
+    /// The transitive set of imports, keyed by their Pine import path.
+    pub libraries: BTreeMap<String, String>,
+    pub name: String,
+    pub desktop: bool,
+    pub sound: bool,
+    /// An override of a named condition's message.
+    pub message: Option<String>,
+    /// Updated when the definition is explicitly edited.
+    pub revision: u64,
+    pub expires_at_ms: Option<i64>,
+}
+
+impl Default for PineAlertSnapshot {
+    fn default() -> Self {
+        Self {
+            selector: PineAlertSelector::default(),
+            condition_title: None,
+            frequency: PineAlertFrequency::default(),
+            construction: None,
+            libraries: BTreeMap::new(),
+            name: String::new(),
+            desktop: true,
+            sound: true,
+            message: None,
+            revision: 0,
+            expires_at_ms: None,
+        }
+    }
+}
+
+impl LibraryResolver for PineAlertSnapshot {
+    fn source_for_library(&self, path: &str) -> Option<String> {
+        self.libraries.get(path).cloned()
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct PineAlertSubscription {
     pub id: u64,
-    /// The tab holding the chart. `None` for rows saved before alerts named their tab, until a
-    /// chart running their indicator is open.
+    /// The tab the alert originated from, when it was created on a chart.
     #[serde(default)]
     pub workspace_id: Option<u64>,
     pub chart_id: u64,
-    /// The applied indicator this alert watches. Two instances of one script, with different
-    /// inputs, are separate alerts.
+    /// The applied indicator that provided the original source and inputs, when available.
     #[serde(default)]
     pub instance_id: Option<u64>,
     #[serde(default)]
@@ -145,6 +147,9 @@ pub struct PineAlertSubscription {
     /// endpoint needs no change here. Alerts saved before webhooks existed have none.
     #[serde(default)]
     pub webhook_endpoint_ids: Vec<u64>,
+    /// The execution and delivery settings of an independent alert. Older rows still decode.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub snapshot: Option<PineAlertSnapshot>,
 }
 
 impl PineAlertSubscription {
@@ -152,7 +157,7 @@ impl PineAlertSubscription {
         self.state == PineAlertState::Active
     }
 
-    /// The chart this alert watches, once it knows its tab.
+    /// The originating chart, if its tab is known.
     pub fn chart(&self) -> Option<ChartKey> {
         self.workspace_id.map(|workspace_id| ChartKey {
             workspace_id,
@@ -164,38 +169,32 @@ impl PineAlertSubscription {
         self.chart() == Some(chart)
     }
 
-    /// Whether this alert is armed on that indicator for that market. Only one alert at a time
-    /// may be, or every signal would be sent twice.
-    pub fn arms(
-        &self,
-        chart: ChartKey,
-        instance_id: u64,
-        symbol_key: &str,
-        timeframe: &str,
-    ) -> bool {
-        self.is_active()
-            && self.is_on(chart)
-            && self.instance_id == Some(instance_id)
-            && self.watches(symbol_key, timeframe)
-    }
-
     /// Whether this is the market the subscription was created for.
     pub fn watches(&self, symbol_key: &str, timeframe: &str) -> bool {
         self.symbol_key == symbol_key && self.timeframe == timeframe
     }
 
-    /// Arms the alert again on `instance` of `chart`, taking its source and inputs: the same
-    /// indicator as before, or its script applied anew, edited or not.
-    pub fn rearm_on(&mut self, chart: ChartKey, instance: &PineInstance, source_hash: String) {
-        self.workspace_id = Some(chart.workspace_id);
-        self.chart_id = chart.chart_id;
-        self.instance_id = Some(instance.id);
-        self.script_id = instance.script_id.clone();
-        self.script_name = instance.name.clone();
-        self.source = instance.source.to_string();
-        self.inputs = instance.inputs.clone();
-        self.source_hash = source_hash;
-        self.state = PineAlertState::Active;
+    /// What decides which signals this alert receives: the program, its market and the selected
+    /// signal with its frequency. A trigger and its once-per-bar claim belong to this identity, so
+    /// a rename or a change of message, destinations, sound, expiry or state leaves it unchanged,
+    /// while another condition, market, input or program starts a separate execution history.
+    /// `None` for a legacy row without a snapshot, which never runs.
+    pub fn execution_identity(&self) -> Option<String> {
+        let snapshot = self.snapshot.as_ref()?;
+        let inputs = self.inputs.iter().collect::<BTreeMap<_, _>>();
+        Some(
+            serde_json::to_string(&(
+                &self.source_hash,
+                &self.symbol_key,
+                &self.timeframe,
+                inputs,
+                snapshot.selector,
+                snapshot.frequency,
+                snapshot.construction,
+                &snapshot.libraries,
+            ))
+            .expect("serializable Pine configuration"),
+        )
     }
 
     pub fn input_values(&self) -> HashMap<String, InputValue> {
@@ -215,106 +214,9 @@ pub fn frequency_name(frequency: AlertFrequency) -> &'static str {
     }
 }
 
-/// What one `alert()` / `alertcondition()` line says in the sheet's list.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct CallRow {
-    /// The title, else the message, else a note that the script sets it.
-    pub headline: String,
-    /// The message under a title.
-    pub detail: Option<String>,
-    pub frequency: &'static str,
-    pub line: usize,
-    /// "alertcondition()" or "alert()".
-    pub help: &'static str,
-    pub is_condition: bool,
-}
-
-pub fn call_row(site: &AlertCallSite) -> CallRow {
-    CallRow {
-        headline: site
-            .title
-            .clone()
-            .or_else(|| site.message.clone())
-            .unwrap_or_else(|| tr!("Message set by the script").to_owned()),
-        detail: site.title.as_ref().and(site.message.clone()),
-        frequency: site.frequency.map_or(tr!("Set by script"), frequency_name),
-        line: site.range.start.line,
-        help: if site.is_condition {
-            "alertcondition()"
-        } else {
-            "alert()"
-        },
-        is_condition: site.is_condition,
-    }
-}
-
-/// Why a script alert cannot be created yet.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Blocker {
-    pub title: &'static str,
-    pub detail: &'static str,
-}
-
-/// What the sheet knows about the chart and the applied indicator.
-#[derive(Clone, Copy, Debug)]
-pub struct ArmingFacts {
-    /// False until the applied script has been compiled; nothing is blocked while it is unknown.
-    pub loaded: bool,
-    /// The indicator is still applied to the chart.
-    pub instance_exists: bool,
-    /// The indicator's script has been loaded on the chart (its source hash is known).
-    pub source_loaded: bool,
-    pub call_sites: usize,
-    /// An active alert on this chart already watches this indicator and market.
-    pub duplicate_exists: bool,
-}
-
-pub fn blocker(facts: ArmingFacts) -> Option<Blocker> {
-    if !facts.loaded {
-        return None;
-    }
-    if !facts.instance_exists {
-        return Some(Blocker {
-            title: tr!("Indicator removed"),
-            detail: tr!("This indicator is no longer applied to the chart."),
-        });
-    }
-    if !facts.source_loaded {
-        return Some(Blocker {
-            title: tr!("Script not loaded"),
-            detail: tr!("The indicator's script hasn't loaded yet. Try again in a moment."),
-        });
-    }
-    if facts.call_sites == 0 {
-        return Some(Blocker {
-            title: tr!("No alerts in this script"),
-            detail: tr!("The script has no alert() or alertcondition() calls."),
-        });
-    }
-    if facts.duplicate_exists {
-        return Some(Blocker {
-            title: tr!("Already armed"),
-            detail: tr!("This indicator already has an active alert on this chart."),
-        });
-    }
-    None
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pine::syntax::token::{SourcePosition, SourceRange};
-
-    fn site(is_condition: bool, title: Option<&str>, message: Option<&str>) -> AlertCallSite {
-        AlertCallSite {
-            frequency: Some(AlertFrequency::OncePerBar),
-            is_condition,
-            range: SourceRange::new(SourcePosition::new(7, 1, 0), SourcePosition::new(7, 9, 8)),
-            title: title.map(str::to_owned),
-            message: message.map(str::to_owned),
-        }
-    }
-
     #[test]
     fn a_subscription_a_release_saved_under_a_requoted_pair_watches_the_pairs_chart() {
         let mut stored = subscription();
@@ -344,16 +246,7 @@ mod tests {
             state: PineAlertState::Active,
             created_at_ms: 0,
             webhook_endpoint_ids: vec![9],
-        }
-    }
-
-    fn facts() -> ArmingFacts {
-        ArmingFacts {
-            loaded: true,
-            instance_exists: true,
-            source_loaded: true,
-            call_sites: 2,
-            duplicate_exists: false,
+            snapshot: None,
         }
     }
 
@@ -372,6 +265,29 @@ mod tests {
     }
 
     #[test]
+    fn independent_alerts_round_trip_with_chart_provenance() {
+        let mut alert = subscription();
+        let chart = alert.chart().unwrap();
+        alert.snapshot = Some(PineAlertSnapshot {
+            selector: PineAlertSelector::Condition(42),
+            condition_title: Some("Signal name".into()),
+            frequency: PineAlertFrequency::OnlyOnce,
+            construction: Some(Construction::LineBreak { lines: 4 }),
+            libraries: BTreeMap::from([("test/Mine/1".into(), r#"library("Mine")"#.into())]),
+            name: "One signal".into(),
+            desktop: false,
+            sound: false,
+            message: Some("Close: {{close}}".into()),
+            revision: 7,
+            expires_at_ms: Some(120_000),
+        });
+        let saved = serde_json::to_string(&alert).unwrap();
+        let restored: PineAlertSubscription = serde_json::from_str(&saved).unwrap();
+        assert_eq!(restored, alert);
+        assert_eq!(restored.chart(), Some(chart));
+    }
+
+    #[test]
     fn old_rows_without_webhooks_still_decode() {
         let json = r#"{"id":1,"chart_id":2,"script_name":"RSI","symbol_key":"BINANCE:BTCUSDT",
             "timeframe":"1h","source_hash":"abc","created_at_ms":5}"#;
@@ -381,6 +297,7 @@ mod tests {
         assert_eq!(decoded.state, PineAlertState::Active);
         assert_eq!(decoded.note, "");
         assert!(decoded.inputs.is_empty());
+        assert_eq!(decoded.snapshot, None);
         let round_trip: PineAlertSubscription =
             serde_json::from_str(&serde_json::to_string(&subscription()).unwrap()).unwrap();
         assert_eq!(round_trip, subscription());
@@ -388,80 +305,5 @@ mod tests {
             serde_json::to_string(&PineAlertState::ScriptChanged).unwrap(),
             "\"scriptChanged\""
         );
-    }
-
-    #[test]
-    fn frequencies_read_in_words() {
-        assert_eq!(frequency_name(AlertFrequency::All), "Every update");
-        assert_eq!(frequency_name(AlertFrequency::OncePerBar), "Once per bar");
-        assert_eq!(
-            frequency_name(AlertFrequency::OncePerBarClose),
-            "Once per bar close"
-        );
-    }
-
-    #[test]
-    fn call_rows_prefer_the_title_and_say_when_the_script_decides() {
-        let row = call_row(&site(true, Some("Cross up"), Some("RSI crossed")));
-        assert_eq!(row.headline, "Cross up");
-        assert_eq!(row.detail.as_deref(), Some("RSI crossed"));
-        assert_eq!(
-            (row.line, row.help, row.is_condition),
-            (7, "alertcondition()", true)
-        );
-        assert_eq!(row.frequency, "Once per bar");
-        let message_only = call_row(&site(false, None, Some("Buy now")));
-        assert_eq!(
-            (message_only.headline.as_str(), message_only.detail),
-            ("Buy now", None)
-        );
-        assert_eq!(message_only.help, "alert()");
-        let computed = call_row(&AlertCallSite {
-            frequency: None,
-            ..site(false, None, None)
-        });
-        assert_eq!(computed.headline, "Message set by the script");
-        assert_eq!(computed.frequency, "Set by script");
-    }
-
-    #[test]
-    fn nothing_blocks_until_the_script_is_known_then_the_first_problem_wins() {
-        assert_eq!(
-            blocker(ArmingFacts {
-                loaded: false,
-                instance_exists: false,
-                ..facts()
-            }),
-            None
-        );
-        assert_eq!(blocker(facts()), None);
-        let removed = blocker(ArmingFacts {
-            instance_exists: false,
-            source_loaded: false,
-            ..facts()
-        });
-        assert_eq!(removed.unwrap().title, "Indicator removed");
-        assert_eq!(
-            blocker(ArmingFacts {
-                source_loaded: false,
-                ..facts()
-            })
-            .unwrap()
-            .title,
-            "Script not loaded"
-        );
-        let empty = blocker(ArmingFacts {
-            call_sites: 0,
-            duplicate_exists: true,
-            ..facts()
-        });
-        assert_eq!(empty.unwrap().title, "No alerts in this script");
-        let duplicate = blocker(ArmingFacts {
-            duplicate_exists: true,
-            ..facts()
-        })
-        .unwrap();
-        assert_eq!(duplicate.title, "Already armed");
-        assert!(duplicate.detail.contains("already has an active alert"));
     }
 }

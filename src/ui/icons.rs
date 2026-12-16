@@ -30,6 +30,8 @@ pub enum Icon {
     ChevronUp,
     ChevronRight,
     ChevronLeft,
+    /// Two chevrons pointing right: to the newest bar.
+    ChevronsRight,
     Maximize,
     Restore,
     ChevronUpDown,
@@ -43,6 +45,8 @@ pub enum Icon {
     TriangleFill,
     XmarkCircleFill,
     Xmark,
+    /// A thumbtack: keeps a panel where it is.
+    Pin,
     Sliders,
     Filter,
     CircleDashed,
@@ -147,6 +151,7 @@ pub enum Icon {
     CircleLeftHalfFill,
     Ruler,
     ArrowLeftRight,
+    ArrowUpDown,
     SpeakerWave,
     MacWindow,
     InfoCircle,
@@ -497,16 +502,25 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             line(&[p(8.0, 8.0), p(8.0, 2.6)]);
             line(&[p(8.0, 8.0), p(13.3, 8.0)]);
         }
+
         Icon::Layers => {
-            for (left, top, right, bottom) in [(3.0, 2.0, 12.5, 10.0), (1.5, 5.0, 11.0, 13.0)] {
-                painter.rect_stroke(
-                    rect_of(p(left, top), p(right, bottom)),
-                    round(1.5),
-                    stroke,
-                    StrokeKind::Middle,
-                );
-            }
+            // Top: closed rounded diamond.
+            line(&arc(8.0, 4.24, 0.528, -116.565, -63.435));
+            line(&[p(8.236, 3.168), p(13.656, 5.877)]);
+            line(&arc(13.419, 6.35, 0.528, -63.435, 63.435));
+            line(&[p(13.656, 6.823), p(8.236, 9.532)]);
+            line(&arc(8.0, 9.06, 0.528, 63.435, 116.565));
+            line(&[p(7.764, 9.532), p(2.464, 6.823)]);
+            line(&arc(2.701, 6.35, 0.528, 116.565, 243.435));
+            line(&[p(2.464, 5.877), p(7.764, 3.168)]);
+            // Back: open rounded diamond.
+            line(&arc(2.06, 9.65, 0.66, 115.0, 180.0));
+            line(&[p(1.783, 10.25), p(7.459, 12.831)]);
+            line(&arc(8.004, 11.63, 1.32, 65.6, 114.4));
+            line(&[p(8.547, 12.831), p(14.217, 10.25)]);
+            line(&arc(13.94, 9.65, 0.66, 0.0, 65.0));
         }
+
         Icon::Folder | Icon::FolderPlus => {
             // The back with its tab, as one outline.
             line(&[
@@ -703,6 +717,10 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
         Icon::ChevronUp => line(&[p(3.5, 10.0), p(8.0, 5.5), p(12.5, 10.0)]),
         Icon::ChevronRight => line(&[p(6.0, 3.5), p(10.5, 8.0), p(6.0, 12.5)]),
         Icon::ChevronLeft => line(&[p(10.0, 3.5), p(5.5, 8.0), p(10.0, 12.5)]),
+        Icon::ChevronsRight => {
+            line(&[p(2.5, 3.5), p(7.0, 8.0), p(2.5, 12.5)]);
+            line(&[p(8.0, 3.5), p(12.5, 8.0), p(8.0, 12.5)]);
+        }
         // Four corners pointing out, and in.
         Icon::Maximize => {
             line(&[p(2.5, 6.0), p(2.5, 2.5), p(6.0, 2.5)]);
@@ -778,6 +796,17 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
         Icon::Xmark => {
             line(&[p(3.5, 3.5), p(12.5, 12.5)]);
             line(&[p(12.5, 3.5), p(3.5, 12.5)]);
+        }
+        Icon::Pin => {
+            closed(&[
+                p(5.6, 2.2),
+                p(10.4, 2.2),
+                p(10.4, 6.4),
+                p(12.2, 8.4),
+                p(3.8, 8.4),
+                p(5.6, 6.4),
+            ]);
+            line(&[p(8.0, 8.4), p(8.0, 13.8)]);
         }
         Icon::Sliders => {
             for (y, x) in [(3.5, 10.0), (8.0, 5.5), (12.5, 9.5)] {
@@ -2344,6 +2373,13 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             line(&[p(14.0, 10.8), p(2.5, 10.8)]);
             line(&[p(5.4, 8.0), p(2.5, 10.8), p(5.4, 13.6)]);
         }
+        // The same two arrows turned: a price goes up and down through a level.
+        Icon::ArrowUpDown => {
+            line(&[p(5.2, 2.0), p(5.2, 13.5)]);
+            line(&[p(2.4, 10.6), p(5.2, 13.5), p(8.0, 10.6)]);
+            line(&[p(10.8, 14.0), p(10.8, 2.5)]);
+            line(&[p(8.0, 5.4), p(10.8, 2.5), p(13.6, 5.4)]);
+        }
         Icon::SpeakerWave => {
             fill_poly(vec![
                 p(1.8, 6.0),
@@ -2682,6 +2718,7 @@ mod tests {
             ChevronUp,
             ChevronRight,
             ChevronLeft,
+            ChevronsRight,
             Maximize,
             Restore,
             ChevronUpDown,
@@ -2779,6 +2816,7 @@ mod tests {
             CircleLeftHalfFill,
             Ruler,
             ArrowLeftRight,
+            ArrowUpDown,
             SpeakerWave,
             MacWindow,
             InfoCircle,
@@ -2963,6 +3001,7 @@ mod tests {
             Icon::CoinMarketCapMark,
             Icon::SecEdgarMark,
             Icon::ArrowLeftRight,
+            Icon::ArrowUpDown,
         ];
         let mut screen = Screen::new(egui::vec2(12.0 + icons.len() as f32 * 86.0, 220.0));
         let mut last = None;

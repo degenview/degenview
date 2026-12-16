@@ -1236,6 +1236,7 @@ mod tests {
             quote_fingerprint: "f".into(),
             origin,
             delivery: AlertDeliveryRecord::default(),
+            sound: None,
             candle: Some(AlertCandleSnapshot {
                 open_time_ms: 1_714_571_130_000,
                 open: 69_900.0,

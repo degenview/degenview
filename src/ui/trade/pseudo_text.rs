@@ -39,22 +39,6 @@ pub(crate) fn painted_boxes(output: &egui::FullOutput) -> Vec<(String, egui::Rec
     texts
 }
 
-/// The pairs of painted texts that cover each other: a control laid over the words beside it, which
-/// is what a text longer than the English one it replaced does to a width tuned for English.
-pub(crate) fn overlapping(output: &egui::FullOutput) -> Vec<(String, String)> {
-    let boxes = painted_boxes(output);
-    let mut pairs = Vec::new();
-    for (index, (first, a)) in boxes.iter().enumerate() {
-        for (second, b) in &boxes[index + 1..] {
-            // A point of give: glyph boxes of lines that touch are not an overlap.
-            if a.shrink(1.0).intersects(b.shrink(1.0)) {
-                pairs.push((first.clone(), second.clone()));
-            }
-        }
-    }
-    pairs
-}
-
 /// The painted texts that have a word in them and no bracket, except those that contain one of
 /// `data` (a ticker, a name, a currency: text that is data, not interface). A month in a date is
 /// not a word: `i18n::datetime` writes dates in the pseudo-locale as English, on purpose.

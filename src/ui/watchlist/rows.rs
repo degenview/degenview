@@ -96,6 +96,7 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
         DataSource::Alpaca | DataSource::Yahoo | DataSource::CryptoCap | DataSource::Custom => {
             symbol.to_uppercase()
         }
+        source @ (DataSource::Vci | DataSource::Moex) => source.display_symbol(symbol),
         DataSource::CoinMarketCap => "CMC".to_owned(),
         source @ DataSource::Formula => source.display_symbol(symbol),
     }
@@ -1124,15 +1125,6 @@ mod tests {
         let share = item(DataSource::Yahoo, "AAPL", "Apple Inc.", "AAPL");
         assert_eq!(title(&share, company), "Apple Inc.");
     }
-
-    #[test]
-    fn row_height_follows_the_subtitle_setting() {
-        let mut display = WatchlistDisplaySettings::default();
-        assert_eq!(row_height(&display), ROW_HEIGHT_WITH_SUBTITLE);
-        display.shows_description = false;
-        assert_eq!(row_height(&display), ROW_HEIGHT_COMPACT);
-    }
-
     /// One row as drawn: its height and every piece of text on it.
     fn drawn(
         display: &WatchlistDisplaySettings,

@@ -1081,11 +1081,10 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
 - Width before height: `chrome::wide` (520pt) puts parts in `chrome::columns`;
   `pine_logs_view::intro` puts a picture beside its steps. Nothing outside a scroll area may exceed
   the drawer (minimum 90pt): bodies `chrome::scroll`, empty states `centered` (scrolls), scroll areas
-  `min_scrolled_height(0.0)` (egui's default 64 overflows a short drawer). `drawer_tabs_tests` asserts
-  fit at five sizes; `DEGENVIEW_GALLERY_DIR` for pictures.
+  `min_scrolled_height(0.0)` (egui's default 64 overflows a short drawer). Check fit
+  in pictures (`DEGENVIEW_GALLERY_DIR`).
 - Empty tabs: `centered` + `pine_logs_view::intro` (picture, three steps, example; see
-  `drawer_intro`), never a bare text placeholder. Inputs too (`drawer_intro::inputs`,
-  `drawer_tabs_tests::inputs_fit_the_drawer` at five sizes).
+  `drawer_intro`), never a bare text placeholder. Inputs too (`drawer_intro::inputs`).
 - Pine Studio with no scripts (`pine_studio::library::empty_library`): detail area `centered` +
   `intro`, the two ways to begin as footer; the script picker's list a short form with the same
   picture (`empty_library::short`). A search that finds nothing says so in one line. Pictures: `cargo test --lib empty_library -- --ignored`
@@ -1129,6 +1128,16 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
     asks at once, `Watch::force`). Equality ignores a missing final newline (`external::same_text`).
   - Not covered: chart instances keep their added source (as after any Save); outside edits make no
     revision; drafts of non-open scripts are unprotected from outside edits.
+- **A chart script's settings** (`ui::pine::settings_popover`, opened by `ChartWorkspace::toggle_script_popover`)
+  are one `PineSettingsPopover` in three places, with TradingView's dialog as the model. A popover on its
+  chip: Apply sends the edits and closes; Cancel drops them. *Auto apply* (a `setting`,
+  `scriptSettings.autoApply`, this computer only) makes each frame's edit an `Outcome::Live`, which the
+  workspace applies and keeps the popover open for; Apply and Cancel become one Close. The title drags it
+  (`kit::popover::show_moved`: an offset from its chip, kept in the window): moved, it drops the arrow,
+  and only Esc or its close button end it, not a press outside. The pin docks it as an
+  `egui::Panel::right` drawn by `show_script_dock` before the central panel; docked always applies live,
+  and opening another script's settings keeps it docked (`set_docked`). The dock is not stored: a new
+  session opens the popover on its chip, as TradingView does.
 - `PineStudio` owns its window. `workspace::PreviewState` drives one crypto/stock preview (debounced
   apply, stale output, no alert coordinator). `pine_studio::inputs` renders a precompiled
   `InputSchema`, shared with chart settings.

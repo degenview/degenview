@@ -12,6 +12,7 @@ use crate::model::tab::title::{MAX_CUSTOM_TITLE_CHARS, TabChart};
 use crate::model::watchlist::WatchlistInstrument;
 use crate::model::{ChartSyncSettings, Drawing, DrawingCommand, LayoutSnapshot};
 use crate::service::live::LiveFeed;
+use crate::service::live::trades::TradeFeed;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::SharedStore;
 use crate::store::indicator_picker::PickerPlace;
@@ -100,7 +101,9 @@ pub enum WorkspaceAction {
         alert: Box<PriceAlert>,
         baseline: Option<f64>,
     },
-    /// The price-alert sheet's "Add in Settings".
+    /// Save a Pine alert from an applied chart script.
+    SavePineAlert(Box<crate::model::alert::pine::PineAlertSubscription>),
+    /// An alert sheet's "Add in Settings".
     OpenWebhookSettings,
     /// Open Settings on the SEC EDGAR page (the watchlist's "Set up SEC EDGAR").
     OpenSecSettings,
@@ -253,6 +256,9 @@ pub struct ChartWorkspace {
     card_env: Option<PortfolioCardEnv>,
     /// The live candle streams, by listing and the candle length streamed.
     live_feeds: HashMap<(Listing, Timeframe), LiveFeed>,
+    /// The charts' hold on each source's shared trade socket (`service::live::trades`): the
+    /// markets of the stock charts that follow its trades.
+    trade_feeds: HashMap<DataSource, TradeFeed>,
     /// The candles of every overlay market on this workspace's charts, fetched once per market.
     overlay_hub: overlay::OverlayHub,
     settings_chart: Option<u64>,
@@ -407,6 +413,7 @@ impl ChartWorkspace {
             symbol_picker: SymbolPicker::new(store.clone()),
             card_env: None,
             live_feeds: HashMap::new(),
+            trade_feeds: HashMap::new(),
             overlay_hub: overlay::OverlayHub::new(),
             settings_chart: None,
             script_popover: None,
@@ -751,6 +758,7 @@ impl ChartWorkspace {
                 )
                 .show(ui, |ui| self.show_logs_panel(ui));
         }
+        self.show_script_dock(ui);
         if self.context.table_chart.is_some() {
             egui::Panel::bottom(egui::Id::unique(("chart_table", self.id)))
                 .resizable(true)
@@ -803,6 +811,7 @@ impl ChartWorkspace {
         }
         self.show_setup_dialog(&ctx);
         actions.extend(self.show_alert_editor(&ctx));
+        actions.extend(self.show_pine_alert_editor(&ctx));
         // Before the notices (in the context UI), so a result is drawn over the window.
         self.show_studio(&ctx);
         actions.extend(self.show_context_ui(&ctx, &mut lock(paper)));

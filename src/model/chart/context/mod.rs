@@ -311,6 +311,8 @@ pub enum Command {
     EmaPeriod(usize),
     /// Open the Pine logs pane on this script.
     PineLogs(u64),
+    /// Create an independent alert from this applied script.
+    AddPineAlert(u64),
     EditAlert(AlertId),
     ToggleAlert(AlertId),
     DeleteAlert(AlertId),
@@ -703,6 +705,10 @@ fn indicator(key: IndicatorKey, facts: &Facts) -> Vec<Entry> {
                 tr!("Reset points…"),
             ));
         }
+        script.push(Item::new(
+            Command::AddPineAlert(instance),
+            tr!("Create Alert"),
+        ));
         script.push(Item::new(Command::PineLogs(instance), tr!("Pine logs")));
     }
     let shown = Item::new(
@@ -1131,6 +1137,7 @@ fn pane(instance: u64, facts: &Facts) -> Vec<Entry> {
             ],
         )
         .glyph(Glyph::Layers),
+        Item::new(Command::AddPineAlert(instance), tr!("Create Alert")),
         Item::new(Command::PineLogs(instance), tr!("Pine logs")),
         Item::new(Command::OpenPineStudio, tr!("Open Pine Studio")),
     ];

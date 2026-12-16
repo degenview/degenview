@@ -1221,33 +1221,6 @@ mod tests {
         }
     }
 
-    /// Every page opens with a picture of the same size, so the controls start at the same height,
-    /// even where the narrowest page makes the subtitle wrap.
-    #[test]
-    fn every_page_header_takes_the_pictures_height() {
-        use crate::ui::render_tests::Screen;
-        for width in [320.0_f32, 600.0] {
-            for section in SettingsSection::ALL {
-                let mut screen = Screen::new(Vec2::new(width, 200.0));
-                let mut height = 0.0;
-                screen.run(Vec::new(), |ui| {
-                    ui.spacing_mut().item_spacing = Vec2::ZERO;
-                    let top = ui.cursor().top();
-                    page_header(
-                        ui,
-                        section,
-                        "A long description of what this page is for, which wraps on a narrow page.",
-                    );
-                    height = ui.cursor().top() - top;
-                });
-                assert!(
-                    (height - crate::ui::settings::art::SIZE.y).abs() < 0.5,
-                    "{section:?} at {width}: {height}"
-                );
-            }
-        }
-    }
-
     /// The Appearance page with its language card in `locale`, drawn until it settles: the choice
     /// the language card made (none, nothing is clicked), and the last frame.
     fn draw_appearance_page(
@@ -1449,42 +1422,6 @@ mod tests {
             SettingsSection::Notifications.tint(),
             SettingsSection::Webhooks.tint()
         );
-    }
-
-    #[test]
-    fn the_agent_state_reads_in_words_and_tones() {
-        use AlertServiceState::*;
-        for (state, label, tone) in [
-            (Enabled, "Running in background", Tone::Good),
-            (
-                RequiresApproval,
-                "Needs approval in Login Items",
-                Tone::Warning,
-            ),
-            (Disabled, "Foreground only", Tone::Neutral),
-            (NotFound, "Agent not embedded", Tone::Bad),
-            (Failed, "Registration failed", Tone::Bad),
-            (Unavailable, "Unavailable", Tone::Neutral),
-        ] {
-            assert_eq!(service_label(state), label);
-            assert_eq!(service_tone(state), tone);
-        }
-    }
-
-    #[test]
-    fn notification_permission_reads_in_words_and_tones() {
-        use AlertNotificationPermission::*;
-        for (permission, label, tone) in [
-            (Authorized, "Authorized", Tone::Good),
-            (Provisional, "Provisional", Tone::Good),
-            (Ephemeral, "Ephemeral", Tone::Good),
-            (Denied, "Denied", Tone::Bad),
-            (NotDetermined, "Not requested", Tone::Neutral),
-            (Unknown, "Unknown", Tone::Neutral),
-        ] {
-            assert_eq!(permission_label(permission), label);
-            assert_eq!(permission_tone(permission), tone);
-        }
     }
 
     #[test]

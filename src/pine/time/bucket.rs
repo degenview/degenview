@@ -165,6 +165,7 @@ mod tests {
                 name: "Europe/Berlin",
                 first_offset_ms: HOUR,
                 changes: &[(1_774_746_000_000, 2 * HOUR)],
+                week_starts_sunday: false,
             };
         // Midnight in Berlin on the 29th, a day of 23 hours.
         let open = 1_774_738_800_000;

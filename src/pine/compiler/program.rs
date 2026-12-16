@@ -1,8 +1,9 @@
 //! The compiled program and the script's declaration, inputs, bar events, symbol facts, theme
 //! and visual output, ported from `Pine/Model/*` + `PineCompiledProgram`.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
+use crate::pine::builtins::alert::call::{AlertCapabilities, call_sites};
 use crate::pine::outputs::{
     ArrowOutput, BoxOutput, CandleOutput, ColorOutput, DISPLAY_PANE, FillAnchors, FillOutput,
     HorizontalLine, LabelOutput, LineOutput, LinefillOutput, MarkerOutput, PlotOutput,
@@ -12,6 +13,7 @@ use crate::pine::runtime::state::AlertEvent;
 use crate::pine::strategy::{StrategyReport, StrategySettings};
 use crate::pine::syntax::ast::{Expression, Statement};
 use crate::pine::{Diagnostic, ValueType};
+use degenview_alert_core::PineAlertSignalKind;
 use degenview_market_core::Kline;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -527,6 +529,56 @@ impl CompiledProgram {
             .iter()
             .any(|d| d.severity == crate::pine::DiagnosticSeverity::Error)
     }
+
+    /// The signals the user can choose after compiling this source with its libraries.
+    pub fn alert_capabilities(&self) -> AlertCapabilities {
+        if !self.is_valid() {
+            return AlertCapabilities::default();
+        }
+        let sites = call_sites(&self.statements);
+        let mut result = AlertCapabilities {
+            has_alert_calls: sites
+                .iter()
+                .any(|site| site.kind() == PineAlertSignalKind::AlertCall),
+            has_legacy_signals: !sites.is_empty(),
+            strategy_order_fills_unavailable: self.declaration.script_type == ScriptType::Strategy,
+            ..AlertCapabilities::default()
+        };
+        if self.declaration.script_type == ScriptType::Indicator {
+            result.conditions = sites
+                .into_iter()
+                .filter(|site| site.kind() == PineAlertSignalKind::Condition)
+                .collect();
+        }
+        for library in self
+            .imports
+            .iter()
+            .filter_map(|import| import.library.as_deref())
+        {
+            let library = library.alert_capabilities();
+            result.has_alert_calls |= library.has_alert_calls;
+            result.has_legacy_signals |= library.has_legacy_signals;
+        }
+        result
+    }
+
+    /// The transitive import sources of this compile, for an independent alert's library resolver.
+    pub fn alert_libraries(&self) -> BTreeMap<String, String> {
+        fn collect(program: &CompiledProgram, sources: &mut BTreeMap<String, String>) {
+            for import in &program.imports {
+                if let Some(library) = &import.library
+                    && !sources.contains_key(&import.path)
+                {
+                    sources.insert(import.path.clone(), library.source.clone());
+                    collect(library, sources);
+                }
+            }
+        }
+
+        let mut sources = BTreeMap::new();
+        collect(self, &mut sources);
+        sources
+    }
 }
 
 #[cfg(test)]
@@ -536,6 +588,105 @@ mod tests {
         BoxOutput, FontFamily, LabelOutput, LabelStyle, LineExtend, LineOutput, LineStyle,
         LinefillOutput, PolylineOutput, Size, TableOutput, TablePosition, TextAlign, YLocation,
     };
+
+    #[test]
+    fn named_conditions_use_the_same_source_identity_in_metadata_and_at_runtime() {
+        use crate::pine::Limits;
+        use crate::pine::compiler::{NoLibraries, compile};
+        use crate::pine::runtime::execution::ExecutionController;
+        use degenview_alert_core::PineAlertSelector;
+
+        let source = r#"//@version=6
+indicator("🔔")
+alertcondition(close > 0, "Cross", "first")
+alertcondition(close > 0, "Cross", "second: {{close}}")
+alert("dynamic", alert.freq_all)"#;
+        let program = compile(source, Limits::default(), &NoLibraries);
+        assert!(program.is_valid(), "{:?}", program.diagnostics);
+        let caps = program.alert_capabilities();
+        assert!(caps.supports(PineAlertSelector::AnyAlertCall));
+        assert_eq!(caps.conditions.len(), 2);
+        assert_eq!(caps.conditions[0].title, caps.conditions[1].title);
+        let selected = PineAlertSelector::Condition(caps.conditions[1].site);
+        assert!(caps.supports(selected));
+
+        let mut controller = ExecutionController::new(
+            source,
+            HashMap::new(),
+            SymbolInfo::default(),
+            None,
+            Limits::default(),
+            &NoLibraries,
+            None,
+            None,
+        )
+        .unwrap();
+        let candle = Kline {
+            open_time: 0,
+            close_time: 60_000,
+            open: 1.0,
+            high: 12.0,
+            low: 1.0,
+            close: 12.0,
+            volume: 1.0,
+        };
+        let update = controller.update(&[candle], None, 10_000);
+        assert!(update.error.is_none(), "{:?}", update.error);
+        assert_eq!(update.alerts.len(), 3);
+        let mut selected_events = update
+            .alerts
+            .iter()
+            .filter(|event| selected.matches(event.kind, event.signal_site));
+        let event = selected_events.next().expect("selected condition emitted");
+        assert!(selected_events.next().is_none());
+        assert_eq!(event.kind, PineAlertSignalKind::Condition);
+        assert_eq!(event.message, "second: 12");
+        assert_eq!(event.context.as_ref().unwrap().close, Some(12.0));
+    }
+
+    #[test]
+    fn freezing_a_program_captures_transitive_library_source() {
+        use crate::model::alert::pine::PineAlertSnapshot;
+        use crate::pine::Limits;
+        use crate::pine::compiler::{NoLibraries, compile};
+
+        let mut edited = PineAlertSnapshot {
+            libraries: BTreeMap::from([
+                ("user/Inner/1".into(), "//@version=6\nlibrary(\"Inner\")\nexport value() => 3".into()),
+                ("user/Outer/1".into(), "//@version=6\nlibrary(\"Outer\")\nimport user/Inner/1 as inner\nexport value() => inner.value()".into()),
+            ]),
+            ..PineAlertSnapshot::default()
+        };
+        let source = "//@version=6\nindicator(\"T\")\nimport user/Outer/1 as outer\nalert(str.tostring(outer.value()))";
+        let program = compile(source, Limits::default(), &edited);
+        assert!(program.is_valid(), "{:?}", program.diagnostics);
+        let frozen = PineAlertSnapshot {
+            libraries: program.alert_libraries(),
+            ..PineAlertSnapshot::default()
+        };
+        assert_eq!(frozen.libraries, edited.libraries);
+        edited.libraries.clear();
+        assert!(!compile(source, Limits::default(), &NoLibraries).is_valid());
+        assert!(compile(source, Limits::default(), &frozen).is_valid());
+    }
+
+    #[test]
+    fn strategies_expose_explicit_calls_but_not_fill_signals() {
+        use crate::pine::Limits;
+        use crate::pine::compiler::{NoLibraries, compile};
+
+        let source = r#"//@version=6
+strategy("S")
+alert("message")
+alertcondition(close > open, "Indicator condition")
+strategy.entry("L", strategy.long)"#;
+        let program = compile(source, Limits::default(), &NoLibraries);
+        assert!(program.is_valid(), "{:?}", program.diagnostics);
+        let caps = program.alert_capabilities();
+        assert!(caps.has_alert_calls);
+        assert!(caps.conditions.is_empty());
+        assert!(caps.strategy_order_fills_unavailable);
+    }
 
     #[test]
     fn bar_phase_flags() {

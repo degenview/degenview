@@ -55,9 +55,17 @@ impl CandleStream for Hyperliquid {
         base: Timeframe,
     ) -> Option<CandleSockets> {
         let market = listing.market;
-        Some(CandleSockets::text(sessions(symbols, base)?, move |text| {
-            parse_kline(market, text, base)
-        }))
+        Some(
+            CandleSockets::text(sessions(symbols, base)?, move |text| {
+                parse_kline(market, text, base)
+            })
+            .carrying(
+                symbols
+                    .chunks(MAX_SUBSCRIPTIONS)
+                    .map(<[_]>::to_vec)
+                    .collect(),
+            ),
+        )
     }
 }
 

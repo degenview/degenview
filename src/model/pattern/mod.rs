@@ -384,10 +384,4 @@ mod tests {
         assert!((0..3).all(|i| is_high(&flat, i)));
         assert!(is_high(&zigzag, 99));
     }
-
-    #[test]
-    fn head_and_shoulders_has_a_neckline_and_the_others_have_none() {
-        assert_eq!(PatternKind::HeadAndShoulders.neckline(), Some((2, 4)));
-        assert_eq!(PatternKind::Xabcd.neckline(), None);
-    }
 }

@@ -262,6 +262,11 @@ fn resolve(source: DataSource, ticker: &str, base: &str) -> (Option<String>, boo
             _ => (None, false),
         };
     }
+    // A Vietnamese or a Russian share has no artwork service: a coin sharing its ticker would lend
+    // it the coin's picture, and a US logo service would fetch the wrong company.
+    if matches!(source, DataSource::Vci | DataSource::Moex) {
+        return (None, false);
+    }
     if has_no_artwork(source, ticker) {
         return (None, false);
     }

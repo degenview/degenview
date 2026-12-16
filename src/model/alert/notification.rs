@@ -52,6 +52,9 @@ pub fn price_alert_body(event: &AlertTriggerEvent) -> String {
     tr!("Reached {price}", price = event.format_price(event.target))
 }
 
+/// The price alert's notification. A trigger that plays its own sound (`event.sound`, decided when
+/// it fired, under the master switch) silences the notification's chime: the WAV and the system
+/// sound would otherwise be heard together.
 pub fn price_alert_content(
     event: &AlertTriggerEvent,
     settings: &AlertNotificationSettings,
@@ -60,7 +63,7 @@ pub fn price_alert_content(
         title: price_alert_title(event),
         body: price_alert_body(event),
         identifier: event.id.to_string(),
-        sound: settings.sound_enabled,
+        sound: settings.sound_enabled && event.sound.is_none(),
         user_info: vec![
             ("alertID".to_owned(), event.alert_id.to_string()),
             ("eventID".to_owned(), event.id.to_string()),
@@ -167,7 +170,7 @@ pub fn failed(attempted: &AlertDeliveryRecord, error: &str, now_ms: i64) -> Aler
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::alert::{AlertAsset, PriceUnit};
+    use crate::model::alert::{AlertAsset, AlertSoundChoice, PriceUnit};
     use degenview_market_core::{DataSource, InstrumentId};
 
     fn event(origin: AlertEventOrigin) -> AlertTriggerEvent {
@@ -186,6 +189,7 @@ mod tests {
             quote_fingerprint: "f".into(),
             origin,
             delivery: AlertDeliveryRecord::default(),
+            sound: None,
             candle: None,
         }
     }
@@ -217,6 +221,31 @@ mod tests {
             &AlertNotificationSettings::default(),
         );
         assert_eq!(content.title, "Delayed BTC price alert");
+    }
+
+    /// A trigger that carries its own sound replaces the notification's chime; one without keeps
+    /// it; the master switch silences the chime either way (and keeps the trigger from carrying a
+    /// sound at all, see the engine).
+    #[test]
+    fn a_triggers_own_sound_replaces_the_notification_chime() {
+        let on = AlertNotificationSettings::default();
+        let quiet = AlertNotificationSettings {
+            sound_enabled: false,
+            ..Default::default()
+        };
+        let mut with_sound = event(AlertEventOrigin::Live);
+        with_sound.sound = Some(AlertSoundChoice::default());
+        let without = event(AlertEventOrigin::Live);
+        assert!(
+            !price_alert_content(&with_sound, &on).sound,
+            "the trigger's own WAV plays instead of the chime"
+        );
+        assert!(
+            price_alert_content(&without, &on).sound,
+            "a trigger with no sound of its own keeps the notification chime"
+        );
+        assert!(!price_alert_content(&without, &quiet).sound);
+        assert!(!price_alert_content(&with_sound, &quiet).sound);
     }
 
     #[test]

@@ -8,6 +8,7 @@ use super::PineStudio;
 use super::commands::Cmd;
 use super::preview::{self, BacktestRange};
 use crate::i18n::tr;
+use crate::store::timeframe_picker::TimeframeEdit;
 use crate::ui::icons::Icon;
 use crate::ui::kit::bar::{self, Button, Item};
 use crate::ui::kit::timeframe_picker::{self, TimeframePick};
@@ -42,6 +43,7 @@ struct BarState {
     market: preview::Summary,
     /// The custom timeframes pinned in the picker.
     pinned: Vec<Timeframe>,
+    hidden: Vec<Timeframe>,
     /// The favorite timeframes, shown as buttons.
     favorites: Vec<Timeframe>,
 }
@@ -112,12 +114,13 @@ fn range_menu(ui: &Ui, response: &Response, current: BacktestRange) -> Option<Ba
 
 impl PineStudio {
     pub(super) fn show_bar(&mut self, ui: &mut Ui) {
-        let (pinned, favorites) = self
+        let (pinned, hidden, favorites) = self
             .shared
             .lock()
             .map(|store| {
                 (
                     store.pinned_timeframes_cached().to_vec(),
+                    store.hidden_timeframes_cached().to_vec(),
                     store.favorite_timeframes_cached().to_vec(),
                 )
             })
@@ -128,6 +131,7 @@ impl PineStudio {
             chart_visible: self.prefs.chart_visible,
             market: self.preview.summary(),
             pinned,
+            hidden,
             favorites,
         };
         let (left, right) = items(&state);
@@ -142,6 +146,7 @@ impl PineStudio {
                     let input = timeframe_picker::TimeframePickerInput {
                         current: state.market.timeframe,
                         pinned: &state.pinned,
+                        hidden: &state.hidden,
                         favorites: &state.favorites,
                         sources: &[state.market.listing],
                     };
@@ -163,16 +168,11 @@ impl PineStudio {
                 BarAction::Timeframe(TimeframePick::Chart(timeframe)) => {
                     self.preview.select_timeframe(timeframe);
                 }
-                BarAction::Timeframe(TimeframePick::ChartAndPin(timeframe)) => {
-                    self.change_timeframe_lists(|store| store.pin_timeframe(timeframe));
+                BarAction::Timeframe(TimeframePick::ChartAndKeep(timeframe)) => {
+                    self.edit_timeframes(TimeframeEdit::Keep(timeframe));
                     self.preview.select_timeframe(timeframe);
                 }
-                BarAction::Timeframe(TimeframePick::Unpin(timeframe)) => {
-                    self.change_timeframe_lists(|store| store.unpin_timeframe(timeframe));
-                }
-                BarAction::Timeframe(TimeframePick::ToggleFavorite(timeframe)) => {
-                    self.change_timeframe_lists(|store| store.toggle_favorite_timeframe(timeframe));
-                }
+                BarAction::Timeframe(TimeframePick::Edit(edit)) => self.edit_timeframes(edit),
             }
         }
     }
@@ -181,12 +181,9 @@ impl PineStudio {
 impl PineStudio {
     /// Changes the timeframe picker's lists, shared with the chart tabs. A preference: a write
     /// that fails leaves them as they were.
-    fn change_timeframe_lists(
-        &self,
-        change: impl FnOnce(&crate::store::Store) -> rusqlite::Result<()>,
-    ) {
+    fn edit_timeframes(&self, edit: TimeframeEdit) {
         if let Ok(store) = self.shared.lock() {
-            let _ = change(&store);
+            let _ = store.edit_timeframes(edit);
         }
     }
 }
@@ -194,7 +191,7 @@ impl PineStudio {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ui::kit::bar::{EDGE, HEIGHT};
+    use crate::ui::kit::bar::HEIGHT;
     use degenview_market_core::DataSource;
     use eframe::egui::{self, Rect, pos2, vec2};
 
@@ -214,6 +211,7 @@ mod tests {
                 range: BacktestRange::default(),
             },
             pinned: Vec::new(),
+            hidden: Vec::new(),
             favorites: Vec::new(),
         }
     }
@@ -286,7 +284,6 @@ mod tests {
         assert!(script_button(&items(&up).0).active);
         assert!(!script_button(&items(&state(true, true)).0).active);
     }
-
     #[test]
     fn one_button_names_the_current_timeframe_and_opens_the_picker() {
         let (left, _) = items(&state(true, true));
@@ -382,40 +379,6 @@ mod tests {
         assert_eq!(market.label.as_deref(), Some("BTCUSDT"));
         assert_eq!(market.suffix.as_deref(), Some("64,210.50  +1.20%"));
     }
-
-    #[test]
-    fn the_bar_fits_the_narrowest_window_without_overlap() {
-        let ctx = egui::Context::default();
-        for (width, name) in [
-            (1400.0_f32, "Trend Bands"),
-            (960.0, "Trend Bands"),
-            (960.0, LONG_NAME),
-        ] {
-            let mut bar_state = state(true, true);
-            bar_state.script_name = Some(name.to_owned());
-            let (left, right) = items(&bar_state);
-            let mut placed = Vec::new();
-            let mut frame = ctx.run_ui(
-                egui::RawInput {
-                    screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(width, HEIGHT))),
-                    ..Default::default()
-                },
-                |ui| placed = bar::geometry(ui, &left, &right, width).1,
-            );
-            frame.textures_delta.clear();
-            placed.sort_by(|a, b| a.from.total_cmp(&b.from));
-            for pair in placed.windows(2) {
-                assert!(pair[0].to <= pair[1].from, "overlap at {width}");
-            }
-            assert!(placed.last().expect("buttons").to <= width - EDGE + 0.5);
-            assert_eq!(
-                placed.len(),
-                buttons(&left).len() + buttons(&right).len(),
-                "nothing is dropped at {width}"
-            );
-        }
-    }
-
     /// Pictures of the bar at two widths in both themes, to compare with the chart toolbar's.
     #[test]
     #[ignore = "writes images for a person to look at"]

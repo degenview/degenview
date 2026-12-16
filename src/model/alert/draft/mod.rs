@@ -6,7 +6,8 @@
 use crate::i18n::{tr, tr_n};
 use crate::model::alert::message::AlertMessageContext;
 use crate::model::alert::{
-    AlertAsset, AlertCondition, AlertFrequency, AlertState, FxRates, PriceAlert, PriceUnit,
+    AlertAsset, AlertCondition, AlertFrequency, AlertSoundChoice, AlertState, FxRates, PriceAlert,
+    PriceUnit, Way,
 };
 use crate::model::labels;
 use crate::model::watchlist::quote::{Freshness, WatchlistQuote, maximum_age_secs};
@@ -16,6 +17,7 @@ use degenview_market_core::market::custom;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Direction {
+    Crossing,
     Above,
     Below,
     Rises,
@@ -23,10 +25,26 @@ pub enum Direction {
 }
 
 impl Direction {
-    pub const ALL: [Self; 4] = [Self::Above, Self::Below, Self::Rises, Self::Falls];
+    pub const ALL: [Self; 5] = [
+        Self::Crossing,
+        Self::Above,
+        Self::Below,
+        Self::Rises,
+        Self::Falls,
+    ];
+
+    /// The choice of the sheet that fires the way a condition does.
+    pub fn watching(way: Way) -> Self {
+        match way {
+            Way::Both => Self::Crossing,
+            Way::Up => Self::Above,
+            Way::Down => Self::Below,
+        }
+    }
 
     pub fn title(self) -> &'static str {
         match self {
+            Self::Crossing => tr!("Crossing"),
             Self::Above => tr!("Above"),
             Self::Below => tr!("Below"),
             Self::Rises => tr!("Rises"),
@@ -40,6 +58,7 @@ impl Direction {
 
     pub fn blurb(self) -> &'static str {
         match self {
+            Self::Crossing => tr!("Notify me when the price crosses a level in either direction."),
             Self::Above => tr!("Notify me when the price crosses above a level."),
             Self::Below => tr!("Notify me when the price crosses below a level."),
             Self::Rises => tr!("Notify me when the price climbs by a percentage from now."),
@@ -87,6 +106,10 @@ pub struct PriceAlertDraft {
     pub sends_to_webhooks: bool,
     pub webhook_ids: Vec<EndpointId>,
     pub webhook_message: String,
+    /// Whether the alert plays a sound; the choice below is kept while it is off, so turning the
+    /// switch back on finds what was picked.
+    pub sound_enabled: bool,
+    pub picked_sound: AlertSoundChoice,
     /// The price a percentage alert counts from; fixed when the sheet opens (or kept from
     /// the saved alert).
     reference: Option<f64>,
@@ -108,6 +131,8 @@ impl PriceAlertDraft {
             sends_to_webhooks: false,
             webhook_ids: Vec::new(),
             webhook_message: String::new(),
+            sound_enabled: false,
+            picked_sound: AlertSoundChoice::default(),
             reference: None,
             current_price: None,
             existing: None,
@@ -119,10 +144,16 @@ impl PriceAlertDraft {
             state.sends_to_webhooks = !alert.webhook_endpoint_ids.is_empty();
             state.webhook_ids = alert.webhook_endpoint_ids.clone();
             state.webhook_message = alert.webhook_message.clone().unwrap_or_default();
+            state.sound_enabled = alert.sound_choice.is_some();
+            state.picked_sound = alert.sound_choice.unwrap_or_default();
             match &alert.condition {
                 AlertCondition::CrossesAbove { target } => state.target = plain(*target),
                 AlertCondition::CrossesBelow { target } => {
                     state.direction = Direction::Below;
+                    state.target = plain(*target);
+                }
+                AlertCondition::Crosses { target } => {
+                    state.direction = Direction::Crossing;
                     state.target = plain(*target);
                 }
                 AlertCondition::RisesBy {
@@ -214,21 +245,21 @@ impl PriceAlertDraft {
         Self::parse_number(&self.percent).filter(|value| value.is_finite() && *value > 0.0)
     }
 
-    /// Targets a few percent away from the current price, on the side the alert watches.
+    /// Targets a few percent away from the current price, on the side the alert watches: both
+    /// sides for a crossing, which watches neither.
     pub fn offset_options(&self) -> Vec<TargetOffset> {
         // A percentage of zero is nowhere.
         let Some(price) = self.current_price.filter(|price| *price != 0.0) else {
             return Vec::new();
         };
-        let sign = if self.direction == Direction::Below {
-            -1
-        } else {
-            1
+        let steps: [i32; 4] = match self.direction {
+            Direction::Crossing => [-5, -1, 1, 5],
+            Direction::Below => [-1, -2, -5, -10],
+            _ => [1, 2, 5, 10],
         };
-        [1, 2, 5, 10]
+        steps
             .into_iter()
-            .filter_map(|step| {
-                let percent = step * sign;
+            .filter_map(|percent| {
                 let level = price + price.abs() * f64::from(percent) / 100.0;
                 // Only levels an alert can have.
                 self.asset.accepts_level(level).then(|| TargetOffset {
@@ -300,6 +331,9 @@ impl PriceAlertDraft {
     /// The rule being built, or `None` while the sheet is not complete.
     pub fn condition(&self) -> Option<AlertCondition> {
         match self.direction {
+            Direction::Crossing => self
+                .parsed_target()
+                .map(|target| AlertCondition::Crosses { target }),
             Direction::Above => self
                 .parsed_target()
                 .map(|target| AlertCondition::CrossesAbove { target }),
@@ -323,12 +357,14 @@ impl PriceAlertDraft {
 
     /// Why the sheet cannot be saved yet.
     pub fn missing(&self) -> &'static str {
-        let level_typed = matches!(self.direction, Direction::Above | Direction::Below)
-            && self
-                .target
-                .trim()
-                .parse::<f64>()
-                .is_ok_and(|level| level.is_finite() && !self.asset.accepts_level(level));
+        let level_typed = matches!(
+            self.direction,
+            Direction::Crossing | Direction::Above | Direction::Below
+        ) && self
+            .target
+            .trim()
+            .parse::<f64>()
+            .is_ok_and(|level| level.is_finite() && !self.asset.accepts_level(level));
         if level_typed {
             labels::alert_level_above_zero()
         } else {
@@ -366,6 +402,11 @@ impl PriceAlertDraft {
             ),
             AlertCondition::CrossesBelow { target } => tr!(
                 "{ticker} crosses below {price}",
+                ticker = ticker,
+                price = price(*target)
+            ),
+            AlertCondition::Crosses { target } => tr!(
+                "{ticker} crosses {price}",
                 ticker = ticker,
                 price = price(*target)
             ),
@@ -417,6 +458,7 @@ impl PriceAlertDraft {
         };
         let message = self.webhook_message.trim();
         alert.webhook_message = (!message.is_empty()).then(|| self.webhook_message.clone());
+        alert.sound_choice = self.sound_enabled.then_some(self.picked_sound);
         alert.state = AlertState::Active;
         Some(alert)
     }

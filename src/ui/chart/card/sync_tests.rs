@@ -149,7 +149,7 @@ impl Linked {
                         ui,
                         "BTCUSDT",
                         &member.candles,
-                        false,
+                        None,
                         None,
                         PriceScaleMode::Regular,
                         member.source,
@@ -761,6 +761,29 @@ fn a_reset_asked_for_outside_the_draw_is_followed_like_the_button() {
     assert_eq!(linked.view(0), HorizontalViewport::default());
     let (a, b) = (linked.range(0), linked.range(1));
     assert_eq!(a.right, b.right, "the follower followed the reset");
+    assert!(near(a.left, b.left, HOUR as f64));
+}
+
+#[test]
+fn a_scroll_to_the_latest_bar_asked_for_outside_the_draw_is_followed() {
+    let mut linked = Linked::pair(BOTH);
+    linked.set_view(0, 40, 30.0);
+    linked.set_view(1, 40, 30.0);
+    linked.frames(2);
+
+    // What Alt+Shift+→ does.
+    linked.members[0].card.scroll_to_latest_for_user();
+    linked.frames(4);
+    assert_eq!(
+        linked.view(0),
+        HorizontalViewport {
+            visible: 40,
+            right_offset: 0.0
+        },
+        "the zoom stays"
+    );
+    let (a, b) = (linked.range(0), linked.range(1));
+    assert_eq!(a.right, b.right, "the follower followed the scroll");
     assert!(near(a.left, b.left, HOUR as f64));
 }
 

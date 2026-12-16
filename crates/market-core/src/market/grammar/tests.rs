@@ -176,3 +176,19 @@ fn a_search_looks_for_what_the_venue_lists_under_its_legacy_names() {
     // Only Kraken writes them: elsewhere the letters are part of an asset's name.
     assert_eq!(of(DataSource::Binance).listed_as("XBTUSDT"), "XBTUSDT");
 }
+
+#[test]
+fn kraken_is_asked_for_nano_by_its_own_name() {
+    let kraken = of(DataSource::Kraken);
+    // Nano is `XNO` on the other venues and `NANO` on Kraken, which does not know `XNO`.
+    assert_eq!(
+        kraken.pair_symbol("XNO", "USD").as_deref(),
+        Some("NANO/USD")
+    );
+    assert_eq!(kraken.id("xno/eur"), "NANO/EUR");
+    assert_eq!(kraken.id("XNO"), "NANO/USD");
+    assert_eq!(kraken.id("NANO/USD"), "NANO/USD");
+    assert_eq!(kraken.listed_as("XNOUSD"), "NANOUSD");
+    // Elsewhere `XNO` is Nano's name and stays.
+    assert_eq!(of(DataSource::Binance).listed_as("XNOUSDT"), "XNOUSDT");
+}

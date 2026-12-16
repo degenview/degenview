@@ -408,6 +408,24 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
             }
             Ok(item(source, &rest, &rest, &rest))
         }
+        DataSource::Vci => {
+            let symbol = source.display_symbol(&rest);
+            if !(3..=20).contains(&symbol.len())
+                || !symbol.chars().all(|c| c.is_ascii_alphanumeric())
+            {
+                return Err(tr!("VCI markets are written like FPT or VNINDEX").to_owned());
+            }
+            Ok(item(source, &symbol, &symbol, &symbol))
+        }
+        DataSource::Moex => {
+            let symbol = source.display_symbol(&rest);
+            if !(1..=12).contains(&symbol.len())
+                || !symbol.chars().all(|c| c.is_ascii_alphanumeric())
+            {
+                return Err(tr!("MOEX markets are written like SBER or GAZP").to_owned());
+            }
+            Ok(item(source, &symbol, &symbol, &symbol))
+        }
         DataSource::Yahoo if rest.starts_with('^') => stock_index(&rest),
         DataSource::Yahoo if rest.contains('=') => yahoo_contract(&rest),
         DataSource::Alpaca | DataSource::Yahoo => stock(source, &rest),
@@ -755,6 +773,17 @@ mod tests {
             panic!("expected Polymarket row");
         };
         assert_eq!(market.display_name.as_deref(), Some("Will it happen?"));
+    }
+
+    #[test]
+    fn a_moscow_exchange_share_is_imported_by_its_ticker() {
+        let parsed = parse("MOEX:sber\nMOEX:SBERP\nMOEX:T\nMOEX:bad ticker!\nMOEX:ABCDEFGHIJKLM");
+        assert_eq!(
+            instruments(&parsed),
+            [("MOEX", "SBER"), ("MOEX", "SBERP"), ("MOEX", "T")]
+                .map(|(a, b)| (a.to_owned(), b.to_owned()))
+        );
+        assert_eq!(parsed.skipped.len(), 2, "{:?}", parsed.skipped);
     }
 
     #[test]

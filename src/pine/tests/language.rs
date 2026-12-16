@@ -7536,3 +7536,31 @@ fn a_switch_arm_that_calls_na_is_not_a_declaration() {
     let session = run("c = switch\n    na(close) => 1\n    => 2", 3);
     assert_eq!(value(&session, "c").number(), Some(2.0));
 }
+
+/// TradingView's own `color.rgb` forms compile; Pine has no `/* */` comment (a block comment is a
+/// syntax error there too); a byte order mark is an encoding marker and is ignored, while any
+/// other invisible character is reported by code point instead of being read as part of a name.
+#[test]
+fn colors_comments_and_invisible_characters() {
+    let compile = |body: &str| {
+        compiler::compile(
+            &format!("//@version=6\nindicator(\"T\")\n{body}"),
+            Limits::default(),
+            &NoLibraries,
+        )
+    };
+    assert!(compile("plot(close, color = color.rgb(255, 0, 0))\nplot(close, color = color.rgb(1, 2, 3, 50))\n").is_valid());
+    assert!(!compile("/* note */\nplot(close)\n").is_valid());
+
+    let with_bom = compiler::compile(
+        "\u{feff}//@version=6\nindicator(\"T\")\nplot(close)\n",
+        Limits::default(),
+        &NoLibraries,
+    );
+    assert!(with_bom.is_valid(), "{:?}", with_bom.diagnostics);
+
+    let hidden = compile("x = close\u{200b}\nplot(x)\n");
+    let codes: Vec<&str> = hidden.diagnostics.iter().map(|d| d.code.as_str()).collect();
+    assert_eq!(codes, ["PINE1001"]);
+    assert!(hidden.diagnostics[0].message.contains("U+200B"));
+}

@@ -9,7 +9,7 @@ use crate::ui::icons::Icon;
 use crate::ui::kit::Tone;
 use crate::ui::settings::window::{card, section};
 use crate::ui::{kit, settings::card, theme};
-use eframe::egui::{self, Align, Id, Layout, Rect, Ui, vec2};
+use eframe::egui::{self, Align, Id, Layout, Ui, vec2};
 use std::net::IpAddr;
 
 pub(super) fn security_section(
@@ -32,21 +32,9 @@ pub(super) fn security_section(
     });
 }
 
-/// Where the parts of the "Maximum permissions" row landed (read by the layout test).
-#[cfg_attr(not(test), allow(dead_code))]
-pub(super) struct MaximumRow {
-    pub(super) title: Rect,
-    pub(super) edit: Rect,
-    pub(super) summary: Rect,
-}
-
 /// The title and its Edit button share one line of fixed height, and the summary takes as many
 /// lines as it needs beneath it, so the button stays at the top right however much the maximum holds.
-pub(super) fn maximum_row(
-    ui: &mut Ui,
-    state: &mut McpSettingsState,
-    input: &McpSettingsInput,
-) -> MaximumRow {
+fn maximum_row(ui: &mut Ui, state: &mut McpSettingsState, input: &McpSettingsInput) {
     limit_row(
         ui,
         state,
@@ -54,7 +42,7 @@ pub(super) fn maximum_row(
         tr!("The most any credential can do. Each one can only narrow this."),
         input.global,
         Editing::Maximum,
-    )
+    );
 }
 
 /// A title with its Edit button and the groups of a permission limit beneath it.
@@ -65,40 +53,30 @@ fn limit_row(
     hover: &str,
     set: &PermissionSet,
     editing: Editing,
-) -> MaximumRow {
+) {
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = 8.0;
-        let (mut title, mut edit) = (Rect::NOTHING, Rect::NOTHING);
         ui.allocate_ui_with_layout(
             vec2(ui.available_width(), CONTROL_HEIGHT),
             Layout::right_to_left(Align::Center),
             |ui| {
                 let button = kit::sheet_button(ui, tr!("Edit…"), false, true).on_hover_text(hover);
-                edit = button.rect;
                 if button.clicked() {
                     state.sheet = Some(editing);
                     state.confirm_revoke = false;
                 }
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                    title = ui
-                        .label(kit::text(
-                            title_text,
-                            kit::size::SUBHEADLINE + 1.0,
-                            kit::REGULAR,
-                            theme::text_primary(),
-                        ))
-                        .rect;
+                    ui.label(kit::text(
+                        title_text,
+                        kit::size::SUBHEADLINE + 1.0,
+                        kit::REGULAR,
+                        theme::text_primary(),
+                    ));
                 });
             },
         );
-        let summary = overview(ui, set);
-        MaximumRow {
-            title,
-            edit,
-            summary,
-        }
-    })
-    .inner
+        overview(ui, set);
+    });
 }
 
 /// What a person may type for an interface: an address of this Mac, `192.168.1.20` or `fd00::20`

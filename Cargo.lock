@@ -1168,11 +1168,12 @@ checksum = "be1e0bca6c3637f992fc1cc7cbc52a78c1ef6db076dbf1059c4323d6a2048376"
 
 [[package]]
 name = "degenview"
-version = "0.6.0-rc.51"
+version = "0.6.0-rc.54"
 dependencies = [
  "axum",
  "block2 0.6.2",
  "brotli-decompressor",
+ "degenview-alert-core",
  "degenview-brokers",
  "degenview-chart-core",
  "degenview-data",
@@ -1245,10 +1246,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "degenview-alert-core"
+version = "0.0.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "degenview-brokers"
-version = "0.4.0"
+version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6c2f6bd7d6b170218adac8edb4ee7a850b62ebbf60d0868db7da1a866cdd3b8b"
+checksum = "c54a26b15ccda64a2a39e9b433e42c1b1f239713c3a677bfd697c04c490091d4"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.4.3",
@@ -1346,9 +1354,9 @@ dependencies = [
 
 [[package]]
 name = "degenview-fundamentals"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4f71bf983ed032e061dae0f35d67fbffc5b71d8fe5e84cec5ff68fc2891de7cc"
+checksum = "ddad8c3e49c08a3c0d320bc88d8df97630586607c0960ef119366cd79fa490e4"
 dependencies = [
  "rusqlite",
  "serde",

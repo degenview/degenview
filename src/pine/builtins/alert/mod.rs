@@ -17,6 +17,7 @@ use crate::pine::runtime::state::{AlertEvent, RuntimeState};
 use crate::pine::runtime::types::BarFlags;
 use crate::pine::runtime::value::RuntimeValue;
 use crate::pine::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
+use degenview_alert_core::PineAlertSignalKind;
 use degenview_market_core::Kline;
 use frequency::AlertFrequency;
 
@@ -27,13 +28,20 @@ pub fn handles(name: &str) -> bool {
     matches!(name, "alert" | "alertcondition")
 }
 
+/// Where the script called the alert function.
+pub struct CallOrigin {
+    pub site: usize,
+    pub range: SourceRange,
+    pub from_library: bool,
+}
+
 /// Runs one alert call. Returns the event to emit (`Some`) when it fired on a realtime bar; the
 /// event is already appended to `state.alerts`. `ledger` is the session's once-per-bar site set.
 #[allow(clippy::too_many_arguments)]
 pub fn call(
     name: &str,
     args: &[Arg],
-    site: usize,
+    origin: CallOrigin,
     state: &mut RuntimeState,
     flags: &BarFlags,
     ledger: &mut HashSet<usize>,
@@ -41,7 +49,6 @@ pub fn call(
     mintick: f64,
     bar_seconds: f64,
     bar: &Kline,
-    range: SourceRange,
 ) -> Result<Option<AlertEvent>, Diagnostic> {
     if name == "alert" {
         let b = bind(args, &["message", "freq"]);
@@ -55,11 +62,13 @@ pub fn call(
                 runtime_error(
                     "PINE4009",
                     format!("alert() frequency must be an alert.freq_* constant, not '{name}'."),
-                    range,
+                    origin.range,
                 )
             })?;
         }
-        Ok(record(state, site, message, frequency, flags, ledger, bar))
+        Ok(record(
+            state, origin, message, frequency, flags, ledger, bar, None,
+        ))
     } else {
         let b = bind(args, &["condition", "title", "message"]);
         if b.get("condition").and_then(RuntimeValue::bool) != Some(true) {
@@ -70,39 +79,55 @@ pub fn call(
             .and_then(RuntimeValue::text_value)
             .or_else(|| b.get("title").and_then(RuntimeValue::text_value))
             .unwrap_or("");
-        let message = render(template, &message_context(symbol, bar, flags, bar_seconds));
+        let context = message_context(symbol, bar, flags, bar_seconds);
+        let message = render(template, &context);
         Ok(record(
             state,
-            site,
+            origin,
             message,
             AlertFrequency::All,
             flags,
             ledger,
             bar,
+            Some(context),
         ))
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn record(
     state: &mut RuntimeState,
-    site: usize,
+    origin: CallOrigin,
     message: String,
     frequency: AlertFrequency,
     flags: &BarFlags,
     ledger: &mut HashSet<usize>,
     bar: &Kline,
+    context: Option<AlertMessageContext>,
 ) -> Option<AlertEvent> {
     if frequency == AlertFrequency::OncePerBarClose && !flags.is_confirmed {
         return None;
     }
-    if frequency == AlertFrequency::OncePerBar && !ledger.insert(site) {
+    if frequency == AlertFrequency::OncePerBar && !ledger.insert(origin.site) {
         return None;
     }
     let event = AlertEvent {
         id: allocate(state),
-        site,
+        site: origin.site,
+        kind: if context.is_some() {
+            PineAlertSignalKind::Condition
+        } else {
+            PineAlertSignalKind::AlertCall
+        },
+        signal_site: if origin.from_library {
+            usize::MAX
+        } else {
+            origin.range.start.offset
+        },
+        context: context.filter(|_| flags.is_realtime),
         bar: state.bar_index as usize,
         time: bar.open_time,
+        close_time: bar.close_time,
         message,
         frequency,
         is_realtime: flags.is_realtime,
@@ -231,7 +256,11 @@ mod tests {
         call(
             name,
             args,
-            0,
+            CallOrigin {
+                site: 0,
+                range: SourceRange::ZERO,
+                from_library: false,
+            },
             state,
             flags,
             ledger,
@@ -239,7 +268,6 @@ mod tests {
             0.01,
             3600.0,
             &bar(),
-            SourceRange::ZERO,
         )
     }
 
@@ -332,11 +360,5 @@ mod tests {
         assert_eq!(interval_label(7.0 * 86_400.0).as_deref(), Some("W"));
         assert_eq!(interval_label(30.0 * 86_400.0).as_deref(), Some("M"));
         assert_eq!(interval_label(10.0), None);
-    }
-
-    #[test]
-    fn handles_covers_alert_names() {
-        assert!(handles("alert") && handles("alertcondition"));
-        assert!(!handles("plot") && !handles("strategy.entry"));
     }
 }

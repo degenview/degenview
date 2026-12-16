@@ -363,6 +363,7 @@ impl ChartWorkspace {
                     if let Some(countdown) = countdown {
                         ui.ctx().request_repaint_after(countdown.next_repaint());
                     }
+                    let waited = chart.awaited_for();
                     let candles = displayed_candles(&chart.candles, replay_ms);
                     if linked {
                         chart.chart.follow_sync(
@@ -477,7 +478,7 @@ impl ChartWorkspace {
                             ui,
                             &chart.symbol,
                             candles,
-                            chart.loading,
+                            waited,
                             chart.error.as_ref(),
                             chart.scale_mode,
                             chart.source,
@@ -561,8 +562,14 @@ impl ChartWorkspace {
                             action.focus_requested = true;
                             // A click that only shut a menu or popover
                             // lets go of nothing more.
-                            deselect_indicator |=
-                                asking_chart != Some(chart_id) && !self.over_charts.press_spent;
+                            // Nor does the click that selects one.
+                            let selects = matches!(
+                                pointer.overlay_action,
+                                Some(crate::ui::chart::indicator_action::Action::Select(_))
+                            );
+                            deselect_indicator |= !selects
+                                && asking_chart != Some(chart_id)
+                                && !self.over_charts.press_spent;
                         }
                         if pointer.on_overlay_card && crosshair_update.is_none() {
                             crosshair_update = freeze(crosshair, chart_id);

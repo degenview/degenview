@@ -8,7 +8,7 @@ pub mod setup;
 use super::ChartWorkspace;
 use super::chart::Chart;
 use super::undo::Snapshot;
-use crate::host::pine::subscription::{ChartFeed, ChartRun};
+use crate::host::pine::subscription::ChartFeed;
 use crate::model::alert::pine::ChartKey;
 use crate::model::chart::session_choice;
 use crate::model::indicators::catalog::EntryKey;
@@ -16,6 +16,7 @@ use crate::model::pine::bundled::{self, BundledIndicator};
 use crate::model::pine::command::{NewScript, ScriptChange, ScriptCommand};
 use crate::model::pine::logs_view::SourceTarget;
 use crate::model::{BuiltIn, EMA_PERIODS, IndicatorConfig, IndicatorKey};
+use crate::pine::inputs::values::InputValues;
 use crate::ui::chart::settings::ChartSettingsState;
 use crate::ui::pine::settings_popover::{self, PineSettingsPopover};
 use crate::ui::{self};
@@ -24,10 +25,11 @@ use crate::workspace::pine::setup::AddOutcome;
 use degenview_market_core::lock::lock;
 use degenview_market_core::{InstrumentId, Timeframe};
 use eframe::egui;
+use std::collections::HashMap;
 
 /// What a script alert watches on `chart`: its market, over the hours it shows. An alert armed on
 /// extended hours does not run on the regular session, as one armed on 5m does not on 1h.
-fn alert_key(chart: &Chart) -> String {
+pub(super) fn alert_key(chart: &Chart) -> String {
     session_choice::encode(
         &InstrumentId::new(chart.source, &chart.symbol).key(),
         chart.shown_session,
@@ -41,6 +43,7 @@ pub struct PineChartTarget {
     /// What a script alert on the chart watches ([`alert_key`]).
     pub symbol_key: String,
     pub timeframe: Timeframe,
+    pub construction: Option<crate::model::chart::synthetic::Construction>,
     pub instances: Vec<crate::model::pine::instance::PineInstance>,
 }
 
@@ -446,6 +449,7 @@ impl ChartWorkspace {
             instrument: InstrumentId::new(chart.source, &chart.symbol),
             symbol_key: alert_key(chart),
             timeframe: chart.timeframe_in(self.shared_timeframe),
+            construction: chart.chart.construction(chart.source),
             instances: chart.chart.pine_instances().to_vec(),
         })
     }
@@ -457,58 +461,34 @@ impl ChartWorkspace {
         }
     }
 
-    /// Each chart's `(key, symbol_key, timeframe)`, so script alerts can say whether their
-    /// chart is open and still on their market.
-    pub fn pine_datasets(&self) -> Vec<(ChartKey, String, String)> {
+    /// The chart context used to verify an alert saved before independent snapshots.
+    pub fn legacy_alert_charts(&self) -> Vec<ChartFeed> {
         self.charts
             .iter()
             .filter(|chart| chart.is_market())
-            .map(|chart| {
-                (
-                    self.chart_key(chart.id),
-                    alert_key(chart),
-                    chart
-                        .timeframe_in(self.shared_timeframe)
-                        .interval()
-                        .to_owned(),
-                )
+            .map(|chart| ChartFeed {
+                on: self.chart_key(chart.id),
+                symbol_key: alert_key(chart),
+                timeframe: chart
+                    .timeframe_in(self.shared_timeframe)
+                    .interval()
+                    .to_owned(),
+                construction: chart.chart.construction(chart.source),
+                instances: chart.chart.pine_instances().to_vec(),
             })
             .collect()
     }
 
-    /// Every chart's `(symbol_key, candles)`, so the Pine subscription tick loop fires on any open
-    /// chart, not just the focused one.
-    pub fn charts_candles(&self) -> Vec<ChartFeed> {
-        let now_ms = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |elapsed| elapsed.as_millis() as i64);
-        self.charts
-            .iter()
-            .filter(|chart| chart.is_market())
-            .map(|chart| {
-                let (bars, run) = ChartRun::feed(
-                    chart.chart.construction(chart.source),
-                    &chart.candles,
-                    chart.timeframe_in(self.shared_timeframe),
-                    // Only the building of a price-based type's bars reads it.
-                    chart
-                        .source
-                        .market_time_ms(&chart.symbol, chart.shown_session, now_ms),
-                );
-                ChartFeed {
-                    on: self.chart_key(chart.id),
-                    symbol_key: alert_key(chart),
-                    timeframe: chart
-                        .timeframe_in(self.shared_timeframe)
-                        .interval()
-                        .to_owned(),
-                    bars,
-                    run,
-                    restated: chart.candles_restated(),
-                    instances: chart.chart.pine_instances().to_vec(),
-                }
-            })
-            .collect()
+    /// Puts the script settings away because something else took the chart's attention, except a
+    /// docked panel: that one stays until its own close button, since it points at nothing.
+    pub(in crate::workspace) fn dismiss_script_popover(&mut self) {
+        if !self
+            .script_popover
+            .as_ref()
+            .is_some_and(PineSettingsPopover::is_docked)
+        {
+            self.script_popover = None;
+        }
     }
 
     /// Opens an applied script's Inputs and Style popover beside `anchor`, or puts it away when it
@@ -527,6 +507,11 @@ impl ChartWorkspace {
             self.script_popover = None;
             return;
         }
+        // A docked panel stays docked as it moves on to another script.
+        let docked = self
+            .script_popover
+            .as_ref()
+            .is_some_and(PineSettingsPopover::is_docked);
         self.script_popover = self
             .charts
             .iter()
@@ -543,7 +528,12 @@ impl ChartWorkspace {
                     chart.chart.pine_style_rows(instance_id).unwrap_or_default(),
                     anchor,
                 );
-                popover.set_compact(lock(&self.store).script_inputs_compact());
+                {
+                    let store = lock(&self.store);
+                    popover.set_compact(store.script_inputs_compact());
+                    popover.set_auto_apply(store.script_inputs_auto_apply());
+                }
+                popover.set_docked(docked);
                 Some(popover)
             });
         if self.script_popover.is_some() {
@@ -551,12 +541,58 @@ impl ChartWorkspace {
         }
     }
 
-    /// Draws the script popover, if one is up, and applies what it returns.
+    /// Draws the script popover, if one is up and not docked, and applies what it returns.
     pub(super) fn show_script_popover(&mut self, ctx: &egui::Context) {
         // The Confirm Inputs sheet takes over: the same inputs are never edited in two places.
         if self.script_setups.dialog_open() {
             self.script_popover = None;
         }
+        if self
+            .script_popover
+            .as_ref()
+            .is_some_and(PineSettingsPopover::is_docked)
+        {
+            return;
+        }
+        self.run_script_popover(|popover| popover.show(ctx));
+    }
+
+    /// Draws the script settings as a panel beside the charts when they are docked.
+    pub(super) fn show_script_dock(&mut self, ui: &mut egui::Ui) {
+        if !self
+            .script_popover
+            .as_ref()
+            .is_some_and(PineSettingsPopover::is_docked)
+        {
+            return;
+        }
+        if self.script_setups.dialog_open() {
+            self.script_popover = None;
+            return;
+        }
+        let id = egui::Id::unique(("pine_script_dock", self.id));
+        self.run_script_popover(|popover| {
+            egui::Panel::right(id)
+                .resizable(true)
+                .default_size(settings_popover::DOCK_WIDTH)
+                .min_size(settings_popover::DOCK_MIN_WIDTH)
+                .max_size(settings_popover::DOCK_MAX_WIDTH)
+                .frame(
+                    egui::Frame::new()
+                        .fill(crate::ui::theme::chrome())
+                        .inner_margin(egui::Margin::same(settings_popover::DOCK_PADDING)),
+                )
+                .show(ui, |ui| popover.show_docked(ui))
+                .inner
+        });
+    }
+
+    /// Takes the open script popover through one frame: `show` draws it, and what it returns is
+    /// applied to the script or ends it.
+    fn run_script_popover(
+        &mut self,
+        show: impl FnOnce(&mut PineSettingsPopover) -> settings_popover::Outcome,
+    ) {
         let Some(mut popover) = self.script_popover.take() else {
             return;
         };
@@ -576,10 +612,13 @@ impl ChartWorkspace {
             return;
         };
         popover.follow(applied);
-        let compact = popover.is_compact();
-        let outcome = popover.show(ctx);
+        let (compact, auto_apply) = (popover.is_compact(), popover.is_auto_apply());
+        let outcome = show(&mut popover);
         if popover.is_compact() != compact {
             let _ = lock(&self.store).set_script_inputs_compact(popover.is_compact());
+        }
+        if popover.is_auto_apply() != auto_apply {
+            let _ = lock(&self.store).set_script_inputs_auto_apply(popover.is_auto_apply());
         }
         match outcome {
             settings_popover::Outcome::Open => {
@@ -587,14 +626,28 @@ impl ChartWorkspace {
             }
             settings_popover::Outcome::Cancel => {}
             settings_popover::Outcome::Apply { inputs, style } => {
-                let change = ScriptChange {
-                    inputs,
-                    style,
-                    ..ScriptChange::default()
-                };
-                self.edit_script(chart_id, &ScriptCommand::Change(instance_id, change));
+                self.change_script(chart_id, instance_id, inputs, style);
+            }
+            settings_popover::Outcome::Live { inputs, style } => {
+                self.script_popover = Some(popover);
+                self.change_script(chart_id, instance_id, inputs, style);
             }
         }
+    }
+
+    fn change_script(
+        &mut self,
+        chart_id: u64,
+        instance_id: u64,
+        inputs: Option<InputValues>,
+        style: Option<HashMap<String, String>>,
+    ) {
+        let change = ScriptChange {
+            inputs,
+            style,
+            ..ScriptChange::default()
+        };
+        self.edit_script(chart_id, &ScriptCommand::Change(instance_id, change));
     }
 }
 
@@ -621,19 +674,12 @@ mod tests {
         let mut workspace = empty_workspace(7);
         let apple = InstrumentId::new(DataSource::Alpaca, "AAPL");
         workspace.add_chart_for(&apple, &ctx);
-        let named = |workspace: &ChartWorkspace| {
-            let fed: Vec<String> = workspace
-                .charts_candles()
+        let named = |workspace: &ChartWorkspace| -> Vec<String> {
+            workspace
+                .legacy_alert_charts()
                 .into_iter()
                 .map(|feed| feed.symbol_key)
-                .collect();
-            let listed: Vec<String> = workspace
-                .pine_datasets()
-                .into_iter()
-                .map(|(_, key, _)| key)
-                .collect();
-            assert_eq!(fed, listed);
-            fed
+                .collect()
         };
         assert_eq!(named(&workspace), [apple.key()]);
         workspace.charts[0].shown_session = SessionMode::Extended;

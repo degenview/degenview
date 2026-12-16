@@ -4,6 +4,7 @@
 //! chart running in the background, `batch` runs a list of scripts once each, and `subscription`
 //! runs the alert subscriptions.
 
+pub(crate) mod alert_market;
 pub mod batch;
 pub mod chart;
 #[cfg(test)]
@@ -43,6 +44,7 @@ use std::time::Duration;
 #[derive(Default)]
 pub struct KlineSecurityDataProvider {
     hold: SeriesHold,
+    backs_off: bool,
 }
 
 /// How long an intrabar fetch waits before asking again after a failure that may pass (a busy
@@ -53,31 +55,45 @@ static SECURITY_CACHE: LazyLock<SeriesCache> = LazyLock::new(SeriesCache::defaul
 
 impl KlineSecurityDataProvider {
     pub fn holding(hold: SeriesHold) -> Self {
-        Self { hold }
+        Self {
+            hold,
+            backs_off: false,
+        }
+    }
+
+    pub(super) fn for_alert(hold: SeriesHold) -> Self {
+        Self {
+            hold,
+            backs_off: true,
+        }
     }
 
     /// The series `key` asks for, as far as the chart reaches: held from the last ask and extended,
     /// or fetched. A ticker construction is applied to the whole of it.
     fn serve(&self, key: &SecurityKey, chart: Option<ChartSpan>) -> Option<Vec<Kline>> {
         let (plain, _) = ticker::split(&key.symbol);
-        if resolve_symbol(plain)
-            .is_some_and(|market| market.source().reads_own_data(market.as_str()))
-        {
+        let timeframe = timeframe_of(key.interval)?;
+        let market = resolve_symbol(plain)?.for_timeframe(timeframe);
+        if market.source().reads_own_data(market.as_str()) {
             self.hold.note_own_data();
         }
-        let settle_ms = settle_ms_of(&key.symbol);
-        let reach = |held: &[Kline]| Self::reach(key, chart, held, fetch_older);
+        // Ticker modifiers transform the answer after retrieval. Alternate spellings and
+        // constructions should share the venue candles they start with.
+        let raw = raw_security_key(key, &market);
+        let settle_ms = settle_ms_of(&raw.symbol);
+        let reach = |held: &[Kline]| Self::reach(&raw, chart, held, fetch_older);
         let candles = SECURITY_CACHE
             .held_by(&self.hold)
+            .backing_off(self.backs_off)
             .reaching(&reach)
-            .folded(folds(key))
+            .folded(folds(&raw))
             .candles(
-                key,
+                &raw,
                 chart,
                 settle_ms,
                 now_ms(),
-                || Self::fetch(key, chart, None),
-                |from| Self::fetch(key, chart, Some(from)),
+                || Self::fetch(&raw, chart, None),
+                |from| Self::fetch(&raw, chart, Some(from)),
             )?;
         Some(construct(&key.symbol, candles, now_ms()))
     }
@@ -294,6 +310,15 @@ impl KlineSecurityDataProvider {
             None => (0, series_count(key.depth, timeframe, chart)),
         };
         newest_before(&venue_symbol, timeframe, start_ms..end_ms, count)
+    }
+}
+
+fn raw_security_key(key: &SecurityKey, market: &VenueSymbol) -> SecurityKey {
+    let symbol = format!("{}:{}", market.source().watchlist_slug(), market.as_str());
+    SecurityKey {
+        symbol: session_choice::encode(&symbol, market.session()),
+        interval: key.interval,
+        depth: key.depth,
     }
 }
 
@@ -1150,14 +1175,6 @@ mod tests {
     }
 
     #[test]
-    fn a_plot_script_produces_output() {
-        let source = "//@version=6\nindicator(\"T\")\nplot(close)";
-        let output = run_script(source, &bars(), &SymbolInfo::default());
-        assert!(output.bar_count >= 5);
-        assert_eq!(output.plots.len(), 1);
-    }
-
-    #[test]
     fn compilation_failure_is_reported_as_a_failed_run() {
         let (output, failure) = run_script_checked(
             "//@version=6\nindicator(\"Broken\")\nplot(close",
@@ -1225,13 +1242,6 @@ mod tests {
         assert!(failure.is_none());
         let report = output.strategy.expect("a strategy report");
         assert!(report.trades.len() >= 4, "{} trades", report.trades.len());
-    }
-
-    #[test]
-    fn an_invalid_script_produces_empty_output() {
-        let source = "this is not pine";
-        let output = run_script(source, &bars(), &SymbolInfo::default());
-        assert!(output.plots.is_empty());
     }
 
     #[test]

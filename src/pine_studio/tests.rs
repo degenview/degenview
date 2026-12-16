@@ -1295,51 +1295,18 @@ fn a_library_call_opens_the_library_by_name() {
 }
 
 #[test]
-fn create_alert_needs_a_chart_then_opens_the_sheet_for_the_script() {
+fn create_alert_opens_for_a_library_script_without_an_applied_chart() {
     let (mut manager, root) = manager("alert");
     manager.first_load();
     let ctx = egui::Context::default();
     let demo = manager
         .scripts
         .iter()
-        .find(|s| s.name == "Volume Spike Alert")
-        .expect("a demo with alert() calls")
-        .clone();
-
+        .find(|script| script.name == "Volume Spike Alert")
+        .expect("a demo with alert() calls");
     manager.run(Cmd::CreateAlert(demo.id.clone()), &ctx);
-    assert!(manager.sheet.is_none());
-    assert!(
-        manager
-            .error
-            .as_deref()
-            .is_some_and(|e| e.contains("Open a chart"))
-    );
-    manager.error = None;
-
-    manager.chart = Some(ChartInfo {
-        on: crate::model::alert::pine::ChartKey {
-            workspace_id: 1,
-            chart_id: 3,
-        },
-        title: "BTC/USDT".into(),
-        source_name: "Binance".into(),
-        timeframe: "1h".into(),
-        symbol_key: "BINANCE:BTCUSDT".into(),
-        instances: vec![PineInstance::new(
-            11,
-            Some(demo.id.clone()),
-            &demo.name,
-            &demo.source,
-        )],
-    });
-    manager.run(Cmd::CreateAlert(demo.id), &ctx);
-    let Some(Sheet::Alert(sheet)) = &manager.sheet else {
-        panic!("the Create Script Alert sheet opens");
-    };
-    assert_eq!(sheet.name, "Volume Spike Alert");
-    assert_eq!(sheet.instance.id, 11);
-    assert!(!sheet.call_sites.is_empty(), "the example raises an alert");
-    assert!(!sheet.duplicate_exists);
+    assert!(matches!(manager.sheet, Some(Sheet::Alert(_))));
+    assert!(manager.error.is_none());
     // And it draws.
     for _ in 0..2 {
         let chart = manager.chart.clone();
