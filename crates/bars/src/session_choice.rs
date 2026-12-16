@@ -2,30 +2,9 @@
 //! ticker id that carries it. TradingView's `syminfo.tickerid` on a chart of the extended hours is
 //! not the plain symbol, which is how `request.security(syminfo.tickerid, …)` reads the chart's own
 //! hours. Here the session is appended (`ALPACA:AAPL@extended`), in front of any chart construction
-//! ([`crate::bars::synthetic::ticker`]); a plain ticker is the regular one.
+//! ([`crate::synthetic::ticker`]); a plain ticker is the regular one.
 
-use crate::i18n::tr_c;
 use degenview_market_core::market::session::SessionMode;
-
-/// What the chart's button says: TradingView's short names.
-pub fn short(session: SessionMode) -> &'static str {
-    match session {
-        SessionMode::Regular => tr_c!("session button: regular trading hours", "RTH"),
-        SessionMode::Extended => tr_c!("session button: extended trading hours", "ETH"),
-        SessionMode::Hours24 => tr_c!("session button", "24h"),
-        SessionMode::Hours23 => tr_c!("session button", "23h"),
-    }
-}
-
-/// The name of a choice in a menu.
-pub fn label(session: SessionMode) -> &'static str {
-    match session {
-        SessionMode::Regular => tr_c!("trading session", "Regular"),
-        SessionMode::Extended => tr_c!("trading session", "Extended"),
-        SessionMode::Hours24 => tr_c!("trading session", "24 hours"),
-        SessionMode::Hours23 => tr_c!("trading session", "23 hours"),
-    }
-}
 
 /// The hours a choice shows, New York time.
 pub fn hours(session: SessionMode) -> &'static str {

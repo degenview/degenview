@@ -27,7 +27,7 @@ mod range;
 mod renko;
 pub mod ticker;
 
-use crate::bars::kind::{ChartStyle, ChartType, ConstructionSource, SizeRule};
+use crate::kind::{ChartStyle, ChartType, ConstructionSource, SizeRule};
 use degenview_market_core::Kline;
 use serde::{Deserialize, Serialize};
 
@@ -434,7 +434,7 @@ mod tests {
             }
             println!(
                 "{:>16}: {:>6} bars from {} candles, {:?} per rebuild",
-                kind.label(),
+                kind.slug(),
                 bars,
                 candles.len(),
                 started.elapsed() / runs

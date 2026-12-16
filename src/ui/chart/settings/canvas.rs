@@ -258,7 +258,7 @@ fn well(ui: &mut Ui, name: &str, slot: &mut Option<Rgba>, default: Rgba) {
 fn dash_labels() -> Vec<String> {
     LineDash::ALL
         .iter()
-        .map(|dash| dash.label().to_owned())
+        .map(|dash| crate::model::labels::line_dash(*dash).to_owned())
         .collect()
 }
 

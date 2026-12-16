@@ -1174,6 +1174,7 @@ dependencies = [
  "block2 0.6.2",
  "brotli-decompressor",
  "degenview-alert-core",
+ "degenview-bars",
  "degenview-brokers",
  "degenview-chart-core",
  "degenview-data",
@@ -1250,6 +1251,15 @@ name = "degenview-alert-core"
 version = "0.0.0"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "degenview-bars"
+version = "0.0.0"
+dependencies = [
+ "degenview-market-core",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

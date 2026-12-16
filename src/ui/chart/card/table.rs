@@ -112,7 +112,7 @@ impl ChartCard {
         }
         self.table_stamp = stamp;
         self.table_feed = Some(Arc::new(TableFeed {
-            bars_label: chart_type.label().to_owned(),
+            bars_label: crate::model::labels::chart_type(chart_type).to_owned(),
             ohlc: !line,
             volume: self.has_volume(source),
             seconds: self.shows_seconds(),

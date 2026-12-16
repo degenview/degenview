@@ -4,14 +4,14 @@
 
 use super::number_format;
 use super::strings;
-use crate::bars::session_choice;
-use crate::bars::synthetic::ticker;
 use crate::pine::logs::LogLevel;
 use crate::pine::runtime::session::Session;
 use crate::pine::runtime::types::RuntimeContext;
 use crate::pine::runtime::value::{RefKind, RuntimeValue};
 use crate::pine::syntax::ast::Argument;
 use crate::pine::syntax::token::{Diagnostic, SourceRange};
+use degenview_bars::session_choice;
+use degenview_bars::synthetic::ticker;
 use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::session::SessionMode;
 
@@ -208,8 +208,8 @@ impl Session {
         arguments: &[Argument],
         context: &mut RuntimeContext,
     ) -> Result<RuntimeValue, Diagnostic> {
-        use crate::bars::kind::{ConstructionSource, SizeRule};
-        use crate::bars::synthetic::ticker::TickerModifier;
+        use degenview_bars::kind::{ConstructionSource, SizeRule};
+        use degenview_bars::synthetic::ticker::TickerModifier;
 
         let symbol = match self.arg_value(arguments, 0, Some("symbol"), context)? {
             RuntimeValue::String(symbol) => symbol,

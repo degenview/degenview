@@ -12,7 +12,7 @@
 //! claimed. The range is in price units (candles carry no tick size).
 
 use super::{BarShape, SyntheticBar, price_path, tolerance};
-use crate::bars::kind::ConstructionSource;
+use crate::kind::ConstructionSource;
 use degenview_market_core::Kline;
 
 struct Current {

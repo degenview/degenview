@@ -2,16 +2,16 @@
 //! constructed bars on a price-based one. `chart.is_*`, series history, `request.security()` and
 //! the `ticker.*` builders are checked end to end through the real compiler and session.
 
-use crate::bars::ChartKind;
-use crate::bars::kind::{ConstructionSource, SizeMethod, SizeRule};
-use crate::bars::synthetic::ticker::{self, TickerModifier};
-use crate::bars::synthetic::{Construction, build_with};
 use crate::pine::compiler::program::{SymbolInfo, VisualOutput};
 use crate::pine::compiler::{self, NoLibraries};
 use crate::pine::runtime::execution::ExecutionController;
 use crate::pine::runtime::session::Session;
 use crate::pine::runtime::support::{SecurityDataProvider, SecurityKey};
 use crate::pine::syntax::token::Limits;
+use degenview_bars::ChartKind;
+use degenview_bars::kind::{ConstructionSource, SizeMethod, SizeRule};
+use degenview_bars::synthetic::ticker::{self, TickerModifier};
+use degenview_bars::synthetic::{Construction, build_with};
 use degenview_market_core::Kline;
 use std::collections::HashMap;
 

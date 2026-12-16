@@ -14,8 +14,7 @@ architecture index; use the topic documents for detail.
 | `sync/`, `native/swift/` | iCloud Sync: pure policy, merge and outbox logic, and the CloudKit bridge |
 | `trading/` | Order entry for every venue (paper and brokers) behind one trait; brokers come from the `degenview-brokers` crate |
 | `ui/` | Immediate-mode egui rendering |
-| `bars/` | Chart kinds, the bars they construct, volume profiles, alert placeholder text and the trading-session choice; under both `model/` and `pine/` |
-| `pine/` | Pure Pine compiler, interpreter, strategy broker, debugger, profiler, and outputs; imports `bars/` and never `model/` |
+| `pine/` | Pure Pine compiler, interpreter, strategy broker, debugger, profiler, and outputs; imports `degenview-bars` and never `model/` |
 | `pine_studio/` | Script library, editor, preview, assistant, debugger and profiler panels |
 | `mcp/`, `host/mcp/` | Local MCP transport and app-thread bridge |
 | `ingest/` | The push API: local programs send their own data series ([push-api.md](push-api.md)) |
@@ -24,13 +23,14 @@ architecture index; use the topic documents for detail.
 
 ## The market crates
 
-The market code is two workspace crates under `crates/`, beside the app package (`degenview`); a third holds the chart's axes and two a user's own data series:
+The market code is two workspace crates under `crates/`, beside the app package (`degenview`); a third holds the chart's axes, one the chart kinds and the bars they construct, and two a user's own data series:
 
 | Crate | Is | Depends on |
 | --- | --- | --- |
 | `degenview-market-core` (`crates/market-core`) | The pure types of a market: `market` (sources, timeframes, candles and their buckets, symbols, quotes), `exchange`, `depth` (the order book), `liquidation`, `taker_flow`, and the leaves `calendar` (the calendar and ISO-8601 arithmetic) and `lock` (locks that survive a poisoning panic). The names a caller uses most (`DataSource`, `Timeframe`, `Kline`, `Listing`, `InstrumentId`, `PmSeries`, `VenueSymbol`, `TimeUnit`) are re-exported at its root | `serde` and `thiserror` (`serde_json` in its tests) |
 | `degenview-market` (`crates/market`) | The venues, their ports (`Http`, `Clock`, `Credentials`, `CacheStore`), paging, catalogs, the descriptions of a venue's sockets and the capabilities the app's feeds run them through | the core, data-core, `serde`, `serde_json` and `thiserror` |
 | `degenview-chart-core` (`crates/chart-core`) | Chart logic that draws nothing: which times and prices an axis labels and which labels are bold (`axis::time`, `axis::price`, TradingView's rules), and the chart grid (`grid`: columns, their saved form, sizes, resizing and drop positions). Text widths, month names and the time zone come in as arguments, so it builds for any target | the market core, for its calendar; serde |
+| `degenview-bars` (`crates/bars`) | What a chart is drawn from, under both `model` and `pine`: `kind` (`ChartKind`, `ChartType` and its settings), `synthetic` (Heikin Ashi, Renko, Kagi, Line Break, Point & Figure, Range and the ticker modifiers), `volume_profile`, `session_choice` and the `{{placeholder}}` alert text (`alert_message`). No words for a person: their names are `model::labels` | the market core, `serde` (`serde_json` in its tests) |
 | `degenview-data-core` (`crates/data-core`) | A user's own data series: names and definitions, observations, what was known when, candles from observations, the storage trait (`docs/custom-data.md`). Portable: no I/O, threads or clock | the market core; serde, jiff |
 | `degenview-data` (`crates/data`) | A user's data on its way into a series: file formats, column mapping, timestamps, format detection, source definitions. Portable like data-core: bytes in, observations out | data-core, the market core; serde, serde_json, jiff; `parquet` behind a feature |
 | `degenview-data-sqlite` (`crates/data-sqlite`) | The data series' storage trait in a SQLite file of its own, and read-only queries of a user's. The one crate under `crates/` that may touch files | data-core, `rusqlite`, `serde_json` |

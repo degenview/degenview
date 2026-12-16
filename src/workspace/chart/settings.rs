@@ -144,7 +144,9 @@ impl ChartWorkspace {
                 chart.chart.apply_template(appearance, *step);
             }
         }
-        plan.message(appearance.style.chart_type.label())
+        plan.message(crate::model::labels::chart_type(
+            appearance.style.chart_type,
+        ))
     }
 }
 

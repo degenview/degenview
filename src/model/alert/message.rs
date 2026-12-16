@@ -1,8 +1,8 @@
 //! Price-alert webhooks: the message a trigger posts. The `{{placeholder}}` rules themselves
-//! live in [`crate::bars::alert_message`], which Pine's `alert()` shares.
+//! live in [`degenview_bars::alert_message`], which Pine's `alert()` shares.
 
-pub use crate::bars::alert_message::*;
 use crate::model::alert::AlertTriggerEvent;
+pub use degenview_bars::alert_message::*;
 
 /// What an alert with a webhook but no message of its own posts: an empty message counts as none.
 pub fn webhook_template(message: Option<&str>) -> &str {
