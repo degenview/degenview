@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "In the live trading panel, History now lists orders as they fill, are cancelled or expire. It used to stay as it was when you first opened it until you changed its filter.",
+      "de": "Im Live-Handelsfenster listet der Verlauf Orders jetzt, sobald sie ausgeführt, storniert werden oder ablaufen. Bisher blieb er so, wie er beim ersten Öffnen war, bis du den Filter geändert hast.",
+      "es": "En el panel de trading en vivo, el Historial ahora muestra las órdenes en cuanto se ejecutan, se cancelan o caducan. Antes se quedaba como estaba al abrirlo por primera vez hasta que cambiabas el filtro.",
+      "hi": "लाइव ट्रेडिंग पैनल में इतिहास अब ऑर्डर के भरने, रद्द होने या समाप्त होने पर उन्हें सूची में दिखाता है। पहले वह पहली बार खोलने पर जैसा था वैसा ही रहता था, जब तक आप फ़िल्टर न बदलें।",
+      "pl": "W panelu handlu na żywo Historia pokazuje teraz zlecenia od razu, gdy zostaną zrealizowane, anulowane lub wygasną. Wcześniej zostawała taka, jaka była przy pierwszym otwarciu, dopóki nie zmieniłeś filtra.",
+      "ru": "В панели живой торговли история теперь показывает ордера сразу, когда они исполнены, отменены или истекли. Раньше она оставалась такой, какой была при первом открытии, пока вы не меняли фильтр.",
+      "zh": "在实盘交易面板中，历史记录现在会在订单成交、被撤销或过期时立即列出。以前它会一直保持首次打开时的样子，直到您更改筛选条件。",
+      "zh-Hant": "在實盤交易面板中，歷史記錄現在會在委託單成交、被撤銷或過期時立即列出。以前它會一直保持首次開啟時的樣子，直到你更改篩選條件。"
+    }
+  }
+]

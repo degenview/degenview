@@ -67,7 +67,9 @@ It draws what the venue last said (`TradingBackend`) and nothing else, so every 
 * **Orders**: working orders and the ones that just finished (dimmed), plus *unconfirmed* sends. Pick
   rows to cancel several at once. A cancel marks the row "Cancel requested" and leaves it listed until
   the broker confirms; an order that filled during the cancel says so.
-* **History** (finished orders, filterable, paged), **Fills** (the snapshot's recent fills, older ones
+* **History** (finished orders, filterable, paged; read again when the tab is opened and whenever an order
+  starts or stops working, so it never lags the Orders tab, and the list stays on screen while the new
+  first page loads), **Fills** (the snapshot's recent fills, older ones
   on request) and **Balances** (available and held, never a dollar value that was not read from the
   broker).
 * A banner says when the connection is down (what is shown may be out of date and new orders are

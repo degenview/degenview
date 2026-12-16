@@ -1007,3 +1007,47 @@ fn the_brokers_page_and_the_panel_draw_in_the_pseudo_locale() {
         }
     });
 }
+
+/// The History tab reads finished orders once when it opens. An order that ends while it is open
+/// (cancelled or filled at the broker) must reach it without the user switching filters, and one
+/// that ended while another tab was shown must be there when the tab is opened again.
+#[test]
+fn history_follows_orders_that_finish_while_the_panel_is_open() {
+    let _restore = theme::RestoreDefaultTheme;
+    let rig = live_rig();
+    let mut screen = Screen::new(Vec2::new(1_100.0, 420.0));
+    let mut state = BrokerPanelState::default();
+    state.set_tab(BrokerTab::History);
+    wait("the first read of History", || {
+        show_panel(&mut screen, &mut state, &rig.host, 380.0);
+        state.history_loaded()
+    });
+    assert_eq!(state.history_len(), 0, "nothing has finished yet");
+
+    let ids: Vec<_> = rig
+        .host
+        .snapshot(ID)
+        .unwrap()
+        .working_orders()
+        .map(|v| v.order.id.as_str().to_owned())
+        .collect();
+    let working = |rig: &Rig| rig.host.snapshot(ID).unwrap().working_orders().count();
+    rig.exchange.change_order(&ids[0], "CANCELLED", "0", true);
+    wait("History to list the cancelled order", || {
+        show_panel(&mut screen, &mut state, &rig.host, 380.0);
+        state.history_len() == 1
+    });
+
+    // Another order ends while the Orders tab is shown: History has it when it is opened again.
+    state.set_tab(BrokerTab::Orders);
+    rig.exchange.change_order(&ids[1], "CANCELLED", "0", true);
+    wait("the second order to end", || {
+        show_panel(&mut screen, &mut state, &rig.host, 380.0);
+        working(&rig) == 1
+    });
+    state.set_tab(BrokerTab::History);
+    wait("History to list both", || {
+        show_panel(&mut screen, &mut state, &rig.host, 380.0);
+        state.history_len() == 2
+    });
+}
