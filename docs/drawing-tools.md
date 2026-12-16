@@ -506,7 +506,9 @@ dialog read it, so a control a tool cannot honour is never shown.
 
 Templates (`model/drawings/template.rs`, `store/drawing_template.rs`) save a tool's style, never its
 coordinates, text or visibility, and apply to the same tool only. A tool's default style is kept in
-the `drawing.defaults` setting. They are separate from chart appearance templates and share only
+the `drawing.defaults` setting. "Save as template…" under a name the tool already has (ignoring
+case) asks "Replace …?" first (`TemplateBook::named`, `restyle`): Replace gives that template the
+drawing's style and keeps its name and id; a rename onto a used name stays an error. They are separate from chart appearance templates and share only
 the naming rules. Like the chart templates, the store re-reads the table before every write and
 refuses to write over a row it cannot decode.
 

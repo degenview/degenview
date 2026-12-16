@@ -28469,3 +28469,15 @@ msgstr "Zaczyna się od AK dla konta rzeczywistego, od PK dla konta paper"
 #: src/ui/settings/broker_words.rs
 msgid "Shown once, when the key is generated"
 msgstr "Pokazywany tylko raz, przy generowaniu klucza"
+
+#: src/ui/drawing/properties/templates.rs
+msgid "Replace “{name}”?"
+msgstr "Zamienić „{name}”?"
+
+#: src/ui/drawing/properties/templates.rs
+msgid "A template with that name already exists. Replacing it gives it this drawing's style. Drawings that already use it keep theirs."
+msgstr "Szablon o takiej nazwie już istnieje. Po zamianie przyjmie styl tego rysunku. Rysunki, które już go używają, zachowają swój styl."
+
+#: src/ui/drawing/properties/templates.rs
+msgid "Replaced “{name}”"
+msgstr "Zamieniono „{name}”"

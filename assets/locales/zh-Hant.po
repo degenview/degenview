@@ -25766,3 +25766,15 @@ msgstr "實盤帳戶以 AK 開頭，模擬帳戶以 PK 開頭"
 #: src/ui/settings/broker_words.rs
 msgid "Shown once, when the key is generated"
 msgstr "僅在產生金鑰時顯示一次"
+
+#: src/ui/drawing/properties/templates.rs
+msgid "Replace “{name}”?"
+msgstr "取代「{name}」？"
+
+#: src/ui/drawing/properties/templates.rs
+msgid "A template with that name already exists. Replacing it gives it this drawing's style. Drawings that already use it keep theirs."
+msgstr "已存在同名範本。取代後，它會採用此繪圖的樣式。已使用該範本的繪圖保持各自的樣式。"
+
+#: src/ui/drawing/properties/templates.rs
+msgid "Replaced “{name}”"
+msgstr "已取代「{name}」"

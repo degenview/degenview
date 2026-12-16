@@ -684,6 +684,12 @@ msgstr ""
 msgid "A template with that name already exists."
 msgstr ""
 
+#: src/ui/drawing/properties/templates.rs
+msgid ""
+"A template with that name already exists. Replacing it gives it this drawing's"
+" style. Drawings that already use it keep theirs."
+msgstr ""
+
 #: src/model/editor_theme/theme/mod.rs
 msgid "A theme with that name already exists."
 msgstr ""
@@ -16403,6 +16409,7 @@ msgstr ""
 
 #: src/ui/drawing/content/sheet.rs
 #: src/ui/drawing/layer/menu.rs
+#: src/ui/drawing/properties/templates.rs
 msgid "Replace"
 msgstr ""
 
@@ -16435,6 +16442,14 @@ msgstr ""
 #: src/ui/chart/symbol_picker/footer.rs
 #: src/ui/chart/symbol_picker/list.rs
 msgid "Replace {market}"
+msgstr ""
+
+#: src/ui/drawing/properties/templates.rs
+msgid "Replace “{name}”?"
+msgstr ""
+
+#: src/ui/drawing/properties/templates.rs
+msgid "Replaced “{name}”"
 msgstr ""
 
 #: src/ui/chart/settings/templates/mod.rs
