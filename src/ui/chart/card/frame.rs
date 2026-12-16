@@ -224,6 +224,14 @@ impl ChartCard {
             data.chart_type,
         );
         let full_rect = rect;
+        // The axis is measured on the view the zoom is going to; the column's width eases.
+        let (framing, eased) = (
+            Framing {
+                eased: None,
+                ..framing
+            },
+            framing.eased,
+        );
         let pane_outputs: Vec<(u64, &Arc<VisualOutput>)> = data
             .outputs
             .iter()
@@ -365,6 +373,9 @@ impl ChartCard {
                 148.0 * (style.price_size / 10.0).max(1.0),
             )
         };
+        let axis_width = eased.map_or(axis_width, |eased| {
+            eased.axis_width(axis_width, rect.width())
+        });
         let plot = Rect::from_min_max(
             Pos2::new(rect.min.x, plot_top),
             Pos2::new(rect.max.x - axis_width, plot_bottom),
