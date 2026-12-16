@@ -2897,6 +2897,10 @@ msgstr "Dieser Markt ist hier nicht handelbar"
 msgid "Canadian Dollar"
 msgstr "Kanadischer Dollar"
 
+#: src/model/portfolio/mod.rs
+msgid "Vietnamese Dong"
+msgstr "Vietnamesischer Dong"
+
 #: src/pine_studio/profiler/ui.rs src/pine_studio/sheets.rs
 #: src/ui/alert/editor.rs src/ui/alert/pine_editor.rs src/ui/broker/panel.rs
 #: src/ui/chart/settings/compare.rs src/ui/chart/settings/templates/mod.rs

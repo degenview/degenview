@@ -33,6 +33,7 @@ pub enum PortfolioCurrency {
     Jpy,
     Chf,
     Cad,
+    Vnd,
     Btc,
 }
 
@@ -57,12 +58,13 @@ impl PortfolioCurrency {
             "JPY" => Self::Jpy,
             "CHF" => Self::Chf,
             "CAD" => Self::Cad,
+            "VND" => Self::Vnd,
             "BTC" => Self::Btc,
             _ => return None,
         })
     }
 
-    /// The currency's sign, for badges: `$`, `€`, `£`, `¥`, `Fr`, `C$`, `₿`.
+    /// The currency's sign, for badges: `$`, `€`, `£`, `¥`, `Fr`, `C$`, `₫`, `₿`.
     pub fn glyph(self) -> &'static str {
         match self {
             Self::Usd => "$",
@@ -71,6 +73,7 @@ impl PortfolioCurrency {
             Self::Jpy => "¥",
             Self::Chf => "Fr",
             Self::Cad => "C$",
+            Self::Vnd => "₫",
             Self::Btc => "₿",
         }
     }
@@ -83,6 +86,7 @@ impl PortfolioCurrency {
             Self::Jpy => crate::i18n::tr!("Japanese Yen"),
             Self::Chf => crate::i18n::tr!("Swiss Franc"),
             Self::Cad => crate::i18n::tr!("Canadian Dollar"),
+            Self::Vnd => crate::i18n::tr!("Vietnamese Dong"),
             Self::Btc => crate::i18n::tr!("Bitcoin"),
         }
     }
@@ -469,11 +473,15 @@ mod tests {
         }
     }
 
-    /// Dong is no `PortfolioCurrency`: a Vietcap share would be valued as dollars (47,700 USD
-    /// for one FPT share), and its indices are numbers, not assets.
+    /// Dong is a `PortfolioCurrency` now, so a Vietcap share converts instead of being valued
+    /// as dollars; its indices remain numbers, not assets.
     #[test]
-    fn a_vietcap_market_is_not_an_asset_a_portfolio_holds() {
-        assert!(!holdable(DataSource::Vci, "FPT"));
+    fn a_vietcap_share_is_holdable_but_its_indices_are_not() {
+        assert!(holdable(DataSource::Vci, "FPT"));
+        assert_eq!(
+            DataSource::Vci.price_currency("FPT"),
+            PortfolioCurrency::Vnd.code()
+        );
         for index in degenview_market_core::market::grammar::vci::INDICES {
             assert!(!holdable(DataSource::Vci, index), "{index}");
         }
@@ -541,6 +549,10 @@ mod tests {
         assert_eq!(
             PortfolioCurrency::from_quote_symbol(Some("EUR")),
             PortfolioCurrency::Eur
+        );
+        assert_eq!(
+            PortfolioCurrency::from_quote_symbol(Some("VND")),
+            PortfolioCurrency::Vnd
         );
         assert_eq!(
             PortfolioCurrency::from_quote_symbol(Some("TRY")),
