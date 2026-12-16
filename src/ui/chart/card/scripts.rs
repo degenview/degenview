@@ -646,6 +646,36 @@ pub(super) fn draw_script_pane(
     let clipped = painter.with_clip_rect(plot.expand2(Vec2::new(0.0, 0.0)));
     layer.draw_background(&clipped);
     layer.draw_foreground(&clipped);
+    // Last values of the pane's plots as tags on the pane's own axis, where their
+    // lines end (TradingView-style), spread apart inside the pane.
+    let pane_tags: Vec<_> = layer
+        .last_plot_points()
+        .into_iter()
+        .filter_map(|(y, color, value)| {
+            plot.y_range()
+                .contains(y)
+                .then(|| (y, color, pane_tag_label(pine, &scale, value)))
+        })
+        .collect();
+    let half = style.tag_half_height();
+    for (y, fill, text) in super::overlays::spread(pane_tags, half, plot, None) {
+        let tag = price_text::axis_tag(
+            painter,
+            (plot.right(), pane.right()),
+            (y - half, y + half),
+            &[&text],
+            &style.price_font(),
+        );
+        painter.rect_filled(tag, 3.0, fill);
+        price_text::paint(
+            painter,
+            tag.center(),
+            Align2::CENTER_CENTER,
+            &text,
+            style.price_font(),
+            super::overlays::on_color(fill),
+        );
+    }
     // Tables pin to the plot's corners and are never price-anchored, so they sit outside the
     // series clip.
     let tables = layer.draw_tables(painter);

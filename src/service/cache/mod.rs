@@ -22,9 +22,9 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 /// Series kept at once; the least recently fetched goes first.
-const MAX_ENTRIES: usize = 64;
+const MAX_ENTRIES: usize = 256;
 /// A series older than this is fetched whole again rather than patched.
-const MAX_PATCH_AGE: Duration = Duration::from_secs(600);
+const MAX_PATCH_AGE: Duration = Duration::from_secs(3600);
 
 /// How one source's candles are cached.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -35,15 +35,16 @@ pub struct Policy {
 
 /// The series worth holding, and for how long they are served as they are: what the venue says of
 /// its own series (`Caching`). The line charts are small and not held.
-pub fn policy(listing: impl Into<Listing>, timeframe: Timeframe) -> Option<Policy> {
+pub fn policy(listing: impl Into<Listing>, _timeframe: Timeframe) -> Option<Policy> {
     let listing = listing.into();
     let fresh = match for_source(listing.source).info().caching {
         Caching::Never => return None,
         Caching::Always(fresh) => fresh,
-        Caching::WhenFolded => listing
-            .plan(timeframe)
-            .is_some_and(|plan| !plan.is_native())
-            .then_some(Duration::ZERO)?,
+        // Native lengths too, patched from the tail: holding the series in memory
+        // makes switching timeframes back (and Pine security asks) a tail fetch
+        // instead of a whole download. Freshness zero still revalidates the tail,
+        // and a tail that does not reach the held series falls back to a whole fetch.
+        Caching::WhenFolded => Duration::ZERO,
     };
     Some(Policy { fresh })
 }
@@ -481,17 +482,17 @@ mod tests {
             policy(source, Timeframe::HOUR_1).map(|policy| policy.fresh.as_secs())
         };
         let expected = [
-            (DataSource::Binance, None),
+            (DataSource::Binance, Some(0)),
             (DataSource::Coinbase, Some(0)),
             (DataSource::Okx, Some(0)),
             (DataSource::Kraken, None),
-            (DataSource::Bybit, None),
-            (DataSource::Bitget, None),
-            (DataSource::KuCoin, None),
-            (DataSource::Gate, None),
-            (DataSource::Mexc, None),
-            (DataSource::Bitvavo, None),
-            (DataSource::Bitstamp, None),
+            (DataSource::Bybit, Some(0)),
+            (DataSource::Bitget, Some(0)),
+            (DataSource::KuCoin, Some(0)),
+            (DataSource::Gate, Some(0)),
+            (DataSource::Mexc, Some(0)),
+            (DataSource::Bitvavo, Some(0)),
+            (DataSource::Bitstamp, Some(0)),
             (DataSource::Hyperliquid, Some(0)),
             (DataSource::CoinGecko, Some(120)),
             (DataSource::DexScreener, Some(30)),
@@ -516,10 +517,11 @@ mod tests {
     }
 
     #[test]
-    fn binance_is_cached_only_where_a_series_is_folded_from_finer_candles() {
+    fn binance_is_cached_at_every_timeframe_with_tail_revalidation() {
         for native in ["1m", "1h", "4h", "1d", "1w", "1M"] {
             let timeframe = Timeframe::parse(native).unwrap();
-            assert!(policy(DataSource::Binance, timeframe).is_none(), "{native}");
+            let held = policy(DataSource::Binance, timeframe).expect(native);
+            assert_eq!(held.fresh, Duration::ZERO, "{native}");
         }
         for folded in ["22m", "3h", "3d", "2w", "3M", "1Y"] {
             let timeframe = Timeframe::parse(folded).unwrap();

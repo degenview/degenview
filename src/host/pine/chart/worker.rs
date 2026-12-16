@@ -7,7 +7,7 @@ use crate::pine::logs::LogBatch;
 use crate::pine::runtime::execution::ExecutionController;
 use crate::pine::syntax::token::{Diagnostic, Limits};
 use crate::store::scripts::registry::LibraryRegistry;
-use degenview_market_core::{Kline, Timeframe};
+use degenview_market_core::{Kline, Timeframe, lock::lock};
 use eframe::egui;
 use std::collections::HashMap;
 use std::sync::{
@@ -15,6 +15,31 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
     mpsc::{self, Receiver, Sender},
 };
+
+/// Compiled forms of chart scripts by (source hash, library revision): switching a
+/// chart's symbol or timeframe recreates its workers, and recompiling the same source
+/// (lex/parse/check/rename) each time bought nothing. A library edit moves the
+/// revision and naturally misses; the cache is cleared whole past 32 entries.
+static PROGRAM_CACHE: std::sync::LazyLock<
+    Mutex<HashMap<(String, u64), Arc<crate::pine::compiler::program::CompiledProgram>>>,
+> = std::sync::LazyLock::new(|| Mutex::new(HashMap::new()));
+
+fn cached_program(source: &str) -> crate::pine::compiler::program::CompiledProgram {
+    let key = (
+        crate::store::scripts::hash_source(source),
+        LibraryRegistry::revision(),
+    );
+    let mut cache = lock(&PROGRAM_CACHE);
+    if let Some(program) = cache.get(&key) {
+        return (**program).clone();
+    }
+    if cache.len() >= 32 {
+        cache.clear();
+    }
+    let program = crate::pine::compiler::compile(source, Limits::default(), &LibraryRegistry);
+    cache.insert(key, Arc::new(program.clone()));
+    program
+}
 
 pub(super) struct WorkerRequest {
     pub(super) generation: u64,
@@ -44,6 +69,10 @@ pub(super) struct WorkerConfig {
     pub(super) bar_seconds: Option<f64>,
     /// The timeframe the chart is set to.
     pub(super) timeframe: Option<Timeframe>,
+    /// How long after a bar closes its feed may still change it, as the alert runs get
+    /// (`settle_ms_of`): without it a late correction to a closed bar reads as new history
+    /// and the whole series is replayed.
+    pub(super) settle_ms: Option<i64>,
     /// Keeps the `request.*` series the run reads.
     pub(super) series: SeriesHold,
 }
@@ -129,20 +158,22 @@ impl PineWorker {
                     (request, engine)
                 };
                 let mut engine = match engine {
-                    WorkerEngine::Uninitialized(config) => match ExecutionController::new(
-                        &config.source,
+                    WorkerEngine::Uninitialized(config) => match ExecutionController::new_with_program(
+                        cached_program(&config.source),
                         config.inputs,
                         config.symbol,
                         request.visible_range,
                         Limits::default(),
-                        &LibraryRegistry,
                         Some(Box::new(KlineSecurityDataProvider::holding(
                             config.series.clone(),
                         ))),
                         Some(Arc::clone(&cancellation)),
                     ) {
                         Ok(controller) => {
-                            let controller = controller.with_theme(config.theme).with_logs();
+                            let controller = controller
+                                .with_theme(config.theme)
+                                .with_logs()
+                                .with_settle_delay(config.settle_ms);
                             let controller = match config.timeframe {
                                 Some(timeframe) => controller.with_timeframe(timeframe),
                                 None => controller,

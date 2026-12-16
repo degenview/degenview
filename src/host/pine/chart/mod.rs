@@ -31,6 +31,23 @@ pub(crate) fn reads_visible_range(source: &str) -> bool {
     source.contains("visible_bar_time")
 }
 
+/// The visible range snapped down to bar opens. A live chart's right edge moves with
+/// every tick, so the raw range changes constantly and a script that reads it (only
+/// `Candle Visibility` does today) would rerun over the whole series per tick; snapped
+/// to bars it changes only when the view actually crosses a bar.
+fn quantize_visible_range(range: Option<(i64, i64)>, bars: &[Kline]) -> Option<(i64, i64)> {
+    let (left, right) = range?;
+    let floor_open = |t: i64| {
+        let past = bars.partition_point(|bar| bar.open_time <= t);
+        if past == 0 {
+            bars.first().map_or(t, |bar| bar.open_time)
+        } else {
+            bars[past - 1].open_time
+        }
+    };
+    Some((floor_open(left), floor_open(right)))
+}
+
 /// A hash of every field of every candle: two series with equal fingerprints run a script the same
 /// way. The chart's run revision and the Pine Studio's profiler both identify their data by it.
 pub(crate) fn candles_fingerprint(candles: &[Kline]) -> u64 {
@@ -464,6 +481,7 @@ impl ChartRuns {
                 chart.series.symbol.market_time_ms(now_ms),
             ),
         };
+        let quantized_visible_range = quantize_visible_range(chart.visible_range, chart.bars);
         let bars = Arc::clone(&bars.bars);
         let visible_ids: HashSet<u64> = instances
             .iter()
@@ -516,7 +534,13 @@ impl ChartRuns {
             // Only a script that reads the visible range depends on where the chart is scrolled:
             // for every other one, panning is not a reason to run it again.
             let (revision, visible_range) = if reads_visible_range(&instance.source) {
-                (revision, chart.visible_range)
+                (
+                    RunRevision {
+                        visible_range: quantized_visible_range,
+                        ..revision
+                    },
+                    quantized_visible_range,
+                )
             } else {
                 (
                     RunRevision {
@@ -576,6 +600,7 @@ impl ChartRuns {
                 symbol: chart.series.symbol.clone(),
                 bar_seconds: chart.series.bar_seconds,
                 timeframe: chart.series.timeframe,
+                settle_ms: super::settle_ms_of(&chart.series.symbol.ticker_id),
                 series: held_series.clone(),
             },
             repaint.clone(),

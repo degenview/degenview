@@ -90,6 +90,31 @@ impl ExecutionController {
         cancellation: Option<Arc<AtomicBool>>,
     ) -> Result<Self, Diagnostic> {
         let program = compiler::compile(source, limits, libraries);
+        Self::new_with_program(
+            program,
+            inputs,
+            symbol,
+            visible_range,
+            limits,
+            security_data,
+            cancellation,
+        )
+    }
+
+    /// Builds a controller from an already-compiled program rather than compiling
+    /// `source` again: a caller that recreates workers for the same source (a chart
+    /// switching symbol or timeframe) can cache the compiled form and skip
+    /// lex/parse/check each time. The validity check is the same as `new`'s.
+    #[allow(clippy::too_many_arguments)]
+    pub fn new_with_program(
+        program: compiler::program::CompiledProgram,
+        inputs: HashMap<String, InputValue>,
+        symbol: SymbolInfo,
+        visible_range: Option<(i64, i64)>,
+        limits: Limits,
+        security_data: Option<Box<dyn SecurityDataProvider>>,
+        cancellation: Option<Arc<AtomicBool>>,
+    ) -> Result<Self, Diagnostic> {
         if !program.is_valid() || program.statements.is_empty() {
             return Err(program
                 .diagnostics

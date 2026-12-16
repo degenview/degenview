@@ -334,7 +334,7 @@ pub static SNAPSHOTS: WorkQueue = WorkQueue::new(2);
 
 /// Pine scripts run on workers of their own: a run over a long history may take as long as its
 /// deadline allows, and must not hold up the candles of other charts.
-pub static SCRIPTS: WorkQueue = WorkQueue::new(4);
+pub static SCRIPTS: WorkQueue = WorkQueue::new(6);
 
 /// The workers that requests to market providers run on, and everything else without a pool of its
 /// own. The app has one set, [`LANES`]; a test that has to hold workers busy builds its own, so it
@@ -369,8 +369,8 @@ struct Lanes {
 impl Lanes {
     const fn new() -> Self {
         Self {
-            general: WorkQueue::new(4),
-            searches: WorkQueue::new(4),
+            general: WorkQueue::new(8),
+            searches: WorkQueue::new(8),
             coingecko: WorkQueue::new(1),
             geckoterminal: WorkQueue::new(1),
             kraken: WorkQueue::new(1),

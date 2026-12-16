@@ -749,6 +749,18 @@ impl ChartCard {
         if let (Some(tag), Some(last)) = (delayed_tag, candles.last()) {
             Self::paint_delay_chip(&main_painter, tag, scale.y(last.close), style);
         }
+        // Last values of the scripts drawn on the main scale, tagged on the axis at
+        // their lines' heights (TradingView-style), spread clear of the last price.
+        let plot_tags: Vec<_> = pine_layers
+            .iter()
+            .filter(|(layer, _, _)| !layer.in_pane)
+            .flat_map(|(layer, _, _)| layer.last_plot_points())
+            .filter_map(|(y, color, value)| {
+                plot.y_range()
+                    .contains(y)
+                    .then(|| (y, color, scale.tag_label(format, value)))
+            })
+            .collect();
         self.paint_overlay_tags(
             &main_painter,
             &clipped,
@@ -759,6 +771,7 @@ impl ChartCard {
             style,
             last_price_tag,
             session_tag,
+            plot_tags,
             delayed_tag,
         );
         self.draw_time_axis(painter, rect, &time_labels, &x_for, plot.right(), style);

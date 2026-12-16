@@ -428,6 +428,41 @@ impl PineLayer<'_> {
         }
     }
 
+    /// The last visible point of each plot this layer draws, as (y, colour at that bar,
+    /// value): what axis tags are placed from, so a tag always sits on the line it
+    /// names, on the same scale the line was drawn with (`y_for`).
+    pub fn last_plot_points(&self) -> Vec<(f32, Color32, f64)> {
+        let count = self.count();
+        if count == 0 {
+            return Vec::new();
+        }
+        let mut points = Vec::new();
+        for output in self
+            .pine
+            .plots
+            .iter()
+            .filter(|o| o.display & DISPLAY_PANE != 0)
+        {
+            let color = |i: usize| self.visible_opt(&output.colors, i).unwrap_or(output.color);
+            for i in (0..count).rev() {
+                let Some(value) = self.visible_opt(&output.values, i) else {
+                    continue;
+                };
+                if !value.is_finite() {
+                    continue;
+                }
+                // The colour of a segment ending at a bar is taken from the next bar
+                // where there is one (see `draw_line_plot`); the last bar has none.
+                let raw = if i + 1 < count { color(i + 1) } else { color(i) };
+                if is_visible(raw) {
+                    points.push((self.y(value), rgba(raw), value));
+                }
+                break;
+            }
+        }
+        points
+    }
+
     fn draw_line_plot(
         &self,
         painter: &Painter,
