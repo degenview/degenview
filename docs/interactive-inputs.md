@@ -58,6 +58,21 @@ them and its tests carry them):
   before any group stay at the top, with no heading. Their `inline` keys still join across that
   split (two ungrouped inputs with one key share a row, wherever each would sit).
 
+### Wrapping (probed 2026-12-16)
+
+A row of eight inputs (bool, int, colour, string, float, source, timeframe, int) in the 550 px
+settings dialog (510 px of content):
+
+- An item is its title and its field together, and never splits. Items fill a line left to right
+  and the first one that does not fit moves whole to the next line: `Enable, Length, Colour, Text`
+  on line one (77 + 161 + 93 + 143 px, 12 px apart, exactly the 510 px), `Mult, Source, TF` on the
+  second, `Another` alone on the third. Declaration order is kept; nothing is balanced.
+- Fields keep one fixed width (100 px; a string longer than that is clipped, not squeezed), so no
+  control ever overflows or shrinks to make room.
+- A wrapped line starts 12 px in from the first line (the gap before each item is kept). Lines have
+  no extra space between them. We do not copy the indent: wrapped lines start at the card's left
+  edge.
+
 ## Decided, not measured
 
 - The empty pane of a script being added says "Click the price chart above": its own addition,
