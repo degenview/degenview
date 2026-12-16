@@ -360,19 +360,28 @@ A snapshot lifts nothing.
   (`DataSource::bar_end_ms`, from the contract's `Hours`), which is the bucket's end only for a
   market that trades up to it: a week or month ends with its last trading day (Friday 17:00; a
   grain's, 14:20), a day with the market's last session, and a grain's hour that begins at 14:00 at
-  14:20. Not measured against TradingView.
+  14:20. A US or Toronto stock, ETF or index is cut on the session its chart shows
+  (`Chart::shown_session`: regular, extended, 24 hours or 23 hours; a day or longer is the regular
+  session's): its bars are counted from that session's open (`Grid::UsEquities`, `UsExtended`,
+  `Us24h`, `Us23h`, `Toronto`, `CboeFull`), the last one of a session ends at its close (13:00 on a
+  half day, 17:00 in the post market of one), a day ends at the close and a week or month at the close
+  of its last trading day (Thursday's in a week with Good Friday: `Grid::session_end_ms`). Not
+  measured against TradingView.
 - **When it is hidden**, rather than mislead: the setting is off; the type is price-based (Renko,
   Kagi, Line Break, Point & Figure, Range: `ChartType::is_time_based`; Heikin Ashi counts down with
   its candle); the market has no clock-cut bars (`DataSource::counts_down_bars_of`: not line charts,
-  CoinGecko, nor a stock, whose bars follow a US session with holidays that nothing models: a
-  countdown would run through a closed market; a Yahoo future or currency pair is the exception,
-  its hours being known); the source publishes no hours and its latest quote does not say the
+  CoinGecko, nor a stock whose exchange's hours are not kept (a European or Saudi listing, a
+  Vietnamese or Russian share), an option, nor a formula of stocks; a Yahoo future or currency pair,
+  and a share, ETF or index of the US and Toronto exchanges, are the exceptions, their hours being
+  known); the source publishes no hours and its latest quote does not say the
   market is trading (`DataSource::counts_down_only_while_said_open`: biquote;
   `workspace::chart::market_state` asks those charts' quotes, and only one that reads `Live`
   counts, so a closed or unanswered market has no countdown, from the poll after it shuts); the
   market is shut (`DataSource::trades_at`: a pair from Friday 17:00 to Sunday 17:00 New York, a
   future that and its daily hour from 17:00 to 18:00, a grain that and from 08:45 to 09:30 and from
-  14:20 to 20:00; no holidays); a replay cuts the chart
+  14:20 to 20:00; no holidays; a stock outside the session its chart shows, on a weekend and on its
+  exchange's holidays, the evening before a holiday included for a session that opens the evening
+  before: `Grid::is_trading`); a replay cuts the chart
   (`cut_ms`);
   nothing is loaded for the timeframe (`Chart::data_timeframe`); or data has not arrived for three
   refresh intervals of the source (arrival of a refresh or the live feed, not of a trade, so a
@@ -471,6 +480,11 @@ market, not the look.
   line one); only the countdown can be turned off.
 - The crosshair's price pill and a drawing's price tag paint over the last-price tag, countdown
   row included, as they do over the price alone.
-- No countdown for stocks, forex or other session markets, and none for CoinGecko.
+- No countdown for the stocks of other exchanges (European, Saudi, Vietnamese, Russian), options,
+  formulas of stocks and Oanda's currencies (no weekend known), and none for CoinGecko. A stock's
+  count follows the clock its data has reached (`market_time_ms`), so Alpaca's extended, 24 hour
+  and 23 hour charts, whose candles are taken as a quarter hour late, count 15 minutes behind
+  the wall clock whatever the account's plan. Days off that an exchange calls once are not known.
+  Not compared against TradingView for stocks.
 - Not visually compared against TradingView side by side (no reference available offline); the
   rows above say which rules are documented and which are inferred.

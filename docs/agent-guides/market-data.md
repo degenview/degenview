@@ -773,8 +773,9 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
     of the open or close (an hourly bar from 09:00) they are refused. Paper trading prices a
     non-regular chart from the quote, not the candle. Every "has this bar closed" check
     (`market_time_ms`: MCP candles, script alerts, `request.*`) takes Alpaca's non-regular
-    candles as up to 15 minutes late (`DataSource::bars_delay`). No stock chart has a countdown
-    to its bar's close (`DataSource::counts_down_bars_of`).
+    candles as up to 15 minutes late (`DataSource::bars_delay`). A US or Toronto stock's chart
+    counts down to its bar's close on the session it shows (`DataSource::counts_down_bars_of`,
+    `trades_at`, `bar_end_ms`; [chart canvas](../chart-canvas.md#countdown-to-bar-close)).
   - A day on these grids is the session's, not the UTC date (`Grid::dated_ms`): a 24 hour day
     begins with its night. Pine's periods, `ta.vwap` and event markers count it so, and a release
     is marked on the pre, post or night bar it happened in.
