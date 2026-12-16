@@ -31,14 +31,19 @@ pub fn apply_live(candles: &mut Vec<Kline>, kline: Kline) -> bool {
 /// connected. It extends the newest candle, whose open and volume stay as REST gave them, so the
 /// next refresh replaces it freely. It never starts a candle: that would close the one before
 /// with figures the socket does not have (alerts act on a closed bar), so a new bar waits for
-/// the refresh that brings both. Returns the open time of the candle that changed, or `None`
-/// when nothing did.
+/// the refresh that brings both. Nor does it take a price from outside the grid's session: the
+/// session grid places a moment after the close on the last bucket's arithmetic (an hour chart's
+/// 15:30 bucket reaches 16:30), though no candle holds it. Returns the open time of the candle
+/// that changed, or `None` when nothing did.
 pub fn extend_live(
     grid: Grid,
     target: Timeframe,
     candles: &mut Vec<Kline>,
     seen: &Kline,
 ) -> Option<i64> {
+    if !grid.is_traded(target, seen.open_time) {
+        return None;
+    }
     let open_time = grid.bucket_start_ms(target, seen.open_time);
     let last = candles.last()?;
     if last.open_time != open_time {

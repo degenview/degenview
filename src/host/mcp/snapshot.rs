@@ -44,6 +44,9 @@ pub struct SnapshotJob {
     width: u32,
     height: u32,
     started: Instant,
+    /// Whether the picture holds the user's own data. Said when it is frozen: the chart may
+    /// show something else, or be gone, by the time the picture is asked for.
+    own_data: bool,
 }
 
 /// The pictures being made for agents. Bounded, and a job nobody asks for is forgotten.
@@ -93,6 +96,7 @@ impl SnapshotJobs {
                 width: dimensions.width,
                 height: dimensions.height,
                 started: Instant::now(),
+                own_data: workspace.shows_own_data(chart_id),
             },
         );
         Ok(SnapshotStarted {
@@ -100,6 +104,29 @@ impl SnapshotJobs {
             width: dimensions.width,
             height: dimensions.height,
         })
+    }
+
+    /// Whether the picture of this job holds the user's own data.
+    pub fn holds_own_data(&self, job_id: u64) -> bool {
+        self.jobs.get(&job_id).is_some_and(|job| job.own_data)
+    }
+
+    /// A job whose picture is still being drawn.
+    #[cfg(test)]
+    pub fn drawing(&mut self, own_data: bool) -> u64 {
+        let (_, receiver) = std::sync::mpsc::channel();
+        self.next += 1;
+        self.jobs.insert(
+            self.next,
+            SnapshotJob {
+                receiver,
+                width: 4,
+                height: 2,
+                started: Instant::now(),
+                own_data,
+            },
+        );
+        self.next
     }
 
     pub fn poll(&mut self, job_id: u64) -> Result<SnapshotProgress, McpError> {
@@ -159,6 +186,7 @@ mod tests {
                 width: 4,
                 height: 2,
                 started,
+                own_data: false,
             },
             sender,
         )

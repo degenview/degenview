@@ -1,9 +1,12 @@
 //! Price-alert evaluation: a state machine over `AlertPersistenceSnapshot`, free of
 //! storage, threads and clocks (callers pass `now_ms`) so every rule is testable.
 //!
-//! An alert fires when the price *crosses* its target — from the far side to the near
-//! side — not when it merely sits past it. After firing, an every-time alert re-arms
-//! only once the price has gone back across; a once alert is spent. A quote is judged
+//! An alert fires when the price *crosses* its target, not when it merely sits past it:
+//! an above/below (or percent) alert waits for its own side, while a crossing alert fires
+//! whichever way the price goes through the level. After firing, an every-time alert
+//! re-arms: an above/below alert once the price has gone back across, while a crossing alert
+//! is ready again on the next quote whatever the price, so a rebound through the level fires
+//! at once. A once alert is spent. A quote is judged
 //! once per alert (by fingerprint), so a poll that returns the same candle twice is not
 //! two chances to fire.
 
@@ -15,6 +18,9 @@ use crate::model::alert::{
     AlertState, AlertTriggerEvent, MarketQuote, PriceAlert, PriceUnit,
 };
 use crate::model::watchlist::new_id;
+use crate::model::watchlist::quote::maximum_price_age_secs;
+use degenview_market_core::DataSource;
+use degenview_market_core::market::quote::OwnReading;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 /// The most processed command ids remembered, to ignore a replay.
@@ -66,6 +72,8 @@ impl AlertEngine {
         for alert in &mut self.snapshot.alerts {
             if self.muted.contains(&alert.id) && !muted.contains(&alert.id) {
                 alert.previous_value = None;
+                alert.previous_at_ms = None;
+                alert.previous_own.clear();
                 alert.last_fingerprint = None;
             }
         }
@@ -209,6 +217,8 @@ impl AlertEngine {
     pub fn save_alert(&mut self, mut alert: PriceAlert, baseline: Option<f64>, now_ms: i64) {
         alert.updated_at_ms = now_ms;
         alert.previous_value = baseline;
+        alert.previous_at_ms = None;
+        alert.previous_own.clear();
         alert.last_fingerprint = None;
         if matches!(alert.condition, AlertCondition::Unsupported { .. }) {
             alert.state = AlertState::Unsupported;
@@ -246,6 +256,8 @@ impl AlertEngine {
         if state == AlertState::Active {
             // Resuming judges the price afresh: the next quote must cross from where it is now.
             alert.previous_value = baseline;
+            alert.previous_at_ms = None;
+            alert.previous_own.clear();
             if let Some(armed) = baseline.and_then(|baseline| alert.condition.is_armed_at(baseline))
             {
                 alert.armed = armed;
@@ -321,20 +333,23 @@ impl AlertEngine {
             let Some(target) = alert.condition.target() else {
                 continue;
             };
-            match alert.previous_value {
+            // The user's own series can be corrected: a quote no newer than the one judged that
+            // says something else restates it. That is a new starting point, not a move. A
+            // formula's quote is as new as its markets, so it says which of the user's values
+            // it was made from.
+            let restated = (quote.asset.source() == DataSource::Custom
+                && alert
+                    .previous_at_ms
+                    .is_some_and(|at| quote.source_timestamp_ms <= at))
+                || rewritten(&alert.previous_own, quote);
+            match alert.previous_value.filter(|_| !restated) {
                 Some(previous) => {
-                    let above = alert.condition.crosses_above();
-                    let crossed = if above {
-                        previous < target && current >= target
-                    } else {
-                        previous > target && current <= target
-                    };
-                    let opposite = if above {
-                        current < target
-                    } else {
-                        current > target
-                    };
-                    if !alert.armed && opposite {
+                    // The condition decides what a crossing is and where it is ready again: an
+                    // alert that watches one way waits for the price to be back on its own side,
+                    // one that watches both ways is ready at once.
+                    let crossed = alert.condition.crossed(previous, current);
+                    let ready = alert.condition.is_armed_at(current).unwrap_or(false);
+                    if !alert.armed && ready {
                         alert.armed = true;
                     }
                     if alert.armed && crossed {
@@ -350,19 +365,27 @@ impl AlertEngine {
                             origin: AlertEventOrigin::Live,
                             delivery: AlertDeliveryRecord::default(),
                             candle: quote.candle.clone(),
+                            sound: alert
+                                .sound_choice
+                                .filter(|_| self.snapshot.settings.sound_enabled),
                         };
                         self.snapshot.history.push(event.clone());
                         events.push(event);
                         if alert.frequency == AlertFrequency::Once {
                             alert.state = AlertState::Triggered;
                         }
-                        alert.armed = false;
+                        // Armed again only where the price already stands on the alert's own
+                        // side: never for one that watches one way, always for one that
+                        // watches both.
+                        alert.armed = ready;
                     }
                 }
-                // The first quote only says which side the price starts on.
+                // The first quote, and a correction, only say which side the price is on.
                 None => alert.armed = alert.condition.is_armed_at(current).unwrap_or(false),
             }
             alert.previous_value = Some(current);
+            alert.previous_at_ms = Some(quote.source_timestamp_ms);
+            alert.previous_own.clone_from(&quote.own);
             alert.last_fingerprint = Some(quote.fingerprint.clone());
             self.snapshot.alerts[position] = alert;
         }
@@ -372,6 +395,22 @@ impl AlertEngine {
         self.touch();
         events
     }
+}
+
+/// Whether the user's data in `quote` differs from what was `judged` by anything but a value
+/// just published: an import of the past or a correction, which move a formula without any market
+/// having moved.
+fn rewritten(judged: &[OwnReading], quote: &MarketQuote) -> bool {
+    quote.own.iter().any(|now| {
+        let Some(before) = judged.iter().find(|before| before.series == now.series) else {
+            return false;
+        };
+        let current_secs = maximum_price_age_secs((&now.series, DataSource::Custom));
+        let published = now.known_ms > before.known_ms
+            && quote.received_at_ms.saturating_sub(now.known_ms)
+                <= current_secs.saturating_mul(1_000);
+        before != now && !published
+    })
 }
 
 #[cfg(test)]
@@ -401,6 +440,7 @@ mod tests {
             maximum_age_secs: 60.0,
             fingerprint: fingerprint.to_owned(),
             candle: None,
+            own: Vec::new(),
         }
     }
 
@@ -454,6 +494,57 @@ mod tests {
         );
     }
 
+    /// The sound a trigger plays is fixed when it fires: the alert's own choice, unless the master
+    /// switch is off then. Changing either afterwards does not change the trigger.
+    #[test]
+    fn a_trigger_records_the_sound_decided_when_it_fired() {
+        use crate::model::alert::{AlertSound, AlertSoundChoice, AlertSoundRepeat};
+        let bell = AlertSoundChoice {
+            sound: AlertSound::Bell,
+            repeat: AlertSoundRepeat::Twice,
+        };
+        let fire = |sound: Option<AlertSoundChoice>, master: bool| {
+            let mut alert = PriceAlert::new(
+                asset("BTCUSDT"),
+                AlertCondition::CrossesAbove { target: 100.0 },
+                T0,
+            );
+            alert.sound_choice = sound;
+            let mut engine = AlertEngine::new(None);
+            engine.update_settings(AlertNotificationSettings {
+                sound_enabled: master,
+                ..Default::default()
+            });
+            engine.save_alert(alert, Some(90.0), T0);
+            let events = engine.process(&quote("BTCUSDT", 101.0, T0 + 1_000, "q"), None, None);
+            assert_eq!(events.len(), 1);
+            (engine, events[0].sound)
+        };
+        assert_eq!(fire(Some(bell), true).1, Some(bell));
+        assert_eq!(
+            fire(None, true).1,
+            None,
+            "an alert with no sound plays none"
+        );
+        assert_eq!(
+            fire(Some(bell), false).1,
+            None,
+            "the master switch is the master"
+        );
+
+        let (mut engine, sound) = fire(Some(bell), true);
+        assert_eq!(sound, Some(bell));
+        engine.update_settings(AlertNotificationSettings {
+            sound_enabled: false,
+            ..Default::default()
+        });
+        assert_eq!(
+            engine.snapshot().history[0].sound,
+            Some(bell),
+            "a switch flipped later does not rewrite what already fired"
+        );
+    }
+
     #[test]
     fn the_first_quote_only_establishes_the_side() {
         // Already above the target on the first quote: not a crossing.
@@ -500,6 +591,79 @@ mod tests {
         );
         assert_eq!(engine.snapshot().alerts[0].state, AlertState::Active);
         assert_eq!(engine.snapshot().history.len(), 3);
+    }
+
+    #[test]
+    fn a_crossing_alert_fires_each_way_through_the_level() {
+        let (mut engine, _) = engine_with(
+            AlertCondition::Crosses { target: 100.0 },
+            AlertFrequency::EveryTime,
+        );
+        assert_eq!(
+            feed(&mut engine, &[90.0, 101.0, 103.0, 99.0, 97.0, 101.0]),
+            vec![1, 3, 5],
+            "once per straddle, up or down, never twice for one pass"
+        );
+        assert_eq!(engine.snapshot().alerts[0].state, AlertState::Active);
+        assert!(
+            engine.snapshot().alerts[0].armed,
+            "a fired every-time crossing stays armed: there is no side to wait on"
+        );
+        assert_eq!(engine.snapshot().history.len(), 3);
+    }
+
+    #[test]
+    fn a_crossing_alert_is_ready_on_the_next_quote_so_a_rebound_fires_at_once() {
+        let (mut engine, _) = engine_with(
+            AlertCondition::Crosses { target: 100.0 },
+            AlertFrequency::EveryTime,
+        );
+        // Down through 100, up through it again on the very next quote: both are crossings.
+        assert_eq!(feed(&mut engine, &[110.0, 99.0, 100.0]), vec![1, 2]);
+        assert_eq!(engine.snapshot().history.len(), 2);
+        assert_eq!(engine.snapshot().alerts[0].state, AlertState::Active);
+    }
+
+    #[test]
+    fn a_crossing_alert_made_above_the_level_fires_on_the_first_drop() {
+        // The first quote only says where the price is; the alert is ready from then on.
+        let (mut engine, _) = engine_with(
+            AlertCondition::Crosses { target: 100.0 },
+            AlertFrequency::Once,
+        );
+        assert_eq!(feed(&mut engine, &[150.0, 160.0, 99.0]), vec![2]);
+        assert_eq!(engine.snapshot().alerts[0].state, AlertState::Triggered);
+        assert!(
+            engine.snapshot().alerts[0].armed,
+            "a crossing has no side to wait on, fired or not"
+        );
+    }
+
+    #[test]
+    fn a_crossing_alert_counts_touching_the_level_either_way() {
+        for prices in [[90.0, 100.0], [110.0, 100.0]] {
+            let (mut engine, _) = engine_with(
+                AlertCondition::Crosses { target: 100.0 },
+                AlertFrequency::Once,
+            );
+            assert_eq!(feed(&mut engine, &prices), vec![1], "{prices:?}");
+        }
+    }
+
+    #[test]
+    fn a_crossing_alert_switched_back_on_judges_the_price_afresh() {
+        let (mut engine, id) = engine_with(
+            AlertCondition::Crosses { target: 100.0 },
+            AlertFrequency::Once,
+        );
+        assert_eq!(feed(&mut engine, &[90.0, 101.0]), vec![1]);
+        engine.set_state(id, AlertState::Active, Some(120.0), T0 + 3);
+        assert!(engine.snapshot().alerts[0].armed);
+        assert_eq!(
+            feed(&mut engine, &[99.0]),
+            vec![0],
+            "a crossing alert need not go back over first"
+        );
     }
 
     #[test]
@@ -603,11 +767,7 @@ mod tests {
     #[test]
     fn unsupported_conditions_are_parked() {
         let mut engine = AlertEngine::new(None);
-        let alert = PriceAlert::new(
-            asset("BTCUSDT"),
-            AlertCondition::Unsupported { tag: "x".into() },
-            T0,
-        );
+        let alert = PriceAlert::new(asset("BTCUSDT"), AlertCondition::unsupported("x"), T0);
         engine.save_alert(alert, Some(1.0), T0);
         let saved = &engine.snapshot().alerts[0];
         assert_eq!(saved.state, AlertState::Unsupported);
@@ -1014,5 +1174,115 @@ mod tests {
         let revision = engine.snapshot().revision;
         assert!(!engine.set_muted([id].into()));
         assert_eq!(engine.snapshot().revision, revision);
+    }
+
+    /// A value of the user's own series, of the time `at_secs` after the start, read at `T0 + 100 s`.
+    fn value(engine: &mut AlertEngine, at_secs: i64, price: f64) -> usize {
+        let at = T0 + at_secs * 1_000;
+        let mut quote = quote("NETFLOW", price, at, &format!("{at}:{price}"));
+        quote.asset = own_series();
+        quote.received_at_ms = T0 + 100_000;
+        quote.maximum_age_secs = 1_000.0;
+        engine.process(&quote, None, None).len()
+    }
+
+    fn own_series() -> AlertAsset {
+        AlertAsset::new(
+            InstrumentId::new(DataSource::Custom, "NETFLOW"),
+            "NETFLOW",
+            "NETFLOW",
+        )
+    }
+
+    #[test]
+    fn a_correction_is_a_new_start_and_fires_nothing() {
+        let condition = AlertCondition::CrossesAbove { target: 100.0 };
+        let mut engine = AlertEngine::new(None);
+        engine.save_alert(PriceAlert::new(own_series(), condition, T0), None, T0);
+        assert_eq!(value(&mut engine, 1, 90.0), 0);
+        // The same value, restated above the level.
+        assert_eq!(value(&mut engine, 1, 110.0), 0);
+        // The next one did not cross anything in the corrected series.
+        assert_eq!(value(&mut engine, 2, 112.0), 0);
+        // Restated below, then a real crossing.
+        assert_eq!(value(&mut engine, 2, 80.0), 0);
+        assert_eq!(value(&mut engine, 3, 101.0), 1);
+    }
+
+    #[test]
+    fn taking_newer_values_away_fires_nothing() {
+        let condition = AlertCondition::CrossesBelow { target: -5.0 };
+        let mut engine = AlertEngine::new(None);
+        engine.save_alert(PriceAlert::new(own_series(), condition, T0), None, T0);
+        assert_eq!(value(&mut engine, 5, 0.0), 0);
+        // The newest rows are gone from the series: an older one is the newest now.
+        assert_eq!(value(&mut engine, 4, -9.0), 0);
+        assert_eq!(value(&mut engine, 6, -1.0), 0);
+        assert_eq!(value(&mut engine, 7, -6.0), 1);
+    }
+
+    /// A price of a formula made with the series `FORMULA_LEG`, whose newest value became known
+    /// `known_secs` ago; quotes are `at` seconds after [`T0`].
+    fn formula_value(
+        engine: &mut AlertEngine,
+        at: i64,
+        price: f64,
+        known_secs: i64,
+        value: f64,
+    ) -> usize {
+        let now = T0 + at * 1_000;
+        let own = OwnReading {
+            series: "FORMULA_LEG".to_owned(),
+            known_ms: known_secs * 1_000 + T0,
+            value,
+        };
+        let quote = MarketQuote {
+            asset: formula_asset(),
+            price,
+            unit: PriceUnit::Quote,
+            source_timestamp_ms: now,
+            received_at_ms: now,
+            maximum_age_secs: 60.0,
+            fingerprint: format!("{now}:{price}"),
+            candle: None,
+            own: vec![own],
+        };
+        engine.process(&quote, None, None).len()
+    }
+
+    fn formula_asset() -> AlertAsset {
+        let symbol = "CUSTOM:FORMULA_LEG*BINANCE:BTCUSDT";
+        AlertAsset::new(
+            InstrumentId::new(DataSource::Formula, symbol),
+            symbol,
+            symbol,
+        )
+    }
+
+    #[test]
+    fn importing_or_correcting_the_data_in_a_formula_fires_nothing() {
+        let condition = AlertCondition::CrossesAbove { target: 100.0 };
+        let mut alert = PriceAlert::new(formula_asset(), condition, T0);
+        alert.frequency = AlertFrequency::EveryTime;
+        let mut engine = AlertEngine::new(None);
+        engine.save_alert(alert, None, T0);
+        let long_ago = -86_400;
+        assert_eq!(formula_value(&mut engine, 0, 90.0, long_ago, 1.0), 0);
+        // The market moves, the data does not: a cross.
+        assert_eq!(formula_value(&mut engine, 10, 110.0, long_ago, 1.0), 1);
+        assert_eq!(formula_value(&mut engine, 20, 90.0, long_ago, 1.0), 0);
+        // The same value corrected, then newer ones that were published long ago.
+        assert_eq!(formula_value(&mut engine, 30, 120.0, long_ago, 2.0), 0);
+        assert_eq!(formula_value(&mut engine, 40, 90.0, long_ago, 1.0), 0);
+        assert_eq!(
+            formula_value(&mut engine, 50, 130.0, long_ago + 3_600, 3.0),
+            0
+        );
+        assert_eq!(
+            formula_value(&mut engine, 60, 90.0, long_ago + 3_600, 3.0),
+            0
+        );
+        // A value published just now is news.
+        assert_eq!(formula_value(&mut engine, 70, 140.0, 69, 4.0), 1);
     }
 }

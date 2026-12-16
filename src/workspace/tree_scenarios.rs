@@ -41,13 +41,14 @@ impl App {
         let chart = chart_with_drawings(&mut workspace, "BTCUSDT", &[1, 2, 3]);
         for (drawing, name) in workspace.charts[0]
             .drawings
+            .shown_mut()
             .iter_mut()
             .zip(["Alpha", "Beta", "Gamma"])
         {
             drawing.filing_mut().unwrap().name = name.to_owned();
         }
         workspace.charts[0].candles = (0..40).map(|i| candle(i * 60_000, 1.5)).collect();
-        workspace.charts[0].next_drawing_id = 4;
+        workspace.charts[0].drawings.reserve_ids(4);
         let store = Arc::new(Mutex::new(
             crate::store::Store::open_in_memory().expect("in-memory store"),
         ));
@@ -339,8 +340,8 @@ fn removing_a_group_with_a_locked_drawing_asks_and_does_what_is_answered() {
                 .map(|group| group.id)
         });
         let renamed = groups::rename(app.drawings(), id.unwrap(), "G");
-        app.workspace.charts[0].drawings = renamed;
-        for drawing in &mut app.workspace.charts[0].drawings {
+        *app.workspace.charts[0].drawings.shown_mut() = renamed;
+        for drawing in app.workspace.charts[0].drawings.shown_mut() {
             if drawing.filing().unwrap().name == "Alpha" {
                 drawing.set_locked(true);
             }

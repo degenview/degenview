@@ -116,6 +116,21 @@ moves. Nothing derived is stored: a drawing holds its anchors and its style.
 - **Text** along a line is turned to follow it (never upside down) by `TextShape`; its
   horizontal alignment places it along the visible stretch and its vertical alignment above, on or
   below. A vertical line's text reads up the line or across it (`TextOrientation`).
+  Text set **on** the line is not struck through: a line's with vertical alignment Middle, a
+  vertical line's centred across it (`TextPlace::Column`). The line is stroked around the text's
+  turned box plus `CUT_MARGIN` (`Shown::room_on_line`, `geometry::line::cut_out`), every line it
+  crosses (a channel's other edge is cut only where the box reaches it). Text above or below,
+  hidden, being edited, or only the "Add text" invitation leaves the line whole. The box is the
+  one `line_text_box` / `column_text_box` places the text by, so the gap cannot drift from the
+  text. Pieces of line under 3 px left beside the text are not stroked (a stray dot). Dashes
+  start afresh after the gap. **Measured on TradingView 2026-12-15** (built-in browser, canvas
+  pixels): the line is cut on sloped, vertical and left-aligned text and behind a Fibonacci level's
+  centred label, with about 7 px between glyphs and line each side (14 and 12 px type), hence
+  `CUT_MARGIN` 6 from the laid-out box. A line sloped 32° left 6.5 px along the line each side of
+  the glyphs, the same as a level one. The text and
+  level labels are laid out before any line is stroked (`layout_labels`, `shown_in_place`).
+  `text_gap_tests.rs` sweeps every tool and alignment; its ignored `text_gap_gallery` writes
+  pictures (`DEGENVIEW_GALLERY_DIR=<dir>`).
 
 ### Text on lines, edited in place
 
@@ -131,14 +146,15 @@ same text.
 ### Storage and sync
 
 - **Drawings belong to a market.** A chart keeps a separate set for every market it has shown
-  (`Chart::drawings` is the set of the market on screen, `Chart::parked_drawings` the others, by
-  `InstrumentId::key()`; `workspace/chart/drawing_sets.rs`). Changing the chart's symbol swaps the
+  (`Chart::drawings`, a `ChartDrawings`, reads as the set of the market on screen and holds the
+  others by `InstrumentId::key()`; `workspace/chart/drawing_sets.rs`, which has every method that
+  writes them). Changing the chart's symbol swaps the
   set and changing back restores it; two charts of one market keep their own. A ruler is not kept:
   it measures the market it was drawn on. Saved, a chart's drawings are still one flat array
   (`model::drawings::market::MarketDrawings`): each drawing's body names its `market` and carries
   `"since": 2` (`DRAWING_FORMAT`), so the layout's drawing records, their keys and ids are as before.
   A drawing that names no market (saved by a build before this one) is dropped when read. Ids stay
-  unique per chart across markets, and `next_drawing_id` is one counter; when another Mac's layout is
+  unique per chart across markets, and one counter (`ChartDrawings::next_id`) serves them all; when another Mac's layout is
   merged into an open tab, a drawing made here that takes an id of another market is renumbered.
   Changing the symbol also drops what is in progress on the old market (`DrawingLayer::abandon`: a
   gesture, an inline text draft, a table cell, the open menu).
@@ -253,9 +269,56 @@ the plot: it places no point. Measured on TradingView (web, signed in, 2026-12-0
 line half placed, both axes scale and the line stays half placed. **Different here:** there a drag
 of the plot also pans while it sets the second point; here the draft's drag does not pan.
 
-Selection hit-tests the real geometry: strokes, arrow glyphs, curves, and the interior of filled
-shapes. A selected drawing's handles win over everything beneath them. Shift-click builds a
-selection, which moves, locks, hides, duplicates and deletes together as one step.
+A middle click removes the drawing under the pointer, with any tool held and with the Eraser; on a
+drawing that is part of the selection it removes the whole selection, by the same rule as Delete
+(saved drawings come back with one undo step; a Ruler is a measurement and undo does not bring it
+back; locked ones are asked about). A locked drawing is not a target; otherwise it finds drawings
+as a click does ([below](#picking-and-moving)). Under Demonstration nothing is removed. Read from TradingView's code and
+probed on its web chart (2026-12-09): the single, selected, locked and filled cases. **Different
+here:** there a selection holding a locked drawing is left whole, without a question.
+
+A middle click no drawing is under takes off the indicator under it, built-in or script, on the
+price chart or in its own pane (one undo step). `ui/chart/card/indicator_hit.rs` runs each
+indicator's own painter once more into a painter that shows nothing and tests the shapes: lines,
+marks, labels and plot columns are targets; backgrounds, fills, box and band interiors and tables
+are not. Where two meet the one painted on top goes
+([draw order](chart-canvas.md#the-price-charts-sources)), and an indicator hidden under a candle is
+out of reach. **Different here:** TradingView's middle click also removes a compared market, which this
+one leaves.
+
+## Picking and moving
+
+Only with the cursor in hand (Cross, Dot or Arrow). With a drawing tool armed nothing lights up,
+is selected or moves: a press places a point.
+
+| | Rule |
+|---|---|
+| Line, outline, curve | within 3 pt plus half its width (`HIT_TOLERANCE`) |
+| Handle | within 8 pt of its middle (`HANDLE_REACH`), on any unlocked drawing, selected or not |
+| Inside of a rectangle, circle or ellipse | only while it is selected, filled or not |
+| Other fills and shading (triangle, channel, Fibonacci, Gann, ranges) | never: a drag there pans |
+| Surfaces that are the drawing (text boxes, tables, pictures, position zones) | always |
+| Labels, statistics and drawing text (level names, pattern letters, readouts) | always |
+| Two under the pointer | a handle before a body; then the selected before the rest, top down |
+
+- The **press** selects, and a press on empty plot lets go of the selection, before any drag.
+- A drag moves the whole selection; a handle drag reshapes that drawing and leaves it the only one
+  selected.
+- **Ctrl/⌘-click** adds or takes away; **Ctrl/⌘-drag** of a body moves a copy of the selection.
+  Shift does not build a selection ([measuring](#measuring-with-shift)).
+- A locked drawing is selected but does not move: the drag pans.
+- Pointer: the hand on a body or a locked drawing, the arrow on a point handle, resize arrows on
+  box edges and corners, the grabbing hand while moving. Hovered and selected drawings show their
+  handles.
+
+Measured on TradingView (web, signed in, 2026-12-11), from its page code and by pointer events on
+trend lines, rectangles, circles, ellipses and its other shapes. Only the painter can size words, so
+the layer keeps where it painted them (`plates`, `text_boxes`). **Different here:** a drag starts
+after egui's 6 pt rather than TradingView's 5 pt (across plus down); touch has the mouse's margins.
+Handle pointers
+there, mirrored: the plain arrow on most points, resize arrows on a rectangle's box, on a position's
+target, stop and width ([handles](forecast-tools.md)), on a parallel channel's width and, turned
+with its tilt, on a rotated rectangle's width.
 
 Each shape has the handles its geometry needs (eight on a rectangle or ellipse, a radius handle on
 a circle, three on a rotated rectangle with the width handle on the far edge, vertices on paths,
@@ -271,9 +334,15 @@ bar over the window: a grip of dots, then one button per favorite.
 - **Doc** (TradingView's help on favoriting, not detailed): a star beside a tool in the dropdown adds it
   to a separate floating panel. Third-party posts say the panel can be moved and that a star toggle hides
   it. **Inferred**, not stated anywhere read: the grip, the default place (centred near the top of the
-  chart area), the order (the order starred; unstarring and starring again moves a tool to the end),
+  chart area), the order (the order starred; unstarring and starring again moves a tool to the end), dragging
+  a button to change it,
   and hiding through a right-click on the bar ("Hide favorites toolbar"). Nothing was compared with
   TradingView.
+- **Order.** A button dragged along the bar moves its favorite to the gap marked by a line; let go
+  more than half a button past the row, or on Escape, it stays. egui tracks the drag, and the bar
+  asks for one move (`Reorder { item, before }`), which `Store::move_favorite` makes to the list as
+  saved by then (`FavoriteTools::move_before`), so names this build does not know stay put. The
+  order is the stored list's, so it syncs with it (last writer wins).
 - **One tool choice.** A button goes through `ChartWorkspace::toggle_tool`, the call a rail tile uses, and the
   bar lights the tab's armed tool (`DrawingTools::active`), so the rail, the menus and the bar cannot
   disagree. Starring or unstarring never changes what is armed. Pressing the lit button puts the tool
@@ -355,8 +424,10 @@ when it is on (**doc**). It acts on placement and on handle drags, never on free
 moving a whole drawing, and it reads the constructed bars the chart draws (Renko bricks…) cut at
 the replay cursor, so it cannot reach a bar replay has not shown.
 
-Keep drawing (on by default, which is how the tools always behaved here) stays on the tool after
+Keep drawing (off by default, as TradingView's "Stay in drawing mode" is) stays on the tool after
 a drawing; off returns to the crosshair. Magnet, keep drawing and the grouped tile's tool persist.
+It is stored as `keep_tool` in `drawing.prefs`: the `keep_drawing` of older builds defaulted to on
+and was saved with any other option, so it is not read, and everyone started from off once.
 
 The ruler is read after it is placed, so with Keep drawing off it stays armed and on screen until
 the next click or drag, which puts the tool down and takes the measurement with it (`ends_measurement`
@@ -366,10 +437,34 @@ asked for this; it was not observed on TradingView.
 The cursor menu on the strip's first tile has an Eraser that removes drawings by clicking or
 sweeping over them; see [Chart cursors](chart-cursors.md).
 
+## Shift on lines and channels
+
+Shift holds the second anchor of a trend line, ray, info line, extended line, trend angle, arrow,
+arrow marker and the three channels on a multiple of 45 degrees around the first (`snaps_angle`),
+while it is placed and while that end is dragged (`edit::shift_held`). Only the baseline is held:
+a channel's width point is free (`baseline` hands `held` the first anchor only while the second is
+placed). The held end goes through `keep_channel_width` like any other edit.
+
+Shift and a drag of a drawing's body hold it to the axis the pointer has travelled further
+along, taken afresh every frame (`edit::held_to_axis`). Shift may be down from the press: with a
+selection a drawing's end or body drags then (`begin_drag`), while with nothing selected a
+Shift-drag over a drawing [measures](#measuring-with-shift) and moves nothing.
+
+Measured on TradingView (web, signed in, 2026-12-09, by pointer events with Shift): the trend
+line, info line, ray, extended line, trend angle and the parallel, flat and disjoint channels
+place their second point level under Shift and take it level when an end is dragged; a channel's
+third point is the same with and without Shift; the pitchfork, Schiff and inside pitchfork place
+their points the same with and without Shift; a body drag under Shift moves along the axis of the
+pointer's travel from the press, and one that swings past the diagonal changes axis; with
+Shift down at the press a selected drawing drags (an end level, the body along an axis), an
+unselected one neither drags nor is selected, and a Shift-click leaves a selected one selected.
+Run again in the desktop app with a real mouse and Shift key (2026-12-09): the level second
+point, the level end drag, the body axis and the unsnapped pitchfork matched. **Not measured:** Shift on a pitchfork's handles, a regression trend's ends, and arrow and arrow marker.
+
 ## Measuring with Shift
 
-With the cursor in hand (Cross, Dot or Arrow), **Shift and a drag** on empty plot, or **Shift+click,
-move and click**, shows the Ruler's box and readout without arming the Ruler
+With the cursor in hand (Cross, Dot or Arrow), **Shift and a drag**, or **Shift+click, move and
+click**, on empty plot (which lets go of any selection) or over a drawing while nothing is selected, shows the Ruler's box and readout without arming the Ruler
 (`ui/drawing/layer/measure.rs`). Its points land where the Ruler's would, magnet included: Shift is
 the gesture here and does not turn the magnet off.
 
@@ -380,7 +475,7 @@ synced, listed by the Object tree or MCP. A picture of the chart shows it, as it
 |---|---|---|
 | Click, with or without Shift | sets the second point | removes it; the click does nothing else |
 | Shift+click on empty plot | sets the second point | removes it and starts the next |
-| Shift+click on a drawing | sets the second point | removes it and adds the drawing to the selection |
+| Shift+click on a drawing | sets the second point | removes it; starts the next with nothing selected, else selects the drawing |
 | Drag the plot | places the second point (no pan) | removes it and pans |
 | Drag an axis | scales as usual; it stays | the same |
 | Escape, right-click | removes it (no menu) | the same |
@@ -390,16 +485,17 @@ synced, listed by the Object tree or MCP. A picture of the chart shows it, as it
 A click means the modifiers recorded on its button event, not the frame's last ones. A picture of the
 chart shows the measurement with **Hide all drawings** on too, as the chart does.
 
-Losing window focus drops one being placed and keeps a finished one. Over a drawing or its handles
-Shift keeps what it did (a click builds the selection, a drag is the chart's), and with a tool armed
-it still constrains. Escape is spent on the measurement, not on the selection behind it.
+Losing window focus drops one being placed and keeps a finished one. With a selection, Shift on a
+drawing or its handles is that drawing's (a click selects it, a drag moves it held to an axis or
+angle), and with a tool armed it still constrains. Escape is spent on the measurement, not on the selection behind it.
 
 Measured on TradingView (web, signed in, 2026-12-05): Shift+click starts it, the pointer is followed
 without Shift, the next click (Shift or not) sets the end, then a click removes it, a Shift+click
 starts the next, a drag pans and removes it, and Escape and a right-click remove it with no menu.
 **Different here:** press-drag-release with Shift finishes the measurement in one gesture; the
-TradingView article describes only the clicks. **Not verified on TradingView:** Shift on one of its
-drawings, and the other cursors.
+TradingView article describes only the clicks. In the TradingView desktop app (2026-12-09, real
+mouse) a Shift-drag over an unselected line starts the measurement. **Not verified on
+TradingView:** the other cursors.
 
 ## Styles, text, templates
 
@@ -410,7 +506,9 @@ dialog read it, so a control a tool cannot honour is never shown.
 
 Templates (`model/drawings/template.rs`, `store/drawing_template.rs`) save a tool's style, never its
 coordinates, text or visibility, and apply to the same tool only. A tool's default style is kept in
-the `drawing.defaults` setting. They are separate from chart appearance templates and share only
+the `drawing.defaults` setting. "Save as template…" under a name the tool already has (ignoring
+case) asks "Replace …?" first (`TemplateBook::named`, `restyle`): Replace gives that template the
+drawing's style and keeps its name and id; a rename onto a used name stays an error. They are separate from chart appearance templates and share only
 the naming rules. Like the chart templates, the store re-reads the table before every write and
 refuses to write over a row it cannot decode.
 
@@ -451,13 +549,71 @@ and saved layouts; new fields default. A chart's drawings decode one by one
 stays in the list as `Drawing::Unreadable` and is written back byte for byte, instead of costing
 the whole tab or layout. Geometry with a non-finite number or too few points is treated the same.
 
-Undo is the workspace's existing stack of per-chart drawing lists. One batch of commands is one
+Undo is the workspace's stack of steps. A drawing step holds what a batch did drawing by drawing
+(`model::drawings::patch`): taking it back restores a drawing only while it is still as the step
+left it, so a change from another tab or Mac is never undone, and merging one in keeps the steps.
+The stacking order goes back only if nobody else restacked. One batch of commands is one
 step; a batch that changes nothing, or only the transient ruler, is none. Restyles that arrive in
 a burst (dragging a colour picker) merge into one step (800 ms, same drawing). The properties
 dialog edits a copy shown live and commits once.
 
-A drawing edit does not mark a saved layout as unsaved, but an Autosave layout writes it
-(`ChartWorkspace::drawings_dirty`); the session saves drawings every 10 s.
+The drawing layer paints the queued commands' resulting state in the same frame that input
+produces them, using the same command application as the workspace. A drag includes the pointer's
+release position, so its final preview and committed geometry meet without an intermediate frame
+of the old drawing. Persistence and undo remain the workspace's responsibility.
+
+A change to a chart's own drawings marks the saved layout unsaved, like any other layout edit:
+opening another layout asks first, and an Autosave layout writes it. Unsaved means different from
+what is saved (`ChartWorkspace::is_dirty`), so undoing back to that clears it. Shared drawings are
+stored as they are made and never mark a layout. The session saves drawings every 10 s.
+
+### Shared drawings
+
+A drawing is either the chart's own or shared: a row of its own (`model::drawings::synced`) that
+every chart of its market shows, in one layout or everywhere. As on TradingView, whose three
+modes these are:
+
+| Mode | Shows on | `Reach` |
+| --- | --- | --- |
+| No sync | the chart it was drawn on | `None` |
+| Sync in layout | every chart of the market in the layout | `Layout` |
+| Sync globally | every chart of the market: other layouts and Macs too | `Global` |
+
+The market includes the exchange, so spot and perpetual stay apart.
+
+* **Choosing.** The tool strip's globe sets the mode new drawings take (`DrawingPrefs::sync`,
+  synced between Macs; Sync in layout unless chosen otherwise). A drawing's own mode is changed
+  from its menu on the chart or in the Object tree, which marks shared drawings.
+* **One set of options.** The default mode, the magnet and the strip's other options are the
+  app's, not a tab's: every tab takes up a change when it next draws
+  (`ChartWorkspace::sync_drawing_prefs`) and writes only what it changed itself.
+* **Moving between own and shared** gives the drawing a new id (`DrawingCommand::Share`): the two
+  are numbered apart. Taking a drawing out of sync leaves it on the chart it was changed on.
+* **A group has one mode.** Changing a member changes the group; grouping drawings of different
+  modes shares them all as far as the furthest, so none leaves a chart.
+* **Copies** (duplicate, paste) are shared as the original is.
+* **Remove all drawings** removes shared ones from every chart; its question says how many.
+  Hide all is a view setting and Lock all locks what the tab shows.
+
+* **In memory** a shared drawing says how far in `Filing::reach`, which is not written: its row's
+  scope is. So a copy, a menu or an undo need nothing else.
+* **One list.** `ChartDrawings` derefs to the chart's own and the shared drawings merged, so the
+  renderer, Object tree, snapshot and MCP see one list. Edits go through `apply`, which says what
+  to write to the shared rows. An id from `FIRST_ID` (2^32) up is a shared drawing.
+* **Stacking.** One order for both. A shared row carries a number (`z`); an own drawing carries one
+  (`filing.z`) only where its place among the shared ones needs it, so a chart that shares nothing
+  is written as before (`model::drawings::layers`). A shared row's number is read by every chart,
+  so an edit changes as few as it can, and undo puts back those it changed. A group is where its
+  lowest drawing is: the numbers of the others say only their order within it.
+* **Published at once**, autosave on or off. Every tab reads the rows again when the store's
+  `synced_revision` moves (`workspace::drawing::shared`), which iCloud's changes move too.
+* **Undo** takes a shared drawing back like an own one: the same patch, written to its row. A
+  chart remembers how far a drawing is shared (`Reach`), not which layout, so a step undone after
+  a save or a layout's deletion lands in the layout the tab is on now.
+* **Unsaved tab.** What is shared within a layout stays in the tab (`PersistedWorkspace::shared`)
+  until the first save names one. Saving a copy of a layout copies its shared drawings under new
+  ids; deleting the open layout leaves them to the tab. A tab whose layout was deleted elsewhere
+  (another tab, another Mac) becomes unsaved too, and keeps copies under new ids.
 
 ## Replay, synthetic charts, panes
 

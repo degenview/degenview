@@ -409,6 +409,7 @@ fn gallery_of_live_trading() {
             if open {
                 page_state.open_for_test("coinbase");
                 page_state.open_for_test("coinbase-sandbox");
+                page_state.open_for_test("binance");
             }
             let mut page = Screen::new(Vec2::new(width, height));
             page.ctx.set_theme(theme_pref);
@@ -705,9 +706,9 @@ fn typing_a_base64_secret_never_stalls_a_frame() {
 }
 
 /// The header of a chart with live SELL and BUY pills and long prices: both pills are inside the
-/// header and can be pressed, and the star stays at the right edge with the pills to its left.
+/// header and can be pressed, and the star stays by the title with the pills at the right end.
 #[test]
-fn the_live_pills_can_be_pressed_and_the_star_stays_at_the_right_edge() {
+fn the_live_pills_can_be_pressed_and_the_star_stays_by_the_title() {
     use crate::ui::chart::card::{ChartCard, ChartCardAction};
     use degenview_market_core::DataSource;
 
@@ -790,20 +791,21 @@ fn the_live_pills_can_be_pressed_and_the_star_stays_at_the_right_edge() {
     assert!(!sell.is_empty(), "SELL can be pressed");
     assert!(!buy.is_empty(), "BUY can be pressed");
     assert!(!star.is_empty(), "the star can be pressed");
-    let leftmost_star = star.iter().copied().fold(f32::MAX, f32::min);
+    let rightmost_star = star.iter().copied().fold(0.0, f32::max);
+    let leftmost_pill = sell.iter().chain(&buy).copied().fold(f32::MAX, f32::min);
+    assert!(
+        rightmost_star < leftmost_pill,
+        "the pills are right of the star: star ends {rightmost_star}, pills start {leftmost_pill}"
+    );
     let rightmost_pill = sell.iter().chain(&buy).copied().fold(0.0, f32::max);
     assert!(
-        rightmost_pill < leftmost_star,
-        "the pills are left of the star: pills end {rightmost_pill}, star starts {leftmost_star}"
-    );
-    assert!(
-        star.iter().copied().fold(0.0, f32::max) > width - 60.0,
-        "the star is at the right edge"
+        rightmost_pill > width - 40.0,
+        "the pills are at the right end, not at {rightmost_pill}"
     );
 }
 
 /// The sandbox connects from the Settings page with no key at all, shows its canned account, and
-/// is a broker of its own beside the real one.
+/// is a broker of its own beside the real ones.
 #[test]
 fn the_sandbox_connects_without_a_key_and_is_listed_beside_coinbase() {
     use degenview_brokers::coinbase::SANDBOX_ID;
@@ -815,7 +817,18 @@ fn the_sandbox_connects_without_a_key_and_is_listed_beside_coinbase() {
         .iter()
         .map(|b| b.descriptor().id)
         .collect();
-    assert_eq!(ids, vec![ID, SANDBOX_ID]);
+    assert_eq!(
+        ids,
+        vec![
+            ID,
+            SANDBOX_ID,
+            degenview_brokers::binance::ID,
+            degenview_brokers::kraken::ID,
+            degenview_brokers::okx::ID,
+            degenview_brokers::alpaca::ID,
+            degenview_brokers::alpaca::PAPER_ID
+        ]
+    );
     let sandbox = degenview_brokers::registry::by_id(SANDBOX_ID).expect("the sandbox");
     assert!(sandbox.descriptor().credential_fields.is_empty());
 
@@ -929,6 +942,11 @@ const PANEL_DATA: &[&str] = &["Coinbase", "Default portfolio", "BTC-USD"];
 /// descriptors are not ours to put through `tr!`), and it is the one English paragraph left.
 const PAGE_DATA: &[&str] = &[
     "Coinbase",
+    "Binance",
+    "Kraken",
+    "OKX",
+    "Alpaca",
+    "Alpaca Paper",
     "Default portfolio",
     "Its answers are fixed examples",
     "Use it to try the order ticket",
@@ -970,7 +988,7 @@ fn the_brokers_page_and_the_panel_draw_in_the_pseudo_locale() {
             let mut page_state = brokers::BrokersState::default();
             page_state.open_for_test("coinbase");
             page_state.open_for_test("coinbase-sandbox");
-            let mut page = Screen::new(Vec2::new(620.0, 1_100.0));
+            let mut page = Screen::new(Vec2::new(620.0, 1_500.0));
             page.ctx.set_theme(theme_pref);
             let output = frames(&mut page, 3, |ui| {
                 egui::CentralPanel::default().show(ui, |ui| {
@@ -987,5 +1005,49 @@ fn the_brokers_page_and_the_panel_draw_in_the_pseudo_locale() {
                 page.save(&format!("live-settings-pseudo-{suffix}"), output);
             }
         }
+    });
+}
+
+/// The History tab reads finished orders once when it opens. An order that ends while it is open
+/// (cancelled or filled at the broker) must reach it without the user switching filters, and one
+/// that ended while another tab was shown must be there when the tab is opened again.
+#[test]
+fn history_follows_orders_that_finish_while_the_panel_is_open() {
+    let _restore = theme::RestoreDefaultTheme;
+    let rig = live_rig();
+    let mut screen = Screen::new(Vec2::new(1_100.0, 420.0));
+    let mut state = BrokerPanelState::default();
+    state.set_tab(BrokerTab::History);
+    wait("the first read of History", || {
+        show_panel(&mut screen, &mut state, &rig.host, 380.0);
+        state.history_loaded()
+    });
+    assert_eq!(state.history_len(), 0, "nothing has finished yet");
+
+    let ids: Vec<_> = rig
+        .host
+        .snapshot(ID)
+        .unwrap()
+        .working_orders()
+        .map(|v| v.order.id.as_str().to_owned())
+        .collect();
+    let working = |rig: &Rig| rig.host.snapshot(ID).unwrap().working_orders().count();
+    rig.exchange.change_order(&ids[0], "CANCELLED", "0", true);
+    wait("History to list the cancelled order", || {
+        show_panel(&mut screen, &mut state, &rig.host, 380.0);
+        state.history_len() == 1
+    });
+
+    // Another order ends while the Orders tab is shown: History has it when it is opened again.
+    state.set_tab(BrokerTab::Orders);
+    rig.exchange.change_order(&ids[1], "CANCELLED", "0", true);
+    wait("the second order to end", || {
+        show_panel(&mut screen, &mut state, &rig.host, 380.0);
+        working(&rig) == 1
+    });
+    state.set_tab(BrokerTab::History);
+    wait("History to list both", || {
+        show_panel(&mut screen, &mut state, &rig.host, 380.0);
+        state.history_len() == 2
     });
 }

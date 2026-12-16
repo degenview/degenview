@@ -48,7 +48,7 @@ struct Read {
 enum Span {
     /// Daily closes of this many calendar days.
     Days(u32),
-    /// The last day's 15-minute closes; a stock's last session.
+    /// The last day's opening price and 15-minute closes; a stock's last session.
     LastDay,
 }
 
@@ -112,7 +112,8 @@ impl TrendLoader {
         arrived: Arc<dyn Fn() + Send + Sync>,
     ) {
         let loader = self.clone();
-        service::work_queue::submit_for(instrument.source, move || {
+        let (source, symbol) = (instrument.source, instrument.symbol.clone());
+        service::work_queue::submit_for_market(source, &symbol, move || {
             if !wanted() {
                 loader.release(&instrument.key());
                 return;
@@ -227,11 +228,21 @@ impl TrendLoader {
                 closes: trend::closes_within(&bars, days),
                 volume: trend::day_volume(&bars),
             }),
+            Span::LastDay if instrument.source.restates_history(&symbol) => {
+                newest_of_a_series(fetch).map(|closes| Read {
+                    closes,
+                    volume: None,
+                })
+            }
             Span::LastDay => fetch(DAY_CANDLE, DAY_CANDLES).map(|bars| {
-                let closes = if MarketHours::for_source(instrument.source) == MarketHours::UsStock {
-                    trend::last_session_closes(&bars)
-                } else {
-                    trend::last_day_closes(&bars)
+                let closes = match MarketHours::for_market(instrument.source, &symbol) {
+                    MarketHours::UsStock | MarketHours::TorontoStock => {
+                        trend::last_session_line(&bars)
+                    }
+                    MarketHours::ExchangeDays | MarketHours::SaudiDays => {
+                        trend::last_utc_day_line(&bars)
+                    }
+                    _ => trend::last_day_line(&bars),
                 };
                 Read {
                     closes,
@@ -240,6 +251,29 @@ impl TrendLoader {
             }),
         }
     }
+}
+
+/// The newest closes of a custom series. It comes at its own pace, from ticks to a figure a
+/// quarter, so what is drawn is its newest values however far apart, not the last day. A bar with
+/// no value does not exist, so the shortest candle the series has gives exactly that: values far
+/// apart are each a bar, and a busy feed shows its last day.
+fn newest_of_a_series(
+    fetch: impl Fn(Timeframe, u32) -> Result<Vec<Kline>, ProviderError>,
+) -> Result<Vec<f32>, ProviderError> {
+    let mut last = Ok(Vec::new());
+    for timeframe in [
+        DAY_CANDLE,
+        Timeframe::DAY_1,
+        Timeframe::WEEK_1,
+        Timeframe::MONTH_1,
+    ] {
+        last = fetch(timeframe, DAY_CANDLES)
+            .map(|bars| bars.iter().map(|bar| bar.close as f32).collect::<Vec<_>>());
+        if last.as_ref().is_ok_and(|closes| closes.len() >= 2) {
+            break;
+        }
+    }
+    last
 }
 
 #[cfg(test)]
@@ -373,5 +407,69 @@ mod tests {
             loader.snapshot().get(&market.key()),
             Some(&Trend::Unavailable)
         );
+    }
+
+    #[test]
+    fn a_series_is_drawn_at_a_spacing_it_has() {
+        let bar = |close: f64| Kline {
+            open_time: 0,
+            close_time: 0,
+            open: close,
+            high: close,
+            low: close,
+            close,
+            volume: 0.0,
+        };
+        // Monthly candles refuse anything shorter.
+        let monthly = |timeframe: Timeframe, _| {
+            if timeframe == Timeframe::MONTH_1 {
+                Ok(vec![bar(1.0), bar(2.0)])
+            } else {
+                Err(ProviderError::refused(DataSource::Custom, "unsupported"))
+            }
+        };
+        assert_eq!(newest_of_a_series(monthly).unwrap(), [1.0, 2.0]);
+        // Ticks over two days are two daily bars but many short ones: the short ones are drawn.
+        let ticks = |timeframe: Timeframe, _| {
+            Ok(if timeframe == Timeframe::DAY_1 {
+                vec![bar(1.0), bar(3.0)]
+            } else {
+                vec![bar(1.0), bar(2.0), bar(3.0)]
+            })
+        };
+        assert_eq!(newest_of_a_series(ticks).unwrap(), [1.0, 2.0, 3.0]);
+    }
+
+    #[test]
+    fn a_session_that_has_just_opened_has_a_last_day() {
+        fn first_candle(
+            _: DataSource,
+            _: &str,
+            _: Timeframe,
+            _: u32,
+        ) -> Result<Vec<Kline>, ProviderError> {
+            Ok(vec![Kline {
+                open_time: 0,
+                close_time: 899_999,
+                open: 10.0,
+                high: 11.0,
+                low: 10.0,
+                close: 11.0,
+                volume: 1.0,
+            }])
+        }
+        let loader = TrendLoader::last_day(first_candle);
+        for source in [DataSource::Yahoo, DataSource::Binance] {
+            let market = InstrumentId::new(source, "AAPL");
+            let now = Instant::now();
+            loader.claim(std::slice::from_ref(&market), now);
+            let read = loader.read(&market);
+            loader.finish(&market.key(), read, now);
+            assert_eq!(
+                loader.get(&market.key()),
+                Some(Trend::Ready(vec![10.0, 11.0])),
+                "{source:?}"
+            );
+        }
     }
 }

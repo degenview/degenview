@@ -482,7 +482,11 @@ fn show_row(
         resting
     };
     let focused = ui.memory(|memory| memory.focused()).is_some_and(|focus| {
-        focus == id || hover.buttons.iter().any(|button| focus == id.with(*button))
+        focus == id
+            || hover
+                .buttons
+                .iter()
+                .any(|button| focus == kit::child_button_id(id, *button))
     });
     let under_pointer = ui.rect_contains_pointer(reach);
     let selected = live.selected == Some(row.key);
@@ -568,7 +572,7 @@ fn show_button(
     outcome: &mut Outcome,
 ) {
     let response = ui
-        .interact(slot, row_id.with(button), Sense::click())
+        .interact(slot, kit::child_button_id(row_id, button), Sense::click())
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     let response = crate::ui::accessibility::label(
         response,

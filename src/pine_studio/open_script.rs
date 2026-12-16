@@ -6,10 +6,10 @@ use super::{OpenDiskState, OpenScript, PineStudio, compile_into, editor, library
 use crate::clock::now_ms;
 use crate::i18n::tr;
 use crate::model::pine::script::{ScriptDraft, ScriptType};
-use crate::pine::compiler;
-use crate::pine::syntax::token::Limits;
 use crate::store::scripts::registry::LibraryRegistry;
 use crate::store::scripts::{COMPILER_VERSION, hash_source};
+use degenview_pine::compiler;
+use degenview_pine::syntax::token::Limits;
 use eframe::egui;
 use std::time::Instant;
 
@@ -102,6 +102,7 @@ impl PineStudio {
             .as_ref()
             .is_some_and(|ran| *ran != script.source);
         let id = script.id.clone();
+        self.used_script(&id);
         // A script already in the editor stays as it is, with its caret and undo history.
         if self.open.as_ref().map(|open| open.id.as_str()) != Some(id.as_str()) {
             self.open_script(&id);
@@ -232,11 +233,12 @@ impl PineStudio {
             let program =
                 compiler::compile(&open.editor.source, Limits::default(), &LibraryRegistry);
             open.has_alerts = program.is_valid()
-                && !crate::pine::builtins::alert::call::call_sites(&program.statements).is_empty();
+                && !degenview_pine::builtins::alert::call::call_sites(&program.statements)
+                    .is_empty();
             self.debug.set_map(
                 program
                     .is_valid()
-                    .then(|| crate::pine::debug::SourceMap::build(&program.statements)),
+                    .then(|| degenview_pine::debug::SourceMap::build(&program.statements)),
             );
         }
     }

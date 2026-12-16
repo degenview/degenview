@@ -1,6 +1,7 @@
 //! Result rows and the grouped result well the portfolio pickers list markets in.
 
 use super::artwork::result_icon;
+use crate::model::watchlist::quote::market_price_text;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{SEMIBOLD, galley_words, size, text};
 use crate::ui::{kit::source_logo, theme};
@@ -13,6 +14,23 @@ const RESULT_ROW_HEIGHT: f32 = 38.0;
 const RESULT_COUNT_HEIGHT: f32 = 18.0;
 
 const RESULT_COUNT_MIN_WIDTH: f32 = 30.0;
+
+/// A result's price as the list and the banner write it: as the market's chart, watchlist row and
+/// tab do (`1.736T` for a market cap, `55.48` for a dominance, a pair at its places, a tiny coin
+/// with its zeros counted), in the currency the market is priced in.
+pub(crate) fn price_text(result: &SearchResult, price: f64) -> String {
+    let text = market_price_text(result.source, &result.full_symbol, price);
+    if result.source.is_prediction_market() {
+        return text;
+    }
+    crate::format::in_currency(
+        &text,
+        result
+            .source
+            .written_currency(&result.full_symbol)
+            .as_deref(),
+    )
+}
 
 pub(crate) fn same_market(a: &SearchResult, b: &SearchResult) -> bool {
     a.source == b.source && a.full_symbol == b.full_symbol
@@ -62,13 +80,7 @@ pub(crate) fn result_row(
     right = check.left() - 10.0;
     if let Some(price) = result.price {
         let label = painter.layout_no_wrap(
-            crate::format::in_currency(
-                &crate::format::price(price),
-                result
-                    .source
-                    .written_currency(&result.full_symbol)
-                    .as_deref(),
-            ),
+            price_text(result, price),
             FontId::monospace(size::CALLOUT - 0.5),
             theme::text_secondary(),
         );
@@ -197,4 +209,124 @@ fn result_count_badge(ui: &mut Ui, count: usize) {
 
 fn result_count_width(label_width: f32) -> f32 {
     (label_width + 16.0).max(RESULT_COUNT_MIN_WIDTH)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::chart::picker_kit::widgets::selected_banner;
+
+    fn market(source: DataSource, symbol: &str, price: f64) -> SearchResult {
+        SearchResult {
+            etf: false,
+            price: Some(price),
+            ..SearchResult::new(source, symbol, symbol)
+        }
+    }
+
+    /// Every text one frame of `show` paints.
+    fn painted(show: impl FnMut(&mut Ui)) -> Vec<String> {
+        fn walk(shape: &egui::Shape, out: &mut Vec<String>) {
+            match shape {
+                egui::Shape::Text(text) => out.push(text.galley.text().to_owned()),
+                egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| walk(shape, out)),
+                _ => {}
+            }
+        }
+        let ctx = egui::Context::default();
+        let raw = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(600.0, 400.0))),
+            ..Default::default()
+        };
+        let mut out = Vec::new();
+        let mut show = show;
+        for _ in 0..2 {
+            out.clear();
+            let mut output = ctx.run_ui(raw.clone(), |ui| show(ui));
+            output.textures_delta.clear();
+            output
+                .shapes
+                .iter()
+                .for_each(|clipped| walk(&clipped.shape, &mut out));
+        }
+        out
+    }
+
+    fn row(result: &SearchResult) -> Vec<String> {
+        painted(|ui| {
+            result_row(ui, result, false, false, 400.0);
+        })
+    }
+
+    fn banner(result: &SearchResult) -> Vec<String> {
+        painted(|ui| selected_banner(ui, result, 500.0))
+    }
+
+    /// One market of each way a price is written, with the price text a row and the banner both
+    /// show: as the market's chart, watchlist row and tab write it.
+    fn kinds() -> [(SearchResult, &'static str); 6] {
+        [
+            // A dominance is a percent to two places (it read `55.4812`).
+            (market(DataSource::CryptoCap, "BTC.D", 55.481_2), "55.48"),
+            // A dollar market cap in units (it read `$1,736,116,730,239.00`).
+            (
+                market(DataSource::CryptoCap, "TOTAL", 1_736_116_730_239.0),
+                "$1.736T",
+            ),
+            // A market quoted in places (it read `$1.0830`).
+            (market(DataSource::Yahoo, "EURUSD=X", 1.082_95), "$1.08295"),
+            // An ordinary coin (it read `$67,432.19`, and `0.500000` under a dollar).
+            (market(DataSource::Binance, "BTCUSDT", 67_432.19), "$67,432"),
+            (market(DataSource::Binance, "XRPUSDT", 0.5), "$0.5000"),
+            // A tiny coin counts its zeros (it read `$0.00000278`).
+            (
+                market(DataSource::Binance, "PEPEUSDT", 0.000_002_78),
+                "$0.0\u{2085}278",
+            ),
+        ]
+    }
+
+    #[test]
+    fn a_result_price_is_written_as_its_market_writes_it() {
+        for (result, text) in kinds() {
+            assert_eq!(
+                price_text(&result, result.price.unwrap()),
+                text,
+                "{}",
+                result.symbol
+            );
+        }
+    }
+
+    #[test]
+    fn a_result_row_shows_that_price() {
+        for (result, text) in kinds() {
+            let painted = row(&result);
+            assert!(
+                painted.iter().any(|painted| painted == text),
+                "{}: {painted:?} lacks {text}",
+                result.symbol
+            );
+        }
+    }
+
+    #[test]
+    fn the_selected_banner_shows_that_price() {
+        for (result, text) in kinds() {
+            let painted = banner(&result);
+            assert!(
+                painted.iter().any(|painted| painted == text),
+                "{}: {painted:?} lacks {text}",
+                result.symbol
+            );
+        }
+    }
+
+    #[test]
+    fn a_prediction_result_is_a_probability() {
+        let chance = market(DataSource::Polymarket, "Will it?", 0.665);
+        assert_eq!(price_text(&chance, 0.665), "66.5%");
+        assert!(row(&chance).iter().any(|painted| painted == "66.5%"));
+        assert!(banner(&chance).iter().any(|painted| painted == "66.5%"));
+    }
 }

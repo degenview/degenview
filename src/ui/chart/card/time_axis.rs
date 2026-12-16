@@ -13,6 +13,7 @@
 
 use super::*;
 use crate::i18n::{self, Locale};
+use crate::model::TimeFormat;
 use crate::model::chart::viewport::BarWidths;
 use crate::model::timezone;
 use degenview_chart_core::axis::time::{Cadence, Selection, TimeAxis};
@@ -83,11 +84,13 @@ struct Stamp {
     language: Locale,
 }
 
-/// A zoom and a font size, which the choice of labels depends on besides the bars.
+/// What the choice of labels depends on besides the bars: the zoom, the font size and the clock.
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct Zoom {
     slot_width: u32,
     font_size: u32,
+    /// The clock the labels were measured with. A wider clock needs a new choice.
+    clock: TimeFormat,
 }
 
 /// The selections kept: a zoom gesture passes through many, and one chart is seen at a few.
@@ -143,9 +146,11 @@ impl ChartCard {
         let cadence = cadence_of(self.timeframe, bars);
         let mut cache = lock(&self.time_axis);
         cache.weigh(bars, ahead, calendar, cadence, grid);
+        let format = moment_format::active().time;
         let zoom = Zoom {
             slot_width: slot_width.to_bits(),
             font_size: style.time_size.to_bits(),
+            clock: format,
         };
         let selection = cache.selection(zoom, slot_width, style.time_size, |text| {
             painter
@@ -162,7 +167,8 @@ impl ChartCard {
         } else {
             end
         };
-        axis.labels(&selection, start, until - 1, &cache.months)
+        let clock = move |hour, minute, second| format.format(hour, minute, second);
+        axis.labels(&selection, start, until - 1, &cache.months, &clock)
             .into_iter()
             .map(|label| TimeLabel {
                 index: label.index - start,
@@ -241,7 +247,9 @@ impl TimeAxisCache {
         let Some(axis) = self.axis.as_ref() else {
             return Selection::default();
         };
-        let chosen = axis.select(slot_width, font_size, &self.months, &mut measure);
+        let format = zoom.clock;
+        let clock = move |hour, minute, second| format.format(hour, minute, second);
+        let chosen = axis.select(slot_width, font_size, &self.months, &mut measure, &clock);
         if self.selections.len() == KEPT_SELECTIONS {
             self.selections.remove(0);
         }

@@ -24,7 +24,7 @@ pub(super) struct PersistedSpecialTab {
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(untagged)]
 pub(super) enum PersistedTab {
-    Chart(PersistedWorkspace),
+    Chart(Box<PersistedWorkspace>),
     Special(PersistedSpecialTab),
     /// Last, so a row this version reads never lands here.
     Unknown(UnknownTab),
@@ -175,7 +175,9 @@ fn persisted_session(tabs: &TabState) -> Result<PersistedSession, String> {
         .map(|tab| {
             let content = tab.content.lock().map_err(|error| error.to_string())?;
             Ok(match &*content {
-                TabContent::Chart(workspace) => PersistedTab::Chart(workspace.persisted()),
+                TabContent::Chart(workspace) => {
+                    PersistedTab::Chart(Box::new(workspace.persisted()))
+                }
                 TabContent::Portfolio(portfolio) => PersistedTab::Special(PersistedSpecialTab {
                     id: portfolio.id(),
                     kind: PersistedSpecialTabKind::Portfolio,

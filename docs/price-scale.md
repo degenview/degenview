@@ -96,6 +96,74 @@ valid for the new map, otherwise the chart autoscales (the precedent set by log 
 drag and the price-axis drag edit `VerticalViewport` as before, in log space only while the frame is
 logarithmic (`Navigation::logarithmic`).
 
+## Inverted scale
+
+Any mode can also be **inverted** (TradingView's "Invert scale", Alt+I): prices grow downward. It is
+not a fifth mode: it is a flag beside the mode (`Chart::scale_inverted`, `ChartCard::set_scale_inverted`),
+so it combines with Regular, Percent, Indexed and Logarithmic, and setting it never touches the mode.
+It is one switch in `PriceScale` (`inverted`): `y()` and `price()` are each other's inverse as ever, so
+the grid, drawings, alerts, orders, the crosshair and every click on the plot follow without a branch of
+their own. What the map cannot do by itself, the code handles in these places:
+
+* **Margins.** `ChartMargins` are screen distances: the "top" margin stays at the top of the plot, so
+  the view swaps which end of the price range each one pads (`view::view_with`).
+* **Navigation.** A drag's vertical delta is negated (`navigation/mod.rs`), so the chart follows the
+  pointer.
+* **Columns** hang from the top edge (the lowest price's edge); areas still fill to the bottom and a
+  baseline's level is a share of the plot's height, both as TradingView does.
+* **Pine.** `location.abovebar` / `belowbar` markers and labels stay on the same side of the *price*
+  (so they swap sides on the screen); shape glyphs and label text are not mirrored
+  (`PineLayer::inverted`, `off_candle`, `text_under`).
+* **Drawings.** Every drawing stores prices and goes through the same map, so they follow with no branch of their own. What a tool *sizes from the screen* has to know which way is up in price: a new long or short position puts its target a tenth of the plot away toward the profit (`sized_position`), which is down the screen on an inverted scale. A glyph (arrow marks, pins) is not turned over.
+* **Axis.** Tick labels read in the scale's own order, the corner menu and the price-axis menu carry an
+  "Invert scale" row, and Settings ▸ Appearance has a switch.
+
+`every_chart_type_draws_as_its_own_mirror_image_on_an_inverted_scale` draws each chart type both ways
+and compares what is on the screen (columns, area and baseline excepted, for the reasons above);
+`gallery_of_the_inverted_scale` writes PNGs of every type.
+
+Verified against a live TradingView chart: the Alt+I shortcut and the menu entry, markers
+following the price side, areas still filling to the bottom, columns hanging from the top and a
+baseline's colours and level staying screen-based. **Not compared:** the exact margin behaviour with
+a manual range and the look of every drawing tool (they use the same map).
+
+Saved as `scale_inverted` in the chart's row, written only when set; part of the layout fingerprint
+(`ChartConfig`). An older build drops the key when it re-saves a layout, so the chart opens upright
+there (the same caveat as `scale_mode`).
+
+## What the automatic range fits
+
+The price-axis menu opens with TradingView's three rows, in its order (measured on a live chart,
+2026-12-16): **Auto (fits data to screen)**, **Scale price chart only** and **Invert scale**, then the
+modes. "Lock price to bar ratio", which sits beside them in TradingView, does not exist here.
+
+**Scale price chart only** is `ChartCanvas::scale_chart_only`. TradingView keeps it as a chart-wide
+property (`scalesProperties.scaleSeriesOnly`, also in Settings ▸ Scales and lines), not on one scale,
+so it lives in the canvas, like the countdown: per chart, saved with it, carried by a template, written
+only when set (an older build drops it when it re-saves), and also a switch under Settings ▸ Appearance ▸ Scales.
+`ChartCard::view_with` is the one place that reads it. Off, the automatic range fits the candles, the
+lines drawn with them, the comparison frame, the extended-hours price **and** what overlay scripts
+draw (their values, and the room their markers and labels need). On, it fits the first four and no
+script: TradingView's autoscale sources are then the series only (every series, so a compared market
+still counts, `isSeries`), and a study is left out. The slots a script keeps free past the last bar
+are time, not price, and stay. Manual dragging and the axis stretch are unaffected; the flag only
+chooses what the *automatic* range fits, so a double-click on the axis (`VerticalViewport::reset`,
+which resolves through the same `view_with`) follows it too. Pane scales (indicators in their own pane)
+have a scale of their own and never see it.
+
+**Auto** is checked while the axis fits the data: no pinned range and no stretch
+(`VerticalViewport::is_default`, `ChartCard::prices_fit_screen`). Unchecking it (`toggle_price_autoscale`)
+pins the range as drawn (`ViewGeometry::minimum`/`maximum`), which is what a vertical pan does, so the
+chart stops following the bars; checking it again is the reset (`reset_price_scale`: autoscale at the
+natural stretch, the time window stays). It replaces the old "Reset price scale" row, which was the
+same action. TradingView also unchecks Auto when the axis is dragged to stretch it; here that drag
+keeps following the data (`zoom`), and the row reads unchecked while a stretch is on, so one click puts
+it back. Verified on tradingview.com: the three rows and their order; that Auto stays off while the
+chart is scrolled and that double-clicking the axis turns it on again and leaves Scale price chart only
+as it was; that Scale price chart only changes the range at once and is saved with the layout. **Not
+compared:** Auto and Scale price chart only under Percent and Indexed (TradingView greys Auto out there;
+here the row stays enabled and a pinned range survives a mode change, as the sections above say).
+
 ## The corner button
 
 A small button sits where the price axis meets the time axis (`ui::chart::scale_menu`): the cell right of

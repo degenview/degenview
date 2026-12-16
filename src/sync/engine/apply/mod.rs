@@ -6,12 +6,13 @@
 //!   kept in the inbox, not dropped.
 //! * Before writing, the entity is recorded as "the cloud holds exactly this", so the write is
 //!   not mistaken for a local edit and echoed back. Only what a merge added on top is uploaded.
-//! * An edit beats a delete, and a Mac's Favorites list is never deleted by another Mac.
+//! * An edit beats a delete, whether the delete was fetched or is still queued here, and a Mac's
+//!   Favorites list is never deleted by another Mac.
 //! * Nothing is acknowledged to the core until the whole batch committed.
 //!
 //! This file holds the batch, the working copy of the tables, the dispatch by kind and the delete
 //! of a plain row. Each kind's rules are in its own file (`simple`, `asset`, `script`, `alert`,
-//! `layout`, `drawing`, `paper`, `portfolio`); `retry` looks again at what the inbox kept.
+//! `layout`, `drawing`, `synced`, `paper`, `portfolio`); `retry` looks again at what the inbox kept.
 
 use super::core::{RemoteBatch, RemoteRecord};
 use super::merge::{Outcome, Side, Stamp, conflict_copy_name, merge};
@@ -39,6 +40,7 @@ mod portfolio;
 mod retry;
 mod script;
 mod simple;
+mod synced;
 
 /// Why a fetched record was kept in the inbox, for the reasons an update can fix.
 pub const UNKNOWN_TYPE: &str = "unknown_type";
@@ -173,6 +175,7 @@ pub fn table_of(kind: EntityKind) -> Option<&'static str> {
         EntityKind::DrawingTemplate => Some("drawing_template"),
         EntityKind::Layout | EntityKind::LayoutDrawing => Some("saved_view"),
         EntityKind::DrawingAsset => Some("drawing_asset"),
+        EntityKind::SyncedDrawing => Some(crate::store::synced_drawing::TABLE),
         EntityKind::Alert => Some("price_alert"),
         EntityKind::Portfolio => Some("portfolio"),
         EntityKind::PortfolioTransaction => Some(portfolio::TRANSACTIONS),
@@ -245,6 +248,10 @@ impl<'a> Work<'a> {
                 local_id: sync_id.to_string(),
                 row,
             }));
+        }
+        // One row at a time: loading the table would read every shared drawing.
+        if kind == EntityKind::SyncedDrawing {
+            return self.synced_local(sync_id);
         }
         let Some(table) = table_of(kind) else {
             return Ok(None);
@@ -367,6 +374,9 @@ impl<'a> Work<'a> {
         if self.disabled.contains(&category_of(name.kind, &name.id)) {
             return self.keep(record, "category_off");
         }
+        if self.queued_delete_stands(record)? {
+            return Ok(());
+        }
         match record.record.name.kind {
             EntityKind::Watchlist
             | EntityKind::ChartTemplate
@@ -377,11 +387,52 @@ impl<'a> Work<'a> {
             EntityKind::PortfolioTransaction => self.apply_transaction(record),
             EntityKind::Layout => self.apply_layout(record),
             EntityKind::LayoutDrawing => self.apply_drawing(record),
+            EntityKind::SyncedDrawing => self.apply_synced_drawing(record),
             EntityKind::DrawingAsset => self.apply_asset(record),
             EntityKind::Alert => self.apply_alert(record),
             EntityKind::Script => self.apply_script(record),
             EntityKind::PaperAccount => self.apply_paper(record),
         }
+    }
+
+    /// A fetched record meets a delete queued here. As this Mac last saw it, nobody has edited
+    /// it and the delete stands; changed, the edit wins and the delete is withdrawn.
+    fn queued_delete_stands(&mut self, record: &RemoteRecord) -> Result<bool, SyncError> {
+        let name = &record.record.name;
+        if !self.store.delete_queued(name.kind, &name.id)? {
+            return Ok(false);
+        }
+        // What a drawing or a transaction was deleted along with: its layout or portfolio.
+        let parent = match name.kind {
+            EntityKind::LayoutDrawing => name
+                .layout_drawing_parts()
+                .map(|(layout, ..)| (EntityKind::Layout, layout.to_string())),
+            EntityKind::PortfolioTransaction => record
+                .value
+                .get("portfolio_id")
+                .and_then(Value::as_u64)
+                .map(|portfolio| (EntityKind::Portfolio, portfolio.to_string())),
+            _ => None,
+        };
+        if let Some((kind, id)) = parent {
+            // Alone it cannot bring back what it was deleted with.
+            if self.store.delete_queued(kind, &id)? {
+                return Ok(true);
+            }
+            if kind == EntityKind::Portfolio && self.store.revived_portfolios().contains(&id) {
+                self.store.withdraw_delete(name.kind, &name.id)?;
+                return Ok(false);
+            }
+        }
+        let seen = self
+            .store
+            .entity_meta(name.kind, &name.id)?
+            .and_then(|meta| meta.synced_hash);
+        if seen == Some(sha256_hex(&canonical_json(&record.value))) {
+            return Ok(true);
+        }
+        self.store.withdraw_delete(name.kind, &name.id)?;
+        Ok(false)
     }
 
     /// What an entity should become when the cloud's version meets this Mac's, in the shared
@@ -463,6 +514,7 @@ impl<'a> Work<'a> {
         match kind {
             EntityKind::Layout => return self.delete_layout(id),
             EntityKind::LayoutDrawing => return self.delete_drawing(name),
+            EntityKind::SyncedDrawing => return self.delete_synced_drawing(id),
             EntityKind::Alert => return self.delete_alert(id),
             EntityKind::Script => return self.delete_script(id),
             EntityKind::PortfolioTransaction => return self.delete_transaction(name),

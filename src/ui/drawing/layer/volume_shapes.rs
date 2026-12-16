@@ -82,6 +82,7 @@ fn note(at: Pos2, edge: Vec2, text: &str) -> PivotLabel {
         push: vec2(0.0, -1.0),
         edge,
         on_select: false,
+        on_lines: 0..0,
     }
 }
 
@@ -271,7 +272,7 @@ fn profile(
             line_end,
             options.poc_color,
             1.5,
-            LineDash::Solid,
+            options.poc_dash,
         ));
     }
     if options.value_area_lines {
@@ -281,7 +282,7 @@ fn profile(
                 right,
                 options.value_area_color,
                 1.0,
-                LineDash::Dashed,
+                options.value_area_dash,
             ));
         }
     }

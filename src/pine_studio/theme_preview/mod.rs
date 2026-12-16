@@ -10,8 +10,8 @@
 
 use super::editor::{EditorState, show};
 use crate::model::pine::script::CompileStatus;
-use crate::pine::compiler::{NoLibraries, compile};
-use crate::pine::syntax::token::Limits;
+use degenview_pine::compiler::{NoLibraries, compile};
+use degenview_pine::syntax::token::Limits;
 use eframe::egui::{self, Ui, Vec2};
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
@@ -103,12 +103,6 @@ impl ThemePreview {
         let mut editor = ui.new_child(egui::UiBuilder::new().max_rect(rect));
         editor.set_clip_rect(rect.intersect(ui.clip_rect()));
         show(&mut editor, &mut self.state);
-    }
-
-    /// The text in the preview, for tests.
-    #[cfg(test)]
-    pub fn text(&self) -> &str {
-        &self.state.source
     }
 }
 

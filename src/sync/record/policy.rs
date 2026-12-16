@@ -71,6 +71,8 @@ pub enum Merge {
 pub enum EntityKind {
     Layout,
     LayoutDrawing,
+    /// A drawing shared between the charts of a layout, or of all of them.
+    SyncedDrawing,
     /// An image a drawing shows, kept once by the hash of its bytes.
     DrawingAsset,
     Watchlist,
@@ -88,9 +90,10 @@ pub enum EntityKind {
 }
 
 impl EntityKind {
-    pub const ALL: [EntityKind; 13] = [
+    pub const ALL: [EntityKind; 14] = [
         Self::Layout,
         Self::LayoutDrawing,
+        Self::SyncedDrawing,
         Self::DrawingAsset,
         Self::Watchlist,
         Self::ChartTemplate,
@@ -108,6 +111,7 @@ impl EntityKind {
         match self {
             Self::Layout => "layout",
             Self::LayoutDrawing => "layoutdrawing",
+            Self::SyncedDrawing => "syncdrawing",
             Self::DrawingAsset => "drawingasset",
             Self::Watchlist => "watchlist",
             Self::ChartTemplate => "chart_template",
@@ -128,7 +132,9 @@ impl EntityKind {
 
     pub const fn category(self) -> Category {
         match self {
-            Self::Layout | Self::LayoutDrawing | Self::DrawingAsset => Category::Layouts,
+            Self::Layout | Self::LayoutDrawing | Self::SyncedDrawing | Self::DrawingAsset => {
+                Category::Layouts
+            }
             Self::Watchlist => Category::Watchlists,
             Self::ChartTemplate | Self::DrawingTemplate | Self::EditorTheme => Category::Templates,
             Self::Script => Category::Scripts,
@@ -144,6 +150,7 @@ impl EntityKind {
             Self::Watchlist => Merge::ThreeWay,
             Self::Layout | Self::Script | Self::PaperAccount => Merge::KeepBoth,
             Self::LayoutDrawing
+            | Self::SyncedDrawing
             | Self::DrawingAsset
             | Self::ChartTemplate
             | Self::DrawingTemplate
@@ -196,6 +203,7 @@ pub fn table_policy(table: &str) -> TablePolicy {
         }
         "drawing" => TablePolicy::Local("unused; drawings live inside layouts"),
         "drawing_asset" => TablePolicy::Synced(EntityKind::DrawingAsset),
+        "synced_drawing" => TablePolicy::Synced(EntityKind::SyncedDrawing),
         "portfolio" => TablePolicy::Synced(EntityKind::Portfolio),
         "paper_account" => TablePolicy::Bundled(EntityKind::PaperAccount),
         "webhook_endpoint" => TablePolicy::Local(
@@ -209,6 +217,12 @@ pub fn table_policy(table: &str) -> TablePolicy {
         }
         "mcp_audit" => TablePolicy::Local(
             "what agents did on this Mac; another device must not inherit or rewrite that",
+        ),
+        "data_series" => {
+            TablePolicy::Local("describes data held only on this computer, which does not travel")
+        }
+        "data_source" => TablePolicy::Local(
+            "names files and servers this computer reaches, which others may not",
         ),
         _ => TablePolicy::Local("unclassified"),
     }
@@ -233,7 +247,7 @@ pub fn merge_of(kind: EntityKind, sync_id: &str) -> Merge {
 
 fn setting_category(key: &str) -> Option<Category> {
     match key {
-        "watchlist.flags" => Some(Category::Watchlists),
+        "watchlist.flags" | "watchlist.symbolDisplay" => Some(Category::Watchlists),
         _ => None,
     }
 }
@@ -264,8 +278,9 @@ pub fn setting_policy(key: &str) -> SettingPolicy {
         | "indicatorPicker.favorites"
         | "timeframePicker.pinned"
         | "timeframePicker.favorites"
+        | "timeframePicker.hidden"
         | "chart.defaultTemplate" => SettingPolicy::Portable(Merge::LastWriterWins),
-        "watchlist.flags" => SettingPolicy::Portable(Merge::ThreeWay),
+        "watchlist.flags" | "watchlist.symbolDisplay" => SettingPolicy::Portable(Merge::ThreeWay),
         _ => SettingPolicy::Local,
     }
 }
@@ -302,7 +317,8 @@ mod tests {
                 "watchlist",
                 "portfolio",
                 "price_alert",
-                "drawing_asset"
+                "drawing_asset",
+                "synced_drawing"
             ]
         );
     }
@@ -334,14 +350,17 @@ mod tests {
             "mcp.settings",
             "mcp.permissions",
             "mcp.seal",
+            // The port programs on this computer send data to.
+            "data.pushPort",
             "alert.health",
             "alert.revision",
             "alert.processedCommandIDs",
             "alert.rejectedCommands",
             "alerts.lastSeenAt",
             "session.next_id",
-            // About the TradingView data on this computer.
-            "tradingview.offered",
+            // Which Setup Assistant steps were shown here. Keys and accounts are per computer, so
+            // a step shown on one Mac says nothing about another.
+            "setup.seen",
             // What the animation costs depends on this computer's graphics.
             "newTab.animationPaused",
             "pineStudio.layout",
@@ -349,8 +368,9 @@ mod tests {
             "scriptDebug.state",
             // Names this user's own account and server.
             "ai.prefs",
-            // The proxy of this Mac's own network (its password is in the Keychain).
+            // Network routing choices belong to this Mac and are not portable.
             "net.proxy",
+            "net.doh",
             // Whether this computer downloads Tiingo's history, which it keeps itself.
             "tiingo.backgroundFill",
             // Their prompts about their own scripts, and the model's replies.
@@ -358,6 +378,11 @@ mod tests {
             "scriptPreview.market",
             "scripts.demosSeeded",
             "addTicker.recentMarkets",
+            // What was used here lately; a list two Macs both write all the time would only
+            // overwrite itself.
+            "indicatorPicker.recents",
+            "indicatorPicker.chartSection",
+            "indicatorPicker.editorSection",
             "paper.selectedAccountID",
             // Whether this Mac plays a sound on a paper fill.
             "paper.prefs",
@@ -379,13 +404,21 @@ mod tests {
             // Which parts of a chart a Tab Linking colour keeps in step; the tabs' colours are in
             // the `tab` table, which is local too.
             "tab.link_toggles",
+            // The zone the charts read in and how they write dates and times are chosen per
+            // computer, like the language.
+            "chart.timezone",
+            "chart.dateTime",
             // The language is chosen per Mac, like the system's own: a Mac set to another
             // language is not moved by this one.
             "language",
             // Where the favorite drawing tools' bar sits suits this screen, not another Mac's.
             "drawing.favoritesBar",
+            // Present mode and GPU backend are this machine's GPU and display, not another Mac's.
+            "graphics.prefs",
             // The last window's frame names this Mac's displays.
             "window.frame",
+            // How dense the script inputs read depends on this computer's screen.
+            "scriptSettings.compact",
         ] {
             assert_eq!(setting_policy(key), SettingPolicy::Local, "{key}");
         }
@@ -428,6 +461,10 @@ mod tests {
         );
         assert_eq!(
             setting_policy(crate::store::timeframe_picker::FAVORITES_KEY),
+            SettingPolicy::Portable(Merge::LastWriterWins)
+        );
+        assert_eq!(
+            setting_policy(crate::store::timeframe_picker::HIDDEN_KEY),
             SettingPolicy::Portable(Merge::LastWriterWins)
         );
     }

@@ -12,15 +12,15 @@ use super::review_view::{self, ReviewAction};
 use super::tools::ToolBox;
 use super::{Notice, auto_apply_check};
 use crate::i18n::{tr, tr_n};
-use crate::pine::compiler;
-use crate::pine::syntax::token::{Diagnostic, Limits};
 use crate::pine_studio::drawer;
 use crate::pine_studio::{PineStudio, PineStudioAction, editor};
 use crate::service::keychain::ai_keys::{self, AiKeyStore};
-use crate::service::llm::prefs::AiPrefs;
+use crate::service::llm::prefs::{AiMissing, AiPrefs};
 use crate::service::llm::{ChatRequest, HttpProvider, ProviderKind};
 use crate::store::scripts::registry::LibraryRegistry;
 use crate::ui::theme;
+use degenview_pine::compiler;
+use degenview_pine::syntax::token::{Diagnostic, Limits};
 use eframe::egui;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -80,18 +80,14 @@ impl PineStudio {
         let prefs = &self.ai.prefs;
         let kind = prefs.provider;
         let model = prefs.model(kind);
-        let problem = if kind.needs_key() && !key_available(kind) {
-            Some(tr!(
+        let problem = prefs.problem(&key_available).map(|problem| match problem {
+            AiMissing::Key => tr!(
                 "Add your {provider} API key to start",
                 provider = kind.title()
-            ))
-        } else if kind == ProviderKind::Compatible && prefs.base_url(kind).is_empty() {
-            Some(tr!("Enter your server's address to start").to_owned())
-        } else if model.is_empty() {
-            Some(tr!("Choose a model to start").to_owned())
-        } else {
-            None
-        };
+            ),
+            AiMissing::Server => tr!("Enter your server's address to start").to_owned(),
+            AiMissing::Model => tr!("Choose a model to start").to_owned(),
+        });
         // What a request would send, so it is never a surprise.
         let context = self
             .open
@@ -417,7 +413,7 @@ impl PineStudio {
         let diagnostics = diagnostics_of(&merged);
         review.errors = diagnostics
             .iter()
-            .filter(|d| d.severity == crate::pine::syntax::token::DiagnosticSeverity::Error)
+            .filter(|d| d.severity == degenview_pine::syntax::token::DiagnosticSeverity::Error)
             .count();
         review.warnings = diagnostics.len() - review.errors;
     }

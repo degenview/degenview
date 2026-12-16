@@ -10,9 +10,9 @@ use super::{
     navigation, swatches, symbols, syntax, text_hash,
 };
 use crate::model::editor_theme::{SurfaceColor, SyntaxRole};
-use crate::pine::syntax::token::{Diagnostic, DiagnosticSeverity};
 use crate::ui::editor_appearance::{Appearance, EditorFont};
 use crate::ui::theme;
+use degenview_pine::syntax::token::{Diagnostic, DiagnosticSeverity};
 use eframe::egui::{
     self, Align, Align2, Margin, Rect, Shape, Stroke, SurrenderFocusOn, TextBuffer, Ui, UiBuilder,
     Vec2,

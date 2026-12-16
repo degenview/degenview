@@ -253,3 +253,28 @@ fn a_window_before_the_listing_is_an_empty_range_and_not_a_failure() {
         .expect("an empty range");
     assert!(bars.is_empty());
 }
+
+const SAUDI_QUOTES: &str = r#"{"quoteResponse":{"result":[
+{"symbol":"2222.SR","exchange":"SAU","quoteType":"EQUITY","currency":"SAR","regularMarketPrice":26.1,
+"regularMarketPreviousClose":26.44,"regularMarketVolume":8952668,"regularMarketTime":1797337175},
+{"symbol":"1120.SR","exchange":"SAU","quoteType":"EQUITY","currency":"USD","regularMarketPrice":59.15}],
+"error":null}}"#;
+
+#[test]
+fn a_saudi_share_is_priced_in_riyals_and_one_priced_otherwise_is_refused() {
+    let rig = Rig::new();
+    rig.http.on("/v7/finance/quote?", SAUDI_QUOTES);
+    let fetched = venue(&rig)
+        .fetch_quotes(
+            Market::Spot,
+            &[
+                QuoteRequest::plain(DataSource::Yahoo, "2222.SR"),
+                QuoteRequest::plain(DataSource::Yahoo, "1120.SR"),
+            ],
+        )
+        .expect("an answer");
+    let quote = &fetched.outcome.quotes["2222.SR"];
+    assert_eq!(quote.price, 26.1);
+    assert_eq!(quote.previous_day_price, Some(26.44));
+    assert!(fetched.outcome.rejected.contains("1120.SR"));
+}

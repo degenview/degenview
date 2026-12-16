@@ -19,6 +19,8 @@ fn source_roots() -> Vec<PathBuf> {
         manifest.join("src"),
         manifest.join("crates/market-core/src"),
         manifest.join("crates/market/src"),
+        manifest.join("crates/bars/src"),
+        manifest.join("crates/pine/src"),
     ]
 }
 
@@ -117,22 +119,6 @@ const FORBIDDEN_IMPORTS: &[(&str, &[&str])] = &[
         ],
     ),
     (
-        "pine",
-        &[
-            "app",
-            "host",
-            "mcp",
-            "native_bridge",
-            "pine_studio",
-            "service",
-            "store",
-            "sync",
-            "trading",
-            "ui",
-            "workspace",
-        ],
-    ),
-    (
         "service",
         &["app", "host", "mcp", "sync", "ui", "workspace"],
     ),
@@ -144,6 +130,23 @@ const FORBIDDEN_IMPORTS: &[(&str, &[&str])] = &[
     // What a record is and which tables sync: the store builds on it, so it may not need the store.
     ("sync/record", &["store"]),
     ("mcp", &["app", "ui", "workspace"]),
+    // The push API: the app drives it, and it knows nothing of the screens or of MCP.
+    ("ingest", &["app", "host", "mcp", "ui", "workspace"]),
+    // What the local servers share: it knows nothing of what is served.
+    (
+        "http_server",
+        &[
+            "app",
+            "host",
+            "ingest",
+            "mcp",
+            "service",
+            "store",
+            "sync",
+            "ui",
+            "workspace",
+        ],
+    ),
     ("trading", &["app", "ui", "workspace"]),
     ("host", &["app"]),
     ("ui", &["app"]),
@@ -165,7 +168,6 @@ const FORBIDDEN_IMPORTS: &[(&str, &[&str])] = &[
             "mcp",
             "model",
             "native_bridge",
-            "pine",
             "pine_studio",
             "platform",
             "service",
@@ -204,12 +206,13 @@ const EVERY_MODULE: &[&str] = &[
     "format",
     "graphics",
     "host",
+    "http_server",
     "i18n",
+    "ingest",
     "mcp",
     "model",
     "native_bridge",
     "paths",
-    "pine",
     "pine_studio",
     "platform",
     "service",
@@ -276,7 +279,7 @@ fn every_module_names_each_module_of_the_crate() {
     let declared: BTreeSet<&str> = lib
         .lines()
         .filter_map(|line| line.strip_prefix("mod ")?.strip_suffix(';'))
-        .filter(|module| !["alloc_count", "layout_tests"].contains(module))
+        .filter(|module| *module != "layout_tests")
         .collect();
     let listed: BTreeSet<&str> = EVERY_MODULE.iter().copied().collect();
     assert_eq!(declared, listed, "keep EVERY_MODULE in step with lib.rs");
@@ -764,7 +767,6 @@ const FORBIDDEN_PATHS: &[(&str, &[&str], &str)] = &[
     ),
     ("graphics", &["degenview_market"], VENUES_ARE_THE_SERVICES),
     ("model", &["degenview_market"], VENUES_ARE_THE_SERVICES),
-    ("pine", &["degenview_market"], VENUES_ARE_THE_SERVICES),
     ("store", &["degenview_market"], VENUES_ARE_THE_SERVICES),
 ];
 
@@ -870,6 +872,8 @@ const VIEWS_MAY_NAME_OF_THE_MARKET: &[&[&str]] = &[
     &["degenview_market", "error", "ProviderError"],
     &["degenview_market", "venue", "candles", "CandleRequest"],
     &["degenview_market", "venue", "candles", "Span"],
+    &["degenview_market", "venue", "options", "OptionChain"],
+    &["degenview_market", "venue", "options", "OptionQuote"],
     &["degenview_market", "venue", "search", "EventInfo"],
     &["degenview_market", "venue", "search", "EventStats"],
     &["degenview_market", "venue", "search", "NAME_SEPARATOR"],
@@ -968,13 +972,96 @@ const MARKET_CRATES_NEVER_NAME: &[(&[&str], &str)] = &[
 /// `Cargo.toml`: plain data formats and error derives, and for the venues the pure types. A network, async, drawing
 /// or i18n crate is added to the app, behind a port, never here.
 const MARKET_CRATE_DEPENDENCIES: &[(&str, &[&str])] = &[
-    // The chart's axes: pure arithmetic over a calendar, which the core already has.
-    ("chart-core", &["degenview-market-core"]),
+    ("alert-core", &["serde"]),
+    // Chart kinds, the bars they construct and alert text: pure arithmetic over the market types.
+    ("bars", &["degenview-market-core", "serde", "serde_json"]),
+    // The chart's axes and grid: pure arithmetic over a calendar, which the core already has,
+    // and the saved form of the grid.
+    (
+        "chart-core",
+        &["degenview-market-core", "serde", "serde_json"],
+    ),
+    // Formats and mapping: bytes in, observations out, on any target.
+    (
+        "data",
+        &[
+            // Behind the `parquet` feature, which a browser build leaves off.
+            "bytes",
+            "parquet",
+            "degenview-data-core",
+            "degenview-market-core",
+            "jiff",
+            "serde",
+            "serde_json",
+            "thiserror",
+            // Parses addresses as browsers do; no sockets in it.
+            "url",
+        ],
+    ),
+    (
+        "data-core",
+        // jiff: the time zone database, pure Rust and built in, so it works in a browser too.
+        &[
+            "degenview-market-core",
+            "jiff",
+            "serde",
+            "serde_json",
+            "thiserror",
+        ],
+    ),
+    // The one native crate: observations in a SQLite file, which a phone app can use too.
+    (
+        "data-sqlite",
+        &[
+            // For its benchmark only.
+            "degenview-data",
+            "degenview-data-core",
+            "degenview-market-core",
+            "rusqlite",
+            "serde_json",
+        ],
+    ),
     (
         "market",
-        &["degenview-market-core", "serde", "serde_json", "thiserror"],
+        &[
+            "degenview-data-core",
+            "degenview-market-core",
+            "serde",
+            "serde_json",
+            "thiserror",
+        ],
     ),
     ("market-core", &["serde", "serde_json", "thiserror"]),
+    // The Pine engine: the market and chart-kind crates, the time zone database, and the saved JSON of
+    // its values. No drawing, network or i18n crate.
+    (
+        "pine",
+        &[
+            "degenview-alert-core",
+            "degenview-bars",
+            "degenview-market-core",
+            "jiff",
+            "serde",
+            "serde_json",
+            "thiserror",
+        ],
+    ),
+];
+
+/// The crates written to run anywhere, a browser included, and what they may not name besides:
+/// threads do not start there and `Instant::now` panics. The host runs the work and says the time.
+const PORTABLE_CRATES: &[&str] = &["alert-core", "data", "data-core"];
+/// The crates that keep files, and so may name the file system. None opens a socket.
+const FILE_CRATES: &[&str] = &["data-sqlite"];
+/// The crates whose tests read files of the source tree (the Pine corpus, the scripts it commits);
+/// their production code is held to the same rule as the rest.
+const FILE_READING_TESTS: &[&str] = &["pine"];
+/// The files that read the wall clock, because what they serve is the time itself: Pine's `timenow`
+/// and the `{{timenow}}` of a realtime alert.
+const CLOCK_READERS: &[(&str, &str)] = &[("pine", "time/mod.rs")];
+const PORTABLE_CRATES_NEVER_NAME: &[(&[&str], &str)] = &[
+    (&["std", "thread"], "the host to run the work"),
+    (&["std", "time", "Instant"], "the caller for the time"),
 ];
 
 /// The directories under `crates/`, each a crate of the workspace, so a crate added there is
@@ -1043,6 +1130,25 @@ fn the_market_crates_reach_the_world_only_through_ports() {
     for name in workspace_crates() {
         for (file, text) in crate_sources(&name) {
             for (global, instead) in world_named(&text, &module_of(&file)) {
+                if global == "std::fs" && FILE_CRATES.contains(&name.as_str()) {
+                    continue;
+                }
+                if global == "std::time::SystemTime"
+                    && CLOCK_READERS.contains(&(name.as_str(), file.as_str()))
+                {
+                    continue;
+                }
+                if global == "std::fs"
+                    && FILE_READING_TESTS.contains(&name.as_str())
+                    && (file.starts_with("tests/")
+                        || file.ends_with("tests.rs")
+                        || !survey(&text, &module_of(&file))
+                            .named
+                            .iter()
+                            .any(|path| reaches(path, &["std", "fs"])))
+                {
+                    continue;
+                }
                 offenders.push(format!(
                     "crates/{name}/src/{file} names `{global}`: ask {instead}"
                 ));
@@ -1055,6 +1161,26 @@ fn the_market_crates_reach_the_world_only_through_ports() {
          (docs/agent-guides/market-data.md):\n{}",
         offenders.join("\n")
     );
+}
+
+#[test]
+fn the_portable_crates_start_no_threads_and_read_no_clock() {
+    let mut offenders = Vec::new();
+    for name in PORTABLE_CRATES {
+        for (file, text) in crate_sources(name) {
+            for path in survey_with_tests(&text, &module_of(&file)).named {
+                for (forbidden, instead) in PORTABLE_CRATES_NEVER_NAME {
+                    if reaches(&path, forbidden) {
+                        offenders.push(format!(
+                            "crates/{name}/src/{file} names `{}`: ask {instead}",
+                            forbidden.join("::")
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    assert!(offenders.is_empty(), "{}", offenders.join("\n"));
 }
 
 #[test]
@@ -1350,11 +1476,85 @@ fn venues_are_built_only_by_the_wiring_and_tests() {
     );
 }
 
+/// What opens a connection, looks a name up or builds an HTTP client. Only `service/net` may:
+/// it is where the proxy and the DNS setting are applied (docs/network-proxy.md), so a request
+/// made anywhere else would go past both.
+const CONNECTORS: &[&[&str]] = &[
+    &["ureq", "Agent", "config_builder"],
+    &["ureq", "Agent", "new_with_config"],
+    &["ureq", "Agent", "new_with_defaults"],
+    &["ureq", "Agent", "with_parts"],
+    &["ureq", "config", "Config"],
+    &["ureq", "agent"],
+    &["ureq", "delete"],
+    &["ureq", "get"],
+    &["ureq", "head"],
+    &["ureq", "patch"],
+    &["ureq", "post"],
+    &["ureq", "put"],
+    &["std", "net", "TcpStream", "connect"],
+    &["std", "net", "TcpStream", "connect_timeout"],
+    &["std", "net", "ToSocketAddrs"],
+    &["tungstenite", "client_tls"],
+    &["tungstenite", "connect"],
+];
+
+/// The connector `source` names, if it names one.
+fn connector_named(source: &str, module: &[String]) -> Option<String> {
+    let named = survey(source, module).named;
+    CONNECTORS
+        .iter()
+        .find(|connector| named.iter().any(|path| reaches(path, connector)))
+        .map(|connector| connector.join("::"))
+}
+
+#[test]
+fn only_the_network_layer_opens_connections() {
+    let mut offenders = Vec::new();
+    for module in EVERY_MODULE {
+        for (file, text) in module_sources(module) {
+            if file.starts_with("service/net/") {
+                continue;
+            }
+            if let Some(connector) = connector_named(&text, &module_of(&file)) {
+                offenders.push(format!("{file} names `{connector}`"));
+            }
+        }
+    }
+    assert!(
+        offenders.is_empty(),
+        "build the agent with `service::net::agent` (`for_url` or `FollowingAgent`), so the proxy \
+         and DNS settings apply:\n{}",
+        offenders.join("\n")
+    );
+}
+
+#[test]
+fn a_connector_is_found_however_it_is_written() {
+    let found = |source: &str| connector_named(source, &module_of("service/fx/mod.rs")).is_some();
+    assert!(found("fn f() { ureq::get(\"https://example.com\"); }"));
+    assert!(found(
+        "use ureq::Agent;\nfn f() { Agent::new_with_defaults(); }"
+    ));
+    assert!(found(
+        "use ureq::Agent as Client;\nfn f() { Client::config_builder(); }"
+    ));
+    assert!(found("use std::net::ToSocketAddrs;"));
+    assert!(found(
+        "use std::net::TcpStream;\nfn f() { TcpStream::connect(\"a:1\"); }"
+    ));
+    assert!(!found("use ureq::Agent;\nstruct S { agent: Agent }"));
+    assert!(!found("fn f(e: ureq::Error) {}"));
+    assert!(!found(
+        "#[cfg(test)]\nmod tests { fn f() { ureq::get(\"x\"); } }"
+    ));
+}
+
 /// Modules that never draw: they hand views data and take actions back, so no egui surface (a
 /// `Ui`, a window or a panel) appears in them. A `Context` to request a repaint or upload a texture
 /// is fine.
 const NON_DRAWING_MODULES: &[&str] = &[
-    "host", "mcp", "model", "pine", "service", "store", "sync", "trading",
+    "host", "mcp", "model", "service", "store", "sync", "trading",
 ];
 
 /// What drawing code names.

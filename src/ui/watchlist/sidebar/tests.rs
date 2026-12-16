@@ -1,8 +1,7 @@
 use super::content::insertion_index;
-use super::detail::{CardFacts, detail_height, detail_panel};
 use super::header::list_selector;
 use super::menus::{MENU_WIDTH, SUBMENU_WIDTH};
-use super::modals::{PROMPT_WIDTH, prompt_window};
+use super::modals::import_window;
 use super::*;
 use crate::model::watchlist::layout::Flags;
 use crate::model::watchlist::quote::WatchlistQuote;
@@ -29,6 +28,7 @@ fn menu_widths_fit_their_rows() {
                 "Add Section\u{2026}",
                 "Sort By",
                 "Columns",
+                "Symbol Display",
                 "Filter by Flag",
                 "Show Details",
                 "Import Symbols\u{2026}",
@@ -77,43 +77,133 @@ fn menu_widths_fit_their_rows() {
     }
 }
 
-#[test]
-fn the_name_prompt_keeps_its_size_from_frame_to_frame() {
+/// The sheet's height once it has settled, with `text` pasted in, and where its Import button
+/// ended up relative to the sheet.
+fn import_sheet_height(text: String) -> f32 {
     let ctx = egui::Context::default();
+    crate::ui::theme::install_offscreen(&ctx);
+    let lists = lists();
     let mut state = WatchlistSidebarState {
-        prompt: Some(PromptKind::NewSection(Watchlist::new("Crypto").id)),
+        import_text: Some(text),
         ..Default::default()
     };
+    let flags = Flags::default();
+    let quote = |_: &InstrumentId| None;
+    let input = WatchlistSidebarInput {
+        volume: &|_| None,
+        fundamentals: &|_| None,
+        today: crate::model::chart::events::new_york(0).0,
+        lists: &lists,
+        flags: &flags,
+        quote: &quote,
+        trends: &HashMap::new(),
+        focused_market: None,
+        load_failed: false,
+        error: None,
+        import_report: None,
+    };
     let mut actions = Vec::new();
-    let sizes: Vec<egui::Vec2> = (0..8)
-        .map(|_| {
-            let mut output = ctx.run_ui(
-                egui::RawInput {
-                    screen_rect: Some(egui::Rect::from_min_size(
-                        egui::pos2(0.0, 0.0),
-                        egui::vec2(900.0, 700.0),
-                    )),
-                    ..Default::default()
-                },
-                |ui| prompt_window(ui.ctx(), &mut state, &mut actions),
-            );
-            output.textures_delta.clear();
-            ctx.memory(|memory| {
-                memory
-                    .area_rect(Id::unique("watchlist-prompt"))
-                    .map_or(egui::Vec2::ZERO, |rect| rect.size())
-            })
-        })
+    for _ in 0..8 {
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::pos2(0.0, 0.0),
+                    egui::vec2(900.0, 700.0),
+                )),
+                ..Default::default()
+            },
+            |ui| import_window(ui.ctx(), &mut state, &input, Some(&lists[0]), &mut actions),
+        );
+        output.textures_delta.clear();
+    }
+    ctx.memory(|memory| {
+        memory
+            .area_rect(Id::unique("watchlist-import"))
+            .map_or(0.0, |rect| rect.height())
+    })
+}
+
+#[test]
+fn a_long_pasted_list_does_not_push_the_buttons_out_of_the_import_sheet() {
+    let empty = import_sheet_height(String::new());
+    assert!(empty > 200.0, "the sheet laid out: {empty}");
+    let long: String = (0..4000)
+        .map(|n| format!("BINANCE:COIN{n}USDT.P\n"))
         .collect();
-    let settled = sizes[3];
-    assert!(settled.y > 100.0, "the sheet laid out: {sizes:?}");
+    let pasted = import_sheet_height(long);
     assert!(
-        sizes[3..]
-            .iter()
-            .all(|size| (*size - settled).abs().max_elem() < 0.5),
-        "a sheet that grows each frame is broken: {sizes:?}"
+        (pasted - empty).abs() < 0.5,
+        "the sheet is {pasted} high with a long list and {empty} with none: the Import and \
+         Cancel buttons leave the sheet"
     );
-    assert!(settled.x < PROMPT_WIDTH + 8.0, "width stays put: {sizes:?}");
+}
+
+#[test]
+fn the_import_box_takes_a_click_below_its_text_and_typing() {
+    let ctx = egui::Context::default();
+    crate::ui::theme::install_offscreen(&ctx);
+    let lists = lists();
+    let mut state = WatchlistSidebarState {
+        import_text: Some("BINANCE:BTCUSDT\n".into()),
+        ..Default::default()
+    };
+    let flags = Flags::default();
+    let quote = |_: &InstrumentId| None;
+    let input = WatchlistSidebarInput {
+        volume: &|_| None,
+        fundamentals: &|_| None,
+        today: crate::model::chart::events::new_york(0).0,
+        lists: &lists,
+        flags: &flags,
+        quote: &quote,
+        trends: &HashMap::new(),
+        focused_market: None,
+        load_failed: false,
+        error: None,
+        import_report: None,
+    };
+    let mut actions = Vec::new();
+    let mut frame = |state: &mut WatchlistSidebarState, events: Vec<egui::Event>| {
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::pos2(0.0, 0.0),
+                    egui::vec2(900.0, 700.0),
+                )),
+                events,
+                ..Default::default()
+            },
+            |ui| import_window(ui.ctx(), state, &input, Some(&lists[0]), &mut actions),
+        );
+        output.textures_delta.clear();
+    };
+    for _ in 0..4 {
+        frame(&mut state, Vec::new());
+    }
+    let sheet = ctx
+        .memory(|memory| memory.area_rect(Id::unique("watchlist-import")))
+        .unwrap();
+    // Well under the one line of text, inside the 155 pt box (it spans about 140 to 280).
+    let at = Pos2::new(sheet.center().x, sheet.top() + 250.0);
+    let button = |pressed| egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    frame(&mut state, vec![egui::Event::PointerMoved(at)]);
+    frame(&mut state, vec![button(true)]);
+    frame(&mut state, vec![button(false)]);
+    frame(
+        &mut state,
+        vec![egui::Event::Text("COINBASE:ETH-USD".into())],
+    );
+    frame(&mut state, Vec::new());
+    let text = state.import_text.as_deref().unwrap_or_default();
+    assert!(
+        text.contains("COINBASE:ETH-USD"),
+        "a click in the box, below its text, focuses it for typing; the box holds {text:?}"
+    );
 }
 
 fn lists() -> Vec<Watchlist> {
@@ -337,6 +427,17 @@ fn show_frame(
     lists: &[Watchlist],
     events: Vec<egui::Event>,
 ) -> Vec<WatchlistAction> {
+    show_frame_following(ctx, state, lists, None, events)
+}
+
+/// One frame of the sidebar while the focused chart shows `focused_market`.
+fn show_frame_following(
+    ctx: &egui::Context,
+    state: &mut WatchlistSidebarState,
+    lists: &[Watchlist],
+    focused_market: Option<&InstrumentId>,
+    events: Vec<egui::Event>,
+) -> Vec<WatchlistAction> {
     let flags = Flags::default();
     let quote = |_: &InstrumentId| None;
     let input = WatchlistSidebarInput {
@@ -347,7 +448,7 @@ fn show_frame(
         flags: &flags,
         quote: &quote,
         trends: &HashMap::new(),
-        focused_market: None,
+        focused_market,
         load_failed: false,
         error: None,
         import_report: None,
@@ -371,7 +472,7 @@ fn primed(ctx: &egui::Context, lists: &[Watchlist], selected: EntryId) -> Watchl
     let mut state = WatchlistSidebarState::default();
     state.select_list(lists[0].id);
     show_frame(ctx, &mut state, lists, Vec::new());
-    state.selected_entry = Some(selected);
+    state.select_entry(selected);
     state
 }
 
@@ -439,6 +540,76 @@ fn only_drawn_market_rows_ask_for_quotes() {
     state.filter.text = "nothing".to_owned();
     show_frame(&ctx, &mut state, &collapsed, Vec::new());
     assert!(demanded(&state).is_empty());
+}
+
+/// The row lit because the focused chart shows its market was not picked in the list: Delete
+/// pressed over the chart (to remove a drawing) must not drop the symbol from the list.
+#[test]
+fn keys_never_reach_a_row_that_only_follows_the_chart() {
+    let (list, [btc, ..], _) = sample_list();
+    let lists = vec![list.clone()];
+    let focused = list.instruments().next().unwrap().instrument.clone();
+    for pressed in [egui::Key::Delete, egui::Key::Backspace, egui::Key::Enter] {
+        let ctx = egui::Context::default();
+        let mut state = WatchlistSidebarState::default();
+        state.select_list(lists[0].id);
+        show_frame_following(&ctx, &mut state, &lists, Some(&focused), Vec::new());
+        assert_eq!(state.selected_entry, Some(btc));
+        let actions = show_frame_following(&ctx, &mut state, &lists, Some(&focused), key(pressed));
+        assert!(
+            !actions.iter().any(|action| matches!(
+                action,
+                WatchlistAction::Open(_) | WatchlistAction::RemoveEntry { .. }
+            )),
+            "{pressed:?} acted on a row that only follows the chart"
+        );
+    }
+}
+
+/// A row the person picked loses the keys once the chart takes another market, or a press lands
+/// outside the sidebar.
+#[test]
+fn a_picked_row_gives_the_keys_back() {
+    let (list, [btc, ..], _) = sample_list();
+    let lists = vec![list.clone()];
+    let elsewhere = list.instruments().nth(1).unwrap().instrument.clone();
+    let ctx = egui::Context::default();
+    let mut state = primed(&ctx, &lists, btc);
+    show_frame_following(&ctx, &mut state, &lists, Some(&elsewhere), Vec::new());
+    assert_ne!(state.selected_entry, Some(btc));
+    let actions = show_frame_following(
+        &ctx,
+        &mut state,
+        &lists,
+        Some(&elsewhere),
+        key(egui::Key::Delete),
+    );
+    assert!(
+        !actions
+            .iter()
+            .any(|action| matches!(action, WatchlistAction::RemoveEntry { .. }))
+    );
+
+    let mut state = primed(&ctx, &lists, btc);
+    let press = |pos| {
+        vec![
+            egui::Event::PointerMoved(pos),
+            egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: egui::Modifiers::NONE,
+            },
+        ]
+    };
+    // The sidebar frame is 320 wide: a press at x = 500 is on the chart.
+    show_frame(&ctx, &mut state, &lists, press(Pos2::new(500.0, 300.0)));
+    let actions = show_frame(&ctx, &mut state, &lists, key(egui::Key::Delete));
+    assert!(
+        !actions
+            .iter()
+            .any(|action| matches!(action, WatchlistAction::RemoveEntry { .. }))
+    );
 }
 
 #[test]
@@ -572,73 +743,28 @@ fn a_filter_with_no_matches_leaves_nothing_selected() {
 }
 
 #[test]
-fn the_detail_card_is_on_by_default() {
-    assert!(WatchlistSidebarState::default().shows_detail);
-}
-
-/// Draws the detail card for a Binance market with `facts`; returns the height it took.
-fn detail_card_height(facts: &CardFacts) -> f32 {
-    let mut list = Watchlist::new("L");
-    list.add(item("BTCUSDT"), None).unwrap();
-    let lists = vec![list];
-    let flags = Flags::default();
-    let lookup = |_: &InstrumentId| facts.quote.clone();
-    let input = WatchlistSidebarInput {
-        volume: &|_| None,
-        fundamentals: &|_| None,
-        today: crate::model::chart::events::new_york(0).0,
-        lists: &lists,
-        flags: &flags,
-        quote: &lookup,
-        trends: &HashMap::new(),
-        focused_market: None,
-        load_failed: false,
-        error: None,
-        import_report: None,
-    };
+fn a_selected_row_names_the_market_a_focused_socket_follows() {
+    let (list, [btc, eth, _], _) = sample_list();
+    let lists = vec![list.clone()];
     let ctx = egui::Context::default();
-    let mut height = 0.0;
-    let mut output = ctx.run_ui(
-        egui::RawInput {
-            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(300.0, 600.0))),
-            ..Default::default()
-        },
-        |ui| {
-            let row = lists[0].instruments().next().expect("a row");
-            detail_panel(ui, &input, &lists[0], row, facts);
-            height = ui.min_rect().height();
-        },
+    let mut state = primed(&ctx, &lists, btc);
+    assert_eq!(
+        state.selected_instrument(&list),
+        Some(InstrumentId::new(DataSource::Binance, "BTCUSDT"))
     );
-    output.textures_delta.clear();
-    height
-}
+    state.select_entry(eth);
+    assert_eq!(
+        state.selected_instrument(&list),
+        Some(InstrumentId::new(DataSource::Binance, "ETHUSDT"))
+    );
 
-#[test]
-fn the_detail_card_is_as_tall_as_it_says_whatever_it_holds() {
-    let bare = CardFacts {
-        quote: None,
-        company: None,
-        industry: None,
-        volume: None,
-    };
-    let plain = detail_card_height(&bare);
-    assert_eq!(plain, detail_height(&bare));
-    let full = CardFacts {
-        quote: Some(WatchlistQuote::unsupported(Some(
-            "Delayed by the provider".to_owned(),
-        ))),
-        company: None,
-        industry: Some("Electronic Computers".to_owned()),
-        volume: Some(DayVolume {
-            latest: 22_680_000.0,
-            average: 47_480_000.0,
-        }),
-    };
-    let tall = detail_card_height(&full);
-    assert_eq!(tall, detail_height(&full));
-    assert!(tall > plain, "each fact takes a band of its own");
+    // A filter that hides the selected row reconciles the selection away, and no market is
+    // followed: a socket must not stream a row the person cannot see.
+    state.filter.text = "nothing".to_owned();
+    show_frame(&ctx, &mut state, &lists, Vec::new());
+    assert_eq!(state.selected_entry, None);
+    assert_eq!(state.selected_instrument(&list), None);
 }
-
 /// The words the sidebar paints with `symbol` of `source` highlighted and fundamentals on offer
 /// for stocks only.
 fn words_with_highlight(source: DataSource, symbol: &str) -> Vec<String> {

@@ -13,7 +13,7 @@ use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::theme;
 use crate::ui::watchlist::{rows, style};
-use degenview_market_core::market::quote::{ExtendedQuote, ExtendedSession};
+use degenview_market_core::market::quote::ExtendedQuote;
 use degenview_market_core::market::trend::DayVolume;
 use eframe::egui::{self, Color32, Id, Pos2, Rect, Sense, Vec2};
 
@@ -229,7 +229,7 @@ fn updated(ui: &egui::Ui, at: Pos2, width: f32, timestamp_ms: i64) {
     );
 }
 
-/// The pre or post market price under the regular one: the price and how far it is from the
+/// The extended-hours price under the regular one: the price and how far it is from the
 /// regular close, the session it is of, and its age.
 fn extended_block(ui: &egui::Ui, at: Pos2, width: f32, extended: &ExtendedQuote) {
     let (change, percent) = extended.change();
@@ -271,10 +271,8 @@ fn extended_block(ui: &egui::Ui, at: Pos2, width: f32, extended: &ExtendedQuote)
         move_color,
     );
     let y = at.y + EXTENDED_PRICE;
-    let (words, icon) = match extended.session {
-        ExtendedSession::Pre => (tr!("Pre-market"), Icon::SunMaxFill),
-        ExtendedSession::Post => (tr!("Post-market"), Icon::MoonFill),
-    };
+    let words = crate::model::labels::extended_session(extended.session);
+    let icon = Icon::of_session(extended.session);
     let color = theme::extended_session(extended.session);
     icons::paint(
         ui.painter(),
@@ -383,7 +381,7 @@ pub(super) fn detail_panel(
     );
     y += LOGO + DETAIL_GAP;
 
-    let venue = source.display_name();
+    let venue = source.name_beside(&item.instrument.symbol);
     let name = Some(item.shown_name())
         .filter(|name| *name != short)
         .or(facts.company.as_deref());
@@ -412,8 +410,8 @@ pub(super) fn detail_panel(
         Direction::Down => theme::DOWN,
         Direction::Flat => theme::text_secondary(),
     };
-    let places = source.quoted_decimals(&item.instrument.symbol);
-    let last = quote::last_text(shown, Some(source), places);
+    let format = PriceFormat::quoted(source, &item.instrument.symbol);
+    let last = quote::last_text(shown, Some(source), format);
     let price = kit::digits(
         ui,
         &last,
@@ -447,7 +445,7 @@ pub(super) fn detail_panel(
             ui,
             Pos2::new(x, baseline - 17.0),
             30.0,
-            "USD",
+            &source.price_currency(&item.instrument.symbol),
             theme::text_secondary(),
         ) + 8.0;
     } else {
@@ -458,7 +456,7 @@ pub(super) fn detail_panel(
     } else {
         format!(
             "{} {}",
-            quote::change_text(shown, Some(source), places),
+            quote::change_text(shown, Some(source), format),
             quote::percent_text(shown, Some(source))
         )
     };

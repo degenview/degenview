@@ -5,6 +5,7 @@ use crate::host::tab::link::TabLinkHost;
 use crate::host::tab::title::TabTitleHost;
 use crate::host::tab::window::{Placement, TabWindowHost};
 use crate::host::tradingview::Start;
+use crate::model::setup::StepKey;
 use crate::model::tab::link::LinkHub;
 use crate::model::tab::windows::{LAST_WINDOW_QUITS, WindowId};
 use crate::model::watchlist::WatchlistInstrument;
@@ -114,6 +115,7 @@ pub(super) fn show_tab(
                     WorkspaceAction::OpenPineScripts => AppAction::OpenPine,
                     WorkspaceAction::ScriptsImported => AppAction::ScriptsImported,
                     WorkspaceAction::OpenPineSource(target) => AppAction::OpenPineSource(target),
+                    WorkspaceAction::SavePineAlert(alert) => AppAction::SavePineAlert(alert),
                     WorkspaceAction::OpenAlerts => AppAction::OpenAlerts,
                     WorkspaceAction::OpenFinancials(instrument, place) => {
                         AppAction::OpenFinancials(instrument, place)
@@ -177,29 +179,9 @@ pub(super) fn show_tab(
                         name,
                         source,
                     },
-                    PineStudioAction::CreateAlert {
-                        on,
-                        instance_id,
-                        script_id,
-                        script_name,
-                        source,
-                        inputs,
-                        symbol_key,
-                        timeframe,
-                        note,
-                        webhook_endpoint_ids,
-                    } => AppAction::CreatePineAlert {
-                        on,
-                        instance_id,
-                        script_id,
-                        script_name,
-                        source,
-                        inputs,
-                        symbol_key,
-                        timeframe,
-                        note,
-                        webhook_endpoint_ids,
-                    },
+                    PineStudioAction::SavePineAlert(alert) => AppAction::SavePineAlert(alert),
+                    PineStudioAction::OpenOandaSettings => AppAction::OpenOandaSettings,
+                    PineStudioAction::OpenTiingoSettings => AppAction::OpenTiingoSettings,
                     PineStudioAction::OpenAlpacaSettings => AppAction::OpenAlpacaSettings,
                     PineStudioAction::OpenWebhookSettings => AppAction::OpenWebhookSettings,
                     PineStudioAction::OpenAiSettings => AppAction::OpenAiSettings,
@@ -329,6 +311,8 @@ pub(super) struct TabState {
     language_revision: u64,
     /// The chart time zone's revision they were last repainted for.
     timezone_revision: u64,
+    /// The same for how the charts write dates and times.
+    moment_revision: u64,
 }
 
 impl TabState {
@@ -366,6 +350,7 @@ impl TabState {
             broker_revision: 0,
             language_revision: 0,
             timezone_revision: 0,
+            moment_revision: 0,
         }
     }
 
@@ -546,17 +531,20 @@ impl TabState {
         let style_revision = self.shared.titles.revision();
         let language_revision = crate::i18n::revision();
         let timezone_revision = crate::model::timezone::revision();
+        let moment_revision = crate::model::chart::moment_format::revision();
         if revision != self.quote_revision
             || style_revision != self.title_revision
             || broker_revision != self.broker_revision
             || language_revision != self.language_revision
             || timezone_revision != self.timezone_revision
+            || moment_revision != self.moment_revision
         {
             self.quote_revision = revision;
             self.title_revision = style_revision;
             self.broker_revision = broker_revision;
             self.language_revision = language_revision;
             self.timezone_revision = timezone_revision;
+            self.moment_revision = moment_revision;
             self.repaint_windows(ctx);
         }
     }
@@ -630,10 +618,10 @@ impl DegenViewApp {
         id
     }
 
-    /// File ▸ Import from TradingView, and the offer made at launch: over the focused chart tab,
-    /// else over a new one.
+    /// File ▸ Import from TradingView, and the Setup Assistant's import step: over the focused
+    /// chart tab, else over a new one.
     pub(super) fn import_tradingview(&mut self, start: Start, ctx: &egui::Context) {
-        self.import_offer.withdraw();
+        self.setup.step_aside(StepKey::TradingView);
         let focused = self.tabs.focused_tab();
         let is_chart = self
             .tabs
@@ -653,19 +641,54 @@ impl DegenViewApp {
     }
 
     pub(super) fn add_watchlist_tab(&mut self, item: WatchlistInstrument, ctx: &egui::Context) {
+        self.add_market_tab(item, None, ctx)
+    }
+
+    pub(super) fn open_alert_chart(
+        &mut self,
+        symbol_key: &str,
+        timeframe: &str,
+        ctx: &egui::Context,
+    ) {
+        let (key, session) = crate::model::chart::session_choice::split(symbol_key);
+        if let Some((source, symbol)) = degenview_market_core::market::venue::resolve(
+            key,
+            crate::service::keychain::api_keys::stock_source(),
+        ) && let Ok(timeframe) = Timeframe::parse(timeframe)
+        {
+            let item =
+                WatchlistInstrument::from_market(source, &source.display_symbol(&symbol), &symbol);
+            self.add_market_tab(item, Some((timeframe, session)), ctx);
+        }
+    }
+
+    fn add_market_tab(
+        &mut self,
+        item: WatchlistInstrument,
+        context: Option<(
+            Timeframe,
+            degenview_market_core::market::session::SessionMode,
+        )>,
+        ctx: &egui::Context,
+    ) {
         let id = self.tabs.allocate_id();
-        let slot = TabSlot::new(TabContent::Chart(Box::new(
-            ChartWorkspace::new_for_watchlist(
-                id,
-                &item,
-                Arc::clone(&self.watchlist),
-                self.quote_book.clone(),
-                self.quote_coordinator.clone(),
-                self.store.clone(),
-                ctx,
-            ),
-        )));
-        self.tabs.register(slot, None);
+        let mut workspace = ChartWorkspace::new_for_watchlist(
+            id,
+            &item,
+            Arc::clone(&self.watchlist),
+            self.quote_book.clone(),
+            self.quote_coordinator.clone(),
+            self.store.clone(),
+            ctx,
+        );
+        if let Some((timeframe, session)) = context {
+            workspace.set_timeframe_for_mcp(timeframe, ctx);
+            if let Some(target) = workspace.focused_pine_target() {
+                let _ = workspace.set_session(target.on.chart_id, session, ctx);
+            }
+        }
+        self.tabs
+            .register(TabSlot::new(TabContent::Chart(Box::new(workspace))), None);
     }
 
     pub(super) fn open_portfolio(&mut self, ctx: &egui::Context) {

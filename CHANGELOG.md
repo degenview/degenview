@@ -4,6 +4,226 @@ What changed for people who use DegenView, release by release, newest first. `to
 each section from the fragments in `changes/` when it cuts the release, and the app shows the
 sections between your version and the one on offer before it updates.
 
+## 0.6.0-rc.54 (2026-12-15)
+
+### New
+
+- With Alpaca keys, stocks update tick by tick on their intraday charts, and in a watchlist for the row you select. Charts stream whether or not their stock is in a watchlist.
+- Russian shares and funds can now be charted from the Moscow Exchange (MOEX), with search by ticker or company name and watchlist prices. Its free data is 15 minutes delayed.
+- OKX accounts registered in the US, Australia or the European Economic Area can now be connected for live trading: choose the account's region in Settings ▸ Brokers.
+- Saudi Exchange (Tadawul) shares can be searched, charted and watched through Yahoo Finance, in riyals, on the exchange's own Sunday-to-Thursday week. Type 2222.SR or TADAWUL:2222.
+- Price alerts can watch for a crossing in either direction: one alert fires when the price passes its level going up and when it passes going down.
+- AI agents connected over MCP can now read CoinMarketCap's Crypto Fear & Greed Index: the current value, how it compares with yesterday, last week and last month, and up to a year of daily readings.
+- A button at the bottom right of the chart scrolls back to the most recent bar once you have scrolled away from it, as on TradingView; Alt+Shift+→ (⌥⇧→) does the same.
+
+### Fixed
+
+- Text on trend lines, rays, horizontal lines and Fibonacci levels no longer gets struck through when alignment is set to Middle — the line now has a gap where the text sits.
+- The CoinMarketCap Fear & Greed gauge now counts Yesterday, Last Week, Last Month and the 30D Range from today, as coinmarketcap.com does. They were a day off, so Last Month could differ from the website by a point or more.
+- Fibonacci level labels set to Left or Right now sit outside the levels, beside their start or end, as on TradingView, instead of on top of the line.
+- Kraken's Nano market, which Kraken lists as NANO, is now found when you search Kraken for XNO or when a TradingView Nano pair is looked up on Kraken.
+
+## 0.6.0-rc.53 (2026-12-14)
+
+### New
+
+- Choose a Pine script condition and manage the alert in the Alerts window. It keeps running when you close the chart or remove the indicator.
+- With Alpaca keys, the stock you select in a watchlist updates tick by tick, in the list and on its intraday chart.
+- Indicators and script lines are now drawn behind the candles, as on TradingView. Point at one to bring it to the front, or click it to keep it there.
+- Kraken spot accounts can be connected for live trading in Settings ▸ Brokers. It is marked experimental: it has not been tried with a real key yet.
+- OKX spot accounts can be connected for live trading in Settings ▸ Brokers. It is marked experimental: it has not been tried with a real key yet. Only accounts registered on the global okx.com are supported.
+- Vietnamese stocks and the VN indices can now be charted from Vietcap (VCI), with search by ticker or company name and live watchlist prices.
+- Price alerts can play a sound when they fire: a chime, a bell or a tick, once, twice, three or five times. Turn on Sound alert in the alert's editor; until then alerts stay silent.
+- 1h, 2h and 4h charts of Yahoo Finance stocks, futures and currency pairs now reach back about two years instead of two months. Extended-hours charts of stocks still reach two months.
+
+### Fixed
+
+- Polymarket charts load again.
+- The alert banner at the top of the window shows again when a price alert fires.
+- A chart that is slow to load now shows that it is loading instead of staying blank.
+- Live trading requests now use your DNS over HTTPS setting. Before, they asked your system's DNS even when you had turned it on.
+- A Pine script saved with a byte order mark (common from Windows editors) no longer fails with "Missing //@version=6", and a hidden character in a script is now named by its code point in the error.
+
+## 0.6.0-rc.52 (2026-12-14)
+
+### New
+
+- Trade live on Binance spot from a chart. Connect an API key in Settings ▸ Brokers; orders, balances and fills update as Binance reports them.
+- Sign in with your Alpaca account instead of pasting API keys. Keys you already saved stay as they are, and come back if you sign out.
+- Option chains list calls and puts side by side, as on TradingView, with Delta, theoretical price, breakeven and the time left to expiry.
+- DegenView is now available in Polish.
+- A script's settings can apply as you change them (Auto apply), be dragged away from the chart by their title, and be pinned beside the charts, where they follow the script you open.
+- The timeframe picker has a Customize panel: add any timeframe, remove the ones you never use and star favorites for the toolbar, including a typed one in a single click.
+
+### Fixed
+
+- Right-aligned labels on horizontal rays, horizontal lines and trend lines now end at the same distance from the line's end, whatever the text's length.
+
+## 0.6.0-rc.51 (2026-12-11)
+
+### New
+
+- Chart your own data: add a CSV, JSON or Parquet file, a web API, a live stream, a SQLite or PostgreSQL query, or data your own programs send in Settings ▸ Data Sources and use it like any symbol.
+- Drawings are picked and moved as on TradingView: closer to their lines, on the press, with a filled shape's inside grabbing only once a rectangle, circle or ellipse is selected. Ctrl/⌘-click selects several, and Ctrl/⌘-drag moves a copy. A long or short position has its target, stop and entry handles on the left and its width handle on the right.
+- Opening an asset in a new tab now loads it into your most recently used layout, and the Layout menu adds New layout for starting fresh.
+- Show another symbol in its own pane below the chart: add the "Symbol in a Pane" indicator, or move a compared symbol there from its menu.
+- Watchlists can show only ticker symbols instead of company names. Switch between Company Name and Ticker Symbol under Symbol Display in the watchlist menu.
+
+### Fixed
+
+- Windows: importing and exporting files now opens the system's file dialogs.
+- Just after the close, an Alpaca stock's price no longer shows an after-hours trade as if it were the closing price.
+
+### Fixed in release candidates
+
+- The right-click menu of a compared market stays open, so you can use it.
+
+## 0.6.0-rc.50 (2026-12-11)
+
+### New
+
+- Chart a formula of markets, such as BTCUSDT/ETHUSDT or (BTC/ETH)-TOTAL2: type it into the symbol search, then chart it, compare it or add it to a watchlist.
+- Canadian stocks and ETFs on the TSX and TSX Venture (such as RY.TO) can be searched, charted and watched through Yahoo Finance, with no key.
+- Portfolios can hold stocks and ETFs priced in Canadian dollars, such as RY.TO, and can report in Canadian dollars.
+- A watchlist row now shows a US stock's pre-market, after-hours or overnight price under the last price, with its move under the change column. An Ext column (Columns ▸ Extended hours) lines the moves up and can be sorted by.
+- DegenView can look up host names through an encrypted DNS server (DNS over HTTPS): Cloudflare, Google, OpenDNS or your own, in Settings → Network.
+- The floating favorites toolbar for drawing tools and cursors can now be rearranged by dragging its buttons.
+- Bybit's inverse (coin-margined) perpetuals, such as BTCUSD.P, can be found in search and imported from TradingView, with live candles, watchlist prices and an order book.
+- A script's settings have a Compact switch that lists inputs in smaller rows without their descriptions, which show on hover.
+
+### Fixed
+
+- A script that names a pair the way TradingView does, such as COINBASE:BTCUSD, KRAKEN:XBTUSD or OANDA:EURUSD, now gets that market instead of an error.
+- A script that asks for a well-known US stock or fund by its ticker alone, such as AAPL or SPY, now gets that stock, as on TradingView, instead of looking for it on Binance.
+- Bitvavo's weekly and monthly charts no longer miss or cut off candles when older history loads, and they now update live.
+- Hyperliquid charts no longer lose days from before 2023 when older history loads.
+- Charts of very small values, such as a coin priced in billionths, are no longer drawn as a flat line.
+
+### Fixed in release candidates
+
+- A Yahoo Finance stock with a share class (such as BRK-B) is no longer cut off at the hyphen, which could show another company's logo or name it by half its ticker.
+- European ETFs from Yahoo Finance (such as DCAM.PA) are no longer refused as “Not a US stock ticker” when a watchlist is imported or when an AI app asks for them.
+- The symbol search preview now draws a stock's chart as soon as its market opens, instead of saying there is none for the first 15 minutes.
+
+## 0.6.0-rc.49 (2026-12-09)
+
+### New
+
+- The change of a crypto or forex market can be measured since the previous daily close, as TradingView does, instead of over the last 24 hours (Settings ▸ Appearance ▸ Watchlist).
+- A chart's price scale can be inverted so prices grow downward (Alt+I, the price-axis menu or Settings ▸ Appearance), and the volume bars can have their own rising and falling colours.
+- AI apps connected through the MCP server can now read a US stock's company data: latest figures, income statement, balance sheet, cash flow, ratios, earnings releases, dividends, splits and SEC filings. It needs the same Markets permission as quotes.
+- Hold Shift to keep a line or channel level, upright or at 45° while you draw it or drag its end, and to move a drawing along one axis only.
+- You can pick how charts write dates and times: TradingView's date formats, the weekday, and a 12-hour clock.
+- The symbol picker has an ETFs tab, and funds no longer crowd the Stocks tab.
+- A middle click removes the drawing or indicator under the pointer, as on TradingView.
+- The ETFs tab includes funds listed on supported European exchanges.
+- Volume profiles let you draw the point of control and the value area lines solid, dashed or dotted.
+
+### Fixed
+
+- AI apps connected through the MCP server now see every tool right away after you change their permissions, without reconnecting, and a refused call says which permission to turn on.
+- Time cycles now always rise from one baseline, as in TradingView, instead of flipping under the line when the second point is lower.
+
+## 0.6.0-rc.48 (2026-12-09)
+
+### New
+
+- Stock charts can show pre-market, after-hours and overnight candles: switch with the RTH / ETH button in the chart's bottom right corner. Overnight needs Alpaca.
+- Options: the symbol picker has an Options tab with the calls and puts of US stocks and ETFs from Yahoo Finance or Alpaca. Pick a contract to chart it.
+- Pine Studio can now backtest over 5,000, 20,000 or 99,000 bars instead of only 500, the report shows which dates it covered, and scripts may run for 40 seconds instead of 10.
+- Chart the crypto market the way TradingView counts it: TOTAL, TOTAL2, TOTAL3 and the Bitcoin, Ether and Tether dominances (BTC.D, ETH.D, USDT.D) are in search and the Crypto and Indices tabs, built from CoinMarketCap's website data, which it does not document, and Pine scripts can ask for them by name.
+- KuCoin spot markets: search, charts with history, live prices and watchlists, with no API key.
+- A drawing tool now puts itself down after one drawing and the cursor comes back. Keep drawing, on the left toolbar, is now off for everyone; turn it on to draw several in a row.
+- US stocks (Alpaca) show their night price, marked Overnight, since the exchanges began trading around the clock on weekdays.
+- Pine scripts can ask for any market the symbol search lists by its exchange, such as NASDAQ:AAPL.
+- You can close the Alpaca suggestion in symbol search, and it stays closed.
+
+### Fixed
+
+- With the symbol picker or the same dialog open in two windows, the list in one window no longer stops scrolling before its end, and what you type there no longer comes out backwards.
+- Importing from TradingView now finds more pairs on OKX, Kraken, Gate.io and Coinbase, such as those priced in Turkish lira.
+- Searching Kraken for pairs such as AIXBT or SNX/BTC now finds them.
+
+### Fixed in release candidates
+
+- On Windows PCs whose graphics card no longer supports DirectX 12, such as Intel HD 4600, DegenView uses the card through OpenGL instead of drawing on the processor, which made the cursor and charts lag.
+- A stock named by its US exchange, such as NASDAQ:AAPL, is now found in symbol search and watchlist import without Alpaca keys, through Yahoo Finance.
+
+## 0.6.0-rc.47 (2026-12-08)
+
+### New
+
+- A new toolbar menu lays a tab out as 1 to 6 charts and holds the Link charts switches, and a chart can be duplicated or removed from its right-click menu.
+- A Setup Assistant walks you through the keys that unlock more markets and features, saying why each is needed, what you get and whether it is free. It opens on first launch and again only when something new needs setting up. Reopen it from Settings ▸ About, or Help ▸ Setup Assistant… on a Mac.
+- Bitstamp is a new market: chart its spot pairs in dollars, euros and pounds, with history back to 2011 and live prices.
+- Link charts can now sync the symbol: pick a market on one chart and the others in the tab follow, and one Undo takes them all back.
+- DegenView is now available in Hindi.
+- Charts in a tab can be resized by dragging the edges between them, and a column with fewer charts now fills the whole height.
+- Pine Studio picks scripts in the same large picker as charts, with search, previews, favorites and the built-in indicators. Both now have a Recents list.
+- Yahoo Finance now also charts stock index futures (ES=F, NQ=F, YM=F, RTY=F), US Treasury futures and grain futures (corn, wheat, soybeans, soybean meal and oil) under Futures, and every pair of the eight major currencies under Forex. Grains rest through the afternoon and show no volume on daily bars.
+- Long position and Short position drawings shade the trade's profit or loss from where price reaches the entry, and count the target or stop only after that.
+
+### Fixed
+
+- Drawing on a saved layout with Autosave off now marks it unsaved, and DegenView asks before another layout opens instead of dropping the drawings.
+- Adding, changing or removing an indicator or Pine script on a saved layout now marks it unsaved, so DegenView asks before another layout opens, and Autosave writes the change.
+- Pine scripts that read back the position of a line, box or label placed by time now get the time, not a bar number, and drawings reaching into the future move to their bar once it appears.
+- Importing from TradingView now matches US stocks on Yahoo Finance when no Alpaca key is saved, instead of leaving them unmatched.
+- Pine drawings placed at a time ahead on a stock chart now land on the bar of that time: nights, weekends and market holidays no longer count as bars.
+- Memory no longer keeps growing while you edit drawings and scripts. Undo now keeps the last 200 steps.
+- On Windows, DegenView no longer flashes a small window in the top left corner of the screen when it starts, and a window's first frame is no longer white.
+- A Pine script that moves a line, box or label to an empty (na) position, or builds it from a chart point without the position it needs, now leaves it undrawn, as on TradingView.
+- After a restart, a new chart no longer takes over the script alerts of a chart you removed.
+- Searching Yahoo Finance for a stock such as Costco no longer sometimes finds nothing.
+- A dragged drawing no longer flashes back to its old place when you release the mouse.
+- The date picker in Chinese now shows each weekday's own name above its column.
+- The watchlist remembers your Show Details setting when you restart DegenView.
+- A long or short position's stop handle stays on the box's right edge when you change the end time in Coordinates.
+
+### Fixed in release candidates
+
+- Yahoo futures are now marked 10 minutes delayed, and price alerts on them fire. Before, they never did.
+- On Heikin Ashi, Renko and other price-based charts, position and forecast drawings no longer count prices that never traded as target or stop hits.
+- Yahoo futures: 2, 3 and 4 hour candles now start when the market opens, as on TradingView.
+- Yahoo futures: after a new session opens, the day before no longer shows a copy of an earlier day's volume.
+- On Windows and macOS, a window you left maximized opens maximized right away instead of opening smaller and then growing.
+- A window DegenView reopens maximized or full screen is no longer pulled back to its old size when you move or snap it out of that mode, and full screen is restored on Linux.
+- On macOS, DegenView notices when you zoom or unzoom a window yourself, so it reopens the way you left it.
+
+## 0.6.0-rc.46 (2026-12-07)
+
+### New
+
+- Drawings can be shared between charts as in TradingView: on every chart of the same market in a layout, or in every layout and on your other Macs. New drawings sync in their layout; the globe in the drawing toolbar and each drawing's menu change that.
+- biquote is a new market source with no key: currencies, metals, oil, indices, US shares, crypto and Turkish bazaar gold. Prices are indicative and its chart history is short.
+- Yahoo Finance now charts gold, silver, oil, natural gas, copper, platinum and palladium futures and the main currency pairs (GC=F, CL=F, EURUSD=X and more), found under Futures and Forex and by names like GOLD or EURUSD, with no account needed.
+- Pasted drawings are placed as in TradingView: on another chart of the same market they keep their times and prices, instead of jumping to the mouse pointer. Locked and hidden drawings stay so.
+- Pine `fill()` now honours `fillgaps`: with `fillgaps = true` a fill carries on across bars where a plot has no value, as on TradingView, and `fillgaps = false` no longer shows a warning.
+- Settings has a Graphics page with a VSync switch, so you can turn it off if the mouse feels sticky inside the window but smooth outside it.
+- Currency pairs, metals, oil, gas and stock indices have icons: flags, metal symbols and index numbers instead of letters.
+- The TradingView import preview says how many drawings arrive hidden or are not shown on their chart’s interval.
+
+### Fixed
+
+- iCloud Sync: deleting something that another Mac has just edited now keeps the edited version on both Macs, instead of leaving them showing different things.
+- Drawings and layout changes that were not saved when DegenView restarted are still unsaved afterwards, so they are saved or asked about instead of being lost later.
+- With the same saved layout open in two tabs, saving one no longer erases drawings made in the other, and both tabs show them.
+- iCloud Sync: a change that was sent along with a conflicting one is no longer left unsent for good.
+- iCloud Sync: when a Mac learns that “Delete iCloud Data” was used on another, even if the data was uploaded again meanwhile, it keeps its items and asks what to do, instead of removing some of them or quietly uploading them again.
+- iCloud Sync: a Mac catching up after a long break no longer removes items because the connection dropped or because they were added meanwhile, and quitting partway no longer leaves deleted items behind.
+- Drawings imported from TradingView keep how they were synced, so they show on every chart of their market as they did there, not only on one chart
+- Pressing Delete or Backspace on a chart, for instance to remove a drawing, no longer takes the chart's symbol out of your watchlist.
+- On Windows, the app's hidden background window is no longer drawn on every tick, which could make the mouse feel sticky inside DegenView.
+- iCloud Sync: after two Macs changed the same item at once, one of them no longer stays on the old version for good.
+- iCloud Sync: when changes from iCloud keep failing to arrive, Settings now shows an error instead of looking up to date.
+- Pine scripts can name their own variables and functions after built-in functions such as `fill` or `nz`, as on TradingView.
+- Drawing settings such as the magnet and keep drawing now apply to every open tab, and changing one in a tab no longer undoes what you chose in another.
+- Undo is no longer lost when drawings of the open layout change in another tab or on another Mac. It takes back your own edits and leaves the others' alone.
+
+### Fixed in release candidates
+
+- Paper orders on Tiingo pairs no longer fill on a price that is minutes old.
+
 ## 0.6.0-rc.45 (2026-12-06)
 
 ### New

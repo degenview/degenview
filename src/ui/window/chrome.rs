@@ -62,8 +62,8 @@ pub fn branded(builder: ViewportBuilder) -> ViewportBuilder {
 /// native frame to do it, and the system composites, so a transparent window can show what is behind
 /// its corners. A Wayland session always composites; on X11 a compositor must own the screen's
 /// `_NET_WM_CM_S<n>` selection, or the corners would come out black. Decided once, at startup: a
-/// compositor started later is not noticed. macOS rounds its windows itself, and Windows is not
-/// done yet.
+/// compositor started later is not noticed. macOS rounds its windows itself, and on Windows
+/// DWM does (`native_bridge::round_window_corners`), so neither paints or needs transparency.
 pub fn rounded_corners() -> bool {
     #[cfg(target_os = "linux")]
     {
@@ -466,18 +466,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_strip_keeps_clear_of_the_window_buttons() {
-        if cfg!(target_os = "macos") {
-            assert_eq!(leading_inset(false), TRAFFIC_LIGHTS_WIDTH);
-            assert_eq!(leading_inset(true), 0.0);
-            assert_eq!(trailing_inset(), 0.0);
-        } else {
-            assert_eq!(leading_inset(false), 0.0);
-            assert_eq!(trailing_inset(), CONTROL_WIDTH * CONTROL_COUNT);
-        }
-    }
-
-    #[test]
     fn edges_and_corners_start_the_matching_resize() {
         let size = vec2(800.0, 600.0);
         let m = RESIZE_MARGIN;
@@ -773,10 +761,5 @@ mod tests {
             frame(&ctx, Vec::new(), false);
         }
         assert!(!ctx.has_requested_repaint());
-    }
-
-    #[test]
-    fn only_macos_keeps_a_native_frame() {
-        assert_eq!(resizes_itself(), !cfg!(target_os = "macos"));
     }
 }

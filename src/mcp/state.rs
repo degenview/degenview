@@ -5,11 +5,13 @@
 //! effect on the very next request. Nothing here knows about HTTP or egui.
 
 use crate::clock::now_ms;
+use crate::host::fundamentals::FundamentalsHost;
 use crate::i18n::tr;
 use crate::mcp::audit::AuditQueue;
+use crate::mcp::data::{AppData, DataWorld};
 use crate::mcp::transport::cancel::CallRegistry;
 use crate::mcp::transport::limits::{RateLimiter, RateLimits};
-use crate::model::mcp::{McpClient, Peer, Permission, PermissionSet};
+use crate::model::mcp::{McpClient, Missing, Peer, Permission, PermissionSet};
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::scripts::ScriptStore;
 use degenview_market::error::ProviderError;
@@ -43,6 +45,13 @@ pub type CandleFetch = Arc<
         + Sync,
 >;
 
+/// Reads the Fear & Greed Index: `(with_history)`. Replaceable so tests never reach the network.
+pub type FearGreedFetch = Arc<
+    dyn Fn(bool) -> Result<degenview_market_core::market::cmc::LatestReading, ProviderError>
+        + Send
+        + Sync,
+>;
+
 /// Script reads and compiles running at once.
 const PINE_JOBS: usize = 2;
 /// Provider searches running at once. Each is a blocking network call.
@@ -51,6 +60,8 @@ const SEARCH_JOBS: usize = 4;
 const CANDLE_JOBS: usize = 3;
 /// Quote requests running at once. Each holds a demand on the quote coordinator while it waits.
 const QUOTE_JOBS: usize = 4;
+/// Fundamentals requests waiting at once; the service itself has two workers.
+const FUNDAMENTALS_JOBS: usize = 4;
 /// Where the demand ids of MCP quote requests start: clear of every window, alert and card owner.
 const QUOTE_OWNER_BASE: u64 = 1 << 59;
 
@@ -154,10 +165,14 @@ pub struct McpShared {
     script_locator: RwLock<ScriptLocator>,
     search_jobs: Arc<tokio::sync::Semaphore>,
     quote_jobs: Arc<tokio::sync::Semaphore>,
+    fundamentals_jobs: Arc<tokio::sync::Semaphore>,
     candle_jobs: Arc<tokio::sync::Semaphore>,
     candle_fetch: RwLock<CandleFetch>,
+    fear_greed_fetch: RwLock<FearGreedFetch>,
     market_search: RwLock<MarketSearch>,
+    data: RwLock<Arc<dyn DataWorld>>,
     quotes: RwLock<Option<QuoteAccess>>,
+    fundamentals: RwLock<Option<FundamentalsHost>>,
     next_quote_owner: AtomicU64,
 }
 
@@ -179,12 +194,16 @@ impl McpShared {
             script_locator: RwLock::new(Box::new(ScriptStore::default_location)),
             search_jobs: Arc::new(tokio::sync::Semaphore::new(SEARCH_JOBS)),
             quote_jobs: Arc::new(tokio::sync::Semaphore::new(QUOTE_JOBS)),
+            fundamentals_jobs: Arc::new(tokio::sync::Semaphore::new(FUNDAMENTALS_JOBS)),
             candle_jobs: Arc::new(tokio::sync::Semaphore::new(CANDLE_JOBS)),
             candle_fetch: RwLock::new(Arc::new(crate::service::fetch_klines)),
+            fear_greed_fetch: RwLock::new(Arc::new(crate::service::cmc_fear_greed)),
             market_search: RwLock::new(Arc::new(|source, query| {
                 crate::service::search(source, query)
             })),
+            data: RwLock::new(Arc::new(AppData)),
             quotes: RwLock::new(None),
+            fundamentals: RwLock::new(None),
             next_quote_owner: AtomicU64::new(QUOTE_OWNER_BASE),
         })
     }
@@ -336,6 +355,18 @@ impl McpShared {
             .unwrap_or_default()
     }
 
+    /// Where `permission` is not allowed for `client_id` right now (all false for a revoked client:
+    /// there is nothing to turn on).
+    pub fn missing_in(&self, client_id: &str, permission: Permission) -> Missing {
+        let config = self.read();
+        config
+            .clients
+            .iter()
+            .find(|client| client.id == client_id)
+            .map(|client| client.missing_in(permission, &config.global, &config.remote_ceiling))
+            .unwrap_or_default()
+    }
+
     /// Whether `client_id` may be used from other machines. A revoked (unknown) client counts as
     /// remote: a question about it is never skipped on the strength of a client that is gone.
     pub fn is_remote_client(&self, client_id: &str) -> bool {
@@ -389,6 +420,11 @@ impl McpShared {
         self.quote_jobs.clone().try_acquire_owned().ok()
     }
 
+    /// A permit for one fundamentals request, or `None` when too many are already waiting.
+    pub fn try_fundamentals_job(&self) -> Option<tokio::sync::OwnedSemaphorePermit> {
+        self.fundamentals_jobs.clone().try_acquire_owned().ok()
+    }
+
     /// A permit for one candle fetch, or `None` when too many are already running.
     pub fn try_candle_job(&self) -> Option<tokio::sync::OwnedSemaphorePermit> {
         self.candle_jobs.clone().try_acquire_owned().ok()
@@ -404,6 +440,16 @@ impl McpShared {
         *write(&self.candle_fetch) = fetch;
     }
 
+    pub fn fear_greed_fetch(&self) -> FearGreedFetch {
+        read(&self.fear_greed_fetch).clone()
+    }
+
+    /// Points Fear & Greed reads somewhere else (tests serve canned readings).
+    #[cfg(test)]
+    pub fn set_fear_greed_fetch(&self, fetch: FearGreedFetch) {
+        *write(&self.fear_greed_fetch) = fetch;
+    }
+
     pub fn market_search(&self) -> MarketSearch {
         read(&self.market_search).clone()
     }
@@ -414,6 +460,17 @@ impl McpShared {
         *write(&self.market_search) = search;
     }
 
+    /// The user's own data as the data tools see it.
+    pub fn data(&self) -> Arc<dyn DataWorld> {
+        read(&self.data).clone()
+    }
+
+    /// Points the data tools somewhere else (tests keep their series in memory).
+    #[cfg(test)]
+    pub fn set_data(&self, data: Arc<dyn DataWorld>) {
+        *write(&self.data) = data;
+    }
+
     /// Hands the server the app's quote feed. Until then (and in tests that never do) quotes
     /// are unavailable.
     pub fn attach_quotes(&self, access: QuoteAccess) {
@@ -422,6 +479,16 @@ impl McpShared {
 
     pub fn quotes(&self) -> Option<QuoteAccess> {
         read(&self.quotes).clone()
+    }
+
+    /// Hands the server the app's company data. Until then (and when the app has no cache folder,
+    /// or in tests that never do) fundamentals are unavailable.
+    pub fn attach_fundamentals(&self, host: FundamentalsHost) {
+        *write(&self.fundamentals) = Some(host);
+    }
+
+    pub fn fundamentals(&self) -> Option<FundamentalsHost> {
+        read(&self.fundamentals).clone()
     }
 
     /// Asks for `instruments` to be quoted until the returned lease is dropped. A lease has its

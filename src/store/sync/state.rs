@@ -23,7 +23,8 @@ pub struct SyncState {
     /// Hash of the CloudKit user record id this database is bound to.
     pub account_hash: Option<String>,
     pub account_bound_ms: Option<i64>,
-    /// Reserved: never given a value, only cleared.
+    /// Names the data this Mac knows iCloud holds, as the record that carries it says. Different
+    /// data under the same account (deleted, then uploaded again) shows as a different id.
     pub dataset_id: Option<String>,
     pub zone_name: String,
     /// JSON map of per-category switches; a missing category is on.
@@ -40,6 +41,10 @@ pub struct SyncState {
     /// record (see `sync::record::ids`). Kept by a copied database so a lineage keeps meaning the same ids.
     pub id_tag: u32,
 }
+
+/// The setting behind [`Store::cloud_data_deleted`]. Kept because iCloud reports a deleted zone
+/// once per checkpoint, and the answer may come launches later.
+const SYNC_CLOUD_DELETED: &str = "sync.cloud_data_deleted";
 
 impl Store {
     /// The categories the user switched off. A missing entry is on.
@@ -243,7 +248,27 @@ impl Store {
 
     /// Forgets everything learned about the cloud: what is linked, queued, kept aside, and in
     /// conflict. The user's data is untouched. Used when the iCloud account changes.
+    /// Another Mac deleted the data in iCloud and the user has not said what to do about it.
+    pub fn cloud_data_deleted(&self) -> bool {
+        self.setting(SYNC_CLOUD_DELETED).unwrap_or(false)
+    }
+
+    pub fn set_cloud_data_deleted(&self) -> rusqlite::Result<()> {
+        self.set_setting(SYNC_CLOUD_DELETED, &true)
+    }
+
+    /// Keeps `id` as the data iCloud holds, or forgets it.
+    pub fn set_dataset_id(&self, id: Option<&str>) -> rusqlite::Result<()> {
+        self.connection.execute(
+            "UPDATE sync_state SET dataset_id = ?1 WHERE id = 1",
+            params![id],
+        )?;
+        Ok(())
+    }
+
     pub fn reset_sync_data(&self) -> rusqlite::Result<()> {
+        self.remove_setting(SYNC_CLOUD_DELETED)?;
+        self.set_dataset_id(None)?;
         self.connection.execute_batch(
             "DELETE FROM sync_entity;
              DELETE FROM sync_outbox;

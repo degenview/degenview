@@ -3,7 +3,7 @@
 //! x = 50 + 100 i), prices 80 to 120 down a 400 px plot (y = (120 - price) x 10), twelve bars of
 //! volume 1 each. Every expected number below is worked by hand from that.
 
-use super::line_tests::{PLOT, at, bars, near, projection, scale};
+use super::line_tests::{PLOT, at, bars, near, painted, projection, scale};
 use super::shape::{CandleLook, LabelLook, Screen, Tag};
 use super::*;
 use crate::model::DrawingStyle;
@@ -48,6 +48,188 @@ fn long() -> [Anchor; 3] {
 // MARK: Positions
 
 #[test]
+fn position_progress_waits_for_entry_before_reading_hits() {
+    for (tool, direction) in [(Tool::LongPosition, 1.0), (Tool::ShortPosition, -1.0)] {
+        let mirror = |price: f64| 100.0 + direction * (price - 100.0);
+        let data = bars(&[115.0, 115.0, 115.0, 112.0, 100.0, 104.0, 111.0].map(mirror));
+        let anchors = [at(2, 100.0), at(8, mirror(110.0)), at(8, mirror(95.0))];
+        for logarithmic in [false, true] {
+            let pending = built_on(
+                tool,
+                &anchors,
+                tool.default_style(),
+                &data[..4],
+                logarithmic,
+            );
+            assert_eq!(pending.boxes.len(), 2);
+            assert!(pending.styled.is_empty());
+            assert!(pending.labels[2].text.contains("P&L: —"));
+            let open = built_on(
+                tool,
+                &anchors,
+                tool.default_style(),
+                &data[..6],
+                logarithmic,
+            );
+            let closed = built_on(tool, &anchors, tool.default_style(), &data, logarithmic);
+            let scale = scale(logarithmic);
+            let entry_hit = pos2(450.0, scale.y(100.0));
+            assert!(near(open.styled[0].path[0], entry_hit));
+            assert!(near(closed.styled[0].path[0], entry_hit));
+            assert_eq!(open.boxes[2].rect.left(), 450.0);
+            assert_eq!(closed.boxes[2].rect.left(), 450.0);
+            assert_eq!(open.boxes[0].rect.left(), 250.0);
+            assert!(near(
+                open.styled[0].path[1],
+                pos2(550.0, scale.y(mirror(104.0)))
+            ));
+            assert!(near(
+                closed.styled[0].path[1],
+                pos2(650.0, scale.y(mirror(110.0)))
+            ));
+        }
+    }
+}
+
+#[test]
+fn position_progress_ends_at_the_first_hit_for_both_sides() {
+    for (tool, target, stop, hit, price) in [
+        (Tool::LongPosition, 110.0, 95.0, 111.0, 110.0),
+        (Tool::ShortPosition, 90.0, 105.0, 89.0, 90.0),
+    ] {
+        let mut data = flat();
+        data[3].high = 111.0_f64.max(hit);
+        data[3].low = 89.0_f64.min(hit);
+        // Both levels reached: the existing conservative rule chooses the stop.
+        let anchors = [at(2, 100.0), at(5, target), at(5, stop)];
+        let stopped = built_on(tool, &anchors, tool.default_style(), &data, false);
+        assert_eq!(stopped.boxes.len(), 3);
+        assert!(near(
+            stopped.styled[0].path[1],
+            pos2(350.0, (120.0 - stop) as f32 * 10.0)
+        ));
+        data[3].high = 100.0_f64.max(hit);
+        data[3].low = 100.0_f64.min(hit);
+        for logarithmic in [false, true] {
+            let screen = built_on(tool, &anchors, tool.default_style(), &data, logarithmic);
+            let scale = scale(logarithmic);
+            assert_eq!(screen.boxes.len(), 3);
+            assert_eq!(screen.boxes[2].color, tool.default_style().position.profit);
+            assert!(near(screen.styled[0].path[1], pos2(350.0, scale.y(price))));
+            assert_eq!(screen.styled[0].dash, LineDash::Dashed);
+        }
+    }
+}
+
+#[test]
+fn open_position_progress_uses_the_close_at_its_right_edge() {
+    let mut data = flat();
+    data[5].close = 104.0;
+    data[11].close = 99.0;
+    let screen = built_on(
+        Tool::LongPosition,
+        &long(),
+        Tool::LongPosition.default_style(),
+        &data,
+        false,
+    );
+    assert!(near(screen.styled[0].path[1], pos2(550.0, 160.0)));
+    assert!(screen.labels[2].text.contains("Open P&L: +40.00"));
+    let replay = built_on(
+        Tool::LongPosition,
+        &long(),
+        Tool::LongPosition.default_style(),
+        &data[..5],
+        false,
+    );
+    assert!(replay.styled.is_empty());
+}
+
+#[test]
+fn position_progress_stays_within_the_drawing() {
+    let mut data = flat();
+    data[4].close = 104.0;
+    data[5].close = 106.0;
+    // Edges between bars, as left by a drawing made on a shorter timeframe.
+    let edge = |index: f64, price: f64| Anchor {
+        time_ms: (index * 60_000.0) as i64,
+        price,
+    };
+    let style = Tool::LongPosition.default_style();
+    let anchors = [edge(1.6, 100.0), edge(4.6, 110.0), edge(4.6, 95.0)];
+    let screen = built_on(Tool::LongPosition, &anchors, style, &data, false);
+    let (zone, progress) = (screen.boxes[0].rect, screen.boxes[2].rect);
+    assert!(zone.left() <= progress.left() && progress.right() <= zone.right());
+    assert_eq!((progress.left(), progress.right()), (250.0, 450.0));
+    assert!(screen.labels[2].text.contains("Open P&L: +40.00"));
+}
+
+#[test]
+fn a_position_reaching_back_past_the_loaded_bars_says_nothing() {
+    let mut data = flat();
+    data[0].close = 104.0;
+    data[4].close = 104.0;
+    let style = Tool::LongPosition.default_style();
+    for (from, to) in [(-20, -10), (-20, 4)] {
+        let anchors = [at(from, 100.0), at(to, 110.0), at(to, 95.0)];
+        let screen = built_on(Tool::LongPosition, &anchors, style, &data, false);
+        assert_eq!(screen.boxes.len(), 2);
+        assert!(screen.styled.is_empty());
+        assert!(screen.labels[2].text.contains("P&L: —"));
+    }
+}
+
+#[test]
+fn positions_and_forecasts_are_judged_on_the_market_not_the_constructed_bars() {
+    use crate::model::chart::synthetic::{Construction, build_with};
+    let mut market = flat();
+    for (bar, (open, high, low, close)) in market.iter_mut().zip([
+        (110.0, 111.0, 109.0, 110.0),
+        (110.0, 110.0, 99.5, 100.0),
+        (100.0, 101.0, 99.8, 100.5),
+    ]) {
+        (bar.open, bar.high, bar.low, bar.close) = (open, high, low, close);
+    }
+    let market = &market[..3];
+    let drawn = build_with(Construction::HeikinAshi, market, i64::MAX).klines();
+    // The averaged open carries the third bar to a price that never traded.
+    assert!(drawn[2].high > 106.0 && market[2].high < 106.0);
+    let scale = scale(false);
+    let screen = |tool: Tool, anchors: &[Anchor], market: &[Kline]| {
+        let drawing = Drawing::build(tool, 1, anchors, tool.default_style()).expect("built");
+        let proj = Projection {
+            market,
+            ..projection(&drawn, &scale)
+        };
+        shape::build(&drawing, &proj).expect("projected")
+    };
+    let position = [at(1, 100.3), at(2, 106.0), at(2, 90.0)];
+    let long = screen(Tool::LongPosition, &position, market);
+    assert!(long.labels[2].text.contains("Open P&L: "));
+    assert!(near(long.styled[0].path[1], pos2(250.0, scale.y(100.5))));
+    let forecast = [at(1, 100.0), at(2, 106.0)];
+    let judged = screen(Tool::PositionForecast, &forecast, market);
+    assert!(texts(&judged).contains(&"Failure"));
+}
+
+#[test]
+fn a_position_follows_a_market_tick_that_changes_no_bar() {
+    let drawn = flat();
+    let mut market = flat();
+    let scale = scale(false);
+    let key = |market: &[Kline]| {
+        Projection {
+            market,
+            ..projection(&drawn, &scale)
+        }
+        .key()
+    };
+    let before = key(&market);
+    market[11].close = 104.0;
+    assert!(before != key(&market), "the shapes must be rebuilt");
+}
+
+#[test]
 fn a_long_position_is_a_profit_zone_over_a_stop_zone_between_three_levels() {
     let screen = built(Tool::LongPosition, &long());
     // The entry (250, 200), the target (550, 100) and the stop (550, 250).
@@ -72,10 +254,11 @@ fn a_long_position_is_a_profit_zone_over_a_stop_zone_between_three_levels() {
             .iter()
             .all(|line| line[0].x == 250.0 && line[1].x == 550.0)
     );
-    // A handle on each anchor.
+    // Entry, target and stop on the left, the width on the right.
     assert!(near(screen.handles[0].pos, pos2(250.0, 200.0)));
-    assert!(near(screen.handles[1].pos, pos2(550.0, 100.0)));
-    assert!(near(screen.handles[2].pos, pos2(550.0, 250.0)));
+    assert!(near(screen.handles[1].pos, pos2(250.0, 100.0)));
+    assert!(near(screen.handles[2].pos, pos2(250.0, 250.0)));
+    assert!(near(screen.handles[3].pos, pos2(550.0, 200.0)));
 }
 
 #[test]
@@ -220,8 +403,10 @@ fn a_position_says_how_it_ended_once_the_bars_have_reached_a_level() {
         middle.text
     );
     assert!(matches!(middle.look, LabelLook::Plate { fill, .. } if fill == options.failure));
-    // The entry bar itself is not examined, nor a bar that is not there yet.
+    // Opened above the entry, the entry bar's high may have come before the entry traded; and a
+    // bar that is not there yet is not read.
     let mut data = flat();
+    data[2].open = 101.0;
     data[2].high = 111.0;
     data[8].high = 111.0;
     let ignored = built_on(
@@ -236,6 +421,23 @@ fn a_position_says_how_it_ended_once_the_bars_have_reached_a_level() {
         "{}",
         ignored.labels[2].text
     );
+    // Its low through the stop does count. Nothing is shaded, as the trade ended on the bar it
+    // started on.
+    data[2].low = 94.0;
+    let stopped = built_on(
+        Tool::LongPosition,
+        &[at(2, 100.0), at(5, 110.0), at(5, 95.0)],
+        Tool::LongPosition.default_style(),
+        &data,
+        false,
+    );
+    assert!(
+        stopped.labels[2].text.contains("Closed P&L: -50.00"),
+        "{}",
+        stopped.labels[2].text
+    );
+    assert_eq!(stopped.boxes.len(), 2);
+    assert!(stopped.styled.is_empty());
 }
 
 #[test]
@@ -292,6 +494,18 @@ fn a_new_position_is_sized_from_the_view() {
     assert!((short[1].price - 96.0).abs() < 1e-6 && (short[2].price - 102.0).abs() < 1e-6);
     // And it makes a drawing.
     assert!(Drawing::build(Tool::LongPosition, 1, &sized, DrawingStyle::default()).is_some());
+    // A long's target is still at the higher price when prices grow downward: on the screen it is
+    // below the entry, and the prices are the ones an upright scale gives.
+    let inverted = PriceScale {
+        inverted: true,
+        ..PriceScale::linear(80.0, 120.0, 0.0, 400.0)
+    };
+    let proj = projection(&data, &inverted);
+    let long = forecast_shapes::sized_position(Tool::LongPosition, at(2, 100.0), &proj).unwrap();
+    assert!((long[1].price - 104.0).abs() < 1e-6 && (long[2].price - 98.0).abs() < 1e-6);
+    assert!(proj.scale.y(long[1].price) > proj.scale.y(long[0].price));
+    let short = forecast_shapes::sized_position(Tool::ShortPosition, at(2, 100.0), &proj).unwrap();
+    assert!((short[1].price - 96.0).abs() < 1e-6 && (short[2].price - 102.0).abs() < 1e-6);
     assert!(forecast_shapes::sized_position(Tool::Rectangle, at(2, 100.0), &proj).is_none());
 }
 
@@ -835,6 +1049,22 @@ fn the_point_of_control_and_the_value_area_are_drawn_across_the_range() {
 }
 
 #[test]
+fn a_profiles_lines_take_the_chosen_styles() {
+    let mut style = profile_style(4);
+    style.profile.poc_dash = LineDash::Dotted;
+    style.profile.value_area_dash = LineDash::Solid;
+    let screen = built_on(
+        Tool::FixedRangeVolumeProfile,
+        &[at(0, 100.0), at(2, 100.0)],
+        style,
+        &clustered(),
+        false,
+    );
+    let dashes: Vec<LineDash> = screen.styled.iter().map(|line| line.dash).collect();
+    assert_eq!(dashes, [LineDash::Dotted, LineDash::Solid, LineDash::Solid]);
+}
+
+#[test]
 fn rows_outside_the_value_area_are_dimmer() {
     // Nearly all the volume in the lowest row: the value area is that row alone, and the faint
     // volume at the top is outside it.
@@ -983,29 +1213,6 @@ fn a_profile_scrolled_out_of_sight_keeps_its_note_with_it() {
     proj.start = 6;
     let screen = shape::build(&drawing, &proj).expect("projected");
     assert!(screen.labels.is_empty(), "{:?}", texts(&screen));
-}
-
-/// Where `text` is painted when the layer paints `drawing`, culling and clipping as it does on a
-/// chart: `None` if it paints no such text.
-fn painted(drawing: Drawing, proj: &Projection, text: &str) -> Option<Rect> {
-    let ctx = egui::Context::default();
-    let drawings = [drawing];
-    let mut layer = DrawingLayer::default();
-    let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-        let frame = DrawingFrame::new(&drawings, Tool::Cursor, None, 2);
-        layer.paint(&ui.painter().clone(), proj, &frame);
-    });
-    output.textures_delta.clear();
-    output
-        .shapes
-        .iter()
-        .find_map(|clipped| match &clipped.shape {
-            egui::Shape::Text(shape) if shape.galley.job.text == text => {
-                let rect = shape.galley.rect.translate(shape.pos.to_vec2());
-                clipped.clip_rect.contains_rect(rect).then_some(rect)
-            }
-            _ => None,
-        })
 }
 
 fn drawn(tool: Tool, anchors: &[Anchor], style: DrawingStyle) -> Drawing {

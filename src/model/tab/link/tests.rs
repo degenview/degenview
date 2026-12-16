@@ -103,7 +103,8 @@ fn time_and_date_range_are_position_and_zoom_and_either_one_enables_the_view() {
             timeframe: false,
             relinked: false,
             horizontal_position: true,
-            horizontal_zoom: false
+            horizontal_zoom: false,
+            symbol: false,
         }
     );
     assert_eq!(
@@ -112,7 +113,8 @@ fn time_and_date_range_are_position_and_zoom_and_either_one_enables_the_view() {
             timeframe: false,
             relinked: false,
             horizontal_position: false,
-            horizontal_zoom: true
+            horizontal_zoom: true,
+            symbol: false,
         }
     );
     assert!(time.enables(LinkKind::View) && range.enables(LinkKind::View));

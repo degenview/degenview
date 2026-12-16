@@ -181,7 +181,41 @@ fn delete_window(
     }
 }
 
-fn import_window(
+/// Height of the box the symbols are pasted into. Fixed: the sheet is a fixed height, and a box
+/// that grew with a long list would push the Import button out of it.
+const IMPORT_EDITOR_HEIGHT: f32 = 155.0;
+
+/// The paste box. It keeps its height and scrolls, whatever the length of the text.
+fn import_editor(ui: &mut egui::Ui, text: &mut String) {
+    let width = ui.available_width();
+    egui::Frame::new()
+        .fill(ui.visuals().extreme_bg_color)
+        .stroke(ui.visuals().widgets.inactive.bg_stroke)
+        .corner_radius(ui.visuals().widgets.inactive.corner_radius)
+        .show(ui, |ui| {
+            ui.set_width(width - 2.0);
+            ui.scope(|ui| {
+                kit::scroll::keep_bars_visible(ui);
+                egui::ScrollArea::vertical()
+                    .id_salt("watchlist-import-text")
+                    .min_scrolled_height(IMPORT_EDITOR_HEIGHT)
+                    .max_height(IMPORT_EDITOR_HEIGHT)
+                    .show(ui, |ui| {
+                        ui.add(
+                            egui::TextEdit::multiline(text)
+                                .char_limit(crate::model::watchlist::text::MAX_IMPORT_BYTES)
+                                .font(egui::TextStyle::Monospace)
+                                .frame(egui::Frame::NONE)
+                                .desired_width(f32::INFINITY)
+                                .min_size(egui::vec2(0.0, IMPORT_EDITOR_HEIGHT))
+                                .hint_text("BINANCE:BTCUSDT\nCOINBASE:ETH-USD"),
+                        );
+                    });
+            });
+        });
+}
+
+pub(super) fn import_window(
     ctx: &egui::Context,
     state: &mut WatchlistSidebarState,
     input: &WatchlistSidebarInput,
@@ -242,13 +276,7 @@ fn import_window(
             } else {
                 ui.label(RichText::new(tr!("One symbol per line as SOURCE:SYMBOL, for example BINANCE:BTCUSDT or COINBASE:ETH-USD. Lines starting with ### become sections. A single comma-separated line from TradingView is read too; markets DegenView has no provider for are skipped.")).small().color(ui.visuals().weak_text_color()));
                 ui.add_space(10.0);
-                ui.add_sized(
-                    [ui.available_width(), 155.0],
-                    egui::TextEdit::multiline(text)
-                        .char_limit(crate::model::watchlist::text::MAX_IMPORT_BYTES)
-                        .font(egui::TextStyle::Monospace)
-                        .hint_text("BINANCE:BTCUSDT\nCOINBASE:ETH-USD"),
-                );
+                import_editor(ui, text);
                 if let Some(error) = &state.import_error {
                     ui.label(RichText::new(error).small().color(theme::DOWN));
                 }

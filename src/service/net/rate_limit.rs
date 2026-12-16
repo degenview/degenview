@@ -72,6 +72,7 @@ static COINGECKO: OnceLock<RateLimiter> = OnceLock::new();
 static GECKOTERMINAL: OnceLock<RateLimiter> = OnceLock::new();
 static KRAKEN: OnceLock<RateLimiter> = OnceLock::new();
 static TIINGO: OnceLock<RateLimiter> = OnceLock::new();
+static CRYPTO_CAP: OnceLock<RateLimiter> = OnceLock::new();
 static ALPACA: OnceLock<RateLimiter> = OnceLock::new();
 
 pub fn coingecko() -> &'static RateLimiter {
@@ -95,6 +96,14 @@ pub fn geckoterminal() -> &'static RateLimiter {
 /// a second between two requests, so a burst of downloads stays polite.
 pub fn tiingo() -> &'static RateLimiter {
     TIINGO.get_or_init(|| RateLimiter::new(Duration::from_secs(1)))
+}
+
+/// CoinMarketCap's website data API (the global-metrics history behind `TOTAL` and `BTC.D`) has no
+/// published limit. Twelve requests in a row were all answered (2026-11-21); it does answer "the
+/// system is busy" under load. A second a request keeps a chart's few windows from arriving as a
+/// burst.
+pub fn crypto_cap() -> &'static RateLimiter {
+    CRYPTO_CAP.get_or_init(|| RateLimiter::new(Duration::from_secs(1)))
 }
 
 /// Alpaca's free plan answers 200 requests a minute and refuses the rest. A request that waits

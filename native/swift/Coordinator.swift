@@ -31,6 +31,8 @@ final class Coordinator: NSObject, CKSyncEngineDelegate, @unchecked Sendable {
     private var container: CKContainer?
     private var engine: CKSyncEngine?
     private var zoneID = CKRecordZone.ID(zoneName: "DegenViewZone", ownerName: CKCurrentUserDefaultName)
+    /// What went wrong fetching our zone in the fetch that is running.
+    private var zoneFetchError: Error?
 
     private let commands: AsyncStream<Data>
     private let commandSink: AsyncStream<Data>.Continuation
@@ -90,10 +92,10 @@ final class Coordinator: NSObject, CKSyncEngineDelegate, @unchecked Sendable {
         switch name {
         case "start": await start(command)
         case "account_check": await accountCheck()
-        case "ensure_zone": ensureZone()
+        case "ensure_zone": await ensureZone()
         case "stage": await stage(command)
         case "send": await send()
-        case "fetch": await fetch()
+        case "fetch": await fetch((command["id"] as? NSNumber)?.uint64Value ?? 0)
         case "delete_zone": await deleteZone()
         case "stop": stop()
         default: fail("unknown", "unknown command \(name)")
@@ -120,11 +122,16 @@ final class Coordinator: NSObject, CKSyncEngineDelegate, @unchecked Sendable {
         // poll). With automatic syncing the engine hands a background app's fetch to the system's
         // scheduler, which may run it minutes later.
         configuration.automaticallySync = false
+        let engine = CKSyncEngine(configuration)
+        // Making and deleting the zone are sent as soon as they are asked for. One that a quit left
+        // in the saved state would be carried out later, unannounced: remaking data another Mac
+        // deleted, or deleting it long after it was asked.
+        engine.state.remove(pendingDatabaseChanges: engine.state.pendingDatabaseChanges)
         lock.withLock {
             self.container = container
             zoneID = CKRecordZone.ID(zoneName: zoneName, ownerName: CKCurrentUserDefaultName)
             staged.removeAll()
-            engine = CKSyncEngine(configuration)
+            self.engine = engine
         }
         registerForPushes()
         emitter.emit(["event": "ready"])
@@ -169,9 +176,21 @@ final class Coordinator: NSObject, CKSyncEngineDelegate, @unchecked Sendable {
         }
     }
 
-    private func ensureZone() {
+    private func ensureZone() async {
+        await sendNow(.saveZone(CKRecordZone(zoneID: zoneID)))
+    }
+
+    /// Sends a zone change at once and drops it whatever comes of it: the engine must not keep it
+    /// to carry out later. The core asks again when it still wants it.
+    private func sendNow(_ change: CKSyncEngine.PendingDatabaseChange) async {
         guard let engine = lockedEngine() else { return }
-        engine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: zoneID))])
+        engine.state.add(pendingDatabaseChanges: [change])
+        do {
+            try await engine.sendChanges()
+        } catch {
+            fail(Codec.kind(of: error), error.localizedDescription)
+        }
+        engine.state.remove(pendingDatabaseChanges: [change])
     }
 
     /// Hands changes to the engine, but only if the account signed in right now is the one this
@@ -227,28 +246,37 @@ final class Coordinator: NSObject, CKSyncEngineDelegate, @unchecked Sendable {
         }
     }
 
-    private func fetch() async {
+    private func fetch(_ id: UInt64) async {
         guard let engine = lockedEngine() else { return }
         // A user-initiated group: the engine's own scheduling treats a background app's fetches as
         // discretionary and can skip the network for minutes.
         let group = CKOperationGroup()
         group.name = "DegenView fetch"
         group.defaultConfiguration.qualityOfService = .userInitiated
+        lock.withLock { zoneFetchError = nil }
         do {
             try await engine.fetchChanges(CKSyncEngine.FetchChangesOptions(scope: .all, operationGroup: group))
-        } catch { fail(Codec.kind(of: error), error.localizedDescription) }
+            // A zone that failed need not make the whole fetch throw.
+            if let error = lock.withLock({ zoneFetchError }) { throw error }
+        } catch {
+            // The code only: a description can name records.
+            let cause = error as NSError
+            NSLog("DegenView sync: fetch failed: %@ %ld", cause.domain, cause.code)
+            // Not an `error`: the core counts failed fetches apart from everything else.
+            emitter.emit([
+                "event": "fetch_error", "id": id, "kind": Codec.kind(of: error),
+                "message": error.localizedDescription,
+            ])
+            return
+        }
+        // Only here, never on `didFetchChanges`: the engine sends that for a failed fetch too, and
+        // the core takes completion to mean it has been told everything. `fetchChanges` returns
+        // after the delegate has handled every event of the fetch, so this follows them.
+        emitter.emit(["event": "fetch_complete", "id": id])
     }
 
     private func deleteZone() async {
-        guard let engine = lockedEngine() else { return }
-        engine.state.add(pendingDatabaseChanges: [.deleteZone(zoneID)])
-        do {
-            try await engine.sendChanges()
-        } catch {
-            // Withdraw the request so the engine cannot carry it out later, unannounced.
-            engine.state.remove(pendingDatabaseChanges: [.deleteZone(zoneID)])
-            fail(Codec.kind(of: error), error.localizedDescription)
-        }
+        await sendNow(.deleteZone(zoneID))
     }
 
     private func stop() {
@@ -300,16 +328,25 @@ final class Coordinator: NSObject, CKSyncEngineDelegate, @unchecked Sendable {
                 emitter.emit(["event": "zone", "kind": kind])
             }
         case .fetchedRecordZoneChanges(let changes):
-            let records = changes.modifications.map { Codec.json($0.record) }
-            let deletions = changes.deletions.map { $0.recordID.recordName }
+            // The engine fetches every zone of the database. Only ours holds this app's data.
+            let records = changes.modifications.filter { $0.record.recordID.zoneID == zoneID }
+                .map { Codec.json($0.record) }
+            let deletions = changes.deletions.filter { $0.recordID.zoneID == zoneID }
+                .map { $0.recordID.recordName }
             if !records.isEmpty || !deletions.isEmpty {
                 emitter.emit(["event": "fetched", "records": records, "deletions": deletions])
             }
-        case .didFetchChanges:
-            emitter.emit(["event": "fetch_complete"])
+        case .didFetchRecordZoneChanges(let done) where done.zoneID == zoneID:
+            if let error = done.error {
+                lock.withLock { zoneFetchError = error }
+            }
         case .sentRecordZoneChanges(let sent):
             sentRecordZoneChanges(sent, engine: syncEngine)
         case .sentDatabaseChanges(let sent):
+            // A refused zone change is dropped too; see `sendNow`.
+            let refused = sent.failedZoneSaves.map { CKSyncEngine.PendingDatabaseChange.saveZone($0.zone) }
+                + sent.failedZoneDeletes.keys.map { .deleteZone($0) }
+            if !refused.isEmpty { syncEngine.state.remove(pendingDatabaseChanges: refused) }
             for failure in sent.failedZoneSaves {
                 fail(Codec.kind(of: failure.error), failure.error.localizedDescription)
             }

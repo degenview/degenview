@@ -10,12 +10,12 @@ use super::ProfileKey;
 use super::ui::Action;
 use crate::i18n::tr;
 use crate::model::pine::script::{CompileStatus, ScriptType};
-use crate::pine::profile::ProfileConfig;
 use crate::pine_studio::PineStudio;
 use crate::pine_studio::commands::Cmd;
 use crate::store::scripts::registry::LibraryRegistry;
 use crate::ui::shortcut;
 use crate::ui::theme;
+use degenview_pine::profile::ProfileConfig;
 
 impl From<Action> for Cmd {
     fn from(action: Action) -> Self {
@@ -129,7 +129,7 @@ impl PineStudio {
         config.inputs = feed.inputs;
         config.visible_range = feed.visible_range;
         config.theme = Some(feed.theme);
-        config.timeframe_seconds = feed.timeframe_seconds;
+        config.timeframe = feed.timeframe;
         config.libraries = Box::new(LibraryRegistry);
         config.security_data = Some(Box::new(
             crate::host::pine::KlineSecurityDataProvider::default(),

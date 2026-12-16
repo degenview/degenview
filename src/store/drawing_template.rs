@@ -6,10 +6,14 @@
 //! reads the table again first so a second window cannot overwrite a stale list, validates,
 //! writes in one transaction and only then shows the result, and a table that cannot be read is
 //! never written. None of it holds a drawing's coordinates.
+//!
+//! The strip's options are one set for the whole app: a tab writes only the options it changed
+//! and takes the others from the store.
 
 use crate::clock::now_ms;
 use crate::model::CursorMode;
 use crate::model::chart::template::{TemplateError, TemplateId, new_user_id};
+use crate::model::drawings::synced::Reach;
 use crate::model::drawings::template::{DrawingTemplate, TemplateBook, style_for};
 use crate::model::{DrawingStyle, Tool};
 use crate::store::{Document, SharedStore, Store};
@@ -41,7 +45,12 @@ impl Document for DrawingTemplate {
 pub struct DrawingPrefs {
     #[serde(deserialize_with = "magnet_or_default")]
     pub magnet: crate::model::MagnetMode,
-    #[serde(deserialize_with = "keep_drawing_or_default")]
+    /// Whether a drawing tool stays in hand after it has drawn; off, as in TradingView.
+    ///
+    /// Stored as `keep_tool`. `keep_drawing`, which this replaces, defaulted to on and was saved
+    /// along with any other option, so it does not say what anyone chose. It is left unread (and
+    /// untouched, for the older builds that sync it).
+    #[serde(rename = "keep_tool", deserialize_with = "keep_drawing_or_default")]
     pub keep_drawing: bool,
     /// The tool the grouped brushes, arrows and shapes tile shows.
     #[serde(deserialize_with = "group_tool_or_default")]
@@ -71,6 +80,10 @@ pub struct DrawingPrefs {
     /// else the answer given with "Don't show again" (remove them, or keep them).
     #[serde(deserialize_with = "remove_locked_or_default")]
     pub remove_locked: Option<bool>,
+    /// How far a new drawing is shared; `None` keeps it the chart's own. Shared in its layout
+    /// unless said otherwise, as in TradingView.
+    #[serde(deserialize_with = "sync_or_default")]
+    pub sync: Option<Reach>,
 }
 
 /// `T` read from whatever the field holds, or `fallback` when this version cannot read it.
@@ -131,11 +144,15 @@ fn remove_locked_or_default<'de, D: Deserializer<'de>>(
     field_or(deserializer, DrawingPrefs::default().remove_locked)
 }
 
+fn sync_or_default<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Reach>, D::Error> {
+    field_or(deserializer, DrawingPrefs::default().sync)
+}
+
 impl Default for DrawingPrefs {
     fn default() -> Self {
         Self {
             magnet: crate::model::MagnetMode::Off,
-            keep_drawing: true,
+            keep_drawing: false,
             group_tool: Tool::Brush,
             line_tool: Tool::TrendLine,
             note_tool: Tool::Text,
@@ -145,6 +162,7 @@ impl Default for DrawingPrefs {
             cursor: CursorMode::Cross,
             values_tooltip: true,
             remove_locked: None,
+            sync: Some(Reach::Layout),
         }
     }
 }
@@ -179,6 +197,33 @@ impl DrawingPrefs {
 }
 
 impl Store {
+    /// The strip's remembered options.
+    pub fn drawing_prefs(&self) -> DrawingPrefs {
+        self.setting::<DrawingPrefs>(PREFS_KEY)
+            .unwrap_or_default()
+            .sanitized()
+    }
+
+    /// Writes the options that differ between `from` and `to` over the stored ones. Every other
+    /// option keeps what is stored, including one this version cannot read: another tab, or
+    /// another Mac, may have chosen it since the caller last looked.
+    fn change_drawing_prefs(&self, from: &DrawingPrefs, to: &DrawingPrefs) -> rusqlite::Result<()> {
+        let fields = |prefs| match serde_json::to_value(prefs) {
+            Ok(serde_json::Value::Object(fields)) => fields,
+            _ => Default::default(),
+        };
+        let before = fields(from);
+        let mut changed = fields(to);
+        changed.retain(|key, value| before.get(key) != Some(value));
+        if changed.is_empty() {
+            return Ok(());
+        }
+        let mut stored: serde_json::Map<String, serde_json::Value> =
+            self.setting(PREFS_KEY).unwrap_or_default();
+        stored.extend(changed);
+        self.set_setting(PREFS_KEY, &stored)
+    }
+
     /// The saved templates in the order they were made. One row this version cannot decode fails
     /// the read, so a caller that writes the list back can never drop that row.
     pub fn drawing_templates_strict(&self) -> rusqlite::Result<Vec<DrawingTemplate>> {
@@ -301,6 +346,12 @@ impl DrawingTemplateStore {
         self.mutate(|book| book.save(new_user_id(), name, tool, style, now_ms()))
     }
 
+    /// Saves over the template `id`: it keeps its name and takes `style`.
+    pub fn restyle(&mut self, id: TemplateId, style: &DrawingStyle) -> Result<(), String> {
+        let style = *style;
+        self.mutate(|book| book.restyle(id, style, now_ms()))
+    }
+
     pub fn rename(&mut self, id: TemplateId, name: &str) -> Result<(), String> {
         self.mutate(|book| book.rename(id, name, now_ms()))
     }
@@ -376,29 +427,27 @@ impl DrawingTemplateStore {
 
     /// The strip's remembered options.
     pub fn prefs(&self) -> DrawingPrefs {
-        lock(&self.store)
-            .setting::<DrawingPrefs>(PREFS_KEY)
-            .unwrap_or_default()
-            .sanitized()
+        *lock(&self.store).drawing_prefs_cached()
     }
 
-    /// Saves the strip's options. `remove_locked` is not one of them: a tab's copy of it may be
-    /// older than what another tab was just told, so the stored answer is kept.
-    pub fn set_prefs(&self, prefs: &DrawingPrefs) {
-        let prefs = DrawingPrefs {
-            remove_locked: self.prefs().remove_locked,
-            ..*prefs
-        };
-        let _ = lock(&self.store).set_setting(PREFS_KEY, &prefs);
+    /// Saves what a tab changed, from the options it last saw (`seen`) to the ones it holds
+    /// (`mine`), and answers the options as they are now. With nothing changed this only reads.
+    /// A change that cannot be saved stays the tab's.
+    pub fn sync_prefs(&self, seen: &DrawingPrefs, mine: &DrawingPrefs) -> DrawingPrefs {
+        if seen != mine && lock(&self.store).change_drawing_prefs(seen, mine).is_err() {
+            return *mine;
+        }
+        self.prefs()
     }
 
     /// Remembers what to do with locked drawings in a removal, instead of asking.
     pub fn set_remove_locked(&self, remove: bool) {
-        let prefs = DrawingPrefs {
+        let prefs = self.prefs();
+        let answered = DrawingPrefs {
             remove_locked: Some(remove),
-            ..self.prefs()
+            ..prefs
         };
-        let _ = lock(&self.store).set_setting(PREFS_KEY, &prefs);
+        let _ = lock(&self.store).change_drawing_prefs(&prefs, &answered);
     }
 }
 
@@ -504,6 +553,21 @@ mod tests {
     }
 
     #[test]
+    fn a_replaced_template_is_read_back_with_its_new_style() {
+        let shared = shared();
+        let mut first = DrawingTemplateStore::new(shared.clone());
+        let id = first.save("Zone", Tool::Rectangle, &style(2.0)).unwrap();
+        first.restyle(id, &style(7.0)).unwrap();
+        let second = DrawingTemplateStore::new(shared);
+        let template = second.book().get(id).expect("saved");
+        assert_eq!(
+            (template.name.as_str(), template.style.stroke.width),
+            ("Zone", 7.0)
+        );
+        assert!(first.restyle(id + 1, &style(1.0)).is_err());
+    }
+
+    #[test]
     fn a_change_made_elsewhere_is_not_overwritten() {
         let store = shared();
         let mut first = DrawingTemplateStore::new(store.clone());
@@ -606,14 +670,14 @@ mod tests {
     }
 
     #[test]
-    fn the_strips_options_are_remembered_and_default_to_keep_drawing() {
+    fn the_strips_options_are_remembered_and_a_tool_is_put_down_by_default() {
         let store = shared();
         let templates = DrawingTemplateStore::new(store.clone());
         assert_eq!(templates.prefs(), DrawingPrefs::default());
-        assert!(templates.prefs().keep_drawing);
+        assert!(!templates.prefs().keep_drawing);
         let chosen = DrawingPrefs {
             magnet: MagnetMode::Strong,
-            keep_drawing: false,
+            keep_drawing: true,
             group_tool: Tool::Curve,
             line_tool: Tool::SchiffPitchfork,
             note_tool: Tool::Pin,
@@ -623,20 +687,102 @@ mod tests {
             cursor: CursorMode::Dot,
             values_tooltip: false,
             remove_locked: None,
+            sync: None,
         };
-        templates.set_prefs(&chosen);
+        assert_eq!(templates.sync_prefs(&templates.prefs(), &chosen), chosen);
         assert_eq!(DrawingTemplateStore::new(store).prefs(), chosen);
     }
 
     #[test]
-    fn one_tab_saving_its_options_keeps_the_answer_another_was_given() {
+    fn a_keep_drawing_saved_while_it_was_the_default_does_not_hold_the_tool() {
+        let store = shared();
+        store
+            .lock()
+            .unwrap()
+            .set_setting(
+                PREFS_KEY,
+                &serde_json::json!({"magnet": "weak", "keep_drawing": true}),
+            )
+            .unwrap();
+        let templates = DrawingTemplateStore::new(store.clone());
+        let seen = templates.prefs();
+        assert!(!seen.keep_drawing);
+        assert_eq!(seen.magnet, MagnetMode::Weak, "the other options are kept");
+        templates.sync_prefs(
+            &seen,
+            &DrawingPrefs {
+                keep_drawing: true,
+                ..seen
+            },
+        );
+        assert!(
+            DrawingTemplateStore::new(store.clone())
+                .prefs()
+                .keep_drawing
+        );
+        let kept: serde_json::Value = store.lock().unwrap().setting(PREFS_KEY).unwrap();
+        assert_eq!(
+            kept["keep_drawing"], true,
+            "left for the builds that read it"
+        );
+    }
+
+    #[test]
+    fn a_tab_saves_only_what_it_changed_and_takes_the_rest_from_the_store() {
         let store = shared();
         let first = DrawingTemplateStore::new(store.clone());
         let second = DrawingTemplateStore::new(store.clone());
         let stale = second.prefs();
+        first.sync_prefs(
+            &stale,
+            &DrawingPrefs {
+                sync: Some(Reach::Global),
+                ..stale
+            },
+        );
         first.set_remove_locked(true);
-        second.set_prefs(&stale);
-        assert_eq!(first.prefs().remove_locked, Some(true));
+        let now = second.sync_prefs(
+            &stale,
+            &DrawingPrefs {
+                magnet: MagnetMode::Strong,
+                ..stale
+            },
+        );
+        assert_eq!(now.magnet, MagnetMode::Strong);
+        assert_eq!(now.sync, Some(Reach::Global));
+        assert_eq!(now.remove_locked, Some(true));
+        assert_eq!(first.prefs(), now);
+    }
+
+    #[test]
+    fn saving_an_option_keeps_what_this_version_cannot_read() {
+        let store = shared();
+        store
+            .lock()
+            .unwrap()
+            .set_setting(
+                PREFS_KEY,
+                &serde_json::json!({"magnet": "a_future_mode", "a_future_option": 1}),
+            )
+            .unwrap();
+        let templates = DrawingTemplateStore::new(store.clone());
+        let seen = templates.prefs();
+        templates.sync_prefs(
+            &seen,
+            &DrawingPrefs {
+                keep_drawing: true,
+                ..seen
+            },
+        );
+        let kept: serde_json::Value = store.lock().unwrap().setting(PREFS_KEY).unwrap();
+        assert_eq!(
+            kept,
+            serde_json::json!({
+                "magnet": "a_future_mode",
+                "a_future_option": 1,
+                "keep_tool": true,
+            })
+        );
     }
 
     #[test]
@@ -650,7 +796,7 @@ mod tests {
                 PREFS_KEY,
                 &serde_json::json!({
                     "magnet": "a_future_mode",
-                    "keep_drawing": false,
+                    "keep_tool": true,
                     "group_tool": "Arc",
                     "line_tool": "AToolFromTheFuture",
                     "note_tool": "Callout",
@@ -662,7 +808,7 @@ mod tests {
             .unwrap();
         let prefs = DrawingTemplateStore::new(store.clone()).prefs();
         assert_eq!(prefs.magnet, MagnetMode::Off, "the unknown mode falls back");
-        assert!(!prefs.keep_drawing, "what it can read is kept");
+        assert!(prefs.keep_drawing, "what it can read is kept");
         assert_eq!(prefs.group_tool, Tool::Arc);
         assert_eq!(
             prefs.line_tool,
@@ -679,11 +825,11 @@ mod tests {
             .unwrap()
             .set_setting(
                 PREFS_KEY,
-                &serde_json::json!({"keep_drawing": "yes", "note_tool": 7, "group_tool": "Arc"}),
+                &serde_json::json!({"keep_tool": "yes", "note_tool": 7, "group_tool": "Arc"}),
             )
             .unwrap();
         let prefs = DrawingTemplateStore::new(store).prefs();
-        assert!(prefs.keep_drawing, "the default");
+        assert!(!prefs.keep_drawing, "the default");
         assert_eq!(prefs.note_tool, Tool::Text);
         assert_eq!(prefs.group_tool, Tool::Arc);
     }
@@ -703,13 +849,13 @@ mod tests {
             .unwrap()
             .set_setting(
                 PREFS_KEY,
-                &serde_json::json!({"magnet": "weak", "keep_drawing": false}),
+                &serde_json::json!({"magnet": "weak", "keep_tool": true}),
             )
             .unwrap();
         let prefs = DrawingTemplateStore::new(store).prefs();
         assert_eq!(prefs.cursor, CursorMode::Cross);
         assert!(prefs.values_tooltip, "on, as it always effectively was");
-        assert!(!prefs.keep_drawing, "the options it had are kept");
+        assert!(prefs.keep_drawing, "the options it had are kept");
     }
 
     #[test]
@@ -723,14 +869,14 @@ mod tests {
                 &serde_json::json!({
                     "cursor": "Magic",
                     "values_tooltip": false,
-                    "keep_drawing": false,
+                    "keep_tool": true,
                 }),
             )
             .unwrap();
         let prefs = DrawingTemplateStore::new(store).prefs();
         assert_eq!(prefs.cursor, CursorMode::Cross);
         assert!(!prefs.values_tooltip, "what it can read is kept");
-        assert!(!prefs.keep_drawing);
+        assert!(prefs.keep_drawing);
     }
 
     #[test]
@@ -757,7 +903,7 @@ mod tests {
             .unwrap()
             .set_setting(
                 PREFS_KEY,
-                &serde_json::json!({"magnet": "weak", "keep_drawing": false, "group_tool": "Arc"}),
+                &serde_json::json!({"magnet": "weak", "group_tool": "Arc"}),
             )
             .unwrap();
         let prefs = DrawingTemplateStore::new(store.clone()).prefs();

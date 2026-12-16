@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 2,
+    "text": {
+      "en": "Holding Command (Ctrl on Windows and Linux) while dragging out a drawing now flips the magnet for its first point too, not only for the rest.",
+      "de": "Wenn du beim Aufziehen einer Zeichnung Befehl (Strg unter Windows und Linux) hältst, kehrt das auch für den ersten Punkt den Magneten um, nicht nur für die übrigen.",
+      "es": "Al arrastrar un dibujo, mantener Comando (Ctrl en Windows y Linux) ahora invierte el imán también en su primer punto, no solo en los demás.",
+      "hi": "ड्रॉइंग को खींचते समय Command (Windows और Linux पर Ctrl) दबाए रखने से अब मैग्नेट पहले बिंदु पर भी उलट जाता है, केवल बाकी बिंदुओं पर नहीं।",
+      "ru": "Если при протягивании рисунка удерживать Command (Ctrl в Windows и Linux), магнит теперь инвертируется и для первой точки, а не только для остальных.",
+      "zh": "拖动绘制图形时按住 Command（Windows 和 Linux 上为 Ctrl），现在也会对第一个点反转磁吸，而不再只作用于其余的点。",
+      "pl": "Przytrzymanie Command (Ctrl w systemach Windows i Linux) podczas rysowania przeciąganiem odwraca teraz działanie magnesu także dla pierwszego punktu, a nie tylko dla pozostałych.",
+      "zh-Hant": "拖曳繪製圖形時按住 Command（Windows 和 Linux 上為 Ctrl），現在也會對第一個點反轉磁吸，而不再只作用於其餘的點。"
+    }
+  }
+]

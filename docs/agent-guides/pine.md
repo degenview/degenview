@@ -1,9 +1,30 @@
 # Pine and Pine Studio guidance
 
+## Pine Studio preview history
+
+The preview runs the script over its history range (`pine_studio::preview::history`): 500 candles
+(the default), 5,000 (`SCRIPT_DEPTH`), 20,000 or 99,000 (`FULL_CANDLES`), saved on this computer as
+`scriptPreview.range`. At 500 the series is each fetch of the newest candles, so it moves on with the
+market and nothing is paged.
+
+A longer range fetches the same newest 500, then pages older ones with the chart tabs' rules
+(`market::history`). Each page is a work queue job of its own, so a provider with one worker serves
+others between pages, and the pages are collected until there are 5,000 candles or ten of them before
+the script sees them. Loaded history is never longer than the range; new candles add to it, as on a
+chart, until it is a page over (`history::bound`), because cutting one for each that opens would start
+the script over on every bar. A shorter range drops the oldest candles and the pages on their way;
+scrolling never loads past the range, so a backtest does not change by looking at it. Sources that
+hold less answer less: the report prints the dates and the bar count of the run whose figures it
+shows. A script that needs more than the runtime's deadline (`Limits::deadline_seconds`, 40 s) over a long
+range fails as it would on a chart. Chart and picker runs use `work_queue::SCRIPTS`, never the
+workers that fetch candles.
+
 ## Runtime
 
-- Pine engine stays under `src/pine/`; it and Pine domain types in `model/` are pure (no egui
-  types). Alerts and subscriptions compile the same modules.
+- Pine engine stays in the `degenview-pine` crate (`crates/pine/src/`); it and Pine domain types in
+  `model/` are pure (no egui types). The app's tests reach its fixtures and test-only accessors through
+  the crate's `test-support` feature (`fixtures`, `profile::support`), never by a `cfg(test)` item the app
+  cannot see. Alerts and subscriptions compile the same modules.
 - Unsupported behavior is never silent: stand-ins emit `ignored_features` warnings
   (`PINE7001`–`PINE7006`) and live in `misc_builtins`; object results or feeds without one stay
   `PINE9003` errors.
@@ -72,6 +93,19 @@
 - `request.footprint()` handles are stateless (footprint = bar index; `volume_row` = bar index +
   row); data in `Session::footprints`, outside `RuntimeState`, so rollback leaves it alone. Read
   [Pine volume footprints](../pine-footprint.md) before changing the algorithm: mostly inferred.
+- `fill(plot1, plot2, ..., fillgaps = true)` draws over a bar where a plot is `na` as TradingView does:
+  each plot is bridged on its own, straight between its nearest values, within a run of one fill colour;
+  at a run's ends a plot with nothing to bridge to closes on the other one, and the edge of the view
+  is such an end. The rules and what was measured are in `pine::outputs::fill_gaps`. The engine only
+  records the flag (`FillOutput::fill_gaps`); the bridging runs on what is in view (`FillOutput::bridged`,
+  for the renderer and for the pane's autoscale, which has to reach the bridged values), because the
+  closing depends on the view. It interpolates in screen y, so an edge is straight on a logarithmic
+  scale. What lies past the view comes from `GapIndex`, built once per output by
+  `VisualOutput::index_fill_gaps` (after the style choices and the chart's bars are laid on it, in
+  `host::pine::chart`): never walk the bars per frame. `fill()` binds its three overloads by
+  position (`FLAT_PLOT_FILL`, `FLAT_HLINE_FILL`, `GRADIENT_FILL`), so a positional `fillgaps` works.
+  Measured on TradingView too: gradient fills follow the same rules, a logarithmic scale draws the
+  edge straight on the screen, and all three overloads take `fillgaps` by position.
 - `ta.*` and a missing (`na`) source value: each function has its own rule, measured on TradingView
   and tabled in [`ta.*` against TradingView](../pine-ta-parity.md#a-missing-source-bar). Read it
   before changing a window; skipping is not the default (`ta.dev`, `ta.cci` and `ta.cog` are
@@ -87,7 +121,7 @@
   call are the same, any value before the pivot may tie it, and the warm-up counts chart bars.
   `ta.cross` compares with the last time the two series differed; `ta.crossover`/`crossunder` with
   the last time both had a value. To check a rule, extend
-  `src/pine/tests/data/ta-conditional-rules.pine`: it must give 0 in the engine **and** inside
+  `crates/pine/src/tests/data/ta-conditional-rules.pine`: it must give 0 in the engine **and** inside
   TradingView, on sources with ties and holes. `ta.sar` reads chart bars through `State::evaluation_on` and seeds on bar 1 only.
 - `ta.vwap`: an argument left out is not one passed as `na`. Without an anchor it restarts each day;
   with one it is `na` until the first `true`; a passed `na` source poisons the sums until the next
@@ -423,8 +457,15 @@
     algorithm, silent on others).
 - Drawing functions are exactly `drawings::{LINE,LABEL,BOX,LINEFILL,TABLE,POLYLINE}_MEMBERS` and
   `CHART_POINT_NAMES` (`handles` takes no `set_*`/`get_*`): misspelt members are compile errors;
-  editor offers these names. Drawings store bar indexes and `time_anchored`; `set_xloc` re-reads
-  coordinates and flips it. Label `yloc` stored with its price, ignored (may be `na`) above/below the
+  editor offers these names. A drawing keeps its x as the script wrote it: a bar index, or with
+  `time_anchored` a Unix ms time, which the getters return. Only `drawings::place_by_time`, as a
+  run's output is read, turns times into bar indexes: the first bar opening at or after the time,
+  past the data on `market::bucket::Calendar` (measured on TradingView; its viewport-dependent
+  choice of the earlier bar for a time in a gap far ahead on an intraday stock chart is not
+  copied). The calendar is `Session::calendar`: the chart's configured `Timeframe` (a length alone
+  would make a `30D` chart monthly), and none on a price-based chart, whose bars keep times of their
+  own (`SymbolInfo::bar_grid`). Coordinate setters and `set_xloc` store `na`; a `chart.point`'s `time` and `index` never
+  stand in for each other. Label `yloc` stored with its price, ignored (may be `na`) above/below the
   bar; `PineLayer::label_y` resolves it against the candle, price scale unaffected.
 - One table per position (`drawings::table::place_table`, measured on TradingView 2026-12-03):
   `table.new` and a `table.set_position` that moves a table delete the script's other table there,
@@ -533,12 +574,25 @@
     A stock's `""` is unmeasured.
     Ordinary `ta.*` still pushes history per loop iteration (audit items 20/21).
 
-- `session.regular` / `session.extended` are `"regular"` / `"extended"`, as `syminfo.session` is
-  (always `"regular"`); read on TradingView 2026-12-04.
+- `session.regular` / `session.extended` are `"regular"` / `"extended"`, as `syminfo.session` is;
+  read on TradingView 2026-12-04. On a stock chart (`SymbolInfo::grid`) `syminfo.session` is
+  `"extended"`, `"24h"` or `"23h"` for those candles, and `syminfo.tickerid` carries the
+  session (`ALPACA:AAPL@extended`, `degenview_bars::session_choice`), so
+  `request.security(syminfo.tickerid, …)` reads the chart's hours and a plain symbol the regular
+  ones. `ticker.new`/`modify`/`inherit`/`standard` set that suffix; `adjustment` is dropped.
+  `ticker.new` without a session takes an extended intraday chart's, and no other. A request of a
+  day or more is always the regular session's candles, the chart's own symbol included
+  (`security_call::regular_hours`).
+  Probed on TradingView 2026-12-08 (`AAPL`, hourly): `timeframe.change("D")`, `time_tradingday`,
+  `ta.vwap` and `strategy.risk.max_intraday_filled_orders` start the day at 04:00 extended, 20:00
+  on 24 hours and 21:00 on 23 hours, as ours do on the same bar times. Reading `session.is*` on its
+  23 hour chart fails there ("Internal server study error"), so those flags are by analogy.
 - `session.*` reads `trading_session::MarketSessions` by `syminfo.type`: crypto 24x7 UTC (session =
   UTC day); `stock` New York 09:30-16:00 weekdays, pre- from 04:00, post- to 20:00 (on a half day,
-  `session::is_early_close`, regular to 13:00 and post- to 17:00). Charts show the
-  regular session, so `isfirstbar`/`islastbar` equal their `_regular` forms; a bar of a day or more
+  `session::is_early_close`, regular to 13:00 and post- to 17:00). On a regular chart
+  `isfirstbar`/`islastbar` equal their `_regular` forms, on an extended or 24 hour one they mark the
+  ends of the day shown (probed 2026-12-08: night bars are none of `ismarket`, `ispremarket`,
+  `ispostmarket`, and the 09:00 hourly bar is still pre market); a bar of a day or more
   is a whole session (`ismarket` true, pre/post false). First/last bar from the neighbouring bar's
   open time (`histories["time"]`), stateless. Known gap: `hour`, `dayofweek`, `time(..., session)` and
   other calendar parts default to UTC, not the exchange zone, so stocks differ from TradingView;
@@ -652,6 +706,37 @@
   local shadow outside its block (`aVFtPnUh`) and unread shadows of `low`, `hl2`, `second`
   (`mwTRA4dO`, `aVFtPnUh`, `5YEHyvSL`). TradingView's
   message text is undocumented.
+- A builtin *function's* name (`fill`, `nz`, `na`, `int`, `year`) is free for a declaration, with
+  no warning, and a variable of it leaves calls to the builtin. A function or method of it is one
+  more overload (measured 2026-12-02): it counts only after its own end (a call inside its body is
+  the builtin), runs when it takes the call, and otherwise the builtin runs. Which one a call means
+  is decided once, right after parsing (`check::builtin_overloads`): a call the script's
+  declarations take is renamed `nz#own`, and `CompiledProgram::overload_calls` lists for its
+  site the declarations the checker found and whether the builtin takes it when a value of a type the checker cannot tell
+  fits none. The run chooses among those only (`call_overload`), never again by name. Keep it that
+  way: whatever reads a call by spelling may then trust a bare builtin name, and code that looks up
+  the script's functions by a call's name goes through `builtin_overloads::split`.
+  Known gaps: which `nz` runs for `nz(source = 3)` beside a user `nz(x)` is unconfirmed, the
+  builtin here (#1091); a `na` of a type the checker cannot tell goes to the script's function
+  (#1092). `time`, `time_close`
+  and `max_bars_back` are not in the list, so a script's function of one takes every call of it,
+  where TradingView gives the builtin a call that does not fit. TradingView also warns about a
+  declaration with the builtin's own signature (`method nz(float x)`); DegenView does not.
+- A type's keyword (`int`, `float`, `string`) names a variable, a loop counter or element, a tuple
+  element, a function or a method, as on TradingView (compiler, 2026-12-04). One rule says which
+  token can name a declaration, `TokenKind::declared_name` (identifier or type keyword), and the
+  parser's loop, tuple and function paths and the editor's symbol table (`Tok::name`) all ask it. A
+  keyword in front of another name is still that name's type (`for int i = 0 to 2`,
+  `float x = 1`), and a parameter's type keyword is its name only when `,`, `)` or `=` follows it
+  and no qualifier is in front (`f(int) => int`; TradingView refuses `f(series int)`, CE10147, this parser lets it pass). The
+  editor drops type keywords from the type words of a declaration before it resolves them
+  (`without_type_keywords`): `float x` is no read of a variable called `float`. Measured on
+  TradingView 2026-12-06 (compiler, positive and negative controls): all type keywords name
+  counters, elements, tuple elements, parameters, locals, `type` fields and `enum` members (a
+  type or enum itself cannot be named so, CE10284/CE10278); `na` does too (`for na = 0 to 2`,
+  `[na, b] = f()`, `na = 1`), which is **not done** here (`na` is a literal in an expression).
+  TradingView refuses a type before a `for ... in` element or tuple name (`for int i in`,
+  `for [int i, x] in`: CE10159, CE10013), where this parser still reads one.
 - Calls that skip bars (`check/execution_model.rs`, TradingView's texts, measured 2026-11-29). Three
   separate checks, so one call can get two: `CW10002` anywhere in the right operand of `and`/`or`
   (but not in the condition of a ternary written there, nor in a method's or field's receiver);
@@ -738,6 +823,23 @@
     through `Session::through_site`.
   - Not covered: `Session::output` still builds the whole output after every update, and a
     collection the script grows with the chart is copied by the first tick write to it.
+
+### Symbols a script names
+
+`request.security("<symbol>", …)` and a script alert's key read their symbol with
+`degenview_market_core::market::venue::resolve`, whose prefixes are the ones the watchlist import
+and the symbol picker read, so a script can name every market they list: `BINANCE:ETHUSDT`, a pair
+joined as TradingView writes it where the venue writes it apart (`COINBASE:BTCUSD`,
+`venue::pair_from_tradingview`), `NASDAQ:AAPL` (the US
+exchanges are Alpaca's with keys saved, else Yahoo Finance's, which needs none), `CRYPTOCAP:TOTAL3`, and bare symbols as `venue::bare` reads them, the same inside a formula:
+`TOTAL` or `BTC.D` for the crypto market caps, a `^` index on Yahoo, a well-known US share or fund
+(`market::well_known`: `AAPL`, `SPY`, as TradingView reads them, `DIA` the fund and not the coin),
+and any other is Binance's, as written; a prefix nothing serves resolves to nothing and the script gets
+PINE4022 (`unserved_symbol_message`). There is no table of prefixes of Pine's own: add a provider's
+slug in `DataSource::watchlist_slug` and scripts have it.
+
+Known gap, unchanged: inside a `request.security` expression `syminfo.*` still describes the chart's
+symbol, not the requested one.
 
 ### request.security slices
 
@@ -990,14 +1092,13 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
 - Width before height: `chrome::wide` (520pt) puts parts in `chrome::columns`;
   `pine_logs_view::intro` puts a picture beside its steps. Nothing outside a scroll area may exceed
   the drawer (minimum 90pt): bodies `chrome::scroll`, empty states `centered` (scrolls), scroll areas
-  `min_scrolled_height(0.0)` (egui's default 64 overflows a short drawer). `drawer_tabs_tests` asserts
-  fit at five sizes; `DEGENVIEW_GALLERY_DIR` for pictures.
+  `min_scrolled_height(0.0)` (egui's default 64 overflows a short drawer). Check fit
+  in pictures (`DEGENVIEW_GALLERY_DIR`).
 - Empty tabs: `centered` + `pine_logs_view::intro` (picture, three steps, example; see
-  `drawer_intro`), never a bare text placeholder. Inputs too (`drawer_intro::inputs`,
-  `drawer_tabs_tests::inputs_fit_the_drawer` at five sizes).
+  `drawer_intro`), never a bare text placeholder. Inputs too (`drawer_intro::inputs`).
 - Pine Studio with no scripts (`pine_studio::library::empty_library`): detail area `centered` +
   `intro`, the two ways to begin as footer; the script picker's list a short form with the same
-  picture (`empty_library::short`). No-match search stays the small "No matches" tile. Pictures: `cargo test --lib empty_library -- --ignored`
+  picture (`empty_library::short`). A search that finds nothing says so in one line. Pictures: `cargo test --lib empty_library -- --ignored`
   with `DEGENVIEW_GALLERY_DIR` set.
 - Problems copy button copies all problems (errors first); right-click a row copies it or just its
   message.
@@ -1038,6 +1139,16 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
     asks at once, `Watch::force`). Equality ignores a missing final newline (`external::same_text`).
   - Not covered: chart instances keep their added source (as after any Save); outside edits make no
     revision; drafts of non-open scripts are unprotected from outside edits.
+- **A chart script's settings** (`ui::pine::settings_popover`, opened by `ChartWorkspace::toggle_script_popover`)
+  are one `PineSettingsPopover` in three places, with TradingView's dialog as the model. A popover on its
+  chip: Apply sends the edits and closes; Cancel drops them. *Auto apply* (a `setting`,
+  `scriptSettings.autoApply`, this computer only) makes each frame's edit an `Outcome::Live`, which the
+  workspace applies and keeps the popover open for; Apply and Cancel become one Close. The title drags it
+  (`kit::popover::show_moved`: an offset from its chip, kept in the window): moved, it drops the arrow,
+  and only Esc or its close button end it, not a press outside. The pin docks it as an
+  `egui::Panel::right` drawn by `show_script_dock` before the central panel; docked always applies live,
+  and opening another script's settings keeps it docked (`set_docked`). The dock is not stored: a new
+  session opens the popover on its chip, as TradingView does.
 - `PineStudio` owns its window. `workspace::PreviewState` drives one crypto/stock preview (debounced
   apply, stale output, no alert coordinator). `pine_studio::inputs` renders a precompiled
   `InputSchema`, shared with chart settings.
@@ -1136,7 +1247,7 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   stay deleted. Names = filenames, no “Demo” prefix. Examples: original GPL-compatible work, zero
   diagnostics including warnings.
 
-`src/pine/tests/corpus.rs` uses the optional cached community corpus in `tools/pine-corpus/`. Reduce
+`crates/pine/src/tests/corpus.rs` uses the optional cached community corpus in `tools/pine-corpus/`. Reduce
 failures with original code; never copy corpus scripts into the repository.
 
 ## iCloud Sync

@@ -1,5 +1,6 @@
-//! Finds the DegenView market for a TradingView symbol: the same market on its own exchange, or
-//! the same pair on another. Only an exact name counts; nothing that merely looks alike is taken.
+//! Finds the DegenView market for a TradingView symbol: the same market on its own exchange, the
+//! same stock from another provider, or the same pair on another exchange. Only an exact name
+//! counts; nothing that merely looks alike is taken.
 
 use crate::model::tradingview::TvSymbol;
 use crate::model::tradingview::plan::{Market, Match, Unmatched};
@@ -29,8 +30,26 @@ pub type Search =
 struct Request {
     source: DataSource,
     name: String,
+    role: Role,
+}
+
+/// What a provider's answer stands for.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Role {
     /// The symbol's own exchange, which nothing stands in for while it does not answer.
-    own: bool,
+    Own,
+    /// The same stock from a provider that needs no key (Yahoo Finance for Alpaca's): asked when
+    /// the own one has no key or does not list it, and not replaced while it does not answer.
+    SameStock,
+    /// The same pair on another exchange.
+    OtherExchange,
+}
+
+impl Role {
+    /// Whether nothing after it may stand in for a provider in this role that did not answer.
+    fn is_irreplaceable(self) -> bool {
+        matches!(self, Self::Own | Self::SameStock)
+    }
 }
 
 /// What a [`Resolution`] needs next.
@@ -49,6 +68,8 @@ pub struct Resolution {
     failed: usize,
     /// TradingView's exchange is one DegenView has no provider for.
     venue_unserved: bool,
+    /// The own exchange said it needs an Alpaca key it does not have.
+    needs_key: bool,
     found: Option<Match>,
 }
 
@@ -59,6 +80,7 @@ impl Resolution {
             asked: 0,
             failed: 0,
             venue_unserved: tv.source().is_none(),
+            needs_key: false,
             found: None,
         };
         if tv.is_expression() {
@@ -76,13 +98,19 @@ impl Resolution {
             .extend(own.map(|(source, name)| Request {
                 source,
                 name,
-                own: true,
+                role: Role::Own,
             }));
+        resolution.requests.extend(
+            symbol::keyless_stock_name(tv).map(|(source, name)| Request {
+                source,
+                name,
+                role: Role::SameStock,
+            }),
+        );
         // A stock's ticker is not a pair, whatever it ends in, and no other exchange's spot pair
         // stands in for a derivative.
-        let pair = tv
-            .pair()
-            .filter(|_| tv.source() != Some(DataSource::Alpaca) && !tv.is_derivative());
+        let stock = tv.source().is_some_and(DataSource::trades_us_session);
+        let pair = tv.pair().filter(|_| !stock && !tv.is_derivative());
         if let Some((base, quote)) = pair {
             for source in symbol::substitutes(quote) {
                 if own_source == Some(source) {
@@ -92,7 +120,7 @@ impl Resolution {
                     resolution.requests.push_back(Request {
                         source,
                         name,
-                        own: false,
+                        role: Role::OtherExchange,
                     });
                 }
             }
@@ -133,19 +161,27 @@ impl Resolution {
                     .iter()
                     .find(|result| result.full_symbol.eq_ignore_ascii_case(&request.name))
                     .map(market_of);
-                self.found = market.map(|market| {
-                    if request.own {
-                        Match::Exact(market)
-                    } else {
-                        Match::Substitute(market)
-                    }
+                self.found = market.map(|market| match request.role {
+                    // A figure TradingView computes another way is the nearest market, not the same.
+                    Role::Own if symbol::is_the_same_market(request.source) => Match::Exact(market),
+                    Role::Own => Match::Substitute(market),
+                    Role::SameStock => Match::OtherProvider {
+                        market,
+                        needs_key: self.needs_key,
+                    },
+                    Role::OtherExchange => Match::Substitute(market),
                 });
             }
-            Err(error) if error.missing_key() == Some(DataSource::Alpaca) && request.own => {
-                self.found = Some(Match::Unmatched(Unmatched::NeedsKey));
+            // Without a key Alpaca cannot say; Yahoo Finance, asked next, needs none.
+            Err(error)
+                if error.missing_key() == Some(DataSource::Alpaca) && request.role == Role::Own =>
+            {
+                self.needs_key = true;
             }
-            // Not knowing is not a reason to take another exchange's market: search again.
-            Err(_) if request.own => self.found = Some(Match::Unmatched(Unmatched::Unreachable)),
+            // Not knowing is not a reason to take another market: search again.
+            Err(_) if request.role.is_irreplaceable() => {
+                self.found = Some(Match::Unmatched(Unmatched::Unreachable));
+            }
             Err(_) => self.failed += 1,
         }
         self.settle_if_exhausted();
@@ -157,6 +193,8 @@ impl Resolution {
             self.found = Some(Match::Unmatched(
                 if self.asked > 0 && self.failed == self.asked {
                     Unmatched::Unreachable
+                } else if self.needs_key {
+                    Unmatched::NeedsKey
                 } else if self.venue_unserved {
                     Unmatched::Venue
                 } else {
@@ -193,6 +231,7 @@ mod tests {
         let listed: &[&str] = match source {
             DataSource::Binance => &["BTCUSDT", "BTCUSDTX", "ETHUSDT.P"],
             DataSource::Coinbase => &["ETH-USD"],
+            DataSource::CryptoCap => &["TOTAL", "TOTAL3", "BTC.D"],
             _ => &[],
         };
         Ok(listed
@@ -220,6 +259,65 @@ mod tests {
     }
 
     #[test]
+    fn a_crypto_market_cap_matches_its_own_listing_as_a_substitute_not_as_the_same() {
+        for (text, name) in [("CRYPTOCAP:BTC.D", "BTC.D"), ("CRYPTOCAP:TOTAL", "TOTAL")] {
+            // Both count the top 125 coins, but from different data and with a different past.
+            let Match::Substitute(market) = resolve_text(text) else {
+                panic!("{text} not matched as a substitute");
+            };
+            assert_eq!(
+                (market.source, market.symbol.as_str()),
+                (DataSource::CryptoCap, name),
+                "{text}"
+            );
+        }
+        // A name TradingView has and the list lacks is not found, and its exchange is served.
+        assert_eq!(
+            resolve_text("CRYPTOCAP:USDC.D"),
+            Match::Unmatched(Unmatched::NotFound)
+        );
+    }
+
+    #[test]
+    fn a_toronto_ticker_is_yahoos_and_no_crypto_pair_stands_in_for_it() {
+        let toronto = |source, _: &str| {
+            Ok(match source {
+                DataSource::Yahoo => vec![hit(source, "RY.TO")],
+                _ => vec![hit(source, "HBTC")],
+            })
+        };
+        let Match::Exact(market) = resolve(&TvSymbol::read("TSX:RY").unwrap(), &toronto) else {
+            panic!("not matched");
+        };
+        assert_eq!(
+            (market.source, market.symbol.as_str()),
+            (DataSource::Yahoo, "RY.TO")
+        );
+        // A ticker that reads like a pair is still a stock's.
+        assert_eq!(
+            resolve(&TvSymbol::read("TSX:HBTC").unwrap(), &toronto),
+            Match::Unmatched(Unmatched::NotFound)
+        );
+    }
+
+    #[test]
+    fn a_tadawul_ticker_is_yahoos_with_the_saudi_suffix() {
+        let saudi = |source, _: &str| {
+            Ok(match source {
+                DataSource::Yahoo => vec![hit(source, "2222.SR")],
+                _ => vec![],
+            })
+        };
+        let Match::Exact(market) = resolve(&TvSymbol::read("TADAWUL:2222").unwrap(), &saudi) else {
+            panic!("not matched");
+        };
+        assert_eq!(
+            (market.source, market.symbol.as_str()),
+            (DataSource::Yahoo, "2222.SR")
+        );
+    }
+
+    #[test]
     fn the_symbols_own_exchange_wins() {
         let Match::Exact(market) = resolve_text("BINANCE:BTCUSDT") else {
             panic!();
@@ -229,7 +327,7 @@ mod tests {
 
     #[test]
     fn an_unserved_exchange_gets_the_same_pair_elsewhere() {
-        let Match::Substitute(market) = resolve_text("BITSTAMP:ETHUSD") else {
+        let Match::Substitute(market) = resolve_text("BITFINEX:ETHUSD") else {
             panic!();
         };
         assert_eq!(
@@ -241,7 +339,7 @@ mod tests {
     #[test]
     fn a_different_quote_is_never_substituted() {
         assert_eq!(
-            resolve_text("BITSTAMP:ETHEUR"),
+            resolve_text("BITFINEX:ETHEUR"),
             Match::Unmatched(Unmatched::Venue)
         );
         assert_eq!(
@@ -269,14 +367,107 @@ mod tests {
         );
     }
 
+    /// Yahoo Finance lists `AAPL` and `BRK-B`; Alpaca, keyed, `AAPL` and `BRK.B`.
+    fn stocks(
+        alpaca_keyed: bool,
+        alpaca_lists: &'static [&'static str],
+    ) -> impl Fn(DataSource, &str) -> Result<Vec<SearchResult>, ProviderError> {
+        move |source, query| {
+            let listed: &[&str] = match source {
+                DataSource::Alpaca if !alpaca_keyed => {
+                    return Err(ProviderError::new(source, ErrorKind::MissingKey));
+                }
+                DataSource::Alpaca => alpaca_lists,
+                DataSource::Yahoo => &["AAPL", "BRK-B"],
+                _ => &[],
+            };
+            Ok(listed
+                .iter()
+                .filter(|name| name.starts_with(query))
+                .map(|name| hit(source, name))
+                .collect())
+        }
+    }
+
+    fn resolve_stock(text: &str, search: &Search) -> Match {
+        resolve(&TvSymbol::read(text).unwrap(), search)
+    }
+
     #[test]
-    fn a_missing_key_and_a_dead_network_are_said() {
-        let no_key =
-            |source: DataSource, _: &str| Err(ProviderError::new(source, ErrorKind::MissingKey));
+    fn a_stock_without_an_alpaca_key_is_found_on_yahoo() {
+        let no_key = stocks(false, &[]);
+        for (text, name) in [("NASDAQ:AAPL", "AAPL"), ("NYSE:BRK.B", "BRK-B")] {
+            let Match::OtherProvider { market, needs_key } = resolve_stock(text, &no_key) else {
+                panic!("{text} not found on Yahoo");
+            };
+            assert_eq!(
+                (market.source, market.symbol.as_str()),
+                (DataSource::Yahoo, name)
+            );
+            assert!(needs_key, "{text}");
+        }
+        // Neither can say: the key might find it.
         assert_eq!(
-            resolve(&TvSymbol::read("NASDAQ:AAPL").unwrap(), &no_key),
+            resolve_stock("NASDAQ:NOPE", &no_key),
             Match::Unmatched(Unmatched::NeedsKey)
         );
+    }
+
+    #[test]
+    fn a_stock_alpaca_lists_is_alpacas() {
+        let Match::Exact(market) = resolve_stock("NYSE:BRK.B", &stocks(true, &["AAPL", "BRK.B"]))
+        else {
+            panic!("not Alpaca's");
+        };
+        assert_eq!(
+            (market.source, market.symbol.as_str()),
+            (DataSource::Alpaca, "BRK.B")
+        );
+    }
+
+    #[test]
+    fn a_stock_alpaca_does_not_list_is_found_on_yahoo() {
+        let keyed = stocks(true, &[]);
+        let Match::OtherProvider { market, needs_key } = resolve_stock("NASDAQ:AAPL", &keyed)
+        else {
+            panic!("not found on Yahoo");
+        };
+        assert_eq!(market.source, DataSource::Yahoo);
+        assert!(!needs_key);
+        assert_eq!(
+            resolve_stock("NASDAQ:NOPE", &keyed),
+            Match::Unmatched(Unmatched::NotFound)
+        );
+    }
+
+    #[test]
+    fn a_stock_whose_providers_do_not_answer_is_not_matched() {
+        let down = |down: DataSource| {
+            move |source: DataSource, query: &str| {
+                if source == down {
+                    Err(ProviderError::refused(source, "timeout"))
+                } else {
+                    stocks(false, &[])(source, query)
+                }
+            }
+        };
+        assert_eq!(
+            resolve_stock("NASDAQ:AAPL", &down(DataSource::Yahoo)),
+            Match::Unmatched(Unmatched::Unreachable)
+        );
+        // Alpaca, keyed, not answering is not replaced by Yahoo.
+        let alpaca_down = |source: DataSource, query: &str| match source {
+            DataSource::Alpaca => Err(ProviderError::refused(source, "timeout")),
+            _ => stocks(true, &[])(source, query),
+        };
+        assert_eq!(
+            resolve_stock("NASDAQ:AAPL", &alpaca_down),
+            Match::Unmatched(Unmatched::Unreachable)
+        );
+    }
+
+    #[test]
+    fn a_dead_network_is_said() {
         let down = |source: DataSource, _: &str| Err(ProviderError::refused(source, "timeout"));
         assert_eq!(
             resolve(&TvSymbol::read("BINANCE:BTCUSDT").unwrap(), &down),

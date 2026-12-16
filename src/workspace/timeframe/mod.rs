@@ -17,7 +17,7 @@ impl Chart {
     }
 
     /// Drops the candles of the timeframe the chart was on and asks for `timeframe`'s.
-    fn reload(&mut self, timeframe: Timeframe, ctx: &egui::Context) {
+    pub(super) fn reload(&mut self, timeframe: Timeframe, ctx: &egui::Context) {
         self.chart.reset_view();
         self.forget_candles();
         self.fetch(timeframe, ctx);
@@ -37,19 +37,23 @@ impl ChartWorkspace {
     }
 
     /// Links or unlinks the charts. Navigation settings move nothing: they take effect with the
-    /// next pan or zoom. Linking the timeframes puts every chart on the focused one's at once,
-    /// so that the switch never says something the charts do not show.
+    /// next pan or zoom. Linking the symbols or the timeframes puts every chart on the focused
+    /// one's at once, so that the switch never says something the charts do not show.
     pub fn set_sync(&mut self, sync: ChartSyncSettings, ctx: &egui::Context) {
         if self.sync == sync {
             return;
         }
         let relink = sync.timeframe && !self.sync.timeframe;
+        let link_symbols = sync.symbol && !self.sync.symbol;
         let focused = self.timeframe();
         let relinked = sync.timeframe && (relink || self.sync.relinked);
         self.sync = ChartSyncSettings { relinked, ..sync };
         self.sync_hub.reset();
         if relink {
             self.link_timeframes(focused, ctx);
+        }
+        if link_symbols {
+            self.link_symbols(ctx);
         }
     }
 

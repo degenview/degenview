@@ -22,7 +22,7 @@ impl ChartWorkspace {
         let shared_timeframe = self.shared_timeframe;
         let mut snapshot_demand = Vec::new();
         for chart in &mut self.charts {
-            if !chart.is_market() || !Self::supports_paper_trading(chart.source) {
+            if !chart.is_market() || !chart.source.has_tradable_price() {
                 continue;
             }
             let timeframe = chart.timeframe_in(shared_timeframe);
@@ -30,9 +30,14 @@ impl ChartWorkspace {
             if !self.trade.panel_visible && !host.tracks(&instrument.key) {
                 continue;
             }
-            // Bars that may be minutes old cannot price an order: those charts are priced from
+            // Bars that may be minutes old cannot price an order, and nor can a price made outside
+            // the regular session, which orders are not filled in: those charts are priced from
             // the market's real-time snapshot instead.
-            let quote = if chart.source.bars_are_real_time(timeframe) {
+            let quote = if chart.shown_session.is_regular()
+                && chart
+                    .source
+                    .bars_are_real_time(&chart.symbol, timeframe, chart.shown_session)
+            {
                 chart.candles.last().and_then(|candle| {
                     paper_quote(
                         instrument.key,
@@ -88,8 +93,7 @@ impl ChartWorkspace {
         let currency = account.map_or(PaperCurrency::Usd, |account| account.base_currency);
         for chart in &mut self.charts {
             let key = Self::paper_instrument(chart).key;
-            let chart_enabled =
-                enabled && chart.is_market() && Self::supports_paper_trading(chart.source);
+            let chart_enabled = enabled && chart.is_market() && chart.source.has_tradable_price();
             chart.chart.paper.trading_enabled = chart_enabled;
             chart.chart.paper.show_markers = chart_enabled;
             chart.chart.paper.currency = currency;
@@ -125,10 +129,6 @@ impl ChartWorkspace {
             chart.source.display_symbol(&chart.symbol),
             chart.source,
         )
-    }
-
-    pub(in crate::workspace) fn supports_paper_trading(source: DataSource) -> bool {
-        source != DataSource::CoinMarketCap
     }
 
     /// Runs what the chart overlay asked for and returns why any of it failed, for the panel to
@@ -238,18 +238,6 @@ mod tests {
     use degenview_market_core::Timeframe;
     use eframe::egui;
     use std::collections::HashMap;
-
-    #[test]
-    fn coinmarketcap_index_cards_are_not_paper_markets() {
-        assert!(!ChartWorkspace::supports_paper_trading(
-            DataSource::CoinMarketCap
-        ));
-        assert!(ChartWorkspace::supports_paper_trading(DataSource::Binance));
-        assert!(ChartWorkspace::supports_paper_trading(DataSource::Alpaca));
-        assert!(ChartWorkspace::supports_paper_trading(
-            DataSource::Polymarket
-        ));
-    }
 
     #[test]
     fn quote_carries_the_arrival_time_not_the_read_time() {

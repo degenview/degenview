@@ -143,6 +143,7 @@ fn columns(input: &mut std::iter::Peekable<std::str::Chars>) -> Option<Vec<Vec<u
 #[cfg(test)]
 mod tests {
     use super::*;
+    use degenview_chart_core::grid::PRESETS;
 
     fn of(code: &str) -> Vec<Vec<usize>> {
         Grid::of(code, 16).columns
@@ -155,6 +156,20 @@ mod tests {
         assert_eq!(of("3s"), [vec![0], vec![1, 2]]);
         assert_eq!(of("4"), [[0, 1], [2, 3]]);
         assert_eq!(of("2-1"), [vec![0, 1], vec![2]]);
+    }
+
+    #[test]
+    fn the_toolbars_presets_lie_as_tradingviews_do() {
+        // Where TradingView has a code for the shape. It has none for two beside three.
+        for (code, count) in [("s", 1), ("2h", 2), ("3s", 3), ("4", 4), ("6", 6)] {
+            let places: Vec<u64> = (0..count).collect();
+            let ours: Vec<Vec<usize>> = PRESETS[count as usize - 1]
+                .arrange(&places, &mut 100)
+                .iter()
+                .map(|column| column.chart_ids().iter().map(|&id| id as usize).collect())
+                .collect();
+            assert_eq!(of(code), ours, "{code}");
+        }
     }
 
     #[test]

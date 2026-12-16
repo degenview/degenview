@@ -2,6 +2,7 @@
 //! on a 16×16 grid, scaled to the target rect and tinted with one colour, so they stay crisp at
 //! any DPI and need no font or image loader.
 
+use degenview_market_core::market::quote::ExtendedSession;
 use eframe::egui::{
     Color32, CornerRadius, Mesh, Painter, Pos2, Rect, Response, Sense, Shape, Stroke, StrokeKind,
     Ui, Vec2, epaint::PathShape, pos2, vec2,
@@ -29,6 +30,8 @@ pub enum Icon {
     ChevronUp,
     ChevronRight,
     ChevronLeft,
+    /// Two chevrons pointing right: to the newest bar.
+    ChevronsRight,
     Maximize,
     Restore,
     ChevronUpDown,
@@ -42,6 +45,8 @@ pub enum Icon {
     TriangleFill,
     XmarkCircleFill,
     Xmark,
+    /// A thumbtack: keeps a panel where it is.
+    Pin,
     Sliders,
     Filter,
     CircleDashed,
@@ -77,6 +82,7 @@ pub enum Icon {
     Percent,
     Gauge,
     GaugeHigh,
+    GraphicsCard,
     Sparkles,
     ClockArrow,
     Flame,
@@ -145,6 +151,7 @@ pub enum Icon {
     CircleLeftHalfFill,
     Ruler,
     ArrowLeftRight,
+    ArrowUpDown,
     SpeakerWave,
     MacWindow,
     InfoCircle,
@@ -171,8 +178,13 @@ pub enum Icon {
     AlpacaMark,
     /// OANDA's mark: a check of three leaning bars.
     OandaMark,
+    /// CoinMarketCap's mark: a ring open at the lower right, and inside it a wave of two peaks
+    /// whose last stroke curls up and out to the ring.
+    CoinMarketCapMark,
+    /// SEC EDGAR's mark, our own and not the SEC's seal: a columned building with a pediment,
+    /// inside a ring. Public filings, kept in a public building.
+    SecEdgarMark,
     ChainLinked,
-    ChainBroken,
     DocText,
     ShareUp,
     Minus,
@@ -289,6 +301,72 @@ pub enum Icon {
 /// Stroke width on the 16 grid.
 const W: f32 = 1.35;
 
+/// Fills `outline` with a soft edge one pixel wide. epaint feathers its own shapes but draws a
+/// mesh as it is given, which leaves a small glyph jagged and drops its sharp tips on a 1x display.
+/// `triangles` cover the inside: indices below `outline.len()` are its points, and `2 * len` is
+/// `hub`, if there is one.
+fn fill_outline(
+    painter: &Painter,
+    outline: &[Pos2],
+    hub: Option<Pos2>,
+    triangles: impl Iterator<Item = [u32; 3]>,
+    color: Color32,
+) {
+    let n = outline.len();
+    let half = 0.5 / painter.pixels_per_point();
+    // Which way round the points go decides which side of an edge is outside.
+    let area: f32 = (0..n)
+        .map(|i| {
+            let (a, b) = (outline[i], outline[(i + 1) % n]);
+            a.x * b.y - b.x * a.y
+        })
+        .sum();
+    let outward = |from: Pos2, to: Pos2| {
+        let edge = (to - from).normalized();
+        vec2(edge.y, -edge.x) * area.signum()
+    };
+    let offsets: Vec<Vec2> = (0..n)
+        .map(|i| {
+            let before = outward(outline[(i + n - 1) % n], outline[i]);
+            let after = outward(outline[i], outline[(i + 1) % n]);
+            let miter = (before + after) / (1.0 + before.dot(after)).max(0.1);
+            // A sharp tip's miter would reach far past it.
+            miter * half * (2.0 / miter.length().max(2.0))
+        })
+        .collect();
+    let mut mesh = Mesh::default();
+    for (point, offset) in outline.iter().zip(&offsets) {
+        mesh.colored_vertex(*point - *offset, color);
+    }
+    for (point, offset) in outline.iter().zip(&offsets) {
+        mesh.colored_vertex(*point + *offset, Color32::TRANSPARENT);
+    }
+    if let Some(hub) = hub {
+        mesh.colored_vertex(hub, color);
+    }
+    for [a, b, c] in triangles {
+        mesh.add_triangle(a, b, c);
+    }
+    let n = n as u32;
+    for i in 0..n {
+        let next = (i + 1) % n;
+        mesh.add_triangle(i, next, n + i);
+        mesh.add_triangle(next, n + next, n + i);
+    }
+    painter.add(Shape::mesh(mesh));
+}
+
+impl Icon {
+    /// The mark of a price traded outside the regular session: the sun before the open, the moon
+    /// after the close and through the night, told apart by [`crate::ui::theme::extended_session`].
+    pub fn of_session(session: ExtendedSession) -> Self {
+        match session {
+            ExtendedSession::Pre => Self::SunMaxFill,
+            ExtendedSession::Post | ExtendedSession::Overnight => Self::MoonFill,
+        }
+    }
+}
+
 /// Draws `icon` centred in `rect`.
 pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
     let side = rect.width().min(rect.height());
@@ -305,17 +383,9 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
     let fill_poly = |points: Vec<Pos2>| {
         // Fan from the centroid so concave star-shaped polygons fill without artifacts.
         let centre = points.iter().fold(Vec2::ZERO, |a, p| a + p.to_vec2()) / points.len() as f32;
-        let centre = centre.to_pos2();
-        let mut mesh = Mesh::default();
-        mesh.colored_vertex(centre, color);
-        for point in &points {
-            mesh.colored_vertex(*point, color);
-        }
         let n = points.len() as u32;
-        for i in 0..n {
-            mesh.add_triangle(0, 1 + i, 1 + (i + 1) % n);
-        }
-        painter.add(Shape::mesh(mesh));
+        let fan = (0..n).map(|i| [2 * n, i, (i + 1) % n]);
+        fill_outline(painter, &points, Some(centre.to_pos2()), fan, color);
     };
     let round = |r: f32| CornerRadius::same((r * scale).round().clamp(0.0, 255.0) as u8);
     let rect_of = |a: Pos2, b: Pos2| Rect::from_two_pos(a, b);
@@ -432,16 +502,25 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             line(&[p(8.0, 8.0), p(8.0, 2.6)]);
             line(&[p(8.0, 8.0), p(13.3, 8.0)]);
         }
+
         Icon::Layers => {
-            for (left, top, right, bottom) in [(3.0, 2.0, 12.5, 10.0), (1.5, 5.0, 11.0, 13.0)] {
-                painter.rect_stroke(
-                    rect_of(p(left, top), p(right, bottom)),
-                    round(1.5),
-                    stroke,
-                    StrokeKind::Middle,
-                );
-            }
+            // Top: closed rounded diamond.
+            line(&arc(8.0, 4.24, 0.528, -116.565, -63.435));
+            line(&[p(8.236, 3.168), p(13.656, 5.877)]);
+            line(&arc(13.419, 6.35, 0.528, -63.435, 63.435));
+            line(&[p(13.656, 6.823), p(8.236, 9.532)]);
+            line(&arc(8.0, 9.06, 0.528, 63.435, 116.565));
+            line(&[p(7.764, 9.532), p(2.464, 6.823)]);
+            line(&arc(2.701, 6.35, 0.528, 116.565, 243.435));
+            line(&[p(2.464, 5.877), p(7.764, 3.168)]);
+            // Back: open rounded diamond.
+            line(&arc(2.06, 9.65, 0.66, 115.0, 180.0));
+            line(&[p(1.783, 10.25), p(7.459, 12.831)]);
+            line(&arc(8.004, 11.63, 1.32, 65.6, 114.4));
+            line(&[p(8.547, 12.831), p(14.217, 10.25)]);
+            line(&arc(13.94, 9.65, 0.66, 0.0, 65.0));
         }
+
         Icon::Folder | Icon::FolderPlus => {
             // The back with its tab, as one outline.
             line(&[
@@ -638,6 +717,10 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
         Icon::ChevronUp => line(&[p(3.5, 10.0), p(8.0, 5.5), p(12.5, 10.0)]),
         Icon::ChevronRight => line(&[p(6.0, 3.5), p(10.5, 8.0), p(6.0, 12.5)]),
         Icon::ChevronLeft => line(&[p(10.0, 3.5), p(5.5, 8.0), p(10.0, 12.5)]),
+        Icon::ChevronsRight => {
+            line(&[p(2.5, 3.5), p(7.0, 8.0), p(2.5, 12.5)]);
+            line(&[p(8.0, 3.5), p(12.5, 8.0), p(8.0, 12.5)]);
+        }
         // Four corners pointing out, and in.
         Icon::Maximize => {
             line(&[p(2.5, 6.0), p(2.5, 2.5), p(6.0, 2.5)]);
@@ -713,6 +796,17 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
         Icon::Xmark => {
             line(&[p(3.5, 3.5), p(12.5, 12.5)]);
             line(&[p(12.5, 3.5), p(3.5, 12.5)]);
+        }
+        Icon::Pin => {
+            closed(&[
+                p(5.6, 2.2),
+                p(10.4, 2.2),
+                p(10.4, 6.4),
+                p(12.2, 8.4),
+                p(3.8, 8.4),
+                p(5.6, 6.4),
+            ]);
+            line(&[p(8.0, 8.4), p(8.0, 13.8)]);
         }
         Icon::Sliders => {
             for (y, x) in [(3.5, 10.0), (8.0, 5.5), (12.5, 9.5)] {
@@ -996,6 +1090,17 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             let a = angle.to_radians();
             line(&[p(8.0, 9.0), p(8.0 + 4.3 * a.cos(), 9.0 + 4.3 * a.sin())]);
             circle(p(8.0, 9.0), 1.3, true);
+        }
+        // A processor die with its pins, and a core inside it.
+        Icon::GraphicsCard => {
+            closed(&[p(3.6, 3.6), p(12.4, 3.6), p(12.4, 12.4), p(3.6, 12.4)]);
+            circle(p(8.0, 8.0), 1.9, false);
+            for at in [6.2, 9.8] {
+                line(&[p(at, 1.2), p(at, 3.6)]);
+                line(&[p(at, 12.4), p(at, 14.8)]);
+                line(&[p(1.2, at), p(3.6, at)]);
+                line(&[p(12.4, at), p(14.8, at)]);
+            }
         }
         Icon::Sparkles => {
             sparkle(6.5, 9.5, 5.6);
@@ -1461,17 +1566,17 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
                 let a = (from + (to - from) * k as f32 / 24.0).to_radians();
                 p(cx + r * a.cos(), cy + r * a.sin())
             };
-            let mut mesh = Mesh::default();
-            for k in 0..=24 {
-                mesh.colored_vertex(along(8.0, 8.0, 6.3, 6.9, 263.1, k), color);
-                mesh.colored_vertex(along(11.2, 4.8, 5.0, 52.3, 217.6, k), color);
-                if k > 0 {
-                    let i = 2 * k as u32;
-                    mesh.add_triangle(i - 2, i - 1, i);
-                    mesh.add_triangle(i - 1, i, i + 1);
-                }
-            }
-            painter.add(Shape::mesh(mesh));
+            // Down the outer arc, back up the inner one; the horns are shared by both.
+            let mut outline: Vec<Pos2> = (0..=24)
+                .map(|k| along(8.0, 8.0, 6.3, 6.9, 263.1, k))
+                .collect();
+            outline.extend((1..24).rev().map(|k| along(11.2, 4.8, 5.0, 52.3, 217.6, k)));
+            let n = outline.len() as u32;
+            // Outer point `k` stands across from inner point `n - k`.
+            let across = move |k: u32| if k == 0 || k == 24 { k } else { n - k };
+            let strip = (1..=24_u32)
+                .flat_map(|k| [[k - 1, across(k - 1), k], [across(k - 1), k, across(k)]]);
+            fill_outline(painter, &outline, None, strip, color);
         }
         Icon::CircleLeftHalfFill => {
             circle(p(8.0, 8.0), 6.6, false);
@@ -2268,6 +2373,13 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             line(&[p(14.0, 10.8), p(2.5, 10.8)]);
             line(&[p(5.4, 8.0), p(2.5, 10.8), p(5.4, 13.6)]);
         }
+        // The same two arrows turned: a price goes up and down through a level.
+        Icon::ArrowUpDown => {
+            line(&[p(5.2, 2.0), p(5.2, 13.5)]);
+            line(&[p(2.4, 10.6), p(5.2, 13.5), p(8.0, 10.6)]);
+            line(&[p(10.8, 14.0), p(10.8, 2.5)]);
+            line(&[p(8.0, 5.4), p(10.8, 2.5), p(13.6, 5.4)]);
+        }
         Icon::SpeakerWave => {
             fill_poly(vec![
                 p(1.8, 6.0),
@@ -2389,6 +2501,28 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             line(&[p(2.0, 6.4), p(6.2, 13.4), p(10.8, 3.4)]);
             line(&[p(11.8, 8.2), p(14.4, 2.6)]);
         }
+        // The ring is open at the lower right, and the wave's last stroke drops to a valley and
+        // rises up and out through the opening.
+        Icon::CoinMarketCapMark => {
+            line(&arc(8.0, 8.0, 6.4, 54.0, 340.0));
+            line(&[
+                p(3.8, 11.4),
+                p(5.9, 5.5),
+                p(7.8, 9.5),
+                p(9.9, 5.5),
+                p(11.3, 9.9),
+                p(14.6, 7.4),
+            ]);
+        }
+        // A roof, three columns and a step, in a ring: a public building, not the SEC's seal.
+        Icon::SecEdgarMark => {
+            circle(p(8.0, 8.0), 6.6, false);
+            line(&[p(4.6, 6.6), p(8.0, 4.1), p(11.4, 6.6)]);
+            for x in [5.9, 8.0, 10.1] {
+                line(&[p(x, 8.0), p(x, 10.8)]);
+            }
+            line(&[p(4.6, 11.9), p(11.4, 11.9)]);
+        }
         Icon::Link => {
             line(&[p(6.8, 9.2), p(9.2, 6.8)]);
             line(&[
@@ -2412,12 +2546,6 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
         Icon::ChainLinked => {
             closed(&capsule(5.3, 10.7, 2.3, 2.3, -45.0));
             closed(&capsule(10.7, 5.3, 2.3, 2.3, -45.0));
-        }
-        // The same links pulled apart, with a cut between them.
-        Icon::ChainBroken => {
-            closed(&capsule(4.3, 11.7, 1.5, 2.2, -45.0));
-            closed(&capsule(11.7, 4.3, 1.5, 2.2, -45.0));
-            line(&[p(5.2, 5.2), p(10.8, 10.8)]);
         }
         Icon::Target => {
             circle(p(8.0, 8.0), 6.2, false);
@@ -2524,6 +2652,45 @@ mod tests {
     use eframe::egui::{self, pos2};
 
     #[test]
+    fn filled_icons_have_a_soft_edge() {
+        let ctx = egui::Context::default();
+        for icon in [Icon::StarFill, Icon::PlayFill, Icon::MoonFill] {
+            let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+                let rect = Rect::from_min_size(pos2(10.0, 10.0), Vec2::splat(14.0));
+                paint(ui.painter(), rect, icon, Color32::WHITE);
+            });
+            output.textures_delta.clear();
+            let mesh = output
+                .shapes
+                .iter()
+                .find_map(|clipped| match &clipped.shape {
+                    Shape::Mesh(mesh) => Some(mesh),
+                    _ => None,
+                })
+                .expect("a filled icon is a mesh");
+            let solid = mesh.vertices.iter().filter(|v| v.color == Color32::WHITE);
+            let faded = mesh
+                .vertices
+                .iter()
+                .filter(|v| v.color == Color32::TRANSPARENT);
+            assert!(faded.clone().count() > 2, "{icon:?} has a hard edge");
+            // The fade lies outside the solid part, a pixel further on each side.
+            let top = |vertices: &mut dyn Iterator<Item = &egui::epaint::Vertex>| {
+                vertices.map(|v| v.pos.y).fold(f32::MAX, f32::min)
+            };
+            assert!(
+                top(&mut faded.clone()) < top(&mut solid.clone()),
+                "{icon:?}"
+            );
+            let indices = mesh
+                .indices
+                .iter()
+                .all(|&i| (i as usize) < mesh.vertices.len());
+            assert!(indices, "{icon:?} points past its vertices");
+        }
+    }
+
+    #[test]
     fn every_icon_paints_shapes() {
         use Icon::*;
         let all = [
@@ -2534,6 +2701,8 @@ mod tests {
             ChartUptrend,
             AlpacaMark,
             OandaMark,
+            CoinMarketCapMark,
+            SecEdgarMark,
             TiingoMark,
             RectLeft,
             RectTop,
@@ -2549,6 +2718,7 @@ mod tests {
             ChevronUp,
             ChevronRight,
             ChevronLeft,
+            ChevronsRight,
             Maximize,
             Restore,
             ChevronUpDown,
@@ -2593,6 +2763,7 @@ mod tests {
             Percent,
             Gauge,
             GaugeHigh,
+            GraphicsCard,
             Sparkles,
             ClockArrow,
             Flame,
@@ -2645,6 +2816,7 @@ mod tests {
             CircleLeftHalfFill,
             Ruler,
             ArrowLeftRight,
+            ArrowUpDown,
             SpeakerWave,
             MacWindow,
             InfoCircle,
@@ -2662,7 +2834,6 @@ mod tests {
             PriceScale,
             XLogo,
             ChainLinked,
-            ChainBroken,
             DocText,
             ShareUp,
             Minus,
@@ -2823,11 +2994,16 @@ mod tests {
         }
         let icons = [
             Icon::AngleBrackets,
+            Icon::GraphicsCard,
             Icon::AlpacaMark,
             Icon::OandaMark,
+            Icon::TiingoMark,
+            Icon::CoinMarketCapMark,
+            Icon::SecEdgarMark,
             Icon::ArrowLeftRight,
+            Icon::ArrowUpDown,
         ];
-        let mut screen = Screen::new(egui::vec2(360.0, 220.0));
+        let mut screen = Screen::new(egui::vec2(12.0 + icons.len() as f32 * 86.0, 220.0));
         let mut last = None;
         for _ in 0..3 {
             last = Some(screen.run(Vec::new(), |ui| {
@@ -2841,7 +3017,10 @@ mod tests {
                 {
                     let top = row as f32 * 110.0;
                     painter.rect_filled(
-                        Rect::from_min_size(pos2(0.0, top), egui::vec2(360.0, 110.0)),
+                        Rect::from_min_size(
+                            pos2(0.0, top),
+                            egui::vec2(12.0 + icons.len() as f32 * 86.0, 110.0),
+                        ),
                         0.0,
                         ground,
                     );

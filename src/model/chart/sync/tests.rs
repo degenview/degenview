@@ -62,18 +62,21 @@ const POSITION: ChartSyncSettings = ChartSyncSettings {
     relinked: false,
     horizontal_position: true,
     horizontal_zoom: false,
+    symbol: false,
 };
 const ZOOM: ChartSyncSettings = ChartSyncSettings {
     timeframe: true,
     relinked: false,
     horizontal_position: false,
     horizontal_zoom: true,
+    symbol: false,
 };
 const BOTH: ChartSyncSettings = ChartSyncSettings {
     timeframe: true,
     relinked: false,
     horizontal_position: true,
     horizontal_zoom: true,
+    symbol: false,
 };
 
 /// The change a leader's navigation from `before` to `after` makes.
@@ -1414,4 +1417,23 @@ fn a_scrolled_back_range_over_uneven_slots_allows_for_the_free_slots_on_bars() {
             followed.viewport
         );
     }
+}
+
+#[test]
+fn the_hours_around_a_stocks_session_mark_its_own_date() {
+    let days = weekdays_stamped(Some(Grid::UsEquities), 5 * HOUR);
+    // Tuesday the 3rd is slot 1. New York is five hours behind UTC: 19:00 there is already
+    // Wednesday in UTC.
+    let ny = |day: i64, hour: i64| date(day) + (hour + 5) * HOUR;
+    let evening = candles(
+        Some(Grid::UsExtended),
+        Timeframe::HOUR_1,
+        &[ny(2, 10), ny(2, 19)],
+    );
+    assert_eq!(marked(&evening, 0.5, &days), 1.0);
+    assert_eq!(marked(&evening, 1.5, &days), 1.0, "post market");
+    // A night counts for the date it leads into.
+    let night = candles(Some(Grid::Us24h), Timeframe::HOUR_1, &[ny(2, 21), ny(3, 3)]);
+    assert_eq!(marked(&night, 0.5, &days), 2.0);
+    assert_eq!(marked(&night, 1.5, &days), 2.0);
 }

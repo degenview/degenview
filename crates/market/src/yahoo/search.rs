@@ -1,19 +1,28 @@
 //! Symbol search: `v1/finance/search?q=` answers `{"quotes":[{"symbol","shortname","longname",
-//! "quoteType","exchange"}]}`. Only US stocks and ETFs are kept from it (a `.L` or `.DE` listing, a
-//! currency, a future and a crypto asset are others' to chart, and sit on other time grids). The
-//! indices are not asked for: they are the venue's own list
-//! ([`degenview_market_core::market::index`]), which knows the tickers Yahoo's search does not
-//! (`SPX` is `^GSPC`). Adapted from yfinance-rs (MIT), see `NOTICE.md`.
+//! "quoteType","exchange"}]}`. US stocks and ETFs plus the supported listings abroad
+//! ([`degenview_market_core::market::yahoo_listing`]) are kept from it. The indices, futures and
+//! currency pairs are not asked for: they are the venue's own lists
+//! ([`degenview_market_core::market::index`], [`degenview_market_core::market::contract`]), which
+//! know the tickers Yahoo's search does not (`SPX` is `^GSPC`, `GOLD` is `GC=F`). Nor is an option
+//! contract typed whole (`AAPL261218C00200000`): its symbol says what it is. Adapted from
+//! yfinance-rs (MIT), see `NOTICE.md`.
 
 use super::Yahoo;
 use super::auth::Auth;
-use super::wire::{LIST_STATUSES, SEARCH_URL, exchange_name, is_symbol, is_us_stock, json};
+use super::wire::{
+    LIST_STATUSES, QUOTE_URL, SEARCH_URL, exchange_name, is_charted, is_listed_abroad, is_symbol,
+    is_us_stock, json,
+};
 use crate::error::ProviderError;
 use crate::venue::search::{Cut, Found, NAME_SEPARATOR, SearchResult, StockListing, SymbolSearch};
 use degenview_market_core::DataSource;
 use degenview_market_core::market::asset_name::company_name;
+use degenview_market_core::market::contract::{self, Contract};
 use degenview_market_core::market::index::{self, StockIndex};
+use degenview_market_core::market::option::{self, OptionContract};
+use degenview_market_core::market::yahoo_listing;
 use serde_json::Value;
+use std::collections::HashSet;
 
 /// How many hits one search asks Yahoo for; the app ranks and cuts them.
 const HITS: usize = 30;
@@ -29,14 +38,18 @@ impl SymbolSearch for Yahoo {
         Ok(found)
     }
 
-    /// The indices: their list is this venue's own, and their candles do not come through the
-    /// search, so a search Yahoo refuses (a rate limit) need not hide them.
+    /// The indices, futures and currency pairs: their lists are this venue's own, and their candles
+    /// do not come through the search, so a search Yahoo refuses (a rate limit) need not hide them.
     fn known_tickers(&self, query: &str) -> Found {
         let query = query.trim();
         if query.is_empty() {
             return Found::none();
         }
-        let hits = index::matching(query).map(index_hit).collect();
+        let hits = index::matching(query)
+            .map(index_hit)
+            .chain(contract::matching(query).map(contract_hit))
+            .chain(option::parse(query).map(|contract| option_hit(query, &contract)))
+            .collect();
         Found::ranked(hits, query.to_uppercase(), Cut::First(HITS))
     }
 }
@@ -49,20 +62,49 @@ impl Yahoo {
             crate::url::encode_component(query)
         );
         let body = self.send(&url, Auth::Crumb, LIST_STATUSES)?;
-        parse_hits(&body)
+        let mut hits = parse_hits(&body)?;
+        self.keep_confirmed_listings(&mut hits);
+        Ok(hits)
     }
 
-    /// What Yahoo lists `ticker` as, for a chart's header: the company and the exchange as
-    /// TradingView names it. `None` for a ticker that is no US stock or ETF it lists.
+    /// Search names no currency, so a listing abroad is a hit only on its suffix. Its quote does:
+    /// the ones that Yahoo prices in another currency than the suffix's (a dollar fund on a
+    /// supported exchange) cannot be charted, and are dropped here rather than offered and refused.
+    /// With no answer (a rate limit, a network failure) they are kept as they came: the chart
+    /// checks the currency again, and a hiccup must not hide every listing abroad.
+    fn keep_confirmed_listings(&self, hits: &mut Vec<SearchResult>) {
+        let foreign: Vec<String> = hits
+            .iter()
+            .filter(|hit| is_foreign_listing(&hit.full_symbol))
+            .map(|hit| crate::url::encode_component(&hit.full_symbol))
+            .collect();
+        if foreign.is_empty() {
+            return;
+        }
+        let url = format!("{QUOTE_URL}?symbols={}", foreign.join(","));
+        let confirmed = self
+            .send(&url, Auth::Crumb, LIST_STATUSES)
+            .ok()
+            .and_then(|body| confirmed_symbols(&body).ok());
+        retain_confirmed(hits, confirmed.as_ref());
+    }
+
+    /// What Yahoo lists `ticker` as, for a chart's header: the company and, for US listings, the
+    /// exchange as TradingView names it. `None` for a ticker outside the supported stock and ETF set.
     pub fn stock_listing(&self, ticker: &str) -> Result<Option<StockListing>, ProviderError> {
         let ticker = ticker.trim();
         if !is_symbol(ticker) {
             return Ok(None);
         }
-        // An index is named by the list, and listed on no exchange.
-        if let Some(index) = index::find(ticker) {
+        // An index, a future or a currency pair is named by its list, an option by its symbol,
+        // and none of them is listed on an exchange of its own.
+        let named = index::find(ticker)
+            .map(|index| index.name.to_owned())
+            .or_else(|| contract::find(ticker).map(|contract| contract.name.to_owned()))
+            .or_else(|| option::parse(ticker).map(|contract| contract.name()));
+        if let Some(company) = named {
             return Ok(Some(StockListing {
-                company: index.name.to_owned(),
+                company,
                 exchange: None,
             }));
         }
@@ -75,12 +117,74 @@ impl Yahoo {
     }
 }
 
+/// Whether `symbol` is a listing outside the US that the venue charts: a suffix, not a US share
+/// class (`BRK.B`).
+fn is_foreign_listing(symbol: &str) -> bool {
+    yahoo_listing::find(symbol).is_some()
+}
+
+/// `hits` without the listings abroad that `confirmed` (what Yahoo answered, `None` for no
+/// answer) does not hold.
+fn retain_confirmed(hits: &mut Vec<SearchResult>, confirmed: Option<&HashSet<String>>) {
+    let Some(confirmed) = confirmed else {
+        return;
+    };
+    hits.retain(|hit| {
+        !is_foreign_listing(&hit.full_symbol) || confirmed.contains(&hit.full_symbol)
+    });
+}
+
+/// The symbols of a quote answer that are charted as Yahoo describes them, with the currency it
+/// quotes them in.
+fn confirmed_symbols(body: &str) -> Result<HashSet<String>, ProviderError> {
+    let value = json(body)?;
+    let results = value
+        .pointer("/quoteResponse/result")
+        .and_then(Value::as_array)
+        .ok_or_else(|| ProviderError::malformed(DataSource::Yahoo, "no quote result"))?;
+    Ok(results
+        .iter()
+        .filter_map(|entry| {
+            let text = |name: &str| entry.get(name).and_then(Value::as_str);
+            let symbol = text("symbol")?;
+            // A quote with no currency confirms nothing.
+            text("currency")?;
+            is_charted(
+                symbol,
+                text("exchange"),
+                text("quoteType"),
+                text("currency"),
+            )
+            .then(|| symbol.to_uppercase())
+        })
+        .collect())
+}
+
 /// A listed index as a hit, named as stocks are: `^GSPC — S&P 500`.
 fn index_hit(index: &StockIndex) -> SearchResult {
     SearchResult::new(
         DataSource::Yahoo,
         format!("{}{NAME_SEPARATOR}{}", index.symbol, index.name),
         index.symbol,
+    )
+}
+
+/// A listed future or currency pair as a hit: `GC=F — Gold`.
+fn contract_hit(contract: &Contract) -> SearchResult {
+    SearchResult::new(
+        DataSource::Yahoo,
+        format!("{}{NAME_SEPARATOR}{}", contract.symbol, contract.name),
+        contract.symbol,
+    )
+}
+
+/// An option contract as a hit: `AAPL261218C00200000 — AAPL Dec 18 2026 200 Call`.
+fn option_hit(symbol: &str, contract: &OptionContract) -> SearchResult {
+    let symbol = symbol.to_uppercase();
+    SearchResult::new(
+        DataSource::Yahoo,
+        format!("{symbol}{NAME_SEPARATOR}{}", contract.name()),
+        symbol,
     )
 }
 
@@ -92,9 +196,11 @@ fn parse_listing(body: &str, ticker: &str) -> Result<Option<StockListing>, Provi
         .ok_or_else(|| ProviderError::malformed(DataSource::Yahoo, "no quotes"))?;
     Ok(quotes.iter().find_map(|quote| {
         let text = |name: &str| quote.get(name).and_then(Value::as_str).map(str::trim);
-        if !text("symbol")?.eq_ignore_ascii_case(ticker)
-            || !is_us_stock(text("exchange"), text("quoteType"), Some("USD"))
-        {
+        if !text("symbol")?.eq_ignore_ascii_case(ticker) {
+            return None;
+        }
+        let us_listing = is_us_stock(text("exchange"), text("quoteType"), Some("USD"));
+        if !us_listing && !is_listed_abroad(ticker, text("quoteType"), text("currency")) {
             return None;
         }
         let name = text("longname")
@@ -102,7 +208,12 @@ fn parse_listing(body: &str, ticker: &str) -> Result<Option<StockListing>, Provi
             .filter(|name| !name.is_empty())?;
         Some(StockListing {
             company: company_name(name),
-            exchange: text("exchange").map(|code| exchange_name(code).to_owned()),
+            exchange: if us_listing {
+                text("exchange").map(exchange_name)
+            } else {
+                yahoo_listing::find(ticker).and_then(|listing| listing.exchange)
+            }
+            .map(str::to_owned),
         })
     }))
 }
@@ -116,12 +227,14 @@ fn parse_hits(body: &str) -> Result<Vec<SearchResult>, ProviderError> {
     Ok(quotes.iter().filter_map(hit).collect())
 }
 
-/// One quote as a hit: a US equity or ETF with a ticker, named by its long name, else its short.
+/// A supported equity or ETF with a ticker, named by its long name, else its short.
 fn hit(quote: &Value) -> Option<SearchResult> {
     let text = |name: &str| quote.get(name).and_then(Value::as_str).map(str::trim);
     let symbol = text("symbol").filter(|symbol| is_symbol(symbol))?;
-    // A hit names no currency: dollars follow from the exchange, and the chart checks it.
-    if !is_us_stock(text("exchange"), text("quoteType"), Some("USD")) {
+    // The chart validates any currency Yahoo includes in the search result.
+    if !(is_us_stock(text("exchange"), text("quoteType"), Some("USD"))
+        || is_listed_abroad(symbol, text("quoteType"), text("currency")))
+    {
         return None;
     }
     let symbol = symbol.to_uppercase();
@@ -132,7 +245,7 @@ fn hit(quote: &Value) -> Option<SearchResult> {
         Some(name) => format!("{symbol}{NAME_SEPARATOR}{name}"),
         None => symbol.clone(),
     };
-    Some(SearchResult::new(DataSource::Yahoo, label, symbol))
+    Some(SearchResult::new(DataSource::Yahoo, label, symbol).fund(text("quoteType") == Some("ETF")))
 }
 
 #[cfg(test)]
@@ -156,6 +269,110 @@ mod tests {
             ]
         );
         assert!(hits.iter().all(|hit| hit.source == DataSource::Yahoo));
+        // Yahoo's own `quoteType` says which of them is a fund.
+        assert_eq!(
+            hits.iter().map(|hit| hit.etf).collect::<Vec<_>>(),
+            [false, true]
+        );
+    }
+
+    #[test]
+    fn a_recognized_foreign_etf_is_a_search_hit_but_a_foreign_share_is_not() {
+        let body = r#"{"quotes":[
+            {"symbol":"DCAM.PA","shortname":"Ducalion Capital Acquisition","quoteType":"ETF","exchange":"PAR","currency":"EUR"},
+            {"symbol":"VOD.L","shortname":"Vodafone Group","quoteType":"EQUITY","exchange":"LSE","currency":"GBP"}]}"#;
+        let hits = parse_hits(body).expect("hits");
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].full_symbol, "DCAM.PA");
+        assert!(hits[0].etf);
+    }
+
+    #[test]
+    fn a_quote_in_another_currency_than_the_suffixs_confirms_no_listing() {
+        let body = r#"{"quoteResponse":{"result":[
+            {"symbol":"DCAM.PA","exchange":"PAR","quoteType":"ETF","currency":"EUR"},
+            {"symbol":"CSPX.AS","exchange":"AMS","quoteType":"ETF","currency":"USD"},
+            {"symbol":"NOCUR.PA","exchange":"PAR","quoteType":"ETF"}]}}"#;
+        let confirmed = confirmed_symbols(body).expect("quotes");
+        assert!(confirmed.contains("DCAM.PA"));
+        assert!(!confirmed.contains("CSPX.AS"));
+        assert!(!confirmed.contains("NOCUR.PA"));
+        let hit = |symbol: &str| SearchResult::new(DataSource::Yahoo, symbol.to_owned(), symbol);
+        let mut hits = vec![hit("AAPL"), hit("DCAM.PA"), hit("CSPX.AS")];
+        retain_confirmed(&mut hits, None);
+        assert_eq!(hits.len(), 3, "no answer hides nothing");
+        retain_confirmed(&mut hits, Some(&confirmed));
+        let kept: Vec<_> = hits.iter().map(|hit| hit.full_symbol.as_str()).collect();
+        assert_eq!(kept, ["AAPL", "DCAM.PA"]);
+        assert!(is_foreign_listing("DCAM.PA"));
+        assert!(!is_foreign_listing("BRK.B"));
+    }
+
+    /// As Yahoo answered `RY.TO`, `VDY` and `RY` on 2026-12-10: search names no currency, and the
+    /// listings on exchanges the app does not know are left out.
+    #[test]
+    fn toronto_shares_and_etfs_are_hits_with_their_exchange() {
+        let body = r#"{"quotes":[
+            {"symbol":"RY.TO","longname":"Royal Bank of Canada","quoteType":"EQUITY","exchange":"TOR"},
+            {"symbol":"VDY.TO","longname":"Vanguard FTSE Canadian High Dividend Yield Index ETF","quoteType":"ETF","exchange":"TOR"},
+            {"symbol":"VML.V","shortname":"Viscount Mining Corp.","quoteType":"EQUITY","exchange":"VAN"},
+            {"symbol":"VDY.NE","shortname":"VANGUARD FTSE CANADIAN HIGH DIV","quoteType":"ETF","exchange":"NEO"},
+            {"symbol":"VDY.DU","shortname":"OneSpan Inc","quoteType":"EQUITY","exchange":"DUS"}]}"#;
+        let hits = parse_hits(body).expect("hits");
+        let symbols: Vec<_> = hits.iter().map(|hit| hit.full_symbol.as_str()).collect();
+        assert_eq!(symbols, ["RY.TO", "VDY.TO", "VML.V"]);
+        let listing = parse_listing(body, "RY.TO")
+            .expect("answer")
+            .expect("listed");
+        assert_eq!(listing.company, "Royal Bank of Canada");
+        assert_eq!(listing.exchange.as_deref(), Some("TSX"));
+        let quotes = r#"{"quoteResponse":{"result":[
+            {"symbol":"RY.TO","exchange":"TOR","quoteType":"EQUITY","currency":"CAD"},
+            {"symbol":"DLR-U.TO","exchange":"TOR","quoteType":"ETF","currency":"USD"}]}}"#;
+        let confirmed = confirmed_symbols(quotes).expect("quotes");
+        assert_eq!(confirmed.len(), 2);
+    }
+
+    /// As Yahoo answered `2222.SR`, `aramco` and its quote on 2026-12-15: exchange `SAU`, riyals.
+    #[test]
+    fn saudi_shares_are_hits_with_their_exchange_when_their_currency_agrees() {
+        let body = r#"{"quotes":[
+            {"symbol":"2222.SR","longname":"Saudi Arabian Oil Company","shortname":"Saudi Arabian Oil Co.","quoteType":"EQUITY","exchange":"SAU"},
+            {"symbol":"2223.SR","shortname":"LUBEREF","quoteType":"EQUITY","exchange":"SAU"},
+            {"symbol":"2222.SR.X","shortname":"Not a listing","quoteType":"EQUITY","exchange":"SAU"}]}"#;
+        let hits = parse_hits(body).expect("hits");
+        let symbols: Vec<_> = hits.iter().map(|hit| hit.full_symbol.as_str()).collect();
+        assert_eq!(symbols, ["2222.SR", "2223.SR"]);
+        let listing = parse_listing(body, "2222.SR")
+            .expect("answer")
+            .expect("listed");
+        assert_eq!(listing.company, "Saudi Arabian Oil Company");
+        assert_eq!(listing.exchange.as_deref(), Some("TADAWUL"));
+        assert!(is_foreign_listing("2222.SR"));
+        let quotes = r#"{"quoteResponse":{"result":[
+            {"symbol":"2222.SR","exchange":"SAU","quoteType":"EQUITY","currency":"SAR"},
+            {"symbol":"2223.SR","exchange":"SAU","quoteType":"EQUITY","currency":"USD"}]}}"#;
+        let confirmed = confirmed_symbols(quotes).expect("quotes");
+        assert!(confirmed.contains("2222.SR") && !confirmed.contains("2223.SR"));
+    }
+
+    #[test]
+    fn a_stock_is_a_hit_whichever_code_yahoo_gives_its_exchange() {
+        // As some of Yahoo's servers answer: Nasdaq as `NAS`, the NYSE as `NYSE`.
+        let body = r#"{"quotes":[
+            {"exchange":"NAS","shortname":"Costco Wholesale Corp","quoteType":"EQUITY","symbol":"COST","longname":"Costco Wholesale Corporation"},
+            {"exchange":"NYSE","shortname":"Costamare Inc","quoteType":"EQUITY","symbol":"CMRE"},
+            {"exchange":"MEX","shortname":"Costco Wholesale Corp","quoteType":"EQUITY","symbol":"COST.MX"}]}"#;
+        let hits: Vec<_> = parse_hits(body)
+            .expect("hits")
+            .into_iter()
+            .map(|hit| hit.full_symbol)
+            .collect();
+        assert_eq!(hits, ["COST", "CMRE"]);
+        let listing = parse_listing(body, "COST")
+            .expect("answer")
+            .expect("listed");
+        assert_eq!(listing.exchange.as_deref(), Some("NASDAQ"));
     }
 
     #[test]
@@ -239,5 +456,13 @@ mod tests {
         // A London listing and an unknown ticker are no listing.
         assert_eq!(parse_listing(SEARCH, "APC.DE").expect("answer"), None);
         assert_eq!(parse_listing(SEARCH, "NOPE").expect("answer"), None);
+
+        let paris = r#"{"quotes":[{"symbol":"DCAM.PA","longname":"Amundi ETF",
+        "quoteType":"ETF","exchange":"PAR","currency":"EUR"}]}"#;
+        let listing = parse_listing(paris, "DCAM.PA")
+            .expect("answer")
+            .expect("listed");
+        assert_eq!(listing.company, "Amundi ETF");
+        assert_eq!(listing.exchange, None);
     }
 }

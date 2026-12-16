@@ -566,6 +566,7 @@ fn a_zoom_waits_for_a_chart_that_has_no_bars_yet() {
         relinked: false,
         horizontal_position: false,
         horizontal_zoom: true,
+        symbol: false,
     };
     let bars: Vec<_> = (0..400)
         .map(|index| super::super::test_support::candle(index * 60_000, 1.0))

@@ -74,81 +74,68 @@ impl Work<'_> {
         let mut insert = Some(remote_drawing);
         // Where an updated drawing replaces the local one; `None` appends a new one on top.
         let mut replace_at = spot.position;
-        match spot.position {
-            None => {
-                // Absent locally. If this Mac deleted it, the remote edit wins and the pending
-                // delete is dropped.
-                self.store
-                    .cancel_outbox(EntityKind::LayoutDrawing, &sync_id)?;
-            }
-            Some(position) => {
-                let local_value = self.rows("saved_view")?[spot.row_index]["charts"]
-                    [spot.chart_index]["drawings"][position]
-                    .clone();
-                let projected = serde_json::json!({ "drawing": local_value });
-                let local_hash = sha256_hex(&canonical_json(&projected));
-                if local_hash == remote_hash {
-                    insert = None;
-                    replace_at = None;
-                } else {
-                    let unchanged = meta.as_ref().is_some_and(|m| {
-                        !m.deleted && m.synced_hash.as_deref() == Some(local_hash.as_str())
-                    });
-                    let never_synced = meta
+        if let Some(position) = spot.position {
+            let local_value = self.rows("saved_view")?[spot.row_index]["charts"][spot.chart_index]
+                ["drawings"][position]
+                .clone();
+            let projected = serde_json::json!({ "drawing": local_value });
+            let local_hash = sha256_hex(&canonical_json(&projected));
+            if local_hash == remote_hash {
+                insert = None;
+                replace_at = None;
+            } else {
+                let unchanged = meta.as_ref().is_some_and(|m| {
+                    !m.deleted && m.synced_hash.as_deref() == Some(local_hash.as_str())
+                });
+                let never_synced = meta
+                    .as_ref()
+                    .is_none_or(|m| m.synced_hash.is_none() && !m.deleted);
+                if unchanged {
+                    if meta
                         .as_ref()
-                        .is_none_or(|m| m.synced_hash.is_none() && !m.deleted);
-                    if unchanged {
-                        if meta
-                            .as_ref()
-                            .is_some_and(|m| m.revision as u64 > record.record.revision)
-                        {
-                            self.report.kept_local += 1;
-                            return Ok(());
-                        }
-                    } else if never_synced {
-                        // Two Macs gave different drawings the same per-chart id. Keep both: the
-                        // local one moves to a fresh id and uploads as a new drawing.
-                        let row = self.rows("saved_view")?[spot.row_index].clone();
-                        let fresh = next_drawing_id(&row, chart, &[drawing_id_number]);
-                        let rows = self.rows("saved_view")?;
-                        renumber_drawing(
-                            &mut rows[spot.row_index],
-                            chart,
-                            drawing_id_number,
-                            fresh,
-                        );
-                        self.dirty.insert("saved_view");
-                        replace_at = None;
-                        self.report.conflicts += 1;
-                    } else {
-                        let modified = self
-                            .store
-                            .outbox_entry(EntityKind::LayoutDrawing, &sync_id)?
-                            .map_or(self.ctx.now_ms, |row| row.queued_ms);
-                        let outcome = merge(
-                            EntityKind::LayoutDrawing,
-                            None,
-                            Side {
-                                value: &projected,
-                                stamp: Stamp::new(
-                                    meta.as_ref().map_or(1, |m| m.revision.max(1)) as u64,
-                                    modified,
-                                    self.ctx.device_id.clone(),
-                                ),
-                            },
-                            Side {
-                                value: &record.value,
-                                stamp: Stamp::new(
-                                    record.record.revision,
-                                    record.record.modified_ms,
-                                    record.record.origin_device.clone(),
-                                ),
-                            },
-                        );
-                        let (Outcome::Resolved(value) | Outcome::Conflict { winner: value, .. }) =
-                            outcome;
-                        insert = value.get("drawing").cloned();
+                        .is_some_and(|m| m.revision as u64 > record.record.revision)
+                    {
+                        self.report.kept_local += 1;
+                        return Ok(());
                     }
+                } else if never_synced {
+                    // Two Macs gave different drawings the same per-chart id. Keep both: the
+                    // local one moves to a fresh id and uploads as a new drawing.
+                    let row = self.rows("saved_view")?[spot.row_index].clone();
+                    let fresh = next_drawing_id(&row, chart, &[drawing_id_number]);
+                    let rows = self.rows("saved_view")?;
+                    renumber_drawing(&mut rows[spot.row_index], chart, drawing_id_number, fresh);
+                    self.dirty.insert("saved_view");
+                    replace_at = None;
+                    self.report.conflicts += 1;
+                } else {
+                    let modified = self
+                        .store
+                        .outbox_entry(EntityKind::LayoutDrawing, &sync_id)?
+                        .map_or(self.ctx.now_ms, |row| row.queued_ms);
+                    let outcome = merge(
+                        EntityKind::LayoutDrawing,
+                        None,
+                        Side {
+                            value: &projected,
+                            stamp: Stamp::new(
+                                meta.as_ref().map_or(1, |m| m.revision.max(1)) as u64,
+                                modified,
+                                self.ctx.device_id.clone(),
+                            ),
+                        },
+                        Side {
+                            value: &record.value,
+                            stamp: Stamp::new(
+                                record.record.revision,
+                                record.record.modified_ms,
+                                record.record.origin_device.clone(),
+                            ),
+                        },
+                    );
+                    let (Outcome::Resolved(value) | Outcome::Conflict { winner: value, .. }) =
+                        outcome;
+                    insert = value.get("drawing").cloned();
                 }
             }
         }

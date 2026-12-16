@@ -8,8 +8,8 @@
 //! of the old text.
 
 use crate::i18n::tr;
-use degenview_brokers::coinbase;
-use degenview_brokers::{CredentialField, Descriptor};
+use degenview_brokers::{CredentialField, Descriptor, FieldChoice};
+use degenview_brokers::{alpaca, binance, coinbase, kraken, okx};
 
 /// How to create a credential, one entry per step.
 pub fn setup_steps(descriptor: &Descriptor) -> Vec<String> {
@@ -21,6 +21,84 @@ pub fn setup_steps(descriptor: &Descriptor) -> Vec<String> {
             tr!("Tick View, and Trade only if you want to place orders from DegenView."),
             tr!("Do not tick Transfer. DegenView never moves funds and does not need it."),
             tr!("Copy the key name and the private key (shown once) into the fields below."),
+        ]
+    } else if descriptor.id == binance::ID {
+        vec![
+            tr!("Sign in to binance.com and open Account > API Management."),
+            tr!(
+                "Create an API key and choose System generated (HMAC). Other key types are not supported."
+            ),
+            tr!(
+                "Tick Enable Reading, and Enable Spot & Margin Trading only if you want to place orders from DegenView."
+            ),
+            tr!(
+                "Do not tick Enable Withdrawals or any transfer permission. DegenView never moves funds and does not need them."
+            ),
+            tr!(
+                "Under IP access restrictions, restrict the key to this computer's public IP address. Binance then refuses the key anywhere else."
+            ),
+            tr!("Copy the API key and the secret key (shown once) into the fields below."),
+        ]
+    } else if descriptor.id == kraken::ID {
+        vec![
+            tr!(
+                "Sign in to kraken.com and open the API settings of your account (Settings, then API)."
+            ),
+            tr!(
+                "Create an API key. Tick Query Funds, Query open orders & trades and Query closed orders & trades: DegenView reads balances, orders and fills with them."
+            ),
+            tr!(
+                "To place orders from DegenView also tick Create & modify orders and Cancel & close orders, and under WebSocket interface choose On. Without WebSocket interface DegenView cannot follow an order live, so it does not trade with the key."
+            ),
+            tr!(
+                "Do not tick Deposit funds, Withdraw funds or Earn funds, or any permission to add or change withdrawal addresses. DegenView never moves funds and does not need them."
+            ),
+            tr!(
+                "Under IP address restriction, enter this computer's public IP address. Kraken then refuses the key anywhere else. Give the key an expiry date if you can."
+            ),
+            tr!("Copy the API key and the private key (shown once) into the fields below."),
+        ]
+    } else if descriptor.id == okx::ID {
+        vec![
+            tr!(
+                "Sign in to OKX on the site your account was registered with (okx.com, app.okx.com for the US and Australia, or my.okx.com for the EEA) and open Profile > API (Trading > API). Choose the same region below: OKX runs a separate service for each, and a key works only on its own."
+            ),
+            tr!(
+                "Create an API key for trading (not a demo key). Choose a passphrase and keep it: OKX asks for it with every request and cannot show it again."
+            ),
+            tr!("Tick Read. Tick Trade only if you want to place orders from DegenView."),
+            tr!("Do not tick Withdraw. DegenView never moves funds and does not need it."),
+            tr!(
+                "Under IP access, link the key to this computer's public IP address. OKX then refuses the key anywhere else; OKX may also delete a key that has no IP address after a period of not being used."
+            ),
+            tr!(
+                "Copy the API key, the secret key (shown once) and the passphrase into the fields below."
+            ),
+        ]
+    } else if descriptor.id == alpaca::ID {
+        vec![
+            tr!(
+                "Sign in to app.alpaca.markets and switch to your live account (Alpaca's trading API for a funded brokerage account; US stocks and ETFs only)."
+            ),
+            tr!("On the home page, open API Keys and generate a new key."),
+            tr!(
+                "Alpaca keys cannot be limited to reading: anyone who holds this key and its secret can place and cancel orders in the account. Keep them private, and if they ever leak, regenerate the key at once."
+            ),
+            tr!("Copy the key ID and the secret now. Alpaca shows the secret only once."),
+            tr!("Paste both into the fields below."),
+        ]
+    } else if descriptor.id == alpaca::PAPER_ID {
+        vec![
+            tr!(
+                "Sign in to app.alpaca.markets (a free account is enough) and switch to your paper account."
+            ),
+            tr!(
+                "On the home page, open API Keys and generate a new key. A paper key works only for the paper account; a live key is refused here."
+            ),
+            tr!("Copy the key ID and the secret now. Alpaca shows the secret only once."),
+            tr!(
+                "Paste both into the fields below. Orders placed here use simulated money: nothing real is bought or sold."
+            ),
         ]
     } else if descriptor.id == coinbase::SANDBOX_ID {
         vec![
@@ -44,6 +122,24 @@ pub fn permission_note(descriptor: &Descriptor) -> &'static str {
         tr!(
             "View lets DegenView read balances and orders. Trade lets it place and cancel orders. Transfer is never needed."
         )
+    } else if descriptor.id == binance::ID {
+        tr!(
+            "Reading lets DegenView read balances and orders. Spot & Margin Trading lets it place and cancel spot orders. Withdrawals and transfers are never needed."
+        )
+    } else if descriptor.id == kraken::ID {
+        tr!(
+            "Query Funds, Query open orders & trades and Query closed orders & trades let DegenView read balances, orders and fills. Create & modify orders and Cancel & close orders let it place, change and cancel spot orders, and WebSocket interface lets it follow them live. Deposit, Withdraw and Earn are never needed."
+        )
+    } else if descriptor.id == okx::ID {
+        tr!(
+            "Read lets DegenView read balances and orders. Trade lets it place, change and cancel spot orders. Withdraw is never needed."
+        )
+    } else if descriptor.id == alpaca::ID {
+        tr!(
+            "Alpaca's keys all read and trade; none can be restricted, and none can move funds. DegenView only places orders you review and confirm."
+        )
+    } else if descriptor.id == alpaca::PAPER_ID {
+        tr!("Paper keys read and trade the paper account only. No real money is involved.")
     } else if descriptor.id == coinbase::SANDBOX_ID {
         tr!("No key is used, so there is nothing to grant. Press Connect.")
     } else {
@@ -60,6 +156,36 @@ pub fn field_label(descriptor: &Descriptor, field: &CredentialField) -> &'static
             _ => {}
         }
     }
+    if descriptor.id == binance::ID {
+        match field.key {
+            binance::FIELD_API_KEY => return tr!("API key"),
+            binance::FIELD_SECRET_KEY => return tr!("Secret key"),
+            _ => {}
+        }
+    }
+    if descriptor.id == kraken::ID {
+        match field.key {
+            kraken::FIELD_API_KEY => return tr!("API key"),
+            kraken::FIELD_PRIVATE_KEY => return tr!("Private key"),
+            _ => {}
+        }
+    }
+    if descriptor.id == okx::ID {
+        match field.key {
+            okx::FIELD_API_KEY => return tr!("API key"),
+            okx::FIELD_SECRET_KEY => return tr!("Secret key"),
+            okx::FIELD_PASSPHRASE => return tr!("Passphrase"),
+            okx::FIELD_REGION => return tr!("Account region"),
+            _ => {}
+        }
+    }
+    if descriptor.id == alpaca::ID || descriptor.id == alpaca::PAPER_ID {
+        match field.key {
+            alpaca::FIELD_KEY_ID => return tr!("API key ID"),
+            alpaca::FIELD_SECRET_KEY => return tr!("Secret key"),
+            _ => {}
+        }
+    }
     field.label
 }
 
@@ -69,16 +195,77 @@ pub fn field_hint(descriptor: &Descriptor, field: &CredentialField) -> &'static 
     if descriptor.id == coinbase::ID && field.key == coinbase::FIELD_PRIVATE_KEY {
         return tr!("-----BEGIN EC PRIVATE KEY----- … (or a base64 Ed25519 key)");
     }
+    if descriptor.id == binance::ID {
+        match field.key {
+            binance::FIELD_API_KEY => return tr!("64 letters and digits"),
+            binance::FIELD_SECRET_KEY => return tr!("Shown once, when the key is created"),
+            _ => {}
+        }
+    }
+    if descriptor.id == kraken::ID {
+        match field.key {
+            kraken::FIELD_API_KEY => return tr!("56 characters, ending in a letter or digit"),
+            kraken::FIELD_PRIVATE_KEY => {
+                return tr!("Shown once, when the key is created: 88 characters ending in ==");
+            }
+            _ => {}
+        }
+    }
+    if descriptor.id == okx::ID {
+        match field.key {
+            okx::FIELD_API_KEY => return tr!("A UUID, 36 characters with dashes"),
+            okx::FIELD_SECRET_KEY => return tr!("Shown once, when the key is created"),
+            okx::FIELD_PASSPHRASE => return tr!("The one you chose when you created the key"),
+            okx::FIELD_REGION => return tr!("Where the account was registered"),
+            _ => {}
+        }
+    }
+    if descriptor.id == alpaca::ID || descriptor.id == alpaca::PAPER_ID {
+        match field.key {
+            alpaca::FIELD_KEY_ID => {
+                return tr!("Starts with AK for a live account, PK for a paper account");
+            }
+            alpaca::FIELD_SECRET_KEY => return tr!("Shown once, when the key is generated"),
+            _ => {}
+        }
+    }
     field.hint
+}
+
+/// What one entry of a choice field is called. A choice of a broker this file does not know shows
+/// the crate's own English.
+pub fn choice_label(
+    descriptor: &Descriptor,
+    field: &CredentialField,
+    choice: &FieldChoice,
+) -> &'static str {
+    if descriptor.id == okx::ID && field.key == okx::FIELD_REGION {
+        match choice.value {
+            "global" => return tr!("Global (okx.com)"),
+            "us" => return tr!("United States and Australia (app.okx.com)"),
+            "eea" => return tr!("European Economic Area (my.okx.com)"),
+            _ => {}
+        }
+    }
+    choice.label
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::i18n::{Locale, with_locale};
+    use degenview_brokers::FieldKind;
 
-    fn known() -> [&'static Descriptor; 2] {
-        [&coinbase::DESCRIPTOR, &coinbase::SANDBOX_DESCRIPTOR]
+    fn known() -> [&'static Descriptor; 7] {
+        [
+            &coinbase::DESCRIPTOR,
+            &coinbase::SANDBOX_DESCRIPTOR,
+            &binance::DESCRIPTOR,
+            &kraken::DESCRIPTOR,
+            &okx::DESCRIPTOR,
+            &alpaca::DESCRIPTOR,
+            &alpaca::PAPER_DESCRIPTOR,
+        ]
     }
 
     /// Written in English here, so the crate rewording a step or a note fails this test.
@@ -105,6 +292,34 @@ mod tests {
                 for field in descriptor.credential_fields {
                     assert_eq!(field_label(descriptor, field), field.label);
                     assert_eq!(field_hint(descriptor, field), field.hint);
+                    if let FieldKind::Choice(choices) = field.kind {
+                        for choice in choices {
+                            assert_eq!(choice_label(descriptor, field, choice), choice.label);
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    /// A choice the crate adds is never shown as its stored value or left untranslated by mistake:
+    /// every entry of every known broker has its words here.
+    #[test]
+    fn every_choice_of_a_known_broker_is_translated() {
+        with_locale(Locale::PSEUDO, || {
+            for descriptor in known() {
+                for field in descriptor.credential_fields {
+                    if let FieldKind::Choice(choices) = field.kind {
+                        for choice in choices {
+                            assert_ne!(
+                                choice_label(descriptor, field, choice),
+                                choice.label,
+                                "{} {}",
+                                descriptor.id,
+                                choice.value
+                            );
+                        }
+                    }
                 }
             }
         });

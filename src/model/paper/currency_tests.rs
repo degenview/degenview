@@ -81,6 +81,7 @@ fn an_account_in_the_markets_money_books_the_price_as_it_is() {
     for (currency, source, symbol) in [
         (PaperCurrency::Eur, DataSource::Coinbase, "BTC-EUR"),
         (PaperCurrency::Jpy, DataSource::Oanda, "USD_JPY"),
+        (PaperCurrency::Vnd, DataSource::Vci, "FPT"),
         (PaperCurrency::Usd, DataSource::Binance, "BTCUSDT"),
         (PaperCurrency::Usd, DataSource::Binance, "BTCFDUSD"),
         (PaperCurrency::Usdt, DataSource::Alpaca, "AAPL"),
@@ -104,6 +105,23 @@ fn a_euro_account_refuses_a_dollar_market() {
         engine.submit(buy(id, market, PaperOrderType::Limit)),
         Err(refusal("USDT", PaperCurrency::Eur))
     );
+}
+
+#[test]
+fn a_dollar_account_refuses_a_vietcap_share_and_names_the_dong_account() {
+    let (mut engine, id) = engine_with(PaperCurrency::Usd);
+    let market = instrument(DataSource::Vci, "FPT");
+    assert_eq!(market.quote_currency(), "VND");
+    engine.process(quote(&market, 47_700.0)).unwrap();
+    assert_eq!(
+        engine.submit(buy(id, market, PaperOrderType::Market)),
+        Err(refusal("VND", PaperCurrency::Usd))
+    );
+    assert_eq!(
+        refusal("VND", PaperCurrency::Usd).message(),
+        "This market is priced in VND and the paper account is in USD. Use a VND paper account to trade it."
+    );
+    assert!(engine.snapshot().orders.is_empty());
 }
 
 #[test]
@@ -199,4 +217,16 @@ fn a_row_that_still_names_its_currency_is_read_and_the_market_decides() {
             .get("quote_currency")
             .is_none()
     );
+}
+
+#[test]
+fn a_market_with_no_tradable_price_takes_no_order_and_records_nothing() {
+    let (mut engine, account_id) = engine_with(PaperCurrency::Usd);
+    let gauge = instrument(DataSource::CoinMarketCap, "FEAR_GREED");
+    let request = buy(account_id, gauge, PaperOrderType::Market);
+    assert_eq!(
+        engine.submit(request),
+        Err(PaperTradingError::UnsupportedSymbol)
+    );
+    assert!(engine.snapshot().orders.is_empty());
 }

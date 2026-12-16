@@ -59,12 +59,11 @@ fn gallery_of_the_welcome() {
     let _theme = theme::RestoreDefaultTheme;
     let (full, one) = (found(5, 2, 1), found(1, 0, 0));
     let pictures = [
-        ("full", Some(&full), Occasion::Offer),
-        ("one", Some(&one), Occasion::Offer),
-        ("opened", Some(&full), Occasion::Opened),
-        ("looking", None, Occasion::Opened),
+        ("full", Some(&full)),
+        ("one", Some(&one)),
+        ("looking", None),
     ];
-    for (name, found, occasion) in pictures {
+    for (name, found) in pictures {
         for (theme_name, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
             // A moment with a parcel on its way and the chart half built.
             for (moment, time) in [("early", 1.1), ("late", 4.2)] {
@@ -76,7 +75,7 @@ fn gallery_of_the_welcome() {
                     last = Some(screen.run(Vec::new(), |ui| {
                         ui.painter()
                             .rect_filled(ui.max_rect(), 0.0, theme::chrome());
-                        body(ui, found, occasion, time, false, &mut None);
+                        body(ui, found, time, false, &mut None);
                     }));
                 }
                 screen.save(

@@ -16,6 +16,7 @@ pub(super) struct Probe {
     pub(super) start: usize,
     pub(super) lead: f32,
     pub(super) slot_width: f32,
+    pub(super) reference: Option<f64>,
     pub(super) minimum: f64,
     pub(super) maximum: f64,
 }
@@ -46,9 +47,38 @@ pub(super) struct Framing<'a> {
     /// The free slots past the newest bar. The viewport's offset counts from them, so a
     /// snapshot framed against a view's slots keeps them whatever it leaves out.
     pub(super) reserved: usize,
-    /// A pre or post market price, which has to fit while the newest bar is on screen: an
+    /// An extended-hours price, which has to fit while the newest bar is on screen: an
     /// earnings move is the one most worth seeing, and the furthest from the candles.
     pub(super) extended: Option<f64>,
+    /// A zoom on its way: what the plot shows at this frame of it. The fit (the prices
+    /// the view reaches for) still reads the viewport, which is the zoom's destination.
+    pub(super) eased: Option<Eased>,
+}
+
+/// One frame of a zoom's transition, drawn in place of the viewport's own window.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Eased {
+    /// Slots across the plot, free slots past the newest bar included, and the right offset.
+    pub(super) span: f64,
+    pub(super) right_offset: f64,
+    /// The prices the transition left, and how far it has got toward the fitted ones.
+    pub(super) from_prices: PriceRange,
+    pub(super) from_logarithmic: bool,
+    pub(super) from_axis_width: f32,
+    pub(super) progress: f64,
+}
+
+impl Eased {
+    /// The axis column's width: it eases from the old width so a label gaining a digit does not
+    /// move every bar in one frame. A card too narrow for it takes the final width at once.
+    pub(super) fn axis_width(&self, width: f32, card: f32) -> f32 {
+        let eased = egui::lerp(self.from_axis_width..=width, self.progress as f32);
+        if eased.is_finite() && eased < card {
+            eased
+        } else {
+            width
+        }
+    }
 }
 
 /// Where a view's bars and prices lie on its plot, in points: what a rectangle drawn over the
@@ -68,6 +98,8 @@ pub struct ViewGeometry {
     pub minimum: f64,
     pub maximum: f64,
     pub logarithmic: bool,
+    /// Whether prices grow downward: `minimum` is then at the top of the scale.
+    pub inverted: bool,
     pub plot: Rect,
     /// What the header covers of the plot's top: the price scale starts below it.
     pub top_inset: f32,
@@ -86,13 +118,14 @@ impl ViewGeometry {
         }
     }
 
-    fn scale(&self) -> PriceScale {
+    pub(super) fn scale(&self) -> PriceScale {
         PriceScale {
             minimum: self.minimum,
             maximum: self.maximum,
             top: self.plot.top() + self.top_inset,
             height: (self.plot.height() - self.top_inset).max(1.0),
             logarithmic: self.logarithmic,
+            inverted: self.inverted,
             mode: PriceScaleMode::Regular,
             reference: None,
         }
@@ -177,6 +210,7 @@ impl View {
             minimum: self.scale.minimum,
             maximum: self.scale.maximum,
             logarithmic: self.scale.logarithmic,
+            inverted: self.scale.inverted,
             plot,
             top_inset: self.scale.top - plot.top(),
             total,
@@ -187,7 +221,8 @@ impl View {
     pub(super) fn projection<'a>(
         &'a self,
         plot: Rect,
-        candles: &'a [Kline],
+        bars: &'a [Kline],
+        market: &'a [Kline],
         format: PriceFormat,
         calendar: Option<Calendar>,
         ctx: &egui::Context,
@@ -199,7 +234,8 @@ impl View {
             measure: TextMeasure::new(ctx),
             format,
             scale: &self.scale,
-            times: TimeIndex::new(candles, calendar),
+            times: TimeIndex::new(bars, calendar),
+            market,
             start: self.start,
             slot_width: self.slot_width,
             lead: self.lead,
@@ -234,10 +270,16 @@ impl ChartCard {
         (symbol, source): (&str, DataSource),
     ) -> Option<Calendar> {
         let timeframe = self.timeframe?;
-        let grid = source.bar_clock(symbol)?;
+        source.bar_clock(symbol)?;
+        let grid = self.grid(symbol, source);
         chart_type
             .is_time_based()
             .then_some(Calendar { grid, timeframe })
+    }
+
+    /// Whether the header has a cross that asks to remove the chart.
+    pub fn set_closable(&mut self, closable: bool) {
+        self.closable = closable;
     }
 
     /// Tells the card how much of the plot's top the header covers (zero when there is none). The
@@ -261,21 +303,43 @@ impl ChartCard {
             extent: &self.script_extent,
             reserved: self.reserved_slots(),
             extended: self.shown_extended_quote().map(|extended| extended.price),
+            eased: None,
         }
     }
 
-    /// Visible range and price scale for `framing`'s pan/zoom, if anything is shown.
+    /// Visible range and price scale for `framing`'s pan/zoom, if anything is shown, on the
+    /// card's own scale orientation.
     pub(super) fn view(
         &self,
         framing: Framing,
         candles: &[Kline],
-        (plot, top_inset): (Rect, f32),
+        plot: (Rect, f32),
         mode: PriceScaleMode,
         chart_type: ChartType,
     ) -> Option<View> {
+        self.view_with(
+            framing,
+            candles,
+            plot,
+            (mode, self.scale_inverted),
+            chart_type,
+        )
+    }
+
+    /// [`Self::view`] with the scale's orientation given: a picture of the chart reads the
+    /// chart's, which may not be the one this card was last told.
+    pub(super) fn view_with(
+        &self,
+        framing: Framing,
+        candles: &[Kline],
+        (plot, top_inset): (Rect, f32),
+        (mode, inverted): (PriceScaleMode, bool),
+        chart_type: ChartType,
+    ) -> Option<View> {
         let widths = self.weigh(candles, chart_type);
-        let window = self.window(framing, candles.len(), widths.as_deref());
-        let (start, end) = (window.start, window.end);
+        // What the viewport asks for decides the prices; a zoom in motion only moves what is drawn.
+        let fit = self.window(framing, candles.len(), widths.as_deref());
+        let (start, end) = (fit.start, fit.end);
         let shown = &candles[start..end];
         if shown.is_empty() {
             return None;
@@ -305,13 +369,19 @@ impl ChartCard {
         let reference = chart::price_scale::reference_from(shown[0].close);
         if let Some((from, to)) = self
             .overlay_frame(candles, start, end, chart_type, reference)
-            .extent()
+            .extent(mode.is_logarithmic())
         {
             low = low.min(from);
             high = high.max(to);
         }
-        // Whatever an overlay script draws has to fit too.
-        for value in &framing.extent.values {
+        // Whatever an overlay script draws has to fit too, unless the chart scales its price
+        // series alone: then a script is drawn off the scale where it falls outside it.
+        let scripts = if self.appearance.canvas.scale_chart_only {
+            &OverlayExtent::default()
+        } else {
+            framing.extent
+        };
+        for value in &scripts.values {
             low = low.min(*value);
             high = high.max(*value);
         }
@@ -320,27 +390,72 @@ impl ChartCard {
         let logarithmic = mode.is_logarithmic() && chart::price_scale::can_draw_logarithmic(low);
         let height = (plot.height() - top_inset).max(1.0);
         let slot_width = self.slot_width(framing, plot);
-        let room = marker_room(framing.extent.markers.iter().copied(), slot_width).max(label_room(
-            framing.extent.labels.iter().copied(),
-            slot_width,
-        ));
-        let (minimum, maximum) = chart::canvas::price_range(
-            low,
-            high,
-            self.appearance.canvas.margins,
-            (
-                f64::from(room.above / height),
-                f64::from(room.below / height),
-            ),
-            logarithmic,
+        // `price_range` reads its margins and room in prices: above is the high side. The
+        // margins and a label's style are of the screen, so an inverted scale, with the high
+        // prices at the bottom, swaps them. A marker hangs off its bar toward higher or lower
+        // prices, which is already a price.
+        let screen = |above: f32, below: f32| {
+            let (above, below) = (f64::from(above / height), f64::from(below / height));
+            if inverted {
+                (below, above)
+            } else {
+                (above, below)
+            }
+        };
+        let markers = marker_room(scripts.markers.iter().copied(), slot_width);
+        let labels = label_room(scripts.labels.iter().copied(), slot_width);
+        let labels = screen(labels.above, labels.below);
+        let room = (
+            f64::from(markers.above / height).max(labels.0),
+            f64::from(markers.below / height).max(labels.1),
         );
-        let PriceRange { minimum, maximum } = framing
+        let margins = {
+            let margins = self.appearance.canvas.margins;
+            if inverted {
+                chart::canvas::ChartMargins {
+                    top: margins.bottom,
+                    bottom: margins.top,
+                    ..margins
+                }
+            } else {
+                margins
+            }
+        };
+        let (minimum, maximum) = chart::canvas::price_range(low, high, margins, room, logarithmic);
+        let fitted = framing
             .viewport
             .vertical
             .resolve(PriceRange::new(minimum, maximum), logarithmic);
+        // A transition from a log axis to a linear one (a bar at or below zero came into the
+        // window or left it) has no common space to ease in: the new view is drawn at once.
+        let eased = framing
+            .eased
+            .filter(|eased| eased.from_logarithmic == logarithmic)
+            .and_then(|eased| {
+                let window = chart::canvas::window_for_span(
+                    candles.len(),
+                    eased.span,
+                    eased.right_offset,
+                    framing.reserved,
+                    widths.as_deref(),
+                );
+                (window.start < window.end).then_some((eased, window))
+            });
+        let (window, slot_width, PriceRange { minimum, maximum }, reference) = match eased {
+            Some((eased, window)) => (
+                window,
+                plot.width() / eased.span as f32,
+                eased
+                    .from_prices
+                    .interpolate(fitted, eased.progress, logarithmic),
+                // The first bar the moving window shows, as every pan moves it.
+                chart::price_scale::reference_from(candles[window.start].close),
+            ),
+            None => (fit, slot_width, fitted, reference),
+        };
         Some(View {
-            start,
-            end,
+            start: window.start,
+            end: window.end,
             scale: PriceScale {
                 minimum,
                 maximum,
@@ -348,6 +463,7 @@ impl ChartCard {
                 top: plot.top() + top_inset,
                 height,
                 logarithmic,
+                inverted,
                 mode,
                 // Percent and Indexed measure from the first bar shown, so a pan moves the
                 // reference and the axis follows; the map itself does not change.
@@ -446,6 +562,25 @@ impl ChartCard {
         self.reset_view();
     }
 
+    /// Scrolls to the newest bar and keeps the zoom and the price range, as TradingView's
+    /// "Scroll to the most recent bar" does.
+    pub(super) fn scroll_to_latest(&mut self) {
+        self.viewport.horizontal.follow_latest();
+        self.gesture = None;
+    }
+
+    /// [`Self::scroll_to_latest`] as the user asks for it outside the chart's own draw (the
+    /// shortcut): linked charts follow it, as they follow [`Self::reset_view_for_user`].
+    pub fn scroll_to_latest_for_user(&mut self) {
+        self.scroll_from.get_or_insert(self.viewport.horizontal);
+        self.scroll_to_latest();
+    }
+
+    /// Whether the newest bar is out of view, so a way back to it is worth showing.
+    pub(super) fn latest_is_away(&self) -> bool {
+        !self.viewport.horizontal.shows_newest(self.reserved_slots())
+    }
+
     /// Drops a drawing being placed or moved, and the Demonstration marks: their anchors belong
     /// to the market that was shown.
     pub fn abort_drawing(&mut self) {
@@ -469,8 +604,25 @@ impl ChartCard {
         ));
     }
 
+    /// Whether the price axis fits the data to the screen: no range placed by dragging and no
+    /// stretch, so the range is the automatic one. TradingView's checked "Auto".
+    pub fn prices_fit_screen(&self) -> bool {
+        self.viewport.vertical.is_default()
+    }
+
     /// Price scale back to autoscale at the natural zoom, leaving the time window where it is.
     pub fn reset_price_scale(&mut self) {
         self.viewport.vertical.reset();
+    }
+
+    /// TradingView's "Auto": fitting the data to the screen turns it off by pinning the range as
+    /// drawn, and a pinned or stretched range turns it back on. Before the first frame there is
+    /// no range to pin, so the scale stays automatic.
+    pub fn toggle_price_autoscale(&mut self) {
+        if !self.prices_fit_screen() {
+            self.reset_price_scale();
+        } else if let Some(shown) = self.drawn.as_ref() {
+            self.viewport.vertical.manual = Some(PriceRange::new(shown.minimum, shown.maximum));
+        }
     }
 }

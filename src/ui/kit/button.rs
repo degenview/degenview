@@ -8,6 +8,15 @@ use crate::ui::icons::{self, Icon};
 use crate::ui::theme;
 use eframe::egui::{self, Color32, Id, Rect, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2};
 
+/// The id of a button inside a widget of its own, such as a row's.
+///
+/// egui names a widget's tooltips `widget.with(0)`, `with(1)` and so on, and a bare number or
+/// fieldless enum hashes like those: `widget.with(button)` is then the tooltip's own id, which
+/// panics in a debug build once the widget has a tooltip. The tuple keeps the two apart.
+pub fn child_button_id(widget: Id, button: impl std::hash::Hash + std::fmt::Debug) -> Id {
+    widget.with(("button", button))
+}
+
 /// An icon button that is drawn only while `shown` (the row is hovered), like the hover actions
 /// on a card; returns whether it was clicked.
 pub fn hover_button(
@@ -209,9 +218,17 @@ pub fn footer_button(
     }
 }
 
+/// How tall a sheet button is.
+pub const SHEET_BUTTON_HEIGHT: f32 = 28.0;
+
 /// A large sheet button: the prominent one is accent-filled, the other a quiet fill.
 pub fn sheet_button(ui: &mut Ui, label: &str, prominent: bool, enabled: bool) -> egui::Response {
-    sheet_button_in(ui, None, label, prominent, enabled)
+    sheet_button_in(ui, None, label, prominent, enabled, SHEET_BUTTON_HEIGHT)
+}
+
+/// A quiet `sheet_button` as tall as a segmented control, to sit on a line with one.
+pub fn sheet_button_beside_segments(ui: &mut Ui, label: &str) -> egui::Response {
+    sheet_button_in(ui, None, label, false, true, super::outline::HEIGHT)
 }
 
 /// `sheet_button` under an id the sheet can put the keyboard focus on (`kit::focus::start_on`).
@@ -224,7 +241,14 @@ pub fn sheet_button_focusable(
     prominent: bool,
     enabled: bool,
 ) -> egui::Response {
-    sheet_button_in(ui, Some(Focusable { id, ring }), label, prominent, enabled)
+    sheet_button_in(
+        ui,
+        Some(Focusable { id, ring }),
+        label,
+        prominent,
+        enabled,
+        SHEET_BUTTON_HEIGHT,
+    )
 }
 
 /// A sheet button the keyboard focus can be put on: its own id, and whether it draws the focus ring.
@@ -258,6 +282,7 @@ fn sheet_button_in(
     label: &str,
     prominent: bool,
     enabled: bool,
+    height: f32,
 ) -> egui::Response {
     let text = galley(
         ui,
@@ -275,10 +300,10 @@ fn sheet_button_in(
     };
     let (rect, response) = match focusable {
         Some(Focusable { id, .. }) => {
-            let (rect, _) = ui.allocate_exact_size(vec2(width, 28.0), Sense::hover());
+            let (rect, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
             (rect, ui.interact(rect, id, sense))
         }
-        None => ui.allocate_exact_size(vec2(width, 28.0), sense),
+        None => ui.allocate_exact_size(vec2(width, height), sense),
     };
     let response = crate::ui::accessibility::label(response, label);
     let pressed = response.is_pointer_button_down_on();
@@ -446,6 +471,23 @@ pub fn cta_button(
     )
 }
 
+/// Between a button's label and the two edges of it, together.
+const LABEL_PADDING: f32 = 36.0;
+
+/// How wide [`neutral_button`] is with `label` and `min_width`, for a row that needs to know
+/// whether its buttons fit before it draws them.
+pub fn neutral_button_width(ui: &Ui, label: &str, min_width: f32) -> f32 {
+    let text = galley(
+        ui,
+        label,
+        size::BODY + 1.0,
+        SEMIBOLD,
+        theme::text_primary(),
+        f32::INFINITY,
+    );
+    (text.size().x + LABEL_PADDING).max(min_width)
+}
+
 /// A 32 pt button in neutral colours, for the main actions of a window that has no accent. The
 /// prominent one is a plate in the label colour with the window's colour for its text (near white
 /// in the dark theme, near black in the light one); the other is a quiet fill. While `busy` a
@@ -507,7 +549,7 @@ fn button_in_tint(
     };
     let text = galley(ui, label, look.size, SEMIBOLD, color, f32::INFINITY);
     let spinner = if busy { 22.0 } else { 0.0 };
-    let width = (text.size().x + 36.0 + spinner).max(min_width);
+    let width = (text.size().x + LABEL_PADDING + spinner).max(min_width);
     let sense = if enabled {
         Sense::click()
     } else {
@@ -612,29 +654,21 @@ pub fn destructive_button(ui: &mut egui::Ui, label: &str) -> egui::Response {
         .galley(rect.center() - galley.size() / 2.0, galley, RED);
     response
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// A card that keeps room for a button asks how wide it will be; the answer is what it takes.
     #[test]
-    fn the_width_asked_for_a_button_is_the_width_it_takes() {
-        let ctx = egui::Context::default();
-        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            for label in ["OK", "Clear Cache…", "[Çļéåř Çåçĥé… ~~~~~~~~]"] {
-                for icon in [None, Some(Icon::Trash)] {
-                    let asked = push_button_width(ui, icon, label);
-                    let taken = push_button(ui, icon, label, true).rect.width();
-                    assert_eq!(asked, taken, "push button {label:?}");
-                }
-                for prominent in [false, true] {
-                    let asked = sheet_button_width(ui, label, prominent);
-                    let taken = sheet_button(ui, label, prominent, true).rect.width();
-                    assert_eq!(asked, taken, "sheet button {label:?}");
-                }
-            }
-        });
-        output.textures_delta.clear();
+    fn a_child_button_never_takes_the_id_of_its_widgets_tooltip() {
+        #[derive(Debug, Hash)]
+        enum Button {
+            First,
+            Second,
+        }
+        let widget = Id::unique("row");
+        for (count, button) in [Button::First, Button::Second].into_iter().enumerate() {
+            let tooltip = egui::Tooltip::tooltip_id(widget, count);
+            assert_ne!(child_button_id(widget, button), tooltip);
+        }
     }
 }

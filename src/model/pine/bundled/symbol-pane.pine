@@ -1,0 +1,13 @@
+//@version=6
+// Built-in indicator bundled with DegenView. Original work, GPL-3.0-only.
+// Another market or one of your own series in a pane of its own, with its own scale. A value is
+// shown from the bar it was known on and stands until the next one.
+indicator("Symbol", overlay = false)
+
+sym = input.symbol("", "Symbol")
+res = input.timeframe("", "Timeframe")
+from = input.source(close, "Value")
+
+value = request.security(sym, res, from, gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_off)
+
+plot(value, "Value", color = color.orange, linewidth = 2)

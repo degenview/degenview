@@ -7,11 +7,11 @@
 //! script can be compiled and diffed against the buffer before anything changes.
 
 use crate::i18n::tr;
-use crate::pine::compiler::symbol_catalog;
-use crate::pine::syntax::token::Diagnostic;
 use crate::pine_studio::drawer;
 use crate::pine_studio::library::demo::BUNDLED;
 use crate::service::llm::ChatMessage;
+use degenview_pine::compiler::symbol_catalog;
+use degenview_pine::syntax::token::Diagnostic;
 use serde::{Deserialize, Serialize};
 
 /// Same cap as the MCP server's script edits: a bigger script is a runaway, not a script.
@@ -402,8 +402,8 @@ fn without_script(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pine::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
     use crate::service::llm::Role;
+    use degenview_pine::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
 
     fn error(message: &str) -> Diagnostic {
         Diagnostic::error(
@@ -588,12 +588,6 @@ mod tests {
     }
 
     #[test]
-    fn the_default_mode_is_plan() {
-        assert_eq!(Mode::default(), Mode::Ask);
-        assert_eq!(Mode::Ask.title(), "Ask");
-    }
-
-    #[test]
     fn a_plans_snippets_stay_in_history_but_an_edits_script_does_not() {
         let snippet = "Use this:\n```pine\nlength = input.int(14)\n```\n1. Add it\n2. Use it";
         let history = vec![
@@ -629,12 +623,6 @@ mod tests {
         assert!(!looks_like_plan(""));
         // Steps after a closed block count.
         assert!(looks_like_plan("```\nx\n```\n1. a\n2. b"));
-    }
-
-    #[test]
-    fn the_implement_message_asks_for_exactly_the_plan() {
-        assert!(IMPLEMENT_MESSAGE.contains("Implement the plan above"));
-        assert!(IMPLEMENT_MESSAGE.contains("exactly"));
     }
 
     #[test]

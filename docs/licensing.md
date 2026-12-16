@@ -23,5 +23,7 @@ Windows installer's `licenses` folder).
 - **Noto Sans SC** (a subset of version 2.004), the Chinese characters of the language picker. Copyright
   2014-2021 Adobe, <https://github.com/notofonts/noto-cjk>.
   [Licence](../assets/fonts/OFL-NotoSansSC.txt).
+- **Noto Sans Devanagari** (version 2.007), Hindi and other Devanagari text. Copyright 2022 The Noto
+  Project Authors. [Licence](../assets/fonts/OFL-NotoSansDevanagari.txt).
 
 Where each file comes from, how to fetch it again and how it is checked: [`assets/fonts/README.md`](../assets/fonts/README.md).

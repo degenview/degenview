@@ -35,11 +35,13 @@
 //! chart hands over the bars it draws.
 
 use crate::i18n::tr;
-use crate::pine::time::calendar;
-use crate::pine::time::trading_session::MarketSessions;
 use degenview_market_core::Kline;
 use degenview_market_core::calendar::days_from_civil;
 use degenview_market_core::market::session;
+use degenview_market_core::market::session::SessionMode;
+use degenview_market_core::market::yahoo_listing::Region;
+use degenview_pine::time::calendar;
+use degenview_pine::time::trading_session::MarketSessions;
 
 /// A half needs this many days before the older-versus-newer comparison is shown.
 pub const MIN_HALF_SAMPLE: usize = 10;
@@ -364,14 +366,47 @@ pub enum MarketHours {
     Continuous,
     /// A US stock: the regular session in New York.
     UsStock,
+    /// A Toronto listing: the same hours on the Toronto exchanges' own half days.
+    TorontoStock,
+    /// A future or a currency pair: the trading day that rolls over at 17:00 New York, over a
+    /// week that runs from Sunday evening to Friday evening.
+    TradingDay,
+    /// A European fund: the trading date of its exchange, which for a session from 09:00 to 17:30
+    /// Central European time is the UTC date.
+    ExchangeDays,
+    /// A Saudi Exchange listing: the trading date on the Riyadh clock, which for a session from
+    /// 10:00 to 15:00 (07:00 to 12:00 UTC) is the UTC date.
+    SaudiDays,
 }
 
 impl MarketHours {
+    /// The hours of a source's markets, a stock's where it lists stocks: for the market a chart
+    /// or a search hit names, [`Self::for_market`].
     pub fn for_source(source: degenview_market_core::DataSource) -> Self {
         match source {
             degenview_market_core::DataSource::Alpaca
             | degenview_market_core::DataSource::Yahoo => Self::UsStock,
             _ => Self::Continuous,
+        }
+    }
+
+    /// The hours of the market `symbol` names on `source`: hours belong to a market, and Yahoo
+    /// lists futures and currency pairs beside its stocks.
+    pub fn for_market(source: degenview_market_core::DataSource, symbol: &str) -> Self {
+        let (source, symbol) = source.hours_market(symbol);
+        let symbol = &*symbol;
+        if source.contract(symbol).is_some() {
+            Self::TradingDay
+        } else if source == degenview_market_core::DataSource::Yahoo
+            && let Some(listing) = degenview_market_core::market::yahoo_listing::find(symbol)
+        {
+            match listing.region {
+                Region::Europe => Self::ExchangeDays,
+                Region::Canada => Self::TorontoStock,
+                Region::Saudi => Self::SaudiDays,
+            }
+        } else {
+            Self::for_source(source)
         }
     }
 
@@ -381,7 +416,16 @@ impl MarketHours {
         match self {
             Self::Continuous => "UTC days",
             Self::UsStock => "US regular hours",
+            Self::TorontoStock => "Toronto regular hours",
+            Self::TradingDay => "trading days",
+            Self::ExchangeDays => "exchange days",
+            Self::SaudiDays => "Saudi exchange days",
         }
+    }
+
+    /// Whether a day is a stock exchange's regular session.
+    pub const fn is_stock_session(self) -> bool {
+        matches!(self, Self::UsStock | Self::TorontoStock)
     }
 
     /// [`Self::label`] in the language in use, for a screen.
@@ -389,6 +433,10 @@ impl MarketHours {
         match self {
             Self::Continuous => tr!("UTC days"),
             Self::UsStock => tr!("US regular hours"),
+            Self::TorontoStock => tr!("Toronto regular hours"),
+            Self::TradingDay => tr!("Trading days"),
+            Self::ExchangeDays => tr!("Exchange days"),
+            Self::SaudiDays => tr!("Saudi exchange days"),
         }
     }
 }
@@ -505,6 +553,8 @@ pub enum Unavailable {
     TooCoarse,
     /// The outcome needs hourly bars.
     NeedsIntraday,
+    /// The chart shows more than the regular session, in bars that hold both sides of its open.
+    ExtendedBars,
 }
 
 impl Unavailable {
@@ -515,6 +565,10 @@ impl Unavailable {
             Self::NoBars => "There are no bars to count yet.",
             Self::TooCoarse => "Session statistics need hourly or daily bars.",
             Self::NeedsIntraday => "This question needs hourly bars; switch the timeframe to 1H.",
+            Self::ExtendedBars => {
+                "These bars mix pre-market and regular trades. Show the regular session, or pick \
+                 30 minutes or less."
+            }
         }
     }
 
@@ -526,6 +580,9 @@ impl Unavailable {
             Self::NeedsIntraday => {
                 tr!("This question needs hourly bars; switch the timeframe to 1H.")
             }
+            Self::ExtendedBars => tr!(
+                "These bars mix pre-market and regular trades. Show the regular session, or pick 30 minutes or less."
+            ),
         }
     }
 }
@@ -584,7 +641,11 @@ fn usable(bar: &Kline) -> bool {
 
 /// Groups the usable bars into sessions. `bars` is oldest first, as the chart holds it.
 fn sessions(bars: &[Kline], hours: MarketHours, intraday: bool) -> Vec<Day> {
-    let us = MarketSessions::for_kind("stock");
+    let exchange = if hours == MarketHours::TorontoStock {
+        MarketSessions::toronto()
+    } else {
+        MarketSessions::for_kind("stock")
+    };
     let mut days: Vec<Day> = Vec::new();
     for (index, bar) in bars.iter().enumerate() {
         if !usable(bar) {
@@ -594,15 +655,21 @@ fn sessions(bars: &[Kline], hours: MarketHours, intraday: bool) -> Vec<Day> {
             // A daily bar is its UTC date: Alpaca stamps it 04:00 or 05:00 UTC, crypto 00:00.
             let c = calendar::components(bar.open_time);
             (c.year, c.month, c.day)
-        } else if hours == MarketHours::UsStock {
+        } else if hours.is_stock_session() {
             // Its own end, not a length after its open: a bar cut short at 09:30 (`^VIX`'s) holds
             // nothing of the session, though a whole length from its open would reach into it.
             let last = bar.close_time;
-            if !(us.is_regular(bar.open_time) || us.is_regular(last)) {
+            if !(exchange.is_regular(bar.open_time) || exchange.is_regular(last)) {
                 continue;
             }
-            let offset = crate::pine::time::zone_offset_secs(Some(us.zone()), bar.open_time);
+            let offset =
+                degenview_pine::time::zone_offset_secs(Some(exchange.zone()), bar.open_time);
             let c = calendar::components(bar.open_time + offset * 1_000);
+            (c.year, c.month, c.day)
+        } else if hours == MarketHours::TradingDay {
+            // Named after the New York date it closes on, as the chart's daily bars are.
+            let day = session::forex::trading_day(bar.open_time);
+            let c = calendar::components(day * DAY_MS);
             (c.year, c.month, c.day)
         } else {
             let c = calendar::components(bar.open_time);
@@ -663,7 +730,8 @@ fn judge(
         return None;
     }
     let previous = previous.filter(|before| day.number - before.number <= MAX_GAP_DAYS);
-    let gap_pct = previous.map(|before| (day.open - before.close) / before.close * 100.0);
+    // Against the size of the close: a spread below zero that opens higher gapped up.
+    let gap_pct = previous.map(|before| (day.open - before.close) / before.close.abs() * 100.0);
     if filter.needs_gap() {
         let gap = gap_pct.filter(|gap| gap.is_finite())?;
         if gap == 0.0 || !filter.gap.admits(gap > 0.0) {
@@ -730,6 +798,28 @@ fn judge(
 
 /// Answers `outcome` over `bars` for the days `filter` admits.
 ///
+/// [`compute`] for a chart whose candles cover `shown`. The statistics are of the regular session:
+/// outside bars are left out, and a bar that holds both sides of its open or close cannot be.
+pub fn compute_shown(
+    bars: &[Kline],
+    bar_ms: i64,
+    hours: MarketHours,
+    shown: SessionMode,
+    outcome: Outcome,
+    filter: &Filter,
+) -> Result<Stats, Unavailable> {
+    let us = MarketSessions::for_kind("stock");
+    let mixed = !shown.is_regular()
+        && bar_ms < DAY_MS
+        && bars
+            .iter()
+            .any(|bar| us.is_regular(bar.open_time) != us.is_regular(bar.close_time));
+    if mixed {
+        return Err(Unavailable::ExtendedBars);
+    }
+    compute(bars, bar_ms, hours, outcome, filter)
+}
+
 /// `bar_ms` is the bar length: under a day the bars are grouped into sessions, at a day each bar
 /// is one session, and anything longer is refused.
 pub fn compute(
@@ -818,7 +908,7 @@ pub fn compute(
         .flatten();
 
     let mut notes = Vec::new();
-    if intraday && hours == MarketHours::UsStock && opens_before_the_session(bars, &days) {
+    if intraday && hours.is_stock_session() && opens_before_the_session(bars, &days) {
         notes.push(Note::BoundaryOpen);
     }
     if estimate.n == 0 && outcome == Outcome::GapFill && hours == MarketHours::Continuous {

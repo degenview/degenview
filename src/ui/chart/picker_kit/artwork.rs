@@ -32,23 +32,31 @@ fn supports_ticker_icon_lookup(source: DataSource) -> bool {
         | DataSource::Kraken
         | DataSource::Bybit
         | DataSource::Bitget
+        | DataSource::KuCoin
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Bitvavo
+        | DataSource::Bitstamp
         | DataSource::Hyperliquid
         | DataSource::CoinGecko
         | DataSource::DexScreener
         | DataSource::Alpaca
         | DataSource::Yahoo
+        | DataSource::Vci
+        | DataSource::Moex
         // Pairs, metals and indices are drawn as emblems; their coins have artwork, and so do
         // biquote's shares.
         | DataSource::Biquote
+        | DataSource::CryptoCap
         | DataSource::Oanda
         | DataSource::Tiingo => true,
-        // A prediction market brings its own artwork.
+        // A prediction market brings its own artwork, a formula trades no one asset, and a name of
+        // the user's own is no ticker to look up, and must not be sent to an icon service.
         DataSource::Polymarket
         | DataSource::Kalshi
-        | DataSource::CoinMarketCap => false,
+        | DataSource::CoinMarketCap
+        | DataSource::Formula
+        | DataSource::Custom => false,
     }
 }
 
@@ -107,9 +115,11 @@ fn shares_a_coins_artwork(source: DataSource, symbol: &str) -> bool {
         | DataSource::Kraken
         | DataSource::Bybit
         | DataSource::Bitget
+        | DataSource::KuCoin
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Bitvavo
+        | DataSource::Bitstamp
         | DataSource::Hyperliquid
         | DataSource::CoinGecko => !source.is_builder_market(symbol),
         _ => source.biquote_class(symbol) == Some(Class::Crypto),

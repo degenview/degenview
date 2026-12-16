@@ -72,9 +72,11 @@ pub fn menu(
                     continue;
                 }
                 shown_any = true;
-                kit::menu_heading(ui, group.label());
+                kit::menu_heading(ui, crate::model::labels::chart_group(group));
                 for kind in rows {
-                    let reason = kind.unsupported_reason_text(source, has_volume);
+                    let reason = kind
+                        .unsupported(source, has_volume)
+                        .map(crate::model::labels::unsupported_reason);
                     let (clicked, response) = row(ui, kind, kind == current, reason.is_none());
                     if let Some(reason) = reason {
                         response.on_hover_text(reason);
@@ -108,7 +110,12 @@ pub fn matching_types(query: &str) -> Vec<ChartType> {
     ChartGroup::ALL
         .into_iter()
         .flat_map(ChartType::in_group)
-        .filter(|kind| needle.is_empty() || kind.label().to_lowercase().contains(&needle))
+        .filter(|kind| {
+            needle.is_empty()
+                || crate::model::labels::chart_type(*kind)
+                    .to_lowercase()
+                    .contains(&needle)
+        })
         .collect()
 }
 
@@ -148,7 +155,7 @@ fn row(
     ui.painter().text(
         pos2(rect.left() + 36.0, rect.center().y),
         Align2::LEFT_CENTER,
-        kind.label(),
+        crate::model::labels::chart_type(kind),
         egui::FontId::proportional(12.5),
         ink,
     );

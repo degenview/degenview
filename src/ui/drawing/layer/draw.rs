@@ -72,7 +72,36 @@ fn stroke_path(painter: &Painter, points: &[Pos2], closed: bool, stroke: Stroke,
             if closed {
                 path.push(points[0]);
             }
-            painter.extend(dashed(&path, stroke, dash, gap));
+            painter.extend(dashed(&path, painter.clip_rect(), stroke, dash, gap));
+        }
+    }
+}
+
+/// The shortest piece of a line that is stroked once the text on it has cut it (px).
+const MIN_PIECE: f32 = 3.0;
+
+/// `points` as [`stroke_path`] draws them, but not through any of `rooms` (the text sitting on
+/// the line): each piece left is stroked on its own, so a dashed line starts its pattern afresh
+/// after the gap.
+fn stroke_around(
+    painter: &Painter,
+    points: &[Pos2],
+    stroke: Stroke,
+    dash: LineDash,
+    rooms: &[lines::Turned],
+) {
+    if rooms.is_empty() {
+        return stroke_path(painter, points, false, stroke, dash);
+    }
+    for piece in lines::cut_out(points, rooms) {
+        // What is left between a line's end and the text beside it, a few pixels, reads as a stray
+        // dot, not as a line.
+        let length: f32 = piece
+            .windows(2)
+            .map(|pair| (pair[1] - pair[0]).length())
+            .sum();
+        if length >= MIN_PIECE {
+            stroke_path(painter, &piece, false, stroke, dash);
         }
     }
 }
@@ -123,10 +152,98 @@ impl TextBox {
         );
         local.x.abs() <= self.size.x / 2.0 + slack && local.y.abs() <= self.size.y / 2.0 + slack
     }
+
+    /// The room the text takes, `margin` px larger on every side: what a line is not stroked
+    /// through.
+    fn room(&self, margin: f32) -> lines::Turned {
+        lines::Turned {
+            center: self.center,
+            half: self.size / 2.0,
+            angle: self.angle,
+        }
+        .grown(margin)
+    }
+}
+
+/// Where the text of a vertical line sits, in the column `top` to `bottom` along the line at `x`:
+/// read up the line or across it, and on the line, left of it or right of it.
+fn column_text_box(size: Vec2, x: f32, top: f32, bottom: f32, style: &TextStyle) -> TextBox {
+    let turned = style.orientation != TextOrientation::Horizontal;
+    // The text's extent down the line and across it.
+    let (down, across) = if turned {
+        (size.x, size.y)
+    } else {
+        (size.y, size.x)
+    };
+    let y = match style.valign {
+        VerticalAlign::Top => top + TEXT_PAD + down / 2.0,
+        VerticalAlign::Middle => (top + bottom) / 2.0,
+        VerticalAlign::Bottom => bottom - TEXT_PAD - down / 2.0,
+    };
+    let center_x = match style.align {
+        HorizontalAlign::Left => x - TEXT_GAP - across / 2.0,
+        HorizontalAlign::Center => x,
+        HorizontalAlign::Right => x + TEXT_GAP + across / 2.0,
+    };
+    TextBox {
+        center: pos2(center_x, y),
+        size,
+        angle: if turned { -FRAC_PI_2 } else { 0.0 },
+    }
+}
+
+/// Where the text of a line sits, whatever the text: `size` is its laid-out size, `from` and `to`
+/// the stretch of line it reads along. Painting the text and keeping the line out of its way both
+/// ask this, so they cannot disagree.
+fn line_text_box(size: Vec2, from: Pos2, to: Pos2, style: &TextStyle) -> TextBox {
+    // Read from the left end; a vertical line from the bottom.
+    let (left, right) = if from.x < to.x || (from.x == to.x && from.y > to.y) {
+        (from, to)
+    } else {
+        (to, from)
+    };
+    let length = (right - left).length();
+    let direction = if length > 1e-3 {
+        (right - left) / length
+    } else {
+        vec2(1.0, 0.0)
+    };
+    let angle = match style.orientation {
+        TextOrientation::Along => lines::text_angle(left, right).unwrap_or(0.0),
+        TextOrientation::Horizontal => 0.0,
+        TextOrientation::Vertical => -FRAC_PI_2,
+    };
+    let normal = vec2(-angle.sin(), angle.cos());
+    let along = if length < size.x + TEXT_PAD * 2.0 {
+        length / 2.0
+    } else {
+        match style.align {
+            HorizontalAlign::Left => TEXT_PAD + size.x / 2.0,
+            HorizontalAlign::Center => length / 2.0,
+            HorizontalAlign::Right => length - TEXT_PAD - size.x / 2.0,
+        }
+    };
+    let on_line = left + direction * along;
+    let lift = size.y / 2.0 + TEXT_GAP;
+    let center = match style.valign {
+        VerticalAlign::Top => on_line - normal * lift,
+        VerticalAlign::Middle => on_line,
+        VerticalAlign::Bottom => on_line + normal * lift,
+    };
+    TextBox {
+        center,
+        size,
+        angle,
+    }
 }
 
 /// Space (px) between text and the line or edge it sits against.
-const TEXT_GAP: f32 = 4.0;
+pub(super) const TEXT_GAP: f32 = 4.0;
+
+/// Space (px) left clear on each side of text set on a line, where the line is not stroked.
+/// TradingView leaves about 7 px from the glyphs (measured 2026-12-15 on a trend line and on a
+/// Fibonacci level, 14 and 12 px type); the laid-out box has about a pixel of bearing each side.
+pub(super) const CUT_MARGIN: f32 = 6.0;
 /// Space (px) kept between text and the end of the line it sits on.
 pub(super) const TEXT_PAD: f32 = 5.0;
 
@@ -160,7 +277,9 @@ fn paint_turned(
     } else {
         center
     };
-    let shape = TextShape::new(center - size / 2.0, galley, color)
+    // The rotation anchor is the galley rectangle's centre, which an aligned galley keeps off
+    // `size / 2` (a right-aligned one starts at `-width`): put that centre on `center`.
+    let shape = TextShape::new(center - galley.rect.center().to_vec2(), galley, color)
         .with_angle_and_anchor(angle, Align2::CENTER_CENTER);
     painter.add(shape);
     TextBox {
@@ -224,79 +343,27 @@ fn draw_text(
         }
         TextPlace::Line { from, to } => {
             let galley = text_galley(painter, text, style, 320.0);
-            let size = galley.size();
-            // Read from the left end; a vertical line from the bottom.
-            let (left, right) = if from.x < to.x || (from.x == to.x && from.y > to.y) {
-                (from, to)
-            } else {
-                (to, from)
-            };
-            let length = (right - left).length();
-            let direction = if length > 1e-3 {
-                (right - left) / length
-            } else {
-                vec2(1.0, 0.0)
-            };
-            let angle = match style.orientation {
-                TextOrientation::Along => lines::text_angle(left, right).unwrap_or(0.0),
-                TextOrientation::Horizontal => 0.0,
-                TextOrientation::Vertical => -FRAC_PI_2,
-            };
-            let normal = vec2(-angle.sin(), angle.cos());
-            let along = if length < size.x + TEXT_PAD * 2.0 {
-                length / 2.0
-            } else {
-                match style.align {
-                    HorizontalAlign::Left => TEXT_PAD + size.x / 2.0,
-                    HorizontalAlign::Center => length / 2.0,
-                    HorizontalAlign::Right => length - TEXT_PAD - size.x / 2.0,
-                }
-            };
-            let on_line = left + direction * along;
-            let lift = size.y / 2.0 + TEXT_GAP;
-            let center = match style.valign {
-                VerticalAlign::Top => on_line - normal * lift,
-                VerticalAlign::Middle => on_line,
-                VerticalAlign::Bottom => on_line + normal * lift,
-            };
-            Some(paint_turned(painter, galley, center, angle, color))
+            let at = line_text_box(galley.size(), from, to, style);
+            Some(paint_turned(painter, galley, at.center, at.angle, color))
         }
         TextPlace::Column { x, top, bottom } => {
             let galley = text_galley(painter, text, style, 320.0);
-            let size = galley.size();
-            let turned = style.orientation != TextOrientation::Horizontal;
-            // The text's extent down the line and across it.
-            let (down, across) = if turned {
-                (size.x, size.y)
-            } else {
-                (size.y, size.x)
-            };
-            let y = match style.valign {
-                VerticalAlign::Top => top + TEXT_PAD + down / 2.0,
-                VerticalAlign::Middle => (top + bottom) / 2.0,
-                VerticalAlign::Bottom => bottom - TEXT_PAD - down / 2.0,
-            };
-            let center_x = match style.align {
-                HorizontalAlign::Left => x - TEXT_GAP - across / 2.0,
-                HorizontalAlign::Center => x,
-                HorizontalAlign::Right => x + TEXT_GAP + across / 2.0,
-            };
-            let angle = if turned { -FRAC_PI_2 } else { 0.0 };
-            Some(paint_turned(
-                painter,
-                galley,
-                pos2(center_x, y),
-                angle,
-                color,
-            ))
+            let at = column_text_box(galley.size(), x, top, bottom, style);
+            Some(paint_turned(painter, galley, at.center, at.angle, color))
         }
     }
 }
 
-/// A small plate with lines of text, anchored by `align` at `at`.
-fn label_card(painter: &Painter, at: Pos2, align: Align2, lines: &[String], accent: Color32) {
+/// A small plate with lines of text, anchored by `align` at `at`. Returns where it was painted.
+fn label_card(
+    painter: &Painter,
+    at: Pos2,
+    align: Align2,
+    lines: &[String],
+    accent: Color32,
+) -> Option<Rect> {
     if lines.is_empty() {
-        return;
+        return None;
     }
     let font = FontId::monospace(10.0);
     let galleys: Vec<_> = lines
@@ -319,6 +386,7 @@ fn label_card(painter: &Painter, at: Pos2, align: Align2, lines: &[String], acce
         painter.galley(Pos2::new(rect.left() + 6.0, y), galley, accent);
         y += line_height;
     }
+    Some(rect)
 }
 
 /// The arrow's statistics and price labels.
@@ -329,6 +397,7 @@ fn draw_arrow_extras(
     style: &DrawingStyle,
     proj: &Projection,
     selected: bool,
+    plates: &mut Vec<Rect>,
 ) {
     let Some((start, end)) = screen.arrow else {
         return;
@@ -350,13 +419,13 @@ fn draw_arrow_extras(
             } else {
                 Align2::RIGHT_CENTER
             };
-            label_card(
+            plates.extend(label_card(
                 painter,
                 at,
                 align,
                 &[proj.format.format(anchor.price)],
                 accent,
-            );
+            ));
         }
     }
     if style.stats.any() && (selected || style.stats.always_show) {
@@ -389,7 +458,7 @@ fn draw_arrow_extras(
         } else {
             Align2::CENTER_BOTTOM
         };
-        label_card(painter, at + offset, align, &lines, accent);
+        plates.extend(label_card(painter, at + offset, align, &lines, accent));
     }
 }
 
@@ -513,6 +582,7 @@ pub(super) fn paint(
     proj: &Projection,
     emphasis: Emphasis,
     textures: &mut Textures,
+    plates: &mut Vec<Rect>,
 ) -> Option<TextBox> {
     let style = drawing.style()?;
     let color = series::color(style.stroke.color);
@@ -703,15 +773,36 @@ pub(super) fn paint(
             Stroke::new(2.5, crate::ui::kit::ACCENT),
         );
     }
-    for styled in &screen.styled {
-        stroke_path(
+    // The plot reaches under the chart's header, which is painted over it: a note has the room
+    // below.
+    let mut room = painter.clip_rect();
+    room.min.y = room.min.y.max(proj.header_bottom);
+    // Text and level labels are laid out before any line is stroked: a line is kept out of the
+    // room of the text that sits on it, which only the laid-out text knows.
+    let placed = layout_labels(painter, screen, style, emphasis.selected, room);
+    let shown = shown_in_place(screen, drawing, style, emphasis);
+    let on_line = shown
+        .as_ref()
+        .and_then(|shown| shown.room_on_line(painter, screen));
+    for (index, styled) in screen.styled.iter().enumerate() {
+        let rooms: Vec<lines::Turned> = on_line
+            .into_iter()
+            .chain(
+                placed
+                    .iter()
+                    .filter(|placed| screen.labels[placed.index].on_lines.contains(&index))
+                    .map(PlacedLabel::room),
+            )
+            .collect();
+        stroke_around(
             painter,
             &styled.path,
-            false,
             Stroke::new(styled.width, series::color(styled.color)),
             styled.dash,
+            &rooms,
         );
     }
+    let on_line: Vec<lines::Turned> = on_line.into_iter().collect();
     if let Some(line) = screen.middle {
         let middle = &style.middle_line;
         stroke_path(
@@ -726,7 +817,7 @@ pub(super) fn paint(
     if emphasis.halo {
         let halo = Stroke::new(width + 5.0, theme::with_alpha_byte(color, 40));
         for path in &screen.lines {
-            stroke_path(painter, path, false, halo, LineDash::Solid);
+            stroke_around(painter, path, halo, LineDash::Solid, &on_line);
         }
         for path in &screen.outlines {
             stroke_path(painter, path, true, halo, LineDash::Solid);
@@ -744,7 +835,7 @@ pub(super) fn paint(
 
     let stroke = Stroke::new(width, color);
     for path in &screen.lines {
-        stroke_path(painter, path, false, stroke, style.stroke.dash);
+        stroke_around(painter, path, stroke, style.stroke.dash, &on_line);
     }
     for path in &screen.outlines {
         stroke_path(painter, path, true, stroke, style.stroke.dash);
@@ -792,7 +883,7 @@ pub(super) fn paint(
 
     let accent = series::color(style.stroke.color);
     if let Some(mark) = screen.angle {
-        draw_angle(painter, mark, accent, style.text.size);
+        plates.extend(draw_angle(painter, mark, accent, style.text.size));
     }
     for label in &screen.end_labels {
         let at = label.at + label.outward * 8.0;
@@ -807,40 +898,36 @@ pub(super) fn paint(
         } else {
             Align2::RIGHT_CENTER
         };
-        label_card(
+        plates.extend(label_card(
             painter,
             at,
             align,
             &[proj.format.format(label.price)],
             accent,
-        );
+        ));
     }
     if let Some(readout) = &screen.readout {
-        painter.text(
+        plates.push(painter.text(
             readout.at + vec2(-4.0, 6.0),
             Align2::RIGHT_TOP,
             &readout.text,
             FontId::proportional(11.0),
             accent,
+        ));
+    }
+    plates.extend(draw_labels(painter, screen, style, &placed));
+    if screen.arrow.is_some() {
+        draw_arrow_extras(
+            painter,
+            screen,
+            drawing,
+            style,
+            proj,
+            emphasis.selected,
+            plates,
         );
     }
-    // The plot reaches under the chart's header, which is painted over it: a note has the room
-    // below.
-    let mut room = painter.clip_rect();
-    room.min.y = room.min.y.max(proj.header_bottom);
-    draw_labels(painter, screen, style, emphasis.selected, room);
-    if screen.arrow.is_some() {
-        draw_arrow_extras(painter, screen, drawing, style, proj, emphasis.selected);
-    }
-    if style.hide_text && emphasis.text != TextMode::Invite {
-        return None;
-    }
-    // A note that opens from a marker has nothing to show while it is shut.
-    if screen.popup.is_some() && !emphasis.open {
-        return None;
-    }
-    let place = screen.text?;
-    let words = shown_text(screen, drawing);
+    let shown = shown?;
     // A note that opens from a marker is cut to its box, which is held on the plot.
     let clipped;
     let painter = match &screen.popup {
@@ -850,28 +937,94 @@ pub(super) fn paint(
         }
         None => painter,
     };
+    draw_text(
+        painter,
+        shown.place,
+        &shown.words,
+        &shown.style,
+        style.middle_line.enabled,
+    )
+}
+
+/// The text a drawing paints at its text place this frame, and how. Everything that depends on
+/// whether the text is on the chart (painting it, keeping its line out of its way) asks this
+/// once, so they cannot disagree.
+struct Shown {
+    place: TextPlace,
+    words: String,
+    style: TextStyle,
+    /// The faint invitation to click, not the drawing's text.
+    faint: bool,
+}
+
+/// What the drawing's text place shows, or `None` when nothing is painted there: its text is
+/// hidden, being edited, or belongs to a note that is shut.
+fn shown_in_place(
+    screen: &Screen,
+    drawing: &Drawing,
+    style: &DrawingStyle,
+    emphasis: Emphasis,
+) -> Option<Shown> {
+    if style.hide_text && emphasis.text != TextMode::Invite {
+        return None;
+    }
+    // A note that opens from a marker has nothing to show while it is shut.
+    if screen.popup.is_some() && !emphasis.open {
+        return None;
+    }
+    let place = screen.text?;
+    let own = drawing.text();
     match emphasis.text {
         TextMode::Editing => None,
         // The same place and look as the text will have, faint, so the click lands on it: the
         // invitation where there is no text, and the text itself where it is hidden.
-        TextMode::Invite if drawing.text().trim().is_empty() || style.hide_text => {
+        TextMode::Invite if own.trim().is_empty() || style.hide_text => {
             let mut faint = style.text;
             faint.color[3] = (u16::from(faint.color[3]) * 45 / 100) as u8;
             faint.italic = true;
-            let words = if drawing.text().trim().is_empty() {
-                tr!("Add text")
+            let words = if own.trim().is_empty() {
+                tr!("Add text").to_string()
             } else {
-                drawing.text()
+                own.to_owned()
             };
-            draw_text(painter, place, words, &faint, false)
+            Some(Shown {
+                place,
+                words,
+                style: faint,
+                faint: true,
+            })
         }
-        _ => draw_text(
-            painter,
+        _ => Some(Shown {
             place,
-            &words,
-            &style.text,
-            style.middle_line.enabled,
-        ),
+            words: shown_text(screen, drawing),
+            style: style.text,
+            faint: false,
+        }),
+    }
+}
+
+impl Shown {
+    /// The room the text takes on its line, which the line is stroked around: only the
+    /// drawing's own words, and only text set on the line (a line's with vertical alignment
+    /// Middle, a vertical line's centred across it). The text's size comes through egui's galley
+    /// cache, so asking for it again where the text is painted is a lookup.
+    fn room_on_line(&self, painter: &Painter, screen: &Screen) -> Option<lines::Turned> {
+        if self.faint || self.words.trim().is_empty() || screen.popup.is_some() {
+            return None;
+        }
+        let galley = |style: &TextStyle| text_galley(painter, &self.words, style, 320.0);
+        let at = match self.place {
+            // Set on the line when the vertical alignment is Middle.
+            TextPlace::Line { from, to } if self.style.valign == VerticalAlign::Middle => {
+                line_text_box(galley(&self.style).size(), from, to, &self.style)
+            }
+            // A vertical line's text runs along it: on the line when centred across it.
+            TextPlace::Column { x, top, bottom } if self.style.align == HorizontalAlign::Center => {
+                column_text_box(galley(&self.style).size(), x, top, bottom, &self.style)
+            }
+            _ => return None,
+        };
+        Some(at.room(CUT_MARGIN))
     }
 }
 
@@ -954,30 +1107,42 @@ const LABEL_CLEARANCE: f32 = 2.0;
 /// How many times a label gives way to the ones already placed before it stays where it is.
 const LABEL_TRIES: usize = 5;
 
-/// A shape's pivot names and ratios. A chart pattern's sit on plates in its line colour, in its
-/// text colour; a wave's are the text alone with a halo. Each is laid out here, where text can be
-/// sized, and gives way along its push to the labels already placed, so a ratio never sits on a
-/// neighbour's.
-fn draw_labels(
+/// A pivot name or ratio, laid out: which of the shape's labels it is, where it sits and its text.
+struct PlacedLabel {
+    index: usize,
+    rect: Rect,
+    galley: std::sync::Arc<egui::Galley>,
+}
+
+impl PlacedLabel {
+    /// The room it takes, which the line it is set on is not stroked through.
+    fn room(&self) -> lines::Turned {
+        lines::Turned {
+            center: self.rect.center(),
+            half: self.rect.size() / 2.0,
+            angle: 0.0,
+        }
+        .grown(CUT_MARGIN)
+    }
+}
+
+/// Lays out a shape's pivot names and ratios, here where text can be sized. Each gives way along
+/// its push to the labels already placed, so a ratio never sits on a neighbour's.
+fn layout_labels(
     painter: &Painter,
     screen: &Screen,
     style: &DrawingStyle,
     selected: bool,
     room: Rect,
-) {
-    if screen.labels.is_empty() {
-        return;
-    }
+) -> Vec<PlacedLabel> {
     let ppp = painter.ctx().pixels_per_point();
     let snap = |value: f32| (value * ppp).round() / ppp;
-    let plate = series::color(style.stroke.color);
-    let ink = series::color(style.text.color);
-    let halo = theme::with_alpha_byte(theme::surface(), 210);
-    let mut placed: Vec<Rect> = Vec::with_capacity(screen.labels.len());
-    for label in screen
+    let mut placed: Vec<PlacedLabel> = Vec::with_capacity(screen.labels.len());
+    for (index, label) in screen
         .labels
         .iter()
-        .filter(|label| selected || !label.on_select)
+        .enumerate()
+        .filter(|(_, label)| selected || !label.on_select)
     {
         let galley = text_galley(painter, &label.text, &style.text, 600.0);
         let size = galley.size();
@@ -994,12 +1159,43 @@ fn draw_labels(
         };
         let mut rect = rect_at(0);
         for tries in 1..=LABEL_TRIES {
-            if !placed.iter().any(|other| other.intersects(rect)) {
+            if !placed.iter().any(|other| other.rect.intersects(rect)) {
                 break;
             }
             rect = rect_at(tries);
         }
-        placed.push(rect);
+        placed.push(PlacedLabel {
+            index,
+            rect,
+            galley,
+        });
+    }
+    placed
+}
+
+/// A shape's pivot names and ratios, laid out by [`layout_labels`]. A chart pattern's sit on
+/// plates in its line colour, in its text colour; a wave's are the text alone with a halo.
+/// Returns where each was painted.
+fn draw_labels(
+    painter: &Painter,
+    screen: &Screen,
+    style: &DrawingStyle,
+    placed: &[PlacedLabel],
+) -> Vec<Rect> {
+    let ppp = painter.ctx().pixels_per_point();
+    let snap = |value: f32| (value * ppp).round() / ppp;
+    let plate = series::color(style.stroke.color);
+    let ink = series::color(style.text.color);
+    let halo = theme::with_alpha_byte(theme::surface(), 210);
+    for PlacedLabel {
+        index,
+        rect,
+        galley,
+    } in placed
+    {
+        let (rect, galley) = (*rect, galley.clone());
+        let label = &screen.labels[*index];
+        let size = galley.size();
         // egui anchors a galley at its alignment point, so it is moved back by where its
         // rectangle starts.
         let origin = pos2(
@@ -1068,6 +1264,7 @@ fn draw_labels(
             painter.galley(origin, galley, ink);
         }
     }
+    placed.iter().map(|placed| placed.rect).collect()
 }
 
 /// The text a drawing shows: what its tool writes (a price) and then its own text.
@@ -1081,11 +1278,16 @@ fn shown_text(screen: &Screen, drawing: &Drawing) -> String {
 
 /// The trend angle's mark: a level reference line from the left end, an arc up (or down) to the
 /// line, and the angle in degrees beside it.
-fn draw_angle(painter: &Painter, mark: super::shape::AngleMark, color: Color32, size: f32) {
+fn draw_angle(
+    painter: &Painter,
+    mark: super::shape::AngleMark,
+    color: Color32,
+    size: f32,
+) -> Option<Rect> {
     let delta = mark.toward - mark.origin;
     let length = delta.length();
     if length < 12.0 {
-        return;
+        return None;
     }
     let faint = theme::with_alpha_byte(color, 150);
     // Up on screen is positive, as a rising line reads.
@@ -1109,13 +1311,13 @@ fn draw_angle(painter: &Painter, mark: super::shape::AngleMark, color: Color32, 
         .collect();
     painter.add(Shape::line(arc, Stroke::new(1.0, faint)));
     let middle = sweep / 2.0;
-    painter.text(
+    Some(painter.text(
         mark.origin + vec2(middle.cos(), middle.sin()) * (radius + 6.0),
         Align2::LEFT_CENTER,
         format!("{degrees:.1}°"),
         FontId::proportional(size.min(13.0)),
         color,
-    );
+    ))
 }
 
 /// Paints a line's tag on the axis it belongs to: its price on the price axis, its time on the
@@ -1132,18 +1334,22 @@ pub(super) fn paint_tag(
     match tag {
         Tag::Price { y, price, color } => {
             let half = style.tag_half_height();
-            let area = Rect::from_min_max(
-                Pos2::new(plot.right() + 3.0, y - half),
-                Pos2::new(rect.right() - 3.0, y + half),
+            // On the axis it reads as the axis does (a change in Percent), while the line stays
+            // anchored to the real price.
+            let label = proj.scale.tag_label(proj.format, price);
+            let area = price_text::axis_tag(
+                painter,
+                (plot.right(), rect.right()),
+                (y - half, y + half),
+                &[&label],
+                &style.price_font(),
             );
             painter.rect_filled(area, 3.0, series::color(color).to_opaque());
             price_text::paint(
                 painter,
                 area.center(),
                 Align2::CENTER_CENTER,
-                // On the axis it reads as the axis does (a change in Percent), while the line
-                // stays anchored to the real price.
-                &proj.scale.tag_label(proj.format, price),
+                &label,
                 style.price_font(),
                 Color32::WHITE,
             );

@@ -71,6 +71,8 @@ impl QuoteSource for Tiingo {
                     timestamp_ms: Some(at),
                     extended: None,
                     market_closed: false,
+                    trade_time_unknown: false,
+                    own: Vec::new(),
                 },
             );
         }

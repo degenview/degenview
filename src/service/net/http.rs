@@ -2,6 +2,7 @@
 //! remain at their call sites; this only bounds network work and classifies failures.
 
 use super::agent::FollowingAgent;
+use super::trust;
 use crate::i18n::tr;
 use std::sync::LazyLock;
 use std::time::Duration;
@@ -18,6 +19,28 @@ static AGENT: LazyLock<FollowingAgent> = LazyLock::new(|| {
             .http_status_as_error(false)
     })
 });
+
+/// The agent for the Moscow Exchange's ISS host, which trusts the one root that certifies it
+/// (`trust`) and no other: no other host is asked with it.
+static RUSSIAN_ROOTED_AGENT: LazyLock<FollowingAgent> = LazyLock::new(|| {
+    FollowingAgent::new(|config| {
+        trust::trusting_only_the_russian_root(
+            config
+                .timeout_global(Some(TIMEOUT))
+                .http_status_as_error(false),
+        )
+    })
+});
+
+/// The shared agent that asks `url`: the usual one, whose roots are the system's, or for the one
+/// host certified by the Russian root, the agent that trusts it.
+fn agent_for(url: &str) -> &'static FollowingAgent {
+    if trust::is_russian_rooted(url) {
+        &RUSSIAN_ROOTED_AGENT
+    } else {
+        &AGENT
+    }
+}
 
 /// Something that sends a GET: the shared agent, which follows redirects hop by hop under the
 /// proxy setting (`FollowingAgent::get_following`), or a plain agent.
@@ -92,7 +115,7 @@ pub fn get_text(url: &str, headers: &[(&str, &str)], retry: Retry) -> Result<Str
 }
 
 pub fn head_status(url: &str) -> Result<u16, Error> {
-    AGENT
+    agent_for(url)
         .head_following(url)
         .map(|response| response.status().as_u16())
         .map_err(|error| Error::Network(error.to_string()))
@@ -106,7 +129,7 @@ pub fn get_text_with_limit(
     max_body_bytes: u64,
 ) -> Result<String, Error> {
     get_with(
-        &*AGENT,
+        agent_for(url),
         url,
         headers,
         retry,
@@ -127,7 +150,7 @@ pub struct Raw {
 /// reads the status. A body that cannot be read in full is an `Err` for a 2xx answer only; an
 /// error page that breaks off is an empty body, its status and cookies still being the answer.
 pub fn get_raw(url: &str, headers: &[(&str, &str)], max_body_bytes: u64) -> Result<Raw, Error> {
-    raw_with(&*AGENT, url, headers, max_body_bytes)
+    raw_with(agent_for(url), url, headers, max_body_bytes)
 }
 
 fn raw_with(
@@ -147,7 +170,13 @@ pub fn post_json_raw(
     body: &str,
     max_body_bytes: u64,
 ) -> Result<Raw, Error> {
-    post_json_with(&AGENT.get_for(url), url, headers, body, max_body_bytes)
+    post_json_with(
+        &agent_for(url).get_for(url),
+        url,
+        headers,
+        body,
+        max_body_bytes,
+    )
 }
 
 fn post_json_with(
@@ -230,7 +259,7 @@ fn get_with(
 /// A GET that returns the body as bytes, for images. `max_body_bytes` bounds what is read.
 pub fn get_bytes(url: &str, max_body_bytes: u64) -> Result<Vec<u8>, Error> {
     fetch(
-        &*AGENT,
+        agent_for(url),
         url,
         &[],
         Retry::Transient,

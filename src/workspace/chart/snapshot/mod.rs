@@ -28,7 +28,7 @@ mod select;
 mod studio;
 
 #[cfg(test)]
-mod select_tests;
+pub(in crate::workspace) mod select_tests;
 
 /// The PNG of a picture made for an agent, or why it could not be made.
 pub type PngReceiver = Receiver<Result<Vec<u8>, String>>;
@@ -227,7 +227,7 @@ impl ChartWorkspace {
         let mut drawings = if hidden {
             Vec::new()
         } else {
-            chart.drawings.clone()
+            chart.drawings.to_vec()
         };
         // No drawing, so hiding those leaves it on the chart.
         drawings.extend(chart.chart.measure_drawing());
@@ -255,6 +255,7 @@ impl ChartWorkspace {
                 .filter(|extended| replay_ms.is_none() && extended.holds_at(now_ms)),
             include_trading,
             scale_mode: chart.scale_mode,
+            scale_inverted: chart.scale_inverted,
             logo: None,
         }
     }

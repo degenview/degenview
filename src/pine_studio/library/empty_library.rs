@@ -277,7 +277,7 @@ mod tests {
                 let output = frames(&mut manager, &mut screen, 6);
                 screen.save(&format!("empty-library-{label}-{name}"), output);
             }
-            manager.picker.open();
+            manager.picker.open(None);
             let mut screen = Screen::new(egui::vec2(1000.0, 640.0));
             theme::apply(&screen.ctx, app_theme);
             let output = frames(&mut manager, &mut screen, 6);

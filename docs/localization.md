@@ -17,7 +17,7 @@ The pieces are the standard ones, so a translator's tools and a new engineer's e
 shared date helpers (`ui::kit::time_text`, `i18n::datetime`, Settings ▸ Appearance) are translated.
 **Spanish (Spain)** (`assets/locales/es.po`, tag `es`) was the first translation, **Simplified
 Chinese** (`assets/locales/zh.po`, tag `zh`) the second and **German** (`assets/locales/de.po`, tag
-`de`) the third, so the language card shows in release builds too; it hides itself whenever only one
+`de`) the third, followed by **Russian** (`ru`) and **Hindi** (`assets/locales/hi.po`, tag `hi`) and **Polish** (`assets/locales/pl.po`, tag `pl`), and **Traditional Chinese** (`assets/locales/zh-Hant.po`, tag `zh-Hant`), so the language card shows in release builds too; it hides itself whenever only one
 language is offered. The rest of the
 interface is still English literals; moving it over, directory by directory, is the next step.
 
@@ -111,9 +111,11 @@ month name in a sentence. The language's own order, names and separators come fr
   calendar is decided with the first language that has one, because the grids and the date parser
   have to follow.
 - Times are on a 24-hour clock in every language, as a trading app shows them. `month_day_clock` is the
-  one place that follows the language's own clock (the alert drawer).
+  one place that follows the language's own clock (the alert drawer). Charts follow their own setting
+  (`MomentFormat`, see [Charts](agent-guides/charts.md)), which offers a 12-hour clock.
 - ICU writes U+202F before "PM"; it is turned into a plain space, because fonts rarely have it.
-- Weekday initials are the first letter of the language's short name, capitalised.
+- Weekday initials are CLDR's narrow stand-alone names (`M`, `一`, `सो`), never the first letter of a
+  longer name.
 - Relative time ("5 min. ago") stays `tr_n!` messages: ICU4X has no stable formatter for it.
 
 ## Languages
@@ -222,14 +224,16 @@ verification are in [Translation](agent-guides/translation.md). The steps for th
 4. **Fonts.** egui draws from the fonts it is given and has no system fallback. Latin, Cyrillic and
    Greek are in the macOS system font and egui's own; Chinese, Japanese, Korean, Thai, Arabic, Hebrew
    and Indic scripts need a font added to `ui::theme::base_fonts` (a system font on macOS, a bundled
-   or found one elsewhere; Han characters need the font order set per language).
+   or found one elsewhere; Han characters need the font order set per language). Han, kana and Hangul
+   typed into any interface already draw through `ui::theme::han_fallback`; only a catalog in one of
+   them needs its font installed at start.
 5. Draw Settings and a chart screen in the language and in the pseudo-locale at the smallest window
    size, in both themes, and look at the pictures.
 6. Add the language to the packaging that names languages (below) once those carry translations.
 
 ### Packaging that names languages
 
-Spanish, Simplified Chinese and German are listed in each of these (the macOS bundle, the Windows installer,
+Spanish, Simplified and Traditional Chinese, German, Russian, Hindi and Polish are listed in each of these (the macOS bundle, the Windows installer,
 the Flatpak metainfo and desktop entry); a language added later is added to each, as follows:
 
 - **macOS bundle** (`tools/bundle.sh` writes both `Info.plist` files). Add `CFBundleDevelopmentRegion`
@@ -247,7 +251,9 @@ the Flatpak metainfo and desktop entry); a language added later is added to each
   system language. A language Inno Setup ships no `.isl` for needs one added under `packaging/windows/`:
 `ChineseSimplified.isl` is a translation of Inno's own `Default.isl` (every key, the `%1` and
 `[name]` values unchanged; UTF-8, `LanguageID=$0804`, code page 936), referenced from the script by its
-bare file name. Compile it with the pinned Inno Setup and run the setup with `/LANG=zh` to see it.
+bare file name. `ChineseTraditional.isl` is the same for Traditional Chinese (`LanguageID=$0404`, code page
+950, language name `zh_Hant`). Compile it with the pinned Inno Setup and run the setup with `/LANG=zh` (or
+`/LANG=zh_Hant`) to see it.
   The installer's own `[CustomMessages]` and the shortcut names (`[Icons]`) are English text to
   translate there. The app inside does not read the installer's choice; it follows the setting.
 - **Flatpak metainfo** (`packaging/flatpak/es.nico.degenview.metainfo.xml`). Add the translated
@@ -276,8 +282,8 @@ informal 你, bare verbs on buttons and menu items, full-width punctuation, one 
 characters and Latin letters, digits or `{values}` as Apple writes them, and no 请. The catalog has one
 plural form (`nplurals=1`; counts take a measure word such as 个 or 根). CLDR makes Simplified the
 default script of Chinese, so the tag is `zh` and `zh-CN`, `zh-SG`, `zh-Hans` and `zh-Hans-CN` reach it
-through the fallback chain, while `zh-TW` and `zh-HK` (`zh-Hant` on the chain) stay on English until a
-`zh-Hant` catalog exists. The macOS bundle lists it as `zh-Hans`, which is Apple's name for it.
+through the fallback chain, while `zh-TW`, `zh-HK`, `zh-MO` and `zh-Hant` reach the Traditional
+catalog (below). The macOS bundle lists it as `zh-Hans`, which is Apple's name for it.
 Traders say
 Long, Short, Stop and Take profit in Chinese (做多, 做空, 止损, 止盈), so unlike Spanish they are
 translated; Webhook, VWAP, TPO, Pine and MCP stay in English. Vocabulary is kept by reading the
@@ -293,6 +299,26 @@ Fedora (Noto Sans CJK) and Kali (Droid Sans Fallback only)). A machine with none
 missing-glyph box for every Han character; no font for the catalog is bundled because one with its
 characters is megabytes.
 
+**Han, kana and Hangul under any interface language.** A watchlist or script name, a label, a note
+or a Japanese or Korean market is written in whatever language its author used, so these characters
+draw whatever the interface is. `ui::theme::han_fallback` is an egui `FontProvider`, installed with
+the fonts: egui asks it once for each character no installed font has, and it takes the first face
+that has the character from the machine's fonts (`cjk::faces_for`), reads that file once for the
+whole run and appends it to the fallback chain, on Inter's baseline like the Chinese interface's
+font. Nothing is read until such a character is drawn; the first one costs a read of the file (20 MB
+and more) and, on Linux, a run of `fc-match`. Which regional form draws a Han character is the
+system's: the first of the system's languages (`service::system::language`) that is Chinese,
+Japanese or Korean (Traditional for `zh-Hant`, `zh-TW`, `zh-HK`, `zh-MO` and Cantonese; Simplified
+when none is). Kana ask for the Japanese faces first and Hangul for the Korean ones. The faces are
+Hiragino Sans GB, Heiti TC, Hiragino Sans (Kaku Gothic) and Apple SD Gothic Neo with Arial Unicode
+as the last resort on macOS; Microsoft YaHei, JhengHei, Yu Gothic and Malgun Gothic on Windows;
+fontconfig's pick for `zh-cn`, `zh-tw`, `ja` and `ko` on Linux. A face serves only the characters it
+has, so a missing Korean font does not leave Hangul in a Chinese font's boxes. Checked on macOS
+only (a test draws Han, kana and Hangul through egui); the Windows file names and the Linux
+fontconfig path are not yet looked at on a real machine. A string that mixes scripts takes each
+character from the first face found for it, so which regional form its Han characters take can
+depend on which script was drawn first.
+
 The language picker lists each language by its own name whatever language is in use, so `简体中文` must
 draw in an English interface, which reads no Chinese font. Its four characters are bundled as a 4 KB
 subset of Noto Sans SC (`assets/fonts`), after the system's font in the chain. A test draws every
@@ -302,7 +328,36 @@ egui centres each font's line box in the line and a Chinese font's line gap is l
 characters sit about 0.23 em above Inter's; the font is shifted by the difference of the two
 fonts' own `ascent - height / 2` (read from their tables, `cjk::baseline_offset`), whichever Chinese
 font the machine has. Han characters a person types or a provider sends (a watchlist name, a
-Chinese market) are drawn only when the interface is Chinese, apart from the four of the picker.
+Chinese market) draw in any interface language through the fallback above.
+
+### Traditional Chinese
+
+`assets/locales/zh-Hant.po` is written for Taiwan, the written standard that `zh-Hant` stands for
+(`zh-TW`, `zh-HK`, `zh-MO` and `zh-Hant-*` reach it through CLDR's fallback chain; Hong Kong and Macau
+readers get Taiwan's vocabulary, there is no `zh-HK` file). It has the Simplified catalog's register
+(informal 你, bare verbs on buttons and menu items, one space between Han characters and Latin letters,
+digits or `{values}`, one plural form) and differs in four things:
+
+- **Punctuation.** Quotes are corner brackets 「…」 (and 『…』 inside them), never “ ”.
+- **Characters.** The Ministry of Education's forms, chosen by the word and not converted one to one
+  (發/髮, 後/后, 乾/幹, 裡, 著, 曆/歷, 麵…).
+- **Vocabulary is Taiwan's**, as Apple's Traditional Chinese (Taiwan) macOS and Taiwan brokers write it:
+  設定, 儲存, 搜尋, 資料, 檔案, 軟體, 預設, 伺服器, 使用者, 訊息, 網路, 視窗, 說明, 選單, 登入, 偵錯, 效能;
+  the macOS menu bar is 檔案, 編輯, 顯示方式, 視窗, 說明, 結束.
+- **The trade's terms.** Long, Short, Stop loss and Take profit are 做多, 做空, 停損 and 停利; Buy and
+  Sell 買進 and 賣出; an order is 委託單 (the order book 委託簿) and a position 部位; Candles are K 線
+  and Bars 美國線; Watchlist is 自選清單, Timeframe 週期, Holdings 持倉, Liquidations 強制平倉 and
+  Fibonacci 費波那契. Webhook, VWAP, TPO, Pine and MCP stay in English, as in the Simplified catalog.
+
+It was made from `zh.po`, entry by entry: each message was read against its English and its call site and
+rewritten by a model under a shared glossary (the terms above are its core), then checked by
+`msgfmt`, the placeholder tests and a search for characters only Simplified writes. No native speaker
+has read it; ask for one before a release candidate. The Windows installer has its own message file
+(`ChineseTraditional.isl`, language id `$0404`, which like the other Windows installers addresses the
+reader with 您), the macOS bundle lists `zh-Hant` and the Flatpak entries have `zh_TW`. The system's
+font draws it (`ui::theme::cjk` asks for the Traditional faces: Heiti TC on macOS, Microsoft JhengHei
+on Windows, fontconfig's `zh-tw` pick on Linux), and the six characters of the two Chinese names in the
+language picker are in the bundled subset.
 
 ### German
 
@@ -318,6 +373,31 @@ instead of `to_lowercase`. It was looked at in real windows on Linux (Fedora, GN
 bar and window) and Windows 11 on ARM64 (language switch and restart, settings pages, installer),
 and has had no native speaker's review.
 
+### Hindi
+
+`assets/locales/hi.po` is standard Hindi of India, tagged `hi` (`hi-IN` reaches it; `hi-Latn`, romanised
+Hindi, follows CLDR to English). It addresses the reader with आप, writes the polite imperative on buttons
+and hints, ends full sentences with the danda, and keeps Western digits. Words traders and software users
+say in English are written in Devanagari (चार्ट, वॉचलिस्ट, लॉन्ग, शॉर्ट, स्टॉप लॉस); names,
+abbreviations and formats stay in Latin. The macOS menu bar takes Apple's Hindi names (फ़ाइल, संपादन,
+दृश्य, विंडो, सहायता). Plural form 0 covers both 0 and 1 (`plural=(n > 1)`). It has had no native
+speaker's review.
+
+Devanagari needs text shaping (the vowel sign ि is drawn before its consonant, a virama joins
+consonants), which egui does with `harfrust`; `devanagari_is_shaped_not_set_letter_by_letter` checks it.
+The font is the bundled Noto Sans Devanagari (`assets/fonts`), in every interface language, so a name
+typed in Hindi draws too. Text cut to a length by `char` may end inside a syllable. Hindi input methods
+are unchecked.
+
+### Polish
+
+`assets/locales/pl.po` is standard Polish, tagged `pl` (`pl-PL` reaches it). It was first drafted with a local
+language model (Bielik 11B) by a contributor and then corrected by hand: entries the draft left half in
+English were rewritten. It keeps tickers, provider names and product names
+such as Pine in English. Plural forms follow CLDR (`plural=(n==1 ? 0 : n%10>=2 &&
+n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2)`). Holdings is *Aktywa* everywhere (*Pozycje* is reserved for Positions), and Buy and Sell are the nouns *Kupno* and *Sprzedaż* in both the order form and the transaction lists. The Windows installer uses Inno Setup's own Polish file.
+It has had no native speaker's review and no pass over screens.
+
 ## Not done yet
 
 - **Right-to-left languages.** egui's text layout does not apply the bidirectional algorithm
@@ -326,7 +406,6 @@ and has had no native speaker's review.
 - **IME.** Pinyin composition on macOS works in the symbol search (a plain `TextEdit`) and in the Pine
   editor: the preedit is drawn underlined and the committed text arrives. Windows, Linux and the other
   input methods (Japanese, Korean) are unchecked.
-- **Traditional Chinese** (`zh-Hant`), and Han text under an English interface (see "Simplified Chinese").
 - **Numbers.** Prices and chart axes keep one format (`format.rs`, `model/chart/price_format.rs`);
   decimal and thousands separators (`icu_decimal`) are a decision to make with the first language that
   differs.

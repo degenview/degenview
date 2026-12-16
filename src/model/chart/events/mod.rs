@@ -115,13 +115,23 @@ pub fn events(
 }
 
 /// The date whose bar marks `event`. A chart whose bars are shorter than a day shows a release
-/// made after the close on the next session, since the hours after it are not drawn; a daily or
-/// longer bar keeps the date of the release.
+/// made after the last hours it draws (the close, or 20:00 with the post market) on the next
+/// session; a daily or longer bar keeps the date of the release.
 pub fn marked_day(event: &EventRef, calendar: Calendar) -> Day {
-    let after_close = event.public_ms.is_some_and(|at| new_york(at).1);
-    event
-        .day
-        .plus(i32::from(is_intraday(calendar) && after_close))
+    let too_late = event
+        .public_ms
+        .is_some_and(|at| at >= calendar.grid.day_close_ms(session::local_day(at)));
+    event.day.plus(i32::from(is_intraday(calendar) && too_late))
+}
+
+/// When `candle` stopped trading. A bar shorter than a day ends with itself or with the last
+/// hours its chart draws of its day; a longer one as [`session::traded_until`] says.
+pub fn traded_until(candle: &Kline, calendar: Calendar) -> i64 {
+    if !is_intraday(calendar) {
+        return session::traded_until(candle.close_time);
+    }
+    let day = calendar.grid.session_day(candle.open_time);
+    candle.close_time.min(calendar.grid.day_close_ms(day))
 }
 
 fn is_intraday(calendar: Calendar) -> bool {
@@ -144,7 +154,7 @@ pub fn bar_of_event(
     // Empty where the date's own slot lies past the newest bar: candles may lag the release by
     // a session or more.
     let from_date = candles.get(first..).unwrap_or_default();
-    let passed = from_date.partition_point(|candle| session::traded_until(candle.close_time) <= at);
+    let passed = from_date.partition_point(|candle| traded_until(candle, calendar) <= at);
     if passed < from_date.len() {
         return Some(first + passed);
     }
@@ -165,7 +175,8 @@ pub fn bar_of_event(
 pub fn bar_of(day: Day, candles: &[Kline], calendar: Calendar, future: bool) -> Option<usize> {
     let day = i64::from(day.epoch_days());
     let last = candles.last()?;
-    let dated = |candle: &Kline| session::bar_day(candle.open_time);
+    // A bar of a 24 hour chart's night opens on the evening before the date it counts for.
+    let dated = |candle: &Kline| session::bar_day(calendar.grid.dated_ms(candle.open_time));
     if calendar.timeframe.nominal_ms() > DAY_MS {
         let after = candles.partition_point(|candle| dated(candle) <= day);
         if after == 0 {
@@ -190,7 +201,7 @@ pub fn bar_of(day: Day, candles: &[Kline], calendar: Calendar, future: bool) -> 
     // The session's open lies inside the date's bar at every length; a weekend or holiday counts
     // as the next trading day.
     let steps = calendar
-        .steps(last.open_time, session::open_ms(day))
+        .steps(last.open_time, calendar.grid.day_open_ms(day))
         .floor()
         .max(1.0);
     Some(candles.len() - 1 + steps as usize)

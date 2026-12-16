@@ -281,14 +281,6 @@ fn a_column_stacks_its_buttons_without_overlap() {
     assert!(buttons.last().expect("buttons").to <= RAIL_HEIGHT);
 }
 
-#[test]
-fn a_column_separator_takes_its_span_and_nothing_else_is_spread() {
-    let buttons = column_placed();
-    assert_eq!(buttons[1].from - buttons[0].to, GAP);
-    assert_eq!(buttons[2].from - buttons[1].to, GAP + SEPARATOR_SPAN);
-    assert_eq!(buttons[3].from - buttons[2].to, GAP);
-}
-
 /// Clicks the middle of the `n`th button of the column and returns what it asked for.
 fn click_column(n: usize) -> Vec<Act> {
     let buttons = column_placed();

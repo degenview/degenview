@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "Alpaca can be connected for live stock and ETF trading in Settings ▸ Brokers, and Alpaca Paper for trying it with simulated money. Both are marked experimental: they have not been tried with a real key yet. Alpaca keys cannot be limited to reading, so keep them private.",
+      "de": "Alpaca lässt sich unter Einstellungen ▸ Broker für den Live-Handel mit Aktien und ETFs verbinden, Alpaca Paper zum Ausprobieren mit Spielgeld. Beide sind als experimentell markiert: Mit einem echten Schlüssel wurden sie noch nicht ausprobiert. Alpaca-Schlüssel lassen sich nicht auf Lesen beschränken, halte sie daher geheim.",
+      "es": "Alpaca se puede conectar para operar acciones y ETF en vivo en Ajustes ▸ Brókers, y Alpaca Paper para probarlo con dinero simulado. Ambos están marcados como experimentales: todavía no se han probado con una clave real. Las claves de Alpaca no se pueden limitar a lectura, así que mantenlas en privado.",
+      "hi": "Alpaca को सेटिंग ▸ ब्रोकर में शेयर और ETF की लाइव ट्रेडिंग के लिए जोड़ा जा सकता है, और Alpaca Paper को नकली धन से आज़माने के लिए। दोनों प्रायोगिक हैं: इन्हें अभी असली कुंजी से आज़माया नहीं गया है। Alpaca की कुंजियों को केवल पढ़ने तक सीमित नहीं किया जा सकता, इसलिए उन्हें निजी रखें।",
+      "pl": "Alpaca można połączyć do handlu akcjami i ETF-ami na żywo w Ustawienia ▸ Brokerzy, a Alpaca Paper do wypróbowania na symulowanych pieniądzach. Oba są oznaczone jako eksperymentalne: nie były jeszcze sprawdzane z prawdziwym kluczem. Kluczy Alpaca nie da się ograniczyć do odczytu, więc zachowaj je w tajemnicy.",
+      "ru": "Alpaca можно подключить для живой торговли акциями и ETF в Настройки ▸ Брокеры, а Alpaca Paper — чтобы попробовать на виртуальные деньги. Обе функции помечены как экспериментальные: их ещё не проверяли с реальным ключом. Ключи Alpaca нельзя ограничить только чтением, поэтому храните их в тайне.",
+      "zh": "现在可以在“设置 ▸ 券商”中连接 Alpaca 进行股票和 ETF 实盘交易，也可以连接 Alpaca Paper，用模拟资金试用。两者都被标记为实验性：尚未用真实密钥试过。Alpaca 密钥无法限制为只读，请妥善保密。",
+      "zh-Hant": "現在可以在「設定 ▸ 券商」中連接 Alpaca 進行股票和 ETF 實盤交易，也可以連接 Alpaca Paper，用模擬資金試用。兩者都被標記為實驗性：尚未用真實金鑰試過。Alpaca 金鑰無法限制為唯讀，請妥善保密。"
+    }
+  }
+]

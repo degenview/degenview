@@ -15,6 +15,7 @@
 //!
 //! A bucket closes 1 ms before the next opens.
 //!
+//! A European listing without modeled exchange hours keeps weekdays on UTC ([`Grid::WeekdayUtc`]).
 //! A US stock's intraday buckets are cut on its session instead ([`Grid::UsEquities`]: anchored at
 //! 09:30 New York, restarted by every session, cut at the close, nothing outside it). A source
 //! says which grid its markets use (`DataSource::grid`) and plans with it ([`FoldPlan`]).
@@ -25,10 +26,12 @@ use crate::{Kline, TimeUnit, Timeframe};
 mod calendar;
 mod grid;
 mod plan;
+mod zoned;
 
 pub use calendar::Calendar;
 pub use grid::Grid;
 pub use plan::FoldPlan;
+pub use zoned::{MOSCOW_ZONE, RIYADH_ZONE, VIETNAM_ZONE, ZoneRules};
 
 const DAY_MS: i64 = 86_400_000;
 /// Day 0 (1970-01-01) was a Thursday: Monday 1969-12-29 is three days before it.

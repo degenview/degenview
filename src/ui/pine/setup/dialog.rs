@@ -2,12 +2,12 @@
 //! already clicked are there too, to adjust.
 
 use crate::i18n::tr;
-use crate::pine::compiler::program::InputSchema;
-use crate::pine::inputs::values::{InputEdit, InputValues};
 use crate::pine_studio::inputs;
 use crate::ui::kit::dialog::close_button;
 use crate::ui::kit::{self, sheet};
 use crate::ui::theme;
+use degenview_pine::compiler::program::InputSchema;
+use degenview_pine::inputs::values::{InputEdit, InputValues};
 use eframe::egui::{self, Id, ScrollArea};
 
 const WIDTH: f32 = 440.0;
@@ -61,7 +61,7 @@ pub fn show(
                 .max_height(MAX_LIST_HEIGHT)
                 .auto_shrink([false, true])
                 .show(ui, |ui| {
-                    outcome.edits = inputs::cards(ui, schema, values, |input| input.confirm);
+                    outcome.edits = inputs::cards(ui, schema, values, false, |input| input.confirm);
                 });
             ui.add_space(14.0);
         });

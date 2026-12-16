@@ -5,10 +5,12 @@ use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::chart::viewport::SavedViewport;
 use crate::model::drawings::market::MarketDrawings;
 use crate::model::overlay::OverlayList;
+use crate::model::pine::bundled;
 use crate::model::pine::instance::PineInstance;
 use crate::model::portfolio::card::PortfolioCard;
 use crate::model::{ChartAppearance, IndicatorConfig};
 use degenview_market_core::DataSource;
+use degenview_market_core::market::session::SessionMode;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -28,6 +30,10 @@ pub struct PersistedChart {
     /// The price-scale mode; `None` in a row written before the modes existed.
     #[serde(default)]
     pub scale_mode: Option<PriceScaleMode>,
+    /// Whether prices grow downward on the price scale. Written only when set, so a chart that
+    /// never inverted its scale saves the row it always did.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub scale_inverted: bool,
     pub y_zoom: f64,
     pub indicators: IndicatorConfig,
     #[serde(default)]
@@ -62,6 +68,10 @@ pub struct PersistedChart {
     /// layout that uses none is byte-for-byte what an older build writes and syncs.
     #[serde(default, skip_serializing_if = "OverlayList::is_empty")]
     pub overlays: OverlayList,
+    /// The hours an intraday stock chart shows. Left out of the row while they are the regular
+    /// session's, as older builds write it.
+    #[serde(default, skip_serializing_if = "SessionMode::is_regular")]
+    pub session: SessionMode,
     /// The indicator legend's rows are folded away. Left out of the row while they are not.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub legend_collapsed: bool,
@@ -74,9 +84,38 @@ impl PersistedChart {
             .unwrap_or_else(|| PriceScaleMode::from_log_flag(self.log_scale))
     }
 
-    /// The chart's scripts.
-    pub fn instances(&self) -> Vec<PineInstance> {
-        self.pine_instances.clone()
+    /// The indicators and scripts a chart opened from this row holds, with what older builds
+    /// wrote brought up to date: none on a source that takes none, and an RSI kept as a flag of
+    /// the built-in indicators (drawn as a band of the price plot) as the bundled RSI, hidden if
+    /// its eye was off. A chart that already has the bundled one (another build wrote the flag
+    /// back) keeps just that.
+    pub fn opened_studies(&self) -> (IndicatorConfig, Vec<PineInstance>) {
+        if !self.source.takes_indicators() {
+            return (IndicatorConfig::default(), Vec::new());
+        }
+        let mut indicators = self.indicators;
+        let mut scripts = self.pine_instances.clone();
+        if let Some(hidden) = indicators.take_legacy_rsi()
+            && let Some(rsi) = bundled::find("rsi")
+        {
+            let script_id = bundled::script_id(rsi);
+            if !scripts
+                .iter()
+                .any(|instance| instance.script_id.as_deref() == Some(script_id.as_str()))
+            {
+                let id = scripts
+                    .iter()
+                    .map(|instance| instance.id)
+                    .max()
+                    .unwrap_or(0)
+                    + 1;
+                let mut instance =
+                    PineInstance::new(id, Some(script_id), rsi.name.text(), rsi.source);
+                instance.visible = !hidden;
+                scripts.push(instance);
+            }
+        }
+        (indicators, scripts)
     }
 }
 
@@ -86,12 +125,14 @@ mod tests {
 
     fn chart() -> PersistedChart {
         PersistedChart {
+            session: Default::default(),
             timeframe: None,
             id: 1,
             symbol: "BTCUSDT".into(),
             source: DataSource::Binance,
             log_scale: false,
             scale_mode: None,
+            scale_inverted: false,
             y_zoom: 1.0,
             indicators: IndicatorConfig::default(),
             appearance: ChartAppearance::default(),
@@ -121,6 +162,23 @@ mod tests {
         row.as_object_mut().unwrap().remove("card");
         let restored: PersistedChart = serde_json::from_value(row).unwrap();
         assert_eq!(restored.card, None);
+    }
+
+    #[test]
+    fn an_inverted_scale_is_saved_only_when_set_and_an_old_row_is_upright() {
+        let upright = serde_json::to_value(chart()).unwrap();
+        assert!(
+            upright.get("scale_inverted").is_none(),
+            "a chart that never inverted its scale saves the row it always did"
+        );
+        let mut saved = chart();
+        saved.scale_inverted = true;
+        let row = serde_json::to_value(&saved).unwrap();
+        assert_eq!(row["scale_inverted"], true);
+        let decoded: PersistedChart = serde_json::from_value(row).unwrap();
+        assert!(decoded.scale_inverted);
+        let restored: PersistedChart = serde_json::from_value(upright).unwrap();
+        assert!(!restored.scale_inverted);
     }
 
     fn row_with(log_scale: Option<bool>, scale_mode: Option<&str>) -> PersistedChart {

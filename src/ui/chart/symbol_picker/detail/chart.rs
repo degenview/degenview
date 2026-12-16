@@ -107,8 +107,9 @@ fn paint(ui: &Ui, rect: Rect, trend: Option<Trend>, quote: Option<&WatchlistQuot
                 closes.push(last as f32);
             }
             let rising = quote
-                .and_then(|quote| quote.shown().change_percent)
-                .map_or_else(|| sparkline::rising(&closes), |percent| percent >= 0.0);
+                .map(WatchlistQuote::shown)
+                .and_then(|shown| shown.change_percent.or(shown.change))
+                .map_or_else(|| sparkline::rising(&closes), |moved| moved >= 0.0);
             let color = if rising { theme::UP } else { theme::DOWN };
             sparkline::paint_area(ui.painter(), rect, &closes, color);
         }

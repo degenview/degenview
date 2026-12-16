@@ -21,6 +21,17 @@ pub struct AiPrefs {
     pub auto_apply: bool,
 }
 
+/// What stops a request being made with these preferences, the first thing the user must fix.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AiMissing {
+    /// The provider needs an API key and none is saved or in the environment.
+    Key,
+    /// The compatible provider has no server address.
+    Server,
+    /// No model is named, and the provider has no suggestion.
+    Model,
+}
+
 impl AiPrefs {
     pub const KEY: &'static str = "ai.prefs";
 
@@ -55,6 +66,22 @@ impl AiPrefs {
             ProviderKind::OpenAi => self.openai_model = model,
             ProviderKind::Anthropic => self.anthropic_model = model,
             ProviderKind::Compatible => self.compatible_model = model,
+        }
+    }
+
+    /// Why a request cannot be made yet, or `None` when the assistant is ready. `key_available`
+    /// says whether a provider has a key (saved or from the environment); it is asked only for a
+    /// provider that needs one. The one rule for "AI is set up" that Pine Studio's panel is built on.
+    pub fn problem(&self, key_available: &dyn Fn(ProviderKind) -> bool) -> Option<AiMissing> {
+        let kind = self.provider;
+        if kind.needs_key() && !key_available(kind) {
+            Some(AiMissing::Key)
+        } else if kind == ProviderKind::Compatible && self.base_url(kind).is_empty() {
+            Some(AiMissing::Server)
+        } else if self.model(kind).is_empty() {
+            Some(AiMissing::Model)
+        } else {
+            None
         }
     }
 
@@ -105,6 +132,49 @@ mod tests {
         assert_eq!(
             prefs.model(ProviderKind::Anthropic),
             ProviderKind::Anthropic.default_model()
+        );
+    }
+
+    #[test]
+    fn a_provider_that_needs_a_key_is_not_ready_without_one() {
+        let prefs = AiPrefs {
+            provider: ProviderKind::OpenAi,
+            ..AiPrefs::default()
+        };
+        assert_eq!(prefs.problem(&|_| false), Some(AiMissing::Key));
+        assert_eq!(prefs.problem(&|_| true), None);
+    }
+
+    #[test]
+    fn the_compatible_provider_needs_a_server_and_a_model_but_no_key() {
+        let mut prefs = AiPrefs {
+            provider: ProviderKind::Compatible,
+            ..AiPrefs::default()
+        };
+        assert_eq!(prefs.problem(&|_| false), Some(AiMissing::Server));
+        prefs.compatible_base_url = "  ".to_owned();
+        assert_eq!(prefs.problem(&|_| false), Some(AiMissing::Server));
+        prefs.compatible_base_url = "http://localhost:11434/v1".to_owned();
+        assert_eq!(
+            prefs.problem(&|_| false),
+            Some(AiMissing::Model),
+            "it has no suggested model"
+        );
+        prefs.set_model(ProviderKind::Compatible, "llama3");
+        assert_eq!(prefs.problem(&|_| false), None);
+    }
+
+    #[test]
+    fn a_provider_with_a_suggested_model_is_ready_once_it_has_its_key() {
+        let prefs = AiPrefs {
+            provider: ProviderKind::Anthropic,
+            ..AiPrefs::default()
+        };
+        assert_eq!(prefs.problem(&|kind| kind == ProviderKind::Anthropic), None);
+        assert_eq!(
+            prefs.problem(&|kind| kind == ProviderKind::OpenAi),
+            Some(AiMissing::Key),
+            "another provider's key does not count"
         );
     }
 

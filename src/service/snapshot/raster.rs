@@ -152,6 +152,13 @@ struct Target {
 /// Twice the signed area of the triangle `p`, `q`, `r`: positive when `r` lies to the right of
 /// `p` → `q` on a screen whose y runs down.
 fn edge(p: Pos2, q: Pos2, r: Pos2) -> f32 {
+    // Two triangles that share an edge walk it in opposite directions, and `a * b - c * d` rounds
+    // differently for `p → q` than for `q → p`: a pixel centre a hair from the edge could come out
+    // outside both, a one-pixel hole in a large fill. The edge is always evaluated from its lesser
+    // end, so the two triangles get the same number with opposite signs and exactly one takes it.
+    if (q.x, q.y) < (p.x, p.y) {
+        return -edge(q, p, r);
+    }
     (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x)
 }
 
@@ -376,6 +383,35 @@ mod tests {
 
     fn at(image: &ColorImage, x: usize, y: usize) -> Color32 {
         image.pixels[y * image.size[0] + x]
+    }
+
+    /// A float of the bits `bits`, for coordinates that were read off a failing frame.
+    fn from_bits(x: u32, y: u32) -> (f32, f32) {
+        (f32::from_bits(x), f32::from_bits(y))
+    }
+
+    #[test]
+    fn a_pixel_on_the_edge_two_triangles_share_is_not_left_out() {
+        // Two triangles of the fan that fills a sheet, which share the edge from `a` to `c`; the
+        // pixel at (640, 416) has its centre 0.0078 from that edge on one side or the other.
+        let [a, b, c, d] = [
+            from_bits(1_142_353_920, 1_136_936_177),
+            from_bits(1_102_648_651, 1_099_486_633),
+            from_bits(1_103_744_690, 1_099_154_157),
+            from_bits(1_104_916_728, 1_099_038_720),
+        ]
+        .map(|(x, y)| vertex(x, y, Color32::WHITE));
+        let mut mesh = Mesh::with_texture(WHITE);
+        mesh.vertices = vec![a, b, c, d];
+        mesh.indices = vec![0, 1, 2, 0, 2, 3];
+        let image = rasterize(&scene(
+            1240,
+            840,
+            2.0,
+            vec![(everywhere(620.0, 420.0), mesh)],
+        ))
+        .expect("drawn");
+        assert_eq!(at(&image, 640, 416), Color32::WHITE);
     }
 
     #[test]

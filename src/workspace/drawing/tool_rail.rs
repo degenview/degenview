@@ -3,7 +3,6 @@
 use crate::model::Tool;
 use crate::ui::ViewMove;
 use crate::ui::workspace::tool_sidebar::{self, ToolSidebarAction};
-use crate::workspace::chart::Chart;
 use crate::workspace::{ChartWorkspace, WorkspaceAction};
 use degenview_market_core::DataSource;
 use eframe::egui;
@@ -13,7 +12,6 @@ impl ChartWorkspace {
         &mut self,
         ui: &mut egui::Ui,
     ) -> Vec<WorkspaceAction> {
-        let ctx = &ui.ctx().clone();
         // The strip shows the remembered options, so they are read before it is drawn.
         let _ = self.drawing_templates();
         let (has_drawings, all_locked) = self.drawing_lock_state();
@@ -35,6 +33,7 @@ impl ChartWorkspace {
             fib_tool: self.tools.prefs.fib_tool,
             magnet: self.tools.prefs.magnet,
             keep_drawing: self.tools.prefs.keep_drawing,
+            drawing_sync: self.tools.prefs.sync,
             hide_all: self.tools.hide_all,
             all_locked,
             has_drawings,
@@ -44,14 +43,6 @@ impl ChartWorkspace {
                 .iter()
                 .any(|chart| chart.is_market() && chart.source != DataSource::CoinMarketCap),
             unseen_alerts: self.alerts.unseen(),
-            sync: self.sync,
-            can_link: self.market_charts() > 1,
-            unlinkable: self
-                .charts
-                .iter()
-                .filter(|chart| chart.is_market() && !chart.chart.takes_part_in_sync(chart.source))
-                .map(Chart::display_title)
-                .collect(),
             favorites,
         };
         let mut actions = Vec::new();
@@ -69,6 +60,7 @@ impl ChartWorkspace {
                 ToolSidebarAction::ToggleKeepDrawing => {
                     self.tools.prefs.keep_drawing = !self.tools.prefs.keep_drawing
                 }
+                ToolSidebarAction::SetDrawingSync(reach) => self.tools.prefs.sync = reach,
                 ToolSidebarAction::ToggleHideAll => self.tools.hide_all = !self.tools.hide_all,
                 ToolSidebarAction::ToggleLockAll => {
                     let (_, all_locked) = self.drawing_lock_state();
@@ -78,11 +70,10 @@ impl ChartWorkspace {
                     self.trade.toggle_panel();
                 }
                 ToolSidebarAction::OpenAlerts => actions.push(WorkspaceAction::OpenAlerts),
-                ToolSidebarAction::SetSync(sync) => self.set_sync(sync, ctx),
                 ToolSidebarAction::ToggleFavorite(item) => self.toggle_favorite(item),
             }
         }
-        self.save_drawing_prefs();
+        self.sync_drawing_prefs();
         actions
     }
 
@@ -292,7 +283,7 @@ mod tests {
         workspace.tools.choose_cursor(CursorMode::Arrow);
         assert!(!workspace.tools.zoom_armed);
         // Saved with the strip's options, so the next tab starts on it.
-        workspace.save_drawing_prefs();
+        workspace.sync_drawing_prefs();
         assert_eq!(
             workspace.drawing_templates().prefs().cursor,
             CursorMode::Arrow
@@ -363,7 +354,7 @@ mod tests {
             workspace.tools.selection().is_none(),
             "nothing stays picked"
         );
-        workspace.save_drawing_prefs();
+        workspace.sync_drawing_prefs();
         assert_eq!(
             workspace.drawing_templates().prefs().cursor,
             CursorMode::Dot,
@@ -392,7 +383,7 @@ mod tests {
         let _ = workspace.drawing_templates();
         assert!(workspace.tools.values_tooltip());
         workspace.tools.toggle_values_tooltip();
-        workspace.save_drawing_prefs();
+        workspace.sync_drawing_prefs();
         assert!(!workspace.drawing_templates().prefs().values_tooltip);
     }
 }

@@ -168,9 +168,11 @@ pub fn source_slug(source: DataSource) -> &'static str {
         DataSource::Kraken => "kraken",
         DataSource::Bybit => "bybit",
         DataSource::Bitget => "bitget",
+        DataSource::KuCoin => "kucoin",
         DataSource::Gate => "gateio",
         DataSource::Mexc => "mexc",
         DataSource::Bitvavo => "bitvavo",
+        DataSource::Bitstamp => "bitstamp",
         DataSource::Hyperliquid => "hyperliquid",
         DataSource::CoinGecko => "coingecko",
         DataSource::DexScreener => "dexscreener",
@@ -179,9 +181,14 @@ pub fn source_slug(source: DataSource) -> &'static str {
         DataSource::Oanda => "oanda",
         DataSource::Tiingo => "tiingo",
         DataSource::Biquote => "biquote",
+        DataSource::Vci => "vci",
+        DataSource::Moex => "moex",
+        DataSource::CryptoCap => "cryptocap",
         DataSource::Polymarket => "polymarket",
         DataSource::Kalshi => "kalshi",
         DataSource::CoinMarketCap => "coinmarketcap",
+        DataSource::Formula => "formula",
+        DataSource::Custom => "custom",
     }
 }
 
@@ -379,6 +386,7 @@ pub fn chart_candles(
         instrument: data.instrument,
         timeframe: data.timeframe.label(),
         chart_type: data.chart_type,
+        session: data.session,
         replay_ms: data.replay_ms,
         now_ms: now_ms(),
     };
@@ -386,9 +394,11 @@ pub fn chart_candles(
 }
 
 pub fn chart_drawings(
-    workspace: &ChartWorkspace,
+    workspace: &mut ChartWorkspace,
     chart_id: u64,
 ) -> Result<DrawingsResult, McpError> {
+    // Another tab may have changed a shared drawing since this one was last shown.
+    workspace.follow_shared_drawings();
     let data = workspace
         .chart_data(chart_id)
         .ok_or_else(|| no_chart(workspace, chart_id))?;
@@ -431,11 +441,14 @@ pub fn add_drawings(
     chart_id: u64,
     specs: &[NewDrawing],
 ) -> Result<DrawingsChangeResult, McpError> {
+    // The chart has to know how far a new drawing is shared before it hands out ids.
+    workspace.follow_shared_drawings();
     let data = workspace
         .chart_data(chart_id)
         .ok_or_else(|| no_chart(workspace, chart_id))?;
     let first_id = data::next_free_id(data.drawings, data.next_drawing_id);
-    let drawings = data::plan_add(data.drawings, data.candles, first_id, specs)?;
+    let below_zero = data.instrument.source.takes_values_below_zero();
+    let drawings = data::plan_add(data.drawings, data.candles, below_zero, first_id, specs)?;
     let ids: Vec<u64> = drawings.iter().map(Drawing::id).collect();
     // `plan_add` already refused a range that does not fit.
     let next_free = first_id.saturating_add(ids.len() as u64);
@@ -449,10 +462,12 @@ pub fn edit_drawing(
     chart_id: u64,
     edit: &DrawingEdit,
 ) -> Result<DrawingsChangeResult, McpError> {
+    workspace.follow_shared_drawings();
     let data = workspace
         .chart_data(chart_id)
         .ok_or_else(|| no_chart(workspace, chart_id))?;
-    let command = data::plan_edit(data.drawings, data.candles, edit)?;
+    let below_zero = data.instrument.source.takes_values_below_zero();
+    let command = data::plan_edit(data.drawings, data.candles, below_zero, edit)?;
     let status = if command.is_some() {
         DrawingsStatus::Updated
     } else {
@@ -469,6 +484,7 @@ pub fn remove_drawings(
     chart_id: u64,
     ids: &[u64],
 ) -> Result<DrawingsChangeResult, McpError> {
+    workspace.follow_shared_drawings();
     let data = workspace
         .chart_data(chart_id)
         .ok_or_else(|| no_chart(workspace, chart_id))?;
@@ -534,10 +550,11 @@ pub fn indicator_readings(
         chart_type: data.chart_type.slug().to_owned(),
         constructed: constructed.is_some(),
         replay_ms: data.replay_ms,
-        market_time_ms: data
-            .instrument
-            .source
-            .market_time_ms(&data.instrument.symbol, now_ms()),
+        market_time_ms: data.instrument.source.market_time_ms(
+            &data.instrument.symbol,
+            data.session,
+            now_ms(),
+        ),
     };
     let bars = constructed.as_deref().unwrap_or(data.candles);
     Ok(indicator_values(&meta, bars, request))
@@ -559,7 +576,11 @@ pub fn session_statistics(
         instrument: data.instrument.key(),
         timeframe: data.timeframe.label(),
         bar_ms: data.timeframe.nominal_ms(),
-        hours: crate::model::session_stats::MarketHours::for_source(data.instrument.source),
+        session: data.session,
+        hours: crate::model::session_stats::MarketHours::for_market(
+            data.instrument.source,
+            &data.instrument.symbol,
+        ),
     };
     crate::mcp::session_stats::session_stats(&meta, data.candles, query)
 }
@@ -601,7 +622,7 @@ pub fn set_chart_type(
         Err(ChartTypeError::Unsupported(reason)) => {
             return Err(McpError::Unsupported(format!(
                 "{} is not available on this chart: {reason}",
-                chart_type.label()
+                crate::model::labels::chart_type(chart_type)
             )));
         }
     };

@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 6,
+    "text": {
+      "en": "After an update, alerts that run in the background now restart with the new version, so webhooks that use your secret and alert notifications keep working without a restart or logging out.",
+      "de": "Nach einem Update starten die im Hintergrund laufenden Alarme jetzt mit der neuen Version neu, sodass Webhooks mit deinem Geheimnis und Alarm-Benachrichtigungen ohne Neustart oder Abmelden weiter funktionieren.",
+      "es": "Tras una actualización, las alertas que se ejecutan en segundo plano ahora se reinician con la nueva versión, así que los webhooks que usan tu secreto y las notificaciones de alertas siguen funcionando sin reiniciar ni cerrar sesión.",
+      "hi": "अपडेट के बाद बैकग्राउंड में चलने वाले अलर्ट अब नए संस्करण के साथ फिर से शुरू होते हैं, इसलिए आपके सीक्रेट वाले वेबहुक और अलर्ट सूचनाएँ बिना रीस्टार्ट या लॉग आउट किए काम करती रहती हैं।",
+      "pl": "Po aktualizacji alerty działające w tle uruchamiają się teraz ponownie w nowej wersji, więc webhooki używające Twojego sekretu i powiadomienia o alertach nadal działają bez restartu i wylogowania.",
+      "ru": "После обновления оповещения, работающие в фоне, теперь перезапускаются в новой версии, поэтому вебхуки с вашим секретом и уведомления об оповещениях продолжают работать без перезагрузки и выхода из системы.",
+      "zh": "更新后，在后台运行的提醒现在会以新版本重新启动，因此使用你的密钥的 Webhook 和提醒通知无需重启或注销即可继续正常工作。",
+      "zh-Hant": "更新後，在背景執行的提醒現在會以新版本重新啟動，因此使用你的金鑰的 Webhook 和提醒通知無需重新啟動或登出即可繼續正常運作。"
+    }
+  }
+]

@@ -13,9 +13,9 @@ use crate::host::paper::PaperHost;
 use crate::host::portfolio::PortfolioHost;
 use crate::host::portfolio::card::PortfolioCardEnv;
 use crate::host::settings::{SettingsHost, SettingsHostAction};
+use crate::host::setup::{Outcome, SetupAssistant};
 use crate::host::snapshot::SnapshotHost;
 use crate::host::tab::window::TabWindowHost;
-use crate::host::tradingview::offer::ImportOffer;
 use crate::host::update::{Phase, UpdateHost, UpdateView};
 use crate::i18n::tr;
 use crate::model::alert::{AlertRuntimeCommand, AlertRuntimeCommandPayload};
@@ -24,6 +24,7 @@ use crate::model::tab::windows::WindowId;
 use crate::native_bridge;
 use crate::service::alert::background_service::BackgroundAlertService;
 use crate::service::watchlist_quotes::WatchlistQuoteBook;
+use crate::ui::alert::banner::SharedAlertBanner;
 use crate::ui::icons::Icon;
 use crate::ui::kit;
 use crate::ui::settings::mcp::McpSettingsInput;
@@ -74,13 +75,15 @@ pub(super) struct WindowEnv {
     pub(super) app_actions: Arc<Mutex<Vec<AppAction>>>,
     pub(super) session_save_error: SessionSaveError,
     pub(super) updates: UpdateHost,
-    pub(super) import_offer: ImportOffer,
+    pub(super) setup: SetupAssistant,
     pub(super) snapshots: SnapshotHost,
     pub(super) liquidations: crate::host::liquidation::LiquidationHost,
     pub(super) fundamentals: Option<crate::host::fundamentals::FundamentalsHost>,
     pub(super) taker_flow: crate::host::taker_flow::TakerFlowHost,
     pub(super) depth: crate::host::depth::DepthHost,
     pub(super) mcp_questions: McpQuestions,
+    /// The alert banner: every window paints it, wherever the user is looking.
+    pub(super) alert_banner: SharedAlertBanner,
     /// The shared quotes the tab strip reads its prices from.
     pub(super) quote_book: WatchlistQuoteBook,
 }
@@ -108,6 +111,7 @@ fn show_window(
     };
     crate::ui::window::chrome::paint_rounded_corners(&ctx);
     native_bridge::center_traffic_lights(tab_bar::HEIGHT);
+    native_bridge::round_window_corners();
     let focused = ui.input(|input| input.viewport().focused == Some(true));
     if focused {
         env.tabs.windows().note_focused(window_id);
@@ -219,16 +223,19 @@ fn show_window(
         env.updates.activate(&ctx);
     }
     update_sheet::show_review(&ctx, &env.updates, &update);
+    env.alert_banner.show(&ctx, super::now_ms());
     if focused {
+        // First, so what the app has to say (a restart, a failed save, a question from a client)
+        // is drawn above it.
+        if env.setup.show(&ctx) == Some(Outcome::ImportTradingView)
+            && let Ok(mut pending) = env.app_actions.lock()
+        {
+            pending.push(AppAction::ChooseTradingViewImport);
+            ctx.request_repaint_of(egui::ViewportId::ROOT);
+        }
         show_restart_prompt(&ctx, env, &update);
         show_session_save_error(&ctx, &env.session_save_error);
         env.mcp_questions.show(&ctx);
-        if env.import_offer.show(&ctx)
-            && let Ok(mut pending) = env.app_actions.lock()
-        {
-            pending.push(AppAction::AcceptImportOffer);
-            ctx.request_repaint_of(egui::ViewportId::ROOT);
-        }
         let cycle = ui.input_mut(|input| {
             // macOS reaches these two through File ▸ New Tab / Close Tab.
             if !shortcut::is_mac() && shortcut::NEW_TAB.consume(input) {
@@ -353,13 +360,18 @@ impl DegenViewApp {
             .focused_pine_target()
             .map(|target| crate::pine_studio::ChartInfo {
                 on: target.on,
+                construction: target.construction,
                 title: target
                     .instrument
                     .source
                     .display_symbol(&target.instrument.symbol),
-                source_name: target.instrument.source.display_name().to_owned(),
+                source_name: target
+                    .instrument
+                    .source
+                    .name_beside(&target.instrument.symbol)
+                    .to_owned(),
                 timeframe: target.timeframe.interval().to_owned(),
-                symbol_key: target.instrument.key(),
+                symbol_key: target.symbol_key,
                 instances: target.instances,
             });
         let env = WindowEnv {
@@ -373,13 +385,14 @@ impl DegenViewApp {
             app_actions: Arc::clone(&self.actions),
             session_save_error: self.session.error().clone(),
             updates: self.updates.clone(),
-            import_offer: self.import_offer.clone(),
+            setup: self.setup.clone(),
             snapshots: self.snapshots.clone(),
             liquidations: self.liquidations.clone(),
             fundamentals: self.fundamentals.clone(),
             taker_flow: self.taker_flow.clone(),
             depth: self.depth.clone(),
             mcp_questions: self.mcp.questions().clone(),
+            alert_banner: self.alerts.banner().clone(),
             quote_book: self.quote_book.clone(),
         };
         for (window, placement) in self.tabs.windows().snapshot() {
@@ -397,15 +410,13 @@ impl DegenViewApp {
             } else {
                 [960.0, 620.0]
             };
-            let mut builder = crate::ui::window::chrome::apply(
-                egui::ViewportBuilder::default()
-                    .with_title(title)
-                    .with_inner_size(placement.size)
-                    .with_min_inner_size(min),
+            let builder = crate::ui::window::chrome::apply(
+                placement.apply(
+                    egui::ViewportBuilder::default()
+                        .with_title(title)
+                        .with_min_inner_size(min),
+                ),
             );
-            if let Some(position) = placement.position {
-                builder = builder.with_position(position);
-            }
             let env = env.clone();
             let chart_info = chart_info.clone();
             let window_id = window.id;
@@ -525,7 +536,9 @@ impl DegenViewApp {
                 let ctx = ui.ctx().clone();
                 let actions = host.show(
                     &ctx,
-                    |state, input| window::show(ui, state, input),
+                    |state, forms, input, form_inputs| {
+                        window::show(ui, state, forms, input, form_inputs)
+                    },
                     &store,
                     &notifications,
                     &health,
@@ -562,11 +575,25 @@ impl DegenViewApp {
                             }
                             ui.ctx().request_repaint();
                         }
+                        SettingsHostAction::OpenSetupAssistant => {
+                            if let Ok(mut pending) = app_actions.lock() {
+                                pending.push(AppAction::OpenSetupAssistant);
+                            }
+                            ui.ctx().request_repaint();
+                        }
                         SettingsHostAction::Restart => {
                             if let Ok(mut pending) = app_actions.lock() {
                                 pending.push(AppAction::Restart);
                             }
                             ui.ctx().request_repaint();
+                        }
+                        SettingsHostAction::ApplyGraphics(prefs) => {
+                            if let Ok(mut pending) = app_actions.lock() {
+                                pending.push(AppAction::ApplyGraphics(prefs));
+                            }
+                            // The surface is applied in the root's `logic`, which Settings'
+                            // own repaint does not run.
+                            ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
                         }
                         SettingsHostAction::OpenLoginItems => {
                             BackgroundAlertService::open_login_items();
@@ -599,13 +626,17 @@ impl DegenViewApp {
                                 .iter()
                                 .any(|subscription| subscription.webhook_endpoint_ids.contains(&id))
                             {
-                                let mut next = subscriptions.to_vec();
-                                for subscription in &mut next {
-                                    subscription
-                                        .webhook_endpoint_ids
-                                        .retain(|endpoint| *endpoint != id);
+                                for mut subscription in store.pine_subscriptions() {
+                                    if subscription.webhook_endpoint_ids.contains(&id)
+                                        && let Some(revision) =
+                                            subscription.snapshot.as_ref().map(|s| s.revision)
+                                    {
+                                        subscription
+                                            .webhook_endpoint_ids
+                                            .retain(|endpoint| *endpoint != id);
+                                        let _ = store.update_pine_alert(&subscription, revision);
+                                    }
                                 }
-                                let _ = store.replace_pine_subscriptions(&next);
                                 if let Ok(mut pine) = pine_host.lock() {
                                     pine.reload(&store);
                                 }
@@ -620,6 +651,21 @@ impl DegenViewApp {
     /// Shows the Settings window: from the macOS menu, or the strip's button and Ctrl+, elsewhere.
     pub(super) fn open_settings(&self, ctx: &egui::Context) {
         self.open_settings_page(ctx, |host| host.set_open(true));
+    }
+
+    /// Opens the Setup Assistant over the window the person last worked in, which comes forward:
+    /// from Settings ▸ About it would otherwise open behind the Settings window. The assistant is
+    /// drawn in a tab window, so with none open (macOS keeps running after the last one closes)
+    /// a new tab opens one for it.
+    pub(super) fn open_setup_assistant(&mut self, ctx: &egui::Context) {
+        self.setup.open(ctx);
+        if self.tabs.windows().focused_window().is_none() {
+            self.add_tab(None);
+            ctx.request_repaint();
+        }
+        if let Some(window) = self.tabs.windows().focused_window() {
+            raise_viewport(ctx, TabWindowHost::viewport_id(window));
+        }
     }
 
     /// Opens Settings through `open` (which may pick a page). A window that is already open is

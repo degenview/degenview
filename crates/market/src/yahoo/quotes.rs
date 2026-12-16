@@ -10,12 +10,12 @@ use super::wire::{LIST_STATUSES, QUOTE_URL, is_charted, is_symbol, json};
 use crate::error::ProviderError;
 use crate::venue::quotes::{Fetched, Outcome, QuoteRequest, QuoteSource};
 use crate::venue::ticker::number as raw_number;
-use degenview_market_core::DataSource;
 use degenview_market_core::exchange::Market;
 use degenview_market_core::market::quote::{
     ExtendedQuote, ExtendedSession, SourceQuote, VolumeKind,
 };
-use degenview_market_core::market::{index, session};
+use degenview_market_core::market::session;
+use degenview_market_core::{DataSource, Timeframe};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 
@@ -48,8 +48,8 @@ impl QuoteSource for Yahoo {
 
 /// `{"quoteResponse":{"result":[{"symbol","regularMarketPrice","regularMarketPreviousClose",…}]}}`,
 /// keyed by the symbol as Yahoo writes it, in capitals.
-/// A symbol that is neither a listed index nor a US stock or ETF priced in dollars (`VOD.L` is a London share priced in
-/// pence) is left out of the prices and named among the ones refused.
+/// A symbol that is neither a listed index, future or currency pair nor a supported US stock or
+/// ETF is left out of the prices and named among the ones refused.
 fn parse(
     body: &str,
     now_ms: i64,
@@ -80,10 +80,9 @@ fn parse(
         else {
             continue;
         };
-        let listed = index::find(symbol);
         let volume = raw_number(entry.get("regularMarketVolume"))
             // A day's figure, as a daily bar's.
-            .filter(|_| listed.is_none_or(|index| index.has_volume(false)));
+            .filter(|_| DataSource::Yahoo.provides_volume(symbol, Timeframe::DAY_1));
         quotes.insert(
             symbol.to_uppercase(),
             SourceQuote {
@@ -91,12 +90,16 @@ fn parse(
                 previous_day_price: number(symbol, entry.get("regularMarketPreviousClose"))
                     .filter(|close| *close > 0.0),
                 volume_24h: volume,
-                volume_kind: volume.map(|_| VolumeKind::Shares),
+                volume_kind: volume.map(|_| volume_kind(symbol)),
                 timestamp_ms: seconds(entry.get("regularMarketTime")),
-                extended: (listed.is_none() && !session::is_trading(now_ms))
-                    .then(|| extended_quote(symbol, entry, price))
-                    .flatten(),
+                // Only a stock on the New York session has a pre and post market.
+                extended: (DataSource::Yahoo.has_extended_hours(symbol)
+                    && !session::is_trading(now_ms))
+                .then(|| extended_quote(symbol, entry, price))
+                .flatten(),
                 market_closed: false,
+                trade_time_unknown: false,
+                own: Vec::new(),
             },
         );
     }
@@ -130,7 +133,16 @@ fn extended_quote(symbol: &str, entry: &Value, regular_close: f64) -> Option<Ext
         ))
     })
     .filter(|&(_, timestamp, named)| {
-        timestamp >= regular_ms && session::extended_session(timestamp) == Some(named)
+        let day = session::local_day(regular_ms);
+        let in_session = match named {
+            // Yahoo has no night: what it calls post market is that, however late in the
+            // evening it is stamped.
+            ExtendedSession::Post => {
+                session::local_day(timestamp) == day && timestamp >= session::close_ms(day)
+            }
+            _ => session::extended_session(timestamp) == Some(named),
+        };
+        timestamp >= regular_ms && in_session
     })
     .max_by_key(|&(_, timestamp, _)| timestamp)?;
     Some(ExtendedQuote {
@@ -144,9 +156,26 @@ fn extended_quote(symbol: &str, entry: &Value, regular_close: f64) -> Option<Ext
     })
 }
 
+/// What the volume of `symbol` counts.
+fn volume_kind(symbol: &str) -> VolumeKind {
+    let yahoo = DataSource::Yahoo;
+    if yahoo.contract(symbol).is_some() || yahoo.option(symbol).is_some() {
+        VolumeKind::Contracts
+    } else {
+        VolumeKind::Shares
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_future_and_an_option_trade_in_contracts() {
+        assert_eq!(volume_kind("AAPL"), VolumeKind::Shares);
+        assert_eq!(volume_kind("GC=F"), VolumeKind::Contracts);
+        assert_eq!(volume_kind("AAPL261218C00200000"), VolumeKind::Contracts);
+    }
     use crate::ports::fakes::Rig;
     use crate::yahoo::tests::{QUOTES_AFTER_HOURS, venue};
 
@@ -184,6 +213,28 @@ mod tests {
     }
 
     #[test]
+    fn a_foreign_etf_quote_is_kept_without_us_extended_hours() {
+        let body = r#"{"quoteResponse":{"result":[{"symbol":"DCAM.PA","exchange":"PAR",
+        "quoteType":"ETF","currency":"EUR","regularMarketPrice":12.34,
+        "regularMarketPreviousClose":12.2,"regularMarketVolume":3000,"regularMarketTime":1794603600}]}}"#;
+        let (quotes, rejected) = parse(body, SHUT).expect("quotes");
+        assert!(rejected.is_empty());
+        assert_eq!(quotes["DCAM.PA"].price, 12.34);
+        assert_eq!(quotes["DCAM.PA"].extended, None);
+    }
+
+    #[test]
+    fn a_foreign_etfs_post_market_fields_are_not_read_on_the_us_clock() {
+        // 1794603600 is 16:00 New York on 2026-11-13; 1794607200 an hour later, a US post market.
+        let body = r#"{"quoteResponse":{"result":[{"symbol":"DCAM.PA","exchange":"PAR",
+        "quoteType":"ETF","currency":"EUR","regularMarketPrice":12.34,
+        "regularMarketPreviousClose":12.2,"regularMarketTime":1794603600,
+        "postMarketPrice":12.5,"postMarketTime":1794607200}]}}"#;
+        let (quotes, _) = parse(body, SHUT).expect("quotes");
+        assert_eq!(quotes["DCAM.PA"].extended, None);
+    }
+
+    #[test]
     fn a_shut_market_shows_the_extended_price_of_the_break_it_was_traded_in() {
         let (quotes, _) = parse(QUOTES_AFTER_HOURS, SHUT).expect("quotes");
         let extended = quotes["AAPL"].extended.expect("extended");
@@ -191,6 +242,19 @@ mod tests {
         assert_eq!(extended.price, 192.0);
         assert_eq!(extended.regular_close, 190.5);
         assert_eq!(extended.previous_close, Some(188.0));
+    }
+
+    #[test]
+    fn a_post_price_stamped_just_after_eight_is_still_the_post_market() {
+        // Monday 16 November 2026: closed at 16:00 New York, traded last at 20:00:01.
+        let entry = serde_json::json!({
+            "regularMarketTime": 1_794_862_800_i64,
+            "postMarketPrice": 191.0,
+            "postMarketTime": 1_794_877_201_i64,
+        });
+        let extended = extended_quote("AAPL", &entry, 190.5).expect("extended");
+        assert_eq!(extended.session, ExtendedSession::Post);
+        assert_eq!(extended.price, 191.0);
     }
 
     #[test]

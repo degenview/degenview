@@ -1,5 +1,7 @@
+use super::login_of;
 use super::transport::NetTransport;
-use degenview_fundamentals::{Request, Transport, TransportError};
+use degenview_fundamentals::{AlpacaAuth, Request, Transport, TransportError};
+use degenview_market::ports::credentials::AlpacaAuth as SavedAuth;
 use std::io::{Read, Write};
 use std::net::TcpListener;
 
@@ -49,4 +51,31 @@ fn a_body_over_the_limit_is_refused() {
         "{result:?}"
     );
     server.join().expect("server");
+}
+
+#[test]
+fn only_an_email_address_counts_as_a_contact_in_the_environment() {
+    assert!(super::contact_valid(Some("name@example.com")));
+    assert!(super::contact_valid(Some("  name@example.com ")));
+    assert!(!super::contact_valid(Some("not an address")));
+    assert!(!super::contact_valid(Some("")));
+    assert!(!super::contact_valid(None));
+}
+
+/// Dividends and splits use the sign-in's token as the market crate holds it, whole header value
+/// and all: `Bearer` is the fundamentals crate's to add, once.
+#[test]
+fn a_sign_in_is_handed_over_as_the_bare_token() {
+    assert!(matches!(
+        login_of(SavedAuth::token("  tok-1 ")),
+        AlpacaAuth::Token(token) if token == "tok-1"
+    ));
+}
+
+#[test]
+fn saved_keys_are_handed_over_as_keys() {
+    assert!(matches!(
+        login_of(SavedAuth::keys(" id ", " secret ")),
+        AlpacaAuth::Keys(keys) if keys.key_id == "id" && keys.secret == "secret"
+    ));
 }

@@ -97,7 +97,8 @@ pub(super) fn content(
                         let more_rect = Rect::from_center_size(
                             Pos2::new(
                                 response.rect.right() - TRAILING_INSET - 11.0,
-                                response.rect.center().y,
+                                // Beside the values, which a row's extended line goes under.
+                                response.rect.top() + rows::row_height(&list.display) / 2.0,
                             ),
                             Vec2::splat(22.0),
                         );
@@ -128,7 +129,7 @@ pub(super) fn content(
                             );
                         }
                         if response.clicked() && !more.clicked() {
-                            state.selected_entry = Some(item.id);
+                            state.select_entry(item.id);
                             actions.push(WatchlistAction::Open(item.clone()));
                         }
                         popup.show(|ui| instrument_menu(ui, state, input, list, item, actions));
@@ -182,9 +183,11 @@ pub(super) fn content(
             state.drag = None;
         }
     }
-    // Only a row that is drawn can be opened or removed from the keyboard, and not on the
-    // frame the filter box lets go of focus (its Enter confirms the filter, not a row).
+    // Only a row the person picked and that is drawn can be opened or removed from the keyboard,
+    // and not on the frame the filter box lets go of focus (its Enter confirms the filter, not a
+    // row).
     if keys_reach(ui)
+        && state.keys_armed
         && !state.filter_blurred
         && let Some(item) = state.selected_entry.and_then(|id| {
             rows.iter().find_map(|row| match row {

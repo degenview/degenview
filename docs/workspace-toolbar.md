@@ -16,10 +16,10 @@ timeframe dropdown and favorite timeframes (the same
 [picker](#timeframe-picker) and buttons as the chart toolbar's; the warning line looks at the
 preview chart's source) | script button (a document glyph, the open script's name or
 "Scripts", a chevron; `keep_label`, so the name stays when the bar narrows). The script button
-opens the script picker (`library::picker`, ⌃⌘S / Ctrl+B), the only way to list, open, rename or
-delete scripts: the sidebar that held them is gone. The picker is not egui's popup slot
-(`Popup::open(true)` over its own `Picker` state), because a row's right-click menu takes that slot
-and would close it. The market and timeframe act on the preview chart and are disabled with no open
+opens the script picker (⌃⌘S / Ctrl+B), the only way to list, open, rename or
+delete scripts: the sidebar that held them is gone. It is the chart tab's
+[indicator picker](indicator-picker.md#in-pine-studio) with Pine Studio's host
+(`library::picker`). The market and timeframe act on the preview chart and are disabled with no open
 script or a hidden chart; the script button is always enabled. The right run is empty. The market and timeframe used to sit in a
 52 pt strip over the preview chart; that strip is gone.
 
@@ -68,9 +68,9 @@ for every tab kind's bar, since they all go through `kit::bar::show`.
 Left to right: symbol (the focused chart's market, opens the [symbol picker](symbol-picker.md)) and a
 ⊕ beside it that compares another market (the same picker in Compare mode as the chart settings'
 Compare page, `open_compare_picker`; disabled where a chart cannot take one) |
-timeframe dropdown (one button, the current timeframe and a chevron that
-turns up while the picker is open) and one button per favorite timeframe | Indicators | chart type | Replay, Alert | Undo, Redo. Right end, from the edge inwards: watchlist toggle, Object tree toggle (Alt+O), Market flow toggle | Pine Studio, Portfolio |
-snapshot menu, chart settings | layout menu.
+timeframe controls (as TradingView lays them out: with no favorites one button, the current timeframe and a chevron that
+turns up while the picker is open; with favorites one button per favorite, the current timeframe lit, and a bare chevron after them) | Indicators | chart type | Replay, Alert | Undo, Redo. Right end, from the edge inwards: watchlist toggle, Object tree toggle (Alt+O), Market flow toggle | Pine Studio, Portfolio |
+snapshot menu, chart settings, chart grid, layout menu.
 
 - Every button is a `Button` (id, glyph, label, tooltip, enabled, lit, action). `measure` lays the
   labels out, `arrange` places the two runs, `paint_button` draws one. Tests use `arrange`, so the
@@ -78,9 +78,10 @@ snapshot menu, chart settings | layout menu.
 - Width: when both runs with labels do not fit, the Indicators label drops and the
   icons stay (Replay and Alert are icon only at every width, their tooltips name them); a button without an icon (the timeframe, the layout name) keeps its text. If the runs still
   collide, the left run's `optional` buttons (the favorite timeframes) are left out, the last first,
-  so a favorite never costs another button. If they still collide, the right run drops buttons from its left end (the layout menu first). Never overlap. The
-  narrowest window is 960 wide and keeps everything but possibly the layout name (the icon-only
-  bar with the layout menu measures 975 points, 910 before the separators and the compare button; at 960 the layout menu is the one that drops, and every other button is tested there).
+  so a favorite never costs another button. If they still collide, the right run drops buttons from
+  its left end, the layout menu first. Never overlap. The narrowest window is 960 wide and keeps
+  everything but possibly the layout menu: the chart grid button stands behind it because it is the
+  only way to the link switches, and both that and every other button are tested there.
 - The colours are neutral (`kit::primary` tints, `text_primary` / `text_secondary` /
   `text_tertiary`); the only colour is Replay's orange while a replay is open (state, not a control).
 - `replay/bar.rs` (the strip under the toolbar while a replay is open) uses the same flat style: its
@@ -90,47 +91,65 @@ snapshot menu, chart settings | layout menu.
 ## Timeframe picker
 
 `ui/kit/timeframe_picker/`, shared by this bar and Pine Studio's. `bar_buttons` (`buttons.rs`) makes
-the controls both bars show: the picker button, then a compact `optional` button per favorite (the
-current one lit; a click charts it). The picker button is first and stays the same widget whatever is
-starred, because its popover hangs from it (while there are favorites it has a minimum width, so
-they hold still when the current timeframe's name changes). The button opens a popover under it
-(`kit::menu_frame`, as wide as four chips: chip width comes from the widest label or what the footer
-hints need, never a literal) and reports a `TimeframePick`; the caller applies it. The timeframe stays
+the controls both bars show. With no favorites: the picker button, named for the current timeframe.
+With favorites: a compact button per favorite (a click charts it), the current timeframe lit, and the
+picker as a bare chevron after them. A current timeframe that is no favorite still gets a lit button
+among them, in order, and is never left out; only the favorites are `optional`. The picker button
+keeps its id whatever is starred; the popover is anchored to where the button was when it opened
+(`State.anchor`), so it stays put while stars add and remove buttons before the chevron. The button opens a popover under it
+(`kit::menu_frame`; as wide as the fullest section, at least five chips and at most eight, or what the footer's keys need; chip width comes from the widest
+label, never a literal) and reports a `TimeframePick`; the caller applies it. The timeframe stays
 one per tab: `Chart` is `ToolbarAction::SetTimeframe` (`reload_for_timeframe`, then Tab Linking's
-`announce_timeframe` when it changed).
+`announce_timeframe` when it changed). Changes to the lists are one `TimeframeEdit`
+(`store::timeframe_picker`) through `Store::edit_timeframes`.
 
+- **Header** (`header.rs`): title, a line saying a star puts a timeframe on the toolbar, and the
+  Customize / Done button that opens and closes the sidebar. The sidebar starts closed every time the
+  picker opens (`State::customize`, not saved).
 - **Field** (`kit::search_box` with the clock icon): read live by `Timeframe::parse`, so `22m`, `3h`,
   `2D`, `1W`, `3M`, `1Y`, `30s` (seconds go to 59; only Binance and OKX serve any, Gate.io 10s and 30s), and a bare `22` (minutes);
   any refusal shows its message in one caption line and Return does nothing. A valid timeframe no chip
-  shows gets a row above the sections, "Chart 22m" with its description. An empty field points at the
-  current timeframe.
-- **Favorites**: every chip carries a star (`kit::star_button` / `kit::paint_star`, the drawing tool
-  and cursor menus' too), a target of its own: it stars or unstars without charting or closing the
-  picker, and keyboard focus and screen readers reach it on its own. Favorites are the
-  `timeframePicker.favorites` setting, kept beside the pins. Unpinning also unstars; a favorite that
-  arrives without its pin (the two sync apart) still gets a chip.
-- **Chips** by section (`Timeframe::section`): SECONDS `1s 15s 30s 45s` (`5s`, `10s` and any other are typed or pinned; a chip a chart's source cannot serve only warns), MINUTES `1m 5m 15m 30m`, HOURS `1h 4h 8h 12h`, DAYS AND
-  UP `1D 1W 1M 1Y` (`Timeframe::PRESETS`), four to a row (a fifth wraps). `3M` is typed or pinned. Pinned timeframes join their section; each
-  section is sorted by duration. The current one is lit and semibold.
-- **Keys**: Return charts the highlighted timeframe, ⇧Return charts it and pins it (a preset or an
-  already pinned one is not added again), ↑↓ move between rows keeping the column, ←→ walk the chips
+  shows gets a row above the sections, "Chart 22m" with its description and a star: the star lists it
+  and favorites it in one click. An empty field points at the current timeframe.
+- **Favorites**: every chip has a star (`kit::star_button` / `kit::paint_star`), a target of its
+  own: it stars or unstars without charting or closing the picker, and keyboard focus and screen
+  readers reach it on its own. It is drawn on a favorite, and on a chip under the pointer or the
+  keyboard. Starring a timeframe that is
+  not listed (a custom one, a removed preset) lists it. Favorites are the `timeframePicker.favorites`
+  setting; a favorite that arrives without being listed (the lists sync apart) still gets a chip.
+- **Chips** by section (`Timeframe::section`), one row each: SECONDS `1s 5s 10s 15s 30s 45s`, MINUTES
+  `1m 2m 3m 5m 10m 15m 30m`, HOURS `1h 2h 3h 4h 6h 8h 12h`, DAYS AND UP `1D 2D 3D 1W 1M 3M 1Y`
+  (`Timeframe::PRESETS`; a chip a chart's source cannot serve only warns). Custom timeframes join
+  their section, sorted by duration; a ninth chip wraps. A section with no chips is not drawn. The
+  current one is lit and semibold.
+- **Customize** (`sidebar.rs`, `chips.rs`): every chip, presets too, gets a cross at its left end that
+  removes it (and its star); a removed preset stays in the grid, dimmed with a plus, until it is
+  brought back. The sidebar lists the custom timeframes (star, bin; a click charts one, a hover says what it is), and a form:
+  a number, a unit (`s m h D W M`, a control as wide as the field above it), "Add to favorites" and Add timeframe. Typing a unit letter in the number
+  field (`22m`) picks that unit; Return there adds. A custom timeframe has no name. "Restore removed defaults" brings every removed preset
+  back. A right-click on a chip offers its star and Remove (`chip_menu.rs`).
+- **Keys**: Return charts the highlighted timeframe, ⇧Return charts it and adds it (a preset or an
+  already listed one is not added again), ↑↓ move between rows keeping the column, ←→ walk the chips
   while the field is empty (with text they move the caret), Esc closes. Typing takes the highlight back
-  from the arrows. The keys are taken before the field sees them (`keys.rs`).
-- **Pinning**: a pinned chip has a right-click menu with Unpin. It is a popup of its own
-  (`unpin.rs`), because egui keeps one memory popup open and `fitted_context_menu` would replace the
-  picker; while it is open the picker ignores outside clicks, so the first click away only dismisses it.
+  from the arrows. The keys are taken before the field sees them (`keys.rs`), but not while the
+  sidebar's number field has the keyboard.
+- **Chip menu**: egui keeps one memory popup open, and `fitted_context_menu` would replace the
+  picker; the chip menu keeps its own open state (`chip_menu.rs`), and while it is open the picker
+  ignores outside clicks, so the first click away only dismisses it.
 - **Warning line**: when the highlighted timeframe is one a chart's source cannot draw
   (`DataSource::serves`), "CoinGecko can't chart 1m" (two sources named, more counted). The sources are
   the tab's market charts (overlays are not looked at) or the preview chart's. It warns; it does not
   stop the pick, and the chart then shows why it cannot load.
-- **Where pins are stored**: the `timeframePicker.pinned` setting, a JSON list of labels
-  (`store::timeframe_picker`), read through `Store::pinned_timeframes_cached` (`frame_cache`, so no
-  parse per frame), one list for every tab and Pine Studio. Portable, last writer wins
-  (`sync::record::policy`), as are the favorites. A label that does not parse is dropped on read.
-- The footer is `kit::hints::hint_row`, also the symbol picker's; the field is `kit::search_box`.
+- **Where the lists are stored**: the `timeframePicker.pinned` (custom timeframes),
+  `timeframePicker.hidden` (removed presets) and `timeframePicker.favorites` settings, each a JSON
+  list of labels (`store::timeframe_picker`), read through the `*_timeframes_cached` calls
+  (`frame_cache`, so no parse per frame), one list for every tab and Pine Studio. Portable, last
+  writer wins (`sync::record::policy`). A label that does not parse is dropped on read; removing a
+  custom timeframe forgets it.
+- The footer is `kit::hints::hint_row`, also the symbol picker's, as wide as the chips' column so it stays put while the sidebar is open; the field is `kit::search_box`.
   `Icon::Shift` draws ⇧ because its glyph is missing from some Linux fonts.
 - `gallery_of_the_timeframe_picker` (in the toolbar tests; ignored, set `DEGENVIEW_GALLERY_DIR`) writes
-  the picker in both themes: closed, open, starred, typed, error, pinned, warning.
+  the picker in both themes: closed, open, starred, typed, error, pinned, warning, customize.
 
 ## What acts on what
 
@@ -148,6 +167,16 @@ one per tab: `Chart` is `ToolbarAction::SetTimeframe` (`reload_for_timeframe`, t
   disabled when the stack is empty. They also take back a replaced chart market.
 - **Alert** starts a price alert on the focused chart's market (`create_alert_for_focused_chart`); it
   opens the alert editor, never saves one, and is disabled for a market with no price feed.
+- **Chart grid** offers one shape for each count from 1 to 6 (`degenview_chart_core::grid::PRESETS`),
+  TradingView's own; 3 and 5 give the first column 65% of the width. The focused chart takes the first
+  place, the others follow down each column. Places left over are filled with copies of the focused
+  market chart. Portfolio cards and CoinMarketCap gauges are never copied (`Chart::can_copy`), so a tab
+  of those alone cannot grow, and a copy's drawing groups get ids of their own; charts left over are named and removed
+  only once confirmed, since removing a chart has no Undo. The preset the grid is in is checked and
+  picking it again changes nothing.
+  With two or more market charts the menu has a second column, **Link charts**
+  (`ui/workspace/link_charts.rs`, [what is linked](chart-sync.md)): a preset ends the menu, a switch
+  leaves it open.
 - **Snapshot** (camera, right of chart settings) opens the snapshot menu for the focused chart
   (`snapshot_menu::menu`). Both were buttons in each card's header, which now has neither. Its
   rows: Download image, Copy image, Select portion (a mode of the workspace, see

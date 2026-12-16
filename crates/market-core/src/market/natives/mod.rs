@@ -6,10 +6,17 @@
 //! nearby length (`Grid::fold_base` says what nests).
 
 use super::bucket::{FoldPlan, Grid};
+use super::crypto_cap;
+use super::custom;
 use super::samples;
 use super::source::DataSource;
+use crate::market::formula;
 use crate::market::index::IndexHours;
-use crate::{TimeUnit, Timeframe};
+use crate::market::option;
+use crate::market::session::SessionMode;
+use crate::market::yahoo_listing::Region;
+use crate::{InstrumentId, TimeUnit, Timeframe};
+use std::borrow::Cow;
 use std::time::Duration;
 
 const fn seconds(count: u16) -> Timeframe {
@@ -125,6 +132,25 @@ const MEXC: [Timeframe; 10] = [
     Timeframe::MONTH_1,
 ];
 
+/// KuCoin's candle `type`s: 1, 3, 5, 15 and 30 minutes, 1, 2, 4, 6, 8 and 12 hours, `1day` and
+/// `1month`, which is the calendar month. Left out: its `1week` starts on a Thursday (weeks counted
+/// from 1970-01-01), so weeks fold from days.
+const KUCOIN: [Timeframe; 13] = [
+    minutes(1),
+    minutes(3),
+    minutes(5),
+    minutes(15),
+    minutes(30),
+    hours(1),
+    hours(2),
+    hours(4),
+    hours(6),
+    hours(8),
+    hours(12),
+    Timeframe::DAY_1,
+    Timeframe::MONTH_1,
+];
+
 /// Bitget's candle lengths: `1min` to `30min`, `1h`, `4h`, and from six hours up the `utc` bars.
 /// Spot has no two-hour candle, so that folds from hours on both markets.
 const BITGET: [Timeframe; 12] = [
@@ -161,9 +187,10 @@ const BYBIT: [Timeframe; 13] = [
     Timeframe::MONTH_1,
 ];
 
-/// Bitvavo's candle intervals: 1, 5, 15 and 30 minutes, 1, 2, 4, 6, 8 and 12 hours, `1d`, `1W`
-/// (from Monday) and `1M` (the calendar month).
-const BITVAVO: [Timeframe; 13] = [
+/// Bitvavo's candle intervals: 1, 5, 15 and 30 minutes, 1, 2, 4, 6, 8 and 12 hours and `1d`. Left
+/// out: its `1W` and `1M`, which paging with `end` returns cut off, or not at all (the week or
+/// short month before the cursor), so weeks, months and years fold from days.
+const BITVAVO: [Timeframe; 11] = [
     minutes(1),
     minutes(5),
     minutes(15),
@@ -175,8 +202,24 @@ const BITVAVO: [Timeframe; 13] = [
     hours(8),
     hours(12),
     Timeframe::DAY_1,
-    Timeframe::WEEK_1,
-    Timeframe::MONTH_1,
+];
+
+/// Bitstamp's candle steps: 1, 3, 5, 15 and 30 minutes, 1, 2, 4, 6 and 12 hours, one day and
+/// three. All are cut where this app cuts, checked against the API (a three-day bar opens on a
+/// multiple of three days since 1970-01-01); it has no week or month, which fold from days.
+const BITSTAMP: [Timeframe; 12] = [
+    minutes(1),
+    minutes(3),
+    minutes(5),
+    minutes(15),
+    minutes(30),
+    hours(1),
+    hours(2),
+    hours(4),
+    hours(6),
+    hours(12),
+    Timeframe::DAY_1,
+    days(3),
 ];
 
 /// Hyperliquid's candle intervals: 1, 3, 5, 15 and 30 minutes, 1, 2, 4, 8 and 12 hours, `1d` and
@@ -246,13 +289,53 @@ const ALPACA: [Timeframe; 8] = [
 /// lengths that nest in a stock's session are native here, and the rest fold: its hours and
 /// multi-minute bars fold from the 30 minute ones (so their cut is this app's, not Yahoo's), and
 /// weeks, months, quarters and years from days, whose stamps (09:30 New York) are put on the trading
-/// day's UTC midnight when read. The 1m bars reach back 30 days, 5m to 30m 60 days.
+/// day's UTC midnight when read. The 1m bars reach back 30 days, 5m to 30m 60 days. A future's, a
+/// currency pair's and a share's hours are native too ([`YAHOO_HOURLY`]).
 const YAHOO: [Timeframe; 5] = [
     minutes(1),
     minutes(5),
     minutes(15),
     minutes(30),
     Timeframe::DAY_1,
+];
+
+/// What Yahoo has of a future on the Globex grid, of a currency pair and of a share on the regular
+/// session: [`YAHOO`]'s and its `1h`, which reaches back about two years where its 30 minute
+/// candles reach 59 days. Yahoo stamps a future's and a pair's hours on the whole hour, which
+/// nests in the hours of both grids, and a share's from 09:30, where the session grid cuts them
+/// ([`YAHOO_SESSION_CUT`]). The grains' shut at quarter hours: they stay on [`YAHOO`].
+const YAHOO_HOURLY: [Timeframe; 6] = [
+    minutes(1),
+    minutes(5),
+    minutes(15),
+    minutes(30),
+    hours(1),
+    Timeframe::DAY_1,
+];
+
+/// What of [`YAHOO_HOURLY`] a share's regular session cuts as its grid does: the hour, from the
+/// open at 09:30, which is not the clock hour Alpaca's is.
+const YAHOO_SESSION_CUT: [Timeframe; 1] = [hours(1)];
+
+/// What Yahoo has of an option contract: it answers its 5 to 60 minute candles with no row at all,
+/// so everything intraday folds from the minute (measured 2026-12-08).
+const YAHOO_OPTION: [Timeframe; 2] = [minutes(1), Timeframe::DAY_1];
+
+/// Vietcap's chart API native lengths. Its intraday bars are cut on the Ho Chi Minh clock, so
+/// they fold on [`Grid::Zoned`] (a whole-hour offset with no clock changes to model).
+const VCI: [Timeframe; 3] = [minutes(1), hours(1), Timeframe::DAY_1];
+
+/// The Moscow Exchange's candle intervals (`interval=` 1, 10, 60, 24, 7, 31 and 4): a minute, ten
+/// minutes, an hour, a day, a week (from Monday), a calendar month and a calendar quarter, all cut
+/// on the Moscow clock, so they fold on [`Grid::Zoned`].
+const MOEX: [Timeframe; 7] = [
+    minutes(1),
+    minutes(10),
+    hours(1),
+    Timeframe::DAY_1,
+    Timeframe::WEEK_1,
+    Timeframe::MONTH_1,
+    Timeframe::MONTH_3,
 ];
 
 /// Oanda's granularities: S5, S10, S15, S30, M1, M2, M4, M5, M10, M15, M30, H1, H2, H4, H6, H8,
@@ -319,7 +402,7 @@ pub const GECKOTERMINAL_HISTORY_DAYS: i64 = 180;
 
 impl DataSource {
     /// The candle lengths the source serves itself, shortest first. Empty for a source that has no
-    /// candles to ask for (CoinGecko builds them from prices, the line charts are not candles).
+    /// candles to ask for (CoinGecko and the crypto market caps build them from readings, the line charts are not candles).
     pub fn natives(self) -> &'static [Timeframe] {
         match self {
             Self::Binance => &BINANCE,
@@ -328,24 +411,192 @@ impl DataSource {
             Self::Kraken => &KRAKEN,
             Self::Bybit => &BYBIT,
             Self::Bitget => &BITGET,
+            Self::KuCoin => &KUCOIN,
             Self::Gate => &GATE,
             Self::Mexc => &MEXC,
             Self::Bitvavo => &BITVAVO,
+            Self::Bitstamp => &BITSTAMP,
             Self::Hyperliquid => &HYPERLIQUID,
             Self::Alpaca => &ALPACA,
             Self::Yahoo => &YAHOO,
+            Self::Vci => &VCI,
+            Self::Moex => &MOEX,
             Self::Oanda => &OANDA,
             Self::Tiingo => &TIINGO,
             Self::Biquote => &BIQUOTE,
             Self::DexScreener => &GECKOTERMINAL,
-            Self::CoinGecko | Self::Polymarket | Self::Kalshi | Self::CoinMarketCap => &[],
+            Self::CoinGecko
+            | Self::CryptoCap
+            | Self::Polymarket
+            | Self::Kalshi
+            | Self::CoinMarketCap
+            | Self::Formula
+            // A user's series is cut from its own observations, whatever their length.
+            | Self::Custom => &[],
+        }
+    }
+
+    /// The candle lengths of the market `symbol` names where they are not its listing's
+    /// ([`Self::natives`]), as shown on `grid`: an option contract has fewer, a future or currency
+    /// pair on an around-the-clock grid has the hour besides, and so does a share on the regular
+    /// session. `None` where the listing's are the market's.
+    pub(crate) fn own_natives(self, symbol: &str, grid: Grid) -> Option<&'static [Timeframe]> {
+        if self != Self::Yahoo {
+            return None;
+        }
+        // Alpaca serves a contract every length it serves a share.
+        if self.option(symbol).is_some() {
+            return Some(YAHOO_OPTION.as_slice());
+        }
+        if self.has_session_cut_hours(symbol, grid) {
+            return Some(YAHOO_HOURLY.as_slice());
+        }
+        self.contract(symbol)
+            .filter(|contract| matches!(contract.grid, Grid::Forex | Grid::Globex))
+            .map(|_| YAHOO_HOURLY.as_slice())
+    }
+
+    /// The natives of the market `symbol` names on `grid` that the source cuts from the session's
+    /// open, as the grid does ([`Grid::fold_base_cut`]).
+    pub(crate) fn session_cut_natives(self, symbol: &str, grid: Grid) -> &'static [Timeframe] {
+        if self.has_session_cut_hours(symbol, grid) {
+            &YAHOO_SESSION_CUT
+        } else {
+            &[]
+        }
+    }
+
+    /// Whether Yahoo's own `1h` of the market `symbol` names is cut as `grid` cuts its hours: a
+    /// share or ETF on the regular session, whose hours run from 09:30 (measured 2026-12-14,
+    /// `AAPL`, `SPY`, `BRK-B`, `GLDM`, `TSLA`, `PLUG`: the last, from 15:30, is a half hour, and its
+    /// prices equal the half hours'). Not the extended hours: Yahoo's hour there is the clock
+    /// hour before the open and after the close but the 09:30 one in between (09:00 is a half
+    /// hour, 09:30 to 15:30 the session's), which no grid cuts, and its pre and post market prices
+    /// are not those of the half hours. Not an index, a Toronto or European listing (not
+    /// measured, or their first hour has no volume), nor a contract.
+    fn has_session_cut_hours(self, symbol: &str, grid: Grid) -> bool {
+        self == Self::Yahoo && grid == Grid::UsEquities && self.has_extended_hours(symbol)
+    }
+
+    /// The most candles of one length the source has at all; `None` where older ones can be paged
+    /// to.
+    pub fn candles_kept(self) -> Option<usize> {
+        (self == Self::Kraken).then_some(KRAKEN_BARS)
+    }
+
+    /// Whether a value of zero or less is a real value here, and not a bad price: a formula can
+    /// subtract one market from a bigger one, and a user's own series is whatever it measures (a
+    /// net flow, a rate).
+    pub fn takes_values_below_zero(self) -> bool {
+        matches!(self, Self::Formula | Self::Custom)
+    }
+
+    /// Whether a move from `from` to `to` has a share to write beside it: `from` has to be above
+    /// zero, and where values below zero are real, `to` as well. A spread that crossed zero moved
+    /// by so much, and by no percentage of where it started.
+    pub fn move_has_share(self, from: f64, to: f64) -> bool {
+        from > 0.0 && (to > 0.0 || !self.takes_values_below_zero())
+    }
+
+    /// The market whose hours the market `symbol` names keeps: itself, and for a formula, which
+    /// has candles only where every leg has one, the leg that trades the least. A leg whose value
+    /// stands ([`Self::holds_last_value`]) takes no candle away, so its hours count only where
+    /// every leg is such a one.
+    pub fn hours_market(self, symbol: &str) -> (Self, Cow<'_, str>) {
+        let mut legs = self.legs(symbol);
+        if legs
+            .iter()
+            .any(|leg| !leg.source.holds_last_value(&leg.symbol))
+        {
+            legs.retain(|leg| !leg.source.holds_last_value(&leg.symbol));
+        }
+        legs.into_iter()
+            .max_by_key(|leg| leg.source.closing_rank(&leg.symbol))
+            .map_or((self, symbol.into()), |leg| (leg.source, leg.symbol.into()))
+    }
+
+    /// The providers a request for the market `symbol` names goes to: its own, and for a formula
+    /// one for each of its markets.
+    pub fn request_sources(self, symbol: &str) -> Vec<Self> {
+        let legs = self.legs(symbol);
+        if legs.is_empty() {
+            vec![self]
+        } else {
+            legs.into_iter().map(|leg| leg.source).collect()
+        }
+    }
+
+    /// The user's own series the market `symbol` names is read from, as their symbols: itself, or
+    /// those among a formula's legs.
+    pub fn own_series(self, symbol: &str) -> Vec<String> {
+        match self {
+            Self::Custom => vec![symbol.to_owned()],
+            _ => self
+                .legs(symbol)
+                .into_iter()
+                .filter(|leg| leg.source == Self::Custom)
+                .map(|leg| leg.symbol)
+                .collect(),
+        }
+    }
+
+    /// Whether what is shown of the market `symbol` names comes from the user's own data.
+    pub fn reads_own_data(self, symbol: &str) -> bool {
+        !self.own_series(symbol).is_empty()
+    }
+
+    /// The markets a formula is made of; none for any other market.
+    pub(crate) fn legs(self, symbol: &str) -> Vec<InstrumentId> {
+        if self != Self::Formula {
+            return Vec::new();
+        }
+        // The id names every leg's provider, so who serves the US exchanges does not come into it.
+        formula::parse(symbol, Self::Yahoo)
+            .map(|formula| formula.legs().to_vec())
+            .unwrap_or_default()
+    }
+
+    /// How much of the week the market `symbol` names is shut, in order: never, at weekends, at
+    /// weekends and between sessions, outside an exchange's day.
+    fn closing_rank(self, symbol: &str) -> u8 {
+        let grid = self.market_grid(symbol);
+        if grid.is_us_session()
+            || grid == Grid::WeekdayUtc
+            || (self == Self::Yahoo && crate::market::yahoo_listing::is_saudi(symbol))
+        {
+            3
+        } else if self.contract(symbol).is_some() {
+            2
+        } else if self.is_forex() || self.is_shutting_biquote_market(symbol) {
+            1
+        } else {
+            0
         }
     }
 
     /// Where the market `symbol` names cuts its buckets. Hours belong to a market, not to its
-    /// provider, so this is what everything outside this crate asks. Only `^VIX` has hours other
-    /// than its source's.
+    /// provider, so this is what everything outside this crate asks. Yahoo's currency pairs keep
+    /// the forex grid, its futures the grid of their session, and `^VIX` hours of its own.
     pub fn market_grid(self, symbol: &str) -> Grid {
+        if self == Self::Custom {
+            return custom::find(symbol).map_or(Grid::Utc, |market| market.grid);
+        }
+        let (held, name) = self.hours_market(symbol);
+        if held != self {
+            return held.market_grid(&name);
+        }
+        if self == Self::Yahoo
+            && let Some(listing) = crate::market::yahoo_listing::find(symbol)
+        {
+            return match listing.region {
+                Region::Europe => Grid::WeekdayUtc,
+                Region::Canada => Grid::Toronto,
+                Region::Saudi => Grid::Zoned(&crate::market::bucket::RIYADH_ZONE),
+            };
+        }
+        if let Some(contract) = self.contract(symbol) {
+            return contract.grid;
+        }
         match self.index(symbol).map(|index| index.hours) {
             Some(IndexHours::CboeFull) => Grid::CboeFull,
             Some(IndexHours::Stocks) | None => self.grid(),
@@ -353,22 +604,48 @@ impl DataSource {
     }
 
     /// How late the prices of `symbol` are published; `None` where they are current. A provider
-    /// has a default and a market may say otherwise (a listed index's entry is authoritative, as
-    /// for its hours). Not what [`Self::bars_are_real_time`] answers: that is whether a chart's
+    /// has a default and a market may say otherwise (the entry of a listed index, future or
+    /// currency pair is authoritative, as for its hours). Not what [`Self::bars_are_real_time`] answers: that is whether a chart's
     /// last close can price an order, which Alpaca's daily bars cannot on a free plan. The app
     /// marks no delay for those, not knowing the plan.
     pub fn data_delay(self, symbol: &str) -> Option<Duration> {
+        // A formula is as late as its latest leg.
+        if self == Self::Formula {
+            return self
+                .legs(symbol)
+                .iter()
+                .filter_map(|leg| leg.source.data_delay(&leg.symbol))
+                .max();
+        }
+        if let Some(contract) = self.contract(symbol) {
+            return contract.delay;
+        }
+        if self.option(symbol).is_some() {
+            return Some(option::DELAY);
+        }
         match self.index(symbol) {
             Some(index) => index.delay,
             None => self.default_delay(),
         }
     }
 
+    /// How far behind the clock the candles of `symbol` over `session` may arrive: the market's own
+    /// delay, and for Alpaca's hours outside the regular session, which come from SIP and Blue
+    /// Ocean, the quarter hour a Basic account gets them late. The plan is not known here, and
+    /// whatever asks "has this bar closed?" must not call a bar finished before it has arrived.
+    /// Nothing on screen marks it as [`Self::data_delay`] is marked.
+    pub fn bars_delay(self, symbol: &str, session: SessionMode) -> Option<Duration> {
+        if self == Self::Alpaca && !session.is_regular() {
+            return Some(Duration::from_secs(15 * 60));
+        }
+        self.data_delay(symbol)
+    }
+
     /// The market time the data of `symbol` arriving at `now_ms` has reached: what "has this bar
     /// closed?" is asked of, since the last bar of a late market is still filling after the clock
     /// passes its close.
-    pub fn market_time_ms(self, symbol: &str, now_ms: i64) -> i64 {
-        self.data_delay(symbol)
+    pub fn market_time_ms(self, symbol: &str, session: SessionMode, now_ms: i64) -> i64 {
+        self.bars_delay(symbol, session)
             .map_or(now_ms, |delay| now_ms - delay.as_millis() as i64)
     }
 
@@ -382,9 +659,11 @@ impl DataSource {
             | Self::Kraken
             | Self::Bybit
             | Self::Bitget
+            | Self::KuCoin
             | Self::Gate
             | Self::Mexc
             | Self::Bitvavo
+            | Self::Bitstamp
             | Self::Hyperliquid
             | Self::CoinGecko
             | Self::DexScreener
@@ -393,9 +672,16 @@ impl DataSource {
             | Self::Oanda
             | Self::Tiingo
             | Self::Biquote
+            | Self::Vci
+            | Self::CryptoCap
             | Self::Polymarket
             | Self::Kalshi
-            | Self::CoinMarketCap => None,
+            | Self::CoinMarketCap
+            | Self::Formula
+            | Self::Custom => None,
+            // The service's data is free with a quarter hour's delay (checked 2026-12-15: a
+            // price's `TIME` was 15 minutes behind its `SYSTIME`, as the newest candle was).
+            Self::Moex => Some(Duration::from_secs(15 * 60)),
         }
     }
 
@@ -405,21 +691,107 @@ impl DataSource {
     pub(crate) const fn grid(self) -> Grid {
         match self {
             Self::Alpaca | Self::Yahoo => Grid::UsEquities,
+            Self::Vci => Grid::Zoned(&crate::market::bucket::VIETNAM_ZONE),
+            Self::Moex => Grid::Zoned(&crate::market::bucket::MOSCOW_ZONE),
             Self::Tiingo => Grid::Forex,
             _ => Grid::Utc,
         }
     }
 
     /// Whether `symbol` has a pre and post market beside its regular session. An index is only
-    /// calculated in the session.
+    /// calculated in the session, and an option trades in it.
     pub fn has_extended_hours(self, symbol: &str) -> bool {
-        self.market_grid(symbol) == Grid::UsEquities && self.index(symbol).is_none()
+        // A formula keeps a leg's hours, and has no price of its own outside them.
+        !matches!(self, Self::Formula | Self::Custom)
+            && self.market_grid(symbol) == Grid::UsEquities
+            && self.index(symbol).is_none()
+            && self.option(symbol).is_none()
+    }
+
+    /// The hours an intraday chart of `symbol` can be switched between, TradingView's order. None
+    /// where there is no choice: no stock, or a provider with the regular session alone. Yahoo
+    /// has no night.
+    pub fn sessions(self, symbol: &str) -> &'static [SessionMode] {
+        use SessionMode::{Extended, Hours23, Hours24, Regular};
+        if !self.has_extended_hours(symbol) {
+            return &[];
+        }
+        match self {
+            Self::Alpaca => &[Regular, Extended, Hours24, Hours23],
+            Self::Yahoo => &[Regular, Extended],
+            _ => &[],
+        }
+    }
+
+    /// The hours a stock's menu lists: all of them where its provider has a choice and Alpaca
+    /// can show the ones it lacks ([`Self::session_market`]).
+    pub fn session_choices(self, symbol: &str) -> &'static [SessionMode] {
+        use SessionMode::{Extended, Hours23, Hours24, Regular};
+        let own = self.sessions(symbol);
+        if own.is_empty() || (self != Self::Alpaca && alpaca_name(symbol).is_none()) {
+            own
+        } else {
+            &[Regular, Extended, Hours24, Hours23]
+        }
+    }
+
+    /// Where the candles of `symbol` over `session` come from, and the name they go by there:
+    /// the chart's own provider where it has those hours, else Alpaca, the one with a night.
+    pub fn session_market(self, symbol: &str, session: SessionMode) -> Option<(Self, String)> {
+        if self.sessions(symbol).contains(&session) {
+            Some((self, symbol.to_owned()))
+        } else if self.session_choices(symbol).contains(&session) {
+            Some((Self::Alpaca, alpaca_name(symbol)?))
+        } else {
+            None
+        }
+    }
+
+    /// The hours a chart of `symbol` at `timeframe` shows when `wanted` is chosen for it: the
+    /// regular session from a day up, else [`Self::session_held`].
+    pub fn session_shown(
+        self,
+        symbol: &str,
+        timeframe: Timeframe,
+        wanted: SessionMode,
+    ) -> SessionMode {
+        if timeframe.is_intraday() {
+            self.session_held(symbol, wanted)
+        } else {
+            SessionMode::Regular
+        }
+    }
+
+    /// The most of `wanted` that `symbol`'s provider has: those hours; else, for a night asked
+    /// of one that has none, its pre-market and after-hours; else the regular session.
+    pub fn session_held(self, symbol: &str, wanted: SessionMode) -> SessionMode {
+        let held = self.sessions(symbol);
+        if held.contains(&wanted) {
+            wanted
+        } else if !wanted.is_regular() && held.contains(&SessionMode::Extended) {
+            SessionMode::Extended
+        } else {
+            SessionMode::Regular
+        }
+    }
+
+    /// [`Self::market_grid`] for a series that shows `session`.
+    pub fn session_grid(self, symbol: &str, session: SessionMode) -> Grid {
+        if !session.is_regular() && self.sessions(symbol).contains(&session) {
+            session.grid()
+        } else {
+            self.market_grid(symbol)
+        }
     }
 
     /// The grid the opening times of the bars of `symbol` can be counted on past the data held.
     /// None where they follow no clock known here: a line's points are as far apart as the
     /// provider spaces them, and a currency market shuts at weekends, which no grid says.
     pub fn bar_clock(self, symbol: &str) -> Option<Grid> {
+        let (held, name) = self.hours_market(symbol);
+        if held != self {
+            return held.bar_clock(&name);
+        }
         let shuts = self == Self::Oanda || self.is_shutting_biquote_market(symbol);
         (!self.is_line_chart() && !shuts).then(|| self.market_grid(symbol))
     }
@@ -430,6 +802,37 @@ impl DataSource {
     /// holidays that nothing here knows, so a countdown would run through a closed market.
     pub fn counts_down_bars(self) -> bool {
         !self.natives().is_empty() && self.grid() == Grid::Utc
+    }
+
+    /// Whether the bars of the market `symbol` names close on a clock a countdown can follow: the
+    /// source's ([`Self::counts_down_bars`]), or a Yahoo future or currency pair, whose day is the
+    /// forex trading day and whose hours are known ([`Self::trades_at`]), so the count stops where
+    /// the market shuts.
+    pub fn counts_down_bars_of(self, symbol: &str) -> bool {
+        let legs = self.legs(symbol);
+        // A formula counts down where every leg's bars close on the UTC clock, and no leg needs
+        // its provider to say it is trading, which is not asked for a formula.
+        if !legs.is_empty() {
+            return legs.iter().all(|leg| {
+                leg.source.counts_down_bars() && !leg.source.counts_down_only_while_said_open()
+            });
+        }
+        self.counts_down_bars() || self.contract(symbol).is_some()
+    }
+
+    /// Whether the market `symbol` names trades at `t_ms`, where its hours are known: a Yahoo
+    /// future or currency pair's. Any other market is taken to, as a source's candles say.
+    pub fn trades_at(self, symbol: &str, t_ms: i64) -> bool {
+        self.contract(symbol)
+            .is_none_or(|contract| contract.trades_at(t_ms))
+    }
+
+    /// Where trading stops in the bar of the market `symbol` names that opens at `opened_ms` and is
+    /// followed by the one that opens at `next_ms`: where the market shuts, when it does within the
+    /// bar (a future's week ends on Friday and a grain's hour at 14:20), else `next_ms`.
+    pub fn bar_end_ms(self, symbol: &str, opened_ms: i64, next_ms: i64) -> i64 {
+        self.contract(symbol)
+            .map_or(next_ms, |contract| contract.bar_end_ms(opened_ms, next_ms))
     }
 
     /// Whether a countdown needs the provider to answer that the market is trading: biquote
@@ -455,20 +858,29 @@ impl DataSource {
             | Self::Kraken
             | Self::Bybit
             | Self::Bitget
+            | Self::KuCoin
             | Self::Gate
             | Self::Mexc
             | Self::Bitvavo
+            | Self::Bitstamp
             | Self::Hyperliquid
             | Self::Alpaca
             | Self::Yahoo
+            | Self::Vci
+            | Self::Moex
             | Self::Oanda
             | Self::Tiingo
             | Self::Biquote
             | Self::DexScreener => self.plan(timeframe).is_some(),
             Self::CoinGecko => samples::chart_days(timeframe, 1).is_some(),
+            // Its readings are five minutes apart, or coarser where a longer candle is built.
+            Self::CryptoCap => samples::divides(timeframe, crypto_cap::FINEST_SPACING_MS),
             // Their lines are drawn from points a minute or more apart.
             Self::Polymarket | Self::Kalshi => !timeframe.is_subminute(),
-            Self::CoinMarketCap => true,
+            // Which lengths one series has is its venue's say.
+            Self::CoinMarketCap | Self::Custom => true,
+            // Its legs' say: each is asked for the length, and one that has none answers so.
+            Self::Formula => true,
         }
     }
 
@@ -486,6 +898,16 @@ impl DataSource {
             Self::Biquote => false,
             _ => true,
         }
+    }
+}
+
+/// What Alpaca calls a stock Yahoo calls `symbol`. A share class is `BRK-B` there and `BRK.B`
+/// here; preferred shares and warrants (`BAC-PL`, `-WT`) are spelled by other rules, so none.
+fn alpaca_name(symbol: &str) -> Option<String> {
+    match symbol.split_once('-') {
+        None => Some(symbol.to_owned()),
+        Some((root, class)) if class.len() == 1 => Some(format!("{root}.{class}")),
+        Some(_) => None,
     }
 }
 

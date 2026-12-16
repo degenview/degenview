@@ -62,6 +62,17 @@ impl MarketDrawings {
         }
     }
 
+    /// Gives every group a new id, for drawings copied onto another chart: group ids name one
+    /// group wherever they are, so a copy that kept them would join the group it came from.
+    pub fn regroup(&mut self) {
+        let mut renamed = std::collections::HashMap::new();
+        for drawing in self.sets.values_mut().flatten() {
+            if let Some(filing) = drawing.filing_mut() {
+                filing.regroup(&mut renamed);
+            }
+        }
+    }
+
     /// The highest id any drawing was stored with, a newer build's included.
     pub fn highest_id(&self) -> Option<u64> {
         self.all().map(Drawing::stored_id).max()
@@ -131,10 +142,22 @@ fn filed(market: &str, drawing: &Drawing) -> Result<Value, serde_json::Error> {
         }
         return Ok(raw);
     }
-    let mut value = serde_json::to_value(drawing)?;
+    let mut value = versioned(drawing)?;
     if let Some(body) = body(&mut value) {
         body.insert("market".into(), market.into());
-        let filed = drawing.filing().is_some_and(|filing| !filing.is_empty());
+    }
+    Ok(value)
+}
+
+/// One drawing as stored, with the format that wrote it. One this build cannot read is written as
+/// it was.
+pub(super) fn versioned(drawing: &Drawing) -> Result<Value, serde_json::Error> {
+    if let Drawing::Unreadable(raw) = drawing {
+        return Ok(raw.clone());
+    }
+    let mut value = serde_json::to_value(drawing)?;
+    if let Some(body) = body(&mut value) {
+        let filed = drawing.filing().is_some_and(|filing| filing.is_filed());
         let since = if filed { FILED_FORMAT } else { MARKET_FORMAT };
         body.insert("since".into(), since.into());
     }

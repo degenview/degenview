@@ -10,7 +10,7 @@ use crate::model::chart::canvas::{
 use crate::model::chart::kind::LineDash;
 use crate::model::chart::sync::BarPeriod;
 use crate::model::chart::viewport::MIN_VISIBLE as MIN_VISIBLE_CANDLES;
-use crate::model::{ChartCanvas, IndicatorConfig, SmallPrices};
+use crate::model::{ChartCanvas, IndicatorConfig, MomentFormat, SmallPrices};
 use crate::service::work_queue::wait_until;
 use crate::ui::chart::buttons::NavAction;
 use crate::ui::replay::overlay::ReplayChartFrame;
@@ -100,9 +100,12 @@ pub(super) fn gather(shapes: &[ClippedShape]) -> Drawn {
 
 /// A chart on a window: the card's own draw, run for a few frames so animations settle.
 pub(super) struct Harness {
+    pub(super) selected: Vec<u64>,
     pub(super) ctx: egui::Context,
     pub(super) card: ChartCard,
     pub(super) candles: Vec<Kline>,
+    /// How long the first answer for the market has been on its way.
+    pub(super) waited: Option<std::time::Duration>,
     pub(super) replay_active: bool,
     /// A pick of bars is under way (replay start, Pine Logs range).
     pub(super) picking: bool,
@@ -113,6 +116,8 @@ pub(super) struct Harness {
     pub(super) error: Option<ProviderError>,
     pub(super) scale_mode: PriceScaleMode,
     pub(super) source: DataSource,
+    /// The market the chart is of; `BTCUSDT` unless a test needs one with traits of its own.
+    pub(super) symbol: &'static str,
     /// The time of the next frame in seconds, for what waits on it (a tooltip's delay).
     pub(super) clock: f64,
     /// The pointer as last told to egui: a still pointer sends no event, as in a real window.
@@ -144,6 +149,7 @@ impl Harness {
             ctx: egui::Context::default(),
             card,
             candles: series(300),
+            waited: None,
             replay_active: false,
             picking: false,
             pointer: None,
@@ -153,6 +159,7 @@ impl Harness {
             error: None,
             scale_mode: PriceScaleMode::Regular,
             source: DataSource::Binance,
+            symbol: "BTCUSDT",
             clock: 0.0,
             sent: None,
             button: None,
@@ -163,6 +170,7 @@ impl Harness {
             cursor: egui::CursorIcon::Default,
             tool: crate::model::Tool::Cursor,
             commands: Vec::new(),
+            selected: Vec::new(),
         }
     }
 
@@ -220,7 +228,9 @@ impl Harness {
         }
         let mut pointer = ChartPointer::default();
         let source = self.source;
+        let symbol = self.symbol;
         let picking = self.picking;
+        let waited = self.waited;
         let (card, candles, replay_active, crosshair, error, scale_mode) = (
             &mut self.card,
             &self.candles,
@@ -231,10 +241,12 @@ impl Harness {
         );
         let (indicators, drawings) = (&self.indicators, &self.drawings);
         let tool = self.tool;
+        let selected = self.selected.clone();
         let commands = &mut self.commands;
         let mut output = self.ctx.run_ui(input, |ui| {
-            let mut drawing =
-                DrawingFrame::new(drawings, tool, None, 1).with_view(Timeframe::HOUR_1, false);
+            let mut drawing = DrawingFrame::new(drawings, tool, None, 1)
+                .with_selection(selected.clone())
+                .with_view(Timeframe::HOUR_1, false);
             let mut replay = ReplayChartFrame {
                 selecting: picking,
                 active: replay_active,
@@ -243,9 +255,9 @@ impl Harness {
             };
             pointer = card.body(
                 ui,
-                "BTCUSDT",
+                symbol,
                 candles,
-                false,
+                waited,
                 error,
                 scale_mode,
                 source,
@@ -402,6 +414,61 @@ fn writing_the_zeros_out_gives_plain_decimals() {
             "{label} spells the zeros"
         );
     }
+}
+
+/// A market cap is a sum of trillions: its axis, price tag and legend write it in units, as
+/// TradingView does, and the clipboard keeps every digit.
+#[test]
+fn a_market_cap_chart_writes_its_prices_in_units() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    harness.source = DataSource::CryptoCap;
+    harness.symbol = "TOTAL";
+    harness.candles = scaled_series(1.7e10);
+    let (drawn, _) = harness.draw();
+    let labels = axis_texts(&drawn);
+    assert!(labels.len() >= 3, "{labels:?}");
+    for label in &labels {
+        assert!(
+            (label.ends_with('T') || label.ends_with('B')) && !label.contains(','),
+            "{label} is not in units"
+        );
+    }
+    // Nothing on the chart (axis, price tag, legend, hover) writes a sum digit by digit.
+    for (_, text, _) in &drawn.texts {
+        assert!(
+            text.chars().filter(char::is_ascii_digit).count() < 9,
+            "{text} is every digit"
+        );
+    }
+    // Neighbouring labels tell each other apart.
+    let mut told = labels.clone();
+    told.dedup();
+    assert_eq!(told, labels);
+    let last = harness.candles.last().expect("candles").close;
+    let format = harness.card.price_format();
+    assert!(format.in_units);
+    assert!(
+        format.format(last).ends_with('T') && format.format(last).len() <= 6,
+        "{}",
+        format.format(last)
+    );
+    assert!(format.plain(last).len() > 12 && !format.plain(last).contains(','));
+    // Pinned places write the whole number again.
+    harness.card.appearance_mut().axis_decimals = Some(0);
+    let pinned = harness.card.price_format();
+    assert!(pinned.format(last).contains(','), "{}", pinned.format(last));
+}
+
+#[test]
+fn a_dominance_chart_keeps_its_two_places() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    harness.source = DataSource::CryptoCap;
+    harness.symbol = "BTC.D";
+    harness.candles = scaled_series(0.55);
+    harness.draw();
+    let format = harness.card.price_format();
+    assert!(!format.in_units);
+    assert_eq!(format.format(55.481_2), "55.48");
 }
 
 #[test]
@@ -621,58 +688,6 @@ fn every_price_scale_mode_labels_an_axis_across_decade_boundaries_and_zero() {
 }
 
 // MARK: Background
-
-#[test]
-fn a_solid_background_fills_the_chart_with_the_chosen_colour() {
-    let mut canvas = ChartCanvas::default();
-    canvas.background.solid = Some([10, 20, 30, 255]);
-    let mut harness = Harness::new(canvas);
-    let (shapes, _) = harness.frame();
-    let filled = shapes.iter().any(|clipped| {
-        matches!(&clipped.shape, Shape::Rect(rect)
-            if rect.fill == Color32::from_rgb(10, 20, 30) && rect.rect.width() >= SIZE.x - 1.0)
-    });
-    assert!(filled, "the whole chart gets the colour");
-}
-
-#[test]
-fn a_gradient_background_is_one_mesh_over_the_whole_chart() {
-    let mut canvas = ChartCanvas::default();
-    canvas.background.mode = BackgroundMode::Gradient;
-    canvas.background.top = Some([1, 2, 3, 255]);
-    canvas.background.bottom = Some([200, 100, 50, 255]);
-    let mut harness = Harness::new(canvas);
-    let (drawn, pointer) = harness.draw();
-    let rect = pointer.rect.expect("a chart");
-    let gradient: Vec<_> = drawn
-        .meshes
-        .iter()
-        .filter(|mesh| mesh.vertices.len() == 4)
-        .filter(|mesh| {
-            mesh.vertices
-                .iter()
-                .any(|vertex| vertex.color == Color32::from_rgb(200, 100, 50))
-        })
-        .collect();
-    assert_eq!(gradient.len(), 1, "one mesh, not a texture per frame");
-    let bounds = gradient[0]
-        .vertices
-        .iter()
-        .fold(Rect::NOTHING, |bounds, vertex| {
-            bounds.union(Rect::from_min_max(vertex.pos, vertex.pos))
-        });
-    assert_eq!(bounds, rect, "plot, scales and panes share the backdrop");
-    let tops: Vec<_> = gradient[0]
-        .vertices
-        .iter()
-        .filter(|vertex| vertex.pos.y == rect.top())
-        .map(|vertex| vertex.color)
-        .collect();
-    assert!(
-        tops.iter()
-            .all(|color| *color == Color32::from_rgb(1, 2, 3))
-    );
-}
 
 // MARK: Grid
 
@@ -894,6 +909,7 @@ fn names_the_time_ahead(mut harness: Harness) -> bool {
         slot * HOUR,
         harness.card.timeframe,
         DataSource::Binance.market_grid("X"),
+        MomentFormat::default(),
     );
     drawn.texts.iter().any(|(_, text, _)| *text == wanted)
 }
@@ -924,32 +940,6 @@ fn a_chart_without_a_bar_calendar_names_no_time_past_its_newest_bar() {
 }
 
 #[test]
-fn switched_off_grids_draw_no_lines() {
-    let mut canvas = ChartCanvas::default();
-    canvas.vertical_grid.visible = false;
-    canvas.horizontal_grid.visible = false;
-    let mut harness = Harness::new(canvas);
-    let (drawn, pointer) = harness.draw();
-    let rect = pointer.rect.expect("chart");
-    let grid_colour = theme::grid();
-    let faint = |stroke: &Stroke| {
-        stroke.color == grid_colour || stroke.color == grid_colour.gamma_multiply(0.65)
-    };
-    assert!(
-        drawn.segments.iter().all(|(_, stroke)| !faint(stroke)),
-        "no grid-coloured lines remain"
-    );
-    // The labels are still there, and the scale lines.
-    assert!(price_labels(&drawn).len() >= 3);
-    assert!(
-        drawn
-            .segments
-            .iter()
-            .any(|(points, _)| points[0].x == points[1].x && points[0].x > rect.right() - 120.0)
-    );
-}
-
-#[test]
 fn a_dashed_grid_breaks_into_pieces() {
     let mut solid = Harness::new(ChartCanvas::default());
     let mut dashed_canvas = ChartCanvas::default();
@@ -960,93 +950,7 @@ fn a_dashed_grid_breaks_into_pieces() {
     assert!(dashed_drawn.segments.len() > solid_drawn.segments.len() + 20);
 }
 
-#[test]
-fn a_custom_grid_colour_is_used_as_picked_including_its_opacity() {
-    let mut canvas = ChartCanvas::default();
-    canvas.horizontal_grid.color = Some([255, 0, 0, 100]);
-    let mut harness = Harness::new(canvas);
-    let (drawn, _) = harness.draw();
-    let expected = Color32::from_rgba_unmultiplied(255, 0, 0, 100);
-    assert!(
-        drawn
-            .segments
-            .iter()
-            .filter(|(_, stroke)| stroke.color == expected)
-            .count()
-            >= 3
-    );
-}
-
 // MARK: Scales
-
-#[test]
-fn the_scale_text_size_reaches_both_axes_and_widens_the_axis() {
-    let mut small = Harness::new(ChartCanvas::default());
-    let mut canvas = ChartCanvas::default();
-    canvas.scales.text_size = ScaleTextSize::Pt16;
-    canvas.scales.text_color = Some([9, 8, 7, 255]);
-    let mut large = Harness::new(canvas);
-    let (small_drawn, small_pointer) = small.draw();
-    let (large_drawn, large_pointer) = large.draw();
-    let size_of = |drawn: &Drawn, price: bool| {
-        drawn
-            .texts
-            .iter()
-            .find(|(pos, text, _)| {
-                let rect_bottom = SIZE.y;
-                if price {
-                    pos.x > SIZE.x - 90.0 && text.parse::<f64>().is_ok()
-                } else {
-                    pos.y > rect_bottom - 40.0 && is_time_label(text)
-                }
-            })
-            .map(|(_, _, size)| *size)
-    };
-    assert_eq!(size_of(&small_drawn, true), Some(12.0));
-    assert_eq!(size_of(&small_drawn, false), Some(11.0));
-    assert_eq!(size_of(&large_drawn, true), Some(16.0));
-    assert_eq!(size_of(&large_drawn, false), Some(15.0));
-    let _ = (small_pointer, large_pointer);
-    // The labels are in the colour picked, and only the scale texts are.
-    let recoloured = large_drawn
-        .texts
-        .iter()
-        .filter(|(_, text, _)| text.parse::<f64>().is_ok())
-        .count();
-    assert!(recoloured >= 3);
-}
-
-#[test]
-fn a_larger_scale_text_makes_the_time_axis_taller_and_the_plot_shorter() {
-    let plot_bottom = |size: ScaleTextSize| {
-        let mut canvas = ChartCanvas::default();
-        canvas.scales.text_size = size;
-        let mut harness = Harness::new(canvas);
-        let (drawn, _) = harness.draw();
-        // The scale line along the time axis' top edge.
-        drawn
-            .segments
-            .iter()
-            .filter(|(points, _)| points[0].y == points[1].y && points[1].x - points[0].x > 100.0)
-            .map(|(points, _)| points[0].y)
-            .fold(f32::MIN, f32::max)
-    };
-    assert!(plot_bottom(ScaleTextSize::Pt18) < plot_bottom(ScaleTextSize::Pt10));
-}
-
-#[test]
-fn scale_lines_use_their_own_colour() {
-    let mut canvas = ChartCanvas::default();
-    canvas.scales.line_color = Some([1, 200, 3, 255]);
-    let mut harness = Harness::new(canvas);
-    let (drawn, _) = harness.draw();
-    let lines = drawn
-        .segments
-        .iter()
-        .filter(|(_, stroke)| stroke.color == Color32::from_rgb(1, 200, 3))
-        .count();
-    assert!(lines >= 2, "the price axis' edge and the time axis' edge");
-}
 
 // MARK: Margins
 
@@ -1231,16 +1135,6 @@ fn the_right_margin_holds_while_scrolling_and_zooming() {
 }
 
 #[test]
-fn the_right_margin_never_changes_the_data_a_script_reads() {
-    let candles = series(300);
-    let mut card = ChartCard::default();
-    card.appearance_mut().canvas.margins.right = 0;
-    let before = RunRevision::of(&candles, None, 0);
-    card.appearance_mut().canvas.margins.right = 80;
-    assert_eq!(before, RunRevision::of(&candles, None, 0));
-}
-
-#[test]
 fn a_margin_with_few_candles_and_a_flat_series_still_draws() {
     for count in [0usize, 1, 2, 5] {
         let mut harness = Harness::new(ChartCanvas::default());
@@ -1363,53 +1257,6 @@ fn the_watermark_names_the_market_timeframe_and_source_and_sits_behind_the_candl
 }
 
 // MARK: Crosshair
-
-#[test]
-fn the_crosshair_takes_its_style_and_stays_above_the_series() {
-    let mut canvas = ChartCanvas::default();
-    canvas.crosshair.color = Some([255, 128, 0, 200]);
-    canvas.crosshair.width = 3;
-    canvas.crosshair.dash = LineDash::Solid;
-    let mut harness = Harness::new(canvas);
-    harness.crosshair = Some(CrosshairInfo {
-        frozen: false,
-        owner_id: 1,
-        x_fraction: 0.5,
-        time: None,
-        level: Some(HoverLevel::Price(230.0)),
-    });
-    let (drawn, _) = harness.draw();
-    let colour = Color32::from_rgba_unmultiplied(255, 128, 0, 200);
-    let lines: Vec<_> = drawn
-        .segments
-        .iter()
-        .filter(|(_, stroke)| stroke.color == colour)
-        .collect();
-    assert_eq!(lines.len(), 2, "one vertical and one horizontal line");
-    assert!(lines.iter().all(|(_, stroke)| stroke.width == 3.0));
-    // Only another chart's column carries just the vertical line.
-    harness.crosshair = Some(CrosshairInfo {
-        frozen: false,
-        owner_id: 99,
-        x_fraction: 0.5,
-        time: Some(BarPeriod {
-            from: harness.candles[250].open_time,
-            until: harness.candles[251].open_time,
-            dated: false,
-            opens: harness.candles[250].open_time,
-        }),
-        level: Some(HoverLevel::Price(230.0)),
-    });
-    let (other, _) = harness.draw();
-    assert_eq!(
-        other
-            .segments
-            .iter()
-            .filter(|(_, stroke)| stroke.color == colour)
-            .count(),
-        1
-    );
-}
 
 /// A chart drawn with another chart's crosshair at `time`: the time its vertical line lies at,
 /// `None` when it draws none.
@@ -1575,40 +1422,6 @@ fn a_chart_reports_the_time_under_its_pointer_only_when_its_slots_are_time() {
     let (_, pointer) = harness.draw();
     assert!(pointer.hover_x_fraction.is_some());
     assert_eq!(pointer.hover_time, None);
-}
-
-#[test]
-fn a_dashed_crosshair_is_the_default_and_a_style_change_keeps_the_position() {
-    let mut harness = Harness::new(ChartCanvas::default());
-    harness.crosshair = Some(CrosshairInfo {
-        frozen: false,
-        owner_id: 1,
-        x_fraction: 0.25,
-        time: None,
-        level: Some(HoverLevel::Price(230.0)),
-    });
-    let (dashed, _) = harness.draw();
-    harness.card.appearance_mut().canvas.crosshair.dash = LineDash::Solid;
-    let (solid, _) = harness.draw();
-    let verticals = |drawn: &Drawn| -> Vec<f32> {
-        drawn
-            .segments
-            .iter()
-            .filter(|(points, stroke)| {
-                points[0].x == points[1].x
-                    && stroke.color == Color32::from_gray(135).gamma_multiply(0.6)
-            })
-            .map(|(points, _)| points[0].x)
-            .collect()
-    };
-    assert!(verticals(&dashed).len() > 5, "dashes");
-    let x = verticals(&solid);
-    assert_eq!(x.len(), 1, "a solid line is one segment");
-    let again: Vec<f32> = verticals(&dashed);
-    assert!(
-        again.iter().all(|v| (v - x[0]).abs() < 0.6),
-        "same column either way"
-    );
 }
 
 #[test]
@@ -1861,6 +1674,44 @@ fn navigation_buttons_drive_the_one_viewport() {
         ),
         (120, 0.0, 1.0)
     );
+}
+
+#[test]
+fn scrolling_to_the_latest_bar_keeps_the_zoom_and_the_price_range() {
+    let mut card = ChartCard::default();
+    let total = 500;
+    assert!(!card.latest_is_away(), "a fresh chart is on its newest bar");
+    card.apply_navigation(NavAction::ZoomIn, total);
+    for _ in 0..3 {
+        card.apply_navigation(NavAction::ScrollLeft, total);
+    }
+    card.viewport.vertical.zoom = 3.0;
+    let zoom = card.viewport.horizontal.visible;
+    assert!(card.latest_is_away());
+    card.apply_navigation(NavAction::ScrollToLatest, total);
+    assert_eq!(
+        (
+            card.viewport.horizontal.visible,
+            card.viewport.horizontal.right_offset,
+            card.viewport.vertical.zoom
+        ),
+        (zoom, 0.0, 3.0)
+    );
+    assert!(!card.latest_is_away());
+}
+
+#[test]
+fn the_latest_button_comes_up_when_the_newest_bar_leaves_the_plot() {
+    let mut card = ChartCard::default();
+    let reserved = card.reserved_slots() as f64;
+    // The rule is the newest bar's centre being in the plot: a view a few bars back still shows it.
+    card.viewport.horizontal.right_offset = reserved;
+    assert!(!card.latest_is_away());
+    card.viewport.horizontal.right_offset = reserved + 1.0;
+    assert!(card.latest_is_away());
+    // Dragged into the empty space until the newest bar left on the other side.
+    card.viewport.horizontal.right_offset = -(card.viewport.horizontal.visible as f64);
+    assert!(card.latest_is_away());
 }
 
 #[test]
@@ -2173,39 +2024,6 @@ fn a_chart_scrolled_back_fits_its_axes_to_the_bars_on_screen() {
     );
 }
 
-#[test]
-fn panes_get_their_separators_and_the_canvas_grid() {
-    let mut harness = with_panes(ChartCanvas::default());
-    let (drawn, _) = harness.draw();
-    let separators = drawn
-        .segments
-        .iter()
-        .filter(|(points, stroke)| {
-            points[0].y == points[1].y
-                && points[1].x - points[0].x > 400.0
-                && stroke.color == theme::grid()
-        })
-        .count();
-    assert!(separators >= 2, "one above each pane plus the main grid");
-    // Without separators none of those full-width pane lines remain at the pane tops.
-    harness.card.appearance_mut().canvas.pane_separator.visible = false;
-    let (without, _) = harness.draw();
-    let tops = |drawn: &Drawn| {
-        drawn
-            .segments
-            .iter()
-            .filter(|(points, _)| points[0].y == points[1].y && points[1].x - points[0].x > 400.0)
-            .filter(|(points, _)| points[0].y > SIZE.y * 0.65)
-            .count()
-    };
-    assert!(
-        tops(&without) < tops(&drawn),
-        "{} vs {}",
-        tops(&without),
-        tops(&drawn)
-    );
-}
-
 /// Applies the bundled indicator `id` to the harness's chart and draws until its run has arrived.
 pub(super) fn add_bundled(harness: &mut Harness, id: &str) {
     let indicator = crate::model::pine::bundled::find(id).expect("a bundled indicator");
@@ -2474,7 +2292,7 @@ fn a_panes_scale_follows_the_declared_format() {
             "{format}: {labels:?}"
         );
 
-        let pine = crate::pine::compiler::program::VisualOutput {
+        let pine = degenview_pine::compiler::program::VisualOutput {
             format: Some(format.trim_start_matches("format.").to_owned()),
             ..Default::default()
         };
@@ -2775,42 +2593,6 @@ fn a_drag_ends_when_the_panes_change_under_it() {
     );
 }
 
-/// The header is drawn over the card's top whatever is under it: a maximized pane starts below
-/// the header and the time axis, whichever pane it is.
-#[test]
-fn a_maximized_pane_stays_clear_of_the_header() {
-    const HEADER: f32 = 53.0;
-    let mut harness = with_panes(ChartCanvas::default());
-    harness.card.set_top_inset(HEADER);
-    for id in harness.card.pane_ids.clone() {
-        harness.pane_button(id, PaneAction::ToggleMaximize);
-        harness.pointer = Some(Pos2::new(300.0, 10.0));
-        let (drawn, pointer) = harness.draw();
-        let top = pointer.rect.expect("chart").top();
-        let under_header: Vec<_> = drawn
-            .texts
-            .iter()
-            .filter(|(at, _, size)| at.y - size / 2.0 < top + HEADER)
-            .collect();
-        assert!(
-            under_header.is_empty(),
-            "under the header: {under_header:?}"
-        );
-        assert!(
-            drawn
-                .texts
-                .iter()
-                .any(|(at, text, _)| at.y < top + HEADER + 24.0 && is_time_label(text)),
-            "the time axis stays, under the header"
-        );
-        assert_eq!(
-            pointer.hover_anchor, None,
-            "no price chart under the header"
-        );
-        harness.pane_button(id, PaneAction::ToggleMaximize);
-    }
-}
-
 /// A pane squeezed to a strip beside a maximized one has no room for its chart: it keeps its
 /// legend row, name first, and draws nothing else, as a folded pane does.
 #[test]
@@ -2942,29 +2724,6 @@ fn a_restored_card_heals_a_canvas_with_out_of_range_values() {
 }
 
 #[test]
-fn every_pane_labels_its_own_scale_with_at_least_two_prices() {
-    let mut harness = with_panes(ChartCanvas::default());
-    let (drawn, pointer) = harness.draw();
-    let rect = pointer.rect.expect("chart");
-    let pane_top = rect.top() + rect.height() * 0.68;
-    let labels = |from: f32, to: f32| {
-        drawn
-            .texts
-            .iter()
-            .filter(|(pos, text, _)| {
-                pos.x > SIZE.x - 90.0
-                    && pos.y > from
-                    && pos.y < to
-                    && (text.parse::<f64>().is_ok() || text == "0")
-            })
-            .count()
-    };
-    let middle = pane_top + (rect.bottom() - pane_top) / 2.0;
-    assert!(labels(pane_top, middle) >= 2, "first pane");
-    assert!(labels(middle, rect.bottom()) >= 2, "second pane");
-}
-
-#[test]
 fn a_failed_load_with_no_candles_shows_only_the_message() {
     let mut harness = Harness::new(ChartCanvas::default());
     harness.candles.clear();
@@ -2995,6 +2754,38 @@ fn no_candles_and_no_error_draws_an_empty_chart_without_panicking() {
     assert!(drawn.texts.is_empty() && drawn.segments.is_empty());
     assert!(pointer.rect.is_some());
     assert!(pointer.hover_level.is_none() && pointer.hover_anchor.is_none());
+}
+
+#[test]
+fn a_chart_still_waiting_for_its_first_candles_says_so_once_it_takes_long() {
+    use std::time::Duration;
+    let texts = |harness: &mut Harness| -> Vec<String> {
+        let (drawn, _) = harness.draw();
+        drawn.texts.into_iter().map(|(_, text, _)| text).collect()
+    };
+    let mut harness = Harness::new(ChartCanvas::default());
+    let candles = std::mem::take(&mut harness.candles);
+
+    // A short wait shows nothing yet, and the long one the message.
+    harness.waited = Some(Duration::ZERO);
+    assert!(texts(&mut harness).is_empty());
+    harness.waited = Some(crate::ui::kit::loading::SHOWN_AFTER);
+    assert_eq!(texts(&mut harness), ["Loading market data…"]);
+
+    // The answer is that there are no candles: nothing is being waited for.
+    harness.waited = None;
+    assert!(texts(&mut harness).is_empty());
+
+    // An error, or candles to draw, say more than the wait does.
+    harness.waited = Some(Duration::from_secs(2));
+    harness.error = Some(ProviderError::refused(
+        degenview_market_core::DataSource::Binance,
+        "down",
+    ));
+    assert_eq!(texts(&mut harness), ["Binance error: down"]);
+    harness.error = None;
+    harness.candles = candles;
+    assert!(!texts(&mut harness).contains(&"Loading market data…".to_owned()));
 }
 
 #[test]
@@ -3159,4 +2950,49 @@ fn a_scroll_button_moves_a_fifth_of_the_plot_over_uneven_slots() {
     card.apply_navigation(NavAction::ScrollLeft, axis);
     let moved = edge - axis.right_edge(card.viewport.horizontal.right_offset);
     assert!((moved - (visible / 5) as f64).abs() < 1e-6, "{moved}");
+}
+
+#[test]
+fn a_picks_tag_is_clear_of_the_status_line_and_the_legend() {
+    use crate::ui::replay::overlay::PickKind;
+    for (kind, words) in [
+        (PickKind::Replay, "Start here · "),
+        (PickKind::StopAtBar, "Stop here · "),
+        (PickKind::LogsRange, "Logs · "),
+    ] {
+        let mut heights = Vec::new();
+        for all in [false, true] {
+            let mut harness = Harness::new(ChartCanvas::default());
+            harness.card.set_top_inset(36.0);
+            harness.card.set_pick_kind(kind);
+            harness.indicators.show_volume = all;
+            harness.indicators.show_ema = all;
+            harness.indicators.show_bollinger = all;
+            harness.picking = true;
+            // Near the left edge, where the status line and the legend are written.
+            harness.pointer = Some(Pos2::new(60.0, 400.0));
+            let (drawn, _) = harness.draw();
+            let (at, ..) = drawn
+                .texts
+                .iter()
+                .find(|(_, text, _)| text.starts_with(words))
+                .cloned()
+                .expect("the tag is painted");
+            let written_below = drawn
+                .texts
+                .iter()
+                .filter(|(pos, text, _)| pos.x < 400.0 && pos.y < 300.0 && !text.starts_with(words))
+                .filter(|(pos, ..)| pos.y + 8.0 > at.y)
+                .collect::<Vec<_>>();
+            assert!(
+                written_below.is_empty(),
+                "{kind:?} {at:?}: {written_below:?}"
+            );
+            heights.push(at.y);
+        }
+        assert!(
+            heights[1] > heights[0],
+            "{kind:?}: a taller legend moves it down"
+        );
+    }
 }

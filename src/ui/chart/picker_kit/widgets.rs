@@ -4,7 +4,7 @@
 use super::art;
 use super::artwork::{prediction_icon, result_icon};
 use super::recents::RecentMarket;
-use super::results::{result_row, same_market};
+use super::results::{price_text, result_row, same_market};
 use crate::i18n::tr;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, BOLD, MEDIUM, SEMIBOLD, galley_words, size, text};
@@ -351,17 +351,7 @@ pub(crate) fn selected_banner(ui: &mut Ui, result: &SearchResult, max_width: f32
                     );
                 });
                 if let Some(price) = result.price {
-                    let price = if result.source.is_prediction_market() {
-                        crate::format::chance(price)
-                    } else {
-                        crate::format::in_currency(
-                            &crate::format::price(price),
-                            result
-                                .source
-                                .written_currency(&result.full_symbol)
-                                .as_deref(),
-                        )
-                    };
+                    let price = price_text(result, price);
                     ui.label(
                         RichText::new(price)
                             .font(FontId::monospace(size::CAPTION + 0.5))

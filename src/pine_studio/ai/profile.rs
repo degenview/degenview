@@ -15,12 +15,12 @@ use std::time::{Duration, Instant};
 use super::tools::Outcome;
 use crate::host::pine::KlineSecurityDataProvider;
 use crate::i18n::tr_n;
-use crate::pine::profile::{
-    Completeness, Interruption, ProfileConfig, ProfileOutcome, ProfileReport, ProfileSession,
-};
 use crate::pine_studio::debug::DebugFeed;
 use crate::pine_studio::profiler::marks::{ProfileMarks, count, duration, percent};
 use crate::store::scripts::registry::LibraryRegistry;
+use degenview_pine::profile::{
+    Completeness, Interruption, ProfileConfig, ProfileOutcome, ProfileReport, ProfileSession,
+};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 const POLL: Duration = Duration::from_millis(15);
@@ -74,7 +74,7 @@ impl ProfileTool {
         config.inputs = feed.inputs.clone();
         config.visible_range = feed.visible_range;
         config.theme = Some(feed.theme);
-        config.timeframe_seconds = feed.timeframe_seconds;
+        config.timeframe = feed.timeframe;
         config.libraries = Box::new(LibraryRegistry);
         config.security_data = Some(Box::new(KlineSecurityDataProvider::default()));
         let mut session = match ProfileSession::start(config, std::sync::Arc::new(|| {})) {
@@ -264,8 +264,8 @@ fn describe(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pine::compiler::program::{ChartTheme, SymbolInfo};
     use degenview_market_core::Kline;
+    use degenview_pine::compiler::program::{ChartTheme, SymbolInfo};
     use std::collections::HashMap;
 
     const LOOP: &str = "//@version=6\nindicator(\"T\")\ntotal = 0.0\nfor i = 0 to 49\n    total += math.sin(i)\nplot(total)\n";
@@ -297,7 +297,7 @@ mod tests {
             inputs: HashMap::new(),
             visible_range: None,
             theme: ChartTheme::DARK,
-            timeframe_seconds: Some(60.0),
+            timeframe: Some(degenview_market_core::Timeframe::MINUTE_1),
             label: "TEST \u{b7} 1m".to_owned(),
         }
     }

@@ -1,6 +1,7 @@
 //! The whole import: a folder read, symbols matched, previewed and written into real stores.
 
 use super::*;
+use crate::model::drawings::synced::Scope;
 use crate::model::tradingview::fixtures;
 use crate::model::tradingview::parse::{self, Document};
 use crate::model::tradingview::plan::{LeftOut, Unmatched};
@@ -33,6 +34,13 @@ fn folder_of(scratch: &Scratch, documents: Vec<parse::Fetched>) -> PathBuf {
                 ),
                 json,
             ),
+            Document::GlobalSources { json } => (
+                format!(
+                    "https://charts-storage.tradingview.com/charts-storage/get/user/sources\
+                     ?n={index}"
+                ),
+                json,
+            ),
             Document::Watchlists { json, .. } => (
                 "https://www.tradingview.com/api/v1/symbols_list/all/".to_owned(),
                 json,
@@ -55,10 +63,18 @@ fn folder_of(scratch: &Scratch, documents: Vec<parse::Fetched>) -> PathBuf {
     folder
 }
 
+/// The providers as they answer without an Alpaca key: Yahoo Finance lists the stocks.
 fn search() -> Arc<Search> {
     Arc::new(|source, query| {
         use degenview_market_core::DataSource;
         let listed: &[&str] = match source {
+            DataSource::Alpaca => {
+                return Err(ProviderError::new(
+                    source,
+                    degenview_market::error::ErrorKind::MissingKey,
+                ));
+            }
+            DataSource::Yahoo => &["AAPL"],
             DataSource::Binance => &["BTCUSDT"],
             DataSource::Okx => &["ETH-USDT"],
             DataSource::Coinbase => &["ETH-USD"],
@@ -260,6 +276,34 @@ fn groups_and_drawing_names_arrive_in_the_saved_layout() {
 }
 
 #[test]
+fn synced_drawings_are_written_for_the_new_layout_and_a_global_one_only_once() {
+    let scratch = Scratch::new();
+    let targets = targets(&scratch);
+    let ctx = egui::Context::default();
+    let folder = folder_of(&scratch, fixtures::documents_in_every_mode());
+    for _ in 0..2 {
+        let mut import = open(&targets, folder.clone(), &ctx);
+        settle(&mut import, &ctx, matched);
+        preview(&mut import, &ctx);
+        write(&mut import, &ctx);
+    }
+    let store = targets.store.lock().unwrap();
+    let views = store.saved_views();
+    let rows = store.synced_drawings().unwrap();
+    assert_eq!(rows.len(), 3);
+    for view in &views {
+        let own = rows
+            .iter()
+            .filter(|row| row.scope == Scope::Layout(view.id));
+        assert_eq!(own.count(), 1, "{}", view.name);
+    }
+    assert_eq!(
+        rows.iter().filter(|row| row.scope == Scope::Global).count(),
+        1
+    );
+}
+
+#[test]
 fn importing_again_adds_beside_what_is_there() {
     let scratch = Scratch::new();
     let targets = targets(&scratch);
@@ -312,6 +356,18 @@ fn an_import_opened_by_hand_starts_on_the_welcome() {
     assert!(matches!(import.view(), View::Working(Work::Reading)));
     settle(&mut import, &ctx, matched);
     assert!(matches!(import.view(), View::Content(_)));
+}
+
+#[test]
+fn an_import_opened_on_choosing_reads_the_data_itself_and_shows_the_wait() {
+    // The Setup Assistant's step reads nothing, so the import it opens has nothing handed over: it
+    // reads when it opens, behind the waiting page, and goes on to choosing.
+    let scratch = Scratch::new();
+    let ctx = egui::Context::default();
+    let mut import = open(&targets(&scratch), data_folder(&scratch), &ctx);
+    assert!(matches!(import.view(), View::Working(Work::Reading)));
+    settle(&mut import, &ctx, matched);
+    assert!(matches!(import.view(), View::Content(content) if content.step == Step::Choose));
 }
 
 #[test]
@@ -441,7 +497,7 @@ fn everything_imported_is_accepted_by_sync() {
 
     let long = "é".repeat(2_000);
     let huge = "x".repeat(30_000);
-    let mut library = parse::library(fixtures::documents());
+    let mut library = parse::library(fixtures::documents_in_every_mode());
     let layout = &mut library.layouts[0];
     layout.name = Some(long.clone());
     let many: Vec<(i64, f64)> = (0..5_000).map(|i| (i, 100.0)).collect();
@@ -497,7 +553,7 @@ fn everything_imported_is_accepted_by_sync() {
         &Taken::default(),
         &Default::default(),
     );
-    assert_eq!(plan.drawing_count(), 6, "{:?}", plan.layouts[0].left_out);
+    assert_eq!(plan.drawing_count(), 9, "{:?}", plan.layouts[0].left_out);
 
     let scratch = Scratch::new();
     let targets = targets(&scratch);
@@ -510,6 +566,16 @@ fn everything_imported_is_accepted_by_sync() {
         projected.extend(project::project_row(
             "saved_view",
             &view.id.to_string(),
+            &payload,
+        ));
+    }
+    let rows = targets.store.lock().unwrap().synced_drawings().unwrap();
+    assert_eq!(rows.len(), 2);
+    for row in rows {
+        let payload = serde_json::to_string(&row).unwrap();
+        projected.extend(project::project_row(
+            "synced_drawing",
+            &row.id.to_string(),
             &payload,
         ));
     }
@@ -814,4 +880,108 @@ fn a_search_that_dies_leaves_the_symbol_unmatched_not_waiting() {
         mappings.status(&wanted[0]),
         &Match::Unmatched(Unmatched::Unreachable)
     );
+}
+
+#[test]
+fn a_stock_without_an_alpaca_key_is_matched_on_yahoo() {
+    let mut matching = Matching::new(search());
+    let ctx = egui::Context::default();
+    let mut mappings = Mappings::default();
+    let wanted = [tv("NASDAQ:AAPL")];
+    wait_until("never matched", || {
+        let answered = mappings.has_answer(&wanted[0]);
+        if !answered {
+            matching.poll(&wanted, &mut mappings, &ctx);
+        }
+        answered
+    });
+    let Match::OtherProvider { market, needs_key } = mappings.status(&wanted[0]) else {
+        panic!("{:?}", mappings.status(&wanted[0]));
+    };
+    assert_eq!(
+        (market.source, market.symbol.as_str()),
+        (degenview_market_core::DataSource::Yahoo, "AAPL")
+    );
+    assert!(needs_key);
+}
+
+/// The import's own matching, through the app's providers, for a layout's worth of US stocks:
+/// without an Alpaca key every one is found on Yahoo Finance, share classes included, and four
+/// searches at a time are not refused.
+#[test]
+#[ignore = "needs the network"]
+fn live_us_stocks_without_an_alpaca_key_match_on_yahoo() {
+    const TICKERS: [&str; 40] = [
+        "NASDAQ:AAPL",
+        "NASDAQ:MSFT",
+        "NASDAQ:NVDA",
+        "NASDAQ:AMZN",
+        "NASDAQ:META",
+        "NASDAQ:GOOGL",
+        "NASDAQ:GOOG",
+        "NASDAQ:TSLA",
+        "NASDAQ:AVGO",
+        "NASDAQ:AMD",
+        "NASDAQ:NFLX",
+        "NASDAQ:COST",
+        "NASDAQ:ADBE",
+        "NASDAQ:INTC",
+        "NASDAQ:QQQ",
+        "NASDAQ:COIN",
+        "NASDAQ:MSTR",
+        "NASDAQ:PLTR",
+        "NASDAQ:HOOD",
+        "NASDAQ:MARA",
+        "NYSE:BRK.B",
+        "NYSE:BF.B",
+        "NYSE:JPM",
+        "NYSE:V",
+        "NYSE:MA",
+        "NYSE:WMT",
+        "NYSE:XOM",
+        "NYSE:KO",
+        "NYSE:DIS",
+        "NYSE:BA",
+        "NYSE:GS",
+        "NYSE:UNH",
+        "NYSE:ORCL",
+        "NYSE:CRM",
+        "NYSE:UBER",
+        "AMEX:SPY",
+        "AMEX:GLD",
+        "AMEX:IWM",
+        "AMEX:XLF",
+        "AMEX:DIA",
+    ];
+    let mut matching = Matching::new(Arc::new(crate::service::search));
+    let ctx = egui::Context::default();
+    let mut mappings = Mappings::default();
+    let wanted: Vec<TvSymbol> = TICKERS.iter().map(|text| tv(text)).collect();
+    let started = std::time::Instant::now();
+    while !wanted.iter().all(|symbol| mappings.has_answer(symbol)) {
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(120),
+            "still searching"
+        );
+        matching.poll(&wanted, &mut mappings, &ctx);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    println!("{} stocks in {:?}", wanted.len(), started.elapsed());
+    let unmatched: Vec<_> = wanted
+        .iter()
+        .filter(|symbol| {
+            !matches!(
+                mappings.status(symbol),
+                Match::OtherProvider { .. } | Match::Exact(_)
+            )
+        })
+        .map(|symbol| (symbol.as_str(), mappings.status(symbol).clone()))
+        .collect();
+    assert!(unmatched.is_empty(), "{unmatched:#?}");
+    for (text, name) in [("NYSE:BRK.B", "BRK-B"), ("NYSE:BF.B", "BF-B")] {
+        let market = mappings.market(&tv(text)).expect(text);
+        if market.source == degenview_market_core::DataSource::Yahoo {
+            assert_eq!(market.symbol, name);
+        }
+    }
 }

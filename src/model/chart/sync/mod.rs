@@ -32,12 +32,13 @@
 
 use crate::model::chart::viewport::{BarAxis, BarWidths, HorizontalViewport};
 use degenview_market_core::market::bucket::{Calendar, Grid};
-use degenview_market_core::market::session::{self, forex};
+use degenview_market_core::market::session::forex;
 use degenview_market_core::{Kline, Timeframe};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-/// What the charts of a workspace share: the timeframe and the parts of horizontal navigation.
+/// What the charts of a workspace share: the market, the timeframe and the parts of horizontal
+/// navigation.
 /// Saved with the layout.
 ///
 /// Charts are linked in both ways unless the user unlinks them: a layout saved before this
@@ -46,6 +47,10 @@ use std::collections::HashMap;
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 #[serde(default)]
 pub struct ChartSyncSettings {
+    /// Changing the market of one chart changes the others'. Written only while on, so a layout
+    /// that never used it is the row older builds write.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub symbol: bool,
     /// Every chart is on the same timeframe. Off, each chart can be given its own. Written only
     /// while off, so a layout that never used it is the row older builds write.
     #[serde(skip_serializing_if = "Clone::clone")]
@@ -66,10 +71,12 @@ pub struct ChartSyncSettings {
 impl PartialEq for ChartSyncSettings {
     fn eq(&self, other: &Self) -> bool {
         (
+            self.symbol,
             self.timeframe,
             self.horizontal_position,
             self.horizontal_zoom,
         ) == (
+            other.symbol,
             other.timeframe,
             other.horizontal_position,
             other.horizontal_zoom,
@@ -82,6 +89,7 @@ impl Eq for ChartSyncSettings {}
 impl Default for ChartSyncSettings {
     fn default() -> Self {
         Self {
+            symbol: false,
             timeframe: true,
             relinked: false,
             horizontal_position: true,
@@ -94,6 +102,7 @@ impl ChartSyncSettings {
     /// Every chart navigates alone, on the tab's one timeframe.
     #[cfg(test)]
     pub const UNLINKED: Self = Self {
+        symbol: false,
         timeframe: true,
         relinked: false,
         horizontal_position: false,
@@ -379,17 +388,18 @@ impl<'a> TimeAxis<'a> {
     fn date_of(&self, open: i64) -> i64 {
         let mut day = open.saturating_add(STAMP_TO_DATE_MS).div_euclid(DAY_MS);
         match self.calendar.map(|calendar| calendar.grid) {
-            Some(Grid::UsEquities | Grid::CboeFull) => {
-                while !session::is_trading_day(day) {
+            Some(grid) if grid.is_us_session() => {
+                while !grid.exchanges().is_trading_day(day) {
                     day += 1;
                 }
             }
-            Some(Grid::Forex) => {
+            Some(grid) if grid.is_forex_day() => {
                 while !forex::is_trading_day(day) {
                     day += 1;
                 }
             }
-            Some(Grid::Utc) | None => {}
+            Some(Grid::Zoned(zone)) => day = zone.local_ms(open).div_euclid(DAY_MS),
+            _ => {}
         }
         day
     }
@@ -425,9 +435,10 @@ impl<'a> TimeAxis<'a> {
                 until: Grid::Utc.next_bucket_start_ms(timeframe, date),
                 dated: true,
                 opens: match self.calendar.map(|calendar| calendar.grid) {
-                    Some(grid @ (Grid::UsEquities | Grid::CboeFull)) => grid.day_open_ms(day),
-                    Some(Grid::Forex) => forex::day_open_ms(day),
-                    Some(Grid::Utc) | None => from,
+                    Some(grid) if grid.is_us_session() => grid.day_open_ms(day),
+                    Some(grid) if grid.is_forex_day() => forex::day_open_ms(day),
+                    Some(Grid::Zoned(zone)) => zone.utc_ms(day.saturating_mul(DAY_MS)),
+                    _ => from,
                 },
             });
         }
@@ -463,14 +474,18 @@ impl<'a> TimeAxis<'a> {
     }
 
     /// The time the bar in `slot` trades in, which other charts' periods are matched against: its
-    /// period, except that a currency pair's dates begin the evening before.
+    /// period, except that the dates of a currency pair and of a stock begin the evening before.
     fn span_of(&self, slot: i64) -> Option<BarPeriod> {
         let period = self.period_of(slot)?;
-        let currency = self
-            .calendar
-            .is_some_and(|calendar| calendar.grid == Grid::Forex);
-        Some(if currency && self.dated() {
-            let opens = |midnight: i64| forex::day_open_ms(midnight.div_euclid(DAY_MS));
+        let rollover: Option<fn(i64) -> i64> = match self.calendar.map(|calendar| calendar.grid) {
+            Some(grid) if grid.is_forex_day() => Some(forex::day_open_ms),
+            // The night counts for the date it leads into, so the evening's post market, already
+            // the next date in UTC, stays with its own.
+            Some(grid) if grid.is_us_session() => Some(|day| Grid::Us24h.day_open_ms(day)),
+            _ => None,
+        };
+        Some(if let Some(rollover) = rollover.filter(|_| self.dated()) {
+            let opens = |midnight: i64| rollover(midnight.div_euclid(DAY_MS));
             BarPeriod {
                 from: opens(period.from),
                 until: opens(period.until),
@@ -804,6 +819,8 @@ pub struct SyncEvent {
     /// Grows with every event, so a chart applies each at most once.
     pub sequence: u64,
     pub change: HorizontalChange,
+    /// The leader got there by easing a zoom, so a follower may ease as well.
+    pub eased: bool,
 }
 
 /// The bar counts a zoom burst started from.
@@ -844,6 +861,7 @@ impl SyncHub {
             origin,
             sequence: self.sequence,
             change,
+            eased: false,
         });
         self.target = Some(change);
         match change.zoom {
@@ -859,6 +877,20 @@ impl SyncHub {
             }
             None => self.zoom = None,
         }
+    }
+
+    /// [`Self::publish`] for a change the leader is easing toward: its followers ease too.
+    pub fn publish_eased(&mut self, origin: u64, change: HorizontalChange) {
+        self.publish(origin, change);
+        if let Some(event) = self.event.as_mut() {
+            event.eased = true;
+        }
+    }
+
+    /// Whether the event chart `id` just heard of is one its leader is easing toward.
+    pub fn eased_for(&self, id: u64) -> bool {
+        self.event
+            .is_some_and(|event| event.origin != id && event.eased)
     }
 
     /// The user moved chart `id` by itself: what is queued for it is older, and is not applied

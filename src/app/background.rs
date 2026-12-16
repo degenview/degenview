@@ -75,9 +75,6 @@ impl DegenViewApp {
         }
     }
 
-    /// Runs active Pine alert subscriptions over every open chart's candles and dispatches any that
-    /// fire (webhooks + macOS notification via `dispatch_pine`). Each subscription keeps a
-    /// persistent execution controller, so alerts follow the real tick/close lifecycle.
     /// Applies what iCloud Sync fetched and reloads the stores this app holds in memory.
     pub(super) fn tick_sync(&mut self, ctx: &egui::Context) {
         // Script files change outside the database: tell sync when the library or the text being
@@ -97,15 +94,22 @@ impl DegenViewApp {
             self.sync.note_scripts_changed();
         }
         self.sync.set_unsaved_scripts(unsaved);
-        for report in self.sync.tick() {
-            if (report.tables.contains("watchlist") || report.settings.contains("watchlist.flags"))
+        let reports = self.sync.tick();
+        if !reports.is_empty() {
+            // A script, or an older build's list of script stars, may just have arrived.
+            adopt_script_favorites(&self.store);
+        }
+        for report in reports {
+            if (report.tables.contains("watchlist")
+                || report.settings.contains("watchlist.flags")
+                || report.settings.contains("watchlist.symbolDisplay"))
                 && let Ok(mut watchlist) = self.watchlist.lock()
             {
                 watchlist.reload();
             }
             if report.tables.contains("saved_view") {
                 self.tabs
-                    .each_chart(|workspace| workspace.adopt_remote_layout());
+                    .each_chart(|workspace| workspace.merge_stored_layout());
             }
             if report.tables.contains("paper_account")
                 && let Ok(mut paper) = self.paper.lock()
@@ -137,5 +141,14 @@ impl DegenViewApp {
             }
             ctx.request_repaint();
         }
+    }
+}
+
+/// Moves script stars an earlier build kept in the indicator picker's favorites onto the scripts.
+pub(super) fn adopt_script_favorites(store: &crate::store::SharedStore) {
+    if let Some(mut scripts) = crate::store::scripts::ScriptStore::default_location()
+        && let Ok(store) = store.lock()
+    {
+        let _ = store.adopt_script_favorites(&mut scripts);
     }
 }

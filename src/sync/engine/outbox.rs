@@ -49,7 +49,10 @@ pub fn classify(
     retry_after_s: Option<u64>,
 ) -> Disposition {
     match kind {
-        ErrorKind::Network | ErrorKind::Unknown | ErrorKind::RateLimited => {
+        ErrorKind::Network
+        | ErrorKind::Unknown
+        | ErrorKind::RateLimited
+        | ErrorKind::BatchFailed => {
             Disposition::RetryAfter(backoff_ms(attempts, seq, retry_after_s))
         }
         ErrorKind::ZoneNotFound => Disposition::EnsureZone,
@@ -76,6 +79,7 @@ pub fn is_transient(kind: ErrorKind) -> bool {
             | ErrorKind::UnknownItem
             | ErrorKind::ChangeTokenExpired
             | ErrorKind::Unknown
+            | ErrorKind::BatchFailed
     )
 }
 

@@ -11,8 +11,8 @@
 
 use super::outbox::{Disposition, classify, is_transient};
 use crate::model::encoding::sha256_hex;
-use crate::store::SharedStore;
 use crate::store::sync::{InboxRecord, Load, OutboxOp, OutboxRow, OutboxState, SyncState};
+use crate::store::{SharedStore, Store};
 use crate::sync::record::policy::{EntityKind, Merge, merge_of};
 use crate::sync::record::validate::{Verdict, validate};
 use crate::sync::record::{RecordName, SCHEMA_VERSION, SyncRecord, to_wire};
@@ -41,6 +41,8 @@ const MERGE_RETRY_MS: i64 = 5_000;
 
 /// Failed uploads in a row, with no recognised cause, after which the page says so.
 const UNEXPLAINED_FAILURES: u32 = 3;
+/// The version that last gave the blocked changes another try.
+pub const BLOCKED_RETRIED_BY: &str = "sync.blocked_retried_by";
 
 const KEEP_FETCHED: &str = "keep what iCloud sent";
 const SAVE_POSITION: &str = "save the sync position";
@@ -52,6 +54,18 @@ const CHECKPOINT_HELD: u64 = u64::MAX;
 
 /// Entries handed to the engine per stage command.
 const STAGE_BATCH: usize = 100;
+
+/// The record that names the data iCloud holds: `{"id": …}`, made once by the first Mac that has
+/// none to put there, and never edited. Data deleted and uploaded again has another one, which is
+/// how a Mac that comes back later, and was told nothing of the deletion, can tell. It looks like
+/// a setting to the apps that know no better, and is kept apart from the ones that do.
+const DATASET_RECORD: &str = "setting.sync.dataset";
+/// Where this upload's numbers start, in place of an outbox entry's: not a row, never a real
+/// number. Each attempt takes the next one, so a late answer for an earlier attempt (from an
+/// engine being replaced) is not taken for the answer to this one.
+const DATASET_SEQ: i64 = 1 << 52;
+/// How long a marker upload that failed for a reason of its own waits.
+const DATASET_RETRY_MS: i64 = 30_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PauseReason {
@@ -154,6 +168,12 @@ pub struct SyncCore<T: SyncTransport> {
     network_up: bool,
     inflight: HashMap<i64, Inflight>,
     fetch_in_flight: bool,
+    /// Engines asked for and not yet ready. While any is, what arrives is from a replaced one;
+    /// each answers once, so two replacements in a row take two answers.
+    engines_starting: u32,
+    /// The id the next fetch is asked under, and the oldest one whose answer still counts.
+    next_fetch: u64,
+    first_counted_fetch: u64,
     /// When the fetch in flight was asked for, so one that never reports back cannot block every
     /// later fetch.
     fetch_started_ms: i64,
@@ -161,6 +181,16 @@ pub struct SyncCore<T: SyncTransport> {
     quiet_fetch: bool,
     /// A fetch ran to the end since the checkpoint was last dropped.
     fetch_completed: bool,
+    /// The oldest fetch not yet answered: its id, and the queue position when it was asked for.
+    /// Neither it nor a later one can tell this Mac anything about what was queued after that.
+    fetch_mark: Option<(u64, i64)>,
+    /// `fetch_mark` of the last fetch that ran to the end, and of the last one whose changes are
+    /// all applied. Deletes queued up to the latter may be sent.
+    fetched_through: i64,
+    applied_through: i64,
+    /// How many requests for a fetch from the start (see `Store::refetch_owed`) the running
+    /// engine is fetching for; zero when it is not.
+    refetch_serving: u64,
     initial_fetch_done: bool,
     last_error: Option<(ErrorKind, String)>,
     /// Which operation `last_error` is about, when it is a database error.
@@ -171,8 +201,13 @@ pub struct SyncCore<T: SyncTransport> {
     /// Uploads in a row that failed for no reason the engine recognises. A few are noise; a run of
     /// them is something the user should be told about.
     failure_streak: u32,
+    /// Why the latest fetch failed, and how many have failed in a row. A fetch that succeeds
+    /// forgets both; an upload that succeeds says nothing about them.
+    fetch_error: Option<(ErrorKind, String)>,
+    fetch_failures: u32,
     pause: Option<PauseReason>,
-    unapplied: HashSet<u64>,
+    /// Batches handed to the host and not yet applied, each with the records it removes.
+    unapplied: HashMap<u64, Vec<RecordName>>,
     pending_state: Option<Vec<u8>>,
     next_batch: u64,
     reconcile_needed: bool,
@@ -181,9 +216,17 @@ pub struct SyncCore<T: SyncTransport> {
     /// A requested deletion of all data in iCloud: asked for, then confirmed.
     cloud_delete: CloudDelete,
     /// While catching up from scratch (an expired checkpoint, or a Mac that has been away for
-    /// months): the names iCloud still holds. iCloud does not replay deletions to a device that
+    /// months): the names iCloud is known to hold, listed by a fetch or saved by this Mac. iCloud does not replay deletions to a device that
     /// old, so whatever it no longer lists was deleted while this Mac was away.
     stale_seen: Option<HashSet<String>>,
+    /// An upload found no zone: judged when the first fetch asked from then on has ended.
+    zone_check: Option<u64>,
+    /// The id this Mac wants to put in iCloud, while it has not been accepted.
+    dataset_candidate: Option<String>,
+    dataset_inflight: bool,
+    /// The number the attempt in flight, or the last one, went out under.
+    dataset_seq: i64,
+    dataset_retry_ms: i64,
     /// Why the last requested deletion failed.
     cloud_delete_error: Option<String>,
 }
@@ -207,17 +250,26 @@ impl<T: SyncTransport> SyncCore<T> {
             network_up: true,
             inflight: HashMap::new(),
             fetch_in_flight: false,
+            engines_starting: 0,
+            next_fetch: 1,
+            first_counted_fetch: 1,
             fetch_started_ms: 0,
             quiet_fetch: false,
             fetch_completed: false,
+            fetch_mark: None,
+            fetched_through: 0,
+            applied_through: 0,
+            refetch_serving: 0,
             initial_fetch_done: false,
             last_error: None,
             store_error_what: None,
             send_failures: 0,
             send_hold_until_ms: 0,
             failure_streak: 0,
+            fetch_error: None,
+            fetch_failures: 0,
             pause: None,
-            unapplied: HashSet::new(),
+            unapplied: HashMap::new(),
             pending_state: None,
             next_batch: 1,
             reconcile_needed: false,
@@ -225,6 +277,11 @@ impl<T: SyncTransport> SyncCore<T> {
             scripts: None,
             cloud_delete: CloudDelete::Idle,
             stale_seen: None,
+            zone_check: None,
+            dataset_candidate: None,
+            dataset_inflight: false,
+            dataset_seq: DATASET_SEQ,
+            dataset_retry_ms: 0,
             cloud_delete_error: None,
         }
     }
@@ -256,6 +313,10 @@ impl<T: SyncTransport> SyncCore<T> {
             return;
         }
         self.started = true;
+        // A pause is this session's: only an unanswered question about deleted data outlasts it.
+        self.pause = lock(&self.store)
+            .cloud_data_deleted()
+            .then_some(PauseReason::RemoteDataDeleted);
         // Records an earlier launch had to set aside (a kind, schema or value it did not know)
         // are looked at again, now that this one may.
         let waiting = {
@@ -275,13 +336,14 @@ impl<T: SyncTransport> SyncCore<T> {
         if state.initial_sync_done && waiting {
             let id = self.next_batch;
             self.next_batch += 1;
-            self.unapplied.insert(id);
+            self.unapplied.insert(id, Vec::new());
             self.effects.push(Effect::RemoteChanges(RemoteBatch {
                 id,
                 records: Vec::new(),
                 deletions: Vec::new(),
             }));
         }
+        self.retry_blocked_after_update();
         // An older build running beside this one (or before it) writes rows without queuing them.
         self.reconcile_needed = true;
         // The checkpoint is only valid for the account it was saved under, and only trusted if
@@ -289,20 +351,42 @@ impl<T: SyncTransport> SyncCore<T> {
         let away = state
             .last_fetch_ms
             .is_some_and(|last| self.now() - last > STALE_AFTER_MS);
+        let again = away || lock(&self.store).refetch_owed() > 0;
+        if again && state.initial_sync_done {
+            self.begin_catch_up();
+        }
+        self.refetch_serving = lock(&self.store).refetch_owed();
+        self.fetch_completed = false;
         let engine_state = match (&state.engine_state, &state.engine_state_account_hash) {
-            (Some(bytes), Some(owner)) if state.account_hash.as_ref() == Some(owner) && !away => {
+            (Some(bytes), Some(owner)) if state.account_hash.as_ref() == Some(owner) && !again => {
                 Some(bytes.clone())
             }
             _ => None,
         };
-        if away && state.initial_sync_done {
-            self.stale_seen = Some(HashSet::new());
-        }
+        self.engines_starting += 1;
         self.transport.send(TransportCommand::Start {
             zone: state.zone_name,
             engine_state,
         });
         self.transport.send(TransportCommand::AccountCheck);
+    }
+
+    /// A change an earlier version gave up on gets one more try from each new one: the reason may
+    /// have been that version's.
+    fn retry_blocked_after_update(&mut self) {
+        let version = env!("CARGO_PKG_VERSION").to_string();
+        let result = {
+            let store = lock(&self.store);
+            if store.setting::<String>(BLOCKED_RETRIED_BY).as_ref() == Some(&version) {
+                return;
+            }
+            store
+                .unblock_outbox()
+                .and_then(|()| store.set_setting(BLOCKED_RETRIED_BY, &version))
+        };
+        if let Err(error) = result {
+            self.note_store_error("try blocked changes again", &error);
+        }
     }
 
     pub fn stop(&mut self) {
@@ -313,8 +397,8 @@ impl<T: SyncTransport> SyncCore<T> {
         self.cloud_delete = CloudDelete::Idle;
         self.cloud_delete_error = None;
         self.account = Account::Unknown;
-        self.inflight.clear();
-        self.fetch_in_flight = false;
+        self.forget_inflight();
+        self.forget_fetches();
     }
 
     /// Resumes after the user resolved a pause.
@@ -397,7 +481,7 @@ impl<T: SyncTransport> SyncCore<T> {
     /// batch id that is never acknowledged keeps `flush_state` closed until the session restarts
     /// and iCloud sends it again.
     fn hold_checkpoint(&mut self, error: &impl std::fmt::Display) {
-        self.unapplied.insert(CHECKPOINT_HELD);
+        self.unapplied.insert(CHECKPOINT_HELD, Vec::new());
         self.note_store_error(KEEP_FETCHED, error);
     }
 
@@ -434,16 +518,105 @@ impl<T: SyncTransport> SyncCore<T> {
         self.quiet_fetch = self.quiet_fetch && quiet;
         let stuck = self.fetch_in_flight && now - self.fetch_started_ms > FETCH_STUCK_MS;
         if self.can_sync() && (!self.fetch_in_flight || stuck) {
+            // An earlier fetch that never answered keeps its older, safer mark.
+            let id = self.next_fetch;
+            self.next_fetch += 1;
+            let mark = lock(&self.store).outbox_high_water().unwrap_or(0);
+            self.fetch_mark.get_or_insert((id, mark));
             self.fetch_in_flight = true;
             self.quiet_fetch = quiet;
             self.fetch_started_ms = now;
-            self.transport.send(TransportCommand::Fetch);
+            self.transport.send(TransportCommand::Fetch { id });
+        }
+    }
+
+    /// Nothing staged is waited for any longer: it will be sent again. An engine being replaced
+    /// still answers for what it was sending, and an answer says only which queue entry it is
+    /// for, so each entry gets a new place: a late answer must not be taken for the next send's.
+    fn forget_inflight(&mut self) {
+        self.dataset_inflight = false;
+        let mut seqs: Vec<i64> = self.inflight.keys().copied().collect();
+        self.inflight.clear();
+        seqs.sort_unstable();
+        let renumbered = lock(&self.store).renumber_outbox(&seqs);
+        if let Err(error) = renumbered {
+            self.note_store_error("queue changes to send again", &error);
+        }
+    }
+
+    /// No answer to anything asked of the engine before now counts.
+    fn forget_fetches(&mut self) {
+        self.first_counted_fetch = self.next_fetch;
+        self.fetch_in_flight = false;
+        self.fetch_mark = None;
+        self.fetched_through = 0;
+        self.applied_through = 0;
+        self.zone_check = None;
+    }
+
+    /// The fetch from the start this engine is making has ended and all of it is applied, so
+    /// what it was owed for is back.
+    fn finish_refetch(&mut self) {
+        if self.refetch_serving == 0 || !self.fetch_completed {
+            return;
+        }
+        let finished = lock(&self.store).finish_refetch(self.refetch_serving);
+        match finished {
+            Ok(()) => self.refetch_serving = 0,
+            Err(error) => self.note_store_error("finish fetching again", &error),
+        }
+    }
+
+    /// Records this Mac dropped have to be handed over again, which only a catch-up from the start
+    /// does. Not while a fetch is unanswered: its end would be taken for the catch-up's.
+    fn refetch_if_asked(&mut self) {
+        if self.fetch_mark.is_none()
+            && self.unapplied.is_empty()
+            && self.can_sync()
+            && lock(&self.store).refetch_owed() > self.refetch_serving
+        {
+            self.restart_from_scratch();
         }
     }
 
     /// Whether a fetch the user would notice is running.
     fn fetching_visibly(&self) -> bool {
         self.fetch_in_flight && !self.quiet_fetch
+    }
+
+    /// The marker, once a fetch of this session has shown whether iCloud has one already. It is
+    /// made new in iCloud only: if one is there, the save is refused and that one is taken.
+    fn dataset_change(&mut self, device: &str, now: i64) -> Option<StagedChange> {
+        if self.dataset_inflight
+            || now < self.dataset_retry_ms
+            || !self.fetch_completed
+            || self.state()?.dataset_id.is_some()
+        {
+            return None;
+        }
+        let id = self
+            .dataset_candidate
+            .get_or_insert_with(new_dataset_id)
+            .clone();
+        let payload = serde_json::to_vec(&serde_json::json!({ "id": id })).ok()?;
+        let name = RecordName::new(EntityKind::Setting, "sync.dataset")?;
+        self.dataset_inflight = true;
+        self.dataset_seq += 1;
+        Some(StagedChange {
+            outbox_seq: self.dataset_seq,
+            name: name.clone(),
+            op: StagedOp::Save {
+                record: SyncRecord {
+                    name,
+                    schema_version: SCHEMA_VERSION,
+                    revision: 1,
+                    origin_device: device.to_string(),
+                    modified_ms: now,
+                    payload,
+                },
+                system_fields: None,
+            },
+        })
     }
 
     /// Stages every due outbox entry that is not already on its way, and sends.
@@ -474,6 +647,14 @@ impl<T: SyncTransport> SyncCore<T> {
             }
         };
 
+        // A delete is final in the cloud, so it goes only once a fetch asked for after it was
+        // queued has been applied, with no other still unanswered: an edit made elsewhere is
+        // seen first and wins. Nor while a fetch from the start is still owed: it may bring
+        // some of them back.
+        let may_delete = self.fetch_mark.is_none()
+            && self.unapplied.is_empty()
+            && lock(&self.store).refetch_owed() == 0;
+        let mut wants_fetch = false;
         let mut staged = Vec::new();
         for row in due {
             if self.inflight.contains_key(&row.seq)
@@ -481,9 +662,8 @@ impl<T: SyncTransport> SyncCore<T> {
             {
                 continue;
             }
-            // A delete is final in the cloud, so never send one before this session has caught up
-            // with what other Macs changed: an edit made elsewhere should win.
-            if row.op == OutboxOp::Delete && !self.initial_fetch_done {
+            if row.op == OutboxOp::Delete && !(may_delete && row.seq <= self.applied_through) {
+                wants_fetch |= row.seq > self.fetched_through;
                 continue;
             }
             if staged.len() >= STAGE_BATCH {
@@ -502,6 +682,9 @@ impl<T: SyncTransport> SyncCore<T> {
                 staged.push(change);
             }
         }
+        if let Some(change) = self.dataset_change(&device, now) {
+            staged.push(change);
+        }
         if !staged.is_empty() {
             // The account the data is bound to travels with it, so the bridge can refuse to stage
             // for whichever account happens to be signed in by the time the command arrives.
@@ -513,6 +696,10 @@ impl<T: SyncTransport> SyncCore<T> {
                 changes: staged,
             });
             self.transport.send(TransportCommand::Send);
+        }
+        // A fetch already unanswered will ask again when it ends.
+        if wants_fetch && self.fetch_mark.is_none() {
+            self.start_fetch(true);
         }
     }
 
@@ -597,7 +784,9 @@ impl<T: SyncTransport> SyncCore<T> {
 
     pub fn handle(&mut self, event: TransportEvent) -> Vec<Effect> {
         match event {
-            TransportEvent::Ready => {}
+            TransportEvent::Ready => {
+                self.engines_starting = self.engines_starting.saturating_sub(1)
+            }
             TransportEvent::Account(status) => self.on_account(status),
             TransportEvent::AccountChange(change) => self.on_account_change(change),
             TransportEvent::Fetched { records, deletions } => self.on_fetched(records, deletions),
@@ -608,7 +797,7 @@ impl<T: SyncTransport> SyncCore<T> {
                 failed,
             } => self.on_sent(saved, deleted, failed),
             TransportEvent::Zone(event) => self.on_zone(event),
-            TransportEvent::FetchComplete => self.on_fetch_complete(),
+            TransportEvent::FetchComplete { id } => self.on_fetch_complete(id),
             TransportEvent::ZoneDeleted => {
                 if self.cloud_delete == CloudDelete::Requested {
                     self.cloud_delete = CloudDelete::Confirmed;
@@ -625,6 +814,9 @@ impl<T: SyncTransport> SyncCore<T> {
                 }
             }
             TransportEvent::Error { kind, message } => self.on_error(kind, message),
+            TransportEvent::FetchFailed { id, kind, message } => {
+                self.on_fetch_failed(id, kind, message)
+            }
             TransportEvent::SendFailed { kind, message } => self.on_send_failed(kind, message),
         }
         self.pump();
@@ -643,8 +835,9 @@ impl<T: SyncTransport> SyncCore<T> {
 
     fn on_account_change(&mut self, change: AccountChange) {
         // The engine forgets what it had staged on any account change; the outbox is the record.
-        self.inflight.clear();
-        self.fetch_in_flight = false;
+        self.forget_inflight();
+        self.forget_fetches();
+        self.forget_fetch_failures();
         match change {
             AccountChange::SignOut => self.account = Account::Unavailable,
             AccountChange::SignIn { user_hash } | AccountChange::Switch { user_hash } => {
@@ -658,13 +851,128 @@ impl<T: SyncTransport> SyncCore<T> {
         match self.state().and_then(|s| s.account_hash) {
             None => self.effects.push(Effect::NeedsBinding { user_hash }),
             Some(bound) if bound == user_hash => {
-                self.transport.send(TransportCommand::EnsureZone);
+                // Only while joining. Later a missing zone means the data was deleted, and
+                // asking for it again would undo that before the user has been asked.
+                if !self.state().is_some_and(|s| s.initial_sync_done) {
+                    self.transport.send(TransportCommand::EnsureZone);
+                }
                 self.request_fetch();
             }
             Some(_) => {
                 self.pause = Some(PauseReason::AccountChanged);
                 self.effects.push(Effect::AccountMismatch { user_hash });
             }
+        }
+    }
+
+    /// Another Mac deleted the data in iCloud: nothing local goes, and nothing is sent until the
+    /// user answers. A catch-up in progress has nothing left to compare with, and would take
+    /// the empty zone for everything having been deleted one by one.
+    fn pause_for_deleted_data(&mut self) {
+        self.pause = Some(PauseReason::RemoteDataDeleted);
+        self.stale_seen = None;
+        self.zone_check = None;
+        let kept = lock(&self.store).set_cloud_data_deleted();
+        if let Err(error) = kept {
+            self.note_store_error("remember that iCloud's data was deleted", &error);
+        }
+    }
+
+    /// The marker of the data iCloud holds, as a fetch or a refused upload shows it. A Mac that
+    /// knows another one is looking at other data than it joined: deleted, then uploaded again.
+    fn on_dataset(&mut self, id: String) {
+        let state = self.state();
+        let known = state.as_ref().and_then(|s| s.dataset_id.as_deref());
+        let joined = state.as_ref().is_some_and(|s| s.initial_sync_done);
+        match known {
+            Some(mine) if mine == id => {}
+            Some(_) if joined && self.pause.is_none() => self.pause_for_deleted_data(),
+            Some(_) if joined => {}
+            _ => {
+                let kept = lock(&self.store).set_dataset_id(Some(&id));
+                match kept {
+                    Ok(()) => self.dataset_candidate = None,
+                    Err(error) => self.note_store_error("remember which data iCloud holds", &error),
+                }
+            }
+        }
+    }
+
+    fn on_dataset_saved(&mut self) {
+        self.dataset_inflight = false;
+        if let Some(id) = self.dataset_candidate.take() {
+            let kept = lock(&self.store).set_dataset_id(Some(&id));
+            if let Err(error) = kept {
+                self.note_store_error("remember which data iCloud holds", &error);
+            }
+        }
+    }
+
+    fn on_dataset_refused(&mut self, failure: SendFailure, now: i64) {
+        self.dataset_inflight = false;
+        match classify(failure.kind, 0, 0, failure.retry_after_s) {
+            Disposition::Conflict => match failure.server_record.as_ref().and_then(dataset_id_of) {
+                Some(id) => self.on_dataset(id),
+                None => self.dataset_retry_ms = now + DATASET_RETRY_MS,
+            },
+            Disposition::EnsureZone => {
+                // Not again before the fetch asked for has been heard.
+                self.dataset_retry_ms = now + DATASET_RETRY_MS;
+                self.on_zone_missing_for_send();
+            }
+            Disposition::StaleToken => self.restart_from_scratch(),
+            Disposition::WaitForAccount => self.account = Account::Unavailable,
+            // Failed only because another record of the batch did.
+            _ if failure.kind == ErrorKind::BatchFailed => {}
+            _ => self.dataset_retry_ms = now + DATASET_RETRY_MS,
+        }
+    }
+
+    /// iCloud refused an upload because the zone is not there. A fetch is asked before judging:
+    /// it may bring the reason, a deletion or a reset of encrypted data, that this Mac has not
+    /// heard yet.
+    fn on_zone_missing_for_send(&mut self) {
+        if self.state().is_some_and(|s| s.initial_sync_done) && self.pause.is_none() {
+            self.zone_check.get_or_insert(self.next_fetch);
+            self.start_fetch(true);
+        } else {
+            self.on_zone_missing();
+        }
+    }
+
+    /// Judges the missing zone once a fetch asked after the refusal has ended.
+    fn settle_zone_check(&mut self, fetch: u64) {
+        let Some(from) = self.zone_check else { return };
+        if fetch >= from {
+            self.zone_check = None;
+            self.on_zone_missing();
+        } else {
+            self.start_fetch(true);
+        }
+    }
+
+    /// The zone is not there, and whatever iCloud had to say about it has been heard. A Mac that
+    /// still counts items as confirmed in it knows what that means: the data was deleted (iCloud
+    /// reports that only once, so a fetch may have brought nothing). Otherwise the zone was
+    /// never made, or its encrypted data was reset, and it is made.
+    fn on_zone_missing(&mut self) {
+        // Missing because this Mac is deleting it.
+        if self.pause.is_some()
+            || matches!(
+                self.cloud_delete,
+                CloudDelete::Requested | CloudDelete::Confirmed
+            )
+        {
+            return;
+        }
+        // Not joined yet: whatever this database remembers, there is nothing to ask about.
+        let joined = self.state().is_some_and(|s| s.initial_sync_done);
+        let held = lock(&self.store).synced_entities();
+        match held {
+            Ok(held) if joined && !held.is_empty() => self.pause_for_deleted_data(),
+            Ok(_) => self.transport.send(TransportCommand::EnsureZone),
+            // Not knowing, make nothing; the next refusal asks again.
+            Err(error) => self.note_store_error("check what iCloud held", &error),
         }
     }
 
@@ -682,18 +990,22 @@ impl<T: SyncTransport> SyncCore<T> {
             {
                 self.transport.send(TransportCommand::EnsureZone);
             }
-            ZoneEvent::Deleted | ZoneEvent::Purged => {
-                self.pause = Some(PauseReason::RemoteDataDeleted);
-            }
+            ZoneEvent::Deleted | ZoneEvent::Purged => self.pause_for_deleted_data(),
             ZoneEvent::EncryptedDataReset => {
                 let store = lock(&self.store);
                 let forgot = store.forget_cloud_state();
+                // Whatever is uploaded now is new data, with a marker of its own.
+                let unnamed = store.set_dataset_id(None);
                 let reconciled = store.reconcile_stored();
                 drop(store);
-                for error in [forgot.err(), reconciled.err()].into_iter().flatten() {
+                self.dataset_candidate = None;
+                for error in [forgot.err(), unnamed.err(), reconciled.err()]
+                    .into_iter()
+                    .flatten()
+                {
                     self.note_store_error("start over after iCloud reset its data", &error);
                 }
-                self.inflight.clear();
+                self.forget_inflight();
             }
         }
     }
@@ -703,8 +1015,13 @@ impl<T: SyncTransport> SyncCore<T> {
     /// while it keeps happening. (Waiting for a per-record result that never comes would leave them
     /// "in flight" until the next launch.)
     fn on_send_failed(&mut self, kind: ErrorKind, message: String) {
-        self.on_error(kind, message);
-        self.inflight.clear();
+        if matches!(classify(kind, 0, 0, None), Disposition::EnsureZone) {
+            self.last_error = Some((kind, message));
+            self.on_zone_missing_for_send();
+        } else {
+            self.on_error(kind, message);
+        }
+        self.forget_inflight();
         let delay = super::outbox::backoff_ms(self.send_failures, 0, None);
         self.send_failures = self.send_failures.saturating_add(1);
         self.send_hold_until_ms = self.now() + delay;
@@ -716,22 +1033,43 @@ impl<T: SyncTransport> SyncCore<T> {
             self.cloud_delete = CloudDelete::Failed;
             self.cloud_delete_error = Some(delete_failure_text(kind, &message));
         }
+        if !self.recover_from(kind) {
+            // The engine's own "failed to send changes" follows the record's real reason; keep
+            // the reason.
+            let has_reason = kind == ErrorKind::Unknown
+                && self.failure_streak > 0
+                && matches!(self.last_error, Some((ErrorKind::Unknown, _)));
+            if !has_reason {
+                self.last_error = Some((kind, message));
+            }
+        }
+    }
+
+    /// Does what an error of this kind calls for. False when there is nothing to do but tell.
+    fn recover_from(&mut self, kind: ErrorKind) -> bool {
         match classify(kind, 0, 0, None) {
             Disposition::WaitForAccount => self.account = Account::Unavailable,
             Disposition::StaleToken => self.restart_from_scratch(),
-            Disposition::EnsureZone => self.transport.send(TransportCommand::EnsureZone),
-            _ => {
-                // The engine's own "failed to send changes" follows the record's real reason;
-                // keep the reason.
-                let has_reason = kind == ErrorKind::Unknown
-                    && self.failure_streak > 0
-                    && matches!(self.last_error, Some((ErrorKind::Unknown, _)));
-                if !has_reason {
-                    self.last_error = Some((kind, message));
-                }
-            }
+            Disposition::EnsureZone if self.pause.is_none() => self.on_zone_missing(),
+            _ => return false,
+        }
+        true
+    }
+
+    fn on_fetch_failed(&mut self, id: u64, kind: ErrorKind, message: String) {
+        if id < self.first_counted_fetch {
+            return;
         }
         self.fetch_in_flight = false;
+        self.fetch_failures = self.fetch_failures.saturating_add(1);
+        // Kept whatever is done about it: a recovery that does not work must not stay unseen.
+        self.fetch_error = Some((kind, message));
+        self.recover_from(kind);
+    }
+
+    fn forget_fetch_failures(&mut self) {
+        self.fetch_error = None;
+        self.fetch_failures = 0;
     }
 
     /// Drops the checkpoint and fetches everything again.
@@ -743,11 +1081,16 @@ impl<T: SyncTransport> SyncCore<T> {
         self.pending_state = None;
         self.initial_fetch_done = false;
         self.fetch_completed = false;
-        self.fetch_in_flight = false;
+        self.forget_fetches();
+        // The new engine holds nothing staged by the old one.
+        self.forget_inflight();
         if self.state().is_some_and(|s| s.initial_sync_done) {
-            self.stale_seen = Some(HashSet::new());
+            self.begin_catch_up();
         }
+        // Whatever is owed, this covers it.
+        self.refetch_serving = lock(&self.store).refetch_owed();
         if let Some(state) = self.state() {
+            self.engines_starting += 1;
             self.transport.send(TransportCommand::Start {
                 zone: state.zone_name,
                 engine_state: None,
@@ -756,12 +1099,51 @@ impl<T: SyncTransport> SyncCore<T> {
         }
     }
 
+    /// Starts noting what iCloud holds, to remove the rest when the catch-up ends. Owed on disk
+    /// until then: a checkpoint saved half way through would not report those deletions again.
+    fn begin_catch_up(&mut self) {
+        let owed = lock(&self.store).owe_refetch();
+        if let Err(error) = owed {
+            self.note_store_error("remember to catch up", &error);
+        }
+        self.stale_seen = Some(HashSet::new());
+    }
+
+    /// iCloud holds this record, so a catch-up in progress must not take it for deleted. Not
+    /// said by an engine being replaced: the new one's fetch from the start is asked after
+    /// whatever the old one did, and may rightly no longer list it.
+    fn note_in_cloud(&mut self, name: &str) {
+        if self.engines_starting > 0 {
+            return;
+        }
+        if let Some(seen) = self.stale_seen.as_mut() {
+            seen.insert(name.to_string());
+        }
+    }
+
     // MARK: Fetch
 
     fn on_fetched(&mut self, raw: Vec<RawRecord>, deletions: Vec<String>) {
-        self.fetch_in_flight = false;
-        if let Some(seen) = self.stale_seen.as_mut() {
-            seen.extend(raw.iter().map(|record| record.name.clone()));
+        // The marker is not an item: it says which data this is.
+        let (markers, raw): (Vec<_>, Vec<_>) = raw
+            .into_iter()
+            .partition(|record| record.name == DATASET_RECORD);
+        let deletions: Vec<String> = deletions
+            .into_iter()
+            .filter(|name| name != DATASET_RECORD)
+            .collect();
+        for marker in &markers {
+            if let Some(id) = dataset_id_of(marker) {
+                self.on_dataset(id);
+            }
+        }
+        // Not another data's items: this Mac is to be asked first, and a fetch from the start
+        // follows its answer. What the rest of that fetch brings is dropped with this batch.
+        if self.pause == Some(PauseReason::RemoteDataDeleted) {
+            return;
+        }
+        for record in &raw {
+            self.note_in_cloud(&record.name);
         }
         let now = self.now();
         let mut records = Vec::new();
@@ -831,7 +1213,7 @@ impl<T: SyncTransport> SyncCore<T> {
         }
         let id = self.next_batch;
         self.next_batch += 1;
-        self.unapplied.insert(id);
+        self.unapplied.insert(id, deletions.clone());
         self.effects.push(Effect::RemoteChanges(RemoteBatch {
             id,
             records,
@@ -869,7 +1251,11 @@ impl<T: SyncTransport> SyncCore<T> {
         };
         match validate(&record) {
             Verdict::NewerSchema => {
-                if let Err(error) = keep(super::apply::NEWER_SCHEMA, &raw, self) {
+                // A newer version wrote it, so it was edited: a delete queued here must not go.
+                let kept = keep(super::apply::NEWER_SCHEMA, &raw, self).and_then(|()| {
+                    lock(&self.store).withdraw_delete(record.name.kind, &record.name.id)
+                });
+                if let Err(error) = kept {
                     self.hold_checkpoint(&error);
                 }
                 None
@@ -904,11 +1290,30 @@ impl<T: SyncTransport> SyncCore<T> {
     /// A catch-up from scratch ran to the end. What iCloud no longer lists was deleted while this
     /// Mac was away; remove it here too, unless it was edited since (then the edit wins and it is
     /// uploaded again), or unless so much is missing that something is probably wrong.
-    fn on_fetch_complete(&mut self) {
-        // A fetch that found nothing new sends no state update, so this is the only sign it ended.
+    fn on_fetch_complete(&mut self, id: u64) {
+        // The end of a fetch asked of a replaced engine or for another account says nothing
+        // about what this one has listed.
+        if id < self.first_counted_fetch {
+            return;
+        }
+        // Only this ends a fetch: results and state updates arrive while it is still running.
         self.fetch_in_flight = false;
         self.fetch_completed = true;
+        self.forget_fetch_failures();
+        // A late answer to a fetch asked before the marked one vouches for nothing queued since.
+        if let Some((first, mark)) = self.fetch_mark
+            && id >= first
+        {
+            self.fetched_through = mark;
+            self.fetch_mark = None;
+        }
+        self.settle_zone_check(id);
         self.flush_state();
+        self.refetch_if_asked();
+    }
+
+    /// The end of a catch-up from scratch: what iCloud no longer lists was deleted.
+    fn remove_unlisted(&mut self) {
         let Some(seen) = self.stale_seen.take() else {
             return;
         };
@@ -933,7 +1338,7 @@ impl<T: SyncTransport> SyncCore<T> {
         }
         let id = self.next_batch;
         self.next_batch += 1;
-        self.unapplied.insert(id);
+        self.unapplied.insert(id, missing.clone());
         self.effects.push(Effect::RemoteChanges(RemoteBatch {
             id,
             records: Vec::new(),
@@ -942,7 +1347,10 @@ impl<T: SyncTransport> SyncCore<T> {
     }
 
     fn on_state(&mut self, bytes: Vec<u8>) {
-        self.fetch_in_flight = false;
+        // The replaced engine's checkpoint would undo starting from scratch.
+        if self.engines_starting > 0 {
+            return;
+        }
         self.pending_state = Some(bytes);
         self.flush_state();
     }
@@ -955,6 +1363,7 @@ impl<T: SyncTransport> SyncCore<T> {
             self.note_store_error("release merged changes for upload", &error);
         }
         self.flush_state();
+        self.refetch_if_asked();
         self.pump();
     }
 
@@ -963,11 +1372,21 @@ impl<T: SyncTransport> SyncCore<T> {
         if !self.unapplied.is_empty() {
             return;
         }
+        // A catch-up compares what iCloud holds with what this Mac holds, so not before all that
+        // was fetched is applied. What it removes has to be applied before it counts as done.
+        if self.fetch_completed {
+            self.remove_unlisted();
+            if !self.unapplied.is_empty() {
+                return;
+            }
+        }
         // Caught up: a fetch finished and everything it brought has been applied, whether or not
         // the engine had a new checkpoint to report.
         if self.fetch_completed {
             self.initial_fetch_done = true;
         }
+        self.applied_through = self.fetched_through;
+        self.finish_refetch();
         let Some(bytes) = self.pending_state.take() else {
             return;
         };
@@ -999,8 +1418,18 @@ impl<T: SyncTransport> SyncCore<T> {
         let now = self.now();
         if !saved.is_empty() || !deleted.is_empty() {
             self.send_failures = 0;
+            // The zone took it, so an earlier refusal for want of one is out of date. Judged
+            // later, it would take what has been confirmed since for items the zone lost.
+            self.zone_check = None;
         }
         for done in saved {
+            if done.outbox_seq >= DATASET_SEQ {
+                if self.dataset_inflight && done.outbox_seq == self.dataset_seq {
+                    self.on_dataset_saved();
+                }
+                continue;
+            }
+            self.note_in_cloud(&done.name);
             let entry = self.inflight.remove(&done.outbox_seq);
             let Some(name) = RecordName::parse(&done.name) else {
                 continue;
@@ -1044,6 +1473,7 @@ impl<T: SyncTransport> SyncCore<T> {
                 }
             }
             failed.extend(store.set_last_send(now).err());
+            failed.extend(self.outlives_removal(&store, &name).err());
             drop(store);
             self.finish_upload_bookkeeping(failed);
         }
@@ -1064,8 +1494,25 @@ impl<T: SyncTransport> SyncCore<T> {
             self.finish_upload_bookkeeping(failed);
         }
         for failure in failed {
+            if failure.server_record.is_some() {
+                self.note_in_cloud(&failure.name);
+            }
             self.on_failure(failure, now);
         }
+    }
+
+    /// iCloud has just accepted a record that a batch still waiting to apply removes: the upload
+    /// is the newer word. Applying takes an item with nothing agreed on for an edited one, which
+    /// stays and is uploaded again.
+    fn outlives_removal(&self, store: &Store, name: &RecordName) -> rusqlite::Result<()> {
+        if !self
+            .unapplied
+            .values()
+            .any(|removed| removed.contains(name))
+        {
+            return Ok(());
+        }
+        store.forget_synced(name.kind, &name.id)
     }
 
     /// An accepted upload clears the old error, unless saving the result failed.
@@ -1080,6 +1527,12 @@ impl<T: SyncTransport> SyncCore<T> {
     }
 
     fn on_failure(&mut self, failure: SendFailure, now: i64) {
+        if failure.outbox_seq >= DATASET_SEQ {
+            if self.dataset_inflight && failure.outbox_seq == self.dataset_seq {
+                self.on_dataset_refused(failure, now);
+            }
+            return;
+        }
         let entry = self.inflight.remove(&failure.outbox_seq);
         let row = lock(&self.store)
             .outbox()
@@ -1088,6 +1541,13 @@ impl<T: SyncTransport> SyncCore<T> {
         // The entry was superseded or already cleared; the next pass handles the new one.
         let Some(row) = row else { return };
         let attempts = row.attempts;
+        // Nothing is wrong with this record, so nothing is said about it: it goes again once the
+        // one that failed has been dealt with.
+        if failure.kind == ErrorKind::BatchFailed {
+            let delay = super::outbox::backoff_ms(attempts, row.seq, None);
+            let _ = lock(&self.store).fail_outbox(row.seq, now + delay, &failure.message);
+            return;
+        }
         match classify(failure.kind, attempts, row.seq, failure.retry_after_s) {
             Disposition::RetryAfter(delay) => {
                 self.retry_later(row.seq, now + delay, &failure);
@@ -1096,7 +1556,7 @@ impl<T: SyncTransport> SyncCore<T> {
                 self.retry_later(row.seq, now + delay, &failure);
             }
             Disposition::EnsureZone => {
-                self.transport.send(TransportCommand::EnsureZone);
+                self.on_zone_missing_for_send();
                 let delay = super::outbox::backoff_ms(attempts, row.seq, None);
                 self.retry_later(row.seq, now + delay, &failure);
             }
@@ -1143,8 +1603,12 @@ impl<T: SyncTransport> SyncCore<T> {
         if let Some(hash) = entry.and_then(|entry| entry.hash)
             && sha256_hex(&record.payload) == hash
         {
-            let _ =
-                lock(&self.store).ack_saved(row.seq, row.kind, &row.sync_id, &hash, &fields, now);
+            let store = lock(&self.store);
+            let _ = store.ack_saved(row.seq, row.kind, &row.sync_id, &hash, &fields, now);
+            let _ = store.adopt_revision(row.kind, &row.sync_id, record.revision);
+            if let Some(name) = RecordName::new(row.kind, row.sync_id.clone()) {
+                let _ = self.outlives_removal(&store, &name);
+            }
             return;
         }
         let meta = lock(&self.store)
@@ -1180,13 +1644,13 @@ impl<T: SyncTransport> SyncCore<T> {
                     )
             })
         {
-            let _ = store.set_system_fields(row.kind, &row.sync_id, &fields);
+            let _ = store.save_over(row.kind, &row.sync_id, &fields, record.revision);
             let _ = store.retry_now(row.seq);
             return;
         }
         if local_wins {
             // Save over the cloud's version: take its change tag and go again.
-            let _ = store.set_system_fields(row.kind, &row.sync_id, &fields);
+            let _ = store.save_over(row.kind, &row.sync_id, &fields, record.revision);
             let _ = store.retry_now(row.seq);
             return;
         }
@@ -1206,7 +1670,7 @@ impl<T: SyncTransport> SyncCore<T> {
         if let Verdict::Accept(value) = validate(&record) {
             let id = self.next_batch;
             self.next_batch += 1;
-            self.unapplied.insert(id);
+            self.unapplied.insert(id, Vec::new());
             self.effects.push(Effect::RemoteChanges(RemoteBatch {
                 id,
                 records: vec![RemoteRecord {
@@ -1240,7 +1704,10 @@ impl<T: SyncTransport> SyncCore<T> {
             conflicts,
             last_send_ms: state.as_ref().and_then(|s| s.last_send_ms),
             last_fetch_ms: state.as_ref().and_then(|s| s.last_fetch_ms),
-            last_error: self.last_error.as_ref().map(|(_, message)| message.clone()),
+            last_error: self
+                .failing()
+                .or(self.last_error.as_ref())
+                .map(|(_, message)| message.clone()),
             cloud_deleted: self.cloud_delete == CloudDelete::Confirmed,
             cloud_deleting: self.cloud_delete == CloudDelete::Requested,
             cloud_delete_error: self.cloud_delete_error.clone(),
@@ -1271,13 +1738,14 @@ impl<T: SyncTransport> SyncCore<T> {
                 }
             }
         }
-        if !self.network_up || matches!(self.last_error, Some((ErrorKind::Network, _))) {
+        if !self.network_up
+            || [&self.last_error, &self.fetch_error]
+                .iter()
+                .any(|error| matches!(error, Some((ErrorKind::Network, _))))
+        {
             return Phase::WaitingForNetwork;
         }
-        if let Some((kind, _)) = &self.last_error
-            && (!is_transient(*kind)
-                || (*kind == ErrorKind::Unknown && self.failure_streak >= UNEXPLAINED_FAILURES))
-        {
+        if let Some((kind, _)) = self.failing() {
             return Phase::Error(*kind);
         }
         if self.cloud_delete == CloudDelete::Requested {
@@ -1311,6 +1779,23 @@ impl<T: SyncTransport> SyncCore<T> {
     }
 }
 
+impl<T: SyncTransport> SyncCore<T> {
+    /// The error worth showing: one that cannot pass by itself, or one that has not passed after
+    /// several tries. An upload's comes before a fetch's.
+    fn failing(&self) -> Option<&(ErrorKind, String)> {
+        let upload = self.last_error.as_ref().filter(|(kind, _)| {
+            !is_transient(*kind)
+                || (*kind == ErrorKind::Unknown && self.failure_streak >= UNEXPLAINED_FAILURES)
+        });
+        upload.or_else(|| {
+            self.fetch_error.as_ref().filter(|(kind, _)| {
+                *kind != ErrorKind::Network
+                    && (!is_transient(*kind) || self.fetch_failures >= UNEXPLAINED_FAILURES)
+            })
+        })
+    }
+}
+
 /// What the user is told when iCloud could not delete their data.
 fn delete_failure_text(kind: ErrorKind, message: &str) -> String {
     match kind {
@@ -1320,4 +1805,19 @@ fn delete_failure_text(kind: ErrorKind, message: &str) -> String {
         _ if message.is_empty() => "iCloud didn't confirm the deletion.".to_string(),
         _ => format!("iCloud didn't confirm the deletion ({message})."),
     }
+}
+
+fn new_dataset_id() -> String {
+    crate::store::sync::new_device_id()
+}
+
+/// The id a marker record carries; `None` when it is not one this version reads.
+pub(in crate::sync) fn dataset_id_of(record: &RawRecord) -> Option<String> {
+    let payload = crate::sync::record::from_wire(record.payload.clone())?;
+    let value: Value = serde_json::from_slice(&payload).ok()?;
+    let id = value.get("id")?.as_str()?;
+    let legal = !id.is_empty()
+        && id.len() <= 64
+        && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
+    legal.then(|| id.to_string())
 }

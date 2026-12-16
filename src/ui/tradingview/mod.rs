@@ -120,7 +120,7 @@ pub enum Action {
 pub fn show(ctx: &egui::Context, view: &View<'_>) -> Vec<Action> {
     // The welcome is a sheet of its own shape.
     if let View::Welcome(found) = view {
-        return welcome::show(ctx, *found, welcome::Occasion::Opened)
+        return welcome::show(ctx, *found)
             .map(|choice| match choice {
                 welcome::Choice::Import => Action::Begin,
                 welcome::Choice::Dismiss => Action::Close,

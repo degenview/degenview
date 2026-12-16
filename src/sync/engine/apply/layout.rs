@@ -202,8 +202,10 @@ impl Work<'_> {
                     .queue_entity_upsert(EntityKind::LayoutDrawing, drawing, drawing)?;
             }
             self.report.kept_local += 1;
+            self.follow_layout(id, true)?;
             return Ok(());
         }
+        self.follow_layout(id, false)?;
         for drawing in &drawings {
             self.store.tombstone_entity(
                 EntityKind::LayoutDrawing,

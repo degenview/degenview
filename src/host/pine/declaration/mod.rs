@@ -3,11 +3,11 @@
 //! compiled once and kept until the instance goes, its source changes or the script libraries it
 //! compiles against do.
 
-use crate::pine::compiler;
-use crate::pine::compiler::program::InputSchema;
-use crate::pine::inputs::points::{self, PointInput};
-use crate::pine::syntax::token::Limits;
 use crate::store::scripts::registry::LibraryRegistry;
+use degenview_pine::compiler;
+use degenview_pine::compiler::program::InputSchema;
+use degenview_pine::inputs::points::{self, PointInput};
+use degenview_pine::syntax::token::Limits;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;

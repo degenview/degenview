@@ -2,6 +2,53 @@ use super::*;
 use crate::model::BuiltIn;
 
 #[test]
+fn a_script_row_tooltip_can_open_with_the_visibility_button_present() {
+    let ctx = egui::Context::default();
+    theme::install_offscreen(&ctx);
+    ctx.memory_mut(|memory| memory.set_everything_is_visible(true));
+    let row = Row {
+        key: IndicatorKey::Script(1),
+        title: "Test indicator".to_owned(),
+        full_title: "Test indicator".to_owned(),
+        inputs: String::new(),
+        values: Vec::new(),
+        visible: true,
+        pending: false,
+        mark: None,
+        has_settings: true,
+        has_source: true,
+    };
+    let look = Look {
+        text: Color32::GRAY,
+        fill: Color32::BLACK,
+        up: Color32::GREEN,
+        down: Color32::RED,
+    };
+    let live = Live {
+        selected: Some(row.key),
+        interactive: true,
+        ..Default::default()
+    };
+    let place = Rect::from_min_size(pos2(8.0, 40.0), vec2(400.0, ROW_HEIGHT));
+    let mut output = ctx.run_ui(Default::default(), |ui| {
+        let painter = ui.painter().clone();
+        show_row(
+            ui,
+            &painter,
+            1,
+            &row,
+            place,
+            look,
+            live,
+            &mut Outcome::default(),
+        );
+    });
+    output.textures_delta.clear();
+    let row_id = Id::unique(("legend-row", 1_u64, row.key));
+    assert!(egui::Tooltip::was_tooltip_open_last_frame(&ctx, row_id));
+}
+
+#[test]
 fn a_long_name_never_pushes_a_rows_buttons_past_the_plot() {
     let ctx = egui::Context::default();
     theme::install_offscreen(&ctx);

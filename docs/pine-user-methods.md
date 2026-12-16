@@ -65,7 +65,13 @@ handling in `type_checker.rs`, `user_methods.rs`, or `Session::invoke_with`.
 | `PINE3068` | two overloads fit equally well and every argument's type is known |
 
 A user method wins over a builtin of the same name only when it takes the call as written
-(TradingView's `fill` example); otherwise the builtin runs.
+(TradingView's `fill` example); otherwise the builtin runs. A plain call of a builtin function's
+name (`nz(x)` where the script declares `nz`) follows the same rule among the declarations above the
+call (`check::builtin_overloads`; see [Pine and scripts](agent-guides/pine.md)).
+
+Which builtin functions are methods is one rule, `registry::is_method`: a function of the type's
+namespace that takes a value of it, never a constructor. The checker asks it; the run, which has
+its handlers to say what exists, asks `registry::is_constructor`.
 
 ## Calls the checker cannot settle
 

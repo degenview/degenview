@@ -8,11 +8,12 @@
 use super::navigation::{Region, Regions};
 use super::{ChartCard, PriceScale};
 use crate::model::chart::context::Target;
-use crate::model::chart::price_scale::PriceScaleMode;
+use crate::model::chart::price_scale::ScalePick;
 use crate::model::{Anchor, MagnetMode, Tool};
 use crate::ui::alert::lines;
 use crate::ui::drawing::layer::DrawingFrame;
 use crate::ui::drawing::layer::Projection;
+use degenview_market_core::market::session::SessionMode;
 use eframe::egui::{self, Pos2, Rect};
 
 /// A right-click that is the chart menu's to answer.
@@ -166,11 +167,13 @@ impl ChartCard {
     }
 
     /// Sets the market the alert tags are dragged on: the last price, which decides the side a
-    /// moved alert then watches, and the tick a drop lands on.
-    pub fn set_alert_market(&mut self, last: Option<f64>, tick: f64) {
+    /// moved alert then watches, the tick a drop lands on, and whether a level may be zero or
+    /// less.
+    pub fn set_alert_market(&mut self, last: Option<f64>, tick: f64, signed: bool) {
         self.alert_market = lines::Market {
             last,
             tick,
+            signed,
             ..lines::Market::default()
         };
     }
@@ -180,9 +183,14 @@ impl ChartCard {
         self.scale_menu = shown;
     }
 
-    /// The mode picked from the corner menu since the last call.
-    pub fn take_scale_request(&mut self) -> Option<PriceScaleMode> {
+    /// What was picked from the corner menu since the last call.
+    pub fn take_scale_request(&mut self) -> Option<ScalePick> {
         self.scale_request.take()
+    }
+
+    /// The session picked from the corner menu since the last call.
+    pub fn take_session_request(&mut self) -> Option<SessionMode> {
+        self.session_request.take()
     }
 
     /// The alert tags dropped on a new level since the last call.

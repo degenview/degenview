@@ -12,7 +12,7 @@ use crate::model::watchlist::quote::WatchlistQuote;
 use crate::model::watchlist::text::ImportReport;
 use crate::model::watchlist::{
     EntryId, Watchlist, WatchlistColumn, WatchlistDisplaySettings, WatchlistError, WatchlistFlag,
-    WatchlistInstrument, WatchlistNotice, WatchlistSort,
+    WatchlistInstrument, WatchlistNotice, WatchlistSort, WatchlistSymbolDisplay,
 };
 use crate::service::work_queue::Pending;
 use crate::ui::fundamentals::financials::Place;
@@ -24,7 +24,7 @@ use content::content;
 use degenview_fundamentals::{Day, Snapshot};
 use degenview_market_core::InstrumentId;
 use degenview_market_core::market::trend::{DayVolume, Trend};
-use eframe::egui::{self, Align, RichText, Sense, Stroke, Vec2};
+use eframe::egui::{self, Align, Rect, RichText, Sense, Stroke, Vec2};
 use header::{filter_field, header};
 use modals::modals;
 use std::collections::HashMap;
@@ -132,6 +132,10 @@ pub enum WatchlistAction {
         list: EntryId,
         shows: bool,
     },
+    SetSymbolDisplay {
+        list: EntryId,
+        display: WatchlistSymbolDisplay,
+    },
     SetFlag {
         instrument: InstrumentId,
         flag: Option<WatchlistFlag>,
@@ -233,6 +237,11 @@ pub struct WatchlistSidebarState {
     pub filter_visible: bool,
     focus_filter: bool,
     pub selected_entry: Option<EntryId>,
+    /// Whether Enter and Delete act on the selected row. Only the person's own pick arms it: a
+    /// row lit because the focused chart shows that market is not theirs to remove, or the key
+    /// that deletes a drawing would also drop the symbol from its list. A press outside the
+    /// sidebar takes it back.
+    keys_armed: bool,
     prompt: Option<PromptKind>,
     prompt_text: String,
     confirm_delete: bool,
@@ -263,14 +272,14 @@ impl Default for WatchlistSidebarState {
             filter_visible: false,
             focus_filter: false,
             selected_entry: None,
+            keys_armed: false,
             prompt: None,
             prompt_text: String::new(),
             confirm_delete: false,
             import_text: None,
             import_picker: None,
             import_error: None,
-            // The detail card under the rows is on until the user hides it.
-            shows_detail: true,
+            shows_detail: Self::default_shows_detail(),
             summary: SummaryState::default(),
             detail_demand: None,
             drag: None,
@@ -284,6 +293,11 @@ impl Default for WatchlistSidebarState {
 }
 
 impl WatchlistSidebarState {
+    /// The detail card stays visible until the user hides it.
+    pub(crate) const fn default_shows_detail() -> bool {
+        true
+    }
+
     /// The import sheet's file being chosen and read, as the host started it for
     /// [`WatchlistAction::ChooseImportFile`]; its text fills the sheet when it arrives.
     pub fn read_import_file(&mut self, job: Pending<Result<Option<String>, String>>) {
@@ -297,9 +311,40 @@ impl WatchlistSidebarState {
         }
     }
 
+    /// Whether the detail card under the watchlist rows is shown.
+    pub fn shows_detail(&self) -> bool {
+        self.shows_detail
+    }
+
+    /// Sets whether the detail card under the watchlist rows is shown.
+    pub fn set_shows_detail(&mut self, shows: bool) {
+        self.shows_detail = shows;
+    }
+
     #[cfg(test)]
     pub fn selected_list_id(&self) -> Option<EntryId> {
         self.selected_list
+    }
+
+    /// Selects a row the person picked, so that Enter and Delete act on it.
+    pub fn select_entry(&mut self, id: EntryId) {
+        self.selected_entry = Some(id);
+        self.keys_armed = true;
+    }
+
+    /// Takes the keys back from the rows when a press lands outside `panel`: the person is
+    /// working somewhere else, and Delete there is not for a symbol.
+    fn disarm_keys_outside(&mut self, ui: &egui::Ui, panel: Rect) {
+        let pressed_elsewhere = ui.input(|input| {
+            input.pointer.any_pressed()
+                && input
+                    .pointer
+                    .interact_pos()
+                    .is_some_and(|pos| !panel.contains(pos))
+        });
+        if pressed_elsewhere {
+            self.keys_armed = false;
+        }
     }
 
     pub fn select_list(&mut self, id: EntryId) {
@@ -323,12 +368,16 @@ impl WatchlistSidebarState {
     }
 
     /// The list this window shows: its pick if it still exists, else Favorites, else the first.
-    fn resolved<'a>(&mut self, lists: &'a [Watchlist]) -> Option<&'a Watchlist> {
-        let found = self
-            .selected_list
+    pub fn shown_list<'a>(&self, lists: &'a [Watchlist]) -> Option<&'a Watchlist> {
+        self.selected_list
             .and_then(|id| lists.iter().find(|list| list.id == id))
             .or_else(|| lists.iter().find(|list| list.is_favorites))
-            .or_else(|| lists.first());
+            .or_else(|| lists.first())
+    }
+
+    /// The list this window shows, keeping its pick: see [`Self::shown_list`].
+    fn resolved<'a>(&mut self, lists: &'a [Watchlist]) -> Option<&'a Watchlist> {
+        let found = self.shown_list(lists);
         self.selected_list = found.map(|list| list.id);
         found
     }
@@ -353,6 +402,15 @@ impl WatchlistSidebarState {
         }
     }
 
+    /// The market the person's highlighted row names, once drawn: what a socket that follows the
+    /// focused row streams, and nothing for an unselected or filtered-out row.
+    pub fn selected_instrument(&self, list: &Watchlist) -> Option<InstrumentId> {
+        let id = self.selected_entry?;
+        list.instruments()
+            .find(|item| item.id == id)
+            .map(|item| item.instrument.clone())
+    }
+
     /// Keeps the highlight on a row that is drawn: a filter, a collapsed section or
     /// another list can hide it, and Enter/Delete and the detail card act on it.
     fn reconcile_selection(&mut self, rows: &[Row]) {
@@ -373,11 +431,15 @@ impl WatchlistSidebarState {
         }
         self.synced_focus = key.clone();
         self.synced_list = Some(list.id);
-        self.selected_entry = key.and_then(|key| {
+        let followed = key.and_then(|key| {
             list.instruments()
                 .find(|item| item.instrument.key() == key)
                 .map(|item| item.id)
         });
+        if followed != self.selected_entry {
+            self.keys_armed = false;
+        }
+        self.selected_entry = followed;
     }
 }
 
@@ -402,6 +464,7 @@ pub fn show(
     state.demands_trends = false;
     state.detail_demand = None;
     state.filter_blurred = false;
+    state.disarm_keys_outside(ui, ui.max_rect());
     let list = state.resolved(input.lists);
 
     header(ui, state, input, list, &mut actions);

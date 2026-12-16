@@ -6,7 +6,9 @@
 //! nothing to point at: no crosshair, selection, hover, drag, button or tooltip.
 
 use super::events::Placed as PlacedEvent;
-use super::frame::{Decor, FrameData, FrameLayout, Overlays, Placed, split_forced_overlays};
+use super::frame::{
+    Decor, FrameData, FrameLayout, Overlays, Placed, Written, split_forced_overlays,
+};
 use super::overlays::OverlayFrame;
 use super::*;
 use crate::i18n::tr;
@@ -25,6 +27,8 @@ pub struct SnapshotInput<'a> {
     /// The market's candles as the chart shows them (cut at the replay's time while it runs).
     pub candles: &'a [Kline],
     pub scale_mode: PriceScaleMode,
+    /// Whether prices grow downward on the price scale.
+    pub scale_inverted: bool,
     pub indicators: &'a IndicatorConfig,
     pub drawings: &'a [Drawing],
     /// The drawings whose note is open on the chart (a pin's).
@@ -35,7 +39,7 @@ pub struct SnapshotInput<'a> {
     pub replay_active: bool,
     /// The time the forming bar had left when the picture was taken, frozen with it.
     pub countdown: Option<Countdown>,
-    /// The pre or post market price when the picture was taken.
+    /// The extended-hours price when the picture was taken.
     pub extended: Option<ExtendedQuote>,
     /// Draw the paper-trading orders and positions, if the chart shows them.
     pub include_trading: bool,
@@ -154,7 +158,7 @@ impl Overlays for SnapshotOverlays<'_> {
         view: &View,
         _overlays: &OverlayFrame,
         _events: &[PlacedEvent],
-        _tables: &[Rect],
+        _written: Written,
     ) {
         let painter = self.painter.with_clip_rect(layout.plot);
         lines::paint(
@@ -293,6 +297,8 @@ impl ChartCard {
                 .reserved
                 .unwrap_or_else(|| self.reserved_slots_with(&extent)),
             extended: input.extended.map(|extended| extended.price),
+            // A picture is of the view the viewport asks for, never of one in motion.
+            eased: None,
         };
         let data = FrameData {
             symbol: input.symbol,
@@ -300,6 +306,7 @@ impl ChartCard {
             line,
             chart_type,
             scale_mode: input.scale_mode,
+            scale_inverted: input.scale_inverted,
             candles,
             bars,
             constructed: constructed.as_deref(),
@@ -317,11 +324,11 @@ impl ChartCard {
         };
         let layout = self.frame_layout(&data, framing, rect, 0.0, painter, &style);
         let view = self
-            .view(
+            .view_with(
                 framing,
                 bars,
                 (layout.plot, 0.0),
-                input.scale_mode,
+                (input.scale_mode, input.scale_inverted),
                 chart_type,
             )
             .ok_or(SnapshotError::Empty)?;

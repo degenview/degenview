@@ -23,6 +23,8 @@ fn parse_ticks(text: &str) -> Vec<StreamTick> {
                 timestamp_ms: Some(tick.at_ms),
                 extended: None,
                 market_closed: false,
+                trade_time_unknown: false,
+                own: Vec::new(),
             },
             product_id: tick.symbol,
         })

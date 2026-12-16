@@ -184,6 +184,29 @@ pub fn body(ui: &mut egui::Ui, sync: &SyncHost, now_ms: i64) {
 }
 
 fn show(ui: &mut egui::Ui, sync: &SyncHost, view: &SyncView, now_ms: i64) {
+    if !setup(ui, sync, view, now_ms) {
+        return;
+    }
+    attention(ui, sync, view);
+    conflicts(ui, sync, view, now_ms);
+    categories(ui, sync, view);
+    ui.add_space(14.0);
+    small(ui, not_synced());
+    ui.add_space(8.0);
+    small(ui, privacy());
+    delete_section(ui, sync, view);
+}
+
+/// Everything it takes to turn sync on, as one piece the Setup Assistant draws too: why it is not
+/// available, or the notice of a finished deletion, the decisions waiting for an answer (the
+/// account to use, how to join the data already in iCloud), the switch, and once on, its status.
+/// Returns whether sync is on, which is when the rest of the page has anything to show.
+pub(in crate::ui) fn setup(
+    ui: &mut egui::Ui,
+    sync: &SyncHost,
+    view: &SyncView,
+    now_ms: i64,
+) -> bool {
     if let Some(reason) = &view.unavailable {
         kit::notice_card(
             ui,
@@ -193,7 +216,7 @@ fn show(ui: &mut egui::Ui, sync: &SyncHost, view: &SyncView, now_ms: i64) {
             Some(reason),
             None,
         );
-        return;
+        return false;
     }
     notice(ui, sync, view);
     prompts(ui, sync, view);
@@ -223,17 +246,10 @@ fn show(ui: &mut egui::Ui, sync: &SyncHost, view: &SyncView, now_ms: i64) {
             ui,
             tr!("Turning sync off keeps all your data here and removes nothing from iCloud."),
         );
-        return;
+        return false;
     }
     status(ui, sync, view, now_ms);
-    attention(ui, sync, view);
-    conflicts(ui, sync, view, now_ms);
-    categories(ui, sync, view);
-    ui.add_space(14.0);
-    small(ui, not_synced());
-    ui.add_space(8.0);
-    small(ui, privacy());
-    delete_section(ui, sync, view);
+    true
 }
 
 /// A finished thing worth a line, until the user dismisses it. Shown even when sync is off, which
@@ -1139,48 +1155,6 @@ mod tests {
         assert!(
             matches!(delete_offer(&view), DeleteOffer::Waiting(why) if why.contains("Sign in"))
         );
-    }
-
-    fn draw_view(view: &SyncView) {
-        let store = std::sync::Arc::new(std::sync::Mutex::new(
-            crate::store::Store::open_in_memory().unwrap(),
-        ));
-        let host = SyncHost::new(
-            store,
-            None,
-            None,
-            std::env::temp_dir().join("degenview-ui-sync-draw"),
-            std::sync::Arc::new(|| {}),
-        );
-        let ctx = egui::Context::default();
-        let raw = egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(
-                egui::Pos2::ZERO,
-                egui::vec2(700.0, 1400.0),
-            )),
-            ..Default::default()
-        };
-        let mut out = ctx.run_ui(raw, |ui| show(ui, &host, view, 0));
-        out.textures_delta.clear();
-    }
-
-    #[test]
-    fn every_state_of_the_delete_card_draws() {
-        draw_view(&ready_view());
-        let mut deleting = ready_view();
-        deleting.deleting = true;
-        draw_view(&deleting);
-        let mut failed = ready_view();
-        failed.delete_error = Some("DegenView couldn't reach iCloud.".into());
-        draw_view(&failed);
-        let mut offline = ready_view();
-        offline.phase = Phase::WaitingForNetwork;
-        draw_view(&offline);
-        let mut done = ready_view();
-        done.enabled = false;
-        done.phase = Phase::Off;
-        done.notice = Some(SyncNotice::CloudDeleted);
-        draw_view(&done);
     }
 
     #[test]

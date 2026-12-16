@@ -14,8 +14,21 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
   touching axis labels, ticks, tags or the corner button. Axis-column tags: `PriceScale::tag_label`,
   not bare `PriceFormat`.
 - Every chart price (axes, tags, crosshair/OHLC, ruler/Fibonacci, high/low markers):
-  `ChartAppearance::price_format()` and `PriceFormat`, never `format::price` (fine on other
-  screens). Watchlist uses `PriceFormat::AUTO`.
+  `ChartAppearance::price_format()` and `PriceFormat`. Everywhere else a market's price is written
+  with `PriceFormat::quoted(source, symbol)` (the places it is quoted in, `DataSource::quoted_decimals`,
+  and units for a sum of trillions): watchlist rows and detail, the tab title, the Pine preview's
+  price line (its card's), portfolio cards, and the symbol picker's rows, banner and detail through
+  `watchlist::quote::market_price_text` / `market_change_text`. There is no other price formatter:
+  `format::price` is gone, so a market reads the same on every screen.
+- A market written in units (`DataSource::quoted_in_units`: the dollar market caps `TOTAL`, `TOTAL2`,
+  `TOTAL3`; never the percent dominances, never a rule on how large a number is) sets
+  `PriceFormat::in_units`: from 1,000 up, automatic precision writes `1.736T`, `773.0B`, `59.54B` (four
+  significant digits, the units table of `format::COUNT_UNITS` that volumes use), an axis takes the
+  places its tick spacing needs in that unit (`1.75T`, `1.80T`), `difference` is in its own unit.
+  `plain` (clipboard, editors) and pinned places keep the whole number; `tick_size` and `picked` follow
+  the digits printed. `ChartCard::price_format()` sets it from the market it last drew; a script pane keeps
+  its declared format. A new consumer that prints a market's price takes `PriceFormat::quoted`, not
+  `quoted_decimals` alone.
 - Automatic precision deliberately differs from Swift: no decimals from 1,000, two from 1, four
   significant digits below 1 (`0.5864`, `0.05864`, `0.003142`), leading-zero count below `0.001`
   (`0.0₅278`). The places come from the price's own decade, never from its rounded label
@@ -26,16 +39,40 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
   `degenview_chart_core`, [Chart canvas](../chart-canvas.md#grid-lines)); bold labels are the
   the same face drawn twice `price_text::faux_bold_offset` (one device pixel) apart (Inter ships regular only); `ui::chart::price_text`
   paints the subscript count.
-- The time-axis tag (crosshair, locked time line, point pick, drawings' time lines) is
-  `ui::chart::time_tag` and reads as TradingView's: `Fri 04 Dec '26   21:56`, with seconds below a
-  minute, the date alone from a day up. The date is `i18n::datetime::axis_date`. Other screens keep
-  `format::timestamp`.
+- A bar's time on a chart is written by one function, `ui::chart::time_tag`: the time-axis tag
+  (crosshair, locked time line, point pick, drawings' time lines), the values tooltip, the bar
+  readouts, the Logs range and the scroll-to-bar marker. By default it reads as TradingView's:
+  `Fri 04 Dec '26   21:56`, with seconds below a minute, the date alone from a day up.
+- How it writes them is one `MomentFormat` for the whole app, not per chart, as in TradingView
+  (which keeps `date_format`, `date_format_with_weekday` and `time_hours_format` with the account).
+  Chart Settings ▸ Appearance ▸ Time axis edits it; `model::chart::moment_format::active` reads it;
+  the store keeps it in `chart.dateTime` (local to this computer, like the time zone).
+  - `DateFormat`: the 18 presets of TradingView's date menu, in its order. Every language writes a
+    preset the same way and translates only the names. A user who picked none gets the language's
+    default (`04 Dec '26`; Chinese `2026-12-04`).
+  - The short weekday before the date is its own switch.
+  - `TimeFormat`: 24-hour (`21:56`) or 12-hour (`9:56 PM`). The clock marks along the axis use it
+    too; the date marks stay short.
+- Other screens (the table view, tabs outside the chart) keep `format::timestamp` and a 24-hour
+  clock.
 - `axis_decimals` (0–12) and `axis_small_prices` stay chart-local across template application.
+
+## A chart with no candles
+
+`ChartCard::paint_placeholder` draws what stands there instead, in this order: the provider's error,
+the replay's gap, "Loading market data…", nothing (the market answered with no candles). The card
+is told how long the first answer has been awaited (`body`'s `waited`: `Chart::awaited_for`, and the
+same for Pine Studio's preview, which goes through the same card), never a bare "loading" flag:
+`Chart::loading` is also up for every refresh, and an empty market would flash the indicator at
+each. A refresh is `None`. The wait runs from the request, so a change of timeframe starts afresh,
+and the message shows after 400 ms (`kit::loading::SHOWN_AFTER`, the wait of a script's busy state
+too), so a quick change shows none. `forget_candles` is the one place that drops candles together
+with what is known of their arrival.
 
 ## The header over the plot
 
 - Plot reaches the card's top edge; the header (logo, symbol, timeframe, change) is drawn over it
-  after the body in `workspace/grid.rs`, via `ChartCard::set_top_inset`. It is one row
+  after the body in `workspace/grid/mod.rs`, via `ChartCard::set_top_inset`. It is one row
   (`ChartCard::header_height`), two where the change wraps under the title or a CoinMarketCap index
   series writes its value there. A "Latest" gauge card (`card::body::draws_gauge`) writes its
   reading itself, in the plot below the header (`ChartCard::paint_gauge`), so its header does not.
@@ -72,7 +109,10 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
 
 - `model::chart::viewport::ChartViewport` is the only view state (bars, fractional offset from
   newest bar, manual price range), edited by gestures in `ui/chart/card/navigation/`. Never keep
-  another offset or range in a painter, the drawing layer or Pine rendering.
+  another offset or range in a painter, the drawing layer or Pine rendering. The one exception is a
+  wheel zoom's transition (`ChartCard::wheel_zoom`): it eases what is drawn toward the viewport's
+  destination as `Framing::eased`, into `view_with` and nowhere else
+  ([chart navigation](../chart-navigation.md#wheel-transition)).
 - Continuous window, edge bars may be cut: clip to the plot, place bars with `Window::lead`, never
   an integer count of blank slots.
 - A pan never rewrites drawings, emits `DrawingCommand`s, reruns scripts (only
@@ -113,7 +153,7 @@ Read [chart overlays](../chart-overlays.md) first.
 
 - The countdown to a bar's close (`model::chart::countdown`) is a function of the clock, resolved by the workspace once a frame (`Chart::bar_countdown`) and pushed into the card (`ChartCard::set_countdown`); the card and the snapshot path never read the clock. It lives on the last-price tag (`draw_last_price`), never as a widget or overlay, and the axis is measured with its widest text whatever it shows ([chart canvas](../chart-canvas.md#countdown-to-bar-close)).
 
-- Never modify canonical candles. `model::chart::synthetic` builds price-based types; cached
+- Never modify canonical candles. `degenview_bars::synthetic` builds price-based types; cached
   `constructed_series` feeds scale, indicators, Pine, alerts, drawings, replay. Standard types keep
   real OHLC for scripts.
 - Type and settings persist only via `ChartAppearance::style`; new fields need `#[serde(default)]`.
@@ -135,8 +175,8 @@ Read [chart overlays](../chart-overlays.md) first.
 
 ## Drawings
 
-- Pinned to time+price. **Per market:** a chart's `drawings` are the set of the market it shows; the
-  other markets' sets wait in `parked_drawings` and are saved with it (`MarketDrawings`, each drawing
+- Pinned to time+price. **Per market:** a chart's `drawings` (`ChartDrawings`) read as the set of the
+  market it shows; the other markets' sets wait inside it and are saved with it (`MarketDrawings`, each drawing
   names its `market`). Never write code that reads or sets a chart's saved drawings as one list: go
   through `Chart::stored_drawings` / `set_stored_drawings` (docs/drawing-tools.md). Brush and ruler have own variants; every other tool (trend line, Fibonacci
   included) is `Drawing::Shape { geometry: Geometry, style, text, locked, hidden, visibility }`. New
@@ -194,6 +234,9 @@ Read [chart overlays](../chart-overlays.md) first.
   older build strips it and syncs the stripped copy over yours. Table:
   [iCloud Sync](../icloud-sync.md#newer-versions).
 - Main pane only; use the chart's drawn bars (constructed, replay-cut), never index candles directly.
+  Exception: what says whether the price reached a level (position, forecast) reads
+  `Projection::market`, the market's candles; select them by time, as their indexes are not the
+  drawn bars'.
 - Text/note/content tools ([Annotation tools](../annotation-tools.md)) add: size boxes with
   `Projection.measure` (painting context), never guess. Nothing painted at the click spot → needs
   `Screen.hit`. Screen-fixed tools (pinned table) have no anchors, move via `edit::translate`.
@@ -247,7 +290,9 @@ Read [chart overlays](../chart-overlays.md) first.
   included, reports a `model::pine::command::ScriptCommand`; it never writes the card's list.
   Restoring a saved chart (`set_pine_instances`) is not a change.
 - Undo: one typed stack (`Snapshot`) of drawings, or indicators and scripts. Bulk changes = one
-  `apply_drawing_commands` batch or one `remember_indicators` entry.
+  `apply_drawing_commands` batch or one `remember_indicators` entry. It keeps `STEP_LIMIT` steps:
+  push only through `UndoHistory`. A script step copies the chart's instances, so heavy data in
+  them is shared, as `PineInstance::source` (`Arc<str>`) is.
   [Chart context menus](../chart-context-menu.md).
 
 ## Snapshots

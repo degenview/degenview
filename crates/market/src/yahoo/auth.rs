@@ -5,8 +5,9 @@
 //! (why the port has `get_raw`), and `getcrumb` answers the crumb for that cookie, which later
 //! requests send as `&crumb=`. A request is first made bare, with the held cookie and crumb if
 //! there are any: Yahoo answers a 401 or 403 (or a 200 saying "Invalid Crumb") when it wants them,
-//! and the request is made once more after a new handshake. Adapted from yfinance-rs (MIT), see
-//! `NOTICE.md`.
+//! and the request is made once more after a new handshake. An option chain is never answered
+//! bare, so its first request already carries both ([`Auth::Session`]). Adapted from yfinance-rs
+//! (MIT), see `NOTICE.md`.
 
 use super::Yahoo;
 use crate::error::{ErrorKind, ProviderError, Statuses};
@@ -44,6 +45,9 @@ pub(super) enum Auth {
     Cookie,
     /// Search and prices: the crumb too, once there is one.
     Crumb,
+    /// Option chains: the cookie and crumb from the first request on, after a handshake if there
+    /// is no session yet.
+    Session,
 }
 
 impl Yahoo {
@@ -70,7 +74,10 @@ impl Yahoo {
     /// Only a refusal of the cookie or crumb is dealt with here: a new session is made (shared with
     /// the requests refused at the same time) and the request made once more.
     pub(super) fn send_answer(&self, url: &str, auth: Auth) -> Result<Answer, ProviderError> {
-        let held = lock(&self.session).clone();
+        let mut held = lock(&self.session).clone();
+        if auth == Auth::Session && held.is_none() {
+            held = Some(self.refreshed(None)?);
+        }
         match self.attempt(url, auth, held.as_deref())? {
             Attempt::Answered(answer) => Ok(answer),
             Attempt::WantsSession => {
@@ -138,7 +145,7 @@ impl Yahoo {
         session: Option<&Session>,
     ) -> Result<Attempt, ProviderError> {
         let url = match (auth, session) {
-            (Auth::Crumb, Some(session)) => {
+            (Auth::Crumb | Auth::Session, Some(session)) => {
                 let separator = if url.contains('?') { '&' } else { '?' };
                 format!(
                     "{url}{separator}crumb={}",

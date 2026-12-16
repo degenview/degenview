@@ -5,6 +5,7 @@ use super::search::{Scope, venue_group};
 use crate::i18n::tr;
 use crate::model::portfolio::Portfolio;
 use crate::ui::icons::{self, Icon};
+use crate::ui::kit::time_text::date_text;
 use crate::ui::kit::{self, MEDIUM, SEMIBOLD, outline};
 use crate::ui::theme;
 use degenview_market_core::DataSource;
@@ -189,7 +190,14 @@ fn filter_button(ui: &mut Ui, area: Rect, menu: &FilterMenu, compact: bool) -> O
     let rows: Vec<(&str, Option<&str>)> = menu
         .entries
         .iter()
-        .map(|(_, label)| (label.as_str(), Some("")))
+        .enumerate()
+        .map(|(at, (_, label))| {
+            // The chosen row's check sits beyond a hint, so an empty one still leaves its room.
+            (
+                label.as_str(),
+                Some(menu.hints.get(at).map_or("", String::as_str)),
+            )
+        })
         .chain(headings.iter().flatten().map(|heading| (*heading, None)))
         .collect();
     // The categories make the list tall: it scrolls where the window has no room for it.
@@ -201,11 +209,14 @@ fn filter_button(ui: &mut Ui, area: Rect, menu: &FilterMenu, compact: bool) -> O
             .max_height(room)
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing = Vec2::ZERO;
-                for ((filter, label), heading) in menu.entries.iter().zip(&headings) {
+                for (at, ((filter, label), heading)) in
+                    menu.entries.iter().zip(&headings).enumerate()
+                {
                     if let Some(heading) = heading {
                         kit::menu_heading(ui, heading);
                     }
                     let mut row = kit::MenuRow::new(label);
+                    row.shortcut = menu.hints.get(at).map(String::as_str);
                     row.reserve_icon = false;
                     row.current = *filter == menu.current;
                     if kit::menu_row(ui, row).clicked() {
@@ -225,6 +236,8 @@ pub(super) enum Filter {
     Venue(Option<DataSource>),
     /// The cards of one portfolio (`None`: every portfolio).
     Portfolio(Option<u64>),
+    /// The contracts that expire on one date, as days since 1970-01-01.
+    Expiry(i64),
 }
 
 /// The pull-down's choices and how it reads now.
@@ -234,6 +247,8 @@ pub(super) struct FilterMenu {
     pub(super) active: bool,
     pub(super) tip: &'static str,
     pub(super) entries: Vec<(Filter, String)>,
+    /// What each entry adds at its trailing edge, in step with `entries`: none for a menu without.
+    pub(super) hints: Vec<String>,
     pub(super) current: Filter,
 }
 
@@ -262,7 +277,31 @@ impl FilterMenu {
             active: current.is_some(),
             tip: tr!("Filter by portfolio"),
             entries,
+            hints: Vec::new(),
             current: Filter::Portfolio(current),
+        })
+    }
+
+    /// The dates an option chain expires on, with `current` chosen; `None` before they are known.
+    pub(super) fn expiries(expiries: &[i64], current: Option<i64>, now_ms: i64) -> Option<Self> {
+        let current = current?;
+        if expiries.is_empty() {
+            return None;
+        }
+        let name = |day: i64| date_text(day * 86_400_000);
+        Some(Self {
+            label: name(current),
+            active: false,
+            tip: tr!("Expiry date"),
+            entries: expiries
+                .iter()
+                .map(|&day| (Filter::Expiry(day), name(day)))
+                .collect(),
+            hints: expiries
+                .iter()
+                .map(|&day| super::options::rows::time_left(day, now_ms))
+                .collect(),
+            current: Filter::Expiry(current),
         })
     }
 
@@ -284,6 +323,7 @@ impl FilterMenu {
             active: chosen.is_some(),
             tip: tr!("Filter by exchange"),
             entries,
+            hints: Vec::new(),
             current: Filter::Venue(chosen),
         })
     }
@@ -296,7 +336,7 @@ impl FilterMenu {
             .iter()
             .map(|(filter, _)| match filter {
                 Filter::Venue(venue) => venue.map(venue_group),
-                Filter::Portfolio(_) => None,
+                Filter::Portfolio(_) | Filter::Expiry(_) => None,
             })
             .collect();
         let mut named = groups.iter().flatten();
@@ -321,7 +361,7 @@ pub(super) const FILTER_COMPACT: f32 = 48.0;
 /// The gap between the tabs and the pull-down.
 pub(super) const FILTER_GAP: f32 = 8.0;
 /// Space a tab adds around its label, from roomy to tight.
-pub(super) const TAB_PADDINGS: [f32; 3] = [28.0, 20.0, 12.0];
+pub(super) const TAB_PADDINGS: [f32; 4] = [28.0, 20.0, 12.0, 8.0];
 
 /// How wide the pull-down is with `label` written out: the icon, the label and the chevron, with
 /// as much room after the chevron as before the icon.
@@ -360,6 +400,7 @@ pub(super) fn fit_tabs(labels: &[f32], filter: Option<f32>, room: f32) -> TabFit
         (TAB_PADDINGS[1], false),
         (TAB_PADDINGS[1], true),
         (TAB_PADDINGS[2], true),
+        (TAB_PADDINGS[3], true),
     ];
     for (padding, compact) in attempts {
         let tabs: f32 = labels.iter().map(|label| label + padding).sum();
@@ -371,7 +412,7 @@ pub(super) fn fit_tabs(labels: &[f32], filter: Option<f32>, room: f32) -> TabFit
         }
     }
     TabFit {
-        padding: TAB_PADDINGS[2],
+        padding: TAB_PADDINGS[3],
         compact: true,
     }
 }

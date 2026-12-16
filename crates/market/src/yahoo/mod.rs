@@ -1,12 +1,14 @@
-//! Yahoo Finance for US stocks and ETFs: candles, search and prices, with no key.
+//! Yahoo Finance for US stocks and ETFs, Toronto listings, supported European ETFs and US stock
+//! options: candles, search, prices and option chains, with no key.
 //!
 //! Its concerns are beside this file: `auth` (the cookie and crumb Yahoo asks of some requests,
 //! and the one place every request is sent through), `wire` (the answers' shapes), `klines`
-//! (candles), `search` (symbol search) and `quotes` (watchlist prices). The request flow and
-//! wire formats are adapted from yfinance-rs (MIT), see `NOTICE.md`.
+//! (candles), `search` (symbol search), `quotes` (watchlist prices) and `options` (option
+//! chains). The request flow and wire formats are adapted from yfinance-rs (MIT), see `NOTICE.md`.
 
 mod auth;
 mod klines;
+mod options;
 mod quotes;
 mod search;
 #[cfg(test)]
@@ -19,6 +21,7 @@ use super::ports::http::Http;
 use super::venue::Venue;
 use super::venue::candles::Candles;
 use super::venue::info::{Caching, VenueInfo};
+use super::venue::options::OptionChains;
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
 use degenview_market_core::DataSource;
@@ -67,6 +70,10 @@ impl Venue for Yahoo {
 
     fn search(&self) -> &dyn SymbolSearch {
         self
+    }
+
+    fn option_chains(&self) -> Option<&dyn OptionChains> {
+        Some(self)
     }
 
     fn quotes(&self) -> Option<&dyn QuoteSource> {

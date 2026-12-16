@@ -84,25 +84,33 @@ fn guarded(folder: &Path) -> bool {
     cfg!(target_os = "macos") && folder.to_string_lossy().contains("/Library/Containers/")
 }
 
-fn with_cache(folders: impl Iterator<Item = PathBuf>) -> Vec<PathBuf> {
-    folders
+/// The data folders that hold a cache here. Looks into each: only for an import the person asked
+/// for.
+pub fn data_folders(environment: &Environment) -> Vec<PathBuf> {
+    candidates(environment)
+        .into_iter()
         .filter(|folder| cache_in(folder).is_some())
         .collect()
 }
 
-/// The data folders that hold a cache here.
-pub fn data_folders(environment: &Environment) -> Vec<PathBuf> {
-    with_cache(candidates(environment).into_iter())
-}
-
-/// Those of [`data_folders`] that can be looked into unasked, without the system putting a
-/// question to the person. The others are not touched.
-pub fn unguarded_data_folders(environment: &Environment) -> Vec<PathBuf> {
-    with_cache(
-        candidates(environment)
-            .into_iter()
-            .filter(|folder| !guarded(folder)),
-    )
+/// Whether the TradingView desktop app has a data folder on this computer, and nothing more.
+///
+/// This is the only thing the app may ask of TradingView's folder without having been told to
+/// import: one metadata check per candidate path (`Path::is_dir`). No file is opened, no folder
+/// is listed, the cache is never looked into. Antivirus software treats a program that reads a
+/// browser's or an Electron app's cache at launch, unasked, as a credential stealer, and rightly
+/// so: what is read is what the person asked for, when they asked (`scan`, from a click on the
+/// import). Never widen this to `cache_in`, `data_folders` or anything that lists or opens
+/// files.
+///
+/// A folder the system guards with a question of its own (macOS: the App Store build's
+/// container) is not even checked. The one listing left is on Windows, which has to find the
+/// packaged app's folder by the publisher hash in its name: it names the entries of
+/// `%LOCALAPPDATA%\Packages`, never anything inside TradingView's.
+pub fn installed(environment: &Environment) -> bool {
+    candidates(environment)
+        .into_iter()
+        .any(|folder| !guarded(&folder) && folder.is_dir())
 }
 
 #[cfg(test)]
@@ -125,22 +133,76 @@ mod tests {
         assert!(data_folders(&Environment::default()).is_empty());
     }
 
+    /// A home (or `APPDATA`) under `temp`, and the first data folder the platform has candidates for.
+    fn environment(temp: &Scratch) -> Environment {
+        Environment {
+            home: Some(temp.path().to_owned()),
+            roaming: Some(temp.path().to_owned()),
+            local: Some(temp.path().to_owned()),
+        }
+    }
+
+    #[test]
+    fn the_app_is_installed_when_its_data_folder_exists_whatever_is_in_it() {
+        let temp = Scratch::new();
+        let environment = environment(&temp);
+        assert!(!installed(&environment), "no folder, no app");
+        assert!(!installed(&Environment::default()));
+
+        // An empty folder, with no cache in it at all.
+        let folder = candidates(&environment)[0].clone();
+        std::fs::create_dir_all(&folder).unwrap();
+        assert!(installed(&environment));
+        assert!(
+            data_folders(&environment).is_empty(),
+            "nothing to read there"
+        );
+
+        // A cache of garbage that could not be read as one.
+        let cache = folder.join("Cache/Cache_Data");
+        std::fs::create_dir_all(&cache).unwrap();
+        std::fs::write(cache.join("index"), b"not a cache").unwrap();
+        std::fs::write(cache.join("0123456789abcdef_0"), b"\0\0garbage").unwrap();
+        assert!(installed(&environment));
+    }
+
+    #[test]
+    fn a_plain_file_is_not_a_data_folder() {
+        let temp = Scratch::new();
+        let environment = environment(&temp);
+        let folder = candidates(&environment)[0].clone();
+        std::fs::create_dir_all(folder.parent().unwrap()).unwrap();
+        std::fs::write(&folder, b"x").unwrap();
+        assert!(!installed(&environment));
+    }
+
+    /// The proof that nothing inside is opened or listed: a folder that cannot be entered at all is
+    /// still there.
+    #[cfg(unix)]
+    #[test]
+    fn the_app_is_installed_even_when_nothing_in_its_folder_can_be_opened() {
+        use std::os::unix::fs::PermissionsExt;
+        let temp = Scratch::new();
+        let environment = environment(&temp);
+        let folder = candidates(&environment)[0].clone();
+        let cache = folder.join("Cache/Cache_Data");
+        testing::simple(&cache, &[Fake::ok("https://x.com/", "")]);
+        std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let answer = installed(&environment);
+        std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(answer);
+    }
+
     #[cfg(target_os = "macos")]
     #[test]
-    fn a_sandboxed_apps_container_is_not_looked_into_unasked() {
+    fn a_sandboxed_apps_container_is_not_looked_at_unasked() {
         let temp = Scratch::new();
-        let environment = Environment {
-            home: Some(temp.path().to_owned()),
-            ..Environment::default()
-        };
+        let environment = environment(&temp);
         let folders = candidates(&environment);
-        for folder in &folders {
-            testing::simple(
-                &folder.join("Cache/Cache_Data"),
-                &[Fake::ok("https://x.com/", "")],
-            );
-        }
-        assert_eq!(data_folders(&environment), folders);
-        assert_eq!(unguarded_data_folders(&environment), folders[..1]);
+        let container = folders.iter().find(|folder| guarded(folder)).unwrap();
+        std::fs::create_dir_all(container).unwrap();
+        assert!(!installed(&environment), "only the container is there");
+        std::fs::create_dir_all(&folders[0]).unwrap();
+        assert!(installed(&environment));
     }
 }

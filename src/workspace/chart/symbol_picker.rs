@@ -14,11 +14,10 @@ use eframe::egui;
 impl ChartWorkspace {
     /// Opens the picker searching for the focused chart's market (nothing with no chart).
     pub(in crate::workspace) fn open_symbol_picker(&mut self) {
-        let current = self
-            .focused_market_chart()
-            .map(super::Chart::picker_query)
-            .unwrap_or_default();
-        self.symbol_picker.open(&current);
+        let chart = self.focused_market_chart();
+        let current = chart.map(super::Chart::picker_query).unwrap_or_default();
+        let source = chart.map(|chart| chart.source);
+        self.symbol_picker.open(&current, source);
     }
 
     /// Opens the picker to add a chart (the new-tab page's search).
@@ -57,6 +56,10 @@ impl ChartWorkspace {
             && let Some(env) = &self.card_env
         {
             self.symbol_picker.set_portfolios(env.portfolios());
+        }
+        if self.symbol_picker.wants_own_series() {
+            self.symbol_picker
+                .set_own_series(symbol_picker::search::own_series());
         }
         // Only the market under the highlight is priced.
         let highlighted = self.symbol_picker.highlighted();
@@ -205,14 +208,11 @@ impl ChartWorkspace {
             }
             item.image_url = event.image_url.clone();
         }
-        self.replace_chart_market(chart_id, &item, ctx);
-        if result
+        let choices = result
             .event
             .as_ref()
-            .is_some_and(|event| event.series.len() > 1)
-        {
-            self.title_prediction(chart_id, result, ctx);
-        }
+            .is_some_and(|event| event.series.len() > 1);
+        self.replace_chart_market(chart_id, &item, choices.then_some(result), ctx);
         self.announce_market(&item);
     }
 }
@@ -297,6 +297,7 @@ mod tests {
 
     fn choice(event: &str, label: &str, chance: f64) -> SearchResult {
         SearchResult {
+            etf: false,
             price: Some(chance),
             event: Some(degenview_market::venue::search::EventInfo {
                 title: event.into(),
