@@ -283,8 +283,10 @@ fn the_page_and_the_permission_sheets_fit_a_language_longer_than_english() {
             Some(Editing::Maximum),
             Some(Editing::Client("b".into())),
         ] {
-            let mut state = McpSettingsState::default();
-            state.sheet = editing.clone();
+            let mut state = McpSettingsState {
+                sheet: editing.clone(),
+                ..McpSettingsState::default()
+            };
             let mut screen = Screen::new(vec2(720.0, 1400.0));
             let mut actions = Vec::new();
             let mut last = None;
@@ -304,7 +306,7 @@ fn the_page_and_the_permission_sheets_fit_a_language_longer_than_english() {
             if editing.is_some() {
                 let words = Screen::words(&last).join("\n");
                 assert!(
-                    words.contains(&Permission::ChartsRead.local_title()),
+                    words.contains(Permission::ChartsRead.local_title()),
                     "{editing:?} does not show the permission name in the language in use"
                 );
                 assert_ne!(
