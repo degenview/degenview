@@ -25248,3 +25248,299 @@ msgstr "Pine 脚本"
 #: src/model/mcp/mod.rs
 msgid "Markets"
 msgstr "市场"
+
+#: src/model/mcp/mod.rs
+msgid "Add and configure indicators"
+msgstr "添加和配置指标"
+
+#: src/model/mcp/mod.rs
+msgid "Add and remove your own symbols"
+msgstr "添加和移除你自己的代码"
+
+#: src/model/mcp/mod.rs
+msgid "Add charts to a workspace"
+msgstr "向工作区添加图表"
+
+#: src/model/mcp/mod.rs
+msgid "Add charts to a workspace."
+msgstr "向工作区添加图表。"
+
+#: src/model/mcp/mod.rs
+msgid "Add values to your own symbols"
+msgstr "向你自己的代码添加数值"
+
+#: src/model/mcp/mod.rs
+msgid "Add, correct and delete values of data sources that receive values from programs."
+msgstr "添加、修正和删除接收程序推送数值的数据源中的数值。"
+
+#: src/model/mcp/mod.rs
+msgid "Apply a saved script to a chart, change its inputs or visibility, and remove it."
+msgstr "将已保存的脚本应用到图表，更改其输入或可见性，以及将其移除。"
+
+#: src/model/mcp/mod.rs
+msgid "Apply and configure scripts on charts"
+msgstr "在图表上应用和配置脚本"
+
+#: src/model/mcp/mod.rs
+msgid "Ask a data source to read its file, web address or database again."
+msgstr "让数据源重新读取其文件、网址或数据库。"
+
+#: src/model/mcp/mod.rs
+msgid "Cancel working paper orders."
+msgstr "取消未成交的模拟订单。"
+
+#: src/model/mcp/mod.rs
+msgid "Change a script's unsaved draft."
+msgstr "修改脚本未保存的草稿。"
+
+#: src/model/mcp/mod.rs
+msgid "Change an alert's price, direction, currency, frequency or note."
+msgstr "修改提醒的价格、方向、币种、频率或备注。"
+
+#: src/model/mcp/mod.rs
+msgid "Change timeframe and chart type"
+msgstr "更改周期和图表类型"
+
+#: src/model/mcp/mod.rs
+msgid "Close paper positions at the market, one or all of an account's."
+msgstr "按市价平掉模拟仓位，可平掉账户中的一个或全部。"
+
+#: src/model/mcp/mod.rs
+msgid "Compile scripts and read diagnostics"
+msgstr "编译脚本并读取诊断信息"
+
+#: src/model/mcp/mod.rs
+msgid "Compile scripts and read errors and warnings."
+msgstr "编译脚本并读取错误和警告。"
+
+#: src/model/mcp/mod.rs
+msgid "Control chart replay"
+msgstr "控制图表回放"
+
+#: src/model/mcp/mod.rs
+msgid "Create and edit watchlists"
+msgstr "创建和编辑自选列表"
+
+#: src/model/mcp/mod.rs
+msgid "Create price alerts"
+msgstr "创建价格提醒"
+
+#: src/model/mcp/mod.rs
+msgid "Create price alerts."
+msgstr "创建价格提醒。"
+
+#: src/model/mcp/mod.rs
+msgid "Create watchlists, rename them, and add or remove markets."
+msgstr "创建自选列表、重命名，以及添加或移除市场。"
+
+#: src/model/mcp/mod.rs
+msgid "Delete chart drawings"
+msgstr "删除图表绘图"
+
+#: src/model/mcp/mod.rs
+msgid "Delete price alerts"
+msgstr "删除价格提醒"
+
+#: src/model/mcp/mod.rs
+msgid "Delete watchlists"
+msgstr "删除自选列表"
+
+#: src/model/mcp/mod.rs
+msgid "Draw on charts and edit drawings"
+msgstr "在图表上绘图并编辑绘图"
+
+#: src/model/mcp/mod.rs
+msgid "Draw trend lines, rectangles, rays, arrows, levels, Fibonacci retracements and text, and move, restyle or hide the ones that are not locked."
+msgstr "绘制趋势线、矩形、射线、箭头、价位线、斐波那契回撤和文字，并移动、更改样式或隐藏未锁定的绘图。"
+
+#: src/model/mcp/mod.rs
+msgid "Edit price alerts"
+msgstr "编辑价格提醒"
+
+#: src/model/mcp/mod.rs
+msgid "Edit script drafts"
+msgstr "编辑脚本草稿"
+
+#: src/model/mcp/mod.rs
+msgid "List price alerts."
+msgstr "列出价格提醒。"
+
+#: src/model/mcp/mod.rs
+msgid "List script alert subscriptions."
+msgstr "列出脚本提醒订阅。"
+
+#: src/model/mcp/mod.rs
+msgid "List scripts and chart-applied scripts"
+msgstr "列出脚本和图表上应用的脚本"
+
+#: src/model/mcp/mod.rs
+msgid "List scripts and the scripts applied to charts."
+msgstr "列出脚本以及应用到图表上的脚本。"
+
+#: src/model/mcp/mod.rs
+msgid "List the trend lines, rectangles and other drawings on a chart."
+msgstr "列出图表上的趋势线、矩形和其他绘图。"
+
+#: src/model/mcp/mod.rs
+msgid "List watchlists and the markets in them."
+msgstr "列出自选列表及其中的市场。"
+
+#: src/model/mcp/mod.rs
+msgid "List your data sources and read their symbols, values and problems. Without it no tool returns a value of your own data, on a chart or anywhere else. Passwords and tokens are never returned."
+msgstr "列出你的数据源，并读取其代码、数值和问题。没有此权限，任何工具都无法返回你自己数据的数值，无论是在图表上还是其他地方。密码和令牌绝不会返回。"
+
+#: src/model/mcp/mod.rs
+msgid "Make a data source read again"
+msgstr "让数据源重新读取"
+
+#: src/model/mcp/mod.rs
+msgid "Overwrite a script's saved source with its draft."
+msgstr "用草稿覆盖脚本已保存的源码。"
+
+#: src/model/mcp/mod.rs
+msgid "Pause and resume price alerts"
+msgstr "暂停和恢复价格提醒"
+
+#: src/model/mcp/mod.rs
+msgid "Pause and resume price alerts."
+msgstr "暂停和恢复价格提醒。"
+
+#: src/model/mcp/mod.rs
+msgid "Permanently remove drawings that are not locked."
+msgstr "永久移除未锁定的绘图。"
+
+#: src/model/mcp/mod.rs
+msgid "Permanently remove price alerts."
+msgstr "永久移除价格提醒。"
+
+#: src/model/mcp/mod.rs
+msgid "Permanently remove watchlists (Favorites cannot be removed)."
+msgstr "永久移除自选列表（收藏无法移除）。"
+
+#: src/model/mcp/mod.rs
+msgid "Place and change paper orders"
+msgstr "下达和修改模拟订单"
+
+#: src/model/mcp/mod.rs
+msgid "Place simulated orders (market, limit, stop, stop-limit, with take-profit and stop-loss) and change a working order's price or size. Simulated money only; nothing reaches a broker."
+msgstr "下达模拟订单（市价、限价、止损、止损限价，可附带止盈和止损），并修改未成交订单的价格或数量。仅使用模拟资金，不会发送给任何券商。"
+
+#: src/model/mcp/mod.rs
+msgid "Read chart candles"
+msgstr "读取图表K线"
+
+#: src/model/mcp/mod.rs
+msgid "Read chart drawings"
+msgstr "读取图表绘图"
+
+#: src/model/mcp/mod.rs
+msgid "Read input definitions and applied-script settings."
+msgstr "读取输入定义和已应用脚本的设置。"
+
+#: src/model/mcp/mod.rs
+msgid "Read paper trading"
+msgstr "读取模拟交易"
+
+#: src/model/mcp/mod.rs
+msgid "Read paper-trading accounts, positions, orders, fills and closed trades."
+msgstr "读取模拟交易的账户、仓位、订单、成交和已平仓交易。"
+
+#: src/model/mcp/mod.rs
+msgid "Read plot and style options of applied scripts."
+msgstr "读取已应用脚本的绘图和样式选项。"
+
+#: src/model/mcp/mod.rs
+msgid "Read portfolios"
+msgstr "读取投资组合"
+
+#: src/model/mcp/mod.rs
+msgid "Read portfolios, what they hold and what it is worth, and their transactions. Nothing can be changed."
+msgstr "读取投资组合、持仓及其价值，以及交易记录。无法进行任何更改。"
+
+#: src/model/mcp/mod.rs
+msgid "Read price alerts"
+msgstr "读取价格提醒"
+
+#: src/model/mcp/mod.rs
+msgid "Read script alerts"
+msgstr "读取脚本提醒"
+
+#: src/model/mcp/mod.rs
+msgid "Read script inputs"
+msgstr "读取脚本输入"
+
+#: src/model/mcp/mod.rs
+msgid "Read script source"
+msgstr "读取脚本源码"
+
+#: src/model/mcp/mod.rs
+msgid "Read script source code."
+msgstr "读取脚本源代码。"
+
+#: src/model/mcp/mod.rs
+msgid "Read script style options"
+msgstr "读取脚本样式选项"
+
+#: src/model/mcp/mod.rs
+msgid "Read strategy backtest reports."
+msgstr "读取策略回测报告。"
+
+#: src/model/mcp/mod.rs
+msgid "Read strategy reports"
+msgstr "读取策略报告"
+
+#: src/model/mcp/mod.rs
+msgid "Read the price candles a chart has loaded: open, high, low, close and volume."
+msgstr "读取图表已加载的价格K线：开盘价、最高价、最低价、收盘价和成交量。"
+
+#: src/model/mcp/mod.rs
+msgid "Read watchlists"
+msgstr "读取自选列表"
+
+#: src/model/mcp/mod.rs
+msgid "Read workspaces and charts"
+msgstr "读取工作区和图表"
+
+#: src/model/mcp/mod.rs
+msgid "Read your own data"
+msgstr "读取你自己的数据"
+
+#: src/model/mcp/mod.rs
+msgid "Register, change and remove symbols of data sources that receive values from programs. It cannot create or change a connection."
+msgstr "注册、修改和移除接收程序推送数值的数据源中的代码。无法创建或更改连接。"
+
+#: src/model/mcp/mod.rs
+msgid "Remove a chart from a workspace, together with the drawings on it."
+msgstr "从工作区移除图表及其上的绘图。"
+
+#: src/model/mcp/mod.rs
+msgid "Remove charts"
+msgstr "移除图表"
+
+#: src/model/mcp/mod.rs
+msgid "Save scripts over their saved source"
+msgstr "覆盖脚本的已保存源码"
+
+#: src/model/mcp/mod.rs
+msgid "See workspaces, charts and the indicators on them."
+msgstr "查看工作区、图表及其上的指标。"
+
+#: src/model/mcp/mod.rs
+msgid "Start, step, seek and stop a workspace's replay. While it runs every chart in the workspace shows the past, and the candle tools read it."
+msgstr "开始、单步、跳转和停止工作区的回放。回放期间，工作区中的每个图表都显示过去的行情，K线工具读取的也是这些数据。"
+
+#: src/model/mcp/mod.rs
+msgid "Switch a workspace to another timeframe and a chart to another chart type."
+msgstr "将工作区切换到其他周期，将图表切换到其他图表类型。"
+
+#: src/model/mcp/mod.rs
+msgid "Take a picture (PNG) of a chart as it is drawn: candles, indicators, scripts and drawings, and orders and positions only if Settings includes them in snapshots. Nothing is saved or shared."
+msgstr "按图表当前的显示效果截图（PNG）：包括K线、指标、脚本和绘图；订单和仓位仅在设置中已包含于快照时才会出现。不会保存或分享任何内容。"
+
+#: src/model/mcp/mod.rs
+msgid "Take chart pictures"
+msgstr "截取图表图片"
+
+#: src/model/mcp/mod.rs
+msgid "Turn built-in indicators on a chart and set their period."
+msgstr "在图表上开启内置指标并设置其周期。"

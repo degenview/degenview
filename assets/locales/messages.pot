@@ -1064,6 +1064,14 @@ msgstr ""
 msgid "Add an input for the length"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Add and configure indicators"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Add and remove your own symbols"
+msgstr ""
+
 #: src/ui/chart/indicator_host.rs
 msgid "Add another copy"
 msgstr ""
@@ -1084,6 +1092,14 @@ msgstr ""
 #: src/ui/chart/symbol_picker/detail/action.rs
 #: src/ui/chart/symbol_picker/footer.rs
 msgid "Add chart"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Add charts to a workspace"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Add charts to a workspace."
 msgstr ""
 
 #: src/ui/drawing/layer/menu.rs
@@ -1235,6 +1251,10 @@ msgstr ""
 msgid "Add values to your own data"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Add values to your own symbols"
+msgstr ""
+
 #: src/ui/drawing/layer/menu.rs
 msgid "Add vertex here"
 msgstr ""
@@ -1289,6 +1309,12 @@ msgstr ""
 
 #: src/ui/webhook/picker.rs
 msgid "Add {token} to the message"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid ""
+"Add, correct and delete values of data sources that receive values from "
+"programs."
 msgstr ""
 
 #: src/ui/chart/indicator_host.rs
@@ -2030,6 +2056,12 @@ msgstr ""
 msgid "Apply"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid ""
+"Apply a saved script to a chart, change its inputs or visibility, and remove "
+"it."
+msgstr ""
+
 #: src/model/mcp/operation.rs
 msgid "Apply a script to a chart"
 msgstr ""
@@ -2048,6 +2080,10 @@ msgstr ""
 
 #: src/pine_studio/ai/review_view.rs
 msgid "Apply all {total} anyway"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Apply and configure scripts on charts"
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
@@ -2191,6 +2227,10 @@ msgstr ""
 #: src/pine_studio/ai/prompt.rs
 #: src/ui/settings/data_sources/words.rs
 msgid "Ask"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Ask a data source to read its file, web address or database again."
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
@@ -3284,6 +3324,7 @@ msgstr ""
 msgid "Cancel paper buy stop order at {price}"
 msgstr ""
 
+#: src/model/mcp/mod.rs
 #: src/model/mcp/operation.rs
 msgid "Cancel paper orders"
 msgstr ""
@@ -3332,6 +3373,10 @@ msgid "Cancel this order?"
 msgid_plural "Cancel {count} orders?"
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/model/mcp/mod.rs
+msgid "Cancel working paper orders."
+msgstr ""
 
 #: src/ui/paper/header.rs
 msgid "Cancel {count} Order"
@@ -3471,8 +3516,16 @@ msgstr ""
 msgid "Change a script on a chart"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Change a script's unsaved draft."
+msgstr ""
+
 #: src/model/mcp/operation.rs
 msgid "Change a watchlist"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Change an alert's price, direction, currency, frequency or note."
 msgstr ""
 
 #: src/ui/settings/pine_studio/mod.rs
@@ -3531,6 +3584,10 @@ msgstr ""
 
 #: src/model/mcp/operation.rs
 msgid "Change the timeframe"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Change timeframe and chart type"
 msgstr ""
 
 #: src/ui/portfolio/transaction_editor.rs
@@ -4257,8 +4314,13 @@ msgstr ""
 msgid "Close paper long position, {size}"
 msgstr ""
 
+#: src/model/mcp/mod.rs
 #: src/model/mcp/operation.rs
 msgid "Close paper positions"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Close paper positions at the market, one or all of an account's."
 msgstr ""
 
 #: src/ui/paper/chart_trading.rs
@@ -4550,6 +4612,14 @@ msgstr ""
 msgid "Compile failed — last valid output remains active"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Compile scripts and read diagnostics"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Compile scripts and read errors and warnings."
+msgstr ""
+
 #: src/pine_studio/editor/status.rs
 msgid "Compile status of the code in the editor"
 msgstr ""
@@ -4764,6 +4834,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/style.rs
 msgid "Continue to the right edge of the chart."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Control chart replay"
 msgstr ""
 
 #: src/model/editor_theme/roles.rs
@@ -5555,6 +5629,10 @@ msgstr ""
 msgid "Create an Oanda account."
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Create and edit watchlists"
+msgstr ""
+
 #: src/ui/paper/header.rs
 msgid "Create one to practise trading with simulated money."
 msgstr ""
@@ -5565,6 +5643,18 @@ msgstr ""
 
 #: src/ui/workspace/toolbar.rs
 msgid "Create price alert"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Create price alerts"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Create price alerts."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Create watchlists, rename them, and add or remove markets."
 msgstr ""
 
 #: src/ui/settings/mcp/clients.rs
@@ -6231,6 +6321,10 @@ msgstr ""
 msgid "Delete all DegenView data from iCloud?"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Delete chart drawings"
+msgstr ""
+
 #: src/ui/drawing/layer/menu.rs
 msgid "Delete column"
 msgstr ""
@@ -6245,6 +6339,10 @@ msgstr ""
 
 #: src/ui/portfolio/sheets.rs
 msgid "Delete portfolio"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Delete price alerts"
 msgstr ""
 
 #: src/ui/drawing/layer/menu.rs
@@ -6277,6 +6375,10 @@ msgstr ""
 
 #: src/ui/portfolio/tab/mod.rs
 msgid "Delete transaction?"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Delete watchlists"
 msgstr ""
 
 #: src/model/mcp/operation.rs
@@ -6813,12 +6915,22 @@ msgstr ""
 msgid "Draw on a chart"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Draw on charts and edit drawings"
+msgstr ""
+
 #: src/ui/chart/settings/compare.rs
 msgid "Draw other markets on this chart, on the same time axis."
 msgstr ""
 
 #: src/ui/chart/settings/style.rs
 msgid "Draw the grid behind the symbols."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid ""
+"Draw trend lines, rectangles, rays, arrows, levels, Fibonacci retracements and"
+" text, and move, restyle or hide the ones that are not locked."
 msgstr ""
 
 #: src/ui/chart/object_tree/mod.rs
@@ -7184,12 +7296,20 @@ msgstr ""
 msgid "Edit order"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Edit price alerts"
+msgstr ""
+
 #: src/ui/trade/tables.rs
 msgid "Edit price or size"
 msgstr ""
 
 #: src/trading/broker/backend.rs
 msgid "Edit requested"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Edit script drafts"
 msgstr ""
 
 #: src/trading/edit/mod.rs
@@ -10891,6 +11011,37 @@ msgstr ""
 msgid "Liquidity"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "List price alerts."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "List script alert subscriptions."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "List scripts and chart-applied scripts"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "List scripts and the scripts applied to charts."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "List the trend lines, rectangles and other drawings on a chart."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "List watchlists and the markets in them."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid ""
+"List your data sources and read their symbols, values and problems. Without it"
+" no tool returns a value of your own data, on a chart or anywhere else. "
+"Passwords and tokens are never returned."
+msgstr ""
+
 #: src/ui/settings/data_sources/mod.rs
 msgid "Listening"
 msgstr ""
@@ -11298,6 +11449,10 @@ msgstr ""
 
 #: src/ui/workspace/toolbar.rs
 msgid "Make a copy"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Make a data source read again"
 msgstr ""
 
 #: src/ui/settings/data_sources/mod.rs
@@ -13990,6 +14145,10 @@ msgstr ""
 msgid "Overview"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Overwrite a script's saved source with its draft."
+msgstr ""
+
 #: src/ui/chart/settings/scripts/rows.rs
 msgid "Own pane"
 msgstr ""
@@ -14252,6 +14411,14 @@ msgstr ""
 msgid "Pause alert"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Pause and resume price alerts"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Pause and resume price alerts."
+msgstr ""
+
 #: src/ui/workspace/empty_state/mod.rs
 msgid "Pause animation"
 msgstr ""
@@ -14404,6 +14571,18 @@ msgstr ""
 msgid "Period {start} to {end}"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Permanently remove drawings that are not locked."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Permanently remove price alerts."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Permanently remove watchlists (Favorites cannot be removed)."
+msgstr ""
+
 #: src/ui/chart/symbol_picker/columns.rs
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Perpetual"
@@ -14526,12 +14705,23 @@ msgstr ""
 msgid "Place and cancel orders"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Place and change paper orders"
+msgstr ""
+
 #: src/ui/trade/order_sheet/review.rs
 msgid "Place live order?"
 msgstr ""
 
 #: src/ui/trade/order_sheet/review.rs
 msgid "Place order"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid ""
+"Place simulated orders (market, limit, stop, stop-limit, with take-profit and "
+"stop-loss) and change a working order's price or size. Simulated money only; "
+"nothing reaches a broker."
 msgstr ""
 
 #: src/model/paper/format.rs
@@ -15405,6 +15595,18 @@ msgstr ""
 msgid "Read a data source again"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Read chart candles"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Read chart drawings"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Read input definitions and applied-script settings."
+msgstr ""
+
 #: src/ui/settings/broker_words.rs
 msgid ""
 "Read lets DegenView read balances and orders. Trade lets it place, change and "
@@ -15424,8 +15626,67 @@ msgstr ""
 msgid "Read only"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Read paper trading"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Read paper-trading accounts, positions, orders, fills and closed trades."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Read plot and style options of applied scripts."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Read portfolios"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid ""
+"Read portfolios, what they hold and what it is worth, and their transactions. "
+"Nothing can be changed."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Read price alerts"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Read script alerts"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Read script inputs"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Read script source"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Read script source code."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Read script style options"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Read strategy backtest reports."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Read strategy reports"
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Read the file"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid ""
+"Read the price candles a chart has loaded: open, high, low, close and volume."
 msgstr ""
 
 #: src/pine_studio/ai/tools.rs
@@ -15437,6 +15698,18 @@ msgid "Read the script · {count} line"
 msgid_plural "Read the script · {count} lines"
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/model/mcp/mod.rs
+msgid "Read watchlists"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Read workspaces and charts"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Read your own data"
+msgstr ""
 
 #: src/ui/settings/brokers.rs
 msgid "Read {name}'s instructions"
@@ -15635,6 +15908,12 @@ msgstr ""
 msgid "Register a symbol of your own data"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid ""
+"Register, change and remove symbols of data sources that receive values from "
+"programs. It cannot create or change a connection."
+msgstr ""
+
 #: src/ui/settings/window.rs
 msgid "Registration failed"
 msgstr ""
@@ -15768,6 +16047,10 @@ msgstr ""
 msgid "Remove a chart"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Remove a chart from a workspace, together with the drawings on it."
+msgstr ""
+
 #: src/model/mcp/operation.rs
 msgid "Remove a script from a chart"
 msgstr ""
@@ -15803,6 +16086,10 @@ msgstr ""
 
 #: src/model/chart/context/mod.rs
 msgid "Remove chart"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Remove charts"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
@@ -16904,6 +17191,10 @@ msgstr ""
 msgid "Save layout"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Save scripts over their saved source"
+msgstr ""
+
 #: src/ui/workspace/layout_prompts.rs
 msgid "Save the current charts, timeframe and layout under a name."
 msgstr ""
@@ -17358,6 +17649,10 @@ msgstr ""
 
 #: src/pine_studio/profiler/ui.rs
 msgid "See where its time goes, line by line."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "See workspaces, charts and the indicators on them."
 msgstr ""
 
 #: src/ui/alert/center.rs
@@ -18557,6 +18852,12 @@ msgstr ""
 msgid "Start profiling"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid ""
+"Start, step, seek and stop a workspace's replay. While it runs every chart in "
+"the workspace shows the past, and the candle tools read it."
+msgstr ""
+
 #: src/mcp/state.rs
 msgid "Starting"
 msgstr ""
@@ -18947,6 +19248,11 @@ msgstr ""
 msgid "Switch a script on to run it on this chart."
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid ""
+"Switch a workspace to another timeframe and a chart to another chart type."
+msgstr ""
+
 #: src/ui/paper/header.rs
 msgid "Switch paper account"
 msgstr ""
@@ -19117,8 +19423,19 @@ msgstr ""
 msgid "Tabs"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid ""
+"Take a picture (PNG) of a chart as it is drawn: candles, indicators, scripts "
+"and drawings, and orders and positions only if Settings includes them in "
+"snapshots. Nothing is saved or shared."
+msgstr ""
+
 #: src/ui/workspace/toolbar.rs
 msgid "Take a snapshot"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Take chart pictures"
 msgstr ""
 
 #: src/ui/trade/order_sheet/form.rs
@@ -21869,6 +22186,10 @@ msgstr ""
 
 #: src/ui/settings/sync.rs
 msgid "Turn Sync Off"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Turn built-in indicators on a chart and set their period."
 msgstr ""
 
 #: src/ui/settings/sync.rs

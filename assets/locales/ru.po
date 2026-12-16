@@ -27203,3 +27203,300 @@ msgstr "Скрипты Pine"
 #: src/model/mcp/mod.rs
 msgid "Markets"
 msgstr "Рынки"
+
+#: src/model/mcp/mod.rs
+msgid "Add and configure indicators"
+msgstr "Добавлять и настраивать индикаторы"
+
+#: src/model/mcp/mod.rs
+msgid "Add and remove your own symbols"
+msgstr "Добавлять и удалять свои символы"
+
+#: src/model/mcp/mod.rs
+msgid "Add charts to a workspace"
+msgstr "Добавлять графики в рабочее пространство"
+
+#: src/model/mcp/mod.rs
+msgid "Add charts to a workspace."
+msgstr "Добавление графиков в рабочее пространство."
+
+#: src/model/mcp/mod.rs
+msgid "Add values to your own symbols"
+msgstr "Добавлять значения в свои символы"
+
+#: src/model/mcp/mod.rs
+msgid "Add, correct and delete values of data sources that receive values from programs."
+msgstr "Добавление, исправление и удаление значений источников данных, которые получают значения от программ."
+
+#: src/model/mcp/mod.rs
+msgid "Apply a saved script to a chart, change its inputs or visibility, and remove it."
+msgstr "Применение сохранённого скрипта к графику, изменение его входных параметров или видимости и удаление."
+
+#: src/model/mcp/mod.rs
+msgid "Apply and configure scripts on charts"
+msgstr "Применять и настраивать скрипты на графиках"
+
+#: src/model/mcp/mod.rs
+msgid "Ask a data source to read its file, web address or database again."
+msgstr "Запрос к источнику данных, чтобы он заново прочитал свой файл, веб-адрес или базу данных."
+
+#: src/model/mcp/mod.rs
+msgid "Cancel working paper orders."
+msgstr "Отмена действующих демо-ордеров."
+
+#: src/model/mcp/mod.rs
+msgid "Change a script's unsaved draft."
+msgstr "Изменение несохранённого черновика скрипта."
+
+#: src/model/mcp/mod.rs
+msgid "Change an alert's price, direction, currency, frequency or note."
+msgstr "Изменение цены, направления, валюты, частоты или заметки оповещения."
+
+#: src/model/mcp/mod.rs
+msgid "Change timeframe and chart type"
+msgstr "Изменять таймфрейм и тип графика"
+
+#: src/model/mcp/mod.rs
+msgid "Close paper positions at the market, one or all of an account's."
+msgstr "Закрытие демо-позиций по рынку: одной или всех позиций счёта."
+
+#: src/model/mcp/mod.rs
+msgid "Compile scripts and read diagnostics"
+msgstr "Компилировать скрипты и читать диагностику"
+
+#: src/model/mcp/mod.rs
+msgid "Compile scripts and read errors and warnings."
+msgstr "Компиляция скриптов и чтение ошибок и предупреждений."
+
+#: src/model/mcp/mod.rs
+msgid "Control chart replay"
+msgstr "Управлять воспроизведением графика"
+
+#: src/model/mcp/mod.rs
+msgid "Create and edit watchlists"
+msgstr "Создавать и редактировать списки наблюдения"
+
+#: src/model/mcp/mod.rs
+msgid "Create price alerts"
+msgstr "Создавать ценовые оповещения"
+
+#: src/model/mcp/mod.rs
+msgid "Create price alerts."
+msgstr "Создание ценовых оповещений."
+
+#: src/model/mcp/mod.rs
+msgid "Create watchlists, rename them, and add or remove markets."
+msgstr "Создание списков наблюдения, их переименование, добавление и удаление рынков."
+
+#: src/model/mcp/mod.rs
+msgid "Delete chart drawings"
+msgstr "Удалять рисунки на графиках"
+
+#: src/model/mcp/mod.rs
+msgid "Delete price alerts"
+msgstr "Удалять ценовые оповещения"
+
+#: src/model/mcp/mod.rs
+msgid "Delete watchlists"
+msgstr "Удалять списки наблюдения"
+
+#: src/model/mcp/mod.rs
+msgid "Draw on charts and edit drawings"
+msgstr "Рисовать на графиках и редактировать рисунки"
+
+#: src/model/mcp/mod.rs
+msgid "Draw trend lines, rectangles, rays, arrows, levels, Fibonacci retracements and text, and move, restyle or hide the ones that are not locked."
+msgstr "Рисование линий тренда, прямоугольников, лучей, стрелок, уровней, коррекций Фибоначчи и текста, а также перемещение, изменение стиля или скрытие незаблокированных рисунков."
+
+#: src/model/mcp/mod.rs
+msgid "Edit price alerts"
+msgstr "Редактировать ценовые оповещения"
+
+#: src/model/mcp/mod.rs
+msgid "Edit script drafts"
+msgstr "Редактировать черновики скриптов"
+
+#: src/model/mcp/mod.rs
+msgid "List price alerts."
+msgstr "Список ценовых оповещений."
+
+#: src/model/mcp/mod.rs
+msgid "List script alert subscriptions."
+msgstr "Список подписок на оповещения скриптов."
+
+#: src/model/mcp/mod.rs
+msgid "List scripts and chart-applied scripts"
+msgstr "Список скриптов и скриптов на графиках"
+
+#: src/model/mcp/mod.rs
+msgid "List scripts and the scripts applied to charts."
+msgstr "Список скриптов и скриптов, применённых к графикам."
+
+#: src/model/mcp/mod.rs
+msgid "List the trend lines, rectangles and other drawings on a chart."
+msgstr "Список линий тренда, прямоугольников и других рисунков на графике."
+
+#: src/model/mcp/mod.rs
+msgid "List watchlists and the markets in them."
+msgstr "Список списков наблюдения и рынков в них."
+
+#: src/model/mcp/mod.rs
+msgid "List your data sources and read their symbols, values and problems. Without it no tool returns a value of your own data, on a chart or anywhere else. Passwords and tokens are never returned."
+msgstr "Список ваших источников данных, а также чтение их символов, значений и проблем. Без этого ни один инструмент не возвращает значения ваших данных ни на графике, ни где-либо ещё. Пароли и токены никогда не возвращаются."
+
+#: src/model/mcp/mod.rs
+msgid "Make a data source read again"
+msgstr "Заново читать источник данных"
+
+#: src/model/mcp/mod.rs
+msgid "Overwrite a script's saved source with its draft."
+msgstr "Перезапись сохранённого кода скрипта его черновиком."
+
+#: src/model/mcp/mod.rs
+msgid "Pause and resume price alerts"
+msgstr "Приостанавливать и возобновлять ценовые оповещения"
+
+#: src/model/mcp/mod.rs
+msgid "Pause and resume price alerts."
+msgstr "Приостановка и возобновление ценовых оповещений."
+
+#: src/model/mcp/mod.rs
+msgid "Permanently remove drawings that are not locked."
+msgstr "Безвозвратное удаление незаблокированных рисунков."
+
+#: src/model/mcp/mod.rs
+msgid "Permanently remove price alerts."
+msgstr "Безвозвратное удаление ценовых оповещений."
+
+#: src/model/mcp/mod.rs
+msgid "Permanently remove watchlists (Favorites cannot be removed)."
+msgstr "Безвозвратное удаление списков наблюдения (список «Избранное» удалить нельзя)."
+
+#: src/model/mcp/mod.rs
+msgid "Place and change paper orders"
+msgstr "Размещать и изменять демо-ордера"
+
+#: src/model/mcp/mod.rs
+msgid "Place simulated orders (market, limit, stop, stop-limit, with take-profit and stop-loss) and change a working order's price or size. Simulated money only; nothing reaches a broker."
+msgstr "Размещение симулированных ордеров (рыночных, лимитных, стоп и стоп-лимитных, с тейк-профитом и стоп-лоссом) и изменение цены или размера действующего ордера. Только виртуальные деньги, ничего не отправляется брокеру."
+
+#: src/model/mcp/mod.rs
+msgid "Read chart candles"
+msgstr "Читать свечи графика"
+
+#: src/model/mcp/mod.rs
+msgid "Read chart drawings"
+msgstr "Читать рисунки на графике"
+
+#: src/model/mcp/mod.rs
+msgid "Read input definitions and applied-script settings."
+msgstr "Чтение описаний входных параметров и настроек применённых скриптов."
+
+#: src/model/mcp/mod.rs
+msgid "Read paper trading"
+msgstr "Читать демо-торговлю"
+
+#: src/model/mcp/mod.rs
+msgid "Read paper-trading accounts, positions, orders, fills and closed trades."
+msgstr "Чтение демо-счетов, позиций, ордеров, исполнений и закрытых сделок."
+
+#: src/model/mcp/mod.rs
+msgid "Read plot and style options of applied scripts."
+msgstr "Чтение параметров линий и стиля применённых скриптов."
+
+#: src/model/mcp/mod.rs
+msgid "Read portfolios"
+msgstr "Читать портфели"
+
+#: src/model/mcp/mod.rs
+msgid "Read portfolios, what they hold and what it is worth, and their transactions. Nothing can be changed."
+msgstr "Чтение портфелей, их состава и стоимости, а также их транзакций. Ничего изменить нельзя."
+
+#: src/model/mcp/mod.rs
+msgid "Read price alerts"
+msgstr "Читать ценовые оповещения"
+
+#: src/model/mcp/mod.rs
+msgid "Read script alerts"
+msgstr "Читать оповещения скриптов"
+
+#: src/model/mcp/mod.rs
+msgid "Read script inputs"
+msgstr "Читать входные параметры скриптов"
+
+#: src/model/mcp/mod.rs
+msgid "Read script source"
+msgstr "Читать код скриптов"
+
+#: src/model/mcp/mod.rs
+msgid "Read script source code."
+msgstr "Чтение исходного кода скрипта."
+
+#: src/model/mcp/mod.rs
+msgid "Read script style options"
+msgstr "Читать параметры стиля скриптов"
+
+#: src/model/mcp/mod.rs
+msgid "Read strategy backtest reports."
+msgstr "Чтение отчётов бэктеста стратегий."
+
+#: src/model/mcp/mod.rs
+msgid "Read strategy reports"
+msgstr "Читать отчёты стратегий"
+
+#: src/model/mcp/mod.rs
+msgid "Read the price candles a chart has loaded: open, high, low, close and volume."
+msgstr "Чтение свечей, загруженных на график: открытие, максимум, минимум, закрытие и объём."
+
+#: src/model/mcp/mod.rs
+msgid "Read watchlists"
+msgstr "Читать списки наблюдения"
+
+#: src/model/mcp/mod.rs
+msgid "Read workspaces and charts"
+msgstr "Читать рабочие пространства и графики"
+
+#: src/model/mcp/mod.rs
+msgid "Read your own data"
+msgstr "Читать свои данные"
+
+#: src/model/mcp/mod.rs
+msgid "Register, change and remove symbols of data sources that receive values from programs. It cannot create or change a connection."
+msgstr "Регистрация, изменение и удаление символов источников данных, которые получают значения от программ. Создавать или менять подключение нельзя."
+
+#: src/model/mcp/mod.rs
+msgid "Remove a chart from a workspace, together with the drawings on it."
+msgstr "Удаление графика из рабочего пространства вместе с рисунками на нём."
+
+#: src/model/mcp/mod.rs
+msgid "Remove charts"
+msgstr "Удалять графики"
+
+#: src/model/mcp/mod.rs
+msgid "Save scripts over their saved source"
+msgstr "Сохранять скрипты поверх сохранённого кода"
+
+#: src/model/mcp/mod.rs
+msgid "See workspaces, charts and the indicators on them."
+msgstr "Просмотр рабочих пространств, графиков и индикаторов на них."
+
+#: src/model/mcp/mod.rs
+msgid "Start, step, seek and stop a workspace's replay. While it runs every chart in the workspace shows the past, and the candle tools read it."
+msgstr "Запуск, пошаговое воспроизведение, перемотка и остановка воспроизведения рабочего пространства. Пока оно идёт, все графики рабочего пространства показывают прошлое, и инструменты чтения свечей читают его."
+
+#: src/model/mcp/mod.rs
+msgid "Switch a workspace to another timeframe and a chart to another chart type."
+msgstr "Переключение рабочего пространства на другой таймфрейм, а графика на другой тип."
+
+#: src/model/mcp/mod.rs
+msgid "Take a picture (PNG) of a chart as it is drawn: candles, indicators, scripts and drawings, and orders and positions only if Settings includes them in snapshots. Nothing is saved or shared."
+msgstr "Снимок графика (PNG) в том виде, как он нарисован: свечи, индикаторы, скрипты и рисунки, а ордера и позиции только если Настройки включают их в снимки. Ничего не сохраняется и не передаётся."
+
+#: src/model/mcp/mod.rs
+msgid "Take chart pictures"
+msgstr "Делать снимки графиков"
+
+#: src/model/mcp/mod.rs
+msgid "Turn built-in indicators on a chart and set their period."
+msgstr "Включение встроенных индикаторов на графике и настройка их периода."
+
