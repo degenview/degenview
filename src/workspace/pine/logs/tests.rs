@@ -1,9 +1,9 @@
 use super::*;
 use crate::model::ReplayStatus;
 use crate::model::pine::logs_view::{Levels, SearchOptions};
-use crate::pine::logs::LogLevel;
 use crate::store::watchlist::WatchlistStore;
 use crate::ui::ChartCard;
+use degenview_pine::logs::LogLevel;
 use eframe::egui::Context;
 
 fn workspace_on(store: &SharedStore) -> ChartWorkspace {
@@ -188,7 +188,7 @@ fn the_options_are_never_synced() {
 // MARK: Navigation
 
 fn written_at(range_offset: usize, library: Option<&str>, bar_time_ms: i64) -> LogEvent {
-    let mut range = crate::pine::SourceRange::ZERO;
+    let mut range = degenview_pine::SourceRange::ZERO;
     range.start.offset = range_offset;
     LogEvent {
         sequence: 1,

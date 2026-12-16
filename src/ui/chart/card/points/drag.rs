@@ -6,7 +6,7 @@ use super::super::scripts;
 use super::super::*;
 use super::markers::{HANDLE, Surface};
 use crate::model::MagnetMode;
-use crate::pine::inputs::points::PointValue;
+use degenview_pine::inputs::points::PointValue;
 use eframe::egui::{CursorIcon, PointerButton};
 
 /// How far (points) from a line or a handle the pointer takes it.

@@ -10,16 +10,16 @@ use crate::model::alert::pine::{
 };
 use crate::model::chart::{session_choice, synthetic};
 use crate::model::pine::instance::{PineInstance, StoredInput};
-use crate::pine::Diagnostic;
-use crate::pine::builtins::alert::frequency::AlertFrequency;
-use crate::pine::compiler::program::SymbolInfo;
-use crate::pine::runtime::execution::ExecutionController;
-use crate::pine::runtime::state::AlertEvent;
-use crate::pine::syntax::token::Limits;
-use crate::pine::time::bucket::seconds_of;
 use crate::store::Store;
 use degenview_market::error::ProviderError;
 use degenview_market_core::Timeframe;
+use degenview_pine::Diagnostic;
+use degenview_pine::builtins::alert::frequency::AlertFrequency;
+use degenview_pine::compiler::program::SymbolInfo;
+use degenview_pine::runtime::execution::ExecutionController;
+use degenview_pine::runtime::state::AlertEvent;
+use degenview_pine::syntax::token::Limits;
+use degenview_pine::time::bucket::seconds_of;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::Instant;
 
@@ -498,9 +498,9 @@ fn crashed(row: &PineAlertSubscription) -> ScriptFailure {
     );
     ScriptFailure::Runtime(Diagnostic::error(
         "PINE9999",
-        crate::pine::DiagnosticCategory::Runtime,
+        degenview_pine::DiagnosticCategory::Runtime,
         "The script stopped unexpectedly.",
-        crate::pine::SourceRange::ZERO,
+        degenview_pine::SourceRange::ZERO,
     ))
 }
 

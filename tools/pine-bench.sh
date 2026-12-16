@@ -3,7 +3,8 @@
 #
 #   tools/pine-bench.sh <base-rev> [head-rev]
 #
-# Builds the `pine::tests::bench` harness (src/pine/tests/bench.rs) at both revisions, then runs the
+# Builds the `tests::bench` harness (crates/pine/src/tests/bench.rs; src/pine/tests/bench.rs in a
+# revision from before the engine became a crate) at both revisions, then runs the
 # two test binaries alternately for PINE_BENCH_ROUNDS rounds (default 6) so drift in machine load
 # hits both equally, and prints the median per workload, the spread between rounds and the change.
 # Without `head-rev` the current working tree is the second build. Both revisions must contain the
@@ -32,9 +33,12 @@ build() {
   (
     cd "$1"
     export CARGO_TARGET_DIR="$target/$2"
-    # `-p degenview`: the workspace's default members include the market crates, whose lib test
-    # binaries would otherwise be among those printed, and the last would win.
-    cargo test --release -p degenview --lib ${features:+--features "$features"} --no-run \
+    # One `-p`: the workspace's default members include the other crates, whose lib test
+    # binaries would otherwise be among those printed, and the last would win. The engine is its own
+    # crate; a revision from before that has it in the app.
+    package=degenview-pine
+    if [[ ! -d crates/pine ]]; then package=degenview; fi
+    cargo test --release -p "$package" --lib ${features:+--features "$features"} --no-run \
       --message-format=json 2>/dev/null |
       python3 -I -c '
 import json, sys
@@ -69,7 +73,7 @@ for round in $(seq 1 "$rounds"); do
   for side in base head; do
     bin=$base_bin
     if [[ $side == head ]]; then bin=$head_bin; fi
-    "$bin" pine::bench_tests pine::tests::bench --ignored --nocapture --test-threads=1 |
+    "$bin" tests::bench --ignored --nocapture --test-threads=1 |
       grep 'BENCH ' | sed "s/^.*BENCH /$side /" >>"$work/results.txt"
   done
 done

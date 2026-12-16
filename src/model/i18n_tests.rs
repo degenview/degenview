@@ -66,7 +66,7 @@ fn alert_wording_follows_the_language() {
     follows_the_language(|| Direction::Crossing.blurb().to_owned());
     follows_the_language(|| Direction::Rises.blurb().to_owned());
     follows_the_language(|| {
-        frequency_name(crate::pine::builtins::alert::frequency::AlertFrequency::All).to_owned()
+        frequency_name(degenview_pine::builtins::alert::frequency::AlertFrequency::All).to_owned()
     });
     follows_the_language(|| AlertCurrency::Eur.display_name().to_owned());
 }

@@ -197,9 +197,9 @@ pub fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pine::syntax::token::Diagnostic;
     use crate::pine_studio::ai::prompt::Mode;
     use crate::service::llm::mock::{MockProvider, Scripted};
+    use degenview_pine::syntax::token::Diagnostic;
     use serde_json::json;
 
     fn clean(_: &str) -> Vec<Diagnostic> {

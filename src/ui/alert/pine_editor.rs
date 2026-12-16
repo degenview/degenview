@@ -12,13 +12,6 @@ use crate::model::pine::instance::PineInstance;
 use crate::model::pine::script::{LocalScript, ScriptType};
 use crate::model::watchlist::new_id;
 use crate::model::webhook::WebhookEndpoint;
-use crate::pine::builtins::alert::call::{AlertCallSite, AlertCapabilities};
-use crate::pine::compiler::{
-    self,
-    program::{InputDefinition, InputSchema, InputValue},
-};
-use crate::pine::inputs::values::{self, InputEdit, InputValues};
-use crate::pine::syntax::token::{DiagnosticSeverity, Limits};
 use crate::service::work_queue::{self, Pending};
 use crate::store::SharedStore;
 use crate::store::scripts::{ScriptStore, hash_source, registry::LibraryRegistry};
@@ -27,6 +20,13 @@ use crate::ui::icons::Icon;
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, sheet, size};
 use crate::ui::{theme, webhook::picker};
 use degenview_market_core::{DataSource, InstrumentId, Timeframe};
+use degenview_pine::builtins::alert::call::{AlertCallSite, AlertCapabilities};
+use degenview_pine::compiler::{
+    self,
+    program::{InputDefinition, InputSchema, InputValue},
+};
+use degenview_pine::inputs::values::{self, InputEdit, InputValues};
+use degenview_pine::syntax::token::{DiagnosticSeverity, Limits};
 use eframe::egui::{self, Id, Ui};
 
 const WIDTH: f32 = 480.0;

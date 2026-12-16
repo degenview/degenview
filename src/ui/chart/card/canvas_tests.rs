@@ -2292,7 +2292,7 @@ fn a_panes_scale_follows_the_declared_format() {
             "{format}: {labels:?}"
         );
 
-        let pine = crate::pine::compiler::program::VisualOutput {
+        let pine = degenview_pine::compiler::program::VisualOutput {
             format: Some(format.trim_start_matches("format.").to_owned()),
             ..Default::default()
         };
