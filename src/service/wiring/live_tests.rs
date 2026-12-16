@@ -61,7 +61,11 @@ fn live_yahoo_serves_the_start_of_history_of_any_market() {
         let page = fetch_candles(&CandleRequest::between(&market, timeframe, 0, end, 20_000))
             .unwrap_or_else(|error| panic!("{text} {timeframe}: {error:?}"));
         assert!(!page.is_empty(), "{text} {timeframe}");
-        println!("{text} {timeframe}: {} bars from {}", page.len(), page[0].open_time);
+        println!(
+            "{text} {timeframe}: {} bars from {}",
+            page.len(),
+            page[0].open_time
+        );
     }
 }
 
