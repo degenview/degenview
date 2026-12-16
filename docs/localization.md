@@ -17,7 +17,7 @@ The pieces are the standard ones, so a translator's tools and a new engineer's e
 shared date helpers (`ui::kit::time_text`, `i18n::datetime`, Settings ▸ Appearance) are translated.
 **Spanish (Spain)** (`assets/locales/es.po`, tag `es`) was the first translation, **Simplified
 Chinese** (`assets/locales/zh.po`, tag `zh`) the second and **German** (`assets/locales/de.po`, tag
-`de`) the third, followed by **Russian** (`ru`) and **Hindi** (`assets/locales/hi.po`, tag `hi`) and **Polish** (`assets/locales/pl.po`, tag `pl`), so the language card shows in release builds too; it hides itself whenever only one
+`de`) the third, followed by **Russian** (`ru`) and **Hindi** (`assets/locales/hi.po`, tag `hi`) and **Polish** (`assets/locales/pl.po`, tag `pl`), and **Traditional Chinese** (`assets/locales/zh-Hant.po`, tag `zh-Hant`), so the language card shows in release builds too; it hides itself whenever only one
 language is offered. The rest of the
 interface is still English literals; moving it over, directory by directory, is the next step.
 
@@ -233,7 +233,7 @@ verification are in [Translation](agent-guides/translation.md). The steps for th
 
 ### Packaging that names languages
 
-Spanish, Simplified Chinese, German, Russian, Hindi and Polish are listed in each of these (the macOS bundle, the Windows installer,
+Spanish, Simplified and Traditional Chinese, German, Russian, Hindi and Polish are listed in each of these (the macOS bundle, the Windows installer,
 the Flatpak metainfo and desktop entry); a language added later is added to each, as follows:
 
 - **macOS bundle** (`tools/bundle.sh` writes both `Info.plist` files). Add `CFBundleDevelopmentRegion`
@@ -251,7 +251,9 @@ the Flatpak metainfo and desktop entry); a language added later is added to each
   system language. A language Inno Setup ships no `.isl` for needs one added under `packaging/windows/`:
 `ChineseSimplified.isl` is a translation of Inno's own `Default.isl` (every key, the `%1` and
 `[name]` values unchanged; UTF-8, `LanguageID=$0804`, code page 936), referenced from the script by its
-bare file name. Compile it with the pinned Inno Setup and run the setup with `/LANG=zh` to see it.
+bare file name. `ChineseTraditional.isl` is the same for Traditional Chinese (`LanguageID=$0404`, code page
+950, language name `zh_Hant`). Compile it with the pinned Inno Setup and run the setup with `/LANG=zh` (or
+`/LANG=zh_Hant`) to see it.
   The installer's own `[CustomMessages]` and the shortcut names (`[Icons]`) are English text to
   translate there. The app inside does not read the installer's choice; it follows the setting.
 - **Flatpak metainfo** (`packaging/flatpak/es.nico.degenview.metainfo.xml`). Add the translated
@@ -280,8 +282,8 @@ informal 你, bare verbs on buttons and menu items, full-width punctuation, one 
 characters and Latin letters, digits or `{values}` as Apple writes them, and no 请. The catalog has one
 plural form (`nplurals=1`; counts take a measure word such as 个 or 根). CLDR makes Simplified the
 default script of Chinese, so the tag is `zh` and `zh-CN`, `zh-SG`, `zh-Hans` and `zh-Hans-CN` reach it
-through the fallback chain, while `zh-TW` and `zh-HK` (`zh-Hant` on the chain) stay on English until a
-`zh-Hant` catalog exists. The macOS bundle lists it as `zh-Hans`, which is Apple's name for it.
+through the fallback chain, while `zh-TW`, `zh-HK`, `zh-MO` and `zh-Hant` reach the Traditional
+catalog (below). The macOS bundle lists it as `zh-Hans`, which is Apple's name for it.
 Traders say
 Long, Short, Stop and Take profit in Chinese (做多, 做空, 止损, 止盈), so unlike Spanish they are
 translated; Webhook, VWAP, TPO, Pine and MCP stay in English. Vocabulary is kept by reading the
@@ -327,6 +329,35 @@ characters sit about 0.23 em above Inter's; the font is shifted by the differenc
 fonts' own `ascent - height / 2` (read from their tables, `cjk::baseline_offset`), whichever Chinese
 font the machine has. Han characters a person types or a provider sends (a watchlist name, a
 Chinese market) draw in any interface language through the fallback above.
+
+### Traditional Chinese
+
+`assets/locales/zh-Hant.po` is written for Taiwan, the written standard that `zh-Hant` stands for
+(`zh-TW`, `zh-HK`, `zh-MO` and `zh-Hant-*` reach it through CLDR's fallback chain; Hong Kong and Macau
+readers get Taiwan's vocabulary, there is no `zh-HK` file). It has the Simplified catalog's register
+(informal 你, bare verbs on buttons and menu items, one space between Han characters and Latin letters,
+digits or `{values}`, one plural form) and differs in four things:
+
+- **Punctuation.** Quotes are corner brackets 「…」 (and 『…』 inside them), never “ ”.
+- **Characters.** The Ministry of Education's forms, chosen by the word and not converted one to one
+  (發/髮, 後/后, 乾/幹, 裡, 著, 曆/歷, 麵…).
+- **Vocabulary is Taiwan's**, as Apple's Traditional Chinese (Taiwan) macOS and Taiwan brokers write it:
+  設定, 儲存, 搜尋, 資料, 檔案, 軟體, 預設, 伺服器, 使用者, 訊息, 網路, 視窗, 說明, 選單, 登入, 偵錯, 效能;
+  the macOS menu bar is 檔案, 編輯, 顯示方式, 視窗, 說明, 結束.
+- **The trade's terms.** Long, Short, Stop loss and Take profit are 做多, 做空, 停損 and 停利; Buy and
+  Sell 買進 and 賣出; an order is 委託單 (the order book 委託簿) and a position 部位; Candles are K 線
+  and Bars 美國線; Watchlist is 自選清單, Timeframe 週期, Holdings 持倉, Liquidations 強制平倉 and
+  Fibonacci 費波那契. Webhook, VWAP, TPO, Pine and MCP stay in English, as in the Simplified catalog.
+
+It was made from `zh.po`, entry by entry: each message was read against its English and its call site and
+rewritten by a model under a shared glossary (the terms above are its core), then checked by
+`msgfmt`, the placeholder tests and a search for characters only Simplified writes. No native speaker
+has read it; ask for one before a release candidate. The Windows installer has its own message file
+(`ChineseTraditional.isl`, language id `$0404`, which like the other Windows installers addresses the
+reader with 您), the macOS bundle lists `zh-Hant` and the Flatpak entries have `zh_TW`. The system's
+font draws it (`ui::theme::cjk` asks for the Traditional faces: Heiti TC on macOS, Microsoft JhengHei
+on Windows, fontconfig's `zh-tw` pick on Linux), and the six characters of the two Chinese names in the
+language picker are in the bundled subset.
 
 ### German
 
@@ -375,8 +406,6 @@ It has had no native speaker's review and no pass over screens.
 - **IME.** Pinyin composition on macOS works in the symbol search (a plain `TextEdit`) and in the Pine
   editor: the preedit is drawn underlined and the committed text arrives. Windows, Linux and the other
   input methods (Japanese, Korean) are unchecked.
-- **Traditional Chinese** (`zh-Hant`) as an interface language. Traditional Han text already draws in
-  any interface language (see "Simplified Chinese").
 - **Numbers.** Prices and chart axes keep one format (`format.rs`, `model/chart/price_format.rs`);
   decimal and thousands separators (`icu_decimal`) are a decision to make with the first language that
   differs.
