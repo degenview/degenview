@@ -1184,6 +1184,7 @@ dependencies = [
  "degenview-fundamentals",
  "degenview-market",
  "degenview-market-core",
+ "degenview-pine",
  "egui",
  "egui_extras",
  "ferrocat-po",
@@ -1389,6 +1390,19 @@ dependencies = [
 name = "degenview-market-core"
 version = "0.0.0"
 dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "degenview-pine"
+version = "0.0.0"
+dependencies = [
+ "degenview-alert-core",
+ "degenview-bars",
+ "degenview-market-core",
+ "jiff",
  "serde",
  "serde_json",
  "thiserror 2.0.21",

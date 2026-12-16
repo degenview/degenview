@@ -4,10 +4,10 @@
 use super::plot::{self, Plot};
 use super::tab_chrome::{self as chrome, SECTION, panel};
 use crate::i18n::tr;
-use crate::pine::strategy::StrategyReport;
 use crate::ui::accessibility;
 use crate::ui::pine::report::{self, PineReportFormat};
 use crate::ui::{kit, theme};
+use degenview_pine::strategy::StrategyReport;
 use eframe::egui::{Color32, Rect, Role, Sense, Ui, pos2, vec2};
 
 /// The narrowest a figure's column gets before the grid takes fewer columns.

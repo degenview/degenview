@@ -4,10 +4,10 @@
 
 use super::tab_chrome::{self as chrome, card, hairline, panel};
 use crate::i18n::{tr, tr_n};
-use crate::pine::strategy::{StrategyReport, Trade};
 use crate::ui::icons::{self, Icon};
 use crate::ui::pine::report::{self, PineReportFormat};
 use crate::ui::{kit, theme};
+use degenview_pine::strategy::{StrategyReport, Trade};
 use eframe::egui::{Color32, Galley, Rect, Sense, Ui, Vec2, pos2, vec2};
 use std::sync::Arc;
 

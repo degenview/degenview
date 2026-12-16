@@ -68,7 +68,6 @@ part. The children are grouped by domain, like `model/` and `ui/`:
 | Directory | Contents |
 | --- | --- |
 | `model/` | Alerts, charts/canvas/types, drawings, indicators, instruments, layouts, paper/portfolio engines, replay, tabs, watchlists, and webhooks |
-| `pine/` | Lexer → parser → compiler → session, builtins, strategies, alerts, drawings, libraries, `request.*`, and corpus tests |
 | `pine_studio/` | The script library (script picker, demos), editor operations/diff/completion/symbols/multi-cursor, preview, inputs, reports, preferences, and demos |
 | `host/` | The stateful seams: one host per feature, bridging engines, stores, workers, and views (one directory per domain, see below) |
 | `service/` | Market providers, HTTP/WebSocket work, updater, caches, images/icons, FX, notifications, files, Keychain, quotes, webhooks, and login-item registration (see the layout below) |
@@ -237,13 +236,13 @@ questions and the summaries); its tests are in `tests/`.
 `trading/` keeps the trait, drafts and previews at its root and one directory per backend family:
 `broker/` (`backend`, `commands`) and `paper/` (`backend`, `stats`).
 
-## `pine/` and `pine_studio/` layout
+## The Pine engine (`crates/pine`) and `pine_studio/` layout
 
 Both follow the rule `model/` does: one directory per concern, children named without the directory's
 name, `foo/mod.rs` + `foo/tests.rs` rather than `foo.rs` + `foo/`, whole-window or end-to-end tests
 beside the code they exercise.
 
-`pine/` (the engine, pure and egui-free):
+`degenview-pine` (`crates/pine/src`, the engine: lexer → parser → compiler → session, builtins, strategies, alerts, drawings, libraries, `request.*` and the corpus tests; pure and egui-free):
 
 | Directory | Holds |
 | --- | --- |

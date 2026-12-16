@@ -3,8 +3,8 @@
 //! `Model/Script/*.swift`.
 
 use crate::i18n::tr;
-use crate::pine::compiler::program::ScriptType as PineScriptType;
-use crate::pine::syntax::token::{Diagnostic, DiagnosticSeverity};
+use degenview_pine::compiler::program::ScriptType as PineScriptType;
+use degenview_pine::syntax::token::{Diagnostic, DiagnosticSeverity};
 use serde::{Deserialize, Serialize};
 
 /// A script's stable identity: 32 hex digits, minted once and kept in the file's extended

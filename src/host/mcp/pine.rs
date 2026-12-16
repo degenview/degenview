@@ -682,17 +682,19 @@ pub(super) fn report_of(
         settings: Some(PineStrategySettingsInfo {
             initial_capital: settings.initial_capital,
             quantity_type: match settings.quantity_type {
-                crate::pine::strategy::QuantityType::Fixed => QuantityKind::Fixed,
-                crate::pine::strategy::QuantityType::Cash => QuantityKind::Cash,
-                crate::pine::strategy::QuantityType::PercentOfEquity => {
+                degenview_pine::strategy::QuantityType::Fixed => QuantityKind::Fixed,
+                degenview_pine::strategy::QuantityType::Cash => QuantityKind::Cash,
+                degenview_pine::strategy::QuantityType::PercentOfEquity => {
                     QuantityKind::PercentOfEquity
                 }
             },
             quantity_value: settings.quantity_value,
             commission_type: match settings.commission_type {
-                crate::pine::strategy::CommissionType::Percent => CommissionKind::Percent,
-                crate::pine::strategy::CommissionType::CashPerOrder => CommissionKind::CashPerOrder,
-                crate::pine::strategy::CommissionType::CashPerContract => {
+                degenview_pine::strategy::CommissionType::Percent => CommissionKind::Percent,
+                degenview_pine::strategy::CommissionType::CashPerOrder => {
+                    CommissionKind::CashPerOrder
+                }
+                degenview_pine::strategy::CommissionType::CashPerContract => {
                     CommissionKind::CashPerContract
                 }
             },

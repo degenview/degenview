@@ -26,10 +26,6 @@ use crate::model::{
     Anchor, BollingerSeries, ChartAppearance, IndicatorCache, IndicatorConfig, IndicatorSeries,
     PriceFormat,
 };
-use crate::pine::compiler::program::ChartTheme;
-use crate::pine::compiler::program::{InputValue, SymbolInfo, VisualOutput};
-use crate::pine::outputs::style_overrides::StyleRow;
-use crate::pine::syntax::token::Diagnostic;
 use crate::service::provider_message;
 use crate::ui::alert::lines;
 use crate::ui::chart::buttons::{self, PaneAction};
@@ -52,6 +48,10 @@ use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::quote::{ExtendedQuote, ExtendedSession};
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, Kline, PmSeries, Timeframe};
+use degenview_pine::compiler::program::ChartTheme;
+use degenview_pine::compiler::program::{InputValue, SymbolInfo, VisualOutput};
+use degenview_pine::outputs::style_overrides::StyleRow;
+use degenview_pine::syntax::token::Diagnostic;
 use eframe::egui::{
     self, Align2, Color32, FontId, Pos2, Rect, Response, Sense, Shape, Stroke, StrokeKind, Vec2,
 };
@@ -928,7 +928,7 @@ impl ChartCard {
     pub(crate) fn pine_symbol_info(
         symbol: &str,
         source: DataSource,
-    ) -> crate::pine::compiler::program::SymbolInfo {
+    ) -> degenview_pine::compiler::program::SymbolInfo {
         body::symbol_info(symbol, source, ChartType::Candles, SessionMode::Regular)
     }
 

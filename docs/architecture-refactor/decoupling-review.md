@@ -105,9 +105,10 @@ Pine registry is fine because it is immutable. The mutable ones (`store::scripts
 
 In order of how much each one blocks a crate split or invites bugs:
 
-1. **Make `pine` a crate.** `degenview-bars` is a crate now and `pine` imports it, the market and
-   alert crates, `clock` (one function) and nothing of `model`, so it can move to `crates/pine`.
-   The tests that read `model::pine::bundled` and `ui::pine::report` move to the app with it.
+1. **Pine in its own crate.** Done: `degenview-bars` and `degenview-pine` are crates, `pine` imports
+   no app module, and `model` depends on it. The wall clock (`timenow`) is still read inside the
+   engine (`time::now_ms`, named in `layout_tests.rs`); injecting it through the session's `now_ms` is
+   the open piece.
 2. **A storage seam.** Give each domain that persists a small trait in its own layer (`AlertStore`,
    `PaperStore`, `SettingsStore`, …) and have `Store` implement them. Hosts, sync and MCP take the
    trait, so they can move to crates that don't depend on SQLite. This is the plan's "Store as

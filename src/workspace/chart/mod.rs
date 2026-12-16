@@ -932,9 +932,9 @@ pub(super) fn displayed_candles(candles: &[Kline], replay_ms: Option<i64>) -> &[
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pine::compiler::NoLibraries;
-    use crate::pine::runtime::execution::ExecutionController;
     use crate::workspace::test_support::candle;
+    use degenview_pine::compiler::NoLibraries;
+    use degenview_pine::runtime::execution::ExecutionController;
 
     /// A chart holding `times`, with a request for older candles outstanding that answers `page`.
     fn chart_awaiting_older(times: &[i64], page: Result<Vec<Kline>, ProviderError>) -> Chart {

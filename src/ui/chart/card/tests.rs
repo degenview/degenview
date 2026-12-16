@@ -157,9 +157,9 @@ fn scale_price_chart_only_fits_the_candles_and_leaves_a_script_off_the_scale() {
         future_bars: 10,
         values: vec![10.0],
         markers: vec![crate::ui::pine::geometry::ShownMarker {
-            location: crate::pine::outputs::MarkerLocation::AboveBar,
-            shape: crate::pine::outputs::MarkerShape::Square,
-            size: crate::pine::outputs::Size::Huge,
+            location: degenview_pine::outputs::MarkerLocation::AboveBar,
+            shape: degenview_pine::outputs::MarkerShape::Square,
+            size: degenview_pine::outputs::Size::Huge,
             character: false,
             lines: 0,
         }],
@@ -233,9 +233,9 @@ fn room_for_markers_is_added_over_the_highest_price_by_its_share_of_the_plot() {
     let before = bare.scale.y(highest);
     // A huge square over its bar: 75 points to its centre, half its 51, and 3 past it.
     let huge = crate::ui::pine::geometry::ShownMarker {
-        location: crate::pine::outputs::MarkerLocation::AboveBar,
-        shape: crate::pine::outputs::MarkerShape::Square,
-        size: crate::pine::outputs::Size::Huge,
+        location: degenview_pine::outputs::MarkerLocation::AboveBar,
+        shape: degenview_pine::outputs::MarkerShape::Square,
+        size: degenview_pine::outputs::Size::Huge,
         character: false,
         lines: 0,
     };
@@ -252,9 +252,9 @@ fn room_for_markers_is_added_over_the_highest_price_by_its_share_of_the_plot() {
     assert!((low(&roomy) - low(&bare)).abs() < 0.5);
     // A `label.new` bubble asks too, and beside a marker the larger of the two counts.
     let bubble = crate::ui::pine::geometry::ShownLabel {
-        style: crate::pine::outputs::LabelStyle::LabelDown,
-        size: crate::pine::outputs::Size::Huge,
-        yloc: crate::pine::outputs::YLocation::Price,
+        style: degenview_pine::outputs::LabelStyle::LabelDown,
+        size: degenview_pine::outputs::Size::Huge,
+        yloc: degenview_pine::outputs::YLocation::Price,
     };
     card.script_extent.labels = vec![bubble];
     assert_eq!(
@@ -284,11 +284,11 @@ fn room_for_markers_is_added_over_the_highest_price_by_its_share_of_the_plot() {
 
 #[test]
 fn a_script_panes_scale_makes_room_for_its_markers() {
-    use crate::pine::compiler::program::VisualOutput;
-    use crate::pine::outputs::{
+    use crate::ui::pine::geometry::VisibleBars;
+    use degenview_pine::compiler::program::VisualOutput;
+    use degenview_pine::outputs::{
         DISPLAY_PANE, MarkerKind, MarkerLocation, MarkerOutput, MarkerShape, Size,
     };
-    use crate::ui::pine::geometry::VisibleBars;
     let marker = |location| MarkerOutput {
         id: 0,
         kind: MarkerKind::Shape,

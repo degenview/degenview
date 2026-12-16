@@ -187,8 +187,8 @@ version is a fresh tag.
 ## Running tests
 
 - `cargo test` runs the default suite for every workspace package. CI passes `--workspace`
-  explicitly. Use `-p degenview`, `-p degenview-market` or `-p degenview-market-core` to test one.
-- `cargo test --features corpus` includes the slow Pine corpus (`src/pine/tests/corpus.rs`, about
+  explicitly. Use `-p degenview`, `-p degenview-pine`, `-p degenview-market` or `-p degenview-market-core` to test one.
+- `cargo test --features corpus` includes the slow Pine corpus (`crates/pine/src/tests/corpus.rs`, about
   295 scripts).
 - Live market tests use the app's network. Run `cargo test -p degenview --lib
   service::wiring::live_tests -- --ignored`. See [Market data](docs/agent-guides/market-data.md).
