@@ -113,6 +113,8 @@ struct Prompt {
     name: String,
     error: Option<String>,
     focus: bool,
+    /// The saved template the typed name belongs to, while the dialog asks whether to save over it.
+    replace: Option<TemplateId>,
 }
 
 /// What the template menu last did, shown beside it.
@@ -297,7 +299,8 @@ impl DrawingProperties {
             self.fresh = false;
         }
         // Escape and Return belong to an open calendar before they reach the dialog.
-        let calendar_open = self.calendar_open(ctx);
+        // So do they to the question whether to replace a template.
+        let calendar_open = self.calendar_open(ctx) || self.asking_to_replace();
         let window = egui::Window::new(tr!("Drawing properties"))
             .id(Id::unique(("drawing-properties", self.draft.id())))
             .title_bar(false)

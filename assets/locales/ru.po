@@ -27564,3 +27564,15 @@ msgstr "Начинается с AK для реального счёта и с PK
 #: src/ui/settings/broker_words.rs
 msgid "Shown once, when the key is generated"
 msgstr "Показывается один раз, при создании ключа"
+
+#: src/ui/drawing/properties/templates.rs
+msgid "Replace “{name}”?"
+msgstr "Заменить «{name}»?"
+
+#: src/ui/drawing/properties/templates.rs
+msgid "A template with that name already exists. Replacing it gives it this drawing's style. Drawings that already use it keep theirs."
+msgstr "Шаблон с таким именем уже существует. После замены он получит стиль этого рисунка. Рисунки, которые уже его используют, сохранят свой стиль."
+
+#: src/ui/drawing/properties/templates.rs
+msgid "Replaced “{name}”"
+msgstr "«{name}» заменён"

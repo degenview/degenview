@@ -85,6 +85,32 @@ impl TemplateBook {
         Ok(id)
     }
 
+    /// The template of `tool` that `name` would collide with: the same name once cleaned, ignoring
+    /// case. `None` for a name nothing uses, and for one that is not a valid name.
+    pub fn named(&self, tool: Tool, name: &str) -> Option<&DrawingTemplate> {
+        let name = clean_name(name).ok()?.to_lowercase();
+        self.templates
+            .iter()
+            .find(|template| template.tool == tool && template.name.to_lowercase() == name)
+    }
+
+    /// Gives the template `style`, keeping its name and id. This is saving over a template.
+    pub fn restyle(
+        &mut self,
+        id: TemplateId,
+        style: DrawingStyle,
+        now: i64,
+    ) -> Result<(), TemplateError> {
+        let template = self
+            .templates
+            .iter_mut()
+            .find(|template| template.id == id)
+            .ok_or(TemplateError::Missing)?;
+        template.style = style.sanitized();
+        template.updated_at = now;
+        Ok(())
+    }
+
     pub fn rename(&mut self, id: TemplateId, name: &str, now: i64) -> Result<(), TemplateError> {
         let name = clean_name(name)?;
         let tool = self.get(id).ok_or(TemplateError::Missing)?.tool;
@@ -167,6 +193,33 @@ mod tests {
             book.save(a, "Other", Tool::Rectangle, style(1.0), 7),
             Err(TemplateError::DuplicateName)
         );
+    }
+
+    #[test]
+    fn a_name_finds_the_template_it_would_collide_with() {
+        let mut book = TemplateBook::default();
+        book.save(1, "Support zone", Tool::Rectangle, style(2.0), 5)
+            .unwrap();
+        assert_eq!(
+            book.named(Tool::Rectangle, " support ZONE ").map(|t| t.id),
+            Some(1)
+        );
+        assert!(book.named(Tool::Ellipse, "Support zone").is_none());
+        assert!(book.named(Tool::Rectangle, "Resistance").is_none());
+        assert!(book.named(Tool::Rectangle, "  ").is_none());
+    }
+
+    #[test]
+    fn restyling_keeps_the_name_the_id_and_the_creation_time() {
+        let mut book = TemplateBook::default();
+        book.save(1, "Zone", Tool::Rectangle, style(2.0), 5)
+            .unwrap();
+        book.restyle(1, style(4.0), 9).unwrap();
+        let template = book.get(1).unwrap();
+        assert_eq!(template.name, "Zone");
+        assert_eq!(template.style.stroke.width, 4.0);
+        assert_eq!((template.created_at, template.updated_at), (5, 9));
+        assert_eq!(book.restyle(7, style(1.0), 9), Err(TemplateError::Missing));
     }
 
     #[test]

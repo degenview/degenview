@@ -25894,3 +25894,15 @@ msgstr "Beginnt mit AK für ein Live-Konto, mit PK für ein Paper-Konto"
 #: src/ui/settings/broker_words.rs
 msgid "Shown once, when the key is generated"
 msgstr "Wird nur einmal angezeigt, wenn der Schlüssel erzeugt wird"
+
+#: src/ui/drawing/properties/templates.rs
+msgid "Replace “{name}”?"
+msgstr "„{name}“ ersetzen?"
+
+#: src/ui/drawing/properties/templates.rs
+msgid "A template with that name already exists. Replacing it gives it this drawing's style. Drawings that already use it keep theirs."
+msgstr "Eine Vorlage mit diesem Namen gibt es bereits. Beim Ersetzen übernimmt sie den Stil dieser Zeichnung. Zeichnungen, die sie bereits nutzen, behalten ihren."
+
+#: src/ui/drawing/properties/templates.rs
+msgid "Replaced “{name}”"
+msgstr "„{name}“ ersetzt"
