@@ -1,6 +1,7 @@
 use super::content::insertion_index;
 use super::header::list_selector;
 use super::menus::{MENU_WIDTH, SUBMENU_WIDTH};
+use super::modals::import_window;
 use super::*;
 use crate::model::watchlist::layout::Flags;
 use crate::model::watchlist::quote::WatchlistQuote;
@@ -8,7 +9,7 @@ use crate::model::watchlist::{EntryId, Watchlist, WatchlistInstrument};
 use crate::ui::kit;
 use degenview_market_core::market::trend::DayVolume;
 use degenview_market_core::{DataSource, InstrumentId};
-use eframe::egui::{self, Pos2, Rect};
+use eframe::egui::{self, Id, Pos2, Rect};
 
 /// What each menu's rows need, measured with the real font: the constants above must not be
 /// narrower (a label would be cut) or more than a few points wider (blank space).
@@ -74,6 +75,135 @@ fn menu_widths_fit_their_rows() {
             "{name}: {have} is more than 12 pt wider than the {need} the rows need"
         );
     }
+}
+
+/// The sheet's height once it has settled, with `text` pasted in, and where its Import button
+/// ended up relative to the sheet.
+fn import_sheet_height(text: String) -> f32 {
+    let ctx = egui::Context::default();
+    crate::ui::theme::install_offscreen(&ctx);
+    let lists = lists();
+    let mut state = WatchlistSidebarState {
+        import_text: Some(text),
+        ..Default::default()
+    };
+    let flags = Flags::default();
+    let quote = |_: &InstrumentId| None;
+    let input = WatchlistSidebarInput {
+        volume: &|_| None,
+        fundamentals: &|_| None,
+        today: crate::model::chart::events::new_york(0).0,
+        lists: &lists,
+        flags: &flags,
+        quote: &quote,
+        trends: &HashMap::new(),
+        focused_market: None,
+        load_failed: false,
+        error: None,
+        import_report: None,
+    };
+    let mut actions = Vec::new();
+    for _ in 0..8 {
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::pos2(0.0, 0.0),
+                    egui::vec2(900.0, 700.0),
+                )),
+                ..Default::default()
+            },
+            |ui| import_window(ui.ctx(), &mut state, &input, Some(&lists[0]), &mut actions),
+        );
+        output.textures_delta.clear();
+    }
+    ctx.memory(|memory| {
+        memory
+            .area_rect(Id::new("watchlist-import"))
+            .map_or(0.0, |rect| rect.height())
+    })
+}
+
+#[test]
+fn a_long_pasted_list_does_not_push_the_buttons_out_of_the_import_sheet() {
+    let empty = import_sheet_height(String::new());
+    assert!(empty > 200.0, "the sheet laid out: {empty}");
+    let long: String = (0..4000)
+        .map(|n| format!("BINANCE:COIN{n}USDT.P\n"))
+        .collect();
+    let pasted = import_sheet_height(long);
+    assert!(
+        (pasted - empty).abs() < 0.5,
+        "the sheet is {pasted} high with a long list and {empty} with none: the Import and \
+         Cancel buttons leave the sheet"
+    );
+}
+
+#[test]
+fn the_import_box_takes_a_click_below_its_text_and_typing() {
+    let ctx = egui::Context::default();
+    crate::ui::theme::install_offscreen(&ctx);
+    let lists = lists();
+    let mut state = WatchlistSidebarState {
+        import_text: Some("BINANCE:BTCUSDT\n".into()),
+        ..Default::default()
+    };
+    let flags = Flags::default();
+    let quote = |_: &InstrumentId| None;
+    let input = WatchlistSidebarInput {
+        volume: &|_| None,
+        fundamentals: &|_| None,
+        today: crate::model::chart::events::new_york(0).0,
+        lists: &lists,
+        flags: &flags,
+        quote: &quote,
+        trends: &HashMap::new(),
+        focused_market: None,
+        load_failed: false,
+        error: None,
+        import_report: None,
+    };
+    let mut actions = Vec::new();
+    let mut frame = |state: &mut WatchlistSidebarState, events: Vec<egui::Event>| {
+        let mut output = ctx.run_ui(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::pos2(0.0, 0.0),
+                    egui::vec2(900.0, 700.0),
+                )),
+                events,
+                ..Default::default()
+            },
+            |ui| import_window(ui.ctx(), state, &input, Some(&lists[0]), &mut actions),
+        );
+        output.textures_delta.clear();
+    };
+    for _ in 0..4 {
+        frame(&mut state, Vec::new());
+    }
+    let sheet = ctx
+        .memory(|memory| memory.area_rect(Id::new("watchlist-import")))
+        .unwrap();
+    // Well under the one line of text, inside the 155 pt box (it spans about 140 to 280).
+    let at = Pos2::new(sheet.center().x, sheet.top() + 250.0);
+    let button = |pressed| egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    frame(&mut state, vec![egui::Event::PointerMoved(at)]);
+    frame(&mut state, vec![button(true)]);
+    frame(&mut state, vec![button(false)]);
+    frame(
+        &mut state,
+        vec![egui::Event::Text("COINBASE:ETH-USD".into())],
+    );
+    frame(&mut state, Vec::new());
+    let text = state.import_text.as_deref().unwrap_or_default();
+    assert!(
+        text.contains("COINBASE:ETH-USD"),
+        "a click in the box, below its text, focuses it for typing; the box holds {text:?}"
+    );
 }
 
 fn lists() -> Vec<Watchlist> {

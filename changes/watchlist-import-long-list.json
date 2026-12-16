@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Importing a long list of symbols into a watchlist no longer pushes the Import button out of view: the paste box now scrolls.",
+      "de": "Beim Import einer langen Symbolliste in eine Watchlist verschwindet die Schaltfläche „Importieren“ nicht mehr: Das Eingabefeld scrollt jetzt.",
+      "es": "Importar una lista larga de símbolos en una lista de seguimiento ya no deja el botón Importar fuera de la vista: el cuadro de texto ahora se desplaza.",
+      "ru": "При импорте длинного списка символов в список наблюдения кнопка «Импорт» больше не пропадает из виду: поле вставки теперь прокручивается.",
+      "zh": "向自选列表导入很长的品种列表时，“导入”按钮不再被挤出视野：粘贴框现在可以滚动。"
+    }
+  }
+]
