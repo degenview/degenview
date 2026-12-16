@@ -361,4 +361,97 @@ mod tests {
         assert_eq!(described(tf(30, TimeUnit::Second)), "30-second candles");
         assert_eq!(described(Timeframe::SECOND_1), "One-second candles");
     }
+
+    /// Each variant's English name, as the methods these functions replaced wrote them: a name on
+    /// the wrong arm would show a person the wrong thing in a menu and no catalog check would see it.
+    #[test]
+    fn every_chart_kind_name_is_the_one_the_menus_always_showed() {
+        for (value, name) in [
+            (ChartGroup::Standard, "Standard"),
+            (ChartGroup::LinesAndAreas, "Lines & Areas"),
+            (ChartGroup::PriceBased, "Price-Based"),
+        ] {
+            assert_eq!(chart_group(value), name, "{value:?}");
+        }
+        for (value, name) in [
+            (ChartType::Candles, "Candles"),
+            (ChartType::HollowCandles, "Hollow Candles"),
+            (ChartType::Bars, "Bars"),
+            (ChartType::HighLowBars, "High-Low Bars"),
+            (ChartType::VolumeCandles, "Volume Candles"),
+            (ChartType::HeikinAshi, "Heikin Ashi"),
+            (ChartType::Renko, "Renko"),
+            (ChartType::Kagi, "Kagi"),
+            (ChartType::LineBreak, "Line Break"),
+            (ChartType::PointAndFigure, "Point & Figure"),
+            (ChartType::Range, "Range"),
+            (ChartType::Line, "Line"),
+            (ChartType::LineWithMarkers, "Line with Markers"),
+            (ChartType::StepLine, "Step Line"),
+            (ChartType::Area, "Area"),
+            (ChartType::HlcArea, "HLC Area"),
+            (ChartType::Baseline, "Baseline"),
+            (ChartType::Columns, "Columns"),
+        ] {
+            assert_eq!(chart_type(value), name, "{value:?}");
+        }
+        for (value, name) in [
+            (PriceSource::Open, "Open"),
+            (PriceSource::High, "High"),
+            (PriceSource::Low, "Low"),
+            (PriceSource::Close, "Close"),
+            (PriceSource::Hl2, "HL2"),
+            (PriceSource::Hlc3, "HLC3"),
+            (PriceSource::Ohlc4, "OHLC4"),
+        ] {
+            assert_eq!(price_source(value), name, "{value:?}");
+        }
+        for (value, name) in [
+            (LineDash::Solid, "Solid"),
+            (LineDash::Dashed, "Dashed"),
+            (LineDash::Dotted, "Dotted"),
+        ] {
+            assert_eq!(line_dash(value), name, "{value:?}");
+        }
+        for (value, name) in [
+            (SizeMethod::Traditional, "Traditional"),
+            (SizeMethod::Atr, "ATR"),
+            (SizeMethod::Percent, "Percent of price"),
+        ] {
+            assert_eq!(size_method(value), name, "{value:?}");
+        }
+        for (value, name) in [
+            (ConstructionSource::Close, "Close"),
+            (ConstructionSource::HighLow, "High/Low"),
+        ] {
+            assert_eq!(construction_source(value), name, "{value:?}");
+        }
+    }
+
+    #[test]
+    fn every_session_name_is_the_one_the_menus_always_showed() {
+        for (session, button, name) in [
+            (SessionMode::Regular, "RTH", "Regular"),
+            (SessionMode::Extended, "ETH", "Extended"),
+            (SessionMode::Hours24, "24h", "24 hours"),
+            (SessionMode::Hours23, "23h", "23 hours"),
+        ] {
+            assert_eq!(session_button(session), button, "{session:?}");
+            assert_eq!(session_name(session), name, "{session:?}");
+        }
+    }
+
+    #[test]
+    fn the_reasons_a_market_cannot_show_a_chart_type_are_worded_as_before() {
+        for (reason, text) in [
+            (Unsupported::DrawnAsLine, "This market is drawn as a line"),
+            (Unsupported::NoVolume, "This source reports no volume"),
+            (
+                Unsupported::NoVolumeHere,
+                "This market has no volume at this timeframe",
+            ),
+        ] {
+            assert_eq!(unsupported_reason(reason), text, "{reason:?}");
+        }
+    }
 }
