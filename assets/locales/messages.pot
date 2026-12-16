@@ -366,8 +366,16 @@ msgstr ""
 msgid "A SOCKS5 proxy; it looks up host names itself."
 msgstr ""
 
+#: src/ui/settings/data_sources/kinds.rs
+msgid "A SQLite file or a PostgreSQL server, read with a query."
+msgstr ""
+
 #: src/ui/settings/broker_words.rs
 msgid "A UUID, 36 characters with dashes"
+msgstr ""
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "A WebSocket that sends JSON messages as things happen."
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
@@ -433,6 +441,10 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "A day is the trading day, from 17:00 to 17:00 in New York."
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "A demo account works."
 msgstr ""
 
 #: src/service/update/install/portable_binary.rs
@@ -917,6 +929,10 @@ msgstr ""
 msgid "Add Logpoint…"
 msgstr ""
 
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Add MetaTrader 5…"
+msgstr ""
+
 #: src/ui/watchlist/sidebar/header.rs
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Add Section…"
@@ -960,17 +976,11 @@ msgstr ""
 msgid "Add a data source"
 msgstr ""
 
-#: src/ui/settings/data_sources/mod.rs
+#: src/ui/settings/data_sources/kinds.rs
 msgid "Add a database…"
 msgstr ""
 
-#: src/ui/settings/data_sources/mod.rs
-msgid ""
-"Add a file, a web API, a stream, a database or data your own programs send, "
-"and chart it like any market."
-msgstr ""
-
-#: src/ui/settings/data_sources/mod.rs
+#: src/ui/settings/data_sources/kinds.rs
 msgid "Add a file…"
 msgstr ""
 
@@ -987,7 +997,7 @@ msgstr ""
 msgid "Add a push source"
 msgstr ""
 
-#: src/ui/settings/data_sources/mod.rs
+#: src/ui/settings/data_sources/kinds.rs
 msgid "Add a push source…"
 msgstr ""
 
@@ -999,7 +1009,7 @@ msgstr ""
 msgid "Add a stock, crypto, or prediction-market item to follow it here."
 msgstr ""
 
-#: src/ui/settings/data_sources/mod.rs
+#: src/ui/settings/data_sources/kinds.rs
 msgid "Add a stream…"
 msgstr ""
 
@@ -1015,7 +1025,7 @@ msgstr ""
 msgid "Add a transaction to see what it is worth."
 msgstr ""
 
-#: src/ui/settings/data_sources/mod.rs
+#: src/ui/settings/data_sources/kinds.rs
 msgid "Add a web API…"
 msgstr ""
 
@@ -1782,6 +1792,11 @@ msgstr ""
 msgid ""
 "An address or a range, like 192.168.1.20 or 10.0.0.0/8. A request from "
 "anywhere else is refused as if the token were wrong."
+msgstr ""
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid ""
+"An address that answers with JSON, JSON Lines or CSV, asked again and again."
 msgstr ""
 
 #: src/model/labels.rs
@@ -3079,6 +3094,10 @@ msgstr ""
 msgid ""
 "CSV, JSON, JSON Lines and Parquet files. The file stays where it is and is "
 "only read."
+msgstr ""
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "CSV, JSON, JSON Lines or Parquet, read where it is."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -4588,6 +4607,10 @@ msgstr ""
 msgid "Connect Alpaca to chart US stocks and ETFs in DegenView."
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Connect MetaTrader 5"
+msgstr ""
+
 #: src/ui/settings/window.rs
 msgid "Connect Oanda to chart forex, metals and index CFDs in DegenView."
 msgstr ""
@@ -5762,6 +5785,11 @@ msgstr ""
 msgid "Data is delayed"
 msgstr ""
 
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Data your own programs send to DegenView."
+msgstr ""
+
+#: src/ui/settings/data_sources/kinds.rs
 #: src/ui/settings/data_sources/sheet/database.rs
 msgid "Database"
 msgstr ""
@@ -6602,12 +6630,20 @@ msgstr ""
 msgid "Download PNG"
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Download and open the DegenView MT5 Bridge"
+msgstr ""
+
 #: src/ui/settings/tiingo.rs
 msgid "Download history in the background"
 msgstr ""
 
 #: src/model/chart/snapshot/mod.rs
 msgid "Download image"
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Download the bridge"
 msgstr ""
 
 #: src/ui/settings/storage.rs
@@ -7980,6 +8016,7 @@ msgid "Figures in {currency}"
 msgstr ""
 
 #: src/pine_studio/menu_bar/mod.rs
+#: src/ui/settings/data_sources/kinds.rs
 msgid "File"
 msgstr ""
 
@@ -9571,6 +9608,10 @@ msgstr ""
 msgid "In profit"
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
+msgid "In the bridge, set the DegenView address to http://127.0.0.1:{port}."
+msgstr ""
+
 #: src/ui/chart/settings/compare.rs
 msgid ""
 "In the symbol search (⌘K), ⌥↵ adds the highlighted market to this chart."
@@ -10769,6 +10810,10 @@ msgstr ""
 msgid "Live market value"
 msgstr ""
 
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Live prices from your MetaTrader 5 account, through a small bridge app."
+msgstr ""
+
 #: src/ui/setup/words.rs
 msgid ""
 "Live quotes and candles for US stocks and ETFs from an official feed, with "
@@ -10942,6 +10987,10 @@ msgstr ""
 msgid "Log a message instead of stopping"
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Log in to your account in MetaTrader 5"
+msgstr ""
+
 #: src/model/chart/price_scale.rs
 msgid "Logarithmic"
 msgstr ""
@@ -11097,6 +11146,10 @@ msgstr ""
 msgid ""
 "MCP credentials cannot be protected against edits to the database on this "
 "computer ({error})"
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "MOEX markets are written like SBER or GAZP"
 msgstr ""
 
 #: src/ui/settings/mcp/security.rs
@@ -11427,6 +11480,16 @@ msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Messages to send once connected, one a line"
+msgstr ""
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "MetaTrader 5"
+msgstr ""
+
+#: src/host/custom/mod.rs
+msgid ""
+"MetaTrader 5 is already set up. To connect it again, use More ▸ New token…"
+" on its card."
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
@@ -12285,10 +12348,6 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No data series yet"
-msgstr ""
-
-#: src/ui/settings/data_sources/mod.rs
-msgid "No data sources yet"
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
@@ -13302,6 +13361,12 @@ msgid_plural "{count} earlier events. Zoom in to separate them."
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/settings/data_sources/push.rs
+msgid ""
+"One file, nothing to install. It runs on Windows, on the computer that runs "
+"MetaTrader 5 and DegenView."
+msgstr ""
+
 #: src/trading/broker/commands.rs
 msgid "One order could not be found (it may already be finished)."
 msgstr ""
@@ -14027,6 +14092,10 @@ msgstr ""
 msgid "Paste the link of another post on X."
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Paste this token into the bridge and press Start"
+msgstr ""
+
 #: src/workspace/chart/context/mod.rs
 msgid "Pasted {count} drawing."
 msgid_plural "Pasted {count} drawings."
@@ -14234,6 +14303,10 @@ msgstr ""
 
 #: src/ui/replay/date_sheet.rs
 msgid "Pick the moment the chart rewinds to."
+msgstr ""
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Pick where the data comes from."
 msgstr ""
 
 #: src/model/drawings/style.rs
@@ -15026,6 +15099,10 @@ msgstr ""
 msgid "Purple"
 msgstr ""
 
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Push source"
+msgstr ""
+
 #: src/ui/webhook/editor.rs
 msgid "Put the secret in the URL or in a header"
 msgstr ""
@@ -15322,6 +15399,10 @@ msgstr ""
 
 #: src/ui/fundamentals/labels.rs
 msgid "Receivables"
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Receiving"
 msgstr ""
 
 #: src/pine_studio/preview/market_picker.rs
@@ -18610,6 +18691,10 @@ msgid_plural "Strategy · {count} trades"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Stream"
+msgstr ""
+
 #: src/ui/chart/settings/appearance.rs
 msgid "Stretches where the price falls."
 msgstr ""
@@ -19350,6 +19435,12 @@ msgstr ""
 
 #: src/ui/market_flow/book/mod.rs
 msgid "The book is shown again as soon as it is back."
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid ""
+"The bridge asks for your broker's clock. If you are unsure, leave it on Detect"
+" automatically and start it while the market is open."
 msgstr ""
 
 #: src/ui/broker/panel.rs
@@ -22199,10 +22290,6 @@ msgstr ""
 msgid "VCI markets are written like FPT or VNINDEX"
 msgstr ""
 
-#: src/model/watchlist/text.rs
-msgid "MOEX markets are written like SBER or GAZP"
-msgstr ""
-
 #: src/ui/settings/graphics.rs
 msgid "VSync"
 msgstr ""
@@ -22479,6 +22566,10 @@ msgstr ""
 msgid "Waiting for liquidations"
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Waiting for the bridge to connect…"
+msgstr ""
+
 #: src/model/broker/chart.rs
 msgid "Waiting for the broker's connection. Orders are paused until it is back."
 msgstr ""
@@ -22679,6 +22770,10 @@ msgstr ""
 
 #: src/ui/chart/picker_kit/suggestions.rs
 msgid "Weather"
+msgstr ""
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Web API"
 msgstr ""
 
 #: src/ui/webhook/editor.rs
@@ -25813,10 +25908,6 @@ msgid "{symbol} alert: {condition} {target}, {status}"
 msgstr ""
 
 #: src/host/mcp/confirmation.rs
-msgid "{symbol} crosses {price}"
-msgstr ""
-
-#: src/host/mcp/confirmation.rs
 #: src/mcp/alert/mod.rs
 msgid "{symbol} crosses above {price}"
 msgstr ""
@@ -25824,6 +25915,11 @@ msgstr ""
 #: src/host/mcp/confirmation.rs
 #: src/mcp/alert/mod.rs
 msgid "{symbol} crosses below {price}"
+msgstr ""
+
+#: src/host/mcp/confirmation.rs
+#: src/mcp/alert/mod.rs
+msgid "{symbol} crosses {price}"
 msgstr ""
 
 #: src/host/mcp/confirmation.rs
@@ -25879,15 +25975,15 @@ msgid "{ticker} Transactions"
 msgstr ""
 
 #: src/model/alert/draft/mod.rs
-msgid "{ticker} crosses {price}"
-msgstr ""
-
-#: src/model/alert/draft/mod.rs
 msgid "{ticker} crosses above {price}"
 msgstr ""
 
 #: src/model/alert/draft/mod.rs
 msgid "{ticker} crosses below {price}"
+msgstr ""
+
+#: src/model/alert/draft/mod.rs
+msgid "{ticker} crosses {price}"
 msgstr ""
 
 #: src/model/alert/draft/mod.rs

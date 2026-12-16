@@ -1045,10 +1045,6 @@ msgid "Add a database…"
 msgstr "添加数据库…"
 
 #: src/ui/settings/data_sources/mod.rs
-msgid "Add a file, a web API, a stream, a database or data your own programs send, and chart it like any market."
-msgstr "添加文件、网络 API、数据流、数据库或您自己的程序发送的数据，像任何市场一样绘制图表。"
-
-#: src/ui/settings/data_sources/mod.rs
 msgid "Add a file…"
 msgstr "添加文件…"
 
@@ -10237,10 +10233,6 @@ msgstr "Alpaca 免费的 {feed} 数据源中没有 {symbol} 的数据。"
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No data series yet"
 msgstr "还没有数据序列"
-
-#: src/ui/settings/data_sources/mod.rs
-msgid "No data sources yet"
-msgstr "暂无数据源"
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "No day in these bars can answer this question."
@@ -24922,3 +24914,99 @@ msgstr "UUID，36 个字符，带连字符"
 #: src/ui/settings/broker_words.rs
 msgid "The one you chose when you created the key"
 msgstr "创建密钥时您设置的那个"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "A demo account works."
+msgstr "模拟账户也可以。"
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add MetaTrader 5…"
+msgstr "添加 MetaTrader 5…"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Connect MetaTrader 5"
+msgstr "连接 MetaTrader 5"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Download and open the DegenView MT5 Bridge"
+msgstr "下载并打开 DegenView MT5 Bridge"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Download the bridge"
+msgstr "下载 Bridge"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Log in to your account in MetaTrader 5"
+msgstr "在 MetaTrader 5 中登录你的账户"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "In the bridge, set the DegenView address to http://127.0.0.1:{port}."
+msgstr "在 Bridge 中，将 DegenView 地址设为 http://127.0.0.1:{port}。"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "One file, nothing to install. It runs on Windows, on the computer that runs MetaTrader 5 and DegenView."
+msgstr "只有一个文件，无需安装。它在 Windows 上运行，与 MetaTrader 5 和 DegenView 在同一台电脑上。"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Paste this token into the bridge and press Start"
+msgstr "将此令牌粘贴到 Bridge 中并点击 Start"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Receiving"
+msgstr "接收中"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "The bridge asks for your broker's clock. If you are unsure, leave it on Detect automatically and start it while the market is open."
+msgstr "Bridge 会询问你的经纪商的时钟。如果不确定，请保持 Detect automatically，并在市场开盘时启动。"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Waiting for the bridge to connect…"
+msgstr "正在等待 Bridge 连接…"
+
+#: src/host/custom/mod.rs
+msgid "MetaTrader 5 is already set up. To connect it again, use More ▸ New token… on its card."
+msgstr "MetaTrader 5 已设置好。要重新连接，请在其卡片上选择“更多 ▸ 新令牌…”。"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Web API"
+msgstr "网络 API"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Stream"
+msgstr "数据流"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Push source"
+msgstr "推送数据源"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "MetaTrader 5"
+msgstr "MetaTrader 5"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "CSV, JSON, JSON Lines or Parquet, read where it is."
+msgstr "CSV、JSON、JSON Lines 或 Parquet 文件，就地读取。"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "An address that answers with JSON, JSON Lines or CSV, asked again and again."
+msgstr "返回 JSON、JSON Lines 或 CSV 的地址，会被反复请求。"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "A WebSocket that sends JSON messages as things happen."
+msgstr "一个 WebSocket，事件发生时即发送 JSON 消息。"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "A SQLite file or a PostgreSQL server, read with a query."
+msgstr "SQLite 文件或 PostgreSQL 服务器，通过查询读取。"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Data your own programs send to DegenView."
+msgstr "你自己的程序发送给 DegenView 的数据。"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Live prices from your MetaTrader 5 account, through a small bridge app."
+msgstr "来自你的 MetaTrader 5 账户的实时价格，通过一个小型桥接应用。"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Pick where the data comes from."
+msgstr "选择数据的来源。"
