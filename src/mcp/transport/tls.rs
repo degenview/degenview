@@ -440,6 +440,28 @@ mod tests {
     }
 
     #[test]
+    fn a_bad_tls_file_is_reported_in_the_language_in_use() {
+        use crate::i18n::{Locale, with_locale};
+        let english = TlsIdentity::from_file_text("garbage").unwrap_err();
+        assert_eq!(english, "The TLS file has no address line");
+        let pseudo = with_locale(Locale::PSEUDO, || {
+            TlsIdentity::from_file_text("garbage").unwrap_err()
+        });
+        assert_ne!(pseudo, english, "worded outside tr!");
+        // A certificate for another address is refused with a message that names both.
+        let identity = TlsIdentity::generate(address()).unwrap();
+        let other: IpAddr = "10.0.0.9".parse().unwrap();
+        let text = identity.to_file_text();
+        let moved = text.replacen(&address().to_string(), &other.to_string(), 1);
+        let english = TlsIdentity::from_file_text(&moved).unwrap_err();
+        let pseudo = with_locale(Locale::PSEUDO, || {
+            TlsIdentity::from_file_text(&moved).unwrap_err()
+        });
+        assert_ne!(pseudo, english, "worded outside tr!");
+        assert!(english.contains("10.0.0.9"), "{english}");
+    }
+
+    #[test]
     fn a_generated_identity_builds_a_server_config() {
         let identity = TlsIdentity::generate(address()).unwrap();
         let config = identity.server_config().unwrap();

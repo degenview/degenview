@@ -260,6 +260,62 @@ fn the_page_and_both_sheets_lay_out_without_acting_on_their_own() {
     }
 }
 
+/// The page and both permission sheets in the pseudo-locale (40% longer than English): no text is
+/// cut short, and the permission rows read in that language, not the English a client is sent.
+#[test]
+fn the_page_and_the_permission_sheets_fit_a_language_longer_than_english() {
+    use crate::i18n::{Locale, with_locale};
+    use crate::ui::render_tests::Screen;
+
+    let status = McpStatus::Running { port: 8765 };
+    let settings = McpSettings {
+        enabled: true,
+        port: 8765,
+        ..McpSettings::default()
+    };
+    let clients = [client("b", "Automation", PermissionSet::everything())];
+    let global = PermissionSet::read_only();
+    let input = sample(&status, &settings, &clients, &global);
+
+    with_locale(Locale::PSEUDO, || {
+        for editing in [
+            None,
+            Some(Editing::Maximum),
+            Some(Editing::Client("b".into())),
+        ] {
+            let mut state = McpSettingsState::default();
+            state.sheet = editing.clone();
+            let mut screen = Screen::new(vec2(720.0, 1400.0));
+            let mut actions = Vec::new();
+            let mut last = None;
+            for _ in 0..3 {
+                last = Some(screen.run(Vec::new(), |ui| {
+                    egui::ScrollArea::vertical()
+                        .show(ui, |ui| body(ui, &mut state, &input, &mut actions));
+                }));
+            }
+            let last = last.expect("drawn");
+            assert!(actions.is_empty(), "{editing:?} acts on its own");
+            assert!(
+                Screen::truncated_text(&last).is_empty(),
+                "{editing:?}: {:?}",
+                Screen::truncated_text(&last)
+            );
+            if editing.is_some() {
+                let words = Screen::words(&last).join("\n");
+                assert!(
+                    words.contains(&Permission::ChartsRead.local_title()),
+                    "{editing:?} does not show the permission name in the language in use"
+                );
+                assert_ne!(
+                    Permission::ChartsRead.local_title(),
+                    Permission::ChartsRead.title()
+                );
+            }
+        }
+    });
+}
+
 #[test]
 fn an_interface_is_one_address_of_this_mac_never_loopback_or_all_of_them() {
     assert_eq!(
