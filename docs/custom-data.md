@@ -375,6 +375,13 @@ the sample rows read as, so a wrong column or format shows at once) and the symb
 proposed from the file; for a plain candle or price file a person only presses Continue and Add.
 A file with a column naming its series becomes one symbol per name found in the first rows.
 
+With no source yet the page shows one card per kind (`data_sources/kinds.rs`: File, Web API, Stream,
+Database, Push source, MetaTrader 5), so nothing has to be opened to see what can be added; once there
+is a source, **Add a source** opens a menu of the same kinds. Both are built from `Kind::ALL`: a new
+kind is added there once, with its icon, titles, one-line detail and what starts it. The cards are two
+columns, one below 430 points, all as tall as the tallest in the language in use; a detail longer than
+three lines is cut.
+
 Adding a web API takes the same steps with a request in place of the file: the address, the sign-in
 and "Test request", which sends it once. Continue is offered only for the request as tested.
 
@@ -383,6 +390,17 @@ Adding a database takes them too, with the file or server and the query in place
 
 A push source has a sheet of its own: a name, the port and what programs may do. Its token and the
 commands to send with it are shown once.
+
+**Add MetaTrader 5…** skips the form: `host::custom::push::metatrader` adds a push source named
+"MetaTrader 5" (adds symbols, removes none) and opens the sheet with the steps for the
+[DegenView MT5 Bridge](https://github.com/degenview/mt5-bridge) beside the token. The sheet looks the
+source up in the page's rows while it is open: **Waiting for the bridge to connect…** until the bridge
+has registered a symbol, then **Receiving** with the symbols and what arrived. A source is not marked
+as made for the bridge (`PushSheet::preset` lives only in the sheet), so **New token…** later shows
+the general sheet. Choosing **Add MetaTrader 5…** again does not add a second source: a source of that
+name that holds no symbols (nothing ever sent to it) gets a new token and its sheet; one that holds
+symbols is left alone, because replacing its token would cut off a running bridge, and a line says
+where to make a new one (`push::metatrader`, `MetaTrader::InUse`). The bridge sends to port 8766 unless told; another port adds a line saying so.
 
 Each source shows its state, symbols, file, how much it holds and which days, and rows refused.
 It can be switched off, read now, edited, duplicated, cleared or removed. Removing takes its

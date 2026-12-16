@@ -1048,10 +1048,6 @@ msgid "Add a database…"
 msgstr "Datenbank hinzufügen…"
 
 #: src/ui/settings/data_sources/mod.rs
-msgid "Add a file, a web API, a stream, a database or data your own programs send, and chart it like any market."
-msgstr "Fügen Sie eine Datei, eine Web-API, einen Datenstrom, eine Datenbank oder Daten Ihrer eigenen Programme hinzu und zeigen Sie sie wie jeden Markt im Chart."
-
-#: src/ui/settings/data_sources/mod.rs
 msgid "Add a file…"
 msgstr "Datei hinzufügen…"
 
@@ -10273,10 +10269,6 @@ msgstr "Für {symbol} sind im kostenlosen {feed}-Feed von Alpaca keine Daten ver
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No data series yet"
 msgstr "Noch keine Datenreihen"
-
-#: src/ui/settings/data_sources/mod.rs
-msgid "No data sources yet"
-msgstr "Noch keine Datenquellen"
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "No day in these bars can answer this question."
@@ -25206,3 +25198,635 @@ msgstr "Eine UUID, 36 Zeichen mit Bindestrichen"
 #: src/ui/settings/broker_words.rs
 msgid "The one you chose when you created the key"
 msgstr "Die, die du beim Erstellen des Schlüssels gewählt hast"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "A demo account works."
+msgstr "Ein Demokonto genügt."
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add MetaTrader 5…"
+msgstr "MetaTrader 5 hinzufügen…"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Connect MetaTrader 5"
+msgstr "MetaTrader 5 verbinden"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Download and open the DegenView MT5 Bridge"
+msgstr "DegenView MT5 Bridge herunterladen und öffnen"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Download the bridge"
+msgstr "Bridge herunterladen"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Log in to your account in MetaTrader 5"
+msgstr "In MetaTrader 5 bei deinem Konto anmelden"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "In the bridge, set the DegenView address to http://127.0.0.1:{port}."
+msgstr "Setze in der Bridge die DegenView-Adresse auf http://127.0.0.1:{port}."
+
+#: src/ui/settings/data_sources/push.rs
+msgid "One file, nothing to install. It runs on Windows, on the computer that runs MetaTrader 5 and DegenView."
+msgstr "Eine einzelne Datei, nichts zu installieren. Sie läuft unter Windows, auf dem Computer, auf dem MetaTrader 5 und DegenView laufen."
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Paste this token into the bridge and press Start"
+msgstr "Füge dieses Token in die Bridge ein und drücke Start"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Receiving"
+msgstr "Empfängt"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "The bridge asks for your broker's clock. If you are unsure, leave it on Detect automatically and start it while the market is open."
+msgstr "Die Bridge fragt nach der Uhr deines Brokers. Wenn du unsicher bist, lasse Detect automatically eingestellt und starte sie bei geöffnetem Markt."
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Waiting for the bridge to connect…"
+msgstr "Warte darauf, dass sich die Bridge verbindet…"
+
+#: src/host/custom/mod.rs
+msgid "MetaTrader 5 is already set up. To connect it again, use More ▸ New token… on its card."
+msgstr "MetaTrader 5 ist schon eingerichtet. Um es erneut zu verbinden, wähle auf seiner Karte Mehr ▸ Neues Token…."
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Web API"
+msgstr "Web-API"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Stream"
+msgstr "Stream"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Push source"
+msgstr "Push-Quelle"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "MetaTrader 5"
+msgstr "MetaTrader 5"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "CSV, JSON, JSON Lines or Parquet, read where it is."
+msgstr "CSV, JSON, JSON Lines oder Parquet, gelesen, wo die Datei liegt."
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "An address that answers with JSON, JSON Lines or CSV, asked again and again."
+msgstr "Eine Adresse, die mit JSON, JSON Lines oder CSV antwortet und immer wieder abgefragt wird."
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "A WebSocket that sends JSON messages as things happen."
+msgstr "Ein WebSocket, der JSON-Nachrichten sendet, sobald etwas passiert."
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "A SQLite file or a PostgreSQL server, read with a query."
+msgstr "Eine SQLite-Datei oder ein PostgreSQL-Server, gelesen mit einer Abfrage."
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Data your own programs send to DegenView."
+msgstr "Daten, die deine eigenen Programme an DegenView senden."
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Live prices from your MetaTrader 5 account, through a small bridge app."
+msgstr "Live-Kurse von deinem MetaTrader-5-Konto, über eine kleine Bridge-App."
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Pick where the data comes from."
+msgstr "Wähle, woher die Daten kommen."
+
+#: src/model/mcp/mod.rs
+msgid "A broadcast address cannot be listened on"
+msgstr "Auf einer Broadcast-Adresse kann nicht gelauscht werden"
+
+#: src/model/mcp/mod.rs
+msgid "A multicast address cannot be listened on"
+msgstr "Auf einer Multicast-Adresse kann nicht gelauscht werden"
+
+#: src/mcp/transport/tls.rs
+msgid "Another DegenView has held {path} for {count} second; try again in a moment"
+msgid_plural "Another DegenView has held {path} for {count} seconds; try again in a moment"
+msgstr[0] "Ein anderes DegenView hält {path} seit {count} Sekunde gesperrt; versuche es gleich noch einmal"
+msgstr[1] "Ein anderes DegenView hält {path} seit {count} Sekunden gesperrt; versuche es gleich noch einmal"
+
+#: src/host/mcp/mod.rs
+msgid "At most {count} client is supported"
+msgid_plural "At most {count} clients are supported"
+msgstr[0] "Höchstens {count} Client wird unterstützt"
+msgstr[1] "Höchstens {count} Clients werden unterstützt"
+
+#: src/host/mcp/mod.rs
+msgid "Choose a port between 1024 and 65535"
+msgstr "Wähle einen Port zwischen 1024 und 65535"
+
+#: src/host/mcp/mod.rs
+msgid "Could not clear the activity log"
+msgstr "Das Aktivitätsprotokoll konnte nicht geleert werden"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not clear {path}: {error}"
+msgstr "{path} konnte nicht geleert werden: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not configure TLS: {error}"
+msgstr "TLS konnte nicht eingerichtet werden: {error}"
+
+#: src/mcp/mod.rs
+msgid "Could not configure the listener: {error}"
+msgstr "Der Listener konnte nicht eingerichtet werden: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not create {path}: {error}"
+msgstr "{path} konnte nicht erstellt werden: {error}"
+
+#: src/mcp/mod.rs
+msgid "Could not listen on port {port}: {error}"
+msgstr "Auf Port {port} kann nicht gelauscht werden: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not lock {path}: {error}"
+msgstr "{path} konnte nicht gesperrt werden: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not make a certificate: {error}"
+msgstr "Es konnte kein Zertifikat erstellt werden: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not make a key: {error}"
+msgstr "Es konnte kein Schlüssel erstellt werden: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not open {path}: {error}"
+msgstr "{path} konnte nicht geöffnet werden: {error}"
+
+#: src/mcp/mod.rs
+msgid "Could not read the listening address: {error}"
+msgstr "Die Adresse, auf der gelauscht wird, konnte nicht gelesen werden: {error}"
+
+#: src/host/mcp/mod.rs
+msgid "Could not save the MCP clients"
+msgstr "Die MCP-Clients konnten nicht gespeichert werden"
+
+#: src/host/mcp/mod.rs
+msgid "Could not save the MCP permissions"
+msgstr "Die MCP-Berechtigungen konnten nicht gespeichert werden"
+
+#: src/host/mcp/mod.rs
+msgid "Could not save the MCP settings"
+msgstr "Die MCP-Einstellungen konnten nicht gespeichert werden"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not save {path}: {error}"
+msgstr "{path} konnte nicht gespeichert werden: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not sign the certificate: {error}"
+msgstr "Das Zertifikat konnte nicht signiert werden: {error}"
+
+#: src/mcp/mod.rs
+msgid "Could not start the runtime: {error}"
+msgstr "Die Laufzeitumgebung konnte nicht gestartet werden: {error}"
+
+#: src/mcp/mod.rs
+msgid "Could not start the server thread: {error}"
+msgstr "Der Server-Thread konnte nicht gestartet werden: {error}"
+
+#: src/host/mcp/mod.rs
+msgid "Give the client a short name"
+msgstr "Gib dem Client einen kurzen Namen"
+
+#: src/model/mcp/mod.rs
+msgid "IPv6 link-local addresses are not supported"
+msgstr "IPv6-Link-Local-Adressen werden nicht unterstützt"
+
+#: src/mcp/mod.rs
+msgid "Listening on a network interface needs a TLS certificate; refusing to serve bearer tokens over plain HTTP"
+msgstr "Um auf einer Netzwerkschnittstelle zu lauschen, ist ein TLS-Zertifikat nötig; Bearer-Tokens werden nicht über unverschlüsseltes HTTP bereitgestellt"
+
+#: src/host/mcp/mod.rs
+msgid "MCP access was reset: every credential is revoked and the server is off"
+msgstr "Der MCP-Zugriff wurde zurückgesetzt: Alle Zugangsdaten sind widerrufen und der Server ist ausgeschaltet"
+
+#: src/host/mcp/mod.rs
+msgid "MCP settings are unreadable; nothing can be changed"
+msgstr "Die MCP-Einstellungen sind nicht lesbar; es kann nichts geändert werden"
+
+#: src/model/mcp/mod.rs
+msgid "Pick one interface address, not 0.0.0.0 or ::"
+msgstr "Wähle eine einzelne Schnittstellenadresse, nicht 0.0.0.0 oder ::"
+
+#: src/mcp/mod.rs
+msgid "Port {port} is already in use"
+msgstr "Port {port} wird bereits verwendet"
+
+#: src/host/mcp/mod.rs
+msgid "Saved MCP settings could not be read, so the server stays off ({error})"
+msgstr "Die gespeicherten MCP-Einstellungen konnten nicht gelesen werden, daher bleibt der Server aus ({error})"
+
+#: src/mcp/mod.rs
+msgid "Server stopped"
+msgstr "Server gestoppt"
+
+#: src/host/mcp/mod.rs
+msgid "The MCP credentials could not be sealed, so the server stays off ({error})"
+msgstr "Die MCP-Zugangsdaten konnten nicht verschlüsselt abgelegt werden, daher bleibt der Server aus ({error})"
+
+#: src/mcp/mod.rs
+msgid "The MCP server did not start"
+msgstr "Der MCP-Server wurde nicht gestartet"
+
+#: src/mcp/mod.rs
+msgid "The MCP server stopped unexpectedly"
+msgstr "Der MCP-Server wurde unerwartet beendet"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate does not fit its key: {error}"
+msgstr "Das TLS-Zertifikat passt nicht zu seinem Schlüssel: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate does not name {address}"
+msgstr "Das TLS-Zertifikat nennt {address} nicht"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate is not usable: {error}"
+msgstr "Das TLS-Zertifikat ist nicht verwendbar: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate is unreadable: {error}"
+msgstr "Das TLS-Zertifikat ist nicht lesbar: {error}"
+
+#: src/mcp/mod.rs
+msgid "The TLS certificate was made for {made_for}, not {ip}"
+msgstr "Das TLS-Zertifikat wurde für {made_for} ausgestellt, nicht für {ip}"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file cannot be decrypted by this Windows user (error {code}); it was made by another account or machine, or is damaged"
+msgstr "Die TLS-Datei kann von diesem Windows-Benutzer nicht entschlüsselt werden (Fehler {code}); sie stammt von einem anderen Konto oder Computer oder ist beschädigt"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no address line"
+msgstr "Die TLS-Datei enthält keine Adresszeile"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no certificate"
+msgstr "Die TLS-Datei enthält kein Zertifikat"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no directory"
+msgstr "Die TLS-Datei hat kein übergeordnetes Verzeichnis"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no key"
+msgstr "Die TLS-Datei enthält keinen Schlüssel"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file is not protected for this Windows user, so it was not used"
+msgstr "Die TLS-Datei ist für diesen Windows-Benutzer nicht geschützt und wurde deshalb nicht verwendet"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file is not text"
+msgstr "Die TLS-Datei ist keine Textdatei"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file is too large"
+msgstr "Die TLS-Datei ist zu groß"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS key is unreadable: {error}"
+msgstr "Der TLS-Schlüssel ist nicht lesbar: {error}"
+
+#: src/host/mcp/mod.rs
+msgid "There is no folder to keep the TLS certificate in"
+msgstr "Es gibt keinen Ordner, in dem das TLS-Zertifikat abgelegt werden kann"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "Windows could not protect the TLS key (error {code})"
+msgstr "Windows konnte den TLS-Schlüssel nicht schützen (Fehler {code})"
+
+#: src/mcp/transport/auth.rs
+msgid "no secure random source: {error}"
+msgstr "keine sichere Zufallsquelle: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "{error} ({path})"
+msgstr "{error} ({path})"
+
+#: src/mcp/mod.rs
+msgid "{ip} is this machine's own address: use loopback"
+msgstr "{ip} ist die eigene Adresse dieses Computers: Verwende Loopback"
+
+#: src/mcp/transport/tls.rs
+msgid "{path} can be read by others and could not be made private: {error}"
+msgstr "{path} kann von anderen gelesen werden und ließ sich nicht privat machen: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "{path} is not a regular file, so it was not used"
+msgstr "{path} ist keine reguläre Datei und wurde deshalb nicht verwendet"
+
+#: src/model/mcp/mod.rs
+msgid "Price Alerts"
+msgstr "Preisalarme"
+
+#: src/model/mcp/mod.rs
+msgid "Pine Scripts"
+msgstr "Pine-Skripte"
+
+#: src/model/mcp/mod.rs
+msgid "Markets"
+msgstr "Märkte"
+
+#: src/model/mcp/mod.rs
+msgid "Add and configure indicators"
+msgstr "Indikatoren hinzufügen und konfigurieren"
+
+#: src/model/mcp/mod.rs
+msgid "Add and remove your own symbols"
+msgstr "Eigene Symbole hinzufügen und entfernen"
+
+#: src/model/mcp/mod.rs
+msgid "Add charts to a workspace"
+msgstr "Charts zu einem Arbeitsbereich hinzufügen"
+
+#: src/model/mcp/mod.rs
+msgid "Add charts to a workspace."
+msgstr "Füge einem Arbeitsbereich Charts hinzu."
+
+#: src/model/mcp/mod.rs
+msgid "Add values to your own symbols"
+msgstr "Werte zu eigenen Symbolen hinzufügen"
+
+#: src/model/mcp/mod.rs
+msgid "Add, correct and delete values of data sources that receive values from programs."
+msgstr "Werte von Datenquellen, die ihre Werte von Programmen erhalten, hinzufügen, korrigieren und löschen."
+
+#: src/model/mcp/mod.rs
+msgid "Apply a saved script to a chart, change its inputs or visibility, and remove it."
+msgstr "Ein gespeichertes Skript auf einen Chart anwenden, seine Eingaben oder Sichtbarkeit ändern und es wieder entfernen."
+
+#: src/model/mcp/mod.rs
+msgid "Apply and configure scripts on charts"
+msgstr "Skripte auf Charts anwenden und konfigurieren"
+
+#: src/model/mcp/mod.rs
+msgid "Ask a data source to read its file, web address or database again."
+msgstr "Eine Datenquelle auffordern, ihre Datei, Webadresse oder Datenbank erneut einzulesen."
+
+#: src/model/mcp/mod.rs
+msgid "Cancel working paper orders."
+msgstr "Offene Paper-Orders stornieren."
+
+#: src/model/mcp/mod.rs
+msgid "Change a script's unsaved draft."
+msgstr "Den ungespeicherten Entwurf eines Skripts ändern."
+
+#: src/model/mcp/mod.rs
+msgid "Change an alert's price, direction, currency, frequency or note."
+msgstr "Preis, Richtung, Währung, Häufigkeit oder Notiz eines Alarms ändern."
+
+#: src/model/mcp/mod.rs
+msgid "Change timeframe and chart type"
+msgstr "Zeiteinheit und Chart-Typ ändern"
+
+#: src/model/mcp/mod.rs
+msgid "Close paper positions at the market, one or all of an account's."
+msgstr "Paper-Positionen zum Marktpreis schließen, eine oder alle eines Kontos."
+
+#: src/model/mcp/mod.rs
+msgid "Compile scripts and read diagnostics"
+msgstr "Skripte kompilieren und Diagnosen lesen"
+
+#: src/model/mcp/mod.rs
+msgid "Compile scripts and read errors and warnings."
+msgstr "Skripte kompilieren und Fehler und Warnungen lesen."
+
+#: src/model/mcp/mod.rs
+msgid "Control chart replay"
+msgstr "Chart-Replay steuern"
+
+#: src/model/mcp/mod.rs
+msgid "Create and edit watchlists"
+msgstr "Watchlists erstellen und bearbeiten"
+
+#: src/model/mcp/mod.rs
+msgid "Create price alerts"
+msgstr "Preisalarme erstellen"
+
+#: src/model/mcp/mod.rs
+msgid "Create price alerts."
+msgstr "Preisalarme erstellen."
+
+#: src/model/mcp/mod.rs
+msgid "Create watchlists, rename them, and add or remove markets."
+msgstr "Watchlists erstellen, umbenennen und Märkte hinzufügen oder entfernen."
+
+#: src/model/mcp/mod.rs
+msgid "Delete chart drawings"
+msgstr "Chart-Zeichnungen löschen"
+
+#: src/model/mcp/mod.rs
+msgid "Delete price alerts"
+msgstr "Preisalarme löschen"
+
+#: src/model/mcp/mod.rs
+msgid "Delete watchlists"
+msgstr "Watchlists löschen"
+
+#: src/model/mcp/mod.rs
+msgid "Draw on charts and edit drawings"
+msgstr "In Charts zeichnen und Zeichnungen bearbeiten"
+
+#: src/model/mcp/mod.rs
+msgid "Draw trend lines, rectangles, rays, arrows, levels, Fibonacci retracements and text, and move, restyle or hide the ones that are not locked."
+msgstr "Trendlinien, Rechtecke, Strahlen, Pfeile, Level, Fibonacci-Retracements und Text zeichnen sowie nicht gesperrte Zeichnungen verschieben, umgestalten oder ausblenden."
+
+#: src/model/mcp/mod.rs
+msgid "Edit price alerts"
+msgstr "Preisalarme bearbeiten"
+
+#: src/model/mcp/mod.rs
+msgid "Edit script drafts"
+msgstr "Skriptentwürfe bearbeiten"
+
+#: src/model/mcp/mod.rs
+msgid "List price alerts."
+msgstr "Preisalarme auflisten."
+
+#: src/model/mcp/mod.rs
+msgid "List script alert subscriptions."
+msgstr "Alarm-Abos von Skripten auflisten."
+
+#: src/model/mcp/mod.rs
+msgid "List scripts and chart-applied scripts"
+msgstr "Skripte und auf Charts angewendete Skripte auflisten"
+
+#: src/model/mcp/mod.rs
+msgid "List scripts and the scripts applied to charts."
+msgstr "Skripte und die auf Charts angewendeten Skripte auflisten."
+
+#: src/model/mcp/mod.rs
+msgid "List the trend lines, rectangles and other drawings on a chart."
+msgstr "Die Trendlinien, Rechtecke und anderen Zeichnungen eines Charts auflisten."
+
+#: src/model/mcp/mod.rs
+msgid "List watchlists and the markets in them."
+msgstr "Watchlists und die darin enthaltenen Märkte auflisten."
+
+#: src/model/mcp/mod.rs
+msgid "List your data sources and read their symbols, values and problems. Without it no tool returns a value of your own data, on a chart or anywhere else. Passwords and tokens are never returned."
+msgstr "Deine Datenquellen auflisten und ihre Symbole, Werte und Probleme lesen. Ohne diese Berechtigung liefert kein Tool einen Wert deiner eigenen Daten, weder in einem Chart noch sonstwo. Passwörter und Tokens werden nie zurückgegeben."
+
+#: src/model/mcp/mod.rs
+msgid "Make a data source read again"
+msgstr "Datenquelle erneut einlesen lassen"
+
+#: src/model/mcp/mod.rs
+msgid "Overwrite a script's saved source with its draft."
+msgstr "Den gespeicherten Quelltext eines Skripts mit seinem Entwurf überschreiben."
+
+#: src/model/mcp/mod.rs
+msgid "Pause and resume price alerts"
+msgstr "Preisalarme pausieren und fortsetzen"
+
+#: src/model/mcp/mod.rs
+msgid "Pause and resume price alerts."
+msgstr "Preisalarme pausieren und fortsetzen."
+
+#: src/model/mcp/mod.rs
+msgid "Permanently remove drawings that are not locked."
+msgstr "Nicht gesperrte Zeichnungen endgültig entfernen."
+
+#: src/model/mcp/mod.rs
+msgid "Permanently remove price alerts."
+msgstr "Preisalarme endgültig entfernen."
+
+#: src/model/mcp/mod.rs
+msgid "Permanently remove watchlists (Favorites cannot be removed)."
+msgstr "Watchlists endgültig entfernen (Favoriten lassen sich nicht entfernen)."
+
+#: src/model/mcp/mod.rs
+msgid "Place and change paper orders"
+msgstr "Paper-Orders aufgeben und ändern"
+
+#: src/model/mcp/mod.rs
+msgid "Place simulated orders (market, limit, stop, stop-limit, with take-profit and stop-loss) and change a working order's price or size. Simulated money only; nothing reaches a broker."
+msgstr "Simulierte Orders aufgeben (Market, Limit, Stop, Stop-Limit, mit Take-Profit und Stop-Loss) und Preis oder Größe einer offenen Order ändern. Nur simuliertes Geld; nichts erreicht einen Broker."
+
+#: src/model/mcp/mod.rs
+msgid "Read chart candles"
+msgstr "Chart-Kerzen lesen"
+
+#: src/model/mcp/mod.rs
+msgid "Read chart drawings"
+msgstr "Chart-Zeichnungen lesen"
+
+#: src/model/mcp/mod.rs
+msgid "Read input definitions and applied-script settings."
+msgstr "Eingabedefinitionen und Einstellungen angewendeter Skripte lesen."
+
+#: src/model/mcp/mod.rs
+msgid "Read paper trading"
+msgstr "Paper-Trading lesen"
+
+#: src/model/mcp/mod.rs
+msgid "Read paper-trading accounts, positions, orders, fills and closed trades."
+msgstr "Paper-Trading-Konten, Positionen, Orders, Ausführungen und geschlossene Trades lesen."
+
+#: src/model/mcp/mod.rs
+msgid "Read plot and style options of applied scripts."
+msgstr "Plot- und Stiloptionen angewendeter Skripte lesen."
+
+#: src/model/mcp/mod.rs
+msgid "Read portfolios"
+msgstr "Portfolios lesen"
+
+#: src/model/mcp/mod.rs
+msgid "Read portfolios, what they hold and what it is worth, and their transactions. Nothing can be changed."
+msgstr "Portfolios, ihre Bestände samt Wert und ihre Transaktionen lesen. Es lässt sich nichts ändern."
+
+#: src/model/mcp/mod.rs
+msgid "Read price alerts"
+msgstr "Preisalarme lesen"
+
+#: src/model/mcp/mod.rs
+msgid "Read script alerts"
+msgstr "Skript-Alarme lesen"
+
+#: src/model/mcp/mod.rs
+msgid "Read script inputs"
+msgstr "Skript-Eingaben lesen"
+
+#: src/model/mcp/mod.rs
+msgid "Read script source"
+msgstr "Skript-Quelltext lesen"
+
+#: src/model/mcp/mod.rs
+msgid "Read script source code."
+msgstr "Den Quelltext von Skripten lesen."
+
+#: src/model/mcp/mod.rs
+msgid "Read script style options"
+msgstr "Skript-Stiloptionen lesen"
+
+#: src/model/mcp/mod.rs
+msgid "Read strategy backtest reports."
+msgstr "Backtest-Berichte von Strategien lesen."
+
+#: src/model/mcp/mod.rs
+msgid "Read strategy reports"
+msgstr "Strategieberichte lesen"
+
+#: src/model/mcp/mod.rs
+msgid "Read the price candles a chart has loaded: open, high, low, close and volume."
+msgstr "Die Preiskerzen lesen, die ein Chart geladen hat: Eröffnung, Hoch, Tief, Schluss und Volumen."
+
+#: src/model/mcp/mod.rs
+msgid "Read watchlists"
+msgstr "Watchlists lesen"
+
+#: src/model/mcp/mod.rs
+msgid "Read workspaces and charts"
+msgstr "Arbeitsbereiche und Charts lesen"
+
+#: src/model/mcp/mod.rs
+msgid "Read your own data"
+msgstr "Eigene Daten lesen"
+
+#: src/model/mcp/mod.rs
+msgid "Register, change and remove symbols of data sources that receive values from programs. It cannot create or change a connection."
+msgstr "Symbole von Datenquellen, die ihre Werte von Programmen erhalten, anlegen, ändern und entfernen. Eine Verbindung kann damit weder erstellt noch geändert werden."
+
+#: src/model/mcp/mod.rs
+msgid "Remove a chart from a workspace, together with the drawings on it."
+msgstr "Einen Chart samt seinen Zeichnungen aus einem Arbeitsbereich entfernen."
+
+#: src/model/mcp/mod.rs
+msgid "Remove charts"
+msgstr "Charts entfernen"
+
+#: src/model/mcp/mod.rs
+msgid "Save scripts over their saved source"
+msgstr "Skripte über ihren gespeicherten Quelltext speichern"
+
+#: src/model/mcp/mod.rs
+msgid "See workspaces, charts and the indicators on them."
+msgstr "Arbeitsbereiche, Charts und die Indikatoren darauf ansehen."
+
+#: src/model/mcp/mod.rs
+msgid "Start, step, seek and stop a workspace's replay. While it runs every chart in the workspace shows the past, and the candle tools read it."
+msgstr "Das Replay eines Arbeitsbereichs starten, schrittweise vorspulen, an eine Stelle springen und stoppen. Solange es läuft, zeigt jeder Chart im Arbeitsbereich die Vergangenheit, und die Kerzen-Tools lesen sie."
+
+#: src/model/mcp/mod.rs
+msgid "Switch a workspace to another timeframe and a chart to another chart type."
+msgstr "Einen Arbeitsbereich auf eine andere Zeiteinheit und einen Chart auf einen anderen Chart-Typ umstellen."
+
+#: src/model/mcp/mod.rs
+msgid "Take a picture (PNG) of a chart as it is drawn: candles, indicators, scripts and drawings, and orders and positions only if Settings includes them in snapshots. Nothing is saved or shared."
+msgstr "Ein Bild (PNG) eines Charts so aufnehmen, wie er gezeichnet ist: Kerzen, Indikatoren, Skripte und Zeichnungen, Orders und Positionen nur, wenn die Einstellungen sie in Snapshots einbeziehen. Nichts wird gespeichert oder geteilt."
+
+#: src/model/mcp/mod.rs
+msgid "Take chart pictures"
+msgstr "Chart-Bilder aufnehmen"
+
+#: src/model/mcp/mod.rs
+msgid "Turn built-in indicators on a chart and set their period."
+msgstr "Integrierte Indikatoren in einem Chart einschalten und ihre Periode festlegen."

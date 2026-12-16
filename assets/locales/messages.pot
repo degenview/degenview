@@ -366,8 +366,16 @@ msgstr ""
 msgid "A SOCKS5 proxy; it looks up host names itself."
 msgstr ""
 
+#: src/ui/settings/data_sources/kinds.rs
+msgid "A SQLite file or a PostgreSQL server, read with a query."
+msgstr ""
+
 #: src/ui/settings/broker_words.rs
 msgid "A UUID, 36 characters with dashes"
+msgstr ""
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "A WebSocket that sends JSON messages as things happen."
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
@@ -376,6 +384,10 @@ msgstr ""
 
 #: src/ui/chart/settings/style.rs
 msgid "A bar closes once its high-to-low span reaches this."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "A broadcast address cannot be listened on"
 msgstr ""
 
 #: src/model/broker/ticket.rs
@@ -409,14 +421,13 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid ""
-"A day is a UTC date: this exchange trades from 09:00 to 17:30 in Central "
-"European time."
+"A day is a UTC date: the Saudi Exchange trades from 10:00 to 15:00 in Riyadh."
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid ""
-"A day is a UTC date: the Saudi Exchange trades from 10:00 to 15:00 in "
-"Riyadh."
+"A day is a UTC date: this exchange trades from 09:00 to 17:30 in Central "
+"European time."
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
@@ -433,6 +444,10 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "A day is the trading day, from 17:00 to 17:00 in New York."
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "A demo account works."
 msgstr ""
 
 #: src/service/update/install/portable_binary.rs
@@ -568,6 +583,10 @@ msgid ""
 "A moving average with bands set by the Average True Range, so the channel "
 "follows volatility. Closes outside the channel suggest a strong move; a flat, "
 "narrow channel suggests a range."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "A multicast address cannot be listened on"
 msgstr ""
 
 #: src/pine_studio/editor/symbols.rs
@@ -917,6 +936,10 @@ msgstr ""
 msgid "Add Logpoint…"
 msgstr ""
 
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Add MetaTrader 5…"
+msgstr ""
+
 #: src/ui/watchlist/sidebar/header.rs
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Add Section…"
@@ -960,17 +983,11 @@ msgstr ""
 msgid "Add a data source"
 msgstr ""
 
-#: src/ui/settings/data_sources/mod.rs
+#: src/ui/settings/data_sources/kinds.rs
 msgid "Add a database…"
 msgstr ""
 
-#: src/ui/settings/data_sources/mod.rs
-msgid ""
-"Add a file, a web API, a stream, a database or data your own programs send, "
-"and chart it like any market."
-msgstr ""
-
-#: src/ui/settings/data_sources/mod.rs
+#: src/ui/settings/data_sources/kinds.rs
 msgid "Add a file…"
 msgstr ""
 
@@ -987,7 +1004,7 @@ msgstr ""
 msgid "Add a push source"
 msgstr ""
 
-#: src/ui/settings/data_sources/mod.rs
+#: src/ui/settings/data_sources/kinds.rs
 msgid "Add a push source…"
 msgstr ""
 
@@ -999,7 +1016,7 @@ msgstr ""
 msgid "Add a stock, crypto, or prediction-market item to follow it here."
 msgstr ""
 
-#: src/ui/settings/data_sources/mod.rs
+#: src/ui/settings/data_sources/kinds.rs
 msgid "Add a stream…"
 msgstr ""
 
@@ -1015,7 +1032,7 @@ msgstr ""
 msgid "Add a transaction to see what it is worth."
 msgstr ""
 
-#: src/ui/settings/data_sources/mod.rs
+#: src/ui/settings/data_sources/kinds.rs
 msgid "Add a web API…"
 msgstr ""
 
@@ -1047,6 +1064,14 @@ msgstr ""
 msgid "Add an input for the length"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Add and configure indicators"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Add and remove your own symbols"
+msgstr ""
+
 #: src/ui/chart/indicator_host.rs
 msgid "Add another copy"
 msgstr ""
@@ -1067,6 +1092,14 @@ msgstr ""
 #: src/ui/chart/symbol_picker/detail/action.rs
 #: src/ui/chart/symbol_picker/footer.rs
 msgid "Add chart"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Add charts to a workspace"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Add charts to a workspace."
 msgstr ""
 
 #: src/ui/drawing/layer/menu.rs
@@ -1218,6 +1251,10 @@ msgstr ""
 msgid "Add values to your own data"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Add values to your own symbols"
+msgstr ""
+
 #: src/ui/drawing/layer/menu.rs
 msgid "Add vertex here"
 msgstr ""
@@ -1272,6 +1309,12 @@ msgstr ""
 
 #: src/ui/webhook/picker.rs
 msgid "Add {token} to the message"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid ""
+"Add, correct and delete values of data sources that receive values from "
+"programs."
 msgstr ""
 
 #: src/ui/chart/indicator_host.rs
@@ -1784,6 +1827,11 @@ msgid ""
 "anywhere else is refused as if the token were wrong."
 msgstr ""
 
+#: src/ui/settings/data_sources/kinds.rs
+msgid ""
+"An address that answers with JSON, JSON Lines or CSV, asked again and again."
+msgstr ""
+
 #: src/model/labels.rs
 msgid "An alert level must be above zero."
 msgstr ""
@@ -1856,6 +1904,14 @@ msgstr ""
 #: src/ui/fundamentals/event_popover.rs
 msgid "Annual report"
 msgstr ""
+
+#: src/mcp/transport/tls.rs
+msgid ""
+"Another DegenView has held {path} for {count} second; try again in a moment"
+msgid_plural ""
+"Another DegenView has held {path} for {count} seconds; try again in a moment"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/ui/settings/sync.rs
 msgid "Another Mac deleted it. Everything on this Mac is still here."
@@ -2000,6 +2056,12 @@ msgstr ""
 msgid "Apply"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid ""
+"Apply a saved script to a chart, change its inputs or visibility, and remove "
+"it."
+msgstr ""
+
 #: src/model/mcp/operation.rs
 msgid "Apply a script to a chart"
 msgstr ""
@@ -2018,6 +2080,10 @@ msgstr ""
 
 #: src/pine_studio/ai/review_view.rs
 msgid "Apply all {total} anyway"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Apply and configure scripts on charts"
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
@@ -2163,6 +2229,10 @@ msgstr ""
 msgid "Ask"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Ask a data source to read its file, web address or database again."
+msgstr ""
+
 #: src/pine_studio/ai/panel.rs
 msgid "Ask a question about the script"
 msgstr ""
@@ -2254,6 +2324,12 @@ msgstr ""
 #: src/ui/settings/mcp/permissions_sheet.rs
 msgid "At most {count} address range"
 msgid_plural "At most {count} address ranges"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/host/mcp/mod.rs
+msgid "At most {count} client is supported"
+msgid_plural "At most {count} clients are supported"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -3081,6 +3157,10 @@ msgid ""
 "only read."
 msgstr ""
 
+#: src/ui/settings/data_sources/kinds.rs
+msgid "CSV, JSON, JSON Lines or Parquet, read where it is."
+msgstr ""
+
 #: src/ui/settings/data_sources/words.rs
 msgid "CSV, comma-separated"
 msgstr ""
@@ -3244,6 +3324,7 @@ msgstr ""
 msgid "Cancel paper buy stop order at {price}"
 msgstr ""
 
+#: src/model/mcp/mod.rs
 #: src/model/mcp/operation.rs
 msgid "Cancel paper orders"
 msgstr ""
@@ -3292,6 +3373,10 @@ msgid "Cancel this order?"
 msgid_plural "Cancel {count} orders?"
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/model/mcp/mod.rs
+msgid "Cancel working paper orders."
+msgstr ""
 
 #: src/ui/paper/header.rs
 msgid "Cancel {count} Order"
@@ -3431,8 +3516,16 @@ msgstr ""
 msgid "Change a script on a chart"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Change a script's unsaved draft."
+msgstr ""
+
 #: src/model/mcp/operation.rs
 msgid "Change a watchlist"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Change an alert's price, direction, currency, frequency or note."
 msgstr ""
 
 #: src/ui/settings/pine_studio/mod.rs
@@ -3491,6 +3584,10 @@ msgstr ""
 
 #: src/model/mcp/operation.rs
 msgid "Change the timeframe"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Change timeframe and chart type"
 msgstr ""
 
 #: src/ui/portfolio/transaction_editor.rs
@@ -3653,6 +3750,7 @@ msgstr ""
 msgid "Chart's scale"
 msgstr ""
 
+#: src/model/mcp/mod.rs
 #: src/ui/tradingview/preview/mod.rs
 msgid "Charts"
 msgstr ""
@@ -3837,6 +3935,10 @@ msgstr ""
 
 #: src/workspace/drawing/content.rs
 msgid "Choose a picture"
+msgstr ""
+
+#: src/host/mcp/mod.rs
+msgid "Choose a port between 1024 and 65535"
 msgstr ""
 
 #: src/host/custom/mod.rs
@@ -4212,8 +4314,13 @@ msgstr ""
 msgid "Close paper long position, {size}"
 msgstr ""
 
+#: src/model/mcp/mod.rs
 #: src/model/mcp/operation.rs
 msgid "Close paper positions"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Close paper positions at the market, one or all of an account's."
 msgstr ""
 
 #: src/ui/paper/chart_trading.rs
@@ -4505,6 +4612,14 @@ msgstr ""
 msgid "Compile failed — last valid output remains active"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Compile scripts and read diagnostics"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Compile scripts and read errors and warnings."
+msgstr ""
+
 #: src/pine_studio/editor/status.rs
 msgid "Compile status of the code in the editor"
 msgstr ""
@@ -4586,6 +4701,10 @@ msgstr ""
 
 #: src/ui/settings/window.rs
 msgid "Connect Alpaca to chart US stocks and ETFs in DegenView."
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Connect MetaTrader 5"
 msgstr ""
 
 #: src/ui/settings/window.rs
@@ -4715,6 +4834,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/style.rs
 msgid "Continue to the right edge of the chart."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Control chart replay"
 msgstr ""
 
 #: src/model/editor_theme/roles.rs
@@ -4981,8 +5104,16 @@ msgstr ""
 msgid "Could not change the data sources: {error}"
 msgstr ""
 
+#: src/host/mcp/mod.rs
+msgid "Could not clear the activity log"
+msgstr ""
+
 #: src/host/settings/forms.rs
 msgid "Could not clear them: {error}"
+msgstr ""
+
+#: src/mcp/transport/tls.rs
+msgid "Could not clear {path}: {error}"
 msgstr ""
 
 #: src/host/sync/mod.rs
@@ -4993,6 +5124,14 @@ msgstr ""
 msgid "Could not compare version {current}."
 msgstr ""
 
+#: src/mcp/transport/tls.rs
+msgid "Could not configure TLS: {error}"
+msgstr ""
+
+#: src/mcp/mod.rs
+msgid "Could not configure the listener: {error}"
+msgstr ""
+
 #: src/ui/webhook/settings.rs
 msgid "Could not connect"
 msgstr ""
@@ -5000,6 +5139,10 @@ msgstr ""
 #: src/service/update/install/app_bundle.rs
 #: src/service/update/install/portable_binary.rs
 msgid "Could not create {name}: {error}"
+msgstr ""
+
+#: src/mcp/transport/tls.rs
+msgid "Could not create {path}: {error}"
 msgstr ""
 
 #: src/host/sync/mod.rs
@@ -5032,8 +5175,24 @@ msgstr ""
 msgid "Could not keep those items in iCloud: {error}"
 msgstr ""
 
+#: src/mcp/mod.rs
+msgid "Could not listen on port {port}: {error}"
+msgstr ""
+
+#: src/mcp/transport/tls.rs
+msgid "Could not lock {path}: {error}"
+msgstr ""
+
 #: src/host/sync/mod.rs
 msgid "Could not look for changes made on this Mac: {error}"
+msgstr ""
+
+#: src/mcp/transport/tls.rs
+msgid "Could not make a certificate: {error}"
+msgstr ""
+
+#: src/mcp/transport/tls.rs
+msgid "Could not make a key: {error}"
 msgstr ""
 
 #: src/service/snapshot/export.rs
@@ -5048,6 +5207,10 @@ msgstr ""
 msgid "Could not open the file dialog: {error}"
 msgstr ""
 
+#: src/mcp/transport/tls.rs
+msgid "Could not open {path}: {error}"
+msgstr ""
+
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "Could not reach DegenView's sign-in service."
 msgstr ""
@@ -5060,6 +5223,10 @@ msgstr ""
 msgid "Could not reach {label}. Check your connection."
 msgstr ""
 
+#: src/mcp/mod.rs
+msgid "Could not read the listening address: {error}"
+msgstr ""
+
 #: src/host/sync/mod.rs
 msgid "Could not read the sync state to save iCloud's changes."
 msgstr ""
@@ -5069,6 +5236,7 @@ msgid "Could not read this app's signature: {error}"
 msgstr ""
 
 #: src/host/custom/mod.rs
+#: src/mcp/transport/tls.rs
 #: src/service/system/file_dialog.rs
 msgid "Could not read {path}: {error}"
 msgstr ""
@@ -5123,6 +5291,18 @@ msgstr ""
 msgid "Could not save that choice: {error}"
 msgstr ""
 
+#: src/host/mcp/mod.rs
+msgid "Could not save the MCP clients"
+msgstr ""
+
+#: src/host/mcp/mod.rs
+msgid "Could not save the MCP permissions"
+msgstr ""
+
+#: src/host/mcp/mod.rs
+msgid "Could not save the MCP settings"
+msgstr ""
+
 #: src/service/update/install/app_bundle.rs
 msgid "Could not save the download: {error}"
 msgstr ""
@@ -5168,6 +5348,10 @@ msgstr ""
 msgid "Could not save your themes: {error}"
 msgstr ""
 
+#: src/mcp/transport/tls.rs
+msgid "Could not save {path}: {error}"
+msgstr ""
+
 #: src/ui/settings/api_keys.rs
 msgid "Could not save: {error}"
 msgstr ""
@@ -5184,8 +5368,20 @@ msgstr ""
 msgid "Could not sign out: {error}"
 msgstr ""
 
+#: src/mcp/transport/tls.rs
+msgid "Could not sign the certificate: {error}"
+msgstr ""
+
 #: src/pine_studio/ai/mod.rs
 msgid "Could not start the request."
+msgstr ""
+
+#: src/mcp/mod.rs
+msgid "Could not start the runtime: {error}"
+msgstr ""
+
+#: src/mcp/mod.rs
+msgid "Could not start the server thread: {error}"
 msgstr ""
 
 #: src/host/sync/mod.rs
@@ -5433,6 +5629,10 @@ msgstr ""
 msgid "Create an Oanda account."
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Create and edit watchlists"
+msgstr ""
+
 #: src/ui/paper/header.rs
 msgid "Create one to practise trading with simulated money."
 msgstr ""
@@ -5443,6 +5643,18 @@ msgstr ""
 
 #: src/ui/workspace/toolbar.rs
 msgid "Create price alert"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Create price alerts"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Create price alerts."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Create watchlists, rename them, and add or remove markets."
 msgstr ""
 
 #: src/ui/settings/mcp/clients.rs
@@ -5754,6 +5966,7 @@ msgstr ""
 msgid "Dashed"
 msgstr ""
 
+#: src/model/mcp/mod.rs
 #: src/ui/settings/window.rs
 msgid "Data Sources"
 msgstr ""
@@ -5762,6 +5975,11 @@ msgstr ""
 msgid "Data is delayed"
 msgstr ""
 
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Data your own programs send to DegenView."
+msgstr ""
+
+#: src/ui/settings/data_sources/kinds.rs
 #: src/ui/settings/data_sources/sheet/database.rs
 msgid "Database"
 msgstr ""
@@ -6103,6 +6321,10 @@ msgstr ""
 msgid "Delete all DegenView data from iCloud?"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Delete chart drawings"
+msgstr ""
+
 #: src/ui/drawing/layer/menu.rs
 msgid "Delete column"
 msgstr ""
@@ -6117,6 +6339,10 @@ msgstr ""
 
 #: src/ui/portfolio/sheets.rs
 msgid "Delete portfolio"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Delete price alerts"
 msgstr ""
 
 #: src/ui/drawing/layer/menu.rs
@@ -6149,6 +6375,10 @@ msgstr ""
 
 #: src/ui/portfolio/tab/mod.rs
 msgid "Delete transaction?"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Delete watchlists"
 msgstr ""
 
 #: src/model/mcp/operation.rs
@@ -6602,12 +6832,20 @@ msgstr ""
 msgid "Download PNG"
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Download and open the DegenView MT5 Bridge"
+msgstr ""
+
 #: src/ui/settings/tiingo.rs
 msgid "Download history in the background"
 msgstr ""
 
 #: src/model/chart/snapshot/mod.rs
 msgid "Download image"
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Download the bridge"
 msgstr ""
 
 #: src/ui/settings/storage.rs
@@ -6677,12 +6915,22 @@ msgstr ""
 msgid "Draw on a chart"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Draw on charts and edit drawings"
+msgstr ""
+
 #: src/ui/chart/settings/compare.rs
 msgid "Draw other markets on this chart, on the same time axis."
 msgstr ""
 
 #: src/ui/chart/settings/style.rs
 msgid "Draw the grid behind the symbols."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid ""
+"Draw trend lines, rectangles, rays, arrows, levels, Fibonacci retracements and"
+" text, and move, restyle or hide the ones that are not locked."
 msgstr ""
 
 #: src/ui/chart/object_tree/mod.rs
@@ -6712,6 +6960,7 @@ msgstr ""
 
 #: src/host/tradingview/apply.rs
 #: src/model/chart/object_tree/mod.rs
+#: src/model/mcp/mod.rs
 #: src/ui/snapshot_studio/window/toolbar.rs
 #: src/ui/tradingview/preview/mod.rs
 msgid "Drawings"
@@ -7047,12 +7296,20 @@ msgstr ""
 msgid "Edit order"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Edit price alerts"
+msgstr ""
+
 #: src/ui/trade/tables.rs
 msgid "Edit price or size"
 msgstr ""
 
 #: src/trading/broker/backend.rs
 msgid "Edit requested"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Edit script drafts"
 msgstr ""
 
 #: src/trading/edit/mod.rs
@@ -7588,10 +7845,6 @@ msgstr ""
 msgid "Exchange days"
 msgstr ""
 
-#: src/model/session_stats/mod.rs
-msgid "Saudi exchange days"
-msgstr ""
-
 #: src/service/portfolio/quotes.rs
 msgid "Exchange rate from {from} to {to} is unavailable."
 msgstr ""
@@ -7980,6 +8233,7 @@ msgid "Figures in {currency}"
 msgstr ""
 
 #: src/pine_studio/menu_bar/mod.rs
+#: src/ui/settings/data_sources/kinds.rs
 msgid "File"
 msgstr ""
 
@@ -8654,6 +8908,10 @@ msgstr ""
 
 #: src/service/update/check.rs
 msgid "GitHub sent an unreadable reply."
+msgstr ""
+
+#: src/host/mcp/mod.rs
+msgid "Give the client a short name"
 msgstr ""
 
 #: src/model/chart/template/mod.rs
@@ -9369,6 +9627,10 @@ msgstr ""
 msgid "INDICATORS"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "IPv6 link-local addresses are not supported"
+msgstr ""
+
 #: src/model/pine/bundled/mod.rs
 msgid "Ichimoku Cloud"
 msgstr ""
@@ -9569,6 +9831,10 @@ msgstr ""
 
 #: src/ui/portfolio/statistics/win_rate.rs
 msgid "In profit"
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid "In the bridge, set the DegenView address to http://127.0.0.1:{port}."
 msgstr ""
 
 #: src/ui/chart/settings/compare.rs
@@ -10745,8 +11011,45 @@ msgstr ""
 msgid "Liquidity"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "List price alerts."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "List script alert subscriptions."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "List scripts and chart-applied scripts"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "List scripts and the scripts applied to charts."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "List the trend lines, rectangles and other drawings on a chart."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "List watchlists and the markets in them."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid ""
+"List your data sources and read their symbols, values and problems. Without it"
+" no tool returns a value of your own data, on a chart or anywhere else. "
+"Passwords and tokens are never returned."
+msgstr ""
+
 #: src/ui/settings/data_sources/mod.rs
 msgid "Listening"
+msgstr ""
+
+#: src/mcp/mod.rs
+msgid ""
+"Listening on a network interface needs a TLS certificate; refusing to serve "
+"bearer tokens over plain HTTP"
 msgstr ""
 
 #: src/model/watchlist/quote.rs
@@ -10767,6 +11070,10 @@ msgstr ""
 #: src/ui/portfolio/empty.rs
 #: src/ui/portfolio/tab/mod.rs
 msgid "Live market value"
+msgstr ""
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Live prices from your MetaTrader 5 account, through a small bridge app."
 msgstr ""
 
 #: src/ui/setup/words.rs
@@ -10942,6 +11249,10 @@ msgstr ""
 msgid "Log a message instead of stopping"
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Log in to your account in MetaTrader 5"
+msgstr ""
+
 #: src/model/chart/price_scale.rs
 msgid "Logarithmic"
 msgstr ""
@@ -11087,6 +11398,10 @@ msgstr ""
 msgid "MCP Server"
 msgstr ""
 
+#: src/host/mcp/mod.rs
+msgid "MCP access was reset: every credential is revoked and the server is off"
+msgstr ""
+
 #: src/platform.rs
 msgid ""
 "MCP credentials cannot be protected against edits to the database on this Mac "
@@ -11097,6 +11412,14 @@ msgstr ""
 msgid ""
 "MCP credentials cannot be protected against edits to the database on this "
 "computer ({error})"
+msgstr ""
+
+#: src/host/mcp/mod.rs
+msgid "MCP settings are unreadable; nothing can be changed"
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "MOEX markets are written like SBER or GAZP"
 msgstr ""
 
 #: src/ui/settings/mcp/security.rs
@@ -11126,6 +11449,10 @@ msgstr ""
 
 #: src/ui/workspace/toolbar.rs
 msgid "Make a copy"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Make a data source read again"
 msgstr ""
 
 #: src/ui/settings/data_sources/mod.rs
@@ -11262,6 +11589,10 @@ msgstr ""
 
 #: src/ui/portfolio/tab/mod.rs
 msgid "Market value unavailable · {error}"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Markets"
 msgstr ""
 
 #: src/ui/chart/settings/compare.rs
@@ -11427,6 +11758,16 @@ msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Messages to send once connected, one a line"
+msgstr ""
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "MetaTrader 5"
+msgstr ""
+
+#: src/host/custom/mod.rs
+msgid ""
+"MetaTrader 5 is already set up. To connect it again, use More ▸ New token…"
+" on its card."
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
@@ -12285,10 +12626,6 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No data series yet"
-msgstr ""
-
-#: src/ui/settings/data_sources/mod.rs
-msgid "No data sources yet"
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
@@ -13302,6 +13639,12 @@ msgid_plural "{count} earlier events. Zoom in to separate them."
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/settings/data_sources/push.rs
+msgid ""
+"One file, nothing to install. It runs on Windows, on the computer that runs "
+"MetaTrader 5 and DegenView."
+msgstr ""
+
 #: src/trading/broker/commands.rs
 msgid "One order could not be found (it may already be finished)."
 msgstr ""
@@ -13802,6 +14145,10 @@ msgstr ""
 msgid "Overview"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Overwrite a script's saved source with its draft."
+msgstr ""
+
 #: src/ui/chart/settings/scripts/rows.rs
 msgid "Own pane"
 msgstr ""
@@ -13894,6 +14241,7 @@ msgstr ""
 msgid "Panning one chart moves the others to the same point in time."
 msgstr ""
 
+#: src/model/mcp/mod.rs
 #: src/ui/workspace/tool_sidebar.rs
 msgid "Paper Trading"
 msgstr ""
@@ -14027,6 +14375,10 @@ msgstr ""
 msgid "Paste the link of another post on X."
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Paste this token into the bridge and press Start"
+msgstr ""
+
 #: src/workspace/chart/context/mod.rs
 msgid "Pasted {count} drawing."
 msgid_plural "Pasted {count} drawings."
@@ -14057,6 +14409,14 @@ msgstr ""
 
 #: src/model/chart/context/mod.rs
 msgid "Pause alert"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Pause and resume price alerts"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Pause and resume price alerts."
 msgstr ""
 
 #: src/ui/workspace/empty_state/mod.rs
@@ -14211,6 +14571,18 @@ msgstr ""
 msgid "Period {start} to {end}"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Permanently remove drawings that are not locked."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Permanently remove price alerts."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Permanently remove watchlists (Favorites cannot be removed)."
+msgstr ""
+
 #: src/ui/chart/symbol_picker/columns.rs
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Perpetual"
@@ -14224,6 +14596,10 @@ msgstr ""
 msgid "Pick a start"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Pick one interface address, not 0.0.0.0 or ::"
+msgstr ""
+
 #: src/ui/portfolio/tab/import.rs
 msgid "Pick the market that matches this CoinMarketCap ticker."
 msgstr ""
@@ -14234,6 +14610,10 @@ msgstr ""
 
 #: src/ui/replay/date_sheet.rs
 msgid "Pick the moment the chart rewinds to."
+msgstr ""
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Pick where the data comes from."
 msgstr ""
 
 #: src/model/drawings/style.rs
@@ -14266,6 +14646,10 @@ msgstr ""
 
 #: src/pine_studio/library/empty_library.rs
 msgid "Pine Script documentation"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Pine Scripts"
 msgstr ""
 
 #: src/native_bridge.rs
@@ -14321,12 +14705,23 @@ msgstr ""
 msgid "Place and cancel orders"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Place and change paper orders"
+msgstr ""
+
 #: src/ui/trade/order_sheet/review.rs
 msgid "Place live order?"
 msgstr ""
 
 #: src/ui/trade/order_sheet/review.rs
 msgid "Place order"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid ""
+"Place simulated orders (market, limit, stop, stop-limit, with take-profit and "
+"stop-loss) and change a working order's price or size. Simulated money only; "
+"nothing reaches a broker."
 msgstr ""
 
 #: src/model/paper/format.rs
@@ -14481,6 +14876,11 @@ msgstr ""
 msgid "Port {port} could not be opened: {error}"
 msgstr ""
 
+#: src/mcp/mod.rs
+msgid "Port {port} is already in use"
+msgstr ""
+
+#: src/model/mcp/mod.rs
 #: src/native_bridge.rs
 #: src/ui/chart/symbol_picker/dashboards.rs
 #: src/ui/portfolio/tab/mod.rs
@@ -14727,6 +15127,10 @@ msgstr ""
 
 #: src/ui/settings/window.rs
 msgid "Price Alert Delivery"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Price Alerts"
 msgstr ""
 
 #: src/ui/chart/settings/appearance.rs
@@ -15026,6 +15430,10 @@ msgstr ""
 msgid "Purple"
 msgstr ""
 
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Push source"
+msgstr ""
+
 #: src/ui/webhook/editor.rs
 msgid "Put the secret in the URL or in a header"
 msgstr ""
@@ -15187,6 +15595,18 @@ msgstr ""
 msgid "Read a data source again"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Read chart candles"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Read chart drawings"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Read input definitions and applied-script settings."
+msgstr ""
+
 #: src/ui/settings/broker_words.rs
 msgid ""
 "Read lets DegenView read balances and orders. Trade lets it place, change and "
@@ -15206,8 +15626,67 @@ msgstr ""
 msgid "Read only"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Read paper trading"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Read paper-trading accounts, positions, orders, fills and closed trades."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Read plot and style options of applied scripts."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Read portfolios"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid ""
+"Read portfolios, what they hold and what it is worth, and their transactions. "
+"Nothing can be changed."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Read price alerts"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Read script alerts"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Read script inputs"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Read script source"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Read script source code."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Read script style options"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Read strategy backtest reports."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Read strategy reports"
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Read the file"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid ""
+"Read the price candles a chart has loaded: open, high, low, close and volume."
 msgstr ""
 
 #: src/pine_studio/ai/tools.rs
@@ -15219,6 +15698,18 @@ msgid "Read the script · {count} line"
 msgid_plural "Read the script · {count} lines"
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/model/mcp/mod.rs
+msgid "Read watchlists"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Read workspaces and charts"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Read your own data"
+msgstr ""
 
 #: src/ui/settings/brokers.rs
 msgid "Read {name}'s instructions"
@@ -15324,6 +15815,10 @@ msgstr ""
 msgid "Receivables"
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Receiving"
+msgstr ""
+
 #: src/pine_studio/preview/market_picker.rs
 #: src/ui/chart/picker_kit/widgets.rs
 #: src/ui/chart/symbol_picker/mod.rs
@@ -15411,6 +15906,12 @@ msgstr ""
 
 #: src/model/mcp/operation.rs
 msgid "Register a symbol of your own data"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid ""
+"Register, change and remove symbols of data sources that receive values from "
+"programs. It cannot create or change a connection."
 msgstr ""
 
 #: src/ui/settings/window.rs
@@ -15546,6 +16047,10 @@ msgstr ""
 msgid "Remove a chart"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Remove a chart from a workspace, together with the drawings on it."
+msgstr ""
+
 #: src/model/mcp/operation.rs
 msgid "Remove a script from a chart"
 msgstr ""
@@ -15581,6 +16086,10 @@ msgstr ""
 
 #: src/model/chart/context/mod.rs
 msgid "Remove chart"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Remove charts"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
@@ -16589,6 +17098,10 @@ msgstr ""
 msgid "Saturation and brightness"
 msgstr ""
 
+#: src/model/session_stats/mod.rs
+msgid "Saudi exchange days"
+msgstr ""
+
 #: src/native_bridge.rs
 #: src/pine_studio/library/unsaved.rs
 #: src/pine_studio/menu_bar/file.rs
@@ -16678,6 +17191,10 @@ msgstr ""
 msgid "Save layout"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Save scripts over their saved source"
+msgstr ""
+
 #: src/ui/workspace/layout_prompts.rs
 msgid "Save the current charts, timeframe and layout under a name."
 msgstr ""
@@ -16696,6 +17213,10 @@ msgstr ""
 
 #: src/ui/settings/card.rs
 msgid "Saved"
+msgstr ""
+
+#: src/host/mcp/mod.rs
+msgid "Saved MCP settings could not be read, so the server stays off ({error})"
 msgstr ""
 
 #: src/host/settings/forms.rs
@@ -17130,6 +17651,10 @@ msgstr ""
 msgid "See where its time goes, line by line."
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "See workspaces, charts and the indicators on them."
+msgstr ""
+
 #: src/ui/alert/center.rs
 msgid "Seen late: the price crossed while DegenView was not watching."
 msgstr ""
@@ -17387,6 +17912,10 @@ msgstr ""
 
 #: src/ui/settings/ai.rs
 msgid "Server Base URL"
+msgstr ""
+
+#: src/mcp/mod.rs
+msgid "Server stopped"
 msgstr ""
 
 #: src/native_bridge.rs
@@ -18323,6 +18852,12 @@ msgstr ""
 msgid "Start profiling"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid ""
+"Start, step, seek and stop a workspace's replay. While it runs every chart in "
+"the workspace shows the past, and the candle tools read it."
+msgstr ""
+
 #: src/mcp/state.rs
 msgid "Starting"
 msgstr ""
@@ -18610,6 +19145,10 @@ msgid_plural "Strategy · {count} trades"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Stream"
+msgstr ""
+
 #: src/ui/chart/settings/appearance.rs
 msgid "Stretches where the price falls."
 msgstr ""
@@ -18707,6 +19246,11 @@ msgstr ""
 
 #: src/ui/chart/settings/scripts/mod.rs
 msgid "Switch a script on to run it on this chart."
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid ""
+"Switch a workspace to another timeframe and a chart to another chart type."
 msgstr ""
 
 #: src/ui/paper/header.rs
@@ -18879,8 +19423,19 @@ msgstr ""
 msgid "Tabs"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid ""
+"Take a picture (PNG) of a chart as it is drawn: candles, indicators, scripts "
+"and drawings, and orders and positions only if Settings includes them in "
+"snapshots. Nothing is saved or shared."
+msgstr ""
+
 #: src/ui/workspace/toolbar.rs
 msgid "Take a snapshot"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Take chart pictures"
 msgstr ""
 
 #: src/ui/trade/order_sheet/form.rs
@@ -19223,6 +19778,19 @@ msgid ""
 "Choose Reset MCP Access again."
 msgstr ""
 
+#: src/host/mcp/mod.rs
+msgid ""
+"The MCP credentials could not be sealed, so the server stays off ({error})"
+msgstr ""
+
+#: src/mcp/mod.rs
+msgid "The MCP server did not start"
+msgstr ""
+
+#: src/mcp/mod.rs
+msgid "The MCP server stopped unexpectedly"
+msgstr ""
+
 #: src/ui/setup/words.rs
 msgid "The Pine scripts you wrote, saved to your script library."
 msgstr ""
@@ -19254,6 +19822,64 @@ msgstr ""
 
 #: src/model/pine/bundled/mod.rs
 msgid "The Stochastic formula applied to RSI."
+msgstr ""
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate does not fit its key: {error}"
+msgstr ""
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate does not name {address}"
+msgstr ""
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate is not usable: {error}"
+msgstr ""
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate is unreadable: {error}"
+msgstr ""
+
+#: src/mcp/mod.rs
+msgid "The TLS certificate was made for {made_for}, not {ip}"
+msgstr ""
+
+#: src/mcp/transport/tls_protect.rs
+msgid ""
+"The TLS file cannot be decrypted by this Windows user (error {code}); it was "
+"made by another account or machine, or is damaged"
+msgstr ""
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no address line"
+msgstr ""
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no certificate"
+msgstr ""
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no directory"
+msgstr ""
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no key"
+msgstr ""
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file is not protected for this Windows user, so it was not used"
+msgstr ""
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file is not text"
+msgstr ""
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file is too large"
+msgstr ""
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS key is unreadable: {error}"
 msgstr ""
 
 #: src/service/tradingview/mod.rs
@@ -19350,6 +19976,12 @@ msgstr ""
 
 #: src/ui/market_flow/book/mod.rs
 msgid "The book is shown again as soon as it is back."
+msgstr ""
+
+#: src/ui/settings/data_sources/push.rs
+msgid ""
+"The bridge asks for your broker's clock. If you are unsure, leave it on Detect"
+" automatically and start it while the market is open."
 msgstr ""
 
 #: src/ui/broker/panel.rs
@@ -20491,6 +21123,10 @@ msgstr ""
 msgid "There is no current price to compare the stop with yet."
 msgstr ""
 
+#: src/host/mcp/mod.rs
+msgid "There is no folder to keep the TLS certificate in"
+msgstr ""
+
 #: src/trading/paper/backend.rs
 msgid "There is no paper account yet."
 msgstr ""
@@ -21552,6 +22188,10 @@ msgstr ""
 msgid "Turn Sync Off"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Turn built-in indicators on a chart and set their period."
+msgstr ""
+
 #: src/ui/settings/sync.rs
 msgid "Turn off anything you want to keep on this Mac only."
 msgstr ""
@@ -22199,10 +22839,6 @@ msgstr ""
 msgid "VCI markets are written like FPT or VNINDEX"
 msgstr ""
 
-#: src/model/watchlist/text.rs
-msgid "MOEX markets are written like SBER or GAZP"
-msgstr ""
-
 #: src/ui/settings/graphics.rs
 msgid "VSync"
 msgstr ""
@@ -22479,6 +23115,10 @@ msgstr ""
 msgid "Waiting for liquidations"
 msgstr ""
 
+#: src/ui/settings/data_sources/push.rs
+msgid "Waiting for the bridge to connect…"
+msgstr ""
+
 #: src/model/broker/chart.rs
 msgid "Waiting for the broker's connection. Orders are paused until it is back."
 msgstr ""
@@ -22581,6 +23221,7 @@ msgstr ""
 msgid "Watchlist: {title}"
 msgstr ""
 
+#: src/model/mcp/mod.rs
 #: src/ui/chart/symbol_picker/search.rs
 #: src/ui/setup/words.rs
 #: src/ui/tradingview/choose/cards.rs
@@ -22679,6 +23320,10 @@ msgstr ""
 
 #: src/ui/chart/picker_kit/suggestions.rs
 msgid "Weather"
+msgstr ""
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Web API"
 msgstr ""
 
 #: src/ui/webhook/editor.rs
@@ -22948,6 +23593,10 @@ msgstr ""
 #: src/pine_studio/drawer/figures.rs
 #: src/ui/pine/report.rs
 msgid "Win rate"
+msgstr ""
+
+#: src/mcp/transport/tls_protect.rs
+msgid "Windows could not protect the TLS key (error {code})"
 msgstr ""
 
 #: src/ui/settings/network/dns.rs
@@ -23637,6 +24286,10 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/text.rs
 msgid "no days"
+msgstr ""
+
+#: src/mcp/transport/auth.rs
+msgid "no secure random source: {error}"
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -24967,6 +25620,10 @@ msgstr ""
 msgid "{entry} → {exit} · qty {quantity}"
 msgstr ""
 
+#: src/mcp/transport/tls.rs
+msgid "{error} ({path})"
+msgstr ""
+
 #: src/ui/settings/brokers.rs
 msgid "{error} Enter a new key below, or disconnect."
 msgstr ""
@@ -25101,6 +25758,10 @@ msgstr ""
 
 #: src/ui/drawing/render.rs
 msgid "{hours}h {minutes}m"
+msgstr ""
+
+#: src/mcp/mod.rs
+msgid "{ip} is this machine's own address: use loopback"
 msgstr ""
 
 #: src/pine_studio/profiler/marks.rs
@@ -25481,6 +26142,14 @@ msgstr ""
 msgid "{output} color"
 msgstr ""
 
+#: src/mcp/transport/tls.rs
+msgid "{path} can be read by others and could not be made private: {error}"
+msgstr ""
+
+#: src/mcp/transport/tls.rs
+msgid "{path} is not a regular file, so it was not used"
+msgstr ""
+
 #: src/service/system/file_dialog.rs
 msgid ""
 "{path} is {size} KB, which is too large to be what was asked for (the limit is"
@@ -25813,10 +26482,6 @@ msgid "{symbol} alert: {condition} {target}, {status}"
 msgstr ""
 
 #: src/host/mcp/confirmation.rs
-msgid "{symbol} crosses {price}"
-msgstr ""
-
-#: src/host/mcp/confirmation.rs
 #: src/mcp/alert/mod.rs
 msgid "{symbol} crosses above {price}"
 msgstr ""
@@ -25824,6 +26489,11 @@ msgstr ""
 #: src/host/mcp/confirmation.rs
 #: src/mcp/alert/mod.rs
 msgid "{symbol} crosses below {price}"
+msgstr ""
+
+#: src/host/mcp/confirmation.rs
+#: src/mcp/alert/mod.rs
+msgid "{symbol} crosses {price}"
 msgstr ""
 
 #: src/host/mcp/confirmation.rs
@@ -25879,15 +26549,15 @@ msgid "{ticker} Transactions"
 msgstr ""
 
 #: src/model/alert/draft/mod.rs
-msgid "{ticker} crosses {price}"
-msgstr ""
-
-#: src/model/alert/draft/mod.rs
 msgid "{ticker} crosses above {price}"
 msgstr ""
 
 #: src/model/alert/draft/mod.rs
 msgid "{ticker} crosses below {price}"
+msgstr ""
+
+#: src/model/alert/draft/mod.rs
+msgid "{ticker} crosses {price}"
 msgstr ""
 
 #: src/model/alert/draft/mod.rs

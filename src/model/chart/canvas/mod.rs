@@ -611,6 +611,17 @@ pub fn visible_window_of(
     widths: Option<&BarWidths>,
 ) -> Window {
     let slots = visible.saturating_add(reserved).max(1);
+    window_for_span(len, slots as f64, right_offset, reserved, widths)
+}
+
+/// A live zoom can span a fraction of a slot. Round only the indices used to slice the series.
+pub fn window_for_span(
+    len: usize,
+    span: f64,
+    right_offset: f64,
+    reserved: usize,
+    widths: Option<&BarWidths>,
+) -> Window {
     let offset = if right_offset.is_finite() {
         right_offset
     } else {
@@ -619,8 +630,8 @@ pub fn visible_window_of(
     // The slot edge the plot's right side lies on, in bars from the first.
     let edge = snapped((len as f64) + reserved as f64 - offset).max(0.0);
     let first = match widths {
-        None => snapped(edge - slots as f64),
-        Some(widths) => snapped(widths.slot_at(widths.units_at(edge) - slots as f64)),
+        None => snapped(edge - span),
+        Some(widths) => snapped(widths.slot_at(widths.units_at(edge) - span)),
     };
     let start = (first.floor().max(0.0) as usize).min(len);
     let end = (edge.ceil() as usize).min(len).max(start);
@@ -628,7 +639,7 @@ pub fn visible_window_of(
         start,
         end,
         lead: (start as f64 - first) as f32,
-        slots,
+        slots: span.ceil() as usize,
         // A sliver of a slot (float noise from the offset) is not a slot.
         ahead: (edge - len as f64 - 1e-3).ceil().max(0.0) as usize,
     }

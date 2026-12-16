@@ -16,6 +16,7 @@ pub(super) struct Probe {
     pub(super) start: usize,
     pub(super) lead: f32,
     pub(super) slot_width: f32,
+    pub(super) reference: Option<f64>,
     pub(super) minimum: f64,
     pub(super) maximum: f64,
 }
@@ -49,6 +50,35 @@ pub(super) struct Framing<'a> {
     /// An extended-hours price, which has to fit while the newest bar is on screen: an
     /// earnings move is the one most worth seeing, and the furthest from the candles.
     pub(super) extended: Option<f64>,
+    /// A zoom on its way: what the plot shows at this frame of it. The fit (the prices
+    /// the view reaches for) still reads the viewport, which is the zoom's destination.
+    pub(super) eased: Option<Eased>,
+}
+
+/// One frame of a zoom's transition, drawn in place of the viewport's own window.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Eased {
+    /// Slots across the plot, free slots past the newest bar included, and the right offset.
+    pub(super) span: f64,
+    pub(super) right_offset: f64,
+    /// The prices the transition left, and how far it has got toward the fitted ones.
+    pub(super) from_prices: PriceRange,
+    pub(super) from_logarithmic: bool,
+    pub(super) from_axis_width: f32,
+    pub(super) progress: f64,
+}
+
+impl Eased {
+    /// The axis column's width: it eases from the old width so a label gaining a digit does not
+    /// move every bar in one frame. A card too narrow for it takes the final width at once.
+    pub(super) fn axis_width(&self, width: f32, card: f32) -> f32 {
+        let eased = egui::lerp(self.from_axis_width..=width, self.progress as f32);
+        if eased.is_finite() && eased < card {
+            eased
+        } else {
+            width
+        }
+    }
 }
 
 /// Where a view's bars and prices lie on its plot, in points: what a rectangle drawn over the
@@ -273,6 +303,7 @@ impl ChartCard {
             extent: &self.script_extent,
             reserved: self.reserved_slots(),
             extended: self.shown_extended_quote().map(|extended| extended.price),
+            eased: None,
         }
     }
 
@@ -306,8 +337,9 @@ impl ChartCard {
         chart_type: ChartType,
     ) -> Option<View> {
         let widths = self.weigh(candles, chart_type);
-        let window = self.window(framing, candles.len(), widths.as_deref());
-        let (start, end) = (window.start, window.end);
+        // What the viewport asks for decides the prices; a zoom in motion only moves what is drawn.
+        let fit = self.window(framing, candles.len(), widths.as_deref());
+        let (start, end) = (fit.start, fit.end);
         let shown = &candles[start..end];
         if shown.is_empty() {
             return None;
@@ -384,13 +416,40 @@ impl ChartCard {
             }
         };
         let (minimum, maximum) = chart::canvas::price_range(low, high, margins, room, logarithmic);
-        let PriceRange { minimum, maximum } = framing
+        let fitted = framing
             .viewport
             .vertical
             .resolve(PriceRange::new(minimum, maximum), logarithmic);
+        // A transition from a log axis to a linear one (a bar at or below zero came into the
+        // window or left it) has no common space to ease in: the new view is drawn at once.
+        let eased = framing
+            .eased
+            .filter(|eased| eased.from_logarithmic == logarithmic)
+            .and_then(|eased| {
+                let window = chart::canvas::window_for_span(
+                    candles.len(),
+                    eased.span,
+                    eased.right_offset,
+                    framing.reserved,
+                    widths.as_deref(),
+                );
+                (window.start < window.end).then_some((eased, window))
+            });
+        let (window, slot_width, PriceRange { minimum, maximum }, reference) = match eased {
+            Some((eased, window)) => (
+                window,
+                plot.width() / eased.span as f32,
+                eased
+                    .from_prices
+                    .interpolate(fitted, eased.progress, logarithmic),
+                // The first bar the moving window shows, as every pan moves it.
+                chart::price_scale::reference_from(candles[window.start].close),
+            ),
+            None => (fit, slot_width, fitted, reference),
+        };
         Some(View {
-            start,
-            end,
+            start: window.start,
+            end: window.end,
             scale: PriceScale {
                 minimum,
                 maximum,

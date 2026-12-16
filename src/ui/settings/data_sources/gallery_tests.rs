@@ -84,6 +84,17 @@ fn token_sheet() -> PushSheet {
     }
 }
 
+/// The sheet of a source just made for the MetaTrader 5 bridge, which names `push_row()`'s source.
+fn metatrader_sheet(port: &str) -> PushSheet {
+    PushSheet {
+        name: "MetaTrader 5".to_owned(),
+        port: port.to_owned(),
+        preset: Some(Preset::MetaTrader5),
+        created: Some(push_row().source.id),
+        ..token_sheet()
+    }
+}
+
 fn rows() -> Vec<SourceRow> {
     vec![
         row("fund-nav.csv", ConnectionState::Connected, None, 0),
@@ -322,6 +333,22 @@ fn views() -> Vec<(&'static str, State, Input)> {
             },
             input(Vec::new()),
         ),
+        (
+            "metatrader-waiting",
+            State {
+                push: Some(metatrader_sheet("8766")),
+                ..State::default()
+            },
+            input(Vec::new()),
+        ),
+        (
+            "metatrader-receiving",
+            State {
+                push: Some(metatrader_sheet("9000")),
+                ..State::default()
+            },
+            input(vec![push_row()]),
+        ),
     ]
 }
 
@@ -333,6 +360,161 @@ fn every_view_draws_without_asking_for_anything() {
         assert_eq!(actions, [], "{name}");
         assert!(!Screen::words(&output).is_empty(), "{name}");
     }
+}
+
+#[test]
+fn the_metatrader_sheet_says_what_to_do_and_what_has_arrived() {
+    let words = |name: &str| {
+        let (_, mut state, input) = views()
+            .into_iter()
+            .find(|(view, ..)| *view == name)
+            .expect("a view");
+        let mut screen = Screen::new(egui::vec2(616.0, 700.0));
+        Screen::words(&draw(&mut screen, &mut state, &input).1).join("\n")
+    };
+    let waiting = words("metatrader-waiting");
+    assert!(waiting.contains("Connect MetaTrader 5"), "{waiting}");
+    assert!(waiting.contains("Download the bridge"), "{waiting}");
+    assert!(
+        waiting.contains("Waiting for the bridge to connect"),
+        "{waiting}"
+    );
+    // The bridge sends to port 8766 unless told: only another port is worth a line.
+    assert!(!waiting.contains("127.0.0.1"), "{waiting}");
+
+    let receiving = words("metatrader-receiving");
+    assert!(receiving.contains("Receiving"), "{receiving}");
+    assert!(!receiving.contains("Waiting for the bridge"), "{receiving}");
+    assert!(receiving.contains("http://127.0.0.1:9000"), "{receiving}");
+}
+
+#[test]
+fn the_metatrader_sheet_fits_in_a_longer_language() {
+    crate::i18n::with_locale(crate::i18n::Locale::PSEUDO, || {
+        for (name, mut state, input) in views()
+            .into_iter()
+            .filter(|(name, ..)| name.starts_with("metatrader"))
+        {
+            let mut screen = Screen::new(egui::vec2(616.0, 900.0));
+            let (_, output) = draw(&mut screen, &mut state, &input);
+            assert_eq!(
+                Screen::truncated_text(&output),
+                Vec::<String>::new(),
+                "{name}"
+            );
+        }
+    });
+}
+
+#[test]
+fn the_empty_page_offers_every_kind_of_source_at_once() {
+    let (_, mut state, input) = views()
+        .into_iter()
+        .find(|(view, ..)| *view == "empty")
+        .expect("a view");
+    let mut screen = Screen::new(egui::vec2(616.0, 600.0));
+    let words = Screen::words(&draw(&mut screen, &mut state, &input).1);
+    for title in [
+        "File",
+        "Web API",
+        "Stream",
+        "Database",
+        "Push source",
+        "MetaTrader 5",
+    ] {
+        assert!(words.iter().any(|word| word == title), "{title}: {words:?}");
+    }
+    // Nothing to open first: the menu belongs to a page that has sources.
+    assert!(
+        !words.iter().any(|word| word == "Add a source"),
+        "{words:?}"
+    );
+}
+
+#[test]
+fn pressing_a_card_starts_that_kind_of_source() {
+    use crate::ui::render_tests::Clicker;
+    for (title, expected) in [
+        ("File", None),
+        ("Web API", None),
+        ("Stream", None),
+        ("Database", None),
+        ("Push source", Some(Action::AddPush)),
+        ("MetaTrader 5", Some(Action::AddMetaTrader)),
+    ] {
+        let mut state = State::default();
+        let input = Input::default();
+        let mut actions = Vec::new();
+        let mut clicker = Clicker::new(egui::vec2(616.0, 600.0));
+        let mut body = |ui: &mut egui::Ui| body(ui, &mut state, &input, &mut actions);
+        clicker.frame(Vec::new(), &mut body);
+        clicker.frame(Vec::new(), &mut body);
+        clicker.click(title, &mut body);
+        drop(body);
+        match expected {
+            Some(action) => assert_eq!(actions, [action], "{title}"),
+            None => {
+                assert_eq!(actions, [], "{title}");
+                assert!(state.sheet.is_some(), "{title} opens its sheet");
+            }
+        }
+    }
+}
+
+#[test]
+fn tab_reaches_the_cards_and_return_presses_one() {
+    use crate::ui::render_tests::Clicker;
+    let mut state = State::default();
+    let input = Input::default();
+    let mut actions = Vec::new();
+    let mut clicker = Clicker::new(egui::vec2(616.0, 600.0));
+    let ctx = clicker.context();
+    let mut body = |ui: &mut egui::Ui| body(ui, &mut state, &input, &mut actions);
+    clicker.frame(Vec::new(), &mut body);
+    let key = |key, pressed| egui::Event::Key {
+        key,
+        physical_key: Some(key),
+        pressed,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    };
+    for _ in 0..5 {
+        clicker.frame(
+            vec![key(egui::Key::Tab, true), key(egui::Key::Tab, false)],
+            &mut body,
+        );
+        clicker.frame(Vec::new(), &mut body);
+    }
+    assert!(
+        ctx.memory(|memory| memory.focused()).is_some(),
+        "Tab focuses something"
+    );
+    clicker.frame(
+        vec![key(egui::Key::Enter, true), key(egui::Key::Enter, false)],
+        &mut body,
+    );
+    clicker.frame(Vec::new(), &mut body);
+    drop(body);
+    assert!(
+        state.sheet.is_some() || !actions.is_empty(),
+        "Return pressed the focused card"
+    );
+}
+
+#[test]
+fn the_cards_fit_in_a_longer_language_and_a_narrow_window() {
+    crate::i18n::with_locale(crate::i18n::Locale::PSEUDO, || {
+        for width in [616.0, 420.0] {
+            let mut state = State::default();
+            let mut screen = Screen::new(egui::vec2(width, 900.0));
+            let (_, output) = draw(&mut screen, &mut state, &Input::default());
+            assert_eq!(
+                Screen::truncated_text(&output),
+                Vec::<String>::new(),
+                "{width}"
+            );
+        }
+    });
 }
 
 /// Pictures for a person to look at. Run by hand:

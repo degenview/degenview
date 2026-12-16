@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 5,
+    "text": {
+      "en": "Chinese, Japanese and Korean text, such as a watchlist or script name, now draws in every interface language instead of as empty boxes.",
+      "de": "Chinesischer, japanischer und koreanischer Text, etwa in einem Watchlist- oder Skriptnamen, wird jetzt in jeder Oberflächensprache dargestellt statt als leere Kästchen.",
+      "es": "El texto en chino, japonés y coreano, por ejemplo en el nombre de una lista de seguimiento o de un script, ahora se muestra en cualquier idioma de la interfaz y no como recuadros vacíos.",
+      "hi": "चीनी, जापानी और कोरियाई टेक्स्ट, जैसे वॉचलिस्ट या स्क्रिप्ट का नाम, अब हर इंटरफ़ेस भाषा में खाली डिब्बों की जगह सही दिखता है।",
+      "pl": "Tekst chiński, japoński i koreański, na przykład w nazwie listy obserwowanych lub skryptu, jest teraz wyświetlany w każdym języku interfejsu zamiast pustych kwadratów.",
+      "ru": "Китайский, японский и корейский текст, например в названии списка наблюдения или скрипта, теперь отображается в любом языке интерфейса, а не пустыми квадратами.",
+      "zh": "中文、日文和韩文文字（例如自选列表或脚本的名称）现在可在任何界面语言下正常显示，不再是空白方框。",
+      "zh-Hant": "中文、日文和韓文文字（例如自選清單或腳本的名稱）現在可在任何介面語言下正常顯示，不再是空白方框。"
+    }
+  }
+]

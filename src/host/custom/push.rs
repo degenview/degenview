@@ -6,7 +6,7 @@ use crate::ingest::{self, ListenState};
 use crate::model::custom::Secret;
 use crate::service::custom::catalog;
 use crate::store::Store;
-use crate::ui::settings::data_sources::{PushRow, PushSheet};
+use crate::ui::settings::data_sources::{Preset, PushRow, PushSheet};
 use degenview_data::mapping::Mapping;
 use degenview_data::source::{Connector, SourceDefinition};
 use degenview_data_core::SourceStatus;
@@ -37,12 +37,66 @@ pub(super) fn of(store: &Store, id: &str) -> Option<PushSheet> {
     })
 }
 
+/// The name of the source the MetaTrader 5 bridge sends to. The product's name: not interface text.
+const METATRADER: &str = "MetaTrader 5";
+
+/// What a click on "Add MetaTrader 5…" comes to.
+pub(super) enum MetaTrader {
+    /// The sheet that shows a token: of a source just added, or of one added before that nothing
+    /// has sent to, whose token nobody has.
+    Sheet(PushSheet),
+    /// A MetaTrader 5 source already receives data. Its token is not replaced behind the bridge's
+    /// back, so there is nothing to open: the person is told where to make a new one.
+    InUse,
+}
+
+/// A source for the MetaTrader 5 bridge, made at once: the name and the permissions are what the
+/// bridge needs (it adds symbols and never removes any), so there is nothing to fill in. One that is
+/// there and empty is used again rather than left beside a second.
+pub(super) fn metatrader(store: &Store) -> Result<MetaTrader, String> {
+    let held_before: Vec<_> = store
+        .data_sources()
+        .into_iter()
+        .filter(|source| {
+            source.name == METATRADER && matches!(source.connector, Connector::Push { .. })
+        })
+        .collect();
+    let unused = held_before
+        .iter()
+        .find(|source| held(store, &source.id).is_some_and(|(_, series)| series.is_empty()));
+    if let Some(source) = unused {
+        return Ok(match new_token(store, &source.id)? {
+            Some(sheet) => MetaTrader::Sheet(PushSheet {
+                preset: Some(Preset::MetaTrader5),
+                created: Some(source.id.clone()),
+                ..sheet
+            }),
+            None => MetaTrader::InUse,
+        });
+    }
+    if !held_before.is_empty() {
+        return Ok(MetaTrader::InUse);
+    }
+    let sheet = PushSheet {
+        name: METATRADER.to_owned(),
+        preset: Some(Preset::MetaTrader5),
+        ..blank(store)
+    };
+    let kept = keep(store, &sheet)?;
+    Ok(MetaTrader::Sheet(PushSheet {
+        token: kept.token,
+        created: Some(kept.id),
+        ..sheet
+    }))
+}
+
 /// Keeps what the sheet says. What stays open: nothing after a change, the token after adding,
 /// and the form with the reason when it could not be kept.
 pub(super) fn save(store: &Store, mut sheet: PushSheet) -> Option<PushSheet> {
     match keep(store, &sheet) {
-        Ok(token) => token.map(|token| PushSheet {
+        Ok(kept) => kept.token.map(|token| PushSheet {
             token: Some(token),
+            created: Some(kept.id),
             problem: None,
             ..sheet
         }),
@@ -53,8 +107,14 @@ pub(super) fn save(store: &Store, mut sheet: PushSheet) -> Option<PushSheet> {
     }
 }
 
-/// The token of a source just added.
-fn keep(store: &Store, sheet: &PushSheet) -> Result<Option<Secret>, String> {
+/// A source that was kept: which, and its token when it was just added.
+struct Kept {
+    id: String,
+    token: Option<Secret>,
+}
+
+/// Saves the source the sheet describes. The token is that of a source just added.
+fn keep(store: &Store, sheet: &PushSheet) -> Result<Kept, String> {
     let port = sheet
         .port_number()
         .ok_or_else(|| tr!("The port is a number from 1024 to 65535.").to_owned())?;
@@ -96,10 +156,11 @@ fn keep(store: &Store, sheet: &PushSheet) -> Result<Option<Secret>, String> {
             .map_err(|error| error.to_string())?;
         ingest::restart();
     }
+    let id = source.id.clone();
     catalog::save(store, source, series)
         .and_then(catalog::Changed::activate)
         .map_err(|error| error.to_string())?;
-    Ok(token)
+    Ok(Kept { id, token })
 }
 
 /// Replaces a source's token and opens the sheet that shows it.

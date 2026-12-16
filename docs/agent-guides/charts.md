@@ -109,7 +109,10 @@ with what is known of their arrival.
 
 - `model::chart::viewport::ChartViewport` is the only view state (bars, fractional offset from
   newest bar, manual price range), edited by gestures in `ui/chart/card/navigation/`. Never keep
-  another offset or range in a painter, the drawing layer or Pine rendering.
+  another offset or range in a painter, the drawing layer or Pine rendering. The one exception is a
+  wheel zoom's transition (`ChartCard::wheel_zoom`): it eases what is drawn toward the viewport's
+  destination as `Framing::eased`, into `view_with` and nowhere else
+  ([chart navigation](../chart-navigation.md#wheel-transition)).
 - Continuous window, edge bars may be cut: clip to the plot, place bars with `Window::lead`, never
   an integer count of blank slots.
 - A pan never rewrites drawings, emits `DrawingCommand`s, reruns scripts (only
