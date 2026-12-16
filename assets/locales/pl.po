@@ -9697,6 +9697,18 @@ msgstr "Zapasy"
 msgid "Invert scale"
 msgstr "Odwróć skalę"
 
+msgid "Auto (fits data to screen)"
+msgstr "Auto (dopasuj dane do ekranu)"
+
+msgid "Scale price chart only"
+msgstr "Skaluj tylko wykres ceny"
+
+msgid "The price range fits the candles and compared markets; indicators far from the price are drawn off the scale."
+msgstr "Zakres cen dopasowuje się do świec i porównywanych rynków; wskaźniki daleko od ceny są rysowane poza skalą."
+
+msgid "The price range fits the candles, compared markets and every indicator on the price scale."
+msgstr "Zakres cen dopasowuje się do świec, porównywanych rynków i wszystkich wskaźników na skali cen."
+
 #: src/pine_studio/drawer/intro.rs
 msgid "It appears here as a control, grouped as you set."
 msgstr ""
@@ -15861,10 +15873,6 @@ msgstr "Resetuj kolory"
 #: src/model/chart/context/mod.rs
 msgid "Reset points…"
 msgstr "Resetuj punkty…"
-
-#: src/model/chart/context/mod.rs
-msgid "Reset price scale"
-msgstr "Resetuj skalę cen"
 
 #: src/ui/drawing/layer/menu.rs
 msgid "Reset shape"

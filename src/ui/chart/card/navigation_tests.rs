@@ -618,6 +618,71 @@ fn double_clicking_the_price_axis_restores_autoscale() {
 }
 
 #[test]
+fn double_clicking_the_price_axis_fits_the_candles_alone_when_the_chart_scales_them_only() {
+    let mut rig = Rig::new();
+    rig.card.appearance_mut().canvas.scale_chart_only = true;
+    rig.card.viewport.vertical.manual = Some(PriceRange::new(10.0, 20.0));
+    let at = rig.on_price_axis();
+    rig.frame(vec![egui::Event::PointerMoved(at)]);
+    for _ in 0..2 {
+        rig.frame(vec![rig.button(at, true)]);
+        rig.frame(vec![rig.button(at, false)]);
+    }
+    assert!(rig.card.viewport.vertical.is_default());
+    // The reset only clears the viewport: the range it falls back to is the one the card's
+    // view works out, and that leaves a script far from the price off the scale.
+    let (plot, high) = (rig.probe().plot, rig.probe().maximum);
+    rig.card.script_extent.values = vec![1.0e6];
+    let view = |rig: &Rig| {
+        rig.card
+            .view(
+                rig.card.framing(),
+                &rig.candles,
+                (plot, 0.0),
+                rig.scale_mode,
+                ChartType::Candles,
+            )
+            .expect("view")
+    };
+    assert!(view(&rig).scale.maximum < high * 1.5);
+    rig.card.appearance_mut().canvas.scale_chart_only = false;
+    assert!(view(&rig).scale.maximum > 1.0e6);
+}
+
+#[test]
+fn the_auto_toggle_pins_the_range_shown_and_a_second_one_fits_the_data_again() {
+    let mut rig = Rig::new();
+    assert!(rig.card.prices_fit_screen());
+    let shown = (rig.probe().minimum, rig.probe().maximum);
+    rig.card.toggle_price_autoscale();
+    assert!(!rig.card.prices_fit_screen());
+    let pinned = rig.card.viewport.vertical.manual.expect("a pinned range");
+    assert_eq!(
+        (pinned.minimum, pinned.maximum),
+        shown,
+        "the range stays as drawn"
+    );
+    // Scrolling no longer refits it: that is what autoscale off means.
+    rig.card.viewport.horizontal.right_offset = 150.0;
+    rig.frames(&[]);
+    assert_eq!((rig.probe().minimum, rig.probe().maximum), shown);
+    rig.card.toggle_price_autoscale();
+    assert!(rig.card.prices_fit_screen());
+    rig.frames(&[]);
+    assert_ne!((rig.probe().minimum, rig.probe().maximum), shown);
+}
+
+#[test]
+fn a_stretched_axis_counts_as_off_and_the_toggle_turns_auto_back_on() {
+    let mut rig = Rig::new();
+    rig.card.viewport.vertical.zoom = 2.0;
+    assert!(!rig.card.prices_fit_screen());
+    rig.card.toggle_price_autoscale();
+    assert!(rig.card.prices_fit_screen());
+    assert_eq!(rig.card.viewport.vertical.zoom, 1.0);
+}
+
+#[test]
 fn double_clicking_the_time_axis_returns_to_the_newest_bars() {
     let mut rig = Rig::new();
     rig.card.viewport.horizontal.right_offset = 90.0;

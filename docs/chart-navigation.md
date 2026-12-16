@@ -241,9 +241,9 @@ previous range stays. A manual range does not follow the data.
 Percentage and indexed scales exist as [price scale modes](price-scale.md). They are linear in the
 price, so they change nothing here (the range, pan and zoom are the same), and a mode switch keeps a
 manual range that is valid for the new map. `logarithmic` in these calls is the frame's effective flag:
-false while the view holds a price a logarithm cannot take. Not present in the app, so not
-implemented: inverted scales. "Scale price chart only" does not exist either; autoscale semantics for
-indicators are unchanged.
+false while the view holds a price a logarithm cannot take. What the automatic range fits ("Scale
+price chart only") and the Auto row are in
+[what the automatic range fits](price-scale.md#what-the-automatic-range-fits).
 
 ## Persistence
 

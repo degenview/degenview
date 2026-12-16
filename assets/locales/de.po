@@ -13429,10 +13429,6 @@ msgstr "Chart-Ansicht zurücksetzen"
 msgid "Reset colors"
 msgstr "Farben zurücksetzen"
 
-#: src/model/chart/context/mod.rs
-msgid "Reset price scale"
-msgstr "Preisskala zurücksetzen"
-
 #: src/ui/drawing/layer/menu.rs
 msgid "Reset shape"
 msgstr "Form zurücksetzen"
@@ -24478,6 +24474,18 @@ msgstr "Fallendes Volumen"
 
 msgid "Invert scale"
 msgstr "Skala umkehren"
+
+msgid "Auto (fits data to screen)"
+msgstr "Auto (Daten an Bildschirm anpassen)"
+
+msgid "Scale price chart only"
+msgstr "Nur Preischart skalieren"
+
+msgid "The price range fits the candles and compared markets; indicators far from the price are drawn off the scale."
+msgstr "Der Preisbereich passt sich den Kerzen und verglichenen Märkten an; Indikatoren weit vom Preis entfernt werden außerhalb der Skala gezeichnet."
+
+msgid "The price range fits the candles, compared markets and every indicator on the price scale."
+msgstr "Der Preisbereich passt sich den Kerzen, verglichenen Märkten und allen Indikatoren auf der Preisskala an."
 
 msgid "Prices grow downward instead of upward."
 msgstr "Die Preise wachsen nach unten statt nach oben."

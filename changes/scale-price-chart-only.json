@@ -1,0 +1,15 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "The price axis menu has TradingView's \"Scale price chart only\", so an indicator far from the price no longer squeezes the candles, and an \"Auto (fits data to screen)\" check that pins the range or fits it again.",
+      "de": "Das Preisachsen-Menü hat TradingViews „Nur Preischart skalieren“, damit ein Indikator weit vom Preis die Kerzen nicht mehr zusammendrückt, sowie ein Häkchen „Auto (Daten an Bildschirm anpassen)“, das den Bereich festhält oder wieder anpasst.",
+      "es": "El menú del eje de precios tiene «Escalar solo el gráfico de precios» de TradingView, para que un indicador lejos del precio ya no comprima las velas, y una marca «Auto (ajustar datos a la pantalla)» que fija el rango o lo vuelve a ajustar.",
+      "hi": "कीमत अक्ष के मेनू में TradingView का \"केवल कीमत चार्ट को स्केल करें\" आ गया है, ताकि कीमत से दूर का इंडिकेटर कैंडल को न दबाए, और \"ऑटो (डेटा को स्क्रीन में फ़िट करें)\" का चेक है जो रेंज को रोकता है या फिर से फ़िट करता है।",
+      "pl": "Menu osi cen ma „Skaluj tylko wykres ceny” z TradingView, dzięki czemu wskaźnik daleko od ceny nie ściska już świec, oraz pole „Auto (dopasuj dane do ekranu)”, które zatrzymuje zakres albo dopasowuje go ponownie.",
+      "ru": "В меню шкалы цен появился пункт «Масштабировать только график цены», как в TradingView: индикатор, далёкий от цены, больше не сжимает свечи, а флажок «Авто (подгонять данные под экран)» фиксирует диапазон или подгоняет его снова.",
+      "zh": "价格轴菜单新增 TradingView 的“仅缩放价格图表”，远离价格的指标不再把K线压扁；还有“自动（数据适应屏幕）”勾选项，可锁定价格范围或重新适应。"
+    }
+  }
+]

@@ -132,13 +132,11 @@ impl Default for VerticalViewport {
 }
 
 impl VerticalViewport {
-    #[cfg(test)]
     pub fn is_auto(&self) -> bool {
         self.manual.is_none()
     }
 
-    /// Whether anything differs from a freshly opened chart.
-    #[cfg(test)]
+    /// Whether nothing differs from a freshly opened chart.
     pub fn is_default(&self) -> bool {
         self.is_auto() && self.zoom == 1.0
     }

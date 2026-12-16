@@ -374,8 +374,14 @@ impl ChartCard {
             low = low.min(from);
             high = high.max(to);
         }
-        // Whatever an overlay script draws has to fit too.
-        for value in &framing.extent.values {
+        // Whatever an overlay script draws has to fit too, unless the chart scales its price
+        // series alone: then a script is drawn off the scale where it falls outside it.
+        let scripts = if self.appearance.canvas.scale_chart_only {
+            &OverlayExtent::default()
+        } else {
+            framing.extent
+        };
+        for value in &scripts.values {
             low = low.min(*value);
             high = high.max(*value);
         }
@@ -396,8 +402,8 @@ impl ChartCard {
                 (above, below)
             }
         };
-        let markers = marker_room(framing.extent.markers.iter().copied(), slot_width);
-        let labels = label_room(framing.extent.labels.iter().copied(), slot_width);
+        let markers = marker_room(scripts.markers.iter().copied(), slot_width);
+        let labels = label_room(scripts.labels.iter().copied(), slot_width);
         let labels = screen(labels.above, labels.below);
         let room = (
             f64::from(markers.above / height).max(labels.0),
@@ -598,8 +604,25 @@ impl ChartCard {
         ));
     }
 
+    /// Whether the price axis fits the data to the screen: no range placed by dragging and no
+    /// stretch, so the range is the automatic one. TradingView's checked "Auto".
+    pub fn prices_fit_screen(&self) -> bool {
+        self.viewport.vertical.is_default()
+    }
+
     /// Price scale back to autoscale at the natural zoom, leaving the time window where it is.
     pub fn reset_price_scale(&mut self) {
         self.viewport.vertical.reset();
+    }
+
+    /// TradingView's "Auto": fitting the data to the screen turns it off by pinning the range as
+    /// drawn, and a pinned or stretched range turns it back on. Before the first frame there is
+    /// no range to pin, so the scale stays automatic.
+    pub fn toggle_price_autoscale(&mut self) {
+        if !self.prices_fit_screen() {
+            self.reset_price_scale();
+        } else if let Some(shown) = self.drawn.as_ref() {
+            self.viewport.vertical.manual = Some(PriceRange::new(shown.minimum, shown.maximum));
+        }
     }
 }

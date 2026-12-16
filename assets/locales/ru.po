@@ -14282,10 +14282,6 @@ msgstr "Сбросить вид графика"
 msgid "Reset colors"
 msgstr "Сбросить цвета"
 
-#: src/model/chart/context/mod.rs
-msgid "Reset price scale"
-msgstr "Сбросить шкалу цен"
-
 #: src/ui/drawing/layer/menu.rs
 msgid "Reset shape"
 msgstr "Сбросить форму"
@@ -26140,6 +26136,18 @@ msgstr "Падающий объём"
 
 msgid "Invert scale"
 msgstr "Перевернуть шкалу"
+
+msgid "Auto (fits data to screen)"
+msgstr "Авто (подгонять данные под экран)"
+
+msgid "Scale price chart only"
+msgstr "Масштабировать только график цены"
+
+msgid "The price range fits the candles and compared markets; indicators far from the price are drawn off the scale."
+msgstr "Диапазон цен подгоняется под свечи и сравниваемые рынки; индикаторы, далёкие от цены, рисуются за пределами шкалы."
+
+msgid "The price range fits the candles, compared markets and every indicator on the price scale."
+msgstr "Диапазон цен подгоняется под свечи, сравниваемые рынки и все индикаторы на шкале цен."
 
 msgid "Prices grow downward instead of upward."
 msgstr "Цены растут вниз, а не вверх."

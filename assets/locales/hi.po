@@ -14394,10 +14394,6 @@ msgstr "रंग रीसेट करें"
 msgid "Reset points…"
 msgstr "पॉइंट रीसेट करें…"
 
-#: src/model/chart/context/mod.rs
-msgid "Reset price scale"
-msgstr "कीमत स्केल रीसेट करें"
-
 #: src/ui/drawing/layer/menu.rs
 msgid "Reset shape"
 msgstr "आकार रीसेट करें"
@@ -24506,6 +24502,18 @@ msgstr "घटता वॉल्यूम"
 
 msgid "Invert scale"
 msgstr "स्केल उलटें"
+
+msgid "Auto (fits data to screen)"
+msgstr "ऑटो (डेटा को स्क्रीन में फ़िट करें)"
+
+msgid "Scale price chart only"
+msgstr "केवल कीमत चार्ट को स्केल करें"
+
+msgid "The price range fits the candles and compared markets; indicators far from the price are drawn off the scale."
+msgstr "कीमत की रेंज कैंडल और तुलना किए गए बाज़ारों के हिसाब से बैठती है; कीमत से दूर के इंडिकेटर स्केल से बाहर बनाए जाते हैं।"
+
+msgid "The price range fits the candles, compared markets and every indicator on the price scale."
+msgstr "कीमत की रेंज कैंडल, तुलना किए गए बाज़ारों और कीमत स्केल के सभी इंडिकेटरों के हिसाब से बैठती है।"
 
 msgid "Prices grow downward instead of upward."
 msgstr "कीमतें ऊपर की बजाय नीचे की ओर बढ़ती हैं।"

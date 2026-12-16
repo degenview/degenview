@@ -325,6 +325,12 @@ pub struct ChartCanvas {
     /// reads and writes the same row back.
     #[serde(skip_serializing_if = "is_default_countdown")]
     pub bar_countdown: bool,
+    /// TradingView's "Scale price chart only": the automatic price range fits the main series
+    /// (and the markets compared with it) and no indicator or script, which are drawn off the
+    /// scale where they fall outside it. Written only when set, so a build that predates it
+    /// reads and writes the same row back.
+    #[serde(skip_serializing_if = "is_off")]
+    pub scale_chart_only: bool,
     /// Which corporate events are marked on a stock's chart. Written only when changed, for the
     /// same reason.
     #[serde(skip_serializing_if = "is_default_events")]
@@ -424,6 +430,10 @@ fn is_default_events(events: &EventMarkers) -> bool {
     *events == EventMarkers::default()
 }
 
+fn is_off(on: &bool) -> bool {
+    !*on
+}
+
 fn is_default_countdown(on: &bool) -> bool {
     *on == ChartCanvas::default().bar_countdown
 }
@@ -443,6 +453,7 @@ impl Default for ChartCanvas {
             margins: ChartMargins::default(),
             ohlc_readout: true,
             bar_countdown: true,
+            scale_chart_only: false,
             events: EventMarkers::default(),
             status_line: StatusLine::default(),
         }

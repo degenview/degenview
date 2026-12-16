@@ -430,7 +430,32 @@ fn scales_rows(ui: &mut Ui, canvas: &mut ChartCanvas, defaults: &CanvasStyle) {
             );
         },
     );
+    scale_chart_only_row(ui, &mut canvas.scale_chart_only);
     countdown_row(ui, &mut canvas.bar_countdown);
+}
+
+/// What the automatic price range fits. Off, it takes in every indicator and script that is
+/// drawn on the price scale; on, only the price series and the markets compared with it, and an
+/// indicator far from the price is drawn off the scale. The axis menu's check is this switch.
+fn scale_chart_only_row(ui: &mut Ui, on: &mut bool) {
+    let hint = if *on {
+        tr!(
+            "The price range fits the candles and compared markets; indicators far from the price are drawn off the scale."
+        )
+    } else {
+        tr!(
+            "The price range fits the candles, compared markets and every indicator on the price scale."
+        )
+    };
+    card::card(
+        ui,
+        Icon::PriceScale,
+        tr!("Scale price chart only"),
+        Some(hint),
+        |ui| {
+            card::switch(ui, on);
+        },
+    );
 }
 
 /// The time the forming bar has left, under the last price's tag on the axis. Set per chart, and
