@@ -25714,3 +25714,55 @@ msgstr "價格範圍適應 K 線和比較市場；遠離價格的指標會繪製
 
 msgid "The price range fits the candles, compared markets and every indicator on the price scale."
 msgstr "價格範圍適應 K 線、比較市場，以及價格刻度上的所有指標。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to app.alpaca.markets and switch to your live account (Alpaca's trading API for a funded brokerage account; US stocks and ETFs only)."
+msgstr "登入 app.alpaca.markets，切換到你的實盤帳戶（Alpaca 面向已入金經紀帳戶的交易 API；僅限美股和 ETF）。"
+
+#: src/ui/settings/broker_words.rs
+msgid "On the home page, open API Keys and generate a new key."
+msgstr "在首頁開啟 API Keys，產生一組新金鑰。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Alpaca keys cannot be limited to reading: anyone who holds this key and its secret can place and cancel orders in the account. Keep them private, and if they ever leak, regenerate the key at once."
+msgstr "Alpaca 金鑰無法限制為唯讀：任何持有此金鑰及其 Secret 的人都能在帳戶中下單和撤單。請妥善保密；一旦外洩，請立即重新產生金鑰。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the key ID and the secret now. Alpaca shows the secret only once."
+msgstr "現在就複製金鑰 ID 和 Secret。Alpaca 只會顯示一次 Secret。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste both into the fields below."
+msgstr "將兩者貼到下方的欄位中。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to app.alpaca.markets (a free account is enough) and switch to your paper account."
+msgstr "登入 app.alpaca.markets（免費帳戶即可），切換到你的模擬（paper）帳戶。"
+
+#: src/ui/settings/broker_words.rs
+msgid "On the home page, open API Keys and generate a new key. A paper key works only for the paper account; a live key is refused here."
+msgstr "在首頁開啟 API Keys，產生一組新金鑰。模擬金鑰只適用於模擬帳戶；這裡會拒絕實盤金鑰。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste both into the fields below. Orders placed here use simulated money: nothing real is bought or sold."
+msgstr "將兩者貼到下方的欄位中。在這裡下的委託單使用模擬資金：不會真正買入或賣出任何東西。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Alpaca's keys all read and trade; none can be restricted, and none can move funds. DegenView only places orders you review and confirm."
+msgstr "Alpaca 的所有金鑰都可讀取和交易；無法加以限制，也不能轉移資金。DegenView 只會送出你審核並確認過的委託單。"
+
+#: src/ui/settings/broker_words.rs
+msgid "Paper keys read and trade the paper account only. No real money is involved."
+msgstr "模擬金鑰只能讀取和交易模擬帳戶，不涉及真實資金。"
+
+#: src/ui/settings/broker_words.rs
+msgid "API key ID"
+msgstr "API 金鑰 ID"
+
+#: src/ui/settings/broker_words.rs
+msgid "Starts with AK for a live account, PK for a paper account"
+msgstr "實盤帳戶以 AK 開頭，模擬帳戶以 PK 開頭"
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown once, when the key is generated"
+msgstr "僅在產生金鑰時顯示一次"

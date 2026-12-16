@@ -25870,3 +25870,55 @@ msgstr "चार्ट की तस्वीरें लें"
 #: src/model/mcp/mod.rs
 msgid "Turn built-in indicators on a chart and set their period."
 msgstr "चार्ट पर बिल्ट-इन इंडिकेटर चालू करें और उनकी अवधि तय करें।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to app.alpaca.markets and switch to your live account (Alpaca's trading API for a funded brokerage account; US stocks and ETFs only)."
+msgstr "app.alpaca.markets में साइन इन करें और अपने लाइव खाते पर जाएँ (धनराशि वाले ब्रोकरेज खाते के लिए Alpaca की ट्रेडिंग API; केवल अमेरिकी शेयर और ETF)।"
+
+#: src/ui/settings/broker_words.rs
+msgid "On the home page, open API Keys and generate a new key."
+msgstr "होम पेज पर API Keys खोलें और नई कुंजी बनाएँ।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Alpaca keys cannot be limited to reading: anyone who holds this key and its secret can place and cancel orders in the account. Keep them private, and if they ever leak, regenerate the key at once."
+msgstr "Alpaca की कुंजियों को केवल पढ़ने तक सीमित नहीं किया जा सकता: जिसके पास यह कुंजी और उसका सीक्रेट है, वह खाते में ऑर्डर लगा और रद्द कर सकता है। इन्हें निजी रखें, और कभी लीक हों तो कुंजी तुरंत दोबारा बनाएँ।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the key ID and the secret now. Alpaca shows the secret only once."
+msgstr "अभी कुंजी ID और सीक्रेट कॉपी करें। Alpaca सीक्रेट केवल एक बार दिखाता है।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste both into the fields below."
+msgstr "दोनों को नीचे दिए फ़ील्ड में चिपकाएँ।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to app.alpaca.markets (a free account is enough) and switch to your paper account."
+msgstr "app.alpaca.markets में साइन इन करें (मुफ़्त खाता काफ़ी है) और अपने पेपर खाते पर जाएँ।"
+
+#: src/ui/settings/broker_words.rs
+msgid "On the home page, open API Keys and generate a new key. A paper key works only for the paper account; a live key is refused here."
+msgstr "होम पेज पर API Keys खोलें और नई कुंजी बनाएँ। पेपर कुंजी केवल पेपर खाते के लिए चलती है; लाइव कुंजी यहाँ अस्वीकार हो जाती है।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste both into the fields below. Orders placed here use simulated money: nothing real is bought or sold."
+msgstr "दोनों को नीचे दिए फ़ील्ड में चिपकाएँ। यहाँ लगाए गए ऑर्डर नकली धन से होते हैं: कुछ भी असली नहीं खरीदा या बेचा जाता।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Alpaca's keys all read and trade; none can be restricted, and none can move funds. DegenView only places orders you review and confirm."
+msgstr "Alpaca की सभी कुंजियाँ पढ़ती और ट्रेड करती हैं; किसी को सीमित नहीं किया जा सकता, और कोई भी फ़ंड नहीं भेज सकती। DegenView केवल वही ऑर्डर लगाता है जिन्हें आप जाँचकर पुष्टि करते हैं।"
+
+#: src/ui/settings/broker_words.rs
+msgid "Paper keys read and trade the paper account only. No real money is involved."
+msgstr "पेपर कुंजियाँ केवल पेपर खाते को पढ़ती और उसमें ट्रेड करती हैं। इसमें असली पैसा शामिल नहीं है।"
+
+#: src/ui/settings/broker_words.rs
+msgid "API key ID"
+msgstr "API कुंजी ID"
+
+#: src/ui/settings/broker_words.rs
+msgid "Starts with AK for a live account, PK for a paper account"
+msgstr "लाइव खाते के लिए AK से, पेपर खाते के लिए PK से शुरू होती है"
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown once, when the key is generated"
+msgstr "कुंजी बनाते समय केवल एक बार दिखाया जाता है"
