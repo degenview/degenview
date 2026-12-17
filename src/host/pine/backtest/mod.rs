@@ -15,9 +15,9 @@ pub use detail::MAX_EQUITY_POINTS;
 pub use detail::{MAX_TRADES_PAGE, report_detail};
 #[cfg(test)]
 pub use liquidation::liquidations;
-pub use metrics::RowMetrics;
+pub use metrics::{MonthReturn, RowMetrics};
 #[cfg(test)]
-pub use metrics::{PeriodStats, base_metrics, row_metrics};
+pub use metrics::{PeriodStats, base_metrics, month_returns, row_metrics};
 mod job;
 pub use history_cache::{CACHE_UNAVAILABLE, HistoryCache, cached_range_fetch};
 pub use job::{

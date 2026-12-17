@@ -847,6 +847,71 @@ fn a_saved_scripts_name_is_shown_only_with_scripts_list() {
 }
 
 #[test]
+fn a_row_detail_lists_its_months() {
+    let (harness, _) = harness(RUN);
+    // Ten days of 15-minute bars: the equity stored for the row is thinned, the months are not.
+    let started = start(
+        &harness,
+        start_args(json!({"to": "2024-01-11T00:00:00Z", "param_sets": [{"fast": 3, "slow": 9}]})),
+    );
+    let job_id = started["structuredContent"]["job_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let done = wait_for_end(&harness, &job_id);
+    let detail = get(&harness, json!({"job_id": job_id, "row": 0}));
+    let months = detail["structuredContent"]["months"].as_array().unwrap();
+    assert_eq!(months.len(), 1, "{detail}");
+    assert_eq!(months[0]["month"], "2024-01");
+    let first = done["rows"][0]["metrics"]["return_fraction"]
+        .as_f64()
+        .unwrap();
+    let month = months[0]["return_fraction"].as_f64().unwrap();
+    assert!((month - first).abs() < 1e-9, "{detail}");
+    // The table row carries the new figures too.
+    let years = done["rows"][0]["metrics"]["years"].as_array().unwrap();
+    assert_eq!(years[0]["year"], json!(2024));
+}
+
+#[test]
+fn a_row_too_big_to_keep_still_lists_its_months() {
+    let (harness, _) = harness(RUN);
+    // A month of 1m bars with a trade every other bar: past the trades a row keeps a report for.
+    let churn = "//@version=6\n\
+strategy(\"churn\", overlay=true, initial_capital=1000, commission_value=0)\n\
+if bar_index % 2 == 0\n    strategy.entry(\"L\", strategy.long)\n\
+else\n    strategy.close(\"L\")\n";
+    let started = start(
+        &harness,
+        start_args(json!({
+            "source": churn,
+            "timeframe": "1m",
+            "to": "2024-02-01T00:00:00Z",
+        })),
+    );
+    let job_id = started["structuredContent"]["job_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    // The run takes seconds: poll slowly, the server rate-limits a fast poller.
+    let deadline = Instant::now() + Duration::from_secs(120);
+    loop {
+        let answer = get(&harness, json!({"job_id": job_id, "limit": 1}));
+        if answer["structuredContent"]["status"] == "done" {
+            break;
+        }
+        assert!(Instant::now() < deadline, "the job never ended: {answer}");
+        std::thread::sleep(Duration::from_millis(500));
+    }
+    let detail = get(&harness, json!({"job_id": job_id, "row": 0}));
+    let report = &detail["structuredContent"];
+    assert_eq!(report["available"], json!(false), "{report}");
+    let months = report["months"].as_array().unwrap();
+    assert_eq!(months.len(), 1, "{report}");
+    assert_eq!(months[0]["month"], "2024-01");
+}
+
+#[test]
 fn row_detail_metrics_match_the_table_over_a_long_run() {
     let (harness, _) = harness(RUN);
     // Ten days of 15-minute bars: 960 points, thinned to 200 when the row is stored.

@@ -766,6 +766,7 @@ impl DegenViewMcp {
                             outcome.report.clone(),
                             outcome.equity_points_total,
                             outcome.raw_base.clone(),
+                            outcome.months.clone(),
                             outcome.funding_applied,
                         ),
                         outcome.metrics.bars,
@@ -787,6 +788,7 @@ impl DegenViewMcp {
                 range,
                 bar_count: bars,
                 funding_applied: false,
+                months: None,
             };
         let (report, bars, first, last) = match outcome {
             None if row < total => {
@@ -824,18 +826,21 @@ impl DegenViewMcp {
             }
             Some(Ok(found)) => found,
         };
-        let (report, equity_points_total, metrics, funding_applied) = report;
+        let (report, equity_points_total, metrics, months, funding_applied) = report;
         let Some(report) = report else {
-            return Ok(wrap(
-                unavailable(
-                    "Too many trades to keep this row's report (for the row or the job); its metrics stand",
-                    &job.id,
-                    row,
-                    trades_offset,
-                ),
-                range(first, last),
-                bars,
-            ));
+            return Ok(BacktestRowReport {
+                months: Some(months),
+                ..wrap(
+                    unavailable(
+                        "Too many trades to keep this row's report (for the row or the job); its metrics stand",
+                        &job.id,
+                        row,
+                        trades_offset,
+                    ),
+                    range(first, last),
+                    bars,
+                )
+            });
         };
         let detail = report_detail(
             &report,
@@ -886,6 +891,7 @@ impl DegenViewMcp {
         };
         Ok(BacktestRowReport {
             funding_applied,
+            months: Some(months),
             ..wrap(report, range(first, last), bars)
         })
     }
@@ -1001,7 +1007,7 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_get_backtest",
-        description = "Read backtest jobs. Without job_id: the jobs held. With job_id: the job's status (queued, loading_data, running, done, failed, cancelled), progress, warnings, notes (which perpetuals include funding and which do not, and mark price with a leverage) and a table of rows, one per market and input set, with metrics, valid, invalid_reasons and warnings, liquidations (when a leverage was given) or the error that failed the row. Rows are ordered by market, then input set, or by `sort_by` largest first (smallest with `ascending`); invalid rows and failed rows always come after valid ones. A job whose script read the user's own data is shown only to a credential with data_sources.read, and a saved script's id and name only to one with pine.scripts.list. Rows appear as they finish, so poll until the status is done. With job_id and row: that row's full report in the shape of degenview_get_pine_report (context.kind on_demand), with a page of trades and optionally the equity curve. Nothing is run by this call.",
+        description = "Read backtest jobs. Without job_id: the jobs held. With job_id: the job's status (queued, loading_data, running, done, failed, cancelled), progress, warnings, notes (which perpetuals include funding and which do not, and mark price with a leverage) and a table of rows, one per market and input set, with metrics (among them Sharpe, Sortino and Calmar ratios and stats per calendar year), valid, invalid_reasons and warnings, liquidations (when a leverage was given) or the error that failed the row. Rows are ordered by market, then input set, or by `sort_by` largest first (smallest with `ascending`); invalid rows and failed rows always come after valid ones. A job whose script read the user's own data is shown only to a credential with data_sources.read, and a saved script's id and name only to one with pine.scripts.list. Rows appear as they finish, so poll until the status is done. With job_id and row: that row's full report in the shape of degenview_get_pine_report (context.kind on_demand) plus the return of each calendar month, with a page of trades and optionally the equity curve. Nothing is run by this call.",
         annotations(
             read_only_hint = true,
             destructive_hint = false,

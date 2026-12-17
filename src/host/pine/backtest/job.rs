@@ -4,7 +4,9 @@
 use super::detail::thin_equity;
 use super::funding::apply_funding;
 use super::liquidation::{Liquidations, liquidations};
-use super::metrics::{RowMetrics, base_metrics, keep_raw_leverage, row_metrics, wiped_out};
+use super::metrics::{
+    MonthReturn, RowMetrics, base_metrics, keep_raw_leverage, month_returns, row_metrics, wiped_out,
+};
 use super::run::{SettingOverrides, run_one};
 use crate::clock::now_ms;
 use crate::mcp::types::{BacktestInvalidReason, PineReportMetrics};
@@ -141,6 +143,9 @@ pub struct RowOutcome {
     pub raw_base: PineReportMetrics,
     /// Whether the table's figures include funding.
     pub funding_applied: bool,
+    /// The return of each calendar month of the raw report (before funding, as the row's detail
+    /// shows it), taken before the equity curve was thinned.
+    pub months: Vec<MonthReturn>,
 }
 
 pub struct RowResult {
@@ -559,6 +564,8 @@ fn run_row(
     if wiped_out(measured) {
         reasons.push(BacktestInvalidReason::AccountWipedOut);
     }
+    // The months go with the detail, which is the raw report: before funding, as the chart.
+    let months = month_returns(&report, bars);
     let funding_applied = funded.is_some();
     drop(funded);
     let outcome = RowOutcome {
@@ -569,6 +576,7 @@ fn run_row(
         warnings: Vec::new(),
         report: None,
         equity_points_total: report.equity.len(),
+        months,
         raw_base,
         funding_applied,
     };

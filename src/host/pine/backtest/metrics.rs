@@ -4,7 +4,7 @@
 
 use crate::mcp::types::PineReportMetrics;
 use degenview_market_core::Kline;
-use degenview_market_core::calendar::civil_from_days;
+use degenview_market_core::calendar::{civil_from_days, days_from_civil};
 use degenview_pine::strategy::StrategyReport;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -30,6 +30,36 @@ pub struct PeriodStats {
     pub profit_factor: Option<f64>,
     /// Closed trades that entered in this part.
     pub trades: usize,
+}
+
+/// One calendar year (UTC) of a run. Its figures follow [`PeriodStats`]: trades belong to the year
+/// they entered in, the equity figures follow the marked-to-market curve over the year's bars.
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct YearStats {
+    /// The calendar year, for example 2024. A year the run covers only in part (the first and
+    /// the last) is measured over the bars it has.
+    pub year: i32,
+    /// Equity at the year's last bar over the equity just before its first bar, less 1 (0.1 is
+    /// +10 %). Null when the year starts with no equity.
+    pub return_fraction: Option<f64>,
+    /// Largest fall of the equity from its peak within the year, as a fraction of that peak (the
+    /// peak starts at the equity before the year's first bar).
+    pub max_drawdown_fraction: Option<f64>,
+    /// Sum of the profit of the closed trades that entered in the year, after commission. Null
+    /// when it is not a finite number.
+    pub net_profit: Option<f64>,
+    /// Closed trades that entered in the year.
+    pub trades: usize,
+}
+
+/// The return of one calendar month (UTC) of a run.
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct MonthReturn {
+    /// The month as `YYYY-MM`.
+    pub month: String,
+    /// The month's last equity over the previous month's last (the initial capital for the first
+    /// month), less 1. Null when there was no equity to measure from.
+    pub return_fraction: Option<f64>,
 }
 
 /// A backtest row's metrics: the report's own figures, then what only the bars can tell.
@@ -61,6 +91,26 @@ pub struct RowMetrics {
     pub worst_month_return: Option<f64>,
     /// The best calendar-month (UTC) return, measured the same way.
     pub best_month_return: Option<f64>,
+    /// Figures per calendar year (UTC) the run's bars touch, oldest first.
+    pub years: Vec<YearStats>,
+    /// Sharpe ratio of the daily returns: the equity at the last bar of each UTC day that has a
+    /// bar over the previous such day's (the initial capital for the first day), mean over sample
+    /// standard deviation, annualised by the square root of the number of such returns per year
+    /// the bars span (365 for a market open every day, about 52 on a weekly timeframe), with no
+    /// risk-free rate. TradingView's Sharpe (monthly returns, a risk-free rate) differs. Null with
+    /// fewer than 30 daily returns or no deviation.
+    pub sharpe: Option<f64>,
+    /// Sortino ratio of the same daily returns: the mean over the downside deviation (root mean
+    /// square of the losing days' returns, counting the other days as 0), annualised as `sharpe`
+    /// is. TradingView's Sortino differs as its Sharpe does. Null with fewer than 30 daily returns
+    /// or no losing day.
+    pub sortino: Option<f64>,
+    /// `annualized_return` over `max_drawdown_fraction`. Null when either is null or the
+    /// drawdown is 0.
+    pub calmar: Option<f64>,
+    /// Mean length of the closed trades in bars (exit bar less entry bar). Null with no closed
+    /// trades.
+    pub avg_trade_bars: Option<f64>,
     /// Closed long trades.
     pub long_trades: usize,
     /// Closed short trades.
@@ -146,12 +196,19 @@ pub fn row_metrics(
         (Some(first), Some(last)) => (first.open_time, last.open_time),
         _ => (0, 0),
     };
-    let (worst_month_return, best_month_return) = month_extremes(bars, &report.equity, initial);
+    let (worst_month_return, best_month_return) = month_extremes(report, bars);
     let (open_bars, max_effective_leverage) = exposure_of(report, bars, count);
+    let base = base_metrics(report);
+    let annualized_return = annualized(report, bars, timeframe_ms);
+    let (sharpe, sortino) = risk_ratios(&report.equity[..count], bars, timeframe_ms, initial);
+    let calmar = match (annualized_return, base.max_drawdown_fraction) {
+        (Some(annual), Some(drawdown)) if drawdown > 0.0 => finite(annual / drawdown),
+        _ => None,
+    };
     let long = report.trades.iter().filter(|trade| trade.is_long);
     let short = report.trades.iter().filter(|trade| !trade.is_long);
     RowMetrics {
-        base: base_metrics(report),
+        base,
         bars: bars.len(),
         first_bar_time,
         last_bar_time,
@@ -161,9 +218,14 @@ pub fn row_metrics(
         } else {
             missing as f64 / (bars.len() + missing) as f64
         },
-        annualized_return: annualized(report, bars, timeframe_ms),
+        annualized_return,
         worst_month_return,
         best_month_return,
+        years: years_of(report, bars, count),
+        sharpe,
+        sortino,
+        calmar,
+        avg_trade_bars: avg_trade_bars(report),
         long_trades: long.clone().count(),
         short_trades: short.clone().count(),
         long_net_profit: long.map(|trade| trade.profit).sum(),
@@ -232,11 +294,12 @@ fn month_of(open_time: i64) -> (i64, i64) {
     (year, month)
 }
 
-/// The worst and best calendar-month return: each month's last equity over the previous month's
-/// last equity (the initial capital for the first month).
-fn month_extremes(bars: &[Kline], equity: &[f64], initial: f64) -> (Option<f64>, Option<f64>) {
+/// The return of every calendar month (UTC) the bars touch: each month's last equity over the
+/// previous month's last equity (the initial capital for the first month).
+pub fn month_returns(report: &StrategyReport, bars: &[Kline]) -> Vec<MonthReturn> {
+    let equity = &report.equity;
     let mut returns = Vec::new();
-    let mut previous = initial;
+    let mut previous = report.settings.initial_capital;
     let mut index = 0;
     let count = bars.len().min(equity.len());
     while index < count {
@@ -246,15 +309,124 @@ fn month_extremes(bars: &[Kline], equity: &[f64], initial: f64) -> (Option<f64>,
             last += 1;
         }
         let end = equity[last];
-        if previous > 0.0 {
-            returns.extend(finite(end / previous - 1.0));
-        }
+        returns.push(MonthReturn {
+            month: format!("{:04}-{:02}", month.0, month.1),
+            return_fraction: (previous > 0.0)
+                .then(|| end / previous - 1.0)
+                .and_then(finite),
+        });
         previous = end;
         index = last + 1;
     }
+    returns
+}
+
+/// The worst and best calendar-month return.
+fn month_extremes(report: &StrategyReport, bars: &[Kline]) -> (Option<f64>, Option<f64>) {
+    let returns: Vec<f64> = month_returns(report, bars)
+        .into_iter()
+        .filter_map(|month| month.return_fraction)
+        .collect();
     let worst = returns.iter().copied().reduce(f64::min);
     let best = returns.iter().copied().reduce(f64::max);
     (worst, best)
+}
+
+/// Fewest daily returns the Sharpe and Sortino ratios are given for.
+const MIN_DAILY_RETURNS: usize = 30;
+
+/// Sharpe and Sortino ratios of the daily returns of `equity` (parallel to `bars`), annualised by
+/// the returns a year holds over the time the bars span: a day without a bar (a weekend, a weekly
+/// timeframe's other days) gives no return.
+fn risk_ratios(
+    equity: &[f64],
+    bars: &[Kline],
+    timeframe_ms: i64,
+    initial: f64,
+) -> (Option<f64>, Option<f64>) {
+    let mut returns = Vec::new();
+    let mut previous = initial;
+    let mut index = 0;
+    while index < equity.len() {
+        let day = bars[index].open_time.div_euclid(DAY_MS);
+        let mut last = index;
+        while last + 1 < equity.len() && bars[last + 1].open_time.div_euclid(DAY_MS) == day {
+            last += 1;
+        }
+        if previous > 0.0 {
+            // A non-finite return would poison every figure: the ratios are then null.
+            returns.push(equity[last] / previous - 1.0);
+        }
+        previous = equity[last];
+        index = last + 1;
+    }
+    if returns.len() < MIN_DAILY_RETURNS || returns.iter().any(|value| !value.is_finite()) {
+        return (None, None);
+    }
+    let count = returns.len() as f64;
+    let mean = returns.iter().sum::<f64>() / count;
+    let variance = returns.iter().map(|r| (r - mean).powi(2)).sum::<f64>() / (count - 1.0);
+    let downside = (returns.iter().map(|r| r.min(0.0).powi(2)).sum::<f64>() / count).sqrt();
+    let span_ms = bars[equity.len() - 1].open_time + timeframe_ms - bars[0].open_time;
+    if span_ms <= 0 {
+        return (None, None);
+    }
+    let per_year = count / (span_ms as f64 / (YEAR_DAYS * DAY_MS as f64));
+    let annual = per_year.sqrt();
+    let ratio = |deviation: f64| (deviation > 0.0).then(|| mean / deviation * annual);
+    (
+        ratio(variance.sqrt()).and_then(finite),
+        ratio(downside).and_then(finite),
+    )
+}
+
+/// Statistics of every calendar year (UTC) the bars touch.
+fn years_of(report: &StrategyReport, bars: &[Kline], count: usize) -> Vec<YearStats> {
+    let (Some(first), Some(last)) = (bars[..count].first(), bars[..count].last()) else {
+        return Vec::new();
+    };
+    let (first_year, ..) = civil_from_days(first.open_time.div_euclid(DAY_MS));
+    let (last_year, ..) = civil_from_days(last.open_time.div_euclid(DAY_MS));
+    let start_of = |year: i64| days_from_civil(year, 1, 1) * DAY_MS;
+    (first_year..=last_year)
+        .filter_map(|year| {
+            // A year no bar falls in (a hole of more than a year) has nothing to report.
+            let (from, until) = (start_of(year), start_of(year + 1));
+            if !bars[..count]
+                .iter()
+                .any(|bar| bar.open_time >= from && bar.open_time < until)
+            {
+                return None;
+            }
+            let stats = period(
+                report,
+                bars,
+                count,
+                Some(start_of(year)),
+                Some(start_of(year + 1)),
+            );
+            Some(YearStats {
+                year: year as i32,
+                return_fraction: stats.return_fraction,
+                max_drawdown_fraction: stats.max_drawdown_fraction,
+                net_profit: stats.net_profit,
+                trades: stats.trades,
+            })
+        })
+        .collect()
+}
+
+/// Mean of exit bar less entry bar over the closed trades.
+fn avg_trade_bars(report: &StrategyReport) -> Option<f64> {
+    if report.trades.is_empty() {
+        return None;
+    }
+    let total: usize = report
+        .trades
+        .iter()
+        .map(|trade| trade.exit_bar.saturating_sub(trade.entry_bar))
+        .sum();
+    finite(total as f64 / report.trades.len() as f64)
 }
 
 /// A position slice held over bars `from..to`: a closed trade runs from its entry bar up to (not

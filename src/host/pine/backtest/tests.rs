@@ -105,8 +105,9 @@ fn cancellation_stops_the_run() {
 }
 
 mod metrics {
-    use super::super::{PeriodStats, row_metrics};
+    use super::super::{PeriodStats, month_returns, row_metrics};
     use super::*;
+    use degenview_market_core::calendar::days_from_civil;
     use degenview_pine::strategy::{OpenTrade, StrategyReport, StrategySettings, Trade};
 
     const HOUR_MS: i64 = 3_600_000;
@@ -387,6 +388,228 @@ mod metrics {
         assert_eq!(base.losing_trades, 1);
         assert_eq!(base.profit_factor, Some(3.0));
         assert_eq!(base.final_equity, Some(1020.0));
+    }
+
+    /// 2023-11-01..=2025-02-28 in daily bars: 486 of them.
+    const LONG_RUN_DAYS: usize = 486;
+
+    fn long_run_start() -> i64 {
+        days_from_civil(2023, 11, 1) * DAY_MS
+    }
+
+    /// Equity over the long run: 2023 closes at 900 after a peak of 1200, 2024 ends at 1350 after
+    /// a peak of 1800, and 2025 ends at 1012.5 after a peak of 2025.
+    fn long_run_equity() -> Vec<f64> {
+        (0..LONG_RUN_DAYS)
+            .map(|index| match index {
+                0..=29 => 1000.0,
+                30..=44 => 1200.0,
+                45..=60 => 900.0,
+                61..=200 => 900.0,
+                201..=300 => 1800.0,
+                301..=426 => 1350.0,
+                427..=450 => 1350.0,
+                451..=470 => 2025.0,
+                _ => 1012.5,
+            })
+            .collect()
+    }
+
+    fn long_run() -> (Vec<Kline>, StrategyReport) {
+        let series = flat_bars(long_run_start(), DAY_MS, LONG_RUN_DAYS);
+        let at = |index: usize| series[index].open_time;
+        let trades = vec![
+            trade(5, 20, at(5), true, 100.0),
+            trade(100, 110, at(100), true, 50.0),
+            trade(250, 260, at(250), false, -20.0),
+            trade(440, 445, at(440), true, 7.0),
+        ];
+        (series, report(long_run_equity(), trades, Vec::new()))
+    }
+
+    #[test]
+    fn years_split_at_calendar_boundaries() {
+        let (series, report) = long_run();
+        let metrics = row_metrics(&report, &series, DAY_MS, None);
+        let years: Vec<i32> = metrics.years.iter().map(|year| year.year).collect();
+        assert_eq!(years, vec![2023, 2024, 2025]);
+        let close = |left: Option<f64>, right: f64| (left.unwrap() - right).abs() < 1e-9;
+        let (y23, y24, y25) = (&metrics.years[0], &metrics.years[1], &metrics.years[2]);
+        assert!(close(y23.return_fraction, -0.10));
+        assert!(close(y23.max_drawdown_fraction, 0.25));
+        assert!(close(y23.net_profit, 100.0));
+        assert_eq!(y23.trades, 1);
+        assert!(close(y24.return_fraction, 0.5));
+        assert!(close(y24.max_drawdown_fraction, 0.25));
+        assert!(close(y24.net_profit, 30.0));
+        assert_eq!(y24.trades, 2);
+        assert!(close(y25.return_fraction, -0.25));
+        assert!(close(y25.max_drawdown_fraction, 0.5));
+        assert!(close(y25.net_profit, 7.0));
+        assert_eq!(y25.trades, 1);
+    }
+
+    #[test]
+    fn a_year_with_bars_but_no_starting_equity_is_kept() {
+        let series = flat_bars(JAN_1_2024, DAY_MS, 10);
+        let mut broke = report(vec![0.0; 10], Vec::new(), Vec::new());
+        broke.settings.initial_capital = 0.0;
+        let metrics = row_metrics(&broke, &series, DAY_MS, None);
+        assert_eq!(metrics.years.len(), 1);
+        assert_eq!(metrics.years[0].year, 2024);
+        assert_eq!(metrics.years[0].return_fraction, None);
+    }
+
+    /// Equity after daily returns that alternate `up` and `down`, over `days` daily bars.
+    fn alternating(days: usize, up: f64, down: f64) -> (Vec<Kline>, StrategyReport) {
+        let mut equity = Vec::new();
+        let mut value = 1000.0;
+        for day in 0..days {
+            value *= 1.0 + if day % 2 == 0 { up } else { down };
+            equity.push(value);
+        }
+        (
+            flat_bars(JAN_1_2024, DAY_MS, days),
+            report(equity, Vec::new(), Vec::new()),
+        )
+    }
+
+    #[test]
+    fn sharpe_and_sortino_of_a_known_series() {
+        // 40 daily returns, 20 of +2 % and 20 of -1 %: mean 0.005, sample deviation
+        // 0.015 * sqrt(40 / 39), downside deviation sqrt(20 * 0.01^2 / 40).
+        let (series, report) = alternating(40, 0.02, -0.01);
+        let metrics = row_metrics(&report, &series, DAY_MS, None);
+        let year = 365.0_f64.sqrt();
+        let sharpe = 0.005 / (0.015 * (40.0_f64 / 39.0).sqrt()) * year;
+        let sortino = 0.005 / (20.0_f64 * 0.01 * 0.01 / 40.0).sqrt() * year;
+        assert!((metrics.sharpe.unwrap() - sharpe).abs() < 1e-9);
+        assert!((metrics.sortino.unwrap() - sortino).abs() < 1e-9);
+    }
+
+    /// The Sharpe ratio of equity after alternating `up` and `down` returns, one per bar opened at
+    /// `opens`, and that of one return (not annualised).
+    fn sharpe_over(opens: &[i64], spacing: i64, up: f64, down: f64) -> (f64, f64) {
+        let series: Vec<Kline> = opens
+            .iter()
+            .map(|open| bar_at(*open, spacing, 100.0))
+            .collect();
+        let mut value = 1000.0;
+        let equity: Vec<f64> = (0..opens.len())
+            .map(|index| {
+                value *= 1.0 + if index % 2 == 0 { up } else { down };
+                value
+            })
+            .collect();
+        let metrics = row_metrics(
+            &report(equity, Vec::new(), Vec::new()),
+            &series,
+            spacing,
+            None,
+        );
+        let count = opens.len() as f64;
+        let mean = (up + down) / 2.0;
+        let deviation = ((up - mean).powi(2) * count / (count - 1.0)).sqrt();
+        (metrics.sharpe.unwrap(), mean / deviation)
+    }
+
+    #[test]
+    fn a_weekly_timeframe_is_annualised_by_its_weeks() {
+        let opens: Vec<i64> = (0..60).map(|week| JAN_1_2024 + week * 7 * DAY_MS).collect();
+        let (sharpe, per_return) = sharpe_over(&opens, 7 * DAY_MS, 0.02, -0.01);
+        let weeks_a_year = 365.0_f64 / 7.0;
+        assert!(
+            (sharpe - per_return * weeks_a_year.sqrt()).abs() < 1e-9,
+            "{sharpe}"
+        );
+    }
+
+    #[test]
+    fn a_market_closed_at_weekends_is_annualised_by_its_trading_days() {
+        // 2024-01-01 is a Monday: 12 weeks of five daily bars, the last on a Friday.
+        let opens: Vec<i64> = (0..84)
+            .filter(|day| day % 7 < 5)
+            .map(|day| JAN_1_2024 + day * DAY_MS)
+            .collect();
+        assert_eq!(opens.len(), 60);
+        let (sharpe, per_return) = sharpe_over(&opens, DAY_MS, 0.02, -0.01);
+        // 60 returns over the 82 days from the first Monday's open to the last Friday's end.
+        let days_a_year = 60.0 / (82.0 / 365.0);
+        assert!(
+            (sharpe - per_return * f64::sqrt(days_a_year)).abs() < 1e-9,
+            "{sharpe}"
+        );
+    }
+
+    #[test]
+    fn risk_ratios_are_none_on_short_or_flat_runs() {
+        // 29 days: 29 daily returns, one short of enough.
+        let (series, short) = alternating(29, 0.02, -0.01);
+        let metrics = row_metrics(&short, &series, DAY_MS, None);
+        assert_eq!(
+            (metrics.sharpe, metrics.sortino, metrics.calmar),
+            (None, None, None)
+        );
+        // Flat equity: no deviation at all.
+        let series = flat_bars(JAN_1_2024, DAY_MS, 90);
+        let flat = report(vec![1000.0; 90], Vec::new(), Vec::new());
+        let metrics = row_metrics(&flat, &series, DAY_MS, None);
+        assert_eq!(
+            (metrics.sharpe, metrics.sortino, metrics.calmar),
+            (None, None, None)
+        );
+        // Never a down day: Sharpe stands, Sortino has no downside deviation.
+        let (series, rising) = alternating(60, 0.02, 0.01);
+        let metrics = row_metrics(&rising, &series, DAY_MS, None);
+        assert!(metrics.sharpe.is_some_and(f64::is_finite));
+        assert_eq!(metrics.sortino, None);
+        assert_eq!(metrics.calmar, None, "no drawdown");
+    }
+
+    #[test]
+    fn calmar_is_annualized_over_drawdown() {
+        // The shape of `months_use_utc_calendar`: peak 1100, trough 770, over 91 days.
+        let series = flat_bars(JAN_1_2024, DAY_MS, 91);
+        let equity: Vec<f64> = (0..91)
+            .map(|index| match index {
+                0..=30 => 1000.0,
+                31..=59 => 1100.0,
+                _ => 770.0,
+            })
+            .collect();
+        let report = report(equity, Vec::new(), Vec::new());
+        let metrics = row_metrics(&report, &series, DAY_MS, None);
+        let annualized = 0.77_f64.powf(365.0 / 91.0) - 1.0;
+        assert!((metrics.annualized_return.unwrap() - annualized).abs() < 1e-9);
+        assert!((metrics.calmar.unwrap() - annualized / 0.3).abs() < 1e-9);
+    }
+
+    #[test]
+    fn avg_trade_bars_is_the_mean_of_exit_minus_entry() {
+        let series = flat_bars(JAN_1_2024, HOUR_MS, 30);
+        let trades = vec![trade(0, 4, 0, true, 1.0), trade(10, 12, 0, true, 1.0)];
+        let with = report(vec![1000.0; 30], trades, Vec::new());
+        let metrics = row_metrics(&with, &series, HOUR_MS, None);
+        assert!((metrics.avg_trade_bars.unwrap() - 3.0).abs() < 1e-12);
+        let without = report(vec![1000.0; 30], Vec::new(), Vec::new());
+        assert_eq!(
+            row_metrics(&without, &series, HOUR_MS, None).avg_trade_bars,
+            None
+        );
+    }
+
+    #[test]
+    fn month_returns_cover_every_calendar_month() {
+        let (series, report) = long_run();
+        let months = month_returns(&report, &series);
+        assert_eq!(months.len(), 16);
+        assert_eq!(months[0].month, "2023-11");
+        assert_eq!(months[1].month, "2023-12");
+        assert_eq!(months[2].month, "2024-01");
+        assert_eq!(months[15].month, "2025-02");
+        // November closes at 1000 on 1000; December at 900.
+        assert!((months[0].return_fraction.unwrap()).abs() < 1e-12);
+        assert!((months[1].return_fraction.unwrap() + 0.1).abs() < 1e-12);
     }
 }
 

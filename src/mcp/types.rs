@@ -1009,6 +1009,10 @@ pub struct BacktestRowReport {
     pub report: PineReportResult,
     pub range: BacktestRange,
     pub bar_count: usize,
+    /// The return of each calendar month (UTC) of this report, oldest first: before funding, as
+    /// the rest of the report (the table's month extremes include funding). Null when the row
+    /// failed.
+    pub months: Option<Vec<crate::host::pine::backtest::MonthReturn>>,
     /// Whether the table's figures for the row include funding this report (the chart's view)
     /// leaves out; the answer's `notes` say so.
     #[serde(skip)]

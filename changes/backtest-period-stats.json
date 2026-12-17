@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 3,
+    "text": {
+      "en": "MCP backtests report the return, drawdown and profit of each year, the return of each month, and Sharpe, Sortino and Calmar ratios.",
+      "de": "MCP-Backtests liefern Rendite, Drawdown und Gewinn für jedes Jahr, die Rendite jedes Monats sowie Sharpe-, Sortino- und Calmar-Ratio.",
+      "es": "Los backtests por MCP informan de la rentabilidad, el drawdown y el beneficio de cada año, la rentabilidad de cada mes y los ratios de Sharpe, Sortino y Calmar.",
+      "hi": "MCP बैकटेस्ट अब हर साल का रिटर्न, ड्रॉडाउन और मुनाफ़ा, हर महीने का रिटर्न, और Sharpe, Sortino व Calmar अनुपात दिखाते हैं।",
+      "pl": "Backtesty MCP podają zwrot, obsunięcie i zysk z każdego roku, zwrot z każdego miesiąca oraz wskaźniki Sharpe'a, Sortino i Calmara.",
+      "ru": "MCP-бэктесты показывают доходность, просадку и прибыль за каждый год, доходность каждого месяца, а также коэффициенты Шарпа, Сортино и Кальмара.",
+      "zh": "MCP 回测会给出每年的收益率、回撤和利润，每个月的收益率，以及 Sharpe、Sortino 和 Calmar 比率。",
+      "zh-Hant": "MCP 回測會提供每年的報酬率、回撤和利潤，每個月的報酬率，以及 Sharpe、Sortino 和 Calmar 比率。"
+    }
+  }
+]
