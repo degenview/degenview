@@ -3,7 +3,6 @@
 use super::{Output, State};
 use crate::host::doji::DojiHost;
 use crate::i18n::{tr, tr_c};
-use crate::model::doji::Source;
 use crate::ui::icons::{self, Icon};
 use crate::ui::{kit, theme};
 use degenview_doji::chat::{AttachError, MAX_FILE_BYTES, MAX_FILES, MAX_FILES_BYTES, Mode};
@@ -14,8 +13,6 @@ pub(super) const HEIGHT: f32 = 112.0;
 /// What a row of attached files adds, and what a line about a refused file adds.
 const FILES_ROW: f32 = 30.0;
 const ERROR_ROW: f32 = 22.0;
-/// The row of the engine and model menus, which is there when Claude Code can be chosen.
-const ENGINE_ROW: f32 = 26.0;
 
 /// The room the box takes now: more while files are attached or one was refused.
 pub(super) fn height(host: &DojiHost) -> f32 {
@@ -30,7 +27,6 @@ pub(super) fn height(host: &DojiHost) -> f32 {
         } else {
             0.0
         }
-        + if host.has_claude() { ENGINE_ROW } else { 0.0 }
 }
 
 /// Why a file was not attached, in words.
@@ -201,21 +197,6 @@ pub(super) fn show(ui: &mut Ui, host: &mut DojiHost, state: &mut State, output: 
                     }
                 });
             ui.add_space(6.0);
-            // Whose model answers has a row of its own: beside the switch, the send button and the
-            // paperclip it did not fit, and a menu cut short is not a menu.
-            if host.has_claude() {
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 16.0;
-                    ui.add_enabled_ui(!running, |ui| {
-                        ui.spacing_mut().item_spacing.x = 16.0;
-                        source_chip(ui, host);
-                        if host.source() == Source::ClaudeCode {
-                            claude_model_chip(ui, host);
-                        }
-                    });
-                });
-                ui.add_space(4.0);
-            }
             let row = Rect::from_min_size(ui.cursor().min, vec2(ui.available_width(), 28.0));
             // The row's two halves are children, which take no room of their own.
             ui.allocate_rect(row, egui::Sense::hover());
@@ -277,75 +258,4 @@ pub(super) fn show(ui: &mut Ui, host: &mut DojiHost, state: &mut State, output: 
                 host.set_mode(mode);
             }
         });
-}
-
-/// Whose model answers: the API key of Settings ▸ AI or the user's own Claude Code.
-fn source_chip(ui: &mut Ui, host: &mut DojiHost) {
-    let rows = [
-        (Source::Api, tr!("API key")),
-        (Source::ClaudeCode, tr!("Claude Code")),
-    ];
-    let current = host.source();
-    let label = rows
-        .iter()
-        .find(|(source, _)| *source == current)
-        .map_or("", |(_, label)| *label);
-    let response = ui
-        .add(
-            egui::Button::new(kit::text(
-                label,
-                kit::size::BODY,
-                kit::REGULAR,
-                theme::text_secondary(),
-            ))
-            .frame(false),
-        )
-        .on_hover_cursor(egui::CursorIcon::PointingHand)
-        .on_hover_text(tr!("Where Doji's answers come from"));
-    let labels = [rows[0].1, rows[1].1];
-    kit::fitted_menu(ui, &response, egui::RectAlign::TOP_START, &labels, |ui| {
-        for (source, label) in rows {
-            if kit::menu_item_marked(ui, Icon::Check, label, source == current) {
-                host.set_source(source);
-                ui.close();
-            }
-        }
-    });
-}
-
-/// Which of Claude Code's models answers: its own choice, or one named.
-fn claude_model_chip(ui: &mut Ui, host: &mut DojiHost) {
-    let rows = [
-        ("", tr!("Default model")),
-        ("sonnet", tr!("Sonnet")),
-        ("opus", tr!("Opus")),
-        ("haiku", tr!("Haiku")),
-    ];
-    let current = host.claude_model().to_owned();
-    let label = rows
-        .iter()
-        .find(|(alias, _)| *alias == current)
-        .map_or(current.as_str(), |(_, label)| *label)
-        .to_owned();
-    let response = ui
-        .add(
-            egui::Button::new(kit::text(
-                label,
-                kit::size::BODY,
-                kit::REGULAR,
-                theme::text_secondary(),
-            ))
-            .frame(false),
-        )
-        .on_hover_cursor(egui::CursorIcon::PointingHand)
-        .on_hover_text(tr!("The model Claude Code answers with"));
-    let labels = rows.map(|(_, label)| label);
-    kit::fitted_menu(ui, &response, egui::RectAlign::TOP_START, &labels, |ui| {
-        for (alias, label) in rows {
-            if kit::menu_item_marked(ui, Icon::Check, label, alias == current) {
-                host.set_claude_model(alias);
-                ui.close();
-            }
-        }
-    });
 }

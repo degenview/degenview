@@ -27769,10 +27769,6 @@ msgid "Where Doji's answers come from"
 msgstr "Откуда берутся ответы Doji"
 
 #: src/ui/doji/
-msgid "The model Claude Code answers with"
-msgstr "Модель, которой отвечает Claude Code"
-
-#: src/ui/doji/
 msgid "Looking for Claude Code…"
 msgstr "Ищу Claude Code…"
 
@@ -27902,3 +27898,7 @@ msgstr "Прикрепить файл"
 #: src/ui/doji/composer.rs
 msgid "Attach a text file. Its contents are sent to the model."
 msgstr "Прикрепить текстовый файл. Его содержимое отправляется модели."
+
+#: src/ui/doji/engine.rs
+msgid "Answers from"
+msgstr "Ответы от"

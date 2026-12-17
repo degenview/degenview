@@ -25815,10 +25815,6 @@ msgid "Where Doji's answers come from"
 msgstr "Doji 的回答来自哪里"
 
 #: src/ui/doji/
-msgid "The model Claude Code answers with"
-msgstr "Claude Code 用来回答的模型"
-
-#: src/ui/doji/
 msgid "Looking for Claude Code…"
 msgstr "正在查找 Claude Code…"
 
@@ -25946,3 +25942,7 @@ msgstr "附加文件"
 #: src/ui/doji/composer.rs
 msgid "Attach a text file. Its contents are sent to the model."
 msgstr "附加文本文件。其内容会发送给模型。"
+
+#: src/ui/doji/engine.rs
+msgid "Answers from"
+msgstr "回答来源"

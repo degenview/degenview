@@ -26130,10 +26130,6 @@ msgid "Where Doji's answers come from"
 msgstr "Doji के उत्तर कहाँ से आते हैं"
 
 #: src/ui/doji/
-msgid "The model Claude Code answers with"
-msgstr "जिस मॉडल से Claude Code उत्तर देता है"
-
-#: src/ui/doji/
 msgid "Looking for Claude Code…"
 msgstr "Claude Code खोजा जा रहा है…"
 
@@ -26262,3 +26258,7 @@ msgstr "फ़ाइल जोड़ें"
 #: src/ui/doji/composer.rs
 msgid "Attach a text file. Its contents are sent to the model."
 msgstr "टेक्स्ट फ़ाइल जोड़ें। उसकी सामग्री मॉडल को भेजी जाती है।"
+
+#: src/ui/doji/engine.rs
+msgid "Answers from"
+msgstr "उत्तर किससे"

@@ -78,14 +78,13 @@ pub(super) fn header(ui: &mut Ui, host: &mut DojiHost, state: &mut State) {
     ui.add_space(4.0);
     // The chat's title, and under it who is answering: the source can change in the middle of a
     // chat, and the header is where that is seen.
-    let engine = host.engine_label();
     let history = host.history_open();
     let title = title(host);
     let lines = kit::size::HEADLINE
-        + if history || engine.is_empty() {
+        + if history {
             0.0
         } else {
-            kit::size::CAPTION + 6.0
+            kit::size::CAPTION + 9.0
         };
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
@@ -101,18 +100,9 @@ pub(super) fn header(ui: &mut Ui, host: &mut DojiHost, state: &mut State) {
             .truncate()
             .selectable(false),
         );
-        if !history && !engine.is_empty() {
-            ui.add_space(3.0);
-            ui.add(
-                egui::Label::new(kit::text(
-                    engine,
-                    kit::size::CAPTION,
-                    kit::REGULAR,
-                    theme::text_tertiary(),
-                ))
-                .truncate()
-                .selectable(false),
-            );
+        if !history {
+            ui.add_space(1.0);
+            super::engine::picker(ui, host);
         }
     });
 }

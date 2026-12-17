@@ -20836,10 +20836,6 @@ msgstr ""
 msgid "The messages hold no rows that can be read: {error}"
 msgstr ""
 
-#: src/ui/doji/composer.rs
-msgid "The model Claude Code answers with"
-msgstr ""
-
 #: src/pine_studio/ai/mod.rs
 msgid "The model list stopped unexpectedly."
 msgstr ""
@@ -28168,4 +28164,8 @@ msgstr ""
 
 #: src/ui/doji/composer.rs
 msgid "Attach a text file. Its contents are sent to the model."
+msgstr ""
+
+#: src/ui/doji/engine.rs
+msgid "Answers from"
 msgstr ""

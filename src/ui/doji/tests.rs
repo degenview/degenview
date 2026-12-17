@@ -486,28 +486,59 @@ fn claude_fixture() -> Fixture {
 }
 
 #[test]
-fn the_engine_menus_have_a_row_whole_at_the_least_size() {
+fn the_engine_is_under_the_title_whole_at_the_least_size() {
     let mut f = claude_fixture();
     f.host.set_placement(crate::model::doji::WindowPrefs {
         open: true,
         x: 0.0,
         y: 0.0,
         width: placement::MIN.x,
-        height: placement::MIN.y + 60.0,
+        height: placement::MIN.y,
         ..crate::model::doji::WindowPrefs::default()
     });
     f.host.attach_path(&temp_file("a.txt", b"x"));
     let mut screen = Screen::new(SCREEN);
     let output = settle(&mut screen, &mut f);
     let words = Screen::words(&output);
-    for whole in ["Claude Code", "Default model", "Ask", "Act", "Send"] {
+    for whole in ["Claude Code", "Ask", "Act", "Send"] {
         assert!(words.iter().any(|w| w == whole), "{whole} in {words:?}");
     }
+    // The menus left the box: only the switch, the paperclip and Send are in it.
+    assert!(!words.iter().any(|w| w == "Default model"), "{words:?}");
     assert!(
         Screen::truncated_text(&output).is_empty(),
         "cut short: {:?}",
         Screen::truncated_text(&output)
     );
+}
+
+#[test]
+fn the_engine_under_the_title_opens_a_menu_of_sources_and_models() {
+    let mut f = claude_fixture();
+    let mut screen = Screen::new(SCREEN);
+    settle(&mut screen, &mut f);
+    let mut clicker = Clicker::new(SCREEN);
+    let mut body = |ui: &mut egui::Ui| {
+        let _ = show(ui.ctx(), &mut f.host, &mut f.state, area(), &[]);
+    };
+    for _ in 0..3 {
+        clicker.frame(Vec::new(), &mut body);
+    }
+    clicker.click_text("Claude Code", &mut body);
+    for _ in 0..3 {
+        clicker.frame(Vec::new(), &mut body);
+    }
+    let words = clicker.words();
+    for row in ["API key", "Default model", "Sonnet", "Opus", "Haiku"] {
+        assert!(words.iter().any(|w| w == row), "{row} in {words:?}");
+    }
+    clicker.click_text("Opus", &mut body);
+    for _ in 0..3 {
+        clicker.frame(Vec::new(), &mut body);
+    }
+    drop(body);
+    assert_eq!(f.host.claude_model(), "opus");
+    assert_eq!(f.host.engine_label(), "Claude Code \u{00B7} opus");
 }
 
 fn temp_file(name: &str, bytes: &[u8]) -> std::path::PathBuf {
@@ -626,7 +657,31 @@ fn doji_window_gallery() {
     let mut claude = claude_fixture();
     *claude.host.draft() = "draw my buys on the chart".to_owned();
     let output = settle(&mut screen, &mut claude);
+    let at = Screen::position_of(&output, "Claude Code").expect("the engine under the title");
     screen.save("doji-window-claude", output);
+    // The menu of the engine, open.
+    let mut asked = Output::default();
+    let hover = vec![egui::Event::PointerMoved(at)];
+    frame(&mut screen, &mut claude, hover, &[], &mut asked);
+    frame(
+        &mut screen,
+        &mut claude,
+        vec![press(at, true)],
+        &[],
+        &mut asked,
+    );
+    frame(
+        &mut screen,
+        &mut claude,
+        vec![press(at, false)],
+        &[],
+        &mut asked,
+    );
+    let mut last = frame(&mut screen, &mut claude, Vec::new(), &[], &mut asked);
+    for _ in 0..3 {
+        last = frame(&mut screen, &mut claude, Vec::new(), &[], &mut asked);
+    }
+    screen.save("doji-window-claude-menu", last);
 }
 
 /// A model that calls two tools, then answers.

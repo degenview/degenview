@@ -26040,10 +26040,6 @@ msgid "Where Doji's answers come from"
 msgstr "De dónde vienen las respuestas de Doji"
 
 #: src/ui/doji/
-msgid "The model Claude Code answers with"
-msgstr "El modelo con el que responde Claude Code"
-
-#: src/ui/doji/
 msgid "Looking for Claude Code…"
 msgstr "Buscando Claude Code…"
 
@@ -26172,3 +26168,7 @@ msgstr "Adjuntar un archivo"
 #: src/ui/doji/composer.rs
 msgid "Attach a text file. Its contents are sent to the model."
 msgstr "Adjuntar un archivo de texto. Su contenido se envía al modelo."
+
+#: src/ui/doji/engine.rs
+msgid "Answers from"
+msgstr "Respuestas de"

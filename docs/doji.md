@@ -75,8 +75,11 @@ message, so no tool call is left without its answer.
 
 ## Claude Code (the user's subscription)
 
-The composer's source chip chooses `Source::{Api, ClaudeCode}` (saved in `doji.prefs`, with the
-Claude model alias and one "read the disclosure" flag per source). With Claude Code the app starts
+The engine line under the chat's title (`ui/doji/engine.rs`) is a menu wherever Claude Code is available: it
+chooses `Source::{Api, ClaudeCode}` and, for Claude Code, the model (`Default model`, Sonnet, Opus, Haiku),
+saved in `doji.prefs` with one "read the disclosure" flag per source. It is plain text when there is only
+the API key, and not clickable while a request runs. It lives in the header because the box has no room for
+menus beside the switch, the paperclip and Send. With Claude Code the app starts
 the user's own, unmodified `claude` (`service/doji/claude`): it is found in the places it installs
 itself or through one login shell, must be at least `claude::MIN_VERSION`, and `claude auth status`
 is read for **one field**, `loggedIn` (email, organisation and plan in that output are never read or

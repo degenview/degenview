@@ -11,6 +11,7 @@
 mod ball;
 mod body;
 mod composer;
+mod engine;
 pub mod placement;
 mod transcript;
 
