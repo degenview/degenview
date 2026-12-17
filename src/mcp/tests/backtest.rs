@@ -1228,3 +1228,53 @@ fn a_row_stopped_early_says_where_and_why() {
     assert!(!row.contains_key("stopped_at"), "{row:?}");
     assert_eq!(row["metrics"]["bars"], json!(288));
 }
+
+#[test]
+fn robustness_arguments_are_validated_and_reach_the_rows() {
+    let (harness, _) = harness(RUN);
+    for (what, extra, mentions) in [
+        ("one window", json!({"windows": 1}), "windows"),
+        ("25 windows", json!({"windows": 25}), "windows"),
+        ("99 resamples", json!({"monte_carlo": 99}), "monte_carlo"),
+        (
+            "10001 resamples",
+            json!({"monte_carlo": 10001}),
+            "monte_carlo",
+        ),
+    ] {
+        let result = start(&harness, start_args(extra));
+        assert_eq!(error_code(&result), "INVALID_ARGUMENT", "{what}: {result}");
+        let message = result["structuredContent"]["message"].as_str().unwrap();
+        assert!(message.contains(mentions), "{what}: {message}");
+    }
+    let started = start(
+        &harness,
+        start_args(json!({
+            "windows": 3,
+            "monte_carlo": 100,
+            "param_sets": [{"fast": 5}, {"fast": 3}, {"fast": 7}],
+        })),
+    );
+    assert_eq!(started["isError"], json!(false), "{started}");
+    let job_id = started["structuredContent"]["job_id"].as_str().unwrap();
+    let done = wait_for_end(&harness, job_id);
+    let rows = done["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 3, "{done}");
+    for row in rows {
+        let metrics = &row["metrics"];
+        assert_eq!(metrics["windows"].as_array().unwrap().len(), 3, "{row}");
+        assert!(metrics["profitable_windows"].as_u64().unwrap() <= 3);
+        // Present as a nullable field; three numeric sets give a share.
+        assert!(metrics["neighbour_profitable_share"].is_number(), "{row}");
+    }
+    // Without the options the row carries none of the optional figures.
+    let plain = start(&harness, start_args(json!({})));
+    let plain = wait_for_end(
+        &harness,
+        plain["structuredContent"]["job_id"].as_str().unwrap(),
+    );
+    let metrics = &plain["rows"][0]["metrics"];
+    assert!(metrics.get("windows").is_none(), "{plain}");
+    assert!(metrics.get("mc_ruin_probability").is_none(), "{plain}");
+    assert!(metrics["neighbour_profitable_share"].is_null(), "{plain}");
+}

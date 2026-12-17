@@ -66,6 +66,7 @@ fn spec(markets: &[&str], sets: usize, keep_detail: bool) -> JobSpec {
         funding: false,
         keep_detail,
         stop_drawdown_fraction: None,
+        robustness: Default::default(),
     }
 }
 
