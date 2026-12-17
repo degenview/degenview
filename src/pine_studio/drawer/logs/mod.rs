@@ -11,7 +11,7 @@ use crate::pine_studio::PineStudio;
 use crate::pine_studio::commands::Cmd;
 use crate::store::SharedStore;
 use crate::ui::pine::logs_view::{self as view, Feed, LogsAction, LogsState, ScriptEntry};
-use crate::ui::{PREVIEW_INSTANCE, Scrolled};
+use crate::ui::{PREVIEW_INSTANCE, Scrolled, TimeSpan};
 use degenview_pine::logs::LogHistory;
 use eframe::egui::Ui;
 use std::cell::RefCell;
@@ -153,18 +153,24 @@ impl PineStudio {
                 let Some(event) = self.logged(sequence) else {
                     return;
                 };
-                match self.preview.scroll_to_time(event.bar_time_ms) {
-                    Scrolled::Done => {}
-                    Scrolled::BeforeHistory => {
-                        self.error = Some(
-                            tr!("That bar is older than the candles the preview chart has loaded.")
-                                .to_owned(),
-                        )
-                    }
-                    Scrolled::NoBars => {
-                        self.error = Some(tr!("The preview chart has no bars yet.").to_owned())
-                    }
-                }
+                self.scroll_preview_to(TimeSpan::at(event.bar_time_ms));
+            }
+        }
+    }
+
+    /// Takes the preview chart to `span` (a logged bar, a trade from the Report tab), or says why
+    /// it could not.
+    pub(in crate::pine_studio) fn scroll_preview_to(&mut self, span: TimeSpan) {
+        match self.preview.scroll_to_span(span) {
+            Scrolled::Done => {}
+            Scrolled::BeforeHistory => {
+                self.error = Some(
+                    tr!("That bar is older than the candles the preview chart has loaded.")
+                        .to_owned(),
+                )
+            }
+            Scrolled::NoBars => {
+                self.error = Some(tr!("The preview chart has no bars yet.").to_owned())
             }
         }
     }

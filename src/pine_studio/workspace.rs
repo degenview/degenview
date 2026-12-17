@@ -448,7 +448,9 @@ fn preview_pane(
                 }
                 DrawerTab::Report => {
                     let preview = preview.borrow();
-                    drawer::report(ui, preview.visual(), preview.coverage());
+                    if let Some(span) = drawer::report(ui, preview.visual(), preview.coverage()) {
+                        cmds.borrow_mut().push(Cmd::ShowTrade(span));
+                    }
                 }
                 DrawerTab::Problems => {
                     let mut at = copied.borrow_mut();
