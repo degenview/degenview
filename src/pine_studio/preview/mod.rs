@@ -31,7 +31,8 @@ mod settings;
 mod source;
 mod state;
 
-pub(super) use history::{BacktestRange, Coverage};
+pub(super) use history::BacktestRange;
+pub(crate) use history::Coverage;
 
 const MARKET_KEY: &str = "scriptPreview.market";
 const TIMEFRAME_KEY: &str = "scriptPreview.timeRange";
