@@ -464,6 +464,13 @@ impl McpShared {
         self.backtests.set_range_fetch(fetch);
     }
 
+    /// Points backtest history's disk cache somewhere else, or nowhere (tests have none unless
+    /// they set one).
+    #[cfg(test)]
+    pub fn set_history_cache(&self, cache: Option<crate::host::pine::backtest::HistoryCache>) {
+        self.backtests.set_history_cache(cache);
+    }
+
     /// Points a backtest's `request.security` somewhere else (tests serve none).
     #[cfg(test)]
     pub fn set_security_factory(&self, factory: crate::host::pine::backtest::SecurityFactory) {

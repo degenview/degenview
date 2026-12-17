@@ -166,9 +166,9 @@ fn start_backtest_rejects_bad_arguments() {
         (
             "a period over the bar ceiling",
             start_args(
-                json!({"timeframe": "1m", "from": "2024-01-01T00:00:00Z", "to": "2024-04-10T00:00:00Z"}),
+                json!({"timeframe": "1m", "from": "2024-01-01T00:00:00Z", "to": "2024-08-01T00:00:00Z"}),
             ),
-            "144000",
+            "306720",
         ),
         ("leverage 0", start_args(json!({"leverage": 0})), "leverage"),
         (
@@ -202,6 +202,34 @@ fn start_backtest_rejects_bad_arguments() {
     assert_eq!(fetches.load(Ordering::SeqCst), 0);
     let listed = get(&harness, json!({}));
     assert_eq!(listed["structuredContent"]["jobs"], json!([]), "{listed}");
+}
+
+#[test]
+fn a_period_over_the_cap_is_refused_with_its_estimate() {
+    let (harness, fetches) = harness(RUN);
+    let result = start(
+        &harness,
+        start_args(json!({"from": "2015-01-01T00:00:00Z", "to": "2024-01-01T00:00:00Z"})),
+    );
+    assert_eq!(error_code(&result), "INVALID_ARGUMENT", "{result}");
+    let text = result.to_string();
+    assert!(text.contains("315552"), "{text}");
+    assert!(text.contains("300000"), "{text}");
+    assert_eq!(fetches.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn four_years_of_15m_is_accepted() {
+    let (harness, _) = harness(RUN);
+    let started = start(
+        &harness,
+        start_args(json!({"from": "2020-01-01T00:00:00Z", "to": "2024-01-01T00:00:00Z"})),
+    );
+    assert_eq!(started["isError"], json!(false), "{started}");
+    assert_eq!(
+        started["structuredContent"]["bars_estimate_per_market"],
+        json!(140_256)
+    );
 }
 
 #[test]
@@ -826,4 +854,31 @@ fn row_detail_metrics_match_the_table_over_a_long_run() {
     ] {
         assert_eq!(detail["metrics"][key], table[key], "{key}: {detail}");
     }
+}
+
+#[test]
+fn refresh_history_refetches_what_the_cache_holds() {
+    let (harness, calls) = harness(RUN);
+    let dir = std::env::temp_dir().join(format!("dv-mcp-bt-cache-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    harness.shared.set_history_cache(Some(
+        crate::host::pine::backtest::HistoryCache::new(dir).paging_whole_by(Arc::new(|_| true)),
+    ));
+    let run = |extra: Value| {
+        let started = start(&harness, start_args(extra));
+        assert_eq!(started["isError"], json!(false), "{started}");
+        let job_id = started["structuredContent"]["job_id"].as_str().unwrap();
+        let done = wait_for_end(&harness, job_id);
+        assert_eq!(done["status"], json!("done"), "{done}");
+    };
+    run(json!({}));
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    run(json!({"refresh_history": false}));
+    assert_eq!(calls.load(Ordering::SeqCst), 1, "the cache was not used");
+    run(json!({"refresh_history": true}));
+    assert_eq!(
+        calls.load(Ordering::SeqCst),
+        2,
+        "refresh_history did not refetch"
+    );
 }

@@ -7,7 +7,8 @@ use super::inputs::{InputArg, InputArgs, merge_input_changes, parse_input_args};
 use super::{MAX_SOURCE_CHARS, find_script};
 use crate::clock::now_ms;
 use crate::host::pine::backtest::{
-    JobSpec, JobState, JobStatus, RowResult, SettingOverrides, compile_strategy, report_detail,
+    JobSpec, JobState, JobStatus, MAX_BACKTEST_BARS, RowResult, SettingOverrides, compile_strategy,
+    report_detail,
 };
 use crate::mcp::backtests::{BacktestJob, MAX_JOBS};
 use crate::mcp::bridge::McpError;
@@ -25,7 +26,6 @@ use crate::model::pine::script::ScriptType;
 use crate::model::watchlist::text::market_item;
 use crate::store::scripts::{ScriptStore, hash_source};
 use degenview_market_core::calendar::{iso8601, parse_iso8601};
-use degenview_market_core::market::history::FULL_CANDLES;
 use degenview_market_core::{DataSource, Timeframe};
 use degenview_pine::compiler::program::InputValue;
 use rmcp::handler::server::wrapper::{Json, Parameters};
@@ -120,6 +120,10 @@ pub struct StartBacktestParams {
     /// out-of-sample).
     #[schemars(length(min = 1, max = 40))]
     pub split_at: Option<String>,
+    /// History a backtest loaded is kept on disk, and a later job over the same period reads it
+    /// from there (only missing older or newer bars are fetched). true loads the period from the
+    /// provider again and rewrites the kept copy. Default false.
+    pub refresh_history: Option<bool>,
 }
 
 /// What a row can be ordered by.
@@ -250,6 +254,7 @@ struct StartPlan {
     leverage: Option<f64>,
     maintenance_margin_rate: f64,
     split_at: Option<i64>,
+    refresh_history: bool,
 }
 
 fn time_arg(name: &str, text: &str) -> Result<i64, McpError> {
@@ -364,9 +369,9 @@ fn plan_start(
     if bars_estimate == 0 {
         return Err(invalid("the period is shorter than one bar"));
     }
-    if bars_estimate > FULL_CANDLES {
+    if bars_estimate > MAX_BACKTEST_BARS {
         return Err(invalid(format!(
-            "the period holds about {bars_estimate} bars at {}; at most {FULL_CANDLES} per \
+            "the period holds about {bars_estimate} bars at {}; at most {MAX_BACKTEST_BARS} per \
              market are tested. Shorten the period or use a longer timeframe",
             timeframe.label()
         )));
@@ -441,6 +446,7 @@ fn plan_start(
         leverage: params.leverage,
         maintenance_margin_rate,
         split_at,
+        refresh_history: params.refresh_history.unwrap_or(false),
     };
     Ok((strategy, plan))
 }
@@ -538,6 +544,7 @@ fn build_spec(
         maintenance_margin_rate: plan.maintenance_margin_rate,
         split_at: plan.split_at,
         own_data_allowed,
+        refresh_history: plan.refresh_history,
     })
 }
 
@@ -903,7 +910,7 @@ impl GetBacktestResult {
 impl DegenViewMcp {
     #[tool(
         name = "degenview_start_backtest",
-        description = "Run a Pine strategy headlessly, in the background, over 1 to 8 markets and a list of input sets for a period, with no chart. Returns a job_id at once; poll degenview_get_backtest for the table of metrics (one row per market and input set), then read one row in full with its `row`. History is loaded from the provider (up to 99000 bars per market), and the run touches no chart, saved script, paper account or alert. markets times param_sets is at most 200. `leverage` is the exchange's leverage: rows that would be liquidated at it, or whose entries take a position larger than it allows, are invalid; so are rows whose account is wiped out, and rows of a market that trades around the clock (crypto) whose history has gaps (other markets' closed hours are no gaps); invalid rows sort last. On its entry bar a position is checked for liquidation only when it filled at the bar's open. One row (a market with one input set) may read at most 8 distinct request.security series (past that, that row fails), and a script that reads the user's own data needs data_sources.read. Funding of perpetual futures is not modelled and liquidation uses last prices, not mark price; the job's notes say so where it applies. One job runs at a time; up to 8 jobs are kept, finished ones for two hours. Saved scripts need pine.scripts.read too.",
+        description = "Run a Pine strategy headlessly, in the background, over 1 to 8 markets and a list of input sets for a period, with no chart. Returns a job_id at once; poll degenview_get_backtest for the table of metrics (one row per market and input set), then read one row in full with its `row`. History is loaded from the provider (up to 300000 bars per market) and kept on disk, so a later job over the same period fetches only the bars it lacks (`refresh_history` loads it again); the run touches no chart, saved script, paper account or alert. markets times param_sets is at most 200. `leverage` is the exchange's leverage: rows that would be liquidated at it, or whose entries take a position larger than it allows, are invalid; so are rows whose account is wiped out, and rows of a market that trades around the clock (crypto) whose history has gaps (other markets' closed hours are no gaps); invalid rows sort last. On its entry bar a position is checked for liquidation only when it filled at the bar's open. One row (a market with one input set) may read at most 8 distinct request.security series (past that, that row fails), and a script that reads the user's own data needs data_sources.read. Funding of perpetual futures is not modelled and liquidation uses last prices, not mark price; the job's notes say so where it applies. One job runs at a time; up to 8 jobs are kept, finished ones for two hours. Saved scripts need pine.scripts.read too.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,

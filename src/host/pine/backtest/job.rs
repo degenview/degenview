@@ -12,7 +12,6 @@ use degenview_market::error::ProviderError;
 use degenview_market::venue::candles::CandleRequest;
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::bucket::Grid;
-use degenview_market_core::market::history::FULL_CANDLES;
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, Kline, Timeframe, VenueSymbol};
 use degenview_pine::compiler::program::{CompiledProgram, InputValue, SymbolInfo};
@@ -54,6 +53,9 @@ pub type RangeFetch = Arc<
 pub type SecurityFactory =
     Arc<dyn Fn(&SeriesHold) -> Option<Box<dyn SecurityDataProvider>> + Send + Sync>;
 
+/// The most bars a backtest tests per market; the chart's own history limits do not apply.
+pub const MAX_BACKTEST_BARS: usize = 300_000;
+
 pub fn provider_range_fetch() -> RangeFetch {
     Arc::new(|source, symbol, timeframe, start_ms, end_ms, max| {
         service::fetch_candles(&CandleRequest::between(
@@ -89,6 +91,9 @@ pub struct JobSpec {
     /// Whether the credential that started the job may read the user's own data
     /// (`data_sources.read`). Without it a row whose script reaches own data fails.
     pub own_data_allowed: bool,
+    /// Load the history from the provider again and rewrite the disk cache's copy
+    /// (`degenview_start_backtest`'s `refresh_history`); the fetch reads it, the runner does not.
+    pub refresh_history: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -280,15 +285,18 @@ pub(super) fn run_job_within(
         if cancel.load(Ordering::SeqCst) {
             break;
         }
+        // A venue that reaches back less than the cap is asked for what it reaches.
+        let asked = service::request_reach(*source)
+            .map_or(MAX_BACKTEST_BARS, |reach| reach.min(MAX_BACKTEST_BARS));
         let fetched = fetch(
             *source,
             symbol,
             spec.timeframe,
             spec.from_ms,
             spec.to_ms,
-            FULL_CANDLES,
+            asked,
         );
-        let limited = matches!(&fetched, Ok(bars) if bars.len() >= FULL_CANDLES);
+        let limited = matches!(&fetched, Ok(bars) if bars.len() >= asked);
         // A bar that has not closed yet is still moving: the run stops before it.
         let fetched = fetched.map(|mut bars| {
             let now = now_ms();
@@ -302,8 +310,8 @@ pub(super) fn run_job_within(
             Ok(bars) if !bars.is_empty() => {
                 if limited {
                     lock(&state).warnings.push(format!(
-                        "{symbol}: the period reaches the limit of {FULL_CANDLES} bars; only the \
-                         newest {FULL_CANDLES} are tested"
+                        "{symbol}: the period reaches the limit of {asked} bars; only the \
+                         newest {asked} are tested"
                     ));
                 }
                 loaded.push(Some(bars));

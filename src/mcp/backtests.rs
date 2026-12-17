@@ -9,8 +9,8 @@
 
 use crate::clock::now_ms;
 use crate::host::pine::backtest::{
-    JobSpec, JobState, JobStatus, RangeFetch, SecurityFactory, kline_security_factory,
-    provider_range_fetch, run_job,
+    CACHE_UNAVAILABLE, HistoryCache, JobSpec, JobState, JobStatus, RangeFetch, SecurityFactory,
+    cached_range_fetch, kline_security_factory, provider_range_fetch, run_job,
 };
 use crate::mcp::bridge::McpError;
 use degenview_market_core::lock::{lock, read};
@@ -85,6 +85,8 @@ struct Core {
     inner: Mutex<Inner>,
     wake: Condvar,
     fetch: RwLock<RangeFetch>,
+    /// The disk cache every job's history is read through; `None` loads straight from `fetch`.
+    history: RwLock<Option<HistoryCache>>,
     security: RwLock<SecurityFactory>,
     retention: Duration,
     next_id: AtomicU64,
@@ -107,6 +109,7 @@ impl BacktestRegistry {
                 inner: Mutex::new(Inner::default()),
                 wake: Condvar::new(),
                 fetch: RwLock::new(provider_range_fetch()),
+                history: RwLock::new(app_history_cache()),
                 security: RwLock::new(kline_security_factory()),
                 retention,
                 next_id: AtomicU64::new(1),
@@ -220,6 +223,12 @@ impl BacktestRegistry {
         *degenview_market_core::lock::write(&self.core.fetch) = fetch;
     }
 
+    /// Points the history cache somewhere else, or nowhere.
+    #[cfg(test)]
+    pub fn set_history_cache(&self, cache: Option<HistoryCache>) {
+        *degenview_market_core::lock::write(&self.core.history) = cache;
+    }
+
     /// Points `request.security` somewhere else (tests serve none).
     #[cfg(test)]
     pub fn set_security_factory(&self, factory: SecurityFactory) {
@@ -232,6 +241,38 @@ impl BacktestRegistry {
             lock(&entry.job.finished).is_none_or(|finished| finished.elapsed() < retention)
         });
     }
+}
+
+/// The app's history cache (`HistoryCache::app`). Tests start with none, so they never touch the
+/// app's cache folder; they set one where they need it.
+fn app_history_cache() -> Option<HistoryCache> {
+    if cfg!(test) {
+        None
+    } else {
+        HistoryCache::app()
+    }
+}
+
+/// `fetch` read through `cache` for `job`: a cache error becomes one warning of the job, the
+/// history still loads from `fetch`.
+fn through_cache(
+    cache: HistoryCache,
+    fetch: RangeFetch,
+    job: &BacktestJob,
+    refresh: bool,
+) -> RangeFetch {
+    let state = job.state.clone();
+    let warn = Arc::new(move |warning: String| {
+        let mut state = lock(&state);
+        if !state
+            .warnings
+            .iter()
+            .any(|known| known.starts_with(CACHE_UNAVAILABLE))
+        {
+            state.warnings.push(warning);
+        }
+    });
+    cached_range_fetch(cache.reporting_to(warn), fetch, refresh)
 }
 
 fn cancel_entry(entry: &mut Entry) {
@@ -277,6 +318,10 @@ fn run_loop(core: Arc<Core>) {
             }
         };
         let fetch = read(&core.fetch).clone();
+        let fetch = match read(&core.history).clone() {
+            Some(cache) => through_cache(cache, fetch, &job, spec.refresh_history),
+            None => fetch,
+        };
         let security = read(&core.security).clone();
         let outcome = catch_unwind(AssertUnwindSafe(|| {
             run_job(spec, fetch, security, job.state.clone(), job.cancel.clone());
@@ -316,6 +361,7 @@ mod tests {
             maintenance_margin_rate: 0.005,
             split_at: None,
             own_data_allowed: false,
+            refresh_history: false,
         }
     }
 
@@ -391,5 +437,78 @@ mod tests {
         let state = job.state();
         assert_eq!((state.status, state.done), (JobStatus::Cancelled, 0));
         assert!(state.rows.is_empty());
+    }
+
+    fn counting_registry(calls: Arc<AtomicU64>) -> BacktestRegistry {
+        let registry = registry(Duration::from_secs(3600));
+        let inner = read(&registry.core.fetch).clone();
+        registry.set_range_fetch(Arc::new(move |a, b, c, d, e, f| {
+            calls.fetch_add(1, Ordering::SeqCst);
+            inner(a, b, c, d, e, f)
+        }));
+        registry
+    }
+
+    fn temp_dir(name: &str) -> std::path::PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("dv-bt-registry-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir
+    }
+
+    #[test]
+    fn the_history_cache_serves_the_next_job_and_refresh_refetches() {
+        let calls = Arc::new(AtomicU64::new(0));
+        let registry = counting_registry(calls.clone());
+        registry.set_history_cache(Some(
+            HistoryCache::new(temp_dir("cache")).paging_whole_by(Arc::new(|_| true)),
+        ));
+        let run = |spec: JobSpec| {
+            let id = registry.start(spec, "c").unwrap();
+            wait_until_finished(&registry, &id);
+            let job = registry.get(&id).unwrap();
+            let state = job.state();
+            assert_eq!(state.status, JobStatus::Done, "{:?}", state.warnings);
+            assert!(state.warnings.is_empty(), "{:?}", state.warnings);
+        };
+        run(spec());
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        run(spec());
+        assert_eq!(
+            calls.load(Ordering::SeqCst),
+            1,
+            "the second job reached the provider"
+        );
+        let mut refresh = spec();
+        refresh.refresh_history = true;
+        run(refresh);
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn a_broken_history_cache_warns_once_and_the_job_still_runs() {
+        let blocker = temp_dir("broken");
+        std::fs::write(&blocker, b"in the way").unwrap();
+        let calls = Arc::new(AtomicU64::new(0));
+        let registry = counting_registry(calls.clone());
+        registry.set_history_cache(Some(
+            HistoryCache::new(blocker.join("backtest")).paging_whole_by(Arc::new(|_| true)),
+        ));
+        let mut two = spec();
+        two.markets.push((DataSource::Binance, "ETHUSDT".into()));
+        let id = registry.start(two, "c").unwrap();
+        wait_until_finished(&registry, &id);
+        let job = registry.get(&id).unwrap();
+        let state = job.state();
+        assert_eq!(state.status, JobStatus::Done);
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+        assert!(state.rows.iter().all(|row| row.outcome.is_ok()));
+        let cache_warnings: Vec<_> = state
+            .warnings
+            .iter()
+            .filter(|warning| warning.starts_with("history cache unavailable: "))
+            .collect();
+        assert_eq!(cache_warnings.len(), 1, "{:?}", state.warnings);
+        let _ = std::fs::remove_file(&blocker);
     }
 }

@@ -894,6 +894,7 @@ mod job {
             maintenance_margin_rate: 0.005,
             split_at: None,
             own_data_allowed: false,
+            refresh_history: false,
         }
     }
 
@@ -954,6 +955,51 @@ mod job {
         assert_eq!((state.done, state.total), (6, 6));
         assert_eq!(state.status, JobStatus::Done);
         assert!(state.rows.iter().all(|row| row.outcome.is_ok()));
+    }
+
+    #[test]
+    fn a_job_asks_the_provider_for_up_to_300000_bars() {
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let seen = Arc::clone(&asked);
+        let fetch: RangeFetch = Arc::new(move |_, _, _, _, _, max| {
+            seen.lock().unwrap().push(max);
+            Ok(bars(300))
+        });
+        run(
+            spec(CROSS, &["BTCUSDT"], 1, 300),
+            fetch,
+            no_security(),
+            Arc::default(),
+        );
+        assert_eq!(*asked.lock().unwrap(), vec![300_000]);
+    }
+
+    #[test]
+    fn reaching_the_bar_cap_warns() {
+        let (fetch, _) = fetching(|_| {
+            let mut all = bars(300_000);
+            // Packed a minute apart so every bar is long closed.
+            for (index, bar) in all.iter_mut().enumerate() {
+                bar.open_time = START_MS + index as i64 * 60_000;
+                bar.close_time = bar.open_time + 60_000;
+            }
+            Ok(all)
+        });
+        let state = run(
+            spec(CROSS, &["BTCUSDT"], 1, 300),
+            fetch,
+            no_security(),
+            Arc::default(),
+        );
+        let state = state.lock().unwrap();
+        assert!(
+            state
+                .warnings
+                .iter()
+                .any(|warning| warning.contains("300000")),
+            "{:?}",
+            state.warnings
+        );
     }
 
     #[test]
