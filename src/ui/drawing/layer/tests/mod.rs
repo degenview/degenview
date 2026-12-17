@@ -2365,7 +2365,7 @@ fn arrow_keys_do_not_move_locked_drawings() {
 #[test]
 fn arrow_keys_do_nothing_when_no_selection() {
     let mut rig = Rig::new();
-    let a = rig.rect_with(0.0);
+    let _a = rig.rect_with(0.0);
     rig.selected.clear(); // Clear selection after placement
     let initial_steps = rig.undo_steps;
 
