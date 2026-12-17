@@ -44,6 +44,7 @@ pub(crate) use chart::card::mark_table_cell_selected;
 pub use chart::card::supports_alerts;
 pub use chart::card::{
     ChartCard, ChartCardAction, CrosshairInfo, ErrorAction, ReplayGap, Scrolled, SeriesLine,
+    TimeSpan,
     WatchlistMembership,
 };
 pub use chart::card::{ContextRequest, NewsRequest, PlusButton, PlusSpot};
