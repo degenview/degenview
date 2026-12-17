@@ -7,6 +7,7 @@
 
 use crate::i18n::{tr, tr_c};
 use crate::model::chart::kind::{LineDash, PriceSource, Rgba};
+use crate::model::drawings::tool::Caps;
 use crate::model::fib::style::FibStyle;
 use crate::model::forecast::style::{
     GhostOptions, MeasureOptions, PositionOptions, ProfileOptions, VwapOptions,
@@ -741,6 +742,16 @@ impl DrawingStyle {
         style
     }
 
+    /// Gives the drawing's line or symbol `color`. The text of a mark and the labels of a wave are
+    /// in that colour too until they are given one of their own.
+    pub fn recolor(&mut self, color: Rgba, caps: Caps) {
+        let one_color = caps.has(Caps::WAVE) || !caps.has(Caps::WIDTH) && !caps.has(Caps::BOX);
+        if one_color && self.text.color == self.stroke.color {
+            self.text.color = color;
+        }
+        self.stroke.color = color;
+    }
+
     /// The style with every value brought into its valid range: finite, positive widths and
     /// sizes, so a hand-edited or damaged row cannot break the renderer.
     pub fn sanitized(mut self) -> Self {
@@ -1073,6 +1084,32 @@ mod tests {
         let huge = huge.sanitized();
         assert_eq!(huge.stroke.width, MAX_STROKE_WIDTH);
         assert_eq!(huge.text.size, TEXT_SIZE_RANGE.0);
+    }
+
+    #[test]
+    fn a_marks_and_a_waves_text_follow_the_color_until_they_have_their_own() {
+        use crate::model::Tool;
+        const RED: Rgba = [255, 0, 0, 255];
+        const GREEN: Rgba = [0, 255, 0, 255];
+        const WHITE: Rgba = [255, 255, 255, 255];
+        for (tool, follows) in [
+            (Tool::ArrowMarkUp, true),
+            (Tool::ArrowMarkDown, true),
+            (Tool::ElliottImpulse, true),
+            (Tool::TrendLine, false),
+            (Tool::PriceNote, false),
+        ] {
+            let mut style = tool.default_style();
+            style.stroke.color = WHITE;
+            style.text.color = WHITE;
+            style.recolor(RED, tool.caps());
+            assert_eq!(style.stroke.color, RED, "{tool:?}");
+            assert_eq!(style.text.color == RED, follows, "{tool:?}");
+            style.text.color = GREEN;
+            style.recolor(WHITE, tool.caps());
+            assert_eq!(style.stroke.color, WHITE, "{tool:?}");
+            assert_eq!(style.text.color, GREEN, "{tool:?}");
+        }
     }
 
     #[test]

@@ -1243,14 +1243,7 @@ fn style_controls(ui: &mut Ui, drawing: &Drawing) -> Option<Drawing> {
             Alpha::OnlyBlend,
         )
     {
-        next.stroke.color = picked.to_srgba_unmultiplied();
-        if !caps.has(Caps::WIDTH) && !caps.has(Caps::BOX) {
-            next.text.color = next.stroke.color;
-        }
-        // A wave's labels are in its line's colour until they are given one of their own.
-        if caps.has(Caps::WAVE) && style.text.color == style.stroke.color {
-            next.text.color = next.stroke.color;
-        }
+        next.recolor(picked.to_srgba_unmultiplied(), caps);
     }
     if caps.has(Caps::FILL)
         && let Some(picked) = kit::color_well(

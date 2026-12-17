@@ -227,7 +227,8 @@ a theme switch.
   flattened to within 0.25 px (at most 256 segments). A new curve is straight until its control
   is placed.
 - **Arrow marks**: a fixed 20 × 26 px glyph whose tip sits 4 px from the anchor; never stretched
-  by the price scale.
+  by the price scale. Their text follows the mark's colour until it is given one of its own, as a
+  wave's labels do (`DrawingStyle::recolor`).
 - **Polygons**: filled with the **even-odd** rule, exactly, by horizontal bands split where edges
   cross. Concave and self-intersecting polylines fill and hit-test the same way; a pentagram has a
   hole.
