@@ -7,4 +7,5 @@ pub mod report;
 pub mod script_catalog;
 pub mod settings_popover;
 pub mod setup;
+pub mod strategy_report_view;
 pub mod style_view;

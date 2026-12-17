@@ -25648,3 +25648,35 @@ msgstr "API Secret"
 #: src/ui/settings/broker_words.rs
 msgid "64 characters, from Bitvavo's API settings"
 msgstr "64 个字符，来自 Bitvavo 的 API 设置"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Close strategy report"
+msgstr "关闭策略报告"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Choose a strategy…"
+msgstr "选择策略…"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Running the strategy…"
+msgstr "正在运行策略…"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "The strategy stopped with an error: {error}"
+msgstr "策略因错误而停止：{error}"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "This strategy is hidden: show it to see its report."
+msgstr "此策略已隐藏：显示它即可查看其报告。"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "This script is no longer a strategy."
+msgstr "此脚本已不再是策略。"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "This strategy is no longer on the chart."
+msgstr "此策略已不在图表上。"
+
+#: src/workspace/pine/report/mod.rs
+msgid "{name} (hidden)"
+msgstr "{name}（已隐藏）"

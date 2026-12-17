@@ -13,7 +13,7 @@ A right-click is answered by exactly one menu, chosen by what is under the point
 | A drawing (Cursor tool, no gesture in progress) | The drawing menu (`ui::drawing::layer::menu`): Settings, Copy, Duplicate, style copy/paste, lock, hide, stacking order, vertices, Delete. |
 | A paper order or position tag | Cancel order / Close position, Show in Paper panel. |
 | A price alert's arrow or pill | Edit, Pause or Resume, Delete (the pause and play icons mark the toggle). |
-| A script's pane | Settings, Hide or Show, Visual order, Pine logs, Open Pine Studio, Remove from chart. |
+| A script's pane | Settings, Hide or Show, Visual order, Pine logs, Strategy report (a strategy only), Open Pine Studio, Remove from chart. |
 | The price axis | Auto (fits data to screen), Scale price chart only and Invert scale (checks; [what the range fits](price-scale.md#what-the-automatic-range-fits)), then the four [price scale modes](price-scale.md) (Regular, Percent, Indexed to 100, Logarithmic; the active one checked), then Countdown to bar close (a check; greyed out where the chart's type or market has no bars that close on a clock, see [chart canvas](chart-canvas.md#countdown-to-bar-close)). |
 | The time axis | Reset chart view (⌥R / Alt+R). |
 | Empty plot | The background menu (below). |
@@ -218,6 +218,24 @@ A docked panel on the right (beside the Object tree, `workspace/pine/logs/mod.rs
 opened from a script's legend row menu or pane menu, "Pine logs". It reads the messages the chart card
 keeps for each script's run and owns none of them. Hovering a row offers Source code and Scroll to
 bar. See [Pine Logs](pine-logs.md).
+
+## Strategy report
+
+A docked panel under the charts (`workspace/pine/report/mod.rs`, `ui/pine/strategy_report_view`),
+full width between the side panels and above Table view when both are open, opened from a
+strategy's legend row menu or pane menu, "Strategy report". It is offered for an instance whose
+script declares `strategy()` (`ScriptDeclaration::strategy`, the cached declaration the legend
+already reads), so a hidden strategy, which does not run, still offers it. The body is the Pine
+Studio drawer's Report tab (`pine_studio::drawer::report`) unchanged, under a slim header: the
+chart's market and timeframe, a picker of the chart's strategies (a hidden one marked so) when there
+is another to go to, and close. It reads the run of the instance as it is applied now
+(`ChartCard::current_pine_status`), so a run of another market, timeframe or inputs is never shown:
+while the new run is on its way the body says the strategy is running. Without a report the body
+says why in one line: the run failed (its error), the strategy is hidden, the script no longer
+declares a strategy, or it was taken off the chart (Undo brings it and its report back). Closing
+the chart closes the panel. Which chart and strategy it shows is not saved; egui remembers its
+height, which is capped so the charts above keep 120 pt and the panel never takes more than 70 % of
+the tab.
 
 ## Undo
 

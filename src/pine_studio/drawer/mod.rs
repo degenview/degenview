@@ -4,6 +4,8 @@
 
 pub(in crate::pine_studio) mod bottom_bar;
 mod figures;
+#[cfg(test)]
+pub(crate) mod fixtures;
 pub(in crate::pine_studio) mod intro;
 pub(in crate::pine_studio) mod logs;
 mod plot;
@@ -15,7 +17,7 @@ pub(in crate::pine_studio) mod tabs_tests;
 mod trades;
 
 use super::library::prefs::DrawerTab;
-use super::preview::Coverage;
+pub(crate) use super::preview::Coverage;
 use crate::i18n::{tr, tr_n};
 use crate::model::alert::pine::frequency_name;
 use crate::ui::icons::{self, Icon};
@@ -645,7 +647,7 @@ fn coverage_text(coverage: Coverage) -> String {
 /// The Report tab: a toolbar with what the script reported, and under it the strategy's figures,
 /// equity curve, simulation and trades, and the alerts the script raised, as cards. Where the width
 /// allows, the trades stand beside the figures.
-pub(super) fn report(ui: &mut Ui, visual: Option<&VisualOutput>, coverage: Option<Coverage>) {
+pub(crate) fn report(ui: &mut Ui, visual: Option<&VisualOutput>, coverage: Option<Coverage>) {
     let strategy = visual.and_then(|v| v.strategy.as_ref());
     let alerts: &[AlertEvent] = visual.map_or(&[], |v| v.alerts.as_slice());
     chrome::toolbar(ui, |ui, width| {

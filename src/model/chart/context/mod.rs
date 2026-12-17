@@ -135,6 +135,8 @@ pub struct PaneFacts {
     pub has_points: bool,
     pub visible: bool,
     pub order: VisualOrder,
+    /// It declares a `strategy()`, which has a report to show.
+    pub is_strategy: bool,
 }
 
 /// What a legend row's menu needs to know about its indicator.
@@ -151,6 +153,8 @@ pub struct IndicatorFacts {
     pub has_points: bool,
     /// It came from a saved script the editor can open.
     pub has_source: bool,
+    /// It declares a `strategy()`, which has a report to show.
+    pub is_strategy: bool,
 }
 
 /// What an order pill's menu needs to know about its order.
@@ -316,6 +320,8 @@ pub enum Command {
     EmaPeriod(usize),
     /// Open the Pine logs pane on this script.
     PineLogs(u64),
+    /// Open the strategy report panel under the charts on this script.
+    StrategyReport(u64),
     /// Create an independent alert from this applied script.
     AddPineAlert(u64),
     EditAlert(AlertId),
@@ -715,6 +721,12 @@ fn indicator(key: IndicatorKey, facts: &Facts) -> Vec<Entry> {
             tr!("Create Alert"),
         ));
         script.push(Item::new(Command::PineLogs(instance), tr!("Pine logs")));
+        if about.is_strategy {
+            script.push(Item::new(
+                Command::StrategyReport(instance),
+                tr!("Strategy report"),
+            ));
+        }
     }
     let shown = Item::new(
         Command::ToggleIndicator(key),
@@ -1145,8 +1157,14 @@ fn pane(instance: u64, facts: &Facts) -> Vec<Entry> {
         .glyph(Glyph::Layers),
         Item::new(Command::AddPineAlert(instance), tr!("Create Alert")),
         Item::new(Command::PineLogs(instance), tr!("Pine logs")),
-        Item::new(Command::OpenPineStudio, tr!("Open Pine Studio")),
     ];
+    if pane.is_strategy {
+        script.push(Item::new(
+            Command::StrategyReport(instance),
+            tr!("Strategy report"),
+        ));
+    }
+    script.push(Item::new(Command::OpenPineStudio, tr!("Open Pine Studio")));
     if let Some(reset) = reset {
         script.insert(1, reset);
     }
