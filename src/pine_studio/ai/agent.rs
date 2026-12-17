@@ -181,6 +181,7 @@ pub fn run(
                 id: call.id.clone(),
                 content,
                 is_error,
+                ..ToolResult::default()
             });
         }
         request.messages.push(ChatMessage::tool_results(results));

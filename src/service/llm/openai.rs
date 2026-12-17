@@ -66,6 +66,25 @@ fn push_message(out: &mut Vec<Value>, message: &ChatMessage) {
             };
             out.push(json!({"role": "tool", "tool_call_id": result.id, "content": content}));
         }
+        // A tool message holds text only in this format, so a picture follows as a user message.
+        let images: Vec<Value> = message
+            .tool_results
+            .iter()
+            .flat_map(|result| &result.images)
+            .map(|image| {
+                json!({"type": "image_url", "image_url": {
+                    "url": format!("data:{};base64,{}", image.media_type, image.data),
+                }})
+            })
+            .collect();
+        if !images.is_empty() {
+            let mut parts = vec![json!({
+                "type": "text",
+                "text": "The pictures the tools above returned:",
+            })];
+            parts.extend(images);
+            out.push(json!({"role": "user", "content": parts}));
+        }
         if !message.content.is_empty() {
             out.push(json!({"role": "user", "content": message.content}));
         }
@@ -382,11 +401,13 @@ mod tests {
                     id: "call_1".to_owned(),
                     content: "found".to_owned(),
                     is_error: false,
+                    ..ToolResult::default()
                 },
                 ToolResult {
                     id: "call_2".to_owned(),
                     content: "no such name".to_owned(),
                     is_error: true,
+                    ..ToolResult::default()
                 },
             ]),
         ];
@@ -413,6 +434,40 @@ mod tests {
         assert_eq!(messages[3]["tool_call_id"], "call_1");
         assert_eq!(messages[3]["content"], "found");
         assert_eq!(messages[4]["content"], "Error: no such name");
+    }
+
+    #[test]
+    fn a_picture_a_tool_returned_follows_the_tool_messages_as_a_user_message() {
+        let mut with_picture = request();
+        with_picture.messages = vec![
+            ChatMessage::user("look"),
+            ChatMessage::tool_results(vec![ToolResult {
+                id: "call_1".to_owned(),
+                content: "a chart".to_owned(),
+                images: vec![crate::service::llm::ToolImage {
+                    media_type: "image/png".to_owned(),
+                    data: "QUJD".to_owned(),
+                }],
+                ..ToolResult::default()
+            }]),
+        ];
+        let wire = build(
+            Flavor::OpenAi,
+            "https://api.openai.com/v1",
+            Some("k"),
+            &with_picture,
+        );
+        let body: Value = serde_json::from_slice(&wire.body).unwrap();
+        let messages = body["messages"].as_array().unwrap();
+        // system, user, the tool message, then the picture
+        assert_eq!(messages.len(), 4);
+        assert_eq!(messages[2]["role"], "tool");
+        assert_eq!(messages[2]["content"], "a chart");
+        assert_eq!(messages[3]["role"], "user");
+        assert_eq!(
+            messages[3]["content"][1]["image_url"]["url"],
+            "data:image/png;base64,QUJD"
+        );
     }
 
     fn feed_all(decoder: &mut OpenAiDecoder, chunks: &[&str]) {

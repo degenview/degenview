@@ -1,0 +1,216 @@
+//! What the window shows of a chat: the transcript as a list of items, built from a conversation and
+//! kept up to date as a run reports progress.
+
+use degenview_doji::agent::{Ended, Limit, Progress};
+use degenview_doji::chat::{Block, Conversation, Role};
+use std::collections::HashMap;
+
+/// The longest summary of a tool's answer shown beside its name, in characters.
+const SUMMARY_CHARS: usize = 90;
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum StepState {
+    Running,
+    Done {
+        ok: bool,
+        /// The first line of the answer.
+        summary: String,
+        /// Pictures the tool returned.
+        images: usize,
+    },
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ToolStep {
+    pub id: String,
+    /// The tool's name, as the model called it (`degenview_list_charts`).
+    pub name: String,
+    /// Its arguments, as JSON text.
+    pub input: String,
+    pub state: StepState,
+}
+
+/// What a notice is about, so the window words it in the user's language.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Notice {
+    /// The run was stopped.
+    Stopped,
+    /// 40 steps without an end: the user decides whether to go on.
+    StepLimit,
+    /// The same call again and again.
+    Repeating,
+    /// The reply hit the model's token limit.
+    Truncated,
+    /// A failure, in the provider's own words.
+    Failed(String),
+    /// Something that stops a request being made, in our own words (English; the window words the
+    /// kinds it knows).
+    Setup(String),
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Item {
+    User(String),
+    Assistant(String),
+    Tool(ToolStep),
+    Notice(Notice),
+}
+
+/// The transcript, and what is streaming into it.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct View {
+    pub items: Vec<Item>,
+    /// The reply as far as it has arrived.
+    pub streaming: String,
+}
+
+impl View {
+    /// The transcript of a saved chat.
+    pub fn of(conversation: &Conversation) -> Self {
+        let mut answers: HashMap<&str, (&str, bool, usize)> = HashMap::new();
+        for message in &conversation.messages {
+            for block in &message.blocks {
+                if let Block::ToolResult(result) = block {
+                    answers.insert(
+                        &result.id,
+                        (&result.content, !result.is_error, result.images.len()),
+                    );
+                }
+            }
+        }
+        let mut items = Vec::new();
+        for message in &conversation.messages {
+            let text = message.text();
+            match message.role {
+                Role::User if message.is_typed() => items.push(Item::User(text)),
+                Role::User => {}
+                Role::Assistant => {
+                    if !text.trim().is_empty() {
+                        items.push(Item::Assistant(text));
+                    }
+                    for block in &message.blocks {
+                        if let Block::ToolUse(call) = block {
+                            let state = match answers.get(call.id.as_str()) {
+                                Some((content, ok, images)) => StepState::Done {
+                                    ok: *ok,
+                                    summary: summary(content),
+                                    images: *images,
+                                },
+                                None => StepState::Done {
+                                    ok: false,
+                                    summary: String::new(),
+                                    images: 0,
+                                },
+                            };
+                            items.push(Item::Tool(ToolStep {
+                                id: call.id.clone(),
+                                name: call.name.clone(),
+                                input: call.input.to_string(),
+                                state,
+                            }));
+                        }
+                    }
+                }
+            }
+        }
+        Self {
+            items,
+            streaming: String::new(),
+        }
+    }
+
+    /// Takes in what a run just reported.
+    pub fn apply(&mut self, progress: Progress) {
+        match progress {
+            Progress::Text(piece) => self.streaming.push_str(&piece),
+            // What the model said before it called tools is part of the transcript, not of the
+            // reply still streaming.
+            Progress::Said(text) => {
+                self.streaming.clear();
+                self.items.push(Item::Assistant(text));
+            }
+            Progress::ToolStarted { id, name, input } => {
+                self.streaming.clear();
+                self.items.push(Item::Tool(ToolStep {
+                    id,
+                    name,
+                    input,
+                    state: StepState::Running,
+                }));
+            }
+            Progress::ToolDone {
+                id,
+                ok,
+                content,
+                images,
+                ..
+            } => {
+                let step = self.items.iter_mut().rev().find_map(|item| match item {
+                    Item::Tool(step) if step.id == id => Some(step),
+                    _ => None,
+                });
+                if let Some(step) = step {
+                    step.state = StepState::Done {
+                        ok,
+                        summary: summary(&content),
+                        images,
+                    };
+                }
+            }
+        }
+    }
+
+    /// A run reached its end: the last reply becomes part of the transcript.
+    pub fn finish(&mut self, ended: &Ended) {
+        self.streaming.clear();
+        if !ended.text.trim().is_empty() {
+            self.items.push(Item::Assistant(ended.text.clone()));
+        }
+        if ended.truncated {
+            self.items.push(Item::Notice(Notice::Truncated));
+        }
+        match ended.limit {
+            Some(Limit::Steps) => self.items.push(Item::Notice(Notice::StepLimit)),
+            Some(Limit::Repeating) => self.items.push(Item::Notice(Notice::Repeating)),
+            None => {}
+        }
+    }
+
+    /// A run ended another way: what was streaming stays, then the notice.
+    pub fn end_with(&mut self, notice: Notice) {
+        let partial = std::mem::take(&mut self.streaming);
+        if !partial.trim().is_empty() {
+            self.items.push(Item::Assistant(partial));
+        }
+        // Whatever was still running did not finish.
+        for item in &mut self.items {
+            if let Item::Tool(step) = item
+                && step.state == StepState::Running
+            {
+                step.state = StepState::Done {
+                    ok: false,
+                    summary: String::new(),
+                    images: 0,
+                };
+            }
+        }
+        self.items.push(Item::Notice(notice));
+    }
+}
+
+fn summary(content: &str) -> String {
+    let line = content
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .unwrap_or("");
+    if line.chars().count() <= SUMMARY_CHARS {
+        return line.to_owned();
+    }
+    let mut cut: String = line.chars().take(SUMMARY_CHARS).collect();
+    cut.push('…');
+    cut
+}
+
+#[cfg(test)]
+mod tests;

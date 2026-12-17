@@ -58,6 +58,8 @@ pub(super) struct McpState {
     orders: Mutex<OrderMemory>,
     /// Chart pictures being made for MCP clients.
     snapshots: Mutex<SnapshotJobs>,
+    /// Doji, the built-in assistant: it reaches the tools through the same checks as the clients.
+    doji: Arc<Mutex<crate::host::doji::DojiHost>>,
 }
 
 impl McpState {
@@ -68,8 +70,15 @@ impl McpState {
         wake: Arc<dyn Fn() + Send + Sync>,
         quotes: crate::mcp::state::QuoteAccess,
     ) -> Self {
-        let host = McpHost::load(store, wake);
+        let host = McpHost::load(store.clone(), wake.clone());
         let questions = McpQuestions(Arc::new(Mutex::new(ConfirmationHost::new(host.shared()))));
+        let doji = crate::host::doji::DojiHost::for_app(
+            store,
+            host.shared(),
+            host.bridge(),
+            Arc::new(confirmation::HostApprovals(questions.0.clone())),
+            wake,
+        );
         // The server reads quotes from the feed the watchlists already run, on its own threads.
         host.shared().attach_quotes(quotes);
         Self {
@@ -77,6 +86,20 @@ impl McpState {
             questions,
             orders: Mutex::new(OrderMemory::default()),
             snapshots: Mutex::new(SnapshotJobs::default()),
+            doji: Arc::new(Mutex::new(doji)),
+        }
+    }
+
+    /// The built-in assistant, for the window that shows it.
+    #[allow(dead_code)]
+    pub(super) fn doji(&self) -> &Arc<Mutex<crate::host::doji::DojiHost>> {
+        &self.doji
+    }
+
+    /// Takes in what a request of the assistant has reported since the last frame.
+    fn poll_doji(&self) {
+        if let Ok(mut doji) = self.doji.lock() {
+            doji.poll();
         }
     }
 
@@ -161,6 +184,7 @@ impl DegenViewApp {
     pub(super) fn tick_mcp(&mut self, ctx: &egui::Context) {
         /// Requests run per frame; the rest wait for the next one.
         const REQUESTS_PER_FRAME: usize = 8;
+        self.mcp.poll_doji();
         let Some((requests, shared)) = self.mcp.begin_frame(REQUESTS_PER_FRAME) else {
             return;
         };

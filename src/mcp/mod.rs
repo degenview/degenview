@@ -15,6 +15,7 @@ pub mod bridge;
 pub mod chart;
 pub mod confirm;
 pub mod data;
+pub mod doji_tools;
 pub mod fundamentals;
 pub mod inapp;
 pub mod indicator;

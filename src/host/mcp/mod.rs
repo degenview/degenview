@@ -365,6 +365,11 @@ impl McpHost {
         self.shared.clone()
     }
 
+    /// The way the app's own assistant reaches the tools (`mcp::inapp`).
+    pub fn bridge(&self) -> BridgeClient {
+        self.bridge.clone()
+    }
+
     pub fn status(&self) -> McpStatus {
         self.shared.status()
     }

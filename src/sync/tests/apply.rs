@@ -402,10 +402,12 @@ fn a_portable_setting_travels_and_local_ones_do_not() {
 }
 
 /// Keys this version keeps on the Mac, from security and consent state to a key it has never heard of.
-const LOCAL_ONLY_KEYS: [&str; 9] = [
+const LOCAL_ONLY_KEYS: [&str; 11] = [
     "mcp.settings",
     "mcp.permissions",
     "ai.prefs",
+    "doji.prefs",
+    "doji.history",
     "net.proxy",
     "net.doh",
     "update.channel",

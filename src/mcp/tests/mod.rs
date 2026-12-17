@@ -4172,6 +4172,7 @@ mod audit;
 mod chart_control;
 mod confirmation;
 mod data;
+mod doji_tools;
 mod drawing_tools;
 mod fundamentals;
 mod hardening;

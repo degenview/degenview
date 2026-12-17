@@ -2,7 +2,9 @@
 //! `HttpProvider` does the I/O.
 
 use super::sse::Event;
-use super::{ChatMessage, ChatRequest, Decoder, LlmError, Role, Step, ToolCall, WireRequest};
+use super::{
+    ChatMessage, ChatRequest, Decoder, LlmError, Role, Step, ToolCall, ToolResult, WireRequest,
+};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -54,7 +56,7 @@ fn message(message: &ChatMessage) -> Value {
             let mut block = json!({
                 "type": "tool_result",
                 "tool_use_id": result.id,
-                "content": result.content,
+                "content": result_content(result),
             });
             if result.is_error {
                 block["is_error"] = Value::Bool(true);
@@ -69,6 +71,22 @@ fn message(message: &ChatMessage) -> Value {
         |call| json!({"type": "tool_use", "id": call.id, "name": call.name, "input": call.input}),
     ));
     json!({"role": role, "content": blocks})
+}
+
+/// A result's content: its text, or the text and then each picture as the API's image blocks.
+fn result_content(result: &ToolResult) -> Value {
+    if result.images.is_empty() {
+        return Value::String(result.content.clone());
+    }
+    let mut blocks = vec![json!({"type": "text", "text": result.content})];
+    blocks.extend(result.images.iter().map(|image| {
+        json!({"type": "image", "source": {
+            "type": "base64",
+            "media_type": image.media_type,
+            "data": image.data,
+        }})
+    }));
+    Value::Array(blocks)
 }
 
 pub fn models_request(base_url: &str, api_key: &str) -> WireRequest {
@@ -307,6 +325,31 @@ mod tests {
     }
 
     #[test]
+    fn a_picture_a_tool_returned_goes_back_beside_its_text() {
+        let mut request = tool_request();
+        request.messages = vec![
+            ChatMessage::user("look"),
+            ChatMessage::tool_results(vec![ToolResult {
+                id: "toolu_1".to_owned(),
+                content: "a chart".to_owned(),
+                images: vec![crate::service::llm::ToolImage {
+                    media_type: "image/png".to_owned(),
+                    data: "QUJD".to_owned(),
+                }],
+                ..ToolResult::default()
+            }]),
+        ];
+        let wire = build("https://api.anthropic.com", "k", &request);
+        let body: Value = serde_json::from_slice(&wire.body).unwrap();
+        let content = &body["messages"][1]["content"][0]["content"];
+        assert_eq!(content[0], json!({"type": "text", "text": "a chart"}));
+        assert_eq!(content[1]["type"], "image");
+        assert_eq!(content[1]["source"]["type"], "base64");
+        assert_eq!(content[1]["source"]["media_type"], "image/png");
+        assert_eq!(content[1]["source"]["data"], "QUJD");
+    }
+
+    #[test]
     fn calls_and_results_go_back_as_content_blocks() {
         let call = ToolCall {
             id: "toolu_1".to_owned(),
@@ -323,11 +366,13 @@ mod tests {
                     id: "toolu_1".to_owned(),
                     content: "found".to_owned(),
                     is_error: false,
+                    ..ToolResult::default()
                 },
                 ToolResult {
                     id: "toolu_2".to_owned(),
                     content: "no such name".to_owned(),
                     is_error: true,
+                    ..ToolResult::default()
                 },
             ]),
         ];

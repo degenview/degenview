@@ -186,6 +186,7 @@ degenview-chart-core.workspace = true
 degenview-alert-core.workspace = true
 degenview-bars.workspace = true
 degenview-pine.workspace = true
+degenview-doji.workspace = true
 # Dividends, splits and company filings, in their own repository (degenview/fundamentals) and
 # published to crates.io. Its own HTTP client is off: requests go through `service::net`, which
 # follows the proxy setting.

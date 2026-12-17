@@ -132,13 +132,22 @@ pub struct ToolCall {
     pub malformed: Option<String>,
 }
 
-/// What a call came to, sent back so the model can go on.
+/// A picture a tool returned, as base64 (a chart snapshot).
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ToolImage {
+    pub media_type: String,
+    pub data: String,
+}
+
+/// What a call came to, sent back so the model can go on.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct ToolResult {
     /// The id of the call this answers.
     pub id: String,
     pub content: String,
     pub is_error: bool,
+    /// Pictures the tool returned, which the model sees beside the text.
+    pub images: Vec<ToolImage>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
