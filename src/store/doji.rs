@@ -52,6 +52,7 @@ mod tests {
             .set_doji_prefs(&DojiPrefs {
                 mode: Mode::Act,
                 disclosed: true,
+                ..DojiPrefs::default()
             })
             .unwrap();
         assert_eq!(store.doji_prefs().mode, Mode::Act);

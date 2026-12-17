@@ -3,6 +3,8 @@
 use super::{Output, State};
 use crate::host::doji::DojiHost;
 use crate::i18n::{tr, tr_c};
+use crate::model::doji::Source;
+use crate::ui::icons::Icon;
 use crate::ui::{kit, theme};
 use degenview_doji::chat::Mode;
 use eframe::egui::{self, Align, FontId, Id, Key, Layout, Margin, Modifiers, Rect, Ui, vec2};
@@ -132,5 +134,83 @@ pub(super) fn show(ui: &mut Ui, host: &mut DojiHost, state: &mut State, output: 
             if mode != host.mode() {
                 host.set_mode(mode);
             }
+            if host.has_claude() {
+                left.add_space(6.0);
+                left.add_enabled_ui(!running, |ui| source_chip(ui, host));
+                if host.source() == Source::ClaudeCode {
+                    left.add_enabled_ui(!running, |ui| claude_model_chip(ui, host));
+                }
+            }
         });
+}
+
+/// Whose model answers: the API key of Settings ▸ AI or the user's own Claude Code.
+fn source_chip(ui: &mut Ui, host: &mut DojiHost) {
+    let rows = [
+        (Source::Api, tr!("API key")),
+        (Source::ClaudeCode, tr!("Claude Code")),
+    ];
+    let current = host.source();
+    let label = rows
+        .iter()
+        .find(|(source, _)| *source == current)
+        .map_or("", |(_, label)| *label);
+    let response = ui
+        .add(
+            egui::Button::new(kit::text(
+                label,
+                kit::size::BODY,
+                kit::REGULAR,
+                theme::text_secondary(),
+            ))
+            .frame(false),
+        )
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(tr!("Where Doji's answers come from"));
+    let labels = [rows[0].1, rows[1].1];
+    kit::fitted_menu(ui, &response, egui::RectAlign::TOP_START, &labels, |ui| {
+        for (source, label) in rows {
+            if kit::menu_item_marked(ui, Icon::Check, label, source == current) {
+                host.set_source(source);
+                ui.close();
+            }
+        }
+    });
+}
+
+/// Which of Claude Code's models answers: its own choice, or one named.
+fn claude_model_chip(ui: &mut Ui, host: &mut DojiHost) {
+    let rows = [
+        ("", tr!("Default model")),
+        ("sonnet", tr!("Sonnet")),
+        ("opus", tr!("Opus")),
+        ("haiku", tr!("Haiku")),
+    ];
+    let current = host.claude_model().to_owned();
+    let label = rows
+        .iter()
+        .find(|(alias, _)| *alias == current)
+        .map_or(current.as_str(), |(_, label)| *label)
+        .to_owned();
+    let response = ui
+        .add(
+            egui::Button::new(kit::text(
+                label,
+                kit::size::BODY,
+                kit::REGULAR,
+                theme::text_secondary(),
+            ))
+            .frame(false),
+        )
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(tr!("The model Claude Code answers with"));
+    let labels = rows.map(|(_, label)| label);
+    kit::fitted_menu(ui, &response, egui::RectAlign::TOP_START, &labels, |ui| {
+        for (alias, label) in rows {
+            if kit::menu_item_marked(ui, Icon::Check, label, alias == current) {
+                host.set_claude_model(alias);
+                ui.close();
+            }
+        }
+    });
 }

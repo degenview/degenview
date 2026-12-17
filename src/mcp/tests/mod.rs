@@ -4185,3 +4185,4 @@ mod replay;
 mod session_stats;
 mod snapshot;
 mod tls;
+mod tool_proxy;

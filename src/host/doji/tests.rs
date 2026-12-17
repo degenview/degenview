@@ -378,3 +378,208 @@ fn the_prompt_says_what_may_change_and_what_day_it_is() {
     assert!(ask.contains("Today is 20"), "{ask}");
     assert!(system_prompt(Mode::Act).contains("Mode: Act"));
 }
+
+// ---- through Claude Code ----
+
+use crate::service::doji::claude::Status as ClaudeStatus;
+
+/// What a fake Claude Code was started with and told.
+#[derive(Default)]
+struct Seen {
+    starts: Vec<(String, String)>,
+    messages: Vec<String>,
+}
+
+struct Fake {
+    seen: Arc<Mutex<Seen>>,
+    reply: Arc<Mutex<Result<&'static str, &'static str>>>,
+}
+
+impl ClaudeDriver for Fake {
+    fn turn(
+        &mut self,
+        text: &str,
+        _cancel: &AtomicBool,
+        emit: &mut dyn FnMut(Progress),
+    ) -> Result<Ended, ModelError> {
+        self.seen.lock().unwrap().messages.push(text.to_owned());
+        let reply = *self.reply.lock().unwrap();
+        match reply {
+            Ok(reply) => {
+                emit(Progress::Text(reply.to_owned()));
+                Ok(Ended {
+                    text: reply.to_owned(),
+                    truncated: false,
+                    limit: None,
+                })
+            }
+            Err(message) => Err(ModelError::Failed(message.to_owned())),
+        }
+    }
+}
+
+struct Claude {
+    f: Fixture,
+    status: Arc<Mutex<ClaudeStatus>>,
+    seen: Arc<Mutex<Seen>>,
+    reply: Arc<Mutex<Result<&'static str, &'static str>>>,
+}
+
+fn claude_fixture() -> Claude {
+    let f = fixture();
+    let status = Arc::new(Mutex::new(ClaudeStatus::Ready {
+        path: "/bin/claude".into(),
+        version: (2, 1, 332),
+    }));
+    let seen: Arc<Mutex<Seen>> = Arc::default();
+    let reply = Arc::new(Mutex::new(Ok("Hi from Claude.")));
+    let (read, record, answer) = (status.clone(), seen.clone(), reply.clone());
+    let Fixture {
+        host,
+        store,
+        opened,
+        problem,
+        turns,
+    } = f;
+    let host = host.with_claude(ClaudeLink {
+        status: Box::new(move || read.lock().unwrap().clone()),
+        start: Box::new(move |request| {
+            record
+                .lock()
+                .unwrap()
+                .starts
+                .push((request.model.clone(), request.system_prompt.clone()));
+            Ok(Box::new(Fake {
+                seen: record.clone(),
+                reply: answer.clone(),
+            }))
+        }),
+    });
+    Claude {
+        f: Fixture {
+            host,
+            store,
+            opened,
+            problem,
+            turns,
+        },
+        status,
+        seen,
+        reply,
+    }
+}
+
+#[test]
+fn claude_code_answers_when_it_is_the_source_and_the_key_is_not_asked_for() {
+    let mut c = claude_fixture();
+    // No API key anywhere: only the API source minds.
+    *c.f.problem.lock().unwrap() = Some(Problem::Model);
+    c.f.host.set_source(Source::ClaudeCode);
+    assert_eq!(c.f.host.problem(), None);
+    c.f.host.send("hello");
+    finish(&mut c.f.host);
+    assert_eq!(
+        c.f.host.view().items,
+        [
+            Item::User("hello".to_owned()),
+            Item::Assistant("Hi from Claude.".to_owned())
+        ]
+    );
+    assert_eq!(c.f.host.conversation.messages.len(), 2);
+    assert_eq!(c.seen.lock().unwrap().starts.len(), 1);
+}
+
+#[test]
+fn the_process_is_kept_for_a_follow_up_and_ends_with_the_chat() {
+    let mut c = claude_fixture();
+    c.f.host.set_source(Source::ClaudeCode);
+    c.f.host.send("one");
+    finish(&mut c.f.host);
+    c.f.host.send("two");
+    finish(&mut c.f.host);
+    assert_eq!(c.seen.lock().unwrap().starts.len(), 1);
+    assert_eq!(c.seen.lock().unwrap().messages, ["one", "two"]);
+    c.f.host.new_chat();
+    c.f.host.send("three");
+    finish(&mut c.f.host);
+    assert_eq!(c.seen.lock().unwrap().starts.len(), 2);
+    assert_eq!(c.seen.lock().unwrap().messages[2], "three");
+}
+
+#[test]
+fn a_new_process_is_told_what_was_said_and_a_failed_one_is_replaced() {
+    let mut c = claude_fixture();
+    c.f.host.set_source(Source::ClaudeCode);
+    c.f.host.send("one");
+    finish(&mut c.f.host);
+    // A change of mode starts over with the chat so far.
+    c.f.host.set_mode(Mode::Act);
+    c.f.host.send("two");
+    finish(&mut c.f.host);
+    {
+        let seen = c.seen.lock().unwrap();
+        assert_eq!(seen.starts.len(), 2);
+        let told = &seen.messages[1];
+        assert!(
+            told.contains("User: one") && told.contains("You: Hi from Claude."),
+            "{told}"
+        );
+        assert!(told.ends_with("two"), "{told}");
+    }
+    // A turn that fails ends the process: the next message starts another.
+    *c.reply.lock().unwrap() = Err("limit reached");
+    c.f.host.send("three");
+    finish(&mut c.f.host);
+    assert!(matches!(
+        c.f.host.view().items.last(),
+        Some(Item::Notice(Notice::Failed(message))) if message == "limit reached"
+    ));
+    *c.reply.lock().unwrap() = Ok("Back.");
+    c.f.host.send("four");
+    finish(&mut c.f.host);
+    // The failure was on the second process; the fourth message is on a third.
+    assert_eq!(c.seen.lock().unwrap().starts.len(), 3);
+}
+
+#[test]
+fn each_claude_state_is_a_problem_to_fix_first() {
+    let mut c = claude_fixture();
+    c.f.host.set_source(Source::ClaudeCode);
+    for (status, problem) in [
+        (ClaudeStatus::Checking, Problem::ClaudeChecking),
+        (ClaudeStatus::Unavailable, Problem::ClaudeUnavailable),
+        (ClaudeStatus::Missing, Problem::ClaudeMissing),
+        (ClaudeStatus::TooOld((2, 0, 0)), Problem::ClaudeOld),
+        (ClaudeStatus::SignedOut, Problem::ClaudeSignedOut),
+    ] {
+        *c.status.lock().unwrap() = status;
+        assert_eq!(c.f.host.problem(), Some(problem.clone()));
+        assert!(!problem.is_in_settings());
+        c.f.host.send("hello");
+        assert!(!c.f.host.is_running());
+    }
+    assert!(c.seen.lock().unwrap().starts.is_empty());
+}
+
+#[test]
+fn the_source_and_its_disclosure_are_saved_apart() {
+    let mut c = claude_fixture();
+    c.f.host.set_disclosed();
+    assert!(c.f.host.disclosed());
+    c.f.host.set_source(Source::ClaudeCode);
+    c.f.host.set_claude_model("opus");
+    // What was read about the API key says nothing of Claude Code.
+    assert!(!c.f.host.disclosed());
+    c.f.host.set_disclosed();
+    let saved = c.f.store.lock().unwrap().doji_prefs();
+    assert_eq!(saved.source, Source::ClaudeCode);
+    assert_eq!(saved.claude_model, "opus");
+    assert!(saved.disclosed && saved.claude_disclosed);
+    c.f.host.set_source(Source::Api);
+    assert!(c.f.host.disclosed());
+    // The model is passed on to the process.
+    c.f.host.set_source(Source::ClaudeCode);
+    c.f.host.send("hello");
+    finish(&mut c.f.host);
+    assert_eq!(c.seen.lock().unwrap().starts[0].0, "opus");
+}

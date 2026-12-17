@@ -7,12 +7,15 @@
 //! `mcp::doji_tools`). The thread gets a copy of the conversation and hands it back when it ends,
 //! even when it was stopped, so no tool call is left without its answer.
 
+mod claude;
 mod view;
 
+pub use claude::{Driver as ClaudeDriver, Link as ClaudeLink, StartRequest as ClaudeStart};
 pub use view::{Item, Notice, StepState, ToolStep, View};
 
 use crate::clock::now_ms;
-use crate::model::doji::WindowPrefs;
+use crate::model::doji::{Source, WindowPrefs};
+use crate::service::doji::claude::Status as ClaudeStatus;
 use crate::service::doji::model::ApiModel;
 use crate::service::keychain::ai_keys::{self, AiKeyStore};
 use crate::service::llm::prefs::{AiMissing, AiPrefs};
@@ -22,9 +25,9 @@ use degenview_doji::agent::{self, Ended, Model, ModelError, Progress, ToolHost};
 use degenview_doji::chat::{Conversation, Message, Mode};
 use degenview_doji::history::History;
 use degenview_doji::prompt;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver};
+use std::sync::{Arc, Mutex};
 
 /// The tools of a chat, as the host needs them: the loop's `ToolHost`, and a way to change what
 /// they may do.
@@ -56,6 +59,16 @@ pub enum Problem {
     Server,
     /// No model is named.
     Model,
+    /// Claude Code has not been looked for yet.
+    ClaudeChecking,
+    /// This build cannot run Claude Code (a sandbox).
+    ClaudeUnavailable,
+    /// No Claude Code was found.
+    ClaudeMissing,
+    /// Claude Code is older than Doji needs.
+    ClaudeOld,
+    /// Claude Code is installed but not signed in.
+    ClaudeSignedOut,
     /// Anything else, in our own words.
     Other(String),
 }
@@ -83,6 +96,13 @@ pub struct DojiHost {
     tools: Option<Arc<dyn AssistantTools>>,
     mode: Mode,
     disclosed: bool,
+    claude_disclosed: bool,
+    source: Source,
+    claude_model: String,
+    /// How to reach Claude Code; none where it cannot be used.
+    claude: Option<Arc<ClaudeLink>>,
+    /// The running Claude Code of this chat, between messages.
+    process: Arc<Mutex<Option<claude::Running>>>,
     window: WindowPrefs,
     /// What is typed in the box, kept while the window is closed or the tab changes.
     draft: String,
@@ -129,6 +149,11 @@ impl DojiHost {
             tools: None,
             mode: prefs.mode,
             disclosed: prefs.disclosed,
+            claude_disclosed: prefs.claude_disclosed,
+            source: prefs.source,
+            claude_model: prefs.claude_model,
+            claude: None,
+            process: Arc::default(),
             window,
             draft: String::new(),
             history_open: false,
@@ -138,6 +163,12 @@ impl DojiHost {
             view: View::default(),
             run: None,
         }
+    }
+
+    /// Lets this host answer through Claude Code too.
+    pub fn with_claude(mut self, link: ClaudeLink) -> Self {
+        self.claude = Some(Arc::new(link));
+        self
     }
 
     /// The host the app runs: an API key from Settings ▸ AI for the model and the in-process MCP
@@ -179,6 +210,7 @@ impl DojiHost {
             Box::new(move || api_problem(&check_store)),
             wake,
         )
+        .with_claude(ClaudeLink::for_app())
     }
 
     pub fn view(&self) -> &View {
@@ -189,8 +221,51 @@ impl DojiHost {
         self.mode
     }
 
+    /// The user has read where this source sends what they type.
     pub fn disclosed(&self) -> bool {
-        self.disclosed
+        match self.source {
+            Source::Api => self.disclosed,
+            Source::ClaudeCode => self.claude_disclosed,
+        }
+    }
+
+    pub fn source(&self) -> Source {
+        self.source
+    }
+
+    /// Whether Claude Code can be chosen at all in this build.
+    pub fn has_claude(&self) -> bool {
+        self.claude.is_some()
+    }
+
+    /// Where answers come from. A chat that is going on keeps its history; the other source starts
+    /// from what was said.
+    pub fn set_source(&mut self, source: Source) {
+        if self.run.is_some() || self.source == source {
+            return;
+        }
+        self.source = source;
+        self.drop_process();
+        self.save_prefs();
+    }
+
+    pub fn claude_model(&self) -> &str {
+        &self.claude_model
+    }
+
+    pub fn set_claude_model(&mut self, model: &str) {
+        if self.run.is_some() || self.claude_model == model {
+            return;
+        }
+        self.claude_model = model.to_owned();
+        self.save_prefs();
+    }
+
+    /// Ends the Claude Code process of this chat, if there is one.
+    fn drop_process(&self) {
+        if let Ok(mut running) = self.process.lock() {
+            *running = None;
+        }
     }
 
     pub fn window(&self) -> WindowPrefs {
@@ -276,7 +351,17 @@ impl DojiHost {
 
     /// Whether a request could be made now, and if not why not.
     pub fn problem(&self) -> Option<Problem> {
-        (self.check_setup)()
+        match (self.source, &self.claude) {
+            (Source::ClaudeCode, Some(link)) => match (link.status)() {
+                ClaudeStatus::Ready { .. } => None,
+                ClaudeStatus::Checking => Some(Problem::ClaudeChecking),
+                ClaudeStatus::Unavailable => Some(Problem::ClaudeUnavailable),
+                ClaudeStatus::Missing => Some(Problem::ClaudeMissing),
+                ClaudeStatus::TooOld(_) => Some(Problem::ClaudeOld),
+                ClaudeStatus::SignedOut => Some(Problem::ClaudeSignedOut),
+            },
+            _ => (self.check_setup)(),
+        }
     }
 
     /// Ask (look only) or Act (also change). Takes effect for the next tool the model is offered and
@@ -291,7 +376,10 @@ impl DojiHost {
 
     /// The user has read what a question to Doji sends and to whom.
     pub fn set_disclosed(&mut self) {
-        self.disclosed = true;
+        match self.source {
+            Source::Api => self.disclosed = true,
+            Source::ClaudeCode => self.claude_disclosed = true,
+        }
         self.save_prefs();
     }
 
@@ -300,6 +388,9 @@ impl DojiHost {
             let _ = store.set_doji_prefs(&crate::model::doji::DojiPrefs {
                 mode: self.mode,
                 disclosed: self.disclosed,
+                claude_disclosed: self.claude_disclosed,
+                source: self.source,
+                claude_model: self.claude_model.clone(),
             });
         }
     }
@@ -311,14 +402,32 @@ impl DojiHost {
         if text.is_empty() || self.run.is_some() {
             return;
         }
-        let model = match (self.open_model)() {
-            Ok(model) => model,
-            Err(problem) => {
-                self.view
-                    .items
-                    .push(Item::Notice(Notice::Setup(problem.text())));
-                return;
+        let claude = match (self.source, &self.claude) {
+            (Source::ClaudeCode, Some(link)) => match (link.status)() {
+                ClaudeStatus::Ready { path, .. } => Some((link.clone(), path)),
+                _ => {
+                    if let Some(problem) = self.problem() {
+                        self.view
+                            .items
+                            .push(Item::Notice(Notice::Setup(problem.text())));
+                    }
+                    return;
+                }
+            },
+            _ => None,
+        };
+        let model = if claude.is_none() {
+            match (self.open_model)() {
+                Ok(model) => Some(model),
+                Err(problem) => {
+                    self.view
+                        .items
+                        .push(Item::Notice(Notice::Setup(problem.text())));
+                    return;
+                }
             }
+        } else {
+            None
         };
         if self.tools.is_none() {
             match (self.open_tools)(self.mode) {
@@ -335,6 +444,8 @@ impl DojiHost {
         tools.set_mode(self.mode);
         // A chat that ended mid-call (a crash, a stopped run) is made whole before it goes on.
         let mut conversation = self.conversation.repaired();
+        // What a Claude Code process started now is told of the chat so far.
+        let earlier = claude::context(&conversation);
         conversation.push(Message::user(text));
         self.view.items.push(Item::User(text.to_owned()));
         self.view.streaming.clear();
@@ -345,23 +456,52 @@ impl DojiHost {
         let cancel = Arc::new(AtomicBool::new(false));
         let flag = cancel.clone();
         let wake = self.wake.clone();
-        let system = system_prompt(self.mode);
+        let mode = self.mode;
+        let system = system_prompt(mode);
+        let process = self.process.clone();
+        let claude_model = self.claude_model.clone();
+        let text = text.to_owned();
         let spawned = std::thread::Builder::new()
             .name("doji".to_owned())
             .spawn(move || {
                 let progress = sender.clone();
                 let ping = wake.clone();
-                let result = agent::run(
-                    &*model,
-                    tools.as_ref(),
-                    &system,
-                    &mut conversation,
-                    &flag,
-                    &mut |piece| {
-                        let _ = progress.send(Event::Progress(piece));
-                        ping();
-                    },
-                );
+                let mut emit = |piece| {
+                    let _ = progress.send(Event::Progress(piece));
+                    ping();
+                };
+                let result = match (model, claude) {
+                    (Some(model), _) => agent::run(
+                        &*model,
+                        tools.as_ref(),
+                        &system,
+                        &mut conversation,
+                        &flag,
+                        &mut emit,
+                    ),
+                    (None, Some((link, path))) => {
+                        let result = claude_turn(
+                            &process,
+                            &link,
+                            ClaudeTurn {
+                                path,
+                                tools,
+                                system,
+                                mode,
+                                model: claude_model,
+                                earlier,
+                                text,
+                            },
+                            &flag,
+                            &mut emit,
+                        );
+                        if let Ok(ended) = &result {
+                            conversation.push(Message::assistant(&ended.text, &[]));
+                        }
+                        result
+                    }
+                    (None, None) => Err(ModelError::Failed("No model is set up.".to_owned())),
+                };
                 let _ = sender.send(Event::Done(result, conversation));
                 wake();
             });
@@ -420,6 +560,7 @@ impl DojiHost {
         if self.run.is_some() {
             return;
         }
+        self.drop_process();
         self.chat_id = new_chat_id();
         self.conversation = Conversation::default();
         self.view = View::default();
@@ -433,6 +574,7 @@ impl DojiHost {
         let Some(chat) = self.history.get(id) else {
             return;
         };
+        self.drop_process();
         self.conversation = chat.conversation.clone();
         self.view = View::of(&self.conversation);
         self.chat_id = chat.id.clone();
@@ -473,6 +615,11 @@ impl DojiHost {
 }
 
 impl Problem {
+    /// Whether Settings is where it is fixed.
+    pub fn is_in_settings(&self) -> bool {
+        matches!(self, Self::Key(_) | Self::Server | Self::Model)
+    }
+
     /// The problem in plain English, for a notice the window shows as it is. The window words the
     /// kinds it knows in the user's language.
     pub fn text(&self) -> String {
@@ -480,9 +627,71 @@ impl Problem {
             Self::Key(kind) => format!("Add your {} API key in Settings ▸ AI.", kind.title()),
             Self::Server => "Enter your server's address in Settings ▸ AI.".to_owned(),
             Self::Model => "Choose a model in Settings ▸ AI.".to_owned(),
+            Self::ClaudeChecking => "Looking for Claude Code…".to_owned(),
+            Self::ClaudeUnavailable => "Claude Code cannot be used from this build.".to_owned(),
+            Self::ClaudeMissing => "Claude Code was not found on this Mac.".to_owned(),
+            Self::ClaudeOld => "Update Claude Code to use it with Doji.".to_owned(),
+            Self::ClaudeSignedOut => "Sign in to Claude Code: run `claude auth login`.".to_owned(),
             Self::Other(text) => text.clone(),
         }
     }
+}
+
+/// What one turn through Claude Code needs.
+struct ClaudeTurn {
+    path: std::path::PathBuf,
+    tools: Arc<dyn AssistantTools>,
+    system: String,
+    mode: Mode,
+    model: String,
+    /// What a process started for this turn is told of the chat so far.
+    earlier: String,
+    text: String,
+}
+
+/// One message of a chat through Claude Code: on the process this chat already has, or on a new
+/// one when there is none (or it was started for another mode or model). A turn that fails ends the
+/// process, so the next message starts a clean one.
+fn claude_turn(
+    process: &Mutex<Option<claude::Running>>,
+    link: &ClaudeLink,
+    turn: ClaudeTurn,
+    cancel: &AtomicBool,
+    emit: &mut dyn FnMut(Progress),
+) -> Result<Ended, ModelError> {
+    let Ok(mut slot) = process.lock() else {
+        return Err(ModelError::Failed("Claude Code is busy.".to_owned()));
+    };
+    if slot
+        .as_ref()
+        .is_some_and(|running| running.mode != turn.mode || running.model != turn.model)
+    {
+        *slot = None;
+    }
+    let mut message = turn.text;
+    if slot.is_none() {
+        let driver = (link.start)(ClaudeStart {
+            path: turn.path,
+            tools: turn.tools,
+            system_prompt: turn.system,
+            model: turn.model.clone(),
+        })
+        .map_err(ModelError::Failed)?;
+        message = format!("{}{message}", turn.earlier);
+        *slot = Some(claude::Running {
+            driver,
+            mode: turn.mode,
+            model: turn.model,
+        });
+    }
+    let Some(running) = slot.as_mut() else {
+        return Err(ModelError::Failed("Claude Code did not start.".to_owned()));
+    };
+    let result = running.driver.turn(&message, cancel, emit);
+    if result.is_err() {
+        *slot = None;
+    }
+    result
 }
 
 /// The instructions of a request: Doji's prompt, then what changes day to day.

@@ -221,7 +221,9 @@ bridge round trip.
   (then anywhere, or only `allowed_cidrs` if set). Local = `Peer.local`: loopback or the address the
   connection arrived on (this Mac via the bound LAN address counts); use `Peer::of_connection`, never
   `is_loopback()`. A refused address looks like an unknown token (401, failed-auth bucket), records
-  no use. No peer = remote. Never add a second way to authenticate.
+  no use. No peer = remote. Never add a second way to authenticate. (`mcp::tool_proxy`, the private
+  door Doji's Claude Code backend uses, is not one: it authenticates nobody, it serves a `ToolHost`
+  that is already the in-app session, behind a per-chat in-memory token. See [Doji](../doji.md).)
 - `McpClient::effective(global, remote_ceiling)` caps a `remote_allowed` client by
   `McpSettings::remote_ceiling` (default: every read-only permission), wherever it calls from. These
   client, settings and ceiling fields are sealed and omitted from the stored form while default, so

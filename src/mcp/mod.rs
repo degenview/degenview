@@ -27,6 +27,7 @@ pub mod replay;
 pub mod session_stats;
 pub mod snapshot;
 pub mod state;
+pub mod tool_proxy;
 pub mod tools;
 pub mod transport;
 pub mod types;

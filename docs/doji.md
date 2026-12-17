@@ -44,16 +44,42 @@ question is a card in the chat (`PendingView::in_app`); with it closed the modal
 
 ## What is stored
 
-All local, never synced (`sync::record::policy`): `doji.prefs` (mode, whether the user has read what
-a question sends), `doji.window`, `doji.history` (30 chats, 200 KB each, trimmed by `history`).
+All local, never synced (`sync::record::policy`): `doji.prefs` (mode, source, Claude model, whether the user has read what
+a question sends to each source), `doji.window`, `doji.history` (30 chats, 200 KB each, trimmed by `history`).
 A chat that was stopped or crashed mid-call is repaired (`Conversation::repaired`) before the next
 message, so no tool call is left without its answer.
 
+## Claude Code (the user's subscription)
+
+The composer's source chip chooses `Source::{Api, ClaudeCode}` (saved in `doji.prefs`, with the
+Claude model alias and one "read the disclosure" flag per source). With Claude Code the app starts
+the user's own, unmodified `claude` (`service/doji/claude`): it is found in the places it installs
+itself or through one login shell, must be at least `claude::MIN_VERSION`, and `claude auth status`
+is read for **one field**, `loggedIn` (email, organisation and plan in that output are never read or
+kept). The look runs on a thread of its own and is cached for 30 s; `problem()` never blocks.
+Hidden on Flatpak and Windows. `ANTHROPIC_API_KEY` is removed from the child's environment so the
+subscription is what answers. Doji never touches Claude Code's credentials.
+
+The process runs its own loop with all of its tools off (`Launch::args`: `--restricted`,
+`--tools ""`, `--strict-mcp-config`, `dontAsk`) and reaches Doji's tools over `mcp::tool_proxy`: a
+loopback listener of its own for the length of one chat, behind a token made for it that lives in
+memory and in that one process's environment (`DOJI_MCP_TOKEN`, referenced from `--mcp-config`,
+never on a command line). It is **not** the user's MCP server (Settings ▸ MCP, its credentials, its
+port and seal are untouched) and has no authority of its own: it serves the same `ToolHost` the API
+backend calls, so mode, permissions and questions to the user are the in-app session's, and a call
+that waits for an answer holds its connection (`MCP_TOOL_TIMEOUT`). A hang-up cancels the call.
+
+The process is kept for the chat (`host/doji/claude.rs`: `Running`) so a follow-up costs no start; a
+new chat, a different chat, a mode or model change, or a failed turn ends it, and the next one
+starts a new process that is told what was said (words only, not tool calls). Chats through Claude
+Code save their text, not their tool steps (the stream does not carry the arguments at the start).
+Whether a subscription may be used this way is Anthropic's to say: the card says so and API keys stay
+equal. `cargo test -p degenview --lib mcp::tests::tool_proxy::live -- --ignored` runs the installed
+`claude` against the proxy.
+
 ## Not built yet
 
-Claude Code (the user's own installed `claude`) as a second backend, Codex, a plan card, suggestions,
-a context meter, "ask about this region" and watches. The first is next: `crates/doji/src/claude`
-already parses its stream.
+Codex, a plan card, suggestions, a context meter, "ask about this region" and watches.
 
 ## Testing
 

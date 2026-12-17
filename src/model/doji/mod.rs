@@ -16,6 +16,24 @@ pub struct DojiPrefs {
     pub mode: Mode,
     /// The user has read what a question to Doji sends to the model, and who gets it.
     pub disclosed: bool,
+    /// The same, for answers through Claude Code, which goes elsewhere.
+    pub claude_disclosed: bool,
+    /// Whose model answers.
+    pub source: Source,
+    /// The model Claude Code is asked for: an alias such as `sonnet` or `opus`, or empty for its own
+    /// choice.
+    pub claude_model: String,
+}
+
+/// Where Doji's answers come from.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Source {
+    /// The provider and API key of Settings ▸ AI.
+    #[default]
+    Api,
+    /// The user's own Claude Code, signed in with their subscription.
+    ClaudeCode,
 }
 
 /// The key of [`WindowPrefs`].

@@ -4,6 +4,7 @@ use super::{Output, State};
 use crate::host::doji::{DojiHost, Item, Notice, Problem, StepState, ToolStep};
 use crate::i18n::tr;
 use crate::mcp::confirm::PendingView;
+use crate::model::doji::Source;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::loading::LoadingIndicator;
 use crate::ui::kit::markdown_view;
@@ -31,6 +32,13 @@ pub(super) fn problem_text(problem: &Problem) -> String {
         ),
         Problem::Server => tr!("Enter your server's address in Settings ▸ AI.").to_owned(),
         Problem::Model => tr!("Choose a model in Settings ▸ AI.").to_owned(),
+        Problem::ClaudeChecking => tr!("Looking for Claude Code…").to_owned(),
+        Problem::ClaudeUnavailable => tr!("Claude Code cannot be used from this build.").to_owned(),
+        Problem::ClaudeMissing => tr!("Claude Code was not found on this computer.").to_owned(),
+        Problem::ClaudeOld => tr!("Update Claude Code to use it with Doji.").to_owned(),
+        Problem::ClaudeSignedOut => {
+            tr!("Sign in to Claude Code: run `claude auth login`.").to_owned()
+        }
         Problem::Other(text) => text.clone(),
     }
 }
@@ -70,11 +78,11 @@ pub(super) fn show(
             ui.spacing_mut().item_spacing.y = 10.0;
             ui.add_space(8.0);
             if let Some(problem) = host.problem()
-                && setup_card(ui, &problem_text(&problem))
+                && setup_card(ui, &problem_text(&problem), problem.is_in_settings())
             {
                 output.open_settings = true;
             }
-            if !host.disclosed() && disclosure_card(ui) {
+            if !host.disclosed() && disclosure_card(ui, host.source()) {
                 host.set_disclosed();
             }
             let view = host.view();
@@ -285,7 +293,7 @@ fn notice_line(ui: &mut Ui, notice: &Notice) {
 }
 
 /// What a question sends, and to whom, before the first one is asked.
-fn disclosure_card(ui: &mut Ui) -> bool {
+fn disclosure_card(ui: &mut Ui, source: Source) -> bool {
     let mut understood = false;
     egui::Frame::new()
         .fill(theme::with_alpha(theme::text_secondary(), 0.08))
@@ -304,12 +312,19 @@ fn disclosure_card(ui: &mut Ui) -> bool {
                 ))
                 .wrap(),
             );
+            let words = match source {
+                Source::Api => tr!(
+                    "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to the AI provider you chose in Settings ▸ AI. {stored}",
+                    stored = crate::platform::key_stays_stored()
+                ),
+                Source::ClaudeCode => tr!(
+                    "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to Anthropic by the Claude Code on this computer, under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key instead."
+                )
+                .to_owned(),
+            };
             ui.add(
                 egui::Label::new(kit::text(
-                    tr!(
-                        "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to the AI provider you chose in Settings ▸ AI. {stored}",
-                        stored = crate::platform::key_stays_stored()
-                    ),
+                    words,
                     kit::size::SUBHEADLINE,
                     kit::REGULAR,
                     theme::text_secondary(),
@@ -322,7 +337,7 @@ fn disclosure_card(ui: &mut Ui) -> bool {
 }
 
 /// What to do before the first request.
-fn setup_card(ui: &mut Ui, problem: &str) -> bool {
+fn setup_card(ui: &mut Ui, problem: &str, settings: bool) -> bool {
     let mut clicked = false;
     egui::Frame::new()
         .fill(theme::with_alpha(theme::text_secondary(), 0.08))
@@ -345,7 +360,9 @@ fn setup_card(ui: &mut Ui, problem: &str) -> bool {
                     .wrap(),
                 );
             });
-            clicked = kit::sheet_button(ui, tr!("Open Settings"), true, true).clicked();
+            if settings {
+                clicked = kit::sheet_button(ui, tr!("Open Settings"), true, true).clicked();
+            }
         });
     clicked
 }

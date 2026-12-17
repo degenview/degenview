@@ -26072,3 +26072,55 @@ msgid "{count} picture"
 msgid_plural "{count} pictures"
 msgstr[0] "{count} Bild"
 msgstr[1] "{count} Bilder"
+
+#: src/ui/doji/
+msgid "Claude Code"
+msgstr "Claude Code"
+
+#: src/ui/doji/
+msgid "Sonnet"
+msgstr "Sonnet"
+
+#: src/ui/doji/
+msgid "Opus"
+msgstr "Opus"
+
+#: src/ui/doji/
+msgid "Haiku"
+msgstr "Haiku"
+
+#: src/ui/doji/
+msgid "Default model"
+msgstr "Standardmodell"
+
+#: src/ui/doji/
+msgid "Where Doji's answers come from"
+msgstr "Woher Dojis Antworten kommen"
+
+#: src/ui/doji/
+msgid "The model Claude Code answers with"
+msgstr "Das Modell, mit dem Claude Code antwortet"
+
+#: src/ui/doji/
+msgid "Looking for Claude Code…"
+msgstr "Suche nach Claude Code …"
+
+#: src/ui/doji/
+msgid "Claude Code cannot be used from this build."
+msgstr "Claude Code kann mit diesem Build nicht verwendet werden."
+
+#: src/ui/doji/
+msgid "Claude Code was not found on this computer."
+msgstr "Claude Code wurde auf diesem Computer nicht gefunden."
+
+#: src/ui/doji/
+msgid "Update Claude Code to use it with Doji."
+msgstr "Aktualisiere Claude Code, um es mit Doji zu verwenden."
+
+#: src/ui/doji/
+msgid "Sign in to Claude Code: run `claude auth login`."
+msgstr "Melde dich bei Claude Code an: führe `claude auth login` aus."
+
+#: src/ui/doji/
+msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to Anthropic by the Claude Code on this computer, under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key instead."
+msgstr "Deine Nachrichten und was Doji zum Antworten liest (Kurse, Zeichnungen, Skripte und Chartbilder) werden vom Claude Code auf diesem Computer mit deiner eigenen Claude-Anmeldung an Anthropic gesendet; Doji sieht oder speichert sie nie. Anthropic bestimmt, wofür ein Abonnement genutzt werden darf: Im Zweifel nimm stattdessen einen API-Schlüssel."

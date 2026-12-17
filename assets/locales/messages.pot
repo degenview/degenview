@@ -772,6 +772,7 @@ msgstr ""
 msgid "API credentials"
 msgstr ""
 
+#: src/ui/doji/composer.rs
 #: src/ui/settings/broker_words.rs
 msgid "API key"
 msgstr ""
@@ -4146,6 +4147,18 @@ msgstr ""
 msgid "Claims & benefits"
 msgstr ""
 
+#: src/ui/doji/composer.rs
+msgid "Claude Code"
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "Claude Code cannot be used from this build."
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "Claude Code was not found on this computer."
+msgstr ""
+
 #: src/ui/chart/picker_kit/widgets.rs
 #: src/ui/chart/session_stats_view/mod.rs
 #: src/ui/portfolio/transactions.rs
@@ -6228,6 +6241,10 @@ msgstr ""
 
 #: src/model/editor_theme/typography.rs
 msgid "Default"
+msgstr ""
+
+#: src/ui/doji/composer.rs
+msgid "Default model"
 msgstr ""
 
 #: src/model/editor_theme/roles.rs
@@ -9223,6 +9240,10 @@ msgstr ""
 msgid "HTTP method, {method}"
 msgstr ""
 
+#: src/ui/doji/composer.rs
+msgid "Haiku"
+msgstr ""
+
 #: src/ui/chart/session_stats_view/result.rs
 msgid "Half by"
 msgstr ""
@@ -11498,6 +11519,10 @@ msgstr ""
 
 #: src/ui/trade/tables.rs
 msgid "Look the order up at the venue; sends it again only if it is not there"
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "Looking for Claude Code…"
 msgstr ""
 
 #: src/ui/settings/pine_studio/font_picker/mod.rs
@@ -14173,6 +14198,10 @@ msgstr ""
 #: src/ui/trade/order_sheet/form.rs
 #: src/ui/webhook/editor.rs
 msgid "Optional"
+msgstr ""
+
+#: src/ui/doji/composer.rs
+msgid "Opus"
 msgstr ""
 
 #: src/ui/drawing/content/sheet.rs
@@ -18610,6 +18639,10 @@ msgstr ""
 msgid "Sign in on Alpaca's website instead of copying API keys."
 msgstr ""
 
+#: src/ui/doji/transcript.rs
+msgid "Sign in to Claude Code: run `claude auth login`."
+msgstr ""
+
 #: src/service/snapshot/providers/imgbb.rs
 msgid "Sign in to ImgBB, or create a free account."
 msgstr ""
@@ -18872,6 +18905,10 @@ msgstr ""
 
 #: src/ui/settings/sync.rs
 msgid "Something went wrong syncing"
+msgstr ""
+
+#: src/ui/doji/composer.rs
+msgid "Sonnet"
 msgstr ""
 
 #: src/ui/watchlist/sidebar/header.rs
@@ -20727,6 +20764,10 @@ msgstr ""
 
 #: src/host/custom/mod.rs
 msgid "The messages hold no rows that can be read: {error}"
+msgstr ""
+
+#: src/ui/doji/composer.rs
+msgid "The model Claude Code answers with"
 msgstr ""
 
 #: src/pine_studio/ai/mod.rs
@@ -22808,6 +22849,10 @@ msgstr ""
 msgid "Update"
 msgstr ""
 
+#: src/ui/doji/transcript.rs
+msgid "Update Claude Code to use it with Doji."
+msgstr ""
+
 #: src/model/chart/object_tree/mod.rs
 msgid "Update DegenView to see it"
 msgstr ""
@@ -23758,6 +23803,10 @@ msgid ""
 "on to share; only one is used at a time."
 msgstr ""
 
+#: src/ui/doji/composer.rs
+msgid "Where Doji's answers come from"
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Where a message holds its rows"
 msgstr ""
@@ -24134,6 +24183,15 @@ msgstr ""
 
 #: src/ui/setup/words.rs
 msgid "Your lists and their sections, matched to markets here."
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid ""
+"Your messages, and what Doji reads to answer them (prices, drawings, scripts "
+"and chart pictures), are sent to Anthropic by the Claude Code on this "
+"computer, under your own Claude sign-in, which Doji never sees or keeps. "
+"Anthropic decides what a subscription may be used for: if in doubt, use an API"
+" key instead."
 msgstr ""
 
 #: src/ui/doji/transcript.rs
