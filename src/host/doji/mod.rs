@@ -22,7 +22,7 @@ use crate::service::llm::prefs::{AiMissing, AiPrefs};
 use crate::service::llm::{HttpProvider, ProviderKind};
 use crate::store::SharedStore;
 use degenview_doji::agent::{self, Ended, Model, ModelError, Progress, ToolHost};
-use degenview_doji::chat::{Conversation, Message, Mode};
+use degenview_doji::chat::{AttachError, Attachment, Conversation, Message, Mode};
 use degenview_doji::history::History;
 use degenview_doji::prompt;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -109,6 +109,9 @@ pub struct DojiHost {
     window: WindowPrefs,
     /// What is typed in the box, kept while the window is closed or the tab changes.
     draft: String,
+    /// Files chosen for the next message, and why the last one chosen was refused.
+    attachments: Vec<Attachment>,
+    attach_error: Option<AttachError>,
     /// The history list is shown instead of the chat.
     history_open: bool,
     history: History,
@@ -160,6 +163,8 @@ impl DojiHost {
             process: Arc::default(),
             window,
             draft: String::new(),
+            attachments: Vec::new(),
+            attach_error: None,
             history_open: false,
             history,
             chat_id: new_chat_id(),
@@ -410,18 +415,70 @@ impl DojiHost {
         &mut self.draft
     }
 
+    /// The files that will go with the next message.
+    pub fn attachments(&self) -> &[Attachment] {
+        &self.attachments
+    }
+
+    /// Why the last file chosen was not attached, until something else is done.
+    pub fn attach_error(&self) -> Option<&AttachError> {
+        self.attach_error.as_ref()
+    }
+
+    /// Attaches the file at `path`, read as text. Only what the user chose is read, with its size
+    /// checked before a byte is: a large or binary file is refused, never loaded.
+    pub fn attach_path(&mut self, path: &std::path::Path) {
+        if self.run.is_some() {
+            return;
+        }
+        self.attach_error = None;
+        let name = path
+            .file_name()
+            .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+        let result = (|| {
+            let length = std::fs::metadata(path)
+                .ok()
+                .filter(|meta| meta.is_file())
+                .map(|meta| meta.len())
+                .ok_or_else(|| AttachError::NotText(name.clone()))?;
+            if length > degenview_doji::chat::MAX_FILE_BYTES as u64 {
+                return Err(AttachError::TooLarge {
+                    name: name.clone(),
+                    bytes: usize::try_from(length).unwrap_or(usize::MAX),
+                });
+            }
+            let bytes = std::fs::read(path).map_err(|_| AttachError::NotText(name.clone()))?;
+            let file = Attachment::from_bytes(&name, &bytes)?;
+            file.fits_with(&self.attachments)?;
+            Ok(file)
+        })();
+        match result {
+            Ok(file) => self.attachments.push(file),
+            Err(error) => self.attach_error = Some(error),
+        }
+    }
+
+    pub fn remove_attachment(&mut self, index: usize) {
+        if index < self.attachments.len() {
+            self.attachments.remove(index);
+        }
+        self.attach_error = None;
+    }
+
     /// Sends what is typed in the box.
     pub fn send_draft(&mut self) {
         if self.run.is_some() {
             return;
         }
         let text = std::mem::take(&mut self.draft);
-        if self.problem().is_some() || !self.disclosed {
+        if self.problem().is_some() || !self.disclosed() || text.trim().is_empty() {
             // Nothing goes out; the text stays for when the problem is fixed.
             self.draft = text;
             return;
         }
-        self.send(&text);
+        let files = std::mem::take(&mut self.attachments);
+        self.attach_error = None;
+        self.send_with(&text, files);
     }
 
     pub fn history_open(&self) -> bool {
@@ -495,13 +552,20 @@ impl DojiHost {
         }
     }
 
-    /// Sends `text` as the next message of this chat. Does nothing while a request runs or when
-    /// there is nothing to send.
+    /// Sends `text` with no files; what the tests do.
+    #[cfg(test)]
     pub fn send(&mut self, text: &str) {
+        self.send_with(text, Vec::new());
+    }
+
+    /// Sends `text` as the next message of this chat, with `files` attached. Does nothing while a
+    /// request runs or when there is nothing to send.
+    pub fn send_with(&mut self, text: &str, files: Vec<Attachment>) {
         let text = text.trim();
         if text.is_empty() || self.run.is_some() {
             return;
         }
+        let typed = text.to_owned();
         let claude = match (self.source, &self.claude) {
             (Source::ClaudeCode, Some(link)) => match (link.status)() {
                 ClaudeStatus::Ready { path, .. } => Some((link.clone(), path)),
@@ -546,8 +610,20 @@ impl DojiHost {
         let mut conversation = self.conversation.repaired();
         // What a Claude Code process started now is told of the chat so far.
         let earlier = claude::context(&conversation);
-        conversation.push(Message::user(text));
-        self.view.items.push(Item::User(text.to_owned()));
+        let message = Message::user_with_files(text, files);
+        if !message.files().is_empty() {
+            self.view.items.push(Item::Attached(
+                message
+                    .files()
+                    .into_iter()
+                    .map(|file| (file.name.clone(), file.text.len()))
+                    .collect(),
+            ));
+        }
+        // What a Claude Code process is sent is the text with its files.
+        let text = message.text_with_files();
+        conversation.push(message);
+        self.view.items.push(Item::User(typed));
         self.view.streaming.clear();
         self.conversation = conversation.clone();
         self.persist();

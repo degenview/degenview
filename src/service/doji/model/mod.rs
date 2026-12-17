@@ -120,6 +120,8 @@ fn to_wire(conversation: &Conversation, pictures: bool) -> Vec<ChatMessage> {
                     ChatMessage::assistant_calling(text, calls)
                 }
                 ChatRole::User => {
+                    // What the user typed and the files that came with it.
+                    let text = message.text_with_files();
                     let results = message
                         .blocks
                         .iter()

@@ -235,7 +235,8 @@ fn chat(
         Stroke::new(1.0, kit::hairline()),
     );
 
-    let box_height = composer::height();
+    take_drops(ui, full, host);
+    let box_height = composer::height(host);
     let content = Rect::from_min_max(
         header.left_bottom(),
         egui::pos2(
@@ -254,6 +255,31 @@ fn chat(
     }
     let mut footer_ui = ui.new_child(UiBuilder::new().max_rect(footer.shrink2(vec2(12.0, 8.0))));
     composer::show(&mut footer_ui, host, state, output);
+}
+
+/// Files dropped on the window are attached; a drag over it says so.
+fn take_drops(ui: &mut Ui, full: Rect, host: &mut DojiHost) {
+    if host.is_running() {
+        return;
+    }
+    let over = ui
+        .input(|input| input.pointer.latest_pos())
+        .is_some_and(|at| full.contains(at));
+    if over && ui.input(|input| !input.raw.hovered_files.is_empty()) {
+        ui.painter().rect_stroke(
+            full.shrink(4.0),
+            12.0,
+            Stroke::new(1.5, theme::text_secondary()),
+            egui::StrokeKind::Inside,
+        );
+    }
+    if !over {
+        return;
+    }
+    let dropped = ui.input(|input| input.raw.dropped_files.clone());
+    for file in dropped {
+        host.attach_path(file.path());
+    }
 }
 
 /// The eight strips along the edges and corners that resize the window.

@@ -102,7 +102,7 @@ pub fn context(conversation: &degenview_doji::chat::Conversation) -> String {
         if !message.is_typed() && message.role == Role::User {
             continue;
         }
-        let text = message.text();
+        let text = message.text_with_files();
         if text.trim().is_empty() {
             continue;
         }

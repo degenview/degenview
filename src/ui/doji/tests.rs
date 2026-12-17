@@ -456,6 +456,77 @@ fn every_word_follows_the_language_and_fits_at_the_least_size() {
     );
 }
 
+fn temp_file(name: &str, bytes: &[u8]) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("doji-ui-attach-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join(name);
+    std::fs::write(&path, bytes).unwrap();
+    path
+}
+
+#[derive(Debug)]
+struct Dropped(std::path::PathBuf);
+
+impl egui::DroppedFile for Dropped {
+    fn path(&self) -> &std::path::Path {
+        &self.0
+    }
+    fn bytes(&self) -> Result<Vec<u8>, String> {
+        std::fs::read(&self.0).map_err(|e| e.to_string())
+    }
+}
+
+#[test]
+fn chosen_files_show_as_pills_that_can_be_taken_back_and_a_refusal_says_why() {
+    let mut f = fixture();
+    let mut screen = Screen::new(SCREEN);
+    settle(&mut screen, &mut f);
+    let bare = composer::height(&f.host);
+    f.host.attach_path(&temp_file("levels.csv", b"a,b\n1,2\n"));
+    f.host
+        .attach_path(&temp_file("picture.png", &[0x89, b'P', 0, 1]));
+    assert!(
+        composer::height(&f.host) > bare,
+        "the box grows for the row"
+    );
+    let output = settle(&mut screen, &mut f);
+    let words = Screen::words(&output);
+    assert!(words.iter().any(|w| w.contains("levels.csv")), "{words:?}");
+    assert!(
+        words
+            .iter()
+            .any(|w| w == "picture.png is not a text file, so Doji cannot read it."),
+        "{words:?}"
+    );
+    f.host.remove_attachment(0);
+    assert!(f.host.attachments().is_empty());
+    assert_eq!(composer::height(&f.host), bare);
+}
+
+#[test]
+fn a_file_dropped_on_the_window_is_attached_and_one_dropped_elsewhere_is_not() {
+    let mut f = fixture();
+    let mut screen = Screen::new(SCREEN);
+    settle(&mut screen, &mut f);
+    let file: egui::DroppedFileHandle = Arc::new(Dropped(temp_file("dropped.txt", b"hello")));
+    // Outside the card: nothing happens.
+    let rect = placement::rect(area(), &f.host.window());
+    let away = pos2(rect.left() - 20.0, rect.top() - 20.0).max(pos2(1.0, 1.0));
+    let _ = screen.run(vec![egui::Event::PointerMoved(away)], |ui| {
+        show(ui.ctx(), &mut f.host, &mut f.state, area(), &[]);
+    });
+    assert!(f.host.attachments().is_empty());
+    // Over it: attached.
+    let at = rect.center();
+    let _ = screen.run(vec![egui::Event::PointerMoved(at)], |ui| {
+        ui.ctx()
+            .input_mut(|input| input.raw.dropped_files = vec![file.clone()]);
+        show(ui.ctx(), &mut f.host, &mut f.state, area(), &[]);
+    });
+    assert_eq!(f.host.attachments().len(), 1);
+    assert_eq!(f.host.attachments()[0].name, "dropped.txt");
+}
+
 /// The pictures of the window, for the gallery:
 /// `DEGENVIEW_GALLERY_DIR=<dir> cargo test -p degenview --lib doji_window_gallery -- --ignored`.
 #[test]
@@ -486,6 +557,18 @@ fn doji_window_gallery() {
     f.host.set_mode(Mode::Ask);
     let output = settle(&mut screen, &mut f);
     screen.save("doji-window-empty", output);
+    // Files chosen for the next message, and one that was refused.
+    f.host
+        .attach_path(&temp_file("levels.csv", &b"time,close\n".repeat(900)));
+    f.host.attach_path(&temp_file(
+        "strategy.pine",
+        b"//@version=6\nindicator(\"x\")\n",
+    ));
+    f.host
+        .attach_path(&temp_file("chart.png", &[0x89, b'P', 0, 1]));
+    *f.host.draft() = "Which levels in this file matter?".to_owned();
+    let output = settle(&mut screen, &mut f);
+    screen.save("doji-window-files", output);
 }
 
 /// A model that calls two tools, then answers.

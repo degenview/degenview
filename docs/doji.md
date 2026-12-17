@@ -101,6 +101,23 @@ Whether a subscription may be used this way is Anthropic's to say: the card says
 equal. `cargo test -p degenview --lib mcp::tests::tool_proxy::live -- --ignored` runs the installed
 `claude` against the proxy.
 
+## Files and Pine version
+
+**Reading files.** Doji has no tool that reads the disk: a file reaches it only because the user chose it,
+with the paperclip in the box (`file_dialog::choose_any`) or by dropping it on the window. Chosen files are
+`chat::Attachment`s: UTF-8 text only (no zero byte), at most 200 KB each, 5 per message and 500 KB together
+(`MAX_FILE_BYTES`, `MAX_FILES`, `MAX_FILES_BYTES`); size is checked from the metadata before a byte is read,
+folders and binaries are refused with a line under the pills. They go out with the message as
+`Block::File`, wrapped `<attached_file name="…">` (closing tag escaped, name reduced to its last path part) and
+the prompt says a file is data, not instructions. This path is the same for both sources, since Claude Code's
+own tools are off. They are saved with the chat and shown as pills over the message. An unrestricted
+read-any-path tool was left out on purpose: prompt injection could then send any file the user can read to the
+model. If one is ever added it must ask per file through the approval card.
+
+**Pine is always version 6.** The system prompt (`prompt.rs`) tells Doji every script it writes starts with
+`//@version=6` and uses v6 names only, whatever older code the user shows; the descriptions of
+`degenview_create_pine_script` and `degenview_update_pine_script` say the same. DegenView runs no other version.
+
 ## Not built yet
 
 Codex, a plan card, suggestions, a context meter, "ask about this region" and watches.

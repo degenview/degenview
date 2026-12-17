@@ -51,6 +51,8 @@ pub enum Notice {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Item {
     User(String),
+    /// The files that came with the next message: name and size in bytes.
+    Attached(Vec<(String, usize)>),
     Assistant(String),
     Tool(ToolStep),
     Notice(Notice),
@@ -82,7 +84,20 @@ impl View {
         for message in &conversation.messages {
             let text = message.text();
             match message.role {
-                Role::User if message.is_typed() => items.push(Item::User(text)),
+                Role::User if message.is_typed() => {
+                    let files = message.files();
+                    if !files.is_empty() {
+                        items.push(Item::Attached(
+                            files
+                                .into_iter()
+                                .map(|file| (file.name.clone(), file.text.len()))
+                                .collect(),
+                        ));
+                    }
+                    if !text.trim().is_empty() {
+                        items.push(Item::User(text));
+                    }
+                }
                 Role::User => {}
                 Role::Assistant => {
                     if !text.trim().is_empty() {

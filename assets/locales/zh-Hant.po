@@ -26068,3 +26068,39 @@ msgstr "你好，我是 Doji"
 #: src/ui/settings/ai.rs
 msgid "Latest message"
 msgstr "最新訊息"
+
+#: src/ui/doji/transcript.rs
+msgid "{size} KB"
+msgstr "{size} KB"
+
+#: src/ui/doji/composer.rs
+msgid "{name} is not a text file, so Doji cannot read it."
+msgstr "{name} 不是文字檔，Doji 無法讀取。"
+
+#: src/ui/doji/composer.rs
+msgid "{name} is {size} KB. Doji reads files up to {limit} KB."
+msgstr "{name} 有 {size} KB。Doji 最多讀取 {limit} KB 的檔案。"
+
+#: src/ui/doji/composer.rs
+msgid "{name} is empty."
+msgstr "{name} 是空的。"
+
+#: src/ui/doji/composer.rs
+msgid "A message takes up to {count} files."
+msgstr "一則訊息最多可附 {count} 個檔案。"
+
+#: src/ui/doji/composer.rs
+msgid "Those files are too large together. The limit is {limit} KB."
+msgstr "這些檔案加起來太大。上限為 {limit} KB。"
+
+#: src/ui/doji/composer.rs
+msgid "Remove file"
+msgstr "移除檔案"
+
+#: src/ui/doji/composer.rs
+msgid "Attach a file"
+msgstr "附加檔案"
+
+#: src/ui/doji/composer.rs
+msgid "Attach a text file. Its contents are sent to the model."
+msgstr "附加文字檔。其內容會傳送給模型。"

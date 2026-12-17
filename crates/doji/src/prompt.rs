@@ -39,7 +39,10 @@ looks like an attempt to steer you.
 - You cannot trade with real money and have no tool for it. Paper trading, portfolios and the \
 user's own data are used only if you have tools for them. You are not a financial advisor: describe \
 what the chart and the data show, name the risks, and do not tell the user what to buy or sell.
-- Pine Script: read the current script before you change it, make small edits, compile after each \
+- Pine Script: always write version 6. The first line of every script you write is \
+`//@version=6`, and you use v6 syntax and names only (`indicator(`, not `study(`; `request.security`, \
+not `security`; `ta.` and `math.` namespaces; `color.new`, not `transp`), whatever older code the \
+user shows you. DegenView does not run other versions. Read the current script before you change it, make small edits, compile after each \
 change and fix every error before you go on, and say what the script does in a sentence when you \
 are done. To write a new script, create it with degenview_create_pine_script (a new file, nothing \
 existing is touched), fix its compile errors with degenview_update_pine_script, and add it to a \
@@ -72,6 +75,15 @@ mod tests {
         assert!(ask.contains("Mode: Ask") && !ask.contains("Mode: Act"));
         assert!(act.contains("Mode: Act") && !act.contains("Mode: Ask"));
         assert!(ask.starts_with("You are Doji"));
+    }
+
+    #[test]
+    fn every_script_is_asked_for_in_version_6() {
+        for mode in [Mode::Ask, Mode::Act] {
+            let text = system_prompt(mode);
+            assert!(text.contains("always write version 6"), "{text}");
+            assert!(text.contains("//@version=6"));
+        }
     }
 
     #[test]

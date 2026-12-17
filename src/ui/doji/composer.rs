@@ -4,16 +4,109 @@ use super::{Output, State};
 use crate::host::doji::DojiHost;
 use crate::i18n::{tr, tr_c};
 use crate::model::doji::Source;
-use crate::ui::icons::Icon;
+use crate::ui::icons::{self, Icon};
 use crate::ui::{kit, theme};
-use degenview_doji::chat::Mode;
+use degenview_doji::chat::{AttachError, MAX_FILE_BYTES, MAX_FILES, MAX_FILES_BYTES, Mode};
 use eframe::egui::{self, Align, FontId, Id, Key, Layout, Margin, Modifiers, Rect, Ui, vec2};
 
 /// The room the box and its row of controls take at the bottom of the window.
 pub(super) const HEIGHT: f32 = 112.0;
+/// What a row of attached files adds, and what a line about a refused file adds.
+const FILES_ROW: f32 = 30.0;
+const ERROR_ROW: f32 = 22.0;
 
-pub(super) fn height() -> f32 {
+/// The room the box takes now: more while files are attached or one was refused.
+pub(super) fn height(host: &DojiHost) -> f32 {
     HEIGHT
+        + if host.attachments().is_empty() {
+            0.0
+        } else {
+            FILES_ROW
+        }
+        + if host.attach_error().is_some() {
+            ERROR_ROW
+        } else {
+            0.0
+        }
+}
+
+/// Why a file was not attached, in words.
+fn refusal(error: &AttachError) -> String {
+    match error {
+        AttachError::NotText(name) => tr!(
+            "{name} is not a text file, so Doji cannot read it.",
+            name = name
+        ),
+        AttachError::TooLarge { name, bytes } => tr!(
+            "{name} is {size} KB. Doji reads files up to {limit} KB.",
+            name = name,
+            size = bytes.div_ceil(1024),
+            limit = MAX_FILE_BYTES / 1024
+        ),
+        AttachError::Empty(name) => tr!("{name} is empty.", name = name),
+        AttachError::TooMany => tr!("A message takes up to {count} files.", count = MAX_FILES),
+        AttachError::TooMuch => tr!(
+            "Those files are too large together. The limit is {limit} KB.",
+            limit = MAX_FILES_BYTES / 1024
+        ),
+    }
+}
+
+/// The chosen files as pills inside the box, each with a cross to take it back.
+fn attachments(ui: &mut Ui, host: &mut DojiHost) {
+    let mut remove = None;
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = vec2(6.0, 4.0);
+        for (index, file) in host.attachments().iter().enumerate() {
+            let label = format!(
+                "{} \u{00B7} {}",
+                file.name,
+                super::transcript::size_label(file.text.len())
+            );
+            egui::Frame::new()
+                .fill(theme::ink(7))
+                .stroke(egui::Stroke::new(1.0, kit::hairline()))
+                .corner_radius(8.0)
+                .inner_margin(Margin::symmetric(8, 3))
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 6.0;
+                        icons::inline(ui, Icon::DocText, 12.0, theme::text_secondary());
+                        ui.add(
+                            egui::Label::new(kit::text(
+                                label,
+                                kit::size::SUBHEADLINE,
+                                kit::REGULAR,
+                                theme::text_secondary(),
+                            ))
+                            .truncate()
+                            .selectable(false),
+                        );
+                        if icons::button(
+                            ui,
+                            Icon::Xmark,
+                            14.0,
+                            theme::text_tertiary(),
+                            tr!("Remove file"),
+                        )
+                        .clicked()
+                        {
+                            remove = Some(index);
+                        }
+                    });
+                });
+        }
+    });
+    if let Some(index) = remove {
+        host.remove_attachment(index);
+    }
+}
+
+/// Asks the user for a file and attaches it.
+fn choose_file(host: &mut DojiHost) {
+    if let Ok(Some(path)) = crate::service::system::file_dialog::choose_any(tr!("Attach a file")) {
+        host.attach_path(&path);
+    }
 }
 
 pub(super) fn show(ui: &mut Ui, host: &mut DojiHost, state: &mut State, output: &mut Output) {
@@ -63,6 +156,22 @@ pub(super) fn show(ui: &mut Ui, host: &mut DojiHost, state: &mut State, output: 
                 Mode::Ask => tr!("Ask about your charts"),
                 Mode::Act => tr!("Ask for something to be done"),
             };
+            if !host.attachments().is_empty() {
+                attachments(ui, host);
+                ui.add_space(2.0);
+            }
+            if let Some(error) = host.attach_error() {
+                ui.add(
+                    egui::Label::new(kit::text(
+                        refusal(error),
+                        kit::size::SUBHEADLINE,
+                        kit::REGULAR,
+                        kit::RED,
+                    ))
+                    .truncate()
+                    .selectable(false),
+                );
+            }
             egui::ScrollArea::vertical()
                 .id_salt("doji-input-scroll")
                 .max_height(44.0)
@@ -113,6 +222,14 @@ pub(super) fn show(ui: &mut Ui, host: &mut DojiHost, state: &mut State, output: 
             {
                 host.send_draft();
                 state.scroll_to_end = true;
+            }
+            if !running {
+                let tip = tr!("Attach a text file. Its contents are sent to the model.");
+                if icons::button(&mut right, Icon::Paperclip, 22.0, theme::text_secondary(), tip)
+                    .clicked()
+                {
+                    choose_file(host);
+                }
             }
             let mut left_rect = row;
             left_rect.max.x = (right.min_rect().left() - 8.0).max(row.min.x);

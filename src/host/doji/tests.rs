@@ -583,3 +583,89 @@ fn the_source_and_its_disclosure_are_saved_apart() {
     finish(&mut c.f.host);
     assert_eq!(c.seen.lock().unwrap().starts[0].0, "opus");
 }
+
+fn scratch_file(name: &str, bytes: &[u8]) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("doji-attach-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join(name);
+    std::fs::write(&path, bytes).unwrap();
+    path
+}
+
+#[test]
+fn a_chosen_text_file_goes_with_the_message_and_is_kept_with_the_chat() {
+    let mut f = fixture();
+    f.host.set_disclosed();
+    f.script(vec![Turn::Say("Two columns.")]);
+    let path = scratch_file("levels.csv", b"a,b\n1,2\n");
+    f.host.attach_path(&path);
+    assert_eq!(f.host.attachments().len(), 1);
+    assert!(f.host.attach_error().is_none());
+    *f.host.draft() = "what is in this?".to_owned();
+    f.host.send_draft();
+    // The chips are taken into the message.
+    assert!(f.host.attachments().is_empty());
+    finish(&mut f.host);
+    assert_eq!(
+        f.host.view().items[..2],
+        [
+            Item::Attached(vec![("levels.csv".to_owned(), 8)]),
+            Item::User("what is in this?".to_owned())
+        ]
+    );
+    // The model is sent the file; the title is what was typed.
+    let sent = f.host.conversation.messages[0].text_with_files();
+    assert!(sent.contains("<attached_file name=\"levels.csv\">\na,b\n1,2"));
+    let saved = f.store.lock().unwrap().doji_history();
+    assert_eq!(saved.chats()[0].title, "what is in this?");
+    // And it is still there when the chat is opened again.
+    assert_eq!(
+        View::of(&f.host.conversation).items[0],
+        f.host.view().items[0]
+    );
+}
+
+#[test]
+fn a_file_that_is_not_text_or_too_large_is_refused_and_never_attached() {
+    let mut f = fixture();
+    f.host
+        .attach_path(&scratch_file("chart.png", &[0x89, b'P', 0, 1]));
+    assert!(f.host.attachments().is_empty());
+    assert_eq!(
+        f.host.attach_error(),
+        Some(&AttachError::NotText("chart.png".to_owned()))
+    );
+    let big = vec![b'x'; degenview_doji::chat::MAX_FILE_BYTES + 1];
+    f.host.attach_path(&scratch_file("big.txt", &big));
+    assert!(matches!(
+        f.host.attach_error(),
+        Some(AttachError::TooLarge { .. })
+    ));
+    // A folder or a missing path is not a file either.
+    f.host.attach_path(&std::env::temp_dir());
+    assert!(f.host.attachments().is_empty());
+    // A good file clears the message.
+    f.host.attach_path(&scratch_file("ok.txt", b"hello"));
+    assert!(f.host.attach_error().is_none());
+    assert_eq!(f.host.attachments().len(), 1);
+    f.host.remove_attachment(0);
+    assert!(f.host.attachments().is_empty());
+}
+
+#[test]
+fn files_alone_do_not_send_and_a_run_takes_no_files() {
+    let mut f = fixture();
+    f.host.set_disclosed();
+    f.script(vec![Turn::Wait]);
+    f.host.attach_path(&scratch_file("a.txt", b"x"));
+    f.host.send_draft();
+    assert!(!f.host.is_running());
+    assert_eq!(f.host.attachments().len(), 1);
+    *f.host.draft() = "go".to_owned();
+    f.host.send_draft();
+    assert!(f.host.is_running());
+    f.host.attach_path(&scratch_file("b.txt", b"y"));
+    assert!(f.host.attachments().is_empty());
+    f.host.stop();
+    finish(&mut f.host);
+}

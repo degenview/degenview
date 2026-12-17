@@ -320,7 +320,7 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_update_pine_script",
-        description = "Replace a Pine script's DRAFT with new source text. Only the draft changes: the saved source, charts using the script and alert subscriptions are untouched, and nothing is run. The edit is checked against what the user sees now (their open editor, else the draft, else the saved source) using expected_revision; if that moved, it is refused with CONFLICT. The open Pine Studio editor shows the new text. Returns the new revision and the draft's compile diagnostics. Use degenview_save_pine_script to make it the saved source.",
+        description = "Replace a Pine script's DRAFT with new source text (Pine Script version 6, //@version=6). Only the draft changes: the saved source, charts using the script and alert subscriptions are untouched, and nothing is run. The edit is checked against what the user sees now (their open editor, else the draft, else the saved source) using expected_revision; if that moved, it is refused with CONFLICT. The open Pine Studio editor shows the new text. Returns the new revision and the draft's compile diagnostics. Use degenview_save_pine_script to make it the saved source.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,
@@ -380,7 +380,7 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_create_pine_script",
-        description = "Create a new Pine script in the user's library, saved as a new file. Nothing existing is changed: a name already in use is refused with CONFLICT (change that script with degenview_update_pine_script instead). Give the full source, or leave it out to start from a template of kind indicator, strategy or library. A script may be saved with errors; the result lists the compile diagnostics, so fix them with degenview_update_pine_script and the returned revision. Returns the new script_id and revision. It is not applied to any chart: use degenview_add_pine_script_to_chart for that.",
+        description = "Create a new Pine script in the user's library, saved as a new file. Nothing existing is changed: a name already in use is refused with CONFLICT (change that script with degenview_update_pine_script instead). Give the full source, written in Pine Script version 6 (the first line is //@version=6; DegenView runs no other version), or leave it out to start from a template of kind indicator, strategy or library. A script may be saved with errors; the result lists the compile diagnostics, so fix them with degenview_update_pine_script and the returned revision. Returns the new script_id and revision. It is not applied to any chart: use degenview_add_pine_script_to_chart for that.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,

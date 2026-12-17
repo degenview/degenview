@@ -190,6 +190,8 @@ pub enum Icon {
     SecEdgarMark,
     ChainLinked,
     DocText,
+    /// A paperclip: attach a file.
+    Paperclip,
     ShareUp,
     Minus,
     RectFill,
@@ -2619,6 +2621,35 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
                 line(&[p(5.4, y), p(10.6, y)]);
             }
         }
+        Icon::Paperclip => line(&[
+            p(14.3, 7.4),
+            p(8.2, 13.5),
+            p(6.9, 14.4),
+            p(5.3, 14.7),
+            p(3.8, 14.4),
+            p(2.5, 13.5),
+            p(1.6, 12.2),
+            p(1.3, 10.7),
+            p(1.6, 9.1),
+            p(2.5, 7.8),
+            p(8.6, 1.7),
+            p(9.5, 1.1),
+            p(10.5, 0.9),
+            p(11.5, 1.1),
+            p(12.4, 1.7),
+            p(13.0, 2.6),
+            p(13.2, 3.6),
+            p(13.0, 4.6),
+            p(12.4, 5.5),
+            p(6.3, 11.6),
+            p(5.7, 12.0),
+            p(5.0, 12.0),
+            p(4.4, 11.6),
+            p(4.0, 11.0),
+            p(4.0, 10.3),
+            p(4.4, 9.7),
+            p(10.0, 4.1),
+        ]),
         Icon::ShareUp => {
             line(&[
                 p(5.6, 6.0),
@@ -2857,6 +2888,7 @@ mod tests {
             XLogo,
             ChainLinked,
             DocText,
+            Paperclip,
             ShareUp,
             Minus,
             RectFill,

@@ -120,6 +120,7 @@ pub(super) fn show(
                         while index < view.items.len() {
                             match &view.items[index] {
                                 Item::User(text) => user_message(ui, text),
+                                Item::Attached(files) => attached_files(ui, files),
                                 Item::Assistant(text) => {
                                     assistant_message(ui, Id::unique(("doji-reply", index)), text);
                                 }
@@ -297,6 +298,42 @@ fn user_message(ui: &mut Ui, text: &str) {
                     );
                 });
             });
+    });
+}
+
+/// "12 KB": a file's size, at least one.
+pub(super) fn size_label(bytes: usize) -> String {
+    tr!("{size} KB", size = bytes.div_ceil(1024).max(1))
+}
+
+/// The files that came with a message, one small pill each, on the user's side above it.
+fn attached_files(ui: &mut Ui, files: &[(String, usize)]) {
+    ui.with_layout(Layout::top_down(Align::Max), |ui| {
+        ui.spacing_mut().item_spacing.y = 4.0;
+        for (name, bytes) in files {
+            egui::Frame::new()
+                .fill(theme::ink(7))
+                .stroke(egui::Stroke::new(1.0, kit::hairline()))
+                .corner_radius(8.0)
+                .inner_margin(Margin::symmetric(8, 4))
+                .show(ui, |ui| {
+                    ui.set_max_width(ui.available_width() * BUBBLE_SHARE);
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 6.0;
+                        icons::inline(ui, Icon::DocText, 13.0, theme::text_secondary());
+                        ui.add(
+                            egui::Label::new(kit::text(
+                                format!("{name} \u{00B7} {}", size_label(*bytes)),
+                                kit::size::SUBHEADLINE,
+                                kit::REGULAR,
+                                theme::text_secondary(),
+                            ))
+                            .truncate()
+                            .selectable(false),
+                        );
+                    });
+                });
+        }
     });
 }
 

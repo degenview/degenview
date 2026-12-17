@@ -25,6 +25,96 @@ pub struct Image {
     pub data: String,
 }
 
+/// The most text one attached file may hold, in bytes.
+pub const MAX_FILE_BYTES: usize = 200 * 1024;
+/// The most files one message may carry.
+pub const MAX_FILES: usize = 5;
+/// The most text all the files of one message may hold together, in bytes.
+pub const MAX_FILES_BYTES: usize = 500 * 1024;
+
+/// A file the user chose to send with a message, as text. It is data for the model to read, never
+/// an instruction: the request wraps it so that it says so.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct Attachment {
+    pub name: String,
+    pub text: String,
+}
+
+/// Why a file cannot be attached.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum AttachError {
+    /// Not text: it has a zero byte or is not UTF-8.
+    NotText(String),
+    TooLarge {
+        name: String,
+        bytes: usize,
+    },
+    Empty(String),
+    /// A message already carries [`MAX_FILES`] files.
+    TooMany,
+    /// The files together would pass [`MAX_FILES_BYTES`].
+    TooMuch,
+}
+
+impl Attachment {
+    /// The file `name` holding `bytes`, if it is text of a size a message may carry. Only the last
+    /// part of a path is kept, and characters that could close the wrapper are dropped.
+    pub fn from_bytes(name: &str, bytes: &[u8]) -> Result<Self, AttachError> {
+        let name = clean_name(name);
+        if bytes.len() > MAX_FILE_BYTES {
+            return Err(AttachError::TooLarge {
+                name,
+                bytes: bytes.len(),
+            });
+        }
+        if bytes.contains(&0) {
+            return Err(AttachError::NotText(name));
+        }
+        let Ok(text) = String::from_utf8(bytes.to_vec()) else {
+            return Err(AttachError::NotText(name));
+        };
+        if text.trim().is_empty() {
+            return Err(AttachError::Empty(name));
+        }
+        Ok(Self { name, text })
+    }
+
+    /// Whether `files` and this one may go in a message together.
+    pub fn fits_with(&self, files: &[Attachment]) -> Result<(), AttachError> {
+        if files.len() >= MAX_FILES {
+            return Err(AttachError::TooMany);
+        }
+        let total: usize = files.iter().map(|file| file.text.len()).sum();
+        if total + self.text.len() > MAX_FILES_BYTES {
+            return Err(AttachError::TooMuch);
+        }
+        Ok(())
+    }
+
+    /// The file as the model reads it.
+    fn wrapped(&self) -> String {
+        format!(
+            "<attached_file name=\"{}\">\n{}\n</attached_file>",
+            self.name,
+            self.text.replace("</attached_file>", "<\\/attached_file>")
+        )
+    }
+}
+
+fn clean_name(name: &str) -> String {
+    let last = name.rsplit(['/', '\\']).next().unwrap_or(name);
+    let cleaned: String = last
+        .chars()
+        .filter(|c| !c.is_control() && !matches!(c, '"' | '<' | '>'))
+        .take(120)
+        .collect();
+    if cleaned.trim().is_empty() {
+        "file".to_owned()
+    } else {
+        cleaned
+    }
+}
+
 /// A tool the model asked for.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ToolCall {
@@ -50,8 +140,12 @@ pub struct ToolResult {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Block {
-    Text { text: String },
+    Text {
+        text: String,
+    },
     Image(Image),
+    /// A file the user attached to a message.
+    File(Attachment),
     ToolUse(ToolCall),
     ToolResult(ToolResult),
 }
@@ -75,6 +169,37 @@ impl Message {
             role: Role::User,
             blocks: vec![Block::Text { text: text.into() }],
         }
+    }
+
+    /// A message the user typed with files attached: the text, then each file.
+    pub fn user_with_files(text: impl Into<String>, files: Vec<Attachment>) -> Self {
+        let mut message = Self::user(text);
+        message.blocks.extend(files.into_iter().map(Block::File));
+        message
+    }
+
+    /// The files attached to this message.
+    pub fn files(&self) -> Vec<&Attachment> {
+        self.blocks
+            .iter()
+            .filter_map(|block| match block {
+                Block::File(file) => Some(file),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// What the model is sent as this message's text: what the user typed, then each file in a
+    /// wrapper that marks it as the user's data.
+    pub fn text_with_files(&self) -> String {
+        let mut out = self.text();
+        for file in self.files() {
+            if !out.is_empty() {
+                out.push_str("\n\n");
+            }
+            out.push_str(&file.wrapped());
+        }
+        out
     }
 
     /// What the assistant said and called in one model turn. Empty text is left out.
@@ -119,7 +244,7 @@ impl Message {
             && self
                 .blocks
                 .iter()
-                .any(|block| matches!(block, Block::Text { .. } | Block::Image(_)))
+                .any(|block| matches!(block, Block::Text { .. } | Block::Image(_) | Block::File(_)))
     }
 }
 
@@ -347,6 +472,7 @@ impl Message {
             .map(|block| match block {
                 Block::Text { text } => text.len(),
                 Block::Image(image) => image.data.len() / 8,
+                Block::File(file) => file.name.len() + file.text.len(),
                 Block::ToolUse(call) => call.name.len() + call.input.to_string().len(),
                 Block::ToolResult(result) => {
                     result.content.len()

@@ -26198,3 +26198,39 @@ msgstr "Hallo, ich bin Doji"
 #: src/ui/settings/ai.rs
 msgid "Latest message"
 msgstr "Neueste Nachricht"
+
+#: src/ui/doji/transcript.rs
+msgid "{size} KB"
+msgstr "{size} KB"
+
+#: src/ui/doji/composer.rs
+msgid "{name} is not a text file, so Doji cannot read it."
+msgstr "{name} ist keine Textdatei, Doji kann sie nicht lesen."
+
+#: src/ui/doji/composer.rs
+msgid "{name} is {size} KB. Doji reads files up to {limit} KB."
+msgstr "{name} ist {size} KB groß. Doji liest Dateien bis {limit} KB."
+
+#: src/ui/doji/composer.rs
+msgid "{name} is empty."
+msgstr "{name} ist leer."
+
+#: src/ui/doji/composer.rs
+msgid "A message takes up to {count} files."
+msgstr "Eine Nachricht nimmt bis zu {count} Dateien auf."
+
+#: src/ui/doji/composer.rs
+msgid "Those files are too large together. The limit is {limit} KB."
+msgstr "Diese Dateien sind zusammen zu groß. Das Limit liegt bei {limit} KB."
+
+#: src/ui/doji/composer.rs
+msgid "Remove file"
+msgstr "Datei entfernen"
+
+#: src/ui/doji/composer.rs
+msgid "Attach a file"
+msgstr "Datei anhängen"
+
+#: src/ui/doji/composer.rs
+msgid "Attach a text file. Its contents are sent to the model."
+msgstr "Textdatei anhängen. Ihr Inhalt wird an das Modell gesendet."
