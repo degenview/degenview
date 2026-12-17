@@ -149,8 +149,10 @@ rusqlite.workspace = true
 tungstenite = { version = "0.30", features = ["rustls-tls-native-roots"] }
 # 3.5.1 percent-encodes proxy credentials; `Spec::build` relies on it (3.4.x mangles `@`, `:`, `/`).
 ureq = { version = "3.5.1", features = ["socks-proxy"] }
-rmcp = { version = "3.5.1", features = ["transport-streamable-http-server"] }
-tokio = { version = "1.53.2", features = ["rt", "net", "sync", "macros", "time"] }
+# `client` and tokio's `io-util` are for the pipe the built-in assistant calls the tools through
+# (`mcp::inapp`): both ends of it are inside this process.
+rmcp = { version = "3.5.1", features = ["transport-streamable-http-server", "client"] }
+tokio = { version = "1.53.2", features = ["rt", "net", "sync", "macros", "time", "io-util"] }
 axum = "0.8.9"
 # The MCP server accepts connections itself, to cap header size, header time and open connections.
 hyper = { version = "1.12.0", features = ["http1", "server"] }

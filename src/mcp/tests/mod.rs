@@ -173,6 +173,7 @@ pub struct Harness {
     /// Where this harness's scripts live; removed on drop.
     pub scripts_root: std::path::PathBuf,
     pub shared: Arc<McpShared>,
+    bridge: crate::mcp::bridge::BridgeClient,
     pub port: u16,
     pub added: Arc<Mutex<Vec<(u64, InstrumentId)>>>,
     pub indicators: Arc<Mutex<Vec<IndicatorCall>>>,
@@ -215,7 +216,7 @@ impl Harness {
         let locator_root = scripts_root.clone();
         shared.set_script_locator(Box::new(move || Some(script_store_at(&locator_root))));
         let (bridge, inbox) = bridge::channel(shared.clone(), Arc::new(|| {}));
-        let server = McpServer::start(shared.clone(), bridge, 0).expect("server starts");
+        let server = McpServer::start(shared.clone(), bridge.clone(), 0).expect("server starts");
         let port = match shared.status() {
             crate::mcp::state::McpStatus::Running { port } => port,
             other => panic!("not running: {other:?}"),
@@ -298,6 +299,7 @@ impl Harness {
         Self {
             scripts_root,
             shared,
+            bridge,
             port,
             added,
             indicators,
@@ -308,6 +310,19 @@ impl Harness {
             confirmations,
             app: Some(app),
         }
+    }
+
+    /// Opens a session of the assistant built into the app, as the app would.
+    pub fn in_app(&self, mode: crate::model::mcp::InAppMode) -> crate::mcp::inapp::Session {
+        crate::mcp::inapp::Session::open(
+            self.shared.clone(),
+            self.bridge.clone(),
+            mode,
+            Some(Arc::new(crate::host::mcp::confirmation::HostApprovals(
+                self.confirmations.clone(),
+            ))),
+        )
+        .expect("session opens")
     }
 
     /// The questions the stub app has open; a test answers them as the user would.
@@ -4160,6 +4175,7 @@ mod data;
 mod drawing_tools;
 mod fundamentals;
 mod hardening;
+mod in_app;
 mod indicator;
 mod market;
 mod paper;

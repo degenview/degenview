@@ -669,6 +669,9 @@ pub enum McpAction {
     ClearActivity,
     /// Whether high-impact calls wait for the user's approval in the app.
     SetRequireConfirmation(bool),
+    /// Replaces what the assistant built into the app may do.
+    #[cfg_attr(not(test), allow(dead_code))]
+    SetInAppPermissions(PermissionSet),
 }
 
 /// Which network interface the server listens on.
@@ -991,6 +994,12 @@ pub struct McpSettings {
     /// Deletes, saved scripts and paper orders wait for the user's approval in the app. On
     /// unless the user turns it off, including for settings saved before this existed.
     pub require_confirmation: bool,
+    /// What the assistant built into the app may do (see [`is_in_app_client`]). Its own list, not
+    /// capped by the global one above: that cap is for credentials handed to other programs.
+    /// Left out of the stored form while it is the default, so settings saved before this existed
+    /// (and their seal) read back unchanged.
+    #[serde(skip_serializing_if = "is_default_in_app")]
+    pub in_app: PermissionSet,
 }
 
 impl Default for McpSettings {
@@ -1001,12 +1010,60 @@ impl Default for McpSettings {
             bind: BindMode::Loopback,
             remote_ceiling: default_remote_ceiling(),
             require_confirmation: true,
+            in_app: default_in_app_permissions(),
         }
     }
 }
 
 fn is_default_remote_ceiling(ceiling: &PermissionSet) -> bool {
     *ceiling == default_remote_ceiling()
+}
+
+fn is_default_in_app(permissions: &PermissionSet) -> bool {
+    *permissions == default_in_app_permissions()
+}
+
+/// The id every session of the assistant built into the app starts with. Such a caller is never
+/// authenticated by a token: `mcp::inapp` makes it, over a pipe inside the process, and its
+/// permissions come from [`McpSettings::in_app`], not from a stored credential.
+pub const IN_APP_ID_PREFIX: &str = "in-app:doji:";
+
+/// Whether `client_id` names a session of the built-in assistant.
+pub fn is_in_app_client(client_id: &str) -> bool {
+    client_id.starts_with(IN_APP_ID_PREFIX)
+}
+
+/// What the built-in assistant may do until the user changes it: look at everything on the charts
+/// and in the user's scripts, and change the chart, drawings, indicators, scripts, alerts and
+/// watchlists (what removes or overwrites something still asks first). Not the portfolio, the
+/// user's own data, replay or paper trading; live trading is out of reach of MCP altogether.
+pub fn default_in_app_permissions() -> PermissionSet {
+    PermissionSet::of(Permission::ALL.into_iter().filter(|permission| {
+        !matches!(
+            permission,
+            Permission::ChartsReplayWrite
+                | Permission::PaperRead
+                | Permission::PaperOrdersPlace
+                | Permission::PaperOrdersCancel
+                | Permission::PaperPositionsClose
+                | Permission::PortfolioRead
+                | Permission::DataSourcesRead
+                | Permission::DataSourcesSymbolsWrite
+                | Permission::DataSourcesIngest
+                | Permission::DataSourcesSync
+        )
+    }))
+}
+
+/// What a session of the built-in assistant is allowed to do: look only, or look and change.
+/// `Ask` is enforced where permissions are decided, so a model that calls a tool that changes
+/// something is refused whatever it was told.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum InAppMode {
+    #[default]
+    Ask,
+    #[cfg_attr(not(test), allow(dead_code))]
+    Act,
 }
 
 impl McpSettings {

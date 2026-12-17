@@ -298,7 +298,7 @@ impl Request {
         let refusal = if Instant::now() > deadline || reply.is_closed() {
             // Past its deadline, or the caller dropped its end (see `CancelOnDrop`).
             Some(McpError::Timeout)
-        } else if generation != shared.generation() {
+        } else if generation != shared.generation_of(&client_id) {
             Some(McpError::AppUnavailable(
                 "The MCP server was stopped".into(),
             ))
@@ -358,7 +358,7 @@ impl BridgeClient {
             permission,
             command: command.into(),
             deadline: Instant::now() + timeout,
-            generation: self.shared.generation(),
+            generation: self.shared.generation_of(&client.id),
             state: state.clone(),
             reply,
         };

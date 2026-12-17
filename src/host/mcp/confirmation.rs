@@ -26,7 +26,7 @@ use crate::mcp::types::AlertConditionKind;
 use crate::model::Drawing;
 use crate::model::alert::AlertId;
 use crate::model::alert::pine::{ChartKey, PineAlertSubscription};
-use crate::model::mcp::{McpAuditEntry, McpAuditKind, McpAuditOutcome};
+use crate::model::mcp::{McpAuditEntry, McpAuditKind, McpAuditOutcome, is_in_app_client};
 use crate::model::paper::{PaperOrderChanges, PaperOrderRequest, PaperOrderType};
 use crate::model::watchlist::new_id;
 use crate::store::watchlist::WatchlistStore;
@@ -92,21 +92,25 @@ impl ConfirmationHost {
         let generation = self.shared.generation();
         if generation != self.generation {
             self.generation = generation;
-            for settled in self.book.drain() {
+            // The assistant built into the app does not use that server: what it asked stays.
+            for settled in self.book.drain_where(|id| !is_in_app_client(id)) {
                 self.record(&settled);
             }
-            self.fresh.clear();
+            let alive: Vec<u64> = self.book.pending(now).iter().map(|view| view.id).collect();
+            self.fresh.retain(|view| alive.contains(&view.id));
         } else if !self.shared.require_confirmation() {
             // Switching the setting off ends the questions of local credentials. A credential
             // with remote access is not covered by it (`confirm::needs_approval`), so what it
             // asked stays open.
-            let remote: Vec<String> = self
+            let mut remote: Vec<String> = self
                 .shared
                 .clients()
                 .into_iter()
                 .filter(|client| client.remote_allowed)
                 .map(|client| client.id)
                 .collect();
+            // The assistant built into the app always asks (`confirm::needs_approval`).
+            remote.extend(self.shared.in_app_sessions());
             for settled in self.book.drain_where(|id| !remote.iter().any(|r| r == id)) {
                 self.record(&settled);
             }
@@ -114,7 +118,8 @@ impl ConfirmationHost {
             self.fresh.retain(|view| alive.contains(&view.id));
         }
         // A question and its answer are tied to the client that asked.
-        let known: Vec<String> = self.shared.clients().into_iter().map(|c| c.id).collect();
+        let mut known: Vec<String> = self.shared.clients().into_iter().map(|c| c.id).collect();
+        known.extend(self.shared.in_app_sessions());
         self.book.retain_clients(&known);
     }
 
@@ -198,6 +203,23 @@ pub fn gate_command(
         Verdict::Waiting(info) => Err(McpError::ConfirmationRequired(info)),
         Verdict::Declined(operation) => Err(McpError::ConfirmationDenied(operation)),
         Verdict::Ask => ask(describe()?),
+    }
+}
+
+/// What a session of the built-in assistant looks through to see whether the user has answered a
+/// question (`mcp::inapp::Approvals`).
+#[cfg_attr(not(test), allow(dead_code))]
+pub struct HostApprovals(pub Arc<Mutex<ConfirmationHost>>);
+
+impl crate::mcp::inapp::Approvals for HostApprovals {
+    fn is_open(&self, id: u64) -> bool {
+        // A host that cannot be locked answers as if the question were gone: the call repeats and
+        // is judged by the book, which is the one that decides.
+        self.0.lock().is_ok_and(|host| {
+            host.pending(Instant::now())
+                .iter()
+                .any(|view| view.id == id)
+        })
     }
 }
 

@@ -85,6 +85,13 @@ pub fn needs_approval(
     remote_origin: bool,
     command: &McpCommand,
 ) -> bool {
+    // The assistant built into the app asks about every high-impact command, whatever the
+    // setting says: that setting is how the user relaxes the questions of programs they handed a
+    // credential to, and an assistant that reads web pages, scripts and news is not one of them.
+    // What only a remote credential is asked about is plainly described changes: not here.
+    if crate::model::mcp::is_in_app_client(client_id) {
+        return matches!(gate(command), Gate::Ask(_));
+    }
     let remote = remote_origin || shared.is_remote_client(client_id);
     match gate(command) {
         Gate::Free => false,
@@ -458,6 +465,7 @@ impl ConfirmationBook {
 
     /// Forgets everything (the server stopped or restarted, or confirmation was turned off) and
     /// returns the questions nobody had answered, as expired, so the log can say so.
+    #[cfg(test)]
     pub fn drain(&mut self) -> Vec<Settled> {
         self.drain_where(|_| true)
     }

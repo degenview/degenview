@@ -2,6 +2,7 @@ use super::alert::seeded;
 use super::pine::empty_workspace;
 use super::*;
 
+use crate::model::mcp::InAppMode;
 use crate::service::keychain::api_keys::{KeyBackend, MemoryBackend};
 use crate::service::keychain::webhook_secrets::Scope;
 use crate::service::webhook::delivery::SecretStoreError;
@@ -528,4 +529,41 @@ fn confirmation_summaries_name_the_alert_the_chart_the_drawings_and_the_script()
         describe::remove_pine_instance(&workspace, chart_id, instance + 1, &[]),
         Err(McpError::NotFound(_))
     ));
+}
+
+#[test]
+fn what_the_built_in_assistant_may_do_is_sealed_with_the_rest() {
+    let (store, keychain) = (store(), Arc::new(SharedKeychain::default()));
+    let mut host = sealed_host(&store, &keychain);
+    let mut allowed = host.settings().in_app.clone();
+    allowed.set(Permission::PortfolioRead, true);
+    host.apply(McpAction::SetInAppPermissions(allowed.clone()));
+    assert_eq!(host.shared().in_app_sessions().len(), 0);
+    drop(host);
+
+    // Back after a restart, and held to what was saved.
+    let host = sealed_host(&store, &keychain);
+    assert!(host.load_error().is_none(), "{:?}", host.load_error());
+    assert_eq!(host.settings().in_app, allowed);
+    let session = host.shared().open_in_app_session(InAppMode::Act);
+    assert!(host.shared().allows(&session.id, Permission::PortfolioRead));
+    drop(host);
+
+    // Someone with write access to the file widens it. The seal does not match, so the state is
+    // not trusted: nothing is allowed, to the assistant either.
+    store
+        .lock()
+        .unwrap()
+        .set_mcp_settings(&McpSettings {
+            in_app: PermissionSet::everything(),
+            ..McpSettings::default()
+        })
+        .unwrap();
+    let host = sealed_host(&store, &keychain);
+    assert!(host.load_error().is_some_and(|e| e.contains("seal")));
+    let session = host.shared().open_in_app_session(InAppMode::Act);
+    assert!(
+        host.shared().effective(&session.id).is_empty(),
+        "an untrusted state grants the assistant nothing"
+    );
 }

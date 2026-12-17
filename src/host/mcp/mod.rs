@@ -202,6 +202,7 @@ impl McpHost {
                             .set_require_confirmation(settings.require_confirmation);
                         self.shared
                             .set_remote_ceiling(settings.remote_ceiling.clone());
+                        self.shared.set_in_app(settings.in_app.clone());
                         self.settings = settings;
                         self.shared.replace(clients, global);
                         self.load_error = None;
@@ -222,6 +223,9 @@ impl McpHost {
     /// Fail closed: no credentials are loaded, so nothing can authenticate.
     fn fail_closed(&mut self, message: String, can_reset: bool) {
         self.shared.replace(Vec::new(), PermissionSet::none());
+        // The assistant built into the app is held to the same seal: settings that were not
+        // written by this app grant it nothing either.
+        self.shared.set_in_app(PermissionSet::none());
         self.settings.enabled = false;
         self.load_error = Some(message);
         self.can_reset = can_reset;
@@ -571,6 +575,13 @@ impl McpHost {
                 };
                 self.save_settings(settings);
             }
+            McpAction::SetInAppPermissions(permissions) => {
+                let settings = McpSettings {
+                    in_app: permissions,
+                    ..self.settings.clone()
+                };
+                self.save_settings(settings);
+            }
         }
     }
 
@@ -582,6 +593,7 @@ impl McpHost {
                     .set_require_confirmation(settings.require_confirmation);
                 self.shared
                     .set_remote_ceiling(settings.remote_ceiling.clone());
+                self.shared.set_in_app(settings.in_app.clone());
                 self.settings = settings;
                 true
             }

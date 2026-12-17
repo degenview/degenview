@@ -16,6 +16,7 @@ pub mod chart;
 pub mod confirm;
 pub mod data;
 pub mod fundamentals;
+pub mod inapp;
 pub mod indicator;
 pub mod market;
 pub mod paper;
