@@ -261,7 +261,7 @@ impl DegenViewApp {
             egui::pos2(full.right() - SHEET_MARGIN, full.bottom() - SHEET_MARGIN),
         );
 
-        let id = egui::Id::new("phone-settings-sheet");
+        let id = egui::Id::unique("phone-settings-sheet");
         let response = egui::Modal::new(id)
             .area(
                 egui::Modal::default_area(id)
