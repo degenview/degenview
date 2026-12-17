@@ -63,6 +63,38 @@ pub fn rect(area: Rect, prefs: &WindowPrefs) -> Rect {
     Rect::from_min_size(at, size)
 }
 
+/// The diameter of the ball the card shrinks to.
+pub const BALL: f32 = 48.0;
+
+/// The ball's rectangle: at its saved place in the room left around it.
+pub fn ball_rect(area: Rect, prefs: &WindowPrefs) -> Rect {
+    let room = room(area);
+    let free = (room.size() - Vec2::splat(BALL)).max(Vec2::ZERO);
+    let at = room.min
+        + vec2(
+            free.x * prefs.ball_x.clamp(0.0, 1.0),
+            free.y * prefs.ball_y.clamp(0.0, 1.0),
+        );
+    Rect::from_min_size(at, Vec2::splat(BALL))
+}
+
+/// What to save for a ball left at `rect`: its place as shares of the free room.
+pub fn ball_shares(area: Rect, rect: Rect) -> (f32, f32) {
+    let room = room(area);
+    let free = (room.size() - rect.size()).max(Vec2::ZERO);
+    let share = |offset: f32, free: f32| {
+        if free <= 0.5 {
+            1.0
+        } else {
+            (offset / free).clamp(0.0, 1.0)
+        }
+    };
+    (
+        share(rect.min.x - room.min.x, free.x),
+        share(rect.min.y - room.min.y, free.y),
+    )
+}
+
 /// What to save for a window left at `rect`: its place as a share of the free room.
 pub fn prefs_of(area: Rect, rect: Rect, open: bool) -> WindowPrefs {
     let room = room(area);
@@ -80,6 +112,7 @@ pub fn prefs_of(area: Rect, rect: Rect, open: bool) -> WindowPrefs {
         y: share(rect.min.y - room.min.y, free.y),
         width: rect.width(),
         height: rect.height(),
+        ..WindowPrefs::default()
     }
 }
 

@@ -27818,3 +27818,27 @@ msgid_plural "Used {count} tools"
 msgstr[0] "Использован {count} инструмент"
 msgstr[1] "Использовано {count} инструмента"
 msgstr[2] "Использовано {count} инструментов"
+
+#: src/ui/doji/body.rs
+msgid "Open Doji"
+msgstr "Открыть Doji"
+
+#: src/ui/doji/body.rs
+msgid "Shrink to a ball"
+msgstr "Свернуть в шарик"
+
+#: src/ui/doji/body.rs
+msgid "Where Doji sits"
+msgstr "Где находится Doji"
+
+#: src/ui/doji/body.rs
+msgid "Floating window"
+msgstr "Плавающее окно"
+
+#: src/ui/doji/body.rs
+msgid "Sidebar"
+msgstr "Боковая панель"
+
+#: src/ui/doji/body.rs
+msgid "Separate window"
+msgstr "Отдельное окно"

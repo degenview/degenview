@@ -25858,3 +25858,27 @@ msgstr "响应"
 msgid "Used {count} tool"
 msgid_plural "Used {count} tools"
 msgstr[0] "使用了 {count} 个工具"
+
+#: src/ui/doji/body.rs
+msgid "Open Doji"
+msgstr "打开 Doji"
+
+#: src/ui/doji/body.rs
+msgid "Shrink to a ball"
+msgstr "缩小为圆球"
+
+#: src/ui/doji/body.rs
+msgid "Where Doji sits"
+msgstr "Doji 的位置"
+
+#: src/ui/doji/body.rs
+msgid "Floating window"
+msgstr "浮动窗口"
+
+#: src/ui/doji/body.rs
+msgid "Sidebar"
+msgstr "侧边栏"
+
+#: src/ui/doji/body.rs
+msgid "Separate window"
+msgstr "独立窗口"

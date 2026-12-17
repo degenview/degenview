@@ -39,12 +39,33 @@ pub enum Source {
 /// The key of [`WindowPrefs`].
 pub const WINDOW_KEY: &str = "doji.window";
 
-/// The window of the assistant: whether it is open, where it floats and how big it is. Saved as
-/// the local `doji.window` setting; a Mac's screen is not another's.
+/// Where the assistant sits while it is open.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Dock {
+    /// A card over the app that is dragged and resized; it can shrink to a small ball.
+    #[default]
+    Floating,
+    /// A panel at the right edge of the window, beside the watchlist.
+    Sidebar,
+    /// A window of its own, which can be used beside other programs.
+    Window,
+}
+
+/// The window of the assistant: whether it is open, where it sits and how big it is. Saved as
+/// the local `doji.window` setting; a computer's screen is not another's.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct WindowPrefs {
     pub open: bool,
+    pub dock: Dock,
+    /// The floating card is shrunk to a ball.
+    pub minimized: bool,
+    /// Where the ball sits, as `x` and `y` below.
+    pub ball_x: f32,
+    pub ball_y: f32,
+    /// The width of the sidebar, in points.
+    pub sidebar_width: f32,
     /// Where the window sits in the room left around it, 0 (left, top) to 1 (right, bottom): it
     /// keeps its place in the window when that is resized.
     pub x: f32,
@@ -58,6 +79,11 @@ impl Default for WindowPrefs {
     fn default() -> Self {
         Self {
             open: false,
+            dock: Dock::Floating,
+            minimized: false,
+            ball_x: 1.0,
+            ball_y: 1.0,
+            sidebar_width: 360.0,
             x: 1.0,
             y: 1.0,
             width: 380.0,

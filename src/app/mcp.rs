@@ -91,14 +91,56 @@ impl DojiWindow {
         area.min.y = (area.min.y + DOJI_TOP_INSET).min(area.max.y);
         let pending = self.questions.pending(Instant::now());
         let out = crate::ui::doji::show(ctx, &mut host, &mut state, area, &pending);
-        let open = host.is_open();
+        let open = host.shows_chat();
         drop(host);
+        self.finish(out, open)
+    }
+
+    /// Draws the sidebar, if the assistant sits there, in the panel the window made for it.
+    pub(super) fn show_sidebar(&self, ui: &mut egui::Ui) -> DojiShown {
+        let (Ok(mut host), Ok(mut state)) = (self.host.lock(), self.state.lock()) else {
+            return DojiShown::default();
+        };
+        let pending = self.questions.pending(Instant::now());
+        let out = crate::ui::doji::show_sidebar(ui, &mut host, &mut state, &pending);
+        let open = host.shows_chat();
+        drop(host);
+        self.finish(out, open)
+    }
+
+    /// Draws the assistant's own window.
+    pub(super) fn show_window(&self, ui: &mut egui::Ui) -> DojiShown {
+        let (Ok(mut host), Ok(mut state)) = (self.host.lock(), self.state.lock()) else {
+            return DojiShown::default();
+        };
+        let pending = self.questions.pending(Instant::now());
+        let out = crate::ui::doji::show_window(ui, &mut host, &mut state, &pending);
+        let open = host.shows_chat();
+        drop(host);
+        self.finish(out, open)
+    }
+
+    fn finish(&self, out: crate::ui::doji::Output, open: bool) -> DojiShown {
         if let Some(answer) = out.answer {
             self.questions.answer(answer);
         }
         DojiShown {
             open,
             open_settings: out.open_settings,
+        }
+    }
+
+    /// Whether the assistant sits in a window of its own, and is open.
+    pub(super) fn wants_window(&self) -> bool {
+        self.host
+            .lock()
+            .is_ok_and(|host| host.is_open() && host.dock() == crate::model::doji::Dock::Window)
+    }
+
+    /// Closes the assistant (its window's close button).
+    pub(super) fn close(&self) {
+        if let Ok(mut host) = self.host.lock() {
+            host.set_open(false);
         }
     }
 

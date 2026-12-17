@@ -3,6 +3,7 @@
 use super::{State, header_button};
 use crate::host::doji::DojiHost;
 use crate::i18n::tr;
+use crate::model::doji::Dock;
 use crate::ui::icons::{self, Icon};
 use crate::ui::{kit, theme};
 use eframe::egui::{self, Align, Layout, Margin, Sense, Ui, UiBuilder, vec2};
@@ -31,9 +32,15 @@ pub(super) fn header(ui: &mut Ui, host: &mut DojiHost, state: &mut State) {
     {
         let ui = &mut right;
         ui.add_space(8.0);
-        if header_button(ui, Icon::Xmark, tr!("Close Doji")) {
+        // The window of its own has its title bar's button for this.
+        if host.dock() != Dock::Window && header_button(ui, Icon::Xmark, tr!("Close Doji")) {
             host.set_open(false);
         }
+        if host.dock() == Dock::Floating && header_button(ui, Icon::Minus, tr!("Shrink to a ball"))
+        {
+            host.set_minimized(true);
+        }
+        dock_menu(ui, host);
         let running = host.is_running();
         ui.add_enabled_ui(!running, |ui| {
             if header_button(ui, Icon::Plus, tr!("New chat")) {
@@ -79,6 +86,44 @@ pub(super) fn header(ui: &mut Ui, host: &mut DojiHost, state: &mut State) {
         .truncate()
         .selectable(false),
     );
+}
+
+/// Where the assistant sits: a menu of the three places, the current one ticked.
+fn dock_menu(ui: &mut Ui, host: &mut DojiHost) {
+    let dock = host.dock();
+    let current = match dock {
+        Dock::Floating => Icon::MacWindow,
+        Dock::Sidebar => Icon::SidebarRight,
+        Dock::Window => Icon::ArrowUpRightSquare,
+    };
+    let button = icons::button(
+        ui,
+        current,
+        24.0,
+        theme::text_secondary(),
+        tr!("Where Doji sits"),
+    );
+    let choices = [
+        (Icon::MacWindow, tr!("Floating window"), Dock::Floating),
+        (Icon::SidebarRight, tr!("Sidebar"), Dock::Sidebar),
+        (
+            Icon::ArrowUpRightSquare,
+            tr!("Separate window"),
+            Dock::Window,
+        ),
+    ];
+    let labels = choices.each_ref().map(|(_, label, _)| *label);
+    kit::fitted_menu(ui, &button, egui::RectAlign::BOTTOM_END, &labels, |ui| {
+        for (icon, label, choice) in choices {
+            if kit::menu_item_marked(ui, icon, label, choice == dock) {
+                host.set_dock(choice);
+                if choice == Dock::Floating {
+                    host.set_minimized(false);
+                }
+                ui.close();
+            }
+        }
+    });
 }
 
 /// The saved chats, newest first. A click opens one; the trash can deletes it.

@@ -38,6 +38,11 @@ use eframe::egui;
 use std::sync::{Arc, Mutex};
 
 /// The Settings window's viewport (the same id `sync_settings_viewport` opens it under).
+/// The viewport of the assistant's own window.
+pub(super) fn doji_viewport_id() -> egui::ViewportId {
+    egui::ViewportId::from_hash_of("degenview-doji")
+}
+
 pub(super) fn settings_viewport_id() -> egui::ViewportId {
     egui::ViewportId::from_hash_of("degenview-settings")
 }
@@ -291,6 +296,13 @@ fn show_window(
     if let Some(view) = env.tabs.view(window.active) {
         set_window_title(&ctx, view.title);
     }
+    // Beside the watchlist, below the tab bar: the assistant, when it is docked as a sidebar.
+    let sidebar = env.doji.show_sidebar(ui);
+    if sidebar.open_settings
+        && let Ok(mut pending) = env.app_actions.lock()
+    {
+        pending.push(AppAction::OpenAiSettings);
+    }
     ui.push_id(window.active, |ui| {
         show_tab(ui, env, window.active, &content, chart_info);
     });
@@ -453,6 +465,36 @@ impl DegenViewApp {
                 .lock()
                 .is_ok_and(|content| matches!(&*content, TabContent::Pine(_)))
         }));
+    }
+
+    /// The assistant's own window, while it is open and set to sit in one. Closing it with its
+    /// title bar closes the assistant.
+    pub(super) fn sync_doji_viewport(&self, ctx: &egui::Context) {
+        let doji = self.mcp.doji().clone();
+        if !doji.wants_window() {
+            return;
+        }
+        let app_actions = Arc::clone(&self.actions);
+        let builder = crate::ui::window::chrome::branded(
+            egui::ViewportBuilder::default()
+                .with_title(tr!("Doji"))
+                .with_inner_size([420.0, 640.0])
+                .with_min_inner_size([320.0, 360.0]),
+        );
+        ctx.show_viewport_deferred(doji_viewport_id(), builder, move |ui, _class| {
+            if ui.input(|input| input.viewport().close_requested()) {
+                doji.close();
+                ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
+                return;
+            }
+            let shown = doji.show_window(ui);
+            if shown.open_settings
+                && let Ok(mut pending) = app_actions.lock()
+            {
+                pending.push(AppAction::OpenAiSettings);
+                ui.ctx().request_repaint_of(egui::ViewportId::ROOT);
+            }
+        });
     }
 
     pub(super) fn sync_settings_viewport(&self, ctx: &egui::Context) {

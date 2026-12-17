@@ -6899,6 +6899,7 @@ msgstr ""
 msgid "Documentation"
 msgstr ""
 
+#: src/app/window.rs
 #: src/mcp/state.rs
 #: src/native_bridge.rs
 #: src/ui/doji/body.rs
@@ -8757,6 +8758,10 @@ msgstr ""
 #: src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Flipped"
+msgstr ""
+
+#: src/ui/doji/body.rs
+msgid "Floating window"
 msgstr ""
 
 #: src/ui/trade/order_sheet/mod.rs
@@ -14025,6 +14030,10 @@ msgstr ""
 msgid "Open Chart"
 msgstr ""
 
+#: src/ui/doji/ball.rs
+msgid "Open Doji"
+msgstr ""
+
 #: src/ui/watchlist/sidebar/modals.rs
 msgid "Open File…"
 msgstr ""
@@ -18156,6 +18165,10 @@ msgstr ""
 msgid "Separate pane"
 msgstr ""
 
+#: src/ui/doji/body.rs
+msgid "Separate window"
+msgstr ""
+
 #: src/ui/settings/network/mod.rs
 msgid ""
 "Separated by commas. A name also covers its subdomains; use 192.168.1.* for a "
@@ -18630,6 +18643,10 @@ msgid_plural "Shows {count} decimal places on the price axis."
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/doji/body.rs
+msgid "Shrink to a ball"
+msgstr ""
+
 #: src/ui/indicator_picker/grid.rs
 msgid "Shuffle"
 msgstr ""
@@ -18641,6 +18658,10 @@ msgstr ""
 #: src/ui/paper/tables.rs
 #: src/ui/trade/tables.rs
 msgid "Side"
+msgstr ""
+
+#: src/ui/doji/body.rs
+msgid "Sidebar"
 msgstr ""
 
 #: src/ui/settings/alpaca_sign_in.rs
@@ -21535,7 +21556,6 @@ msgid "Thin line"
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
-#: src/ui/doji/transcript.rs
 msgid "Thinking…"
 msgstr ""
 
@@ -23823,6 +23843,10 @@ msgstr ""
 msgid ""
 "Where Copy link, Open in new tab and Tweet image upload a snapshot. Turn one "
 "on to share; only one is used at a time."
+msgstr ""
+
+#: src/ui/doji/body.rs
+msgid "Where Doji sits"
 msgstr ""
 
 #: src/ui/doji/composer.rs

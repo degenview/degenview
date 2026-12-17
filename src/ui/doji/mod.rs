@@ -1,11 +1,14 @@
-//! Doji's window: a card that floats over the app, which the user drags by its header and resizes by
-//! its edges. A view over [`DojiHost`]: it draws the chat and the box, and the host acts on what is
+//! Doji's window, in three places (`Dock`): a card that floats over the app, which the user drags by
+//! its header and resizes by its edges and can shrink to a ball; a sidebar at the right edge of the
+//! app's window; and a window of its own. The first is drawn here by `show`, the other two by
+//! `show_sidebar` and `show_window`, which the app places in its panel and its viewport. A view over [`DojiHost`]: it draws the chat and the box, and the host acts on what is
 //! pressed. Drawn once per frame, by the focused OS window only, so a second window never shows a
 //! second copy (the chat is app-wide and follows the user from tab to tab).
 //!
 //! A question Doji's tools raise ("Allow Doji to delete a chart?") is asked here, as a card under the
 //! chat, while the window is open; with it closed the modal of `ui::mcp::confirmation` asks instead.
 
+mod ball;
 mod body;
 mod composer;
 pub mod placement;
@@ -13,6 +16,7 @@ mod transcript;
 
 use crate::host::doji::DojiHost;
 use crate::mcp::confirm::PendingView;
+use crate::model::doji::Dock;
 use crate::ui::icons::{self, Icon};
 use crate::ui::mcp::confirmation::Answer;
 use crate::ui::{kit, theme};
@@ -27,6 +31,9 @@ const HEADER: f32 = 40.0;
 const EDGE: f32 = 6.0;
 const CORNER: f32 = 14.0;
 const RADIUS: f32 = 12.0;
+/// The least and the most the sidebar is made wide.
+const SIDEBAR_MIN: f32 = 300.0;
+const SIDEBAR_MAX: f32 = 640.0;
 
 /// What the window's own state is: what is not saved with the chat or the placement.
 #[derive(Default)]
@@ -50,7 +57,19 @@ pub struct Output {
     pub open_settings: bool,
 }
 
-/// Draws the window in `area` if it is open. `pending` is every open question of the tools.
+/// Notes that the chat was just opened or shown again, so the box takes the keyboard and the chat
+/// goes to its end. Called once a frame, by the window that draws the floating card.
+fn track_opening(host: &DojiHost, state: &mut State) {
+    let shown = host.shows_chat();
+    if shown && !state.was_open {
+        state.focus_box = true;
+        state.scroll_to_end = true;
+    }
+    state.was_open = shown;
+}
+
+/// Draws the floating card, or its ball, in `area` if the assistant is open and floats. `pending`
+/// is every open question of the tools.
 pub fn show(
     ctx: &Context,
     host: &mut DojiHost,
@@ -59,17 +78,16 @@ pub fn show(
     pending: &[PendingView],
 ) -> Output {
     let mut output = Output::default();
-    let open = host.is_open();
-    if open && !state.was_open {
-        state.focus_box = true;
-        state.scroll_to_end = true;
-    }
-    state.was_open = open;
-    if !open {
+    track_opening(host, state);
+    if !host.is_open() || host.dock() != Dock::Floating {
         state.live = None;
         return output;
     }
     host.poll();
+    if host.minimized() {
+        ball::show(ctx, host, state, area, pending);
+        return output;
+    }
     let saved = placement::rect(area, &host.window());
     let rect = state.live.map_or(saved, |live| {
         // A screen that shrank under a drag keeps the window inside it.
@@ -95,7 +113,7 @@ pub fn show(
                     ui.set_min_size(rect.size());
                     ui.set_max_size(rect.size());
                     let inner = ui.min_rect();
-                    window_body(ui, inner, host, state, area, pending, &mut output);
+                    floating_body(ui, inner, host, state, area, pending, &mut output);
                 })
                 .response
                 .rect;
@@ -105,8 +123,69 @@ pub fn show(
     output
 }
 
-/// The header, the chat and the box.
-fn window_body(
+/// The sidebar: a panel at the right edge of the app's window, beside the watchlist. Drawn by every
+/// window of the app, so it does not vanish when another program has the focus.
+pub fn show_sidebar(
+    ui: &mut Ui,
+    host: &mut DojiHost,
+    state: &mut State,
+    pending: &[PendingView],
+) -> Output {
+    let mut output = Output::default();
+    if !host.is_open() || host.dock() != Dock::Sidebar {
+        return output;
+    }
+    host.poll();
+    if host.is_running() {
+        ui.ctx().request_repaint();
+    }
+    let response = egui::Panel::right("doji-sidebar")
+        .default_size(host.window().sidebar_width)
+        .min_size(SIDEBAR_MIN)
+        .max_size(SIDEBAR_MAX)
+        .frame(
+            egui::Frame::new()
+                .fill(theme::background())
+                .inner_margin(egui::Margin::ZERO),
+        )
+        .show(ui, |ui| {
+            let full = ui.available_rect_before_wrap();
+            ui.allocate_rect(full, Sense::hover());
+            ui.painter().vline(
+                full.left(),
+                full.y_range(),
+                Stroke::new(1.0, kit::hairline()),
+            );
+            chat(ui, full, host, state, pending, &mut output);
+        });
+    // The width is saved once the edge is let go, not on every frame of the drag.
+    if !ui.input(|input| input.pointer.any_down()) {
+        host.set_sidebar_width(response.response.rect.width());
+    }
+    output
+}
+
+/// The contents of the assistant's own window, which fill it.
+pub fn show_window(
+    ui: &mut Ui,
+    host: &mut DojiHost,
+    state: &mut State,
+    pending: &[PendingView],
+) -> Output {
+    let mut output = Output::default();
+    host.poll();
+    if host.is_running() {
+        ui.ctx().request_repaint();
+    }
+    let full = ui.available_rect_before_wrap();
+    ui.painter().rect_filled(full, 0.0, theme::background());
+    ui.allocate_rect(full, Sense::hover());
+    chat(ui, full, host, state, pending, &mut output);
+    output
+}
+
+/// The floating card's body: dragged by its header, then the chat.
+fn floating_body(
     ui: &mut Ui,
     full: Rect,
     host: &mut DojiHost,
@@ -132,6 +211,19 @@ fn window_body(
     if drag.drag_stopped() {
         finish_gesture(ui.ctx(), host, state, area);
     }
+    chat(ui, full, host, state, pending, output);
+}
+
+/// The header, the chat and the box, wherever the assistant sits.
+fn chat(
+    ui: &mut Ui,
+    full: Rect,
+    host: &mut DojiHost,
+    state: &mut State,
+    pending: &[PendingView],
+    output: &mut Output,
+) {
+    let header = Rect::from_min_size(full.min, vec2(full.width(), HEADER));
     body::header(
         &mut ui.new_child(UiBuilder::new().max_rect(header)),
         host,

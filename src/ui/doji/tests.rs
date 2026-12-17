@@ -408,6 +408,7 @@ fn every_word_follows_the_language_and_fits_at_the_least_size() {
         y: 0.0,
         width: placement::MIN.x,
         height: placement::MIN.y,
+        ..crate::model::doji::WindowPrefs::default()
     });
     let mut screen = Screen::new(SCREEN);
     let output = with_locale(Locale::PSEUDO, || settle(&mut screen, &mut f));
@@ -581,4 +582,168 @@ fn doji_tools_gallery() {
         let output = settle(&mut screen, &mut f);
         screen.save("doji-tools-open", output);
     }
+}
+
+#[test]
+fn the_card_shrinks_to_a_ball_and_a_click_on_the_ball_opens_it_again() {
+    let mut f = fixture();
+    let mut clicker = Clicker::new(SCREEN);
+    let mut body = |ui: &mut egui::Ui| {
+        show(ui.ctx(), &mut f.host, &mut f.state, area(), &[]);
+    };
+    for _ in 0..3 {
+        clicker.frame(Vec::new(), &mut body);
+    }
+    clicker.click("Shrink to a ball", &mut body);
+    for _ in 0..3 {
+        clicker.frame(Vec::new(), &mut body);
+    }
+    // Only the ball is drawn: none of the chat's words.
+    assert!(
+        !clicker.words().iter().any(|text| text == "Send"),
+        "{:?}",
+        clicker.words()
+    );
+    drop(body);
+    assert!(f.host.minimized());
+    assert!(f.host.is_open());
+    assert!(!f.host.shows_chat());
+    assert!(f.store.lock().unwrap().doji_window().minimized);
+    // The ball's centre, from where it was saved.
+    let ball = placement::ball_rect(area(), &f.host.window());
+    let at = ball.center();
+    let mut screen = Screen::new(SCREEN);
+    let mut asked = Output::default();
+    frame(
+        &mut screen,
+        &mut f,
+        vec![egui::Event::PointerMoved(at)],
+        &[],
+        &mut asked,
+    );
+    for events in [
+        Vec::new(),
+        vec![press(at, true)],
+        vec![press(at, false)],
+        Vec::new(),
+    ] {
+        frame(&mut screen, &mut f, events, &[], &mut asked);
+    }
+    assert!(!f.host.minimized());
+    assert!(f.host.shows_chat());
+}
+
+#[test]
+fn the_ball_is_dragged_and_keeps_its_place() {
+    let mut f = fixture();
+    f.host.set_minimized(true);
+    let mut screen = Screen::new(SCREEN);
+    settle(&mut screen, &mut f);
+    let from = placement::ball_rect(area(), &f.host.window()).center();
+    drag(&mut screen, &mut f, from, from - vec2(300.0, 200.0));
+    let after = placement::ball_rect(area(), &f.host.window()).center();
+    assert!((from.x - after.x - 300.0).abs() < 2.0, "{from:?} {after:?}");
+    assert!((from.y - after.y - 200.0).abs() < 2.0, "{from:?} {after:?}");
+    assert!(f.host.minimized(), "a drag is not a click");
+}
+
+#[test]
+fn the_toolbar_button_brings_a_ball_back_to_a_card_and_then_hides_it() {
+    let mut f = fixture();
+    f.host.set_minimized(true);
+    f.host.toggle();
+    assert!(f.host.is_open() && !f.host.minimized());
+    f.host.toggle();
+    assert!(!f.host.is_open());
+}
+
+#[test]
+fn the_places_are_saved_and_only_the_chosen_one_draws() {
+    use crate::model::doji::Dock;
+    let mut f = fixture();
+    f.host.set_dock(Dock::Sidebar);
+    assert_eq!(f.store.lock().unwrap().doji_window().dock, Dock::Sidebar);
+    // The floating card draws nothing while the sidebar is the place.
+    let mut screen = Screen::new(SCREEN);
+    let floating = settle(&mut screen, &mut f);
+    assert!(!Screen::words(&floating).iter().any(|text| text == "Send"));
+    let mut asked = Output::default();
+    let side = screen.run(Vec::new(), |ui| {
+        let out = show_sidebar(ui, &mut f.host, &mut f.state, &[]);
+        asked.open_settings |= out.open_settings;
+    });
+    assert!(Screen::words(&side).iter().any(|text| text == "Send"));
+    // And the window of its own, filling what it is given.
+    f.host.set_dock(Dock::Window);
+    let own = screen.run(Vec::new(), |ui| {
+        show_window(ui, &mut f.host, &mut f.state, &[]);
+    });
+    assert!(Screen::words(&own).iter().any(|text| text == "Send"));
+    let sidebar_again = screen.run(Vec::new(), |ui| {
+        show_sidebar(ui, &mut f.host, &mut f.state, &[]);
+    });
+    assert!(
+        !Screen::words(&sidebar_again)
+            .iter()
+            .any(|text| text == "Send")
+    );
+}
+
+/// The three places, shrunk and not: `DEGENVIEW_GALLERY_DIR=<dir> cargo test -p degenview --lib
+/// doji_docks_gallery -- --ignored`.
+#[test]
+#[ignore = "writes pictures"]
+fn doji_docks_gallery() {
+    use crate::model::doji::Dock;
+    let mut f = fixture();
+    f.host.set_mode(Mode::Act);
+    f.host
+        .send("Which of my charts is closest to its 50-day average?");
+    let until = Instant::now() + Duration::from_secs(5);
+    while f.host.is_running() {
+        f.host.poll();
+        assert!(Instant::now() < until);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    let mut screen = Screen::new(SCREEN);
+    f.host.set_minimized(true);
+    let ball = settle(&mut screen, &mut f);
+    screen.save("doji-ball", ball);
+    f.host.set_minimized(false);
+    f.host.set_dock(Dock::Sidebar);
+    let mut asked = Output::default();
+    let mut last = screen.run(Vec::new(), |ui| {
+        show_sidebar(ui, &mut f.host, &mut f.state, &[]);
+    });
+    for _ in 0..3 {
+        last = screen.run(Vec::new(), |ui| {
+            show_sidebar(ui, &mut f.host, &mut f.state, &[]);
+        });
+    }
+    let _ = &mut asked;
+    screen.save("doji-sidebar", last);
+}
+
+#[test]
+fn the_typing_dots_rise_in_turn_and_rest() {
+    use super::transcript::dot_lift;
+    // Each dot rises and falls inside a beat and rests for the other half.
+    let lifts = |dot| {
+        (0..120)
+            .map(|step| dot_lift(step as f64 * 0.01, dot))
+            .collect::<Vec<_>>()
+    };
+    for dot in 0..3 {
+        let lifts = lifts(dot);
+        assert!(lifts.iter().all(|lift| (0.0..=1.0).contains(lift)));
+        assert!(
+            lifts.iter().any(|lift| *lift > 0.95),
+            "dot {dot} never rises"
+        );
+        assert!(lifts.contains(&0.0), "dot {dot} never rests");
+    }
+    // The second dot is behind the first.
+    let peak = |dot| lifts(dot).iter().position(|lift| *lift > 0.99).unwrap();
+    assert!(peak(1) > peak(0));
+    assert!(peak(2) > peak(1));
 }

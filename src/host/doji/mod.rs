@@ -14,7 +14,7 @@ pub use claude::{Driver as ClaudeDriver, Link as ClaudeLink, StartRequest as Cla
 pub use view::{Item, Notice, StepState, ToolStep, View};
 
 use crate::clock::now_ms;
-use crate::model::doji::{Source, WindowPrefs};
+use crate::model::doji::{Dock, Source, WindowPrefs};
 use crate::service::doji::claude::Status as ClaudeStatus;
 use crate::service::doji::model::ApiModel;
 use crate::service::keychain::ai_keys::{self, AiKeyStore};
@@ -283,19 +283,74 @@ impl DojiHost {
         }
     }
 
+    /// The toolbar button and the shortcut: shows the assistant, hides it, or brings a ball back
+    /// to a card.
     pub fn toggle(&mut self) {
-        self.set_open(!self.window.open);
+        if self.window.open && self.window.dock == Dock::Floating && self.window.minimized {
+            self.set_minimized(false);
+        } else {
+            self.set_open(!self.window.open);
+        }
+    }
+
+    /// Whether the chat is on screen to ask its own questions: open, and not shrunk to a ball.
+    pub fn shows_chat(&self) -> bool {
+        self.window.open && !(self.window.dock == Dock::Floating && self.window.minimized)
     }
 
     /// Where the window was left. Saved once, not on every frame of a drag: call it when the
     /// pointer is let go.
     pub fn set_placement(&mut self, window: WindowPrefs) {
+        // Only where the card floats and how big it is comes in: the rest is the host's.
         let window = WindowPrefs {
-            open: self.window.open,
-            ..window
+            x: window.x,
+            y: window.y,
+            width: window.width,
+            height: window.height,
+            ..self.window
         };
         if window != self.window {
             self.window = window;
+            self.save_window();
+        }
+    }
+
+    /// Where the assistant sits: floating over the app, in a sidebar or in a window of its own.
+    pub fn dock(&self) -> Dock {
+        self.window.dock
+    }
+
+    pub fn set_dock(&mut self, dock: Dock) {
+        if self.window.dock != dock {
+            self.window.dock = dock;
+            self.save_window();
+        }
+    }
+
+    /// The floating card is shrunk to a ball.
+    pub fn minimized(&self) -> bool {
+        self.window.minimized
+    }
+
+    pub fn set_minimized(&mut self, minimized: bool) {
+        if self.window.minimized != minimized {
+            self.window.minimized = minimized;
+            self.save_window();
+        }
+    }
+
+    /// Where the ball was left, as shares of the free room (see `WindowPrefs`).
+    pub fn set_ball(&mut self, x: f32, y: f32) {
+        if (self.window.ball_x, self.window.ball_y) != (x, y) {
+            self.window.ball_x = x;
+            self.window.ball_y = y;
+            self.save_window();
+        }
+    }
+
+    pub fn set_sidebar_width(&mut self, width: f32) {
+        if (self.window.sidebar_width - width).abs() > 0.5 {
+            self.window.sidebar_width = width;
             self.save_window();
         }
     }

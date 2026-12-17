@@ -34,6 +34,27 @@ Open with the toolbar's button (`ToolbarAction::ToggleDoji`, lit while open), Vi
 the keyboard when the window opens; Enter sends, Shift+Enter adds a line, nothing leaks to the chart
 shortcuts while it has focus.
 
+### Three places (`Dock`)
+
+`WindowPrefs.dock` is where Doji sits; the header's layout menu (`body::dock_menu`) changes it, and
+every part of the window is the same chat (`ui/doji/mod.rs::chat`: header, transcript, composer):
+
+- **Floating** (default): the card above. The header's minus shrinks it to a **ball**
+  (`WindowPrefs.minimized`, `ui/doji/ball.rs`): 48 pt disc with Doji's mark, dragged anywhere
+  (`ball_x`/`ball_y`, shares of the free room, saved on release), a click opens the card again. It
+  shows an arc while Doji works and an orange dot while a question of its tools waits (a ball cannot
+  ask: `DojiHost::shows_chat` is false, so the modal of `ui::mcp::confirmation` asks). The toolbar
+  button / ⌘J on a ball opens the card first, and closes it only when it is already a card.
+- **Sidebar**: `egui::Panel::right("doji-sidebar")` (`show_sidebar`), mounted by
+  `app::window::show_window` between the tab bar and the tab, so it sits beside the watchlist. Drawn
+  by **every** window of the app (not only the focused one: it would vanish whenever another program
+  has the focus); the chat state is shared. Width saved as `sidebar_width` once the edge is let go.
+- **Separate window**: a deferred viewport (`app::window::sync_doji_viewport`, id
+  `degenview-doji`) with the branded title bar, drawn by `show_window`, open while the dock is
+  `Window` and the assistant is open. Closing it closes Doji (`open = false`).
+
+While Doji works the transcript shows a typing indicator, three dots in a bubble on Doji's side.
+
 ## Ask and Act
 
 The switch under the chat is `Mode::{Ask, Act}`, saved as `doji.prefs`. The mode is enforced where

@@ -156,6 +156,8 @@ pub enum Icon {
     ArrowUpDown,
     SpeakerWave,
     MacWindow,
+    /// A window with a panel along its right edge: a sidebar.
+    SidebarRight,
     InfoCircle,
     /// A ring around a dot: where a take-profit sits.
     Target,
@@ -2413,6 +2415,15 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
                 circle(p(x, 4.05), 0.55, true);
             }
         }
+        Icon::SidebarRight => {
+            painter.rect_stroke(
+                rect_of(p(1.5, 2.5), p(14.5, 13.5)),
+                round(2.0),
+                stroke,
+                StrokeKind::Middle,
+            );
+            line(&[p(10.2, 2.8), p(10.2, 13.2)]);
+        }
         Icon::InfoCircle => {
             circle(p(8.0, 8.0), 7.0, true);
             let knock = Stroke::new((1.6 * scale).max(1.0), Color32::from_black_alpha(200));
@@ -2829,6 +2840,7 @@ mod tests {
             ArrowUpDown,
             SpeakerWave,
             MacWindow,
+            SidebarRight,
             InfoCircle,
             Target,
             Shield,

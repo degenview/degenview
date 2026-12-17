@@ -84,6 +84,7 @@ mod tests {
             y: 0.5,
             width: 420.0,
             height: 500.0,
+            ..WindowPrefs::default()
         };
         store.set_doji_window(&moved).unwrap();
         assert_eq!(store.doji_window(), moved);

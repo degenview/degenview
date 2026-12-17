@@ -144,20 +144,67 @@ pub(super) fn show(
     }
 }
 
+/// Doji is working: three dots that rise and fall in turn in a bubble on its side, as a chat app
+/// shows that the other end is typing. While a stop is under way the bubble says so instead.
 fn thinking(ui: &mut Ui, stopping: bool) {
-    ui.horizontal(|ui| {
-        ui.add(LoadingIndicator::new().size(24.0));
-        ui.label(kit::text(
-            if stopping {
-                tr!("Stopping…")
-            } else {
-                tr!("Thinking…")
-            },
-            kit::size::BODY,
-            kit::REGULAR,
-            theme::text_secondary(),
-        ));
+    ui.with_layout(Layout::top_down(Align::Min), |ui| {
+        egui::Frame::new()
+            .fill(theme::ink(7))
+            .stroke(egui::Stroke::new(1.0, kit::hairline()))
+            .corner_radius(CornerRadius {
+                nw: 14,
+                ne: 14,
+                sw: 4,
+                se: 14,
+            })
+            .inner_margin(Margin::symmetric(14, 10))
+            .show(ui, |ui| {
+                if stopping {
+                    ui.add(
+                        egui::Label::new(kit::text(
+                            tr!("Stopping…"),
+                            kit::size::BODY,
+                            kit::REGULAR,
+                            theme::text_secondary(),
+                        ))
+                        .selectable(false),
+                    );
+                    return;
+                }
+                typing_dots(ui);
+            });
     });
+}
+
+/// How far a dot rises at `time` seconds, 0 to 1: each dot of three is a third of a beat behind
+/// the one before, and rests for the rest of the beat.
+pub(super) fn dot_lift(time: f64, dot: usize) -> f32 {
+    const BEAT: f64 = 1.2;
+    let phase = (time / BEAT - dot as f64 * 0.16).rem_euclid(1.0);
+    if phase < 0.5 {
+        ((phase * 2.0) * std::f64::consts::PI).sin() as f32
+    } else {
+        0.0
+    }
+}
+
+fn typing_dots(ui: &mut Ui) {
+    const RADIUS: f32 = 3.2;
+    const GAP: f32 = 9.0;
+    const RISE: f32 = 4.0;
+    let (rect, _) =
+        ui.allocate_exact_size(vec2(RADIUS * 2.0 + 2.0 * GAP + 2.0, 16.0), Sense::hover());
+    let time = ui.input(|input| input.time);
+    for dot in 0..3 {
+        let lift = dot_lift(time, dot);
+        let centre = pos2(
+            rect.left() + RADIUS + dot as f32 * GAP,
+            rect.center().y + RISE / 2.0 - lift * RISE,
+        );
+        let tint = theme::with_alpha(theme::text_secondary(), 0.45 + 0.45 * lift);
+        ui.painter().circle_filled(centre, RADIUS, tint);
+    }
+    ui.ctx().request_repaint();
 }
 
 /// How much of the window's width a bubble may take, so the other side stays visible.
