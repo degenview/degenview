@@ -12,6 +12,7 @@ pub mod anthropic;
 pub mod openai;
 pub mod prefs;
 pub mod report;
+pub mod responses;
 #[cfg(test)]
 pub mod sample;
 pub mod sse;
@@ -568,12 +569,9 @@ impl HttpProvider {
     fn chat_request(&self, request: &ChatRequest) -> WireRequest {
         let key = self.api_key.as_deref();
         match self.kind {
-            ProviderKind::OpenAi => {
-                openai::build(openai::Flavor::OpenAi, &self.base_url, key, request)
-            }
-            ProviderKind::Compatible => {
-                openai::build(openai::Flavor::Compatible, &self.base_url, key, request)
-            }
+            // OpenAI's reasoning models take function tools only on the Responses API.
+            ProviderKind::OpenAi => responses::build(&self.base_url, key, request),
+            ProviderKind::Compatible => openai::build(&self.base_url, key, request),
             ProviderKind::Anthropic => {
                 anthropic::build(&self.base_url, key.unwrap_or_default(), request)
             }
@@ -695,7 +693,15 @@ impl LlmProvider for HttpProvider {
                 cancel,
                 on_text,
             ),
-            _ => run_turn(reader, openai::OpenAiDecoder::default(), cancel, on_text),
+            ProviderKind::OpenAi => run_turn(
+                reader,
+                responses::ResponsesDecoder::default(),
+                cancel,
+                on_text,
+            ),
+            ProviderKind::Compatible => {
+                run_turn(reader, openai::OpenAiDecoder::default(), cancel, on_text)
+            }
         };
         result.map_err(|error| self.scrub_error(error))
     }

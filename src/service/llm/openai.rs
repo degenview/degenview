@@ -1,37 +1,23 @@
 //! OpenAI's chat completions wire format, which most other hosts (OpenRouter, Ollama, LM Studio,
-//! Groq, ...) copy. Request building and stream decoding are pure; `HttpProvider` does the I/O.
+//! Groq, ...) copy: what `Compatible` hosts are spoken to in. OpenAI itself is spoken to in the
+//! Responses API (`responses`). Request building and stream decoding are pure; `HttpProvider` does
+//! the I/O.
 
 use super::sse::Event;
 use super::{ChatMessage, ChatRequest, Decoder, LlmError, Role, Step, ToolCall, WireRequest};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
-/// OpenAI's own reasoning models reject `max_tokens`; the copies only know it.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Flavor {
-    OpenAi,
-    Compatible,
-}
-
-pub fn build(
-    flavor: Flavor,
-    base_url: &str,
-    api_key: Option<&str>,
-    request: &ChatRequest,
-) -> WireRequest {
+pub fn build(base_url: &str, api_key: Option<&str>, request: &ChatRequest) -> WireRequest {
     let mut messages = vec![json!({"role": "system", "content": request.system})];
     for message in &request.messages {
         push_message(&mut messages, message);
     }
-    let limit_field = match flavor {
-        Flavor::OpenAi => "max_completion_tokens",
-        Flavor::Compatible => "max_tokens",
-    };
     let mut body = json!({
         "model": request.model,
         "messages": messages,
         "stream": true,
-        limit_field: request.max_tokens,
+        "max_tokens": request.max_tokens,
     });
     if !request.tools.is_empty() {
         body["tools"] = request
@@ -125,7 +111,7 @@ pub fn models_request(base_url: &str, api_key: Option<&str>) -> WireRequest {
     }
 }
 
-fn auth_headers(api_key: Option<&str>) -> Vec<(String, String)> {
+pub(super) fn auth_headers(api_key: Option<&str>) -> Vec<(String, String)> {
     let mut headers = vec![("content-type".to_owned(), "application/json".to_owned())];
     if let Some(key) = api_key.filter(|key| !key.is_empty()) {
         headers.push(("authorization".to_owned(), format!("Bearer {key}")));
@@ -256,12 +242,7 @@ mod tests {
 
     #[test]
     fn the_request_puts_the_system_prompt_first_and_streams() {
-        let wire = build(
-            Flavor::OpenAi,
-            "https://api.openai.com/v1/",
-            Some("k"),
-            &request(),
-        );
+        let wire = build("https://api.openai.com/v1/", Some("k"), &request());
         assert_eq!(wire.url, "https://api.openai.com/v1/chat/completions");
         assert!(
             wire.headers
@@ -272,21 +253,15 @@ mod tests {
         assert_eq!(body["messages"][0]["role"], "system");
         assert_eq!(body["messages"][1]["content"], "hi");
         assert_eq!(body["messages"][2]["role"], "assistant");
-        assert_eq!(body["max_completion_tokens"], 100);
-        assert!(body.get("max_tokens").is_none());
+        assert_eq!(body["max_tokens"], 100);
+        assert!(body.get("max_completion_tokens").is_none());
     }
 
     #[test]
-    fn a_compatible_host_gets_max_tokens_and_no_header_without_a_key() {
-        let wire = build(
-            Flavor::Compatible,
-            "http://localhost:11434/v1",
-            None,
-            &request(),
-        );
+    fn a_host_without_a_key_gets_no_authorization_header() {
+        let wire = build("http://localhost:11434/v1", None, &request());
         let body: Value = serde_json::from_slice(&wire.body).unwrap();
         assert_eq!(body["max_tokens"], 100);
-        assert!(body.get("max_completion_tokens").is_none());
         assert!(wire.headers.iter().all(|(name, _)| name != "authorization"));
     }
 
@@ -351,12 +326,7 @@ mod tests {
 
     #[test]
     fn a_request_without_tools_has_no_tools_field() {
-        let wire = build(
-            Flavor::OpenAi,
-            "https://api.openai.com/v1",
-            Some("k"),
-            &request(),
-        );
+        let wire = build("https://api.openai.com/v1", Some("k"), &request());
         let body: Value = serde_json::from_slice(&wire.body).unwrap();
         assert!(body.get("tools").is_none());
     }
@@ -365,12 +335,7 @@ mod tests {
     fn tools_are_sent_as_functions() {
         let mut with_tools = request();
         with_tools.tools = vec![lookup_tool()];
-        let wire = build(
-            Flavor::OpenAi,
-            "https://api.openai.com/v1",
-            Some("k"),
-            &with_tools,
-        );
+        let wire = build("https://api.openai.com/v1", Some("k"), &with_tools);
         let body: Value = serde_json::from_slice(&wire.body).unwrap();
         assert_eq!(body["tools"][0]["type"], "function");
         assert_eq!(body["tools"][0]["function"]["name"], "lookup");
@@ -411,12 +376,7 @@ mod tests {
                 },
             ]),
         ];
-        let wire = build(
-            Flavor::OpenAi,
-            "https://api.openai.com/v1",
-            Some("k"),
-            &with_history,
-        );
+        let wire = build("https://api.openai.com/v1", Some("k"), &with_history);
         let body: Value = serde_json::from_slice(&wire.body).unwrap();
         let messages = body["messages"].as_array().unwrap();
         // system, user, assistant, one tool message per result
@@ -451,12 +411,7 @@ mod tests {
                 ..ToolResult::default()
             }]),
         ];
-        let wire = build(
-            Flavor::OpenAi,
-            "https://api.openai.com/v1",
-            Some("k"),
-            &with_picture,
-        );
+        let wire = build("https://api.openai.com/v1", Some("k"), &with_picture);
         let body: Value = serde_json::from_slice(&wire.body).unwrap();
         let messages = body["messages"].as_array().unwrap();
         // system, user, the tool message, then the picture

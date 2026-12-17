@@ -112,3 +112,11 @@ fn stopping_kills_the_process() {
     assert_eq!(result, Err(ModelError::Cancelled));
     assert!(!chat.alive());
 }
+
+#[test]
+#[ignore = "runs the installed Claude Code"]
+fn live_probe_finds_the_installed_claude() {
+    let status = probe();
+    println!("{status:?}");
+    assert!(matches!(status, Status::Ready { .. }), "{status:?}");
+}

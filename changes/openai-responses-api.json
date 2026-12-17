@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 6,
+    "text": {
+      "en": "AI assistants (Pine Studio and Doji) work again with OpenAI's GPT-5 models. They used to fail with \"Function tools with reasoning_effort are not supported\".",
+      "de": "Die KI-Assistenten (Pine Studio und Doji) funktionieren wieder mit OpenAIs GPT-5-Modellen. Zuvor scheiterten sie mit „Function tools with reasoning_effort are not supported“.",
+      "es": "Los asistentes de IA (Pine Studio y Doji) vuelven a funcionar con los modelos GPT-5 de OpenAI. Antes fallaban con «Function tools with reasoning_effort are not supported».",
+      "hi": "AI असिस्टेंट (Pine Studio और Doji) अब OpenAI के GPT-5 मॉडल के साथ फिर से काम करते हैं। पहले वे \"Function tools with reasoning_effort are not supported\" त्रुटि के साथ विफल हो जाते थे।",
+      "pl": "Asystenci AI (Pine Studio i Doji) znów działają z modelami GPT-5 od OpenAI. Wcześniej kończyli się błędem „Function tools with reasoning_effort are not supported”.",
+      "ru": "ИИ-помощники (Pine Studio и Doji) снова работают с моделями GPT-5 от OpenAI. Раньше они завершались ошибкой «Function tools with reasoning_effort are not supported».",
+      "zh": "AI 助手（Pine Studio 和 Doji）现在可以再次使用 OpenAI 的 GPT-5 模型。此前它们会报错“Function tools with reasoning_effort are not supported”。",
+      "zh-Hant": "AI 助理（Pine Studio 和 Doji）現在可以再次使用 OpenAI 的 GPT-5 模型。先前它們會出現錯誤「Function tools with reasoning_effort are not supported」。"
+    }
+  }
+]

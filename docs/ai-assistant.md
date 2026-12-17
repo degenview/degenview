@@ -33,9 +33,15 @@ own API key**. This page records what exists, why it is shaped this way, and wha
 `ProviderKind` is `OpenAi`, `Anthropic` and `Compatible` (any host that copies OpenAI's chat
 completions API: OpenRouter, Ollama, LM Studio, Groq, ...).
 
-- OpenAI: `POST {base}/chat/completions`, `Authorization: Bearer`, `max_completion_tokens` (its
-  reasoning models reject `max_tokens`).
-- Compatible: the same, with `max_tokens`, and the key is optional (a local server has none).
+- OpenAI: `POST {base}/responses` (`service/llm/responses`), `Authorization: Bearer`, the system
+  prompt as `instructions`, `store: false`, `max_output_tokens`. Not chat completions: OpenAI's
+  reasoning models (GPT-5 and later) answer a request with function tools there with HTTP 400
+  ("Function tools with reasoning_effort are not supported ... use /v1/responses") unless reasoning is
+  off, which the older ones do not allow. Calls are `function_call` items and answers
+  `function_call_output` items; the stream is `response.output_text.delta`, `function_call` items
+  with `response.function_call_arguments.delta`, and `response.completed` / `response.incomplete`.
+- Compatible: `POST {base}/chat/completions`, with `max_tokens`, and the key is optional (a local
+  server has none).
 - Anthropic: `POST {base}/v1/messages`, `x-api-key`, `anthropic-version: 2023-06-01`, top-level
   `system`.
 - Both stream server-sent events. `sse::read_events` frames them; `openai::OpenAiDecoder` and
@@ -79,7 +85,7 @@ that only chats keeps the default `stream_turn`, which wraps `stream_chat` and n
 - **Anthropic**: `tools[].input_schema`; a `tool_use` block arrives as `content_block_start` (its `input`
   is a placeholder, ignored) and `input_json_delta` fragments, joined per block index; results are
   `tool_result` blocks first in a user message, with `is_error` set when the call failed.
-- **OpenAI and compatible hosts**: `tools[].function.parameters`; `delta.tool_calls` fragments joined by
+- **Compatible hosts (chat completions)**: `tools[].function.parameters`; `delta.tool_calls` fragments joined by
   `index` (a host that sends each whole call at index 0 with a new id is split, and a missing id is
   made up as `call_N`); results are one `role: "tool"` message each, with a failure marked "Error: "
   in its text because the format has no flag. Arguments are a string of JSON there.

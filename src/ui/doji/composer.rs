@@ -20,7 +20,14 @@ pub(super) fn show(ui: &mut Ui, host: &mut DojiHost, state: &mut State, output: 
     let _ = output;
     let id = Id::unique("doji-input");
     let running = host.is_running();
-    let ready = host.disclosed() && host.problem().is_none();
+    let problem = host.problem();
+    if problem == Some(crate::host::doji::Problem::ClaudeChecking) {
+        // The look at Claude Code runs on a thread that cannot wake the window: ask again soon, or
+        // Send stays grey until something else repaints.
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(250));
+    }
+    let ready = host.disclosed() && problem.is_none();
     let can_send = ready && !running && !host.draft().trim().is_empty();
     // Enter sends and Shift+Enter adds a line, except while an input method composes text, where
     // Enter confirms the composition.
