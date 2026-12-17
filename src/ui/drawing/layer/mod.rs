@@ -55,7 +55,7 @@ use crate::ui::chart::card::PriceScale;
 use crate::ui::kit::click;
 use degenview_market_core::{Kline, Timeframe};
 use edit::{BoxHandle, Part};
-use eframe::egui::{self, Color32, CursorIcon, Painter, PointerButton, Pos2, Rect, Response};
+use eframe::egui::{self, Color32, CursorIcon, Painter, PointerButton, Pos2, Rect, Response, Vec2};
 use shape::Screen;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -1215,7 +1215,49 @@ impl DrawingLayer {
             self.duplicate_selection(frame, proj);
             return;
         }
-        if self.gesture.is_none() && !typing {
+        if self.gesture.is_none() && !typing && !frame.selected.is_empty() {
+            let (left, right, up, down) = ui.input(|input| {
+                (
+                    input.key_pressed(egui::Key::ArrowLeft),
+                    input.key_pressed(egui::Key::ArrowRight),
+                    input.key_pressed(egui::Key::ArrowUp),
+                    input.key_pressed(egui::Key::ArrowDown),
+                )
+            });
+            if left || right || up || down {
+                let mut commands = Vec::new();
+                for id in &frame.selected {
+                    if let Some(drawing) = frame.drawings.iter().find(|d| d.id() == *id)
+                        && !drawing.locked()
+                    {
+                        let mut moved = drawing.clone();
+                        let delta_x = if left {
+                            -proj.slot_width
+                        } else if right {
+                            proj.slot_width
+                        } else {
+                            0.0
+                        };
+                        let delta_y = if up {
+                            -10.0
+                        } else if down {
+                            10.0
+                        } else {
+                            0.0
+                        };
+                        if delta_x != 0.0 || delta_y != 0.0 {
+                            edit::translate(&mut moved, Vec2::new(delta_x, delta_y), proj);
+                            commands.push(DrawingCommand::Replace {
+                                id: *id,
+                                drawing: moved,
+                            });
+                        }
+                    }
+                }
+                if !commands.is_empty() {
+                    frame.commands.extend(commands);
+                }
+            }
             if (delete || backspace) && !frame.selected.is_empty() {
                 let ids = frame.selected.clone();
                 frame.remove(&ids);
