@@ -8,7 +8,7 @@ use super::{MAX_SOURCE_CHARS, find_script};
 use crate::clock::now_ms;
 use crate::host::pine::backtest::{
     JobSpec, JobState, JobStatus, MAX_BACKTEST_BARS, RowResult, SettingOverrides, compile_strategy,
-    report_detail,
+    rebuild_row_detail, report_detail,
 };
 use crate::mcp::backtests::{BacktestJob, MAX_JOBS};
 use crate::mcp::bridge::McpError;
@@ -53,6 +53,10 @@ const FUNDING_TIMING_NOTE: &str = "Funding is timed to the bar: a position pays 
      bar. Liquidation is checked on the run before funding, so funding draining the margin does \
      not make a row liquidated.";
 const DETAIL_FUNDING_NOTE: &str = "This report excludes funding; the table's figures include it.";
+/// What a light job's row detail says when its rebuilt report is not what the table says.
+const DIFFERS_NOTE: &str = "This report was rebuilt by running the row again and differs from the \
+     table: the run did not come out the same again (request.security data that changed since, or \
+     a script that reads the clock or other changing state).";
 /// The same, when the job was given a leverage.
 const MARK_PRICE_NOTE: &str =
     "Liquidation is checked on last (candle) prices, not on the exchange's mark price.";
@@ -135,6 +139,14 @@ pub struct StartBacktestParams {
     /// Whether the figures of Binance perpetuals (`.P`) include their funding payments, from
     /// Binance's funding rates. Default true. Each row says how much funding it paid or received.
     pub funding: Option<bool>,
+    /// Keep each finished row's report (default true). With false the job keeps only the metrics,
+    /// which saves memory on big sweeps; a row's full report is then rebuilt by running that row
+    /// again when `degenview_get_backtest` is called with its `row`. A light job keeps each
+    /// market's bars in memory while the job is retained (up to 2 hours; about 17 MB per market
+    /// at the 300000-bar cap), and lets them go when no row can be rebuilt. If the run does not
+    /// come out the same again (request.security data changed since, a script that reads the
+    /// clock), the rebuilt detail may differ from the table; the answer's notes say so.
+    pub keep_detail: Option<bool>,
 }
 
 /// What a row can be ordered by.
@@ -267,6 +279,7 @@ struct StartPlan {
     split_at: Option<i64>,
     refresh_history: bool,
     funding: bool,
+    keep_detail: bool,
 }
 
 fn time_arg(name: &str, text: &str) -> Result<i64, McpError> {
@@ -460,6 +473,7 @@ fn plan_start(
         split_at,
         refresh_history: params.refresh_history.unwrap_or(false),
         funding: params.funding.unwrap_or(true),
+        keep_detail: params.keep_detail.unwrap_or(true),
     };
     Ok((strategy, plan))
 }
@@ -559,6 +573,7 @@ fn build_spec(
         own_data_allowed,
         refresh_history: plan.refresh_history,
         funding: plan.funding,
+        keep_detail: plan.keep_detail,
     })
 }
 
@@ -768,6 +783,7 @@ impl DegenViewMcp {
                             outcome.raw_base.clone(),
                             outcome.months.clone(),
                             outcome.funding_applied,
+                            outcome.rebuildable,
                         ),
                         outcome.metrics.bars,
                         outcome.metrics.first_bar_time,
@@ -788,6 +804,7 @@ impl DegenViewMcp {
                 range,
                 bar_count: bars,
                 funding_applied: false,
+                detail_differs: false,
                 months: None,
             };
         let (report, bars, first, last) = match outcome {
@@ -826,7 +843,44 @@ impl DegenViewMcp {
             }
             Some(Ok(found)) => found,
         };
-        let (report, equity_points_total, metrics, months, funding_applied) = report;
+        let (report, equity_points_total, metrics, months, funding_applied, rebuildable) = report;
+        // A light job's row has no report kept: run it again (off the async threads, under the
+        // script-job limit), keeping the result on the row for the next read.
+        let mut detail_differs = false;
+        let report = match report {
+            None if rebuildable => {
+                let state = job.state_handle();
+                let rebuilt = self
+                    .pine_task(client, Permission::PineBacktestsRun, move || {
+                        Ok(rebuild_row_detail(&state, market, param_set))
+                    })
+                    .await?;
+                // The rerun may have read the user's own data: check again for what is shown.
+                self.may_see_rows(client, job.state().reads_own_data)?;
+                match rebuilt {
+                    Ok(rebuilt) => {
+                        detail_differs = rebuilt.differs;
+                        Some(rebuilt.report)
+                    }
+                    Err(reason) => {
+                        return Ok(BacktestRowReport {
+                            months: Some(months),
+                            ..wrap(
+                                unavailable(
+                                    &format!("The detail could not be rebuilt: {reason}"),
+                                    &job.id,
+                                    row,
+                                    trades_offset,
+                                ),
+                                range(first, last),
+                                bars,
+                            )
+                        });
+                    }
+                }
+            }
+            other => other,
+        };
         let Some(report) = report else {
             return Ok(BacktestRowReport {
                 months: Some(months),
@@ -891,6 +945,7 @@ impl DegenViewMcp {
         };
         Ok(BacktestRowReport {
             funding_applied,
+            detail_differs,
             months: Some(months),
             ..wrap(report, range(first, last), bars)
         })
@@ -949,7 +1004,7 @@ impl GetBacktestResult {
 impl DegenViewMcp {
     #[tool(
         name = "degenview_start_backtest",
-        description = "Run a Pine strategy headlessly, in the background, over 1 to 8 markets and a list of input sets for a period, with no chart. Returns a job_id at once; poll degenview_get_backtest for the table of metrics (one row per market and input set), then read one row in full with its `row`. History is loaded from the provider (up to 300000 bars per market) and kept on disk, so a later job over the same period fetches only the bars it lacks (`refresh_history` loads it again); the run touches no chart, saved script, paper account or alert. markets times param_sets is at most 200. `leverage` is the exchange's leverage: rows that would be liquidated at it, or whose entries take a position larger than it allows, are invalid; so are rows whose account is wiped out, and rows of a market that trades around the clock (crypto) whose history has gaps (other markets' closed hours are no gaps); invalid rows sort last. On its entry bar a position is checked for liquidation only when it filled at the bar's open. One row (a market with one input set) may read at most 8 distinct request.security series (past that, that row fails), and a script that reads the user's own data needs data_sources.read. Binance perpetuals (.P) include their funding payments from Binance's funding rates unless `funding` is false; each row gives its `funding` and `net_profit_without_funding`, and a row's detail stays the raw report the chart would show. Funding is timed to the bar (a position pays the events from the open of the bar it filled in), and liquidation is checked before funding. Liquidation uses last prices, not mark price; the job's notes say which markets include funding and what is left out. One job runs at a time; up to 8 jobs are kept, finished ones for two hours. Saved scripts need pine.scripts.read too.",
+        description = "Run a Pine strategy headlessly, in the background, over 1 to 8 markets and a list of input sets for a period, with no chart. Returns a job_id at once; poll degenview_get_backtest for the table of metrics (one row per market and input set), then read one row in full with its `row`. History is loaded from the provider (up to 300000 bars per market) and kept on disk, so a later job over the same period fetches only the bars it lacks (`refresh_history` loads it again); the run touches no chart, saved script, paper account or alert. markets times param_sets is at most 200. `keep_detail=false` keeps only each row's metrics, which saves memory on big sweeps; a row's report is then rebuilt on request by running it again (the job keeps each market's bars in memory while it is retained, up to 2 hours, and its notes warn if the rebuilt detail differs from the table). `leverage` is the exchange's leverage: rows that would be liquidated at it, or whose entries take a position larger than it allows, are invalid; so are rows whose account is wiped out, and rows of a market that trades around the clock (crypto) whose history has gaps (other markets' closed hours are no gaps); invalid rows sort last. On its entry bar a position is checked for liquidation only when it filled at the bar's open. One row (a market with one input set) may read at most 8 distinct request.security series (past that, that row fails), and a script that reads the user's own data needs data_sources.read. Binance perpetuals (.P) include their funding payments from Binance's funding rates unless `funding` is false; each row gives its `funding` and `net_profit_without_funding`, and a row's detail stays the raw report the chart would show. Funding is timed to the bar (a position pays the events from the open of the bar it filled in), and liquidation is checked before funding. Liquidation uses last prices, not mark price; the job's notes say which markets include funding and what is left out. One job runs at a time; up to 8 jobs are kept, finished ones for two hours. Saved scripts need pine.scripts.read too.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,
@@ -1007,12 +1062,12 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_get_backtest",
-        description = "Read backtest jobs. Without job_id: the jobs held. With job_id: the job's status (queued, loading_data, running, done, failed, cancelled), progress, warnings, notes (which perpetuals include funding and which do not, and mark price with a leverage) and a table of rows, one per market and input set, with metrics (among them Sharpe, Sortino and Calmar ratios and stats per calendar year), valid, invalid_reasons and warnings, liquidations (when a leverage was given) or the error that failed the row. Rows are ordered by market, then input set, or by `sort_by` largest first (smallest with `ascending`); invalid rows and failed rows always come after valid ones. A job whose script read the user's own data is shown only to a credential with data_sources.read, and a saved script's id and name only to one with pine.scripts.list. Rows appear as they finish, so poll until the status is done. With job_id and row: that row's full report in the shape of degenview_get_pine_report (context.kind on_demand) plus the return of each calendar month, with a page of trades and optionally the equity curve. Nothing is run by this call.",
+        description = "Read backtest jobs. Without job_id: the jobs held. With job_id: the job's status (queued, loading_data, running, done, failed, cancelled), progress, warnings, notes (which perpetuals include funding and which do not, and mark price with a leverage) and a table of rows, one per market and input set, with metrics (among them Sharpe, Sortino and Calmar ratios and stats per calendar year), valid, invalid_reasons and warnings, liquidations (when a leverage was given) or the error that failed the row. Rows are ordered by market, then input set, or by `sort_by` largest first (smallest with `ascending`); invalid rows and failed rows always come after valid ones. A job whose script read the user's own data is shown only to a credential with data_sources.read, and a saved script's id and name only to one with pine.scripts.list. Rows appear as they finish, so poll until the status is done. With job_id and row: that row's full report in the shape of degenview_get_pine_report (context.kind on_demand) plus the return of each calendar month, with a page of trades and optionally the equity curve. Nothing is run by this call, except that a row of a job started with keep_detail=false is run again to rebuild its report, which may load request.security data from the provider (once while the job's memory budget holds it; the notes say when the rebuilt report differs from the table; if too many script requests are running the call fails and can be repeated).",
         annotations(
             read_only_hint = true,
             destructive_hint = false,
             idempotent_hint = true,
-            open_world_hint = false
+            open_world_hint = true
         )
     )]
     async fn get_backtest(
@@ -1066,6 +1121,9 @@ impl DegenViewMcp {
             if report.funding_applied {
                 notes.push(DETAIL_FUNDING_NOTE.to_owned());
             }
+            if report.detail_differs {
+                notes.push(DIFFERS_NOTE.to_owned());
+            }
             return Ok(Json(GetBacktestResult {
                 row_report: Some(report),
                 notes: Some(notes),
@@ -1097,7 +1155,7 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_cancel_backtest",
-        description = "Stop a backtest job this credential started; another credential's job answers as not found. Rows already finished stay readable with degenview_get_backtest; no further row starts. A market whose history is being loaded finishes loading first, then the job stops. A job that has already ended is left as it is. Safe to repeat.",
+        description = "Stop a backtest job this credential started; another credential's job answers as not found. Rows already finished stay readable with degenview_get_backtest; no further row starts. A market whose history is being loaded finishes loading first, then the job stops. A job that has already ended keeps its table; a light job's (keep_detail=false) rebuilds of row details stop, and its rows' details are no longer rebuilt. Safe to repeat.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,

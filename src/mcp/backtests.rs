@@ -56,6 +56,11 @@ impl BacktestJob {
         self.state().status
     }
 
+    /// The state itself, for work that outlives a borrow of the job (a row rebuilt off-thread).
+    pub fn state_handle(&self) -> Arc<Mutex<JobState>> {
+        self.state.clone()
+    }
+
     pub fn state(&self) -> MutexGuard<'_, JobState> {
         lock(&self.state)
     }
@@ -167,6 +172,7 @@ impl BacktestRegistry {
                 warnings: Vec::new(),
                 reads_own_data: false,
                 funded_markets: Vec::new(),
+                rerun: None,
             })),
             cancel: Arc::new(AtomicBool::new(false)),
             finished: Mutex::new(None),
@@ -287,6 +293,11 @@ fn through_cache(
 
 fn cancel_entry(entry: &mut Entry) {
     if entry.job.is_finished() {
+        // A light job's rebuilds of its rows' details stop too.
+        let rerun = entry.job.state().rerun.clone();
+        if let Some(rerun) = rerun {
+            rerun.cancel();
+        }
         return;
     }
     entry.job.cancel.store(true, Ordering::SeqCst);
@@ -381,6 +392,7 @@ mod tests {
             own_data_allowed: false,
             refresh_history: false,
             funding: false,
+            keep_detail: true,
         }
     }
 

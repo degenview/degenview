@@ -4,8 +4,11 @@
 mod detail;
 mod funding;
 mod history_cache;
+#[cfg(test)]
+mod light_tests;
 mod liquidation;
 mod metrics;
+mod rerun;
 mod run;
 #[cfg(test)]
 mod tests;
@@ -24,6 +27,7 @@ pub use job::{
     FundingFetch, JobSpec, JobState, JobStatus, MAX_BACKTEST_BARS, RangeFetch, RowResult,
     SecurityFactory, kline_security_factory, provider_funding_fetch, provider_range_fetch, run_job,
 };
+pub use rerun::rebuild_row_detail;
 #[cfg(test)]
 pub use run::run_one;
 pub use run::{SettingOverrides, compile_strategy};

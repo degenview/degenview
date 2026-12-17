@@ -7,6 +7,7 @@ use super::liquidation::{Liquidations, liquidations};
 use super::metrics::{
     MonthReturn, RowMetrics, base_metrics, keep_raw_leverage, month_returns, row_metrics, wiped_out,
 };
+use super::rerun::RerunContext;
 use super::run::{SettingOverrides, run_one};
 use crate::clock::now_ms;
 use crate::mcp::types::{BacktestInvalidReason, PineReportMetrics};
@@ -43,7 +44,7 @@ const WARNING_GAPS_FRACTION: f64 = 0.01;
 const LEVERAGE_TOLERANCE: f64 = 0.01;
 /// Distinct `request.security` series one row (a market with one input set) may read.
 const MAX_SECURITY_SERIES: usize = 8;
-const OWN_DATA_REASON: &str = "reads your own data, which needs data_sources.read";
+pub(super) const OWN_DATA_REASON: &str = "reads your own data, which needs data_sources.read";
 
 /// The candles of a market that open in `[start_ms, end_ms)`: the newest `max` of them.
 pub type RangeFetch = Arc<
@@ -113,6 +114,9 @@ pub struct JobSpec {
     pub refresh_history: bool,
     /// Whether the table's figures include the funding of Binance perpetuals.
     pub funding: bool,
+    /// Whether a finished row keeps its report. Without it a row keeps its metrics only and its
+    /// detail is rebuilt on demand (see `rerun`).
+    pub keep_detail: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -146,6 +150,11 @@ pub struct RowOutcome {
     /// The return of each calendar month of the raw report (before funding, as the row's detail
     /// shows it), taken before the equity curve was thinned.
     pub months: Vec<MonthReturn>,
+    /// The report was left out only because the job keeps no detail: it can be rebuilt by running
+    /// the row again. False for a row whose report is kept, and for one with too many trades.
+    pub rebuildable: bool,
+    /// A rebuilt detail does not match the table's figures for the row (see `rerun`).
+    pub detail_differs: bool,
 }
 
 pub struct RowResult {
@@ -169,6 +178,8 @@ pub struct JobState {
     /// Per market, whether funding rates were loaded for it, so its rows include funding. Filled
     /// once every market's history is in; empty before.
     pub funded_markets: Vec<bool>,
+    /// What rebuilds a row's detail; set when a job that keeps no detail has ended.
+    pub rerun: Option<Arc<RerunContext>>,
 }
 
 fn finish_row(state: &Mutex<JobState>, row: RowResult) {
@@ -180,17 +191,17 @@ fn finish_row(state: &Mutex<JobState>, row: RowResult) {
 /// The `request.security` series one row has read. Each row counts its own: input sets of a
 /// market may read series of their own (a timeframe input), and the cap is on what one run reads.
 #[derive(Default)]
-struct RowSeries {
+pub(super) struct RowSeries {
     keys: Mutex<HashSet<SecurityKey>>,
     /// The run asked for a series past [`MAX_SECURITY_SERIES`], so the row fails.
-    over: AtomicBool,
+    pub(super) over: AtomicBool,
 }
 
 /// Serves a run's `request.security` while it has read at most [`MAX_SECURITY_SERIES`] distinct
 /// series; a series past them gets nothing and marks the row.
-struct Capped {
-    inner: Box<dyn SecurityDataProvider>,
-    series: Arc<RowSeries>,
+pub(super) struct Capped {
+    pub(super) inner: Box<dyn SecurityDataProvider>,
+    pub(super) series: Arc<RowSeries>,
 }
 
 impl Capped {
@@ -208,7 +219,7 @@ impl Capped {
     }
 }
 
-fn too_many_series() -> String {
+pub(super) fn too_many_series() -> String {
     format!("uses more than {MAX_SECURITY_SERIES} request.security series")
 }
 
@@ -259,7 +270,7 @@ impl TradeBudget {
     }
 
     /// Takes `trades` from what is left; false, taking nothing, when that is not enough.
-    fn take(&self, trades: usize) -> bool {
+    pub(super) fn take(&self, trades: usize) -> bool {
         self.0
             .try_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
                 left.checked_sub(trades)
@@ -446,7 +457,9 @@ pub(super) fn run_job_within(
                     let outcome = if own && !spec.own_data_allowed {
                         Err(OWN_DATA_REASON.to_string())
                     } else {
-                        outcome.map(|(outcome, report)| keep_detail(outcome, report, budget))
+                        outcome.map(|(outcome, report)| {
+                            keep_detail(outcome, report, budget, spec.keep_detail)
+                        })
                     };
                     lock(&holds).push(hold);
                     let mut state = lock(&state);
@@ -462,6 +475,18 @@ pub(super) fn run_job_within(
         }
     });
     drop(holds);
+
+    // A light job keeps what reruns its rows; with nothing to rebuild (every row failed or was
+    // too big to keep) the bars are let go.
+    let any_rebuildable = lock(&state).rows.iter().any(|row| {
+        row.outcome
+            .as_ref()
+            .is_ok_and(|outcome| outcome.rebuildable)
+    });
+    if !spec.keep_detail && any_rebuildable {
+        let rerun = RerunContext::new(spec, loaded, security);
+        lock(&state).rerun = Some(Arc::new(rerun));
+    }
 
     let mut state = lock(&state);
     state.status = if cancel.load(Ordering::SeqCst) {
@@ -579,17 +604,20 @@ fn run_row(
         months,
         raw_base,
         funding_applied,
+        rebuildable: false,
+        detail_differs: false,
     };
     Ok((outcome, report))
 }
 
 /// Keeps the row's report when it is within [`MAX_DETAILED_TRADES`] and the job's budget still
-/// holds its trades: its equity thinned, its ids and comments cut. Otherwise the metrics stand
-/// alone and a warning says why.
+/// holds its trades, trimmed by [`trim_report`]. Otherwise the metrics stand alone and a warning
+/// says why. A light job (`keep`=false) keeps none and marks the row as one to rebuild.
 fn keep_detail(
     mut outcome: RowOutcome,
     mut report: StrategyReport,
     budget: &TradeBudget,
+    keep: bool,
 ) -> RowOutcome {
     let trades = report.trades.len();
     if trades > MAX_DETAILED_TRADES {
@@ -599,6 +627,11 @@ fn keep_detail(
         ));
         return outcome;
     }
+    if !keep {
+        // The metrics only; the detail is run again when it is asked for.
+        outcome.rebuildable = true;
+        return outcome;
+    }
     if !budget.take(trades) {
         outcome.warnings.push(format!(
             "{trades} closed trades: too many trades to keep the report (the job keeps at most \
@@ -606,6 +639,14 @@ fn keep_detail(
         ));
         return outcome;
     }
+    trim_report(&mut report);
+    outcome.report = Some(Arc::new(report));
+    outcome
+}
+
+/// What a kept report holds: its equity curve thinned to what the detail shows, its ids and
+/// comments cut to [`MAX_TEXT_CHARS`].
+pub(super) fn trim_report(report: &mut StrategyReport) {
     report.equity = thin_equity(&report.equity);
     for trade in &mut report.trades {
         for text in [
@@ -621,8 +662,6 @@ fn keep_detail(
         cut_text(&mut trade.entry_id);
         cut_text(&mut trade.entry_comment);
     }
-    outcome.report = Some(Arc::new(report));
-    outcome
 }
 
 /// Cuts `text` to [`MAX_TEXT_CHARS`] characters, on a character boundary.

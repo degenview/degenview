@@ -1018,6 +1018,11 @@ pub struct BacktestRowReport {
     #[serde(skip)]
     #[schemars(skip)]
     pub funding_applied: bool,
+    /// Whether the report was rebuilt by running a light job's row again and differs from the
+    /// table's figures; the answer's `notes` say so.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub detail_differs: bool,
 }
 
 /// The answer of `degenview_get_backtest`: the job list when no `job_id` was given, a job's status
