@@ -65,6 +65,7 @@ fn spec(markets: &[&str], sets: usize, keep_detail: bool) -> JobSpec {
         refresh_history: false,
         funding: false,
         keep_detail,
+        stop_drawdown_fraction: None,
     }
 }
 
@@ -346,9 +347,10 @@ fn bars_are_let_go_when_no_row_can_be_rebuilt() {
 }
 
 #[test]
-fn a_rebuilt_detail_of_a_funded_row_matches_the_table() {
+fn a_rebuilt_detail_of_a_funded_stopped_row_matches_the_table() {
     let mut light = spec(&["A.P"], 1, false);
     light.funding = true;
+    light.stop_drawdown_fraction = Some(0.001);
     let rates: FundingFetch = Arc::new(|_, _, start, end| {
         const EIGHT_HOURS: i64 = 8 * 3_600_000;
         Ok((0..)
@@ -374,10 +376,14 @@ fn a_rebuilt_detail_of_a_funded_row_matches_the_table() {
         let state = state.lock().unwrap();
         let outcome = state.rows[0].outcome.as_ref().expect("row ran");
         assert!(outcome.funding_applied);
+        assert!(
+            outcome.stopped_at_bar.is_some(),
+            "the run should stop early"
+        );
     }
     // The detail is the raw report, as the chart would show it: it matches the table's raw figures.
     let rebuilt = rebuild_row_detail(&state, 0, 0).expect("rebuilt");
-    assert!(!rebuilt.differs, "a funded row rebuilds as it ran");
+    assert!(!rebuilt.differs, "a funded, stopped row rebuilds as it ran");
 }
 
 #[test]

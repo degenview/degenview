@@ -8,7 +8,7 @@ use super::job::{
     Capped, JobSpec, JobState, MAX_JOB_DETAILED_TRADES, OWN_DATA_REASON, RowSeries,
     SecurityFactory, TradeBudget, too_many_series, trim_report,
 };
-use super::run::{SettingOverrides, run_one};
+use super::run::{SettingOverrides, run_stopping};
 use crate::mcp::types::PineReportMetrics;
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::session::SessionMode;
@@ -36,6 +36,8 @@ pub struct RerunContext {
     markets: Vec<(DataSource, String)>,
     bars: Vec<Option<Arc<Vec<Kline>>>>,
     security: SecurityFactory,
+    /// The job's early stop: a rerun stops where the run did.
+    stop_drawdown: Option<f64>,
     /// Whether the job's starter may read the user's own data, as when the job ran.
     own_data_allowed: bool,
     /// The trades the rebuilt reports kept on the rows may hold between them.
@@ -68,6 +70,7 @@ impl RerunContext {
             markets: spec.markets,
             bars: bars.into_iter().map(|bars| bars.map(Arc::new)).collect(),
             security,
+            stop_drawdown: spec.stop_drawdown_fraction,
             own_data_allowed: spec.own_data_allowed,
             budget: TradeBudget::new(MAX_JOB_DETAILED_TRADES),
             gates: Mutex::new(HashMap::new()),
@@ -109,7 +112,7 @@ impl RerunContext {
             }) as Box<dyn SecurityDataProvider>
         });
         let run = catch_unwind(AssertUnwindSafe(|| {
-            run_one(
+            run_stopping(
                 &self.program,
                 self.param_sets[param_set].clone(),
                 SymbolInfo::of_market(*source, symbol, SessionMode::default()),
@@ -118,6 +121,7 @@ impl RerunContext {
                 &self.overrides,
                 provider,
                 Arc::clone(&self.cancel),
+                self.stop_drawdown,
             )
         }))
         .map_err(|_| "the run panicked".to_string())?;
@@ -138,6 +142,7 @@ impl RerunContext {
                     diagnostic.message
                 }
             })?
+            .0
             .report;
         trim_report(&mut report);
         Ok(Rerun {

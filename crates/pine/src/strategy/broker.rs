@@ -667,6 +667,11 @@ impl Broker {
         self.settings.initial_capital + self.net_profit() + self.open_profit(price)
     }
 
+    /// The equity recorded at the close of the last bar that ended, if one has.
+    pub fn last_equity(&self) -> Option<f64> {
+        self.equity_curve.as_slice().last().copied()
+    }
+
     /// Records the equity at the bar's `close`; `until` is when that bar ends, or how far it has got.
     pub fn record_equity(&mut self, close: f64, until: i64) {
         let close = on_tick(close, self.mintick, Tick::Nearest);
