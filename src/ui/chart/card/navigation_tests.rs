@@ -3026,8 +3026,9 @@ mod right_click {
         wait_for_script(&mut rig, id);
         rig.frames(&[]);
         assert_eq!(rig.card.pane_count(), 1, "the script has a pane of its own");
-        // The panes sit below the time axis.
-        let pane = Pos2::new(rig.rect.center().x, rig.rect.bottom() - 20.0);
+        // The panes sit below the time axis. Away from the middle, where the navigation buttons
+        // stand at the lowest pane's foot.
+        let pane = Pos2::new(rig.rect.center().x + 200.0, rig.rect.bottom() - 20.0);
         (rig, pane)
     }
 

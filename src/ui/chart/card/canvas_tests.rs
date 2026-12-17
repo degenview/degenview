@@ -1303,7 +1303,7 @@ fn the_degenview_mark_stands_in_the_price_charts_bottom_left_corner_over_the_bar
 }
 
 #[test]
-fn the_navigation_group_stands_beside_the_degenview_mark_not_over_it() {
+fn the_navigation_group_stands_in_the_middle_of_the_foot_on_the_degenview_marks_row() {
     let mut canvas = ChartCanvas::default();
     canvas.buttons.navigation = ButtonVisibility::Always;
     let mut harness = Harness::new(canvas);
@@ -1322,10 +1322,40 @@ fn the_navigation_group_stands_beside_the_degenview_mark_not_over_it() {
                 && rect.height() < 30.0
         })
         .expect("the navigation group");
-    // The name is centred at `mark`: its whole width is to the left of the group.
+    // The name is centred at `mark`: its whole width is to the left of the group, which is in
+    // the middle of the plot.
     assert!(
         pill.left() > mark.x + 30.0 && (pill.center().y - mark.y).abs() < 6.0,
         "{pill:?} against the mark at {mark:?}"
+    );
+}
+
+#[test]
+fn the_navigation_group_follows_the_degenview_mark_into_the_lowest_pane() {
+    let mut canvas = ChartCanvas::default();
+    canvas.buttons.navigation = ButtonVisibility::Always;
+    let mut harness = with_panes(canvas);
+    let (drawn, _) = harness.draw();
+    let [mark] = brand_marks(&drawn)[..] else {
+        panic!("one mark");
+    };
+    let (heights, _) = pane_heights(&harness);
+    let last_top = harness.card.body_rect.bottom() - heights.panes.last().copied().expect("panes");
+    let pill = drawn
+        .rects
+        .iter()
+        .map(|(rect, _)| *rect)
+        .find(|rect| {
+            rect.width() > 100.0
+                && rect.width() < 140.0
+                && rect.height() > 20.0
+                && rect.height() < 30.0
+                && rect.top() > last_top
+        })
+        .expect("the navigation group, in the lowest pane");
+    assert!(
+        (pill.center().y - mark.y).abs() < 6.0,
+        "{pill:?} vs {mark:?}"
     );
 }
 
@@ -1724,13 +1754,14 @@ fn the_navigation_buttons_follow_their_visibility() {
             harness.frame();
         }
         let (shapes, _) = harness.frame();
-        // The group is a rounded pill with a border, bottom-left of the plot, beside the
-        // DegenView mark that stands in the corner.
+        // The group is a rounded pill with a border, in the middle of the plot's foot.
+        let body = harness.card.body_rect;
         shapes.iter().any(|clipped| {
             matches!(&clipped.shape, Shape::Rect(rect)
                 if rect.rect.width() > 100.0 && rect.rect.width() < 140.0
                     && rect.rect.height() > 20.0 && rect.rect.height() < 30.0
-                    && rect.rect.left() < 240.0)
+                    && (rect.rect.center().x - body.center().x).abs() < 100.0
+                    && rect.rect.bottom() > body.center().y)
         })
     };
     let over = Some(Pos2::new(300.0, 200.0));

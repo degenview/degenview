@@ -105,6 +105,17 @@ pub(super) struct FrameLayout<'a> {
 }
 
 impl FrameLayout<'_> {
+    /// Where the chart's foot is: the lowest pane's plot, which the DegenView mark and the
+    /// navigation buttons stand in. `above` is what the price chart's foot gives to something else.
+    pub(super) fn foot(&self, above: f32) -> Rect {
+        match self.mark_pane() {
+            Some(index) => {
+                Rect::from_x_y_ranges(self.plot.x_range(), self.pane_rects[index].y_range())
+            }
+            None => self.plot.with_max_y(self.plot.bottom() - above),
+        }
+    }
+
     /// The script pane that stands lowest and has room to show its values: the one that carries the
     /// DegenView mark. `None` when the price chart is the lowest pane there is.
     pub(super) fn mark_pane(&self) -> Option<usize> {
@@ -139,7 +150,7 @@ pub(super) struct PaneSlot<'a> {
 pub(super) struct Written<'a> {
     /// Where the scripts' tables stand.
     pub tables: &'a [Rect],
-    /// Where the DegenView mark stands, when the price chart carries it.
+    /// Where the DegenView mark stands, in the lowest pane.
     pub brand_mark: Option<Rect>,
     /// How far down the status line and the legend reach.
     pub readouts_bottom: f32,
@@ -689,10 +700,9 @@ impl ChartCard {
         };
         // Over the bars and the scripts, under the drawings: TradingView's logo sits there too.
         // Above the event markers on the plot's foot, as the navigation group is.
-        let mark = if layout.mark_pane().is_none() {
-            let above_events =
-                plot.with_max_y(plot.bottom() - super::events::strip_height(&event_markers));
-            brand_mark::paint(&clipped, above_events, style)
+        let mut mark = if layout.mark_pane().is_none() {
+            let strip = super::events::strip_height(&event_markers);
+            brand_mark::paint(&clipped, layout.foot(strip), style)
         } else {
             None
         };
@@ -876,7 +886,7 @@ impl ChartCard {
                 pane_tables = drawn.tables;
             }
             if layout.mark_pane() == Some(index) {
-                brand_mark::paint(painter, *pane_rect, style);
+                mark = brand_mark::paint(painter, layout.foot(0.0), style);
             }
             // The price axis' edge runs on through the pane.
             canvas::vertical(

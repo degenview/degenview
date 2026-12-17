@@ -153,15 +153,16 @@ opacity. Every row writes straight into the chart, which repaints at once.
   Only the visible range counts, so an old high out of view does not widen it. The width changes
   by a step when the range crosses a digit boundary. The 44 pt floor and the 4 pt step are
   inferred, not taken from TradingView.
-- **Buttons.** Navigation (bottom-left of the plot: zoom in, zoom out, scroll left, scroll right,
-  reset view) and Pane (top-right of each script pane: move up/down, collapse/expand,
-  maximize/restore, remove). Each is Always, On hover or Never. Pine tables pin to the same
-  corners at the same inset, so a group gives way: navigation slides right along the plot's foot,
-  a pane's group left along its top (never over the pane's title), to the first place 6 pt clear
-  of every table, and of the [DegenView mark](#degenview-mark) when the price chart carries it
-  (`Written::brand_mark`). With no clear place it stays home: a script never takes the controls
-  away, and it is then painted over the mark. Tables keep TradingView's place; what TradingView's
-  own buttons do over a table is not checked.
+- **Buttons.** Navigation (the middle of the foot of the lowest pane, as on TradingView: zoom in,
+  zoom out, scroll left, scroll right, reset view; the scroll-to-latest button is at its right end)
+  and Pane (top-right of each script pane: move up/down, collapse/expand, maximize/restore,
+  remove). Each is Always, On hover or Never. Pine tables pin to corners at the same inset, so a
+  group gives way: navigation moves along the foot to the nearest place 6 pt clear of every table
+  and of the [DegenView mark](#degenview-mark) (`Written::brand_mark`), a pane's group left along
+  its top (never over the pane's title). With no clear place it stays home: a script never takes
+  the controls away, and navigation is then painted over the table. Tables keep TradingView's
+  place; what TradingView's own buttons do over a table is not checked. TradingView's group
+  stands about 20 px right of the plot's middle (measured 2026-12-17); ours is on the middle.
   The group fades; it counts as hovered while the pointer is over it, so it does not vanish under
   the pointer. The fade state is kept per window, since chart ids repeat across windows. A collapsed or
   maximized pane keeps its buttons, they are its way back. Hiding them never disables the wheel,
@@ -355,9 +356,9 @@ corner of the lowest pane, as TradingView puts its logo. Measured on the live Tr
 (2026-12-17): the logo is the last thing painted on the pane's background canvas, so it stands over
 the grid, the volume, the bars and every indicator line of that pane; drawings, the crosshair, the
 legend and the header are on the canvas above it. A chart with panes under the price chart carries
-it in the lowest one only (`FrameLayout::mark_pane`: the last pane that shows values, not a title
+it in the lowest one only, where the navigation buttons also stand (`FrameLayout::mark_pane`, `foot`: the last pane that shows values, not a title
 strip); otherwise it is in the price chart, above the stock event markers on the plot's foot, with
-the navigation group (which has the same corner) beside it.
+the navigation group on the same row, in the middle of the foot.
 
 - **Look.** 22 pt tall, 10 pt from the pane's left and bottom edges, 70 % of its colour. The name
   is ink chosen against the fill at the pane's foot (`ink_on`: near black on a light canvas, near
