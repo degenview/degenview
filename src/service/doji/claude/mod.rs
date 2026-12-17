@@ -426,5 +426,6 @@ pub fn scratch_dir() -> Option<PathBuf> {
     Some(dir)
 }
 
-#[cfg(test)]
+// The tests run stand-in `claude` shell scripts; Claude Code is not offered on Windows.
+#[cfg(all(test, unix))]
 mod tests;
