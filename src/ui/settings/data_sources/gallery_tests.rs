@@ -506,6 +506,28 @@ fn the_dxfeed_sheet_fits_in_a_longer_language() {
 }
 
 #[test]
+fn the_dxfeed_sheet_scrolls_in_a_short_window_and_keeps_its_title_and_buttons_in_view() {
+    for name in ["dxfeed", "dxfeed-account"] {
+        for height in [520.0, 700.0, 1100.0] {
+            let (_, mut state, input) = views()
+                .into_iter()
+                .find(|(view, ..)| *view == name)
+                .expect("a view");
+            let mut screen = Screen::new(egui::vec2(616.0, height));
+            let (_, output) = draw(&mut screen, &mut state, &input);
+            for word in ["Add dxFeed", "Cancel"] {
+                let rect = Screen::rect_of(&output, word)
+                    .unwrap_or_else(|| panic!("{name} at {height}: {word} is drawn"));
+                assert!(
+                    rect.top() >= 0.0 && rect.bottom() <= height,
+                    "{name} at {height}: {word} at {rect:?} is on screen"
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn the_empty_page_offers_every_kind_of_source_at_once() {
     let (_, mut state, input) = views()
         .into_iter()

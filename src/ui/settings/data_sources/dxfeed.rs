@@ -11,6 +11,7 @@ use crate::ui::theme;
 use eframe::egui::{self, Id, Vec2};
 
 const WIDTH: f32 = 560.0;
+const HEIGHT: f32 = 640.0;
 
 /// The sheet while it is open.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -74,23 +75,37 @@ pub(super) fn show(ctx: &egui::Context, state: &mut State, actions: &mut Vec<Act
     let Some(open) = state.dxfeed.as_mut() else {
         return;
     };
-    let width = WIDTH.min(ctx.content_rect().width() - 40.0);
+    let screen = ctx.content_rect().size();
+    let width = WIDTH.min(screen.x - 40.0);
+    // The form is taller than a small window: it scrolls, under a title and above the buttons that
+    // stay where they are.
+    let height = HEIGHT.min(screen.y - 150.0).max(240.0);
     let (close, escaped) = sheet::show_escapable(ctx, Id::unique("dxfeed-sheet"), width, |ui| {
         ui.add_space(18.0);
         sheet::inset(ui, |ui| {
-            ui.spacing_mut().item_spacing = Vec2::new(8.0, 8.0);
             ui.label(kit::text(
                 tr!("Add dxFeed"),
                 size::TITLE2 + 1.0,
                 SEMIBOLD,
                 theme::text_primary(),
             ));
-            form(ui, open);
-            if let Some(problem) = &open.problem {
-                status_message(ui, problem, true);
-            }
-            ui.add_space(8.0);
         });
+        ui.add_space(8.0);
+        egui::ScrollArea::vertical()
+            .id_salt("dxfeed-form")
+            .max_height(height)
+            .min_scrolled_height(height)
+            .auto_shrink([false, true])
+            .show(ui, |ui| {
+                sheet::inset(ui, |ui| {
+                    ui.spacing_mut().item_spacing = Vec2::new(8.0, 8.0);
+                    form(ui, open);
+                    if let Some(problem) = &open.problem {
+                        status_message(ui, problem, true);
+                    }
+                    ui.add_space(8.0);
+                });
+            });
         footer(ui, open, actions)
     });
     if close || escaped {
