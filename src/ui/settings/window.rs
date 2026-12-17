@@ -554,9 +554,9 @@ fn page_body(
     form_inputs: &FormInputs,
     actions: &mut Vec<SettingsAction>,
 ) {
-    // The body below was written against a local `page` it could re-borrow (`&mut *page`), so the
-    // parameter is shadowed by one; the caller still sees everything drawn into the same `Ui`.
-    let mut page = page;
+    // Re-borrow through a local binding so each `&mut *page` call reaches the same `Ui` the caller
+    // passed. It is not `mut`: `&mut *page` borrows the referent, not the binding.
+    let page = page;
     let section = state.section;
     match section {
         SettingsSection::Appearance => {
