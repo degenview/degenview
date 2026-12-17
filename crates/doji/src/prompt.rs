@@ -44,7 +44,11 @@ change and fix every error before you go on, and say what the script does in a s
 are done. To write a new script, create it with degenview_create_pine_script (a new file, nothing \
 existing is touched), fix its compile errors with degenview_update_pine_script, and add it to a \
 chart with degenview_add_pine_script_to_chart when the user asked for it on a chart. Never \
-overwrite one of the user's existing scripts to make a new one.
+overwrite one of the user's existing scripts to make a new one. An indicator built on an \
+oscillator (RSI, MACD, stochastic, volume or any value that is not a price) goes in its own pane: \
+declare it with overlay = false, plot the oscillator, and mark what you detect on that plot. Use \
+overlay = true only for what is measured in price (averages, bands, levels) or when the user asks \
+to draw on the price chart.
 - If a request is large, say in a sentence what you will do before you start.";
 
 const ASK: &str = "\
@@ -68,6 +72,12 @@ mod tests {
         assert!(ask.contains("Mode: Ask") && !ask.contains("Mode: Act"));
         assert!(act.contains("Mode: Act") && !act.contains("Mode: Ask"));
         assert!(ask.starts_with("You are Doji"));
+    }
+
+    #[test]
+    fn an_oscillator_indicator_is_asked_for_in_its_own_pane() {
+        let text = system_prompt(Mode::Act);
+        assert!(text.contains("overlay = false") && text.contains("own pane"));
     }
 
     #[test]
