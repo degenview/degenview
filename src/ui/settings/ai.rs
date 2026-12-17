@@ -246,14 +246,7 @@ impl AiSettingsState {
 // MARK: Views
 
 fn key_page(kind: ProviderKind) -> Option<(&'static str, &'static str)> {
-    match kind {
-        ProviderKind::OpenAi => Some((tr!("Get API Key"), "https://platform.openai.com/api-keys")),
-        ProviderKind::Anthropic => Some((
-            tr!("Get API Key"),
-            "https://console.anthropic.com/settings/keys",
-        )),
-        ProviderKind::Compatible => None,
-    }
+    kind.key_page().map(|url| (tr!("Get API Key"), url))
 }
 
 /// The whole page: the badge, setting up the provider and its key, what is sent where, and the
@@ -299,16 +292,20 @@ fn setup(
 fn provider_section(ui: &mut egui::Ui, state: &mut AiSettingsState) {
     section(ui, tr!("Provider"), None, |ui| {
         card(ui, |ui| {
-            let options: Vec<(ProviderKind, &str)> = ProviderKind::ALL
-                .into_iter()
-                .map(|kind| (kind, kind.title()))
+            // Nine providers do not fit in a row of segments: a pull-down.
+            let labels: Vec<String> = ProviderKind::ALL
+                .iter()
+                .map(|kind| kind.title().to_owned())
                 .collect();
-            let mut selected = state.kind();
-            kit::segmented(ui, egui::Id::unique("ai-provider"), &options, &mut selected);
-            if selected != state.kind() {
-                state.select(selected);
+            let current = ProviderKind::ALL
+                .iter()
+                .position(|kind| *kind == state.kind())
+                .unwrap_or_default();
+            if let Some(index) = kit::menu_picker_fitted(ui, 220.0, &labels, current, true) {
+                state.select(ProviderKind::ALL[index]);
                 state.autosave.touch();
             }
+            ui.add_space(8.0);
             let kind = state.kind();
             let mut model = state.draft.model(kind);
             let suggestion = kind.default_model();

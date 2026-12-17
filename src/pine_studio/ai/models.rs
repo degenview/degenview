@@ -45,7 +45,7 @@ pub fn usable_chat_models(kind: ProviderKind, ids: &[String]) -> Vec<String> {
             chat_family && !NOT_CHAT.iter().any(|word| lower.contains(word))
         }
         // Anthropic lists only models that chat; a compatible server may call them anything.
-        ProviderKind::Anthropic | ProviderKind::Compatible => true,
+        _ => true,
     };
     let mut out: Vec<String> = ids.iter().filter(|id| keep(id)).cloned().collect();
     out.sort();

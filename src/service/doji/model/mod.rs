@@ -30,7 +30,7 @@ impl ApiModel {
         Self {
             provider,
             model,
-            pictures: kind != ProviderKind::Compatible,
+            pictures: kind.reads_pictures(),
         }
     }
 }

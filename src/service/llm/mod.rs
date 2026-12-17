@@ -37,16 +37,40 @@ pub enum ProviderKind {
     Anthropic,
     /// Any host that copies OpenAI's chat completions API, at a base URL the user gives.
     Compatible,
+    /// Hosted services that copy OpenAI's chat completions API, with their address and a suggested
+    /// model built in: only the key is needed.
+    DeepSeek,
+    Gemini,
+    Xai,
+    Mistral,
+    Groq,
+    OpenRouter,
 }
 
 impl ProviderKind {
-    pub const ALL: [Self; 3] = [Self::OpenAi, Self::Anthropic, Self::Compatible];
+    pub const ALL: [Self; 9] = [
+        Self::OpenAi,
+        Self::Anthropic,
+        Self::Gemini,
+        Self::DeepSeek,
+        Self::Xai,
+        Self::Mistral,
+        Self::Groq,
+        Self::OpenRouter,
+        Self::Compatible,
+    ];
 
     pub fn title(self) -> &'static str {
         match self {
             Self::OpenAi => "OpenAI",
             Self::Anthropic => "Anthropic",
             Self::Compatible => tr!("OpenAI-compatible"),
+            Self::DeepSeek => "DeepSeek",
+            Self::Gemini => "Google Gemini",
+            Self::Xai => "xAI Grok",
+            Self::Mistral => "Mistral",
+            Self::Groq => "Groq",
+            Self::OpenRouter => "OpenRouter",
         }
     }
 
@@ -56,6 +80,12 @@ impl ProviderKind {
             Self::OpenAi => "openai",
             Self::Anthropic => "anthropic",
             Self::Compatible => "compatible",
+            Self::DeepSeek => "deepseek",
+            Self::Gemini => "gemini",
+            Self::Xai => "xai",
+            Self::Mistral => "mistral",
+            Self::Groq => "groq",
+            Self::OpenRouter => "openrouter",
         }
     }
 
@@ -65,13 +95,20 @@ impl ProviderKind {
             Self::OpenAi => "DEGENVIEW_OPENAI_KEY",
             Self::Anthropic => "DEGENVIEW_ANTHROPIC_KEY",
             Self::Compatible => "DEGENVIEW_LLM_KEY",
+            Self::DeepSeek => "DEGENVIEW_DEEPSEEK_KEY",
+            Self::Gemini => "DEGENVIEW_GEMINI_KEY",
+            Self::Xai => "DEGENVIEW_XAI_KEY",
+            Self::Mistral => "DEGENVIEW_MISTRAL_KEY",
+            Self::Groq => "DEGENVIEW_GROQ_KEY",
+            Self::OpenRouter => "DEGENVIEW_OPENROUTER_KEY",
         }
     }
 
     /// Whether `env_var` holds a key. Read once per process: the app never changes its own
     /// environment, and the Settings page and the assistant ask every frame.
     pub fn env_key_present(self) -> bool {
-        static PRESENT: std::sync::OnceLock<[bool; 3]> = std::sync::OnceLock::new();
+        static PRESENT: std::sync::OnceLock<[bool; ProviderKind::ALL.len()]> =
+            std::sync::OnceLock::new();
         let present = PRESENT.get_or_init(|| {
             Self::ALL.map(|kind| {
                 std::env::var(kind.env_var()).is_ok_and(|value| !value.trim().is_empty())
@@ -89,6 +126,12 @@ impl ProviderKind {
             Self::OpenAi => "https://api.openai.com/v1",
             Self::Anthropic => "https://api.anthropic.com",
             Self::Compatible => "",
+            Self::DeepSeek => "https://api.deepseek.com/v1",
+            Self::Gemini => "https://generativelanguage.googleapis.com/v1beta/openai",
+            Self::Xai => "https://api.x.ai/v1",
+            Self::Mistral => "https://api.mistral.ai/v1",
+            Self::Groq => "https://api.groq.com/openai/v1",
+            Self::OpenRouter => "https://openrouter.ai/api/v1",
         }
     }
 
@@ -98,12 +141,41 @@ impl ProviderKind {
             Self::OpenAi => "gpt-5",
             Self::Anthropic => "claude-sonnet-5-5",
             Self::Compatible => "",
+            Self::DeepSeek => "deepseek-chat",
+            Self::Gemini => "gemini-2.5-flash",
+            Self::Xai => "grok-4",
+            Self::Mistral => "mistral-large-latest",
+            Self::Groq => "openai/gpt-oss-120b",
+            Self::OpenRouter => "openrouter/auto",
         }
     }
 
     /// A local server needs no key, so the compatible provider may go without one.
     pub fn needs_key(self) -> bool {
         self != Self::Compatible
+    }
+
+    /// Whether a model of this provider reads pictures sent with a tool result.
+    pub fn reads_pictures(self) -> bool {
+        matches!(
+            self,
+            Self::OpenAi | Self::Anthropic | Self::Gemini | Self::Xai
+        )
+    }
+
+    /// Where a person makes a key for this provider.
+    pub fn key_page(self) -> Option<&'static str> {
+        match self {
+            Self::OpenAi => Some("https://platform.openai.com/api-keys"),
+            Self::Anthropic => Some("https://console.anthropic.com/settings/keys"),
+            Self::Compatible => None,
+            Self::DeepSeek => Some("https://platform.deepseek.com/api_keys"),
+            Self::Gemini => Some("https://aistudio.google.com/apikey"),
+            Self::Xai => Some("https://console.x.ai"),
+            Self::Mistral => Some("https://console.mistral.ai/api-keys"),
+            Self::Groq => Some("https://console.groq.com/keys"),
+            Self::OpenRouter => Some("https://openrouter.ai/keys"),
+        }
     }
 }
 
@@ -571,10 +643,10 @@ impl HttpProvider {
         match self.kind {
             // OpenAI's reasoning models take function tools only on the Responses API.
             ProviderKind::OpenAi => responses::build(&self.base_url, key, request),
-            ProviderKind::Compatible => openai::build(&self.base_url, key, request),
             ProviderKind::Anthropic => {
                 anthropic::build(&self.base_url, key.unwrap_or_default(), request)
             }
+            _ => openai::build(&self.base_url, key, request),
         }
     }
 
@@ -699,9 +771,7 @@ impl LlmProvider for HttpProvider {
                 cancel,
                 on_text,
             ),
-            ProviderKind::Compatible => {
-                run_turn(reader, openai::OpenAiDecoder::default(), cancel, on_text)
-            }
+            _ => run_turn(reader, openai::OpenAiDecoder::default(), cancel, on_text),
         };
         result.map_err(|error| self.scrub_error(error))
     }
@@ -1336,5 +1406,32 @@ mod tests {
         let keys: std::collections::HashSet<_> =
             ProviderKind::ALL.iter().map(|kind| kind.key()).collect();
         assert_eq!(keys.len(), ProviderKind::ALL.len());
+        // Each provider has its own variable, its own address (a safe one) and a suggested model,
+        // except the compatible one, whose address and model the user gives.
+        let vars: std::collections::HashSet<_> = ProviderKind::ALL
+            .iter()
+            .map(|kind| kind.env_var())
+            .collect();
+        assert_eq!(vars.len(), ProviderKind::ALL.len());
+        for kind in ProviderKind::ALL {
+            if kind == ProviderKind::Compatible {
+                assert!(kind.default_base_url().is_empty() && kind.default_model().is_empty());
+                continue;
+            }
+            assert!(
+                validate_base_url(kind.default_base_url()).is_ok(),
+                "{kind:?}"
+            );
+            assert!(kind.default_base_url().starts_with("https://"), "{kind:?}");
+            assert!(!kind.default_model().is_empty(), "{kind:?}");
+            assert!(
+                kind.key_page()
+                    .is_some_and(|url| url.starts_with("https://"))
+            );
+            assert!(
+                HttpProvider::new(kind, "", Some("k".to_owned())).is_ok(),
+                "{kind:?}"
+            );
+        }
     }
 }

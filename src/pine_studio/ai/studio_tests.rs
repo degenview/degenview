@@ -849,7 +849,7 @@ fn the_setup_describes_what_a_request_sends_and_which_providers_are_usable() {
     let setup = rig.manager.ai_setup();
     assert!(setup.context.contains("lines"), "{}", setup.context);
     assert!(setup.context.contains("problem"), "{}", setup.context);
-    assert_eq!(setup.providers.len(), 3);
+    assert_eq!(setup.providers.len(), ProviderKind::ALL.len());
     // With no keys only the keyless provider is ready.
     let ready: Vec<ProviderKind> = setup
         .providers

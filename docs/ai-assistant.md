@@ -30,8 +30,19 @@ own API key**. This page records what exists, why it is shaped this way, and wha
 
 ## Providers
 
-`ProviderKind` is `OpenAi`, `Anthropic` and `Compatible` (any host that copies OpenAI's chat
-completions API: OpenRouter, Ollama, LM Studio, Groq, ...).
+`ProviderKind` is `OpenAi`, `Anthropic`, `Compatible` (any host that copies OpenAI's chat
+completions API at an address the user types: Ollama, LM Studio, ...) and six hosted services that
+copy the chat completions API with a built-in address, a suggested model and a "Get API Key" page, so
+the user only pastes a key: `DeepSeek` (`api.deepseek.com/v1`, `deepseek-chat`), `Gemini`
+(`generativelanguage.googleapis.com/v1beta/openai`, `gemini-2.5-flash`), `Xai` (`api.x.ai/v1`,
+`grok-4`), `Mistral` (`api.mistral.ai/v1`, `mistral-large-latest`), `Groq`
+(`api.groq.com/openai/v1`, `openai/gpt-oss-120b`) and `OpenRouter` (`openrouter.ai/api/v1`,
+`openrouter/auto`). Each has its own Keychain account (`kind.key()`) and variable
+(`DEGENVIEW_<NAME>_KEY`), and its model is kept in `AiPrefs.other_models` by that key. The
+addresses and model names were written from memory of each provider's docs and are **not verified
+against live accounts**; the model field stays editable and Test Connection checks the key. Only
+OpenAI, Anthropic, Gemini and xAI are sent pictures (`reads_pictures`). The pull-down in Settings ▸ AI
+replaced the three-segment switch.
 
 - OpenAI: `POST {base}/responses` (`service/llm/responses`), `Authorization: Bearer`, the system
   prompt as `instructions`, `store: false`, `max_output_tokens`. Not chat completions: OpenAI's

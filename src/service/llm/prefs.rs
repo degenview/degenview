@@ -15,6 +15,8 @@ pub struct AiPrefs {
     pub compatible_model: String,
     /// The server the compatible provider talks to.
     pub compatible_base_url: String,
+    /// The model typed for each of the hosted providers with a built-in address, by `kind.key()`.
+    pub other_models: std::collections::BTreeMap<String, String>,
     /// Apply a clean change from an Edit request to the editor without asking. Off (Manual) until
     /// the user turns it on. A safety choice about this user's own scripts, so it stays on this Mac
     /// with the rest of `ai.prefs`.
@@ -51,6 +53,10 @@ impl AiPrefs {
             ProviderKind::OpenAi => &self.openai_model,
             ProviderKind::Anthropic => &self.anthropic_model,
             ProviderKind::Compatible => &self.compatible_model,
+            other => self
+                .other_models
+                .get(other.key())
+                .map_or("", String::as_str),
         }
         .trim();
         if typed.is_empty() {
@@ -66,6 +72,12 @@ impl AiPrefs {
             ProviderKind::OpenAi => self.openai_model = model,
             ProviderKind::Anthropic => self.anthropic_model = model,
             ProviderKind::Compatible => self.compatible_model = model,
+            other if model.is_empty() => {
+                self.other_models.remove(other.key());
+            }
+            other => {
+                self.other_models.insert(other.key().to_owned(), model);
+            }
         }
     }
 
@@ -207,5 +219,45 @@ mod tests {
             crate::sync::record::policy::setting_policy(AiPrefs::KEY),
             crate::sync::record::policy::SettingPolicy::Local
         );
+    }
+
+    #[test]
+    fn a_hosted_provider_keeps_its_own_model_and_suggests_one() {
+        let mut prefs = AiPrefs::default();
+        assert_eq!(
+            prefs.model(ProviderKind::DeepSeek),
+            ProviderKind::DeepSeek.default_model()
+        );
+        prefs.set_model(ProviderKind::DeepSeek, " deepseek-reasoner ");
+        prefs.set_model(ProviderKind::Groq, "llama-x");
+        assert_eq!(prefs.model(ProviderKind::DeepSeek), "deepseek-reasoner");
+        assert_eq!(prefs.model(ProviderKind::Groq), "llama-x");
+        assert_eq!(
+            prefs.model(ProviderKind::Mistral),
+            ProviderKind::Mistral.default_model()
+        );
+        // Cleared, it goes back to the suggestion, and the saved setting round-trips.
+        prefs.set_model(ProviderKind::Groq, "  ");
+        assert_eq!(
+            prefs.model(ProviderKind::Groq),
+            ProviderKind::Groq.default_model()
+        );
+        let again: AiPrefs = serde_json::from_str(&serde_json::to_string(&prefs).unwrap()).unwrap();
+        assert_eq!(again, prefs);
+        // A setting saved before these providers existed still decodes.
+        let old: AiPrefs =
+            serde_json::from_str(r#"{"provider":"openAi","openaiModel":"x"}"#).unwrap();
+        assert!(old.other_models.is_empty());
+        assert_eq!(old.base_url(ProviderKind::DeepSeek), "");
+    }
+
+    #[test]
+    fn a_hosted_provider_needs_only_its_key() {
+        let prefs = AiPrefs {
+            provider: ProviderKind::Gemini,
+            ..AiPrefs::default()
+        };
+        assert_eq!(prefs.problem(&|_| false), Some(AiMissing::Key));
+        assert_eq!(prefs.problem(&|kind| kind == ProviderKind::Gemini), None);
     }
 }
