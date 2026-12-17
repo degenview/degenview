@@ -28,6 +28,9 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
   name for Binance, Coinbase, OKX, Kraken, Bybit, Bitget, KuCoin, Gate.io, MEXC, Bitvavo, Bitstamp, Hyperliquid (the pair's label for a numbered one such as `@107`), Alpaca and CoinGecko, the base token for a DEX pair, nothing for a
   prediction market or a CoinMarketCap gauge. The text is selected, so typing replaces it. Add,
   Compare and Watchlist modes open empty.
+- **The search box keeps the keyboard.** egui takes it away on a press anywhere else, so the box, the
+  picker's only field, takes it back with what was selected in it, except while a menu is open
+  (`layout`).
 - **Return replaces** the focused chart's market (`replace_focused_market`, which is
   `replace_chart_market`: the chart keeps its settings, indicators and place in the grid, shows the drawings of the new market (each market has its own set), and
   its candles reload). The replacement is one undo step (`Snapshot::Market`, with the indicators when a
