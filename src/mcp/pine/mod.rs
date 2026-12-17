@@ -20,15 +20,15 @@ mod scripts;
 mod tests;
 
 pub use apply::{ScriptToApply, instance_inputs, script_to_apply};
-pub use edit::{MAX_EDIT_CHARS, is_revision, save_script, update_draft};
+pub use edit::{MAX_EDIT_CHARS, create_script, is_revision, save_script, update_draft};
 pub use inputs::{InputArgs, script_inputs};
 pub use scripts::{compile_script, diagnostic_info, get_script, list_scripts, script_status};
 
 use crate::mcp::bridge::McpError;
 use crate::mcp::confirm::{Confirm, Gate, Operation};
 use crate::mcp::tools::{
-    ADD_PINE_TO_CHART, REMOVE_PINE_INSTANCE, SAVE_PINE_SCRIPT, UPDATE_PINE_INSTANCE,
-    UPDATE_PINE_SCRIPT,
+    ADD_PINE_TO_CHART, CREATE_PINE_SCRIPT, REMOVE_PINE_INSTANCE, SAVE_PINE_SCRIPT,
+    UPDATE_PINE_INSTANCE, UPDATE_PINE_SCRIPT,
 };
 use crate::mcp::types::SourceVersion;
 use crate::model::pine::script::{LocalScript, ScriptDraft};
@@ -93,6 +93,13 @@ pub enum PineCommand {
         expected_revision: String,
         source: Option<String>,
     },
+    /// Adds a script to the library. `source: None` starts from the template of `kind`; with a
+    /// source the script is what its own declaration says it is.
+    CreateScript {
+        name: String,
+        kind: crate::model::pine::script::ScriptType,
+        source: Option<String>,
+    },
 }
 
 impl PineCommand {
@@ -133,7 +140,7 @@ impl PineCommand {
                 chart_id,
                 ..
             } => Some((*workspace_id, *chart_id)),
-            Self::ListAlerts | Self::EditScript { .. } => None,
+            Self::ListAlerts | Self::EditScript { .. } | Self::CreateScript { .. } => None,
         }
     }
 }
@@ -149,6 +156,8 @@ impl Confirm for PineCommand {
             Self::EditScript {
                 source: Some(_), ..
             } => Gate::AskRemote(UPDATE_PINE_SCRIPT),
+            // A new file beside the others: nothing is overwritten, and it can be deleted.
+            Self::CreateScript { .. } => Gate::AskRemote(CREATE_PINE_SCRIPT),
             // Changes, but easy to see and to undo in the app.
             Self::AddInstance { .. } => Gate::AskRemote(ADD_PINE_TO_CHART),
             Self::UpdateInstance { .. } => Gate::AskRemote(UPDATE_PINE_INSTANCE),
@@ -170,6 +179,7 @@ impl Confirm for PineCommand {
                 source: Some(_),
                 ..
             } => (Operation::WriteScriptDraft, script_id.clone()),
+            Self::CreateScript { name, .. } => (Operation::CreateScript, name.clone()),
             _ => return None,
         })
     }
