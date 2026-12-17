@@ -2432,7 +2432,7 @@ fn a_pane_level_is_the_owners_alone_and_goes_with_a_folded_pane() {
         panic!("{:?}", pointer.hover_level);
     };
 
-    // Another chart's crosshair shares only the column.
+    // Another chart's crosshair does not share a value read in this chart's pane.
     let (_, drawn) = hovered_panes(&mut harness, y, 99);
     assert!(level_lines(&drawn).is_empty());
 
@@ -2462,6 +2462,45 @@ fn a_pane_level_is_the_owners_alone_and_goes_with_a_folded_pane() {
         );
         y += 3.0;
     }
+}
+
+/// A price from another chart is a level here too: the horizontal line and its tag are placed
+/// on this chart's own scale, and no line is drawn when the price is off it.
+#[test]
+fn another_charts_price_level_is_drawn_on_this_charts_scale() {
+    let mut harness = zoomed(60, 0.0);
+    let canvas = &mut harness.card.appearance_mut().canvas;
+    canvas.crosshair.color = Some([255, 128, 0, 200]);
+    canvas.crosshair.dash = LineDash::Solid;
+    harness.draw();
+    let probe = harness.card.probe.expect("a plot");
+    let price = 0.5 * (probe.minimum + probe.maximum);
+    let mut crosshair = CrosshairInfo {
+        frozen: false,
+        owner_id: 99,
+        x_fraction: 0.5,
+        time: Some(BarPeriod {
+            from: 290 * HOUR,
+            until: 291 * HOUR,
+            dated: false,
+            opens: 290 * HOUR,
+        }),
+        level: Some(HoverLevel::Price(price)),
+    };
+    harness.crosshair = Some(crosshair);
+    let (drawn, _) = harness.draw();
+    let lines = level_lines(&drawn);
+    assert_eq!(lines.len(), 1, "the shared price line: {lines:?}");
+    assert!(
+        !value_tags(&drawn, probe.plot.right(), lines[0], price).is_empty(),
+        "the price is tagged on this chart's axis: {price}"
+    );
+
+    // Outside this chart's scale there is no line or tag to draw.
+    crosshair.level = Some(HoverLevel::Price(probe.maximum * 2.0));
+    harness.crosshair = Some(crosshair);
+    let (drawn, _) = harness.draw();
+    assert!(level_lines(&drawn).is_empty(), "{:?}", level_lines(&drawn));
 }
 
 #[test]

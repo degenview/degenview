@@ -133,7 +133,9 @@ with what is known of their arrival.
   offset, bar index, or anything vertical. Followers are edited via `ChartCard::follow_sync` before
   drawing; publish only the user's own navigation, never a follower's change or a live bar.
   `SyncHub` belongs to one `ChartWorkspace`, never global. Price-based chart types excluded. The
-  shared crosshair is by time, not plot fraction: only the owner reads `x_fraction`.
+  shared crosshair is by time, not plot fraction: only the owner reads `x_fraction`. A shared
+  price level (`HoverLevel::Price`) is read on every chart's own scale; a pane value is the
+  owner's alone.
 
 ## Compared markets (overlays)
 

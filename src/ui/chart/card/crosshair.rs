@@ -99,11 +99,12 @@ impl ChartCard {
             }
         }
 
-        // Horizontal line + value tag: only the chart the pointer is over, in the part of it the
-        // pointer is on, read on that part's scale.
+        // Horizontal line + value tag: a price is read on every chart's own scale, so charts of
+        // the same market share the level. A value in a script pane belongs to that pane, which
+        // only the chart the pointer is over has.
         let level = crosshair
             .level
-            .filter(|_| crosshair.owner_id == chart_id && !crosshair.frozen)
+            .filter(|_| !crosshair.frozen)
             .and_then(|level| match level {
                 HoverLevel::Price(price) => {
                     let y = scale.y(price);
@@ -112,7 +113,7 @@ impl ChartCard {
                         (Area::Plot, y, label)
                     })
                 }
-                HoverLevel::Pane { id, value } => {
+                HoverLevel::Pane { id, value } if crosshair.owner_id == chart_id => {
                     let index = pane_outputs.iter().position(|(pane, _)| *pane == id)?;
                     let pane = *pane_rects.get(index)?;
                     let scale = readable_pane_scale(
@@ -131,6 +132,7 @@ impl ChartCard {
                             (Area::Pane(index), y, label)
                         })
                 }
+                HoverLevel::Pane { .. } => None,
             })
             .filter(|(area, ..)| {
                 !matches!(answering, Some((on, axes)) if on == *area && axes.price().is_none())

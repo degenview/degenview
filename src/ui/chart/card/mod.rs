@@ -129,7 +129,8 @@ pub struct WatchlistMembership {
 }
 
 /// The shared crosshair a tab draws across all its charts: the owner follows the pointer, every
-/// other chart puts its column at the same instant, whatever its zoom or bars.
+/// other chart puts its column at the same instant and its horizontal line at the shared price,
+/// each on its own scales.
 #[derive(Clone, Copy, Debug)]
 pub struct CrosshairInfo {
     /// The pointer is on the overlay card, not the plot: the bar stays where it was and only the
@@ -142,7 +143,9 @@ pub struct CrosshairInfo {
     /// The period of the bar under the pointer, when the owner's slots are time. A price-based
     /// chart's are not, and then no other chart has a column to draw.
     pub time: Option<BarPeriod>,
-    /// What the pointer is level with on the owner: the horizontal line and its tag.
+    /// What the pointer is level with: a price, which every chart draws on its own scale, or a
+    /// value in the pane of the script instance `id`, which only the chart the pointer is over
+    /// draws.
     pub level: Option<HoverLevel>,
 }
 
