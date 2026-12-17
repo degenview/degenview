@@ -223,13 +223,21 @@ impl Overlays for LiveOverlays<'_> {
             .card
             .live
             .show_markers(self.ui, self.card.below_header(plot), scale);
+        // What the frame wrote in the plot's corners: the scripts' tables and the DegenView mark,
+        // which the navigation group slides past.
+        let taken: Vec<Rect> = written
+            .tables
+            .iter()
+            .copied()
+            .chain(written.brand_mark)
+            .collect();
         if !self.replay.selecting
             && let Some(action) = buttons::navigation(
                 self.ui,
                 egui::Id::unique(("nav-buttons", self.chart_id)),
                 // Above the event markers, so neither covers the other.
                 plot.with_max_y(plot.bottom() - events::strip_height(markers)),
-                written.tables,
+                &taken,
                 &layout.style,
                 self.chart_hovered,
             )

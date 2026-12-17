@@ -795,6 +795,7 @@ fn drawing_with_overrides_changes_nothing_in_the_card() {
         restyle: Restyle {
             hide_grid: true,
             hide_watermark: true,
+            hide_brand_mark: false,
             text_scale: 2.0,
         },
     };
@@ -951,6 +952,7 @@ fn a_restyle_takes_the_grid_away_and_makes_the_axis_text_larger() {
     restyled.frame.restyle = Restyle {
         hide_grid: true,
         hide_watermark: true,
+        hide_brand_mark: false,
         text_scale: 1.5,
     };
     let (before, after) = (

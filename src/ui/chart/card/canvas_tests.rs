@@ -1256,6 +1256,95 @@ fn the_watermark_names_the_market_timeframe_and_source_and_sits_behind_the_candl
     );
 }
 
+// MARK: DegenView mark
+
+/// The names of the mark in the pane's corner, centred where they are written.
+fn brand_marks(drawn: &Drawn) -> Vec<Pos2> {
+    drawn
+        .texts
+        .iter()
+        .filter(|(_, text, _)| text == "DegenView")
+        .map(|(at, ..)| *at)
+        .collect()
+}
+
+#[test]
+fn the_degenview_mark_stands_in_the_price_charts_bottom_left_corner_over_the_bars() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    harness.frame();
+    let (shapes, _) = harness.frame();
+    let marks: Vec<usize> = shapes
+        .iter()
+        .enumerate()
+        .filter(|(_, clipped)| {
+            let mut one = Drawn::default();
+            collect(&clipped.shape, &mut one);
+            !brand_marks(&one).is_empty()
+        })
+        .map(|(index, _)| index)
+        .collect();
+    assert_eq!(marks.len(), 1, "one mark");
+    let drawn = gather(&shapes);
+    let at = brand_marks(&drawn)[0];
+    let body = harness.card.body_rect;
+    assert!(
+        at.x < body.left() + 120.0 && at.y > body.center().y && at.y < body.bottom(),
+        "{at:?} in {body:?}"
+    );
+    // After the first candle, so over the bars.
+    let first_candle = shapes
+        .iter()
+        .position(|clipped| {
+            matches!(&clipped.shape, Shape::Rect(rect) if rect.fill == Color32::from_rgb(8, 153, 129)
+                || rect.fill == Color32::from_rgb(242, 54, 69))
+        })
+        .expect("candles are drawn");
+    assert!(marks[0] > first_candle, "{} vs {first_candle}", marks[0]);
+}
+
+#[test]
+fn the_navigation_group_stands_beside_the_degenview_mark_not_over_it() {
+    let mut canvas = ChartCanvas::default();
+    canvas.buttons.navigation = ButtonVisibility::Always;
+    let mut harness = Harness::new(canvas);
+    let (drawn, _) = harness.draw();
+    let [mark] = brand_marks(&drawn)[..] else {
+        panic!("one mark");
+    };
+    let pill = drawn
+        .rects
+        .iter()
+        .map(|(rect, _)| *rect)
+        .find(|rect| {
+            rect.width() > 100.0
+                && rect.width() < 140.0
+                && rect.height() > 20.0
+                && rect.height() < 30.0
+        })
+        .expect("the navigation group");
+    // The name is centred at `mark`: its whole width is to the left of the group.
+    assert!(
+        pill.left() > mark.x + 30.0 && (pill.center().y - mark.y).abs() < 6.0,
+        "{pill:?} against the mark at {mark:?}"
+    );
+}
+
+#[test]
+fn the_degenview_mark_moves_to_the_lowest_pane_when_scripts_have_panes() {
+    let mut harness = with_panes(ChartCanvas::default());
+    let (drawn, _) = harness.draw();
+    let marks = brand_marks(&drawn);
+    assert_eq!(marks.len(), 1, "one mark, not one per pane");
+    let (heights, _) = pane_heights(&harness);
+    let last = heights.panes.last().copied().expect("two panes");
+    let last_top = harness.card.body_rect.bottom() - last;
+    assert!(
+        marks[0].y > last_top && marks[0].y < harness.card.body_rect.bottom(),
+        "{:?} not in the last pane from {last_top}",
+        marks[0]
+    );
+}
+
 // MARK: Crosshair
 
 /// A chart drawn with another chart's crosshair at `time`: the time its vertical line lies at,
@@ -1635,12 +1724,13 @@ fn the_navigation_buttons_follow_their_visibility() {
             harness.frame();
         }
         let (shapes, _) = harness.frame();
-        // The group is a rounded pill with a border, bottom-left of the plot.
+        // The group is a rounded pill with a border, bottom-left of the plot, beside the
+        // DegenView mark that stands in the corner.
         shapes.iter().any(|clipped| {
             matches!(&clipped.shape, Shape::Rect(rect)
                 if rect.rect.width() > 100.0 && rect.rect.width() < 140.0
                     && rect.rect.height() > 20.0 && rect.rect.height() < 30.0
-                    && rect.rect.left() < 40.0)
+                    && rect.rect.left() < 240.0)
         })
     };
     let over = Some(Pos2::new(300.0, 200.0));
