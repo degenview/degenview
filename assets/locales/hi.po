@@ -1468,6 +1468,10 @@ msgstr "“{client}” को स्क्रिप्ट के सहेजे
 msgid "Allow “{client}” to write a script draft?"
 msgstr "“{client}” को स्क्रिप्ट का ड्राफ़्ट लिखने की अनुमति दें?"
 
+#: src/model/mcp/operation.rs
+msgid "Allow “{client}” to create a script?"
+msgstr "“{client}” को स्क्रिप्ट बनाने की अनुमति दें?"
+
 #: src/ui/settings/brokers.rs
 msgid "Allowed"
 msgstr "अनुमति है"
@@ -20594,6 +20598,10 @@ msgstr "टेक्स्ट रैप करें"
 #: src/model/mcp/operation.rs
 msgid "Write a script draft"
 msgstr "स्क्रिप्ट का ड्राफ़्ट लिखें"
+
+#: src/model/mcp/operation.rs
+msgid "Create a script"
+msgstr "स्क्रिप्ट बनाएँ"
 
 #: src/ui/workspace/toolbar.rs
 msgid "Write changes to this layout a moment after you make them."

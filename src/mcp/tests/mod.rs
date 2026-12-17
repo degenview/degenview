@@ -836,6 +836,13 @@ fn stub_app(
             }?;
             Ok(McpReply::PineEdit(Box::new(result)))
         }
+        McpCommand::Pine(PineCommand::CreateScript { name, kind, source }) => {
+            stub.pine_calls.lock().unwrap().push("create".into());
+            let mut store = script_store_at(scripts_root);
+            let result =
+                crate::mcp::pine::create_script(&mut store, &name, kind, source.as_deref())?;
+            Ok(McpReply::PineEdit(Box::new(result)))
+        }
         McpCommand::Pine(PineCommand::AddInstance { script, .. }) => {
             stub.pine_calls.lock().unwrap().push("add".into());
             stub.applied.lock().unwrap().push(*script);
@@ -1618,7 +1625,7 @@ fn every_routed_tool_has_a_permission_and_an_unmapped_name_is_not_run() {
 #[test]
 fn the_tool_list_and_its_permissions_are_pinned() {
     use crate::mcp::tools::{DegenViewMcp, required_permission};
-    const TOOLS: [(&str, &str); 67] = [
+    const TOOLS: [(&str, &str); 68] = [
         ("degenview_add_chart", "charts.create"),
         ("degenview_add_data_observations", "data_sources.ingest"),
         ("degenview_add_drawings", "drawings.write"),
@@ -1631,6 +1638,7 @@ fn the_tool_list_and_its_permissions_are_pinned() {
         ("degenview_close_paper_positions", "paper.positions.close"),
         ("degenview_compile_pine_script", "pine.diagnostics.read"),
         ("degenview_control_replay", "charts.replay.write"),
+        ("degenview_create_pine_script", "pine.scripts.write"),
         ("degenview_create_price_alert", "alerts.create"),
         ("degenview_create_watchlist", "watchlists.write"),
         ("degenview_delete_drawings", "drawings.delete"),
@@ -4156,6 +4164,7 @@ fn a_symbol_may_be_as_long_as_a_formula() {
 mod audit;
 mod chart_control;
 mod confirmation;
+mod create_script;
 mod data;
 mod drawing_tools;
 mod fundamentals;

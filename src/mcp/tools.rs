@@ -61,6 +61,7 @@ pub const GET_PINE_SCRIPT: &str = "degenview_get_pine_script";
 pub const COMPILE_PINE_SCRIPT: &str = "degenview_compile_pine_script";
 pub const GET_PINE_INPUTS: &str = "degenview_get_pine_inputs";
 pub const UPDATE_PINE_SCRIPT: &str = "degenview_update_pine_script";
+pub const CREATE_PINE_SCRIPT: &str = "degenview_create_pine_script";
 pub const SAVE_PINE_SCRIPT: &str = "degenview_save_pine_script";
 pub const LIST_CHART_PINE: &str = "degenview_list_chart_pine_instances";
 pub const GET_PINE_INSTANCE: &str = "degenview_get_pine_instance";
@@ -106,7 +107,7 @@ pub fn required_permission(tool: &str) -> Option<Permission> {
         DELETE_ALERT => Some(Permission::AlertsDelete),
         LIST_PINE_SCRIPTS => Some(Permission::PineScriptsList),
         GET_PINE_SCRIPT => Some(Permission::PineScriptsRead),
-        UPDATE_PINE_SCRIPT => Some(Permission::PineScriptsWrite),
+        UPDATE_PINE_SCRIPT | CREATE_PINE_SCRIPT => Some(Permission::PineScriptsWrite),
         SAVE_PINE_SCRIPT => Some(Permission::PineScriptsSave),
         COMPILE_PINE_SCRIPT => Some(Permission::PineDiagnosticsRead),
         GET_PINE_INPUTS | GET_PINE_INSTANCE => Some(Permission::PineInputsRead),

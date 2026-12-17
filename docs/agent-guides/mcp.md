@@ -128,6 +128,10 @@ entry and `McpCommand::domain` arm), its arms in the app's `run_mcp_command` and
   alert history require real results.
 - Apply validated saved scripts and inputs via `ChartWorkspace::{insert_script,
   edit_script}` for undo, never `add_script` (it asks a person for `confirm` inputs). Drafts stay in the editor.
+- `degenview_create_pine_script` (`mcp::pine::create_script`, app thread) adds a new file: a taken name
+  is a `CONFLICT`, never an overwrite, so it needs no revision and is asked about only of a remote
+  credential (`Gate::AskRemote`). A script's type is what its own declaration says; `kind` only picks
+  the template when there is no source.
 - Run revision-checked `mcp::pine::{update_draft, save_script}` on the app thread via
   `McpTabs::find_in_pine_studios`, then `PineStudio::adopt_external_text`. Saves compare
   `open_disk_state` with disk via `ScriptStore::save_if_unchanged` and refuse unresolved
