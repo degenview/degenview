@@ -1681,6 +1681,10 @@ msgstr "Pozwolić „{client}” nadpisać skrypt nad jego zapisaną wersją?"
 msgid "Allow “{client}” to write a script draft?"
 msgstr "Pozwolić „{client}” zapisać szkic skryptu?"
 
+#: src/model/mcp/operation.rs
+msgid "Allow “{client}” to create a script?"
+msgstr "Pozwolić „{client}” na utworzenie skryptu?"
+
 #: src/ui/settings/brokers.rs
 msgid "Allowed"
 msgstr "Dozwolone"
@@ -22872,6 +22876,10 @@ msgstr "Owinięcie tekstu"
 #: src/model/mcp/operation.rs
 msgid "Write a script draft"
 msgstr "Napisz szkic skryptu"
+
+#: src/model/mcp/operation.rs
+msgid "Create a script"
+msgstr "Utwórz skrypt"
 
 #: src/ui/workspace/toolbar.rs
 msgid "Write changes to this layout a moment after you make them."

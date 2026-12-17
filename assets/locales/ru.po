@@ -1767,6 +1767,10 @@ msgstr "Разрешить «{client}» перезаписать сохранё�
 msgid "Allow “{client}” to write a script draft?"
 msgstr "Разрешить «{client}» записать черновик скрипта?"
 
+#: src/model/mcp/operation.rs
+msgid "Allow “{client}” to create a script?"
+msgstr "Разрешить «{client}» создать скрипт?"
+
 #: src/ui/settings/brokers.rs
 msgid "Allowed"
 msgstr "Разрешено"
@@ -20486,6 +20490,10 @@ msgstr "Перенос строк"
 #: src/model/mcp/operation.rs
 msgid "Write a script draft"
 msgstr "Написать черновик скрипта"
+
+#: src/model/mcp/operation.rs
+msgid "Create a script"
+msgstr "Создать скрипт"
 
 #: src/ui/workspace/toolbar.rs
 msgid "Write changes to this layout a moment after you make them."

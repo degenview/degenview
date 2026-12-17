@@ -133,6 +133,13 @@ pub fn run(
             source.as_deref(),
         )
         .map(|result| McpReply::PineEdit(Box::new(result))),
+        P::CreateScript { name, kind, source } => {
+            let mut library = shared.script_store().ok_or_else(|| {
+                McpError::AppUnavailable("The script library is unavailable".into())
+            })?;
+            crate::mcp::pine::create_script(&mut library, &name, kind, source.as_deref())
+                .map(|result| McpReply::PineEdit(Box::new(result)))
+        }
     }
 }
 
