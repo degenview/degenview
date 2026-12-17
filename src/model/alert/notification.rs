@@ -190,7 +190,6 @@ mod tests {
             origin,
             delivery: AlertDeliveryRecord::default(),
             sound: None,
-            candle: None,
         }
     }
 

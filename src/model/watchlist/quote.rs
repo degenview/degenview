@@ -790,7 +790,6 @@ mod tests {
             received_at_ms: judged_at,
             maximum_age_secs: limit as f64,
             fingerprint: String::new(),
-            candle: None,
             own: Vec::new(),
         };
         assert!(market(9 * 60).is_fresh());

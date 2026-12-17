@@ -364,7 +364,6 @@ impl AlertEngine {
                             quote_fingerprint: quote.fingerprint.clone(),
                             origin: AlertEventOrigin::Live,
                             delivery: AlertDeliveryRecord::default(),
-                            candle: quote.candle.clone(),
                             sound: alert
                                 .sound_choice
                                 .filter(|_| self.snapshot.settings.sound_enabled),
@@ -439,7 +438,6 @@ mod tests {
             received_at_ms: at,
             maximum_age_secs: 60.0,
             fingerprint: fingerprint.to_owned(),
-            candle: None,
             own: Vec::new(),
         }
     }
@@ -1244,7 +1242,6 @@ mod tests {
             received_at_ms: now,
             maximum_age_secs: 60.0,
             fingerprint: format!("{now}:{price}"),
-            candle: None,
             own: vec![own],
         };
         engine.process(&quote, None, None).len()

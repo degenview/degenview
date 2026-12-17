@@ -4,7 +4,7 @@
 
 use crate::i18n::{tr, tr_n};
 use crate::model::alert::message::{
-    AlertMessageContext, DEFAULT_PRICE_ALERT_TEMPLATE, SUPPORTED_PLACEHOLDERS, render,
+    AlertMessageContext, DEFAULT_PRICE_ALERT_TEMPLATE, PRICE_ALERT_PLACEHOLDERS, render,
 };
 use crate::model::webhook;
 use crate::model::webhook::{EndpointId, WebhookEndpoint};
@@ -461,7 +461,7 @@ fn message_editor(ui: &mut Ui, id: Id, text: &mut String, context: &AlertMessage
         .show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
-                for name in SUPPORTED_PLACEHOLDERS {
+                for name in PRICE_ALERT_PLACEHOLDERS {
                     let token = format!("{{{{{name}}}}}");
                     if placeholder_chip(ui, &token).clicked() {
                         *text = appending(&token, text);
