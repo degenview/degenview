@@ -1123,6 +1123,7 @@ mod job {
             keep_detail: true,
             stop_drawdown_fraction: None,
             robustness: Default::default(),
+            magnifier: None,
         }
     }
 

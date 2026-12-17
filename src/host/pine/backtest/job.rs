@@ -4,6 +4,7 @@
 use super::detail::thin_equity;
 use super::funding::apply_funding;
 use super::liquidation::{Liquidations, liquidations};
+use super::magnify::{magnifier_label, magnify_markets};
 use super::metrics::{
     MonthReturn, RowMetrics, base_metrics, keep_raw_leverage, month_returns, row_metrics, wiped_out,
 };
@@ -22,6 +23,7 @@ use degenview_market_core::{DataSource, FundingRate, Kline, Timeframe, VenueSymb
 use degenview_pine::compiler::program::{CompiledProgram, InputValue, SymbolInfo};
 use degenview_pine::runtime::support::{ChartSpan, SecurityDataProvider, SecurityKey};
 use degenview_pine::strategy::StrategyReport;
+use degenview_pine::strategy::magnifier::Magnifier;
 use degenview_pine::syntax::token::DiagnosticCategory;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -123,6 +125,9 @@ pub struct JobSpec {
     pub stop_drawdown_fraction: Option<f64>,
     /// Walk-forward windows and Monte Carlo to compute for each row, and the Monte Carlo's seed.
     pub robustness: RobustnessOptions,
+    /// The bar magnifier's timeframe: orders fill inside each bar along its candles, fetched over
+    /// the period. `None` fills along the path assumed for the bar itself.
+    pub magnifier: Option<Timeframe>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -164,6 +169,8 @@ pub struct RowOutcome {
     /// The bar (counted from 0 in the market's bars) the run stopped after, when it stopped early
     /// (`JobSpec::stop_drawdown_fraction`); the metrics cover the bars up to it.
     pub stopped_at_bar: Option<usize>,
+    /// The bar magnifier's timeframe, when the row's orders filled along its candles.
+    pub magnifier: Option<String>,
 }
 
 pub struct RowResult {
@@ -424,6 +431,9 @@ pub(super) fn run_job_within(
         };
         return;
     }
+    let magnifiers = magnify_markets(&spec, &fetch, &loaded, &cancel, |warning| {
+        lock(&state).warnings.push(warning)
+    });
     lock(&state).status = JobStatus::Running;
 
     let work: Vec<(usize, usize)> = loaded
@@ -453,7 +463,10 @@ pub(super) fn run_job_within(
                             factory: &security,
                             hold: &hold,
                         };
-                        run_row(&spec, market, param_set, bars, rates, security, &cancel)
+                        let magnifier = magnifiers.get(market).cloned().flatten();
+                        run_row(
+                            &spec, market, param_set, bars, rates, security, &cancel, magnifier,
+                        )
                     }))
                     .unwrap_or_else(|payload| Err(panic_message(payload.as_ref())));
                     // A run that reached own data is not kept for a credential that may not
@@ -494,7 +507,7 @@ pub(super) fn run_job_within(
     });
     set_neighbour_shares(&mut lock(&state), &spec);
     if !spec.keep_detail && any_rebuildable {
-        let rerun = RerunContext::new(spec, loaded, security);
+        let rerun = RerunContext::new(spec, loaded, security, magnifiers);
         lock(&state).rerun = Some(Arc::new(rerun));
     }
 
@@ -547,6 +560,7 @@ struct Security<'a> {
 
 /// One row's run and its checks. The report comes back beside the outcome, whose `report` is
 /// still `None`: [`keep_detail`] decides what of it is kept.
+#[allow(clippy::too_many_arguments)]
 fn run_row(
     spec: &JobSpec,
     market: usize,
@@ -555,8 +569,13 @@ fn run_row(
     rates: Option<&[FundingRate]>,
     security: Security<'_>,
     cancel: &Arc<AtomicBool>,
+    magnifier: Option<Arc<Magnifier>>,
 ) -> Result<(RowOutcome, StrategyReport), String> {
     let (source, symbol) = &spec.markets[market];
+    let magnified = magnifier
+        .as_ref()
+        .and(spec.magnifier)
+        .map(|timeframe| magnifier_label(*source, symbol, timeframe));
     let series = Arc::new(RowSeries::default());
     let provider = (security.factory)(security.hold).map(|inner| {
         Box::new(Capped {
@@ -574,6 +593,7 @@ fn run_row(
         provider,
         Arc::clone(cancel),
         spec.stop_drawdown_fraction,
+        magnifier,
     );
     if series.over.load(Ordering::SeqCst) {
         return Err(too_many_series());
@@ -658,6 +678,7 @@ fn run_row(
         rebuildable: false,
         detail_differs: false,
         stopped_at_bar,
+        magnifier: magnified,
     };
     Ok((outcome, report))
 }

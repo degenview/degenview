@@ -229,6 +229,9 @@ pub struct Session {
     hooks: Option<Box<Hooks>>,
     /// Asked after each bar of a history replay whether to end the replay there ([`HistoryStop`]).
     history_stop: Option<HistoryStop>,
+    /// The bar magnifier: lower-timeframe candles inside the chart's bars, along which a
+    /// strategy's orders fill. Only a headless backtest sets it.
+    pub magnifier: Option<Arc<crate::strategy::magnifier::Magnifier>>,
 }
 
 /// Asked after each bar of a history replay, with the session as that bar left it: `true` ends

@@ -6,6 +6,7 @@ use degenview_pine::compiler::program::{CompiledProgram, InputValue, SymbolInfo}
 use degenview_pine::compiler::{self};
 use degenview_pine::runtime::session::{RunError, Session};
 use degenview_pine::runtime::support::SecurityDataProvider;
+use degenview_pine::strategy::magnifier::Magnifier;
 use degenview_pine::strategy::{CommissionType, QuantityType, StrategyReport, StrategySettings};
 use degenview_pine::syntax::token::{
     Diagnostic, DiagnosticCategory, DiagnosticSeverity, Limits, SourceRange,
@@ -99,14 +100,15 @@ pub fn run_one(
     cancel: Arc<AtomicBool>,
 ) -> Result<Run, Diagnostic> {
     run_stopping(
-        program, inputs, symbol, timeframe, bars, overrides, security, cancel, None,
+        program, inputs, symbol, timeframe, bars, overrides, security, cancel, None, None,
     )
     .map(|(run, _)| run)
 }
 
 /// [`run_one`], ended early when `stop_drawdown` is given and the equity falls by more than that
 /// fraction from its peak, or to zero (see [`super::early_stop`]). Also returns how many of `bars`
-/// ran: all of them unless the run stopped.
+/// ran: all of them unless the run stopped. With `magnifier`, orders fill inside each bar along
+/// the lower-timeframe candles it holds for that bar.
 #[allow(clippy::too_many_arguments)]
 pub fn run_stopping(
     program: &CompiledProgram,
@@ -118,6 +120,7 @@ pub fn run_stopping(
     security: Option<Box<dyn SecurityDataProvider>>,
     cancel: Arc<AtomicBool>,
     stop_drawdown: Option<f64>,
+    magnifier: Option<Arc<Magnifier>>,
 ) -> Result<(Run, usize), Diagnostic> {
     let mut program = program.clone();
     let settings = program.declaration.strategy.as_mut().ok_or_else(|| {
@@ -140,6 +143,7 @@ pub fn run_stopping(
     );
     session.set_cancellation(cancel);
     session.configured_timeframe = Some(timeframe);
+    session.magnifier = magnifier;
     if let Some(fraction) = stop_drawdown {
         session.set_history_stop(super::early_stop::drawdown_stop(initial_capital, fraction));
     }

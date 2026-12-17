@@ -7,9 +7,9 @@ use super::inputs::{InputArg, InputArgs, merge_input_changes, parse_input_args};
 use super::{MAX_SOURCE_CHARS, find_script};
 use crate::clock::now_ms;
 use crate::host::pine::backtest::{
-    JobSpec, JobState, JobStatus, MAX_BACKTEST_BARS, RobustnessOptions, RowResult,
-    SettingOverrides, compile_strategy, job_seed, rebuild_row_detail, report_detail,
-    valid_stop_drawdown,
+    JobSpec, JobState, JobStatus, MAX_BACKTEST_BARS, MAX_MAGNIFIER_BARS, RobustnessOptions,
+    RowResult, SettingOverrides, compile_strategy, job_seed, magnifier_estimate, magnifier_problem,
+    rebuild_row_detail, report_detail, valid_stop_drawdown,
 };
 use crate::mcp::backtests::{BacktestJob, MAX_JOBS};
 use crate::mcp::bridge::McpError;
@@ -168,6 +168,18 @@ pub struct StartBacktestParams {
     /// per row: a row of many trades gets fewer resamples (`mc_resamples`). Default: off.
     #[schemars(range(min = 100, max = 10000))]
     pub monte_carlo: Option<u32>,
+    /// The bar magnifier, like TradingView's `use_bar_magnifier`: a shorter timeframe that divides
+    /// `timeframe` evenly (1m for 15m). Its candles are loaded over the period (at most 3000000 per
+    /// job, shared by its markets) and orders fill inside each bar along the path they took, so a
+    /// bar that reaches both a stop and a take-profit fills the one price reached first. The script
+    /// still runs once per bar. Rows that used it name it in `magnifier`. Binance keeps no second
+    /// history for its perpetuals (`.P`): a magnifier in seconds (1s, 5s) on one takes its spot
+    /// pair's candles (`BTCUSDT` for `BTCUSDT.P`), mapped onto each bar's own range (a bar they do
+    /// not cover whole is not magnified), and its rows say `1s spot BTCUSDT`. A bar whose own
+    /// candles miss part of it (do not reach its high and low) fills along its assumed path.
+    /// Default: none.
+    #[schemars(length(min = 1, max = 16))]
+    pub magnifier: Option<String>,
 }
 
 /// What a row can be ordered by.
@@ -304,6 +316,7 @@ struct StartPlan {
     stop_drawdown_fraction: Option<f64>,
     windows: Option<u32>,
     monte_carlo: Option<u32>,
+    magnifier: Option<Timeframe>,
 }
 
 fn time_arg(name: &str, text: &str) -> Result<i64, McpError> {
@@ -425,6 +438,26 @@ fn plan_start(
             timeframe.label()
         )));
     }
+    let magnifier = params
+        .magnifier
+        .as_deref()
+        .map(parse_timeframe)
+        .transpose()?;
+    if let Some(magnifier) = magnifier {
+        if let Some(problem) = magnifier_problem(timeframe, magnifier) {
+            return Err(invalid(problem));
+        }
+        let candles = magnifier_estimate(magnifier, from_ms, to_ms);
+        let markets = params.markets.len().max(1);
+        if candles.saturating_mul(markets) > MAX_MAGNIFIER_BARS {
+            return Err(invalid(format!(
+                "the period holds about {candles} magnifier candles at {} per market, {markets} \
+                 markets; at most {MAX_MAGNIFIER_BARS} are loaded per job. Shorten the period, \
+                 use fewer markets or a longer magnifier timeframe",
+                magnifier.label()
+            )));
+        }
+    }
     let split_at = params
         .split_at
         .as_deref()
@@ -518,6 +551,7 @@ fn plan_start(
         stop_drawdown_fraction: params.stop_drawdown_fraction,
         windows: params.windows,
         monte_carlo: params.monte_carlo,
+        magnifier,
     };
     Ok((strategy, plan))
 }
@@ -634,6 +668,7 @@ fn build_spec(
             monte_carlo: plan.monte_carlo,
             seed,
         },
+        magnifier: plan.magnifier,
     })
 }
 
@@ -717,6 +752,11 @@ fn row_info(job: &BacktestJob, row: &RowResult) -> BacktestRowInfo {
         error,
         stopped_at_bar: None,
         stopped_at: None,
+        magnifier: row
+            .outcome
+            .as_ref()
+            .ok()
+            .and_then(|outcome| outcome.magnifier.clone()),
     };
     let mut info = match &row.outcome {
         Ok(outcome) => common(
@@ -1074,7 +1114,7 @@ impl GetBacktestResult {
 impl DegenViewMcp {
     #[tool(
         name = "degenview_start_backtest",
-        description = "Run a Pine strategy headlessly, in the background, over 1 to 8 markets and a list of input sets for a period, with no chart. Returns a job_id at once; poll degenview_get_backtest for the table of metrics (one row per market and input set), then read one row in full with its `row`. History is loaded from the provider (up to 300000 bars per market) and kept on disk, so a later job over the same period fetches only the bars it lacks (`refresh_history` loads it again); the run touches no chart, saved script, paper account or alert. markets times param_sets is at most 200. `keep_detail=false` keeps only each row's metrics, which saves memory on big sweeps; a row's report is then rebuilt on request by running it again (the job keeps each market's bars in memory while it is retained, up to 2 hours, and its notes warn if the rebuilt detail differs from the table). `stop_drawdown_fraction` ends a row's run once its equity falls that fraction from its peak, or to zero (equity before funding), so a wide search skips the rest of hopeless rows; such a row is invalid (stopped_early), measured over the bars it ran, and says where it stopped. `windows` (2 to 24 walk-forward windows) and `monte_carlo` (100 to 10000 resamples of each row's trades, seeded from the job's script, markets, period and inputs and the row, so the same job gives the same figures; at most 20000000 trade draws per row) add robustness figures to each row's metrics, and once the job ends every row gets neighbour_profitable_share, the share of its nearest numeric parameter sets that are profitable. `leverage` is the exchange's leverage: rows that would be liquidated at it, or whose entries take a position larger than it allows, are invalid; so are rows whose account is wiped out, and rows of a market that trades around the clock (crypto) whose history has gaps (other markets' closed hours are no gaps); invalid rows sort last. On its entry bar a position is checked for liquidation only when it filled at the bar's open. One row (a market with one input set) may read at most 8 distinct request.security series (past that, that row fails), and a script that reads the user's own data needs data_sources.read. Binance perpetuals (.P) include their funding payments from Binance's funding rates unless `funding` is false; each row gives its `funding` and `net_profit_without_funding`, and a row's detail stays the raw report the chart would show. Funding is timed to the bar (a position pays the events from the open of the bar it filled in), and liquidation is checked before funding. Liquidation uses last prices, not mark price; the job's notes say which markets include funding and what is left out. One job runs at a time; up to 8 jobs are kept, finished ones for two hours. Saved scripts need pine.scripts.read too.",
+        description = "Run a Pine strategy headlessly, in the background, over 1 to 8 markets and a list of input sets for a period, with no chart. Returns a job_id at once; poll degenview_get_backtest for the table of metrics (one row per market and input set), then read one row in full with its `row`. History is loaded from the provider (up to 300000 bars per market) and kept on disk, so a later job over the same period fetches only the bars it lacks (`refresh_history` loads it again); the run touches no chart, saved script, paper account or alert. markets times param_sets is at most 200. `keep_detail=false` keeps only each row's metrics, which saves memory on big sweeps; a row's report is then rebuilt on request by running it again (the job keeps each market's bars in memory while it is retained, up to 2 hours, and its notes warn if the rebuilt detail differs from the table). `stop_drawdown_fraction` ends a row's run once its equity falls that fraction from its peak, or to zero (equity before funding), so a wide search skips the rest of hopeless rows; such a row is invalid (stopped_early), measured over the bars it ran, and says where it stopped. `magnifier` (a shorter timeframe, like 1m for 15m) fills orders inside each bar along its candles, as TradingView's bar magnifier does, and rows that used it name it; for a Binance perpetual a magnifier in seconds uses its spot pair's candles. `windows` (2 to 24 walk-forward windows) and `monte_carlo` (100 to 10000 resamples of each row's trades, seeded from the job's script, markets, period and inputs and the row, so the same job gives the same figures; at most 20000000 trade draws per row) add robustness figures to each row's metrics, and once the job ends every row gets neighbour_profitable_share, the share of its nearest numeric parameter sets that are profitable. `leverage` is the exchange's leverage: rows that would be liquidated at it, or whose entries take a position larger than it allows, are invalid; so are rows whose account is wiped out, and rows of a market that trades around the clock (crypto) whose history has gaps (other markets' closed hours are no gaps); invalid rows sort last. On its entry bar a position is checked for liquidation only when it filled at the bar's open. One row (a market with one input set) may read at most 8 distinct request.security series (past that, that row fails), and a script that reads the user's own data needs data_sources.read. Binance perpetuals (.P) include their funding payments from Binance's funding rates unless `funding` is false; each row gives its `funding` and `net_profit_without_funding`, and a row's detail stays the raw report the chart would show. Funding is timed to the bar (a position pays the events from the open of the bar it filled in), and liquidation is checked before funding. Liquidation uses last prices, not mark price; the job's notes say which markets include funding and what is left out. One job runs at a time; up to 8 jobs are kept, finished ones for two hours. Saved scripts need pine.scripts.read too.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,

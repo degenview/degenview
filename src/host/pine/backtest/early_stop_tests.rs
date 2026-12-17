@@ -63,6 +63,7 @@ fn run(
         None,
         Arc::new(AtomicBool::new(cancel)),
         stop,
+        None,
     )
     .map(|(run, ran)| (run.report, ran))
 }
@@ -194,6 +195,7 @@ fn spec(source: &str, count: usize, stop: Option<f64>) -> JobSpec {
         keep_detail: true,
         stop_drawdown_fraction: stop,
         robustness: Default::default(),
+        magnifier: None,
     }
 }
 

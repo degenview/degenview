@@ -256,6 +256,7 @@ impl Session {
             loop_initialized,
             hooks: None,
             history_stop: None,
+            magnifier: None,
         };
         session.working = session.fresh_state();
         session

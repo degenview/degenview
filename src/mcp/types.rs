@@ -984,6 +984,10 @@ pub struct BacktestRowInfo {
     /// Open time (ISO-8601) of that bar.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stopped_at: Option<String>,
+    /// The bar magnifier's timeframe, when the row's orders filled along its candles; absent
+    /// otherwise (no magnifier asked for, or its candles did not load for the market).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub magnifier: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
