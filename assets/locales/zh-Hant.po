@@ -25995,3 +25995,16 @@ msgstr "請登入 Claude Code：執行 `claude auth login`。"
 #: src/ui/doji/
 msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to Anthropic by the Claude Code on this computer, under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key instead."
 msgstr "你的訊息以及 Doji 為回答而讀取的內容（價格、繪圖、腳本和圖表圖片）會由這台電腦 上的 Claude Code 使用你自己的 Claude 登入傳送給 Anthropic，Doji 不會看到也不會儲存該登入。訂閱可用於什麼由 Anthropic 決定：如有疑問，請改用 API 金鑰。"
+
+#: src/ui/doji/transcript.rs
+msgid "Asked"
+msgstr "請求"
+
+#: src/ui/doji/transcript.rs
+msgid "Answered"
+msgstr "回應"
+
+#: src/ui/doji/transcript.rs
+msgid "Used {count} tool"
+msgid_plural "Used {count} tools"
+msgstr[0] "使用了 {count} 個工具"

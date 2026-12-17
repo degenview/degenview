@@ -44,7 +44,7 @@ fn a_saved_chat_reads_as_what_was_said_and_what_was_called() {
         first.state,
         StepState::Done {
             ok: true,
-            summary: "{\"charts\": []}".to_owned(),
+            output: "{\"charts\": []}\nmore".to_owned(),
             images: 0
         }
     );
@@ -146,9 +146,10 @@ fn stopping_keeps_what_had_arrived_and_ends_what_was_running() {
 }
 
 #[test]
-fn a_long_answer_is_summarised_by_its_first_line() {
-    let long = format!("\n\n{}\nsecond", "x".repeat(300));
-    let summary = summary(&long);
-    assert_eq!(summary.chars().count(), SUMMARY_CHARS + 1);
-    assert!(summary.ends_with('…'));
+fn a_long_answer_is_cut_for_the_window() {
+    let long = "x".repeat(OUTPUT_CHARS + 300);
+    let kept = output(&long);
+    assert_eq!(kept.chars().count(), OUTPUT_CHARS + 1);
+    assert!(kept.ends_with('…'));
+    assert_eq!(output("short"), "short");
 }

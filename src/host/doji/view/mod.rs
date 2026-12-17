@@ -5,16 +5,16 @@ use degenview_doji::agent::{Ended, Limit, Progress};
 use degenview_doji::chat::{Block, Conversation, Role};
 use std::collections::HashMap;
 
-/// The longest summary of a tool's answer shown beside its name, in characters.
-const SUMMARY_CHARS: usize = 90;
+/// The most of a tool's answer kept for the window to show when the step is opened, in characters.
+const OUTPUT_CHARS: usize = 4000;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum StepState {
     Running,
     Done {
         ok: bool,
-        /// The first line of the answer.
-        summary: String,
+        /// The answer, cut at `OUTPUT_CHARS`.
+        output: String,
         /// Pictures the tool returned.
         images: usize,
     },
@@ -93,12 +93,12 @@ impl View {
                             let state = match answers.get(call.id.as_str()) {
                                 Some((content, ok, images)) => StepState::Done {
                                     ok: *ok,
-                                    summary: summary(content),
+                                    output: output(content),
                                     images: *images,
                                 },
                                 None => StepState::Done {
                                     ok: false,
-                                    summary: String::new(),
+                                    output: String::new(),
                                     images: 0,
                                 },
                             };
@@ -152,7 +152,7 @@ impl View {
                 if let Some(step) = step {
                     step.state = StepState::Done {
                         ok,
-                        summary: summary(&content),
+                        output: output(&content),
                         images,
                     };
                 }
@@ -189,7 +189,7 @@ impl View {
             {
                 step.state = StepState::Done {
                     ok: false,
-                    summary: String::new(),
+                    output: String::new(),
                     images: 0,
                 };
             }
@@ -198,16 +198,11 @@ impl View {
     }
 }
 
-fn summary(content: &str) -> String {
-    let line = content
-        .lines()
-        .map(str::trim)
-        .find(|line| !line.is_empty())
-        .unwrap_or("");
-    if line.chars().count() <= SUMMARY_CHARS {
-        return line.to_owned();
+fn output(content: &str) -> String {
+    if content.chars().count() <= OUTPUT_CHARS {
+        return content.to_owned();
     }
-    let mut cut: String = line.chars().take(SUMMARY_CHARS).collect();
+    let mut cut: String = content.chars().take(OUTPUT_CHARS).collect();
     cut.push('…');
     cut
 }

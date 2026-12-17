@@ -452,3 +452,133 @@ fn doji_window_gallery() {
     let output = settle(&mut screen, &mut f);
     screen.save("doji-window-empty", output);
 }
+
+/// A model that calls two tools, then answers.
+struct CallsThenSays {
+    turns: Mutex<usize>,
+}
+
+impl Model for CallsThenSays {
+    fn turn(
+        &self,
+        _system: &str,
+        _conversation: &Conversation,
+        _tools: &[ToolSpec],
+        _cancel: &AtomicBool,
+        on_text: &mut dyn FnMut(&str),
+    ) -> Result<Reply, ModelError> {
+        let mut turns = self.turns.lock().unwrap();
+        *turns += 1;
+        if *turns == 1 {
+            return Ok(Reply {
+                text: "Let me look at your charts.".to_owned(),
+                calls: vec![
+                    ToolCall {
+                        id: "a".to_owned(),
+                        name: "degenview_list_charts".to_owned(),
+                        input: serde_json::json!({"workspace_id": "1"}),
+                    },
+                    ToolCall {
+                        id: "b".to_owned(),
+                        name: "degenview_add_drawings".to_owned(),
+                        input: serde_json::json!({"chart_id": "1", "drawings": [{"kind": "horizontal_line", "price": 64250.5}]}),
+                    },
+                ],
+                stop: Stop::ToolUse,
+            });
+        }
+        let text = "BTC/USDT is closest to its 50-day average, about **1.2%** above it. I drew a line at 64,250.\n\n- ETH/USDT: 3.4% above\n- SOL/USDT: 7.9% below";
+        on_text(text);
+        Ok(Reply {
+            text: text.to_owned(),
+            calls: Vec::new(),
+            stop: Stop::End,
+        })
+    }
+}
+
+struct Json;
+
+impl ToolHost for Json {
+    fn specs(&self) -> Vec<ToolSpec> {
+        Vec::new()
+    }
+    fn run(&self, call: &ToolCall, _cancel: &AtomicBool) -> ToolOutcome {
+        ToolOutcome {
+            content: if call.name.ends_with("list_charts") {
+                r#"{"charts":[{"chart_id":"1","symbol":"BTCUSDT","timeframe":"4h"},{"chart_id":"2","symbol":"ETHUSDT","timeframe":"1h"}]}"#
+            } else {
+                r#"{"chart_id":"1","drawing_ids":["1","2","3","4"],"drawings":[{"anchor_count":1,"anchors":[{"price":64250.5}]}]}"#
+            }
+            .to_owned(),
+            ..ToolOutcome::default()
+        }
+    }
+}
+
+impl AssistantTools for Json {
+    fn set_mode(&self, _mode: Mode) {}
+}
+
+/// Bubbles and the tool section, shut and opened:
+/// `DEGENVIEW_GALLERY_DIR=<dir> cargo test -p degenview --lib doji_tools_gallery -- --ignored`.
+#[test]
+#[ignore = "writes pictures"]
+fn doji_tools_gallery() {
+    let store: SharedStore = Arc::new(Mutex::new(Store::open_in_memory().expect("store")));
+    let mut host = DojiHost::new(
+        store.clone(),
+        Box::new(|_| {
+            let tools: Arc<dyn AssistantTools> = Arc::new(Json);
+            Ok(tools)
+        }),
+        Box::new(|| {
+            Ok(Box::new(CallsThenSays {
+                turns: Mutex::new(0),
+            }))
+        }),
+        Box::new(|| None),
+        Arc::new(|| {}),
+    );
+    host.set_disclosed();
+    host.set_open(true);
+    host.set_mode(Mode::Act);
+    host.send("Which of my charts is closest to its 50-day average, and draw it?");
+    let until = Instant::now() + Duration::from_secs(5);
+    while host.is_running() {
+        host.poll();
+        assert!(Instant::now() < until);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    let mut f = Fixture {
+        host,
+        state: State::default(),
+        store,
+        problem: Arc::default(),
+    };
+    let mut screen = Screen::new(SCREEN);
+    let output = settle(&mut screen, &mut f);
+    screen.save("doji-tools-shut", output);
+    if let Ok(clicks) = std::env::var("DOJI_CLICK") {
+        // `x,y;x,y`: each is clicked in turn.
+        for at in clicks.split(';') {
+            let (x, y) = at.split_once(',').expect("x,y");
+            let at = pos2(x.parse().unwrap(), y.parse().unwrap());
+            let mut asked = Output::default();
+            for second in 0..2 {
+                let events = if second == 0 {
+                    vec![
+                        egui::Event::PointerMoved(at),
+                        press(at, true),
+                        press(at, false),
+                    ]
+                } else {
+                    Vec::new()
+                };
+                frame(&mut screen, &mut f, events, &[], &mut asked);
+            }
+        }
+        let output = settle(&mut screen, &mut f);
+        screen.save("doji-tools-open", output);
+    }
+}

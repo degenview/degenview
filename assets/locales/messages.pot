@@ -1984,6 +1984,10 @@ msgstr ""
 msgid "Answer or discard the proposed change first."
 msgstr ""
 
+#: src/ui/doji/transcript.rs
+msgid "Answered"
+msgstr ""
+
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Any"
 msgstr ""
@@ -2349,6 +2353,10 @@ msgstr ""
 
 #: src/ui/doji/composer.rs
 msgid "Ask: Doji looks at your markets and answers. Nothing is changed."
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "Asked"
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
@@ -23085,6 +23093,12 @@ msgstr[1] ""
 #: src/ui/webhook/editor.rs
 msgid "Used in {count} header"
 msgid_plural "Used in {count} headers"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/doji/transcript.rs
+msgid "Used {count} tool"
+msgid_plural "Used {count} tools"
 msgstr[0] ""
 msgstr[1] ""
 

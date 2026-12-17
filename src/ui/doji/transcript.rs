@@ -11,7 +11,7 @@ use crate::ui::kit::markdown_view;
 use crate::ui::mcp::confirmation::{self, Answer};
 use crate::ui::{kit, theme};
 use degenview_doji::chat::Mode;
-use eframe::egui::{self, Align, Id, Layout, Margin, Rect, Sense, Ui, pos2, vec2};
+use eframe::egui::{self, Align, CornerRadius, Id, Layout, Margin, Rect, Sense, Ui, pos2, vec2};
 
 /// A tool's name as a line: `degenview_list_charts` is "List charts".
 pub(super) fn tool_label(name: &str) -> String {
@@ -69,61 +69,75 @@ pub(super) fn show(
     let running = host.is_running();
     let stick = !host.view().items.is_empty() || running;
     let mut draft_example = None;
-    egui::ScrollArea::vertical()
-        .id_salt("doji-transcript")
-        .auto_shrink([false, false])
-        .stick_to_bottom(stick)
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.spacing_mut().item_spacing.y = 10.0;
-            ui.add_space(8.0);
-            if let Some(problem) = host.problem()
-                && setup_card(ui, &problem_text(&problem), problem.is_in_settings())
-            {
-                output.open_settings = true;
-            }
-            if !host.disclosed() && disclosure_card(ui, host.source()) {
-                host.set_disclosed();
-            }
-            let view = host.view();
-            if view.items.is_empty() && !running {
-                draft_example = empty_state(ui, host.mode());
-            }
-            for (index, item) in view.items.iter().enumerate() {
-                match item {
-                    Item::User(text) => user_message(ui, text),
-                    Item::Assistant(text) => {
-                        markdown_view::show(
-                            ui,
-                            Id::unique(("doji-reply", index)),
-                            &markdown_view::parse(text),
-                        );
+    // The bar takes room of its own: a floating one lies over the bubbles.
+    ui.scope(|ui| {
+        kit::scroll::keep_bars_visible(ui);
+        egui::ScrollArea::vertical()
+            .id_salt("doji-transcript")
+            .auto_shrink([false, false])
+            .stick_to_bottom(stick)
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.spacing_mut().item_spacing.y = 10.0;
+                ui.add_space(8.0);
+                if let Some(problem) = host.problem()
+                    && setup_card(ui, &problem_text(&problem), problem.is_in_settings())
+                {
+                    output.open_settings = true;
+                }
+                if !host.disclosed() && disclosure_card(ui, host.source()) {
+                    host.set_disclosed();
+                }
+                let view = host.view();
+                if view.items.is_empty() && !running {
+                    draft_example = empty_state(ui, host.mode());
+                }
+                let mut index = 0;
+                while index < view.items.len() {
+                    match &view.items[index] {
+                        Item::User(text) => user_message(ui, text),
+                        Item::Assistant(text) => {
+                            assistant_message(ui, Id::unique(("doji-reply", index)), text);
+                        }
+                        Item::Tool(_) => {
+                            // Consecutive tool calls are one section, shut until it is opened.
+                            let end = view.items[index..]
+                                .iter()
+                                .position(|item| !matches!(item, Item::Tool(_)))
+                                .map_or(view.items.len(), |gap| index + gap);
+                            let steps: Vec<&ToolStep> = view.items[index..end]
+                                .iter()
+                                .filter_map(|item| match item {
+                                    Item::Tool(step) => Some(step),
+                                    _ => None,
+                                })
+                                .collect();
+                            tool_group(ui, Id::unique(("doji-tools", index)), &steps);
+                            index = end;
+                            continue;
+                        }
+                        Item::Notice(notice) => notice_line(ui, notice),
                     }
-                    Item::Tool(step) => tool_step(ui, Id::unique(("doji-step", index)), step),
-                    Item::Notice(notice) => notice_line(ui, notice),
+                    index += 1;
                 }
-            }
-            if running {
-                if view.streaming.trim().is_empty() {
-                    thinking(ui, host.is_stopping());
-                } else {
-                    markdown_view::show(
-                        ui,
-                        Id::unique("doji-streaming"),
-                        &markdown_view::parse(&view.streaming),
-                    );
+                if running {
+                    if view.streaming.trim().is_empty() {
+                        thinking(ui, host.is_stopping());
+                    } else {
+                        assistant_message(ui, Id::unique("doji-streaming"), &view.streaming);
+                    }
                 }
-            }
-            for question in pending.iter().filter(|view| view.in_app) {
-                if let Some(answer) = approval_card(ui, question) {
-                    output.answer = Some(answer);
+                for question in pending.iter().filter(|view| view.in_app) {
+                    if let Some(answer) = approval_card(ui, question) {
+                        output.answer = Some(answer);
+                    }
                 }
-            }
-            ui.add_space(8.0);
-            if scroll_to_end {
-                ui.scroll_to_cursor(Some(Align::BOTTOM));
-            }
-        });
+                ui.add_space(8.0);
+                if scroll_to_end {
+                    ui.scroll_to_cursor(Some(Align::BOTTOM));
+                }
+            });
+    });
     if let Some(text) = draft_example {
         *host.draft() = text.to_owned();
         state.focus_box = true;
@@ -146,71 +160,105 @@ fn thinking(ui: &mut Ui, stopping: bool) {
     });
 }
 
-/// What the user sent, a bubble on the right.
+/// How much of the window's width a bubble may take, so the other side stays visible.
+const BUBBLE_SHARE: f32 = 0.88;
+
+/// What the user sent: a bubble on the right, its corner by the sender squared off.
 fn user_message(ui: &mut Ui, text: &str) {
     ui.with_layout(Layout::top_down(Align::Max), |ui| {
-        let widest = ui.available_width() * 0.9;
+        let widest = ui.available_width() * BUBBLE_SHARE;
         egui::Frame::new()
             .fill(theme::selected_tint(false))
-            .corner_radius(12.0)
+            .corner_radius(CornerRadius {
+                nw: 14,
+                ne: 14,
+                sw: 14,
+                se: 4,
+            })
             .inner_margin(Margin::symmetric(12, 8))
             .show(ui, |ui| {
                 ui.set_max_width((widest - 24.0).max(40.0));
-                ui.add(
-                    egui::Label::new(kit::text(
-                        text,
-                        kit::size::BODY,
-                        kit::REGULAR,
-                        theme::text_primary(),
-                    ))
-                    .selectable(true),
-                );
+                // Lines start at the left of the bubble, whichever side the bubble is on.
+                ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                    ui.add(
+                        egui::Label::new(kit::text(
+                            text,
+                            kit::size::BODY,
+                            kit::REGULAR,
+                            theme::text_primary(),
+                        ))
+                        .selectable(true),
+                    );
+                });
             });
     });
 }
 
-/// A tool Doji called: a line that opens to the arguments it was called with.
-fn tool_step(ui: &mut Ui, id: Id, step: &ToolStep) {
+/// What Doji said: a bubble on the left.
+fn assistant_message(ui: &mut Ui, id: Id, text: &str) {
+    ui.with_layout(Layout::top_down(Align::Min), |ui| {
+        let widest = ui.available_width() * BUBBLE_SHARE;
+        egui::Frame::new()
+            .fill(theme::ink(7))
+            .stroke(egui::Stroke::new(1.0, kit::hairline()))
+            .corner_radius(CornerRadius {
+                nw: 14,
+                ne: 14,
+                sw: 4,
+                se: 14,
+            })
+            .inner_margin(Margin::symmetric(12, 8))
+            .show(ui, |ui| {
+                ui.set_max_width((widest - 24.0).max(40.0));
+                markdown_view::show(ui, id, &markdown_view::parse(text));
+            });
+    });
+}
+
+/// The tools Doji called in a row: one line that says what it did, shut until it is clicked. Open,
+/// each call is a line of its own that opens to what it was asked and what it answered.
+fn tool_group(ui: &mut Ui, id: Id, steps: &[&ToolStep]) {
     let open_id = id.with("open");
     let open: bool = ui.data(|data| data.get_temp(open_id)).unwrap_or(false);
+    let running = steps.iter().find(|step| step.state == StepState::Running);
+    let failed = steps
+        .iter()
+        .any(|step| matches!(step.state, StepState::Done { ok: false, .. }));
+    let title = match running {
+        Some(step) => format!("{}…", tool_label(&step.name)),
+        None => crate::i18n::tr_n!(steps.len(), "Used {count} tool", "Used {count} tools"),
+    };
     let line = ui
         .horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
-            match &step.state {
-                StepState::Running => {
-                    ui.add(LoadingIndicator::new().size(12.0));
-                }
-                StepState::Done { ok: true, .. } => {
-                    icons::inline(ui, Icon::Check, 12.0, kit::GREEN);
-                }
-                StepState::Done { ok: false, .. } => {
-                    icons::inline(ui, Icon::Xmark, 12.0, kit::RED);
-                }
+            if running.is_some() {
+                ui.add(LoadingIndicator::new().size(12.0));
+            } else if failed {
+                icons::inline(ui, Icon::Xmark, 12.0, kit::RED);
+            } else {
+                icons::inline(ui, Icon::Check, 12.0, kit::GREEN);
             }
-            let mut text = tool_label(&step.name);
-            if let StepState::Done {
-                summary, images, ..
-            } = &step.state
-            {
-                if *images > 0 {
-                    text.push_str(" · ");
-                    text.push_str(&tr_images(*images));
-                }
-                if !summary.is_empty() {
-                    text.push_str(" · ");
-                    text.push_str(summary);
-                }
-            }
-            ui.add(
+            let label = ui.add(
                 egui::Label::new(kit::text(
-                    text,
+                    title,
                     kit::size::SUBHEADLINE,
                     kit::REGULAR,
                     theme::text_secondary(),
                 ))
-                .truncate()
+                .selectable(false)
                 .sense(Sense::click()),
-            )
+            );
+            icons::inline(
+                ui,
+                if open {
+                    Icon::ChevronDown
+                } else {
+                    Icon::ChevronRight
+                },
+                10.0,
+                theme::text_tertiary(),
+            );
+            label
         })
         .inner;
     if line
@@ -222,21 +270,118 @@ fn tool_step(ui: &mut Ui, id: Id, step: &ToolStep) {
     if open {
         egui::Frame::new()
             .fill(theme::with_alpha(theme::text_primary(), 0.04))
-            .corner_radius(6.0)
-            .inner_margin(Margin::symmetric(8, 6))
+            .corner_radius(10.0)
+            .inner_margin(Margin::symmetric(10, 6))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                ui.add(
-                    egui::Label::new(
-                        egui::RichText::new(&step.input)
-                            .monospace()
-                            .size(11.0)
-                            .color(theme::text_secondary()),
-                    )
-                    .selectable(true),
-                );
+                ui.spacing_mut().item_spacing.y = 4.0;
+                for (position, step) in steps.iter().enumerate() {
+                    tool_step(ui, id.with(position), step);
+                }
             });
     }
+}
+
+/// One call: its name and whether it worked; opened, what it was asked and what it answered.
+fn tool_step(ui: &mut Ui, id: Id, step: &ToolStep) {
+    let open_id = id.with("open");
+    let open: bool = ui.data(|data| data.get_temp(open_id)).unwrap_or(false);
+    let line = ui
+        .horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 6.0;
+            match &step.state {
+                StepState::Running => {
+                    ui.add(LoadingIndicator::new().size(11.0));
+                }
+                StepState::Done { ok: true, .. } => {
+                    icons::inline(ui, Icon::Check, 11.0, kit::GREEN);
+                }
+                StepState::Done { ok: false, .. } => {
+                    icons::inline(ui, Icon::Xmark, 11.0, kit::RED);
+                }
+            }
+            let mut text = tool_label(&step.name);
+            if let StepState::Done { images, .. } = &step.state
+                && *images > 0
+            {
+                text.push_str(" · ");
+                text.push_str(&tr_images(*images));
+            }
+            ui.add(
+                egui::Label::new(kit::text(
+                    text,
+                    kit::size::SUBHEADLINE,
+                    kit::REGULAR,
+                    theme::text_primary(),
+                ))
+                .truncate()
+                .selectable(false)
+                .sense(Sense::click()),
+            )
+        })
+        .inner;
+    if line
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .clicked()
+    {
+        ui.data_mut(|data| data.insert_temp(open_id, !open));
+    }
+    if !open {
+        return;
+    }
+    if !step.input.trim().is_empty() && step.input.trim() != "{}" {
+        code_block(ui, id.with("input"), tr!("Asked"), &step.input);
+    }
+    if let StepState::Done { output, .. } = &step.state
+        && !output.is_empty()
+    {
+        code_block(ui, id.with("output"), tr!("Answered"), output);
+    }
+}
+
+/// A small titled block of monospace text, JSON laid out when it is JSON.
+fn code_block(ui: &mut Ui, id: Id, title: &str, text: &str) {
+    ui.add(
+        egui::Label::new(kit::text(
+            title,
+            kit::size::CAPTION,
+            kit::SEMIBOLD,
+            theme::text_tertiary(),
+        ))
+        .selectable(false),
+    );
+    egui::Frame::new()
+        .fill(theme::with_alpha(theme::text_primary(), 0.05))
+        .corner_radius(6.0)
+        .inner_margin(Margin::symmetric(8, 6))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            egui::ScrollArea::both()
+                .id_salt(id)
+                .max_height(160.0)
+                .auto_shrink([false, true])
+                .show(ui, |ui| {
+                    ui.add(
+                        egui::Label::new(
+                            egui::RichText::new(pretty(text))
+                                .monospace()
+                                .size(11.0)
+                                .color(theme::text_secondary()),
+                        )
+                        .wrap_mode(egui::TextWrapMode::Extend)
+                        .selectable(true),
+                    );
+                });
+        });
+}
+
+/// JSON text indented for reading; anything else as it is. A tool's answer cut at the end for
+/// length is not valid JSON, and stays as it is.
+fn pretty(text: &str) -> String {
+    serde_json::from_str::<serde_json::Value>(text)
+        .ok()
+        .and_then(|value| serde_json::to_string_pretty(&value).ok())
+        .unwrap_or_else(|| text.to_owned())
 }
 
 fn tr_images(count: usize) -> String {

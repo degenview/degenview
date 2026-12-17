@@ -28700,3 +28700,18 @@ msgstr "Zaloguj się w Claude Code: uruchom `claude auth login`."
 #: src/ui/doji/
 msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to Anthropic by the Claude Code on this computer, under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key instead."
 msgstr "Twoje wiadomości i to, co Doji czyta, by na nie odpowiedzieć (ceny, rysunki, skrypty i obrazy wykresów), są wysyłane do Anthropic przez Claude Code na tym komputerze, z twoim własnym logowaniem do Claude, którego Doji nigdy nie widzi ani nie przechowuje. Anthropic decyduje, do czego można używać subskrypcji: w razie wątpliwości użyj klucza API."
+
+#: src/ui/doji/transcript.rs
+msgid "Asked"
+msgstr "Zapytanie"
+
+#: src/ui/doji/transcript.rs
+msgid "Answered"
+msgstr "Odpowiedź"
+
+#: src/ui/doji/transcript.rs
+msgid "Used {count} tool"
+msgid_plural "Used {count} tools"
+msgstr[0] "Użyto {count} narzędzia"
+msgstr[1] "Użyto {count} narzędzi"
+msgstr[2] "Użyto {count} narzędzi"

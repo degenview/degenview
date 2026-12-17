@@ -203,7 +203,7 @@ fn tools_are_called_and_shown_as_steps() {
     };
     assert_eq!(step.name, "degenview_list_charts");
     assert!(
-        matches!(&step.state, StepState::Done { ok: true, summary, .. } if summary == "degenview_list_charts done")
+        matches!(&step.state, StepState::Done { ok: true, output, .. } if output == "degenview_list_charts done")
     );
 }
 
