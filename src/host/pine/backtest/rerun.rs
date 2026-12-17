@@ -16,6 +16,7 @@ use degenview_market_core::{DataSource, Kline, Timeframe};
 use degenview_pine::compiler::program::{CompiledProgram, InputValue, SymbolInfo};
 use degenview_pine::runtime::support::SecurityDataProvider;
 use degenview_pine::strategy::StrategyReport;
+use degenview_pine::strategy::magnifier::Magnifier;
 use degenview_pine::syntax::token::DiagnosticCategory;
 use std::collections::HashMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -36,6 +37,8 @@ pub struct RerunContext {
     markets: Vec<(DataSource, String)>,
     bars: Vec<Option<Arc<Vec<Kline>>>>,
     security: SecurityFactory,
+    /// Each market's bar magnifier, when the job had one: a rerun fills orders as the run did.
+    magnifiers: Vec<Option<Arc<Magnifier>>>,
     /// The job's early stop: a rerun stops where the run did.
     stop_drawdown: Option<f64>,
     /// Whether the job's starter may read the user's own data, as when the job ran.
@@ -61,6 +64,7 @@ impl RerunContext {
         spec: JobSpec,
         bars: Vec<Option<Vec<Kline>>>,
         security: SecurityFactory,
+        magnifiers: Vec<Option<Arc<Magnifier>>>,
     ) -> Self {
         Self {
             program: spec.program,
@@ -70,6 +74,7 @@ impl RerunContext {
             markets: spec.markets,
             bars: bars.into_iter().map(|bars| bars.map(Arc::new)).collect(),
             security,
+            magnifiers,
             stop_drawdown: spec.stop_drawdown_fraction,
             own_data_allowed: spec.own_data_allowed,
             budget: TradeBudget::new(MAX_JOB_DETAILED_TRADES),
@@ -122,6 +127,7 @@ impl RerunContext {
                 provider,
                 Arc::clone(&self.cancel),
                 self.stop_drawdown,
+                self.magnifiers.get(market).cloned().flatten(),
             )
         }))
         .map_err(|_| "the run panicked".to_string())?;

@@ -1278,3 +1278,92 @@ fn robustness_arguments_are_validated_and_reach_the_rows() {
     assert!(metrics.get("mc_ruin_probability").is_none(), "{plain}");
     assert!(metrics["neighbour_profitable_share"].is_null(), "{plain}");
 }
+
+#[test]
+fn a_magnifier_must_be_a_shorter_timeframe_that_divides_the_bar() {
+    let (harness, fetches) = harness(RUN);
+    for magnifier in ["15m", "1h", "7m", "nope", "1M"] {
+        let result = start(&harness, start_args(json!({"magnifier": magnifier})));
+        assert_eq!(
+            error_code(&result),
+            "INVALID_ARGUMENT",
+            "{magnifier}: {result}"
+        );
+    }
+    // Six years of 15m bars are under their own cap, but not their 1m candles.
+    let result = start(
+        &harness,
+        start_args(json!({
+            "from": "2018-01-01T00:00:00Z",
+            "to": "2024-01-01T00:00:00Z",
+            "magnifier": "1m",
+        })),
+    );
+    assert_eq!(error_code(&result), "INVALID_ARGUMENT", "{result}");
+    let text = result.to_string();
+    assert!(text.contains("3155040"), "{text}");
+    assert!(text.contains("3000000"), "{text}");
+    assert_eq!(fetches.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn rows_that_used_the_magnifier_say_so() {
+    let (harness, fetches) = harness(RUN);
+    let started = start(&harness, start_args(json!({"magnifier": "1m"})));
+    assert_eq!(started["isError"], json!(false), "{started}");
+    let job_id = started["structuredContent"]["job_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let done = wait_for_end(&harness, &job_id);
+    assert_eq!(done["status"], "done", "{done}");
+    assert_eq!(done["warnings"], json!([]), "{done}");
+    assert_eq!(done["rows"][0]["magnifier"], json!("1m"), "{done}");
+    // The bars and their minutes: two fetches.
+    assert_eq!(fetches.load(Ordering::SeqCst), 2);
+
+    // Without the argument the row has no such field at all.
+    let started = start(&harness, start_args(json!({})));
+    let job_id = started["structuredContent"]["job_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let done = wait_for_end(&harness, &job_id);
+    assert!(
+        done["rows"][0]
+            .as_object()
+            .unwrap()
+            .get("magnifier")
+            .is_none(),
+        "{done}"
+    );
+}
+
+#[test]
+fn magnifier_candles_that_fail_to_load_leave_the_rows_computed() {
+    let (harness, _) = harness(RUN);
+    let calls = Arc::new(AtomicUsize::new(0));
+    let canned = canned_fetch(calls);
+    harness.shared.set_range_fetch(Arc::new(
+        move |source, symbol, timeframe, start, end, max| {
+            if timeframe.nominal_ms() == 60_000 {
+                return Err(ProviderError::new(source, ErrorKind::RateLimited));
+            }
+            canned(source, symbol, timeframe, start, end, max)
+        },
+    ));
+    let started = start(&harness, start_args(json!({"magnifier": "1m"})));
+    let job_id = started["structuredContent"]["job_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let done = wait_for_end(&harness, &job_id);
+    assert_eq!(done["status"], "done", "{done}");
+    let warnings = done["warnings"].to_string();
+    assert!(
+        warnings.contains("BTCUSDT: magnifier 1m candles not loaded"),
+        "{done}"
+    );
+    assert!(done["rows"][0]["metrics"].is_object(), "{done}");
+    assert!(done["rows"][0].get("magnifier").is_none(), "{done}");
+}

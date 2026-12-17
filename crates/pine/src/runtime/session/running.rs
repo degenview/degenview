@@ -368,9 +368,14 @@ impl Session {
         let mut context = RuntimeContext::new(candle.clone(), flags);
         context.time = times.opens_ms;
         if self.is_strategy() {
-            self.working.broker.process(
+            let sub_bars = self
+                .magnifier
+                .as_deref()
+                .map_or(&[][..], |magnifier| magnifier.within(open_time));
+            self.working.broker.process_within(
                 candle.clone(),
                 context.time,
+                sub_bars,
                 self.working.bar_index as usize,
                 self.mintick,
             );

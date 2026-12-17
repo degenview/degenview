@@ -1,6 +1,7 @@
 //! Backtest broker for `strategy()` scripts, ported from `PineBrokerEmulator*.swift`. A plain
 //! value type the runtime keeps inside its per-bar state.
 
+use super::magnifier::SubBar;
 use super::{OpenTrade, StrategyReport, StrategySettings, Trade, total};
 use crate::runtime::rewind::Log;
 use degenview_market_core::Kline;
@@ -1337,6 +1338,20 @@ impl Broker {
 
     /// Fills what `bar` reaches. `time` is the bar's `time`, which a fill on it is dated at.
     pub fn process(&mut self, bar: Kline, time: i64, bar_index: usize, mintick: f64) {
+        self.process_within(bar, time, &[], bar_index, mintick);
+    }
+
+    /// [`Self::process`] with the bar magnifier's `sub_bars`, the lower-timeframe candles inside
+    /// `bar` in time order: the price walks each of them in turn on its own assumed path instead of
+    /// the bar's. Without any, the bar's own.
+    pub fn process_within(
+        &mut self,
+        bar: Kline,
+        time: i64,
+        sub_bars: &[SubBar],
+        bar_index: usize,
+        mintick: f64,
+    ) {
         self.bar_time = time;
         self.roll_day(bar.open_time);
         let bar = bar_on_ticks(bar, mintick);
@@ -1354,17 +1369,44 @@ impl Broker {
         };
         self.touch(open);
         self.fill_market_orders(open, true, &context);
-        // The price orders the open has already passed fill there too, before the margin check.
-        self.fill_between(open, open, false, &context);
-        self.margin_call(open, &context);
-        let path = Self::price_path(&context.bar);
-        for index in 0..path.len().saturating_sub(1) {
-            let end = path[index + 1];
-            self.fill_between(path[index], end, false, &context);
-            self.touch(end);
-            self.margin_call(end, &context);
+        self.fill_passed(open, &context);
+        if sub_bars.is_empty() {
+            let bar = &context.bar;
+            self.walk([bar.open, bar.high, bar.low, bar.close], &context);
+        }
+        for sub_bar in sub_bars {
+            let prices = sub_bar.map(|price| on_tick(price, mintick, Tick::Nearest));
+            let [open, high, low, _] = prices;
+            if self.orders.is_empty() && !self.can_be_called() {
+                // Nothing left to fill: the trades only see how far the price went.
+                self.touch(high);
+                self.touch(low);
+                continue;
+            }
+            // It may open away from where the one before it closed.
+            self.touch(open);
+            self.fill_passed(open, &context);
+            self.walk(prices, &context);
         }
         self.cull_exits();
+    }
+
+    /// Where the price opens, at `price`: the price orders it has already passed fill there too,
+    /// before the margin check.
+    fn fill_passed(&mut self, price: f64, context: &BarContext) {
+        self.fill_between(price, price, false, context);
+        self.margin_call(price, context);
+    }
+
+    /// Moves the price from a candle's open to its close along the path it is assumed to have
+    /// taken, filling what it reaches. `prices` are its open, high, low and close.
+    fn walk(&mut self, prices: [f64; 4], context: &BarContext) {
+        for leg in Self::price_path(prices).windows(2) {
+            let (start, end) = (leg[0], leg[1]);
+            self.fill_between(start, end, false, context);
+            self.touch(end);
+            self.margin_call(end, context);
+        }
     }
 
     /// Fills what the price reaches on its way from `start` to `end`, nearest first.
@@ -1394,12 +1436,12 @@ impl Broker {
     }
 
     /// TradingView's intrabar assumption: price goes to the nearer extreme first.
-    fn price_path(bar: &Kline) -> [f64; 4] {
-        let toward_high_first = (bar.open - bar.high).abs() < (bar.open - bar.low).abs();
+    fn price_path([open, high, low, close]: [f64; 4]) -> [f64; 4] {
+        let toward_high_first = (open - high).abs() < (open - low).abs();
         if toward_high_first {
-            [bar.open, bar.high, bar.low, bar.close]
+            [open, high, low, close]
         } else {
-            [bar.open, bar.low, bar.high, bar.close]
+            [open, low, high, close]
         }
     }
 
