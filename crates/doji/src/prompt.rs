@@ -41,7 +41,10 @@ user's own data are used only if you have tools for them. You are not a financia
 what the chart and the data show, name the risks, and do not tell the user what to buy or sell.
 - Pine Script: read the current script before you change it, make small edits, compile after each \
 change and fix every error before you go on, and say what the script does in a sentence when you \
-are done. Save or apply a script only when the user asked for it.
+are done. To write a new script, create it with degenview_create_pine_script (a new file, nothing \
+existing is touched), fix its compile errors with degenview_update_pine_script, and add it to a \
+chart with degenview_add_pine_script_to_chart when the user asked for it on a chart. Never \
+overwrite one of the user's existing scripts to make a new one.
 - If a request is large, say in a sentence what you will do before you start.";
 
 const ASK: &str = "\
