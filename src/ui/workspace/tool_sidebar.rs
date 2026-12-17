@@ -659,17 +659,21 @@ fn tile_id(key: &str) -> Id {
 /// The key of the cursor tile, the one tile with a menu that is not a `Menu`.
 const CURSOR_KEY: &str = "cursor";
 
+/// The popups the strip's own tiles open: the cursor menu and each grouped tile's menu.
+/// A popup anywhere else (a toolbar menu, another window's) is not the strip's business.
+fn strip_popups() -> impl Iterator<Item = Id> {
+    std::iter::once(CURSOR_KEY)
+        .chain(Menu::ALL.iter().map(|menu| menu.key()))
+        .map(|key| tile_id(key).with("popup"))
+}
+
 /// Closes an open tool menu on Escape and spends the key, so that it does not also put the tool
 /// down, end a draft or deselect a drawing behind the menu: Escape closes the menu first, as it
 /// does on TradingView. egui's popup closes on any Escape without taking it, and the charts read
 /// the key before the strip is drawn: call this first in the frame, as the favorites bar's and
 /// the chart scale menu's callers do.
 pub fn close_menu_on_escape(ctx: &egui::Context) -> bool {
-    let Some(popup) = std::iter::once(CURSOR_KEY)
-        .chain(Menu::ALL.iter().map(|menu| menu.key()))
-        .map(|key| tile_id(key).with("popup"))
-        .find(|popup| egui::Popup::is_id_open(ctx, *popup))
-    else {
+    let Some(popup) = strip_popups().find(|popup| egui::Popup::is_id_open(ctx, *popup)) else {
         return false;
     };
     if ctx.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
@@ -1178,20 +1182,23 @@ fn badge(ui: &Ui, at: Pos2, count: usize) {
 }
 
 /// The label that appears beside the strip once the pointer has rested on a tile.
+///
+/// A menu opened from the strip hides the label of its own tile and of any tile whose label would
+/// land on it; the labels of the other tiles still show. Only the strip's own menus count: egui
+/// keeps one popup open per window, and one open anywhere else (a toolbar menu, a context menu)
+/// must not silence the labels.
 fn tooltip(ui: &Ui, id: Id, response: &egui::Response, tile: Rect, strip_right: f32, label: &str) {
     let since = id.with("hover-since");
     let now = ui.input(|input| input.time);
-    // A menu opened beside the strip takes the place the label would be drawn in.
-    if !response.hovered() || egui::Popup::is_any_open(ui.ctx()) {
-        ui.ctx().data_mut(|data| data.remove::<f64>(since));
+    let ctx = ui.ctx();
+    if !response.hovered() || egui::Popup::is_id_open(ctx, id.with("popup")) {
+        ctx.data_mut(|data| data.remove::<f64>(since));
         return;
     }
-    let started = ui
-        .ctx()
-        .data_mut(|data| *data.get_temp_mut_or_insert_with(since, || now));
+    let started = ctx.data_mut(|data| *data.get_temp_mut_or_insert_with(since, || now));
     let waited = now - started;
     if waited < TOOLTIP_DELAY.as_secs_f64() {
-        ui.ctx().request_repaint_after(Duration::from_secs_f64(
+        ctx.request_repaint_after(Duration::from_secs_f64(
             TOOLTIP_DELAY.as_secs_f64() - waited,
         ));
         return;
@@ -1209,6 +1216,13 @@ fn tooltip(ui: &Ui, id: Id, response: &egui::Response, tile: Rect, strip_right: 
         pos2(strip_right + 8.0, tile.center().y - size.y / 2.0),
         size,
     );
+    let under_a_menu = strip_popups()
+        .filter(|popup| egui::Popup::is_id_open(ctx, *popup))
+        .filter_map(|popup| ctx.memory(|memory| memory.area_rect(popup)))
+        .any(|menu| menu.intersects(rect));
+    if under_a_menu {
+        return;
+    }
     let painter = ui
         .ctx()
         .layer_painter(egui::LayerId::new(egui::Order::Tooltip, id.with("tooltip")));
@@ -1513,6 +1527,119 @@ mod tests {
             menu.center().x,
             menu.top() + 5.0 + 32.0 * n as f32 + 16.0 + separator,
         )
+    }
+
+    /// Whether a frame with the pointer resting on `at` for a while draws a strip label.
+    fn label_after_resting_on(
+        ctx: &egui::Context,
+        at: Pos2,
+        label: &str,
+        before_frame: impl Fn(&egui::Context),
+    ) -> bool {
+        fn has_text(shape: &egui::Shape, label: &str) -> bool {
+            match shape {
+                egui::Shape::Text(text) => text.galley.text() == label,
+                egui::Shape::Vec(shapes) => shapes.iter().any(|shape| has_text(shape, label)),
+                _ => false,
+            }
+        }
+        let (mut time, size, input) = (0.0, vec2(900.0, 900.0), state());
+        let mut shown = false;
+        for step in 0..8 {
+            time += 0.1;
+            before_frame(ctx);
+            let events = if step == 0 {
+                vec![egui::Event::PointerMoved(at)]
+            } else {
+                Vec::new()
+            };
+            let raw = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, size)),
+                time: Some(time),
+                events,
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(raw, |ui| {
+                ui.scope_builder(
+                    egui::UiBuilder::new()
+                        .max_rect(Rect::from_min_size(Pos2::ZERO, vec2(WIDTH, size.y))),
+                    |ui| {
+                        show(ui, &input);
+                    },
+                );
+            });
+            output.textures_delta.clear();
+            shown = output
+                .shapes
+                .iter()
+                .any(|clipped| has_text(&clipped.shape, label));
+        }
+        shown
+    }
+
+    /// The label of the cursor tile, drawn once the pointer has rested on the tile.
+    const CURSOR_LABEL: &str = "Cursors";
+
+    #[test]
+    fn a_tile_shows_its_label_once_the_pointer_rests_on_it() {
+        let ctx = egui::Context::default();
+        assert!(label_after_resting_on(
+            &ctx,
+            CURSOR_TILE,
+            CURSOR_LABEL,
+            |_| {}
+        ));
+    }
+
+    #[test]
+    fn a_popup_open_elsewhere_does_not_silence_the_labels() {
+        // egui keeps one popup open per window: a menu of the top bar or a context menu, kept open
+        // by the view that shows it, must not hide the strip's labels.
+        let ctx = egui::Context::default();
+        let elsewhere = Id::unique("a popup of some other view");
+        let shown = label_after_resting_on(&ctx, CURSOR_TILE, CURSOR_LABEL, |ctx| {
+            egui::Popup::open_id(ctx, elsewhere)
+        });
+        assert!(egui::Popup::is_any_open(&ctx), "the popup stayed open");
+        assert!(shown);
+    }
+
+    #[test]
+    fn a_menu_of_the_strip_takes_the_place_of_its_own_tiles_label() {
+        let ctx = egui::Context::default();
+        let open = |ctx: &egui::Context| {
+            if !egui::Popup::is_any_open(ctx) {
+                egui::Popup::open_id(ctx, tile_id(CURSOR_KEY).with("popup"));
+            }
+        };
+        assert!(!label_after_resting_on(
+            &ctx,
+            CURSOR_TILE,
+            CURSOR_LABEL,
+            open
+        ));
+    }
+
+    #[test]
+    fn a_menu_of_the_strip_leaves_the_labels_of_tiles_away_from_it() {
+        // The cursor menu hangs from the top; the bell is at the foot of the strip.
+        let ctx = egui::Context::default();
+        let open = |ctx: &egui::Context| {
+            if !egui::Popup::is_any_open(ctx) {
+                egui::Popup::open_id(ctx, tile_id(CURSOR_KEY).with("popup"));
+            }
+        };
+        let bell = pos2(WIDTH / 2.0, 900.0 - 10.0 - BUTTON / 2.0);
+        assert!(label_after_resting_on(
+            &ctx,
+            bell,
+            "View Price Alerts",
+            open
+        ));
+        assert!(egui::Popup::is_id_open(
+            &ctx,
+            tile_id(CURSOR_KEY).with("popup")
+        ));
     }
 
     #[test]

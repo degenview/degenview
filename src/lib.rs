@@ -1,5 +1,3 @@
-#[cfg(test)]
-mod alloc_count;
 mod app;
 mod build_info;
 mod clipboard;
@@ -17,7 +15,6 @@ mod mcp;
 mod model;
 mod native_bridge;
 mod paths;
-mod pine;
 mod pine_studio;
 mod platform;
 mod safe_area;

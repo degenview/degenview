@@ -73,8 +73,8 @@ pub use field::{
     search_field,
 };
 pub use form::{
-    Segment, StepDirection, color_well, paint_switch, segmented, segmented_filling, segments,
-    segments_filling, segments_width, stepper, stepper_arrows, switch, switch_row,
+    STEPPER_SIZE, Segment, StepDirection, color_well, paint_switch, segmented, segmented_filling,
+    segments, segments_filling, segments_width, stepper, stepper_arrows, switch, switch_row,
 };
 pub use menu::{
     HEADING_INSET, MenuRow, context_popup, fitted_context_menu, fitted_context_menu_min,
@@ -97,7 +97,8 @@ pub use promise::promises;
 pub use star::{paint_star, star_button};
 pub use steps::{Opens, Step, steps, steps_bare};
 pub use tab_bar::{
-    TabItem, tab_bar, tab_bar_regular, tab_bar_regular_width, tab_bar_slim, tab_bar_tight,
+    TabItem, tab_bar, tab_bar_fitting, tab_bar_regular, tab_bar_regular_width, tab_bar_slim,
+    tab_bar_tight,
 };
 pub use text::{
     BOLD, MEDIUM, REGULAR, SEMIBOLD, centered_paragraph, digits, galley, galley_fitted, galley_on,

@@ -542,3 +542,6 @@ executables). Deploy Production's CloudKit schema before a release that changes 
   cancel skips the swap (swapping again would move the new version over the kept copy). The macOS
   helper also starts the app only if the old process is gone when its 60 s wait ends. A spawn failure
   in `on_exit` is only logged; the user reopens the app. Not run end-to-end on any OS yet.
+- **The login-item alert agent is not swapped by the update**: it keeps running from the moved
+  bundle. The relaunched app restarts it when its health names another build; see
+  [Alerts](alerts-webhooks.md#alerts).

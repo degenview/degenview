@@ -109,7 +109,10 @@ with what is known of their arrival.
 
 - `model::chart::viewport::ChartViewport` is the only view state (bars, fractional offset from
   newest bar, manual price range), edited by gestures in `ui/chart/card/navigation/`. Never keep
-  another offset or range in a painter, the drawing layer or Pine rendering.
+  another offset or range in a painter, the drawing layer or Pine rendering. The one exception is a
+  wheel zoom's transition (`ChartCard::wheel_zoom`): it eases what is drawn toward the viewport's
+  destination as `Framing::eased`, into `view_with` and nowhere else
+  ([chart navigation](../chart-navigation.md#wheel-transition)).
 - Continuous window, edge bars may be cut: clip to the plot, place bars with `Window::lead`, never
   an integer count of blank slots.
 - A pan never rewrites drawings, emits `DrawingCommand`s, reruns scripts (only
@@ -150,7 +153,7 @@ Read [chart overlays](../chart-overlays.md) first.
 
 - The countdown to a bar's close (`model::chart::countdown`) is a function of the clock, resolved by the workspace once a frame (`Chart::bar_countdown`) and pushed into the card (`ChartCard::set_countdown`); the card and the snapshot path never read the clock. It lives on the last-price tag (`draw_last_price`), never as a widget or overlay, and the axis is measured with its widest text whatever it shows ([chart canvas](../chart-canvas.md#countdown-to-bar-close)).
 
-- Never modify canonical candles. `model::chart::synthetic` builds price-based types; cached
+- Never modify canonical candles. `degenview_bars::synthetic` builds price-based types; cached
   `constructed_series` feeds scale, indicators, Pine, alerts, drawings, replay. Standard types keep
   real OHLC for scripts.
 - Type and settings persist only via `ChartAppearance::style`; new fields need `#[serde(default)]`.

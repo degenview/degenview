@@ -121,6 +121,11 @@ opacity. Every row writes straight into the chart, which repaints at once.
   crosshair itself does not depend on it. A pane maximized over the price chart hides it. Snapshots
   contain it, naming the last bar. TradingView measures: 24px row, 13px text, a half-transparent
   patch of the chart's background (probed 2026-12-04).
+- **Scale price chart only.** What the automatic price range fits: off, everything drawn on the price
+  scale including overlay scripts; on, the candles and compared markets alone, scripts far from the
+  price being drawn off the scale (`scale_chart_only`; [what the range fits](price-scale.md#what-the-automatic-range-fits)).
+  Per chart, in the Scales section of this page and in the price axis' right-click menu. Off by
+  default; written only when set.
 - **Countdown to bar close.** On/off for the time the forming bar has left, a second row inside the
   main series' last-price tag on the price axis ([the countdown](#countdown-to-bar-close) below).
   Per chart, in the Scales section of this page and in the price axis' right-click menu. On by
@@ -148,13 +153,16 @@ opacity. Every row writes straight into the chart, which repaints at once.
   Only the visible range counts, so an old high out of view does not widen it. The width changes
   by a step when the range crosses a digit boundary. The 44 pt floor and the 4 pt step are
   inferred, not taken from TradingView.
-- **Buttons.** Navigation (bottom-left of the plot: zoom in, zoom out, scroll left, scroll right,
-  reset view) and Pane (top-right of each script pane: move up/down, collapse/expand,
-  maximize/restore, remove). Each is Always, On hover or Never. Pine tables pin to the same
-  corners at the same inset, so a group gives way: navigation slides right along the plot's foot,
-  a pane's group left along its top (never over the pane's title), to the first place 6 pt clear
-  of every table. With no clear place it stays home: a script never takes the controls away.
-  Tables keep TradingView's place; what TradingView's own buttons do over a table is not checked.
+- **Buttons.** Navigation (the middle of the foot of the lowest pane, as on TradingView: zoom in,
+  zoom out, scroll left, scroll right, reset view; the scroll-to-latest button is at its right end)
+  and Pane (top-right of each script pane: move up/down, collapse/expand, maximize/restore,
+  remove). Each is Always, On hover or Never. Pine tables pin to corners at the same inset, so a
+  group gives way: navigation moves along the foot to the nearest place 6 pt clear of every table
+  and of the [DegenView mark](#degenview-mark) (`Written::brand_mark`), a pane's group left along
+  its top (never over the pane's title). With no clear place it stays home: a script never takes
+  the controls away, and navigation is then painted over the table. Tables keep TradingView's
+  place; what TradingView's own buttons do over a table is not checked. TradingView's group
+  stands about 20 px right of the plot's middle (measured 2026-12-17); ours is on the middle.
   The group fades; it counts as hovered while the pointer is over it, so it does not vanish under
   the pointer. The fade state is kept per window, since chart ids repeat across windows. A collapsed or
   maximized pane keeps its buttons, they are its way back. Hiding them never disables the wheel,
@@ -311,7 +319,8 @@ Not offered: an eyedropper and a numeric RGB/HSB mode.
 ## Layering
 
 Back to front: backdrop → grid → watermark → script backgrounds → the price chart's sources →
-strategy trades → drawings → replay overlay → last-price tag → time axis → script panes and their
+strategy trades → [DegenView mark, when the price chart is the lowest pane] → drawings → replay
+overlay → last-price tag → time axis → script panes ([DegenView mark] in the lowest one) and their
 separators → crosshair → paper-trading markers → navigation buttons.
 
 ### The price chart's sources
@@ -340,6 +349,27 @@ Script label and table-cell tooltips are not a layer: the live chart asks egui f
 hovered label or cell after the tables are drawn (see the Pine guide), and a snapshot has none.
 A snapshot lifts nothing.
 
+## DegenView mark
+
+`ui::chart::brand_mark`. The app icon in a circle and "DegenView" beside it, in the bottom-left
+corner of the lowest pane, as TradingView puts its logo. Measured on the live TradingView chart
+(2026-12-17): the logo is the last thing painted on the pane's background canvas, so it stands over
+the grid, the volume, the bars and every indicator line of that pane; drawings, the crosshair, the
+legend and the header are on the canvas above it. A chart with panes under the price chart carries
+it in the lowest one only, where the navigation buttons also stand (`FrameLayout::mark_pane`, `foot`: the last pane that shows values, not a title
+strip); otherwise it is in the price chart, above the stock event markers on the plot's foot, with
+the navigation group on the same row, in the middle of the foot.
+
+- **Look.** 22 pt tall, 10 pt from the pane's left and bottom edges, 70 % of its colour. The name
+  is ink chosen against the fill at the pane's foot (`ink_on`: near black on a light canvas, near
+  white on a dark one). The icon's texture is uploaded once per context (`icon_texture`).
+- **Room.** Drawn in full; as the icon alone when the name does not fit; not at all in a pane
+  shorter than three marks (the legend row stands at the pane's top) or narrower than the icon.
+- **No setting.** It is not a template field and is never saved. A
+  snapshot in the Chart look carries it like the live chart. The Styled look leaves it out
+  (`Restyle::hide_brand_mark`): its title strip holds the mark, and the Include toggle for it must
+  turn the only one off.
+
 ## Countdown to bar close
 
 `model::chart::countdown` (pure, given the time) and `ChartCard::draw_last_price`.
@@ -355,19 +385,28 @@ A snapshot lifts nothing.
   (`DataSource::bar_end_ms`, from the contract's `Hours`), which is the bucket's end only for a
   market that trades up to it: a week or month ends with its last trading day (Friday 17:00; a
   grain's, 14:20), a day with the market's last session, and a grain's hour that begins at 14:00 at
-  14:20. Not measured against TradingView.
+  14:20. A US or Toronto stock, ETF or index is cut on the session its chart shows
+  (`Chart::shown_session`: regular, extended, 24 hours or 23 hours; a day or longer is the regular
+  session's): its bars are counted from that session's open (`Grid::UsEquities`, `UsExtended`,
+  `Us24h`, `Us23h`, `Toronto`, `CboeFull`), the last one of a session ends at its close (13:00 on a
+  half day, 17:00 in the post market of one), a day ends at the close and a week or month at the close
+  of its last trading day (Thursday's in a week with Good Friday: `Grid::session_end_ms`). Not
+  measured against TradingView.
 - **When it is hidden**, rather than mislead: the setting is off; the type is price-based (Renko,
   Kagi, Line Break, Point & Figure, Range: `ChartType::is_time_based`; Heikin Ashi counts down with
   its candle); the market has no clock-cut bars (`DataSource::counts_down_bars_of`: not line charts,
-  CoinGecko, nor a stock, whose bars follow a US session with holidays that nothing models: a
-  countdown would run through a closed market; a Yahoo future or currency pair is the exception,
-  its hours being known); the source publishes no hours and its latest quote does not say the
+  CoinGecko, nor a stock whose exchange's hours are not kept (a European or Saudi listing, a
+  Vietnamese or Russian share), an option, nor a formula of stocks; a Yahoo future or currency pair,
+  and a share, ETF or index of the US and Toronto exchanges, are the exceptions, their hours being
+  known); the source publishes no hours and its latest quote does not say the
   market is trading (`DataSource::counts_down_only_while_said_open`: biquote;
   `workspace::chart::market_state` asks those charts' quotes, and only one that reads `Live`
   counts, so a closed or unanswered market has no countdown, from the poll after it shuts); the
   market is shut (`DataSource::trades_at`: a pair from Friday 17:00 to Sunday 17:00 New York, a
   future that and its daily hour from 17:00 to 18:00, a grain that and from 08:45 to 09:30 and from
-  14:20 to 20:00; no holidays); a replay cuts the chart
+  14:20 to 20:00; no holidays; a stock outside the session its chart shows, on a weekend and on its
+  exchange's holidays, the evening before a holiday included for a session that opens the evening
+  before: `Grid::is_trading`); a replay cuts the chart
   (`cut_ms`);
   nothing is loaded for the timeframe (`Chart::data_timeframe`); or data has not arrived for three
   refresh intervals of the source (arrival of a refresh or the live feed, not of a trade, so a
@@ -466,6 +505,11 @@ market, not the look.
   line one); only the countdown can be turned off.
 - The crosshair's price pill and a drawing's price tag paint over the last-price tag, countdown
   row included, as they do over the price alone.
-- No countdown for stocks, forex or other session markets, and none for CoinGecko.
+- No countdown for the stocks of other exchanges (European, Saudi, Vietnamese, Russian), options,
+  formulas of stocks and Oanda's currencies (no weekend known), and none for CoinGecko. A stock's
+  count follows the clock its data has reached (`market_time_ms`), so Alpaca's extended, 24 hour
+  and 23 hour charts, whose candles are taken as a quarter hour late, count 15 minutes behind
+  the wall clock whatever the account's plan. Days off that an exchange calls once are not known.
+  Not compared against TradingView for stocks.
 - Not visually compared against TradingView side by side (no reference available offline); the
   rows above say which rules are documented and which are inferred.

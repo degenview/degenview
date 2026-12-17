@@ -77,8 +77,8 @@ fn the_language_names_font_is_the_file_the_readme_describes() {
         "{} vs {line}",
         sha256(NOTO_SC)
     );
-    assert!(FONTS_README.contains("3,960 bytes"));
-    assert_eq!(NOTO_SC.len(), 3_960);
+    assert!(FONTS_README.contains("4,752 bytes"));
+    assert_eq!(NOTO_SC.len(), 4_752);
 }
 
 /// The Android UI font is the file the README describes. Its glyph coverage is checked by

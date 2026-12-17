@@ -298,6 +298,7 @@ impl ChartWorkspace {
             stats_open: self.context.stats_chart == Some(chart.id),
             scale_mode: chart.scale_mode,
             scale_inverted: chart.scale_inverted,
+            scale_auto: chart.chart.prices_fit_screen(),
             session: chart.chart.session(),
             sessions: chart.sessions_offered(self.shared_timeframe),
             own_sessions: chart.source.sessions(&chart.symbol),
@@ -597,7 +598,11 @@ impl ChartWorkspace {
                 self.settings_state.tab = chart_settings::Tab::Appearance;
                 self.settings_chart = Some(chart_id);
             }
-            Command::ResetPriceScale => self.charts[index].chart.reset_price_scale(),
+            Command::ToggleAutoScale => self.charts[index].chart.toggle_price_autoscale(),
+            Command::ToggleScaleChartOnly => {
+                let canvas = &mut self.charts[index].chart.appearance_mut().canvas;
+                canvas.scale_chart_only = !canvas.scale_chart_only;
+            }
             Command::SetScaleMode(mode) => self.set_scale_mode(chart_id, mode),
             Command::ToggleInvertedScale => {
                 let inverted = self.charts[index].scale_inverted;

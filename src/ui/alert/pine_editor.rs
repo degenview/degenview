@@ -12,13 +12,6 @@ use crate::model::pine::instance::PineInstance;
 use crate::model::pine::script::{LocalScript, ScriptType};
 use crate::model::watchlist::new_id;
 use crate::model::webhook::WebhookEndpoint;
-use crate::pine::builtins::alert::call::{AlertCallSite, AlertCapabilities};
-use crate::pine::compiler::{
-    self,
-    program::{InputDefinition, InputSchema, InputValue},
-};
-use crate::pine::inputs::values::{self, InputEdit, InputValues};
-use crate::pine::syntax::token::{DiagnosticSeverity, Limits};
 use crate::service::work_queue::{self, Pending};
 use crate::store::SharedStore;
 use crate::store::scripts::{ScriptStore, hash_source, registry::LibraryRegistry};
@@ -27,6 +20,13 @@ use crate::ui::icons::Icon;
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, sheet, size};
 use crate::ui::{theme, webhook::picker};
 use degenview_market_core::{DataSource, InstrumentId, Timeframe};
+use degenview_pine::builtins::alert::call::{AlertCallSite, AlertCapabilities};
+use degenview_pine::compiler::{
+    self,
+    program::{InputDefinition, InputSchema, InputValue},
+};
+use degenview_pine::inputs::values::{self, InputEdit, InputValues};
+use degenview_pine::syntax::token::{DiagnosticSeverity, Limits};
 use eframe::egui::{self, Id, Ui};
 
 const WIDTH: f32 = 480.0;
@@ -1021,7 +1021,7 @@ fn market_fields(ui: &mut Ui, state: &mut PineAlertEditorState) {
             if sessions.len() > 1 {
                 let labels: Vec<_> = sessions
                     .iter()
-                    .map(|s| session_choice::label(*s).to_owned())
+                    .map(|s| crate::model::labels::session_name(*s).to_owned())
                     .collect();
                 let selected = sessions
                     .iter()
@@ -1037,7 +1037,7 @@ fn market_fields(ui: &mut Ui, state: &mut PineAlertEditorState) {
         if let Some(construction) = state.construction {
             let labels = [
                 tr!("Standard bars").to_owned(),
-                construction.chart_type().label().to_owned(),
+                crate::model::labels::chart_type(construction.chart_type()).to_owned(),
             ];
             ui.add_space(12.);
             if let Some(index) = choice(
@@ -1584,15 +1584,8 @@ fn input_rows(ui: &mut Ui, state: &mut PineAlertEditorState, right: f32) {
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.spacing_mut().item_spacing.y = 0.0;
-            for (group, inputs) in crate::pine_studio::inputs::groups(&state.schema) {
-                let inputs: Vec<&InputDefinition> = inputs
-                    .into_iter()
-                    .filter(|input| is_listed(input))
-                    .collect();
-                if inputs.is_empty() {
-                    continue;
-                }
-                match group {
+            for section in crate::pine_studio::inputs::sections(&state.schema.inputs, is_listed) {
+                match section.title {
                     Some(group) => {
                         ui.add_space(14.0);
                         ui.label(kit::text(
@@ -1605,7 +1598,7 @@ fn input_rows(ui: &mut Ui, state: &mut PineAlertEditorState, right: f32) {
                     }
                     None => ui.add_space(2.0),
                 }
-                for (index, row) in inline_rows(&inputs).into_iter().enumerate() {
+                for (index, row) in section.rows.into_iter().enumerate() {
                     if index > 0 {
                         kit::divider(ui);
                     }
@@ -1616,25 +1609,6 @@ fn input_rows(ui: &mut Ui, state: &mut PineAlertEditorState, right: f32) {
     for (id, value) in edits {
         values::apply_edit(&mut state.values, &state.schema, InputEdit::Set(id, value));
     }
-}
-
-/// `inputs` split into rows: a run of inputs that share an `inline` is one row, any other input a
-/// row of its own.
-fn inline_rows<'a>(inputs: &[&'a InputDefinition]) -> Vec<Vec<&'a InputDefinition>> {
-    let mut rows: Vec<Vec<&InputDefinition>> = Vec::new();
-    for &input in inputs {
-        let inline = input.inline.as_deref().filter(|inline| !inline.is_empty());
-        match rows.last_mut() {
-            Some(row)
-                if inline.is_some()
-                    && row[0].inline.as_deref().filter(|inline| !inline.is_empty()) == inline =>
-            {
-                row.push(input)
-            }
-            _ => rows.push(vec![input]),
-        }
-    }
-    rows
 }
 
 /// The least room the first input's title keeps beside its row's controls. A row whose controls

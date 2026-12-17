@@ -2011,6 +2011,43 @@ fn a_port_conflict_is_reported_not_swallowed() {
     );
 }
 
+/// The server's failure text is shown on the MCP settings page as it was written at the event, so
+/// it has to be written in the language in use then (the pseudo-locale marks what is not).
+#[test]
+fn a_port_conflict_is_worded_in_the_language_in_use() {
+    use crate::i18n::{Locale, with_locale};
+    let blocker = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = blocker.local_addr().unwrap().port();
+    with_locale(Locale::PSEUDO, || {
+        let shared = McpShared::new();
+        let (bridge, _inbox) = bridge::channel(shared.clone(), Arc::new(|| {}));
+        let error = McpServer::start(shared.clone(), bridge, port)
+            .err()
+            .expect("must fail");
+        assert!(!error.contains("already in use"), "{error}");
+        assert!(error.contains(&port.to_string()), "{error}");
+        assert!(
+            matches!(shared.status(), crate::mcp::state::McpStatus::Failed(message) if message == error)
+        );
+    });
+}
+
+#[test]
+fn a_refused_address_is_worded_in_the_language_in_use() {
+    use crate::i18n::{Locale, with_locale};
+    use crate::model::mcp::BindError;
+    with_locale(Locale::PSEUDO, || {
+        for error in [
+            BindError::Unspecified,
+            BindError::Multicast,
+            BindError::Broadcast,
+            BindError::LinkLocalV6,
+        ] {
+            assert_ne!(error.message(), error.to_string(), "{error}");
+        }
+    });
+}
+
 #[test]
 fn indicator_catalog_is_readable_with_charts_read() {
     let harness = Harness::start(&[("c1", "tok", READ)]);
@@ -3448,7 +3485,7 @@ fn applying_scripts_has_its_own_permission() {
 
 #[test]
 fn a_saved_script_reaches_the_app_with_checked_inputs() {
-    use crate::pine::compiler::program::InputValue;
+    use degenview_pine::compiler::program::InputValue;
     let harness = Harness::start(&[("c1", "tok", APPLY_ONLY)]);
     let url = harness.url();
     let id = seed_script(&harness, "Good", GOOD_SCRIPT);

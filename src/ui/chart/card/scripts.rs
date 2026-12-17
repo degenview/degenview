@@ -7,7 +7,7 @@ use crate::model::SmallPrices;
 use crate::model::chart::price_format::MAX_DECIMALS;
 use crate::model::chart::value_format::ValueFormat;
 use crate::model::pine::command::ScriptCommand;
-use crate::pine::outputs::{MarkerLocation, YLocation};
+use degenview_pine::outputs::{MarkerLocation, YLocation};
 
 impl ChartCard {
     pub fn pine_instances(&self) -> &[PineInstance] {

@@ -131,6 +131,55 @@ mod tests {
         }
     }
 
+    /// A broker trades the charts of the market source it names, and that name is one the app's
+    /// own market data answers to: otherwise its charts could never offer a ticket.
+    #[test]
+    fn every_broker_names_a_market_source_the_app_charts() {
+        for broker in registry::all() {
+            let descriptor = broker.descriptor();
+            let source =
+                degenview_market_core::DataSource::from_watchlist_slug(descriptor.market_source);
+            assert!(
+                source.is_some(),
+                "{} names the market source {:?}, which the app does not chart",
+                descriptor.display_name,
+                descriptor.market_source
+            );
+        }
+    }
+
+    /// Bitvavo's charts are `BTC-EUR`-style markets of the `bitvavo` source: the chart's own
+    /// symbol is the broker's product, an euro chart is never a USDC market, and another venue's
+    /// chart is not Bitvavo's.
+    #[test]
+    fn a_bitvavo_chart_is_the_same_named_bitvavo_market() {
+        let broker =
+            registry::by_id(degenview_brokers::bitvavo::ID).expect("Bitvavo is compiled in");
+        // The app's own name for the source is upper case; the broker's is the lower-case slug a
+        // chart's market carries, and both name one source.
+        let source = broker.descriptor().market_source;
+        assert!(
+            degenview_market_core::DataSource::Bitvavo
+                .watchlist_slug()
+                .eq_ignore_ascii_case(source)
+        );
+        for (symbol, product) in [("BTC-EUR", "BTC-EUR"), ("btc-usdc", "BTC-USDC")] {
+            assert_eq!(
+                broker.resolve_market(&market(source, symbol)),
+                ProductResolution::Market(ProductId::new(product)),
+                "{symbol}"
+            );
+        }
+        assert_eq!(
+            chart_trading(broker, Some(&market("coinbase", "BTC-EUR")), None, false).reason(),
+            Some(Unavailable::OtherSource)
+        );
+        assert_eq!(
+            chart_trading(broker, Some(&market(source, "BTCEUR")), None, false).reason(),
+            Some(Unavailable::UnknownMarket)
+        );
+    }
+
     #[test]
     fn the_reasons_are_checked_in_order_and_each_has_a_sentence() {
         let broker = registry::all()[0];

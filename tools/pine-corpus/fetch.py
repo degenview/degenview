@@ -6,7 +6,7 @@
     python3 tools/pine-corpus/fetch.py --append --indicators 0 --libraries 0 --strategies 15
 
 Sources land in `.pine-corpus/<kind>/<slug>.pine` (gitignored). Only metadata is written to
-`src/pine/corpus/manifest.json`, which is committed. See README.md for the rules.
+`crates/pine/src/corpus/manifest.json`, which is committed. See README.md for the rules.
 """
 
 import argparse

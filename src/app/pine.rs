@@ -106,7 +106,7 @@ impl DegenViewApp {
                 {
                     continue;
                 }
-                let program = crate::pine::compiler::compile(
+                let program = degenview_pine::compiler::compile(
                     &row.source,
                     Default::default(),
                     &crate::store::scripts::registry::LibraryRegistry,

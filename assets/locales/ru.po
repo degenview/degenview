@@ -1170,10 +1170,6 @@ msgid "Add a database…"
 msgstr "Добавить базу данных…"
 
 #: src/ui/settings/data_sources/mod.rs
-msgid "Add a file, a web API, a stream, a database or data your own programs send, and chart it like any market."
-msgstr "Добавьте файл, веб-API, поток, базу данных или данные от ваших программ и стройте по ним график, как по любому рынку."
-
-#: src/ui/settings/data_sources/mod.rs
 msgid "Add a file…"
 msgstr "Добавить файл…"
 
@@ -3123,6 +3119,10 @@ msgstr "Не может быть отрицательным."
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Can't trade this market here"
 msgstr "Нельзя торговать на этом рынке здесь"
+
+#: src/model/portfolio/mod.rs
+msgid "Vietnamese Dong"
+msgstr "Вьетнамский донг"
 
 #: src/model/portfolio/mod.rs
 msgid "Canadian Dollar"
@@ -10988,10 +10988,6 @@ msgstr "Нет данных по {symbol} в бесплатной ленте {fe
 msgid "No data series yet"
 msgstr "Пока нет рядов данных"
 
-#: src/ui/settings/data_sources/mod.rs
-msgid "No data sources yet"
-msgstr "Источников данных пока нет"
-
 #: src/ui/chart/session_stats_view/result.rs
 msgid "No day in these bars can answer this question."
 msgstr "Ни один день в этих барах не может ответить на этот вопрос."
@@ -14315,10 +14311,6 @@ msgstr "Сбросить вид графика"
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Reset colors"
 msgstr "Сбросить цвета"
-
-#: src/model/chart/context/mod.rs
-msgid "Reset price scale"
-msgstr "Сбросить шкалу цен"
 
 #: src/ui/drawing/layer/menu.rs
 msgid "Reset shape"
@@ -26171,6 +26163,18 @@ msgstr "Падающий объём"
 msgid "Invert scale"
 msgstr "Перевернуть шкалу"
 
+msgid "Auto (fits data to screen)"
+msgstr "Авто (подгонять данные под экран)"
+
+msgid "Scale price chart only"
+msgstr "Масштабировать только график цены"
+
+msgid "The price range fits the candles and compared markets; indicators far from the price are drawn off the scale."
+msgstr "Диапазон цен подгоняется под свечи и сравниваемые рынки; индикаторы, далёкие от цены, рисуются за пределами шкалы."
+
+msgid "The price range fits the candles, compared markets and every indicator on the price scale."
+msgstr "Диапазон цен подгоняется под свечи, сравниваемые рынки и все индикаторы на шкале цен."
+
 msgid "Prices grow downward instead of upward."
 msgstr "Цены растут вниз, а не вверх."
 
@@ -26897,3 +26901,732 @@ msgstr "UUID, 36 символов с дефисами"
 #: src/ui/settings/broker_words.rs
 msgid "The one you chose when you created the key"
 msgstr "Та, которую вы выбрали при создании ключа"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "A demo account works."
+msgstr "Подойдёт и демо-счёт."
+
+#: src/ui/settings/data_sources/mod.rs
+msgid "Add MetaTrader 5…"
+msgstr "Добавить MetaTrader 5…"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Connect MetaTrader 5"
+msgstr "Подключение MetaTrader 5"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Download and open the DegenView MT5 Bridge"
+msgstr "Скачайте и откройте DegenView MT5 Bridge"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Download the bridge"
+msgstr "Скачать Bridge"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Log in to your account in MetaTrader 5"
+msgstr "Войдите в свой счёт в MetaTrader 5"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "In the bridge, set the DegenView address to http://127.0.0.1:{port}."
+msgstr "В Bridge укажите адрес DegenView: http://127.0.0.1:{port}."
+
+#: src/ui/settings/data_sources/push.rs
+msgid "One file, nothing to install. It runs on Windows, on the computer that runs MetaTrader 5 and DegenView."
+msgstr "Один файл, ничего устанавливать не нужно. Работает в Windows, на том же компьютере, где запущены MetaTrader 5 и DegenView."
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Paste this token into the bridge and press Start"
+msgstr "Вставьте этот токен в Bridge и нажмите Start"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Receiving"
+msgstr "Получает данные"
+
+#: src/ui/settings/data_sources/push.rs
+msgid "The bridge asks for your broker's clock. If you are unsure, leave it on Detect automatically and start it while the market is open."
+msgstr "Bridge спросит часы вашего брокера. Если не уверены, оставьте Detect automatically и запустите его, когда рынок открыт."
+
+#: src/ui/settings/data_sources/push.rs
+msgid "Waiting for the bridge to connect…"
+msgstr "Ожидание подключения Bridge…"
+
+#: src/host/custom/mod.rs
+msgid "MetaTrader 5 is already set up. To connect it again, use More ▸ New token… on its card."
+msgstr "MetaTrader 5 уже настроен. Чтобы подключить его снова, выберите на его карточке Ещё ▸ Новый токен…."
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Web API"
+msgstr "Веб-API"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Stream"
+msgstr "Поток"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Push source"
+msgstr "Push-источник"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "MetaTrader 5"
+msgstr "MetaTrader 5"
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "CSV, JSON, JSON Lines or Parquet, read where it is."
+msgstr "Файл CSV, JSON, JSON Lines или Parquet, читается на месте."
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "An address that answers with JSON, JSON Lines or CSV, asked again and again."
+msgstr "Адрес, который отвечает в JSON, JSON Lines или CSV и опрашивается снова и снова."
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "A WebSocket that sends JSON messages as things happen."
+msgstr "WebSocket, который присылает сообщения JSON по мере событий."
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "A SQLite file or a PostgreSQL server, read with a query."
+msgstr "Файл SQLite или сервер PostgreSQL, читается запросом."
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Data your own programs send to DegenView."
+msgstr "Данные, которые ваши собственные программы отправляют в DegenView."
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Live prices from your MetaTrader 5 account, through a small bridge app."
+msgstr "Живые цены с вашего счёта MetaTrader 5 через небольшое приложение-мост."
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Pick where the data comes from."
+msgstr "Выберите, откуда берутся данные."
+
+
+#: src/model/mcp/mod.rs
+msgid "A broadcast address cannot be listened on"
+msgstr "Широковещательный адрес нельзя прослушивать"
+
+#: src/model/mcp/mod.rs
+msgid "A multicast address cannot be listened on"
+msgstr "Многоадресный адрес нельзя прослушивать"
+
+#: src/mcp/transport/tls.rs
+msgid "Another DegenView has held {path} for {count} second; try again in a moment"
+msgid_plural "Another DegenView has held {path} for {count} seconds; try again in a moment"
+msgstr[0] "Другой экземпляр DegenView удерживает {path} уже {count} секунду; повторите попытку чуть позже"
+msgstr[1] "Другой экземпляр DegenView удерживает {path} уже {count} секунды; повторите попытку чуть позже"
+msgstr[2] "Другой экземпляр DegenView удерживает {path} уже {count} секунд; повторите попытку чуть позже"
+
+#: src/host/mcp/mod.rs
+msgid "At most {count} client is supported"
+msgid_plural "At most {count} clients are supported"
+msgstr[0] "Поддерживается не более {count} клиента"
+msgstr[1] "Поддерживается не более {count} клиентов"
+msgstr[2] "Поддерживается не более {count} клиентов"
+
+#: src/host/mcp/mod.rs
+msgid "Choose a port between 1024 and 65535"
+msgstr "Выберите порт от 1024 до 65535"
+
+#: src/host/mcp/mod.rs
+msgid "Could not clear the activity log"
+msgstr "Не удалось очистить журнал активности"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not clear {path}: {error}"
+msgstr "Не удалось очистить {path}: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not configure TLS: {error}"
+msgstr "Не удалось настроить TLS: {error}"
+
+#: src/mcp/mod.rs
+msgid "Could not configure the listener: {error}"
+msgstr "Не удалось настроить прослушивание: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not create {path}: {error}"
+msgstr "Не удалось создать {path}: {error}"
+
+#: src/mcp/mod.rs
+msgid "Could not listen on port {port}: {error}"
+msgstr "Не удалось начать прослушивание порта {port}: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not lock {path}: {error}"
+msgstr "Не удалось заблокировать {path}: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not make a certificate: {error}"
+msgstr "Не удалось создать сертификат: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not make a key: {error}"
+msgstr "Не удалось создать ключ: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not open {path}: {error}"
+msgstr "Не удалось открыть {path}: {error}"
+
+#: src/mcp/mod.rs
+msgid "Could not read the listening address: {error}"
+msgstr "Не удалось определить адрес прослушивания: {error}"
+
+#: src/host/mcp/mod.rs
+msgid "Could not save the MCP clients"
+msgstr "Не удалось сохранить клиентов MCP"
+
+#: src/host/mcp/mod.rs
+msgid "Could not save the MCP permissions"
+msgstr "Не удалось сохранить разрешения MCP"
+
+#: src/host/mcp/mod.rs
+msgid "Could not save the MCP settings"
+msgstr "Не удалось сохранить настройки MCP"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not save {path}: {error}"
+msgstr "Не удалось сохранить {path}: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "Could not sign the certificate: {error}"
+msgstr "Не удалось подписать сертификат: {error}"
+
+#: src/mcp/mod.rs
+msgid "Could not start the runtime: {error}"
+msgstr "Не удалось запустить среду выполнения: {error}"
+
+#: src/mcp/mod.rs
+msgid "Could not start the server thread: {error}"
+msgstr "Не удалось запустить поток сервера: {error}"
+
+#: src/host/mcp/mod.rs
+msgid "Give the client a short name"
+msgstr "Дайте клиенту короткое имя"
+
+#: src/model/mcp/mod.rs
+msgid "IPv6 link-local addresses are not supported"
+msgstr "Адреса IPv6 link-local не поддерживаются"
+
+#: src/mcp/mod.rs
+msgid "Listening on a network interface needs a TLS certificate; refusing to serve bearer tokens over plain HTTP"
+msgstr "Для прослушивания сетевого интерфейса нужен сертификат TLS; Bearer-токены по обычному HTTP не передаются"
+
+#: src/host/mcp/mod.rs
+msgid "MCP access was reset: every credential is revoked and the server is off"
+msgstr "Доступ MCP сброшен: все учётные данные отозваны, сервер выключен"
+
+#: src/host/mcp/mod.rs
+msgid "MCP settings are unreadable; nothing can be changed"
+msgstr "Настройки MCP не удаётся прочитать; изменить ничего нельзя"
+
+#: src/model/mcp/mod.rs
+msgid "Pick one interface address, not 0.0.0.0 or ::"
+msgstr "Выберите один адрес интерфейса, а не 0.0.0.0 или ::"
+
+#: src/mcp/mod.rs
+msgid "Port {port} is already in use"
+msgstr "Порт {port} уже занят"
+
+#: src/host/mcp/mod.rs
+msgid "Saved MCP settings could not be read, so the server stays off ({error})"
+msgstr "Не удалось прочитать сохранённые настройки MCP, поэтому сервер остаётся выключенным ({error})"
+
+#: src/mcp/mod.rs
+msgid "Server stopped"
+msgstr "Сервер остановлен"
+
+#: src/host/mcp/mod.rs
+msgid "The MCP credentials could not be sealed, so the server stays off ({error})"
+msgstr "Не удалось зашифровать учётные данные MCP, поэтому сервер остаётся выключенным ({error})"
+
+#: src/mcp/mod.rs
+msgid "The MCP server did not start"
+msgstr "MCP-сервер не запустился"
+
+#: src/mcp/mod.rs
+msgid "The MCP server stopped unexpectedly"
+msgstr "MCP-сервер неожиданно остановился"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate does not fit its key: {error}"
+msgstr "Сертификат TLS не подходит к своему ключу: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate does not name {address}"
+msgstr "В сертификате TLS не указан адрес {address}"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate is not usable: {error}"
+msgstr "Сертификат TLS нельзя использовать: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS certificate is unreadable: {error}"
+msgstr "Не удаётся прочитать сертификат TLS: {error}"
+
+#: src/mcp/mod.rs
+msgid "The TLS certificate was made for {made_for}, not {ip}"
+msgstr "Сертификат TLS создан для {made_for}, а не для {ip}"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file cannot be decrypted by this Windows user (error {code}); it was made by another account or machine, or is damaged"
+msgstr "Этот пользователь Windows не может расшифровать файл TLS (ошибка {code}): он создан другой учётной записью или на другом компьютере либо повреждён"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no address line"
+msgstr "В файле TLS нет строки с адресом"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no certificate"
+msgstr "В файле TLS нет сертификата"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no directory"
+msgstr "У файла TLS нет родительской папки"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS file has no key"
+msgstr "В файле TLS нет ключа"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file is not protected for this Windows user, so it was not used"
+msgstr "Файл TLS не защищён для этого пользователя Windows, поэтому не был использован"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file is not text"
+msgstr "Файл TLS не является текстовым"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "The TLS file is too large"
+msgstr "Файл TLS слишком большой"
+
+#: src/mcp/transport/tls.rs
+msgid "The TLS key is unreadable: {error}"
+msgstr "Не удаётся прочитать ключ TLS: {error}"
+
+#: src/host/mcp/mod.rs
+msgid "There is no folder to keep the TLS certificate in"
+msgstr "Нет папки для хранения сертификата TLS"
+
+#: src/mcp/transport/tls_protect.rs
+msgid "Windows could not protect the TLS key (error {code})"
+msgstr "Windows не удалось защитить ключ TLS (ошибка {code})"
+
+#: src/mcp/transport/auth.rs
+msgid "no secure random source: {error}"
+msgstr "нет надёжного источника случайных чисел: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "{error} ({path})"
+msgstr "{error} ({path})"
+
+#: src/mcp/mod.rs
+msgid "{ip} is this machine's own address: use loopback"
+msgstr "{ip} — собственный адрес этого компьютера: используйте loopback"
+
+#: src/mcp/transport/tls.rs
+msgid "{path} can be read by others and could not be made private: {error}"
+msgstr "{path} могут прочитать другие пользователи, а сделать файл закрытым не удалось: {error}"
+
+#: src/mcp/transport/tls.rs
+msgid "{path} is not a regular file, so it was not used"
+
+msgstr "{path} не является обычным файлом, поэтому не был использован"
+
+#: src/model/mcp/mod.rs
+msgid "Price Alerts"
+msgstr "Ценовые оповещения"
+
+#: src/model/mcp/mod.rs
+msgid "Pine Scripts"
+msgstr "Скрипты Pine"
+
+#: src/model/mcp/mod.rs
+msgid "Markets"
+msgstr "Рынки"
+
+#: src/model/mcp/mod.rs
+msgid "Add and configure indicators"
+msgstr "Добавлять и настраивать индикаторы"
+
+#: src/model/mcp/mod.rs
+msgid "Add and remove your own symbols"
+msgstr "Добавлять и удалять свои символы"
+
+#: src/model/mcp/mod.rs
+msgid "Add charts to a workspace"
+msgstr "Добавлять графики в рабочее пространство"
+
+#: src/model/mcp/mod.rs
+msgid "Add charts to a workspace."
+msgstr "Добавление графиков в рабочее пространство."
+
+#: src/model/mcp/mod.rs
+msgid "Add values to your own symbols"
+msgstr "Добавлять значения в свои символы"
+
+#: src/model/mcp/mod.rs
+msgid "Add, correct and delete values of data sources that receive values from programs."
+msgstr "Добавление, исправление и удаление значений источников данных, которые получают значения от программ."
+
+#: src/model/mcp/mod.rs
+msgid "Apply a saved script to a chart, change its inputs or visibility, and remove it."
+msgstr "Применение сохранённого скрипта к графику, изменение его входных параметров или видимости и удаление."
+
+#: src/model/mcp/mod.rs
+msgid "Apply and configure scripts on charts"
+msgstr "Применять и настраивать скрипты на графиках"
+
+#: src/model/mcp/mod.rs
+msgid "Ask a data source to read its file, web address or database again."
+msgstr "Запрос к источнику данных, чтобы он заново прочитал свой файл, веб-адрес или базу данных."
+
+#: src/model/mcp/mod.rs
+msgid "Cancel working paper orders."
+msgstr "Отмена действующих демо-ордеров."
+
+#: src/model/mcp/mod.rs
+msgid "Change a script's unsaved draft."
+msgstr "Изменение несохранённого черновика скрипта."
+
+#: src/model/mcp/mod.rs
+msgid "Change an alert's price, direction, currency, frequency or note."
+msgstr "Изменение цены, направления, валюты, частоты или заметки оповещения."
+
+#: src/model/mcp/mod.rs
+msgid "Change timeframe and chart type"
+msgstr "Изменять таймфрейм и тип графика"
+
+#: src/model/mcp/mod.rs
+msgid "Close paper positions at the market, one or all of an account's."
+msgstr "Закрытие демо-позиций по рынку: одной или всех позиций счёта."
+
+#: src/model/mcp/mod.rs
+msgid "Compile scripts and read diagnostics"
+msgstr "Компилировать скрипты и читать диагностику"
+
+#: src/model/mcp/mod.rs
+msgid "Compile scripts and read errors and warnings."
+msgstr "Компиляция скриптов и чтение ошибок и предупреждений."
+
+#: src/model/mcp/mod.rs
+msgid "Control chart replay"
+msgstr "Управлять воспроизведением графика"
+
+#: src/model/mcp/mod.rs
+msgid "Create and edit watchlists"
+msgstr "Создавать и редактировать списки наблюдения"
+
+#: src/model/mcp/mod.rs
+msgid "Create price alerts"
+msgstr "Создавать ценовые оповещения"
+
+#: src/model/mcp/mod.rs
+msgid "Create price alerts."
+msgstr "Создание ценовых оповещений."
+
+#: src/model/mcp/mod.rs
+msgid "Create watchlists, rename them, and add or remove markets."
+msgstr "Создание списков наблюдения, их переименование, добавление и удаление рынков."
+
+#: src/model/mcp/mod.rs
+msgid "Delete chart drawings"
+msgstr "Удалять рисунки на графиках"
+
+#: src/model/mcp/mod.rs
+msgid "Delete price alerts"
+msgstr "Удалять ценовые оповещения"
+
+#: src/model/mcp/mod.rs
+msgid "Delete watchlists"
+msgstr "Удалять списки наблюдения"
+
+#: src/model/mcp/mod.rs
+msgid "Draw on charts and edit drawings"
+msgstr "Рисовать на графиках и редактировать рисунки"
+
+#: src/model/mcp/mod.rs
+msgid "Draw trend lines, rectangles, rays, arrows, levels, Fibonacci retracements and text, and move, restyle or hide the ones that are not locked."
+msgstr "Рисование линий тренда, прямоугольников, лучей, стрелок, уровней, коррекций Фибоначчи и текста, а также перемещение, изменение стиля или скрытие незаблокированных рисунков."
+
+#: src/model/mcp/mod.rs
+msgid "Edit price alerts"
+msgstr "Редактировать ценовые оповещения"
+
+#: src/model/mcp/mod.rs
+msgid "Edit script drafts"
+msgstr "Редактировать черновики скриптов"
+
+#: src/model/mcp/mod.rs
+msgid "List price alerts."
+msgstr "Список ценовых оповещений."
+
+#: src/model/mcp/mod.rs
+msgid "List script alert subscriptions."
+msgstr "Список подписок на оповещения скриптов."
+
+#: src/model/mcp/mod.rs
+msgid "List scripts and chart-applied scripts"
+msgstr "Список скриптов и скриптов на графиках"
+
+#: src/model/mcp/mod.rs
+msgid "List scripts and the scripts applied to charts."
+msgstr "Список скриптов и скриптов, применённых к графикам."
+
+#: src/model/mcp/mod.rs
+msgid "List the trend lines, rectangles and other drawings on a chart."
+msgstr "Список линий тренда, прямоугольников и других рисунков на графике."
+
+#: src/model/mcp/mod.rs
+msgid "List watchlists and the markets in them."
+msgstr "Список списков наблюдения и рынков в них."
+
+#: src/model/mcp/mod.rs
+msgid "List your data sources and read their symbols, values and problems. Without it no tool returns a value of your own data, on a chart or anywhere else. Passwords and tokens are never returned."
+msgstr "Список ваших источников данных, а также чтение их символов, значений и проблем. Без этого ни один инструмент не возвращает значения ваших данных ни на графике, ни где-либо ещё. Пароли и токены никогда не возвращаются."
+
+#: src/model/mcp/mod.rs
+msgid "Make a data source read again"
+msgstr "Заново читать источник данных"
+
+#: src/model/mcp/mod.rs
+msgid "Overwrite a script's saved source with its draft."
+msgstr "Перезапись сохранённого кода скрипта его черновиком."
+
+#: src/model/mcp/mod.rs
+msgid "Pause and resume price alerts"
+msgstr "Приостанавливать и возобновлять ценовые оповещения"
+
+#: src/model/mcp/mod.rs
+msgid "Pause and resume price alerts."
+msgstr "Приостановка и возобновление ценовых оповещений."
+
+#: src/model/mcp/mod.rs
+msgid "Permanently remove drawings that are not locked."
+msgstr "Безвозвратное удаление незаблокированных рисунков."
+
+#: src/model/mcp/mod.rs
+msgid "Permanently remove price alerts."
+msgstr "Безвозвратное удаление ценовых оповещений."
+
+#: src/model/mcp/mod.rs
+msgid "Permanently remove watchlists (Favorites cannot be removed)."
+msgstr "Безвозвратное удаление списков наблюдения (список «Избранное» удалить нельзя)."
+
+#: src/model/mcp/mod.rs
+msgid "Place and change paper orders"
+msgstr "Размещать и изменять демо-ордера"
+
+#: src/model/mcp/mod.rs
+msgid "Place simulated orders (market, limit, stop, stop-limit, with take-profit and stop-loss) and change a working order's price or size. Simulated money only; nothing reaches a broker."
+msgstr "Размещение симулированных ордеров (рыночных, лимитных, стоп и стоп-лимитных, с тейк-профитом и стоп-лоссом) и изменение цены или размера действующего ордера. Только виртуальные деньги, ничего не отправляется брокеру."
+
+#: src/model/mcp/mod.rs
+msgid "Read chart candles"
+msgstr "Читать свечи графика"
+
+#: src/model/mcp/mod.rs
+msgid "Read chart drawings"
+msgstr "Читать рисунки на графике"
+
+#: src/model/mcp/mod.rs
+msgid "Read input definitions and applied-script settings."
+msgstr "Чтение описаний входных параметров и настроек применённых скриптов."
+
+#: src/model/mcp/mod.rs
+msgid "Read paper trading"
+msgstr "Читать демо-торговлю"
+
+#: src/model/mcp/mod.rs
+msgid "Read paper-trading accounts, positions, orders, fills and closed trades."
+msgstr "Чтение демо-счетов, позиций, ордеров, исполнений и закрытых сделок."
+
+#: src/model/mcp/mod.rs
+msgid "Read plot and style options of applied scripts."
+msgstr "Чтение параметров линий и стиля применённых скриптов."
+
+#: src/model/mcp/mod.rs
+msgid "Read portfolios"
+msgstr "Читать портфели"
+
+#: src/model/mcp/mod.rs
+msgid "Read portfolios, what they hold and what it is worth, and their transactions. Nothing can be changed."
+msgstr "Чтение портфелей, их состава и стоимости, а также их транзакций. Ничего изменить нельзя."
+
+#: src/model/mcp/mod.rs
+msgid "Read price alerts"
+msgstr "Читать ценовые оповещения"
+
+#: src/model/mcp/mod.rs
+msgid "Read script alerts"
+msgstr "Читать оповещения скриптов"
+
+#: src/model/mcp/mod.rs
+msgid "Read script inputs"
+msgstr "Читать входные параметры скриптов"
+
+#: src/model/mcp/mod.rs
+msgid "Read script source"
+msgstr "Читать код скриптов"
+
+#: src/model/mcp/mod.rs
+msgid "Read script source code."
+msgstr "Чтение исходного кода скрипта."
+
+#: src/model/mcp/mod.rs
+msgid "Read script style options"
+msgstr "Читать параметры стиля скриптов"
+
+#: src/model/mcp/mod.rs
+msgid "Read strategy backtest reports."
+msgstr "Чтение отчётов бэктеста стратегий."
+
+#: src/model/mcp/mod.rs
+msgid "Read strategy reports"
+msgstr "Читать отчёты стратегий"
+
+#: src/model/mcp/mod.rs
+msgid "Read the price candles a chart has loaded: open, high, low, close and volume."
+msgstr "Чтение свечей, загруженных на график: открытие, максимум, минимум, закрытие и объём."
+
+#: src/model/mcp/mod.rs
+msgid "Read watchlists"
+msgstr "Читать списки наблюдения"
+
+#: src/model/mcp/mod.rs
+msgid "Read workspaces and charts"
+msgstr "Читать рабочие пространства и графики"
+
+#: src/model/mcp/mod.rs
+msgid "Read your own data"
+msgstr "Читать свои данные"
+
+#: src/model/mcp/mod.rs
+msgid "Register, change and remove symbols of data sources that receive values from programs. It cannot create or change a connection."
+msgstr "Регистрация, изменение и удаление символов источников данных, которые получают значения от программ. Создавать или менять подключение нельзя."
+
+#: src/model/mcp/mod.rs
+msgid "Remove a chart from a workspace, together with the drawings on it."
+msgstr "Удаление графика из рабочего пространства вместе с рисунками на нём."
+
+#: src/model/mcp/mod.rs
+msgid "Remove charts"
+msgstr "Удалять графики"
+
+#: src/model/mcp/mod.rs
+msgid "Save scripts over their saved source"
+msgstr "Сохранять скрипты поверх сохранённого кода"
+
+#: src/model/mcp/mod.rs
+msgid "See workspaces, charts and the indicators on them."
+msgstr "Просмотр рабочих пространств, графиков и индикаторов на них."
+
+#: src/model/mcp/mod.rs
+msgid "Start, step, seek and stop a workspace's replay. While it runs every chart in the workspace shows the past, and the candle tools read it."
+msgstr "Запуск, пошаговое воспроизведение, перемотка и остановка воспроизведения рабочего пространства. Пока оно идёт, все графики рабочего пространства показывают прошлое, и инструменты чтения свечей читают его."
+
+#: src/model/mcp/mod.rs
+msgid "Switch a workspace to another timeframe and a chart to another chart type."
+msgstr "Переключение рабочего пространства на другой таймфрейм, а графика на другой тип."
+
+#: src/model/mcp/mod.rs
+msgid "Take a picture (PNG) of a chart as it is drawn: candles, indicators, scripts and drawings, and orders and positions only if Settings includes them in snapshots. Nothing is saved or shared."
+msgstr "Снимок графика (PNG) в том виде, как он нарисован: свечи, индикаторы, скрипты и рисунки, а ордера и позиции только если Настройки включают их в снимки. Ничего не сохраняется и не передаётся."
+
+#: src/model/mcp/mod.rs
+msgid "Take chart pictures"
+msgstr "Делать снимки графиков"
+
+#: src/model/mcp/mod.rs
+msgid "Turn built-in indicators on a chart and set their period."
+msgstr "Включение встроенных индикаторов на графике и настройка их периода."
+
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to app.alpaca.markets and switch to your live account (Alpaca's trading API for a funded brokerage account; US stocks and ETFs only)."
+msgstr "Войдите на app.alpaca.markets и переключитесь на реальный счёт (торговый API Alpaca для пополненного брокерского счёта; только акции и ETF США)."
+
+#: src/ui/settings/broker_words.rs
+msgid "On the home page, open API Keys and generate a new key."
+msgstr "На главной странице откройте API Keys и создайте новый ключ."
+
+#: src/ui/settings/broker_words.rs
+msgid "Alpaca keys cannot be limited to reading: anyone who holds this key and its secret can place and cancel orders in the account. Keep them private, and if they ever leak, regenerate the key at once."
+msgstr "Ключи Alpaca нельзя ограничить только чтением: тот, у кого есть этот ключ и его секрет, может выставлять и отменять ордера на счёте. Храните их в тайне, а если они когда-нибудь утекут, сразу создайте ключ заново."
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the key ID and the secret now. Alpaca shows the secret only once."
+msgstr "Сразу скопируйте ID ключа и секрет. Alpaca показывает секрет только один раз."
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste both into the fields below."
+msgstr "Вставьте оба значения в поля ниже."
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to app.alpaca.markets (a free account is enough) and switch to your paper account."
+msgstr "Войдите на app.alpaca.markets (достаточно бесплатного аккаунта) и переключитесь на бумажный (paper) счёт."
+
+#: src/ui/settings/broker_words.rs
+msgid "On the home page, open API Keys and generate a new key. A paper key works only for the paper account; a live key is refused here."
+msgstr "На главной странице откройте API Keys и создайте новый ключ. Бумажный ключ работает только для бумажного счёта; реальный ключ здесь отклоняется."
+
+#: src/ui/settings/broker_words.rs
+msgid "Paste both into the fields below. Orders placed here use simulated money: nothing real is bought or sold."
+msgstr "Вставьте оба значения в поля ниже. Ордера здесь выполняются на виртуальные деньги: ничего настоящего не покупается и не продаётся."
+
+#: src/ui/settings/broker_words.rs
+msgid "Alpaca's keys all read and trade; none can be restricted, and none can move funds. DegenView only places orders you review and confirm."
+msgstr "Все ключи Alpaca читают и торгуют; ни один нельзя ограничить, и ни один не может переводить средства. DegenView выставляет только те ордера, которые вы проверили и подтвердили."
+
+#: src/ui/settings/broker_words.rs
+msgid "Paper keys read and trade the paper account only. No real money is involved."
+msgstr "Бумажные ключи читают и торгуют только на бумажном счёте. Настоящие деньги не задействованы."
+
+#: src/ui/settings/broker_words.rs
+msgid "API key ID"
+msgstr "ID API-ключа"
+
+#: src/ui/settings/broker_words.rs
+msgid "Starts with AK for a live account, PK for a paper account"
+msgstr "Начинается с AK для реального счёта и с PK для бумажного"
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown once, when the key is generated"
+msgstr "Показывается один раз, при создании ключа"
+
+#: src/ui/drawing/properties/templates.rs
+msgid "Replace “{name}”?"
+msgstr "Заменить «{name}»?"
+
+#: src/ui/drawing/properties/templates.rs
+msgid "A template with that name already exists. Replacing it gives it this drawing's style. Drawings that already use it keep theirs."
+msgstr "Шаблон с таким именем уже существует. После замены он получит стиль этого рисунка. Рисунки, которые уже его используют, сохранят свой стиль."
+
+#: src/ui/drawing/properties/templates.rs
+msgid "Replaced “{name}”"
+msgstr "«{name}» заменён"
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to bitvavo.com and open Settings, then API (account.bitvavo.com/user/api)."
+msgstr "Войдите на bitvavo.com и откройте Settings, затем API (account.bitvavo.com/user/api)."
+
+#: src/ui/settings/broker_words.rs
+msgid "Create a new API key. Tick View and Trade digital assets. Do not tick Withdraw digital assets: DegenView never moves funds, and a key that cannot withdraw cannot be used to empty the account."
+msgstr "Создайте новый API-ключ. Отметьте View и Trade digital assets. Не отмечайте Withdraw digital assets: DegenView никогда не переводит средства, а ключ, который не может выводить деньги, нельзя использовать, чтобы опустошить счёт."
+
+#: src/ui/settings/broker_words.rs
+msgid "If you restrict the key to certain IP addresses, add the address of this computer, or Bitvavo refuses every request."
+msgstr "Если вы ограничиваете ключ определёнными IP-адресами, добавьте адрес этого компьютера, иначе Bitvavo отклонит каждый запрос."
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the API key and the API secret now. Bitvavo shows the secret only once."
+msgstr "Скопируйте сейчас API-ключ и API-секрет. Bitvavo показывает секрет только один раз."
+
+#: src/ui/settings/broker_words.rs
+msgid "View and Trade digital assets are needed (Bitvavo shows orders and trades only to a key that can trade). Never tick Withdraw digital assets: DegenView does not use it."
+msgstr "Нужны View и Trade digital assets (Bitvavo показывает ордера и сделки только ключу, который может торговать). Никогда не отмечайте Withdraw digital assets: DegenView это не использует."
+
+#: src/ui/settings/broker_words.rs
+msgid "API secret"
+msgstr "API-секрет"
+
+#: src/ui/settings/broker_words.rs
+msgid "64 characters, from Bitvavo's API settings"
+msgstr "64 символа, из настроек API Bitvavo"

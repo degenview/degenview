@@ -191,7 +191,7 @@ fn icon_for(item: &Item) -> Option<Icon> {
         Command::ApplyTemplate(_) => Icon::Palette,
         Command::SaveTemplate => Icon::Plus,
         Command::ManageTemplates => Icon::Sliders,
-        Command::ResetTemplate | Command::ResetPriceScale | Command::ResetChartView => Icon::Undo,
+        Command::ResetTemplate | Command::ResetChartView => Icon::Undo,
         Command::RemoveDrawings
         | Command::RemoveIndicators
         | Command::PaneRemove(_)

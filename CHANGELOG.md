@@ -4,6 +4,29 @@ What changed for people who use DegenView, release by release, newest first. `to
 each section from the fragments in `changes/` when it cuts the release, and the app shows the
 sections between your version and the one on offer before it updates.
 
+## 0.6.0-rc.55 (2026-12-16)
+
+### New
+
+- Alpaca can be connected for live stock and ETF trading in Settings ▸ Brokers, and Alpaca Paper for trying it with simulated money. Both are marked experimental: they have not been tried with a real key yet. Alpaca keys cannot be limited to reading, so keep them private.
+- Bitvavo can be connected for live trading of its euro and USDC markets in Settings ▸ Brokers. It is marked experimental: it has not been tried with a real key yet. Leave the Withdraw digital assets permission off when you create the key.
+- DegenView is now available in Traditional Chinese.
+- Settings ▸ Data Sources can set up MetaTrader 5 in one click: it makes the source, shows the token and says when prices start to arrive.
+- The price axis menu has TradingView's "Scale price chart only", so an indicator far from the price no longer squeezes the candles, and an "Auto (fits data to screen)" check that pins the range or fits it again.
+- Vietnamese dong is now a paper-trading and portfolio currency, so Vietcap shares can be traded on paper and held in portfolios.
+- Pine script inputs marked as inline now sit together on one row in script settings and Pine Studio.
+- When you zoom in or out with the mouse wheel, candles, indicators and the price scale now move smoothly together.
+- Saving a drawing template under a name that is already taken now asks whether to replace it, instead of making you delete it first.
+
+### Fixed
+
+- After an update, alerts that run in the background now restart with the new version, so webhooks that use your secret and alert notifications keep working without a restart or logging out.
+- Chinese, Japanese and Korean text, such as a watchlist or script name, now draws in every interface language instead of as empty boxes.
+- Importing a long list of symbols into a watchlist no longer pushes the Import button out of view: the paste box now scrolls.
+- In the live trading panel, History now lists orders as they fill, are cancelled or expire. It used to stay as it was when you first opened it until you changed its filter.
+- Holding Command (Ctrl on Windows and Linux) while dragging out a drawing now flips the magnet for its first point too, not only for the rest.
+- Pine script inputs without a group now appear under the group declared before them, as on TradingView, instead of all at the top.
+
 ## 0.6.0-rc.54 (2026-12-15)
 
 ### New

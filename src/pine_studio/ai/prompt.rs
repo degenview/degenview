@@ -7,11 +7,11 @@
 //! script can be compiled and diffed against the buffer before anything changes.
 
 use crate::i18n::tr;
-use crate::pine::compiler::symbol_catalog;
-use crate::pine::syntax::token::Diagnostic;
 use crate::pine_studio::drawer;
 use crate::pine_studio::library::demo::BUNDLED;
 use crate::service::llm::ChatMessage;
+use degenview_pine::compiler::symbol_catalog;
+use degenview_pine::syntax::token::Diagnostic;
 use serde::{Deserialize, Serialize};
 
 /// Same cap as the MCP server's script edits: a bigger script is a runaway, not a script.
@@ -402,8 +402,8 @@ fn without_script(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pine::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
     use crate::service::llm::Role;
+    use degenview_pine::syntax::token::{Diagnostic, DiagnosticCategory, SourceRange};
 
     fn error(message: &str) -> Diagnostic {
         Diagnostic::error(

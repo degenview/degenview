@@ -11,10 +11,10 @@ use crate::model::pine::logs_view::{
     BarRange, FilteredLogs, LogFilter, LogsPrefs, MAX_HIGHLIGHTS, RowHeights, estimated_height,
     iso_utc,
 };
-use crate::pine::logs::{LogEvent, LogHistory, LogLevel};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::time_text;
 use crate::ui::{accessibility, kit, theme};
+use degenview_pine::logs::{LogEvent, LogHistory, LogLevel};
 use eframe::egui::{
     self, Align, Color32, FontId, Layout, Rect, Sense, TextFormat, Ui, epaint::text::LayoutJob,
     pos2, vec2,

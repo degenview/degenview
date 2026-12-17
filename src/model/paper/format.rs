@@ -96,11 +96,12 @@ impl PaperOrderEventKind {
 }
 
 impl PaperCurrency {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Usd,
         Self::Eur,
         Self::Gbp,
         Self::Jpy,
+        Self::Vnd,
         Self::Usdt,
         Self::Usdc,
     ];
@@ -111,6 +112,7 @@ impl PaperCurrency {
             Self::Eur => "EUR",
             Self::Gbp => "GBP",
             Self::Jpy => "JPY",
+            Self::Vnd => "VND",
             Self::Usdt => "USDT",
             Self::Usdc => "USDC",
         }
@@ -122,13 +124,18 @@ impl PaperCurrency {
             Self::Eur => "€",
             Self::Gbp => "£",
             Self::Jpy => "¥",
+            Self::Vnd => "₫",
             Self::Usdt => "USDT ",
             Self::Usdc => "USDC ",
         }
     }
 
     fn fraction_digits(self) -> usize {
-        if self == Self::Jpy { 0 } else { 2 }
+        if matches!(self, Self::Jpy | Self::Vnd) {
+            0
+        } else {
+            2
+        }
     }
 }
 
@@ -194,9 +201,8 @@ pub fn money(value: f64, currency: PaperCurrency) -> String {
 /// `+$12.00` for a gain; a loss keeps its minus; zero has no sign.
 pub fn signed_money(value: f64, currency: PaperCurrency) -> String {
     let text = money(value, currency);
-    if value > 0.0 && !text.contains("0.00")
-        || value > 0.0 && text.chars().any(|c| c.is_ascii_digit() && c != '0')
-    {
+    let rounds_to_zero = !text.chars().any(|c| c.is_ascii_digit() && c != '0');
+    if value > 0.0 && !rounds_to_zero {
         format!("+{text}")
     } else {
         text
@@ -352,6 +358,9 @@ mod tests {
         assert_eq!(money(0.135, PaperCurrency::Usd), "$0.14");
         assert_eq!(money(2.5, PaperCurrency::Jpy), "¥2");
         assert_eq!(money(3.5, PaperCurrency::Jpy), "¥4");
+        assert_eq!(money(47_700.0, PaperCurrency::Vnd), "₫47,700");
+        assert_eq!(money(47_700.5, PaperCurrency::Vnd), "₫47,700");
+        assert_eq!(money(-1_000_000.0, PaperCurrency::Vnd), "-₫1,000,000");
         assert_eq!(money(100_000.0, PaperCurrency::Usdt), "USDT 100,000.00");
         assert_eq!(
             money(-0.001, PaperCurrency::Usd),
@@ -367,6 +376,9 @@ mod tests {
         assert_eq!(signed_money(-12.0, PaperCurrency::Usd), "-$12.00");
         assert_eq!(signed_money(0.0, PaperCurrency::Usd), "$0.00");
         assert_eq!(signed_money(0.001, PaperCurrency::Usd), "$0.00");
+        assert_eq!(signed_money(0.4, PaperCurrency::Vnd), "₫0");
+        assert_eq!(signed_money(0.5, PaperCurrency::Jpy), "¥0");
+        assert_eq!(signed_money(-0.4, PaperCurrency::Vnd), "₫0");
         assert_eq!(signed_money(0.01, PaperCurrency::Usd), "+$0.01");
     }
 

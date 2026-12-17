@@ -19,6 +19,8 @@ fn source_roots() -> Vec<PathBuf> {
         manifest.join("src"),
         manifest.join("crates/market-core/src"),
         manifest.join("crates/market/src"),
+        manifest.join("crates/bars/src"),
+        manifest.join("crates/pine/src"),
     ]
 }
 
@@ -117,22 +119,6 @@ const FORBIDDEN_IMPORTS: &[(&str, &[&str])] = &[
         ],
     ),
     (
-        "pine",
-        &[
-            "app",
-            "host",
-            "mcp",
-            "native_bridge",
-            "pine_studio",
-            "service",
-            "store",
-            "sync",
-            "trading",
-            "ui",
-            "workspace",
-        ],
-    ),
-    (
         "service",
         &["app", "host", "mcp", "sync", "ui", "workspace"],
     ),
@@ -182,7 +168,6 @@ const FORBIDDEN_IMPORTS: &[(&str, &[&str])] = &[
             "mcp",
             "model",
             "native_bridge",
-            "pine",
             "pine_studio",
             "platform",
             "service",
@@ -229,7 +214,6 @@ const EVERY_MODULE: &[&str] = &[
     "model",
     "native_bridge",
     "paths",
-    "pine",
     "pine_studio",
     "platform",
     "safe_area",
@@ -297,7 +281,7 @@ fn every_module_names_each_module_of_the_crate() {
     let declared: BTreeSet<&str> = lib
         .lines()
         .filter_map(|line| line.strip_prefix("mod ")?.strip_suffix(';'))
-        .filter(|module| !["alloc_count", "layout_tests"].contains(module))
+        .filter(|module| *module != "layout_tests")
         .collect();
     let listed: BTreeSet<&str> = EVERY_MODULE.iter().copied().collect();
     assert_eq!(declared, listed, "keep EVERY_MODULE in step with lib.rs");
@@ -785,7 +769,6 @@ const FORBIDDEN_PATHS: &[(&str, &[&str], &str)] = &[
     ),
     ("graphics", &["degenview_market"], VENUES_ARE_THE_SERVICES),
     ("model", &["degenview_market"], VENUES_ARE_THE_SERVICES),
-    ("pine", &["degenview_market"], VENUES_ARE_THE_SERVICES),
     ("store", &["degenview_market"], VENUES_ARE_THE_SERVICES),
 ];
 
@@ -992,6 +975,8 @@ const MARKET_CRATES_NEVER_NAME: &[(&[&str], &str)] = &[
 /// or i18n crate is added to the app, behind a port, never here.
 const MARKET_CRATE_DEPENDENCIES: &[(&str, &[&str])] = &[
     ("alert-core", &["serde"]),
+    // Chart kinds, the bars they construct and alert text: pure arithmetic over the market types.
+    ("bars", &["degenview-market-core", "serde", "serde_json"]),
     // The chart's axes and grid: pure arithmetic over a calendar, which the core already has,
     // and the saved form of the grid.
     (
@@ -1049,6 +1034,20 @@ const MARKET_CRATE_DEPENDENCIES: &[(&str, &[&str])] = &[
         ],
     ),
     ("market-core", &["serde", "serde_json", "thiserror"]),
+    // The Pine engine: the market and chart-kind crates, the time zone database, and the saved JSON of
+    // its values. No drawing, network or i18n crate.
+    (
+        "pine",
+        &[
+            "degenview-alert-core",
+            "degenview-bars",
+            "degenview-market-core",
+            "jiff",
+            "serde",
+            "serde_json",
+            "thiserror",
+        ],
+    ),
 ];
 
 /// The crates written to run anywhere, a browser included, and what they may not name besides:
@@ -1056,6 +1055,12 @@ const MARKET_CRATE_DEPENDENCIES: &[(&str, &[&str])] = &[
 const PORTABLE_CRATES: &[&str] = &["alert-core", "data", "data-core"];
 /// The crates that keep files, and so may name the file system. None opens a socket.
 const FILE_CRATES: &[&str] = &["data-sqlite"];
+/// The crates whose tests read files of the source tree (the Pine corpus, the scripts it commits);
+/// their production code is held to the same rule as the rest.
+const FILE_READING_TESTS: &[&str] = &["pine"];
+/// The files that read the wall clock, because what they serve is the time itself: Pine's `timenow`
+/// and the `{{timenow}}` of a realtime alert.
+const CLOCK_READERS: &[(&str, &str)] = &[("pine", "time/mod.rs")];
 const PORTABLE_CRATES_NEVER_NAME: &[(&[&str], &str)] = &[
     (&["std", "thread"], "the host to run the work"),
     (&["std", "time", "Instant"], "the caller for the time"),
@@ -1128,6 +1133,22 @@ fn the_market_crates_reach_the_world_only_through_ports() {
         for (file, text) in crate_sources(&name) {
             for (global, instead) in world_named(&text, &module_of(&file)) {
                 if global == "std::fs" && FILE_CRATES.contains(&name.as_str()) {
+                    continue;
+                }
+                if global == "std::time::SystemTime"
+                    && CLOCK_READERS.contains(&(name.as_str(), file.as_str()))
+                {
+                    continue;
+                }
+                if global == "std::fs"
+                    && FILE_READING_TESTS.contains(&name.as_str())
+                    && (file.starts_with("tests/")
+                        || file.ends_with("tests.rs")
+                        || !survey(&text, &module_of(&file))
+                            .named
+                            .iter()
+                            .any(|path| reaches(path, &["std", "fs"])))
+                {
                     continue;
                 }
                 offenders.push(format!(
@@ -1535,7 +1556,7 @@ fn a_connector_is_found_however_it_is_written() {
 /// `Ui`, a window or a panel) appears in them. A `Context` to request a repaint or upload a texture
 /// is fine.
 const NON_DRAWING_MODULES: &[&str] = &[
-    "host", "mcp", "model", "pine", "service", "store", "sync", "trading",
+    "host", "mcp", "model", "service", "store", "sync", "trading",
 ];
 
 /// What drawing code names.

@@ -16,6 +16,7 @@ use crate::i18n::tr;
 use crate::model::BuiltIn;
 use crate::model::chart::canvas::PaneHeights;
 use crate::model::labels;
+use crate::ui::chart::brand_mark;
 use crate::ui::chart::legend as legend_ui;
 use crate::ui::chart::time_tag;
 use crate::ui::pine::chart_render::{hover_targets_in_order, target_at};
@@ -103,6 +104,25 @@ pub(super) struct FrameLayout<'a> {
     pub grid: Grid,
 }
 
+impl FrameLayout<'_> {
+    /// Where the chart's foot is: the lowest pane's plot, which the DegenView mark and the
+    /// navigation buttons stand in. `above` is what the price chart's foot gives to something else.
+    pub(super) fn foot(&self, above: f32) -> Rect {
+        match self.mark_pane() {
+            Some(index) => {
+                Rect::from_x_y_ranges(self.plot.x_range(), self.pane_rects[index].y_range())
+            }
+            None => self.plot.with_max_y(self.plot.bottom() - above),
+        }
+    }
+
+    /// The script pane that stands lowest and has room to show its values: the one that carries the
+    /// DegenView mark. `None` when the price chart is the lowest pane there is.
+    pub(super) fn mark_pane(&self) -> Option<usize> {
+        self.pane_rects.iter().rposition(|pane| shows_values(*pane))
+    }
+}
+
 /// What only some frames show.
 pub(super) struct Decor<'a> {
     pub chart_id: u64,
@@ -130,6 +150,8 @@ pub(super) struct PaneSlot<'a> {
 pub(super) struct Written<'a> {
     /// Where the scripts' tables stand.
     pub tables: &'a [Rect],
+    /// Where the DegenView mark stands, in the lowest pane.
+    pub brand_mark: Option<Rect>,
     /// How far down the status line and the legend reach.
     pub readouts_bottom: f32,
 }
@@ -224,6 +246,14 @@ impl ChartCard {
             data.chart_type,
         );
         let full_rect = rect;
+        // The axis is measured on the view the zoom is going to; the column's width eases.
+        let (framing, eased) = (
+            Framing {
+                eased: None,
+                ..framing
+            },
+            framing.eased,
+        );
         let pane_outputs: Vec<(u64, &Arc<VisualOutput>)> = data
             .outputs
             .iter()
@@ -365,6 +395,9 @@ impl ChartCard {
                 148.0 * (style.price_size / 10.0).max(1.0),
             )
         };
+        let axis_width = eased.map_or(axis_width, |eased| {
+            eased.axis_width(axis_width, rect.width())
+        });
         let plot = Rect::from_min_max(
             Pos2::new(rect.min.x, plot_top),
             Pos2::new(rect.max.x - axis_width, plot_bottom),
@@ -660,6 +693,19 @@ impl ChartCard {
         for (pine_layer, _, _) in &pine_layers {
             pine_layer.draw_trades_in_front(&clipped);
         }
+        let event_markers = if main_visible {
+            self.event_markers(data, view, plot)
+        } else {
+            Vec::new()
+        };
+        // Over the bars and the scripts, under the drawings: TradingView's logo sits there too.
+        // Above the event markers on the plot's foot, as the navigation group is.
+        let mut mark = if layout.mark_pane().is_none() {
+            let strip = super::events::strip_height(&event_markers);
+            brand_mark::paint(&clipped, layout.foot(strip), style)
+        } else {
+            None
+        };
 
         let click = overlays.indicator_click();
         if let Some((at, click)) = click.filter(|(at, _)| main_visible && plot.contains(*at)) {
@@ -689,14 +735,10 @@ impl ChartCard {
             projection.header_bottom += values_line::LINE_HEIGHT;
         }
         // A plot with no room can be inside out, which the drawings' geometry is not made for.
-        let event_markers = if main_visible {
+        if main_visible {
             layer.paint(&clipped, &projection, drawing);
-            let event_markers = self.event_markers(data, view, plot);
             Self::paint_event_markers(&clipped, &event_markers, style.fill.foot());
-            event_markers
-        } else {
-            Vec::new()
-        };
+        }
         overlays.after_drawings(layer, &projection, drawing, layout);
         let tables: Vec<Rect> = pine_layers
             .iter()
@@ -842,6 +884,9 @@ impl ChartCard {
                 }
                 tooltip = tooltip.or(drawn.tooltip);
                 pane_tables = drawn.tables;
+            }
+            if layout.mark_pane() == Some(index) {
+                mark = brand_mark::paint(painter, layout.foot(0.0), style);
             }
             // The price axis' edge runs on through the pane.
             canvas::vertical(
@@ -1044,6 +1089,7 @@ impl ChartCard {
                 &event_markers,
                 Written {
                     tables: &tables,
+                    brand_mark: mark,
                     readouts_bottom: status_bottom,
                 },
             );

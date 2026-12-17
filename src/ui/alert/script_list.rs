@@ -116,7 +116,7 @@ pub(super) fn market_detail(symbol: &str, timeframe: &str, session: SessionMode)
     } else {
         format!(
             "{symbol} · {timeframe} · {}",
-            session_choice::label(session)
+            crate::model::labels::session_name(session)
         )
     }
 }

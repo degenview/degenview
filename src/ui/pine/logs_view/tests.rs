@@ -1,6 +1,6 @@
 use super::*;
-use crate::pine::SourceRange;
-use crate::pine::logs::{LogBatch, LogHistory};
+use degenview_pine::SourceRange;
+use degenview_pine::logs::{LogBatch, LogHistory};
 use eframe::egui::{Event, RawInput};
 
 const WIDTH: f32 = 320.0;

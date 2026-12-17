@@ -439,6 +439,24 @@ fn the_countdown_toggles_on_the_clicked_chart_only() {
 }
 
 #[test]
+fn scale_price_chart_only_toggles_on_the_clicked_chart_only() {
+    let mut rig = Rig::new();
+    let first = rig.chart("BTCUSDT", 100.0);
+    let second = rig.chart("ETHUSDT", 50.0);
+    let only = |rig: &mut Rig, id| rig.chart_mut(id).chart.appearance().canvas.scale_chart_only;
+    assert!(!only(&mut rig, first) && !only(&mut rig, second));
+    let context = rig.open(first, 100.0);
+    rig.run(context.clone(), Command::ToggleScaleChartOnly);
+    assert!(only(&mut rig, first));
+    assert!(
+        !only(&mut rig, second),
+        "another chart keeps its own setting"
+    );
+    rig.run(context, Command::ToggleScaleChartOnly);
+    assert!(!only(&mut rig, first));
+}
+
+#[test]
 fn settings_open_for_the_clicked_chart_not_the_focused_one() {
     let mut rig = Rig::new();
     let first = rig.chart("BTCUSDT", 100.0);

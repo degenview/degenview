@@ -421,12 +421,13 @@ fn axes_get_their_own_menus_not_the_background_one() {
     assert_eq!(
         labels(&menu_price),
         [
-            "Reset price scale",
+            "Auto (fits data to screen)",
+            "Scale price chart only",
+            "Invert scale",
             "Regular",
             "Percent",
             "Indexed to 100",
             "Logarithmic",
-            "Invert scale",
             "Countdown to bar close"
         ]
     );
@@ -444,6 +445,25 @@ fn axes_get_their_own_menus_not_the_background_one() {
     let mut time = context(None);
     time.target = Target::TimeAxis;
     assert_eq!(labels(&super::menu(&time, &facts)), ["Reset chart view"]);
+}
+
+#[test]
+fn the_price_axis_menu_marks_what_the_range_fits() {
+    let mut price = context(None);
+    price.target = Target::PriceAxis;
+    let checked = |facts: &Facts, command: Command| {
+        find(&super::menu(&price, facts), &command)
+            .expect("the entry is always offered")
+            .checked
+    };
+    let mut facts = facts();
+    assert!(checked(&facts, Command::ToggleAutoScale), "auto by default");
+    assert!(!checked(&facts, Command::ToggleScaleChartOnly));
+
+    facts.scale_auto = false;
+    facts.status.scale_chart_only = true;
+    assert!(!checked(&facts, Command::ToggleAutoScale));
+    assert!(checked(&facts, Command::ToggleScaleChartOnly));
 }
 
 #[test]

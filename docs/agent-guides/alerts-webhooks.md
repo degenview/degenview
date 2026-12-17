@@ -7,6 +7,14 @@
   host while the app is closed; exactly one process owns evaluation (a file lock).
 - Alerts on the user's own data behave differently (what counts as current, corrections, negative
   levels, reading while the app is closed): [Custom data](../custom-data.md#alerts).
+- **The agent outlives an update.** It is a separate login-item process: replacing the bundle
+  (the updater's swap, a dragged-in `.app`, Homebrew) leaves the old one running from a bundle that
+  has moved or is gone, and from there it cannot reach the shared Keychain access group
+  (`secretUnavailable`) or post notifications. Both processes write `AlertRuntimeHealth::build`
+  (`build_info::BUILD_ID`); when the app sees a fresh `Agent` heartbeat from another build
+  (empty = written before the field) it restarts the login item once per run
+  (`AlertRegistration::decide`, `host::alert::runtime::agent_is_stale`): unregister + register on
+  a worker thread, then the usual start-up grace. A service that is not `Enabled` is never touched.
 - iCloud Sync: only an alert's definition syncs; remote changes arrive as `alert_command`s, never
   table writes. An alert synced from another Mac is *muted* here (`price_alert_local`,
   `AlertEngine::set_muted`): defined, not polled or evaluated, so one Mac notifies. Keep runtime
@@ -78,7 +86,7 @@
   fired, not when the price traded. A script alert's bar settles that much later; `timenow` is not
   shifted.
 
-- A script alert stores its session in `symbol_key` via `model::chart::session_choice`.
+- A script alert stores its session in `symbol_key` via `degenview_bars::session_choice`.
   Preserve session and timeframe when sharing market demand. Chart IDs are local to a tab.
   During legacy migration use `ChartKey` and require a unique match.
 

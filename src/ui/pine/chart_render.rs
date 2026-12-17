@@ -13,13 +13,6 @@
 //! star-shaped outlines.
 
 use crate::model::chart::look::drawn_extremes;
-use crate::pine::compiler::program::VisualOutput;
-use crate::pine::outputs::{
-    DISPLAY_PANE, FillAnchors, FillGradient, FillOutput, FontFamily, LabelOutput, LabelStyle,
-    LineExtend, LineOutput, MarkerLocation, MarkerOutput, MarkerShape, PlotOutput, PlotStyle, Size,
-    TableOutput, TextAlign, YLocation,
-};
-use crate::pine::strategy::StrategyReport;
 use crate::ui::chart::canvas;
 use crate::ui::chart::series::{
     WICK_WIDTH, candle_half_width, snap_candle, snap_column, snap_rows,
@@ -31,6 +24,13 @@ use crate::ui::pine::geometry::{
     series_index,
 };
 use degenview_market_core::Kline;
+use degenview_pine::compiler::program::VisualOutput;
+use degenview_pine::outputs::{
+    DISPLAY_PANE, FillAnchors, FillGradient, FillOutput, FontFamily, LabelOutput, LabelStyle,
+    LineExtend, LineOutput, MarkerLocation, MarkerOutput, MarkerShape, PlotOutput, PlotStyle, Size,
+    TableOutput, TextAlign, YLocation,
+};
+use degenview_pine::strategy::StrategyReport;
 use eframe::egui::{
     self, Align, Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, Vec2,
     epaint::{Mesh, Vertex, WHITE_UV},
@@ -200,7 +200,13 @@ fn stroke_path(painter: &Painter, points: &[Pos2], stroke: Stroke, dashes: &[f32
         return;
     }
     if let [dash, gap] = dashes {
-        painter.extend(canvas::dashed(points, stroke, *dash, *gap));
+        painter.extend(canvas::dashed(
+            points,
+            painter.clip_rect(),
+            stroke,
+            *dash,
+            *gap,
+        ));
     } else {
         painter.add(Shape::line(points.to_vec(), stroke));
     }
@@ -653,7 +659,7 @@ impl PineLayer<'_> {
         &self,
         painter: &Painter,
         x: f32,
-        bar: &crate::pine::outputs::CandleBar,
+        bar: &degenview_pine::outputs::CandleBar,
         extremes: (f64, f64),
     ) {
         let Some(color) = bar.color.filter(|c| is_visible(*c)) else {
@@ -1807,7 +1813,7 @@ fn draw_table(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pine::outputs::{
+    use degenview_pine::outputs::{
         BoxOutput, ColorOutput, FillOutput, HorizontalLine, LabelOutput, LabelStyle, LineExtend,
         LineOutput, LineStyle, LinefillOutput, MarkerKind, MarkerOutput, Size, TableCell,
         TablePosition, TextAlign, YLocation,
@@ -2043,7 +2049,7 @@ mod tests {
         });
         output.lines.push(LineOutput {
             id: 2,
-            x1: crate::pine::outputs::MISSING_INDEX,
+            x1: degenview_pine::outputs::MISSING_INDEX,
             y1: 100.0,
             x2: 4,
             y2: 110.0,
@@ -2332,7 +2338,7 @@ mod tests {
 
     #[test]
     fn arrows_draw_for_non_zero_values_with_a_visible_color() {
-        use crate::pine::outputs::{ArrowOutput, DISPLAY_ALL};
+        use degenview_pine::outputs::{ArrowOutput, DISPLAY_ALL};
         let candles = candles(4);
         let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
         let mut output = VisualOutput {
@@ -3315,11 +3321,11 @@ mod tests {
     #[test]
     #[ignore = "writes pictures only when DEGENVIEW_GALLERY_DIR is set"]
     fn gallery_fillgaps() {
-        use crate::pine::compiler::program::SymbolInfo;
-        use crate::pine::compiler::{self, NoLibraries};
-        use crate::pine::runtime::session::Session;
-        use crate::pine::syntax::token::Limits;
         use crate::ui::render_tests::{Screen, gallery_dir};
+        use degenview_pine::compiler::program::SymbolInfo;
+        use degenview_pine::compiler::{self, NoLibraries};
+        use degenview_pine::runtime::session::Session;
+        use degenview_pine::syntax::token::Limits;
         if gallery_dir().is_none() {
             return;
         }
@@ -3563,7 +3569,7 @@ mod tests {
 
     #[test]
     fn strategy_trades_draw_connectors_arrows_and_dots() {
-        use crate::pine::strategy::{OpenTrade, StrategyReport, StrategySettings, Trade};
+        use degenview_pine::strategy::{OpenTrade, StrategyReport, StrategySettings, Trade};
         let candles = candles(5);
         let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
         let mut output = empty();
@@ -3619,7 +3625,7 @@ mod tests {
 
     #[test]
     fn what_hangs_off_a_candle_follows_the_price_axis_and_the_scripts_own_values_its_own_scale() {
-        use crate::pine::strategy::{StrategyReport, StrategySettings, Trade};
+        use degenview_pine::strategy::{StrategyReport, StrategySettings, Trade};
         let candles = candles(3);
         let (x, price) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
         let own = own_y as fn(f64) -> f32;
@@ -3715,7 +3721,7 @@ mod tests {
     }
 
     fn one_candle_output(bar_style: bool, color: Option<u32>, border: Option<u32>) -> VisualOutput {
-        use crate::pine::outputs::{CandleBar, CandleOutput, DISPLAY_ALL};
+        use degenview_pine::outputs::{CandleBar, CandleOutput, DISPLAY_ALL};
         let mut output = VisualOutput {
             bar_count: 1,
             ..empty()

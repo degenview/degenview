@@ -38,8 +38,7 @@ pub const CRYPTO_SOURCES: [DataSource; 14] = [
     DataSource::CoinGecko,
     DataSource::DexScreener,
 ];
-/// Vietcap is not among them: its shares are priced in dong, which a portfolio cannot hold.
-pub const STOCK_SOURCES: [DataSource; 2] = [DataSource::Alpaca, DataSource::Yahoo];
+pub const STOCK_SOURCES: [DataSource; 3] = [DataSource::Alpaca, DataSource::Yahoo, DataSource::Vci];
 
 /// A provider's ticker search: results, or why there are none.
 pub type SearchFn =
@@ -792,12 +791,13 @@ mod tests {
             asked,
             vec![
                 (DataSource::Alpaca, "aapl".to_owned()),
+                (DataSource::Vci, "aapl".to_owned()),
                 (DataSource::Yahoo, "aapl".to_owned())
             ]
         );
         state.select_tab(PickerTab::Stocks);
         assert!(
-            state.results().len() == 2,
+            state.results().len() == 3,
             "re-selecting the same tab changes nothing"
         );
         assert_eq!(state.sources(), STOCK_SOURCES);
@@ -985,12 +985,23 @@ mod tests {
     fn a_recent_from_a_source_no_section_searches_leaves_the_section_alone() {
         let mut state = AssetPickerState::new("Add Asset", "", "Continue");
         state.select_tab(PickerTab::Stocks);
-        // Vietcap lists stocks but is not searched here: dong shares are not holdable.
-        state.pick_recent(hit(DataSource::Vci, "FPT", "FPT"));
+        // MOEX lists stocks but is not searched here: rouble shares are not holdable.
+        state.pick_recent(hit(DataSource::Moex, "SBER", "SBER"));
         assert_eq!(state.tab, PickerTab::Stocks);
         state.select_tab(PickerTab::Crypto);
-        state.pick_recent(hit(DataSource::Vci, "FPT", "FPT"));
+        state.pick_recent(hit(DataSource::Moex, "SBER", "SBER"));
         assert_eq!(state.tab, PickerTab::Crypto);
+    }
+
+    #[test]
+    fn a_recent_vietcap_share_switches_to_stocks() {
+        let mut state = AssetPickerState::new("Add Asset", "", "Continue");
+        state.pick_recent(hit(DataSource::Vci, "FPT", "FPT"));
+        assert_eq!(state.tab, PickerTab::Stocks);
+        assert_eq!(
+            state.selected.as_ref().map(|s| s.symbol.as_str()),
+            Some("FPT")
+        );
     }
 
     #[test]

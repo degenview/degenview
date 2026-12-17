@@ -71,8 +71,8 @@ fn confirmed_alert(id: u64) -> PineAlertSubscription {
 }
 
 fn trigger(subscription: &PineAlertSubscription, now_ms: i64) -> PineAlertHistoryEvent {
-    use crate::model::alert::pine::PineAlertSignalKind;
-    use crate::pine::builtins::alert::frequency::AlertFrequency;
+    use degenview_alert_core::PineAlertSignalKind;
+    use degenview_pine::builtins::alert::frequency::AlertFrequency;
 
     PineAlertHistoryEvent::from_signal(
         subscription,

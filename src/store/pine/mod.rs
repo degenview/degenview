@@ -6,8 +6,8 @@ use crate::model::alert::pine::{
 };
 use crate::model::watchlist::new_id;
 use crate::model::webhook::{WebhookDeliveryRecord, WebhookDeliverySource};
-use crate::pine::runtime::state::AlertEvent;
 use crate::store::{Document, Store, undecodable};
+use degenview_pine::runtime::state::AlertEvent;
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 

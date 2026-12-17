@@ -72,7 +72,7 @@ fn stroke_path(painter: &Painter, points: &[Pos2], closed: bool, stroke: Stroke,
             if closed {
                 path.push(points[0]);
             }
-            painter.extend(dashed(&path, stroke, dash, gap));
+            painter.extend(dashed(&path, painter.clip_rect(), stroke, dash, gap));
         }
     }
 }
