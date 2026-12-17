@@ -3326,7 +3326,10 @@ fn editing_and_saving_are_separate_permissions_and_neither_is_implied_by_reading
     assert!(!tool_names(&url, "read-tok").contains(&"degenview_update_pine_script".to_owned()));
     assert_eq!(
         tool_names(&url, "write-tok"),
-        ["degenview_update_pine_script"]
+        [
+            "degenview_create_pine_script",
+            "degenview_update_pine_script"
+        ]
     );
     assert_eq!(tool_names(&url, "save-tok"), ["degenview_save_pine_script"]);
 
