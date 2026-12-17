@@ -2,6 +2,7 @@
 //! tell (gaps, calendar months, annualised return, exposure, leverage) and an optional split of the
 //! run into an in-sample and an out-of-sample part.
 
+use super::robustness::RobustnessMetrics;
 use crate::mcp::types::PineReportMetrics;
 use degenview_market_core::Kline;
 use degenview_market_core::calendar::{civil_from_days, days_from_civil};
@@ -145,6 +146,10 @@ pub struct RowMetrics {
     /// Net profit before funding: what the chart's report shows. Null when funding was not
     /// applied, where `net_profit` is already that.
     pub net_profit_without_funding: Option<f64>,
+    /// Walk-forward windows, Monte Carlo and neighbour stability; each part present only when it
+    /// was asked for.
+    #[serde(flatten)]
+    pub robustness: RobustnessMetrics,
 }
 
 fn finite(value: f64) -> Option<f64> {
@@ -243,6 +248,7 @@ pub fn row_metrics(
         funding: None,
         funding_events: 0,
         net_profit_without_funding: None,
+        robustness: RobustnessMetrics::default(),
     }
 }
 
@@ -667,7 +673,7 @@ fn max_consecutive_losses(report: &StrategyReport) -> usize {
 
 /// Statistics of the part of the run that starts at `from` and ends before `until` (open times). A
 /// trade belongs to it by its entry time; its return is measured from the equity at its start.
-fn period(
+pub(super) fn period(
     report: &StrategyReport,
     bars: &[Kline],
     count: usize,

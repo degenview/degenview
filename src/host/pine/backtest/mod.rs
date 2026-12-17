@@ -10,6 +10,7 @@ mod light_tests;
 mod liquidation;
 mod metrics;
 mod rerun;
+mod robustness;
 mod run;
 #[cfg(test)]
 mod tests;
@@ -30,6 +31,7 @@ pub use job::{
     SecurityFactory, kline_security_factory, provider_funding_fetch, provider_range_fetch, run_job,
 };
 pub use rerun::rebuild_row_detail;
+pub use robustness::{RobustnessOptions, job_seed};
 #[cfg(test)]
 pub use run::run_one;
 pub use run::{SettingOverrides, compile_strategy};

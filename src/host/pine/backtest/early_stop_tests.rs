@@ -193,6 +193,7 @@ fn spec(source: &str, count: usize, stop: Option<f64>) -> JobSpec {
         funding: false,
         keep_detail: true,
         stop_drawdown_fraction: stop,
+        robustness: Default::default(),
     }
 }
 

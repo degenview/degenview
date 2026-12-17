@@ -8,6 +8,7 @@ use super::metrics::{
     MonthReturn, RowMetrics, base_metrics, keep_raw_leverage, month_returns, row_metrics, wiped_out,
 };
 use super::rerun::RerunContext;
+use super::robustness::{self, RobustnessOptions};
 use super::run::{SettingOverrides, run_stopping};
 use crate::clock::now_ms;
 use crate::mcp::types::{BacktestInvalidReason, PineReportMetrics};
@@ -120,6 +121,8 @@ pub struct JobSpec {
     /// Stop a row's run once its equity falls by more than this fraction (above 0, at most 1)
     /// from its peak, or to zero; `None` runs every row to the end.
     pub stop_drawdown_fraction: Option<f64>,
+    /// Walk-forward windows and Monte Carlo to compute for each row, and the Monte Carlo's seed.
+    pub robustness: RobustnessOptions,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -489,6 +492,7 @@ pub(super) fn run_job_within(
             .as_ref()
             .is_ok_and(|outcome| outcome.rebuildable)
     });
+    set_neighbour_shares(&mut lock(&state), &spec);
     if !spec.keep_detail && any_rebuildable {
         let rerun = RerunContext::new(spec, loaded, security);
         lock(&state).rerun = Some(Arc::new(rerun));
@@ -500,6 +504,30 @@ pub(super) fn run_job_within(
     } else {
         JobStatus::Done
     };
+}
+
+/// Fills each finished row's `neighbour_profitable_share` once the job has ended: the rows of one
+/// market are each other's neighbours (see [`robustness::neighbour_shares`]). Computed once at the
+/// end of the job, so a job still running shows null.
+fn set_neighbour_shares(state: &mut JobState, spec: &JobSpec) {
+    let sets = spec.param_sets.len();
+    for market in 0..spec.markets.len() {
+        let mut profitable = vec![None; sets];
+        for row in state.rows.iter().filter(|row| row.market == market) {
+            if let Ok(outcome) = &row.outcome {
+                // An invalid row (liquidated, gapped, stopped early) is no profitable neighbour.
+                profitable[row.param_set] = Some(
+                    outcome.valid && outcome.metrics.base.net_profit.is_some_and(|net| net > 0.0),
+                );
+            }
+        }
+        let shares = robustness::neighbour_shares(&spec.param_json, &profitable);
+        for row in state.rows.iter_mut().filter(|row| row.market == market) {
+            if let Ok(outcome) = &mut row.outcome {
+                outcome.metrics.robustness.neighbour_profitable_share = shares[row.param_set];
+            }
+        }
+    }
 }
 
 fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
@@ -574,6 +602,15 @@ fn run_row(
         metrics.funding_events = funded.events;
         metrics.net_profit_without_funding = raw_base.net_profit;
     }
+    // Robustness is measured on the run the table shows: with funding when it was applied.
+    metrics.robustness = robustness::measure(
+        &spec.robustness,
+        market * spec.param_sets.len() + param_set,
+        measured,
+        bars,
+        timeframe_ms,
+        cancel,
+    );
     let found = spec.leverage.map(|leverage| {
         liquidations(
             &report,
