@@ -8,7 +8,7 @@ use super::metrics::{
     MonthReturn, RowMetrics, base_metrics, keep_raw_leverage, month_returns, row_metrics, wiped_out,
 };
 use super::rerun::RerunContext;
-use super::run::{SettingOverrides, run_one};
+use super::run::{SettingOverrides, run_stopping};
 use crate::clock::now_ms;
 use crate::mcp::types::{BacktestInvalidReason, PineReportMetrics};
 use crate::service::{self, provider_message};
@@ -117,6 +117,9 @@ pub struct JobSpec {
     /// Whether a finished row keeps its report. Without it a row keeps its metrics only and its
     /// detail is rebuilt on demand (see `rerun`).
     pub keep_detail: bool,
+    /// Stop a row's run once its equity falls by more than this fraction (above 0, at most 1)
+    /// from its peak, or to zero; `None` runs every row to the end.
+    pub stop_drawdown_fraction: Option<f64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -155,6 +158,9 @@ pub struct RowOutcome {
     pub rebuildable: bool,
     /// A rebuilt detail does not match the table's figures for the row (see `rerun`).
     pub detail_differs: bool,
+    /// The bar (counted from 0 in the market's bars) the run stopped after, when it stopped early
+    /// (`JobSpec::stop_drawdown_fraction`); the metrics cover the bars up to it.
+    pub stopped_at_bar: Option<usize>,
 }
 
 pub struct RowResult {
@@ -530,7 +536,7 @@ fn run_row(
             series: Arc::clone(&series),
         }) as Box<dyn SecurityDataProvider>
     });
-    let report = run_one(
+    let report = run_stopping(
         &spec.program,
         spec.param_sets[param_set].clone(),
         SymbolInfo::of_market(*source, symbol, SessionMode::default()),
@@ -539,17 +545,21 @@ fn run_row(
         &spec.overrides,
         provider,
         Arc::clone(cancel),
+        spec.stop_drawdown_fraction,
     );
     if series.over.load(Ordering::SeqCst) {
         return Err(too_many_series());
     }
-    let run = report.map_err(|diagnostic| {
+    let (run, ran) = report.map_err(|diagnostic| {
         if diagnostic.category == DiagnosticCategory::Cancellation {
             "cancelled".to_string()
         } else {
             diagnostic.message
         }
     })?;
+    // A run stopped early is measured over the bars it ran.
+    let stopped_at_bar = (ran < bars.len()).then(|| ran.saturating_sub(1));
+    let bars = &bars[..ran.min(bars.len())];
     let report = run.report;
     let timeframe_ms = spec.timeframe.nominal_ms();
     let raw_base = base_metrics(&report);
@@ -589,6 +599,10 @@ fn run_row(
     if wiped_out(measured) {
         reasons.push(BacktestInvalidReason::AccountWipedOut);
     }
+    // A run stopped at zero equity was wiped out, which says it already.
+    if stopped_at_bar.is_some() && report.equity.last().is_some_and(|equity| *equity > 0.0) {
+        reasons.push(BacktestInvalidReason::StoppedEarly);
+    }
     // The months go with the detail, which is the raw report: before funding, as the chart.
     let months = month_returns(&report, bars);
     let funding_applied = funded.is_some();
@@ -606,6 +620,7 @@ fn run_row(
         funding_applied,
         rebuildable: false,
         detail_differs: false,
+        stopped_at_bar,
     };
     Ok((outcome, report))
 }

@@ -2,6 +2,7 @@
 //! thread and no side effects, its declared settings replaceable per run.
 
 mod detail;
+mod early_stop;
 mod funding;
 mod history_cache;
 #[cfg(test)]
@@ -22,6 +23,7 @@ pub use metrics::{MonthReturn, RowMetrics};
 #[cfg(test)]
 pub use metrics::{PeriodStats, base_metrics, month_returns, row_metrics};
 mod job;
+pub use early_stop::valid_fraction as valid_stop_drawdown;
 pub use history_cache::{CACHE_UNAVAILABLE, HistoryCache, cached_range_fetch};
 pub use job::{
     FundingFetch, JobSpec, JobState, JobStatus, MAX_BACKTEST_BARS, RangeFetch, RowResult,

@@ -1172,3 +1172,59 @@ fn a_light_jobs_failed_and_cancelled_rows_answer_sensibly() {
     let missing = get(&harness, json!({"job_id": job, "row": 9}));
     assert_eq!(error_code(&missing), "NOT_FOUND", "{missing}");
 }
+
+#[test]
+fn stop_drawdown_fraction_must_be_above_zero_and_at_most_one() {
+    let (harness, fetches) = harness(RUN);
+    for fraction in [json!(0), json!(-0.1), json!(1.5)] {
+        let result = start(
+            &harness,
+            start_args(json!({"stop_drawdown_fraction": fraction})),
+        );
+        assert_eq!(
+            error_code(&result),
+            "INVALID_ARGUMENT",
+            "{fraction}: {result}"
+        );
+        let message = result["structuredContent"]["message"].as_str().unwrap();
+        assert!(message.contains("stop_drawdown_fraction"), "{message}");
+    }
+    assert_eq!(fetches.load(Ordering::SeqCst), 0);
+    let accepted = start(&harness, start_args(json!({"stop_drawdown_fraction": 1})));
+    assert_eq!(accepted["isError"], json!(false), "{accepted}");
+}
+
+#[test]
+fn a_row_stopped_early_says_where_and_why() {
+    let (harness, _) = harness(RUN);
+    // A tiny threshold: the first fall of the equity stops the run.
+    let started = start(
+        &harness,
+        start_args(json!({"stop_drawdown_fraction": 0.0001})),
+    );
+    let job_id = started["structuredContent"]["job_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let done = wait_for_end(&harness, &job_id);
+    let row = &done["rows"][0];
+    assert_eq!(row["valid"], json!(false), "{done}");
+    assert_eq!(row["invalid_reasons"], json!(["stopped_early"]), "{row}");
+    let at = row["stopped_at_bar"].as_u64().expect("stopped_at_bar");
+    assert_eq!(row["metrics"]["bars"], json!(at + 1), "{row}");
+    assert!(at + 1 < 288, "{row}");
+    let stopped_at = row["stopped_at"].as_str().expect("stopped_at");
+    assert!(stopped_at.starts_with("2024-01-0"), "{stopped_at}");
+
+    // Without the option nothing is stopped and the fields are absent.
+    let plain = start(&harness, start_args(json!({})));
+    let job_id = plain["structuredContent"]["job_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let done = wait_for_end(&harness, &job_id);
+    let row = done["rows"][0].as_object().unwrap();
+    assert!(!row.contains_key("stopped_at_bar"), "{row:?}");
+    assert!(!row.contains_key("stopped_at"), "{row:?}");
+    assert_eq!(row["metrics"]["bars"], json!(288));
+}

@@ -85,7 +85,8 @@ pub struct Run {
 
 /// Runs `program` over `bars` and returns its report. The program is cloned, so the same compiled
 /// script serves every run; `overrides` patch the clone's declared settings before the broker is
-/// built from them.
+/// built from them. The job runs [`run_stopping`]; tests read a whole run through this.
+#[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 pub fn run_one(
     program: &CompiledProgram,
@@ -97,6 +98,27 @@ pub fn run_one(
     security: Option<Box<dyn SecurityDataProvider>>,
     cancel: Arc<AtomicBool>,
 ) -> Result<Run, Diagnostic> {
+    run_stopping(
+        program, inputs, symbol, timeframe, bars, overrides, security, cancel, None,
+    )
+    .map(|(run, _)| run)
+}
+
+/// [`run_one`], ended early when `stop_drawdown` is given and the equity falls by more than that
+/// fraction from its peak, or to zero (see [`super::early_stop`]). Also returns how many of `bars`
+/// ran: all of them unless the run stopped.
+#[allow(clippy::too_many_arguments)]
+pub fn run_stopping(
+    program: &CompiledProgram,
+    inputs: HashMap<String, InputValue>,
+    symbol: SymbolInfo,
+    timeframe: Timeframe,
+    bars: &[Kline],
+    overrides: &SettingOverrides,
+    security: Option<Box<dyn SecurityDataProvider>>,
+    cancel: Arc<AtomicBool>,
+    stop_drawdown: Option<f64>,
+) -> Result<(Run, usize), Diagnostic> {
     let mut program = program.clone();
     let settings = program.declaration.strategy.as_mut().ok_or_else(|| {
         failure(
@@ -106,6 +128,7 @@ pub fn run_one(
         )
     })?;
     overrides.apply(settings);
+    let initial_capital = settings.initial_capital;
     let mut session = Session::new(
         program,
         inputs,
@@ -117,8 +140,11 @@ pub fn run_one(
     );
     session.set_cancellation(cancel);
     session.configured_timeframe = Some(timeframe);
-    match session.load_history(bars, None, None) {
-        Ok(_) => {}
+    if let Some(fraction) = stop_drawdown {
+        session.set_history_stop(super::early_stop::drawdown_stop(initial_capital, fraction));
+    }
+    let ran = match session.load_history(bars, None, None) {
+        Ok(states) => states.len(),
         Err(RunError::Script(diagnostic)) => return Err(diagnostic),
         Err(RunError::Rejection) => {
             return Err(failure(
@@ -127,7 +153,7 @@ pub fn run_one(
                 "The bars were refused: they are not in time order",
             ));
         }
-    }
+    };
     let report = session.output().strategy.ok_or_else(|| {
         failure(
             "BACKTEST003",
@@ -135,8 +161,11 @@ pub fn run_one(
             "The run produced no strategy report",
         )
     })?;
-    Ok(Run {
-        report,
-        mintick: session.mintick,
-    })
+    Ok((
+        Run {
+            report,
+            mintick: session.mintick,
+        },
+        ran,
+    ))
 }

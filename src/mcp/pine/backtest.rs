@@ -8,7 +8,7 @@ use super::{MAX_SOURCE_CHARS, find_script};
 use crate::clock::now_ms;
 use crate::host::pine::backtest::{
     JobSpec, JobState, JobStatus, MAX_BACKTEST_BARS, RowResult, SettingOverrides, compile_strategy,
-    rebuild_row_detail, report_detail,
+    rebuild_row_detail, report_detail, valid_stop_drawdown,
 };
 use crate::mcp::backtests::{BacktestJob, MAX_JOBS};
 use crate::mcp::bridge::McpError;
@@ -147,6 +147,13 @@ pub struct StartBacktestParams {
     /// come out the same again (request.security data changed since, a script that reads the
     /// clock), the rebuilt detail may differ from the table; the answer's notes say so.
     pub keep_detail: Option<bool>,
+    /// Stop a row's run early once its equity, marked to market at each bar's close, falls by
+    /// more than this fraction (above 0, at most 1) from its peak (the initial capital at first),
+    /// or to zero. The bars after are not run, which makes a wide search cheaper; such a row is
+    /// invalid, measured over the bars it ran, with `stopped_at`. The equity watched is the
+    /// script's own, before funding (see `funding`). Without it every row runs to the end.
+    #[schemars(extend("exclusiveMinimum" = 0, "maximum" = 1))]
+    pub stop_drawdown_fraction: Option<f64>,
 }
 
 /// What a row can be ordered by.
@@ -280,6 +287,7 @@ struct StartPlan {
     refresh_history: bool,
     funding: bool,
     keep_detail: bool,
+    stop_drawdown_fraction: Option<f64>,
 }
 
 fn time_arg(name: &str, text: &str) -> Result<i64, McpError> {
@@ -424,6 +432,14 @@ fn plan_start(
             "maintenance_margin_rate must be a fraction between 0 and 1",
         ));
     }
+    if params
+        .stop_drawdown_fraction
+        .is_some_and(|fraction| !valid_stop_drawdown(fraction))
+    {
+        return Err(invalid(
+            "stop_drawdown_fraction must be a fraction above 0 and at most 1",
+        ));
+    }
     let mut seen = HashSet::new();
     let mut markets = Vec::new();
     for market in &params.markets {
@@ -474,6 +490,7 @@ fn plan_start(
         refresh_history: params.refresh_history.unwrap_or(false),
         funding: params.funding.unwrap_or(true),
         keep_detail: params.keep_detail.unwrap_or(true),
+        stop_drawdown_fraction: params.stop_drawdown_fraction,
     };
     Ok((strategy, plan))
 }
@@ -574,6 +591,7 @@ fn build_spec(
         refresh_history: plan.refresh_history,
         funding: plan.funding,
         keep_detail: plan.keep_detail,
+        stop_drawdown_fraction: plan.stop_drawdown_fraction,
     })
 }
 
@@ -655,8 +673,10 @@ fn row_info(job: &BacktestJob, row: &RowResult) -> BacktestRowInfo {
         metrics,
         liquidations,
         error,
+        stopped_at_bar: None,
+        stopped_at: None,
     };
-    match &row.outcome {
+    let mut info = match &row.outcome {
         Ok(outcome) => common(
             outcome.valid,
             outcome.invalid_reasons.clone(),
@@ -676,7 +696,15 @@ fn row_info(job: &BacktestJob, row: &RowResult) -> BacktestRowInfo {
             None,
             Some(reason.clone()),
         ),
+    };
+    if let Ok(outcome) = &row.outcome
+        && let Some(bar) = outcome.stopped_at_bar
+    {
+        info.stopped_at_bar = Some(bar);
+        // The metrics cover the bars up to the one the run stopped after.
+        info.stopped_at = Some(iso8601(outcome.metrics.last_bar_time));
     }
+    info
 }
 
 fn not_found_job(id: &str) -> McpError {
@@ -1004,7 +1032,7 @@ impl GetBacktestResult {
 impl DegenViewMcp {
     #[tool(
         name = "degenview_start_backtest",
-        description = "Run a Pine strategy headlessly, in the background, over 1 to 8 markets and a list of input sets for a period, with no chart. Returns a job_id at once; poll degenview_get_backtest for the table of metrics (one row per market and input set), then read one row in full with its `row`. History is loaded from the provider (up to 300000 bars per market) and kept on disk, so a later job over the same period fetches only the bars it lacks (`refresh_history` loads it again); the run touches no chart, saved script, paper account or alert. markets times param_sets is at most 200. `keep_detail=false` keeps only each row's metrics, which saves memory on big sweeps; a row's report is then rebuilt on request by running it again (the job keeps each market's bars in memory while it is retained, up to 2 hours, and its notes warn if the rebuilt detail differs from the table). `leverage` is the exchange's leverage: rows that would be liquidated at it, or whose entries take a position larger than it allows, are invalid; so are rows whose account is wiped out, and rows of a market that trades around the clock (crypto) whose history has gaps (other markets' closed hours are no gaps); invalid rows sort last. On its entry bar a position is checked for liquidation only when it filled at the bar's open. One row (a market with one input set) may read at most 8 distinct request.security series (past that, that row fails), and a script that reads the user's own data needs data_sources.read. Binance perpetuals (.P) include their funding payments from Binance's funding rates unless `funding` is false; each row gives its `funding` and `net_profit_without_funding`, and a row's detail stays the raw report the chart would show. Funding is timed to the bar (a position pays the events from the open of the bar it filled in), and liquidation is checked before funding. Liquidation uses last prices, not mark price; the job's notes say which markets include funding and what is left out. One job runs at a time; up to 8 jobs are kept, finished ones for two hours. Saved scripts need pine.scripts.read too.",
+        description = "Run a Pine strategy headlessly, in the background, over 1 to 8 markets and a list of input sets for a period, with no chart. Returns a job_id at once; poll degenview_get_backtest for the table of metrics (one row per market and input set), then read one row in full with its `row`. History is loaded from the provider (up to 300000 bars per market) and kept on disk, so a later job over the same period fetches only the bars it lacks (`refresh_history` loads it again); the run touches no chart, saved script, paper account or alert. markets times param_sets is at most 200. `keep_detail=false` keeps only each row's metrics, which saves memory on big sweeps; a row's report is then rebuilt on request by running it again (the job keeps each market's bars in memory while it is retained, up to 2 hours, and its notes warn if the rebuilt detail differs from the table). `stop_drawdown_fraction` ends a row's run once its equity falls that fraction from its peak, or to zero (equity before funding), so a wide search skips the rest of hopeless rows; such a row is invalid (stopped_early), measured over the bars it ran, and says where it stopped. `leverage` is the exchange's leverage: rows that would be liquidated at it, or whose entries take a position larger than it allows, are invalid; so are rows whose account is wiped out, and rows of a market that trades around the clock (crypto) whose history has gaps (other markets' closed hours are no gaps); invalid rows sort last. On its entry bar a position is checked for liquidation only when it filled at the bar's open. One row (a market with one input set) may read at most 8 distinct request.security series (past that, that row fails), and a script that reads the user's own data needs data_sources.read. Binance perpetuals (.P) include their funding payments from Binance's funding rates unless `funding` is false; each row gives its `funding` and `net_profit_without_funding`, and a row's detail stays the raw report the chart would show. Funding is timed to the bar (a position pays the events from the open of the bar it filled in), and liquidation is checked before funding. Liquidation uses last prices, not mark price; the job's notes say which markets include funding and what is left out. One job runs at a time; up to 8 jobs are kept, finished ones for two hours. Saved scripts need pine.scripts.read too.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,

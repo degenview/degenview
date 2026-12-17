@@ -227,7 +227,14 @@ pub struct Session {
     /// Present only in a debugging or profiling session; every hook below tests it and does nothing
     /// otherwise.
     hooks: Option<Box<Hooks>>,
+    /// Asked after each bar of a history replay whether to end the replay there ([`HistoryStop`]).
+    history_stop: Option<HistoryStop>,
 }
+
+/// Asked after each bar of a history replay, with the session as that bar left it: `true` ends
+/// the replay there, as if the history ended with that bar. A headless backtest stops a run that
+/// can no longer be worth finishing with it.
+pub type HistoryStop = Box<dyn FnMut(&Session) -> bool + Send>;
 
 /// Each of a function's locals with what the variable of that name held when its call began (None:
 /// no such variable), in `RuntimeFunction::saved_order`.
@@ -364,6 +371,11 @@ impl Session {
     /// check it without requiring an async runtime.
     pub fn set_cancellation(&mut self, cancellation: Arc<AtomicBool>) {
         self.cancellation = Some(cancellation);
+    }
+
+    /// Installs a check that may end a history replay after any of its bars ([`HistoryStop`]).
+    pub fn set_history_stop(&mut self, stop: HistoryStop) {
+        self.history_stop = Some(stop);
     }
 }
 

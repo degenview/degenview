@@ -86,8 +86,10 @@ wire_words! {
     BacktestStatus { Queued, LoadingData, Running, Done, Failed, Cancelled }
     /// Why a backtest row that ran is invalid: liquidated at the given leverage, history with
     /// gaps on a market that trades around the clock, an entry larger than the leverage allows,
-    /// or the account wiped out.
-    BacktestInvalidReason { Liquidation, HistoryGaps, PositionAboveLeverage, AccountWipedOut }
+    /// the account wiped out, or the run stopped early at `stop_drawdown_fraction`.
+    BacktestInvalidReason {
+        Liquidation, HistoryGaps, PositionAboveLeverage, AccountWipedOut, StoppedEarly
+    }
     /// How a strategy sizes its orders.
     QuantityKind { Fixed, Cash, PercentOfEquity }
     /// How a strategy is charged commission.
@@ -975,6 +977,13 @@ pub struct BacktestRowInfo {
     pub liquidations: Option<BacktestLiquidations>,
     /// Why the row has no result.
     pub error: Option<String>,
+    /// The bar (counted from 0 in the market's bars) a run stopped early after
+    /// (`stop_drawdown_fraction`); absent for a row that ran to the end.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stopped_at_bar: Option<usize>,
+    /// Open time (ISO-8601) of that bar.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stopped_at: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]

@@ -1121,6 +1121,7 @@ mod job {
             refresh_history: false,
             funding: false,
             keep_detail: true,
+            stop_drawdown_fraction: None,
         }
     }
 
