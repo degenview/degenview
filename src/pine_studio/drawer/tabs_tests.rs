@@ -190,7 +190,9 @@ fn the_report_figures_are_named_for_a_screen_reader() {
             time: Some(f64::from(frame) * 0.1),
             ..Default::default()
         };
-        nodes.absorb(ctx.run_ui(raw, |ui| drawer::report(ui, Some(&visual), None, None)));
+        nodes.absorb(ctx.run_ui(raw, |ui| {
+            drawer::report(ui, Some(&visual), None, None);
+        }));
     }
     for label in &wanted {
         assert!(nodes.find(label).is_some(), "no node named {label:?}");

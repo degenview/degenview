@@ -448,12 +448,14 @@ fn preview_pane(
                 }
                 DrawerTab::Report => {
                     let preview = preview.borrow();
-                    drawer::report(
+                    if let Some(span) = drawer::report(
                         ui,
                         preview.visual(),
                         preview.coverage(),
                         preview.daily_grid(),
-                    );
+                    ) {
+                        cmds.borrow_mut().push(Cmd::ShowTrade(span));
+                    }
                 }
                 DrawerTab::Problems => {
                     let mut at = copied.borrow_mut();
