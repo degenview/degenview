@@ -340,12 +340,7 @@ impl DegenViewApp {
             mcp::own_data::check(&command, &self.tabs, &self.mcp.snapshots, own_alert)?;
         }
         if crate::mcp::confirm::needs_approval(shared, client_id, remote_origin, &command) {
-            let name = shared
-                .clients()
-                .into_iter()
-                .find(|client| client.id == client_id)
-                .map(|client| client.name)
-                .unwrap_or_default();
+            let name = shared.client_name(client_id);
             self.mcp
                 .gate(client_id, &name, remote_origin, &command, || {
                     self.confirmation_summary(shared, &command)

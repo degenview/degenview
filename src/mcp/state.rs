@@ -329,6 +329,21 @@ impl McpShared {
         self.read().clients.clone()
     }
 
+    /// The name a question is asked in: a credential's, or the built-in assistant's own for one of
+    /// its sessions (which is no credential, so no row holds a name for it). Empty when unknown.
+    pub fn client_name(&self, client_id: &str) -> String {
+        let config = self.read();
+        if config.in_app_sessions.contains_key(client_id) {
+            return tr!("Doji").to_owned();
+        }
+        config
+            .clients
+            .iter()
+            .find(|client| client.id == client_id)
+            .map(|client| client.name.clone())
+            .unwrap_or_default()
+    }
+
     pub fn global(&self) -> PermissionSet {
         self.read().global.clone()
     }

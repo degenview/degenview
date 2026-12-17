@@ -294,6 +294,26 @@ fn always_allow_runs_the_call_without_a_question_and_turning_it_off_asks_again()
 }
 
 #[test]
+fn a_question_of_the_assistant_names_the_assistant() {
+    let harness = harness();
+    let session = harness.in_app(InAppMode::Act);
+    std::thread::scope(|scope| {
+        let call = scope.spawn(|| {
+            session.call(
+                "degenview_remove_chart",
+                object(json!({"workspace_id": "1", "chart_id": "2"})),
+                &NOT_CANCELLED,
+            )
+        });
+        let question = first_question(&harness);
+        let views = harness.confirmations().pending(Instant::now());
+        assert_eq!(views[0].client_name, "Doji");
+        harness.confirmations().deny(Instant::now(), question);
+        call.join().unwrap().unwrap();
+    });
+}
+
+#[test]
 fn a_no_is_the_answer_and_the_call_does_not_run() {
     let harness = harness();
     let session = harness.in_app(InAppMode::Act);

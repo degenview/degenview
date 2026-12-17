@@ -258,12 +258,7 @@ impl Harness {
                         let root = root.clone();
                         let confirmations = confirmations.clone();
                         let client_id = request.client_id.clone();
-                        let name = shared
-                            .clients()
-                            .into_iter()
-                            .find(|client| client.id == client_id)
-                            .map(|client| client.name)
-                            .unwrap_or_default();
+                        let name = shared.client_name(&client_id);
                         let data = shared.data();
                         request.run(&shared, move |command, origin| {
                             // The same gate the app runs, with a stand-in description.
