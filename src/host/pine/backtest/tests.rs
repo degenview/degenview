@@ -862,12 +862,13 @@ if bar_index == 0\n    strategy.entry(\"L\", strategy.long)\n";
 
 mod job {
     use super::super::job::{
-        JobSpec, JobState, JobStatus, MAX_TEXT_CHARS, RangeFetch, RowOutcome, SecurityFactory,
-        TradeBudget, cut_text, run_job, run_job_within, trades_around_the_clock,
+        FundingFetch, JobSpec, JobState, JobStatus, MAX_TEXT_CHARS, RangeFetch, RowOutcome,
+        SecurityFactory, TradeBudget, cut_text, run_job, run_job_within, trades_around_the_clock,
     };
     use super::*;
     use crate::mcp::types::BacktestInvalidReason;
     use degenview_market::error::{ErrorKind, ProviderError};
+    use degenview_market_core::FundingRate;
     use degenview_pine::runtime::support::{SecurityDataProvider, SecurityKey};
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -895,6 +896,7 @@ mod job {
             split_at: None,
             own_data_allowed: false,
             refresh_history: false,
+            funding: false,
         }
     }
 
@@ -906,6 +908,7 @@ mod job {
             rows: Vec::new(),
             warnings: Vec::new(),
             reads_own_data: false,
+            funded_markets: Vec::new(),
         }))
     }
 
@@ -931,9 +934,39 @@ mod job {
         security: SecurityFactory,
         cancel: Arc<AtomicBool>,
     ) -> Arc<Mutex<JobState>> {
+        let funding: FundingFetch = Arc::new(|_, _, _, _| Ok(Vec::new()));
         let state = new_state();
-        run_job(spec, fetch, security, Arc::clone(&state), cancel);
+        run_job(spec, fetch, funding, security, Arc::clone(&state), cancel);
         state
+    }
+
+    /// The funding fetches a job made: symbol, start and end.
+    type FundingCalls = Arc<Mutex<Vec<(String, i64, i64)>>>;
+
+    /// Runs `spec` with funding asked for, serving `rates` per call and counting the calls.
+    fn run_funded(
+        mut spec: JobSpec,
+        funding: bool,
+        rates: impl Fn(&str) -> Result<Vec<FundingRate>, ProviderError> + Send + Sync + 'static,
+    ) -> (Arc<Mutex<JobState>>, FundingCalls) {
+        spec.funding = funding;
+        let calls = Arc::new(Mutex::new(Vec::new()));
+        let seen = Arc::clone(&calls);
+        let fetch: FundingFetch = Arc::new(move |_, symbol, start, end| {
+            seen.lock().unwrap().push((symbol.to_string(), start, end));
+            rates(symbol)
+        });
+        let (bars_fetch, _) = fetching(|_| Ok(bars(300)));
+        let state = new_state();
+        run_job(
+            spec,
+            bars_fetch,
+            fetch,
+            no_security(),
+            Arc::clone(&state),
+            Arc::default(),
+        );
+        (state, calls)
     }
 
     fn outcome(state: &JobState, index: usize) -> &RowOutcome {
@@ -955,6 +988,64 @@ mod job {
         assert_eq!((state.done, state.total), (6, 6));
         assert_eq!(state.status, JobStatus::Done);
         assert!(state.rows.iter().all(|row| row.outcome.is_ok()));
+    }
+
+    #[test]
+    fn a_job_loads_funding_once_per_perpetual_market() {
+        let (state, calls) = run_funded(
+            spec(CROSS, &["BTCUSDT.P", "ETHUSDT.P", "SOLUSDT"], 3, 300),
+            true,
+            |_| Ok(Vec::new()),
+        );
+        let mut calls = calls.lock().unwrap().clone();
+        calls.sort();
+        let first = START_MS;
+        let end = START_MS + 300 * SPACING_MS;
+        assert_eq!(
+            calls,
+            vec![
+                ("BTCUSDT.P".to_string(), first, end),
+                ("ETHUSDT.P".to_string(), first, end)
+            ]
+        );
+        assert_eq!(state.lock().unwrap().rows.len(), 9);
+    }
+
+    #[test]
+    fn a_funding_failure_warns_and_names_the_symbol() {
+        let (state, calls) = run_funded(
+            spec(CROSS, &["BTCUSDT.P", "ETHUSDT.P"], 1, 300),
+            true,
+            |symbol| {
+                if symbol == "ETHUSDT.P" {
+                    Err(ProviderError::new(
+                        DataSource::Binance,
+                        ErrorKind::Refused(None),
+                    ))
+                } else {
+                    Ok(Vec::new())
+                }
+            },
+        );
+        assert_eq!(calls.lock().unwrap().len(), 2);
+        let state = state.lock().unwrap();
+        assert_eq!(state.status, JobStatus::Done);
+        assert!(state.rows.iter().all(|row| row.outcome.is_ok()));
+        let warnings: Vec<_> = state
+            .warnings
+            .iter()
+            .filter(|warning| warning.contains("funding rates not loaded"))
+            .collect();
+        assert_eq!(warnings.len(), 1, "{:?}", state.warnings);
+        assert!(warnings[0].starts_with("ETHUSDT.P: funding rates not loaded: "));
+    }
+
+    #[test]
+    fn funding_false_loads_nothing() {
+        let (_, calls) = run_funded(spec(CROSS, &["BTCUSDT.P"], 2, 300), false, |_| {
+            Ok(Vec::new())
+        });
+        assert!(calls.lock().unwrap().is_empty());
     }
 
     #[test]
@@ -1729,6 +1820,7 @@ else\n    strategy.close(\"L\")\n";
         run_job_within(
             spec(CROSS, &["BTCUSDT"], 3, 400),
             fetching(|_| Ok(bars(400))).0,
+            Arc::new(|_, _, _, _| Ok(Vec::new())),
             no_security(),
             Arc::clone(&state),
             Arc::default(),

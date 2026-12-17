@@ -2,6 +2,7 @@
 //! thread and no side effects, its declared settings replaceable per run.
 
 mod detail;
+mod funding;
 mod history_cache;
 mod liquidation;
 mod metrics;
@@ -20,8 +21,8 @@ pub use metrics::{PeriodStats, base_metrics, row_metrics};
 mod job;
 pub use history_cache::{CACHE_UNAVAILABLE, HistoryCache, cached_range_fetch};
 pub use job::{
-    JobSpec, JobState, JobStatus, MAX_BACKTEST_BARS, RangeFetch, RowResult, SecurityFactory,
-    kline_security_factory, provider_range_fetch, run_job,
+    FundingFetch, JobSpec, JobState, JobStatus, MAX_BACKTEST_BARS, RangeFetch, RowResult,
+    SecurityFactory, kline_security_factory, provider_funding_fetch, provider_range_fetch, run_job,
 };
 #[cfg(test)]
 pub use run::run_one;

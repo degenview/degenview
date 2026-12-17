@@ -1009,6 +1009,11 @@ pub struct BacktestRowReport {
     pub report: PineReportResult,
     pub range: BacktestRange,
     pub bar_count: usize,
+    /// Whether the table's figures for the row include funding this report (the chart's view)
+    /// leaves out; the answer's `notes` say so.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub funding_applied: bool,
 }
 
 /// The answer of `degenview_get_backtest`: the job list when no `job_id` was given, a job's status
@@ -1029,8 +1034,10 @@ pub struct GetBacktestResult {
     pub total: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub warnings: Option<Vec<String>>,
-    /// What the numbers leave out, as far as it applies to the job: funding when a perpetual
-    /// future is among its markets, mark price when a leverage was given. Possibly empty.
+    /// What the numbers include and leave out, as far as it applies to the job: which perpetual
+    /// futures include their funding and which do not, mark price when a leverage was given, and
+    /// with a `row` whether that row's report leaves out funding the table includes. Possibly
+    /// empty.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub notes: Option<Vec<String>>,
     /// The page asked for, in the order asked for.

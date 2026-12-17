@@ -471,6 +471,12 @@ impl McpShared {
         self.backtests.set_history_cache(cache);
     }
 
+    /// Points backtest funding loading somewhere else (tests serve canned rates).
+    #[cfg(test)]
+    pub fn set_funding_fetch(&self, fetch: crate::host::pine::backtest::FundingFetch) {
+        self.backtests.set_funding_fetch(fetch);
+    }
+
     /// Points a backtest's `request.security` somewhere else (tests serve none).
     #[cfg(test)]
     pub fn set_security_factory(&self, factory: crate::host::pine::backtest::SecurityFactory) {

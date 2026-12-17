@@ -2,18 +2,19 @@
 //! run in its own session on two worker threads.
 
 use super::detail::thin_equity;
+use super::funding::apply_funding;
 use super::liquidation::{Liquidations, liquidations};
-use super::metrics::{RowMetrics, row_metrics, wiped_out};
+use super::metrics::{RowMetrics, base_metrics, keep_raw_leverage, row_metrics, wiped_out};
 use super::run::{SettingOverrides, run_one};
 use crate::clock::now_ms;
-use crate::mcp::types::BacktestInvalidReason;
+use crate::mcp::types::{BacktestInvalidReason, PineReportMetrics};
 use crate::service::{self, provider_message};
 use degenview_market::error::ProviderError;
 use degenview_market::venue::candles::CandleRequest;
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::bucket::Grid;
 use degenview_market_core::market::session::SessionMode;
-use degenview_market_core::{DataSource, Kline, Timeframe, VenueSymbol};
+use degenview_market_core::{DataSource, FundingRate, Kline, Timeframe, VenueSymbol};
 use degenview_pine::compiler::program::{CompiledProgram, InputValue, SymbolInfo};
 use degenview_pine::runtime::support::{ChartSpan, SecurityDataProvider, SecurityKey};
 use degenview_pine::strategy::StrategyReport;
@@ -49,6 +50,11 @@ pub type RangeFetch = Arc<
         + Sync,
 >;
 
+/// The funding payments of a perpetual with a time in `[start_ms, end_ms]`, oldest first.
+pub type FundingFetch = Arc<
+    dyn Fn(DataSource, &str, i64, i64) -> Result<Vec<FundingRate>, ProviderError> + Send + Sync,
+>;
+
 /// What serves a run's `request.security`, given the job's own hold on the series it reads.
 pub type SecurityFactory =
     Arc<dyn Fn(&SeriesHold) -> Option<Box<dyn SecurityDataProvider>> + Send + Sync>;
@@ -66,6 +72,15 @@ pub fn provider_range_fetch() -> RangeFetch {
             max,
         ))
     })
+}
+
+pub fn provider_funding_fetch() -> FundingFetch {
+    Arc::new(service::fetch_funding_rates)
+}
+
+/// Whether funding rates exist for the market: a Binance perpetual.
+fn has_funding(source: DataSource, symbol: &str) -> bool {
+    service::binance_perpetual_pair(source, symbol).is_some()
 }
 
 /// The production factory: series are fetched over the run and pinned while the job's hold lives.
@@ -94,6 +109,8 @@ pub struct JobSpec {
     /// Load the history from the provider again and rewrite the disk cache's copy
     /// (`degenview_start_backtest`'s `refresh_history`); the fetch reads it, the runner does not.
     pub refresh_history: bool,
+    /// Whether the table's figures include the funding of Binance perpetuals.
+    pub funding: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -120,6 +137,10 @@ pub struct RowOutcome {
     pub report: Option<Arc<StrategyReport>>,
     /// Points the equity curve had before it was thinned: one per bar.
     pub equity_points_total: usize,
+    /// The report's own figures before funding: what the row's detail shows, as the chart would.
+    pub raw_base: PineReportMetrics,
+    /// Whether the table's figures include funding.
+    pub funding_applied: bool,
 }
 
 pub struct RowResult {
@@ -140,6 +161,9 @@ pub struct JobState {
     /// `data_sources.read`. A row whose run reached own data without that grant keeps only the
     /// reason it failed, so it does not set this.
     pub reads_own_data: bool,
+    /// Per market, whether funding rates were loaded for it, so its rows include funding. Filled
+    /// once every market's history is in; empty before.
+    pub funded_markets: Vec<bool>,
 }
 
 fn finish_row(state: &Mutex<JobState>, row: RowResult) {
@@ -257,18 +281,20 @@ pub(super) fn trades_around_the_clock(source: DataSource, symbol: &str) -> bool 
 pub fn run_job(
     spec: JobSpec,
     fetch: RangeFetch,
+    funding_fetch: FundingFetch,
     security: SecurityFactory,
     state: Arc<Mutex<JobState>>,
     cancel: Arc<AtomicBool>,
 ) {
     let budget = TradeBudget::new(MAX_JOB_DETAILED_TRADES);
-    run_job_within(spec, fetch, security, state, cancel, &budget);
+    run_job_within(spec, fetch, funding_fetch, security, state, cancel, &budget);
 }
 
 /// [`run_job`] with the trade budget given, so a test can make it small.
 pub(super) fn run_job_within(
     spec: JobSpec,
     fetch: RangeFetch,
+    funding_fetch: FundingFetch,
     security: SecurityFactory,
     state: Arc<Mutex<JobState>>,
     cancel: Arc<AtomicBool>,
@@ -281,6 +307,8 @@ pub(super) fn run_job_within(
         state.total = spec.markets.len() * sets;
     }
     let mut loaded: Vec<Option<Vec<Kline>>> = Vec::with_capacity(spec.markets.len());
+    // Per market, the funding rates over its bars, applied to each of its rows.
+    let mut funding_rates: Vec<Option<Vec<FundingRate>>> = Vec::with_capacity(spec.markets.len());
     for (market, (source, symbol)) in spec.markets.iter().enumerate() {
         if cancel.load(Ordering::SeqCst) {
             break;
@@ -314,6 +342,24 @@ pub(super) fn run_job_within(
                          newest {asked} are tested"
                     ));
                 }
+                let rates = if spec.funding && has_funding(*source, symbol) {
+                    let first = bars.first().map_or(0, |bar| bar.open_time);
+                    let end =
+                        bars.last().map_or(0, |bar| bar.open_time) + spec.timeframe.nominal_ms();
+                    match funding_fetch(*source, symbol, first, end) {
+                        Ok(rates) => Some(rates),
+                        Err(error) => {
+                            lock(&state).warnings.push(format!(
+                                "{symbol}: funding rates not loaded: {}",
+                                provider_message::message(&error)
+                            ));
+                            None
+                        }
+                    }
+                } else {
+                    None
+                };
+                funding_rates.push(rates);
                 loaded.push(Some(bars));
             }
             other => {
@@ -325,6 +371,7 @@ pub(super) fn run_job_within(
                     }
                 };
                 loaded.push(None);
+                funding_rates.push(None);
                 for param_set in 0..sets {
                     finish_row(
                         &state,
@@ -337,6 +384,11 @@ pub(super) fn run_job_within(
                 }
             }
         }
+    }
+    debug_assert_eq!(funding_rates.len(), loaded.len());
+    {
+        let mut state = lock(&state);
+        state.funded_markets = funding_rates.iter().map(Option::is_some).collect();
     }
     let all_markets_attempted = loaded.len() == spec.markets.len();
     if all_markets_attempted && loaded.iter().all(Option::is_none) {
@@ -369,13 +421,14 @@ pub(super) fn run_job_within(
                         break;
                     };
                     let bars = loaded[market].as_deref().unwrap_or_default();
+                    let rates = funding_rates[market].as_deref();
                     let hold = SeriesHold::default();
                     let outcome = catch_unwind(AssertUnwindSafe(|| {
                         let security = Security {
                             factory: &security,
                             hold: &hold,
                         };
-                        run_row(&spec, market, param_set, bars, security, &cancel)
+                        run_row(&spec, market, param_set, bars, rates, security, &cancel)
                     }))
                     .unwrap_or_else(|payload| Err(panic_message(payload.as_ref())));
                     // A run that reached own data is not kept for a credential that may not
@@ -435,6 +488,7 @@ fn run_row(
     market: usize,
     param_set: usize,
     bars: &[Kline],
+    rates: Option<&[FundingRate]>,
     security: Security<'_>,
     cancel: &Arc<AtomicBool>,
 ) -> Result<(RowOutcome, StrategyReport), String> {
@@ -467,7 +521,19 @@ fn run_row(
         }
     })?;
     let report = run.report;
-    let metrics = row_metrics(&report, bars, spec.timeframe.nominal_ms(), spec.split_at);
+    let timeframe_ms = spec.timeframe.nominal_ms();
+    let raw_base = base_metrics(&report);
+    // With funding, every figure but exposure and leverage comes from the funded run; the stored
+    // report stays raw, as the chart would show it.
+    let funded = rates.map(|rates| apply_funding(&report, bars, timeframe_ms, rates));
+    let measured = funded.as_ref().map_or(&report, |funded| &funded.report);
+    let mut metrics = row_metrics(measured, bars, timeframe_ms, spec.split_at);
+    if let Some(funded) = &funded {
+        keep_raw_leverage(&mut metrics, &report, bars);
+        metrics.funding = Some(funded.total);
+        metrics.funding_events = funded.events;
+        metrics.net_profit_without_funding = raw_base.net_profit;
+    }
     let found = spec.leverage.map(|leverage| {
         liquidations(
             &report,
@@ -490,9 +556,11 @@ fn run_row(
     {
         reasons.push(BacktestInvalidReason::PositionAboveLeverage);
     }
-    if wiped_out(&report) {
+    if wiped_out(measured) {
         reasons.push(BacktestInvalidReason::AccountWipedOut);
     }
+    let funding_applied = funded.is_some();
+    drop(funded);
     let outcome = RowOutcome {
         metrics,
         liquidations: found,
@@ -501,6 +569,8 @@ fn run_row(
         warnings: Vec::new(),
         report: None,
         equity_points_total: report.equity.len(),
+        raw_base,
+        funding_applied,
     };
     Ok((outcome, report))
 }

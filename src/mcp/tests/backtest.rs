@@ -2,10 +2,10 @@
 //! nothing here reaches the network.
 
 use super::{Harness, call, error_code, script_store_at};
-use crate::host::pine::backtest::{JobStatus, RangeFetch};
+use crate::host::pine::backtest::{FundingFetch, JobStatus, RangeFetch};
 use crate::model::mcp::Permission;
 use degenview_market::error::{ErrorKind, ProviderError};
-use degenview_market_core::{DataSource, Kline};
+use degenview_market_core::{DataSource, FundingRate, Kline};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -74,11 +74,35 @@ fn canned_fetch(calls: Arc<AtomicUsize>) -> RangeFetch {
     })
 }
 
+/// Funding every 8 hours at 0.01 % with no mark price; `FAILUSDT.P` fails to load.
+fn canned_funding() -> FundingFetch {
+    const EIGHT_HOURS: i64 = 8 * 3_600_000;
+    Arc::new(|_, symbol, start_ms, end_ms| {
+        if symbol == "FAILUSDT.P" {
+            return Err(ProviderError::new(
+                DataSource::Binance,
+                ErrorKind::RateLimited,
+            ));
+        }
+        let first = (start_ms + EIGHT_HOURS - 1).div_euclid(EIGHT_HOURS) * EIGHT_HOURS;
+        Ok((0..)
+            .map(|index: i64| first + index * EIGHT_HOURS)
+            .take_while(|time| *time <= end_ms)
+            .map(|time_ms| FundingRate {
+                time_ms,
+                rate: 0.0001,
+                mark_price: None,
+            })
+            .collect())
+    })
+}
+
 /// A harness whose provider is the canned one; the second value counts the fetches it served.
 fn harness(grants: &[Permission]) -> (Harness, Arc<AtomicUsize>) {
     let harness = Harness::start(&[("c", "tok", grants)]);
     let calls = Arc::new(AtomicUsize::new(0));
     harness.shared.set_range_fetch(canned_fetch(calls.clone()));
+    harness.shared.set_funding_fetch(canned_funding());
     harness.shared.set_security_factory(Arc::new(|_| None));
     (harness, calls)
 }
@@ -881,4 +905,100 @@ fn refresh_history_refetches_what_the_cache_holds() {
         2,
         "refresh_history did not refetch"
     );
+}
+fn finished_job(harness: &Harness, args: Value) -> (String, Value) {
+    let started = start(harness, start_args(args));
+    assert_eq!(started["isError"], json!(false), "{started}");
+    let job_id = started["structuredContent"]["job_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let done = wait_for_end(harness, &job_id);
+    assert_eq!(done["status"], "done", "{done}");
+    (job_id, done)
+}
+
+#[test]
+fn the_table_includes_funding_and_the_detail_matches_the_raw_report() {
+    let (harness, _) = harness(RUN);
+    let (job_id, done) = finished_job(&harness, json!({"markets": [market("BTCUSDT.P")]}));
+    let metrics = &done["rows"][0]["metrics"];
+    let funding = metrics["funding"].as_f64().expect("funding applied");
+    assert!(funding != 0.0, "{metrics}");
+    assert!(metrics["funding_events"].as_u64().unwrap() > 0, "{metrics}");
+    let raw_net = metrics["net_profit_without_funding"].as_f64().unwrap();
+
+    let detail = get(&harness, json!({"job_id": job_id, "row": 0}));
+    let detail = &detail["structuredContent"];
+    // The detail is the chart's view: its figures are the raw ones.
+    assert_eq!(detail["metrics"]["net_profit"].as_f64().unwrap(), raw_net);
+    let raw_equity = detail["metrics"]["final_equity"].as_f64().unwrap();
+    let table_equity = metrics["final_equity"].as_f64().unwrap();
+    assert!(
+        (table_equity - raw_equity - funding).abs() < 1e-6,
+        "{table_equity} {raw_equity} {funding}"
+    );
+    assert!(
+        detail["notes"].to_string().contains("excludes funding"),
+        "{detail}"
+    );
+}
+
+#[test]
+fn notes_name_the_markets_with_and_without_funding() {
+    let (harness, _) = harness(RUN);
+    let (_, done) = finished_job(
+        &harness,
+        json!({"markets": [market("BTCUSDT.P"), market("FAILUSDT.P"), market("ETHUSDT")]}),
+    );
+    let notes = done["notes"].as_array().unwrap();
+    assert_eq!(
+        notes,
+        &vec![
+            json!("Funding included from Binance funding rates for: BTCUSDT.P."),
+            json!(
+                "Funding is timed to the bar: a position pays every funding event from the open \
+                 of the bar it filled in, and the equity curve moves from the event's bar. \
+                 Liquidation is checked on the run before funding, so funding draining the \
+                 margin does not make a row liquidated."
+            ),
+            json!("Funding not modelled for: FAILUSDT.P."),
+        ],
+        "{done}"
+    );
+    assert!(
+        done["warnings"]
+            .to_string()
+            .contains("FAILUSDT.P: funding rates not loaded"),
+        "{done}"
+    );
+    let rows = done["rows"].as_array().unwrap();
+    let funding = |index: usize| rows[index]["metrics"]["funding"].clone();
+    assert!(funding(0).is_number(), "{done}");
+    assert_eq!(funding(1), Value::Null, "{done}");
+    assert_eq!(funding(2), Value::Null, "{done}");
+    // Without funding a row is still valid.
+    assert_eq!(rows[1]["valid"], json!(true), "{done}");
+}
+
+#[test]
+fn funding_false_leaves_figures_raw() {
+    let (harness, _) = harness(RUN);
+    let (job_id, done) = finished_job(
+        &harness,
+        json!({"markets": [market("BTCUSDT.P")], "funding": false}),
+    );
+    let metrics = &done["rows"][0]["metrics"];
+    assert_eq!(metrics["funding"], Value::Null, "{metrics}");
+    assert_eq!(metrics["funding_events"], json!(0));
+    assert_eq!(metrics["net_profit_without_funding"], Value::Null);
+    assert_eq!(
+        done["notes"],
+        json!(["Funding not modelled for: BTCUSDT.P."]),
+        "{done}"
+    );
+    let detail = get(&harness, json!({"job_id": job_id, "row": 0}));
+    let detail = &detail["structuredContent"];
+    assert_eq!(detail["metrics"]["net_profit"], metrics["net_profit"]);
+    assert!(!detail["notes"].to_string().contains("excludes funding"));
 }

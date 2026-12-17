@@ -43,8 +43,16 @@ const MAX_ROW_PAGE: usize = 200;
 const DEFAULT_ROW_PAGE: usize = 50;
 const MAX_TRADES_PAGE: usize = crate::host::pine::backtest::MAX_TRADES_PAGE;
 
-/// What a job's answer says the numbers leave out, when a perpetual future is among its markets.
-const FUNDING_NOTE: &str = "Funding of perpetual futures is not modelled.";
+/// What a job's answer says of funding, before the perpetuals that have it or lack it.
+const FUNDING_INCLUDED_NOTE: &str = "Funding included from Binance funding rates for:";
+const FUNDING_MISSING_NOTE: &str = "Funding not modelled for:";
+/// What a row's detail says when the table's figures for it include funding.
+/// How funding is applied, beside the list of the markets that include it.
+const FUNDING_TIMING_NOTE: &str = "Funding is timed to the bar: a position pays every funding \
+     event from the open of the bar it filled in, and the equity curve moves from the event's \
+     bar. Liquidation is checked on the run before funding, so funding draining the margin does \
+     not make a row liquidated.";
+const DETAIL_FUNDING_NOTE: &str = "This report excludes funding; the table's figures include it.";
 /// The same, when the job was given a leverage.
 const MARK_PRICE_NOTE: &str =
     "Liquidation is checked on last (candle) prices, not on the exchange's mark price.";
@@ -124,6 +132,9 @@ pub struct StartBacktestParams {
     /// from there (only missing older or newer bars are fetched). true loads the period from the
     /// provider again and rewrites the kept copy. Default false.
     pub refresh_history: Option<bool>,
+    /// Whether the figures of Binance perpetuals (`.P`) include their funding payments, from
+    /// Binance's funding rates. Default true. Each row says how much funding it paid or received.
+    pub funding: Option<bool>,
 }
 
 /// What a row can be ordered by.
@@ -255,6 +266,7 @@ struct StartPlan {
     maintenance_margin_rate: f64,
     split_at: Option<i64>,
     refresh_history: bool,
+    funding: bool,
 }
 
 fn time_arg(name: &str, text: &str) -> Result<i64, McpError> {
@@ -447,6 +459,7 @@ fn plan_start(
         maintenance_margin_rate,
         split_at,
         refresh_history: params.refresh_history.unwrap_or(false),
+        funding: params.funding.unwrap_or(true),
     };
     Ok((strategy, plan))
 }
@@ -545,6 +558,7 @@ fn build_spec(
         split_at: plan.split_at,
         own_data_allowed,
         refresh_history: plan.refresh_history,
+        funding: plan.funding,
     })
 }
 
@@ -751,7 +765,8 @@ impl DegenViewMcp {
                         (
                             outcome.report.clone(),
                             outcome.equity_points_total,
-                            outcome.metrics.base.clone(),
+                            outcome.raw_base.clone(),
+                            outcome.funding_applied,
                         ),
                         outcome.metrics.bars,
                         outcome.metrics.first_bar_time,
@@ -771,6 +786,7 @@ impl DegenViewMcp {
                 report,
                 range,
                 bar_count: bars,
+                funding_applied: false,
             };
         let (report, bars, first, last) = match outcome {
             None if row < total => {
@@ -808,7 +824,7 @@ impl DegenViewMcp {
             }
             Some(Ok(found)) => found,
         };
-        let (report, equity_points_total, metrics) = report;
+        let (report, equity_points_total, metrics, funding_applied) = report;
         let Some(report) = report else {
             return Ok(wrap(
                 unavailable(
@@ -868,24 +884,41 @@ impl DegenViewMcp {
             equity_points_total,
             ..unavailable("", &job.id, row, trades_offset)
         };
-        Ok(wrap(report, range(first, last), bars))
+        Ok(BacktestRowReport {
+            funding_applied,
+            ..wrap(report, range(first, last), bars)
+        })
     }
 }
 
-/// What the job's numbers leave out: funding when a perpetual future (`.P`) is among its markets,
-/// mark price when it was given a leverage.
-fn notes(job: &BacktestJob) -> Vec<String> {
-    let perpetual = job
-        .markets
-        .iter()
-        .any(|(_, symbol)| symbol.to_ascii_uppercase().ends_with(".P"));
+/// What the job's numbers say of funding and leave out: which perpetual futures (`.P`) include
+/// their funding and which do not, once their history is in (`funded`, per market), and mark price
+/// when it was given a leverage.
+fn notes(job: &BacktestJob, funded: &[bool]) -> Vec<String> {
+    let perpetuals = || {
+        job.markets
+            .iter()
+            .zip(funded)
+            .filter(|((source, symbol), _)| {
+                crate::service::binance_perpetual_pair(*source, symbol).is_some()
+            })
+    };
+    let named = |with: bool| {
+        perpetuals()
+            .filter(|(_, funded)| **funded == with)
+            .map(|((_, symbol), _)| symbol.as_str())
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let (included, missing) = (named(true), named(false));
     [
-        perpetual.then_some(FUNDING_NOTE),
-        job.leverage.is_some().then_some(MARK_PRICE_NOTE),
+        (!included.is_empty()).then(|| format!("{FUNDING_INCLUDED_NOTE} {included}.")),
+        (!included.is_empty()).then(|| FUNDING_TIMING_NOTE.to_owned()),
+        (!missing.is_empty()).then(|| format!("{FUNDING_MISSING_NOTE} {missing}.")),
+        job.leverage.map(|_| MARK_PRICE_NOTE.to_owned()),
     ]
     .into_iter()
     .flatten()
-    .map(str::to_owned)
     .collect()
 }
 
@@ -910,7 +943,7 @@ impl GetBacktestResult {
 impl DegenViewMcp {
     #[tool(
         name = "degenview_start_backtest",
-        description = "Run a Pine strategy headlessly, in the background, over 1 to 8 markets and a list of input sets for a period, with no chart. Returns a job_id at once; poll degenview_get_backtest for the table of metrics (one row per market and input set), then read one row in full with its `row`. History is loaded from the provider (up to 300000 bars per market) and kept on disk, so a later job over the same period fetches only the bars it lacks (`refresh_history` loads it again); the run touches no chart, saved script, paper account or alert. markets times param_sets is at most 200. `leverage` is the exchange's leverage: rows that would be liquidated at it, or whose entries take a position larger than it allows, are invalid; so are rows whose account is wiped out, and rows of a market that trades around the clock (crypto) whose history has gaps (other markets' closed hours are no gaps); invalid rows sort last. On its entry bar a position is checked for liquidation only when it filled at the bar's open. One row (a market with one input set) may read at most 8 distinct request.security series (past that, that row fails), and a script that reads the user's own data needs data_sources.read. Funding of perpetual futures is not modelled and liquidation uses last prices, not mark price; the job's notes say so where it applies. One job runs at a time; up to 8 jobs are kept, finished ones for two hours. Saved scripts need pine.scripts.read too.",
+        description = "Run a Pine strategy headlessly, in the background, over 1 to 8 markets and a list of input sets for a period, with no chart. Returns a job_id at once; poll degenview_get_backtest for the table of metrics (one row per market and input set), then read one row in full with its `row`. History is loaded from the provider (up to 300000 bars per market) and kept on disk, so a later job over the same period fetches only the bars it lacks (`refresh_history` loads it again); the run touches no chart, saved script, paper account or alert. markets times param_sets is at most 200. `leverage` is the exchange's leverage: rows that would be liquidated at it, or whose entries take a position larger than it allows, are invalid; so are rows whose account is wiped out, and rows of a market that trades around the clock (crypto) whose history has gaps (other markets' closed hours are no gaps); invalid rows sort last. On its entry bar a position is checked for liquidation only when it filled at the bar's open. One row (a market with one input set) may read at most 8 distinct request.security series (past that, that row fails), and a script that reads the user's own data needs data_sources.read. Binance perpetuals (.P) include their funding payments from Binance's funding rates unless `funding` is false; each row gives its `funding` and `net_profit_without_funding`, and a row's detail stays the raw report the chart would show. Funding is timed to the bar (a position pays the events from the open of the bar it filled in), and liquidation is checked before funding. Liquidation uses last prices, not mark price; the job's notes say which markets include funding and what is left out. One job runs at a time; up to 8 jobs are kept, finished ones for two hours. Saved scripts need pine.scripts.read too.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,
@@ -968,7 +1001,7 @@ impl DegenViewMcp {
 
     #[tool(
         name = "degenview_get_backtest",
-        description = "Read backtest jobs. Without job_id: the jobs held. With job_id: the job's status (queued, loading_data, running, done, failed, cancelled), progress, warnings, notes (what the numbers leave out where it applies: funding for perpetuals, mark price with a leverage) and a table of rows, one per market and input set, with metrics, valid, invalid_reasons and warnings, liquidations (when a leverage was given) or the error that failed the row. Rows are ordered by market, then input set, or by `sort_by` largest first (smallest with `ascending`); invalid rows and failed rows always come after valid ones. A job whose script read the user's own data is shown only to a credential with data_sources.read, and a saved script's id and name only to one with pine.scripts.list. Rows appear as they finish, so poll until the status is done. With job_id and row: that row's full report in the shape of degenview_get_pine_report (context.kind on_demand), with a page of trades and optionally the equity curve. Nothing is run by this call.",
+        description = "Read backtest jobs. Without job_id: the jobs held. With job_id: the job's status (queued, loading_data, running, done, failed, cancelled), progress, warnings, notes (which perpetuals include funding and which do not, and mark price with a leverage) and a table of rows, one per market and input set, with metrics, valid, invalid_reasons and warnings, liquidations (when a leverage was given) or the error that failed the row. Rows are ordered by market, then input set, or by `sort_by` largest first (smallest with `ascending`); invalid rows and failed rows always come after valid ones. A job whose script read the user's own data is shown only to a credential with data_sources.read, and a saved script's id and name only to one with pine.scripts.list. Rows appear as they finish, so poll until the status is done. With job_id and row: that row's full report in the shape of degenview_get_pine_report (context.kind on_demand), with a page of trades and optionally the equity curve. Nothing is run by this call.",
         annotations(
             read_only_hint = true,
             destructive_hint = false,
@@ -1022,9 +1055,14 @@ impl DegenViewMcp {
             let report = self
                 .row_report(&client, &job, row as usize, &params)
                 .await?;
+            let funded = job.state().funded_markets.clone();
+            let mut notes = notes(&job, &funded);
+            if report.funding_applied {
+                notes.push(DETAIL_FUNDING_NOTE.to_owned());
+            }
             return Ok(Json(GetBacktestResult {
                 row_report: Some(report),
-                notes: Some(notes(&job)),
+                notes: Some(notes),
                 ..GetBacktestResult::empty()
             }));
         }
@@ -1046,7 +1084,7 @@ impl DegenViewMcp {
             warnings: Some(state.warnings.clone()),
             rows_total: Some(state.rows.len()),
             rows: Some(rows),
-            notes: Some(notes(&job)),
+            notes: Some(notes(&job, &state.funded_markets)),
             ..GetBacktestResult::empty()
         }))
     }
@@ -1077,7 +1115,7 @@ impl DegenViewMcp {
             status: status_of(state.status),
             done: state.done,
             total: state.total,
-            notes: notes(&job),
+            notes: notes(&job, &state.funded_markets),
         }))
     }
 }
