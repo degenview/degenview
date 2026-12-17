@@ -1661,6 +1661,10 @@ msgid "Allow “{client}” to create a price alert?"
 msgstr ""
 
 #: src/model/mcp/operation.rs
+msgid "Allow “{client}” to create a script?"
+msgstr ""
+
+#: src/model/mcp/operation.rs
 msgid "Allow “{client}” to create a watchlist?"
 msgstr ""
 
@@ -5640,6 +5644,10 @@ msgstr ""
 
 #: src/model/mcp/operation.rs
 msgid "Create a price alert"
+msgstr ""
+
+#: src/model/mcp/operation.rs
+msgid "Create a script"
 msgstr ""
 
 #: src/pine_studio/sheets.rs
