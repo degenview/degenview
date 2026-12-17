@@ -4,7 +4,7 @@
 
 use crate::mcp::types::PineReportMetrics;
 use degenview_market_core::Kline;
-use degenview_market_core::calendar::civil_from_days;
+use degenview_market_core::calendar::{civil_from_days, days_from_civil};
 use degenview_pine::strategy::StrategyReport;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -30,6 +30,36 @@ pub struct PeriodStats {
     pub profit_factor: Option<f64>,
     /// Closed trades that entered in this part.
     pub trades: usize,
+}
+
+/// One calendar year (UTC) of a run. Its figures follow [`PeriodStats`]: trades belong to the year
+/// they entered in, the equity figures follow the marked-to-market curve over the year's bars.
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct YearStats {
+    /// The calendar year, for example 2024. A year the run covers only in part (the first and
+    /// the last) is measured over the bars it has.
+    pub year: i32,
+    /// Equity at the year's last bar over the equity just before its first bar, less 1 (0.1 is
+    /// +10 %). Null when the year starts with no equity.
+    pub return_fraction: Option<f64>,
+    /// Largest fall of the equity from its peak within the year, as a fraction of that peak (the
+    /// peak starts at the equity before the year's first bar).
+    pub max_drawdown_fraction: Option<f64>,
+    /// Sum of the profit of the closed trades that entered in the year, after commission. Null
+    /// when it is not a finite number.
+    pub net_profit: Option<f64>,
+    /// Closed trades that entered in the year.
+    pub trades: usize,
+}
+
+/// The return of one calendar month (UTC) of a run.
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct MonthReturn {
+    /// The month as `YYYY-MM`.
+    pub month: String,
+    /// The month's last equity over the previous month's last (the initial capital for the first
+    /// month), less 1. Null when there was no equity to measure from.
+    pub return_fraction: Option<f64>,
 }
 
 /// A backtest row's metrics: the report's own figures, then what only the bars can tell.
@@ -58,6 +88,11 @@ pub struct RowMetrics {
     pub worst_month_return: Option<f64>,
     /// The best calendar-month (UTC) return, measured the same way.
     pub best_month_return: Option<f64>,
+    /// Figures per calendar year (UTC) the run's bars touch, oldest first.
+    pub years: Vec<YearStats>,
+    /// Mean length of the closed trades in bars (exit bar less entry bar). Null with no closed
+    /// trades.
+    pub avg_trade_bars: Option<f64>,
     /// Closed long trades.
     pub long_trades: usize,
     /// Closed short trades.
@@ -145,7 +180,6 @@ pub fn row_metrics(
     point_value: f64,
     split_at: Option<i64>,
 ) -> RowMetrics {
-    let initial = report.settings.initial_capital;
     // Equity and bars are parallel; a shorter equity curve limits what can be measured.
     let count = bars.len().min(report.equity.len());
     let (gaps, missing) = gaps_of(bars, timeframe_ms);
@@ -153,7 +187,7 @@ pub fn row_metrics(
         (Some(first), Some(last)) => (first.open_time, last.open_time),
         _ => (0, 0),
     };
-    let (worst_month_return, best_month_return) = month_extremes(bars, &report.equity, initial);
+    let (worst_month_return, best_month_return) = month_extremes(report, bars);
     let (open_bars, max_effective_leverage) = exposure_of(report, bars, count, point_value);
     let long = report.trades.iter().filter(|trade| trade.is_long);
     let short = report.trades.iter().filter(|trade| !trade.is_long);
@@ -170,6 +204,8 @@ pub fn row_metrics(
         },
         worst_month_return,
         best_month_return,
+        years: years_of(report, bars, count),
+        avg_trade_bars: avg_trade_bars(report),
         long_trades: long.clone().count(),
         short_trades: short.clone().count(),
         long_net_profit: long.map(|trade| trade.profit).sum(),
@@ -232,11 +268,12 @@ fn month_of(open_time: i64) -> (i64, i64) {
     (year, month)
 }
 
-/// The worst and best calendar-month return: each month's last equity over the previous month's
-/// last equity (the initial capital for the first month).
-fn month_extremes(bars: &[Kline], equity: &[f64], initial: f64) -> (Option<f64>, Option<f64>) {
+/// The return of every calendar month (UTC) the bars touch: each month's last equity over the
+/// previous month's last equity (the initial capital for the first month).
+pub fn month_returns(report: &StrategyReport, bars: &[Kline]) -> Vec<MonthReturn> {
+    let equity = &report.equity;
     let mut returns = Vec::new();
-    let mut previous = initial;
+    let mut previous = report.settings.initial_capital;
     let mut index = 0;
     let count = bars.len().min(equity.len());
     while index < count {
@@ -246,15 +283,76 @@ fn month_extremes(bars: &[Kline], equity: &[f64], initial: f64) -> (Option<f64>,
             last += 1;
         }
         let end = equity[last];
-        if previous > 0.0 {
-            returns.extend(finite(end / previous - 1.0));
-        }
+        returns.push(MonthReturn {
+            month: format!("{:04}-{:02}", month.0, month.1),
+            return_fraction: (previous > 0.0)
+                .then(|| end / previous - 1.0)
+                .and_then(finite),
+        });
         previous = end;
         index = last + 1;
     }
+    returns
+}
+
+/// The worst and best calendar-month return.
+fn month_extremes(report: &StrategyReport, bars: &[Kline]) -> (Option<f64>, Option<f64>) {
+    let returns: Vec<f64> = month_returns(report, bars)
+        .into_iter()
+        .filter_map(|month| month.return_fraction)
+        .collect();
     let worst = returns.iter().copied().reduce(f64::min);
     let best = returns.iter().copied().reduce(f64::max);
     (worst, best)
+}
+
+/// Statistics of every calendar year (UTC) the bars touch.
+fn years_of(report: &StrategyReport, bars: &[Kline], count: usize) -> Vec<YearStats> {
+    let (Some(first), Some(last)) = (bars[..count].first(), bars[..count].last()) else {
+        return Vec::new();
+    };
+    let (first_year, ..) = civil_from_days(first.open_time.div_euclid(DAY_MS));
+    let (last_year, ..) = civil_from_days(last.open_time.div_euclid(DAY_MS));
+    let start_of = |year: i64| days_from_civil(year, 1, 1) * DAY_MS;
+    (first_year..=last_year)
+        .filter_map(|year| {
+            // A year no bar falls in (a hole of more than a year) has nothing to report.
+            let (from, until) = (start_of(year), start_of(year + 1));
+            if !bars[..count]
+                .iter()
+                .any(|bar| bar.open_time >= from && bar.open_time < until)
+            {
+                return None;
+            }
+            let stats = period(
+                report,
+                bars,
+                count,
+                Some(start_of(year)),
+                Some(start_of(year + 1)),
+            );
+            Some(YearStats {
+                year: year as i32,
+                return_fraction: stats.return_fraction,
+                max_drawdown_fraction: stats.max_drawdown_fraction,
+                net_profit: stats.net_profit,
+                trades: stats.trades,
+            })
+        })
+        .collect()
+}
+
+/// Mean of exit bar less entry bar over the closed trades.
+fn avg_trade_bars(report: &StrategyReport) -> Option<f64> {
+    if report.trades.is_empty() {
+        return None;
+    }
+    let total: usize = report
+        .trades
+        .iter()
+        .map(|trade| trade.exit_bar.saturating_sub(trade.entry_bar))
+        .sum();
+    finite(total as f64 / report.trades.len() as f64)
 }
 
 /// A position slice held over bars `from..to`: a closed trade runs from its entry bar up to (not

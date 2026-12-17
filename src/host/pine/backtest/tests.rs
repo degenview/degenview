@@ -116,8 +116,9 @@ fn cancellation_stops_the_run() {
 }
 
 mod metrics {
-    use super::super::{PeriodStats, RowMetrics};
+    use super::super::{PeriodStats, RowMetrics, month_returns};
     use super::*;
+    use degenview_market_core::calendar::days_from_civil;
     use degenview_pine::strategy::{OpenTrade, StrategyReport, StrategySettings, Trade};
 
     /// The metrics on a market where one point is worth one unit of money.
@@ -391,6 +392,104 @@ mod metrics {
         assert_eq!(base.losing_trades, 1);
         assert_eq!(base.profit_factor, Some(3.0));
         assert_eq!(base.final_equity, Some(1020.0));
+    }
+
+    /// 2023-11-01..=2025-02-28 in daily bars: 486 of them.
+    const LONG_RUN_DAYS: usize = 486;
+
+    fn long_run_start() -> i64 {
+        days_from_civil(2023, 11, 1) * DAY_MS
+    }
+
+    /// Equity over the long run: 2023 closes at 900 after a peak of 1200, 2024 ends at 1350 after
+    /// a peak of 1800, and 2025 ends at 1012.5 after a peak of 2025.
+    fn long_run_equity() -> Vec<f64> {
+        (0..LONG_RUN_DAYS)
+            .map(|index| match index {
+                0..=29 => 1000.0,
+                30..=44 => 1200.0,
+                45..=60 => 900.0,
+                61..=200 => 900.0,
+                201..=300 => 1800.0,
+                301..=426 => 1350.0,
+                427..=450 => 1350.0,
+                451..=470 => 2025.0,
+                _ => 1012.5,
+            })
+            .collect()
+    }
+
+    fn long_run() -> (Vec<Kline>, StrategyReport) {
+        let series = flat_bars(long_run_start(), DAY_MS, LONG_RUN_DAYS);
+        let at = |index: usize| series[index].open_time;
+        let trades = vec![
+            trade(5, 20, at(5), true, 100.0),
+            trade(100, 110, at(100), true, 50.0),
+            trade(250, 260, at(250), false, -20.0),
+            trade(440, 445, at(440), true, 7.0),
+        ];
+        (series, report(long_run_equity(), trades, Vec::new()))
+    }
+
+    #[test]
+    fn years_split_at_calendar_boundaries() {
+        let (series, report) = long_run();
+        let metrics = row_metrics(&report, &series, DAY_MS, None);
+        let years: Vec<i32> = metrics.years.iter().map(|year| year.year).collect();
+        assert_eq!(years, vec![2023, 2024, 2025]);
+        let close = |left: Option<f64>, right: f64| (left.unwrap() - right).abs() < 1e-9;
+        let (y23, y24, y25) = (&metrics.years[0], &metrics.years[1], &metrics.years[2]);
+        assert!(close(y23.return_fraction, -0.10));
+        assert!(close(y23.max_drawdown_fraction, 0.25));
+        assert!(close(y23.net_profit, 100.0));
+        assert_eq!(y23.trades, 1);
+        assert!(close(y24.return_fraction, 0.5));
+        assert!(close(y24.max_drawdown_fraction, 0.25));
+        assert!(close(y24.net_profit, 30.0));
+        assert_eq!(y24.trades, 2);
+        assert!(close(y25.return_fraction, -0.25));
+        assert!(close(y25.max_drawdown_fraction, 0.5));
+        assert!(close(y25.net_profit, 7.0));
+        assert_eq!(y25.trades, 1);
+    }
+
+    #[test]
+    fn a_year_with_bars_but_no_starting_equity_is_kept() {
+        let series = flat_bars(JAN_1_2024, DAY_MS, 10);
+        let mut broke = report(vec![0.0; 10], Vec::new(), Vec::new());
+        broke.settings.initial_capital = 0.0;
+        let metrics = row_metrics(&broke, &series, DAY_MS, None);
+        assert_eq!(metrics.years.len(), 1);
+        assert_eq!(metrics.years[0].year, 2024);
+        assert_eq!(metrics.years[0].return_fraction, None);
+    }
+
+    #[test]
+    fn avg_trade_bars_is_the_mean_of_exit_minus_entry() {
+        let series = flat_bars(JAN_1_2024, HOUR_MS, 30);
+        let trades = vec![trade(0, 4, 0, true, 1.0), trade(10, 12, 0, true, 1.0)];
+        let with = report(vec![1000.0; 30], trades, Vec::new());
+        let metrics = row_metrics(&with, &series, HOUR_MS, None);
+        assert!((metrics.avg_trade_bars.unwrap() - 3.0).abs() < 1e-12);
+        let without = report(vec![1000.0; 30], Vec::new(), Vec::new());
+        assert_eq!(
+            row_metrics(&without, &series, HOUR_MS, None).avg_trade_bars,
+            None
+        );
+    }
+
+    #[test]
+    fn month_returns_cover_every_calendar_month() {
+        let (series, report) = long_run();
+        let months = month_returns(&report, &series);
+        assert_eq!(months.len(), 16);
+        assert_eq!(months[0].month, "2023-11");
+        assert_eq!(months[1].month, "2023-12");
+        assert_eq!(months[2].month, "2024-01");
+        assert_eq!(months[15].month, "2025-02");
+        // November closes at 1000 on 1000; December at 900.
+        assert!((months[0].return_fraction.unwrap()).abs() < 1e-12);
+        assert!((months[1].return_fraction.unwrap() + 0.1).abs() < 1e-12);
     }
 }
 
