@@ -15111,10 +15111,6 @@ msgstr "用新程式碼重新開始"
 msgid "Restart to Update"
 msgstr "重新啟動以更新"
 
-#: src/ui/settings/window.rs
-msgid "Restart to change the language?"
-msgstr "重新啟動以變更語言？"
-
 #: src/app/window.rs
 msgid "Restart to finish updating?"
 msgstr "重新啟動以完成更新？"
@@ -25806,3 +25802,32 @@ msgstr "API Secret"
 #: src/ui/settings/broker_words.rs
 msgid "64 characters, from Bitvavo's API settings"
 msgstr "64 個字元，來自 Bitvavo 的 API 設定"
+
+
+#: src/model/ui_mode.rs
+msgid "Desktop"
+msgstr "桌面"
+
+#: src/model/ui_mode.rs
+msgid "Follow the device"
+msgstr "跟隨裝置"
+
+#: src/app/mobile.rs
+msgid "No chart open"
+msgstr "沒有開啟的圖表"
+
+#: src/model/ui_mode.rs
+msgid "Phone"
+msgstr "手機"
+
+#: src/ui/settings/window.rs
+msgid "Restart to apply the change?"
+msgstr "重新啟動以套用變更？"
+
+#: src/ui/settings/appearance.rs
+msgid "One window per tab on a desktop, or one page with a Watchlist and a Chart tab on a phone. A change takes effect the next time DegenView starts."
+msgstr "桌上型電腦每個標籤頁一個視窗，手機上則是一頁附「自選清單」與「圖表」兩個標籤。變更將在下次啟動 DegenView 時生效。"
+
+#: src/ui/settings/appearance.rs
+msgid "Window layout"
+msgstr "視窗版面配置"
