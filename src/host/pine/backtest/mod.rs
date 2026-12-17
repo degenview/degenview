@@ -1,0 +1,28 @@
+//! Headless strategy backtests: a strategy script run over a series of bars with no chart, no UI
+//! thread and no side effects, its declared settings replaceable per run.
+
+mod detail;
+mod history_cache;
+mod liquidation;
+mod metrics;
+mod run;
+#[cfg(test)]
+mod tests;
+
+#[cfg(test)]
+pub use detail::MAX_EQUITY_POINTS;
+pub use detail::{MAX_TRADES_PAGE, report_detail};
+#[cfg(test)]
+pub use liquidation::liquidations;
+pub use metrics::RowMetrics;
+#[cfg(test)]
+pub use metrics::{PeriodStats, base_metrics, row_metrics};
+mod job;
+pub use history_cache::{CACHE_UNAVAILABLE, HistoryCache, cached_range_fetch};
+pub use job::{
+    JobSpec, JobState, JobStatus, MAX_BACKTEST_BARS, RangeFetch, RowResult, SecurityFactory,
+    kline_security_factory, provider_range_fetch, run_job,
+};
+#[cfg(test)]
+pub use run::run_one;
+pub use run::{SettingOverrides, compile_strategy};
