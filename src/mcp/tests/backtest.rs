@@ -1367,3 +1367,89 @@ fn magnifier_candles_that_fail_to_load_leave_the_rows_computed() {
     assert!(done["rows"][0]["metrics"].is_object(), "{done}");
     assert!(done["rows"][0].get("magnifier").is_none(), "{done}");
 }
+
+#[test]
+fn workers_argument_is_validated() {
+    let (harness, _) = harness(RUN);
+    for workers in [0, 33] {
+        let result = start(&harness, start_args(json!({"workers": workers})));
+        assert_eq!(
+            error_code(&result),
+            "INVALID_ARGUMENT",
+            "{workers}: {result}"
+        );
+        let message = result["structuredContent"]["message"].as_str().unwrap();
+        assert!(message.contains("workers"), "{workers}: {message}");
+    }
+    for workers in [None, Some(1), Some(32)] {
+        let mut extra = json!({"param_sets": [{"fast": 5}, {"fast": 3}]});
+        if let Some(workers) = workers {
+            extra["workers"] = json!(workers);
+        }
+        let started = start(&harness, start_args(extra));
+        assert_eq!(started["isError"], json!(false), "{started}");
+        let job_id = started["structuredContent"]["job_id"].as_str().unwrap();
+        let done = wait_for_end(&harness, job_id);
+        assert_eq!(done["status"], json!("done"), "{done}");
+        assert_eq!(done["rows"].as_array().unwrap().len(), 2, "{done}");
+    }
+}
+
+#[test]
+fn a_large_sweep_that_keeps_detail_by_default_hints_at_keep_detail() {
+    let (harness, _) = harness(RUN);
+    // 8 markets x 25 sets x about 105000 one-minute bars: past 20 million.
+    let markets: Vec<Value> = (0..8).map(|n| market(&format!("M{n}USDT"))).collect();
+    let sets: Vec<Value> = (0..25).map(|n| json!({"fast": n + 1})).collect();
+    let large = |extra: Value| {
+        let mut args = start_args(json!({
+            "markets": markets,
+            "param_sets": sets,
+            "timeframe": "1m",
+            "to": "2024-03-15T00:00:00Z",
+        }));
+        for (key, value) in extra.as_object().unwrap() {
+            args[key] = value.clone();
+        }
+        let started = start(&harness, args);
+        assert_eq!(started["isError"], json!(false), "{started}");
+        let job_id = started["structuredContent"]["job_id"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let answer = get(&harness, json!({"job_id": job_id}));
+        call(
+            &harness.url(),
+            "tok",
+            "degenview_cancel_backtest",
+            json!({"job_id": job_id}),
+        );
+        answer["structuredContent"]["warnings"].clone()
+    };
+    let hinted = large(json!({}));
+    let hints: Vec<&str> = hinted
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .filter(|warning| warning.contains("keep_detail=false"))
+        .collect();
+    assert_eq!(hints.len(), 1, "{hinted}");
+    assert!(hints[0].starts_with("large sweep"), "{hinted}");
+    // Chosen either way, the client is not told.
+    for keep in [true, false] {
+        let warnings = large(json!({"keep_detail": keep}));
+        assert!(
+            !warnings.to_string().contains("keep_detail=false"),
+            "{keep}: {warnings}"
+        );
+    }
+    // A small job that keeps its detail is not told either.
+    let small = start(&harness, start_args(json!({})));
+    let job_id = small["structuredContent"]["job_id"].as_str().unwrap();
+    let done = wait_for_end(&harness, job_id);
+    assert!(
+        !done["warnings"].to_string().contains("keep_detail"),
+        "{done}"
+    );
+}

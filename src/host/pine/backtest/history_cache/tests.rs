@@ -650,3 +650,36 @@ fn stale_temporary_files_are_swept() {
     assert!(!stale.exists());
     assert!(fresh.exists() && kept.exists());
 }
+
+#[test]
+fn requests_for_one_series_at_once_take_turns() {
+    let warnings = Arc::new(Mutex::new(Vec::new()));
+    let heard = Arc::clone(&warnings);
+    let cache = cache_at("at-once").reporting_to(Arc::new(move |warning| {
+        heard.lock().unwrap().push(warning);
+    }));
+    let fake = Fake::new(0);
+    let inner = fake.fetch();
+    // A slow provider, so the two requests overlap.
+    let slow: RangeFetch = Arc::new(move |source, symbol, timeframe, start, end, max| {
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        inner(source, symbol, timeframe, start, end, max)
+    });
+    let clock = later();
+    let fetch = cached_range_fetch_at(cache.clone(), slow, false, clock.source());
+    let answers: Vec<Vec<Kline>> = std::thread::scope(|scope| {
+        let requests: Vec<_> = (0..2)
+            .map(|_| scope.spawn(|| get(&fetch, T0, T0 + 10 * H, BIG)))
+            .collect();
+        requests
+            .into_iter()
+            .map(|request| request.join().unwrap())
+            .collect()
+    });
+    assert_eq!(answers[0], answers[1]);
+    assert_eq!(opens(&answers[0]), (0..10).collect::<Vec<_>>());
+    // The second waited for the first and read its file.
+    assert_eq!(fake.calls().len(), 1, "{:?}", fake.calls());
+    assert_eq!(opens(&stored(&cache).records), (0..10).collect::<Vec<_>>());
+    assert!(warnings.lock().unwrap().is_empty(), "{warnings:?}");
+}

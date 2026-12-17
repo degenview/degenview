@@ -7,7 +7,6 @@ use crate::service::provider_message;
 use degenview_market_core::{DataSource, Kline, TimeUnit, Timeframe};
 use degenview_pine::strategy::magnifier::Magnifier;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 /// The most lower-timeframe candles a job fetches over all its markets (each its share): they are
 /// held in memory beside the bars for the whole job, 56 bytes each (about 170 MB in all).
@@ -104,50 +103,35 @@ pub fn load_magnifier(
     Ok(found)
 }
 
-/// The magnifier of each market whose bars loaded, when the job has one; a market whose candles
-/// did not load runs without it and the job says so through `warn`.
-pub(super) fn magnify_markets(
+/// The magnifier of a market whose bars loaded, when the job has one. `Err` is the job's warning:
+/// the market's rows run without the magnifier.
+pub(super) fn magnify_market(
     spec: &JobSpec,
     fetch: &RangeFetch,
-    loaded: &[Option<Vec<Kline>>],
-    cancel: &AtomicBool,
-    mut warn: impl FnMut(String),
-) -> Vec<Option<Arc<Magnifier>>> {
+    market: usize,
+    bars: &[Kline],
+) -> Result<Option<Arc<Magnifier>>, String> {
     let Some(magnifier) = spec.magnifier else {
-        return Vec::new();
+        return Ok(None);
     };
-    let mut found = Vec::with_capacity(loaded.len());
-    for (market, bars) in loaded.iter().enumerate() {
-        let Some(bars) = bars else {
-            found.push(None);
-            continue;
-        };
-        if cancel.load(Ordering::SeqCst) {
-            break;
-        }
-        let (source, symbol) = &spec.markets[market];
-        let limit = MAX_MAGNIFIER_BARS / spec.markets.len().max(1);
-        match load_magnifier(
-            fetch,
-            limit,
-            *source,
-            symbol,
-            spec.timeframe,
-            magnifier,
-            bars,
-        ) {
-            Ok(loaded) => found.push(Some(Arc::new(loaded))),
-            Err(reason) => {
-                warn(format!(
-                    "{symbol}: magnifier {} candles not loaded ({reason}); its rows ran without \
-                     the magnifier",
-                    magnifier.label()
-                ));
-                found.push(None);
-            }
-        }
+    let (source, symbol) = &spec.markets[market];
+    let limit = MAX_MAGNIFIER_BARS / spec.markets.len().max(1);
+    match load_magnifier(
+        fetch,
+        limit,
+        *source,
+        symbol,
+        spec.timeframe,
+        magnifier,
+        bars,
+    ) {
+        Ok(loaded) => Ok(Some(Arc::new(loaded))),
+        Err(reason) => Err(format!(
+            "{symbol}: magnifier {} candles not loaded ({reason}); its rows ran without the \
+             magnifier",
+            magnifier.label()
+        )),
     }
-    found
 }
 
 #[cfg(test)]
@@ -244,6 +228,8 @@ if bar_index == 0\n    strategy.entry(\"L\", strategy.long)\n    strategy.exit(\
             maintenance_margin_rate: 0.005,
             split_at: None,
             own_data_allowed: false,
+            workers: 2,
+            warnings: Vec::new(),
             refresh_history: false,
             funding: false,
             keep_detail: true,

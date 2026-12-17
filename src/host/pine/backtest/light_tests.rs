@@ -68,6 +68,8 @@ fn spec(markets: &[&str], sets: usize, keep_detail: bool) -> JobSpec {
         stop_drawdown_fraction: None,
         robustness: Default::default(),
         magnifier: None,
+        workers: 2,
+        warnings: Vec::new(),
     }
 }
 
