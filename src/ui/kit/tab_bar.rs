@@ -51,14 +51,42 @@ pub fn tab_bar_tight<T: Copy + PartialEq>(
     tab_bar_with(ui, id, items, selected, true, Density::Tight);
 }
 
+/// The regular bar, set in the largest size that fits the width the parent offers (regular, then
+/// compact, then slim), so a long row of tabs shrinks instead of running past its sheet. Centre it
+/// in a sheet with `ui.vertical_centered`.
+pub fn tab_bar_fitting<T: Copy + PartialEq>(
+    ui: &mut Ui,
+    id: Id,
+    items: &[TabItem<T>],
+    selected: &mut T,
+) {
+    let density = fitting_density(ui.available_width(), |density| {
+        bar_width(ui, items, density)
+    });
+    tab_bar_with(ui, id, items, selected, false, density);
+}
+
 /// How wide `tab_bar_regular` is for these items whichever one is selected: every title is
 /// measured as the selected (heavier) one, so the width does not change with the tab.
 pub fn tab_bar_regular_width<T: Copy + PartialEq>(ui: &Ui, items: &[TabItem<T>]) -> f32 {
+    bar_width(ui, items, Density::Regular)
+}
+
+/// A hugging bar's width at `density`, every title measured as the selected (heavier) one.
+fn bar_width<T: Copy + PartialEq>(ui: &Ui, items: &[TabItem<T>], density: Density) -> f32 {
     let widest: f32 = items
         .iter()
-        .map(|item| segment_width(ui, item, true, Density::Regular))
+        .map(|item| segment_width(ui, item, true, density))
         .sum();
     widest + 2.0 * items.len().saturating_sub(1) as f32 + 6.0
+}
+
+/// The largest density whose bar is no wider than `available`; the smallest when none is.
+fn fitting_density(available: f32, width_at: impl Fn(Density) -> f32) -> Density {
+    [Density::Regular, Density::Compact]
+        .into_iter()
+        .find(|&density| width_at(density) <= available)
+        .unwrap_or(Density::Slim)
 }
 
 /// The `IconTabBar` sizes: Swift's `isCompact` flag, plus a tight one for a crowded row.
@@ -345,6 +373,53 @@ fn tab_bar_with<T: Copy + PartialEq>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_bar_takes_the_largest_size_that_fits() {
+        let width = |density: Density| match density {
+            Density::Regular => 800.0,
+            Density::Compact => 700.0,
+            _ => 600.0,
+        };
+        assert!(fitting_density(900.0, width) == Density::Regular);
+        assert!(fitting_density(750.0, width) == Density::Compact);
+        assert!(fitting_density(650.0, width) == Density::Slim);
+        assert!(fitting_density(100.0, width) == Density::Slim);
+    }
+
+    #[test]
+    fn seven_tabs_fit_a_760_wide_sheet_with_its_margins() {
+        let titles = [
+            "Indicators",
+            "Scripts",
+            "Status line",
+            "Compare",
+            "Appearance",
+            "Canvas",
+            "Events",
+        ];
+        let items: Vec<TabItem<usize>> = titles
+            .iter()
+            .enumerate()
+            .map(|(value, title)| TabItem {
+                value,
+                title,
+                icon: Icon::Waveform,
+                count: 0,
+            })
+            .collect();
+        let available = 760.0 - 2.0 * 24.0;
+        let ctx = egui::Context::default();
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            let density = fitting_density(available, |density| bar_width(ui, &items, density));
+            assert!(bar_width(ui, &items, density) <= available);
+            assert!(
+                bar_width(ui, &items, Density::Regular) > available,
+                "regular already fits: is the check live?"
+            );
+        });
+        output.textures_delta.clear();
+    }
 
     #[test]
     fn a_filling_bar_is_equal_unless_a_title_would_be_cut() {

@@ -97,7 +97,8 @@ pub use promise::promises;
 pub use star::{paint_star, star_button};
 pub use steps::{Opens, Step, steps, steps_bare};
 pub use tab_bar::{
-    TabItem, tab_bar, tab_bar_regular, tab_bar_regular_width, tab_bar_slim, tab_bar_tight,
+    TabItem, tab_bar, tab_bar_fitting, tab_bar_regular, tab_bar_regular_width, tab_bar_slim,
+    tab_bar_tight,
 };
 pub use text::{
     BOLD, MEDIUM, REGULAR, SEMIBOLD, centered_paragraph, digits, galley, galley_fitted, galley_on,
