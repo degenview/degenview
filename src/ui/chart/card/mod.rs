@@ -130,7 +130,7 @@ pub struct WatchlistMembership {
 
 /// The shared crosshair a tab draws across all its charts: the owner follows the pointer, every
 /// other chart puts its column at the same instant, whatever its zoom or bars.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CrosshairInfo {
     /// The pointer is on the overlay card, not the plot: the bar stays where it was and only the
     /// readouts are drawn (no lines, no tags).

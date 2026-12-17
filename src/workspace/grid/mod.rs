@@ -714,7 +714,11 @@ impl ChartWorkspace {
             }
         }
 
+        let previous_crosshair = self.crosshair;
         self.crosshair = crosshair_update;
+        if self.crosshair != previous_crosshair {
+            ctx.request_repaint();
+        }
         if let Some((chart_id, anchor)) = hover_update {
             self.note_hover(chart_id, Some(anchor));
         }
