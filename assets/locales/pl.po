@@ -24,19 +24,11 @@ msgstr "Zgodnie z urządzeniem"
 msgid "No chart open"
 msgstr "Brak otwartego wykresu"
 
-#: src/app/mobile.rs
-msgid "No watchlist open"
-msgstr "Brak otwartej listy obserwowanych"
-
 #: src/ui/settings/appearance.rs
 msgid ""
 "One window per tab on a desktop, or one page with a Watchlist and a Chart "
 "tab on a phone. A change takes effect the next time DegenView starts."
 msgstr "Jedno okno na kartę na komputerze lub jedna strona z zakładkami Lista obserwowanych i Wykres na telefonie. Zmiana zacznie obowiązywać przy następnym uruchomieniu DegenView."
-
-#: src/app/mobile.rs
-msgid "Open a chart to see its watchlist"
-msgstr "Otwórz wykres, aby zobaczyć jego listę obserwowanych"
 
 #: src/model/ui_mode.rs
 msgid "Phone"

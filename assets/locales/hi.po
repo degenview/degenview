@@ -11276,10 +11276,6 @@ msgstr "वॉल्यूम डेटा नहीं"
 msgid "No watchlist markets yet"
 msgstr "अभी वॉचलिस्ट में कोई मार्केट नहीं"
 
-#: src/app/mobile.rs
-msgid "No watchlist open"
-msgstr "कोई वॉचलिस्ट खुली नहीं है"
-
 #: src/ui/webhook/picker.rs
 msgid "No webhooks yet"
 msgstr "अभी कोई Webhook नहीं"
@@ -12050,10 +12046,6 @@ msgstr "कोई स्क्रिप्ट खोलें"
 #: src/ui/chart/indicator_picker/mod.rs
 msgid "Open a chart to add indicators to it."
 msgstr "इंडिकेटर जोड़ने के लिए कोई चार्ट खोलें।"
-
-#: src/app/mobile.rs
-msgid "Open a chart to see its watchlist"
-msgstr "इसकी वॉचलिस्ट देखने के लिए एक चार्ट खोलें"
 
 #: src/ui/settings/mcp/clients.rs
 msgid "Open a client to choose what it may do, whether it can be used from other machines, or to revoke it. Revoking cuts it off at once."

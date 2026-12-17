@@ -63,19 +63,11 @@ msgstr "Строка {line}: {message}"
 msgid "No chart open"
 msgstr "Нет открытого графика"
 
-#: src/app/mobile.rs
-msgid "No watchlist open"
-msgstr "Нет открытого списка наблюдения"
-
 #: src/ui/settings/appearance.rs
 msgid ""
 "One window per tab on a desktop, or one page with a Watchlist and a Chart tab on a "
 "phone. A change takes effect the next time DegenView starts."
 msgstr "Одно окно на вкладку на компьютере или одна страница с вкладками «Список наблюдения» и «График» на телефоне. Изменение вступит в силу при следующем запуске DegenView."
-
-#: src/app/mobile.rs
-msgid "Open a chart to see its watchlist"
-msgstr "Откройте график, чтобы увидеть его список наблюдения"
 
 #: src/model/ui_mode.rs
 msgid "Phone"

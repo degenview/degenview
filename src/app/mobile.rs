@@ -1,56 +1,24 @@
-//! The phone layout: one page above two tabs, with Settings laid over both as a sheet.
+//! The phone layout: the app's own tab strip and the showing tab, in the one surface Android has.
 //!
-//! The desktop draws a tab strip at the top of each window and gives every tab a native window of
-//! its own. A phone has one surface and a thumb at the bottom, so the same tabs become two fixed
-//! pages and the page above them is the whole app. Everything inside a page is the desktop's own
-//! code: the chart page is `show_tab` and the watchlist page is the sidebar's list.
+//! This is the desktop's structure, not a phone-only shell: the official `tab_bar` strip is drawn
+//! at the top (symbol tabs, Pine Studio tabs, the Settings button) and the focused tab's content
+//! fills the rest, exactly as a desktop window does. There are no phone-specific bottom pages.
+//! `show_tab` and everything under it are the desktop's own code.
 //!
-//! Settings is a sheet rather than a third page: it is something you open, change and dismiss, and
-//! a sheet closes on a tap outside it without a close button to look for. The indicator picker
-//! closes the same way.
+//! Settings is a sheet over the app: no dedicated close button, a tap outside closes it, the way
+//! the indicator picker closes.
 //!
-//! Nothing here is fullscreen: the room the status bar and the gesture bar take is left clear
-//! (`crate::safe_area`), so both stay visible and the status bar stays pullable.
+//! Nothing here is fullscreen: the room the status bar takes is left clear (`crate::safe_area`),
+//! so it stays visible and pullable, and the strip's controls never land under it.
 
 use super::DegenViewApp;
 use super::tabs::show_tab;
 use super::window::WindowEnv;
 use crate::i18n::tr;
-use crate::ui::icons::{self, Icon};
 use crate::ui::{kit, theme};
 use eframe::egui;
 
-/// Which page the big area shows.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub(super) enum PhonePage {
-    Watchlist,
-    #[default]
-    Chart,
-}
-
-impl PhonePage {
-    /// The pages the tab bar offers. Settings is not one of them: it opens over the page as a
-    /// sheet, the way the indicator picker does, and closes on a tap outside it.
-    pub(super) const ALL: [Self; 2] = [Self::Watchlist, Self::Chart];
-
-    fn label(self) -> &'static str {
-        match self {
-            Self::Watchlist => tr!("Watchlist"),
-            Self::Chart => tr!("Chart"),
-        }
-    }
-
-    fn icon(self) -> Icon {
-        match self {
-            Self::Watchlist => Icon::List,
-            Self::Chart => Icon::ChartLine,
-        }
-    }
-}
-
-/// Height of the tab bar, not counting the room kept clear for the system's own bar.
-const TAB_BAR_HEIGHT: f32 = 52.0;
-/// Where the phone's own Settings sheet sits, as a share of the screen: a sheet that leaves the
+/// Where the phone's Settings sheet sits, as a share of the screen: a sheet that leaves the
 /// top of the chart showing, so it reads as something laid over the page rather than a new one.
 const SETTINGS_SHEET_TOP: f32 = 0.06;
 /// The gap between the sheet and the screen's edges.
@@ -67,124 +35,54 @@ impl DegenViewApp {
     /// exactly those.
     pub(super) fn sync_phone_viewports(&self, _ctx: &egui::Context) {}
 
-    /// The phone layout, drawn in the root viewport: the page, the two tabs under it, and the
-    /// Settings sheet over both while it is open.
+    /// The phone layout, drawn in the root viewport: the app's own tab strip at the top and the
+    /// focused tab's content filling the rest — the desktop's structure in the one surface Android
+    /// has. The Settings sheet is laid over it while open.
     ///
-    /// The status bar sits over the top of this. egui hands the root `Ui` the whole window
-    /// (`Context::viewport_rect`), not the safe part of it, so the app does paint under the status
-    /// bar — and that is what a phone app should do, so the bar's translucent background reads as
-    /// part of the app rather than as a seam. What must not happen is the *strip's own controls*
-    /// landing up there: they would be unreachable under the bar. So the strip is placed below the
-    /// top inset, and the room the bar covers is painted in the strip's own colour, which makes the
-    /// bar look like the strip's upper margin.
+    /// egui hands the root `Ui` the whole window (`Context::viewport_rect`), including the status
+    /// bar. The band the bar covers is painted in the tab strip's own colour, so the bar reads as
+    /// the strip's upper margin, and the strip's controls start below the inset where they stay
+    /// reachable. The gesture bar at the bottom is filled the same way.
     pub(super) fn ui_phone(&mut self, ui: &mut egui::Ui) {
         let settings_open = self.settings_host.lock().is_ok_and(|host| host.is_open());
         let full = ui.max_rect();
-        // How far the status bar reaches down over this window, and how far the gesture bar
-        // reaches up. Both come from Android (`crate::safe_area`), and both are zero on a phone
-        // that reports none, which leaves the layout as it was.
+        // The room the system bars take, in points, from the shell. Zero when none is reported,
+        // which leaves the layout as it was.
         let (top_inset, bottom_inset) = crate::safe_area::phone_insets();
         let top_inset = top_inset.min(full.height() * 0.25);
         let bottom_inset = bottom_inset.min(full.height() * 0.25);
 
         let strip_top = full.top() + top_inset;
-        let bar_height = TAB_BAR_HEIGHT;
-        let bar = egui::Rect::from_min_max(
-            egui::pos2(full.left(), full.bottom() - bottom_inset - bar_height),
+        let content_rect = egui::Rect::from_min_max(
+            egui::pos2(full.left(), strip_top),
             egui::pos2(full.right(), full.bottom() - bottom_inset),
         );
 
-        // The strip's colour under the status bar: the bar reads as the strip's upper margin.
-        let status_band = egui::Rect::from_min_max(full.min, egui::pos2(full.right(), strip_top));
-        // The gesture bar's room, in the bar's colour too.
-        let gesture_band = egui::Rect::from_min_max(
-            egui::pos2(full.left(), bar.bottom()),
-            egui::pos2(full.right(), full.bottom()),
-        );
+        // The status bar reads as the tab strip's upper margin; the gesture bar gets the same
+        // colour so neither leaves a seam.
         let painter = ui.painter();
-        painter.rect_filled(status_band, 0.0, theme::chrome());
-        painter.rect_filled(gesture_band, 0.0, theme::chrome());
+        painter.rect_filled(
+            egui::Rect::from_min_max(full.min, egui::pos2(full.right(), strip_top)),
+            0.0,
+            theme::tab_strip(),
+        );
         painter.rect_filled(
             egui::Rect::from_min_max(
-                egui::pos2(full.left(), strip_top),
-                egui::pos2(full.right(), bar.top()),
+                egui::pos2(full.left(), full.bottom() - bottom_inset),
+                full.max,
             ),
             0.0,
-            theme::background(),
+            theme::chrome(),
         );
 
-        // While the sheet is open it owns every tap. This is registered before the page and the tab
-        // bar, so egui hands it the press first: a scrim that is only painted is not in the way,
-        // and a tap meant for the page behind would reach that page and change it.
-        let backdrop = settings_open.then(|| {
-            ui.interact(
-                full,
-                egui::Id::unique("phone-settings-backdrop"),
-                egui::Sense::click(),
-            )
-        });
+        let mut app_ui = ui.new_child(egui::UiBuilder::new().max_rect(content_rect));
+        self.phone_app(&mut app_ui);
 
-        let mut page_ui = ui.new_child(egui::UiBuilder::new().max_rect(egui::Rect::from_min_max(
-            egui::pos2(full.left(), strip_top),
-            egui::pos2(full.right(), bar.top()),
-        )));
-        match self.phone_page {
-            PhonePage::Watchlist => self.phone_watchlist(&mut page_ui),
-            PhonePage::Chart => self.phone_chart(&mut page_ui),
-        }
-        let mut bar_ui = ui.new_child(egui::UiBuilder::new().max_rect(bar));
-        self.phone_tabs(&mut bar_ui);
-
+        // The sheet is a real modal: its own layer intercepts taps, so a tap outside closes it and
+        // one inside never reaches the app behind. It has no close button, like the indicator
+        // picker.
         if settings_open {
-            self.phone_settings_sheet(ui, full, top_inset);
-            // The sheet is drawn last, over the scrim, and holds the taps that land on it; one that
-            // misses closes it, the way the indicator picker closes.
-            if let Some(backdrop) = backdrop
-                && backdrop.clicked()
-            {
-                let at = ui.input(|input| input.pointer.interact_pos());
-                let inside = at.is_some_and(|at| self.sheet_rect.contains(at));
-                if !inside && let Ok(mut host) = self.settings_host.lock() {
-                    host.set_open(false);
-                }
-            }
-        } else {
-            self.sheet_rect = egui::Rect::NOTHING;
-        }
-    }
-
-    /// The two tabs. A tap picks the page; the bar keeps its height whatever the page.
-    fn phone_tabs(&mut self, ui: &mut egui::Ui) {
-        // The room the bar was given, less the strip kept clear for the system's own bar.
-        let area = ui.max_rect();
-        let bar = egui::Rect::from_min_size(area.min, egui::vec2(area.width(), TAB_BAR_HEIGHT));
-        let child = ui.new_child(egui::UiBuilder::new().max_rect(bar));
-        let width = bar.width() / PhonePage::ALL.len() as f32;
-        for (index, page) in PhonePage::ALL.into_iter().enumerate() {
-            let cell = egui::Rect::from_min_size(
-                egui::pos2(bar.left() + index as f32 * width, bar.top()),
-                egui::vec2(width, bar.height()),
-            );
-            let selected = self.phone_page == page;
-            let response = child
-                .interact(
-                    cell,
-                    egui::Id::unique(("phone-tab", index)),
-                    egui::Sense::click(),
-                )
-                .on_hover_cursor(egui::CursorIcon::PointingHand);
-            let response =
-                crate::ui::accessibility::label_as(response, egui::Role::RadioButton, page.label());
-            if response.clicked() {
-                self.phone_page = page;
-            }
-            paint_tab(
-                child.painter(),
-                cell,
-                page,
-                selected,
-                response.hovered() || response.is_pointer_button_down_on(),
-            );
+            self.phone_settings_sheet(ui.ctx(), full, top_inset);
         }
     }
 
@@ -229,14 +127,13 @@ impl DegenViewApp {
         }
     }
 
-    /// The chart page: the tab's strip along the top, exactly as a desktop window draws it, and
-    /// the tab's content under it.
+    /// The app itself: the official tab strip at the top, then the focused tab's content filling
+    /// the rest — the same two pieces a desktop window draws, in this one surface.
     ///
-    /// The strip is the official `tab_bar::panel` with the same `TabBar` a window hands over, so
-    /// the tabs, their reorder, their menus and the Settings button on it are the app's own — not a
-    /// phone-only copy that would drift. On a phone a tap picks a tab, which is what the same hit
-    /// test does with a finger.
-    fn phone_chart(&mut self, ui: &mut egui::Ui) {
+    /// The strip is the app's own `tab_bar::panel` with the same `TabBar` a window hands over, so the
+    /// tabs, their menus and the Settings button behave as they do on a desktop, not a phone-only
+    /// copy that would drift.
+    fn phone_app(&mut self, ui: &mut egui::Ui) {
         let Some(window) = self.phone_window() else {
             empty_page(ui, tr!("No chart open"));
             return;
@@ -347,34 +244,13 @@ impl DegenViewApp {
         );
     }
 
-    /// The watchlist page: the sidebar's own list, filling the page instead of docking to an edge.
-    fn phone_watchlist(&mut self, ui: &mut egui::Ui) {
-        let Some(window) = self.phone_window() else {
-            empty_page(ui, tr!("No watchlist open"));
-            return;
-        };
-        let env = self.window_env();
-        let Some(content) = env.tabs.content(window.active) else {
-            empty_page(ui, tr!("No watchlist open"));
-            return;
-        };
-        let Ok(mut content) = content.lock() else {
-            return;
-        };
-        // The list lives on a chart tab, where its quotes and its "open in a new tab" request are.
-        let super::tabs::TabContent::Chart(workspace) = &mut *content else {
-            drop(content);
-            empty_page(ui, tr!("Open a chart to see its watchlist"));
-            return;
-        };
-        let ctx = ui.ctx().clone();
-        workspace.show_watchlist_page(ui, &ctx);
-    }
-
-    /// The Settings page, laid over the whole app as a sheet: the window's own page body, a
-    /// scrim under it, and no close button — a tap off the sheet closes it, as the indicator
-    /// picker closes. The tab bar stays visible under the scrim, dimmed rather than covered.
-    fn phone_settings_sheet(&mut self, ui: &mut egui::Ui, full: egui::Rect, top_inset: f32) {
+    /// The Settings page, laid over the whole app as a sheet: a scrim and the window's own page
+    /// body, with no close button — a tap off the sheet closes it, as the indicator picker does.
+    ///
+    /// The whole thing lives in its own modal layer, in the foreground. That is what makes the
+    /// scrim receive taps outside the sheet: an ordinary layer here loses them to the chart's own
+    /// hit areas below, so the backdrop never saw the click and the sheet would not close.
+    fn phone_settings_sheet(&mut self, ctx: &egui::Context, full: egui::Rect, top_inset: f32) {
         // Below the status bar: a sheet whose top edge slid under it would have its first row of
         // controls where the bar is, and neither could be touched.
         let sheet = egui::Rect::from_min_max(
@@ -384,21 +260,31 @@ impl DegenViewApp {
             ),
             egui::pos2(full.right() - SHEET_MARGIN, full.bottom() - SHEET_MARGIN),
         );
-        self.sheet_rect = sheet;
-        let painter = ui.painter();
-        painter.rect_filled(full, 0.0, egui::Color32::from_black_alpha(150));
-        painter.rect_filled(sheet, 12.0, theme::background());
-        painter.rect_stroke(
-            sheet,
-            12.0,
-            egui::Stroke::new(1.0, theme::separator()),
-            egui::StrokeKind::Inside,
-        );
 
-        // The page draws against the whole screen and then places itself; it is given the sheet's
-        // rect here so its own background and scroll area land inside the rounded corner.
-        let mut sheet_ui = ui.new_child(egui::UiBuilder::new().max_rect(sheet));
-        self.phone_settings(&mut sheet_ui);
+        let id = egui::Id::new("phone-settings-sheet");
+        let response = egui::Modal::new(id)
+            .area(
+                egui::Modal::default_area(id)
+                    .fixed_pos(sheet.min)
+                    .default_size(sheet.size())
+                    .constrain(false),
+            )
+            .backdrop_color(egui::Color32::from_black_alpha(150))
+            .frame(
+                egui::Frame::new()
+                    .fill(theme::background())
+                    .corner_radius(12.0)
+                    .stroke(egui::Stroke::new(1.0, theme::separator()))
+                    .inner_margin(egui::Margin::ZERO),
+            )
+            .show(ctx, |ui| self.phone_settings(ui));
+
+        // No close button: a tap on the backdrop, a tap outside the sheet, or Escape closes it.
+        if response.should_close()
+            && let Ok(mut host) = self.settings_host.lock()
+        {
+            host.set_open(false);
+        }
     }
 
     /// The settings page: the Settings window's own page body, filling the area it is given.
@@ -518,57 +404,4 @@ fn empty_page(ui: &mut egui::Ui, message: &str) {
             theme::text_secondary(),
         )));
     });
-}
-
-/// One tab: its icon over its name, tinted by whether it is the page showing.
-fn paint_tab(
-    painter: &egui::Painter,
-    cell: egui::Rect,
-    page: PhonePage,
-    selected: bool,
-    hovered: bool,
-) {
-    if selected || hovered {
-        let fill = if selected {
-            theme::selected_tint(false)
-        } else {
-            kit::primary(0.05)
-        };
-        painter.rect_filled(cell.shrink2(egui::vec2(6.0, 6.0)), 10.0, fill);
-    }
-    let tint = if selected {
-        theme::text_primary()
-    } else {
-        theme::text_secondary()
-    };
-    let icon_rect = egui::Rect::from_center_size(
-        egui::pos2(cell.center().x, cell.top() + 20.0),
-        egui::vec2(18.0, 18.0),
-    );
-    icons::paint(painter, icon_rect, page.icon(), tint);
-    painter.text(
-        egui::pos2(cell.center().x, cell.top() + 38.0),
-        egui::Align2::CENTER_CENTER,
-        page.label(),
-        egui::FontId::proportional(kit::size::CAPTION),
-        tint,
-    );
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_two_tabs_are_the_two_pages() {
-        assert_eq!(PhonePage::ALL, [PhonePage::Watchlist, PhonePage::Chart]);
-        assert_eq!(PhonePage::default(), PhonePage::Chart);
-    }
-
-    #[test]
-    fn every_page_has_a_label() {
-        for page in PhonePage::ALL {
-            assert!(!page.label().is_empty());
-        }
-    }
 }

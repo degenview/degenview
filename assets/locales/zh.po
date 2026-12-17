@@ -59,19 +59,11 @@ msgstr "历史数据保存在这台电脑上"
 msgid "No chart open"
 msgstr "没有打开的图表"
 
-#: src/app/mobile.rs
-msgid "No watchlist open"
-msgstr "没有打开的自选列表"
-
 #: src/ui/settings/appearance.rs
 msgid ""
 "One window per tab on a desktop, or one page with a Watchlist and a Chart tab on a "
 "phone. A change takes effect the next time DegenView starts."
 msgstr "电脑上每个标签页一个窗口，手机上则是一页带自选列表和图表两个标签。更改会在下次启动 DegenView 时生效。"
-
-#: src/app/mobile.rs
-msgid "Open a chart to see its watchlist"
-msgstr "打开一个图表以查看它的自选列表"
 
 #: src/model/ui_mode.rs
 msgid "Phone"

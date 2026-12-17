@@ -47,10 +47,10 @@ on:
       - "Cargo.lock"
       - "android/**"
       - ".github/workflows/android.yml"
-  # Every push to `main`, so a change that reaches the shipping branch gets an APK without anyone
-  # cutting a tag by hand; other branches are reached through their pull requests above.
+  # Every push to `main` and `android-test`, so a change that reaches a shipping branch gets an APK
+  # without anyone cutting a tag by hand; other branches are reached through their pull requests.
   push:
-    branches: ["main"]
+    branches: ["main", "android-test"]
   workflow_dispatch:
 
 permissions:

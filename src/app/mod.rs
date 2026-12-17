@@ -195,16 +195,10 @@ pub struct DegenViewApp {
     session: SessionState,
     /// Present / backend prefs from Settings ▸ Graphics; applied to the surface each logic frame.
     graphics_prefs: crate::graphics::prefs::GraphicsPrefs,
-    /// Which layout this launch draws, resolved at startup: the phone's one page and two tabs, or
-    /// the desktop's window per tab. A change reaches it at the next start, since the two need
-    /// opposite root viewports.
+    /// Which layout this launch draws, resolved at startup: the phone's one surface with the app's
+    /// own tab strip, or the desktop's window per tab. A change reaches it at the next start, since
+    /// the two need opposite root viewports.
     ui_mode: crate::model::ui_mode::UiMode,
-    /// The phone layout's page showing. Kept for the session only: the desktop layout has no use
-    /// for it, and a restart is the one way the layout itself changes.
-    phone_page: mobile::PhonePage,
-    /// Where the phone's Settings sheet was drawn last frame, so a tap can be told to be on it or
-    /// off it. Empty while the sheet is closed.
-    sheet_rect: egui::Rect,
 }
 
 impl DegenViewApp {
@@ -517,8 +511,6 @@ impl DegenViewApp {
             session: SessionState::new(kept),
             graphics_prefs,
             ui_mode,
-            phone_page: mobile::PhonePage::default(),
-            sheet_rect: egui::Rect::NOTHING,
         }
     }
 }

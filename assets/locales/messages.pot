@@ -12620,10 +12620,6 @@ msgstr ""
 msgid "No watchlist markets yet"
 msgstr ""
 
-#: src/app/mobile.rs
-msgid "No watchlist open"
-msgstr ""
-
 #: src/ui/webhook/picker.rs
 msgid "No webhooks yet"
 msgstr ""
@@ -13525,10 +13521,6 @@ msgstr ""
 
 #: src/ui/chart/indicator_host.rs
 msgid "Open a chart to add indicators to it."
-msgstr ""
-
-#: src/app/mobile.rs
-msgid "Open a chart to see its watchlist"
 msgstr ""
 
 #: src/ui/settings/mcp/clients.rs
