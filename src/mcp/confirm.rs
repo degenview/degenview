@@ -86,11 +86,13 @@ pub fn needs_approval(
     command: &McpCommand,
 ) -> bool {
     // The assistant built into the app asks about every high-impact command, whatever the
-    // setting says: that setting is how the user relaxes the questions of programs they handed a
-    // credential to, and an assistant that reads web pages, scripts and news is not one of them.
+    // "ask before high-impact requests" setting says: that setting is how the user relaxes the
+    // questions of programs they handed a credential to, and an assistant that reads web pages,
+    // scripts and news is not one of them. The assistant has a setting of its own, sealed like the
+    // grants: "always allow", which the user turns on in Settings ▸ AI and which is off until then.
     // What only a remote credential is asked about is plainly described changes: not here.
     if crate::model::mcp::is_in_app_client(client_id) {
-        return matches!(gate(command), Gate::Ask(_));
+        return !shared.in_app_always_allow() && matches!(gate(command), Gate::Ask(_));
     }
     let remote = remote_origin || shared.is_remote_client(client_id);
     match gate(command) {

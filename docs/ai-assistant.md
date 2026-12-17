@@ -18,6 +18,14 @@ own API key**. This page records what exists, why it is shaped this way, and wha
 | Manual and Auto: apply a clean change without a review click | Done (agent PR 5) |
 | Compile-and-repair loop, runtime-error context, selection edits | Superseded by the agent loop |
 
+## The settings page
+
+Settings ▸ AI Assistant (`ui/settings/ai.rs`, sidebar mark `Icon::Doji`) has: a status line (key
+ready or not, and the provider and model it would ask), the provider as a row of chips (a green dot
+where a key is saved), the model, the key, **Permissions** (Doji's "Ask before changing things"
+switch, which is sealed MCP state and goes to the MCP host, not to `ai.prefs`: see
+[Doji](doji.md#ask-and-act)), the privacy note and "Clear saved conversations".
+
 ## Why a user-supplied key
 
 - OpenAI and Anthropic API access is key-based. Neither offers "sign in and bill my account" OAuth

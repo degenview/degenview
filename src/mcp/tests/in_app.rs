@@ -255,6 +255,45 @@ fn removing_a_chart_asks_even_when_the_setting_is_off() {
 }
 
 #[test]
+fn always_allow_runs_the_call_without_a_question_and_turning_it_off_asks_again() {
+    let harness = harness();
+    let session = harness.in_app(InAppMode::Act);
+    harness.shared.set_in_app_always_allow(true);
+    let removed = session
+        .call(
+            "degenview_remove_chart",
+            object(json!({"workspace_id": "1", "chart_id": "2"})),
+            &NOT_CANCELLED,
+        )
+        .unwrap();
+    assert!(!removed.is_error, "{removed:?}");
+    assert_eq!(harness.draw_calls(), ["remove_chart"]);
+    assert!(
+        harness.confirmations().pending(Instant::now()).is_empty(),
+        "nothing was asked"
+    );
+    // Back to asking: the next call opens a question and changes nothing until it is answered.
+    harness.shared.set_in_app_always_allow(false);
+    let asked = std::thread::scope(|scope| {
+        let call = scope.spawn(|| {
+            session.call(
+                "degenview_remove_chart",
+                object(json!({"workspace_id": "1", "chart_id": "3"})),
+                &NOT_CANCELLED,
+            )
+        });
+        let question = first_question(&harness);
+        harness.confirmations().deny(Instant::now(), question);
+        call.join().unwrap().unwrap()
+    });
+    assert!(
+        error_text(&asked).contains("CONFIRMATION_DENIED"),
+        "{asked:?}"
+    );
+    assert_eq!(harness.draw_calls(), ["remove_chart"], "only the first ran");
+}
+
+#[test]
 fn a_no_is_the_answer_and_the_call_does_not_run() {
     let harness = harness();
     let session = harness.in_app(InAppMode::Act);

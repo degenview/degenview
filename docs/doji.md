@@ -59,7 +59,10 @@ While Doji works the transcript shows a typing indicator, three dots in a bubble
 
 The switch under the chat is `Mode::{Ask, Act}`, saved as `doji.prefs`; **Act is the default** (Doji is there to do things, and what deletes still asks). The mode is enforced where
 the tools run (`McpShared`'s in-app session), not by hiding buttons: in Ask the session's grants are
-cut to the read-only set. Every high-impact call asks the user. While the window is open the
+cut to the read-only set. Every high-impact call asks the user, unless the user turned off
+**Settings ▸ AI Assistant ▸ Permissions ▸ "Ask before changing things"** (sealed MCP state, off by
+default; the page then says Doji acts without asking and why that is a risk). That switch lifts the
+questions only: the permission list and Ask mode still bound what Doji can call. While the window is open the
 question is a card in the chat (`PendingView::in_app`); with it closed the modal of
 `ui/mcp/confirmation` asks instead. Deny comes first and Return alone answers nothing.
 

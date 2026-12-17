@@ -239,6 +239,34 @@ fn a_missing_key_says_so_and_the_card_opens_settings() {
     assert!(asked.open_settings);
 }
 
+/// The user switches the source in the middle of a long chat and the new one has no key: the card
+/// that says so is under the chat, in reach, not at the top of a scrolled-away transcript.
+#[test]
+fn the_setup_card_stays_in_reach_under_a_long_chat() {
+    let mut f = fixture();
+    for index in 0..14 {
+        f.host.send(&format!("question number {index}"));
+        let until = Instant::now() + Duration::from_secs(5);
+        while f.host.is_running() {
+            f.host.poll();
+            assert!(Instant::now() < until);
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+    *f.problem.lock().unwrap() = Some(Problem::Key(crate::service::llm::ProviderKind::OpenAi));
+    let mut clicker = Clicker::new(SCREEN);
+    let mut asked = Output::default();
+    let mut body = |ui: &mut egui::Ui| {
+        asked.open_settings |= show(ui.ctx(), &mut f.host, &mut f.state, area(), &[]).open_settings;
+    };
+    for _ in 0..4 {
+        clicker.frame(Vec::new(), &mut body);
+    }
+    clicker.click_text("Open Settings", &mut body);
+    drop(body);
+    assert!(asked.open_settings);
+}
+
 #[test]
 fn a_message_is_sent_with_the_button_and_answered_in_the_chat() {
     let mut f = fixture();
@@ -419,7 +447,7 @@ fn every_word_follows_the_language_and_fits_at_the_least_size() {
     let mut screen = Screen::new(SCREEN);
     let output = with_locale(Locale::PSEUDO, || settle(&mut screen, &mut f));
     let words = Screen::words(&output);
-    let loose = Screen::untranslated(&words, &["Doji"]);
+    let loose = Screen::untranslated(&words, &["Doji", "OpenAI \u{00B7} gpt-5"]);
     assert!(loose.is_empty(), "not through tr!: {loose:?}");
     assert!(
         Screen::truncated_text(&output).is_empty(),

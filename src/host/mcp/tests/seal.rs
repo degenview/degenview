@@ -567,3 +567,44 @@ fn what_the_built_in_assistant_may_do_is_sealed_with_the_rest() {
         "an untrusted state grants the assistant nothing"
     );
 }
+
+#[test]
+fn always_allow_for_the_built_in_assistant_is_sealed_and_fails_closed() {
+    let (other, other_keys) = (store(), Arc::new(SharedKeychain::default()));
+    let (store, keychain) = (store(), Arc::new(SharedKeychain::default()));
+    let mut host = sealed_host(&store, &keychain);
+    assert!(
+        !host.shared().in_app_always_allow(),
+        "the assistant asks by default"
+    );
+    host.apply(McpAction::SetInAppAlwaysAllow(true));
+    assert!(host.shared().in_app_always_allow());
+    drop(host);
+
+    // Back after a restart, still on.
+    let host = sealed_host(&store, &keychain);
+    assert!(host.load_error().is_none(), "{:?}", host.load_error());
+    assert!(host.settings().in_app_always_allow);
+    assert!(host.shared().in_app_always_allow());
+    drop(host);
+
+    // Someone turns it on in the file of a Mac that had it off: the seal does not match, so it is
+    // not trusted, and not applied.
+    let mut host = sealed_host(&other, &other_keys);
+    let mut allowed = host.settings().in_app.clone();
+    allowed.set(Permission::PortfolioRead, true);
+    host.apply(McpAction::SetInAppPermissions(allowed.clone()));
+    drop(host);
+    let tampered = McpSettings {
+        in_app: allowed,
+        in_app_always_allow: true,
+        ..McpSettings::default()
+    };
+    other.lock().unwrap().set_mcp_settings(&tampered).unwrap();
+    let host = sealed_host(&other, &other_keys);
+    assert!(host.load_error().is_some_and(|e| e.contains("seal")));
+    assert!(
+        !host.shared().in_app_always_allow(),
+        "an untrusted state asks about everything"
+    );
+}

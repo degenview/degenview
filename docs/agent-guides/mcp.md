@@ -79,7 +79,11 @@ bridge round trip.
   `Session::set_mode` applies from the next call.
 - **Questions**: `confirm::needs_approval` asks about every `Gate::Ask` command for the assistant, whatever
   "Ask before high-impact requests" says (that switch is for other programs), and never about `AskRemote`
-  ones. `Session::call` waits for the answer (through `Approvals`; the app implements it over
+  ones. The one way to stop them is **Settings ▸ AI Assistant ▸ Permissions ▸ "Ask before changing
+  things"**, `McpSettings::in_app_always_allow` (sealed like `in_app`, skipped while false so older seals
+  verify, changed only with `McpAction::SetInAppAlwaysAllow`, mirrored to `McpShared::in_app_always_allow`,
+  and false again after a failed seal check). It lifts only the questions; the permissions still hold,
+  and nothing it allows reaches live trading. `Session::call` waits for the answer (through `Approvals`; the app implements it over
   `ConfirmationHost` as `HostApprovals`) and repeats the identical call, at most three questions per call.
   Cancel ends the wait at once; the question is left to expire.
 - **Generation**: its requests are held to a generation that never moves (`McpShared::generation_of`), so

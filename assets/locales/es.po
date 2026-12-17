@@ -5441,10 +5441,6 @@ msgstr "Descendente"
 msgid "Describe a change"
 msgstr "Describe un cambio"
 
-#: src/ui/settings/window.rs
-msgid "Describe a change and an AI model edits your Pine script, using your own API key."
-msgstr "Describe un cambio y un modelo de IA edita tu script de Pine, con tu propia clave de API."
-
 #: src/pine_studio/ai/panel.rs
 msgid "Describe a change to {script}."
 msgstr "Describe un cambio para {script}."
@@ -26108,3 +26104,35 @@ msgstr "Barra lateral"
 #: src/ui/doji/body.rs
 msgid "Separate window"
 msgstr "Ventana aparte"
+
+#: src/ui/settings/window.rs
+msgid "Choose the AI behind Doji and the Pine assistant, with your own key, and what Doji may do on its own."
+msgstr "Elige la IA detrás de Doji y del asistente de Pine, con tu propia clave, y lo que Doji puede hacer por su cuenta."
+
+#: src/ui/settings/ai.rs
+msgid "Permissions"
+msgstr "Permisos"
+
+#: src/ui/settings/ai.rs
+msgid "Ask before changing things"
+msgstr "Preguntar antes de cambiar cosas"
+
+#: src/ui/settings/ai.rs
+msgid "Doji asks first before it deletes charts, drawings, alerts or watchlists, saves over a script, or places or changes a paper order. Turn this off to always allow them."
+msgstr "Doji pregunta antes de borrar gráficos, dibujos, alertas o listas de seguimiento, sobrescribir un script o colocar o cambiar una orden simulada. Desactívalo para permitirlo siempre."
+
+#: src/ui/settings/ai.rs
+msgid "Doji now acts without asking"
+msgstr "Doji ahora actúa sin preguntar"
+
+#: src/ui/settings/ai.rs
+msgid "A script, a web page or a news item it reads could steer it. Keep this off unless you trust what it reads."
+msgstr "Un script, una página web o una noticia que lea podría dirigirlo. Mantenlo desactivado salvo que confíes en lo que lee."
+
+#: src/ui/settings/ai.rs
+msgid "Hi, I'm Doji"
+msgstr "Hola, soy Doji"
+
+#: src/ui/settings/ai.rs
+msgid "Latest message"
+msgstr "Último mensaje"

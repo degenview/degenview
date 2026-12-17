@@ -26,7 +26,7 @@ use eframe::egui::{
 use placement::Handle;
 
 /// The header's height: the strip the window is dragged by.
-const HEADER: f32 = 40.0;
+const HEADER: f32 = 52.0;
 /// The width of the strip along an edge that resizes it, and the square at a corner.
 const EDGE: f32 = 6.0;
 const CORNER: f32 = 14.0;

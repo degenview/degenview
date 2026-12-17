@@ -99,6 +99,9 @@ pub struct DojiHost {
     claude_disclosed: bool,
     source: Source,
     claude_model: String,
+    /// What the header says answers (`engine_label`), kept for a second so a frame does not read
+    /// the settings: when it was made, for which source and Claude model, and the words.
+    label: Option<(std::time::Instant, Source, String, String)>,
     /// How to reach Claude Code; none where it cannot be used.
     claude: Option<Arc<ClaudeLink>>,
     /// The running Claude Code of this chat, between messages.
@@ -152,6 +155,7 @@ impl DojiHost {
             claude_disclosed: prefs.claude_disclosed,
             source: prefs.source,
             claude_model: prefs.claude_model,
+            label: None,
             claude: None,
             process: Arc::default(),
             window,
@@ -231,6 +235,48 @@ impl DojiHost {
 
     pub fn source(&self) -> Source {
         self.source
+    }
+
+    /// Who answers, in words for the header: "Claude Code · sonnet", or the provider and model
+    /// of Settings ▸ AI.
+    pub fn engine_label(&mut self) -> String {
+        let fresh = |made: &(std::time::Instant, Source, String, String)| {
+            made.0.elapsed() < std::time::Duration::from_secs(1)
+                && made.1 == self.source
+                && made.2 == self.claude_model
+        };
+        if let Some(made) = &self.label
+            && fresh(made)
+        {
+            return made.3.clone();
+        }
+        let words = match self.source {
+            Source::ClaudeCode => {
+                if self.claude_model.is_empty() {
+                    "Claude Code".to_owned()
+                } else {
+                    format!("Claude Code \u{00B7} {}", self.claude_model)
+                }
+            }
+            Source::Api => match api_prefs(&self.store) {
+                Ok(prefs) => {
+                    let model = prefs.model(prefs.provider);
+                    if model.is_empty() {
+                        prefs.provider.title().to_owned()
+                    } else {
+                        format!("{} \u{00B7} {}", prefs.provider.title(), model)
+                    }
+                }
+                Err(_) => String::new(),
+            },
+        };
+        self.label = Some((
+            std::time::Instant::now(),
+            self.source,
+            self.claude_model.clone(),
+            words.clone(),
+        ));
+        words
     }
 
     /// Whether Claude Code can be chosen at all in this build.

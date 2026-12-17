@@ -203,6 +203,8 @@ impl McpHost {
                         self.shared
                             .set_remote_ceiling(settings.remote_ceiling.clone());
                         self.shared.set_in_app(settings.in_app.clone());
+                        self.shared
+                            .set_in_app_always_allow(settings.in_app_always_allow);
                         self.settings = settings;
                         self.shared.replace(clients, global);
                         self.load_error = None;
@@ -226,6 +228,7 @@ impl McpHost {
         // The assistant built into the app is held to the same seal: settings that were not
         // written by this app grant it nothing either.
         self.shared.set_in_app(PermissionSet::none());
+        self.shared.set_in_app_always_allow(false);
         self.settings.enabled = false;
         self.load_error = Some(message);
         self.can_reset = can_reset;
@@ -580,6 +583,13 @@ impl McpHost {
                 };
                 self.save_settings(settings);
             }
+            McpAction::SetInAppAlwaysAllow(always) => {
+                let settings = McpSettings {
+                    in_app_always_allow: always,
+                    ..self.settings.clone()
+                };
+                self.save_settings(settings);
+            }
             McpAction::SetInAppPermissions(permissions) => {
                 let settings = McpSettings {
                     in_app: permissions,
@@ -599,6 +609,8 @@ impl McpHost {
                 self.shared
                     .set_remote_ceiling(settings.remote_ceiling.clone());
                 self.shared.set_in_app(settings.in_app.clone());
+                self.shared
+                    .set_in_app_always_allow(settings.in_app_always_allow);
                 self.settings = settings;
                 true
             }

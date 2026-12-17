@@ -5789,14 +5789,6 @@ msgstr "По убыванию"
 msgid "Describe a change"
 msgstr "Опишите изменение"
 
-#: src/ui/settings/window.rs
-msgid ""
-"Describe a change and an AI model edits your Pine script, using your own API "
-"key."
-msgstr ""
-"Опишите изменение, и ИИ-модель отредактирует ваш Pine-скрипт с "
-"использованием вашего собственного API-ключа."
-
 #: src/pine_studio/ai/panel.rs
 msgid "Describe a change to {script}."
 msgstr "Опишите изменение для {script}."
@@ -27842,3 +27834,35 @@ msgstr "Боковая панель"
 #: src/ui/doji/body.rs
 msgid "Separate window"
 msgstr "Отдельное окно"
+
+#: src/ui/settings/window.rs
+msgid "Choose the AI behind Doji and the Pine assistant, with your own key, and what Doji may do on its own."
+msgstr "Выберите ИИ для Doji и помощника Pine со своим ключом и то, что Doji может делать сам."
+
+#: src/ui/settings/ai.rs
+msgid "Permissions"
+msgstr "Разрешения"
+
+#: src/ui/settings/ai.rs
+msgid "Ask before changing things"
+msgstr "Спрашивать перед изменениями"
+
+#: src/ui/settings/ai.rs
+msgid "Doji asks first before it deletes charts, drawings, alerts or watchlists, saves over a script, or places or changes a paper order. Turn this off to always allow them."
+msgstr "Doji спрашивает разрешения, прежде чем удалить графики, рисунки, оповещения или списки наблюдения, перезаписать скрипт либо разместить или изменить бумажный ордер. Выключите, чтобы разрешать всегда."
+
+#: src/ui/settings/ai.rs
+msgid "Doji now acts without asking"
+msgstr "Doji теперь действует без вопросов"
+
+#: src/ui/settings/ai.rs
+msgid "A script, a web page or a news item it reads could steer it. Keep this off unless you trust what it reads."
+msgstr "Скрипт, веб-страница или новость, которые он читает, могут им управлять. Не включайте это, если не доверяете тому, что он читает."
+
+#: src/ui/settings/ai.rs
+msgid "Hi, I'm Doji"
+msgstr "Привет, я Doji"
+
+#: src/ui/settings/ai.rs
+msgid "Latest message"
+msgstr "Последнее сообщение"

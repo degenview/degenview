@@ -166,6 +166,9 @@ pub struct McpShared {
     generation: AtomicU64,
     usage_dirty: AtomicBool,
     require_confirmation: AtomicBool,
+    /// The assistant built into the app acts without asking (`McpSettings::in_app_always_allow`).
+    /// Starts off, so settings that have not loaded yet ask rather than act.
+    in_app_always_allow: AtomicBool,
     limiter: Mutex<RateLimiter>,
     calls: Arc<CallRegistry>,
     audit: AuditQueue,
@@ -196,6 +199,7 @@ impl McpShared {
             generation: AtomicU64::new(1),
             usage_dirty: AtomicBool::new(false),
             require_confirmation: AtomicBool::new(true),
+            in_app_always_allow: AtomicBool::new(false),
             limiter: Mutex::new(RateLimiter::new(RateLimits::default())),
             calls: Arc::new(CallRegistry::default()),
             audit: AuditQueue::default(),
@@ -281,6 +285,15 @@ impl McpShared {
 
     pub fn set_require_confirmation(&self, required: bool) {
         self.require_confirmation.store(required, Ordering::Release);
+    }
+
+    /// Whether the assistant built into the app is let do what it was granted without asking.
+    pub fn in_app_always_allow(&self) -> bool {
+        self.in_app_always_allow.load(Ordering::Acquire)
+    }
+
+    pub fn set_in_app_always_allow(&self, always: bool) {
+        self.in_app_always_allow.store(always, Ordering::Release);
     }
 
     /// Rows for the activity log, waiting for the app thread to write them.

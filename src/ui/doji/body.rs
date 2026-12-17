@@ -73,19 +73,47 @@ pub(super) fn header(ui: &mut Ui, host: &mut DojiHost, state: &mut State) {
     );
     left.set_clip_rect(left_rect.intersect(ui.clip_rect()));
     let ui = &mut left;
-    ui.add_space(12.0);
-    icons::inline(ui, Icon::Doji, 16.0, theme::text_primary());
-    ui.add_space(2.0);
-    ui.add(
-        egui::Label::new(kit::text(
-            title(host),
-            kit::size::HEADLINE,
-            kit::SEMIBOLD,
-            theme::text_primary(),
-        ))
-        .truncate()
-        .selectable(false),
-    );
+    ui.add_space(14.0);
+    icons::inline(ui, Icon::Doji, 20.0, theme::text_primary());
+    ui.add_space(4.0);
+    // The chat's title, and under it who is answering: the source can change in the middle of a
+    // chat, and the header is where that is seen.
+    let engine = host.engine_label();
+    let history = host.history_open();
+    let title = title(host);
+    let lines = kit::size::HEADLINE
+        + if history || engine.is_empty() {
+            0.0
+        } else {
+            kit::size::CAPTION + 3.0
+        };
+    ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        // A column does not centre itself in the row: the space above puts it level with the mark.
+        ui.add_space(((full.height() - lines * 1.25) / 2.0).max(0.0));
+        ui.add(
+            egui::Label::new(kit::text(
+                title,
+                kit::size::HEADLINE,
+                kit::SEMIBOLD,
+                theme::text_primary(),
+            ))
+            .truncate()
+            .selectable(false),
+        );
+        if !history && !engine.is_empty() {
+            ui.add(
+                egui::Label::new(kit::text(
+                    engine,
+                    kit::size::CAPTION,
+                    kit::REGULAR,
+                    theme::text_tertiary(),
+                ))
+                .truncate()
+                .selectable(false),
+            );
+        }
+    });
 }
 
 /// Where the assistant sits: a menu of the three places, the current one ticked.

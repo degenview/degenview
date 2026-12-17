@@ -672,6 +672,8 @@ pub enum McpAction {
     /// Replaces what the assistant built into the app may do.
     #[cfg_attr(not(test), allow(dead_code))]
     SetInAppPermissions(PermissionSet),
+    /// Whether the assistant built into the app acts without asking (`McpSettings::in_app_always_allow`).
+    SetInAppAlwaysAllow(bool),
 }
 
 /// Which network interface the server listens on.
@@ -1000,6 +1002,16 @@ pub struct McpSettings {
     /// (and their seal) read back unchanged.
     #[serde(skip_serializing_if = "is_default_in_app")]
     pub in_app: PermissionSet,
+    /// The assistant built into the app does what it was granted without asking about deletes,
+    /// saved scripts and paper orders. Off (it asks) unless the user turns it on; left out of the
+    /// stored form while off, so settings saved before this existed (and their seal) read back
+    /// unchanged. Sealed like the rest of what widens what the assistant may do.
+    #[serde(skip_serializing_if = "is_false")]
+    pub in_app_always_allow: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 impl Default for McpSettings {
@@ -1011,6 +1023,7 @@ impl Default for McpSettings {
             remote_ceiling: default_remote_ceiling(),
             require_confirmation: true,
             in_app: default_in_app_permissions(),
+            in_app_always_allow: false,
         }
     }
 }

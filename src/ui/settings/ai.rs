@@ -21,18 +21,23 @@ use crate::ui::settings::card::StatusMessage;
 use crate::ui::settings::connection_test::ConnectionTest;
 use crate::ui::settings::window::{card, section, status_message};
 use crate::ui::{kit, theme};
-use eframe::egui;
+use eframe::egui::{self, vec2};
 
 /// What the page asks the host to do.
 #[derive(Clone, Debug, PartialEq)]
 pub enum AiAction {
     SavePrefs(AiPrefs),
+    /// Doji acts without asking (`true`), or asks first (`false`). Sealed with the MCP settings, so
+    /// the page sends it to the MCP host, not to the saved assistant preferences.
+    SetDojiAlwaysAllow(bool),
     /// Forget every saved assistant conversation.
     ClearHistory,
 }
 
 pub struct AiSettingsInput<'a> {
     pub prefs: &'a AiPrefs,
+    /// Doji does what it was granted without asking about deletes, saved scripts and paper orders.
+    pub doji_always_allow: bool,
 }
 
 #[derive(Default)]
@@ -259,12 +264,129 @@ pub fn body(
 ) {
     // `setup` loads too; the badge above it needs the draft first.
     state.load(input.prefs);
-    let (text, tone) = state.badge(AiKeyStore::shared());
-    kit::status_badge(ui, text, tone);
+    summary(ui, state);
     ui.add_space(18.0);
     setup(ui, state, input, actions);
+    permissions(ui, input, actions);
     privacy_notice(ui, state);
     conversations(ui, actions);
+}
+
+/// The page's first line: whether the assistant is ready, and which model it would ask.
+fn summary(ui: &mut egui::Ui, state: &AiSettingsState) {
+    let (text, tone) = state.badge(AiKeyStore::shared());
+    let kind = state.kind();
+    let model = state.draft.model(kind);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 10.0;
+        kit::status_badge(ui, text, tone);
+        let line = if model.is_empty() {
+            kind.title().to_owned()
+        } else {
+            format!("{} \u{00B7} {}", kind.title(), model)
+        };
+        ui.add(
+            egui::Label::new(kit::text(
+                line,
+                kit::size::SUBHEADLINE + 1.0,
+                kit::REGULAR,
+                theme::text_secondary(),
+            ))
+            .truncate()
+            .selectable(false),
+        );
+    });
+}
+
+/// What Doji may do without asking: the one switch, and a plain warning while it is off.
+fn permissions(ui: &mut egui::Ui, input: &AiSettingsInput, actions: &mut Vec<AiAction>) {
+    section(ui, tr!("Permissions"), None, |ui| {
+        let mut ask = !input.doji_always_allow;
+        super::card::card(
+            ui,
+            Icon::Shield,
+            tr!("Ask before changing things"),
+            Some(tr!(
+                "Doji asks first before it deletes charts, drawings, alerts or watchlists, saves over a script, or places or changes a paper order. Turn this off to always allow them."
+            )),
+            |ui| {
+                if super::card::switch(ui, &mut ask) {
+                    actions.push(AiAction::SetDojiAlwaysAllow(!ask));
+                }
+            },
+        );
+        if !ask {
+            ui.add_space(8.0);
+            kit::notice_card(
+                ui,
+                Icon::Triangle,
+                kit::ORANGE,
+                tr!("Doji now acts without asking"),
+                Some(tr!(
+                    "A script, a web page or a news item it reads could steer it. Keep this off unless you trust what it reads."
+                )),
+                None,
+            );
+        }
+    });
+}
+
+/// One provider as a chip: its name, a green dot when a key is ready for it. Returns whether it
+/// was clicked.
+fn provider_chip(ui: &mut egui::Ui, kind: ProviderKind, selected: bool, ready: bool) -> bool {
+    let weight = if selected {
+        kit::SEMIBOLD
+    } else {
+        kit::REGULAR
+    };
+    let color = if selected {
+        theme::text_primary()
+    } else {
+        theme::text_secondary()
+    };
+    let galley = kit::galley(
+        ui,
+        kind.title(),
+        kit::size::SUBHEADLINE + 1.0,
+        weight,
+        color,
+        f32::INFINITY,
+    );
+    let dot = if ready { 14.0 } else { 0.0 };
+    let size = vec2(galley.size().x + 24.0 + dot, 30.0);
+    let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
+    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
+    let painter = ui.painter();
+    let fill = if selected {
+        theme::selected_tint(response.hovered())
+    } else {
+        theme::quaternary(if response.hovered() { 0.6 } else { 0.3 })
+    };
+    painter.rect_filled(rect, 15.0, fill);
+    painter.rect_stroke(
+        rect,
+        15.0,
+        egui::Stroke::new(
+            1.0,
+            if selected {
+                theme::text_secondary()
+            } else {
+                kit::hairline()
+            },
+        ),
+        egui::StrokeKind::Inside,
+    );
+    let mut x = rect.left() + 12.0;
+    if ready {
+        painter.circle_filled(egui::pos2(x + 3.0, rect.center().y), 3.0, kit::GREEN);
+        x += 14.0;
+    }
+    painter.galley(
+        egui::pos2(x, rect.center().y - galley.size().y / 2.0),
+        galley,
+        color,
+    );
+    response.clicked()
 }
 
 /// What it takes to use the assistant: a failure card when the last test or save failed, the
@@ -292,20 +414,26 @@ fn setup(
 fn provider_section(ui: &mut egui::Ui, state: &mut AiSettingsState) {
     section(ui, tr!("Provider"), None, |ui| {
         card(ui, |ui| {
-            // Nine providers do not fit in a row of segments: a pull-down.
-            let labels: Vec<String> = ProviderKind::ALL
-                .iter()
-                .map(|kind| kind.title().to_owned())
-                .collect();
-            let current = ProviderKind::ALL
-                .iter()
-                .position(|kind| *kind == state.kind())
-                .unwrap_or_default();
-            if let Some(index) = kit::menu_picker_fitted(ui, 220.0, &labels, current, true) {
-                state.select(ProviderKind::ALL[index]);
+            // A chip for each provider, a green dot on those with a key ready.
+            let store = AiKeyStore::shared();
+            let current = state.kind();
+            let mut chosen = None;
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
+                for kind in ProviderKind::ALL {
+                    let ready =
+                        !kind.needs_key() || store.is_configured(kind) || kind.env_key_present();
+                    let ready = ready && kind.needs_key();
+                    if provider_chip(ui, kind, kind == current, ready) {
+                        chosen = Some(kind);
+                    }
+                }
+            });
+            if let Some(kind) = chosen {
+                state.select(kind);
                 state.autosave.touch();
             }
-            ui.add_space(8.0);
+            kit::divider(ui);
             let kind = state.kind();
             let mut model = state.draft.model(kind);
             let suggestion = kind.default_model();

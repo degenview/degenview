@@ -396,7 +396,7 @@ impl SettingsSection {
             Self::CoinMarketCap => Icon::CoinMarketCapMark,
             Self::SecEdgar => Icon::SecEdgarMark,
             Self::DataSources => Icon::DocText,
-            Self::Ai => Icon::Sparkles,
+            Self::Ai => Icon::Doji,
             Self::Notifications => Icon::BellBadge,
             Self::Webhooks => Icon::ArrowUpRightSquare,
             Self::Snapshots => Icon::Camera,
@@ -601,7 +601,7 @@ pub fn show(
                 &mut page,
                 section,
                 tr!(
-                    "Describe a change and an AI model edits your Pine script, using your own API key."
+                    "Choose the AI behind Doji and the Pine assistant, with your own key, and what Doji may do on its own."
                 ),
                 |ui| {
                     crate::ui::settings::ai::body(
@@ -609,16 +609,19 @@ pub fn show(
                         &mut forms.ai,
                         &AiSettingsInput {
                             prefs: &form_inputs.ai_prefs,
+                            doji_always_allow: input.mcp.settings.in_app_always_allow,
                         },
                         &mut ai_actions,
                     )
                 },
             );
-            actions.extend(
-                ai_actions
-                    .into_iter()
-                    .map(|action| SettingsAction::Form(FormAction::Ai(action))),
-            );
+            actions.extend(ai_actions.into_iter().map(|action| match action {
+                // Sealed with the MCP settings, so it goes where those are kept.
+                crate::ui::settings::ai::AiAction::SetDojiAlwaysAllow(always) => {
+                    SettingsAction::Mcp(crate::model::mcp::McpAction::SetInAppAlwaysAllow(always))
+                }
+                action => SettingsAction::Form(FormAction::Ai(action)),
+            }));
         }
         SettingsSection::SecEdgar => {
             page_shell(
@@ -1152,8 +1155,8 @@ mod tests {
             for _ in 0..3 {
                 last = Some(screen.run(Vec::new(), |ui| {
                     let mut page = ui.new_child(egui::UiBuilder::new().max_rect(ui.max_rect()));
-                    page_shell(&mut page, SettingsSection::Ai, "Describe a change and an AI model edits your Pine script, using your own API key.", |ui| {
-                        ai::body(ui, &mut state, &AiSettingsInput { prefs: &prefs }, &mut actions)
+                    page_shell(&mut page, SettingsSection::Ai, "Choose the AI behind Doji and the Pine assistant, with your own key, and what Doji may do on its own.", |ui| {
+                        ai::body(ui, &mut state, &AiSettingsInput { prefs: &prefs, doji_always_allow: false }, &mut actions)
                     });
                 }));
             }
@@ -1163,6 +1166,55 @@ mod tests {
             );
             if gallery_dir().is_some() {
                 screen.save(&format!("settings-ai-{name}"), last.expect("a frame"));
+            }
+        }
+    }
+
+    /// The AI page with its provider chips and the permission switch, on and off, and the switch
+    /// reporting what it was turned to.
+    #[test]
+    fn the_ai_page_offers_the_providers_and_the_permission_switch() {
+        use crate::service::llm::prefs::AiPrefs;
+        use crate::ui::render_tests::{Screen, gallery_dir};
+        use crate::ui::settings::ai::{self, AiAction, AiSettingsInput};
+        use crate::ui::theme::AppTheme;
+        let _theme = crate::ui::theme::RestoreDefaultTheme;
+        for (name, always) in [("asks", false), ("always", true)] {
+            let mut screen = Screen::new(WINDOW_SIZE - Vec2::new(SIDEBAR_WIDTH, 0.0));
+            theme::apply(&screen.ctx, AppTheme::Dark);
+            let prefs = AiPrefs {
+                provider: crate::service::llm::ProviderKind::DeepSeek,
+                ..AiPrefs::default()
+            };
+            let mut state = ai::AiSettingsState::default();
+            let mut actions: Vec<AiAction> = Vec::new();
+            let mut last = None;
+            for _ in 0..3 {
+                last = Some(screen.run(Vec::new(), |ui| {
+                    let mut page = ui.new_child(egui::UiBuilder::new().max_rect(ui.max_rect()));
+                    page_shell(&mut page, SettingsSection::Ai, "AI", |ui| {
+                        ai::body(
+                            ui,
+                            &mut state,
+                            &AiSettingsInput {
+                                prefs: &prefs,
+                                doji_always_allow: always,
+                            },
+                            &mut actions,
+                        )
+                    });
+                }));
+            }
+            let words = Screen::words(last.as_ref().expect("a frame"));
+            for word in ["DeepSeek", "Google Gemini"] {
+                assert!(words.iter().any(|text| text == word), "{word}: {words:?}");
+            }
+            assert!(actions.is_empty());
+            if gallery_dir().is_some() {
+                screen.save(
+                    &format!("settings-ai-permissions-{name}"),
+                    last.expect("a frame"),
+                );
             }
         }
     }

@@ -69,17 +69,18 @@ pub(super) fn show(
     let running = host.is_running();
     let stick = !host.view().items.is_empty() || running;
     let mut draft_example = None;
-    // The bar takes room of its own: a floating one lies over the bubbles.
-    ui.scope(|ui| {
-        kit::scroll::keep_bars_visible(ui);
-        egui::ScrollArea::vertical()
-            .id_salt("doji-transcript")
-            .auto_shrink([false, false])
-            .stick_to_bottom(stick)
+    // What Doji needs before it can answer (a key, a sign-in, the disclosure) is pinned under the
+    // chat, not drawn in it: a long chat scrolls to its end, and a card at the top would be out of
+    // sight exactly when the user switches source mid-chat and wonders why Send is grey.
+    let pinned =
+        host.problem().is_some() || !host.disclosed() || pending.iter().any(|view| view.in_app);
+    if pinned {
+        egui::Panel::bottom(Id::unique("doji-pinned"))
+            .frame(egui::Frame::NONE)
+            .show_separator_line(false)
+            .resizable(false)
             .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.spacing_mut().item_spacing.y = 10.0;
-                ui.add_space(8.0);
+                ui.spacing_mut().item_spacing.y = 8.0;
                 if let Some(problem) = host.problem()
                     && setup_card(ui, &problem_text(&problem), problem.is_in_settings())
                 {
@@ -88,56 +89,114 @@ pub(super) fn show(
                 if !host.disclosed() && disclosure_card(ui, host.source()) {
                     host.set_disclosed();
                 }
-                let view = host.view();
-                if view.items.is_empty() && !running {
-                    draft_example = empty_state(ui, host.mode());
-                }
-                let mut index = 0;
-                while index < view.items.len() {
-                    match &view.items[index] {
-                        Item::User(text) => user_message(ui, text),
-                        Item::Assistant(text) => {
-                            assistant_message(ui, Id::unique(("doji-reply", index)), text);
-                        }
-                        Item::Tool(_) => {
-                            // Consecutive tool calls are one section, shut until it is opened.
-                            let end = view.items[index..]
-                                .iter()
-                                .position(|item| !matches!(item, Item::Tool(_)))
-                                .map_or(view.items.len(), |gap| index + gap);
-                            let steps: Vec<&ToolStep> = view.items[index..end]
-                                .iter()
-                                .filter_map(|item| match item {
-                                    Item::Tool(step) => Some(step),
-                                    _ => None,
-                                })
-                                .collect();
-                            tool_group(ui, Id::unique(("doji-tools", index)), &steps);
-                            index = end;
-                            continue;
-                        }
-                        Item::Notice(notice) => notice_line(ui, notice),
-                    }
-                    index += 1;
-                }
-                if running {
-                    if view.streaming.trim().is_empty() {
-                        thinking(ui, host.is_stopping());
-                    } else {
-                        assistant_message(ui, Id::unique("doji-streaming"), &view.streaming);
-                    }
-                }
+                // A question of the tools waits for an answer: always in sight, never scrolled
+                // away.
                 for question in pending.iter().filter(|view| view.in_app) {
                     if let Some(answer) = approval_card(ui, question) {
                         output.answer = Some(answer);
                     }
                 }
-                ui.add_space(8.0);
-                if scroll_to_end {
-                    ui.scroll_to_cursor(Some(Align::BOTTOM));
+                ui.add_space(4.0);
+            });
+    }
+    {
+        ui.with_layout(Layout::top_down(Align::Min), |ui| {
+            // The bar takes room of its own: a floating one lies over the bubbles.
+            ui.scope(|ui| {
+                kit::scroll::keep_bars_visible(ui);
+                let scrolled = egui::ScrollArea::vertical()
+                    .id_salt("doji-transcript")
+                    .auto_shrink([false, false])
+                    .stick_to_bottom(stick)
+                    .show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.spacing_mut().item_spacing.y = 10.0;
+                        ui.add_space(8.0);
+                        let view = host.view();
+                        if view.items.is_empty() && !running {
+                            draft_example = empty_state(ui, host.mode());
+                        }
+                        let mut index = 0;
+                        while index < view.items.len() {
+                            match &view.items[index] {
+                                Item::User(text) => user_message(ui, text),
+                                Item::Assistant(text) => {
+                                    assistant_message(ui, Id::unique(("doji-reply", index)), text);
+                                }
+                                Item::Tool(_) => {
+                                    // Consecutive tool calls are one section, shut until it is opened.
+                                    let end = view.items[index..]
+                                        .iter()
+                                        .position(|item| !matches!(item, Item::Tool(_)))
+                                        .map_or(view.items.len(), |gap| index + gap);
+                                    let steps: Vec<&ToolStep> = view.items[index..end]
+                                        .iter()
+                                        .filter_map(|item| match item {
+                                            Item::Tool(step) => Some(step),
+                                            _ => None,
+                                        })
+                                        .collect();
+                                    tool_group(ui, Id::unique(("doji-tools", index)), &steps);
+                                    index = end;
+                                    continue;
+                                }
+                                Item::Notice(notice) => notice_line(ui, notice),
+                            }
+                            index += 1;
+                        }
+                        if running {
+                            if view.streaming.trim().is_empty() {
+                                thinking(ui, host.is_stopping());
+                            } else {
+                                assistant_message(
+                                    ui,
+                                    Id::unique("doji-streaming"),
+                                    &view.streaming,
+                                );
+                            }
+                        }
+                        ui.add_space(8.0);
+                        if scroll_to_end {
+                            ui.scroll_to_cursor(Some(Align::BOTTOM));
+                        }
+                    });
+                // Scrolled up into the chat: a button to go back down to the latest.
+                let at_end = scrolled.state.clamped_offset().y + scrolled.inner_rect.height()
+                    >= scrolled.content_size.y - 8.0;
+                if stick && !at_end && scrolled.content_size.y > scrolled.inner_rect.height() {
+                    let centre = pos2(
+                        scrolled.inner_rect.center().x,
+                        scrolled.inner_rect.bottom() - 20.0,
+                    );
+                    let spot = Rect::from_center_size(centre, vec2(30.0, 30.0));
+                    let response = ui
+                        .interact(spot, scrolled.id.with("latest"), Sense::click())
+                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                        .on_hover_text(tr!("Latest message"));
+                    let painter = ui.painter();
+                    painter.circle(
+                        centre,
+                        15.0,
+                        if response.hovered() {
+                            theme::chrome()
+                        } else {
+                            theme::background()
+                        },
+                        egui::Stroke::new(1.0, theme::border()),
+                    );
+                    icons::paint(
+                        painter,
+                        Rect::from_center_size(centre, vec2(12.0, 12.0)),
+                        Icon::ChevronDown,
+                        theme::text_primary(),
+                    );
+                    if response.clicked() {
+                        state.scroll_to_end = true;
+                    }
                 }
             });
-    });
+        });
+    }
     if let Some(text) = draft_example {
         *host.draft() = text.to_owned();
         state.focus_box = true;
@@ -559,47 +618,69 @@ fn setup_card(ui: &mut Ui, problem: &str, settings: bool) -> bool {
     clicked
 }
 
-/// The empty chat: what Doji is for, and three things to try. Returns the one picked.
+/// The empty chat: Doji's mark, a greeting, what it is for, and three things to try. Returns the
+/// one picked.
 fn empty_state(ui: &mut Ui, mode: Mode) -> Option<&'static str> {
-    ui.add_space(6.0);
-    ui.horizontal(|ui| {
-        icons::inline(ui, Icon::Doji, 26.0, theme::text_tertiary());
+    ui.add_space(14.0);
+    ui.vertical_centered(|ui| {
+        ui.spacing_mut().item_spacing.y = 6.0;
+        icons::inline(ui, Icon::Doji, 40.0, theme::text_primary());
+        ui.add(
+            egui::Label::new(kit::text(
+                tr!("Hi, I'm Doji"),
+                kit::size::TITLE2,
+                kit::SEMIBOLD,
+                theme::text_primary(),
+            ))
+            .selectable(false),
+        );
+        ui.add(
+            egui::Label::new(kit::text(
+                match mode {
+                    Mode::Ask => {
+                        tr!("Ask about any chart you have open. Nothing is changed in Ask mode.")
+                    }
+                    Mode::Act => tr!(
+                        "Ask for analysis, drawings and Pine scripts. Deleting anything or placing an order asks you first."
+                    ),
+                },
+                kit::size::BODY,
+                kit::REGULAR,
+                theme::text_secondary(),
+            ))
+            .wrap(),
+        );
     });
-    ui.add(
-        egui::Label::new(kit::text(
-            match mode {
-                Mode::Ask => tr!("Ask about any chart you have open. Nothing is changed in Ask mode."),
-                Mode::Act => tr!(
-                    "Ask for analysis, drawings and Pine scripts. Deleting anything or placing an order asks you first."
-                ),
-            },
-            kit::size::BODY,
-            kit::REGULAR,
-            theme::text_secondary(),
-        ))
-        .wrap(),
-    );
+    ui.add_space(8.0);
     ui.spacing_mut().item_spacing.y = 6.0;
     let mut picked = None;
-    for example in examples(mode) {
-        if suggestion(ui, example) {
+    for (example, icon) in examples(mode).into_iter().zip(example_icons(mode)) {
+        if suggestion(ui, icon, example) {
             picked = Some(example);
         }
     }
     picked
 }
 
-fn suggestion(ui: &mut Ui, text: &str) -> bool {
+/// A picture for each of `examples`.
+fn example_icons(mode: Mode) -> [Icon; 3] {
+    match mode {
+        Mode::Ask => [Icon::BarChart, Icon::Compare, Icon::AngleBrackets],
+        Mode::Act => [Icon::Ruler, Icon::AngleBrackets, Icon::Bell],
+    }
+}
+
+fn suggestion(ui: &mut Ui, icon: Icon, text: &str) -> bool {
     let galley = kit::galley_rows(
         ui,
         text,
         kit::size::BODY,
         kit::REGULAR,
         theme::text_primary(),
-        (ui.available_width() - 40.0).max(60.0),
-        4,
+        (ui.available_width() - 72.0).max(60.0),
+        6,
     );
-    let height = (galley.size().y + 16.0).max(34.0);
+    let height = (galley.size().y + 18.0).max(40.0);
     let (rect, response) =
         ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::click());
     let painter = ui.painter();
@@ -610,8 +691,14 @@ fn suggestion(ui: &mut Ui, text: &str) -> bool {
         egui::Stroke::new(1.0, kit::hairline()),
         egui::StrokeKind::Inside,
     );
+    icons::paint(
+        painter,
+        Rect::from_center_size(pos2(rect.left() + 22.0, rect.center().y), vec2(16.0, 16.0)),
+        icon,
+        theme::text_secondary(),
+    );
     painter.galley(
-        pos2(rect.left() + 12.0, rect.center().y - galley.size().y / 2.0),
+        pos2(rect.left() + 42.0, rect.center().y - galley.size().y / 2.0),
         galley,
         theme::text_primary(),
     );

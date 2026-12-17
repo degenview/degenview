@@ -638,6 +638,12 @@ msgstr ""
 msgid "A row is too long or has too many columns. Is a quote left open?"
 msgstr ""
 
+#: src/ui/settings/ai.rs
+msgid ""
+"A script, a web page or a news item it reads could steer it. Keep this off "
+"unless you trust what it reads."
+msgstr ""
+
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "A second background, behind the other set of levels."
 msgstr ""
@@ -2323,6 +2329,10 @@ msgstr ""
 
 #: src/ui/settings/brokers.rs
 msgid "Ask before cancelling a single order"
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Ask before changing things"
 msgstr ""
 
 #: src/ui/settings/mcp/server.rs
@@ -4100,6 +4110,12 @@ msgstr ""
 
 #: src/ui/portfolio/tab/bar.rs
 msgid "Choose portfolio"
+msgstr ""
+
+#: src/ui/settings/window.rs
+msgid ""
+"Choose the AI behind Doji and the Pine assistant, with your own key, and what "
+"Doji may do on its own."
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -6651,12 +6667,6 @@ msgstr ""
 msgid "Describe a change"
 msgstr ""
 
-#: src/ui/settings/window.rs
-msgid ""
-"Describe a change and an AI model edits your Pine script, using your own API "
-"key."
-msgstr ""
-
 #: src/pine_studio/ai/panel.rs
 msgid "Describe a change to {script}."
 msgstr ""
@@ -6906,8 +6916,19 @@ msgstr ""
 msgid "Doji"
 msgstr ""
 
+#: src/ui/settings/ai.rs
+msgid ""
+"Doji asks first before it deletes charts, drawings, alerts or watchlists, "
+"saves over a script, or places or changes a paper order. Turn this off to "
+"always allow them."
+msgstr ""
+
 #: src/ui/doji/transcript.rs
 msgid "Doji kept repeating the same call and was stopped."
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Doji now acts without asking"
 msgstr ""
 
 #: src/ui/doji/transcript.rs
@@ -9345,6 +9366,10 @@ msgstr ""
 msgid "Hex color"
 msgstr ""
 
+#: src/ui/doji/transcript.rs
+msgid "Hi, I'm Doji"
+msgstr ""
+
 #: src/model/chart/canvas/mod.rs
 msgid "Hidden"
 msgstr ""
@@ -10765,6 +10790,10 @@ msgstr ""
 #: src/ui/pine/logs_view/mod.rs
 #: src/ui/settings/data_sources/detail.rs
 msgid "Latest"
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "Latest message"
 msgstr ""
 
 #: src/ui/settings/data_sources/detail.rs
@@ -14843,6 +14872,10 @@ msgstr ""
 
 #: src/model/mcp/mod.rs
 msgid "Permanently remove watchlists (Favorites cannot be removed)."
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Permissions"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/columns.rs

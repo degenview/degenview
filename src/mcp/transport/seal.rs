@@ -54,12 +54,19 @@ struct Sealed<'a> {
     /// made before the assistant existed still verifies.
     #[serde(skip_serializing_if = "is_default_in_app")]
     in_app: &'a PermissionSet,
+    /// Absent while off, for the same reason.
+    #[serde(skip_serializing_if = "is_false")]
+    in_app_always_allow: bool,
     global: &'a PermissionSet,
     clients: Vec<SealedClient<'a>>,
 }
 
 fn is_default_ceiling(ceiling: &&PermissionSet) -> bool {
     **ceiling == default_remote_ceiling()
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 fn is_default_in_app(permissions: &&PermissionSet) -> bool {
@@ -80,6 +87,7 @@ pub fn seal(
         remote_ceiling: &settings.remote_ceiling,
         require_confirmation: settings.require_confirmation,
         in_app: &settings.in_app,
+        in_app_always_allow: settings.in_app_always_allow,
         global,
         clients: clients
             .iter()
@@ -183,6 +191,7 @@ mod tests {
                 remote_ceiling: &default_remote_ceiling(),
                 require_confirmation: true,
                 in_app: &default_in_app_permissions(),
+                in_app_always_allow: false,
                 global: &default_global_permissions(),
                 clients: Vec::new(),
             })
@@ -273,6 +282,14 @@ mod tests {
         assert!(changed(
             &McpSettings {
                 in_app: PermissionSet::everything(),
+                ..settings.clone()
+            },
+            &global,
+            &clients
+        ));
+        assert!(changed(
+            &McpSettings {
+                in_app_always_allow: true,
                 ..settings.clone()
             },
             &global,

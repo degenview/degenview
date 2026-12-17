@@ -5871,10 +5871,6 @@ msgstr "遞減"
 msgid "Describe a change"
 msgstr "描述一項變更"
 
-#: src/ui/settings/window.rs
-msgid "Describe a change and an AI model edits your Pine script, using your own API key."
-msgstr "描述想要的變更，AI 模型會使用你自己的 API 金鑰編輯你的 Pine 腳本。"
-
 #: src/pine_studio/ai/panel.rs
 msgid "Describe a change to {script}."
 msgstr "描述要對 {script} 做的變更。"
@@ -26040,3 +26036,35 @@ msgstr "側邊欄"
 #: src/ui/doji/body.rs
 msgid "Separate window"
 msgstr "獨立視窗"
+
+#: src/ui/settings/window.rs
+msgid "Choose the AI behind Doji and the Pine assistant, with your own key, and what Doji may do on its own."
+msgstr "選擇 Doji 和 Pine 助手背後的 AI（使用你自己的金鑰），以及 Doji 可以自行執行的操作。"
+
+#: src/ui/settings/ai.rs
+msgid "Permissions"
+msgstr "權限"
+
+#: src/ui/settings/ai.rs
+msgid "Ask before changing things"
+msgstr "更改前先詢問"
+
+#: src/ui/settings/ai.rs
+msgid "Doji asks first before it deletes charts, drawings, alerts or watchlists, saves over a script, or places or changes a paper order. Turn this off to always allow them."
+msgstr "Doji 在刪除圖表、繪圖、提醒或自選清單、覆蓋腳本，或下達、更改模擬訂單之前會先詢問。關閉此項即一律允許。"
+
+#: src/ui/settings/ai.rs
+msgid "Doji now acts without asking"
+msgstr "Doji 現在無需詢問即可操作"
+
+#: src/ui/settings/ai.rs
+msgid "A script, a web page or a news item it reads could steer it. Keep this off unless you trust what it reads."
+msgstr "它讀取的腳本、網頁或新聞可能會誤導它。除非你信任它讀取的內容，否則請保持關閉。"
+
+#: src/ui/settings/ai.rs
+msgid "Hi, I'm Doji"
+msgstr "你好，我是 Doji"
+
+#: src/ui/settings/ai.rs
+msgid "Latest message"
+msgstr "最新訊息"
