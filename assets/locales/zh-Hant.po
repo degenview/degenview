@@ -25806,3 +25806,7 @@ msgstr "API Secret"
 #: src/ui/settings/broker_words.rs
 msgid "64 characters, from Bitvavo's API settings"
 msgstr "64 個字元，來自 Bitvavo 的 API 設定"
+
+#: src/mcp/state.rs
+msgid "Doji"
+msgstr "Doji"

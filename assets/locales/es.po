@@ -25872,3 +25872,7 @@ msgstr "Secreto API"
 #: src/ui/settings/broker_words.rs
 msgid "64 characters, from Bitvavo's API settings"
 msgstr "64 caracteres, de los ajustes de API de Bitvavo"
+
+#: src/mcp/state.rs
+msgid "Doji"
+msgstr "Doji"
