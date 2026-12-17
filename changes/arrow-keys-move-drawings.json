@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "Arrow keys move selected drawings: Left/Right move 1 candle, Up/Down move by price. Locked drawings are not moved. Multiple selected drawings move together in one undo step.",
+      "de": "Pfeiltasten verschieben ausgewählte Zeichnungen: Links/Rechts um 1 Kerze, Hoch/Runter im Preis. Gesperrte Zeichnungen werden nicht verschoben. Mehrere ausgewählte Zeichnungen bewegen sich zusammen in einem Undo-Schritt.",
+      "es": "Las teclas de flecha mueven los dibujos seleccionados: Izquierda/Derecha 1 vela, Arriba/Abajo en precio. Los dibujos bloqueados no se mueven. Varios dibujos seleccionados se mueven juntos en un solo paso de deshacer.",
+      "hi": "तीर कुंजियाँ चयनित चित्रों को ले जाती हैं: बाएँ/दाएँ 1 कैंडल, ऊपर/नीचे कीमत में। लॉक किए गए चित्र नहीं हिलते। एकाधिक चयनित चित्र एक ही पूर्ववत चरण में एक साथ चलते हैं।",
+      "pl": "Klawisze strzałek przesuwają wybrane rysunki: Lewo/Prawo o 1 świecę, Góra/Dół w cenie. Zablokowane rysunki nie są przesuwane. Wiele wybranych rysunków porusza się razem w jednym kroku cofania.",
+      "ru": "Стрелки клавиатуры двигают выбранные рисунки: влево/вправо на 1 свечу, вверх/вниз по цене. Заблокированные рисунки не двигаются. Несколько выбранных рисунков двигаются вместе в одном шаге отмены.",
+      "zh": "方向键移动选中的绘图：左/右移动 1 根 K 线，上/下按价格移动。锁定的绘图不会移动。多个选中的绘图在一个撤销步骤中一起移动。",
+      "zh-Hant": "方向鍵移動選中的繪圖：左/右移動 1 根 K 線，上/下按價格移動。鎖定的繪圖不會移動。多個選中的繪圖在一個復原步驟中一起移動。"
+    }
+  }
+]
