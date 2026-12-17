@@ -8,6 +8,7 @@ use crate::clock::now_ms;
 use crate::host::fundamentals::FundamentalsHost;
 use crate::i18n::tr;
 use crate::mcp::audit::AuditQueue;
+use crate::mcp::backtests::BacktestRegistry;
 use crate::mcp::data::{AppData, DataWorld};
 use crate::mcp::transport::cancel::CallRegistry;
 use crate::mcp::transport::limits::{RateLimiter, RateLimits};
@@ -174,6 +175,7 @@ pub struct McpShared {
     quotes: RwLock<Option<QuoteAccess>>,
     fundamentals: RwLock<Option<FundamentalsHost>>,
     next_quote_owner: AtomicU64,
+    backtests: BacktestRegistry,
 }
 
 impl McpShared {
@@ -205,6 +207,7 @@ impl McpShared {
             quotes: RwLock::new(None),
             fundamentals: RwLock::new(None),
             next_quote_owner: AtomicU64::new(QUOTE_OWNER_BASE),
+            backtests: BacktestRegistry::default(),
         })
     }
 
@@ -448,6 +451,23 @@ impl McpShared {
     #[cfg(test)]
     pub fn set_fear_greed_fetch(&self, fetch: FearGreedFetch) {
         *write(&self.fear_greed_fetch) = fetch;
+    }
+
+    /// The batch backtest jobs of this server.
+    pub fn backtests(&self) -> &BacktestRegistry {
+        &self.backtests
+    }
+
+    /// Points backtest history loading somewhere else (tests serve canned bars).
+    #[cfg(test)]
+    pub fn set_range_fetch(&self, fetch: crate::host::pine::backtest::RangeFetch) {
+        self.backtests.set_range_fetch(fetch);
+    }
+
+    /// Points a backtest's `request.security` somewhere else (tests serve none).
+    #[cfg(test)]
+    pub fn set_security_factory(&self, factory: crate::host::pine::backtest::SecurityFactory) {
+        self.backtests.set_security_factory(factory);
     }
 
     pub fn market_search(&self) -> MarketSearch {

@@ -5,6 +5,7 @@
 //! runs the alert subscriptions.
 
 pub(crate) mod alert_market;
+pub mod backtest;
 pub mod batch;
 pub mod chart;
 #[cfg(test)]

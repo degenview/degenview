@@ -1618,7 +1618,7 @@ fn every_routed_tool_has_a_permission_and_an_unmapped_name_is_not_run() {
 #[test]
 fn the_tool_list_and_its_permissions_are_pinned() {
     use crate::mcp::tools::{DegenViewMcp, required_permission};
-    const TOOLS: [(&str, &str); 67] = [
+    const TOOLS: [(&str, &str); 70] = [
         ("degenview_add_chart", "charts.create"),
         ("degenview_add_data_observations", "data_sources.ingest"),
         ("degenview_add_drawings", "drawings.write"),
@@ -1627,6 +1627,7 @@ fn the_tool_list_and_its_permissions_are_pinned() {
             "degenview_add_pine_script_to_chart",
             "charts.pine_instances.write",
         ),
+        ("degenview_cancel_backtest", "pine.backtests.run"),
         ("degenview_cancel_paper_orders", "paper.orders.cancel"),
         ("degenview_close_paper_positions", "paper.positions.close"),
         ("degenview_compile_pine_script", "pine.diagnostics.read"),
@@ -1636,6 +1637,7 @@ fn the_tool_list_and_its_permissions_are_pinned() {
         ("degenview_delete_drawings", "drawings.delete"),
         ("degenview_delete_price_alert", "alerts.delete"),
         ("degenview_delete_watchlist", "watchlists.delete"),
+        ("degenview_get_backtest", "pine.backtests.run"),
         ("degenview_get_candles", "charts.candles.read"),
         ("degenview_get_chart_snapshot", "charts.snapshot.read"),
         ("degenview_get_data_diagnostics", "data_sources.read"),
@@ -1690,6 +1692,7 @@ fn the_tool_list_and_its_permissions_are_pinned() {
         ("degenview_search_symbols", "markets.read"),
         ("degenview_set_chart_type", "charts.view.write"),
         ("degenview_set_timeframe", "charts.view.write"),
+        ("degenview_start_backtest", "pine.backtests.run"),
         ("degenview_update_drawing", "drawings.write"),
         (
             "degenview_update_pine_instance",
@@ -4154,6 +4157,7 @@ fn a_symbol_may_be_as_long_as_a_formula() {
 }
 
 mod audit;
+mod backtest;
 mod chart_control;
 mod confirmation;
 mod data;

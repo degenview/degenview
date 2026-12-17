@@ -802,7 +802,7 @@ impl DegenViewMcp {
 }
 
 /// Aborts a blocking task when dropped. A no-op once the task has started or finished.
-struct AbortOnDrop(tokio::task::AbortHandle);
+pub(in crate::mcp) struct AbortOnDrop(pub(in crate::mcp) tokio::task::AbortHandle);
 
 impl Drop for AbortOnDrop {
     fn drop(&mut self) {
@@ -814,24 +814,38 @@ impl DegenViewMcp {
     /// Runs a script-library read or compile off the async workers and off the app thread, at
     /// most `PINE_JOBS` at a time. The permission is checked again once the work is done: a
     /// credential revoked meanwhile gets nothing.
-    async fn pine_job<T: Send + 'static>(
+    pub(in crate::mcp) async fn pine_job<T: Send + 'static>(
         &self,
         client: &ClientIdentity,
         permission: Permission,
         job: impl FnOnce(&mut ScriptStore) -> Result<T, McpError> + Send + 'static,
+    ) -> Result<T, CallToolResult> {
+        let shared = self.shared.clone();
+        self.pine_task(client, permission, move || {
+            let mut store = shared.script_store().ok_or_else(|| {
+                McpError::AppUnavailable("The script library is unavailable".into())
+            })?;
+            job(&mut store)
+        })
+        .await
+    }
+
+    /// [`pine_job`](Self::pine_job) for work that needs no script library (a compile of text the
+    /// client sent): the same limit, the same abort when the call is dropped, the same recheck.
+    pub(in crate::mcp) async fn pine_task<T: Send + 'static>(
+        &self,
+        client: &ClientIdentity,
+        permission: Permission,
+        job: impl FnOnce() -> Result<T, McpError> + Send + 'static,
     ) -> Result<T, CallToolResult> {
         let Some(permit) = self.shared.try_pine_job() else {
             return Err(failure(&McpError::ResourceLimit(
                 "Too many script requests are running; try again shortly".into(),
             )));
         };
-        let shared = self.shared.clone();
         let handle = tokio::task::spawn_blocking(move || {
             let _permit = permit;
-            let mut store = shared.script_store().ok_or_else(|| {
-                McpError::AppUnavailable("The script library is unavailable".into())
-            })?;
-            job(&mut store)
+            job()
         });
         // If this call is dropped (the client went away), a job still waiting for a thread is
         // cancelled. One already running finishes and frees its permit; nothing here can stop a
@@ -852,7 +866,7 @@ impl DegenViewMcp {
 
     /// Whether an applied script's source still matches the saved script it came from. The
     /// answer is a courtesy: if the library cannot be read it is `unknown`, not an error.
-    async fn script_status(
+    pub(in crate::mcp) async fn script_status(
         &self,
         client: &ClientIdentity,
         permission: Permission,
