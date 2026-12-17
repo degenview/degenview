@@ -1,0 +1,547 @@
+//! A batch of backtests: every market's candles fetched once, then each (market, parameter set)
+//! run in its own session on two worker threads.
+
+use super::detail::thin_equity;
+use super::liquidation::{Liquidations, liquidations};
+use super::metrics::{RowMetrics, row_metrics, wiped_out};
+use super::run::{SettingOverrides, run_one};
+use crate::clock::now_ms;
+use crate::mcp::types::BacktestInvalidReason;
+use crate::service::{self, provider_message};
+use degenview_market::error::ProviderError;
+use degenview_market::venue::candles::CandleRequest;
+use degenview_market_core::lock::lock;
+use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::market::history::FULL_CANDLES;
+use degenview_market_core::market::session::SessionMode;
+use degenview_market_core::{DataSource, Kline, Timeframe, VenueSymbol};
+use degenview_pine::compiler::program::{CompiledProgram, InputValue, SymbolInfo};
+use degenview_pine::runtime::support::{ChartSpan, SecurityDataProvider, SecurityKey};
+use degenview_pine::strategy::StrategyReport;
+use degenview_pine::syntax::token::DiagnosticCategory;
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+
+use super::super::{KlineSecurityDataProvider, SeriesHold};
+
+/// A row keeps its full report only up to this many trades; past it the metrics stand alone.
+const MAX_DETAILED_TRADES: usize = 20_000;
+/// Trades the kept reports of one job hold in all, over every row. A job keeps up to 200 rows for
+/// two hours, and up to eight jobs are kept: without it, rows just under [`MAX_DETAILED_TRADES`]
+/// would hold millions of trades. A row whose report would pass it keeps its metrics only.
+pub(super) const MAX_JOB_DETAILED_TRADES: usize = 200_000;
+/// Characters a kept trade's order ids and comments keep; a script may write any length.
+pub(super) const MAX_TEXT_CHARS: usize = 256;
+const WORKERS: usize = 2;
+const WARNING_GAPS_FRACTION: f64 = 0.01;
+/// How far an entry may go past the given leverage before the row is invalid: room for the
+/// commission, which the position's size does not include.
+const LEVERAGE_TOLERANCE: f64 = 0.01;
+/// Distinct `request.security` series one row (a market with one input set) may read.
+const MAX_SECURITY_SERIES: usize = 8;
+const OWN_DATA_REASON: &str = "reads your own data, which needs data_sources.read";
+
+/// The candles of a market that open in `[start_ms, end_ms)`: the newest `max` of them.
+pub type RangeFetch = Arc<
+    dyn Fn(DataSource, &str, Timeframe, i64, i64, usize) -> Result<Vec<Kline>, ProviderError>
+        + Send
+        + Sync,
+>;
+
+/// What serves a run's `request.security`, given the job's own hold on the series it reads.
+pub type SecurityFactory =
+    Arc<dyn Fn(&SeriesHold) -> Option<Box<dyn SecurityDataProvider>> + Send + Sync>;
+
+pub fn provider_range_fetch() -> RangeFetch {
+    Arc::new(|source, symbol, timeframe, start_ms, end_ms, max| {
+        service::fetch_candles(&CandleRequest::between(
+            &VenueSymbol::new(source, symbol),
+            timeframe,
+            start_ms,
+            end_ms,
+            max,
+        ))
+    })
+}
+
+/// The production factory: series are fetched over the run and pinned while the job's hold lives.
+pub fn kline_security_factory() -> SecurityFactory {
+    Arc::new(|hold| Some(Box::new(KlineSecurityDataProvider::holding(hold.clone()))))
+}
+
+pub struct JobSpec {
+    pub program: CompiledProgram,
+    pub script_id: Option<String>,
+    pub script_name: String,
+    pub source_hash: String,
+    pub markets: Vec<(DataSource, String)>,
+    pub timeframe: Timeframe,
+    pub from_ms: i64,
+    pub to_ms: i64,
+    pub param_sets: Vec<HashMap<String, InputValue>>,
+    pub param_json: Vec<BTreeMap<String, serde_json::Value>>,
+    pub overrides: SettingOverrides,
+    pub leverage: Option<f64>,
+    pub maintenance_margin_rate: f64,
+    pub split_at: Option<i64>,
+    /// Whether the credential that started the job may read the user's own data
+    /// (`data_sources.read`). Without it a row whose script reaches own data fails.
+    pub own_data_allowed: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum JobStatus {
+    Queued,
+    LoadingData,
+    Running,
+    Done,
+    Failed,
+    Cancelled,
+}
+
+pub struct RowOutcome {
+    pub metrics: RowMetrics,
+    pub liquidations: Option<Liquidations>,
+    pub valid: bool,
+    /// Why the row is invalid; empty for a valid row.
+    pub invalid_reasons: Vec<BacktestInvalidReason>,
+    /// What is worth knowing about the row that leaves it valid.
+    pub warnings: Vec<String>,
+    /// The report, its equity curve thinned to what the detail shows and its ids and comments cut
+    /// to [`MAX_TEXT_CHARS`]; `None` past [`MAX_DETAILED_TRADES`] trades, or once the job's
+    /// [`MAX_JOB_DETAILED_TRADES`] are taken by other rows.
+    pub report: Option<Arc<StrategyReport>>,
+    /// Points the equity curve had before it was thinned: one per bar.
+    pub equity_points_total: usize,
+}
+
+pub struct RowResult {
+    pub market: usize,
+    pub param_set: usize,
+    pub outcome: Result<RowOutcome, String>,
+}
+
+pub struct JobState {
+    pub status: JobStatus,
+    /// Rows finished, whether they came out or failed.
+    pub done: usize,
+    pub total: usize,
+    pub rows: Vec<RowResult>,
+    pub warnings: Vec<String>,
+    /// Whether a row of the job kept values read from the user's own data through
+    /// `request.security`; such a job's rows are shown only to a credential with
+    /// `data_sources.read`. A row whose run reached own data without that grant keeps only the
+    /// reason it failed, so it does not set this.
+    pub reads_own_data: bool,
+}
+
+fn finish_row(state: &Mutex<JobState>, row: RowResult) {
+    let mut state = lock(state);
+    state.rows.push(row);
+    state.done += 1;
+}
+
+/// The `request.security` series one row has read. Each row counts its own: input sets of a
+/// market may read series of their own (a timeframe input), and the cap is on what one run reads.
+#[derive(Default)]
+struct RowSeries {
+    keys: Mutex<HashSet<SecurityKey>>,
+    /// The run asked for a series past [`MAX_SECURITY_SERIES`], so the row fails.
+    over: AtomicBool,
+}
+
+/// Serves a run's `request.security` while it has read at most [`MAX_SECURITY_SERIES`] distinct
+/// series; a series past them gets nothing and marks the row.
+struct Capped {
+    inner: Box<dyn SecurityDataProvider>,
+    series: Arc<RowSeries>,
+}
+
+impl Capped {
+    fn admits(&self, key: &SecurityKey) -> bool {
+        let mut keys = lock(&self.series.keys);
+        if keys.contains(key) {
+            return true;
+        }
+        if keys.len() < MAX_SECURITY_SERIES {
+            keys.insert(key.clone());
+            return true;
+        }
+        self.series.over.store(true, Ordering::SeqCst);
+        false
+    }
+}
+
+fn too_many_series() -> String {
+    format!("uses more than {MAX_SECURITY_SERIES} request.security series")
+}
+
+impl SecurityDataProvider for Capped {
+    fn candles(&self, key: &SecurityKey) -> Option<Vec<Kline>> {
+        if self.admits(key) {
+            self.inner.candles(key)
+        } else {
+            None
+        }
+    }
+
+    fn replay_started(&self) {
+        self.inner.replay_started();
+    }
+
+    fn replay_finished(&self) {
+        self.inner.replay_finished();
+    }
+
+    fn candles_over(&self, key: &SecurityKey, chart: ChartSpan) -> Option<Vec<Kline>> {
+        if self.admits(key) {
+            self.inner.candles_over(key, chart)
+        } else {
+            None
+        }
+    }
+
+    fn data_delay_ms(&self, symbol: &str) -> i64 {
+        self.inner.data_delay_ms(symbol)
+    }
+
+    fn point_in_time(&self, symbol: &str) -> bool {
+        self.inner.point_in_time(symbol)
+    }
+
+    fn grid(&self, symbol: &str) -> Grid {
+        self.inner.grid(symbol)
+    }
+}
+
+/// What is left of a job's trade budget ([`MAX_JOB_DETAILED_TRADES`]), shared by its workers.
+pub(super) struct TradeBudget(AtomicUsize);
+
+impl TradeBudget {
+    pub(super) fn new(trades: usize) -> Self {
+        Self(AtomicUsize::new(trades))
+    }
+
+    /// Takes `trades` from what is left; false, taking nothing, when that is not enough.
+    fn take(&self, trades: usize) -> bool {
+        self.0
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
+                left.checked_sub(trades)
+            })
+            .is_ok()
+    }
+}
+
+/// Whether the market trades around the clock, so that a hole in its bars is missing data. A
+/// market with sessions, weekends or holidays (a stock, a currency pair, a future) has holes for
+/// its closed hours, which say nothing about the data: they make no row invalid. The rule is the
+/// app's own model of the market's hours: its bars close on the UTC clock
+/// ([`DataSource::bar_clock`] is `Grid::Utc`), as on every crypto exchange. `bar_clock` is `None`
+/// for a currency market that shuts at weekends and for a line of figures. Yahoo and Alpaca list
+/// stocks, ETFs, indices, futures and currency pairs only (Yahoo's search drops its crypto
+/// quotes): a crypto ticker typed there anyway (`BTC-USD`) is charted on a stock's session, as
+/// everywhere in the app, so its gaps make no row invalid either.
+pub(super) fn trades_around_the_clock(source: DataSource, symbol: &str) -> bool {
+    source.bar_clock(symbol) == Some(Grid::Utc)
+}
+
+/// Runs the whole job on the calling thread and two workers; returns when it is finished or
+/// cancelled. Rows that finished stay in `state`; a cancelled job starts no further row.
+pub fn run_job(
+    spec: JobSpec,
+    fetch: RangeFetch,
+    security: SecurityFactory,
+    state: Arc<Mutex<JobState>>,
+    cancel: Arc<AtomicBool>,
+) {
+    let budget = TradeBudget::new(MAX_JOB_DETAILED_TRADES);
+    run_job_within(spec, fetch, security, state, cancel, &budget);
+}
+
+/// [`run_job`] with the trade budget given, so a test can make it small.
+pub(super) fn run_job_within(
+    spec: JobSpec,
+    fetch: RangeFetch,
+    security: SecurityFactory,
+    state: Arc<Mutex<JobState>>,
+    cancel: Arc<AtomicBool>,
+    budget: &TradeBudget,
+) {
+    let sets = spec.param_sets.len();
+    {
+        let mut state = lock(&state);
+        state.status = JobStatus::LoadingData;
+        state.total = spec.markets.len() * sets;
+    }
+    let mut loaded: Vec<Option<Vec<Kline>>> = Vec::with_capacity(spec.markets.len());
+    for (market, (source, symbol)) in spec.markets.iter().enumerate() {
+        if cancel.load(Ordering::SeqCst) {
+            break;
+        }
+        let fetched = fetch(
+            *source,
+            symbol,
+            spec.timeframe,
+            spec.from_ms,
+            spec.to_ms,
+            FULL_CANDLES,
+        );
+        let limited = matches!(&fetched, Ok(bars) if bars.len() >= FULL_CANDLES);
+        // A bar that has not closed yet is still moving: the run stops before it.
+        let fetched = fetched.map(|mut bars| {
+            let now = now_ms();
+            let step = spec.timeframe.nominal_ms();
+            while bars.last().is_some_and(|bar| bar.open_time + step > now) {
+                bars.pop();
+            }
+            bars
+        });
+        match fetched {
+            Ok(bars) if !bars.is_empty() => {
+                if limited {
+                    lock(&state).warnings.push(format!(
+                        "{symbol}: the period reaches the limit of {FULL_CANDLES} bars; only the \
+                         newest {FULL_CANDLES} are tested"
+                    ));
+                }
+                loaded.push(Some(bars));
+            }
+            other => {
+                let reason = match other {
+                    Ok(_) => "no candles in the period".to_string(),
+                    Err(error) if error.is_unknown_symbol() => "unknown symbol".to_string(),
+                    Err(error) => {
+                        format!("candles not loaded: {}", provider_message::message(&error))
+                    }
+                };
+                loaded.push(None);
+                for param_set in 0..sets {
+                    finish_row(
+                        &state,
+                        RowResult {
+                            market,
+                            param_set,
+                            outcome: Err(reason.clone()),
+                        },
+                    );
+                }
+            }
+        }
+    }
+    let all_markets_attempted = loaded.len() == spec.markets.len();
+    if all_markets_attempted && loaded.iter().all(Option::is_none) {
+        lock(&state).status = if cancel.load(Ordering::SeqCst) {
+            JobStatus::Cancelled
+        } else {
+            JobStatus::Failed
+        };
+        return;
+    }
+    lock(&state).status = JobStatus::Running;
+
+    let work: Vec<(usize, usize)> = loaded
+        .iter()
+        .enumerate()
+        .filter(|(_, bars)| bars.is_some())
+        .flat_map(|(market, _)| (0..sets).map(move |param_set| (market, param_set)))
+        .collect();
+    // One hold for the job: the series its scripts read stay pinned until the job ends.
+    // Each row reads through a hold of its own, so what one run read (own data above all) is known
+    // per row; every row's hold is kept until the job ends, pinning the series for later rows.
+    let holds: Mutex<Vec<SeriesHold>> = Mutex::new(Vec::new());
+    let next = AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        for _ in 0..WORKERS {
+            scope.spawn(|| {
+                while !cancel.load(Ordering::SeqCst) {
+                    let Some(&(market, param_set)) = work.get(next.fetch_add(1, Ordering::SeqCst))
+                    else {
+                        break;
+                    };
+                    let bars = loaded[market].as_deref().unwrap_or_default();
+                    let hold = SeriesHold::default();
+                    let outcome = catch_unwind(AssertUnwindSafe(|| {
+                        let security = Security {
+                            factory: &security,
+                            hold: &hold,
+                        };
+                        run_row(&spec, market, param_set, bars, security, &cancel)
+                    }))
+                    .unwrap_or_else(|payload| Err(panic_message(payload.as_ref())));
+                    // A run that reached own data is not kept for a credential that may not
+                    // read it; the other rows are this one's no concern. Only a row kept as it
+                    // came out (values, or a script's own error, which may quote them) marks the
+                    // job: one replaced by the reason shows nothing of own data, and its starter
+                    // must be able to read why it failed.
+                    let own = hold.read_own_data();
+                    let keeps_own_data = own && spec.own_data_allowed;
+                    let outcome = if own && !spec.own_data_allowed {
+                        Err(OWN_DATA_REASON.to_string())
+                    } else {
+                        outcome.map(|(outcome, report)| keep_detail(outcome, report, budget))
+                    };
+                    lock(&holds).push(hold);
+                    let mut state = lock(&state);
+                    state.reads_own_data |= keeps_own_data;
+                    state.rows.push(RowResult {
+                        market,
+                        param_set,
+                        outcome,
+                    });
+                    state.done += 1;
+                }
+            });
+        }
+    });
+    drop(holds);
+
+    let mut state = lock(&state);
+    state.status = if cancel.load(Ordering::SeqCst) {
+        JobStatus::Cancelled
+    } else {
+        JobStatus::Done
+    };
+}
+
+fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
+    let detail = payload
+        .downcast_ref::<&str>()
+        .map(|text| text.to_string())
+        .or_else(|| payload.downcast_ref::<String>().cloned())
+        .unwrap_or_else(|| "unknown".to_string());
+    format!("the run panicked: {detail}")
+}
+
+/// What serves a row's `request.security`: the job's factory and the row's hold.
+struct Security<'a> {
+    factory: &'a SecurityFactory,
+    hold: &'a SeriesHold,
+}
+
+/// One row's run and its checks. The report comes back beside the outcome, whose `report` is
+/// still `None`: [`keep_detail`] decides what of it is kept.
+fn run_row(
+    spec: &JobSpec,
+    market: usize,
+    param_set: usize,
+    bars: &[Kline],
+    security: Security<'_>,
+    cancel: &Arc<AtomicBool>,
+) -> Result<(RowOutcome, StrategyReport), String> {
+    let (source, symbol) = &spec.markets[market];
+    let series = Arc::new(RowSeries::default());
+    let provider = (security.factory)(security.hold).map(|inner| {
+        Box::new(Capped {
+            inner,
+            series: Arc::clone(&series),
+        }) as Box<dyn SecurityDataProvider>
+    });
+    let report = run_one(
+        &spec.program,
+        spec.param_sets[param_set].clone(),
+        SymbolInfo::of_market(*source, symbol, SessionMode::default()),
+        spec.timeframe,
+        bars,
+        &spec.overrides,
+        provider,
+        Arc::clone(cancel),
+    );
+    if series.over.load(Ordering::SeqCst) {
+        return Err(too_many_series());
+    }
+    let run = report.map_err(|diagnostic| {
+        if diagnostic.category == DiagnosticCategory::Cancellation {
+            "cancelled".to_string()
+        } else {
+            diagnostic.message
+        }
+    })?;
+    let report = run.report;
+    let metrics = row_metrics(&report, bars, spec.timeframe.nominal_ms(), spec.split_at);
+    let found = spec.leverage.map(|leverage| {
+        liquidations(
+            &report,
+            bars,
+            leverage,
+            spec.maintenance_margin_rate,
+            run.mintick,
+        )
+    });
+    let mut reasons = Vec::new();
+    if found.is_some_and(|found| found.count > 0) {
+        reasons.push(BacktestInvalidReason::Liquidation);
+    }
+    if trades_around_the_clock(*source, symbol) && metrics.gaps_fraction > WARNING_GAPS_FRACTION {
+        reasons.push(BacktestInvalidReason::HistoryGaps);
+    }
+    if spec
+        .leverage
+        .is_some_and(|leverage| metrics.max_entry_leverage > leverage * (1.0 + LEVERAGE_TOLERANCE))
+    {
+        reasons.push(BacktestInvalidReason::PositionAboveLeverage);
+    }
+    if wiped_out(&report) {
+        reasons.push(BacktestInvalidReason::AccountWipedOut);
+    }
+    let outcome = RowOutcome {
+        metrics,
+        liquidations: found,
+        valid: reasons.is_empty(),
+        invalid_reasons: reasons,
+        warnings: Vec::new(),
+        report: None,
+        equity_points_total: report.equity.len(),
+    };
+    Ok((outcome, report))
+}
+
+/// Keeps the row's report when it is within [`MAX_DETAILED_TRADES`] and the job's budget still
+/// holds its trades: its equity thinned, its ids and comments cut. Otherwise the metrics stand
+/// alone and a warning says why.
+fn keep_detail(
+    mut outcome: RowOutcome,
+    mut report: StrategyReport,
+    budget: &TradeBudget,
+) -> RowOutcome {
+    let trades = report.trades.len();
+    if trades > MAX_DETAILED_TRADES {
+        outcome.warnings.push(format!(
+            "{trades} closed trades: too many trades to keep the report (at most \
+             {MAX_DETAILED_TRADES}); the metrics stand"
+        ));
+        return outcome;
+    }
+    if !budget.take(trades) {
+        outcome.warnings.push(format!(
+            "{trades} closed trades: too many trades to keep the report (the job keeps at most \
+             {MAX_JOB_DETAILED_TRADES} over all its rows); the metrics stand"
+        ));
+        return outcome;
+    }
+    report.equity = thin_equity(&report.equity);
+    for trade in &mut report.trades {
+        for text in [
+            &mut trade.entry_id,
+            &mut trade.exit_id,
+            &mut trade.entry_comment,
+            &mut trade.exit_comment,
+        ] {
+            cut_text(text);
+        }
+    }
+    for trade in &mut report.open_trades {
+        cut_text(&mut trade.entry_id);
+        cut_text(&mut trade.entry_comment);
+    }
+    outcome.report = Some(Arc::new(report));
+    outcome
+}
+
+/// Cuts `text` to [`MAX_TEXT_CHARS`] characters, on a character boundary.
+pub(super) fn cut_text(text: &mut String) {
+    if let Some((end, _)) = text.char_indices().nth(MAX_TEXT_CHARS) {
+        text.truncate(end);
+    }
+}
