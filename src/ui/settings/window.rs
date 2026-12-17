@@ -514,10 +514,9 @@ pub fn show_page(
         .unwrap_or(0);
     if let Some(index) =
         kit::menu_picker_fitted(&mut top, PAGE_PICKER_MIN_WIDTH, &labels, selected, true)
+        && let Some(chosen) = sections.get(index)
     {
-        if let Some(chosen) = sections.get(index) {
-            state.section = *chosen;
-        }
+        state.section = *chosen;
     }
     let mut page = page.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(
         Pos2::new(full.left(), full.top() + PAGE_PICKER_HEIGHT),
@@ -555,14 +554,14 @@ fn page_body(
     form_inputs: &FormInputs,
     actions: &mut Vec<SettingsAction>,
 ) {
-    // The body below was written against a local `page` it could re-borrow (`&mut page`), so the
+    // The body below was written against a local `page` it could re-borrow (`&mut *page`), so the
     // parameter is shadowed by one; the caller still sees everything drawn into the same `Ui`.
     let mut page = page;
     let section = state.section;
     match section {
         SettingsSection::Appearance => {
             page_shell(
-                &mut page,
+                &mut *page,
                 section,
                 tr!("Choose how DegenView looks across every window and chart."),
                 |ui| {
@@ -607,7 +606,7 @@ fn page_body(
         SettingsSection::Graphics => {
             let mut graphics_actions = Vec::new();
             page_shell(
-                &mut page,
+                &mut *page,
                 section,
                 tr!("If the mouse feels sticky inside DegenView, try turning VSync off."),
                 |ui| {
@@ -623,7 +622,7 @@ fn page_body(
         }
         SettingsSection::PineStudio => {
             crate::ui::settings::pine_studio::page(
-                &mut page,
+                &mut *page,
                 section,
                 &mut state.pine_studio,
                 input.editor_themes,
@@ -631,7 +630,7 @@ fn page_body(
         }
         SettingsSection::Alpaca => {
             page_shell(
-                &mut page,
+                &mut *page,
                 section,
                 tr!("Connect Alpaca to chart US stocks and ETFs in DegenView."),
                 |ui| api_keys::alpaca_body(ui, &mut forms.api_keys),
@@ -639,7 +638,7 @@ fn page_body(
         }
         SettingsSection::Oanda => {
             page_shell(
-                &mut page,
+                &mut *page,
                 section,
                 tr!("Connect Oanda to chart forex, metals and index CFDs in DegenView."),
                 |ui| api_keys::oanda_body(ui, &mut forms.api_keys),
@@ -648,7 +647,7 @@ fn page_body(
         SettingsSection::Tiingo => {
             let mut tiingo_actions = Vec::new();
             page_shell(
-                &mut page,
+                &mut *page,
                 section,
                 tr!(
                     "Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with their history kept on this computer."
@@ -662,7 +661,7 @@ fn page_body(
         }
         SettingsSection::Brokers => {
             page_shell(
-                &mut page,
+                &mut *page,
                 section,
                 tr!(
                     "Connect a broker to trade for real from your charts. Paper trading is separate."
@@ -680,7 +679,7 @@ fn page_body(
         }
         SettingsSection::CoinMarketCap => {
             page_shell(
-                &mut page,
+                &mut *page,
                 section,
                 tr!("Market sentiment charts, with optional higher API rate limits."),
                 |ui| api_keys::coinmarketcap_body(ui, &mut forms.api_keys),
@@ -689,7 +688,7 @@ fn page_body(
         SettingsSection::Ai => {
             let mut ai_actions = Vec::new();
             page_shell(
-                &mut page,
+                &mut *page,
                 section,
                 tr!(
                     "Describe a change and an AI model edits your Pine script, using your own API key."
@@ -713,7 +712,7 @@ fn page_body(
         }
         SettingsSection::SecEdgar => {
             page_shell(
-                &mut page,
+                &mut *page,
                 section,
                 tr!("Load earnings dates and company filings from the SEC."),
                 |ui| {
@@ -730,7 +729,7 @@ fn page_body(
         SettingsSection::DataSources => {
             let mut data_actions = Vec::new();
             page_shell(
-                &mut page,
+                &mut *page,
                 section,
                 tr!("Chart your own data. Each series is a symbol like CUSTOM:NAME."),
                 |ui| {
@@ -747,7 +746,7 @@ fn page_body(
         SettingsSection::Network => {
             let mut network_actions = Vec::new();
             page_shell(
-                &mut page,
+                &mut *page,
                 section,
                 tr!("Configure the proxy and DNS resolver DegenView uses for network connections."),
                 |ui| {
@@ -763,7 +762,7 @@ fn page_body(
         }
         SettingsSection::Notifications => {
             page_shell(
-                &mut page,
+                &mut *page,
                 section,
                 tr!("Choose how DegenView delivers price alerts and check on background delivery."),
                 |ui| notifications_page(ui, input, &mut *actions),
@@ -772,7 +771,7 @@ fn page_body(
         SettingsSection::Storage => {
             let mut storage_actions = Vec::new();
             page_shell(
-                &mut page,
+                &mut *page,
                 section,
                 tr!("Logos and lookups saved on this computer so they appear instantly."),
                 |ui| storage::body(ui, &mut state.storage, &mut storage_actions),
@@ -781,15 +780,18 @@ fn page_body(
         }
         SettingsSection::Mcp => {
             let mut mcp_actions = Vec::new();
-            page_shell(&mut page, section, crate::platform::mcp_page_hint(), |ui| {
-                mcp::body(ui, &mut state.mcp, &input.mcp, &mut mcp_actions)
-            });
+            page_shell(
+                &mut *page,
+                section,
+                crate::platform::mcp_page_hint(),
+                |ui| mcp::body(ui, &mut state.mcp, &input.mcp, &mut mcp_actions),
+            );
             actions.extend(mcp_actions.into_iter().map(SettingsAction::Mcp));
         }
         SettingsSection::Snapshots => {
             let mut snapshot_actions = Vec::new();
             page_shell(
-                &mut page,
+                &mut *page,
                 section,
                 tr!("Share a picture of a chart, and choose what it shows."),
                 |ui| {
@@ -804,7 +806,7 @@ fn page_body(
             actions.extend(snapshot_actions.into_iter().map(SettingsAction::Snapshots));
         }
         SettingsSection::About => {
-            let about = crate::ui::settings::about::show(&mut page, input.updates);
+            let about = crate::ui::settings::about::show(&mut *page, input.updates);
             if about.quit {
                 actions.push(SettingsAction::QuitForUpdate);
             }
@@ -817,7 +819,7 @@ fn page_body(
         }
         SettingsSection::Sync => {
             page_shell(
-                &mut page,
+                &mut *page,
                 section,
                 tr!(
                     "Keep your watchlists, layouts, drawings, templates, scripts, portfolios and paper trading the same on every Mac."
@@ -828,7 +830,7 @@ fn page_body(
         SettingsSection::Webhooks => {
             let mut webhook_actions = Vec::new();
             page_shell(
-                &mut page,
+                &mut *page,
                 section,
                 tr!(
                     "Send alert messages to external HTTP endpoints, such as a trading bot or a chat channel."

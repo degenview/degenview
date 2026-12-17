@@ -223,6 +223,7 @@ const EVERY_MODULE: &[&str] = &[
     "graphics",
     "host",
     "http_server",
+    "i18n",
     "ingest",
     "mcp",
     "model",
