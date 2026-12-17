@@ -1164,7 +1164,7 @@ mod values_tooltip;
 mod view;
 mod width_cache;
 mod zoom_rect;
-pub use bar_marker::Scrolled;
+pub use bar_marker::{Scrolled, TimeSpan};
 pub use zoom_rect::{ViewMove, ViewStep};
 mod logs_range;
 mod time_axis;

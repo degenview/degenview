@@ -8,8 +8,8 @@
 use crate::i18n::tr;
 use crate::model::pine::instance::PineInstance;
 use crate::model::pine::logs_view::{LogsPrefs, SourceTarget};
-use crate::ui::Scrolled;
 use crate::ui::pine::logs_view::{self as logs_view, Feed, LogsAction, ScriptEntry};
+use crate::ui::{Scrolled, TimeSpan};
 use crate::workspace::*;
 use degenview_pine::logs::{LogEvent, LogHistory};
 
@@ -225,12 +225,13 @@ impl ChartWorkspace {
         let Some((_, event)) = self.selected_log(chart_id, sequence) else {
             return;
         };
-        self.scroll_chart_to(chart_id, event.bar_time_ms);
+        self.scroll_chart_to(chart_id, TimeSpan::at(event.bar_time_ms));
     }
 
-    /// Takes the chart to the bar holding `time_ms`. A bar older than the candles held is not
-    /// fetched for: paging older history starts the script over and clears its messages.
-    fn scroll_chart_to(&mut self, chart_id: u64, time_ms: i64) {
+    /// Takes the chart to `span` (a logged bar, a trade from the strategy report). A bar older
+    /// than the candles held is not fetched for: paging older history starts the script over and
+    /// clears its messages and trades.
+    pub(in crate::workspace) fn scroll_chart_to(&mut self, chart_id: u64, span: TimeSpan) {
         let Some(index) = self.chart_index(chart_id) else {
             return;
         };
@@ -238,7 +239,7 @@ impl ChartWorkspace {
         let chart = &mut self.charts[index];
         let replay_ms = self.replay.cut_for(chart, self.shared_timeframe);
         let candles = displayed_candles(&chart.candles, replay_ms);
-        match chart.chart.scroll_to_time(time_ms, candles) {
+        match chart.chart.scroll_to_span(span, candles) {
             Scrolled::Done => {}
             Scrolled::BeforeHistory => self.say(
                 tr!("That bar is older than the candles this chart holds, so it went to the oldest bar."),

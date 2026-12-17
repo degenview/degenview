@@ -272,7 +272,9 @@ Read [chart overlays](../chart-overlays.md) first.
   `pineLogs.prefs`).
 - Strategy report panel (under the charts): also a view, reads `ChartCard::current_pine_status` of one
   strategy instance each frame and draws `pine_studio::drawer::report`; never saved, closed with its
-  chart ([Chart context menus](../chart-context-menu.md#strategy-report)).
+  chart ([Chart context menus](../chart-context-menu.md#strategy-report)). A clicked trade comes back
+  as `ReportAction::ShowTrade(TimeSpan)` and scrolls the chart with `ChartCard::scroll_to_span`
+  ([scrolling to a bar](../chart-navigation.md#scrolling-to-a-bar)).
 - Saved scripts reach a chart two ways, both via `ui::pine::script_catalog` (saved indicators/strategies
   by name, re-read at most every 2 s, only while a menu or the Scripts page is open; never call
   `ScriptStore::all_scripts` per frame):

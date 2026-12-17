@@ -18,6 +18,23 @@ use std::time::{Duration, Instant};
 /// How long the marker stays up.
 pub const MARKER_LIFETIME: Duration = Duration::from_secs(5);
 
+/// The times a scroll goes to: one moment, or a stretch such as a trade from its entry to its exit.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct TimeSpan {
+    pub from_ms: i64,
+    /// Where the stretch ends; `None` for a moment, or a trade still open.
+    pub to_ms: Option<i64>,
+}
+
+impl TimeSpan {
+    pub fn at(time_ms: i64) -> Self {
+        Self {
+            from_ms: time_ms,
+            to_ms: None,
+        }
+    }
+}
+
 /// How a scroll to a time ended.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Scrolled {
@@ -34,7 +51,15 @@ impl ChartCard {
     /// Scrolls so the bar holding `time_ms` sits in the middle of the view, and marks it. A time
     /// past the newest bar means the newest. The bars are the ones the chart draws: a price-based
     /// type's constructed bars, where scripts run and write their messages, else `candles`.
+    #[cfg(test)]
     pub fn scroll_to_time(&mut self, time_ms: i64, candles: &[Kline]) -> Scrolled {
+        self.scroll_to_span(TimeSpan::at(time_ms), candles)
+    }
+
+    /// Scrolls to `span` and marks the bar it starts on: the whole span centred when its bars fit
+    /// in the view as it is zoomed, else its first bar centred (a strategy's trade, which is found
+    /// by where it went in). Times are read as [`Self::scroll_to_time`] reads them.
+    pub fn scroll_to_span(&mut self, span: TimeSpan, candles: &[Kline]) -> Scrolled {
         let constructed = self.constructed.clone();
         let candles = constructed
             .as_ref()
@@ -48,17 +73,32 @@ impl ChartCard {
         // Linked charts follow the move: the frame that draws next measures it from here.
         self.scroll_from.get_or_insert(self.viewport.horizontal);
         let horizontal = &mut self.viewport.horizontal;
-        if time_ms < first.open_time {
+        if span.from_ms < first.open_time {
             horizontal.right_offset = horizontal.offset_limits(axis).1;
             return Scrolled::BeforeHistory;
         }
-        let index = candles
-            .partition_point(|candle| candle.open_time <= time_ms)
-            .saturating_sub(1);
+        let bar_of = |time_ms: i64| {
+            candles
+                .partition_point(|candle| candle.open_time <= time_ms)
+                .saturating_sub(1)
+        };
+        let index = bar_of(span.from_ms);
+        let last = span.to_ms.map_or(index, bar_of).max(index);
+        // The units the span's bars cover, from the left edge of its first to the right edge of
+        // its last; centred as one bar is, about the middle of them.
+        let (left, right) = (
+            axis.units_at(index as f64),
+            axis.units_at(last as f64 + 1.0),
+        );
+        let middle = if right - left <= horizontal.visible as f64 {
+            (left + right) / 2.0
+        } else {
+            axis.units_at(index as f64 + 0.5)
+        };
         // The right edge lies half the bars shown (and half a unit), then the free slots, past
-        // the bar's middle.
+        // the middle.
         let past = (horizontal.visible as f64 + 1.0) / 2.0 + axis.reserved as f64;
-        horizontal.right_offset = axis.offset_at(axis.units_at(index as f64 + 0.5) + past);
+        horizontal.right_offset = axis.offset_at(middle + past);
         horizontal.clamp(axis);
         self.bar_marker = Some((candles[index].open_time, Instant::now()));
         Scrolled::Done
@@ -262,6 +302,61 @@ mod tests {
             (built.klines.len() - 1 - index) as f64 - card.viewport.horizontal.visible as f64 / 2.0;
         let (low, high) = card.viewport.horizontal.offset_limits(built.klines.len());
         assert!((card.viewport.horizontal.right_offset - expected.clamp(low, high)).abs() < 1e-9);
+    }
+
+    /// The bar index in the middle of the view.
+    fn centre(card: &ChartCard, total: usize) -> f64 {
+        let horizontal = card.viewport.horizontal;
+        (total as f64 - 1.0 - horizontal.right_offset) - horizontal.visible as f64 / 2.0
+    }
+
+    #[test]
+    fn a_span_that_fits_is_centred_whole_and_marked_at_its_start() {
+        let bars = candles(1000);
+        let mut card = ChartCard::default();
+        let visible = card.viewport.horizontal.visible as f64;
+        assert!(visible > 30.0, "the default view shows {visible} bars");
+        let span = TimeSpan {
+            from_ms: 400 * 3_600_000,
+            to_ms: Some(420 * 3_600_000),
+        };
+        assert_eq!(card.scroll_to_span(span, &bars), Scrolled::Done);
+        // Bars 400 to 420 cover 400..421: centred about 410.5, which reads as 410 here as one
+        // bar's middle does.
+        let middle = centre(&card, 1000);
+        assert!((middle - 410.0).abs() < 1.0, "centred on {middle}");
+        assert_eq!(card.bar_marker(), Some(400 * 3_600_000));
+    }
+
+    #[test]
+    fn a_span_longer_than_the_view_centres_its_start() {
+        let bars = candles(5000);
+        let mut card = ChartCard::default();
+        let visible = card.viewport.horizontal.visible as i64;
+        let span = TimeSpan {
+            from_ms: 1000 * 3_600_000,
+            to_ms: Some((1000 + visible * 3) * 3_600_000),
+        };
+        assert_eq!(card.scroll_to_span(span, &bars), Scrolled::Done);
+        let middle = centre(&card, 5000);
+        assert!((middle - 1000.0).abs() < 1.0, "centred on {middle}");
+        assert_eq!(card.bar_marker(), Some(1000 * 3_600_000));
+    }
+
+    #[test]
+    fn an_open_span_goes_to_its_start() {
+        let bars = candles(1000);
+        let (mut open, mut moment) = (ChartCard::default(), ChartCard::default());
+        open.scroll_to_span(
+            TimeSpan {
+                from_ms: 300 * 3_600_000,
+                to_ms: None,
+            },
+            &bars,
+        );
+        moment.scroll_to_time(300 * 3_600_000, &bars);
+        assert_eq!(open.viewport.horizontal, moment.viewport.horizontal);
+        assert_eq!(open.bar_marker(), Some(300 * 3_600_000));
     }
 
     #[test]

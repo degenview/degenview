@@ -132,6 +132,11 @@ impl ChartWorkspace {
         match action {
             ReportAction::Close => self.context.report = ReportPane::default(),
             ReportAction::Select(id) => self.context.report.instance = Some(id),
+            ReportAction::ShowTrade(span) => {
+                if let Some(chart) = self.context.report.chart {
+                    self.scroll_chart_to(chart, span);
+                }
+            }
         }
     }
 }

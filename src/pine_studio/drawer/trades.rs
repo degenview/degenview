@@ -1,14 +1,14 @@
 //! The Report tab's closed trades: one row each, newest first, in aligned columns (number, side,
 //! entry to exit, how long it was held, what it made). Hovering a row says when it ran, its orders
-//! and their comments.
+//! and their comments; clicking it asks for the chart to be taken to the trade.
 
 use super::tab_chrome::{self as chrome, card, hairline, panel};
 use crate::i18n::{tr, tr_n};
 use crate::ui::icons::{self, Icon};
 use crate::ui::pine::report::{self, PineReportFormat};
-use crate::ui::{kit, theme};
+use crate::ui::{TimeSpan, kit, theme};
 use degenview_pine::strategy::{StrategyReport, Trade};
-use eframe::egui::{Color32, Galley, Rect, Sense, Ui, Vec2, pos2, vec2};
+use eframe::egui::{Color32, CursorIcon, Galley, Rect, Sense, Ui, Vec2, pos2, vec2};
 use std::sync::Arc;
 
 /// The most trades listed; the rest are counted under the list.
@@ -21,8 +21,9 @@ const SIDE_ICON: f32 = 10.0;
 /// The narrowest the prices may get before the held column, then the prices, give way.
 const MIN_PRICES: f32 = 64.0;
 
-/// The trades card, or a word on where trades will show while there are none.
-pub(super) fn trades_card(ui: &mut Ui, report: &StrategyReport) {
+/// The trades card, or a word on where trades will show while there are none. Returns the trade
+/// clicked, as the stretch of time the chart should show.
+pub(super) fn trades_card(ui: &mut Ui, report: &StrategyReport) -> Option<TimeSpan> {
     if report.trades.is_empty() {
         chrome::caption(ui, tr!("Trades"));
         panel(ui, |ui| {
@@ -40,17 +41,20 @@ pub(super) fn trades_card(ui: &mut Ui, report: &StrategyReport) {
                 theme::text_tertiary(),
             ));
         });
-        return;
+        return None;
     }
     chrome::caption(ui, &tr!("Trades ({count})", count = report.trades.len()));
     let shown: Vec<&Trade> = report.trades.iter().rev().take(TRADE_LIMIT).collect();
     let columns = Columns::measure(ui, &shown);
+    let mut clicked = None;
     card(ui, |ui| {
         for (index, trade) in shown.into_iter().enumerate() {
             if index > 0 {
                 hairline(ui);
             }
-            trade_row(ui, trade, &columns);
+            if trade_row(ui, trade, &columns) {
+                clicked = Some(span(trade));
+            }
         }
     });
     if report.trades.len() > TRADE_LIMIT {
@@ -62,6 +66,15 @@ pub(super) fn trades_card(ui: &mut Ui, report: &StrategyReport) {
                 total = report.trades.len()
             ),
         );
+    }
+    clicked
+}
+
+/// The time a trade covers: from its entry to its exit, or only its entry while it has no exit.
+fn span(trade: &Trade) -> TimeSpan {
+    TimeSpan {
+        from_ms: trade.entry_time,
+        to_ms: (trade.exit_time > 0).then_some(trade.exit_time),
     }
 }
 
@@ -139,10 +152,11 @@ fn profit(trade: &Trade) -> String {
 }
 
 /// One trade: its number and side, where it went in and out, how long it was held, and what it
-/// made. In a narrow card the held column, then the prices, give way to the profit.
-fn trade_row(ui: &mut Ui, trade: &Trade, columns: &Columns) {
+/// made. In a narrow card the held column, then the prices, give way to the profit. Returns
+/// whether it was clicked.
+fn trade_row(ui: &mut Ui, trade: &Trade, columns: &Columns) -> bool {
     let (rect, response) =
-        ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), Sense::hover());
+        ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), Sense::click());
     if response.hovered() {
         ui.painter()
             .rect_filled(rect.shrink2(vec2(4.0, 1.0)), 6.0, theme::ink(10));
@@ -228,7 +242,11 @@ fn trade_row(ui: &mut Ui, trade: &Trade, columns: &Columns) {
             ),
         );
     }
-    response.on_hover_text(hover_text(trade));
+    let clicked = response.clicked();
+    response
+        .on_hover_cursor(CursorIcon::PointingHand)
+        .on_hover_text(hover_text(trade));
+    clicked
 }
 
 #[cfg(test)]
@@ -245,6 +263,24 @@ mod tests {
         assert_eq!(held(&trade(10, 10)), "0 bars");
         assert_eq!(held(&trade(10, 11)), "1 bar");
         assert_eq!(held(&trade(10, 22)), "12 bars");
+    }
+
+    #[test]
+    fn a_trade_spans_its_entry_to_its_exit_and_an_open_one_only_its_entry() {
+        let mut trade = Trade {
+            entry_time: 1_000,
+            exit_time: 5_000,
+            ..Trade::default()
+        };
+        assert_eq!(
+            span(&trade),
+            TimeSpan {
+                from_ms: 1_000,
+                to_ms: Some(5_000)
+            }
+        );
+        trade.exit_time = 0;
+        assert_eq!(span(&trade), TimeSpan::at(1_000));
     }
 
     #[test]
