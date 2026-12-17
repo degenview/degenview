@@ -25,6 +25,9 @@ mod workspace;
 
 use app::DegenViewApp;
 use eframe::egui;
+// The assistant's crate is a dependency from the change that adds it; its first user in the app comes
+// in the next one, which removes this line.
+use degenview_doji as _;
 
 pub use crash_report::{install_panic_hook, note as note_startup};
 pub use sync::transport::native::{CloudKitFactory, NativeApi};
