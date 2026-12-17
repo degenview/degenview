@@ -3,8 +3,8 @@
 # `default-members` is every one of them, so a plain `cargo build` or `cargo test` at the root covers
 # the whole workspace and not only the app package.
 [workspace]
-members = [".", "crates/market-core", "crates/market", "crates/chart-core", "crates/data-core", "crates/data-sqlite", "crates/data", "crates/alert-core", "crates/bars", "crates/pine"]
-default-members = [".", "crates/market-core", "crates/market", "crates/chart-core", "crates/data-core", "crates/data-sqlite", "crates/data", "crates/alert-core", "crates/bars", "crates/pine"]
+members = [".", "crates/market-core", "crates/market", "crates/chart-core", "crates/data-core", "crates/data-sqlite", "crates/data", "crates/alert-core", "crates/bars", "crates/pine", "crates/doji"]
+default-members = [".", "crates/market-core", "crates/market", "crates/chart-core", "crates/data-core", "crates/data-sqlite", "crates/data", "crates/alert-core", "crates/bars", "crates/pine", "crates/doji"]
 
 [workspace.package]
 edition = "2024"
@@ -37,6 +37,8 @@ degenview-alert-core = { path = "crates/alert-core", version = "0.0.0" }
 degenview-bars = { path = "crates/bars", version = "0.0.0" }
 # The Pine engine (docs/architecture/pine.md).
 degenview-pine = { path = "crates/pine", version = "0.0.0" }
+# The assistant Doji: conversation, tool loop and the Claude Code stream (docs/doji.md).
+degenview-doji = { path = "crates/doji", version = "0.0.0" }
 # Custom data sources: what a user's own series is and how it is read (docs/custom-data.md).
 degenview-data = { path = "crates/data", version = "0.0.0" }
 degenview-data-core = { path = "crates/data-core", version = "0.0.0" }

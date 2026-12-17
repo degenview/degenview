@@ -1,0 +1,364 @@
+//! The conversation: who said what, which tools were called and what they answered.
+//!
+//! The shape is the one every provider speaks (a message is a list of blocks; a tool call and its
+//! answer are blocks of two neighbouring messages), so the app maps it to a request without
+//! reinterpreting anything.
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+/// How much Doji may change. `Ask` looks and answers; `Act` also draws, edits and applies.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Mode {
+    #[default]
+    Ask,
+    Act,
+}
+
+/// A picture, as a tool sent it.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct Image {
+    pub media_type: String,
+    /// Base64.
+    pub data: String,
+}
+
+/// A tool the model asked for.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ToolCall {
+    pub id: String,
+    pub name: String,
+    pub input: Value,
+}
+
+/// What a tool answered.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct ToolResult {
+    /// The id of the call this answers.
+    pub id: String,
+    pub content: String,
+    /// Pictures the tool returned. Kept for the next request only: a saved history drops them
+    /// ([`Conversation::without_images`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub images: Vec<Image>,
+    #[serde(default)]
+    pub is_error: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Block {
+    Text { text: String },
+    Image(Image),
+    ToolUse(ToolCall),
+    ToolResult(ToolResult),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Role {
+    User,
+    Assistant,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Message {
+    pub role: Role,
+    pub blocks: Vec<Block>,
+}
+
+impl Message {
+    pub fn user(text: impl Into<String>) -> Self {
+        Self {
+            role: Role::User,
+            blocks: vec![Block::Text { text: text.into() }],
+        }
+    }
+
+    /// What the assistant said and called in one model turn. Empty text is left out.
+    pub fn assistant(text: &str, calls: &[ToolCall]) -> Self {
+        let mut blocks = Vec::with_capacity(calls.len() + 1);
+        if !text.trim().is_empty() {
+            blocks.push(Block::Text {
+                text: text.to_owned(),
+            });
+        }
+        blocks.extend(calls.iter().cloned().map(Block::ToolUse));
+        Self {
+            role: Role::Assistant,
+            blocks,
+        }
+    }
+
+    pub fn tool_results(results: Vec<ToolResult>) -> Self {
+        Self {
+            role: Role::User,
+            blocks: results.into_iter().map(Block::ToolResult).collect(),
+        }
+    }
+
+    /// The text blocks, joined: what a person reads of this message.
+    pub fn text(&self) -> String {
+        let mut out = String::new();
+        for block in &self.blocks {
+            if let Block::Text { text } = block {
+                if !out.is_empty() {
+                    out.push('\n');
+                }
+                out.push_str(text);
+            }
+        }
+        out
+    }
+
+    /// A message the user typed, as opposed to the answers of tools, which are also `User` messages.
+    pub fn is_typed(&self) -> bool {
+        self.role == Role::User
+            && self
+                .blocks
+                .iter()
+                .any(|block| matches!(block, Block::Text { .. } | Block::Image(_)))
+    }
+}
+
+/// Everything said so far in one chat.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Conversation {
+    pub messages: Vec<Message>,
+}
+
+/// The longest title a chat gets from its first question, in characters.
+const TITLE_CHARS: usize = 48;
+
+impl Conversation {
+    pub fn is_empty(&self) -> bool {
+        self.messages.is_empty()
+    }
+
+    pub fn push(&mut self, message: Message) {
+        self.messages.push(message);
+    }
+
+    /// The first thing the user typed, cut to one short line.
+    pub fn title(&self) -> String {
+        let Some(first) = self.messages.iter().find(|m| m.is_typed()) else {
+            return String::new();
+        };
+        let line = first.text();
+        let line = line.lines().find(|l| !l.trim().is_empty()).unwrap_or("");
+        let line = line.trim();
+        if line.chars().count() <= TITLE_CHARS {
+            return line.to_owned();
+        }
+        let mut cut: String = line.chars().take(TITLE_CHARS).collect();
+        if let Some(space) = cut.rfind(' ') {
+            cut.truncate(space);
+        }
+        cut.push('…');
+        cut
+    }
+
+    /// The same conversation with the pictures of tool results gone, which is how it is saved: a
+    /// chart snapshot is large and the next session does not need to see it again.
+    pub fn without_images(&self) -> Self {
+        let mut copy = self.clone();
+        for message in &mut copy.messages {
+            for block in &mut message.blocks {
+                match block {
+                    Block::ToolResult(result) => result.images.clear(),
+                    Block::Image(_) => {}
+                    _ => {}
+                }
+            }
+            message.blocks.retain(|b| !matches!(b, Block::Image(_)));
+        }
+        copy.messages.retain(|m| !m.blocks.is_empty());
+        copy
+    }
+
+    /// Whether every tool call has its answer and the other way round, which every provider checks.
+    /// A conversation that ended mid-call (a crash, an old save) fails this and is repaired with
+    /// [`Conversation::repaired`].
+    pub fn is_consistent(&self) -> bool {
+        self.dangling().is_empty() && self.orphans() == 0
+    }
+
+    /// Ids called whose answer is not in the next message.
+    fn dangling(&self) -> Vec<(usize, String)> {
+        let mut out = Vec::new();
+        for (at, message) in self.messages.iter().enumerate() {
+            if message.role != Role::Assistant {
+                continue;
+            }
+            let answered: Vec<&str> = match self.messages.get(at + 1) {
+                Some(next) if next.role == Role::User => next
+                    .blocks
+                    .iter()
+                    .filter_map(|b| match b {
+                        Block::ToolResult(r) => Some(r.id.as_str()),
+                        _ => None,
+                    })
+                    .collect(),
+                _ => Vec::new(),
+            };
+            for block in &message.blocks {
+                if let Block::ToolUse(call) = block
+                    && !answered.contains(&call.id.as_str())
+                {
+                    out.push((at, call.id.clone()));
+                }
+            }
+        }
+        out
+    }
+
+    /// Answers whose call is not in the message before them.
+    fn orphans(&self) -> usize {
+        let mut count = 0;
+        for (at, message) in self.messages.iter().enumerate() {
+            if message.role != Role::User {
+                continue;
+            }
+            let called: Vec<&str> = match at.checked_sub(1).and_then(|p| self.messages.get(p)) {
+                Some(prev) if prev.role == Role::Assistant => prev
+                    .blocks
+                    .iter()
+                    .filter_map(|b| match b {
+                        Block::ToolUse(c) => Some(c.id.as_str()),
+                        _ => None,
+                    })
+                    .collect(),
+                _ => Vec::new(),
+            };
+            for block in &message.blocks {
+                if let Block::ToolResult(r) = block
+                    && !called.contains(&r.id.as_str())
+                {
+                    count += 1;
+                }
+            }
+        }
+        count
+    }
+
+    /// A consistent copy: calls without an answer get one saying the chat was interrupted, and
+    /// answers without a call are dropped (with a message left empty by that).
+    pub fn repaired(&self) -> Self {
+        let mut copy = self.clone();
+        // Orphans first, so they are not counted as answers of a call added below.
+        let mut at = 0;
+        while at < copy.messages.len() {
+            let called: Vec<String> = match at.checked_sub(1).and_then(|p| copy.messages.get(p)) {
+                Some(prev) if prev.role == Role::Assistant => prev
+                    .blocks
+                    .iter()
+                    .filter_map(|b| match b {
+                        Block::ToolUse(c) => Some(c.id.clone()),
+                        _ => None,
+                    })
+                    .collect(),
+                _ => Vec::new(),
+            };
+            if copy.messages[at].role == Role::User {
+                copy.messages[at]
+                    .blocks
+                    .retain(|b| !matches!(b, Block::ToolResult(r) if !called.contains(&r.id)));
+                if copy.messages[at].blocks.is_empty() {
+                    copy.messages.remove(at);
+                    continue;
+                }
+            }
+            at += 1;
+        }
+        let mut at = 0;
+        while at < copy.messages.len() {
+            if copy.messages[at].role == Role::Assistant {
+                let missing: Vec<String> = copy
+                    .dangling()
+                    .into_iter()
+                    .filter(|(i, _)| *i == at)
+                    .map(|(_, id)| id)
+                    .collect();
+                if !missing.is_empty() {
+                    let fill = missing.into_iter().map(|id| ToolResult {
+                        id,
+                        content: INTERRUPTED.to_owned(),
+                        images: Vec::new(),
+                        is_error: true,
+                    });
+                    match copy.messages.get_mut(at + 1) {
+                        Some(next) if next.role == Role::User => {
+                            let mut blocks: Vec<Block> = fill.map(Block::ToolResult).collect();
+                            blocks.append(&mut next.blocks);
+                            next.blocks = blocks;
+                        }
+                        _ => copy
+                            .messages
+                            .insert(at + 1, Message::tool_results(fill.collect())),
+                    }
+                }
+            }
+            at += 1;
+        }
+        copy
+    }
+
+    /// The conversation cut to at most `max_chars` of text, dropping the oldest exchanges whole.
+    /// Cuts only where the user typed something, so no call is separated from its answer, and always
+    /// keeps the last exchange, however long.
+    pub fn trimmed(&self, max_chars: usize) -> Self {
+        let sizes: Vec<usize> = self.messages.iter().map(Message::weight).collect();
+        let mut total: usize = sizes.iter().sum();
+        if total <= max_chars {
+            return self.clone();
+        }
+        let starts: Vec<usize> = (0..self.messages.len())
+            .filter(|&i| self.messages[i].is_typed())
+            .collect();
+        let Some(&last) = starts.last() else {
+            return self.clone();
+        };
+        let mut from = 0;
+        for &start in &starts {
+            if total <= max_chars || start >= last {
+                break;
+            }
+            // Drop everything before the next typed message.
+            let next = starts.iter().copied().find(|&s| s > start).unwrap_or(last);
+            total -= sizes[from..next].iter().sum::<usize>();
+            from = next;
+        }
+        Self {
+            messages: self.messages[from..].to_vec(),
+        }
+    }
+}
+
+/// What a tool call that never got an answer is told.
+pub const INTERRUPTED: &str = "The chat was interrupted before this tool finished.";
+
+impl Message {
+    /// How much text this message carries: what a request is charged for, near enough.
+    fn weight(&self) -> usize {
+        self.blocks
+            .iter()
+            .map(|block| match block {
+                Block::Text { text } => text.len(),
+                Block::Image(image) => image.data.len() / 8,
+                Block::ToolUse(call) => call.name.len() + call.input.to_string().len(),
+                Block::ToolResult(result) => {
+                    result.content.len()
+                        + result
+                            .images
+                            .iter()
+                            .map(|i| i.data.len() / 8)
+                            .sum::<usize>()
+                }
+            })
+            .sum()
+    }
+}
+
+#[cfg(test)]
+mod tests;
