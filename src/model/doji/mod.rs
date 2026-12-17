@@ -17,3 +17,33 @@ pub struct DojiPrefs {
     /// The user has read what a question to Doji sends to the model, and who gets it.
     pub disclosed: bool,
 }
+
+/// The key of [`WindowPrefs`].
+pub const WINDOW_KEY: &str = "doji.window";
+
+/// The window of the assistant: whether it is open, where it floats and how big it is. Saved as
+/// the local `doji.window` setting; a Mac's screen is not another's.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct WindowPrefs {
+    pub open: bool,
+    /// Where the window sits in the room left around it, 0 (left, top) to 1 (right, bottom): it
+    /// keeps its place in the window when that is resized.
+    pub x: f32,
+    pub y: f32,
+    /// Its size in points.
+    pub width: f32,
+    pub height: f32,
+}
+
+impl Default for WindowPrefs {
+    fn default() -> Self {
+        Self {
+            open: false,
+            x: 1.0,
+            y: 1.0,
+            width: 380.0,
+            height: 560.0,
+        }
+    }
+}

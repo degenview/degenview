@@ -27608,3 +27608,138 @@ msgstr "64 символа, из настроек API Bitvavo"
 #: src/mcp/state.rs
 msgid "Doji"
 msgstr "Doji"
+
+#: src/ui/doji/
+msgid "Act"
+msgstr "Действовать"
+
+#: src/ui/doji/
+msgid "Act: Doji may also draw, edit scripts and change your charts. Deleting anything or placing an order asks you first."
+msgstr "Действовать: Doji может также рисовать, редактировать скрипты и менять ваши графики. Перед удалением чего-либо или отправкой ордера он спрашивает вас."
+
+#: src/ui/doji/
+msgid "Add your {provider} API key in Settings ▸ AI."
+msgstr "Добавьте ключ API {provider} в «Настройки ▸ ИИ»."
+
+#: src/ui/doji/
+msgid "Alert me when this market closes above its 50-bar average"
+msgstr "Оповести меня, когда этот рынок закроется выше своей 50-барной средней"
+
+#: src/ui/doji/
+msgid "Ask Doji ({shortcut})"
+msgstr "Спросить Doji ({shortcut})"
+
+#: src/ui/doji/
+msgid "Ask about any chart you have open. Nothing is changed in Ask mode."
+msgstr "Спрашивайте о любом открытом графике. В режиме «Спросить» ничего не меняется."
+
+#: src/ui/doji/
+msgid "Ask about your charts"
+msgstr "Спросите о ваших графиках"
+
+#: src/ui/doji/
+msgid "Ask for analysis, drawings and Pine scripts. Deleting anything or placing an order asks you first."
+msgstr "Просите анализ, рисунки и скрипты Pine. Перед удалением чего-либо или отправкой ордера вас спросят."
+
+#: src/ui/doji/
+msgid "Ask for something to be done"
+msgstr "Попросите что-нибудь сделать"
+
+#: src/ui/doji/
+msgid "Ask: Doji looks at your markets and answers. Nothing is changed."
+msgstr "Спросить: Doji смотрит на ваши рынки и отвечает. Ничего не меняется."
+
+#: src/ui/doji/
+msgid "Back to the chat"
+msgstr "Назад к чату"
+
+#: src/ui/doji/
+msgid "Before you ask"
+msgstr "Прежде чем спросить"
+
+#: src/ui/doji/
+msgid "Chats"
+msgstr "Чаты"
+
+#: src/ui/doji/
+msgid "Choose a model in Settings ▸ AI."
+msgstr "Выберите модель в «Настройки ▸ ИИ»."
+
+#: src/ui/doji/
+msgid "Close Doji"
+msgstr "Закрыть Doji"
+
+#: src/ui/doji/
+msgid "Compare the trend on all my open charts"
+msgstr "Сравни тренд на всех моих открытых графиках"
+
+#: src/ui/doji/
+msgid "Delete all chats"
+msgstr "Удалить все чаты"
+
+#: src/ui/doji/
+msgid "Delete this chat"
+msgstr "Удалить этот чат"
+
+#: src/ui/doji/
+msgid "Doji kept repeating the same call and was stopped."
+msgstr "Doji снова и снова повторял один и тот же вызов, и его остановили."
+
+#: src/ui/doji/
+msgid "Doji took 40 steps and paused. Send a message to let it go on."
+msgstr "Doji сделал 40 шагов и остановился. Отправьте сообщение, чтобы он продолжил."
+
+#: src/ui/doji/
+msgid "Draw support and resistance on the focused chart"
+msgstr "Нарисуй поддержку и сопротивление на выбранном графике"
+
+#: src/ui/doji/
+msgid "Earlier chats"
+msgstr "Прежние чаты"
+
+#: src/ui/doji/
+msgid "Enter your server's address in Settings ▸ AI."
+msgstr "Укажите адрес вашего сервера в «Настройки ▸ ИИ»."
+
+#: src/ui/doji/
+msgid "Explain the Pine script on this chart"
+msgstr "Объясни скрипт Pine на этом графике"
+
+#: src/ui/doji/
+msgid "Got it"
+msgstr "Понятно"
+
+#: src/ui/doji/
+msgid "Hide Doji ({shortcut})"
+msgstr "Скрыть Doji ({shortcut})"
+
+#: src/ui/doji/
+msgid "New chat"
+msgstr "Новый чат"
+
+#: src/ui/doji/
+msgid "No saved chats yet."
+msgstr "Сохранённых чатов пока нет."
+
+#: src/ui/doji/
+msgid "The answer was cut off at the model's limit."
+msgstr "Ответ оборван на пределе модели."
+
+#: src/ui/doji/
+msgid "What is on my charts right now?"
+msgstr "Что сейчас на моих графиках?"
+
+#: src/ui/doji/
+msgid "Write a Pine indicator that marks RSI divergences and add it to this chart"
+msgstr "Напиши индикатор Pine, отмечающий дивергенции RSI, и добавь его на этот график"
+
+#: src/ui/doji/
+msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to the AI provider you chose in Settings ▸ AI. {stored}"
+msgstr "Ваши сообщения и то, что Doji читает для ответа (цены, рисунки, скрипты и изображения графиков), отправляются выбранному вами в «Настройки ▸ ИИ» поставщику ИИ. {stored}"
+
+#: src/ui/doji/transcript.rs
+msgid "{count} picture"
+msgid_plural "{count} pictures"
+msgstr[0] "{count} картинка"
+msgstr[1] "{count} картинки"
+msgstr[2] "{count} картинок"

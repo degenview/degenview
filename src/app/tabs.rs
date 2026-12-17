@@ -99,6 +99,7 @@ pub(super) fn show_tab(
             workspace.set_card_env(&env.card_env);
             workspace.set_trading_hub(&env.trading_hub);
             workspace.set_snapshots(&env.snapshots);
+            workspace.set_doji(env.doji.host());
             workspace.set_market_flow(&env.liquidations, &env.taker_flow, &env.depth);
             workspace.set_fundamentals(env.fundamentals.as_ref());
             workspace.set_link_host(env.tabs.links());

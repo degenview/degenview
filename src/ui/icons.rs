@@ -84,6 +84,8 @@ pub enum Icon {
     GaugeHigh,
     GraphicsCard,
     Sparkles,
+    /// Doji, the assistant: a doji candle, a wick through a small body.
+    Doji,
     ClockArrow,
     Flame,
     Diamond,
@@ -1106,6 +1108,13 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             sparkle(6.5, 9.5, 5.6);
             sparkle(12.6, 3.6, 2.8);
             sparkle(12.8, 12.6, 1.9);
+        }
+        Icon::Doji => {
+            line(&[p(8.0, 1.4), p(8.0, 5.2)]);
+            line(&[p(8.0, 10.8), p(8.0, 14.6)]);
+            closed(&[p(4.2, 5.2), p(11.8, 5.2), p(11.8, 10.8), p(4.2, 10.8)]);
+            circle(p(6.4, 8.0), 0.75, true);
+            circle(p(9.6, 8.0), 0.75, true);
         }
         Icon::ClockArrow => {
             line(&arc(8.5, 8.0, 5.9, 200.0, 515.0));
@@ -2765,6 +2774,7 @@ mod tests {
             GaugeHigh,
             GraphicsCard,
             Sparkles,
+            Doji,
             ClockArrow,
             Flame,
             Diamond,

@@ -70,6 +70,10 @@ impl DegenViewApp {
                 NativeCommand::OpenSettings => self.open_settings(ctx),
                 NativeCommand::OpenPineStudio => self.open_pine(ctx),
                 NativeCommand::OpenPortfolio => self.open_portfolio(ctx),
+                NativeCommand::ToggleDoji => {
+                    self.mcp.doji().toggle();
+                    ctx.request_repaint();
+                }
                 NativeCommand::ImportTradingView => self.import_tradingview(Start::Welcome, ctx),
                 NativeCommand::OpenSetupAssistant => self.open_setup_assistant(ctx),
                 NativeCommand::OpenDocs => {

@@ -28513,3 +28513,138 @@ msgstr "64 znaki, z ustawień API Bitvavo"
 #: src/mcp/state.rs
 msgid "Doji"
 msgstr "Doji"
+
+#: src/ui/doji/
+msgid "Act"
+msgstr "Działaj"
+
+#: src/ui/doji/
+msgid "Act: Doji may also draw, edit scripts and change your charts. Deleting anything or placing an order asks you first."
+msgstr "Działaj: Doji może też rysować, edytować skrypty i zmieniać twoje wykresy. Przed usunięciem czegokolwiek lub złożeniem zlecenia pyta cię o zgodę."
+
+#: src/ui/doji/
+msgid "Add your {provider} API key in Settings ▸ AI."
+msgstr "Dodaj swój klucz API {provider} w Ustawieniach ▸ AI."
+
+#: src/ui/doji/
+msgid "Alert me when this market closes above its 50-bar average"
+msgstr "Powiadom mnie, gdy ten rynek zamknie się powyżej swojej 50-okresowej średniej"
+
+#: src/ui/doji/
+msgid "Ask Doji ({shortcut})"
+msgstr "Zapytaj Doji ({shortcut})"
+
+#: src/ui/doji/
+msgid "Ask about any chart you have open. Nothing is changed in Ask mode."
+msgstr "Pytaj o dowolny otwarty wykres. W trybie Pytaj nic nie jest zmieniane."
+
+#: src/ui/doji/
+msgid "Ask about your charts"
+msgstr "Zapytaj o swoje wykresy"
+
+#: src/ui/doji/
+msgid "Ask for analysis, drawings and Pine scripts. Deleting anything or placing an order asks you first."
+msgstr "Poproś o analizę, rysunki i skrypty Pine. Przed usunięciem czegokolwiek lub złożeniem zlecenia Doji pyta cię o zgodę."
+
+#: src/ui/doji/
+msgid "Ask for something to be done"
+msgstr "Poproś o wykonanie czegoś"
+
+#: src/ui/doji/
+msgid "Ask: Doji looks at your markets and answers. Nothing is changed."
+msgstr "Pytaj: Doji przegląda twoje rynki i odpowiada. Nic nie jest zmieniane."
+
+#: src/ui/doji/
+msgid "Back to the chat"
+msgstr "Wróć do czatu"
+
+#: src/ui/doji/
+msgid "Before you ask"
+msgstr "Zanim zapytasz"
+
+#: src/ui/doji/
+msgid "Chats"
+msgstr "Czaty"
+
+#: src/ui/doji/
+msgid "Choose a model in Settings ▸ AI."
+msgstr "Wybierz model w Ustawieniach ▸ AI."
+
+#: src/ui/doji/
+msgid "Close Doji"
+msgstr "Zamknij Doji"
+
+#: src/ui/doji/
+msgid "Compare the trend on all my open charts"
+msgstr "Porównaj trend na wszystkich moich otwartych wykresach"
+
+#: src/ui/doji/
+msgid "Delete all chats"
+msgstr "Usuń wszystkie czaty"
+
+#: src/ui/doji/
+msgid "Delete this chat"
+msgstr "Usuń ten czat"
+
+#: src/ui/doji/
+msgid "Doji kept repeating the same call and was stopped."
+msgstr "Doji powtarzał to samo wywołanie w kółko i został zatrzymany."
+
+#: src/ui/doji/
+msgid "Doji took 40 steps and paused. Send a message to let it go on."
+msgstr "Doji wykonał 40 kroków i się zatrzymał. Wyślij wiadomość, aby kontynuował."
+
+#: src/ui/doji/
+msgid "Draw support and resistance on the focused chart"
+msgstr "Narysuj wsparcie i opór na aktywnym wykresie"
+
+#: src/ui/doji/
+msgid "Earlier chats"
+msgstr "Wcześniejsze czaty"
+
+#: src/ui/doji/
+msgid "Enter your server's address in Settings ▸ AI."
+msgstr "Wpisz adres swojego serwera w Ustawieniach ▸ AI."
+
+#: src/ui/doji/
+msgid "Explain the Pine script on this chart"
+msgstr "Wyjaśnij skrypt Pine na tym wykresie"
+
+#: src/ui/doji/
+msgid "Got it"
+msgstr "Rozumiem"
+
+#: src/ui/doji/
+msgid "Hide Doji ({shortcut})"
+msgstr "Ukryj Doji ({shortcut})"
+
+#: src/ui/doji/
+msgid "New chat"
+msgstr "Nowy czat"
+
+#: src/ui/doji/
+msgid "No saved chats yet."
+msgstr "Brak zapisanych czatów."
+
+#: src/ui/doji/
+msgid "The answer was cut off at the model's limit."
+msgstr "Odpowiedź została ucięta na limicie modelu."
+
+#: src/ui/doji/
+msgid "What is on my charts right now?"
+msgstr "Co jest teraz na moich wykresach?"
+
+#: src/ui/doji/
+msgid "Write a Pine indicator that marks RSI divergences and add it to this chart"
+msgstr "Napisz wskaźnik Pine oznaczający dywergencje RSI i dodaj go do tego wykresu"
+
+#: src/ui/doji/
+msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to the AI provider you chose in Settings ▸ AI. {stored}"
+msgstr "Twoje wiadomości oraz to, co Doji czyta, aby na nie odpowiedzieć (ceny, rysunki, skrypty i obrazy wykresów), są wysyłane do dostawcy AI wybranego w Ustawieniach ▸ AI. {stored}"
+
+#: src/ui/doji/transcript.rs
+msgid "{count} picture"
+msgid_plural "{count} pictures"
+msgstr[0] "{count} obraz"
+msgstr[1] "{count} obrazy"
+msgstr[2] "{count} obrazów"

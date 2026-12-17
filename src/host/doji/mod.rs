@@ -7,15 +7,12 @@
 //! `mcp::doji_tools`). The thread gets a copy of the conversation and hands it back when it ends,
 //! even when it was stopped, so no tool call is left without its answer.
 
-// The window that shows this arrives in the next change; until it does the controls are only run by
-// the tests.
-#![cfg_attr(not(test), allow(dead_code))]
-
 mod view;
 
-pub use view::{Item, Notice, View};
+pub use view::{Item, Notice, StepState, ToolStep, View};
 
 use crate::clock::now_ms;
+use crate::model::doji::WindowPrefs;
 use crate::service::doji::model::ApiModel;
 use crate::service::keychain::ai_keys::{self, AiKeyStore};
 use crate::service::llm::prefs::{AiMissing, AiPrefs};
@@ -86,6 +83,11 @@ pub struct DojiHost {
     tools: Option<Arc<dyn AssistantTools>>,
     mode: Mode,
     disclosed: bool,
+    window: WindowPrefs,
+    /// What is typed in the box, kept while the window is closed or the tab changes.
+    draft: String,
+    /// The history list is shown instead of the chat.
+    history_open: bool,
     history: History,
     chat_id: String,
     conversation: Conversation,
@@ -108,9 +110,15 @@ impl DojiHost {
         check_setup: CheckSetup,
         wake: Wake,
     ) -> Self {
-        let (prefs, history) = store
+        let (prefs, window, history) = store
             .lock()
-            .map(|store| (store.doji_prefs(), store.doji_history()))
+            .map(|store| {
+                (
+                    store.doji_prefs(),
+                    store.doji_window(),
+                    store.doji_history(),
+                )
+            })
             .unwrap_or_default();
         Self {
             store,
@@ -121,6 +129,9 @@ impl DojiHost {
             tools: None,
             mode: prefs.mode,
             disclosed: prefs.disclosed,
+            window,
+            draft: String::new(),
+            history_open: false,
             history,
             chat_id: new_chat_id(),
             conversation: Conversation::default(),
@@ -180,6 +191,70 @@ impl DojiHost {
 
     pub fn disclosed(&self) -> bool {
         self.disclosed
+    }
+
+    pub fn window(&self) -> WindowPrefs {
+        self.window
+    }
+
+    pub fn is_open(&self) -> bool {
+        self.window.open
+    }
+
+    pub fn set_open(&mut self, open: bool) {
+        if self.window.open != open {
+            self.window.open = open;
+            self.save_window();
+        }
+    }
+
+    pub fn toggle(&mut self) {
+        self.set_open(!self.window.open);
+    }
+
+    /// Where the window was left. Saved once, not on every frame of a drag: call it when the
+    /// pointer is let go.
+    pub fn set_placement(&mut self, window: WindowPrefs) {
+        let window = WindowPrefs {
+            open: self.window.open,
+            ..window
+        };
+        if window != self.window {
+            self.window = window;
+            self.save_window();
+        }
+    }
+
+    fn save_window(&self) {
+        if let Ok(store) = self.store.lock() {
+            let _ = store.set_doji_window(&self.window);
+        }
+    }
+
+    pub fn draft(&mut self) -> &mut String {
+        &mut self.draft
+    }
+
+    /// Sends what is typed in the box.
+    pub fn send_draft(&mut self) {
+        if self.run.is_some() {
+            return;
+        }
+        let text = std::mem::take(&mut self.draft);
+        if self.problem().is_some() || !self.disclosed {
+            // Nothing goes out; the text stays for when the problem is fixed.
+            self.draft = text;
+            return;
+        }
+        self.send(&text);
+    }
+
+    pub fn history_open(&self) -> bool {
+        self.history_open
+    }
+
+    pub fn set_history_open(&mut self, open: bool) {
+        self.history_open = open;
     }
 
     pub fn history(&self) -> &History {

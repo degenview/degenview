@@ -25652,3 +25652,136 @@ msgstr "64 个字符，来自 Bitvavo 的 API 设置"
 #: src/mcp/state.rs
 msgid "Doji"
 msgstr "Doji"
+
+#: src/ui/doji/
+msgid "Act"
+msgstr "执行"
+
+#: src/ui/doji/
+msgid "Act: Doji may also draw, edit scripts and change your charts. Deleting anything or placing an order asks you first."
+msgstr "执行：Doji 还可以绘图、编辑脚本并修改你的图表。删除任何内容或下单之前会先征求你的同意。"
+
+#: src/ui/doji/
+msgid "Add your {provider} API key in Settings ▸ AI."
+msgstr "请在“设置 ▸ AI”中添加你的 {provider} API 密钥。"
+
+#: src/ui/doji/
+msgid "Alert me when this market closes above its 50-bar average"
+msgstr "当这个市场收盘价高于其 50 根 K 线均线时提醒我"
+
+#: src/ui/doji/
+msgid "Ask Doji ({shortcut})"
+msgstr "询问 Doji（{shortcut}）"
+
+#: src/ui/doji/
+msgid "Ask about any chart you have open. Nothing is changed in Ask mode."
+msgstr "可以询问任何已打开的图表。在“询问”模式下不会更改任何内容。"
+
+#: src/ui/doji/
+msgid "Ask about your charts"
+msgstr "询问你的图表"
+
+#: src/ui/doji/
+msgid "Ask for analysis, drawings and Pine scripts. Deleting anything or placing an order asks you first."
+msgstr "可以请求分析、绘图和 Pine 脚本。删除任何内容或下单之前会先征求你的同意。"
+
+#: src/ui/doji/
+msgid "Ask for something to be done"
+msgstr "请求执行某项操作"
+
+#: src/ui/doji/
+msgid "Ask: Doji looks at your markets and answers. Nothing is changed."
+msgstr "询问：Doji 查看你的市场并回答，不会更改任何内容。"
+
+#: src/ui/doji/
+msgid "Back to the chat"
+msgstr "返回聊天"
+
+#: src/ui/doji/
+msgid "Before you ask"
+msgstr "提问之前"
+
+#: src/ui/doji/
+msgid "Chats"
+msgstr "聊天"
+
+#: src/ui/doji/
+msgid "Choose a model in Settings ▸ AI."
+msgstr "请在“设置 ▸ AI”中选择模型。"
+
+#: src/ui/doji/
+msgid "Close Doji"
+msgstr "关闭 Doji"
+
+#: src/ui/doji/
+msgid "Compare the trend on all my open charts"
+msgstr "比较我所有已打开图表的趋势"
+
+#: src/ui/doji/
+msgid "Delete all chats"
+msgstr "删除所有聊天"
+
+#: src/ui/doji/
+msgid "Delete this chat"
+msgstr "删除此聊天"
+
+#: src/ui/doji/
+msgid "Doji kept repeating the same call and was stopped."
+msgstr "Doji 不断重复同一个调用，已被停止。"
+
+#: src/ui/doji/
+msgid "Doji took 40 steps and paused. Send a message to let it go on."
+msgstr "Doji 已执行 40 步并暂停。发送一条消息即可让它继续。"
+
+#: src/ui/doji/
+msgid "Draw support and resistance on the focused chart"
+msgstr "在当前聚焦的图表上画出支撑位和阻力位"
+
+#: src/ui/doji/
+msgid "Earlier chats"
+msgstr "以前的聊天"
+
+#: src/ui/doji/
+msgid "Enter your server's address in Settings ▸ AI."
+msgstr "请在“设置 ▸ AI”中输入你的服务器地址。"
+
+#: src/ui/doji/
+msgid "Explain the Pine script on this chart"
+msgstr "解释这张图表上的 Pine 脚本"
+
+#: src/ui/doji/
+msgid "Got it"
+msgstr "知道了"
+
+#: src/ui/doji/
+msgid "Hide Doji ({shortcut})"
+msgstr "隐藏 Doji（{shortcut}）"
+
+#: src/ui/doji/
+msgid "New chat"
+msgstr "新聊天"
+
+#: src/ui/doji/
+msgid "No saved chats yet."
+msgstr "还没有保存的聊天。"
+
+#: src/ui/doji/
+msgid "The answer was cut off at the model's limit."
+msgstr "回答在模型的长度上限处被截断。"
+
+#: src/ui/doji/
+msgid "What is on my charts right now?"
+msgstr "我的图表上现在有什么？"
+
+#: src/ui/doji/
+msgid "Write a Pine indicator that marks RSI divergences and add it to this chart"
+msgstr "编写一个标记 RSI 背离的 Pine 指标并添加到这张图表"
+
+#: src/ui/doji/
+msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to the AI provider you chose in Settings ▸ AI. {stored}"
+msgstr "你的消息以及 Doji 为回答而读取的内容（价格、绘图、脚本和图表图片）会发送给你在“设置 ▸ AI”中选择的 AI 提供商。{stored}"
+
+#: src/ui/doji/transcript.rs
+msgid "{count} picture"
+msgid_plural "{count} pictures"
+msgstr[0] "{count} 张图片"

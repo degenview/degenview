@@ -270,6 +270,8 @@ pub struct Settled {
 pub struct PendingView {
     pub id: u64,
     pub client_name: String,
+    /// The question is the built-in assistant's, which the window of the assistant can ask itself.
+    pub in_app: bool,
     pub summary: Summary,
     pub expires_in: Duration,
 }
@@ -398,6 +400,7 @@ impl ConfirmationBook {
             .map(|entry| PendingView {
                 id: entry.id,
                 client_name: entry.client_name.clone(),
+                in_app: crate::model::mcp::is_in_app_client(&entry.client_id),
                 summary: entry.summary.clone(),
                 expires_in: remaining(entry.expires, now),
             })

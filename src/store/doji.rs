@@ -2,7 +2,7 @@
 //! assistant may do here and hold the user's own questions).
 
 use super::Store;
-use crate::model::doji::{DojiPrefs, HISTORY_KEY, PREFS_KEY};
+use crate::model::doji::{DojiPrefs, HISTORY_KEY, PREFS_KEY, WINDOW_KEY, WindowPrefs};
 use degenview_doji::history::History;
 
 impl Store {
@@ -12,6 +12,14 @@ impl Store {
 
     pub fn set_doji_prefs(&self, prefs: &DojiPrefs) -> rusqlite::Result<()> {
         self.set_setting(PREFS_KEY, prefs)
+    }
+
+    pub fn doji_window(&self) -> WindowPrefs {
+        self.setting(WINDOW_KEY).unwrap_or_default()
+    }
+
+    pub fn set_doji_window(&self, window: &WindowPrefs) -> rusqlite::Result<()> {
+        self.set_setting(WINDOW_KEY, window)
     }
 
     /// The saved chats. What cannot be read is an empty history, never an error.
@@ -65,6 +73,22 @@ mod tests {
     }
 
     #[test]
+    fn the_window_is_closed_in_the_corner_until_it_is_moved() {
+        let store = store();
+        assert_eq!(store.doji_window(), WindowPrefs::default());
+        assert!(!store.doji_window().open);
+        let moved = WindowPrefs {
+            open: true,
+            x: 0.25,
+            y: 0.5,
+            width: 420.0,
+            height: 500.0,
+        };
+        store.set_doji_window(&moved).unwrap();
+        assert_eq!(store.doji_window(), moved);
+    }
+
+    #[test]
     fn chats_are_saved_and_read_back() {
         let store = store();
         assert!(store.doji_history().chats().is_empty());
@@ -94,7 +118,7 @@ mod tests {
     #[test]
     fn none_of_it_leaves_this_mac() {
         use crate::sync::record::policy::{SettingPolicy, setting_policy};
-        for key in [PREFS_KEY, HISTORY_KEY] {
+        for key in [PREFS_KEY, HISTORY_KEY, WINDOW_KEY] {
             assert_eq!(setting_policy(key), SettingPolicy::Local, "{key}");
         }
     }

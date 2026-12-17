@@ -25966,3 +25966,137 @@ msgstr "64 अक्षर, Bitvavo की API सेटिंग से"
 #: src/mcp/state.rs
 msgid "Doji"
 msgstr "Doji"
+
+#: src/ui/doji/
+msgid "Act"
+msgstr "कार्य"
+
+#: src/ui/doji/
+msgid "Act: Doji may also draw, edit scripts and change your charts. Deleting anything or placing an order asks you first."
+msgstr "कार्य: Doji ड्रॉ भी कर सकता है, स्क्रिप्ट संपादित कर सकता है और आपके चार्ट बदल सकता है। कुछ भी हटाने या ऑर्डर देने से पहले वह आपसे पूछता है।"
+
+#: src/ui/doji/
+msgid "Add your {provider} API key in Settings ▸ AI."
+msgstr "सेटिंग्स ▸ AI में अपनी {provider} API कुंजी जोड़ें।"
+
+#: src/ui/doji/
+msgid "Alert me when this market closes above its 50-bar average"
+msgstr "जब यह बाज़ार अपने 50-बार औसत से ऊपर बंद हो तो मुझे अलर्ट करें"
+
+#: src/ui/doji/
+msgid "Ask Doji ({shortcut})"
+msgstr "Doji से पूछें ({shortcut})"
+
+#: src/ui/doji/
+msgid "Ask about any chart you have open. Nothing is changed in Ask mode."
+msgstr "अपने खुले किसी भी चार्ट के बारे में पूछें। पूछें मोड में कुछ नहीं बदलता।"
+
+#: src/ui/doji/
+msgid "Ask about your charts"
+msgstr "अपने चार्ट के बारे में पूछें"
+
+#: src/ui/doji/
+msgid "Ask for analysis, drawings and Pine scripts. Deleting anything or placing an order asks you first."
+msgstr "विश्लेषण, ड्रॉइंग और Pine स्क्रिप्ट माँगें। कुछ भी हटाने या ऑर्डर देने से पहले आपसे पूछा जाता है।"
+
+#: src/ui/doji/
+msgid "Ask for something to be done"
+msgstr "कुछ करने को कहें"
+
+#: src/ui/doji/
+msgid "Ask: Doji looks at your markets and answers. Nothing is changed."
+msgstr "पूछें: Doji आपके बाज़ार देखता है और जवाब देता है। कुछ नहीं बदलता।"
+
+#: src/ui/doji/
+msgid "Back to the chat"
+msgstr "चैट पर वापस"
+
+#: src/ui/doji/
+msgid "Before you ask"
+msgstr "पूछने से पहले"
+
+#: src/ui/doji/
+msgid "Chats"
+msgstr "चैट"
+
+#: src/ui/doji/
+msgid "Choose a model in Settings ▸ AI."
+msgstr "सेटिंग्स ▸ AI में कोई मॉडल चुनें।"
+
+#: src/ui/doji/
+msgid "Close Doji"
+msgstr "Doji बंद करें"
+
+#: src/ui/doji/
+msgid "Compare the trend on all my open charts"
+msgstr "मेरे सभी खुले चार्ट पर ट्रेंड की तुलना करें"
+
+#: src/ui/doji/
+msgid "Delete all chats"
+msgstr "सभी चैट हटाएँ"
+
+#: src/ui/doji/
+msgid "Delete this chat"
+msgstr "यह चैट हटाएँ"
+
+#: src/ui/doji/
+msgid "Doji kept repeating the same call and was stopped."
+msgstr "Doji वही कॉल बार-बार दोहराता रहा, इसलिए उसे रोक दिया गया।"
+
+#: src/ui/doji/
+msgid "Doji took 40 steps and paused. Send a message to let it go on."
+msgstr "Doji ने 40 चरण पूरे किए और रुक गया। आगे बढ़ाने के लिए संदेश भेजें।"
+
+#: src/ui/doji/
+msgid "Draw support and resistance on the focused chart"
+msgstr "फ़ोकस वाले चार्ट पर सपोर्ट और रेज़िस्टेंस बनाएँ"
+
+#: src/ui/doji/
+msgid "Earlier chats"
+msgstr "पिछली चैट"
+
+#: src/ui/doji/
+msgid "Enter your server's address in Settings ▸ AI."
+msgstr "सेटिंग्स ▸ AI में अपने सर्वर का पता दर्ज करें।"
+
+#: src/ui/doji/
+msgid "Explain the Pine script on this chart"
+msgstr "इस चार्ट की Pine स्क्रिप्ट समझाएँ"
+
+#: src/ui/doji/
+msgid "Got it"
+msgstr "समझ गया"
+
+#: src/ui/doji/
+msgid "Hide Doji ({shortcut})"
+msgstr "Doji छिपाएँ ({shortcut})"
+
+#: src/ui/doji/
+msgid "New chat"
+msgstr "नई चैट"
+
+#: src/ui/doji/
+msgid "No saved chats yet."
+msgstr "अभी कोई सहेजी हुई चैट नहीं है।"
+
+#: src/ui/doji/
+msgid "The answer was cut off at the model's limit."
+msgstr "उत्तर मॉडल की सीमा पर कट गया।"
+
+#: src/ui/doji/
+msgid "What is on my charts right now?"
+msgstr "मेरे चार्ट पर अभी क्या है?"
+
+#: src/ui/doji/
+msgid "Write a Pine indicator that marks RSI divergences and add it to this chart"
+msgstr "RSI डाइवर्जेंस को चिह्नित करने वाला Pine इंडिकेटर लिखें और उसे इस चार्ट में जोड़ें"
+
+#: src/ui/doji/
+msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to the AI provider you chose in Settings ▸ AI. {stored}"
+msgstr "आपके संदेश और जवाब देने के लिए Doji जो पढ़ता है (कीमतें, ड्रॉइंग, स्क्रिप्ट और चार्ट की तस्वीरें) उस AI प्रदाता को भेजे जाते हैं जिसे आपने सेटिंग्स ▸ AI में चुना है। {stored}"
+
+#: src/ui/doji/transcript.rs
+msgid "{count} picture"
+msgid_plural "{count} pictures"
+msgstr[0] "{count} तस्वीर"
+msgstr[1] "{count} तस्वीरें"

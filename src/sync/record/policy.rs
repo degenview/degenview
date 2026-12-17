@@ -378,6 +378,7 @@ mod tests {
             // What Doji may do on this Mac, and the user's questions to it and its answers.
             "doji.prefs",
             "doji.history",
+            "doji.window",
             "scriptPreview.market",
             "scripts.demosSeeded",
             "addTicker.recentMarkets",

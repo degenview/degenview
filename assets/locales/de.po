@@ -25938,3 +25938,137 @@ msgstr "64 Zeichen, aus den API-Einstellungen von Bitvavo"
 #: src/mcp/state.rs
 msgid "Doji"
 msgstr "Doji"
+
+#: src/ui/doji/
+msgid "Act"
+msgstr "Handeln"
+
+#: src/ui/doji/
+msgid "Act: Doji may also draw, edit scripts and change your charts. Deleting anything or placing an order asks you first."
+msgstr "Handeln: Doji darf auch zeichnen, Skripte bearbeiten und deine Charts ändern. Vor dem Löschen oder Aufgeben einer Order fragt Doji dich."
+
+#: src/ui/doji/
+msgid "Add your {provider} API key in Settings ▸ AI."
+msgstr "Füge in den Einstellungen ▸ KI deinen {provider}-API-Schlüssel hinzu."
+
+#: src/ui/doji/
+msgid "Alert me when this market closes above its 50-bar average"
+msgstr "Benachrichtige mich, wenn dieser Markt über seinem 50-Perioden-Durchschnitt schließt"
+
+#: src/ui/doji/
+msgid "Ask Doji ({shortcut})"
+msgstr "Doji fragen ({shortcut})"
+
+#: src/ui/doji/
+msgid "Ask about any chart you have open. Nothing is changed in Ask mode."
+msgstr "Frage nach jedem geöffneten Chart. Im Modus „Fragen“ wird nichts verändert."
+
+#: src/ui/doji/
+msgid "Ask about your charts"
+msgstr "Frag nach deinen Charts"
+
+#: src/ui/doji/
+msgid "Ask for analysis, drawings and Pine scripts. Deleting anything or placing an order asks you first."
+msgstr "Bitte um Analysen, Zeichnungen und Pine-Skripte. Vor dem Löschen oder Aufgeben einer Order fragt Doji dich."
+
+#: src/ui/doji/
+msgid "Ask for something to be done"
+msgstr "Bitte darum, etwas zu erledigen"
+
+#: src/ui/doji/
+msgid "Ask: Doji looks at your markets and answers. Nothing is changed."
+msgstr "Fragen: Doji sieht sich deine Märkte an und antwortet. Es wird nichts verändert."
+
+#: src/ui/doji/
+msgid "Back to the chat"
+msgstr "Zurück zum Chat"
+
+#: src/ui/doji/
+msgid "Before you ask"
+msgstr "Bevor du fragst"
+
+#: src/ui/doji/
+msgid "Chats"
+msgstr "Chats"
+
+#: src/ui/doji/
+msgid "Choose a model in Settings ▸ AI."
+msgstr "Wähle in den Einstellungen ▸ KI ein Modell aus."
+
+#: src/ui/doji/
+msgid "Close Doji"
+msgstr "Doji schließen"
+
+#: src/ui/doji/
+msgid "Compare the trend on all my open charts"
+msgstr "Vergleiche den Trend in allen meinen geöffneten Charts"
+
+#: src/ui/doji/
+msgid "Delete all chats"
+msgstr "Alle Chats löschen"
+
+#: src/ui/doji/
+msgid "Delete this chat"
+msgstr "Diesen Chat löschen"
+
+#: src/ui/doji/
+msgid "Doji kept repeating the same call and was stopped."
+msgstr "Doji hat denselben Aufruf immer wieder wiederholt und wurde gestoppt."
+
+#: src/ui/doji/
+msgid "Doji took 40 steps and paused. Send a message to let it go on."
+msgstr "Doji hat 40 Schritte gemacht und pausiert. Sende eine Nachricht, damit es weitermacht."
+
+#: src/ui/doji/
+msgid "Draw support and resistance on the focused chart"
+msgstr "Zeichne Unterstützung und Widerstand in den fokussierten Chart"
+
+#: src/ui/doji/
+msgid "Earlier chats"
+msgstr "Frühere Chats"
+
+#: src/ui/doji/
+msgid "Enter your server's address in Settings ▸ AI."
+msgstr "Gib in den Einstellungen ▸ KI die Adresse deines Servers ein."
+
+#: src/ui/doji/
+msgid "Explain the Pine script on this chart"
+msgstr "Erkläre das Pine-Skript in diesem Chart"
+
+#: src/ui/doji/
+msgid "Got it"
+msgstr "Verstanden"
+
+#: src/ui/doji/
+msgid "Hide Doji ({shortcut})"
+msgstr "Doji ausblenden ({shortcut})"
+
+#: src/ui/doji/
+msgid "New chat"
+msgstr "Neuer Chat"
+
+#: src/ui/doji/
+msgid "No saved chats yet."
+msgstr "Noch keine gespeicherten Chats."
+
+#: src/ui/doji/
+msgid "The answer was cut off at the model's limit."
+msgstr "Die Antwort wurde am Limit des Modells abgeschnitten."
+
+#: src/ui/doji/
+msgid "What is on my charts right now?"
+msgstr "Was ist gerade auf meinen Charts zu sehen?"
+
+#: src/ui/doji/
+msgid "Write a Pine indicator that marks RSI divergences and add it to this chart"
+msgstr "Schreibe einen Pine-Indikator, der RSI-Divergenzen markiert, und füge ihn diesem Chart hinzu"
+
+#: src/ui/doji/
+msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to the AI provider you chose in Settings ▸ AI. {stored}"
+msgstr "Deine Nachrichten und das, was Doji zum Antworten liest (Kurse, Zeichnungen, Skripte und Chartbilder), werden an den KI-Anbieter gesendet, den du in den Einstellungen ▸ KI gewählt hast. {stored}"
+
+#: src/ui/doji/transcript.rs
+msgid "{count} picture"
+msgid_plural "{count} pictures"
+msgstr[0] "{count} Bild"
+msgstr[1] "{count} Bilder"

@@ -82,6 +82,8 @@ pub(super) struct WindowEnv {
     pub(super) taker_flow: crate::host::taker_flow::TakerFlowHost,
     pub(super) depth: crate::host::depth::DepthHost,
     pub(super) mcp_questions: McpQuestions,
+    /// Doji, the built-in assistant, whose window floats over the focused window.
+    pub(super) doji: super::mcp::DojiWindow,
     /// The alert banner: every window paints it, wherever the user is looking.
     pub(super) alert_banner: SharedAlertBanner,
     /// The shared quotes the tab strip reads its prices from.
@@ -235,7 +237,14 @@ fn show_window(
         }
         show_restart_prompt(&ctx, env, &update);
         show_session_save_error(&ctx, &env.session_save_error);
-        env.mcp_questions.show(&ctx);
+        let doji = env.doji.show(&ctx);
+        if doji.open_settings
+            && let Ok(mut pending) = env.app_actions.lock()
+        {
+            pending.push(AppAction::OpenAiSettings);
+        }
+        env.mcp_questions.show(&ctx, doji.open);
+        let mut toggle_doji = false;
         let cycle = ui.input_mut(|input| {
             // macOS reaches these two through File ▸ New Tab / Close Tab.
             if !shortcut::is_mac() && shortcut::NEW_TAB.consume(input) {
@@ -248,6 +257,10 @@ fn show_window(
             if !shortcut::is_mac() && shortcut::OPEN_SETTINGS.consume(input) {
                 events.push(tab_bar::TabBarEvent::OpenSettings);
             }
+            // The assistant's window over whichever tab is in front; macOS has View ▸ Doji.
+            if !shortcut::is_mac() && shortcut::TOGGLE_DOJI.consume(input) {
+                toggle_doji = true;
+            }
             if shortcut::NEXT_TAB.consume(input) {
                 Some(true)
             } else if shortcut::PREVIOUS_TAB.consume(input) {
@@ -258,6 +271,9 @@ fn show_window(
         });
         if let Some(forward) = cycle {
             env.tabs.windows().cycle_window(window_id, forward);
+        }
+        if toggle_doji {
+            env.doji.toggle();
         }
     }
     if !events.is_empty() {
@@ -392,6 +408,7 @@ impl DegenViewApp {
             taker_flow: self.taker_flow.clone(),
             depth: self.depth.clone(),
             mcp_questions: self.mcp.questions().clone(),
+            doji: self.mcp.doji().clone(),
             alert_banner: self.alerts.banner().clone(),
             quote_book: self.quote_book.clone(),
         };
@@ -551,7 +568,7 @@ impl DegenViewApp {
                 );
                 // A question from an MCP client is answered where the user is looking.
                 if ui.input(|input| input.viewport().focused == Some(true)) {
-                    mcp_questions.show(ui.ctx());
+                    mcp_questions.show(ui.ctx(), false);
                 }
                 for action in actions {
                     match action {

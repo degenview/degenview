@@ -881,6 +881,16 @@ msgstr ""
 msgid "Account size"
 msgstr ""
 
+#: src/ui/doji/composer.rs
+msgid "Act"
+msgstr ""
+
+#: src/ui/doji/composer.rs
+msgid ""
+"Act: Doji may also draw, edit scripts and change your charts. Deleting "
+"anything or placing an order asks you first."
+msgstr ""
+
 #: src/trading/edit/mod.rs
 msgid "Action"
 msgstr ""
@@ -1303,6 +1313,10 @@ msgid ""
 "Add your free Tiingo API key to search and chart forex, metals and index CFDs."
 msgstr ""
 
+#: src/ui/doji/transcript.rs
+msgid "Add your {provider} API key in Settings ▸ AI."
+msgstr ""
+
 #: src/pine_studio/ai/host.rs
 msgid "Add your {provider} API key to start"
 msgstr ""
@@ -1433,6 +1447,10 @@ msgstr ""
 
 #: src/ui/alert/editor.rs
 msgid "Alert me when the price"
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "Alert me when this market closes above its 50-bar average"
 msgstr ""
 
 #: src/ui/alert/pine_editor.rs
@@ -1584,6 +1602,7 @@ msgstr ""
 msgid "Allow"
 msgstr ""
 
+#: src/ui/doji/transcript.rs
 #: src/ui/mcp/confirmation.rs
 msgid "Allow Once"
 msgstr ""
@@ -2256,8 +2275,13 @@ msgid "As the script declares"
 msgstr ""
 
 #: src/pine_studio/ai/prompt.rs
+#: src/ui/doji/composer.rs
 #: src/ui/settings/data_sources/words.rs
 msgid "Ask"
+msgstr ""
+
+#: src/ui/workspace/toolbar.rs
+msgid "Ask Doji ({shortcut})"
 msgstr ""
 
 #: src/model/mcp/mod.rs
@@ -2266,6 +2290,14 @@ msgstr ""
 
 #: src/pine_studio/ai/panel.rs
 msgid "Ask a question about the script"
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "Ask about any chart you have open. Nothing is changed in Ask mode."
+msgstr ""
+
+#: src/ui/doji/composer.rs
+msgid "Ask about your charts"
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
@@ -2292,6 +2324,16 @@ msgstr ""
 msgid "Ask before sending a limit or stop-limit order"
 msgstr ""
 
+#: src/ui/doji/transcript.rs
+msgid ""
+"Ask for analysis, drawings and Pine scripts. Deleting anything or placing an "
+"order asks you first."
+msgstr ""
+
+#: src/ui/doji/composer.rs
+msgid "Ask for something to be done"
+msgstr ""
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Ask size"
 msgstr ""
@@ -2302,6 +2344,10 @@ msgstr ""
 
 #: src/ui/market_flow/book/ladder.rs
 msgid "Ask {size} ({worth})"
+msgstr ""
+
+#: src/ui/doji/composer.rs
+msgid "Ask: Doji looks at your markets and answers. Nothing is changed."
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
@@ -2528,6 +2574,10 @@ msgstr ""
 msgid "Back to stocks"
 msgstr ""
 
+#: src/ui/doji/body.rs
+msgid "Back to the chat"
+msgstr ""
+
 #: src/ui/drawing/properties/templates.rs
 msgid "Back to the default style"
 msgstr ""
@@ -2713,6 +2763,10 @@ msgstr ""
 
 #: src/ui/fundamentals/event_popover.rs
 msgid "Before market open"
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "Before you ask"
 msgstr ""
 
 #: src/model/alert/mod.rs
@@ -3798,6 +3852,10 @@ msgstr ""
 msgid "Charts whose interval can’t be kept open on:"
 msgstr ""
 
+#: src/ui/doji/body.rs
+msgid "Chats"
+msgstr ""
+
 #: src/ui/trade/tables.rs
 msgid "Check"
 msgstr ""
@@ -3946,6 +4004,10 @@ msgstr ""
 
 #: src/ui/alert/pine_editor.rs
 msgid "Choose a market…"
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "Choose a model in Settings ▸ AI."
 msgstr ""
 
 #: src/pine_studio/ai/host.rs
@@ -4299,6 +4361,10 @@ msgstr ""
 msgid "Close All"
 msgstr ""
 
+#: src/ui/doji/body.rs
+msgid "Close Doji"
+msgstr ""
+
 #: src/ui/window/tab_bar/menu.rs
 msgid "Close Other Tabs"
 msgstr ""
@@ -4617,6 +4683,10 @@ msgstr ""
 
 #: src/ui/workspace/toolbar.rs
 msgid "Compare or add symbol"
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "Compare the trend on all my open charts"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/footer.rs
@@ -6372,6 +6442,10 @@ msgstr ""
 msgid "Delete all DegenView data from iCloud?"
 msgstr ""
 
+#: src/ui/doji/body.rs
+msgid "Delete all chats"
+msgstr ""
+
 #: src/model/mcp/mod.rs
 msgid "Delete chart drawings"
 msgstr ""
@@ -6414,6 +6488,10 @@ msgstr ""
 
 #: src/ui/alert/center.rs
 msgid "Delete this alert?"
+msgstr ""
+
+#: src/ui/doji/body.rs
+msgid "Delete this chat"
 msgstr ""
 
 #: src/ui/workspace/toolbar.rs
@@ -6514,6 +6592,7 @@ msgstr ""
 msgid "Denied"
 msgstr ""
 
+#: src/ui/doji/transcript.rs
 #: src/ui/mcp/confirmation.rs
 msgid "Deny"
 msgstr ""
@@ -6788,7 +6867,17 @@ msgid "Documentation"
 msgstr ""
 
 #: src/mcp/state.rs
+#: src/native_bridge.rs
+#: src/ui/doji/body.rs
 msgid "Doji"
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "Doji kept repeating the same call and was stopped."
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "Doji took 40 steps and paused. Send a message to let it go on."
 msgstr ""
 
 #: src/model/drawings/style.rs
@@ -6976,6 +7065,10 @@ msgstr ""
 
 #: src/ui/chart/settings/compare.rs
 msgid "Draw other markets on this chart, on the same time axis."
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "Draw support and resistance on the focused chart"
 msgstr ""
 
 #: src/ui/chart/settings/style.rs
@@ -7243,6 +7336,10 @@ msgstr ""
 
 #: src/ui/mcp/activity.rs
 msgid "Earlier activity was deleted"
+msgstr ""
+
+#: src/ui/doji/body.rs
+msgid "Earlier chats"
 msgstr ""
 
 #: src/ui/chart/card/events.rs
@@ -7678,6 +7775,10 @@ msgstr ""
 msgid "Enter the server's host and port to start using it."
 msgstr ""
 
+#: src/ui/doji/transcript.rs
+msgid "Enter your server's address in Settings ▸ AI."
+msgstr ""
+
 #: src/pine_studio/ai/host.rs
 msgid "Enter your server's address to start"
 msgstr ""
@@ -7988,6 +8089,10 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/tabs.rs
 msgid "Expiry date"
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "Explain the Pine script on this chart"
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
@@ -9017,6 +9122,10 @@ msgid ""
 "braces."
 msgstr ""
 
+#: src/ui/doji/transcript.rs
+msgid "Got it"
+msgstr ""
+
 #: src/model/chart/canvas/mod.rs
 msgid "Gradient"
 msgstr ""
@@ -9207,6 +9316,10 @@ msgstr ""
 #: src/ui/settings/brokers.rs
 #: src/ui/webhook/editor.rs
 msgid "Hide"
+msgstr ""
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide Doji ({shortcut})"
 msgstr ""
 
 #: src/pine_studio/menu_bar/view.rs
@@ -12386,6 +12499,10 @@ msgstr ""
 msgid "New charts start with this template. Click to stop."
 msgstr ""
 
+#: src/ui/doji/body.rs
+msgid "New chat"
+msgstr ""
+
 #: src/ui/workspace/grid/drop.rs
 msgid "New column"
 msgstr ""
@@ -12935,6 +13052,10 @@ msgstr ""
 #: src/pine_studio/editor/find.rs
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No results"
+msgstr ""
+
+#: src/ui/doji/body.rs
+msgid "No saved chats yet."
 msgstr ""
 
 #: src/ui/indicator_picker/sections.rs
@@ -13903,6 +14024,7 @@ msgstr ""
 #: src/ui/alert/center.rs
 #: src/ui/broker/panel.rs
 #: src/ui/chart/symbol_picker/notice.rs
+#: src/ui/doji/transcript.rs
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Open Settings"
 msgstr ""
@@ -17869,6 +17991,7 @@ msgid "Semiannual"
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
+#: src/ui/doji/composer.rs
 msgid "Send"
 msgstr ""
 
@@ -19193,6 +19316,7 @@ msgid "Stopped before it finished."
 msgstr ""
 
 #: src/pine_studio/ai/mod.rs
+#: src/ui/doji/transcript.rs
 msgid "Stopped."
 msgstr ""
 
@@ -19201,6 +19325,7 @@ msgid "Stopping"
 msgstr ""
 
 #: src/pine_studio/debug/panel/mod.rs
+#: src/ui/doji/transcript.rs
 msgid "Stopping…"
 msgstr ""
 
@@ -20034,6 +20159,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
 msgid "The answer is not JSON, which this kind of paging needs."
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "The answer was cut off at the model's limit."
 msgstr ""
 
 #: src/service/update/install/portable_binary.rs
@@ -21349,6 +21478,7 @@ msgid "Thin line"
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
+#: src/ui/doji/transcript.rs
 msgid "Thinking…"
 msgstr ""
 
@@ -23561,6 +23691,10 @@ msgstr ""
 msgid "What is lost if the stop is reached."
 msgstr ""
 
+#: src/ui/doji/transcript.rs
+msgid "What is on my charts right now?"
+msgstr ""
+
 #: src/pine_studio/ai/panel.rs
 msgid "What should be planned?"
 msgstr ""
@@ -23790,6 +23924,11 @@ msgstr ""
 msgid "Wrap text"
 msgstr ""
 
+#: src/ui/doji/transcript.rs
+msgid ""
+"Write a Pine indicator that marks RSI divergences and add it to this chart"
+msgstr ""
+
 #: src/model/mcp/operation.rs
 msgid "Write a script draft"
 msgstr ""
@@ -23995,6 +24134,13 @@ msgstr ""
 
 #: src/ui/setup/words.rs
 msgid "Your lists and their sections, matched to markets here."
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid ""
+"Your messages, and what Doji reads to answer them (prices, drawings, scripts "
+"and chart pictures), are sent to the AI provider you chose in Settings ▸ AI."
+" {stored}"
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -25402,6 +25548,12 @@ msgstr[1] ""
 #: src/ui/alert/center.rs
 msgid "{count} paused"
 msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "{count} picture"
+msgid_plural "{count} pictures"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/ui/tradingview/words.rs
 msgid "{count} picture: TradingView keeps it online"
@@ -27726,6 +27878,7 @@ msgid "1M"
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
+#: src/ui/doji/composer.rs
 msgctxt "stop button"
 msgid "Stop"
 msgstr ""
