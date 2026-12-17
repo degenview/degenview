@@ -94,3 +94,98 @@ pub(super) fn unreadable(id: u64) -> Drawing {
         "Shape": {"id": id, "geometry": {"hologram": {"at": id}}}
     }))
 }
+
+/// A tab with one market chart of 300 hourly bars, drawn frame by frame as the app draws it, so the
+/// scripts put on it run.
+pub(super) struct ScriptRig {
+    pub(super) ctx: egui::Context,
+    pub(super) workspace: ChartWorkspace,
+    pub(super) paper: crate::host::paper::PaperHost,
+    pub(super) chart: u64,
+    time: f64,
+}
+
+impl ScriptRig {
+    pub(super) fn new() -> Self {
+        let mut workspace = empty_workspace(1);
+        let ctx = egui::Context::default();
+        let chart = workspace
+            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx)
+            .chart_id;
+        let index = workspace.chart_index(chart).expect("the chart");
+        workspace.charts[index].candles = (0..300)
+            .map(|index| {
+                let close = 100.0 + (index as f64 * 0.31).sin() * 20.0;
+                Kline {
+                    open_time: index * 3_600_000,
+                    close_time: (index + 1) * 3_600_000 - 1,
+                    open: close - 1.0,
+                    high: close + 2.0,
+                    low: close - 3.0,
+                    close,
+                    volume: 10.0,
+                }
+            })
+            .collect();
+        workspace.charts[index].loading = false;
+        let store: SharedStore = Arc::new(Mutex::new(
+            crate::store::Store::open_in_memory().expect("in-memory store"),
+        ));
+        Self {
+            ctx,
+            workspace,
+            paper: crate::host::paper::PaperHost::load(store),
+            chart,
+            time: 0.0,
+        }
+    }
+
+    /// One frame: the grid in the central panel, and the panels kept in step with the charts.
+    pub(super) fn frame(&mut self) {
+        self.time += 0.016;
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(1200.0, 800.0),
+            )),
+            time: Some(self.time),
+            ..Default::default()
+        };
+        let ctx = self.ctx.clone();
+        let (workspace, paper) = (&mut self.workspace, &mut self.paper);
+        let mut output = ctx.run_ui(input, |ui| {
+            egui::CentralPanel::default()
+                .frame(egui::Frame::new())
+                .show(ui, |ui| {
+                    let window = ui.max_rect();
+                    workspace.render_grid(ui, paper, window)
+                });
+        });
+        // A delta left unread is a leak egui reports when the frame is dropped.
+        output.textures_delta.clear();
+        self.workspace.sync_context_panels();
+    }
+
+    /// Puts a script on the chart and draws until every script on it has run.
+    pub(super) fn add_script(&mut self, name: &str, source: &str) -> u64 {
+        let index = self.workspace.chart_index(self.chart).expect("the chart");
+        let id = self.workspace.charts[index]
+            .chart
+            .add_pine_instance(None, name, source);
+        self.settle_scripts();
+        id
+    }
+
+    /// Draws until every visible script on the chart has a result.
+    pub(super) fn settle_scripts(&mut self) {
+        crate::service::work_queue::wait_until("the scripts never ran", || {
+            self.frame();
+            let index = self.workspace.chart_index(self.chart).expect("the chart");
+            let card = &self.workspace.charts[index].chart;
+            card.pine_instances()
+                .iter()
+                .filter(|instance| instance.visible)
+                .all(|instance| card.pine_status(instance.id).is_some())
+        });
+    }
+}

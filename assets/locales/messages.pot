@@ -3992,6 +3992,10 @@ msgstr ""
 msgid "Choose a start"
 msgstr ""
 
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Choose a strategy…"
+msgstr ""
+
 #: src/host/portfolio/import_flow.rs
 msgid "Choose a transactions CSV to import"
 msgstr ""
@@ -4368,6 +4372,10 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Close session statistics"
+msgstr ""
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Close strategy report"
 msgstr ""
 
 #: src/ui/chart/table_view.rs
@@ -17147,6 +17155,10 @@ msgstr ""
 msgid "Running on {name}. Placing an order here takes it over."
 msgstr ""
 
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Running the strategy…"
+msgstr ""
+
 #: src/pine_studio/profiler/ui.rs
 msgid "Runs the script once on the preview chart's bars and times every line."
 msgstr ""
@@ -19261,7 +19273,9 @@ msgstr ""
 msgid "Strategy order fills are unavailable as alert conditions."
 msgstr ""
 
+#: src/model/chart/context/mod.rs
 #: src/ui/pine/report.rs
+#: src/ui/pine/strategy_report_view/mod.rs
 msgid "Strategy report"
 msgstr ""
 
@@ -21119,6 +21133,10 @@ msgid ""
 "stays quick."
 msgstr ""
 
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "The strategy stopped with an error: {error}"
+msgstr ""
+
 #: src/model/editor_theme/roles.rs
 msgid "The strip with the line numbers."
 msgstr ""
@@ -21663,6 +21681,10 @@ msgstr ""
 msgid "This script has no inputs yet."
 msgstr ""
 
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "This script is no longer a strategy."
+msgstr ""
+
 #: src/pine_studio/ai/host.rs
 msgid "This script is too long to send to the assistant."
 msgstr ""
@@ -21739,6 +21761,14 @@ msgstr ""
 
 #: src/host/custom/push.rs
 msgid "This source was removed."
+msgstr ""
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "This strategy is hidden: show it to see its report."
+msgstr ""
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "This strategy is no longer on the chart."
 msgstr ""
 
 #: src/model/paper/mod.rs
@@ -26098,6 +26128,10 @@ msgstr ""
 
 #: src/ui/settings/pine_studio/font_picker/mod.rs
 msgid "{name} (default)"
+msgstr ""
+
+#: src/workspace/pine/report/mod.rs
+msgid "{name} (hidden)"
 msgstr ""
 
 #: src/ui/drawing/layer/forecast_shapes.rs

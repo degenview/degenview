@@ -376,6 +376,19 @@ impl ChartRuns {
             .status()
     }
 
+    /// [`Self::computed`] of `instance` as it is applied now over `series`, `None` where the run
+    /// is of something else.
+    pub fn computed_of(
+        &self,
+        instance: &PineInstance,
+        series: &Series,
+    ) -> Option<(&VisualOutput, &[Kline])> {
+        self.runs
+            .get(&instance.id)
+            .filter(|run| run.is_of(instance, series))?;
+        self.computed(instance.id)
+    }
+
     /// Whether the instance's latest run has been going on long enough to show a busy state. A
     /// hidden instance has no run, so it is never busy.
     pub fn busy(&self, id: u64, now: Instant) -> bool {
