@@ -25668,3 +25668,78 @@ msgstr "API Secret"
 #: src/ui/settings/broker_words.rs
 msgid "64 characters, from Bitvavo's API settings"
 msgstr "64 个字符，来自 Bitvavo 的 API 设置"
+
+msgid "A series called {code} already exists. Remove it first, or use another symbol."
+msgstr "已有名为 {code} 的数据序列。请先将其移除,或改用其他标的。"
+
+msgid "Add dxFeed"
+msgstr "添加 dxFeed"
+
+msgid "Add dxFeed…"
+msgstr "添加 dxFeed…"
+
+msgid "Candle length"
+msgstr "蜡烛周期"
+
+msgid "Candles from dxFeed's market data. Each symbol becomes a series called {example}, on charts, in watchlists, scripts and alerts."
+msgstr "来自 dxFeed 行情数据的蜡烛图。每个标的都会成为形如 {example} 的数据序列,可用于图表、自选列表、脚本和提醒。"
+
+msgid "Candles from dxFeed, the public demo or your own account."
+msgstr "来自 dxFeed 的蜡烛图,可用公开演示或你自己的账户。"
+
+msgid "Days of history"
+msgstr "历史天数"
+
+msgid "From your dxFeed welcome letter."
+msgstr "见 dxFeed 发给你的欢迎信。"
+
+msgid "Hours of the market"
+msgstr "市场时段"
+
+msgid "How far back the first read goes. Empty takes the usual for the length."
+msgstr "首次读取回溯多久。留空则使用该周期的常用值。"
+
+msgid "My account"
+msgstr "我的账户"
+
+msgid "Public demo"
+msgstr "公开演示"
+
+msgid "Separated by commas or spaces, as dxFeed writes them. One it does not know shows nothing."
+msgstr "用逗号或空格分隔,写法与 dxFeed 一致。它不认识的标的不会显示任何内容。"
+
+msgid "Symbols"
+msgstr "标的"
+
+msgid "The public demo has US stocks and ETFs, about 15 minutes late. It needs no account."
+msgstr "公开演示提供美国股票和 ETF,延迟约 15 分钟,无需账户。"
+
+msgid "Token"
+msgstr "令牌"
+
+msgid "Type at least one symbol, such as SPY."
+msgstr "请至少输入一个标的,例如 SPY。"
+
+msgid "Type the days of history as a whole number from 1 to {max}."
+msgstr "请将历史天数输入为 1 到 {max} 之间的整数。"
+
+msgid "Type the token for your dxFeed account."
+msgstr "请输入你的 dxFeed 账户令牌。"
+
+msgid "US stocks"
+msgstr "美国股票"
+
+msgid "Use at most {count} symbols in one source."
+msgstr "一个数据源最多使用 {count} 个标的。"
+
+msgid "WebSocket address"
+msgstr "WebSocket 地址"
+
+msgid "dxFeed"
+msgstr "dxFeed"
+
+msgid "{symbol} and another symbol would be the same series."
+msgstr "{symbol} 与另一个标的会成为同一个数据序列。"
+
+msgid "{symbol} cannot be used as a dxFeed symbol here: letters, digits and / . : ^ - only, up to 24 of them."
+msgstr "{symbol} 不能在此用作 dxFeed 标的:只能含字母、数字和 / . : ^ - ,最多 24 个字符。"

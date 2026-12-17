@@ -25954,3 +25954,78 @@ msgstr "API-Secret"
 #: src/ui/settings/broker_words.rs
 msgid "64 characters, from Bitvavo's API settings"
 msgstr "64 Zeichen, aus den API-Einstellungen von Bitvavo"
+
+msgid "A series called {code} already exists. Remove it first, or use another symbol."
+msgstr "Eine Datenreihe namens {code} gibt es schon. Entferne sie zuerst oder nimm ein anderes Symbol."
+
+msgid "Add dxFeed"
+msgstr "dxFeed hinzufügen"
+
+msgid "Add dxFeed…"
+msgstr "dxFeed hinzufügen…"
+
+msgid "Candle length"
+msgstr "Kerzenlänge"
+
+msgid "Candles from dxFeed's market data. Each symbol becomes a series called {example}, on charts, in watchlists, scripts and alerts."
+msgstr "Kerzen aus den Marktdaten von dxFeed. Jedes Symbol wird zu einer Datenreihe wie {example}, in Charts, Watchlists, Skripten und Alarmen."
+
+msgid "Candles from dxFeed, the public demo or your own account."
+msgstr "Kerzen von dxFeed, aus der öffentlichen Demo oder deinem eigenen Konto."
+
+msgid "Days of history"
+msgstr "Tage Verlauf"
+
+msgid "From your dxFeed welcome letter."
+msgstr "Steht in deinem Willkommensschreiben von dxFeed."
+
+msgid "Hours of the market"
+msgstr "Handelszeiten des Markts"
+
+msgid "How far back the first read goes. Empty takes the usual for the length."
+msgstr "Wie weit der erste Abruf zurückreicht. Leer nimmt den üblichen Wert für die Länge."
+
+msgid "My account"
+msgstr "Mein Konto"
+
+msgid "Public demo"
+msgstr "Öffentliche Demo"
+
+msgid "Separated by commas or spaces, as dxFeed writes them. One it does not know shows nothing."
+msgstr "Durch Kommas oder Leerzeichen getrennt, so wie dxFeed sie schreibt. Ein unbekanntes Symbol zeigt nichts an."
+
+msgid "Symbols"
+msgstr "Symbole"
+
+msgid "The public demo has US stocks and ETFs, about 15 minutes late. It needs no account."
+msgstr "Die öffentliche Demo bietet US-Aktien und ETFs, etwa 15 Minuten verzögert. Ein Konto ist nicht nötig."
+
+msgid "Token"
+msgstr "Token"
+
+msgid "Type at least one symbol, such as SPY."
+msgstr "Gib mindestens ein Symbol ein, zum Beispiel SPY."
+
+msgid "Type the days of history as a whole number from 1 to {max}."
+msgstr "Gib die Tage des Verlaufs als ganze Zahl von 1 bis {max} ein."
+
+msgid "Type the token for your dxFeed account."
+msgstr "Gib den Token für dein dxFeed-Konto ein."
+
+msgid "US stocks"
+msgstr "US-Aktien"
+
+msgid "Use at most {count} symbols in one source."
+msgstr "Nimm höchstens {count} Symbole in einer Quelle."
+
+msgid "WebSocket address"
+msgstr "WebSocket-Adresse"
+
+msgid "dxFeed"
+msgstr "dxFeed"
+
+msgid "{symbol} and another symbol would be the same series."
+msgstr "{symbol} und ein anderes Symbol wären dieselbe Datenreihe."
+
+msgid "{symbol} cannot be used as a dxFeed symbol here: letters, digits and / . : ^ - only, up to 24 of them."
+msgstr "{symbol} kann hier nicht als dxFeed-Symbol dienen: nur Buchstaben, Ziffern und / . : ^ - , bis zu 24 Zeichen."

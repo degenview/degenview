@@ -27859,3 +27859,78 @@ msgstr ""
 msgctxt "window button"
 msgid "Minimize"
 msgstr ""
+
+msgid "A series called {code} already exists. Remove it first, or use another symbol."
+msgstr ""
+
+msgid "Add dxFeed"
+msgstr ""
+
+msgid "Add dxFeed…"
+msgstr ""
+
+msgid "Candle length"
+msgstr ""
+
+msgid "Candles from dxFeed's market data. Each symbol becomes a series called {example}, on charts, in watchlists, scripts and alerts."
+msgstr ""
+
+msgid "Candles from dxFeed, the public demo or your own account."
+msgstr ""
+
+msgid "Days of history"
+msgstr ""
+
+msgid "From your dxFeed welcome letter."
+msgstr ""
+
+msgid "Hours of the market"
+msgstr ""
+
+msgid "How far back the first read goes. Empty takes the usual for the length."
+msgstr ""
+
+msgid "My account"
+msgstr ""
+
+msgid "Public demo"
+msgstr ""
+
+msgid "Separated by commas or spaces, as dxFeed writes them. One it does not know shows nothing."
+msgstr ""
+
+msgid "Symbols"
+msgstr ""
+
+msgid "The public demo has US stocks and ETFs, about 15 minutes late. It needs no account."
+msgstr ""
+
+msgid "Token"
+msgstr ""
+
+msgid "Type at least one symbol, such as SPY."
+msgstr ""
+
+msgid "Type the days of history as a whole number from 1 to {max}."
+msgstr ""
+
+msgid "Type the token for your dxFeed account."
+msgstr ""
+
+msgid "US stocks"
+msgstr ""
+
+msgid "Use at most {count} symbols in one source."
+msgstr ""
+
+msgid "WebSocket address"
+msgstr ""
+
+msgid "dxFeed"
+msgstr ""
+
+msgid "{symbol} and another symbol would be the same series."
+msgstr ""
+
+msgid "{symbol} cannot be used as a dxFeed symbol here: letters, digits and / . : ^ - only, up to 24 of them."
+msgstr ""

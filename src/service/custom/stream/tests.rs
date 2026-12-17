@@ -453,3 +453,44 @@ fn live_dxfeed_demo_cuts_a_silent_client_after_a_minute() {
     assert!(held > 100, "history arrived: {held}");
     assert!(cuts >= 1, "the server closes it: {cuts}");
 }
+
+#[test]
+#[ignore = "needs the network: dxFeed's public demo"]
+fn live_the_dxfeed_preset_fills_a_series_for_every_candle_length() {
+    use crate::model::custom::{DxFeedForm, DxFeedLength};
+    let supervisor = Supervisor::default();
+    let mut all = Vec::new();
+    // One symbol for each length, as the series are named by symbol alone. The demo knows these.
+    for (length, symbol, minutes) in [
+        (DxFeedLength::Minute, "SPY", 1),
+        (DxFeedLength::Minutes5, "AAPL", 5),
+        (DxFeedLength::Minutes15, "MSFT", 15),
+        (DxFeedLength::Hour, "TSLA", 60),
+        (DxFeedLength::Day, "AMZN", 1440),
+    ] {
+        let form = DxFeedForm {
+            symbols: symbol.to_owned(),
+            length,
+            days: "10".to_owned(),
+            ..DxFeedForm::default()
+        };
+        let (source, series) = form
+            .build(&format!("stream-{symbol}"), crate::clock::now_ms())
+            .unwrap();
+        all.push((source, series.into_iter().next().unwrap(), minutes));
+    }
+    let sources: Vec<_> = all.iter().map(|(source, ..)| source.clone()).collect();
+    let series: Vec<_> = all.iter().map(|(_, series, _)| series.clone()).collect();
+    supervisor.apply(&sources, &series);
+    for (_, series, minutes) in &all {
+        wait_for(|| times(series).len() >= 3);
+        let held = times(series);
+        let step = i64::from(*minutes) * 60_000;
+        assert!(
+            held.windows(2).all(|pair| pair[1] - pair[0] >= step),
+            "{} candles are at least {minutes} minutes apart: {held:?}",
+            series.code
+        );
+    }
+    supervisor.apply(&[], &[]);
+}

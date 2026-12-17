@@ -5,7 +5,7 @@ mod detail;
 mod push;
 
 use crate::i18n::{tr, tr_n};
-use crate::model::custom::{Asked, DatabaseForm, Draft, Form, Reuse, Secret, WebForm};
+use crate::model::custom::{Asked, DatabaseForm, Draft, DxFeedForm, Form, Reuse, Secret, WebForm};
 use crate::service::custom::import::ImportError;
 use crate::service::custom::{
     HistoryFailure, Refusal, catalog, database, import, library, stream, supervisor, web,
@@ -221,6 +221,17 @@ impl DataSourcesHost {
             }
             Action::AddPush => {
                 state.push = Some(push::blank(store));
+                Ok(())
+            }
+            Action::SaveDxFeed(form) => {
+                match save_dxfeed(store, &form) {
+                    Ok(()) => state.dxfeed = None,
+                    Err(problem) => {
+                        if let Some(sheet) = state.dxfeed.as_mut() {
+                            sheet.problem = Some(problem);
+                        }
+                    }
+                }
                 Ok(())
             }
             Action::AddMetaTrader => push::metatrader(store).map(|opened| match opened {
@@ -784,6 +795,36 @@ fn save(store: &Store, draft: &Draft, from: Option<&From>, secret: &Secret) -> R
             .try_for_each(|code| observations.clear(code))
             .map_err(|error| error.to_string())?;
     }
+    changed.activate().map_err(|error| error.to_string())
+}
+
+/// Adds the stream source of the dxFeed sheet, and its series. The sheet stays open with the reason
+/// when it cannot be.
+fn save_dxfeed(store: &Store, form: &DxFeedForm) -> Result<(), String> {
+    let random = getrandom::u64().map_err(|error| error.to_string())?;
+    let id = format!("stream-{random:x}");
+    let (mut source, series) = form
+        .build(&id, crate::clock::now_ms())
+        .map_err(|problem| words::dxfeed(&problem))?;
+    let held = taken(store);
+    if let Some(code) = series
+        .iter()
+        .map(|series| &series.code)
+        .find(|code| held.contains(*code))
+    {
+        return Err(tr!(
+            "A series called {code} already exists. Remove it first, or use another symbol.",
+            code = code.as_str()
+        )
+        .to_owned());
+    }
+    source.name = own_name(store, &id, &source.name);
+    // The token first: the source is read as soon as it is in use.
+    keep_secret(&source, &form.token)?;
+    let changed = catalog::save(store, source, series).map_err(|error| {
+        let _ = DataSecrets::shared().remove(&id);
+        error.to_string()
+    })?;
     changed.activate().map_err(|error| error.to_string())
 }
 

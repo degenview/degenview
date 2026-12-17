@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "Settings ▸ Data Sources has a dxFeed card: type symbols, pick a candle length and chart dxFeed's candles from the public demo or your own account.",
+      "de": "Unter Einstellungen ▸ Datenquellen gibt es eine dxFeed-Karte: Symbole eingeben, Kerzenlänge wählen und dxFeed-Kerzen aus der öffentlichen Demo oder deinem eigenen Konto im Chart ansehen.",
+      "es": "Ajustes ▸ Fuentes de datos tiene una tarjeta de dxFeed: escribe símbolos, elige la duración de la vela y grafica las velas de dxFeed de la demo pública o de tu propia cuenta.",
+      "hi": "सेटिंग्स ▸ डेटा स्रोत में dxFeed कार्ड है: सिंबल लिखें, कैंडल की अवधि चुनें और सार्वजनिक डेमो या अपने खाते से dxFeed की कैंडल चार्ट पर देखें।",
+      "pl": "W Ustawienia ▸ Źródła danych jest karta dxFeed: wpisz symbole, wybierz długość świecy i oglądaj świece dxFeed z publicznego demo lub własnego konta na wykresie.",
+      "ru": "В Настройки ▸ Источники данных появилась карточка dxFeed: введите символы, выберите длину свечи и стройте график по свечам dxFeed из публичного демо или со своего счёта.",
+      "zh": "设置 ▸ 数据源新增 dxFeed 卡片：输入标的、选择蜡烛周期，即可用公开演示或你自己的账户在图表上查看 dxFeed 的蜡烛图。",
+      "zh-Hant": "設定 ▸ 資料來源新增 dxFeed 卡片：輸入標的、選擇 K 線週期，即可用公開示範或你自己的帳戶在圖表上查看 dxFeed 的 K 線。"
+    }
+  }
+]

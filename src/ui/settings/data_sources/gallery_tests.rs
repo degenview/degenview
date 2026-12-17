@@ -1,6 +1,8 @@
 use super::sheet::Step;
 use super::*;
-use crate::model::custom::{AuthKind, Draft, EngineKind, Form, PageKind};
+use crate::model::custom::{
+    AuthKind, Draft, DxFeedLength, DxFeedMarket, EngineKind, Form, PageKind, Secret,
+};
 use crate::ui::render_tests::{Screen, gallery_dir};
 use crate::ui::settings::window::{SettingsSection, WINDOW_SIZE, page_shell};
 use crate::ui::theme::AppTheme;
@@ -357,6 +359,41 @@ fn views() -> Vec<(&'static str, State, Input)> {
             input(Vec::new()),
         ),
         ("database", state(Some(database_sheet())), input(Vec::new())),
+        (
+            "dxfeed",
+            State {
+                dxfeed: Some(DxFeedSheet {
+                    form: DxFeedForm {
+                        symbols: "SPY, AAPL".to_owned(),
+                        ..DxFeedForm::default()
+                    },
+                    problem: None,
+                }),
+                ..State::default()
+            },
+            input(Vec::new()),
+        ),
+        (
+            "dxfeed-account",
+            State {
+                dxfeed: Some(DxFeedSheet {
+                    form: DxFeedForm {
+                        account: true,
+                        address: "wss://feed.example.com/dxlink-ws".to_owned(),
+                        token: Secret("not-a-real-token".to_owned()),
+                        symbols: "/ES:XCME".to_owned(),
+                        length: DxFeedLength::Hour,
+                        market: DxFeedMarket::Futures,
+                        days: "30".to_owned(),
+                    },
+                    problem: Some(
+                        "Type the days of history as a whole number from 1 to 3650.".to_owned(),
+                    ),
+                }),
+                ..State::default()
+            },
+            input(Vec::new()),
+        ),
         ("push-list", state(None), input(vec![push_row()])),
         (
             "push-form",
@@ -451,6 +488,24 @@ fn the_metatrader_sheet_fits_in_a_longer_language() {
 }
 
 #[test]
+fn the_dxfeed_sheet_fits_in_a_longer_language() {
+    crate::i18n::with_locale(crate::i18n::Locale::PSEUDO, || {
+        for (name, mut state, input) in views()
+            .into_iter()
+            .filter(|(name, ..)| name.starts_with("dxfeed"))
+        {
+            let mut screen = Screen::new(egui::vec2(616.0, 1100.0));
+            let (_, output) = draw(&mut screen, &mut state, &input);
+            assert_eq!(
+                Screen::truncated_text(&output),
+                Vec::<String>::new(),
+                "{name}"
+            );
+        }
+    });
+}
+
+#[test]
 fn the_empty_page_offers_every_kind_of_source_at_once() {
     let (_, mut state, input) = views()
         .into_iter()
@@ -465,6 +520,7 @@ fn the_empty_page_offers_every_kind_of_source_at_once() {
         "Database",
         "Push source",
         "MetaTrader 5",
+        "dxFeed",
     ] {
         assert!(words.iter().any(|word| word == title), "{title}: {words:?}");
     }
@@ -485,6 +541,7 @@ fn pressing_a_card_starts_that_kind_of_source() {
         ("Database", None),
         ("Push source", Some(Action::AddPush)),
         ("MetaTrader 5", Some(Action::AddMetaTrader)),
+        ("dxFeed", None),
     ] {
         let mut state = State::default();
         let input = Input::default();
@@ -499,7 +556,10 @@ fn pressing_a_card_starts_that_kind_of_source() {
             Some(action) => assert_eq!(actions, [action], "{title}"),
             None => {
                 assert_eq!(actions, [], "{title}");
-                assert!(state.sheet.is_some(), "{title} opens its sheet");
+                assert!(
+                    state.sheet.is_some() || state.dxfeed.is_some(),
+                    "{title} opens its sheet"
+                );
             }
         }
     }
