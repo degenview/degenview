@@ -341,9 +341,8 @@ impl DojiHost {
 
     /// Where the ball was left, as shares of the free room (see `WindowPrefs`).
     pub fn set_ball(&mut self, x: f32, y: f32) {
-        if (self.window.ball_x, self.window.ball_y) != (x, y) {
-            self.window.ball_x = x;
-            self.window.ball_y = y;
+        if self.window.ball != Some([x, y]) {
+            self.window.ball = Some([x, y]);
             self.save_window();
         }
     }

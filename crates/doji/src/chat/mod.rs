@@ -7,12 +7,13 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-/// How much Doji may change. `Ask` looks and answers; `Act` also draws, edits and applies.
+/// How much Doji may change. `Ask` looks and answers; `Act` also draws, edits and applies (and is
+/// what a chat starts in: Doji is there to do things, and asks before anything that deletes).
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Mode {
-    #[default]
     Ask,
+    #[default]
     Act,
 }
 

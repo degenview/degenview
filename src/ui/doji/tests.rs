@@ -168,16 +168,22 @@ fn a_closed_window_draws_nothing() {
 fn an_open_window_offers_the_modes_and_things_to_try() {
     let mut f = fixture();
     let mut screen = Screen::new(SCREEN);
+    // A new chat may act, so it offers things to do.
     let words = Screen::words(&settle(&mut screen, &mut f));
-    for word in ["Doji", "Ask", "Act", "What is on my charts right now?"] {
+    for word in [
+        "Doji",
+        "Ask",
+        "Act",
+        "Draw support and resistance on the focused chart",
+    ] {
         assert!(words.iter().any(|text| text == word), "{word}: {words:?}");
     }
-    f.host.set_mode(Mode::Act);
+    f.host.set_mode(Mode::Ask);
     let words = Screen::words(&settle(&mut screen, &mut f));
     assert!(
         words
             .iter()
-            .any(|text| text == "Draw support and resistance on the focused chart"),
+            .any(|text| text == "What is on my charts right now?"),
         "{words:?}"
     );
 }

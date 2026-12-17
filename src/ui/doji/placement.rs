@@ -66,15 +66,24 @@ pub fn rect(area: Rect, prefs: &WindowPrefs) -> Rect {
 /// The diameter of the ball the card shrinks to.
 pub const BALL: f32 = 48.0;
 
-/// The ball's rectangle: at its saved place in the room left around it.
+/// Room a new ball leaves at the right and at the bottom of the area: the chart's price scale is
+/// a column about this wide and its time scale a strip about this tall, and the ball is not to
+/// cover either.
+const BALL_CLEARANCE: Vec2 = vec2(96.0, 44.0);
+
+/// The ball's rectangle: at its saved place in the room left around it, or, before it has been
+/// moved, in the lower right corner of the chart.
 pub fn ball_rect(area: Rect, prefs: &WindowPrefs) -> Rect {
     let room = room(area);
     let free = (room.size() - Vec2::splat(BALL)).max(Vec2::ZERO);
-    let at = room.min
-        + vec2(
-            free.x * prefs.ball_x.clamp(0.0, 1.0),
-            free.y * prefs.ball_y.clamp(0.0, 1.0),
-        );
+    let at = match prefs.ball {
+        Some([x, y]) => room.min + vec2(free.x * x.clamp(0.0, 1.0), free.y * y.clamp(0.0, 1.0)),
+        None => room.max - Vec2::splat(BALL) - BALL_CLEARANCE,
+    };
+    let at = pos2(
+        at.x.clamp(room.min.x, (room.max.x - BALL).max(room.min.x)),
+        at.y.clamp(room.min.y, (room.max.y - BALL).max(room.min.y)),
+    );
     Rect::from_min_size(at, Vec2::splat(BALL))
 }
 
@@ -154,6 +163,21 @@ mod tests {
 
     fn area() -> Rect {
         Rect::from_min_size(pos2(0.0, 90.0), vec2(1200.0, 800.0))
+    }
+
+    #[test]
+    fn a_new_ball_keeps_clear_of_the_price_and_time_scales() {
+        let ball = ball_rect(area(), &WindowPrefs::default());
+        assert_eq!(ball.size(), Vec2::splat(BALL));
+        // About a price column from the right edge and a time strip from the bottom.
+        assert!(ball.max.x <= area().max.x - 90.0, "{ball:?}");
+        assert!(ball.max.y <= area().max.y - 40.0, "{ball:?}");
+        // Once moved, the ball keeps its share of the room.
+        let moved = WindowPrefs {
+            ball: Some([1.0, 1.0]),
+            ..WindowPrefs::default()
+        };
+        assert_eq!(ball_rect(area(), &moved).max, pos2(1192.0, 882.0));
     }
 
     #[test]

@@ -122,6 +122,22 @@ fn show_window(
     let focused = ui.input(|input| input.viewport().focused == Some(true));
     if focused {
         env.tabs.windows().note_focused(window_id);
+    }
+    // The floating card belongs to the window of the app that was in front last, and stays in it
+    // while another program has the focus: it is not drawn by every window, but not by a window
+    // only while that window is focused either.
+    let doji_open = if env.tabs.windows().focused_window() == Some(window_id) {
+        let doji = env.doji.show(&ctx);
+        if doji.open_settings
+            && let Ok(mut pending) = env.app_actions.lock()
+        {
+            pending.push(AppAction::OpenAiSettings);
+        }
+        doji.open
+    } else {
+        false
+    };
+    if focused {
         // A tab change reaches the root's frame, which publishes the Edit menu's state.
         if env.tabs.note_focused_tab(window.active) {
             ctx.request_repaint_of(egui::ViewportId::ROOT);
@@ -242,13 +258,7 @@ fn show_window(
         }
         show_restart_prompt(&ctx, env, &update);
         show_session_save_error(&ctx, &env.session_save_error);
-        let doji = env.doji.show(&ctx);
-        if doji.open_settings
-            && let Ok(mut pending) = env.app_actions.lock()
-        {
-            pending.push(AppAction::OpenAiSettings);
-        }
-        env.mcp_questions.show(&ctx, doji.open);
+        env.mcp_questions.show(&ctx, doji_open);
         let mut toggle_doji = false;
         let cycle = ui.input_mut(|input| {
             // macOS reaches these two through File ▸ New Tab / Close Tab.

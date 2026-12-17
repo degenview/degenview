@@ -44,18 +44,18 @@ mod tests {
     }
 
     #[test]
-    fn the_assistant_looks_only_until_the_user_says_otherwise() {
+    fn the_assistant_may_act_until_the_user_says_otherwise() {
         let store = store();
-        assert_eq!(store.doji_prefs().mode, Mode::Ask);
+        assert_eq!(store.doji_prefs().mode, Mode::Act);
         assert!(!store.doji_prefs().disclosed);
         store
             .set_doji_prefs(&DojiPrefs {
-                mode: Mode::Act,
+                mode: Mode::Ask,
                 disclosed: true,
                 ..DojiPrefs::default()
             })
             .unwrap();
-        assert_eq!(store.doji_prefs().mode, Mode::Act);
+        assert_eq!(store.doji_prefs().mode, Mode::Ask);
         assert!(store.doji_prefs().disclosed);
     }
 

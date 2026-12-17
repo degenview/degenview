@@ -362,12 +362,12 @@ fn a_new_session_finds_the_chats_of_the_last() {
 fn the_mode_is_remembered_and_reaches_the_tools() {
     let store = store();
     let mut f = fixture_on(store.clone());
-    assert_eq!(f.host.mode(), Mode::Ask);
-    f.host.set_mode(Mode::Act);
-    assert_eq!(store.lock().unwrap().doji_prefs().mode, Mode::Act);
+    assert_eq!(f.host.mode(), Mode::Act);
+    f.host.set_mode(Mode::Ask);
+    assert_eq!(store.lock().unwrap().doji_prefs().mode, Mode::Ask);
     f.host.set_disclosed();
     let again = fixture_on(store);
-    assert_eq!(again.host.mode(), Mode::Act);
+    assert_eq!(again.host.mode(), Mode::Ask);
     assert!(again.host.disclosed());
 }
 
@@ -513,7 +513,7 @@ fn a_new_process_is_told_what_was_said_and_a_failed_one_is_replaced() {
     c.f.host.send("one");
     finish(&mut c.f.host);
     // A change of mode starts over with the chat so far.
-    c.f.host.set_mode(Mode::Act);
+    c.f.host.set_mode(Mode::Ask);
     c.f.host.send("two");
     finish(&mut c.f.host);
     {

@@ -177,7 +177,8 @@ fn a_conversation_reads_back_as_it_was_written() {
 }
 
 #[test]
-fn the_mode_is_ask_until_chosen_and_saved_in_words() {
-    assert_eq!(Mode::default(), Mode::Ask);
+fn the_mode_is_act_until_chosen_and_saved_in_words() {
+    assert_eq!(Mode::default(), Mode::Act);
+    assert_eq!(serde_json::to_string(&Mode::Ask).unwrap(), "\"ask\"");
     assert_eq!(serde_json::to_string(&Mode::Act).unwrap(), "\"act\"");
 }

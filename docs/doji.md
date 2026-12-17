@@ -26,8 +26,8 @@ The host is created with its model and tools as closures (`DojiHost::new`), so t
 (`ui/doji/placement.rs`: pure geometry, tested), the header is the drag handle. The place is saved as
 `doji.window` (`WindowPrefs`: open, a 0..1 share of the free room for x and y, size in points) once,
 on release, never per frame of a drag. It lives in the room below the tab bar and toolbar, never
-smaller than `placement::MIN`. Drawn by the focused window only (like `McpQuestions::show`), over
-every tab kind; the chat follows the user from tab to tab.
+smaller than `placement::MIN`. Drawn by the window of the app that was in front last (`focused_window`), also while another
+program has the focus, over every tab kind; the chat follows the user from tab to tab.
 
 Open with the toolbar's button (`ToolbarAction::ToggleDoji`, lit while open), View ▸ Doji (⌘J,
 `NativeCommand::ToggleDoji`) or Ctrl+J (`shortcut::TOGGLE_DOJI`, other platforms). The composer takes
@@ -41,7 +41,7 @@ every part of the window is the same chat (`ui/doji/mod.rs::chat`: header, trans
 
 - **Floating** (default): the card above. The header's minus shrinks it to a **ball**
   (`WindowPrefs.minimized`, `ui/doji/ball.rs`): 48 pt disc with Doji's mark, dragged anywhere
-  (`ball_x`/`ball_y`, shares of the free room, saved on release), a click opens the card again. It
+  (`ball`, shares of the free room, saved on release; until it is moved it sits in the lower right, `BALL_CLEARANCE` in from the edges so it does not cover the price and time scales), a click opens the card again. It
   shows an arc while Doji works and an orange dot while a question of its tools waits (a ball cannot
   ask: `DojiHost::shows_chat` is false, so the modal of `ui::mcp::confirmation` asks). The toolbar
   button / ⌘J on a ball opens the card first, and closes it only when it is already a card.
@@ -57,7 +57,7 @@ While Doji works the transcript shows a typing indicator, three dots in a bubble
 
 ## Ask and Act
 
-The switch under the chat is `Mode::{Ask, Act}`, saved as `doji.prefs`. The mode is enforced where
+The switch under the chat is `Mode::{Ask, Act}`, saved as `doji.prefs`; **Act is the default** (Doji is there to do things, and what deletes still asks). The mode is enforced where
 the tools run (`McpShared`'s in-app session), not by hiding buttons: in Ask the session's grants are
 cut to the read-only set. Every high-impact call asks the user. While the window is open the
 question is a card in the chat (`PendingView::in_app`); with it closed the modal of

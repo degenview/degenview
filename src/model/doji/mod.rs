@@ -12,7 +12,7 @@ pub const HISTORY_KEY: &str = "doji.history";
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct DojiPrefs {
-    /// What Doji may do: look only (`Ask`, until the user says otherwise) or also change things.
+    /// What Doji may do: also change things (`Act`, until the user says otherwise) or look only.
     pub mode: Mode,
     /// The user has read what a question to Doji sends to the model, and who gets it.
     pub disclosed: bool,
@@ -61,9 +61,9 @@ pub struct WindowPrefs {
     pub dock: Dock,
     /// The floating card is shrunk to a ball.
     pub minimized: bool,
-    /// Where the ball sits, as `x` and `y` below.
-    pub ball_x: f32,
-    pub ball_y: f32,
+    /// Where the ball was left, as shares `[x, y]` of the free room (see `x` and `y` below); until
+    /// it is moved it sits in the lower right, clear of the price and time scales.
+    pub ball: Option<[f32; 2]>,
     /// The width of the sidebar, in points.
     pub sidebar_width: f32,
     /// Where the window sits in the room left around it, 0 (left, top) to 1 (right, bottom): it
@@ -81,8 +81,7 @@ impl Default for WindowPrefs {
             open: false,
             dock: Dock::Floating,
             minimized: false,
-            ball_x: 1.0,
-            ball_y: 1.0,
+            ball: None,
             sidebar_width: 360.0,
             x: 1.0,
             y: 1.0,
