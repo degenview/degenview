@@ -9,6 +9,16 @@ pub struct Kline {
     pub volume: f64,
 }
 
+/// One funding payment of a perpetual: at `time_ms` a long pays a short `rate` of the position's
+/// value (a negative rate: the short pays the long). `mark_price` is the mark at that moment when
+/// the exchange gave one.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FundingRate {
+    pub time_ms: i64,
+    pub rate: f64,
+    pub mark_price: Option<f64>,
+}
+
 impl Kline {
     pub fn is_up(&self) -> bool {
         self.close >= self.open

@@ -9,8 +9,9 @@
 
 use crate::clock::now_ms;
 use crate::host::pine::backtest::{
-    CACHE_UNAVAILABLE, HistoryCache, JobSpec, JobState, JobStatus, RangeFetch, SecurityFactory,
-    cached_range_fetch, kline_security_factory, provider_range_fetch, run_job,
+    CACHE_UNAVAILABLE, FundingFetch, HistoryCache, JobSpec, JobState, JobStatus, RangeFetch,
+    SecurityFactory, cached_range_fetch, kline_security_factory, provider_funding_fetch,
+    provider_range_fetch, run_job,
 };
 use crate::mcp::bridge::McpError;
 use crate::service::work_queue;
@@ -88,6 +89,7 @@ struct Core {
     fetch: RwLock<RangeFetch>,
     /// The disk cache every job's history is read through; `None` loads straight from `fetch`.
     history: RwLock<Option<HistoryCache>>,
+    funding: RwLock<FundingFetch>,
     security: RwLock<SecurityFactory>,
     retention: Duration,
     next_id: AtomicU64,
@@ -111,6 +113,7 @@ impl BacktestRegistry {
                 wake: Condvar::new(),
                 fetch: RwLock::new(provider_range_fetch()),
                 history: RwLock::new(app_history_cache()),
+                funding: RwLock::new(provider_funding_fetch()),
                 security: RwLock::new(kline_security_factory()),
                 retention,
                 next_id: AtomicU64::new(1),
@@ -164,6 +167,7 @@ impl BacktestRegistry {
                 rows: Vec::new(),
                 warnings: Vec::new(),
                 reads_own_data: false,
+                funded_markets: Vec::new(),
             })),
             cancel: Arc::new(AtomicBool::new(false)),
             finished: Mutex::new(None),
@@ -228,6 +232,12 @@ impl BacktestRegistry {
     #[cfg(test)]
     pub fn set_history_cache(&self, cache: Option<HistoryCache>) {
         *degenview_market_core::lock::write(&self.core.history) = cache;
+    }
+
+    /// Points funding loading somewhere else (tests serve canned rates).
+    #[cfg(test)]
+    pub fn set_funding_fetch(&self, fetch: FundingFetch) {
+        *degenview_market_core::lock::write(&self.core.funding) = fetch;
     }
 
     /// Points `request.security` somewhere else (tests serve none).
@@ -325,9 +335,17 @@ fn run_loop(core: Arc<Core>) {
             Some(cache) => through_cache(cache, fetch, &job, spec.refresh_history),
             None => fetch,
         };
+        let funding = read(&core.funding).clone();
         let security = read(&core.security).clone();
         let outcome = catch_unwind(AssertUnwindSafe(|| {
-            run_job(spec, fetch, security, job.state.clone(), job.cancel.clone());
+            run_job(
+                spec,
+                fetch,
+                funding,
+                security,
+                job.state.clone(),
+                job.cancel.clone(),
+            );
         }));
         if outcome.is_err() {
             let mut state = job.state();
@@ -365,6 +383,7 @@ mod tests {
             split_at: None,
             own_data_allowed: false,
             refresh_history: false,
+            funding: false,
         }
     }
 

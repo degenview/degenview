@@ -83,6 +83,16 @@ pub struct RowMetrics {
     pub in_sample: Option<PeriodStats>,
     /// The part of the run from `split_at` on; present when the job was given one.
     pub out_of_sample: Option<PeriodStats>,
+    /// Funding of the perpetual over the run, already in every figure above except exposure,
+    /// leverage and `buy_and_hold_return`: negative when the account paid more than it received.
+    /// Null when funding was not
+    /// applied (not a Binance perpetual, funding switched off, or its rates failed to load).
+    pub funding: Option<f64>,
+    /// Funding events that fell over an open trade; 0 when funding was not applied.
+    pub funding_events: usize,
+    /// Net profit before funding: what the chart's report shows. Null when funding was not
+    /// applied, where `net_profit` is already that.
+    pub net_profit_without_funding: Option<f64>,
 }
 
 fn finite(value: f64) -> Option<f64> {
@@ -174,7 +184,29 @@ pub fn row_metrics(
         max_entry_leverage: entry_leverage(report, point_value).max,
         in_sample: split_at.map(|at| period(report, bars, count, None, Some(at))),
         out_of_sample: split_at.map(|at| period(report, bars, count, Some(at), None)),
+        funding: None,
+        funding_events: 0,
+        net_profit_without_funding: None,
     }
+}
+
+/// Puts back the figures funding leaves alone, taken from the run's `raw` report: exposure and
+/// the leverage the account reached and asked for.
+pub(super) fn keep_raw_leverage(
+    metrics: &mut RowMetrics,
+    raw: &StrategyReport,
+    bars: &[Kline],
+    point_value: f64,
+) {
+    let count = bars.len().min(raw.equity.len());
+    let (open_bars, max_effective_leverage) = exposure_of(raw, bars, count, point_value);
+    metrics.exposure = if count == 0 {
+        0.0
+    } else {
+        open_bars as f64 / count as f64
+    };
+    metrics.max_effective_leverage = max_effective_leverage;
+    metrics.max_entry_leverage = entry_leverage(raw, point_value).max;
 }
 
 /// Holes in the series: how many, and how many bars are missing in all.
