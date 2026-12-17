@@ -214,6 +214,8 @@ impl DegenViewApp {
             .unwrap_or_default();
         crate::ui::theme::install(&creation.egui_ctx, app_theme);
         crate::ui::kit::window_text::install(&creation.egui_ctx);
+        // Android's egui-winit has no system clipboard; mirror every copy egui emits to the phone.
+        crate::clipboard::install(&creation.egui_ctx);
         egui_extras::install_image_loaders(&creation.egui_ctx);
         crate::service::annotation::asset_host::install(
             &creation.egui_ctx,

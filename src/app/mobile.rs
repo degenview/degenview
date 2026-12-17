@@ -277,7 +277,13 @@ impl DegenViewApp {
                     .stroke(egui::Stroke::new(1.0, theme::separator()))
                     .inner_margin(egui::Margin::ZERO),
             )
-            .show(ctx, |ui| self.phone_settings(ui));
+            .show(ctx, |ui| {
+                // `default_size` only seeds the first frame and does not stop the area shrinking
+                // to its content (the section picker, here). Force it to the whole sheet so the
+                // page body gets the room it was laid out for, as on the fork's old sheet.
+                ui.set_min_size(sheet.size());
+                self.phone_settings(ui)
+            });
 
         // No close button: a tap on the backdrop, a tap outside the sheet, or Escape closes it.
         if response.should_close()

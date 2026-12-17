@@ -69,3 +69,38 @@ fn set_in_shell(text: &str) -> bool {
     })
     .unwrap_or(false)
 }
+
+/// Catches every copy egui emits and mirrors it to the phone's clipboard.
+///
+/// The explicit [`copy`] wrapper covers the app's own "Copy" buttons, but a copy can also come from
+/// egui itself — an `Event::Copy`, a Cut, a long-press on selected text — which never goes through
+/// that wrapper. On Android `egui-winit` keeps those in a process-local `String`, so nothing reaches
+/// another app. An output hook sees every `OutputCommand::CopyText` at the end of a frame: mirroring
+/// them here covers all paths without touching each call site. The commands are left in place, so
+/// egui's in-process clipboard keeps working for pastes inside the app.
+#[cfg(target_os = "android")]
+pub struct SystemClipboardPlugin;
+
+#[cfg(target_os = "android")]
+impl eframe::egui::plugin::Plugin for SystemClipboardPlugin {
+    fn debug_name(&self) -> &'static str {
+        "degenview-system-clipboard"
+    }
+
+    fn output_hook(&mut self, _ctx: &eframe::egui::Context, output: &mut eframe::egui::FullOutput) {
+        for command in &output.platform_output.commands {
+            if let eframe::egui::OutputCommand::CopyText(text) = command {
+                let _ = set_in_shell(text);
+            }
+        }
+    }
+}
+
+/// Installs the clipboard hook on Android; a no-op on platforms whose clipboard already works.
+#[cfg(target_os = "android")]
+pub fn install(ctx: &eframe::egui::Context) {
+    ctx.add_plugin(SystemClipboardPlugin);
+}
+
+#[cfg(not(target_os = "android"))]
+pub fn install(_ctx: &eframe::egui::Context) {}
