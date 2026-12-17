@@ -554,9 +554,6 @@ fn page_body(
     form_inputs: &FormInputs,
     actions: &mut Vec<SettingsAction>,
 ) {
-    // Re-borrow through a local binding so each `&mut *page` call reaches the same `Ui` the caller
-    // passed. It is not `mut`: `&mut *page` borrows the referent, not the binding.
-    let page = page;
     let section = state.section;
     match section {
         SettingsSection::Appearance => {
