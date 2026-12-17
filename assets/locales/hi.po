@@ -25962,3 +25962,35 @@ msgstr "API सीक्रेट"
 #: src/ui/settings/broker_words.rs
 msgid "64 characters, from Bitvavo's API settings"
 msgstr "64 अक्षर, Bitvavo की API सेटिंग से"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Close strategy report"
+msgstr "स्ट्रैटेजी रिपोर्ट बंद करें"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Choose a strategy…"
+msgstr "स्ट्रैटेजी चुनें…"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Running the strategy…"
+msgstr "स्ट्रैटेजी चल रही है…"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "The strategy stopped with an error: {error}"
+msgstr "स्ट्रैटेजी एक त्रुटि के साथ रुक गई: {error}"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "This strategy is hidden: show it to see its report."
+msgstr "यह स्ट्रैटेजी छिपी हुई है: इसकी रिपोर्ट देखने के लिए इसे दिखाएँ।"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "This script is no longer a strategy."
+msgstr "यह स्क्रिप्ट अब स्ट्रैटेजी नहीं है।"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "This strategy is no longer on the chart."
+msgstr "यह स्ट्रैटेजी अब चार्ट पर नहीं है।"
+
+#: src/workspace/pine/report/mod.rs
+msgid "{name} (hidden)"
+msgstr "{name} (छिपी हुई)"

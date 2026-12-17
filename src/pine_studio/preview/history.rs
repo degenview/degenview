@@ -11,6 +11,7 @@ use degenview_market_core::market::history::{
     self, FULL_CANDLES, OlderHistory, PAGE, SCRIPT_DEPTH,
 };
 use degenview_market_core::{Kline, VenueSymbol};
+use degenview_pine::compiler::program::VisualOutput;
 use eframe::egui;
 use serde::{Deserialize, Serialize};
 use std::time::Instant;
@@ -75,13 +76,28 @@ impl BacktestRange {
 /// What the script is running over: the report says it, since a source may hold less than was
 /// asked for.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(in crate::pine_studio) struct Coverage {
+pub(crate) struct Coverage {
     pub bars: usize,
     /// When the first and the last bar opened.
     pub from_ms: i64,
     pub to_ms: i64,
     /// Older bars are on their way.
     pub loading: bool,
+}
+
+impl Coverage {
+    /// The bars behind a strategy's figures: those of `bars` the run that made `output` got
+    /// through. `None` when the output is not a strategy's or covers no bar.
+    pub(crate) fn of(output: &VisualOutput, bars: &[Kline], loading: bool) -> Option<Self> {
+        let ran = output.strategy.as_ref()?.equity.len();
+        let bars = &bars[..ran.min(bars.len())];
+        Some(Self {
+            bars: bars.len(),
+            from_ms: bars.first()?.open_time,
+            to_ms: bars.last()?.open_time,
+            loading,
+        })
+    }
 }
 
 impl PreviewState {
@@ -114,14 +130,7 @@ impl PreviewState {
     /// not always over the candles now held.
     pub(in crate::pine_studio) fn coverage(&self) -> Option<Coverage> {
         let (output, bars) = self.card.pine_computed()?;
-        let ran = output.strategy.as_ref()?.equity.len();
-        let bars = &bars[..ran.min(bars.len())];
-        Some(Coverage {
-            bars: bars.len(),
-            from_ms: bars.first()?.open_time,
-            to_ms: bars.last()?.open_time,
-            loading: self.backfill.is_some(),
-        })
+        Coverage::of(output, bars, self.backfill.is_some())
     }
 
     /// The page of older candles to ask for now, if one is: the open time it ends before, and how
