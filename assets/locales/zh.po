@@ -1647,6 +1647,10 @@ msgstr "允许“{client}”覆盖脚本的已保存版本吗？"
 msgid "Allow “{client}” to write a script draft?"
 msgstr "允许“{client}”写入脚本草稿吗？"
 
+#: src/model/mcp/operation.rs
+msgid "Allow “{client}” to create a script?"
+msgstr "允许“{client}”创建脚本吗？"
+
 #: src/ui/settings/brokers.rs
 msgid "Allowed"
 msgstr "允许"
@@ -19075,6 +19079,10 @@ msgstr "自动换行"
 #: src/model/mcp/operation.rs
 msgid "Write a script draft"
 msgstr "写入脚本草稿"
+
+#: src/model/mcp/operation.rs
+msgid "Create a script"
+msgstr "创建脚本"
 
 #: src/ui/workspace/toolbar.rs
 msgid "Write changes to this layout a moment after you make them."

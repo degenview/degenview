@@ -1656,6 +1656,10 @@ msgstr "Darf „{client}“ die gespeicherte Version eines Skripts überschreibe
 msgid "Allow “{client}” to write a script draft?"
 msgstr "Darf „{client}“ einen Skriptentwurf schreiben?"
 
+#: src/model/mcp/operation.rs
+msgid "Allow “{client}” to create a script?"
+msgstr "Darf „{client}“ ein Skript erstellen?"
+
 #: src/ui/settings/brokers.rs
 msgid "Allowed"
 msgstr "Erlaubt"
@@ -19131,6 +19135,10 @@ msgstr "Text umbrechen"
 #: src/model/mcp/operation.rs
 msgid "Write a script draft"
 msgstr "Skriptentwurf schreiben"
+
+#: src/model/mcp/operation.rs
+msgid "Create a script"
+msgstr "Skript erstellen"
 
 #: src/ui/workspace/toolbar.rs
 msgid "Write changes to this layout a moment after you make them."

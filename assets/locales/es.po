@@ -1656,6 +1656,10 @@ msgstr "¿Permitir que “{client}” guarde un script sobre su versión guardad
 msgid "Allow “{client}” to write a script draft?"
 msgstr "¿Permitir que “{client}” escriba un borrador de script?"
 
+#: src/model/mcp/operation.rs
+msgid "Allow “{client}” to create a script?"
+msgstr "¿Permitir que “{client}” cree un script?"
+
 #: src/ui/settings/brokers.rs
 msgid "Allowed"
 msgstr "Permitido"
@@ -19135,6 +19139,10 @@ msgstr "Ajustar texto"
 #: src/model/mcp/operation.rs
 msgid "Write a script draft"
 msgstr "Escribir un borrador de script"
+
+#: src/model/mcp/operation.rs
+msgid "Create a script"
+msgstr "Crear un script"
 
 #: src/ui/workspace/toolbar.rs
 msgid "Write changes to this layout a moment after you make them."

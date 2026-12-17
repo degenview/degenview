@@ -837,6 +837,11 @@ mod tests {
                 expected_revision: "r".into(),
                 source: Some("x".into()),
             }),
+            McpCommand::Pine(PineCommand::CreateScript {
+                name: "Mine".into(),
+                kind: crate::model::pine::script::ScriptType::Indicator,
+                source: None,
+            }),
             McpCommand::Alert(AlertCommand::SetPaused {
                 alert_id: 3,
                 paused: true,
