@@ -1015,6 +1015,7 @@ mod job {
             own_data_allowed: false,
             refresh_history: false,
             funding: false,
+            keep_detail: true,
         }
     }
 
@@ -1027,6 +1028,7 @@ mod job {
             warnings: Vec::new(),
             reads_own_data: false,
             funded_markets: Vec::new(),
+            rerun: None,
         }))
     }
 

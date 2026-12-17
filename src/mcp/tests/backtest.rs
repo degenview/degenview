@@ -1067,3 +1067,108 @@ fn funding_false_leaves_figures_raw() {
     assert_eq!(detail["metrics"]["net_profit"], metrics["net_profit"]);
     assert!(!detail["notes"].to_string().contains("excludes funding"));
 }
+
+fn start_job(harness: &Harness, extra: Value) -> String {
+    let started = start(harness, start_args(extra));
+    assert_eq!(started["isError"], json!(false), "{started}");
+    started["structuredContent"]["job_id"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+/// A row's detail with what belongs to the job (its id) taken out.
+fn row_detail(harness: &Harness, job_id: &str, row: usize) -> Value {
+    let answer = get(
+        harness,
+        json!({"job_id": job_id, "row": row, "trades_limit": 200, "include_equity": true}),
+    );
+    assert_eq!(answer["isError"], json!(false), "{answer}");
+    let mut detail = answer["structuredContent"].clone();
+    detail["chart_id"] = Value::Null;
+    detail
+}
+
+#[test]
+fn keep_detail_false_gives_the_same_table_and_the_same_row_detail() {
+    let (harness, _) = harness(RUN);
+    let extra = json!({
+        "markets": [market("BTCUSDT"), market("ETHUSDT")],
+        "param_sets": [{"fast": 3}, {"fast": 5}, {"fast": 8}],
+        "leverage": 5,
+    });
+    let heavy = start_job(&harness, extra.clone());
+    let heavy_done = wait_for_end(&harness, &heavy);
+    let mut light_args = extra;
+    light_args["keep_detail"] = json!(false);
+    let light = start_job(&harness, light_args);
+    let light_done = wait_for_end(&harness, &light);
+    assert_eq!(heavy_done["rows"], light_done["rows"]);
+    assert_eq!(heavy_done["warnings"], light_done["warnings"]);
+    assert_eq!(heavy_done["notes"], light_done["notes"]);
+    assert_eq!(heavy_done["rows"].as_array().unwrap().len(), 6);
+    for row in 0..6 {
+        let kept = row_detail(&harness, &heavy, row);
+        let rebuilt = row_detail(&harness, &light, row);
+        assert_eq!(kept["available"], json!(true), "{kept}");
+        assert_eq!(kept, rebuilt, "row {row}");
+    }
+}
+
+#[test]
+fn a_light_rows_detail_is_built_once() {
+    let (harness, fetches) = harness(RUN);
+    let runs = Arc::new(AtomicUsize::new(0));
+    let counter = runs.clone();
+    harness.shared.set_security_factory(Arc::new(move |_| {
+        counter.fetch_add(1, Ordering::SeqCst);
+        None
+    }));
+    let job = start_job(&harness, json!({"keep_detail": false}));
+    wait_for_end(&harness, &job);
+    let (after_job, fetched) = (runs.load(Ordering::SeqCst), fetches.load(Ordering::SeqCst));
+    assert_eq!(after_job, 1);
+    let first = row_detail(&harness, &job, 0);
+    assert_eq!(runs.load(Ordering::SeqCst), after_job + 1);
+    let second = row_detail(&harness, &job, 0);
+    assert_eq!(runs.load(Ordering::SeqCst), after_job + 1);
+    assert_eq!(first, second);
+    // The bars the job held are used again: nothing is fetched for the rebuild.
+    assert_eq!(fetches.load(Ordering::SeqCst), fetched);
+}
+
+#[test]
+fn a_light_jobs_failed_and_cancelled_rows_answer_sensibly() {
+    let (harness, _) = harness(RUN);
+    let job = start_job(
+        &harness,
+        json!({"keep_detail": false, "markets": [market("NOPEUSDT"), market("BTCUSDT")]}),
+    );
+    wait_for_end(&harness, &job);
+    let failed = row_detail(&harness, &job, 0);
+    let report = &failed;
+    assert_eq!(report["available"], json!(false), "{failed}");
+    assert!(
+        report["reason"].as_str().unwrap().contains("failed"),
+        "{failed}"
+    );
+    // Cancelling an ended job keeps its table but stops rebuilding its rows' details.
+    let cancelled = call(
+        &harness.url(),
+        "tok",
+        "degenview_cancel_backtest",
+        json!({"job_id": job}),
+    );
+    assert_eq!(cancelled["isError"], json!(false), "{cancelled}");
+    let after = get(&harness, json!({"job_id": job}));
+    assert_eq!(after["structuredContent"]["status"], "done", "{after}");
+    let stopped = row_detail(&harness, &job, 1);
+    assert_eq!(stopped["available"], json!(false), "{stopped}");
+    assert!(
+        stopped["reason"].as_str().unwrap().contains("cancelled"),
+        "{stopped}"
+    );
+    // A job cancelled before it ran has no rows at all.
+    let missing = get(&harness, json!({"job_id": job, "row": 9}));
+    assert_eq!(error_code(&missing), "NOT_FOUND", "{missing}");
+}
