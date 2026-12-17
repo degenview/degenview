@@ -85,7 +85,7 @@ pub(super) fn header(ui: &mut Ui, host: &mut DojiHost, state: &mut State) {
         + if history || engine.is_empty() {
             0.0
         } else {
-            kit::size::CAPTION + 3.0
+            kit::size::CAPTION + 6.0
         };
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
@@ -102,6 +102,7 @@ pub(super) fn header(ui: &mut Ui, host: &mut DojiHost, state: &mut State) {
             .selectable(false),
         );
         if !history && !engine.is_empty() {
+            ui.add_space(3.0);
             ui.add(
                 egui::Label::new(kit::text(
                     engine,

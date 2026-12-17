@@ -456,6 +456,60 @@ fn every_word_follows_the_language_and_fits_at_the_least_size() {
     );
 }
 
+/// The window with Claude Code to choose from, set to it, and the engine under the title.
+fn claude_fixture() -> Fixture {
+    let mut f = fixture();
+    let host = std::mem::replace(
+        &mut f.host,
+        DojiHost::new(
+            f.store.clone(),
+            Box::new(|_| {
+                let tools: Arc<dyn AssistantTools> = Arc::new(NoTools);
+                Ok(tools)
+            }),
+            Box::new(|| Ok(Box::new(Says("Hi there.")))),
+            Box::new(|| None),
+            Arc::new(|| {}),
+        ),
+    );
+    f.host = host.with_claude(crate::host::doji::ClaudeLink {
+        status: Box::new(|| crate::service::doji::claude::Status::Ready {
+            path: "/bin/claude".into(),
+            version: (2, 1, 332),
+        }),
+        start: Box::new(|_| Err("not started in this test".to_owned())),
+    });
+    f.host.set_source(crate::model::doji::Source::ClaudeCode);
+    f.host.set_disclosed();
+    f.host.set_open(true);
+    f
+}
+
+#[test]
+fn the_engine_menus_have_a_row_whole_at_the_least_size() {
+    let mut f = claude_fixture();
+    f.host.set_placement(crate::model::doji::WindowPrefs {
+        open: true,
+        x: 0.0,
+        y: 0.0,
+        width: placement::MIN.x,
+        height: placement::MIN.y + 60.0,
+        ..crate::model::doji::WindowPrefs::default()
+    });
+    f.host.attach_path(&temp_file("a.txt", b"x"));
+    let mut screen = Screen::new(SCREEN);
+    let output = settle(&mut screen, &mut f);
+    let words = Screen::words(&output);
+    for whole in ["Claude Code", "Default model", "Ask", "Act", "Send"] {
+        assert!(words.iter().any(|w| w == whole), "{whole} in {words:?}");
+    }
+    assert!(
+        Screen::truncated_text(&output).is_empty(),
+        "cut short: {:?}",
+        Screen::truncated_text(&output)
+    );
+}
+
 fn temp_file(name: &str, bytes: &[u8]) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("doji-ui-attach-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -569,6 +623,10 @@ fn doji_window_gallery() {
     *f.host.draft() = "Which levels in this file matter?".to_owned();
     let output = settle(&mut screen, &mut f);
     screen.save("doji-window-files", output);
+    let mut claude = claude_fixture();
+    *claude.host.draft() = "draw my buys on the chart".to_owned();
+    let output = settle(&mut screen, &mut claude);
+    screen.save("doji-window-claude", output);
 }
 
 /// A model that calls two tools, then answers.

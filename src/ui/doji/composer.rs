@@ -14,6 +14,8 @@ pub(super) const HEIGHT: f32 = 112.0;
 /// What a row of attached files adds, and what a line about a refused file adds.
 const FILES_ROW: f32 = 30.0;
 const ERROR_ROW: f32 = 22.0;
+/// The row of the engine and model menus, which is there when Claude Code can be chosen.
+const ENGINE_ROW: f32 = 26.0;
 
 /// The room the box takes now: more while files are attached or one was refused.
 pub(super) fn height(host: &DojiHost) -> f32 {
@@ -28,6 +30,7 @@ pub(super) fn height(host: &DojiHost) -> f32 {
         } else {
             0.0
         }
+        + if host.has_claude() { ENGINE_ROW } else { 0.0 }
 }
 
 /// Why a file was not attached, in words.
@@ -198,6 +201,21 @@ pub(super) fn show(ui: &mut Ui, host: &mut DojiHost, state: &mut State, output: 
                     }
                 });
             ui.add_space(6.0);
+            // Whose model answers has a row of its own: beside the switch, the send button and the
+            // paperclip it did not fit, and a menu cut short is not a menu.
+            if host.has_claude() {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 16.0;
+                    ui.add_enabled_ui(!running, |ui| {
+                        ui.spacing_mut().item_spacing.x = 16.0;
+                        source_chip(ui, host);
+                        if host.source() == Source::ClaudeCode {
+                            claude_model_chip(ui, host);
+                        }
+                    });
+                });
+                ui.add_space(4.0);
+            }
             let row = Rect::from_min_size(ui.cursor().min, vec2(ui.available_width(), 28.0));
             // The row's two halves are children, which take no room of their own.
             ui.allocate_rect(row, egui::Sense::hover());
@@ -257,13 +275,6 @@ pub(super) fn show(ui: &mut Ui, host: &mut DojiHost, state: &mut State, output: 
             });
             if mode != host.mode() {
                 host.set_mode(mode);
-            }
-            if host.has_claude() {
-                left.add_space(6.0);
-                left.add_enabled_ui(!running, |ui| source_chip(ui, host));
-                if host.source() == Source::ClaudeCode {
-                    left.add_enabled_ui(!running, |ui| claude_model_chip(ui, host));
-                }
             }
         });
 }
