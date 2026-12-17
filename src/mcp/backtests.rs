@@ -169,7 +169,7 @@ impl BacktestRegistry {
                 done: 0,
                 total,
                 rows: Vec::new(),
-                warnings: Vec::new(),
+                warnings: spec.warnings.clone(),
                 reads_own_data: false,
                 funded_markets: Vec::new(),
                 rerun: None,
@@ -396,6 +396,8 @@ mod tests {
             stop_drawdown_fraction: None,
             robustness: Default::default(),
             magnifier: None,
+            workers: 2,
+            warnings: Vec::new(),
         }
     }
 

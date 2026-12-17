@@ -35,6 +35,9 @@
 //! rewritten. An error of the disk never fails a request: the provider answers it, and the cache
 //! reports `history cache unavailable: <error>` to whoever it was given ([`HistoryCache::reporting_to`]).
 //! Writes go to a temporary file renamed over the old one, so a file is never seen half written.
+//! Requests for one series take turns (a lock per file, across every cache of the process), so
+//! markets loading at once never read a file while another replaces it, and the later request
+//! reads what the first fetched.
 //! Two processes (two app windows) extending the same file at once each write a whole file: the
 //! last one renamed wins and keeps its coverage, the other's extra bars are fetched again later.
 //! Temporary files left by a process that died are swept when the app's cache opens, once an hour
@@ -61,11 +64,13 @@
 use super::job::RangeFetch;
 use crate::clock::now_ms;
 use degenview_market::error::ProviderError;
+use degenview_market_core::lock::lock;
 use degenview_market_core::{DataSource, Kline, Timeframe};
+use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, LazyLock, Mutex};
 
 /// Whether a source pages history without limit, so a fetch that came back short is complete.
 pub type PagesWhole = Arc<dyn Fn(DataSource) -> bool + Send + Sync>;
@@ -309,6 +314,8 @@ impl HistoryCache {
             // Nothing of it can be kept yet.
             return fetch(start_ms, end_ms).map(|covered| covered.records);
         }
+        let turn = file_lock(&file.path);
+        let _turn = lock(&turn);
         if !refresh {
             match read_covered(file, start_ms, wanted_end, end_ms) {
                 Ok(Some(records)) => return Ok(records),
@@ -357,6 +364,16 @@ impl HistoryCache {
         };
         Ok(known.between(start_ms, end_ms))
     }
+}
+
+/// The lock of one series' file, shared by every [`HistoryCache`] of the process. A lock no
+/// request holds is let go when the next one is handed out.
+fn file_lock(path: &Path) -> Arc<Mutex<()>> {
+    static LOCKS: LazyLock<Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>> =
+        LazyLock::new(Default::default);
+    let mut locks = lock(&LOCKS);
+    locks.retain(|_, lock| Arc::strong_count(lock) > 1);
+    Arc::clone(locks.entry(path.to_path_buf()).or_default())
 }
 
 /// What joining a request to the file came to.

@@ -1,7 +1,7 @@
 use super::*;
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, Kline, Timeframe};
-use degenview_pine::compiler::program::SymbolInfo;
+use degenview_pine::compiler::program::{InputValue, SymbolInfo};
 use degenview_pine::strategy::{CommissionType, QuantityType};
 use degenview_pine::syntax::token::DiagnosticCategory;
 use std::collections::HashMap;
@@ -1086,7 +1086,8 @@ if bar_index == 0\n    strategy.entry(\"L\", strategy.long)\n";
 mod job {
     use super::super::job::{
         FundingFetch, JobSpec, JobState, JobStatus, MAX_TEXT_CHARS, RangeFetch, RowOutcome,
-        SecurityFactory, TradeBudget, cut_text, run_job, run_job_within, trades_around_the_clock,
+        RowResult, SecurityFactory, TradeBudget, cut_text, run_job, run_job_within,
+        trades_around_the_clock,
     };
     use super::*;
     use crate::mcp::types::BacktestInvalidReason;
@@ -1124,6 +1125,8 @@ mod job {
             stop_drawdown_fraction: None,
             robustness: Default::default(),
             magnifier: None,
+            workers: 2,
+            warnings: Vec::new(),
         }
     }
 
@@ -2109,5 +2112,369 @@ if bar_index % 20 == 10\n    strategy.close(id, comment=id)\n"
             assert_eq!(trade.entry_id.chars().count(), MAX_TEXT_CHARS);
             assert_eq!(trade.entry_comment.chars().count(), MAX_TEXT_CHARS);
         }
+    }
+
+    /// An EMA crossover whose lengths are inputs, for the speed measurement.
+    const EMA_CROSS: &str = "//@version=6\n\
+strategy(\"ema\", overlay=true, initial_capital=100000, commission_value=0.04)\n\
+fast = input.int(9, \"fast\")\n\
+slow = input.int(21, \"slow\")\n\
+f = ta.ema(close, fast)\n\
+s = ta.ema(close, slow)\n\
+if ta.crossover(f, s)\n    strategy.entry(\"L\", strategy.long)\n\
+if ta.crossunder(f, s)\n    strategy.entry(\"S\", strategy.short)\n";
+
+    /// A random walk of `count` 15-minute bars from `START_MS`, the same for the same `seed`.
+    fn random_walk(mut seed: u64, count: usize) -> Vec<Kline> {
+        let mut price: f64 = 100.0;
+        (0..count)
+            .map(|index| {
+                seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+                let step = ((seed >> 33) as f64 / (1u64 << 31) as f64 - 0.5) * 0.8;
+                let wick = ((seed >> 20) & 0xff) as f64 / 255.0 * 0.3;
+                let open = price;
+                let close = (open + step).max(1.0);
+                price = close;
+                Kline {
+                    open_time: START_MS + index as i64 * SPACING_MS,
+                    close_time: START_MS + (index as i64 + 1) * SPACING_MS,
+                    open,
+                    high: open.max(close) + wick,
+                    low: open.min(close) - wick,
+                    close,
+                    volume: 100.0,
+                }
+            })
+            .collect()
+    }
+
+    /// Four markets of random walks, each its own, behind a fetch.
+    fn random_markets(count: usize) -> RangeFetch {
+        Arc::new(move |_, symbol, _, _, _, _| {
+            let seed = symbol.bytes().fold(7u64, |seed, byte| {
+                seed.wrapping_mul(31).wrapping_add(u64::from(byte))
+            });
+            Ok(random_walk(seed, count))
+        })
+    }
+
+    /// `sets` EMA lengths: (5, 20), (6, 23), (7, 26)…
+    fn ema_sets(sets: usize) -> Vec<HashMap<String, InputValue>> {
+        (0..sets as i64)
+            .map(|n| {
+                HashMap::from([
+                    ("fast".to_string(), InputValue::Int(5 + n)),
+                    ("slow".to_string(), InputValue::Int(20 + 3 * n)),
+                ])
+            })
+            .collect()
+    }
+
+    /// What a row came out as, for comparing runs: its place, figures, verdict and trades.
+    fn fingerprint(state: &JobState) -> Vec<String> {
+        let mut rows: Vec<&RowResult> = state.rows.iter().collect();
+        rows.sort_by_key(|row| (row.market, row.param_set));
+        rows.iter()
+            .map(|row| match &row.outcome {
+                Ok(outcome) => format!(
+                    "{}/{}: {:?} {} {:?} {:?} {:?}",
+                    row.market,
+                    row.param_set,
+                    outcome.metrics,
+                    outcome.valid,
+                    outcome.invalid_reasons,
+                    outcome.warnings,
+                    outcome.report.as_ref().map(|report| &report.trades)
+                ),
+                Err(reason) => format!("{}/{}: {reason}", row.market, row.param_set),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn results_do_not_depend_on_the_worker_count() {
+        let run_with = |workers: usize| {
+            let mut job = spec(EMA_CROSS, &["AAAUSDT", "BBBUSDT"], 4, 1_500);
+            job.param_sets = ema_sets(4);
+            job.workers = workers;
+            let state = run(job, random_markets(1_500), no_security(), Arc::default());
+            let state = state.lock().unwrap();
+            assert_eq!(state.status, JobStatus::Done);
+            assert_eq!(state.rows.len(), 8);
+            // Every row trades, so the comparison covers fills, not only empty reports.
+            assert!(state.rows.iter().all(|row| {
+                row.outcome.as_ref().is_ok_and(|outcome| {
+                    outcome
+                        .report
+                        .as_ref()
+                        .is_some_and(|report| !report.trades.is_empty())
+                })
+            }));
+            fingerprint(&state)
+        };
+        assert_eq!(run_with(1), run_with(8));
+    }
+
+    #[test]
+    fn the_rows_that_keep_a_report_do_not_depend_on_the_worker_count() {
+        let kept_with = |workers: usize, budget: usize| {
+            let mut job = spec(EMA_CROSS, &["AAAUSDT", "BBBUSDT"], 4, 1_500);
+            job.param_sets = ema_sets(4);
+            job.workers = workers;
+            let state = new_state();
+            run_job_within(
+                job,
+                random_markets(1_500),
+                Arc::new(|_, _, _, _| Ok(Vec::new())),
+                no_security(),
+                Arc::clone(&state),
+                Arc::default(),
+                &TradeBudget::new(budget),
+            );
+            let state = state.lock().unwrap();
+            let mut rows: Vec<(usize, usize, usize, bool)> = state
+                .rows
+                .iter()
+                .map(|row| {
+                    let outcome = row.outcome.as_ref().expect("row ran");
+                    (
+                        row.market,
+                        row.param_set,
+                        outcome.metrics.base.closed_trades,
+                        outcome.report.is_some(),
+                    )
+                })
+                .collect();
+            rows.sort_unstable();
+            rows
+        };
+        let all = kept_with(1, usize::MAX);
+        let total: usize = all.iter().map(|row| row.2).sum();
+        // Room for about half the trades: some rows keep their report and some do not.
+        let budget = total / 2;
+        let one = kept_with(1, budget);
+        assert!(
+            one.iter().any(|row| row.3) && one.iter().any(|row| !row.3),
+            "{one:?}"
+        );
+        // The budget goes to the rows in (market, parameter set) order.
+        let mut left = budget;
+        for row in &one {
+            let fits = row.2 <= left;
+            assert_eq!(row.3, fits, "{one:?}");
+            if fits {
+                left -= row.2;
+            }
+        }
+        for _ in 0..3 {
+            assert_eq!(kept_with(8, budget), one);
+        }
+    }
+
+    /// Counts the rows running at once: alive from the row's start until its provider is dropped.
+    struct Running(Arc<(AtomicUsize, AtomicUsize)>);
+
+    impl Running {
+        fn start(counts: &Arc<(AtomicUsize, AtomicUsize)>) -> Self {
+            let now = counts.0.fetch_add(1, Ordering::SeqCst) + 1;
+            counts.1.fetch_max(now, Ordering::SeqCst);
+            Running(Arc::clone(counts))
+        }
+    }
+
+    impl Drop for Running {
+        fn drop(&mut self) {
+            self.0.0.fetch_sub(1, Ordering::SeqCst);
+        }
+    }
+
+    impl SecurityDataProvider for Running {
+        fn candles(&self, _key: &SecurityKey) -> Option<Vec<Kline>> {
+            None
+        }
+    }
+
+    /// The most rows that ran at once in a job of 8 rows on `workers` threads.
+    fn most_rows_at_once(workers: usize) -> usize {
+        let counts = Arc::new((AtomicUsize::new(0), AtomicUsize::new(0)));
+        let factory_counts = Arc::clone(&counts);
+        let security: SecurityFactory = Arc::new(move |_| {
+            let running = Running::start(&factory_counts);
+            // Long enough that rows on free threads overlap.
+            std::thread::sleep(std::time::Duration::from_millis(150));
+            Some(Box::new(running))
+        });
+        let mut job = spec(CROSS, &["BTCUSDT", "ETHUSDT"], 4, 300);
+        job.workers = workers;
+        let (fetch, _) = fetching(|_| Ok(bars(300)));
+        let state = run(job, fetch, security, Arc::default());
+        assert_eq!(state.lock().unwrap().rows.len(), 8);
+        counts.1.load(Ordering::SeqCst)
+    }
+
+    #[test]
+    fn no_more_rows_run_at_once_than_workers() {
+        let three = most_rows_at_once(3);
+        assert!((1..=3).contains(&three), "{three}");
+        let eight = most_rows_at_once(8);
+        assert!(eight > 2, "{eight}");
+    }
+
+    #[test]
+    fn default_workers_leave_two_threads_and_use_at_least_one() {
+        let threads = std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get);
+        let workers = super::super::job::default_workers();
+        assert!((1..=super::super::job::MAX_WORKERS).contains(&workers));
+        assert_eq!(workers, threads.saturating_sub(2).clamp(1, 32));
+    }
+
+    const FOUR_PERPS: &[&str] = &["AAAUSDT.P", "BBBUSDT.P", "CCCUSDT.P", "DDDUSDT.P"];
+
+    /// Where `symbol` stands in [`FOUR_PERPS`].
+    fn perp_index(symbol: &str) -> usize {
+        FOUR_PERPS.iter().position(|perp| *perp == symbol).unwrap()
+    }
+
+    fn refused() -> ProviderError {
+        ProviderError::new(DataSource::Binance, ErrorKind::Refused(None))
+    }
+
+    #[test]
+    fn markets_load_in_parallel_and_keep_their_order() {
+        // When the last load (candles or funding) finished.
+        let loaded_by = Arc::new(Mutex::new(None::<std::time::Instant>));
+        let candles_by = Arc::clone(&loaded_by);
+        // Later markets load faster, so they finish first; each has bars of its own count.
+        let fetch: RangeFetch = Arc::new(move |_, symbol, _, _, _, _| {
+            let index = perp_index(symbol);
+            std::thread::sleep(std::time::Duration::from_millis(260 - 40 * index as u64));
+            candles_by
+                .lock()
+                .unwrap()
+                .replace(std::time::Instant::now());
+            Ok(bars(300 + 10 * index))
+        });
+        // Funding of the second and fourth fails; the fourth fails first.
+        let funding_by = Arc::clone(&loaded_by);
+        let funding: FundingFetch = Arc::new(move |_, symbol, _, _| {
+            let index = perp_index(symbol);
+            std::thread::sleep(std::time::Duration::from_millis(40 - 10 * index as u64));
+            let mut by = funding_by.lock().unwrap();
+            let now = std::time::Instant::now();
+            *by = Some(by.map_or(now, |by| by.max(now)));
+            if index % 2 == 1 {
+                Err(refused())
+            } else {
+                Ok(Vec::new())
+            }
+        });
+        let mut job = spec(CROSS, FOUR_PERPS, 2, 400);
+        job.funding = true;
+        let state = new_state();
+        let began = std::time::Instant::now();
+        run_job(
+            job,
+            fetch,
+            funding,
+            no_security(),
+            Arc::clone(&state),
+            Arc::default(),
+        );
+        // One after another the loads take 800 ms and more; at once, the slowest market's 290.
+        let loading = loaded_by.lock().unwrap().expect("loaded") - began;
+        assert!(
+            loading < std::time::Duration::from_millis(500),
+            "{loading:?}"
+        );
+        let state = state.lock().unwrap();
+        assert_eq!(state.status, JobStatus::Done);
+        assert_eq!(state.funded_markets, vec![true, false, true, false]);
+        let named: Vec<&str> = state
+            .warnings
+            .iter()
+            .map(|warning| warning.split(':').next().unwrap())
+            .collect();
+        assert_eq!(
+            named,
+            vec!["BBBUSDT.P", "DDDUSDT.P"],
+            "{:?}",
+            state.warnings
+        );
+        assert!(
+            state
+                .warnings
+                .iter()
+                .all(|warning| warning.contains("funding rates not loaded")),
+            "{:?}",
+            state.warnings
+        );
+        assert_eq!(state.rows.len(), 8);
+        for row in &state.rows {
+            let outcome = row.outcome.as_ref().expect("row is ok");
+            assert_eq!(
+                outcome.metrics.bars,
+                300 + 10 * row.market,
+                "row {}",
+                row.market
+            );
+        }
+    }
+
+    #[test]
+    fn a_failed_market_does_not_stop_the_others() {
+        let (fetch, _) = fetching(|symbol| {
+            if symbol == "BBBUSDT.P" {
+                Err(refused())
+            } else {
+                Ok(bars(300))
+            }
+        });
+        let state = run(
+            spec(CROSS, FOUR_PERPS, 2, 300),
+            fetch,
+            no_security(),
+            Arc::default(),
+        );
+        let state = state.lock().unwrap();
+        assert_eq!(state.status, JobStatus::Done);
+        assert_eq!(state.rows.len(), 8);
+        assert_eq!(state.done, 8);
+        for row in &state.rows {
+            match (&row.outcome, row.market) {
+                (Err(reason), 1) => assert!(reason.starts_with("candles not loaded"), "{reason}"),
+                (Ok(_), market) => assert_ne!(market, 1),
+                (Err(reason), market) => panic!("market {market} failed: {reason}"),
+            }
+        }
+        assert!(state.warnings.is_empty(), "{:?}", state.warnings);
+    }
+
+    #[test]
+    fn cancel_during_loading_stops_quickly() {
+        let cancel = Arc::new(AtomicBool::new(false));
+        let flag = Arc::clone(&cancel);
+        let calls = Arc::new(AtomicUsize::new(0));
+        let seen = Arc::clone(&calls);
+        let fetch: RangeFetch = Arc::new(move |_, _, _, _, _, _| {
+            seen.fetch_add(1, Ordering::SeqCst);
+            flag.store(true, Ordering::SeqCst);
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            Ok(bars(300))
+        });
+        let markets = [
+            "AUSDT", "BUSDT", "CUSDT", "DUSDT", "EUSDT", "FUSDT", "GUSDT", "HUSDT",
+        ];
+        let began = std::time::Instant::now();
+        let state = run(spec(CROSS, &markets, 2, 300), fetch, no_security(), cancel);
+        let elapsed = began.elapsed();
+        // The loads under way finish; no further market is asked for and no row runs.
+        assert!(
+            elapsed < std::time::Duration::from_millis(350),
+            "{elapsed:?}"
+        );
+        assert!(calls.load(Ordering::SeqCst) <= 4);
+        let state = state.lock().unwrap();
+        assert_eq!(state.status, JobStatus::Cancelled);
+        assert!(state.rows.is_empty());
     }
 }

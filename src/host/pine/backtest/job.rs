@@ -1,10 +1,10 @@
 //! A batch of backtests: every market's candles fetched once, then each (market, parameter set)
-//! run in its own session on two worker threads.
+//! run in its own session on the job's worker threads (`JobSpec::workers`).
 
 use super::detail::thin_equity;
 use super::funding::apply_funding;
 use super::liquidation::{Liquidations, liquidations};
-use super::magnify::{magnifier_label, magnify_markets};
+use super::magnify::{magnifier_label, magnify_market};
 use super::metrics::{
     MonthReturn, RowMetrics, base_metrics, keep_raw_leverage, month_returns, row_metrics, wiped_out,
 };
@@ -40,7 +40,12 @@ const MAX_DETAILED_TRADES: usize = 20_000;
 pub(super) const MAX_JOB_DETAILED_TRADES: usize = 200_000;
 /// Characters a kept trade's order ids and comments keep; a script may write any length.
 pub(super) const MAX_TEXT_CHARS: usize = 256;
-const WORKERS: usize = 2;
+/// The most threads one job's rows run on.
+pub const MAX_WORKERS: usize = 32;
+/// Threads [`default_workers`] leaves to the app's window and the rest of the machine.
+const SPARE_THREADS: usize = 2;
+/// The most markets a job loads at once: Binance limits how often one address may ask.
+const LOAD_WORKERS: usize = 4;
 const WARNING_GAPS_FRACTION: f64 = 0.01;
 /// How far an entry may go past the given leverage before the row is invalid: room for the
 /// commission, which the position's size does not include.
@@ -82,6 +87,14 @@ pub fn provider_range_fetch() -> RangeFetch {
 
 pub fn provider_funding_fetch() -> FundingFetch {
     Arc::new(service::fetch_funding_rates)
+}
+
+/// Threads a job's rows run on when none are asked for: the machine's threads but
+/// [`SPARE_THREADS`], 1 to [`MAX_WORKERS`]. A row is one script run over its bars, which cannot be
+/// split, so more threads help only a job of several rows.
+pub fn default_workers() -> usize {
+    let threads = std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get);
+    threads.saturating_sub(SPARE_THREADS).clamp(1, MAX_WORKERS)
 }
 
 /// Whether funding rates exist for the market: a Binance perpetual.
@@ -128,6 +141,12 @@ pub struct JobSpec {
     /// The bar magnifier's timeframe: orders fill inside each bar along its candles, fetched over
     /// the period. `None` fills along the path assumed for the bar itself.
     pub magnifier: Option<Timeframe>,
+    /// Threads the rows run on at once, 1 to [`MAX_WORKERS`]; never more than the job has rows or
+    /// the machine has threads.
+    /// The rows' results do not depend on it.
+    pub workers: usize,
+    /// What the job warns of before it runs: its first warnings.
+    pub warnings: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -196,12 +215,6 @@ pub struct JobState {
     pub funded_markets: Vec<bool>,
     /// What rebuilds a row's detail; set when a job that keeps no detail has ended.
     pub rerun: Option<Arc<RerunContext>>,
-}
-
-fn finish_row(state: &Mutex<JobState>, row: RowResult) {
-    let mut state = lock(state);
-    state.rows.push(row);
-    state.done += 1;
 }
 
 /// The `request.security` series one row has read. Each row counts its own: input sets of a
@@ -277,7 +290,16 @@ impl SecurityDataProvider for Capped {
     }
 }
 
-/// What is left of a job's trade budget ([`MAX_JOB_DETAILED_TRADES`]), shared by its workers.
+/// A row whose run is over, waiting for the rows before it (see `run_job_within`).
+struct Finished {
+    market: usize,
+    param_set: usize,
+    outcome: Result<(RowOutcome, StrategyReport), String>,
+    keeps_own_data: bool,
+}
+
+/// What is left of a job's trade budget ([`MAX_JOB_DETAILED_TRADES`]). A job spends it on its rows
+/// in (market, parameter set) order; rebuilt details spend it as they are asked for.
 pub(super) struct TradeBudget(AtomicUsize);
 
 impl TradeBudget {
@@ -308,8 +330,93 @@ pub(super) fn trades_around_the_clock(source: DataSource, symbol: &str) -> bool 
     source.bar_clock(symbol) == Some(Grid::Utc)
 }
 
-/// Runs the whole job on the calling thread and two workers; returns when it is finished or
-/// cancelled. Rows that finished stay in `state`; a cancelled job starts no further row.
+/// What loading one market came to.
+#[derive(Default)]
+struct MarketLoad {
+    /// The market's closed bars; `None` when its rows fail with `failure`, or the job was
+    /// cancelled before they loaded.
+    bars: Option<Vec<Kline>>,
+    rates: Option<Vec<FundingRate>>,
+    magnifier: Option<Arc<Magnifier>>,
+    /// Why every row of the market fails.
+    failure: Option<String>,
+    /// About its candles and funding, in that order.
+    warnings: Vec<String>,
+    magnifier_warning: Option<String>,
+}
+
+/// Loads market `market`: its candles, then its funding rates and magnifier candles when the job
+/// asks for them. A cancelled job asks for nothing further.
+fn load_market(
+    spec: &JobSpec,
+    market: usize,
+    fetch: &RangeFetch,
+    funding_fetch: &FundingFetch,
+    cancel: &AtomicBool,
+) -> MarketLoad {
+    let (source, symbol) = &spec.markets[market];
+    let mut load = MarketLoad::default();
+    // A venue that reaches back less than the cap is asked for what it reaches.
+    let asked = service::request_reach(*source)
+        .map_or(MAX_BACKTEST_BARS, |reach| reach.min(MAX_BACKTEST_BARS));
+    let fetched = fetch(
+        *source,
+        symbol,
+        spec.timeframe,
+        spec.from_ms,
+        spec.to_ms,
+        asked,
+    );
+    let limited = matches!(&fetched, Ok(bars) if bars.len() >= asked);
+    // A bar that has not closed yet is still moving: the run stops before it.
+    let fetched = fetched.map(|mut bars| {
+        let now = now_ms();
+        let step = spec.timeframe.nominal_ms();
+        while bars.last().is_some_and(|bar| bar.open_time + step > now) {
+            bars.pop();
+        }
+        bars
+    });
+    let bars = match fetched {
+        Ok(bars) if !bars.is_empty() => bars,
+        other => {
+            load.failure = Some(match other {
+                Ok(_) => "no candles in the period".to_string(),
+                Err(error) if error.is_unknown_symbol() => "unknown symbol".to_string(),
+                Err(error) => format!("candles not loaded: {}", provider_message::message(&error)),
+            });
+            return load;
+        }
+    };
+    if limited {
+        load.warnings.push(format!(
+            "{symbol}: the period reaches the limit of {asked} bars; only the newest {asked} are \
+             tested"
+        ));
+    }
+    if spec.funding && has_funding(*source, symbol) && !cancel.load(Ordering::SeqCst) {
+        let first = bars.first().map_or(0, |bar| bar.open_time);
+        let end = bars.last().map_or(0, |bar| bar.open_time) + spec.timeframe.nominal_ms();
+        match funding_fetch(*source, symbol, first, end) {
+            Ok(rates) => load.rates = Some(rates),
+            Err(error) => load.warnings.push(format!(
+                "{symbol}: funding rates not loaded: {}",
+                provider_message::message(&error)
+            )),
+        }
+    }
+    if !cancel.load(Ordering::SeqCst) {
+        match magnify_market(spec, fetch, market, &bars) {
+            Ok(magnifier) => load.magnifier = magnifier,
+            Err(warning) => load.magnifier_warning = Some(warning),
+        }
+    }
+    load.bars = Some(bars);
+    load
+}
+
+/// Runs the whole job on the calling thread and `spec.workers` workers; returns when it is
+/// finished or cancelled. Rows that finished stay in `state`; a cancelled job starts no further row.
 pub fn run_job(
     spec: JobSpec,
     fetch: RangeFetch,
@@ -338,91 +445,57 @@ pub(super) fn run_job_within(
         state.status = JobStatus::LoadingData;
         state.total = spec.markets.len() * sets;
     }
-    let mut loaded: Vec<Option<Vec<Kline>>> = Vec::with_capacity(spec.markets.len());
+    // Each market's candles, funding and magnifier, loaded on threads of their own; kept by
+    // market, so nothing after depends on which finished first.
+    let loads: Vec<Mutex<Option<MarketLoad>>> =
+        spec.markets.iter().map(|_| Mutex::new(None)).collect();
+    let next_market = AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        for _ in 0..LOAD_WORKERS.min(spec.markets.len()) {
+            scope.spawn(|| {
+                service::system::thread::lower_priority();
+                while !cancel.load(Ordering::SeqCst) {
+                    let market = next_market.fetch_add(1, Ordering::SeqCst);
+                    let Some(slot) = loads.get(market) else {
+                        break;
+                    };
+                    let load = load_market(&spec, market, &fetch, &funding_fetch, &cancel);
+                    *lock(slot) = Some(load);
+                }
+            });
+        }
+    });
+    let loads: Vec<Option<MarketLoad>> = loads.into_iter().map(|slot| lock(&slot).take()).collect();
+    let all_markets_attempted = loads.iter().all(Option::is_some);
+    let mut loaded: Vec<Option<Vec<Kline>>> = Vec::with_capacity(loads.len());
     // Per market, the funding rates over its bars, applied to each of its rows.
-    let mut funding_rates: Vec<Option<Vec<FundingRate>>> = Vec::with_capacity(spec.markets.len());
-    for (market, (source, symbol)) in spec.markets.iter().enumerate() {
-        if cancel.load(Ordering::SeqCst) {
-            break;
-        }
-        // A venue that reaches back less than the cap is asked for what it reaches.
-        let asked = service::request_reach(*source)
-            .map_or(MAX_BACKTEST_BARS, |reach| reach.min(MAX_BACKTEST_BARS));
-        let fetched = fetch(
-            *source,
-            symbol,
-            spec.timeframe,
-            spec.from_ms,
-            spec.to_ms,
-            asked,
-        );
-        let limited = matches!(&fetched, Ok(bars) if bars.len() >= asked);
-        // A bar that has not closed yet is still moving: the run stops before it.
-        let fetched = fetched.map(|mut bars| {
-            let now = now_ms();
-            let step = spec.timeframe.nominal_ms();
-            while bars.last().is_some_and(|bar| bar.open_time + step > now) {
-                bars.pop();
-            }
-            bars
-        });
-        match fetched {
-            Ok(bars) if !bars.is_empty() => {
-                if limited {
-                    lock(&state).warnings.push(format!(
-                        "{symbol}: the period reaches the limit of {asked} bars; only the \
-                         newest {asked} are tested"
-                    ));
-                }
-                let rates = if spec.funding && has_funding(*source, symbol) {
-                    let first = bars.first().map_or(0, |bar| bar.open_time);
-                    let end =
-                        bars.last().map_or(0, |bar| bar.open_time) + spec.timeframe.nominal_ms();
-                    match funding_fetch(*source, symbol, first, end) {
-                        Ok(rates) => Some(rates),
-                        Err(error) => {
-                            lock(&state).warnings.push(format!(
-                                "{symbol}: funding rates not loaded: {}",
-                                provider_message::message(&error)
-                            ));
-                            None
-                        }
-                    }
-                } else {
-                    None
-                };
-                funding_rates.push(rates);
-                loaded.push(Some(bars));
-            }
-            other => {
-                let reason = match other {
-                    Ok(_) => "no candles in the period".to_string(),
-                    Err(error) if error.is_unknown_symbol() => "unknown symbol".to_string(),
-                    Err(error) => {
-                        format!("candles not loaded: {}", provider_message::message(&error))
-                    }
-                };
-                loaded.push(None);
-                funding_rates.push(None);
-                for param_set in 0..sets {
-                    finish_row(
-                        &state,
-                        RowResult {
-                            market,
-                            param_set,
-                            outcome: Err(reason.clone()),
-                        },
-                    );
-                }
-            }
-        }
-    }
-    debug_assert_eq!(funding_rates.len(), loaded.len());
+    let mut funding_rates: Vec<Option<Vec<FundingRate>>> = Vec::with_capacity(loads.len());
+    let mut magnifiers: Vec<Option<Arc<Magnifier>>> = Vec::with_capacity(loads.len());
+    let mut magnifier_warnings = Vec::new();
     {
+        // In market order, whatever order they loaded in: the warnings of the candles and
+        // funding, then those of the magnifier, as one market after another would give them.
         let mut state = lock(&state);
+        for (market, load) in loads.into_iter().enumerate() {
+            let load = load.unwrap_or_default();
+            state.warnings.extend(load.warnings);
+            magnifier_warnings.extend(load.magnifier_warning);
+            if let Some(reason) = load.failure {
+                for param_set in 0..sets {
+                    state.rows.push(RowResult {
+                        market,
+                        param_set,
+                        outcome: Err(reason.clone()),
+                    });
+                    state.done += 1;
+                }
+            }
+            loaded.push(load.bars);
+            funding_rates.push(load.rates);
+            magnifiers.push(load.magnifier);
+        }
         state.funded_markets = funding_rates.iter().map(Option::is_some).collect();
     }
-    let all_markets_attempted = loaded.len() == spec.markets.len();
     if all_markets_attempted && loaded.iter().all(Option::is_none) {
         lock(&state).status = if cancel.load(Ordering::SeqCst) {
             JobStatus::Cancelled
@@ -431,9 +504,7 @@ pub(super) fn run_job_within(
         };
         return;
     }
-    let magnifiers = magnify_markets(&spec, &fetch, &loaded, &cancel, |warning| {
-        lock(&state).warnings.push(warning)
-    });
+    lock(&state).warnings.extend(magnifier_warnings);
     lock(&state).status = JobStatus::Running;
 
     let work: Vec<(usize, usize)> = loaded
@@ -447,12 +518,25 @@ pub(super) fn run_job_within(
     // per row; every row's hold is kept until the job ends, pinning the series for later rows.
     let holds: Mutex<Vec<SeriesHold>> = Mutex::new(Vec::new());
     let next = AtomicUsize::new(0);
+    let threads = std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get);
+    let workers = spec
+        .workers
+        .clamp(1, MAX_WORKERS)
+        .min(threads)
+        .min(work.len())
+        .max(1);
+    // Rows done but not yet given to the job, by their place in `work`: the trade budget is
+    // spent in that order whichever thread finished first, so the rows that keep a report are
+    // the same on any number of threads. A row waits here only while an earlier one still runs.
+    let finished: Mutex<(usize, BTreeMap<usize, Finished>)> = Mutex::new((0, BTreeMap::new()));
     std::thread::scope(|scope| {
-        for _ in 0..WORKERS {
+        for _ in 0..workers {
             scope.spawn(|| {
+                // Rows on every core must not slow the app's window.
+                service::system::thread::lower_priority();
                 while !cancel.load(Ordering::SeqCst) {
-                    let Some(&(market, param_set)) = work.get(next.fetch_add(1, Ordering::SeqCst))
-                    else {
+                    let place = next.fetch_add(1, Ordering::SeqCst);
+                    let Some(&(market, param_set)) = work.get(place) else {
                         break;
                     };
                     let bars = loaded[market].as_deref().unwrap_or_default();
@@ -479,19 +563,38 @@ pub(super) fn run_job_within(
                     let outcome = if own && !spec.own_data_allowed {
                         Err(OWN_DATA_REASON.to_string())
                     } else {
-                        outcome.map(|(outcome, report)| {
-                            keep_detail(outcome, report, budget, spec.keep_detail)
-                        })
+                        outcome
                     };
                     lock(&holds).push(hold);
-                    let mut state = lock(&state);
-                    state.reads_own_data |= keeps_own_data;
-                    state.rows.push(RowResult {
-                        market,
-                        param_set,
-                        outcome,
-                    });
-                    state.done += 1;
+                    let mut finished = lock(&finished);
+                    finished.1.insert(
+                        place,
+                        Finished {
+                            market,
+                            param_set,
+                            outcome,
+                            keeps_own_data,
+                        },
+                    );
+                    // Every row from the next one due on, in order, as far as they are done.
+                    loop {
+                        let due = finished.0;
+                        let Some(row) = finished.1.remove(&due) else {
+                            break;
+                        };
+                        finished.0 += 1;
+                        let outcome = row.outcome.map(|(outcome, report)| {
+                            keep_detail(outcome, report, budget, spec.keep_detail)
+                        });
+                        let mut state = lock(&state);
+                        state.reads_own_data |= row.keeps_own_data;
+                        state.rows.push(RowResult {
+                            market: row.market,
+                            param_set: row.param_set,
+                            outcome,
+                        });
+                        state.done += 1;
+                    }
                 }
             });
         }

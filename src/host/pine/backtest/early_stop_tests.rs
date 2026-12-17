@@ -196,6 +196,8 @@ fn spec(source: &str, count: usize, stop: Option<f64>) -> JobSpec {
         stop_drawdown_fraction: stop,
         robustness: Default::default(),
         magnifier: None,
+        workers: 2,
+        warnings: Vec::new(),
     }
 }
 
