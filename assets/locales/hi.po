@@ -429,6 +429,10 @@ msgstr "प्रतिशत अलर्ट के लिए ताज़ा �
 msgid "A key in a message is only for streams."
 msgstr "संदेश में कुंजी केवल स्ट्रीम के लिए है।"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "The heartbeat needs a message without the key, and a whole number of seconds from 1 to 3600."
+msgstr "हार्टबीट के लिए कुंजी के बिना एक संदेश और 1 से 3600 के बीच पूर्णांक सेकंड चाहिए।"
+
 #: src/ui/settings/api_keys.rs
 msgid "A key is optional"
 msgstr "कुंजी वैकल्पिक है"
@@ -13762,6 +13766,18 @@ msgstr "फिर कनेक्ट करें"
 msgid "Reconnect after seconds of silence"
 msgstr "इतने सेकंड की खामोशी के बाद फिर कनेक्ट करें"
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Message to send now and then"
+msgstr "समय-समय पर भेजा जाने वाला संदेश"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "For a server that closes a connection that says nothing, such as {example}. Empty sends none."
+msgstr "ऐसे सर्वर के लिए जो क्लाइंट के चुप रहने पर कनेक्शन बंद कर देता है, जैसे {example}। खाली होने पर कुछ नहीं भेजा जाता।"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Seconds between those messages"
+msgstr "इन संदेशों के बीच सेकंड"
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Reconnecting"
 msgstr "फिर कनेक्ट हो रहा है"
@@ -19424,6 +19440,10 @@ msgstr "हेडर या पैरामीटर का नाम, या �
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the seconds of silence as a whole number."
 msgstr "खामोशी के सेकंड पूर्णांक में लिखें।"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the seconds between heartbeats as a whole number."
+msgstr "हार्टबीट के बीच के सेकंड पूर्णांक में लिखें।"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the server's name, such as db.example.com."

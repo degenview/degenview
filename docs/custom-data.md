@@ -219,13 +219,20 @@ every 250 ms at most, so a slow disk slows the reading instead of filling memory
 - **Reconnecting.** At once at first, then doubling to a minute; after a connection that brought
   data, short again. A refused sign-in is not tried again until "Reconnect" or a save. A
   connection silent for the set seconds (60) is made again.
+- **Heartbeat.** `StreamSettings::heartbeat`: a message the client sends on its own every 1 to 3,600
+  seconds (30 in the form), counted from the connection being made, for a server that closes a client
+  that says nothing (dxFeed's dxLink wants `{"type":"KEEPALIVE"}` within its 60 seconds, and
+  closes with `TIMEOUT` at 61, whatever data it has sent). It is sent as written, so it cannot hold
+  the secret (`{secret}` or a key written out is refused), and a failed send ends the connection like
+  any other error. The first look (`sample`) sends it too. A server's own heartbeat messages are
+  still passed over like greetings.
 - **Secrets** are kept and guarded as for web APIs. They go in the handshake (bearer, header,
   query, Basic) or in a message where it says `{secret}`. WSS is required beyond this computer
   unless allowed, redirects are not followed, and what the server sends has the secret removed
   before it is stored or shown. The history is signed only on the stream's own server.
-- **Not seen.** Server heartbeats are answered; a server that wants the client to send its own
-  heartbeat messages is not served. Trades without an id that a server repeats after reconnecting
-  are stored twice.
+- **Not seen.** A server that answers its own heartbeat with a message the client must answer
+  (rather than one it sends on a timer) is not served. Trades without an id that a server repeats
+  after reconnecting are stored twice.
 
 The alert service connects to a stream that feeds an enabled alert, as it asks a web API.
 

@@ -49,6 +49,9 @@ pub fn form(problem: &FormProblem, stream: bool) -> String {
         FormProblem::Request(error) => rest(error),
         FormProblem::History(error) => tr!("The history: {error}", error = rest(error)),
         FormProblem::Silence => tr!("Type the seconds of silence as a whole number.").to_owned(),
+        FormProblem::HeartbeatEvery => {
+            tr!("Type the seconds between heartbeats as a whole number.").to_owned()
+        }
         FormProblem::SecretPlace => tr!(
             "Write {placeholder} in the message where the key goes.",
             placeholder = "{secret}"
@@ -144,6 +147,10 @@ pub fn rest(error: &RestError) -> String {
             placeholder = "{secret}"
         ),
         RestError::MessageAuth => tr!("A key in a message is only for streams.").to_owned(),
+        RestError::Heartbeat => tr!(
+            "The heartbeat needs a message without the key, and a whole number of seconds from 1 to 3600."
+        )
+        .to_owned(),
     }
 }
 

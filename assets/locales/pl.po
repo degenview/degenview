@@ -524,6 +524,10 @@ msgstr ""
 msgid "A key in a message is only for streams."
 msgstr "Klucz w komunikacie może być użyty tylko dla strumieni."
 
+#: src/ui/settings/data_sources/words.rs
+msgid "The heartbeat needs a message without the key, and a whole number of seconds from 1 to 3600."
+msgstr "Heartbeat wymaga wiadomości bez klucza i liczby całkowitej sekund od 1 do 3600."
+
 #: src/ui/settings/api_keys.rs
 msgid "A key is optional"
 msgstr "Klucz jest opcjonalny"
@@ -15222,6 +15226,18 @@ msgstr "Ponowne połączenie"
 msgid "Reconnect after seconds of silence"
 msgstr "Ponowne połączenie po sekundach ciszy"
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Message to send now and then"
+msgstr "Wiadomość wysyłana co jakiś czas"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "For a server that closes a connection that says nothing, such as {example}. Empty sends none."
+msgstr "Dla serwera, który zamyka połączenie, gdy klient nic nie wysyła, na przykład {example}. Puste nie wysyła nic."
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Seconds between those messages"
+msgstr "Sekundy między tymi wiadomościami"
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Reconnecting"
 msgstr "Ponowne nawiązywanie połączenia"
@@ -21570,6 +21586,10 @@ msgstr "Wpisz nazwę nagłówka lub parametru, lub nazwę użytkownika."
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the seconds of silence as a whole number."
 msgstr "Wpisz liczbę całkowitą sekund ciszy."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the seconds between heartbeats as a whole number."
+msgstr "Wpisz liczbę całkowitą sekund między heartbeatami."
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the server's name, such as db.example.com."

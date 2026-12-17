@@ -3,7 +3,7 @@ use crate::service::custom::{HistoryFailure, Supervisor, library, tests::wait_fo
 use degenview_data::decode::Format;
 use degenview_data::mapping::{Mapping, ValueColumns};
 use degenview_data::rest::{Auth, RestSettings};
-use degenview_data::stream::Backfill;
+use degenview_data::stream::{Backfill, Heartbeat};
 use degenview_data::time::TimeFormat;
 use degenview_data_core::{ConnectionState, DataKind, Range};
 use degenview_market::ports::series::SeriesLibrary;
@@ -65,6 +65,15 @@ fn serve(scripts: Vec<Script>) -> Server {
     Server { url, heard }
 }
 
+/// What a server that wants to hear from the client is sent: the opening message, then a second
+/// one before it says anything itself.
+fn script_after_heartbeat(sends: &[&str]) -> Script {
+    Script {
+        reads: 2,
+        ..script(sends, false)
+    }
+}
+
 fn script(sends: &[&str], closes: bool) -> Script {
     Script {
         reads: 1,
@@ -82,11 +91,11 @@ fn source(code: &str, url: &str) -> (SourceDefinition, SymbolDefinition) {
         name: code.to_owned(),
         enabled: true,
         connector: Connector::Stream {
-            stream: StreamSettings {
+            stream: Box::new(StreamSettings {
                 url: url.to_owned(),
                 send: vec!["subscribe".to_owned()],
                 ..StreamSettings::default()
-            },
+            }),
             format: Format::Ndjson,
         },
         mapping,
@@ -327,4 +336,120 @@ fn a_history_answered_in_parts_is_asked_for_until_it_arrives() {
     assert_eq!(ask_for(30, &[(10, 10), (10, 20), (10, 30)]), (3, 30));
     // Or until there is no more to give.
     assert_eq!(ask_for(30, &[(10, 10), (0, 10)]), (2, 10));
+}
+
+#[test]
+fn a_heartbeat_is_sent_while_connected_and_before_the_server_has_said_anything() {
+    // The server waits for the heartbeat to speak, as one that closes a silent client would.
+    let server = serve(vec![script_after_heartbeat(&[r#"{"t":100,"p":1}"#])]);
+    let (mut source, series) = source("SOCK_BEAT", &server.url);
+    stream_of(&mut source).heartbeat = Some(Heartbeat {
+        message: "beat".to_owned(),
+        every_secs: 1,
+    });
+    let supervisor = Supervisor::default();
+    supervisor.apply(std::slice::from_ref(&source), std::slice::from_ref(&series));
+    wait_for(|| times(&series) == [100_000]);
+    assert_eq!(*server.heard.lock().unwrap(), ["subscribe", "beat"]);
+    supervisor.apply(&[], &[]);
+}
+
+#[test]
+fn a_stream_without_a_heartbeat_sends_nothing_besides_what_it_opens_with() {
+    let server = serve(vec![script(&[r#"{"t":100,"p":1}"#], false)]);
+    let (source, series) = source("SOCK_NOBEAT", &server.url);
+    let supervisor = Supervisor::default();
+    supervisor.apply(std::slice::from_ref(&source), std::slice::from_ref(&series));
+    wait_for(|| times(&series) == [100_000]);
+    std::thread::sleep(Duration::from_millis(1500));
+    assert_eq!(*server.heard.lock().unwrap(), ["subscribe"]);
+    supervisor.apply(&[], &[]);
+}
+
+/// dxFeed's public demo (US stocks, about 15 minutes late, no sign-in). Its server closes a client
+/// that sends nothing for 60 seconds, whatever data it has sent, so a stream with no heartbeat is
+/// cut once a minute and one with a heartbeat is not.
+const DXFEED_DEMO: &str = "wss://demo.dxfeed.com/market-data/dxlink-ws";
+
+fn dxfeed(code: &str, heartbeat: bool) -> (SourceDefinition, SymbolDefinition) {
+    let mut series =
+        SymbolDefinition::new(SymbolCode::parse(code).unwrap(), code, DataKind::Candles);
+    series.resolution = Some(degenview_market_core::Timeframe::MINUTE_5);
+    series.has_volume = true;
+    let mut mapping = Mapping::new(
+        "time",
+        ValueColumns::Candles {
+            open: "open".into(),
+            high: "high".into(),
+            low: "low".into(),
+            close: "close".into(),
+            volume: Some("volume".into()),
+        },
+    );
+    mapping.time_format = TimeFormat::UnixMillis;
+    mapping.symbol = Some("eventSymbol".to_owned());
+    let from = crate::clock::now_ms() - 24 * 60 * 60 * 1000;
+    let send = [
+        r#"{"channel":0,"type":"SETUP","version":"0.1-degenview","keepaliveTimeout":60,"acceptKeepaliveTimeout":60}"#.to_owned(),
+        r#"{"channel":1,"type":"CHANNEL_REQUEST","service":"FEED","parameters":{"contract":"AUTO"}}"#.to_owned(),
+        r#"{"channel":1,"type":"FEED_SETUP","acceptAggregationPeriod":1,"acceptDataFormat":"FULL"}"#.to_owned(),
+        format!(
+            r#"{{"channel":1,"type":"FEED_SUBSCRIPTION","add":[{{"type":"Candle","symbol":"SPY{{=5m}}","fromTime":{from}}}]}}"#
+        ),
+    ]
+    .to_vec();
+    let source = SourceDefinition {
+        id: code.to_owned(),
+        name: code.to_owned(),
+        enabled: true,
+        connector: Connector::Stream {
+            stream: Box::new(StreamSettings {
+                url: DXFEED_DEMO.to_owned(),
+                send,
+                rows: "/data".to_owned(),
+                silence_secs: 0,
+                heartbeat: heartbeat.then(|| Heartbeat {
+                    message: r#"{"channel":0,"type":"KEEPALIVE"}"#.to_owned(),
+                    every_secs: 20,
+                }),
+                ..StreamSettings::default()
+            }),
+            format: Format::Ndjson,
+        },
+        mapping,
+        aliases: [("SPY{=5m}".to_owned(), series.code.clone())].into(),
+    };
+    (source, series)
+}
+
+/// Watches a dxFeed demo stream for 75 seconds and says how many times it was cut.
+fn dxfeed_gaps(code: &str, heartbeat: bool) -> (usize, u64) {
+    let (source, series) = dxfeed(code, heartbeat);
+    let supervisor = Supervisor::default();
+    supervisor.apply(std::slice::from_ref(&source), std::slice::from_ref(&series));
+    wait_for(|| times(&series).len() > 100);
+    let held = times(&series).len();
+    std::thread::sleep(Duration::from_secs(75));
+    let cuts = supervisor
+        .standing(&source.id)
+        .gaps
+        .map_or(0, |gaps| gaps.count);
+    supervisor.apply(&[], &[]);
+    (held, cuts)
+}
+
+#[test]
+#[ignore = "needs the network: dxFeed's public demo"]
+fn live_dxfeed_demo_stays_connected_past_its_minute_with_a_heartbeat() {
+    let (held, cuts) = dxfeed_gaps("DXDEMO_BEAT", true);
+    assert!(held > 100, "history arrived: {held}");
+    assert_eq!(cuts, 0, "never cut");
+}
+
+#[test]
+#[ignore = "needs the network: dxFeed's public demo"]
+fn live_dxfeed_demo_cuts_a_silent_client_after_a_minute() {
+    let (held, cuts) = dxfeed_gaps("DXDEMO_QUIET", false);
+    assert!(held > 100, "history arrived: {held}");
+    assert!(cuts >= 1, "the server closes it: {cuts}");
 }

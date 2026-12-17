@@ -493,6 +493,10 @@ msgstr "百分比提醒需要最新的目前價格。"
 msgid "A key in a message is only for streams."
 msgstr "只有串流可以在訊息中放金鑰。"
 
+#: src/ui/settings/data_sources/words.rs
+msgid "The heartbeat needs a message without the key, and a whole number of seconds from 1 to 3600."
+msgstr "心跳需要一則不含金鑰的訊息，以及 1 到 3600 的整數秒數。"
+
 #: src/ui/settings/api_keys.rs
 msgid "A key is optional"
 msgstr "金鑰為選填"
@@ -14383,6 +14387,18 @@ msgstr "重新連線"
 msgid "Reconnect after seconds of silence"
 msgstr "靜默多少秒後重新連線"
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Message to send now and then"
+msgstr "定時傳送的訊息"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "For a server that closes a connection that says nothing, such as {example}. Empty sends none."
+msgstr "適用於連線靜默時會斷線的伺服器，例如 {example}。留空表示不傳送。"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Seconds between those messages"
+msgstr "這些訊息的間隔秒數"
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Reconnecting"
 msgstr "重新連線中"
@@ -20243,6 +20259,10 @@ msgstr "請輸入標頭或參數名稱，或使用者名稱。"
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the seconds of silence as a whole number."
 msgstr "請用整數填寫靜默秒數。"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the seconds between heartbeats as a whole number."
+msgstr "請用整數填寫心跳間隔秒數。"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the server's name, such as db.example.com."
