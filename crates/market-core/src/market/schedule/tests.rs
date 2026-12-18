@@ -97,9 +97,13 @@ fn moscow_trades_three_sessions_on_a_weekday_and_one_at_the_weekend() {
 }
 
 #[test]
-fn only_moscow_trades_on_every_day_of_the_week() {
-    assert!(MOEX.trades_every_day());
-    for schedule in [&CENTRAL_EUROPE, &TADAWUL, &VIETNAM] {
-        assert!(!schedule.trades_every_day(), "{schedule:?}");
-    }
+fn an_exchanges_open_week_counts_every_session_on_each_of_its_days() {
+    let week = |minutes: i64, days| OpenWeek {
+        ms: minutes * MINUTE_MS,
+        days,
+    };
+    assert_eq!(CENTRAL_EUROPE.open_week(), week(5 * 510, 5));
+    assert_eq!(TADAWUL.open_week(), week(5 * 300, 5));
+    assert_eq!(VIETNAM.open_week(), week(5 * 255, 5));
+    assert_eq!(MOEX.open_week(), week(5 * 1005 + 2 * 550, 7));
 }

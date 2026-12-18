@@ -13,6 +13,18 @@
 use crate::market::bucket::{Grid, RIYADH_ZONE};
 use crate::market::schedule::{self, Clock, Schedule};
 
+/// Which days a listing's session statistics count, and so what a screen says of them. Every
+/// row names one, so a new market cannot take another's words by default.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SessionDays {
+    /// The exchange's trading date, on Central European hours.
+    CentralEurope,
+    /// The regular session in Toronto.
+    Toronto,
+    /// The Saudi Exchange's trading date.
+    Riyadh,
+}
+
 /// A supported listing outside the US, read from its symbol.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Listing {
@@ -28,6 +40,8 @@ pub struct Listing {
     pub shares: bool,
     /// Whether Yahoo stamps one more price at the moment a session shuts, with no volume.
     pub closing_print: bool,
+    /// What a day of it is in session statistics.
+    pub days: SessionDays,
 }
 
 const EUROPE: Listing = Listing {
@@ -37,6 +51,7 @@ const EUROPE: Listing = Listing {
     schedule: Some(&schedule::CENTRAL_EUROPE),
     shares: false,
     closing_print: false,
+    days: SessionDays::CentralEurope,
 };
 
 const SWITZERLAND: Listing = Listing {
@@ -51,6 +66,7 @@ const TSX: Listing = Listing {
     schedule: None,
     shares: true,
     closing_print: false,
+    days: SessionDays::Toronto,
 };
 
 const TSX_VENTURE: Listing = Listing {
@@ -65,6 +81,7 @@ const TADAWUL: Listing = Listing {
     schedule: Some(&schedule::TADAWUL),
     shares: true,
     closing_print: true,
+    days: SessionDays::Riyadh,
 };
 
 /// The supported suffixes and what each says of its market.
@@ -184,6 +201,18 @@ mod tests {
         assert_eq!(currency("1120.sr"), Some("SAR"));
         assert_eq!(suffix_of("tadawul"), Some("SR"));
         assert_eq!(find("2222"), None);
+    }
+
+    /// A row with no schedule of its own has its hours from its grid, which only a US or
+    /// Toronto session grid has: on any other it would never read as shut.
+    #[test]
+    fn a_listing_without_a_schedule_is_on_a_session_grid() {
+        for (suffix, listing) in super::LISTINGS {
+            assert!(
+                listing.schedule.is_some() || listing.grid.is_us_session(),
+                "{suffix}"
+            );
+        }
     }
 
     #[test]

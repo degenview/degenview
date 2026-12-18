@@ -20,7 +20,15 @@ type Days = u8;
 const MONDAY_TO_FRIDAY: Days = 0b001_1111;
 const SUNDAY_TO_THURSDAY: Days = 0b100_1111;
 const WEEKEND: Days = 0b110_0000;
-const EVERY_DAY: Days = 0b111_1111;
+
+/// How much of a week a market trades, its holidays not counted.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct OpenWeek {
+    /// How long it is open.
+    pub ms: i64,
+    /// On how many days.
+    pub days: i64,
+}
 
 /// The clock a schedule's sessions are written on.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -63,12 +71,21 @@ impl Schedule {
             .any(|(window, into_day)| (window.open..window.close).contains(&into_day))
     }
 
-    /// Whether the week has a session on each of its seven days, weekend or not.
-    pub fn trades_every_day(&self) -> bool {
-        self.windows
-            .iter()
-            .fold(0, |days, window| days | window.days)
-            == EVERY_DAY
+    /// How much of its week the exchange trades.
+    pub fn open_week(&self) -> OpenWeek {
+        OpenWeek {
+            ms: self
+                .windows
+                .iter()
+                .map(|window| (window.close - window.open) * i64::from(window.days.count_ones()))
+                .sum(),
+            days: self
+                .windows
+                .iter()
+                .fold(0, |days, window| days | window.days)
+                .count_ones()
+                .into(),
+        }
     }
 
     /// Whether a session shuts at the very moment `t_ms`.
