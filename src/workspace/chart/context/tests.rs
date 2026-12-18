@@ -439,6 +439,24 @@ fn the_countdown_toggles_on_the_clicked_chart_only() {
 }
 
 #[test]
+fn scale_price_chart_only_toggles_on_the_clicked_chart_only() {
+    let mut rig = Rig::new();
+    let first = rig.chart("BTCUSDT", 100.0);
+    let second = rig.chart("ETHUSDT", 50.0);
+    let only = |rig: &mut Rig, id| rig.chart_mut(id).chart.appearance().canvas.scale_chart_only;
+    assert!(!only(&mut rig, first) && !only(&mut rig, second));
+    let context = rig.open(first, 100.0);
+    rig.run(context.clone(), Command::ToggleScaleChartOnly);
+    assert!(only(&mut rig, first));
+    assert!(
+        !only(&mut rig, second),
+        "another chart keeps its own setting"
+    );
+    rig.run(context, Command::ToggleScaleChartOnly);
+    assert!(!only(&mut rig, first));
+}
+
+#[test]
 fn settings_open_for_the_clicked_chart_not_the_focused_one() {
     let mut rig = Rig::new();
     let first = rig.chart("BTCUSDT", 100.0);
@@ -994,6 +1012,22 @@ fn dropping_an_alert_tag_saves_it_at_the_new_level_on_the_side_it_now_watches() 
     );
     assert_eq!(alert.state, AlertState::Paused);
     assert_eq!(alert.note, "keep");
+}
+
+#[test]
+fn dropping_a_crossing_alert_moves_its_level_and_keeps_it_crossing() {
+    use crate::model::alert::AlertCondition;
+    let mut rig = Rig::new();
+    let chart = rig.chart("BTCUSDT", 100.0);
+    rig.workspace.set_price_alerts(&[alert_at(
+        1,
+        "BTCUSDT",
+        AlertCondition::Crosses { target: 120.0 },
+    )]);
+    let actions = drop_alert(&mut rig, chart, 1, 90.0);
+    let (alert, baseline) = moved(&actions[0]);
+    assert_eq!(alert.condition, AlertCondition::Crosses { target: 90.0 });
+    assert_eq!(baseline, Some(100.0));
 }
 
 #[test]

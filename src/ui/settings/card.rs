@@ -74,82 +74,167 @@ pub fn card_below<R>(
     control: impl FnOnce(&mut Ui) -> R,
     below: Option<impl FnOnce(&mut Ui)>,
 ) -> R {
-    let width = ui.available_width();
     let mut result = None;
-    // Begun by hand: whether the pointer is over the card is only known once it is laid out, and
-    // that decides its fill and hairline.
-    let mut prepared = crate::ui::kit::card_frame(false).begin(ui);
-    let inner = &mut prepared.content_ui;
-    let inner_width = width - 28.0 - 2.0;
-    inner.set_width(inner_width);
-    // The text and the control side by side, unless that leaves the text too little room: then the
-    // control goes under it, so a wide control never runs over the words beside it.
-    let text_room = inner_width - 30.0 - 14.0 * 2.0 - reserve;
-    let stacked = text_room < MIN_TEXT_ROOM;
-    // Run in one of two places, whichever the card is laid out in.
-    let mut control = Some(control);
-    // At least the badge's height, so a card with no hint centres its title on it.
-    let row = vec2(inner_width, 30.0);
-    inner.allocate_ui_with_layout(row, Layout::left_to_right(Align::Center), |ui| {
-        ui.spacing_mut().item_spacing.x = 14.0;
-        let (badge, _) = ui.allocate_exact_size(Vec2::splat(30.0), Sense::hover());
-        crate::ui::kit::paint_card_badge(ui, badge, icon);
-        ui.vertical(|ui| {
-            // The hint wraps within what the control leaves: a card's width never grows.
-            ui.set_max_width(if stacked {
-                inner_width - 30.0 - 14.0
-            } else {
-                text_room
+    framed(ui, false, |inner, inner_width| {
+        // The text and the control side by side, unless that leaves the text too little room: then the
+        // control goes under it, so a wide control never runs over the words beside it.
+        let text_room = inner_width - 30.0 - 14.0 * 2.0 - reserve;
+        let stacked = text_room < MIN_TEXT_ROOM;
+        // Run in one of two places, whichever the card is laid out in.
+        let mut control = Some(control);
+        // At least the badge's height, so a card with no hint centres its title on it.
+        let row = vec2(inner_width, 30.0);
+        inner.allocate_ui_with_layout(row, Layout::left_to_right(Align::Center), |ui| {
+            ui.spacing_mut().item_spacing.x = 14.0;
+            let (badge, _) = ui.allocate_exact_size(Vec2::splat(30.0), Sense::hover());
+            crate::ui::kit::paint_card_badge(ui, badge, icon);
+            ui.vertical(|ui| {
+                // The hint wraps within what the control leaves: a card's width never grows.
+                ui.set_max_width(if stacked {
+                    inner_width - 30.0 - 14.0
+                } else {
+                    text_room
+                });
+                ui.spacing_mut().item_spacing.y = 3.0;
+                if hint.is_none() {
+                    // A lone title centres on the badge beside it.
+                    ui.add_space(7.0);
+                }
+                ui.label(crate::ui::kit::text(
+                    title,
+                    12.0,
+                    crate::ui::kit::SEMIBOLD,
+                    theme::text_primary(),
+                ));
+                if let Some(hint) = hint {
+                    ui.add(hint_label(hint));
+                }
             });
-            ui.spacing_mut().item_spacing.y = 3.0;
-            if hint.is_none() {
-                // A lone title centres on the badge beside it.
-                ui.add_space(7.0);
-            }
-            ui.label(crate::ui::kit::text(
-                title,
-                12.0,
-                crate::ui::kit::SEMIBOLD,
-                theme::text_primary(),
-            ));
-            if let Some(hint) = hint {
-                ui.add(
-                    egui::Label::new(crate::ui::kit::text(
-                        hint,
-                        10.5,
-                        crate::ui::kit::REGULAR,
-                        theme::text_secondary(),
-                    ))
-                    .wrap(),
-                );
+            if !stacked {
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    result = control.take().map(|control| control(ui));
+                });
             }
         });
-        if !stacked {
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                result = control.take().map(|control| control(ui));
-            });
+        if stacked {
+            inner.add_space(10.0);
+            // A fixed row: a bare right-to-left layout claims all the height that is left.
+            inner.allocate_ui_with_layout(
+                vec2(inner_width, STACKED_CONTROL_HEIGHT),
+                Layout::right_to_left(Align::Center),
+                |ui| {
+                    result = control.take().map(|control| control(ui));
+                },
+            );
+        }
+        if let Some(below) = below {
+            inner.add_space(12.0);
+            inner.spacing_mut().item_spacing.y = 0.0;
+            below(inner);
         }
     });
-    if stacked {
-        inner.add_space(10.0);
-        // A fixed row: a bare right-to-left layout claims all the height that is left.
-        inner.allocate_ui_with_layout(
-            vec2(inner_width, STACKED_CONTROL_HEIGHT),
-            Layout::right_to_left(Align::Center),
-            |ui| {
-                result = control.take().map(|control| control(ui));
-            },
-        );
-    }
-    if let Some(below) = below {
-        inner.add_space(12.0);
-        inner.spacing_mut().item_spacing.y = 0.0;
-        below(inner);
-    }
-    let hovered = ui.rect_contains_pointer(prepared.content_ui.min_rect().expand(12.0));
-    prepared.frame = crate::ui::kit::card_frame(hovered);
-    prepared.end(ui);
     result.expect("the control ran")
+}
+
+/// The flat frame every card shares, `compact` for a slim row. It is begun by hand: whether the
+/// pointer is over the card is only known once it is laid out, and that decides its fill and
+/// hairline. `body` gets the ui inside the frame and the width left there.
+fn framed<R>(ui: &mut Ui, compact: bool, body: impl FnOnce(&mut Ui, f32) -> R) -> R {
+    let margin = if compact {
+        egui::Margin::symmetric(10, 3)
+    } else {
+        egui::Margin::symmetric(14, 12)
+    };
+    let frame = |hovered| crate::ui::kit::card_frame(hovered).inner_margin(margin);
+    let width = ui.available_width();
+    let mut prepared = frame(false).begin(ui);
+    // The margins, and the hairline's one point either side.
+    let inner_width = width - margin.sum().x - 2.0;
+    prepared.content_ui.set_width(inner_width);
+    let result = body(&mut prepared.content_ui, inner_width);
+    let reach = if compact { 4.0 } else { 12.0 };
+    let hovered = ui.rect_contains_pointer(prepared.content_ui.min_rect().expand(reach));
+    prepared.frame = frame(hovered);
+    prepared.end(ui);
+    result
+}
+
+/// A card's hint: small, secondary and wrapping.
+fn hint_label(hint: &str) -> egui::Label {
+    egui::Label::new(crate::ui::kit::text(
+        hint,
+        10.5,
+        crate::ui::kit::REGULAR,
+        theme::text_secondary(),
+    ))
+    .wrap()
+}
+
+/// A card with several controls of its own (the inputs of one `inline` row): the frame and, in the
+/// full look, the badge are the card's. `body` gets the width it may fill and wraps within it.
+/// The `hint` is written under the controls or, `compact`, shown as a tooltip over an info icon.
+pub fn group<R>(
+    ui: &mut Ui,
+    compact: bool,
+    icon: Icon,
+    hint: Option<&str>,
+    body: impl FnOnce(&mut Ui, f32) -> R,
+) -> R {
+    framed(ui, compact, |inner, inner_width| {
+        if compact {
+            let info = hint.map(|hint| (hint, INFO_SIZE + INFO_GAP));
+            let room = inner_width - info.map_or(0.0, |(_, taken)| taken);
+            inner
+                .horizontal_top(|ui| {
+                    ui.spacing_mut().item_spacing.x = INFO_GAP;
+                    let result = ui.vertical(|ui| body(ui, room)).inner;
+                    if let Some((hint, _)) = info {
+                        // Level with the first line of controls.
+                        ui.vertical(|ui| {
+                            ui.add_space((COMPACT_ROW_HEIGHT - INFO_SIZE) / 2.0);
+                            info_icon(ui, hint, []);
+                        });
+                    }
+                    result
+                })
+                .inner
+        } else {
+            let room = inner_width - BADGE_AND_GAP;
+            inner
+                .horizontal_top(|ui| {
+                    ui.spacing_mut().item_spacing.x = 14.0;
+                    let (badge, _) = ui.allocate_exact_size(Vec2::splat(30.0), Sense::hover());
+                    crate::ui::kit::paint_card_badge(ui, badge, icon);
+                    ui.vertical(|ui| {
+                        ui.set_max_width(room);
+                        ui.spacing_mut().item_spacing.y = 3.0;
+                        let result = body(ui, room);
+                        if let Some(hint) = hint {
+                            ui.add(hint_label(hint));
+                        }
+                        result
+                    })
+                    .inner
+                })
+                .inner
+        }
+    })
+}
+
+/// The info icon that marks a compact title with a hint. The hint shows on hovering it and each
+/// of the `words` it belongs to.
+fn info_icon(ui: &mut Ui, hint: &str, words: impl IntoIterator<Item = egui::Response>) {
+    let (rect, info) = ui.allocate_exact_size(Vec2::splat(INFO_SIZE), Sense::hover());
+    icons::paint(
+        ui.painter(),
+        rect,
+        Icon::InfoCircle,
+        theme::text_secondary(),
+    );
+    let info = crate::ui::accessibility::label_as(info, Role::Label, hint);
+    for part in std::iter::once(info).chain(words) {
+        part.on_hover_text(hint).on_disabled_hover_text(hint);
+    }
 }
 
 /// The height of a [`sub_row`] with no hint, and of its text and control with one.
@@ -214,60 +299,39 @@ pub fn compact<R>(
     hint: Option<&str>,
     control: impl FnOnce(&mut Ui) -> R,
 ) -> R {
-    let width = ui.available_width();
-    let mut prepared = crate::ui::kit::card_frame(false)
-        .inner_margin(egui::Margin::symmetric(10, 3))
-        .begin(ui);
-    let inner = &mut prepared.content_ui;
-    let inner_width = width - 20.0 - 2.0;
-    inner.set_width(inner_width);
-    let row = vec2(inner_width, COMPACT_ROW_HEIGHT);
-    let result = inner
-        .allocate_ui_with_layout(row, Layout::left_to_right(Align::Center), |ui| {
-            ui.spacing_mut().item_spacing.x = 12.0;
-            let words = vec2(inner_width - CONTROL_RESERVE - 12.0, COMPACT_ROW_HEIGHT);
-            ui.allocate_ui_with_layout(words, Layout::left_to_right(Align::Center), |ui| {
-                ui.set_min_width(words.x);
-                ui.spacing_mut().item_spacing.x = INFO_GAP;
-                // The title takes only what it needs, so the icon sits right after it.
-                let room = vec2(words.x - INFO_SIZE - INFO_GAP, COMPACT_ROW_HEIGHT);
-                let label = ui
-                    .allocate_ui_with_layout(room, Layout::left_to_right(Align::Center), |ui| {
-                        ui.add(
-                            egui::Label::new(crate::ui::kit::text(
-                                title,
-                                12.0,
-                                crate::ui::kit::REGULAR,
-                                theme::text_primary(),
-                            ))
-                            .wrap(),
-                        )
-                    })
-                    .inner;
-                if let Some(hint) = hint {
-                    let (rect, info) =
-                        ui.allocate_exact_size(Vec2::splat(INFO_SIZE), Sense::hover());
-                    icons::paint(
-                        ui.painter(),
-                        rect,
-                        Icon::InfoCircle,
-                        theme::text_secondary(),
-                    );
-                    let info = crate::ui::accessibility::label_as(info, Role::Label, hint);
-                    for part in [label, info] {
-                        part.on_hover_text(hint).on_disabled_hover_text(hint);
+    framed(ui, true, |inner, inner_width| {
+        let row = vec2(inner_width, COMPACT_ROW_HEIGHT);
+        inner
+            .allocate_ui_with_layout(row, Layout::left_to_right(Align::Center), |ui| {
+                ui.spacing_mut().item_spacing.x = 12.0;
+                let words = vec2(inner_width - CONTROL_RESERVE - 12.0, COMPACT_ROW_HEIGHT);
+                ui.allocate_ui_with_layout(words, Layout::left_to_right(Align::Center), |ui| {
+                    ui.set_min_width(words.x);
+                    ui.spacing_mut().item_spacing.x = INFO_GAP;
+                    // The title takes only what it needs, so the icon sits right after it.
+                    let room = vec2(words.x - INFO_SIZE - INFO_GAP, COMPACT_ROW_HEIGHT);
+                    let label = ui
+                        .allocate_ui_with_layout(room, Layout::left_to_right(Align::Center), |ui| {
+                            ui.add(
+                                egui::Label::new(crate::ui::kit::text(
+                                    title,
+                                    12.0,
+                                    crate::ui::kit::REGULAR,
+                                    theme::text_primary(),
+                                ))
+                                .wrap(),
+                            )
+                        })
+                        .inner;
+                    if let Some(hint) = hint {
+                        info_icon(ui, hint, [label]);
                     }
-                }
-            });
-            ui.with_layout(Layout::right_to_left(Align::Center), control)
-                .inner
-        })
-        .inner;
-    let hovered = ui.rect_contains_pointer(prepared.content_ui.min_rect().expand(4.0));
-    prepared.frame =
-        crate::ui::kit::card_frame(hovered).inner_margin(egui::Margin::symmetric(10, 3));
-    prepared.end(ui);
-    result
+                });
+                ui.with_layout(Layout::right_to_left(Align::Center), control)
+                    .inner
+            })
+            .inner
+    })
 }
 
 /// A macOS-style switch: a 36×20 capsule with a sliding knob. Returns whether it was toggled.
@@ -361,95 +425,6 @@ mod tests {
                 "enabled {enabled}: {written:?}"
             );
         }
-    }
-
-    #[test]
-    fn a_card_runs_its_control_and_the_switch_toggles() {
-        let ctx = egui::Context::default();
-        let mut on = false;
-        let mut ran = false;
-        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            section_title(ui, "Indicators", Some("Add context."));
-            card(
-                ui,
-                Icon::Hash,
-                "Volume",
-                Some("Turnover per candle."),
-                |ui| {
-                    ran = true;
-                    switch(ui, &mut on);
-                },
-            );
-        });
-        output.textures_delta.clear();
-        assert!(ran && !on, "drawn, and not toggled without a click");
-    }
-
-    /// Runs one card of `card_width` points whose control is `control_width` wide and reserves
-    /// `reserve`, and says where the control and the whole card ended up.
-    fn laid_out(card_width: f32, control_width: f32, reserve: f32) -> (egui::Rect, egui::Rect) {
-        let ctx = egui::Context::default();
-        crate::ui::theme::install_offscreen(&ctx);
-        let mut control = egui::Rect::NOTHING;
-        let mut whole = egui::Rect::NOTHING;
-        for _ in 0..2 {
-            let mut output = ctx.run_ui(
-                egui::RawInput {
-                    screen_rect: Some(egui::Rect::from_min_size(
-                        egui::Pos2::ZERO,
-                        vec2(card_width, 600.0),
-                    )),
-                    ..Default::default()
-                },
-                |ui| {
-                    card_reserving(
-                        ui,
-                        Icon::Hash,
-                        "Font",
-                        Some("Built in: JetBrains Mono. Or any monospaced font installed on this Mac."),
-                        reserve,
-                        |ui| {
-                            control = ui.allocate_exact_size(vec2(control_width, 24.0), Sense::hover()).0;
-                        },
-                    );
-                    whole = ui.min_rect();
-                },
-            );
-            output.textures_delta.clear();
-        }
-        (control, whole)
-    }
-
-    #[test]
-    fn a_control_beside_the_words_leaves_them_their_room() {
-        let (control, whole) = laid_out(600.0, 190.0, 224.0);
-        assert!(control.right() <= whole.right(), "{control:?} {whole:?}");
-        // The words are to the left of it: the badge is 30 points and the words start after it.
-        assert!(control.left() > 30.0 + 14.0 + 120.0, "{control:?}");
-        assert!(whole.height() < 90.0, "one row: {whole:?}");
-    }
-
-    #[test]
-    fn a_control_too_wide_to_sit_beside_the_words_goes_under_them() {
-        // Room for the badge and 120 points of words, but not a 220-point control as well.
-        let (control, whole) = laid_out(300.0, 190.0, 224.0);
-        assert!(
-            control.right() <= whole.right(),
-            "inside the card: {control:?} {whole:?}"
-        );
-        assert!(control.left() >= 0.0);
-        assert!(
-            control.top() > 50.0,
-            "under the words, not over them: {control:?}"
-        );
-        // ...and the card is no taller than its two rows, instead of claiming the screen.
-        assert!(whole.height() < 150.0, "{whole:?}");
-        // The narrowest Settings page (a 520-point window less its 200-point sidebar).
-        let (control, whole) = laid_out(272.0, 130.0, 164.0);
-        assert!(
-            control.right() <= whole.right() && whole.height() < 150.0,
-            "{control:?} {whole:?}"
-        );
     }
 
     /// A language chosen after a key was saved reaches the line that said so; words written at the

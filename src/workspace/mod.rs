@@ -12,6 +12,7 @@ use crate::model::tab::title::{MAX_CUSTOM_TITLE_CHARS, TabChart};
 use crate::model::watchlist::WatchlistInstrument;
 use crate::model::{ChartSyncSettings, Drawing, DrawingCommand, LayoutSnapshot};
 use crate::service::live::LiveFeed;
+use crate::service::live::trades::TradeFeed;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::SharedStore;
 use crate::store::indicator_picker::PickerPlace;
@@ -100,7 +101,9 @@ pub enum WorkspaceAction {
         alert: Box<PriceAlert>,
         baseline: Option<f64>,
     },
-    /// The price-alert sheet's "Add in Settings".
+    /// Save a Pine alert from an applied chart script.
+    SavePineAlert(Box<crate::model::alert::pine::PineAlertSubscription>),
+    /// An alert sheet's "Add in Settings".
     OpenWebhookSettings,
     /// Open Settings on the SEC EDGAR page (the watchlist's "Set up SEC EDGAR").
     OpenSecSettings,
@@ -188,6 +191,10 @@ pub struct PersistedWorkspace {
         deserialize_with = "lenient_shared"
     )]
     pub shared: Vec<SyncedDrawing>,
+    /// The user chose "New layout" on an empty tab, so the next asset opened here stays unnamed
+    /// instead of reloading the last saved layout. Device-local.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub start_blank: bool,
 }
 
 /// A row this build cannot read costs that drawing, not the tab.
@@ -249,6 +256,9 @@ pub struct ChartWorkspace {
     card_env: Option<PortfolioCardEnv>,
     /// The live candle streams, by listing and the candle length streamed.
     live_feeds: HashMap<(Listing, Timeframe), LiveFeed>,
+    /// The charts' hold on each source's shared trade socket (`service::live::trades`): the
+    /// markets of the stock charts that follow its trades.
+    trade_feeds: HashMap<DataSource, TradeFeed>,
     /// The candles of every overlay market on this workspace's charts, fetched once per market.
     overlay_hub: overlay::OverlayHub,
     settings_chart: Option<u64>,
@@ -343,22 +353,15 @@ impl ChartWorkspace {
             workspace.set_baseline();
             return workspace;
         }
-        let mut workspace = Self::new_with_source(
+        let mut workspace = Self::empty(
             id,
-            &item.instrument.symbol,
-            item.instrument.source,
             Timeframe::DAY_1,
             watchlist,
             quote_book,
             quote_coordinator,
             store,
-            ctx,
         );
-        // Prediction-market and DEX symbols are opaque ids; carry the row's name and artwork so
-        // the tab title and header match the row.
-        if let Some(chart) = workspace.charts.first_mut() {
-            chart.apply_watchlist_metadata(item);
-        }
+        workspace.add_chart_from_instrument(item, ctx);
         workspace.set_baseline();
         workspace
     }
@@ -410,6 +413,7 @@ impl ChartWorkspace {
             symbol_picker: SymbolPicker::new(store.clone()),
             card_env: None,
             live_feeds: HashMap::new(),
+            trade_feeds: HashMap::new(),
             overlay_hub: overlay::OverlayHub::new(),
             settings_chart: None,
             script_popover: None,
@@ -450,36 +454,6 @@ impl ChartWorkspace {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn new_with_source(
-        id: u64,
-        symbol: impl Into<String>,
-        source: DataSource,
-        timeframe: Timeframe,
-        watchlist: Arc<Mutex<WatchlistStore>>,
-        quote_book: WatchlistQuoteBook,
-        quote_coordinator: WatchlistQuoteCoordinator,
-        store: SharedStore,
-        ctx: &egui::Context,
-    ) -> Self {
-        let mut workspace = Self::blank(
-            id,
-            timeframe,
-            watchlist,
-            quote_book,
-            quote_coordinator,
-            store,
-        );
-        let chart_id = workspace.fresh_id();
-        let chart = workspace.new_chart(chart_id, symbol, source, ctx);
-        workspace.charts.push(chart);
-        let chart_ids = [chart_id];
-        workspace.columns = resolved_columns(None, &chart_ids, &mut workspace.next_id);
-        workspace.focused = Some(chart_id);
-        workspace.set_baseline();
-        workspace
-    }
-
     pub fn restored(
         saved: PersistedWorkspace,
         watchlist: Arc<Mutex<WatchlistStore>>,
@@ -503,6 +477,7 @@ impl ChartWorkspace {
             link,
             unsaved,
             shared,
+            start_blank,
         } = saved;
 
         // The layout may have been deleted (here or on another Mac) since the tab was saved.
@@ -533,6 +508,8 @@ impl ChartWorkspace {
         workspace.link = link;
         if let Some(view) = active_view {
             workspace.layout.set_active_view(view.id, view.name);
+        } else {
+            workspace.layout.set_start_blank(start_blank);
         }
         workspace.charts = charts
             .into_iter()
@@ -781,6 +758,7 @@ impl ChartWorkspace {
                 )
                 .show(ui, |ui| self.show_logs_panel(ui));
         }
+        self.show_script_dock(ui);
         if self.context.table_chart.is_some() {
             egui::Panel::bottom(egui::Id::unique(("chart_table", self.id)))
                 .resizable(true)
@@ -833,6 +811,7 @@ impl ChartWorkspace {
         }
         self.show_setup_dialog(&ctx);
         actions.extend(self.show_alert_editor(&ctx));
+        actions.extend(self.show_pine_alert_editor(&ctx));
         // Before the notices (in the context UI), so a result is drawn over the window.
         self.show_studio(&ctx);
         actions.extend(self.show_context_ui(&ctx, &mut lock(paper)));
@@ -1240,6 +1219,7 @@ mod tests {
             link: Some(LinkColor::Orange),
             unsaved: None,
             shared: Vec::new(),
+            start_blank: false,
         };
         let encoded = serde_json::to_string(&saved).expect("serialize workspace");
         let decoded: PersistedWorkspace =

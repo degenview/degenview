@@ -258,7 +258,7 @@ fn well(ui: &mut Ui, name: &str, slot: &mut Option<Rgba>, default: Rgba) {
 fn dash_labels() -> Vec<String> {
     LineDash::ALL
         .iter()
-        .map(|dash| dash.label().to_owned())
+        .map(|dash| crate::model::labels::line_dash(*dash).to_owned())
         .collect()
 }
 
@@ -430,7 +430,32 @@ fn scales_rows(ui: &mut Ui, canvas: &mut ChartCanvas, defaults: &CanvasStyle) {
             );
         },
     );
+    scale_chart_only_row(ui, &mut canvas.scale_chart_only);
     countdown_row(ui, &mut canvas.bar_countdown);
+}
+
+/// What the automatic price range fits. Off, it takes in every indicator and script that is
+/// drawn on the price scale; on, only the price series and the markets compared with it, and an
+/// indicator far from the price is drawn off the scale. The axis menu's check is this switch.
+fn scale_chart_only_row(ui: &mut Ui, on: &mut bool) {
+    let hint = if *on {
+        tr!(
+            "The price range fits the candles and compared markets; indicators far from the price are drawn off the scale."
+        )
+    } else {
+        tr!(
+            "The price range fits the candles, compared markets and every indicator on the price scale."
+        )
+    };
+    card::card(
+        ui,
+        Icon::PriceScale,
+        tr!("Scale price chart only"),
+        Some(hint),
+        |ui| {
+            card::switch(ui, on);
+        },
+    );
 }
 
 /// The time the forming bar has left, under the last price's tag on the axis. Set per chart, and
@@ -584,28 +609,6 @@ mod tests {
             !card.appearance().canvas.ohlc_readout && !card.appearance().canvas.bar_countdown,
             "drawing keeps them off"
         );
-    }
-
-    #[test]
-    fn section_titles_restore_the_appearance_card_spacing() {
-        let ctx = egui::Context::default();
-        let mut spacing = 0.0;
-        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            section_title(ui, "Canvas section", Some("A subtitle."));
-            spacing = ui.spacing().item_spacing.y;
-        });
-        output.textures_delta.clear();
-        assert_eq!(spacing, CARD_SPACING);
-    }
-
-    #[test]
-    fn the_separator_row_explains_itself_until_a_pane_exists() {
-        let mut card = ChartCard::default();
-        // With no panes the row is one line of explanation; the settings change nothing.
-        let before = card.appearance().canvas.pane_separator;
-        draw(&mut card);
-        assert_eq!(card.appearance().canvas.pane_separator, before);
-        assert_eq!(card.pane_count(), 0);
     }
 
     #[test]

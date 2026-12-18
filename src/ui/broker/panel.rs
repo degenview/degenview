@@ -72,6 +72,10 @@ struct Paged<T> {
     pending: Option<Answer<Page<T>>>,
     loaded: bool,
     error: Option<String>,
+    /// What was read may no longer be what the broker has: the first page is read again.
+    stale: bool,
+    /// The page in flight is a re-read of the first one, and replaces the list when it arrives.
+    refreshing: bool,
 }
 
 impl<T> Default for Paged<T> {
@@ -82,6 +86,8 @@ impl<T> Default for Paged<T> {
             pending: None,
             loaded: false,
             error: None,
+            stale: false,
+            refreshing: false,
         }
     }
 }
@@ -89,6 +95,26 @@ impl<T> Default for Paged<T> {
 impl<T: Clone> Paged<T> {
     fn reset(&mut self) {
         *self = Self::default();
+    }
+
+    /// Says what was read, or is being read, may be out of date. Nothing happens before the first
+    /// read has been asked for: it will be current by itself.
+    fn mark_stale(&mut self) {
+        if self.loaded || self.pending.is_some() {
+            self.stale = true;
+        }
+    }
+
+    /// Whether the first page should be read again now: it is stale and no read is in flight. The
+    /// list stays on screen until the new page replaces it, so a refresh never blanks the table.
+    fn begin_refresh(&mut self) -> bool {
+        if self.loaded && self.stale && self.pending.is_none() {
+            self.stale = false;
+            self.refreshing = true;
+            true
+        } else {
+            false
+        }
     }
 
     /// Takes a page that arrived.
@@ -101,13 +127,20 @@ impl<T: Clone> Paged<T> {
         };
         self.pending = None;
         self.loaded = true;
+        let refreshing = std::mem::take(&mut self.refreshing);
         match answer {
             Ok(page) => {
+                if refreshing {
+                    self.items.clear();
+                }
                 self.items.extend(page.items);
                 self.cursor = page.next;
                 self.error = None;
             }
-            Err(error) => self.error = Some(error),
+            Err(error) => {
+                // A failed re-read keeps what is on screen, and is tried again at the next change.
+                self.error = Some(error);
+            }
         }
     }
 }
@@ -140,6 +173,10 @@ pub struct BrokerPanelState {
     selected: BTreeSet<String>,
     history: Paged<OrderRow>,
     history_choice: HistoryChoice,
+    /// The orders the History list was last judged against: see [`finished_orders_mark`].
+    history_mark: Option<u64>,
+    /// Whether the History tab was drawn last frame, so opening it reads it again.
+    history_shown: bool,
     fills_more: Paged<FillRow>,
     edit: Option<OpenEdit>,
     cancel_ask: Option<CancelAsk>,
@@ -157,6 +194,8 @@ impl Default for BrokerPanelState {
             selected: BTreeSet::new(),
             history: Paged::default(),
             history_choice: HistoryChoice::All,
+            history_mark: None,
+            history_shown: false,
             fills_more: Paged::default(),
             edit: None,
             cancel_ask: None,
@@ -238,6 +277,18 @@ impl BrokerPanelState {
     #[cfg(test)]
     pub(crate) fn set_tab(&mut self, tab: BrokerTab) {
         self.tab = tab;
+    }
+
+    /// Whether the History tab has read its first page.
+    #[cfg(test)]
+    pub(crate) fn history_loaded(&self) -> bool {
+        self.history.loaded
+    }
+
+    /// How many finished orders the History tab holds.
+    #[cfg(test)]
+    pub(crate) fn history_len(&self) -> usize {
+        self.history.items.len()
     }
 
     #[cfg(test)]
@@ -374,6 +425,7 @@ pub fn ui(
     stats_strip::show(ui, stats);
     kit::panel_divider(ui);
 
+    watch_history(state, &rows);
     let commands = backend.broker_commands();
     match state.tab {
         BrokerTab::Orders => orders_tab(ui, state, commands, &rows, context),
@@ -580,6 +632,41 @@ fn send_cancel(
 
 // ---- History, fills, balances ---------------------------------------------------------------------
 
+/// A mark of which orders exist and which are still working. An order that fills, is cancelled,
+/// expires or is refused changes it, and so does one that appears: the History list is then behind
+/// the broker. It is the orders list the panel already has, so watching costs no request.
+fn finished_orders_mark(rows: &[OrderRow]) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut seen: Vec<(&str, bool)> = rows
+        .iter()
+        .map(|row| (row.id.as_str(), row.working))
+        .collect();
+    seen.sort_unstable();
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    seen.hash(&mut hasher);
+    hasher.finish()
+}
+
+/// Marks the History list out of date when the orders changed under it or its tab was just opened.
+/// Runs every frame, on every tab, so a change while another tab is shown is caught.
+fn watch_history(state: &mut BrokerPanelState, rows: &[OrderRow]) {
+    let mark = finished_orders_mark(rows);
+    if state
+        .history_mark
+        .replace(mark)
+        .is_some_and(|old| old != mark)
+    {
+        state.history.mark_stale();
+    }
+    if state.tab == BrokerTab::History {
+        if !std::mem::replace(&mut state.history_shown, true) {
+            state.history.mark_stale();
+        }
+    } else {
+        state.history_shown = false;
+    }
+}
+
 fn history_tab(
     ui: &mut egui::Ui,
     state: &mut BrokerPanelState,
@@ -610,6 +697,10 @@ fn history_tab(
         && state.history.pending.is_none()
         && state.history.error.is_none()
         && let Some(commands) = commands
+    {
+        state.history.pending = Some(commands.history(state.history_choice, None));
+    } else if let Some(commands) = commands
+        && state.history.begin_refresh()
     {
         state.history.pending = Some(commands.history(state.history_choice, None));
     }

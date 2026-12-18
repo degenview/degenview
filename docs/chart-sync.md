@@ -104,7 +104,10 @@ and back, so a viewport *is* a time range.
 - **Zoom** is how many bars span the range. The wheel, the time-axis drag and the zoom buttons keep the right
   edge, so they never move the position. Ctrl/⌘ with the wheel and a pinch zoom about the pointer
   ([chart navigation](chart-navigation.md)): the right edge moves with them, so such a zoom is a
-  pan as well, and `HorizontalChange` records both (`moved` and `zoom`).
+  pan as well, and `HorizontalChange` records both (`moved` and `zoom`). A wheel zoom's leader
+  publishes the destination at once and eases what it draws; its followers set the destination at
+  once too and ease from the view they last drew (`SyncHub::publish_eased`, `eased_for`), so the
+  charts agree again when the 180 ms are over. An axis drag or a pan is not eased anywhere.
 
 `TimeAxis` interpolates between a bar's open and the next open: a weekend inside a stock chart is
 one slot wide, so the map is continuous and strictly increasing and a chart never oscillates
@@ -297,8 +300,8 @@ and CPU in the running app, hundreds of drawings or several Pine overlays togeth
   physical mouse, and the keyboard focus ring of the switches was not looked at on screen.
 - Trackpad pinch does not zoom a chart in this app (only the wheel and a vertical swipe do), so
   there is nothing to link; it would work once added, as it would edit the same viewport.
-- The one keyboard shortcut that navigates a chart is Reset chart view (Alt+R / ⌥R). It links as
-  the Reset button does.
+- The keyboard shortcuts that navigate a chart are Reset chart view (Alt+R / ⌥R) and Scroll to the
+  most recent bar (Alt+Shift+→ / ⌥⇧→). Both link as their buttons do.
 - Position-only linking of charts with different timeframes aligns the **right edge**. With
   different zoom the left edges differ by design.
 - Combined mode matches the time range at a **zoom**; a later pan moves the right edge and keeps

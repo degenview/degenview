@@ -4,7 +4,7 @@ DegenView can trade for real through a broker, next to paper trading. All of the
 work lives in a separate crate, [`degenview-brokers`](https://github.com/degenview/brokers),
 pinned in `Cargo.toml` to one exact crates.io version. This page is about how the application uses
 it. What was verified against each exchange, and what was not, is in the crate's own `docs/` (for
-Coinbase: `docs/coinbase.md`).
+Coinbase: `docs/coinbase.md`; for Binance spot: `docs/binance.md`).
 
 Read this with [Market data](agent-guides/market-data.md) (the data a chart shows is not the
 price an order trades at) and [iCloud Sync](icloud-sync.md) (nothing here syncs).
@@ -67,7 +67,9 @@ It draws what the venue last said (`TradingBackend`) and nothing else, so every 
 * **Orders**: working orders and the ones that just finished (dimmed), plus *unconfirmed* sends. Pick
   rows to cancel several at once. A cancel marks the row "Cancel requested" and leaves it listed until
   the broker confirms; an order that filled during the cancel says so.
-* **History** (finished orders, filterable, paged), **Fills** (the snapshot's recent fills, older ones
+* **History** (finished orders, filterable, paged; read again when the tab is opened and whenever an order
+  starts or stops working, so it never lags the Orders tab, and the list stays on screen while the new
+  first page loads), **Fills** (the snapshot's recent fills, older ones
   on request) and **Balances** (available and held, never a dollar value that was not read from the
   broker).
 * A banner says when the connection is down (what is shown may be out of date and new orders are
@@ -220,6 +222,49 @@ request descriptions for the checklist.
   `trading/` does not import `ui` (a test checks). The findings, evidence and proposed fixes are in
   [reviews/broker-architecture-follow-ups.md](reviews/broker-architecture-follow-ups.md).
 
+* **Binance spot** (the crate's `binance` feature) has never run against a real account either: its
+  mock is built from Binance's documentation, and the crate's `docs/binance.md` lists what is inferred.
+  It has no in-place edit (`can_edit` is false for its orders, so only cancel is offered), no paged history, and
+  shows fees paid in BNB as 0. Its settings words (`ui/settings/broker_words.rs`) are translated here
+  like Coinbase's.
+* **Kraken spot** (the crate's `kraken` feature) is marked **experimental**: the descriptor's
+  `experimental` flag puts an "Experimental" chip on its card in Settings ▸ Brokers and says so in
+  the connect list. Nothing that needs a key has run against Kraken; the mock is built from its
+  documentation and the recorded traffic of other clients. The crate's `docs/kraken.md` lists what
+  is verified and what is inferred. The flag goes in the crate once a read-only key has been run
+  through it. Its settings words are translated in `ui/settings/broker_words.rs` like the others.
+* **OKX spot** (the crate's `okx` feature) is experimental like Kraken: same chip, same wording. The
+  key has three secrets (API key, secret key and a passphrase the user chose), so its card has three
+  fields. Only the global `www.okx.com` works; accounts registered in the US or the EEA live on other
+  servers and are not supported (the setup steps say so). OKX has no test-order endpoint, so the
+  order preview is an estimate. Nothing that needs a key has run against OKX; the crate's
+  `docs/okx.md` lists what is verified and what is inferred. Its demo trading mode (a header and a
+  `wspap` host) is not offered. Its settings words are translated in `ui/settings/broker_words.rs`.
+* **Bitvavo** (the crate's `bitvavo` feature; euro and USDC spot markets such as `BTC-EUR`) is
+  experimental like Kraken: same chip, same wording. A key is an API key and its secret; the setup
+  steps ask for View and Trade and say to leave **Withdraw digital assets** off, because Bitvavo's
+  API withdrawals need no second factor. Nothing that needs a key has run against Bitvavo (it has no
+  sandbox for REST; its UAT environment is for FIX clients and needs credentials from Bitvavo); the
+  crate's `docs/bitvavo.md` lists what is verified (only keyless calls) and what is inferred. Bitvavo
+  needs an `operatorId` on every order request: the crate sends the constant `1`, so these orders
+  look the same as the account's own. Orders, history and fills are listed per market, so a full
+  list reads at most the eight markets seen with the account (recent orders and holdings), and a
+  finished order placed elsewhere is found by its id only when the market is known. Changing an
+  order is Bitvavo's own in-place update. Its words are translated in
+  `ui/settings/broker_words.rs`.
+* **Alpaca** (the crate's `alpaca` feature) is two venues on one adapter: **Alpaca** (US stocks and ETFs, real
+  money) and **Alpaca Paper** (the same account type with simulated money, `real_money: false`, so it
+  wears the `TEST` pill and is the way to try the adapter with a free key). Both are experimental
+  like Kraken. A key is a key ID and a secret; Alpaca's keys **cannot be limited to reading**, which
+  the setup steps and the permission note say plainly. Orders last the day (`TimeInForce::Day`) or
+  until cancelled; a fractional order, or one sized in dollars, is day only. Changing an order is
+  Alpaca's replace: the order gets a new id and the old one ends as "replaced" (no cancelled notice).
+  The balances are the account's cash and its long positions (shorts are not shown or traded);
+  Alpaca has no preview endpoint, so the preview is an estimate that also says when the market is
+  shut and when buying power is short. Prices come from the IEX feed on a free account. The crate's
+  `docs/alpaca.md` lists what is verified (only keyless refusals) and what is inferred. Its words
+  are translated in `ui/settings/broker_words.rs`. Sign-in with Alpaca (OAuth) is for market data
+  only and does not trade.
 * Two Coinbase portfolios have not been tried together against the real service. The account id is
   the key's `portfolio_uuid`; a key without one is the account `default`, which two such keys would
   share. The two-account behaviour is tested against two fake exchanges sharing one journal.

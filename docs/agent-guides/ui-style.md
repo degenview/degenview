@@ -41,6 +41,7 @@ Limit restyling to the requested screens.
 - **Lists that scroll say so.** A scrolling list in a sheet keeps its bar in view (`kit::scroll::keep_bars_visible` around the `ScrollArea`) and fades the edge that has more past it (`kit::scroll::Beyond::of` from the area's offset, content and viewport, then `fade_edges`), so a cut list never looks finished. The update sheet is the reference.
 - **Sheets with steps.** A sheet that walks through pages keeps one fixed size so it does not jump, scrolls its body under faded edges and shows where the person is with a strip of one capsule per step (green when done, gray when passed, a sliding plate for the current one). The Setup Assistant is the reference ([Setup assistant](../setup-assistant.md#page-anatomy)).
 - **Folding rows.** A group that opens and closes is a `kit::disclosure::row` (bare chevron, title, date or detail, notes at the right; gray; hover plate and focus ring inset from the card's corners), with its body under it inside a `CollapsingState`. Return and Space toggle it; give the state a stable id and key it by what it is about, not by its label. The update sheet is the reference.
+- **A switch with options.** A setting that is a switch and has choices of its own is a `kit::folding_toggle_card`: bare icon, title, a line of detail (what is chosen, once it is on), the switch and a chevron, with the options under a hairline while it is on and open. A click on the header opens it, turning it on first if it is off. A button that sits on a line with a segmented control is `kit::sheet_button_beside_segments`, the control's height. The price alert editor's "Sound alert" is the reference.
 - **Localization.** Use `tr!` for text and stable `egui::Id`s independent of labels. Allow
   wrapping or icon fallback and check `DEGENVIEW_LOCALE=en-XA`. See [Localization](../localization.md).
 
@@ -95,7 +96,7 @@ content they act on.
 | Pills (`pill`) | `status_badge`, `paint_status_badge`, `paint_chip`, `paint_count`, `value_chip`, `tile_chip_starred` |
 | Market logos (`ticker_icon`) | `ticker_icon`, `chart_icon`, `cached_logo` (the icon cache's logo in a circle, asking for it when missing), `round_image`, `monogram_with`, `source_badge` |
 | Outlined look (`outline`) | the one look of segmented controls, tab bars and pickers: `paint_track`, `paint_plate`, `paint_divider`, `HEIGHT`, `RADIUS` |
-| Tabs (`tab_bar`) | `tab_bar`, `tab_bar_slim`, `tab_bar_regular` |
+| Tabs (`tab_bar`) | `tab_bar`, `tab_bar_slim`, `tab_bar_regular`, `tab_bar_fitting` (shrinks to the width on offer), `tab_bar_tight` (five short choices in one row: shrinks into its well instead of overflowing) |
 | Menus (`menu/`) | see Menus above, plus `menu_picker` (outlined pull-down) |
 | Buttons (`button`) | `push_button`, `sheet_button`, `footer_button`, `large_button`, `large_prominent_button`, `neutral_button` (32 pt: a near-white / near-black plate for a window's main action, or a quiet fill; `busy`), `tinted_button`, `cta_button`, `destructive_sheet_button`, `destructive_button` (red text), `open_button` (opens a URL), `hover_button` |
 | Fields (`field`) | `field` (labelled, with a reveal eye for secrets), `search_field`, `plain_field`, `input_frame`, `field_frame`, `FIELD_HEIGHT`; saving as typed: `Autosave` (`autosave`) |

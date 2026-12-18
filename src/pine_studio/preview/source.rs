@@ -3,17 +3,46 @@
 
 use super::{APPLY_DELAY, PreviewState};
 use crate::model::pine::script::ScriptType;
-use crate::pine::compiler;
-use crate::pine::compiler::program::VisualOutput;
-use crate::pine::inputs::values::{self, InputEdit, InputValues};
-use crate::pine::syntax::token::{DiagnosticSeverity, Limits};
 use crate::pine_studio::workspace::PreviewInput;
 use crate::store::scripts::registry::LibraryRegistry;
 use crate::ui::PREVIEW_INSTANCE;
+use degenview_pine::compiler;
+use degenview_pine::compiler::program::VisualOutput;
+use degenview_pine::inputs::values::{self, InputEdit, InputValues};
+use degenview_pine::syntax::token::{DiagnosticSeverity, Limits};
 use std::collections::HashMap;
 use std::time::Instant;
 
 impl PreviewState {
+    pub(in crate::pine_studio) fn alert_market(
+        &self,
+    ) -> crate::ui::alert::pine_editor::PineAlertMarket {
+        crate::ui::alert::pine_editor::PineAlertMarket {
+            symbol_key: degenview_market_core::InstrumentId::new(
+                self.market.source,
+                &self.market.ticker,
+            )
+            .key(),
+            timeframe: self.timeframe.interval().to_owned(),
+            construction: self.card.construction(self.market.source),
+        }
+    }
+
+    pub(in crate::pine_studio) fn alert_inputs(
+        &self,
+        script_id: &str,
+    ) -> HashMap<String, crate::model::pine::instance::StoredInput> {
+        let values = if self.script_id.as_deref() == Some(script_id) {
+            self.input_values.clone()
+        } else {
+            self.inputs_store.inputs(script_id)
+        };
+        values
+            .iter()
+            .map(|(key, value)| (key.clone(), value.into()))
+            .collect()
+    }
+
     pub(super) fn source_changed(&mut self, input: &PreviewInput) {
         self.script_type = Some(input.script_type);
         self.script_title = Some(input.name.clone());
@@ -92,7 +121,7 @@ impl PreviewState {
     /// The runtime failure of the script on the chart, if its last run stopped early.
     pub(in crate::pine_studio) fn runtime_error(
         &self,
-    ) -> Option<&crate::pine::syntax::token::Diagnostic> {
+    ) -> Option<&degenview_pine::syntax::token::Diagnostic> {
         self.card.pine_error()
     }
 
@@ -101,7 +130,7 @@ impl PreviewState {
     pub(in crate::pine_studio) fn runtime_error_for(
         &self,
         source: &str,
-    ) -> Option<&crate::pine::syntax::token::Diagnostic> {
+    ) -> Option<&degenview_pine::syntax::token::Diagnostic> {
         if self.applied_source.as_deref() == Some(source) {
             self.runtime_error()
         } else {

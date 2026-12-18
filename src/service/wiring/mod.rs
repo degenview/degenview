@@ -35,6 +35,7 @@ fn context() -> MarketContext {
         diagnostics: Arc::new(diagnostics::LogFile::default()),
         catalogs: Arc::default(),
         legs: Arc::new(legs::AppLegs),
+        series: crate::service::custom::library(),
     }
 }
 

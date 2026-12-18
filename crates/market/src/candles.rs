@@ -162,6 +162,8 @@ mod tests {
             DataSource::Bitvavo,
             DataSource::Alpaca,
             DataSource::Yahoo,
+            DataSource::Vci,
+            DataSource::Moex,
             DataSource::Oanda,
             DataSource::DexScreener,
         ] {

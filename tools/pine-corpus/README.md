@@ -15,7 +15,7 @@ python3 tools/pine-corpus/fetch.py --imports    # the libraries the cached scrip
 
 `--imports` finds each `import user/Library/version` of the cached scripts on TradingView's search page by library
 name, fetches that version into `.pine-corpus/imports/user/Library/version.pine` (recursively), and records
-metadata only in `src/pine/corpus/imports.json`. The corpus test resolves `import` from that folder. A library the
+metadata only in `crates/pine/src/corpus/imports.json`. The corpus test resolves `import` from that folder. A library the
 search does not return, or whose source is closed, is recorded as skipped and its importers report `PINE3040`.
 
 TradingView's popularity order changes daily, so a plain re-run may return different scripts than the
@@ -24,8 +24,8 @@ manifest lists (and rewrites it). Use `--append` to widen the corpus without los
 - Sources are written to `.pine-corpus/` at the repo root, which is **gitignored**. Scripts
   carry their authors' licences (mostly MPL-2.0, some custom); this repo is GPL-3.0, so third-party
   source is never committed. Do not copy corpus code into tests — write original reductions.
-- `src/pine/corpus/manifest.json` is committed and holds metadata only.
-- `src/pine/corpus/expectations.json` records, per script, the diagnostics the engine is
+- `crates/pine/src/corpus/manifest.json` is committed and holds metadata only.
+- `crates/pine/src/corpus/expectations.json` records, per script, the diagnostics the engine is
   currently expected to report.
 - Without the cache, the `pine::tests::corpus::corpus_matches_expectations` test skips. Point at another
   location with `PINE_CORPUS_DIR=/path cargo test`. Run just a few scripts with

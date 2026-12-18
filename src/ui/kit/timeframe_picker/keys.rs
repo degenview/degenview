@@ -7,18 +7,26 @@ use eframe::egui::{self, Key, Modifiers};
 pub(super) struct Keys {
     /// Return: chart the highlighted timeframe.
     pub(super) chart: bool,
-    /// ⇧Return: chart it and pin it.
-    pub(super) pin: bool,
+    /// ⇧Return: chart it and add it to the chips.
+    pub(super) keep: bool,
     pub(super) step: Option<Step>,
     pub(super) close: bool,
 }
 
 impl Keys {
     /// Left and Right move the highlight only while the field is empty; with text in it they move
-    /// the caret.
-    pub(super) fn read(ctx: &egui::Context, field_empty: bool) -> Self {
+    /// the caret. While the sidebar's number field has the keyboard (`in_form`) only Escape is
+    /// the picker's.
+    pub(super) fn read(ctx: &egui::Context, field_empty: bool, in_form: bool) -> Self {
         ctx.input_mut(|input| {
-            let pin = input.consume_key(Modifiers::SHIFT, Key::Enter);
+            let close = input.consume_key(Modifiers::NONE, Key::Escape);
+            if in_form {
+                return Self {
+                    close,
+                    ..Self::default()
+                };
+            }
+            let keep = input.consume_key(Modifiers::SHIFT, Key::Enter);
             let chart = input.consume_key(Modifiers::NONE, Key::Enter);
             let mut step = None;
             for (key, direction) in [
@@ -33,10 +41,10 @@ impl Keys {
                 }
             }
             Self {
-                chart: chart && !pin,
-                pin,
+                chart: chart && !keep,
+                keep,
                 step,
-                close: input.consume_key(Modifiers::NONE, Key::Escape),
+                close,
             }
         })
     }

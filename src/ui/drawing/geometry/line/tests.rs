@@ -331,3 +331,71 @@ fn a_fork_is_unchanged_in_shape_by_zooming_the_axes() {
         assert!(near(after.median_end(), scale(before.median_end())));
     }
 }
+
+// MARK: Room kept for text
+
+fn room(center: Pos2, half: Vec2, angle: f32) -> Turned {
+    Turned {
+        center,
+        half,
+        angle,
+    }
+}
+
+#[test]
+fn a_line_is_cut_where_it_crosses_a_room_and_nowhere_else() {
+    let room = room(p(50.0, 50.0), vec2(10.0, 4.0), 0.0);
+    let pieces = cut_out(&[p(0.0, 50.0), p(100.0, 50.0)], &[room]);
+    assert_eq!(pieces.len(), 2, "{pieces:?}");
+    assert!(near(pieces[0][1], p(40.0, 50.0)) && near(pieces[1][0], p(60.0, 50.0)));
+    assert!(near(pieces[0][0], p(0.0, 50.0)) && near(pieces[1][1], p(100.0, 50.0)));
+    // A line that misses it, above or past it, is whole.
+    for path in [
+        [p(0.0, 40.0), p(100.0, 40.0)],
+        [p(0.0, 50.0), p(30.0, 50.0)],
+    ] {
+        assert_eq!(cut_out(&path, &[room]), vec![path.to_vec()]);
+    }
+}
+
+#[test]
+fn a_turned_room_cuts_a_steep_line_by_its_extent_along_that_line() {
+    // Text 80 wide and 16 high turned with a line that climbs at 72 degrees: the line runs along
+    // the text's own length, so the cut is the whole 80 (plus the margin), not a horizontal
+    // projection of it.
+    let angle = -72.0_f32.to_radians();
+    let direction = vec2(angle.cos(), angle.sin());
+    let center = p(200.0, 200.0);
+    let room = room(center, vec2(40.0, 8.0), angle);
+    let path = [center - direction * 150.0, center + direction * 150.0];
+    let pieces = cut_out(&path, &[room.grown(4.0)]);
+    assert_eq!(pieces.len(), 2, "{pieces:?}");
+    assert!((pieces[0][1].distance(center) - 44.0).abs() < 0.05);
+    assert!((pieces[1][0].distance(center) - 44.0).abs() < 0.05);
+}
+
+#[test]
+fn rooms_that_overlap_cut_one_gap_and_a_polyline_is_cut_across_its_corners() {
+    let rooms = [
+        room(p(40.0, 0.0), vec2(10.0, 5.0), 0.0),
+        room(p(52.0, 0.0), vec2(10.0, 5.0), 0.0),
+    ];
+    let pieces = cut_out(&[p(0.0, 0.0), p(100.0, 0.0)], &rooms);
+    assert_eq!(pieces.len(), 2, "{pieces:?}");
+    assert!(near(pieces[0][1], p(30.0, 0.0)) && near(pieces[1][0], p(62.0, 0.0)));
+    // A corner outside the room stays joined to both its sides.
+    let bent = cut_out(
+        &[p(0.0, 0.0), p(50.0, 0.0), p(50.0, 100.0)],
+        &[room(p(50.0, 80.0), vec2(5.0, 5.0), 0.0)],
+    );
+    assert_eq!(bent.len(), 2, "{bent:?}");
+    assert_eq!(bent[0].len(), 3);
+    assert!(near(bent[0][2], p(50.0, 75.0)) && near(bent[1][0], p(50.0, 85.0)));
+}
+
+#[test]
+fn a_room_that_covers_the_whole_line_leaves_nothing_and_a_point_is_no_line() {
+    let all = room(p(50.0, 50.0), vec2(100.0, 100.0), 0.0);
+    assert!(cut_out(&[p(0.0, 50.0), p(100.0, 50.0)], &[all]).is_empty());
+    assert!(cut_out(&[p(1.0, 1.0)], &[all]).is_empty());
+}

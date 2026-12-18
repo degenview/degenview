@@ -1859,3 +1859,91 @@ fn a_toronto_session_keeps_its_own_half_days() {
         at(11, 27, 15, 30)
     );
 }
+
+/// A source that cuts its hours from the session's open, as Yahoo cuts a share's, has them as a base
+/// where the clock-cut hour of another source (Alpaca's) is not: the open's offset (09:30) is not
+/// a whole hour. The claim is the source's, so the same natives without it fold from half hours.
+#[test]
+fn a_native_cut_from_the_open_nests_where_a_clock_cut_one_does_not() {
+    let natives = [Timeframe::MINUTE_30, Timeframe::HOUR_1, Timeframe::DAY_1];
+    let cut = [Timeframe::HOUR_1];
+    let grid = Grid::UsEquities;
+    for target in ["1h", "2h", "3h", "4h"] {
+        let target = Timeframe::parse(target).unwrap();
+        assert_eq!(grid.fold_base(target, &natives), Some(Timeframe::MINUTE_30));
+        assert_eq!(
+            grid.fold_base_cut(target, &natives, &cut),
+            Some(Timeframe::HOUR_1),
+            "{target}"
+        );
+    }
+    // Only what divides the hour is a base: 90m is not whole hours.
+    let ninety = Timeframe::parse("90m").unwrap();
+    assert_eq!(
+        grid.fold_base_cut(ninety, &natives, &cut),
+        Some(Timeframe::MINUTE_30)
+    );
+    // Not on a grid whose hours are cut on the clock: only a session grid has an open to count from.
+    for target in [Timeframe::HOUR_1, Timeframe::HOUR_4] {
+        assert_eq!(
+            Grid::Utc.fold_base_cut(target, &natives, &cut),
+            Grid::Utc.fold_base(target, &natives)
+        );
+    }
+    // A length the source did not list as cut from the open stays on `aligns`.
+    assert_eq!(
+        grid.fold_base_cut(Timeframe::HOUR_4, &natives, &[Timeframe::MINUTE_30]),
+        Some(Timeframe::MINUTE_30)
+    );
+}
+
+#[test]
+fn a_session_grid_trades_only_inside_its_session_on_a_day_its_exchange_is_open() {
+    // Monday 19 January 2026 is Martin Luther King Jr. Day: a weekday the session grid counts as
+    // open (a holiday holds no candle to leave out), and a market that does not trade.
+    let holiday = at(2026, 1, 19, 15, 0);
+    assert!(Grid::UsEquities.is_open(holiday));
+    assert!(!Grid::UsEquities.is_trading(holiday));
+    // The next day at 10:00 New York (UTC-5) it does; before the open and from the close it does not.
+    assert!(Grid::UsEquities.is_trading(at(2026, 1, 20, 15, 0)));
+    assert!(!Grid::UsEquities.is_trading(at(2026, 1, 20, 14, 29)));
+    assert!(Grid::UsEquities.is_trading(at(2026, 1, 20, 14, 30)));
+    assert!(Grid::UsEquities.is_trading(at(2026, 1, 20, 20, 59)));
+    assert!(!Grid::UsEquities.is_trading(at(2026, 1, 20, 21, 0)));
+    // Toronto keeps its own days off: Victoria Day, Monday 18 May 2026, is shut there and not in
+    // New York.
+    let victoria_day = at(2026, 5, 18, 15, 0);
+    assert!(!Grid::Toronto.is_trading(victoria_day));
+    assert!(Grid::UsEquities.is_trading(victoria_day));
+}
+
+#[test]
+fn the_night_before_a_holiday_is_shut_on_the_grids_that_open_the_evening_before() {
+    // Sunday 18 January 2026, 20:30 New York: the 24 hour session of Monday, which is a holiday.
+    let sunday_evening = at(2026, 1, 19, 1, 30);
+    assert!(Grid::Us24h.is_open(sunday_evening));
+    assert!(!Grid::Us24h.is_trading(sunday_evening));
+    // The same evening a week on leads into an ordinary Monday.
+    assert!(Grid::Us24h.is_trading(at(2026, 1, 26, 1, 30)));
+    // The 23 hour session opens an hour later, and the extended one at 04:00.
+    assert!(!Grid::Us23h.is_trading(at(2026, 1, 26, 1, 30) - 2 * HOUR_MS));
+    assert!(Grid::Us23h.is_trading(at(2026, 1, 26, 2, 30)));
+    assert!(!Grid::UsExtended.is_trading(at(2026, 1, 26, 8, 59)));
+    assert!(Grid::UsExtended.is_trading(at(2026, 1, 26, 9, 0)));
+}
+
+#[test]
+fn a_stocks_week_ends_at_the_close_of_its_last_trading_day() {
+    // Good Friday, 3 April 2026, is a holiday: the week of 30 March trades to Thursday's close.
+    let week = Grid::UsEquities.bucket_start_ms(Timeframe::WEEK_1, at(2026, 4, 1, 15, 0));
+    assert_eq!(
+        Grid::UsEquities.session_end_ms(Timeframe::WEEK_1, week),
+        at(2026, 4, 2, 20, 0)
+    );
+    // An ordinary week, 12 to 16 January, trades to Friday's close at 16:00 (UTC-5).
+    let week = Grid::UsEquities.bucket_start_ms(Timeframe::WEEK_1, at(2026, 1, 14, 15, 0));
+    assert_eq!(
+        Grid::UsEquities.session_end_ms(Timeframe::WEEK_1, week),
+        at(2026, 1, 16, 21, 0)
+    );
+}

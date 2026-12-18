@@ -4,11 +4,13 @@
 //! reads the overrides and returns the next map when something changed.
 
 use crate::i18n::tr;
-use crate::pine::outputs::style_overrides::{StyleAttribute, StyleKind, StyleOverrides, StyleRow};
 use crate::pine_studio::inputs::{color_from_rgba, rgba_from_color};
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, MEDIUM, REGULAR, size};
 use crate::ui::theme;
+use degenview_pine::outputs::style_overrides::{
+    StyleAttribute, StyleKind, StyleOverrides, StyleRow,
+};
 use eframe::egui::{self, Align, Id, Layout, Margin, Rect, Sense, Ui, UiBuilder, vec2};
 use std::collections::HashMap;
 

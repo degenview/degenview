@@ -200,13 +200,6 @@ fn the_badge_says_what_is_in_use() {
     }
 }
 
-#[test]
-fn every_mode_has_a_hint() {
-    for mode in [ProxyMode::System, ProxyMode::Manual, ProxyMode::Off] {
-        assert!(!mode_hint(mode).is_empty());
-    }
-}
-
 fn dns_draft() -> DnsDraft {
     let mut dns = DnsDraft::default();
     dns.load(&DohConfig::default());

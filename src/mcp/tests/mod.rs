@@ -263,6 +263,7 @@ impl Harness {
                             .find(|client| client.id == client_id)
                             .map(|client| client.name)
                             .unwrap_or_default();
+                        let data = shared.data();
                         request.run(&shared, move |command, origin| {
                             // The same gate the app runs, with a stand-in description.
                             crate::host::mcp::confirmation::gate_command(
@@ -284,6 +285,9 @@ impl Harness {
                                     ))
                                 },
                             )?;
+                            if let McpCommand::Data(command) = command {
+                                return data_app(command, data);
+                            }
                             stub_app(command, &added, &indicators, &stub, &root)
                         });
                     }
@@ -390,6 +394,22 @@ fn instance_changed(status: InstanceStatus, instance_id: &str) -> McpReply {
     }))
 }
 
+/// The data tools' changes run as the app runs them, on the world the test gave the server.
+fn data_app(
+    command: crate::mcp::data::DataCommand,
+    world: Arc<dyn crate::mcp::data::DataWorld>,
+) -> Result<McpReply, McpError> {
+    mcp::data::run(
+        command,
+        world.as_ref(),
+        |_, definition| {
+            world.keep_for_test(definition);
+            Ok(())
+        },
+        1_800_000_000_000,
+    )
+}
+
 fn stub_app(
     command: McpCommand,
     added: &Mutex<Vec<(u64, InstrumentId)>>,
@@ -398,6 +418,7 @@ fn stub_app(
     scripts_root: &std::path::Path,
 ) -> Result<McpReply, McpError> {
     match command {
+        McpCommand::Data(_) => unreachable!("run by `data_app`"),
         McpCommand::Chart(ChartCommand::ListWorkspaces) => {
             Ok(McpReply::Workspaces(vec![WorkspaceInfo {
                 workspace_id: "1".into(),
@@ -654,11 +675,7 @@ fn stub_app(
         McpCommand::Alert(AlertCommand::Create(request)) => {
             stub.alert_calls.lock().unwrap().push("create".into());
             let mut alerts = stub.alerts.lock().unwrap();
-            let condition = if request.crosses_above {
-                AlertConditionKind::CrossesAbove
-            } else {
-                AlertConditionKind::CrossesBelow
-            };
+            let condition = kind_of(request.way);
             if let Some(existing) = alerts.iter().find(|alert| {
                 alert.instrument == request.instrument.key()
                     && alert.condition == condition
@@ -984,12 +1001,8 @@ fn stub_app(
                 .find(|alert| alert.alert_id == request.alert_id.to_string())
                 .ok_or_else(|| McpError::NotFound("No such alert".into()))?;
             let before = alert.clone();
-            if let Some(above) = request.crosses_above {
-                alert.condition = if above {
-                    AlertConditionKind::CrossesAbove
-                } else {
-                    AlertConditionKind::CrossesBelow
-                };
+            if let Some(way) = request.way {
+                alert.condition = kind_of(way);
             }
             if let Some(target) = &request.target_text {
                 alert.target_price = Some(target.clone());
@@ -1605,8 +1618,9 @@ fn every_routed_tool_has_a_permission_and_an_unmapped_name_is_not_run() {
 #[test]
 fn the_tool_list_and_its_permissions_are_pinned() {
     use crate::mcp::tools::{DegenViewMcp, required_permission};
-    const TOOLS: [(&str, &str); 59] = [
+    const TOOLS: [(&str, &str); 67] = [
         ("degenview_add_chart", "charts.create"),
+        ("degenview_add_data_observations", "data_sources.ingest"),
         ("degenview_add_drawings", "drawings.write"),
         ("degenview_add_indicator", "charts.indicators.write"),
         (
@@ -1624,6 +1638,9 @@ fn the_tool_list_and_its_permissions_are_pinned() {
         ("degenview_delete_watchlist", "watchlists.delete"),
         ("degenview_get_candles", "charts.candles.read"),
         ("degenview_get_chart_snapshot", "charts.snapshot.read"),
+        ("degenview_get_data_diagnostics", "data_sources.read"),
+        ("degenview_get_data_observations", "data_sources.read"),
+        ("degenview_get_fear_greed", "markets.read"),
         ("degenview_get_fundamentals", "markets.read"),
         ("degenview_get_indicator_values", "charts.candles.read"),
         ("degenview_get_market_candles", "markets.read"),
@@ -1640,6 +1657,8 @@ fn the_tool_list_and_its_permissions_are_pinned() {
         ("degenview_get_watchlist", "watchlists.read"),
         ("degenview_list_chart_pine_instances", "pine.scripts.list"),
         ("degenview_list_charts", "charts.read"),
+        ("degenview_list_data_sources", "data_sources.read"),
+        ("degenview_list_data_symbols", "data_sources.read"),
         ("degenview_list_drawings", "drawings.read"),
         ("degenview_list_indicators", "charts.read"),
         ("degenview_list_paper_accounts", "paper.read"),
@@ -1655,6 +1674,11 @@ fn the_tool_list_and_its_permissions_are_pinned() {
         ("degenview_modify_paper_order", "paper.orders.place"),
         ("degenview_pause_price_alert", "alerts.pause"),
         ("degenview_place_paper_order", "paper.orders.place"),
+        ("degenview_read_data_source", "data_sources.sync"),
+        (
+            "degenview_register_data_symbol",
+            "data_sources.symbols.write",
+        ),
         ("degenview_remove_chart", "charts.delete"),
         ("degenview_remove_indicator", "charts.indicators.write"),
         (
@@ -1987,6 +2011,43 @@ fn a_port_conflict_is_reported_not_swallowed() {
     );
 }
 
+/// The server's failure text is shown on the MCP settings page as it was written at the event, so
+/// it has to be written in the language in use then (the pseudo-locale marks what is not).
+#[test]
+fn a_port_conflict_is_worded_in_the_language_in_use() {
+    use crate::i18n::{Locale, with_locale};
+    let blocker = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = blocker.local_addr().unwrap().port();
+    with_locale(Locale::PSEUDO, || {
+        let shared = McpShared::new();
+        let (bridge, _inbox) = bridge::channel(shared.clone(), Arc::new(|| {}));
+        let error = McpServer::start(shared.clone(), bridge, port)
+            .err()
+            .expect("must fail");
+        assert!(!error.contains("already in use"), "{error}");
+        assert!(error.contains(&port.to_string()), "{error}");
+        assert!(
+            matches!(shared.status(), crate::mcp::state::McpStatus::Failed(message) if message == error)
+        );
+    });
+}
+
+#[test]
+fn a_refused_address_is_worded_in_the_language_in_use() {
+    use crate::i18n::{Locale, with_locale};
+    use crate::model::mcp::BindError;
+    with_locale(Locale::PSEUDO, || {
+        for error in [
+            BindError::Unspecified,
+            BindError::Multicast,
+            BindError::Broadcast,
+            BindError::LinkLocalV6,
+        ] {
+            assert_ne!(error.message(), error.to_string(), "{error}");
+        }
+    });
+}
+
 #[test]
 fn indicator_catalog_is_readable_with_charts_read() {
     let harness = Harness::start(&[("c1", "tok", READ)]);
@@ -2095,6 +2156,16 @@ const ALERT_ALL: &[Permission] = &[
     Permission::AlertsPause,
     Permission::AlertsDelete,
 ];
+
+/// The kind the stub reports for the way a request names.
+fn kind_of(way: crate::model::alert::Way) -> AlertConditionKind {
+    use crate::model::alert::Way;
+    match way {
+        Way::Up => AlertConditionKind::CrossesAbove,
+        Way::Down => AlertConditionKind::CrossesBelow,
+        Way::Both => AlertConditionKind::Crosses,
+    }
+}
 
 fn create_args(target: &str) -> Value {
     json!({"source": "binance", "symbol": "btcusdt", "condition": "crosses_above", "target_price": target})
@@ -2334,9 +2405,9 @@ fn bad_alert_arguments_never_reach_the_app() {
 }
 
 #[test]
-fn clean_price_text_accepts_only_plain_positive_decimals() {
+fn clean_price_text_accepts_only_plain_decimals() {
     use crate::mcp::alert::tools::clean_price_text;
-    for good in ["70000", " 0.00000278 ", "1", "123456.789"] {
+    for good in ["70000", " 0.00000278 ", "1", "123456.789", "0", "-2.5"] {
         assert_eq!(
             clean_price_text(good).as_deref(),
             Some(good.trim()),
@@ -2344,7 +2415,7 @@ fn clean_price_text_accepts_only_plain_positive_decimals() {
         );
     }
     for bad in [
-        "", " ", "0", "0.0", "-1", "+1", "1e5", "1E5", "inf", "NaN", ".5", "5.", "1.2.3", "1,000",
+        "", " ", "-", "--1", "-.5", "+1", "1e5", "1E5", "inf", "NaN", ".5", "5.", "1.2.3", "1,000",
         "$5", "0x10",
     ] {
         assert_eq!(clean_price_text(bad), None, "{bad}");
@@ -2462,6 +2533,53 @@ fn bad_alert_edits_never_reach_the_app() {
         assert!(rejected, "accepted {arguments}: {}", reply.body);
     }
     assert!(harness.stub.alert_calls.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_crossing_is_created_and_named_through_the_tools() {
+    let harness = Harness::start(&[("c1", "tok", ALERT_ALL)]);
+    let url = harness.url();
+    // Both tools offer `crosses` beside the two one-sided conditions.
+    for name in [
+        "degenview_create_price_alert",
+        "degenview_update_price_alert",
+    ] {
+        let tools = listed_tools(&url, "tok");
+        let tool = tools.iter().find(|tool| tool["name"] == name).unwrap();
+        let schema = tool["inputSchema"].to_string();
+        for condition in ["crosses", "crosses_above", "crosses_below"] {
+            assert!(
+                schema.contains(&format!("\"{condition}\"")),
+                "{name}: {schema}"
+            );
+        }
+    }
+    let created = call(
+        &url,
+        "tok",
+        "degenview_create_price_alert",
+        json!({"source": "binance", "symbol": "btcusdt", "condition": "crosses", "target_price": "70000"}),
+    );
+    assert_eq!(created["isError"], json!(false), "{created}");
+    assert_eq!(
+        created["structuredContent"]["alert"]["condition"],
+        "crosses"
+    );
+    let id = created["structuredContent"]["alert"]["alert_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    // Its direction can be changed, and back.
+    let one_sided = call(
+        &url,
+        "tok",
+        "degenview_update_price_alert",
+        json!({"alert_id": id, "condition": "crosses_below"}),
+    );
+    assert_eq!(
+        one_sided["structuredContent"]["alert"]["condition"],
+        "crosses_below"
+    );
 }
 
 #[test]
@@ -3367,7 +3485,7 @@ fn applying_scripts_has_its_own_permission() {
 
 #[test]
 fn a_saved_script_reaches_the_app_with_checked_inputs() {
-    use crate::pine::compiler::program::InputValue;
+    use degenview_pine::compiler::program::InputValue;
     let harness = Harness::start(&[("c1", "tok", APPLY_ONLY)]);
     let url = harness.url();
     let id = seed_script(&harness, "Good", GOOD_SCRIPT);
@@ -4038,6 +4156,7 @@ fn a_symbol_may_be_as_long_as_a_formula() {
 mod audit;
 mod chart_control;
 mod confirmation;
+mod data;
 mod drawing_tools;
 mod fundamentals;
 mod hardening;

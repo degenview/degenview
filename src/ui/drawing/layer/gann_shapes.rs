@@ -39,14 +39,13 @@ pub(super) fn project(
         return None;
     }
     let fib = fib_style(kind.tool(), style);
-    let mut screen = match kind {
+    let screen = match kind {
         GannKind::Fan => fan(style, &fib, proj, &anchors),
         GannKind::Box => gann_box(style, &fib, proj, points, &anchors),
         GannKind::Square | GannKind::SquareFixed => {
             square(style, &fib, proj, *kind, points, &anchors)
         }
     };
-    screen.backdrop = true;
     screen.finish(style.stroke.width / 2.0 + 8.0)
 }
 
@@ -85,6 +84,7 @@ fn ray_label(text: String, color: Rgba, end: Pos2, area: Rect) -> Option<PivotLa
         push: vec2(0.0, -1.0),
         edge,
         on_select: false,
+        on_lines: 0..0,
     })
 }
 
@@ -442,6 +442,7 @@ fn readout(
         push: vec2(0.0, 1.0),
         edge,
         on_select: false,
+        on_lines: 0..0,
     };
     let center = boxed.center();
     let mut labels = vec![

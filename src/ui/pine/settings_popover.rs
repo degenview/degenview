@@ -1,30 +1,45 @@
-//! Inputs and Style for one applied Pine script, with explicit Apply and Cancel so the script does
-//! not rerun on every keystroke. Ported from `PineInstanceSettingsPopover`; the chart legend's
-//! chips and the chart settings sheet's script rows both open it, pointing at themselves.
+//! Inputs and Style for one applied Pine script. By default edits wait for Apply, so the script
+//! does not rerun on every keystroke; "Auto apply" sends each one to the chart as it is made. The
+//! title drags the popover away from its chip (it then stays until closed), and the pin docks it
+//! as a panel beside the charts, as TradingView's settings dialog does, where edits always apply
+//! at once. Ported from `PineInstanceSettingsPopover`; the chart legend's chips and the chart
+//! settings sheet's script rows both open it, pointing at themselves.
 
 use super::style_view;
 use crate::i18n::{tr, tr_c};
 use crate::model::pine::instance::PineInstance;
-use crate::pine::compiler;
-use crate::pine::compiler::program::InputSchema;
-use crate::pine::inputs::values::{self, InputValues};
-use crate::pine::outputs::style_overrides::{StyleOverrides, StyleRow};
-use crate::pine::syntax::token::Limits;
 use crate::pine_studio::inputs;
 use crate::store::scripts::registry::LibraryRegistry;
 use crate::ui::icons::Icon;
-use crate::ui::kit::popover;
+use crate::ui::kit::popover::{self, Placement};
 use crate::ui::kit::{self, SEMIBOLD};
 use crate::ui::settings::card;
 use crate::ui::theme;
-use eframe::egui::{Align, Context, Id, Label, Layout, Rect, ScrollArea, Ui};
+use degenview_pine::compiler;
+use degenview_pine::compiler::program::InputSchema;
+use degenview_pine::inputs::values::{self, InputValues};
+use degenview_pine::outputs::style_overrides::{StyleOverrides, StyleRow};
+use degenview_pine::syntax::token::Limits;
+use eframe::egui::{
+    self, Align, Context, CursorIcon, Id, Label, Layout, Rect, ScrollArea, Sense, Ui, UiBuilder,
+    Vec2, vec2,
+};
 use std::collections::HashMap;
 
 const WIDTH: f32 = 480.0;
 const PADDING: i8 = 16;
 const MIN_PAGE_HEIGHT: f32 = 160.0;
-/// What the popover spends on everything but the page: title, footer and padding.
-const CHROME_HEIGHT: f32 = 104.0;
+/// What the popover spends on everything but the page: title, the two footer rows and padding.
+const CHROME_HEIGHT: f32 = 152.0;
+/// What a docked panel spends below its page: the two rows of switches and the gap above them.
+const DOCKED_FOOTER_HEIGHT: f32 = 44.0;
+/// The docked panel: how wide it opens, how far it can be resized and its inner margin.
+pub const DOCK_WIDTH: f32 = 360.0;
+pub const DOCK_MIN_WIDTH: f32 = 300.0;
+pub const DOCK_MAX_WIDTH: f32 = 560.0;
+pub const DOCK_PADDING: i8 = 16;
+const HEADER_HEIGHT: f32 = 24.0;
+const HEADER_BUTTON: f32 = 24.0;
 /// What the page switcher adds to that.
 const SWITCHER_HEIGHT: f32 = 46.0;
 
@@ -46,10 +61,16 @@ enum Page {
 pub enum Outcome {
     Open,
     Cancel,
+    /// Apply and close.
     Apply {
         /// None when no input was changed.
         inputs: Option<InputValues>,
         /// None when no style was changed.
+        style: Option<HashMap<String, String>>,
+    },
+    /// Apply and stay: an edit made while edits apply as they are made.
+    Live {
+        inputs: Option<InputValues>,
         style: Option<HashMap<String, String>>,
     },
 }
@@ -71,6 +92,17 @@ pub struct PineSettingsPopover {
     page: Page,
     /// Inputs as slim rows without descriptions: the user's choice, which the opener saves.
     compact: bool,
+    /// Edits reach the chart as they are made: the user's choice, which the opener saves.
+    auto_apply: bool,
+    /// Docked beside the charts, drawn by `show_docked`.
+    docked: bool,
+    /// How far the title has dragged the popover from its chip.
+    offset: Vec2,
+    /// A drag of the title this frame, taken in by the next.
+    drag: Vec2,
+    /// The panel was undocked this frame, after it was drawn: the popover that takes its place
+    /// waits for the next frame, as one widget never lives in two layers within a frame.
+    undocked_now: bool,
 }
 
 impl PineSettingsPopover {
@@ -99,6 +131,11 @@ impl PineSettingsPopover {
             opened_style: instance.style_overrides.clone(),
             page: Page::Inputs,
             compact: false,
+            auto_apply: false,
+            docked: false,
+            offset: Vec2::ZERO,
+            drag: Vec2::ZERO,
+            undocked_now: false,
         }
     }
 
@@ -108,6 +145,34 @@ impl PineSettingsPopover {
 
     pub fn set_compact(&mut self, compact: bool) {
         self.compact = compact;
+    }
+
+    pub fn is_auto_apply(&self) -> bool {
+        self.auto_apply
+    }
+
+    pub fn set_auto_apply(&mut self, auto_apply: bool) {
+        self.auto_apply = auto_apply;
+    }
+
+    pub fn is_docked(&self) -> bool {
+        self.docked
+    }
+
+    /// An edit as the page would make it, for tests that drive the workspace.
+    #[cfg(test)]
+    pub(crate) fn edit_for_test(
+        &mut self,
+        name: &str,
+        value: degenview_pine::compiler::program::InputValue,
+    ) {
+        self.inputs.insert(name.to_owned(), value);
+    }
+
+    /// Keeps a docked panel docked when another script's settings replace it: it follows the script
+    /// being edited.
+    pub fn set_docked(&mut self, docked: bool) {
+        self.docked = docked;
     }
 
     /// Takes in a change made to the script while the popover is up (an undo, MCP, sync): what
@@ -135,69 +200,208 @@ impl PineSettingsPopover {
         self.instance_id
     }
 
+    /// Draws the popover on its chip, or where the title dragged it. Not for a docked one.
     pub fn show(&mut self, ctx: &Context) -> Outcome {
-        let id = Id::unique(("pine-settings-popover", self.chart_id, self.instance_id));
+        if std::mem::take(&mut self.undocked_now) {
+            ctx.request_repaint();
+            return Outcome::Open;
+        }
+        let id = self.id();
         let mut outcome = Outcome::Open;
         let content_width = WIDTH - 2.0 * f32::from(PADDING) - 2.0;
-        let switcher = self.has_inputs() && self.has_style();
-        let page_height = page_height(ctx.content_rect().height(), switcher);
-        let dismissed = popover::show(ctx, id, self.anchor, WIDTH, PADDING, true, |ui| {
-            ui.spacing_mut().item_spacing.y = 0.0;
-            // One line: a wrapped title would push the footer out of a full-height popover.
-            ui.add(
-                Label::new(kit::text(
-                    &self.title,
-                    kit::size::BODY + 1.0,
-                    SEMIBOLD,
-                    theme::text_primary(),
-                ))
-                .truncate(),
-            );
-            ui.add_space(12.0);
-            // Only a script with both kinds of setting gets the page switcher; one with a single
-            // kind opens straight on it.
-            self.page = self.visible_page();
-            if switcher {
-                // The app's icon tab bar: a tall track with a raised plate under the page in view,
-                // and how many settings each page holds.
-                kit::tab_bar(
-                    ui,
-                    id.with("page"),
-                    &[
-                        kit::TabItem {
-                            value: Page::Inputs,
-                            title: tr!("Inputs"),
-                            icon: Icon::Sliders,
-                            count: self.schema.inputs.len(),
-                        },
-                        kit::TabItem {
-                            value: Page::Style,
-                            title: tr!("Style"),
-                            icon: Icon::Palette,
-                            count: self.rows.len(),
-                        },
-                    ],
-                    &mut self.page,
-                );
-                ui.add_space(12.0);
-            }
-            ScrollArea::vertical()
-                .id_salt(("pine-settings-page", self.page as u8))
-                .max_height(page_height)
-                // Without this the area's own first guess at its size caps the page.
-                .min_scrolled_height(page_height)
-                .auto_shrink([false, true])
-                .show(ui, |ui| {
-                    ui.set_width(content_width);
-                    self.page_content(ui);
-                });
-            ui.add_space(12.0);
-            outcome = self.footer(ui);
-        });
+        let page_height = page_height(ctx.content_rect().height(), self.switcher());
+        let wanted = self.offset + std::mem::take(&mut self.drag);
+        let (dismissed, offset) = popover::show_moved(
+            ctx,
+            id,
+            self.anchor,
+            Placement::Centered,
+            WIDTH,
+            PADDING,
+            true,
+            wanted,
+            |ui| {
+                ui.spacing_mut().item_spacing.y = 0.0;
+                outcome = self.contents(ui, id, content_width, Some(page_height));
+            },
+        );
+        self.offset = offset;
         if dismissed {
             return Outcome::Cancel;
         }
+        self.live(outcome)
+    }
+
+    /// Draws the popover as the panel's contents, beside the charts.
+    pub fn show_docked(&mut self, ui: &mut Ui) -> Outcome {
+        let id = self.id();
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let width = ui.available_width();
+        let outcome = self.contents(ui, id, width, None);
+        self.live(outcome)
+    }
+
+    fn id(&self) -> Id {
+        Id::unique(("pine-settings-popover", self.chart_id, self.instance_id))
+    }
+
+    /// Whether a page switcher is shown: only a script with both kinds of setting gets one; one with
+    /// a single kind opens straight on it.
+    fn switcher(&self) -> bool {
+        self.has_inputs() && self.has_style()
+    }
+
+    /// Whether edits go to the chart as they are made: chosen, or a docked panel, which has no
+    /// Apply.
+    fn is_live(&self) -> bool {
+        self.auto_apply || self.docked
+    }
+
+    /// A frame that left the popover open sends any edit on, when edits apply as they are made.
+    fn live(&self, outcome: Outcome) -> Outcome {
+        if outcome != Outcome::Open || !self.is_live() {
+            return outcome;
+        }
+        match self.edits() {
+            (None, None) => Outcome::Open,
+            (inputs, style) => Outcome::Live { inputs, style },
+        }
+    }
+
+    /// `page_height` is the scrolling page's height in a popover; None in a docked panel, where the
+    /// page takes what the panel has left.
+    fn contents(
+        &mut self,
+        ui: &mut Ui,
+        id: Id,
+        content_width: f32,
+        page_height: Option<f32>,
+    ) -> Outcome {
+        let mut outcome = Outcome::Open;
+        if self.header(ui, id) {
+            outcome = Outcome::Cancel;
+        }
+        ui.add_space(12.0);
+        // Only a script with both kinds of setting gets the page switcher.
+        self.page = self.visible_page();
+        if self.switcher() {
+            // The app's icon tab bar: a tall track with a raised plate under the page in view,
+            // and how many settings each page holds.
+            kit::tab_bar(
+                ui,
+                id.with("page"),
+                &[
+                    kit::TabItem {
+                        value: Page::Inputs,
+                        title: tr!("Inputs"),
+                        icon: Icon::Sliders,
+                        count: self.schema.inputs.len(),
+                    },
+                    kit::TabItem {
+                        value: Page::Style,
+                        title: tr!("Style"),
+                        icon: Icon::Palette,
+                        count: self.rows.len(),
+                    },
+                ],
+                &mut self.page,
+            );
+            ui.add_space(12.0);
+        }
+        let height = page_height
+            .unwrap_or_else(|| (ui.available_height() - DOCKED_FOOTER_HEIGHT).max(MIN_PAGE_HEIGHT));
+        let mut area = ScrollArea::vertical()
+            .id_salt(("pine-settings-page", self.page as u8))
+            .max_height(height)
+            .auto_shrink([false, true]);
+        if page_height.is_some() {
+            // Without this the area's own first guess at its size caps the page.
+            area = area.min_scrolled_height(height);
+        }
+        area.show(ui, |ui| {
+            ui.set_width(content_width);
+            self.page_content(ui);
+        });
+        ui.add_space(12.0);
+        let footer = self.footer(ui);
+        if footer != Outcome::Open {
+            outcome = footer;
+        }
         outcome
+    }
+
+    /// The title, which drags the popover, with the pin and, once the popover stays by itself, a
+    /// close button. Returns whether the close button was pressed.
+    fn header(&mut self, ui: &mut Ui, id: Id) -> bool {
+        let (row, _) =
+            ui.allocate_exact_size(vec2(ui.available_width(), HEADER_HEIGHT), Sense::hover());
+        let stays = self.docked || self.offset != Vec2::ZERO;
+        let button = |index: f32| {
+            Rect::from_min_size(
+                egui::pos2(row.right() - (index + 1.0) * HEADER_BUTTON, row.top()),
+                vec2(HEADER_BUTTON, HEADER_HEIGHT),
+            )
+        };
+        let mut closed = false;
+        let mut left = row.right();
+        if stays {
+            left = button(0.0).left();
+            closed = kit::hover_button(
+                ui,
+                button(0.0),
+                id.with("close"),
+                Icon::Xmark,
+                tr!("Close"),
+                true,
+                true,
+            )
+            .clicked();
+        }
+        let pin = button(if stays { 1.0 } else { 0.0 });
+        left = left.min(pin.left());
+        if self.docked {
+            ui.painter().rect_filled(pin, 6.0, kit::primary(0.12));
+        }
+        let tooltip = if self.docked {
+            tr!("Undock")
+        } else {
+            tr!("Dock beside the charts")
+        };
+        if kit::hover_button(ui, pin, id.with("pin"), Icon::Pin, tooltip, true, true).clicked() {
+            self.docked = !self.docked;
+            self.offset = Vec2::ZERO;
+            self.drag = Vec2::ZERO;
+            self.undocked_now = !self.docked;
+        }
+        let title = Rect::from_min_max(row.min, egui::pos2(left - 8.0, row.bottom()));
+        // One line: a wrapped title would push the footer out of a full-height popover.
+        ui.scope_builder(
+            UiBuilder::new()
+                .max_rect(title)
+                .layout(Layout::left_to_right(Align::Center)),
+            |ui| {
+                ui.add(
+                    Label::new(kit::text(
+                        &self.title,
+                        kit::size::BODY + 1.0,
+                        SEMIBOLD,
+                        theme::text_primary(),
+                    ))
+                    .truncate()
+                    .selectable(false),
+                );
+            },
+        );
+        if !self.docked {
+            let grab = ui
+                .interact(title, id.with("title"), Sense::drag())
+                .on_hover_cursor(CursorIcon::Grab);
+            if grab.dragged() {
+                ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+                self.drag += grab.drag_delta();
+            }
+        }
+        closed
     }
 
     fn has_inputs(&self) -> bool {
@@ -243,8 +447,8 @@ impl PineSettingsPopover {
         }
     }
 
-    /// The Compact switch on the Inputs page or "Reset Style" on the Style page, then Cancel and
-    /// Apply at the trailing edge.
+    /// The switches (Compact on the Inputs page, "Reset Style" on the Style page, Auto apply), then
+    /// Cancel and Apply at the trailing edge. A docked panel has no buttons: it applies as you go.
     fn footer(&mut self, ui: &mut Ui) -> Outcome {
         let mut outcome = Outcome::Open;
         ui.horizontal(|ui| {
@@ -255,20 +459,37 @@ impl PineSettingsPopover {
                 self.style.clear();
             }
             if self.page == Page::Inputs && self.has_inputs() {
-                card::switch(ui, &mut self.compact);
-                ui.label(kit::text(
-                    tr_c!("script inputs", "Compact"),
-                    kit::size::BODY,
-                    kit::REGULAR,
-                    theme::text_secondary(),
-                ));
+                switch_with_label(ui, &mut self.compact, tr_c!("script inputs", "Compact"));
             }
+            if !self.docked {
+                ui.add_space(8.0);
+                switch_with_label(
+                    ui,
+                    &mut self.auto_apply,
+                    tr_c!("script inputs", "Auto apply"),
+                );
+            }
+        });
+        if self.docked {
+            return outcome;
+        }
+        ui.add_space(12.0);
+        // In a row: a right-to-left layout straight in this column would take all the height left.
+        ui.horizontal(|ui| {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if kit::sheet_button(ui, tr!("Apply"), true, true).clicked() {
-                    outcome = self.applied();
-                }
-                if kit::sheet_button(ui, tr!("Cancel"), false, true).clicked() {
-                    outcome = Outcome::Cancel;
+                ui.spacing_mut().item_spacing.x = 8.0;
+                if self.auto_apply {
+                    // Everything is on the chart already: only the edit of this frame is left.
+                    if kit::sheet_button(ui, tr!("Close"), true, true).clicked() {
+                        outcome = self.applied();
+                    }
+                } else {
+                    if kit::sheet_button(ui, tr!("Apply"), true, true).clicked() {
+                        outcome = self.applied();
+                    }
+                    if kit::sheet_button(ui, tr!("Cancel"), false, true).clicked() {
+                        outcome = Outcome::Cancel;
+                    }
                 }
             });
         });
@@ -278,10 +499,17 @@ impl PineSettingsPopover {
     /// What Apply asks for. Values nobody touched stay as they were saved: handing them back
     /// retyped would count as a change to the script.
     fn applied(&self) -> Outcome {
-        Outcome::Apply {
-            inputs: (self.inputs != self.opened).then(|| self.inputs.clone()),
-            style: (self.style != self.opened_style).then(|| self.applied_style()),
-        }
+        let (inputs, style) = self.edits();
+        Outcome::Apply { inputs, style }
+    }
+
+    /// What differs from the script as it was saved: the inputs and the style, each None when
+    /// untouched.
+    fn edits(&self) -> (Option<InputValues>, Option<HashMap<String, String>>) {
+        (
+            (self.inputs != self.opened).then(|| self.inputs.clone()),
+            (self.style != self.opened_style).then(|| self.applied_style()),
+        )
     }
 
     /// The style choices that still belong to an output the script draws.
@@ -292,6 +520,17 @@ impl PineSettingsPopover {
             StyleOverrides::pruned(self.style.clone(), &self.rows)
         }
     }
+}
+
+/// A switch with its label at its trailing side.
+fn switch_with_label(ui: &mut Ui, on: &mut bool, label: &str) {
+    card::switch(ui, on);
+    ui.label(kit::text(
+        label,
+        kit::size::BODY,
+        kit::REGULAR,
+        theme::text_secondary(),
+    ));
 }
 
 /// Moves `draft`, edited from `opened`, onto `now`: the entries edited keep their edit, every
@@ -320,8 +559,8 @@ fn rebase<V: Clone + PartialEq>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pine::compiler::program::InputValue;
-    use crate::pine::outputs::style_overrides::StyleKind;
+    use degenview_pine::compiler::program::InputValue;
+    use degenview_pine::outputs::style_overrides::StyleKind;
     use eframe::egui::{self, pos2, vec2};
 
     fn instance(source: &str) -> PineInstance {
@@ -364,16 +603,121 @@ mod tests {
         assert!(popover.is_for(3, 1) && !popover.is_for(2, 1));
     }
 
-    #[test]
-    fn the_popover_draws_both_pages_and_waits_for_a_choice() {
-        let source = "//@version=5\nindicator(\"X\")\nlen = input.int(14, \"Length\")\nplot(close)";
-        let mut popover = PineSettingsPopover::open(1, &instance(source), vec![row()], anchor());
-        assert_eq!(draw(&mut popover), Outcome::Open);
-        popover.page = Page::Style;
+    fn with_level_edited(source: &str) -> PineSettingsPopover {
+        let mut popover = PineSettingsPopover::open(1, &instance(source), Vec::new(), anchor());
         popover
-            .style
-            .insert("plot.0.visible".into(), "false".into());
-        assert_eq!(draw(&mut popover), Outcome::Open);
+            .inputs
+            .insert("level".to_owned(), InputValue::Float(101.5));
+        popover
+    }
+
+    const PRICE: &str =
+        "//@version=6\nindicator(\"X\")\nlevel = input.price(100, \"Level\")\nplot(close)";
+
+    #[test]
+    fn auto_apply_sends_each_edit_on_and_keeps_the_popover_open() {
+        let mut popover = with_level_edited(PRICE);
+        // Off, an edit waits for Apply.
+        assert_eq!(popover.live(Outcome::Open), Outcome::Open);
+        popover.set_auto_apply(true);
+        let Outcome::Live { inputs, style } = popover.live(Outcome::Open) else {
+            panic!("an edit goes to the chart at once");
+        };
+        assert_eq!(
+            inputs.and_then(|inputs| inputs.get("level").cloned()),
+            Some(InputValue::Float(101.5))
+        );
+        assert_eq!(style, None);
+        // Nothing edited, nothing sent; a press on Cancel or Apply is not turned into an edit.
+        let untouched = PineSettingsPopover::open(1, &instance(PRICE), Vec::new(), anchor());
+        let mut untouched = untouched;
+        untouched.set_auto_apply(true);
+        assert_eq!(untouched.live(Outcome::Open), Outcome::Open);
+        assert_eq!(popover.live(Outcome::Cancel), Outcome::Cancel);
+    }
+
+    #[test]
+    fn a_docked_panel_applies_as_you_go_without_the_switch() {
+        let mut popover = with_level_edited(PRICE);
+        assert!(!popover.is_auto_apply());
+        popover.set_docked(true);
+        assert!(matches!(popover.live(Outcome::Open), Outcome::Live { .. }));
+    }
+
+    /// What Live sent is the saved script by the next frame: it must not be sent again.
+    #[test]
+    fn an_edit_that_has_reached_the_chart_is_not_sent_twice() {
+        let mut popover = with_level_edited(PRICE);
+        popover.set_auto_apply(true);
+        let Outcome::Live {
+            inputs: Some(sent), ..
+        } = popover.live(Outcome::Open)
+        else {
+            panic!("sent");
+        };
+        let mut saved = instance(PRICE);
+        saved.set_input_values(&sent);
+        popover.follow(&saved);
+        assert_eq!(popover.live(Outcome::Open), Outcome::Open);
+        assert_eq!(
+            popover.inputs.get("level"),
+            Some(&InputValue::Float(101.5)),
+            "the edit stays on the page"
+        );
+    }
+
+    /// The panel and the popover that takes its place are both drawn in the frame of the press:
+    /// that press must undock for good, and no widget may be in both.
+    #[test]
+    fn the_pin_undocks_a_docked_panel_for_good() {
+        let ctx = Context::default();
+        let mut popover = with_level_edited(PRICE);
+        popover.set_docked(true);
+        let size = vec2(760.0, 520.0);
+        let frame = |events: Vec<egui::Event>, popover: &mut PineSettingsPopover| {
+            let raw = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), size)),
+                events,
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(raw, |ui| {
+                if popover.is_docked() {
+                    egui::Panel::right("test-dock")
+                        .exact_size(DOCK_WIDTH)
+                        .frame(egui::Frame::new().inner_margin(egui::Margin::same(DOCK_PADDING)))
+                        .show(ui, |ui| popover.show_docked(ui));
+                }
+                if !popover.is_docked() {
+                    popover.show(ui.ctx());
+                }
+            });
+            output.textures_delta.clear();
+        };
+        for _ in 0..3 {
+            frame(Vec::new(), &mut popover);
+        }
+        // The pin is the second button from the right edge, on the title's row.
+        let pin = pos2(size.x - f32::from(DOCK_PADDING) - 1.0 - 36.0, 28.0);
+        frame(vec![egui::Event::PointerMoved(pin)], &mut popover);
+        frame(vec![button(pin, true), button(pin, false)], &mut popover);
+        assert!(!popover.is_docked(), "the press on the pin undocks");
+        for _ in 0..3 {
+            frame(Vec::new(), &mut popover);
+        }
+        assert!(!popover.is_docked(), "and it stays undocked");
+    }
+
+    #[test]
+    fn a_docked_panel_draws_in_a_panel_and_sends_its_edit() {
+        let mut popover = with_level_edited(PRICE);
+        popover.set_docked(true);
+        let ctx = Context::default();
+        let mut outcome = Outcome::Open;
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            outcome = popover.show_docked(ui);
+        });
+        output.textures_delta.clear();
+        assert!(matches!(outcome, Outcome::Live { .. }));
     }
 
     #[test]
@@ -434,15 +778,6 @@ mod tests {
                 style: None
             }
         );
-    }
-
-    #[test]
-    fn a_script_with_nothing_to_style_stays_on_its_inputs() {
-        let mut popover =
-            PineSettingsPopover::open(1, &instance("plot(close)"), Vec::new(), anchor());
-        popover.page = Page::Style;
-        draw(&mut popover);
-        assert_eq!(popover.page, Page::Inputs);
     }
 
     #[test]
@@ -617,7 +952,7 @@ mod tests {
                     tall = frame_in(&ctx, &mut popover, Vec::new()).1;
                 }
                 // The Style half of the page switcher.
-                let at = pos2(tall.left() + tall.width() * 0.75, tall.top() + 66.0);
+                let at = pos2(tall.left() + tall.width() * 0.75, tall.top() + 71.0);
                 frame_in(&ctx, &mut popover, vec![egui::Event::PointerMoved(at)]);
                 let mut seen = Vec::new();
                 if in_one_frame {
@@ -662,7 +997,7 @@ mod tests {
             for _ in 0..4 {
                 full = frame_in(&ctx, &mut popover, Vec::new()).1;
             }
-            let at = pos2(full.left() + 34.0, full.bottom() - 30.0);
+            let at = pos2(full.left() + 34.0, full.bottom() - 70.0);
             // The pointed edge takes the bottom of a popover above its anchor.
             let at = if full.bottom() < anchor.top() {
                 at - vec2(0.0, 9.0)
@@ -738,6 +1073,35 @@ mod tests {
             }
             screen.save(name, last.expect("a frame"));
         }
+        // Dragged away from its chip, then docked.
+        let source = "//@version=5\nindicator(\"Squeeze Momentum\")\nlen = input.int(20, \"Length\")\nmult = input.float(2.0, \"Multiplier\")\nplot(close)";
+        let mut popover = PineSettingsPopover::open(1, &instance(source), vec![row()], anchor());
+        popover.offset = vec2(-60.0, 150.0);
+        let mut screen = Screen::new(vec2(760.0, 520.0));
+        let mut last = None;
+        for _ in 0..4 {
+            last = Some(screen.run(Vec::new(), |ui| {
+                popover.show(ui.ctx());
+            }));
+        }
+        screen.save("popover-dragged", last.expect("a frame"));
+        let mut popover = PineSettingsPopover::open(1, &instance(source), vec![row()], anchor());
+        popover.set_docked(true);
+        let mut screen = Screen::new(vec2(760.0, 520.0));
+        let mut last = None;
+        for _ in 0..4 {
+            last = Some(screen.run(Vec::new(), |ui| {
+                egui::Panel::right("test-dock")
+                    .default_size(DOCK_WIDTH)
+                    .frame(
+                        egui::Frame::new()
+                            .fill(theme::chrome())
+                            .inner_margin(egui::Margin::same(DOCK_PADDING)),
+                    )
+                    .show(ui, |ui| popover.show_docked(ui));
+            }));
+        }
+        screen.save("popover-docked", last.expect("a frame"));
         let inputs: String = (0..30)
             .map(|n| format!("i{n} = input.int({n}, \"Input {n}\")\n"))
             .collect();

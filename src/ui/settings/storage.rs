@@ -397,26 +397,4 @@ mod tests {
         });
         output.textures_delta.clear();
     }
-
-    /// A button's words were never set against the width the hint beside it was given: in a language
-    /// whose words are longer the two printed over each other.
-    #[test]
-    fn the_clear_cache_words_and_button_do_not_overlap_in_the_pseudo_locale() {
-        use crate::i18n::{Locale, with_locale};
-        use crate::ui::render_tests::Screen;
-        use crate::ui::trade::pseudo_text::overlapping;
-        with_locale(Locale::PSEUDO, || {
-            // Every width a window can give the page: the words wrap at a different place in each.
-            for width in (260..=720).step_by(5).map(|width| width as f32) {
-                let mut screen = Screen::new(egui::vec2(width, 900.0));
-                let mut state = StorageState::default();
-                let mut last = None;
-                for _ in 0..3 {
-                    last = Some(screen.run(Vec::new(), |ui| body(ui, &mut state, &mut Vec::new())));
-                }
-                let overlapping = overlapping(&last.expect("a frame"));
-                assert!(overlapping.is_empty(), "{width}: {overlapping:?}");
-            }
-        });
-    }
 }

@@ -1,0 +1,20 @@
+[package]
+name = "degenview-bars"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+description = "What a chart is drawn from: chart kinds, the bars they construct (Heikin Ashi, Renko, Kagi, ...), volume profiles, alert placeholder text and the trading-session choice"
+license.workspace = true
+publish = false
+
+# No I/O, no drawing, no words for a person and no clock: the names are `model::labels` in the app.
+[dependencies]
+degenview-market-core.workspace = true
+serde.workspace = true
+
+# Only its tests read and write the saved JSON of the types.
+[dev-dependencies]
+serde_json.workspace = true
+
+[lib]
+doctest = false

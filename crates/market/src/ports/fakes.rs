@@ -5,16 +5,20 @@ use super::archive::{CandleArchive, Coverage, Error as ArchiveError, Merge, Seri
 use super::cache::{CacheStore, Cached};
 use super::clock::Clock;
 use super::context::MarketContext;
-use super::credentials::Credentials;
+use super::credentials::{AlpacaAuth, Credentials};
 use super::diagnostics::Diagnostics;
 use super::http::{Answer, Error, Http, Pace, Request, Retry};
 use super::ledger::RequestLedger;
 use super::legs::Legs;
+use super::series::SeriesLibrary;
 use crate::catalog::registry::Registry;
 use crate::error::{ErrorKind, ProviderError};
 use crate::venue::candles::{CandleRequest, Span};
+use degenview_data_core::{MemoryStore, ObservationStore, StoreError, SymbolDefinition};
+use degenview_market_core::VenueSymbol;
 use degenview_market_core::lock::lock;
 use degenview_market_core::market::oanda::OandaCredentials;
+use degenview_market_core::market::quote::SourceQuote;
 use degenview_market_core::{DataSource, Kline};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap, VecDeque};
@@ -164,18 +168,32 @@ impl Clock for FixedClock {
 /// The keys the user has saved, and how often a venue asked for each.
 #[derive(Default)]
 pub struct FakeCredentials {
-    alpaca: Mutex<Option<(String, String)>>,
+    alpaca: Mutex<Option<AlpacaAuth>>,
     oanda: Mutex<Option<OandaCredentials>>,
     cmc: Mutex<Option<String>>,
     tiingo: Mutex<Option<String>>,
     alpaca_lookups: AtomicUsize,
+    alpaca_changes: AtomicUsize,
     oanda_lookups: AtomicUsize,
     cmc_lookups: AtomicUsize,
 }
 
 impl FakeCredentials {
     pub fn save_alpaca(&self, key_id: &str, secret_key: &str) {
-        *lock(&self.alpaca) = Some((key_id.to_owned(), secret_key.to_owned()));
+        *lock(&self.alpaca) = Some(AlpacaAuth::keys(key_id, secret_key));
+        self.alpaca_changes.fetch_add(1, Ordering::SeqCst);
+    }
+
+    /// The user signed in with Alpaca instead of saving keys.
+    pub fn save_alpaca_token(&self, access_token: &str) {
+        *lock(&self.alpaca) = Some(AlpacaAuth::token(access_token));
+        self.alpaca_changes.fetch_add(1, Ordering::SeqCst);
+    }
+
+    /// The user removed the keys or signed out.
+    pub fn forget_alpaca(&self) {
+        *lock(&self.alpaca) = None;
+        self.alpaca_changes.fetch_add(1, Ordering::SeqCst);
     }
 
     pub fn save_oanda(&self, login: OandaCredentials) {
@@ -204,9 +222,18 @@ impl FakeCredentials {
 }
 
 impl Credentials for FakeCredentials {
-    fn alpaca(&self) -> Option<(String, String)> {
+    fn alpaca(&self) -> Option<AlpacaAuth> {
         self.alpaca_lookups.fetch_add(1, Ordering::SeqCst);
         lock(&self.alpaca).clone()
+    }
+
+    /// No counter: this is a cheap question the engine asks when it starts, not a secret read.
+    fn alpaca_configured(&self) -> bool {
+        lock(&self.alpaca).is_some()
+    }
+
+    fn alpaca_login_stamp(&self) -> u64 {
+        self.alpaca_changes.load(Ordering::SeqCst) as u64
     }
 
     fn oanda(&self) -> Option<OandaCredentials> {
@@ -278,6 +305,7 @@ pub struct Rig {
     pub diagnostics: Arc<MemoryDiagnostics>,
     pub catalogs: Arc<Registry>,
     pub legs: Arc<FakeLegs>,
+    pub series: Arc<MemorySeries>,
 }
 
 impl Default for Rig {
@@ -293,6 +321,7 @@ impl Default for Rig {
             diagnostics: Arc::default(),
             catalogs: Arc::default(),
             legs: Arc::default(),
+            series: Arc::default(),
         }
     }
 }
@@ -316,6 +345,7 @@ impl Rig {
             diagnostics: self.diagnostics.clone(),
             catalogs: self.catalogs.clone(),
             legs: self.legs.clone(),
+            series: self.series.clone(),
         }
     }
 }
@@ -453,6 +483,34 @@ impl Diagnostics for MemoryDiagnostics {
     }
 }
 
+/// The user's series in memory.
+#[derive(Default)]
+pub struct MemorySeries {
+    definitions: Mutex<Vec<SymbolDefinition>>,
+    store: Arc<MemoryStore>,
+}
+
+impl MemorySeries {
+    pub fn add(&self, definition: SymbolDefinition) {
+        lock(&self.definitions).push(definition);
+    }
+
+    /// Where their observations are, for a test to put some in.
+    pub fn store(&self) -> &MemoryStore {
+        &self.store
+    }
+}
+
+impl SeriesLibrary for MemorySeries {
+    fn definitions(&self) -> Arc<[SymbolDefinition]> {
+        lock(&self.definitions).clone().into()
+    }
+
+    fn observations(&self) -> Result<Arc<dyn ObservationStore>, StoreError> {
+        Ok(self.store.clone())
+    }
+}
+
 /// Other venues' candles as a test gives them, by the leg's `SOURCE:SYMBOL`: of what is given,
 /// the span asked for.
 #[derive(Default)]
@@ -461,9 +519,16 @@ pub struct FakeLegs {
     asked: Mutex<Vec<String>>,
     ranges_fail: Mutex<HashMap<String, ProviderError>>,
     held_from: Mutex<HashMap<String, i64>>,
+    own: Mutex<HashMap<String, Vec<SourceQuote>>>,
 }
 
 impl FakeLegs {
+    /// What the user's series `symbol` says it holds newest: each of `quotes` once, the last
+    /// from then on.
+    pub fn answer_own(&self, symbol: &str, quotes: Vec<SourceQuote>) {
+        lock(&self.own).insert(symbol.to_owned(), quotes);
+    }
+
     /// Makes every request for a time range of `key` fail; its newest candles are still served.
     pub fn fail_ranges(&self, key: &str, error: ProviderError) {
         lock(&self.ranges_fail).insert(key.to_owned(), error);
@@ -486,6 +551,18 @@ impl FakeLegs {
 }
 
 impl Legs for FakeLegs {
+    fn own_quote(&self, symbol: &VenueSymbol) -> Result<Option<SourceQuote>, ProviderError> {
+        let mut own = lock(&self.own);
+        let Some(quotes) = own.get_mut(symbol.as_str()) else {
+            return Ok(None);
+        };
+        Ok(if quotes.len() > 1 {
+            Some(quotes.remove(0))
+        } else {
+            quotes.first().cloned()
+        })
+    }
+
     fn candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
         let source = request.symbol.source();
         let key = format!("{}:{}", source.watchlist_slug(), request.symbol.as_str());

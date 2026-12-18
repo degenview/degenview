@@ -21,8 +21,10 @@ workers that fetch candles.
 
 ## Runtime
 
-- Pine engine stays under `src/pine/`; it and Pine domain types in `model/` are pure (no egui
-  types). Alerts and subscriptions compile the same modules.
+- Pine engine stays in the `degenview-pine` crate (`crates/pine/src/`); it and Pine domain types in
+  `model/` are pure (no egui types). The app's tests reach its fixtures and test-only accessors through
+  the crate's `test-support` feature (`fixtures`, `profile::support`), never by a `cfg(test)` item the app
+  cannot see. Alerts and subscriptions compile the same modules.
 - Unsupported behavior is never silent: stand-ins emit `ignored_features` warnings
   (`PINE7001`–`PINE7006`) and live in `misc_builtins`; object results or feeds without one stay
   `PINE9003` errors.
@@ -119,7 +121,7 @@ workers that fetch candles.
   call are the same, any value before the pivot may tie it, and the warm-up counts chart bars.
   `ta.cross` compares with the last time the two series differed; `ta.crossover`/`crossunder` with
   the last time both had a value. To check a rule, extend
-  `src/pine/tests/data/ta-conditional-rules.pine`: it must give 0 in the engine **and** inside
+  `crates/pine/src/tests/data/ta-conditional-rules.pine`: it must give 0 in the engine **and** inside
   TradingView, on sources with ties and holes. `ta.sar` reads chart bars through `State::evaluation_on` and seeds on bar 1 only.
 - `ta.vwap`: an argument left out is not one passed as `na`. Without an anchor it restarts each day;
   with one it is `na` until the first `true`; a passed `na` source poisons the sums until the next
@@ -566,7 +568,7 @@ workers that fetch candles.
 - `session.regular` / `session.extended` are `"regular"` / `"extended"`, as `syminfo.session` is;
   read on TradingView 2026-12-04. On a stock chart (`SymbolInfo::grid`) `syminfo.session` is
   `"extended"`, `"24h"` or `"23h"` for those candles, and `syminfo.tickerid` carries the
-  session (`ALPACA:AAPL@extended`, `model::chart::session_choice`), so
+  session (`ALPACA:AAPL@extended`, `degenview_bars::session_choice`), so
   `request.security(syminfo.tickerid, …)` reads the chart's hours and a plain symbol the regular
   ones. `ticker.new`/`modify`/`inherit`/`standard` set that suffix; `adjustment` is dropped.
   `ticker.new` without a session takes an extended intraday chart's, and no other. A request of a
@@ -1081,11 +1083,10 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
 - Width before height: `chrome::wide` (520pt) puts parts in `chrome::columns`;
   `pine_logs_view::intro` puts a picture beside its steps. Nothing outside a scroll area may exceed
   the drawer (minimum 90pt): bodies `chrome::scroll`, empty states `centered` (scrolls), scroll areas
-  `min_scrolled_height(0.0)` (egui's default 64 overflows a short drawer). `drawer_tabs_tests` asserts
-  fit at five sizes; `DEGENVIEW_GALLERY_DIR` for pictures.
+  `min_scrolled_height(0.0)` (egui's default 64 overflows a short drawer). Check fit
+  in pictures (`DEGENVIEW_GALLERY_DIR`).
 - Empty tabs: `centered` + `pine_logs_view::intro` (picture, three steps, example; see
-  `drawer_intro`), never a bare text placeholder. Inputs too (`drawer_intro::inputs`,
-  `drawer_tabs_tests::inputs_fit_the_drawer` at five sizes).
+  `drawer_intro`), never a bare text placeholder. Inputs too (`drawer_intro::inputs`).
 - Pine Studio with no scripts (`pine_studio::library::empty_library`): detail area `centered` +
   `intro`, the two ways to begin as footer; the script picker's list a short form with the same
   picture (`empty_library::short`). A search that finds nothing says so in one line. Pictures: `cargo test --lib empty_library -- --ignored`
@@ -1129,6 +1130,16 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
     asks at once, `Watch::force`). Equality ignores a missing final newline (`external::same_text`).
   - Not covered: chart instances keep their added source (as after any Save); outside edits make no
     revision; drafts of non-open scripts are unprotected from outside edits.
+- **A chart script's settings** (`ui::pine::settings_popover`, opened by `ChartWorkspace::toggle_script_popover`)
+  are one `PineSettingsPopover` in three places, with TradingView's dialog as the model. A popover on its
+  chip: Apply sends the edits and closes; Cancel drops them. *Auto apply* (a `setting`,
+  `scriptSettings.autoApply`, this computer only) makes each frame's edit an `Outcome::Live`, which the
+  workspace applies and keeps the popover open for; Apply and Cancel become one Close. The title drags it
+  (`kit::popover::show_moved`: an offset from its chip, kept in the window): moved, it drops the arrow,
+  and only Esc or its close button end it, not a press outside. The pin docks it as an
+  `egui::Panel::right` drawn by `show_script_dock` before the central panel; docked always applies live,
+  and opening another script's settings keeps it docked (`set_docked`). The dock is not stored: a new
+  session opens the popover on its chip, as TradingView does.
 - `PineStudio` owns its window. `workspace::PreviewState` drives one crypto/stock preview (debounced
   apply, stale output, no alert coordinator). `pine_studio::inputs` renders a precompiled
   `InputSchema`, shared with chart settings.
@@ -1227,7 +1238,7 @@ functions and statements change), `reads.rs`, `locate.rs` (the blocks around a r
   stay deleted. Names = filenames, no “Demo” prefix. Examples: original GPL-compatible work, zero
   diagnostics including warnings.
 
-`src/pine/tests/corpus.rs` uses the optional cached community corpus in `tools/pine-corpus/`. Reduce
+`crates/pine/src/tests/corpus.rs` uses the optional cached community corpus in `tools/pine-corpus/`. Reduce
 failures with original code; never copy corpus scripts into the repository.
 
 ## iCloud Sync

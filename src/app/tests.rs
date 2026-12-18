@@ -75,6 +75,7 @@ fn persisted_session_round_trips() {
             link: None,
             unsaved: None,
             shared: Vec::new(),
+            start_blank: false,
         }))],
     };
     let encoded = serde_json::to_string(&session).expect("serialize session");

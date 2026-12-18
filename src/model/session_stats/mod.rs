@@ -35,13 +35,13 @@
 //! chart hands over the bars it draws.
 
 use crate::i18n::tr;
-use crate::pine::time::calendar;
-use crate::pine::time::trading_session::MarketSessions;
 use degenview_market_core::Kline;
 use degenview_market_core::calendar::days_from_civil;
 use degenview_market_core::market::session;
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::market::yahoo_listing::Region;
+use degenview_pine::time::calendar;
+use degenview_pine::time::trading_session::MarketSessions;
 
 /// A half needs this many days before the older-versus-newer comparison is shown.
 pub const MIN_HALF_SAMPLE: usize = 10;
@@ -374,6 +374,9 @@ pub enum MarketHours {
     /// A European fund: the trading date of its exchange, which for a session from 09:00 to 17:30
     /// Central European time is the UTC date.
     ExchangeDays,
+    /// A Saudi Exchange listing: the trading date on the Riyadh clock, which for a session from
+    /// 10:00 to 15:00 (07:00 to 12:00 UTC) is the UTC date.
+    SaudiDays,
 }
 
 impl MarketHours {
@@ -400,6 +403,7 @@ impl MarketHours {
             match listing.region {
                 Region::Europe => Self::ExchangeDays,
                 Region::Canada => Self::TorontoStock,
+                Region::Saudi => Self::SaudiDays,
             }
         } else {
             Self::for_source(source)
@@ -415,6 +419,7 @@ impl MarketHours {
             Self::TorontoStock => "Toronto regular hours",
             Self::TradingDay => "trading days",
             Self::ExchangeDays => "exchange days",
+            Self::SaudiDays => "Saudi exchange days",
         }
     }
 
@@ -431,6 +436,7 @@ impl MarketHours {
             Self::TorontoStock => tr!("Toronto regular hours"),
             Self::TradingDay => tr!("Trading days"),
             Self::ExchangeDays => tr!("Exchange days"),
+            Self::SaudiDays => tr!("Saudi exchange days"),
         }
     }
 }
@@ -656,7 +662,8 @@ fn sessions(bars: &[Kline], hours: MarketHours, intraday: bool) -> Vec<Day> {
             if !(exchange.is_regular(bar.open_time) || exchange.is_regular(last)) {
                 continue;
             }
-            let offset = crate::pine::time::zone_offset_secs(Some(exchange.zone()), bar.open_time);
+            let offset =
+                degenview_pine::time::zone_offset_secs(Some(exchange.zone()), bar.open_time);
             let c = calendar::components(bar.open_time + offset * 1_000);
             (c.year, c.month, c.day)
         } else if hours == MarketHours::TradingDay {

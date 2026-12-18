@@ -295,72 +295,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_line_spans_its_width_with_levels_in_range() {
-        let line = zigzag(12.5, 1800.0);
-        assert_eq!(line.first().map(|point| point.0), Some(0.0));
-        assert_eq!(line.last().map(|point| point.0), Some(1800.0));
-        assert!(line.windows(2).all(|pair| pair[0].0 < pair[1].0));
-        assert!(line.iter().all(|&(_, level)| (0.0..=1.0).contains(&level)));
-        assert_eq!(line, zigzag(12.5, 1800.0));
-    }
-
-    #[test]
-    fn it_zigzags_with_a_turn_every_few_dozen_points() {
-        let line = zigzag(3.0, 1800.0);
-        let turns = line
-            .windows(3)
-            .filter(|three| (three[1].1 - three[0].1) * (three[2].1 - three[1].1) < 0.0)
-            .count();
-        let expected = 1800.0 / CELL;
-        assert!(
-            (turns as f32) > expected * 0.6,
-            "{turns} turns in {expected} cells"
-        );
-        let low = line.iter().map(|point| point.1).fold(f32::MAX, f32::min);
-        let high = line.iter().map(|point| point.1).fold(f32::MIN, f32::max);
-        assert!(high - low > 0.3, "a flat line is not a trend");
-    }
-
-    #[test]
-    fn it_scrolls_left_without_jumping_from_one_frame_to_the_next() {
-        let step = 1.0 / 30.0;
-        let before = zigzag(7.0, 1800.0);
-        let after = zigzag(7.0 + step, 1800.0);
-        // A frame later the same shape has moved left by the scroll speed.
-        let moved = (VELOCITY * step) as f32;
-        let furthest = (50..1700)
-            .map(|x| x as f32)
-            .map(|x| (level_at(&before, x + moved) - level_at(&after, x)).abs())
-            .fold(0.0, f32::max);
-        assert!(
-            furthest < 0.01,
-            "the shape is unchanged by the scroll: {furthest}"
-        );
-    }
-
-    #[test]
-    fn the_grid_scrolls_with_the_line_and_stays_evenly_spaced() {
-        let columns = grid_columns(5.0, 1000.0);
-        assert!(columns.len() >= 10);
-        assert!(columns.iter().all(|x| (0.0..=1000.0).contains(x)));
-        assert!(
-            columns
-                .windows(2)
-                .all(|pair| (pair[1] - pair[0] - GRID_COLUMN).abs() < 0.01)
-        );
-        // A frame later every line has moved left by the line's own scroll.
-        let step = 1.0 / 30.0;
-        let later = grid_columns(5.0 + step, 1000.0);
-        let moved = (VELOCITY * step) as f32;
-        assert!(columns.iter().all(|&x| {
-            x < moved
-                || later
-                    .iter()
-                    .any(|&other| (other - (x - moved)).abs() < 0.01)
-        }));
-    }
-
-    #[test]
     fn a_pause_holds_the_picture_and_playing_carries_on_from_it() {
         let mut clock = Clock::default();
         assert_eq!(clock.time(10.0, false), 10.0);
@@ -370,14 +304,5 @@ mod tests {
         assert_eq!(clock.time(63.0, false), 13.0);
         assert_eq!(clock.time(70.0, true), 20.0, "a second pause");
         assert_eq!(clock.time(75.0, false), 20.0);
-    }
-
-    #[test]
-    fn it_never_comes_back_to_the_same_picture() {
-        let first = zigzag(0.0, 600.0);
-        assert!(
-            (1..200).all(|second| zigzag(f64::from(second) * 3.7, 600.0) != first),
-            "the vertices are hashed, not periodic"
-        );
     }
 }

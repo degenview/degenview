@@ -8,7 +8,9 @@
       "es": "Una lista de seguimiento muestra ahora el mismo precio que el gráfico del mercado a su lado.",
       "hi": "वॉचलिस्ट अब वही भाव दिखाती है जो उसके बगल में उस बाज़ार का चार्ट दिखाता है।",
       "ru": "Список наблюдения теперь показывает ту же цену, что и график этого рынка рядом.",
-      "zh": "自选列表现在显示与旁边该市场图表相同的价格。"
+      "zh": "自选列表现在显示与旁边该市场图表相同的价格。",
+      "pl": "Lista obserwowanych pokazuje teraz tę samą cenę co wykres tego rynku obok.",
+      "zh-Hant": "自選清單現在顯示與旁邊該市場圖表相同的價格。"
     }
   }
 ]

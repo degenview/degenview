@@ -65,6 +65,7 @@ fn code(currency: PaperCurrency) -> &'static str {
         PaperCurrency::Eur => "EUR",
         PaperCurrency::Gbp => "GBP",
         PaperCurrency::Jpy => "JPY",
+        PaperCurrency::Vnd => "VND",
         PaperCurrency::Usdt => "USDT",
         PaperCurrency::Usdc => "USDC",
     }
@@ -150,6 +151,9 @@ fn instrument(market: &MarketRef) -> Result<PaperInstrument, Unavailable> {
         return Err(not_here(match source {
             DataSource::CryptoCap => {
                 tr!("Crypto market caps have no tradable price, so paper trading skips them.")
+            }
+            DataSource::Custom => {
+                tr!("Your own data series cannot be traded, so paper trading skips them.")
             }
             DataSource::Formula => {
                 tr!("Formulas have no tradable price, so paper trading skips them.")

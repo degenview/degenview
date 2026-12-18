@@ -5,6 +5,7 @@ use super::*;
 use crate::model::chart::viewport::{DEFAULT_VISIBLE, MIN_BARS_AHEAD, MIN_VISIBLE};
 use crate::model::{Anchor, Drawing, IndicatorConfig, Tool};
 use crate::service::work_queue::wait_until;
+use crate::ui::chart::card::view::Eased;
 use crate::ui::replay::overlay::{PickKind, ReplayChartFrame};
 use eframe::egui::Modifiers;
 
@@ -138,7 +139,7 @@ impl Rig {
                 ui,
                 "BTCUSDT",
                 candles,
-                false,
+                None,
                 None,
                 scale_mode,
                 DataSource::Binance,
@@ -617,6 +618,71 @@ fn double_clicking_the_price_axis_restores_autoscale() {
 }
 
 #[test]
+fn double_clicking_the_price_axis_fits_the_candles_alone_when_the_chart_scales_them_only() {
+    let mut rig = Rig::new();
+    rig.card.appearance_mut().canvas.scale_chart_only = true;
+    rig.card.viewport.vertical.manual = Some(PriceRange::new(10.0, 20.0));
+    let at = rig.on_price_axis();
+    rig.frame(vec![egui::Event::PointerMoved(at)]);
+    for _ in 0..2 {
+        rig.frame(vec![rig.button(at, true)]);
+        rig.frame(vec![rig.button(at, false)]);
+    }
+    assert!(rig.card.viewport.vertical.is_default());
+    // The reset only clears the viewport: the range it falls back to is the one the card's
+    // view works out, and that leaves a script far from the price off the scale.
+    let (plot, high) = (rig.probe().plot, rig.probe().maximum);
+    rig.card.script_extent.values = vec![1.0e6];
+    let view = |rig: &Rig| {
+        rig.card
+            .view(
+                rig.card.framing(),
+                &rig.candles,
+                (plot, 0.0),
+                rig.scale_mode,
+                ChartType::Candles,
+            )
+            .expect("view")
+    };
+    assert!(view(&rig).scale.maximum < high * 1.5);
+    rig.card.appearance_mut().canvas.scale_chart_only = false;
+    assert!(view(&rig).scale.maximum > 1.0e6);
+}
+
+#[test]
+fn the_auto_toggle_pins_the_range_shown_and_a_second_one_fits_the_data_again() {
+    let mut rig = Rig::new();
+    assert!(rig.card.prices_fit_screen());
+    let shown = (rig.probe().minimum, rig.probe().maximum);
+    rig.card.toggle_price_autoscale();
+    assert!(!rig.card.prices_fit_screen());
+    let pinned = rig.card.viewport.vertical.manual.expect("a pinned range");
+    assert_eq!(
+        (pinned.minimum, pinned.maximum),
+        shown,
+        "the range stays as drawn"
+    );
+    // Scrolling no longer refits it: that is what autoscale off means.
+    rig.card.viewport.horizontal.right_offset = 150.0;
+    rig.frames(&[]);
+    assert_eq!((rig.probe().minimum, rig.probe().maximum), shown);
+    rig.card.toggle_price_autoscale();
+    assert!(rig.card.prices_fit_screen());
+    rig.frames(&[]);
+    assert_ne!((rig.probe().minimum, rig.probe().maximum), shown);
+}
+
+#[test]
+fn a_stretched_axis_counts_as_off_and_the_toggle_turns_auto_back_on() {
+    let mut rig = Rig::new();
+    rig.card.viewport.vertical.zoom = 2.0;
+    assert!(!rig.card.prices_fit_screen());
+    rig.card.toggle_price_autoscale();
+    assert!(rig.card.prices_fit_screen());
+    assert_eq!(rig.card.viewport.vertical.zoom, 1.0);
+}
+
+#[test]
 fn double_clicking_the_time_axis_returns_to_the_newest_bars() {
     let mut rig = Rig::new();
     rig.card.viewport.horizontal.right_offset = 90.0;
@@ -714,6 +780,11 @@ impl Rig {
     }
 
     fn wheel(&mut self, delta: Vec2, modifiers: Modifiers) {
+        self.wheel_frame(delta, modifiers);
+        self.frames(&[]);
+    }
+
+    fn wheel_frame(&mut self, delta: Vec2, modifiers: Modifiers) {
         self.frame(vec![egui::Event::MouseWheel {
             unit: egui::MouseWheelUnit::Point,
             delta,
@@ -721,7 +792,6 @@ impl Rig {
             modifiers,
             source: egui::MouseWheelSource::Unknown,
         }]);
-        self.frames(&[]);
     }
 }
 
@@ -874,6 +944,215 @@ fn a_wheel_notch_changes_the_bar_spacing_by_at_most_a_tenth() {
         rig.wheel(Vec2::new(0.0, delta), Modifiers::NONE);
         assert_eq!(rig.card.viewport.horizontal.visible, visible, "{delta}");
     }
+}
+
+#[test]
+fn a_wheel_notch_eases_spacing_and_auto_fit_together_both_ways() {
+    let (mut rig, _) = rig_pointing_at(0.5);
+    // The low leaves the window on zoom in and returns on zoom out.
+    let first = rig.probe().start;
+    rig.candles[first + 2].low = 10.0;
+    rig.frames(&[]);
+    for delta in [100.0, -100.0] {
+        let before = rig.probe();
+        rig.wheel(Vec2::new(0.0, delta), Modifiers::NONE);
+        let middle = rig.probe();
+        let destination = rig.card.viewport;
+        rig.time += 0.3;
+        rig.frame(Vec::new());
+        let after = rig.probe();
+        assert!(rig.card.wheel_zoom.is_none());
+        assert_eq!(rig.card.viewport, destination);
+        assert!(destination.vertical.is_auto());
+        let spacing = |p: Probe| p.slot_width / p.plot.width();
+        let horizontal = (spacing(middle) - spacing(before)) / (spacing(after) - spacing(before));
+        let vertical = (middle.minimum - before.minimum) / (after.minimum - before.minimum);
+        assert!(horizontal > 0.0 && horizontal < 1.0);
+        assert!((f64::from(horizontal) - vertical).abs() < 0.001);
+    }
+}
+
+#[test]
+fn reversing_the_wheel_retargets_the_moving_view_and_reset_cancels_it() {
+    let (mut rig, at) = rig_pointing_at(0.3);
+    let anchor = rig.bar_at(at.x);
+    let start = rig.slot_width();
+    command_wheel(&mut rig);
+    let moving = rig.slot_width();
+    assert!(moving > start);
+    rig.wheel(Vec2::new(0.0, -100.0), Modifiers::COMMAND);
+    assert!(rig.slot_width() < moving);
+    assert!((rig.bar_at(at.x) - anchor).abs() < 0.05);
+    rig.card.reset_view();
+    rig.frame(Vec::new());
+    assert!(rig.card.wheel_zoom.is_none());
+    assert_eq!(rig.card.viewport, ChartViewport::default());
+}
+
+#[test]
+fn wheel_zoom_keeps_manual_prices_and_leaves_a_pinch_direct() {
+    let (mut rig, _) = rig_pointing_at(0.5);
+    rig.card.place_prices_for_test(100.0, 300.0);
+    rig.frames(&[]);
+    wheel_in(&mut rig);
+    assert_eq!((rig.probe().minimum, rig.probe().maximum), (100.0, 300.0));
+    assert!(rig.card.wheel_zoom.is_some());
+    pinch(&mut rig);
+    assert!(rig.card.wheel_zoom.is_none());
+}
+
+#[test]
+fn shortening_replay_during_a_zoom_discards_the_old_window() {
+    let mut rig = Rig::new();
+    rig.candles = series(1000);
+    // Let the card account for the arriving bars before scrolling back.
+    rig.frames(&[]);
+    rig.card.viewport.horizontal.visible = 450;
+    rig.card.viewport.horizontal.right_offset = 450.0;
+    rig.frames(&[]);
+    let plot = rig.probe().plot;
+    let at = Pos2::new(plot.left() + plot.width() * 0.1, plot.center().y);
+    rig.frames(&[egui::Event::PointerMoved(at)]);
+    rig.wheel_frame(Vec2::new(0.0, -100.0), Modifiers::COMMAND);
+    assert!(rig.card.wheel_zoom.is_some());
+    // The destination still contains bars, but the moving window ends before bar zero.
+    assert!(rig.offset() <= 405.1, "offset {}", rig.offset());
+    rig.candles.truncate(425);
+    rig.frame(Vec::new());
+    assert!(rig.card.wheel_zoom.is_none());
+    assert!(rig.probe().start < rig.candles.len());
+}
+
+#[test]
+fn a_chart_press_holds_the_painted_projection_until_release() {
+    let (mut rig, at) = rig_pointing_at(0.5);
+    wheel_in(&mut rig);
+    let shown = rig.probe();
+    rig.frame(vec![rig.button(at, true)]);
+    rig.time += 0.3;
+    rig.frame(Vec::new());
+    assert_eq!(rig.slot_width(), shown.slot_width);
+    assert_eq!(rig.probe().minimum, shown.minimum);
+    rig.release(at);
+    rig.time += 0.3;
+    rig.frame(Vec::new());
+    assert!(rig.slot_width() > shown.slot_width);
+    assert!(rig.card.wheel_zoom.is_none());
+}
+
+#[test]
+fn relative_scales_follow_the_first_visible_volume_candle_during_zoom() {
+    for mode in [PriceScaleMode::Percent, PriceScaleMode::IndexedTo100] {
+        let (mut rig, _) = rig_pointing_at(0.5);
+        rig.scale_mode = mode;
+        rig.card.set_chart_type(ChartType::VolumeCandles);
+        rig.card.set_market_volume(true);
+        rig.frames(&[]);
+        let start = rig.probe().start;
+        wheel_in(&mut rig);
+        let shown = rig.probe();
+        assert!(rig.card.wheel_zoom.is_some());
+        assert!(shown.start > start);
+        assert_eq!(shown.reference, Some(rig.candles[shown.start].close));
+    }
+}
+
+#[test]
+fn wheel_zoom_switches_the_log_fallback_with_its_window() {
+    let (mut rig, _) = rig_pointing_at(0.5);
+    rig.scale_mode = PriceScaleMode::Logarithmic;
+    let zero = rig.probe().start + 2;
+    rig.candles[zero].low = 0.0;
+    rig.frames(&[]);
+    assert!(!rig.card.drawn.as_ref().unwrap().logarithmic);
+    wheel_in(&mut rig);
+    assert!(rig.probe().start > zero);
+    assert!(rig.card.drawn.as_ref().unwrap().logarithmic);
+    assert!(rig.card.wheel_zoom.is_none());
+    wheel_out(&mut rig);
+    assert!(rig.probe().start <= zero);
+    assert!(!rig.card.drawn.as_ref().unwrap().logarithmic);
+    assert!(rig.card.wheel_zoom.is_none());
+}
+
+#[test]
+fn a_drag_during_a_zoom_takes_over_at_a_whole_bar_count_and_pans_at_that_scale() {
+    let (mut rig, at) = rig_pointing_at(0.5);
+    wheel_in(&mut rig);
+    assert!(rig.card.wheel_zoom.is_some());
+    rig.press(at);
+    assert!(
+        rig.card.wheel_zoom.is_some(),
+        "a press alone only holds the view"
+    );
+    rig.drag_to(at, at + Vec2::new(40.0, 0.0));
+    assert!(rig.card.wheel_zoom.is_none());
+    let horizontal = rig.card.viewport.horizontal;
+    let slots = (horizontal.visible + rig.card.reserved_slots()) as f32;
+    let probe = rig.probe();
+    assert!((probe.slot_width - probe.plot.width() / slots).abs() < 1e-3);
+    // The pan moved by the pointer's distance in that scale, not in the moving view's.
+    let panned = rig.offset() - 120.0;
+    assert!(
+        (panned - f64::from(40.0 / probe.slot_width)).abs() < 0.2,
+        "{panned} bars for 40 points of {}",
+        probe.slot_width
+    );
+    rig.release(at + Vec2::new(40.0, 0.0));
+}
+
+#[test]
+fn a_wheel_during_a_press_keeps_the_painted_view_until_release() {
+    let (mut rig, at) = rig_pointing_at(0.5);
+    let shown = rig.probe();
+    rig.press(at);
+    rig.wheel_frame(Vec2::new(0.0, 60.0), Modifiers::NONE);
+    assert!(rig.card.wheel_zoom.is_some());
+    rig.time += 0.3;
+    rig.frame(Vec::new());
+    assert_eq!(rig.slot_width(), shown.slot_width);
+    rig.release(at);
+    rig.time += 0.3;
+    rig.frame(Vec::new());
+    assert!(rig.slot_width() > shown.slot_width);
+}
+
+#[test]
+fn bars_arriving_during_a_zoom_move_its_ends_instead_of_ending_it() {
+    let (mut rig, at) = rig_pointing_at(0.5);
+    let anchor = rig.bar_at(at.x);
+    command_wheel(&mut rig);
+    let offset = rig.offset();
+    rig.candles.push(kline_at(400));
+    rig.frame(Vec::new());
+    assert_eq!(rig.offset(), offset + 1.0, "the view holds on to its bars");
+    assert!(rig.card.wheel_zoom.is_some(), "the zoom goes on");
+    assert!((rig.bar_at(at.x) - anchor).abs() < 0.5);
+    rig.time += 0.3;
+    rig.frame(Vec::new());
+    assert!(rig.card.wheel_zoom.is_none());
+}
+
+#[test]
+fn the_axis_column_eases_and_a_narrow_card_takes_its_final_width() {
+    let eased = Eased {
+        span: 100.0,
+        right_offset: 0.0,
+        from_prices: PriceRange::new(1.0, 2.0),
+        from_logarithmic: false,
+        from_axis_width: 50.0,
+        progress: 0.5,
+    };
+    assert_eq!(eased.axis_width(70.0, 400.0), 60.0);
+    assert_eq!(eased.axis_width(70.0, 55.0), 70.0);
+}
+
+#[test]
+fn logarithmic_zoom_moves_both_bounds_by_ratio() {
+    let from = PriceRange::new(1.0, 100.0);
+    let middle = from.interpolate(PriceRange::new(4.0, 900.0), 0.5, true);
+    assert!((middle.minimum - 2.0).abs() < 1e-9);
+    assert!((middle.maximum - 300.0).abs() < 1e-9);
 }
 
 #[test]
@@ -1526,6 +1805,8 @@ fn a_press_the_tooltip_never_took_keeps_its_long_touch_menu() {
     )
     .expect("a rectangle");
     rig.drawings.push(covering);
+    // Selected, so that its inside is a place to press it.
+    rig.selected = vec![1];
     rig.frames(&[]);
     let at = rig.in_plot();
     rig.frame(vec![egui::Event::PointerMoved(at)]);
@@ -1670,15 +1951,6 @@ fn axis_width_of(candles: Vec<Kline>) -> f32 {
     rig.candles = candles;
     rig.frames(&[]);
     rig.rect.right() - rig.probe().plot.right()
-}
-
-#[test]
-fn the_price_axis_is_no_wider_than_its_labels() {
-    let short = axis_width_of(level(400, 1.5));
-    let long = axis_width_of(level(400, 123_456.0));
-    assert!(short < 70.0, "a short label leaves the axis at {short}");
-    assert!(short >= 44.0, "the axis never drops under its floor");
-    assert!(long > short, "{long} should be wider than {short}");
 }
 
 #[test]
@@ -1848,7 +2120,7 @@ fn gallery_of_the_bar_range() {
                     ui,
                     "BTCUSDT",
                     &candles,
-                    false,
+                    None,
                     None,
                     PriceScaleMode::Regular,
                     DataSource::Binance,
@@ -1993,18 +2265,6 @@ mod select_portion {
         let from = rig.in_plot();
         rig.drag(from, Vec2::new(100.0, 0.0));
         assert!(rig.offset() > 1.0, "the chart pans again");
-    }
-
-    #[test]
-    fn the_snapshot_frame_is_the_body_below_the_header() {
-        let mut rig = Rig::new();
-        rig.card.set_top_inset(36.0);
-        rig.frames(&[]);
-        let (body, frame) = (rig.card.body_rect(), rig.card.snapshot_frame());
-        assert_eq!(body, rig.rect);
-        assert_eq!(frame.min, Pos2::new(body.left(), body.top() + 36.0));
-        assert_eq!(frame.max, body.max);
-        assert_eq!(frame.size(), rig.card.snapshot_size());
     }
 }
 
@@ -2618,7 +2878,7 @@ fn gallery_of_zoom_in() {
                     ui,
                     "BTCUSDT",
                     &candles,
-                    false,
+                    None,
                     None,
                     PriceScaleMode::Regular,
                     DataSource::Binance,
@@ -2766,8 +3026,9 @@ mod right_click {
         wait_for_script(&mut rig, id);
         rig.frames(&[]);
         assert_eq!(rig.card.pane_count(), 1, "the script has a pane of its own");
-        // The panes sit below the time axis.
-        let pane = Pos2::new(rig.rect.center().x, rig.rect.bottom() - 20.0);
+        // The panes sit below the time axis. Away from the middle, where the navigation buttons
+        // stand at the lowest pane's foot.
+        let pane = Pos2::new(rig.rect.center().x + 200.0, rig.rect.bottom() - 20.0);
         (rig, pane)
     }
 

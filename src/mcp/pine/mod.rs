@@ -32,11 +32,11 @@ use crate::mcp::tools::{
 };
 use crate::mcp::types::SourceVersion;
 use crate::model::pine::script::{LocalScript, ScriptDraft};
-use crate::pine::compiler;
-use crate::pine::compiler::program::CompiledProgram;
-use crate::pine::syntax::token::{Diagnostic, DiagnosticSeverity, Limits};
 use crate::store::scripts::ScriptStore;
 use crate::store::scripts::registry::LibraryRegistry;
+use degenview_pine::compiler;
+use degenview_pine::compiler::program::CompiledProgram;
+use degenview_pine::syntax::token::{Diagnostic, DiagnosticSeverity, Limits};
 
 /// What the Pine tools hand the app thread, run in `host::mcp::pine`: what a chart's scripts
 /// computed (private to the chart, so only the app thread can read it), and changes to the
@@ -93,6 +93,49 @@ pub enum PineCommand {
         expected_revision: String,
         source: Option<String>,
     },
+}
+
+impl PineCommand {
+    /// See `McpCommand::shown_chart`.
+    pub fn shown_chart(&self) -> Option<(u64, u64)> {
+        match self {
+            Self::ListInstances {
+                workspace_id,
+                chart_id,
+            }
+            | Self::GetInstance {
+                workspace_id,
+                chart_id,
+                ..
+            }
+            | Self::GetStyles {
+                workspace_id,
+                chart_id,
+                ..
+            }
+            | Self::GetReport {
+                workspace_id,
+                chart_id,
+                ..
+            }
+            | Self::AddInstance {
+                workspace_id,
+                chart_id,
+                ..
+            }
+            | Self::UpdateInstance {
+                workspace_id,
+                chart_id,
+                ..
+            }
+            | Self::RemoveInstance {
+                workspace_id,
+                chart_id,
+                ..
+            } => Some((*workspace_id, *chart_id)),
+            Self::ListAlerts | Self::EditScript { .. } => None,
+        }
+    }
 }
 
 impl Confirm for PineCommand {

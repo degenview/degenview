@@ -6,7 +6,7 @@
 //! market with a choice has it.
 
 use crate::i18n::tr;
-use crate::model::chart::session_choice::{hours, label, short};
+use crate::model::chart::session_choice::hours;
 use crate::ui::{accessibility, kit, theme};
 use degenview_market_core::DataSource;
 use degenview_market_core::market::session::SessionMode;
@@ -58,7 +58,10 @@ pub struct SessionButton {
 
 impl SessionButton {
     fn tooltip(&self) -> String {
-        tr!("Trading session: {session}", session = label(self.shown))
+        tr!(
+            "Trading session: {session}",
+            session = crate::model::labels::session_name(self.shown)
+        )
     }
 
     /// The provider named beside a row that the chart's own cannot show.
@@ -73,7 +76,7 @@ impl SessionButton {
             self.source
         } else {
             lines
-                .push(tr!("Switches this chart to Alpaca, which needs a free API key.").to_owned());
+                .push(tr!("Switches this chart to Alpaca, which needs a free account.").to_owned());
             DataSource::Alpaca
         };
         match source {
@@ -104,7 +107,7 @@ impl SessionButton {
 /// How wide the button is: its text, which a translation may lengthen.
 pub fn width(painter: &egui::Painter, state: &SessionButton) -> f32 {
     let text = painter.layout_no_wrap(
-        short(state.shown).to_owned(),
+        crate::model::labels::session_button(state.shown).to_owned(),
         FontId::proportional(FONT),
         Color32::WHITE,
     );
@@ -137,7 +140,7 @@ pub fn show(ui: &mut Ui, id: Id, centre: egui::Pos2, state: &SessionButton) -> O
     ui.painter().text(
         rect.center(),
         Align2::CENTER_CENTER,
-        short(state.shown),
+        crate::model::labels::session_button(state.shown),
         FontId::proportional(FONT),
         ink,
     );
@@ -148,7 +151,12 @@ pub fn show(ui: &mut Ui, id: Id, centre: egui::Pos2, state: &SessionButton) -> O
         let rows: Vec<(&str, Option<&str>)> = state
             .offered
             .iter()
-            .map(|&session| (label(session), state.moves_to(session)))
+            .map(|&session| {
+                (
+                    crate::model::labels::session_name(session),
+                    state.moves_to(session),
+                )
+            })
             .collect();
         let width = kit::menu_width_for_rows(ui, &rows, 0.0);
         kit::menu_popup(&response)
@@ -166,7 +174,7 @@ pub fn show(ui: &mut Ui, id: Id, centre: egui::Pos2, state: &SessionButton) -> O
                             filled: state.shown == session,
                             shortcut: state.moves_to(session),
                             reserve_icon: false,
-                            ..kit::MenuRow::new(label(session))
+                            ..kit::MenuRow::new(crate::model::labels::session_name(session))
                         },
                     )
                     .on_hover_text(state.about(session));

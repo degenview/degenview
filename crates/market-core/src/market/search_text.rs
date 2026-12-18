@@ -1,11 +1,29 @@
 //! How a search query and the names it is matched against are made comparable.
 
-/// Letters and digits only, upper-cased: `btc/usd`, `BTC-USD` and `BTC USD` are all `BTCUSD`.
+/// Letters and digits only, upper-cased, with Vietnamese letters on their ASCII base: `btc/usd`,
+/// `BTC-USD` and `BTC USD` are all `BTCUSD`, and an unaccented `sua viet` finds `Sữa Việt`.
 pub fn normalize(text: &str) -> String {
     text.chars()
         .filter(|c| c.is_alphanumeric())
         .flat_map(char::to_uppercase)
+        .map(base_letter)
         .collect()
+}
+
+/// A Vietnamese letter (upper case) on its ASCII base; every other character as it is.
+fn base_letter(c: char) -> char {
+    match c {
+        'À' | 'Á' | 'Ả' | 'Ã' | 'Ạ' | 'Ă' | 'Ằ' | 'Ắ' | 'Ẳ' | 'Ẵ' | 'Ặ' | 'Â' | 'Ầ' | 'Ấ' | 'Ẩ'
+        | 'Ẫ' | 'Ậ' => 'A',
+        'È' | 'É' | 'Ẻ' | 'Ẽ' | 'Ẹ' | 'Ê' | 'Ề' | 'Ế' | 'Ể' | 'Ễ' | 'Ệ' => 'E',
+        'Ì' | 'Í' | 'Ỉ' | 'Ĩ' | 'Ị' => 'I',
+        'Ò' | 'Ó' | 'Ỏ' | 'Õ' | 'Ọ' | 'Ô' | 'Ồ' | 'Ố' | 'Ổ' | 'Ỗ' | 'Ộ' | 'Ơ' | 'Ờ' | 'Ớ' | 'Ở'
+        | 'Ỡ' | 'Ợ' => 'O',
+        'Ù' | 'Ú' | 'Ủ' | 'Ũ' | 'Ụ' | 'Ư' | 'Ừ' | 'Ứ' | 'Ử' | 'Ữ' | 'Ự' => 'U',
+        'Ỳ' | 'Ý' | 'Ỷ' | 'Ỹ' | 'Ỵ' => 'Y',
+        'Đ' => 'D',
+        other => other,
+    }
 }
 
 /// Whether a search for `needle` (as [`normalize`] writes text) finds a catalog entry that has
@@ -31,6 +49,17 @@ pub fn finds_entry<'a>(
 #[cfg(test)]
 mod tests {
     use super::{finds_entry, normalize};
+
+    #[test]
+    fn vietnamese_letters_are_matched_on_their_ascii_base() {
+        assert_eq!(
+            normalize("Công ty Cổ phần Sữa Việt Nam"),
+            "CONGTYCOPHANSUAVIETNAM"
+        );
+        assert_eq!(normalize("sua viet"), "SUAVIET");
+        assert_eq!(normalize("Đầu tư"), "DAUTU");
+        assert_eq!(normalize("BTC-USD"), "BTCUSD");
+    }
 
     #[test]
     fn a_catalog_entry_is_found_by_the_start_of_a_ticker_a_name_or_a_later_word_and_never_by_the_inside_of_one()

@@ -67,9 +67,11 @@ Name: "de"; MessagesFile: "compiler:Languages\German.isl"
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 ; Inno Setup ships no Chinese file, so this one is ours (a translation of its own message list).
 Name: "zh"; MessagesFile: "ChineseSimplified.isl"
+Name: "zh_Hant"; MessagesFile: "ChineseTraditional.isl"
 Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
 ; Inno Setup ships no Hindi file either.
 Name: "hi"; MessagesFile: "Hindi.isl"
+Name: "pl"; MessagesFile: "compiler:Languages\Polish.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked

@@ -288,7 +288,7 @@ impl Alpaca {
         end_ms: Option<i64>,
         limit: usize,
     ) -> Result<Vec<Kline>, ProviderError> {
-        let (key, secret) = self.keys()?;
+        let auth = self.auth()?;
         let Some((start, end)) = bars_window(series, start_ms, end_ms, self.clock.now_ms()) else {
             return Ok(Vec::new());
         };
@@ -317,7 +317,7 @@ impl Alpaca {
             let body = self.http.fetch(
                 DataSource::Alpaca,
                 &Request::get(&page_url)
-                    .headers(&[("APCA-API-KEY-ID", &key), ("APCA-API-SECRET-KEY", &secret)])
+                    .headers(&auth.headers())
                     .statuses(series.statuses())
                     .paced(Pace::Alpaca {
                         waits: next.is_some(),

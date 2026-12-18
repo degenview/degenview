@@ -13,10 +13,10 @@ use super::plan::Plan;
 use super::profile::ProfileTool;
 use super::prompt::Mode;
 use crate::i18n::{tr, tr_n};
-use crate::pine::syntax::token::{Diagnostic, DiagnosticSeverity};
 use crate::pine_studio::debug::DebugFeed;
 use crate::pine_studio::drawer;
 use crate::service::llm::{ToolCall, ToolSpec};
+use degenview_pine::syntax::token::{Diagnostic, DiagnosticSeverity};
 use serde_json::{Value, json};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
@@ -572,7 +572,7 @@ fn model_summary(diagnostics: &[Diagnostic]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pine::{DiagnosticCategory, SourceRange};
+    use degenview_pine::{DiagnosticCategory, SourceRange};
 
     fn clean(_: &str) -> Vec<Diagnostic> {
         Vec::new()

@@ -7,7 +7,7 @@ use super::{
 };
 use crate::service::work_queue;
 use crate::service::{self};
-use degenview_market::error::ProviderError;
+use degenview_market::error::{ErrorKind, ProviderError};
 use degenview_market_core::market::history;
 use degenview_market_core::{Kline, Timeframe};
 use eframe::egui;
@@ -20,6 +20,9 @@ impl PreviewState {
     }
 
     pub(super) fn fetch(&mut self, ctx: &egui::Context) {
+        self.card
+            .set_market(self.market.source, &self.market.ticker, self.timeframe);
+        self.note_restated();
         // Unit tests draw the pane headlessly and must not touch the network.
         if cfg!(test) {
             self.fetched_for = Some((self.market.clone(), self.timeframe));
@@ -28,11 +31,18 @@ impl PreviewState {
         let market = self.market.clone();
         let timeframe = self.timeframe;
         let ticker = market.ticker.clone();
+        // All that is held where any of it may have been rewritten.
+        let count = history::refresh_count(
+            market.source,
+            &market.ticker,
+            self.candles.len(),
+            CANDLE_LIMIT,
+        );
         self.inbox = Some(work_queue::start_for_market(
             market.source,
             &ticker,
             Some(ctx.into()),
-            move || service::fetch_klines(market.source, &market.ticker, timeframe, CANDLE_LIMIT),
+            move || service::fetch_klines(market.source, &market.ticker, timeframe, count),
         ));
         self.loading = true;
         self.last_fetch = Some(Instant::now());
@@ -54,21 +64,41 @@ impl PreviewState {
                 self.take_newest(candles);
                 self.error = None;
             }
-            Err(error) => self.error = Some(error),
+            Err(error) => {
+                // A series of the user's own that was cleared has nothing left to show.
+                if source.restates_history(&self.market.ticker) && error.kind == ErrorKind::NoData {
+                    self.set_candles(Vec::new());
+                    self.forget_older();
+                }
+                self.error = Some(error);
+            }
+        }
+    }
+
+    /// Remembers, before a fetch is asked, how often the market's history had been rewritten.
+    pub(super) fn note_restated(&mut self) {
+        if self.market.source.restates_history(&self.market.ticker) {
+            self.asked_restated = crate::service::custom::changes::version_of(
+                self.market.source,
+                &self.market.ticker,
+            )
+            .restated;
         }
     }
 
     /// Takes a fetch of the newest candles. A range that keeps history adds it to what is held;
     /// the shortest one is the fetch itself.
     pub(super) fn take_newest(&mut self, fresh: Vec<Kline>) {
+        let rewritten = self.asked_restated != self.candles_restated;
+        self.candles_restated = self.asked_restated;
         if !self.range.keeps_history() {
             self.set_candles(fresh);
             return;
         }
-        let refreshed = history::refreshed(self.market.source, &self.candles, fresh);
+        let refreshed = history::refreshed(self.market.source, &self.candles, fresh, rewritten);
         let mut candles = refreshed.candles;
         // New candles add to the range's history, so a run goes on rather than starting over.
-        if history::bound(&mut candles, self.range.bars()) || refreshed.restarted {
+        if history::bound(&mut candles, self.range.bars()) || refreshed.restarted || rewritten {
             self.forget_older();
         }
         self.set_candles(candles);

@@ -24,6 +24,8 @@ const REFRESH_RETRY: Duration = Duration::from_secs(300);
 /// What one coin of the ranking is known by.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct CoinInfo {
+    /// Upper-cased ticker symbol (e.g. `"BTC"`, `"BCH"`).
+    pub symbol: String,
     /// Made fit to show; `None` when the ranking gave nothing that is.
     pub name: Option<String>,
     pub image: String,
@@ -43,6 +45,7 @@ impl CoinIndex {
         let mut index = Self::default();
         for coin in coins {
             let info = Arc::new(CoinInfo {
+                symbol: coin.symbol.to_uppercase(),
                 name: sanitize(&coin.name),
                 image: coin.image.clone(),
             });
@@ -107,6 +110,22 @@ fn refresh() -> &'static Mutex<()> {
 /// Forgets the ranking held in memory (after the disk cache was cleared).
 pub(in crate::service) fn clear() {
     *lock(state()) = State::default();
+}
+
+/// The ticker symbol of a CoinGecko coin id if the ranking is already loaded in memory.
+/// Non-blocking: safe to call while painting a frame.
+pub fn cached_symbol_for_id(id: &str) -> Option<String> {
+    let index = {
+        let state = lock(state());
+        if !state.loaded {
+            return None;
+        }
+        Arc::clone(&state.index)
+    };
+    index
+        .by_id(id)
+        .map(|info| info.symbol.clone())
+        .filter(|symbol| !symbol.is_empty())
 }
 
 /// The ranking, and whether the fetch failed. Used from storage while it is under a day old,

@@ -1983,8 +1983,8 @@ fn an_eraser_sweep_that_removes_several_drawings_arrives_whole_and_the_rest_stay
 
 use crate::model::alert::engine::AlertEngine;
 use crate::model::alert::{
-    AlertAsset, AlertCondition, AlertRuntimeCommand, AlertRuntimeCommandPayload, AlertState,
-    MarketQuote, PriceAlert,
+    AlertAsset, AlertCondition, AlertRuntimeCommand, AlertRuntimeCommandPayload, AlertSound,
+    AlertSoundChoice, AlertSoundRepeat, AlertState, MarketQuote, PriceAlert,
 };
 
 const T0: i64 = 1_700_000_000_000;
@@ -2007,6 +2007,7 @@ fn quote(price: f64, at: i64, fingerprint: &str) -> MarketQuote {
         maximum_age_secs: 60.0,
         fingerprint: fingerprint.into(),
         candle: None,
+        own: Vec::new(),
     }
 }
 
@@ -2104,6 +2105,38 @@ fn an_alert_arrives_on_the_other_mac_defined_but_switched_off() {
             .alert_local(&id.to_string())
             .unwrap()
             .is_none()
+    );
+}
+
+/// The alert's sound is part of its definition: it crosses to the other Mac, and the runtime save
+/// there carries the same choice (an apply that dropped the fields would silence it).
+#[test]
+fn an_alerts_sound_crosses_to_the_other_mac() {
+    let (_cloud, mut a, mut b) = pair();
+    a.core.start();
+    b.core.start();
+    let mut alert = PriceAlert::new(btc(), AlertCondition::CrossesAbove { target: 100.0 }, T0);
+    let bell = AlertSoundChoice {
+        sound: AlertSound::Bell,
+        repeat: AlertSoundRepeat::ThreeTimes,
+    };
+    alert.sound_choice = Some(bell);
+    send_command(
+        &a,
+        AlertRuntimeCommandPayload::Save {
+            alert: Box::new(alert),
+            baseline: Some(90.0),
+        },
+    );
+    owner_tick(&a, T0);
+    settle_with_alerts(&mut a, &mut b);
+
+    let on_b = alerts_on(&b);
+    assert_eq!(on_b.len(), 1);
+    assert_eq!(
+        on_b[0].sound_choice,
+        Some(bell),
+        "the receiving Mac keeps it"
     );
 }
 

@@ -7,6 +7,7 @@
 
 use crate::i18n::tr;
 use crate::model::{ChartSyncSettings, ChartType};
+use crate::store::timeframe_picker::TimeframeEdit;
 use crate::ui::chart::type_menu;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::bar::{self, Glyph};
@@ -26,6 +27,8 @@ pub struct ToolbarInput<'a> {
     pub can_pick_timeframe: bool,
     /// The custom timeframes pinned in the timeframe picker.
     pub pinned: &'a [Timeframe],
+    /// The presets removed from the picker.
+    pub hidden: &'a [Timeframe],
     /// The favorite timeframes, shown as buttons after the timeframe button.
     pub favorites: &'a [Timeframe],
     /// The market sources of the tab's charts: the picker warns of one that cannot draw a
@@ -89,11 +92,10 @@ pub struct AutosaveState {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ToolbarAction {
     SetTimeframe(Timeframe),
-    /// Chart this timeframe and keep it among the picker's chips.
-    PinTimeframe(Timeframe),
-    UnpinTimeframe(Timeframe),
-    /// Star or unstar a timeframe.
-    ToggleFavoriteTimeframe(Timeframe),
+    /// Keep it among the picker's chips and chart it.
+    KeepAndSetTimeframe(Timeframe),
+    /// A change to the picker's lists.
+    EditTimeframes(TimeframeEdit),
     /// Open the symbol picker, to change the focused chart's market.
     OpenSymbolSearch,
     /// Open the symbol picker to compare another market on the focused chart.
@@ -105,6 +107,7 @@ pub enum ToolbarAction {
     SetSync(ChartSyncSettings),
     SaveLayout,
     ToggleAutosave,
+    NewLayout,
     CopyLayout,
     RenameLayout,
     OpenLayout(u64),
@@ -180,6 +183,7 @@ pub fn show(ui: &mut Ui, input: &ToolbarInput) -> Vec<ToolbarAction> {
                 let picker = timeframe_picker::TimeframePickerInput {
                     current: input.timeframe,
                     pinned: input.pinned,
+                    hidden: input.hidden,
                     favorites: input.favorites,
                     sources: input.sources,
                 };
@@ -187,14 +191,11 @@ pub fn show(ui: &mut Ui, input: &ToolbarInput) -> Vec<ToolbarAction> {
                     Some(TimeframePick::Chart(timeframe)) => {
                         actions.push(ToolbarAction::SetTimeframe(timeframe));
                     }
-                    Some(TimeframePick::ChartAndPin(timeframe)) => {
-                        actions.push(ToolbarAction::PinTimeframe(timeframe));
+                    Some(TimeframePick::ChartAndKeep(timeframe)) => {
+                        actions.push(ToolbarAction::KeepAndSetTimeframe(timeframe));
                     }
-                    Some(TimeframePick::Unpin(timeframe)) => {
-                        actions.push(ToolbarAction::UnpinTimeframe(timeframe));
-                    }
-                    Some(TimeframePick::ToggleFavorite(timeframe)) => {
-                        actions.push(ToolbarAction::ToggleFavoriteTimeframe(timeframe));
+                    Some(TimeframePick::Edit(edit)) => {
+                        actions.push(ToolbarAction::EditTimeframes(edit));
                     }
                     None => {}
                 }
@@ -293,7 +294,10 @@ fn left_items(input: &ToolbarInput) -> Vec<Item> {
         .map_or(ChartType::Candles, |chart| chart.chart_type);
     let mut type_button = Button::new(
         "chart-type",
-        tr!("Chart type: {chart_type}", chart_type = chart_type.label()),
+        tr!(
+            "Chart type: {chart_type}",
+            chart_type = crate::model::labels::chart_type(chart_type)
+        ),
     )
     .enabled(input.chart.is_some_and(|chart| chart.chart_types));
     type_button.glyph = Some(Glyph::Custom(Arc::new(move |painter, rect, color| {
@@ -451,6 +455,7 @@ fn layout_popup(
     let mut rows: Vec<(&str, Option<&str>)> = vec![
         (tr!("Save layout"), Some(&save_hint)),
         (tr!("Autosave"), None),
+        (tr!("New layout"), None),
         (tr!("Make a copy"), None),
         (tr!("Rename"), None),
         (tr!("Import from TradingView…"), None),
@@ -478,6 +483,10 @@ fn layout_popup(
             ui.close();
         }
         kit::menu_separator(ui);
+        if kit::menu_item(ui, Icon::Plus, tr!("New layout"), true, false) {
+            actions.push(ToolbarAction::NewLayout);
+            ui.close();
+        }
         if kit::menu_item(
             ui,
             Icon::CopyDoc,
@@ -692,6 +701,7 @@ mod tests {
             timeframe: Timeframe::DAY_1,
             can_pick_timeframe: true,
             pinned: &[],
+            hidden: &[],
             favorites: &[],
             sources: &BINANCE_SPOT,
             layout_name: "Morning",
@@ -945,9 +955,16 @@ mod tests {
             let (shown, rest) = favorites_and_the_rest(&Timeframe::PRESETS, width);
             let (_, without) = favorites_and_the_rest(&[], width);
             assert_eq!(rest, without, "a favorite cost a button at {width}");
+            // The current timeframe is on the bar whatever else gives way.
+            let current = input(&[], true).timeframe;
+            let others: Vec<Timeframe> = shown.into_iter().filter(|tf| *tf != current).collect();
             assert_eq!(
-                shown,
-                Timeframe::PRESETS[..shown.len()],
+                others,
+                Timeframe::PRESETS
+                    .into_iter()
+                    .filter(|tf| *tf != current)
+                    .take(others.len())
+                    .collect::<Vec<_>>(),
                 "the first favorites stay at {width}"
             );
         }
@@ -1162,13 +1179,13 @@ mod tests {
     }
 
     #[test]
-    fn shift_return_in_the_picker_asks_to_chart_and_pin_it() {
+    fn shift_return_in_the_picker_asks_to_chart_and_add_it() {
         let layouts = Vec::new();
         let input = input(&layouts, true);
-        let custom = Timeframe::new(3, degenview_market_core::TimeUnit::Hour).unwrap();
+        let custom = Timeframe::new(7, degenview_market_core::TimeUnit::Hour).unwrap();
         assert_eq!(
-            through_the_picker(&input, "3h", egui::Modifiers::SHIFT),
-            vec![ToolbarAction::PinTimeframe(custom)]
+            through_the_picker(&input, "7h", egui::Modifiers::SHIFT),
+            vec![ToolbarAction::KeepAndSetTimeframe(custom)]
         );
     }
 
@@ -1446,12 +1463,12 @@ mod tests {
         let _theme = theme::RestoreDefaultTheme;
         let layouts = vec![(1, "Morning".to_owned())];
         let pinned = [Timeframe::new(22, TimeUnit::Minute).unwrap()];
-        let width = 700.0;
+        let width = 920.0;
         // (name, pinned, sources, text typed into the field; `None` leaves the popover closed)
         let warned: [Listing; 2] = [DataSource::Binance, DataSource::CoinGecko].map(Listing::from);
         type Case<'a> = (&'a str, &'a [Timeframe], &'a [Listing], Option<&'a str>);
         let starred = [Timeframe::MINUTE_15, Timeframe::HOUR_1, Timeframe::DAY_1];
-        let cases: [Case; 7] = [
+        let cases: [Case; 8] = [
             ("closed", &[], &BINANCE_SPOT[..], None),
             ("starred", &[], &BINANCE_SPOT[..], Some("")),
             ("open", &[], &BINANCE_SPOT[..], Some("")),
@@ -1459,6 +1476,7 @@ mod tests {
             ("error", &[], &BINANCE_SPOT[..], Some("30s")),
             ("pinned", &pinned, &BINANCE_SPOT[..], Some("")),
             ("warning", &pinned, &warned[..], Some("1m")),
+            ("customize", &pinned, &BINANCE_SPOT[..], Some("")),
         ];
         for (theme_name, app_theme) in [
             ("dark", theme::AppTheme::Dark),
@@ -1472,7 +1490,7 @@ mod tests {
                     input.favorites = &starred;
                 }
                 input.sources = sources;
-                let height = if typed.is_some() { 520.0 } else { HEIGHT };
+                let height = if typed.is_some() { 640.0 } else { HEIGHT };
                 let mut screen = Screen::new(vec2(width, height));
                 theme::apply(&screen.ctx, app_theme);
                 let (at, _) = timeframe_button(&input, width);
@@ -1510,6 +1528,45 @@ mod tests {
                         let mut bar_ui = ui.new_child(egui::UiBuilder::new().max_rect(bar));
                         show(&mut bar_ui, &input);
                     }));
+                }
+                let gallery_click = |at, pressed| egui::Event::PointerButton {
+                    pos: at,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: Default::default(),
+                };
+                if name == "customize" {
+                    // Where "Customize" is drawn, found in the frame just painted.
+                    let at = last
+                        .as_ref()
+                        .and_then(|frame| {
+                            frame
+                                .shapes
+                                .iter()
+                                .find_map(|clipped| match &clipped.shape {
+                                    egui::Shape::Text(text)
+                                        if text.galley.text() == "Customize" =>
+                                    {
+                                        Some(text.pos + vec2(10.0, 5.0))
+                                    }
+                                    _ => None,
+                                })
+                        })
+                        .expect("the Customize button is drawn");
+                    for events in [
+                        vec![egui::Event::PointerMoved(at)],
+                        vec![gallery_click(at, true)],
+                        vec![gallery_click(at, false)],
+                        vec![egui::Event::PointerMoved(pos2(width - 5.0, 5.0))],
+                        vec![],
+                        vec![],
+                    ] {
+                        last = Some(screen.run(events, |ui| {
+                            let bar = Rect::from_min_size(pos2(0.0, 0.0), vec2(width, HEIGHT));
+                            let mut bar_ui = ui.new_child(egui::UiBuilder::new().max_rect(bar));
+                            show(&mut bar_ui, &input);
+                        }));
+                    }
                 }
                 screen.save(
                     &format!("timeframe-picker-{name}-{theme_name}"),

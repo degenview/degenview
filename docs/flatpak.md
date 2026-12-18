@@ -46,7 +46,9 @@ container tag in `flatpak.yml`. The `rust-stable` extension must ship rustc at l
 
 ## Sandbox
 
-`--share=network`, `--share=ipc`, `--socket=wayland`, `--socket=fallback-x11` and `--device=dri`.
+`--share=network`, `--share=ipc`, `--socket=wayland`, `--socket=fallback-x11`, `--socket=pulseaudio`
+and `--device=dri`. The PulseAudio socket is what an alert's sound needs: the runtime ships
+`pw-play` and `paplay`, which reach the sound server through it and are otherwise silent.
 No filesystem access. The data and cache directories follow `XDG_DATA_HOME` and `XDG_CACHE_HOME`
 (`paths::data_dir`, `cache_dir`), which Flatpak points at the app's own folders. The MCP server
 listens on `127.0.0.1`; `--share=network` uses the host network, so clients on the host reach it.
@@ -181,6 +183,8 @@ back to `zenity` outside a sandbox when no portal runs. That is how a sandboxed 
 filesystem permission reads or writes a file the user picks: the portal hands back a path under
 `/run/user/<uid>/doc/` that the app may use. `rfd` cannot tell a cancelled dialog from one that
 could not open, so both read as "chose nothing" and no error is shown.
+
+Windows uses its common dialogs, through the same `rfd` calls.
 
 `platform::has_file_dialogs()` is the one place that says which platforms have a panel; without
 one, snapshots go to the Downloads folder under a free name and the file is revealed. "Show in File

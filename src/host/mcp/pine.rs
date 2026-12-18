@@ -73,11 +73,13 @@ pub fn run(
         }),
         P::ListAlerts => {
             let subscriptions = subscriptions(store)?;
-            let alert_runs = alert_runs.lock().map_err(|_| alerts_unavailable())?;
-            Ok(McpReply::PineAlerts(pine_alerts(
+            let mut result = pine_alerts(
                 &subscriptions,
-                &alert_runs,
-            )))
+                &*alert_runs.lock().map_err(|_| alerts_unavailable())?,
+            );
+            let db = store.lock().map_err(|_| alerts_unavailable())?;
+            attach_recent_events(&mut result, &db);
+            Ok(McpReply::PineAlerts(result))
         }
         P::AddInstance {
             workspace_id,
@@ -377,10 +379,7 @@ pub fn add_pine_instance(
     Ok(result)
 }
 
-/// Refuses a change that would retarget or silence a live script alert. The alert host copies an
-/// instance's inputs into the alert it arms, and silences the alert when the instance goes, so
-/// changing either from a client that holds only the chart permission would alter alerts that
-/// have their own (deferred) permissions. The person can still do it in the app.
+/// Preserve legacy attachments during migration. A saved snapshot is independent of its chart.
 pub(super) fn guard_armed_alerts(
     subscriptions: &[PineAlertSubscription],
     chart: ChartKey,
@@ -390,7 +389,10 @@ pub(super) fn guard_armed_alerts(
     let armed: Vec<String> = subscriptions
         .iter()
         .filter(|alert| {
-            alert.is_active() && alert.is_on(chart) && alert.instance_id == Some(instance_id)
+            alert.snapshot.is_none()
+                && alert.is_active()
+                && alert.is_on(chart)
+                && alert.instance_id == Some(instance_id)
         })
         .map(|alert| alert.id.to_string())
         .collect();
@@ -680,17 +682,19 @@ pub(super) fn report_of(
         settings: Some(PineStrategySettingsInfo {
             initial_capital: settings.initial_capital,
             quantity_type: match settings.quantity_type {
-                crate::pine::strategy::QuantityType::Fixed => QuantityKind::Fixed,
-                crate::pine::strategy::QuantityType::Cash => QuantityKind::Cash,
-                crate::pine::strategy::QuantityType::PercentOfEquity => {
+                degenview_pine::strategy::QuantityType::Fixed => QuantityKind::Fixed,
+                degenview_pine::strategy::QuantityType::Cash => QuantityKind::Cash,
+                degenview_pine::strategy::QuantityType::PercentOfEquity => {
                     QuantityKind::PercentOfEquity
                 }
             },
             quantity_value: settings.quantity_value,
             commission_type: match settings.commission_type {
-                crate::pine::strategy::CommissionType::Percent => CommissionKind::Percent,
-                crate::pine::strategy::CommissionType::CashPerOrder => CommissionKind::CashPerOrder,
-                crate::pine::strategy::CommissionType::CashPerContract => {
+                degenview_pine::strategy::CommissionType::Percent => CommissionKind::Percent,
+                degenview_pine::strategy::CommissionType::CashPerOrder => {
+                    CommissionKind::CashPerOrder
+                }
+                degenview_pine::strategy::CommissionType::CashPerContract => {
                     CommissionKind::CashPerContract
                 }
             },
@@ -748,9 +752,33 @@ pub(super) fn report_of(
     }
 }
 
-/// The scripts' alert subscriptions as stored, each with why it cannot run if the app found that
-/// it cannot. DegenView keeps no log of what they fired, so no history is invented: reading never
-/// runs a script or sends anything.
+/// The newest trigger events of every alert, up to [`RECENT_EVENTS`], as the one-line strings
+/// the wire format keeps (time, alert, market, timeframe). A message body, a delivery setting or a
+/// webhook destination is never part of them: the client only reads. A store that cannot answer
+/// leaves `event_history_available` false rather than returning an empty history.
+pub(super) fn attach_recent_events(result: &mut PineAlertsResult, store: &crate::store::Store) {
+    let Ok(history) = store.pine_alert_history() else {
+        return;
+    };
+    result.event_history_available = true;
+    result.recent_events = history
+        .into_iter()
+        .take(RECENT_EVENTS)
+        .map(|event| {
+            format!(
+                "{} · {} · {} · {}",
+                degenview_market_core::calendar::iso8601(event.timestamp_ms),
+                event.alert_id,
+                event.symbol_key,
+                event.timeframe
+            )
+        })
+        .collect();
+}
+
+const RECENT_EVENTS: usize = 50;
+
+/// Read-only projection. The caller attaches recent history from storage.
 pub fn pine_alerts(
     subscriptions: &[PineAlertSubscription],
     alert_runs: &PineSubscriptionHost,
@@ -769,7 +797,30 @@ pub fn pine_alerts(
                 timeframe: subscription.timeframe.clone(),
                 session: session_choice::id(session_choice::split(&subscription.symbol_key).1)
                     .to_owned(),
+                name: subscription
+                    .snapshot
+                    .as_ref()
+                    .map(|s| s.name.clone())
+                    .filter(|n| !n.is_empty())
+                    .unwrap_or_else(|| subscription.script_name.clone()),
+                revision: subscription.snapshot.as_ref().map(|s| s.revision),
+                selector: subscription.snapshot.as_ref().map(|s| match s.selector {
+                    crate::model::alert::pine::PineAlertSelector::AnyAlertCall => {
+                        "any_alert_call".to_owned()
+                    }
+                    crate::model::alert::pine::PineAlertSelector::Condition(site) => {
+                        format!("condition:{site}")
+                    }
+                    crate::model::alert::pine::PineAlertSelector::LegacyAll => {
+                        "legacy_all".to_owned()
+                    }
+                }),
                 state: match subscription.state {
+                    PineAlertState::Active if subscription.snapshot.is_none() => {
+                        ScriptAlertState::NeedsReview
+                    }
+                    PineAlertState::Triggered => ScriptAlertState::Triggered,
+                    PineAlertState::Expired => ScriptAlertState::Expired,
                     PineAlertState::Active => ScriptAlertState::Active,
                     PineAlertState::Paused => ScriptAlertState::Paused,
                     PineAlertState::ScriptChanged => ScriptAlertState::ScriptChanged,

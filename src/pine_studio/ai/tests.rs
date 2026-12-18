@@ -76,7 +76,7 @@ fn a_proposal_carries_the_diagnostics_count_of_its_script() {
     let diagnostic = |severity| Diagnostic {
         code: "X".into(),
         severity,
-        category: crate::pine::syntax::token::DiagnosticCategory::Semantic,
+        category: degenview_pine::syntax::token::DiagnosticCategory::Semantic,
         message: "m".into(),
         range: Default::default(),
     };

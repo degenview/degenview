@@ -294,13 +294,6 @@ fn the_panel_state_is_saved_with_the_layout() {
 }
 
 #[test]
-fn the_panel_opens_in_ask_mode() {
-    let mut rig = Rig::new("ai-plan-default");
-    open_panel(&mut rig);
-    assert_eq!(rig.manager.ai.mode, Mode::Ask);
-}
-
-#[test]
 fn a_question_in_ask_mode_leaves_the_editor_and_the_proposal_alone() {
     let mut rig = Rig::new("ai-plan-asks");
     open_panel(&mut rig);

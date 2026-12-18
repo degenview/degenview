@@ -106,6 +106,10 @@ impl WebhookTestState {
                 WebhookDeliveryError::MissingEndpoint => tr!("Webhook not found").to_owned(),
                 WebhookDeliveryError::DisabledEndpoint => tr!("Webhook is off").to_owned(),
                 WebhookDeliveryError::Timeout => seconds(*duration_secs),
+                // A test is sent at once and outlives no process: nothing to add to "Failed".
+                WebhookDeliveryError::QueueFull | WebhookDeliveryError::Interrupted => {
+                    return None;
+                }
             }),
         }
     }

@@ -64,14 +64,20 @@ impl ChartCard {
         // the body would otherwise add it to an offset that already counts it.
         self.keep_view_on_its_bars(candles);
         let widths = self.bar_widths(candles);
-        hub.deliver(
+        let before = self.viewport.horizontal;
+        let followed = hub.deliver(
             id,
             settings,
             &self
                 .sync_axis(market, candles)
                 .weighted(widths.as_deref(), self.reserved_slots()),
             &mut self.viewport.horizontal,
-        )
+        );
+        // Another chart's wheel zoom eases here too, instead of this chart jumping to its range.
+        if followed && hub.eased_for(id) && self.viewport.horizontal.visible != before.visible {
+            self.start_follow_ease(before, candles);
+        }
+        followed
     }
 
     /// Remembers the viewport as the frame's input starts from, once live bars have been
@@ -112,7 +118,11 @@ impl ChartCard {
         let change = self.sync_change.take();
         match change.filter(|_| settings.is_linked()) {
             Some(change) => {
-                hub.publish(id, change);
+                if self.wheel_zoom.is_some() {
+                    hub.publish_eased(id, change);
+                } else {
+                    hub.publish(id, change);
+                }
                 true
             }
             None => false,

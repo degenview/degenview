@@ -4,6 +4,7 @@ pub(in crate::workspace) mod autosave;
 pub(in crate::workspace) mod session;
 
 use super::chart::Chart;
+use super::chart::collection::AddChartOutcome;
 use super::drawing::merge_remote_markets;
 use super::layout::autosave::AutosaveState;
 use crate::i18n::tr;
@@ -12,10 +13,13 @@ use super::{ChartWorkspace, PersistedWorkspace, UnsavedBase};
 use crate::clock::now_ms;
 use crate::model::drawings::market::MarketDrawings;
 use crate::model::drawings::synced::SyncedDrawing;
-use crate::model::watchlist::new_id;
-use crate::model::{ChartConfig, ChartStudies, LayoutSnapshot, SavedView};
-use crate::ui::workspace::layout_prompts::{self, NameOutcome, NamePrompt, UnsavedChoice};
+use crate::model::watchlist::{WatchlistInstrument, new_id};
+use crate::model::{ChartConfig, ChartStudies, ChartSyncSettings, LayoutSnapshot, SavedView};
+use crate::ui::workspace::layout_prompts::{
+    self, NameOutcome, NamePrompt, PendingLayout, UnsavedChoice,
+};
 use degenview_chart_core::grid;
+use degenview_market_core::{DataSource, InstrumentId, Timeframe};
 use eframe::egui;
 
 impl ChartWorkspace {
@@ -35,6 +39,7 @@ impl ChartWorkspace {
             link: self.link,
             unsaved: self.unsaved_base(),
             shared: self.shared.unsaved.clone(),
+            start_blank: self.layout.start_blank,
         }
     }
 
@@ -244,12 +249,89 @@ impl ChartWorkspace {
             .find(|view| view.id == id)
     }
 
+    /// The most recently opened (or saved) layout, or the newest one when none has been opened on
+    /// this device yet (e.g. freshly imported or synced from another Mac).
+    fn last_saved_view(&self) -> Option<SavedView> {
+        self.load_saved_views().into_iter().max_by_key(|view| {
+            (
+                view.last_opened_at_ms.is_some(),
+                view.last_opened_at_ms.unwrap_or(view.created_at_ms),
+                view.created_at_ms,
+            )
+        })
+    }
+
+    /// When a market is opened into an empty unnamed tab, loads it into the last-used saved layout
+    /// (mirroring TradingView) instead of a blank unnamed workspace. Returns `None` when the tab
+    /// already has charts/a layout or no saved layouts exist.
+    pub(in crate::workspace) fn open_in_last_layout(
+        &mut self,
+        instrument: &InstrumentId,
+        ctx: &egui::Context,
+    ) -> Option<AddChartOutcome> {
+        if !self.charts.is_empty()
+            || self.layout.active_view_id.is_some()
+            || self.layout.start_blank
+        {
+            return None;
+        }
+        let view = self.last_saved_view()?;
+        self.restore_saved_view(&view, ctx);
+        let retarget = if instrument.source == DataSource::CoinMarketCap {
+            // CoinMarketCap gauges neither lead nor follow normal price charts: only retarget an
+            // existing gauge in the layout, never displace a price pane.
+            self.charts
+                .iter()
+                .find(|chart| chart.is_market() && chart.source == DataSource::CoinMarketCap)
+                .map(|chart| chart.id)
+        } else {
+            self.linked_target(instrument.source)
+                .or_else(|| self.symbol_leader())
+        };
+        let chart_id =
+            if let Some(existing) = self.charts.iter().find(|chart| {
+                InstrumentId::new(chart.source, &chart.symbol).is_same_market(instrument)
+            }) {
+                let id = existing.id;
+                self.focus_chart(id);
+                if self.sync.symbol && instrument.source != DataSource::CoinMarketCap {
+                    self.follow_symbol(id, ctx);
+                }
+                id
+            } else if let Some(target_id) = retarget {
+                let item = WatchlistInstrument::from_market(
+                    instrument.source,
+                    &instrument.symbol,
+                    &instrument.symbol,
+                );
+                if let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == target_id) {
+                    chart.replace_market(&item);
+                }
+                self.market_changed(target_id, ctx);
+                if self.sync.symbol && instrument.source != DataSource::CoinMarketCap {
+                    self.follow_symbol(target_id, ctx);
+                }
+                target_id
+            } else {
+                self.add_chart_with_symbol(&instrument.symbol, instrument.source, ctx);
+                self.charts.last().map_or(0, |chart| chart.id)
+            };
+        // Clean baseline so opening an asset in the last layout does not look unsaved or trigger
+        // Autosave to overwrite the layout's saved symbol until the user makes a change.
+        self.set_baseline();
+        self.layout.autosave = AutosaveState::default();
+        Some(AddChartOutcome {
+            chart_id,
+            created: true,
+        })
+    }
+
     /// The toolbar menu's "Save": save in place, or ask for a name the first time.
     pub(super) fn request_save(&mut self, ctx: &egui::Context) {
         if self.layout.active_view_id.is_some() {
             self.save_active(true);
         } else {
-            self.open_name_prompt(NamePrompt::Save { then_open: None }, ctx);
+            self.open_name_prompt(NamePrompt::Save { then: None }, ctx);
         }
     }
 
@@ -321,6 +403,7 @@ impl ChartWorkspace {
             Ok(()) => {
                 self.layout.active_view_id = Some(id);
                 self.layout.active_view_name = Some(name);
+                self.layout.start_blank = false;
                 self.share_in_new_layout(id, carried, previous.is_some());
                 self.mark_clean();
                 self.layout.autosave = AutosaveState::default();
@@ -394,16 +477,66 @@ impl ChartWorkspace {
 
     /// The menu's "open": write an autosave layout first, ask over unsaved changes, or apply.
     pub(super) fn request_open_saved_view(&mut self, id: u64, ctx: &egui::Context) {
+        self.request_pending_layout(PendingLayout::Open(id), ctx);
+    }
+
+    /// The menu's "New layout": flush autosave or ask over unsaved changes, then start a clean
+    /// unnamed layout on the focused market (or empty if none).
+    pub(super) fn request_new_layout(&mut self, ctx: &egui::Context) {
+        self.request_pending_layout(PendingLayout::New, ctx);
+    }
+
+    fn request_pending_layout(&mut self, pending: PendingLayout, ctx: &egui::Context) {
         if self.autosave_enabled() {
             if self.flush_autosave() {
-                self.apply_saved_view_by_id(id, ctx);
+                self.apply_pending_layout(pending, ctx);
             }
         } else if self.is_dirty() {
-            self.layout.pending_open_id = Some(id);
+            self.layout.pending = Some(pending);
             ctx.request_repaint();
         } else {
-            self.apply_saved_view_by_id(id, ctx);
+            self.apply_pending_layout(pending, ctx);
         }
+    }
+
+    fn apply_pending_layout(&mut self, pending: PendingLayout, ctx: &egui::Context) {
+        match pending {
+            PendingLayout::Open(id) => self.apply_saved_view_by_id(id, ctx),
+            PendingLayout::New => self.reset_to_new_layout(ctx),
+        }
+    }
+
+    fn reset_to_new_layout(&mut self, ctx: &egui::Context) {
+        let kept = self.focused_market_chart().map(Chart::market_state);
+        self.charts.clear();
+        self.columns.clear();
+        self.shared_timeframe = Timeframe::DAY_1;
+        self.focused = None;
+        self.replay.forget_source_chart();
+        self.sync = ChartSyncSettings::default();
+        self.sync_hub.reset();
+        self.drop_rulers();
+        self.forget_replaced_charts();
+        self.layout.active_view_id = None;
+        self.layout.active_view_name = None;
+        self.layout.start_blank = true;
+        self.drop_unsaved_shared();
+        if let Some(market) = kept {
+            let id = self.fresh_id();
+            let mut chart = self.new_chart(id, market.symbol, market.source, ctx);
+            chart.chart.set_title(market.title);
+            chart.image_url = market.image_url;
+            chart.pm_series = market.pm_series;
+            if !chart.pm_series.is_empty() {
+                chart.fetch(Timeframe::DAY_1, ctx);
+            }
+            self.charts.push(chart);
+            self.place_in_grid(id);
+            self.focused = Some(id);
+        }
+        self.follow_shared_drawings();
+        self.set_baseline();
+        self.layout.autosave = AutosaveState::default();
     }
 
     fn apply_saved_view_by_id(&mut self, id: u64, ctx: &egui::Context) {
@@ -488,8 +621,9 @@ impl ChartWorkspace {
         self.grid_resize = None;
     }
 
-    /// Rebuilds the workspace from a saved layout; the one place a layout is applied.
-    fn apply_saved_view(&mut self, view: &SavedView, ctx: &egui::Context) {
+    /// Rebuilds the workspace's charts, grid and active-layout identity from `view`, without
+    /// setting the dirty baseline or touching `last_opened_at_ms`.
+    fn restore_saved_view(&mut self, view: &SavedView, ctx: &egui::Context) {
         self.charts.clear();
         for saved in &view.charts {
             self.charts
@@ -508,8 +642,14 @@ impl ChartWorkspace {
         self.forget_replaced_charts();
         self.layout.active_view_id = Some(view.id);
         self.layout.active_view_name = Some(view.name.clone());
+        self.layout.start_blank = false;
         self.drop_unsaved_shared();
         self.follow_shared_drawings();
+    }
+
+    /// Rebuilds the workspace from a saved layout; the one place a layout is applied.
+    fn apply_saved_view(&mut self, view: &SavedView, ctx: &egui::Context) {
+        self.restore_saved_view(view, ctx);
         self.set_baseline();
         self.layout.autosave = AutosaveState::default();
         let _ = self.update_active_view(|opened| opened.last_opened_at_ms = Some(now_ms()));
@@ -533,12 +673,12 @@ impl ChartWorkspace {
                 Some(NameOutcome::Confirm(name)) => {
                     self.close_name_prompt();
                     match prompt {
-                        NamePrompt::Save { then_open } => {
+                        NamePrompt::Save { then } => {
                             if self.save_named(name, None)
-                                && let Some(id) = then_open
+                                && let Some(pending) = then
                             {
-                                self.layout.pending_open_id = None;
-                                self.apply_saved_view_by_id(id, ctx);
+                                self.layout.pending = None;
+                                self.apply_pending_layout(pending, ctx);
                             }
                         }
                         NamePrompt::Copy => self.copy_layout(name),
@@ -547,13 +687,13 @@ impl ChartWorkspace {
                 }
                 Some(NameOutcome::Cancel) => {
                     self.close_name_prompt();
-                    self.layout.pending_open_id = None;
+                    self.layout.pending = None;
                 }
                 None => {}
             }
             return;
         }
-        let Some(id) = self.layout.pending_open_id else {
+        let Some(pending) = self.layout.pending else {
             return;
         };
         let name = self
@@ -564,23 +704,23 @@ impl ChartWorkspace {
         match layout_prompts::show_unsaved(ctx, &name) {
             Some(UnsavedChoice::Save) => {
                 if self.layout.active_view_id.is_none() {
-                    // The first save needs a name; opening follows it.
+                    // The first save needs a name; switching follows it.
                     self.open_name_prompt(
                         NamePrompt::Save {
-                            then_open: Some(id),
+                            then: Some(pending),
                         },
                         ctx,
                     );
                 } else if self.save_active(true) {
-                    self.layout.pending_open_id = None;
-                    self.apply_saved_view_by_id(id, ctx);
+                    self.layout.pending = None;
+                    self.apply_pending_layout(pending, ctx);
                 }
             }
             Some(UnsavedChoice::Discard) => {
-                self.layout.pending_open_id = None;
-                self.apply_saved_view_by_id(id, ctx);
+                self.layout.pending = None;
+                self.apply_pending_layout(pending, ctx);
             }
-            Some(UnsavedChoice::Cancel) => self.layout.pending_open_id = None,
+            Some(UnsavedChoice::Cancel) => self.layout.pending = None,
             None => {}
         }
     }
@@ -1154,8 +1294,8 @@ mod tests {
 
         workspace.request_open_saved_view(other, &eframe::egui::Context::default());
         assert_eq!(
-            workspace.layout.pending_open_id,
-            Some(other),
+            workspace.layout.pending,
+            Some(PendingLayout::Open(other)),
             "it asks first"
         );
         assert_eq!(live_ids(&workspace, chart), [1, 2], "nothing is dropped");
@@ -1292,6 +1432,300 @@ mod tests {
             assert_eq!(restored.watchlist_pane.shows_detail(), shows_detail);
             assert!(restored.watchlist_pane.is_visible());
         }
+    }
+
+    #[test]
+    fn opening_an_asset_on_an_empty_tab_loads_into_the_last_used_layout() {
+        let ctx = egui::Context::default();
+        let mut first_tab = empty_workspace(1);
+        first_tab.shared_timeframe = Timeframe::HOUR_4;
+        let btc = chart_with_drawings(&mut first_tab, "BTCUSDT", &[]);
+        first_tab.charts[0].indicators.show_ema = true;
+        assert!(first_tab.save_named("Older".to_owned(), None));
+        let older_id = first_tab.layout.active_view_id.unwrap();
+
+        // Save a second layout, then bump the first layout's last_opened_at_ms so it is newest.
+        first_tab.shared_timeframe = Timeframe::MINUTE_15;
+        first_tab.charts[0].indicators.show_ema = false;
+        assert!(first_tab.save_named("Newer".to_owned(), Some(true)));
+        let newer_id = first_tab.layout.active_view_id.unwrap();
+        {
+            let store = lock(&first_tab.store);
+            let mut views = store.saved_views();
+            for view in &mut views {
+                if view.id == older_id {
+                    view.last_opened_at_ms = Some(5_000);
+                } else if view.id == newer_id {
+                    view.last_opened_at_ms = Some(1_000);
+                }
+            }
+            store.replace_saved_views(&views).unwrap();
+        }
+
+        // Open a fresh empty tab sharing the same store and pick SOLUSDT.
+        let mut fresh = ChartWorkspace::empty(
+            2,
+            Timeframe::DAY_1,
+            std::sync::Arc::clone(&first_tab.watchlist),
+            first_tab.quote_book.clone(),
+            first_tab.quote_coordinator.clone(),
+            first_tab.store.clone(),
+        );
+        let outcome = fresh.add_chart_for(&InstrumentId::new(DataSource::Binance, "SOLUSDT"), &ctx);
+        assert!(outcome.created);
+        assert_eq!(fresh.layout.active_view_id, Some(older_id));
+        assert_eq!(fresh.layout.active_view_name.as_deref(), Some("Older"));
+        assert_eq!(fresh.shared_timeframe, Timeframe::HOUR_4);
+        assert_eq!(fresh.charts.len(), 1);
+        assert_eq!(fresh.charts[0].symbol, "SOLUSDT");
+        assert!(fresh.charts[0].indicators.show_ema);
+        assert!(
+            !fresh.is_dirty(),
+            "opening into the last layout starts clean"
+        );
+        // The stored layout keeps its saved symbol until the user edits and saves.
+        let stored_older = first_tab
+            .load_saved_views()
+            .into_iter()
+            .find(|view| view.id == older_id)
+            .unwrap();
+        assert_eq!(stored_older.charts[0].symbol, "BTCUSDT");
+        assert_eq!(btc, 1);
+    }
+
+    #[test]
+    fn opening_an_asset_falls_back_to_most_recently_created_when_none_was_opened() {
+        let ctx = egui::Context::default();
+        let mut tab = empty_workspace(1);
+        chart_with_drawings(&mut tab, "BTCUSDT", &[]);
+        tab.shared_timeframe = Timeframe::HOUR_1;
+        assert!(tab.save_named("Imported A".to_owned(), None));
+        let a_id = tab.layout.active_view_id.unwrap();
+        tab.shared_timeframe = Timeframe::HOUR_4;
+        assert!(tab.save_named("Imported B".to_owned(), None));
+        let b_id = tab.layout.active_view_id.unwrap();
+        {
+            let store = lock(&tab.store);
+            let mut views = store.saved_views();
+            for view in &mut views {
+                view.last_opened_at_ms = None;
+                view.created_at_ms = if view.id == a_id { 100 } else { 200 };
+            }
+            store.replace_saved_views(&views).unwrap();
+        }
+
+        let mut fresh = ChartWorkspace::empty(
+            2,
+            Timeframe::DAY_1,
+            std::sync::Arc::clone(&tab.watchlist),
+            tab.quote_book.clone(),
+            tab.quote_coordinator.clone(),
+            tab.store.clone(),
+        );
+        fresh.add_chart_for(&InstrumentId::new(DataSource::Binance, "ETHUSDT"), &ctx);
+        assert_eq!(fresh.layout.active_view_id, Some(b_id));
+        assert_eq!(fresh.shared_timeframe, Timeframe::HOUR_4);
+        assert_eq!(fresh.charts[0].symbol, "ETHUSDT");
+    }
+
+    #[test]
+    fn opening_an_asset_into_a_linked_multi_chart_layout_updates_every_linked_pane() {
+        let ctx = egui::Context::default();
+        let mut tab = empty_workspace(1);
+        chart_with_drawings(&mut tab, "BTCUSDT", &[]);
+        chart_with_drawings(&mut tab, "ETHUSDT", &[]);
+        tab.sync.symbol = true;
+        assert!(tab.save_named("Multi".to_owned(), None));
+
+        let mut fresh = ChartWorkspace::empty(
+            2,
+            Timeframe::DAY_1,
+            std::sync::Arc::clone(&tab.watchlist),
+            tab.quote_book.clone(),
+            tab.quote_coordinator.clone(),
+            tab.store.clone(),
+        );
+        fresh.add_chart_for(&InstrumentId::new(DataSource::Binance, "SOLUSDT"), &ctx);
+        assert_eq!(fresh.charts.len(), 2);
+        assert_eq!(fresh.charts[0].symbol, "SOLUSDT");
+        assert_eq!(fresh.charts[1].symbol, "SOLUSDT");
+        assert!(!fresh.is_dirty());
+    }
+
+    #[test]
+    fn opening_a_watchlist_item_in_a_new_tab_uses_the_last_layout() {
+        let ctx = egui::Context::default();
+        let mut tab = empty_workspace(1);
+        tab.shared_timeframe = Timeframe::HOUR_4;
+        chart_with_drawings(&mut tab, "BTCUSDT", &[]);
+        tab.charts[0].indicators.show_ema = true;
+        tab.charts[0]
+            .chart
+            .add_pine_instance(None, "My Script", "plot(close)");
+        assert!(tab.save_named("Swing".to_owned(), None));
+        let swing_id = tab.layout.active_view_id.unwrap();
+
+        let item = WatchlistInstrument::from_market(DataSource::Binance, "SOLUSDT", "SOLUSDT");
+        let opened = ChartWorkspace::new_for_watchlist(
+            2,
+            &item,
+            std::sync::Arc::clone(&tab.watchlist),
+            tab.quote_book.clone(),
+            tab.quote_coordinator.clone(),
+            tab.store.clone(),
+            &ctx,
+        );
+        assert_eq!(opened.layout.active_view_id, Some(swing_id));
+        assert_eq!(opened.shared_timeframe, Timeframe::HOUR_4);
+        assert_eq!(opened.charts.len(), 1);
+        assert_eq!(opened.charts[0].symbol, "SOLUSDT");
+        assert!(opened.charts[0].indicators.show_ema);
+        assert_eq!(opened.charts[0].chart.pine_instances().len(), 1);
+        assert!(!opened.is_dirty());
+    }
+
+    #[test]
+    fn new_layout_resets_to_an_unnamed_clean_chart_on_the_focused_market() {
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(8);
+        workspace.shared_timeframe = Timeframe::HOUR_4;
+        let btc = chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
+        let eth = chart_with_drawings(&mut workspace, "ETHUSDT", &[]);
+        workspace.charts[0].indicators.show_ema = true;
+        workspace.focused = Some(eth);
+        assert!(workspace.save_named("Busy".to_owned(), None));
+        assert_eq!(btc, 1);
+
+        workspace.request_new_layout(&ctx);
+        assert_eq!(workspace.layout.active_view_id, None);
+        assert_eq!(workspace.layout.active_view_name, None);
+        assert_eq!(workspace.shared_timeframe, Timeframe::DAY_1);
+        assert_eq!(workspace.charts.len(), 1);
+        assert_eq!(workspace.charts[0].symbol, "ETHUSDT");
+        assert!(!workspace.charts[0].indicators.show_ema);
+        assert!(!workspace.is_dirty());
+    }
+
+    #[test]
+    fn new_layout_asks_before_discarding_unsaved_changes() {
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(8);
+        chart_with_drawings(&mut workspace, "BTCUSDT", &[]);
+        assert!(workspace.save_named("Manual".to_owned(), None));
+        workspace.charts[0].indicators.show_ema = true;
+        assert!(workspace.is_dirty());
+
+        workspace.request_new_layout(&ctx);
+        assert_eq!(workspace.layout.pending, Some(PendingLayout::New));
+        assert!(workspace.layout.active_view_id.is_some());
+    }
+
+    #[test]
+    fn new_layout_with_no_focused_market_keeps_the_next_asset_unnamed() {
+        let ctx = egui::Context::default();
+        let mut saved = empty_workspace(1);
+        saved.shared_timeframe = Timeframe::HOUR_4;
+        chart_with_drawings(&mut saved, "BTCUSDT", &[]);
+        saved.charts[0].indicators.show_ema = true;
+        assert!(saved.save_named("Swing".to_owned(), None));
+
+        // On an empty tab (no focused market), choosing New layout opts out of the last layout
+        // so the next picked asset starts in a clean unnamed workspace instead of reloading Swing.
+        let mut fresh = ChartWorkspace::empty(
+            2,
+            Timeframe::DAY_1,
+            std::sync::Arc::clone(&saved.watchlist),
+            saved.quote_book.clone(),
+            saved.quote_coordinator.clone(),
+            saved.store.clone(),
+        );
+        fresh.request_new_layout(&ctx);
+        fresh.add_chart_for(&InstrumentId::new(DataSource::Binance, "SOLUSDT"), &ctx);
+        assert_eq!(fresh.layout.active_view_id, None);
+        assert_eq!(fresh.layout.active_view_name, None);
+        assert_eq!(fresh.shared_timeframe, Timeframe::DAY_1);
+        assert_eq!(fresh.charts.len(), 1);
+        assert_eq!(fresh.charts[0].symbol, "SOLUSDT");
+        assert!(!fresh.charts[0].indicators.show_ema);
+    }
+
+    #[test]
+    fn new_layout_choice_on_an_empty_tab_survives_a_restart() {
+        let ctx = egui::Context::default();
+        let mut saved = empty_workspace(1);
+        saved.shared_timeframe = Timeframe::HOUR_4;
+        chart_with_drawings(&mut saved, "BTCUSDT", &[]);
+        saved.charts[0].indicators.show_ema = true;
+        assert!(saved.save_named("Swing".to_owned(), None));
+
+        let mut fresh = ChartWorkspace::empty(
+            2,
+            Timeframe::DAY_1,
+            std::sync::Arc::clone(&saved.watchlist),
+            saved.quote_book.clone(),
+            saved.quote_coordinator.clone(),
+            saved.store.clone(),
+        );
+        fresh.request_new_layout(&ctx);
+        let mut restored = restart(&fresh);
+        restored.add_chart_for(&InstrumentId::new(DataSource::Binance, "SOLUSDT"), &ctx);
+        assert_eq!(restored.layout.active_view_id, None);
+        assert_eq!(restored.shared_timeframe, Timeframe::DAY_1);
+        assert_eq!(restored.charts.len(), 1);
+        assert_eq!(restored.charts[0].symbol, "SOLUSDT");
+        assert!(!restored.charts[0].indicators.show_ema);
+    }
+
+    #[test]
+    fn adding_a_chart_to_a_linked_workspace_leaves_existing_panes_alone() {
+        use degenview_market::venue::search::SearchResult;
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(1);
+        workspace.add_chart_with_symbol("BTCUSDT", DataSource::Binance, &ctx);
+        workspace.add_chart_with_symbol("BTCUSDT", DataSource::Binance, &ctx);
+        workspace.sync.symbol = true;
+        assert!(workspace.save_named("Linked".to_owned(), None));
+
+        workspace.add_from_search(
+            &SearchResult::new(DataSource::Binance, "ETHUSDT", "ETHUSDT"),
+            &ctx,
+        );
+        let symbols: Vec<&str> = workspace.charts.iter().map(|c| c.symbol.as_str()).collect();
+        assert_eq!(symbols, ["BTCUSDT", "BTCUSDT", "ETHUSDT"]);
+
+        let sol = WatchlistInstrument::from_market(DataSource::Binance, "SOLUSDT", "SOLUSDT");
+        workspace.add_chart_from_instrument(&sol, &ctx);
+        let symbols: Vec<&str> = workspace.charts.iter().map(|c| c.symbol.as_str()).collect();
+        assert_eq!(symbols, ["BTCUSDT", "BTCUSDT", "ETHUSDT", "SOLUSDT"]);
+    }
+
+    #[test]
+    fn opening_a_coinmarketcap_gauge_on_an_empty_tab_keeps_linked_price_panes() {
+        let ctx = egui::Context::default();
+        let mut tab = empty_workspace(1);
+        chart_with_drawings(&mut tab, "BTCUSDT", &[]);
+        chart_with_drawings(&mut tab, "ETHUSDT", &[]);
+        tab.sync.symbol = true;
+        assert!(tab.save_named("Linked".to_owned(), None));
+
+        let mut fresh = ChartWorkspace::empty(
+            2,
+            Timeframe::DAY_1,
+            std::sync::Arc::clone(&tab.watchlist),
+            tab.quote_book.clone(),
+            tab.quote_coordinator.clone(),
+            tab.store.clone(),
+        );
+        let gauge = InstrumentId::new(DataSource::CoinMarketCap, "fear-greed");
+        let outcome = fresh.add_chart_for(&gauge, &ctx);
+        assert!(outcome.created);
+        assert_eq!(fresh.charts.len(), 3);
+        assert_eq!(fresh.charts[0].symbol, "BTCUSDT");
+        assert_eq!(fresh.charts[1].symbol, "ETHUSDT");
+        assert_eq!(fresh.charts[2].source, DataSource::CoinMarketCap);
+        assert_eq!(fresh.charts[2].symbol, "fear-greed");
+        assert_eq!(fresh.focused, Some(outcome.chart_id));
+        assert!(!fresh.is_dirty());
     }
 }
 

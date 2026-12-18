@@ -154,6 +154,7 @@ fn chart_pattern(
                 push: curves::normal_up(from, to),
                 edge: vec2(0.0, 0.0),
                 on_select: false,
+                on_lines: 0..0,
             });
         }
     }
@@ -185,6 +186,7 @@ fn pivot_label(at: Pos2, text: String, look: LabelLook, high: bool, inverted: bo
         push: vec2(0.0, if high != inverted { -1.0 } else { 1.0 }),
         edge: vec2(0.0, 0.0),
         on_select: false,
+        on_lines: 0..0,
     }
 }
 

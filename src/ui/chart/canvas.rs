@@ -52,6 +52,8 @@ pub struct CanvasStyle {
     pub separator: Option<LineStyle>,
     pub crosshair: LineStyle,
     pub watermark: Color32,
+    /// Whether the DegenView mark stands in the corner of the lowest pane.
+    pub brand_mark: bool,
     pub text_color: Color32,
     /// The price axis' size in points; the time axis reads one smaller.
     pub price_size: f32,
@@ -72,6 +74,8 @@ pub struct Restyle {
     /// Draw neither grid.
     pub hide_grid: bool,
     pub hide_watermark: bool,
+    /// Leave out the DegenView mark in the pane's corner (a picture that carries its own).
+    pub hide_brand_mark: bool,
     /// How much larger the axis text is drawn (the axes grow with it); `1.0` is the settings'.
     pub text_scale: f32,
 }
@@ -81,6 +85,7 @@ impl Default for Restyle {
         Self {
             hide_grid: false,
             hide_watermark: false,
+            hide_brand_mark: false,
             text_scale: 1.0,
         }
     }
@@ -183,6 +188,7 @@ impl CanvasStyle {
             )
             .expect("a crosshair is always drawn"),
             watermark: canvas.watermark.color.map_or(colors.ink, rgba),
+            brand_mark: true,
             text_color: canvas.scales.text_color.map_or(colors.text, rgba),
             price_size: size.points(),
             time_size: size.time_points(),
@@ -202,6 +208,9 @@ impl CanvasStyle {
         }
         if restyle.hide_watermark {
             self.watermark = Color32::TRANSPARENT;
+        }
+        if restyle.hide_brand_mark {
+            self.brand_mark = false;
         }
         if restyle.text_scale.is_finite() && restyle.text_scale > 0.0 {
             self.price_size *= restyle.text_scale;
@@ -275,16 +284,123 @@ pub fn dash_pattern(dash: LineDash, width: f32) -> Option<(f32, f32)> {
     }
 }
 
-/// `path` broken into dashes. Each one is a path of its own, not egui's `LineSegment`: egui
-/// snaps a level or upright segment to pixel centres after pulling its ends in, which shrinks a
-/// dash of one physical pixel (a dot on a 1× display) to nothing.
-pub fn dashed(path: &[Pos2], stroke: Stroke, dash: f32, gap: f32) -> impl Iterator<Item = Shape> {
-    Shape::dashed_line(path, stroke, dash, gap)
-        .into_iter()
-        .map(|piece| match piece {
-            Shape::LineSegment { points, stroke } => Shape::line(points.to_vec(), stroke),
-            other => other,
-        })
+/// `path` broken into dashes, as far as `clip` shows them. Each one is a path of its own, not
+/// egui's `LineSegment`: egui snaps a level or upright segment to pixel centres after pulling its
+/// ends in, which shrinks a dash of one physical pixel (a dot on a 1× display) to nothing.
+///
+/// Only what lies within a dash and a gap of `clip` is broken up. A line may run far from the
+/// plot (a script's line at a price the scale does not fit, see "Scale price chart only"), and
+/// dashing its whole length would make a shape for every dash of it: millions, and gigabytes.
+/// Each piece is started on a whole period of the pattern, so the dashes that are shown are the
+/// ones the unclipped line would have, and panning does not move them.
+pub fn dashed(
+    path: &[Pos2],
+    clip: Rect,
+    stroke: Stroke,
+    dash: f32,
+    gap: f32,
+) -> impl Iterator<Item = Shape> {
+    let period = dash + gap;
+    let region = clip.expand(stroke.width + period);
+    let mut shapes = Vec::new();
+    if path.len() >= 2
+        && period > 0.0
+        && path.iter().all(|point| point.is_finite())
+        && region.is_finite()
+    {
+        let mut along = Vec::with_capacity(path.len());
+        along.push(0.0_f32);
+        for pair in path.windows(2) {
+            along.push(along[along.len() - 1] + (pair[1] - pair[0]).length());
+        }
+        for (from, to) in shown_runs(path, &along, region) {
+            // From the start of the pattern period the run begins in, so its dashes are the line's.
+            let from = (from / period).floor() * period;
+            let piece = path_between(path, &along, from, to);
+            shapes.extend(Shape::dashed_line(&piece, stroke, dash, gap));
+        }
+    }
+    shapes.into_iter().map(|piece| match piece {
+        Shape::LineSegment { points, stroke } => Shape::line(points.to_vec(), stroke),
+        other => other,
+    })
+}
+
+/// The stretches of `path`, as distances along it, that lie within `region`. `along` holds the
+/// distance of each vertex.
+fn shown_runs(path: &[Pos2], along: &[f32], region: Rect) -> Vec<(f32, f32)> {
+    let mut runs: Vec<(f32, f32)> = Vec::new();
+    // Whether the last stretch ran to the end of its segment, so the next one can join it.
+    let mut open = false;
+    for (index, pair) in path.windows(2).enumerate() {
+        let Some((enter, leave)) = clip_segment(pair[0], pair[1], region) else {
+            open = false;
+            continue;
+        };
+        let length = along[index + 1] - along[index];
+        let (start, end) = (along[index] + enter * length, along[index] + leave * length);
+        match runs.last_mut() {
+            Some(last) if open && enter == 0.0 => last.1 = end,
+            _ => runs.push((start, end)),
+        }
+        open = leave == 1.0;
+    }
+    runs
+}
+
+/// The share of `from → to`, from `enter` to `leave` (each 0 to 1), that is inside `rect`
+/// (Liang–Barsky), or `None` when none of it is.
+fn clip_segment(from: Pos2, to: Pos2, rect: Rect) -> Option<(f32, f32)> {
+    let (mut enter, mut leave) = (0.0_f32, 1.0_f32);
+    let delta = to - from;
+    for (direction, distance) in [
+        (-delta.x, from.x - rect.min.x),
+        (delta.x, rect.max.x - from.x),
+        (-delta.y, from.y - rect.min.y),
+        (delta.y, rect.max.y - from.y),
+    ] {
+        if direction == 0.0 {
+            if distance < 0.0 {
+                return None;
+            }
+            continue;
+        }
+        let share = distance / direction;
+        if direction < 0.0 {
+            enter = enter.max(share);
+        } else {
+            leave = leave.min(share);
+        }
+        if enter > leave {
+            return None;
+        }
+    }
+    Some((enter, leave))
+}
+
+/// The part of `path` between the distances `from` and `to` along it.
+fn path_between(path: &[Pos2], along: &[f32], from: f32, to: f32) -> Vec<Pos2> {
+    let at = |distance: f32| {
+        let index = along
+            .partition_point(|&reached| reached <= distance)
+            .clamp(1, path.len() - 1);
+        let span = along[index] - along[index - 1];
+        if span <= 0.0 {
+            path[index]
+        } else {
+            let share = ((distance - along[index - 1]) / span).clamp(0.0, 1.0);
+            path[index - 1] + (path[index] - path[index - 1]) * share
+        }
+    };
+    let mut piece = vec![at(from)];
+    piece.extend(
+        path.iter()
+            .zip(along)
+            .filter(|&(_, &reached)| reached > from && reached < to)
+            .map(|(point, _)| *point),
+    );
+    piece.push(at(to));
+    piece
 }
 
 /// Draws `from → to` in `style`.
@@ -297,7 +413,13 @@ pub fn stroke_segment(painter: &Painter, from: Pos2, to: Pos2, style: LineStyle)
             painter.line_segment([from, to], style.stroke);
         }
         Some((dash, gap)) => {
-            painter.extend(dashed(&[from, to], style.stroke, dash, gap));
+            painter.extend(dashed(
+                &[from, to],
+                painter.clip_rect(),
+                style.stroke,
+                dash,
+                gap,
+            ));
         }
     }
 }
@@ -428,7 +550,7 @@ pub fn paint_watermark(painter: &Painter, plot: Rect, title: &str, subtitle: &st
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::chart::canvas::WatermarkMode;
+
     use eframe::egui::{self, Vec2};
 
     fn ctx_with<R>(run: impl FnOnce(&Painter) -> R) -> (R, Vec<egui::epaint::ClippedShape>) {
@@ -663,6 +785,113 @@ mod tests {
         assert_eq!((segments[1][0].y, segments[1][1].y), (5.0, 50.0));
     }
 
+    fn dash_ends(shapes: impl Iterator<Item = Shape>) -> Vec<[Pos2; 2]> {
+        shapes
+            .map(|shape| match shape {
+                Shape::Path(path) => [path.points[0], path.points[1]],
+                other => panic!("a dash is a path, not {other:?}"),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_dashed_line_far_off_the_plot_makes_only_the_dashes_that_could_show() {
+        let clip = Rect::from_min_size(Pos2::ZERO, Vec2::new(500.0, 300.0));
+        let stroke = Stroke::new(1.0, Color32::WHITE);
+        // A script's line at a price the scale does not fit: ten million points up, crossing the
+        // plot on its way. Dashing all of it would be a million shapes.
+        let tall = [Pos2::new(250.0, 1.0e7), Pos2::new(250.0, -1.0e7)];
+        let shapes: Vec<_> = dashed(&tall, clip, stroke, 7.0, 4.0).collect();
+        assert!(shapes.len() < 100, "{} dashes", shapes.len());
+        // One entirely beside the plot makes none.
+        let beside = [Pos2::new(5_000.0, 1.0e7), Pos2::new(5_000.0, -1.0e7)];
+        assert_eq!(dashed(&beside, clip, stroke, 7.0, 4.0).count(), 0);
+        // A line that is not finite makes none either, and does not hang.
+        let broken = [Pos2::new(0.0, f32::NAN), Pos2::new(1.0, 1.0)];
+        assert_eq!(dashed(&broken, clip, stroke, 7.0, 4.0).count(), 0);
+    }
+
+    #[test]
+    fn clipping_leaves_the_dashes_where_the_whole_line_has_them() {
+        let clip = Rect::from_min_max(Pos2::new(2_000.0, -10.0), Pos2::new(2_100.0, 10.0));
+        let stroke = Stroke::new(1.0, Color32::WHITE);
+        // Bent twice, so the pattern has to run on round the corners: the line goes out of the
+        // clip and back in.
+        let path = [
+            Pos2::new(0.0, 0.0),
+            Pos2::new(2_050.0, 0.0),
+            Pos2::new(2_050.0, 300.0),
+            Pos2::new(2_300.0, 300.0),
+            Pos2::new(2_300.0, 0.0),
+            Pos2::new(4_000.0, 0.0),
+        ];
+        let everything = Rect::from_min_max(
+            Pos2::new(-50_000.0, -50_000.0),
+            Pos2::new(50_000.0, 50_000.0),
+        );
+        let whole = dash_ends(dashed(&path, everything, stroke, 7.0, 4.0));
+        let near = |a: Pos2, b: Pos2| (a - b).length() < 0.01;
+        let shown = |dash: &[Pos2; 2]| clip.intersects(Rect::from_two_pos(dash[0], dash[1]));
+        let clipped = dash_ends(dashed(&path, clip, stroke, 7.0, 4.0));
+        let expected: Vec<_> = whole.iter().filter(|dash| shown(dash)).collect();
+        let got: Vec<_> = clipped.iter().filter(|dash| shown(dash)).collect();
+        assert!(!expected.is_empty());
+        assert_eq!(expected.len(), got.len());
+        for (a, b) in expected.iter().zip(&got) {
+            assert!(near(a[0], b[0]) && near(a[1], b[1]), "{a:?} against {b:?}");
+        }
+        assert!(clipped.len() < whole.len());
+    }
+
+    #[test]
+    fn clipped_dashes_match_the_whole_line_for_random_paths() {
+        // A fixed-seed generator, so a failure repeats.
+        let mut state = 0x2545_F491_4F6C_DD1D_u64;
+        let mut next = move |low: f32, high: f32| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            low + (state >> 40) as f32 / (1u64 << 24) as f32 * (high - low)
+        };
+        let everything = Rect::from_min_max(Pos2::new(-1.0e6, -1.0e6), Pos2::new(1.0e6, 1.0e6));
+        let stroke = Stroke::new(1.0, Color32::WHITE);
+        for case in 0..300 {
+            let points = 2 + (next(0.0, 6.0) as usize);
+            let path: Vec<Pos2> = (0..points)
+                .map(|_| Pos2::new(next(-3_000.0, 3_000.0), next(-3_000.0, 3_000.0)))
+                .collect();
+            let (dash, gap) = (next(1.0, 12.0), next(1.0, 8.0));
+            let left = next(-1_000.0, 500.0);
+            let top = next(-1_000.0, 500.0);
+            let clip = Rect::from_min_size(
+                Pos2::new(left, top),
+                Vec2::new(next(20.0, 800.0), next(20.0, 600.0)),
+            );
+            let whole = dash_ends(dashed(&path, everything, stroke, dash, gap));
+            let clipped = dash_ends(dashed(&path, clip, stroke, dash, gap));
+            // Every dash that touches the clip must be the whole line's, and none may be missing.
+            // egui adds the dash lengths up in f32 along the whole line, so far from its start it
+            // drifts by a tenth of a pixel: that is the tolerance.
+            let inside = clip.shrink(1.0);
+            let touches = |d: &[Pos2; 2]| inside.intersects(Rect::from_two_pos(d[0], d[1]));
+            let same = |a: &[Pos2; 2], b: &[Pos2; 2]| {
+                (a[0] - b[0]).length() < 0.5 && (a[1] - b[1]).length() < 0.5
+            };
+            for dash in whole.iter().filter(|d| touches(d)) {
+                assert!(
+                    clipped.iter().any(|d| same(d, dash)),
+                    "case {case}: the line has {dash:?} but the clipped one lacks it: {path:?} {dash:?} {clip:?}"
+                );
+            }
+            for dash in clipped.iter().filter(|d| touches(d)) {
+                assert!(
+                    whole.iter().any(|d| same(d, dash)),
+                    "case {case}: the clipped line has {dash:?} but the whole one lacks it"
+                );
+            }
+        }
+    }
+
     #[test]
     fn dashed_lines_break_into_several_pieces_within_their_extent() {
         let style = LineStyle {
@@ -753,6 +982,21 @@ mod tests {
     }
 
     #[test]
+    fn the_brand_mark_is_on_until_a_picture_that_carries_its_own_leaves_it_out() {
+        let style = CanvasStyle::resolve_with(&ChartCanvas::default(), dark());
+        assert!(style.brand_mark);
+        assert!(style.restyled(Restyle::default()).brand_mark);
+        let hidden = style.restyled(Restyle {
+            hide_brand_mark: true,
+            ..Restyle::default()
+        });
+        assert!(!hidden.brand_mark);
+        // Only the mark: the grid and the watermark stay as the settings have them.
+        assert_eq!(hidden.watermark, style.watermark);
+        assert_eq!(hidden.horizontal_grid, style.horizontal_grid);
+    }
+
+    #[test]
     fn the_watermark_fits_the_plot_and_vanishes_when_unreadable() {
         // A title 400 wide and 80 tall at the largest size, in a roomy plot: the largest size.
         assert_eq!(watermark_size(2000.0, 1000.0, 400.0, 80.0), Some(72.0));
@@ -815,11 +1059,5 @@ mod tests {
             );
         });
         assert!(shapes.is_empty());
-    }
-
-    #[test]
-    fn watermark_modes_decide_by_replay() {
-        assert!(WatermarkMode::Symbol.shows(false));
-        assert!(!WatermarkMode::Replay.shows(false));
     }
 }

@@ -100,6 +100,24 @@ fn the_countdown_is_written_only_when_it_is_not_the_default() {
 }
 
 #[test]
+fn scaling_the_price_chart_only_is_off_by_default_and_written_only_when_set() {
+    let key = |canvas: ChartCanvas| {
+        serde_json::to_value(canvas)
+            .expect("serialize")
+            .get("scale_chart_only")
+            .cloned()
+    };
+    assert!(!ChartCanvas::default().scale_chart_only);
+    assert_eq!(key(ChartCanvas::default()), None);
+    let mut only = ChartCanvas::default();
+    only.scale_chart_only = true;
+    assert_eq!(key(only), Some(serde_json::Value::Bool(true)));
+    let row = serde_json::to_value(only).expect("serialize");
+    let restored: ChartCanvas = serde_json::from_value(row).expect("decode");
+    assert!(restored.scale_chart_only);
+}
+
+#[test]
 fn event_markers_are_written_only_when_changed_and_default_to_shown() {
     let key = |canvas: ChartCanvas| {
         serde_json::to_value(canvas)
@@ -129,18 +147,6 @@ fn a_canvas_with_only_some_fields_fills_the_rest_with_defaults() {
 }
 
 // MARK: Enums
-
-#[test]
-fn background_modes_and_line_styles_have_labels() {
-    assert_eq!(
-        BackgroundMode::ALL.map(BackgroundMode::label),
-        ["Solid", "Gradient"]
-    );
-    assert_eq!(
-        LineDash::ALL.map(LineDash::label),
-        ["Solid", "Dashed", "Dotted"]
-    );
-}
 
 #[test]
 fn a_watermark_shows_by_mode_and_replay_state() {

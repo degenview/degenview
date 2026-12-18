@@ -17,6 +17,7 @@ mod cmc;
 mod coinbase;
 mod coingecko;
 mod crypto_cap;
+mod custom;
 mod dashed;
 mod dexscreener;
 mod formula;
@@ -27,6 +28,7 @@ pub mod kalshi;
 mod kraken;
 mod kucoin;
 mod mexc;
+mod moex;
 mod oanda;
 mod okx;
 pub mod perpetual;
@@ -37,6 +39,7 @@ pub mod symbol;
 #[cfg(test)]
 mod tests;
 mod tiingo;
+pub mod vci;
 mod yahoo;
 
 use crate::DataSource;
@@ -157,6 +160,7 @@ pub fn of(source: DataSource) -> &'static dyn SymbolGrammar {
         DataSource::CoinMarketCap => &cmc::Grammar,
         DataSource::CryptoCap => &crypto_cap::Grammar,
         DataSource::Coinbase => &coinbase::Grammar,
+        DataSource::Custom => &custom::Grammar,
         DataSource::DexScreener => &dexscreener::Grammar,
         DataSource::Formula => &formula::Grammar,
         DataSource::Gate => &gate::Grammar,
@@ -165,11 +169,13 @@ pub fn of(source: DataSource) -> &'static dyn SymbolGrammar {
         DataSource::Kraken => &kraken::Grammar,
         DataSource::KuCoin => &kucoin::Grammar,
         DataSource::Mexc => &mexc::Grammar,
+        DataSource::Moex => &moex::Grammar,
         DataSource::Oanda => &oanda::Grammar,
         DataSource::Yahoo => &yahoo::Grammar,
         DataSource::Okx => &okx::Grammar,
         DataSource::Polymarket => &polymarket::Grammar,
         DataSource::Tiingo => &tiingo::Grammar,
+        DataSource::Vci => &vci::Grammar,
     }
 }
 

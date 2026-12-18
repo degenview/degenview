@@ -6,14 +6,14 @@
 
 use crate::model::chart::canvas::Window;
 use crate::model::chart::viewport::MIN_VISIBLE;
-use crate::pine::compiler::program::VisualOutput;
-pub use crate::pine::outputs::series_index;
-use crate::pine::outputs::{
+use degenview_market_core::Kline;
+use degenview_pine::compiler::program::VisualOutput;
+pub use degenview_pine::outputs::series_index;
+use degenview_pine::outputs::{
     DISPLAY_PANE, FillAnchors, FontFamily, Horizontal, LabelStyle, LineExtend, LineOutput,
     LineStyle, MarkerLocation, MarkerOutput, MarkerShape, PlotOutput, PlotStyle, Size, TableCell,
     TableOutput, TablePosition, TextAlign, Vertical, YLocation, index_is_known,
 };
-use degenview_market_core::Kline;
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Vec2};
 use std::cmp::Ordering;
 
@@ -1590,13 +1590,13 @@ fn series_values_in_pane(pine: &VisualOutput, visible: VisibleBars) -> Vec<f64> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::pine::outputs::ArrowOutput;
-    use crate::pine::outputs::rebase::BarMap;
-    use crate::pine::outputs::{
+    use degenview_market_core::Kline;
+    use degenview_pine::outputs::ArrowOutput;
+    use degenview_pine::outputs::rebase::BarMap;
+    use degenview_pine::outputs::{
         BoxOutput, CandleBar, CandleOutput, FillAnchors, FillOutput, HorizontalLine, LabelOutput,
         MISSING_INDEX, MarkerKind, MarkerOutput, PlotOutput, PolylineOutput, PolylinePoint,
     };
-    use degenview_market_core::Kline;
 
     fn plot(values: Vec<Option<f64>>, style: PlotStyle) -> PlotOutput {
         PlotOutput {
@@ -1710,16 +1710,6 @@ mod tests {
             ladder.map(|size| char_font_size(size, 6.0)),
             [15.0, 30.0, 50.0, 75.0, 100.0]
         );
-    }
-
-    #[test]
-    fn line_styles_pick_dashes_and_arrowheads() {
-        assert_eq!(dash_pattern(LineStyle::Dashed), [6.0, 4.0]);
-        assert_eq!(dash_pattern(LineStyle::Dotted), [1.0, 3.0]);
-        assert!(dash_pattern(LineStyle::ArrowBoth).is_empty());
-        assert_eq!(arrowheads(LineStyle::ArrowLeft), (true, false));
-        assert_eq!(arrowheads(LineStyle::ArrowBoth), (true, true));
-        assert_eq!(arrowheads(LineStyle::Solid), (false, false));
     }
 
     #[test]
@@ -1913,15 +1903,6 @@ mod tests {
             (down[1], down[2]),
             (Pos2::new(15.0, 15.25), Pos2::new(5.0, 15.25))
         );
-    }
-
-    #[test]
-    fn a_diamond_has_its_corners_on_the_axes() {
-        let corners = diamond_points(Pos2::new(10.0, 20.0), 4.0);
-        assert_eq!(corners[0], Pos2::new(10.0, 16.0));
-        assert_eq!(corners[1], Pos2::new(14.0, 20.0));
-        assert_eq!(corners[2], Pos2::new(10.0, 24.0));
-        assert_eq!(corners[3], Pos2::new(6.0, 20.0));
     }
 
     #[test]

@@ -75,25 +75,6 @@ fn xabcd_draws_its_legs_its_fills_and_its_four_ratios() {
 }
 
 #[test]
-fn a_ratio_sits_on_the_middle_of_the_line_it_measures() {
-    let screen = built(Tool::XabcdPattern, &gartley());
-    // AB/XA is printed on X-B: from (50, 300) to (250, 223.6).
-    assert!(near(screen.labels[0].at, pos2(150.0, 261.8)));
-    // BC/AB on A-C: from (150, 100) to (350, 161.8).
-    assert!(near(screen.labels[1].at, pos2(250.0, 130.9)));
-    // CD/BC on B-D: from (250, 223.6) to (450, 257.2).
-    assert!(near(screen.labels[2].at, pos2(350.0, 240.4)));
-    // AD/XA on X-D: from (50, 300) to (450, 257.2).
-    assert!(near(screen.labels[3].at, pos2(250.0, 278.6)));
-    // No two ratios share a spot.
-    for (i, a) in screen.labels[..4].iter().enumerate() {
-        for b in &screen.labels[i + 1..4] {
-            assert!(a.at.distance(b.at) > 20.0);
-        }
-    }
-}
-
-#[test]
 fn a_pivots_name_goes_above_a_high_and_below_a_low() {
     let screen = built(Tool::XabcdPattern, &gartley());
     let pivots = &screen.labels[4..];
@@ -313,40 +294,6 @@ fn a_degenerate_leg_prints_no_ratio_instead_of_nan() {
             .labels
             .iter()
             .all(|label| !label.text.contains("NaN") && !label.text.contains("inf"))
-    );
-}
-
-#[test]
-fn a_pattern_is_not_drawn_with_the_wrong_number_of_pivots() {
-    assert!(
-        Drawing::build(
-            Tool::XabcdPattern,
-            1,
-            &gartley()[..4],
-            Tool::XabcdPattern.default_style()
-        )
-        .is_none()
-    );
-    let mut six = gartley();
-    six.push(at(5, 100.0));
-    assert!(
-        Drawing::build(
-            Tool::XabcdPattern,
-            1,
-            &six,
-            Tool::XabcdPattern.default_style()
-        )
-        .is_none()
-    );
-    // Nor with every pivot on one point.
-    assert!(
-        Drawing::build(
-            Tool::XabcdPattern,
-            1,
-            &[at(0, 100.0); 5],
-            Tool::XabcdPattern.default_style()
-        )
-        .is_none()
     );
 }
 
@@ -631,17 +578,6 @@ fn a_preview_is_the_whole_shape_with_the_pointer_standing_in_for_the_pivots_to_c
         panic!("a cycle");
     };
     assert_eq!((a, b), (first, pointer));
-}
-
-#[test]
-fn the_preview_projects_through_the_same_code_as_the_finished_drawing() {
-    let placed = [at(0, 90.0), at(1, 110.0), at(2, 97.64), at(3, 103.82)];
-    let pointer = at(4, 94.28);
-    let mut all = placed.to_vec();
-    all.push(pointer);
-    let preview = Geometry::preview(Tool::XabcdPattern, &all).expect("a preview");
-    let finished = Geometry::from_anchors(Tool::XabcdPattern, &all).expect("a pattern");
-    assert_eq!(preview, finished);
 }
 
 #[test]

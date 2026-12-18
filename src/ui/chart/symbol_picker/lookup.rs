@@ -154,7 +154,9 @@ impl Lookup {
 
 /// Whether the picker lists markets of `source` (CoinMarketCap's indices are a dashboard).
 fn is_listed(source: DataSource) -> bool {
-    PROVIDERS.contains(&source) || PREDICTION_PROVIDERS.contains(&source)
+    PROVIDERS.contains(&source)
+        || PREDICTION_PROVIDERS.contains(&source)
+        || source == DataSource::Custom
 }
 
 /// A symbol is one word; a phrase after a colon ("Fed: rate cut") is a search for text.
@@ -388,6 +390,8 @@ mod tests {
                 "CoinGecko",
                 "Alpaca",
                 "Yahoo Finance",
+                "Vietcap",
+                "Moscow Exchange",
                 "Tiingo",
                 "Oanda",
                 "biquote"
@@ -399,7 +403,13 @@ mod tests {
         );
         assert_eq!(
             names(&of("btc", Scope::Stocks), Scope::Stocks),
-            ["Alpaca", "Yahoo Finance", "biquote"]
+            [
+                "Alpaca",
+                "Yahoo Finance",
+                "Vietcap",
+                "Moscow Exchange",
+                "biquote"
+            ]
         );
         assert_eq!(
             names(&of("eur", Scope::Forex), Scope::Forex),

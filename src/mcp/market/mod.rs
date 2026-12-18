@@ -9,10 +9,12 @@ use crate::i18n::tr;
 use crate::mcp::chart::data::iso;
 use crate::mcp::confirm::{Confirm, Gate, Operation};
 use crate::mcp::market::tools::{CREATE_WATCHLIST, DELETE_WATCHLIST, UPDATE_WATCHLIST};
+use crate::mcp::types::FearGreedClass;
 use crate::model::watchlist::quote::{ChangeBasis, Freshness, WatchlistQuote};
 use crate::model::watchlist::{Watchlist, WatchlistEntry, WatchlistInstrument};
 use crate::store::watchlist::ListChanges;
 use degenview_market::venue::search::SearchResult;
+use degenview_market_core::market::cmc::{Classification, LatestReading};
 use degenview_market_core::market::quote::VolumeKind;
 use degenview_market_core::{DataSource, InstrumentId};
 use schemars::JsonSchema;
@@ -100,11 +102,14 @@ pub fn source_id(source: DataSource) -> &'static str {
         DataSource::Oanda => "oanda",
         DataSource::Tiingo => "tiingo",
         DataSource::Biquote => "biquote",
+        DataSource::Vci => "vci",
+        DataSource::Moex => "moex",
         DataSource::CryptoCap => "cryptocap",
         DataSource::Polymarket => "polymarket",
         DataSource::Kalshi => "kalshi",
         DataSource::CoinMarketCap => "coinmarketcap",
         DataSource::Formula => "formula",
+        DataSource::Custom => "custom",
     }
 }
 
@@ -173,6 +178,126 @@ pub struct MarketCandlesResult {
     /// Whether the newest bar is still forming (its period has not ended).
     pub last_bar_forming: bool,
     pub notes: Vec<String>,
+}
+
+// MARK: Fear & Greed
+
+/// Days of daily readings `degenview_get_fear_greed` returns when the caller does not say.
+pub const DEFAULT_FEAR_GREED_DAYS: u32 = 30;
+/// The most days of readings one call returns.
+pub const MAX_FEAR_GREED_DAYS: u32 = 365;
+
+const DAY_MS: i64 = 86_400_000;
+
+/// One daily reading: `[time, value]`, in the order `columns` names.
+pub type FearGreedRow = (String, f64);
+
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct FearGreedPoint {
+    /// ISO-8601 UTC.
+    pub time: String,
+    pub value: f64,
+}
+
+/// Plain figures over the returned readings, so an agent need not scan them.
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct FearGreedSummary {
+    pub low: f64,
+    pub high: f64,
+    pub average: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct FearGreedResult {
+    /// Always `coinmarketcap`.
+    pub source: String,
+    /// The index now, 0 (extreme fear) to 100 (extreme greed).
+    pub value: f64,
+    pub classification: FearGreedClass,
+    /// CoinMarketCap's own word, when `classification` is `other`.
+    pub classification_label: Option<String>,
+    /// When CoinMarketCap took the reading (ISO-8601 UTC).
+    pub updated: String,
+    /// The daily reading of the day before `updated`, the week before it and the month before it,
+    /// as CoinMarketCap and the app's gauge show them. Null when CoinMarketCap holds none that
+    /// far back.
+    pub yesterday: Option<FearGreedPoint>,
+    pub last_week: Option<FearGreedPoint>,
+    pub last_month: Option<FearGreedPoint>,
+    /// The meaning of each position in a `history` row.
+    pub columns: Vec<String>,
+    /// The `days` daily readings before `updated`'s day, oldest first (today's, once CoinMarketCap
+    /// has added it, comes on top). Empty for `days` 0.
+    pub history: Vec<FearGreedRow>,
+    pub count: usize,
+    pub summary: Option<FearGreedSummary>,
+    pub notes: Vec<String>,
+}
+
+/// The result of reading the index: `reading.history` is every daily reading CoinMarketCap gave
+/// (oldest first), of which the last `days` days are returned.
+pub fn fear_greed_result(reading: &LatestReading, days: u32) -> FearGreedResult {
+    let (classification, classification_label) = match &reading.classification {
+        Classification::ExtremeFear => (FearGreedClass::ExtremeFear, None),
+        Classification::Fear => (FearGreedClass::Fear, None),
+        Classification::Neutral => (FearGreedClass::Neutral, None),
+        Classification::Greed => (FearGreedClass::Greed, None),
+        Classification::ExtremeGreed => (FearGreedClass::ExtremeGreed, None),
+        Classification::Unlisted(word) => (FearGreedClass::Other, Some(word.clone())),
+        // Season words belong to the Altcoin Season index, never to this one.
+        Classification::BitcoinSeason | Classification::AltcoinSeason => {
+            (FearGreedClass::Other, None)
+        }
+    };
+    let point = |found: Option<(i64, f64)>| {
+        found.map(|(time, value)| FearGreedPoint {
+            time: iso(time),
+            value,
+        })
+    };
+    let kept: Vec<(i64, f64)> = if days == 0 {
+        Vec::new()
+    } else {
+        reading.window(i64::from(days)).to_vec()
+    };
+    let summary = (!kept.is_empty()).then(|| FearGreedSummary {
+        low: kept
+            .iter()
+            .map(|(_, value)| *value)
+            .fold(f64::MAX, f64::min),
+        high: kept
+            .iter()
+            .map(|(_, value)| *value)
+            .fold(f64::MIN, f64::max),
+        average: kept.iter().map(|(_, value)| *value).sum::<f64>() / kept.len() as f64,
+    });
+    let today = reading.taken_ms.div_euclid(DAY_MS) * DAY_MS;
+    let mut notes = Vec::new();
+    if reading.history.is_empty() {
+        notes.push("CoinMarketCap returned no daily history.".to_owned());
+    } else if kept.iter().filter(|(time, _)| *time < today).count() < days as usize {
+        notes.push(format!(
+            "CoinMarketCap holds fewer than {days} days of readings; all of them are returned."
+        ));
+    }
+    FearGreedResult {
+        source: source_id(DataSource::CoinMarketCap).to_owned(),
+        value: reading.value,
+        classification,
+        classification_label,
+        updated: iso(reading.taken_ms),
+        yesterday: point(reading.days_ago(1)),
+        last_week: point(reading.days_ago(7)),
+        last_month: point(reading.days_ago(30)),
+        columns: vec!["time".to_owned(), "value".to_owned()],
+        count: kept.len(),
+        history: kept
+            .into_iter()
+            .map(|(time, value)| (iso(time), value))
+            .collect(),
+        summary,
+        notes,
+    }
 }
 
 // MARK: Quotes
@@ -507,6 +632,7 @@ mod tests {
             freshness: Freshness::MarketClosed,
             note: None,
             extended: None,
+            own: Vec::new(),
         };
         let info = quote_info(&id, Some(&quote));
         assert_eq!(info.status, "market_closed");

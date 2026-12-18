@@ -18,12 +18,13 @@ use super::profiler::{Profile, Status};
 use super::rail::{self, RailState};
 use super::{OpenScript, PineStudio};
 use crate::i18n::tr;
-use crate::pine::syntax::token::Diagnostic;
+use crate::model::pine::script::ScriptType;
 use crate::ui::icons::Icon;
 use crate::ui::kit;
 use crate::ui::kit::split::{self, Axis, DefaultLength, SplitSpec, SplitState};
 use crate::ui::pine::logs_view::centered;
 use crate::ui::theme;
+use degenview_pine::syntax::token::Diagnostic;
 use eframe::egui::{self, Id, Ui, pos2};
 use std::cell::{Cell, RefCell};
 use std::time::Instant;
@@ -93,7 +94,11 @@ impl PineStudio {
                 dirty: open.editor.is_dirty(),
             },
             view: ViewState {
-                panels: RailState::new(&self.prefs, profile_status.clone()),
+                panels: RailState::new(
+                    &self.prefs,
+                    profile_status.clone(),
+                    (open.script_type != ScriptType::Library).then(|| open.id.clone()),
+                ),
                 drawer_open: self.prefs.drawer_open,
                 drawer_tab: self.prefs.drawer_tab,
             },

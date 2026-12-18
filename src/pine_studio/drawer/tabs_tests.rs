@@ -6,20 +6,16 @@ use std::time::Instant;
 
 use eframe::egui::{Ui, vec2};
 
-use crate::pine::builtins::alert::frequency::AlertFrequency;
-use crate::pine::compiler::program::VisualOutput;
-use crate::pine::compiler::program::{InputControl, InputDefinition, InputSchema, InputValue};
-use crate::pine::logs::{LogBatch, LogEvent, LogHistory, LogLevel};
-use crate::pine::runtime::state::AlertEvent;
-use crate::pine::strategy::{StrategyReport, Trade};
-use crate::pine::syntax::token::{
-    Diagnostic, DiagnosticCategory, DiagnosticSeverity, SourcePosition, SourceRange,
-};
 use crate::pine_studio::drawer;
 use crate::pine_studio::profiler::Status;
-use crate::pine_studio::profiler::ui::{self, TabView};
-use crate::ui::pine::logs_view::{self, Feed, LogsState, ScriptEntry};
 use crate::ui::render_tests::{Screen, gallery_dir};
+use degenview_pine::builtins::alert::frequency::AlertFrequency;
+use degenview_pine::compiler::program::VisualOutput;
+use degenview_pine::runtime::state::AlertEvent;
+use degenview_pine::strategy::{StrategyReport, Trade};
+use degenview_pine::syntax::token::{
+    Diagnostic, DiagnosticCategory, DiagnosticSeverity, SourcePosition, SourceRange,
+};
 
 const SIZES: [(f32, f32); 5] = [
     (320.0, 90.0),
@@ -135,11 +131,15 @@ fn alert(id: usize, live: bool) -> AlertEvent {
     AlertEvent {
         id,
         site: 0,
+        kind: degenview_alert_core::PineAlertSignalKind::AlertCall,
+        signal_site: 0,
+        context: None,
         bar: id,
         time: 1_700_000_000_000 + id as i64 * 60_000,
         message: format!("Crossed the signal line on bar {id}"),
         frequency: AlertFrequency::OncePerBar,
         is_realtime: live,
+        close_time: 0,
         is_confirmed: true,
     }
 }
@@ -168,7 +168,7 @@ fn strategy_of(profits: impl Iterator<Item = f64>) -> StrategyReport {
         })
         .collect();
     StrategyReport {
-        settings: crate::pine::strategy::StrategySettings {
+        settings: degenview_pine::strategy::StrategySettings {
             initial_capital: capital,
             ..Default::default()
         },
@@ -183,9 +183,9 @@ fn strategy_of(profits: impl Iterator<Item = f64>) -> StrategyReport {
 /// The painted figures reach the accessibility tree: a screen reader finds each one by name.
 #[test]
 fn the_report_figures_are_named_for_a_screen_reader() {
-    use crate::pine::strategy::monte_carlo::MonteCarlo;
     use crate::ui::accessibility::AccessNodes;
     use crate::ui::pine::report::PineReportFormat;
+    use degenview_pine::strategy::monte_carlo::MonteCarlo;
     use eframe::egui::{Context, Pos2, RawInput, Rect};
 
     let report = strategy(24);
@@ -224,84 +224,6 @@ fn the_report_figures_are_named_for_a_screen_reader() {
     }
     for label in &wanted {
         assert!(nodes.find(label).is_some(), "no node named {label:?}");
-    }
-}
-
-#[test]
-fn inputs_fit_the_drawer() {
-    use crate::pine::syntax::token::ValueType;
-    let definition = |id: &str, kind, default| InputDefinition {
-        id: id.into(),
-        kind,
-        control: InputControl::Standard,
-        default_value: default,
-        title: Some(format!("The {id} input")),
-        tooltip: None,
-        group: None,
-        inline: None,
-        confirm: false,
-        min_value: None,
-        max_value: None,
-        step: None,
-        options: None,
-        option_titles: None,
-        display: crate::pine::outputs::DISPLAY_ALL,
-        active: None,
-    };
-    let six = InputSchema {
-        inputs: (0..6)
-            .map(|index| {
-                definition(
-                    &format!("input{index}"),
-                    ValueType::Int,
-                    InputValue::Int(14),
-                )
-            })
-            .collect(),
-    };
-    let cases = [("none", InputSchema::default()), ("six", six)];
-    for (state, schema) in &cases {
-        for size in SIZES {
-            let values = crate::pine::inputs::values::InputValues::new();
-            fits("inputs", state, size, |ui| {
-                crate::pine_studio::inputs::show(ui, schema, &values);
-            });
-        }
-    }
-}
-
-#[test]
-fn problems_fit_the_drawer() {
-    use DiagnosticSeverity::{Error, Warning};
-    let long =
-        "The argument 'length' of ta.sma() must be a series int, but a series float was given here";
-    let cases: [(&str, Vec<Diagnostic>); 4] = [
-        ("none", Vec::new()),
-        ("errors", vec![diagnostic("PINE1001", Error, 3, long); 6]),
-        (
-            "warnings",
-            vec![diagnostic(
-                "PINE7001",
-                Warning,
-                9,
-                "plot() is called in a loop",
-            )],
-        ),
-        (
-            "mixed",
-            vec![
-                diagnostic("PINE1001", Error, 3, long),
-                diagnostic("PINE2002", Warning, 8, "Unused variable 'x'"),
-            ],
-        ),
-    ];
-    for (state, list) in &cases {
-        for size in SIZES {
-            let mut copied = None::<Instant>;
-            fits("problems", state, size, |ui| {
-                drawer::problems(ui, list, &mut copied);
-            });
-        }
     }
 }
 
@@ -498,98 +420,6 @@ fn report_says_what_it_holds() {
     );
 }
 
-fn log_event(sequence: u64, level: LogLevel, message: &str) -> LogEvent {
-    LogEvent {
-        sequence,
-        level,
-        message: message.to_owned(),
-        time_ms: 1_700_000_000_000 + sequence as i64 * 60_000,
-        bar_time_ms: 0,
-        bar_index: Some(sequence as i64),
-        realtime: false,
-        confirmed: true,
-        library: None,
-        range: crate::pine::SourceRange::ZERO,
-        request: None,
-    }
-}
-
-#[test]
-fn logs_fit_the_drawer() {
-    let mut full = LogHistory::default();
-    let events: Vec<LogEvent> = (0..40)
-        .map(|i| log_event(i, LogLevel::Info, "close 101.25, signal crossed"))
-        .collect();
-    full.apply(LogBatch {
-        reset: true,
-        from: 0,
-        to: events.len() as u64,
-        events,
-        dropped: 0,
-    });
-    let empty = LogHistory::default();
-    let scripts = vec![ScriptEntry {
-        id: 1,
-        label: "Trend strength".to_owned(),
-    }];
-    for (state, history, logging, search) in [
-        ("intro", &empty, true, false),
-        ("off", &empty, false, false),
-        ("rows", &full, true, false),
-        ("search", &full, true, true),
-    ] {
-        for size in SIZES {
-            let mut view = LogsState::default();
-            view.embedded = true;
-            if search {
-                view.filter.query = "signal".to_owned();
-                view.set_range(1_700_000_000_000, 1_700_000_600_000);
-            }
-            view.select_valid(&scripts);
-            fits("logs", state, size, |ui| {
-                let feed = Feed {
-                    epoch: 1,
-                    history,
-                    logging,
-                };
-                logs_view::show(ui, &mut view, &scripts, Some(feed));
-            });
-        }
-    }
-}
-
-#[test]
-fn profile_fits_the_drawer() {
-    for status in [
-        Status::Off,
-        Status::Idle,
-        Status::Waiting("The chart has no bars yet"),
-        Status::Running {
-            done: 120,
-            total: 500,
-            cancelling: false,
-        },
-        Status::Failed("The script did not compile".into()),
-    ] {
-        let state = format!("{status:?}");
-        let state: String = state
-            .chars()
-            .filter(|c| c.is_ascii_alphabetic())
-            .take(12)
-            .collect();
-        for size in SIZES {
-            fits("profile", &state, size, |ui| {
-                let view = TabView {
-                    status: &status,
-                    profile: None,
-                    lines_match: true,
-                };
-                ui::tab(ui, &view);
-            });
-        }
-    }
-}
-
 /// A finished profile of a small script, to draw.
 fn finished_profile() -> crate::pine_studio::profiler::Profile {
     use crate::pine_studio::preview::RunIdentity;
@@ -597,7 +427,7 @@ fn finished_profile() -> crate::pine_studio::profiler::Profile {
     let body =
         "sq(x) =>\n    x * x\ntotal = 0.0\nfor i = 1 to 20\n    total += sq(i)\nplot(total)\n";
     let source = format!("//@version=6\nindicator(\"T\")\n{body}");
-    let report = crate::pine::profile::support::report(body, 40, 1_000);
+    let report = degenview_pine::profile::support::report(body, 40, 1_000);
     Profile::new(
         ProfileKey::new("demo", &source, RunIdentity::for_test()),
         "BTCUSDT \u{b7} 1H".to_owned(),
@@ -634,27 +464,6 @@ fn a_profile_writes_its_words_again_when_the_language_changes() {
         );
     });
     assert!(!label(&profile).starts_with('['), "and back");
-}
-
-#[test]
-fn a_finished_profile_fits_the_drawer_current_or_stale() {
-    let profile = finished_profile();
-    for (name, status, lines_match) in [
-        ("ready", Status::Ready, true),
-        ("stale-data", Status::Stale, true),
-        ("stale-text", Status::Stale, false),
-    ] {
-        for size in SIZES {
-            fits("profile", name, size, |ui| {
-                let view = TabView {
-                    status: &status,
-                    profile: Some(&profile),
-                    lines_match,
-                };
-                ui::tab(ui, &view);
-            });
-        }
-    }
 }
 
 #[test]

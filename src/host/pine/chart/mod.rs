@@ -11,17 +11,18 @@ mod worker;
 use super::SeriesHold;
 use crate::model::chart::synthetic::Construction;
 use crate::model::pine::instance::{PineInstance, StoredInput, VisualOrder};
-use crate::pine::compiler::program::{ChartTheme, SymbolInfo, VisualOutput};
-use crate::pine::logs::LogHistory;
-use crate::pine::outputs::rebase::BarMap;
-use crate::pine::outputs::style_overrides::{StyleOverrides, StyleRow, style_rows};
-use crate::pine::syntax::token::Diagnostic;
+use crate::ui::kit::loading::SHOWN_AFTER;
 use degenview_market_core::{Kline, Timeframe};
+use degenview_pine::compiler::program::{ChartTheme, SymbolInfo, VisualOutput};
+use degenview_pine::logs::LogHistory;
+use degenview_pine::outputs::rebase::BarMap;
+use degenview_pine::outputs::style_overrides::{StyleOverrides, StyleRow, style_rows};
+use degenview_pine::syntax::token::Diagnostic;
 use eframe::egui;
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 use worker::{PineWorker, WorkerConfig, WorkerRequest};
 
 /// Whether a script asks where the chart is scrolled (`chart.left_visible_bar_time` and its
@@ -87,13 +88,9 @@ fn same_bars(a: &[Kline], b: &[Kline]) -> bool {
         })
 }
 
-/// How long a run has to take before the chart says so. Live ticks run a script again on every
-/// update, and a quick one must not flash an indicator each time.
-const PINE_BUSY_AFTER: Duration = Duration::from_millis(400);
-
 /// Whether a run requested at `since` is slow enough, at `now`, to show as busy.
 fn is_slow(since: Option<Instant>, now: Instant) -> bool {
-    since.is_some_and(|since| now.saturating_duration_since(since) >= PINE_BUSY_AFTER)
+    since.is_some_and(|since| now.saturating_duration_since(since) >= SHOWN_AFTER)
 }
 
 /// What the bars a run goes over are: the market, and how the chart draws it. Two runs of one
@@ -306,6 +303,13 @@ pub struct ChartRuns {
 }
 
 impl ChartRuns {
+    /// Whether a script here reads the user's own data, so that what it drew may carry it.
+    pub fn read_own_data(&self) -> bool {
+        self.runs
+            .values()
+            .any(|run| run.held_series.read_own_data())
+    }
+
     /// Stops every run; the next frame starts the visible instances afresh. Logging choices stay.
     pub fn stop_all(&mut self) {
         self.runs.clear();
@@ -469,10 +473,12 @@ impl ChartRuns {
         self.runs.retain(|id, _| visible_ids.contains(id));
         let mut outputs = Vec::new();
         for instance in instances.iter().filter(|i| i.visible) {
-            let configured = self
-                .runs
-                .get(&instance.id)
-                .is_some_and(|run| run.is_of(instance, &chart.series) && run.theme == chart.theme);
+            let configured = self.runs.get(&instance.id).is_some_and(|run| {
+                run.is_of(instance, &chart.series)
+                    && run.theme == chart.theme
+                    // A series it requested was rewritten: its earlier bars are computed again.
+                    && !run.held_series.restated()
+            });
             if !configured {
                 self.start(repaint, chart, instance);
             }
@@ -534,7 +540,7 @@ impl ChartRuns {
             }
             if let Some(since) = run.busy_since {
                 // The chip shows the indicator from the first frame past the threshold.
-                if let Some(left) = PINE_BUSY_AFTER.checked_sub(since.elapsed()) {
+                if let Some(left) = SHOWN_AFTER.checked_sub(since.elapsed()) {
                     repaint.request_repaint_after(left);
                 }
             }

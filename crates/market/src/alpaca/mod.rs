@@ -4,13 +4,14 @@
 //! Its concerns are beside this file: `klines` (bars, and the SIP delay that decides which
 //! requests are worth making), `catalog` (the asset list and the search over it), `funds` (which
 //! of its assets are ETFs, from the US listing directories), `wire` (the
-//! saved keys and what the statuses of each kind of request mean), `options` (chains) and `quotes`
-//! (watchlist prices).
+//! saved keys and what the statuses of each kind of request mean), `options` (chains), `quotes`
+//! (watchlist prices) and `quote_stream` (the trades of the stocks readers name, tick by tick).
 
 mod catalog;
 mod funds;
 mod klines;
 mod options;
+mod quote_stream;
 mod quotes;
 #[cfg(test)]
 mod tests;
@@ -28,6 +29,7 @@ use super::venue::info::{Caching, VenueInfo};
 use super::venue::options::OptionChains;
 use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
+use super::venue::streams::QuoteStream;
 use degenview_market_core::{DataSource, Listing};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -99,6 +101,10 @@ impl Venue for Alpaca {
     }
 
     fn option_chains(&self) -> Option<&dyn OptionChains> {
+        Some(self)
+    }
+
+    fn quote_stream(&self) -> Option<&dyn QuoteStream> {
         Some(self)
     }
 }

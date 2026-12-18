@@ -6,8 +6,11 @@
 
 use crate::i18n::tr;
 use crate::model::alert::draft::{Direction, HintTone, PriceAlertDraft};
-use crate::model::alert::{AlertAsset, AlertFrequency, FxRates, PriceAlert, PriceUnit};
+use crate::model::alert::{
+    AlertAsset, AlertFrequency, AlertSound, AlertSoundRepeat, FxRates, PriceAlert, PriceUnit,
+};
 use crate::model::webhook::WebhookEndpoint;
+use crate::service::sound::{Sounder, SystemSounder};
 use crate::service::watchlist_quotes::WatchlistQuoteBook;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, SEMIBOLD, size};
@@ -23,6 +26,8 @@ pub struct PriceAlertEditorState {
     /// Set by the host when an identical alert already exists.
     pub identical: bool,
     focus_value: bool,
+    /// Whether the sound card shows its options.
+    sound_open: bool,
 }
 
 impl PriceAlertEditorState {
@@ -31,6 +36,7 @@ impl PriceAlertEditorState {
             draft: PriceAlertDraft::new(asset, existing),
             identical: false,
             focus_value: true,
+            sound_open: false,
         }
     }
 
@@ -66,6 +72,7 @@ const MAX_FORM_HEIGHT: f32 = 620.0;
 
 fn direction_icon(direction: Direction) -> Icon {
     match direction {
+        Direction::Crossing => Icon::ArrowUpDown,
         Direction::Above => Icon::ArrowUpRight,
         Direction::Below => Icon::ArrowDownRight,
         Direction::Rises => Icon::ArrowUp,
@@ -179,6 +186,10 @@ fn form(
     header(ui, state);
     ui.add_space(18.0);
     price_card(ui, state);
+    if let Some(note) = state.draft.freshness_note() {
+        ui.add_space(8.0);
+        hint(ui, &note, theme::text_secondary());
+    }
     ui.add_space(18.0);
 
     section_title(ui, tr!("Alert me when the price"));
@@ -193,7 +204,7 @@ fn form(
         })
         .collect();
     let before = state.draft.direction;
-    kit::tab_bar(
+    kit::tab_bar_tight(
         ui,
         Id::unique("price-alert-direction"),
         &items,
@@ -257,6 +268,9 @@ fn form(
     });
     ui.add_space(18.0);
 
+    sound_section(ui, &mut state.draft, &mut state.sound_open);
+    ui.add_space(18.0);
+
     let context = state.draft.example_context(now_ms);
     let mut message = std::mem::take(&mut state.draft.webhook_message);
     let open_settings = picker::send_section(
@@ -281,6 +295,82 @@ fn form(
         );
     }
     open_settings
+}
+
+/// The sound this alert plays: a card with a switch, which folds the sound, a button to hear it
+/// and how often it repeats. Folded, it says what is chosen.
+fn sound_section(ui: &mut egui::Ui, draft: &mut PriceAlertDraft, open: &mut bool) {
+    let detail = if draft.sound_enabled {
+        tr!(
+            "{sound} · {repeat}",
+            sound = draft.picked_sound.sound.label(),
+            repeat = draft.picked_sound.repeat.label()
+        )
+    } else {
+        tr!("Play a sound when this alert triggers.").to_string()
+    };
+    let mut picked = draft.picked_sound;
+    kit::folding_toggle_card(
+        ui,
+        Id::unique("price-alert-sound"),
+        Icon::Waveform,
+        tr!("Sound alert"),
+        &detail,
+        &mut draft.sound_enabled,
+        open,
+        |ui| {
+            option_label(ui, tr!("Sound"));
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 8.0;
+                // The choices take what the button leaves, so both rows span the card.
+                let play = kit::sheet_button_width(ui, tr!("Play"), false);
+                let sounds: Vec<(AlertSound, &str)> = AlertSound::ALL
+                    .iter()
+                    .map(|sound| (*sound, sound.label()))
+                    .collect();
+                kit::segmented_filling(
+                    ui,
+                    Id::unique("price-alert-sound-pick"),
+                    &sounds,
+                    &mut picked.sound,
+                    ui.available_width() - play - 8.0,
+                );
+                // Hearing it needs no alert to fire; the master switch is for alerts, not for this.
+                if kit::sheet_button_beside_segments(ui, tr!("Play")).clicked() {
+                    SystemSounder.play_alert(picked);
+                }
+            });
+            ui.add_space(14.0);
+            option_label(ui, tr!("Repeat"));
+            let repeats: Vec<(AlertSoundRepeat, String)> = AlertSoundRepeat::ALL
+                .iter()
+                .map(|repeat| (*repeat, repeat.label()))
+                .collect();
+            let repeats: Vec<(AlertSoundRepeat, &str)> = repeats
+                .iter()
+                .map(|(repeat, label)| (*repeat, label.as_str()))
+                .collect();
+            kit::segmented_filling(
+                ui,
+                Id::unique("price-alert-sound-repeat"),
+                &repeats,
+                &mut picked.repeat,
+                ui.available_width(),
+            );
+        },
+    );
+    draft.picked_sound = picked;
+}
+
+/// The name of an option, above its control.
+fn option_label(ui: &mut egui::Ui, label: &str) {
+    ui.label(kit::text(
+        label,
+        size::SUBHEADLINE,
+        kit::REGULAR,
+        theme::text_secondary(),
+    ));
+    ui.add_space(4.0);
 }
 
 fn header(ui: &mut egui::Ui, state: &PriceAlertEditorState) {
@@ -631,6 +721,68 @@ fn footer(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::i18n::Locale;
+    use crate::ui::render_tests::Screen;
+    use degenview_market_core::{DataSource, InstrumentId};
+
+    /// The sound card is one place: a click on its header turns it on and opens it, the next folds
+    /// it down to what is chosen, and the one after opens it again.
+    #[test]
+    fn the_sound_card_opens_folds_and_says_what_is_chosen() {
+        use crate::model::alert::{AlertSoundChoice, AlertSoundRepeat};
+        use crate::ui::render_tests::Clicker;
+        let mut draft = PriceAlertDraft::new(
+            AlertAsset::new(
+                degenview_market_core::InstrumentId::new(
+                    degenview_market_core::DataSource::Binance,
+                    "BTCUSDT",
+                ),
+                "BTC",
+                "Bitcoin",
+            ),
+            None,
+        );
+        draft.picked_sound = AlertSoundChoice {
+            sound: AlertSound::Bell,
+            repeat: AlertSoundRepeat::Twice,
+        };
+        let mut open = false;
+        let mut screen = Clicker::new(egui::vec2(480.0, 400.0));
+        let frame = |screen: &mut Clicker, draft: &mut PriceAlertDraft, open: &mut bool| {
+            screen.frame(Vec::new(), &mut |ui| sound_section(ui, draft, open));
+            screen.words()
+        };
+        let words = frame(&mut screen, &mut draft, &mut open);
+        assert!(words.contains(&"Play a sound when this alert triggers.".to_owned()));
+        assert!(!words.contains(&"Play".to_owned()), "off: no options");
+
+        screen.click_text("Sound alert", &mut |ui| {
+            sound_section(ui, &mut draft, &mut open)
+        });
+        assert!(
+            draft.sound_enabled && open,
+            "a click turns it on and opens it"
+        );
+        let words = frame(&mut screen, &mut draft, &mut open);
+        assert!(words.contains(&"Play".to_owned()));
+        assert!(words.contains(&"Repeat".to_owned()));
+
+        screen.click_text("Sound alert", &mut |ui| {
+            sound_section(ui, &mut draft, &mut open)
+        });
+        assert!(draft.sound_enabled && !open, "the next click only folds it");
+        let words = frame(&mut screen, &mut draft, &mut open);
+        assert!(!words.contains(&"Play".to_owned()));
+        assert!(
+            words.contains(&"Bell · 2 times".to_owned()),
+            "folded, it says what is chosen: {words:?}"
+        );
+
+        screen.click_text("Sound alert", &mut |ui| {
+            sound_section(ui, &mut draft, &mut open)
+        });
+        assert!(draft.sound_enabled && open, "and the one after opens it");
+    }
 
     #[test]
     fn a_late_price_is_not_called_live() {
@@ -638,5 +790,148 @@ mod tests {
         assert_eq!(price_badge(true, late).0, "15 min delayed");
         assert_eq!(price_badge(true, None).0, "Live");
         assert_eq!(price_badge(false, late).0, "No price yet");
+    }
+
+    fn asset() -> AlertAsset {
+        AlertAsset::new(
+            InstrumentId::new(DataSource::Binance, "BTCUSDT"),
+            "BTC",
+            "Bitcoin",
+        )
+    }
+
+    /// How much of the sheet must come out unbounded in a locale. The pseudo-locale is longer
+    /// than any real language; a row of five titles may then ellipsize, but the segments must
+    /// still stay in the sheet.
+    #[derive(Clone, Copy)]
+    enum Cuts {
+        Nothing,
+        NotInTheRow,
+        RowMayCut,
+    }
+
+    /// Draws the sheet in `locale` and checks its condition row: every type on screen, the last
+    /// segment inside the sheet, and the titles whole where the language has a real length.
+    fn the_row_fits(locale: Locale, cuts: Cuts) {
+        crate::i18n::with_locale(locale, || {
+            let mut screen = Screen::new(egui::vec2(560.0, 1000.0));
+            let mut state = PriceAlertEditorState::new(asset(), None);
+            let mut output = None;
+            for _ in 0..4 {
+                output = Some(screen.run(Vec::new(), |ui| {
+                    show(ui.ctx(), &mut state, &[], 0);
+                }));
+            }
+            let output = output.expect("the sheet drew");
+            let words = Screen::words(&output);
+            let titles: Vec<&str> = Direction::ALL
+                .iter()
+                .map(|direction| direction.title())
+                .collect();
+            for title in &titles {
+                assert!(
+                    words.iter().any(|word| word == title),
+                    "{locale:?}: {title:?} is not on screen"
+                );
+            }
+            // The modal is centred in the 560 pt screen, so it starts at 40 pt. The title's own
+            // right edge is what may hang past the sheet: its left edge alone would pass even
+            // with the title painted 24 pt out into the backdrop.
+            let sheet_right = (560.0 - WIDTH) / 2.0 + WIDTH;
+            let form_right = sheet_right - INSET;
+            let last = Screen::rect_of(&output, titles[4]).expect("the fifth title drew");
+            assert!(
+                last.right() <= form_right + 0.5,
+                "{locale:?}: the fifth title ends at {}, past the sheet's {form_right}",
+                last.right()
+            );
+            let truncated = Screen::truncated_text(&output);
+            match cuts {
+                Cuts::Nothing => assert!(truncated.is_empty(), "{locale:?} cut {truncated:?}"),
+                Cuts::NotInTheRow => {
+                    for title in &titles {
+                        assert!(
+                            !truncated.iter().any(|text| text == title),
+                            "{locale:?} cut the condition {title:?}: {truncated:?}"
+                        );
+                    }
+                }
+                Cuts::RowMayCut => {}
+            }
+        });
+    }
+
+    #[test]
+    fn all_five_condition_types_fit_one_row() {
+        the_row_fits(Locale::ENGLISH, Cuts::Nothing);
+        // Polish is the measured worst case (252 pt of titles against a 432 pt form), and any
+        // longer pl/de/zh/hi translation must fail here rather than start to ellipsize.
+        for locale in Locale::all().filter(|locale| locale.is_natural()) {
+            the_row_fits(locale, Cuts::NotInTheRow);
+        }
+    }
+
+    #[test]
+    fn the_condition_row_stays_inside_the_sheet_in_the_pseudo_locale() {
+        the_row_fits(Locale::PSEUDO, Cuts::RowMayCut);
+    }
+
+    #[test]
+    #[ignore = "renders sample sheets for visual inspection"]
+    fn gallery_of_the_price_alert_sound() {
+        use crate::model::alert::{AlertSoundChoice, AlertSoundRepeat};
+        use crate::ui::render_tests::{Screen, gallery_dir};
+        use crate::ui::theme::AppTheme;
+        use degenview_market_core::{DataSource, InstrumentId};
+        if gallery_dir().is_none() {
+            return;
+        }
+        let asset = AlertAsset::new(
+            InstrumentId::new(DataSource::Binance, "BTCUSDT"),
+            "BTC",
+            "Bitcoin",
+        );
+        for (name, theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
+            for case in ["off", "folded", "open"] {
+                let mut state = PriceAlertEditorState::new(asset.clone(), None);
+                state.draft.sound_enabled = case != "off";
+                state.sound_open = case == "open";
+                state.draft.picked_sound = AlertSoundChoice {
+                    sound: AlertSound::Bell,
+                    repeat: AlertSoundRepeat::Twice,
+                };
+                let mut screen = Screen::new(egui::vec2(640.0, 900.0));
+                egui_extras::install_image_loaders(&screen.ctx);
+                crate::ui::theme::apply(&screen.ctx, theme);
+                let mut last = None;
+                for _ in 0..9 {
+                    crate::ui::theme::sync(&screen.ctx);
+                    last = Some(screen.run(Vec::new(), |ui| {
+                        let _ = show(ui.ctx(), &mut state, &[], 1_000);
+                    }));
+                }
+                screen.save(&format!("price-alert-sound-{case}-{name}"), last.unwrap());
+            }
+            // The card by itself, whole, as the documentation shows it.
+            let mut draft = PriceAlertDraft::new(asset.clone(), None);
+            draft.sound_enabled = true;
+            draft.picked_sound = AlertSoundChoice {
+                sound: AlertSound::Bell,
+                repeat: AlertSoundRepeat::Twice,
+            };
+            let mut open = true;
+            let mut screen = Screen::new(egui::vec2(480.0, 250.0));
+            crate::ui::theme::apply(&screen.ctx, theme);
+            let mut last = None;
+            for _ in 0..9 {
+                crate::ui::theme::sync(&screen.ctx);
+                last = Some(screen.run(Vec::new(), |ui| {
+                    egui::CentralPanel::default()
+                        .frame(egui::Frame::new().inner_margin(egui::Margin::same(8)))
+                        .show(ui, |ui| sound_section(ui, &mut draft, &mut open));
+                }));
+            }
+            screen.save(&format!("price-alert-sound-card-{name}"), last.unwrap());
+        }
     }
 }

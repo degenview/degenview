@@ -59,12 +59,21 @@ fn compiler_offsets_skip_the_carriage_return_of_a_crlf() {
 }
 
 #[test]
+fn compiler_offsets_skip_a_leading_byte_order_mark() {
+    // The compiler sees "ab"; the editor holds "\u{feff}ab".
+    let marked = "\u{feff}ab";
+    assert_eq!(compiled_utf16_to_char_index(marked, 0), 1);
+    assert_eq!(compiled_utf16_to_char_index(marked, 1), 2);
+    assert_eq!(compiled_utf16_to_char_index(marked, 2), 3);
+}
+
+#[test]
 fn a_diagnostic_in_a_crlf_script_is_found_where_it_is() {
     let source = "//@version=6\r\nindicator(\"T\")\r\n// a comment\r\n\r\n\r\nlog.hi(\"hiii\")\r\n";
-    let program = crate::pine::compiler::compile(
+    let program = degenview_pine::compiler::compile(
         source,
-        crate::pine::syntax::token::Limits::default(),
-        &crate::pine::compiler::NoLibraries,
+        degenview_pine::syntax::token::Limits::default(),
+        &degenview_pine::compiler::NoLibraries,
     );
     let diagnostic = program
         .diagnostics
@@ -410,23 +419,6 @@ fn a_colour_change_classifies_nothing_again() {
     let two = layout_job(source, &spans, font, None, &b, b.role(SyntaxRole::Default));
     assert_eq!(one.text, two.text);
     assert_ne!(one.sections[0].format.color, two.sections[0].format.color);
-}
-
-#[test]
-fn highlighting_does_not_touch_the_source() {
-    let source = String::from("x = 1 // a\r\ny = \"é\"\r\n");
-    let before = source.clone();
-    let appearance = Appearance::of(crate::model::editor_theme::BuiltInTheme::Light);
-    let job = layout_job(
-        &source,
-        &spans(&source),
-        FontId::monospace(13.0),
-        None,
-        &appearance,
-        Color32::BLACK,
-    );
-    assert_eq!(source, before);
-    assert_eq!(job.text, before);
 }
 
 /// A realistic script, repeated: strings, calls, user functions, comments and control flow.

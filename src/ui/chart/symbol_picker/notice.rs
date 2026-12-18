@@ -151,7 +151,7 @@ impl SettingsPage {
                     tr!("Get deeper stock history with Alpaca")
                 },
                 tr!(
-                    "Stocks already work through Yahoo Finance. Free Alpaca API keys add years of intraday history and an official data feed."
+                    "Stocks already work through Yahoo Finance. A free Alpaca account adds years of intraday history and an official data feed."
                 ),
             ),
             Self::Oanda => (

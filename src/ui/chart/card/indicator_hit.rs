@@ -1,28 +1,48 @@
-//! Which indicator is under a point. An indicator's lines and marks are painted once more, by the
-//! chart's own painters, into a painter that shows nothing, and the shapes left there are tested:
-//! what can be hit is what is seen. Fills are not targets, as on TradingView.
+//! Whether a source is under a point. Its lines and marks are painted once more, by the chart's
+//! own painters, into a painter that shows nothing, and the shapes left there are tested: what
+//! can be hit is what is seen. Fills are not targets, as on TradingView.
 
 use crate::ui::drawing::geometry as geo;
 use eframe::egui::{Color32, Painter, Pos2, Rect, Shape};
 
-/// How far (px) from a line or an outline still counts.
-const REACH: f32 = 5.0;
-/// The same for a filled mark, which is a target as it is.
-const SOLID_REACH: f32 = 2.0;
+/// What of a source's shapes can be hit, and how near the pointer has to come.
+#[derive(Clone, Copy)]
+pub(super) struct Targets {
+    /// Whether the meshes painted count: a script's histogram, columns and area plots are
+    /// meshes, and so are the tints inside Bollinger's bands and under an area chart, which are
+    /// not targets.
+    meshes: bool,
+    /// How far (px) from a line or an outline still counts.
+    reach: f32,
+    /// The same for a filled mark, which is a target as it is.
+    solid_reach: f32,
+}
 
-/// Whether the meshes painted are targets: a script's histogram, columns and area plots are
-/// meshes, and so is the tint inside Bollinger's bands, which is not one.
-#[derive(Clone, Copy, PartialEq)]
-pub(super) enum Meshes {
-    Targets,
-    Ignored,
+impl Targets {
+    /// An indicator's thin lines, which are given room.
+    pub const LINES: Self = Self {
+        meshes: false,
+        reach: 5.0,
+        solid_reach: 2.0,
+    };
+    /// The same where meshes are marks.
+    pub const LINES_AND_MESHES: Self = Self {
+        meshes: true,
+        ..Self::LINES
+    };
+    /// The candles: only what they paint, or they would take every line that runs beside them.
+    pub const SERIES: Self = Self {
+        meshes: false,
+        reach: 1.0,
+        solid_reach: 0.5,
+    };
 }
 
 /// Whether anything `paint` draws lies under `at`.
 pub(super) fn covers(
     painter: &Painter,
     at: Pos2,
-    meshes: Meshes,
+    targets: Targets,
     paint: impl FnOnce(&Painter),
 ) -> bool {
     // An empty clip, which a narrower one inside `paint` cannot widen: nothing reaches the screen.
@@ -40,38 +60,43 @@ pub(super) fn covers(
         layers.get(unseen.layer_id()).is_some_and(|list| {
             list.all_entries()
                 .skip(start)
-                .any(|entry| hits(&entry.shape, at, meshes))
+                .any(|entry| hits(&entry.shape, at, targets))
         })
     })
 }
 
-fn hits(shape: &Shape, at: Pos2, meshes: Meshes) -> bool {
+fn hits(shape: &Shape, at: Pos2, targets: Targets) -> bool {
+    let Targets {
+        meshes,
+        reach,
+        solid_reach,
+    } = targets;
     match shape {
-        Shape::Vec(shapes) => shapes.iter().any(|shape| hits(shape, at, meshes)),
+        Shape::Vec(shapes) => shapes.iter().any(|shape| hits(shape, at, targets)),
         Shape::LineSegment { points, stroke } => {
-            geo::distance_to_segment(at, points[0], points[1]) <= REACH + stroke.width / 2.0
+            geo::distance_to_segment(at, points[0], points[1]) <= reach + stroke.width / 2.0
         }
         Shape::Path(path) => {
             let solid = path.closed && path.fill != Color32::TRANSPARENT;
             (solid && geo::polygon_contains(&path.points, at))
                 || geo::distance_to_polyline(at, &path.points, path.closed)
-                    <= REACH + path.stroke.width / 2.0
+                    <= reach + path.stroke.width / 2.0
         }
-        Shape::Circle(circle) => at.distance(circle.center) <= circle.radius + SOLID_REACH,
+        Shape::Circle(circle) => at.distance(circle.center) <= circle.radius + solid_reach,
         Shape::Rect(rect) if rect.fill != Color32::TRANSPARENT => {
-            rect.rect.expand(SOLID_REACH).contains(at)
+            rect.rect.expand(solid_reach).contains(at)
         }
         Shape::Rect(rect) => {
-            rect.rect.expand(REACH).contains(at) && !rect.rect.shrink(REACH).contains(at)
+            rect.rect.expand(reach).contains(at) && !rect.rect.shrink(reach).contains(at)
         }
         Shape::Text(_) => shape.visual_bounding_rect().contains(at),
         Shape::Mesh(mesh) => {
-            meshes == Meshes::Targets
+            meshes
                 && mesh.indices.as_chunks::<3>().0.iter().any(|triangle| {
                     let corners =
                         [0, 1, 2].map(|corner| mesh.vertices[triangle[corner] as usize].pos);
                     geo::polygon_contains(&corners, at)
-                        || geo::distance_to_polyline(at, &corners, true) <= SOLID_REACH
+                        || geo::distance_to_polyline(at, &corners, true) <= solid_reach
                 })
         }
         _ => false,
@@ -91,8 +116,8 @@ mod tests {
             Color32::GREEN,
         );
         let column = Shape::mesh(mesh);
-        assert!(hits(&column, pos2(12.5, 50.0), Meshes::Targets));
-        assert!(!hits(&column, pos2(16.0, 50.0), Meshes::Targets));
-        assert!(!hits(&column, pos2(10.5, 50.0), Meshes::Ignored));
+        assert!(hits(&column, pos2(12.5, 50.0), Targets::LINES_AND_MESHES));
+        assert!(!hits(&column, pos2(16.0, 50.0), Targets::LINES_AND_MESHES));
+        assert!(!hits(&column, pos2(10.5, 50.0), Targets::LINES));
     }
 }

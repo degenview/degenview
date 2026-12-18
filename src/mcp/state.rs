@@ -8,6 +8,7 @@ use crate::clock::now_ms;
 use crate::host::fundamentals::FundamentalsHost;
 use crate::i18n::tr;
 use crate::mcp::audit::AuditQueue;
+use crate::mcp::data::{AppData, DataWorld};
 use crate::mcp::transport::cancel::CallRegistry;
 use crate::mcp::transport::limits::{RateLimiter, RateLimits};
 use crate::model::mcp::{McpClient, Missing, Peer, Permission, PermissionSet};
@@ -40,6 +41,13 @@ pub type CandleFetch = Arc<
             degenview_market_core::Timeframe,
             u32,
         ) -> Result<Vec<degenview_market_core::Kline>, ProviderError>
+        + Send
+        + Sync,
+>;
+
+/// Reads the Fear & Greed Index: `(with_history)`. Replaceable so tests never reach the network.
+pub type FearGreedFetch = Arc<
+    dyn Fn(bool) -> Result<degenview_market_core::market::cmc::LatestReading, ProviderError>
         + Send
         + Sync,
 >;
@@ -160,7 +168,9 @@ pub struct McpShared {
     fundamentals_jobs: Arc<tokio::sync::Semaphore>,
     candle_jobs: Arc<tokio::sync::Semaphore>,
     candle_fetch: RwLock<CandleFetch>,
+    fear_greed_fetch: RwLock<FearGreedFetch>,
     market_search: RwLock<MarketSearch>,
+    data: RwLock<Arc<dyn DataWorld>>,
     quotes: RwLock<Option<QuoteAccess>>,
     fundamentals: RwLock<Option<FundamentalsHost>>,
     next_quote_owner: AtomicU64,
@@ -187,9 +197,11 @@ impl McpShared {
             fundamentals_jobs: Arc::new(tokio::sync::Semaphore::new(FUNDAMENTALS_JOBS)),
             candle_jobs: Arc::new(tokio::sync::Semaphore::new(CANDLE_JOBS)),
             candle_fetch: RwLock::new(Arc::new(crate::service::fetch_klines)),
+            fear_greed_fetch: RwLock::new(Arc::new(crate::service::cmc_fear_greed)),
             market_search: RwLock::new(Arc::new(|source, query| {
                 crate::service::search(source, query)
             })),
+            data: RwLock::new(Arc::new(AppData)),
             quotes: RwLock::new(None),
             fundamentals: RwLock::new(None),
             next_quote_owner: AtomicU64::new(QUOTE_OWNER_BASE),
@@ -428,6 +440,16 @@ impl McpShared {
         *write(&self.candle_fetch) = fetch;
     }
 
+    pub fn fear_greed_fetch(&self) -> FearGreedFetch {
+        read(&self.fear_greed_fetch).clone()
+    }
+
+    /// Points Fear & Greed reads somewhere else (tests serve canned readings).
+    #[cfg(test)]
+    pub fn set_fear_greed_fetch(&self, fetch: FearGreedFetch) {
+        *write(&self.fear_greed_fetch) = fetch;
+    }
+
     pub fn market_search(&self) -> MarketSearch {
         read(&self.market_search).clone()
     }
@@ -436,6 +458,17 @@ impl McpShared {
     #[cfg(test)]
     pub fn set_market_search(&self, search: MarketSearch) {
         *write(&self.market_search) = search;
+    }
+
+    /// The user's own data as the data tools see it.
+    pub fn data(&self) -> Arc<dyn DataWorld> {
+        read(&self.data).clone()
+    }
+
+    /// Points the data tools somewhere else (tests keep their series in memory).
+    #[cfg(test)]
+    pub fn set_data(&self, data: Arc<dyn DataWorld>) {
+        *write(&self.data) = data;
     }
 
     /// Hands the server the app's quote feed. Until then (and in tests that never do) quotes
