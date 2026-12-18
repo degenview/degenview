@@ -463,6 +463,7 @@ pine.diagnostics.read
 pine.inputs.read
 pine.styles.read
 pine.reports.read
+pine.backtests.run
 pine.alerts.read
 ```
 
@@ -740,6 +741,9 @@ degenview_compile_pine_script
 degenview_get_pine_inputs
 degenview_get_pine_styles
 degenview_get_pine_report
+degenview_start_backtest
+degenview_get_backtest
+degenview_cancel_backtest
 degenview_list_pine_alerts
 ```
 

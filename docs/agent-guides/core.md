@@ -73,7 +73,7 @@ Finder-launchable app: `./tools/bundle.sh`, then open `target/DegenView.app`. Bi
   policy. Outside Pine Studio there has been no complete GUI pass.
 - Tests disable Keychain. Launch dev builds with `DEGENVIEW_NO_KEYCHAIN=1` to avoid signing
   prompts. See [MCP sealing](mcp.md#sealed-trust-state) for debug and release behavior.
-- Optional cache override: `DEGENVIEW_CACHE_DIR=<scratch-dir>`.
+- Optional cache override: `DEGENVIEW_CACHE_DIR=<scratch-dir>`; `DEGENVIEW_BACKTEST_CACHE_DIR` moves the MCP backtests' history cache alone (default: `backtest` in the app's cache folder).
 - `DEGENVIEW_LOCALE=<tag>` names the interface language for one run (`en-XA` is the pseudo-locale that shows clipped and untranslated text); see [Localization](../localization.md).
 - Live provider tests need `DEGENVIEW_ALPACA_KEY_ID`, `DEGENVIEW_ALPACA_SECRET_KEY`, or `DEGENVIEW_CMC_API_KEY`.
 
