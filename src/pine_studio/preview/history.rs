@@ -74,12 +74,10 @@ impl BacktestRange {
 
 /// What the script is running over: the report says it, since a source may hold less than was
 /// asked for.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(in crate::pine_studio) struct Coverage {
-    pub bars: usize,
-    /// When the first and the last bar opened.
-    pub from_ms: i64,
-    pub to_ms: i64,
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(in crate::pine_studio) struct Coverage<'a> {
+    /// The bars the run went over, one for each point of its equity; never empty.
+    pub bars: &'a [Kline],
     /// Older bars are on their way.
     pub loading: bool,
 }
@@ -112,14 +110,12 @@ impl PreviewState {
 
     /// The bars behind the strategy figures on screen: those of the run that made them, which is
     /// not always over the candles now held.
-    pub(in crate::pine_studio) fn coverage(&self) -> Option<Coverage> {
+    pub(in crate::pine_studio) fn coverage(&self) -> Option<Coverage<'_>> {
         let (output, bars) = self.card.pine_computed()?;
         let ran = output.strategy.as_ref()?.equity.len();
         let bars = &bars[..ran.min(bars.len())];
-        Some(Coverage {
-            bars: bars.len(),
-            from_ms: bars.first()?.open_time,
-            to_ms: bars.last()?.open_time,
+        (!bars.is_empty()).then(|| Coverage {
+            bars,
             loading: self.backfill.is_some(),
         })
     }

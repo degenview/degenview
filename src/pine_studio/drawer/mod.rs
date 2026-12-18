@@ -30,6 +30,7 @@ use degenview_pine::syntax::token::{Diagnostic, DiagnosticSeverity};
 use eframe::egui::{
     self, Align2, Color32, CursorIcon, FontId, Id, Rect, RichText, Sense, Ui, Vec2, pos2, vec2,
 };
+use std::cell::Cell;
 use std::time::{Duration, Instant};
 use tab_chrome::{self as chrome, BUTTON, card, hairline};
 
@@ -628,13 +629,14 @@ pub fn report_summary(strategy: Option<&StrategyReport>, alerts: usize) -> Strin
 
 /// "Jan 3, 2024 – Dec 8, 2026 · 5000 bars", the bars a strategy's figures are of.
 fn coverage_text(coverage: Coverage) -> String {
+    let (first, last) = (&coverage.bars[0], &coverage.bars[coverage.bars.len() - 1]);
     let mut parts = vec![
         tr!(
             "{from} – {to}",
-            from = date_text(coverage.from_ms),
-            to = date_text(coverage.to_ms)
+            from = date_text(first.open_time),
+            to = date_text(last.open_time)
         ),
-        tr_n!(coverage.bars, "{count} bar", "{count} bars"),
+        tr_n!(coverage.bars.len(), "{count} bar", "{count} bars"),
     ];
     if coverage.loading {
         parts.push(tr!("loading older bars…").to_owned());
@@ -681,6 +683,14 @@ pub(super) fn report(
         return None;
     }
     let mut opened = None;
+    // A trade picked on the equity curve, kept until another is.
+    let focus_id = ui.make_persistent_id("pine-report-picked-trade");
+    let focus = Cell::new(ui.data(|data| data.get_temp::<trades::Focus>(focus_id)));
+    let pick = |picked: Option<usize>| {
+        if let Some(id) = picked {
+            focus.set(Some(trades::Focus { id, reveal: true }));
+        }
+    };
     chrome::scroll(ui, "script-report-scroll", |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         let Some(report) = strategy else {
@@ -694,23 +704,35 @@ pub(super) fn report(
             }
         };
         let covered = coverage.map(coverage_text);
+        let bars = coverage.map_or(&[][..], |coverage| coverage.bars);
         if !report.trades.is_empty() && chrome::wide(ui) {
             chrome::columns(
                 ui,
                 0.5,
                 |ui| {
-                    figures::strategy(ui, report, covered.as_deref());
+                    pick(figures::strategy(ui, report, covered.as_deref(), bars));
                     alerts_below(ui);
                 },
-                |ui| opened = trades::trades_card(ui, report),
+                |ui| opened = trades::trades_card(ui, report, focus.get()),
             );
         } else {
-            figures::strategy(ui, report, covered.as_deref());
+            pick(figures::strategy(ui, report, covered.as_deref(), bars));
             ui.add_space(chrome::SECTION);
-            opened = trades::trades_card(ui, report);
+            opened = trades::trades_card(ui, report, focus.get());
             alerts_below(ui);
         }
     });
+    if let Some(focus) = focus.get() {
+        ui.data_mut(|data| {
+            data.insert_temp(
+                focus_id,
+                trades::Focus {
+                    reveal: false,
+                    ..focus
+                },
+            )
+        });
+    }
     opened
 }
 

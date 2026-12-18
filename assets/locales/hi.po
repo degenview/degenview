@@ -25968,3 +25968,6 @@ msgstr "मात्रा {quantity}"
 
 msgid "Double-click to show it on the chart"
 msgstr "चार्ट पर देखने के लिए डबल-क्लिक करें"
+
+msgid "Showing #{newest} to #{oldest} of {total}"
+msgstr "{total} में से #{newest} से #{oldest} तक दिख रहे हैं"

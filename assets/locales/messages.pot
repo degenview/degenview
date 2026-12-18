@@ -18412,6 +18412,10 @@ msgstr ""
 msgid "Show {title}"
 msgstr ""
 
+#: src/pine_studio/drawer/trades.rs
+msgid "Showing #{newest} to #{oldest} of {total}"
+msgstr ""
+
 #: src/ui/pine/logs_view/mod.rs
 msgid "Showing messages written on these bars"
 msgstr ""

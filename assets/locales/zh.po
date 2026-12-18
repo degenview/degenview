@@ -25654,3 +25654,6 @@ msgstr "数量 {quantity}"
 
 msgid "Double-click to show it on the chart"
 msgstr "双击在图表上查看"
+
+msgid "Showing #{newest} to #{oldest} of {total}"
+msgstr "显示 #{newest} 至 #{oldest}，共 {total} 条"

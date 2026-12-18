@@ -27610,3 +27610,6 @@ msgstr "Кол-во {quantity}"
 
 msgid "Double-click to show it on the chart"
 msgstr "Дважды щёлкните, чтобы показать её на графике"
+
+msgid "Showing #{newest} to #{oldest} of {total}"
+msgstr "Показаны с #{newest} по #{oldest} из {total}"

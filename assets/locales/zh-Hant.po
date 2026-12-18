@@ -25812,3 +25812,6 @@ msgstr "數量 {quantity}"
 
 msgid "Double-click to show it on the chart"
 msgstr "按兩下在圖表上檢視"
+
+msgid "Showing #{newest} to #{oldest} of {total}"
+msgstr "顯示 #{newest} 至 #{oldest}，共 {total} 筆"

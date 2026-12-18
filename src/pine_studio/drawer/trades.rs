@@ -1,6 +1,7 @@
 //! The Report tab's closed trades: one row each, newest first. Its first line holds aligned columns
 //! (number, side, size, entry to exit, what it made), its second when it ran and how long it was
 //! held. Hovering a row names its orders and their comments; a double click shows it on the chart.
+//! A trade picked on the equity curve is marked and scrolled to, its older ones listed after it.
 
 use super::tab_chrome::{self as chrome, card, hairline, panel};
 use crate::i18n::datetime;
@@ -28,9 +29,40 @@ const SIDE_ICON: f32 = 10.0;
 /// The narrowest the prices may get before the size column, then the prices, give way.
 const MIN_PRICES: f32 = 64.0;
 
-/// The trades card, or a word on where trades will show while there are none. Returns the entry
-/// time of a trade double-clicked, for the chart to show.
-pub(super) fn trades_card(ui: &mut Ui, report: &StrategyReport) -> Option<i64> {
+/// A trade picked elsewhere in the report, and whether the list still has to scroll to it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Focus {
+    pub id: usize,
+    pub reveal: bool,
+}
+
+/// The trade the equity was riding at `bar`: the latest one open on it, else the latest closed
+/// before it.
+pub(super) fn trade_at(trades: &[Trade], bar: usize) -> Option<&Trade> {
+    trades
+        .iter()
+        .filter(|trade| trade.entry_bar <= bar)
+        .max_by_key(|trade| (trade.exit_bar >= bar, trade.entry_bar, trade.id))
+}
+
+/// The trades listed, oldest first: the latest `TRADE_LIMIT`, or, when the trade `focused` is older
+/// than those, it and the ones before it.
+fn listed(trades: &[Trade], focused: Option<usize>) -> &[Trade] {
+    let latest = trades.len().saturating_sub(TRADE_LIMIT);
+    match focused.and_then(|id| trades.iter().position(|trade| trade.id == id)) {
+        Some(at) if at < latest => &trades[(at + 1).saturating_sub(TRADE_LIMIT)..=at],
+        _ => &trades[latest..],
+    }
+}
+
+/// The trades card, or a word on where trades will show while there are none. `focus` is a trade
+/// picked on the equity curve. Returns the entry time of a trade double-clicked, for the chart to
+/// show.
+pub(super) fn trades_card(
+    ui: &mut Ui,
+    report: &StrategyReport,
+    focus: Option<Focus>,
+) -> Option<i64> {
     if report.trades.is_empty() {
         chrome::caption(ui, tr!("Trades"));
         panel(ui, |ui| {
@@ -51,7 +83,8 @@ pub(super) fn trades_card(ui: &mut Ui, report: &StrategyReport) -> Option<i64> {
         return None;
     }
     chrome::caption(ui, &tr!("Trades ({count})", count = report.trades.len()));
-    let shown: Vec<&Trade> = report.trades.iter().rev().take(TRADE_LIMIT).collect();
+    let listed = listed(&report.trades, focus.map(|focus| focus.id));
+    let shown: Vec<&Trade> = listed.iter().rev().collect();
     let columns = Columns::measure(ui, &shown);
     let opened = card(ui, |ui| {
         let mut opened = None;
@@ -59,21 +92,29 @@ pub(super) fn trades_card(ui: &mut Ui, report: &StrategyReport) -> Option<i64> {
             if index > 0 {
                 hairline(ui);
             }
-            if trade_row(ui, trade, &columns) && trade.entry_time > 0 {
+            let focused = focus.filter(|focus| focus.id == trade.id);
+            if trade_row(ui, trade, &columns, focused) && trade.entry_time > 0 {
                 opened = Some(trade.entry_time);
             }
         }
         opened
     });
-    if report.trades.len() > TRADE_LIMIT {
-        chrome::footnote(
-            ui,
-            &tr!(
-                "Showing the latest {shown} of {total}",
-                shown = TRADE_LIMIT,
-                total = report.trades.len()
+    let total = report.trades.len();
+    if listed.len() < total {
+        let note = match (listed.first(), listed.last()) {
+            (Some(oldest), Some(newest)) if newest.id != report.trades[total - 1].id => tr!(
+                "Showing #{newest} to #{oldest} of {total}",
+                newest = newest.id,
+                oldest = oldest.id,
+                total = total
             ),
-        );
+            _ => tr!(
+                "Showing the latest {shown} of {total}",
+                shown = listed.len(),
+                total = total
+            ),
+        };
+        chrome::footnote(ui, &note);
     }
     opened
 }
@@ -185,13 +226,20 @@ fn profit(trade: &Trade) -> String {
 
 /// One trade, on two lines: its number, side and size, where it went in and out and what it made;
 /// under them when it ran and how long it was held. In a narrow card the size, then the prices,
-/// give way to the profit. Returns whether it was double-clicked.
-fn trade_row(ui: &mut Ui, trade: &Trade, columns: &Columns) -> bool {
+/// give way to the profit. A `focused` row is marked, and scrolled to while it asks to be. Returns
+/// whether it was double-clicked.
+fn trade_row(ui: &mut Ui, trade: &Trade, columns: &Columns, focused: Option<Focus>) -> bool {
     let (rect, response) =
         ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), Sense::click());
-    if response.hovered() {
+    let plate = rect.shrink2(vec2(4.0, 1.0));
+    if focused.is_some() {
         ui.painter()
-            .rect_filled(rect.shrink2(vec2(4.0, 1.0)), 6.0, theme::ink(10));
+            .rect_filled(plate, 6.0, theme::selected_tint(response.hovered()));
+    } else if response.hovered() {
+        ui.painter().rect_filled(plate, 6.0, theme::ink(10));
+    }
+    if focused.is_some_and(|focus| focus.reveal) {
+        ui.scroll_to_rect(rect, None);
     }
     let painter = ui.painter().with_clip_rect(rect);
     let first = rect.top() + FIRST_LINE;
@@ -344,5 +392,45 @@ mod tests {
         };
         assert_eq!(when(&trade, |_| 0), None);
         assert_eq!(second_line(&trade), "3 bars");
+    }
+
+    fn held_over(id: usize, entry_bar: usize, exit_bar: usize) -> Trade {
+        Trade {
+            id,
+            entry_bar,
+            exit_bar,
+            ..Trade::default()
+        }
+    }
+
+    #[test]
+    fn a_bar_belongs_to_the_trade_open_on_it_else_the_last_one_closed() {
+        let trades = [
+            held_over(1, 10, 20),
+            held_over(2, 15, 30),
+            held_over(3, 40, 50),
+        ];
+        let at = |bar| trade_at(&trades, bar).map(|trade| trade.id);
+        assert_eq!(at(5), None);
+        assert_eq!(at(12), Some(1));
+        // Both are open; the later entry is the one the equity moves with last.
+        assert_eq!(at(18), Some(2));
+        // Flat between them: the trade that closed last.
+        assert_eq!(at(35), Some(2));
+        assert_eq!(at(45), Some(3));
+        assert_eq!(at(99), Some(3));
+    }
+
+    #[test]
+    fn a_trade_picked_older_than_the_latest_lists_it_and_those_before_it() {
+        let trades: Vec<Trade> = (1..=250).map(|id| held_over(id, id, id)).collect();
+        let ids = |listed: &[Trade]| (listed[0].id, listed[listed.len() - 1].id);
+        assert_eq!(ids(listed(&trades, None)), (151, 250));
+        // Already among the latest: the list stays as it is.
+        assert_eq!(ids(listed(&trades, Some(200))), (151, 250));
+        assert_eq!(ids(listed(&trades, Some(120))), (21, 120));
+        assert_eq!(ids(listed(&trades, Some(30))), (1, 30));
+        // A trade no longer in the report changes nothing.
+        assert_eq!(ids(listed(&trades, Some(999))), (151, 250));
     }
 }

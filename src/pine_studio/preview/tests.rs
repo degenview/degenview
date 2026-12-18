@@ -522,15 +522,15 @@ fn the_report_covers_the_bars_of_the_run_it_shows() {
     preview.script_changed("s1");
     preview.take_newest(days(10_000, 300));
     run_script(&mut preview, &mut screen, &strategy);
-    assert_eq!(preview.coverage().map(|c| c.bars), Some(300));
+    assert_eq!(preview.coverage().map(|c| c.bars.len()), Some(300));
 
     preview.take_newest(days(10_000, 600));
     let coverage = preview.coverage().expect("the old run is still shown");
-    assert_eq!(coverage.bars, 300, "the figures are of 300 bars");
-    assert_eq!(coverage.from_ms, 9_701 * 86_400_000);
+    assert_eq!(coverage.bars.len(), 300, "the figures are of 300 bars");
+    assert_eq!(coverage.bars[0].open_time, 9_701 * 86_400_000);
 
     run_script(&mut preview, &mut screen, &strategy);
-    assert_eq!(preview.coverage().map(|c| c.bars), Some(600));
+    assert_eq!(preview.coverage().map(|c| c.bars.len()), Some(600));
 }
 
 #[test]
@@ -545,8 +545,8 @@ fn a_script_that_stopped_covers_only_the_bars_it_got_through() {
     preview.take_newest(days(10_000, 300));
     run_script(&mut preview, &mut screen, &failing);
     let coverage = preview.coverage().expect("what ran is shown");
-    assert_eq!(coverage.bars, 100);
-    assert_eq!(coverage.to_ms, 9_800 * 86_400_000);
+    assert_eq!(coverage.bars.len(), 100);
+    assert_eq!(coverage.bars[99].open_time, 9_800 * 86_400_000);
 }
 
 #[test]

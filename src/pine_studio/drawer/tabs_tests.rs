@@ -7,8 +7,10 @@ use std::time::Instant;
 use eframe::egui::{Ui, vec2};
 
 use crate::pine_studio::drawer;
+use crate::pine_studio::preview::Coverage;
 use crate::pine_studio::profiler::Status;
 use crate::ui::render_tests::{Screen, gallery_dir};
+use degenview_market_core::Kline;
 use degenview_pine::builtins::alert::frequency::AlertFrequency;
 use degenview_pine::compiler::program::VisualOutput;
 use degenview_pine::runtime::state::AlertEvent;
@@ -108,6 +110,26 @@ fn diagnostic(code: &str, severity: DiagnosticSeverity, line: usize, message: &s
     }
 }
 
+/// When bar `index` opened: eight-hour bars from 2026-07-01 00:00 UTC.
+fn bar_time(index: usize) -> i64 {
+    1_782_864_000_000 + index as i64 * 8 * 3_600_000
+}
+
+/// The bars a strategy of `equity` points ran over.
+fn bars_of(report: &StrategyReport) -> Vec<Kline> {
+    (0..report.equity.len())
+        .map(|index| Kline {
+            open_time: bar_time(index),
+            close_time: bar_time(index + 1),
+            open: 100.0,
+            high: 101.0,
+            low: 99.0,
+            close: 100.0,
+            volume: 1.0,
+        })
+        .collect()
+}
+
 fn trade(id: usize, long: bool, profit: f64) -> Trade {
     Trade {
         id,
@@ -116,11 +138,10 @@ fn trade(id: usize, long: bool, profit: f64) -> Trade {
         is_long: long,
         quantity: 1.0,
         entry_bar: id * 3,
-        // Fifteen-minute bars from 2026-07-01 00:00 UTC.
-        entry_time: 1_782_864_000_000 + (id * 3) as i64 * 900_000,
+        entry_time: bar_time(id * 3),
         entry_price: 100.0 + id as f64,
         exit_bar: id * 3 + 2,
-        exit_time: 1_782_864_000_000 + (id * 3 + 2) as i64 * 900_000,
+        exit_time: bar_time(id * 3 + 2),
         exit_price: 101.0 + id as f64,
         commission: 0.0,
         profit,
@@ -378,10 +399,15 @@ fn gallery_of_the_report() {
                 strategy: Some(report.clone()),
                 ..Default::default()
             };
+            let bars = bars_of(report);
             for (size_name, width, height) in sizes {
                 let hovers: &[(&str, Option<(f32, f32)>)] = match (*state, size_name) {
-                    ("winning", "narrow") => &[("", None), ("-equity", Some((200.0, 395.0)))],
-                    ("winning", "wide") => &[("", None), ("-fan", Some((300.0, 640.0)))],
+                    ("winning", "narrow") => &[("", None), ("-equity", Some((200.0, 440.0)))],
+                    ("winning", "wide") => &[
+                        ("", None),
+                        ("-equity", Some((250.0, 360.0))),
+                        ("-fan", Some((300.0, 640.0))),
+                    ],
                     _ => &[("", None)],
                 };
                 for (suffix, hover) in hovers {
@@ -395,7 +421,11 @@ fn gallery_of_the_report() {
                         last = Some(screen.run(events, |ui| {
                             ui.painter()
                                 .rect_filled(ui.max_rect(), 0.0, theme::background());
-                            drawer::report(ui, Some(&visual), None);
+                            let coverage = Coverage {
+                                bars: &bars,
+                                loading: false,
+                            };
+                            drawer::report(ui, Some(&visual), Some(coverage));
                         }));
                     }
                     screen.save(
