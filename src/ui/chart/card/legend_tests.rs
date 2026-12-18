@@ -224,10 +224,10 @@ fn the_toggle_counts_the_price_charts_rows_only_and_a_single_one_goes_unnumbered
     at(&mut harness, "Osc");
 
     harness.indicators.show_ema = true;
-    assert_eq!(
+    assert_ne!(
         find(&mut harness, "Osc"),
         None,
-        "folding hides the pane's row"
+        "folding keeps the pane's row"
     );
     for count in ["1", "2"] {
         assert_eq!(
@@ -252,9 +252,9 @@ fn removing_the_last_price_row_unfolds_the_panes() {
     wait_for_run(&mut harness, id);
     let toggle = harness.card.legend_toggle.expect("a toggle").center();
     tap(&mut harness, toggle);
-    assert_eq!(find(&mut harness, "Osc"), None);
+    assert_ne!(find(&mut harness, "Osc"), None);
 
-    // No price row is left to hang a toggle on, so nothing may stay folded.
+    // Folding keeps the pane's row; nothing may stay folded without a price row.
     harness.indicators.show_ema = false;
     at(&mut harness, "Osc");
     assert!(harness.card.legend_toggle.is_none());
