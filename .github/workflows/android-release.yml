@@ -44,6 +44,7 @@ jobs:
       publish: ${{ steps.check.outputs.publish }}
       version: ${{ steps.check.outputs.version }}
       tag: ${{ steps.check.outputs.tag }}
+      sha: ${{ steps.check.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -60,6 +61,10 @@ jobs:
           # The app's own version, from Cargo.toml: the same number the About page shows.
           version=$(awk -F'"' '/^\[package\]/{p=1} p&&/^version = /{print $2; exit}' Cargo.toml)
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          # The exact commit this run checked out. The build, the notes and the release target all
+          # use it, so a push between jobs cannot pair an APK with a different commit's notes/tag.
+          sha=$(git rev-parse HEAD)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
           publish=yes
           if [ "$EVENT" = "workflow_dispatch" ] && [ "$WANT" = "false" ]; then
@@ -90,7 +95,8 @@ jobs:
     if: needs.guard.outputs.publish == 'yes'
     uses: ./.github/workflows/android.yml
     with:
-      ref: ${{ inputs.ref }}
+      # Build exactly the commit the guard inspected; a push between jobs must not change the APK.
+      ref: ${{ needs.guard.outputs.sha }}
       bundle-prefix: DegenView-android
     # Only the four the build signs with, named here rather than inheriting every secret the
     # repository has: the called workflow declares exactly these in its `workflow_call` block.
@@ -111,7 +117,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ inputs.ref }}
+          # The same commit the guard checked out and the build ran from: a new push between jobs
+          # cannot swap the changelog/notes under this APK.
+          ref: ${{ needs.guard.outputs.sha }}
           persist-credentials: false
       - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
@@ -183,9 +191,10 @@ jobs:
           if [ -n "$draft" ]; then
             gh release delete "$TAG" --yes
           fi
-          # The tag names the commit this run built, so a later push to the branch cannot move it.
+          # The tag names the exact commit the guard checked out and the build ran from, so a later
+          # push to the branch cannot move it or pair this APK with a different commit's notes.
           gh release create "$TAG" dist/* \
-            --target "${{ github.sha }}" \
+            --target "${{ needs.guard.outputs.sha }}" \
             --title "DegenView for Android ${TAG}" \
             --notes-file notes.md \
             --prerelease

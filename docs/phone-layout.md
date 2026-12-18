@@ -1,48 +1,47 @@
 # Phone layout
 
-One page with two tabs under it, for a screen with no room for a window per tab: the phone build,
-and a desktop window narrow enough to want the same. It is a second way to draw the same app, not a
-second app.
+The app's own structure on a screen with no room for a window per tab: the same tab strip and the
+same tab content a desktop window draws, in the one surface a phone has. It is a second way to lay out
+the app, not a second app.
 
 ## The choice
 
 `model::ui_mode::UiMode` is `Auto`, `Desktop` or `Phone`, saved under the setting key `ui.mode`
-(`UiMode::KEY`). `Auto` resolves to `Phone` on Android and `Desktop` everywhere else, so nothing
-changes for anyone who never opens the row.
+(`UiMode::KEY`). `Auto` follows the device: `Phone` on Android, `Desktop` elsewhere, so nothing changes
+for anyone who never opens the row. On Android the choice is forced to `Phone` regardless of what is
+saved — a phone has a single surface, so the desktop layout's one-native-window-per-tab would stack
+every window onto it.
 
-Settings ▸ Appearance ▸ Window layout writes it (`SettingsAction::SetUiMode`), and the page asks for
-a restart. It must: the two layouts need opposite root viewports, and both are fixed in
-`eframe::NativeOptions` before the event loop starts.
+Settings ▸ Appearance ▸ Window layout writes it (`SettingsAction::SetUiMode`) and asks for a restart.
+It must: the two layouts need opposite root viewports, and both are fixed in `eframe::NativeOptions`
+before the event loop starts.
 
 | Layout | Root viewport | Tab surfaces |
 | --- | --- | --- |
 | Desktop | 1×1, hidden, off-screen at `[-10_000, -10_000]` | one deferred native viewport per tab |
-| Phone | visible, fullscreen | the root viewport only; tabs are pages |
+| Phone | visible, the whole screen | the root viewport only; the strip and the focused tab are drawn in it |
 
-`run_gui_inner` reads the setting from the store before it builds `NativeOptions`, so the choice
-that applies is the one saved at the last start.
+`run_gui_inner` reads the setting from the store before it builds `NativeOptions`, so the choice that
+applies is the one saved at the last start.
 
 ## What draws what
 
-`app::mobile` holds the layout and nothing else; every page inside it is the desktop's own code.
+`app::mobile` holds the layout and nothing else; every piece inside it is the desktop's own code.
 
-| Page | Drawn by | Reused from |
-| --- | --- | --- |
-| Chart | `DegenViewApp::phone_chart` | `app::tabs::show_tab`, under `ui.push_id(tab_id)` |
-| Watchlist | `DegenViewApp::phone_watchlist` | `ChartWorkspace::show_watchlist_page` |
-| Settings | `DegenViewApp::phone_settings` | `ui::settings::window::show_page` |
-
-- The chart page is the tab's content as a desktop window draws it, minus the strip. One tab shows:
-  the focused one, else the first (`phone_window`). There is one surface, so there is nowhere to put
-  a second.
-- The watchlist page bypasses `egui::Panel::right("watchlist")` and its 270–286 pt minimum
-  (`show_watchlist_page`), because a phone has no edge to dock a panel to.
-- The settings page drops the window's 224 pt sidebar for the same reason. The sections the sidebar
+- `DegenViewApp::ui_phone` draws the official `tab_bar::panel` at the top (`phone_tab_strip`) and the
+  focused tab's content below it (`show_tab`, under `ui.push_id(tab_id)`). The focused tab, else the
+  first, is the one shown (`phone_window`). There is one surface, so there is nowhere to put a second.
+- The strip is the very panel a desktop window opens, with the same `TabBar`, the same update mark and
+  the same event handling (`window::apply_tab_bar_events`): custom titles, link/title styles and the
+  update-mark click behave identically. A detach lands back in the strip.
+- Settings is a sheet over the app: an `egui::Modal` with no close button, where a tap outside closes
+  it. Its body drops the window's 224 pt sidebar for the narrow screen; the sections the sidebar
   lists become one pull-down above the page (`show_page`), so every page stays reachable.
-- `ui_phone` draws the page and the tab bar as child `Ui`s over the root's `Rect`: the page from
-  the status bar's inset down to the bar, and a `TAB_BAR_HEIGHT` (52) strip at the bottom, lifted
-  above the gesture bar's own inset. The two bands the system bars cover are painted in
-  `theme::chrome()` so the bars read as part of the strip.
+- Nothing here is fullscreen: `safe_area` reads the system bars through JNI and hands egui
+  `SafeAreaInsets`, so `ui_phone` keeps the strip below the status bar and the content above the
+  gesture bar. All four sides matter — a landscape notch or a folded screen also cuts into left and
+  right, and those insets are honoured too. The bands the bars cover are painted in the strip's own
+  colour so they read as part of it.
 
 `DegenViewApp::logic` branches on `is_phone()`: the phone runs `sync_phone_viewports` (which syncs
 nothing, since the root is the only viewport) instead of `sync_viewports`, `sync_settings_viewport`
@@ -55,7 +54,7 @@ ever asked for.
 drift from what a window would have given it.
 
 `window::SettingsHandles`, `window::SettingsActionEnv` and `window::apply_settings_host_actions` are
-shared by the Settings window and the phone's page: the page only reports actions, and the same
+shared by the Settings window and the phone's sheet: the page only reports actions, and the same
 function carries them out in both layouts.
 
 ## Android
@@ -65,7 +64,8 @@ function carries them out in both layouts.
 - `paths::data_dir` and `paths::cache_dir` read `AndroidApp::internal_data_path()` through that
   thread-local; `CACHE_DIR_ENV` still wins.
 - `android/` holds the Gradle project: `GameActivity` from `androidx.games`, one `libdegenview.so`
-  per ABI, `minSdk 26`, `targetSdk 35`.
+  per ABI, `minSdk 26`, `targetSdk 35`. `MainActivity` measures the system insets and bridges the
+  system clipboard to the library through JNI.
 - The libraries are built by `cargo ndk` and copied into `jniLibs`;
   `.github/workflows/android.yml` does that and assembles the APK.
 - winit's Android backend ignores every window attribute but the surface, so a phone build cannot
@@ -76,7 +76,8 @@ function carries them out in both layouts.
 - The layout is inherited, not redesigned: at 412 dp the chart grid is one column because
   `GRID_MIN_COLUMN_WIDTH` is 280, the tool sidebar is 44 pt, and body text is 13 pt. Usable, not
   comfortable.
-- The switch needs a restart; nothing is swapped at run time.
+- The switch needs a restart; nothing is swapped at run time, and on Android only the phone layout
+  can be drawn.
 - The strip is drawn inside the page, so tearing a tab off cannot open a second window: a phone has
   one surface. Dragging a tab out of the strip lands it back in the strip.
 

@@ -97,7 +97,7 @@ jobs:
           echo "y" | sudo "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018"
           echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/27.2.12479018" >> "$GITHUB_ENV"
       - name: Install cargo-ndk
-        run: cargo install cargo-ndk --locked --version "^3"
+        run: cargo install cargo-ndk --locked --version "=3.5.4"
       # Warnings fail it, as they fail the release builds in `ci.yml`: this links the library the
       # same way a desktop release does, so a warning there is a warning here.
       - name: Check the library for Android
@@ -151,7 +151,7 @@ jobs:
           echo "y" | sudo "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018"
           echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/27.2.12479018" >> "$GITHUB_ENV"
       - name: Install cargo-ndk
-        run: cargo install cargo-ndk --locked --version "^3"
+        run: cargo install cargo-ndk --locked --version "=3.5.4"
       # The library for the one CPU the shell packages (`abiFilters` in
       # android/app/build.gradle.kts). `cargo ndk` writes it into the Gradle project's `jniLibs`
       # folder under the name the shell loads. Warnings fail it: this is a release build, and the
@@ -164,7 +164,7 @@ jobs:
             -o android/app/src/main/jniLibs \
             build --locked --release -p degenview --lib
       # The key the APK is signed with. An upgrade installs over the old one only if the signature
-      # matches, so this has to be the same key every time — a fresh one per run would mean
+      # matches, so this has to be the same key every time 鈥?a fresh one per run would mean
       # uninstalling before every update.
       #
       # `ANDROID_KEYSTORE_BASE64` is a repository secret holding a keystore, base64-encoded so a

@@ -47,19 +47,22 @@ impl DegenViewApp {
         let settings_open = self.settings_host.lock().is_ok_and(|host| host.is_open());
         let full = ui.max_rect();
         // The room the system bars take, in points, from the shell. Zero when none is reported,
-        // which leaves the layout as it was.
-        let (top_inset, bottom_inset) = crate::safe_area::phone_insets();
+        // which leaves the layout as it was. All four sides matter: a landscape notch or a folded
+        // screen cuts into left/right, not just top/bottom.
+        let (left_inset, top_inset, right_inset, bottom_inset) = crate::safe_area::phone_insets();
         let top_inset = top_inset.min(full.height() * 0.25);
         let bottom_inset = bottom_inset.min(full.height() * 0.25);
+        let left_inset = left_inset.min(full.width() * 0.25);
+        let right_inset = right_inset.min(full.width() * 0.25);
 
         let strip_top = full.top() + top_inset;
         let content_rect = egui::Rect::from_min_max(
-            egui::pos2(full.left(), strip_top),
-            egui::pos2(full.right(), full.bottom() - bottom_inset),
+            egui::pos2(full.left() + left_inset, strip_top),
+            egui::pos2(full.right() - right_inset, full.bottom() - bottom_inset),
         );
 
-        // The status bar reads as the tab strip's upper margin; the gesture bar gets the same
-        // colour so neither leaves a seam.
+        // The status bar reads as the tab strip's upper margin; the gesture bar and the two side
+        // cutouts get the same colour so neither leaves a seam and no control lands under a notch.
         let painter = ui.painter();
         painter.rect_filled(
             egui::Rect::from_min_max(full.min, egui::pos2(full.right(), strip_top)),
@@ -74,6 +77,26 @@ impl DegenViewApp {
             0.0,
             theme::chrome(),
         );
+        if left_inset > 0.0 {
+            painter.rect_filled(
+                egui::Rect::from_min_max(
+                    full.min,
+                    egui::pos2(full.left() + left_inset, full.bottom() - bottom_inset),
+                ),
+                0.0,
+                theme::chrome(),
+            );
+        }
+        if right_inset > 0.0 {
+            painter.rect_filled(
+                egui::Rect::from_min_max(
+                    egui::pos2(full.right() - right_inset, strip_top),
+                    full.max,
+                ),
+                0.0,
+                theme::chrome(),
+            );
+        }
 
         let mut app_ui = ui.new_child(egui::UiBuilder::new().max_rect(content_rect));
         self.phone_app(&mut app_ui);
@@ -82,7 +105,7 @@ impl DegenViewApp {
         // one inside never reaches the app behind. It has no close button, like the indicator
         // picker.
         if settings_open {
-            self.phone_settings_sheet(ui.ctx(), full, top_inset);
+            self.phone_settings_sheet(ui.ctx(), full, top_inset, bottom_inset);
         }
     }
 
@@ -225,9 +248,10 @@ impl DegenViewApp {
                 .show(ui)
             })
             .inner;
-        let events = output.events;
-        if !events.is_empty() {
-            env.tabs.windows().apply(window.id, events);
+        if !output.events.is_empty() {
+            // Same interception as a desktop window: custom titles, link/title styles and the
+            // update-mark click must not be lost to the window host on a phone either.
+            super::window::apply_tab_bar_events(window.id, ui.ctx(), env, output.events);
             ui.ctx().request_repaint();
         }
         env.tabs.windows().publish_geometry(
@@ -250,15 +274,24 @@ impl DegenViewApp {
     /// The whole thing lives in its own modal layer, in the foreground. That is what makes the
     /// scrim receive taps outside the sheet: an ordinary layer here loses them to the chart's own
     /// hit areas below, so the backdrop never saw the click and the sheet would not close.
-    fn phone_settings_sheet(&mut self, ctx: &egui::Context, full: egui::Rect, top_inset: f32) {
-        // Below the status bar: a sheet whose top edge slid under it would have its first row of
-        // controls where the bar is, and neither could be touched.
+    fn phone_settings_sheet(
+        &mut self,
+        ctx: &egui::Context,
+        full: egui::Rect,
+        top_inset: f32,
+        bottom_inset: f32,
+    ) {
+        // Below the status bar and above the gesture bar: a sheet whose edges slid under either
+        // would put its controls where the system bars are, and neither could be touched.
         let sheet = egui::Rect::from_min_max(
             egui::pos2(
                 full.left() + SHEET_MARGIN,
                 full.top() + top_inset + full.height() * SETTINGS_SHEET_TOP,
             ),
-            egui::pos2(full.right() - SHEET_MARGIN, full.bottom() - SHEET_MARGIN),
+            egui::pos2(
+                full.right() - SHEET_MARGIN,
+                full.bottom() - bottom_inset - SHEET_MARGIN,
+            ),
         );
 
         let id = egui::Id::unique("phone-settings-sheet");

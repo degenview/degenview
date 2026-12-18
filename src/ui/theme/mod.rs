@@ -667,7 +667,9 @@ fn base_fonts() -> egui::FontDefinitions {
 /// the rest of the chain is unchanged.
 #[cfg(target_os = "android")]
 fn add_han_fallback(fonts: &mut egui::FontDefinitions) {
-    if crate::i18n::current().tag() != "zh" {
+    // Both Chinese catalogs contain Han characters and Android has no system font to fall back
+    // to, so the bundled font must be installed for Simplified and Traditional alike.
+    if !matches!(crate::i18n::current().tag(), "zh" | "zh-Hant") {
         return;
     }
     // Moved onto Inter's baseline the way `cjk::system_font` moves the system's font, so Latin and

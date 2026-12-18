@@ -53,6 +53,17 @@ public class MainActivity extends GameActivity {
         CURRENT = this;
     }
 
+    @Override
+    protected void onDestroy() {
+        // A static reference to an Activity keeps it (and its whole window) alive after a
+        // configuration change rebuilds it. Drop it only if it still points here: a newer instance
+        // may already have taken over.
+        if (CURRENT == this) {
+            CURRENT = null;
+        }
+        super.onDestroy();
+    }
+
     /// Puts `text` on the phone's clipboard, so another app can paste what DegenView copied.
     ///
     /// `setPrimaryClip` is what every app uses; a phone with no clipboard service (or an OEM that

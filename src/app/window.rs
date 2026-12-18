@@ -88,6 +88,42 @@ pub(super) struct WindowEnv {
     pub(super) quote_book: WatchlistQuoteBook,
 }
 
+/// Apply a tab strip's events the way every surface must: titles and the link/title styles belong
+/// to the tabs and the app, not to the window host, and an update-mark click opens the update sheet.
+/// Both the desktop windows and the phone's single strip call this so the two cannot drift.
+pub(super) fn apply_tab_bar_events(
+    window_id: WindowId,
+    ctx: &egui::Context,
+    env: &WindowEnv,
+    mut events: Vec<tab_bar::TabBarEvent>,
+) {
+    events.retain(|event| match event {
+        tab_bar::TabBarEvent::SetCustomTitle { tab, title } => {
+            env.tabs.set_custom_title(*tab, title.clone());
+            false
+        }
+        tab_bar::TabBarEvent::SetLink { tab, color } => {
+            env.tabs.set_link(*tab, *color);
+            false
+        }
+        tab_bar::TabBarEvent::SetLinkToggles { color, toggles } => {
+            // A failed write leaves the choice in force until the app quits.
+            let _ = env.tabs.links().set_toggles(None, *color, *toggles);
+            false
+        }
+        tab_bar::TabBarEvent::SetTitleStyle(style) => {
+            // A failed write leaves the choice in force until the app quits.
+            let _ = env.tabs.titles().set(None, *style);
+            false
+        }
+        _ => true,
+    });
+    if events.contains(&tab_bar::TabBarEvent::UpdateClicked) {
+        env.updates.activate(ctx);
+    }
+    env.tabs.windows().apply(window_id, events);
+}
+
 /// One window: the tab strip, then the tab showing.
 fn show_window(
     ui: &mut egui::Ui,
@@ -196,32 +232,7 @@ fn show_window(
         state,
     );
 
-    let mut events = output.events;
-    // Titles belong to the tabs and the style to the app, not to the window host.
-    events.retain(|event| match event {
-        tab_bar::TabBarEvent::SetCustomTitle { tab, title } => {
-            env.tabs.set_custom_title(*tab, title.clone());
-            false
-        }
-        tab_bar::TabBarEvent::SetLink { tab, color } => {
-            env.tabs.set_link(*tab, *color);
-            false
-        }
-        tab_bar::TabBarEvent::SetLinkToggles { color, toggles } => {
-            // A failed write leaves the choice in force until the app quits.
-            let _ = env.tabs.links().set_toggles(None, *color, *toggles);
-            false
-        }
-        tab_bar::TabBarEvent::SetTitleStyle(style) => {
-            // A failed write leaves the choice in force until the app quits.
-            let _ = env.tabs.titles().set(None, *style);
-            false
-        }
-        _ => true,
-    });
-    if events.contains(&tab_bar::TabBarEvent::UpdateClicked) {
-        env.updates.activate(&ctx);
-    }
+    apply_tab_bar_events(window_id, &ctx, &env, output.events);
     update_sheet::show_review(&ctx, &env.updates, &update);
     env.alert_banner.show(&ctx, super::now_ms());
     if focused {

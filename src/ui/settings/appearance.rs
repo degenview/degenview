@@ -256,7 +256,7 @@ pub fn layout(
             LAYOUT_PICKER_WIDTH,
             |ui| {
                 if let Some(index) =
-                    kit::menu_picker(ui, LAYOUT_PICKER_WIDTH, &labels, selected, true)
+                    kit::menu_picker_fitted(ui, LAYOUT_PICKER_WIDTH, &labels, selected, true)
                 {
                     picked = Some(UiMode::ALL[index]);
                 }

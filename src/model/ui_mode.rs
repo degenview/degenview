@@ -25,8 +25,13 @@ impl UiMode {
     /// platform has a single surface, so every "window" the desktop layout asks for would be the
     /// same one.
     pub fn resolved(self) -> Self {
+        // Android has a single surface: the desktop layout's "one window per tab" would stack
+        // every window onto it. The phone layout is the only one a phone can actually draw, so
+        // ignore the stored choice there rather than honour a mode that cannot work.
+        if cfg!(target_os = "android") {
+            return Self::Phone;
+        }
         match self {
-            Self::Auto if cfg!(target_os = "android") => Self::Phone,
             Self::Auto => Self::Desktop,
             chosen => chosen,
         }
@@ -64,11 +69,18 @@ mod tests {
     }
 
     #[test]
-    fn a_chosen_mode_is_not_overridden() {
-        assert_eq!(UiMode::Desktop.resolved(), UiMode::Desktop);
-        assert_eq!(UiMode::Phone.resolved(), UiMode::Phone);
+    fn a_chosen_mode_is_not_overridden_off_android() {
+        if cfg!(target_os = "android") {
+            // A phone only has one surface, so no stored choice can switch it to the desktop layout.
+            assert_eq!(UiMode::Desktop.resolved(), UiMode::Phone);
+            assert_eq!(UiMode::Phone.resolved(), UiMode::Phone);
+            assert!(UiMode::Desktop.is_phone());
+        } else {
+            assert_eq!(UiMode::Desktop.resolved(), UiMode::Desktop);
+            assert_eq!(UiMode::Phone.resolved(), UiMode::Phone);
+            assert!(!UiMode::Desktop.is_phone());
+        }
         assert!(UiMode::Phone.is_phone());
-        assert!(!UiMode::Desktop.is_phone());
     }
 
     #[test]

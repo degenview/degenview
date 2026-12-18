@@ -162,25 +162,29 @@ fn read_from_shell() -> Option<(i32, i32, i32, i32, f32)> {
     .ok()
 }
 
-/// The top and bottom room the system's bars take, in points, for the phone layout to place itself
-/// around: the status bar above, the gesture bar below.
+/// The room the system's bars take on each side, in points, for the phone layout to place itself
+/// around: the status bar above, the gesture bar below, and on a landscape notch or a folded screen
+/// the left/right cutouts too. All four sides matter — dropping left/right let content run under a
+/// landscape camera cutout or a fold.
 ///
-/// `(0.0, 0.0)` on a platform without them, and on Android before the shell has measured them, so a
-/// layout that asks always gets a usable pair rather than an `Option` to unwrap at each use.
+/// `(0, 0, 0, 0)` on a platform without them, and on Android before the shell has measured them, so
+/// a layout that asks always gets usable numbers rather than an `Option` to unwrap at each use.
 #[cfg(target_os = "android")]
-pub fn phone_insets() -> (f32, f32) {
+pub fn phone_insets() -> (f32, f32, f32, f32) {
     let pass = PASS.load(std::sync::atomic::Ordering::Relaxed);
     match shell_cached(pass) {
-        Some((_, top, _, bottom, density)) if density > 0.0 => (
+        Some((left, top, right, bottom, density)) if density > 0.0 => (
+            (left as f32 / density).max(0.0),
             (top as f32 / density).max(0.0),
+            (right as f32 / density).max(0.0),
             (bottom as f32 / density).max(0.0),
         ),
-        _ => (0.0, 0.0),
+        _ => (0.0, 0.0, 0.0, 0.0),
     }
 }
 
 /// Nothing to place around: a desktop window's frame already keeps the system's bars out.
 #[cfg(not(target_os = "android"))]
-pub fn phone_insets() -> (f32, f32) {
-    (0.0, 0.0)
+pub fn phone_insets() -> (f32, f32, f32, f32) {
+    (0.0, 0.0, 0.0, 0.0)
 }

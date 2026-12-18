@@ -150,7 +150,7 @@ pub static FOCUSED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBoo
 /// Written only when it differs from the last push — the state sits behind a lock in
 /// `android-activity` and an unchanged write would still cross JNI every frame.
 #[cfg(target_os = "android")]
-static PUSHED: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+static PUSHED: std::sync::Mutex<Option<(String, usize)>> = std::sync::Mutex::new(None);
 
 /// Writes `text` back as the IME's editing state, so it can paste into the field.
 ///
@@ -166,8 +166,10 @@ pub fn publish_ime_text(text: &str, caret: usize) {
         return;
     };
     let caret = caret.min(text.chars().count());
-    let key = text.to_owned();
-    if pushed.as_deref() == Some(key.as_str()) {
+    // Include the caret: moving it without changing a character must still be written back, or the
+    // IME keeps the old position and the next paste or keystroke lands in the wrong place.
+    let key = (text.to_owned(), caret);
+    if pushed.as_ref() == Some(&key) {
         return;
     }
     *pushed = Some(key);

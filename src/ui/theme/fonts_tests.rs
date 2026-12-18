@@ -83,10 +83,9 @@ fn the_language_names_font_is_the_file_the_readme_describes() {
 
 /// The Android UI font is the file the README describes. Its glyph coverage is checked by
 /// `--text-file` when it is generated: a subset that lost a character the catalog writes shows that
-/// message as tofu on a phone, and no desktop build would notice, since a desktop reads the
-/// system's Chinese font instead.
+/// message as tofu on a phone. The file ships in every build, so check its hash here on the desktop
+/// too — a corrupted subset should fail the normal test suite, not only an Android test run.
 #[test]
-#[cfg(target_os = "android")]
 fn the_android_ui_font_is_the_file_the_readme_describes() {
     let line = FONTS_README
         .lines()
