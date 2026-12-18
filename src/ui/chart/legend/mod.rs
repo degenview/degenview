@@ -265,11 +265,13 @@ fn paint_resting(
     }
 }
 
-/// The stacks that show rows: all of them, or with the legend folded only the strips.
+/// The stacks that show rows: all of them. Folded, the price chart's rows give way to
+/// the toggle's count, while every pane keeps its single row — a pane stripped of its
+/// row leaves nothing to say what it is.
 fn shown(plan: &Plan) -> impl Iterator<Item = &Stack> {
     plan.stacks
         .iter()
-        .filter(|stack| !plan.collapsed || stack.strip)
+        .filter(|stack| !plan.collapsed || stack.pane.is_some())
 }
 
 /// How far down the price chart's rows and toggle reach, for what stands under them.

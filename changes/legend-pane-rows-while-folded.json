@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 7,
+    "text": {
+      "en": "Sub-pane legend rows no longer vanish while the legend is folded.",
+      "de": "Die Legendenzeilen der Unterfenster verschwinden nicht mehr, während die Legende gefaltet ist.",
+      "es": "Las filas de leyenda de los subpaneles ya no desaparecen mientras la leyenda está plegada.",
+      "hi": "लीजेण्ड़ मोड़े जाने पर उप-पैनल पंक्तियाँ अब गायब नहीं होतीं।",
+      "pl": "Wiersze legendy pod-okien nie znikają już po złożeniu legendy.",
+      "ru": "Строки легенды подпанелей больше не исчезают, когда легенда свернута.",
+      "zh": "折叠图例时，子窗格的图例行不再消失。",
+      "zh-Hant": "摺疊圖例時，子窗格的圖例行不再消失。"
+    }
+  }
+]
