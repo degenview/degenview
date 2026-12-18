@@ -35,6 +35,7 @@ pub mod perpetual;
 #[cfg(test)]
 pub(crate) mod pinned;
 mod polymarket;
+mod robinhood;
 pub mod symbol;
 #[cfg(test)]
 mod tests;
@@ -168,6 +169,7 @@ pub fn of(source: DataSource) -> &'static dyn SymbolGrammar {
         DataSource::Kalshi => &kalshi::Grammar,
         DataSource::Kraken => &kraken::Grammar,
         DataSource::KuCoin => &kucoin::Grammar,
+        DataSource::Robinhood => &robinhood::Grammar,
         DataSource::Mexc => &mexc::Grammar,
         DataSource::Moex => &moex::Grammar,
         DataSource::Oanda => &oanda::Grammar,

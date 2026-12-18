@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "Robinhood crypto markets: search, charts and watchlists, with no API key. Robinhood states no volume, and charts reach back a day in 1-minute bars and five years in daily ones.",
+      "de": "Robinhood-Kryptomärkte: Suche, Charts und Watchlists, ohne API-Schlüssel. Robinhood nennt kein Volumen; die Charts reichen bei 1-Minuten-Kerzen einen Tag und bei Tageskerzen fünf Jahre zurück.",
+      "es": "Mercados de criptomonedas de Robinhood: búsqueda, gráficos y listas de seguimiento, sin clave API. Robinhood no indica el volumen, y los gráficos abarcan un día en velas de 1 minuto y cinco años en velas diarias.",
+      "pl": "Rynki kryptowalut Robinhood: wyszukiwanie, wykresy i listy obserwowanych, bez klucza API. Robinhood nie podaje wolumenu, a wykresy sięgają dzień wstecz na świecach 1-minutowych i pięć lat na dziennych.",
+      "ru": "Крипторынки Robinhood: поиск, графики и списки наблюдения без API-ключа. Robinhood не сообщает объём, а графики охватывают один день на минутных свечах и пять лет на дневных.",
+      "zh": "新增 Robinhood 加密货币市场：支持搜索、图表和自选列表，无需 API 密钥。Robinhood 不提供成交量；1 分钟图可回看一天，日线图可回看五年。",
+      "zh-Hant": "新增 Robinhood 加密貨幣市場：支援搜尋、圖表和自選清單，無需 API 金鑰。Robinhood 不提供成交量；1 分鐘圖可回看一天，日線圖可回看五年。",
+      "hi": "Robinhood के क्रिप्टो मार्केट: खोज, चार्ट और वॉचलिस्ट, बिना API key के। Robinhood वॉल्यूम नहीं बताता; 1 मिनट के चार्ट एक दिन और दैनिक चार्ट पाँच साल पीछे तक जाते हैं।"
+    }
+  }
+]

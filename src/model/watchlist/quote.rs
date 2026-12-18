@@ -35,6 +35,7 @@ impl ChangeBasis {
             | DataSource::Mexc
             | DataSource::Bitvavo
             | DataSource::Bitstamp
+            | DataSource::Robinhood
             | DataSource::Hyperliquid
             | DataSource::CoinGecko
             | DataSource::DexScreener
@@ -290,6 +291,7 @@ pub fn refresh_interval_secs(source: DataSource) -> u64 {
         | DataSource::Moex
         | DataSource::Bitvavo
         | DataSource::Bitstamp
+        | DataSource::Robinhood
         | DataSource::DexScreener
         | DataSource::Hyperliquid
         // A request for every leg.
@@ -337,6 +339,7 @@ pub fn maximum_age_secs(source: DataSource) -> i64 {
         | DataSource::Mexc
         | DataSource::Bitvavo
         | DataSource::Bitstamp
+        | DataSource::Robinhood
         | DataSource::Alpaca
         | DataSource::Yahoo
         | DataSource::Oanda

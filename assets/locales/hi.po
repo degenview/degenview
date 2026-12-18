@@ -2415,6 +2415,10 @@ msgstr "Bitvavo के मार्केट BASE-QUOTE रूप में ल�
 msgid "KuCoin markets are written BASE-QUOTE, like BTC-USDT"
 msgstr "KuCoin के मार्केट BASE-QUOTE रूप में लिखे जाते हैं, जैसे BTC-USDT"
 
+#: src/model/watchlist/text.rs
+msgid "Robinhood markets are written BASE-QUOTE, like BTC-USD"
+msgstr "Robinhood के मार्केट BASE-QUOTE रूप में लिखे जाते हैं, जैसे BTC-USD"
+
 #: src/model/tab/link/mod.rs src/model/watchlist/mod.rs
 msgid "Blue"
 msgstr "नीला"

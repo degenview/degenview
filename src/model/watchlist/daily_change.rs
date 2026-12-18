@@ -52,6 +52,7 @@ impl DailyChange {
             | DataSource::Mexc
             | DataSource::Bitvavo
             | DataSource::Bitstamp
+            | DataSource::Robinhood
             | DataSource::Hyperliquid
             | DataSource::CryptoCap => Some(Grid::Utc),
             DataSource::Oanda | DataSource::Tiingo => Some(Grid::Forex),
