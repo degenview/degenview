@@ -19,6 +19,11 @@ msgstr "在设置中添加 Tiingo API 密钥，即可查看 Tiingo 报价"
 msgid "Add your free Tiingo API key to search and chart forex, metals and index CFDs."
 msgstr "添加免费的 Tiingo API 密钥，即可搜索外汇、金属和指数差价合约并查看图表。"
 
+#: src/host/mcp/confirmation.rs
+msgid "Also deletes {count} section."
+msgid_plural "Also deletes {count} sections."
+msgstr[0] "同时删除 {count} 个分区。"
+
 #: src/ui/settings/window.rs
 msgid "Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with their history kept on this computer."
 msgstr "连接 Tiingo 免费套餐，即可查看货币对、金属和指数差价合约的图表，其历史数据保存在这台电脑上。"
@@ -34,6 +39,10 @@ msgstr "删除历史数据…"
 #: src/ui/settings/tiingo.rs
 msgid "Delete the price history?"
 msgstr "删除价格历史？"
+
+#: src/ui/settings/ai.rs
+msgid "Doji needs Claude Code to answer straight through a personal Claude Pro or Max plan. Team and Enterprise accounts, cloud providers, gateways and API keys are not used. Sign in with `claude auth login`, remove any such setup, then check again."
+msgstr "Doji 需要 Claude Code 直接通过个人的 Claude Pro 或 Max 订阅回答。不使用 Team 和 Enterprise 账户、云服务商、网关或 API 密钥。请用 `claude auth login` 登录，移除此类设置后再检查一次。"
 
 #: src/ui/settings/tiingo.rs
 msgid "Download history in the background"
@@ -25997,13 +26006,6 @@ msgstr "Claude Code 已安装但未登录。请在终端中运行 `claude auth l
 #: src/ui/doji/transcript.rs
 msgid "Claude Code is not set to use your Claude subscription."
 msgstr "Claude Code 未设置为使用你的 Claude 订阅。"
-
-#: src/ui/settings/ai.rs
-msgid ""
-"Claude Code is set to answer through a cloud provider, a gateway or an API "
-"key. Run `claude auth login` with your Claude account and remove that setup, "
-"then check again."
-msgstr "Claude Code 当前设置为通过云服务商、网关或 API 密钥回答。请用你的 Claude 账户运行 `claude auth login`，移除该设置后再检查一次。"
 
 #: src/ui/settings/ai.rs
 msgid "Claude Code was not found. Install it, run `claude auth login`, then check again."

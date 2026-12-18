@@ -10,6 +10,16 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
+#: src/host/mcp/confirmation.rs
+msgid "Also deletes {count} section."
+msgid_plural "Also deletes {count} sections."
+msgstr[0] "{count} सेक्शन भी हटाता है।"
+msgstr[1] "{count} सेक्शन भी हटाता है।"
+
+#: src/ui/settings/ai.rs
+msgid "Doji needs Claude Code to answer straight through a personal Claude Pro or Max plan. Team and Enterprise accounts, cloud providers, gateways and API keys are not used. Sign in with `claude auth login`, remove any such setup, then check again."
+msgstr "Doji को ऐसा Claude Code चाहिए जो सीधे आपके निजी Claude Pro या Max प्लान से जवाब दे। Team और Enterprise खाते, क्लाउड प्रोवाइडर, गेटवे और API कुंजियाँ इस्तेमाल नहीं की जातीं। `claude auth login` से साइन इन करें, ऐसा कोई भी सेटअप हटाएँ और फिर दोबारा जाँचें।"
+
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"fontFamily\" is not a usable font name."
 msgstr "\"fontFamily\" इस्तेमाल करने लायक फ़ॉन्ट नाम नहीं है।"
@@ -26316,13 +26326,6 @@ msgstr "Claude Code इंस्टॉल है पर साइन इन न�
 #: src/ui/doji/transcript.rs
 msgid "Claude Code is not set to use your Claude subscription."
 msgstr "Claude Code आपकी Claude सदस्यता इस्तेमाल करने के लिए सेट नहीं है।"
-
-#: src/ui/settings/ai.rs
-msgid ""
-"Claude Code is set to answer through a cloud provider, a gateway or an API "
-"key. Run `claude auth login` with your Claude account and remove that setup, "
-"then check again."
-msgstr "Claude Code किसी क्लाउड प्रोवाइडर, गेटवे या API कुंजी से जवाब देने के लिए सेट है। अपने Claude खाते से `claude auth login` चलाएँ, वह सेटअप हटाएँ, फिर दोबारा जाँचें।"
 
 #: src/ui/settings/ai.rs
 msgid "Claude Code was not found. Install it, run `claude auth login`, then check again."

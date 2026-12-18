@@ -11,6 +11,15 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
+#: src/host/mcp/confirmation.rs
+msgid "Also deletes {count} section."
+msgid_plural "Also deletes {count} sections."
+msgstr[0] "同時刪除 {count} 個分區。"
+
+#: src/ui/settings/ai.rs
+msgid "Doji needs Claude Code to answer straight through a personal Claude Pro or Max plan. Team and Enterprise accounts, cloud providers, gateways and API keys are not used. Sign in with `claude auth login`, remove any such setup, then check again."
+msgstr "Doji 需要 Claude Code 直接透過個人的 Claude Pro 或 Max 訂閱回答。不使用 Team 與 Enterprise 帳戶、雲端供應商、閘道或 API 金鑰。請用 `claude auth login` 登入，移除這類設定後再檢查一次。"
+
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"fontFamily\" is not a usable font name."
 msgstr "「fontFamily」不是可用的字型名稱。"
@@ -26157,13 +26166,6 @@ msgstr "Claude Code 已安裝但尚未登入。請在終端機執行 `claude aut
 #: src/ui/doji/transcript.rs
 msgid "Claude Code is not set to use your Claude subscription."
 msgstr "Claude Code 未設定為使用你的 Claude 訂閱。"
-
-#: src/ui/settings/ai.rs
-msgid ""
-"Claude Code is set to answer through a cloud provider, a gateway or an API "
-"key. Run `claude auth login` with your Claude account and remove that setup, "
-"then check again."
-msgstr "Claude Code 目前設定為透過雲端供應商、閘道或 API 金鑰回覆。請用你的 Claude 帳號執行 `claude auth login`，移除該設定後再檢查一次。"
 
 #: src/ui/settings/ai.rs
 msgid "Claude Code was not found. Install it, run `claude auth login`, then check again."

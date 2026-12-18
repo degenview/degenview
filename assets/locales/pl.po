@@ -12,6 +12,17 @@ msgstr ""
 "Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 "
 "|| n%100>=20) ? 1 : 2);\n"
 
+#: src/host/mcp/confirmation.rs
+msgid "Also deletes {count} section."
+msgid_plural "Also deletes {count} sections."
+msgstr[0] "Usuwa też {count} sekcję."
+msgstr[1] "Usuwa też {count} sekcje."
+msgstr[2] "Usuwa też {count} sekcji."
+
+#: src/ui/settings/ai.rs
+msgid "Doji needs Claude Code to answer straight through a personal Claude Pro or Max plan. Team and Enterprise accounts, cloud providers, gateways and API keys are not used. Sign in with `claude auth login`, remove any such setup, then check again."
+msgstr "Doji wymaga, aby Claude Code odpowiadał bezpośrednio w ramach osobistego planu Claude Pro lub Max. Konta Team i Enterprise, dostawcy chmurowi, bramy i klucze API nie są używane. Zaloguj się poleceniem `claude auth login`, usuń taką konfigurację i sprawdź ponownie."
+
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"fontFamily\" is not a usable font name."
 msgstr "\"fontFamily\" nie jest prawidłową nazwą czcionki."
@@ -28832,13 +28843,6 @@ msgstr "Claude Code jest zainstalowany, ale niezalogowany. Uruchom `claude auth 
 #: src/ui/doji/transcript.rs
 msgid "Claude Code is not set to use your Claude subscription."
 msgstr "Claude Code nie jest ustawiony na korzystanie z Twojej subskrypcji Claude."
-
-#: src/ui/settings/ai.rs
-msgid ""
-"Claude Code is set to answer through a cloud provider, a gateway or an API "
-"key. Run `claude auth login` with your Claude account and remove that setup, "
-"then check again."
-msgstr "Claude Code jest ustawiony tak, by odpowiadać przez dostawcę chmurowego, bramę lub klucz API. Uruchom `claude auth login` na swoim koncie Claude, usuń tę konfigurację i sprawdź ponownie."
 
 #: src/ui/settings/ai.rs
 msgid "Claude Code was not found. Install it, run `claude auth login`, then check again."

@@ -29,7 +29,7 @@ use crate::model::alert::pine::{ChartKey, PineAlertSubscription};
 use crate::model::mcp::{McpAuditEntry, McpAuditKind, McpAuditOutcome, is_in_app_client};
 use crate::model::paper::{PaperOrderChanges, PaperOrderRequest, PaperOrderType};
 use crate::model::watchlist::new_id;
-use crate::store::watchlist::{ListChanges, WatchlistStore};
+use crate::store::watchlist::{ListChanges, WatchlistStore, preview_edit};
 use crate::workspace::ChartWorkspace;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -351,29 +351,51 @@ pub fn delete_watchlist(store: &WatchlistStore, id: u64) -> Result<Summary, McpE
     ))
 }
 
-/// Taking markets or sections out of a list, named so the user sees which list and how much.
+/// Taking markets or sections out of a list, named so the user sees which list and how much of
+/// each. The approval is held to the very markets and headers the change reaches now.
 pub fn remove_from_watchlist(
     store: &WatchlistStore,
     id: u64,
     changes: &ListChanges,
 ) -> Result<Summary, McpError> {
     let list = super::watchlist::watchlist_by_id(store, id)?;
-    let target = if changes.remove.is_empty() {
+    let edit = preview_edit(list, changes).map_err(super::watchlist::watchlist_error)?;
+    let (markets, sections) = (edit.removed.len(), edit.headers_deleted.len());
+    let target = if markets == 0 && sections > 0 {
         tr_n!(
-            changes.delete_sections.len(),
+            sections,
             "“{name}”: {count} section",
             "“{name}”: {count} sections",
             name = list.name
         )
     } else {
         tr_n!(
-            changes.remove.len(),
+            markets,
             "“{name}”: {count} market",
             "“{name}”: {count} markets",
             name = list.name
         )
     };
-    Ok(Summary::new(Operation::RemoveFromWatchlist, target))
+    let mut summary = Summary::new(Operation::RemoveFromWatchlist, target);
+    if markets > 0 && sections > 0 {
+        summary = summary.with_note(tr_n!(
+            sections,
+            "Also deletes {count} section.",
+            "Also deletes {count} sections."
+        ));
+    }
+    // A header this very change adds has a new id every time it is tried, so it is not named.
+    let headers: Vec<_> = edit
+        .headers_deleted
+        .iter()
+        .map(|header| {
+            list.entries
+                .iter()
+                .any(|entry| entry.id() == *header)
+                .then_some(*header)
+        })
+        .collect();
+    Ok(summary.with_scope(format!("{:?} {headers:?}", edit.removed)))
 }
 
 fn chart_label(workspace: &ChartWorkspace, chart_id: u64) -> Result<String, McpError> {
@@ -1074,5 +1096,36 @@ mod tests {
         // A market cap's level is written with every digit it has, and no float noise.
         assert_eq!(number(1_725_565_071_861.83), "1725565071861.83");
         assert_eq!(number(0.1 + 0.2), "0.3");
+    }
+
+    #[test]
+    fn taking_markets_and_sections_out_names_both_and_holds_to_them() {
+        use crate::model::watchlist::WatchlistInstrument;
+        use degenview_market_core::{DataSource, InstrumentId};
+        let shared = crate::store::SharedStore::new(std::sync::Mutex::new(
+            crate::store::Store::open_in_memory().expect("store"),
+        ));
+        let mut store = WatchlistStore::new(shared);
+        let btc = InstrumentId::new(DataSource::Binance, "BTCUSDT");
+        let item = WatchlistInstrument::from_market(DataSource::Binance, "BTCUSDT", "BTCUSDT");
+        let id = store.create_list("Majors", Some(item)).unwrap();
+        store.add_section(id, "Stables").unwrap();
+        let changes = ListChanges {
+            remove: vec![btc],
+            delete_sections: vec!["Stables".into()],
+            ..ListChanges::default()
+        };
+        let asked = remove_from_watchlist(&store, id, &changes).unwrap();
+        assert_eq!(asked.target, "“Majors”: 1 market");
+        assert_eq!(asked.note.as_deref(), Some("Also deletes 1 section."));
+
+        // The same words, another header under the same title: asked again.
+        let section = store.lists().iter().find(|l| l.id == id).unwrap();
+        let section = section.resolve_section("Stables").unwrap();
+        store.delete_section(id, section).unwrap();
+        store.add_section(id, "Stables").unwrap();
+        let now = remove_from_watchlist(&store, id, &changes).unwrap();
+        assert_eq!(now.target, asked.target);
+        assert!(!now.same_effect(&asked));
     }
 }

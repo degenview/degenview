@@ -83,7 +83,9 @@ bridge round trip.
   things"**, `McpSettings::in_app_always_allow` (sealed like `in_app`, skipped while false so older seals
   verify, changed only with `McpAction::SetInAppAlwaysAllow`, mirrored to `McpShared::in_app_always_allow`,
   and false again after a failed seal check). It lifts only the questions; the permissions still hold,
-  and nothing it allows reaches live trading. `Session::call` waits for the answer (through `Approvals`; the app implements it over
+  and nothing it allows reaches live trading. A watchlist question counts both the markets and the
+  section headers it takes out, and its `Summary::scope` holds the approval to those very ones.
+  Outside clients' questions are a dialog in the window in front, Doji's own window included. `Session::call` waits for the answer (through `Approvals`; the app implements it over
   `ConfirmationHost` as `HostApprovals`) and repeats the identical call, at most three questions per call.
   Cancel ends the wait at once; the question is left to expire.
 - **Generation**: its requests are held to a generation that never moves (`McpShared::generation_of`), so

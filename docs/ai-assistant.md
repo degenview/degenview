@@ -68,7 +68,9 @@ the user only pastes a key: `DeepSeek` (`api.deepseek.com/v1`, `deepseek-flash`)
 (`DEGENVIEW_<NAME>_KEY`), and its model is kept in `AiPrefs.other_models` by that key. The
 addresses were written from memory of each provider's docs, the model names checked against them in
 December 2026, and neither is **verified against live accounts**; OpenAI's suggested model is
-`gpt-6.2-sol`; a model name can still be typed, and loading the list checks the key. Only
+`gpt-6.2-sol`; a model name can still be typed, and loading the list checks the key. The suggested
+model is never stored as a choice (`AiPrefs::set_model`), so a later suggestion replaces it; a saved
+`gpt-5`, shut down on 2026-12-11, is dropped on load. Only
 OpenAI, Anthropic, Gemini and xAI are sent pictures (`reads_pictures`).
 
 - OpenAI: `POST {base}/responses` (`service/llm/responses`), `Authorization: Bearer`, the system

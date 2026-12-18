@@ -437,6 +437,42 @@ fn a_question_of_an_outside_client_is_not_asked_in_the_window() {
     assert!(!Screen::words(&last).iter().any(|text| text == "Allow Once"));
 }
 
+/// Only the window in front shows an outside client's dialog, so Doji's own window must while it
+/// has the focus, or the question runs out unseen.
+#[test]
+fn a_question_of_an_outside_client_is_asked_in_dojis_own_window_while_it_is_in_front() {
+    let mut f = fixture();
+    let screen = Screen::new(SCREEN);
+    let open = [pending(8, false)];
+    let mut words = |focused: bool| {
+        let mut last = None;
+        for _ in 0..3 {
+            let raw = egui::RawInput {
+                viewports: std::iter::once((
+                    egui::ViewportId::ROOT,
+                    egui::ViewportInfo {
+                        focused: Some(focused),
+                        ..Default::default()
+                    },
+                ))
+                .collect(),
+                screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, SCREEN)),
+                ..Default::default()
+            };
+            let mut out = screen.ctx.run_ui(raw, |ui| {
+                show_window(ui, &mut f.host, &mut f.state, &open);
+            });
+            // Only the words are read, so the textures it asked for are never made.
+            out.textures_delta.clear();
+            last = Some(out);
+        }
+        Screen::words(&last.expect("three frames ran"))
+    };
+    let asks = |words: Vec<String>| words.iter().any(|text| text == "Allow Once");
+    assert!(!asks(words(false)));
+    assert!(asks(words(true)));
+}
+
 #[test]
 fn earlier_chats_are_listed_and_reopened() {
     let mut f = fixture();

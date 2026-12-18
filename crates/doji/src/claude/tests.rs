@@ -235,20 +235,27 @@ fn the_version_gate() {
     assert_eq!(parse_version("2.1.332 (Claude Code)\n"), Some((2, 1, 332)));
     assert_eq!(parse_version("garbage"), None);
     assert!(version_is_supported((2, 1, 332)));
-    assert!(version_is_supported((2, 1, 248)));
-    assert!(!version_is_supported((2, 1, 247)));
+    // `--permission-prompts` came with 2.1.259.
+    assert!(version_is_supported((2, 1, 259)));
+    assert!(!version_is_supported((2, 1, 258)));
     assert!(!version_is_supported((1, 9, 999)));
     assert!(version_is_supported((3, 0, 0)));
 }
 
 #[test]
 fn auth_status_says_whether_the_subscription_answers() {
-    let read = |provider: &str, method: &str| {
+    let plan = |provider: &str, method: &str, plan: &str| {
         let output = format!(
-            r#"{{"loggedIn":true,"authMethod":"{method}","apiProvider":"{provider}","email":"a@b.c"}}"#
+            r#"{{"loggedIn":true,"authMethod":"{method}","apiProvider":"{provider}","subscriptionType":"{plan}","email":"a@b.c"}}"#
         );
         parse_auth_status(&output).map(|status| (status.logged_in, status.subscription))
     };
+    let read = |provider: &str, method: &str| plan(provider, method, "max");
+    assert_eq!(plan("firstParty", "claude.ai", "pro"), Some((true, true)));
+    // An organisation's account can be sent settings that reroute it.
+    for other in ["team", "enterprise", ""] {
+        assert_eq!(plan("firstParty", "claude.ai", other), Some((true, false)));
+    }
     assert_eq!(read("firstParty", "claude.ai"), Some((true, true)));
     assert_eq!(read("firstParty", "oauth_token"), Some((true, true)));
     assert_eq!(read("firstParty", "api_key"), Some((true, false)));

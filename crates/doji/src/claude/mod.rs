@@ -12,8 +12,8 @@ use serde_json::{Value, json};
 pub const TOKEN_ENV: &str = "DOJI_MCP_TOKEN";
 /// The name of the MCP server in the configuration, which prefixes its tools (`mcp__doji__…`).
 pub const SERVER_NAME: &str = "doji";
-/// The oldest `claude` this was written against: the flags below exist from here.
-pub const MIN_VERSION: (u32, u32, u32) = (2, 1, 248);
+/// The oldest `claude` that knows every flag below: `--permission-prompts` is the newest of them.
+pub const MIN_VERSION: (u32, u32, u32) = (2, 1, 259);
 
 /// How to start one chat's process.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -105,8 +105,10 @@ pub fn version_is_supported(version: (u32, u32, u32)) -> bool {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct AuthStatus {
     pub logged_in: bool,
-    /// The chat would go to Anthropic itself, signed in with the user's Claude account: not to a
-    /// cloud provider or a gateway, and not billed to an API key.
+    /// The chat would be answered under the user's personal Claude subscription (Pro or Max): not
+    /// by a cloud provider, not billed to an API key, and not under an organisation's account,
+    /// which can be sent settings that reroute it. It does not say at which address; see the app's
+    /// `route` module for that.
     pub subscription: bool,
 }
 
@@ -117,7 +119,8 @@ pub fn parse_auth_status(output: &str) -> Option<AuthStatus> {
         logged_in: value.get("loggedIn")?.as_bool()?,
         // What an answer does not name is not assumed.
         subscription: said("apiProvider") == Some("firstParty")
-            && matches!(said("authMethod"), Some("claude.ai" | "oauth_token")),
+            && matches!(said("authMethod"), Some("claude.ai" | "oauth_token"))
+            && matches!(said("subscriptionType"), Some("pro" | "max")),
     })
 }
 

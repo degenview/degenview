@@ -1,6 +1,6 @@
 use super::DegenViewApp;
 use super::tabs::{TabContent, TabState};
-use super::window::settings_viewport_id;
+use super::window::{doji_viewport_id, settings_viewport_id};
 use crate::host::mcp;
 use crate::host::mcp::alert::AlertAccess;
 use crate::host::mcp::confirmation::{self, ConfirmationHost};
@@ -406,6 +406,7 @@ impl DegenViewApp {
     fn announce_questions(&self, ctx: &egui::Context, fresh: &[crate::mcp::confirm::PendingView]) {
         ctx.request_repaint_of(egui::ViewportId::ROOT);
         ctx.request_repaint_of(settings_viewport_id());
+        ctx.request_repaint_of(doji_viewport_id());
         self.tabs.repaint_windows(ctx);
         let enabled = self.alerts.host().lock().is_ok_and(|host| {
             crate::model::alert::notification::notifications_enabled(host.settings())

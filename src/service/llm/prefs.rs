@@ -43,7 +43,25 @@ impl AiPrefs {
     pub const KEY: &'static str = "ai.prefs";
 
     pub fn load(store: &Store) -> Self {
-        store.setting(Self::KEY).unwrap_or_default()
+        let mut prefs: Self = store.setting(Self::KEY).unwrap_or_default();
+        prefs.forget_saved_suggestions();
+        prefs
+    }
+
+    /// Settings used to save the suggested model along with the key, as if the user had chosen it.
+    /// One that is only the suggestion, past or present, is dropped, so that it follows the current
+    /// one and does not keep asking for a model the provider has shut down.
+    fn forget_saved_suggestions(&mut self) {
+        /// `gpt-5`, suggested until it was shut down on 2026-12-11.
+        const RETIRED_OPENAI: &str = "gpt-5";
+        if self.openai_model == RETIRED_OPENAI
+            || self.openai_model == ProviderKind::OpenAi.default_model()
+        {
+            self.openai_model.clear();
+        }
+        if self.anthropic_model == ProviderKind::Anthropic.default_model() {
+            self.anthropic_model.clear();
+        }
     }
 
     pub fn save(&self, store: &Store) -> Result<(), String> {
@@ -71,8 +89,15 @@ impl AiPrefs {
         }
     }
 
+    /// Keeps the user's choice of model. The suggested one is not a choice: it is kept as none,
+    /// so a later suggestion replaces it.
     pub fn set_model(&mut self, kind: ProviderKind, model: &str) {
-        let model = model.trim().to_owned();
+        let model = model.trim();
+        let model = if model == kind.default_model() {
+            String::new()
+        } else {
+            model.to_owned()
+        };
         match kind {
             ProviderKind::OpenAi => self.openai_model = model,
             ProviderKind::Anthropic => self.anthropic_model = model,
@@ -121,6 +146,34 @@ mod tests {
         assert_eq!(prefs, AiPrefs::default());
         let prefs: AiPrefs = serde_json::from_str(r#"{"provider":"anthropic"}"#).unwrap();
         assert_eq!(prefs.provider, ProviderKind::Anthropic);
+    }
+
+    #[test]
+    fn a_saved_suggestion_follows_the_current_one_and_a_retired_one_is_left() {
+        let store = Store::open_in_memory().unwrap();
+        let saved = |openai: &str, anthropic: &str| {
+            AiPrefs {
+                openai_model: openai.into(),
+                anthropic_model: anthropic.into(),
+                ..AiPrefs::default()
+            }
+            .save(&store)
+            .unwrap();
+            AiPrefs::load(&store)
+        };
+        let old = saved("gpt-5", ProviderKind::Anthropic.default_model());
+        assert_eq!(
+            old.model(ProviderKind::OpenAi),
+            ProviderKind::OpenAi.default_model()
+        );
+        assert!(old.openai_model.is_empty() && old.anthropic_model.is_empty());
+        let chosen = saved("o4-mini", "my-model");
+        assert_eq!(chosen.model(ProviderKind::OpenAi), "o4-mini");
+        assert_eq!(chosen.model(ProviderKind::Anthropic), "my-model");
+
+        let mut prefs = AiPrefs::default();
+        prefs.set_model(ProviderKind::OpenAi, ProviderKind::OpenAi.default_model());
+        assert!(prefs.openai_model.is_empty(), "the suggestion is no choice");
     }
 
     #[test]

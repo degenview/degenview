@@ -437,7 +437,7 @@ fn claude_report(status: &ClaudeStatus) -> StatusMessage {
             "Claude Code is installed but not signed in. Run `claude auth login` in Terminal, then check again."
         )),
         ClaudeStatus::OtherRoute => StatusMessage::error(tr!(
-            "Claude Code is set to answer through a cloud provider, a gateway or an API key. Run `claude auth login` with your Claude account and remove that setup, then check again."
+            "Doji needs Claude Code to answer straight through a personal Claude Pro or Max plan. Team and Enterprise accounts, cloud providers, gateways and API keys are not used. Sign in with `claude auth login`, remove any such setup, then check again."
         )),
         ClaudeStatus::Missing => StatusMessage::error(tr!(
             "Claude Code was not found. Install it, run `claude auth login`, then check again."
@@ -959,7 +959,12 @@ mod tests {
             panic!("expected prefs");
         };
         assert_eq!(prefs.provider, ProviderKind::OpenAi);
-        assert_eq!(prefs.openai_model, ProviderKind::OpenAi.default_model());
+        // The suggestion was not chosen, so none is kept and a later one replaces it.
+        assert_eq!(prefs.openai_model, "");
+        assert_eq!(
+            prefs.model(ProviderKind::OpenAi),
+            ProviderKind::OpenAi.default_model()
+        );
     }
 
     #[test]

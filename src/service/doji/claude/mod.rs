@@ -3,7 +3,7 @@
 //!
 //! Doji starts the `claude` the user installed and signed in. It never reads, copies or stores
 //! that sign-in: `claude auth status` is read for how it would answer (`loggedIn`, `authMethod`,
-//! `apiProvider`), and what is sent to Anthropic is sent by Claude Code itself, under the user's own
+//! `apiProvider`, `subscriptionType`), and what is sent to Anthropic is sent by Claude Code itself, under the user's own
 //! subscription. A chat goes there and nowhere else ([`route`]). Claude Code's own
 //! tools are switched off ([`degenview_doji::claude::Launch::args`]); the tools it uses are
 //! Doji's, over a private loopback address ([`crate::mcp::tool_proxy`]).
@@ -49,8 +49,8 @@ pub enum Status {
     TooOld((u32, u32, u32)),
     /// It is installed but not signed in.
     SignedOut,
-    /// It is set up to answer through something other than the user's Claude subscription: a cloud
-    /// provider, a gateway or an API key.
+    /// It is not set up to answer straight through a personal Claude subscription: a cloud
+    /// provider, a gateway, an API key, or an organisation's account.
     OtherRoute,
     Ready {
         path: PathBuf,

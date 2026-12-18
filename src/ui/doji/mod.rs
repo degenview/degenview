@@ -184,6 +184,15 @@ pub fn show_window(
     ui.painter().rect_filled(full, 0.0, theme::background());
     ui.allocate_rect(full, Sense::hover());
     chat(ui, full, host, state, pending, &mut output);
+    // An outside client's question is a dialog in whichever window is in front, this one included.
+    if output.answer.is_none() && ui.input(|input| input.viewport().focused == Some(true)) {
+        let outside: Vec<PendingView> = pending
+            .iter()
+            .filter(|view| !view.in_app)
+            .cloned()
+            .collect();
+        output.answer = crate::ui::mcp::confirmation::show(ui.ctx(), &outside);
+    }
     output
 }
 

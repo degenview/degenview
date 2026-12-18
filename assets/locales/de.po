@@ -19,6 +19,12 @@ msgstr "Hinterlege deinen Tiingo-API-Schlüssel in den Einstellungen, um Tiingo-
 msgid "Add your free Tiingo API key to search and chart forex, metals and index CFDs."
 msgstr "Hinterlege deinen kostenlosen Tiingo-API-Schlüssel, um Devisen, Metalle und Index-CFDs zu suchen und im Chart anzuzeigen."
 
+#: src/host/mcp/confirmation.rs
+msgid "Also deletes {count} section."
+msgid_plural "Also deletes {count} sections."
+msgstr[0] "Löscht außerdem {count} Abschnitt."
+msgstr[1] "Löscht außerdem {count} Abschnitte."
+
 #: src/ui/settings/window.rs
 msgid "Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with their history kept on this computer."
 msgstr "Verbinde den kostenlosen Tiingo-Tarif, um Devisenpaare, Metalle und Index-CFDs im Chart anzuzeigen. Ihr Verlauf wird auf diesem Computer gespeichert."
@@ -34,6 +40,10 @@ msgstr "Verlauf löschen …"
 #: src/ui/settings/tiingo.rs
 msgid "Delete the price history?"
 msgstr "Kursverlauf löschen?"
+
+#: src/ui/settings/ai.rs
+msgid "Doji needs Claude Code to answer straight through a personal Claude Pro or Max plan. Team and Enterprise accounts, cloud providers, gateways and API keys are not used. Sign in with `claude auth login`, remove any such setup, then check again."
+msgstr "Doji braucht ein Claude Code, das direkt über ein persönliches Claude-Pro- oder Max-Abo antwortet. Team- und Enterprise-Konten, Cloud-Anbieter, Gateways und API-Schlüssel werden nicht verwendet. Melde dich mit `claude auth login` an, entferne jede solche Einrichtung und prüfe dann erneut."
 
 #: src/ui/settings/tiingo.rs
 msgid "Download history in the background"
@@ -26286,13 +26296,6 @@ msgstr "Claude Code ist installiert, aber nicht angemeldet. Führe `claude auth 
 #: src/ui/doji/transcript.rs
 msgid "Claude Code is not set to use your Claude subscription."
 msgstr "Claude Code ist nicht für dein Claude-Abo eingerichtet."
-
-#: src/ui/settings/ai.rs
-msgid ""
-"Claude Code is set to answer through a cloud provider, a gateway or an API "
-"key. Run `claude auth login` with your Claude account and remove that setup, "
-"then check again."
-msgstr "Claude Code ist so eingerichtet, dass es über einen Cloud-Anbieter, ein Gateway oder einen API-Schlüssel antwortet. Führe `claude auth login` mit deinem Claude-Konto aus, entferne diese Einrichtung und prüfe dann erneut."
 
 #: src/ui/settings/ai.rs
 msgid "Claude Code was not found. Install it, run `claude auth login`, then check again."

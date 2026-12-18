@@ -93,8 +93,8 @@ Code cannot be run. The line is not clickable while a request runs. It lives in 
 menus beside the switch, the paperclip and Send. With Claude Code the app starts
 the user's own, unmodified `claude` (`service/doji/claude`): it is found in the places it installs
 itself or through one login shell, must be at least `claude::MIN_VERSION`, and `claude auth status`
-is read for **one field**, `loggedIn` (email, organisation and plan in that output are never read or
-kept). The look runs on a thread of its own and is cached for 30 s; `problem()` never blocks.
+is read for how it would answer (`loggedIn`, `authMethod`, `apiProvider`, `subscriptionType`; the
+email and organisation in that output are never read or kept). The look runs on a thread of its own and is cached for 30 s; `problem()` never blocks.
 Hidden on Flatpak and Windows. `ANTHROPIC_API_KEY` is removed from the child's environment so the
 subscription is what answers. Doji never touches Claude Code's credentials.
 
@@ -119,10 +119,18 @@ that waits for an answer holds its connection (`MCP_TOOL_TIMEOUT`). A hang-up ca
 elsewhere (`service/doji/claude/route.rs`): every `claude` Doji runs, the check included, is started
 without the app's `ANTHROPIC_*`, `CLAUDE_*` and `DEGENVIEW_*` variables (the sign-in's
 `CLAUDE_CONFIG_DIR` and `CLAUDE_CODE_OAUTH_TOKEN` stay; a proxy variable is untouched) and without
-the user's settings files (`--restricted`). `claude auth status`, asked the same way, must name
-Anthropic itself and a Claude account; an organisation's managed settings that move the address count
-too. Otherwise the state is "not your subscription" and nothing is sent. Managed settings pushed by
-MDM or by the server cannot be read and are the organisation's say. Lines to the process are written
+the user's settings files (`--restricted`). No command of Claude Code says what address it ends up
+with (`auth status` calls a gateway `firstParty`), so what could move it is shut out instead:
+
+- `claude auth status`, asked the same way, must name Anthropic itself, a Claude account and a
+  **personal plan** (`subscriptionType` `pro` or `max`). Team and Enterprise accounts are refused:
+  they can be sent settings from Anthropic's servers that Doji cannot read before they apply.
+- What an organisation manages on the computer (`managed-settings.json`, `managed-settings.d/`, and
+  on macOS the `com.anthropic.claudecode` configuration profile under `/Library/Managed Preferences`)
+  is read before the program is offered. A base URL, provider or socket override, a `policyHelper`
+  or a gateway login counts as moving the address, and so does a file that cannot be read.
+
+Otherwise the state is "not your subscription" and nothing is sent. Lines to the process are written
 by a thread of their own, so Stop is heard while it is not reading.
 
 The process is kept for the chat (`host/doji/claude.rs`: `Running`) so a follow-up costs no start; a
