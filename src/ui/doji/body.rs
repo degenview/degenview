@@ -8,6 +8,9 @@ use crate::ui::icons::{self, Icon};
 use crate::ui::{kit, theme};
 use eframe::egui::{self, Align, Layout, Margin, Sense, Ui, UiBuilder, vec2};
 
+/// Between the chat's title and the engine under it.
+const LINE_GAP: f32 = 3.0;
+
 /// The title of a chat that has none yet.
 fn title(host: &DojiHost) -> String {
     if host.history_open() {
@@ -80,16 +83,36 @@ pub(super) fn header(ui: &mut Ui, host: &mut DojiHost, state: &mut State) {
     // chat, and the header is where that is seen.
     let history = host.history_open();
     let title = title(host);
-    let lines = kit::size::HEADLINE
-        + if history {
-            0.0
-        } else {
-            kit::size::CAPTION + 9.0
-        };
-    ui.vertical(|ui| {
+    // The two lines are centred by what they measure, not by their font sizes: a column in a
+    // centred row does not centre itself.
+    let line = |ui: &Ui, size, weight| {
+        kit::galley(
+            ui,
+            "Ag",
+            size,
+            weight,
+            egui::Color32::PLACEHOLDER,
+            f32::INFINITY,
+        )
+        .size()
+        .y
+    };
+    let mut block = line(ui, kit::size::HEADLINE, kit::SEMIBOLD);
+    if !history {
+        block += LINE_GAP + line(ui, kit::size::CAPTION, kit::REGULAR);
+    }
+    let column = egui::Rect::from_min_max(
+        egui::pos2(ui.cursor().left(), full.center().y - block / 2.0),
+        egui::pos2(left_rect.right(), full.bottom()),
+    );
+    let mut column = ui.new_child(
+        UiBuilder::new()
+            .max_rect(column)
+            .layout(Layout::top_down(Align::Min)),
+    );
+    {
+        let ui = &mut column;
         ui.spacing_mut().item_spacing.y = 0.0;
-        // A column does not centre itself in the row: the space above puts it level with the mark.
-        ui.add_space(((full.height() - lines * 1.25) / 2.0).max(0.0));
         ui.add(
             egui::Label::new(kit::text(
                 title,
@@ -101,10 +124,10 @@ pub(super) fn header(ui: &mut Ui, host: &mut DojiHost, state: &mut State) {
             .selectable(false),
         );
         if !history {
-            ui.add_space(1.0);
+            ui.add_space(LINE_GAP);
             super::engine::picker(ui, host);
         }
-    });
+    }
 }
 
 /// Where the assistant sits: a menu of the three places, the current one ticked.

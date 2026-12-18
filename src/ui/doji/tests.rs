@@ -513,6 +513,19 @@ fn the_engine_is_under_the_title_whole_at_the_least_size() {
 }
 
 #[test]
+fn the_title_and_engine_sit_in_the_middle_of_the_header() {
+    let mut f = claude_fixture();
+    let mut screen = Screen::new(SCREEN);
+    let output = settle(&mut screen, &mut f);
+    let card = placement::rect(area(), &f.host.window());
+    let title = Screen::rect_of(&output, "Doji").expect("title");
+    let engine = Screen::rect_of(&output, "Claude Code").expect("engine");
+    let above = title.top() - card.top();
+    let below = card.top() + HEADER - engine.bottom();
+    assert!((above - below).abs() <= 2.0, "{above} above, {below} below");
+}
+
+#[test]
 fn the_engine_under_the_title_opens_a_menu_of_sources_and_models() {
     let mut f = claude_fixture();
     let mut screen = Screen::new(SCREEN);

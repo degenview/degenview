@@ -55,13 +55,16 @@ pub(super) fn picker(ui: &mut Ui, host: &mut DojiHost) {
     let chevron = if menu { 14.0 } else { 0.0 };
     let width = (galley.size().x + chevron).min(ui.available_width());
     let sense = if live { Sense::click() } else { Sense::hover() };
-    let (rect, response) = ui.allocate_exact_size(vec2(width, kit::size::CAPTION + 8.0), sense);
+    // Laid out as the text alone, so the header centres what is read; the pill and the place to
+    // click reach past it.
+    let (rect, _) = ui.allocate_exact_size(vec2(width, galley.size().y), Sense::hover());
+    let pill = rect.expand2(vec2(6.0, 3.0));
+    let response = ui.interact(pill, ui.id().with("doji-engine"), sense);
     let open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&response));
     let lit = live && (response.hovered() || open);
     if lit {
         // The pill reaches past the text so the text keeps the title's left edge.
-        ui.painter()
-            .rect_filled(rect.expand2(vec2(6.0, 0.0)), 6.0, theme::ink(10));
+        ui.painter().rect_filled(pill, 6.0, theme::ink(10));
     }
     let color = if lit {
         theme::text_secondary()
