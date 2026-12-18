@@ -3,14 +3,14 @@
     "kind": "new",
     "rank": 4,
     "text": {
-      "en": "A strategy's equity curve has a time axis, and pointing at it names the bar's time and the trade it was in. A click on the curve marks that trade in the list of trades and scrolls to it.",
-      "de": "Die Equity-Kurve einer Strategie hat eine Zeitachse, und wer darauf zeigt, sieht die Zeit des Balkens und den Trade, in dem er lag. Ein Klick auf die Kurve markiert diesen Trade in der Liste der Trades und scrollt zu ihm.",
-      "es": "La curva de capital de una estrategia tiene un eje de tiempo, y al señalarla muestra la hora de la barra y la operación en la que estaba. Un clic en la curva marca esa operación en la lista de operaciones y se desplaza hasta ella.",
-      "hi": "किसी स्ट्रैटेजी के इक्विटी कर्व में अब समय अक्ष है, और उस पर पॉइंटर ले जाने से बार का समय और वह ट्रेड दिखता है जिसमें वह था। कर्व पर क्लिक करने से ट्रेड की सूची में वह ट्रेड चिह्नित होता है और सूची उस तक स्क्रॉल होती है।",
-      "pl": "Krzywa kapitału strategii ma oś czasu, a wskazanie jej pokazuje czas świecy i transakcję, w której była. Kliknięcie krzywej zaznacza tę transakcję na liście transakcji i przewija do niej.",
-      "ru": "У кривой капитала стратегии есть ось времени, а наведение на неё показывает время бара и сделку, в которой он был. Щелчок по кривой отмечает эту сделку в списке сделок и прокручивает к ней.",
-      "zh": "策略的权益曲线下方有了时间轴，指向曲线会显示该K线的时间和所在的交易编号；点击曲线会在交易列表里标出这笔交易并滚动到它。",
-      "zh-Hant": "策略的權益曲線下方有了時間軸，指向曲線會顯示該 K 線的時間和所在的交易編號；點擊曲線會在交易列表裡標出這筆交易並捲動到它。"
+      "en": "A strategy's equity curve has a time axis, and pointing at it names the bar's time and the trade it was in. A click on the curve marks that trade in the list of trades and scrolls to it. The list of trades now holds every trade, not only the latest 100.",
+      "de": "Die Equity-Kurve einer Strategie hat eine Zeitachse, und wer darauf zeigt, sieht die Zeit des Balkens und den Trade, in dem er lag. Ein Klick auf die Kurve markiert diesen Trade in der Liste der Trades und scrollt zu ihm. Die Liste der Trades enthält jetzt alle Trades, nicht nur die letzten 100.",
+      "es": "La curva de capital de una estrategia tiene un eje de tiempo, y al señalarla muestra la hora de la barra y la operación en la que estaba. Un clic en la curva marca esa operación en la lista de operaciones y se desplaza hasta ella. La lista de operaciones incluye ahora todas las operaciones, no solo las últimas 100.",
+      "hi": "किसी स्ट्रैटेजी के इक्विटी कर्व में अब समय अक्ष है, और उस पर पॉइंटर ले जाने से बार का समय और वह ट्रेड दिखता है जिसमें वह था। कर्व पर क्लिक करने से ट्रेड की सूची में वह ट्रेड चिह्नित होता है और सूची उस तक स्क्रॉल होती है। ट्रेड की सूची में अब सभी ट्रेड हैं, केवल आख़िरी 100 नहीं।",
+      "pl": "Krzywa kapitału strategii ma oś czasu, a wskazanie jej pokazuje czas świecy i transakcję, w której była. Kliknięcie krzywej zaznacza tę transakcję na liście transakcji i przewija do niej. Lista transakcji zawiera teraz wszystkie transakcje, nie tylko ostatnie 100.",
+      "ru": "У кривой капитала стратегии есть ось времени, а наведение на неё показывает время бара и сделку, в которой он был. Щелчок по кривой отмечает эту сделку в списке сделок и прокручивает к ней. В списке сделок теперь все сделки, а не только последние 100.",
+      "zh": "策略的权益曲线下方有了时间轴，指向曲线会显示该K线的时间和所在的交易编号；点击曲线会在交易列表里标出这笔交易并滚动到它。交易列表现在显示全部交易，不再只显示最近 100 笔。",
+      "zh-Hant": "策略的權益曲線下方有了時間軸，指向曲線會顯示該 K 線的時間和所在的交易編號；點擊曲線會在交易列表裡標出這筆交易並捲動到它。交易列表現在顯示全部交易，不再只顯示最近 100 筆。"
     }
   }
 ]

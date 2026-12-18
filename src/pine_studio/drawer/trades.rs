@@ -1,7 +1,8 @@
 //! The Report tab's closed trades: one row each, newest first. Its first line holds aligned columns
 //! (number, side, size, entry to exit, what it made), its second when it ran and how long it was
 //! held. Hovering a row names its orders and their comments; a double click shows it on the chart.
-//! A trade picked on the equity curve is marked and scrolled to, its older ones listed after it.
+//! Every trade is listed, though only the rows in view are drawn; a trade picked on the equity
+//! curve is marked and scrolled to.
 
 use super::tab_chrome::{self as chrome, card, hairline, panel};
 use crate::i18n::datetime;
@@ -16,8 +17,6 @@ use degenview_pine::strategy::{StrategyReport, Trade};
 use eframe::egui::{Color32, Galley, Rect, Sense, Ui, Vec2, pos2, vec2};
 use std::sync::Arc;
 
-/// The most trades listed; the rest are counted under the list.
-const TRADE_LIMIT: usize = 100;
 const ROW_HEIGHT: f32 = 44.0;
 /// Where the middles of a row's two lines sit below its top.
 const FIRST_LINE: f32 = 16.0;
@@ -43,16 +42,6 @@ pub(super) fn trade_at(trades: &[Trade], bar: usize) -> Option<&Trade> {
         .iter()
         .filter(|trade| trade.entry_bar <= bar)
         .max_by_key(|trade| (trade.exit_bar >= bar, trade.entry_bar, trade.id))
-}
-
-/// The trades listed, oldest first: the latest `TRADE_LIMIT`, or, when the trade `focused` is older
-/// than those, it and the ones before it.
-fn listed(trades: &[Trade], focused: Option<usize>) -> &[Trade] {
-    let latest = trades.len().saturating_sub(TRADE_LIMIT);
-    match focused.and_then(|id| trades.iter().position(|trade| trade.id == id)) {
-        Some(at) if at < latest => &trades[(at + 1).saturating_sub(TRADE_LIMIT)..=at],
-        _ => &trades[latest..],
-    }
 }
 
 /// The trades card, or a word on where trades will show while there are none. `focus` is a trade
@@ -83,12 +72,10 @@ pub(super) fn trades_card(
         return None;
     }
     chrome::caption(ui, &tr!("Trades ({count})", count = report.trades.len()));
-    let listed = listed(&report.trades, focus.map(|focus| focus.id));
-    let shown: Vec<&Trade> = listed.iter().rev().collect();
-    let columns = Columns::measure(ui, &shown);
-    let opened = card(ui, |ui| {
+    let columns = Columns::measure(ui, &report.trades);
+    card(ui, |ui| {
         let mut opened = None;
-        for (index, trade) in shown.into_iter().enumerate() {
+        for (index, trade) in report.trades.iter().rev().enumerate() {
             if index > 0 {
                 hairline(ui);
             }
@@ -98,25 +85,7 @@ pub(super) fn trades_card(
             }
         }
         opened
-    });
-    let total = report.trades.len();
-    if listed.len() < total {
-        let note = match (listed.first(), listed.last()) {
-            (Some(oldest), Some(newest)) if newest.id != report.trades[total - 1].id => tr!(
-                "Showing #{newest} to #{oldest} of {total}",
-                newest = newest.id,
-                oldest = oldest.id,
-                total = total
-            ),
-            _ => tr!(
-                "Showing the latest {shown} of {total}",
-                shown = listed.len(),
-                total = total
-            ),
-        };
-        chrome::footnote(ui, &note);
-    }
-    opened
+    })
 }
 
 /// "1 bar", "12 bars": how long a trade was held.
@@ -172,17 +141,21 @@ struct Columns {
 }
 
 impl Columns {
-    fn measure(ui: &Ui, trades: &[&Trade]) -> Self {
+    /// Each column is measured on its longest text: the digits are close enough in width, and
+    /// thousands of trades need not be laid out every frame.
+    fn measure(ui: &Ui, trades: &[Trade]) -> Self {
         let width = |text: &str, size: f32, weight: f32| {
             kit::digits(ui, text, size, weight, Color32::PLACEHOLDER, f32::INFINITY)
                 .size()
                 .x
         };
         let widest = |text: &dyn Fn(&Trade) -> String, size: f32, weight: f32| {
-            trades
+            let longest = trades
                 .iter()
-                .map(|trade| width(&text(trade), size, weight))
-                .fold(0.0, f32::max)
+                .map(text)
+                .max_by_key(|text| text.chars().count())
+                .unwrap_or_default();
+            width(&longest, size, weight)
         };
         Self {
             number: widest(&number, kit::size::CAPTION, kit::REGULAR),
@@ -226,20 +199,28 @@ fn profit(trade: &Trade) -> String {
 
 /// One trade, on two lines: its number, side and size, where it went in and out and what it made;
 /// under them when it ran and how long it was held. In a narrow card the size, then the prices,
-/// give way to the profit. A `focused` row is marked, and scrolled to while it asks to be. Returns
-/// whether it was double-clicked.
+/// give way to the profit. A `focused` row is marked, and scrolled to while it asks to be. Every
+/// trade takes its room, so the list scrolls over all of them, but only a row in view is drawn
+/// and answers the pointer. Returns whether it was double-clicked.
 fn trade_row(ui: &mut Ui, trade: &Trade, columns: &Columns, focused: Option<Focus>) -> bool {
-    let (rect, response) =
-        ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), Sense::click());
+    let (_, rect) = ui.allocate_space(vec2(ui.available_width(), ROW_HEIGHT));
+    if focused.is_some_and(|focus| focus.reveal) {
+        ui.scroll_to_rect(rect, None);
+    }
+    if !ui.is_rect_visible(rect) {
+        return false;
+    }
+    let response = ui.interact(
+        rect,
+        ui.make_persistent_id(("trade-row", trade.id)),
+        Sense::click(),
+    );
     let plate = rect.shrink2(vec2(4.0, 1.0));
     if focused.is_some() {
         ui.painter()
             .rect_filled(plate, 6.0, theme::selected_tint(response.hovered()));
     } else if response.hovered() {
         ui.painter().rect_filled(plate, 6.0, theme::ink(10));
-    }
-    if focused.is_some_and(|focus| focus.reveal) {
-        ui.scroll_to_rect(rect, None);
     }
     let painter = ui.painter().with_clip_rect(rect);
     let first = rect.top() + FIRST_LINE;
@@ -422,15 +403,43 @@ mod tests {
     }
 
     #[test]
-    fn a_trade_picked_older_than_the_latest_lists_it_and_those_before_it() {
-        let trades: Vec<Trade> = (1..=250).map(|id| held_over(id, id, id)).collect();
-        let ids = |listed: &[Trade]| (listed[0].id, listed[listed.len() - 1].id);
-        assert_eq!(ids(listed(&trades, None)), (151, 250));
-        // Already among the latest: the list stays as it is.
-        assert_eq!(ids(listed(&trades, Some(200))), (151, 250));
-        assert_eq!(ids(listed(&trades, Some(120))), (21, 120));
-        assert_eq!(ids(listed(&trades, Some(30))), (1, 30));
-        // A trade no longer in the report changes nothing.
-        assert_eq!(ids(listed(&trades, Some(999))), (151, 250));
+    fn every_trade_is_listed_and_a_picked_one_is_scrolled_into_view() {
+        use crate::ui::render_tests::Screen;
+        use crate::ui::trade::pseudo_text::painted;
+        let report = StrategyReport {
+            settings: degenview_pine::strategy::StrategySettings::default(),
+            trades: (1..=250).map(|id| held_over(id, id, id)).collect(),
+            open_trades: Vec::new(),
+            equity: Vec::new(),
+            open_profit: 0.0,
+            chart: crate::model::ChartKind::Standard,
+        };
+        // Room for a few rows: the list scrolls over all 250 and draws the rows in view.
+        let mut screen = Screen::new(vec2(420.0, 300.0));
+        let mut shown = |focus: Option<Focus>| {
+            let output = screen.run(Vec::new(), |ui| {
+                chrome::scroll(ui, "trades-test", |ui| trades_card(ui, &report, focus));
+            });
+            painted(&output)
+        };
+        let has = |texts: &[String], number: &str| texts.iter().any(|text| text == number);
+        let newest = shown(None);
+        assert!(has(&newest, "#250") && !has(&newest, "#30"));
+        shown(Some(Focus {
+            id: 30,
+            reveal: true,
+        }));
+        let mut picked = Vec::new();
+        for _ in 0..30 {
+            picked = shown(Some(Focus {
+                id: 30,
+                reveal: false,
+            }));
+        }
+        assert!(has(&picked, "#30"), "{picked:?}");
+        assert!(
+            !has(&picked, "#250"),
+            "the newest are scrolled out and not drawn"
+        );
     }
 }

@@ -25941,5 +25941,3 @@ msgstr "Menge {quantity}"
 msgid "Double-click to show it on the chart"
 msgstr "Doppelklicken, um ihn im Chart zu zeigen"
 
-msgid "Showing #{newest} to #{oldest} of {total}"
-msgstr "#{newest} bis #{oldest} von {total} werden angezeigt"
