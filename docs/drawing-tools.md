@@ -504,6 +504,11 @@ heads, middle point, price labels and statistics, every field with a serde defau
 `sanitized()` on every write. `Tool::spec().caps` lists what a tool offers; the toolbar and the
 dialog read it, so a control a tool cannot honour is never shown.
 
+The label inside a rectangle, circle or ellipse (`TextPlace::Label`) wraps at the shape's width, but
+only between words (between characters for kana and Chinese): in a shape narrower than a word, as
+after zooming out, it is wider than the shape instead. Text boxes of their own width (notes, table
+cells) still break a word that does not fit.
+
 Templates (`model/drawings/template.rs`, `store/drawing_template.rs`) save a tool's style, never its
 coordinates, text or visibility, and apply to the same tool only. A tool's default style is kept in
 the `drawing.defaults` setting. "Save as template…" under a name the tool already has (ignoring
