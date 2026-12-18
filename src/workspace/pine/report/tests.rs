@@ -134,9 +134,9 @@ fn the_panel_closes_with_its_close_button_and_with_its_chart() {
     assert_eq!(rig.workspace.context.report.instance, None);
 }
 
-/// A trade clicked in the panel takes the panel's chart to it, marking the bar it went in on.
+/// A trade's entry or exit chosen in the panel takes the panel's chart to that bar.
 #[test]
-fn a_trade_clicked_takes_the_chart_to_its_entry() {
+fn a_trade_chosen_takes_the_chart_to_its_entry_or_exit() {
     let (mut rig, [first, ..]) = rig();
     rig.workspace.open_strategy_report(rig.chart, first);
     let Some(Shown::Report(visual, ..)) = rig.workspace.report_shown() else {
@@ -148,11 +148,28 @@ fn a_trade_clicked_takes_the_chart_to_its_entry() {
         .and_then(|report| report.trades.first())
         .expect("the strategy traded")
         .clone();
-    let span = crate::ui::TimeSpan {
-        from_ms: trade.entry_time,
-        to_ms: Some(trade.exit_time),
-    };
-    rig.workspace
-        .apply_report_action(ReportAction::ShowTrade(span));
-    assert_eq!(card(&rig).bar_marker(), Some(trade.entry_time));
+    for time_ms in [trade.entry_time, trade.exit_time] {
+        rig.workspace
+            .apply_report_action(ReportAction::ShowTrade(time_ms));
+        assert_eq!(card(&rig).bar_marker(), Some(time_ms));
+    }
+}
+
+/// On a chart of days or longer the panel is told the market's grid, so a trade is named by its
+/// date there, as everywhere else.
+#[test]
+fn a_report_of_a_daily_chart_names_its_trades_by_date() {
+    let (mut rig, [first, ..]) = rig();
+    rig.workspace.open_strategy_report(rig.chart, first);
+    assert!(matches!(
+        rig.workspace.report_shown(),
+        Some(Shown::Report(_, _, None))
+    ));
+    let ctx = rig.ctx.clone();
+    assert!(rig.workspace.set_timeframe_for_mcp(Timeframe::DAY_1, &ctx));
+    rig.settle_scripts();
+    assert!(matches!(
+        rig.workspace.report_shown(),
+        Some(Shown::Report(_, _, Some(_)))
+    ));
 }

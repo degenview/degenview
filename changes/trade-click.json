@@ -3,14 +3,28 @@
     "kind": "new",
     "rank": 4,
     "text": {
-      "en": "Click a trade in a strategy's list of trades to take the chart to it.",
-      "de": "Ein Klick auf einen Trade in der Trade-Liste einer Strategie führt den Chart zu diesem Trade.",
-      "es": "Haz clic en una operación de la lista de operaciones de una estrategia para llevar el gráfico hasta ella.",
-      "hi": "किसी स्ट्रैटेजी की ट्रेड सूची में किसी ट्रेड पर क्लिक करें और चार्ट उस ट्रेड पर पहुँच जाएगा।",
-      "pl": "Kliknij transakcję na liście transakcji strategii, aby przenieść do niej wykres.",
-      "ru": "Щёлкните по сделке в списке сделок стратегии, и график перейдёт к ней.",
-      "zh": "点击策略交易列表中的一笔交易，图表即跳转到该交易。",
-      "zh-Hant": "點擊策略交易清單中的一筆交易，圖表即跳到該筆交易。"
+      "en": "In a strategy's list of trades, a target beside each entry and exit price takes the chart to that bar.",
+      "de": "In der Trade-Liste einer Strategie führt ein Zielsymbol neben jedem Einstiegs- und Ausstiegspreis den Chart zu dieser Kerze.",
+      "es": "En la lista de operaciones de una estrategia, una diana junto a cada precio de entrada y de salida lleva el gráfico a esa vela.",
+      "hi": "किसी स्ट्रैटेजी की ट्रेड सूची में हर एंट्री और एग्ज़िट कीमत के पास बना निशाना चार्ट को उस बार पर ले जाता है।",
+      "pl": "Na liście transakcji strategii znacznik celu przy każdej cenie wejścia i wyjścia przenosi wykres do tej świecy.",
+      "ru": "В списке сделок стратегии значок прицела рядом с ценой входа и выхода переносит график к этому бару.",
+      "zh": "在策略的交易列表中，每个开仓价和平仓价旁的准星按钮会让图表跳到对应的K线。",
+      "zh-Hant": "在策略的交易清單中，每個進場價和出場價旁的準星按鈕會讓圖表跳到對應的 K 線。"
+    }
+  },
+  {
+    "kind": "fixed",
+    "rank": 3,
+    "text": {
+      "en": "Going to a bar from Pine Logs brings its prices into view when you have set the price scale by hand.",
+      "de": "Beim Sprung zu einer Kerze aus den Pine-Logs sind ihre Preise auch dann zu sehen, wenn die Preisskala von Hand eingestellt ist.",
+      "es": "Al ir a una vela desde los registros de Pine, sus precios quedan a la vista aunque hayas ajustado a mano la escala de precios.",
+      "hi": "Pine लॉग से किसी बार पर जाने पर उसकी कीमतें दिखती हैं, भले ही आपने प्राइस स्केल हाथ से सेट किया हो।",
+      "pl": "Po przejściu do świecy z logów Pine jej ceny są widoczne także wtedy, gdy skala cen jest ustawiona ręcznie.",
+      "ru": "При переходе к бару из журнала Pine его цены видны, даже если шкала цен настроена вручную.",
+      "zh": "从 Pine 日志跳到某根K线时，即使手动调整过价格坐标，它的价格也会显示在视野内。",
+      "zh-Hant": "從 Pine 日誌跳到某根 K 線時，即使手動調整過價格座標，它的價格也會顯示在畫面中。"
     }
   }
 ]
