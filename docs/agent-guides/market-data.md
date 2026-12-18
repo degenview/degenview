@@ -639,14 +639,20 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
   - Market data is WebSocket only. Catalog, candles and quotes are one question and one answer
     through `ports::socket::Socket` (`service::wiring::socket`, proxy, a connection kept 30 s);
     both live feeds are ordinary `venue::socket::Session`s.
-  - Candles: `ticks_history`, at most 2,000 an answer; a day's history is about a year. `end` before
-    the history answers the newest page again, so paging is `HistoryStart::Rolling`, and candles off
-    the length's grid (the edge of what is kept) are dropped. A page asks one row more than it
-    wants, so a dropped one does not read as a short page.
-  - Limits for an address: 220 questions a minute, and 10 a minute for candles reaching more than
-    60 days back (`ticks_history_expensive`; `Pace::Deriv`, `Pace::DerivHistory`). A connection
-    takes 50 subscriptions, so the candle feed splits its markets over connections and the quote
-    feed pushes the first 50 rows; the poll covers the rest, one request a market.
+  - Candles: `ticks_history`, at most 2,000 an answer; a day's history is about a year. `count` is a
+    stretch of time, not a number of rows: a basket answers fewer where it crosses its weekend, and
+    so does a hole in any index, so a short page says nothing (`HistoryStart::RollingWindow`).
+    `adjust_start_time` is always set, as a stretch wholly within shut hours answers nothing without
+    it. `end` before the history answers the newest page again. Candles off the length's grid (the
+    edge of what is kept) are dropped.
+  - Limits for an address: 220 questions a minute, and 10 a minute for those whose `end` lies more
+    than 60 days back (`ticks_history_expensive`; `Pace::Deriv`, `Pace::DerivHistory`). `latest`
+    never counts as that, however far the candles reach. A connection takes 50 subscriptions, so
+    the candle feed splits its markets over connections and the quote feed pushes the first 50
+    rows; the poll covers the rest, one request a market.
+  - Baskets shut Friday 20:55 UTC and reopen Monday 00:00, and the gold basket pauses 22:00-23:00
+    each day (`trading_times`). A quote of a basket with no candle for half an hour says the market
+    is closed.
   - A connection of shut baskets alone hears nothing all weekend, so it waits 10 minutes of silence
     before it is opened again, any other 30 seconds.
 

@@ -90,6 +90,8 @@ pub struct Health {
     last_message: Instant,
     last_data: Instant,
     ping_sent: Option<Instant>,
+    /// When [`Keepalive::Beat`]'s message last went out.
+    beat_sent: Instant,
     max_data_silence: Duration,
     keepalive: Keepalive,
 }
@@ -103,6 +105,7 @@ impl Health {
             last_message: now,
             last_data: now,
             ping_sent: None,
+            beat_sent: now,
             max_data_silence,
             keepalive,
         }
@@ -121,13 +124,19 @@ impl Health {
                 "the network settings changed",
             )));
         }
+        if let Keepalive::Beat { ping, every, .. } = self.keepalive
+            && self.beat_sent.elapsed() >= every
+        {
+            socket.send(Message::Text(ping.into()))?;
+            self.beat_sent = Instant::now();
+        }
         match socket.read() {
             Ok(Message::Pong(_)) => {
                 self.last_message = Instant::now();
                 self.ping_sent = None;
                 Ok(None)
             }
-            Ok(Message::Text(text)) if matches!(self.keepalive, Keepalive::Text { pong, .. } if text.as_str().starts_with(pong)) =>
+            Ok(Message::Text(text)) if matches!(self.keepalive, Keepalive::Text { pong, .. } | Keepalive::Beat { pong, .. } if text.as_str().starts_with(pong)) =>
             {
                 self.last_message = Instant::now();
                 self.ping_sent = None;
@@ -182,7 +191,7 @@ impl Health {
         }
         if self.ping_sent.is_none() && now.duration_since(self.last_message) >= PING_AFTER {
             socket.send(match self.keepalive {
-                Keepalive::Frame => Message::Ping(Vec::new().into()),
+                Keepalive::Frame | Keepalive::Beat { .. } => Message::Ping(Vec::new().into()),
                 Keepalive::Text { ping, .. } => Message::Text(ping.into()),
             })?;
             self.ping_sent = Some(now);
@@ -676,6 +685,52 @@ mod tests {
         });
         assert_eq!(seen, [r#"{"topic":"tickers.BTCUSDT","data":{}}"#]);
         server.join().unwrap();
+    }
+
+    #[test]
+    fn a_beat_goes_out_on_a_busy_socket_and_its_answer_is_not_data() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            stream.set_nonblocking(false).unwrap();
+            let mut socket = tungstenite::accept(stream).unwrap();
+            let _subscribe = socket.read().unwrap();
+            socket
+                .get_mut()
+                .set_read_timeout(Some(Duration::from_millis(5)))
+                .unwrap();
+            // Never quiet, until the beat is heard.
+            for _ in 0..400 {
+                socket.send(Message::Text("tick".into())).unwrap();
+                if let Ok(Message::Text(text)) = socket.read() {
+                    assert_eq!(text.as_str(), "beat");
+                    socket.send(Message::Text("beaten".into())).unwrap();
+                    socket.send(Message::Text("last".into())).unwrap();
+                    return true;
+                }
+            }
+            false
+        });
+        let session = Session {
+            url: format!("ws://127.0.0.1:{port}"),
+            host: "127.0.0.1".to_owned(),
+            port,
+            subscribe: vec!["subscribe".to_owned()],
+            max_data_silence: Duration::from_secs(60),
+            keepalive: Keepalive::Beat {
+                ping: "beat",
+                pong: "beaten",
+                every: Duration::from_millis(50),
+            },
+        };
+        let mut seen = Vec::new();
+        run(&session, &AtomicBool::new(false), |text| {
+            seen.push(text.to_owned());
+            text != "last"
+        });
+        assert!(server.join().unwrap(), "no beat was sent");
+        assert!(!seen.iter().any(|text| text == "beaten"), "{seen:?}");
     }
 
     /// A feed that was connected under one proxy setting reconnects when it changes, instead of

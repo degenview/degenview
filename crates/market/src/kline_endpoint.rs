@@ -70,7 +70,11 @@ fn latest<E: KlineEndpoint>(
     let plan = plan(E::SOURCE, timeframe)?;
     let id = symbol.as_str();
     let requested = E::PAGING.requested(plan, limit);
-    if requested > E::PAGING.page || E::PAGING.history_start == HistoryStart::EmptyPage {
+    let windowed = matches!(
+        E::PAGING.history_start,
+        HistoryStart::EmptyPage | HistoryStart::RollingWindow
+    );
+    if requested > E::PAGING.page || windowed {
         // More base candles than one request holds, or than it may happen to hold: page back from
         // now.
         return page_back(endpoint, id, plan, 0, now_ms + 1, limit);
@@ -130,10 +134,13 @@ fn page_back<E: KlineEndpoint>(
 /// For an exchange that keeps a rolling window, where what it answered is whole from: nothing says
 /// there were no candles before the first, so a fold that begins before it is a fragment.
 fn whole_from<E: KlineEndpoint>(candles: &[Kline], start_ms: i64) -> Option<i64> {
-    (E::PAGING.history_start == HistoryStart::Rolling)
-        .then(|| candles.first())
-        .flatten()
-        .map(|first| first.open_time.max(start_ms))
+    matches!(
+        E::PAGING.history_start,
+        HistoryStart::Rolling | HistoryStart::RollingWindow
+    )
+    .then(|| candles.first())
+    .flatten()
+    .map(|first| first.open_time.max(start_ms))
 }
 
 #[cfg(test)]

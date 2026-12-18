@@ -6,7 +6,7 @@ use crate::venue::Venue;
 use crate::venue::candles::{CandleRequest, CandleSource};
 use crate::venue::quotes::{QuoteRequest, QuoteSource};
 use crate::venue::search::{NAME_SEPARATOR, SymbolSearch};
-use crate::venue::socket::Frame;
+use crate::venue::socket::{Frame, Keepalive};
 use crate::venue::streams::{CandleStream, QuoteStream};
 use degenview_market_core::exchange::Market;
 use degenview_market_core::{DataSource, Listing, Timeframe, VenueSymbol};
@@ -59,7 +59,7 @@ fn the_newest_candles_are_one_question_and_carry_no_volume() {
     assert_eq!(asked[0].pace, Some(Pace::Deriv));
     assert_eq!(
         asked[0].message,
-        json!({"ticks_history": "R_75", "style": "candles", "granularity": 3600, "count": 4, "end": "latest"})
+        json!({"ticks_history": "R_75", "style": "candles", "granularity": 3600, "count": 3, "end": "latest", "adjust_start_time": 1})
     );
 }
 
@@ -110,24 +110,40 @@ fn a_fragment_off_the_grid_is_left_out_and_one_candle_is_never_asked_for() {
 }
 
 #[test]
-fn a_fragment_does_not_end_the_history_it_pages_through() {
+fn a_page_short_of_rows_does_not_end_the_history() {
     let (rig, venue) = venue();
     let minute = |back: i64| NOW - back * 60;
-    // A full page whose oldest row is a fragment, then what is still missing.
-    let mut first: Vec<i64> = (0..2_001).rev().map(minute).collect();
-    first[0] += 17;
-    rig.socket.answer(&candles(&first));
-    rig.socket.answer(&candles(
-        &(2_000..2_501).rev().map(minute).collect::<Vec<_>>(),
-    ));
+    let asked_minutes =
+        |from: i64, to: i64| candles(&(to..from).rev().map(minute).collect::<Vec<_>>());
+    // A stretch that crosses shut hours answers what traded in it, and the next asked in full.
+    rig.socket.answer(&asked_minutes(100, 0));
+    rig.socket.answer(&asked_minutes(2_100, 100));
+    rig.socket.answer(&asked_minutes(2_600, 2_100));
     let answered = venue
         .fetch_candles(&CandleRequest::latest(
-            &symbol("R_75"),
+            &symbol("WLDAUD"),
             Timeframe::MINUTE_1,
             2_500,
         ))
         .unwrap();
     assert_eq!(answered.len(), 2_500);
+    assert_eq!(rig.socket.asked()[2].message["count"], 2_000);
+}
+
+#[test]
+fn only_an_end_long_past_waits_on_the_smaller_allowance() {
+    let (rig, venue) = venue();
+    rig.socket.answer(&candles(&[NOW - NOW % 86_400]));
+    rig.socket.answer(&candles(&[NOW - NOW % 86_400]));
+    // A year of days, asked from now.
+    venue
+        .fetch_candles(&CandleRequest::latest(
+            &symbol("R_75"),
+            Timeframe::DAY_1,
+            365,
+        ))
+        .unwrap();
+    assert_eq!(rig.socket.asked()[0].pace, Some(Pace::Deriv));
 }
 
 #[test]
@@ -162,11 +178,45 @@ fn a_connection_of_shut_baskets_alone_waits_out_the_weekend() {
     };
     assert_eq!(silence(&["WLDAUD", "WLDXAU"]), 600);
     assert_eq!(silence(&["WLDAUD", "R_75"]), 30);
+    // Deriv drops a client that says nothing for two minutes, so both feeds say something.
+    let feed = CandleStream::open(
+        &venue,
+        Listing::spot(DataSource::Deriv),
+        &[symbol("R_75")],
+        Timeframe::MINUTE_1,
+    )
+    .unwrap();
+    assert!(matches!(
+        feed.sessions[0].keepalive,
+        Keepalive::Beat { every, .. } if every.as_secs() < 120
+    ));
+}
+
+#[test]
+fn a_basket_with_no_candle_for_a_while_is_shut_and_an_index_is_not() {
+    let (rig, venue) = venue();
+    let day = 86_400;
+    let rows = [NOW - day - 7_200, NOW - 7_200];
+    rig.socket.answer(&candles(&rows));
+    rig.socket.answer(&candles(&rows));
+    let requests: Vec<QuoteRequest> = ["WLDAUD", "R_75"]
+        .map(|name| QuoteRequest::plain(DataSource::Deriv, name))
+        .into();
+    let quotes = venue
+        .fetch_quotes(Market::Spot, &requests)
+        .unwrap()
+        .outcome
+        .quotes;
+    assert!(quotes["WLDAUD"].market_closed);
+    assert!(!quotes["R_75"].market_closed);
+    assert!(quotes["WLDAUD"].previous_day_price.is_some());
 }
 
 #[test]
 fn a_week_is_folded_from_days() {
     let (rig, venue) = venue();
+    // The second answer holds nothing older, which is where the history begins.
+    rig.socket.answer(&candles(&[NOW - NOW % 86_400]));
     rig.socket.answer(&candles(&[NOW - NOW % 86_400]));
     venue
         .fetch_candles(&CandleRequest::latest(
@@ -259,7 +309,7 @@ fn a_quote_is_the_last_close_and_the_open_a_day_ago() {
     assert_eq!(outcome.quotes["R_10"].previous_day_price, None);
     assert!(outcome.rejected.contains("NOPE"));
     assert!(outcome.failed.is_empty());
-    assert_eq!(rig.socket.asked()[0].message["count"], 97);
+    assert_eq!(rig.socket.asked()[0].message["count"], 289);
 }
 
 #[test]

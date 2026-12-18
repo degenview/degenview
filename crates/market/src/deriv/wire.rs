@@ -21,9 +21,17 @@ pub(super) const MAX_SUBSCRIPTIONS: usize = 50;
 /// An index moves every second or two.
 const MAX_DATA_SILENCE: Duration = Duration::from_secs(30);
 
+/// Deriv closes a connection its client has sent nothing on for two minutes, however much it has
+/// been sending itself.
+const BEAT: Keepalive = Keepalive::Beat {
+    ping: r#"{"ping":1}"#,
+    pong: r#"{"echo_req":{"ping":1}"#,
+    every: Duration::from_secs(30),
+};
+
 /// A connection that carries only baskets hears nothing while they are shut for the weekend, and
 /// opening it again changes nothing. A connection that has really gone is the ping's to find
-/// (`Keepalive::Frame`).
+/// (the frame ping of a quiet socket).
 const MAX_SHUT_SILENCE: Duration = Duration::from_secs(600);
 
 impl Deriv {
@@ -82,7 +90,7 @@ pub(super) fn session(symbols: &[VenueSymbol], message: impl Fn(&VenueSymbol) ->
         } else {
             MAX_DATA_SILENCE
         },
-        keepalive: Keepalive::Frame,
+        keepalive: BEAT,
     }
 }
 

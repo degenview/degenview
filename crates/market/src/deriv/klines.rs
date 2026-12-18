@@ -1,6 +1,10 @@
-//! Deriv's candles: `ticks_history` with `"style":"candles"`, `count` candles opening at or before
-//! `end` (epoch seconds, or `latest`), oldest first:
+//! Deriv's candles: `ticks_history` with `"style":"candles"`, the candles that open within `count`
+//! lengths before `end` (epoch seconds, or `latest`), oldest first:
 //! `{"candles":[{"epoch":s,"open":…,"high":…,"low":…,"close":…}]}`, numbers as numbers, no volume.
+//!
+//! `count` is a stretch of time, not a number of rows: a basket answers fewer where the stretch
+//! crosses its weekend. A stretch that lies wholly within shut hours answers nothing unless
+//! `adjust_start_time` is set, which then reaches back to the candles before it.
 //!
 //! An `end` before the history begins is ignored and answers the newest candles again, which the
 //! pager drops as not older than asked. The candle at the edge of what an answer covers may be a
@@ -22,11 +26,15 @@ const PAGING: Paging = Paging {
     // Ten answers: two weeks of 1-minute candles, or all there is from 1 hour up.
     max_candles: 20_000,
     pause: Duration::ZERO,
-    history_start: HistoryStart::Rolling,
+    history_start: HistoryStart::RollingWindow,
 };
 
-/// How far back candles may reach and still count against the larger allowance.
+/// How far back an `end` may lie and still count against the larger allowance. How far the
+/// candles reach from it, and a request for the `latest`, do not count.
 const RECENT_MS: i64 = 60 * 86_400_000;
+
+/// The fewest candles asked for: a `count` of one answers a fragment stamped now less a candle.
+const FEWEST: usize = 2;
 
 impl KlineEndpoint for Deriv {
     const SOURCE: DataSource = DataSource::Deriv;
@@ -41,17 +49,15 @@ impl KlineEndpoint for Deriv {
     ) -> Result<Vec<Kline>, ProviderError> {
         let step_ms = base.nominal_ms();
         let now_ms = self.clock.now_ms();
-        // One more than wanted, so that a fragment left out does not make the page read as short,
-        // which ends the history. It also keeps `count` from one, which answers only a fragment.
-        let asked = limit.max(1) + 1;
+        let asked = limit.max(FEWEST);
         // `end` takes the candle that opens at it, `before` does not.
         let end = match before {
             Some(before_ms) if before_ms < 1_000 => return Ok(Vec::new()),
-            Some(before_ms) => ((before_ms - 1) / 1_000).to_string(),
-            None => "latest".to_owned(),
+            // Past the clock is the newest there is, whatever this computer's clock says.
+            Some(before_ms) if before_ms <= now_ms => ((before_ms - 1) / 1_000).to_string(),
+            _ => "latest".to_owned(),
         };
-        let from_ms = before.unwrap_or(now_ms) - step_ms * asked as i64;
-        let pace = if from_ms < now_ms - RECENT_MS {
+        let pace = if before.is_some_and(|before_ms| before_ms < now_ms - RECENT_MS) {
             Pace::DerivHistory
         } else {
             Pace::Deriv
@@ -63,6 +69,7 @@ impl KlineEndpoint for Deriv {
                 "granularity": step_ms / 1_000,
                 "count": asked,
                 "end": end,
+                "adjust_start_time": 1,
             }),
             Some(pace),
         )?;
