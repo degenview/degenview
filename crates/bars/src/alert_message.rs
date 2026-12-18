@@ -72,12 +72,16 @@ fn value(name: &str, context: &AlertMessageContext) -> Option<String> {
     }
 }
 
-/// Plain decimal digits, no grouping, no exponent: `100000.5`, `0.00000278`. Up to twelve
-/// fraction digits, trailing zeros trimmed; a non-finite value renders as nothing.
+/// Plain decimal digits, no grouping, no exponent: `100000.5`, `0.00000278`. Up to 15
+/// significant digits and twelve fraction digits, trailing zeros trimmed; a non-finite value
+/// renders as nothing.
 pub fn number(value: f64) -> String {
     if !value.is_finite() {
         return String::new();
     }
+    // An `f64` holds 15 significant decimal digits: what follows is the noise of arithmetic
+    // (`454.11000000000007` for `151.37 * 3`), not the value.
+    let value = format!("{value:.14e}").parse::<f64>().unwrap_or(value);
     // The shortest digits that read back as `value` (`121480.37`, not the
     // `121480.369999999995` a fixed twelve places would expose), unless that needs more
     // than twelve fraction digits.
@@ -248,6 +252,11 @@ mod tests {
             "no float noise from fixed places"
         );
         assert_eq!(number(83_356.01), "83356.01");
+        assert_eq!(
+            number(151.37 * 3.0),
+            "454.11",
+            "no float noise from arithmetic"
+        );
         assert_eq!(number(f64::NAN), "");
         assert_eq!(number(f64::INFINITY), "");
         let infinite = AlertMessageContext {

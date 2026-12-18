@@ -30,8 +30,8 @@ pub fn price_alert_context(
         exchange: Some(asset.source().display_name().to_owned()),
         close: price.map(|price| match unit {
             PriceUnit::Quote => price,
-            // A converted price carries float noise (`83356.00999999998`): send what a person
-            // would read, as the alert states prices.
+            // A converted price has as many digits as its rate: send what a person would read,
+            // as the alert states prices.
             PriceUnit::Converted(_) => unit.plain_price_text(asset, price).parse().unwrap_or(price),
         }),
         now_ms,
@@ -87,7 +87,7 @@ mod tests {
     }
 
     #[test]
-    fn close_is_the_exact_quote_and_a_converted_price_without_its_float_noise() {
+    fn close_is_the_quote_without_float_noise_and_a_converted_price_as_shown() {
         let close = |unit, price| {
             render(
                 "{{close}}",
@@ -95,6 +95,7 @@ mod tests {
             )
         };
         assert_eq!(close(PriceUnit::Quote, 1.084_567), "1.084567");
+        assert_eq!(close(PriceUnit::Quote, 151.37 * 3.0), "454.11");
         assert_eq!(
             close(
                 PriceUnit::Converted(AlertCurrency::Eur),
