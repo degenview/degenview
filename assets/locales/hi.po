@@ -5559,6 +5559,10 @@ msgstr "जमा राशि"
 msgid "Depreciation & amortization"
 msgstr "मूल्यह्रास और परिशोधन"
 
+#: src/model/watchlist/text.rs
+msgid "Deriv indices are written by their code, like R_75 or BOOM1000"
+msgstr "Deriv के इंडेक्स उनके कोड से लिखे जाते हैं, जैसे R_75 या BOOM1000"
+
 #: src/ui/fundamentals/financials/grid.rs
 msgid "Derived from year-to-date figures"
 msgstr "साल की शुरुआत से अब तक के आँकड़ों से निकाला गया"
@@ -17001,6 +17005,10 @@ msgstr "सिंक हो रहा है…"
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Syntax"
 msgstr "सिंटैक्स"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Synthetic indices"
+msgstr "सिंथेटिक इंडेक्स"
 
 #: src/ui/settings/network/mod.rs src/ui/theme/mod.rs
 msgid "System"

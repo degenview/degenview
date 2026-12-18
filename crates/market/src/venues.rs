@@ -12,6 +12,7 @@ use super::coinbase::Coinbase;
 use super::coingecko::CoinGecko;
 use super::crypto_cap::CryptoCap;
 use super::custom::Custom;
+use super::deriv::Deriv;
 use super::dexscreener::DexScreener;
 use super::formula::Formula;
 use super::gateio::Gate;
@@ -48,6 +49,7 @@ pub struct Venues {
     pub coingecko: CoinGecko,
     pub crypto_cap: CryptoCap,
     pub custom: Custom,
+    pub deriv: Deriv,
     pub dexscreener: DexScreener,
     pub formula: Formula,
     pub gate: Gate,
@@ -83,6 +85,7 @@ impl Venues {
             coingecko: CoinGecko::new(context),
             crypto_cap: CryptoCap::new(context),
             custom: Custom::new(context),
+            deriv: Deriv::new(context),
             dexscreener: DexScreener::new(context),
             formula: Formula::new(context),
             gate: Gate::new(context),
@@ -131,6 +134,7 @@ impl Venues {
             DataSource::CryptoCap => &self.crypto_cap,
             DataSource::Coinbase => &self.coinbase,
             DataSource::Custom => &self.custom,
+            DataSource::Deriv => &self.deriv,
             DataSource::DexScreener => &self.dexscreener,
             DataSource::Formula => &self.formula,
             DataSource::Gate => &self.gate,

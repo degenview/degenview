@@ -21,6 +21,7 @@ mod coinbase;
 mod coingecko;
 mod crypto_cap;
 mod custom;
+mod deriv;
 mod dexscreener;
 pub mod error;
 mod formula;
