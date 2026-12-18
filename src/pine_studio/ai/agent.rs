@@ -9,13 +9,11 @@ use super::plan::Plan;
 use super::tools::{Outcome, ToolBox};
 use crate::i18n::tr;
 use crate::service::llm::{ChatMessage, ChatRequest, LlmError, LlmProvider, Stop, ToolResult};
-use std::collections::HashMap;
+use degenview_doji::agent::Repeats;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Calls to the model in one request. Each resends the whole conversation, so this bounds cost too.
 pub const MAX_ROUNDS: usize = 12;
-/// The same call, with the same arguments, this many times is a loop the model is not leaving.
-pub const MAX_REPEATS: usize = 3;
 
 /// What the panel hears while a request runs.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -59,7 +57,8 @@ impl Limit {
 /// How a request that ran to the end ended.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Ended {
-    /// The model's last reply (what it said after its last tool call).
+    /// The model's last reply (what it said after its last tool call). Empty when a limit ended
+    /// the run: the words before the calls were already reported as [`Progress::Said`].
     pub text: String,
     /// The last reply hit the token limit.
     pub truncated: bool,
@@ -97,16 +96,18 @@ pub fn run(
     emit: &mut dyn FnMut(Progress),
 ) -> Result<Ended, LlmError> {
     let mut tools_refused = false;
-    let mut seen: HashMap<String, usize> = HashMap::new();
-    for _ in 0..MAX_ROUNDS {
+    let mut repeats = Repeats::default();
+    for round in 0..MAX_ROUNDS {
         if cancel.load(Ordering::Relaxed) {
             return Err(LlmError::Cancelled);
         }
-        let reply = match provider.stream_turn(&request, cancel, &mut |text| {
+        let (reply, data) = match provider.stream_turn_keeping(&request, cancel, &mut |text| {
             emit(Progress::Text(text.to_owned()));
         }) {
-            Ok(reply) => reply,
-            Err(error) if !tools_refused && !request.tools.is_empty() && refused_tools(&error) => {
+            Ok(turn) => turn,
+            // Only the first request can be refused for its tools: a server that took them once
+            // and fails later is failing for another reason.
+            Err(error) if round == 0 && !request.tools.is_empty() && refused_tools(&error) => {
                 tools_refused = true;
                 request.tools.clear();
                 if let Some(setup) = setup {
@@ -129,21 +130,19 @@ pub fn run(
         if !reply.text.trim().is_empty() {
             emit(Progress::Said(reply.text.clone()));
         }
-        request.messages.push(ChatMessage::assistant_calling(
-            reply.text.clone(),
-            reply.calls.clone(),
-        ));
+        request.messages.push(
+            ChatMessage::assistant_calling(reply.text.clone(), reply.calls.clone())
+                .with_provider(data),
+        );
         let mut results = Vec::with_capacity(reply.calls.len());
         for call in &reply.calls {
             if cancel.load(Ordering::Relaxed) {
                 return Err(LlmError::Cancelled);
             }
-            let key = format!("{}\u{0}{}", call.name, call.input);
-            let count = seen.entry(key).or_insert(0);
-            *count += 1;
-            if *count >= MAX_REPEATS {
+            let key = format!("{}\u{0}{}\u{0}{:?}", call.name, call.input, call.malformed);
+            if repeats.add(key) {
                 return Ok(Ended {
-                    text: reply.text,
+                    text: String::new(),
                     truncated: false,
                     limit: Some(Limit::Repeating),
                     tools_refused,
@@ -511,5 +510,56 @@ mod tests {
         let ended = result.unwrap();
         assert!(ended.plan.is_none());
         assert_eq!(ended.text, "Nothing needs changing.");
+    }
+
+    #[test]
+    fn a_failure_after_the_first_request_is_not_a_refusal_of_the_tools() {
+        let setup = setup(Mode::Edit);
+        let provider = MockProvider::turns(vec![
+            Ok(Scripted::call("a", "compile", json!({}))),
+            Err(LlmError::http(400, "a bad request")),
+            Ok(Scripted::say("never asked for")),
+        ]);
+        let (result, _) = go(&provider, &setup, &AtomicBool::new(false));
+        assert!(matches!(result, Err(LlmError::Http { status: 400, .. })));
+        assert_eq!(provider.requests.lock().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn compiling_after_each_edit_is_not_repeating() {
+        let setup = setup(Mode::Edit);
+        let edit = |id: &str, old: &str, new: &str| {
+            Scripted::call(id, "edit_script", json!({"old": old, "new": new}))
+        };
+        let compile = |id: &str| Scripted::call(id, "compile", json!({}));
+        let provider = MockProvider::turns(vec![
+            Ok(edit("a", "len = 14", "len = 15")),
+            Ok(compile("b")),
+            Ok(edit("c", "len = 15", "len = 16")),
+            Ok(compile("d")),
+            Ok(edit("e", "len = 16", "len = 17")),
+            Ok(compile("f")),
+            Ok(Scripted::say("Done.")),
+        ]);
+        let (result, _) = go(&provider, &setup, &AtomicBool::new(false));
+        assert_eq!(result.unwrap().limit, None);
+        assert!(setup.tools.draft().text().contains("len = 17"));
+    }
+
+    #[test]
+    fn the_providers_data_is_sent_back_with_the_turn_it_came_with() {
+        let setup = setup(Mode::Edit);
+        let data = crate::service::llm::ProviderData {
+            source: "s".to_owned(),
+            this_turn_only: true,
+            data: json!(["signed"]),
+        };
+        let mut first = Scripted::call("a", "compile", json!({}));
+        first.data = Some(data.clone());
+        let provider = MockProvider::turns(vec![Ok(first), Ok(Scripted::say("ok"))]);
+        let (result, _) = go(&provider, &setup, &AtomicBool::new(false));
+        assert!(result.is_ok());
+        let requests = provider.requests.lock().unwrap();
+        assert_eq!(requests[1].messages[1].provider, Some(data));
     }
 }

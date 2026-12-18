@@ -1,5 +1,6 @@
 use crate::host::mcp::confirmation;
 use crate::mcp::bridge::{McpError, McpReply};
+use crate::mcp::confirm::Confirm as _;
 use crate::mcp::confirm::Summary;
 use crate::mcp::market::{
     self, WatchlistChangeResult, WatchlistCommand, WatchlistPage, WatchlistsResult,
@@ -52,6 +53,12 @@ pub fn describe(
     match command {
         WatchlistCommand::Delete { watchlist_id } => {
             confirmation::delete_watchlist(&*lock(watchlists)?, *watchlist_id)
+        }
+        WatchlistCommand::Update {
+            watchlist_id,
+            changes,
+        } if command.removes() => {
+            confirmation::remove_from_watchlist(&*lock(watchlists)?, *watchlist_id, changes)
         }
         _ => confirmation::plainly(command),
     }

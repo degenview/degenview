@@ -6,14 +6,15 @@
 //! request, and so does asking for the same thing over and over or running out of steps. Each
 //! request starts its own process, told what was said so far; nothing here touches the editor.
 
-use super::agent::{Ended, Limit, MAX_REPEATS, MAX_ROUNDS, Progress};
+use super::agent::{Ended, Limit, MAX_ROUNDS, Progress};
 use super::plan::Plan;
 use super::tools::ToolBox;
 use crate::host::doji::{ClaudeLink, ClaudeStart};
 use crate::service::llm::{ChatMessage, LlmError, Role, ToolCall};
-use degenview_doji::agent::{self as claude_loop, ModelError, ToolHost, ToolOutcome, ToolSpec};
+use degenview_doji::agent::{
+    self as claude_loop, ModelError, Repeats, ToolHost, ToolOutcome, ToolSpec,
+};
 use degenview_doji::chat;
-use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -35,7 +36,7 @@ pub struct Request {
 struct Log {
     /// Each finished call's name and the line the panel shows for it, oldest first.
     summaries: Vec<(String, String)>,
-    seen: HashMap<String, usize>,
+    repeats: Repeats,
     calls: usize,
     stop: Option<Limit>,
     plan: Option<Plan>,
@@ -56,12 +57,8 @@ impl Tools {
     fn refuse(&self, call: &chat::ToolCall) -> Option<Limit> {
         let mut log = self.log();
         log.calls += 1;
-        let seen = log
-            .seen
-            .entry(format!("{}\u{0}{}", call.name, call.input))
-            .or_insert(0);
-        *seen += 1;
-        let limit = if *seen >= MAX_REPEATS {
+        let repeating = log.repeats.add(format!("{}\u{0}{}", call.name, call.input));
+        let limit = if repeating {
             Some(Limit::Repeating)
         } else if log.calls > MAX_ROUNDS {
             Some(Limit::Rounds)

@@ -7,6 +7,7 @@
 //! The only thing done to the message is to cut it to a length a card can show.
 
 use super::LlmError;
+use crate::i18n::tr;
 
 /// The most characters of the provider's message a report keeps.
 const DETAIL_LIMIT: usize = 400;
@@ -83,6 +84,9 @@ impl LlmError {
             } => ErrorReport::provider(http_headline(*status), message, request_id.as_deref()),
             Self::Network(message) => {
                 ErrorReport::provider("Could not reach the provider", message, None)
+            }
+            Self::Refused(reason) => {
+                ErrorReport::provider(tr!("The request was declined"), reason, None)
             }
             Self::Protocol(message) | Self::Config(message) => {
                 ErrorReport::message(limited(message.trim()))

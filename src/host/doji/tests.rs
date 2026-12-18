@@ -91,6 +91,7 @@ struct Fixture {
     opened: Arc<AtomicUsize>,
     problem: Arc<Mutex<Option<Problem>>>,
     turns: Arc<Mutex<VecDeque<Turn>>>,
+    no_tools: Arc<AtomicBool>,
 }
 
 fn store() -> SharedStore {
@@ -98,6 +99,8 @@ fn store() -> SharedStore {
 }
 
 fn fixture_on(store: SharedStore) -> Fixture {
+    let no_tools = Arc::new(AtomicBool::new(false));
+    let refuse = no_tools.clone();
     let opened = Arc::new(AtomicUsize::new(0));
     let problem = Arc::new(Mutex::new(None));
     let turns: Arc<Mutex<VecDeque<Turn>>> = Arc::default();
@@ -108,6 +111,9 @@ fn fixture_on(store: SharedStore) -> Fixture {
     let host = DojiHost::new(
         store.clone(),
         Box::new(move |_mode| {
+            if refuse.load(Ordering::Relaxed) {
+                return Err("The tools would not start".to_owned());
+            }
             counted.fetch_add(1, Ordering::Relaxed);
             let tools: Arc<dyn AssistantTools> = Arc::new(Tools {
                 modes: Mutex::new(Vec::new()),
@@ -132,6 +138,7 @@ fn fixture_on(store: SharedStore) -> Fixture {
         opened,
         problem,
         turns,
+        no_tools,
     }
 }
 
@@ -400,11 +407,37 @@ impl ClaudeDriver for Fake {
     fn turn(
         &mut self,
         text: &str,
-        _cancel: &AtomicBool,
+        cancel: &AtomicBool,
         emit: &mut dyn FnMut(Progress),
     ) -> Result<Ended, ModelError> {
         self.seen.lock().unwrap().messages.push(text.to_owned());
         let reply = *self.reply.lock().unwrap();
+        if text.ends_with("use a tool") {
+            emit(Progress::ToolStarted {
+                id: "t1".to_owned(),
+                name: "degenview_add_drawings".to_owned(),
+                input: String::new(),
+            });
+            emit(Progress::ToolDone {
+                id: "t1".to_owned(),
+                name: "degenview_add_drawings".to_owned(),
+                ok: true,
+                content: "drawn".to_owned(),
+                images: 0,
+            });
+        }
+        if text.ends_with("for ever") {
+            for n in 0.. {
+                if cancel.load(Ordering::Relaxed) {
+                    return Err(ModelError::Cancelled);
+                }
+                emit(Progress::ToolStarted {
+                    id: format!("t{n}"),
+                    name: "degenview_list_charts".to_owned(),
+                    input: String::new(),
+                });
+            }
+        }
         match reply {
             Ok(reply) => {
                 emit(Progress::Text(reply.to_owned()));
@@ -441,6 +474,7 @@ fn claude_fixture() -> Claude {
         opened,
         problem,
         turns,
+        no_tools,
     } = f;
     let host = host.with_claude(ClaudeLink {
         status: Box::new(move || read.lock().unwrap().clone()),
@@ -463,6 +497,7 @@ fn claude_fixture() -> Claude {
             opened,
             problem,
             turns,
+            no_tools,
         },
         status,
         seen,
@@ -543,15 +578,26 @@ fn a_new_process_is_told_what_was_said_and_a_failed_one_is_replaced() {
 }
 
 #[test]
+fn where_claude_code_cannot_run_the_key_answers_a_saved_choice_of_it() {
+    let mut c = claude_fixture();
+    c.f.host.set_source(Source::ClaudeCode);
+    *c.status.lock().unwrap() = ClaudeStatus::Unavailable;
+    assert!(!c.f.host.has_claude());
+    assert_eq!(c.f.host.source(), Source::Api);
+    assert!(!c.f.host.engine_label().starts_with("Claude Code"));
+    assert_eq!(c.f.host.problem(), None);
+}
+
+#[test]
 fn each_claude_state_is_a_problem_to_fix_first() {
     let mut c = claude_fixture();
     c.f.host.set_source(Source::ClaudeCode);
     for (status, problem) in [
         (ClaudeStatus::Checking, Problem::ClaudeChecking),
-        (ClaudeStatus::Unavailable, Problem::ClaudeUnavailable),
         (ClaudeStatus::Missing, Problem::ClaudeMissing),
         (ClaudeStatus::TooOld((2, 0, 0)), Problem::ClaudeOld),
         (ClaudeStatus::SignedOut, Problem::ClaudeSignedOut),
+        (ClaudeStatus::OtherRoute, Problem::ClaudeOtherRoute),
     ] {
         *c.status.lock().unwrap() = status;
         assert_eq!(c.f.host.problem(), Some(problem.clone()));
@@ -715,4 +761,41 @@ fn a_switch_made_elsewhere_is_followed_and_ends_a_process_that_missed_an_exchang
         "{}",
         seen.messages[1]
     );
+}
+
+#[test]
+fn a_claude_turns_tool_calls_are_kept_in_the_chat() {
+    let mut c = claude_fixture();
+    c.f.host.set_source(Source::ClaudeCode);
+    c.f.host.send("use a tool");
+    finish(&mut c.f.host);
+    let shown = c.f.host.view().items.clone();
+    assert_eq!(View::of(&c.f.host.conversation).items.len(), shown.len());
+    assert!(
+        matches!(&shown[1], Item::Tool(step) if step.name == "degenview_add_drawings"),
+        "{shown:?}"
+    );
+}
+
+#[test]
+fn a_claude_turn_that_keeps_calling_tools_is_stopped_at_the_step_limit() {
+    let mut c = claude_fixture();
+    c.f.host.set_source(Source::ClaudeCode);
+    c.f.host.send("loop for ever");
+    finish(&mut c.f.host);
+    assert_eq!(
+        c.f.host.view().items.last(),
+        Some(&Item::Notice(Notice::StepLimit))
+    );
+}
+
+#[test]
+fn a_message_that_did_not_go_out_stays_in_the_box() {
+    let mut f = fixture();
+    f.no_tools.store(true, Ordering::Relaxed);
+    f.host.set_disclosed();
+    f.host.draft().push_str("keep me");
+    f.host.send_draft();
+    assert!(!f.host.is_running());
+    assert_eq!(f.host.draft().as_str(), "keep me");
 }

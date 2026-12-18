@@ -414,7 +414,7 @@ impl DegenViewMcp {
             .bridge
             .call(
                 &client,
-                Permission::PineScriptsWrite,
+                Permission::PineScriptsCreate,
                 PineCommand::CreateScript {
                     name,
                     kind: params
@@ -432,7 +432,7 @@ impl DegenViewMcp {
         };
         let id = result.script_id.clone();
         let compiled = self
-            .pine_job(&client, Permission::PineScriptsWrite, move |store| {
+            .pine_job(&client, Permission::PineScriptsCreate, move |store| {
                 pine::compile_script(store, Target::Script(id, Version::Saved))
             })
             .await;

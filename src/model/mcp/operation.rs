@@ -42,6 +42,7 @@ pub enum Operation {
     CreateScript,
     CreateWatchlist,
     ChangeWatchlist,
+    RemoveFromWatchlist,
 }
 
 impl Operation {
@@ -81,6 +82,7 @@ impl Operation {
             Self::CreateScript => "Create a script".to_owned(),
             Self::CreateWatchlist => "Create a watchlist".to_owned(),
             Self::ChangeWatchlist => "Change a watchlist".to_owned(),
+            Self::RemoveFromWatchlist => "Remove from a watchlist".to_owned(),
         }
     }
 
@@ -120,6 +122,7 @@ impl Operation {
             Self::CreateScript => tr!("Create a script").to_owned(),
             Self::CreateWatchlist => tr!("Create a watchlist").to_owned(),
             Self::ChangeWatchlist => tr!("Change a watchlist").to_owned(),
+            Self::RemoveFromWatchlist => tr!("Remove from a watchlist").to_owned(),
         }
     }
 
@@ -212,6 +215,12 @@ impl Operation {
             Self::ChangeWatchlist => {
                 tr!("Allow “{client}” to change a watchlist?", client = client)
             }
+            Self::RemoveFromWatchlist => {
+                tr!(
+                    "Allow “{client}” to remove from a watchlist?",
+                    client = client
+                )
+            }
         }
     }
 }
@@ -221,7 +230,7 @@ mod tests {
     use super::*;
     use crate::i18n::{Locale, with_locale};
 
-    const ALL: [Operation; 31] = [
+    const ALL: [Operation; 32] = [
         Operation::DeleteAlert,
         Operation::DeleteWatchlist,
         Operation::RemoveChart,
@@ -253,6 +262,7 @@ mod tests {
         Operation::CreateScript,
         Operation::CreateWatchlist,
         Operation::ChangeWatchlist,
+        Operation::RemoveFromWatchlist,
     ];
 
     #[test]

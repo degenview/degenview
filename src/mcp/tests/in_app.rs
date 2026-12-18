@@ -139,8 +139,8 @@ fn what_the_settings_leave_off_is_refused_in_act_too() {
             "{tool}: {outcome:?}"
         );
         assert!(
-            error_text(&outcome).contains("Settings"),
-            "it says where to change that: {outcome:?}"
+            !error_text(&outcome).contains("Settings"),
+            "there is no control to send the user to: {outcome:?}"
         );
     }
     // Turning one on in the settings reaches the open session on its next call.
@@ -333,6 +333,28 @@ fn a_no_is_the_answer_and_the_call_does_not_run() {
         error_text(&outcome).contains("CONFIRMATION_DENIED"),
         "{outcome:?}"
     );
+    assert!(harness.draw_calls().is_empty());
+}
+
+#[test]
+fn stopping_a_call_takes_its_question_back() {
+    let harness = harness();
+    let session = harness.in_app(InAppMode::Act);
+    let cancel = AtomicBool::new(false);
+    let result = std::thread::scope(|scope| {
+        let call = scope.spawn(|| {
+            session.call(
+                "degenview_remove_chart",
+                object(json!({"workspace_id": "1", "chart_id": "2"})),
+                &cancel,
+            )
+        });
+        first_question(&harness);
+        cancel.store(true, Ordering::Release);
+        call.join().unwrap()
+    });
+    assert_eq!(result, Err(SessionError::Cancelled));
+    assert!(harness.confirmations().pending(Instant::now()).is_empty());
     assert!(harness.draw_calls().is_empty());
 }
 

@@ -4,8 +4,12 @@
 //! answer are blocks of two neighbouring messages), so the app maps it to a request without
 //! reinterpreting anything.
 
+mod sending;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+
+pub use sending::{REMOVED_PICTURE, REMOVED_RESULT};
 
 /// How much Doji may change. `Ask` looks and answers; `Act` also draws, edits and applies (and is
 /// what a chat starts in: Doji is there to do things, and asks before anything that deletes).
@@ -157,18 +161,50 @@ pub enum Role {
     Assistant,
 }
 
+/// What a provider sent with a turn that only it can read and wants back: signed thinking,
+/// reasoning items, thought signatures. Nothing here looks inside it.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct ProviderData {
+    /// The provider, server and model that made it. It goes back to no other.
+    pub source: String,
+    /// The provider takes it back only during the tool loop it was made in, and only while what
+    /// was sent before it has not changed.
+    #[serde(default)]
+    pub this_turn_only: bool,
+    pub data: Value,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Message {
     pub role: Role,
     pub blocks: Vec<Block>,
+    /// On an assistant message, what came with the turn beside its blocks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<ProviderData>,
+    /// On a typed message: the model declined the exchange it starts, which stays in the chat
+    /// and is never sent again (sending it again would be declined again).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub refused: bool,
 }
 
 impl Message {
-    pub fn user(text: impl Into<String>) -> Self {
+    fn new(role: Role, blocks: Vec<Block>) -> Self {
         Self {
-            role: Role::User,
-            blocks: vec![Block::Text { text: text.into() }],
+            role,
+            blocks,
+            provider: None,
+            refused: false,
         }
+    }
+
+    pub fn user(text: impl Into<String>) -> Self {
+        Self::new(Role::User, vec![Block::Text { text: text.into() }])
+    }
+
+    /// The same message with what the provider sent beside it.
+    pub fn with_provider(mut self, provider: Option<ProviderData>) -> Self {
+        self.provider = provider;
+        self
     }
 
     /// A message the user typed with files attached: the text, then each file.
@@ -202,7 +238,8 @@ impl Message {
         out
     }
 
-    /// What the assistant said and called in one model turn. Empty text is left out.
+    /// What the assistant said and called in one model turn. Empty text is left out, so a turn
+    /// that said and called nothing has no blocks and [`Conversation::push`] does not keep it.
     pub fn assistant(text: &str, calls: &[ToolCall]) -> Self {
         let mut blocks = Vec::with_capacity(calls.len() + 1);
         if !text.trim().is_empty() {
@@ -211,17 +248,14 @@ impl Message {
             });
         }
         blocks.extend(calls.iter().cloned().map(Block::ToolUse));
-        Self {
-            role: Role::Assistant,
-            blocks,
-        }
+        Self::new(Role::Assistant, blocks)
     }
 
     pub fn tool_results(results: Vec<ToolResult>) -> Self {
-        Self {
-            role: Role::User,
-            blocks: results.into_iter().map(Block::ToolResult).collect(),
-        }
+        Self::new(
+            Role::User,
+            results.into_iter().map(Block::ToolResult).collect(),
+        )
     }
 
     /// The text blocks, joined: what a person reads of this message.
@@ -262,8 +296,29 @@ impl Conversation {
         self.messages.is_empty()
     }
 
+    /// Adds `message`, unless it has nothing in it: every provider refuses an empty message
+    /// in the middle of a chat.
     pub fn push(&mut self, message: Message) {
-        self.messages.push(message);
+        if !message.blocks.is_empty() {
+            self.messages.push(message);
+        }
+    }
+
+    /// Marks the exchange that the last typed message starts as declined by the model.
+    pub fn refuse_last_exchange(&mut self) {
+        if let Some(typed) = self.messages.iter_mut().rev().find(|m| m.is_typed()) {
+            typed.refused = true;
+        }
+    }
+
+    /// The same conversation without the provider data that was of use only inside its tool
+    /// loop, which is how a finished chat is saved.
+    pub fn without_turn_data(&self) -> Self {
+        let mut copy = self.clone();
+        for message in &mut copy.messages {
+            message.provider.take_if(|data| data.this_turn_only);
+        }
+        copy
     }
 
     /// The first thing the user typed, cut to one short line.
@@ -372,6 +427,12 @@ impl Conversation {
     /// answers without a call are dropped (with a message left empty by that).
     pub fn repaired(&self) -> Self {
         let mut copy = self.clone();
+        // What a provider would refuse for good in a chat saved by an older version: an empty
+        // message, and a call whose arguments are not an object.
+        copy.messages.retain(|m| !m.blocks.is_empty());
+        for message in &mut copy.messages {
+            sending::make_inputs_objects(message);
+        }
         // Orphans first, so they are not counted as answers of a call added below.
         let mut at = 0;
         while at < copy.messages.len() {
@@ -467,7 +528,8 @@ pub const INTERRUPTED: &str = "The chat was interrupted before this tool finishe
 impl Message {
     /// How much text this message carries: what a request is charged for, near enough.
     fn weight(&self) -> usize {
-        self.blocks
+        let carried = self
+            .blocks
             .iter()
             .map(|block| match block {
                 Block::Text { text } => text.len(),
@@ -483,7 +545,14 @@ impl Message {
                             .sum::<usize>()
                 }
             })
-            .sum()
+            .sum::<usize>();
+        // Reasoning a provider is sent again in every later request counts like any other text.
+        let replayed = self
+            .provider
+            .as_ref()
+            .filter(|data| !data.this_turn_only)
+            .map_or(0, |data| data.data.to_string().len());
+        carried + replayed
     }
 }
 

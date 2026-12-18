@@ -114,6 +114,28 @@ fn stopping_kills_the_process() {
 }
 
 #[test]
+fn stopping_is_heard_while_the_process_is_not_reading() {
+    let dir = std::env::temp_dir().join(format!("doji-claude-test-deaf-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("claude");
+    std::fs::write(&path, "#!/bin/sh\nexec sleep 30\n").unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let mut chat = start(path, dir);
+    let cancel = Arc::new(AtomicBool::new(false));
+    let flag = cancel.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(100));
+        flag.store(true, Ordering::Relaxed);
+    });
+    let began = Instant::now();
+    // More than a pipe holds.
+    let result = chat.turn(&"x".repeat(1_000_000), &cancel, &mut |_| {});
+    assert_eq!(result, Err(ModelError::Cancelled));
+    assert!(began.elapsed() < Duration::from_secs(5));
+    assert!(!chat.alive());
+}
+
+#[test]
 #[ignore = "runs the installed Claude Code"]
 fn live_probe_finds_the_installed_claude() {
     let status = probe();

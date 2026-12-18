@@ -39,6 +39,8 @@ pub enum Permission {
     PineScriptsList,
     PineScriptsRead,
     PineScriptsWrite,
+    /// A new file in the library: apart from drafts, so a grant made to edit them stays that.
+    PineScriptsCreate,
     PineScriptsSave,
     PineDiagnosticsRead,
     PineInputsRead,
@@ -91,7 +93,7 @@ impl Permission {
         }
     }
 
-    pub const ALL: [Permission; 39] = [
+    pub const ALL: [Permission; 40] = [
         Permission::ChartsRead,
         Permission::ChartsCreate,
         Permission::ChartsIndicatorsWrite,
@@ -112,6 +114,7 @@ impl Permission {
         Permission::PineScriptsList,
         Permission::PineScriptsRead,
         Permission::PineScriptsWrite,
+        Permission::PineScriptsCreate,
         Permission::PineScriptsSave,
         Permission::PineDiagnosticsRead,
         Permission::PineInputsRead,
@@ -156,6 +159,7 @@ impl Permission {
             Self::PineScriptsList => "pine.scripts.list",
             Self::PineScriptsRead => "pine.scripts.read",
             Self::PineScriptsWrite => "pine.scripts.write",
+            Self::PineScriptsCreate => "pine.scripts.create",
             Self::PineScriptsSave => "pine.scripts.save",
             Self::PineDiagnosticsRead => "pine.diagnostics.read",
             Self::PineInputsRead => "pine.inputs.read",
@@ -206,6 +210,7 @@ impl Permission {
             Self::PineScriptsList => "List scripts and chart-applied scripts",
             Self::PineScriptsRead => "Read script source",
             Self::PineScriptsWrite => "Edit script drafts",
+            Self::PineScriptsCreate => "Create new scripts",
             Self::PineScriptsSave => "Save scripts over their saved source",
             Self::PineDiagnosticsRead => "Compile scripts and read diagnostics",
             Self::PineInputsRead => "Read script inputs",
@@ -252,6 +257,7 @@ impl Permission {
             Self::PineScriptsList => tr!("List scripts and chart-applied scripts"),
             Self::PineScriptsRead => tr!("Read script source"),
             Self::PineScriptsWrite => tr!("Edit script drafts"),
+            Self::PineScriptsCreate => tr!("Create new scripts"),
             Self::PineScriptsSave => tr!("Save scripts over their saved source"),
             Self::PineDiagnosticsRead => tr!("Compile scripts and read diagnostics"),
             Self::PineInputsRead => tr!("Read script inputs"),
@@ -317,6 +323,7 @@ impl Permission {
             Self::PineScriptsList => tr!("List scripts and the scripts applied to charts."),
             Self::PineScriptsRead => tr!("Read script source code."),
             Self::PineScriptsWrite => tr!("Change a script's unsaved draft."),
+            Self::PineScriptsCreate => tr!("Add a new saved script to your library."),
             Self::PineScriptsSave => tr!("Overwrite a script's saved source with its draft."),
             Self::PineDiagnosticsRead => tr!("Compile scripts and read errors and warnings."),
             Self::PineInputsRead => tr!("Read input definitions and applied-script settings."),
@@ -400,6 +407,7 @@ impl Permission {
             Self::PineScriptsList => "List scripts and the scripts applied to charts.",
             Self::PineScriptsRead => "Read script source code.",
             Self::PineScriptsWrite => "Change a script's unsaved draft.",
+            Self::PineScriptsCreate => "Add a new saved script to your library.",
             Self::PineScriptsSave => "Overwrite a script's saved source with its draft.",
             Self::PineDiagnosticsRead => "Compile scripts and read errors and warnings.",
             Self::PineInputsRead => "Read input definitions and applied-script settings.",
@@ -463,6 +471,7 @@ impl Permission {
             Self::PineScriptsList
             | Self::PineScriptsRead
             | Self::PineScriptsWrite
+            | Self::PineScriptsCreate
             | Self::PineScriptsSave
             | Self::PineDiagnosticsRead
             | Self::PineInputsRead
@@ -518,6 +527,7 @@ impl Permission {
             | Self::AlertsEdit
             | Self::AlertsPause
             | Self::PineScriptsWrite
+            | Self::PineScriptsCreate
             | Self::PineScriptsSave
             | Self::WatchlistsWrite
             | Self::WatchlistsDelete
@@ -1048,7 +1058,7 @@ pub fn is_in_app_client(client_id: &str) -> bool {
 
 /// What the built-in assistant may do until the user changes it: look at everything on the charts
 /// and in the user's scripts, and change the chart, drawings, indicators, scripts, alerts and
-/// watchlists (what removes or overwrites something still asks first). Not the portfolio, the
+/// watchlists (deleting, taking out of a watchlist and saving over a script ask first). Not the portfolio, the
 /// user's own data, replay or paper trading; live trading is out of reach of MCP altogether.
 pub fn default_in_app_permissions() -> PermissionSet {
     PermissionSet::of(Permission::ALL.into_iter().filter(|permission| {

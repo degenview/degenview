@@ -377,6 +377,20 @@ fn a_question_of_the_tools_is_asked_in_the_window_and_answered_there() {
 }
 
 #[test]
+fn a_question_is_asked_over_the_list_of_earlier_chats_too() {
+    let mut f = fixture();
+    f.host.set_history_open(true);
+    let mut screen = Screen::new(SCREEN);
+    let mut asked = Output::default();
+    let open = [pending(9, true)];
+    let mut last = frame(&mut screen, &mut f, Vec::new(), &open, &mut asked);
+    for _ in 0..3 {
+        last = frame(&mut screen, &mut f, Vec::new(), &open, &mut asked);
+    }
+    assert!(Screen::words(&last).iter().any(|text| text == "Allow Once"));
+}
+
+#[test]
 fn a_question_of_an_outside_client_is_not_asked_in_the_window() {
     let mut f = fixture();
     let mut screen = Screen::new(SCREEN);
@@ -449,7 +463,11 @@ fn every_word_follows_the_language_and_fits_at_the_least_size() {
     let mut screen = Screen::new(SCREEN);
     let output = with_locale(Locale::PSEUDO, || settle(&mut screen, &mut f));
     let words = Screen::words(&output);
-    let loose = Screen::untranslated(&words, &["Doji", "OpenAI \u{00B7} gpt-5"]);
+    let engine = format!(
+        "OpenAI \u{00B7} {}",
+        crate::service::llm::ProviderKind::OpenAi.default_model()
+    );
+    let loose = Screen::untranslated(&words, &["Doji", &engine]);
     assert!(loose.is_empty(), "not through tr!: {loose:?}");
     assert!(
         Screen::truncated_text(&output).is_empty(),

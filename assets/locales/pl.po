@@ -1015,6 +1015,10 @@ msgstr "Dodaj plik…"
 msgid "Add a header"
 msgstr "Dodaj nagłówek"
 
+#: src/model/mcp/mod.rs
+msgid "Add a new saved script to your library."
+msgstr "Dodawanie nowego zapisanego skryptu do biblioteki."
+
 #: src/ui/alert/editor.rs src/ui/alert/pine_editor.rs
 #: src/ui/portfolio/transaction_editor.rs
 msgid "Add a note (optional)"
@@ -1668,6 +1672,10 @@ msgstr "Pozwolić „{client}” na usunięcie skryptu z wykresu?"
 #: src/model/mcp/operation.rs
 msgid "Allow “{client}” to remove an indicator from a chart?"
 msgstr "Pozwolić „{client}” na usunięcie wskaźnika z wykresu?"
+
+#: src/model/mcp/operation.rs
+msgid "Allow “{client}” to remove from a watchlist?"
+msgstr "Pozwolić „{client}” na usuwanie z listy obserwowanych?"
 
 #: src/model/mcp/operation.rs
 msgid "Allow “{client}” to resume a price alert?"
@@ -12722,6 +12730,10 @@ msgstr "Nie z tymi godzinami"
 msgid "Not yet reported"
 msgstr "Jeszcze nie zgłoszono"
 
+#: src/ui/settings/ai.rs
+msgid "Not your subscription"
+msgstr "To nie Twoja subskrypcja"
+
 #: src/model/drawings/tool.rs
 msgid "Note"
 msgstr "Notatka"
@@ -15425,6 +15437,10 @@ msgstr "Usuń z ostatnich"
 
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Remove from Watchlist"
+msgstr "Usuń z listy obserwowanych"
+
+#: src/model/mcp/operation.rs
+msgid "Remove from a watchlist"
 msgstr "Usuń z listy obserwowanych"
 
 #: src/model/chart/context/mod.rs src/ui/chart/indicator_host.rs
@@ -19904,6 +19920,10 @@ msgstr ""
 #: src/service/provider_message.rs
 msgid "The request stopped before it answered"
 msgstr "Zapytanie zostało zakończone przed otrzymaniem odpowiedzi"
+
+#: src/service/llm/report.rs
+msgid "The request was declined"
+msgstr "Żądanie zostało odrzucone"
 
 #: src/ui/chart/settings/canvas.rs
 msgid "The room around the price range."
@@ -26273,6 +26293,20 @@ msgstr[0] "{name} z {count} rynkiem"
 msgstr[1] "{name} z {count} rynkami"
 msgstr[2] "{name} z {count} rynkami"
 
+#: src/host/mcp/confirmation.rs
+msgid "“{name}”: {count} market"
+msgid_plural "“{name}”: {count} markets"
+msgstr[0] "{name}: {count} rynek"
+msgstr[1] "{name}: {count} rynki"
+msgstr[2] "{name}: {count} rynków"
+
+#: src/host/mcp/confirmation.rs
+msgid "“{name}”: {count} section"
+msgid_plural "“{name}”: {count} sections"
+msgstr[0] "{name}: {count} sekcja"
+msgstr[1] "{name}: {count} sekcje"
+msgstr[2] "{name}: {count} sekcji"
+
 #: src/pine_studio/editor/navigation.rs
 msgid "↑↓  navigate      ↵  open      esc  close"
 msgstr "↑↓  nawigacja      ↵  otwórz      esc  zamknij"
@@ -28146,6 +28180,10 @@ msgid "Create and edit watchlists"
 msgstr "Tworzenie i edycja list obserwowanych"
 
 #: src/model/mcp/mod.rs
+msgid "Create new scripts"
+msgstr "Tworzenie nowych skryptów"
+
+#: src/model/mcp/mod.rs
 msgid "Create price alerts"
 msgstr "Tworzenie alarmów cenowych"
 
@@ -28790,6 +28828,17 @@ msgstr "Claude Code {version} jest zainstalowany i zalogowany ({path})."
 #: src/ui/settings/ai.rs
 msgid "Claude Code is installed but not signed in. Run `claude auth login` in Terminal, then check again."
 msgstr "Claude Code jest zainstalowany, ale niezalogowany. Uruchom `claude auth login` w Terminalu i sprawdź ponownie."
+
+#: src/ui/doji/transcript.rs
+msgid "Claude Code is not set to use your Claude subscription."
+msgstr "Claude Code nie jest ustawiony na korzystanie z Twojej subskrypcji Claude."
+
+#: src/ui/settings/ai.rs
+msgid ""
+"Claude Code is set to answer through a cloud provider, a gateway or an API "
+"key. Run `claude auth login` with your Claude account and remove that setup, "
+"then check again."
+msgstr "Claude Code jest ustawiony tak, by odpowiadać przez dostawcę chmurowego, bramę lub klucz API. Uruchom `claude auth login` na swoim koncie Claude, usuń tę konfigurację i sprawdź ponownie."
 
 #: src/ui/settings/ai.rs
 msgid "Claude Code was not found. Install it, run `claude auth login`, then check again."

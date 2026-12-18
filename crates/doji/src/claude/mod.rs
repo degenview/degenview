@@ -105,12 +105,19 @@ pub fn version_is_supported(version: (u32, u32, u32)) -> bool {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct AuthStatus {
     pub logged_in: bool,
+    /// The chat would go to Anthropic itself, signed in with the user's Claude account: not to a
+    /// cloud provider or a gateway, and not billed to an API key.
+    pub subscription: bool,
 }
 
 pub fn parse_auth_status(output: &str) -> Option<AuthStatus> {
     let value: Value = serde_json::from_str(output.trim()).ok()?;
+    let said = |key: &str| value.get(key).and_then(Value::as_str);
     Some(AuthStatus {
         logged_in: value.get("loggedIn")?.as_bool()?,
+        // What an answer does not name is not assumed.
+        subscription: said("apiProvider") == Some("firstParty")
+            && matches!(said("authMethod"), Some("claude.ai" | "oauth_token")),
     })
 }
 

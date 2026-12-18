@@ -168,7 +168,8 @@ bridge round trip.
   edit_script}` for undo, never `add_script` (it asks a person for `confirm` inputs). Drafts stay in the editor.
 - `degenview_create_pine_script` (`mcp::pine::create_script`, app thread) adds a new file: a taken name
   is a `CONFLICT`, never an overwrite, so it needs no revision and is asked about only of a remote
-  credential (`Gate::AskRemote`). A script's type is what its own declaration says; `kind` only picks
+  credential (`Gate::AskRemote`). It has a permission of its own (`pine.scripts.create`): a grant made
+  to edit drafts does not write new files. A script's type is what its own declaration says; `kind` only picks
   the template when there is no source.
 - Run revision-checked `mcp::pine::{update_draft, save_script}` on the app thread via
   `McpTabs::find_in_pine_studios`, then `PineStudio::adopt_external_text`. Saves compare

@@ -1055,6 +1055,10 @@ msgstr "Añadir un archivo…"
 msgid "Add a header"
 msgstr "Añadir una cabecera"
 
+#: src/model/mcp/mod.rs
+msgid "Add a new saved script to your library."
+msgstr "Añadir un script guardado nuevo a tu biblioteca."
+
 #: src/ui/alert/editor.rs src/ui/alert/pine_editor.rs
 #: src/ui/portfolio/transaction_editor.rs
 msgid "Add a note (optional)"
@@ -1643,6 +1647,10 @@ msgstr "¿Permitir que “{client}” quite un script de un gráfico?"
 #: src/model/mcp/operation.rs
 msgid "Allow “{client}” to remove an indicator from a chart?"
 msgstr "¿Permitir que “{client}” quite un indicador de un gráfico?"
+
+#: src/model/mcp/operation.rs
+msgid "Allow “{client}” to remove from a watchlist?"
+msgstr "¿Permitir que “{client}” quite elementos de una lista de seguimiento?"
 
 #: src/model/mcp/operation.rs
 msgid "Allow “{client}” to resume a price alert?"
@@ -13029,6 +13037,10 @@ msgstr "Quitar de recientes"
 msgid "Remove from Watchlist"
 msgstr "Quitar de la lista de seguimiento"
 
+#: src/model/mcp/operation.rs
+msgid "Remove from a watchlist"
+msgstr "Quitar de una lista de seguimiento"
+
 #: src/model/chart/context/mod.rs src/ui/chart/indicator_picker/mod.rs
 msgid "Remove from chart"
 msgstr "Quitar del gráfico"
@@ -16821,6 +16833,10 @@ msgstr "La respuesta alcanzó el límite de longitud del modelo y el script qued
 #: src/service/provider_message.rs
 msgid "The request stopped before it answered"
 msgstr "La solicitud se ha detenido antes de recibir respuesta"
+
+#: src/service/llm/report.rs
+msgid "The request was declined"
+msgstr "La solicitud fue rechazada"
 
 #: src/ui/chart/settings/canvas.rs
 msgid "The room around the price range."
@@ -21763,6 +21779,18 @@ msgid_plural "“{name}” with {count} markets"
 msgstr[0] "“{name}” con {count} mercado"
 msgstr[1] "“{name}” con {count} mercados"
 
+#: src/host/mcp/confirmation.rs
+msgid "“{name}”: {count} market"
+msgid_plural "“{name}”: {count} markets"
+msgstr[0] "“{name}”: {count} mercado"
+msgstr[1] "“{name}”: {count} mercados"
+
+#: src/host/mcp/confirmation.rs
+msgid "“{name}”: {count} section"
+msgid_plural "“{name}”: {count} sections"
+msgstr[0] "“{name}”: {count} sección"
+msgstr[1] "“{name}”: {count} secciones"
+
 #: src/pine_studio/editor/navigation.rs
 msgid "↑↓  navigate      ↵  open      esc  close"
 msgstr "↑↓  navegar      ↵  abrir      esc  cerrar"
@@ -23140,6 +23168,10 @@ msgstr "Carga fechas de resultados y documentos presentados desde la SEC."
 #: src/ui/fundamentals/event_popover.rs
 msgid "Not yet reported"
 msgstr "Aún sin presentar"
+
+#: src/ui/settings/ai.rs
+msgid "Not your subscription"
+msgstr "No es tu suscripción"
 
 #: src/ui/fundamentals/event_popover.rs
 msgid "Open SEC filing ({form})"
@@ -25542,6 +25574,10 @@ msgid "Create and edit watchlists"
 msgstr "Crear y editar listas de seguimiento"
 
 #: src/model/mcp/mod.rs
+msgid "Create new scripts"
+msgstr "Crear scripts nuevos"
+
+#: src/model/mcp/mod.rs
 msgid "Create price alerts"
 msgstr "Crear alertas de precio"
 
@@ -26184,6 +26220,17 @@ msgstr "Claude Code {version} está instalado y con la sesión iniciada ({path})
 #: src/ui/settings/ai.rs
 msgid "Claude Code is installed but not signed in. Run `claude auth login` in Terminal, then check again."
 msgstr "Claude Code está instalado pero sin sesión iniciada. Ejecuta `claude auth login` en la Terminal y vuelve a comprobarlo."
+
+#: src/ui/doji/transcript.rs
+msgid "Claude Code is not set to use your Claude subscription."
+msgstr "Claude Code no está configurado para usar tu suscripción a Claude."
+
+#: src/ui/settings/ai.rs
+msgid ""
+"Claude Code is set to answer through a cloud provider, a gateway or an API "
+"key. Run `claude auth login` with your Claude account and remove that setup, "
+"then check again."
+msgstr "Claude Code está configurado para responder a través de un proveedor en la nube, una pasarela o una clave de API. Ejecuta `claude auth login` con tu cuenta de Claude, elimina esa configuración y vuelve a comprobarlo."
 
 #: src/ui/settings/ai.rs
 msgid "Claude Code was not found. Install it, run `claude auth login`, then check again."

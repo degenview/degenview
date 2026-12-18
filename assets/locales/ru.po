@@ -1147,6 +1147,10 @@ msgstr "Добавить файл…"
 msgid "Add a header"
 msgstr "Добавить заголовок"
 
+#: src/model/mcp/mod.rs
+msgid "Add a new saved script to your library."
+msgstr "Добавлять в библиотеку новый сохранённый скрипт."
+
 #: src/ui/alert/editor.rs src/ui/alert/pine_editor.rs
 #: src/ui/portfolio/transaction_editor.rs
 msgid "Add a note (optional)"
@@ -1754,6 +1758,10 @@ msgstr "Разрешить «{client}» убрать скрипт с графи�
 #: src/model/mcp/operation.rs
 msgid "Allow “{client}” to remove an indicator from a chart?"
 msgstr "Разрешить «{client}» убрать индикатор с графика?"
+
+#: src/model/mcp/operation.rs
+msgid "Allow “{client}” to remove from a watchlist?"
+msgstr "Разрешить «{client}» убрать позиции из списка наблюдения?"
 
 #: src/model/mcp/operation.rs
 msgid "Allow “{client}” to resume a price alert?"
@@ -13854,6 +13862,10 @@ msgstr "Удалить из недавних"
 msgid "Remove from Watchlist"
 msgstr "Удалить из списка"
 
+#: src/model/mcp/operation.rs
+msgid "Remove from a watchlist"
+msgstr "Удалить из списка наблюдения"
+
 #: src/model/chart/context/mod.rs src/ui/chart/indicator_picker/mod.rs
 msgid "Remove from chart"
 msgstr "Удалить с графика"
@@ -17903,6 +17915,10 @@ msgstr ""
 #: src/service/provider_message.rs
 msgid "The request stopped before it answered"
 msgstr "Запрос оборвался до получения ответа"
+
+#: src/service/llm/report.rs
+msgid "The request was declined"
+msgstr "Запрос отклонён"
 
 #: src/ui/chart/settings/canvas.rs
 msgid "The room around the price range."
@@ -23350,6 +23366,20 @@ msgstr[0] "«{name}», {count} рынок"
 msgstr[1] "«{name}», {count} рынка"
 msgstr[2] "«{name}», {count} рынков"
 
+#: src/host/mcp/confirmation.rs
+msgid "“{name}”: {count} market"
+msgid_plural "“{name}”: {count} markets"
+msgstr[0] "«{name}»: {count} рынок"
+msgstr[1] "«{name}»: {count} рынка"
+msgstr[2] "«{name}»: {count} рынков"
+
+#: src/host/mcp/confirmation.rs
+msgid "“{name}”: {count} section"
+msgid_plural "“{name}”: {count} sections"
+msgstr[0] "«{name}»: {count} раздел"
+msgstr[1] "«{name}»: {count} раздела"
+msgstr[2] "«{name}»: {count} разделов"
+
 #: src/pine_studio/editor/navigation.rs
 msgid "↑↓  navigate      ↵  open      esc  close"
 msgstr "↑↓  навигация      ↵  открыть      esc  закрыть"
@@ -24831,6 +24861,10 @@ msgstr "Загружать даты отчётностей и документы
 #: src/ui/fundamentals/event_popover.rs
 msgid "Not yet reported"
 msgstr "Ещё не опубликован"
+
+#: src/ui/settings/ai.rs
+msgid "Not your subscription"
+msgstr "Не ваша подписка"
 
 #: src/ui/fundamentals/event_popover.rs
 msgid "Open SEC filing ({form})"
@@ -27244,6 +27278,10 @@ msgid "Create and edit watchlists"
 msgstr "Создавать и редактировать списки наблюдения"
 
 #: src/model/mcp/mod.rs
+msgid "Create new scripts"
+msgstr "Создавать новые скрипты"
+
+#: src/model/mcp/mod.rs
 msgid "Create price alerts"
 msgstr "Создавать ценовые оповещения"
 
@@ -27889,6 +27927,17 @@ msgstr "Claude Code {version} установлен, вход выполнен ({
 #: src/ui/settings/ai.rs
 msgid "Claude Code is installed but not signed in. Run `claude auth login` in Terminal, then check again."
 msgstr "Claude Code установлен, но вход не выполнен. Выполните `claude auth login` в Терминале и проверьте снова."
+
+#: src/ui/doji/transcript.rs
+msgid "Claude Code is not set to use your Claude subscription."
+msgstr "Claude Code не настроен на использование вашей подписки Claude."
+
+#: src/ui/settings/ai.rs
+msgid ""
+"Claude Code is set to answer through a cloud provider, a gateway or an API "
+"key. Run `claude auth login` with your Claude account and remove that setup, "
+"then check again."
+msgstr "Claude Code настроен отвечать через облачного провайдера, шлюз или API-ключ. Выполните `claude auth login` со своим аккаунтом Claude, уберите эту настройку и проверьте снова."
 
 #: src/ui/settings/ai.rs
 msgid "Claude Code was not found. Install it, run `claude auth login`, then check again."

@@ -928,6 +928,10 @@ msgstr "新增檔案…"
 msgid "Add a header"
 msgstr "新增請求標頭"
 
+#: src/model/mcp/mod.rs
+msgid "Add a new saved script to your library."
+msgstr "將新的已儲存腳本加入你的程式庫。"
+
 #: src/ui/alert/editor.rs src/ui/portfolio/transaction_editor.rs
 msgid "Add a note (optional)"
 msgstr "新增備註（選填）"
@@ -1563,6 +1567,10 @@ msgstr "允許「{client}」從圖表上移除腳本嗎？"
 #: src/model/mcp/operation.rs
 msgid "Allow “{client}” to remove an indicator from a chart?"
 msgstr "允許「{client}」從圖表上移除指標嗎？"
+
+#: src/model/mcp/operation.rs
+msgid "Allow “{client}” to remove from a watchlist?"
+msgstr "允許「{client}」從自選清單中移除項目嗎？"
 
 #: src/model/mcp/operation.rs
 msgid "Allow “{client}” to resume a price alert?"
@@ -12038,6 +12046,10 @@ msgstr "目前交易時段不支援"
 msgid "Not yet reported"
 msgstr "尚未公布"
 
+#: src/ui/settings/ai.rs
+msgid "Not your subscription"
+msgstr "不是你的訂閱"
+
 #: src/model/drawings/tool.rs
 msgid "Note"
 msgstr "備註"
@@ -14602,6 +14614,10 @@ msgstr "從最近使用中移除"
 
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Remove from Watchlist"
+msgstr "從自選清單移除"
+
+#: src/model/mcp/operation.rs
+msgid "Remove from a watchlist"
 msgstr "從自選清單移除"
 
 #: src/model/chart/context/mod.rs src/ui/chart/indicator_host.rs
@@ -18793,6 +18809,10 @@ msgstr "回覆達到了模型的長度上限，腳本被截斷。試著提出更
 #: src/service/provider_message.rs
 msgid "The request stopped before it answered"
 msgstr "請求在收到回應前中斷"
+
+#: src/service/llm/report.rs
+msgid "The request was declined"
+msgstr "請求遭到拒絕"
 
 #: src/ui/chart/settings/canvas.rs
 msgid "The room around the price range."
@@ -24324,6 +24344,16 @@ msgid "“{name}” with {count} market"
 msgid_plural "“{name}” with {count} markets"
 msgstr[0] "「{name}」（{count} 個市場）"
 
+#: src/host/mcp/confirmation.rs
+msgid "“{name}”: {count} market"
+msgid_plural "“{name}”: {count} markets"
+msgstr[0] "「{name}」：{count} 個市場"
+
+#: src/host/mcp/confirmation.rs
+msgid "“{name}”: {count} section"
+msgid_plural "“{name}”: {count} sections"
+msgstr[0] "「{name}」：{count} 個分區"
+
 #: src/pine_studio/editor/navigation.rs
 msgid "↑↓  navigate      ↵  open      esc  close"
 msgstr "↑↓  導覽      ↵  開啟      esc  關閉"
@@ -25467,6 +25497,10 @@ msgid "Create and edit watchlists"
 msgstr "建立和編輯自選清單"
 
 #: src/model/mcp/mod.rs
+msgid "Create new scripts"
+msgstr "建立新腳本"
+
+#: src/model/mcp/mod.rs
 msgid "Create price alerts"
 msgstr "建立價格提醒"
 
@@ -25965,7 +25999,7 @@ msgstr "此版本無法使用 Claude Code。"
 
 #: src/ui/doji/
 msgid "Claude Code was not found on this computer."
-msgstr "在這台電腦 上找不到 Claude Code。"
+msgstr "在這台電腦上找不到 Claude Code。"
 
 #: src/ui/doji/
 msgid "Sign in to Claude Code: run `claude auth login`."
@@ -25973,7 +26007,7 @@ msgstr "請登入 Claude Code：執行 `claude auth login`。"
 
 #: src/ui/doji/
 msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to Anthropic by the Claude Code on this computer, under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key instead."
-msgstr "你的訊息以及 Doji 為回答而讀取的內容（價格、繪圖、腳本和圖表圖片）會由這台電腦 上的 Claude Code 使用你自己的 Claude 登入傳送給 Anthropic，Doji 不會看到也不會儲存該登入。訂閱可用於什麼由 Anthropic 決定：如有疑問，請改用 API 金鑰。"
+msgstr "你的訊息以及 Doji 為回答而讀取的內容（價格、繪圖、腳本和圖表圖片）會由這台電腦上的 Claude Code 使用你自己的 Claude 登入傳送給 Anthropic，Doji 不會看到也不會儲存該登入。訂閱可用於什麼由 Anthropic 決定：如有疑問，請改用 API 金鑰。"
 
 #: src/ui/doji/transcript.rs
 msgid "Asked"
@@ -26119,6 +26153,17 @@ msgstr "Claude Code {version} 已安裝並登入（{path}）。"
 #: src/ui/settings/ai.rs
 msgid "Claude Code is installed but not signed in. Run `claude auth login` in Terminal, then check again."
 msgstr "Claude Code 已安裝但尚未登入。請在終端機執行 `claude auth login`，然後再次檢查。"
+
+#: src/ui/doji/transcript.rs
+msgid "Claude Code is not set to use your Claude subscription."
+msgstr "Claude Code 未設定為使用你的 Claude 訂閱。"
+
+#: src/ui/settings/ai.rs
+msgid ""
+"Claude Code is set to answer through a cloud provider, a gateway or an API "
+"key. Run `claude auth login` with your Claude account and remove that setup, "
+"then check again."
+msgstr "Claude Code 目前設定為透過雲端供應商、閘道或 API 金鑰回覆。請用你的 Claude 帳號執行 `claude auth login`，移除該設定後再檢查一次。"
 
 #: src/ui/settings/ai.rs
 msgid "Claude Code was not found. Install it, run `claude auth login`, then check again."

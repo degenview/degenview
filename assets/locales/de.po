@@ -1055,6 +1055,10 @@ msgstr "Datei hinzufügen…"
 msgid "Add a header"
 msgstr "Einen Header hinzufügen"
 
+#: src/model/mcp/mod.rs
+msgid "Add a new saved script to your library."
+msgstr "Ein neues gespeichertes Skript zur Bibliothek hinzufügen."
+
 #: src/ui/alert/editor.rs src/ui/alert/pine_editor.rs
 #: src/ui/portfolio/transaction_editor.rs
 msgid "Add a note (optional)"
@@ -1643,6 +1647,10 @@ msgstr "Darf „{client}“ ein Skript von einem Chart entfernen?"
 #: src/model/mcp/operation.rs
 msgid "Allow “{client}” to remove an indicator from a chart?"
 msgstr "Darf „{client}“ einen Indikator von einem Chart entfernen?"
+
+#: src/model/mcp/operation.rs
+msgid "Allow “{client}” to remove from a watchlist?"
+msgstr "Darf „{client}“ etwas aus einer Watchlist entfernen?"
 
 #: src/model/mcp/operation.rs
 msgid "Allow “{client}” to resume a price alert?"
@@ -13029,6 +13037,10 @@ msgstr "Aus „Zuletzt“ entfernen"
 msgid "Remove from Watchlist"
 msgstr "Aus Watchlist entfernen"
 
+#: src/model/mcp/operation.rs
+msgid "Remove from a watchlist"
+msgstr "Aus einer Watchlist entfernen"
+
 #: src/model/chart/context/mod.rs src/ui/chart/indicator_picker/mod.rs
 msgid "Remove from chart"
 msgstr "Aus Chart entfernen"
@@ -16821,6 +16833,10 @@ msgstr "Die Antwort hat das Längenlimit des Modells erreicht, daher ist das Skr
 #: src/service/provider_message.rs
 msgid "The request stopped before it answered"
 msgstr "Die Anfrage wurde beendet, bevor eine Antwort kam"
+
+#: src/service/llm/report.rs
+msgid "The request was declined"
+msgstr "Die Anfrage wurde abgelehnt"
 
 #: src/ui/chart/settings/canvas.rs
 msgid "The room around the price range."
@@ -21759,6 +21775,18 @@ msgid_plural "“{name}” with {count} markets"
 msgstr[0] "„{name}“ mit {count} Markt"
 msgstr[1] "„{name}“ mit {count} Märkten"
 
+#: src/host/mcp/confirmation.rs
+msgid "“{name}”: {count} market"
+msgid_plural "“{name}”: {count} markets"
+msgstr[0] "„{name}“: {count} Markt"
+msgstr[1] "„{name}“: {count} Märkte"
+
+#: src/host/mcp/confirmation.rs
+msgid "“{name}”: {count} section"
+msgid_plural "“{name}”: {count} sections"
+msgstr[0] "„{name}“: {count} Abschnitt"
+msgstr[1] "„{name}“: {count} Abschnitte"
+
 #: src/pine_studio/editor/navigation.rs
 msgid "↑↓  navigate      ↵  open      esc  close"
 msgstr "↑↓  navigieren      ↵  öffnen      esc  schließen"
@@ -23202,6 +23230,10 @@ msgstr "Veröffentlichungstermine und Unternehmensmeldungen von der SEC laden."
 #: src/ui/fundamentals/event_popover.rs
 msgid "Not yet reported"
 msgstr "Noch nicht berichtet"
+
+#: src/ui/settings/ai.rs
+msgid "Not your subscription"
+msgstr "Nicht dein Abo"
 
 #: src/ui/fundamentals/event_popover.rs
 msgid "Open SEC filing ({form})"
@@ -25604,6 +25636,10 @@ msgid "Create and edit watchlists"
 msgstr "Watchlists erstellen und bearbeiten"
 
 #: src/model/mcp/mod.rs
+msgid "Create new scripts"
+msgstr "Neue Skripte erstellen"
+
+#: src/model/mcp/mod.rs
 msgid "Create price alerts"
 msgstr "Preisalarme erstellen"
 
@@ -26246,6 +26282,17 @@ msgstr "Claude Code {version} ist installiert und angemeldet ({path})."
 #: src/ui/settings/ai.rs
 msgid "Claude Code is installed but not signed in. Run `claude auth login` in Terminal, then check again."
 msgstr "Claude Code ist installiert, aber nicht angemeldet. Führe `claude auth login` im Terminal aus und prüfe erneut."
+
+#: src/ui/doji/transcript.rs
+msgid "Claude Code is not set to use your Claude subscription."
+msgstr "Claude Code ist nicht für dein Claude-Abo eingerichtet."
+
+#: src/ui/settings/ai.rs
+msgid ""
+"Claude Code is set to answer through a cloud provider, a gateway or an API "
+"key. Run `claude auth login` with your Claude account and remove that setup, "
+"then check again."
+msgstr "Claude Code ist so eingerichtet, dass es über einen Cloud-Anbieter, ein Gateway oder einen API-Schlüssel antwortet. Führe `claude auth login` mit deinem Claude-Konto aus, entferne diese Einrichtung und prüfe dann erneut."
 
 #: src/ui/settings/ai.rs
 msgid "Claude Code was not found. Install it, run `claude auth login`, then check again."

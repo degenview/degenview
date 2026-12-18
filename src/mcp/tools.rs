@@ -107,7 +107,8 @@ pub fn required_permission(tool: &str) -> Option<Permission> {
         DELETE_ALERT => Some(Permission::AlertsDelete),
         LIST_PINE_SCRIPTS => Some(Permission::PineScriptsList),
         GET_PINE_SCRIPT => Some(Permission::PineScriptsRead),
-        UPDATE_PINE_SCRIPT | CREATE_PINE_SCRIPT => Some(Permission::PineScriptsWrite),
+        UPDATE_PINE_SCRIPT => Some(Permission::PineScriptsWrite),
+        CREATE_PINE_SCRIPT => Some(Permission::PineScriptsCreate),
         SAVE_PINE_SCRIPT => Some(Permission::PineScriptsSave),
         COMPILE_PINE_SCRIPT => Some(Permission::PineDiagnosticsRead),
         GET_PINE_INPUTS | GET_PINE_INSTANCE => Some(Permission::PineInputsRead),
@@ -590,7 +591,7 @@ fn denial_message(permission: Permission, missing: Missing) -> String {
 fn in_app_denial_message(permission: Permission) -> String {
     format!(
         "The assistant may not use the “{}” permission ({}) here. If this session is in Ask mode, \
-         changes need Act mode; otherwise the user can allow it under Settings ▸ AI Assistant. \
+         changes need Act mode; otherwise the assistant cannot do this. \
          Tell the user what you could not do instead of trying another way.",
         permission.title(),
         permission.id()

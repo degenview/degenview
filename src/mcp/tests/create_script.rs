@@ -6,6 +6,7 @@ use crate::model::mcp::Permission;
 use serde_json::json;
 
 const WRITE: &[Permission] = &[
+    Permission::PineScriptsCreate,
     Permission::PineScriptsWrite,
     Permission::PineScriptsRead,
     Permission::PineScriptsList,
@@ -177,11 +178,15 @@ fn an_empty_name_and_control_characters_are_refused() {
 }
 
 #[test]
-fn creating_needs_the_write_permission() {
+fn a_grant_to_edit_drafts_does_not_make_new_scripts() {
     let harness = Harness::start(&[(
         "c1",
         "tok",
-        &[Permission::PineScriptsRead, Permission::PineScriptsList],
+        &[
+            Permission::PineScriptsWrite,
+            Permission::PineScriptsRead,
+            Permission::PineScriptsList,
+        ],
     )]);
     let url = harness.url();
     let denied = call(

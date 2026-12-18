@@ -251,10 +251,11 @@ fn chat(
 
     let mut chat = ui.new_child(UiBuilder::new().max_rect(content.shrink2(vec2(12.0, 0.0))));
     chat.set_clip_rect(content.intersect(ui.clip_rect()));
+    transcript::pinned(&mut chat, host, pending, output);
     if host.history_open() {
         body::history(&mut chat, host, state);
     } else {
-        transcript::show(&mut chat, host, state, pending, output);
+        transcript::show(&mut chat, host, state);
     }
     let mut footer_ui = ui.new_child(UiBuilder::new().max_rect(footer.shrink2(vec2(12.0, 8.0))));
     composer::show(&mut footer_ui, host, state, output);

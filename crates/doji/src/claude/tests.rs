@@ -242,17 +242,24 @@ fn the_version_gate() {
 }
 
 #[test]
-fn of_the_account_only_whether_it_is_signed_in_is_read() {
-    let output = r#"{"loggedIn":true,"authMethod":"claude.ai","email":"someone@example.com","orgName":"Org"}"#;
+fn auth_status_says_whether_the_subscription_answers() {
+    let read = |provider: &str, method: &str| {
+        let output = format!(
+            r#"{{"loggedIn":true,"authMethod":"{method}","apiProvider":"{provider}","email":"a@b.c"}}"#
+        );
+        parse_auth_status(&output).map(|status| (status.logged_in, status.subscription))
+    };
+    assert_eq!(read("firstParty", "claude.ai"), Some((true, true)));
+    assert_eq!(read("firstParty", "oauth_token"), Some((true, true)));
+    assert_eq!(read("firstParty", "api_key"), Some((true, false)));
+    assert_eq!(read("bedrock", "third_party"), Some((true, false)));
+    // What is not named is not assumed.
     assert_eq!(
-        parse_auth_status(output),
-        Some(AuthStatus { logged_in: true })
-    );
-    assert_eq!(
-        parse_auth_status(r#"{"loggedIn":false}"#),
-        Some(AuthStatus { logged_in: false })
+        parse_auth_status(r#"{"loggedIn":true}"#),
+        Some(AuthStatus {
+            logged_in: true,
+            subscription: false
+        })
     );
     assert_eq!(parse_auth_status("Not logged in"), None);
-    // The type has no field that could hold the rest.
-    let _ = AuthStatus { logged_in: false };
 }

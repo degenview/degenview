@@ -64,11 +64,14 @@ While Doji works the transcript shows a typing indicator, three dots in a bubble
 
 The switch under the chat is `Mode::{Ask, Act}`, saved as `doji.prefs`; **Act is the default** (Doji is there to do things, and what deletes still asks). The mode is enforced where
 the tools run (`McpShared`'s in-app session), not by hiding buttons: in Ask the session's grants are
-cut to the read-only set. Every high-impact call asks the user, unless the user turned off
+cut to the read-only set. Every high-impact call asks the user (and so does taking markets or
+sections out of a watchlist, `Confirm::removes`), unless the user turned off
 **Settings ▸ AI Assistant ▸ Permissions ▸ "Ask before changing things"** (sealed MCP state, off by
 default; the page then says Doji acts without asking and why that is a risk). That switch lifts the
 questions only: the permission list and Ask mode still bound what Doji can call. While the window is open the
-question is a card in the chat (`PendingView::in_app`); with it closed the modal of
+question is a card pinned over the box (`PendingView::in_app`), whether the chat or the list of
+earlier chats is shown; a question that runs out is not asked again, and Stop takes it back. With
+the window closed the modal of
 `ui/mcp/confirmation` asks instead. Deny comes first and Return alone answers nothing.
 
 ## What is stored
@@ -112,10 +115,22 @@ port and seal are untouched) and has no authority of its own: it serves the same
 backend calls, so mode, permissions and questions to the user are the in-app session's, and a call
 that waits for an answer holds its connection (`MCP_TOOL_TIMEOUT`). A hang-up cancels the call.
 
+**Where the chat goes.** The window says Anthropic, under the subscription, so nothing may steer it
+elsewhere (`service/doji/claude/route.rs`): every `claude` Doji runs, the check included, is started
+without the app's `ANTHROPIC_*`, `CLAUDE_*` and `DEGENVIEW_*` variables (the sign-in's
+`CLAUDE_CONFIG_DIR` and `CLAUDE_CODE_OAUTH_TOKEN` stay; a proxy variable is untouched) and without
+the user's settings files (`--restricted`). `claude auth status`, asked the same way, must name
+Anthropic itself and a Claude account; an organisation's managed settings that move the address count
+too. Otherwise the state is "not your subscription" and nothing is sent. Managed settings pushed by
+MDM or by the server cannot be read and are the organisation's say. Lines to the process are written
+by a thread of their own, so Stop is heard while it is not reading.
+
 The process is kept for the chat (`host/doji/claude.rs`: `Running`) so a follow-up costs no start; a
 new chat, a different chat, a mode or model change, or a failed turn ends it, and the next one
 starts a new process that is told what was said (words only, not tool calls). Chats through Claude
-Code save their text, not their tool steps (the stream does not carry the arguments at the start).
+Code keep their tool calls and answers, without the arguments (the stream does not carry them at the
+start). Claude Code runs its own loop, so the host counts its calls and stops it at the same step
+check-in as ours.
 Whether a subscription may be used this way is Anthropic's to say; API keys stay
 equal. `cargo test -p degenview --lib mcp::tests::tool_proxy::live -- --ignored` runs the installed
 `claude` against the proxy.

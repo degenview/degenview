@@ -20,6 +20,7 @@ pub mod sse;
 
 use crate::i18n::tr;
 use crate::service::net::agent::FollowingAgent;
+pub use degenview_doji::chat::ProviderData;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sse::{Event, Flow};
@@ -139,12 +140,12 @@ impl ProviderKind {
     /// A starting model name. Names change often, so the field stays editable.
     pub fn default_model(self) -> &'static str {
         match self {
-            Self::OpenAi => "gpt-5",
+            Self::OpenAi => "gpt-6.2-sol",
             Self::Anthropic => "claude-sonnet-5-5",
             Self::Compatible => "",
-            Self::DeepSeek => "deepseek-chat",
-            Self::Gemini => "gemini-2.5-flash",
-            Self::Xai => "grok-4",
+            Self::DeepSeek => "deepseek-flash",
+            Self::Gemini => "gemini-3.8-flash",
+            Self::Xai => "grok-4.7",
             Self::Mistral => "mistral-large-latest",
             Self::Groq => "openai/gpt-oss-120b",
             Self::OpenRouter => "openrouter/auto",
@@ -162,6 +163,14 @@ impl ProviderKind {
             self,
             Self::OpenAi | Self::Anthropic | Self::Gemini | Self::Xai
         )
+    }
+
+    /// Whether the provider takes what it sent with a turn (`ProviderData`) only during the tool
+    /// loop it was made in. Claude's signed thinking is bound to everything sent before it, which
+    /// changes between questions (the mode's tools, dropped pictures); a router may hand a chat to
+    /// Claude, and a server of the user's own may refuse old reasoning.
+    fn replays_this_turn_only(self) -> bool {
+        matches!(self, Self::Anthropic | Self::OpenRouter | Self::Compatible)
     }
 
     /// Where a person makes a key for this provider.
@@ -232,6 +241,8 @@ pub struct ChatMessage {
     pub tool_calls: Vec<ToolCall>,
     /// The answers a user message carries to the calls before it (before its text).
     pub tool_results: Vec<ToolResult>,
+    /// What the provider sent with an assistant turn beside its words and calls, to be sent back.
+    pub provider: Option<ProviderData>,
 }
 
 impl ChatMessage {
@@ -241,16 +252,21 @@ impl ChatMessage {
             content: content.into(),
             tool_calls: Vec::new(),
             tool_results: Vec::new(),
+            provider: None,
         }
     }
 
     pub fn assistant(content: impl Into<String>) -> Self {
         Self {
             role: Role::Assistant,
-            content: content.into(),
-            tool_calls: Vec::new(),
-            tool_results: Vec::new(),
+            ..Self::user(content)
         }
+    }
+
+    /// The same message with what the provider sent beside it.
+    pub fn with_provider(mut self, provider: Option<ProviderData>) -> Self {
+        self.provider = provider;
+        self
     }
 
     /// An assistant message that called tools, with whatever it said before calling them.
@@ -311,6 +327,11 @@ pub enum LlmError {
     },
     #[error("Network error: {0}")]
     Network(String),
+    /// The model or the provider's filter declined the request. What it had written is not a
+    /// reply to build on, and the same request would be declined again. Holds the provider's
+    /// reason, which may be empty.
+    #[error("The request was declined: {0}")]
+    Refused(String),
     /// The server answered, but not in the format expected.
     #[error("{0}")]
     Protocol(String),
@@ -427,6 +448,17 @@ pub trait LlmProvider: Send + Sync {
         })
     }
 
+    /// [`LlmProvider::stream_turn`] with what the provider wants back with the turn. A provider
+    /// with nothing of the kind leaves this as it is.
+    fn stream_turn_keeping(
+        &self,
+        request: &ChatRequest,
+        cancel: &AtomicBool,
+        on_text: &mut dyn FnMut(&str),
+    ) -> Result<(TurnReply, Option<ProviderData>), LlmError> {
+        Ok((self.stream_turn(request, cancel, on_text)?, None))
+    }
+
     /// The model ids the key can use. Doubles as a cheap "does this key work" check, since it
     /// spends no tokens.
     fn list_models(&self) -> Result<Vec<String>, LlmError>;
@@ -457,6 +489,10 @@ pub(crate) trait Decoder {
     /// The calls streamed so far, in the order the model made them. Taken once, at the end.
     fn take_calls(&mut self) -> Vec<ToolCall> {
         Vec::new()
+    }
+    /// What the provider wants back with this turn. Taken once, after the calls.
+    fn take_data(&mut self) -> Option<Value> {
+        None
     }
 }
 
@@ -522,7 +558,7 @@ pub(crate) fn run_turn<R: std::io::BufRead>(
     mut decoder: impl Decoder,
     cancel: &AtomicBool,
     on_text: &mut dyn FnMut(&str),
-) -> Result<TurnReply, LlmError> {
+) -> Result<(TurnReply, Option<Value>), LlmError> {
     let mut text = String::new();
     let (_, truncated) = drive(reader, &mut decoder, cancel, &mut |piece| {
         text.push_str(piece);
@@ -544,7 +580,8 @@ pub(crate) fn run_turn<R: std::io::BufRead>(
     } else {
         Stop::ToolUse
     };
-    Ok(TurnReply { text, calls, stop })
+    let data = decoder.take_data();
+    Ok((TurnReply { text, calls, stop }, data))
 }
 
 // MARK: Base URL
@@ -639,6 +676,22 @@ impl HttpProvider {
         })
     }
 
+    /// Who a turn's provider data came from, and so the only one it goes back to.
+    fn source(&self, model: &str) -> String {
+        format!("{} {} {model}", self.kind.key(), self.base_url)
+    }
+
+    /// The request with the provider data of other sources taken out.
+    fn own(&self, request: &ChatRequest) -> ChatRequest {
+        let source = self.source(&request.model);
+        let mut request = request.clone();
+        for message in &mut request.messages {
+            message.provider.take_if(|data| data.source != source);
+        }
+        request
+    }
+
+    /// `request` is what [`HttpProvider::own`] made.
     fn chat_request(&self, request: &ChatRequest) -> WireRequest {
         let key = self.api_key.as_deref();
         match self.kind {
@@ -647,7 +700,7 @@ impl HttpProvider {
             ProviderKind::Anthropic => {
                 anthropic::build(&self.base_url, key.unwrap_or_default(), request)
             }
-            _ => openai::build(&self.base_url, key, request),
+            _ => openai::build(self.kind, &self.base_url, key, request),
         }
     }
 
@@ -726,6 +779,7 @@ impl HttpProvider {
                 request_id,
             },
             LlmError::Network(m) => LlmError::Network(self.scrub(&m)),
+            LlmError::Refused(m) => LlmError::Refused(self.scrub(&m)),
             LlmError::Protocol(m) => LlmError::Protocol(self.scrub(&m)),
             other => other,
         }
@@ -751,11 +805,21 @@ impl LlmProvider for HttpProvider {
         cancel: &AtomicBool,
         on_text: &mut dyn FnMut(&str),
     ) -> Result<TurnReply, LlmError> {
+        Ok(self.stream_turn_keeping(request, cancel, on_text)?.0)
+    }
+
+    fn stream_turn_keeping(
+        &self,
+        request: &ChatRequest,
+        cancel: &AtomicBool,
+        on_text: &mut dyn FnMut(&str),
+    ) -> Result<(TurnReply, Option<ProviderData>), LlmError> {
         if request.model.trim().is_empty() {
             return Err(LlmError::Config(
                 "Choose a model in Settings ▸ AI.".to_owned(),
             ));
         }
+        let request = &self.own(request);
         let wire = self.chat_request(request);
         let mut body = self.send(&wire)?;
         let reader = BufReader::new(body.with_config().limit(MAX_STREAM_BYTES).reader());
@@ -774,7 +838,17 @@ impl LlmProvider for HttpProvider {
             ),
             _ => run_turn(reader, openai::OpenAiDecoder::default(), cancel, on_text),
         };
-        result.map_err(|error| self.scrub_error(error))
+        let (reply, data) = result.map_err(|error| self.scrub_error(error))?;
+        let data = match self.kind {
+            ProviderKind::Anthropic | ProviderKind::OpenAi => data,
+            kind => openai::kept(kind, request, data),
+        };
+        let data = data.map(|data| ProviderData {
+            source: self.source(&request.model),
+            this_turn_only: self.kind.replays_this_turn_only(),
+            data,
+        });
+        Ok((reply, data))
     }
 
     fn list_models(&self) -> Result<Vec<String>, LlmError> {
@@ -862,6 +936,7 @@ pub mod mock {
         pub pieces: Vec<String>,
         pub calls: Vec<ToolCall>,
         pub truncated: bool,
+        pub data: Option<ProviderData>,
     }
 
     impl Scripted {
@@ -942,6 +1017,15 @@ pub mod mock {
             cancel: &AtomicBool,
             on_text: &mut dyn FnMut(&str),
         ) -> Result<TurnReply, LlmError> {
+            Ok(self.stream_turn_keeping(request, cancel, on_text)?.0)
+        }
+
+        fn stream_turn_keeping(
+            &self,
+            request: &ChatRequest,
+            cancel: &AtomicBool,
+            on_text: &mut dyn FnMut(&str),
+        ) -> Result<(TurnReply, Option<ProviderData>), LlmError> {
             self.requests.lock().unwrap().push(request.clone());
             let turn = self
                 .replies
@@ -964,11 +1048,12 @@ pub mod mock {
             } else {
                 Stop::ToolUse
             };
-            Ok(TurnReply {
+            let reply = TurnReply {
                 text,
                 calls: turn.calls,
                 stop,
-            })
+            };
+            Ok((reply, turn.data))
         }
 
         fn list_models(&self) -> Result<Vec<String>, LlmError> {
@@ -1063,7 +1148,7 @@ mod tests {
             &cancel,
             &mut |piece| text.push_str(piece),
         );
-        (result, text)
+        (result.map(|turn| turn.0), text)
     }
 
     #[test]
@@ -1100,7 +1185,7 @@ mod tests {
             &cancel,
             &mut |piece| text.push_str(piece),
         );
-        assert_eq!(result.unwrap().stop, Stop::MaxTokens);
+        assert_eq!(result.unwrap().0.stop, Stop::MaxTokens);
         assert_eq!(text, "Hi");
     }
 
@@ -1130,6 +1215,7 @@ mod tests {
             &AtomicBool::new(false),
             &mut |_| {},
         )
+        .map(|turn| turn.0)
     }
 
     const ONLY_A_CALL: &str = "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c1\",\"function\":{\"name\":\"compile\",\"arguments\":\"\"}}]}}]}\n\n\
@@ -1202,7 +1288,8 @@ mod tests {
             &AtomicBool::new(false),
             &mut |_| {},
         )
-        .unwrap();
+        .unwrap()
+        .0;
         assert_eq!(reply.stop, Stop::ToolUse);
         assert_eq!(reply.calls[0].id, "t1");
         assert_eq!(reply.calls[0].input, serde_json::json!({}));
@@ -1434,5 +1521,75 @@ mod tests {
                 "{kind:?}"
             );
         }
+    }
+
+    #[test]
+    fn the_suggested_models_are_ones_the_providers_still_serve() {
+        let suggested = [
+            (ProviderKind::OpenAi, "gpt-6.2-sol"),
+            (ProviderKind::Anthropic, "claude-sonnet-5-5"),
+            (ProviderKind::DeepSeek, "deepseek-flash"),
+            (ProviderKind::Gemini, "gemini-3.8-flash"),
+            (ProviderKind::Xai, "grok-4.7"),
+        ];
+        for (kind, model) in suggested {
+            assert_eq!(kind.default_model(), model, "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn anthropics_model_list_is_asked_for_in_one_page() {
+        let provider =
+            HttpProvider::new(ProviderKind::Anthropic, "", Some("k".to_owned())).unwrap();
+        assert_eq!(
+            provider.models_request().url,
+            "https://api.anthropic.com/v1/models?limit=1000"
+        );
+    }
+
+    #[test]
+    fn provider_data_goes_back_only_to_who_sent_it() {
+        let provider = HttpProvider::new(ProviderKind::DeepSeek, "", Some("k".to_owned())).unwrap();
+        let data = |source: String| {
+            Some(ProviderData {
+                source,
+                this_turn_only: false,
+                data: serde_json::json!({"reasoning_content": "thought"}),
+            })
+        };
+        let mut request = hello_request();
+        request.messages = vec![
+            ChatMessage::assistant("a").with_provider(data(provider.source("local-model"))),
+            ChatMessage::assistant("b").with_provider(data(provider.source("another-model"))),
+        ];
+        let sent = provider.own(&request);
+        assert!(sent.messages[0].provider.is_some());
+        assert_eq!(sent.messages[1].provider, None);
+        let elsewhere = HttpProvider::new(ProviderKind::Gemini, "", Some("k".to_owned())).unwrap();
+        assert!(
+            elsewhere
+                .own(&request)
+                .messages
+                .iter()
+                .all(|m| m.provider.is_none())
+        );
+    }
+
+    #[test]
+    fn a_turn_comes_back_with_the_data_its_provider_wants_again() {
+        let sse = "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"hm\",\"content\":\"Hi\"},\"finish_reason\":\"stop\"}]}\n\n\
+                   data: [DONE]\n\n";
+        let (base, server) = serve_once("200 OK", "text/event-stream", sse);
+        let provider = HttpProvider::new(ProviderKind::Compatible, &base, None).unwrap();
+        let request = hello_request();
+        let (reply, data) = provider
+            .stream_turn_keeping(&request, &AtomicBool::new(false), &mut |_| {})
+            .unwrap();
+        server.join().unwrap();
+        assert_eq!(reply.text, "Hi");
+        let data = data.unwrap();
+        assert_eq!(data.source, provider.source("local-model"));
+        assert!(data.this_turn_only);
+        assert_eq!(data.data, serde_json::json!({"reasoning_content": "hm"}));
     }
 }

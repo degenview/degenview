@@ -6,16 +6,17 @@
 //! way a run ends, the conversation it was given is left consistent (every call answered), so the
 //! next question can be sent as it is.
 
-use crate::chat::{Conversation, Image, Message, ToolCall, ToolResult};
+mod repeats;
+
+use crate::chat::{Conversation, Image, Message, ProviderData, ToolCall, ToolResult};
 use serde_json::Value;
-use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
+
+pub use repeats::{MAX_REPEATS, Repeats};
 
 /// Model turns in one run before Doji stops and lets the user decide whether to go on. Each turn
 /// resends the whole chat, so this bounds the cost as well as a runaway.
 pub const MAX_STEPS: usize = 40;
-/// The same call with the same arguments this many times is a loop the model is not leaving.
-pub const MAX_REPEATS: usize = 3;
 
 /// What the model is told a tool is.
 #[derive(Clone, Debug, PartialEq)]
@@ -35,6 +36,9 @@ pub enum Stop {
     ToolUse,
     /// The reply hit the token limit.
     MaxTokens,
+    /// The model or its provider declined the request. The reply's text says so to the user; what
+    /// the model had written is not kept.
+    Refused,
 }
 
 /// One model turn.
@@ -43,6 +47,35 @@ pub struct Reply {
     pub text: String,
     pub calls: Vec<ToolCall>,
     pub stop: Stop,
+}
+
+/// A reply with what else the provider said about it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Turn {
+    pub reply: Reply,
+    /// What the provider wants back with this turn.
+    pub provider: Option<ProviderData>,
+    /// The calls whose arguments could not be read. They are answered without being run.
+    pub malformed: Vec<Malformed>,
+}
+
+/// A call whose arguments were not a JSON object; its input is empty.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Malformed {
+    /// The call's id.
+    pub id: String,
+    /// What the model is told.
+    pub why: String,
+}
+
+impl From<Reply> for Turn {
+    fn from(reply: Reply) -> Self {
+        Self {
+            reply,
+            provider: None,
+            malformed: Vec::new(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
@@ -66,6 +99,20 @@ pub trait Model {
         cancel: &AtomicBool,
         on_text: &mut dyn FnMut(&str),
     ) -> Result<Reply, ModelError>;
+
+    /// [`Model::turn`] with what else the provider said, which is what [`run`] asks. A model with
+    /// nothing to add leaves this as it is.
+    fn turn_detailed(
+        &self,
+        system: &str,
+        conversation: &Conversation,
+        tools: &[ToolSpec],
+        cancel: &AtomicBool,
+        on_text: &mut dyn FnMut(&str),
+    ) -> Result<Turn, ModelError> {
+        self.turn(system, conversation, tools, cancel, on_text)
+            .map(Turn::from)
+    }
 }
 
 /// What a tool answered.
@@ -120,14 +167,15 @@ pub enum Progress {
 pub enum Limit {
     /// [`MAX_STEPS`] turns. A check-in: say "continue" to go on.
     Steps,
-    /// The same call [`MAX_REPEATS`] times.
+    /// The same calls [`MAX_REPEATS`] times in a row ([`Repeats`]).
     Repeating,
 }
 
 /// How a run that reached its end ended.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Ended {
-    /// The model's last reply.
+    /// The model's last reply. Empty when a limit ended the run: that reply ended in tool calls,
+    /// and its words were already reported as [`Progress::Said`].
     pub text: String,
     /// That reply hit the token limit.
     pub truncated: bool,
@@ -136,7 +184,7 @@ pub struct Ended {
 
 /// What a tool call that was not run is told.
 pub const NOT_RUN_STOPPED: &str = "Stopped by the user before this ran.";
-pub const NOT_RUN_REPEATING: &str = "Not run: the same call was already made several times.";
+pub const NOT_RUN_REPEATING: &str = "Not run: the same calls were already made several times.";
 
 /// Runs the conversation to its end. `conversation` ends with the user's message; the model's turns
 /// and the tools' answers are appended to it as they happen.
@@ -162,16 +210,24 @@ pub fn run_with(
     emit: &mut dyn FnMut(Progress),
 ) -> Result<Ended, ModelError> {
     let tools = host.specs();
-    let mut seen: HashMap<String, usize> = HashMap::new();
+    let mut repeats = Repeats::default();
     for _ in 0..max_steps {
         if cancel.load(Ordering::Relaxed) {
             return Err(ModelError::Cancelled);
         }
-        let reply = model.turn(system, conversation, &tools, cancel, &mut |text| {
+        let Turn {
+            reply,
+            provider,
+            malformed,
+        } = model.turn_detailed(system, conversation, &tools, cancel, &mut |text| {
             emit(Progress::Text(text.to_owned()));
         })?;
+        if reply.stop == Stop::Refused {
+            conversation.refuse_last_exchange();
+            return Err(ModelError::Failed(reply.text));
+        }
         if reply.stop != Stop::ToolUse || reply.calls.is_empty() {
-            conversation.push(Message::assistant(&reply.text, &[]));
+            conversation.push(Message::assistant(&reply.text, &[]).with_provider(provider));
             return Ok(Ended {
                 text: reply.text,
                 truncated: reply.stop == Stop::MaxTokens,
@@ -181,7 +237,7 @@ pub fn run_with(
         if !reply.text.trim().is_empty() {
             emit(Progress::Said(reply.text.clone()));
         }
-        conversation.push(Message::assistant(&reply.text, &reply.calls));
+        conversation.push(Message::assistant(&reply.text, &reply.calls).with_provider(provider));
         let mut results: Vec<ToolResult> = Vec::with_capacity(reply.calls.len());
         let mut ended: Option<Result<Ended, ModelError>> = None;
         for call in &reply.calls {
@@ -194,13 +250,11 @@ pub fn run_with(
                 results.push(not_run(call, NOT_RUN_STOPPED));
                 continue;
             }
-            let count = seen
-                .entry(format!("{}\u{0}{}", call.name, call.input))
-                .or_insert(0);
-            *count += 1;
-            if *count >= MAX_REPEATS {
+            let why = malformed.iter().find(|m| m.id == call.id).map(|m| &m.why);
+            let key = format!("{}\u{0}{}\u{0}{why:?}", call.name, call.input);
+            if repeats.add(key) {
                 ended = Some(Ok(Ended {
-                    text: reply.text.clone(),
+                    text: String::new(),
                     truncated: false,
                     limit: Some(Limit::Repeating),
                 }));
@@ -212,7 +266,10 @@ pub fn run_with(
                 name: call.name.clone(),
                 input: call.input.to_string(),
             });
-            let outcome = host.run(call, cancel);
+            let outcome = match why {
+                Some(why) => ToolOutcome::error(why.clone()),
+                None => host.run(call, cancel),
+            };
             emit(Progress::ToolDone {
                 id: call.id.clone(),
                 name: call.name.clone(),

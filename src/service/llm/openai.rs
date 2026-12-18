@@ -4,11 +4,74 @@
 //! the I/O.
 
 use super::sse::Event;
-use super::{ChatMessage, ChatRequest, Decoder, LlmError, Role, Step, ToolCall, WireRequest};
-use serde_json::{Value, json};
+use super::{
+    ChatMessage, ChatRequest, Decoder, LlmError, ProviderKind, Role, Step, ToolCall, WireRequest,
+};
+use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 
-pub fn build(base_url: &str, api_key: Option<&str>, request: &ChatRequest) -> WireRequest {
+/// The fields of a turn's provider data, under the names they are kept by.
+const REASONING_TEXT: &str = "reasoning_content";
+const REASONING_DETAILS: &str = "reasoning_details";
+/// Mistral's thinking chunks, which lead the content they came in.
+const THINKING: &str = "thinking";
+/// Each call's `extra_content` (Gemini's thought signature), by the call's id.
+const TOOL_EXTRA: &str = "tool_extra";
+
+/// What of a decoded turn's data the provider wants back. Groq and xAI want none.
+pub(super) fn kept(
+    kind: ProviderKind,
+    request: &ChatRequest,
+    data: Option<Value>,
+) -> Option<Value> {
+    let wanted: &[&str] = match kind {
+        ProviderKind::DeepSeek => &[REASONING_TEXT],
+        ProviderKind::Gemini => &[TOOL_EXTRA],
+        ProviderKind::Mistral => &[THINKING],
+        ProviderKind::OpenRouter => &[REASONING_DETAILS],
+        ProviderKind::Compatible => &[REASONING_TEXT, REASONING_DETAILS, THINKING, TOOL_EXTRA],
+        ProviderKind::OpenAi | ProviderKind::Anthropic | ProviderKind::Groq | ProviderKind::Xai => {
+            &[]
+        }
+    };
+    let mut fields = match data {
+        Some(Value::Object(fields)) => fields,
+        _ => Map::new(),
+    };
+    fields.retain(|name, _| wanted.contains(&name.as_str()));
+    // A turn DeepSeek thought about for no time is still its own, and must not read as one from
+    // somewhere else (see `thinks`).
+    if kind == ProviderKind::DeepSeek && thinks(request) {
+        fields
+            .entry(REASONING_TEXT)
+            .or_insert_with(|| Value::String(String::new()));
+    }
+    (!fields.is_empty()).then_some(Value::Object(fields))
+}
+
+/// Whether DeepSeek may think in this request. With tools it refuses a history in which any
+/// assistant message lacks its reasoning, and a turn another model wrote has none to send, so
+/// thinking is then switched off.
+fn thinks(request: &ChatRequest) -> bool {
+    request.tools.is_empty()
+        || request
+            .messages
+            .iter()
+            .filter(|message| message.role == Role::Assistant)
+            .all(|message| field(message, REASONING_TEXT).is_some())
+}
+
+/// A field of the provider data a message carries.
+fn field<'a>(message: &'a ChatMessage, name: &str) -> Option<&'a Value> {
+    message.provider.as_ref()?.data.get(name)
+}
+
+pub fn build(
+    kind: ProviderKind,
+    base_url: &str,
+    api_key: Option<&str>,
+    request: &ChatRequest,
+) -> WireRequest {
     let mut messages = vec![json!({"role": "system", "content": request.system})];
     for message in &request.messages {
         push_message(&mut messages, message);
@@ -19,6 +82,9 @@ pub fn build(base_url: &str, api_key: Option<&str>, request: &ChatRequest) -> Wi
         "stream": true,
         "max_tokens": request.max_tokens,
     });
+    if kind == ProviderKind::DeepSeek && !thinks(request) {
+        body["thinking"] = json!({"type": "disabled"});
+    }
     if !request.tools.is_empty() {
         body["tools"] = request
             .tools
@@ -80,27 +146,45 @@ fn push_message(out: &mut Vec<Value>, message: &ChatMessage) {
         Role::User => "user",
         Role::Assistant => "assistant",
     };
-    if message.tool_calls.is_empty() {
-        out.push(json!({"role": role, "content": message.content}));
-        return;
-    }
-    let calls: Vec<Value> = message
-        .tool_calls
-        .iter()
-        .map(|call| {
-            json!({
-                "id": call.id,
-                "type": "function",
-                "function": {"name": call.name, "arguments": call.input.to_string()},
-            })
-        })
-        .collect();
-    let content = if message.content.is_empty() {
-        Value::Null
-    } else {
-        Value::String(message.content.clone())
+    let mut content = match field(message, THINKING).and_then(Value::as_array) {
+        Some(thinking) => {
+            let mut chunks = thinking.clone();
+            if !message.content.is_empty() {
+                chunks.push(json!({"type": "text", "text": message.content}));
+            }
+            Value::Array(chunks)
+        }
+        None => Value::String(message.content.clone()),
     };
-    out.push(json!({"role": role, "content": content, "tool_calls": calls}));
+    if !message.tool_calls.is_empty() && content == "" {
+        content = Value::Null;
+    }
+    let mut sent = json!({"role": role, "content": content});
+    if !message.tool_calls.is_empty() {
+        let extra = field(message, TOOL_EXTRA);
+        sent["tool_calls"] = message
+            .tool_calls
+            .iter()
+            .map(|call| {
+                let mut sent = json!({
+                    "id": call.id,
+                    "type": "function",
+                    "function": {"name": call.name, "arguments": call.input.to_string()},
+                });
+                if let Some(extra) = extra.and_then(|extra| extra.get(&call.id)) {
+                    sent["extra_content"] = extra.clone();
+                }
+                sent
+            })
+            .collect();
+    }
+    // The structured form holds everything the plain one does.
+    if let Some(details) = field(message, REASONING_DETAILS) {
+        sent[REASONING_DETAILS] = details.clone();
+    } else if let Some(reasoning) = field(message, REASONING_TEXT) {
+        sent[REASONING_TEXT] = reasoning.clone();
+    }
+    out.push(sent);
 }
 
 pub fn models_request(base_url: &str, api_key: Option<&str>) -> WireRequest {
@@ -125,12 +209,17 @@ struct PendingCall {
     id: String,
     name: String,
     arguments: String,
+    extra: Option<Value>,
 }
 
 #[derive(Default)]
 pub struct OpenAiDecoder {
     finish: Option<bool>,
     calls: BTreeMap<u64, PendingCall>,
+    reasoning: String,
+    details: Vec<Value>,
+    thinking: Vec<Value>,
+    extra: Map<String, Value>,
 }
 
 impl OpenAiDecoder {
@@ -152,6 +241,9 @@ impl OpenAiDecoder {
         if !id.is_empty() {
             call.id = id.to_owned();
         }
+        if let Some(extra) = fragment.get("extra_content").filter(|e| !e.is_null()) {
+            call.extra = Some(extra.clone());
+        }
         if let Some(name) = fragment.pointer("/function/name").and_then(Value::as_str) {
             call.name.push_str(name);
         }
@@ -160,6 +252,96 @@ impl OpenAiDecoder {
             .and_then(Value::as_str)
         {
             call.arguments.push_str(arguments);
+        }
+    }
+}
+
+impl OpenAiDecoder {
+    /// Takes in a delta's `content`, a string or (Mistral's reasoning models) a list of chunks,
+    /// and returns the words of the reply in it. The thinking chunks are kept to be sent back.
+    fn take_content(&mut self, content: &Value) -> String {
+        match content {
+            Value::String(text) => text.clone(),
+            Value::Array(chunks) => {
+                let mut text = String::new();
+                for chunk in chunks {
+                    match chunk.get("type").and_then(Value::as_str) {
+                        Some("thinking") => take_thinking(&mut self.thinking, chunk),
+                        _ => text.push_str(chunk.get("text").and_then(Value::as_str).unwrap_or("")),
+                    }
+                }
+                text
+            }
+            _ => String::new(),
+        }
+    }
+}
+
+/// Adds a streamed piece of a thinking chunk to the chunk it continues.
+fn take_thinking(thinking: &mut Vec<Value>, chunk: &Value) {
+    let Some(last) = thinking.last_mut() else {
+        thinking.push(chunk.clone());
+        return;
+    };
+    let Some(object) = chunk.as_object() else {
+        return;
+    };
+    for (name, value) in object {
+        match value.as_array() {
+            Some(pieces) if name == THINKING => {
+                let Some(parts) = last[THINKING].as_array_mut() else {
+                    last[THINKING] = value.clone();
+                    continue;
+                };
+                for piece in pieces {
+                    let text = piece.get("text").and_then(Value::as_str);
+                    match (parts.last_mut(), text) {
+                        (Some(part), Some(text)) if part["type"] == piece["type"] => {
+                            append(part, "text", text);
+                        }
+                        _ => parts.push(piece.clone()),
+                    }
+                }
+            }
+            _ if !value.is_null() => last[name.as_str()] = value.clone(),
+            _ => {}
+        }
+    }
+}
+
+/// Appends `more` to the string at `object[name]`.
+fn append(object: &mut Value, name: &str, more: &str) {
+    let mut whole = object
+        .get(name)
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_owned();
+    whole.push_str(more);
+    object[name] = Value::String(whole);
+}
+
+/// Adds one streamed entry of OpenRouter's `reasoning_details`. An entry arrives in pieces that
+/// share its type and index; sent back as pieces, it is not what the model wrote.
+fn take_detail(details: &mut Vec<Value>, piece: &Value) {
+    let same = |last: &Value| {
+        piece.get("index").is_some()
+            && last.get("type") == piece.get("type")
+            && last.get("index") == piece.get("index")
+    };
+    let Some(last) = details.last_mut().filter(|last| same(last)) else {
+        details.push(piece.clone());
+        return;
+    };
+    let Some(object) = piece.as_object() else {
+        return;
+    };
+    for (name, value) in object {
+        match value.as_str() {
+            Some(more) if matches!(name.as_str(), "text" | "summary" | "data") => {
+                append(last, name, more);
+            }
+            _ if !value.is_null() => last[name.as_str()] = value.clone(),
+            _ => {}
         }
     }
 }
@@ -181,7 +363,19 @@ impl Decoder for OpenAiDecoder {
             return Ok(Step::Skip);
         };
         if let Some(reason) = choice.get("finish_reason").and_then(Value::as_str) {
-            self.finish = Some(reason == "length");
+            match reason {
+                "content_filter" => return Err(LlmError::Refused(reason.to_owned())),
+                // The reply was broken off on their side: what came of it is not a reply.
+                "error" | "insufficient_system_resource" | "aborted" => {
+                    let message = choice
+                        .pointer("/error/message")
+                        .and_then(Value::as_str)
+                        .unwrap_or(reason);
+                    return Err(LlmError::http(200, message));
+                }
+                // Anything else a host calls a finished reply.
+                _ => self.finish = Some(matches!(reason, "length" | "model_length")),
+            }
         }
         if let Some(fragments) = choice
             .pointer("/delta/tool_calls")
@@ -191,10 +385,25 @@ impl Decoder for OpenAiDecoder {
                 self.take_fragment(fragment);
             }
         }
-        match choice.pointer("/delta/content").and_then(Value::as_str) {
-            Some(text) if !text.is_empty() => Ok(Step::Text(text.to_owned())),
-            _ => Ok(Step::Skip),
+        let Some(delta) = choice.get("delta") else {
+            return Ok(Step::Skip);
+        };
+        if let Some(reasoning) = delta.get(REASONING_TEXT).and_then(Value::as_str) {
+            self.reasoning.push_str(reasoning);
         }
+        if let Some(details) = delta.get(REASONING_DETAILS).and_then(Value::as_array) {
+            for piece in details {
+                take_detail(&mut self.details, piece);
+            }
+        }
+        let text = delta
+            .get("content")
+            .map_or_else(String::new, |content| self.take_content(content));
+        Ok(if text.is_empty() {
+            Step::Skip
+        } else {
+            Step::Text(text)
+        })
     }
 
     fn finished(&self) -> Option<bool> {
@@ -212,9 +421,41 @@ impl Decoder for OpenAiDecoder {
                 } else {
                     call.id
                 };
+                if let Some(extra) = call.extra {
+                    self.extra.insert(id.clone(), extra);
+                }
                 super::make_call(id, call.name, &call.arguments)
             })
             .collect()
+    }
+
+    fn take_data(&mut self) -> Option<Value> {
+        let mut data = Map::new();
+        if !self.reasoning.is_empty() {
+            data.insert(
+                REASONING_TEXT.to_owned(),
+                std::mem::take(&mut self.reasoning).into(),
+            );
+        }
+        if !self.details.is_empty() {
+            data.insert(
+                REASONING_DETAILS.to_owned(),
+                std::mem::take(&mut self.details).into(),
+            );
+        }
+        if !self.thinking.is_empty() {
+            data.insert(
+                THINKING.to_owned(),
+                std::mem::take(&mut self.thinking).into(),
+            );
+        }
+        if !self.extra.is_empty() {
+            data.insert(
+                TOOL_EXTRA.to_owned(),
+                std::mem::take(&mut self.extra).into(),
+            );
+        }
+        (!data.is_empty()).then_some(Value::Object(data))
     }
 }
 
@@ -242,7 +483,12 @@ mod tests {
 
     #[test]
     fn the_request_puts_the_system_prompt_first_and_streams() {
-        let wire = build("https://api.openai.com/v1/", Some("k"), &request());
+        let wire = build(
+            ProviderKind::Compatible,
+            "https://api.openai.com/v1/",
+            Some("k"),
+            &request(),
+        );
         assert_eq!(wire.url, "https://api.openai.com/v1/chat/completions");
         assert!(
             wire.headers
@@ -259,7 +505,12 @@ mod tests {
 
     #[test]
     fn a_host_without_a_key_gets_no_authorization_header() {
-        let wire = build("http://localhost:11434/v1", None, &request());
+        let wire = build(
+            ProviderKind::Compatible,
+            "http://localhost:11434/v1",
+            None,
+            &request(),
+        );
         let body: Value = serde_json::from_slice(&wire.body).unwrap();
         assert_eq!(body["max_tokens"], 100);
         assert!(wire.headers.iter().all(|(name, _)| name != "authorization"));
@@ -326,7 +577,12 @@ mod tests {
 
     #[test]
     fn a_request_without_tools_has_no_tools_field() {
-        let wire = build("https://api.openai.com/v1", Some("k"), &request());
+        let wire = build(
+            ProviderKind::Compatible,
+            "https://api.openai.com/v1",
+            Some("k"),
+            &request(),
+        );
         let body: Value = serde_json::from_slice(&wire.body).unwrap();
         assert!(body.get("tools").is_none());
     }
@@ -335,7 +591,12 @@ mod tests {
     fn tools_are_sent_as_functions() {
         let mut with_tools = request();
         with_tools.tools = vec![lookup_tool()];
-        let wire = build("https://api.openai.com/v1", Some("k"), &with_tools);
+        let wire = build(
+            ProviderKind::Compatible,
+            "https://api.openai.com/v1",
+            Some("k"),
+            &with_tools,
+        );
         let body: Value = serde_json::from_slice(&wire.body).unwrap();
         assert_eq!(body["tools"][0]["type"], "function");
         assert_eq!(body["tools"][0]["function"]["name"], "lookup");
@@ -376,7 +637,12 @@ mod tests {
                 },
             ]),
         ];
-        let wire = build("https://api.openai.com/v1", Some("k"), &with_history);
+        let wire = build(
+            ProviderKind::Compatible,
+            "https://api.openai.com/v1",
+            Some("k"),
+            &with_history,
+        );
         let body: Value = serde_json::from_slice(&wire.body).unwrap();
         let messages = body["messages"].as_array().unwrap();
         // system, user, assistant, one tool message per result
@@ -411,7 +677,12 @@ mod tests {
                 ..ToolResult::default()
             }]),
         ];
-        let wire = build("https://api.openai.com/v1", Some("k"), &with_picture);
+        let wire = build(
+            ProviderKind::Compatible,
+            "https://api.openai.com/v1",
+            Some("k"),
+            &with_picture,
+        );
         let body: Value = serde_json::from_slice(&wire.body).unwrap();
         let messages = body["messages"].as_array().unwrap();
         // system, user, the tool message, then the picture
@@ -526,5 +797,168 @@ mod tests {
                 .contains("not a JSON object")
         );
         assert_eq!(calls[0].input, json!({}));
+    }
+
+    fn decoded(chunks: &[&str]) -> (String, Vec<ToolCall>, Option<Value>) {
+        let mut decoder = OpenAiDecoder::default();
+        let mut text = String::new();
+        for chunk in chunks {
+            if let Step::Text(piece) = feed(&mut decoder, chunk).unwrap() {
+                text.push_str(&piece);
+            }
+        }
+        let calls = decoder.take_calls();
+        (text, calls, decoder.take_data())
+    }
+
+    /// The assistant message a turn with `data` is sent back as.
+    fn sent_back(kind: ProviderKind, message: ChatMessage, data: Value) -> Value {
+        let mut request = request();
+        request.tools = vec![lookup_tool()];
+        request.messages = vec![
+            message.with_provider(Some(crate::service::llm::ProviderData {
+                source: "s".to_owned(),
+                this_turn_only: false,
+                data,
+            })),
+        ];
+        let wire = build(kind, "https://example.com/v1", Some("k"), &request);
+        let body: Value = serde_json::from_slice(&wire.body).unwrap();
+        body["messages"][1].clone()
+    }
+
+    #[test]
+    fn geminis_thought_signature_goes_back_on_its_call() {
+        let (_, calls, data) = decoded(&[
+            r#"{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"a","function":{"name":"lookup","arguments":"{}"},"extra_content":{"google":{"thought_signature":"SIG"}}},{"index":1,"id":"b","function":{"name":"lookup","arguments":"{}"}}]}}]}"#,
+        ]);
+        let data = kept(ProviderKind::Gemini, &request(), data).unwrap();
+        let sent = sent_back(
+            ProviderKind::Gemini,
+            ChatMessage::assistant_calling("", calls),
+            data,
+        );
+        assert_eq!(
+            sent["tool_calls"][0]["extra_content"]["google"]["thought_signature"],
+            "SIG"
+        );
+        assert!(sent["tool_calls"][1].get("extra_content").is_none());
+    }
+
+    #[test]
+    fn deepseeks_reasoning_is_gathered_and_replayed() {
+        let (text, _, data) = decoded(&[
+            r#"{"choices":[{"delta":{"reasoning_content":"Let me ","content":null}}]}"#,
+            r#"{"choices":[{"delta":{"reasoning_content":"see."}}]}"#,
+            r#"{"choices":[{"delta":{"content":"Yes."},"finish_reason":"stop"}]}"#,
+        ]);
+        assert_eq!(text, "Yes.");
+        let data = kept(ProviderKind::DeepSeek, &request(), data).unwrap();
+        assert_eq!(data, json!({"reasoning_content": "Let me see."}));
+        let sent = sent_back(ProviderKind::DeepSeek, ChatMessage::assistant("Yes."), data);
+        assert_eq!(sent["reasoning_content"], "Let me see.");
+    }
+
+    #[test]
+    fn deepseek_does_not_think_over_a_history_it_cannot_replay() {
+        let body_of = |request: &ChatRequest| -> Value {
+            let wire = build(ProviderKind::DeepSeek, "https://example.com", None, request);
+            serde_json::from_slice(&wire.body).unwrap()
+        };
+        let mut with_tools = request();
+        with_tools.tools = vec![lookup_tool()];
+        // "yo" came from somewhere else.
+        assert_eq!(
+            body_of(&with_tools)["thinking"],
+            json!({"type": "disabled"})
+        );
+        assert_eq!(kept(ProviderKind::DeepSeek, &with_tools, None), None);
+        // Without tools its reasoning is not asked for.
+        assert!(body_of(&request()).get("thinking").is_none());
+        // Its own turn without any reasoning is still marked as its own.
+        with_tools.messages = vec![ChatMessage::user("hi")];
+        assert!(body_of(&with_tools).get("thinking").is_none());
+        assert_eq!(
+            kept(ProviderKind::DeepSeek, &with_tools, None),
+            Some(json!({"reasoning_content": ""}))
+        );
+    }
+
+    #[test]
+    fn mistrals_chunked_content_is_read_and_its_thinking_replayed() {
+        let (text, _, data) = decoded(&[
+            r#"{"choices":[{"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":"Two "}]}]}}]}"#,
+            r#"{"choices":[{"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":"charts."}],"signature":"S"},{"type":"text","text":"There "}]}}]}"#,
+            r#"{"choices":[{"delta":{"content":"are two."},"finish_reason":"stop"}]}"#,
+        ]);
+        assert_eq!(text, "There are two.");
+        let data = kept(ProviderKind::Mistral, &request(), data).unwrap();
+        let thinking = json!({"type": "thinking", "signature": "S",
+            "thinking": [{"type": "text", "text": "Two charts."}]});
+        let sent = sent_back(ProviderKind::Mistral, ChatMessage::assistant(text), data);
+        assert_eq!(
+            sent["content"],
+            json!([thinking, {"type": "text", "text": "There are two."}])
+        );
+    }
+
+    #[test]
+    fn openrouters_reasoning_details_are_joined_and_replayed() {
+        let (_, calls, data) = decoded(&[
+            r#"{"choices":[{"delta":{"reasoning":"a","reasoning_details":[{"type":"reasoning.text","index":0,"text":"Hm, ","format":"f"}]}}]}"#,
+            r#"{"choices":[{"delta":{"reasoning_details":[{"type":"reasoning.text","index":0,"text":"yes."}]}}]}"#,
+            r#"{"choices":[{"delta":{"reasoning_details":[{"type":"reasoning.text","index":0,"signature":"SIG"},{"type":"reasoning.encrypted","index":1,"data":"E"}]}}]}"#,
+            r#"{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"a","function":{"name":"lookup","arguments":"{}"}}]}}]}"#,
+        ]);
+        let data = kept(ProviderKind::OpenRouter, &request(), data).unwrap();
+        let sent = sent_back(
+            ProviderKind::OpenRouter,
+            ChatMessage::assistant_calling("", calls),
+            data,
+        );
+        assert_eq!(
+            sent["reasoning_details"],
+            json!([
+                {"type": "reasoning.text", "index": 0, "text": "Hm, yes.", "format": "f",
+                 "signature": "SIG"},
+                {"type": "reasoning.encrypted", "index": 1, "data": "E"},
+            ])
+        );
+        assert!(sent["content"].is_null());
+    }
+
+    #[test]
+    fn a_provider_that_wants_nothing_back_gets_nothing_kept() {
+        let (_, _, data) = decoded(&[r#"{"choices":[{"delta":{"reasoning_content":"x"}}]}"#]);
+        for kind in [ProviderKind::Xai, ProviderKind::Groq] {
+            assert_eq!(kept(kind, &request(), data.clone()), None, "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn a_reply_that_was_broken_off_or_filtered_is_not_a_success() {
+        let finish = |reason: &str| {
+            let chunk = format!(
+                r#"{{"choices":[{{"delta":{{"content":"ha"}},"finish_reason":"{reason}"}}]}}"#
+            );
+            let mut decoder = OpenAiDecoder::default();
+            let step = feed(&mut decoder, &chunk).map(|_| ());
+            (step, decoder.finished())
+        };
+        for reason in ["error", "insufficient_system_resource", "aborted"] {
+            let (step, _) = finish(reason);
+            assert!(
+                matches!(&step, Err(LlmError::Http { message, .. }) if message == reason),
+                "{reason}: {step:?}"
+            );
+        }
+        assert_eq!(
+            finish("content_filter").0,
+            Err(LlmError::Refused("content_filter".to_owned()))
+        );
+        assert_eq!(finish("model_length").1, Some(true));
+        for reason in ["stop", "tool_calls", "eos"] {
+            assert_eq!(finish(reason).1, Some(false), "{reason}");
+        }
     }
 }

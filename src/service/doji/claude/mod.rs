@@ -2,10 +2,13 @@
 //! child process for the length of one chat.
 //!
 //! Doji starts the `claude` the user installed and signed in. It never reads, copies or stores
-//! that sign-in: `claude auth status` is read for one field (`loggedIn`), and what is sent to
-//! Anthropic is sent by Claude Code itself, under the user's own subscription. Claude Code's own
+//! that sign-in: `claude auth status` is read for how it would answer (`loggedIn`, `authMethod`,
+//! `apiProvider`), and what is sent to Anthropic is sent by Claude Code itself, under the user's own
+//! subscription. A chat goes there and nowhere else ([`route`]). Claude Code's own
 //! tools are switched off ([`degenview_doji::claude::Launch::args`]); the tools it uses are
 //! Doji's, over a private loopback address ([`crate::mcp::tool_proxy`]).
+
+mod route;
 
 use degenview_doji::agent::{Ended, ModelError, Progress};
 use degenview_doji::claude::{
@@ -15,9 +18,9 @@ use degenview_doji::claude::{
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -46,6 +49,9 @@ pub enum Status {
     TooOld((u32, u32, u32)),
     /// It is installed but not signed in.
     SignedOut,
+    /// It is set up to answer through something other than the user's Claude subscription: a cloud
+    /// provider, a gateway or an API key.
+    OtherRoute,
     Ready {
         path: PathBuf,
         version: (u32, u32, u32),
@@ -67,6 +73,10 @@ static PROBE: Mutex<Probe> = Mutex::new(Probe {
 /// What is known now. A look at the installation runs the program, so it runs on a thread of its
 /// own and this answers with the last result (or [`Status::Checking`] the first time).
 pub fn status() -> Status {
+    // Known without looking, so it is never offered first and taken back a moment later.
+    if !offered() {
+        return Status::Unavailable;
+    }
     let Ok(mut probe) = PROBE.lock() else {
         return Status::Checking;
     };
@@ -101,9 +111,15 @@ pub fn refresh() -> Status {
     found
 }
 
+/// Whether this build can run Claude Code at all: a sandbox cannot reach the user's, and it was not
+/// written for Windows.
+fn offered() -> bool {
+    !(crate::service::system::sandbox::is_flatpak() || cfg!(windows))
+}
+
 /// Looks at the installation, waiting for the programs it runs.
 pub fn probe() -> Status {
-    if crate::service::system::sandbox::is_flatpak() || cfg!(windows) {
+    if !offered() {
         return Status::Unavailable;
     }
     let Some(path) = find() else {
@@ -115,8 +131,20 @@ pub fn probe() -> Status {
     if !version_is_supported(version) {
         return Status::TooOld(version);
     }
-    match output(&path, &["auth", "status"]).and_then(|text| parse_auth_status(&text)) {
-        Some(AuthStatus { logged_in: true }) => Status::Ready { path, version },
+    if route::managed_settings_reroute() {
+        return Status::OtherRoute;
+    }
+    // Asked as a chat is started: without the user's settings files (`--restricted`) and without
+    // the variables that would point it elsewhere.
+    let asked = output(&path, &["--restricted", "auth", "status"]);
+    match asked.and_then(|text| parse_auth_status(&text)) {
+        Some(AuthStatus {
+            logged_in: true,
+            subscription: true,
+        }) => Status::Ready { path, version },
+        Some(AuthStatus {
+            logged_in: true, ..
+        }) => Status::OtherRoute,
         _ => Status::SignedOut,
     }
 }
@@ -150,9 +178,19 @@ fn find() -> Option<PathBuf> {
 }
 
 fn output(program: &Path, args: &[&str]) -> Option<String> {
+    run_with_timeout(claude_command(program, args), PROBE_TIMEOUT)
+}
+
+/// A `claude` to run, in the environment every one of ours gets.
+fn claude_command<A: AsRef<std::ffi::OsStr>>(program: &Path, args: &[A]) -> Command {
     let mut command = Command::new(program);
     command.args(args).env("PATH", child_path(program));
-    run_with_timeout(command, PROBE_TIMEOUT)
+    for (name, _) in std::env::vars_os() {
+        if route::is_withheld(&name.to_string_lossy()) {
+            command.env_remove(name);
+        }
+    }
+    command
 }
 
 /// Runs `command` and returns what it printed if it ended well within `limit`.
@@ -224,7 +262,9 @@ enum Line {
 /// One chat's `claude` process, kept for as long as the chat goes on so a follow-up costs no start.
 pub struct Chat {
     child: Child,
-    stdin: ChildStdin,
+    /// Lines for the process, written by a thread of its own: a process that is not reading must
+    /// not hold up the turn, which has to hear Stop.
+    stdin: Sender<String>,
     lines: Receiver<Line>,
     parser: Parser,
     stderr: Arc<Mutex<String>>,
@@ -239,26 +279,38 @@ impl Chat {
             model: Some(start.model.clone()).filter(|model| !model.trim().is_empty()),
             system_prompt: start.system_prompt.clone(),
         };
-        let mut child = Command::new(&start.path)
-            .args(launch.args())
+        let mut command = claude_command(&start.path, &launch.args());
+        command
             .current_dir(&start.dir)
-            .env("PATH", child_path(&start.path))
             .env(TOKEN_ENV, &start.token)
-            .env("MCP_TOOL_TIMEOUT", TOOL_TIMEOUT_MS)
-            // The subscription is what this uses: a key in the environment would be billed instead.
-            .env_remove("ANTHROPIC_API_KEY")
-            .env_remove("ANTHROPIC_AUTH_TOKEN")
+            .env("MCP_TOOL_TIMEOUT", TOOL_TIMEOUT_MS);
+        let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
             .map_err(|error| format!("Could not start Claude Code: {error}"))?;
-        let (Some(stdin), Some(stdout), Some(stderr)) =
+        let (Some(mut input), Some(stdout), Some(stderr)) =
             (child.stdin.take(), child.stdout.take(), child.stderr.take())
         else {
             let _ = child.kill();
             return Err("Could not talk to Claude Code.".to_owned());
         };
+        let (stdin, outgoing) = channel::<String>();
+        std::thread::Builder::new()
+            .name("doji-claude-in".into())
+            .spawn(move || {
+                // Ends when the chat is dropped, or with the process: killing it closes the pipe.
+                for line in outgoing {
+                    if writeln!(input, "{line}")
+                        .and_then(|()| input.flush())
+                        .is_err()
+                    {
+                        break;
+                    }
+                }
+            })
+            .map_err(|error| format!("Could not talk to Claude Code: {error}"))?;
         let (sender, lines) = channel();
         std::thread::Builder::new()
             .name("doji-claude-out".into())
@@ -314,11 +366,7 @@ impl Chat {
         cancel: &AtomicBool,
         emit: &mut dyn FnMut(Progress),
     ) -> Result<Ended, ModelError> {
-        let line = stream::user_line(text);
-        if writeln!(self.stdin, "{line}")
-            .and_then(|()| self.stdin.flush())
-            .is_err()
-        {
+        if self.stdin.send(stream::user_line(text)).is_err() {
             return Err(ModelError::Failed(self.explain("Claude Code stopped.")));
         }
         // What the model has said since its last tool call, and the names of the calls in flight.

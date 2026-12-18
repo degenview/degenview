@@ -120,3 +120,24 @@ fn unreadable_or_newer_data_is_an_empty_history() {
             .is_empty()
     );
 }
+
+#[test]
+fn what_was_of_use_only_during_a_turn_is_not_saved() {
+    let data = |this_turn_only| {
+        Some(crate::chat::ProviderData {
+            source: "s".to_owned(),
+            this_turn_only,
+            data: json!({"note": if this_turn_only { "turn" } else { "chat" }}),
+        })
+    };
+    let mut conversation = chat("q");
+    conversation.messages[1].provider = data(true);
+    conversation.push(Message::user("and"));
+    conversation.push(Message::assistant("more", &[]).with_provider(data(false)));
+    let mut history = History::default();
+    history.put("a", &conversation, 1);
+    let saved = History::load(&history.save());
+    let messages = &saved.get("a").unwrap().conversation.messages;
+    assert_eq!(messages[1].provider, None);
+    assert_eq!(messages[3].provider, data(false));
+}

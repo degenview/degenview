@@ -459,6 +459,7 @@ alerts.delete
 pine.scripts.list
 pine.scripts.read
 pine.scripts.write
+pine.scripts.create
 pine.diagnostics.read
 pine.inputs.read
 pine.styles.read

@@ -136,6 +136,12 @@ pub struct Outcome {
 pub trait Approvals: Send + Sync {
     /// Whether the user has not yet answered question `id` (and it has not expired).
     fn is_open(&self, id: u64) -> bool;
+
+    /// Whether question `id` was answered, yes or no, rather than running out.
+    fn answered(&self, id: u64) -> bool;
+
+    /// Takes question `id` back: nobody is waiting for its answer any more.
+    fn withdraw(&self, id: u64);
 }
 
 /// Why a session could not be used at all (a tool's own failure is an [`Outcome`]).
@@ -234,7 +240,7 @@ impl Session {
     }
 
     /// Calls a tool and waits for its answer. Setting `cancel` ends the call: what was queued for
-    /// the app is cancelled. A question the user was asked stays until it expires.
+    /// the app is cancelled, and a question the user was asked is taken back.
     ///
     /// A call that needs the user's approval waits for the answer and repeats itself (see
     /// [`Session::open`]); it ends with the tool's own words if the user does not answer, says no,
@@ -250,16 +256,27 @@ impl Session {
             let (Some(question), Some(approvals)) = (outcome.waiting_on, &self.approvals) else {
                 break;
             };
-            if !self.wait_for_answer(approvals.as_ref(), question, cancel)? {
-                break;
+            let next = self
+                .wait_for_answer(approvals.as_ref(), question, cancel)
+                .and_then(|answered| {
+                    answered
+                        .then(|| self.call_once(name, arguments.clone(), cancel))
+                        .transpose()
+                });
+            match next {
+                Ok(Some(repeated)) => outcome = repeated,
+                Ok(None) => break,
+                Err(error) => {
+                    approvals.withdraw(question);
+                    return Err(error);
+                }
             }
-            outcome = self.call_once(name, arguments.clone(), cancel)?;
         }
         Ok(outcome)
     }
 
-    /// Waits until the user has answered `question` (or it ran out). `false` if they did not in
-    /// time, so the caller stops waiting.
+    /// Waits until the user has answered `question`. `false` if it ran out instead, so the caller
+    /// does not ask all over again.
     fn wait_for_answer(
         &self,
         approvals: &dyn Approvals,
@@ -267,16 +284,18 @@ impl Session {
         cancel: &AtomicBool,
     ) -> Result<bool, SessionError> {
         let until = std::time::Instant::now() + APPROVAL_WAIT;
-        while approvals.is_open(question) {
+        loop {
             if cancel.load(Ordering::Acquire) {
                 return Err(SessionError::Cancelled);
+            }
+            if !approvals.is_open(question) {
+                return Ok(approvals.answered(question));
             }
             if std::time::Instant::now() > until {
                 return Ok(false);
             }
             std::thread::sleep(CANCEL_POLL);
         }
-        Ok(true)
     }
 
     fn call_once(

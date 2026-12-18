@@ -96,7 +96,8 @@ pub struct Running {
 pub fn context(conversation: &degenview_doji::chat::Conversation) -> String {
     use degenview_doji::chat::Role;
     let mut turns = Vec::new();
-    for message in &conversation.messages {
+    // What a request would be built from: cut to size, and without what the model declined.
+    for message in &conversation.for_sending().messages {
         if !message.is_typed() && message.role == Role::User {
             continue;
         }

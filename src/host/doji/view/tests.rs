@@ -59,6 +59,54 @@ fn a_saved_chat_reads_as_what_was_said_and_what_was_called() {
 }
 
 #[test]
+fn a_call_id_used_again_later_keeps_its_own_answer() {
+    let turn = |content: &str| {
+        let call = ToolCall {
+            id: "call_0".into(),
+            name: "degenview_list_charts".into(),
+            input: json!({}),
+        };
+        [
+            Message::assistant("", &[call]),
+            Message::tool_results(vec![ToolResult {
+                id: "call_0".into(),
+                content: content.into(),
+                images: Vec::new(),
+                is_error: false,
+            }]),
+        ]
+    };
+    let mut chat = Conversation::default();
+    for message in turn("first").into_iter().chain(turn("second")) {
+        chat.push(message);
+    }
+    let outputs: Vec<String> = View::of(&chat)
+        .items
+        .into_iter()
+        .filter_map(|item| match item {
+            Item::Tool(ToolStep {
+                state: StepState::Done { output, .. },
+                ..
+            }) => Some(output),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(outputs, ["first", "second"]);
+}
+
+#[test]
+fn a_declined_question_still_says_so_when_the_chat_is_opened_again() {
+    let mut question = Message::user("no");
+    question.refused = true;
+    let mut chat = Conversation::default();
+    chat.push(question);
+    assert_eq!(
+        View::of(&chat).items,
+        [Item::User("no".to_owned()), Item::Notice(Notice::Declined)]
+    );
+}
+
+#[test]
 fn a_run_builds_the_transcript_as_it_reports() {
     let mut view = View::default();
     view.apply(Progress::Text("Let me ".to_owned()));

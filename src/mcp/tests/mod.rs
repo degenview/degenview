@@ -1648,7 +1648,7 @@ fn the_tool_list_and_its_permissions_are_pinned() {
         ("degenview_close_paper_positions", "paper.positions.close"),
         ("degenview_compile_pine_script", "pine.diagnostics.read"),
         ("degenview_control_replay", "charts.replay.write"),
-        ("degenview_create_pine_script", "pine.scripts.write"),
+        ("degenview_create_pine_script", "pine.scripts.create"),
         ("degenview_create_price_alert", "alerts.create"),
         ("degenview_create_watchlist", "watchlists.write"),
         ("degenview_delete_drawings", "drawings.delete"),
@@ -3336,10 +3336,7 @@ fn editing_and_saving_are_separate_permissions_and_neither_is_implied_by_reading
     assert!(!tool_names(&url, "read-tok").contains(&"degenview_update_pine_script".to_owned()));
     assert_eq!(
         tool_names(&url, "write-tok"),
-        [
-            "degenview_create_pine_script",
-            "degenview_update_pine_script"
-        ]
+        ["degenview_update_pine_script"]
     );
     assert_eq!(tool_names(&url, "save-tok"), ["degenview_save_pine_script"]);
 

@@ -63,6 +63,7 @@ fn tools_are_flat_functions_and_calls_and_answers_are_items() {
                 malformed: None,
             }],
             tool_results: Vec::new(),
+            provider: None,
         },
         ChatMessage {
             role: Role::User,
@@ -77,6 +78,7 @@ fn tools_are_flat_functions_and_calls_and_answers_are_items() {
                     data: "AAAA".to_owned(),
                 }],
             }],
+            provider: None,
         },
     ];
     let body = body(&request);
@@ -118,6 +120,7 @@ fn a_call_without_words_adds_no_empty_assistant_message() {
             malformed: None,
         }],
         tool_results: Vec::new(),
+        provider: None,
     }];
     let body = body(&request);
     assert_eq!(body["input"].as_array().unwrap().len(), 1);
@@ -186,10 +189,10 @@ fn an_incomplete_reply_is_truncated_only_at_the_token_limit() {
     assert_eq!(decoder.finished(), Some(true));
     let mut decoder = ResponsesDecoder::default();
     let filtered = r#"{"type":"response.incomplete","response":{"incomplete_details":{"reason":"content_filter"}}}"#;
-    assert!(matches!(
-        feed(&mut decoder, filtered),
-        Err(LlmError::Protocol(message)) if message.contains("content filter")
-    ));
+    assert_eq!(
+        feed(&mut decoder, filtered).err(),
+        Some(LlmError::Refused("content_filter".to_owned()))
+    );
 }
 
 #[test]
@@ -199,4 +202,57 @@ fn failures_are_the_providers_words() {
     assert!(feed(&mut decoder, failed).is_err());
     let error = r#"{"type":"error","message":"bad"}"#;
     assert!(feed(&mut decoder, error).is_err());
+}
+
+const REASONED: &str = r#"{"type":"response.output_item.done","output_index":0,"item":{"type":"reasoning","id":"rs_1","summary":[],"encrypted_content":"SECRET"}}"#;
+const CALLED: &str = r#"{"type":"response.output_item.done","output_index":1,"item":{"type":"function_call","id":"fc_1","call_id":"c1","name":"list","arguments":"{}"}}"#;
+const COMPLETED: &str = r#"{"type":"response.completed","response":{}}"#;
+
+fn data_of(chunks: &[&str]) -> Option<Value> {
+    let mut decoder = ResponsesDecoder::default();
+    for chunk in chunks {
+        feed(&mut decoder, chunk).unwrap();
+    }
+    decoder.take_data()
+}
+
+#[test]
+fn reasoning_goes_back_with_its_call_in_the_order_it_came() {
+    let data = data_of(&[REASONED, CALLED, COMPLETED]).unwrap();
+    assert_eq!(data[0]["encrypted_content"], "SECRET");
+    assert_eq!(data[1]["type"], "function_call");
+    let mut request = request();
+    request.messages = vec![
+        ChatMessage::user("go"),
+        ChatMessage::assistant_calling(
+            "",
+            vec![ToolCall {
+                id: "c1".to_owned(),
+                name: "list".to_owned(),
+                input: json!({}),
+                malformed: None,
+            }],
+        )
+        .with_provider(Some(crate::service::llm::ProviderData {
+            source: "s".to_owned(),
+            this_turn_only: false,
+            data: data.clone(),
+        })),
+    ];
+    let body = body(&request);
+    assert_eq!(body["input"][1], data[0]);
+    assert_eq!(body["input"][2], data[1]);
+    assert_eq!(body["input"].as_array().unwrap().len(), 3);
+}
+
+#[test]
+fn items_that_cannot_go_back_are_not_kept() {
+    // Without the encrypted form there is nothing stored on their side to refer to.
+    let bare = r#"{"type":"response.output_item.done","output_index":0,"item":{"type":"reasoning","id":"rs_1","summary":[]}}"#;
+    assert_eq!(data_of(&[bare, CALLED, COMPLETED]), None);
+    // Nothing to keep for a model that does not reason.
+    assert_eq!(data_of(&[CALLED, COMPLETED]), None);
+    // A cut reply's call is not run.
+    let cut = r#"{"type":"response.incomplete","response":{"incomplete_details":{"reason":"max_output_tokens"}}}"#;
+    assert_eq!(data_of(&[REASONED, CALLED, cut]), None);
 }

@@ -22,8 +22,10 @@ use crate::service::llm::prefs::{AiMissing, AiPrefs};
 use crate::service::llm::{HttpProvider, ProviderKind};
 use crate::store::SharedStore;
 use crate::store::frame_cache::ChangeCached;
-use degenview_doji::agent::{self, Ended, Model, ModelError, Progress, ToolHost};
-use degenview_doji::chat::{AttachError, Attachment, Conversation, Message, Mode};
+use degenview_doji::agent::{self, Ended, Limit, MAX_STEPS, Model, ModelError, Progress, ToolHost};
+use degenview_doji::chat::{
+    AttachError, Attachment, Conversation, Message, Mode, ToolCall, ToolResult,
+};
 use degenview_doji::history::History;
 use degenview_doji::prompt;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -70,6 +72,7 @@ pub enum Problem {
     ClaudeOld,
     /// Claude Code is installed but not signed in.
     ClaudeSignedOut,
+    ClaudeOtherRoute,
     /// Anything else, in our own words.
     Other(String),
 }
@@ -253,7 +256,7 @@ impl DojiHost {
     }
 
     pub fn source(&self) -> Source {
-        if self.ai_prefs().claude_code {
+        if self.ai_prefs().claude_code && self.has_claude() {
             Source::ClaudeCode
         } else {
             Source::Api
@@ -264,7 +267,7 @@ impl DojiHost {
     /// of Settings ▸ AI.
     pub fn engine_label(&self) -> String {
         let prefs = self.ai_prefs();
-        let (title, model) = if prefs.claude_code {
+        let (title, model) = if self.source() == Source::ClaudeCode {
             ("Claude Code", prefs.claude_model.clone())
         } else {
             (prefs.provider.title(), prefs.model(prefs.provider))
@@ -278,7 +281,7 @@ impl DojiHost {
 
     /// Whether Claude Code can be chosen at all in this build.
     pub fn has_claude(&self) -> bool {
-        self.claude.is_some()
+        self.claude_status().is_some()
     }
 
     /// What is known of Claude Code, where it can be run at all.
@@ -473,7 +476,12 @@ impl DojiHost {
         }
         let files = std::mem::take(&mut self.attachments);
         self.attach_error = None;
-        self.send_with(&text, files);
+        if !self.send_with(&text, files.clone()) {
+            // It did not go out (a refused Keychain, tools that would not start): nothing the
+            // user typed or attached is thrown away.
+            self.draft = text;
+            self.attachments = files;
+        }
     }
 
     pub fn history_open(&self) -> bool {
@@ -546,10 +554,10 @@ impl DojiHost {
 
     /// Sends `text` as the next message of this chat, with `files` attached. Does nothing while a
     /// request runs or when there is nothing to send.
-    pub fn send_with(&mut self, text: &str, files: Vec<Attachment>) {
+    pub fn send_with(&mut self, text: &str, files: Vec<Attachment>) -> bool {
         let text = text.trim();
         if text.is_empty() || self.run.is_some() {
-            return;
+            return false;
         }
         let typed = text.to_owned();
         let claude = match (self.source(), &self.claude) {
@@ -561,7 +569,7 @@ impl DojiHost {
                             .items
                             .push(Item::Notice(Notice::Setup(problem.text())));
                     }
-                    return;
+                    return false;
                 }
             },
             _ => None,
@@ -573,7 +581,7 @@ impl DojiHost {
                     self.view
                         .items
                         .push(Item::Notice(Notice::Setup(problem.text())));
-                    return;
+                    return false;
                 }
             }
         } else {
@@ -588,12 +596,12 @@ impl DojiHost {
                 Ok(tools) => self.tools = Some(tools),
                 Err(reason) => {
                     self.view.items.push(Item::Notice(Notice::Failed(reason)));
-                    return;
+                    return false;
                 }
             }
         }
         let Some(tools) = self.tools.clone() else {
-            return;
+            return false;
         };
         tools.set_mode(self.mode);
         // A chat that ended mid-call (a crash, a stopped run) is made whole before it goes on.
@@ -646,6 +654,7 @@ impl DojiHost {
                         &mut emit,
                     ),
                     (None, Some((link, path))) => {
+                        let mut log = ClaudeLog::default();
                         let result = claude_turn(
                             &process,
                             &link,
@@ -659,12 +668,15 @@ impl DojiHost {
                                 text,
                             },
                             &flag,
-                            &mut emit,
+                            &mut |progress| {
+                                // Claude Code runs its own loop: ours counts its steps here.
+                                if log.take(&progress) > MAX_STEPS {
+                                    flag.store(true, Ordering::Relaxed);
+                                }
+                                emit(progress);
+                            },
                         );
-                        if let Ok(ended) = &result {
-                            conversation.push(Message::assistant(&ended.text, &[]));
-                        }
-                        result
+                        log.finish(&mut conversation, result)
                     }
                     (None, None) => Err(ModelError::Failed("No model is set up.".to_owned())),
                 };
@@ -675,13 +687,14 @@ impl DojiHost {
             self.view.items.push(Item::Notice(Notice::Failed(
                 "Could not start the request.".to_owned(),
             )));
-            return;
+            return true;
         }
         self.run = Some(Run {
             events,
             cancel,
             stopping: false,
         });
+        true
     }
 
     /// Asks the request to stop. It ends when the model or the tool in hand next yields; its
@@ -789,6 +802,7 @@ pub fn claude_problem(status: &ClaudeStatus) -> Option<Problem> {
         ClaudeStatus::Missing => Some(Problem::ClaudeMissing),
         ClaudeStatus::TooOld(_) => Some(Problem::ClaudeOld),
         ClaudeStatus::SignedOut => Some(Problem::ClaudeSignedOut),
+        ClaudeStatus::OtherRoute => Some(Problem::ClaudeOtherRoute),
     }
 }
 
@@ -810,7 +824,93 @@ impl Problem {
             Self::ClaudeMissing => "Claude Code was not found on this Mac.".to_owned(),
             Self::ClaudeOld => "Update Claude Code to use it here.".to_owned(),
             Self::ClaudeSignedOut => "Sign in to Claude Code: run `claude auth login`.".to_owned(),
+            Self::ClaudeOtherRoute => {
+                "Claude Code is not set to use your Claude subscription.".to_owned()
+            }
             Self::Other(text) => text.clone(),
+        }
+    }
+}
+
+/// What a turn through Claude Code did. Its tool calls are kept in the chat like our own loop's,
+/// so a reopened chat shows them and a later request knows what was already changed.
+#[derive(Default)]
+struct ClaudeLog {
+    messages: Vec<Message>,
+    said: String,
+    calls: Vec<ToolCall>,
+    results: Vec<ToolResult>,
+    steps: usize,
+}
+
+impl ClaudeLog {
+    /// Takes in one report and returns how many tools have been called.
+    fn take(&mut self, progress: &Progress) -> usize {
+        match progress {
+            Progress::Said(text) => {
+                self.flush();
+                self.said.clone_from(text);
+            }
+            Progress::ToolStarted { id, name, .. } => {
+                self.steps += 1;
+                self.calls.push(ToolCall {
+                    id: id.clone(),
+                    name: name.clone(),
+                    // The stream does not carry the arguments when a call starts.
+                    input: serde_json::json!({}),
+                });
+            }
+            Progress::ToolDone {
+                id, ok, content, ..
+            } => self.results.push(ToolResult {
+                id: id.clone(),
+                content: content.clone(),
+                images: Vec::new(),
+                is_error: !ok,
+            }),
+            Progress::Text(_) => {}
+        }
+        self.steps
+    }
+
+    fn flush(&mut self) {
+        if !self.said.trim().is_empty() || !self.calls.is_empty() {
+            self.messages
+                .push(Message::assistant(&self.said, &self.calls));
+        }
+        if !self.results.is_empty() {
+            self.messages
+                .push(Message::tool_results(std::mem::take(&mut self.results)));
+        }
+        self.said.clear();
+        self.calls.clear();
+    }
+
+    /// Puts the turn into the chat, however it ended.
+    fn finish(
+        mut self,
+        conversation: &mut Conversation,
+        result: Result<Ended, ModelError>,
+    ) -> Result<Ended, ModelError> {
+        self.flush();
+        let over = self.steps > MAX_STEPS;
+        for message in self.messages {
+            conversation.push(message);
+        }
+        match result {
+            Ok(ended) => {
+                if !ended.text.trim().is_empty() {
+                    conversation.push(Message::assistant(&ended.text, &[]));
+                }
+                Ok(ended)
+            }
+            // Stopped by the step check-in, not by the user.
+            Err(ModelError::Cancelled) if over => Ok(Ended {
+                text: String::new(),
+                truncated: false,
+                limit: Some(Limit::Steps),
+            }),
+            Err(error) => Err(error),
         }
     }
 }

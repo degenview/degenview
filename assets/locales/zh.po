@@ -1052,6 +1052,10 @@ msgstr "添加文件…"
 msgid "Add a header"
 msgstr "添加请求头"
 
+#: src/model/mcp/mod.rs
+msgid "Add a new saved script to your library."
+msgstr "向脚本库添加一个新的已保存脚本。"
+
 #: src/ui/alert/editor.rs src/ui/alert/pine_editor.rs
 #: src/ui/portfolio/transaction_editor.rs
 msgid "Add a note (optional)"
@@ -1634,6 +1638,10 @@ msgstr "允许“{client}”从图表上移除脚本吗？"
 #: src/model/mcp/operation.rs
 msgid "Allow “{client}” to remove an indicator from a chart?"
 msgstr "允许“{client}”从图表上移除指标吗？"
+
+#: src/model/mcp/operation.rs
+msgid "Allow “{client}” to remove from a watchlist?"
+msgstr "允许“{client}”从自选列表中移除项目吗？"
 
 #: src/model/mcp/operation.rs
 msgid "Allow “{client}” to resume a price alert?"
@@ -9200,7 +9208,7 @@ msgstr "无法保护 MCP 凭据免遭这台 Mac 上数据库的改动（{error}�
 msgid ""
 "MCP credentials cannot be protected against edits to the database on this "
 "computer ({error})"
-msgstr "无法保护 MCP 凭据免遭这台电脑 上数据库的改动（{error}）"
+msgstr "无法保护 MCP 凭据免遭这台电脑上数据库的改动（{error}）"
 
 #: src/ui/settings/mcp/security.rs
 msgid "Made when you apply an address"
@@ -12981,6 +12989,10 @@ msgstr "从最近记录中移除"
 
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Remove from Watchlist"
+msgstr "从自选列表移除"
+
+#: src/model/mcp/operation.rs
+msgid "Remove from a watchlist"
 msgstr "从自选列表移除"
 
 #: src/model/chart/context/mod.rs src/ui/chart/indicator_picker/mod.rs
@@ -16766,6 +16778,10 @@ msgstr "回复达到了模型的长度上限，脚本被截断。试着提出更
 msgid "The request stopped before it answered"
 msgstr "请求在得到响应前中断"
 
+#: src/service/llm/report.rs
+msgid "The request was declined"
+msgstr "请求被拒绝"
+
 #: src/ui/chart/settings/canvas.rs
 msgid "The room around the price range."
 msgstr "价格区间周围的留白。"
@@ -18882,7 +18898,7 @@ msgstr "已连接的客户端请求 DegenView 执行的操作，最新的在前�
 msgid ""
 "What connected clients asked DegenView to do, newest first. Kept on this "
 "computer only, and holds ids and results, never what a request contained."
-msgstr "已连接的客户端请求 DegenView 执行的操作，最新的在前。仅保存在这台电脑 上，只记录 ID 和结果，不含请求的具体内容。"
+msgstr "已连接的客户端请求 DegenView 执行的操作，最新的在前。仅保存在这台电脑上，只记录 ID 和结果，不含请求的具体内容。"
 
 #: src/ui/mcp/activity.rs
 msgid "What connected clients asked DegenView to do. Kept on this Mac only; it holds ids and results, never what a request contained."
@@ -18892,7 +18908,7 @@ msgstr "已连接的客户端请求 DegenView 执行的操作。仅保存在这�
 msgid ""
 "What connected clients asked DegenView to do. Kept on this computer only; it "
 "holds ids and results, never what a request contained."
-msgstr "已连接的客户端请求 DegenView 执行的操作。仅保存在这台电脑 上，只记录 ID 和结果，不含请求的具体内容。"
+msgstr "已连接的客户端请求 DegenView 执行的操作。仅保存在这台电脑上，只记录 ID 和结果，不含请求的具体内容。"
 
 #: src/pine_studio/ai/panel.rs
 msgid "What could go wrong with this logic?"
@@ -21581,6 +21597,16 @@ msgid "“{name}” with {count} market"
 msgid_plural "“{name}” with {count} markets"
 msgstr[0] "“{name}”（{count} 个市场）"
 
+#: src/host/mcp/confirmation.rs
+msgid "“{name}”: {count} market"
+msgid_plural "“{name}”: {count} markets"
+msgstr[0] "“{name}”：{count} 个市场"
+
+#: src/host/mcp/confirmation.rs
+msgid "“{name}”: {count} section"
+msgid_plural "“{name}”: {count} sections"
+msgstr[0] "“{name}”：{count} 个分区"
+
 #: src/pine_studio/editor/navigation.rs
 msgid "↑↓  navigate      ↵  open      esc  close"
 msgstr "↑↓  导航      ↵  打开      esc  关闭"
@@ -22930,6 +22956,10 @@ msgstr "从美国证监会加载财报日期和公司申报文件。"
 #: src/ui/fundamentals/event_popover.rs
 msgid "Not yet reported"
 msgstr "尚未披露"
+
+#: src/ui/settings/ai.rs
+msgid "Not your subscription"
+msgstr "不是你的订阅"
 
 #: src/ui/fundamentals/event_popover.rs
 msgid "Open SEC filing ({form})"
@@ -25319,6 +25349,10 @@ msgid "Create and edit watchlists"
 msgstr "创建和编辑自选列表"
 
 #: src/model/mcp/mod.rs
+msgid "Create new scripts"
+msgstr "创建新脚本"
+
+#: src/model/mcp/mod.rs
 msgid "Create price alerts"
 msgstr "创建价格提醒"
 
@@ -25805,7 +25839,7 @@ msgstr "此版本无法使用 Claude Code。"
 
 #: src/ui/doji/
 msgid "Claude Code was not found on this computer."
-msgstr "在这台电脑 上找不到 Claude Code。"
+msgstr "在这台电脑上找不到 Claude Code。"
 
 #: src/ui/doji/
 msgid "Sign in to Claude Code: run `claude auth login`."
@@ -25813,7 +25847,7 @@ msgstr "请登录 Claude Code：运行 `claude auth login`。"
 
 #: src/ui/doji/
 msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to Anthropic by the Claude Code on this computer, under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key instead."
-msgstr "你的消息以及 Doji 为回答而读取的内容（价格、绘图、脚本和图表图片）会由这台电脑 上的 Claude Code 使用你自己的 Claude 登录发送给 Anthropic，Doji 不会看到也不会保存该登录。订阅可用于什么由 Anthropic 决定：如有疑问，请改用 API 密钥。"
+msgstr "你的消息以及 Doji 为回答而读取的内容（价格、绘图、脚本和图表图片）会由这台电脑上的 Claude Code 使用你自己的 Claude 登录发送给 Anthropic，Doji 不会看到也不会保存该登录。订阅可用于什么由 Anthropic 决定：如有疑问，请改用 API 密钥。"
 
 #: src/ui/doji/transcript.rs
 msgid "Asked"
@@ -25959,6 +25993,17 @@ msgstr "Claude Code {version} 已安装并登录（{path}）。"
 #: src/ui/settings/ai.rs
 msgid "Claude Code is installed but not signed in. Run `claude auth login` in Terminal, then check again."
 msgstr "Claude Code 已安装但未登录。请在终端中运行 `claude auth login`，然后再次检查。"
+
+#: src/ui/doji/transcript.rs
+msgid "Claude Code is not set to use your Claude subscription."
+msgstr "Claude Code 未设置为使用你的 Claude 订阅。"
+
+#: src/ui/settings/ai.rs
+msgid ""
+"Claude Code is set to answer through a cloud provider, a gateway or an API "
+"key. Run `claude auth login` with your Claude account and remove that setup, "
+"then check again."
+msgstr "Claude Code 当前设置为通过云服务商、网关或 API 密钥回答。请用你的 Claude 账户运行 `claude auth login`，移除该设置后再检查一次。"
 
 #: src/ui/settings/ai.rs
 msgid "Claude Code was not found. Install it, run `claude auth login`, then check again."

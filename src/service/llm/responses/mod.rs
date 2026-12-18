@@ -86,6 +86,15 @@ fn push_message(out: &mut Vec<Value>, message: &ChatMessage) {
         }
         return;
     }
+    // A turn with reasoning goes back as the items it came as, in their order: a call without
+    // the reasoning that led to it loses the model its thread.
+    if let (Role::Assistant, Some(items)) = (
+        message.role,
+        message.provider.as_ref().and_then(|p| p.data.as_array()),
+    ) {
+        out.extend(items.iter().cloned());
+        return;
+    }
     let role = match message.role {
         Role::User => "user",
         Role::Assistant => "assistant",
@@ -117,6 +126,8 @@ pub struct ResponsesDecoder {
     finish: Option<bool>,
     /// Calls by their place in the reply's output.
     calls: BTreeMap<u64, PendingCall>,
+    /// The finished output items, by their place.
+    items: BTreeMap<u64, Value>,
 }
 
 impl ResponsesDecoder {
@@ -169,6 +180,15 @@ impl Decoder for ResponsesDecoder {
             }),
             "response.output_item.added" | "response.output_item.done" => {
                 self.take_item(&value);
+                if kind == "response.output_item.done"
+                    && let Some(item) = value.get("item")
+                {
+                    let index = value
+                        .get("output_index")
+                        .and_then(Value::as_u64)
+                        .unwrap_or(0);
+                    self.items.insert(index, item.clone());
+                }
                 Ok(Step::Skip)
             }
             "response.function_call_arguments.delta" => {
@@ -186,6 +206,9 @@ impl Decoder for ResponsesDecoder {
                     .pointer("/response/incomplete_details/reason")
                     .and_then(Value::as_str);
                 // Cut at the limit; a filter or anything else is not a reply to build on.
+                if reason == Some("content_filter") {
+                    return Err(LlmError::Refused("content_filter".to_owned()));
+                }
                 if reason.is_some_and(|reason| reason != "max_output_tokens") {
                     return Err(LlmError::Protocol(format!(
                         "The reply was stopped: {}.",
@@ -230,6 +253,30 @@ impl Decoder for ResponsesDecoder {
                 super::make_call(id, call.name, &call.arguments)
             })
             .collect()
+    }
+
+    fn take_data(&mut self) -> Option<Value> {
+        let mut items: Vec<Value> = std::mem::take(&mut self.items).into_values().collect();
+        let kind = |item: &Value| item.get("type").and_then(Value::as_str).map(str::to_owned);
+        let mut reasoned = false;
+        for item in &mut items {
+            match kind(item).as_deref() {
+                // With nothing stored on their side, reasoning can go back only encrypted.
+                Some("reasoning") => {
+                    item.get("encrypted_content").and_then(Value::as_str)?;
+                    reasoned = true;
+                }
+                Some("function_call") => {
+                    let arguments = item.get("arguments").and_then(Value::as_str);
+                    if super::parse_arguments(arguments.unwrap_or("")).is_err() {
+                        item["arguments"] = Value::String("{}".to_owned());
+                    }
+                }
+                _ => {}
+            }
+        }
+        // A cut reply's calls are not run, so its items are not a turn that can be sent back.
+        (reasoned && self.finish == Some(false)).then_some(Value::Array(items))
     }
 }
 

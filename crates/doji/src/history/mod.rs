@@ -68,12 +68,13 @@ impl History {
         self.chats.iter().find(|chat| chat.id == id)
     }
 
-    /// Stores `conversation` under `id` (a new chat or an update), without its pictures and cut to
-    /// [`MAX_CHAT_BYTES`]. An empty conversation is not kept.
+    /// Stores `conversation` under `id` (a new chat or an update), without its pictures or what was
+    /// of use only during a turn, and cut to [`MAX_CHAT_BYTES`]. An empty conversation is not kept.
     pub fn put(&mut self, id: &str, conversation: &Conversation, now_ms: i64) {
         self.chats.retain(|chat| chat.id != id);
         let kept = conversation
             .without_images()
+            .without_turn_data()
             .trimmed(MAX_CHAT_BYTES)
             .repaired();
         if kept.is_empty() {

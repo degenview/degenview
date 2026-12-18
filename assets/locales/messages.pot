@@ -1034,6 +1034,10 @@ msgstr ""
 msgid "Add a header"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Add a new saved script to your library."
+msgstr ""
+
 #: src/ui/alert/editor.rs
 #: src/ui/portfolio/transaction_editor.rs
 msgid "Add a note (optional)"
@@ -1742,6 +1746,10 @@ msgstr ""
 
 #: src/model/mcp/operation.rs
 msgid "Allow “{client}” to remove an indicator from a chart?"
+msgstr ""
+
+#: src/model/mcp/operation.rs
+msgid "Allow “{client}” to remove from a watchlist?"
 msgstr ""
 
 #: src/model/mcp/operation.rs
@@ -4226,6 +4234,17 @@ msgid ""
 msgstr ""
 
 #: src/ui/doji/transcript.rs
+msgid "Claude Code is not set to use your Claude subscription."
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid ""
+"Claude Code is set to answer through a cloud provider, a gateway or an API "
+"key. Run `claude auth login` with your Claude account and remove that setup, "
+"then check again."
+msgstr ""
+
+#: src/ui/doji/transcript.rs
 msgid "Claude Code was not found on this computer."
 msgstr ""
 
@@ -5851,6 +5870,10 @@ msgstr ""
 
 #: src/model/mcp/mod.rs
 msgid "Create and edit watchlists"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Create new scripts"
 msgstr ""
 
 #: src/ui/paper/header.rs
@@ -13536,6 +13559,10 @@ msgstr ""
 msgid "Not yet reported"
 msgstr ""
 
+#: src/ui/settings/ai.rs
+msgid "Not your subscription"
+msgstr ""
+
 #: src/model/drawings/tool.rs
 msgid "Note"
 msgstr ""
@@ -16508,6 +16535,10 @@ msgstr ""
 
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Remove from Watchlist"
+msgstr ""
+
+#: src/model/mcp/operation.rs
+msgid "Remove from a watchlist"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
@@ -21192,6 +21223,11 @@ msgstr ""
 
 #: src/service/provider_message.rs
 msgid "The request stopped before it answered"
+msgstr ""
+
+#: src/service/llm/report.rs
+#: src/ui/doji/transcript.rs
+msgid "The request was declined"
 msgstr ""
 
 #: src/ui/chart/settings/canvas.rs
@@ -27405,6 +27441,18 @@ msgstr ""
 #: src/host/mcp/confirmation.rs
 msgid "“{name}” with {count} market"
 msgid_plural "“{name}” with {count} markets"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/host/mcp/confirmation.rs
+msgid "“{name}”: {count} market"
+msgid_plural "“{name}”: {count} markets"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/host/mcp/confirmation.rs
+msgid "“{name}”: {count} section"
+msgid_plural "“{name}”: {count} sections"
 msgstr[0] ""
 msgstr[1] ""
 

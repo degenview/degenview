@@ -98,6 +98,10 @@ impl Confirm for McpCommand {
         self.domain().gate()
     }
 
+    fn removes(&self) -> bool {
+        self.domain().removes()
+    }
+
     fn plain_summary(&self) -> Option<(Operation, String)> {
         self.domain().plain_summary()
     }

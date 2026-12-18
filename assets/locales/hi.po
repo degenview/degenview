@@ -842,6 +842,10 @@ msgstr "फ़ाइल जोड़ें…"
 msgid "Add a header"
 msgstr "कोई हेडर जोड़ें"
 
+#: src/model/mcp/mod.rs
+msgid "Add a new saved script to your library."
+msgstr "अपनी लाइब्रेरी में नई सहेजी हुई स्क्रिप्ट जोड़ें।"
+
 #: src/ui/alert/editor.rs src/ui/alert/pine_editor.rs
 #: src/ui/portfolio/transaction_editor.rs
 msgid "Add a note (optional)"
@@ -1455,6 +1459,10 @@ msgstr "“{client}” को चार्ट से स्क्रिप्ट
 #: src/model/mcp/operation.rs
 msgid "Allow “{client}” to remove an indicator from a chart?"
 msgstr "“{client}” को चार्ट से इंडिकेटर हटाने की अनुमति दें?"
+
+#: src/model/mcp/operation.rs
+msgid "Allow “{client}” to remove from a watchlist?"
+msgstr "“{client}” को वॉचलिस्ट से हटाने की अनुमति दें?"
 
 #: src/model/mcp/operation.rs
 msgid "Allow “{client}” to resume a price alert?"
@@ -11456,6 +11464,10 @@ msgstr "यहाँ निगरानी नहीं"
 msgid "Not yet reported"
 msgstr "अभी रिपोर्ट नहीं"
 
+#: src/ui/settings/ai.rs
+msgid "Not your subscription"
+msgstr "आपकी सदस्यता नहीं"
+
 #: src/model/drawings/tool.rs
 msgid "Note"
 msgstr "नोट"
@@ -13979,6 +13991,10 @@ msgstr "हालिया सूची से हटाएँ"
 
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Remove from Watchlist"
+msgstr "वॉचलिस्ट से हटाएँ"
+
+#: src/model/mcp/operation.rs
+msgid "Remove from a watchlist"
 msgstr "वॉचलिस्ट से हटाएँ"
 
 #: src/model/chart/context/mod.rs src/ui/chart/indicator_picker/mod.rs
@@ -18095,6 +18111,10 @@ msgstr "जवाब मॉडल की लंबाई सीमा तक प
 #: src/service/provider_message.rs
 msgid "The request stopped before it answered"
 msgstr "जवाब मिलने से पहले ही अनुरोध रुक गया"
+
+#: src/service/llm/report.rs
+msgid "The request was declined"
+msgstr "अनुरोध अस्वीकार कर दिया गया"
 
 #: src/ui/chart/settings/canvas.rs
 msgid "The room around the price range."
@@ -23538,6 +23558,18 @@ msgid_plural "“{name}” with {count} markets"
 msgstr[0] "“{name}”, {count} मार्केट के साथ"
 msgstr[1] "“{name}”, {count} मार्केट के साथ"
 
+#: src/host/mcp/confirmation.rs
+msgid "“{name}”: {count} market"
+msgid_plural "“{name}”: {count} markets"
+msgstr[0] "“{name}”: {count} मार्केट"
+msgstr[1] "“{name}”: {count} मार्केट"
+
+#: src/host/mcp/confirmation.rs
+msgid "“{name}”: {count} section"
+msgid_plural "“{name}”: {count} sections"
+msgstr[0] "“{name}”: {count} सेक्शन"
+msgstr[1] "“{name}”: {count} सेक्शन"
+
 #: src/pine_studio/editor/navigation.rs
 msgid "↑↓  navigate      ↵  open      esc  close"
 msgstr "↑↓  नेविगेट करें      ↵  खोलें      esc  बंद करें"
@@ -25634,6 +25666,10 @@ msgid "Create and edit watchlists"
 msgstr "वॉचलिस्ट बनाएँ और संपादित करें"
 
 #: src/model/mcp/mod.rs
+msgid "Create new scripts"
+msgstr "नई स्क्रिप्ट बनाएँ"
+
+#: src/model/mcp/mod.rs
 msgid "Create price alerts"
 msgstr "कीमत अलर्ट बनाएँ"
 
@@ -26276,6 +26312,17 @@ msgstr "Claude Code {version} इंस्टॉल है और साइन �
 #: src/ui/settings/ai.rs
 msgid "Claude Code is installed but not signed in. Run `claude auth login` in Terminal, then check again."
 msgstr "Claude Code इंस्टॉल है पर साइन इन नहीं है। Terminal में `claude auth login` चलाएँ, फिर दोबारा जाँचें।"
+
+#: src/ui/doji/transcript.rs
+msgid "Claude Code is not set to use your Claude subscription."
+msgstr "Claude Code आपकी Claude सदस्यता इस्तेमाल करने के लिए सेट नहीं है।"
+
+#: src/ui/settings/ai.rs
+msgid ""
+"Claude Code is set to answer through a cloud provider, a gateway or an API "
+"key. Run `claude auth login` with your Claude account and remove that setup, "
+"then check again."
+msgstr "Claude Code किसी क्लाउड प्रोवाइडर, गेटवे या API कुंजी से जवाब देने के लिए सेट है। अपने Claude खाते से `claude auth login` चलाएँ, वह सेटअप हटाएँ, फिर दोबारा जाँचें।"
 
 #: src/ui/settings/ai.rs
 msgid "Claude Code was not found. Install it, run `claude auth login`, then check again."

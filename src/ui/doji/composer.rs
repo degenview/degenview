@@ -176,8 +176,9 @@ pub(super) fn show(ui: &mut Ui, host: &mut DojiHost, state: &mut State, output: 
                 .max_height(44.0)
                 .auto_shrink([false, true])
                 .show(ui, |ui| {
-                    let response = ui.add_enabled(
-                        !running,
+                    // Open while a request runs, too: the next message can be typed, and the
+                    // box keeps the keyboard from one message to the next.
+                    let response = ui.add(
                         egui::TextEdit::multiline(host.draft())
                             .id(id)
                             .frame(egui::Frame::NONE)

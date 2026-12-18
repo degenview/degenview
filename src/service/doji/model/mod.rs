@@ -5,9 +5,8 @@ use crate::service::llm::{
     ChatMessage, ChatRequest, LlmError, LlmProvider, ProviderKind, Role, Stop as WireStop,
     ToolCall as WireCall, ToolImage, ToolResult as WireResult, ToolSpec as WireSpec,
 };
-use degenview_doji::agent::{Model, ModelError, Reply, Stop, ToolSpec};
+use degenview_doji::agent::{Malformed, Model, ModelError, Reply, Stop, ToolSpec, Turn};
 use degenview_doji::chat::{Block, Conversation, Role as ChatRole, ToolCall};
-use serde_json::Value;
 use std::sync::atomic::AtomicBool;
 
 /// Room for a long answer and for a reasoning model's thinking, which counts against the limit.
@@ -44,10 +43,22 @@ impl Model for ApiModel {
         cancel: &AtomicBool,
         on_text: &mut dyn FnMut(&str),
     ) -> Result<Reply, ModelError> {
+        self.turn_detailed(system, conversation, tools, cancel, on_text)
+            .map(|turn| turn.reply)
+    }
+
+    fn turn_detailed(
+        &self,
+        system: &str,
+        conversation: &Conversation,
+        tools: &[ToolSpec],
+        cancel: &AtomicBool,
+        on_text: &mut dyn FnMut(&str),
+    ) -> Result<Turn, ModelError> {
         let request = ChatRequest {
             model: self.model.clone(),
             system: system.to_owned(),
-            messages: to_wire(conversation, self.pictures),
+            messages: to_wire(&conversation.for_sending(), self.pictures),
             max_tokens: MAX_REPLY_TOKENS,
             tools: tools
                 .iter()
@@ -58,32 +69,48 @@ impl Model for ApiModel {
                 })
                 .collect(),
         };
-        let reply = self
-            .provider
-            .stream_turn(&request, cancel, on_text)
-            .map_err(failed)?;
-        Ok(Reply {
-            text: reply.text,
-            calls: reply
-                .calls
-                .into_iter()
-                .map(|call| ToolCall {
+        let (reply, provider) = match self.provider.stream_turn_keeping(&request, cancel, on_text) {
+            Ok(turn) => turn,
+            // A turn of its own kind, not a failure: the chat must not send this again.
+            Err(error @ LlmError::Refused(_)) => {
+                return Ok(Turn::from(Reply {
+                    text: error.report().copy_text(),
+                    calls: Vec::new(),
+                    stop: Stop::Refused,
+                }));
+            }
+            Err(error) => return Err(failed(error)),
+        };
+        let mut malformed = Vec::new();
+        let calls = reply
+            .calls
+            .into_iter()
+            .map(|call| {
+                if let Some(why) = call.malformed {
+                    malformed.push(Malformed {
+                        id: call.id.clone(),
+                        why,
+                    });
+                }
+                ToolCall {
                     id: call.id,
                     name: call.name,
-                    // A call whose arguments were not a JSON object has no input; the tool host
-                    // tells the model so.
-                    input: if call.malformed.is_some() {
-                        Value::Null
-                    } else {
-                        call.input
-                    },
-                })
-                .collect(),
-            stop: match reply.stop {
-                WireStop::End => Stop::End,
-                WireStop::ToolUse => Stop::ToolUse,
-                WireStop::MaxTokens => Stop::MaxTokens,
+                    input: call.input,
+                }
+            })
+            .collect();
+        Ok(Turn {
+            reply: Reply {
+                text: reply.text,
+                calls,
+                stop: match reply.stop {
+                    WireStop::End => Stop::End,
+                    WireStop::ToolUse => Stop::ToolUse,
+                    WireStop::MaxTokens => Stop::MaxTokens,
+                },
             },
+            provider,
+            malformed,
         })
     }
 }
@@ -118,6 +145,7 @@ fn to_wire(conversation: &Conversation, pictures: bool) -> Vec<ChatMessage> {
                         })
                         .collect();
                     ChatMessage::assistant_calling(text, calls)
+                        .with_provider(message.provider.clone())
                 }
                 ChatRole::User => {
                     // What the user typed and the files that came with it.
@@ -135,6 +163,7 @@ fn to_wire(conversation: &Conversation, pictures: bool) -> Vec<ChatMessage> {
                         content: text,
                         tool_calls: Vec::new(),
                         tool_results: results,
+                        provider: None,
                     }
                 }
             }

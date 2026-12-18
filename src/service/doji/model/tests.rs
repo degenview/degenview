@@ -61,6 +61,21 @@ impl LlmProvider for Shared {
         self.0.stream_turn(request, cancel, on_text)
     }
 
+    fn stream_turn_keeping(
+        &self,
+        request: &ChatRequest,
+        cancel: &AtomicBool,
+        on_text: &mut dyn FnMut(&str),
+    ) -> Result<
+        (
+            crate::service::llm::TurnReply,
+            Option<crate::service::llm::ProviderData>,
+        ),
+        LlmError,
+    > {
+        self.0.stream_turn_keeping(request, cancel, on_text)
+    }
+
     fn list_models(&self) -> Result<Vec<String>, LlmError> {
         self.0.list_models()
     }
@@ -156,21 +171,96 @@ fn a_call_comes_back_with_its_arguments_and_the_turn_says_it_wants_the_answer() 
     assert_eq!(reply.calls[0].input, json!({"workspace_id": "1"}));
 }
 
-#[test]
-fn a_call_whose_arguments_were_not_an_object_has_no_input() {
-    let mut turn = Scripted::call("c1", "degenview_list_charts", json!({}));
-    turn.calls[0].malformed = Some("not an object".to_owned());
-    let (model, _) = model(ProviderKind::OpenAi, vec![Ok(turn)]);
-    let reply = model
-        .turn(
+fn detailed(model: &ApiModel, conversation: &Conversation) -> Turn {
+    model
+        .turn_detailed(
             "s",
-            &conversation(false),
+            conversation,
             &[spec()],
             &AtomicBool::new(false),
             &mut |_| {},
         )
-        .unwrap();
-    assert_eq!(reply.calls[0].input, Value::Null);
+        .unwrap()
+}
+
+#[test]
+fn a_call_whose_arguments_were_not_an_object_keeps_an_empty_one_and_says_why() {
+    let mut turn = Scripted::call("c1", "degenview_list_charts", json!({}));
+    turn.calls[0].malformed = Some("not an object".to_owned());
+    let (model, _) = model(ProviderKind::OpenAi, vec![Ok(turn)]);
+    let turn = detailed(&model, &conversation(false));
+    // Stored and replayed as it is, so it must be something every provider takes.
+    assert_eq!(turn.reply.calls[0].input, json!({}));
+    assert_eq!(
+        turn.malformed,
+        vec![Malformed {
+            id: "c1".to_owned(),
+            why: "not an object".to_owned()
+        }]
+    );
+}
+
+#[test]
+fn the_providers_data_comes_with_the_turn_and_goes_back_with_it() {
+    let data = crate::service::llm::ProviderData {
+        source: "s".to_owned(),
+        this_turn_only: true,
+        data: json!([{"type": "thinking"}]),
+    };
+    let mut scripted = Scripted::say("ok");
+    scripted.data = Some(data.clone());
+    let (model, seen) = model(ProviderKind::Anthropic, vec![Ok(scripted)]);
+    let mut chat = conversation(false);
+    chat.messages[1].provider = Some(data.clone());
+    assert_eq!(detailed(&model, &chat).provider, Some(data.clone()));
+    assert_eq!(
+        seen.requests.lock().unwrap()[0].messages[1].provider,
+        Some(data)
+    );
+}
+
+#[test]
+fn a_refusal_is_a_turn_of_its_own_kind() {
+    let (model, _) = model(
+        ProviderKind::Anthropic,
+        vec![Err(LlmError::Refused("cyber".to_owned()))],
+    );
+    let turn = detailed(&model, &conversation(false));
+    assert_eq!(turn.reply.stop, Stop::Refused);
+    assert!(turn.reply.text.contains("cyber"), "{}", turn.reply.text);
+    assert!(turn.reply.calls.is_empty());
+}
+
+#[test]
+fn a_long_chat_is_cut_before_it_is_sent() {
+    let (model, seen) = model(ProviderKind::OpenAi, vec![Ok(Scripted::say("ok"))]);
+    let mut chat = Conversation::default();
+    chat.push(Message::user("go"));
+    for n in 0..10 {
+        let call = ToolCall {
+            id: format!("c{n}"),
+            name: "degenview_get_candles".to_owned(),
+            input: json!({}),
+        };
+        chat.push(Message::assistant("", std::slice::from_ref(&call)));
+        chat.push(Message::tool_results(vec![ToolResult {
+            id: call.id,
+            content: "x".repeat(60_000),
+            images: Vec::new(),
+            is_error: false,
+        }]));
+    }
+    detailed(&model, &chat);
+    let requests = seen.requests.lock().unwrap();
+    let answers: Vec<&str> = requests[0]
+        .messages
+        .iter()
+        .flat_map(|m| &m.tool_results)
+        .map(|r| r.content.as_str())
+        .collect();
+    assert_eq!(answers.len(), 10);
+    assert_eq!(answers[0], degenview_doji::chat::REMOVED_RESULT);
+    assert_eq!(answers[9].len(), 60_000);
 }
 
 #[test]

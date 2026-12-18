@@ -60,14 +60,15 @@ calls. Each request starts its own process, told what was said so far.
 `ProviderKind` is `OpenAi`, `Anthropic`, `Compatible` (any host that copies OpenAI's chat
 completions API at an address the user types: Ollama, LM Studio, ...) and six hosted services that
 copy the chat completions API with a built-in address, a suggested model and a "Get API Key" page, so
-the user only pastes a key: `DeepSeek` (`api.deepseek.com/v1`, `deepseek-chat`), `Gemini`
-(`generativelanguage.googleapis.com/v1beta/openai`, `gemini-2.5-flash`), `Xai` (`api.x.ai/v1`,
-`grok-4`), `Mistral` (`api.mistral.ai/v1`, `mistral-large-latest`), `Groq`
+the user only pastes a key: `DeepSeek` (`api.deepseek.com/v1`, `deepseek-flash`), `Gemini`
+(`generativelanguage.googleapis.com/v1beta/openai`, `gemini-3.8-flash`), `Xai` (`api.x.ai/v1`,
+`grok-4.7`), `Mistral` (`api.mistral.ai/v1`, `mistral-large-latest`), `Groq`
 (`api.groq.com/openai/v1`, `openai/gpt-oss-120b`) and `OpenRouter` (`openrouter.ai/api/v1`,
 `openrouter/auto`). Each has its own Keychain account (`kind.key()`) and variable
 (`DEGENVIEW_<NAME>_KEY`), and its model is kept in `AiPrefs.other_models` by that key. The
-addresses and model names were written from memory of each provider's docs and are **not verified
-against live accounts**; a model name can still be typed, and loading the list checks the key. Only
+addresses were written from memory of each provider's docs, the model names checked against them in
+December 2026, and neither is **verified against live accounts**; OpenAI's suggested model is
+`gpt-6.2-sol`; a model name can still be typed, and loading the list checks the key. Only
 OpenAI, Anthropic, Gemini and xAI are sent pictures (`reads_pictures`).
 
 - OpenAI: `POST {base}/responses` (`service/llm/responses`), `Authorization: Bearer`, the system
@@ -84,7 +85,49 @@ OpenAI, Anthropic, Gemini and xAI are sent pictures (`reads_pictures`).
 - Both stream server-sent events. `sse::read_events` frames them; `openai::OpenAiDecoder` and
   `anthropic::AnthropicDecoder` turn frames into text. A stream that ends without the provider's
   closing frame is an error, never a half reply that looks complete.
-- The model list (`service/llm/models.rs`: `GET /models`, `GET /v1/models`) spends no tokens.
+- The model list (`service/llm/models.rs`: `GET /models`, `GET /v1/models?limit=1000`) spends no
+  tokens.
+
+## What goes back with a turn
+
+A provider may send, beside a reply's words and calls, something only it can read that it wants back.
+It is kept as `ProviderData` on the assistant message (`degenview_doji::chat`), one opaque value with
+its source (provider, address and model), and `HttpProvider` sends it to that source only.
+
+| Provider | Kept | Sent back |
+| --- | --- | --- |
+| Anthropic | the whole content, when it has `thinking` or `redacted_thinking` blocks | within the tool loop that made it |
+| OpenAI (Responses) | the output items, when reasoning came encrypted | for the rest of the chat |
+| DeepSeek | `reasoning_content` | for the rest of the chat |
+| Gemini | each call's `extra_content` (the thought signature) | for the rest of the chat |
+| Mistral | the `thinking` chunks of the content | for the rest of the chat |
+| OpenRouter | `reasoning_details`, streamed pieces joined | within the tool loop |
+| Compatible | any of the four fields above | within the tool loop |
+
+- "Within the tool loop" data is never saved with the chat, and is dropped as soon as anything sent
+  before it has changed: Claude's signatures are bound to what preceded them.
+- DeepSeek refuses a request with tools whose history lacks the reasoning of any assistant turn
+  (one another model wrote, say), so thinking is switched off for such a request. Pine Studio's
+  history keeps only words, so its later requests run without thinking.
+- Claude Sonnet 5.5 and later send their notes between tool calls as thinking, with no text unless
+  the request asks for it (a beta), so the panel does not show them.
+
+## How a reply can end
+
+- A limit (`length`, `max_tokens`, `model_context_window_exceeded`, `incomplete`): the text is shown as
+  cut off and none of its calls run.
+- A refusal or content filter (`LlmError::Refused`): nothing the model wrote is kept, and in the
+  assistant panel the exchange stays visible but is never sent again (sending it would be refused again).
+- Broken off (`error`, `aborted`, `insufficient_system_resource`): a failed request.
+- A call whose arguments are not a JSON object is stored with `{}`, not run, and answered with why.
+
+## What of a long chat is sent
+
+The chat keeps everything it saved; each request is built from `Conversation::for_sending`
+(`crates/doji/src/chat/sending`). Pictures beyond the newest few go first, then, past about 300 KB of
+text, the oldest large tool results (a note takes their place, so each call keeps its answer), then
+whole old exchanges. Material goes in lumps, so most requests begin like the one before and provider
+caching still works.
 
 ## Rules
 
@@ -160,8 +203,8 @@ answers and asks again until it stops calling. It runs on the request's own thre
   draft is held with `\n` endings whatever the file uses, because the model writes `\n`;
   `match_line_endings` puts the file's own back when the proposal is built.
 - **Limits are in the loop, not the prompt**: 12 calls to the model (`MAX_ROUNDS`; each resends the whole
-  conversation, so this bounds cost), a call repeated with the same arguments three times ends the
-  request, a tool answer is cut at 8,000 characters, `cancel` is checked between rounds and calls.
+  conversation, so this bounds cost), the same call, or the same short run of calls, three times in a
+  row ends the request, a tool answer is cut at 8,000 characters, `cancel` is checked between rounds and calls.
 - **Work is not thrown away.** When a request ends without finishing (the step limit, a repeated call, a
   provider failure part-way) or the user presses Stop, and the draft differs from the script, it is
   offered as a proposal with a `note` ("Incomplete. It used all 12 steps without finishing.", "Stopped
@@ -394,6 +437,6 @@ as one undo step and redo in the editor.
 **Not verified**: the review sheet in a real window (clicking rows and toggles, scrolling a very long
 file, a very small window); clicking a link or the Copy button in a real window (the character-under-pointer
 mapping for links is tested, the click itself is not); using the panel in a real window (typing, Enter to send, focus, scroll feel, the
-Keychain prompt on Send); the suggested default model names (`gpt-5`, `claude-sonnet-5-5`) may need updating;
+Keychain prompt on Send); the suggested default model names (`gpt-6.2-sol`, `claude-sonnet-5-5`) may need updating;
 the Settings page in a real
 window (layout, the eye button, the spinner); the Keychain path on a signed build.

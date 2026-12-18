@@ -39,6 +39,8 @@ pub enum Notice {
     StepLimit,
     /// The same call again and again.
     Repeating,
+    /// The model or the provider's filter declined the request, seen again in a saved chat.
+    Declined,
     /// The reply hit the model's token limit.
     Truncated,
     /// A failure, in the provider's own words.
@@ -69,19 +71,8 @@ pub struct View {
 impl View {
     /// The transcript of a saved chat.
     pub fn of(conversation: &Conversation) -> Self {
-        let mut answers: HashMap<&str, (&str, bool, usize)> = HashMap::new();
-        for message in &conversation.messages {
-            for block in &message.blocks {
-                if let Block::ToolResult(result) = block {
-                    answers.insert(
-                        &result.id,
-                        (&result.content, !result.is_error, result.images.len()),
-                    );
-                }
-            }
-        }
         let mut items = Vec::new();
-        for message in &conversation.messages {
+        for (at, message) in conversation.messages.iter().enumerate() {
             let text = message.text();
             match message.role {
                 Role::User if message.is_typed() => {
@@ -97,19 +88,34 @@ impl View {
                     if !text.trim().is_empty() {
                         items.push(Item::User(text));
                     }
+                    if message.refused {
+                        items.push(Item::Notice(Notice::Declined));
+                    }
                 }
                 Role::User => {}
                 Role::Assistant => {
                     if !text.trim().is_empty() {
                         items.push(Item::Assistant(text));
                     }
+                    // A call is answered by the message right after it. Ids are only unique
+                    // within a turn: some servers number them from one again each time.
+                    let answers: HashMap<&str, _> = conversation
+                        .messages
+                        .get(at + 1)
+                        .into_iter()
+                        .flat_map(|next| &next.blocks)
+                        .filter_map(|block| match block {
+                            Block::ToolResult(result) => Some((result.id.as_str(), result)),
+                            _ => None,
+                        })
+                        .collect();
                     for block in &message.blocks {
                         if let Block::ToolUse(call) = block {
                             let state = match answers.get(call.id.as_str()) {
-                                Some((content, ok, images)) => StepState::Done {
-                                    ok: *ok,
-                                    output: output(content),
-                                    images: *images,
+                                Some(result) => StepState::Done {
+                                    ok: !result.is_error,
+                                    output: output(&result.content),
+                                    images: result.images.len(),
                                 },
                                 None => StepState::Done {
                                     ok: false,

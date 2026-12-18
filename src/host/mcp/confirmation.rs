@@ -29,7 +29,7 @@ use crate::model::alert::pine::{ChartKey, PineAlertSubscription};
 use crate::model::mcp::{McpAuditEntry, McpAuditKind, McpAuditOutcome, is_in_app_client};
 use crate::model::paper::{PaperOrderChanges, PaperOrderRequest, PaperOrderType};
 use crate::model::watchlist::new_id;
-use crate::store::watchlist::WatchlistStore;
+use crate::store::watchlist::{ListChanges, WatchlistStore};
 use crate::workspace::ChartWorkspace;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -69,6 +69,14 @@ impl ConfirmationHost {
     /// The user said yes.
     pub fn approve(&mut self, now: Instant, id: u64) {
         if let Some(settled) = self.book.approve(now, id) {
+            self.record(&settled);
+        }
+    }
+
+    /// The one who asked no longer wants the answer: the question goes, and so does a yes that
+    /// was not used yet, so it cannot run a later call.
+    pub fn withdraw(&mut self, id: u64) {
+        if let Some(settled) = self.book.withdraw(id) {
             self.record(&settled);
         }
     }
@@ -221,6 +229,16 @@ impl crate::mcp::inapp::Approvals for HostApprovals {
                 .any(|view| view.id == id)
         })
     }
+
+    fn answered(&self, id: u64) -> bool {
+        self.0.lock().is_ok_and(|host| host.book.answered(id))
+    }
+
+    fn withdraw(&self, id: u64) {
+        if let Ok(mut host) = self.0.lock() {
+            host.withdraw(id);
+        }
+    }
 }
 
 impl ConfirmationHost {
@@ -331,6 +349,31 @@ pub fn delete_watchlist(store: &WatchlistStore, id: u64) -> Result<Summary, McpE
             name = list.name
         ),
     ))
+}
+
+/// Taking markets or sections out of a list, named so the user sees which list and how much.
+pub fn remove_from_watchlist(
+    store: &WatchlistStore,
+    id: u64,
+    changes: &ListChanges,
+) -> Result<Summary, McpError> {
+    let list = super::watchlist::watchlist_by_id(store, id)?;
+    let target = if changes.remove.is_empty() {
+        tr_n!(
+            changes.delete_sections.len(),
+            "“{name}”: {count} section",
+            "“{name}”: {count} sections",
+            name = list.name
+        )
+    } else {
+        tr_n!(
+            changes.remove.len(),
+            "“{name}”: {count} market",
+            "“{name}”: {count} markets",
+            name = list.name
+        )
+    };
+    Ok(Summary::new(Operation::RemoveFromWatchlist, target))
 }
 
 fn chart_label(workspace: &ChartWorkspace, chart_id: u64) -> Result<String, McpError> {

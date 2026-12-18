@@ -250,3 +250,11 @@ fn a_message_carries_a_few_files_and_a_bounded_amount_of_text() {
     let many = vec![small.clone(); MAX_FILES];
     assert_eq!(small.fits_with(&many), Err(AttachError::TooMany));
 }
+
+#[test]
+fn a_reply_with_nothing_in_it_is_not_kept() {
+    let mut chat = Conversation::default();
+    chat.push(Message::user("go"));
+    chat.push(Message::assistant(" \n", &[]));
+    assert_eq!(chat.messages.len(), 1);
+}

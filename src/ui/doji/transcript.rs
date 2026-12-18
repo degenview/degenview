@@ -39,6 +39,9 @@ pub(crate) fn problem_text(problem: &Problem) -> String {
         Problem::ClaudeSignedOut => {
             tr!("Sign in to Claude Code: run `claude auth login`.").to_owned()
         }
+        Problem::ClaudeOtherRoute => {
+            tr!("Claude Code is not set to use your Claude subscription.").to_owned()
+        }
         Problem::Other(text) => text.clone(),
     }
 }
@@ -92,47 +95,49 @@ fn examples(mode: Mode) -> Vec<Example> {
     }
 }
 
-pub(super) fn show(
+/// What Doji needs before it can answer (a key, a sign-in, the disclosure) and what its tools ask,
+/// pinned over the box under whatever the window shows. Not drawn in the chat: a long chat scrolls
+/// to its end, and the list of earlier chats replaces it, either of which would put a question out
+/// of sight while it waits for an answer.
+pub(super) fn pinned(
     ui: &mut Ui,
     host: &mut DojiHost,
-    state: &mut State,
     pending: &[PendingView],
     output: &mut Output,
 ) {
+    let needed =
+        host.problem().is_some() || !host.disclosed() || pending.iter().any(|view| view.in_app);
+    if !needed {
+        return;
+    }
+    egui::Panel::bottom(Id::unique("doji-pinned"))
+        .frame(egui::Frame::NONE)
+        .show_separator_line(false)
+        .resizable(false)
+        .show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 8.0;
+            if let Some(problem) = host.problem()
+                && setup_card(ui, &problem_text(&problem), problem.is_in_settings())
+            {
+                output.open_settings = true;
+            }
+            if !host.disclosed() && disclosure_card(ui, host.source()) {
+                host.set_disclosed();
+            }
+            for question in pending.iter().filter(|view| view.in_app) {
+                if let Some(answer) = approval_card(ui, question) {
+                    output.answer = Some(answer);
+                }
+            }
+            ui.add_space(4.0);
+        });
+}
+
+pub(super) fn show(ui: &mut Ui, host: &mut DojiHost, state: &mut State) {
     let scroll_to_end = std::mem::take(&mut state.scroll_to_end);
     let running = host.is_running();
     let stick = !host.view().items.is_empty() || running;
     let mut draft_example = None;
-    // What Doji needs before it can answer (a key, a sign-in, the disclosure) is pinned under the
-    // chat, not drawn in it: a long chat scrolls to its end, and a card at the top would be out of
-    // sight exactly when the user switches source mid-chat and wonders why Send is grey.
-    let pinned =
-        host.problem().is_some() || !host.disclosed() || pending.iter().any(|view| view.in_app);
-    if pinned {
-        egui::Panel::bottom(Id::unique("doji-pinned"))
-            .frame(egui::Frame::NONE)
-            .show_separator_line(false)
-            .resizable(false)
-            .show(ui, |ui| {
-                ui.spacing_mut().item_spacing.y = 8.0;
-                if let Some(problem) = host.problem()
-                    && setup_card(ui, &problem_text(&problem), problem.is_in_settings())
-                {
-                    output.open_settings = true;
-                }
-                if !host.disclosed() && disclosure_card(ui, host.source()) {
-                    host.set_disclosed();
-                }
-                // A question of the tools waits for an answer: always in sight, never scrolled
-                // away.
-                for question in pending.iter().filter(|view| view.in_app) {
-                    if let Some(answer) = approval_card(ui, question) {
-                        output.answer = Some(answer);
-                    }
-                }
-                ui.add_space(4.0);
-            });
-    }
     {
         ui.with_layout(Layout::top_down(Align::Min), |ui| {
             // The bar takes room of its own: a floating one lies over the bubbles.
@@ -192,7 +197,12 @@ pub(super) fn show(
                         }
                         ui.add_space(8.0);
                         if scroll_to_end {
-                            ui.scroll_to_cursor(Some(Align::BOTTOM));
+                            // At once: a scroll that takes time ends short of what arrived
+                            // meanwhile, and the chat stops following.
+                            ui.scroll_to_cursor_animation(
+                                Some(Align::BOTTOM),
+                                egui::style::ScrollAnimation::none(),
+                            );
                         }
                     });
                 // Scrolled up into the chat: a button to go back down to the latest.
@@ -590,6 +600,11 @@ fn notice_line(ui: &mut Ui, notice: &Notice) {
             Icon::InfoCircle,
             kit::ORANGE,
             tr!("The answer was cut off at the model's limit.").to_owned(),
+        ),
+        Notice::Declined => (
+            Icon::XmarkCircleFill,
+            kit::RED,
+            tr!("The request was declined").to_owned(),
         ),
         Notice::Failed(message) | Notice::Setup(message) => {
             (Icon::XmarkCircleFill, kit::RED, message.clone())

@@ -416,6 +416,7 @@ fn claude_badge(status: &ClaudeStatus) -> (&'static str, Tone) {
     match status {
         ClaudeStatus::Ready { .. } => (tr!("Signed in"), Tone::Good),
         ClaudeStatus::SignedOut => (tr!("Not signed in"), Tone::Warning),
+        ClaudeStatus::OtherRoute => (tr!("Not your subscription"), Tone::Warning),
         ClaudeStatus::Missing => (tr!("Not installed"), Tone::Warning),
         ClaudeStatus::TooOld(_) => (tr!("Needs an update"), Tone::Warning),
         ClaudeStatus::Checking => (tr!("Checking\u{2026}"), Tone::Neutral),
@@ -435,6 +436,9 @@ fn claude_report(status: &ClaudeStatus) -> StatusMessage {
         ClaudeStatus::SignedOut => StatusMessage::error(tr!(
             "Claude Code is installed but not signed in. Run `claude auth login` in Terminal, then check again."
         )),
+        ClaudeStatus::OtherRoute => StatusMessage::error(tr!(
+            "Claude Code is set to answer through a cloud provider, a gateway or an API key. Run `claude auth login` with your Claude account and remove that setup, then check again."
+        )),
         ClaudeStatus::Missing => StatusMessage::error(tr!(
             "Claude Code was not found. Install it, run `claude auth login`, then check again."
         )),
@@ -450,7 +454,11 @@ fn claude_report(status: &ClaudeStatus) -> StatusMessage {
 
 /// Whether Claude Code answers, where it can be run at all.
 fn uses_claude(input: &AiSettingsInput) -> bool {
-    input.doji.is_some() && input.prefs.claude_code
+    input.prefs.claude_code
+        && input
+            .doji
+            .as_ref()
+            .is_some_and(|engine| engine.status != ClaudeStatus::Unavailable)
 }
 
 /// Doji on the user's own Claude subscription: the switch, what was found of Claude Code, and the

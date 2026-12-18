@@ -365,3 +365,147 @@ fn pictures_from_a_tool_reach_the_chat_and_the_progress() {
     };
     assert_eq!(result.images.len(), 1);
 }
+
+#[test]
+fn looking_again_after_each_change_is_not_repeating() {
+    let turn =
+        |n: usize, name: &str, input: Value| calling("", vec![call(&format!("c{n}"), name, input)]);
+    let look = || json!({"chart_id": "1"});
+    let model = Scripted::new(vec![
+        turn(0, "draw", json!({"n": 0})),
+        turn(1, "snapshot", look()),
+        turn(2, "fix", json!({"n": 1})),
+        turn(3, "snapshot", look()),
+        turn(4, "fix", json!({"n": 2})),
+        turn(5, "snapshot", look()),
+        say("Placed."),
+    ]);
+    let tools = Tools::new();
+    let mut chat = start("draw it");
+    let (result, _) = go(&model, &tools, &mut chat, &AtomicBool::new(false));
+    assert_eq!(result.unwrap().limit, None);
+    assert_eq!(tools.ran.borrow().len(), 6);
+}
+
+#[test]
+fn what_was_said_before_the_call_that_ends_a_loop_is_reported_once() {
+    let turns = (0..MAX_REPEATS)
+        .map(|n| calling("Looking.", vec![call(&format!("c{n}"), "poll", json!({}))]))
+        .collect();
+    let model = Scripted::new(turns);
+    let mut chat = start("go");
+    let (result, seen) = go(&model, &Tools::new(), &mut chat, &AtomicBool::new(false));
+    assert_eq!(result.unwrap().text, "");
+    let said = seen
+        .iter()
+        .filter(|p| matches!(p, Progress::Said(_)))
+        .count();
+    assert_eq!(said, MAX_REPEATS);
+}
+
+/// A model that says more about its turns than a `Reply` holds.
+struct Detailed(RefCell<VecDeque<Turn>>);
+
+impl Model for Detailed {
+    fn turn(
+        &self,
+        _: &str,
+        _: &Conversation,
+        _: &[ToolSpec],
+        _: &AtomicBool,
+        _: &mut dyn FnMut(&str),
+    ) -> Result<Reply, ModelError> {
+        unreachable!("the loop asks for the detailed turn")
+    }
+
+    fn turn_detailed(
+        &self,
+        _: &str,
+        _: &Conversation,
+        _: &[ToolSpec],
+        _: &AtomicBool,
+        _: &mut dyn FnMut(&str),
+    ) -> Result<Turn, ModelError> {
+        Ok(self.0.borrow_mut().pop_front().expect("a scripted turn"))
+    }
+}
+
+fn run_detailed(
+    turns: Vec<Turn>,
+    tools: &Tools,
+    chat: &mut Conversation,
+) -> Result<Ended, ModelError> {
+    let model = Detailed(RefCell::new(turns.into()));
+    run(
+        &model,
+        tools,
+        "s",
+        chat,
+        &AtomicBool::new(false),
+        &mut |_| {},
+    )
+}
+
+#[test]
+fn the_providers_data_stays_on_the_turn_it_came_with() {
+    let data = |note: &str| {
+        Some(crate::chat::ProviderData {
+            source: "s".to_owned(),
+            this_turn_only: false,
+            data: json!(note),
+        })
+    };
+    let mut first = Turn::from(calling("", vec![call("a", "one", json!({}))]).unwrap());
+    first.provider = data("first");
+    let mut last = Turn::from(say("done").unwrap());
+    last.provider = data("last");
+    let mut chat = start("go");
+    run_detailed(vec![first, last], &Tools::new(), &mut chat).unwrap();
+    assert_eq!(chat.messages[1].provider, data("first"));
+    assert_eq!(chat.messages[3].provider, data("last"));
+}
+
+#[test]
+fn a_call_that_could_not_be_read_is_answered_and_not_run() {
+    let mut first = Turn::from(calling("", vec![call("a", "one", json!({}))]).unwrap());
+    first.malformed = vec![Malformed {
+        id: "a".to_owned(),
+        why: "The arguments were not valid JSON.".to_owned(),
+    }];
+    let tools = Tools::new();
+    let mut chat = start("go");
+    run_detailed(
+        vec![first, Turn::from(say("sorry").unwrap())],
+        &tools,
+        &mut chat,
+    )
+    .unwrap();
+    assert!(tools.ran.borrow().is_empty());
+    let Block::ToolResult(result) = &chat.messages[2].blocks[0] else {
+        panic!("no answer");
+    };
+    assert!(result.is_error);
+    assert_eq!(result.content, "The arguments were not valid JSON.");
+}
+
+#[test]
+fn a_declined_request_fails_and_is_not_sent_again() {
+    let model = Scripted::new(vec![
+        calling("", vec![call("a", "one", json!({}))]),
+        Ok(Reply {
+            text: "The request was declined".to_owned(),
+            calls: Vec::new(),
+            stop: Stop::Refused,
+        }),
+    ]);
+    let mut chat = start("go");
+    let (result, _) = go(&model, &Tools::new(), &mut chat, &AtomicBool::new(false));
+    assert_eq!(
+        result.unwrap_err(),
+        ModelError::Failed("The request was declined".to_owned())
+    );
+    chat.push(Message::user("something else"));
+    let sent = chat.for_sending();
+    assert_eq!(sent.messages.len(), 1);
+    assert_eq!(sent.messages[0].text(), "something else");
+}
