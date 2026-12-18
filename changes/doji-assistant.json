@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 9,
+    "text": {
+      "en": "Meet Doji, an AI assistant that floats over your charts. Ask about any open chart, have it draw levels, set alerts and write Pine scripts; it edits scripts in Pine Studio too. It uses your AI key from Settings ▸ AI or your Claude subscription through Claude Code, and asks before deleting anything. Open it from the toolbar or with ⌘J (Ctrl+J).",
+      "de": "Lerne Doji kennen, einen KI-Assistenten über deinen Charts. Frag ihn zu jedem offenen Chart, lass ihn Niveaus zeichnen, Alarme setzen und Pine-Skripte schreiben, auch im Pine Studio. Er nutzt deinen KI-Schlüssel aus Einstellungen ▸ KI oder dein Claude-Abo über Claude Code und fragt, bevor er etwas löscht. Öffne ihn über die Symbolleiste oder mit ⌘J (Strg+J).",
+      "es": "Conoce a Doji, un asistente de IA sobre tus gráficos. Pregúntale por cualquier gráfico abierto y pídele niveles, alertas y scripts de Pine, también en Pine Studio. Usa tu clave de IA de Ajustes ▸ IA o tu suscripción a Claude mediante Claude Code, y pregunta antes de borrar nada. Ábrelo desde la barra de herramientas o con ⌘J (Ctrl+J).",
+      "hi": "Doji से मिलिए, आपके चार्ट के ऊपर तैरने वाला AI असिस्टेंट। किसी भी खुले चार्ट के बारे में पूछें, स्तर बनवाएँ, अलर्ट लगवाएँ और Pine स्क्रिप्ट लिखवाएँ, Pine Studio में भी। यह सेटिंग्स ▸ AI की आपकी AI कुंजी या Claude Code के ज़रिए आपकी Claude सदस्यता इस्तेमाल करता है, और कुछ हटाने से पहले पूछता है। इसे टूलबार से या ⌘J (Ctrl+J) से खोलें।",
+      "pl": "Poznaj Doji, asystenta AI nad twoimi wykresami. Pytaj o dowolny otwarty wykres, każ rysować poziomy, ustawiać alerty i pisać skrypty Pine, także w Pine Studio. Używa twojego klucza AI z Ustawień ▸ AI albo subskrypcji Claude przez Claude Code i pyta, zanim cokolwiek usunie. Otwórz go z paska narzędzi lub przez ⌘J (Ctrl+J).",
+      "ru": "Знакомьтесь: Doji, ИИ-помощник поверх ваших графиков. Спрашивайте о любом открытом графике, просите рисовать уровни, ставить оповещения и писать скрипты Pine, в том числе в Pine Studio. Он использует ваш ключ ИИ из «Настройки ▸ ИИ» или подписку Claude через Claude Code и спрашивает перед удалением. Откройте на панели инструментов или клавишами ⌘J (Ctrl+J).",
+      "zh": "认识 Doji，一个悬浮在图表之上的 AI 助手。询问任意已打开的图表，让它绘制价位、设置提醒、编写 Pine 脚本，在 Pine Studio 中同样可用。它使用你在“设置 ▸ AI”中保存的 AI 密钥，或通过 Claude Code 使用你的 Claude 订阅，删除任何内容前会先征求同意。从工具栏或用 ⌘J（Ctrl+J）打开。",
+      "zh-Hant": "認識 Doji，一個懸浮在圖表之上的 AI 助理。詢問任何已開啟的圖表，讓它繪製價位、設定提醒、編寫 Pine 腳本，在 Pine Studio 中同樣可用。它使用你在「設定 ▸ AI」中儲存的 AI 金鑰，或透過 Claude Code 使用你的 Claude 訂閱，刪除任何內容前會先徵求同意。從工具列或用 ⌘J（Ctrl+J）開啟。"
+    }
+  }
+]

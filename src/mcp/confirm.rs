@@ -57,6 +57,13 @@ pub enum Gate {
 pub trait Confirm {
     fn gate(&self) -> Gate;
 
+    /// Whether part of the change takes something away. The command as a whole may be easy to see
+    /// (an edit of a list), but the assistant built into the app asks before anything goes: it
+    /// acts on what it has read in scripts and news, and the user was told it asks first.
+    fn removes(&self) -> bool {
+        false
+    }
+
     /// What a command asked about only of a credential with remote access would do, as
     /// `(operation, target)`, from the command alone (see [`remote_summary`]). These changes are
     /// easy to see and to undo, so the question is a plain description without the lookups the
@@ -85,6 +92,20 @@ pub fn needs_approval(
     remote_origin: bool,
     command: &McpCommand,
 ) -> bool {
+    // The assistant built into the app asks about every high-impact command, whatever the
+    // "ask before high-impact requests" setting says: that setting is how the user relaxes the
+    // questions of programs they handed a credential to, and an assistant that reads web pages,
+    // scripts and news is not one of them. The assistant has a setting of its own, sealed like the
+    // grants: "always allow", which the user turns on in Settings ▸ AI and which is off until then.
+    // Of what only a remote credential is asked about, it asks for what takes something away.
+    if crate::model::mcp::is_in_app_client(client_id) {
+        let high_impact = match gate(command) {
+            Gate::Free => false,
+            Gate::Ask(_) => true,
+            Gate::AskRemote(_) => command.removes(),
+        };
+        return high_impact && !shared.in_app_always_allow();
+    }
     let remote = remote_origin || shared.is_remote_client(client_id);
     match gate(command) {
         Gate::Free => false,
@@ -263,6 +284,8 @@ pub struct Settled {
 pub struct PendingView {
     pub id: u64,
     pub client_name: String,
+    /// The question is the built-in assistant's, which the window of the assistant can ask itself.
+    pub in_app: bool,
     pub summary: Summary,
     pub expires_in: Duration,
 }
@@ -391,6 +414,7 @@ impl ConfirmationBook {
             .map(|entry| PendingView {
                 id: entry.id,
                 client_name: entry.client_name.clone(),
+                in_app: crate::model::mcp::is_in_app_client(&entry.client_id),
                 summary: entry.summary.clone(),
                 expires_in: remaining(entry.expires, now),
             })
@@ -428,6 +452,28 @@ impl ConfirmationBook {
         self.settle(now, id, false)
     }
 
+    /// Whether the user said yes or no to question `id` and the answer is still waiting to be
+    /// used. A question that ran out, or was withdrawn, is not answered.
+    pub fn answered(&self, id: u64) -> bool {
+        self.entries
+            .iter()
+            .any(|entry| entry.id == id && entry.state != State::Pending)
+    }
+
+    /// Forgets question `id`, open or answered. Returns it if nobody had answered, for the log.
+    pub fn withdraw(&mut self, id: u64) -> Option<Settled> {
+        let index = self.entries.iter().position(|entry| entry.id == id)?;
+        let entry = self.entries.remove(index);
+        (entry.state == State::Pending).then(|| Settled {
+            id: entry.id,
+            client_id: entry.client_id,
+            client_name: entry.client_name,
+            tool: tool_of(&entry.command).unwrap_or(""),
+            summary: entry.summary,
+            how: Settlement::Expired,
+        })
+    }
+
     /// Drops what has run out of time and returns the questions nobody answered.
     pub fn sweep(&mut self, now: Instant) -> Vec<Settled> {
         let mut expired = Vec::new();
@@ -458,6 +504,7 @@ impl ConfirmationBook {
 
     /// Forgets everything (the server stopped or restarted, or confirmation was turned off) and
     /// returns the questions nobody had answered, as expired, so the log can say so.
+    #[cfg(test)]
     pub fn drain(&mut self) -> Vec<Settled> {
         self.drain_where(|_| true)
     }
@@ -556,6 +603,51 @@ mod tests {
         // Used up: the same call again is a new operation and asks again.
         assert_eq!(book.verdict(later, "c1", &delete(1)), Verdict::Ask);
         assert_eq!(book.len(), 0);
+    }
+
+    #[test]
+    fn the_assistant_asks_before_anything_is_taken_out_of_a_list() {
+        use crate::store::watchlist::ListChanges;
+        let shared = McpShared::new();
+        let session = shared.open_in_app_session(crate::model::mcp::InAppMode::Act);
+        let update = |changes: ListChanges| {
+            McpCommand::Watchlist(WatchlistCommand::Update {
+                watchlist_id: 7,
+                changes: Box::new(changes),
+            })
+        };
+        let asks = |command: &McpCommand| needs_approval(&shared, &session.id, false, command);
+        assert!(!asks(&update(ListChanges {
+            rename: Some("New".into()),
+            ..ListChanges::default()
+        })));
+        assert!(asks(&update(ListChanges {
+            delete_sections: vec!["Coins".into()],
+            ..ListChanges::default()
+        })));
+    }
+
+    #[test]
+    fn a_withdrawn_or_expired_question_is_not_an_answered_one() {
+        let t0 = Instant::now();
+        let mut book = ConfirmationBook::new(1);
+        let ran_out = open(&mut book, t0, "c1", delete(1));
+        book.sweep(t0 + PENDING_TTL);
+        assert!(!book.answered(ran_out.id));
+
+        let said_yes = open(&mut book, t0, "c1", delete(2));
+        assert!(!book.answered(said_yes.id), "still open");
+        book.approve(t0, said_yes.id).unwrap();
+        assert!(book.answered(said_yes.id));
+        assert!(book.withdraw(said_yes.id).is_none(), "already logged");
+        assert_eq!(book.verdict(t0, "c1", &delete(2)), Verdict::Ask);
+
+        let waiting = open(&mut book, t0, "c1", delete(3));
+        assert_eq!(
+            book.withdraw(waiting.id).map(|gone| gone.how),
+            Some(Settlement::Expired)
+        );
+        assert!(book.pending(t0).is_empty());
     }
 
     #[test]
@@ -825,6 +917,11 @@ mod tests {
                 script_id: "s".into(),
                 expected_revision: "r".into(),
                 source: Some("x".into()),
+            }),
+            McpCommand::Pine(PineCommand::CreateScript {
+                name: "Mine".into(),
+                kind: crate::model::pine::script::ScriptType::Indicator,
+                source: None,
             }),
             McpCommand::Alert(AlertCommand::SetPaused {
                 alert_id: 3,

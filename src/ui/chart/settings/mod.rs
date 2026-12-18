@@ -304,7 +304,8 @@ fn header(ui: &mut Ui, c: &ChartSettingsContext) {
     });
 }
 
-/// The icon tab bar, centred under the header.
+/// The icon tab bar, centred under the header and shrunk to the sheet's width when its tabs
+/// (seven on a stock chart) would not fit at the regular size.
 fn tab_bar(ui: &mut Ui, state: &mut ChartSettingsState, tabs: &[Tab]) {
     let items: Vec<TabItem<Tab>> = tabs
         .iter()
@@ -315,13 +316,15 @@ fn tab_bar(ui: &mut Ui, state: &mut ChartSettingsState, tabs: &[Tab]) {
             count: 0,
         })
         .collect();
-    ui.vertical_centered(|ui| {
-        kit::tab_bar_regular(
-            ui,
-            Id::unique("chart-settings-tabs"),
-            &items,
-            &mut state.tab,
-        );
+    sheet::inset(ui, |ui| {
+        ui.vertical_centered(|ui| {
+            kit::tab_bar_fitting(
+                ui,
+                Id::unique("chart-settings-tabs"),
+                &items,
+                &mut state.tab,
+            );
+        });
     });
 }
 
