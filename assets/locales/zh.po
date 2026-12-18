@@ -10574,13 +10574,9 @@ msgid_plural "{count} of them are synced and go from other charts too."
 msgstr[0] "其中 {count} 个已同步，也会从其他图表中移除。"
 
 #: src/host/mcp/confirmation.rs
-msgid ""
-"{count} of them is synced and goes from other charts too. The user can undo it"
-" in the app."
-msgid_plural ""
-"{count} of them are synced and go from other charts too. The user can undo it "
-"in the app."
-msgstr[0] "其中 {count} 个已同步，也会从其他图表中移除。用户可以在应用中撤销。"
+msgid "{count} of them is synced and goes from other charts too. You can undo it in the app."
+msgid_plural "{count} of them are synced and go from other charts too. You can undo it in the app."
+msgstr[0] "其中 {count} 个已同步，也会从其他图表中移除。你可以在应用中撤销。"
 
 #: src/ui/portfolio/empty.rs
 msgid "No transactions yet."
@@ -17047,8 +17043,8 @@ msgid "The underline under code the compiler warns about."
 msgstr "编译器发出警告的代码下方的下划线。"
 
 #: src/host/mcp/confirmation.rs
-msgid "The user can undo it in the app."
-msgstr "用户可以在应用中撤销。"
+msgid "You can undo it in the app."
+msgstr "你可以在应用中撤销。"
 
 #: src/ui/chart/settings/style.rs
 msgid "The value of each bar the chart follows. Scripts still read the real OHLC."

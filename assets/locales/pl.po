@@ -20258,8 +20258,8 @@ msgid "The underline under code the compiler warns about."
 msgstr "Podkreślenie pod kodem, przed którym kompilator ostrzega."
 
 #: src/host/mcp/confirmation.rs
-msgid "The user can undo it in the app."
-msgstr "Lista obserwowanych"
+msgid "You can undo it in the app."
+msgstr "Możesz to cofnąć w aplikacji."
 
 #: src/ui/chart/settings/style.rs
 msgid ""
@@ -24605,21 +24605,11 @@ msgstr[2] ""
 "{count} z nich są zsynchronizowane i pochodzą z innych wykresów również."
 
 #: src/host/mcp/confirmation.rs
-msgid ""
-"{count} of them is synced and goes from other charts too. The user can undo "
-"it in the app."
-msgid_plural ""
-"{count} of them are synced and go from other charts too. The user can undo "
-"it in the app."
-msgstr[0] ""
-"{count} z nich jest zsynchronizowany i pochodzi z innych wykresów również. "
-"Użytkownik może to cofnąć w aplikacji."
-msgstr[1] ""
-"{count} z nich są zsynchronizowane i pochodzą z innych wykresów również. "
-"Użytkownik może to cofnąć w aplikacji."
-msgstr[2] ""
-"{count} z nich są zsynchronizowane i pochodzą z innych wykresów również. "
-"Użytkownik może to cofnąć w aplikacji."
+msgid "{count} of them is synced and goes from other charts too. You can undo it in the app."
+msgid_plural "{count} of them are synced and go from other charts too. You can undo it in the app."
+msgstr[0] "{count} z nich jest zsynchronizowany i zniknie też z innych wykresów. Możesz to cofnąć w aplikacji."
+msgstr[1] "{count} z nich są zsynchronizowane i znikną też z innych wykresów. Możesz to cofnąć w aplikacji."
+msgstr[2] "{count} z nich jest zsynchronizowanych i zniknie też z innych wykresów. Możesz to cofnąć w aplikacji."
 
 #: src/ui/tradingview/choose/cards.rs
 msgid "{count} of {total} selected"

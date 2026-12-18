@@ -453,12 +453,12 @@ pub fn remove_drawings(
         .map(|drawing| drawing.id().to_string())
         .collect();
     let note = if synced.is_empty() {
-        String::from(tr!("The user can undo it in the app."))
+        String::from(tr!("You can undo it in the app."))
     } else {
         tr_n!(
             synced.len(),
-            "{count} of them is synced and goes from other charts too. The user can undo it in the app.",
-            "{count} of them are synced and go from other charts too. The user can undo it in the app."
+            "{count} of them is synced and goes from other charts too. You can undo it in the app.",
+            "{count} of them are synced and go from other charts too. You can undo it in the app."
         )
     };
     Ok(Summary::new(

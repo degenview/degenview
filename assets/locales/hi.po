@@ -18393,8 +18393,8 @@ msgid "The underline under code the compiler warns about."
 msgstr "जिस कोड पर कंपाइलर चेतावनी देता है, उसके नीचे की रेखा।"
 
 #: src/host/mcp/confirmation.rs
-msgid "The user can undo it in the app."
-msgstr "उपयोगकर्ता ऐप में इसे पहले जैसा कर सकता है।"
+msgid "You can undo it in the app."
+msgstr "आप ऐप में इसे पहले जैसा कर सकते हैं।"
 
 #: src/ui/chart/settings/style.rs
 msgid "The value of each bar the chart follows. Scripts still read the real OHLC."
@@ -22090,10 +22090,10 @@ msgstr[0] "इनमें से {count} सिंक है और दूस�
 msgstr[1] "इनमें से {count} सिंक हैं और दूसरे चार्ट से भी हट जाएँगी।"
 
 #: src/host/mcp/confirmation.rs
-msgid "{count} of them is synced and goes from other charts too. The user can undo it in the app."
-msgid_plural "{count} of them are synced and go from other charts too. The user can undo it in the app."
-msgstr[0] "इनमें से {count} सिंक की गई है और दूसरे चार्ट से भी हट जाएगी। उपयोगकर्ता ऐप में इसे पहले जैसा कर सकता है।"
-msgstr[1] "इनमें से {count} सिंक की गई हैं और दूसरे चार्ट से भी हट जाएँगी। उपयोगकर्ता ऐप में इसे पहले जैसा कर सकता है।"
+msgid "{count} of them is synced and goes from other charts too. You can undo it in the app."
+msgid_plural "{count} of them are synced and go from other charts too. You can undo it in the app."
+msgstr[0] "इनमें से {count} सिंक की गई है और दूसरे चार्ट से भी हट जाएगी। आप ऐप में इसे पहले जैसा कर सकते हैं।"
+msgstr[1] "इनमें से {count} सिंक की गई हैं और दूसरे चार्ट से भी हट जाएँगी। आप ऐप में इसे पहले जैसा कर सकते हैं।"
 
 #: src/ui/tradingview/choose/cards.rs
 msgid "{count} of {total} selected"

@@ -10615,12 +10615,8 @@ msgstr[0] "{count} davon ist synchronisiert und verschwindet auch aus anderen Ch
 msgstr[1] "{count} davon sind synchronisiert und verschwinden auch aus anderen Charts."
 
 #: src/host/mcp/confirmation.rs
-msgid ""
-"{count} of them is synced and goes from other charts too. The user can undo it"
-" in the app."
-msgid_plural ""
-"{count} of them are synced and go from other charts too. The user can undo it "
-"in the app."
+msgid "{count} of them is synced and goes from other charts too. You can undo it in the app."
+msgid_plural "{count} of them are synced and go from other charts too. You can undo it in the app."
 msgstr[0] "{count} davon ist synchronisiert und verschwindet auch aus anderen Charts. Das lässt sich in der App rückgängig machen."
 msgstr[1] "{count} davon sind synchronisiert und verschwinden auch aus anderen Charts. Das lässt sich in der App rückgängig machen."
 
@@ -17101,7 +17097,7 @@ msgid "The underline under code the compiler warns about."
 msgstr "Die Unterstreichung unter Code, vor dem der Compiler warnt."
 
 #: src/host/mcp/confirmation.rs
-msgid "The user can undo it in the app."
+msgid "You can undo it in the app."
 msgstr "Das lässt sich in der App rückgängig machen."
 
 #: src/ui/chart/settings/style.rs
