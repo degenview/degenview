@@ -21,6 +21,10 @@ use eframe::egui::{
 };
 use std::cell::RefCell;
 
+/// The preview chart's id among charts: no workspace chart has it, so nothing it does is mistaken
+/// for theirs.
+const CHART_ID: u64 = u64::MAX;
+
 pub fn chart(
     ui: &mut Ui,
     preview: &mut PreviewState,
@@ -114,7 +118,8 @@ pub fn chart(
         .map(|at| at.elapsed());
     preview.card.set_timeframe(preview.timeframe);
     let error = preview.error.clone();
-    preview.card.body(
+    let crosshair = preview.crosshair.take();
+    let pointer = preview.card.body(
         &mut chart_ui,
         &symbol,
         &candles,
@@ -127,11 +132,13 @@ pub fn chart(
         PriceScaleMode::Regular,
         source,
         &IndicatorConfig::default(),
-        None,
-        u64::MAX,
+        crosshair.as_ref(),
+        CHART_ID,
         &mut frame,
         &mut replay,
     );
+    // The chart's own crosshair, as a chart workspace keeps one for each of its charts.
+    preview.crosshair = pointer.crosshair(CHART_ID);
     preview.card.run_script_commands();
     preview.candles = candles;
     if preview.picking_bar {

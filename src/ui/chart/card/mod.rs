@@ -197,6 +197,20 @@ pub struct ChartPointer {
     pub on_overlay_card: bool,
 }
 
+impl ChartPointer {
+    /// The crosshair the pointer leaves on chart `owner_id`, for the next frame to draw: where it
+    /// is across the plot, the bar's period and what it is level with. None off the plot.
+    pub fn crosshair(&self, owner_id: u64) -> Option<CrosshairInfo> {
+        self.hover_x_fraction.map(|x_fraction| CrosshairInfo {
+            frozen: false,
+            owner_id,
+            x_fraction,
+            time: self.hover_time,
+            level: self.hover_level,
+        })
+    }
+}
+
 /// `label` cut to `max` characters, with an ellipsis when it was longer.
 fn truncated(label: &str, max: usize) -> String {
     if label.chars().count() <= max {
