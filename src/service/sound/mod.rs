@@ -12,13 +12,22 @@ use crate::model::alert::{AlertSound, AlertSoundChoice};
 use std::sync::OnceLock;
 
 /// The WAV each choice plays. See `assets/sounds/README.md` for where they come from.
+///
+/// Only where a sound can be started: the platform modules of macOS, Windows and Linux read
+/// them, and the silent one every other target (Android included) has does not, so without
+/// the `cfg` they are dead code there — and a warning fails the Android build.
+#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
 const CHIME_WAV: &[u8] = include_bytes!("../../../assets/sounds/chime.wav");
+#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
 const BELL_WAV: &[u8] = include_bytes!("../../../assets/sounds/bell.wav");
+#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
 const TICK_WAV: &[u8] = include_bytes!("../../../assets/sounds/tick.wav");
 
 /// How long one alert repeat waits after the player finishes before the next starts.
+#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
 const REPEAT_GAP: std::time::Duration = std::time::Duration::from_millis(180);
 
+#[cfg(any(target_os = "macos", windows, target_os = "linux"))]
 fn alert_sound_bytes(sound: AlertSound) -> &'static [u8] {
     match sound {
         AlertSound::Chime => CHIME_WAV,
@@ -294,6 +303,7 @@ mod tests {
     use crate::model::alert::AlertSoundRepeat;
 
     /// The unsigned little-endian field a RIFF header keeps at `at`.
+    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
     fn le(bytes: &[u8], at: usize, width: usize) -> u32 {
         bytes[at..at + width]
             .iter()
@@ -303,6 +313,7 @@ mod tests {
             })
     }
 
+    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
     #[test]
     fn the_alert_sounds_are_mono_16_bit_wav_at_22_khz() {
         for sound in AlertSound::ALL {

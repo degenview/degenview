@@ -2383,6 +2383,14 @@ msgstr "Bitcoin की कीमत"
 msgid "Bitvavo markets are written BASE-QUOTE, like BTC-EUR"
 msgstr "Bitvavo के मार्केट BASE-QUOTE रूप में लिखे जाते हैं, जैसे BTC-EUR"
 
+#: src/model/ui_mode.rs
+msgid "Desktop"
+msgstr "डेस्कटॉप"
+
+#: src/model/ui_mode.rs
+msgid "Follow the device"
+msgstr "डिवाइस के अनुसार"
+
 #: src/model/watchlist/text.rs
 msgid "KuCoin markets are written BASE-QUOTE, like BTC-USDT"
 msgstr "KuCoin के मार्केट BASE-QUOTE रूप में लिखे जाते हैं, जैसे BTC-USDT"
@@ -10926,6 +10934,10 @@ msgstr "ऐसा कोई बदलाव नहीं जो आपको न
 msgid "No chart for this market"
 msgstr "इस मार्केट का कोई चार्ट नहीं"
 
+#: src/app/mobile.rs
+msgid "No chart open"
+msgstr "कोई चार्ट खुला नहीं है"
+
 #: src/ui/settings/mcp/clients.rs
 msgid "No clients yet. Generate a credential above to connect one."
 msgstr "अभी कोई क्लाइंट नहीं है। किसी को कनेक्ट करने के लिए ऊपर क्रेडेंशियल बनाएँ।"
@@ -11886,6 +11898,12 @@ msgstr "एक ऑर्डर संपादित हो रहा है; �
 msgid "One symbol per line as SOURCE:SYMBOL, for example BINANCE:BTCUSDT or COINBASE:ETH-USD. Lines starting with ### become sections. A single comma-separated line from TradingView is read too; markets DegenView has no provider for are skipped."
 msgstr "हर पंक्ति में एक सिंबल, SOURCE:SYMBOL के रूप में, जैसे BINANCE:BTCUSDT या COINBASE:ETH-USD। ### से शुरू होने वाली पंक्तियाँ सेक्शन बन जाती हैं। TradingView की कॉमा से अलग की गई एक पंक्ति भी पढ़ी जाती है; जिन मार्केट के लिए DegenView में कोई प्रदाता नहीं है, उन्हें छोड़ दिया जाता है।"
 
+#: src/ui/settings/appearance.rs
+msgid ""
+"One window per tab on a desktop, or one page with a Watchlist and a Chart tab on a "
+"phone. A change takes effect the next time DegenView starts."
+msgstr "डेस्कटॉप पर प्रति टैब एक विंडो, या फ़ोन पर वॉचलिस्ट और चार्ट टैब वाला एक पेज। बदलाव अगली बार DegenView शुरू होने पर लागू होगा।"
+
 #: src/model/labels.rs
 msgid "One-hour candles"
 msgstr "एक घंटे की कैंडल"
@@ -12686,6 +12704,10 @@ msgstr "अवधि {start} से {end} तक"
 msgid "Perpetual"
 msgstr "पर्पेचुअल"
 
+#: src/model/ui_mode.rs
+msgid "Phone"
+msgstr "फ़ोन"
+
 #: src/ui/replay/bar.rs
 msgid "Pick a date and time to start from"
 msgstr "शुरू करने के लिए तारीख और समय चुनें"
@@ -13164,6 +13186,14 @@ msgstr "कीमत अक्ष"
 #: src/ui/chart/settings/appearance.rs
 msgid "Day of week on labels"
 msgstr "लेबल पर सप्ताह का दिन"
+
+#: src/ui/settings/window.rs
+msgid "Restart to apply the change?"
+msgstr "बदलाव लागू करने के लिए पुनः आरंभ करें?"
+
+#: src/ui/settings/appearance.rs
+msgid "Window layout"
+msgstr "विंडो लेआउट"
 
 #: src/ui/chart/settings/appearance.rs
 msgid "Writes the day of the week before the date."
@@ -14483,10 +14513,6 @@ msgstr "नए कोड पर फिर शुरू करें"
 #: src/ui/settings/about.rs
 msgid "Restart to Update"
 msgstr "अपडेट के लिए रीस्टार्ट करें"
-
-#: src/ui/settings/window.rs
-msgid "Restart to change the language?"
-msgstr "भाषा बदलने के लिए रीस्टार्ट करें?"
 
 #: src/app/window.rs
 msgid "Restart to finish updating?"

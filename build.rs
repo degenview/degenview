@@ -1,16 +1,32 @@
 fn main() {
     build_id();
     build_time();
-    // Embed the app icon in the Windows executable (Explorer, taskbar, shortcuts).
+    windows_icon();
+    swift_bridge();
+}
+
+/// Embeds the app icon in the Windows executable (Explorer, taskbar, shortcuts).
+///
+/// The target, not the host, for the reason `swift_bridge` gives below: `cfg(target_os)` in a build
+/// script describes the machine running the build. `#[cfg(windows)]` made this run when
+/// cross-compiling to Android from Windows, and `winresource` refused with "Can only compile
+/// resource file when target_env is gnu or msvc" — before the app was built at all.
+///
+/// `winresource` is a `[target.'cfg(windows)'.build-dependencies]` entry, so the call still has to
+/// be behind `#[cfg(windows)]` for the name to exist when the *host* is not Windows: a `return`
+/// alone would not compile on the Linux CI that builds the APK.
+fn windows_icon() {
     #[cfg(windows)]
     {
+        if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
+            return;
+        }
         println!("cargo:rerun-if-changed=assets/brand/DegenView.ico");
         winresource::WindowsResource::new()
             .set_icon("assets/brand/DegenView.ico")
             .compile()
             .expect("embed Windows icon");
     }
-    swift_bridge();
 }
 
 /// Exposes `DEGENVIEW_BUILD_ID` to the crate: the short commit hash the build was made from, with

@@ -35,6 +35,10 @@ msgstr "Удалить историю…"
 msgid "Delete the price history?"
 msgstr "Удалить историю цен?"
 
+#: src/model/ui_mode.rs
+msgid "Desktop"
+msgstr "Компьютер"
+
 #: src/ui/settings/tiingo.rs
 msgid "Download history in the background"
 msgstr "Загружать историю в фоне"
@@ -42,6 +46,10 @@ msgstr "Загружать историю в фоне"
 #: src/ui/settings/tiingo.rs
 msgid "Each pair's half-hour candles are downloaded once and kept in {path}. Charts from 30 minutes to a month are built from them, and the socket keeps them current. The free plan allows 50 requests an hour."
 msgstr "Получасовые свечи каждой пары загружаются один раз и сохраняются в {path}. Из них строятся графики от 30 минут до месяца, а подключение в реальном времени поддерживает их актуальными. Бесплатный тариф допускает 50 запросов в час."
+
+#: src/model/ui_mode.rs
+msgid "Follow the device"
+msgstr "Как на устройстве"
 
 #: src/ui/settings/api_keys.rs
 msgid "History is kept on this computer"
@@ -51,9 +59,27 @@ msgstr "История хранится на этом компьютере"
 msgid "Line {line}: {message}"
 msgstr "Строка {line}: {message}"
 
+#: src/app/mobile.rs
+msgid "No chart open"
+msgstr "Нет открытого графика"
+
+#: src/ui/settings/appearance.rs
+msgid ""
+"One window per tab on a desktop, or one page with a Watchlist and a Chart tab on a "
+"phone. A change takes effect the next time DegenView starts."
+msgstr "Одно окно на вкладку на компьютере или одна страница с вкладками «Список наблюдения» и «График» на телефоне. Изменение вступит в силу при следующем запуске DegenView."
+
+#: src/model/ui_mode.rs
+msgid "Phone"
+msgstr "Телефон"
+
 #: src/ui/settings/tiingo.rs
 msgid "Price history"
 msgstr "История цен"
+
+#: src/ui/settings/window.rs
+msgid "Restart to apply the change?"
+msgstr "Перезапустить, чтобы применить изменение?"
 
 #: src/ui/alert/script_list.rs
 msgid "Script doesn't compile"
@@ -98,6 +124,10 @@ msgstr "Не удалось прочитать или записать исто�
 #: src/model/watchlist/text.rs
 msgid "Tiingo instruments are written like EURUSD or XAUUSD"
 msgstr "Инструменты Tiingo записываются, например, как EURUSD или XAUUSD"
+
+#: src/ui/settings/appearance.rs
+msgid "Window layout"
+msgstr "Раскладка окон"
 
 #: src/model/watchlist/text.rs
 msgid "biquote markets are written like EURUSD, US500 or AAPL"
@@ -14360,10 +14390,6 @@ msgstr "Перезапустить на новом коде"
 #: src/ui/settings/about.rs
 msgid "Restart to Update"
 msgstr "Перезапустить для обновления"
-
-#: src/ui/settings/window.rs
-msgid "Restart to change the language?"
-msgstr "Перезапустить для смены языка?"
 
 #: src/app/window.rs
 msgid "Restart to finish updating?"

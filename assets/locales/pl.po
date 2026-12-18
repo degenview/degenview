@@ -12,6 +12,36 @@ msgstr ""
 "Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 "
 "|| n%100>=20) ? 1 : 2);\n"
 
+#: src/model/ui_mode.rs
+msgid "Desktop"
+msgstr "Komputer"
+
+#: src/model/ui_mode.rs
+msgid "Follow the device"
+msgstr "Zgodnie z urządzeniem"
+
+#: src/app/mobile.rs
+msgid "No chart open"
+msgstr "Brak otwartego wykresu"
+
+#: src/ui/settings/appearance.rs
+msgid ""
+"One window per tab on a desktop, or one page with a Watchlist and a Chart "
+"tab on a phone. A change takes effect the next time DegenView starts."
+msgstr "Jedno okno na kartę na komputerze lub jedna strona z zakładkami Lista obserwowanych i Wykres na telefonie. Zmiana zacznie obowiązywać przy następnym uruchomieniu DegenView."
+
+#: src/model/ui_mode.rs
+msgid "Phone"
+msgstr "Telefon"
+
+#: src/ui/settings/window.rs
+msgid "Restart to apply the change?"
+msgstr "Ponownie uruchomić, aby zastosować zmianę?"
+
+#: src/ui/settings/appearance.rs
+msgid "Window layout"
+msgstr "Układ okien"
+
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"fontFamily\" is not a usable font name."
 msgstr "\"fontFamily\" nie jest prawidłową nazwą czcionki."
@@ -15964,10 +15994,6 @@ msgstr "Restartuj na nowym kodzie"
 #: src/ui/settings/about.rs
 msgid "Restart to Update"
 msgstr "Restartuj do aktualizacji"
-
-#: src/ui/settings/window.rs
-msgid "Restart to change the language?"
-msgstr "Ponownie uruchom, aby zmienić język?"
 
 #: src/app/window.rs
 msgid "Restart to finish updating?"

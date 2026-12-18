@@ -180,6 +180,8 @@ pub enum SettingsAction {
     SetChartTimezone(crate::model::timezone::ChartTimezone),
     /// What a market's change is measured from, picked on the Appearance page.
     SetDailyChange(crate::model::watchlist::daily_change::DailyChange),
+    /// A window layout on the Appearance page was picked; it applies at the next start.
+    SetUiMode(crate::model::ui_mode::UiMode),
     /// The language prompt's Restart Now: quit and open the app again.
     Restart,
     /// A switch on the Notifications page changed: the whole new settings value.
@@ -223,6 +225,8 @@ pub struct SettingsInput<'a> {
     pub tab_title_style: crate::model::tab::title::TabTitleStyle,
     /// The language the next start uses: the saved choice.
     pub language: crate::i18n::Preference,
+    /// The window layout the next start uses: the saved choice.
+    pub ui_mode: crate::model::ui_mode::UiMode,
     pub now_ms: i64,
 }
 
@@ -436,6 +440,7 @@ pub(in crate::ui) fn status_message(ui: &mut egui::Ui, text: &str, is_error: boo
     });
 }
 
+/// The Settings window: the sidebar on the left, the page filling the rest.
 pub fn show(
     ui: &mut egui::Ui,
     state: &mut SettingsState,
@@ -473,10 +478,87 @@ pub fn show(
         // Coming back to the page starts at the themes, not in the middle of an edit.
         state.pine_studio.leave();
     }
+    page_body(&mut page, state, forms, input, form_inputs, &mut actions);
+    actions
+}
+
+/// The same pages, filling the whole area: the phone's Settings sheet. There is no room for a
+/// 224-point sidebar, so the sections are picked from a menu above the page instead, and the page
+/// gets every point the screen has.
+pub fn show_page(
+    ui: &mut egui::Ui,
+    state: &mut SettingsState,
+    forms: &mut KeyForms,
+    input: &SettingsInput,
+    form_inputs: &FormInputs,
+) -> Vec<SettingsAction> {
+    let mut actions = Vec::new();
+    // The room this `Ui` was given, not the whole screen: the phone lays the page out inside its
+    // own sheet, and painting the background over everything would cover the tab bar under it.
+    let full = ui.max_rect();
+    let mut page = ui.new_child(egui::UiBuilder::new().max_rect(full));
+    // The sections the sidebar lists, as one pull-down across the top of the page.
+    let mut top = page.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_size(
+        full.min,
+        Vec2::new(full.width(), PAGE_PICKER_HEIGHT),
+    )));
+    top.add_space(PAGE_PICKER_TOP);
+    let sections: Vec<SettingsSection> = SettingsSection::visible().collect();
+    let labels: Vec<String> = sections
+        .iter()
+        .map(|section| section.title().to_owned())
+        .collect();
+    let selected = sections
+        .iter()
+        .position(|section| *section == state.section)
+        .unwrap_or(0);
+    if let Some(index) =
+        kit::menu_picker_fitted(&mut top, PAGE_PICKER_MIN_WIDTH, &labels, selected, true)
+        && let Some(chosen) = sections.get(index)
+    {
+        state.section = *chosen;
+    }
+    let mut page = page.new_child(egui::UiBuilder::new().max_rect(Rect::from_min_max(
+        Pos2::new(full.left(), full.top() + PAGE_PICKER_HEIGHT),
+        full.max,
+    )));
+    let section = state.section;
+    if section != SettingsSection::Storage {
+        state.storage.leave();
+    }
+    if section != SettingsSection::Tiingo {
+        state.tiingo.leave();
+    }
+    if section != SettingsSection::PineStudio {
+        state.pine_studio.leave();
+    }
+    page_body(&mut page, state, forms, input, form_inputs, &mut actions);
+    actions
+}
+
+/// The room the phone's section pull-down takes above the page.
+const PAGE_PICKER_HEIGHT: f32 = 52.0;
+/// The gap above that pull-down.
+const PAGE_PICKER_TOP: f32 = 12.0;
+/// How narrow the pull-down may get: the page's width less its margins, which a long section
+/// name can widen.
+const PAGE_PICKER_MIN_WIDTH: f32 = 180.0;
+
+/// The page showing, with the section's own body. Shared by the window and the phone's page: the
+/// only difference between them is what surrounds it.
+fn page_body(
+    page: &mut egui::Ui,
+    state: &mut SettingsState,
+    forms: &mut KeyForms,
+    input: &SettingsInput,
+    form_inputs: &FormInputs,
+    actions: &mut Vec<SettingsAction>,
+) {
+    let section = state.section;
     match section {
         SettingsSection::Appearance => {
             page_shell(
-                &mut page,
+                &mut *page,
                 section,
                 tr!("Choose how DegenView looks across every window and chart."),
                 |ui| {
@@ -510,13 +592,18 @@ pub fn show(
                     ) {
                         actions.push(SettingsAction::SetDailyChange(choice));
                     }
+                    if let Some(mode) = crate::ui::settings::appearance::layout(ui, input.ui_mode) {
+                        actions.push(SettingsAction::SetUiMode(mode));
+                        // The layout is read before the first window is built, so it needs a start.
+                        state.restart_prompt = true;
+                    }
                 },
             );
         }
         SettingsSection::Graphics => {
             let mut graphics_actions = Vec::new();
             page_shell(
-                &mut page,
+                &mut *page,
                 section,
                 tr!("If the mouse feels sticky inside DegenView, try turning VSync off."),
                 |ui| {
@@ -532,7 +619,7 @@ pub fn show(
         }
         SettingsSection::PineStudio => {
             crate::ui::settings::pine_studio::page(
-                &mut page,
+                &mut *page,
                 section,
                 &mut state.pine_studio,
                 input.editor_themes,
@@ -540,7 +627,7 @@ pub fn show(
         }
         SettingsSection::Alpaca => {
             page_shell(
-                &mut page,
+                &mut *page,
                 section,
                 tr!("Connect Alpaca to chart US stocks and ETFs in DegenView."),
                 |ui| api_keys::alpaca_body(ui, &mut forms.api_keys),
@@ -548,7 +635,7 @@ pub fn show(
         }
         SettingsSection::Oanda => {
             page_shell(
-                &mut page,
+                &mut *page,
                 section,
                 tr!("Connect Oanda to chart forex, metals and index CFDs in DegenView."),
                 |ui| api_keys::oanda_body(ui, &mut forms.api_keys),
@@ -557,7 +644,7 @@ pub fn show(
         SettingsSection::Tiingo => {
             let mut tiingo_actions = Vec::new();
             page_shell(
-                &mut page,
+                &mut *page,
                 section,
                 tr!(
                     "Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with their history kept on this computer."
@@ -571,7 +658,7 @@ pub fn show(
         }
         SettingsSection::Brokers => {
             page_shell(
-                &mut page,
+                &mut *page,
                 section,
                 tr!(
                     "Connect a broker to trade for real from your charts. Paper trading is separate."
@@ -589,7 +676,7 @@ pub fn show(
         }
         SettingsSection::CoinMarketCap => {
             page_shell(
-                &mut page,
+                &mut *page,
                 section,
                 tr!("Market sentiment charts, with optional higher API rate limits."),
                 |ui| api_keys::coinmarketcap_body(ui, &mut forms.api_keys),
@@ -598,7 +685,7 @@ pub fn show(
         SettingsSection::Ai => {
             let mut ai_actions = Vec::new();
             page_shell(
-                &mut page,
+                &mut *page,
                 section,
                 tr!(
                     "Describe a change and an AI model edits your Pine script, using your own API key."
@@ -622,7 +709,7 @@ pub fn show(
         }
         SettingsSection::SecEdgar => {
             page_shell(
-                &mut page,
+                &mut *page,
                 section,
                 tr!("Load earnings dates and company filings from the SEC."),
                 |ui| {
@@ -639,7 +726,7 @@ pub fn show(
         SettingsSection::DataSources => {
             let mut data_actions = Vec::new();
             page_shell(
-                &mut page,
+                &mut *page,
                 section,
                 tr!("Chart your own data. Each series is a symbol like CUSTOM:NAME."),
                 |ui| {
@@ -656,7 +743,7 @@ pub fn show(
         SettingsSection::Network => {
             let mut network_actions = Vec::new();
             page_shell(
-                &mut page,
+                &mut *page,
                 section,
                 tr!("Configure the proxy and DNS resolver DegenView uses for network connections."),
                 |ui| {
@@ -672,16 +759,16 @@ pub fn show(
         }
         SettingsSection::Notifications => {
             page_shell(
-                &mut page,
+                &mut *page,
                 section,
                 tr!("Choose how DegenView delivers price alerts and check on background delivery."),
-                |ui| notifications_page(ui, input, &mut actions),
+                |ui| notifications_page(ui, input, &mut *actions),
             );
         }
         SettingsSection::Storage => {
             let mut storage_actions = Vec::new();
             page_shell(
-                &mut page,
+                &mut *page,
                 section,
                 tr!("Logos and lookups saved on this computer so they appear instantly."),
                 |ui| storage::body(ui, &mut state.storage, &mut storage_actions),
@@ -690,15 +777,18 @@ pub fn show(
         }
         SettingsSection::Mcp => {
             let mut mcp_actions = Vec::new();
-            page_shell(&mut page, section, crate::platform::mcp_page_hint(), |ui| {
-                mcp::body(ui, &mut state.mcp, &input.mcp, &mut mcp_actions)
-            });
+            page_shell(
+                &mut *page,
+                section,
+                crate::platform::mcp_page_hint(),
+                |ui| mcp::body(ui, &mut state.mcp, &input.mcp, &mut mcp_actions),
+            );
             actions.extend(mcp_actions.into_iter().map(SettingsAction::Mcp));
         }
         SettingsSection::Snapshots => {
             let mut snapshot_actions = Vec::new();
             page_shell(
-                &mut page,
+                &mut *page,
                 section,
                 tr!("Share a picture of a chart, and choose what it shows."),
                 |ui| {
@@ -713,7 +803,7 @@ pub fn show(
             actions.extend(snapshot_actions.into_iter().map(SettingsAction::Snapshots));
         }
         SettingsSection::About => {
-            let about = crate::ui::settings::about::show(&mut page, input.updates);
+            let about = crate::ui::settings::about::show(&mut *page, input.updates);
             if about.quit {
                 actions.push(SettingsAction::QuitForUpdate);
             }
@@ -726,7 +816,7 @@ pub fn show(
         }
         SettingsSection::Sync => {
             page_shell(
-                &mut page,
+                &mut *page,
                 section,
                 tr!(
                     "Keep your watchlists, layouts, drawings, templates, scripts, portfolios and paper trading the same on every Mac."
@@ -737,7 +827,7 @@ pub fn show(
         SettingsSection::Webhooks => {
             let mut webhook_actions = Vec::new();
             page_shell(
-                &mut page,
+                &mut *page,
                 section,
                 tr!(
                     "Send alert messages to external HTTP endpoints, such as a trading bot or a chat channel."
@@ -747,8 +837,7 @@ pub fn show(
             actions.extend(webhook_actions.into_iter().map(SettingsAction::Webhook));
         }
     }
-    ask_to_restart(ui.ctx(), state, &mut actions);
-    actions
+    ask_to_restart(page.ctx(), state, actions);
 }
 
 /// After a language is picked: offers to restart now, since the language applies at the next start.
@@ -767,7 +856,7 @@ fn ask_to_restart(
         &kit::Alert {
             icon: Icon::Cycle,
             tint: kit::ORANGE,
-            title: tr!("Restart to change the language?"),
+            title: tr!("Restart to apply the change?"),
             message: tr!("DegenView will close and reopen."),
             accept: tr!("Restart Now"),
             dismiss: tr!("Later"),

@@ -5,7 +5,9 @@ mod alert;
 mod background;
 mod commands;
 mod financials;
+mod input;
 mod mcp;
+mod mobile;
 mod pine;
 mod session;
 mod tabs;
@@ -193,6 +195,10 @@ pub struct DegenViewApp {
     session: SessionState,
     /// Present / backend prefs from Settings ▸ Graphics; applied to the surface each logic frame.
     graphics_prefs: crate::graphics::prefs::GraphicsPrefs,
+    /// Which layout this launch draws, resolved at startup: the phone's one surface with the app's
+    /// own tab strip, or the desktop's window per tab. A change reaches it at the next start, since
+    /// the two need opposite root viewports.
+    ui_mode: crate::model::ui_mode::UiMode,
 }
 
 impl DegenViewApp {
@@ -208,6 +214,8 @@ impl DegenViewApp {
             .unwrap_or_default();
         crate::ui::theme::install(&creation.egui_ctx, app_theme);
         crate::ui::kit::window_text::install(&creation.egui_ctx);
+        // Android's egui-winit has no system clipboard; mirror every copy egui emits to the phone.
+        crate::clipboard::install(&creation.egui_ctx);
         egui_extras::install_image_loaders(&creation.egui_ctx);
         crate::service::annotation::asset_host::install(
             &creation.egui_ctx,
@@ -289,6 +297,16 @@ impl DegenViewApp {
             .ok()
             .map(|store| crate::host::settings::graphics::load(&store))
             .unwrap_or_default();
+        // The same reading `run_gui_inner` made before it built the root viewport, taken again so
+        // the app knows which layout it is drawing.
+        let ui_mode = store
+            .lock()
+            .ok()
+            .and_then(|store| {
+                store.setting::<crate::model::ui_mode::UiMode>(crate::model::ui_mode::KEY)
+            })
+            .unwrap_or_default()
+            .resolved();
         let forms = SharedForms::default();
         let settings_host = Arc::new(Mutex::new(SettingsHost::new(
             forms.clone(),
@@ -494,6 +512,7 @@ impl DegenViewApp {
             actions,
             session: SessionState::new(kept),
             graphics_prefs,
+            ui_mode,
         }
     }
 }
@@ -508,13 +527,55 @@ impl eframe::App for DegenViewApp {
         }
     }
 
+    /// Tells egui how much of the screen the system's own bars take, which is what
+    /// `Context::content_rect` subtracts from: the phone layout draws inside that, so the status
+    /// bar stays visible and tappable instead of being covered by the app's painting.
+    ///
+    /// Android reports the content rectangle of its window (`AndroidApp::content_rect`); every
+    /// other platform leaves the insets empty, so the desktop's root viewport is unchanged.
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        #[cfg(target_os = "android")]
+        {
+            // Read before this frame's widgets run: what was focused when the last frame ended. The
+            // keyboard's text is compared against the same field only while it is being typed into.
+            input::FOCUSED.store(
+                ctx.memory(|memory| memory.focused().is_some()),
+                std::sync::atomic::Ordering::Relaxed,
+            );
+            // The pass counter the inset cache is keyed by: one JNI round trip a pass, and none
+            // while the bars keep their size.
+            crate::safe_area::PASS.store(
+                ctx.cumulative_pass_nr(),
+                std::sync::atomic::Ordering::Relaxed,
+            );
+        }
+        let _ = ctx;
+        if let Some(insets) = crate::safe_area::insets_cached() {
+            raw_input.safe_area_insets = Some(insets);
+        }
+        // The text a paste or a keystroke brings in is not read here: it arrives through the IME's
+        // own `TextInputState`, which the soft keyboard writes to and `input::typed_events` turns
+        // into events. egui-winit's `Event::Paste` only ever comes from a Ctrl+V, and a phone has no
+        // Ctrl — so there is no empty one to look for and fill in.
+        //
+        // A phone has no physical keys: what the soft keyboard composed is read from the shell and
+        // pushed as the IME events egui's fields take. A desktop adds nothing here.
+        raw_input.events.extend(input::typed_events());
+    }
+
     fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         crate::ui::theme::sync(ctx);
         self.process_commands(ctx);
         crate::graphics::apply_surface(frame, self.graphics_prefs);
-        self.sync_viewports(ctx);
-        self.sync_settings_viewport(ctx);
-        self.sync_alerts_viewport(ctx);
+        // The two layouts ask for opposite windows: the desktop one per tab, the phone's none at
+        // all (its page is the root viewport itself).
+        if self.is_phone() {
+            self.sync_phone_viewports(ctx);
+        } else {
+            self.sync_viewports(ctx);
+            self.sync_settings_viewport(ctx);
+            self.sync_alerts_viewport(ctx);
+        }
         self.financials.sync_viewport(
             ctx,
             self.fundamentals
@@ -564,6 +625,15 @@ impl eframe::App for DegenViewApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.process_commands(&ctx);
+        if self.is_phone() {
+            // The root viewport is the app here, so the page is drawn in it rather than asked for
+            // as a window of its own.
+            self.ui_phone(ui);
+            // The same one call the desktop path makes: the banner is drawn from inside it now, so
+            // there is no second `show_banner` to make here.
+            self.tick_alerts(&ctx);
+            return;
+        }
         self.sync_viewports(&ctx);
         self.sync_settings_viewport(&ctx);
         self.sync_alerts_viewport(&ctx);

@@ -201,6 +201,7 @@ const FORBIDDEN_IMPORTS: &[(&str, &[&str])] = &[
 const EVERY_MODULE: &[&str] = &[
     "app",
     "build_info",
+    "clipboard",
     "clock",
     "crash_report",
     "format",
@@ -215,6 +216,7 @@ const EVERY_MODULE: &[&str] = &[
     "paths",
     "pine_studio",
     "platform",
+    "safe_area",
     "service",
     "store",
     "sync",

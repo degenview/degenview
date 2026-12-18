@@ -126,7 +126,7 @@ pub(super) fn copy_button_with(
     let recent = copied.is_some_and(|(what, at)| what == kind && at.elapsed() < COPIED_FOR);
     let shown = if recent { tr!("Copied") } else { label };
     if kit::sheet_button(ui, shown, prominent && !recent, true).clicked() {
-        ui.ctx().copy_text(text());
+        crate::clipboard::copy(ui.ctx(), text());
         *copied = Some((kind, Instant::now()));
     }
     if recent {

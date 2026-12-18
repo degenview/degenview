@@ -963,7 +963,7 @@ fn copy_button(ui: &mut Ui, build: Option<i64>) {
         color,
     );
     if response.clicked() {
-        ui.ctx().copy_text(clipboard_summary(build));
+        crate::clipboard::copy(ui.ctx(), clipboard_summary(build));
         ui.data_mut(|data| data.insert_temp(copied_at, now));
         ui.ctx().request_repaint_after(COPIED_FOR);
     } else if copied {

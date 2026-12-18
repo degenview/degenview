@@ -6564,6 +6564,10 @@ msgstr ""
 msgid "Descriptions are at most {max} characters."
 msgstr ""
 
+#: src/model/ui_mode.rs
+msgid "Desktop"
+msgstr ""
+
 #: src/ui/alert/center.rs
 msgid "Desktop notification delivered"
 msgstr ""
@@ -8623,6 +8627,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Follow changes to the file"
+msgstr ""
+
+#: src/model/ui_mode.rs
+msgid "Follow the device"
 msgstr ""
 
 #: src/ui/settings/network/mod.rs
@@ -12637,6 +12645,10 @@ msgstr ""
 msgid "No chart for this market"
 msgstr ""
 
+#: src/app/mobile.rs
+msgid "No chart open"
+msgstr ""
+
 #: src/ui/settings/mcp/clients.rs
 msgid "No clients yet. Generate a credential above to connect one."
 msgstr ""
@@ -13738,6 +13750,12 @@ msgid ""
 "provider for are skipped."
 msgstr ""
 
+#: src/ui/settings/appearance.rs
+msgid ""
+"One window per tab on a desktop, or one page with a Watchlist and a Chart tab on a "
+"phone. A change takes effect the next time DegenView starts."
+msgstr ""
+
 #: src/model/labels.rs
 msgid "One-hour candles"
 msgstr ""
@@ -14668,6 +14686,10 @@ msgstr ""
 #: src/ui/chart/symbol_picker/columns.rs
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Perpetual"
+msgstr ""
+
+#: src/model/ui_mode.rs
+msgid "Phone"
 msgstr ""
 
 #: src/ui/replay/bar.rs
@@ -16729,7 +16751,7 @@ msgid "Restart to Update"
 msgstr ""
 
 #: src/ui/settings/window.rs
-msgid "Restart to change the language?"
+msgid "Restart to apply the change?"
 msgstr ""
 
 #: src/app/window.rs
@@ -23734,6 +23756,10 @@ msgstr ""
 #: src/pine_studio/drawer/figures.rs
 #: src/ui/pine/report.rs
 msgid "Win rate"
+msgstr ""
+
+#: src/ui/settings/appearance.rs
+msgid "Window layout"
 msgstr ""
 
 #: src/mcp/transport/tls_protect.rs

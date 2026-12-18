@@ -282,7 +282,7 @@ pub(super) fn apply(
     }
     ctx.input_mut(|input| input.events = remaining);
     if let Some(copied) = copied {
-        ctx.copy_text(copied);
+        crate::clipboard::copy(ctx, copied);
     }
     let changed = text.is_some();
     if let Some(text) = text {

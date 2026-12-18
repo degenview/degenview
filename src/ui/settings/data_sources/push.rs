@@ -208,7 +208,7 @@ fn how_to_send(ui: &mut egui::Ui, open: &PushSheet, token: &str) {
     );
     code(ui, token);
     if kit::push_button(ui, Some(Icon::CopyDoc), tr!("Copy token"), true).clicked() {
-        ui.ctx().copy_text(token.to_owned());
+        crate::clipboard::copy(ui.ctx(), token.to_owned());
     }
     ui.add_space(4.0);
     note(ui, tr!("To add a symbol and send it a value:"));
@@ -216,7 +216,7 @@ fn how_to_send(ui: &mut egui::Ui, open: &PushSheet, token: &str) {
     code(ui, &commands);
     // Copied with the token, which is already shown above, so that they run as pasted.
     if kit::push_button(ui, Some(Icon::CopyDoc), tr!("Copy commands"), true).clicked() {
-        ui.ctx().copy_text(format!("TOKEN={token}\n{commands}"));
+        crate::clipboard::copy(ui.ctx(), format!("TOKEN={token}\n{commands}"));
     }
 }
 

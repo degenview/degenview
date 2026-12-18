@@ -885,12 +885,14 @@ fn row_menu(ui: &Ui, response: &egui::Response, event: &LogEvent, actions: &mut 
         }
         kit::menu_separator(ui);
         if kit::menu_item(ui, Icon::CopyDoc, tr!("Copy message"), true, false) {
-            ui.ctx().copy_text(event.message.clone());
+            crate::clipboard::copy(ui.ctx(), event.message.clone());
             ui.close();
         }
         if kit::menu_item(ui, Icon::CopyDoc, tr!("Copy with time"), true, false) {
-            ui.ctx()
-                .copy_text(format!("{} {}", iso_utc(event.time_ms), event.message));
+            crate::clipboard::copy(
+                ui.ctx(),
+                format!("{} {}", iso_utc(event.time_ms), event.message),
+            );
             ui.close();
         }
         kit::menu_separator(ui);

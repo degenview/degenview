@@ -550,11 +550,11 @@ fn variable_row(
             kit::menu_fit(ui, &[copy_name, copy_value, add_watch]);
             ui.spacing_mut().item_spacing.y = 0.0;
             if kit::menu_item(ui, Icon::CopyDoc, copy_name, true, false) {
-                ui.ctx().copy_text(variable.name.clone());
+                crate::clipboard::copy(ui.ctx(), variable.name.clone());
                 ui.close();
             }
             if kit::menu_item(ui, Icon::CopyDoc, copy_value, variable.assigned, false) {
-                ui.ctx().copy_text(variable.full.clone());
+                crate::clipboard::copy(ui.ctx(), variable.full.clone());
                 ui.close();
             }
             if allow_watch

@@ -176,13 +176,16 @@ pub enum TabBarEvent {
     },
 }
 
-/// Room the settings button takes left of the window buttons: only where the strip draws those
-/// buttons, because macOS reaches Settings from its menu.
+/// Room the settings button takes left of the window buttons.
+///
+/// macOS reaches Settings from the app menu, so its strip has none. Everywhere else the strip is
+/// the only way in and draws the button — including a phone, where there are no window buttons to
+/// sit beside but Settings is still the strip's own.
 fn settings_button_width() -> f32 {
-    if chrome::trailing_inset() > 0.0 {
-        SETTINGS_BUTTON_WIDTH
-    } else {
+    if cfg!(target_os = "macos") {
         0.0
+    } else {
+        SETTINGS_BUTTON_WIDTH
     }
 }
 

@@ -364,14 +364,14 @@ fn watch_row(
                 ui.close();
             }
             if kit::menu_item(ui, Icon::CopyDoc, copy_expression, true, false) {
-                ui.ctx().copy_text(text.to_owned());
+                crate::clipboard::copy(ui.ctx(), text.to_owned());
                 ui.close();
             }
             if let Some(variable) = &value
                 && !failed
                 && kit::menu_item(ui, Icon::CopyDoc, copy_value, true, false)
             {
-                ui.ctx().copy_text(variable.full.clone());
+                crate::clipboard::copy(ui.ctx(), variable.full.clone());
                 ui.close();
             }
             if kit::menu_item(ui, Icon::Trash, remove, true, true) {
@@ -874,7 +874,7 @@ pub fn console(
                     };
                     let response = ui.label(mono(variable.full.clone(), 11.5, color));
                     if response.clicked() {
-                        ui.ctx().copy_text(variable.full.clone());
+                        crate::clipboard::copy(ui.ctx(), variable.full.clone());
                     }
                     ui.label(kit::text(
                         format!("  {}", variable.type_name),

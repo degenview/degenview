@@ -411,7 +411,7 @@ impl ChartWorkspace {
                                 Some(export_to_file(ctx, &name, text));
                         }
                     }
-                    WatchlistAction::CopyText(text) => ctx.copy_text(text),
+                    WatchlistAction::CopyText(text) => crate::clipboard::copy(ctx, text),
                     WatchlistAction::DismissError => {
                         self.watchlist_pane.notice = None;
                         store.clear_error();

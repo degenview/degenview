@@ -13,6 +13,8 @@ const FONT: &[u8] = include_bytes!("../../../assets/fonts/JetBrainsMonoNL-Regula
 const INTER: &[u8] = include_bytes!("../../../assets/fonts/Inter-Regular.ttf");
 const NOTO: &[u8] = include_bytes!("../../../assets/fonts/NotoSansSymbols2-subset.ttf");
 const NOTO_SC: &[u8] = include_bytes!("../../../assets/fonts/NotoSansSC-language-names.otf");
+// Shipped in every build, so the hash test can check it on the desktop too, not only on Android.
+const NOTO_SC_UI: &[u8] = include_bytes!("../../../assets/fonts/NotoSansSC-ui.otf");
 const NOTO_SC_LICENCE: &str = include_str!("../../../assets/fonts/OFL-NotoSansSC.txt");
 const DEVANAGARI: &[u8] = include_bytes!("../../../assets/fonts/NotoSansDevanagari-Regular.ttf");
 const DEVANAGARI_LICENCE: &str = include_str!("../../../assets/fonts/OFL-NotoSansDevanagari.txt");
@@ -77,6 +79,24 @@ fn the_language_names_font_is_the_file_the_readme_describes() {
     );
     assert!(FONTS_README.contains("4,752 bytes"));
     assert_eq!(NOTO_SC.len(), 4_752);
+}
+
+/// The Android UI font is the file the README describes. Its glyph coverage is checked by
+/// `--text-file` when it is generated: a subset that lost a character the catalog writes shows that
+/// message as tofu on a phone. The file ships in every build, so check its hash here on the desktop
+/// too — a corrupted subset should fail the normal test suite, not only an Android test run.
+#[test]
+fn the_android_ui_font_is_the_file_the_readme_describes() {
+    let line = FONTS_README
+        .lines()
+        .find(|line| line.starts_with("sha256 ") && line.contains("NotoSansSC-ui.otf"))
+        .expect("the README states the UI subset's hash");
+    assert!(
+        line.contains(&sha256(NOTO_SC_UI)),
+        "{} vs {line}",
+        sha256(NOTO_SC_UI)
+    );
+    assert_eq!(NOTO_SC_UI.len(), 1_569_580);
 }
 
 #[test]

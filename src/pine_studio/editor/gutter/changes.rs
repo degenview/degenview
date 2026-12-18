@@ -75,8 +75,8 @@ pub(in crate::pine_studio::editor) fn run_change(
     match command {
         ChangeCommand::Show => state.preview = Some(hunk),
         ChangeCommand::Revert => return apply_hunk_edit(ctx, state, &hunk),
-        ChangeCommand::CopyOriginal => ctx.copy_text(hunk.old_text),
-        ChangeCommand::CopyCurrent => ctx.copy_text(hunk.new_text),
+        ChangeCommand::CopyOriginal => crate::clipboard::copy(ctx, hunk.old_text),
+        ChangeCommand::CopyCurrent => crate::clipboard::copy(ctx, hunk.new_text),
     }
     false
 }
