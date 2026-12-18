@@ -39,12 +39,13 @@ impl ChartCard {
         let plot = layout.plot;
         let bar = index.and_then(|index| data.bars.get(index));
         let bar = bar.map(|candle| (candle, candle.close >= candle.open));
+        // A line chart has no volume to read, and neither has a market that states none.
+        let no_volume = data.line || !self.has_volume(data.source);
         let mut rows: Vec<Row> = BuiltIn::ALL
             .into_iter()
             .filter(|kind| kind.applied(data.indicators))
             .map(|kind| {
-                // A line chart has no volume to read.
-                let bar = bar.filter(|_| !data.line || kind.supports_line_charts());
+                let bar = bar.filter(|_| kind != BuiltIn::Volume || !no_volume);
                 built_in_row(
                     kind,
                     data.indicators,
