@@ -20,6 +20,7 @@ type Days = u8;
 const MONDAY_TO_FRIDAY: Days = 0b001_1111;
 const SUNDAY_TO_THURSDAY: Days = 0b100_1111;
 const WEEKEND: Days = 0b110_0000;
+const EVERY_DAY: Days = 0b111_1111;
 
 /// The clock a schedule's sessions are written on.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -60,6 +61,14 @@ impl Schedule {
     pub fn is_open(&self, t_ms: i64) -> bool {
         self.sessions_at(t_ms)
             .any(|(window, into_day)| (window.open..window.close).contains(&into_day))
+    }
+
+    /// Whether the week has a session on each of its seven days, weekend or not.
+    pub fn trades_every_day(&self) -> bool {
+        self.windows
+            .iter()
+            .fold(0, |days, window| days | window.days)
+            == EVERY_DAY
     }
 
     /// Whether a session shuts at the very moment `t_ms`.

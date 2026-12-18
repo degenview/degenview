@@ -335,6 +335,26 @@ fn a_formula_keeps_the_hours_of_the_leg_that_trades_least_and_is_as_late_as_the_
     );
 }
 
+/// Vietnam's and Moscow's exchanges have no session grid to say when they shut: their schedules
+/// do. Moscow trades at weekends too, so an exchange that does not takes its place.
+#[test]
+fn a_formula_keeps_an_exchanges_hours_whichever_side_the_share_is_written_on() {
+    let formula = DataSource::Formula;
+    for (share, other, keeps) in [
+        ("VCI:FPT", "BINANCE:BTCUSDT", DataSource::Vci),
+        ("VCI:FPT", "OANDA:EUR_USD", DataSource::Vci),
+        ("MOEX:SBER", "BINANCE:BTCUSDT", DataSource::Moex),
+        ("MOEX:SBER", "OANDA:EUR_USD", DataSource::Moex),
+        ("MOEX:SBER", "YAHOO:GC=F", DataSource::Moex),
+        ("MOEX:SBER", "YAHOO:AAPL", DataSource::Yahoo),
+        ("MOEX:SBER", "VCI:FPT", DataSource::Vci),
+    ] {
+        for symbol in [format!("{share}*{other}"), format!("{other}*{share}")] {
+            assert_eq!(formula.hours_market(&symbol).0, keeps, "{symbol}");
+        }
+    }
+}
+
 /// Two assets' names with a separator are one pair on any venue, whatever it is priced in.
 #[test]
 fn two_assets_names_are_a_pair_and_not_a_division() {

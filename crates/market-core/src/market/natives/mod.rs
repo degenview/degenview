@@ -557,14 +557,15 @@ impl DataSource {
     }
 
     /// How much of the week the market `symbol` names is shut, in order: never, at weekends, at
-    /// weekends and between sessions, outside an exchange's day.
+    /// weekends and between sessions, overnight on every day of the week, outside an exchange's
+    /// day.
     fn closing_rank(self, symbol: &str) -> u8 {
         let grid = self.market_grid(symbol);
-        if grid.is_us_session()
-            || grid == Grid::WeekdayUtc
-            || (self == Self::Yahoo && crate::market::yahoo_listing::find(symbol).is_some())
-        {
+        let schedule = self.schedule(symbol);
+        if schedule.is_some_and(Schedule::trades_every_day) {
             3
+        } else if schedule.is_some() || grid.is_us_session() || grid == Grid::WeekdayUtc {
+            4
         } else if self.contract(symbol).is_some() {
             2
         } else if self.is_forex() || self.is_shutting_biquote_market(symbol) {

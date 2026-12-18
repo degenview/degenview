@@ -95,3 +95,11 @@ fn moscow_trades_three_sessions_on_a_weekday_and_one_at_the_weekend() {
     // The next Monday's morning is a weekday's.
     assert!(MOEX.is_open(sunday + DAY_MS + at(7, 0)));
 }
+
+#[test]
+fn only_moscow_trades_on_every_day_of_the_week() {
+    assert!(MOEX.trades_every_day());
+    for schedule in [&CENTRAL_EUROPE, &TADAWUL, &VIETNAM] {
+        assert!(!schedule.trades_every_day(), "{schedule:?}");
+    }
+}

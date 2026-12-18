@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed-rc",
+    "rank": 2,
+    "text": {
+      "en": "Formula charts with a Vietnamese or Moscow share now follow the share's trading hours, whichever side of the formula it is written on.",
+      "de": "Formel-Charts mit einer vietnamesischen oder Moskauer Aktie folgen jetzt den Handelszeiten der Aktie, egal auf welcher Seite der Formel sie steht.",
+      "es": "Los gráficos de fórmula con una acción vietnamita o de Moscú siguen ahora el horario de negociación de la acción, esté en el lado de la fórmula en que esté.",
+      "hi": "वियतनामी या मॉस्को के शेयर वाले फ़ॉर्मूला चार्ट अब उस शेयर के ट्रेडिंग घंटों का पालन करते हैं, चाहे वह फ़ॉर्मूले में किसी भी ओर लिखा हो।",
+      "pl": "Wykresy formuł z akcją wietnamską lub moskiewską trzymają się teraz godzin handlu tej akcji, po którejkolwiek stronie formuły jest zapisana.",
+      "ru": "Графики формул с вьетнамской или московской акцией теперь следуют торговым часам этой акции, с какой бы стороны формулы она ни стояла.",
+      "zh": "包含越南或莫斯科股票的公式图表现在会按该股票的交易时间显示，无论它写在公式的哪一侧。",
+      "zh-Hant": "包含越南或莫斯科股票的公式圖表現在會按該股票的交易時間顯示，無論它寫在公式的哪一側。"
+    }
+  }
+]
