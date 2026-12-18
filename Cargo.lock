@@ -1180,6 +1180,7 @@ dependencies = [
  "degenview-data",
  "degenview-data-core",
  "degenview-data-sqlite",
+ "degenview-doji",
  "degenview-eframe",
  "degenview-fundamentals",
  "degenview-market",
@@ -1323,6 +1324,15 @@ dependencies = [
  "degenview-market-core",
  "rusqlite",
  "serde_json",
+]
+
+[[package]]
+name = "degenview-doji"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

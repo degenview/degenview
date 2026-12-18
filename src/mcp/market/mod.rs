@@ -61,6 +61,14 @@ impl Confirm for WatchlistCommand {
         }
     }
 
+    fn removes(&self) -> bool {
+        matches!(
+            self,
+            Self::Update { changes, .. }
+                if !changes.remove.is_empty() || !changes.delete_sections.is_empty()
+        )
+    }
+
     fn plain_summary(&self) -> Option<(Operation, String)> {
         Some(match self {
             Self::Create { name, .. } => (Operation::CreateWatchlist, name.clone()),

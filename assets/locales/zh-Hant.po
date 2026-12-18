@@ -11,6 +11,15 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
+#: src/host/mcp/confirmation.rs
+msgid "Also deletes {count} section."
+msgid_plural "Also deletes {count} sections."
+msgstr[0] "同時刪除 {count} 個分區。"
+
+#: src/ui/settings/ai.rs
+msgid "Doji needs Claude Code to answer straight through a personal Claude Pro or Max plan. Team and Enterprise accounts, cloud providers, gateways and API keys are not used. Sign in with `claude auth login`, remove any such setup, then check again."
+msgstr "Doji 需要 Claude Code 直接透過個人的 Claude Pro 或 Max 訂閱回答。不使用 Team 與 Enterprise 帳戶、雲端供應商、閘道或 API 金鑰。請用 `claude auth login` 登入，移除這類設定後再檢查一次。"
+
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"fontFamily\" is not a usable font name."
 msgstr "「fontFamily」不是可用的字型名稱。"
@@ -932,6 +941,10 @@ msgstr "新增檔案…"
 msgid "Add a header"
 msgstr "新增請求標頭"
 
+#: src/model/mcp/mod.rs
+msgid "Add a new saved script to your library."
+msgstr "將新的已儲存腳本加入你的程式庫。"
+
 #: src/ui/alert/editor.rs src/ui/portfolio/transaction_editor.rs
 msgid "Add a note (optional)"
 msgstr "新增備註（選填）"
@@ -1569,6 +1582,10 @@ msgid "Allow “{client}” to remove an indicator from a chart?"
 msgstr "允許「{client}」從圖表上移除指標嗎？"
 
 #: src/model/mcp/operation.rs
+msgid "Allow “{client}” to remove from a watchlist?"
+msgstr "允許「{client}」從自選清單中移除項目嗎？"
+
+#: src/model/mcp/operation.rs
 msgid "Allow “{client}” to resume a price alert?"
 msgstr "允許「{client}」恢復價格提醒嗎？"
 
@@ -1579,6 +1596,10 @@ msgstr "允許「{client}」覆蓋腳本的已儲存版本嗎？"
 #: src/model/mcp/operation.rs
 msgid "Allow “{client}” to write a script draft?"
 msgstr "允許「{client}」寫入腳本草稿嗎？"
+
+#: src/model/mcp/operation.rs
+msgid "Allow “{client}” to create a script?"
+msgstr "允許「{client}」建立腳本嗎？"
 
 #: src/ui/settings/brokers.rs
 msgid "Allowed"
@@ -2071,8 +2092,8 @@ msgid "Ask again"
 msgstr "重新提問"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Ask an AI assistant to change this script"
-msgstr "讓 AI 助理修改這個腳本"
+msgid "Ask Doji to change this script"
+msgstr "讓 Doji 修改這個腳本"
 
 #: src/ui/settings/brokers.rs
 msgid "Ask before cancelling a single order"
@@ -2132,10 +2153,6 @@ msgstr "此帳戶持有的資產會顯示在這裡。"
 msgid "Assets you hold appear here."
 msgstr "你持有的資產會顯示在這裡。"
 
-#: src/pine_studio/ai/panel.rs src/pine_studio/menu_bar/view.rs
-msgid "Assistant"
-msgstr "助理"
-
 #: src/ui/portfolio/statistics/win_rate.rs
 msgid "At a loss"
 msgstr "虧損"
@@ -2185,8 +2202,8 @@ msgid "Auto-matched"
 msgstr "自動比對"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Auto: a change that compiles is applied when the assistant finishes, as one undo step. Click to review each change yourself."
-msgstr "自動：助理完成後，能通過編譯的變更會作為一個還原步驟自動套用。點擊改為自行逐項審閱。"
+msgid "Auto: a change that compiles is applied when Doji finishes, as one undo step. Click to review each change yourself."
+msgstr "自動：Doji 完成後，能通過編譯的變更會作為一個還原步驟自動套用。點擊改為自行逐項審閱。"
 
 #: src/ui/settings/graphics.rs
 msgid "Automatic"
@@ -4384,11 +4401,6 @@ msgstr "正在連線…"
 msgid "Connection successful."
 msgstr "連線成功。"
 
-#: src/ui/settings/ai.rs
-msgid "Connection successful. {count} model available."
-msgid_plural "Connection successful. {count} models available."
-msgstr[0] "連線成功，有 {count} 個可用模型。"
-
 #: src/ui/settings/network/mod.rs
 msgid "Connects directly, whatever the system or the environment says."
 msgstr "無論系統或環境變數如何設定，都直接連線。"
@@ -5871,10 +5883,6 @@ msgstr "遞減"
 msgid "Describe a change"
 msgstr "描述一項變更"
 
-#: src/ui/settings/window.rs
-msgid "Describe a change and an AI model edits your Pine script, using your own API key."
-msgstr "描述想要的變更，AI 模型會使用你自己的 API 金鑰編輯你的 Pine 腳本。"
-
 #: src/pine_studio/ai/panel.rs
 msgid "Describe a change to {script}."
 msgstr "描述要對 {script} 做的變更。"
@@ -6479,12 +6487,12 @@ msgid "Each run is shorter than the clock can tell apart ({resolution}), so its 
 msgstr "每次執行都短於時鐘能分辨的時長（{resolution}），因此佔比為估算值。"
 
 #: src/platform.rs
-msgid "Each script's conversation with the assistant is kept on this Mac so it is there after a restart. It is never synced."
-msgstr "每個腳本與助理的對話都儲存在這台 Mac 上，重新啟動後仍然保留。這些對話絕不會同步。"
+msgid "Each script's conversation with Doji is kept on this Mac so it is there after a restart. It is never synced."
+msgstr "每個腳本與 Doji 的對話都儲存在這台 Mac 上，重新啟動後仍然保留。這些對話絕不會同步。"
 
 #: src/platform.rs
-msgid "Each script's conversation with the assistant is kept on this computer so it is there after a restart. It is never synced."
-msgstr "每個腳本與助理的對話都儲存在這台電腦上，重新啟動後仍然保留。這些對話絕不會同步。"
+msgid "Each script's conversation with Doji is kept on this computer so it is there after a restart. It is never synced."
+msgstr "每個腳本與 Doji 的對話都儲存在這台電腦上，重新啟動後仍然保留。這些對話絕不會同步。"
 
 #: src/pine_studio/drawer/trades.rs
 msgid "Each trade is listed here once the strategy closes it."
@@ -6878,10 +6886,6 @@ msgstr "輸入這台電腦要監聽的位址"
 #: src/model/chart/snapshot/mod.rs
 msgid "Enter the address uploads are sent to."
 msgstr "輸入上傳位址。"
-
-#: src/ui/settings/ai.rs
-msgid "Enter the model name your server expects."
-msgstr "輸入你的伺服器所需的模型名稱。"
 
 #: src/ui/settings/network/mod.rs
 msgid "Enter the proxy's host name or address."
@@ -8420,8 +8424,8 @@ msgid "Hide settings"
 msgstr "隱藏設定"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Hide the assistant"
-msgstr "隱藏助理"
+msgid "Hide Doji"
+msgstr "隱藏 Doji"
 
 #: src/pine_studio/debug/panel/toolbar.rs
 msgid "Hide the debugger"
@@ -10773,10 +10777,6 @@ msgstr "模式"
 msgid "Model"
 msgstr "模型"
 
-#: src/ui/settings/ai.rs
-msgid "Model names change often. Suggested: {suggestion}."
-msgstr "模型名稱經常變動。建議：{suggestion}。"
-
 #: src/model/paper/format.rs
 msgid "Modified"
 msgstr "已修改"
@@ -12058,6 +12058,10 @@ msgstr "目前交易時段不支援"
 #: src/ui/fundamentals/financials/overview.rs
 msgid "Not yet reported"
 msgstr "尚未公布"
+
+#: src/ui/settings/ai.rs
+msgid "Not your subscription"
+msgstr "不是你的訂閱"
 
 #: src/model/drawings/tool.rs
 msgid "Note"
@@ -14637,6 +14641,10 @@ msgstr "從最近使用中移除"
 msgid "Remove from Watchlist"
 msgstr "從自選清單移除"
 
+#: src/model/mcp/operation.rs
+msgid "Remove from a watchlist"
+msgstr "從自選清單移除"
+
 #: src/model/chart/context/mod.rs src/ui/chart/indicator_host.rs
 msgid "Remove from chart"
 msgstr "從圖表移除"
@@ -15752,8 +15760,8 @@ msgid "Saving the key…"
 msgstr "正在儲存金鑰…"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Say what you want from {script}. The assistant looks at it and measures it, then gives you a plan to approve. Nothing is edited in Plan mode."
-msgstr "說說你想讓 {script} 做到什麼。助理會查看並測量它，然後給出一份計畫供你核准。計畫模式不會修改任何內容。"
+msgid "Say what you want from {script}. Doji looks at it and measures it, then gives you a plan to approve. Nothing is edited in Plan mode."
+msgstr "說說你想讓 {script} 做到什麼。Doji 會查看並測量它，然後給出一份計畫供你核准。計畫模式不會修改任何內容。"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Say where it is as a JSON Pointer, such as /meta/next."
@@ -17771,8 +17779,8 @@ msgid "Tell me when orders are placed, fill, cancel or are rejected"
 msgstr "委託單送出、成交、取消或被拒絕時通知我"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Tell the assistant what to change in the plan"
-msgstr "告訴助理要修改計畫的哪些地方"
+msgid "Tell Doji what to change in the plan"
+msgstr "告訴 Doji 要修改計畫的哪些地方"
 
 #: src/ui/drawing/properties/templates.rs src/ui/drawing/properties/tests.rs
 msgid "Template"
@@ -18097,8 +18105,8 @@ msgid "The arrow's angle as drawn on screen."
 msgstr "箭頭在螢幕上呈現的角度。"
 
 #: src/pine_studio/ai/mod.rs
-msgid "The assistant stopped unexpectedly."
-msgstr "助理意外停止。"
+msgid "Doji stopped unexpectedly."
+msgstr "Doji 意外停止。"
 
 #: src/model/pine/bundled/mod.rs
 msgid "The average price weighted by volume since the start of the day, with bands a multiple of the volume-weighted standard deviation away. Traders use it as the fair price of the session. It needs volume."
@@ -18827,6 +18835,10 @@ msgstr "回覆達到了模型的長度上限，腳本被截斷。試著提出更
 msgid "The request stopped before it answered"
 msgstr "請求在收到回應前中斷"
 
+#: src/service/llm/report.rs
+msgid "The request was declined"
+msgstr "請求遭到拒絕"
+
 #: src/ui/chart/settings/canvas.rs
 msgid "The room around the price range."
 msgstr "價格區間周圍的留白。"
@@ -18876,8 +18888,8 @@ msgid "The script already does this. Nothing to change."
 msgstr "腳本已經是這樣，不需要變更。"
 
 #: src/pine_studio/ai/host.rs
-msgid "The script changed while the assistant was writing. Ask again to base the change on the current text."
-msgstr "助理撰寫期間腳本已被更改。再問一次，讓變更以目前的文字為準。"
+msgid "The script changed while Doji was writing. Ask again to base the change on the current text."
+msgstr "Doji 撰寫期間腳本已被更改。再問一次，讓變更以目前的文字為準。"
 
 #: src/ui/alert/pine_editor.rs
 msgid "The script could not be compiled."
@@ -19547,8 +19559,8 @@ msgid "This script has no inputs yet."
 msgstr "這個腳本還沒有輸入。"
 
 #: src/pine_studio/ai/host.rs
-msgid "This script is too long to send to the assistant."
-msgstr "腳本太長，無法傳送給助理。"
+msgid "This script is too long to send to Doji."
+msgstr "腳本太長，無法傳送給 Doji。"
 
 #: src/pine_studio/open_script.rs
 msgid "This script was edited after that message was written, so the line may have moved."
@@ -19580,8 +19592,8 @@ msgid "This server did not answer in time. Until it does, DegenView cannot look 
 msgstr "該伺服器未及時回應。在它回應之前，DegenView 無法解析名稱。"
 
 #: src/pine_studio/ai/mod.rs
-msgid "This server does not accept tools, so the assistant answered without them."
-msgstr "此伺服器不支援工具，助理未使用工具直接回答。"
+msgid "This server does not accept tools, so Doji answered without them."
+msgstr "此伺服器不支援工具，Doji 未使用工具直接回答。"
 
 #: src/ui/settings/network/dns.rs
 msgid "This server needs HTTP/2, which DegenView does not speak. Choose another one."
@@ -21001,8 +21013,8 @@ msgid "Volume: {volume}"
 msgstr "成交量：{volume}"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Wait for the assistant to finish."
-msgstr "等待助理完成。"
+msgid "Wait for Doji to finish."
+msgstr "等待 Doji 完成。"
 
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "Waiting for Alpaca"
@@ -21348,8 +21360,8 @@ msgid "When it happens"
 msgstr "發生時間"
 
 #: src/ui/settings/ai.rs
-msgid "When you ask the assistant for a change, the open script and your message are sent to {provider} with your key. DegenView has no server in between, and you pay {provider} for the usage."
-msgstr "當你要求助理進行更改時，目前開啟的腳本和你的訊息會連同你的金鑰傳送給 {provider}。中間沒有 DegenView 的伺服器，使用費用由你向 {provider} 支付。"
+msgid "When you ask Doji for a change, the open script and your message are sent to {provider} with your key. DegenView has no server in between, and you pay {provider} for the usage."
+msgstr "當你要求 Doji 進行更改時，目前開啟的腳本和你的訊息會連同你的金鑰傳送給 {provider}。中間沒有 DegenView 的伺服器，使用費用由你向 {provider} 支付。"
 
 #: src/ui/settings/snapshots.rs
 msgid "Where Copy link, Open in new tab and Tweet image upload a snapshot. Turn one on to share; only one is used at a time."
@@ -21497,6 +21509,10 @@ msgstr "自動換行"
 #: src/model/mcp/operation.rs
 msgid "Write a script draft"
 msgstr "寫入腳本草稿"
+
+#: src/model/mcp/operation.rs
+msgid "Create a script"
+msgstr "建立腳本"
 
 #: src/ui/workspace/toolbar.rs
 msgid "Write changes to this layout a moment after you make them."
@@ -22243,8 +22259,8 @@ msgid "the read stopped unexpectedly"
 msgstr "讀取意外中斷"
 
 #: src/pine_studio/ai/mod.rs
-msgid "the script changed while the assistant worked."
-msgstr "助理工作期間腳本已被更改。"
+msgid "the script changed while Doji worked."
+msgstr "Doji 工作期間腳本已被更改。"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "the time is not in the chosen format"
@@ -24357,6 +24373,16 @@ msgid "“{name}” with {count} market"
 msgid_plural "“{name}” with {count} markets"
 msgstr[0] "「{name}」（{count} 個市場）"
 
+#: src/host/mcp/confirmation.rs
+msgid "“{name}”: {count} market"
+msgid_plural "“{name}”: {count} markets"
+msgstr[0] "「{name}」：{count} 個市場"
+
+#: src/host/mcp/confirmation.rs
+msgid "“{name}”: {count} section"
+msgid_plural "“{name}”: {count} sections"
+msgstr[0] "「{name}」：{count} 個分區"
+
 #: src/pine_studio/editor/navigation.rs
 msgid "↑↓  navigate      ↵  open      esc  close"
 msgstr "↑↓  導覽      ↵  開啟      esc  關閉"
@@ -25500,6 +25526,10 @@ msgid "Create and edit watchlists"
 msgstr "建立和編輯自選清單"
 
 #: src/model/mcp/mod.rs
+msgid "Create new scripts"
+msgstr "建立新腳本"
+
+#: src/model/mcp/mod.rs
 msgid "Create price alerts"
 msgstr "建立價格提醒"
 
@@ -25826,3 +25856,402 @@ msgstr "API Secret"
 #: src/ui/settings/broker_words.rs
 msgid "64 characters, from Bitvavo's API settings"
 msgstr "64 個字元，來自 Bitvavo 的 API 設定"
+
+#: src/mcp/state.rs
+msgid "Doji"
+msgstr "Doji"
+
+#: src/ui/doji/
+msgid "Act"
+msgstr "執行"
+
+#: src/ui/doji/
+msgid "Act: Doji may also draw, edit scripts and change your charts. Deleting anything asks you first."
+msgstr "執行：Doji 還可以繪圖、編輯腳本並修改你的圖表。刪除任何內容之前會先徵求你的同意。"
+
+#: src/ui/doji/
+msgid "Add your {provider} API key in Settings ▸ AI."
+msgstr "請在「設定 ▸ AI」中新增你的 {provider} API 金鑰。"
+
+#: src/ui/doji/
+msgid "Alert me when this market closes above its 50-bar average"
+msgstr "當這個市場收盤價高於其 50 根 K 線均線時提醒我"
+
+#: src/ui/doji/
+msgid "Ask Doji ({shortcut})"
+msgstr "詢問 Doji（{shortcut}）"
+
+#: src/ui/doji/
+msgid "Ask about any chart you have open. Nothing is changed in Ask mode."
+msgstr "可以詢問任何已開啟的圖表。在「詢問」模式下不會更改任何內容。"
+
+#: src/ui/doji/
+msgid "Ask about your charts"
+msgstr "詢問你的圖表"
+
+#: src/ui/doji/
+msgid "Ask for analysis, drawings and Pine scripts. Deleting anything asks you first."
+msgstr "可以請求分析、繪圖和 Pine 腳本。刪除任何內容之前會先徵求你的同意。"
+
+#: src/ui/doji/
+msgid "Ask for something to be done"
+msgstr "請求執行某項操作"
+
+#: src/ui/doji/
+msgid "Ask: Doji looks at your markets and answers. Nothing is changed."
+msgstr "詢問：Doji 查看你的市場並回答，不會更改任何內容。"
+
+#: src/ui/doji/
+msgid "Back to the chat"
+msgstr "返回聊天"
+
+#: src/ui/doji/
+msgid "Before you ask"
+msgstr "提問之前"
+
+#: src/ui/doji/
+msgid "Chats"
+msgstr "聊天"
+
+#: src/ui/doji/
+msgid "Choose a model in Settings ▸ AI."
+msgstr "請在「設定 ▸ AI」中選擇模型。"
+
+#: src/ui/doji/
+msgid "Close Doji"
+msgstr "關閉 Doji"
+
+#: src/ui/doji/
+msgid "Compare the trend on all my open charts"
+msgstr "比較我所有已開啟圖表的趨勢"
+
+#: src/ui/doji/
+msgid "Delete all chats"
+msgstr "刪除所有聊天"
+
+#: src/ui/doji/
+msgid "Delete this chat"
+msgstr "刪除此聊天"
+
+#: src/ui/doji/
+msgid "Doji kept repeating the same call and was stopped."
+msgstr "Doji 不斷重複同一個呼叫，已被停止。"
+
+#: src/ui/doji/
+msgid "Doji took 40 steps and paused. Send a message to let it go on."
+msgstr "Doji 已執行 40 步並暫停。傳送一則訊息即可讓它繼續。"
+
+#: src/ui/doji/
+msgid "Draw support and resistance on the focused chart"
+msgstr "在目前聚焦的圖表上畫出支撐位和阻力位"
+
+#: src/ui/doji/
+msgid "Earlier chats"
+msgstr "先前的聊天"
+
+#: src/ui/doji/
+msgid "Enter your server's address in Settings ▸ AI."
+msgstr "請在「設定 ▸ AI」中輸入你的伺服器位址。"
+
+#: src/ui/doji/
+msgid "Explain the Pine script on this chart"
+msgstr "解釋這張圖表上的 Pine 腳本"
+
+#: src/ui/doji/
+msgid "Got it"
+msgstr "知道了"
+
+#: src/ui/doji/
+msgid "Hide Doji ({shortcut})"
+msgstr "隱藏 Doji（{shortcut}）"
+
+#: src/ui/doji/
+msgid "New chat"
+msgstr "新聊天"
+
+#: src/ui/doji/
+msgid "No saved chats yet."
+msgstr "還沒有儲存的聊天。"
+
+#: src/ui/doji/
+msgid "The answer was cut off at the model's limit."
+msgstr "回答在模型的長度上限處被截斷。"
+
+#: src/ui/doji/
+msgid "What is on my charts right now?"
+msgstr "我的圖表上現在有什麼？"
+
+#: src/ui/doji/
+msgid "Write a Pine indicator that marks RSI divergences and add it to this chart"
+msgstr "編寫一個標記 RSI 背離的 Pine 指標並加入這張圖表"
+
+#: src/ui/doji/
+msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to the AI provider you chose in Settings ▸ AI. {stored}"
+msgstr "你的訊息以及 Doji 為回答而讀取的內容（價格、繪圖、腳本和圖表圖片）會傳送給你在「設定 ▸ AI」中選擇的 AI 供應商。{stored}"
+
+#: src/ui/doji/transcript.rs
+msgid "{count} picture"
+msgid_plural "{count} pictures"
+msgstr[0] "{count} 張圖片"
+
+#: src/ui/doji/
+msgid "Claude Code"
+msgstr "Claude Code"
+
+#: src/ui/doji/
+msgid "Sonnet"
+msgstr "Sonnet"
+
+#: src/ui/doji/
+msgid "Opus"
+msgstr "Opus"
+
+#: src/ui/doji/
+msgid "Haiku"
+msgstr "Haiku"
+
+#: src/ui/doji/
+msgid "Default model"
+msgstr "預設模型"
+
+#: src/ui/doji/
+msgid "Where Doji's answers come from"
+msgstr "Doji 的回答來自哪裡"
+
+#: src/ui/doji/
+msgid "Looking for Claude Code…"
+msgstr "正在尋找 Claude Code…"
+
+#: src/ui/doji/
+msgid "Claude Code cannot be used from this build."
+msgstr "此版本無法使用 Claude Code。"
+
+#: src/ui/doji/
+msgid "Claude Code was not found on this computer."
+msgstr "在這台電腦上找不到 Claude Code。"
+
+#: src/ui/doji/
+msgid "Sign in to Claude Code: run `claude auth login`."
+msgstr "請登入 Claude Code：執行 `claude auth login`。"
+
+#: src/ui/doji/
+msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to Anthropic by the Claude Code on this computer, under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key instead."
+msgstr "你的訊息以及 Doji 為回答而讀取的內容（價格、繪圖、腳本和圖表圖片）會由這台電腦上的 Claude Code 使用你自己的 Claude 登入傳送給 Anthropic，Doji 不會看到也不會儲存該登入。訂閱可用於什麼由 Anthropic 決定：如有疑問，請改用 API 金鑰。"
+
+#: src/ui/doji/transcript.rs
+msgid "Asked"
+msgstr "請求"
+
+#: src/ui/doji/transcript.rs
+msgid "Answered"
+msgstr "回應"
+
+#: src/ui/doji/transcript.rs
+msgid "Used {count} tool"
+msgid_plural "Used {count} tools"
+msgstr[0] "使用了 {count} 個工具"
+
+#: src/ui/doji/body.rs
+msgid "Open Doji"
+msgstr "開啟 Doji"
+
+#: src/ui/doji/body.rs
+msgid "Shrink to a ball"
+msgstr "縮小為圓球"
+
+#: src/ui/doji/body.rs
+msgid "Where Doji sits"
+msgstr "Doji 的位置"
+
+#: src/ui/doji/body.rs
+msgid "Floating window"
+msgstr "浮動視窗"
+
+#: src/ui/doji/body.rs
+msgid "Sidebar"
+msgstr "側邊欄"
+
+#: src/ui/doji/body.rs
+msgid "Separate window"
+msgstr "獨立視窗"
+
+#: src/ui/settings/ai.rs
+msgid "Permissions"
+msgstr "權限"
+
+#: src/ui/settings/ai.rs
+msgid "Ask before changing things"
+msgstr "更改前先詢問"
+
+#: src/ui/settings/ai.rs
+msgid "Doji asks first before it deletes charts, drawings, alerts or watchlists, or saves over a script. Turn this off to always allow them."
+msgstr "Doji 在刪除圖表、繪圖、提醒或自選清單，或覆蓋腳本之前會先詢問。關閉此項即一律允許。"
+
+#: src/ui/settings/ai.rs
+msgid "Doji now acts without asking"
+msgstr "Doji 現在無需詢問即可操作"
+
+#: src/ui/settings/ai.rs
+msgid "A script, a web page or a news item it reads could steer it. Keep this off unless you trust what it reads."
+msgstr "它讀取的腳本、網頁或新聞可能會誤導它。除非你信任它讀取的內容，否則請保持關閉。"
+
+#: src/ui/settings/ai.rs
+msgid "Hi, I'm Doji"
+msgstr "你好，我是 Doji"
+
+#: src/ui/settings/ai.rs
+msgid "Latest message"
+msgstr "最新訊息"
+
+#: src/ui/doji/transcript.rs
+msgid "{size} KB"
+msgstr "{size} KB"
+
+#: src/ui/doji/composer.rs
+msgid "{name} is not a text file, so Doji cannot read it."
+msgstr "{name} 不是文字檔，Doji 無法讀取。"
+
+#: src/ui/doji/composer.rs
+msgid "{name} is {size} KB. Doji reads files up to {limit} KB."
+msgstr "{name} 有 {size} KB。Doji 最多讀取 {limit} KB 的檔案。"
+
+#: src/ui/doji/composer.rs
+msgid "{name} is empty."
+msgstr "{name} 是空的。"
+
+#: src/ui/doji/composer.rs
+msgid "A message takes up to {count} files."
+msgstr "一則訊息最多可附 {count} 個檔案。"
+
+#: src/ui/doji/composer.rs
+msgid "Those files are too large together. The limit is {limit} KB."
+msgstr "這些檔案加起來太大。上限為 {limit} KB。"
+
+#: src/ui/doji/composer.rs
+msgid "Remove file"
+msgstr "移除檔案"
+
+#: src/ui/doji/composer.rs
+msgid "Attach a file"
+msgstr "附加檔案"
+
+#: src/ui/doji/composer.rs
+msgid "Attach a text file. Its contents are sent to the model."
+msgstr "附加文字檔。其內容會傳送給模型。"
+
+#: src/ui/doji/engine.rs
+msgid "Answers from"
+msgstr "回答來源"
+
+#: src/ui/doji/transcript.rs
+msgid "Draw the trades from my CSV file on this chart"
+msgstr "把我的 CSV 檔案裡的交易畫到這個圖表上"
+
+#: src/ui/settings/window.rs
+msgid "Choose the AI behind Doji, with your Claude subscription or your own key, and what it may do on its own."
+msgstr "選擇 Doji 使用的 AI（使用 Claude 訂閱或自己的金鑰），以及它可以自行執行的操作。"
+
+#: src/ui/settings/ai.rs
+msgid "Claude subscription"
+msgstr "Claude 訂閱"
+
+#: src/ui/settings/ai.rs
+msgid "Use my Claude subscription"
+msgstr "使用我的 Claude 訂閱"
+
+#: src/ui/settings/ai.rs
+msgid "Not signed in"
+msgstr "未登入"
+
+#: src/ui/settings/ai.rs
+msgid "Not installed"
+msgstr "未安裝"
+
+#: src/ui/settings/ai.rs
+msgid "Needs an update"
+msgstr "需要更新"
+
+#: src/ui/settings/ai.rs
+msgid "Not available"
+msgstr "無法使用"
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code {version} is installed and signed in ({path})."
+msgstr "Claude Code {version} 已安裝並登入（{path}）。"
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code is installed but not signed in. Run `claude auth login` in Terminal, then check again."
+msgstr "Claude Code 已安裝但尚未登入。請在終端機執行 `claude auth login`，然後再次檢查。"
+
+#: src/ui/doji/transcript.rs
+msgid "Claude Code is not set to use your Claude subscription."
+msgstr "Claude Code 未設定為使用你的 Claude 訂閱。"
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code was not found. Install it, run `claude auth login`, then check again."
+msgstr "找不到 Claude Code。請安裝後執行 `claude auth login`，然後再次檢查。"
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code {version} is too old. Run `claude update`, then check again."
+msgstr "Claude Code {version} 版本過舊。請執行 `claude update`，然後再次檢查。"
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code cannot be run here."
+msgstr "此處無法執行 Claude Code。"
+
+#: src/ui/settings/ai.rs
+msgid "The check stopped unexpectedly."
+msgstr "檢查意外停止。"
+
+#: src/ui/settings/ai.rs
+msgid "Check Claude Code"
+msgstr "檢查 Claude Code"
+
+#: src/ui/settings/ai.rs
+msgid "Get Claude Code"
+msgstr "取得 Claude Code"
+
+#: src/ui/settings/ai.rs
+msgid "Answer through Claude Code on this computer, signed in to your Claude Pro or Max plan. No API key needed."
+msgstr "透過本機上的 Claude Code 回答，登入你的 Claude Pro 或 Max 方案。不需要 API 金鑰。"
+
+#: src/ui/settings/ai.rs
+msgid "Your messages, your scripts and what Doji reads go to Anthropic through Claude Code, under your own subscription."
+msgstr "你的訊息、指令碼和 Doji 讀取的內容會透過 Claude Code、以你自己的訂閱傳送給 Anthropic。"
+
+#: src/ui/settings/ai.rs
+msgid "Not needed while Doji uses your Claude subscription."
+msgstr "當 Doji 使用你的 Claude 訂閱時，不需要設定。"
+
+#: src/pine_studio/ai/panel.rs
+msgid "The script is sent to Anthropic through Claude Code."
+msgstr "指令碼會透過 Claude Code 傳送給 Anthropic。"
+
+#: src/ui/doji/transcript.rs
+msgid "Update Claude Code to use it here."
+msgstr "請更新 Claude Code 後在此使用。"
+
+#: src/ui/settings/ai.rs
+msgid "Choose a model"
+msgstr "選擇模型"
+
+#: src/ui/settings/ai.rs
+msgid "Refresh"
+msgstr "重新整理"
+
+#: src/ui/settings/ai.rs
+msgid "Enter the server's base URL above to see its models."
+msgstr "在上方輸入伺服器的基礎 URL 以查看其模型。"
+
+#: src/ui/settings/ai.rs
+msgid "Enter your API key above to see the models you can use."
+msgstr "在上方輸入 API 金鑰以查看可用的模型。"
+
+#: src/ui/settings/ai.rs
+msgid "{count} model available."
+msgid_plural "{count} models available."
+msgstr[0] "可用模型：{count} 個。"
+
+#: src/ui/doji/engine.rs
+msgid "Change model in Settings…"
+msgstr "在設定中更換模型…"
