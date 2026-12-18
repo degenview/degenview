@@ -26,6 +26,7 @@ fn the_choice_of_strategy_is_offered_only_when_there_is_another_to_go_to() {
         market: "BTCUSDT · 1D",
         strategies,
         selected,
+        has_settings: true,
     };
     assert!(!offers_choice(&header(&one, Some(1))));
     assert!(offers_choice(&header(&two, Some(2))));
@@ -44,6 +45,7 @@ fn the_panel_fits_its_room_in_every_language() {
         market: "BTCUSDT · 1D",
         strategies: &strategies,
         selected: Some(1),
+        has_settings: true,
     };
     let report = output(24);
     for (locale, pseudo) in [(Locale::ENGLISH, false), (Locale::PSEUDO, true)] {
@@ -115,6 +117,7 @@ fn gallery_of_the_strategy_report_panel() {
                     market: "BTCUSDT · 1D",
                     strategies,
                     selected: Some(1),
+                    has_settings: true,
                 };
                 let mut screen = Screen::new(size);
                 theme::apply(&screen.ctx, app_theme);

@@ -10,9 +10,10 @@ use super::metrics::{
 };
 use super::rerun::RerunContext;
 use super::robustness::{self, RobustnessOptions};
-use super::run::{SettingOverrides, run_stopping};
+use super::run::run_stopping;
 use crate::clock::now_ms;
 use crate::mcp::types::{BacktestInvalidReason, PineReportMetrics};
+use crate::model::pine::strategy_properties::SettingOverrides;
 use crate::service::{self, provider_message};
 use degenview_market::error::ProviderError;
 use degenview_market::venue::candles::CandleRequest;

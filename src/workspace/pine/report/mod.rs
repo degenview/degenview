@@ -74,10 +74,20 @@ pub(in crate::workspace) fn shown(chart: &Chart, timeframe: Timeframe, id: u64) 
         return Shown::Running;
     };
     match (&status.output.strategy, status.error) {
+        // The figures up are the run's before, of other inputs or properties: this one failed.
+        (_, Some(error)) if status.stale => Shown::Failed(&error.message),
         (Some(_), _) => {
+            let magnifier = card.current_pine_magnifier(
+                instance,
+                &chart.symbol,
+                chart.source,
+                timeframe,
+                candles,
+            );
             let coverage = card
                 .current_pine_computed(instance, &chart.symbol, chart.source, timeframe, candles)
-                .and_then(|(output, bars)| Coverage::of(output, bars, false));
+                .and_then(|(output, bars)| Coverage::of(output, bars, false))
+                .map(|coverage| coverage.with_magnifier(magnifier));
             Shown::Report(status.output, coverage)
         }
         (None, Some(error)) => Shown::Failed(&error.message),
@@ -117,10 +127,16 @@ impl ChartWorkspace {
         let Some(body) = self.report_shown() else {
             return;
         };
+        let has_settings = self
+            .context
+            .report
+            .instance
+            .is_some_and(|id| is_strategy(&chart.chart, id));
         let header = Header {
             market: &market,
             strategies: &strategies,
             selected: self.context.report.instance,
+            has_settings,
         };
         let action = report_view::show(ui, &header, body);
         if let Some(action) = action {
@@ -135,6 +151,13 @@ impl ChartWorkspace {
             ReportAction::ShowTrade(span) => {
                 if let Some(chart) = self.context.report.chart {
                     self.scroll_chart_to(chart, span);
+                }
+            }
+            ReportAction::Properties { anchor } => {
+                if let (Some(chart), Some(instance)) =
+                    (self.context.report.chart, self.context.report.instance)
+                {
+                    self.open_strategy_properties(chart, instance, anchor);
                 }
             }
         }

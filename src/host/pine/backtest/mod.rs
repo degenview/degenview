@@ -32,9 +32,11 @@ pub use job::{
     RowResult, SecurityFactory, default_workers, kline_security_factory, provider_funding_fetch,
     provider_range_fetch, run_job,
 };
-pub use magnify::{MAX_MAGNIFIER_BARS, magnifier_estimate, magnifier_problem};
+pub use magnify::{
+    MAX_MAGNIFIER_BARS, MAX_MARKETS, magnifier_estimate, magnifier_problem, spot_proxy,
+};
 pub use rerun::rebuild_row_detail;
 pub use robustness::{RobustnessOptions, job_seed};
+pub use run::compile_strategy;
 #[cfg(test)]
 pub use run::run_one;
-pub use run::{SettingOverrides, compile_strategy};

@@ -111,6 +111,108 @@ fn run(strategy: Option<StrategyReport>, error: Option<Diagnostic>) -> PineRunVi
     }
 }
 
+/// An update of only an instance's inputs and visibility.
+fn change(inputs: Option<&InputArgs>, visible: Option<bool>) -> InstanceUpdate<'_> {
+    InstanceUpdate {
+        inputs,
+        visible,
+        properties: None,
+    }
+}
+
+#[test]
+fn a_strategys_properties_are_set_shown_and_checked() {
+    use crate::model::pine::strategy_properties::StrategyProperties;
+    use crate::model::pine::strategy_properties::{BarMagnifier, SettingOverrides};
+    const STRATEGY: &str = "//@version=6\nstrategy(\"S\")\nplot(close)\n";
+    const INDICATOR: &str = "//@version=6\nindicator(\"I\")\nplot(close)\n";
+    let ctx = eframe::egui::Context::default();
+    let mut workspace = empty_workspace(3);
+    let chart_id = workspace
+        .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx)
+        .chart_id;
+    let apply = |workspace: &mut ChartWorkspace, source: &str| -> u64 {
+        let script = ScriptToApply {
+            script_id: "s1".into(),
+            name: "S".into(),
+            source: source.into(),
+            inputs: Default::default(),
+            unconfirmed: Vec::new(),
+        };
+        add_pine_instance(workspace, chart_id, &script, true)
+            .unwrap()
+            .instance_id
+            .parse()
+            .unwrap()
+    };
+    let strategy = apply(&mut workspace, STRATEGY);
+    let indicator = apply(&mut workspace, INDICATOR);
+    let properties = |magnifier: BarMagnifier| InstanceUpdate {
+        properties: Some(StrategyProperties {
+            overrides: SettingOverrides {
+                initial_capital: Some(2_500.0),
+                pyramiding: Some(3),
+                ..SettingOverrides::default()
+            },
+            magnifier,
+        }),
+        ..InstanceUpdate::default()
+    };
+    let auto = BarMagnifier {
+        enabled: true,
+        timeframe: None,
+    };
+
+    let changed =
+        update_pine_instance(&mut workspace, chart_id, strategy, properties(auto), &[]).unwrap();
+    assert_eq!(changed.status, InstanceStatus::Updated);
+    let shown = chart_pine_detail(&workspace, chart_id, strategy)
+        .unwrap()
+        .properties
+        .expect("shown once set");
+    assert_eq!(shown.initial_capital, Some(2_500.0));
+    assert_eq!(shown.pyramiding, Some(3));
+    assert_eq!(shown.bar_magnifier, "auto");
+    assert_eq!(
+        update_pine_instance(&mut workspace, chart_id, strategy, properties(auto), &[])
+            .unwrap()
+            .status,
+        InstanceStatus::Unchanged
+    );
+
+    // A month never refines a chart's bars.
+    let month = BarMagnifier {
+        enabled: true,
+        timeframe: Some(degenview_market_core::Timeframe::parse("1M").unwrap()),
+    };
+    assert!(matches!(
+        update_pine_instance(&mut workspace, chart_id, strategy, properties(month), &[]),
+        Err(McpError::InvalidArgument(_))
+    ));
+    assert!(matches!(
+        update_pine_instance(
+            &mut workspace,
+            chart_id,
+            indicator,
+            properties(BarMagnifier::default()),
+            &[]
+        ),
+        Err(McpError::InvalidArgument(message)) if message.contains("not a strategy")
+    ));
+
+    let cleared = InstanceUpdate {
+        properties: Some(StrategyProperties::default()),
+        ..InstanceUpdate::default()
+    };
+    update_pine_instance(&mut workspace, chart_id, strategy, cleared, &[]).unwrap();
+    assert!(
+        chart_pine_detail(&workspace, chart_id, strategy)
+            .unwrap()
+            .properties
+            .is_none()
+    );
+}
+
 #[test]
 fn applying_changing_and_removing_a_script_report_what_happened() {
     const SOURCE: &str =
@@ -142,26 +244,32 @@ fn applying_changing_and_removing_a_script_report_what_happened() {
 
     let set = args(serde_json::json!({"len": 5}));
     let changed =
-        update_pine_instance(&mut workspace, chart_id, id, Some(&set), None, &[]).unwrap();
+        update_pine_instance(&mut workspace, chart_id, id, change(Some(&set), None), &[]).unwrap();
     assert_eq!(changed.status, InstanceStatus::Updated);
-    let again = update_pine_instance(&mut workspace, chart_id, id, Some(&set), None, &[]).unwrap();
+    let again =
+        update_pine_instance(&mut workspace, chart_id, id, change(Some(&set), None), &[]).unwrap();
     assert_eq!(again.status, InstanceStatus::Unchanged);
     let hidden =
-        update_pine_instance(&mut workspace, chart_id, id, None, Some(false), &[]).unwrap();
+        update_pine_instance(&mut workspace, chart_id, id, change(None, Some(false)), &[]).unwrap();
     assert!(!hidden.chart.instances[0].visible);
     assert!(matches!(
         update_pine_instance(
             &mut workspace,
             chart_id,
             id,
-            Some(&args(serde_json::json!({"nope": 1}))),
-            None,
+            change(Some(&args(serde_json::json!({"nope": 1}))), None),
             &[]
         ),
         Err(McpError::InvalidArgument(_))
     ));
     assert!(matches!(
-        update_pine_instance(&mut workspace, chart_id, id + 1, None, Some(true), &[]),
+        update_pine_instance(
+            &mut workspace,
+            chart_id,
+            id + 1,
+            change(None, Some(true)),
+            &[]
+        ),
         Err(McpError::NotFound(_))
     ));
 
@@ -468,7 +576,13 @@ fn legacy_alerts_guard_chart_edits_but_independent_snapshots_allow_them() {
     let armed = [alert(PineAlertState::Active, id, chart_id)];
     let set: InputArgs = serde_json::from_value(serde_json::json!({"len": 5})).unwrap();
 
-    let refused = update_pine_instance(&mut workspace, chart_id, id, Some(&set), None, &armed);
+    let refused = update_pine_instance(
+        &mut workspace,
+        chart_id,
+        id,
+        change(Some(&set), None),
+        &armed,
+    );
     assert!(
         matches!(&refused, Err(McpError::Conflict(message)) if message.contains("55")),
         "{refused:?}"
@@ -489,12 +603,27 @@ fn legacy_alerts_guard_chart_edits_but_independent_snapshots_allow_them() {
     );
 
     // Hiding it, or setting an input to what it already is, leaves the alert alone.
-    assert!(update_pine_instance(&mut workspace, chart_id, id, None, Some(false), &armed).is_ok());
+    assert!(
+        update_pine_instance(
+            &mut workspace,
+            chart_id,
+            id,
+            change(None, Some(false)),
+            &armed
+        )
+        .is_ok()
+    );
     let same: InputArgs = serde_json::from_value(serde_json::json!({"len": 20})).unwrap();
     assert_eq!(
-        update_pine_instance(&mut workspace, chart_id, id, Some(&same), None, &armed)
-            .unwrap()
-            .status,
+        update_pine_instance(
+            &mut workspace,
+            chart_id,
+            id,
+            change(Some(&same), None),
+            &armed
+        )
+        .unwrap()
+        .status,
         InstanceStatus::Unchanged
     );
     // Another instance's alert, a paused or silenced one, or another chart's, does not block.
@@ -514,8 +643,7 @@ fn legacy_alerts_guard_chart_edits_but_independent_snapshots_allow_them() {
                 &mut workspace,
                 chart_id,
                 id,
-                Some(&set),
-                None,
+                change(Some(&set), None),
                 std::slice::from_ref(&other)
             )
             .is_ok(),
@@ -531,8 +659,7 @@ fn legacy_alerts_guard_chart_edits_but_independent_snapshots_allow_them() {
             &mut workspace,
             chart_id,
             id,
-            Some(&set),
-            None,
+            change(Some(&set), None),
             std::slice::from_ref(&snapshot)
         )
         .is_ok()

@@ -24,9 +24,7 @@ use crate::workspace::WorkspaceAction;
 use crate::workspace::pine::setup::AddOutcome;
 use degenview_market_core::lock::lock;
 use degenview_market_core::{InstrumentId, Timeframe};
-use degenview_pine::inputs::values::InputValues;
 use eframe::egui;
-use std::collections::HashMap;
 
 /// What a script alert watches on `chart`: its market, over the hours it shows. An alert armed on
 /// extended hours does not run on the regular session, as one armed on 5m does not on 1h.
@@ -137,7 +135,8 @@ impl ChartWorkspace {
                             error: status.error.cloned(),
                             bar_count: status.output.bar_count,
                             is_strategy: status.output.strategy.is_some(),
-                            strategy: if with_report {
+                            // A failed run's report is never the run before's figures.
+                            strategy: if with_report && !status.stale {
                                 status.output.strategy.clone()
                             } else {
                                 None
@@ -508,6 +507,48 @@ impl ChartWorkspace {
             self.script_popover = None;
             return;
         }
+        self.open_script_popover(chart_id, instance_id, anchor);
+    }
+
+    /// Opens a strategy's settings on their Properties page beside `anchor`; one already up for it
+    /// only turns to that page.
+    pub(in crate::workspace) fn open_strategy_properties(
+        &mut self,
+        chart_id: u64,
+        instance_id: u64,
+        anchor: egui::Rect,
+    ) {
+        if !self
+            .script_popover
+            .as_ref()
+            .is_some_and(|popover| popover.is_for(chart_id, instance_id))
+        {
+            self.open_script_popover(chart_id, instance_id, anchor);
+        }
+        if let Some(popover) = &mut self.script_popover {
+            popover.show_page(settings_popover::Page::Properties);
+        }
+    }
+
+    /// What the bar magnifier of strategy `instance_id` on chart `chart_id` can be: the shorter
+    /// timeframes that refine the chart's bars, or why there are none. `None` without that chart,
+    /// or when that instance is no strategy.
+    pub fn strategy_magnifier_choices(
+        &self,
+        chart_id: u64,
+        instance_id: u64,
+    ) -> Option<crate::ui::pine::properties_view::MagnifierChoices> {
+        let chart = self.charts.iter().find(|chart| chart.id == chart_id)?;
+        report::is_strategy(&chart.chart, instance_id).then(|| {
+            chart.chart.magnifier_choices(
+                &chart.symbol,
+                chart.source,
+                chart.timeframe_in(self.shared_timeframe),
+            )
+        })
+    }
+
+    fn open_script_popover(&mut self, chart_id: u64, instance_id: u64, anchor: egui::Rect) {
         // A docked panel stays docked as it moves on to another script.
         let docked = self
             .script_popover
@@ -523,10 +564,16 @@ impl ChartWorkspace {
                     .pine_instances()
                     .iter()
                     .find(|instance| instance.id == instance_id)?;
+                let magnifier = chart.chart.magnifier_choices(
+                    &chart.symbol,
+                    chart.source,
+                    chart.timeframe_in(self.shared_timeframe),
+                );
                 let mut popover = PineSettingsPopover::open(
                     chart_id,
                     instance,
                     chart.chart.pine_style_rows(instance_id).unwrap_or_default(),
+                    magnifier,
                     anchor,
                 );
                 {
@@ -613,6 +660,9 @@ impl ChartWorkspace {
             return;
         };
         popover.follow(applied);
+        if let Some(choices) = self.strategy_magnifier_choices(chart_id, instance_id) {
+            popover.set_magnifier_choices(choices);
+        }
         let (compact, auto_apply) = (popover.is_compact(), popover.is_auto_apply());
         let outcome = show(&mut popover);
         if popover.is_compact() != compact {
@@ -626,29 +676,34 @@ impl ChartWorkspace {
                 self.script_popover = Some(popover);
             }
             settings_popover::Outcome::Cancel => {}
-            settings_popover::Outcome::Apply { inputs, style } => {
-                self.change_script(chart_id, instance_id, inputs, style);
+            settings_popover::Outcome::Apply {
+                inputs,
+                style,
+                properties,
+            } => {
+                let change = ScriptChange {
+                    inputs,
+                    style,
+                    properties,
+                    ..ScriptChange::default()
+                };
+                self.edit_script(chart_id, &ScriptCommand::Change(instance_id, change));
             }
-            settings_popover::Outcome::Live { inputs, style } => {
+            settings_popover::Outcome::Live {
+                inputs,
+                style,
+                properties,
+            } => {
                 self.script_popover = Some(popover);
-                self.change_script(chart_id, instance_id, inputs, style);
+                let change = ScriptChange {
+                    inputs,
+                    style,
+                    properties,
+                    ..ScriptChange::default()
+                };
+                self.edit_script(chart_id, &ScriptCommand::Change(instance_id, change));
             }
         }
-    }
-
-    fn change_script(
-        &mut self,
-        chart_id: u64,
-        instance_id: u64,
-        inputs: Option<InputValues>,
-        style: Option<HashMap<String, String>>,
-    ) {
-        let change = ScriptChange {
-            inputs,
-            style,
-            ..ScriptChange::default()
-        };
-        self.edit_script(chart_id, &ScriptCommand::Change(instance_id, change));
     }
 }
 

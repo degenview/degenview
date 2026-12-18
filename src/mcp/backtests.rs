@@ -367,7 +367,8 @@ fn run_loop(core: Arc<Core>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::host::pine::backtest::{SettingOverrides, compile_strategy};
+    use crate::host::pine::backtest::compile_strategy;
+    use crate::model::pine::strategy_properties::SettingOverrides;
     use degenview_market_core::Kline;
 
     fn spec() -> JobSpec {

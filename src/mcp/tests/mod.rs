@@ -44,6 +44,9 @@ struct Stub {
     applied: Mutex<Vec<crate::mcp::pine::ScriptToApply>>,
     /// `(inputs, visible)` the app was asked to change on an applied script.
     instance_updates: Mutex<Vec<(Option<crate::mcp::pine::InputArgs>, Option<bool>)>>,
+    /// The strategy properties the app was asked to set on an applied script.
+    property_updates:
+        Mutex<Vec<Option<crate::model::pine::strategy_properties::StrategyProperties>>>,
     /// The one chart (workspace 1, chart 2) the candle and drawing tools run against.
     chart: Mutex<StubChart>,
     /// Candle and drawing commands that reached the app, by kind.
@@ -777,6 +780,7 @@ fn stub_app(
                         style_overrides: Default::default(),
                         bar_count: Some(500),
                         script_status: ScriptStatus::Unknown,
+                        properties: None,
                     })
                 }
                 McpCommand::Pine(PineCommand::GetStyles { .. }) => {
@@ -845,9 +849,11 @@ fn stub_app(
             instance_id,
             inputs,
             visible,
+            properties,
             ..
         }) => {
             stub.pine_calls.lock().unwrap().push("update".into());
+            stub.property_updates.lock().unwrap().push(properties);
             stub.instance_updates
                 .lock()
                 .unwrap()
@@ -3631,6 +3637,67 @@ fn an_applied_script_can_be_changed_and_removed() {
     assert_eq!(
         *harness.stub.pine_calls.lock().unwrap(),
         ["update", "remove"]
+    );
+}
+
+#[test]
+fn a_strategys_properties_reach_the_app_checked() {
+    use crate::model::pine::strategy_properties::BarMagnifier;
+    use degenview_pine::strategy::QuantityType;
+    let harness = Harness::start(&[("c1", "tok", APPLY_ONLY)]);
+    let url = harness.url();
+    let update = |properties: serde_json::Value| {
+        call(
+            &url,
+            "tok",
+            "degenview_update_pine_instance",
+            json!({
+                "workspace_id": "1", "chart_id": "2", "instance_id": "1",
+                "properties": properties
+            }),
+        )
+    };
+    let result = update(json!({
+        "initial_capital": 2500, "quantity_type": "cash", "quantity_value": 100,
+        "commission_percent": 0.1, "pyramiding": 2, "bar_magnifier": "5m"
+    }));
+    assert_eq!(result["isError"], json!(false), "{result}");
+    let result = update(json!({}));
+    assert_eq!(result["isError"], json!(false), "{result}");
+    for (bad, why) in [
+        (json!({"quantity_type": "cash"}), "a size with no amount"),
+        (json!({"commission_percent": 101}), "commission over 100%"),
+        (json!({"initial_capital": -5}), "no capital"),
+        (json!({"bar_magnifier": "soon"}), "not a timeframe"),
+        (json!({"leverage": 3}), "not a property"),
+        (json!({"pyramiding": 0}), "no entry at all"),
+    ] {
+        let result = update(bad.clone());
+        assert_eq!(result["isError"], json!(true), "{why}: {bad} gave {result}");
+        if bad.get("commission_percent").is_some() {
+            assert!(
+                result.to_string().contains("properties.commission_percent"),
+                "errors name the argument given: {result}"
+            );
+        }
+    }
+
+    let updates = harness.stub.property_updates.lock().unwrap();
+    assert_eq!(updates.len(), 2, "only the valid ones reach the app");
+    let set = updates[0].as_ref().unwrap();
+    assert_eq!(set.overrides.initial_capital, Some(2_500.0));
+    assert_eq!(set.overrides.quantity, Some((QuantityType::Cash, 100.0)));
+    assert_eq!(set.overrides.pyramiding, Some(2));
+    assert_eq!(
+        set.magnifier,
+        BarMagnifier {
+            enabled: true,
+            timeframe: Some(degenview_market_core::Timeframe::parse("5m").unwrap()),
+        }
+    );
+    assert!(
+        updates[1].as_ref().unwrap().is_default(),
+        "{{}} clears them"
     );
 }
 

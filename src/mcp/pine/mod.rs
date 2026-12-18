@@ -21,6 +21,7 @@ mod scripts;
 mod tests;
 
 pub use apply::{ScriptToApply, instance_inputs, script_to_apply};
+pub use backtest::{PinePropertiesArgs, properties_info, strategy_properties};
 pub use edit::{MAX_EDIT_CHARS, is_revision, save_script, update_draft};
 pub use inputs::{InputArgs, script_inputs};
 pub use scripts::{compile_script, diagnostic_info, get_script, list_scripts, script_status};
@@ -81,6 +82,8 @@ pub enum PineCommand {
         instance_id: u64,
         inputs: Option<InputArgs>,
         visible: Option<bool>,
+        /// A strategy's properties, replacing the ones it has.
+        properties: Option<crate::model::pine::strategy_properties::StrategyProperties>,
     },
     RemoveInstance {
         workspace_id: u64,

@@ -16,6 +16,7 @@ use crate::mcp::types::{
 use crate::model::alert::pine::{ChartKey, PineAlertSubscription, ScriptFailure};
 use crate::model::chart::session_choice;
 use crate::model::pine::command::{NewScript, ScriptChange, ScriptCommand};
+use crate::model::pine::strategy_properties::StrategyProperties;
 use crate::store::SharedStore;
 use crate::workspace::{ChartWorkspace, PineInstanceView};
 use std::sync::Mutex;
@@ -95,6 +96,7 @@ pub fn run(
             instance_id,
             inputs,
             visible,
+            properties,
         } => {
             let alerts = subscriptions(store)?;
             tabs.with_workspace(workspace_id, |workspace| {
@@ -102,8 +104,11 @@ pub fn run(
                     workspace,
                     chart_id,
                     instance_id,
-                    inputs.as_ref(),
-                    visible,
+                    InstanceUpdate {
+                        inputs: inputs.as_ref(),
+                        visible,
+                        properties,
+                    },
                     &alerts,
                 )
                 .map(|result| McpReply::PineInstanceChanged(Box::new(result)))
@@ -405,11 +410,18 @@ pub fn update_pine_instance(
     workspace: &mut ChartWorkspace,
     chart_id: u64,
     instance_id: u64,
-    args: Option<&InputArgs>,
-    visible: Option<bool>,
+    update: InstanceUpdate,
     subscriptions: &[PineAlertSubscription],
 ) -> Result<PineInstanceChangeResult, McpError> {
+    let InstanceUpdate {
+        inputs: args,
+        visible,
+        properties,
+    } = update;
     let view = pine_views(workspace, chart_id, Some(instance_id), false)?.remove(0);
+    if let Some(properties) = &properties {
+        check_properties(workspace, chart_id, instance_id, properties)?;
+    }
     let inputs = args
         .map(|args| {
             crate::mcp::pine::instance_inputs(
@@ -433,9 +445,11 @@ pub fn update_pine_instance(
             "changing its inputs",
         )?;
     }
+    // Alerts run a strategy as its script declares it, so its properties are not theirs to guard.
     let change = ScriptChange {
         inputs,
         visible,
+        properties,
         ..ScriptChange::default()
     };
     let changed = workspace
@@ -451,6 +465,53 @@ pub fn update_pine_instance(
         InstanceStatus::Unchanged
     };
     instance_change(workspace, chart_id, instance_id, status)
+}
+
+/// What `degenview_update_pine_instance` changes; `None` leaves that as it is.
+#[derive(Default)]
+pub struct InstanceUpdate<'a> {
+    pub inputs: Option<&'a InputArgs>,
+    pub visible: Option<bool>,
+    pub properties: Option<StrategyProperties>,
+}
+
+/// Refuses properties for an instance that is no strategy, or a bar magnifier the chart's bars
+/// cannot have.
+fn check_properties(
+    workspace: &ChartWorkspace,
+    chart_id: u64,
+    instance_id: u64,
+    properties: &StrategyProperties,
+) -> Result<(), McpError> {
+    let Some(choices) = workspace.strategy_magnifier_choices(chart_id, instance_id) else {
+        return Err(McpError::InvalidArgument(format!(
+            "script instance {instance_id} is not a strategy, so it has no properties"
+        )));
+    };
+    let magnifier = properties.magnifier;
+    if !magnifier.enabled {
+        return Ok(());
+    }
+    let choices = choices.map_err(|why| {
+        McpError::InvalidArgument(format!(
+            "this chart can have no bar magnifier: {}",
+            why.reason()
+        ))
+    })?;
+    match magnifier.timeframe {
+        Some(timeframe) if !choices.contains(&timeframe) => {
+            Err(McpError::InvalidArgument(format!(
+                "bar_magnifier {} does not refine this chart's bars; choose auto or one of {}",
+                timeframe.label(),
+                choices
+                    .iter()
+                    .map(|choice| choice.label())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )))
+        }
+        _ => Ok(()),
+    }
 }
 
 /// Takes a script off a chart, unless a script alert is armed on it.
@@ -490,6 +551,7 @@ pub(super) fn detail_of(workspace_id: u64, view: &PineInstanceView) -> AppliedPi
             .collect(),
         bar_count: view.run.as_ref().map(|run| run.bar_count),
         script_status: ScriptStatus::Unknown,
+        properties: crate::mcp::pine::properties_info(&view.instance.properties),
     }
 }
 

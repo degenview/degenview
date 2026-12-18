@@ -156,3 +156,42 @@ fn a_trade_clicked_takes_the_chart_to_its_entry() {
         .apply_report_action(ReportAction::ShowTrade(span));
     assert_eq!(card(&rig).bar_marker(), Some(trade.entry_time));
 }
+
+/// A change that makes the strategy fail never leaves the figures of the inputs before up as its
+/// report, in the panel or for an agent.
+#[test]
+fn a_run_that_fails_after_a_change_is_reported_failed_not_with_the_old_figures() {
+    use crate::model::pine::command::{ScriptChange, ScriptCommand};
+    use degenview_pine::compiler::program::InputValue;
+    const FAILS: &str = "//@version=6\nstrategy(\"Fails\", overlay = true)\nfail = input.bool(false, \"Fail\")\nif close > open\n    strategy.entry(\"L\", strategy.long)\nif bar_index % 7 == 0\n    strategy.close(\"L\")\nif fail and bar_index > 20\n    runtime.error(\"boom\")\n";
+    let mut rig = ScriptRig::new();
+    let id = rig.add_script("Fails", FAILS);
+    rig.workspace.open_strategy_report(rig.chart, id);
+    assert!(shows_report(&rig));
+
+    let change = ScriptChange {
+        inputs: Some([("fail".to_owned(), InputValue::Bool(true))].into()),
+        ..ScriptChange::default()
+    };
+    rig.workspace
+        .edit_script(rig.chart, &ScriptCommand::Change(id, change))
+        .expect("the strategy is on the chart");
+    crate::service::work_queue::wait_until("the failing run never answered", || {
+        rig.frame();
+        !matches!(rig.workspace.report_shown(), Some(Shown::Running))
+    });
+    assert!(
+        matches!(rig.workspace.report_shown(), Some(Shown::Failed(message)) if message.contains("boom")),
+        "the panel says the run failed"
+    );
+    let views = rig
+        .workspace
+        .pine_instance_views(rig.chart, Some(id), true)
+        .expect("the chart");
+    let run = views[0]
+        .run
+        .as_ref()
+        .expect("a run of the strategy as applied");
+    assert!(run.error.is_some());
+    assert!(run.strategy.is_none(), "no report of the inputs before");
+}

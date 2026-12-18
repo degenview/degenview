@@ -7,9 +7,9 @@ use super::inputs::{InputArg, InputArgs, merge_input_changes, parse_input_args};
 use super::{MAX_SOURCE_CHARS, find_script};
 use crate::clock::now_ms;
 use crate::host::pine::backtest::{
-    JobSpec, JobState, JobStatus, MAX_BACKTEST_BARS, MAX_MAGNIFIER_BARS, MAX_WORKERS,
-    RobustnessOptions, RowResult, SettingOverrides, compile_strategy, default_workers, job_seed,
-    magnifier_estimate, magnifier_problem, rebuild_row_detail, report_detail, valid_stop_drawdown,
+    JobSpec, JobState, JobStatus, MAX_BACKTEST_BARS, MAX_MAGNIFIER_BARS, MAX_MARKETS, MAX_WORKERS,
+    RobustnessOptions, RowResult, compile_strategy, default_workers, job_seed, magnifier_estimate,
+    magnifier_problem, rebuild_row_detail, report_detail, valid_stop_drawdown,
 };
 use crate::mcp::backtests::{BacktestJob, MAX_JOBS};
 use crate::mcp::bridge::McpError;
@@ -19,11 +19,12 @@ use crate::mcp::state::ClientIdentity;
 use crate::mcp::tools::{Caller, DegenViewMcp, denial_message, failure, invalid};
 use crate::mcp::types::{
     BacktestJobInfo, BacktestLiquidations, BacktestRange, BacktestRowInfo, BacktestRowReport,
-    BacktestStatus, CancelBacktestResult, GetBacktestResult, PineReportContext, PineReportResult,
-    ReportSource, ScriptStatus, StartBacktestResult,
+    BacktestStatus, CancelBacktestResult, GetBacktestResult, PinePropertiesInfo, PineReportContext,
+    PineReportResult, ReportSource, ScriptStatus, StartBacktestResult,
 };
 use crate::model::mcp::Permission;
 use crate::model::pine::script::ScriptType;
+use crate::model::pine::strategy_properties::{BarMagnifier, SettingOverrides, StrategyProperties};
 use crate::model::watchlist::text::market_item;
 use crate::store::scripts::{ScriptStore, hash_source};
 use degenview_market_core::calendar::{iso8601, parse_iso8601};
@@ -37,7 +38,6 @@ use serde::Deserialize;
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-const MAX_MARKETS: usize = 8;
 const MAX_ROWS_PER_JOB: usize = 200;
 const DEFAULT_MAINTENANCE_MARGIN: f64 = 0.005;
 const MAX_ROW_PAGE: usize = 200;
@@ -347,7 +347,107 @@ fn positive(name: &str, value: f64) -> Result<f64, McpError> {
     }
 }
 
-fn setting_overrides(given: Option<BacktestOverrides>) -> Result<SettingOverrides, McpError> {
+/// A strategy's properties on a chart, for `degenview_update_pine_instance`: every setting it
+/// names replaces the script's, the rest run as the script declares them.
+#[derive(Debug, Default, Clone, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PinePropertiesArgs {
+    pub initial_capital: Option<f64>,
+    /// Give it with `quantity_value`.
+    pub quantity_type: Option<BacktestQuantity>,
+    pub quantity_value: Option<f64>,
+    /// Commission as a percentage of an order's value (0.1 is 0.1%).
+    pub commission_percent: Option<f64>,
+    /// Ticks each market and stop order fills against the strategy.
+    pub slippage_ticks: Option<u32>,
+    /// The most entries in one direction, 1 to 100.
+    pub pyramiding: Option<u32>,
+    /// Fill orders at the close of the bar that placed them (TradingView's "On bar close").
+    pub process_orders_on_close: Option<bool>,
+    /// `off` (default), `auto` (the longest shorter timeframe that divides the chart's evenly), or
+    /// such a timeframe, like `1m` on a 15m chart. Its candles are loaded over the chart's bars, at
+    /// most 375000 of the newest.
+    #[schemars(length(min = 1, max = 16))]
+    pub bar_magnifier: Option<String>,
+}
+
+/// The properties `given` asks for, checked as a backtest's overrides are; the magnifier's
+/// timeframe is checked against the chart by the app.
+pub fn strategy_properties(given: PinePropertiesArgs) -> Result<StrategyProperties, McpError> {
+    let magnifier = match given.bar_magnifier.as_deref() {
+        None | Some("off") => BarMagnifier::default(),
+        Some("auto") => BarMagnifier {
+            enabled: true,
+            timeframe: None,
+        },
+        Some(text) => BarMagnifier {
+            enabled: true,
+            timeframe: Some(Timeframe::parse(text).map_err(|error| {
+                McpError::InvalidArgument(format!(
+                    "properties.bar_magnifier {text:?} is not off, auto or a timeframe: {error}"
+                ))
+            })?),
+        },
+    };
+    // The engine holds at least one entry in a direction, whatever is asked.
+    if given.pyramiding == Some(0) {
+        return Err(McpError::InvalidArgument(
+            "properties.pyramiding must be from 1 to 100".into(),
+        ));
+    }
+    let overrides = setting_overrides(
+        Some(BacktestOverrides {
+            initial_capital: given.initial_capital,
+            quantity_type: given.quantity_type,
+            quantity_value: given.quantity_value,
+            commission_percent: given.commission_percent,
+            slippage_ticks: given.slippage_ticks,
+            pyramiding: given.pyramiding,
+            process_orders_on_close: given.process_orders_on_close,
+        }),
+        "properties",
+    )?;
+    Ok(StrategyProperties {
+        overrides,
+        magnifier,
+    })
+}
+
+/// `properties` as `degenview_get_pine_instance` shows them; `None` when they are the script's own.
+pub fn properties_info(properties: &StrategyProperties) -> Option<PinePropertiesInfo> {
+    if properties.is_default() {
+        return None;
+    }
+    let overrides = &properties.overrides;
+    let magnifier = &properties.magnifier;
+    Some(PinePropertiesInfo {
+        initial_capital: overrides.initial_capital,
+        quantity_type: overrides.quantity.map(|(kind, _)| {
+            match kind {
+                degenview_pine::strategy::QuantityType::Fixed => "fixed",
+                degenview_pine::strategy::QuantityType::Cash => "cash",
+                degenview_pine::strategy::QuantityType::PercentOfEquity => "percent_of_equity",
+            }
+            .to_owned()
+        }),
+        quantity_value: overrides.quantity.map(|(_, value)| value),
+        commission_percent: overrides.commission_percent,
+        slippage_ticks: overrides.slippage_ticks,
+        pyramiding: overrides.pyramiding,
+        process_orders_on_close: overrides.process_orders_on_close,
+        bar_magnifier: match (magnifier.enabled, magnifier.timeframe) {
+            (false, _) => "off".to_owned(),
+            (true, None) => "auto".to_owned(),
+            (true, Some(timeframe)) => timeframe.label(),
+        },
+    })
+}
+
+/// `given` checked; `name` is the argument it came in (`overrides`, `properties`), for the errors.
+fn setting_overrides(
+    given: Option<BacktestOverrides>,
+    name: &str,
+) -> Result<SettingOverrides, McpError> {
     let given = given.unwrap_or_default();
     let quantity = match (given.quantity_type, given.quantity_value) {
         (None, None) => None,
@@ -359,36 +459,36 @@ fn setting_overrides(given: Option<BacktestOverrides>) -> Result<SettingOverride
                     degenview_pine::strategy::QuantityType::PercentOfEquity
                 }
             },
-            positive("overrides.quantity_value", value)?,
+            positive(&format!("{name}.quantity_value"), value)?,
         )),
         _ => {
-            return Err(McpError::InvalidArgument(
-                "overrides.quantity_type and overrides.quantity_value go together".into(),
-            ));
+            return Err(McpError::InvalidArgument(format!(
+                "{name}.quantity_type and {name}.quantity_value go together"
+            )));
         }
     };
     if given
         .commission_percent
         .is_some_and(|percent| !percent.is_finite() || !(0.0..=100.0).contains(&percent))
     {
-        return Err(McpError::InvalidArgument(
-            "overrides.commission_percent must be between 0 and 100".into(),
-        ));
+        return Err(McpError::InvalidArgument(format!(
+            "{name}.commission_percent must be between 0 and 100"
+        )));
     }
     if given.slippage_ticks.is_some_and(|ticks| ticks > 10_000) {
-        return Err(McpError::InvalidArgument(
-            "overrides.slippage_ticks must be at most 10000".into(),
-        ));
+        return Err(McpError::InvalidArgument(format!(
+            "{name}.slippage_ticks must be at most 10000"
+        )));
     }
     if given.pyramiding.is_some_and(|pyramiding| pyramiding > 100) {
-        return Err(McpError::InvalidArgument(
-            "overrides.pyramiding must be at most 100".into(),
-        ));
+        return Err(McpError::InvalidArgument(format!(
+            "{name}.pyramiding must be at most 100"
+        )));
     }
     Ok(SettingOverrides {
         initial_capital: given
             .initial_capital
-            .map(|capital| positive("overrides.initial_capital", capital))
+            .map(|capital| positive(&format!("{name}.initial_capital"), capital))
             .transpose()?,
         quantity,
         commission_percent: given.commission_percent,
@@ -569,7 +669,8 @@ fn plan_start(
         to_ms,
         bars_estimate,
         param_sets,
-        overrides: setting_overrides(params.overrides).map_err(|error| failure(&error))?,
+        overrides: setting_overrides(params.overrides, "overrides")
+            .map_err(|error| failure(&error))?,
         leverage: params.leverage,
         maintenance_margin_rate,
         split_at,

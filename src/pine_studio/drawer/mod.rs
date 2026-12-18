@@ -18,6 +18,7 @@ mod trades;
 
 use super::library::prefs::DrawerTab;
 pub(crate) use super::preview::Coverage;
+use crate::host::pine::chart::magnifier::MagnifierNote;
 use crate::i18n::{tr, tr_n};
 use crate::model::alert::pine::frequency_name;
 use crate::ui::icons::{self, Icon};
@@ -641,7 +642,58 @@ fn coverage_text(coverage: Coverage) -> String {
     if coverage.loading {
         parts.push(tr!("loading older bars…").to_owned());
     }
+    if let Some(note) = coverage.magnifier {
+        parts.push(magnifier_text(note, coverage.bars));
+    }
     parts.join(" \u{b7} ")
+}
+
+/// "5m bar magnifier", or how far short of `bars` it fell and why: what a strategy's orders filled
+/// along inside its bars.
+fn magnifier_text(note: MagnifierNote, bars: usize) -> String {
+    match note {
+        MagnifierNote::Used {
+            timeframe,
+            bars: covered,
+            capped,
+            partial,
+        } => {
+            let timeframe = timeframe.label();
+            if covered >= bars {
+                tr!("{timeframe} bar magnifier", timeframe = timeframe)
+            } else if partial {
+                tr_n!(
+                    covered,
+                    "{timeframe} bar magnifier on the newest {count} bar (older candles failed to load)",
+                    "{timeframe} bar magnifier on the newest {count} bars (older candles failed to load)",
+                    timeframe = timeframe
+                )
+            } else if capped {
+                tr_n!(
+                    covered,
+                    "{timeframe} bar magnifier on the newest {count} bar (capped)",
+                    "{timeframe} bar magnifier on the newest {count} bars (capped)",
+                    timeframe = timeframe
+                )
+            } else {
+                tr_n!(
+                    covered,
+                    "{timeframe} bar magnifier on {count} bar",
+                    "{timeframe} bar magnifier on {count} bars",
+                    timeframe = timeframe
+                )
+            }
+        }
+        MagnifierNote::NotLoaded { timeframe } => tr!(
+            "{timeframe} bar magnifier not loaded",
+            timeframe = timeframe.label()
+        ),
+        MagnifierNote::Unavailable(_) => tr!("no bar magnifier on this chart").to_owned(),
+        MagnifierNote::Mismatch { timeframe } => tr!(
+            "no bar magnifier: {timeframe} does not divide this chart's bars",
+            timeframe = timeframe.label()
+        ),
+    }
 }
 
 /// The Report tab: a toolbar with what the script reported, and under it the strategy's figures,

@@ -89,6 +89,44 @@ impl Magnifier {
     pub fn candles(&self) -> usize {
         self.prices.len()
     }
+
+    /// The open time of the oldest chart bar with candles inside it.
+    pub fn first_open(&self) -> Option<i64> {
+        self.bars.first().map(|bar| bar.0)
+    }
+
+    /// This magnifier's bars that open before `from`, then `newer`'s: the magnifier carried on
+    /// over bars that came later, each bar's path its own. While more than `max_candles` are held
+    /// the oldest bars are let go; the second value says whether any were.
+    pub fn extended(&self, from: i64, newer: &Magnifier, max_candles: usize) -> (Self, bool) {
+        let kept = self.bars.partition_point(|bar| bar.0 < from);
+        let paths: Vec<(i64, &[SubBar])> = self.bars[..kept]
+            .iter()
+            .map(|&(open, start, end)| (open, &self.prices[start..end]))
+            .chain(
+                newer
+                    .bars
+                    .iter()
+                    .map(|&(open, start, end)| (open, &newer.prices[start..end])),
+            )
+            .collect();
+        let mut held: usize = paths.iter().map(|(_, path)| path.len()).sum();
+        let mut skip = 0;
+        while held > max_candles && skip < paths.len() {
+            held -= paths[skip].1.len();
+            skip += 1;
+        }
+        let mut magnifier = Self {
+            prices: Vec::with_capacity(held),
+            bars: Vec::with_capacity(paths.len() - skip),
+        };
+        for (open, path) in &paths[skip..] {
+            let start = magnifier.prices.len();
+            magnifier.prices.extend_from_slice(path);
+            magnifier.bars.push((*open, start, magnifier.prices.len()));
+        }
+        (magnifier, skip > 0)
+    }
 }
 
 /// The path of `bar` along `inside` (its candles, in time order), or `None` when they cannot stand
@@ -303,6 +341,37 @@ mod tests {
         assert!(opens(&magnifier, 0).is_empty());
         assert!(opens(&magnifier, 20).is_empty());
         assert_eq!((magnifier.bars_covered(), magnifier.candles()), (2, 4));
+    }
+
+    #[test]
+    fn a_magnifier_carried_on_takes_the_newer_paths_from_where_they_start_within_the_cap() {
+        let minutes: Vec<Kline> = (0..6)
+            .map(|step| candle(step * 10, step as f64, 10.0, 0.0, step as f64))
+            .collect();
+        let bars = [
+            bar(0, 20, [0.0, 10.0, 0.0, 1.0]),
+            bar(20, 40, [2.0, 10.0, 0.0, 3.0]),
+        ];
+        let older = Magnifier::new(&bars, 10, &minutes[..3], false);
+        assert_eq!(
+            opens(&older, 20),
+            [2.0],
+            "the bar at 20 had half its candles"
+        );
+        // The bar at 20 is fetched again, whole, with the one after it.
+        let later = [bars[1].clone(), bar(40, 60, [4.0, 10.0, 0.0, 5.0])];
+        let newer = Magnifier::new(&later, 10, &minutes[2..], false);
+        let (whole, trimmed) = older.extended(20, &newer, 100);
+        assert!(!trimmed);
+        assert_eq!(opens(&whole, 0), [0.0, 1.0]);
+        assert_eq!(opens(&whole, 20), [2.0, 3.0]);
+        assert_eq!(opens(&whole, 40), [4.0, 5.0]);
+        assert_eq!(whole.first_open(), Some(0));
+
+        let (newest, trimmed) = older.extended(20, &newer, 4);
+        assert!(trimmed);
+        assert_eq!(newest.first_open(), Some(20), "the oldest bar let go");
+        assert_eq!(newest.candles(), 4);
     }
 
     #[test]

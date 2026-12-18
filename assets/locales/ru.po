@@ -27644,3 +27644,165 @@ msgstr "Этой стратегии больше нет на графике."
 #: src/workspace/pine/report/mod.rs
 msgid "{name} (hidden)"
 msgstr "{name} (скрыта)"
+
+#: src/ui/pine/properties_view.rs
+msgid "% of equity"
+msgstr "% от капитала"
+
+#: src/ui/pine/properties_view.rs
+msgid "A percentage of each order's value."
+msgstr "Процент от стоимости каждого ордера."
+
+#: src/ui/pine/properties_view.rs
+msgid "A percentage of each order's value. The script charges {amount} instead."
+msgstr "Процент от стоимости каждого ордера. Скрипт вместо этого берёт {amount}."
+
+#: src/ui/pine/properties_view.rs
+msgid "Back to the script's value, {value}"
+msgstr "Вернуть значение из скрипта: {value}"
+
+#: src/ui/pine/properties_view.rs
+msgid "Bar magnifier"
+msgstr "Бар-магнифайер"
+
+#: src/ui/pine/properties_view.rs
+msgid "Contracts"
+msgstr "Контракты"
+
+#: src/ui/pine/properties_view.rs
+msgid "Fills orders inside each bar along the shorter candles it is made of."
+msgstr "Исполняет ордера внутри каждого бара по более коротким свечам, из которых он состоит."
+
+#: src/ui/pine/properties_view.rs
+msgid "How large each order is, unless the script says otherwise for an order."
+msgstr "Размер каждого ордера, если скрипт не задаёт для ордера другой."
+
+#: src/ui/pine/properties_view.rs
+msgid "No shorter timeframe divides this chart's bars evenly."
+msgstr "Ни один меньший таймфрейм не делит бары этого графика нацело."
+
+#: src/ui/pine/properties_view.rs
+msgid "Not on a chart whose bars are built from price, such as Renko."
+msgstr "Недоступно на графике, бары которого строятся по цене, как Renko."
+
+#: src/ui/pine/properties_view.rs
+msgid "Order size"
+msgstr "Размер ордера"
+
+#: src/ui/pine/settings_popover.rs
+msgid "Properties"
+msgstr "Свойства"
+
+#: src/ui/pine/properties_view.rs
+msgid "Pyramiding"
+msgstr "Пирамидинг"
+
+#: src/ui/pine/settings_popover.rs
+msgid "Reset Properties"
+msgstr "Сбросить свойства"
+
+#: src/ui/pine/properties_view.rs
+msgid "Slippage"
+msgstr "Проскальзывание"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Strategy properties"
+msgstr "Свойства стратегии"
+
+#: src/ui/pine/properties_view.rs
+msgid "The money the strategy starts with."
+msgstr "Капитал, с которым стратегия начинает торговлю."
+
+#: src/ui/pine/properties_view.rs
+msgid "This market has no candles at a shorter timeframe."
+msgstr "У этого рынка нет свечей меньшего таймфрейма."
+
+#: src/ui/pine/settings_popover.rs
+msgid "This script has no inputs."
+msgstr "У этого скрипта нет входных параметров."
+
+#: src/ui/pine/properties_view.rs
+msgid "Ticks each market and stop order fills against the strategy."
+msgstr "На сколько тиков каждый рыночный и стоп-ордер исполняется против стратегии."
+
+#: src/pine_studio/drawer/mod.rs
+msgid "no bar magnifier on this chart"
+msgstr "бар-магнифайер недоступен на этом графике"
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier"
+msgstr "бар-магнифайер {timeframe}"
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier not loaded"
+msgstr "бар-магнифайер {timeframe} не загружен"
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier on the newest {count} bar (capped)"
+msgid_plural "{timeframe} bar magnifier on the newest {count} bars (capped)"
+msgstr[0] "бар-магнифайер {timeframe} на последнем {count} баре (ограничено)"
+msgstr[1] "бар-магнифайер {timeframe} на последних {count} барах (ограничено)"
+msgstr[2] "бар-магнифайер {timeframe} на последних {count} барах (ограничено)"
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier on {count} bar"
+msgid_plural "{timeframe} bar magnifier on {count} bars"
+msgstr[0] "бар-магнифайер {timeframe} на {count} баре"
+msgstr[1] "бар-магнифайер {timeframe} на {count} барах"
+msgstr[2] "бар-магнифайер {timeframe} на {count} барах"
+
+#: src/ui/pine/properties_view.rs
+msgid "{value} contracts"
+msgstr "контрактов: {value}"
+
+#: src/ui/pine/properties_view.rs
+msgid "{value} in cash"
+msgstr "{value} в валюте счёта"
+
+#: src/ui/pine/properties_view.rs
+msgid "{value} per contract"
+msgstr "{value} за контракт"
+
+#: src/ui/pine/properties_view.rs
+msgid "{value} per order"
+msgstr "{value} за ордер"
+
+#: src/ui/pine/properties_view.rs
+msgid "{value}% of equity"
+msgstr "{value}% от капитала"
+
+#: src/ui/pine/properties_view.rs
+msgctxt "order size"
+msgid "Cash"
+msgstr "Сумма"
+
+#: src/ui/pine/properties_view.rs
+msgid "Fill orders on bar close"
+msgstr "Исполнять ордера при закрытии бара"
+
+#: src/ui/pine/properties_view.rs
+msgid "On"
+msgstr "Вкл."
+
+#: src/ui/pine/properties_view.rs
+msgid "Orders fill at the close of the bar that placed them, not at the next bar's open."
+msgstr "Ордера исполняются по закрытию бара, на котором выставлены, а не по открытию следующего."
+
+#: src/ui/pine/properties_view.rs
+msgid "The most entries the strategy may hold in one direction at once, 1 or more."
+msgstr "Наибольшее число входов, которое стратегия может держать в одном направлении одновременно, не меньше 1."
+
+#: src/pine_studio/drawer/mod.rs
+msgid "no bar magnifier: {timeframe} does not divide this chart's bars"
+msgstr "без бар-магнифайера: {timeframe} не делит бары этого графика"
+
+#: src/ui/pine/properties_view.rs
+msgid "{timeframe} does not divide this chart's bars: the strategy runs without the magnifier."
+msgstr "{timeframe} не делит бары этого графика: стратегия работает без бар-магнифайера."
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier on the newest {count} bar (older candles failed to load)"
+msgid_plural "{timeframe} bar magnifier on the newest {count} bars (older candles failed to load)"
+msgstr[0] "бар-магнифайер {timeframe} на последнем {count} баре (более старые свечи не загрузились)"
+msgstr[1] "бар-магнифайер {timeframe} на последних {count} барах (более старые свечи не загрузились)"
+msgstr[2] "бар-магнифайер {timeframe} на последних {count} барах (более старые свечи не загрузились)"

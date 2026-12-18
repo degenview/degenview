@@ -1,4 +1,5 @@
 use super::*;
+use crate::model::pine::strategy_properties::SettingOverrides;
 use degenview_market_core::market::session::SessionMode;
 use degenview_market_core::{DataSource, Kline, Timeframe};
 use degenview_pine::compiler::program::{InputValue, SymbolInfo};
@@ -919,7 +920,7 @@ if bar_index == 0\n    strategy.entry(\"L\", strategy.long)\n    strategy.exit(\
             SymbolInfo::of_market(DataSource::Binance, "BTCUSDT.P", SessionMode::default()),
             Timeframe::MINUTE_15,
             &series,
-            &super::super::run::SettingOverrides::default(),
+            &SettingOverrides::default(),
             None,
             Arc::new(AtomicBool::new(false)),
         )
@@ -1061,7 +1062,7 @@ if bar_index == 0\n    strategy.entry(\"L\", strategy.long)\n";
             SymbolInfo::of_market(DataSource::Binance, "BTCUSDT.P", SessionMode::default()),
             Timeframe::MINUTE_15,
             &series,
-            &super::super::run::SettingOverrides::default(),
+            &SettingOverrides::default(),
             None,
             Arc::new(AtomicBool::new(false)),
         )

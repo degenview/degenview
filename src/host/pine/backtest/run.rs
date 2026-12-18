@@ -1,56 +1,20 @@
 //! One headless run of a strategy over a series of bars.
 
+use crate::model::pine::strategy_properties::SettingOverrides;
 use crate::store::scripts::registry::LibraryRegistry;
 use degenview_market_core::{Kline, Timeframe};
 use degenview_pine::compiler::program::{CompiledProgram, InputValue, SymbolInfo};
 use degenview_pine::compiler::{self};
 use degenview_pine::runtime::session::{RunError, Session};
 use degenview_pine::runtime::support::SecurityDataProvider;
+use degenview_pine::strategy::StrategyReport;
 use degenview_pine::strategy::magnifier::Magnifier;
-use degenview_pine::strategy::{CommissionType, QuantityType, StrategyReport, StrategySettings};
 use degenview_pine::syntax::token::{
     Diagnostic, DiagnosticCategory, DiagnosticSeverity, Limits, SourceRange,
 };
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
-
-/// Settings that replace what the script's `strategy()` call declares; `None` keeps the script's.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct SettingOverrides {
-    pub initial_capital: Option<f64>,
-    pub quantity: Option<(QuantityType, f64)>,
-    /// Commission as a percentage of the order's value; it also makes the commission a percentage.
-    pub commission_percent: Option<f64>,
-    pub slippage_ticks: Option<usize>,
-    pub pyramiding: Option<usize>,
-    pub process_orders_on_close: Option<bool>,
-}
-
-impl SettingOverrides {
-    fn apply(&self, settings: &mut StrategySettings) {
-        if let Some(capital) = self.initial_capital {
-            settings.initial_capital = capital;
-        }
-        if let Some((kind, value)) = self.quantity {
-            settings.quantity_type = kind;
-            settings.quantity_value = value;
-        }
-        if let Some(percent) = self.commission_percent {
-            settings.commission_type = CommissionType::Percent;
-            settings.commission_value = percent;
-        }
-        if let Some(ticks) = self.slippage_ticks {
-            settings.slippage = ticks;
-        }
-        if let Some(pyramiding) = self.pyramiding {
-            settings.pyramiding = pyramiding;
-        }
-        if let Some(on_close) = self.process_orders_on_close {
-            settings.process_orders_on_close = on_close;
-        }
-    }
-}
 
 fn failure(code: &str, category: DiagnosticCategory, message: &str) -> Diagnostic {
     Diagnostic::error(code, category, message, SourceRange::ZERO)

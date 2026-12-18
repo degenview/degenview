@@ -26002,3 +26002,162 @@ msgstr "यह स्ट्रैटेजी अब चार्ट पर न�
 #: src/workspace/pine/report/mod.rs
 msgid "{name} (hidden)"
 msgstr "{name} (छिपी हुई)"
+
+#: src/ui/pine/properties_view.rs
+msgid "% of equity"
+msgstr "इक्विटी का %"
+
+#: src/ui/pine/properties_view.rs
+msgid "A percentage of each order's value."
+msgstr "हर ऑर्डर के मूल्य का प्रतिशत।"
+
+#: src/ui/pine/properties_view.rs
+msgid "A percentage of each order's value. The script charges {amount} instead."
+msgstr "हर ऑर्डर के मूल्य का प्रतिशत। स्क्रिप्ट इसके बजाय {amount} लेती है।"
+
+#: src/ui/pine/properties_view.rs
+msgid "Back to the script's value, {value}"
+msgstr "स्क्रिप्ट के मान पर वापस, {value}"
+
+#: src/ui/pine/properties_view.rs
+msgid "Bar magnifier"
+msgstr "बार मैग्निफ़ायर"
+
+#: src/ui/pine/properties_view.rs
+msgid "Contracts"
+msgstr "कॉन्ट्रैक्ट"
+
+#: src/ui/pine/properties_view.rs
+msgid "Fills orders inside each bar along the shorter candles it is made of."
+msgstr "हर बार के अंदर ऑर्डर उन छोटी कैंडल के साथ भरता है जिनसे वह बना है।"
+
+#: src/ui/pine/properties_view.rs
+msgid "How large each order is, unless the script says otherwise for an order."
+msgstr "हर ऑर्डर का आकार, जब तक स्क्रिप्ट किसी ऑर्डर के लिए कुछ और न कहे।"
+
+#: src/ui/pine/properties_view.rs
+msgid "No shorter timeframe divides this chart's bars evenly."
+msgstr "कोई छोटा टाइमफ़्रेम इस चार्ट के बार को बराबर नहीं बाँटता।"
+
+#: src/ui/pine/properties_view.rs
+msgid "Not on a chart whose bars are built from price, such as Renko."
+msgstr "ऐसे चार्ट पर नहीं जिसके बार कीमत से बनते हैं, जैसे Renko।"
+
+#: src/ui/pine/properties_view.rs
+msgid "Order size"
+msgstr "ऑर्डर का आकार"
+
+#: src/ui/pine/settings_popover.rs
+msgid "Properties"
+msgstr "प्रॉपर्टीज़"
+
+#: src/ui/pine/properties_view.rs
+msgid "Pyramiding"
+msgstr "पिरामिडिंग"
+
+#: src/ui/pine/settings_popover.rs
+msgid "Reset Properties"
+msgstr "प्रॉपर्टीज़ रीसेट करें"
+
+#: src/ui/pine/properties_view.rs
+msgid "Slippage"
+msgstr "स्लिपेज"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Strategy properties"
+msgstr "स्ट्रैटेजी प्रॉपर्टीज़"
+
+#: src/ui/pine/properties_view.rs
+msgid "The money the strategy starts with."
+msgstr "वह पूँजी जिससे स्ट्रैटेजी ट्रेडिंग शुरू करती है।"
+
+#: src/ui/pine/properties_view.rs
+msgid "This market has no candles at a shorter timeframe."
+msgstr "इस मार्केट की किसी छोटे टाइमफ़्रेम पर कैंडल नहीं हैं।"
+
+#: src/ui/pine/settings_popover.rs
+msgid "This script has no inputs."
+msgstr "इस स्क्रिप्ट में कोई इनपुट नहीं है।"
+
+#: src/ui/pine/properties_view.rs
+msgid "Ticks each market and stop order fills against the strategy."
+msgstr "हर मार्केट और स्टॉप ऑर्डर स्ट्रैटेजी के ख़िलाफ़ कितने टिक पर भरता है।"
+
+#: src/pine_studio/drawer/mod.rs
+msgid "no bar magnifier on this chart"
+msgstr "इस चार्ट पर बार मैग्निफ़ायर नहीं"
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier"
+msgstr "{timeframe} बार मैग्निफ़ायर"
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier not loaded"
+msgstr "{timeframe} बार मैग्निफ़ायर लोड नहीं हुआ"
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier on the newest {count} bar (capped)"
+msgid_plural "{timeframe} bar magnifier on the newest {count} bars (capped)"
+msgstr[0] "{timeframe} बार मैग्निफ़ायर सबसे नए {count} बार पर (सीमित)"
+msgstr[1] "{timeframe} बार मैग्निफ़ायर सबसे नए {count} बार पर (सीमित)"
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier on {count} bar"
+msgid_plural "{timeframe} bar magnifier on {count} bars"
+msgstr[0] "{timeframe} बार मैग्निफ़ायर {count} बार पर"
+msgstr[1] "{timeframe} बार मैग्निफ़ायर {count} बार पर"
+
+#: src/ui/pine/properties_view.rs
+msgid "{value} contracts"
+msgstr "{value} कॉन्ट्रैक्ट"
+
+#: src/ui/pine/properties_view.rs
+msgid "{value} in cash"
+msgstr "खाते की मुद्रा में {value}"
+
+#: src/ui/pine/properties_view.rs
+msgid "{value} per contract"
+msgstr "{value} प्रति कॉन्ट्रैक्ट"
+
+#: src/ui/pine/properties_view.rs
+msgid "{value} per order"
+msgstr "{value} प्रति ऑर्डर"
+
+#: src/ui/pine/properties_view.rs
+msgid "{value}% of equity"
+msgstr "इक्विटी का {value}%"
+
+#: src/ui/pine/properties_view.rs
+msgctxt "order size"
+msgid "Cash"
+msgstr "नकद"
+
+#: src/ui/pine/properties_view.rs
+msgid "Fill orders on bar close"
+msgstr "बार बंद होने पर ऑर्डर भरें"
+
+#: src/ui/pine/properties_view.rs
+msgid "On"
+msgstr "चालू"
+
+#: src/ui/pine/properties_view.rs
+msgid "Orders fill at the close of the bar that placed them, not at the next bar's open."
+msgstr "ऑर्डर उसी बार के बंद होने पर भरते हैं जिसने उन्हें लगाया, अगले बार के खुलने पर नहीं।"
+
+#: src/ui/pine/properties_view.rs
+msgid "The most entries the strategy may hold in one direction at once, 1 or more."
+msgstr "एक दिशा में स्ट्रैटेजी एक साथ अधिकतम कितनी एंट्री रख सकती है, 1 या अधिक।"
+
+#: src/pine_studio/drawer/mod.rs
+msgid "no bar magnifier: {timeframe} does not divide this chart's bars"
+msgstr "बार मैग्निफ़ायर नहीं: {timeframe} इस चार्ट के बार को नहीं बाँटता"
+
+#: src/ui/pine/properties_view.rs
+msgid "{timeframe} does not divide this chart's bars: the strategy runs without the magnifier."
+msgstr "{timeframe} इस चार्ट के बार को नहीं बाँटता: स्ट्रैटेजी बिना मैग्निफ़ायर के चलती है।"
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier on the newest {count} bar (older candles failed to load)"
+msgid_plural "{timeframe} bar magnifier on the newest {count} bars (older candles failed to load)"
+msgstr[0] "{timeframe} बार मैग्निफ़ायर सबसे नए {count} बार पर (पुरानी कैंडल लोड नहीं हुईं)"
+msgstr[1] "{timeframe} बार मैग्निफ़ायर सबसे नए {count} बार पर (पुरानी कैंडल लोड नहीं हुईं)"

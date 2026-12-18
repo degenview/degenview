@@ -148,13 +148,19 @@ Delete and saved-source writes require their own grants.
   text, never the draft; libraries and scripts with compile errors are refused; input overrides are
   checked against the compiled `InputSchema` (known id, right kind, min/max, options, source names,
   `#RRGGBB[AA]` colours), and a value equal to the default is no override. The app thread then calls
-  `ChartWorkspace::insert_script`. Updates check against the instance's own stored source
-  (compiled on the app thread, as the settings popover does); `null` resets an input. All three
-  push the same undo step as the chart's Scripts tab, only when something changed. The alert host
-  copies an instance's inputs into the script alert armed on it and silences the alert when the
-  instance goes, so an input change or removal is refused (`CONFLICT`) while an active subscription
-  references the instance; visibility is always allowed. They need
-  `charts.pine_instances.write`, which no other grant implies.
+  `ChartWorkspace::insert_script`. Updates check against the instance's own stored source (compiled
+  on the app thread, as the settings popover does); `null` resets an input. All three push the same
+  undo step as the chart's Scripts tab, only when something changed. The alert host copies an
+  instance's inputs into the script alert armed on it and silences the alert when the instance goes,
+  so an input change or removal is refused (`CONFLICT`) while an active subscription references the
+  instance; visibility is always allowed. A strategy's `properties` (capital, order size,
+  commission, slippage, pyramiding from 1, fill on bar close, `bar_magnifier` off/auto/timeframe)
+  replace all it had, are checked as a backtest's `overrides` are (`mcp::pine::strategy_properties`)
+  and the magnifier against the chart (`ChartWorkspace::strategy_magnifier_choices`); an instance
+  that is no strategy refuses them. Alerts do not read properties, so they are never refused for an
+  alert. `get_pine_instance` shows them under `properties` once set; errors name the argument
+  (`properties.pyramiding`). A run that failed after a change reports the failure, never the figures
+  of the run before. They need `charts.pine_instances.write`, which no other grant implies.
 - `get_candles` returns the market's own candles, never a constructed Renko/Heikin Ashi series,
   cut at the replay position as the chart is, so the bars are what drawings anchor to. A row is
   `[time, open, high, low, close, volume]` under named `columns`; times are ISO-8601 UTC to the

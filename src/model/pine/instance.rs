@@ -3,6 +3,7 @@
 //! `ChartScriptInstance`; the source is stored with the instance (as `PineAlertSubscription` does),
 //! so a restored chart needs no script store to run it.
 
+use super::strategy_properties::StrategyProperties;
 use degenview_pine::compiler::program::InputValue;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -89,6 +90,11 @@ pub struct PineInstance {
     /// The user's input overrides by input id; an input with no entry runs at its default.
     #[serde(default)]
     pub inputs: HashMap<String, StoredInput>,
+    /// A strategy's backtest properties as the person set them: what replaces its declared
+    /// capital, order size, commission and the rest, and its bar magnifier. Empty runs it as the
+    /// script declares it.
+    #[serde(default, skip_serializing_if = "StrategyProperties::is_default")]
+    pub properties: StrategyProperties,
     #[serde(default = "visible_by_default")]
     pub visible: bool,
     /// The user's style choices (`kind.id.attribute` → value) for the script's outputs; an output
@@ -124,6 +130,7 @@ impl PineInstance {
             name: name.to_owned(),
             source: source.into(),
             inputs: HashMap::new(),
+            properties: StrategyProperties::default(),
             visible: true,
             style_overrides: HashMap::new(),
             visual_order: VisualOrder::Script,
@@ -195,6 +202,31 @@ mod tests {
             serde_json::from_str::<PineInstance>(&json).unwrap(),
             instance
         );
+    }
+
+    #[test]
+    fn a_strategys_properties_are_kept_and_an_old_instance_has_none() {
+        use crate::model::pine::strategy_properties::SettingOverrides;
+        let minimal: PineInstance =
+            serde_json::from_str(r#"{"id":1,"name":"x","source":"plot(close)"}"#).unwrap();
+        assert!(minimal.properties.is_default());
+        let mut instance = PineInstance::new(1, None, "x", "plot(close)");
+        assert!(
+            serde_json::to_value(&instance)
+                .unwrap()
+                .get("properties")
+                .is_none(),
+            "nothing written for a strategy run as declared"
+        );
+        instance.properties.overrides = SettingOverrides {
+            initial_capital: Some(2_500.0),
+            pyramiding: Some(2),
+            ..SettingOverrides::default()
+        };
+        instance.properties.magnifier.enabled = true;
+        let back: PineInstance =
+            serde_json::from_str(&serde_json::to_string(&instance).unwrap()).unwrap();
+        assert_eq!(back, instance);
     }
 
     #[test]

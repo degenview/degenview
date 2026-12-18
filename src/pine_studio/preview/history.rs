@@ -2,6 +2,7 @@
 //! of when to ask and how pages merge are the chart tabs' (`market::history`).
 
 use super::{CANDLE_LIMIT, PreviewState, RANGE_KEY};
+use crate::host::pine::chart::magnifier::MagnifierNote;
 use crate::i18n::tr;
 use crate::service;
 use crate::service::work_queue::{self, Pending};
@@ -83,6 +84,8 @@ pub(crate) struct Coverage {
     pub to_ms: i64,
     /// Older bars are on their way.
     pub loading: bool,
+    /// What a strategy's orders filled along inside the bars, when it has a bar magnifier.
+    pub magnifier: Option<MagnifierNote>,
 }
 
 impl Coverage {
@@ -96,7 +99,16 @@ impl Coverage {
             from_ms: bars.first()?.open_time,
             to_ms: bars.last()?.open_time,
             loading,
+            magnifier: None,
         })
+    }
+
+    /// The same bars, said to have been run with the bar magnifier `note` tells of.
+    pub(crate) fn with_magnifier(self, note: Option<MagnifierNote>) -> Self {
+        Self {
+            magnifier: note,
+            ..self
+        }
     }
 }
 

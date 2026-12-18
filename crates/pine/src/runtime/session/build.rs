@@ -262,7 +262,7 @@ impl Session {
         session
     }
 
-    pub(super) fn fresh_state(&self) -> RuntimeState {
+    pub(in crate::runtime) fn fresh_state(&self) -> RuntimeState {
         let mut broker = Broker::new(
             self.program
                 .declaration

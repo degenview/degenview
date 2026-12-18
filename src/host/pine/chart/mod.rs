@@ -4,25 +4,30 @@
 //! chart draws the latest output it kept. An intrabar OHLCV change is a realtime tick, a new
 //! opening time closes the prior bar, and a stale result never overwrites a newer request's.
 
+pub mod magnifier;
 #[cfg(test)]
 mod tests;
 mod worker;
 
 use super::SeriesHold;
+use super::backtest::{RangeFetch, provider_range_fetch};
 use crate::model::chart::synthetic::Construction;
 use crate::model::pine::instance::{PineInstance, StoredInput, VisualOrder};
+use crate::model::pine::strategy_properties::StrategyProperties;
+use crate::service::notify::Notify;
 use crate::ui::kit::loading::SHOWN_AFTER;
-use degenview_market_core::{Kline, Timeframe};
+use degenview_market_core::{DataSource, Kline, Timeframe};
 use degenview_pine::compiler::program::{ChartTheme, SymbolInfo, VisualOutput};
 use degenview_pine::logs::LogHistory;
 use degenview_pine::outputs::rebase::BarMap;
 use degenview_pine::outputs::style_overrides::{StyleOverrides, StyleRow, style_rows};
 use degenview_pine::syntax::token::Diagnostic;
 use eframe::egui;
+use magnifier::{MagnifierNote, Unavailable};
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use worker::{PineWorker, WorkerConfig, WorkerRequest};
 
 /// Whether a script asks where the chart is scrolled (`chart.left_visible_bar_time` and its
@@ -121,6 +126,9 @@ pub struct ChartFrame<'a> {
     pub theme: ChartTheme,
     /// The open times of the first and last bar on screen, for a script that reads them.
     pub visible_range: Option<(i64, i64)>,
+    /// The market the candles are of, by source and symbol: where a strategy's bar magnifier
+    /// fetches shorter candles of it. `None` where there is no such market to ask.
+    pub market: Option<(DataSource, &'a str)>,
 }
 
 /// One run's `log.*()` messages. The epoch tells a restarted run from the one before it, which
@@ -134,6 +142,10 @@ pub struct PineLogs<'a> {
 pub struct InstanceStatus<'a> {
     pub output: &'a VisualOutput,
     pub error: Option<&'a Diagnostic>,
+    /// `output` is what the run before this one drew (other inputs or properties over the same
+    /// bars), kept up because this run failed before it computed anything cleanly: something to
+    /// draw, never this run's report.
+    pub stale: bool,
 }
 
 /// An output with the bars it was computed over. Its bar 0 is the first of them, and a script that
@@ -169,10 +181,103 @@ impl Declared {
     }
 }
 
+/// How long a magnifier that could not be loaded is left before a new run asks for it again.
+const MAGNIFIER_RETRY: Duration = Duration::from_secs(30);
+
+/// Which bar magnifier a run fills its orders along.
+enum Magnifying {
+    /// None was asked for.
+    Off,
+    /// The candles of this plan, held for the chart in [`ChartRuns`]: the run waits before its
+    /// first request until they are in, or found not to be had, and from then on keeps what it
+    /// started with.
+    Planned(magnifier::Plan),
+    /// Asked for on a chart that offers none: the run goes on without.
+    Unavailable(Unavailable),
+    /// The timeframe chosen does not refine this chart's bars: the run goes on without, never on
+    /// another timeframe.
+    Mismatch(Timeframe),
+}
+
+impl Magnifying {
+    /// What a run of `instance`'s properties over `chart` magnifies with.
+    fn of(chart: &ChartFrame<'_>, instance: &PineInstance) -> Self {
+        let wanted = &instance.properties.magnifier;
+        if !wanted.enabled {
+            return Self::Off;
+        }
+        let Some(timeframe) = chart.series.timeframe else {
+            return Self::Unavailable(Unavailable::NoShorterTimeframe);
+        };
+        let Some((source, symbol)) = chart.market else {
+            return Self::Unavailable(Unavailable::Source);
+        };
+        let choices = match magnifier::choices(
+            source,
+            symbol,
+            Some(timeframe),
+            chart.series.construction.is_some(),
+        ) {
+            Ok(choices) => choices,
+            Err(why) => return Self::Unavailable(why),
+        };
+        match magnifier::resolve(wanted, &choices) {
+            Some(lower) => Self::Planned(magnifier::Plan {
+                source,
+                symbol: symbol.to_owned(),
+                timeframe,
+                lower,
+            }),
+            None => match wanted.timeframe {
+                Some(chosen) => Self::Mismatch(chosen),
+                None => Self::Unavailable(Unavailable::NoShorterTimeframe),
+            },
+        }
+    }
+
+    fn plan(&self) -> Option<&magnifier::Plan> {
+        match self {
+            Self::Planned(plan) => Some(plan),
+            _ => None,
+        }
+    }
+}
+
+/// The candles of one magnifier plan on a chart, shared by every strategy that asks for it.
+enum Slot {
+    Loading(Box<magnifier::Fetching>),
+    /// Loaded in full, but bars came after its newest candle: the run that found so fetches those
+    /// and carries it on (runs started along it keep it as it was).
+    Newer(magnifier::Loaded),
+    /// Loaded, or found not to be had (then `at` says when, for a later run to ask again).
+    Done(magnifier::Loaded, Instant),
+}
+
+impl Slot {
+    fn loaded(&self) -> Option<&magnifier::Loaded> {
+        match self {
+            Self::Done(loaded, _) => Some(loaded),
+            Self::Loading(_) | Self::Newer(_) => None,
+        }
+    }
+}
+
 /// One instance's last run, cached so the chart does not recompile every frame.
 struct Run {
     source: Arc<str>,
     inputs: HashMap<String, StoredInput>,
+    /// The strategy properties the run was started with.
+    properties: StrategyProperties,
+    /// The bar magnifier a strategy's orders fill along.
+    magnifier: Magnifying,
+    /// What a planned magnifier came to when the run sent its first request: the candles it
+    /// started along, or why it went without. A plan fetched again later (for another run) does
+    /// not change it: the worker was handed its magnifier once, before it began.
+    started_along: Option<MagnifierNote>,
+    /// Whether a result of this run is in. Until then `output` is what the run it replaced drew,
+    /// over the same bars but of other inputs or properties: something to draw, no report of
+    /// this run.
+    answered: bool,
     /// The series the run was started for: its output is of these bars.
     series: Series,
     /// The chart colours the script ran against; a change of app theme runs it again.
@@ -202,6 +307,8 @@ struct Run {
     /// The last run that finished without a runtime failure: what stays on screen while a newer
     /// source fails to run.
     last_valid: Option<Computed>,
+    /// Whether `last_valid` is this run's own, not one carried over from the run it replaced.
+    own_valid: bool,
     /// What the chart draws: [`Self::drawing`] as last made, and what for (`None` until the first
     /// styling and after a new result).
     styled: Arc<VisualOutput>,
@@ -214,13 +321,17 @@ impl Run {
     /// Whether this run is of `instance` as it is applied now, over the bars of `series`: what it
     /// computed describes them.
     fn is_of(&self, instance: &PineInstance, series: &Series) -> bool {
-        self.source == instance.source && self.inputs == instance.inputs && self.series == *series
+        self.source == instance.source
+            && self.inputs == instance.inputs
+            && self.properties == instance.properties
+            && self.series == *series
     }
 
     fn status(&self) -> Option<InstanceStatus<'_>> {
         self.output.as_ref().map(|computed| InstanceStatus {
             output: &computed.output,
             error: self.error.as_ref(),
+            stale: self.error.is_some() && !self.own_valid,
         })
     }
 
@@ -300,6 +411,11 @@ pub struct ChartRuns {
     /// keeps running; only what it writes from now on is left out.
     logging_paused: HashSet<u64>,
     handed: Option<HandedBars>,
+    /// Where bar magnifiers fetch their candles; the providers' unless a test says otherwise.
+    magnifier_fetch: Option<RangeFetch>,
+    /// The magnifier candles the chart's strategies fill along, one per plan however many ask;
+    /// dropped (and a fetch stopped) once no run asks for it.
+    magnifiers: Vec<(magnifier::Plan, Slot)>,
 }
 
 impl ChartRuns {
@@ -364,29 +480,104 @@ impl ChartRuns {
     }
 
     /// [`Self::status`] of `instance` as it is applied now over `series`, `None` where the run is
-    /// of something else: what to answer when no frame may have brought the runs up to date.
+    /// of something else or has no result of its own yet: what to answer when no frame may have
+    /// brought the runs up to date, and what a report reads, which must never be of the inputs or
+    /// properties before.
     pub fn status_of(
         &self,
         instance: &PineInstance,
         series: &Series,
     ) -> Option<InstanceStatus<'_>> {
-        self.runs
-            .get(&instance.id)
-            .filter(|run| run.is_of(instance, series))?
-            .status()
+        self.current(instance, series)?.status()
     }
 
     /// [`Self::computed`] of `instance` as it is applied now over `series`, `None` where the run
-    /// is of something else.
+    /// is of something else or has no result of its own yet.
     pub fn computed_of(
         &self,
         instance: &PineInstance,
         series: &Series,
     ) -> Option<(&VisualOutput, &[Kline])> {
+        self.current(instance, series)?;
+        self.computed(instance.id)
+    }
+
+    /// What the report says of the bar magnifier of `instance`'s current run over `series`;
+    /// `None` when it has none, or no result of its own yet.
+    pub fn magnifier_of(&self, instance: &PineInstance, series: &Series) -> Option<MagnifierNote> {
+        let run = self.current(instance, series)?;
+        match &run.magnifier {
+            Magnifying::Off => None,
+            Magnifying::Unavailable(why) => Some(MagnifierNote::Unavailable(*why)),
+            Magnifying::Mismatch(timeframe) => Some(MagnifierNote::Mismatch {
+                timeframe: *timeframe,
+            }),
+            Magnifying::Planned(_) => run.started_along,
+        }
+    }
+
+    /// Starts fetching `plan`'s candles over `bars` unless they are held or on their way, and
+    /// takes in a fetch's answer: the candles once they are in, or found not to be had; `None`
+    /// while a run of it must still wait.
+    fn advance_magnifier(
+        &mut self,
+        plan: &magnifier::Plan,
+        bars: &Arc<Vec<Kline>>,
+        repaint: &egui::Context,
+    ) -> Option<magnifier::Loaded> {
+        let index = match self.magnifiers.iter().position(|(held, _)| held == plan) {
+            Some(index) => index,
+            None if bars.is_empty() => return None,
+            None => {
+                let fetch = self
+                    .magnifier_fetch
+                    .get_or_insert_with(provider_range_fetch)
+                    .clone();
+                let fetching = magnifier::Fetching::start(
+                    fetch,
+                    plan,
+                    Arc::clone(bars),
+                    Some(Notify::from(repaint)),
+                );
+                self.magnifiers
+                    .push((plan.clone(), Slot::Loading(Box::new(fetching))));
+                self.magnifiers.len() - 1
+            }
+        };
+        let slot = &mut self.magnifiers[index].1;
+        if let Slot::Newer(previous) = slot {
+            let fetch = self
+                .magnifier_fetch
+                .get_or_insert_with(provider_range_fetch)
+                .clone();
+            let previous = previous.clone();
+            *slot = Slot::Loading(Box::new(magnifier::Fetching::newer(
+                fetch,
+                plan,
+                Arc::clone(bars),
+                previous,
+                Some(Notify::from(repaint)),
+            )));
+        }
+        if let Slot::Loading(fetching) = slot
+            && let Some(loaded) = fetching.poll()
+        {
+            *slot = Slot::Done(loaded, Instant::now());
+        }
+        slot.loaded().cloned()
+    }
+
+    /// The run of `instance` as it is applied now over `series`, once it has answered.
+    fn current(&self, instance: &PineInstance, series: &Series) -> Option<&Run> {
         self.runs
             .get(&instance.id)
-            .filter(|run| run.is_of(instance, series))?;
-        self.computed(instance.id)
+            .filter(|run| run.is_of(instance, series) && run.answered)
+    }
+
+    /// Makes bar magnifiers fetch their candles from `fetch`.
+    #[cfg(test)]
+    pub(crate) fn set_magnifier_fetch(&mut self, fetch: RangeFetch) {
+        self.magnifier_fetch = Some(fetch);
     }
 
     /// Whether the instance's latest run has been going on long enough to show a busy state. A
@@ -484,6 +675,15 @@ impl ChartRuns {
             .map(|instance| instance.id)
             .collect();
         self.runs.retain(|id, _| visible_ids.contains(id));
+        let runs = &self.runs;
+        // Candles in are kept while a run is of their plan, for the next run of it to share; a
+        // fetch only while a run still waits for it (one that started already never takes them).
+        self.magnifiers.retain(|(plan, slot)| {
+            runs.values().any(|run| {
+                run.magnifier.plan() == Some(plan)
+                    && (matches!(slot, Slot::Done(..)) || run.requested.is_none())
+            })
+        });
         let mut outputs = Vec::new();
         for instance in instances.iter().filter(|i| i.visible) {
             let configured = self.runs.get(&instance.id).is_some_and(|run| {
@@ -507,6 +707,7 @@ impl ChartRuns {
                 if result.generation != run.generation {
                     continue;
                 }
+                run.answered = true;
                 run.busy_since = None;
                 let computed = Computed {
                     output: Arc::new(result.output),
@@ -515,6 +716,7 @@ impl ChartRuns {
                 let shown = match (&result.error, run.last_valid.clone()) {
                     (None, _) => {
                         run.last_valid = Some(computed.clone());
+                        run.own_valid = true;
                         computed
                     }
                     (Some(_), Some(valid)) => valid,
@@ -539,7 +741,31 @@ impl ChartRuns {
                     None,
                 )
             };
-            if run.requested != Some(revision) {
+            // Only a run yet to send its first request takes a magnifier: one that has started
+            // keeps what it started with, and never waits on a fetch another run asked for.
+            let plan = run
+                .requested
+                .is_none()
+                .then(|| run.magnifier.plan().cloned())
+                .flatten();
+            let loaded = plan
+                .as_ref()
+                .map(|plan| self.advance_magnifier(plan, &bars, repaint));
+            let Some(run) = self.runs.get_mut(&instance.id) else {
+                continue;
+            };
+            let waits = matches!(loaded, Some(None));
+            if let Some(Some(loaded)) = loaded {
+                if matches!(loaded.note, MagnifierNote::Used { .. }) {
+                    // Before its first request the run has not started: it starts along these.
+                    run.worker.set_magnifier(Arc::clone(&loaded.magnifier));
+                }
+                run.started_along = Some(loaded.note);
+            }
+            if waits {
+                // Nothing runs before the candles it fills along are in.
+                run.busy_since.get_or_insert_with(Instant::now);
+            } else if run.requested != Some(revision) {
                 run.generation = run.generation.wrapping_add(1);
                 run.requested = Some(revision);
                 run.requested_bars = Arc::clone(&bars);
@@ -580,6 +806,28 @@ impl ChartRuns {
             .as_ref()
             .map(|run| run.held_series.succeeding())
             .unwrap_or_default();
+        let magnifier = Magnifying::of(chart, instance);
+        if let Some(plan) = magnifier.plan() {
+            let now = crate::clock::now_ms();
+            // Candles that could not all be had are asked for again by a later run, not every
+            // frame; so are candles in full that older bars paged in since go beyond. Bars that
+            // came after the newest candle are fetched alone and carried on. Runs that started
+            // along the candles keep what they started with.
+            self.magnifiers.retain(|(held, slot)| {
+                held != plan
+                    || !matches!(slot, Slot::Done(loaded, at)
+                        if (!loaded.note.complete() && at.elapsed() >= MAGNIFIER_RETRY)
+                            || loaded.lack(chart.bars, plan.timeframe, now) == magnifier::Lack::Older)
+            });
+            for (held, slot) in &mut self.magnifiers {
+                if held == plan
+                    && let Slot::Done(loaded, _) = slot
+                    && loaded.lack(chart.bars, plan.timeframe, now) == magnifier::Lack::Newer
+                {
+                    *slot = Slot::Newer(loaded.clone());
+                }
+            }
+        }
         let declared = previous.and_then(|run| run.declared);
         let worker = PineWorker::new(
             WorkerConfig {
@@ -590,6 +838,8 @@ impl ChartRuns {
                 bar_seconds: chart.series.bar_seconds,
                 timeframe: chart.series.timeframe,
                 series: held_series.clone(),
+                overrides: instance.properties.overrides.clone(),
+                magnifier: None,
             },
             repaint.clone(),
         );
@@ -598,6 +848,10 @@ impl ChartRuns {
             Run {
                 source: instance.source.clone(),
                 inputs: instance.inputs.clone(),
+                properties: instance.properties.clone(),
+                magnifier,
+                started_along: None,
+                answered: false,
                 series: chart.series.clone(),
                 theme: chart.theme,
                 worker,
@@ -613,6 +867,7 @@ impl ChartRuns {
                 output: last_valid.clone(),
                 error: None,
                 last_valid,
+                own_valid: false,
                 busy_since: None,
             },
         );

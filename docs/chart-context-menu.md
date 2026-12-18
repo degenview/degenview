@@ -228,7 +228,9 @@ script declares `strategy()` (`ScriptDeclaration::strategy`, the cached declarat
 already reads), so a hidden strategy, which does not run, still offers it. The body is the Pine
 Studio drawer's Report tab (`pine_studio::drawer::report`) unchanged, under a slim header: the
 chart's market and timeframe, a picker of the chart's strategies (a hidden one marked so) when there
-is another to go to, and close. A click on a trade in its List of trades takes the chart to the
+is another to go to, a gear that opens the strategy's settings on their Properties page (capital,
+order size, commission, slippage, pyramiding, bar magnifier; see the [Pine guide](agent-guides/pine.md)),
+and close. A click on a trade in its List of trades takes the chart to the
 trade ([scrolling to a bar](chart-navigation.md#scrolling-to-a-bar)): the whole trade centred when
 it fits, else its entry, marked at the entry; the row shows a pointing hand on hover. It reads the run of the instance as it is applied now
 (`ChartCard::current_pine_status`), so a run of another market, timeframe or inputs is never shown:

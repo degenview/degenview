@@ -25974,3 +25974,162 @@ msgstr "Diese Strategie ist nicht mehr im Chart."
 #: src/workspace/pine/report/mod.rs
 msgid "{name} (hidden)"
 msgstr "{name} (ausgeblendet)"
+
+#: src/ui/pine/properties_view.rs
+msgid "% of equity"
+msgstr "% des Eigenkapitals"
+
+#: src/ui/pine/properties_view.rs
+msgid "A percentage of each order's value."
+msgstr "Ein Prozentsatz vom Wert jeder Order."
+
+#: src/ui/pine/properties_view.rs
+msgid "A percentage of each order's value. The script charges {amount} instead."
+msgstr "Ein Prozentsatz vom Wert jeder Order. Das Skript berechnet stattdessen {amount}."
+
+#: src/ui/pine/properties_view.rs
+msgid "Back to the script's value, {value}"
+msgstr "Zurück zum Wert des Skripts, {value}"
+
+#: src/ui/pine/properties_view.rs
+msgid "Bar magnifier"
+msgstr "Bar-Magnifier"
+
+#: src/ui/pine/properties_view.rs
+msgid "Contracts"
+msgstr "Kontrakte"
+
+#: src/ui/pine/properties_view.rs
+msgid "Fills orders inside each bar along the shorter candles it is made of."
+msgstr "Führt Orders innerhalb jedes Balkens entlang der kürzeren Kerzen aus, aus denen er besteht."
+
+#: src/ui/pine/properties_view.rs
+msgid "How large each order is, unless the script says otherwise for an order."
+msgstr "Wie groß jede Order ist, sofern das Skript für eine Order nichts anderes angibt."
+
+#: src/ui/pine/properties_view.rs
+msgid "No shorter timeframe divides this chart's bars evenly."
+msgstr "Keine kürzere Zeiteinheit teilt die Balken dieses Charts gleichmäßig."
+
+#: src/ui/pine/properties_view.rs
+msgid "Not on a chart whose bars are built from price, such as Renko."
+msgstr "Nicht auf einem Chart, dessen Balken aus dem Preis gebildet werden, etwa Renko."
+
+#: src/ui/pine/properties_view.rs
+msgid "Order size"
+msgstr "Ordergröße"
+
+#: src/ui/pine/settings_popover.rs
+msgid "Properties"
+msgstr "Eigenschaften"
+
+#: src/ui/pine/properties_view.rs
+msgid "Pyramiding"
+msgstr "Pyramiding"
+
+#: src/ui/pine/settings_popover.rs
+msgid "Reset Properties"
+msgstr "Eigenschaften zurücksetzen"
+
+#: src/ui/pine/properties_view.rs
+msgid "Slippage"
+msgstr "Slippage"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Strategy properties"
+msgstr "Strategie-Eigenschaften"
+
+#: src/ui/pine/properties_view.rs
+msgid "The money the strategy starts with."
+msgstr "Das Kapital, mit dem die Strategie zu handeln beginnt."
+
+#: src/ui/pine/properties_view.rs
+msgid "This market has no candles at a shorter timeframe."
+msgstr "Dieser Markt hat keine Kerzen in einer kürzeren Zeiteinheit."
+
+#: src/ui/pine/settings_popover.rs
+msgid "This script has no inputs."
+msgstr "Dieses Skript hat keine Eingaben."
+
+#: src/ui/pine/properties_view.rs
+msgid "Ticks each market and stop order fills against the strategy."
+msgstr "Ticks, um die jede Market- und Stop-Order zum Nachteil der Strategie ausgeführt wird."
+
+#: src/pine_studio/drawer/mod.rs
+msgid "no bar magnifier on this chart"
+msgstr "kein Bar-Magnifier auf diesem Chart"
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier"
+msgstr "Bar-Magnifier {timeframe}"
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier not loaded"
+msgstr "Bar-Magnifier {timeframe} nicht geladen"
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier on the newest {count} bar (capped)"
+msgid_plural "{timeframe} bar magnifier on the newest {count} bars (capped)"
+msgstr[0] "Bar-Magnifier {timeframe} auf dem neuesten {count} Balken (begrenzt)"
+msgstr[1] "Bar-Magnifier {timeframe} auf den neuesten {count} Balken (begrenzt)"
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier on {count} bar"
+msgid_plural "{timeframe} bar magnifier on {count} bars"
+msgstr[0] "Bar-Magnifier {timeframe} auf {count} Balken"
+msgstr[1] "Bar-Magnifier {timeframe} auf {count} Balken"
+
+#: src/ui/pine/properties_view.rs
+msgid "{value} contracts"
+msgstr "{value} Kontrakte"
+
+#: src/ui/pine/properties_view.rs
+msgid "{value} in cash"
+msgstr "{value} in Kontowährung"
+
+#: src/ui/pine/properties_view.rs
+msgid "{value} per contract"
+msgstr "{value} pro Kontrakt"
+
+#: src/ui/pine/properties_view.rs
+msgid "{value} per order"
+msgstr "{value} pro Order"
+
+#: src/ui/pine/properties_view.rs
+msgid "{value}% of equity"
+msgstr "{value} % des Eigenkapitals"
+
+#: src/ui/pine/properties_view.rs
+msgctxt "order size"
+msgid "Cash"
+msgstr "Betrag"
+
+#: src/ui/pine/properties_view.rs
+msgid "Fill orders on bar close"
+msgstr "Orders bei Balkenschluss ausführen"
+
+#: src/ui/pine/properties_view.rs
+msgid "On"
+msgstr "Ein"
+
+#: src/ui/pine/properties_view.rs
+msgid "Orders fill at the close of the bar that placed them, not at the next bar's open."
+msgstr "Orders werden zum Schluss des Balkens ausgeführt, der sie platziert hat, nicht zur Eröffnung des nächsten."
+
+#: src/ui/pine/properties_view.rs
+msgid "The most entries the strategy may hold in one direction at once, 1 or more."
+msgstr "Wie viele Einstiege die Strategie höchstens gleichzeitig in eine Richtung halten darf, mindestens 1."
+
+#: src/pine_studio/drawer/mod.rs
+msgid "no bar magnifier: {timeframe} does not divide this chart's bars"
+msgstr "kein Bar-Magnifier: {timeframe} teilt die Balken dieses Charts nicht"
+
+#: src/ui/pine/properties_view.rs
+msgid "{timeframe} does not divide this chart's bars: the strategy runs without the magnifier."
+msgstr "{timeframe} teilt die Balken dieses Charts nicht: Die Strategie läuft ohne Bar-Magnifier."
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier on the newest {count} bar (older candles failed to load)"
+msgid_plural "{timeframe} bar magnifier on the newest {count} bars (older candles failed to load)"
+msgstr[0] "Bar-Magnifier {timeframe} auf dem neuesten {count} Balken (ältere Kerzen nicht geladen)"
+msgstr[1] "Bar-Magnifier {timeframe} auf den neuesten {count} Balken (ältere Kerzen nicht geladen)"

@@ -25846,3 +25846,159 @@ msgstr "此策略已不在圖表上。"
 #: src/workspace/pine/report/mod.rs
 msgid "{name} (hidden)"
 msgstr "{name}（已隱藏）"
+
+#: src/ui/pine/properties_view.rs
+msgid "% of equity"
+msgstr "權益百分比"
+
+#: src/ui/pine/properties_view.rs
+msgid "A percentage of each order's value."
+msgstr "每筆委託單價值的百分比。"
+
+#: src/ui/pine/properties_view.rs
+msgid "A percentage of each order's value. The script charges {amount} instead."
+msgstr "每筆委託單價值的百分比。腳本改為收取 {amount}。"
+
+#: src/ui/pine/properties_view.rs
+msgid "Back to the script's value, {value}"
+msgstr "還原為腳本的值：{value}"
+
+#: src/ui/pine/properties_view.rs
+msgid "Bar magnifier"
+msgstr "K 線放大鏡"
+
+#: src/ui/pine/properties_view.rs
+msgid "Contracts"
+msgstr "合約"
+
+#: src/ui/pine/properties_view.rs
+msgid "Fills orders inside each bar along the shorter candles it is made of."
+msgstr "按構成每根 K 線的更短 K 線在 K 線內部成交委託單。"
+
+#: src/ui/pine/properties_view.rs
+msgid "How large each order is, unless the script says otherwise for an order."
+msgstr "每筆委託單的大小，除非腳本為某筆委託單另行指定。"
+
+#: src/ui/pine/properties_view.rs
+msgid "No shorter timeframe divides this chart's bars evenly."
+msgstr "沒有更短的週期能整除此圖表的 K 線。"
+
+#: src/ui/pine/properties_view.rs
+msgid "Not on a chart whose bars are built from price, such as Renko."
+msgstr "不適用於 K 線由價格構建的圖表，例如磚形圖。"
+
+#: src/ui/pine/properties_view.rs
+msgid "Order size"
+msgstr "委託單大小"
+
+#: src/ui/pine/settings_popover.rs
+msgid "Properties"
+msgstr "屬性"
+
+#: src/ui/pine/properties_view.rs
+msgid "Pyramiding"
+msgstr "金字塔加碼"
+
+#: src/ui/pine/settings_popover.rs
+msgid "Reset Properties"
+msgstr "重設屬性"
+
+#: src/ui/pine/properties_view.rs
+msgid "Slippage"
+msgstr "滑價"
+
+#: src/ui/pine/strategy_report_view/mod.rs
+msgid "Strategy properties"
+msgstr "策略屬性"
+
+#: src/ui/pine/properties_view.rs
+msgid "The money the strategy starts with."
+msgstr "策略開始交易時的資金。"
+
+#: src/ui/pine/properties_view.rs
+msgid "This market has no candles at a shorter timeframe."
+msgstr "此市場沒有更短週期的 K 線。"
+
+#: src/ui/pine/settings_popover.rs
+msgid "This script has no inputs."
+msgstr "此腳本沒有輸入。"
+
+#: src/ui/pine/properties_view.rs
+msgid "Ticks each market and stop order fills against the strategy."
+msgstr "每筆市價單與停損單對策略不利的成交跳動點數。"
+
+#: src/pine_studio/drawer/mod.rs
+msgid "no bar magnifier on this chart"
+msgstr "此圖表無 K 線放大鏡"
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier"
+msgstr "{timeframe} K 線放大鏡"
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier not loaded"
+msgstr "{timeframe} K 線放大鏡未載入"
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier on the newest {count} bar (capped)"
+msgid_plural "{timeframe} bar magnifier on the newest {count} bars (capped)"
+msgstr[0] "{timeframe} K 線放大鏡涵蓋最新 {count} 根 K 線（已達上限）"
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier on {count} bar"
+msgid_plural "{timeframe} bar magnifier on {count} bars"
+msgstr[0] "{timeframe} K 線放大鏡涵蓋 {count} 根 K 線"
+
+#: src/ui/pine/properties_view.rs
+msgid "{value} contracts"
+msgstr "{value} 口合約"
+
+#: src/ui/pine/properties_view.rs
+msgid "{value} in cash"
+msgstr "{value}（帳戶貨幣）"
+
+#: src/ui/pine/properties_view.rs
+msgid "{value} per contract"
+msgstr "每口合約 {value}"
+
+#: src/ui/pine/properties_view.rs
+msgid "{value} per order"
+msgstr "每筆委託單 {value}"
+
+#: src/ui/pine/properties_view.rs
+msgid "{value}% of equity"
+msgstr "權益的 {value}%"
+
+#: src/ui/pine/properties_view.rs
+msgctxt "order size"
+msgid "Cash"
+msgstr "現金"
+
+#: src/ui/pine/properties_view.rs
+msgid "Fill orders on bar close"
+msgstr "在 K 線收盤時成交委託單"
+
+#: src/ui/pine/properties_view.rs
+msgid "On"
+msgstr "開"
+
+#: src/ui/pine/properties_view.rs
+msgid "Orders fill at the close of the bar that placed them, not at the next bar's open."
+msgstr "委託單在下單的那根 K 線收盤時成交，而不是在下一根 K 線開盤時。"
+
+#: src/ui/pine/properties_view.rs
+msgid "The most entries the strategy may hold in one direction at once, 1 or more."
+msgstr "策略在同一方向上最多可同時持有的進場次數，至少為 1。"
+
+#: src/pine_studio/drawer/mod.rs
+msgid "no bar magnifier: {timeframe} does not divide this chart's bars"
+msgstr "無 K 線放大鏡：{timeframe} 不能整除此圖表的 K 線"
+
+#: src/ui/pine/properties_view.rs
+msgid "{timeframe} does not divide this chart's bars: the strategy runs without the magnifier."
+msgstr "{timeframe} 不能整除此圖表的 K 線：策略將不使用放大鏡執行。"
+
+#: src/pine_studio/drawer/mod.rs
+msgid "{timeframe} bar magnifier on the newest {count} bar (older candles failed to load)"
+msgid_plural "{timeframe} bar magnifier on the newest {count} bars (older candles failed to load)"
+msgstr[0] "{timeframe} K 線放大鏡涵蓋最新 {count} 根 K 線（較早的 K 線載入失敗）"

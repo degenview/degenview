@@ -3,9 +3,9 @@
 //! draws on the chart.
 //!
 //! A slim header (what the panel is, the chart's market and timeframe, the choice of strategy when
-//! the chart has several, close) over the drawer's own report, unchanged, or a line saying why
-//! there is none to show. It owns nothing: the run's output is lent for the frame, and what the
-//! person asks for (a trade clicked included) comes back as a [`ReportAction`].
+//! the chart has several, the strategy's properties, close) over the drawer's own report, or a line
+//! saying why there is none to show. It owns nothing: the run's output is lent for the frame, and
+//! what the person asks for (a trade clicked included) comes back as a [`ReportAction`].
 
 use crate::i18n::tr;
 use crate::pine_studio::drawer::{self, Coverage};
@@ -14,7 +14,7 @@ use crate::ui::kit;
 use crate::ui::pine::logs_view::ScriptEntry;
 use crate::ui::{TimeSpan, theme};
 use degenview_pine::compiler::program::VisualOutput;
-use eframe::egui::{self, Align, Layout, Ui, vec2};
+use eframe::egui::{self, Align, Layout, Rect, Ui, vec2};
 
 const HEADER_HEIGHT: f32 = 36.0;
 const BUTTON: f32 = 26.0;
@@ -30,14 +30,20 @@ pub struct Header<'a> {
     pub strategies: &'a [ScriptEntry],
     /// The strategy shown, which may have stopped being one (or be gone).
     pub selected: Option<u64>,
+    /// Whether the strategy shown is on the chart, with settings to open.
+    pub has_settings: bool,
 }
 
 /// What the person asked of the panel.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ReportAction {
     Close,
     /// Show the strategy with this instance id.
     Select(u64),
+    /// Open the strategy's settings on its Properties page, beside the button at `anchor`.
+    Properties {
+        anchor: Rect,
+    },
     /// Take the chart to a trade clicked in the list: the time from its entry to its exit.
     ShowTrade(TimeSpan),
 }
@@ -139,6 +145,18 @@ fn title(ui: &mut Ui, header: &Header, action: &mut Option<ReportAction>) {
             );
             if close.clicked() {
                 *action = Some(ReportAction::Close);
+            }
+            if header.has_settings {
+                let gear = icons::button(
+                    ui,
+                    Icon::Gear,
+                    BUTTON,
+                    theme::text_secondary(),
+                    tr!("Strategy properties"),
+                );
+                if gear.clicked() {
+                    *action = Some(ReportAction::Properties { anchor: gear.rect });
+                }
             }
             if offers_choice(header) {
                 let labels: Vec<String> = header
