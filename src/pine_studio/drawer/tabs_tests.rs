@@ -116,10 +116,11 @@ fn trade(id: usize, long: bool, profit: f64) -> Trade {
         is_long: long,
         quantity: 1.0,
         entry_bar: id * 3,
-        entry_time: 0,
+        // Fifteen-minute bars from 2026-07-01 00:00 UTC.
+        entry_time: 1_782_864_000_000 + (id * 3) as i64 * 900_000,
         entry_price: 100.0 + id as f64,
         exit_bar: id * 3 + 2,
-        exit_time: 0,
+        exit_time: 1_782_864_000_000 + (id * 3 + 2) as i64 * 900_000,
         exit_price: 101.0 + id as f64,
         commission: 0.0,
         profit,

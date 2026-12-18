@@ -1,24 +1,31 @@
-//! The Report tab's closed trades: one row each, newest first, in aligned columns (number, side,
-//! entry to exit, how long it was held, what it made). Hovering a row says when it ran, its orders
-//! and their comments.
+//! The Report tab's closed trades: one row each, newest first. Its first line holds aligned columns
+//! (number, side, size, entry to exit, what it made), its second when it ran and how long it was
+//! held. Hovering a row names its orders and their comments.
 
 use super::tab_chrome::{self as chrome, card, hairline, panel};
 use crate::i18n::{tr, tr_n};
 use crate::ui::icons::{self, Icon};
+use crate::i18n::datetime;
+use crate::service::system::timezone::local_utc_offset_secs;
+use crate::ui::kit::time_text::{clock_time, date_time_text};
 use crate::ui::pine::report::{self, PineReportFormat};
 use crate::ui::{kit, theme};
+use degenview_market_core::calendar::civil_from_days;
 use degenview_pine::strategy::{StrategyReport, Trade};
 use eframe::egui::{Color32, Galley, Rect, Sense, Ui, Vec2, pos2, vec2};
 use std::sync::Arc;
 
 /// The most trades listed; the rest are counted under the list.
 const TRADE_LIMIT: usize = 100;
-const ROW_HEIGHT: f32 = 30.0;
+const ROW_HEIGHT: f32 = 44.0;
+/// Where the middles of a row's two lines sit below its top.
+const FIRST_LINE: f32 = 16.0;
+const SECOND_LINE: f32 = 31.0;
 const PAD_X: f32 = 12.0;
 /// The space between two columns.
 const GAP: f32 = 12.0;
 const SIDE_ICON: f32 = 10.0;
-/// The narrowest the prices may get before the held column, then the prices, give way.
+/// The narrowest the prices may get before the size column, then the prices, give way.
 const MIN_PRICES: f32 = 64.0;
 
 /// The trades card, or a word on where trades will show while there are none.
@@ -71,17 +78,32 @@ pub(super) fn held(trade: &Trade) -> String {
     tr_n!(bars, "{count} bar", "{count} bars")
 }
 
-/// What hovering a trade says: when it opened and closed, then its orders, size and comments.
-fn hover_text(trade: &Trade) -> String {
-    let summary = report::trade_summary(trade);
-    if trade.entry_time > 0 && trade.exit_time > 0 {
-        format!(
-            "{} \u{2192} {}\n{summary}",
-            super::alert_time(trade.entry_time),
-            super::alert_time(trade.exit_time)
-        )
-    } else {
-        summary
+/// "Jul 8, 2026 14:15 \u{2192} 14:45": when the trade opened and closed, `offset_secs` from UTC.
+/// The close leaves out the day when it is the entry's, and the year when that is. None while the
+/// trade has no times.
+fn when(trade: &Trade, offset_secs: impl Fn(i64) -> i64) -> Option<String> {
+    if trade.entry_time <= 0 || trade.exit_time <= 0 {
+        return None;
+    }
+    let local = |ms: i64| ms + offset_secs(ms) * 1_000;
+    let (entry, exit) = (local(trade.entry_time), local(trade.exit_time));
+    let day = |ms: i64| civil_from_days(ms.div_euclid(86_400_000));
+    let closed = match (day(entry), day(exit)) {
+        (opened, closed) if opened == closed => clock_time(exit, 0),
+        ((year, ..), closed) if year == closed.0 => {
+            let minutes = exit.rem_euclid(86_400_000) / 60_000;
+            datetime::month_day_time(closed, (minutes / 60, minutes % 60, 0), false)
+        }
+        _ => date_time_text(exit, 0),
+    };
+    Some(format!("{} \u{2192} {closed}", date_time_text(entry, 0)))
+}
+
+/// The row's second line: when the trade ran, then how long it was held.
+fn second_line(trade: &Trade) -> String {
+    match when(trade, local_utc_offset_secs) {
+        Some(when) => format!("{when} \u{b7} {}", held(trade)),
+        None => held(trade),
     }
 }
 
@@ -89,7 +111,7 @@ fn hover_text(trade: &Trade) -> String {
 struct Columns {
     number: f32,
     side: f32,
-    held: f32,
+    size: f32,
     profit: f32,
 }
 
@@ -116,7 +138,7 @@ impl Columns {
                     kit::size::SUBHEADLINE,
                     kit::REGULAR,
                 )),
-            held: widest(&held, kit::size::CAPTION, kit::REGULAR),
+            size: widest(&size, kit::size::CAPTION, kit::REGULAR),
             profit: widest(&profit, kit::size::SUBHEADLINE, kit::MEDIUM),
         }
     }
@@ -134,12 +156,21 @@ fn number(trade: &Trade) -> String {
     format!("#{}", trade.id)
 }
 
+/// "Qty 3": how much was traded.
+fn size(trade: &Trade) -> String {
+    tr!(
+        "Qty {quantity}",
+        quantity = PineReportFormat::price(trade.quantity)
+    )
+}
+
 fn profit(trade: &Trade) -> String {
     PineReportFormat::signed_money(trade.profit)
 }
 
-/// One trade: its number and side, where it went in and out, how long it was held, and what it
-/// made. In a narrow card the held column, then the prices, give way to the profit.
+/// One trade, on two lines: its number, side and size, where it went in and out and what it made;
+/// under them when it ran and how long it was held. In a narrow card the size, then the prices,
+/// give way to the profit. Hovering it names its orders and their comments.
 fn trade_row(ui: &mut Ui, trade: &Trade, columns: &Columns) {
     let (rect, response) =
         ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), Sense::hover());
@@ -148,24 +179,24 @@ fn trade_row(ui: &mut Ui, trade: &Trade, columns: &Columns) {
             .rect_filled(rect.shrink2(vec2(4.0, 1.0)), 6.0, theme::ink(10));
     }
     let painter = ui.painter().with_clip_rect(rect);
-    let mid = rect.center().y;
-    let paint = |left: f32, galley: Arc<Galley>| {
-        let top = mid - galley.size().y / 2.0;
+    let first = rect.top() + FIRST_LINE;
+    let paint = |left: f32, middle: f32, galley: Arc<Galley>| {
+        let top = middle - galley.size().y / 2.0;
         painter.galley(pos2(left, top), galley, Color32::PLACEHOLDER);
     };
-    let caption = |text: &str| {
+    let caption = |text: &str, max_width: f32| {
         kit::digits(
             ui,
             text,
             kit::size::CAPTION,
             kit::REGULAR,
             theme::text_tertiary(),
-            f32::INFINITY,
+            max_width,
         )
     };
 
     let number_x = rect.left() + PAD_X;
-    paint(number_x, caption(&number(trade)));
+    paint(number_x, first, caption(&number(trade), f32::INFINITY));
 
     let side_x = number_x + columns.number + GAP;
     let (icon, side) = if trade.is_long {
@@ -175,12 +206,13 @@ fn trade_row(ui: &mut Ui, trade: &Trade, columns: &Columns) {
     };
     icons::paint(
         &painter,
-        Rect::from_min_size(pos2(side_x, mid - SIDE_ICON / 2.0), Vec2::splat(SIDE_ICON)),
+        Rect::from_min_size(pos2(side_x, first - SIDE_ICON / 2.0), Vec2::splat(SIDE_ICON)),
         icon,
         theme::text_secondary(),
     );
     paint(
         side_x + SIDE_ICON + 4.0,
+        first,
         kit::galley(
             ui,
             side,
@@ -200,20 +232,23 @@ fn trade_row(ui: &mut Ui, trade: &Trade, columns: &Columns) {
         report::tint(trade.profit, theme::text_primary()),
         f32::INFINITY,
     );
-    paint(rect.right() - PAD_X - amount.size().x, amount);
+    paint(rect.right() - PAD_X - amount.size().x, first, amount);
 
-    let prices_x = side_x + columns.side + GAP;
-    let held_x = profit_x - GAP - columns.held;
-    let with_held = held_x - GAP - prices_x >= MIN_PRICES;
-    if with_held {
-        let galley = caption(&held(trade));
-        paint(held_x + columns.held - galley.size().x, galley);
+    let size_x = side_x + columns.side + GAP;
+    let with_size = profit_x - GAP - (size_x + columns.size + GAP) >= MIN_PRICES;
+    if with_size {
+        paint(size_x, first, caption(&size(trade), f32::INFINITY));
     }
-    let prices_right = if with_held { held_x } else { profit_x } - GAP;
-    let room = prices_right - prices_x;
+    let prices_x = if with_size {
+        size_x + columns.size + GAP
+    } else {
+        size_x
+    };
+    let room = profit_x - GAP - prices_x;
     if room >= MIN_PRICES / 2.0 {
         paint(
             prices_x,
+            first,
             kit::digits(
                 ui,
                 &format!(
@@ -228,7 +263,13 @@ fn trade_row(ui: &mut Ui, trade: &Trade, columns: &Columns) {
             ),
         );
     }
-    response.on_hover_text(hover_text(trade));
+
+    paint(
+        side_x,
+        rect.top() + SECOND_LINE,
+        caption(&second_line(trade), rect.right() - PAD_X - side_x),
+    );
+    response.on_hover_text(report::trade_summary(trade));
 }
 
 #[cfg(test)]
@@ -248,18 +289,42 @@ mod tests {
     }
 
     #[test]
-    fn hovering_names_the_times_only_when_the_trade_has_them() {
-        let mut trade = Trade {
-            entry_id: "Long".into(),
-            exit_id: "Exit".into(),
-            quantity: 1.0,
+    fn the_close_leaves_out_what_it_shares_with_the_entry() {
+        // 2023-11-14 22:13:20 UTC.
+        let entry_time = 1_700_000_000_000;
+        let trade = |minutes: i64| Trade {
+            entry_time,
+            exit_time: entry_time + minutes * 60_000,
             ..Trade::default()
         };
-        assert_eq!(hover_text(&trade), "Long \u{2192} Exit \u{b7} qty 1");
-        trade.entry_time = 1_700_000_000_000;
-        trade.exit_time = 1_700_003_600_000;
-        let text = hover_text(&trade);
-        assert_eq!(text.lines().count(), 2);
-        assert!(text.ends_with("Long \u{2192} Exit \u{b7} qty 1"));
+        let utc = |_| 0;
+        assert_eq!(
+            when(&trade(30), utc).as_deref(),
+            Some("Nov 14, 2023 22:13 \u{2192} 22:43")
+        );
+        assert_eq!(
+            when(&trade(120), utc).as_deref(),
+            Some("Nov 14, 2023 22:13 \u{2192} Nov 15, 00:13")
+        );
+        assert_eq!(
+            when(&trade(60 * 24 * 60), utc).as_deref(),
+            Some("Nov 14, 2023 22:13 \u{2192} Jan 13, 2024 22:13")
+        );
+        // Eight hours east both times fall on the next day.
+        assert_eq!(
+            when(&trade(120), |_| 8 * 3_600).as_deref(),
+            Some("Nov 15, 2023 06:13 \u{2192} 08:13")
+        );
+    }
+
+    #[test]
+    fn a_trade_without_times_says_only_how_long_it_was_held() {
+        let trade = Trade {
+            entry_bar: 4,
+            exit_bar: 7,
+            ..Trade::default()
+        };
+        assert_eq!(when(&trade, |_| 0), None);
+        assert_eq!(second_line(&trade), "3 bars");
     }
 }

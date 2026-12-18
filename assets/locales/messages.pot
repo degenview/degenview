@@ -15537,6 +15537,10 @@ msgid ""
 "decimals stay too."
 msgstr ""
 
+#: src/pine_studio/drawer/trades.rs
+msgid "Qty {quantity}"
+msgstr ""
+
 #: src/ui/portfolio/asset_detail.rs
 #: src/ui/portfolio/holdings.rs
 #: src/ui/portfolio/import_preview.rs
