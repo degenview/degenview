@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 4,
+    "text": {
+      "en": "A strategy's daily risk limits now count the trading day of forex and futures, which starts at 17:00 New York time: Sunday evening is part of Monday, and a day is no longer split in two at midnight UTC.",
+      "de": "Die Tageslimits des Risikomanagements einer Strategie zählen bei Devisen und Futures jetzt den Handelstag, der um 17:00 Uhr New Yorker Zeit beginnt: Der Sonntagabend gehört zum Montag, und ein Tag wird nicht mehr um Mitternacht UTC geteilt.",
+      "es": "Los límites diarios de riesgo de una estrategia cuentan ahora la jornada de negociación de divisas y futuros, que empieza a las 17:00 de Nueva York: la tarde del domingo forma parte del lunes y un día ya no se parte en dos a medianoche UTC.",
+      "hi": "किसी स्ट्रैटेजी की दैनिक जोखिम सीमाएँ अब फ़ॉरेक्स और फ़्यूचर्स का ट्रेडिंग दिन गिनती हैं, जो न्यूयॉर्क समय 17:00 बजे शुरू होता है: रविवार की शाम सोमवार का हिस्सा है, और दिन अब UTC आधी रात पर दो हिस्सों में नहीं बँटता।",
+      "pl": "Dzienne limity ryzyka strategii liczą teraz dzień handlowy walut i kontraktów terminowych, który zaczyna się o 17:00 czasu nowojorskiego: niedzielny wieczór należy do poniedziałku, a dzień nie jest już dzielony na dwie części o północy UTC.",
+      "ru": "Дневные лимиты риска стратегии теперь считают торговый день форекса и фьючерсов, который начинается в 17:00 по Нью-Йорку: вечер воскресенья относится к понедельнику, и день больше не делится надвое в полночь по UTC.",
+      "zh": "策略的每日风控限额现在按外汇和期货的交易日计算，该交易日从纽约时间 17:00 开始：周日晚间计入周一，一天也不再在 UTC 午夜被分成两段。",
+      "zh-Hant": "策略的每日風控限額現在依外匯和期貨的交易日計算，該交易日從紐約時間 17:00 開始：週日晚間計入週一，一天也不再於 UTC 午夜被分成兩段。"
+    }
+  }
+]

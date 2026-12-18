@@ -164,9 +164,7 @@ pub struct Broker {
     halt: Halt,
     day: Option<Day>,
     consecutive_loss_days: usize,
-    /// The time zone the trading days are counted in (the exchange's).
-    pub zone: Option<&'static str>,
-    /// Where the chart's candles are cut: a stock's day with a night begins the evening before.
+    /// Where the chart's candles are cut, which says what the trading days of the risk rules are.
     pub grid: Grid,
 }
 
@@ -187,7 +185,6 @@ impl Broker {
             halt: Halt::Running,
             day: None,
             consecutive_loss_days: 0,
-            zone: None,
             grid: Grid::Utc,
         }
     }
@@ -301,20 +298,10 @@ impl Broker {
 
     // MARK: Risk rules
 
-    /// The number of the trading day `millis` falls in: a stock's session day, else the date in
-    /// the broker's zone.
-    fn local_day(&self, millis: i64) -> i64 {
-        if self.grid.is_us_session() {
-            return self.grid.session_day(millis);
-        }
-        let offset = crate::time::zone_offset_secs(self.zone, millis);
-        (millis + offset * 1_000).div_euclid(86_400_000)
-    }
-
     /// Starts a new trading day when the bar opens in one: the last day's result counts towards the
     /// run of losing days, and a halt that lasted the day is lifted.
     fn roll_day(&mut self, open_time: i64) {
-        let number = self.local_day(open_time);
+        let number = self.grid.trading_day(open_time);
         if self.day.is_some_and(|day| day.number == number) {
             return;
         }
@@ -1109,14 +1096,90 @@ mod tests {
         }
     }
 
+    const HOUR: i64 = 3_600_000;
+
+    /// `hour` o'clock in New York, `day` days after Sunday 6 December 2026, when New York is five
+    /// hours behind UTC.
+    fn new_york(day: i64, hour: i64) -> i64 {
+        (20_793 + day) * 24 * HOUR + (hour + 5) * HOUR
+    }
+
+    /// Which of the bars opening at `opens` begin a trading day of a market on `grid`.
+    fn day_starts(grid: Grid, opens: &[i64]) -> Vec<i64> {
+        let mut broker = Broker::new(settings());
+        broker.grid = grid;
+        let mut starts = Vec::new();
+        for (index, &open_time) in opens.iter().enumerate() {
+            let before = broker.day.map(|day| day.number);
+            let candle = Kline {
+                open_time,
+                ..bar(10.0, 10.0, 10.0, 10.0)
+            };
+            broker.process(candle, index, 1.0);
+            if broker.day.map(|day| day.number) != before {
+                starts.push(open_time);
+            }
+        }
+        starts
+    }
+
     #[test]
     fn a_stocks_night_counts_for_the_day_it_leads_into() {
+        let opens = [new_york(2, 19), new_york(2, 21), new_york(3, 10)];
+        assert_eq!(day_starts(Grid::Us24h, &opens), opens[..2]);
+    }
+
+    #[test]
+    fn a_currency_pairs_trading_day_rolls_over_at_five_in_new_york() {
+        // Sunday evening is Monday's, and UTC midnight (19:00 here) cuts nothing.
+        let opens = [
+            new_york(0, 17),
+            new_york(0, 20),
+            new_york(1, 16),
+            new_york(1, 17),
+            new_york(1, 20),
+            new_york(2, 16),
+        ];
+        assert_eq!(day_starts(Grid::Forex, &opens), [opens[0], opens[3]]);
+    }
+
+    #[test]
+    fn a_futures_evening_session_opens_the_next_trading_day() {
+        for (grid, open) in [(Grid::Globex, 18), (Grid::Grains, 20)] {
+            let opens = [
+                new_york(0, open),
+                new_york(1, 10),
+                new_york(1, open),
+                new_york(2, 10),
+            ];
+            assert_eq!(day_starts(grid, &opens), [opens[0], opens[2]], "{grid:?}");
+        }
+    }
+
+    #[test]
+    fn a_days_order_limit_holds_a_currency_pair_until_its_rollover() {
         let mut broker = Broker::new(settings());
-        broker.grid = Grid::Us24h;
-        // 8 December 2026, New York is five hours behind UTC.
-        let at = |day: i64, hour: i64| (20_795 + day) * 86_400_000 + (hour + 5) * 3_600_000;
-        assert_eq!(broker.local_day(at(0, 21)), broker.local_day(at(1, 10)));
-        assert_ne!(broker.local_day(at(0, 19)), broker.local_day(at(0, 21)));
+        broker.grid = Grid::Forex;
+        broker.risk.max_intraday_filled_orders = Some(1);
+        let mut run = |broker: &mut Broker, index: usize, open_time: i64| {
+            let candle = Kline {
+                open_time,
+                ..bar(10.0, 10.0, 10.0, 10.0)
+            };
+            broker.place(order(OrderKind::Entry, "L", true, Some(1.0)));
+            broker.process(candle.clone(), index, 1.0);
+            broker.check_risk(&candle, index, 1.0);
+            broker.closed_trades.len()
+        };
+        // Sunday's open fills the day's one order, and the rule closes it again.
+        broker.place(order(OrderKind::Entry, "L", true, Some(1.0)));
+        assert_eq!(run(&mut broker, 0, new_york(0, 17)), 1);
+        // Past UTC midnight it is still Monday's trading day.
+        assert_eq!(run(&mut broker, 1, new_york(0, 20)), 1);
+        assert_eq!(run(&mut broker, 2, new_york(1, 16)), 1);
+        // The rollover lifts the halt: the next bar takes an order again.
+        run(&mut broker, 3, new_york(1, 17));
+        assert_eq!(run(&mut broker, 4, new_york(1, 18)), 2);
     }
 
     #[test]
