@@ -505,8 +505,8 @@ heads, middle point, price labels and statistics, every field with a serde defau
 dialog read it, so a control a tool cannot honour is never shown.
 
 The label inside a rectangle, circle or ellipse (`TextPlace::Label`) wraps at the shape's width, but
-only between words (between characters for kana and Chinese): in a shape narrower than a word, as
-after zooming out, it is wider than the shape instead. Text boxes of their own width (notes, table
+only between words: in a shape narrower than a word, as after zooming out, it is wider than the
+shape instead. Kana and Chinese break between characters, but a line is never narrower than four of them. Text boxes of their own width (notes, table
 cells) still break a word that does not fit.
 
 Templates (`model/drawings/template.rs`, `store/drawing_template.rs`) save a tool's style, never its

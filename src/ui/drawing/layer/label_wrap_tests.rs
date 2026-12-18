@@ -85,8 +85,22 @@ fn a_label_in_a_wide_shape_still_wraps_to_it() {
 }
 
 #[test]
-fn writing_without_spaces_still_wraps_between_its_characters() {
-    let (tool, anchors) = shapes(0.6)[0];
-    let rows = painted_rows(tool, &anchors, "需求区域需求区域需求区域");
-    assert!(rows.len() > 1, "{rows:?}");
+fn writing_without_spaces_keeps_a_few_characters_a_line() {
+    // Less than one character across, then about three.
+    for bars in [0.15, 0.55] {
+        let (tool, anchors) = shapes(bars)[0];
+        assert_eq!(
+            painted_rows(tool, &anchors, "需求区域需求区域需求区域"),
+            ["需求区域", "需求区域", "需求区域"],
+            "{bars} bars"
+        );
+    }
+    let (tool, anchors) = shapes(0.15)[0];
+    let rows = painted_rows(tool, &anchors, "需求区域，很强。");
+    assert_eq!(rows.concat(), "需求区域，很强。");
+    assert!(
+        rows.iter()
+            .all(|row| !row.starts_with(['，', '。']) && row.chars().count() > 1),
+        "{rows:?}"
+    );
 }

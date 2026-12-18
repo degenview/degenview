@@ -33,12 +33,20 @@ pub(super) fn layout_job(text: &str, style: &TextStyle, wrap: f32) -> LayoutJob 
     job
 }
 
-/// Whether a line may break on either side of `ch` with no space there: kana and the CJK
-/// ideographs, as the text layout itself breaks them.
-fn breaks_anywhere(ch: char) -> bool {
+/// How many characters of a script written without spaces a label is at least as wide as.
+const UNSPACED_ROW: usize = 4;
+
+/// Whether `ch` belongs to a script written without spaces, where a line may break after it:
+/// kana, the CJK ideographs and their punctuation.
+fn written_without_spaces(ch: char) -> bool {
     matches!(
         u32::from(ch),
-        0x3040..=0x30FF | 0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xF900..=0xFAFF | 0x20000..=0x2FFFF
+        0x3000..=0x30FF
+            | 0x3400..=0x4DBF
+            | 0x4E00..=0x9FFF
+            | 0xF900..=0xFAFF
+            | 0xFF00..=0xFF60
+            | 0x20000..=0x2FFFF
     )
 }
 
@@ -81,16 +89,27 @@ impl TextMeasure {
         Self::new(ctx)
     }
 
-    /// The wrap width that keeps every word of `text` whole: that of its widest one. A character
-    /// of a script written without spaces is a word of its own, as a line may break after it.
+    /// The wrap width that keeps every word of `text` whole: that of its widest one. A script
+    /// written without spaces may break after any character, so there a run of
+    /// [`UNSPACED_ROW`] of them counts as a word.
     pub(super) fn widest_word(&self, text: &str, style: &TextStyle) -> f32 {
         let mut words = String::with_capacity(text.len() * 2);
+        let mut unspaced = 0;
         for ch in text.chars() {
             if ch.is_whitespace() {
                 words.push('\n');
-            } else if breaks_anywhere(ch) {
-                words.extend(['\n', ch, '\n']);
+                unspaced = 0;
+            } else if written_without_spaces(ch) {
+                if unspaced % UNSPACED_ROW == 0 {
+                    words.push('\n');
+                }
+                words.push(ch);
+                unspaced += 1;
             } else {
+                if unspaced > 0 {
+                    words.push('\n');
+                    unspaced = 0;
+                }
                 words.push(ch);
             }
         }
