@@ -3,7 +3,7 @@
 
 use crate::error::{ErrorKind, ProviderError, Statuses};
 use degenview_market_core::DataSource;
-use degenview_market_core::market::yahoo_listing::{self, Region};
+use degenview_market_core::market::yahoo_listing;
 use degenview_market_core::market::{contract, index, option};
 use serde_json::Value;
 
@@ -61,10 +61,7 @@ pub(super) fn is_us_stock(
 /// shares and ETFs in Toronto, ETFs in Europe) and any reported currency agrees with it.
 pub(super) fn is_listed_abroad(symbol: &str, kind: Option<&str>, currency: Option<&str>) -> bool {
     yahoo_listing::find(symbol).is_some_and(|listing| {
-        let charted = match listing.region {
-            Region::Europe => kind == Some("ETF"),
-            Region::Canada | Region::Saudi => matches!(kind, Some("EQUITY" | "ETF")),
-        };
+        let charted = kind == Some("ETF") || (listing.shares && kind == Some("EQUITY"));
         charted && currency.is_none_or(|reported| reported.eq_ignore_ascii_case(listing.currency))
     })
 }

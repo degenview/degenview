@@ -13,8 +13,8 @@ use super::source::DataSource;
 use crate::market::formula;
 use crate::market::index::IndexHours;
 use crate::market::option;
+use crate::market::schedule::{self, Schedule};
 use crate::market::session::SessionMode;
-use crate::market::yahoo_listing::Region;
 use crate::{InstrumentId, TimeUnit, Timeframe};
 use std::borrow::Cow;
 use std::time::Duration;
@@ -562,7 +562,7 @@ impl DataSource {
         let grid = self.market_grid(symbol);
         if grid.is_us_session()
             || grid == Grid::WeekdayUtc
-            || (self == Self::Yahoo && crate::market::yahoo_listing::is_saudi(symbol))
+            || (self == Self::Yahoo && crate::market::yahoo_listing::find(symbol).is_some())
         {
             3
         } else if self.contract(symbol).is_some() {
@@ -588,11 +588,7 @@ impl DataSource {
         if self == Self::Yahoo
             && let Some(listing) = crate::market::yahoo_listing::find(symbol)
         {
-            return match listing.region {
-                Region::Europe => Grid::WeekdayUtc,
-                Region::Canada => Grid::Toronto,
-                Region::Saudi => Grid::Zoned(&crate::market::bucket::RIYADH_ZONE),
-            };
+            return listing.grid;
         }
         if let Some(contract) = self.contract(symbol) {
             return contract.grid;
@@ -600,6 +596,22 @@ impl DataSource {
         match self.index(symbol).map(|index| index.hours) {
             Some(IndexHours::CboeFull) => Grid::CboeFull,
             Some(IndexHours::Stocks) | None => self.grid(),
+        }
+    }
+
+    /// The hours of the exchange of `symbol`, where they are its own and not a session grid's.
+    pub fn schedule(self, symbol: &str) -> Option<&'static Schedule> {
+        let (held, name) = self.hours_market(symbol);
+        if held != self {
+            return held.schedule(&name);
+        }
+        match self {
+            Self::Yahoo => {
+                crate::market::yahoo_listing::find(symbol).and_then(|listing| listing.schedule)
+            }
+            Self::Vci => Some(&schedule::VIETNAM),
+            Self::Moex => Some(&schedule::MOEX),
+            _ => None,
         }
     }
 

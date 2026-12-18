@@ -7,7 +7,7 @@
 //! trusts: the app's transport trusts that one root for this host only
 //! (`service::net::trust`). Buckets are cut on Moscow's clock (`Grid::Zoned`, UTC+3 since 2014).
 //! The exchange trades in the morning, the day and the evening, and at the weekend; its own hours
-//! are `market::moex_hours`. Holidays are not modeled. There is no live stream: the service
+//! are `market::schedule::MOEX`. Holidays are not modeled. There is no live stream: the service
 //! publishes none without a subscription, so charts and watchlists poll like the other REST venues.
 
 mod catalog;

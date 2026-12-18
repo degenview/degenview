@@ -1,0 +1,144 @@
+//! When an exchange trades: a week of sessions written on a clock. One type for every exchange
+//! whose hours are not a session grid's (`Grid::is_us_session`, which also knows its holidays and
+//! half days), so that a new exchange is data and not another branch. Which market keeps which is
+//! `DataSource::schedule`.
+//!
+//! Holidays are not modeled: they count as the day of the week they fall on.
+
+#[cfg(test)]
+mod tests;
+
+use crate::calendar::{civil_from_days, days_from_civil};
+use crate::market::bucket::{MOSCOW_ZONE, RIYADH_ZONE, VIETNAM_ZONE, ZoneRules};
+
+const DAY_MS: i64 = 86_400_000;
+const HOUR_MS: i64 = 3_600_000;
+const MINUTE_MS: i64 = 60_000;
+
+/// Days of the week, a bit each from Monday (bit 0) to Sunday (bit 6).
+type Days = u8;
+const MONDAY_TO_FRIDAY: Days = 0b001_1111;
+const SUNDAY_TO_THURSDAY: Days = 0b100_1111;
+const WEEKEND: Days = 0b110_0000;
+
+/// The clock a schedule's sessions are written on.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Clock {
+    /// A zone held as data.
+    Zone(&'static ZoneRules),
+    /// Central European time: UTC+1, UTC+2 in summer, by the European Union's rule.
+    CentralEurope,
+}
+
+impl Clock {
+    /// The clock's reading at the instant `utc_ms`, as milliseconds since the epoch of that clock.
+    pub fn local_ms(self, utc_ms: i64) -> i64 {
+        match self {
+            Self::Zone(zone) => zone.local_ms(utc_ms),
+            Self::CentralEurope => utc_ms + central_europe_offset_ms(utc_ms),
+        }
+    }
+}
+
+/// A session held on each of `days`, from `open` up to `close`, both into the day.
+#[derive(Debug, Eq, PartialEq)]
+struct Window {
+    days: Days,
+    open: i64,
+    close: i64,
+}
+
+/// The sessions of an exchange's week.
+#[derive(Debug, Eq, PartialEq)]
+pub struct Schedule {
+    clock: Clock,
+    windows: &'static [Window],
+}
+
+impl Schedule {
+    /// Whether the exchange trades at `t_ms`: from each session's open up to its close.
+    pub fn is_open(&self, t_ms: i64) -> bool {
+        self.sessions_at(t_ms)
+            .any(|(window, into_day)| (window.open..window.close).contains(&into_day))
+    }
+
+    /// Whether a session shuts at the very moment `t_ms`.
+    pub fn is_close(&self, t_ms: i64) -> bool {
+        self.sessions_at(t_ms)
+            .any(|(window, into_day)| window.close == into_day)
+    }
+
+    /// The sessions of the clock's day that holds `t_ms`, each with how far into that day it is.
+    fn sessions_at(&self, t_ms: i64) -> impl Iterator<Item = (&Window, i64)> {
+        let local = self.clock.local_ms(t_ms);
+        // 1970-01-01 (day 0) was a Thursday, which is 3 from Monday.
+        let day = 1 << (local.div_euclid(DAY_MS) + 3).rem_euclid(7);
+        let into_day = local.rem_euclid(DAY_MS);
+        self.windows
+            .iter()
+            .filter(move |window| window.days & day != 0)
+            .map(move |window| (window, into_day))
+    }
+}
+
+const fn at(hour: i64, minute: i64) -> i64 {
+    hour * HOUR_MS + minute * MINUTE_MS
+}
+
+const fn window(days: Days, open: i64, close: i64) -> Window {
+    Window { days, open, close }
+}
+
+/// The continuous session of Paris, Amsterdam, Brussels, Frankfurt's Xetra, Milan, Madrid,
+/// Vienna and Zurich.
+pub static CENTRAL_EUROPE: Schedule = Schedule {
+    clock: Clock::CentralEurope,
+    windows: &[window(MONDAY_TO_FRIDAY, at(9, 0), at(17, 30))],
+};
+
+/// The Saudi Exchange (Tadawul): continuous trading, Sunday to Thursday. Yahoo Finance reports
+/// this as the market's regular session (measured 2026-12-15, `2222.SR`).
+pub static TADAWUL: Schedule = Schedule {
+    clock: Clock::Zone(&RIYADH_ZONE),
+    windows: &[window(SUNDAY_TO_THURSDAY, at(10, 0), at(15, 0))],
+};
+
+/// HOSE, HNX and UPCOM: a morning and an afternoon session, the opening and closing auctions
+/// inside them and no trade over lunch.
+pub static VIETNAM: Schedule = Schedule {
+    clock: Clock::Zone(&VIETNAM_ZONE),
+    windows: &[
+        window(MONDAY_TO_FRIDAY, at(9, 0), at(11, 30)),
+        window(MONDAY_TO_FRIDAY, at(13, 0), at(14, 45)),
+    ],
+};
+
+/// The Moscow Exchange's shares: a morning, a main (its closing auction inside it) and an evening
+/// session on weekdays with short breaks between them, and one session at the weekend.
+pub static MOEX: Schedule = Schedule {
+    clock: Clock::Zone(&MOSCOW_ZONE),
+    windows: &[
+        window(MONDAY_TO_FRIDAY, at(6, 50), at(9, 50)),
+        window(MONDAY_TO_FRIDAY, at(9, 50), at(18, 50)),
+        window(MONDAY_TO_FRIDAY, at(19, 5), at(23, 50)),
+        window(WEEKEND, at(9, 50), at(19, 0)),
+    ],
+};
+
+/// Central European time's offset from UTC at `t_ms`: one hour, two from the last Sunday of March
+/// to the last Sunday of October, both changes at 01:00 UTC.
+fn central_europe_offset_ms(t_ms: i64) -> i64 {
+    let (year, ..) = civil_from_days(t_ms.div_euclid(DAY_MS));
+    let change = |month| last_sunday(year, month) * DAY_MS + HOUR_MS;
+    if (change(3)..change(10)).contains(&t_ms) {
+        2 * HOUR_MS
+    } else {
+        HOUR_MS
+    }
+}
+
+/// Days since the epoch of the last Sunday of a month before December.
+fn last_sunday(year: i64, month: i64) -> i64 {
+    let last = days_from_civil(year, month + 1, 1) - 1;
+    last - (last + 4).rem_euclid(7)
+}

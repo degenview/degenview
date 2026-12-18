@@ -936,6 +936,24 @@ mod tests {
         );
         assert_eq!(yahoo.price_currency("2222.SR"), "SAR");
         assert!(!yahoo.has_extended_hours("2222.SR") && yahoo.sessions("2222.SR").is_empty());
+        // Which exchange's hours a market keeps: its own where no session grid says them.
+        use crate::market::schedule;
+        for (source, symbol, hours) in [
+            (
+                DataSource::Yahoo,
+                "DCAM.PA",
+                Some(&schedule::CENTRAL_EUROPE),
+            ),
+            (DataSource::Yahoo, "2222.SR", Some(&schedule::TADAWUL)),
+            (DataSource::Yahoo, "RY.TO", None),
+            (DataSource::Yahoo, "AAPL", None),
+            (DataSource::Alpaca, "2222.SR", None),
+            (DataSource::Vci, "FPT", Some(&schedule::VIETNAM)),
+            (DataSource::Moex, "SBER", Some(&schedule::MOEX)),
+            (DataSource::Binance, "BTCUSDT", None),
+        ] {
+            assert_eq!(source.schedule(symbol), hours, "{symbol}");
+        }
         // The suffix is Yahoo's way of writing it, nothing to another provider.
         assert_eq!(DataSource::Alpaca.market_grid("RY.TO"), Grid::UsEquities);
         assert!(!yahoo.has_extended_hours("DCAM.PA"));
