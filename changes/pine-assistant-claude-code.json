@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 6,
+    "text": {
+      "en": "The Pine Studio assistant can use your Claude subscription through the Claude Code on your computer, with no API key. Pick Claude Code in its model menu or turn it on in Settings ▸ AI Assistant.",
+      "de": "Der Assistent im Pine Studio kann dein Claude-Abo über das Claude Code auf deinem Computer nutzen, ohne API-Schlüssel. Wähle Claude Code in seinem Modellmenü oder schalte es unter Einstellungen ▸ KI-Assistent ein.",
+      "es": "El asistente de Pine Studio puede usar tu suscripción a Claude mediante el Claude Code de tu ordenador, sin clave de API. Elige Claude Code en su menú de modelos o actívalo en Ajustes ▸ Asistente de IA.",
+      "hi": "Pine Studio का सहायक आपके कंप्यूटर पर मौजूद Claude Code के ज़रिए आपकी Claude सदस्यता इस्तेमाल कर सकता है, बिना API कुंजी के। उसके मॉडल मेनू में Claude Code चुनें या सेटिंग्स ▸ AI सहायक में इसे चालू करें।",
+      "pl": "Asystent w Pine Studio może korzystać z twojej subskrypcji Claude przez Claude Code na twoim komputerze, bez klucza API. Wybierz Claude Code w jego menu modeli albo włącz to w Ustawieniach ▸ Asystent AI.",
+      "ru": "Помощник в Pine Studio может работать по вашей подписке Claude через Claude Code на вашем компьютере, без ключа API. Выберите Claude Code в его меню моделей или включите это в «Настройки ▸ ИИ-помощник».",
+      "zh": "Pine Studio 的助手可以通过你电脑上的 Claude Code 使用你的 Claude 订阅，无需 API 密钥。在它的模型菜单中选择 Claude Code，或在“设置 ▸ AI 助手”中开启。",
+      "zh-Hant": "Pine Studio 的助理可以透過你電腦上的 Claude Code 使用你的 Claude 訂閱，不需要 API 金鑰。在它的模型選單中選擇 Claude Code，或在「設定 ▸ AI 助理」中開啟。"
+    }
+  }
+]
