@@ -1161,7 +1161,7 @@ mod tests {
         let mut broker = Broker::new(settings());
         broker.grid = Grid::Forex;
         broker.risk.max_intraday_filled_orders = Some(1);
-        let mut run = |broker: &mut Broker, index: usize, open_time: i64| {
+        let run = |broker: &mut Broker, index: usize, open_time: i64| {
             let candle = Kline {
                 open_time,
                 ..bar(10.0, 10.0, 10.0, 10.0)
