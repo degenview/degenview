@@ -736,7 +736,7 @@ fn empty_state(ui: &mut Ui, mode: Mode) -> Option<Example> {
                         tr!("Ask about any chart you have open. Nothing is changed in Ask mode.")
                     }
                     Mode::Act => tr!(
-                        "Ask for analysis, drawings and Pine scripts. Deleting anything or placing an order asks you first."
+                        "Ask for analysis, drawings and Pine scripts. Deleting anything asks you first."
                     ),
                 },
                 kit::size::BODY,

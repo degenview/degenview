@@ -27607,8 +27607,8 @@ msgid "Act"
 msgstr "Действовать"
 
 #: src/ui/doji/
-msgid "Act: Doji may also draw, edit scripts and change your charts. Deleting anything or placing an order asks you first."
-msgstr "Действовать: Doji может также рисовать, редактировать скрипты и менять ваши графики. Перед удалением чего-либо или отправкой ордера он спрашивает вас."
+msgid "Act: Doji may also draw, edit scripts and change your charts. Deleting anything asks you first."
+msgstr "Действовать: Doji может также рисовать, редактировать скрипты и менять ваши графики. Перед удалением чего-либо он спрашивает вас."
 
 #: src/ui/doji/
 msgid "Add your {provider} API key in Settings ▸ AI."
@@ -27631,8 +27631,8 @@ msgid "Ask about your charts"
 msgstr "Спросите о ваших графиках"
 
 #: src/ui/doji/
-msgid "Ask for analysis, drawings and Pine scripts. Deleting anything or placing an order asks you first."
-msgstr "Просите анализ, рисунки и скрипты Pine. Перед удалением чего-либо или отправкой ордера вас спросят."
+msgid "Ask for analysis, drawings and Pine scripts. Deleting anything asks you first."
+msgstr "Просите анализ, рисунки и скрипты Pine. Перед удалением чего-либо вас спросят."
 
 #: src/ui/doji/
 msgid "Ask for something to be done"
@@ -27829,8 +27829,8 @@ msgid "Ask before changing things"
 msgstr "Спрашивать перед изменениями"
 
 #: src/ui/settings/ai.rs
-msgid "Doji asks first before it deletes charts, drawings, alerts or watchlists, saves over a script, or places or changes a paper order. Turn this off to always allow them."
-msgstr "Doji спрашивает разрешения, прежде чем удалить графики, рисунки, оповещения или списки наблюдения, перезаписать скрипт либо разместить или изменить бумажный ордер. Выключите, чтобы разрешать всегда."
+msgid "Doji asks first before it deletes charts, drawings, alerts or watchlists, or saves over a script. Turn this off to always allow them."
+msgstr "Doji спрашивает разрешения, прежде чем удалить графики, рисунки, оповещения или списки наблюдения либо перезаписать скрипт. Выключите, чтобы разрешать всегда."
 
 #: src/ui/settings/ai.rs
 msgid "Doji now acts without asking"

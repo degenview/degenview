@@ -25994,8 +25994,8 @@ msgid "Act"
 msgstr "कार्य"
 
 #: src/ui/doji/
-msgid "Act: Doji may also draw, edit scripts and change your charts. Deleting anything or placing an order asks you first."
-msgstr "कार्य: Doji ड्रॉ भी कर सकता है, स्क्रिप्ट संपादित कर सकता है और आपके चार्ट बदल सकता है। कुछ भी हटाने या ऑर्डर देने से पहले वह आपसे पूछता है।"
+msgid "Act: Doji may also draw, edit scripts and change your charts. Deleting anything asks you first."
+msgstr "कार्य: Doji ड्रॉ भी कर सकता है, स्क्रिप्ट संपादित कर सकता है और आपके चार्ट बदल सकता है। कुछ भी हटाने से पहले वह आपसे पूछता है।"
 
 #: src/ui/doji/
 msgid "Add your {provider} API key in Settings ▸ AI."
@@ -26018,8 +26018,8 @@ msgid "Ask about your charts"
 msgstr "अपने चार्ट के बारे में पूछें"
 
 #: src/ui/doji/
-msgid "Ask for analysis, drawings and Pine scripts. Deleting anything or placing an order asks you first."
-msgstr "विश्लेषण, ड्रॉइंग और Pine स्क्रिप्ट माँगें। कुछ भी हटाने या ऑर्डर देने से पहले आपसे पूछा जाता है।"
+msgid "Ask for analysis, drawings and Pine scripts. Deleting anything asks you first."
+msgstr "विश्लेषण, ड्रॉइंग और Pine स्क्रिप्ट माँगें। कुछ भी हटाने से पहले आपसे पूछा जाता है।"
 
 #: src/ui/doji/
 msgid "Ask for something to be done"
@@ -26214,8 +26214,8 @@ msgid "Ask before changing things"
 msgstr "बदलाव से पहले पूछें"
 
 #: src/ui/settings/ai.rs
-msgid "Doji asks first before it deletes charts, drawings, alerts or watchlists, saves over a script, or places or changes a paper order. Turn this off to always allow them."
-msgstr "चार्ट, ड्रॉइंग, अलर्ट या वॉचलिस्ट हटाने, किसी स्क्रिप्ट को ओवरराइट करने, या पेपर ऑर्डर देने या बदलने से पहले Doji पूछता है। हमेशा अनुमति देने के लिए इसे बंद करें।"
+msgid "Doji asks first before it deletes charts, drawings, alerts or watchlists, or saves over a script. Turn this off to always allow them."
+msgstr "चार्ट, ड्रॉइंग, अलर्ट या वॉचलिस्ट हटाने, या किसी स्क्रिप्ट को ओवरराइट करने से पहले Doji पूछता है। हमेशा अनुमति देने के लिए इसे बंद करें।"
 
 #: src/ui/settings/ai.rs
 msgid "Doji now acts without asking"

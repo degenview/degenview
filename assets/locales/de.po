@@ -25964,8 +25964,8 @@ msgid "Act"
 msgstr "Handeln"
 
 #: src/ui/doji/
-msgid "Act: Doji may also draw, edit scripts and change your charts. Deleting anything or placing an order asks you first."
-msgstr "Handeln: Doji darf auch zeichnen, Skripte bearbeiten und deine Charts ändern. Vor dem Löschen oder Aufgeben einer Order fragt Doji dich."
+msgid "Act: Doji may also draw, edit scripts and change your charts. Deleting anything asks you first."
+msgstr "Handeln: Doji darf auch zeichnen, Skripte bearbeiten und deine Charts ändern. Vor dem Löschen fragt Doji dich."
 
 #: src/ui/doji/
 msgid "Add your {provider} API key in Settings ▸ AI."
@@ -25988,8 +25988,8 @@ msgid "Ask about your charts"
 msgstr "Frag nach deinen Charts"
 
 #: src/ui/doji/
-msgid "Ask for analysis, drawings and Pine scripts. Deleting anything or placing an order asks you first."
-msgstr "Bitte um Analysen, Zeichnungen und Pine-Skripte. Vor dem Löschen oder Aufgeben einer Order fragt Doji dich."
+msgid "Ask for analysis, drawings and Pine scripts. Deleting anything asks you first."
+msgstr "Bitte um Analysen, Zeichnungen und Pine-Skripte. Vor dem Löschen fragt Doji dich."
 
 #: src/ui/doji/
 msgid "Ask for something to be done"
@@ -26184,8 +26184,8 @@ msgid "Ask before changing things"
 msgstr "Vor Änderungen fragen"
 
 #: src/ui/settings/ai.rs
-msgid "Doji asks first before it deletes charts, drawings, alerts or watchlists, saves over a script, or places or changes a paper order. Turn this off to always allow them."
-msgstr "Doji fragt zuerst, bevor es Charts, Zeichnungen, Alarme oder Watchlists löscht, ein Skript überschreibt oder eine Paper-Order aufgibt oder ändert. Schalte das aus, um sie immer zu erlauben."
+msgid "Doji asks first before it deletes charts, drawings, alerts or watchlists, or saves over a script. Turn this off to always allow them."
+msgstr "Doji fragt zuerst, bevor es Charts, Zeichnungen, Alarme oder Watchlists löscht oder ein Skript überschreibt. Schalte das aus, um dies immer zu erlauben."
 
 #: src/ui/settings/ai.rs
 msgid "Doji now acts without asking"

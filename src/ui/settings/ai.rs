@@ -46,7 +46,7 @@ pub enum AiAction {
 
 pub struct AiSettingsInput<'a> {
     pub prefs: &'a AiPrefs,
-    /// Doji does what it was granted without asking about deletes, saved scripts and paper orders.
+    /// Doji does what it was granted without asking about deletes and saved scripts.
     pub doji_always_allow: bool,
     /// `None` where Claude Code cannot be run.
     pub doji: Option<DojiEngine>,
@@ -549,7 +549,7 @@ fn permissions(ui: &mut egui::Ui, input: &AiSettingsInput, actions: &mut Vec<AiA
             Icon::Shield,
             tr!("Ask before changing things"),
             Some(tr!(
-                "Doji asks first before it deletes charts, drawings, alerts or watchlists, saves over a script, or places or changes a paper order. Turn this off to always allow them."
+                "Doji asks first before it deletes charts, drawings, alerts or watchlists, or saves over a script. Turn this off to always allow them."
             )),
             |ui| {
                 if super::card::switch(ui, &mut ask) {

@@ -25677,8 +25677,8 @@ msgid "Act"
 msgstr "执行"
 
 #: src/ui/doji/
-msgid "Act: Doji may also draw, edit scripts and change your charts. Deleting anything or placing an order asks you first."
-msgstr "执行：Doji 还可以绘图、编辑脚本并修改你的图表。删除任何内容或下单之前会先征求你的同意。"
+msgid "Act: Doji may also draw, edit scripts and change your charts. Deleting anything asks you first."
+msgstr "执行：Doji 还可以绘图、编辑脚本并修改你的图表。删除任何内容之前会先征求你的同意。"
 
 #: src/ui/doji/
 msgid "Add your {provider} API key in Settings ▸ AI."
@@ -25701,8 +25701,8 @@ msgid "Ask about your charts"
 msgstr "询问你的图表"
 
 #: src/ui/doji/
-msgid "Ask for analysis, drawings and Pine scripts. Deleting anything or placing an order asks you first."
-msgstr "可以请求分析、绘图和 Pine 脚本。删除任何内容或下单之前会先征求你的同意。"
+msgid "Ask for analysis, drawings and Pine scripts. Deleting anything asks you first."
+msgstr "可以请求分析、绘图和 Pine 脚本。删除任何内容之前会先征求你的同意。"
 
 #: src/ui/doji/
 msgid "Ask for something to be done"
@@ -25895,8 +25895,8 @@ msgid "Ask before changing things"
 msgstr "更改前先询问"
 
 #: src/ui/settings/ai.rs
-msgid "Doji asks first before it deletes charts, drawings, alerts or watchlists, saves over a script, or places or changes a paper order. Turn this off to always allow them."
-msgstr "Doji 在删除图表、绘图、提醒或自选列表、覆盖脚本，或下达、更改模拟订单之前会先询问。关闭此项即始终允许。"
+msgid "Doji asks first before it deletes charts, drawings, alerts or watchlists, or saves over a script. Turn this off to always allow them."
+msgstr "Doji 在删除图表、绘图、提醒或自选列表，或覆盖脚本之前会先询问。关闭此项即始终允许。"
 
 #: src/ui/settings/ai.rs
 msgid "Doji now acts without asking"

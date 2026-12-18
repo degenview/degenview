@@ -252,7 +252,7 @@ pub(super) fn show(ui: &mut Ui, host: &mut DojiHost, state: &mut State, output: 
             .on_hover_text(match host.mode() {
                 Mode::Ask => tr!("Ask: Doji looks at your markets and answers. Nothing is changed."),
                 Mode::Act => tr!(
-                    "Act: Doji may also draw, edit scripts and change your charts. Deleting anything or placing an order asks you first."
+                    "Act: Doji may also draw, edit scripts and change your charts. Deleting anything asks you first."
                 ),
             });
             if mode != host.mode() {

@@ -1088,3 +1088,37 @@ fn the_typing_dots_rise_in_turn_and_rest() {
     assert!(peak(1) > peak(0));
     assert!(peak(2) > peak(1));
 }
+
+/// Doji is not granted paper trading, so nothing it says may promise an order.
+#[test]
+fn nothing_doji_says_promises_an_order_it_cannot_place() {
+    use crate::model::mcp::{Permission, default_in_app_permissions};
+
+    assert!(!default_in_app_permissions().contains(Permission::PaperOrdersPlace));
+
+    let template = include_str!("../../../assets/locales/messages.pot");
+    let promising: Vec<String> = template
+        .split("\n\n")
+        .filter(|entry| {
+            entry.contains("#: src/ui/doji/") || entry.contains("#: src/ui/settings/ai.rs")
+        })
+        .map(|entry| {
+            entry
+                .lines()
+                .filter(|line| !line.starts_with('#'))
+                .map(|line| {
+                    line.trim_start_matches("msgid ")
+                        .trim_start_matches("msgstr ")
+                })
+                .map(|line| line.trim_matches('"'))
+                .collect::<String>()
+        })
+        .filter(|message| {
+            message
+                .to_lowercase()
+                .split(|letter: char| !letter.is_alphabetic())
+                .any(|word| matches!(word, "order" | "orders"))
+        })
+        .collect();
+    assert_eq!(promising, Vec::<String>::new());
+}

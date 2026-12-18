@@ -899,7 +899,7 @@ msgstr ""
 #: src/ui/doji/composer.rs
 msgid ""
 "Act: Doji may also draw, edit scripts and change your charts. Deleting "
-"anything or placing an order asks you first."
+"anything asks you first."
 msgstr ""
 
 #: src/trading/edit/mod.rs
@@ -2367,8 +2367,8 @@ msgstr ""
 
 #: src/ui/doji/transcript.rs
 msgid ""
-"Ask for analysis, drawings and Pine scripts. Deleting anything or placing an "
-"order asks you first."
+"Ask for analysis, drawings and Pine scripts. Deleting anything asks you "
+"first."
 msgstr ""
 
 #: src/ui/doji/composer.rs
@@ -6998,8 +6998,7 @@ msgstr ""
 #: src/ui/settings/ai.rs
 msgid ""
 "Doji asks first before it deletes charts, drawings, alerts or watchlists, "
-"saves over a script, or places or changes a paper order. Turn this off to "
-"always allow them."
+"or saves over a script. Turn this off to always allow them."
 msgstr ""
 
 #: src/ui/doji/transcript.rs
