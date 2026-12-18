@@ -225,6 +225,7 @@ fn the_window_shows_its_pick_else_favorites_else_the_first() {
     let lists = lists();
     let mut state = WatchlistSidebarState::default();
     assert_eq!(state.resolved(&lists).unwrap().name, "Favorites");
+    assert_eq!(state.selected_list_id(), None);
     state.select_list(lists[0].id);
     assert_eq!(state.resolved(&lists).unwrap().name, "Crypto");
     // The picked list was deleted elsewhere: fall back, and remember the fallback.
@@ -235,6 +236,40 @@ fn the_window_shows_its_pick_else_favorites_else_the_first() {
     assert_eq!(state.selected_list_id(), None);
     let only_one = vec![Watchlist::new("Solo")];
     assert_eq!(state.resolved(&only_one).unwrap().name, "Solo");
+}
+
+#[test]
+fn failed_load_keeps_the_saved_pick_through_measurement_and_drawing() {
+    let lists = lists();
+    let fallback = &lists[1..];
+    let mut state = WatchlistSidebarState::default();
+    state.restore_selected_list(Some(lists[0].id), fallback, true);
+    state.minimum_width(fallback);
+    let ctx = egui::Context::default();
+    crate::ui::theme::install_offscreen(&ctx);
+    let flags = Flags::default();
+    let input = WatchlistSidebarInput {
+        volume: &|_| None,
+        fundamentals: &|_| None,
+        today: crate::model::chart::events::new_york(0).0,
+        lists: fallback,
+        flags: &flags,
+        quote: &|_| None,
+        trends: &HashMap::new(),
+        focused_market: None,
+        load_failed: true,
+        error: None,
+        import_report: None,
+    };
+    let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+        show(ui, &mut state, &input);
+    });
+    output.textures_delta.clear();
+    assert_eq!(state.selected_list_id(), Some(lists[0].id));
+    assert_eq!(state.resolved(&lists).unwrap().id, lists[0].id);
+    // Only a healthy store may conclude that the list was deleted.
+    assert_eq!(state.resolved(fallback).unwrap().id, lists[1].id);
+    assert_eq!(state.selected_list_id(), Some(lists[1].id));
 }
 
 #[test]

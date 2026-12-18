@@ -9,7 +9,7 @@ use crate::model::drawings::market::MarketDrawings;
 use crate::model::drawings::synced::SyncedDrawing;
 use crate::model::tab::link::LinkColor;
 use crate::model::tab::title::{MAX_CUSTOM_TITLE_CHARS, TabChart};
-use crate::model::watchlist::WatchlistInstrument;
+use crate::model::watchlist::{EntryId, WatchlistInstrument};
 use crate::model::{ChartSyncSettings, Drawing, DrawingCommand, LayoutSnapshot};
 use crate::service::live::LiveFeed;
 use crate::service::live::trades::TradeFeed;
@@ -148,6 +148,9 @@ pub struct PersistedWorkspace {
     /// Tabs saved before this preference was persisted showed the detail card.
     #[serde(default = "WatchlistSidebarState::default_shows_detail")]
     pub watchlist_shows_detail: bool,
+    /// The list this tab's sidebar shows. Device-local; missing or deleted lists use Favorites.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub watchlist_selected_list: Option<EntryId>,
     pub charts: Vec<PersistedChart>,
     pub columns: Vec<ChartColumn>,
     pub focused: Option<u64>,
@@ -467,6 +470,7 @@ impl ChartWorkspace {
             timeframe,
             watchlist_visible,
             watchlist_shows_detail,
+            watchlist_selected_list,
             charts,
             columns,
             focused,
@@ -502,6 +506,14 @@ impl ChartWorkspace {
         workspace
             .watchlist_pane
             .set_shows_detail(watchlist_shows_detail);
+        {
+            let store = lock(&workspace.watchlist);
+            workspace.watchlist_pane.restore_selected_list(
+                watchlist_selected_list,
+                store.lists(),
+                store.load_failed(),
+            );
+        }
         workspace.sync = sync;
         workspace.focused = focused;
         workspace.custom_title = custom_title.filter(|title| !title.trim().is_empty());
@@ -1131,6 +1143,7 @@ mod tests {
             timeframe: Timeframe::HOUR_1,
             watchlist_visible: false,
             watchlist_shows_detail: false,
+            watchlist_selected_list: Some(123),
             charts: vec![
                 PersistedChart {
                     session: Default::default(),

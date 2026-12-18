@@ -29,6 +29,7 @@ impl ChartWorkspace {
             timeframe: self.shared_timeframe,
             watchlist_visible: self.watchlist_pane.is_visible(),
             watchlist_shows_detail: self.watchlist_pane.shows_detail(),
+            watchlist_selected_list: self.watchlist_pane.selected_list_id(),
             charts: self.charts.iter().map(Chart::persisted).collect(),
             columns: self.columns.clone(),
             focused: self.focused,
@@ -1418,6 +1419,75 @@ mod tests {
         let restored = reopen(&workspace, row);
 
         assert!(restored.watchlist_pane.shows_detail());
+        assert_eq!(restored.watchlist_pane.selected_list_id(), None);
+        assert_eq!(restart(&restored).persisted(), restored.persisted());
+    }
+
+    #[test]
+    fn watchlist_picks_persist_independently_across_restart_and_rename() {
+        let mut first = empty_workspace(42);
+        chart_with_drawings(&mut first, "BTCUSDT", &[]);
+        assert!(first.save_named("Named".to_owned(), None));
+        let saved_views = first.load_saved_views();
+        let mut second = ChartWorkspace::empty(
+            43,
+            first.timeframe(),
+            first.watchlist.clone(),
+            first.quote_book.clone(),
+            first.quote_coordinator.clone(),
+            first.store.clone(),
+        );
+        first.watchlist_pane.set_visible(true);
+        second.watchlist_pane.set_visible(false);
+        let (first_id, second_id) = {
+            let mut store = lock(&first.watchlist);
+            let first_id = store.create_list("First", None).unwrap();
+            let second_id = store.create_list("Second", None).unwrap();
+            first.watchlist_pane.select_list(first_id);
+            second.watchlist_pane.select_list(second_id);
+            store.rename_list(first_id, "Renamed").unwrap();
+            (first_id, second_id)
+        };
+
+        assert!(!first.is_dirty());
+        assert_eq!(first.persisted().watchlist_selected_list, Some(first_id));
+        assert_eq!(second.persisted().watchlist_selected_list, Some(second_id));
+        let first = restart(&first);
+        let second = restart(&second);
+
+        assert_eq!(first.watchlist_pane.selected_list_id(), Some(first_id));
+        assert_eq!(second.watchlist_pane.selected_list_id(), Some(second_id));
+        assert!(first.watchlist_pane.is_visible());
+        assert!(!second.watchlist_pane.is_visible());
+        assert!(!first.is_dirty());
+        assert_eq!(first.load_saved_views(), saved_views);
+    }
+
+    #[test]
+    fn a_watchlist_deleted_after_the_tab_was_saved_restores_favorites() {
+        let mut workspace = empty_workspace(42);
+        let (selected, favorites) = {
+            let mut store = lock(&workspace.watchlist);
+            let selected = store.create_list("Selected", None).unwrap();
+            let favorites = store
+                .lists()
+                .iter()
+                .find(|list| list.is_favorites)
+                .unwrap()
+                .id;
+            workspace.watchlist_pane.select_list(selected);
+            (selected, favorites)
+        };
+        let row = serde_json::to_string(&workspace.persisted()).unwrap();
+        assert!(lock(&workspace.watchlist).delete_list(selected).unwrap());
+
+        let restored = reopen(&workspace, &row);
+
+        assert_eq!(restored.watchlist_pane.selected_list_id(), Some(favorites));
+        assert_eq!(
+            restored.persisted().watchlist_selected_list,
+            Some(favorites)
+        );
     }
 
     #[test]

@@ -304,8 +304,8 @@ impl WatchlistSidebarState {
         self.import_picker = Some(job);
     }
 
-    pub fn minimum_width(&mut self, lists: &[Watchlist]) -> f32 {
-        match self.resolved(lists) {
+    pub fn minimum_width(&self, lists: &[Watchlist]) -> f32 {
+        match self.shown_list(lists) {
             Some(list) => style::minimum_panel_width(&list.display),
             None => style::minimum_panel_width(&WatchlistDisplaySettings::default()),
         }
@@ -321,9 +321,21 @@ impl WatchlistSidebarState {
         self.shows_detail = shows;
     }
 
-    #[cfg(test)]
     pub fn selected_list_id(&self) -> Option<EntryId> {
         self.selected_list
+    }
+
+    /// Restores the tab's pick, with the same fallback as when a shown list is deleted.
+    pub fn restore_selected_list(
+        &mut self,
+        id: Option<EntryId>,
+        lists: &[Watchlist],
+        load_failed: bool,
+    ) {
+        self.selected_list = id;
+        if !load_failed {
+            let _ = self.resolved(lists);
+        }
     }
 
     /// Selects a row the person picked, so that Enter and Delete act on it.
@@ -378,7 +390,9 @@ impl WatchlistSidebarState {
     /// The list this window shows, keeping its pick: see [`Self::shown_list`].
     fn resolved<'a>(&mut self, lists: &'a [Watchlist]) -> Option<&'a Watchlist> {
         let found = self.shown_list(lists);
-        self.selected_list = found.map(|list| list.id);
+        if self.selected_list.is_some() {
+            self.selected_list = found.map(|list| list.id);
+        }
         found
     }
 
@@ -465,7 +479,11 @@ pub fn show(
     state.detail_demand = None;
     state.filter_blurred = false;
     state.disarm_keys_outside(ui, ui.max_rect());
-    let list = state.resolved(input.lists);
+    let list = if input.load_failed {
+        state.shown_list(input.lists)
+    } else {
+        state.resolved(input.lists)
+    };
 
     header(ui, state, input, list, &mut actions);
     if state.filter_visible {
