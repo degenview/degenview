@@ -2009,7 +2009,6 @@ fn quote(price: f64, at: i64, fingerprint: &str) -> MarketQuote {
         received_at_ms: at,
         maximum_age_secs: 60.0,
         fingerprint: fingerprint.into(),
-        candle: None,
         own: Vec::new(),
     }
 }
