@@ -1,16 +1,18 @@
 //! Yahoo Finance listings outside the US, named by suffix: ETFs on supported central-European
-//! exchanges, shares and ETFs on the Toronto exchanges (`.TO` the TSX, `.V` TSX Venture) and shares
-//! and funds on the Saudi Exchange (`.SR`, Tadawul).
+//! exchanges, shares and ETFs on the Toronto exchanges (`.TO` the TSX, `.V` TSX Venture), shares
+//! and funds on the Saudi Exchange (`.SR`, Tadawul) and shares and funds on the Bolsa de Valores
+//! de Colombia (`.CL`, `BVC`).
 //!
 //! Each is one row of [`LISTINGS`]: what its prices are in, where its candles are cut and when its
 //! exchange trades ([`schedule`]). A new market is a new row.
 //!
-//! The Saudi Exchange cuts its buckets on the Riyadh clock (`Grid::Zoned`). The Toronto exchanges
+//! The Saudi Exchange cuts its buckets on the Riyadh clock (`Grid::Zoned`), the Colombian one on
+//! Bogotá's, though its hours are New York's ([`schedule::BVC`]). The Toronto exchanges
 //! keep New York's hours on their own calendar (`Grid::Toronto`), which says when they trade. The
 //! European ones do not use the New York session: we normalize Yahoo's local-midnight daily stamps
 //! to UTC dates and use a weekday UTC grid, and their intraday candles are cut on UTC.
 
-use crate::market::bucket::{Grid, RIYADH_ZONE};
+use crate::market::bucket::{BOGOTA_ZONE, Grid, RIYADH_ZONE};
 use crate::market::schedule::{self, Clock, Schedule};
 
 /// Which days a listing's session statistics count, and so what a screen says of them. Every
@@ -23,6 +25,8 @@ pub enum SessionDays {
     Toronto,
     /// The Saudi Exchange's trading date.
     Riyadh,
+    /// The Colombian exchange's trading date.
+    Bogota,
 }
 
 /// A supported listing outside the US, read from its symbol.
@@ -84,8 +88,18 @@ const TADAWUL: Listing = Listing {
     days: SessionDays::Riyadh,
 };
 
+const BVC: Listing = Listing {
+    currency: "COP",
+    exchange: Some("BVC"),
+    grid: Grid::Zoned(&BOGOTA_ZONE),
+    schedule: Some(&schedule::BVC),
+    shares: true,
+    closing_print: false,
+    days: SessionDays::Bogota,
+};
+
 /// The supported suffixes and what each says of its market.
-const LISTINGS: [(&str, Listing); 11] = [
+const LISTINGS: [(&str, Listing); 12] = [
     ("PA", EUROPE),
     ("DE", EUROPE),
     ("AS", EUROPE),
@@ -97,6 +111,7 @@ const LISTINGS: [(&str, Listing); 11] = [
     ("TO", TSX),
     ("V", TSX_VENTURE),
     ("SR", TADAWUL),
+    ("CL", BVC),
 ];
 
 /// The suffix Yahoo writes after a ticker of `exchange`, an exchange as TradingView names it.
@@ -154,18 +169,36 @@ const DAY_MS: i64 = 86_400_000;
 
 #[cfg(test)]
 mod tests {
-    use super::{Grid, RIYADH_ZONE, currency, schedule};
+    use super::{BOGOTA_ZONE, Grid, RIYADH_ZONE, currency, schedule};
 
     const DAY_MS: i64 = 86_400_000;
     const HOUR_MS: i64 = 3_600_000;
 
     #[test]
     fn maps_yahoo_exchange_suffixes_to_quote_currencies() {
-        for (symbol, expected) in [("DCAM.PA", "EUR"), ("VUSA.AS", "EUR"), ("SPY.SW", "CHF")] {
+        for (symbol, expected) in [
+            ("DCAM.PA", "EUR"),
+            ("VUSA.AS", "EUR"),
+            ("SPY.SW", "CHF"),
+            ("ECOPETROL.CL", "COP"),
+        ] {
             assert_eq!(currency(symbol), Some(expected), "{symbol}");
         }
         assert_eq!(currency("SPY"), None);
         assert_eq!(currency("EWJ.T"), None);
+    }
+
+    #[test]
+    fn a_colombian_suffix_names_the_exchange_its_currency_and_hours() {
+        use super::{find, suffix_of};
+        let listing = find("ECOPETROL.CL").expect("Ecopetrol");
+        assert_eq!(listing.exchange, Some("BVC"));
+        assert_eq!(listing.currency, "COP");
+        assert_eq!(listing.grid, Grid::Zoned(&BOGOTA_ZONE));
+        assert_eq!(listing.schedule, Some(&schedule::BVC));
+        assert!(listing.shares);
+        assert_eq!(currency("ecopetrol.cl"), Some("COP"));
+        assert_eq!(suffix_of("bvc"), Some("CL"));
     }
 
     #[test]

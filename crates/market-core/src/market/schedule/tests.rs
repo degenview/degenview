@@ -105,5 +105,24 @@ fn an_exchanges_open_week_counts_every_session_on_each_of_its_days() {
     assert_eq!(CENTRAL_EUROPE.open_week(), week(5 * 510, 5));
     assert_eq!(TADAWUL.open_week(), week(5 * 300, 5));
     assert_eq!(VIETNAM.open_week(), week(5 * 255, 5));
+    assert_eq!(BVC.open_week(), week(5 * 390, 5));
     assert_eq!(MOEX.open_week(), week(5 * 1005 + 2 * 550, 7));
+}
+
+/// Bogotá keeps UTC-5 all year, and its exchange New York's hours.
+#[test]
+fn colombia_trades_new_yorks_hours_winter_and_summer() {
+    let utc = |date: i64, hour: i64, minute: i64| date * DAY_MS + at(hour, minute);
+    // Wednesday 2 December 2026: 09:30 in New York is 14:30 UTC.
+    let winter = days_from_civil(2026, 12, 2);
+    assert!(!BVC.is_open(utc(winter, 14, 29)));
+    assert!(BVC.is_open(utc(winter, 14, 30)));
+    assert!(BVC.is_open(utc(winter, 20, 59)));
+    assert!(!BVC.is_open(utc(winter, 21, 0)));
+    // Wednesday 15 July 2026: an hour earlier, 08:30 in Bogotá.
+    let summer = days_from_civil(2026, 7, 15);
+    assert!(!BVC.is_open(utc(summer, 13, 29)));
+    assert!(BVC.is_open(utc(summer, 13, 30)));
+    assert!(BVC.is_open(utc(summer, 19, 59)));
+    assert!(!BVC.is_open(utc(summer, 20, 0)));
 }

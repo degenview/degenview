@@ -422,6 +422,12 @@ msgid "A day is a UTC date: this exchange trades from 09:00 to 17:30 in Central 
 msgstr "一天即一個 UTC 日期：該交易所在中歐時間 09:00 至 17:30 交易。"
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid ""
+"A day is a UTC date: the Colombian exchange trades from 09:30 to 16:00 in New "
+"York time."
+msgstr "一天即一個 UTC 日期：哥倫比亞交易所在紐約時間 09:30 至 16:00 交易。"
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid "A day is a UTC date: the Saudi Exchange trades from 10:00 to 15:00 in Riyadh."
 msgstr "一天即一個 UTC 日期：沙烏地交易所在利雅德時間 10:00 至 15:00 交易。"
 
@@ -4085,6 +4091,10 @@ msgstr "摺疊窗格"
 #: src/ui/watchlist/rows.rs
 msgid "Collapse section"
 msgstr "收合分組"
+
+#: src/model/session_stats/mod.rs
+msgid "Colombian exchange days"
+msgstr "哥倫比亞交易所交易日"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Color"
