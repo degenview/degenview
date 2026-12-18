@@ -1437,7 +1437,8 @@ impl PineLayer<'_> {
 
     /// The trades' marks, each saying in a line what it did: an entry arrow its trade's number,
     /// side, size and price, an exit dot the same with the profit, an open trade's arrow that it
-    /// is still open.
+    /// is still open. Marks of several trades that lie on one another (one bar, side and price:
+    /// adds on a bar, or entries closed together) are one target that says them all.
     pub fn trade_targets(&self) -> Vec<HoverTarget> {
         let Some(report) = self.strategy_on_chart() else {
             return Vec::new();
@@ -1453,28 +1454,37 @@ impl PineLayer<'_> {
             let (tip, up) = self.entry_tip(bar, is_long, price);
             entry_arrow_rect(up, tip)
         };
-        for trade in &report.trades {
-            if self.trade_bar_shown(trade.entry_bar) {
-                add(
-                    arrow(trade.entry_bar, trade.is_long, trade.entry_price),
-                    trade_text::entry_mark(trade),
-                );
-            }
-            if self.trade_bar_shown(trade.exit_bar) {
-                let centre = self.trade_point(trade.exit_bar, trade.exit_price);
-                add(
-                    Rect::from_center_size(centre, Vec2::splat(2.0 * (EXIT_DOT + MARK_REACH))),
-                    trade_text::exit_mark(trade),
-                );
-            }
+        let shown = |bar: usize| self.trade_bar_shown(bar);
+        let entries = stacks(report.trades.iter().filter(|t| shown(t.entry_bar)), |t| {
+            (t.entry_bar, t.is_long, t.entry_price.to_bits())
+        });
+        for stack in entries {
+            let first = stack[0];
+            add(
+                arrow(first.entry_bar, first.is_long, first.entry_price),
+                trade_text::entry_mark(&stack),
+            );
         }
-        for trade in &report.open_trades {
-            if self.trade_bar_shown(trade.entry_bar) {
-                add(
-                    arrow(trade.entry_bar, trade.is_long, trade.entry_price),
-                    trade_text::open_mark(trade),
-                );
-            }
+        let exits = stacks(report.trades.iter().filter(|t| shown(t.exit_bar)), |t| {
+            (t.exit_bar, t.is_long, t.exit_price.to_bits())
+        });
+        for stack in exits {
+            let centre = self.trade_point(stack[0].exit_bar, stack[0].exit_price);
+            add(
+                Rect::from_center_size(centre, Vec2::splat(2.0 * (EXIT_DOT + MARK_REACH))),
+                trade_text::exit_mark(&stack),
+            );
+        }
+        let open = stacks(
+            report.open_trades.iter().filter(|t| shown(t.entry_bar)),
+            |t| (t.entry_bar, t.is_long, t.entry_price.to_bits()),
+        );
+        for stack in open {
+            let first = stack[0];
+            add(
+                arrow(first.entry_bar, first.is_long, first.entry_price),
+                trade_text::open_mark(&stack),
+            );
         }
         targets
     }
@@ -1559,6 +1569,25 @@ fn entry_arrow(painter: &Painter, up: bool, tip: Pos2, color: Color32) {
         color,
         Stroke::NONE,
     ));
+}
+
+/// `items` gathered by `key` (a mark's bar, side and price), in the order each first came: the
+/// marks that are drawn on one another.
+fn stacks<'t, T>(
+    items: impl Iterator<Item = &'t T>,
+    key: impl Fn(&T) -> (usize, bool, u64),
+) -> Vec<Vec<&'t T>> {
+    let mut at: std::collections::HashMap<(usize, bool, u64), usize> =
+        std::collections::HashMap::new();
+    let mut stacks: Vec<Vec<&T>> = Vec::new();
+    for item in items {
+        let index = *at.entry(key(item)).or_insert_with(|| {
+            stacks.push(Vec::new());
+            stacks.len() - 1
+        });
+        stacks[index].push(item);
+    }
+    stacks
 }
 
 /// The area an entry arrow covers, and a little more for the pointer.
@@ -3752,17 +3781,17 @@ mod tests {
         let (open, _) = layer.entry_tip(4, false, 108.0);
         assert_eq!(
             at(entry),
-            Some(trade_text::entry_mark(&report.trades[0])),
+            Some(trade_text::entry_mark(&[&report.trades[0]])),
             "the entry arrow"
         );
         assert_eq!(
             at(Pos2::new(x_of(3), y_of(110.0))),
-            Some(trade_text::exit_mark(&report.trades[0])),
+            Some(trade_text::exit_mark(&[&report.trades[0]])),
             "the exit dot, at the exit price"
         );
         assert_eq!(
             at(open),
-            Some(trade_text::open_mark(&report.open_trades[0])),
+            Some(trade_text::open_mark(&[&report.open_trades[0]])),
             "an open trade's arrow"
         );
         assert_eq!(
@@ -3777,6 +3806,30 @@ mod tests {
             "chart-only, as they are drawn"
         );
         assert!(!pane.has_tooltips());
+    }
+
+    #[test]
+    fn trades_closed_on_one_bar_at_one_price_are_one_mark_that_says_them_all() {
+        let candles = candles(5);
+        let (x, y) = (x_of as fn(i64) -> f32, y_of as fn(f64) -> f32);
+        let mut output = a_round_trip_and_an_open_trade();
+        let report = output.strategy.as_mut().expect("a strategy");
+        // A second short entered on bar 2 and closed with the first, on bar 3 at 110.
+        let mut added = report.trades[0].clone();
+        added.id = 2;
+        added.entry_bar = 2;
+        report.trades.push(added);
+        let report = output.strategy.as_ref().expect("a strategy");
+        let layer = layer(&output, &candles, &x, &y);
+        let targets = layer.trade_targets();
+        let both: Vec<&degenview_pine::strategy::Trade> = report.trades.iter().collect();
+        let exits: Vec<&HoverTarget> = targets
+            .iter()
+            .filter(|target| target.rect.contains(Pos2::new(x_of(3), y_of(110.0))))
+            .collect();
+        assert_eq!(exits.len(), 1, "one mark where the dots lie on one another");
+        assert_eq!(exits[0].text, trade_text::exit_mark(&both));
+        assert!(exits[0].text.starts_with("#1, #2 Short exit \u{b7} Qty 2"));
     }
 
     /// The script's own scale, far from the chart's prices (a 0-100 oscillator on a 60,000

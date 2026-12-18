@@ -88,37 +88,66 @@ fn action(is_long: bool, entry: bool) -> &'static str {
     }
 }
 
-/// What pointing at a trade's entry arrow says: "#12 Short entry · Qty 2 · 3,165".
-pub fn entry_mark(trade: &Trade) -> String {
+/// "#12", "#12, #14", "#12–#15": the numbers of the trades whose marks lie on one another. A run
+/// of more than three in a row is written as its ends.
+fn numbers(trades: &[&Trade]) -> String {
+    let mut ids: Vec<usize> = trades.iter().map(|trade| trade.id).collect();
+    ids.sort_unstable();
+    match (ids.first(), ids.last()) {
+        (Some(&first), Some(&last)) if ids.len() > 3 && last - first + 1 == ids.len() => {
+            format!("#{first}\u{2013}#{last}")
+        }
+        _ => ids
+            .iter()
+            .map(|id| format!("#{id}"))
+            .collect::<Vec<_>>()
+            .join(", "),
+    }
+}
+
+/// What pointing at an entry arrow says, for the trades that entered there on one bar, one side
+/// and one price: "#12, #13 Short entry · Qty 2 · 3,165".
+pub fn entry_mark(trades: &[&Trade]) -> String {
+    let Some(first) = trades.first() else {
+        return String::new();
+    };
     format!(
         "{} {} \u{b7} {} \u{b7} {}",
-        number(trade),
-        action(trade.is_long, true),
-        size(trade.quantity),
-        PineReportFormat::price(trade.entry_price)
+        numbers(trades),
+        action(first.is_long, true),
+        size(trades.iter().map(|trade| trade.quantity).sum()),
+        PineReportFormat::price(first.entry_price)
     )
 }
 
-/// What pointing at a trade's exit dot says: "#12 Short exit · Qty 2 · 3,146 · +183.69".
-pub fn exit_mark(trade: &Trade) -> String {
+/// What pointing at an exit dot says, for the trades that closed there, with what they made
+/// together: "#12, #13 Short exit · Qty 2 · 3,146 · +367.38".
+pub fn exit_mark(trades: &[&Trade]) -> String {
+    let Some(first) = trades.first() else {
+        return String::new();
+    };
     format!(
         "{} {} \u{b7} {} \u{b7} {} \u{b7} {}",
-        number(trade),
-        action(trade.is_long, false),
-        size(trade.quantity),
-        PineReportFormat::price(trade.exit_price),
-        profit(trade)
+        numbers(trades),
+        action(first.is_long, false),
+        size(trades.iter().map(|trade| trade.quantity).sum()),
+        PineReportFormat::price(first.exit_price),
+        PineReportFormat::signed_money(trades.iter().map(|trade| trade.profit).sum())
     )
 }
 
-/// What pointing at an open trade's arrow says: "Long entry · Qty 1 · 3,100 · Still open". A trade is
-/// numbered when it closes, so an open one has no number yet.
-pub fn open_mark(trade: &OpenTrade) -> String {
+/// What pointing at an open trade's arrow says, for those open from one bar, side and price:
+/// "Long entry · Qty 1 · 3,100 · Still open". A trade is numbered when it closes, so an open one
+/// has no number yet.
+pub fn open_mark(trades: &[&OpenTrade]) -> String {
+    let Some(first) = trades.first() else {
+        return String::new();
+    };
     format!(
         "{} \u{b7} {} \u{b7} {} \u{b7} {}",
-        action(trade.is_long, true),
-        size(trade.quantity),
-        PineReportFormat::price(trade.entry_price),
+        action(first.is_long, true),
+        size(trades.iter().map(|trade| trade.quantity).sum()),
+        PineReportFormat::price(first.entry_price),
         tr!("Still open")
     )
 }
@@ -191,11 +220,11 @@ mod tests {
             ..Trade::default()
         };
         assert_eq!(
-            entry_mark(&trade),
+            entry_mark(&[&trade]),
             "#12 Short entry \u{b7} Qty 2 \u{b7} 3,165"
         );
         assert_eq!(
-            exit_mark(&trade),
+            exit_mark(&[&trade]),
             "#12 Short exit \u{b7} Qty 2 \u{b7} 3,146 \u{b7} +183.69"
         );
         let open = OpenTrade {
@@ -205,8 +234,31 @@ mod tests {
             ..OpenTrade::default()
         };
         assert_eq!(
-            open_mark(&open),
-            "Long entry \u{b7} Qty 1 \u{b7} 3,100 \u{b7} Still open"
+            open_mark(&[&open, &open]),
+            "Long entry \u{b7} Qty 2 \u{b7} 3,100 \u{b7} Still open"
         );
+    }
+
+    #[test]
+    fn trades_closed_together_add_up_at_their_one_mark() {
+        let trade = |id: usize, profit: f64| Trade {
+            id,
+            is_long: true,
+            quantity: 1.0,
+            exit_price: 4_665.0,
+            profit,
+            ..Trade::default()
+        };
+        let (a, b) = (trade(1541, -579.41), trade(1540, -359.37));
+        assert_eq!(
+            exit_mark(&[&a, &b]),
+            "#1540, #1541 Long exit \u{b7} Qty 2 \u{b7} 4,665 \u{b7} -938.78"
+        );
+        let run: Vec<Trade> = (7..=10).map(|id| trade(id, 1.0)).collect();
+        let refs: Vec<&Trade> = run.iter().collect();
+        assert!(exit_mark(&refs).starts_with("#7\u{2013}#10 Long exit \u{b7} Qty 4"));
+        let gaps = [trade(3, 1.0), trade(5, 1.0), trade(6, 1.0), trade(9, 1.0)];
+        let refs: Vec<&Trade> = gaps.iter().collect();
+        assert!(exit_mark(&refs).starts_with("#3, #5, #6, #9 Long exit"));
     }
 }
